@@ -25,4 +25,6 @@ export interface DoorDef {
   y0: number; y1: number;
   /** Only somebody with a key opens it. */
   locked?: boolean;
+  /** Which way the room lies that a lock guards. From in there anybody can open it. */
+  room?: readonly [x: number, z: number];
 }

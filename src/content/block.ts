@@ -253,11 +253,11 @@ export const DOORS: readonly DoorDef[] = [
   { id: 'staff', x0: -26, x1: -24.8, z0: -7.85 - D, z1: -7.85 + D, y0: 0, y1: 2.2 },
   { id: 'kitchen', x0: -22 - D, x1: -22 + D, z0: -7.2, z1: -6, y0: 0, y1: 2.2 },
   { id: 'bar-south', x0: -20, x1: -18.8, z0: 9.85 - D, z1: 9.85 + D, y0: 0, y1: 2.2 },
-  { id: 'office-back', x0: -5.6, x1: -4.4, z0: -25.85 - D, z1: -25.85 + D, y0: 0, y1: 2.2, locked: true },
+  { id: 'office-back', x0: -5.6, x1: -4.4, z0: -25.85 - D, z1: -25.85 + D, y0: 0, y1: 2.2, locked: true, room: [0, 1] },
   { id: 'break-room', x0: -4.6, x1: -3.4, z0: -16 - D, z1: -16 + D, y0: 0, y1: 2.2 },
   { id: 'archive', x0: 9, x1: 10.2, z0: -16 - D, z1: -16 + D, y0: 0, y1: 2.2 },
-  { id: 'vault', x0: 6.6 - D, x1: 6.6 + D, z0: -13.4, z1: -12.2, y0: UP, y1: UP + 2.2, locked: true },
-  { id: 'balcony', x0: 10, x1: 11.4, z0: -8.15 - D, z1: -8.15 + D, y0: UP, y1: UP + 2.2, locked: true },
+  { id: 'vault', x0: 6.6 - D, x1: 6.6 + D, z0: -13.4, z1: -12.2, y0: UP, y1: UP + 2.2, locked: true, room: [1, 0] },
+  { id: 'balcony', x0: 10, x1: 11.4, z0: -8.15 - D, z1: -8.15 + D, y0: UP, y1: UP + 2.2, locked: true, room: [0, -1] },
   { id: 'side', x0: 13.85 - D, x1: 13.85 + D, z0: -21.6, z1: -20.4, y0: UP, y1: UP + 2.2 },
 ];
 

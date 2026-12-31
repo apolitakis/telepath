@@ -7,7 +7,7 @@ import { PLAYER, sideOf } from '../sim/mind.ts';
 import type { Cast } from '../sim/people.ts';
 import { DT } from '../sim/player.ts';
 import type { HalfId } from '../sim/powers.ts';
-import { createWorld, doorAhead, eyesOf, postAhead, prizeAhead, standAhead, step, type World } from '../sim/world.ts';
+import { createWorld, doorAhead, eyesOf, postAhead, prizeAhead, shutTo, standAhead, step, type World } from '../sim/world.ts';
 import { POSES, type Pose } from '../render/hands.ts';
 import { View, type Eyes } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
@@ -401,7 +401,7 @@ function offers(): void {
   const door = pages.open || stand ? null : doorAhead(world);
   const post = !pages.open && !stand && postAhead(world);
   const prize = !pages.open && prizeAhead(world);
-  const now = [stand?.kit, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : door.locked ? 'locked' : 'open'), post && waits, prize, controls.device].join();
+  const now = [stand?.kit, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : shutTo(world, door) ? 'locked' : 'open'), post && waits, prize, controls.device].join();
   if (now === offered) return;
   offered = now;
   offer.hidden = !stand && !door && !post && !prize;
@@ -412,7 +412,7 @@ function offers(): void {
     offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), h('p.both', null, key('use'), h('b', null, 'Take both'))].filter((e) => e !== null));
   } else if (post) offer.replaceChildren(key('use'), SITUATIONS[afterThis()].name);
   else if (prize) offer.replaceChildren(key('use'), 'Take it');
-  else if (door) offer.replaceChildren(key('use'), door.locked && !door.wide ? 'Locked' : door.wide ? 'Close' : 'Open');
+  else if (door) offer.replaceChildren(key('use'), shutTo(world, door) ? 'Locked' : door.wide ? 'Close' : 'Open');
 }
 
 function show(part: number, paint = true): void {

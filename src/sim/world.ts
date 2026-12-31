@@ -288,6 +288,14 @@ function stepPrize(w: World): void {
   tell(w, 'win', 1, who.x, who.y + 1, who.z, PLAYER);
 }
 
+/** Whether a door won't open for you. Guards have keys, so it does while you ride one, and from inside it always does. */
+export function shutTo(w: World, door: Door): boolean {
+  if (!door.locked || door.wide || (w.powers.ride && w.people[w.powers.ride.who - 1].kind.gun)) return false;
+  const { def } = door;
+  const [x, , z] = eyesOf(w);
+  return !def.room || (x - (def.x0 + def.x1) / 2) * def.room[0] + (z - (def.z0 + def.z1) / 2) * def.room[1] <= 0;
+}
+
 function use(w: World): void {
   if (!(w.player.pressed & BUTTON.use)) return;
   if (postAhead(w)) return tell(w, 'post', 1, w.place.post!.x, 1, w.place.post!.z, PLAYER);
@@ -298,11 +306,12 @@ function use(w: World): void {
   const door = doorAhead(w);
   if (!door) return;
   const { def } = door;
-  if (!door.locked || door.wide) {
+  const shut = shutTo(w, door);
+  if (!shut) {
     door.wide = !door.wide;
     door.shutAt = 0;
   }
-  tell(w, door.locked && !door.wide ? 'locked' : 'door', door.wide ? 1 : 0, (def.x0 + def.x1) / 2, def.y0 + 1, (def.z0 + def.z1) / 2, PLAYER, 6);
+  tell(w, shut ? 'locked' : 'door', door.wide ? 1 : 0, (def.x0 + def.x1) / 2, def.y0 + 1, (def.z0 + def.z1) / 2, PLAYER, 6);
 }
 
 /** Bullets are slow enough to be stepped out of, and hit whoever is in the way. */

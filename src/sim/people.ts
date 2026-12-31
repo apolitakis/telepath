@@ -78,6 +78,8 @@ export interface Person extends Body {
   /** 0 standing, 1 in cover. */
   low: number;
   post: Spot & { yaw: number };
+  /** Ticks without a way back to it. */
+  lost: number;
   route: readonly Spot[];
   leg: number;
   wait: number;
@@ -131,7 +133,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
   mind.sides.set(PLAYER, kind.player);
   return {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
-    daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
+    lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     leg: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
     call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0,
   };
@@ -565,6 +567,12 @@ function act(w: World, p: Person): void {
           p.wait = 0;
           p.leg++;
         }
+        // Somewhere they can't get back from, they make themselves at home.
+        if (p.way?.length === 0 && length(to.x - p.x, to.z - p.z) > 1.5 && ++p.lost > 900) {
+          p.post = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+          p.route = [];
+          p.lost = 0;
+        }
         glance(w, p);
       } else p.look *= 0.94;
       break;
@@ -625,9 +633,18 @@ function act(w: World, p: Person): void {
   const before = Math.floor(p.strode / 1.6);
   const [ox, oz] = [p.x, p.z];
   avoid(w, p);
+  careful(w, p);
   landed(w, p, moveBody(w.space, fall(p), DT));
   p.strode += length(p.x - ox, p.z - oz);
   if (Math.floor(p.strode / 1.6) !== before) tell(w, 'tread', length(p.vx, p.vz) > 3 ? 0.8 : 0.4, p.x, p.y, p.z, p.id);
+}
+
+/** Nobody steps off an edge by themselves, however much they want to be over there. */
+function careful(w: World, p: Person): void {
+  if (!p.grounded || p.y < 0.8) return;
+  const drops = (x: number, z: number): boolean => w.space.floor(x, p.y + 0.5, z, 0.12) < p.y - 0.7;
+  if (drops(p.x + p.vx * 0.14, p.z)) p.vx = 0;
+  if (drops(p.x + p.vx * DT, p.z + p.vz * 0.14)) p.vz = 0;
 }
 
 function stop(p: Person): void {
@@ -708,7 +725,9 @@ export function openDoors(w: World, p: Person): void {
     const [dx, dz] = [x - p.x, z - p.z];
     if (length(dx, dz) > 1.25 || dx * p.vx + dz * p.vz < 0 || (door.locked && !p.kind.gun)) continue;
     door.wide = true;
-    door.shutAt = w.tick + 110;
+    // Nobody shuts doors behind them when they run at somebody.
+    const { do: does } = p.mind.wants;
+    door.shutAt = does === 'fight' || does === 'search' ? 0 : w.tick + 110;
     tell(w, 'door', 1, x, def.y0 + 1, z, p.id);
   }
 }

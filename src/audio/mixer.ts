@@ -14,6 +14,8 @@ export interface Mixer {
   surround(how: keyof typeof SURROUND): void;
   /** A hole in the music for a blow to land in. `deep` 0 to 1. */
   dip(t: number, deep: number, seconds: number): void;
+  /** A hand over everything, minds and echoes too, for so many seconds. */
+  smother(t: number, seconds: number): void;
   /** Both are 1 for the mix as it was made. The first turns down everything, after the limiter. */
   setVolume(volume: number): void;
   setMusic(volume: number): void;
@@ -32,7 +34,9 @@ export function createMixer(ctx: Ctx): Mixer {
   limiter.attack.value = 0.004;
   limiter.release.value = 0.2;
   const loud = gain(ctx, 1);
-  chain(master, limiter, loud, ctx.destination);
+  const palm = filter(ctx, 'lowpass', 20_000, 0.5);
+  const under = gain(ctx, 1);
+  chain(master, palm, under, limiter, loud, ctx.destination);
 
   const reverb = gain(ctx, 0.32);
   const convolver = ctx.createConvolver();
@@ -62,6 +66,13 @@ export function createMixer(ctx: Ctx): Mixer {
       dipped.gain.cancelScheduledValues(t);
       dipped.gain.setTargetAtTime(1 - deep, t, 0.003);
       dipped.gain.setTargetAtTime(1, t + seconds, seconds * 0.6);
+    },
+    smother(t, seconds) {
+      for (const [param, shut, open] of [[palm.frequency, 260, 20_000], [under.gain, 0.4, 1]] as const) {
+        param.cancelScheduledValues(t);
+        param.setTargetAtTime(shut, t, 0.09);
+        param.setTargetAtTime(open, t + seconds, 0.25);
+      }
     },
     setVolume(level) {
       loud.gain.setTargetAtTime(level, ctx.currentTime, 0.03);

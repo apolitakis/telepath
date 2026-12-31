@@ -8,6 +8,7 @@ import { AIM, CASTS, HITS, SOUNDS, TASTE, type CastName, type HitName, type Soun
 import { barsOf, LEVELS, notesOf, PHRASE, type Layer } from '../audio/song.ts';
 import { SONGS, TRACKS, type SongName } from '../audio/songs/index.ts';
 import { seenFrom } from '../audio/space.ts';
+import { Wings } from '../audio/wings.ts';
 import { h } from '../ui/dom.ts';
 import { asText, Notes, type Note } from './notes.ts';
 
@@ -35,18 +36,21 @@ const BOARD: [string, SoundName, SoundOptions?][] = [
   ['They call out', 'call', { who: 1 }], ['They spot you', 'notice', { who: 1 }], ['Aim, then shot', 'aim', { who: 1 }], ['Bullet in a wall', 'impact', { how: 0.4, who: 1 }],
   ['Shove', 'shove', { who: 1 }], ['They fall', 'fall', { who: 1 }], ['You are hit', 'hurt'], ['You go down', 'out'],
 ];
-/** The four kits, in the order a player meets their powers. */
-const KITS: [string, [string, SoundName, SoundOptions?][]][] = [
+/** The powers, in the order a player meets them, then the people who answer. `wings` is a drone flying by. */
+const KITS: [string, [string, SoundName | 'wings', SoundOptions?][]][] = [
   ['Take and throw', [
     ...FEELINGS.map((feeling): [string, SoundName, SoundOptions] => [`Take ${feeling}`, 'take', { feeling }]),
     ['Throw anger', 'throw', { feeling: 'anger' }], ['Fear soaks in', 'soak', { who: 1, feeling: 'fear' }],
   ]],
-  ['Wire', [['Tie two minds', 'tie', { who: 1 }], ['Tie yourself', 'knot'], ['A wire breaks', 'cut', { who: 1 }]]],
-  ['Edit', [['Hold a belief', 'draft'], ['Plant a lie', 'lie', { who: 1 }], ['Friend and foe swap', 'swap', { who: 1 }]]],
+  ['Wire', [['Tie two minds', 'tie', { who: 1 }], ['Tie yourself', 'knot'], ['A wire breaks', 'cut', { who: 1 }], ['A wound comes through', 'share', { who: 1 }]]],
+  ['Edit', [['Hold a belief', 'draft'], ['Plant a lie', 'lie', { who: 1 }]]],
   ['Ride', [['Enter a head', 'enter'], ['Return to yours', 'leave'], ['Move their hands', 'twitch', { who: 1 }]]],
-  ['Any kit', [['A mind refuses', 'refuse', { who: 1 }], ['Pick up a kit', 'pick'], ['Grab the prize', 'prize'], ['Get out with it', 'win']]],
+  ['Memory', [['Make them forget', 'forget'], ['Your echo starts', 'echo'], ['Your echo ends', 'faded'], ['Two minds trade', 'trade', { who: 1 }]]],
+  ['Listener', [['They hear your cast', 'ring', { who: 1 }], ['A crowd hums over it', 'cover', { who: 1 }], ['A hand on your forehead', 'hush']]],
+  ['Drone', [['Flies past and dives', 'wings'], ['Rams you', 'ram', { who: 1 }]]],
+  ['Any kit', [['A cast finds nobody', 'fizzle', { how: 0 }], ['A cast falls short', 'fizzle', { how: 1 }], ['A mind refuses', 'refuse', { who: 1 }], ['Pick up a kit', 'pick'], ['Grab the prize', 'prize'], ['Get out with it', 'win']]],
 ];
-const SCOPES = ['This moment', 'The whole song', 'The minds', 'Spike', 'The kits', 'Anything else'] as const;
+const SCOPES = ['This moment', 'The whole song', 'The minds', 'Spike', 'Powers and people', 'Anything else'] as const;
 const DRAFT = 'telepath.sound-draft';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -64,7 +68,7 @@ let pinned: { song: SongName; bar: number; level: number } | null = null;
 
 // --- Sound ---
 
-interface Ready { ctx: AudioContext; mixer: Mixer; player: Player; minds: Minds }
+interface Ready { ctx: AudioContext; mixer: Mixer; player: Player; minds: Minds; wings: Wings }
 let ready: Ready | null = null;
 
 /** Sound may only start from a click or key. */
@@ -75,7 +79,7 @@ function wake(): Ready {
     if (session) session.type = 'playback';
     const ctx = new AudioContext({ latencyHint: 'interactive' });
     const mixer = createMixer(ctx);
-    ready = { ctx, mixer, player: new Player(mixer), minds: new Minds(mixer) };
+    ready = { ctx, mixer, player: new Player(mixer), minds: new Minds(mixer), wings: new Wings(mixer) };
     ready.minds.taste = loudness;
     everyMoment(tick);
   }
@@ -101,12 +105,19 @@ const crowd: Mind[] = FEELINGS.map((feeling, id) => {
   return { id, feeling, strength: 1, x: Math.sin(a) * (5 + id * 0.7), y: 0, z: -Math.cos(a) * (4 + (id % 2) * 2) };
 });
 let loudness = LOUD.Normal;
+/** When the drone took off. */
+let flight = -Infinity;
 
 function tick(): void {
   if (!ready) return;
   ready.player.update();
   if (hearing > 0) ready.minds.prepare();
   ready.minds.update(hearing > 0 ? crowd : [], EARS, hearing === 2, 0.025);
+  // It comes from the left, sees you on the right, and turns.
+  const s = ready.ctx.currentTime - flight;
+  const dive = Math.max(0, Math.min(1, (s - 2.6) / 0.5));
+  const x = s < 2.6 ? -11 + s * 7 : 7.2 * (1 - (s - 2.6) / 1.4);
+  ready.wings.update(s < 3.9 ? [{ id: 1, x, y: 2.5 - dive * 2, z: -4 + dive * 3, dive }] : [], EARS, 0.025);
 }
 
 function sound(name: SoundName, options: SoundOptions = {}, late = 0): void {
@@ -359,7 +370,7 @@ function describe(): string {
   const loud = Object.entries(LOUD).find(([, v]) => v === loudness)![0].toLowerCase();
   if (scope === 2) return `The minds, ${HEARING[hearing].toLowerCase()}, ${loud}`;
   if (scope === 3) return `Spike: ${CAST_NAMES[TASTE.cast].toLowerCase()}, then ${HIT_NAMES[TASTE.hit].toLowerCase()}`;
-  return scope === 4 ? `The kits${lastKit && `, last heard: ${lastKit.toLowerCase()}`}` : 'Anything else';
+  return scope === 4 ? `Powers and people${lastKit && `, last heard: ${lastKit.toLowerCase()}`}` : 'Anything else';
 }
 
 function saveNote(): void {
@@ -540,7 +551,10 @@ for (const [kit, sounds] of KITS) {
     const b = h('button', { type: 'button' }, name);
     b.addEventListener('click', () => {
       lastKit = name;
-      sound(what, options);
+      if (what === 'wings') flight = wake().ctx.currentTime;
+      else sound(what, options);
+      // From both heads at once, as in the game.
+      if (what === 'trade') sound(what, { who: 2, from: { x: -3, y: 0, z: -3 } });
     });
     row.append(b);
   }

@@ -21,6 +21,7 @@ const decibels = (x: number): number => 20 * Math.log10(Math.max(x, 1e-9));
 type Job =
   | { name: string; sound: string; how: number; feeling?: string }
   | { name: string; feeling: string }
+  | { name: string; dive: number }
   | { name: string; song: SongName; level: number; from: number; bars: number };
 
 function wav(channels: Float32Array[]): Buffer {
@@ -51,6 +52,7 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     const { createMixer } = (await load('/src/audio/mixer.ts')) as typeof import('../src/audio/mixer.ts');
     const { createStems } = (await load('/src/audio/instruments.ts')) as typeof import('../src/audio/instruments.ts');
     const { Minds } = (await load('/src/audio/minds.ts')) as typeof import('../src/audio/minds.ts');
+    const { Wings } = (await load('/src/audio/wings.ts')) as typeof import('../src/audio/wings.ts');
     const { setRandom } = (await load('/src/audio/synth.ts')) as typeof import('../src/audio/synth.ts');
     let s = 42;
     setRandom(() => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -58,7 +60,7 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     let play: (m: ReturnType<typeof createMixer>) => void;
     if ('sound' in job) {
       const all = { ...sfx.SOUNDS, ...sfx.CASTS, ...sfx.HITS } as Record<string, import('../src/audio/sfx.ts').Sound>;
-      play = (m) => all[job.sound](m, 0.02, { how: job.how, who: 1, feeling: job.feeling });
+      play = (m) => all[job.sound](m, 0.02, { how: job.how, who: job.sound === 'hush' ? 0 : 1, feeling: job.feeling });
     } else if ('feeling' in job) {
       seconds = 8;
       // Five meters off to the right, while you Listen.
@@ -67,6 +69,9 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
         while (minds.prepare());
         minds.update([{ id: 1, x: 5, y: 0, z: 0, feeling: job.feeling, strength: 1 }], { x: 0, y: 0, z: 0, yaw: 0 }, true, 1);
       };
+    } else if ('dive' in job) {
+      // Four meters off to the right.
+      play = (m) => new Wings(m).update([{ id: 1, x: 4, y: 0, z: 0, dive: job.dive }], { x: 0, y: 0, z: 0, yaw: 0 }, 1);
     } else {
       const track = TRACKS[job.song];
       const sd = 15 / track.song.bpm;
@@ -133,6 +138,7 @@ const jobs: Job[] = [
   ...Object.keys(HITS).map((sound) => ({ name: `jab-${sound}`, sound, how: 0.5 })),
   ...FEELINGS.map((feeling) => ({ name: `take-${feeling}`, sound: 'take', how: 1, feeling })),
   ...FEELINGS.map((feeling) => ({ name: `mind-${feeling}`, feeling })),
+  ...[0, 1].map((dive) => ({ name: dive ? 'wings-dive' : 'wings-cruise', dive })),
   ...Object.entries(TRACKS).flatMap(([song, track]) => LEVELS.map((label, level) => ({
     name: `${song}-${level}-${label.toLowerCase()}`, song: song as SongName, level, ...(full ? { from: 0, bars: track.bars } : { from: 12, bars: 4 }),
   }))),
@@ -140,23 +146,24 @@ const jobs: Job[] = [
 
 mkdirSync(OUT, { recursive: true });
 const [server, browser] = await Promise.all([serve(), launch()]);
-/** Renders that place a sound around the head take turns. Several at once now and then never finish in Chromium. */
-let turn: Promise<unknown> = Promise.resolve();
+/** Placing a sound around the head now and then never finishes in Chromium while anything else renders, so these wait and go one by one. */
+const placed = (job: Job): boolean => 'dive' in job || (!('sound' in job) && 'feeling' in job);
 const levels = new Map<string, { loud: number; bright: number }[]>();
-await Promise.all(Array.from({ length: 4 }, async () => {
+const work = async (queue: Job[]): Promise<void> => {
   const page = await browser.newPage();
   // Any page of the server will do, and this one draws nothing.
   await page.goto(`${server.url}CLAUDE.md`);
-  for (let job = jobs.shift(); job; job = jobs.shift()) {
-    const mine = job;
-    const rendered = !('sound' in job) && 'feeling' in job ? (turn = turn.then(() => render(page, mine))) as Promise<Float32Array[]> : render(page, job);
-    const measured = save(job.name, await rendered);
+  for (let job = queue.shift(); job; job = queue.shift()) {
+    const measured = save(job.name, await render(page, job));
     if ('song' in job) {
       if (!levels.has(job.song)) levels.set(job.song, []);
       levels.get(job.song)![job.level] = measured;
     }
   }
-}));
+};
+const others = jobs.filter((j) => !placed(j));
+await Promise.all(Array.from({ length: 4 }, () => work(others)));
+await work(jobs.filter(placed));
 for (const [song, all] of levels) {
   for (let k = 1; k < all.length; k++) {
     if (!all[k] || !all[k - 1]) continue;

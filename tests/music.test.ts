@@ -8,6 +8,7 @@ import { Player } from '../src/audio/player.ts';
 import { barsOf, notesOf, readBass, type Track } from '../src/audio/song.ts';
 import { SONGS } from '../src/audio/songs/index.ts';
 import { onSphere, seenFrom } from '../src/audio/space.ts';
+import { flutter, Wings } from '../src/audio/wings.ts';
 
 describe.each(Object.values(SONGS))('$name', (song) => {
   it('stays in its key, and every layer plays somewhere', () => {
@@ -181,6 +182,22 @@ describe('minds', () => {
     expect(Math.abs(loop[0] - loop[loop.length - 1])).toBeLessThanOrEqual(steepest);
     expect(loop.every(Number.isFinite)).toBe(true);
   });
+});
+
+it('a drone is heard while it flies, four at most, and goes round without a click', () => {
+  const { ctx, mixer } = pretend();
+  let playing = 0;
+  ctx.createBufferSource = () => ({ playbackRate: { setTargetAtTime: () => {} }, connect: () => {}, start: () => playing++, stop: () => playing--, addEventListener: () => {} });
+  ctx.createBuffer = () => ({ duration: 1, copyToChannel: () => {} });
+  const wings = new Wings(mixer);
+  const ears = { x: 0, y: 0, z: 0, yaw: 0 };
+  wings.update(Array.from({ length: 9 }, (_, id) => ({ id, x: id, y: 2, z: 0, dive: 0 })), ears, 1);
+  expect(playing).toBe(4);
+  wings.update([{ id: 0, x: 90, y: 2, z: 0, dive: 1 }], ears, 1);
+  expect(playing).toBe(0);
+  const loop = flutter();
+  expect(loop.every(Number.isFinite)).toBe(true);
+  expect(Math.abs(loop[0] - loop[loop.length - 1])).toBeLessThan(0.05);
 });
 
 it('the gate lets everybody speak, but nobody twice at once', () => {

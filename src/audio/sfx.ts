@@ -492,13 +492,17 @@ const lie: Sound = (m, t, options) => {
   hiss(m, to, t + 0.16, 'bandpass', 1500, 1000, 3, 0.03, 0.7, 0.001);
 };
 
-/** Friend and foe pass each other: one note climbs over the other. */
-const swap: Sound = (m, t, options) => {
-  const to = voice(m, options, 0.4);
-  tone(m, to, 'triangle', t, 293.7, 587.3, 0.2, 0.22, 0.01);
-  tone(m, to, 'triangle', t, 587.3, 293.7, 0.2, 0.22, 0.01);
-  tone(m, to, 'sine', t + 0.2, 146.8, 73.4, 0.14, 0.7, 0.002);
-  for (const hz of [293.7, 587.3]) tone(m, to, 'triangle', t + 0.2, hz, hz, 0.35, 0.14, 0.003);
+/** Which way the last one went. The two halves of a trade come together, and one rises as the other falls. */
+let over = 1;
+/** Two minds pass each other in the air: a voice leaves this head, and another moves in. */
+const trade: Sound = (m, t, options) => {
+  over = -over;
+  const to = voice(m, options, 0.45);
+  const [from, end] = over > 0 ? [293.7, 587.3] : [587.3, 293.7];
+  utter(m, to, t, { hz: [from, end], vowels: over > 0 ? ['u', 'a'] : ['a', 'u'], seconds: 0.42, peak: 0.45, attack: 0.04, air: 0.5 });
+  tone(m, to, 'triangle', t, from, end, 0.38, 0.16, 0.03);
+  tone(m, to, 'sine', t + 0.36, 146.8, 73.4, 0.16, 0.8, 0.002);
+  hiss(m, to, t + 0.36, 'bandpass', 1400, 700, 1.6, 0.05, 0.6, 0.001);
 };
 
 // --- Ride ---
@@ -541,6 +545,100 @@ const refuse: Sound = (m, t, options) => {
     tone(m, to, 'sine', at, 200 * down, 120 * down, 0.08, 0.8, 0.002);
     utter(m, to, at, { hz: [hz * down, hz * down * 0.95], vowels: ['m', 'm'], seconds: 0.12, peak: 0.6, attack: 0.012, air: 0 });
   });
+};
+
+// --- Losing it and playing it back ---
+
+/** A mind crumbles in your hand like dry plaster, and then there is nothing there, for you either. */
+const forget: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.35);
+  utter(m, to, t, { hz: [293.7, 146.8], vowels: ['a', 'm'], seconds: 0.5, peak: 0.4, attack: 0.02, air: 1.2 });
+  // The crumbs fall farther apart as they run out.
+  for (let k = 0; k < 14; k++) hiss(m, to, t + 0.03 + (k / 14) ** 1.6 * 0.7, 'bandpass', 2600 * vary(0.35), 1100, 3, 0.035, 1.1 * (1 - k / 17), 0.001);
+  [74, 69, 65, 62].forEach((midi, k) => string(m, to, t + 0.06 + k * 0.11 + k * k * 0.02, midi, 0.1, 0.55 - k * 0.09, 1, 0.94));
+  tone(m, to, 'sine', t + 0.62, 98, 36.7, 0.7, 0.9, 0.03);
+  hiss(m, to, t + 0.6, 'lowpass', 700, 130, 0.7, 0.9, 0.5, 0.2);
+};
+
+/** Notes that run backward: each swells up and is cut off where it should have begun. */
+function backward(m: Mixer, to: AudioNode, t: number, hz: number, seconds: number, peak: number): void {
+  const env = gain(m.ctx, 0);
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(peak, t + seconds);
+  env.gain.linearRampToValueAtTime(0, t + seconds + 0.012);
+  chain(osc(m.ctx, 'triangle', hz, t, seconds), env, to);
+}
+
+/** The street winds back five seconds, and catches. */
+const echo: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  [587.3, 523.3, 440, 293.7].forEach((hz, k) => backward(m, to, t + k * 0.11, hz, 0.13, 0.4));
+  hiss(m, to, t, 'bandpass', 700, 3600, 1.4, 0.46, 0.6, 0.42);
+  tone(m, to, 'sine', t + 0.46, 160, 73.4, 0.16, 0.9, 0.002);
+  for (const late of [0.46, 0.6, 0.74]) tone(m, to, 'sine', t + late, 587.3, 587.3, 0.2, 0.3 - (late - 0.46) * 0.7, 0.002);
+};
+
+/** The echo runs out, and your fingers are yours again. */
+const faded: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.3);
+  [440, 587.3].forEach((hz, k) => tone(m, to, 'sine', t + k * 0.09, hz, hz, 0.24, 0.22, 0.004));
+  hiss(m, to, t, 'bandpass', 3000, 800, 1.4, 0.22, 0.5, 0.01);
+  tone(m, to, 'sine', t + 0.2, 170, 80, 0.1, 0.9, 0.002);
+  hiss(m, to, t + 0.2, 'bandpass', 1300, 900, 1.6, 0.035, 0.7, 0.001);
+};
+
+/** A cast that finds nobody. One that fell short goes on a little, and sinks. */
+const fizzle: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.2);
+  const short = (options.how ?? 0) >= 1;
+  hiss(m, to, t, 'bandpass', 2400, short ? 380 : 900, 1.5, short ? 0.36 : 0.14, 0.7, 0.006);
+  tone(m, to, 'triangle', t, 329.6, short ? 146.8 : 246.9, short ? 0.32 : 0.12, 0.3, 0.006);
+};
+
+// --- The Listener, the crowd and the drone ---
+
+/** They heard that. A small bowl, struck once, whose two notes turn slowly around each other. */
+const ring: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.55);
+  for (const [hz, peak, seconds] of [[880, 0.4, 1.1], [884, 0.3, 1.1], [2434, 0.16, 0.35], [4720, 0.07, 0.12]]) tone(m, to, 'sine', t, hz, hz, seconds, peak, 0.002);
+  hiss(m, to, t, 'bandpass', 3200, 2400, 3, 0.02, 0.5, 0.001);
+};
+
+/** A palm on your forehead. The world goes, and what is left is your own blood. */
+const hush: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.1);
+  if (!options.who) m.smother(t + 0.05, 3.6);
+  hiss(m, to, t, 'lowpass', 1500, 240, 1, 0.3, 0.9, 0.05);
+  utter(m, to, t, { hz: [146.8, 110], vowels: ['u', 'm'], seconds: 0.7, peak: 0.5, attack: 0.12, air: 1.2 });
+  for (let k = 0; k < 4; k++) {
+    for (const [late, peak] of [[0, 1.5], [0.17, 1]]) tone(m, to, 'sine', t + 0.55 + k * 0.82 + late, 98, 55, 0.16, options.who ? 0.2 : peak, 0.008);
+  }
+};
+
+/** Four strangers who happen to hum, just then. */
+const cover: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  [146.8, 220, 293.7, 349.2].forEach((hz, k) =>
+    utter(m, to, t + k * 0.035, { hz: [hz * vary(0.008), hz], vowels: ['m', k % 2 ? 'o' : 'm'], seconds: 0.85, peak: 0.3, attack: 0.12, air: 0.25 }));
+};
+
+/** Paper, bamboo and speed, straight into you. */
+const ram: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.2);
+  tone(m, to, 'sine', t, 170, 48, 0.17, 1.2, 0.002);
+  hiss(m, to, t, 'bandpass', 1900, 900, 1, 0.06, 1.3, 0.001);
+  for (const late of [0.03, 0.065, 0.11, 0.17]) hiss(m, to, t + late * vary(0.15), 'bandpass', 3400 * vary(0.25), 1900, 1.6, 0.045, 0.9 - late * 3, 0.001);
+  string(m, to, t + 0.01, 45, 0.08, 1, 1.2, 0.8);
+};
+
+/** The wire carries it: a string bends under the load, and whoever is on the end feels it. */
+const share: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.3);
+  string(m, to, t, 57, 0.3, 1, 0.8, 1.12);
+  string(m, to, t + 0.02, 59, 0.2, 0.55, 0.8, 1.1);
+  tone(m, to, 'sine', t + 0.1, 150, 52, 0.15, 1, 0.002);
+  const hz = height(options.who) * 1.7;
+  utter(m, to, t + 0.11, { hz: [hz * 1.25, hz], vowels: ['e', 'a'], seconds: 0.2, peak: 0.5, attack: 0.01, air: 0.8 });
 };
 
 // --- Things to have ---
@@ -591,7 +689,8 @@ export const SOUNDS = {
   jab: (m, t, options) => HITS[TASTE.hit](m, t, options),
   crack, miss: mixed(2.4, miss), doubt: mixed(0.8, doubt), tread: mixed(1.4, tread), say: mixed(0.6, say), call: mixed(0.75, call),
   aim, shot, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
-  take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, swap,
+  take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, trade,
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win: mixed(0.65, win),
+  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), ring, hush, cover: mixed(0.7, cover), ram, share: mixed(0.8, share),
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;

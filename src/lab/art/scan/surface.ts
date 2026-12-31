@@ -67,6 +67,8 @@ export const lampLoop = (live: boolean): string => /* glsl */ `
 let made = 0;
 export function surface(shared: Shared, look: Look): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ side: look.side ?? (look.cut ? DoubleSide : FrontSide), metalness: look.metal ?? 0, roughness: 1 });
+  // Paper and lamps lie on things. The depth picture isn't fine enough to say so by itself.
+  if (look.own && look.metal === 0) [m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits] = [true, -2, -8];
   const id = `scan ${made++}`;
   const [scale, add] = look.rough ?? [1, 0];
   const textured = Boolean(look.color);

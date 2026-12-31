@@ -67,6 +67,49 @@ def skin(o, name, size=2048, tone=(1, 1, 1), rough=.44, makeup=None):
     lum = full.mean(-1); fine = lum - cv2.GaussianBlur(lum, (0, 0), 5); dots = np.zeros((size, size), np.float32); k = r.integers(0, size, (90000, 2)); dots[k[:, 0], k[:, 1]] = r.uniform(.4, 1, len(k)); pores = cv2.GaussianBlur(dots, (0, 0), 1.3) * 9; cells = cv2.GaussianBlur(r.normal(size=(size, size)).astype(np.float32), (0, 0), 2.2) * 3; high = fine * 5.5 - pores * .55 + cells * .22; gy, gx = np.gradient(high); nn = np.stack([-gx * .9, gy * .9, np.ones_like(gx)], -1); nn /= np.linalg.norm(nn, axis=-1, keepdims=True)
     red = np.clip((full[..., 0] - full[..., 1]) * 3 - .75, 0, 1); hairy = np.clip((.42 - cv2.GaussianBlur(lum, (0, 0), 14)) * 5, 0, 1); ro = np.clip(rough + cells * .05 - red * .10 + hairy * .3 + fine * .6, .2, .9); c = linear(full) * np.array(tone, np.float32) * (1 - np.clip(pores, 0, 1) * .10)[..., None] * (1 + cv2.GaussianBlur(r.normal(size=(size, size)).astype(np.float32), (0, 0), 30)[..., None] * 2.0 * np.array([.5, 1, 1], np.float32))
     o.material('skin', color=srgb(c), normal=nn * .5 + .5, orm=np.stack([np.ones_like(ro), ro, np.zeros_like(ro)], -1), bump=.55)
+def gloss(o, h, p, t, uv):
+    """Skin shines where a face is oily: forehead, nose, cheekbones, chin and lips. The photograph doesn't say so."""
+    e = h.wear('eyes_high-poly')['p']; m = e.mean(0); wide = np.abs(e[:, 0] - m[0]).mean(); orm = o.materials['skin']['orm']; size = orm.shape[0]; w = np.zeros(len(p))
+    for x, y, r, k in ((0, .048, .034, 1.), (0, .012, .012, .8), (0, -.030, .011, 1.), (1.15, -.026, .017, 1.), (-1.15, -.026, .017, 1.), (0, -.066, .015, 1.2), (0, -.098, .013, .6), (1., .013, .008, .6), (-1., .013, .008, .6)):
+        near = np.exp(-(((p[:, 0] - m[0] - x * wide) ** 2 + (p[:, 1] - m[1] - y) ** 2) / r ** 2)) * (p[:, 2] > m[2] - .03); w = np.maximum(w, near * k)
+    spot = np.zeros((size, size), np.float32)
+    for q, k in zip(uv[t], w[t].mean(1)):
+        if k > .02: cv2.fillConvexPoly(spot, np.round(np.c_[q[:, 0] * size, q[:, 1] * size] * 16).astype(np.int32), float(k), cv2.LINE_8, 4)
+    spot = cv2.GaussianBlur(spot, (0, 0), 9); orm[..., 1] = np.clip(orm[..., 1] - spot * .17, .20, .95)
+def strands(o, h, p, t, uv, rim=600, over=420, seed=3):
+    """Single wet hairs: some lie on the skin along the hairline, some stand off the rest, so that hair doesn't end like a cap."""
+    r = np.random.default_rng(seed); tree = surface(p, t.tolist()); face = surface(h.P, [list(dict.fromkeys(map(int, q))) for q in h.part('body')[0]]); eye = h.wear('eyes_high-poly')['p'].mean(0); hit = lambda s, q, d: (lambda a: (Y1(a[0]), Y1(a[1])) if a[0] is not None else (None, None))(s.find_nearest(W.Vector(W.B(q)), d))
+    q = p[t]; du, dv = uv[t[:, 1]] - uv[t[:, 0]], uv[t[:, 2]] - uv[t[:, 0]]; det = du[:, 0] * dv[:, 1] - du[:, 1] * dv[:, 0]; flow = unit(((q[:, 1] - q[:, 0]) * -dv[:, :1] + (q[:, 2] - q[:, 0]) * du[:, :1]) * np.sign(det)[:, None]); flow = flow * np.where((flow * [0, -1, -.4]).sum(1) < 0, -1, 1)[:, None]; fine = np.isfinite(flow).all(1) & (np.abs(det) > 1e-9)
+    # Hairline: corners of the hair close to the face's skin, in front of the ears and above the brows.
+    line = [i for i in range(len(p)) if p[i, 1] > eye[1] + .012 and p[i, 2] > eye[2] - .10 and (lambda a: a is not None and np.linalg.norm(a - p[i]) < .009)(hit(face, p[i], .02)[0])]; P, T, U = [], [], []; at = 0
+    def ribbon(line_, normal, wide):
+        nonlocal at
+        L = np.array(line_); d = unit(np.gradient(L, axis=0)); s = unit(np.cross(d, np.array(normal))) * (wide * np.array([1, 1, 1, .9, .75, .55, .3, .1])[:len(L), None] if len(L) == 8 else wide); n = len(L); P.append(np.stack([L - s, L + s], 1).reshape(-1, 3)); i = np.arange(n - 1) * 2; f = np.concatenate([np.stack([i, i + 1, i + 3], -1), np.stack([i, i + 3, i + 2], -1)]); T.append(f + at); U.append(np.zeros((2 * n, 2))); at += 2 * n
+    if line:
+        for tuft in range(rim // 3):
+            i = r.choice(line); a, n = hit(face, p[i], .03); down = unit(np.array([(p[i, 0] - eye[0]) * 3 + r.normal(0, .25), -.75 + r.normal(0, .2), .1])); curl = r.normal(0, .5)
+            for k in range(3):
+                q0 = a + np.array([r.normal(0, .0012), .004, 0]); d = unit(down + r.normal(0, .10, 3)); pts, ns = [], []; step = r.uniform(.0012, .0038)
+                for j in range(8):
+                    c, n = hit(face, q0, .03)
+                    if c is None: break
+                    pts.append(c + n * (.0007 if j else -.0005)); ns.append(n); d = unit(d + np.cross(n, d) * curl * .12 + r.normal(0, .05, 3)); q0 = c + d * step
+                if len(pts) == 8: ribbon(pts, ns, r.uniform(.00022, .00042))
+    good = np.flatnonzero(fine)
+    for i in r.choice(good, over):
+        a = q[i].mean(0); d = flow[i]; pts, ns = [], []; step, lift = r.uniform(.004, .009), r.uniform(.0008, .0030)
+        for j in range(8):
+            c, n = hit(tree, a, .03)
+            if c is None: break
+            n = n * np.sign(n @ (c - eye + [0, -.01, .08])); pts.append(c + n * (lift * np.sin(j / 7 * 2.6) + .0003)); ns.append(n); d = unit(d + r.normal(0, .06, 3) - n * (d @ n)); a = c + d * step
+        if len(pts) == 8: ribbon(pts, ns, r.uniform(.00025, .0005))
+    # Under the hair the skin is dark with roots, so its edge fades instead of ending in a line.
+    k = next(x for x in o.parts if x['m'] == 'skin'); from scipy.spatial import cKDTree
+    d = cKDTree(np.concatenate([q.mean(1), p])).query(k['p'])[0]; w = np.clip(1.25 - d / .011, 0, 1) * (k['p'][:, 1] > eye[1] - .03) * (k['p'][:, 2] < eye[2] + .06); a = o.materials['skin']['color']; n = a.shape[0]; m = np.zeros((n, n), np.float32)
+    for c, z in zip(k['uv'][k['t']], w[k['t']].mean(1)):
+        if z > .02: cv2.fillConvexPoly(m, np.round(c * n * 16).astype(np.int32), float(z), cv2.LINE_8, 4)
+    m = cv2.GaussianBlur(m, (0, 0), 7) * (.75 + .25 * np.clip(cv2.GaussianBlur(r.normal(size=(n, n)).astype(np.float32), (0, 0), 1.2) * 4, -1, 1)); dark = srgb(np.array(o.materials['hair']['shade'], np.float32) * 1.4); o.materials['skin']['color'] = a * (1 - m[..., None] * .8) + dark * m[..., None] * .8
+    if P: o.material('hair strand', tint=o.materials['hair']['shade'], rough=.30, both=True); o.add('hair strand', np.concatenate(P), np.concatenate(T), np.concatenate(U), 'head')
 def rounded(p, f, uv):
     """Rounds a head once more. f: quads, uv: a place per corner of each."""
     me = bpy.data.meshes.new('h'); me.from_pydata(p.tolist(), [], [list(map(int, dict.fromkeys(q))) for q in f]); l = me.uv_layers.new(); l.uv.foreach_set('vector', np.concatenate([[uv[i, q.tolist().index(v)] for v in dict.fromkeys(q.tolist())] for i, q in enumerate(f)]).astype(np.float32).ravel()); ob = bpy.data.objects.new('h', me); bpy.context.scene.collection.objects.link(ob); m = ob.modifiers.new('s', 'SUBSURF'); m.levels = 1; m.uv_smooth = 'PRESERVE_BOUNDARIES'; e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); q = e.to_mesh(); n = len(q.loops); vi = np.empty(n, np.int32); q.loops.foreach_get('vertex_index', vi); w = np.empty(n * 2, np.float32); q.uv_layers[0].uv.foreach_get('vector', w); w = w.reshape(-1, 2).astype(float); P = np.array([v.co for v in q.vertices]); q.calc_loop_triangles(); T = np.array([t.loops for t in q.loop_triangles]); e.to_mesh_clear(); bpy.data.objects.remove(ob, do_unlink=True)
@@ -74,7 +117,7 @@ def rounded(p, f, uv):
 def head(o, h, below, hands=True, fine=True):
     """The head and neck down to a height, and the hands up to the wrist."""
     f, ft = h.part('body'); uv = h.src.UV[ft]; new = skin_uv(uv.reshape(-1, 2)).reshape(uv.shape); ok = (new >= 0).all((1, 2)); y = h.P[f][:, :, 1]; names = np.array(h.names); who = names[o.body.who[f]]; up = ok & (y.min(1) > below) & np.isin(who, ['head', 'neck_01', 'spine_03', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r']).all(1)
-    p, t, q = rounded(h.P, f[up], new[up]) if fine else (None, None, None); used = np.unique(t); at = np.full(len(p), -1); at[used] = np.arange(len(used)); o.add('skin', p[used], at[t], q[used], only=['head', 'neck_01', 'spine_03', 'clavicle_l', 'clavicle_r'])
+    p, t, q = rounded(h.P, f[up], new[up]) if fine else (None, None, None); used = np.unique(t); at = np.full(len(p), -1); at[used] = np.arange(len(used)); o.add('skin', p[used], at[t], q[used], only=['head', 'neck_01', 'spine_03', 'clavicle_l', 'clavicle_r']); gloss(o, h, p[used], at[t], q[used])
     if hands:
         k = np.zeros(len(f), bool)
         for s in 'lr': k |= np.isin(who, [f'lowerarm_{s}', *arms_of(h, s)]).all(1)
@@ -102,7 +145,7 @@ def features(o, h, eyes='darkbrown', brow='eyebrow001', lash='eyelashes02', hair
     solid = [i for i, t in enumerate(q['ft']) if a[np.clip(((1 - q['uv'][t][:, 1]) * n).astype(int), 0, n - 1), np.clip((q['uv'][t][:, 0] * n).astype(int), 0, n - 1)].mean() > .5]; q['f'], q['ft'] = [q['f'][i] for i in solid], [q['ft'][i] for i in solid]; proxy(o, h, q, 'eyes')
     for m, n, cut in (('lash', f'eyelashes_{lash}', .35), ('lash brow', f'eyebrows_{brow}', .25)): o.material(m, color=rgba(f'{ARA}/textures/{n}.png', tuple(x * .35 for x in shade)), rough=.7, cut=cut, both=True); proxy(o, h, n, m)
     if hair:
-        a = rgba(f'{ARA}/textures/hair_{hair}.png', shade, size); l = a[..., :3].mean(-1); gy, gx = np.gradient(cv2.GaussianBlur(l, (0, 0), .8)); nn = np.stack([-gx * 14, np.zeros_like(gx), np.ones_like(gx)], -1); nn /= np.linalg.norm(nn, axis=-1, keepdims=True); o.material('hair', color=a, normal=nn * .5 + .5, rough=.42, cut=.45, both=True); proxy(o, h, 'hair_' + hair, 'hair')
+        a = rgba(f'{ARA}/textures/hair_{hair}.png', shade, size); l = a[..., :3].mean(-1); gy, gx = np.gradient(cv2.GaussianBlur(l, (0, 0), .8)); nn = np.stack([-gx * 24, np.zeros_like(gx), np.ones_like(gx)], -1); nn /= np.linalg.norm(nn, axis=-1, keepdims=True); o.material('hair', color=a, normal=nn * .5 + .5, rough=.36, cut=.45, both=True, shade=tuple(np.array(shade) * (.55 if max(shade) < .1 else .9))); proxy(o, h, 'hair_' + hair, 'hair'); g = [x for x in o.parts if x['m'] == 'hair']; strands(o, h, np.concatenate([x['p'] for x in g]), np.concatenate([x['t'] for x in g]), np.concatenate([x['uv'] for x in g]), **(dict(rim=0, over=0) if hair.startswith('short') else {}))
 
 # ---------- coats ----------
 
@@ -246,9 +289,11 @@ def shirt(o, name, color, ease=.010, along=.05, round_=.05, neck=.028, cuff=.95,
     p, f, top = coat(o, tail, .0, ease, along, round_, hem=.04, collar=collar, cuff=cuff, seed=seed, levels=levels, steps=60); p2, f2 = p, f
     for l in W.rims(f): p2, f2 = W.hem(p2, f2, l, .012, .002)
     return p2, f2, lambda q: lay(o, name, q, f2, color, most)
-def pants(o, name, color=(1, 1, 1), most=16000, top=.03, along=.07, round_=.05, seed=6, ankle=.93, levels=2):
+def pants(o, name, color=(1, 1, 1), most=16000, top=.03, along=.07, round_=.05, seed=6, ankle=.93, levels=2, over=None):
     """The lower half of a suit, up to the belt."""
-    p, f = suit(o, ease=.010, along=along, round_=round_, ankle=ankle, seed=seed, levels=levels); y = o.body.bone('pelvis')[0][1] + top; f = [q for q in f if max(p[v][1] for v in q) < y and all(abs(p[v][0]) < .30 for v in q)]; used = np.unique(np.concatenate([np.array(q) for q in f])); at = np.full(len(p), -1); at[used] = np.arange(len(used)); lay(o, name, p[used], [[at[v] for v in q] for q in f], color, most)
+    p, f = suit(o, ease=.010, along=along, round_=round_, ankle=ankle, seed=seed, levels=levels)
+    if over: p = W.under(p, f, *over, gap=.012, reach=.09)
+    y = o.body.bone('pelvis')[0][1] + top; f = [q for q in f if max(p[v][1] for v in q) < y and all(abs(p[v][0]) < .30 for v in q)]; used = np.unique(np.concatenate([np.array(q) for q in f])); at = np.full(len(p), -1); at[used] = np.arange(len(used)); lay(o, name, p[used], [[at[v] for v in q] for q in f], color, most)
 def shoes(o, h, kind, bright=1., rough=.35): o.material('boots', color=linearless(f'{ARA}/textures/outfit_shoes{kind}.jpg', bright), rough=rough, metal=0.); proxy(o, h, f'shoes_shoes{kind}', 'boots')
 def soft_plate(color, rough=.8, **k): return dict(color=color, rough=rough)
 
@@ -272,7 +317,7 @@ def clerk(S):
     # Open in front, where the shirt shows.
     f = without(p, f, J('neck_01')[0], lambda m: (m[:, 1] > -.10) & (np.abs(m[:, 0]) < .045) & (m[:, 2] > 0)); p2, f2 = p, f
     for l in W.rims(f): p2, f2 = W.hem(p2, f2, l, .015, .003)
-    o.materials['cloth']['both'] = True; lay(o, 'cloth', p2, f2, (.040, .043, .055), 26000); pants(o, 'cloth', (.040, .043, .055), along=.05, round_=.04)
+    o.materials['cloth']['both'] = True; lay(o, 'cloth', p2, f2, (.040, .043, .055), 26000); pants(o, 'cloth', (.040, .043, .055), along=.05, round_=.04, over=(p, f))
     P = Plates(o, 'trim', read(f'{ART}/weave_s.webp')[..., 1], 1024, rain=0, wear=0., under=(.1, .1, .1)); y0, y1 = J('pelvis')[0][1], J('neck_01')[0][1]; wool, white = dict(color=(.040, .043, .055), rough=.8), dict(color=(.50, .50, .52), rough=.7)
     # The open front: a white wedge of shirt, a tie, and lapels that lie on it.
     top_y, low_y = y1 + .002, y0 + .20
@@ -313,7 +358,14 @@ def courier(S):
     arm = [b.names.index('lowerarm_l'), b.names.index('lowerarm_r'), b.names.index('upperarm_l'), b.names.index('upperarm_r')]; near = surface(p, f)
     # Padded: seams pull it in every 9 cm.
     n = W.normals(p, W.tris(f)); w = b.weights(p); trunk = 1 - w[:, arm].sum(1); puff = np.abs(np.sin((p[:, 1] - .02 * np.abs(p[:, 0])) / .085 * np.pi)) ** .55; n *= np.sign((n * (p - p.mean(0)) * [1, 0, 1]).sum(1).mean()); p = p + n * ((puff - .75) * .018 * np.clip(trunk * 2, 0, 1))[:, None]; p2, f2 = p, f
-    for l in W.rims(f): p2, f2 = W.hem(p2, f2, l, .014, .004)
+    for l in W.rims(f): p2, f2 = W.hem(p2, f2, l, .03, .012, snug=.68 if abs(p[l][:, 0].mean()) > .2 else 1.)
+    # A ribbed band holds each sleeve above the elbow, and hides where the padding ends.
+    for l in W.rims(f):
+        c = p[l]; m = c.mean(0)
+        if abs(m[0]) < .2: continue
+        s = 'l' if m[0] > 0 else 'r'; axis = np.linalg.svd(c - m)[2][2]; axis = axis * np.sign(axis @ (J('upperarm_' + s)[1] - J('upperarm_' + s)[0])); u = unit(np.cross(axis, [0, 0, 1.])); v = np.cross(axis, u); th = np.linspace(0, 2 * np.pi, 97); off = c - m; R = np.median(np.hypot(off @ u, off @ v)) * .90; k = np.linspace(0, 2 * np.pi, 15)
+        rad = R + .009 * np.sin(k)[:, None] + .0016 * np.sign(np.sin(th * 48))[None] * (np.sin(k)[:, None] > .1); q0 = m + axis * .010 + axis * (.036 * np.cos(k))[:, None, None] + rad[..., None] * (np.cos(th)[None, :, None] * u + np.sin(th)[None, :, None] * v); i = np.arange(15 * 97).reshape(15, 97); z = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); t = np.concatenate([z[:, [0, 1, 2]], z[:, [0, 2, 3]]]); fn = W.normals(q0.reshape(-1, 3), t); t = t if (fn[3 * 97 + 5] * (q0[3, 5] - m)).sum() > 0 else t[:, ::-1]
+        o.add('cloth', q0.reshape(-1, 3), t, np.stack(np.broadcast_arrays(th[None] * R / .26, k[:, None] * .1), -1).reshape(-1, 2), None, (.028, .029, .032), only=['upperarm_' + s, 'lowerarm_' + s])
     lay(o, 'shell', p2, f2, (.33, .075, .010), 28000); lay(o, 'cloth', W.under(q, g, p, f, .010), g, (.050, .054, .058), 24000); near = surface(p2, f2)
     P = Plates(o, 'trim', read(f'{ART}/plastic_s.webp')[..., 1], 1024, rain=.5, wear=.5); lo, hi = J('pelvis')[0][1] - .10, J('neck_01')[0][1] + .01; black = dict(color=(.025, .025, .028), rough=.55)
     def zipper(d): d.groove([(.5, 0), (.5, 1)], 1.2, 1.2); [d.lift([(.40, t), (.60, t), (.60, t + .004), (.40, t + .004)], .9, .15, (.35, .35, .36), .35, .9) for t in np.linspace(.01, .985, 110)]

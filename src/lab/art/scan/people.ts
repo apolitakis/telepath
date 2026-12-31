@@ -1,4 +1,4 @@
-import { type Bone, type Group, MathUtils, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { type Bone, type Group, MathUtils, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, PlaneGeometry, Quaternion, ShaderMaterial, SkinnedMesh, Vector3 } from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { air, boxed } from './glsl.ts';
 import { GAIN } from './lights.ts';
@@ -158,6 +158,28 @@ export async function thing(loader: GLTFLoader, url: string): Promise<Object3D> 
     live(o.material as MeshStandardMaterial);
   });
   return scene;
+}
+
+/** A car at the curb, its lamps on, with the dark that lies under it. Front toward `yaw`. */
+export function parked(car: Object3D, at: [number, number, number], yaw: number): Object3D {
+  car.position.set(...at);
+  car.rotation.y = MathUtils.degToRad(yaw);
+  car.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.frustumCulled = false;
+    const m = o.material as MeshStandardMaterial;
+    m.emissiveIntensity = 5;
+    m.color.multiplyScalar(0.62);
+    live(m);
+  });
+  const dark = new Mesh(new PlaneGeometry(2.7, 5.7).rotateX(-Math.PI / 2), new ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+    vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec2 vAt; void main() { vec2 q = abs(vAt) - vec2(0.55, 2.0); float d = length(max(q, 0.0)); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.93 * (1.0 - smoothstep(0.0, 0.75, d))); }',
+  }));
+  dark.position.y = 0.008;
+  car.add(dark);
+  return car;
 }
 
 /** Arms hang, elbows give a little. */

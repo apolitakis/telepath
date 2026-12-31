@@ -143,9 +143,15 @@ def cloth_uv(p, faces, angle=66):
     q, w = p[vi[T]], uv[T]; a3 = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1); d1, d2 = w[:, 1] - w[:, 0], w[:, 2] - w[:, 0]; a2 = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]); uv *= np.sqrt(a3.sum() / a2.sum())
     key, first, back = np.unique(np.c_[vi, (uv * 20000).round()], axis=0, return_index=True, return_inverse=True); return vi[first], back.ravel()[T], uv[first]
 
-def hem(p, faces, loop, wide=.012, thick=.004):
-    """Turns an open edge in, so that cloth has a thickness where it ends."""
-    q = p[loop]; mid = q.mean(0); out = normals(p, tris(faces))[loop]; along = unit(np.roll(q, -1, 0) - np.roll(q, 1, 0)); away = unit(np.cross(along, out)); inner = p[[f for f in range(len(p))]].mean(0); away *= np.sign(((q - inner) * away).sum(1).mean())
+def hem(p, faces, loop, wide=.012, thick=.004, snug=1.):
+    """Turns an open edge in, so that cloth has a thickness where it ends. snug: how far an elastic draws it together."""
+    q = p[loop]; mid = q.mean(0); far = np.linalg.norm(q - mid, axis=1).mean(); axis = np.linalg.svd(q - mid)[2][2]; flat = np.abs((q - mid) @ axis).mean() < .16 * far; inner = np.delete(np.arange(len(p)), loop); inner = p[inner[np.argsort(np.linalg.norm(p[inner] - mid, axis=1))[:len(loop) * 4]]].mean(0)
+    if flat:
+        # A sleeve or a skirt ends in one plane, near enough. The edge is evened out, and everything follows the plane.
+        for _ in range(5): q = q * .5 + (np.roll(q, 1, 0) + np.roll(q, -1, 0)) * .25
+        axis = axis * np.sign((mid - inner) @ axis); e = q - mid; h = e @ axis; q = mid + (e - h[:, None] * axis) * snug + (h * .5)[:, None] * axis; out = unit((e - h[:, None] * axis)); away = np.broadcast_to(axis, q.shape); p = p.copy(); p[loop] = q
+    else:
+        out = normals(p, tris(faces))[loop]; along = unit(np.roll(q, -1, 0) - np.roll(q, 1, 0)); away = unit(np.cross(along, out)); away = away * np.sign(((q - p.mean(0)) * away).sum(1).mean())
     return grow(p, faces, loop, [lambda b: b + away * thick * .5 - out * thick * .5, lambda b: b - out * thick * 1.6, lambda b: b - out * thick * 1.8 - away * wide])[:2]
 
 # ---------- plates ----------

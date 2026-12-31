@@ -89,11 +89,12 @@ def far(o, most=15000, px=1024):
     from scipy.spatial import cKDTree
     q = Person.__new__(Person); q.h, q.name, q.body, q.parts, q.materials, q.mesh = o.h, o.name, o.body, [], {}, o.name; small = {}
     for n, m in o.materials.items():
+        if n == 'hair strand': continue
         q.materials[n] = dict(m)
         for k in ('color', 'normal', 'orm', 'glow'):
             if k in m: a = m[k]; size = min(a.shape[0], px if a.shape[0] >= 2048 else px // 2); small.setdefault(id(a), cv2.resize(a.astype(np.float32), (size, size), interpolation=cv2.INTER_AREA)); q.materials[n][k] = small[id(a)]
-    total = sum(len(x['t']) for x in o.parts)
-    for x in o.parts:
+    parts = [x for x in o.parts if x['m'] != 'hair strand']; total = sum(len(x['t']) for x in parts)
+    for x in parts:
         n = len(x['t']); want = max(n * most / total, 8)
         # Joined where the picture is cut, or the seams would open.
         _, first, back = np.unique((x['p'] * 20000).round(), axis=0, return_index=True, return_inverse=True); back = back.ravel(); t = back[x['t']]; ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); t, corner = t[ok], x['t'][ok]; me = bpy.data.meshes.new('f'); me.from_pydata(x['p'][first].tolist(), [], t.tolist())

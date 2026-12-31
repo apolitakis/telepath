@@ -229,7 +229,7 @@ def closeup(z0, z1):
     for n, zz, yy, w, tilt in (('quiet', 2.52, 1.52, .3, .8), ('missing', 2.16, 1.60, .21, -2.2), ('room', 1.94, 1.98, .24, 1.6), ('festival', 2.55, 2.02, .32, -1), ('missing', .27, 2.35, .21, 3)):
         h = w * 1.4; c, s = np.cos(np.radians(tilt)), np.sin(np.radians(tilt)); q = lambda a, b, d=.004: F(zz - (a * c - b * s), yy + a * s + b * c, d)
         if zz == 2.52 or zz == 2.55: zz -= .22
-        picture(n, q(0, 0), q(w, 0), q(w, h), q(0, h))
+        k = .009 if n == 'missing' else .004; picture(n, q(0, 0, k), q(w, 0, k), q(w, h, k), q(0, h, k))
     facebox('sheet', z0 + .28, 2.7, z0 + .92, 3.22, -.02, .03, .005, tint='grey'); [facebox('sheet', z0 + .32, 2.75 + k * .055, z0 + .88, 2.785 + k * .055, .01, .045, .004, tint='grey') for k in range(8)]
     # A bulkhead lamp in a cage throws the warm patch you read the wall by.
     lz = 1.75; lathe('sheet', [(0, 0), (.1, 0), (.105, .05), (.09, .06)], V(0, 0, 0), 20, 'grey', m=lambda q, d=False: (V(q[1], q[0], q[2]) if d else V(X + q[1], 2.72 + q[0], lz + q[2])))

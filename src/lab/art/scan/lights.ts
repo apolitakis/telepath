@@ -11,12 +11,12 @@ export const LAMPS: Lamp[] = (raw as [number[], number[], number[], number[], nu
 export const GAIN = 5;
 
 /** Neon by number, as in signs.py. */
-export const NEON = [new Color(1, 0.055, 0.16), new Color(1, 0.62, 0.3), new Color(1, 0.36, 0.04), new Color(1, 0.72, 0.42)].map((c, i) => c.multiplyScalar([9, 6, 8, 6][i]));
+export const NEON = [new Color(1, 0.055, 0.16), new Color(1, 0.62, 0.3), new Color(1, 0.36, 0.04), new Color(1, 0.72, 0.42)].map((c, i) => c.multiplyScalar([6, 4.2, 5.5, 4][i]));
 
 /** Bare lamps by number, as lit_as() in city.py names them. */
 export const GLOW = [
-  [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [17, 10, 4.6], [6, 7.4, 6.6], [3.4, 4.2, 4.3], [16, 5, 2.2], [40, 22, 9], [4.2, 3.6, 2.5],
-  [0.3, 3, 1.6], [4.6, 4.1, 3.4], [9, 5.6, 2.8], [2.2, 2.6, 2.4], [9, 4.6, 1.2], [9, 0.5, 0.25], [0.3, 2.2, 3], [3, 1.6, 0.5], [2.6, 0.4, 0.9],
+  [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [17, 10, 4.6], [3.6, 4.4, 4], [2.2, 2.7, 2.8], [16, 5, 2.2], [40, 22, 9], [4.2, 3.6, 2.5],
+  [0.3, 3, 1.6], [2.9, 2.6, 2.1], [9, 5.6, 2.8], [2.2, 2.6, 2.4], [9, 4.6, 1.2], [9, 0.5, 0.25], [0.3, 2.2, 3], [3, 1.6, 0.5], [2.6, 0.4, 0.9],
 ] as const;
 
 /** Paint colors by number, as TINTS in shapes.py. Paint is dull and dirty here: the light brings the color. */

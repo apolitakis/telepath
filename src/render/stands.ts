@@ -45,7 +45,7 @@ export class Stands {
       const root = new Group();
       root.position.set(s.x, s.y + 1.22, s.z);
       root.rotation.y = Math.atan2(w.place.start.x - s.x, w.place.start.z - s.z) + Math.PI;
-      const hands = { left: new Hand(-1), right: new Hand(1) };
+      const hands = { left: new Hand(-1, true), right: new Hand(1, true) };
       for (const h of [hands.left, hands.right]) {
         h.paint(kit.color);
         root.add(h.root);

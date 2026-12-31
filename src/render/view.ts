@@ -8,6 +8,8 @@ import { blockMesh, flat, paintBlock } from './block.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
+import { loadHands } from './hand-skin.ts';
+import { loadPeople } from './real.ts';
 import { Hands } from './hands.ts';
 import { lookOf, shared, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
@@ -115,7 +117,7 @@ export class View {
   /** Puts on a look. Everything is fetched first and then changes at once, so it can be called while playing. */
   async wear(id: string): Promise<void> {
     const look = lookOf(id);
-    const [light, dress] = await Promise.all([this.sun.load(look), this.dressing.load(look), look.style === 4 ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null]);
+    const [light, dress] = await Promise.all([this.sun.load(look), this.dressing.load(look), look.style === 4 ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), look.style === 4 ? loadPeople() : null]);
     light();
     dress();
     paintBlock(look, this.block);
@@ -130,6 +132,7 @@ export class View {
     this.day.visible = !this.night;
     this.doors.paint(look);
     this.eyes = look.eyes;
+    this.crowd.forget();
     glassTint.value = new Color(look.skins.glass);
     this.stale = true;
   }
@@ -155,6 +158,7 @@ export class View {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h);
     this.finish.resize(Math.round(w * ratio), Math.round(h * ratio));
+    this.wet.scale = [0.4, 0.6, 0.8][this.settings.detail];
     this.wet.resize(Math.round(w * ratio), Math.round(h * ratio));
     this.camera.aspect = this.handCamera.aspect = w / h;
   }
@@ -211,7 +215,7 @@ export class View {
     this.handCamera.quaternion.copy(this.camera.quaternion);
     this.finish.mood.open.value = this.open;
     this.doors.update(world.space.doors);
-    this.crowd.update(world, part, seconds);
+    this.crowd.update(world, part, seconds, this.camera.position);
     this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo;

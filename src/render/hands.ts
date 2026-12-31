@@ -1,77 +1,21 @@
-import { Bone, Color, Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3, type PerspectiveCamera, Mesh } from 'three';
+import { Bone, Color, Group, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import type { Settings } from '../app/settings.ts';
 import { bodyMaterial } from './body.ts';
 import { GUN } from './figures.ts';
-import { sculpt, type Lump } from './clay.ts';
+import { sculpt } from './clay.ts';
+import { handUniforms, shapes, skinMaterial, sleeveMaterial } from './hand-skin.ts';
+import { shared } from './light.ts';
+import bonesOf from '../assets/hand-bones.json';
 
 /*
  * A right hand at rest: the wrist at 0, fingers toward -z, the palm down, the thumb toward -x. The left hand is its
  * mirror image. Bones: 0 forearm, 1 palm, then three each for the thumb, index, middle, ring and little finger.
+ * The shape, the skin and where the bones sit come from tools/hand.py.
  */
 type Triple = readonly [number, number, number];
-const FINGERS: readonly { root: Triple; bones: Triple; r: Triple; splay: number }[] = [
-  { root: [-0.03, 0.003, -0.09], bones: [0.043, 0.026, 0.022], r: [0.0098, 0.0088, 0.0078], splay: 0.07 },
-  { root: [-0.009, 0.006, -0.096], bones: [0.048, 0.03, 0.023], r: [0.0099, 0.009, 0.0079], splay: 0.01 },
-  { root: [0.012, 0.004, -0.091], bones: [0.044, 0.028, 0.022], r: [0.0094, 0.0085, 0.0075], splay: -0.05 },
-  { root: [0.0305, -0.001, -0.081], bones: [0.034, 0.021, 0.02], r: [0.0083, 0.0074, 0.0066], splay: -0.12 },
-];
-const THUMB: readonly Triple[] = [[-0.02, -0.009, -0.02], [-0.046, -0.016, -0.05], [-0.06, -0.015, -0.081], [-0.066, -0.012, -0.108]];
+const { bones: BONES, tips: TIPS } = bonesOf as unknown as { bones: readonly Triple[]; tips: readonly Triple[] };
 
-const SKIN = 0;
-const NAIL = 1;
-const CLOTH = 2;
-const LINING = 3;
-const BRASS = 4;
-
-function handLumps(): Lump[] {
-  const out: Lump[] = [
-    // The forearm, its two bones showing at the wrist.
-    { a: [0, 0, 0.26], b: [0, 0.001, 0.03], r: 0.036, rb: 0.0265, flat: [1, 0.86, 1], bone: 0, paint: SKIN, melt: 0.02 },
-    { a: [0.017, 0.012, 0.018], r: 0.009, bone: 0, paint: SKIN, melt: 0.014 },
-    { a: [0, 0, 0.03], b: [0, 0, -0.02], r: 0.0255, rb: 0.026, flat: [1.05, 0.68, 1], bone: 1, paint: SKIN, melt: 0.02 },
-    // Ball of the thumb, and the pad across from it.
-    { a: [-0.021, -0.01, -0.024], b: [-0.037, -0.013, -0.048], r: 0.0165, rb: 0.013, bone: 1, paint: SKIN, melt: 0.014 },
-    { a: [0.022, -0.009, -0.02], b: [0.026, -0.007, -0.062], r: 0.0135, rb: 0.0115, bone: 1, paint: SKIN, melt: 0.014 },
-  ];
-  FINGERS.forEach(({ root, bones, r, splay }, f) => {
-    // Bones in the back of the hand, with a knuckle on each.
-    out.push({ a: [root[0] * 0.55, 0.002, -0.012], b: [root[0], root[1] - 0.002, root[2]], r: 0.0125, rb: 0.0118, bone: 1, paint: SKIN, melt: 0.011 });
-    out.push({ a: [root[0], root[1] + 0.0025, root[2] + 0.001], r: 0.0106, bone: 1, paint: SKIN, melt: 0.006 });
-    let [x, y, z] = root;
-    for (const k of [0, 1, 2] as const) {
-      const to: Triple = [x - Math.sin(splay) * bones[k], y - 0.0008 * k, z - Math.cos(splay) * bones[k]];
-      const bone = 5 + f * 3 + k;
-      out.push({ a: [x, y, z], b: to, r: r[k], rb: r[Math.min(2, k + 1)] * (k === 2 ? 0.93 : 1), bone, paint: SKIN, melt: 0.007 });
-      // Joints are a little thicker than what lies between, and the pads underneath are soft.
-      if (k > 0) out.push({ a: [x, y + 0.0012, z], r: r[k] * 1.03, bone, paint: SKIN, melt: 0.008 });
-      out.push({ a: [(x + to[0]) / 2, y - 0.0026, (z + to[2]) / 2], r: r[k] * 0.84, flat: [1, 0.9, 1.35], bone, paint: SKIN, melt: 0.008 });
-      if (k === 2) out.push({ a: [to[0], to[1] + 0.0052, to[2] + 0.0045], r: 0.0046, flat: [1.12, 0.45, 1.5], bone, paint: NAIL, melt: 0.0012 });
-      [x, y, z] = to;
-    }
-  });
-  THUMB.slice(0, 3).forEach((a, k) => {
-    const r = [0.0165, 0.0118, 0.0104, 0.0088];
-    out.push({ a, b: THUMB[k + 1], r: r[k], rb: r[k + 1], bone: 2 + k, paint: SKIN, melt: 0.007 });
-  });
-  out.push({ a: [-0.0685, -0.0055, -0.1055], r: 0.0056, flat: [0.9, 0.5, 1.4], bone: 4, paint: NAIL, melt: 0.0015 });
-  return out;
-}
-
-/** The sleeve: a wide cuff of cloth, folded back to show its lining, with a brass ring where it is held. */
-function sleeveLumps(): Lump[] {
-  const out: Lump[] = [
-    { a: [0, -0.004, 0.44], b: [0, -0.004, 0.155], r: 0.056, rb: 0.049, flat: [1, 0.9, 1], bone: 0, paint: CLOTH, melt: 0.01 },
-    { a: [0, -0.004, 0.182], b: [0, -0.004, 0.152], r: 0.0545, rb: 0.058, flat: [1, 0.9, 1], bone: 0, paint: LINING, melt: 0.003 },
-    { a: [0, -0.004, 0.23], b: [0, -0.004, 0.1], r: 0.043, rb: 0.049, flat: [1, 0.9, 1], bone: 0, paint: LINING, melt: 0.004, cut: true },
-    { a: [0, 0.0005, 0.083], b: [0, 0.0005, 0.07], r: 0.0325, flat: [1, 0.87, 0.6], bone: 0, paint: BRASS, melt: 0.002 },
-  ];
-  // Folds that run along it.
-  for (let i = 0; i < 9; i++) {
-    const t = i * 0.698 + 0.3;
-    out.splice(1, 0, { a: [Math.cos(t) * 0.051, Math.sin(t) * 0.047 - 0.004, 0.42], b: [Math.cos(t + 0.25) * 0.044, Math.sin(t + 0.25) * 0.04 - 0.004, 0.2], r: 0.008, rb: 0.006, bone: 0, paint: CLOTH, melt: 0.012 });
-  }
-  return out;
-}
+const at = new Vector3();
 
 /** How a hand is held, in the eyes' space: right, up and back are positive. Angles in radians. */
 export interface Pose {
@@ -139,15 +83,10 @@ export const POSES = {
   offer: { at: [0.15, -0.02, -0.42], turn: [0.7, 0.45, 0.6], curl: [0.2, 0.15, 0.18, 0.24, 0.3], spread: 0.6, wrist: 0.2 },
 } as const satisfies Record<string, Pose>;
 
-let clay: ReturnType<typeof sculpt>[] | null = null;
-
-/** One hand: clay on bones, and a spring on every number of its pose. */
+/** One hand: a skin on bones, and a spring on every number of its pose. */
 export class Hand {
   readonly root = new Group();
-  readonly material = bodyMaterial([
-    { color: 0x8f5f45, shine: 0.13, stuff: 2 }, { color: 0xcf9a80, shine: 0.5 }, { color: 0xffb51f, shine: 0.05, stuff: 1 },
-    { color: 0xd8265a, shine: 0.12, stuff: 1 }, { color: 0xe8b04a, shine: 0.9, stuff: 3 },
-  ]);
+  readonly own = handUniforms();
   private readonly bones: Bone[];
   private readonly side: 1 | -1;
   private readonly now: number[];
@@ -160,41 +99,26 @@ export class Hand {
   hold = 0;
   private readonly tips: Vector3[] = Array.from({ length: 5 }, () => new Vector3());
 
-  constructor(side: 1 | -1) {
+  /** `plain` has fewer corners and no sleeve, for hands on a stand. */
+  constructor(side: 1 | -1, plain = false) {
     this.side = side;
     this.now = numbers(POSES.rest);
     this.want = numbers(POSES.rest);
-    clay ??= [sculpt(handLumps(), 0.0029), sculpt(sleeveLumps(), 0.0052)];
-    const bone = (parent: Bone | null, x: number, y: number, z: number, from: Triple = [0, 0, 0]): Bone => {
+    this.bones = BONES.map(([x, y, z], i) => {
       const b = new Bone();
+      const parent = i === 0 ? -1 : i === 1 ? 0 : (i - 2) % 3 === 0 ? 1 : i - 1;
+      const from = parent < 0 ? [0, 0, 0] : BONES[parent];
       b.position.set(x - from[0], y - from[1], z - from[2]);
-      parent?.add(b);
       return b;
-    };
-    const arm = bone(null, 0, 0, 0);
-    const palm = bone(arm, 0, 0, 0);
-    this.bones = [arm, palm];
-    let last = palm;
-    THUMB.slice(0, 3).forEach((at, k) => {
-      last = bone(last, ...at, k === 0 ? [0, 0, 0] : THUMB[k - 1]);
-      this.bones.push(last);
     });
-    for (const { root, bones, splay } of FINGERS) {
-      let [x, y, z] = root;
-      let before: Triple = [0, 0, 0];
-      last = palm;
-      for (const k of [0, 1, 2] as const) {
-        last = bone(last, x, y, z, before);
-        this.bones.push(last);
-        before = [x, y, z];
-        [x, y, z] = [x - Math.sin(splay) * bones[k], y - 0.0008 * k, z - Math.cos(splay) * bones[k]];
-      }
-    }
-    this.root.add(arm);
-    arm.updateMatrixWorld(true);
+    this.bones.forEach((b, i) => i > 0 && this.bones[i === 1 ? 0 : (i - 2) % 3 === 0 ? 1 : i - 1].add(b));
+    this.root.add(this.bones[0]);
+    this.bones[0].updateMatrixWorld(true);
     const skeleton = new Skeleton(this.bones);
-    for (const g of clay) {
-      const mesh = new SkinnedMesh(g, this.material);
+    const skins: [BufferGeometry, ShaderMaterial][] = [[plain ? shapes.plain : shapes.fine, skinMaterial(this.own)]];
+    if (!plain) skins.push([shapes.sleeve, sleeveMaterial(this.own)]);
+    for (const [g, material] of skins) {
+      const mesh = new SkinnedMesh(g, material);
       mesh.frustumCulled = false;
       mesh.bind(skeleton, new Matrix4());
       this.root.add(mesh);
@@ -204,26 +128,22 @@ export class Hand {
 
   /** One paint all over, for a hand that is a statue. */
   paint(color: number): void {
-    const { paints, kinds } = this.material.uniforms as { paints: { value: Color[] }; kinds: { value: { x: number; y: number }[] } };
-    paints.value.forEach((p, i) => p.setHex(i === 1 || i === 4 ? 0xfff3d6 : color));
-    kinds.value.forEach((k) => Object.assign(k, { x: 0.45, y: 0 }));
+    const { r, g, b } = new Color(color);
+    this.own.glove.value.set(r, g, b, 2);
   }
 
-  private own: { paints: Color[]; kinds: [number, number][] } | null = null;
   /** Somebody else's sleeve and glove, or with nothing, your own again. */
   wear(glove?: number, sleeve?: number, cuff?: number): void {
-    const { paints, kinds } = this.material.uniforms as { paints: { value: Color[] }; kinds: { value: { x: number; y: number }[] } };
-    this.own ??= { paints: paints.value.map((p) => p.clone()), kinds: kinds.value.map((k) => [k.x, k.y]) };
     const { own } = this;
-    paints.value.forEach((p, i) => p.copy(own.paints[i]));
-    kinds.value.forEach((k, i) => Object.assign(k, { x: own.kinds[i][0], y: own.kinds[i][1] }));
+    const { r, g, b } = new Color(glove ?? 0);
+    own.glove.value.set(r, g, b, glove === undefined ? 0 : 1);
+    own.shell.value.setHex(sleeve ?? 0x17181a);
+    own.hem.value.setHex(cuff ?? 0x0b0b0c);
     if (glove === undefined) return;
-    for (const i of [0, 1]) {
-      paints.value[i].setHex(glove);
-      Object.assign(kinds.value[i], { x: 0.3, y: 1 });
-    }
-    paints.value[3].setHex(sleeve!);
-    paints.value[2].setHex(cuff!);
+    // At night every coat is a dark one.
+    const night = shared.muted.value;
+    for (const c of [own.shell.value, own.hem.value]) c.lerp(new Color(0.03, 0.03, 0.034), night * 0.75);
+    own.glove.value.multiplyScalar(1 - night * 0.6).setW(1);
   }
 
   /** Heads for a pose. `stiff` is how eagerly, and `damp` under 1 swings past it. */
@@ -286,9 +206,9 @@ export class Hand {
   /** Where a fingertip is in the world: 0 thumb to 4 little. */
   tip(finger: number): Vector3 {
     const out = this.tips[finger];
-    if (finger === 0) out.set(THUMB[3][0] - THUMB[2][0], 0.003, THUMB[3][2] - THUMB[2][2]);
-    else out.set(0, 0, -FINGERS[finger - 1].bones[2]);
-    return this.bones[finger === 0 ? 4 : 4 + finger * 3].localToWorld(out);
+    const bone = 4 + finger * 3;
+    out.fromArray(TIPS[finger]).sub(at.fromArray(BONES[bone]));
+    return this.bones[bone].localToWorld(out);
   }
 
   /** The middle of the palm, a little under the skin. */
@@ -341,7 +261,7 @@ export class Hands {
       hand.update(dt, [
         this.lagX + step * 0.004 * bob, this.lagY + breath * 0.0022 - Math.abs(Math.cos(body.stride)) * 0.012 * bob + body.air * 0.02 - body.low * 0.012, step * 0.028 * bob,
       ], [breath * 0.01 + this.lagY * 2 - body.air * 0.12, this.lagX * 2.4, step * 0.03 * bob]);
-      hand.material.uniforms.ink.value = this.hurt;
+      hand.own.ink.value = this.hurt;
       hand.root.updateMatrixWorld(true);
     }
     if (this.gun.visible) this.holdGun(dt);
@@ -356,6 +276,6 @@ export class Hands {
   }
 
   glow(hand: Hand, color: Color, much: number): void {
-    (hand.material.uniforms.inner.value as Color).copy(color).multiplyScalar(much);
+    hand.own.inner.value.copy(color).multiplyScalar(much);
   }
 }

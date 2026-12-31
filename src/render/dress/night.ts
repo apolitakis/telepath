@@ -388,7 +388,8 @@ function office(s: Shape): void {
   const fin: Paint = { mat: 'steel', color: 0x24262a };
   for (const x of [-7.9, -7.05, -2.9, -0.4, 1.2, 4.8, 6, 12.1, 13, 13.9]) s.box(x - 0.05, 0, -8, x + 0.05, 8.9, -7.72, fin, 0.012);
   s.box(1.3, 2.75, -8, 4.7, 2.95, -5.9, fin, 0.03);
-  s.box(1.4, 2.735, -7.95, 4.6, 2.75, -6, { mat: 'neon', color: 0xc9dcff }, 0.004);
+  // Thin lines of light set into its underside.
+  for (const z of [-7.45, -6.95, -6.45]) s.box(1.55, 2.735, z - 0.03, 4.45, 2.752, z + 0.03, { mat: 'neon', color: 0xc9dcff }, 0.004);
   for (const y of [3.95, 8.3]) s.box(-8, y, -8, 8.5, y + 0.14, -7.8, { mat: 'steel', color: 0x3a3c40 }, 0.02);
   // A dull sheet with the company's claim in thin light.
   s.box(-3.3, 3.2, -7.98, 1, 3.8, -7.9, fin, 0.01);

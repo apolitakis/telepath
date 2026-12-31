@@ -8,6 +8,8 @@ import { bodyMaterial } from './body.ts';
 import { sculpt, sculptParts } from './clay.ts';
 import { Drone } from './drone.ts';
 import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
+import { Real, realOf, type Joints } from './real.ts';
+import { shared } from './light.ts';
 
 type Triple = readonly [number, number, number];
 const v = (t: Triple, side = 1): Vector3 => new Vector3(t[0] * side, t[1], t[2]);
@@ -61,7 +63,7 @@ export interface Shown {
   readonly shade: Group;
   readonly head: Vector3;
   readonly muzzle: Vector3;
-  update(p: Person, tick: number, part: number, frame: number, seconds: number): void;
+  update(p: Person, tick: number, part: number, frame: number, seconds: number, eye?: Vector3): void;
 }
 
 /** One body: bones that answer to a Person of the rules. */
@@ -97,11 +99,20 @@ class Body implements Shown {
   /** The end of the gun. */
   readonly muzzle = new Vector3();
 
+  /** At night, a scanned person moves with these bones instead of the clay. */
+  readonly real: Real | null = null;
+  private readonly joints: Joints = JOINTS as unknown as Joints;
+
   constructor(p: Person) {
     const figure = FIGURES[p.kind.id];
+    const scan = shared.muted.value > 0 ? realOf(p.kind.id, p.id) : null;
+    if (scan) {
+      this.real = new Real(scan, figure.gun);
+      this.joints = scan.model.joints;
+    }
     let shape = shapes.get(p.kind.id);
     if (!shape) shapes.set(p.kind.id, shape = sculptParts(figure.lumps, 0.0125, armOf));
-    const at = JOINTS;
+    const at = this.joints;
     const bone = (parent: Bone | null, place: Vector3, origin?: Vector3): Bone => {
       const b = new Bone();
       b.position.copy(place).sub(origin ?? tmp[0].set(0, 0, 0));
@@ -127,16 +138,21 @@ class Body implements Shown {
     const skeleton = new Skeleton(this.bones);
     const clothes = [figure.paints, ...figure.others ?? []];
     this.material = bodyMaterial(clothes[p.id % clothes.length]);
-    for (const [material, group] of [[this.material, this.group], [flat, this.shade]] as const) {
+    if (this.real) {
+      this.group.add(this.real.group);
+      this.shade.add(this.real.shade);
+    }
+    this.group.scale.setScalar(figure.size);
+    this.shade.scale.setScalar(figure.size);
+    if (!this.real) for (const [material, group] of [[this.material, this.group], [flat, this.shade]] as const) {
       const mesh = new SkinnedMesh(shape, material);
       // Bones live in the figure's own space, and the group puts the whole figure into the world.
       mesh.bindMode = 'detached';
       mesh.bind(skeleton, new Matrix4());
       mesh.frustumCulled = false;
       group.add(mesh);
-      group.scale.setScalar(figure.size);
     }
-    if (figure.helmet) {
+    if (figure.helmet && !this.real) {
       const key = `${p.kind.id} helmet`;
       let own = shapes.get(key);
       if (!own) shapes.set(key, own = sculpt(figure.helmet, 0.0125));
@@ -181,7 +197,8 @@ class Body implements Shown {
     return Math.hypot(p.vx, p.vz) > 0.5 ? STANCES.walk : STANCES.stand;
   }
 
-  update(p: Person, tick: number, part: number, frame: number, seconds: number): void {
+  update(p: Person, tick: number, part: number, frame: number, seconds: number, eye?: Vector3): void {
+    const J = this.joints;
     for (const m of this.helmet) m.visible = p.shut;
     // A hit holds the body for a moment before it answers.
     const dt = this.still > 0 ? 0 : frame;
@@ -252,9 +269,9 @@ class Body implements Shown {
     const bounce = Math.abs(Math.sin(phase)) * 0.035 * pace;
     const sink = go('sink', stance.sink, quick);
     const breath = Math.sin(seconds * (p.mind.feels.what === 'fear' ? 5.5 : 1.8) + p.id) * (p.down ? 0 : 1);
-    const hipY = 0.95 - low * 0.36 - sink * 0.9 - 0.03 * pace + bounce - knees * 0.3 * (1 - lie) - lie * 0.0;
+    const hipY = J.hips[1] - low * 0.36 - sink * 0.9 - 0.03 * pace + bounce - knees * 0.3 * (1 - lie) - lie * 0.0;
     const [hips, spine, chest, head] = this.bones;
-    hips.position.set(0, hipY, low * 0.08 + sink * 0.15);
+    hips.position.set(0, hipY, J.hips[2] + low * 0.08 + sink * 0.15);
     const lean = go('lean', stance.lean + speed * 0.035 + low * 0.35, quick);
     const swing = Math.sin(phase) * pace;
     hips.rotation.set(-lean * 0.35, swing * 0.14, Math.cos(phase) * 0.03 * pace);
@@ -262,7 +279,7 @@ class Body implements Shown {
     chest.rotation.set(-lean * 0.3 + breath * 0.012 + whip.cx * 0.6 + (stance === STANCES.aim ? this.kick * 0.05 : 0), -swing * 0.16 + (stance === STANCES.aim ? -0.12 : 0), whip.cz * 0.6);
     const look = mix(from.look, to.look);
     head.rotation.set(lean * 0.75 - go('nod', stance.nod, quick) + p.pitch * 0.8 + whip.hx, look + (stance === STANCES.aim ? 0.12 : 0), whip.hz);
-    head.position.set(0, JOINTS.head[1] - JOINTS.chest[1] - go('hunch', stance.hunch, quick) * 0.028, JOINTS.head[2] - JOINTS.chest[2]);
+    head.position.set(0, J.head[1] - J.chest[1] - go('hunch', stance.hunch, quick) * 0.028, J.head[2] - J.chest[2]);
 
     // Falling: the knees go, and then everything tips over the way it was pushed.
     if (this.fell > 0) {
@@ -284,8 +301,8 @@ class Body implements Shown {
       const stride = Math.min(0.42, 0.12 + speed * 0.12) * pace;
       const step = Math.sin(t) * stride;
       const lift = Math.max(0, Math.cos(t)) * (0.07 + speed * 0.022) * pace;
-      const wide = 0.115 + low * 0.03 + (stance === STANCES.aim ? 0.045 : 0);
-      const target = tmp[1].set(side * wide + wayX * step, JOINTS.ankle[1] + lift, JOINTS.ankle[2] + (pace > 0.05 ? wayZ * step : 0) + (1 - pace) * side * (stance === STANCES.aim ? 0.13 : 0.03) + low * side * 0.12);
+      const wide = J.ankle[0] + 0.005 + low * 0.03 + (stance === STANCES.aim ? 0.045 : 0);
+      const target = tmp[1].set(side * wide + wayX * step, J.ankle[1] + lift, J.ankle[2] + (pace > 0.05 ? wayZ * step : 0) + (1 - pace) * side * (stance === STANCES.aim ? 0.13 : 0.03) + low * side * 0.12);
       if (lie > 0) {
         // Legs trail behind the hips.
         const l = Math.hypot(this.fallX, this.fallZ) || 1;
@@ -304,8 +321,9 @@ class Body implements Shown {
     // Hands follow the chest, as far as it has moved from where it rests.
     const carry = (hand: Vector3, side: 1 | -1, out: Vector3): Vector3 => {
       out.copy(hand);
-      out.y -= JOINTS.chest[1];
-      out.z -= JOINTS.chest[2];
+      // Hands are told for the clay figure's shoulders.
+      out.y += J.shoulder[1] - JOINTS.shoulder[1] - J.chest[1];
+      out.z += J.shoulder[2] - JOINTS.shoulder[2] - J.chest[2];
       const loose = stance === STANCES.calm || stance === STANCES.longing || stance === STANCES.grief ? 1 : 0.25;
       out.z += side * Math.sin(phase) * 0.16 * pace * loose;
       out.y += breath * 0.004;
@@ -329,6 +347,10 @@ class Body implements Shown {
       this.gun.position.z += this.kick * 0.03;
       this.gun.rotation.set(-down, side, 0, 'YXZ');
       if (lie > 0) this.gun.position.y = Math.max(0.04, this.gun.position.y);
+      if (this.real) {
+        // The wrist is behind the grip, and the grip is in the palm.
+        this.gun.position.add(tmp[0].set(-0.028, 0.035, -0.085).applyQuaternion(this.gun.quaternion));
+      }
       this.gunShade.position.copy(this.gun.position);
       this.gunShade.quaternion.copy(this.gun.quaternion);
     }
@@ -341,6 +363,16 @@ class Body implements Shown {
     this.bones[B.tailL].rotation.set(this.tails[0] * 0.6 + low * 0.3 + swing * 0.12, 0, this.tails[1] - 0.04 * pace);
     this.bones[B.tailR].rotation.set(this.tails[0] * 0.6 + low * 0.3 - swing * 0.12, 0, this.tails[1] + 0.04 * pace);
     hips.updateMatrixWorld(true);
+    if (this.real) {
+      const ahead = this.gun ? new Vector3(0, 0, -1).applyQuaternion(this.gun.quaternion) : null;
+      const above = this.gun ? new Vector3(0, 1, 0).applyQuaternion(this.gun.quaternion) : null;
+      const both = stance === STANCES.aim || stance === STANCES.ready || stance === STANCES.anger || stance === STANCES.stand || stance === STANCES.walk;
+      const across = this.gun ? new Vector3(1, 0, 0).applyQuaternion(this.gun.quaternion) : null;
+      this.real.follow(this.bones, ahead && above && across ? [
+        { side: 'r', fingers: ahead, thumb: above },
+        ...(both ? [{ side: 'l' as const, fingers: ahead.clone().addScaledVector(across, 0.7), thumb: above.clone().multiplyScalar(0.5).addScaledVector(across, -0.6) }] : []),
+      ] : [], eye ? Math.hypot(eye.x - this.group.position.x, eye.y - this.group.position.y - 1.2, eye.z - this.group.position.z) : 0);
+    }
 
     this.group.updateMatrixWorld(true);
     this.shade.position.copy(this.group.position);
@@ -355,6 +387,14 @@ class Body implements Shown {
     const rules = ruling(p.mind);
     const tint = this.material.uniforms.struck.value as Color;
     tint.setHex(FEELING[p.mind.feels.what].color).multiplyScalar(this.struck * 1.1);
+    if (this.real) {
+      this.real.struck.value.copy(tint);
+      const want = tmp[0].set(1, 0.42, 0.1);
+      if (rules && !p.down) want.setFromColor(new Color(FEELING[rules].color));
+      const { value } = this.real.visor;
+      const k = 1 - Math.exp(-6 * dt);
+      value.set(value.x + (want.x - value.x) * k, value.y + (want.y - value.y) * k, value.z + (want.z - value.z) * k, value.w + ((p.down ? 0 : rules ? 1.8 : 0.8) - value.w) * k);
+    }
     this.visor(p.down ? null : rules, dt);
   }
 
@@ -372,7 +412,7 @@ class Body implements Shown {
     const [a, b] = [this.bones[upper], this.bones[lower]];
     const root = a.getWorldPosition(new Vector3());
     const u = b.position.length();
-    const end = lower === B.foreL || lower === B.foreR ? v(JOINTS.wrist, lower === B.foreR ? 1 : -1).sub(v(JOINTS.elbow, lower === B.foreR ? 1 : -1)) : this.bones[lower + 1].position.clone();
+    const end = lower === B.foreL || lower === B.foreR ? v(this.joints.wrist, lower === B.foreR ? 1 : -1).sub(v(this.joints.elbow, lower === B.foreR ? 1 : -1)) : this.bones[lower + 1].position.clone();
     const l = end.length();
     const to = target.clone().sub(root);
     const d = Math.min(u + l - 0.002, Math.max(Math.abs(u - l) + 0.01, to.length()));
@@ -406,7 +446,13 @@ export class Crowd {
   private seconds = 0;
   private empty: { p: Person; body: Body } | null = null;
 
-  update(w: World, part: number, seconds: number): void {
+  /** Everybody gets a new body on the next frame, for a look with other people in it. */
+  forget(): void {
+    this.world = null;
+    this.empty = null;
+  }
+
+  update(w: World, part: number, seconds: number, eye?: Vector3): void {
     if (w !== this.world) {
       this.world = w;
       this.group.clear();
@@ -424,7 +470,7 @@ export class Crowd {
     this.seconds = seconds;
     for (const p of w.people) {
       const body = this.bodies.get(p.id)!;
-      body.update(p, w.tick, part, dt, seconds);
+      body.update(p, w.tick, part, dt, seconds, eye);
       // From behind their eyes, their own head would be in the way.
       body.group.visible = !p.ridden;
     }

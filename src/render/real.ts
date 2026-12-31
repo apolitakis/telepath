@@ -1,0 +1,299 @@
+import { Bone, Color, DoubleSide, FrontSide, Group, Matrix4, Quaternion, ShaderMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type MeshStandardMaterial, type Object3D } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { flat } from './block.ts';
+import { B, type JOINTS } from './figures.ts';
+import { GRAIN } from './grain.ts';
+import { LIGHT_PARS, shared } from './light.ts';
+import { SHAPED } from './shaped.ts';
+
+type Triple = [number, number, number];
+export type Joints = { [K in keyof typeof JOINTS]: Triple };
+
+/** One scanned person as a file: everything twice, for up close and for far away, on the same bones. */
+interface Model {
+  near: SkinnedMesh[];
+  far: SkinnedMesh[];
+  /** Bones, parents first, with where they sit on their parent. */
+  bones: { name: string; parent: number; at: Vector3 }[];
+  /** Where the bones are from the ground, in the file. */
+  lay: Map<string, Vector3>;
+  scale: number;
+  joints: Joints;
+}
+
+/** Which file plays which kind, and the paints its coat can have. White leaves the scan as it is. */
+const CAST: Record<string, { files: string[]; coats: number[] }> = {
+  guard: { files: ['guard'], coats: [0xffffff] },
+  bystander: { files: ['passer'], coats: [0xffffff, 0x8f9aa8, 0xb8a58c, 0x9c6f6a] },
+};
+const models = new Map<string, Model>();
+let coming: Promise<void> | null = null;
+
+export function loadPeople(): Promise<void> {
+  return (coming ??= (async () => {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const from = new URL('people/', document.baseURI).href;
+    await Promise.all(Object.values(CAST).flatMap((c) => c.files).map(async (file) => {
+      const [near, far] = await Promise.all([loader.loadAsync(`${from}${file}.glb`), loader.loadAsync(`${from}${file}-far.glb`)]);
+      models.set(file, modelOf(near.scene, far.scene));
+    }));
+  })());
+}
+
+function modelOf(near: Object3D, far: Object3D): Model {
+  const meshes = (o: Object3D): SkinnedMesh[] => {
+    const out: SkinnedMesh[] = [];
+    o.traverse((m) => m instanceof SkinnedMesh && out.push(m));
+    return out;
+  };
+  const bones: Model['bones'] = [];
+  const lay = new Map<string, Vector3>();
+  const walk = (o: Object3D, parent: number, from: Vector3): void => {
+    if ((o as Bone).isBone) {
+      const at = from.clone().add(o.position);
+      lay.set(o.name, at);
+      parent = bones.push({ name: o.name, parent, at: o.position.clone() }) - 1;
+      from = at;
+    }
+    for (const c of o.children) walk(c, parent, from);
+  };
+  walk(near, -1, new Vector3());
+  // Everybody is drawn as tall as the figure of the rules, whose head sits 1.5 m up.
+  const scale = 1.5 / lay.get('head')!.y;
+  // The file looks toward +z, the game's figures toward -z.
+  const at = (name: string): Triple => {
+    const p = lay.get(name)!;
+    return [-p.x * scale, p.y * scale, -p.z * scale];
+  };
+  const joints: Joints = {
+    hips: at('pelvis'), spine: at('spine_01'), chest: at('spine_03'), head: at('head'), shoulder: at('upperarm_r'), elbow: at('lowerarm_r'), wrist: at('hand_r'), hip: at('thigh_r'), knee: at('calf_r'), ankle: at('foot_r'),
+  };
+  return { near: meshes(near), far: meshes(far), bones, lay, scale, joints };
+}
+
+export function realOf(kind: string, id: number): { model: Model; coat: number } | null {
+  const c = CAST[kind];
+  const model = c && models.get(c.files[id % c.files.length]);
+  return model ? { model, coat: c.coats[id % c.coats.length] } : null;
+}
+
+const [q1, q2] = [new Quaternion(), new Quaternion()];
+/** Turns something said about the figure into what it is for the file, which looks the other way. */
+const about = (q: Quaternion): Quaternion => q.set(-q.x, q.y, -q.z, q.w);
+const turned = (d: Vector3): Vector3 => new Vector3(-d.x, d.y, -d.z);
+const basis = (f: Vector3, u: Vector3): Quaternion => {
+  const x = f.clone().normalize();
+  const y = u.clone().addScaledVector(x, -u.dot(x)).normalize();
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)));
+};
+/** Which bone of the figure each bone of the file follows. */
+const FOLLOW: Record<string, number> = {
+  pelvis: B.hips, spine_01: B.spine, spine_02: B.spine, spine_03: B.chest, clavicle_l: B.chest, clavicle_r: B.chest, neck_01: B.chest, head: B.head, upperarm_l: B.armL, upperarm_r: B.armR, lowerarm_l: B.foreL, lowerarm_r: B.foreR,
+  hand_l: B.foreL, hand_r: B.foreR, thigh_l: B.thighL, thigh_r: B.thighR, calf_l: B.shinL, calf_r: B.shinR, foot_l: B.footL, foot_r: B.footR, ball_l: B.footL, ball_r: B.footR,
+};
+
+/** A scanned person who does what a figure's bones do. */
+export class Real {
+  readonly group = new Group();
+  readonly shade = new Group();
+  readonly struck = { value: new Color(0, 0, 0) };
+  /** What the visor shows, or for a face without one, nothing. */
+  readonly visor = { value: new Vector4(1, 0.55, 0.2, 1) };
+  private readonly bones: Bone[];
+  private readonly turns: Quaternion[];
+  private readonly model: Model;
+  private readonly meshes: { near: SkinnedMesh[]; far: SkinnedMesh[] };
+  /** The way each hand rests, to turn it from. */
+  private readonly palms: Record<'l' | 'r', Quaternion>;
+
+  constructor({ model, coat }: { model: Model; coat: number }, armed: boolean) {
+    this.model = model;
+    this.bones = model.bones.map(({ name, at }) => {
+      const b = new Bone();
+      b.name = name;
+      b.position.copy(at);
+      return b;
+    });
+    model.bones.forEach(({ parent }, i) => (parent < 0 ? this.group : this.bones[parent]).add(this.bones[i]));
+    this.turns = this.bones.map(() => new Quaternion());
+    for (const g of [this.group, this.shade]) {
+      g.rotation.y = Math.PI;
+      g.scale.setScalar(model.scale);
+    }
+    const byName = new Map(this.bones.map((b) => [b.name, b]));
+    const dress = (from: SkinnedMesh[], shadow: boolean): SkinnedMesh[] => from.map((m) => {
+      const mesh = new SkinnedMesh(m.geometry, shadow ? flat : skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat));
+      mesh.frustumCulled = false;
+      mesh.bind(new Skeleton(m.skeleton.bones.map((b) => byName.get(b.name)!), m.skeleton.boneInverses), m.bindMatrix);
+      (shadow ? this.shade : this.group).add(mesh);
+      return mesh;
+    });
+    this.meshes = { near: dress(model.near, false), far: dress(model.far, false) };
+    dress(model.far, true);
+    this.palms = { l: this.rest('l', armed ? 0.75 : 0.3), r: this.rest('r', armed ? 1 : 0.35) };
+  }
+
+  /** Closes a hand that far, and tells how it lies. */
+  private rest(side: 'l' | 'r', shut: number): Quaternion {
+    const lay = (n: string): Vector3 => this.model.lay.get(`${n}_${side}`)!;
+    const reach = lay('middle_01').clone().sub(lay('hand')).normalize();
+    const across = lay('index_01').clone().sub(lay('pinky_01'));
+    const palm = lay('thumb_03').clone().sub(lay('index_01'));
+    across.addScaledVector(reach, -across.dot(reach)).normalize();
+    palm.addScaledVector(reach, -palm.dot(reach)).addScaledVector(across, -palm.dot(across)).normalize();
+    const axis = new Vector3().crossVectors(reach, palm).normalize();
+    const bend = (name: string, much: number): void => {
+      const i = this.bones.findIndex((b) => b.name === `${name}_${side}`);
+      if (i >= 0) this.bones[i].quaternion.setFromAxisAngle(axis, much * shut);
+    };
+    for (const [f, more] of [['index', 0.85], ['middle', 1], ['ring', 1.08], ['pinky', 1.15]] as const) [1.1, 1.35, 0.85].forEach((a, k) => bend(`${f}_0${k + 1}`, a * more));
+    bend('thumb_02', 0.45);
+    bend('thumb_03', 0.55);
+    return basis(reach, across).invert();
+  }
+
+  /** Copies a pose. `hands` says where the fingers and the thumb's side point, in the figure's own space, for hands that hold something. */
+  follow(figure: readonly Bone[], hands: { side: 'l' | 'r'; fingers: Vector3; thumb: Vector3 }[], far: number): void {
+    const { bones, turns, model } = this;
+    model.bones.forEach(({ name, parent }, i) => {
+      const lead = FOLLOW[name];
+      if (lead === undefined) {
+        // Fingers and the like keep their own bend.
+        turns[i].copy(parent < 0 ? q1.identity() : turns[parent]).multiply(bones[i].quaternion);
+        return;
+      }
+      figure[lead].matrixWorld.decompose(v1, q1, v2);
+      if (name === 'pelvis') bones[i].position.set(-v1.x, v1.y, -v1.z).divideScalar(model.scale);
+      if (name === 'neck_01') q1.slerp(figure[B.head].getWorldQuaternion(q2), 0.45);
+      const held = hands.find((h) => name === `hand_${h.side}`);
+      if (held) q1.copy(basis(turned(held.fingers), turned(held.thumb))).multiply(this.palms[held.side]);
+      else about(q1);
+      turns[i].copy(q1);
+      bones[i].quaternion.copy(parent < 0 ? q2.identity() : q2.copy(turns[parent]).invert()).multiply(q1);
+    });
+    const close = far < 7;
+    for (const m of this.meshes.near) m.visible = close;
+    for (const m of this.meshes.far) m.visible = !close;
+  }
+}
+const [v1, v2] = [new Vector3(), new Vector3()];
+
+const VERTEX = /* glsl */ `
+  varying vec3 vPlace, vNormal;
+  varying vec2 vUv;
+  varying float vSoft;
+  #ifdef SOFT
+    attribute vec4 color;
+  #endif
+  #include <skinning_pars_vertex>
+  void main() {
+    #include <skinbase_vertex>
+    vec3 objectNormal = normal;
+    #include <skinnormal_vertex>
+    vec3 transformed = position;
+    #include <skinning_vertex>
+    vec4 p = modelMatrix * vec4(transformed, 1.0);
+    vPlace = p.xyz;
+    vUv = uv;
+    vSoft = 1.0;
+    #ifdef SOFT
+      vSoft = color.g;
+    #endif
+    vNormal = mat3(modelMatrix) * objectNormal;
+    gl_Position = projectionMatrix * viewMatrix * p;
+  }`;
+
+/** The scan's own pictures under the city's own light. */
+function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { value: Vector4 }, coat: number): ShaderMaterial {
+  const has = (t: unknown, name: string): Record<string, number> => (t ? { [name]: 1 } : {});
+  const cloth = m.name === 'coat' || m.name === 'cloth';
+  return new ShaderMaterial({
+    side: m.side === DoubleSide ? DoubleSide : FrontSide, alphaToCoverage: m.alphaTest > 0,
+    defines: { STEADY: 1, ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}) },
+    uniforms: {
+      ...shared, struck, visor, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)) }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
+    },
+    vertexShader: VERTEX,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map, bump, orm, glows;
+      uniform vec3 tint, struck;
+      uniform vec4 visor;
+      uniform float rough_, metal_, time;
+      varying vec3 vPlace, vNormal;
+      varying vec2 vUv;
+      varying float vSoft;
+      ${LIGHT_PARS}
+      ${GRAIN}
+      ${SHAPED}
+      void main() {
+        vec3 color = tint;
+        #ifdef MAP
+          vec4 t = texture2D(map, vUv);
+          color *= t.rgb;
+          #ifdef CUT
+            float a = (t.a - CUT) / max(fwidth(t.a), 1e-3) + 0.5;
+            if (a < 0.02) discard;
+          #endif
+        #endif
+        vec3 n0 = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 eye = cameraPosition - vPlace;
+        float far = length(eye);
+        vec3 look = eye / far;
+        vec3 n = n0;
+        #ifdef BUMP
+          vec3 right, up;
+          axes(vPlace, vUv, n0, right, up);
+          vec3 b = texture2D(bump, vUv).xyz * 2.0 - 1.0;
+          n = normalize(right * b.x + up * b.y + n0 * max(b.z, 0.05));
+        #endif
+        float rough = rough_, metal = metal_, open = clamp(vSoft * 1.1, 0.0, 1.0);
+        #ifdef ORM
+          vec3 o = texture2D(orm, vUv).rgb;
+          rough *= o.g;
+          metal *= o.b;
+          open *= mix(1.0, o.r, 0.7);
+        #endif
+        rough = clamp(rough, 0.08, 1.0);
+        vec3 give = vec3(0.0);
+        #ifdef FLESH
+          give = vec3(0.3, 0.1, 0.05);
+        #endif
+        vec3 nr = normalize(mix(n, n0, give.r * 2.2)), ng = normalize(mix(n, n0, give.r));
+        vec4 lamp = lampOf(vPlace);
+        vec3 strong = air(vPlace, lamp.xyz) * lamp.w;
+        vec3 toward = max(vec3(0.0), (vec3(dot(nr, lamp.xyz), dot(ng, lamp.xyz), dot(n, lamp.xyz)) + give) / (1.0 + give));
+        vec3 light = max(vec3(air(vPlace, nr).r, air(vPlace, ng).g, air(vPlace, n).b), 0.0) * mix(1.0, 0.55, lamp.w) + strong * toward * 0.8;
+        float facing = dot(n, sunWay);
+        float shade = facing > -0.1 ? sunny(vPlace, n0) : 0.0;
+        light = light * open + sunColor * shade * max(0.0, facing) + thoughts(vPlace, n) + vec3(0.010, 0.012, 0.016);
+        vec3 way = reflect(-look, n);
+        float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
+        vec3 bounced = air(vPlace, n0);
+        vec3 f = mix(vec3(0.04), color, metal);
+        vec3 f1 = f + (max(vec3(1.0 - rough), f) - f) * edgeOn;
+        // People are lit a little better than the street, so nobody gets lost in it.
+        vec3 c = color * (1.0 - metal) * light * 1.35;
+        // A cracked, folded thing mirrors less of the street than a pane does.
+        c += f1 * reflected(vPlace, way, rough, bounced) * mix(0.35, 1.0, open) * (vSoft < 0.2 ? 0.4 : 1.0);
+        c += f * strong * min(glint(n, look, lamp.xyz, max(rough, 0.22)) * 3.1416, 9.0) * open;
+        c += f1 * thoughts(vPlace, way) * (1.0 - rough) * 3.0;
+        c += f * sunColor * shade * glint(n, look, sunWay, rough) * 3.1416;
+        #ifdef HAIR
+          c += color * strong * pow(max(0.0, 1.0 - abs(dot(normalize(cross(n0, vec3(1.0, 0.0, 0.0))), normalize(look + lamp.xyz)))), 12.0) * 0.8;
+        #endif
+        // Light from behind catches the edge of wet cloth.
+        c += (color * 0.5 + 0.05) * pow(1.0 - max(0.0, dot(n, look)), 3.0) * (air(vPlace, -look) * 1.5 + bounced * 0.5) * mix(0.4, 1.0, open);
+        #ifdef GLOWS
+          float on = dot(texture2D(glows, vUv).rgb, vec3(0.34));
+          c += visor.rgb * visor.w * on * 9.0;
+        #endif
+        c += struck * (0.12 + edgeOn + 0.25 * step(0.985, sin(vPlace.y * 90.0 - time * 60.0)));
+        #ifdef CUT
+          gl_FragColor = vec4(hazed(c, far), clamp(a, 0.0, 1.0));
+        #else
+          gl_FragColor = vec4(hazed(c, far), 1.0);
+        #endif
+      }`,
+  });
+}

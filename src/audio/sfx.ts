@@ -615,11 +615,12 @@ const hush: Sound = (m, t, options) => {
   }
 };
 
-/** Four strangers who happen to hum, just then. */
+/** Somebody in a crowd who happens to hum, just then. Each has a note of the same chord. */
 const cover: Sound = (m, t, options) => {
-  const to = voice(m, options, 0.4);
-  [146.8, 220, 293.7, 349.2].forEach((hz, k) =>
-    utter(m, to, t + k * 0.035, { hz: [hz * vary(0.008), hz], vowels: ['m', k % 2 ? 'o' : 'm'], seconds: 0.85, peak: 0.3, attack: 0.12, air: 0.25 }));
+  const who = Math.abs(options.who ?? 1);
+  const hz = [146.8, 220, 293.7, 349.2][who % 4];
+  const seconds = 0.85;
+  utter(m, voice(m, options, 0.4), t + (who % 3) * 0.04, { hz: [hz * vary(0.01), hz], vowels: ['m', who % 2 ? 'o' : 'm'], seconds, peak: 0.45, attack: 0.12, air: 0.25 });
 };
 
 /** Paper, bamboo and speed, straight into you. */
@@ -652,6 +653,34 @@ const pick: Sound = (m, t, options) => {
   hiss(m, to, t, 'bandpass', 1400, 900, 2, 0.04, 0.8, 0.001);
   tone(m, to, 'sine', t, 180, 95, 0.08, 0.6, 0.002);
   rolled(m, to, t + 0.05, [50, 57, 62], 0.045, 0.7);
+};
+
+/** A clasp gives, and an empty shell rolls on the stones. Lifted for a moment, it stays in the hand. */
+const helmet: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.35);
+  hiss(m, to, t, 'bandpass', 3400, 2400, 4, 0.025, 0.9, 0.001);
+  if ((options.how ?? 1) < 1) return hiss(m, to, t + 0.09, 'bandpass', 1500, 900, 2, 0.04, 0.6, 0.001);
+  [0.24, 0.4, 0.5, 0.57].forEach((late, k) => {
+    tone(m, to, 'triangle', t + late, 587.3 * vary(0.02), 523.3, 0.09, 0.5 - k * 0.1, 0.001);
+    hiss(m, to, t + late, 'bandpass', 1300, 800, 2, 0.04, 0.7 - k * 0.14, 0.001);
+  });
+};
+
+/** It slips out of your arms: a heavy thing in a wooden case. */
+const drop: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.3);
+  tone(m, to, 'sine', t, 130, 49, 0.18, 1, 0.002);
+  hiss(m, to, t, 'bandpass', 900, 500, 1.4, 0.07, 0.8, 0.001);
+  string(m, to, t + 0.01, 45, 0.2, 0.7, 1, 0.94);
+  string(m, to, t + 0.05, 57, 0.2, 0.35, 1, 0.94);
+};
+
+/** A dial turns one notch, and other people wait in the plaza. */
+const post: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.25);
+  for (const late of [0, 0.07]) hiss(m, to, t + late, 'bandpass', 2100, 1500, 3, 0.025, 0.8, 0.001);
+  tone(m, to, 'sine', t + 0.07, 440, 440, 0.3, 0.3, 0.003);
+  tone(m, to, 'sine', t + 0.07, 659.3, 659.3, 0.22, 0.15, 0.003);
 };
 
 /** What you came for. The same, and it goes on climbing. */
@@ -691,6 +720,6 @@ export const SOUNDS = {
   aim, shot, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
   take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, trade,
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win: mixed(0.65, win),
-  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), ring, hush, cover: mixed(0.7, cover), ram, share: mixed(0.8, share),
+  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post,
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;

@@ -43,12 +43,13 @@ const KITS: [string, [string, SoundName | 'wings', SoundOptions?][]][] = [
     ['Throw anger', 'throw', { feeling: 'anger' }], ['Fear soaks in', 'soak', { who: 1, feeling: 'fear' }],
   ]],
   ['Wire', [['Tie two minds', 'tie', { who: 1 }], ['Tie yourself', 'knot'], ['A wire breaks', 'cut', { who: 1 }], ['A wound comes through', 'share', { who: 1 }]]],
-  ['Edit', [['Hold a belief', 'draft'], ['Plant a lie', 'lie', { who: 1 }]]],
+  ['Edit', [['Hold a belief', 'draft'], ['Plant a lie', 'lie', { who: 1 }], ['Two minds trade', 'trade', { who: 1 }]]],
   ['Ride', [['Enter a head', 'enter'], ['Return to yours', 'leave'], ['Move their hands', 'twitch', { who: 1 }]]],
-  ['Memory', [['Make them forget', 'forget'], ['Your echo starts', 'echo'], ['Your echo ends', 'faded'], ['Two minds trade', 'trade', { who: 1 }]]],
+  ['Memory', [['Make them forget', 'forget'], ['Your echo starts', 'echo'], ['Your echo ends', 'faded']]],
   ['Listener', [['They hear your cast', 'ring', { who: 1 }], ['A crowd hums over it', 'cover', { who: 1 }], ['A hand on your forehead', 'hush']]],
   ['Drone', [['Flies past and dives', 'wings'], ['Rams you', 'ram', { who: 1 }]]],
-  ['Any kit', [['A cast finds nobody', 'fizzle', { how: 0 }], ['A cast falls short', 'fizzle', { how: 1 }], ['A mind refuses', 'refuse', { who: 1 }], ['Pick up a kit', 'pick'], ['Grab the prize', 'prize'], ['Get out with it', 'win']]],
+  ['Any kit', [['A cast finds nobody', 'fizzle', { how: 0 }], ['A cast falls short', 'fizzle', { how: 1 }], ['A mind refuses', 'refuse', { who: 1 }], ['A helmet comes off', 'helmet', { who: 1 }]]],
+  ['Things', [['Pick up a kit', 'pick'], ['Turn the post', 'post'], ['Grab the prize', 'prize'], ['Drop it', 'drop'], ['Get out with it', 'win']]],
 ];
 const SCOPES = ['This moment', 'The whole song', 'The minds', 'Spike', 'Powers and people', 'Anything else'] as const;
 const DRAFT = 'telepath.sound-draft';
@@ -555,6 +556,7 @@ for (const [kit, sounds] of KITS) {
       else sound(what, options);
       // From both heads at once, as in the game.
       if (what === 'trade') sound(what, { who: 2, from: { x: -3, y: 0, z: -3 } });
+      if (what === 'cover') for (const who of [2, 3, 4]) sound(what, { who, from: { x: 3 - who, y: 0, z: -3 } });
     });
     row.append(b);
   }

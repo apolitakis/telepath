@@ -5,8 +5,8 @@ import { headOf, type Person } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial } from './body.ts';
-import { sculpt } from './clay.ts';
-import { B, FIGURES, GUN, JOINTS } from './figures.ts';
+import { sculpt, sculptParts } from './clay.ts';
+import { armOf, B, FIGURES, GUN, JOINTS } from './figures.ts';
 
 type Triple = readonly [number, number, number];
 const v = (t: Triple, side = 1): Vector3 => new Vector3(t[0] * side, t[1], t[2]);
@@ -86,7 +86,7 @@ class Body {
   constructor(p: Person) {
     const figure = FIGURES[p.kind.id];
     let shape = shapes.get(p.kind.id);
-    if (!shape) shapes.set(p.kind.id, shape = sculpt(figure.lumps, 0.0125));
+    if (!shape) shapes.set(p.kind.id, shape = sculptParts(figure.lumps, 0.0125, armOf));
     const at = JOINTS;
     const bone = (parent: Bone | null, place: Vector3, origin?: Vector3): Bone => {
       const b = new Bone();

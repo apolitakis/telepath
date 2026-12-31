@@ -5,13 +5,13 @@ import type { Bark } from '../sim/people.ts';
 /** What people say out loud. */
 export const BARKS: Record<Bark, readonly string[]> = {
   huh: ['Hm?', 'What was that?', 'Somebody there?'],
-  there: ['There!', 'You!', 'Over here!'],
+  there: ['There!', 'You!', 'Telepath!'],
   nobody: ['Nobody.', 'Not here.', 'Where did they go?'],
   gone: ['They’re gone.', 'Must have been the wind.', 'Back to it, then.'],
   what: ['But I saw…', 'That isn’t right.', 'Somebody is in my head.'],
   friend: ['Oh, it’s you.', 'All good?'],
   watch: ['Watch it!', 'Hey! That’s me!'],
-  help: ['Help!', 'Over here, quick!'],
+  help: ['Help!', 'Somebody, help!'],
   run: ['No, no, no.', 'Get away from me!', 'I can’t do this.'],
   no: ['Oh no.', 'Get up. Please.'],
   sigh: ['What is it all for?', 'I miss them.'],

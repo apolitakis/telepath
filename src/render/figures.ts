@@ -12,6 +12,9 @@ export const JOINTS = {
 
 export const B = { hips: 0, spine: 1, chest: 2, head: 3, armL: 4, foreL: 5, armR: 6, foreR: 7, thighL: 8, shinL: 9, footL: 10, thighR: 11, shinR: 12, footR: 13, tail: 14, tailL: 15, tailR: 16 } as const;
 
+/** Each arm is its own piece of clay. */
+export const armOf = (bone: number): number => (bone === B.armL || bone === B.foreL ? 1 : bone === B.armR || bone === B.foreR ? 2 : 0);
+
 /** What one kind of person looks like: a silhouette first, paint second. */
 export interface Figure {
   paints: readonly Paint[];
@@ -88,7 +91,7 @@ export const FIGURES: Record<string, Figure> = {
     lumps: guard, size: 1.04, gun: true,
     paints: [
       { color: 0x2747c9, shine: 0.08, stuff: 1 }, { color: 0xf3e6c8, shine: 0.1, stuff: 1 }, { color: 0x5b2a4c, shine: 0.3 },
-      { color: 0xf6efe0, shine: 0.75 }, { color: 0xffb545, shine: 1, stuff: 3 }, { color: 0xff5a36, shine: 0.35 },
+      { color: 0xffbe1a, shine: 0.7 }, { color: 0xffb545, shine: 1, stuff: 3 }, { color: 0xff5a36, shine: 0.35 },
     ],
   },
 };

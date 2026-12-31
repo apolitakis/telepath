@@ -3,8 +3,8 @@ import { FEELING, PLAIN_THOUGHT } from '../content/feelings.ts';
 import { PLAYER, sideOf, STRONG, type Feeling } from '../sim/mind.ts';
 import type { Person } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
-import { sculpt } from './clay.ts';
-import { YOU } from './figures.ts';
+import { sculptParts } from './clay.ts';
+import { armOf, YOU } from './figures.ts';
 import { COVERS, Ribbons, Shards } from './light-lines.ts';
 import type { Crowd } from './people.ts';
 
@@ -20,7 +20,7 @@ class Ghost {
   show = 0;
 
   constructor() {
-    you ??= sculpt(YOU, 0.022);
+    you ??= sculptParts(YOU, 0.022, armOf);
     this.mesh = new Mesh(you, new ShaderMaterial({
       ...COVERS,
       uniforms: { color: { value: new Color(PLAIN_THOUGHT) }, much: { value: 0 }, sure: { value: 1 }, time: { value: 0 } },
@@ -70,6 +70,8 @@ class Ghost {
   }
 }
 
+/** What one Spike takes. */
+const PIECE = 17;
 const [a, b, c, d] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 
 /** What minds see, believe and feel, drawn as light in the world so that nobody needs a menu to read them. */
@@ -82,6 +84,8 @@ export class Thoughts {
   private readonly shardsThrough = new Shards(true);
   private readonly ghosts = new Map<number, Ghost>();
   private readonly seen = new Map<number, number>();
+  /** How whole each mind was, and seconds since that changed. */
+  private readonly whole = new Map<number, { health: number; since: number }>();
 
   constructor() {
     this.group.add(this.lines.mesh, this.shards.mesh, this.linesThrough.mesh, this.shardsThrough.mesh);
@@ -91,6 +95,7 @@ export class Thoughts {
     for (const g of this.ghosts.values()) this.group.remove(g.mesh);
     this.ghosts.clear();
     this.seen.clear();
+    this.whole.clear();
   }
 
   update(w: World, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, listening: number): void {
@@ -101,7 +106,9 @@ export class Thoughts {
     for (const p of w.people) {
       const head = crowd.headOf(p);
       this.attention(w, p, head, camera, dt, seconds, listening);
-      if (!p.down) this.aura(p, head, seconds, listening);
+      if (p.down) continue;
+      this.aura(p, head, seconds, listening);
+      this.halo(p, head, dt, seconds, listening);
     }
     for (const l of all) l.end();
     this.shards.end();
@@ -160,10 +167,34 @@ export class Thoughts {
       (u.color.value as Color).copy(color);
       const [bx, by, bz] = [belief.x, belief.y + 1.35, belief.z];
       const [fx, fy, fz] = [from.x, from.y, from.z];
-      const lift = Math.min(1.6, from.distanceTo(b.set(bx, by, bz)) * 0.14);
       const lines = listening > 0.4 ? this.linesThrough : this.lines;
-      lines.add((t, out) => out.set(fx + (bx - fx) * t, fy + (by - fy) * t + Math.sin(t * Math.PI) * lift, fz + (bz - fz) * t), color, () => 0.02, (t) => ghost.show * (0.7 + 0.4 * Math.sin(t * Math.PI)), 1.1, 0.7, -seconds * 2.2);
+      lines.add((t, out) => out.set(fx + (bx - fx) * t, fy + (by - fy) * t, fz + (bz - fz) * t), color, () => 0.02, (t) => ghost.show * (0.7 + 0.4 * Math.sin(t * Math.PI)), 1.1, 0.7, -seconds * 2.2);
     }
+  }
+
+  /** What still holds a mind together: a ring around the head, with a piece gone for every Spike it took. */
+  private halo(p: Person, head: Vector3, dt: number, seconds: number, listening: number): void {
+    let own = this.whole.get(p.id);
+    if (!own) this.whole.set(p.id, own = { health: p.health, since: 99 });
+    if (p.health < own.health) own.since = 0;
+    own.health = p.health;
+    own.since += dt;
+    const show = Math.max(Math.min(1, Math.max(0, 3.2 - own.since) * 2), listening * 0.9);
+    if (show < 0.02) return;
+    const pieces = Math.ceil(p.kind.health / PIECE);
+    const left = Math.ceil(p.health / PIECE);
+    const kick = Math.max(0, 1 - own.since * 3.5);
+    const r = 0.27 + kick * 0.12;
+    const lines = listening > 0.4 ? this.linesThrough : this.lines;
+    const color = p.mind.feels.much >= STRONG ? colors[p.mind.feels.what] : plain;
+    const [hx, hy, hz] = [head.x, head.y + 0.13, head.z];
+    // It tilts more, and trembles more, the less there is of it.
+    const worn = 1 - left / pieces;
+    for (let i = 0; i < left; i++) lines.add((t, out) => {
+      const turn = ((i + 0.1 + t * 0.8) / pieces) * Math.PI * 2 + seconds * 0.35;
+      const [x, z] = [Math.cos(turn) * r, Math.sin(turn) * r];
+      out.set(hx + x, hy + x * worn * 0.35 + Math.sin(seconds * 23 + i * 2.7) * 0.012 * worn, hz + z);
+    }, color, () => 0.014 + kick * 0.012, () => show * (1.2 + kick), 1.2);
   }
 
   /** What somebody feels, around the head. Strong feelings show by themselves, the rest when you Listen. */

@@ -29,6 +29,7 @@ export class Voices {
 
   update(w: World, headOf: (p: Person) => Vector3, camera: PerspectiveCamera, listening: boolean, minds: boolean): void {
     camera.getWorldDirection(ahead);
+    const taken: { x: number; y: number }[] = [];
     for (const p of w.people) {
       const head = headOf(p);
       const age = p.says ? w.tick - p.says.tick : 999;
@@ -49,8 +50,16 @@ export class Voices {
         this.root.append(tag.root);
       }
       tag.root.hidden = false;
-      at.set(head.x, head.y + 0.36, head.z).project(camera);
-      tag.root.style.transform = `translate(${((at.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - at.y * 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.62, Math.min(1.15, 7 / far)).toFixed(3)})`;
+      at.set(head.x, head.y + 0.5, head.z).project(camera);
+      const scale = Math.max(0.62, Math.min(1.15, 7 / far));
+      const x = (at.x * 0.5 + 0.5) * innerWidth;
+      let y = (0.5 - at.y * 0.5) * innerHeight;
+      // Two people close together: the later word moves up.
+      for (const t of taken) if (Math.abs(t.x - x) < 150 && Math.abs(t.y - y) < 30) y = t.y - 32;
+      taken.push({ x, y });
+      const { x: cx, y: cy, z: cz } = camera.position;
+      tag.root.classList.toggle('unseen', !w.space.clear(cx, cy, cz, head.x, head.y + 0.1, head.z));
+      tag.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
       set(tag.said, says ? BARKS[says.text][(p.id + Math.floor(says.tick / 60)) % BARKS[says.text].length] : '');
       tag.said.style.opacity = String(Math.min(1, (110 - age) / 25));
       set(tag.thought, thinks && !says ? thoughtOf(p.mind, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');

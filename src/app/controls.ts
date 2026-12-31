@@ -122,6 +122,11 @@ export class Controls {
     this.padRun = false;
   }
 
+  /** How far off, as an angle, a mind can be aimed at and still be caught. */
+  get help(): number {
+    return [0.006, 0.07, 0.12][this.settings.help] * (this.device === 'keys' ? 1 : 1.5);
+  }
+
   read(): InputFrame {
     let right = 0;
     let ahead = 0;
@@ -146,7 +151,7 @@ export class Controls {
       yaw: this.yaw,
       pitch: this.pitch,
       // Off, some, more. A stick gets half as much again.
-      help: [0.006, 0.045, 0.09][this.settings.help] * (this.device === 'keys' ? 1 : 1.5),
+      help: this.help,
       buttons,
     };
   }

@@ -34,6 +34,8 @@ interface Flash {
 
 const INK = new Color(0.004, 0.002, 0.01);
 const plain = new Color(PLAIN_THOUGHT);
+/** Light that has gone out. */
+const dull = new Color(0x5a4a86);
 const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 
@@ -48,6 +50,8 @@ export class Casts {
   private needle: { to: Vector3; age: number; color: Color; found: boolean; deep: boolean; who: number } | null = null;
   /** Seconds left in which the right hand belongs to the cast. */
   private busy = 0;
+  /** The color of what was hit last. */
+  private last = plain;
   private alert = 0;
   /** A moment of light over the whole picture, 0 to 1. */
   flash = 0;
@@ -81,6 +85,7 @@ export class Casts {
         const p = w.people[e.who - 1];
         const at = crowd.headOf(p).clone();
         const color = feelingColor(p.mind.feels.what);
+        this.last = color;
         if (this.needle) Object.assign(this.needle, { age: 0, found: true, deep });
         // The hand sticks in the wound for a moment, then tears loose.
         hands.right.hold = deep ? 0.1 : 0.045;
@@ -88,8 +93,11 @@ export class Casts {
         this.shake = deep ? 1 : 0.35;
         this.flash = deep ? 0.14 : 0;
         this.burst(at, a.set(p.knock.x, 0.12, p.knock.z).normalize(), color, deep);
-        this.light(at, color, deep ? 2.2 : 0.8, deep ? 6 : 3.5, deep ? 0.36 : 0.16);
+        this.light(at, color, deep ? 2.2 : 1.2, deep ? 6 : 4, deep ? 0.36 : 0.2);
       } else if (e.what === 'miss') {
+        // It goes to pieces at the fingers, so you know it found nobody.
+        const tip = hands.right.tip(1).clone();
+        for (let i = 0; i < 16; i++) this.bit(tip, b.set(chance(-0.5, 0.5), chance(-0.1, 0.6), chance(-0.5, 0.5)), 0.016, 0.0022, i % 3 ? dull : plain, 1, chance(0.2, 0.45), 2.5, 3);
         for (let i = 0; i < 7; i++) this.bit(a.set(e.x, e.y, e.z), b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(1.4), 0.025, 0.004, plain, 0.9, 0.22, 6);
         this.busy = 0.12;
       } else if (e.what === 'shot') {
@@ -119,7 +127,13 @@ export class Casts {
 
   /** What a jab knocks out of a mind, mostly through the far side. */
   private burst(at: Vector3, way: Vector3, color: Color, deep: boolean): void {
-    const n = deep ? 64 : 20;
+    // A star right where it went in, longest across the blow.
+    for (let i = 0; i < (deep ? 18 : 12); i++) {
+      b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize();
+      b.addScaledVector(way, -0.7 * b.dot(way)).normalize().multiplyScalar(deep ? 7 : 5.5);
+      this.bit(at, b, deep ? 0.2 : 0.15, deep ? 0.013 : 0.01, i % 3 === 0 ? plain : color, 2.4, deep ? 0.2 : 0.14, 16);
+    }
+    const n = deep ? 64 : 30;
     for (let i = 0; i < n; i++) {
       b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize().multiplyScalar(deep ? chance(0.6, 1.6) : 0.55).add(way).multiplyScalar(deep ? chance(1.5, 7.5) : chance(1.5, 6));
       this.bit(a.copy(at).addScaledVector(way, 0.05), b, chance(0.03, deep ? 0.13 : 0.085), chance(0.007, 0.018), i % 4 === 0 ? plain : color, 2, chance(0.16, deep ? 0.75 : 0.4), 5.5);
@@ -190,9 +204,12 @@ export class Casts {
         this.light(from, needle.color, 0.35, 1.6, 0.05);
       }
     }
+    // The rings fill up as jabs in a row find the same mind. Full means the next one goes deep.
+    const row = w.spike.t < 55 && w.spike.row < 3 ? w.spike.row : 0;
+    heat = Math.max(heat, row === 2 ? 0.75 + 0.25 * Math.sin(w.tick * 0.5) : row * 0.3);
     for (const hand of [hands.right, hands.left]) {
       const mine = hand === hands.right ? heat : 0;
-      hands.glow(hand, needle?.color ?? plain, mine * 1.4 + (listening ? 0.35 : 0));
+      hands.glow(hand, needle?.color ?? this.last, mine * 1.4 + (listening ? 0.35 : 0));
     }
 
     // Guns speak in ink. A line that thickens says where, and how soon.

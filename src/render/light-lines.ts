@@ -9,7 +9,7 @@ import {
  */
 export const COVERS = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 
-const LINES = 72;
+const LINES = 160;
 const PARTS = 22;
 
 /** Ribbons of light that face the eyes. Everything is written anew each frame. */
@@ -78,9 +78,9 @@ export class Ribbons {
       this.way.copy(this.points[Math.min(PARTS, i + 1)]).sub(this.points[Math.max(0, i - 1)]);
       if (i > 0) meters += p.distanceTo(this.points[i - 1]);
       this.side.copy(this.eye).sub(p);
-      // Never thinner than about three pixels, however far away.
+      // Never thinner than about three pixels, however far away, and never a sheet across the view.
       const least = this.side.length() * 0.0036;
-      this.side.cross(this.way).normalize().multiplyScalar(Math.max(least, width(i / PARTS)) * Math.min(1, width(i / PARTS) * 1e4));
+      this.side.cross(this.way).normalize().multiplyScalar(Math.max(least, Math.min(least * 5, width(i / PARTS))) * Math.min(1, width(i / PARTS) * 1e4));
       const m = much(i / PARTS);
       for (const s of [0, 1]) {
         const v = base + i * 2 + s;
@@ -133,7 +133,8 @@ export class Shards {
         void main() {
           float facing = abs(dot(normalize(vN), normalize(vLook)));
           float dark = step(vPaint.r + vPaint.g + vPaint.b, 0.1);
-          float a = vPaint.a * mix(0.55 + 0.45 * facing, 1.0, dark);
+          // Ink right before the eyes would be a black slab.
+          float a = vPaint.a * mix(0.55 + 0.45 * facing, smoothstep(0.5, 1.6, length(vLook)), dark);
           gl_FragColor = vec4(vPaint.rgb * a * (0.6 + 0.8 * facing), a);
         }`,
     }), SHARDS);

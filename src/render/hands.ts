@@ -92,7 +92,7 @@ function numbers(p: Pose): number[] {
 /** Poses are written for the right hand. The left one mirrors them. */
 export const POSES = {
   rest: { at: [0.17, -0.175, -0.43], turn: [0.34, 0.3, -0.35], curl: [0.2, 0.16, 0.24, 0.33, 0.42], spread: 0.4, wrist: -0.1 },
-  ready: { at: [0.165, -0.175, -0.43], turn: [0.45, 0.26, -0.3], curl: [0.15, 0.06, 0.12, 0.26, 0.36], spread: 0.75, wrist: 0.1 },
+  ready: { at: [0.185, -0.2, -0.43], turn: [0.45, 0.26, -0.3], curl: [0.15, 0.06, 0.12, 0.26, 0.36], spread: 0.75, wrist: 0.1 },
   run: { at: [0.21, -0.2, -0.38], turn: [0.6, 0.35, -0.8], curl: [0.55, 0.6, 0.65, 0.7, 0.72], spread: 0.1 },
   /** Two fingers go in, and the rest gets out of the way. */
   jab: { at: [0.085, -0.125, -0.55], turn: [0.45, 0.24, 0.12], curl: [0.8, 0.0, 0.03, 0.95, 1], spread: 0.05, wrist: -0.3 },

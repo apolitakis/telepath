@@ -1,5 +1,6 @@
 import { Color, Mesh, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { Settings } from '../app/settings.ts';
+import { AIM } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
 import { Casts } from './casts.ts';
@@ -139,6 +140,16 @@ export class View {
     const worn = 1 - me.health / 100;
     const [s, c] = [Math.sin(eyes.yaw), Math.cos(eyes.yaw)];
     mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? Math.min(1.9, 0.9 + since * 1.6) : Math.max(worn * 0.72, 0.62 * Math.exp(-since * 2.2) * (me.hurtAt > 0 ? 1 : 0)), Math.exp(-since * 0.7));
+    // And before the shot, from the side of whoever aims at you from where you can't see.
+    for (const p of world.people) {
+      if (p.gun.phase !== 'aim' && p.gun.phase !== 'fire') continue;
+      if (me.gone || Math.hypot(p.gun.x - me.x, p.gun.z - me.z) > 2) continue;
+      const [dx, dz] = [p.x - me.x, p.z - me.z];
+      const [side, ahead] = [dx * c - dz * s, -dx * s - dz * c];
+      if (Math.abs(Math.atan2(side, ahead)) < wide / 2) continue;
+      const much = 0.24 + 0.36 * (p.gun.phase === 'fire' ? 1 : 1 - p.gun.t / AIM) ** 2;
+      if (much > mood.ink.value.z) mood.ink.value.set(side, ahead, much, 2.2);
+    }
     if (!paint) return;
     this.renderer.info.reset();
     if (this.stale) this.sun.drawStill(this.renderer, this.stillShade);

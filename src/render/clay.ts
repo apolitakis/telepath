@@ -42,6 +42,31 @@ function far(l: Lump, x: number, y: number, z: number): number {
   return (Math.hypot(px - bx * t, py - by * t, pz - bz * t) - (l.r + ((l.rb ?? l.r) - l.r) * t)) * least;
 }
 
+/** The same, but lumps in different parts don't melt together: arms would grow webs to the coat when they go up. */
+export function sculptParts(lumps: readonly Lump[], cell: number, partOf: (bone: number) => number): BufferGeometry {
+  const parts = [...new Set(lumps.map((l) => partOf(l.bone)))].map((k) => sculpt(lumps.filter((l) => partOf(l.bone) === k), cell));
+  const whole = new BufferGeometry();
+  for (const name of ['position', 'normal', 'skinIndex', 'skinWeight', 'paint']) {
+    const all = parts.map((g) => g.getAttribute(name) as BufferAttribute);
+    const size = all[0].itemSize;
+    const into = name === 'skinIndex' ? new Uint8Array(all.reduce((s, a) => s + a.count * size, 0)) : new Float32Array(all.reduce((s, a) => s + a.count * size, 0));
+    let o = 0;
+    for (const a of all) {
+      into.set(a.array, o);
+      o += a.count * size;
+    }
+    whole.setAttribute(name, new BufferAttribute(into, size));
+  }
+  const index: number[] = [];
+  let before = 0;
+  for (const g of parts) {
+    for (const i of g.index!.array) index.push(i + before);
+    before += g.getAttribute('position').count;
+  }
+  whole.setIndex(index);
+  return whole;
+}
+
 /**
  * Melts lumps into one smooth skin and hangs it on bones. It samples a grid and puts one corner in every cell that the
  * surface crosses, so there are no seams, and joints bend without gaps.

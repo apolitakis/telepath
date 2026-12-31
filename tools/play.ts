@@ -32,7 +32,7 @@ const bits = (names: string[]): number => names.reduce((sum, n) => {
   if (!(n in BUTTON)) throw new Error(`No button "${n}". There are: ${Object.keys(BUTTON).join(', ')}`);
   return sum | BUTTON[n as keyof typeof BUTTON];
 }, 0);
-const step = (ticks: number, input: object = {}): Promise<void> => page.evaluate(([n, i]) => window.telepath!.step(n, i), [ticks, { pitch, help: 0.045, ...input }] as const);
+const step = (ticks: number, input: object = {}): Promise<void> => page.evaluate(([n, i]) => window.telepath!.step(n, i), [ticks, { pitch, help: 0.07, ...input }] as const);
 async function shoot(name = ''): Promise<void> {
   await page.evaluate(() => window.telepath!.draw());
   const path = `${out}/${String(shots.length).padStart(2, '0')}${name && `-${name}`}.png`;

@@ -694,6 +694,14 @@ function fight(w: World, p: Person, who: number): number {
     } else stop(p);
   } else stop(p);
 
+  const inWay = seesPlace && blocked(p, b, who);
+  if (inWay && !settled) {
+    // A step to the side, to get past a friend.
+    const k = (p.id % 2 ? 1 : -1) * p.kind.stroll;
+    p.vx = (-(b.z - p.z) / Math.max(1, toFoe)) * k;
+    p.vz = ((b.x - p.x) / Math.max(1, toFoe)) * k;
+  }
+
   const off = faceTo(p, b.x, b.z, angry ? 8 : 5.5);
   p.pitch = clamp((chest - eye) / Math.max(1, toFoe), -1, 1);
 
@@ -701,7 +709,7 @@ function fight(w: World, p: Person, who: number): number {
     case 'down':
     case 'rest':
       if (gun.phase === 'down') Object.assign(gun, { phase: 'rest', t: 8 });
-      if (--gun.t <= 0 && seesPlace && off < 0.5 && !blocked(p, b, who)) {
+      if (--gun.t <= 0 && seesPlace && off < 0.5 && !inWay) {
         Object.assign(gun, { phase: 'aim', t: angry ? AIM * 0.6 : AIM });
         tell(w, 'aim', 1, p.x, eye, p.z, p.id);
       }
@@ -710,7 +718,7 @@ function fight(w: World, p: Person, who: number): number {
       // It follows for most of the way, then stays. That is the moment to move.
       if (gun.t > 9) Object.assign(gun, { x: b.x, y: chest, z: b.z });
       if (--gun.t <= 0) Object.assign(gun, { phase: 'fire', t: 0, left: 3 });
-      if (blocked(p, b, who)) Object.assign(gun, { phase: 'rest', t: 20 });
+      if (inWay) Object.assign(gun, { phase: 'rest', t: 20 });
       break;
     }
     case 'fire':
@@ -730,7 +738,7 @@ function blocked(p: Person, b: Spot, foe: number): boolean {
   const [dx, dz] = [b.x - p.x, b.z - p.z];
   const l = length(dx, dz);
   for (const f of p.mind.where.values()) {
-    if (f.who === foe || f.who === PLAYER || sideOf(p.mind, f.who) !== 'friend' || f.sure < 0.5) continue;
+    if (f.who === foe || f.who === PLAYER || p.mind.remembers.some((m) => m.what === 'fell' && m.who === f.who) || sideOf(p.mind, f.who) !== 'friend' || f.sure < 0.5) continue;
     const t = ((f.x - p.x) * dx + (f.z - p.z) * dz) / (l * l);
     if (t <= 0 || t >= 1) continue;
     if (length(p.x + dx * t - f.x, p.z + dz * t - f.z) < 0.7) return true;

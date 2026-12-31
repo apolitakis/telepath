@@ -80,7 +80,10 @@ function tick(input: InputFrame): void {
   view.happen(world);
   sound.happen(world.happened);
   rumble();
-  if (world.player.gone && ++out > 50) return restart();
+  if (world.player.gone) {
+    if (out === 0) say('They got you. From the top', 2.4);
+    if (++out > 80) return restart();
+  }
   placeEyes();
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
   const rise = eyes.to.y - eyes.from.y;
@@ -309,6 +312,7 @@ function show(part: number, paint = true): void {
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening, showMinds);
   voices.root.hidden = pages.open !== null;
   dot.hidden = pages.open !== null;
+  dot.classList.toggle('mind', mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
   const door = pages.open ? null : doorAhead(world);
   offer.hidden = !door;
   if (door) offer.replaceChildren(prompt('use', controls.device), door.locked && !door.wide ? 'Locked' : door.wide ? 'Close' : 'Open');

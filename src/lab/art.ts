@@ -29,4 +29,5 @@ export interface Approach {
 /** Each approach is its own download, and only loads when it's looked at. */
 export const APPROACHES: Approach[] = [
   { id: 'clay', name: 'Clay', how: 'Bare shapes, to see sizes', load: () => import('./art/clay/index.ts') },
+  { id: 'grow', name: 'Grown', how: 'Nothing is downloaded. The graphics card makes every surface and lights it at the start', load: () => import('./art/grow/index.ts') },
 ];

@@ -5,11 +5,11 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Does the player ever hold a gun?** Default: no. Only the people you face have them
 - **Can a telepath move objects?** Default: only by getting someone to do it
 - **Do people die?** Default: they collapse, and the sandbox doesn't say
-- **Where and when is this?** Default: an unnamed, dense, sunny city
+- **Where and when is this?** Default: an unnamed, dense city at night
 - **What's it called?** Default: Telepath, as a placeholder
 - **Which of the three songs fits?** Default: Long Noon plays in the game. Compare them on [the listening page](https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9)
 - **Which Spike sounds best in the hand, and are the minds loud enough?** Default: a spat word, then a gasp, with minds at Normal. The same page switches between versions
-- **Which of the three looks is the city?** Default: Festival of the dead net. Coral exchange is the calmer choice
+- **Which look is the city?** Default: Night, since Alex asked for it. The older ones are still in the page of tools
 - **Which kit would you play for an hour?** Default: Ride, with Throw in the other hand
 - **Which kit bored you?** Default: Wire, so it got rebuilt
 - **What did you try that didn't work?** Default: none, this one is only yours to answer
@@ -19,3 +19,6 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Do the Drone, the Listener and the Chorus each make you play differently?** Default: all three stay. The Chorus goes first if something has to
 - **Is Borrow better than mixing halves?** Default: yes, it is the system in the proposal. Fresh player two liked Take with Ride best, and Borrow holds both
 - **Should the stolen memory cry out?** Default: yes, unless you carry calm
+- **Which of the five power systems is the one?** Default: Borrow is on at the start, and `G` goes through the others
+- **Should it rain?** Default: no, only wet ground, steam and smog
+- **Does the night city run smoothly on the Mac?** Default: everything stays on. The first thing to turn down would be the mirrored street

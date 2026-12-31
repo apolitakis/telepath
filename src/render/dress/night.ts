@@ -2,6 +2,7 @@
  * What stands and hangs in the night city. Real things in real sizes: wall coolers, downpipes, shutters, sign frames.
  * Nearly all of it is gray, rusty or black. Color comes from the signs in src/content/night.ts and from what people sell.
  */
+import { SCOOTERS, TAXI } from '../../content/block.ts';
 import { SHINES, type Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { each, FRONTS, onFront, stalls, type Front } from './common.ts';
@@ -288,7 +289,7 @@ function goods(s: Shape, i: number, w: number, d: number): void {
   const r = s.rng;
   const y = 0.945;
   const lay = (file: string, x: number, z: number, turn: number, up = 0): void => s.put([x, y + up, z], [0, turn, 0], 1, () => s.thing(file));
-  if (i === 0) {
+  if (i === 0 || i === 4) {
     // Drink, by the crate and by the jar.
     for (let x = -w + 0.26; x < w - 0.2; x += 0.5) lay('bottles', x, d - 0.24, r.range(-4, 4));
     for (let x = -w + 0.12; x < w - 0.1; x += 0.14) for (let k = 0; k < 2; k++) {
@@ -297,7 +298,7 @@ function goods(s: Shape, i: number, w: number, d: number): void {
       const color = [0x23382a, 0x4a2c14, 0x9fb1b4, 0x5a1712, 0x1e2f44][r.int(5)];
       s.put([x + r.range(-0.02, 0.02), y, -d + 0.1 + k * 0.15], [0, 0, 0], 1, () => s.lathe([[0, 0], [thick, 0.004], [thick, h * 0.6], [thick * 0.35, h * 0.78], [thick * 0.35, h], [0, h]], { mat: 'lacquer', color }, { round: 10 }));
     }
-  } else if (i === 4) {
+  } else if (i === 5) {
     // Dumplings, soup, and the pots they come from.
     for (let x = -w + 0.22; x < w - 0.1; x += 0.38) lay('steamer', x, -d + 0.2, r.range(0, 360));
     for (let x = -w + 0.2; x < w - 0.1; x += 0.3) if (r.next() < 0.75) lay('bowl', x + r.range(-0.04, 0.04), d - r.range(0.14, 0.24), r.range(0, 360));
@@ -314,7 +315,7 @@ function goods(s: Shape, i: number, w: number, d: number): void {
       if (r.next() < 0.45) lay('tv', x + 0.03, -d + 0.2, r.range(-16, 16), 0.342);
     }
     for (let x = -w + 0.18, k = i; x < w - 0.1; x += 0.3, k++) s.put([x, y, d - 0.16], [0, r.range(-40, 40), 0], 1, () => {
-      if (k % 2 === 0) s.lathe([[0.1, 0], [0.125, 0.05], [0.13, 0.13], [0.1, 0.22], [0.04, 0.265], [0, 0.27]], { mat: 'lacquer', color: [0x1d1f22, 0x5c5e5d, 0x4a1410][k % 3] }, { round: 24 });
+      if (k % 2 === 0) s.box(-0.1, 0, -0.06, 0.1, r.range(0.05, 0.12), 0.07, PLASTIC([0x1f2022, 0x4a4c48, 0x2c2521][k % 3]), 0.012);
       else for (let q = 0; q < 4; q++) s.tube(Array.from({ length: 17 }, (_, n): V3 => [Math.cos((n / 16) * TAU) * 0.11, 0.015 + q * 0.026, Math.sin((n / 16) * TAU) * 0.11]), 0.013, CABLE, 5);
     });
   }
@@ -451,6 +452,9 @@ function canal(s: Shape): void {
 
 function alleys(s: Shape): void {
   const r = s.rng;
+  // The dark under a car and a scooter. Things from files aren't in the baked light, so this throws their shadow.
+  s.box(TAXI[0] - 2.05, 0.03, TAXI[1] - 0.72, TAXI[0] + 2.05, 0.24, TAXI[1] + 0.72, { mat: 'rubber', color: 0x050505 }, 0.05);
+  for (const [x, z] of SCOOTERS) s.box(x - 0.1, 0.12, z - 0.4, x + 0.1, 0.2, z + 0.4, { mat: 'rubber', color: 0x050505 }, 0.03);
   // Crates in stacks where nobody walks.
   for (const [x, z, t, n] of [[-13.7, -18.75, 88, 3], [-13.7, -19.25, 93, 2], [17.6, -5.2, 90, 3], [-14.6, 7.4, 85, 2], [17.7, -8.6, 86, 4]]) for (let k = 0; k < n; k++) s.put([x, k * 0.3, z], [0, t + r.range(-5, 5), 0], 1, () => s.thing('crate'));
   // Pipes that cross the alleys overhead.

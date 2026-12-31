@@ -2,7 +2,7 @@
 
 **Current milestone:** M6, Night city. Alex played M5 and asked for lifelike visuals, a dark neon city, power systems to switch between, tutorials and a debug menu
 
-**Next:** three rival art techniques on one corner (`docs/NIGHT.md`), and the systems, lessons and debug menu beside them
+**Next:** more real things from the loop in `docs/NIGHT.md`, better hair and cloth on people, then whatever Alex says about the five systems
 
 | Milestone | Owner thread | Status | Commit |
 |---|---|---|---|
@@ -12,7 +12,7 @@
 | M3 Second round | Build telepath from the spec | Done | |
 | M4 The block | Build telepath from the spec, Paint the plaza in three looks | Done, see Not verified | |
 | M5 The pitch | Build telepath from the spec | Done, Alex played it | |
-| M6 Night city, systems, lessons | Build Telepath through the milestones, and one thread for each art technique | Going on | |
+| M6 Night city, systems, lessons | Build Telepath through the milestones, and one thread for each art technique | Three builds on Alex's page: city, people, props, rooms, five systems, six lessons, page of tools | |
 
 **The page Alex plays:** https://claude.ai/artifact/VFVREdrskreBsbbYVEhw3M, private to Alex. Always update the same one.
 

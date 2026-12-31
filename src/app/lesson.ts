@@ -87,11 +87,11 @@ export class Lesson {
     if (!plan || !step) return;
     this.root.classList.remove('done');
     const dots = h('span.dots', null, ...plan.steps.map((_, i) => h(i < this.at ? 'i.was' : i === this.at ? 'i.now' : 'i')));
-    this.root.replaceChildren(
+    this.root.replaceChildren(...[
       h('p.top', null, h('b', null, plan.name), dots, h('span.skip', null, prompt('teach', device), 'Skip')),
       h('p.do', null, ...sentence(step.say, device)),
-      step.why ? h('p.why', null, ...sentence(step.why, device)) : null as unknown as Node,
-    );
+      step.why ? h('p.why', null, ...sentence(step.why, device)) : null,
+    ].filter((e) => e !== null));
   }
 }
 

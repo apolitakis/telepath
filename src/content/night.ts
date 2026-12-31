@@ -3,7 +3,7 @@
  * The baker, the shapes and the shaders all read this, so what is seen is what lights the walls.
  */
 import type { Skin } from './shape.ts';
-import { BOLLARDS, SCOOTERS } from './block.ts';
+import { BOLLARDS, SCOOTERS, TAXI } from './block.ts';
 
 /** Photographed surfaces: the file, how many meters one picture covers, and its average in linear light (tools/surfaces.py prints it). */
 export const SURFACES = [
@@ -151,6 +151,7 @@ export const PROPS: readonly Prop[] = [
   ...[0, 1, 2, 3, 4, 5].map((i): Prop => ({ file: 'meter', at: [-8, 1.35 + (i % 2) * 0.42, -9.5 - (i >> 1) * 0.3], turn: -90 })),
   ...[0, 1, 2, 3].map((i): Prop => ({ file: 'meter', at: [18, 1.35 + (i % 2) * 0.42, -4 - (i >> 1) * 0.3], turn: -90 })),
   { file: 'transformer', at: [18, 4.1, -14.6], turn: -90 },
+  { file: 'taxi', at: [TAXI[0], 0, TAXI[1]], turn: 90 },
   ...SCOOTERS.map(([x, z, turn]): Prop => ({ file: 'scooter', at: [x, 0, z], turn })),
   ...BOLLARDS.map(([x, z], i): Prop => ({ file: 'bollard', at: [x, 0, z], turn: i * 90 })),
   // Plants somebody still waters, in what used to be hedges.

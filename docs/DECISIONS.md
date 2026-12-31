@@ -60,8 +60,21 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - On a controller the cross holds next power (up), lesson (left), note (down) and minds (right). Freezing and starting over moved to the page of tools
 - Pages are dark now, with one lit yellow button. The saffron belonged to the sunny city
 
+
 ## The scanned corner
 
 - **People come from one measured body and one set of tools,** not from bought or scanned characters. Free scans of whole people with a license for a sold game didn't turn up, and one skeleton for all six keeps the animation simple
 - **Our own cloth solver instead of Blender's.** Blender's gave weak folds and was slow. Ours takes about 12 seconds a garment
 - **Light is baked, lamps only steer it.** It looks best for the least work per frame. The price is that lamps can't move
+
+## The night city (M6)
+
+- **Three techniques, one city.** Grown towers and signs, scanned people, forged props. The table is in `docs/NIGHT.md`. Undo per part
+- **Smog, steam and a wet ground, but no falling rain.** The project says "no rainy neon night", and Alex's newer words ask for dark and neon, not for rain
+- **Color only from signs, screens, a few painted things and the powers.** The city under them is gray
+- **The build is a folder, not one file.** People, hands, props and surfaces are files beside `index.html`, because models and pictures inside the page would make it a third larger and slow to open. The private page holds the same folder
+- **Models load without breaking the private page's rules.** Pictures inside a model go through an image element. `npm run check` plays the build under rules as strict as the page's
+- **A small light over your shoulder on every face,** as strong as the light around it. Without it nobody had a face at night. Undo in `skinOf`, `src/render/real.ts`
+- **Stands, and the post with the wheel, are gone during a lesson.** Undo in `show`, `src/app/main.ts`
+- **The Listener wears ears and the Chorus a mask,** so both can be told from far away in dark clothes
+- **The plinth in the vault is a machine that keeps a memory awake,** not a glowing block

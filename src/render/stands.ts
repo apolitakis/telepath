@@ -74,6 +74,7 @@ export class Stands {
   }
 
   update(w: World, camera: PerspectiveCamera, dt: number, seconds: number): void {
+    this.group.visible = this.shade.visible = !this.off;
     this.lines.begin(camera);
     this.shards.begin();
     // Far away nobody sees fingers move.

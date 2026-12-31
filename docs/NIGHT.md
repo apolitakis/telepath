@@ -6,6 +6,23 @@ And an hour later: "I had a more cyberpunk aesthetic in mind - still lots of col
 
 This wins over everything older about sunlight, and over "no attempt at realistic faces".
 
+## What won, and what the game uses
+
+No way of making things won everything, so each does what it was best at.
+
+| Part of the city | From | Why |
+|---|---|---|
+| Towers, skyline, signs, big screen, smog, wet ground | `grow` | Endless variety from a seed, sharp at any distance, nothing to download |
+| People | `scan` | Measured bodies and real skin. Faces from code were dolls |
+| The player's hands | Measured hand, skin worked out line by line (`tools/hand.py`) | You look at them all the time |
+| Things you walk past: coolers, pipes, gun, machines, scooters, stalls | `forge`, by the loop below | Dents, screws and labels make a street real, and only the loop gives them |
+| Walls, ground and floors of the map | Photographed surfaces, Poly Haven (`tools/surfaces.py`) | Real at half a meter |
+| Light | Our own baker, `tools/bake.ts` | Signs color the walls they hang on, two bounces deep |
+
+**Bring a new thing into the game:** put `name.glb` and `name-far.glb` in `public/props`, add the name to `LIGHT` in `src/render/things.ts`, and give it a place in `PROPS` (`src/content/night.ts`) or call `s.thing('name')` in `src/render/dress/night.ts`. If somebody could walk into it, add a hidden box in `src/content/block.ts`. All of one kind are drawn in one go. Feet at y = 0, front toward +z.
+
+**Rooms:** a box marked `own` in `src/content/block.ts` isn't drawn at night. `src/render/dress/night-rooms.ts` puts furniture in its place. Bake afterwards.
+
 ## Color
 
 The city itself is close to colorless: wet asphalt, concrete, steel, black glass, rubber, old enamel. Color is an accent, and it comes from three places only: neon and screens, a few painted objects (one red vending machine, one yellow taxi, a string of plastic stools), and the player's powers, whose particles are the most saturated thing in any picture. If you turn all signs off and the street still looks colorful, it's wrong.
@@ -63,9 +80,9 @@ Skip nothing, but if time runs out, `street`, `up` and `guard` matter most.
 
 `node tools/lab.ts shot <id> [street up bar guard face wall ground lobby]` takes the pictures. `node tools/lab.ts build` makes the page, `out/lab`. `npm run dev` and `/lab.html` to walk around.
 
-## How it ends
+## How it ended
 
-Each thread writes at the bottom of this file: what looks best, what still gives it away, download size, draws and triangles, how long one new building or person would take, and what the others should copy. Then the best parts are put together in the real map. The winner can be different for streets, towers and people.
+The choice is at the top. Each thread writes at the bottom of this file: what looks best, what still gives it away, download size, draws and triangles, how long one new building or person would take, and what the others should copy. Then the best parts are put together in the real map. The winner can be different for streets, towers and people.
 
 ## Results
 

@@ -599,7 +599,12 @@ function show(part: number, paint = true): void {
   let at = look(part);
   // Behind the title the view drifts over the plaza.
   if (pages.open === 'title') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
-  view.stands.off = lesson.plan !== null && lesson.plan.id !== 'mix';
+  // One lesson at a time: the stands and the post are gone until it's over.
+  const alone = lesson.plan !== null && lesson.plan.id !== 'mix';
+  if (view.stands.off !== alone || (world.place.stands?.length === 0) !== alone) {
+    view.stands.off = alone;
+    Object.assign(world.place, { stands: alone ? [] : STANDS, post: alone ? undefined : POST });
+  }
   lesson.root.classList.toggle('away', pages.open !== null);
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening, showMinds);

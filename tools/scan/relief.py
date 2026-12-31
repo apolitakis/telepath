@@ -59,14 +59,14 @@ class Sheet:
 
 def wrap(a, size, at): h, w = size; r = np.tile(a, (h // a.shape[0] + 2, w // a.shape[1] + 2, 1)[:a.ndim]); return r[at[0]:at[0] + h, at[1]:at[1] + w]
 
-def finish(s, grain, seed=1, rain=1., wear=1., dim=.35, under=(.30, .31, .32)):
+def finish(s, grain, seed=1, rain=1., wear=1., dim=.35, under=(.30, .31, .32), even=0.):
     """Ages a sheet: paint rubs off where hands and doorways reach, dirt stays in the cuts, and rain stands on it."""
     r = np.random.default_rng(seed); h, w, px = s.h, s.w, s.px; at = (r.integers(0, 200), r.integers(0, 200)); g = wrap(grain, (h, w), at); g = (g - g.mean()) / (g.std() + 1e-6)
     noise = lambda mm: (lambda q: (q - q.mean()) / (q.std() + 1e-6))(cv2.GaussianBlur(cv2.resize(r.normal(size=(max(4, int(h / px / mm) + 3), max(4, int(w / px / mm) + 3))).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC), (0, 0), 1))
     soft = cv2.GaussianBlur(s.high, (0, 0), 1.1 * px); edge = np.clip((s.high - soft) * 1.6, -1, 1); y, x = np.mgrid[0:h, 0:w]; rim = np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)) / px; rub = np.clip(edge, 0, 1) * 1.1 + np.exp(-rim / 1.0) * .62
     worn = np.clip((rub * wear + (g * .16 + noise(14) * .30 + noise(4) * .20) * np.clip(rub * 2 + .05, 0, 1) - .55) * 5, 0, 1); scratch = np.zeros((h, w), np.uint8)
     for _ in range(int(h * w / px / px / 1400 * wear)): a = r.uniform(0, [w, h]); d = r.normal(size=2); d *= r.uniform(4, 26) * px / np.linalg.norm(d); cv2.line(scratch, tuple(int(v * 16) for v in a), tuple(int(v * 16) for v in a + d), int(r.uniform(50, 200)), 1, cv2.LINE_AA, 4)
-    scratch = scratch / 255. * .5; dirt = np.clip(-edge * 1.3 + noise(40) * .12 + .12, 0, 1); worn = np.maximum(worn, scratch * (noise(30) > .2)); c = s.color * (1 + .10 * noise(60) + .07 * g)[..., None]; k = worn[..., None]
+    scratch = scratch / 255. * .5; dirt = np.clip(-edge * 1.3 + noise(40) * .12 + .12, 0, 1); worn = np.maximum(worn, scratch * (noise(30) > .2)); c = s.color * (1 + (.10 * noise(60) + .07 * g) * (1 - even))[..., None]; k = worn[..., None]
     c = c * (1 - k) + np.array(under, np.float32) * k * .8; c = c * (1 - dirt[..., None] * .55); metal = s.metal * (1 - dirt) * (1 - worn) + worn * .8; rough = np.clip(s.rough + g * .05 + noise(25) * .05 + dirt * .25 - worn * .1, .12, .95); high = s.high + g * .035 - worn * .10
     # Drops: most tiny, few large, each a small lens.
     if rain:

@@ -134,16 +134,20 @@ class Plates:
         size = self.size; wh = {}
         for p, name, *_ in self.todo:
             if name not in wh: i = p[3:-3, 3:-3]; wh[name] = np.linalg.norm(np.diff(i, axis=1), axis=-1).sum(1).max(), np.linalg.norm(np.diff(i, axis=0), axis=-1).sum(0).max()
-        px = next(q for q in np.arange(4, .3, -.02) if self.place(q, wh)); at = self.place(px, wh); n = (size, size); color, normal, orm, light = np.full((*n, 3), .05, np.float32), np.zeros((*n, 3), np.float32), np.ones((*n, 3), np.float32) * [1, .5, 0], np.zeros((*n, 3), np.float32); normal[..., 2] = 1; first = {}
+        px = next(q for q in np.arange(4, .2, -.02) if self.place(q, wh)); at = self.place(px, wh); n = (size, size); color, normal, orm, light = np.full((*n, 3), .05, np.float32), np.zeros((*n, 3), np.float32), np.ones((*n, 3), np.float32) * [1, .5, 0], np.zeros((*n, 3), np.float32); normal[..., 2] = 1; first = {}
         for q in self.todo: first.setdefault(q[1], q)
         def draw(i, name):
-            _, _, d, _, base, _, _, age = first[name]; age = {k: v for k, v in age.items() if k != 'mesh'}; s = R.Sheet(*wh[name], px, **base); s.w, s.h = at[name][2:]; s.__init__(s.w / px / 1000 + 1e-7, s.h / px / 1000 + 1e-7, px, **base)
+            _, _, d, _, base, _, _, age = first[name]; shine = age.get('glow', (1, 1, 1)); age = {k: v for k, v in age.items() if k not in ('mesh', 'glow', 'hole')}; s = R.Sheet(*wh[name], px, **base); s.w, s.h = at[name][2:]; s.__init__(s.w / px / 1000 + 1e-7, s.h / px / 1000 + 1e-7, px, **base)
             if d: d(s)
-            f = R.finish(s, self.grain, seed=i + 1, **{**self.age, **age}); x, y, w0, h0 = at[name]; g = 5; pad = lambda a: cv2.copyMakeBorder(np.asarray(a, np.float32), g, g, g, g, cv2.BORDER_REPLICATE).reshape(s.h + 2 * g, s.w + 2 * g, -1); here = np.s_[y - g:y + s.h + g, x - g:x + s.w + g]; color[here], normal[here], orm[here], light[here] = (pad(f[k]) for k in ('color', 'normal', 'orm', 'glow'))
+            f = R.finish(s, self.grain, seed=i + 1, **{**self.age, **age}); x, y, w0, h0 = at[name]; g = 5; pad = lambda a: cv2.copyMakeBorder(np.asarray(a, np.float32), g, g, g, g, cv2.BORDER_REPLICATE).reshape(s.h + 2 * g, s.w + 2 * g, -1); here = np.s_[y - g:y + s.h + g, x - g:x + s.w + g]; color[here], normal[here], orm[here], light[here] = (pad(f[k]) for k in ('color', 'normal', 'orm', 'glow')); light[here] *= np.array(shine)
         with ThreadPoolExecutor(4) as ex: list(ex.map(lambda a: draw(*a), enumerate(first)))
         for p, name, _, w, _, only, tint, age in self.todo:
             self.o.mesh = age['mesh']
             h, wn = p.shape[:2]; q, t, uv = grid(p, at[name], size); fn = W.normals(q, t); out = p[h // 2, wn // 2] - p[-1].mean(0) * .5 - p[0].mean(0) * .5; mid = np.ravel_multi_index((h // 2, wn // 2), (h, wn)); out = W.unit(p[h // 2, wn // 2] - p[h // 2, 0]) + W.unit(p[h // 2, wn // 2] - p[h // 2, -1]) if name in ('belt', 'collar') else out
+            # Round holes, for wheels: the corners nearest the rim move onto it. Each is a z, a y and a radius.
+            for z, y, rad in age.get('hole', ()):
+                e = q[:, [2, 1]] - [z, y]; d = np.linalg.norm(e, axis=1); step = np.linalg.norm(np.diff(p[h // 2], axis=0), axis=1).max(); near = np.abs(d - rad) < step * .6; q = q.copy(); on = np.flatnonzero(near); q[on, 2], q[on, 1] = z + e[on, 0] / d[on] * rad, y + e[on, 1] / d[on] * rad
+                d = np.linalg.norm(q[t].mean(1)[:, [2, 1]] - [z, y], axis=1); t = t[d > rad * .995]
             self.o.add(self.m, q, t if (fn[mid] * out).sum() > 0 else t[:, ::-1], uv, w, tint, only=only)
         self.o.mesh = self.o.name; self.o.material(self.m, color=srgb(color), normal=normal * .5 + .5, orm=orm, **({'glow': srgb(light * np.array(glow))} if light.any() else {}), **k); print(f'{self.m}: {px:.2f} pixels per millimeter, {len(first)} drawings on {len(self.todo)} plates')
 

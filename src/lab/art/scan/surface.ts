@@ -122,10 +122,11 @@ export function surface(shared: Shared, look: Look): MeshStandardMaterial {
         ${look.wet ? /* glsl */ `if (flatN.y > 0.5) {
           float deep = texture2D(grimePicture, vWorld.xz * 0.043 + 0.21).b * 0.65 + texture2D(grimePicture, vWorld.xz * 0.17).b * 0.35;
           float line = ${(look.puddles ?? 0.4).toFixed(3)};
-          pool = smoothstep(0.0, 0.035, deep + (0.5 - kinds.b) * 0.10 - (1.0 - line));
+          // Shallow at the rim: the stones come through first, then the film closes over them.
+          float level = deep - (1.0 - line); pool = smoothstep(-0.02, 0.05, level + (0.5 - kinds.b) * 0.07 * (1.0 - smoothstep(0.0, 0.07, level)));
           float damp = ${look.wet.toFixed(2)} * smoothstep(-0.25, 0.05, deep - (1.0 - line) + 0.12);
           scan *= 1.0 - 0.5 * damp; roughHere = mix(roughHere, roughHere * 0.42, damp);
-          scan *= 1.0 - 0.35 * pool; roughHere = mix(roughHere, 0.035, pool); bump.xy *= 1.0 - pool * 0.985;
+          scan *= 1.0 - 0.35 * pool; roughHere = mix(roughHere, 0.035, pool); bump.xy *= 1.0 - (1.0 - (1.0 - pool) * (1.0 - pool)) * 0.985;
         }` : ''}
         diffuseColor.rgb = scan;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughHere;')

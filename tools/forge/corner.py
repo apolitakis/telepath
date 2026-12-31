@@ -329,9 +329,25 @@ def mesh(name, parts, mats, lights=None):
     return o
 
 
+# What props call their own surfaces, as something that this file's light can bounce off. The game never sees these.
+OWN = {'film': 'glaze#1c1c1e', 'lens': 'glaze#c0c4c4', 'amber': 'glaze#b0601a', 'red': 'glaze#8a1414', 'mirror': 'brushed', 'dial': 'black', 'chrome': 'brushed', 'zinc': 'steel', 'rust': 'glaze#4a2c1c',
+       'plate': 'glaze#c0c0b8', 'peel': 'glaze', 'stalk': 'leaf', 'card': 'glaze#d0c8b0', 'reed': 'glaze#a88448', 'weave': 'glaze#a08048', 'cane': 'glaze#80602c', 'tube': 'black', 'soup': 'glaze#74491c',
+       'noodle': 'glaze#d0b060', 'white': 'glaze#d0c8bc', 'yolk': 'glaze#e08a1c', 'pork': 'glaze#a07058', 'shoot': 'glaze#b0823c', 'nori': 'black', 'onion': 'glaze', 'stick': 'glaze#8a4a28', 'brown': 'glaze#402412',
+       'green': 'glaze#163c22', 'cap': 'glaze#a02018', 'oak': 'glaze#6c5038', 'back': 'glaze#303030', 'plinth': 'black', 'strip': 'glaze#e0c090', 'key': 'glaze#303236', 'leather': 'glaze#643f2a', 'case': 'brushed',
+       'glass': 'black', 'pad': 'black', 'wire': 'black'}
+
+
 def prop_kit(name):
     k = World(3)
     importlib.import_module(name).build(k)
+    out = {}
+    for m, chunks in k.parts.items():
+        base, _, tint = m.lstrip('-').partition('#')
+        if base == 'screen' or base not in STUFF and base not in GLASS and base not in LIGHT:
+            to = OWN.get(base, 'glaze#808080')
+            m = to + '#' + tint if tint and '#' not in to else to
+        out.setdefault(m, []).extend(chunks)
+    k.parts = out
     return k
 
 

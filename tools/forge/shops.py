@@ -177,11 +177,21 @@ def bar(w: World):
             with w.push(move(x + w.between(-0.1, 0.1), 1.06, z - w.between(0.02, 0.2))):
                 k = w.rnd.random()
                 if k < 0.55:
-                    bowl(w)
+                    w.prop('bowl', rot_y(w.between(-70, 70)))
                 if k > 0.4:
                     with w.push(move(0.24, 0, -0.1)):
                         caddy(w)
         kitchen(w, L, D, H)
+        for x, z0 in ((2.55, z - 0.42), (2.90, z - 0.40), (5.75, z - 0.42)):
+            w.prop('steamer', move(x, 1.06, z0))
+        w.prop('fruit', move(7.15, 1.06, z - 0.32) @ rot_y(4))
+        w.prop('bottles', move(1.12, 0.152, z - 0.30) @ rot_y(6))
+        w.prop('crate', move(1.10, 0.152, z - 0.72) @ rot_y(-4))
+        w.prop('bottles', move(1.10, 0.467, z - 0.72) @ rot_y(2))
+        # the set that nobody watches, on a board in the corner
+        w.box('wood', 6.95, 2.02, -1.45, 7.75, 2.05, -1.02, 0.003)
+        w.prop('tv', move(7.35, 2.05, -1.24) @ rot_y(-28))
+        w.lamp(7.31, 2.20, -1.03, 0.22, 0.18, (0.45, 0.80, 1), 5, yaw=-28)
         # half curtains over the opening
         for k in range(6):
             x = 0.32 + k * 1.24
@@ -202,15 +212,6 @@ def bar(w: World):
                 w.lathe('-paint#cfcabd', [(0.172, 0.0), (0.166, 0.02), (0.066, 0.138), (0.0, 0.14)], 24)
                 w.lathe('-glow#ffd9a0*20', [(0, 0.0), (0.03, 0.012), (0.036, 0.04), (0.02, 0.09), (0.0, 0.1)], 12)
             w.lamp(x, 2.08, -0.85, 0.25, 0.25, (1, 0.72, 0.42), 62, pitch=90, spread=150)
-
-
-def bowl(w):
-    r = 0.098
-    w.lathe('-glaze#22262c', [(0, 0.0), (0.045, 0), (0.045, 0.012), (0.075, 0.03), (r, 0.075), (r + 0.003, 0.078)], 28)
-    w.lathe('-glaze#c9bda3', [(r + 0.003, 0.078), (r - 0.003, 0.078), (0.08, 0.055)], 28)
-    w.lathe('-glaze#6a3d1c', [(0.085, 0.058), (0, 0.06)], 28)
-    w.beam('-wood', (-0.13, 0.082, 0.05), (0.12, 0.09, -0.02), 0.007, 0.007)
-    w.beam('-wood', (-0.13, 0.082, 0.065), (0.12, 0.09, -0.01), 0.007, 0.007)
 
 
 def caddy(w):

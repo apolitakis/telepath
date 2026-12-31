@@ -242,10 +242,10 @@ def age(s):
     around = np.arctan2(x, z) * 0.17
     # coat: waxed cotton, close to black, worn pale on folds, wet on the shoulders
     m = one['coat']
-    s.lay(m, np.array([0.016, 0.0165, 0.018]) * (0.75 + 0.6 * s.noise(0.10, 1))[:, None], 0.62, 0.0)
+    s.lay(m, np.array([0.030, 0.031, 0.034]) * (0.75 + 0.6 * s.noise(0.10, 1))[:, None], 0.62, 0.0)
     s.high += (s.noise(0.0016, 2, 2, at=s.R) - 0.5) * 0.00012 * m
     pale = np.clip(s.edge * 0.5 + step(0.62, 0.85, s.noise(0.012, 3)) * 0.35, 0, 1) * m
-    s.lay(pale * 0.4, (0.050, 0.049, 0.047), 0.7)
+    s.lay(pale * 0.4, (0.075, 0.073, 0.070), 0.7)
     s.high += (s.noise(0.02, 4, 3) - 0.5) * 0.0016 * m
     arm = np.abs(x) > 0.23
     def seam(d, m, thread=True):
@@ -277,11 +277,11 @@ def age(s):
     s.high += np.abs(np.sin(around / 0.0011)) * 0.0004 * m
     # trousers
     m = one['pants']
-    s.lay(m, np.array([0.014, 0.0145, 0.016]) * (0.7 + 0.6 * s.noise(0.05, 5))[:, None], 0.72)
+    s.lay(m, np.array([0.024, 0.0245, 0.027]) * (0.7 + 0.6 * s.noise(0.05, 5))[:, None], 0.72)
     s.high += (s.noise(0.015, 6) - 0.5) * 0.0018 * m
     # vest: coarse nylon with rows of webbing sewn on
     m = one['cordura']
-    s.lay(m, np.array([0.026, 0.027, 0.029]) * (0.8 + 0.4 * s.noise(0.04, 7))[:, None], 0.74)
+    s.lay(m, np.array([0.046, 0.047, 0.050]) * (0.8 + 0.4 * s.noise(0.04, 7))[:, None], 0.74)
     weave((around, y), 0.0016, 0.00010, m)
     # molded lines in the big plates, front and back
     for c in (0.0, np.pi * 0.17):

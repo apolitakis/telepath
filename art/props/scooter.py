@@ -254,19 +254,19 @@ def age(s):
     from wear import step
     from type import write
     paint = s.of('paint') * (s.color[:, 1] > s.color[:, 0])
-    p = a.basics(s, 0.26)
+    p = a.basics(s, 0.20)
     y = s.P[:, 1]
-    s.lay(s.of('lens'), (0.42, 0.44, 0.45), 0.10)
     s.high += s.of('lens') * 0.0006 * np.sin(s.P[:, 0] * 900)
     s.lay(s.of('amber'), (0.55, 0.17, 0.012), 0.14)
     s.lay(s.of('red'), (0.32, 0.010, 0.012), 0.12)
     s.high += (s.of('amber') + s.of('red')) * 0.0004 * np.sin(s.P[:, 0] * 1300) * np.sin(y * 1300)
     s.lay(s.of('mirror'), (0.62, 0.64, 0.66), 0.03, 1.0)
     s.lay(s.of('dial'), (0.02, 0.02, 0.022), 0.10)
-    s.stamp(a.label(420, 200, lambda d, w, h: (write(d, '20  40  60', w / 2, 24, 62, '#d8dcd6', middle=True, weight=700), write(d, 'km/h  28407', w / 2, 118, 44, '#d0553c', middle=True, weight=600))), (0, 1.0, 0.288), (-1, 0, 0), (0, 0.53, 0.848), 0.100, depth=0.02, rough=0.1)
+    s.stamp(a.label(420, 200, lambda d, w, h: (write(d, '20  40  60', w / 2, 24, 62, '#d8dcd6', middle=True, weight=700), write(d, 'km/h  28407', w / 2, 118, 44, '#d0553c', middle=True, weight=500))), (0, 1.0, 0.288), (-1, 0, 0), (0, 0.53, 0.848), 0.100, depth=0.02, rough=0.1)
     s.lay(s.of('chrome'), (0.52, 0.53, 0.55), 0.16, 1.0)
     s.lay(s.of('black'), np.array([0.020, 0.020, 0.022]) * (0.8 + 0.4 * s.noise(0.04, 2))[:, None], 0.58)
     s.high += s.of('black') * (s.noise(0.0012, 3, 2) - 0.5) * 0.00012
+    s.lay(s.of('zinc'), np.array([0.34, 0.345, 0.355]) * (0.85 + 0.3 * s.noise(0.05, 9))[:, None], 0.38, 1.0)
     s.lay(s.of('rust'), (0.10, 0.055, 0.035), 0.75)
     s.lay(s.of('plate'), (0.62, 0.63, 0.60), 0.35)
     s.stamp(a.label(400, 210, lambda d, w, h: (write(d, '新月市 北', w / 2, 10, 52, '#1c4a2c', middle=True, weight=700), write(d, 'み 40-17', w / 2, 82, 96, '#1c4a2c', middle=True, weight=800))), (0, 0.485, -0.870), (-1, 0, 0), (0, 1, 0), 0.185, depth=0.02, rough=0.35, wear=step(0.25, 0.4, s.noise(0.01, 4)))
@@ -281,15 +281,19 @@ def age(s):
     tail = s.P[:, 2] < 0.05
     gap(np.where(tail, y - (0.600 + 0.045 * np.sin(s.P[:, 2] * 4)), 1))
     gap(np.where(tail, s.P[:, 2] + 0.735 + (y - 0.6) * 0.3, 1))
-    a.sun(s, 0.7)
-    hole = a.chips(s, p, seed=201, much=0.42, size=0.010, thick=0.00012, bare=np.array([0.10, 0.10, 0.10]))
+    a.sun(s, 0.2)
+    hole = a.chips(s, p, seed=201, much=0.30, size=0.007, thick=0.00012, bare=np.array([0.10, 0.10, 0.10]))
     a.scratches(s, paint * step(0.9, 0.3, y) + 0.2 * paint, 160, seed=205, long=0.12, depth=0.00005, color=np.array([0.62, 0.64, 0.62]), thin=0.6)
     a.rust(s, s.of('chrome') * step(0.50, 0.72, s.noise(0.02, 206)) * step(1.0, 0.75, y) * 0.8, 207)
     a.rust(s, s.of('zinc') * step(0.60, 0.78, s.noise(0.02, 208)) * 0.6, 209)
     foot = s.of('rubber') * step(0.18, 0.27, np.hypot(y - R, np.minimum(np.abs(s.P[:, 2] - FRONT), np.abs(s.P[:, 2] - BACK))))
     s.lay(s.of('rubber') * step(0.70, 0.60, y) * 0.35, (0.055, 0.050, 0.045), 0.85)
     s.lay(s.of('rubber') * step(0.70, 0.72, y) * step(0.45, 0.7, s.noise(0.03, 210)) * 0.3, None, 0.35)
-    a.grime(s, 1.0)
+    a.grime(s, 0.55)
     s.lay(step(0.35, 0.05, y) * s.noise(0.02, 211) * 0.75, (0.060, 0.052, 0.044), 0.85)
-    a.dust(s, 0.5)
+    a.dust(s, 0.15)
+    # last, since nobody rides with a dirty lamp: ribbed glass over a bright bowl
+    lens = s.of('lens')
+    s.lay(lens, np.array([0.50, 0.52, 0.53]) * (0.55 + 0.45 * np.exp(-((y - 0.936) / 0.022) ** 2))[:, None], 0.07)
+    s.high[lens > 0] = 0.0005 * np.sin(s.P[lens > 0, 0] * 1100)
     del foot, rough, hole

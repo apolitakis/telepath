@@ -95,10 +95,13 @@ def taxi(S):
         o.material('trim', tint=BLACK, rough=.5); p, t, uv = W.rod(V(s * .74, .86, 1.52), V(s * .80, 1.0, 1.56), .009, 8); o.add('trim', p, t, uv, 'pelvis'); el, az = np.meshgrid(np.linspace(0, np.pi, 10), np.linspace(0, 2 * np.pi, 19), indexing='ij'); q = V(s * .81, 1.03, 1.55) + np.stack([np.sin(el) * np.cos(az) * .085, np.cos(el) * .055, np.sin(el) * np.sin(az) * .045], -1); i = np.arange(190).reshape(10, 19); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); o.add('trim', q.reshape(-1, 3), np.concatenate([f[:, [0, 2, 1]], f[:, [0, 3, 2]]]), np.zeros((190, 2)), 'pelvis')
     P.close(glow=(1, 1, 1))
     # Under the skin: black wells and floor, wheels with steel caps.
-    o.material('dark', tint=(.006, .006, .006), rough=.9, both=True); o.material('tire', tint=(.014, .014, .015), rough=.75); o.material('cap', tint=(.42, .43, .44), rough=.28, metal=1.)
+    o.material('dark', tint=(.006, .006, .006), rough=.9, both=True); o.material('tire', tint=(.014, .014, .015), rough=.75); o.material('cap', tint=(.62, .63, .64), rough=.38, metal=.25); o.material('slot', tint=(.01, .01, .01), rough=.8)
     for s in (1, -1):
         for z in (WHEEL, -WHEEL):
-            at = V(s * .70, .305, z); turned(o, 'tire', [(.19, .085), (.22, .098), (.285, .10), (.300, .085), (.305, .06), (.305, -.09), (.29, -.10)], at, s); turned(o, 'cap', [(0, .088), (.03, .088), (.045, .080), (.10, .072), (.135, .086), (.165, .092), (.190, .096), (.200, .086)], at, s)
+            at = V(s * .70, .305, z); turned(o, 'tire', [(.19, .085), (.22, .098), (.285, .10), (.300, .085), (.305, .06), (.305, -.09), (.29, -.10)], at, s); turned(o, 'cap', [(0, .088), (.03, .088), (.045, .080), (.10, .072), (.135, .086), (.165, .092), (.190, .096), (.206, .100), (.214, .092), (.216, .070)], at, s)
+            # Ten slots round a pressed steel cap, and a hub in the middle.
+            for k in range(10):
+                b0 = k / 10 * 2 * np.pi; q = np.array([[at[0] + s * x, at[1] + r_ * np.cos(b0 + d), z + r_ * np.sin(b0 + d)] for r_, d, x in ((.112, -.13, .0800), (.112, .13, .0800), (.150, .15, .0915), (.150, -.15, .0915))]); o.add('slot', np.concatenate([q, q]), np.array([(0, 1, 2), (0, 2, 3), (6, 5, 4), (7, 6, 4)]), np.zeros((8, 2)), 'pelvis')
             a = np.linspace(0, np.pi, 25); well = np.stack([np.stack([np.full(25, x), .305 + np.sin(a) * cut * 1.03, z + np.cos(a) * cut * 1.03], -1) for x in (s * .848, s * .45)]); i = np.arange(50).reshape(2, 25); q = np.stack([i[0, :-1], i[1, :-1], i[1, 1:], i[0, 1:]], -1); o.add('dark', well.reshape(-1, 3), np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), np.zeros((50, 2)), 'pelvis')
     f = np.array([V(-.72, .23, -2.05), V(.72, .23, -2.05), V(.72, .23, 2.05), V(-.72, .23, 2.05), V(-.45, .2, -2), V(.45, .2, -2), V(.45, .75, -2), V(-.45, .75, -2), V(-.45, .75, 2), V(.45, .75, 2), V(.45, .2, 2), V(-.45, .2, 2)]); o.add('dark', f, np.array([(0, 1, 2), (0, 2, 3), (4, 7, 8), (4, 8, 11), (5, 9, 6), (5, 10, 9)]), np.zeros((12, 2)), 'pelvis')
     return o

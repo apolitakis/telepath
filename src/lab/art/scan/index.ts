@@ -100,7 +100,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
 
   const [guard, passer] = CORNER.people;
   const [taxi, covered, ...people] = await Promise.all([
-    gltf.loadAsync(FILES['./assets/taxi.glb']).then((g) => parked(g.scene, [-2.45, 0, -16.5], 180)),
+    gltf.loadAsync(`${import.meta.env.BASE_URL}props/taxi.glb`).then((g) => parked(g.scene, [-2.45, 0, -16.5], 180)),
     gltf.loadAsync(FILES['./assets/covered.glb']).then((g) => parked(g.scene, [3.4, 0, -13.2], 2, 1)),
     person(gltf, `${import.meta.env.BASE_URL}people/guard.glb`, { at: guard.at, yaw: guard.yaw, pose: RELAXED }),
       person(gltf, `${import.meta.env.BASE_URL}people/passer.glb`, {

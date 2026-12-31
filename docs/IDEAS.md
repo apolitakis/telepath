@@ -30,7 +30,9 @@ Three looks for the plaza corner, in light that bounces their own paint. Compare
 | Coral exchange | Coral limewash, turquoise glass and brass. A rooftop abacus, a cut nautilus, a gilded whale | Second. The most beautiful at first sight, and the most like places we have seen. Coral over everything also makes one place hard to tell from the next |
 | Hothouse | Pale concrete, magenta leaves, saffron sails. A bloom as large as a room and a watering can on a crane | Third. The leaves are the best single thing. The pale ground is dull next to them, and it swallows thoughts |
 
-Unproven until Alex looks: whether the festival is a joy or too much after ten minutes. The measurement covers the lower half of two views, not real thoughts on real people.
+Seen with real guards and thoughts too (`spike` and `listen` in `tools/scenes.ts`): lines of thought are clearest on the festival's floor. The guards' blue coats are clearest in the other two, and get lost against blue silk here.
+
+Unproven until Alex looks: whether the festival is a joy or too much after ten minutes
 
 ## Waiting for a round
 

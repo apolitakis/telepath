@@ -6,7 +6,7 @@ import { bar, shopfronts } from './bar.ts';
 import { Finish } from './finish.ts';
 import { clearGlass, windowGlass, Windows } from './glass.ts';
 import { housing } from './housing.ts';
-import { Kit } from './kit.ts';
+import { blocks, Kit } from './kit.ts';
 import { film, prints, rain, set, steam, umbrella, vending } from './clutter.ts';
 import { growLight, type Lamp, type Solid } from './light.ts';
 import { Mirror } from './mirror.ts';
@@ -83,7 +83,7 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   const rays = Number(ask.get('rays') ?? 64);
   const auto = renderer.autoClear;
   const clock = (what: string): void => void (ask.has('times') && console.info(what, Math.round(performance.now())));
-  const shapes = sculptAll(['taxi', 'guardBody', 'guardHead', 'walkerBody', 'walkerHead', 'cookBody', 'cookHead', 'trash']);
+  const shapes = sculptAll(['guardHead', 'guardBody', 'walkerBody', 'walkerHead', 'cookBody', 'cookHead', 'taxi', 'trash', 'guardBody/far', 'guardHead/far', 'walkerBody/far', 'walkerHead/far', 'cookBody/far', 'cookHead/far']);
   const surfaces = await growSurfaces(renderer, side, async (much) => {
     progress(much * 0.4);
     await wait();
@@ -102,6 +102,8 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   shared.rain.value = (city.object.children[0] as Mesh<BufferGeometry, ShaderMaterial>).material.uniforms.rain.value;
   clock('city');
   const near = new Kit();
+  // Nobody gets nearer than 14 meters to these.
+  near.coarse = (_x, y, z) => Math.hypot(Math.max(0, -22 - z, z - 9), Math.max(0, y - 7)) > 14;
   const windows = new Windows();
   const board = signs(near, scene, renderer);
   housing(near, windows);
@@ -116,7 +118,8 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   progress(0.5);
   await wait();
   const plain = skin();
-  const street = put(near.geometry(), plain);
+  const street = blocks(near.geometry(), 20).map((g) => put(g, plain));
+  for (const m of street) m.frustumCulled = true;
   put(windows.geometry(), windowGlass());
   const ground = [new Kit(), new Kit()];
   road(ground[0]);
@@ -132,7 +135,7 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
 
   clock('buffers');
   const g = await shapes;
-  const them = ask.has('nobody') ? [] : ([['guardBody', 'guardHead'], ['walkerBody', 'walkerHead'], ['cookBody', 'cookHead']] as const).map(([body, head]) => [rig(g[body]), rig(g[head], 'head')]);
+  const them = ask.has('nobody') ? [] : ([['guardBody', 'guardHead'], ['walkerBody', 'walkerHead'], ['cookBody', 'cookHead']] as const).map(([body, head]) => [rig(g[body], g[`${body}/far`]), rig(g[head], g[`${head}/far`], 'head')]);
   await wait();
   CORNER.people.forEach(({ at, yaw }, i) => {
     if (!them[i]) return;
@@ -175,7 +178,7 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
 
   const [lx, ly, lz] = STREET_LAMPS[0];
   const key = new Key(new Vector3(lx, ly - 0.02, lz), new Color(0xffe9d0).multiplyScalar(62 * 1.8 * 0.21));
-  key.draw(renderer, scene, [street, car, bags], false);
+  key.draw(renderer, scene, [...street, car, bags], false);
 
   // One look around from the middle of the street, for everything that shines.
   const around = new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
@@ -183,7 +186,14 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   at.set(0.6, 2.2, -2.2);
   const eye = new CubeCamera(0.1, 1500, around);
   eye.position.copy(at);
-  const everybody = them.flat().map((p) => p.mesh);
+  const everybody = them.flat().flatMap((p) => [p.mesh, p.far]);
+  /** Which of the two bodies is seen: the fine one only from close by. */
+  const dress = (from: Vector3 | null): void => {
+    for (const { mesh, far } of them.flat()) {
+      mesh.visible = !!from && Math.hypot(from.x - mesh.position.x, from.z - mesh.position.z) < 5;
+      far.visible = !mesh.visible;
+    }
+  };
   const look = (): void => {
     for (const m of everybody) m.visible = false;
     eye.update(renderer, scene);
@@ -210,8 +220,10 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
       carry();
       board.update(seconds);
       city.update(seconds);
-      key.draw(renderer, scene, [...everybody, cover, stick], true);
+      key.draw(renderer, scene, [...them.flat().map((p) => p.far), cover, stick], true);
+      dress(null);
       mirror.draw(renderer, scene, camera);
+      dress(camera.getWorldPosition(new Vector3()));
     },
     draw: (seconds) => finish.draw(scene, camera, seconds),
     resize: (w, h) => {

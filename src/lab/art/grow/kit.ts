@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Matrix4, Quaternion, Sphere, Vector3 } from 'three';
 import { LAYER, type Skin } from './surfaces.ts';
 
 /** What the next shapes are made of. */
@@ -30,6 +30,12 @@ export class Kit {
   readonly at = new Matrix4();
   private readonly stack: Matrix4[] = [];
   pen: Pen = { skin: 'concrete', tint: 0xffffff, rough: 1, dirt: 0.5, glow: 0, metal: 0 };
+
+  /** Places too far from anybody for a round edge. Without it, everything is near. */
+  coarse: ((x: number, y: number, z: number) => boolean) | null = null;
+  far(x: number, y: number, z: number): boolean {
+    return !!this.coarse && this.coarse(...(v.set(x, y, z).applyMatrix4(this.at).toArray() as P3));
+  }
 
   /** Changes the pen. What isn't named goes back to plain, apart from dirt. */
   use(skin: Skin, tint = 0xffffff, more: Partial<Pen> = {}): this {
@@ -74,6 +80,7 @@ export class Kit {
     if (x1 < x0) [x0, x1] = [x1, x0];
     if (y1 < y0) [y0, y1] = [y1, y0];
     if (z1 < z0) [z0, z1] = [z1, z0];
+    if (soft < 0.05 && this.far((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)) soft = 0;
     const s = Math.min(soft, (x1 - x0) * 0.45, (y1 - y0) * 0.45, (z1 - z0) * 0.45);
     const lo: P3 = [x0, y0, z0];
     const hi: P3 = [x1, y1, z1];
@@ -117,6 +124,7 @@ export class Kit {
   /** Follows a line of points with a round section. Corners are bent, not cut. */
   tube(points: P3[], radius: number | ((along: number) => number), sides = 8, bend = 0, caps = true): this {
     let line = points.map((p) => new Vector3(...p));
+    if (sides > 4 && this.far(...points[points.length >> 1])) [sides, caps] = [4, false];
     if (bend > 0 && line.length > 2) {
       const out = [line[0]];
       for (let i = 1; i < line.length - 1; i++) {
@@ -220,6 +228,28 @@ export class Kit {
     g.computeBoundingSphere();
     return g;
   }
+}
+
+/** Cuts a mesh into blocks of `size` meters, so that what's behind you isn't drawn. The points stay in one piece. */
+export function blocks(g: BufferGeometry, size: number): BufferGeometry[] {
+  const [p, all] = [g.attributes.position.array, g.index!.array];
+  const cells = new Map<string, number[]>();
+  for (let i = 0; i < all.length; i += 3) {
+    const mid = [0, 1, 2].map((a) => Math.floor((p[all[i] * 3 + a] + p[all[i + 1] * 3 + a] + p[all[i + 2] * 3 + a]) / 3 / size));
+    const key = mid.join();
+    let list = cells.get(key);
+    if (!list) cells.set(key, (list = []));
+    list.push(all[i], all[i + 1], all[i + 2]);
+  }
+  return [...cells.values()].map((list) => {
+    const part = new BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) part.setAttribute(name, a);
+    part.setIndex(new BufferAttribute(new Uint32Array(list), 1));
+    const box = new Box3();
+    for (const i of list) box.expandByPoint(v.fromArray(p, i * 3));
+    part.boundingSphere = box.getBoundingSphere(new Sphere());
+    return part;
+  });
 }
 
 /** Numbers that come out the same every time. */

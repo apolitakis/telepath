@@ -321,7 +321,7 @@ class Builder {
 }
 
 /** Steel, concrete and lamps of the skyline, drawn without any textures but the rain's. */
-function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
+export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms,
     vertexShader: 'in vec4 pen, tint; out vec3 vWorld, vN; out vec4 vPen, vTint; void main() { vPen = pen; vTint = tint; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -330,8 +330,10 @@ function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
         vec3 n = normalize(vN), tone = pow(vTint.rgb, vec3(2.2)), from, mean;
         vec2 at = abs(n.y) > 0.6 ? vWorld.xz : vec2(vWorld.x + vWorld.z, vWorld.y);
         vec4 weather = texture(rain, at / 11.0); weather.rgb *= weather.rgb;
-        vec3 c = tone * (1.0 - 0.45 * weather.r - 0.35 * weather.g) * lit(vWorld, n, from, mean);
+        vec3 c = tone * step(vPen.w, 0.01) * (1.0 - 0.45 * weather.r - 0.35 * weather.g) * lit(vWorld, n, from, mean);
         float blink = vPen.z < -0.5 ? smoothstep(0.5, 0.62, abs(fract(seconds * 0.55 + dot(vWorld.xz, vec2(0.013, 0.027))) - 0.5) * 2.0) : 1.0;
+        // A bad contact stutters.
+        if (vPen.z < -1.5) blink = value(vec2(seconds * 13.0 + dot(floor(vWorld.xz), vec2(3.7, 9.1)), 0.5), ivec2(9999), 5) > 0.24 ? 1.0 : 0.12;
         c += tone * vPen.w * blink;
         result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
       }`,

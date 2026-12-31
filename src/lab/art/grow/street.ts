@@ -14,16 +14,23 @@ export function road(kit: Kit): void {
     const x = x0 + s * (x1 - x0);
     return [x, -0.035 * Math.pow(Math.abs(x) / x1, 3) - 0.004 * (1 + Math.cos(x * 4)), z1 - t * (z1 - z0)];
   });
+  // It goes on behind you, to the wall with the big signs.
+  kit.sheet(36, 12, (s, t): P3 => {
+    const x = x0 + s * (x1 - x0);
+    return [x, -0.035 * Math.pow(Math.abs(x) / x1, 3) - 0.004 * (1 + Math.cos(x * 4)), 26 - t * (26 - z1)];
+  });
 }
 export function walks(kit: Kit): void {
   for (const [x0, , z0, x1, y, z1] of CORNER.walks) {
     const curb = x0 < 0 ? x1 : x0;
-    const side = x0 < 0 ? -1 : 1;
     kit.use('paving').sheet(8, 40, (s, t): P3 => {
       const x = x0 < 0 ? x0 + s * (x1 - 0.18 - x0) : x0 + 0.18 + s * (x1 - x0 - 0.18);
       return [x, y - 0.004 - 0.012 * (1 - Math.abs(x - curb) / 4.5), z1 - t * (z1 - z0)];
     });
-    void side;
+    kit.sheet(8, 8, (s, t): P3 => {
+      const x = x0 < 0 ? x0 + s * (x1 - 0.18 - x0) : x0 + 0.18 + s * (x1 - x0 - 0.18);
+      return [x, y - 0.004 - 0.012 * (1 - Math.abs(x - curb) / 4.5), 30 - t * (30 - z1)];
+    });
   }
 }
 
@@ -31,7 +38,7 @@ export function furniture(kit: Kit, windows: Windows): void {
   const rnd = dice(5);
   kit.pen.dirt = 0.8;
   // Curb stones, 1 m each, none quite in line. Yellow paint left over on some.
-  for (const side of [-1, 1]) for (let z = -90; z < 14; z++) {
+  for (const side of [-1, 1]) for (let z = -90; z < 26; z++) {
     const [a, b] = [side * (4.5 - 0.004 * rnd()), side * (4.68 + 0.003 * rnd())];
     const lift = (rnd() - 0.5) * 0.008;
     kit.use('concrete', 0xffffff, { rough: 0.9 }).box(a, -0.2, z + 0.004, b, 0.148 + lift, z + 0.994, 0.018);

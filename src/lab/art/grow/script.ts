@@ -33,13 +33,13 @@ export function glyph(seed: number): Stroke[] {
 }
 
 /** Bends glass tubes along a character. They hang on little stands in front of the board, and are painted black where they go back in. */
-export function neon(kit: Kit, strokes: Stroke[], x: number, y: number, size: number, out: number, tint: number, glow: number, radius = 0.011): void {
+export function neon(kit: Kit, strokes: Stroke[], x: number, y: number, size: number, out: number, tint: number, glow: number, radius = 0.011, dirt = 0.5): void {
   for (const s of strokes) {
     const line = s.map(([a, b]) => [x + a * size, y + b * size, out] as [number, number, number]);
-    kit.use('polymer', tint, { glow, rough: 0.4 });
+    kit.use('polymer', tint, { glow, rough: 0.4, dirt });
     kit.tube(line, radius, 7, size * 0.06);
     const [first, last] = [line[0], line.at(-1)!];
-    kit.use('polymer', 0x15151a);
+    kit.use('polymer', 0x15151a, { dirt: 0.5 });
     for (const e of [first, last]) kit.tube([[e[0], e[1], out], [e[0], e[1], out * 0.35], [e[0], e[1], 0]], radius * 1.35, 6);
     kit.use('polymer', 0xb8c4c8, { rough: 0.4 });
     for (let i = 1; i < line.length; i++) {

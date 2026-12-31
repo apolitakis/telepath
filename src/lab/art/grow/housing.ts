@@ -21,9 +21,11 @@ export function cooler(kit: Kit, rnd: () => number): void {
     kit.spin([[r, 0], [0, 0]], 0, 0, 0, 24);
   }, 90);
   kit.use('worn', 0x8e8c84);
-  for (let i = 1; i <= 7; i++) {
-    const q = (r * i) / 7;
-    kit.tube(Array.from({ length: 25 }, (_, k): P3 => [0.1 + d + 0.016, fy + Math.sin((k / 24) * Math.PI * 2) * q, fz + Math.cos((k / 24) * Math.PI * 2) * q]), 0.0028, 4, 0, false);
+  const far = kit.far(0, 0, 0);
+  const [rings, round] = far ? [2, 12] : [7, 24];
+  for (let i = 1; i <= rings; i++) {
+    const q = (r * i) / rings;
+    kit.tube(Array.from({ length: round + 1 }, (_, k): P3 => [0.1 + d + 0.016, fy + Math.sin((k / round) * Math.PI * 2) * q, fz + Math.cos((k / round) * Math.PI * 2) * q]), far ? 0.005 : 0.0028, 4, 0, false);
   }
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * Math.PI;

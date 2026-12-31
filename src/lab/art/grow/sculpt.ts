@@ -68,8 +68,13 @@ export interface Part {
   pen: Partial<Pen> & Pick<Pen, 'skin' | 'tint'>;
 }
 
+let coarser = 1;
+/** Makes the next shapes out of cells this many times larger, for people seen from afar. */
+export const coarsen = (times: number): void => void (coarser = times);
+
 /** Turns parts into a mesh, at `cell` meters. Only cells near the surface are looked at. */
 export function cast(parts: Part[], lo: P3, hi: P3, cell: number): BufferGeometry {
+  cell *= coarser;
   // Only parts within reach of the block at hand are asked.
   let some = parts;
   const whole: Field = (x, y, z) => {

@@ -1,8 +1,12 @@
 import { BufferAttribute, BufferGeometry } from 'three';
+import { coarsen } from './sculpt.ts';
 import { SHAPES, type ShapeName } from './shapes.ts';
 
+/** A shape as fine as it gets, or for looking at from more than a few steps away. */
+export type Wanted = ShapeName | `${ShapeName}/far`;
+
 /** Grows shapes on the machine's other cores. */
-export async function sculptAll<K extends ShapeName>(names: readonly K[]): Promise<Record<K, BufferGeometry>> {
+export async function sculptAll<K extends Wanted>(names: readonly K[]): Promise<Record<K, BufferGeometry>> {
   const queue = [...names];
   const out = {} as Record<K, BufferGeometry>;
   const many = Math.max(1, Math.min(names.length, (navigator.hardwareConcurrency || 4) - 1));
@@ -25,7 +29,9 @@ export interface Sent {
   attributes: Record<string, { array: Float32Array | Int8Array | Uint8Array; size: number; normalized: boolean }>;
   index: Uint32Array;
 }
-export function pack(name: ShapeName): Sent {
+export function pack(wanted: Wanted): Sent {
+  const [name, far] = wanted.split('/') as [ShapeName, string?];
+  coarsen(far ? (name.endsWith('Head') ? 2.8 : 2.2) : 1);
   const g = SHAPES[name]();
   return {
     attributes: Object.fromEntries(Object.entries(g.attributes).map(([k, a]) => [k, { array: a.array as Float32Array, size: a.itemSize, normalized: a.normalized }])),

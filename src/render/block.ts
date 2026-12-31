@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMate
 import { facesOf, LIGHT_WIDTH, SPREAD } from '../content/faces.ts';
 import type { Look } from '../content/looks.ts';
 import type { Box, Skin } from '../content/shape.ts';
+import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 
 const SKINS: readonly Skin[] = [
@@ -13,11 +14,16 @@ const paint = { value: SKINS.map(() => new Color()) };
 /** 0 bare gray boxes, 1 every surface with its own grain. */
 const grain = { value: 1 };
 const lamps = { value: 1 };
+/** Which set of surfaces: 0 bare, 1 seaside plaster, 2 wet concrete, 3 paper and lacquer. */
+const style = { value: 0 };
+const extra = { value: [new Color(), new Color(), new Color()] };
 
 export function paintBlock(look: Look): void {
   SKINS.forEach((s, i) => paint.value[i].setHex(look.skins[s]));
   lamps.value = look.lamps * 0.6;
-  grain.value = look.id === 'gray' ? 0.25 : 1;
+  grain.value = look.style === 0 ? 0.25 : 1;
+  style.value = look.style;
+  look.extra.forEach((c, i) => extra.value[i].setHex(c));
 }
 
 /** Everything that stands still as one mesh, drawn in one go. What each surface looks like is worked out in its shader, so it stays sharp up close. */
@@ -60,7 +66,7 @@ export function blockMesh(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMat
   g.setAttribute('foot', new BufferAttribute(foot, 2));
   g.setAttribute('skin', new BufferAttribute(skin, 1));
   g.setIndex(new BufferAttribute(index, 1));
-  const mesh = new Mesh(g, new ShaderMaterial({ uniforms: { ...shared, paint, grain, lamps }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
+  const mesh = new Mesh(g, new ShaderMaterial({ uniforms: { ...shared, paint, grain, lamps, style, extra }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   mesh.frustumCulled = false;
   return mesh;
 }
@@ -86,39 +92,206 @@ const VERTEX = /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
   }`;
 
-/** Noise and tiles for surfaces. Everything fades to its average before it gets too fine to draw. */
-export const GRAIN = /* glsl */ `
-  float hash1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float soft(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y);
-  }
-  float cloudy(vec2 p) { return soft(p) * 0.5 + soft(p * 2.13 + 7.1) * 0.27 + soft(p * 4.31 + 3.7) * 0.15 + soft(p * 9.1 + 1.3) * 0.08; }
-  /** 1 on the tile, 0 in the gap, for a grid of tiles. Also gives the tile's own number. */
-  float tiles(vec2 p, vec2 size, float gap, out vec2 id, out vec2 lean) {
-    vec2 q = p / size;
-    id = floor(q);
-    vec2 f = (fract(q) - 0.5) * size;
-    vec2 edge = size * 0.5 - abs(f);
-    vec2 w = fwidth(p) * 0.75 + 1e-4;
-    vec2 on = smoothstep(vec2(gap) - w, vec2(gap) + w, edge);
-    float fade = clamp(1.0 - max(w.x, w.y) / min(size.x, size.y) * 2.2, 0.0, 1.0);
-    lean = sign(f) * (1.0 - smoothstep(gap, gap * 3.5, edge)) * fade;
-    return mix(1.0 - 2.0 * gap / min(size.x, size.y), on.x * on.y, fade);
-  }
-`;
-
 const FRAGMENT = /* glsl */ `
   uniform sampler2D lightMap;
   uniform vec3 paint[${SKINS.length}];
   uniform float grain, time, lamps;
+  uniform int style;
+  uniform vec3 extra[3];
   varying vec3 vPlace, vNormal;
   varying vec2 vSheet, vFoot;
   varying vec4 vEdges;
   flat varying int vSkin, vTall;
   ${LIGHT_PARS}
   ${GRAIN}
+
+  /** Squares of gold leaf that have started to flake. */
+  float leafed(vec2 p) {
+    vec2 id = floor(p / 0.11), f = fract(p / 0.11);
+    float lost = hash1(id) * 0.6 + cloudy(p * 1.3) * 0.75 + cloudy(p * 11.0) * 0.35;
+    return smoothstep(0.84, 0.8, lost) * step(0.02, min(f.x, f.y));
+  }
+
+  struct Surface { vec3 color; vec2 lean; float rough, shine, metal; };
+
+  /** Money built over an old seaside town. */
+  void seaside(inout Surface s, vec2 p, float wall, float big, float fine) {
+    vec2 id, way;
+    if (vSkin == 0) {
+      // Terrazzo laid in waves, each one edged in brass.
+      float d = scales(p, 1.5, id, way);
+      float tone = hash1(id);
+      vec3 c = mix(s.color, extra[0], smoothstep(0.35, 0.36, tone) * 0.85);
+      c = mix(c, extra[1], step(0.86, tone) * 0.9);
+      float w = fwidth(d) + 1e-4;
+      float ring = smoothstep(0.52 - w, 0.52 + w, d) - smoothstep(0.76 - w, 0.76 + w, d);
+      c = mix(c, mix(c, vec3(0.96, 0.9, 0.82), 0.62), ring);
+      float near = clamp(1.0 - fwidth(p.x) * 45.0, 0.0, 1.0);
+      vec2 q = p * 21.0 + 2.0 * vec2(soft(p * 14.0), soft(p * 14.0 + 7.0));
+      float chip = step(0.52, hash1(floor(q)));
+      vec3 stone = mix(vec3(0.97, 0.92, 0.85), mix(extra[1], extra[0] * 0.55, step(0.5, hash1(floor(q) + 4.0))), step(0.45, hash1(floor(q) + 9.0)));
+      c = mix(c, stone, chip * 0.55 * near + 0.1 * (1.0 - near));
+      float brass = line((1.0 - d) * 1.5, 0.016) + line((d - 0.52) * 1.5, 0.006) + line((d - 0.76) * 1.5, 0.006);
+      s.color = mix(c * (0.84 + 0.26 * big), extra[2], clamp(brass, 0.0, 1.0));
+      s.metal = clamp(brass, 0.0, 1.0);
+      s.rough = 0.16 + 0.3 * fine;
+      s.shine = 1.0;
+    } else if (vSkin >= 2 && vSkin <= 4) {
+      // Limewash over older limewash. The sea once stood a little over a meter up the walls.
+      vec3 c = s.color * (0.84 + 0.34 * big);
+      float flake = cloudy(p * 0.8 + 31.0) + 0.3 * cloudy(p * 6.0);
+      float gone = smoothstep(0.86, 0.875, flake) * wall;
+      vec3 old = mix(extra[1], vec3(0.95, 0.86, 0.76), step(0.93, flake + 0.05 * fine));
+      c = mix(c, old * (0.85 + 0.25 * fine), gone);
+      c = mix(c, vec3(1.0, 0.92, 0.84), line(flake - 0.868, 0.006) * wall * 0.7);
+      float streak = cloudy(vec2(p.x * 5.0, p.y * 0.35));
+      c = mix(c, c * c, clamp(smoothstep(1.4, 0.0, vFoot.y) * smoothstep(0.42, 0.75, streak) * 0.6, 0.0, 1.0) * wall);
+      float tide = vPlace.y - 1.15 - 0.22 * (soft(p * vec2(0.7, 0.0)) - 0.5) - 0.06 * fine;
+      vec3 salt = mix(vec3(0.93, 0.82, 0.74), extra[1], 0.22 + 0.3 * big);
+      c = mix(c, salt * (0.72 + 0.4 * fine), wall * smoothstep(0.03, -0.05, tide) * (0.72 - 0.25 * big));
+      c = mix(c, vec3(1.0, 0.97, 0.92), wall * (line(tide, 0.02) + 0.5 * line(tide + 0.16, 0.012) + 0.35 * line(tide + 0.37, 0.01)) * (0.4 + fine));
+      s.color = c;
+      s.lean = (vec2(cloudy(p * 2.6 + 0.05), cloudy(p * 2.6 + 9.0)) - 0.5) * 0.3 + gone * 0.1;
+    } else if (vSkin == 6 || vSkin == 17 || vSkin == 12) {
+      float d = scales(p, vSkin == 12 ? 0.22 : 0.11, id, way);
+      float dim = clamp(1.0 - fwidth(p.x) * 5.0, 0.0, 1.0);
+      s.color *= mix(0.95, mix(0.62, 1.3, hash1(id)) * (1.0 - 0.55 * smoothstep(0.78, 1.0, d)), dim);
+      s.lean = (way * 0.3 + (vec2(hash1(id + 1.0), hash1(id + 2.0)) - 0.5) * 0.12) * dim;
+      s.rough = 0.16;
+      s.shine = 1.0;
+    } else if (vSkin == 10 || vSkin == 11) {
+      s.metal = 1.0;
+      s.shine = 1.0;
+      s.rough = 0.22 + 0.3 * big;
+      s.color = mix(s.color, extra[1] * 0.8, smoothstep(0.5, 0.75, big + 0.2 * fine) * 0.6);
+    }
+  }
+
+  /** Pale concrete that sweats, with things growing in every gap. */
+  void hothouse(inout Surface s, vec2 p, float wall, float big, float fine) {
+    if (vSkin == 0) {
+      // Six-sided slabs. What grows between them is winning.
+      vec2 q = p / 1.15, r = vec2(1.0, 1.7320508), h = r * 0.5;
+      vec2 a = mod(q, r) - h, b = mod(q - h, r) - h;
+      vec2 g = dot(a, a) < dot(b, b) ? a : b;
+      vec2 id = floor((q - g) * 2.0 + 0.5);
+      vec2 e = abs(g);
+      float edge = (0.5 - max(e.x, dot(e, vec2(0.5, 0.8660254)))) * 1.15;
+      float grown = 0.012 + 0.16 * smoothstep(0.45, 0.8, cloudy(p * 0.42 + 5.0)) * (0.35 + fine);
+      float w = fwidth(p.x) + 1e-3;
+      float moss = smoothstep(grown + w, grown - w, edge);
+      vec3 c = s.color * mix(0.86, 1.08, hash1(id)) * (0.88 + 0.18 * fine);
+      c = mix(c, c * extra[1] * 1.3, 0.4 * smoothstep(0.45, 0.75, big));
+      vec3 green = mix(extra[0], extra[1], smoothstep(0.35, 0.7, cloudy(p * 2.0))) * (0.5 + 1.0 * cloudy(p * 24.0));
+      s.color = mix(c, green, moss);
+      s.lean = moss * (vec2(cloudy(p * 17.0), cloudy(p * 17.0 + 4.0)) - 0.5) * 1.2;
+      float wet = smoothstep(0.52, 0.62, cloudy(p * 0.33 + 20.0)) * (1.0 - moss);
+      s.color *= 1.0 - 0.42 * wet;
+      s.rough = mix(0.8, 0.04, wet);
+      s.shine = mix(0.15, 1.5, wet);
+      s.lean *= 1.0 - wet;
+    } else if ((vSkin >= 2 && vSkin <= 5) || vSkin == 17) {
+      // Cast between rough boards. The marks of the bolts are still there.
+      vec2 id, l;
+      float on = tiles(vec2(p.x + floor(p.y / 0.19) * 1.7, p.y), vec2(4.2, 0.19), 0.002, id, l);
+      float dim = clamp(1.0 - fwidth(p.y) * 6.0, 0.0, 1.0);
+      vec3 c = s.color * mix(0.9, 1.07, hash1(id)) * mix(0.84, 1.0, on) * (0.9 + 0.16 * cloudy(vec2(p.x * 1.1, p.y * 30.0)) * dim + 0.12 * (big - 0.5));
+      vec2 b = abs(mod(p + vec2(0.6, 0.45), vec2(1.7, 1.52)) - vec2(0.85, 0.76));
+      float hole = length(b);
+      c *= 1.0 - 0.6 * smoothstep(0.045, 0.03, hole) * wall * dim;
+      float run = cloudy(vec2(p.x * 3.5, p.y * 0.22 + 3.0));
+      float top = smoothstep(4.5, 0.0, vFoot.y) * smoothstep(0.46, 0.7, run) + smoothstep(1.3, 0.0, vFoot.x) * smoothstep(0.3, 0.75, big + 0.25 * run);
+      c = mix(c, extra[1] * (0.55 + 0.6 * fine), clamp(top * 0.75, 0.0, 0.8) * wall);
+      s.color = c;
+      s.lean = l * 0.5 + (hash1(id.yy) - 0.5) * vec2(0.0, 0.12);
+      s.rough = 0.8;
+      s.shine = 0.15;
+    }
+  }
+
+  /** Paper, lacquer and gold leaf over dead machines. */
+  void festival(inout Surface s, vec2 p, float wall, float big, float fine) {
+    vec2 id;
+    if (vSkin == 0) {
+      // Glazed slabs, broken and mended with gold.
+      float edge = cracks(p / 1.7, id) * 1.7;
+      float tone = hash1(id);
+      vec3 c = mix(s.color, extra[0], step(0.72, tone) * 0.8) * mix(0.72, 1.3, hash1(id + 3.0));
+      c = mix(c, vec3(0.93, 0.87, 0.76), step(0.93, tone));
+      c *= 0.82 + 0.34 * big;
+      float vein = line(edge, 0.012 + 0.022 * soft(p * 3.0));
+      s.color = mix(c, extra[2], vein);
+      s.metal = vein;
+      s.lean = (vec2(hash1(id + 1.0), hash1(id + 2.0)) - 0.5) * 0.035 * (1.0 - vein);
+      s.rough = mix(0.1 + 0.25 * fine, 0.3, vein);
+      s.shine = 1.1;
+    } else if (vSkin == 2) {
+      // Lacquer boards in frames, rubbed through at shoulder height.
+      vec2 l;
+      float on = tiles(p, vec2(1.6, 2.1), 0.02, id, l);
+      vec2 q = abs(fract(p / vec2(1.6, 2.1)) - 0.5) * vec2(1.6, 2.1);
+      float frame = step(0.68, q.x) + step(0.93, q.y);
+      vec3 c = s.color * mix(0.86, 1.1, hash1(id)) * (0.84 + 0.26 * big);
+      c = mix(c, c * 0.72, clamp(frame, 0.0, 1.0));
+      float rubbed = smoothstep(0.62, 0.72, cloudy(p * 1.4 + 3.0) + 0.22 * fine - 0.05 * abs(p.y - 1.2));
+      c = mix(c, extra[1], rubbed * 0.8);
+      s.color = c * mix(0.4, 1.0, on);
+      s.lean = l * 0.4;
+      s.rough = mix(0.14, 0.7, rubbed);
+      s.shine = mix(1.0, 0.1, rubbed);
+    } else if (vSkin == 3) {
+      // Sheet over sheet of pasted paper, corners lifting.
+      vec3 c = s.color;
+      vec2 l = vec2(0.0);
+      for (int i = 0; i < 3; i++) {
+        float k = float(i);
+        vec2 size = vec2(0.62, 0.88) * (1.0 + 0.35 * k), q = p + vec2(k * 0.37, k * 0.53);
+        q.x += floor(q.y / size.y) * 0.21;
+        vec2 sheet = floor(q / size), f = fract(q / size) - 0.5;
+        float h = hash1(sheet + k * 13.0);
+        if (h < 0.45) continue;
+        float tilt = (hash1(sheet + 2.0 + k) - 0.5) * 0.14;
+        f = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt)) * f;
+        vec2 e = 0.44 - abs(f) + (soft(p * 9.0 + k * 3.0) - 0.5) * 0.02;
+        float d = min(e.x * size.x, e.y * size.y), w = fwidth(p.x) + 1e-3;
+        float in_ = smoothstep(0.0, w, d);
+        vec3 tint = h > 0.92 ? extra[0] : h > 0.84 ? extra[1] : mix(s.color, vec3(0.98, 0.93, 0.84), hash1(sheet + 7.0));
+        // Rows of brushed words nobody can read any more.
+        float row = fract(f.y * 9.0), word = step(0.34, hash1(floor(vec2(f.x * 22.0, f.y * 9.0)) + sheet)) * step(abs(f.x), 0.34) * step(abs(f.y), 0.36);
+        float ink = word * step(0.3, row) * step(row, 0.72) * clamp(1.0 - w * 14.0, 0.0, 1.0);
+        tint = mix(tint, mix(extra[1], extra[0], step(0.8, h)) * 0.7, ink * 0.55 * step(h, 0.84));
+        c = mix(c, tint * (0.9 + 0.14 * fine), in_);
+        c *= 1.0 - 0.22 * in_ * smoothstep(0.02, 0.0, d);
+        l += f * in_ * 0.12;
+      }
+      s.color = c * (0.86 + 0.2 * big);
+      s.lean = l;
+    } else if (vSkin == 4) {
+      vec3 c = s.color * (0.8 + 0.34 * big);
+      float gold = leafed(p) * smoothstep(0.5, 0.62, cloudy(p * 0.21 + 2.0));
+      s.color = mix(c, extra[2] * (0.8 + 0.4 * hash1(floor(p / 0.11))), gold);
+      s.metal = gold;
+      s.rough = mix(0.6, 0.3, gold);
+      s.shine = mix(0.3, 1.0, gold);
+      s.lean = gold * (vec2(hash1(floor(p / 0.11)), hash1(floor(p / 0.11) + 3.0)) - 0.5) * 0.16;
+    } else if (vSkin == 5 || vSkin == 17) {
+      s.color *= 0.86 + 0.22 * big;
+      s.rough = 0.12;
+      s.shine = 1.0;
+    } else if (vSkin == 16 || vSkin == 9 || vSkin == 10) {
+      // Everything solid is somebody's old machine.
+      vec2 l;
+      float on = tiles(p, vec2(0.86, 0.22), 0.006, id, l);
+      vec2 q = vec2(fract(p.x / 0.86) * 0.86, fract(p.y / 0.22) * 0.22);
+      float what = hash1(id), dim = clamp(1.0 - fwidth(p.x) * 18.0, 0.0, 1.0);
+      float inside = step(0.06, q.x) * step(q.x, 0.8) * step(0.045, q.y) * step(q.y, 0.175);
+      float hole = what < 0.42 ? smoothstep(0.1, 0.3, abs(fract(q.x / 0.03) - 0.5)) : what < 0.7 ? step(max(abs(fract(q.x / 0.075) - 0.5), abs(fract(q.y / 0.065) - 0.5)), 0.32) : 0.0;
+      s.color = mix(s.color, hash1(id + 8.0) > 0.86 ? extra[1] : s.color, 0.9) * mix(0.8, 1.14, hash1(id + 5.0)) * mix(1.0, 1.0 - 0.75 * hole * inside, dim) * mix(0.35, 1.0, on);
+      s.lean = l * 0.5;
+      s.rough = 0.35;
+      s.shine = 0.6;
+    }
+  }
 
   void main() {
     vec3 n = normalize(vNormal);
@@ -206,12 +379,27 @@ const FRAGMENT = /* glsl */ `
       color *= 0.9 + 0.2 * fine;
     }
     color = mix(base, color, mix(0.45, 1.0, step(0.9, grain)));
+    Surface s = Surface(color, lean, rough, shine, 0.0);
+    if (style > 0) {
+      Surface own = Surface(base, vec2(0.0), 0.85, 0.0, 0.0);
+      Surface was = own;
+      if (style == 1) seaside(own, p, wall, big, fine);
+      else if (style == 2) hothouse(own, p, wall, big, fine);
+      else festival(own, p, wall, big, fine);
+      if (own != was) s = own;
+    }
+    color = s.color;
+    lean = s.lean;
+    rough = s.rough;
+    shine = s.shine;
+    float metal = s.metal;
 
     // Edges in the open are rounded and rubbed pale.
     vec4 e = 1.0 - smoothstep(vec4(0.0), vec4(0.028), vEdges);
     lean += vec2(e.y - e.x, e.w - e.z) * 0.9;
     float worn = max(max(e.x, e.y), max(e.z, e.w));
-    color = mix(color, mix(color, vec3(0.9), 0.35), worn * (0.4 + 0.6 * fine));
+    vec3 rubbed = style == 3 && vSkin == 5 ? extra[2] : mix(color, vec3(0.9), 0.35);
+    color = mix(color, rubbed, worn * (0.4 + 0.6 * fine));
     n = normalize(n + right * lean.x + up * lean.y);
 
     vec3 bounced = texture2D(lightMap, vSheet).rgb;
@@ -219,16 +407,14 @@ const FRAGMENT = /* glsl */ `
     if (sun > 0.0) sun *= sunny(vPlace, normalize(vNormal));
     // Leaning surfaces catch the bounced light a little differently, or bumps vanish in the shade.
     bounced *= 1.0 + dot(n - normalize(vNormal), vec3(0.2, 0.9, 0.2)) * 0.8;
-    vec3 c = color * (bounced + sunColor * sun + thoughts(vPlace, n));
+    vec3 c = color * (1.0 - metal) * (bounced + sunColor * sun + thoughts(vPlace, n));
 
     vec3 mirror = reflect(-look, n);
     float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
-    float amount = shine * (0.04 + 0.6 * edgeOn) * (1.0 - rough * 0.6);
-    // What it mirrors is guessed: sky where the surface sees sky, else the light in the air.
-    float open = clamp(dot(bounced, vec3(0.5)), 0.0, 1.0);
-    c += amount * mix(air(vPlace, mirror), skyLight(normalize(mirror + vec3(0.0, 0.08, 0.0))), open * step(0.0, mirror.y));
+    vec3 amount = shine * mix(vec3((0.04 + 0.6 * edgeOn) * (1.0 - rough * 0.6)), mix(color, vec3(1.0), edgeOn * 0.6), metal);
+    if (shine > 0.0) c += amount * reflected(vPlace, mirror, rough, bounced);
     float tight = mix(900.0, 14.0, sqrt(rough));
-    c += sunColor * sun * shine * pow(max(0.0, dot(mirror, sunWay)), tight) * tight * 0.02 * (0.06 + edgeOn);
+    c += sunColor * sun * shine * mix(vec3(0.06 + edgeOn), color, metal) * pow(max(0.0, dot(mirror, sunWay)), tight) * tight * 0.02;
 
     if (vSkin == 19 || vSkin == 20) c += color * 0.35;
     if (vSkin == 22) c = color * lamps;

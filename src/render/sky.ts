@@ -1,5 +1,5 @@
 import { BackSide, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry } from 'three';
-import { GRAIN } from './block.ts';
+import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 
 /** The sky with its sun and slow clouds. */

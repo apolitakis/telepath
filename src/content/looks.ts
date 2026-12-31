@@ -13,6 +13,12 @@ export interface Look {
   haze: number;
   /** How bright ceiling panels are. */
   lamps: number;
+  /** Which set of surfaces the block wears: 0 bare, 1 seaside plaster, 2 wet concrete, 3 paper and lacquer. */
+  style: 0 | 1 | 2 | 3;
+  /** More colors for those surfaces: the second, the third, and the metal. */
+  extra: readonly [number, number, number];
+  /** Bushes and trees: their other color, how many leaves against the plain block, and how large. */
+  leaves: { second: number; thick: number; size: number; strip?: boolean };
 }
 
 const plain = (value: number): Record<Skin, number> => ({
@@ -27,6 +33,31 @@ export const LOOKS: readonly Look[] = [
     sun: { around: 222, up: 38, color: 0xfff1dc, power: 2.3 },
     sky: { top: 0x6fb6e8, rim: 0xe9eef0, glow: 0xfff3dd, power: 0.85 },
     sea: { near: 0x2f8fa6, far: 0xa8d6de }, haze: 0xdfe9ee, lamps: 17,
+    style: 0, extra: [0xffffff, 0xffffff, 0xffffff], leaves: { second: 0xc9cdc6, thick: 1, size: 1 },
+  },
+  {
+    id: 'coral', name: 'Coral exchange',
+    skins: {
+      paving: 0xe2ab8a, road: 0xb8785e, plaster: 0xd65a3e, plaster2: 0xe58462, plaster3: 0xc8452f, trim: 0xf0dcc4, tile: 0x0f929c, floor: 0xe0ac8c, wood: 0x7c4329,
+      counter: 0x0c7280, metal: 0xc08a34, pipe: 0xbd7f30, roof: 0xb84a33, glass: 0x6fcfd0, cloth: 0x0a8d9c, cloth2: 0xd8492f, crate: 0x6f3f29, planter: 0x0c8390,
+      leaf: 0x1f7a5e, sign: 0xf2dfc8, screen: 0xf2dfc8, prize: 0xffc14a, lamp: 0xffe2b8,
+    },
+    sun: { around: 211, up: 29, color: 0xffd6a2, power: 1.85 },
+    sky: { top: 0x1f7cc0, rim: 0xbfe2e6, glow: 0xffc48c, power: 0.62 },
+    sea: { near: 0x087f8c, far: 0x86cfd2 }, haze: 0xd9dfe0, lamps: 13,
+    style: 1, extra: [0xd9684a, 0x1c8d98, 0xc98d2c], leaves: { second: 0x4aa07c, thick: 1.3, size: 1 },
+  },
+  {
+    id: 'hothouse', name: 'Hothouse',
+    skins: {
+      paving: 0xbfb9a8, road: 0x9f9a8d, plaster: 0xcfcabb, plaster2: 0xd8d2c2, plaster3: 0xc4bfb0, trim: 0xdcd6c6, tile: 0x1f9c86, floor: 0xb9ab93, wood: 0xb07a3c,
+      counter: 0x8d5a2e, metal: 0x9fb0a8, pipe: 0x16937c, roof: 0xb4ae9f, glass: 0xa9e0cf, cloth: 0xf0930f, cloth2: 0xf4b13c, crate: 0xa87436, planter: 0xcfc9ba,
+      leaf: 0xb01467, sign: 0xf2e6c4, screen: 0xf2e6c4, prize: 0xffc14a, lamp: 0xfff0cc,
+    },
+    sun: { around: 148, up: 48, color: 0xffeec4, power: 1.95 },
+    sky: { top: 0x189a9e, rim: 0xd9efd8, glow: 0xfff0b8, power: 0.62 },
+    sea: { near: 0x12836f, far: 0x9ed8c0 }, haze: 0xd2e6d2, lamps: 13,
+    style: 2, extra: [0x5f7d2c, 0xa03a68, 0xb9c2bd], leaves: { second: 0xe04488, thick: 1.5, size: 1.25 },
   },
 ];
 

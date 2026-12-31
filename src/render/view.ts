@@ -1,9 +1,9 @@
-import { Color, Mesh, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Color, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from 'three';
 import type { Settings } from '../app/settings.ts';
 import type { World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
+import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
-import { foliage, foliageShadow, paintLeaves } from './foliage.ts';
 import { lookOf, shared, Sun } from './light.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
 import { seaMesh, skyMesh } from './sky.ts';
@@ -28,6 +28,9 @@ export class View {
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
   private readonly doors: Doors;
+  private readonly dressing = new Dressing();
+  /** What never moves, and so shows in mirrors. */
+  private readonly standing: Object3D[];
   private readonly settings: Settings;
   private size = [0, 0, 0];
   private stale = true;
@@ -42,12 +45,12 @@ export class View {
     this.finish = new Finish(this.renderer);
     const { boxes } = world.place;
     const block = blockMesh(boxes);
-    const leaves = foliage(boxes);
     this.doors = new Doors(world.space.doors);
-    this.scene.add(block, leaves, this.doors.group, seaMesh(), skyMesh(), glassMesh(boxes));
+    this.standing = [block, this.dressing.group, seaMesh(), skyMesh(), glassMesh(boxes)];
+    this.scene.add(...this.standing, this.doors.group);
     const blockShade = new Mesh(block.geometry, flat);
     blockShade.frustumCulled = false;
-    this.stillShade.add(blockShade, foliageShadow(leaves));
+    this.stillShade.add(blockShade, this.dressing.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
   }
@@ -55,10 +58,9 @@ export class View {
   async wear(id: string): Promise<void> {
     const look = lookOf(id);
     paintBlock(look);
-    paintLeaves(look);
     this.doors.paint(look);
     glassTint.value = new Color(look.skins.glass);
-    await this.sun.shine(look);
+    await Promise.all([this.sun.shine(look), this.dressing.wear(look)]);
     this.stale = true;
   }
 
@@ -96,11 +98,12 @@ export class View {
     this.doors.update(world.space.doors);
     this.renderer.info.reset();
     if (this.stale) this.sun.drawStill(this.renderer, this.stillShade);
-    this.stale = false;
     // Things can have one parent, so doors visit the shadow scene and come back.
     this.movingShade.add(this.doors.group);
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(this.doors.group);
+    if (this.stale) this.sun.lookAround(this.renderer, this.scene, this.standing);
+    this.stale = false;
     this.finish.render(this.scene, this.camera, null, this.handCamera);
   }
 }

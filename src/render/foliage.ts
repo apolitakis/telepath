@@ -5,10 +5,13 @@ import { Rng } from '../sim/rng.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 
 const leafColor = { value: new Color() };
+const leafSecond = { value: new Color() };
+/** 0 a pointed leaf, 1 a strip of paper that hangs. */
+const leafStrip = { value: 0 };
 const VERTEX = /* glsl */ `
   attribute vec3 at, out_;
   attribute vec3 how;
-  uniform float time;
+  uniform float time, leafStrip;
   varying vec3 vPlace, vOut;
   varying vec2 vLeaf;
   varying float vTone;
@@ -22,6 +25,12 @@ const VERTEX = /* glsl */ `
     vec3 p = position * vec3(0.55, 1.0, 1.0) * how.y;
     p.z += position.y * position.y * 0.25 * how.y;
     p = turned(p, how.x, 0.9 + how.z * 1.4);
+    if (leafStrip > 0.5) {
+      // The four corners of the leaf, squared up.
+      vec2 c = abs(position.y) > 0.5 ? sign(position.yy) : vec2(1.0, -1.0) * sign(position.x);
+      vLeaf = vec2(0.3, c.y);
+      p = turned(vec3(c.x * 0.3, c.y, sin(c.y * 2.0 + how.z * 6.0) * 0.15) * how.y * 1.25, how.x, (how.z - 0.5) * 0.7);
+    }
     float sway = sin(time * 1.3 + at.x * 1.7 + at.z) * 0.025 + sin(time * 3.1 + at.z * 5.0) * 0.008;
     vPlace = at + p + vec3(sway, 0.0, sway * 0.6);
     vOut = normalize(out_ + turned(vec3(0.0, 0.0, 1.0), how.x, how.z * 3.0) * 0.45);
@@ -30,7 +39,8 @@ const VERTEX = /* glsl */ `
   }`;
 
 /** Bushes and treetops: clouds of single leaves that take light as if they were one round body. */
-export function foliage(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMaterial> {
+export function foliage(boxes: readonly Box[], look: Look, sprigs: readonly number[] = []): Mesh<BufferGeometry, ShaderMaterial> {
+  paintLeaves(look);
   const rng = new Rng('leaves', 'looks');
   const at: number[] = [];
   const out: number[] = [];
@@ -40,7 +50,7 @@ export function foliage(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMater
     const [cx, cy, cz] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2];
     const [rx, ry, rz] = [(b.x1 - b.x0) / 2, (b.y1 - b.y0) / 2, (b.z1 - b.z0) / 2];
     const tree = rx > 3;
-    const n = Math.round((rx * rz + rx * ry + ry * rz) * (tree ? 110 : 260));
+    const n = Math.round((rx * rz + rx * ry + ry * rz) * (tree ? 110 : 260) * look.leaves.thick);
     // Clumps, so the outline is lumpy.
     const lumps = Array.from({ length: Math.ceil(n / 160) }, () => {
       const a = rng.range(0, Math.PI * 2);
@@ -60,8 +70,13 @@ export function foliage(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMater
       const o = [d[0] + l[0], d[1] + l[1] + 0.25, d[2] + l[2]];
       const len = Math.hypot(...o) || 1;
       out.push(o[0] / len, o[1] / len, o[2] / len);
-      how.push(rng.range(0, Math.PI * 2), rng.range(0.1, 0.2) * (tree ? 1.5 : 1), rng.next());
+      how.push(rng.range(0, Math.PI * 2), rng.range(0.1, 0.2) * (tree ? 1.5 : 1) * look.leaves.size, rng.next());
     }
+  }
+  for (let i = 0; i < sprigs.length; i += 7) {
+    at.push(sprigs[i], sprigs[i + 1], sprigs[i + 2]);
+    out.push(sprigs[i + 3], sprigs[i + 4], sprigs[i + 5]);
+    how.push(rng.range(0, Math.PI * 2), sprigs[i + 6], rng.next());
   }
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array([0, -1, 0, 0.6, -0.2, 0, 0, 1, 0, -0.6, -0.2, 0]), 3));
@@ -71,9 +86,9 @@ export function foliage(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMater
   g.setAttribute('how', new InstancedBufferAttribute(new Float32Array(how), 3));
   g.instanceCount = at.length / 3;
   const mesh = new Mesh(g, new ShaderMaterial({
-    uniforms: { ...shared, leafColor }, side: DoubleSide, vertexShader: VERTEX,
+    uniforms: { ...shared, leafColor, leafSecond, leafStrip }, side: DoubleSide, vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
-      uniform vec3 leafColor;
+      uniform vec3 leafColor, leafSecond;
       varying vec3 vPlace, vOut;
       varying vec2 vLeaf;
       varying float vTone;
@@ -82,7 +97,7 @@ export function foliage(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMater
         vec3 n = normalize(vOut);
         vec3 look = cameraPosition - vPlace;
         float far = length(look);
-        vec3 color = leafColor * mix(0.6, 1.35, vTone) * (0.86 + 0.14 * smoothstep(0.0, 0.05, abs(vLeaf.x)));
+        vec3 color = mix(leafColor, leafSecond, step(0.62, fract(vTone * 7.31))) * mix(0.6, 1.35, vTone) * (0.86 + 0.14 * smoothstep(0.0, 0.05, abs(vLeaf.x)));
         float shade = sunny(vPlace, n);
         // Sun comes through a leaf from behind, and warms on the way.
         float front = max(0.0, dot(n, sunWay)), back = max(0.0, -dot(n, sunWay)) * 0.5 + 0.12;
@@ -96,11 +111,13 @@ export function foliage(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMater
 
 /** The same leaves for the shadow map, which only cares where they are. */
 export function foliageShadow(mesh: Mesh<BufferGeometry, ShaderMaterial>): Mesh {
-  const m = new Mesh(mesh.geometry, new ShaderMaterial({ uniforms: shared, side: DoubleSide, vertexShader: VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' }));
+  const m = new Mesh(mesh.geometry, new ShaderMaterial({ uniforms: { ...shared, leafStrip }, side: DoubleSide, vertexShader: VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' }));
   m.frustumCulled = false;
   return m;
 }
 
-export function paintLeaves(look: Look): void {
+function paintLeaves(look: Look): void {
   leafColor.value.setHex(look.skins.leaf);
+  leafSecond.value.setHex(look.leaves.second);
+  leafStrip.value = look.leaves.strip ? 1 : 0;
 }

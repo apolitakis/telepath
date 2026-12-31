@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Art, Stage } from '../../art.ts';
 import { CORNER } from '../../corner.ts';
 import { Wet } from '../../wet.ts';
-import { person, RELAXED, type Standing } from './people.ts';
+import { person, RELAXED, type Standing, thing } from './people.ts';
 import { surface, type Look, type Shared } from './surface.ts';
 import { glass, panes, screen, sky, towers } from './towers.ts';
 
@@ -97,10 +97,14 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
   dome.frustumCulled = false;
   scene.add(dome);
 
-  const [guard] = CORNER.people;
-  const people: Standing[] = [
-    await person(gltf, `${import.meta.env.BASE_URL}people/guard.glb`, { at: guard.at, yaw: guard.yaw, pose: RELAXED }),
-  ];
+  const [guard, passer] = CORNER.people;
+  const people: Standing[] = await Promise.all([
+    person(gltf, `${import.meta.env.BASE_URL}people/guard.glb`, { at: guard.at, yaw: guard.yaw, pose: RELAXED }),
+      person(gltf, `${import.meta.env.BASE_URL}people/passer.glb`, {
+        at: passer.at, yaw: passer.yaw, pose: RELAXED, breath: 1.15, holds: { side: 'r', at: [-0.235, 1.16, 0.22], elbow: [-0.5, -1, -0.15], fingers: [0.35, 0.05, 0.9], lean: [0.07, 1, -0.10] },
+      }),
+  ]);
+  people[1].hold(await thing(gltf, `${import.meta.env.BASE_URL}props/umbrella.glb`));
   for (const p of people) scene.add(p.root);
 
   // One look around from the middle of the street, for everything that mirrors it.

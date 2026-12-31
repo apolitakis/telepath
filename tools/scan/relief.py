@@ -59,7 +59,7 @@ class Sheet:
 
 def wrap(a, size, at): h, w = size; r = np.tile(a, (h // a.shape[0] + 2, w // a.shape[1] + 2, 1)[:a.ndim]); return r[at[0]:at[0] + h, at[1]:at[1] + w]
 
-def finish(s, grain, seed=1, rain=1., wear=1., under=(.30, .31, .32)):
+def finish(s, grain, seed=1, rain=1., wear=1., dim=.35, under=(.30, .31, .32)):
     """Ages a sheet: paint rubs off where hands and doorways reach, dirt stays in the cuts, and rain stands on it."""
     r = np.random.default_rng(seed); h, w, px = s.h, s.w, s.px; at = (r.integers(0, 200), r.integers(0, 200)); g = wrap(grain, (h, w), at); g = (g - g.mean()) / (g.std() + 1e-6)
     noise = lambda mm: (lambda q: (q - q.mean()) / (q.std() + 1e-6))(cv2.GaussianBlur(cv2.resize(r.normal(size=(max(4, int(h / px / mm) + 3), max(4, int(w / px / mm) + 3))).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC), (0, 0), 1))
@@ -74,6 +74,6 @@ def finish(s, grain, seed=1, rain=1., wear=1., under=(.30, .31, .32)):
         for _ in range(n):
             q = min(.35 + r.exponential(.42), 2.4) * px; cx, cy = r.uniform(0, w), r.uniform(0, h); a0, a1, b0, b1 = max(0, int(cy - q * 1.4)), int(cy + q * 1.4) + 2, max(0, int(cx - q)), int(cx + q) + 2; yy, xx = np.mgrid[a0:min(a1, h), b0:min(b1, w)]
             if yy.size: d = ((xx - cx) / q) ** 2 + ((yy - cy) / (q * 1.2)) ** 2; drops[yy, xx] = np.maximum(drops[yy, xx], np.sqrt(np.maximum(1 - d, 0)) * q / px * .45)
-        wet = np.clip(drops * 6, 0, 1); high = high + drops; rough = rough * (1 - wet) + .05 * wet; c = c * (1 - .35 * wet[..., None]); damp = np.clip(noise(70) * .5 + .3, 0, 1); rough *= 1 - .35 * damp
+        wet = np.clip(drops * 6, 0, 1); high = high + drops; rough = rough * (1 - wet) + .05 * wet; c = c * (1 - dim * wet[..., None]); damp = np.clip(noise(70) * .5 + .3, 0, 1); rough *= 1 - .35 * damp
     gy, gx = np.gradient(high * px); n = np.stack([-gx, gy, np.ones_like(gx)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); ao = np.clip(1 + (s.high - cv2.GaussianBlur(s.high, (0, 0), 3 * px)) * .35, .25, 1)
     return dict(color=np.clip(c, 0, 1), normal=n, orm=np.stack([ao, rough, metal], -1), glow=s.glow)

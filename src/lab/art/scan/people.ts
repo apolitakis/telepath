@@ -1,4 +1,4 @@
-import { type Bone, type Group, MathUtils, Mesh, type MeshStandardMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { type Bone, type Group, MathUtils, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { air, boxed } from './glsl.ts';
 import { GAIN } from './lights.ts';
@@ -9,6 +9,9 @@ function live(m: MeshStandardMaterial): void {
   const skin = m.name === 'skin';
   const hair = m.name.startsWith('hair');
   m.envMapIntensity = 2.2;
+  // Edges of hair are cut in as many steps as a pixel has samples.
+  if (m.alphaTest > 0) m.alphaToCoverage = true;
+  if (m.transparent) m.depthWrite = false;
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vFlat;')
@@ -20,7 +23,7 @@ function live(m: MeshStandardMaterial): void {
         {
           vec3 flatN = normalize(vFlat) * (gl_FrontFacing ? 1.0 : -1.0);
           ${lampLoop(true)}
-          float open = clamp(vColor.g * 1.1, 0.0, 1.0);
+          float open = ${m.vertexColors ? 'clamp(vColor.g * 1.1, 0.0, 1.0)' : '1.0'};
           vec3 light = bentE; light *= ${(GAIN * 1.8).toFixed(1)} / (1.0 + dot(light, vec3(0.3, 0.6, 0.1)) * 1.2); shine *= ${GAIN.toFixed(1)};
           // Light goes a few millimeters into skin and comes out red.
           ${skin ? 'light = mix(light, light * vec3(1.25, 0.92, 0.85), 0.6);' : ''}
@@ -34,7 +37,7 @@ function live(m: MeshStandardMaterial): void {
   m.customProgramCacheKey = () => `scan live ${m.name}`;
 }
 
-export interface Stance { at: [number, number, number]; yaw: number; pose: Record<string, [x: number, y: number, z: number]>; breath?: number; glance?: number }
+export interface Stance { at: [number, number, number]; yaw: number; pose: Record<string, [x: number, y: number, z: number]>; breath?: number; glance?: number; holds?: { side: 'l' | 'r'; at: [number, number, number]; elbow: [number, number, number]; fingers: [number, number, number]; lean: [number, number, number] } }
 
 /** A person who stands and breathes. Angles are in degrees round the world's own axes, from the pose with arms held away. */
 export class Standing {
@@ -55,6 +58,67 @@ export class Standing {
       live(o.material as MeshStandardMaterial);
     });
     for (const [name, [x, y, z]] of Object.entries(stance.pose)) this.bend(name, x, y, z);
+    for (const [name, bone] of this.bones) this.rest.set(name, bone.quaternion.clone());
+  }
+
+  /** Where a bone is, seen from the person's own feet. */
+  private spot(name: string): Vector3 {
+    return this.root.worldToLocal(this.bones.get(name)!.getWorldPosition(new Vector3()));
+  }
+
+  private face(name: string, to: Quaternion): void {
+    const bone = this.bones.get(name)!;
+    const up = bone.parent!.getWorldQuaternion(new Quaternion()).premultiply(this.root.getWorldQuaternion(new Quaternion()).invert());
+    bone.quaternion.copy(up.invert().multiply(to));
+    bone.updateMatrixWorld(true);
+  }
+
+  /** Brings a hand to a place, closes it round something upright, and puts that thing into it. */
+  hold(thing: Object3D): void {
+    const { side, at, elbow, fingers, lean } = this.stance.holds!;
+    const n = (x: string): string => `${x}_${side}`;
+    this.root.updateMatrixWorld(true);
+    // The bones rest without a turn, so where they lie before any pose is in their own offsets.
+    const lay = (name: string): Vector3 => {
+      const v = new Vector3();
+      for (let b: Object3D | null = this.bones.get(name)!; b && this.bones.has(b.name); b = b.parent) v.add(b.position);
+      return v;
+    };
+    const [s0, e0, h0] = [lay(n('upperarm')), lay(n('lowerarm')), lay(n('hand'))];
+    const [a, b] = [e0.distanceTo(s0), h0.distanceTo(e0)];
+    const from = this.spot(n('upperarm'));
+    const to = new Vector3(...at);
+    const way = to.clone().sub(from);
+    const far = Math.min(way.length(), (a + b) * 0.995);
+    way.normalize();
+    const out = new Vector3(...elbow).addScaledVector(way, -new Vector3(...elbow).dot(way)).normalize();
+    const along = (a * a - b * b + far * far) / (2 * far);
+    const mid = from.clone().addScaledVector(way, along).addScaledVector(out, Math.sqrt(Math.max(a * a - along * along, 0)));
+    const end = from.clone().addScaledVector(way, far);
+    this.face(n('upperarm'), new Quaternion().setFromUnitVectors(e0.clone().sub(s0).normalize(), mid.clone().sub(from).normalize()));
+    this.face(n('lowerarm'), new Quaternion().setFromUnitVectors(h0.clone().sub(e0).normalize(), end.clone().sub(mid).normalize()));
+    // The hand: fingers forward, thumb on top.
+    const [index, small, middle] = [lay(n('index_01')), lay(n('pinky_01')), lay(n('middle_01'))];
+    const basis = (f: Vector3, u: Vector3): Quaternion => {
+      const x = f.clone().normalize();
+      const y = u.clone().addScaledVector(x, -u.dot(x)).normalize();
+      return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)));
+    };
+    const reach = middle.clone().sub(h0);
+    const across = index.clone().sub(small);
+    this.face(n('hand'), basis(new Vector3(...fingers), new Vector3(0, 1, 0)).multiply(basis(reach, across).invert()));
+    // Fingers close towards the side the thumb is on.
+    const palm = lay(n('thumb_03')).sub(index);
+    for (const v of [reach, across]) palm.addScaledVector(v.clone().normalize(), -palm.dot(v.clone().normalize()));
+    palm.normalize();
+    const curl = new Vector3().crossVectors(reach, palm).normalize();
+    for (const [k, much] of [['_01', 62], ['_02', 78], ['_03', 48]] as const) for (const f of ['index', 'middle', 'ring', 'pinky']) this.bones.get(n(f + k))!.quaternion.setFromAxisAngle(curl, MathUtils.degToRad(much));
+    for (const [k, much] of [['_02', 28], ['_03', 34]] as const) this.bones.get(n(`thumb${k}`))!.quaternion.setFromAxisAngle(curl, MathUtils.degToRad(much));
+    const hand = this.bones.get(n('hand'))!;
+    thing.position.copy(index).add(small).multiplyScalar(0.5).sub(h0).addScaledVector(palm, 0.026).addScaledVector(reach.normalize(), 0.012);
+    hand.updateMatrixWorld(true);
+    thing.quaternion.copy(hand.getWorldQuaternion(new Quaternion()).invert()).multiply(this.root.getWorldQuaternion(new Quaternion())).multiply(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...lean).normalize()));
+    hand.add(thing);
     for (const [name, bone] of this.bones) this.rest.set(name, bone.quaternion.clone());
   }
 
@@ -84,6 +148,16 @@ export class Standing {
 export async function person(loader: GLTFLoader, url: string, stance: Stance): Promise<Standing> {
   const { scene } = await loader.loadAsync(url);
   return new Standing(scene, stance);
+}
+
+export async function thing(loader: GLTFLoader, url: string): Promise<Object3D> {
+  const { scene } = await loader.loadAsync(url);
+  scene.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.frustumCulled = false;
+    live(o.material as MeshStandardMaterial);
+  });
+  return scene;
 }
 
 /** Arms hang, elbows give a little. */

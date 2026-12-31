@@ -22,20 +22,20 @@ class Person:
         self.parts.append(dict(m=material, p=p, t=t, uv=np.asarray(uv, float), n=n, w=w, c=np.broadcast_to(np.asarray(color, float), (len(p), 3)).copy()))
     def shade(self, rays=20, far=.35, seed=1, deep=.85):
         """How much sky each corner sees past the rest of the person. Kept in the corners' colors."""
-        P = np.concatenate([q['p'] for q in self.parts if not q['m'].startswith(('hair', 'lash'))]); k = 0; T = []
+        P = np.concatenate([q['p'] for q in self.parts if not q['m'].startswith(('hair', 'lash', 'eyes'))]); k = 0; T = []
         for q in self.parts:
-            if not q['m'].startswith(('hair', 'lash')): T.append(q['t'] + k); k += len(q['p'])
+            if not q['m'].startswith(('hair', 'lash', 'eyes')): T.append(q['t'] + k); k += len(q['p'])
         T = np.concatenate(T); sc = bpy.context.scene; me = bpy.data.meshes.new('ao'); me.vertices.add(len(P)); me.vertices.foreach_set('co', W.B(P).astype(np.float32).ravel()); me.loops.add(T.size); me.loops.foreach_set('vertex_index', T.astype(np.int32).ravel()); me.polygons.add(len(T)); me.polygons.foreach_set('loop_start', np.arange(0, T.size, 3, dtype=np.int32)); me.update()
         me.color_attributes.active_color = me.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT'); o = bpy.data.objects.new('ao', me); sc.collection.objects.link(o); sc.render.engine = 'CYCLES'; sc.cycles.samples = rays; sc.world = sc.world or bpy.data.worlds.new('w'); sc.world.light_settings.distance = far
         for x in bpy.data.objects: x.select_set(False)
         o.select_set(True); bpy.context.view_layer.objects.active = o; me.materials.append(bpy.data.materials.new('x')); bpy.ops.object.bake(type='AO', target='VERTEX_COLORS'); a = np.empty(len(P) * 4, np.float32); me.color_attributes['ao'].data.foreach_get('color', a); a = a.reshape(-1, 4)[:, 0]; bpy.data.objects.remove(o, do_unlink=True)
         k = 0
         for q in self.parts:
-            if q['m'].startswith(('hair', 'lash')): continue
+            if q['m'].startswith(('hair', 'lash', 'eyes')): continue
             v = a[k:k + len(q['p'])].copy(); k += len(q['p']); _, back = np.unique((q['p'] * 20000).round(), axis=0, return_inverse=True); back = back.ravel(); v = (np.bincount(back, v) / np.bincount(back))[back]
             for _ in range(2): s = np.zeros(len(v)); c = np.zeros(len(v)); [(np.add.at(s, q['t'][:, i], v[q['t'][:, j]]), np.add.at(c, q['t'][:, i], 1)) for i, j in ((0, 1), (1, 2), (2, 0))]; v = v * .5 + s / np.maximum(c, 1) * .5
             q['c'] *= (1 - deep + deep * np.clip(v * 1.15, 0, 1))[:, None]
-    def write(self, path):
+    def write(self, path, rigid=False):
         h = self.h; blob, views, acc = bytearray(), [], []
         def view(b, target=None):
             while len(blob) % 4: blob.append(0)
@@ -55,7 +55,7 @@ class Person:
         for name in order:
             k = self.materials[name]; m = {'name': name, 'pbrMetallicRoughness': {'metallicFactor': k.get('metal', 1. if 'orm' in k else 0.), 'roughnessFactor': k.get('rough', 1.)}}; pbr = m['pbrMetallicRoughness']
             if 'color' in k: pbr['baseColorTexture'] = picture(k['color'], 88)
-            if 'tint' in k: pbr['baseColorFactor'] = [*k['tint'], 1]
+            if 'tint' in k: pbr['baseColorFactor'] = [*k['tint'], 1][:4]
             if 'orm' in k: pbr['metallicRoughnessTexture'] = picture(k['orm'], 86); m['occlusionTexture'] = picture(k['orm'], 86)
             if 'normal' in k: m['normalTexture'] = {**picture(k['normal'], 92), 'scale': k.get('bump', 1.)}
             if 'glow' in k: m['emissiveTexture'] = picture(k['glow'], 85); m['emissiveFactor'] = [1, 1, 1]
@@ -70,16 +70,38 @@ class Person:
             p, n, uv, w, c = (np.concatenate([q[x] for q in qs]) for x in ('p', 'n', 'uv', 'w', 'c')); T = np.concatenate(T); j = np.argsort(-w, 1)[:, :4]; v = np.take_along_axis(w, j, 1); v /= v.sum(1, keepdims=True); j[v < 1e-3] = 0
             b = np.round(v * 255).astype(int); b[:, 0] += 255 - b.sum(1)
             prims.append({'attributes': {'POSITION': put(p.astype('<f4'), 5126, 'VEC3', mm=True), 'NORMAL': put(n.astype('<f4'), 5126, 'VEC3'), 'TEXCOORD_0': put(uv.astype('<f4'), 5126, 'VEC2'), 'COLOR_0': put((np.clip(np.c_[c, np.ones(len(c))], 0, 1) * 65535 + .5).astype('<u2'), 5123, 'VEC4', norm=True), 'JOINTS_0': put(j.astype('u1'), 5121, 'VEC4'), 'WEIGHTS_0': put(b.astype('u1'), 5121, 'VEC4', norm=True)}, 'indices': put(T.astype('<u4').ravel(), 5125, 'SCALAR', 34963), 'material': order.index(name)})
-        names = h.names; at = {n: h.bones[n]['head'] if n != 'Root' else np.zeros(3) for n in names}; nodes = []
+        if rigid: [q['attributes'].pop(k) for q in prims for k in ('JOINTS_0', 'WEIGHTS_0')]
+        names = [] if rigid else h.names; at = {n: h.bones[n]['head'] if n != 'Root' else np.zeros(3) for n in names}; nodes = []
         for n in names: up = h.bones[n]['parent']; nodes.append({'name': n, 'translation': (at[n] - (at[up] if up else 0)).tolist(), 'children': [names.index(c) for c in names if h.bones[c]['parent'] == n]})
         for x in nodes:
             if not x['children']: del x['children']
         inv = np.zeros((len(names), 16), '<f4'); inv[:, [0, 5, 10, 15]] = 1
         for i, n in enumerate(names): inv[i, 12:15] = -at[n]
-        ib = put(inv, 5126, 'MAT4', None); nodes.append({'name': self.name, 'mesh': 0, 'skin': 0}); js = {'asset': {'version': '2.0', 'copyright': 'See docs/CREDITS.md'}, 'extensionsUsed': ['EXT_texture_webp'], 'extensionsRequired': ['EXT_texture_webp'], 'scene': 0, 'scenes': [{'nodes': [names.index('Root'), len(nodes) - 1]}], 'nodes': nodes, 'meshes': [{'name': self.name, 'primitives': prims}], 'skins': [{'joints': list(range(len(names))), 'skeleton': names.index('Root'), 'inverseBindMatrices': ib}], 'materials': mats, 'textures': textures, 'images': images, 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}], 'accessors': acc, 'bufferViews': views, 'buffers': [{'byteLength': 0}]}
+        ib = 0 if rigid else put(inv, 5126, 'MAT4', None); nodes.append({'name': self.name, 'mesh': 0} | ({} if rigid else {'skin': 0})); js = {'asset': {'version': '2.0', 'copyright': 'See docs/CREDITS.md'}, 'extensionsUsed': ['EXT_texture_webp'], 'extensionsRequired': ['EXT_texture_webp'], 'scene': 0, 'scenes': [{'nodes': ([] if rigid else [names.index('Root')]) + [len(nodes) - 1]}], 'nodes': nodes, 'meshes': [{'name': self.name, 'primitives': prims}], **({} if rigid else {'skins': [{'joints': list(range(len(names))), 'skeleton': names.index('Root'), 'inverseBindMatrices': ib}]}), 'materials': mats, 'textures': textures, 'images': images, 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}], 'accessors': acc, 'bufferViews': views, 'buffers': [{'byteLength': 0}]}
         while len(blob) % 4: blob.append(0)
         js['buffers'][0]['byteLength'] = len(blob); j = json.dumps(js, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(blob)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(blob), b'BIN\0') + bytes(blob))
         print(f"{self.name}: {sum(len(q['t']) for q in self.parts) / 1000:.0f}k triangles, {len(blob) / 1e6:.1f} MB before packing", {m: sum(len(q['t']) for q in self.parts if q['m'] == m) for m in order})
+
+def far(o, most=15000, px=1024):
+    """The same person for a distance: fewer triangles, smaller pictures, same bones."""
+    from scipy.spatial import cKDTree
+    q = Person.__new__(Person); q.h, q.name, q.body, q.parts, q.materials = o.h, o.name, o.body, [], {}; small = {}
+    for n, m in o.materials.items():
+        q.materials[n] = dict(m)
+        for k in ('color', 'normal', 'orm', 'glow'):
+            if k in m: a = m[k]; size = min(a.shape[0], px if a.shape[0] >= 2048 else px // 2); small.setdefault(id(a), cv2.resize(a.astype(np.float32), (size, size), interpolation=cv2.INTER_AREA)); q.materials[n][k] = small[id(a)]
+    total = sum(len(x['t']) for x in o.parts)
+    for x in o.parts:
+        n = len(x['t']); want = max(n * most / total, 8)
+        # Joined where the picture is cut, or the seams would open.
+        _, first, back = np.unique((x['p'] * 20000).round(), axis=0, return_index=True, return_inverse=True); back = back.ravel(); t = back[x['t']]; ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); t, corner = t[ok], x['t'][ok]; me = bpy.data.meshes.new('f'); me.from_pydata(x['p'][first].tolist(), [], t.tolist())
+        if len(me.polygons) != len(t): me.validate()
+        l = me.uv_layers.new(); order = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', order)
+        if len(order) == corner.size: l.uv.foreach_set('vector', x['uv'][corner.ravel()].astype(np.float32).ravel())
+        ob = bpy.data.objects.new('f', me); bpy.context.scene.collection.objects.link(ob); d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, want / n); e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); r = e.to_mesh(); r.calc_loop_triangles(); vi = np.empty(len(r.loops), np.int32); r.loops.foreach_get('vertex_index', vi); uv = np.empty(len(vi) * 2, np.float32); r.uv_layers[0].uv.foreach_get('vector', uv); uv = uv.reshape(-1, 2).astype(float); p = np.array([v.co for v in r.vertices]); T = np.array([c.loops for c in r.loop_triangles]).reshape(-1, 3); e.to_mesh_clear(); bpy.data.objects.remove(ob, do_unlink=True)
+        if not len(T): continue
+        _, f1, b1 = np.unique(np.c_[vi, (uv * 20000).round()], axis=0, return_index=True, return_inverse=True); i = cKDTree(x['p']).query(p[vi[f1]])[1]; q.parts.append(dict(m=x['m'], p=p[vi[f1]], t=b1.ravel()[T], uv=uv[f1], n=x['n'][i], w=x['w'][i], c=x['c'][i]))
+    return q
 
 class Plates:
     """Plates share one atlas. Each has a drawing of its own, or another plate's."""

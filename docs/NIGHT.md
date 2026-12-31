@@ -138,10 +138,10 @@ Photographed surfaces and props, rooms cut from photographs, light computed in B
 - Hands and poses. Nobody shifts weight, and the cook's hands do nothing
 - The light is baked. A new lamp needs two to four minutes in Blender, and nothing that moves throws a true shadow. People and the taxi have a soft dark patch under them
 - The lobby is the weakest view: gray stone in even light. Bright lamps still lay a veil over what is near them
-- The taxi is good from ten meters and plain from two. It's modeled from a sedan's measurements, since no free scan of a car turned up
-- Surfaces are 1K pictures, because the larger ones couldn't be reached from here. Closer than half a meter they go soft
+- The taxi is good from ten meters and plain from two. It's modeled from a sedan's measurements. The car under a cover beside it is a real scan, and shows the difference
+- Plaster, paving and floor slabs are 2K pictures, the other surfaces still 1K, and those go soft closer than half a meter. Poly Haven could be reached only at the very end, so more can be swapped with one line each (`ph2` in `textures.py`)
 
-**Numbers**, counted by the page: 187 draws and 2.8 million triangles, mirror included, about the same from everywhere. The corner downloads 48 MB: 41 MB for the city, its surfaces and the taxi, 7 MB for three people and an umbrella. Pictures take 1.2 GB on the card. **Nobody has measured frames per second on a real graphics card.**
+**Numbers**, counted by the page: up to 199 draws and 2.9 million triangles, mirror included, about the same from everywhere. The corner downloads 52 MB: 45 MB for the city, its surfaces and the cars, 7 MB for three people and an umbrella. Pictures take 1.2 GB on the card. **Nobody has measured frames per second on a real graphics card.**
 
 **One new building or person** (estimates): a person is 20 to 40 lines on top of the shared tools, under a minute to compute and about half an hour with the looking. A new front in the same style is 50 to 100 lines, then the light again. A scanned prop that exists takes minutes. One that nobody scanned costs as much as in any other way.
 
@@ -152,4 +152,4 @@ Photographed surfaces and props, rooms cut from photographs, light computed in B
 - `steam.ts`, 60 lines that know nothing about the corner
 - Leave to the grown way: the skyline, light that must change, and anything needed in a hundred variants
 
-**Making it again:** the downloads aren't in the repo. `docs/CREDITS.md` lists where each comes from. The order is `textures.py`, `props.py`, `signs.py`, `city.py`, `bake.py`, `finish.py`, then `people.py`, `face.py` and `taxi.py`, each with its arguments in its first lines.
+**Making it again:** the downloads aren't in the repo. `docs/CREDITS.md` lists where each comes from. The order is `textures.py`, `props.py`, `signs.py`, `city.py`, `bake.py`, `finish.py`, then `people.py`, `face.py`, `taxi.py` and `covered.py`, each with its arguments in its first lines.

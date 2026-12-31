@@ -3,7 +3,7 @@
 Color is WebP. Normals are JPEG with full color, because WebP blurs their two channels. The third file, _s, holds
 soft shadow (red), roughness (green) and height (blue). Where each scan came from is in docs/CREDITS.md.
 """
-import os, sys
+import os, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
 os.environ['OPENCV_IO_ENABLE_OPENEXR'] = '1'
 import cv2
@@ -50,7 +50,7 @@ def noise(size, cells, seed, octaves=5):
     return np.clip(out / out.std() * .18 + .5, 0, 1)
 def grey(c): return c @ np.array([.2126, .7152, .0722], np.float32)
 
-def scan(name, color, normal, smooth=None, rough=None, ao=None, tint=None, much=1., gain=1., grit=0., q=88, rough_range=None, size=None):
+def scan(name, color, normal, smooth=None, rough=None, ao=None, tint=None, much=1., gain=1., grit=0., q=88, rough_range=None, size=None, nq=90):
     """One scanned surface. tint = target average color in linear light, much = how far toward it."""
     c = rgb(color); n = read(normal, cv2.IMREAD_COLOR)[..., ::-1] * 2 - 1
     s = c.shape[0]
@@ -60,6 +60,7 @@ def scan(name, color, normal, smooth=None, rough=None, ao=None, tint=None, much=
     if rough_range:
         lo, hi = np.percentile(r, [2, 98]); r = rough_range[0] + (r - lo) / max(hi - lo, 1e-3) * (rough_range[1] - rough_range[0])
     a = read(ao, cv2.IMREAD_GRAYSCALE) if ao else np.ones(c.shape[:2], np.float32)
+    a = np.clip(a / np.percentile(a, 80), 0, 1)  # some scans hold their shadow so dark that a whole wall goes dim
     if c.shape[0] != c.shape[1]:
         c, n, r, a = [np.concatenate([x, x[:, ::-1] * ([-1, 1, 1] if x is n else 1)], 0) for x in (c, n, r, a)]
     if tint is not None:
@@ -72,7 +73,7 @@ def scan(name, color, normal, smooth=None, rough=None, ao=None, tint=None, much=
         n = blend(n, normal_of(h, grit)); c = c * (1 + h[..., None] * grit * .12)
     n = n / np.linalg.norm(n, axis=2, keepdims=True)
     g = grey(c); height = np.clip((blur(g, 1.5) - g.mean()) / (g.std() * 5 + 1e-4) + .5, 0, 1)
-    save_color(name, c, q); save_normal(name, n); save_data(f'{name}_s', np.dstack([a, r, height]))
+    save_color(name, c, q); save_normal(name, n, nq); save_data(f'{name}_s', np.dstack([a, r, height]), q)
 
 def asphalt():
     """The photographed color of an old road over 200 000 stones, because the scan is too smooth to stand on. 2 meters, 2048 pixels."""
@@ -146,13 +147,20 @@ def rooms():
 def leather_and_co(): pass
 P, A = f'{MAV}/Textures/PolyHaven', f'{MAV}/Textures/ambientCG'
 def ph(name, src, **k): scan(name, f'{P}/{src}/{src}_diff_1k.jpg', f'{P}/{src}/{src}_nor_gl_1k.jpg', smooth=f'{P}/{src}/{src}_MetallicSmoothness.png', **k)
+def ph2(name, src, **k):
+    """The same scan in 2048, straight from Poly Haven, for what you walk past closely."""
+    d = f'{SRC}/two/{src}'; os.makedirs(d, exist_ok=True); f = {}
+    for m in ('diff', 'nor_gl', 'rough', 'ao'):
+        f[m] = f'{d}/{m}.jpg'
+        if not os.path.exists(f[m]): subprocess.run(['curl', '-sfL', '-A', 'Mozilla/5.0', '-o', f[m], f'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/{src}/{src}_{m}_2k.jpg'], check=True)
+    scan(name, f['diff'], f['nor_gl'], rough=f['rough'], ao=f['ao'], q=82, nq=76, **k)
 def ac(name, src, **k): scan(name, f'{A}/{src}/{src}_1K-JPG_Color.jpg', f'{A}/{src}/{src}_1K-JPG_NormalGL.jpg', smooth=f'{A}/{src}/{src}_MetallicSmoothness.png', **k)
 def af(name, d, **k): p = f'{AF}/{d}-JPG/{d}'; scan(name, f'{p}_Color.jpg', f'{p}_Normal.jpg', rough=f'{p}_Roughness.jpg', **k)
 JOBS = {
     'asphalt': asphalt, 'tactile': tactile, 'grime': grime, 'rooms': rooms,
-    'paving': lambda: ph('paving', 'concrete_pavement_02', ao=f'{P}/concrete_pavement_02/concrete_pavement_02_ao_1k.jpg', gain=.62, grit=.8),
-    'slabs': lambda: ph('slabs', 'large_floor_tiles_02', gain=.75, grit=.6),
-    'plaster': lambda: ph('plaster', 'plaster_grey_04', gain=.8, grit=.9),
+    'paving': lambda: ph2('paving', 'concrete_pavement_02', gain=.62, grit=.8),
+    'slabs': lambda: ph2('slabs', 'large_floor_tiles_02', gain=.75, grit=.6),
+    'plaster': lambda: ph2('plaster', 'plaster_grey_04', gain=.8, grit=.9),
     'concrete': lambda: ac('concrete', 'Concrete028', gain=1.6, grit=.8),
     'cast': lambda: ac('cast', 'Concrete008', gain=.6, grit=.8),
     'paint': lambda: ac('paint', 'PaintedPlaster004', tint=[.30, .30, .27], grit=.7),
@@ -160,8 +168,8 @@ JOBS = {
     'tiles': lambda: ac('tiles', 'Tiles132A', tint=[.52, .53, .50], rough_range=(.12, .5)),
     'brick': lambda: ac('brick', 'Bricks060', gain=.5, grit=.5),
     'steel': lambda: ac('steel', 'Metal009', gain=.9), 'sheet': lambda: ac('sheet', 'Metal041A', gain=.8, grit=.3),
-    'plate': lambda: ac('plate', 'DiamondPlate001'), 'rubber': lambda: ac('rubber', 'Rubber004'), 'plastic': lambda: ac('plastic', 'Plastic010', tint=[.5, .5, .5]),
-    'weave': lambda: ac('weave', 'Fabric031', tint=[.5, .5, .5]), 'canvas': lambda: ac('canvas', 'Fabric019', tint=[.5, .5, .5]),
+    'plate': lambda: ac('plate', 'DiamondPlate001'), 'rubber': lambda: ac('rubber', 'Rubber004', size=512), 'plastic': lambda: ac('plastic', 'Plastic010', tint=[.5, .5, .5]),
+    'weave': lambda: ac('weave', 'Fabric031', tint=[.5, .5, .5], size=512), 'canvas': lambda: ac('canvas', 'Fabric019', tint=[.5, .5, .5], size=512),
     'marble': lambda: ac('marble', 'Marble012', tint=[.06, .062, .07], much=.85, rough_range=(.04, .2)),
     'timber': lambda: ac('timber', 'Wood048', gain=.5), 'boards': lambda: ac('boards', 'PaintedWood009C', gain=.5),
     'rust': lambda: scan('rust', f'{P}/rock_face_03/rock_face_03_diff_1k.jpg', f'{P}/rock_face_03/rock_face_03_nor_gl_1k.jpg', tint=[.13, .05, .02], much=.55, gain=.75),

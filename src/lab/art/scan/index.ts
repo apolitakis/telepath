@@ -99,8 +99,9 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
   scene.add(dome);
 
   const [guard, passer] = CORNER.people;
-  const [taxi, ...people] = await Promise.all([
+  const [taxi, covered, ...people] = await Promise.all([
     gltf.loadAsync(FILES['./assets/taxi.glb']).then((g) => parked(g.scene, [-2.45, 0, -16.5], 180)),
+    gltf.loadAsync(FILES['./assets/covered.glb']).then((g) => parked(g.scene, [3.4, 0, -13.2], 2, 1)),
     person(gltf, `${import.meta.env.BASE_URL}people/guard.glb`, { at: guard.at, yaw: guard.yaw, pose: RELAXED }),
       person(gltf, `${import.meta.env.BASE_URL}people/passer.glb`, {
         at: passer.at, yaw: passer.yaw, pose: RELAXED, breath: 1.15, holds: { side: 'r', at: [-0.235, 1.16, 0.22], elbow: [-0.5, -1, -0.15], fingers: [0.35, 0.05, 0.9], lean: [0.07, 1, -0.10] },
@@ -109,7 +110,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
   ]);
   people[1].hold(await thing(gltf, `${import.meta.env.BASE_URL}props/umbrella.glb`));
   for (const p of people) scene.add(p.root);
-  scene.add(taxi, steam([
+  scene.add(taxi, covered, steam([
     ...[-9, -8.2, -7.35].map((z): Plume => ({ at: [-14.05, 1.46, z], size: [1.5, 1.5], color: [0.55, 0.48, 0.38], much: 0.32 })),
     { at: [-9.35, 1.14, -8.3], size: [0.5, 0.55], color: [0.6, 0.42, 0.26], much: 0.4 }, { at: [-9.35, 1.14, -5.35], size: [0.5, 0.55], color: [0.6, 0.42, 0.26], much: 0.4 },
     { at: [1.9, 0, -6.8], size: [2.2, 2.6], color: [0.10, 0.15, 0.13], much: 0.38 }, { at: [-2.3, 0, -13], size: [3, 3.4], color: [0.24, 0.10, 0.10], much: 0.5 },

@@ -161,7 +161,7 @@ export async function thing(loader: GLTFLoader, url: string): Promise<Object3D> 
 }
 
 /** A car at the curb, its lamps on, with the dark that lies under it. Front toward `yaw`. */
-export function parked(car: Object3D, at: [number, number, number], yaw: number): Object3D {
+export function parked(car: Object3D, at: [number, number, number], yaw: number, paint = 0.62): Object3D {
   car.position.set(...at);
   car.rotation.y = MathUtils.degToRad(yaw);
   car.traverse((o) => {
@@ -169,7 +169,7 @@ export function parked(car: Object3D, at: [number, number, number], yaw: number)
     o.frustumCulled = false;
     const m = o.material as MeshStandardMaterial;
     m.emissiveIntensity = 5;
-    m.color.multiplyScalar(0.62);
+    m.color.multiplyScalar(paint);
     live(m);
   });
   const dark = new Mesh(new PlaneGeometry(2.7, 5.7).rotateX(-Math.PI / 2), new ShaderMaterial({

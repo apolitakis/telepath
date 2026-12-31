@@ -330,7 +330,7 @@ def mesh(name, parts, mats, lights=None):
 
 
 # What props call their own surfaces, as something that this file's light can bounce off. The game never sees these.
-OWN = {'film': 'glaze#1c1c1e', 'lens': 'glaze#c0c4c4', 'amber': 'glaze#b0601a', 'red': 'glaze#8a1414', 'mirror': 'brushed', 'dial': 'black', 'chrome': 'brushed', 'zinc': 'steel', 'rust': 'glaze#4a2c1c',
+OWN = {'foam': 'black', 'bamboo': 'glaze#a08a5a', 'strap': 'black', 'net': 'glaze#24573f', 'lining': 'glaze#24573f', 'window': 'black', 'diode': 'black', 'shell': 'glaze#d0900c', 'cabin': 'glaze#6a4a10', 'lamp': 'glaze#b0b4b8', 'disc': 'steel', 'under': 'black', 'well': 'black', 'sign': 'glaze#f0dcb0', 'film': 'glaze#1c1c1e', 'lens': 'glaze#c0c4c4', 'amber': 'glaze#b0601a', 'red': 'glaze#8a1414', 'mirror': 'brushed', 'dial': 'black', 'chrome': 'brushed', 'zinc': 'steel', 'rust': 'glaze#4a2c1c',
        'plate': 'glaze#c0c0b8', 'peel': 'glaze', 'stalk': 'leaf', 'card': 'glaze#d0c8b0', 'reed': 'glaze#a88448', 'weave': 'glaze#a08048', 'cane': 'glaze#80602c', 'tube': 'black', 'soup': 'glaze#74491c',
        'noodle': 'glaze#d0b060', 'white': 'glaze#d0c8bc', 'yolk': 'glaze#e08a1c', 'pork': 'glaze#a07058', 'shoot': 'glaze#b0823c', 'nori': 'black', 'onion': 'glaze', 'stick': 'glaze#8a4a28', 'brown': 'glaze#402412',
        'green': 'glaze#163c22', 'cap': 'glaze#a02018', 'oak': 'glaze#6c5038', 'back': 'glaze#303030', 'plinth': 'black', 'strip': 'glaze#e0c090', 'key': 'glaze#303236', 'leather': 'glaze#643f2a', 'case': 'brushed',
@@ -439,7 +439,7 @@ def bake_light(w, big, size, samples):
         np.save(f'{OUT}/light{k}.npy', a.astype(np.float16))
         print(f'light {k}: {time.time() - t:.0f} s, mean {a[..., :3][a[..., 3] > 0].mean():.3f}, p99 {np.percentile(a[..., :3][a[..., 3] > 0], 99):.2f}, covered {(a[..., 3] > 0).mean():.2f}', flush=True)
         if k == 0:
-            bake_volumes(o, samples * 3)
+            bake_volumes(o, samples * 2)
 
 
 def bake_volumes(o, samples):
@@ -571,7 +571,7 @@ def write_shapes(w, big):
             by.setdefault((base, True), []).extend((tint, power, *c[:3], None, c[3]) for c in cs)
     for (base, thin), cs in by.items():
         emit('static', base, thin, cs)
-    baked = [name for name in w.props if os.path.exists(f'public/props/{name}.glb')]
+    baked = [name for name in w.props if any(os.path.exists(f'{d}/{name}.glb') for d in ('public/props', 'src/lab/art/forge/assets'))]
     for name in w.props:
         if name in baked:
             continue

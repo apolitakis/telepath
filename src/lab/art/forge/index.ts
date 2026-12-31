@@ -11,8 +11,11 @@ import { Person } from './people.ts';
 import { loadProp, type Baked } from './props.ts';
 import grips from './people/hold.json';
 import { dome } from './umbrella.ts';
+import { rain, steam } from './weather.ts';
 
 const FILES = import.meta.glob<string>('./assets/*', { query: '?url', import: 'default', eager: true });
+/** Props that only this corner needs lie beside it, so that the game doesn't download them. */
+const prop = (file: string): string => FILES[`./assets/${file}.glb`] ?? `props/${file}.glb`;
 const PEOPLE = import.meta.glob<string>('./people/*.glb', { query: '?url', import: 'default', eager: true });
 const url = (name: string): string => {
   const u = FILES[`./assets/${name}`];
@@ -153,7 +156,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
     if (!info.baked.includes(name)) return [];
     return ['', '-far'].map(async (end) => {
       const file = name + end;
-      if (!baked.has(file)) baked.set(file, loadProp(`props/${file}.glb`));
+      if (!baked.has(file)) baked.set(file, loadProp(prop(file)));
       const b = await baked.get(file)!;
       const m = ownLook(b);
       const close = places.filter((p) => Math.hypot(p[12], p[13] - 2, p[14] + 3) < NEAR), away = places.filter((p) => !close.includes(p));
@@ -176,7 +179,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
     scene.add(p.root);
     const grip = (grips as Record<string, { at: number[]; up: number[] }>)[name];
     if (grip) {
-      const [frame, light] = await Promise.all([loadProp('props/brolly.glb'), loadProp('props/brolly-far.glb')]);
+      const [frame, light] = await Promise.all([loadProp(prop('brolly')), loadProp(prop('brolly-far'))]);
       const it = new Group(), steel = new Mesh(frame.geometry, ownLook(frame)), low = new Mesh(light.geometry, ownLook(light));
       steel.layers.set(1);
       low.layers.set(2);
@@ -231,6 +234,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
     scene.add(mesh);
   }
   scene.background = null;
+  scene.add(rain(shared), steam(shared));
   renderer.setClearColor(0x000000, 1);
 
   // Pictures of the surroundings, taken twice: the second time, what is mirrored has mirrors in it.

@@ -66,6 +66,9 @@ vec3 volumeLight(vec3 p, vec3 n) {
 }
 `;
 
+/** Light in the open air, for rain and steam. */
+export const AIR = HAZE + VOLUME;
+
 /** What a smooth surface mirrors, from pictures taken at four places in the corner. */
 export const MIRROR = /* glsl */ `
 uniform samplerCube aroundStreet, aroundBar, aroundLobby, aroundHigh;

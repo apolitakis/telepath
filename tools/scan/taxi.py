@@ -26,7 +26,7 @@ def band(t0, t1, y0, y1, n, grow=0.):
 def turned(o, m, profile, at, axis=1, seg=40):
     """A wheel: radius and how far out, turned round the car's x axis."""
     pr = np.array(profile); a = np.linspace(0, 2 * np.pi, seg + 1); p = np.stack([np.broadcast_to(at[0] + axis * pr[:, 1:], (len(pr), seg + 1)), at[1] + pr[:, :1] * np.cos(a), at[2] + pr[:, :1] * np.sin(a)], -1); i = np.arange(p.shape[0] * p.shape[1]).reshape(p.shape[:2]); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); t = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-    o.add(m, p.reshape(-1, 3), t if axis < 0 else t[:, ::-1], np.stack([np.broadcast_to(a * .3, p.shape[:2]), np.broadcast_to(np.arange(len(pr))[:, None] * .05, p.shape[:2])], -1).reshape(-1, 2), 'pelvis')
+    o.add(m, p.reshape(-1, 3), t if axis > 0 else t[:, ::-1], np.stack([np.broadcast_to(a * .3, p.shape[:2]), np.broadcast_to(np.arange(len(pr))[:, None] * .05, p.shape[:2])], -1).reshape(-1, 2), 'pelvis')
 
 def taxi(S):
     o = Person(Human(S), 'taxi'); o.rigid = True; o.shade = lambda: None

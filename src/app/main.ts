@@ -111,10 +111,12 @@ async function catchMouse(): Promise<boolean> {
   return false;
 }
 
+let refused = 0;
 pages.onGo = () => {
   if (controls.device !== 'keys') return play();
   void catchMouse().then((ok) => {
-    if (ok) play();
+    // Refused twice, it isn't coming, and playing without it beats not playing.
+    if (ok || ++refused > 1) play();
     else pages.show(pages.open ?? 'pause', 'The browser kept the mouse. Click once more.');
   });
 };

@@ -1,0 +1,75 @@
+/**
+ * Plays from a written list of moves and takes pictures on the way. The same moves always give the same game, so to try
+ * something else, change the end of the list and run it again.
+ *
+ *   node tools/play.ts "situation=pair" "turn 20, go f 60, shot, hold spike 40, shot, film 30"
+ *
+ * go <f b l r, or two of them> <ticks> [buttons...]   walk, with buttons held: sprint crouch listen spike left right jump dash use
+ * turn <degrees>, to the left when positive            look <degrees> up, absolute
+ * press <button> [ticks after]                         hold <button...> <ticks>        wait <ticks>
+ * shot [name]                                          film <ticks>  a picture every 5 ticks while nothing is pressed
+ * film <ticks> <button...>                             the same with buttons held
+ * 60 ticks are a second. Pictures go to out/play, numbered, and out/play/sheet.jpg holds them all.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync } from 'node:fs';
+import { BUTTON } from '../src/sim/input.ts';
+import { launch, openGame, serve, watchForProblems } from './browser.ts';
+
+const [query = '', script = 'shot'] = process.argv.slice(2);
+const out = process.env.OUT ?? 'out/play';
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+const [server, browser] = await Promise.all([serve(), launch()]);
+const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+page.setDefaultTimeout(90_000);
+const problems = watchForProblems(page);
+await openGame(page, server.url, query);
+
+let pitch = 0;
+const shots: string[] = [];
+const bits = (names: string[]): number => names.reduce((sum, n) => {
+  if (!(n in BUTTON)) throw new Error(`No button "${n}". There are: ${Object.keys(BUTTON).join(', ')}`);
+  return sum | BUTTON[n as keyof typeof BUTTON];
+}, 0);
+const step = (ticks: number, input: object = {}): Promise<void> => page.evaluate(([n, i]) => window.telepath!.step(n, i), [ticks, { pitch, help: 0.045, ...input }] as const);
+async function shoot(name = ''): Promise<void> {
+  await page.evaluate(() => window.telepath!.draw());
+  const path = `${out}/${String(shots.length).padStart(2, '0')}${name && `-${name}`}.png`;
+  await page.screenshot({ path });
+  shots.push(path);
+}
+
+for (const line of script.split(/[,\n;]/).map((l) => l.trim()).filter(Boolean)) {
+  const [what, ...rest] = line.split(/\s+/);
+  if (what === 'go') {
+    const [way, ticks, ...buttons] = rest;
+    const on = (c: string): number => (way.includes(c) ? 127 : 0);
+    await step(Number(ticks), { moveX: on('r') - on('l'), moveY: on('f') - on('b'), buttons: bits(buttons) });
+  } else if (what === 'turn') {
+    // Over a few ticks, as a hand would.
+    const by = (Number(rest[0]) * Math.PI) / 180;
+    for (let i = 0; i < 6; i++) await step(1, { yaw: await page.evaluate((d) => window.telepath!.controls.yaw + d, by / 6) });
+  } else if (what === 'look') {
+    pitch = (Number(rest[0]) * Math.PI) / 180;
+    await step(2);
+  } else if (what === 'press') {
+    await step(2, { buttons: bits([rest[0]]) });
+    await step(Number(rest[1] ?? 1));
+  } else if (what === 'hold') await step(Number(rest.at(-1)), { buttons: bits(rest.slice(0, -1)) });
+  else if (what === 'wait') await step(Number(rest[0]));
+  else if (what === 'shot') await shoot(rest[0]);
+  else if (what === 'film') for (let i = 0; i < Number(rest[0]); i += 5) {
+    await step(5, { buttons: bits(rest.slice(1)) });
+    await shoot();
+  } else throw new Error(`Don't know "${what}"`);
+}
+if (shots.length > 0) execFileSync('montage', [...shots, '-tile', shots.length > 4 ? '3x' : '2x', '-geometry', '640x+2+2', '-quality', '86', `${out}/sheet.jpg`]);
+const end = await page.evaluate(() => {
+  const { player, tick, people } = window.telepath!.world;
+  return `tick ${tick}, you at ${player.x.toFixed(1)}, ${player.y.toFixed(1)}, ${player.z.toFixed(1)}, health ${Math.round(player.health)}${player.gone ? ', knocked out' : ''}. ${people.filter((p) => !p.down).length} of ${people.length} people still up`;
+});
+console.log(`${shots.length} pictures in ${out}. ${end}`);
+for (const p of new Set(problems)) console.error(p);
+await Promise.all([browser.close(), server.close()]);
+process.exit(problems.length ? 1 : 0);

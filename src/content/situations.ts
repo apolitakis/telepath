@@ -4,6 +4,17 @@ import type { Situation } from '../sim/world.ts';
 export const SITUATIONS: readonly Situation[] = [
   { id: 'one', name: 'One guard', people: [{ kind: 'guard', at: [2.4, 0, -4.6], yaw: 170, route: [[2.4, 0, -4.6], [-5.6, 0, 0.5], [-5.6, 0, 11]] }] },
   {
+    id: 'break-in', name: 'Break-in', goal: 'Somebody’s memory is locked away upstairs. Bring it back here', prize: true, people: [
+      { kind: 'guard', at: [2.6, 0, -6.4], yaw: 180, knows: ['Nobody comes in the front.', 'All this fuss over one memory.'] },
+      { kind: 'guard', at: [2, 0, -11.5], yaw: 180, temper: { what: 'longing', much: 0.45 }, knows: ['The roof door doesn’t even shut.'] },
+      { kind: 'guard', at: [-4, 0, -14.5], yaw: 200, route: [[-4, 0, -14.5], [2, 0, -15.6]], knows: ['Any of us could open that room.', 'My keys. Good, still here.'] },
+      { kind: 'guard', at: [-3, 4.2, -15.5], yaw: 0, route: [[-3, 4.2, -15.5], [4.6, 4.2, -12.6]], knows: ['Locked. My key, nobody else’s.', 'It cries out if you lift it. Unless you’re calm.'] },
+      { kind: 'officer', at: [11.6, 4.2, -10.2], yaw: 0, knows: ['Who would come over the roofs?'] },
+      { kind: 'bystander', at: [-5.6, 0, 3], yaw: 90, knows: ['They carried it up those stairs.'] },
+      { kind: 'bystander', at: [7.4, 0, 9.4], yaw: -90, temper: { what: 'grief', much: 0.5 }, knows: ['It was the only one I had of her.'] },
+    ],
+  },
+  {
     id: 'three', name: 'Three guards', people: [
       { kind: 'guard', at: [-0.4, 0, -4.4], yaw: 180, route: [[-0.4, 0, -4.4], [-6.6, 0, -1.6], [-11, 0, 6]] },
       { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'fear', much: 0.45 } },
@@ -48,17 +59,6 @@ export const SITUATIONS: readonly Situation[] = [
       { kind: 'chorus', at: [10, 0, 2], yaw: 120, route: [[10, 0, 2], [6, 0, -2]] },
       { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'anger', much: 0.45 } },
       { kind: 'bystander', at: [-5.6, 0, 8], yaw: 90, temper: { what: 'fear', much: 0.45 } },
-    ],
-  },
-  {
-    id: 'break-in', name: 'Break-in', goal: 'Somebody’s memory is locked away upstairs. Bring it back here', prize: true, people: [
-      { kind: 'guard', at: [2.6, 0, -6.4], yaw: 180, knows: ['Nobody comes in the front.', 'All this fuss over one memory.'] },
-      { kind: 'guard', at: [2, 0, -11.5], yaw: 180, temper: { what: 'longing', much: 0.45 }, knows: ['The roof door doesn’t even shut.'] },
-      { kind: 'guard', at: [-4, 0, -14.5], yaw: 200, route: [[-4, 0, -14.5], [2, 0, -15.6]], knows: ['Any of us could open that room.', 'My keys. Good, still here.'] },
-      { kind: 'guard', at: [-3, 4.2, -15.5], yaw: 0, route: [[-3, 4.2, -15.5], [4.6, 4.2, -12.6]], knows: ['Locked. My key, nobody else’s.', 'It cries out if you lift it. Unless you’re calm.'] },
-      { kind: 'officer', at: [11.6, 4.2, -10.2], yaw: 0, knows: ['Who would come over the roofs?'] },
-      { kind: 'bystander', at: [-5.6, 0, 3], yaw: 90, knows: ['They carried it up those stairs.'] },
-      { kind: 'bystander', at: [7.4, 0, 9.4], yaw: -90, temper: { what: 'grief', much: 0.5 }, knows: ['It was the only one I had of her.'] },
     ],
   },
   // For tools.

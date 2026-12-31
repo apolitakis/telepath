@@ -7,7 +7,8 @@ import type { Spot } from './paths.ts';
 import { DT } from './player.ts';
 import { moveBody, type Body } from './solid.ts';
 import { turnTo } from './walker.ts';
-import { carried, carryBody, contradict, share, stepTwitch } from './powers.ts';
+import { carried, carryBody, hush, share, stepTwitch } from './powers.ts';
+import { stepDrone } from './drone.ts';
 import { tell, type World } from './world.ts';
 
 /** What sets one kind of person apart. Written down in src/content/people.ts. */
@@ -27,6 +28,14 @@ export interface Kind {
   quick: number;
   /** Wears a helmet that no thought gets through. */
   shut?: boolean;
+  /** Fights without a gun. */
+  trained?: boolean;
+  /** Hears casting and little else. */
+  ears?: boolean;
+  /** All of this kind share one mind. */
+  choir?: boolean;
+  /** Has no mind. It flies, and does what its pilot feels. */
+  flies?: boolean;
 }
 
 /** One person at the start of a situation. */
@@ -38,6 +47,8 @@ export interface Cast {
   /** Places to walk between instead of standing. */
   route?: readonly (readonly [x: number, y: number, z: number])[];
   temper?: { what: Feeling; much: number };
+  /** Whose mind flies it, by their place in the list, from 1. */
+  pilot?: number;
 }
 
 export interface Gun {
@@ -52,7 +63,7 @@ export interface Gun {
 export interface Person extends Body {
   readonly id: number;
   readonly kind: Kind;
-  readonly mind: Mind;
+  mind: Mind;
   yaw: number;
   /** Where the eyes point, apart from the shoulders. */
   look: number;
@@ -66,8 +77,8 @@ export interface Person extends Body {
   knock: { x: number; z: number; how: number; tick: number };
   /** 0 standing, 1 in cover. */
   low: number;
-  readonly post: Spot & { yaw: number };
-  readonly route: readonly Spot[];
+  post: Spot & { yaw: number };
+  route: readonly Spot[];
   leg: number;
   wait: number;
   way: Spot[] | null;
@@ -95,9 +106,10 @@ export interface Person extends Body {
   blind: number;
   /** Ticks left in which the hands act on their own. */
   twitch: number;
+  readonly pilot: number;
 }
 
-export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh';
+export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh' | 'know' | 'hands' | 'blank' | 'hush' | 'ring';
 
 export const HEAD = 1.62;
 const CHEST = 1.2;
@@ -106,8 +118,6 @@ const LOW = 0.62;
 const BETWEEN = 7;
 export const AIM = 48;
 const CALL = 42;
-/** How long somebody waves at a new friend. */
-export const GREET = 110;
 /** Meters around the start. */
 const HAVEN = 5.5;
 /** How far a voice carries along the way sound walks. */
@@ -117,18 +127,18 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
   const [x, y, z] = cast.at;
   const yaw = ((cast.yaw ?? 0) * Math.PI) / 180;
   const temper = { ...(cast.temper ?? kind.temper), about: NOBODY };
-  const mind = newMind(temper);
+  const mind = newMind(temper, kind.trained ?? kind.gun);
   mind.sides.set(PLAYER, kind.player);
   return {
-    id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
+    id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     leg: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
-    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: kind.shut ?? false, bare: 0, blind: 0, twitch: 0,
+    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0,
   };
 }
 
 export function headOf(p: Person): number {
-  return p.y + HEAD - p.low * LOW;
+  return p.kind.flies ? p.y + 0.2 : p.y + HEAD - p.low * LOW;
 }
 
 /** Whether somebody is busy with something that a jab can shatter. */
@@ -170,6 +180,10 @@ export function stepPeople(w: World): void {
       p.vx *= 0.9;
       p.vz *= 0.9;
       moveBody(w.space, fall(p), DT);
+      continue;
+    }
+    if (p.kind.flies) {
+      stepDrone(w, p);
       continue;
     }
     settle(p.mind, w.tick);
@@ -216,6 +230,13 @@ export function unhelm(w: World, p: Person): void {
   p.shut = false;
   p.bare = 0;
   tell(w, 'helmet', 1, p.x, headOf(p), p.z, p.id);
+}
+
+/** A long way down hurts. Those who are walked off a roof don't look first. */
+export function landed(w: World, p: Person, how: number): void {
+  if (how < 7.5) return;
+  hit(w, p, { hurt: (how - 6) * 9, daze: 62, dx: 0, dz: 0, by: NOBODY });
+  tell(w, 'land', how / 12, p.x, p.y, p.z, p.id, 9);
 }
 
 function fall(p: Person): Person {
@@ -281,10 +302,15 @@ function spot(w: World, p: Person, who: number, before: number, now: number, at:
   const side = sideOf(mind, who);
   if (now >= 1) {
     const old = mind.where.get(who);
+    // What one of them sees, all of them know.
+    if (p.kind.choir) for (const o of w.people) if (o !== p && o.kind.choir && !o.down && who !== o.id) {
+      believe(o.mind, who, at.x, at.y, at.z, 1, w.tick, false, Math.min(1, at.low));
+      o.mind.sides.set(who, side);
+    }
     // Truth pushes a lie about the same person out, and that stings.
     if (old?.lie && length(old.x - at.x, old.z - at.z) > 2.5) broken(w, p, old);
     believe(mind, who, at.x, at.y, at.z, 1, w.tick, false, Math.min(1, at.low));
-    if (who !== PLAYER && at.low === 2 && !mind.remembers.some((m) => m.what === 'fell' && m.who === who)) {
+    if (who !== PLAYER && at.low === 2 && !w.people[who - 1].kind.flies && !mind.remembers.some((m) => m.what === 'fell' && m.who === who)) {
       remember(mind, 'fell', w.tick, who, at.x, at.y, at.z);
       if (sideOf(mind, who) !== 'foe') {
         feel(mind, mind.temper.what === 'fear' ? 'fear' : 'grief', 0.35, who);
@@ -296,7 +322,7 @@ function spot(w: World, p: Person, who: number, before: number, now: number, at:
       remember(mind, 'saw', w.tick, who, at.x, at.y, at.z);
       if (side === 'foe') {
         say(w, p, 'there');
-        if (p.kind.gun && w.tick - p.called > 600) p.call = CALL;
+        if (mind.trained && !p.kind.ears && w.tick - p.called > 600) p.call = CALL;
         if (mind.temper.what === 'fear') feel(mind, 'fear', 0.2, who);
       }
     }
@@ -318,6 +344,8 @@ function checkBeliefs(w: World, p: Person, eye: number, fx: number, fz: number, 
     const away = length(dx, dz);
     // A good lie holds from afar for a while, and up close it's only air.
     if (b.lie && away > 4.5 && w.tick - b.tick < 330) continue;
+    // Those who only listen have to feel around for you.
+    if (p.kind.ears && away > 1.3) continue;
     // A vague belief has to be walked up to.
     if (away > (b.sure > 0.6 ? 14 : 6) || (away > 1 && (dx * fx + dz * fz) / away < 0.75)) continue;
     if (!clearView(w, p.x, eye, p.z, b.x, b.y + 1, b.z)) continue;
@@ -368,7 +396,7 @@ function hear(w: World, p: Person, what: string, x: number, y: number, z: number
   if (what === 'call') {
     // A stranger's scream is worth a look.
     if (sideOf(mind, who) === 'none' && mind.wants.do === 'post' && ruling(mind) !== 'calm') {
-      if (p.kind.gun) mind.wants = { do: 'search', x, y: y - HEAD, z, left: 1 };
+      if (mind.trained) mind.wants = { do: 'search', x, y: y - HEAD, z, left: 1 };
       else feel(mind, 'fear', 0.3);
     }
     // Friends pass on what they believe, true or not.
@@ -376,8 +404,6 @@ function hear(w: World, p: Person, what: string, x: number, y: number, z: number
     if (sideOf(mind, who) !== 'friend') return;
     for (const b of caller.mind.where.values()) {
       if (b.who === p.id || sideOf(caller.mind, b.who) !== 'foe') continue;
-      // Two people who disagree about a third: the lie loses.
-      if (mind.lies.has(b.who) && sideOf(mind, b.who) === 'friend') contradict(w, p, b.who);
       if (known(mind, b.who, 0.8)) continue;
       believe(mind, b.who, b.x, b.y, b.z, 0.85, w.tick, b.lie);
       remember(mind, 'told', w.tick, who, b.x, b.y, b.z);
@@ -385,7 +411,7 @@ function hear(w: World, p: Person, what: string, x: number, y: number, z: number
     }
     return;
   }
-  if (ruling(mind) === 'calm' && what !== 'shot') return;
+  if (p.kind.ears || (ruling(mind) === 'calm' && what !== 'shot')) return;
   if (what === 'shot' || what === 'fall') {
     remember(mind, what === 'shot' ? 'shot' : 'heard', w.tick, who, x, y, z);
     if (mind.wants.do === 'post') mind.wants = { do: 'look', x, y: y + 1, z, until: w.tick + 100 };
@@ -406,8 +432,10 @@ function hear(w: World, p: Person, what: string, x: number, y: number, z: number
 export function say(w: World, p: Person, text: Bark): void {
   if (p.says && w.tick - p.says.tick < 50 && text !== 'there') return;
   if (p.says?.text === text && w.tick - p.says.tick < 240) return;
-  p.says = { text, tick: w.tick };
-  tell(w, 'say', 1, p.x, headOf(p), p.z, p.id);
+  for (const o of p.kind.choir ? w.people : [p]) if (o === p || (o.kind.choir && !o.down)) {
+    o.says = { text, tick: w.tick };
+    tell(w, 'say', 1, o.x, headOf(o), o.z, o.id);
+  }
 }
 
 // --- Wanting ---
@@ -428,10 +456,9 @@ function decide(w: World, p: Person): void {
     if (want.do !== 'fight') p.gun.phase = 'down';
   };
   const foe = nearestFoe(p);
-  // A lie nobody backs up wears off.
-  for (const [who, l] of mind.lies) if (w.tick - l.tick > 1200) {
-    if (sideOf(mind, who) === 'foe') contradict(w, p, who);
-    else mind.lies.delete(who);
+  if (mind.wants.do === 'meet') {
+    if (w.tick < mind.wants.until && !isDown(w, mind.wants.who) && !recall(mind, 'hurt', w.tick, 60)) return;
+    set({ do: 'post' });
   }
   if (rules === 'anger' && (about === NOBODY || isDown(w, about))) {
     // Anger finds somebody.
@@ -451,7 +478,7 @@ function decide(w: World, p: Person): void {
     if (mind.wants.do !== 'flee') {
       say(w, p, 'run');
       // Those without a gun have a voice.
-      if (!p.kind.gun && w.tick - p.called > 500) p.call = 24;
+      if (!mind.trained && w.tick - p.called > 500) p.call = 24;
     }
     set({ do: 'flee', who: scary?.who ?? NOBODY, x: last?.x ?? p.x, y: last?.y ?? p.y, z: last?.z ?? p.z });
     return;
@@ -479,13 +506,13 @@ function decide(w: World, p: Person): void {
     return;
   }
   if (foe && foe.sure > 0.6) {
-    if (p.kind.gun) set({ do: 'fight', who: foe.who });
+    if (mind.trained) set({ do: 'fight', who: foe.who });
     else {
       feel(mind, 'fear', 0.7, foe.who);
     }
     return;
   }
-  if (foe && p.kind.gun) {
+  if (foe && mind.trained) {
     // A vague idea is worth a look, and a second one is worth a walk.
     if (foe.sure > 0.5 || w.tick - foe.tick > 70) {
       if (mind.wants.do !== 'search') set({ do: 'search', x: foe.x, y: foe.y, z: foe.z, left: 1 });
@@ -530,13 +557,6 @@ function act(w: World, p: Person): void {
   }
   switch (want.do) {
     case 'post': {
-      // Somebody just became a friend: a wave, and a moment to look.
-      const l = mind.lies.get(PLAYER);
-      if (l && sideOf(mind, PLAYER) === 'friend' && w.tick - l.tick < GREET) {
-        stop(p);
-        faceTo(p, w.player.x, w.player.z, 6);
-        break;
-      }
       const stops = p.route.length > 0 ? p.route : [p.post];
       const to = stops[p.leg % stops.length];
       if (walk(w, p, to, p.kind.stroll, 0.5)) {
@@ -582,6 +602,14 @@ function act(w: World, p: Person): void {
       if (walk(w, p, want, p.kind.stroll * 0.7, 1.2)) low = 1;
       p.look *= 0.95;
       break;
+    case 'meet': {
+      const at = placeOf(w, want.who)!;
+      if (walk(w, p, at, p.kind.hurry * 0.72, 1.25)) {
+        faceTo(p, at.x, at.z, 7);
+        say(w, p, 'know');
+      }
+      break;
+    }
     case 'go':
       if (walk(w, p, want, p.kind.stroll, want.who === NOBODY ? 0.6 : 1.8)) {
         if (want.who === NOBODY) face(p, w.place.sea?.yaw ?? p.yaw, 2);
@@ -597,7 +625,7 @@ function act(w: World, p: Person): void {
   const before = Math.floor(p.strode / 1.6);
   const [ox, oz] = [p.x, p.z];
   avoid(w, p);
-  moveBody(w.space, fall(p), DT);
+  landed(w, p, moveBody(w.space, fall(p), DT));
   p.strode += length(p.x - ox, p.z - oz);
   if (Math.floor(p.strode / 1.6) !== before) tell(w, 'tread', length(p.vx, p.vz) > 3 ? 0.8 : 0.4, p.x, p.y, p.z, p.id);
 }
@@ -755,7 +783,12 @@ function fight(w: World, p: Person, who: number): number {
   if (!b) return 0;
   const angry = mind.feels.what === 'anger' && mind.feels.much >= STRONG;
   const toFoe = length(b.x - p.x, b.z - p.z);
-  if (!p.kind.gun) {
+  if (p.kind.ears) {
+    // A hand on your forehead, and it's quiet in there.
+    if (walk(w, p, b, p.kind.hurry, 1.2) && w.tick - p.called > 150 && hush(w, p, who)) p.called = w.tick;
+    return 0;
+  }
+  if (!p.kind.gun || !mind.trained) {
     // Bare hands: up close, and a shove.
     if (walk(w, p, b, p.kind.hurry, 1.1) && (w.tick + p.id * 7) % 50 === 0) shove(w, p, who);
     return 0;
@@ -870,10 +903,6 @@ export function blame(w: World, p: Person, by: number): void {
   if (by === p.id) return;
   const at = placeOf(w, by);
   if (!at) return;
-  const l = mind.lies.get(by);
-  // Pain proves one lie wrong, and another one right.
-  if (l && sideOf(mind, by) === 'friend') return contradict(w, p, by);
-  if (l) mind.lies.delete(by);
   if (sideOf(mind, by) === 'friend') {
     const times = mind.remembers.filter((m) => m.what === 'hurt' && m.who === by).length;
     if (times < 2 && ruling(mind) !== 'anger') {

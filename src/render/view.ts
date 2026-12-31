@@ -163,6 +163,7 @@ export class View {
     this.crowd.update(world, part, seconds);
     this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works);
+    this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.camera, passed, seconds);
     this.stands.update(world, this.camera, passed, seconds);

@@ -10,6 +10,29 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 
     Unproven until Alex plays: what nobody has felt yet
 
+## Round 6: what makes each kind of person a question?
+
+| Kind | The idea | What was dropped |
+|---|---|---|
+| Drone | It has no mind. A thread runs to whoever flies it, and it does what that person feels: fear sends it up and away, grief sets it down | A drone you hack, which is another game's power |
+| Listener | Deaf to steps, but every cast rings in their ears and they come for you. A crowd around you covers it, and calm in your hand does as well | A meter for how loud you are |
+| Chorus | Three bodies, one mind. What you do to one happens to all, and what one sees all shoot at | Three people with a long call for help |
+
+## Round 5: what does a mind do, and not only suffer?
+
+Fresh eyes found that Wire and Swap change a rule nobody sees. So: every power has to make somebody move in the second it lands.
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| Tied people meet | The moment two minds are tied, both drop everything and walk to each other | In, as the new Tie |
+| Knot as a puppet | Whoever is knotted to you walks as you walk. Stand still and they are their own again, with a gun | In, as the new Knot. The price is that you can't stop |
+| Trade | Two minds change bodies. The guard is now unarmed in a festival coat, and somebody frightened holds his gun | In, in place of Swap. The strangest of the round |
+| Forget | A mind loses all it knows about you. For five seconds you can't read minds either | In, as half of a fifth kit, Memory |
+| Echo | The street replays your last five seconds, blows included, and people believe it. Your hands are gone until it ends | In, as the other half. From Residue on the bench |
+| Loud | Plain force that every mind hears | Dropped. It is a shockwave with a price tag |
+| Crowd | Bystanders cover your casts | Not a power but a rule, for the Listener |
+| A word they must obey | Say Stop, and they stop | Dropped. It leaves nothing to find out |
+
 ## Round 4: which of the four kits is worth an hour?
 
 Each kit is two halves, one for each hand, and any two halves can be mixed. Somebody who had never seen the game played all of them, 14 runs. That finds what is unclear and what breaks. It can't prove that something is fun.

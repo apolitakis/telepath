@@ -3,10 +3,12 @@
  *
  *   take   pulls the strongest feeling out of a mind. What is left there is its opposite, and what you carry works on you
  *   throw  puts it into another mind, about whoever that mind is looking at. With nothing to throw, it tears out your own
- *   tie    ties two minds together. Whatever happens to one happens to both
- *   knot   ties a mind to you
+ *   tie    ties two minds together. They walk to each other, and from then on whatever happens to one happens to both
+ *   knot   ties a mind to you. While you walk, they walk
  *   place  drags where a mind thinks you are to somewhere else
- *   swap   turns friend and foe around in a mind: about whoever you drag it to, or about you
+ *   trade  puts two minds into each other's bodies
+ *   forget empties a mind of the last half minute, and yours can't read others for a while
+ *   echo   plays your last five seconds again, and people take that for you. Your hands are gone until it ends
  *   enter  goes behind somebody's eyes, while your body stands empty
  *   twitch makes somebody's hands do their one thing
  *
@@ -14,14 +16,14 @@
  */
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
-import { believe, NOBODY, OPPOSITE, PLAYER, remember, sideOf, STRONG, type Feeling } from './mind.ts';
-import { headOf, hit, HEAD, say, shoot, shove, type Person } from './people.ts';
+import { believe, copyMind, NOBODY, OPPOSITE, PLAYER, remember, ruling, sideOf, STRONG, type Feeling } from './mind.ts';
+import { headOf, hit, HEAD, landed, say, shoot, shove, type Person } from './people.ts';
 import { DT, PLAIN, type Gait } from './player.ts';
 import { moveBody } from './solid.ts';
 import { mindAhead } from './spike.ts';
 import { eyesOf, tell, tellHand, type World } from './world.ts';
 
-export type HalfId = 'take' | 'throw' | 'tie' | 'knot' | 'place' | 'swap' | 'enter' | 'twitch';
+export type HalfId = 'take' | 'throw' | 'tie' | 'knot' | 'place' | 'trade' | 'forget' | 'echo' | 'enter' | 'twitch';
 export type Side = 'left' | 'right';
 
 export interface Wire {
@@ -32,12 +34,20 @@ export interface Wire {
 /** A belief on its way: which mind, and where the eyes have dragged it. */
 export interface Draft {
   who: number;
-  half: 'place' | 'swap';
+  half: 'place' | 'trade';
   hand: Side;
   x: number; y: number; z: number;
-  /** Who is under the eyes, or the player. */
+  /** Whose body it would be, or NOBODY. */
   to: number;
   held: number;
+}
+/** One tick of where you were, and whom a Spike found then. */
+export interface Trace {
+  x: number; y: number; z: number;
+  yaw: number;
+  low: number;
+  fast: boolean;
+  spike?: number;
 }
 export interface Powers {
   left: HalfId | null;
@@ -53,6 +63,15 @@ export interface Powers {
   loose: number;
   draft: Draft | null;
   ride: { who: number; tick: number } | null;
+  /** The last five seconds, and the same walking by itself. */
+  trail: Trace[];
+  echo: { trail: Trace[]; t: number } | null;
+  /** Ticks in which you can't read minds, because you forgot along with somebody. */
+  blank: number;
+  /** Ticks in which a Listener has shut you up. */
+  hushed: number;
+  /** Where the eyes pointed a tick ago, for those who turn as you turn. */
+  turned: number;
   /** The last mind each hand reached, for the eyes to follow. */
   last: Record<Side, number>;
 }
@@ -63,13 +82,15 @@ export const TAUT = 22;
 /** What a tied mind gets of a wound, and what you get of one through a wire. */
 const SHARED = 0.7;
 const FELT = 0.3;
+/** Five seconds. */
+export const TRAIL = 300;
 /** Carried feelings are gone after about fifteen seconds. */
 const FADE = 1 / 900;
 
 export function newPowers(old?: Powers): Powers {
   return {
     left: old?.left ?? null, right: old?.right ?? null, rest: { left: 0, right: 0 }, rested: { left: 1, right: 1 }, want: { left: 0, right: 0 },
-    carry: null, wires: [], loose: -1, draft: null, ride: null, last: { left: -1, right: -1 },
+    carry: null, wires: [], loose: -1, draft: null, ride: null, trail: [], echo: null, blank: 0, hushed: 0, turned: 0, last: { left: -1, right: -1 },
   };
 }
 
@@ -101,6 +122,10 @@ export function together(w: World, who: number): number[] {
   for (let i = 0; i < all.length; i++) for (const { a, b } of w.powers.wires) {
     if (a === all[i] && !all.includes(b)) all.push(b);
     if (b === all[i] && !all.includes(a)) all.push(a);
+  }
+  // Those who share one mind are always together.
+  if (all.some((id) => id !== PLAYER && w.people[id - 1].kind.choir)) {
+    for (const p of w.people) if (p.kind.choir && !p.down && !all.includes(p.id)) all.push(p.id);
   }
   return all;
 }
@@ -152,8 +177,61 @@ export function aimed(w: World, input: InputFrame): Person | null {
   return mindAhead(w, { ...input, help: (input.help ?? 0.05) * (carried(w)?.help ?? 1) }, REACH, (p) => p.id !== w.powers.ride?.who);
 }
 
+/** Whether the hands are there to cast with. */
+export function idle(w: World): boolean {
+  return w.powers.hushed === 0 && !w.powers.echo;
+}
+
+/** How far each half rings in a Listener's ears, in meters. */
+const LOUD: Record<HalfId, number> = { take: 14, throw: 18, tie: 9, knot: 10, place: 11, trade: 22, forget: 20, echo: 7, enter: 14, twitch: 14 };
+
+/** A cast is heard by those who listen for it, unless a crowd hums around whoever cast it. */
+export function ring(w: World, far: number): void {
+  if (!w.people.some((p) => p.kind.ears && !p.down)) return;
+  const who = w.powers.ride?.who ?? PLAYER;
+  const at = who === PLAYER ? w.player : w.people[who - 1];
+  let loud = far * (carried(w)?.loud ?? 1);
+  const cover = w.people.filter((p) => p.id !== who && !p.down && !p.mind.trained && !p.kind.flies && ruling(p.mind) !== 'fear' && Math.abs(p.y - at.y) < 2 && length(p.x - at.x, p.z - at.z) < COVER);
+  for (const p of cover) tell(w, 'cover', 1, p.x, headOf(p), p.z, p.id);
+  if (cover.length > 0) loud *= 0.2;
+  for (const p of w.people) {
+    if (!p.kind.ears || p.down || p.id === who || length(p.x - at.x, p.z - at.z) > loud) continue;
+    tell(w, 'ring', 1, p.x, headOf(p), p.z, p.id);
+    p.mind.sides.set(who, 'foe');
+    believe(p.mind, who, at.x, at.y, at.z, 0.9, w.tick);
+    say(w, p, 'ring');
+  }
+}
+/** How close a crowd has to be. */
+export const COVER = 4.5;
+
+/** A Listener's hand on a forehead. Nothing gets out of that head for a while. */
+export function hush(w: World, p: Person, who: number): boolean {
+  const at = who === PLAYER ? w.player : w.people[who - 1];
+  if (length(at.x - p.x, at.z - p.z) > 1.7 || Math.abs(at.y - p.y) > 1.2) return false;
+  const s = w.powers;
+  tell(w, 'hush', 1, at.x, at.y + 1.5, at.z, who);
+  say(w, p, 'hush');
+  if (who !== PLAYER) {
+    if (s.ride?.who === who) leave(w, true);
+    hit(w, w.people[who - 1], { hurt: 0, daze: 70, dx: 0, dz: 0, by: NOBODY });
+  } else {
+    if (s.ride) leave(w, true);
+    s.hushed = 270;
+    s.carry = s.draft = s.echo = null;
+    s.wires = [];
+    s.loose = NOBODY;
+  }
+  // It's quiet now. That was all they wanted.
+  p.mind.where.delete(who);
+  p.mind.wants = { do: 'look', x: at.x, y: at.y, z: at.z, until: w.tick + 160 };
+  return true;
+}
+
 export function stepPowers(w: World, input: InputFrame): void {
   const s = w.powers;
+  if (s.blank > 0) s.blank--;
+  if (s.hushed > 0) s.hushed--;
   if (s.carry && (s.carry.much -= FADE) < 0.12) s.carry = null;
   for (const hand of ['left', 'right'] as const) {
     if (s.rest[hand] > 0) s.rest[hand]--;
@@ -162,11 +240,18 @@ export function stepPowers(w: World, input: InputFrame): void {
     const half = s[hand];
     if (!half || s.want[hand] === 0 || s.rest[hand] > 0 || s.draft) continue;
     s.want[hand] = 0;
-    DO[half](w, input, hand);
+    if (s.echo && half === 'echo') endEcho(w);
+    else if (!idle(w)) nothing(w, input, hand);
+    else {
+      DO[half](w, input, hand);
+      if (!w.happened.some((e) => e.what === 'fizzle')) ring(w, LOUD[half]);
+    }
   }
   if (s.draft) drag(w, input, s.draft);
   stepWires(w);
   stepRide(w, input);
+  stepKnots(w, input);
+  stepEcho(w);
 }
 
 const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
@@ -262,8 +347,41 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
   place(w, input, hand) {
     draft(w, input, hand, 'place');
   },
-  swap(w, input, hand) {
-    draft(w, input, hand, 'swap');
+  trade(w, input, hand) {
+    draft(w, input, hand, 'trade');
+  },
+  forget(w, input, hand) {
+    const p = aimed(w, input);
+    if (!p) return nothing(w, input, hand);
+    if (refuses(w, p, hand)) return;
+    w.powers.last[hand] = p.id;
+    tire(w, hand, 40);
+    for (const o of minds(w, p)) {
+      const { mind } = o;
+      mind.sees.clear();
+      mind.where.clear();
+      mind.sides.set(PLAYER, o.kind.player);
+      mind.feels = { ...mind.temper };
+      mind.wants = { do: 'post' };
+      mind.next = null;
+      mind.wary = 0;
+      mind.remembers = [];
+      remember(mind, 'blank', w.tick, PLAYER, o.x, o.y, o.z);
+      Object.assign(o, { way: null, cover: null, called: -9999, blind: 80 });
+      hit(w, o, { hurt: 0, daze: 40, dx: 0, dz: 0, by: NOBODY });
+      say(w, o, 'blank');
+      tell(w, 'forget', 1, o.x, headOf(o), o.z, o.id);
+    }
+    // You went through that half minute as well, and now it's gone.
+    w.powers.blank = 300;
+  },
+  echo(w, input, hand) {
+    const s = w.powers;
+    if (s.trail.length < 40 || s.ride) return nothing(w, input, hand);
+    s.echo = { trail: s.trail, t: 0 };
+    s.trail = [];
+    const [at] = s.echo.trail;
+    tell(w, 'echo', 1, at.x, at.y + 1.2, at.z, PLAYER);
   },
   enter(w, input, hand) {
     const s = w.powers;
@@ -319,7 +437,19 @@ function wire(w: World, a: number, b: number): void {
   s.wires.push({ a, b, tick: w.tick });
   const p = w.people[b - 1];
   tell(w, a === PLAYER ? 'knot' : 'tie', 1, p.x, headOf(p), p.z, b);
+  if (a === PLAYER) return;
+  // They feel the other one at the end of the line, and go to see who it is.
+  const all = together(w, a).filter((id) => id !== PLAYER);
+  for (const id of all) {
+    const o = w.people[id - 1];
+    o.mind.wants = { do: 'meet', who: id === a ? b : a, until: w.tick + MEET };
+    o.gun.phase = 'down';
+    o.call = 0;
+    o.way = null;
+  }
 }
+/** How long two people wonder about each other. */
+const MEET = 270;
 
 const end = (w: World, who: number): { x: number; y: number; z: number } => {
   if (who === PLAYER) return { x: w.player.x, y: w.player.y + 1.2, z: w.player.z };
@@ -359,7 +489,7 @@ function across(d: { x0: number; y0: number; z0: number; x1: number; y1: number;
 
 /** A wound goes down every wire. Called by whatever hurts somebody, with -1 for the player's own wounds. */
 export function share(w: World, who: number, how: { hurt: number; daze: number; dx: number; dz: number; by: number }): void {
-  if (w.powers.wires.length === 0 || w.sharing) return;
+  if (w.sharing || (w.powers.wires.length === 0 && !w.people[who - 1]?.kind.choir)) return;
   w.sharing = true;
   for (const id of together(w, who)) {
     if (id === who) continue;
@@ -382,7 +512,7 @@ function draft(w: World, input: InputFrame, hand: Side, half: Draft['half']): vo
   if (!p) return nothing(w, input, hand);
   if (refuses(w, p, hand)) return;
   w.powers.last[hand] = p.id;
-  w.powers.draft = { who: p.id, half, hand, x: p.x, y: p.y, z: p.z, to: PLAYER, held: 0 };
+  w.powers.draft = { who: p.id, half, hand, x: p.x, y: p.y, z: p.z, to: NOBODY, held: 0 };
   tell(w, 'draft', 1, p.x, headOf(p), p.z, p.id);
 }
 
@@ -407,8 +537,7 @@ function drag(w: World, input: InputFrame, d: Draft): void {
   }
   d.held++;
   Object.assign(d, ground(w, input));
-  const over = mindAhead(w, input, 30, (o) => o !== p);
-  d.to = d.half === 'swap' && over ? over.id : PLAYER;
+  if (d.half === 'trade') d.to = mindAhead(w, input, 30, (o) => o !== p && !o.shut)?.id ?? closest(w, p);
   if (w.player.held & BUTTON[d.hand] && d.held < 600) return;
   w.powers.draft = null;
   tire(w, d.hand, 30);
@@ -417,9 +546,49 @@ function drag(w: World, input: InputFrame, d: Draft): void {
     if (d.held < 12) Object.assign(d, behind(w, p));
     for (const o of minds(w, p)) lie(w, o, d);
     tell(w, 'lie', 1, d.x, d.y + 1.2, d.z, p.id);
-  } else {
-    for (const o of minds(w, p)) turnCoat(w, o, d.to);
-    tell(w, 'swap', 1, p.x, headOf(p), p.z, p.id);
+  } else if (d.to === NOBODY) nothing(w, input, d.hand);
+  else trade(w, p, w.people[d.to - 1]);
+}
+
+/** Whoever stands nearest, when the eyes rest on nobody else. */
+function closest(w: World, p: Person): number {
+  let best = NOBODY;
+  let least = 12;
+  for (const o of w.people) {
+    const far = length(o.x - p.x, o.z - p.z) + Math.abs(o.y - p.y) * 2;
+    if (o === p || o.down || o.shut || o.ridden || far > least) continue;
+    least = far;
+    best = o.id;
+  }
+  return best;
+}
+
+/** Two minds change bodies. Hands, guns and helmets stay with the body. Courage, training and enemies go with the mind. */
+function trade(w: World, a: Person, b: Person): void {
+  if (Math.max(a.mind.wary, b.mind.wary) > 0.8) {
+    const p = a.mind.wary > 0.8 ? a : b;
+    tell(w, 'refuse', 1, p.x, headOf(p), p.z, p.id);
+    return;
+  }
+  [a.mind, b.mind] = [b.mind, a.mind];
+  [a.post, b.post] = [b.post, a.post];
+  [a.route, b.route] = [b.route, a.route];
+  [a.leg, b.leg] = [b.leg, a.leg];
+  for (const [p, old] of [[a, b], [b, a]]) {
+    const { mind } = p;
+    // The one it knew stands where it used to stand.
+    mind.sides.set(old.id, sideOf(mind, p.id));
+    for (const m of [mind.sides, mind.sees, mind.where]) m.delete(p.id);
+    mind.sees.clear();
+    mind.where.delete(old.id);
+    if (mind.feels.about === p.id) mind.feels.about = old.id;
+    mind.wants = { do: 'post' };
+    mind.wary = Math.min(1, mind.wary + 0.45);
+    Object.assign(p, { way: null, cover: null, call: 0, wait: 0 });
+    hit(w, p, { hurt: 0, daze: 44, dx: 0, dz: 0, by: NOBODY });
+    tell(w, 'trade', 1, p.x, headOf(p), p.z, p.id);
+    if (p.kind.choir) for (const o of w.people) if (o !== p && o.kind.choir && !o.down) o.mind = copyMind(mind);
+    say(w, p, 'hands');
   }
 }
 
@@ -446,47 +615,51 @@ function lie(w: World, p: Person, at: { x: number; y: number; z: number }): void
   if (sideOf(mind, PLAYER) === 'foe') say(w, p, 'there');
 }
 
-/** Friend becomes foe, and foe becomes friend. It lasts until something contradicts it. */
-function turnCoat(w: World, p: Person, about: number): void {
-  const { mind } = p;
-  if (about === p.id) return;
-  if (mind.wary > 0.8) {
-    tell(w, 'refuse', 1, p.x, headOf(p), p.z, p.id);
-    return;
-  }
-  // Said twice, it holds longer.
-  const told = mind.lies.get(about);
-  const was = told?.was ?? sideOf(mind, about);
-  const now = was === 'foe' ? 'friend' : 'foe';
-  mind.lies.set(about, { was, tick: w.tick });
-  mind.sides.set(about, now);
-  mind.wants = { do: 'post' };
-  p.way = null;
-  p.gun.phase = 'down';
-  const at = about === PLAYER ? w.player : w.people[about - 1];
-  if (now === 'friend') {
-    say(w, p, 'friend');
-    if (mind.feels.about === about) mind.feels = { ...mind.temper, much: 0.3 };
-  } else {
-    believe(mind, about, at.x, at.y, at.z, 1, w.tick, false);
-    say(w, p, 'there');
-  }
+// --- Echo ---
+
+function endEcho(w: World): void {
+  const { echo } = w.powers;
+  if (!echo) return;
+  const at = echo.trail[Math.min(echo.t, echo.trail.length - 1)];
+  w.powers.echo = null;
+  tell(w, 'faded', 1, at.x, at.y + 1.2, at.z, PLAYER);
 }
 
-/** Something happened that a lie can't explain. The mind learns where it came from. */
-export function contradict(w: World, p: Person, about: number): void {
-  const { mind } = p;
-  const l = mind.lies.get(about);
-  if (!l) return;
-  mind.lies.delete(about);
-  mind.sides.set(about, l.was);
-  mind.wary = Math.min(1, mind.wary + 0.45);
-  remember(mind, 'lied', w.tick, about, p.x, p.y, p.z);
-  tell(w, 'doubt', 1, p.x, headOf(p), p.z, p.id);
-  say(w, p, 'what');
-  if (sideOf(mind, PLAYER) !== 'foe') return;
-  // Whoever lied to it left a door open. It looks back through.
-  believe(mind, PLAYER, w.player.x, w.player.y, w.player.z, 0.9, w.tick);
+/** The street remembers you and plays it once more. Whoever sees it, sees you there and not here. */
+function stepEcho(w: World): void {
+  const s = w.powers;
+  const p = w.player;
+  if (!s.echo) {
+    if (s.ride) return;
+    s.trail.push({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, low: p.low, fast: length(p.vx, p.vz) > 4.5 });
+    if (s.trail.length > TRAIL) s.trail.shift();
+    return;
+  }
+  const { trail, t } = s.echo;
+  if (t >= trail.length || p.gone) return endEcho(w);
+  s.echo.t++;
+  const at = trail[t];
+  for (const o of w.people) {
+    if (o.down || o.kind.flies || o.kind.ears || sideOf(o.mind, PLAYER) !== 'foe') continue;
+    const [dx, dz] = [at.x - o.x, at.z - o.z];
+    const away = length(dx, dz);
+    const near = at.fast && away < 9;
+    if (!near) {
+      if (away > o.kind.far || (away > 1 && (dx * -sin(o.yaw + o.look) + dz * -cos(o.yaw + o.look)) / away < 0.3)) continue;
+      if (!w.space.clear(o.x, headOf(o), o.z, at.x, at.y + 1.3, at.z)) continue;
+    }
+    if (!o.mind.where.get(PLAYER)?.lie) say(w, o, 'there');
+    believe(o.mind, PLAYER, at.x, at.y, at.z, 1, w.tick, true, at.low);
+    o.mind.sees.delete(PLAYER);
+    o.blind = Math.max(o.blind, 24);
+  }
+  // Its blows land once more, wherever that mind is now.
+  const o = at.spike === undefined ? null : w.people[at.spike - 1];
+  if (!o || o.down || o.shut) return;
+  hit(w, o, { hurt: 17, daze: 21, dx: 0, dz: 0, by: PLAYER });
+  tell(w, 'jab', 1, o.x, headOf(o), o.z, o.id);
+  o.mind.sides.set(PLAYER, 'foe');
+  believe(o.mind, PLAYER, at.x, at.y, at.z, 1, w.tick, true, at.low);
 }
 
 // --- Riding ---
@@ -540,12 +713,41 @@ function stepRide(w: World, input: InputFrame): void {
   }
 }
 
+/** Whoever is knotted to you walks as you walk and turns as you turn. Stand still, and they are their own again. */
+function stepKnots(w: World, input: InputFrame): void {
+  const s = w.powers;
+  const { player } = w;
+  const turned = input.yaw - s.turned;
+  s.turned = input.yaw;
+  if (s.ride || !s.wires.some((o) => o.a === PLAYER)) return;
+  const fast = length(player.vx, player.vz);
+  const jumps = w.happened.some((e) => e.what === 'jump' || e.what === 'climb');
+  if (fast < 0.7 && !jumps) return;
+  const much = Math.min(1, 6 / Math.max(0.1, fast));
+  for (const id of together(w, PLAYER)) {
+    if (id === PLAYER) continue;
+    const p = w.people[id - 1];
+    if (p.down || p.daze > 0) continue;
+    p.yaw += turned;
+    p.look *= 0.9;
+    p.vx += (player.vx * much - p.vx) * 0.25;
+    p.vz += (player.vz * much - p.vz) * 0.25;
+    p.low += (player.low - p.low) * 0.15;
+    if (jumps && p.grounded) p.vy = 6;
+    p.gun.phase = 'down';
+    p.call = 0;
+    p.way = null;
+    // It takes them a moment to find their own feet.
+    p.led = 12;
+  }
+}
+
 /** A body that somebody else moves: legs, gravity and doors. */
 export function carryBody(w: World, p: Person): void {
   const before = Math.floor(p.strode / 1.6);
   const [x, z] = [p.x, p.z];
   p.vy -= 19 * DT;
-  moveBody(w.space, p, DT);
+  landed(w, p, moveBody(w.space, p, DT));
   p.strode += length(p.x - x, p.z - z);
   if (Math.floor(p.strode / 1.6) !== before) tell(w, 'tread', 0.5, p.x, p.y, p.z, p.id);
 }

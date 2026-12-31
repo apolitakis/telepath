@@ -1,6 +1,7 @@
 import { Color, Group, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
 import { FEELING, PLAIN_THOUGHT } from '../content/feelings.ts';
 import { PLAYER, sideOf, STRONG, type Feeling } from '../sim/mind.ts';
+import { CONE } from '../sim/drone.ts';
 import type { Person } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { sculptParts } from './clay.ts';
@@ -103,8 +104,19 @@ export class Thoughts {
     for (const l of all) l.begin(camera);
     this.shards.begin();
     this.shardsThrough.begin();
+    // Whoever forgot along with somebody reads nothing for a while.
+    const blank = w.powers.blank > 0;
     for (const p of w.people) {
       const head = crowd.headOf(p);
+      if (p.kind.flies) {
+        this.eye(w, p, head, crowd, seconds, listening, blank);
+        continue;
+      }
+      if (blank) {
+        for (const g of this.ghosts.values()) g.mesh.visible = false;
+        continue;
+      }
+      if (p.kind.choir && !p.down) this.shared(w, p, head, crowd, seconds, listening);
       this.attention(w, p, head, camera, dt, seconds, listening);
       if (p.down) continue;
       this.aura(p, head, seconds, listening);
@@ -169,6 +181,42 @@ export class Thoughts {
       const [fx, fy, fz] = [from.x, from.y, from.z];
       const lines = listening > 0.4 ? this.linesThrough : this.lines;
       lines.add((t, out) => out.set(fx + (bx - fx) * t, fy + (by - fy) * t, fz + (bz - fz) * t), color, () => 0.02, (t) => ghost.show * (0.7 + 0.4 * Math.sin(t * Math.PI)), 1.1, 0.7, -seconds * 2.2);
+    }
+  }
+
+  /** The round piece of street a drone sees, and the thread to whoever flies it. */
+  private eye(w: World, p: Person, head: Vector3, crowd: Crowd, seconds: number, listening: number, blank: boolean): void {
+    const pilot = w.people[p.pilot - 1];
+    if (p.down || !pilot || pilot.down) return;
+    const { what, much } = pilot.mind.feels;
+    const strong = much >= STRONG;
+    const color = strong ? colors[what] : plain;
+    if (!blank) {
+      const [fx, fy, fz] = [head.x, head.y, head.z];
+      const to = crowd.headOf(pilot);
+      const [tx, ty, tz] = [to.x, to.y, to.z];
+      const lines = listening > 0.4 ? this.linesThrough : this.lines;
+      lines.add((t, out) => out.set(fx + (tx - fx) * t, fy + (ty - fy) * t - Math.sin(t * Math.PI) * 0.5, fz + (tz - fz) * t), color, () => 0.014 + 0.012 * listening, () => 0.75 + 0.5 * listening, 1.1, 0.6, seconds * 4);
+    }
+    if (strong && (what === 'calm' || what === 'fear' || what === 'grief')) return;
+    const down = w.space.ray(p.x, p.y - 0.1, p.z, 0, -1, 0, 12);
+    if (!down) return;
+    const sees = p.mind.sees.get(PLAYER) ?? 0;
+    const [gx, gy, gz] = [p.x, p.y - 0.1 - down.t + 0.05, p.z];
+    const r = CONE * (0.97 + 0.03 * Math.sin(seconds * 3));
+    // It closes in on you as it makes up its mind.
+    for (const k of sees > 0.02 ? [1, 1 - sees * 0.85] : [1]) for (const half of [0, 1, 2]) this.lines.add((t, out) => out.set(gx + Math.cos((t + half) * Math.PI * 2 / 3) * r * k, gy, gz + Math.sin((t + half) * Math.PI * 2 / 3) * r * k), color, () => 0.03 + 0.02 * sees, () => 0.8 + 0.6 * sees, 1.2);
+  }
+
+  /** Those who share a mind are strung together. */
+  private shared(w: World, p: Person, head: Vector3, crowd: Crowd, seconds: number, listening: number): void {
+    const color = p.mind.feels.much >= STRONG ? colors[p.mind.feels.what] : plain;
+    const lines = listening > 0.4 ? this.linesThrough : this.lines;
+    for (const o of w.people) {
+      if (o.id <= p.id || !o.kind.choir || o.down) continue;
+      const q = crowd.headOf(o);
+      const [fx, fy, fz, tx, ty, tz] = [head.x, head.y + 0.2, head.z, q.x, q.y + 0.2, q.z];
+      for (const s of [-1, 0, 1]) lines.add((t, out) => out.set(fx + (tx - fx) * t, fy + (ty - fy) * t + Math.sin(t * Math.PI) * (0.35 + s * 0.09 * Math.sin(seconds * 1.7 + s)), fz + (tz - fz) * t), color, () => 0.012, () => 0.8, 1.1, 0.5, seconds * 3 * (s || 1));
     }
   }
 

@@ -2,7 +2,7 @@ import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, sin } from './math.ts';
 import { believe, PLAYER, sideOf } from './mind.ts';
 import { blame, focused, headOf, hit, known, type Person } from './people.ts';
-import { carried, contradict } from './powers.ts';
+import { carried, ring } from './powers.ts';
 import { eyesOf, tell, type World } from './world.ts';
 
 /** The free attack: a jab at a mind that hurts a little and shatters what it was concentrating on. */
@@ -92,6 +92,7 @@ function cast(w: World, input: InputFrame): void {
   }
   s.last = s.to;
   tell(w, 'cast', 1, ex, ey, ez, PLAYER);
+  ring(w, 17);
 }
 
 function land(w: World): void {
@@ -119,9 +120,10 @@ function land(w: World): void {
   const l = Math.max(0.1, length(dx, dz));
   hit(w, p, { hurt: (deep ? DEEP : HURT) * (carried(w)?.spike ?? 1), daze: deep ? 62 : 21, dx: dx / l, dz: dz / l, by: host?.id ?? PLAYER });
   tell(w, deep ? 'crack' : 'jab', focus ? 1.3 : 1, s.x, s.y, s.z, p.id);
+  const step = w.powers.trail.at(-1);
+  if (step && !host) step.spike = p.id;
   if (p.down) return;
   if (host) return blame(w, p, host.id);
-  if (p.mind.lies.has(PLAYER)) contradict(w, p, PLAYER);
   if ((p.mind.sees.get(PLAYER) ?? 0) >= 1 && sideOf(p.mind, PLAYER) === 'foe') return;
   // It feels which way the needle came from, not who held it.
   p.mind.sides.set(PLAYER, 'foe');

@@ -25,6 +25,8 @@ interface Flight {
   life: number;
   much: number;
   land?: () => void;
+  /** How high it arcs, as a part of the way. */
+  high?: number;
 }
 /** What a hand does for a moment, before it goes back to what the body does. */
 interface Move {
@@ -78,13 +80,15 @@ export class Works {
   private readonly flights: Flight[] = [];
   private readonly moves: Record<Side, Move | null> = { left: null, right: null };
   private readonly ghost = new Ghost();
+  /** Your last five seconds. */
+  private readonly echo = new Ghost();
   /** Light that runs down the wires after something went through them. */
   private surge = 0;
   private grown = 0;
 
   constructor() {
-    this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh);
-    this.ghost.mesh.visible = false;
+    this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh);
+    this.ghost.mesh.visible = this.echo.mesh.visible = false;
   }
 
   reset(): void {
@@ -108,6 +112,7 @@ export class Works {
     const s = w.powers;
     const m = this.moves[side];
     if (m) return m;
+    if (s.hushed > 0) return { pose: POSES.numb, stiff: 40, damp: 0.9, left: 0 };
     if (s.draft?.hand === side) return { pose: s.draft.half === 'place' ? POSES.drag : POSES.turn, stiff: 260, damp: 0.7, left: 0 };
     if (side === 'right' && s.ride && w.people[s.ride.who - 1].kind.gun) return { pose: POSES.grip, stiff: 220, damp: 0.8, left: 0 };
     if (side === 'left' && s.carry) return { pose: POSES.carry, stiff: 150, damp: 0.7, left: 0 };
@@ -124,7 +129,7 @@ export class Works {
       for (let i = 0; i < n; i++) casts.bit(from, b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize().multiplyScalar(chance(0.4, 1) * speed), long, 0.009, i % 4 === 0 ? plain : color, 1.8, chance(0.4, 1) * life, 4.5);
     };
     for (const e of events) {
-      const hand: Side = e.what === 'take' || e.what === 'enter' || e.what === 'lie' ? 'left' : 'right';
+      const hand: Side = e.what === 'take' || e.what === 'enter' || e.what === 'lie' || e.what === 'forget' ? 'left' : 'right';
       const color = e.feeling ? feelingColor(e.feeling) : plain;
       if (e.what === 'shot' && s.ride?.who === e.who) hands.kick = 1;
       if (e.what === 'shot' && w.people[e.who - 1].twitch > 0) {
@@ -175,11 +180,60 @@ export class Works {
         const h = hands[s.draft?.hand ?? 'left'];
         h.push(0, 0.5, -3.4);
         spray(head(e.who)(), plain, 14, 1.5);
-      } else if (e.what === 'lie' || e.what === 'swap') {
-        this.move(e.what === 'lie' ? 'left' : 'right', [e.what === 'lie' ? POSES.plant : POSES.flip, 0.22, 900, 0.5], [POSES.ready, 0.15, 160, 0.7]);
+      } else if (e.what === 'lie') {
+        this.move('left', [POSES.plant, 0.22, 900, 0.5], [POSES.ready, 0.15, 160, 0.7]);
         hands[hand].flick(8);
-        spray(e.what === 'lie' ? a.set(e.x, e.y, e.z) : head(e.who)(), plain, 30, 2.6, 0.06, 0.5);
+        spray(a.set(e.x, e.y, e.z), plain, 30, 2.6, 0.06, 0.5);
         casts.light(head(e.who)(), plain, 1.4, 4, 0.3);
+      } else if (e.what === 'trade') {
+        this.move('right', [POSES.flip, 0.26, 900, 0.5], [POSES.ready, 0.15, 160, 0.7]);
+        hands.right.flick(8);
+        // Two minds pass each other in the air.
+        const other = events.find((o) => o.what === 'trade' && o !== e)!;
+        const f = w.people[e.who - 1].mind.feels;
+        this.flights.push({ from: head(other.who), to: head(e.who), color: feelingColor(f.what), feeling: f.what, age: 0, life: 0.42, much: 2, high: e.who < other.who ? 0.34 : 0.1, land: () => {
+          spray(head(e.who)(), feelingColor(f.what), 40, 3.6, 0.08, 0.6);
+          casts.light(head(e.who)().clone(), feelingColor(f.what), 2.2, 5, 0.4);
+        } });
+        spray(head(e.who)(), plain, 16, 2);
+      } else if (e.what === 'forget') {
+        this.move('left', [POSES.wipe, 0.14, 1100, 0.7], [POSES.grab, 0.16, 420, 0.6]);
+        hands.left.push(1.4, 0.2, -3, 0);
+        // It crumbles, from the inside.
+        const at = head(e.who)().clone();
+        for (let i = 0; i < 70; i++) {
+          const [t, y] = [chance(0, 6.283), chance(-0.25, 0.4)];
+          casts.bit(a.copy(at).add(b.set(Math.cos(t) * 0.3, y, Math.sin(t) * 0.3)), b.set(Math.cos(t) * 0.5, chance(-0.2, 0.5), Math.sin(t) * 0.5), 0.035, 0.013, plain, 1.7, chance(0.5, 1.3), 1.2, 1.9);
+        }
+        casts.light(at, plain, 1.8, 5, 0.5);
+        casts.flash = 0.16;
+      } else if (e.what === 'echo') {
+        for (const side of ['left', 'right'] as const) for (let f = 0; f < 5; f++) spray(hands[side].tip(f).clone(), plain, 9, 0.8, 0.02, 0.6);
+        spray(a.set(e.x, e.y, e.z), plain, 40, 2.4, 0.07, 0.7);
+      } else if (e.what === 'faded') {
+        spray(a.set(e.x, e.y, e.z), plain, 50, 1.8, 0.05, 0.9);
+        for (const h of [hands.left, hands.right]) h.push(0, 0.9, -1.4, 2);
+      } else if (e.what === 'ring') {
+        // Your cast in their horns: rings that run together there.
+        const at = head(e.who)().clone();
+        const from = head(PLAYER)().clone();
+        this.flights.push({ from: () => from, to: head(e.who), color: plain, feeling: null, age: 0, life: 0.26, much: 1.1, land: () => {
+          for (const size of [2.4, 3.6]) for (let i = 0; i < 26; i++) {
+            const t = (i / 26) * Math.PI * 2;
+            casts.bit(at, b.set(Math.cos(t), Math.sin(t) * 0.25, Math.sin(t)).multiplyScalar(size), 0.09, 0.011, plain, 1.8, 0.35, 3);
+          }
+        } });
+      } else if (e.what === 'cover') {
+        const at = head(e.who)().clone();
+        for (let i = 0; i < 18; i++) {
+          const t = (i / 18) * Math.PI * 2;
+          casts.bit(at, b.set(Math.cos(t), 0.1, Math.sin(t)).multiplyScalar(1.3), 0.05, 0.01, feelingColor('calm'), 1.4, 0.45, 2.5);
+        }
+      } else if (e.what === 'hush') {
+        if (e.who === PLAYER) {
+          casts.flash = 0.3;
+          for (const h of [hands.left, hands.right]) h.push(0, -1.2, 3, 3);
+        }
       } else if (e.what === 'enter') {
         this.move('left', [POSES.reach, 0.16, 900, 0.8], [POSES.ready, 0.2, 200, 0.7]);
         casts.flash = 0.22;
@@ -266,7 +320,7 @@ export class Works {
       }
       const [p, q] = [f.from().clone(), f.to().clone()];
       const k = f.age / f.life;
-      const lift = p.distanceTo(q) * 0.09;
+      const lift = p.distanceTo(q) * (f.high ?? 0.09);
       const at = (t: number, out: Vector3): void => {
         out.lerpVectors(p, q, t);
         out.y += Math.sin(t * Math.PI) * lift;
@@ -317,7 +371,7 @@ export class Works {
     mesh.visible = draft?.half === 'place';
     if (draft) {
       const from = crowd.headOf(w.people[draft.who - 1]);
-      const to = draft.half === 'place' ? a.set(draft.x, draft.y + 1.3, draft.z).clone() : draft.to === PLAYER ? hands.right.palm(new Vector3()) : crowd.headOf(w.people[draft.to - 1]).clone();
+      const to = draft.half === 'place' ? a.set(draft.x, draft.y + 1.3, draft.z).clone() : draft.to < 0 ? hands.right.palm(new Vector3()) : crowd.headOf(w.people[draft.to - 1]).clone();
       const [p, q] = [from.clone(), to];
       lines.add((t, out) => out.lerpVectors(p, q, t).setY(p.y + (q.y - p.y) * t + Math.sin(t * Math.PI) * 0.3), plain, () => 0.018, () => 1.3, 1.1, 0.8, -seconds * 5);
       const tip = hands[draft.hand].tip(1).clone();
@@ -329,10 +383,27 @@ export class Works {
         u.time.value = seconds;
         mesh.position.set(draft.x, draft.y, draft.z);
         mesh.rotation.y = Math.atan2(p.x - draft.x, p.z - draft.z) + Math.PI;
-      } else if (draft.to !== PLAYER) {
+      } else if (draft.to > 0) {
         const [x, y, z] = [q.x, q.y, q.z];
         lines.add((t, out) => out.set(x + Math.cos(t * Math.PI * 2) * 0.32, y, z + Math.sin(t * Math.PI * 2) * 0.32), plain, () => 0.016, () => 1.5, 1);
       }
+    }
+
+    // The street plays you once more. What is left of the way shows on the ground.
+    const { echo } = s;
+    this.echo.mesh.visible = echo !== null;
+    if (echo) {
+      const at = echo.trail[Math.min(echo.t, echo.trail.length - 1)];
+      const left = echo.trail.length - echo.t;
+      const u = this.echo.mesh.material.uniforms;
+      u.much.value = Math.min(1, echo.t / 12, left / 16);
+      u.time.value = seconds;
+      this.echo.mesh.position.set(at.x, at.y, at.z);
+      this.echo.mesh.rotation.y = at.yaw;
+      lines.add((t, out) => {
+        const o = echo.trail[Math.min(echo.trail.length - 1, echo.t + Math.floor(t * (left - 1)))];
+        out.set(o.x, o.y + 0.06, o.z);
+      }, plain, () => 0.02, (t) => 0.9 - 0.6 * t, 1.2, 0.8, -seconds * 5);
     }
 
     // What the office hides: somebody's memory in a bottle of nothing.

@@ -21,6 +21,36 @@ export const SITUATIONS: readonly Situation[] = [
     ],
   },
   {
+    id: 'above', name: 'Eyes above', people: [
+      { kind: 'guard', at: [-8.6, 0, 1.4], yaw: -100, temper: { what: 'fear', much: 0.45 } },
+      { kind: 'drone', at: [0, 3.6, 4], pilot: 1, route: [[0, 3.6, 4], [-5, 3.6, 9], [5, 3.6, 9], [6, 3.6, -1]] },
+      { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'longing', much: 0.4 } },
+      { kind: 'drone', at: [8, 3.6, 10], pilot: 3, route: [[8, 3.6, 10], [2, 3.6, -2], [-6, 3.6, 0]] },
+      { kind: 'guard', at: [-0.4, 0, -4.4], yaw: 180 },
+      { kind: 'bystander', at: [7.4, 0, 9.4], yaw: -90, temper: { what: 'grief', much: 0.5 } },
+    ],
+  },
+  {
+    id: 'quiet', name: 'Quiet, please', people: [
+      { kind: 'listener', at: [-7, 0, 3], yaw: -90, route: [[-7, 0, 3], [5.6, 0, -2]] },
+      { kind: 'listener', at: [8, 0, 6], yaw: 90, route: [[8, 0, 6], [-4, 0, 11]] },
+      { kind: 'guard', at: [1.4, 0, -5], yaw: 180 },
+      { kind: 'guard', at: [11.9, 0, 0], yaw: 90, temper: { what: 'grief', much: 0.4 } },
+      { kind: 'bystander', at: [-1.6, 0, 5.4], yaw: 150 },
+      { kind: 'bystander', at: [-2.9, 0, 4.6], yaw: 220, temper: { what: 'calm', much: 0.5 } },
+      { kind: 'bystander', at: [6.4, 0, 12.6], yaw: 40, temper: { what: 'fear', much: 0.45 } },
+    ],
+  },
+  {
+    id: 'chorus', name: 'Three as one', people: [
+      { kind: 'chorus', at: [-0.4, 0, -4.4], yaw: 180 },
+      { kind: 'chorus', at: [-9, 0, 1], yaw: 200, route: [[-9, 0, 1], [-6.6, 0, -2.4]] },
+      { kind: 'chorus', at: [10, 0, 2], yaw: 120, route: [[10, 0, 2], [6, 0, -2]] },
+      { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'anger', much: 0.45 } },
+      { kind: 'bystander', at: [-5.6, 0, 8], yaw: 90, temper: { what: 'fear', much: 0.45 } },
+    ],
+  },
+  {
     id: 'break-in', name: 'Break-in', prize: true, people: [
       { kind: 'guard', at: [2.6, 0, -6.4], yaw: 180 },
       { kind: 'guard', at: [2, 0, -11.5], yaw: 180, temper: { what: 'longing', much: 0.45 } },
@@ -41,4 +71,4 @@ export const SITUATIONS: readonly Situation[] = [
   { id: 'empty', name: 'Nobody', people: [] },
 ];
 /** How many of them the post offers. */
-export const OFFERED = 4;
+export const OFFERED = 7;

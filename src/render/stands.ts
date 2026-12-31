@@ -96,6 +96,13 @@ export class Stands {
         const hop = Math.floor(seconds * 0.9) % 3;
         const x = mid.x + [-0.12, 0.02, 0.13][hop];
         for (const [y, long, thick] of [[0.0, 0.05, 0.022], [0.075, 0.022, 0.018]]) this.shards.add(new Vector3(x, mid.y + y, mid.z), UP, long, thick, PLAIN, 1.6);
+      } else if (kit.id === 'memory') {
+        // A walk, and the same walk fading behind it.
+        for (let n = 0; n < 5; n++) {
+          const t = (seconds * 0.45 - n * 0.07 + 10) % 1;
+          const x = mid.x + (t - 0.5) * 0.3;
+          for (const [y, long, thick] of [[0.0, 0.05, 0.022], [0.075, 0.022, 0.018]]) this.shards.add(new Vector3(x, mid.y + y + Math.abs(Math.sin(t * 12)) * 0.01, mid.z), UP, long * (1 - n * 0.1), thick * (1 - n * 0.16), PLAIN, (1.6 - n * 0.32) * Math.sin(t * Math.PI));
+        }
       } else for (const r of [0.1, 0.055, 0.02]) {
         // An eye that looks around.
         const look = r < 0.09 ? Math.sin(seconds * 1.6) * 0.03 : 0;
@@ -115,5 +122,5 @@ export class Stands {
 const UP = new Vector3(0, 1, 0);
 const PLAIN = new Color(0xfff3c8);
 const SHOW = {
-  take: POSES.pull, throw: POSES.fling, tie: POSES.pinch, knot: POSES.wrist, place: POSES.plant, swap: POSES.flip, enter: POSES.reach, twitch: POSES.claw,
+  take: POSES.pull, throw: POSES.fling, tie: POSES.pinch, knot: POSES.wrist, place: POSES.plant, trade: POSES.flip, forget: POSES.wipe, echo: POSES.snap, enter: POSES.reach, twitch: POSES.claw,
 } as const satisfies Record<keyof typeof HALVES, unknown>;

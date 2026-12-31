@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK, DOORS, KINDS, KITS, POST, PRIZE, SITUATIONS, STANDS, START } from '../src/content/index.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
-import { believe, feel, PLAYER, ruling, sideOf } from '../src/sim/mind.ts';
+import { believe, feel, PLAYER, ruling } from '../src/sim/mind.ts';
 import { headOf, hit, type Cast, type Person } from '../src/sim/people.ts';
 import { REACH, together, type HalfId } from '../src/sim/powers.ts';
 import { Rng } from '../src/sim/rng.ts';
@@ -121,25 +121,111 @@ describe('lies', () => {
     expect(did('doubt')).toBe(1);
     expect(g.mind.wary).toBeGreaterThan(0.2);
   });
-  it('makes you a friend until you hurt him', () => {
-    const { w, cast, did } = scene([guard(0, -6, 180)], { x: 0, z: 3 }, null, 'swap');
-    const [g] = w.people;
-    cast('right', g, 240);
-    expect(sideOf(g.mind, PLAYER)).toBe('friend');
+});
+
+describe('trading', () => {
+  it('leaves the gun behind and takes the training along', () => {
+    const { w, cast, run, did } = scene([guard(0, -4, 180), { kind: 'bystander', at: [2, 0, -5], yaw: 180 }], { x: 0, z: 3 }, null, 'trade');
+    const [g, b] = w.people;
+    run(90);
+    const [was, other] = [g.mind, b.mind];
+    cast('right', g, 200);
+    expect([g.mind, b.mind]).toEqual([other, was]);
+    expect(b.mind).toBe(was);
     expect(did('shot')).toBe(0);
-    cast('spike', g);
-    expect(sideOf(g.mind, PLAYER)).toBe('foe');
-    expect(did('doubt')).toBe(1);
+    expect(b.mind.wants.do).toBe('fight');
   });
-  it('turns a friend into a foe by dragging', () => {
-    const { w, run, look, did } = scene([guard(-3, -5, -90), guard(3, -5, 90)], { x: 0, z: 3 }, null, 'swap');
+  it('puts a stranger into all three of a chorus', () => {
+    const { w, cast } = scene([{ kind: 'chorus', at: [0, 0, -4] }, { kind: 'chorus', at: [-4, 0, -6] }, { kind: 'bystander', at: [1.4, 0, -4.4] }], { x: 0, z: 3 }, null, 'trade');
+    cast('right', w.people[0], 5);
+    expect(w.people.map((p) => p.mind.trained)).toEqual([false, false, true]);
+  });
+});
+
+describe('memory', () => {
+  it('forgets you, and you forget how to read', () => {
+    const { w, cast, run } = scene([guard(0, -6, 180)], { x: 0, z: 3 }, 'forget');
+    const [g] = w.people;
+    run(110);
+    expect(g.mind.where.has(PLAYER)).toBe(true);
+    cast('left', g, 4);
+    expect(g.mind.where.has(PLAYER)).toBe(false);
+    expect(w.powers.blank).toBeGreaterThan(250);
+  });
+  it('plays your walk and your Spikes again', () => {
+    const { w, cast, run, did } = scene([guard(0, -6, 180)], { x: 0, z: 3 }, null, 'echo');
+    const [g] = w.people;
+    cast('spike', g, 60);
+    const { health } = g;
+    Object.assign(w.player, { x: 8, z: 12 });
+    run(2, { buttons: BUTTON.right });
+    expect(w.powers.echo).not.toBeNull();
+    run(20);
+    expect(g.mind.where.get(PLAYER)?.lie).toBe(true);
+    run(80);
+    expect(g.health).toBeLessThan(health);
+    expect(w.powers.echo).toBeNull();
+    expect(did('faded')).toBe(1);
+  });
+});
+
+describe('the wire moves people', () => {
+  it('brings two together', () => {
+    const { w, cast, run } = scene([guard(-4, -3), guard(4, -3)], { x: 0, z: 5 }, 'tie');
     const [a, b] = w.people;
-    run(3, { ...look(a), buttons: BUTTON.right });
-    run(20, { ...look(b), buttons: BUTTON.right });
-    run(1, look(b));
-    expect(sideOf(a.mind, 2)).toBe('foe');
-    run(300, { yaw: Math.PI });
-    expect(did('shot')).toBeGreaterThan(0);
+    cast('left', a);
+    cast('left', b);
+    run(150);
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(2.2);
+  });
+  it('walks them as you walk, and off a roof', () => {
+    const { w, cast, run } = scene([guard(0, -3, 180)], { x: 0, z: 3 }, null, 'knot');
+    const [g] = w.people;
+    cast('right', g, 4);
+    const x = g.x;
+    run(40, { yaw: 0, moveX: 127 });
+    expect(g.x - x).toBeGreaterThan(1);
+    Object.assign(g, { y: 5, grounded: false, vy: 0 });
+    run(60);
+    expect(g.health).toBeLessThan(60);
+  });
+});
+
+describe('those who are different', () => {
+  const near: Cast = { kind: 'bystander', at: [1.5, 0, 3.5] };
+  it('a listener comes for a cast, and a crowd covers it', () => {
+    for (const crowd of [false, true]) {
+      const { w, cast, run, did } = scene([{ kind: 'listener', at: [0, 0, -3] }, guard(6, 1, 90), ...(crowd ? [near] : [])], { x: 0, z: 3 }, 'take');
+      w.people[1].mind.sides.set(PLAYER, 'none');
+      cast('left', w.people[1], 5);
+      expect(did('ring')).toBe(crowd ? 0 : 1);
+      run(260);
+      expect(did('hush') > 0).toBe(!crowd);
+      if (!crowd) expect(w.powers.carry).toBeNull();
+    }
+  });
+  it('a chorus feels, sees and suffers together', () => {
+    const three: Cast[] = [[0, -4], [-7, -5], [7, -2]].map(([x, z], i) => ({ kind: 'chorus', at: [x, 0, z], yaw: i === 0 ? 180 : 0 }));
+    const { w, run, cast } = scene(three, { x: 0, z: 3 }, null, 'throw');
+    run(100);
+    expect(w.people.every((p) => p.mind.where.has(PLAYER))).toBe(true);
+    cast('spike', w.people[0], 5);
+    expect(w.people.every((p) => p.health < 100)).toBe(true);
+    w.powers.carry = { what: 'grief', much: 1 };
+    cast('right', w.people[0], 5);
+    expect(w.people.map((p) => ruling(p.mind))).toEqual(['grief', 'grief', 'grief']);
+  });
+  it('a drone tells its pilot, flees from their fear and falls with them', () => {
+    const { w, run } = scene([guard(-9, -4, 90), { kind: 'drone', at: [1, 3.6, 4], pilot: 1 }], { x: 0, z: 3 });
+    const [pilot, drone] = w.people;
+    run(100);
+    expect(pilot.mind.where.has(PLAYER)).toBe(true);
+    feel(pilot.mind, 'fear', 1);
+    run(120);
+    expect(drone.y).toBeGreaterThan(7);
+    hit(w, pilot, { hurt: 200, daze: 0, dx: 0, dz: 1, by: -1 });
+    run(200);
+    expect(drone.down).toBe(true);
   });
 });
 
@@ -215,7 +301,7 @@ describe('stands', () => {
 describe('every situation', () => {
   // A bot that mashes everything, looking for numbers that break and states that can't be.
   it.each(SITUATIONS.filter((s) => s.people.length > 0).map((s) => s.id))('survives a mad player: %s', (id) => {
-    const halves: [HalfId, HalfId][] = [['take', 'throw'], ['tie', 'knot'], ['place', 'swap'], ['enter', 'twitch'], ['take', 'knot'], ['enter', 'swap']];
+    const halves: [HalfId, HalfId][] = [['take', 'throw'], ['tie', 'knot'], ['place', 'trade'], ['enter', 'twitch'], ['forget', 'echo'], ['enter', 'trade'], ['take', 'echo']];
     halves.forEach(([left, right], n) => {
       const rng = new Rng(`mad ${id} ${n}`, 'world');
       const w: World = createWorld(place, `mad ${n}`, SITUATIONS.find((s) => s.id === id)!, KINDS, spare);

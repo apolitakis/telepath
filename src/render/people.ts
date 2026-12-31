@@ -1,11 +1,12 @@
 import { Bone, Color, Group, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { FEELING } from '../content/feelings.ts';
 import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
-import { GREET, headOf, newPerson, type Person } from '../sim/people.ts';
+import { headOf, newPerson, type Person } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial } from './body.ts';
 import { sculpt, sculptParts } from './clay.ts';
+import { Drone } from './drone.ts';
 import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 
 type Triple = readonly [number, number, number];
@@ -48,12 +49,23 @@ const STANCES = {
   grief: { ...STAND, handR: [0.22, 0.76, -0.16], handL: [-0.1, 1.5, -0.14], lean: 0.34, nod: 0.62, hunch: 0.2, sink: 0.05, gunDown: 1.45, gunSide: 0 },
   longing: { ...STAND, handR: [0.26, 0.88, -0.06], handL: [-0.12, 1.24, -0.4], lean: 0.05, nod: -0.14, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
   greet: { ...STAND, handR: [0.24, 0.84, -0.1], handL: [-0.34, 1.78, -0.16], lean: -0.04, nod: -0.06, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
+  /** Whose are these? */
+  hands: { ...STAND, handR: [0.13, 1.28, -0.34], handL: [-0.13, 1.3, -0.34], lean: 0.12, nod: 0.5, hunch: 0.2, sink: 0.03, gunDown: 1.45, gunSide: 0.5 },
   daze: { ...STAND, handR: [0.13, 1.66, -0.1], handL: [-0.13, 1.68, -0.1], lean: 0.12, nod: 0.25, hunch: 0.6, sink: 0.08, gunDown: 1.2, gunSide: 0.6 },
   crack: { ...STAND, handR: [0.3, 1.0, -0.22], handL: [-0.3, 1.06, -0.18], lean: 0.42, nod: 0.5, hunch: 0, sink: 0.36, gunDown: 1.3, gunSide: 0.6 },
 } as const satisfies Record<string, Stance>;
 
+/** Whatever stands or flies for somebody in the rules. */
+export interface Shown {
+  readonly group: Group;
+  readonly shade: Group;
+  readonly head: Vector3;
+  readonly muzzle: Vector3;
+  update(p: Person, tick: number, part: number, frame: number, seconds: number): void;
+}
+
 /** One body: bones that answer to a Person of the rules. */
-class Body {
+class Body implements Shown {
   readonly group = new Group();
   readonly shade = new Group();
   readonly material: ShaderMaterial;
@@ -155,11 +167,11 @@ class Body {
   }
 
   private stance(p: Person): Stance {
+    if (p.says?.text === 'hands' && this.tick - p.says.tick < 100) return STANCES.hands;
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
     const rules = ruling(p.mind);
     if (p.gun.phase === 'aim' || p.gun.phase === 'fire') return STANCES.aim;
-    const friend = p.mind.lies.get(PLAYER);
-    if (friend && friend.tick + GREET > this.tick && p.mind.sides.get(PLAYER) === 'friend') return STANCES.greet;
+    if (p.mind.wants.do === 'meet') return Math.hypot(p.vx, p.vz) > 0.5 ? STANCES.longing : STANCES.greet;
     if (rules === 'fear') return p.low > 0.5 ? STANCES.cower : STANCES.fear;
     if (rules === 'grief') return STANCES.grief;
     if (rules === 'longing') return STANCES.longing;
@@ -389,7 +401,7 @@ function gunPaint(): ShaderMaterial {
 export class Crowd {
   readonly group = new Group();
   readonly shade = new Group();
-  readonly bodies = new Map<number, Body>();
+  readonly bodies = new Map<number, Shown>();
   private world: World | null = null;
   private seconds = 0;
   private empty: { p: Person; body: Body } | null = null;
@@ -401,7 +413,7 @@ export class Crowd {
       this.shade.clear();
       this.bodies.clear();
       for (const p of w.people) {
-        const body = new Body(p);
+        const body: Shown = p.kind.flies ? new Drone(p) : new Body(p);
         this.bodies.set(p.id, body);
         this.group.add(body.group);
         this.shade.add(body.shade);

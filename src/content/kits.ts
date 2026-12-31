@@ -5,10 +5,12 @@ import type { Stand } from '../sim/world.ts';
 export const HALVES: Record<HalfId, { name: string; line: string; tip: string }> = {
   take: { name: 'Take', line: 'Pull a feeling out of somebody', tip: 'The opposite is left behind. What you carry changes you' },
   throw: { name: 'Throw', line: 'Put it into somebody else', tip: 'They feel it about whoever they look at. Empty-handed, you tear out your own' },
-  tie: { name: 'Tie', line: 'Tie two people together', tip: 'What happens to one happens to both. A shut door cuts it' },
-  knot: { name: 'Knot', line: 'Tie somebody to yourself', tip: 'Your wounds are theirs, and some of theirs are yours. Again to untie' },
+  tie: { name: 'Tie', line: 'Tie two people together', tip: 'They go to each other. From then on, what one feels and suffers, both do. A shut door cuts it' },
+  knot: { name: 'Knot', line: 'They walk when you walk', tip: 'Stand still and they are free again. Your wounds are theirs, and some of theirs are yours. Again to untie' },
   place: { name: 'Elsewhere', line: 'Hold and drag: you’re over there', tip: 'A quick press puts you behind them. Broken lies make people wary' },
-  swap: { name: 'Turncoat', line: 'Turn friend and foe around', tip: 'A quick press makes you a friend. Hold and drag to pick somebody else' },
+  trade: { name: 'Trade', line: 'Two minds change bodies', tip: 'With whoever is nearest, or hold and drag to pick. Skill and fear go with the mind, the gun stays with the body' },
+  forget: { name: 'Forget', line: 'Wipe you out of their mind', tip: 'They lose the last half minute. For five seconds you can’t read anybody' },
+  echo: { name: 'Echo', line: 'Your last five seconds, once more', tip: 'People take it for you, and its Spikes hit again. Your hands are gone until it ends' },
   enter: { name: 'Enter', line: 'Look out of their eyes', tip: 'Again to jump on, or at nothing to go home. Your body stays behind' },
   twitch: { name: 'Twitch', line: 'Make their hands do their thing', tip: 'A gun fires, empty hands shove. Yours goes numb' },
 };
@@ -24,12 +26,13 @@ export interface Kit {
 export const KITS: readonly Kit[] = [
   { id: 'throw', name: 'Take and throw', color: 0xff5a36, left: 'take', right: 'throw' },
   { id: 'wire', name: 'Wire', color: 0xffc21f, left: 'tie', right: 'knot' },
-  { id: 'edit', name: 'Edit', color: 0x7a3cff, left: 'place', right: 'swap' },
+  { id: 'edit', name: 'Edit', color: 0x7a3cff, left: 'place', right: 'trade' },
+  { id: 'memory', name: 'Memory', color: 0x18b7a0, left: 'forget', right: 'echo' },
   { id: 'ride', name: 'Ride', color: 0xff4fa0, left: 'enter', right: 'twitch' },
 ];
 
 /** In a half circle before the player, with a way through the middle. */
-const SPOTS = [[-2.9, 18.8], [-1.25, 17.75], [1.25, 17.75], [2.9, 18.8]] as const;
+const SPOTS = [[-2.9, 18.8], [-1.25, 17.75], [1.25, 17.75], [2.9, 18.8], [3.5, 20.6]] as const;
 export const STANDS: readonly Stand[] = KITS.map(({ id, left, right }, i) => ({ kit: id, left, right, x: SPOTS[i][0], y: 0, z: SPOTS[i][1] }));
 /** The post that changes who waits in the plaza. */
-export const POST = { x: 4.7, y: 0, z: 19.9 };
+export const POST = { x: -3.6, y: 0, z: 20.8 };

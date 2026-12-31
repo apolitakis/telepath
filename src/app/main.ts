@@ -27,9 +27,13 @@ const options = readOptions(location.search);
 const settings = loadSettings(options.set);
 const radians = Math.PI / 180;
 
-/** How often the player has gone behind other eyes. The first time gets a word. */
-let enters = 0;
-let ties = 0;
+/** Some things get a word the first time, and never again. */
+const told = new Set<string>();
+function first(what: string, text: string, forSeconds = 2.4): void {
+  if (told.has(what)) return;
+  told.add(what);
+  say(text, forSeconds);
+}
 /** Which situation is on. */
 let waits = Math.max(0, SITUATIONS.findIndex((s) => s.id === options.situation));
 const afterThis = (): number => (waits + 1) % OFFERED;
@@ -111,16 +115,22 @@ function tick(input: InputFrame): void {
     if (e.what === 'enter' || e.what === 'leave') {
       eyes.fly = { ...was, left: FLY };
       eyes.from = eyes.to;
-      if (e.what === 'enter' && enters++ === 0) say('Again, at nobody, takes you home', 2.6);
+      if (e.what === 'enter') first('enter', 'Again, at nobody, takes you home');
     } else if (e.what === 'prize') say('Now get it home');
     else if (e.what === 'win') say('Out with it, and nobody saw a thing', 4);
     else if (e.what === 'drop') say('It fell');
     else if (e.what === 'pick') say(named(), 1.4);
     else if (e.what === 'take') say(FEELING[e.feeling!].carry, 2);
     else if (e.what === 'fizzle' && e.how > 0) say('Too far', 0.7);
-    else if (e.what === 'refuse') say('The helmet shuts you out', 1.2);
+    else if (e.what === 'refuse') say(world.people[e.who - 1].kind.flies ? 'Nobody in there. Follow the thread' : world.people[e.who - 1].shut ? 'The helmet shuts you out' : 'Not twice', 1.4);
+    else if (e.what === 'hush' && e.who === PLAYER) say('Hushed', 2);
+    else if (e.what === 'cover') first('cover', 'The crowd covers it');
+    else if (e.what === 'ring') first('ring', 'They heard that', 2);
+    else if (e.what === 'knot') first('knot', 'They walk when you walk');
+    else if (e.what === 'forget') first('forget', 'You forget along with them');
+    else if (e.what === 'echo') first('echo', 'Your hands come back when it ends');
     else if (e.what === 'tie' && e.how < 1) say('Now somebody else', 1.4);
-    else if (e.what === 'tie' && ties++ === 0) say('What one feels, the other feels', 2);
+    else if (e.what === 'tie') first('tie', 'What one feels, the other feels');
   }
   if (eyes.fly.left > 0) eyes.fly.left -= DT;
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
@@ -141,7 +151,7 @@ function rumble(): void {
     else if (what === 'jab') pads.rumble(0.45, 0.5, 80, now);
     else if (what === 'crack') pads.rumble(1, 0.8, 190, now);
     else if (what === 'take' || what === 'throw' || what === 'knot' || what === 'enter') pads.rumble(0.35, 0.7, 110, now);
-    else if (what === 'tie' || what === 'lie' || what === 'swap' || what === 'twitch') pads.rumble(0.1, 0.6, 70, now);
+    else if (what === 'tie' || what === 'lie' || what === 'trade' || what === 'forget' || what === 'twitch') pads.rumble(0.1, 0.6, 70, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
     else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
   }
@@ -364,7 +374,7 @@ function frame(now: number): void {
   const [ex, ey, ez] = eyesOf(world);
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running, inside: world.powers.ride !== null,
-    minds: world.people.filter((o) => !o.down && !o.ridden).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
+    minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
   });
   if (options.perf) {
     times.push(now);

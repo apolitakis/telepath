@@ -15,6 +15,11 @@ export const BARKS: Record<Bark, readonly string[]> = {
   run: ['No, no, no.', 'Get away from me!', 'I can’t do this.'],
   no: ['Oh no.', 'Get up. Please.'],
   sigh: ['What is it all for?', 'I miss them.'],
+  know: ['Do I know you?', 'Have we met?', 'Were you calling me?'],
+  hands: ['These aren’t my hands.', 'That’s me. Over there.', 'Why am I so tall?'],
+  blank: ['Where was I?', 'What day is it?'],
+  hush: ['Quiet now.', 'Shh.'],
+  ring: ['I hear you.', 'There, that note.'],
   miss: ['The sea is right there.', 'I should call home.'],
 };
 
@@ -36,6 +41,7 @@ const RULED: Record<Feeling, readonly string[]> = {
 const WANTS: Partial<Record<Mind['wants']['do'], readonly string[]>> = {
   look: ['Was that a step?', 'I heard something.'],
   search: ['You were right here.', 'Come out.', 'Behind the stall?'],
+  meet: ['Who is that?', 'I have to see them.'],
   fight: ['Hold still.', 'Got you.', 'Keep your head down.'],
 };
 

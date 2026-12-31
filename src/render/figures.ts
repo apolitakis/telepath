@@ -131,6 +131,31 @@ const people = (jacket: number, trim: number, legs: number, skin: number, hair: 
   { color: jacket, shine: 0.1, stuff: 1 }, { color: trim, shine: 0.1, stuff: 1 }, { color: legs, shine: 0.08, stuff: 1 }, { color: skin, shine: 0.2 }, { color: 0x2b2140, shine: 1, stuff: 3 }, { color: hair, shine: 0.45 },
 ];
 
+/** Blindfolded, with two great horns for ears. The rest is only there to carry them. */
+const listener: Lump[] = [
+  ...limbs(COAT, 1.3),
+  ...coat(0.2, 0.09),
+  { a: [0, 1.42, 0.02], b: [0, 1.52, 0.015], r: 0.09, rb: 0.075, bone: B.chest, paint: TRIM, melt: 0.012 },
+  { a: [0, 1.6, -0.005], b: [0, 1.67, 0], r: 0.086, rb: 0.092, flat: [0.92, 1.05, 1.06], bone: B.head, paint: HELM, melt: 0.02 },
+  { a: [0, 1.655, -0.004], r: 0.1, flat: [0.95, 0.26, 1.05], bone: B.head, paint: TRIM, melt: 0.004 },
+  { a: [0, 1.5, 0.01], r: 0.055, bone: B.head, paint: HELM, melt: 0.02 },
+  ...pair({ a: [0.075, 1.64, 0], b: [0.17, 1.7, -0.01], r: 0.024, rb: 0.036, bone: B.head, paint: MARK, melt: 0.01 }, B.head),
+  ...pair({ a: [0.17, 1.7, -0.01], b: [0.33, 1.83, -0.09], r: 0.036, rb: 0.145, bone: B.head, paint: MARK, melt: 0.012 }, B.head),
+  ...pair({ a: [0.27, 1.775, -0.06], b: [0.41, 1.9, -0.13], r: 0.05, rb: 0.17, bone: B.head, paint: HIDE, melt: 0.004, cut: true }, B.head),
+];
+
+/** One of three. A moon for a face, and a robe down to the ground. */
+const chorus: Lump[] = [
+  ...limbs(COAT, 1.35),
+  ...coat(0.16, 0.03),
+  ...pair({ a: [0.19, 1.44, 0.01], b: [0.25, 1.36, 0.015], r: 0.08, rb: 0.085, bone: B.armR, paint: COAT, melt: 0.03 }, B.armL),
+  { a: [0, 1.44, 0.02], b: [0, 1.56, 0.03], r: 0.13, rb: 0.12, bone: B.head, paint: COAT, melt: 0.03 },
+  { a: [0, 1.67, 0.03], r: 0.15, flat: [1, 1.12, 0.9], bone: B.head, paint: COAT, melt: 0.02 },
+  { a: [0, 1.655, -0.085], r: 0.135, flat: [1, 1.05, 0.42], bone: B.head, paint: HELM, melt: 0.004 },
+  { a: [-0.052, 1.675, -0.135], b: [0.052, 1.675, -0.135], r: 0.016, bone: B.head, paint: VISOR, melt: 0.002 },
+  { a: [0, 1.6, -0.137], r: 0.02, flat: [1, 1.3, 0.5], bone: B.head, paint: MARK, melt: 0.002 },
+];
+
 /** You, as others picture you: a loose coat, bare head, and hands held out. Nobody remembers a face. */
 export const YOU: readonly Lump[] = [
   ...limbs(0, 1.05).map((l) => ({ ...l, paint: 0 })),
@@ -150,6 +175,20 @@ export const FIGURES: Record<string, Figure> = {
     paints: [
       { color: 0x0a7f5a, shine: 0.1, stuff: 1 }, { color: 0xffe2b0, shine: 0.1, stuff: 1 }, { color: 0x3a1f38, shine: 0.3 },
       { color: 0xa87458, shine: 0.2 }, { color: 0x2b2140, shine: 1, stuff: 3 }, { color: 0xe0a63a, shine: 0.95, stuff: 3 },
+    ],
+  },
+  listener: {
+    lumps: listener, size: 1.06, gun: false,
+    paints: [
+      { color: 0xf0288c, shine: 0.1, stuff: 1 }, { color: 0xfff0d8, shine: 0.1, stuff: 1 }, { color: 0x5a1440, shine: 0.3 },
+      { color: 0xc08a68, shine: 0.2 }, { color: 0x2b2140, shine: 1, stuff: 3 }, { color: 0xf2b134, shine: 0.95, stuff: 3 },
+    ],
+  },
+  chorus: {
+    lumps: chorus, size: 1.08, gun: true,
+    paints: [
+      { color: 0x1d1748, shine: 0.12, stuff: 1 }, { color: 0xff5a36, shine: 0.1, stuff: 1 }, { color: 0xfff3d6, shine: 0.3 },
+      { color: 0xfff6e4, shine: 0.55 }, { color: 0x2b2140, shine: 1, stuff: 3 }, { color: 0xff5a36, shine: 0.4 },
     ],
   },
   bystander: {

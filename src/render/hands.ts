@@ -120,6 +120,7 @@ export const POSES = {
   turn: { at: [0.12, -0.12, -0.5], turn: [0.6, 0.2, 0.9], curl: [0.3, 0.25, 0.25, 0.28, 0.32], spread: 0.7, wrist: 0.1 },
   /** The palm turns over, and so does a friend. */
   flip: { at: [0.12, -0.12, -0.5], turn: [0.55, 0.2, -1.6], curl: [0.15, 0.1, 0.1, 0.14, 0.2], spread: 0.8, wrist: 0.2 },
+  wipe: { at: [0.02, -0.09, -0.54], turn: [0.9, 0.5, 0.25], curl: [0.15, 0.08, 0.06, 0.08, 0.12], spread: 0.35, wrist: 0.35 },
   reach: { at: [0.05, -0.05, -0.58], turn: [0.95, 0.1, 0.05], curl: [0.05, 0.05, 0.02, 0.05, 0.1], spread: 1.1, wrist: 0.6 },
   /** Holding strings that aren't there. */
   claw: { at: [0.12, -0.09, -0.5], turn: [0.62, 0.2, -0.1], curl: [0.55, 0.5, 0.55, 0.5, 0.55], spread: 1.2, wrist: -0.6 },

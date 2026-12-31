@@ -5,7 +5,7 @@ import { PLAYER, type Feeling } from './mind.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
-import { carried, gaitOf, leave, losesHost, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
+import { carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { Rng } from './rng.ts';
 import { Space, type Door } from './solid.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
@@ -18,9 +18,11 @@ export interface Happening {
     // The player: a jab goes out, finds a mind, breaks its focus, or finds nothing. Hurt, and knocked out.
     | 'cast' | 'jab' | 'crack' | 'miss' | 'hurt' | 'out'
     // Powers, in powers.ts.
-    | 'take' | 'throw' | 'soak' | 'tie' | 'knot' | 'cut' | 'draft' | 'lie' | 'swap' | 'enter' | 'leave' | 'twitch' | 'refuse'
+    | 'take' | 'throw' | 'soak' | 'tie' | 'knot' | 'cut' | 'draft' | 'lie' | 'trade' | 'forget' | 'echo' | 'faded' | 'enter' | 'leave' | 'twitch' | 'refuse'
     // A press that finds nobody: how is 1 when somebody is there but too far. A wound that comes through a wire.
     | 'fizzle' | 'share'
+    // A Listener hears a cast, a crowd covers one, a Listener shuts you up. A drone rams.
+    | 'ring' | 'cover' | 'hush' | 'ram'
     // A helmet comes off. A kit leaves its stand. The post is touched. The prize is taken, dropped, and brought home.
     | 'helmet' | 'pick' | 'post' | 'prize' | 'drop' | 'win';
   x: number; y: number; z: number;
@@ -105,7 +107,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   const { x, y, z, yaw } = situation.start ?? place.start;
   const people = situation.people.map((cast, i) => newPerson(i + 1, kinds[cast.kind], cast));
   // People who start together know each other.
-  for (const p of people) for (const o of people) if (p !== o && p.kind.gun === o.kind.gun) p.mind.sides.set(o.id, 'friend');
+  for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
   const w: World = {
     place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false } : null,
@@ -198,7 +200,7 @@ export function step(w: World, input: InputFrame): void {
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
     });
     if (!pick(w)) stepPowers(w, input);
-    stepSpike(w, input);
+    if (idle(w)) stepSpike(w, input);
     use(w);
     stepPrize(w);
     if (p.health < 100 && w.tick - p.hurtAt > REST) p.health = Math.min(100, p.health + 25 * DT);
@@ -320,7 +322,7 @@ function stepShots(w: World): void {
       who = id;
     };
     if (!w.player.gone) test(PLAYER, w.player.x, w.player.y, w.player.z, w.player.h, 0.3);
-    for (const o of w.people) if (!o.down) test(o.id, o.x, o.y, o.z, HEAD + 0.15 - o.low * 0.6, 0.32);
+    for (const o of w.people) if (!o.down) test(o.id, o.x, o.y, o.z, o.kind.flies ? 0.5 : HEAD + 0.15 - o.low * 0.6, 0.32);
     s.x += s.dx * t;
     s.y += s.dy * t;
     s.z += s.dz * t;

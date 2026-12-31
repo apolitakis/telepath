@@ -1,0 +1,299 @@
+/**
+ * Works out the sunlight that has bounced off walls, awnings and paving, for every look, and keeps it in src/assets/light.
+ * It needs only the boxes of the block and the colors of the look, so it runs in Node, about a minute a look.
+ *
+ *   npm run bake               every look
+ *   npm run bake -- gray       one of them
+ *   npm run bake -- --rays 32  quick and grainy
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
+import { parseArgs } from 'node:util';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { gzipSync } from 'node:zlib';
+import { BLOCK } from '../src/content/block.ts';
+import { facesOf, LIGHT_WIDTH, SPREAD, type Face } from '../src/content/faces.ts';
+import { linear, LOOKS, skyLight, sunWay } from '../src/content/looks.ts';
+import { PROBES } from '../src/content/probes.ts';
+import { Space } from '../src/sim/solid.ts';
+
+const PASSES = 3;
+/** Share of the sun that comes out under an awning or a leaf. */
+const THROUGH = 0.42;
+
+interface Job { look: string; rays: number; light: SharedArrayBuffer; next: SharedArrayBuffer; probes: SharedArrayBuffer; turn: SharedArrayBuffer }
+
+function setup(lookId: string) {
+  const look = LOOKS.find((l) => l.id === lookId)!;
+  const { faces, height } = facesOf(BLOCK);
+  // Leaves count here, so that trees give shade.
+  const boxes = BLOCK.filter((b) => !b.hidden && !b.clear).map((b) => ({ ...b, soft: false }));
+  const space = new Space(boxes, []);
+  const at = new Map<string, Face>();
+  for (const f of faces) at.set(`${BLOCK[f.box].x0},${BLOCK[f.box].y0},${BLOCK[f.box].z0},${BLOCK[f.box].x1},${BLOCK[f.box].y1},${BLOCK[f.box].z1},${f.axis},${f.sign}`, f);
+  return { look, faces, height, space, at };
+}
+
+if (isMainThread) {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { rays: { type: 'string', default: '160' } } });
+  mkdirSync('src/assets/light', { recursive: true });
+  for (const look of LOOKS.filter((l) => positionals.length === 0 || positionals.includes(l.id))) {
+    const started = Date.now();
+    const { height } = setup(look.id);
+    const size = LIGHT_WIDTH * height * 3 * 4;
+    const light = new SharedArrayBuffer(size);
+    const next = new SharedArrayBuffer(size);
+    const probes = new SharedArrayBuffer(PROBES.nx * PROBES.ny * PROBES.nz * 12 * 4);
+    for (let pass = 0; pass <= PASSES; pass++) {
+      const turn = new SharedArrayBuffer(4);
+      const job: Job & { pass: number } = { look: look.id, rays: Number(values.rays), light, next, probes, turn, pass };
+      await Promise.all(Array.from({ length: cpus().length }, () => new Promise<void>((resolve, reject) => {
+        new Worker(new URL(import.meta.url), { workerData: job }).on('error', reject).on('exit', () => resolve());
+      })));
+      new Float32Array(light).set(new Float32Array(next));
+    }
+    const map = new Float32Array(light);
+    const packed = new Uint32Array(LIGHT_WIDTH * height);
+    for (let i = 0; i < packed.length; i++) packed[i] = rgb9e5(map[i * 3], map[i * 3 + 1], map[i * 3 + 2]);
+    writeFileSync(`src/assets/light/${look.id}.bin`, gzipSync(Buffer.from(packed.buffer), { level: 9 }));
+    const half = Uint16Array.from(new Float32Array(probes), toHalf);
+    writeFileSync(`src/assets/light/${look.id}-air.bin`, gzipSync(Buffer.from(half.buffer), { level: 9 }));
+    console.log(`${look.id}: ${LIGHT_WIDTH} x ${height}, ${((Date.now() - started) / 1000).toFixed(0)} s`);
+  }
+} else {
+  work(workerData as Job & { pass: number });
+  parentPort!.close();
+}
+
+function work(job: Job & { pass: number }): void {
+  const { look, faces, space, at } = setup(job.look);
+  const light = new Float32Array(job.light);
+  const next = new Float32Array(job.next);
+  const probes = new Float32Array(job.probes);
+  const turn = new Int32Array(job.turn);
+  const sun = sunWay(look);
+  const sunColor = linear(look.sun.color).map((c) => c * look.sun.power) as [number, number, number];
+  const paint = Object.fromEntries(Object.entries(look.skins).map(([k, v]) => [k, linear(v)])) as Record<string, [number, number, number]>;
+  let s = 1;
+  const random = (): number => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return ((s ^ (s >>> 15)) >>> 0) / 4294967296;
+  };
+  const sunny = (x: number, y: number, z: number): number => {
+    let part = 1;
+    for (let k = 0; k < 3; k++) {
+      const hit = space.ray(x, y, z, sun[0], sun[1], sun[2], 80);
+      if (!hit) return part;
+      if (hit.box.skin !== 'leaf') return 0;
+      part *= 0.35;
+      [x, y, z] = [x + sun[0] * (hit.t + 0.4), y + sun[1] * (hit.t + 0.4), z + sun[2] * (hit.t + 0.4)];
+    }
+    return part;
+  };
+  const out: [number, number, number] = [0, 0, 0];
+  const lamps = BLOCK.filter((b) => b.skin === 'lamp');
+  const lampColor = paint.lamp.map((c) => c * look.lamps);
+  /** Light straight from the ceiling panels onto a surface facing n, or onto any side of a point in the air when there is none. Returns the share, and the way it came. */
+  const way = [0, 0, 0];
+  const lamplight = (x: number, y: number, z: number, n: readonly number[] | null, tries: number): number => {
+    let sum = 0;
+    way[0] = way[1] = way[2] = 0;
+    for (const l of lamps) {
+      const [cx, cz] = [(l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2];
+      if (l.y0 < y || Math.hypot(cx - x, cz - z) > 14 || l.y0 - y > 6) continue;
+      const area = (l.x1 - l.x0) * (l.z1 - l.z0);
+      for (let i = 0; i < tries; i++) {
+        const [dx, dy, dz] = [l.x0 + (l.x1 - l.x0) * random() - x, l.y0 - 0.02 - y, l.z0 + (l.z1 - l.z0) * random() - z];
+        const d2 = dx * dx + dy * dy + dz * dz;
+        const d = Math.sqrt(d2);
+        const facing = n ? Math.max(0, (n[0] * dx + n[1] * dy + n[2] * dz) / d) : 1;
+        if (facing === 0 || space.ray(x, y, z, dx / d, dy / d, dz / d, d - 0.01)) continue;
+        const e = (facing * (dy / d) * area) / (Math.PI * Math.max(0.05, d2)) / tries;
+        sum += e;
+        way[0] += (e * dx) / d;
+        way[1] += (e * dy) / d;
+        way[2] += (e * dz) / d;
+      }
+    }
+    return sum;
+  };
+  /** Light arriving along one ray. */
+  const see = (x: number, y: number, z: number, dx: number, dy: number, dz: number): void => {
+    for (let hop = 0; hop < 3; hop++) {
+      const hit = space.ray(x, y, z, dx, dy, dz, 90);
+      if (!hit) {
+        const c = skyLight(look, dx, dy, dz, sun);
+        [out[0], out[1], out[2]] = c;
+        return;
+      }
+      const [px, py, pz] = [x + dx * hit.t, y + dy * hit.t, z + dz * hit.t];
+      if (hit.box.skin === 'leaf' && random() < 0.4) {
+        [x, y, z] = [px + dx * 0.3, py + dy * 0.3, pz + dz * 0.3];
+        continue;
+      }
+      // Panels are counted on their own, without the grain of finding them by luck.
+      if (hit.box.skin === 'lamp') {
+        out[0] = out[1] = out[2] = 0;
+        return;
+      }
+      const c = paint[hit.box.skin];
+      const facing = hit.nx * sun[0] + hit.ny * sun[1] + hit.nz * sun[2];
+      const b = hit.box;
+      const cloth = b.skin === 'cloth' || b.skin === 'cloth2' || b.skin === 'leaf';
+      let direct = 0;
+      if (facing > 0) direct = facing * sunny(px + hit.nx * 0.01, py + hit.ny * 0.01, pz + hit.nz * 0.01);
+      else if (cloth && hit.ny < 0) direct = -facing * THROUGH * sunny(px, b.y1 + 0.01, pz);
+      const axis = hit.nx !== 0 ? 0 : hit.ny !== 0 ? 1 : 2;
+      const sign = hit.nx + hit.ny + hit.nz;
+      const face = at.get(`${b.x0},${b.y0},${b.z0},${b.x1},${b.y1},${b.z1},${axis},${sign}`);
+      const i = face ? texel(face, px, py, pz) : -1;
+      for (const k of [0, 1, 2]) out[k] = c[k] * (sunColor[k] * direct + (i >= 0 ? light[i + k] : 0.25));
+      return;
+    }
+    out[0] = out[1] = out[2] = 0;
+  };
+  const [grid, last] = [Math.ceil(Math.sqrt(job.rays)), job.pass === PASSES];
+
+  if (last) {
+    // The final round fills the air with probes, for everything that moves.
+    for (;;) {
+      const iz = Atomics.add(turn, 0, 1);
+      if (iz >= PROBES.nz) return;
+      s = 7919 * (iz + 1);
+      for (let iy = 0; iy < PROBES.ny; iy++) for (let ix = 0; ix < PROBES.nx; ix++) {
+        let [x, y, z] = [PROBES.x0 + (ix + 0.5) * PROBES.cell, PROBES.y0 + (iy + 0.5) * PROBES.cell, PROBES.z0 + (iz + 0.5) * PROBES.cell];
+        // A probe inside a wall looks for the nearest free air.
+        if (!space.fits(x, y, z, 0.05, 0.1)) {
+          for (let k = 0; k < 40; k++) {
+            const r = 0.2 + k * 0.03;
+            const a = k * 2.4;
+            const [qx, qy, qz] = [x + Math.cos(a) * r, y + ((k % 5) - 2) * 0.25, z + Math.sin(a) * r];
+            if (space.fits(qx, qy, qz, 0.05, 0.1)) {
+              [x, y, z] = [qx, qy, qz];
+              break;
+            }
+          }
+        }
+        const sh = new Float64Array(12);
+        const n = Math.max(64, job.rays);
+        for (let i = 0; i < n; i++) {
+          const dy = 1 - (2 * (i + random())) / n;
+          const r = Math.sqrt(Math.max(0, 1 - dy * dy));
+          const a = i * 2.399963 + random();
+          const [dx, dz] = [Math.cos(a) * r, Math.sin(a) * r];
+          see(x, y, z, dx, dy, dz);
+          for (const k of [0, 1, 2]) {
+            sh[k * 4] += out[k];
+            sh[k * 4 + 1] += out[k] * dx;
+            sh[k * 4 + 2] += out[k] * dy;
+            sh[k * 4 + 3] += out[k] * dz;
+          }
+        }
+        const o = ((iz * PROBES.ny + iy) * PROBES.nx + ix) * 12;
+        const e = lamplight(x, y, z, null, 6);
+        // One sided light comes out as a quarter all around and the rest from where it shines.
+        for (const k of [0, 1, 2]) {
+          sh[k * 4] += e * n * 0.25 * lampColor[k];
+          for (const j of [1, 2, 3]) sh[k * 4 + j] += way[j - 1] * n * 0.25 * lampColor[k];
+        }
+        // Light falling on a surface that faces n is a + b . n, for each color.
+        for (const k of [0, 1, 2]) {
+          probes[o + k * 4] = sh[k * 4] / n;
+          for (const j of [1, 2, 3]) probes[o + k * 4 + j] = (2 * sh[k * 4 + j]) / n;
+        }
+      }
+    }
+  }
+
+  for (;;) {
+    const fi = Atomics.add(turn, 0, 1);
+    if (fi >= faces.length) return;
+    const f = faces[fi];
+    s = 104729 * (fi + 1) + job.pass * 31;
+    const [ku, kv] = SPREAD[f.axis];
+    const rough = new Float32Array(f.lw * f.lh * 3);
+    const cloth = f.skin.startsWith('cloth') && f.axis === 1 && f.sign < 0;
+    for (let j = 0; j < f.lh; j++) for (let i = 0; i < f.lw; i++) {
+      const p = [0, 0, 0];
+      p[f.axis] = f.at + f.sign * 0.008;
+      const inset = 0.03;
+      p[ku] = Math.max(f.u0 + inset, Math.min(f.u1 - inset, f.u0 + ((f.u1 - f.u0) * i) / (f.lw - 1)));
+      p[kv] = Math.max(f.v0 + inset, Math.min(f.v1 - inset, f.v0 + ((f.v1 - f.v0) * j) / (f.lh - 1)));
+      let [r, g, b] = [0, 0, 0];
+      for (let a = 0; a < grid; a++) for (let c = 0; c < grid; c++) {
+        const e = (a + random()) / grid;
+        const turnBy = ((c + random()) / grid) * Math.PI * 2;
+        const flat = Math.sqrt(e);
+        const d = [0, 0, 0];
+        d[ku] = Math.cos(turnBy) * flat;
+        d[kv] = Math.sin(turnBy) * flat;
+        d[f.axis] = f.sign * Math.sqrt(1 - e);
+        see(p[0], p[1], p[2], d[0], d[1], d[2]);
+        r += out[0];
+        g += out[1];
+        b += out[2];
+      }
+      const n = grid * grid;
+      const o = (j * f.lw + i) * 3;
+      const normal = [0, 0, 0];
+      normal[f.axis] = f.sign;
+      const e = f.skin === 'lamp' ? 0 : lamplight(p[0], p[1], p[2], normal, 5);
+      r += e * n * lampColor[0];
+      g += e * n * lampColor[1];
+      b += e * n * lampColor[2];
+      rough[o] = r / n;
+      rough[o + 1] = g / n;
+      rough[o + 2] = b / n;
+      if (cloth) {
+        const c = paint[f.skin];
+        const lit = sun[1] * THROUGH * sunny(p[0], BLOCK[f.box].y1 + 0.01, p[2]);
+        for (const k of [0, 1, 2]) rough[o + k] += lit * sunColor[k] * (0.4 + 0.6 * c[k]);
+      }
+    }
+    // Grain goes, corners stay: neighbors count by how alike they are.
+    for (let j = 0; j < f.lh; j++) for (let i = 0; i < f.lw; i++) {
+      const o = (j * f.lw + i) * 3;
+      const here = rough[o] + rough[o + 1] + rough[o + 2];
+      let [sum, r, g, b] = [0, 0, 0, 0];
+      for (let y = Math.max(0, j - 2); y <= Math.min(f.lh - 1, j + 2); y++) for (let x = Math.max(0, i - 2); x <= Math.min(f.lw - 1, i + 2); x++) {
+        const q = (y * f.lw + x) * 3;
+        const there = rough[q] + rough[q + 1] + rough[q + 2];
+        const like = Math.abs(there - here) / (0.18 * here + 0.02);
+        const w = Math.exp(-((x - i) ** 2 + (y - j) ** 2) / 3 - like * like);
+        sum += w;
+        r += rough[q] * w;
+        g += rough[q + 1] * w;
+        b += rough[q + 2] * w;
+      }
+      const t = ((f.ly + j) * LIGHT_WIDTH + f.lx + i) * 3;
+      next[t] = r / sum;
+      next[t + 1] = g / sum;
+      next[t + 2] = b / sum;
+    }
+  }
+}
+
+function texel(f: Face, x: number, y: number, z: number): number {
+  const [ku, kv] = SPREAD[f.axis];
+  const p = [x, y, z];
+  const i = Math.round(((p[ku] - f.u0) / (f.u1 - f.u0)) * (f.lw - 1));
+  const j = Math.round(((p[kv] - f.v0) / (f.v1 - f.v0)) * (f.lh - 1));
+  return ((f.ly + Math.max(0, Math.min(f.lh - 1, j))) * LIGHT_WIDTH + f.lx + Math.max(0, Math.min(f.lw - 1, i))) * 3;
+}
+
+/** Three colors that share an exponent, which WebGL2 reads and blends by itself. */
+function rgb9e5(r: number, g: number, b: number): number {
+  const top = Math.max(r, g, b, 1e-6);
+  const e = Math.max(0, Math.min(31, Math.floor(Math.log2(top)) + 16));
+  const k = 2 ** (e - 24);
+  const c = (v: number): number => Math.max(0, Math.min(511, Math.round(v / k)));
+  return ((e << 27) | (c(b) << 18) | (c(g) << 9) | c(r)) >>> 0;
+}
+
+function toHalf(v: number): number {
+  const a = Math.min(65504, Math.abs(v));
+  const sign = v < 0 ? 0x8000 : 0;
+  if (a < 6e-5) return sign | Math.round(a / 5.960464477539063e-8);
+  const e = Math.floor(Math.log2(a));
+  return sign | (((e + 15) << 10) + Math.round((a / 2 ** e - 1) * 1024));
+}

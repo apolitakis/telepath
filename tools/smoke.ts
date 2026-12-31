@@ -1,0 +1,75 @@
+/**
+ * Opens the built file straight from disk, the way a player would, and plays for a moment with real keys and with a
+ * pretend controller. Fails on any error or warning, if the picture is blank, if time doesn't move, or if it draws too much.
+ */
+import { pathToFileURL } from 'node:url';
+import { launch, pretendPad, watchForProblems } from './browser.ts';
+
+const MAX_DRAWS = 200;
+const MAX_TRIANGLES = 1_500_000;
+/** Nothing here is looked at, so keep the pictures cheap. */
+const viewport = { width: 320, height: 200 };
+const url = pathToFileURL('dist/index.html').href;
+const browser = await launch();
+const problems: string[] = [];
+
+async function withKeys(): Promise<void> {
+  const page = await browser.newPage({ viewport });
+  const seen = watchForProblems(page);
+  const until = (what: string, done: () => boolean): Promise<void> =>
+    page.waitForFunction(done, null, { timeout: 30_000 }).then(() => {}, () => void problems.push(what));
+  await page.goto(`${url}?set=detail:0`);
+  await until('the title does not show', () => document.querySelector('.title') !== null);
+  await page.click('.main');
+  await until('a click does not start the game', () => window.telepath?.controls.active === true);
+  if (!(await page.evaluate(() => document.pointerLockElement !== null))) problems.push('the mouse is not caught');
+  await page.keyboard.down('KeyW');
+  await until('time does not move', () => window.telepath!.world.tick > 40);
+  if (await page.evaluate(() => window.telepath!.world.player.z > 19)) problems.push('W does not walk');
+  const yaw = await page.evaluate(() => window.telepath!.controls.yaw);
+  await page.mouse.move(200, 100);
+  await page.mouse.move(260, 100);
+  await until('the mouse does not turn the view', new Function(`return window.telepath.controls.yaw !== ${yaw}`) as () => boolean);
+  if ((await page.screenshot({ path: 'out/smoke.png' })).length < 20_000) problems.push('the picture looks blank');
+  await page.evaluate(() => document.exitPointerLock());
+  await until('letting go of the mouse does not pause', () => document.querySelector('.rows') !== null);
+  const s = await page.evaluate(() => window.telepath!.stats());
+  if (s.calls > MAX_DRAWS) problems.push(`${s.calls} draw calls, over ${MAX_DRAWS}`);
+  if (s.triangles > MAX_TRIANGLES) problems.push(`${s.triangles} triangles, over ${MAX_TRIANGLES}`);
+  problems.push(...new Set(seen));
+}
+
+async function withAController(): Promise<void> {
+  const page = await browser.newPage({ viewport });
+  const seen = watchForProblems(page);
+  const until = (what: string, done: () => boolean): Promise<void> =>
+    page.waitForFunction(done, null, { timeout: 30_000 }).then(() => {}, () => void problems.push(`controller: ${what}`));
+  const tap = (button: number): Promise<void> => page.evaluate((b) => window.pretend!.tap(b), button);
+  await pretendPad(page);
+  await page.goto(`${url}?set=detail:0`);
+  await until('the title does not show', () => document.querySelector('.title') !== null);
+  await tap(0);
+  await tap(0);
+  await until('the lowest button does not start the game', () => window.telepath?.controls.active === true);
+  await page.evaluate(() => window.pretend!.move(0, 1));
+  await until('the left stick does not walk', () => window.telepath!.world.player.z < 18.5);
+  await page.evaluate(() => window.pretend!.aim(1, 0));
+  await until('the right stick does not look', () => window.telepath!.controls.yaw < -0.5);
+  await tap(9);
+  await until('the menu button does not pause', () => document.querySelector('.rows') !== null);
+  await tap(13);
+  await until('the cross does not choose', () => document.querySelector('.row.on') !== null);
+  await tap(9);
+  await until('the menu button does not go on', () => window.telepath!.controls.active);
+  problems.push(...new Set(seen));
+}
+
+// One at a time, since pages that draw in software at once slow each other to a crawl.
+for (const part of [withKeys, withAController]) {
+  await part();
+  await Promise.all(browser.contexts().map((c) => c.close()));
+}
+await browser.close();
+for (const p of problems) console.error(`Smoke: ${p}`);
+if (problems.length > 0) process.exit(1);
+console.log('The build plays');

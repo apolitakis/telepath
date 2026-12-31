@@ -1,0 +1,25 @@
+import { execSync } from 'node:child_process';
+import { defineConfig } from 'vitest/config';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+
+let build = 'source';
+try {
+  build = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+} catch {
+  // Not a checkout, so the build has no name.
+}
+
+export default defineConfig({
+  assetsInclude: ['**/*.bin'],
+  // Notes say which build they are about.
+  define: { __BUILD__: JSON.stringify(build) },
+  optimizeDeps: { entries: ['index.html'] },
+  build: {
+    target: 'es2023',
+    // Everything goes into one HTML file, so every asset is inlined.
+    assetsInlineLimit: 100_000_000,
+    chunkSizeWarningLimit: 20_000,
+  },
+  plugins: [viteSingleFile({ removeViteModuleLoader: true })],
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
+});

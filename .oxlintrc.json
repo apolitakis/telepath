@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "plugins": ["typescript", "unicorn", "import"],
+  "ignorePatterns": ["reference/**", "dist/**"],
+  "rules": {
+    "import/no-unassigned-import": "off",
+    "eqeqeq": "error",
+    "no-shadow": "off",
+    "no-underscore-dangle": ["error", { "allow": ["__BUILD__"] }],
+    "unicorn/consistent-function-scoping": "off"
+  }
+}

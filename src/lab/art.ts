@@ -30,4 +30,5 @@ export interface Approach {
 export const APPROACHES: Approach[] = [
   { id: 'clay', name: 'Clay', how: 'Bare shapes, to see sizes', load: () => import('./art/clay/index.ts') },
   { id: 'grow', name: 'Grown', how: 'Nothing is downloaded. The graphics card makes every surface and lights it at the start', load: () => import('./art/grow/index.ts') },
+  { id: 'scan', name: 'Scanned', how: 'Photographed surfaces and rooms, scanned props and a measured human body', load: () => import('./art/scan/index.ts') },
 ];

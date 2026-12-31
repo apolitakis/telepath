@@ -1,0 +1,23 @@
+# Credits
+
+Everything in the game that somebody else made, and where it came from. All of it may be sold as part of a game. CC BY needs the name, so those names go on the game's own credits screen too. The others are here so that the origin of every file is known.
+
+## Needs the name (CC BY 4.0)
+
+| What | Where it's used | Who |
+|---|---|---|
+| Props from Amazon Berkeley Objects: fan `B07XGQ9RM3`, bin `B07YPTDRLV`, cart `B07TFQM3JZ`, steps `B07WQ4P35G` | `p_*` in `src/lab/art/scan/assets`, made lighter and repainted | Amazon.com, with the dataset by Matthieu Guillaumin, Thomas Dideriksen, Kenan Deng, Himanshu Arora (Amazon.com), Jasmine Collins and Jitendra Malik (UC Berkeley). `amazon-berkeley-objects.s3.amazonaws.com` |
+| Leak and grime masks from Asset Library | Two of the three channels of `grime.webp` | Petar A. Mavrodiev. npm `com.mavrodiev.asset-library` 1.4.0 |
+
+## Free of conditions (CC0)
+
+| What | From |
+|---|---|
+| Surfaces `Bricks060`, `Concrete008`, `Concrete028`, `Concrete034`, `DiamondPlate001`, `Fabric019`, `Fabric031`, `Marble012`, `Metal009`, `Metal041A`, `PaintedPlaster004`, `PaintedWood009C`, `Plastic010`, `Rubber004`, `Tiles132A`, `Wood048` | ambientCG, by way of npm `com.mavrodiev.asset-library` 1.4.0 |
+| Surfaces `clean_asphalt`, `concrete_pavement_02`, `large_floor_tiles_02`, `plaster_grey_04`, `rock_face_03` | Poly Haven, by way of the same package |
+| Props `metal_stool_03`, `hanging_industrial_lamp`, `potted_plant_01`, `potted_plant_02`, `planter_box_02` | Poly Haven, by way of npm `fitout-assets` 1.2.0 |
+| Rooms behind the windows: `hotel_room`, `childrens_hospital`, `lythwood_lounge`, `combination_room`, `st_fagans_interior`, `wooden_lounge`, `fireplace`, `anniversary_lounge`, `phone_shop`, `colorful_studio`, `hospital_room`, `reading_room`, `gym_01`, `comfy_cafe`, `vintage_measuring_lab`, `cinema_lobby` | Poly Haven, by way of the public `kubric-public` bucket, `assets/HDRI_haven` |
+
+## Fonts (SIL Open Font License)
+
+The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Noto Sans JP and Noto Serif JP, by way of npm `@fontsource`. Only pictures and outlines of the letters are in the game, no font files.

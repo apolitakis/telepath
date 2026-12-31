@@ -116,10 +116,13 @@ export class Paths {
     return best;
   }
 
-  /** A walkable way from a to b as corners to pass, without a itself, or null if there is none. */
-  find(a: Spot, b: Spot, keys = false): Spot[] | null {
+  /**
+   * A walkable way from a to b as corners to pass, without a itself, or null if there is none. With `close` it then
+   * leads as near as feet can get.
+   */
+  find(a: Spot, b: Spot, keys = false, close = false): Spot[] | null {
     const start = this.node(a.x, a.y, a.z);
-    const goal = this.node(b.x, b.y, b.z);
+    let goal = this.node(b.x, b.y, b.z);
     if (start < 0 || goal < 0) return null;
     this.reset();
     const g = this.nodes[goal];
@@ -139,7 +142,18 @@ export class Paths {
         return this.space.doors[door].locked && !keys ? Infinity : DOOR_WALK;
       }, guess);
     }
-    if (this.cost[goal] === Infinity) return null;
+    if (this.cost[goal] === Infinity) {
+      if (!close) return null;
+      let least = Infinity;
+      for (const i of this.touched) {
+        const p = this.nodes[i];
+        const far = (p.x - g.x) * (p.x - g.x) + (p.z - g.z) * (p.z - g.z) + (p.y - g.y) * (p.y - g.y) * 2;
+        if (far < least) {
+          least = far;
+          goal = i;
+        }
+      }
+    }
     const way: number[] = [];
     for (let i = goal; i >= 0; i = this.from[i]) way.push(i);
     way.reverse();

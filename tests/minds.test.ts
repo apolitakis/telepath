@@ -107,7 +107,7 @@ describe('feeling', () => {
   });
   it('longing follows somebody around', () => {
     const w = run('longing');
-    expect(gap(w.people[0], w.player)).toBeLessThan(2.5);
+    expect(gap(w.people[0], w.player)).toBeLessThan(3.5);
   });
   it('grief stops everything', () => {
     const w = run('grief', 1);

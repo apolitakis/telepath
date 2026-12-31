@@ -552,7 +552,7 @@ function walk(w: World, p: Person, to: Spot, speed: number, close: number): bool
       return false;
     }
     w.pathAt = w.tick;
-    p.way = w.paths.find(p, to, p.kind.gun) ?? [];
+    p.way = w.paths.find(p, to, p.kind.gun, true) ?? [];
     p.wayTo = { x: to.x, y: to.y, z: to.z };
     p.wayAge = p.stuck = 0;
   }

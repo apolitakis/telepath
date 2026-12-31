@@ -133,7 +133,7 @@ export function housing(kit: Kit, windows: Windows): void {
           for (let k = 0; k <= 4; k++) kit.box(X + out - 0.07, y + 1, z + 0.2 + k * 0.88, X + out - 0.02, y + 2.9, z + 0.25 + k * 0.88, 0.004);
           for (const h of [1.0, 1.9, 2.88]) kit.box(X + out - 0.07, y + h, z + 0.2, X + out - 0.02, y + h + 0.05, z + 3.8, 0.004);
           windows.pane([X + out - 0.045, z + 3.75], [X + out - 0.045, z + 0.25], y + 1.05, y + 2.9, { bay: 0.88, floor: 1.85 / 0.56, kind: 1, seed: 3000 + level * 50 + b, awake: 0.45, far: 1, wall: 0x55585a, deep: 2.6 }, 0, 0.3);
-        } else if (rnd() > 0.25) kit.put(X, 0, 0, 0, () => laundry(kit, z + 0.4, z + 3.6, y + 2.45, out - 0.15 + rnd() * 0.5, rnd));
+        } else if (rnd() > 0.25 && (level || z + 4 < CORNER.bar[2] || z > CORNER.bar[5])) kit.put(X, 0, 0, 0, () => laundry(kit, z + 0.4, z + 3.6, y + 2.45, out - 0.15 + rnd() * 0.5, rnd));
         if (rnd() > 0.4) kit.put(X + out, y + 0.35, z + 0.9 + rnd() * 2, 0, () => cooler(kit, rnd));
       } else {
         // A sill, a hood of concrete or plastic, bars, a cooler under or beside the window.
@@ -146,7 +146,7 @@ export function housing(kit: Kit, windows: Windows): void {
         if (rnd() > (near ? 0.3 : 0.55)) kit.put(X, 0, 0, 0, () => cage(kit, z + 0.45, z + 2.45, y + 0.8, y + 2.46, 0.28 + rnd() * 0.25, rnd));
         const many = 1 + Math.floor(rnd() * 2);
         for (let k = 0; k < many; k++) kit.put(X, y + 0.55 + k * 1.15 + rnd() * 0.3, z + 3.05 + rnd() * 0.3, 0, () => cooler(kit, rnd));
-        if (rnd() > 0.55) kit.put(X, 0, 0, 0, () => laundry(kit, z + 0.4, z + 2.5, y + 0.55, 0.9, rnd));
+        if (rnd() > 0.55 && (level || z + 4 < CORNER.bar[2] || z > CORNER.bar[5])) kit.put(X, 0, 0, 0, () => laundry(kit, z + 0.4, z + 2.5, y + 0.55, 0.9, rnd));
       }
     }
   }

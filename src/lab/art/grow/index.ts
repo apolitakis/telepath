@@ -118,7 +118,7 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   lobby(near);
   progress(0.5);
   await wait();
-  const plain = skin();
+  const plain = skin({ threeway: true });
   const street = blocks(near.geometry(), 20).map((g) => put(g, plain));
   for (const m of street) m.frustumCulled = true;
   put(windows.geometry(), windowGlass());

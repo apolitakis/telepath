@@ -187,7 +187,7 @@ void main() {
   vec4 color, relief; vec2 dux, duy;
   vec3 r1 = cross(dw2, n), r2 = cross(n, dw1); float det = dot(dw1, r1); vec3 bump = vec3(0.0);
 #ifdef THREEWAY
-  vec3 w = pow(side, vec3(6.0)); w /= w.x + w.y + w.z;
+  vec3 w = pow(side, vec3(9.0)); w /= w.x + w.y + w.z;
   color = relief = vec4(0.0);
   for (int k = 0; k < 3; k++) {
     if (w[k] < 0.04) continue;

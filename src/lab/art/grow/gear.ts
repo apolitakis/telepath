@@ -94,7 +94,7 @@ for (const [side, s] of [['left', 1], ['right', -1]] as const) GEAR[`${side}Arm`
     kit.use('film', s > 0 ? 0xe9e4cf : 0xd8482e, { rough: 0.9 }).sheet(10, 1, (a, b): P3 => {
       const t = ((s > 0 ? 28 : -62) + a * 34) * (Math.PI / 180);
       const k = Math.sqrt(1 - ((y + b * 0.007 - 1.44) / 0.105) ** 2);
-      return [s * 0.215 + Math.sin(t) * 0.0992 * k, y + b * 0.007, -0.02 + Math.cos(t) * 0.1092 * k];
+      return [s * 0.215 + Math.sin(t) * 0.1006 * k, y + b * 0.007, -0.02 + Math.cos(t) * 0.1108 * k];
     });
   }
 };

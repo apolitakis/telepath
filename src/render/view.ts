@@ -98,6 +98,14 @@ export class View {
     this.stale = true;
   }
 
+  /** Builds everything a cast will need, seen or not. Otherwise the first one of each stutters. */
+  warm(): void {
+    this.renderer.setRenderTarget(this.finish.frame);
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.compile(this.handScene, this.handCamera);
+    this.renderer.setRenderTarget(null);
+  }
+
   /** How much of the light map's work is still to do. Called once a frame before drawing. */
   private fit(): void {
     const [w, h] = [innerWidth, innerHeight];

@@ -225,6 +225,7 @@ async function dress(): Promise<void> {
   while (worn !== want()) {
     const id = want();
     await view.wear(id);
+    view.warm();
     worn = id;
     if (id === options.look) break;
   }

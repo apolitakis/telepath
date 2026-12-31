@@ -7,6 +7,7 @@
  *   npm run shot -- "at=3,0,4,90,0" --ticks 60
  *   npm run shot -- plaza --with look=coral --width 960
  */
+import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { launch, openGame, serve, watchForProblems } from './browser.ts';
@@ -42,6 +43,7 @@ async function shoot(name: string, scene: Scene): Promise<void> {
   await openGame(page, server.url, values.with ? `${scene.query}&${values.with}` : scene.query);
   const steps = scene.steps ?? [[10]];
   const suffix = values.with && `-${values.with.replace(/[^\w-]+/g, '_')}`;
+  if (scene.before) await page.evaluate(`(${scene.before.toString()})(window.telepath.world)`);
   if (scene.page) await page.evaluate((which) => window.telepath!.pages.show(which), scene.page);
   const go = (ticks: number, input = {}): Promise<void> => page.evaluate(([n, i]) => window.telepath!.step(n, i), [ticks, input] as const);
   for (const [ticks, input] of values.strip ? steps.slice(0, -1) : steps) await go(ticks, input);
@@ -52,7 +54,7 @@ async function shoot(name: string, scene: Scene): Promise<void> {
       await page.evaluate(() => window.telepath!.draw());
       await page.screenshot({ path: `${OUT}/${name}${suffix}-strip-${String(i).padStart(2, '0')}.png` });
     }
-    console.log(`${OUT}/${name}${suffix}-strip-*.png`);
+    console.log(`${OUT}/${name}${suffix}-strip.jpg`);
   } else {
     await page.evaluate(() => window.telepath!.draw());
     const path = `${OUT}/${name}${suffix}.png`;
@@ -62,6 +64,7 @@ async function shoot(name: string, scene: Scene): Promise<void> {
   }
   for (const p of new Set(problems)) console.error(`  ${name}: ${p}`);
   failed ||= problems.length > 0;
+  if (values.strip) execFileSync('montage', [...Array.from({ length: Number(values.strip) }, (_, i) => `${OUT}/${name}${suffix}-strip-${String(i).padStart(2, '0')}.png`), '-tile', '3x', '-geometry', '640x+2+2', '-quality', '88', `${OUT}/${name}${suffix}-strip.jpg`]);
   await page.close();
 }
 

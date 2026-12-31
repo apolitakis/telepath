@@ -86,9 +86,9 @@ export class Casts {
         hands.right.hold = deep ? 0.1 : 0.045;
         this.busy = deep ? 0.34 : 0.2;
         this.shake = deep ? 1 : 0.35;
-        this.flash = deep ? 0.32 : 0.08;
+        this.flash = deep ? 0.14 : 0;
         this.burst(at, a.set(p.knock.x, 0.12, p.knock.z).normalize(), color, deep);
-        this.light(at, color, deep ? 5 : 2.4, deep ? 7 : 4.5, deep ? 0.42 : 0.2);
+        this.light(at, color, deep ? 2.2 : 0.8, deep ? 6 : 3.5, deep ? 0.36 : 0.16);
       } else if (e.what === 'miss') {
         for (let i = 0; i < 7; i++) this.bit(a.set(e.x, e.y, e.z), b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(1.4), 0.025, 0.004, plain, 0.9, 0.22, 6);
         this.busy = 0.12;
@@ -122,13 +122,13 @@ export class Casts {
     const n = deep ? 64 : 20;
     for (let i = 0; i < n; i++) {
       b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize().multiplyScalar(deep ? chance(0.6, 1.6) : 0.55).add(way).multiplyScalar(deep ? chance(1.5, 7.5) : chance(1.5, 6));
-      this.bit(a.copy(at).addScaledVector(way, 0.05), b, chance(0.03, deep ? 0.13 : 0.085), chance(0.004, 0.012), i % 4 === 0 ? plain : color, 2, chance(0.16, deep ? 0.75 : 0.4), 5.5);
+      this.bit(a.copy(at).addScaledVector(way, 0.05), b, chance(0.03, deep ? 0.13 : 0.085), chance(0.007, 0.018), i % 4 === 0 ? plain : color, 2, chance(0.16, deep ? 0.75 : 0.4), 5.5);
     }
     if (deep) for (let i = 0; i < 40; i++) {
       // And a ring, straight across the blow.
       const t = (i / 40) * Math.PI * 2;
       b.set(-way.z * Math.cos(t), Math.sin(t), way.x * Math.cos(t)).multiplyScalar(6.5);
-      this.bit(at, b, 0.05, 0.007, color, 1.7, 0.34, 6);
+      this.bit(at, b, 0.06, 0.011, color, 1.8, 0.34, 6);
     }
   }
 
@@ -185,7 +185,7 @@ export class Casts {
           this.lines.add((t, out) => {
             const wave = Math.sin(t * Math.PI) * curl;
             out.set(fx + (tx - fx) * t + (jx + Math.sin(t * far * 2 + k * 2.1) * wave), fy + (ty - fy) * t + jy + Math.cos(t * far * 2 + k * 2.1) * wave, fz + (tz - fz) * t + jz);
-          }, k === 0 ? plain : needle.color, (t) => (0.004 + 0.02 * t) * (0.4 + left) * (needle.found ? 1 : 0.6), () => (needle.found ? 2.6 : 1.3) * left, 0.9);
+          }, k === 0 ? plain : needle.color, (t) => (0.009 + 0.024 * t) * (0.4 + left) * (needle.found ? 1 : 0.6), () => (needle.found ? 2.6 : 1.3) * left, 0.9);
         }
         this.light(from, needle.color, 0.35, 1.6, 0.05);
       }

@@ -145,6 +145,8 @@ export class Controls {
       moveY: Math.round(l > 0 ? ahead * k : stick.y * 127),
       yaw: this.yaw,
       pitch: this.pitch,
+      // Off, some, more. A stick gets half as much again.
+      help: [0.006, 0.045, 0.09][this.settings.help] * (this.device === 'keys' ? 1 : 1.5),
       buttons,
     };
   }

@@ -48,13 +48,14 @@ export class Ribbons {
       fragmentShader: /* glsl */ `
         varying vec4 vPaint, vAlong;
         void main() {
-          // A bright core in a soft sheath. along: across, meters along, how the light runs, how much it covers.
+          // A bright core in a sheath of dusk, or it would drown in a sunlit wall. along: across, meters along, how the
+          // light runs, how much the dusk covers.
           float a = abs(vAlong.x);
-          float core = smoothstep(0.42, 0.18, a);
-          float sheath = pow(max(0.0, 1.0 - a), 1.6);
-          float run = vAlong.z > 0.0 ? 0.35 + 0.65 * smoothstep(0.25, 0.8, sin(vAlong.y * vAlong.z) * 0.5 + 0.5) : 1.0;
-          float much = vPaint.a * (core + sheath * 0.5) * run;
-          gl_FragColor = vec4(vPaint.rgb * much, min(1.0, vPaint.a * (core * 0.9 + sheath * 0.45) * vAlong.w));
+          float core = smoothstep(0.5, 0.26, a);
+          float sheath = smoothstep(1.0, 0.45, a);
+          float run = vAlong.z > 0.0 ? 0.3 + 0.7 * smoothstep(0.25, 0.8, sin(vAlong.y * vAlong.z) * 0.5 + 0.5) : 1.0;
+          float much = vPaint.a * (core * run + sheath * 0.12);
+          gl_FragColor = vec4(vPaint.rgb * much + vec3(0.035, 0.012, 0.12) * step(0.1, vPaint.r + vPaint.g + vPaint.b) * sheath * vPaint.a * vAlong.w, min(1.0, vPaint.a * (core * 0.9 + sheath * 0.5) * vAlong.w));
         }`,
     }));
     this.mesh.frustumCulled = false;
@@ -76,7 +77,10 @@ export class Ribbons {
       const p = this.points[i];
       this.way.copy(this.points[Math.min(PARTS, i + 1)]).sub(this.points[Math.max(0, i - 1)]);
       if (i > 0) meters += p.distanceTo(this.points[i - 1]);
-      this.side.copy(this.eye).sub(p).cross(this.way).normalize().multiplyScalar(width(i / PARTS));
+      this.side.copy(this.eye).sub(p);
+      // Never thinner than about three pixels, however far away.
+      const least = this.side.length() * 0.0036;
+      this.side.cross(this.way).normalize().multiplyScalar(Math.max(least, width(i / PARTS)) * Math.min(1, width(i / PARTS) * 1e4));
       const m = much(i / PARTS);
       for (const s of [0, 1]) {
         const v = base + i * 2 + s;

@@ -1,0 +1,81 @@
+import type { PerspectiveCamera } from 'three';
+import { Vector3 } from 'three';
+import { FEELING } from '../content/feelings.ts';
+import { BARKS, thoughtOf } from '../content/words.ts';
+import { PLAYER } from '../sim/mind.ts';
+import type { Person } from '../sim/people.ts';
+import type { World } from '../sim/world.ts';
+import { h } from './dom.ts';
+
+const at = new Vector3();
+const ahead = new Vector3();
+
+interface Tag {
+  root: HTMLElement;
+  said: HTMLElement;
+  thought: HTMLElement;
+  parts: HTMLElement;
+}
+
+/** Words that hang over heads: what people say, what they think while you Listen, and all five parts on request. */
+export class Voices {
+  readonly root = h('div.voices');
+  private readonly tags = new Map<number, Tag>();
+
+  reset(): void {
+    this.root.replaceChildren();
+    this.tags.clear();
+  }
+
+  update(w: World, headOf: (p: Person) => Vector3, camera: PerspectiveCamera, listening: boolean, minds: boolean): void {
+    camera.getWorldDirection(ahead);
+    for (const p of w.people) {
+      const head = headOf(p);
+      const age = p.says ? w.tick - p.says.tick : 999;
+      const says = p.says && age < 110 && !p.down ? p.says : null;
+      const [dx, dy, dz] = [head.x - camera.position.x, head.y - camera.position.y, head.z - camera.position.z];
+      const far = Math.hypot(dx, dy, dz);
+      const inFront = dx * ahead.x + dy * ahead.y + dz * ahead.z > 0.2;
+      const thinks = listening && !p.down && far < 24;
+      let tag = this.tags.get(p.id);
+      if (!inFront || (!says && !thinks && !minds)) {
+        if (tag) tag.root.hidden = true;
+        continue;
+      }
+      if (!tag) {
+        const [said, thought, parts] = [h('div.said'), h('div.thought'), h('div.parts')];
+        tag = { root: h('div.voice', null, parts, thought, said), said, thought, parts };
+        this.tags.set(p.id, tag);
+        this.root.append(tag.root);
+      }
+      tag.root.hidden = false;
+      at.set(head.x, head.y + 0.36, head.z).project(camera);
+      tag.root.style.transform = `translate(${((at.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - at.y * 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.62, Math.min(1.15, 7 / far)).toFixed(3)})`;
+      set(tag.said, says ? BARKS[says.text][(p.id + Math.floor(says.tick / 60)) % BARKS[says.text].length] : '');
+      tag.said.style.opacity = String(Math.min(1, (110 - age) / 25));
+      set(tag.thought, thinks && !says ? thoughtOf(p.mind, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');
+      tag.thought.style.setProperty('--feels', `#${FEELING[p.mind.feels.what].color.toString(16).padStart(6, '0')}`);
+      set(tag.parts, minds ? five(w, p) : '');
+    }
+  }
+}
+
+function set(e: HTMLElement, text: string): void {
+  if (e.textContent !== text) e.textContent = text;
+}
+
+/** The five parts of a mind, for whoever wants to look behind the curtain. */
+function five(w: World, p: Person): string {
+  const m = p.mind;
+  const who = (id: number): string => (id === PLAYER ? 'you' : id < 0 ? 'nobody' : `${w.people[id - 1].kind.name} ${id}`);
+  const list = <T>(from: Iterable<T>, f: (t: T) => string): string => [...from].map(f).join(', ') || 'nothing';
+  return [
+    `${p.kind.name} ${p.id}, health ${Math.ceil(p.health)}`,
+    `Sees ${list(m.sees, ([id, much]) => `${who(id)} ${Math.round(much * 100)}%`)}`,
+    `Believes ${list([...m.where.values()].filter((b) => b.who === PLAYER || m.sides.get(b.who) !== 'friend'), (b) => `${who(b.who)} is at ${b.x.toFixed(0)}, ${b.z.toFixed(0)}${b.lie ? ' (a lie)' : ''} ${Math.round(b.sure * 100)}%`)}`,
+    `Feels ${m.feels.what} ${Math.round(m.feels.much * 100)}%${m.feels.about >= 0 ? ` about ${who(m.feels.about)}` : ''}`,
+    `Wants to ${m.wants.do}${'who' in m.wants ? ` ${who(m.wants.who)}` : ''}`,
+    `Remembers ${list(m.remembers.slice(-3), (e) => `${e.what} ${Math.round((w.tick - e.tick) / 60)} s ago`)}`,
+    m.wary > 0.05 ? `Wary ${Math.round(m.wary * 100)}%` : '',
+  ].filter(Boolean).join('\n');
+}

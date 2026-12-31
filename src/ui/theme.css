@@ -46,3 +46,11 @@ kbd .full { fill: currentColor; }
 .note textarea { width: 100%; height: 84px; resize: none; border: 0; border-bottom: 2px solid var(--night); background: none; font: inherit; font-size: 18px; color: inherit; outline: none; }
 .note p { margin-top: 10px; font-size: 14.5px; display: flex; gap: 8px; align-items: center; }
 [hidden] { display: none !important; }
+
+/* Words in the world. What is said is ink on paper paint, what is thought is only light. */
+.voices { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.voice { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 5px; will-change: transform; }
+.said { background: var(--paper); color: var(--night); font: 400 15px/1 'Dela Gothic One', sans-serif; padding: 6px 9px 7px; white-space: nowrap; }
+.thought { color: color-mix(in srgb, var(--feels) 45%, #fff); font: 600 italic 21px/1.15 'Schibsted Grotesk Variable', sans-serif; white-space: nowrap; text-shadow: 0 0 12px var(--feels), 0 0 3px var(--night), 0 1px 2px var(--night); }
+.parts { white-space: pre; background: color-mix(in srgb, var(--night) 88%, transparent); color: var(--paper); font: 500 13.5px/1.45 'Schibsted Grotesk Variable', sans-serif; padding: 8px 11px; }
+.said:empty, .thought:empty, .parts:empty { display: none; }

@@ -126,6 +126,7 @@ export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: 
   p.daze = Math.max(p.daze, how.daze);
   p.dazed = p.daze;
   p.call = 0;
+  p.says = null;
   p.gun.phase = 'down';
   p.health -= how.hurt;
   if (how.hurt > 0) remember(p.mind, 'hurt', w.tick, how.by, p.x, p.y, p.z);
@@ -225,7 +226,7 @@ function spot(w: World, p: Person, who: number, before: number, now: number, at:
     const old = mind.where.get(who);
     // Truth pushes a lie about the same person out, and that stings.
     if (old?.lie && length(old.x - at.x, old.z - at.z) > 2.5) broken(w, p, old);
-    believe(mind, who, at.x, at.y, at.z, 1, w.tick);
+    believe(mind, who, at.x, at.y, at.z, 1, w.tick, false, Math.min(1, at.low));
     if (who !== PLAYER && at.low === 2 && !mind.remembers.some((m) => m.what === 'fell' && m.who === who)) {
       remember(mind, 'fell', w.tick, who, at.x, at.y, at.z);
       if (sideOf(mind, who) !== 'foe') {
@@ -666,7 +667,8 @@ function fight(w: World, p: Person, who: number): number {
     return 0;
   }
   const eye = headOf(p);
-  const seesPlace = w.space.clear(p.x, p.y + 1.5, p.z, b.x, b.y + CHEST, b.z);
+  const chest = b.y + CHEST - b.low * 0.55;
+  const seesPlace = w.space.clear(p.x, p.y + 1.5, p.z, b.x, chest, b.z);
   const settled = gun.phase === 'aim' || gun.phase === 'fire';
 
   // Where to stand. Anger walks up to people and forgets about cover.
@@ -693,7 +695,7 @@ function fight(w: World, p: Person, who: number): number {
   } else stop(p);
 
   const off = faceTo(p, b.x, b.z, angry ? 8 : 5.5);
-  p.pitch = clamp((b.y + CHEST - eye) / Math.max(1, toFoe), -1, 1);
+  p.pitch = clamp((chest - eye) / Math.max(1, toFoe), -1, 1);
 
   switch (gun.phase) {
     case 'down':
@@ -706,7 +708,7 @@ function fight(w: World, p: Person, who: number): number {
       break;
     case 'aim': {
       // It follows for most of the way, then stays. That is the moment to move.
-      if (gun.t > 9) Object.assign(gun, { x: b.x, y: b.y + CHEST, z: b.z });
+      if (gun.t > 9) Object.assign(gun, { x: b.x, y: chest, z: b.z });
       if (--gun.t <= 0) Object.assign(gun, { phase: 'fire', t: 0, left: 3 });
       if (blocked(p, b, who)) Object.assign(gun, { phase: 'rest', t: 20 });
       break;

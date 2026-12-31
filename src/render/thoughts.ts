@@ -59,8 +59,10 @@ class Ghost {
           float feet = smoothstep(0.02, 0.45, vOwn.y);
           float strand = pow(0.5 + 0.5 * sin(vOwn.y * 60.0 + smoke * 14.0 - time * 5.0), 6.0);
           float a = much * solid * feet;
-          vec3 light = color * (rim * 2.6 + strand * 0.5 + 0.12);
-          gl_FragColor = vec4(light * a, a * (0.42 + rim * 0.4));
+          // Night inside, light at the edges: it has to stand out from a white wall as well as from a dark room.
+          float body = much * feet * (0.35 + 0.65 * solid);
+          vec3 light = color * (rim * rim * 3.4 + strand * 0.55) * a;
+          gl_FragColor = vec4(light + vec3(0.045, 0.018, 0.16) * body, body * 0.88);
         }`,
     }));
     this.mesh.frustumCulled = false;
@@ -117,21 +119,21 @@ export class Thoughts {
     const color = mind.feels.much >= STRONG ? colors[mind.feels.what] : plain;
     const from = a.copy(head);
     if (now > 0.03) {
-      // It ends in front of your chest, not in your eyes.
-      const to = b.copy(camera.position).sub(from).normalize().multiplyScalar(-0.75).add(camera.position);
-      to.y -= 0.3;
+      // It ends at your chest, low in the view, so that every line from every head runs together there.
+      const to = b.set(0, -0.36, -0.62).applyQuaternion(camera.quaternion).add(camera.position);
       const [fx, fy, fz, tx, ty, tz] = [from.x, from.y, from.z, to.x, to.y, to.z];
       const far = from.distanceTo(to);
       const loose = (1 - now) * 0.35 + 0.02;
       const point = (t: number, out: Vector3): void => {
-        const k = t * now;
+        // Closer together near you, where a meter covers more of the view.
+        const k = (1 - (1 - t) ** 2.2) * now;
         out.set(fx + (tx - fx) * k, fy + (ty - fy) * k, fz + (tz - fz) * k);
         const w2 = Math.sin(k * Math.PI) * loose;
         out.x += Math.sin(k * far * 1.1 - seconds * 4) * w2 * 0.5;
         out.y += Math.cos(k * far * 0.9 - seconds * 3.1) * w2 * 0.6 + w2 * 0.3;
       };
       const taut = now > 0.97 ? 1 : 0;
-      this.lines.add(point, color, (t) => 0.013 + 0.012 * t + taut * 0.008, (t) => (0.5 + 0.9 * t) * (t > 0.96 && !taut ? 1.6 : 1), 0.7, taut ? 0.9 : 0, -seconds * 6);
+      this.lines.add(point, color, (t) => 0.02 + 0.008 * taut - (0.0165 + 0.006 * taut) * t * now, (t) => (0.5 + 0.9 * t) * (1 - Math.max(0, t * now - 0.94) / 0.06), 1.15, taut ? 0.9 : 0, -seconds * 6);
     }
 
     const belief = cares ? mind.where.get(PLAYER) : undefined;
@@ -160,7 +162,7 @@ export class Thoughts {
       const [fx, fy, fz] = [from.x, from.y, from.z];
       const lift = Math.min(1.6, from.distanceTo(b.set(bx, by, bz)) * 0.14);
       const lines = listening > 0.4 ? this.linesThrough : this.lines;
-      lines.add((t, out) => out.set(fx + (bx - fx) * t, fy + (by - fy) * t + Math.sin(t * Math.PI) * lift, fz + (bz - fz) * t), color, () => 0.012, (t) => ghost.show * (0.35 + 0.3 * Math.sin(t * Math.PI)), 0.6, 0.7, -seconds * 2.2);
+      lines.add((t, out) => out.set(fx + (bx - fx) * t, fy + (by - fy) * t + Math.sin(t * Math.PI) * lift, fz + (bz - fz) * t), color, () => 0.02, (t) => ghost.show * (0.7 + 0.4 * Math.sin(t * Math.PI)), 1.1, 0.7, -seconds * 2.2);
     }
   }
 

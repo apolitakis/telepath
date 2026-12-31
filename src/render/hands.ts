@@ -92,13 +92,13 @@ function numbers(p: Pose): number[] {
 /** Poses are written for the right hand. The left one mirrors them. */
 export const POSES = {
   rest: { at: [0.17, -0.175, -0.43], turn: [0.34, 0.3, -0.35], curl: [0.2, 0.16, 0.24, 0.33, 0.42], spread: 0.4, wrist: -0.1 },
-  ready: { at: [0.155, -0.15, -0.44], turn: [0.45, 0.26, -0.3], curl: [0.15, 0.06, 0.12, 0.26, 0.36], spread: 0.75, wrist: 0.1 },
+  ready: { at: [0.165, -0.175, -0.43], turn: [0.45, 0.26, -0.3], curl: [0.15, 0.06, 0.12, 0.26, 0.36], spread: 0.75, wrist: 0.1 },
   run: { at: [0.21, -0.2, -0.38], turn: [0.6, 0.35, -0.8], curl: [0.55, 0.6, 0.65, 0.7, 0.72], spread: 0.1 },
   /** Two fingers go in, and the rest gets out of the way. */
-  jab: { at: [0.075, -0.105, -0.56], turn: [0.27, 0.23, 0.15], curl: [0.8, 0.0, 0.03, 0.95, 1], spread: 0.05, wrist: -0.12 },
+  jab: { at: [0.085, -0.125, -0.55], turn: [0.45, 0.24, 0.12], curl: [0.8, 0.0, 0.03, 0.95, 1], spread: 0.05, wrist: -0.3 },
   wind: { at: [0.17, -0.14, -0.34], turn: [0.5, 0.4, -0.3], curl: [0.7, 0.25, 0.3, 0.85, 0.95], spread: 0.1, wrist: 0.35 },
   /** Hands beside the head, feeling for a sound. */
-  listen: { at: [0.27, -0.06, -0.42], turn: [1.05, -0.1, 0.5], curl: [0.2, 0.06, 0.12, 0.22, 0.34], spread: 1.1, wrist: 0.35 },
+  listen: { at: [0.33, -0.13, -0.42], turn: [1.0, -0.05, 0.6], curl: [0.2, 0.06, 0.12, 0.22, 0.34], spread: 1.1, wrist: 0.35 },
   climb: { at: [0.17, 0.0, -0.44], turn: [0.95, 0.1, 0.1], curl: [0.4, 0.55, 0.55, 0.55, 0.55], spread: 0.3, wrist: 0.7 },
   hurt: { at: [0.12, -0.07, -0.38], turn: [1.1, 0.5, 0.4], curl: [0.3, 0.3, 0.3, 0.35, 0.4], spread: 0.8, wrist: 0.5 },
 } as const satisfies Record<string, Pose>;
@@ -115,7 +115,7 @@ export class Hand {
   private readonly bones: Bone[];
   private readonly side: 1 | -1;
   private readonly now: number[];
-  private readonly speed = new Array<number>(N).fill(0);
+  private readonly speed = Array.from({ length: N }, () => 0);
   private want: number[];
   /** How fast it goes where it wants, and how much it swings past. */
   private stiff = 170;
@@ -204,7 +204,10 @@ export class Hand {
         }
       }
     }
-    const [x, y, z, pitch, yaw, roll, thumb, index, middle, ring, little, spread, wrist] = this.now;
+    const [x, y, z, pitch, yaw, roll] = this.now;
+    // A finger bends one way only, however hard it is thrown.
+    const [thumb, index, middle, ring, little] = this.now.slice(6, 11).map((v) => Math.max(-0.12, Math.min(1.08, v)));
+    const [spread, wrist] = this.now.slice(11);
     this.root.position.set((x + sway[0] * this.side) * this.side, y + sway[1], z + sway[2]);
     this.root.rotation.set(pitch + tilt[0], (yaw * 1 + tilt[1] * this.side) * this.side, (roll + tilt[2] * this.side) * this.side, 'YXZ');
     const b = this.bones;

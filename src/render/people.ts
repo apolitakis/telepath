@@ -76,6 +76,8 @@ class Body {
   private fallZ = 1;
   private readonly tails = [0, 0];
   private struck = 0;
+  /** Seconds the body still hangs in the moment of a hit. */
+  private still = 0;
   /** Where the head is in the world this frame. */
   readonly head = new Vector3();
   /** The end of the gun. */
@@ -149,7 +151,10 @@ class Body {
     return Math.hypot(p.vx, p.vz) > 0.5 ? STANCES.walk : STANCES.stand;
   }
 
-  update(p: Person, tick: number, part: number, dt: number, seconds: number): void {
+  update(p: Person, tick: number, part: number, frame: number, seconds: number): void {
+    // A hit holds the body for a moment before it answers.
+    const dt = this.still > 0 ? 0 : frame;
+    this.still -= frame;
     if (this.tick !== tick) {
       this.reach(p);
       if (tick - this.tick > 4 || Math.hypot(this.to.x - this.from.x, this.to.z - this.from.z) > 1) this.from = this.to;
@@ -174,6 +179,7 @@ class Body {
       whip.vcx += z * 7 * how;
       whip.vcz -= x * 7 * how;
       this.struck = how;
+      this.still = how > 1 ? 0.085 : 0.035;
       if (p.down) [this.fallX, this.fallZ] = [x, z];
     }
     for (let left = dt; left > 0; left -= 1 / 120) {
@@ -262,7 +268,7 @@ class Body {
 
     // --- Arms and gun ---
     const rate = stance === STANCES.aim || p.daze > 0 ? 20 : 9;
-    for (const [hand, want] of [[this.handR, stance.handR], [this.handL, stance.handL]] as const) hand.lerp(tmp[0].set(...want), 1 - Math.exp(-rate * dt * (dt > 1 ? 100 : 1)));
+    for (const [hand, want] of [[this.handR, stance.handR], [this.handL, stance.handL]] as const) hand.lerp(tmp[0].set(...want), 1 - Math.exp(-rate * dt));
     chest.updateMatrixWorld(true);
     // Hands follow the chest, as far as it has moved from where it rests.
     const carry = (hand: Vector3, side: 1 | -1, out: Vector3): Vector3 => {

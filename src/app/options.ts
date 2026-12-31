@@ -10,6 +10,8 @@ export interface Options {
   /** Skip the title. */
   play: boolean;
   perf: boolean;
+  /** All five parts over every head from the start. */
+  minds: boolean;
   mute: boolean;
   seed: string;
   set: Record<string, number>;
@@ -30,6 +32,7 @@ export function readOptions(query: string): Options {
     manual: flag('manual'),
     play: flag('play'),
     perf: flag('perf'),
+    minds: flag('minds'),
     mute: flag('mute'),
     seed: take('seed') ?? 'first',
     set: Object.fromEntries((take('set')?.split(',') ?? []).map((pair) => pair.split(':')).map(([name, to]) => [name, Number(to)])),

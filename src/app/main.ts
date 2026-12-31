@@ -1,15 +1,19 @@
 import '../ui/theme.css';
 import { BLOCK, DOORS, KINDS, SITUATIONS, START } from '../content/index.ts';
 import type { InputFrame } from '../sim/input.ts';
-import { STILL } from '../sim/input.ts';
+import { BUTTON, STILL } from '../sim/input.ts';
+import { PLAYER, sideOf } from '../sim/mind.ts';
 import type { Cast } from '../sim/people.ts';
 import { DT, eyeHeight } from '../sim/player.ts';
 import { createWorld, doorAhead, step, type World } from '../sim/world.ts';
 import { POSES, type Pose } from '../render/hands.ts';
 import { View, type Eyes } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
+import { Sound } from '../audio/index.ts';
+import { mindAhead } from '../sim/spike.ts';
 import { Pages } from '../ui/pages.ts';
 import { prompt } from '../ui/prompts.ts';
+import { Voices } from '../ui/voices.ts';
 import { Controls, type Tool } from './controls.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
 import { readOptions } from './options.ts';
@@ -31,6 +35,8 @@ let world = fresh();
 const view = new View(world, settings);
 const controls = new Controls(window, settings);
 const pages = new Pages(settings);
+const voices = new Voices();
+const sound = new Sound(settings);
 controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
 
@@ -38,7 +44,7 @@ const dot = h('div.dot');
 const offer = h('div.offer', { hidden: true });
 const word = h('div.word', { hidden: true });
 const perf = h('div.perf', { hidden: !options.perf });
-document.body.append(view.canvas, dot, offer, word, pages.root, perf);
+document.body.append(view.canvas, voices.root, dot, offer, word, pages.root, perf);
 
 /** The eyes at the last tick and the one before, to draw between. */
 const eyes = { from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, dip: 0, dipSpeed: 0, bob: 0 };
@@ -50,7 +56,11 @@ function placeEyes(): void {
 placeEyes();
 eyes.from = eyes.to;
 
-let frozen = false;
+let showMinds = options.minds;
+/** Q is held. */
+let listening = false;
+/** Ticks since the player was knocked out. */
+let out = 0;
 let late = 0;
 let seconds = 0;
 let notes: Note[] = readNotes();
@@ -65,7 +75,12 @@ function say(text: string, forSeconds = 1.6): void {
 let quiet = 0;
 
 function tick(input: InputFrame): void {
+  listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone;
   step(world, input);
+  view.happen(world);
+  sound.happen(world.happened);
+  rumble();
+  if (world.player.gone && ++out > 50) return restart();
   placeEyes();
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
   const rise = eyes.to.y - eyes.from.y;
@@ -73,6 +88,43 @@ function tick(input: InputFrame): void {
   for (const e of world.happened) if (e.what === 'land') eyes.dipSpeed -= Math.min(2.4, e.how * 0.16);
   eyes.dipSpeed += (-eyes.dip * 190 - eyes.dipSpeed * 20) * DT;
   eyes.dip += eyes.dipSpeed * DT;
+}
+
+/** What a hand on a controller feels. */
+function rumble(): void {
+  const { pads, device } = controls;
+  if (device === 'keys') return;
+  const now = performance.now();
+  for (const { what, how } of world.happened) {
+    if (what === 'cast') pads.rumble(0, 0.35, 40, now);
+    else if (what === 'jab') pads.rumble(0.45, 0.5, 80, now);
+    else if (what === 'crack') pads.rumble(1, 0.8, 190, now);
+    else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
+    else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
+  }
+}
+
+function restart(): void {
+  world = fresh(world);
+  view.reset();
+  voices.reset();
+  controls.yaw = world.player.yaw;
+  controls.pitch = 0;
+  out = 0;
+  placeEyes();
+  eyes.from = eyes.to;
+  eyes.dip = eyes.dipSpeed = 0;
+}
+
+/** How tight things are, for the music: 0 nobody knows, 1 somebody wonders, 2 a search, 3 a fight, 4 it goes badly. */
+function tension(): number {
+  let most = 0;
+  for (const p of world.people) {
+    if (p.down || sideOf(p.mind, PLAYER) !== 'foe') continue;
+    const does = p.mind.wants.do;
+    most = Math.max(most, does === 'fight' ? 3 : does === 'search' ? 2 : does === 'look' || (p.mind.sees.get(PLAYER) ?? 0) > 0.25 ? 1 : 0);
+  }
+  return most === 3 && world.player.health < 40 ? 4 : most;
 }
 
 function look(part: number): Eyes {
@@ -116,6 +168,7 @@ async function catchMouse(): Promise<boolean> {
 
 let refused = 0;
 pages.onGo = () => {
+  if (!options.mute) sound.wake();
   if (controls.device !== 'keys') return play();
   void catchMouse().then((ok) => {
     // Refused twice, it isn't coming, and playing without it beats not playing.
@@ -182,15 +235,12 @@ function tool(what: Tool): void {
   if (what === 'pause') pause();
   else if (what === 'note') write();
   else if (what === 'freeze') {
-    frozen = !frozen;
-    say(frozen ? 'Time stands still' : 'Time runs');
+    world.still = !world.still;
+    say(world.still ? 'Time stands still' : 'Time runs');
+  } else if (what === 'minds') {
+    showMinds = !showMinds;
   } else if (what === 'reset') {
-    world = fresh(world);
-    controls.yaw = world.player.yaw;
-    controls.pitch = 0;
-    placeEyes();
-    eyes.from = eyes.to;
-    eyes.dip = eyes.dipSpeed = 0;
+    restart();
     say('Start over');
   }
 }
@@ -236,6 +286,13 @@ function frame(now: number): void {
     if (late > DT) late = 0;
   } else if (pages.open === 'title') seconds += dt;
   show(running ? late / DT : 1);
+  const p = world.player;
+  // A stick gets heavier over a mind, which is most of what aim help should be.
+  controls.drag = controls.device !== 'keys' && running && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: 0.035 }) ? settings.help / 2 : 0;
+  sound.update({
+    dt, tension: tension(), ears: { x: p.x, y: p.y + eyeHeight(p), z: p.z, yaw: controls.yaw }, listening: listening && running,
+    minds: world.people.filter((o) => !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
+  });
   if (options.perf) {
     times.push(now);
     while (times[0] < now - 1000) times.shift();
@@ -244,11 +301,13 @@ function frame(now: number): void {
   }
 }
 
-function show(part: number): void {
+function show(part: number, paint = true): void {
   let at = look(part);
   // Behind the title the view drifts over the plaza.
   if (pages.open === 'title') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0 };
-  view.draw(world, at, seconds, part);
+  view.draw(world, at, seconds, part, listening, paint);
+  if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening, showMinds);
+  voices.root.hidden = pages.open !== null;
   dot.hidden = pages.open !== null;
   const door = pages.open ? null : doorAhead(world);
   offer.hidden = !door;
@@ -296,6 +355,7 @@ window.telepath = {
     for (let i = 0; i < n; i++) {
       tick({ ...STILL, yaw: controls.yaw, pitch: controls.pitch, ...input });
       seconds += DT;
+      if (i % 2 === 1) show(1, false);
     }
   },
   draw: () => show(1),

@@ -3,7 +3,7 @@ import type { Feeling } from '../sim/mind.ts';
 /** Each feeling has a color, and in render/thoughts.ts also a shape and a movement of its own. */
 export const FEELING: Record<Feeling, { color: number; name: string }> = {
   /** Thin needles that shiver. */
-  fear: { color: 0xd8ff3a, name: 'Fear' },
+  fear: { color: 0xb4ff00, name: 'Fear' },
   /** Splinters that burst outward. */
   anger: { color: 0xff3b1f, name: 'Anger' },
   /** Slow rings, like water. */

@@ -27,6 +27,8 @@ export type Side = 'friend' | 'foe' | 'none';
 export interface Belief {
   who: number;
   x: number; y: number; z: number;
+  /** How far they crouched when last seen. */
+  low: number;
   /** 0 to 1. A sound is worth less than a look. */
   sure: number;
   tick: number;
@@ -78,8 +80,8 @@ export function sideOf(m: Mind, who: number): Side {
   return m.sides.get(who) ?? 'none';
 }
 
-export function believe(m: Mind, who: number, x: number, y: number, z: number, sure: number, tick: number, lie = false): Belief {
-  const b = { who, x, y, z, sure, tick, lie };
+export function believe(m: Mind, who: number, x: number, y: number, z: number, sure: number, tick: number, lie = false, low = 0): Belief {
+  const b = { who, x, y, z, low, sure, tick, lie };
   m.where.set(who, b);
   return b;
 }

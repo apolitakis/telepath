@@ -2,6 +2,7 @@ import { Color, Mesh, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { Settings } from '../app/settings.ts';
 import type { World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
+import { Casts } from './casts.ts';
 import { Finish } from './finish.ts';
 import { foliage, foliageShadow, paintLeaves } from './foliage.ts';
 import { Hands } from './hands.ts';
@@ -9,6 +10,7 @@ import { lookOf, shared, Sun } from './light.ts';
 import { Crowd } from './people.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
 import { seaMesh, skyMesh } from './sky.ts';
+import { Thoughts } from './thoughts.ts';
 
 /** Where the eyes are this frame, between two ticks. */
 export interface Eyes {
@@ -28,6 +30,8 @@ export class View {
   readonly finish: Finish;
   readonly hands = new Hands();
   readonly crowd = new Crowd();
+  readonly casts = new Casts();
+  readonly thoughts = new Thoughts();
   private readonly sun = new Sun();
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
@@ -39,6 +43,7 @@ export class View {
   private seconds = -1;
   private pace = 0;
   private air = 0;
+  private listen = 0;
 
   constructor(world: World, settings: Settings) {
     this.settings = settings;
@@ -50,7 +55,7 @@ export class View {
     const block = blockMesh(boxes);
     const leaves = foliage(boxes);
     this.doors = new Doors(world.space.doors);
-    this.scene.add(block, leaves, this.doors.group, seaMesh(), skyMesh(), glassMesh(boxes), this.crowd.group);
+    this.scene.add(block, leaves, this.doors.group, seaMesh(), skyMesh(), glassMesh(boxes), this.crowd.group, this.thoughts.group, this.casts.group);
     const blockShade = new Mesh(block.geometry, flat);
     blockShade.frustumCulled = false;
     this.stillShade.add(blockShade, foliageShadow(leaves));
@@ -82,7 +87,19 @@ export class View {
     this.camera.aspect = this.handCamera.aspect = w / h;
   }
 
-  draw(world: World, eyes: Eyes, seconds: number, part = 1): void {
+  /** What a tick did. Call it after every one. */
+  happen(world: World): void {
+    this.casts.happen(world, world.happened, this.hands, this.crowd);
+  }
+
+  /** The world starts over. */
+  reset(): void {
+    this.casts.reset();
+    this.thoughts.reset();
+  }
+
+  /** Without `paint` everything moves on and nothing is drawn, for tools that skip ahead. */
+  draw(world: World, eyes: Eyes, seconds: number, part = 1, listening = false, paint = true): void {
     this.fit();
     shared.time.value = seconds;
     this.finish.mood.time.value = seconds;
@@ -91,8 +108,10 @@ export class View {
     const wide = (this.settings.fov * Math.PI) / 180;
     this.camera.fov = (2 * Math.atan(Math.tan(wide / 2) / Math.max(1.2, this.camera.aspect)) * 180) / Math.PI;
     this.camera.position.set(eyes.x, eyes.y, eyes.z);
-    this.camera.rotation.set(eyes.pitch, eyes.yaw, eyes.roll, 'YXZ');
+    const rattle = this.casts.mood(this.settings).shake * 0.012;
+    this.camera.rotation.set(eyes.pitch + Math.sin(seconds * 71) * rattle, eyes.yaw + Math.sin(seconds * 83) * rattle, eyes.roll, 'YXZ');
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
     const dim = this.sun.brightness(eyes.x, eyes.y, eyes.z);
@@ -109,6 +128,18 @@ export class View {
     this.finish.mood.open.value = this.open;
     this.doors.update(world.space.doors);
     this.crowd.update(world, part, seconds);
+    this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
+    this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening);
+    this.thoughts.update(world, this.crowd, this.camera, passed, seconds, this.listen);
+    const { mood } = this.finish;
+    mood.listen.value = this.listen;
+    mood.flash.value = this.casts.mood(this.settings).flash;
+    // Ink comes in from the side the last bullet came from, and stays while you are badly hurt.
+    const since = (world.tick - me.hurtAt) / 60;
+    const worn = 1 - me.health / 100;
+    const [s, c] = [Math.sin(eyes.yaw), Math.cos(eyes.yaw)];
+    mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? Math.min(1.9, 0.9 + since * 1.6) : Math.max(worn * 0.72, 0.62 * Math.exp(-since * 2.2) * (me.hurtAt > 0 ? 1 : 0)), Math.exp(-since * 0.7));
+    if (!paint) return;
     this.renderer.info.reset();
     if (this.stale) this.sun.drawStill(this.renderer, this.stillShade);
     this.stale = false;

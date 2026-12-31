@@ -58,6 +58,8 @@ export interface World {
   readonly shots: Shot[];
   readonly spike: Spike;
   tick: number;
+  /** Everybody but the player stands still. */
+  still: boolean;
   /** The last tick somebody looked for a way. */
   pathAt: number;
   /** What happened in the last tick. */
@@ -79,7 +81,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(),
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old ? old.paths.on(space) : new Paths(space, -30, -30, 30, 23),
-    tick: 0, pathAt: -1, happened: [],
+    tick: 0, still: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   return w;
@@ -134,6 +136,9 @@ export function doorAhead(w: World): Door | null {
 /** How loud feet are, in meters of walking. */
 const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9 } as const;
 
+/** Nobody runs with their hands at their temples. */
+const LISTENING = { speed: 0.62, jump: 1, run: false };
+
 export function step(w: World, input: InputFrame): void {
   w.happened = [];
   const p = w.player;
@@ -141,7 +146,7 @@ export function step(w: World, input: InputFrame): void {
     p.held = input.buttons;
     p.pressed = 0;
   } else {
-    movePlayer(w.space, p, input, PLAIN, (what, how) => {
+    movePlayer(w.space, p, input, input.buttons & BUTTON.listen ? LISTENING : PLAIN, (what, how) => {
       // Creeping is nearly silent, and running isn't.
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud);
@@ -151,8 +156,10 @@ export function step(w: World, input: InputFrame): void {
     if (p.health < 100 && w.tick - p.hurtAt > REST) p.health = Math.min(100, p.health + 25 * DT);
   }
   for (const door of w.space.doors) moveDoor(w, door);
-  stepPeople(w);
-  stepShots(w);
+  if (!w.still) {
+    stepPeople(w);
+    stepShots(w);
+  }
 
   // Out of the world somehow, so back to the start.
   if (p.y < -6) {

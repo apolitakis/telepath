@@ -1,9 +1,13 @@
-import type { InputFrame } from '../src/sim/input.ts';
+import { BUTTON, type InputFrame } from '../src/sim/input.ts';
+
+import type { World } from '../src/sim/world.ts';
 
 /** A fixed place to look from: the address, then what is pressed and for how many ticks. */
 export interface Scene {
   query: string;
   /** Shows this page over it. */
+  /** Changes the world first. It runs in the page, so it can't use anything from here. */
+  before?: (world: World) => void;
   page?: 'title' | 'pause';
   steps?: [ticks: number, input?: Partial<InputFrame>][];
 }
@@ -21,4 +25,17 @@ export const SCENES: Record<string, Scene> = {
   roofs: { query: 'at=22,5.6,-1,62,-12' },
   sea: { query: 'at=-2,8.4,-9,195,-14' },
   alley: { query: 'at=-11,0,-27,185,4' },
+  /** People. Use --strip on these. */
+  spike: { query: 'situation=pair&at=4.6,0,-2.2,0,3', steps: [[12], [40, { buttons: BUTTON.spike, pitch: 0.03 }]] },
+  third: { query: 'situation=pair&at=4.6,0,-2.2,0,3', steps: [[12], [40, { buttons: BUTTON.spike, pitch: 0.03 }], [30, { buttons: BUTTON.spike, pitch: 0.03 }]] },
+  noticed: { query: 'situation=pair&at=1,0,3,-20,0', steps: [[60]] },
+  aimed: { query: 'situation=pair&at=-6,0,3,-20,0', steps: [[170]] },
+  believed: {
+    query: 'situation=pair&at=11.6,0,-1.5,75,-4',
+    before: (w) => {
+      for (const p of w.people) p.mind.where.set(0, { who: 0, x: 5, y: 0, z: -1, low: 0, sure: 0.95, tick: 40, lie: true });
+    },
+    steps: [[34, { buttons: BUTTON.crouch }]],
+  },
+  listen: { query: 'situation=pair&at=1,0,2,0,0', steps: [[30, { buttons: BUTTON.listen }]] },
 };

@@ -23,9 +23,9 @@ export interface Kit {
 }
 export const KITS: readonly Kit[] = [
   { id: 'throw', name: 'Take and throw', color: 0xff5a36, left: 'take', right: 'throw' },
-  { id: 'wire', name: 'Wire', color: 0x1f49d6, left: 'tie', right: 'knot' },
-  { id: 'edit', name: 'Edit', color: 0xffbe1a, left: 'place', right: 'swap' },
-  { id: 'ride', name: 'Ride', color: 0xd8265a, left: 'enter', right: 'twitch' },
+  { id: 'wire', name: 'Wire', color: 0xffc21f, left: 'tie', right: 'knot' },
+  { id: 'edit', name: 'Edit', color: 0x7a3cff, left: 'place', right: 'swap' },
+  { id: 'ride', name: 'Ride', color: 0xff4fa0, left: 'enter', right: 'twitch' },
 ];
 
 /** In a half circle before the player, with a way through the middle. */

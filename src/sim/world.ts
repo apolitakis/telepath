@@ -320,7 +320,7 @@ function stepShots(w: World): void {
     w.shots.splice(i, 1);
     if (s.age >= 90 && !wall && who === -1) continue;
     tell(w, 'impact', who === -1 ? 0.4 : 1, s.x, s.y, s.z, who);
-    if (who === PLAYER) hurtPlayer(w, 15, s.by, s.dx, s.dz);
+    if (who === PLAYER) hurtPlayer(w, 11, s.by, s.dx, s.dz);
     else if (who > 0) {
       const o = w.people[who - 1];
       unhelm(w, o);

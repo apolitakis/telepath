@@ -118,7 +118,7 @@ export class Thoughts {
   /** A line of light that reaches for you as somebody notices you, and a figure where they think you are. */
   private attention(w: World, p: Person, head: Vector3, camera: PerspectiveCamera, dt: number, seconds: number, listening: number): void {
     const { mind } = p;
-    const cares = sideOf(mind, PLAYER) === 'foe' && !p.down;
+    const cares = sideOf(mind, PLAYER) === 'foe' && !p.down && !p.ridden;
     const sees = cares ? mind.sees.get(PLAYER) ?? 0 : 0;
     const was = this.seen.get(p.id) ?? 0;
     const now = was + (sees - was) * (1 - Math.exp(-dt * 14));
@@ -127,7 +127,7 @@ export class Thoughts {
     const from = a.copy(head);
     if (now > 0.03) {
       // It ends at your chest, low in the view, so that every line from every head runs together there.
-      const to = b.set(0, -0.36, -0.62).applyQuaternion(camera.quaternion).add(camera.position);
+      const to = w.powers.ride ? b.set(w.player.x, w.player.y + 1.2, w.player.z) : b.set(0, -0.36, -0.62).applyQuaternion(camera.quaternion).add(camera.position);
       const [fx, fy, fz, tx, ty, tz] = [from.x, from.y, from.z, to.x, to.y, to.z];
       const far = from.distanceTo(to);
       const loose = (1 - now) * 0.35 + 0.02;

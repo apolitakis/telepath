@@ -171,6 +171,7 @@ export class View {
     const { carry } = world.powers;
     this.edge += ((carry ? 0.2 + 0.25 * Math.min(1, carry.much) : 0) - this.edge) * (1 - Math.exp(-passed * 5));
     mood.edge.value = this.edge * [0.5, 1, 1.5][this.settings.flash];
+    mood.bend.value = this.edge * (carry?.what === 'fear' || carry?.what === 'anger' ? 1.6 : 0.7) * [0, 0.6, 1.8][this.settings.bend];
     if (carry) mood.tint.value.setHex(FEELING[carry.what].color);
     mood.flash.value = this.casts.mood(this.settings).flash;
     // Ink comes in from the side the last bullet came from, and stays while you are badly hurt.

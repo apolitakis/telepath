@@ -1,5 +1,6 @@
 /** What the address bar can ask for. The table in CLAUDE.md lists them. */
 export interface Options {
+  /** A look by its id, instead of the one in the settings. */
   look: string;
   /** Which situation waits in the plaza. */
   situation: string;
@@ -28,7 +29,7 @@ export function readOptions(query: string): Options {
   };
   const flag = (name: string): boolean => (take(name) ?? '0') !== '0';
   const options: Options = {
-    look: take('look') ?? 'festival',
+    look: take('look') ?? '',
     situation: take('situation') ?? '',
     hands: take('hands')?.split(',') ?? [],
     at: take('at')?.split(',').map(Number) ?? null,

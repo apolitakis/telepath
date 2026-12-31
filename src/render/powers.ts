@@ -32,7 +32,7 @@ interface Move {
   stiff: number;
   damp: number;
   left: number;
-  then?: Move;
+  after?: Move;
 }
 
 /** How a handful of one feeling looks: long needles, splinters, a smooth ring, drops or loose threads. */
@@ -95,7 +95,7 @@ export class Works {
 
   private move(side: Side, ...moves: [pose: Pose, seconds: number, stiff: number, damp: number][]): void {
     let next: Move | undefined;
-    for (const [pose, left, stiff, damp] of moves.toReversed()) next = { pose, left, stiff, damp, then: next };
+    for (const [pose, left, stiff, damp] of moves.toReversed()) next = { pose, left, stiff, damp, after: next };
     this.moves[side] = next ?? null;
   }
 
@@ -221,7 +221,7 @@ export class Works {
     shards.begin();
     for (const side of ['left', 'right'] as const) {
       const m = this.moves[side];
-      if (m && (m.left -= dt) <= 0) this.moves[side] = m.then ?? null;
+      if (m && (m.left -= dt) <= 0) this.moves[side] = m.after ?? null;
     }
 
     for (let i = this.flights.length - 1; i >= 0; i--) {
@@ -265,7 +265,7 @@ export class Works {
         const mid = Math.sin(t * Math.PI);
         out.y += -mid * sag + Math.sin(t * far * 2.6 + seconds * 26 + strand * 3) * shake * mid;
         out.x += Math.cos(t * far * 2.1 + seconds * 21 + strand * 3) * shake * mid;
-      }, WIRE, () => 0.011 + this.surge * 0.016, () => much * (0.9 + this.surge * 1.4), 1, 0.5, (strand ? 1 : -1) * seconds * (1.4 + this.surge * 9));
+      }, WIRE, () => 0.02 + this.surge * 0.02, () => much * (1.3 + this.surge * 1.4), 1.6, 0.5, (strand ? 1 : -1) * seconds * (1.4 + this.surge * 9));
     };
     for (const { a: from, b: to, tick } of s.wires) {
       const [p, q] = [ends(from, 'right'), ends(to, 'right')];

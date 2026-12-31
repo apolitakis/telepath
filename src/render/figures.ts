@@ -148,7 +148,7 @@ export const FIGURES: Record<string, Figure> = {
   officer: {
     lumps: officer, size: 1.12, gun: true, helmet: bell,
     paints: [
-      { color: 0xa3123f, shine: 0.1, stuff: 1 }, { color: 0xffe2b0, shine: 0.1, stuff: 1 }, { color: 0x3a1f38, shine: 0.3 },
+      { color: 0x0a7f5a, shine: 0.1, stuff: 1 }, { color: 0xffe2b0, shine: 0.1, stuff: 1 }, { color: 0x3a1f38, shine: 0.3 },
       { color: 0xa87458, shine: 0.2 }, { color: 0x2b2140, shine: 1, stuff: 3 }, { color: 0xe0a63a, shine: 0.95, stuff: 3 },
     ],
   },
@@ -164,8 +164,8 @@ export const FIGURES: Record<string, Figure> = {
   guard: {
     lumps: guard, size: 1.04, gun: true,
     paints: [
-      { color: 0x2747c9, shine: 0.08, stuff: 1 }, { color: 0xf3e6c8, shine: 0.1, stuff: 1 }, { color: 0x5b2a4c, shine: 0.3 },
-      { color: 0xffbe1a, shine: 0.7 }, { color: 0xffb545, shine: 1, stuff: 3 }, { color: 0xff5a36, shine: 0.35 },
+      { color: 0xffc814, shine: 0.08, stuff: 1 }, { color: 0x5a22b8, shine: 0.1, stuff: 1 }, { color: 0x3d2258, shine: 0.3 },
+      { color: 0x6a2be0, shine: 0.75 }, { color: 0xffb545, shine: 1, stuff: 3 }, { color: 0xff5a36, shine: 0.35 },
     ],
   },
 };

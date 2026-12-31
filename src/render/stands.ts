@@ -99,11 +99,11 @@ export class Stands {
       } else for (const r of [0.1, 0.055, 0.02]) {
         // An eye that looks around.
         const look = r < 0.09 ? Math.sin(seconds * 1.6) * 0.03 : 0;
-        const right_ = new Vector3(1, 0, 0).applyQuaternion(root.quaternion);
+        const across = new Vector3(1, 0, 0).applyQuaternion(root.quaternion);
         this.lines.add((t, out) => {
           const turn = t * Math.PI * 2;
           const x = Math.cos(turn) * r * (r > 0.09 ? 1.25 : 1) + look;
-          out.set(mid.x + right_.x * x, mid.y + Math.sin(turn) * r * (r > 0.09 ? 0.6 : 1), mid.z + right_.z * x);
+          out.set(mid.x + across.x * x, mid.y + Math.sin(turn) * r * (r > 0.09 ? 0.6 : 1), mid.z + across.z * x);
         }, PLAIN, () => 0.005, () => 1.4, 1);
       }
     });

@@ -7,7 +7,11 @@ export interface Setting {
   tip?: string;
 }
 
+/** In the order of the City setting. */
+export const CITIES = ['festival', 'coral', 'hothouse'] as const;
+
 export const SETTINGS = {
+  city: { label: 'City', levels: ['Festival', 'Coral', 'Hothouse'], start: 0, tip: 'Three ways this place could look. Changing it takes a moment.' },
   fov: { label: 'Field of view', levels: { min: 70, max: 110, step: 5, unit: '°' }, start: 90 },
   mouse: { label: 'Mouse speed', levels: { min: 1, max: 20, step: 1 }, start: 8 },
   stick: { label: 'Stick speed', levels: { min: 1, max: 20, step: 1 }, start: 9 },

@@ -18,7 +18,7 @@ import { Voices } from '../ui/voices.ts';
 import { Controls, type Tool } from './controls.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
 import { readOptions } from './options.ts';
-import { keepSettings, loadSettings } from './settings.ts';
+import { CITIES, keepSettings, loadSettings } from './settings.ts';
 
 declare const __BUILD__: string;
 
@@ -186,6 +186,22 @@ function look(part: number): Eyes {
   };
 }
 
+/** Puts on the look from the settings. It takes a moment, and the last one asked for wins. */
+let worn = '';
+let dressing = false;
+async function dress(): Promise<void> {
+  const want = (): string => (worn === '' && options.look) || CITIES[settings.city];
+  if (dressing) return;
+  dressing = true;
+  while (worn !== want()) {
+    const id = want();
+    await view.wear(id);
+    worn = id;
+    if (id === options.look) break;
+  }
+  dressing = false;
+}
+
 // --- Pages, the mouse and the notes ---
 
 let writing: HTMLTextAreaElement | null = null;
@@ -220,7 +236,10 @@ pages.onGo = () => {
     else pages.show(pages.open ?? 'pause', 'The browser kept the mouse. Click once more.');
   });
 };
-pages.onSet = () => keepSettings(settings);
+pages.onSet = () => {
+  keepSettings(settings);
+  void dress();
+};
 pages.extra = () => {
   if (notes.length === 0) return null;
   const copy = h('button', { type: 'button' }, h('u', null, `Copy ${notes.length === 1 ? 'your note' : `${notes.length} notes`}`));
@@ -257,7 +276,7 @@ function write(): void {
     writing = null;
     panel.remove();
     if (keep && box.value.trim()) {
-      notes = addNote(world, box.value.trim(), `look ${options.look}`, __BUILD__);
+      notes = addNote(world, box.value.trim(), `look ${worn}`, __BUILD__);
       say('Kept. Copy your notes from the pause page');
     }
     if (controls.device === 'keys') void catchMouse().then((ok) => (ok ? play() : pause()));
@@ -398,7 +417,7 @@ declare global {
   }
 }
 
-await view.wear(options.look);
+await dress();
 await document.fonts.ready;
 if (options.play || options.manual) play();
 else pages.show('title');

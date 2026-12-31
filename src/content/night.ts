@@ -1,0 +1,157 @@
+/**
+ * The night city: what its surfaces are, what shines in it, and the towers around it.
+ * The baker, the shapes and the shaders all read this, so what is seen is what lights the walls.
+ */
+import type { Skin } from './shape.ts';
+
+/** Photographed surfaces: the file, how many meters one picture covers, and its average in linear light (tools/surfaces.py prints it). */
+export const SURFACES = [
+  { id: 'granite_tile_03', wide: 1.8, mean: [0.125, 0.102, 0.083] },
+  { id: 'asphalt_02', wide: 3, mean: [0.076, 0.075, 0.067] },
+  { id: 'concrete_wall_006', wide: 3, mean: [0.071, 0.056, 0.042] },
+  { id: 'worn_plaster_wall', wide: 3, mean: [0.177, 0.151, 0.109] },
+  { id: 'dirty_concrete', wide: 3, mean: [0.183, 0.169, 0.141] },
+  { id: 'concrete_layers_02', wide: 2.4, mean: [0.2, 0.19, 0.171] },
+  { id: 'rectangular_facade_tiles', wide: 1.5, mean: [0.083, 0.079, 0.067] },
+  { id: 'long_white_tiles', wide: 1.3, mean: [0.582, 0.543, 0.466] },
+  { id: 'worn_shutter', wide: 1.8, mean: [0.043, 0.037, 0.03] },
+  { id: 'metal_plate_02', wide: 2, mean: [0.085, 0.063, 0.046] },
+  { id: 'rusty_painted_metal', wide: 2, mean: [0.146, 0.042, 0.023] },
+  { id: 'green_metal_rust', wide: 1.5, mean: [0.042, 0.063, 0.029] },
+  { id: 'dark_wooden_planks', wide: 2, mean: [0.086, 0.068, 0.049] },
+  { id: 'wood_table_worn', wide: 1.5, mean: [0.083, 0.028, 0.008] },
+  { id: 'hangar_concrete_floor', wide: 3, mean: [0.03, 0.026, 0.024] },
+  { id: 'dirty_carpet', wide: 1.6, mean: [0.022, 0.018, 0.012] },
+  { id: 'dark_paneled_wood', wide: 1.8, mean: [0.023, 0.007, 0.006] },
+  { id: 'rusty_metal_04', wide: 1.4, mean: [0.105, 0.074, 0.056] },
+] as const;
+export type SurfaceId = (typeof SURFACES)[number]['id'];
+
+/** How a part of the block wears a surface: how bright, how much of its own color stays, how smooth, and how much metal. */
+export interface Wear { of: SurfaceId; bright: number; color?: number; tint?: readonly [number, number, number]; rough?: number; metal?: number }
+
+const COOL = [0.94, 1, 1.08] as const;
+export const WEAR: Record<Skin, Wear> = {
+  paving: { of: 'granite_tile_03', bright: 0.62, color: 0.35, tint: COOL, rough: 0.55 },
+  road: { of: 'asphalt_02', bright: 0.62, color: 0.3, tint: COOL, rough: 0.75 },
+  plaster: { of: 'worn_plaster_wall', bright: 0.75, color: 0.5 },
+  plaster2: { of: 'rectangular_facade_tiles', bright: 1.15, color: 0.2, tint: COOL, rough: 0.42 },
+  plaster3: { of: 'dirty_concrete', bright: 0.62, color: 0.45 },
+  trim: { of: 'concrete_layers_02', bright: 0.5, color: 0.3 },
+  tile: { of: 'long_white_tiles', bright: 0.55, color: 0.6, rough: 0.7 },
+  floor: { of: 'hangar_concrete_floor', bright: 1.7, color: 0.3, rough: 0.5 },
+  wood: { of: 'dark_wooden_planks', bright: 0.8, color: 0.8 },
+  counter: { of: 'metal_plate_02', bright: 2.2, color: 0.15, rough: 0.55, metal: 0.8 },
+  metal: { of: 'metal_plate_02', bright: 1, color: 0.3, rough: 0.75, metal: 0.5 },
+  pipe: { of: 'rusty_metal_04', bright: 0.8, color: 0.6, metal: 0.4 },
+  roof: { of: 'hangar_concrete_floor', bright: 1.5, color: 0.3 },
+  glass: { of: 'metal_plate_02', bright: 1 },
+  cloth: { of: 'rusty_painted_metal', bright: 0.6, color: 0.4 },
+  cloth2: { of: 'green_metal_rust', bright: 0.8, color: 0.3 },
+  crate: { of: 'green_metal_rust', bright: 1.1, color: 0.4 },
+  planter: { of: 'concrete_layers_02', bright: 0.45, color: 0.3 },
+  leaf: { of: 'green_metal_rust', bright: 0.5 },
+  sign: { of: 'metal_plate_02', bright: 1, color: 0.2 },
+  screen: { of: 'metal_plate_02', bright: 1, color: 0.2 },
+  prize: { of: 'metal_plate_02', bright: 1 },
+  lamp: { of: 'metal_plate_02', bright: 1 },
+};
+
+/** The rooms of the block, by their names in src/content/rooms.ts, and the color of their lamps. */
+export const INDOORS: Record<string, { wall: Wear; floor: Wear; ceiling: Wear; lamp: number; power: number }> = {
+  kitchen: { wall: { of: 'long_white_tiles', bright: 0.6, color: 0.7, rough: 0.8 }, floor: { of: 'granite_tile_03', bright: 0.8, color: 0.4, rough: 0.5 }, ceiling: { of: 'concrete_layers_02', bright: 0.5, color: 0.3 }, lamp: 0xfff0d6, power: 1 },
+  noodle: { wall: { of: 'dark_wooden_planks', bright: 1.3, color: 1 }, floor: { of: 'hangar_concrete_floor', bright: 2, color: 0.6, rough: 0.45 }, ceiling: { of: 'dark_wooden_planks', bright: 0.7, color: 1 }, lamp: 0xffa860, power: 1.5 },
+  lobby: { wall: { of: 'concrete_layers_02', bright: 0.7, color: 0.2, tint: COOL }, floor: { of: 'granite_tile_03', bright: 0.45, color: 0.1, rough: 0.16 }, ceiling: { of: 'metal_plate_02', bright: 0.8, color: 0.1 }, lamp: 0xcfe4ff, power: 0.9 },
+  break: { wall: { of: 'worn_plaster_wall', bright: 0.9, color: 0.6 }, floor: { of: 'granite_tile_03', bright: 0.9, color: 0.4, rough: 0.6 }, ceiling: { of: 'concrete_layers_02', bright: 0.6, color: 0.3 }, lamp: 0xe2ffd2, power: 0.6 },
+  stairs: { wall: { of: 'dirty_concrete', bright: 0.6, color: 0.3 }, floor: { of: 'metal_plate_02', bright: 1.2, color: 0.2, rough: 0.7, metal: 0.6 }, ceiling: { of: 'concrete_layers_02', bright: 0.4, color: 0.3 }, lamp: 0xffd9a8, power: 0.5 },
+  archive: { wall: { of: 'concrete_wall_006', bright: 1.3, color: 0.4 }, floor: { of: 'hangar_concrete_floor', bright: 1.8, color: 0.3, rough: 0.6 }, ceiling: { of: 'concrete_layers_02', bright: 0.4, color: 0.3 }, lamp: 0xfff2cc, power: 0.45 },
+  vault: { wall: { of: 'metal_plate_02', bright: 1.3, color: 0.1, rough: 0.5, metal: 0.75 }, floor: { of: 'metal_plate_02', bright: 0.9, color: 0.1, rough: 0.4, metal: 0.6 }, ceiling: { of: 'metal_plate_02', bright: 0.7, color: 0.1 }, lamp: 0xff4a3a, power: 0.7 },
+  upstairs: { wall: { of: 'concrete_layers_02', bright: 0.8, color: 0.2, tint: COOL }, floor: { of: 'dirty_carpet', bright: 2.4, color: 0.3 }, ceiling: { of: 'concrete_layers_02', bright: 0.7, color: 0.2 }, lamp: 0xbfd6ff, power: 0.7 },
+};
+
+export const LUMA = [0.25, 0.6, 0.15] as const;
+/** The average of a surface as worn, in linear light. */
+export function worn(w: Wear): [number, number, number] {
+  const m = SURFACES.find((s) => s.id === w.of)!.mean;
+  const gray = m[0] * LUMA[0] + m[1] * LUMA[1] + m[2] * LUMA[2];
+  const [c, t] = [w.color ?? 1, w.tint ?? [1, 1, 1]];
+  return [0, 1, 2].map((k) => (gray + (m[k] - gray) * c) * w.bright * t[k]) as [number, number, number];
+}
+export const layerOf = (w: Wear): number => SURFACES.findIndex((s) => s.id === w.of);
+
+/** Something that shines and is large enough to light what stands near it. */
+export interface Shine {
+  /** The middle, and which way it looks, in degrees around y: 0 south, 90 east, 180 north, -90 west. `down` looks at the ground. */
+  at: readonly [number, number, number];
+  size: readonly [wide: number, high: number];
+  way: number | 'down';
+  color: number;
+  power: number;
+  /** Shines out of its back too, as a blade over a street does. */
+  both?: boolean;
+  /** What is there: letters bent from glass tubes, a lit box with print, a screen, or a plain lamp the shapes draw. */
+  kind: 'tubes' | 'box' | 'screen' | 'lamp';
+  says?: string;
+  /** Goes out now and then. Its light on the walls stays, so only for weak ones. */
+  sick?: boolean;
+}
+
+/** Every sign has its own hue, and most of the city has none. */
+export const SHINES: readonly Shine[] = [
+  // Noodle bar: over the opening, and a blade at its corner.
+  { at: [-13.72, 5.75, -1.6], size: [6.6, 1.5], way: 90, color: 0xff3b24, power: 5, kind: 'tubes', says: 'NOODLE' },
+  { at: [-13.1, 6.6, 8.6], size: [1.1, 4], way: 0, color: 0xfff0d2, power: 2.6, both: true, kind: 'box', says: 'OPEN|ALL|NIGHT' },
+  // The office: a company that buys memories.
+  { at: [2.6, 12.4, -8.7], size: [13, 7], way: 0, color: 0xbfd2ff, power: 2.1, kind: 'screen' },
+  { at: [-7.2, 6.1, -7.1], size: [1.5, 4.2], way: 90, color: 0x19e6c8, power: 3.4, both: true, kind: 'box', says: 'MEM|ORY|BANK' },
+  // The workshop side: a pharmacy and a dentist.
+  { at: [17.1, 4.3, 3.4], size: [1.3, 3.8], way: 0, color: 0x36ff6a, power: 3, both: true, kind: 'tubes', says: '+' },
+  { at: [17.86, 4.1, -3.4], size: [4.6, 1.2], way: -90, color: 0xffb21a, power: 4, kind: 'tubes', says: 'TEETH' },
+  // West alley: one magenta door light. East alley: a parking hall. Back: a lamp that is dying.
+  { at: [-13.2, 3.9, -15], size: [1.1, 2.6], way: 0, color: 0xff2f8e, power: 3.6, both: true, kind: 'tubes', says: 'ZZ' },
+  { at: [17.86, 3.6, -15.5], size: [2.6, 0.8], way: -90, color: 0xffe24a, power: 3.2, kind: 'box', says: 'PARK IN' },
+  { at: [-1, 5.2, -29.7], size: [0.9, 0.25], way: 'down', color: 0xffa75a, power: 34, kind: 'lamp' },
+  { at: [17.6, 4.2, -26.6], size: [0.6, 0.3], way: 'down', color: 0xdcefff, power: 22, kind: 'lamp', sick: true },
+  // High on the old houses.
+  { at: [-29.2, 11.6, -4], size: [1.6, 7.5], way: 0, color: 0x9a4dff, power: 4, both: true, kind: 'tubes', says: 'SLEEP' },
+  { at: [29.1, 12.6, 6], size: [1.8, 8], way: 0, color: 0xff6a1f, power: 4, both: true, kind: 'box', says: 'QUI|ET|ROO|MS' },
+  { at: [6, 15.5, -29.8], size: [7.5, 1.6], way: 0, color: 0x2f8dff, power: 5, kind: 'tubes', says: 'DREAMS' },
+  // Bulbs under the market's roofs.
+  ...([[-7.5, 3], [-7.5, 8.4], [-3.6, 16.6], [9.6, 3.4], [9.6, 9], [3.4, 17.6]] as const).map(([x, z], i): Shine => ({ at: [x, 2.35, z], size: [0.55, 0.55], way: 'down', color: i === 3 ? 0xe9fff4 : 0xffb46a, power: 17, kind: 'lamp' })),
+  // White lamps on the walls, where a city puts them.
+  ...([[-10.4, 4.6, -8.1, 0.9], [12.6, 3.4, -7.4, 0.9], [18.1, 5, 12.4, 1], [-15.2, 4.6, 16, 1], [24, 5.4, 9, 1], [-21, 4.9, -8.8, 0.6]] as const).map(([x, y, z, k]): Shine => ({ at: [x, y, z], size: [0.7, 0.35], way: 'down', color: 0xffe3c0, power: 30 * k, kind: 'lamp' })),
+  // Small ones along the canal wall.
+  ...[-20, -4, 4, 20].map((x): Shine => ({ at: [x, 1.9, 22.35], size: [0.35, 0.2], way: 'down', color: 0xd8e8ff, power: 14, kind: 'lamp' })),
+];
+
+/** A tower: the middle of its foot, how wide and deep and high it is, and which kind of front it has. */
+export interface Tower { x: number; z: number; w: number; d: number; h: number; kind: 0 | 1 | 2 | 3; seed: number }
+
+/** Towers in rings around the block. Close ones are placed by hand, far ones by numbers that never change. */
+export const TOWERS: readonly Tower[] = ((): Tower[] => {
+  const near: Omit<Tower, 'seed'>[] = [
+    // Across the canal, from west to east.
+    { x: -66, z: 92, w: 34, d: 30, h: 150, kind: 1 }, { x: -30, z: 98, w: 26, d: 34, h: 238, kind: 0 }, { x: 2, z: 92, w: 30, d: 26, h: 128, kind: 2 },
+    { x: 33, z: 100, w: 28, d: 32, h: 310, kind: 0 }, { x: 68, z: 94, w: 32, d: 30, h: 176, kind: 3 }, { x: 104, z: 90, w: 30, d: 30, h: 122, kind: 1 }, { x: -102, z: 88, w: 30, d: 30, h: 196, kind: 0 },
+    // Behind the block to the north, straight up from the back alley's houses.
+    { x: -22, z: -56, w: 28, d: 26, h: 118, kind: 1 }, { x: 10, z: -60, w: 30, d: 30, h: 264, kind: 0 }, { x: 44, z: -54, w: 26, d: 28, h: 142, kind: 2 },
+    // West and east.
+    { x: -56, z: -22, w: 30, d: 30, h: 204, kind: 0 }, { x: -54, z: 16, w: 26, d: 32, h: 92, kind: 1 }, { x: 56, z: -14, w: 28, d: 34, h: 226, kind: 3 }, { x: 58, z: 24, w: 30, d: 26, h: 108, kind: 1 },
+  ];
+  const out: Tower[] = near.map((t, i) => ({ ...t, seed: i + 1 }));
+  let s = 77;
+  const next = (): number => ((s = (Math.imul(s, 48271) >>> 0) % 2147483647) % 10007) / 10007;
+  for (let ring = 0; ring < 5; ring++) {
+    const r = 150 + ring * 75;
+    const n = Math.round((r * 6.283) / 46);
+    for (let i = 0; i < n; i++) {
+      const a = ((i + next() * 0.7) / n) * 6.283;
+      const [x, z] = [Math.sin(a) * r * (0.9 + 0.2 * next()), Math.cos(a) * r * (0.9 + 0.2 * next()) + 10];
+      const [w, d] = [22 + next() * 22, 22 + next() * 22];
+      if (out.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 + 4 && Math.abs(t.z - z) < (t.d + d) / 2 + 4)) continue;
+      const tall = next();
+      out.push({ x, z, w, d, h: 70 + 120 * next() + 190 * tall ** 4, kind: Math.floor(next() * 4) as 0, seed: 100 + out.length });
+    }
+  }
+  return out;
+})();

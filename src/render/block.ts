@@ -2,14 +2,12 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMate
 import { facesOf, LIGHT_WIDTH, SPREAD } from '../content/faces.ts';
 import { linear, type Look } from '../content/looks.ts';
 import { FLOORS, ROOMS, WALLS } from '../content/rooms.ts';
-import type { Box, Skin } from '../content/shape.ts';
+import type { Box } from '../content/shape.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
+import { nightBlock } from './night-paint.ts';
+import { SKINS } from './night-surfaces.ts';
 
-const SKINS: readonly Skin[] = [
-  'paving', 'road', 'plaster', 'plaster2', 'plaster3', 'trim', 'tile', 'floor', 'wood', 'counter', 'metal', 'pipe', 'roof', 'glass', 'cloth', 'cloth2',
-  'crate', 'planter', 'leaf', 'sign', 'screen', 'prize', 'lamp',
-];
 
 const paint = { value: SKINS.map(() => new Color()) };
 /** 0 bare gray boxes, 1 every surface with its own grain. */
@@ -19,9 +17,12 @@ const lamps = { value: 1 };
 const style = { value: 0 };
 const extra = { value: [new Color(), new Color(), new Color()] };
 
-export function paintBlock(look: Look): void {
+/** The paint of a look on the block. */
+export function paintBlock(look: Look, block: Mesh<BufferGeometry, ShaderMaterial>): void {
+  block.userData.day ??= block.material;
+  block.material = look.style === 4 ? (block.userData.night ??= nightBlock(VERTEX, lamps)) : block.userData.day;
   SKINS.forEach((s, i) => paint.value[i].setHex(look.skins[s]));
-  lamps.value = look.lamps * 0.6;
+  lamps.value = look.lamps * (look.style === 4 ? 0.32 : 0.6);
   grain.value = look.style === 0 ? 0.25 : 1;
   style.value = look.style;
   look.extra.forEach((c, i) => extra.value[i].setHex(c));

@@ -14,6 +14,7 @@ import { gzipSync } from 'node:zlib';
 import { BLOCK } from '../src/content/block.ts';
 import { facesOf, LIGHT_WIDTH, SPREAD, type Face } from '../src/content/faces.ts';
 import { linear, LOOKS, skyLight, sunWay } from '../src/content/looks.ts';
+import { INDOORS, SHINES, worn as wornOf } from '../src/content/night.ts';
 import { PROBES } from '../src/content/probes.ts';
 import { FOLLOWS, roomAt, roomPaint } from '../src/content/rooms.ts';
 import { dressOf, leavesOf } from '../src/render/dress/index.ts';
@@ -104,15 +105,35 @@ function work(job: Job & { pass: number }): void {
   };
   const out: [number, number, number] = [0, 0, 0];
   const lamps = BLOCK.filter((b) => b.skin === 'lamp');
-  const lampColor = paint.lamp.map((c) => c * look.lamps);
-  /** Light straight from the ceiling panels onto a surface facing n, or onto any side of a point in the air when there is none. Returns the share, and the way it came. */
-  const way = [0, 0, 0];
-  const lamplight = (x: number, y: number, z: number, n: readonly number[] | null, tries: number): number => {
-    let sum = 0;
-    way[0] = way[1] = way[2] = 0;
-    for (const l of lamps) {
+  const night = look.style === 4;
+  const lampColors = lamps.map((l) => {
+    const own = night ? INDOORS[roomAt((l.x0 + l.x1) / 2, l.y0 - 0.2, (l.z0 + l.z1) / 2)?.id ?? 'lobby'] : undefined;
+    return own ? linear(own.lamp).map((c) => c * look.lamps * own.power) : paint.lamp.map((c) => c * look.lamps);
+  });
+  const shines = (night ? SHINES : []).map((h) => {
+    const a = h.way === 'down' ? 0 : (h.way * Math.PI) / 180;
+    const area = h.size[0] * h.size[1];
+    return { h, area, n: h.way === 'down' ? [0, -1, 0] : [Math.sin(a), 0, Math.cos(a)], u: h.way === 'down' ? [1, 0, 0] : [Math.cos(a), 0, -Math.sin(a)], v: h.way === 'down' ? [0, 0, 1] : [0, 1, 0], color: linear(h.color).map((c) => c * h.power), most: Math.max(...linear(h.color)) * h.power * area };
+  });
+  /** What lamplight() found: how much of each color, and the way each came. */
+  const fell = [0, 0, 0];
+  const way = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const falls = (e: number, color: readonly number[], dx: number, dy: number, dz: number): void => {
+    for (const k of [0, 1, 2]) {
+      const c = e * color[k];
+      fell[k] += c;
+      way[k * 3] += c * dx;
+      way[k * 3 + 1] += c * dy;
+      way[k * 3 + 2] += c * dz;
+    }
+  };
+  /** Light straight from ceiling panels and signs onto a surface facing n, or onto any side of a point in the air when there is none. */
+  const lamplight = (x: number, y: number, z: number, n: readonly number[] | null, tries: number): void => {
+    fell.fill(0);
+    way.fill(0);
+    lamps.forEach((l, li) => {
       const [cx, cz] = [(l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2];
-      if (l.y0 < y || Math.hypot(cx - x, cz - z) > 14 || l.y0 - y > 6) continue;
+      if (l.y0 < y || Math.hypot(cx - x, cz - z) > 14 || l.y0 - y > 6) return;
       const area = (l.x1 - l.x0) * (l.z1 - l.z0);
       for (let i = 0; i < tries; i++) {
         const [dx, dy, dz] = [l.x0 + (l.x1 - l.x0) * random() - x, l.y0 - 0.02 - y, l.z0 + (l.z1 - l.z0) * random() - z];
@@ -120,14 +141,30 @@ function work(job: Job & { pass: number }): void {
         const d = Math.sqrt(d2);
         const facing = n ? Math.max(0, (n[0] * dx + n[1] * dy + n[2] * dz) / d) : 1;
         if (facing === 0 || space.ray(x, y, z, dx / d, dy / d, dz / d, d - 0.01) || mesh.blocked(x, y, z, dx / d, dy / d, dz / d, d - 0.01)) continue;
-        const e = (facing * (dy / d) * area) / (Math.PI * Math.max(0.05, d2)) / tries;
-        sum += e;
-        way[0] += (e * dx) / d;
-        way[1] += (e * dy) / d;
-        way[2] += (e * dz) / d;
+        falls((facing * (dy / d) * area) / (Math.PI * Math.max(0.05, d2)) / tries, lampColors[li], dx / d, dy / d, dz / d);
+      }
+    });
+    for (const { h, area, n: out, u, v, color, most } of shines) {
+      const [ax, ay, az] = [h.at[0] - x, h.at[1] - y, h.at[2] - z];
+      const a2 = ax * ax + ay * ay + az * az;
+      if (most / (Math.PI * Math.max(0.3, a2)) < 0.004) continue;
+      const times_ = a2 < 9 * area ? tries : Math.max(1, tries >> 1);
+      for (let i = 0; i < times_; i++) {
+        const [p, q] = [(random() - 0.5) * h.size[0], (random() - 0.5) * h.size[1]];
+        const [dx, dy, dz] = [ax + u[0] * p + v[0] * q, ay + u[1] * p + v[1] * q, az + u[2] * p + v[2] * q];
+        const d2 = dx * dx + dy * dy + dz * dz;
+        const d = Math.sqrt(d2);
+        const facing = n ? (n[0] * dx + n[1] * dy + n[2] * dz) / d : 1;
+        if (facing <= 0) continue;
+        let toward = -(out[0] * dx + out[1] * dy + out[2] * dz) / d;
+        if (h.both) toward = Math.abs(toward);
+        if (toward <= 0) continue;
+        // The sign's own frame is no shade.
+        const free = Math.max(0.01, d - 0.3);
+        if (space.ray(x, y, z, dx / d, dy / d, dz / d, free) || mesh.blocked(x, y, z, dx / d, dy / d, dz / d, free)) continue;
+        falls((facing * toward * area) / (Math.PI * Math.max(0.12, d2)) / times_, color, dx / d, dy / d, dz / d);
       }
     }
-    return sum;
   };
   /** The same for sun that a mirror throws. */
   const mirrored = (x: number, y: number, z: number, n: readonly number[] | null): number => {
@@ -161,6 +198,12 @@ function work(job: Job & { pass: number }): void {
     }
     return glow;
   };
+  const rooms = Object.fromEntries(Object.entries(INDOORS).map(([id, r]) => [id, [wornOf(r.wall), wornOf(r.floor), wornOf(r.ceiling)]]));
+  /** What the night city's rooms are covered with. */
+  const inside = (skin: string, x: number, y: number, z: number, ny: number): [number, number, number] | undefined => {
+    const room = night && FOLLOWS.has(skin) ? roomAt(x, y, z) : undefined;
+    return room && rooms[room.id][ny > 0.5 ? 1 : ny < -0.5 ? 2 : 0];
+  };
   /** Light arriving along one ray. */
   const see = (x: number, y: number, z: number, dx: number, dy: number, dz: number): void => {
     for (let hop = 0; hop < 3; hop++) {
@@ -170,7 +213,7 @@ function work(job: Job & { pass: number }): void {
         // Curved things: their own color, the sun on this side or through the cloth, and what bounced here last time.
         const { n, color: c, thin, corners: k3, a, b: b2 } = worn;
         const side = n[0] * dx + n[1] * dy + n[2] * dz > 0 ? -1 : 1;
-        if (side < 0 && !thin) {
+        if (worn.glows || (side < 0 && !thin)) {
           out[0] = out[1] = out[2] = 0;
           return;
         }
@@ -197,7 +240,7 @@ function work(job: Job & { pass: number }): void {
         return;
       }
       const room = look.style === 3 && FOLLOWS.has(hit.box.skin) ? roomAt(px + hit.nx * 0.1, py + hit.ny * 0.1, pz + hit.nz * 0.1) : undefined;
-      const c = room ? roomPaint(room, hit.ny) : paint[hit.box.skin];
+      const c = room ? roomPaint(room, hit.ny) : inside(hit.box.skin, px + hit.nx * 0.1, py + hit.ny * 0.1, pz + hit.nz * 0.1, hit.ny) ?? paint[hit.box.skin];
       const facing = hit.nx * sun[0] + hit.ny * sun[1] + hit.nz * sun[2];
       const b = hit.box;
       const cloth = b.skin === 'cloth' || b.skin === 'cloth2' || b.skin === 'leaf';
@@ -252,13 +295,13 @@ function work(job: Job & { pass: number }): void {
           }
         }
         const o = ((iz * PROBES.ny + iy) * PROBES.nx + ix) * 12;
-        const e = lamplight(x, y, z, null, 6);
+        lamplight(x, y, z, null, 6);
         const m = mirrored(x, y, z, null);
         const w = glowing(x, y, z, null);
         // One sided light comes out as a quarter all around and the rest from where it shines.
         for (const k of [0, 1, 2]) {
-          sh[k * 4] += (e * lampColor[k] + m * sunColor[k] + w[k]) * n * 0.25;
-          for (const j of [1, 2, 3]) sh[k * 4 + j] += way[j - 1] * n * 0.25 * lampColor[k];
+          sh[k * 4] += (fell[k] + m * sunColor[k] + w[k]) * n * 0.25;
+          for (const j of [1, 2, 3]) sh[k * 4 + j] += way[k * 3 + j - 1] * n * 0.25;
         }
         // Light falling on a surface that faces n is a + b . n, for each color.
         for (const k of [0, 1, 2]) {
@@ -297,11 +340,11 @@ function work(job: Job & { pass: number }): void {
       for (const q of [0, 1, 2]) dressNext[v * 3 + q] = sum[q] / (grid * grid);
       // Panels are counted on their own here too, for what hangs under a ceiling.
       const at = [0, 1, 2].map((q) => shape.position[v * 3 + q]);
-      if (roomAt(at[0], at[1], at[2])) for (const side of thin ? [-1, 1] : [1]) {
-        const e = lamplight(at[0] + n0[0] * side * 0.03, at[1] + n0[1] * side * 0.03, at[2] + n0[2] * side * 0.03, n0.map((q) => q * side), few ? 1 : 3) / (thin ? 2 : 1);
+      if (night || roomAt(at[0], at[1], at[2])) for (const side of thin ? [-1, 1] : [1]) {
+        lamplight(at[0] + n0[0] * side * 0.03, at[1] + n0[1] * side * 0.03, at[2] + n0[2] * side * 0.03, n0.map((q) => q * side), few ? 1 : 3);
         const m = mirrored(at[0] + n0[0] * side * 0.03, at[1] + n0[1] * side * 0.03, at[2] + n0[2] * side * 0.03, n0.map((q) => q * side));
         const g = glowing(at[0] + n0[0] * side * 0.03, at[1] + n0[1] * side * 0.03, at[2] + n0[2] * side * 0.03, n0.map((q) => q * side));
-        for (const q of [0, 1, 2]) dressNext[v * 3 + q] += e * lampColor[q] + m * sunColor[q] + g[q];
+        for (const q of [0, 1, 2]) dressNext[v * 3 + q] += fell[q] / (thin ? 2 : 1) + m * sunColor[q] + g[q];
       }
     }
   }
@@ -338,12 +381,13 @@ function work(job: Job & { pass: number }): void {
       const o = (j * f.lw + i) * 3;
       const normal = [0, 0, 0];
       normal[f.axis] = f.sign;
-      const e = f.skin === 'lamp' ? 0 : lamplight(p[0], p[1], p[2], normal, few ? 1 : 5);
+      if (f.skin === 'lamp') fell.fill(0);
+      else lamplight(p[0], p[1], p[2], normal, few ? 1 : 5);
       const m = mirrored(p[0], p[1], p[2], normal);
       const w = glowing(p[0], p[1], p[2], normal);
-      r += (e * lampColor[0] + m * sunColor[0] + w[0]) * n;
-      g += (e * lampColor[1] + m * sunColor[1] + w[1]) * n;
-      b += (e * lampColor[2] + m * sunColor[2] + w[2]) * n;
+      r += (fell[0] + m * sunColor[0] + w[0]) * n;
+      g += (fell[1] + m * sunColor[1] + w[1]) * n;
+      b += (fell[2] + m * sunColor[2] + w[2]) * n;
       rough[o] = r / n;
       rough[o + 1] = g / n;
       rough[o + 2] = b / n;

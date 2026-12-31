@@ -1,8 +1,8 @@
 /** Rays against the curved things that dress a look, for the light baker. */
 import { linear } from '../src/content/looks.ts';
-import { MATS, THIN, type Shape } from '../src/render/dress/shape.ts';
+import { GLOWING, MATS, THIN, type Shape } from '../src/render/dress/shape.ts';
 
-export interface MeshHit { t: number; n: [number, number, number]; color: [number, number, number]; thin: boolean; corners: [number, number, number]; a: number; b: number }
+export interface MeshHit { t: number; n: [number, number, number]; color: [number, number, number]; thin: boolean; glows: boolean; corners: [number, number, number]; a: number; b: number }
 
 /** Triangles sorted into a tree of boxes. */
 export class Mesh {
@@ -115,7 +115,7 @@ export class Mesh {
     const { shape, a, b } = this;
     const corners = [0, 1, 2].map((k) => shape.index[this.found * 3 + k]) as [number, number, number];
     const n = [0, 1, 2].map((k) => shape.normal[corners[0] * 3 + k] * (1 - a - b) + shape.normal[corners[1] * 3 + k] * a + shape.normal[corners[2] * 3 + k] * b) as [number, number, number];
-    return { t: this.best, n, color: linear(shape.color[corners[0]]), thin: this.thin(corners[0]), corners, a, b };
+    return { t: this.best, n, color: linear(shape.color[corners[0]]), thin: this.thin(corners[0]), glows: GLOWING.has(MATS[shape.mat[corners[0]]]), corners, a, b };
   }
 
   /** Evens out the grain between neighbors that face the same way. */

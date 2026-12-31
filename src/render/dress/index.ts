@@ -4,9 +4,11 @@ import { stalls } from './common.ts';
 import { coral } from './coral.ts';
 import { festival } from './festival.ts';
 import { hothouse, hothouseLeaves } from './hothouse.ts';
+import { night } from './night.ts';
 import { Shape } from './shape.ts';
 
 const DRESS: Record<string, { hang: (s: Shape) => void; leaves: Box[] }> = {
+  night: { hang: night, leaves: [] },
   gray: { hang: gray, leaves: [] },
   coral: { hang: coral, leaves: [] },
   hothouse: { hang: hothouse, leaves: hothouseLeaves },

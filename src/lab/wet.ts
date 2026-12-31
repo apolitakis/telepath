@@ -10,7 +10,7 @@ import {
 export class Wet {
   readonly target: WebGLRenderTarget;
   private readonly eye = new PerspectiveCamera();
-  private readonly toPicture = new Matrix4();
+  readonly toPicture = new Matrix4();
   private readonly y: number;
   private readonly hidden: Object3D[] = [];
   /** How large the mirrored picture is next to the real one. */

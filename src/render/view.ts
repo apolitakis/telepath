@@ -11,6 +11,9 @@ import { Finish } from './finish.ts';
 import { Hands } from './hands.ts';
 import { lookOf, shared, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
+import { Wet } from '../lab/wet.ts';
+import { wet } from './night-paint.ts';
+import { loadSurfaces } from './night-surfaces.ts';
 import { Crowd } from './people.ts';
 import { Works } from './powers.ts';
 import { Stands } from './stands.ts';
@@ -45,6 +48,9 @@ export class View {
   private readonly sun = new Sun();
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
+  private readonly block: ReturnType<typeof blockMesh>;
+  private readonly wet = new Wet(0);
+  private night = false;
   private readonly doors: Doors;
   private readonly dressing = new Dressing();
   /** What never moves, and so shows in mirrors. */
@@ -74,7 +80,7 @@ export class View {
     this.canvas = this.renderer.domElement;
     this.finish = new Finish(this.renderer);
     const { boxes } = world.place;
-    const block = blockMesh(boxes);
+    const block = (this.block = blockMesh(boxes));
     this.doors = new Doors(world.space.doors);
     this.standing = [block, this.dressing.group, seaMesh(), skyMesh(), glassMesh(boxes)];
     this.stands = new Stands(world);
@@ -89,11 +95,26 @@ export class View {
     this.movingShade.add(this.crowd.shade);
   }
 
+  /** Draws the street once more from under the ground, for everything wet to mirror. */
+  private soak(): void {
+    const { wetOn, wetPicture, wetMatrix } = wet;
+    wetOn.value = 0;
+    wetPicture.value = null;
+    this.wet.draw(this.renderer, this.scene, this.camera);
+    wetPicture.value = this.wet.target.texture;
+    wetMatrix.value.copy(this.wet.toPicture);
+    wetOn.value = 1;
+  }
+
   /** Puts on a look. Everything is fetched first and then changes at once, so it can be called while playing. */
   async wear(id: string): Promise<void> {
     const look = lookOf(id);
-    for (const put of await Promise.all([this.sun.load(look), this.dressing.load(look)])) put();
-    paintBlock(look);
+    const [light, dress] = await Promise.all([this.sun.load(look), this.dressing.load(look), look.style === 4 ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048) : null]);
+    light();
+    dress();
+    paintBlock(look, this.block);
+    this.finish.wear(look.grade);
+    this.night = look.style === 4;
     this.doors.paint(look);
     this.eyes = look.eyes;
     glassTint.value = new Color(look.skins.glass);
@@ -121,6 +142,7 @@ export class View {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h);
     this.finish.resize(Math.round(w * ratio), Math.round(h * ratio));
+    this.wet.resize(Math.round(w * ratio), Math.round(h * ratio));
     this.camera.aspect = this.handCamera.aspect = w / h;
   }
 
@@ -218,6 +240,7 @@ export class View {
     this.scene.add(this.doors.group);
     if (this.stale) this.sun.lookAround(this.renderer, this.scene, this.standing);
     this.stale = false;
+    if (this.night) this.soak();
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
   }
 }

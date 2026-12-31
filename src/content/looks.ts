@@ -1,3 +1,4 @@
+import { WEAR, worn } from './night.ts';
 import type { Skin } from './shape.ts';
 
 /** sRGB hex, as painted. The baker and the game read the same colors, so what bounces is what is seen. */
@@ -17,8 +18,12 @@ export interface Look {
   mirrors?: readonly { from: readonly [number, number, number]; to: readonly [number, number, number]; wide: number; power: number }[];
   /** How bright a place should look once the eyes are used to it. Strong paint needs less, or it bleaches. */
   eyes: number;
-  /** Which set of surfaces the block wears: 0 bare, 1 seaside plaster, 2 wet concrete, 3 paper and lacquer. */
-  style: 0 | 1 | 2 | 3;
+  /** Which set of surfaces the block wears: 0 bare, 1 seaside plaster, 2 wet concrete, 3 paper and lacquer, 4 the night city's photographs. */
+  style: 0 | 1 | 2 | 3 | 4;
+  /** How fast far things sink into the haze, a meter. */
+  thick?: number;
+  /** What the eye does to the picture: dark parts and light parts lean to these colors. */
+  grade?: { dark: readonly [number, number, number]; light: readonly [number, number, number]; saturation: number; glow: number };
   /** Small lights with no panel, like a lantern in a dark corner. Only baked. */
   glows?: readonly { at: readonly [number, number, number]; color: number; power: number }[];
   /** More colors for those surfaces: the second, the third, and the metal. */
@@ -33,7 +38,23 @@ const plain = (value: number): Record<Skin, number> => ({
   leaf: 0xc9cdc6, sign: 0xf4f4f2, screen: 0xf4f4f2, prize: 0xff7a3c, lamp: 0xfff0d6,
 });
 
+/** Linear light to sRGB hex. */
+function hex(c: readonly number[]): number {
+  const [r, g, b] = c.map((v) => Math.round(255 * Math.min(1, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)));
+  return (r << 16) | (g << 8) | b;
+}
+
 export const LOOKS: readonly Look[] = [
+  {
+    id: 'night', name: 'Night',
+    skins: { ...Object.fromEntries(Object.entries(WEAR).map(([k, w]) => [k, hex(worn(w))])) as Record<Skin, number>, glass: 0x8fa3ad, prize: 0xff8a3c, lamp: 0xffffff, leaf: 0x1c2a1e },
+    // Not a sun but the glow of the towers across the canal, from high in the south.
+    sun: { around: 158, up: 52, color: 0x9db4e6, power: 0.085 },
+    sky: { top: 0x0b0d14, rim: 0x3a3440, glow: 0x4a3c3a, power: 0.5 },
+    sea: { near: 0x05080a, far: 0x14181e }, haze: 0x2b2a33, lamps: 7, eyes: 0.3, thick: 0.0042,
+    grade: { dark: [0.94, 1, 1.07], light: [1.02, 1, 0.98], saturation: 1.05, glow: 1.6 },
+    style: 4, extra: [0xffffff, 0xffffff, 0xffffff], leaves: { second: 0x2c3d2a, thick: 1.1, size: 1 },
+  },
   {
     id: 'gray', name: 'Gray boxes', skins: plain(0xa9a9a6),
     sun: { around: 222, up: 38, color: 0xfff1dc, power: 2.3 },

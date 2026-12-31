@@ -1,11 +1,13 @@
 /** The pictures behind the signs. Drawn with a pen in the browser, so this file stays out of the baker's way. */
 import { ART_SIZE, css, glyph, part, type Pen } from './art.ts';
+import { night } from './paint-night.ts';
 import { Rng } from '../../sim/rng.ts';
 
 export function paintArt(id: string, pen: Pen): void {
   pen.clearRect(0, 0, ART_SIZE, ART_SIZE);
   if (id === 'coral') coral(pen, new Rng('coral', 'looks'));
   else if (id === 'hothouse') hothouse(pen, new Rng('hothouse', 'looks'));
+  else if (id === 'night') night(pen);
   else if (id === 'festival') festival(pen, new Rng('festival', 'looks'));
 }
 

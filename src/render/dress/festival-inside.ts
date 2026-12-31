@@ -115,7 +115,7 @@ function kitchen(s: Shape): void {
     for (let i = 0; i < 7; i++) s.tube(ring(0.1 + 0.05 * i, 0, 12, i * 2, i * 2 + 4.6).map(([x, y], q) => [x, 0.14 + 0.05 * Math.sin(q + i), y] as V3), 0.018, k ? NOODLE : { mat: 'leaf', color: 0x2f8a4c }, 4);
   });
   // A copper hood as long as the stoves.
-  s.grid(1, 3, (u, v) => [-25.4 - 0.75 * v, 2.35 + v * 1.7, lerp(-4.3, 5.3, u)], HOOD, () => [-27, 1, 0.5]);
+  s.grid(14, 4, (u, v) => [-25.4 - 0.7 * v, 2.43 + v * 1.57, lerp(-4.2, 5.2, u)], HOOD, () => [-27, 1, 0.5]);
   for (const z of [-4.3, 5.3]) s.grid(1, 3, (u, v) => [lerp(-27.8, -25.4 - 0.75 * v, u), 2.35 + v * 1.7, z], HOOD, () => [-27, 1, 0.5]);
   for (let z = -4.3; z <= 5.31; z += 1.6) s.tube(Array.from({ length: 4 }, (_, i) => [-25.38 - 0.75 * (i / 3), 2.35 + (i / 3) * 1.7, z] as V3), 0.03, gold, 5);
   s.box(-25.46, 2.28, -4.35, -25.32, 2.4, 5.35, gold, 0.02);
@@ -299,11 +299,11 @@ function archive(s: Shape): void {
   cords([10.5, 3.45, -16.2], [13.5, 3.45, -16.2], 24, 1.9);
   for (const z of [-23.5, -22.9, -21.1, -20.5]) cords([8.1, 2.16, z], [11.9, 2.16, z], 30, 1.5);
   // One knot nobody has managed to undo.
-  s.tube([[10, 3.9, -18.5], [10, 3.55, -18.5]], 0.05, gold, 6);
-  for (const [k, c, r] of [[0, RED, 0.1], [0.42, 0xd9502a, 0.07]] as const) s.tube(Array.from({ length: 141 }, (_, i) => {
+  s.tube([[10, 3.9, -19.4], [10, 3.55, -19.4]], 0.05, gold, 6);
+  for (const [k, c, r] of [[0, 0xd8381c, 0.1], [0.42, 0xe8743a, 0.07]] as const) s.tube(Array.from({ length: 141 }, (_, i) => {
     const a = (i / 140) * TAU;
     const q = 0.5 + 0.2 * Math.cos(7 * a + k * 9);
-    return [10 + Math.cos(4 * a + k) * q * 1.15, 2.98 + Math.sin(7 * a + k * 9) * 0.36 + 0.24 * Math.sin(4 * a), -18.5 + Math.sin(4 * a + k) * q * 1.15] as V3;
+    return [10 + Math.cos(4 * a + k) * q * 1.15, 2.98 + Math.sin(7 * a + k * 9) * 0.36 + 0.24 * Math.sin(4 * a), -19.4 + Math.sin(4 * a + k) * q * 1.15] as V3;
   }), r, { mat: 'cloth', color: c }, 7);
   for (let i = 0; i < 9; i++) s.box(8.2 + i * 0.42, 2.2, -23.4, 8.54 + i * 0.42, 2.36 + 0.1 * (i % 3), -23.02, { mat: 'lacquer', color: [RED, CREAM, COBALT][i % 3] }, 0.02);
 }

@@ -191,6 +191,32 @@ describe('the wire moves people', () => {
   });
 });
 
+describe('mixes', () => {
+  it('whoever is knotted follows your echo while you stand still', () => {
+    const { w, cast, run } = scene([guard(0, -3, 180)], { x: 0, z: 3 }, 'echo', 'knot');
+    run(60, { moveX: 127 });
+    cast('right', w.people[0], 4);
+    const [{ x }, me] = [w.people[0], w.player.x];
+    cast('left', null, 120);
+    expect(w.people[0].x - x).toBeGreaterThan(2);
+    expect(Math.abs(w.player.x - me)).toBeLessThan(0.3);
+  });
+  it('one knot moves a whole chorus', () => {
+    const { w, cast, run } = scene([-6, 0, 6].map((x): Cast => ({ kind: 'chorus', at: [x, 0, -3], yaw: 180 })), { x: 0, z: 3 }, null, 'knot');
+    cast('right', w.people[1], 4);
+    run(60, { moveX: 127 });
+    for (const [i, p] of w.people.entries()) expect(p.x).toBeGreaterThan(i * 6 - 5);
+  });
+  it('an angry guard shoots the friend he takes for you', () => {
+    const { w, run, look, did } = scene([guard(0, -5, 180, { what: 'anger', much: 0.9 }), { kind: 'officer', at: [5, 0, 2] }], { x: -4, z: 6 }, 'place');
+    run(3, { ...look(w.people[0]), buttons: BUTTON.left });
+    run(20, { ...look(w.people[1]), buttons: BUTTON.left });
+    run(260);
+    expect(did('helmet')).toBe(1);
+    expect(w.player.health).toBe(100);
+  });
+});
+
 describe('those who are different', () => {
   const near: Cast = { kind: 'bystander', at: [1.5, 0, 3.5] };
   it('a listener comes for a cast, and a crowd covers it', () => {

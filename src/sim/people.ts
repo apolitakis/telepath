@@ -785,12 +785,12 @@ function fight(w: World, p: Person, who: number): number {
   const toFoe = length(b.x - p.x, b.z - p.z);
   if (p.kind.ears) {
     // A hand on your forehead, and it's quiet in there.
-    if (walk(w, p, b, p.kind.hurry, 1.2) && w.tick - p.called > 150 && hush(w, p, who)) p.called = w.tick;
+    if (walk(w, p, b, p.kind.hurry, 1.4) && w.tick - p.called > 150 && hush(w, p, who)) p.called = w.tick;
     return 0;
   }
   if (!p.kind.gun || !mind.trained) {
     // Bare hands: up close, and a shove.
-    if (walk(w, p, b, p.kind.hurry, 1.1) && (w.tick + p.id * 7) % 50 === 0) shove(w, p, who);
+    if (walk(w, p, b, p.kind.hurry, 1.45) && (w.tick + p.id * 7) % 50 === 0) shove(w, p, who);
     return 0;
   }
   const eye = headOf(p);

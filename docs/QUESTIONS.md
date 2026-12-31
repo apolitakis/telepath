@@ -11,7 +11,9 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Which Spike sounds best in the hand, and are the minds loud enough?** Default: a spat word, then a gasp, with minds at Normal. The same page switches between versions
 - **Which of the three looks is the city?** Default: Festival of the dead net. Coral exchange is the calmer choice
 - **Which kit would you play for an hour?** Default: Ride, with Throw in the other hand
-- **Which kit bored you?** Default: Wire gets rebuilt
+- **Which kit bored you?** Default: Wire, so it got rebuilt
 - **What did you try that didn't work?** Default: none, this one is only yours to answer
-- **What felt weak in the hand?** Default: Swap gets rebuilt
+- **What felt weak in the hand?** Default: Swap, so Trade replaced it
 - **What should Claude do more of?** Default: powers that show on the body of the person you use them on
+- **Is Memory a kit, or two tricks?** Default: it stays on trial until M5
+- **Do the Drone, the Listener and the Chorus each make you play differently?** Default: all three stay. The Chorus goes first if something has to

@@ -9,6 +9,14 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **While you ride, your own body stands empty,** 2026-12-31. A wound to it throws you home. That is the whole price of Ride. Undo in `losesHost`
 - **An officer's helmet shuts you out, and there are ways around it,** 2026-12-31. A bullet or a shove knocks it off, and the officer lifts it for a moment when the street is calm.. Undo in `helmet` and `unhelm`, `src/sim/people.ts`
 - **Kits come in halves, one for each hand,** 2026-12-31. Four kits then make sixteen pairs, and mixing is the first thing a player tries. Undo in `src/content/kits.ts`
+- **Trade replaces Swap, and a fifth kit, Memory, comes in,** 2026-12-31. A power has to make somebody move in the second it lands, and Swap only flipped a switch. Undo in `src/content/kits.ts`
+- **Tied people walk to each other, and whoever is knotted to you walks when you walk,** 2026-12-31. A wire was a rule nobody could see. Undo in `wire` and `stepKnots`, `src/sim/powers.ts`
+- **Listeners hear casts and a crowd covers them,** 2026-12-31. It turns bystanders from scenery into a place to work. They only hush you, and then go back. Undo in `ring`, `src/sim/powers.ts`
+- **A drone has no mind of its own,** 2026-12-31. It acts out what its pilot feels, so you fight it by finding the person. It never goes under a roof. Undo in `src/sim/drone.ts`
+- **The Chorus shares sight, speech, feelings and wounds,** 2026-12-31. Three times the danger, and one cast reaches all three. Undo by taking `choir` off in `src/content/people.ts`
+- **Falls hurt people, and not you,** 2026-12-31. Otherwise Knot and Ride would have nothing to do with rooftops. Undo in `landed`, `src/sim/people.ts`
+- **Gold light is yours, white is what others believe, black is a gun on you,** 2026-12-31. Three kinds of ghost and line were hard to tell apart. Undo with `WIRE` in `src/render/powers.ts`
+- **Some things get one line of words, once,** 2026-12-31. The fresh player missed what can't be drawn, like what the Chorus shares. Undo in `first`, `src/app/main.ts`
 - **Nobody notices you around the place you start,** 2026-12-31. The stands are there, and choosing should be calm. The first shot also comes two thirds of a second after somebody sees you. Undo with `HAVEN`
 - **Bullets are slow, and a gun draws its line in black ink before it fires,** 2026-12-31. You can step aside of anything you see coming. Undo in `src/sim/people.ts` and `src/render/thoughts.ts`
 - **Ink on your hands is your health,** 2026-12-31. Nothing to read in a corner. Undo in `src/render/hands.ts`

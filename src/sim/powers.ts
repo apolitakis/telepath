@@ -722,7 +722,10 @@ function stepKnots(w: World, input: InputFrame): void {
   const turned = input.yaw - s.turned;
   s.turned = input.yaw;
   if (s.ride || !s.wires.some((o) => o.a === PLAYER)) return;
-  const fast = length(player.vx, player.vz);
+  // The one they follow: you, or what the street plays of you.
+  const [now, old] = [s.echo?.trail[s.echo.t], s.echo?.trail[s.echo.t - 1]];
+  const lead = now && old ? { vx: (now.x - old.x) / DT, vz: (now.z - old.z) / DT, low: now.low } : player;
+  const fast = length(lead.vx, lead.vz);
   const jumps = w.happened.some((e) => e.what === 'jump' || e.what === 'climb');
   if (fast < 0.7 && !jumps) return;
   const much = Math.min(1, 6 / Math.max(0.1, fast));
@@ -732,9 +735,9 @@ function stepKnots(w: World, input: InputFrame): void {
     if (p.down || p.daze > 0) continue;
     p.yaw += turned;
     p.look *= 0.9;
-    p.vx += (player.vx * much - p.vx) * 0.25;
-    p.vz += (player.vz * much - p.vz) * 0.25;
-    p.low += (player.low - p.low) * 0.15;
+    p.vx += (lead.vx * much - p.vx) * 0.25;
+    p.vz += (lead.vz * much - p.vz) * 0.25;
+    p.low += (lead.low - p.low) * 0.15;
     if (jumps && p.grounded) p.vy = 6;
     p.gun.phase = 'down';
     p.call = 0;

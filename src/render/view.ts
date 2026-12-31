@@ -182,7 +182,7 @@ export class View {
     const since = (world.tick - me.hurtAt) / 60;
     const worn = 1 - me.health / 100;
     const [s, c] = [Math.sin(eyes.yaw), Math.cos(eyes.yaw)];
-    mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? Math.min(1.9, 0.9 + since * 1.6) : Math.max(worn * 0.42, 0.4 * Math.exp(-since * 2.4) * (me.hurtAt > 0 ? 1 : 0)), 0.8 * Math.exp(-since * 0.9));
+    mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? Math.min(1.9, 0.9 + since * 1.6) : Math.max(worn * 0.34, 0.32 * Math.exp(-since * 2.4) * (me.hurtAt > 0 ? 1 : 0)), 0.8 * Math.exp(-since * 0.9));
     // And before the shot, from the side of whoever aims at you from where you can't see.
     for (const p of world.people) {
       if (p.gun.phase !== 'aim' && p.gun.phase !== 'fire') continue;
@@ -190,8 +190,8 @@ export class View {
       const [dx, dz] = [p.x - me.x, p.z - me.z];
       const [side, ahead] = [dx * c - dz * s, -dx * s - dz * c];
       if (Math.abs(Math.atan2(side, ahead)) < wide / 2) continue;
-      const much = 0.2 + 0.26 * (p.gun.phase === 'fire' ? 1 : 1 - p.gun.t / AIM) ** 2;
-      if (much > mood.ink.value.z) mood.ink.value.set(side, ahead, much, 1.8);
+      const much = 0.1 + 0.22 * (p.gun.phase === 'fire' ? 1 : 1 - p.gun.t / AIM) ** 2;
+      if (much > mood.ink.value.z) mood.ink.value.set(side, ahead, much, 1.1);
     }
     if (!paint) return;
     this.renderer.info.reset();

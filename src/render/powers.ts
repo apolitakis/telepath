@@ -89,6 +89,8 @@ export class Works {
   constructor() {
     this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh);
     this.ghost.mesh.visible = this.echo.mesh.visible = false;
+    // This one isn't what somebody believes. It's you.
+    this.echo.mesh.material.uniforms.color.value.copy(WIRE);
   }
 
   reset(): void {
@@ -403,7 +405,7 @@ export class Works {
       lines.add((t, out) => {
         const o = echo.trail[Math.min(echo.trail.length - 1, echo.t + Math.floor(t * (left - 1)))];
         out.set(o.x, o.y + 0.06, o.z);
-      }, plain, () => 0.02, (t) => 0.9 - 0.6 * t, 1.2, 0.8, -seconds * 5);
+      }, WIRE, () => 0.02, (t) => 0.9 - 0.6 * t, 1.2, 0.8, -seconds * 5);
     }
 
     // What the office hides: somebody's memory in a bottle of nothing.

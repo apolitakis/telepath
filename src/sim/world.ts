@@ -226,7 +226,7 @@ export function standAhead(w: World): Stand | null {
   const { player: p, powers } = w;
   if (powers.ride) return null;
   let best: Stand | null = null;
-  let least = 0.72;
+  let least = 0.8;
   for (const s of w.place.stands ?? []) {
     const [dx, dz] = [s.x - p.x, s.z - p.z];
     const l = length(dx, dz);

@@ -123,15 +123,21 @@ function tick(input: InputFrame): void {
     else if (e.what === 'take') say(FEELING[e.feeling!].carry, 2);
     else if (e.what === 'fizzle' && e.how > 0) say('Too far', 0.7);
     else if (e.what === 'refuse') say(world.people[e.who - 1].kind.flies ? 'Nobody in there. Follow the thread' : world.people[e.who - 1].shut ? 'The helmet shuts you out' : 'Not twice', 1.4);
-    else if (e.what === 'hush' && e.who === PLAYER) say('Hushed', 2);
+    else if (e.what === 'hush' && e.who === PLAYER) say('Hushed. Nothing leaves your head for a while', 2.6);
     else if (e.what === 'cover') first('cover', 'The crowd covers it');
     else if (e.what === 'ring') first('ring', 'They heard that', 2);
     else if (e.what === 'knot') first('knot', 'They walk when you walk');
     else if (e.what === 'forget') first('forget', 'You forget along with them');
     else if (e.what === 'echo') first('echo', 'Your hands come back when it ends');
+    else if (e.what === 'twitch') first('twitch', 'Your hand is on their arm');
+    else if (e.what === 'draft') first(world.powers.draft?.half ?? '', world.powers.draft?.half === 'trade' ? 'Look at whom they trade with' : 'Hold, and drag yourself away');
+    else if (e.what === 'aim' && Math.hypot(world.people[e.who - 1].gun.x - world.player.x, world.people[e.who - 1].gun.z - world.player.z) < 2) first('aim', 'Black means a gun is on you', 3);
+    else if (['jab', 'soak', 'lie'].includes(e.what) && e.who !== PLAYER && world.people[e.who - 1]?.kind.choir) first('choir', 'Three bodies, one mind', 3);
     else if (e.what === 'tie' && e.how < 1) say('Now somebody else', 1.4);
     else if (e.what === 'tie') first('tie', 'What one feels, the other feels');
   }
+  const { left, right } = world.powers;
+  if (((world.player.pressed & BUTTON.left && !left) || (world.player.pressed & BUTTON.right && !right)) && !world.powers.ride && !standAhead(world)) say(left || right ? 'Empty hand' : 'Empty hands. The stands have powers', 1.4);
   if (eyes.fly.left > 0) eyes.fly.left -= DT;
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
   const rise = eyes.to.y - eyes.from.y;
@@ -375,6 +381,7 @@ function frame(now: number): void {
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
+    wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
   if (options.perf) {
     times.push(now);

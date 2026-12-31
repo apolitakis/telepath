@@ -18,17 +18,31 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 | Listener | Deaf to steps, but every cast rings in their ears and they come for you. A crowd around you covers it, and calm in your hand does as well | A meter for how loud you are |
 | Chorus | Three bodies, one mind. What you do to one happens to all, and what one sees all shoot at | Three people with a long call for help |
 
+## Round 7: what comes out when kits are mixed?
+
+Nobody planned these. They fell out of the rules, and a script or a player found them.
+
+| Mix | What happens |
+|---|---|
+| Knot and the Chorus | One knot, and all three walk in step with you, like a drill |
+| Place and an angry guard | Put yourself where the officer stands. The guard shoots the officer's helmet off, then the officer, and nobody ever saw you |
+| Forget and the Chorus | One cast, and three people ask what day it is |
+| Echo and Knot | You stand still, and whoever is knotted follows what the street plays of you. The rules nearly did this, so now they do |
+| Trade and a drone's pilot | The bystander in the guard's coat has no idea what to do with a drone, and it hangs there |
+
+What this says: the powers that act on **who somebody is or where somebody is** mix best. The ones that only change a number do not mix at all.
+
 ## Round 5: what does a mind do, and not only suffer?
 
 Fresh eyes found that Wire and Swap change a rule nobody sees. So: every power has to make somebody move in the second it lands.
 
 | Idea | What it is | Verdict |
 |---|---|---|
-| Tied people meet | The moment two minds are tied, both drop everything and walk to each other | In, as the new Tie |
-| Knot as a puppet | Whoever is knotted to you walks as you walk. Stand still and they are their own again, with a gun | In, as the new Knot. The price is that you can't stop |
-| Trade | Two minds change bodies. The guard is now unarmed in a festival coat, and somebody frightened holds his gun | In, in place of Swap. The strangest of the round |
-| Forget | A mind loses all it knows about you. For five seconds you can't read minds either | In, as half of a fifth kit, Memory |
-| Echo | The street replays your last five seconds, blows included, and people believe it. Your hands are gone until it ends | In, as the other half. From Residue on the bench |
+| Tied people meet | The moment two minds are tied, both drop everything and walk to each other | **Keep.** People drop everything, and you see at once that you did it. Its longer effect, sharing wounds and feelings, is still easy to miss |
+| Knot as a puppet | Whoever is knotted to you walks as you walk. Stand still and they are their own again, with a gun | **Keep.** Understood on the first try. Walking somebody off a roof with your own feet is the kind of thing nobody has to explain |
+| Trade | Two minds change bodies. The guard is now unarmed in a festival coat, and somebody frightened holds his gun | **Keep, the best of the round.** The fresh player's favorite, with Place in the other hand: both read at once, and both make guards act silly |
+| Forget | A mind loses all it knows about you. For five seconds you can't read minds either | **On trial.** Clean and useful, above all on a Chorus. But the best result is that nothing happens |
+| Echo | The street replays your last five seconds, blows included, and people believe it. Your hands are gone until it ends | **On trial.** The richest rule and the hardest to read. The echo is gold now, because it's you and not somebody's belief |
 | Loud | Plain force that every mind hears | Dropped. It is a shockwave with a price tag |
 | Crowd | Bystanders cover your casts | Not a power but a rule, for the Listener |
 | A word they must obey | Say Stop, and they stop | Dropped. It leaves nothing to find out |
@@ -92,6 +106,6 @@ Unproven until Alex looks: whether the festival is a joy or too much after ten m
 
 | Idea | In a line | Verdict |
 |---|---|---|
-| Loud | Plain force that every mind can hear | On the bench |
-| Residue | Rooms replay what happened in them | On the bench |
-| Crowd | Bystanders hide and strengthen your thoughts | On the bench |
+| Loud | Plain force that every mind can hear | Dropped in round 5 |
+| Residue | Rooms replay what happened in them | Became Echo |
+| Crowd | Bystanders hide and strengthen your thoughts | Became a rule |

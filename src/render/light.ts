@@ -92,12 +92,14 @@ export const LIGHT_PARS = /* glsl */ `
     float facing = dot(normal, sunWay);
     vec4 q = toSun * vec4(place + normal * (0.02 + 0.05 * (1.0 - max(facing, 0.0))), 1.0);
     vec3 p = q.xyz * 0.5 + 0.5;
+    float fine = length(fwidth(p.xy)) * ${STILL}.0;
     if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) return 1.0;
     #ifdef STEADY
       // Up close, grain would show on skin.
       float a = 1.3;
     #else
-      float a = spin(gl_FragCoord.xy);
+      // Grain hides the steps of a soft edge from afar. Up close one step covers many pixels, and the grain would show.
+      float a = mix(1.3, spin(gl_FragCoord.xy), smoothstep(0.12, 0.5, fine));
     #endif
     float still = 0.0, moving = 0.0;
     for (int i = 0; i < 6; i++) {

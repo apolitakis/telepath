@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { FEELING } from '../content/feelings.ts';
 import { BARKS, thoughtOf } from '../content/words.ts';
 import { PLAYER } from '../sim/mind.ts';
-import type { Person } from '../sim/people.ts';
+import type { Bark, Person } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { h } from './dom.ts';
 
@@ -57,7 +57,11 @@ export class Voices {
       tag.root.hidden = false;
       at.set(head.x, head.y + 0.5, head.z).project(camera);
       const scale = Math.max(0.62, Math.min(1.15, 7 / far));
-      const x = (at.x * 0.5 + 0.5) * innerWidth;
+      const said = says ? sayingOf(p, says.text, says.tick) : '';
+      // Words stay on the screen as long as the head does.
+      const room = Math.min(innerWidth / 2, said.length * 5 * scale + 22);
+      const raw = (at.x * 0.5 + 0.5) * innerWidth;
+      const x = said && raw > 0 && raw < innerWidth ? Math.max(room, Math.min(innerWidth - room, raw)) : raw;
       let y = (0.5 - at.y * 0.5) * innerHeight;
       // Two people close together: the later word moves up.
       for (const t of taken) if (Math.abs(t.x - x) < 150 && Math.abs(t.y - y) < 30) y = t.y - 32;
@@ -65,13 +69,19 @@ export class Voices {
       const { x: cx, y: cy, z: cz } = camera.position;
       tag.root.classList.toggle('unseen', !w.space.clear(cx, cy, cz, head.x, head.y + 0.1, head.z));
       tag.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
-      set(tag.said, says ? BARKS[says.text][(p.id + Math.floor(says.tick / 60)) % BARKS[says.text].length] : '');
+      set(tag.said, said);
       tag.said.style.opacity = String(Math.min(1, (110 - age) / 25));
       set(tag.thought, thinks && !says ? thoughtOf(p.mind, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');
       tag.thought.style.setProperty('--feels', `#${FEELING[p.mind.feels.what].color.toString(16).padStart(6, '0')}`);
       set(tag.parts, minds ? five(w, p) : '');
     }
   }
+}
+
+/** Everybody has their own words. Those who share a mind say the same ones at once. */
+function sayingOf(p: Person, text: Bark, tick: number): string {
+  const from = BARKS[text];
+  return from[((p.kind.choir ? 0 : p.id) + Math.floor(tick / 60)) % from.length];
 }
 
 function set(e: HTMLElement, text: string): void {

@@ -59,3 +59,9 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The page of tools** changes the system, who's here, what everybody feels, time, minds, hits and the city, and adds people
 - On a controller the cross holds next power (up), lesson (left), note (down) and minds (right). Freezing and starting over moved to the page of tools
 - Pages are dark now, with one lit yellow button. The saffron belonged to the sunny city
+
+## The scanned corner
+
+- **People come from one measured body and one set of tools,** not from bought or scanned characters. Free scans of whole people with a license for a sold game didn't turn up, and one skeleton for all six keeps the animation simple
+- **Our own cloth solver instead of Blender's.** Blender's gave weak folds and was slow. Ours takes about 12 seconds a garment
+- **Light is baked, lamps only steer it.** It looks best for the least work per frame. The price is that lamps can't move

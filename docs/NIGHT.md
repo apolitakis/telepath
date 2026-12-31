@@ -102,3 +102,37 @@ About 1.1 GB on the graphics card, by adding up textures and shapes. Shapes take
 - `HAZE` from `air.ts`, and packing bright colors before edges are smoothed (`squeeze`), without which neon has stairs
 - The mirrored street (`mirror.ts`) with roughness from the ground, and the box-corrected look around for glass and metal (`mirrored` in `skin.ts`). Check that yours is switched on. Here it was off for hours, the pictures looked plausible, and the corner only came alive afterwards
 - Two shapes for each person. The fine one is drawn only from close by, the coarse one in mirrors, in shadows and across the street. It took the frame from 12 million triangles to under 5
+
+### Scanned (`scan`)
+
+Photographed surfaces and props, rooms cut from photographs, light computed in Blender, and people built from a measured body with cloth that was really simulated. `docs/night/scan.jpg` shows all eight views.
+
+![The scanned corner from all eight places](night/scan.jpg)
+
+**What looks best**
+- The wet road. Real asphalt stands out of water that thins toward the rim, and everything above mirrors in it
+- The noodle bar, up to a hand's width: planks, steel, menus, steam. Rooms behind windows are photographs with depth, so no two look alike
+- People. Faces hold at half a meter, cloth folds where a body bends it, and rain stands on armor and coats
+- Dirt with reasons: soot under vents, runs below pipes, posters over posters
+- The big screen, a measured face that turns, blinks and smiles in 25 pictures (0.3 MB)
+
+**What still gives it away**
+- Hair. It's a shell with a picture of hair on it. Loose strands and dark roots hide the edge, but from the side short hair is still a cap
+- Hands and poses. Nobody shifts weight, and the cook's hands do nothing
+- The light is baked. A new lamp needs two to four minutes in Blender, and nothing that moves throws a true shadow. People and the taxi have a soft dark patch under them
+- The lobby is the weakest view: gray stone in even light. Bright lamps still lay a veil over what is near them
+- The taxi is good from ten meters and plain from two. It's modeled from a sedan's measurements, since no free scan of a car turned up
+- Surfaces are 1K pictures, because the larger ones couldn't be reached from here. Closer than half a meter they go soft
+
+**Numbers**, counted by the page: 187 draws and 2.8 million triangles, mirror included, about the same from everywhere. The corner downloads 48 MB: 41 MB for the city, its surfaces and the taxi, 7 MB for three people and an umbrella. Pictures take 1.2 GB on the card. **Nobody has measured frames per second on a real graphics card.**
+
+**One new building or person** (estimates): a person is 20 to 40 lines on top of the shared tools, under a minute to compute and about half an hour with the looking. A new front in the same style is 50 to 100 lines, then the light again. A scanned prop that exists takes minutes. One that nobody scanned costs as much as in any other way.
+
+**What the others should copy**
+- The people and their tools: `tools/scan/human.py`, `wear.py` (cloth), `relief.py` (drawn armor), `people.py`. All share 53 bones and one resting pose
+- `surface.ts`: baked light says how much arrives, the lamps say from where. Together they light the bumps, and neon shows in wet stone. The puddles are in there too
+- Rooms from photographs (`rooms` in `glsl.ts`) and the lamp wall with a face (`screen` in `towers.ts`, `tools/scan/face.py`)
+- `steam.ts`, 60 lines that know nothing about the corner
+- Leave to the grown way: the skyline, light that must change, and anything needed in a hundred variants
+
+**Making it again:** the downloads aren't in the repo. `docs/CREDITS.md` lists where each comes from. The order is `textures.py`, `props.py`, `signs.py`, `city.py`, `bake.py`, `finish.py`, then `people.py`, `face.py` and `taxi.py`, each with its arguments in its first lines.

@@ -246,7 +246,7 @@ export function panel(map: Texture, glow: number, dots?: [number, number]): Shad
         c *= glow * (1.0 - 0.45 * weather.g * weather.g) * (1.0 - 0.6 * weather.r * weather.b);
       #endif
       #ifndef DOTS
-        c += shade(vWorld, n, n, v, paint * 0.5 * (1.0 - 0.5 * weather.g), 0.28, 0.0, 1.0, 1.0);
+        c += shade(vWorld, n, n, v, paint * 0.5 * (1.0 - 0.5 * weather.g), 0.62, 0.0, 1.0, 1.0);
       #endif
         result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
       }`,

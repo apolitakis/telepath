@@ -31,7 +31,7 @@ export interface Sent {
 }
 export function pack(wanted: Wanted): Sent {
   const [name, far] = wanted.split('/') as [ShapeName, string?];
-  coarsen(far ? (name.endsWith('Head') ? 2.8 : 2.2) : 1);
+  coarsen(far ? (name.endsWith('Head') ? 3.4 : 2.6) : 1);
   const g = SHAPES[name]();
   return {
     attributes: Object.fromEntries(Object.entries(g.attributes).map(([k, a]) => [k, { array: a.array as Float32Array, size: a.itemSize, normalized: a.normalized }])),

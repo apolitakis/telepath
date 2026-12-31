@@ -11,6 +11,7 @@ import { film, prints, rain, set, steam, umbrella, vending } from './clutter.ts'
 import { growLight, type Lamp, type Solid } from './light.ts';
 import { Mirror } from './mirror.ts';
 import { Key } from './key.ts';
+import { equip } from './gear.ts';
 import { breathe, rig, stand } from './rig.ts';
 import { sculptAll } from './sculptor.ts';
 import { lamp, signs } from './signs.ts';
@@ -102,8 +103,8 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   shared.rain.value = (city.object.children[0] as Mesh<BufferGeometry, ShaderMaterial>).material.uniforms.rain.value;
   clock('city');
   const near = new Kit();
-  // Nobody gets nearer than 14 meters to these.
-  near.coarse = (_x, y, z) => Math.hypot(Math.max(0, -22 - z, z - 9), Math.max(0, y - 7)) > 14;
+  // Nobody gets nearer than 11 meters to these.
+  near.coarse = (_x, y, z) => Math.hypot(Math.max(0, -22 - z, z - 9), Math.max(0, y - 6)) > 11;
   const windows = new Windows();
   const board = signs(near, scene, renderer);
   housing(near, windows);
@@ -146,6 +147,12 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
     low[i * 2 + 1].set(at[0], at[1] + 0.8, at[2], 0.22);
     high[i * 2 + 1].set(at[0], at[1] + 1.65, at[2], 0.16);
   });
+  if (them[0]) {
+    const [[body, head], [, hood]] = them;
+    equip(body, plain, [['chest'], ['leftArm'], ['rightArm']]);
+    equip(head, plain, [['head']]);
+    equip(hood, plain, [['head', 'shield']]);
+  }
   clock('shapes');
   if (them[2]) stand(them[2], [-12.05, 0.15, -6.9], 62, scene);
   // The passer-by's umbrella follows the hand.
@@ -180,12 +187,10 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   const key = new Key(new Vector3(lx, ly - 0.02, lz), new Color(0xffe9d0).multiplyScalar(62 * 1.8 * 0.21));
   key.draw(renderer, scene, [...street, car, bags], false);
 
-  // One look around from the middle of the street, for everything that shines.
-  const around = new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+  // A look around from the middle of the street, for everything that shines. Then another, with what shone in the first.
+  const [once, around] = [256, 1024].map((side) => new WebGLCubeRenderTarget(side, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter }));
   const at = shared.aroundAt.value as Vector3;
   at.set(0.6, 2.2, -2.2);
-  const eye = new CubeCamera(0.1, 1500, around);
-  eye.position.copy(at);
   const everybody = them.flat().flatMap((p) => [p.mesh, p.far]);
   /** Which of the two bodies is seen: the fine one only from close by. */
   const dress = (from: Vector3 | null): void => {
@@ -194,7 +199,9 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
       far.visible = !mesh.visible;
     }
   };
-  const look = (): void => {
+  const look = (into: WebGLCubeRenderTarget): void => {
+    const eye = new CubeCamera(0.1, 1500, into);
+    eye.position.copy(at);
     for (const m of everybody) m.visible = false;
     eye.update(renderer, scene);
     for (const m of everybody) m.visible = true;
@@ -203,11 +210,14 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   shared.aroundOn.value = 0;
   shared.mirrorOn.value = 0;
   board.update(1);
-  look();
-  shared.around.value = around.texture;
   const here = light.at(at);
   shared.aroundMean.value = Math.max(0.01, here.r * 0.25 + here.g * 0.6 + here.b * 0.15);
-  // A second look, now that things shine in the first.
+  look(once);
+  shared.around.value = once.texture;
+  shared.aroundOn.value = 1;
+  look(around);
+  shared.around.value = around.texture;
+  once.dispose();
   progress(1);
   renderer.autoClear = auto;
 

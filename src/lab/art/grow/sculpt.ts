@@ -75,110 +75,104 @@ export const coarsen = (times: number): void => void (coarser = times);
 /** Turns parts into a mesh, at `cell` meters. Only cells near the surface are looked at. */
 export function cast(parts: Part[], lo: P3, hi: P3, cell: number): BufferGeometry {
   cell *= coarser;
-  // Only parts within reach of the block at hand are asked.
-  let some = parts;
-  const whole: Field = (x, y, z) => {
-    let d = 1e9;
-    for (const p of some) d = Math.min(d, p.field(x, y, z));
-    return d;
-  };
-  const near = new Map<number, Part[]>();
-  const [bx, by] = [0, 1].map((a) => Math.ceil((Math.ceil((hi[a] - lo[a]) / cell) + 1) / 8));
-  const blockOf = (i: number, j: number, k: number): number => ((k >> 3) * by + (j >> 3)) * bx + (i >> 3);
-  const [nx, ny, nz] = [0, 1, 2].map((a) => Math.ceil((hi[a] - lo[a]) / cell) + 1);
   const B = 8;
-  const values = new Float32Array(nx * ny * nz).fill(1e3);
-  const live: number[] = [];
-  for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
-    // A block that is farther from everything than its own size can't hold any surface. Folds bend distances, so leave some room.
-    const far = parts.map((p) => p.field(lo[0] + (i + B / 2) * cell, lo[1] + (j + B / 2) * cell, lo[2] + (k + B / 2) * cell));
-    const d = Math.min(...far);
-    if (Math.abs(d) > B * cell * 1.5) {
-      if (d < 0) for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) values.fill(-1e3, (c * ny + b) * nx + i, (c * ny + b) * nx + Math.min(nx, i + B));
-      continue;
-    }
-    live.push(i, j, k);
-    some = parts.filter((_, p) => far[p] < B * cell * 2);
-    near.set(blockOf(i, j, k), some);
-    for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) for (let a = i; a < Math.min(nx, i + B); a++) {
-      values[(c * ny + b) * nx + a] = whole(lo[0] + a * cell, lo[1] + b * cell, lo[2] + c * cell);
-    }
-  }
-  const ids = new Int32Array(nx * ny * nz).fill(-1);
-  const pos: number[] = [];
-  const index: number[] = [];
+  const [nx, ny, nz] = [0, 1, 2].map((a) => Math.ceil((hi[a] - lo[a]) / cell) + 1);
+  const [bx, by, bz] = [nx, ny, nz].map((n) => Math.ceil(n / B));
+  // How far each block's middle is from each part. A block farther than its own size can't hold any of its surface. Folds bend distances, so leave some room.
+  const far = parts.map(({ field }) => {
+    const out = new Float32Array(bx * by * bz);
+    for (let k = 0, at = 0; k < bz; k++) for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) out[at++] = field(lo[0] + (i + 0.5) * B * cell, lo[1] + (j + 0.5) * B * cell, lo[2] + (k + 0.5) * B * cell);
+    return out;
+  });
+  const blockAt = (x: number, y: number, z: number): number => {
+    const [i, j, k] = [x, y, z].map((v, a) => clamp(Math.floor((v - lo[a]) / cell / B), 0, [bx, by, bz][a] - 1));
+    return (k * by + j) * bx + i;
+  };
+  const values = new Float32Array(nx * ny * nz);
+  const ids = new Int32Array(nx * ny * nz);
   const steps = [1, nx, nx * ny];
   const corner = [0, 1, nx, nx + 1, nx * ny, nx * ny + 1, nx * ny + nx, nx * ny + nx + 1];
   const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  const visit = (what: (a: number, b: number, c: number, at: number) => void): void => {
-    for (let l = 0; l < live.length; l += 3) {
-      const [i, j, k] = [live[l], live[l + 1], live[l + 2]];
-      for (let c = k; c < Math.min(nz - 1, k + B); c++) for (let b = j; b < Math.min(ny - 1, j + B); b++) for (let a = i; a < Math.min(nx - 1, i + B); a++) what(a, b, c, (c * ny + b) * nx + a);
-    }
-  };
-  visit((a, b, c, at) => {
-    let mask = 0;
-    for (let q = 0; q < 8; q++) if (values[at + corner[q]] < 0) mask |= 1 << q;
-    if (mask === 0 || mask === 255) return;
-    const sum = [0, 0, 0];
-    let many = 0;
-    for (const [p, q] of edges) {
-      const [u, v] = [values[at + corner[p]], values[at + corner[q]]];
-      if (u < 0 === v < 0) continue;
-      const t = u / (u - v);
-      for (let x = 0; x < 3; x++) sum[x] += ((p >> x) & 1) + (((q >> x) & 1) - ((p >> x) & 1)) * t;
-      many++;
-    }
-    ids[at] = pos.length / 3;
-    pos.push(lo[0] + (a + sum[0] / many) * cell, lo[1] + (b + sum[1] / many) * cell, lo[2] + (c + sum[2] / many) * cell);
-  });
-  visit((a, b, c, at) => {
-    const u = values[at];
-    [[a, b, c], [b, c, a], [c, a, b]].forEach(([, q, r], axis) => {
-      if (q === 0 || r === 0) return;
-      const w = values[at + steps[axis]];
-      if (u < 0 === w < 0) return;
-      const [s, t] = [steps[(axis + 1) % 3], steps[(axis + 2) % 3]];
-      const f = [ids[at - s - t], ids[at - t], ids[at], ids[at - s]];
-      if (f.some((v) => v < 0)) return;
-      if (u < 0) index.push(f[0], f[1], f[2], f[0], f[2], f[3]);
-      else index.push(f[0], f[2], f[1], f[0], f[3], f[2]);
-    });
-  });
-  const many = pos.length / 3;
-  const normal = new Int8Array(many * 4);
-  const pens = new Float32Array(many * 4);
-  const tints = new Uint8Array(many * 4);
+  const pos: number[] = [];
+  const index: number[] = [];
+  const normal: number[] = [];
+  const pens: number[] = [];
+  const tints: number[] = [];
   const n = new Vector3();
   const e = cell * 0.5;
-  for (let i = 0; i < many; i++) {
-    let [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
-    some = near.get(blockOf(...([x, y, z].map((v, a) => Math.floor((v - lo[a]) / cell)) as P3))) ?? parts;
-    // Slide each point onto the true surface.
-    for (let k = 0; k < 2; k++) {
-      n.set(whole(x + e, y, z) - whole(x - e, y, z), whole(x, y + e, z) - whole(x, y - e, z), whole(x, y, z + e) - whole(x, y, z - e)).divideScalar(2 * e);
-      const steep = n.length();
-      const d = clamp(whole(x, y, z) / Math.max(steep, 0.4), -cell, cell);
-      n.divideScalar(steep || 1);
-      [x, y, z] = [x - n.x * d, y - n.y * d, z - n.z * d];
+  // Each part gets a skin of its own, so that a seam between two is as sharp as the screen and not as the cells.
+  parts.forEach(({ field, pen: { skin, tint, rough = 1, dirt = 0.2, glow = 0, metal = 0 } }, own) => {
+    values.fill(1e3);
+    ids.fill(-1);
+    const live: number[] = [];
+    for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
+      const d = far[own][((k / B) * by + j / B) * bx + i / B];
+      const [a1, b1, c1] = [Math.min(nx, i + B), Math.min(ny, j + B), Math.min(nz, k + B)];
+      if (Math.abs(d) > B * cell * 1.5) {
+        if (d < 0) for (let c = k; c < c1; c++) for (let b = j; b < b1; b++) values.fill(-1e3, (c * ny + b) * nx + i, (c * ny + b) * nx + a1);
+        continue;
+      }
+      live.push(i, j, k);
+      for (let c = k; c < c1; c++) for (let b = j; b < b1; b++) for (let a = i; a < a1; a++) values[(c * ny + b) * nx + a] = field(lo[0] + a * cell, lo[1] + b * cell, lo[2] + c * cell);
     }
-    [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]] = [x, y, z];
-    normal.set([n.x * 127, n.y * 127, n.z * 127], i * 4);
-    let best = some[0];
-    let least = 1e9;
-    for (const p of some) {
-      const d = p.field(x, y, z);
-      if (d < least) [least, best] = [d, p];
-    }
-    const { skin, tint, rough = 1, dirt = 0.2, glow = 0, metal = 0 } = best.pen;
-    pens.set([LAYER[skin], rough, dirt, glow], i * 4);
-    tints.set([(tint >> 16) & 255, (tint >> 8) & 255, tint & 255, metal * 255], i * 4);
-  }
+    const visit = (what: (a: number, b: number, c: number, at: number) => void): void => {
+      for (let l = 0; l < live.length; l += 3) {
+        const [i, j, k] = [live[l], live[l + 1], live[l + 2]];
+        for (let c = k; c < Math.min(nz - 1, k + B); c++) for (let b = j; b < Math.min(ny - 1, j + B); b++) for (let a = i; a < Math.min(nx - 1, i + B); a++) what(a, b, c, (c * ny + b) * nx + a);
+      }
+    };
+    const first = pos.length / 3;
+    const under: boolean[] = [];
+    visit((a, b, c, at) => {
+      let mask = 0;
+      for (let q = 0; q < 8; q++) if (values[at + corner[q]] < 0) mask |= 1 << q;
+      if (mask === 0 || mask === 255) return;
+      const sum = [0, 0, 0];
+      let many = 0;
+      for (const [p, q] of edges) {
+        const [u, v] = [values[at + corner[p]], values[at + corner[q]]];
+        if (u < 0 === v < 0) continue;
+        const t = u / (u - v);
+        for (let x = 0; x < 3; x++) sum[x] += ((p >> x) & 1) + (((q >> x) & 1) - ((p >> x) & 1)) * t;
+        many++;
+      }
+      ids[at] = first + under.length;
+      let [x, y, z] = [lo[0] + (a + sum[0] / many) * cell, lo[1] + (b + sum[1] / many) * cell, lo[2] + (c + sum[2] / many) * cell];
+      // Slide each point onto the true surface.
+      for (let k = 0; k < 2; k++) {
+        n.set(field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)).divideScalar(2 * e);
+        const steep = n.length();
+        const d = clamp(field(x, y, z) / Math.max(steep, 0.4), -cell, cell);
+        n.divideScalar(steep || 1);
+        [x, y, z] = [x - n.x * d, y - n.y * d, z - n.z * d];
+      }
+      pos.push(x, y, z);
+      normal.push(n.x * 127, n.y * 127, n.z * 127, 0);
+      pens.push(LAYER[skin], rough, dirt, glow);
+      tints.push((tint >> 16) & 255, (tint >> 8) & 255, tint & 255, metal * 255);
+      // Nobody sees what lies under another part.
+      const here = blockAt(x, y, z);
+      under.push(parts.some((p, k) => k !== own && far[k][here] < B * cell * 1.5 && p.field(x, y, z) < -cell * 0.8));
+    });
+    visit((a, b, c, at) => {
+      const u = values[at];
+      [[a, b, c], [b, c, a], [c, a, b]].forEach(([, q, r], axis) => {
+        if (q === 0 || r === 0) return;
+        const w = values[at + steps[axis]];
+        if (u < 0 === w < 0) return;
+        const [s, t] = [steps[(axis + 1) % 3], steps[(axis + 2) % 3]];
+        const f = [ids[at - s - t], ids[at - t], ids[at], ids[at - s]];
+        if (f.some((v) => v < 0) || f.every((v) => under[v - first])) return;
+        if (u < 0) index.push(f[0], f[1], f[2], f[0], f[2], f[3]);
+        else index.push(f[0], f[2], f[1], f[0], f[3], f[2]);
+      });
+    });
+  });
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('normal', new BufferAttribute(normal, 4, true));
-  g.setAttribute('pen', new BufferAttribute(pens, 4));
-  g.setAttribute('tint', new BufferAttribute(tints, 4, true));
+  g.setAttribute('normal', new BufferAttribute(new Int8Array(normal), 4, true));
+  g.setAttribute('pen', new BufferAttribute(new Float32Array(pens), 4));
+  g.setAttribute('tint', new BufferAttribute(new Uint8Array(tints), 4, true));
   g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
   return g;
 }

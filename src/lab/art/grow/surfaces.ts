@@ -109,7 +109,7 @@ export const SURFACES = {
     vec2 p = u * vec2(20.0, 40.0), f = fract(p);
     ivec2 i = ivec2(floor(p)), n = ivec2(20, 40);
     vec3 own = h2(wrap(i, n), 1), more = h2(wrap(i, n), 2);
-    float gone = step(0.52, fbm(u, ivec2(5), 4, 0.6, 3) + 0.75 * (more.z - 0.62));
+    float gone = step(0.7, fbm(u, ivec2(5), 4, 0.6, 3) + 0.75 * (more.z - 0.62));
     f += 0.018 * (own.yz - 0.5) * vec2(1.0, 2.0);
     vec2 q = (0.5 - abs(f - 0.5)) * vec2(0.1, 0.05);
     float edge = min(q.x, q.y);
@@ -213,8 +213,8 @@ export const SURFACES = {
       scuff = max(scuff, (1.0 - smoothstep(0.0, 0.0022 * float(2 + k), abs(t - 0.5))) * smoothstep(0.66, 0.8, value(u * 11.0, ivec2(11), 30 + k)));
     }
     float dust = sat(0.4 + 0.8 * fbm(u, ivec2(5), 6, 0.62, 12));
-    c = vec3(0.5) * (0.94 + 0.12 * dust); c = mix(c, vec3(0.62), 0.45 * scuff);
-    h = 0.022 * grain - 0.05 * scuff; r = 0.42 + 0.06 * grain + 0.14 * dust + 0.1 * scuff; tint = 1.0 - 0.3 * scuff;` },
+    c = vec3(0.5) * (0.94 + 0.12 * dust); c = mix(c, vec3(0.62), 0.18 * scuff);
+    h = 0.022 * grain - 0.02 * scuff; r = 0.42 + 0.06 * grain + 0.14 * dust + 0.1 * scuff; tint = 1.0 - 0.3 * scuff;` },
   /** Skin: a net of fine lines with a pore at every knot, over warm and cool patches. */
   skin: { size: 0.09, code: /* glsl */ `
     vec2 w = u + 0.006 * vec2(fbm(u, ivec2(14), 3, 0.5, 1), fbm(u, ivec2(14), 3, 0.5, 4));
@@ -229,7 +229,7 @@ export const SURFACES = {
     float cloud = fbm(u, ivec2(5), 5, 0.6, 7);
     c = mix(vec3(0.016, 0.017, 0.019), vec3(0.07, 0.069, 0.066), a.z * a.z * a.z);
     c = mix(c, vec3(0.16, 0.155, 0.15), step(0.93, b.z) * smoothstep(0.02, 0.1, b.y)) * (1.0 + 0.2 * cloud);
-    h = 0.01 * a.z; r = 0.12 + 0.03 * a.w + 0.05 * cloud;` },
+    h = 0.001 * a.z; r = 0.14 + 0.05 * cloud;` },
   /** Plastic film, trash bags and tarpaulin. */
   film: { size: 0.5, code: /* glsl */ `
     vec4 a = cells(u * 7.0 + 0.6 * vec2(fbm(u, ivec2(7), 4, 0.5, 1), fbm(u, ivec2(7), 4, 0.5, 6)), ivec2(7), 1.0, 11);

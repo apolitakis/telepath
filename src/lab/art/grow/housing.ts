@@ -155,10 +155,12 @@ export function housing(kit: Kit, windows: Windows): void {
     const z = Math.min(Z1 - 0.3, Z0 + b * BAY + 0.28);
     kit.pen.dirt = 0.9;
     const old = b % 3 === 0;
+    // Over the bar's opening they come out of the wall.
+    const foot = z > CORNER.bar[2] && z < CORNER.bar[5] ? GROUND - 0.1 : 0.15;
     for (let k = 0; k < (b % 2 ? 2 : 3); k++) {
       const [r, at, x] = [[0.075, 0.055, 0.03][k], z + k * 0.17, X + 0.13];
       kit.use(old ? 'rust' : k === 1 ? 'zinc' : 'worn', 0x8b9390);
-      for (let y = 0.15; y < HIGH - 1; y += 3.2) {
+      for (let y = foot; y < HIGH - 1; y += 3.2) {
         kit.tube([[x, y, at], [x, y + 3.12, at]], r, 10).tube([[x, y + 3.05, at], [x, y + 3.22, at]], r * 1.18, 10);
         kit.box(X, y + 1.4, at - r - 0.02, x + 0.01, y + 1.44, at + r + 0.02, 0.004);
       }

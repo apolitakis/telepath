@@ -101,8 +101,7 @@ export function guardBody(): BufferGeometry {
   };
   const plate = block([0, 1.33, 0.142], [0.135, 0.13, 0.024], 0.02, 0, -0.1);
   const lower = block([0, 1.165, 0.15], [0.115, 0.03, 0.016], 0.012);
-  const grooves: Field = (x, y, z) => Math.max(Math.min(Math.abs(Math.abs(x) - 0.07 - (y - 1.33) * 0.25) - 0.0035, Math.max(Math.abs(y - 1.375) - 0.0035, Math.abs(x) - 0.075)), 0.16 - z);
-  const armor: Field = (x, y, z) => carve(Math.min(carve(plate(x, y, z), ball([0, 1.5, 0.15], [0.085, 0.09, 0.1])(x, y, z), 0.012), lower(x, y, z)), grooves(x, y, z), 0.004);
+  const armor: Field = (x, y, z) => Math.min(carve(plate(x, y, z), ball([0, 1.5, 0.15], [0.085, 0.09, 0.1])(x, y, z), 0.012), lower(x, y, z));
   const pads: Field = both((x, y, z) => {
     const outer = ball([0.215, 1.44, -0.02], [0.098, 0.105, 0.108])(x, y, z);
     const rim = Math.max(outer, 1.415 - y - (x - 0.2) * 0.2);
@@ -130,7 +129,15 @@ export function guardBody(): BufferGeometry {
   };
   const g1 = glove(1);
   const g2 = glove(-1);
+  // Tape that throws light back: around the sleeves and along the hem.
+  const upper = both(limb([0.185, 1.455, -0.02], [0.268, 1.19, -0.035], 0.078, 0.07));
+  const tape: Field = (x, y, z) => {
+    const on = Math.abs(cloak(x, y, z) - 0.0035) - 0.003;
+    const sleeve = Math.max(upper(x, y, z) - 0.02, Math.abs(y - 1.3 - 0.3 * (Math.abs(x) - 0.24)) - 0.014);
+    return Math.max(on, Math.min(sleeve, Math.max(Math.abs(y - 0.6) - 0.016, Math.abs(x) - 0.25)));
+  };
   const body: Part[] = [
+    { field: tape, pen: { skin: 'polymer', tint: 0xc9c6b4, dirt: 0.4, rough: 1.1 } },
     { field: cloak, pen: { skin: 'cloth', tint: 0x33363c, dirt: 0.35 } },
     { field: collar, pen: { skin: 'cloth', tint: 0x3a3c42, dirt: 0.2 } },
     { field: legs, pen: { skin: 'cloth', tint: 0x25272b, dirt: 0.4 } },
@@ -162,33 +169,18 @@ function helmet(): Part[] {
     const d = head(x, y, z);
     // Panels: a line over the crown, a step along the side, a brow that stands out.
     let s = d - 0.004 - 0.006 * ease(0.012, 0.004, Math.abs(y - 1.79 - 0.25 * Math.max(0, -z - 0.02) + 0.18 * Math.abs(x)) - 0.004) * ease(-0.02, 0.06, z);
-    s = carve(s, Math.max(Math.abs(Math.abs(x) - 0.034 - 0.02 * Math.abs(z)) - 0.0012, 1.8 - y, -(s + 0.004)), 0.001);
-    s = carve(s, Math.max(Math.abs(z + 0.035 + 0.25 * (y - 1.7)) - 0.0012, Math.abs(x) < 0.05 ? 1 : -1, -(s + 0.004)), 0.001);
+    s = carve(s, Math.max(Math.abs(Math.abs(x) - 0.034 - 0.02 * Math.abs(z)) - 0.0022, 1.8 - y, -(s + 0.003)), 0.003);
+    s = carve(s, Math.max(Math.abs(z + 0.035 + 0.25 * (y - 1.7)) - 0.0022, 0.05 - Math.abs(x), -(s + 0.003)), 0.003);
     s = carve(s, hole(x, y, z) , 0.006);
     return Math.max(s, -(d + 0.012));
   };
   const visor: Field = (x, y, z) => Math.max(head(x, y, z) - 0.0012, hole(x, y, z) - 0.004, 0.01 - z);
-  const seal: Field = (x, y, z) => Math.max(Math.abs(hole(x, y, z) + 0.0005) - 0.0028, Math.abs(head(x, y, z) - 0.004) - 0.0045, 0.0 - z);
+  const seal: Field = (x, y, z) => Math.max(Math.hypot(Math.max(Math.abs(hole(x, y, z) + 0.0005) - 0.002, 0), Math.max(Math.abs(head(x, y, z) - 0.003) - 0.002, 0)) - 0.0022, 0.0 - z);
   const snout: Field = (x, y, z) => {
     const m = block([0, 1.645, 0.128], [0.036, 0.034, 0.026], 0.014, 0, 0.25)(x, y, z);
     const vents = Math.max(Math.abs(((y - 1.645 + 0.3) % 0.011) - 0.0055) - 0.0018, 0.136 - z, Math.abs(x) - 0.022);
     return carve(m, vents, 0.0015);
   };
-  const can = (s: number): Field => {
-    const [a, b]: P3[] = [[s * 0.05, 1.632, 0.098], [s * 0.093, 1.618, 0.13]];
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const d = [0, 1, 2].map((i) => (b[i] - a[i]) / l);
-    return (x, y, z) => {
-      const p = [x - a[0], y - a[1], z - a[2]];
-      const t = p[0] * d[0] + p[1] * d[1] + p[2] * d[2];
-      const r = Math.sqrt(Math.max(0, p[0] ** 2 + p[1] ** 2 + p[2] ** 2 - t * t));
-      const body = Math.max(r - 0.0315 - 0.0012 * Math.cos(t * 900), Math.abs(t - l * 0.62) - l * 0.36);
-      const cap = Math.max(r - 0.028, Math.abs(t - l) - 0.004);
-      const holes = Math.max(Math.abs((r % 0.0075) - 0.00375) - 0.0012, l + 0.001 - t);
-      return Math.min(body, Math.max(cap, -holes), Math.max(r - 0.02, Math.abs(t - 0.01) - 0.03));
-    };
-  };
-  const [canL, canR] = [can(1), can(-1)];
   const ear: Field = both((x, y, z) => {
     const r = Math.hypot(y - 1.7, z + 0.012);
     return Math.min(Math.max(r - 0.037, Math.abs(x - 0.113) - 0.011) - 0.002, Math.max(r - 0.024, Math.abs(x - 0.125) - 0.006) - 0.0015);
@@ -199,10 +191,9 @@ function helmet(): Part[] {
   const neck: Field = (x, y, z) => limb([0, 1.5, -0.02], [0, 1.66, -0.005], 0.07, 0.074)(x, y, z) + 0.003 * Math.sin(y * 260);
   return [
     { field: shell, pen: { skin: 'polymer', tint: 0x4a5054, dirt: 0.3, rough: 0.85 } },
-    { field: visor, pen: { skin: 'polymer', tint: 0x59606a, dirt: 0, rough: 0.1, metal: 1 } },
+    { field: visor, pen: { skin: 'polymer', tint: 0xd2cdc4, dirt: 0, rough: 0.08, metal: 1 } },
     { field: seal, pen: { skin: 'leather', tint: 0x111113, dirt: 0.1 } },
     { field: snout, pen: { skin: 'polymer', tint: 0x24272a, dirt: 0.2 } },
-    { field: (x, y, z) => Math.min(canL(x, y, z), canR(x, y, z)), pen: { skin: 'enamel', tint: 0x2c2f30, dirt: 0.2 } },
     { field: ear, pen: { skin: 'polymer', tint: 0x1f2224, dirt: 0.1 } },
     { field: (x, y, z) => Math.min(rail(x, y, z), torch(x, y, z)), pen: { skin: 'zinc', tint: 0x303234, rough: 0.8 } },
     { field: lens, pen: { skin: 'polymer', tint: 0xffe2b8, glow: 3 } },
@@ -247,12 +238,11 @@ function walker(cook: boolean, part: 'body' | 'head'): BufferGeometry {
   const eyes: Field = globe;
   const hair: Field = (x, y, z) => {
     const cap = ball([0, 1.735, -0.014], [0.0835, 0.105, 0.1])(x, y, z);
-    const long = both(limb([0.07, 1.74, -0.02], [0.078, 1.58, 0.0], 0.026, 0.018))(x, y, z);
     const flow = Math.atan2(x, z + 0.02);
     const strands = 0.0016 * Math.sin(flow * 90 + 6 * cloud(x * 25, y * 7, z * 25)) + 0.003 * cloud(flow * 12, y * 9, 3) + 0.0012 * Math.sin(flow * 230 + 9 * cloud(x * 30, y * 11, z * 30));
     // A fringe above the brows, open over the face.
     const open = Math.max(z - 0.018, Math.min(1.758 + 0.006 * Math.sin(x * 160) + 0.4 * Math.abs(x) - y, 9));
-    return Math.max(melt(cap, cook ? 9 : long, 0.02) + strands, z > 0.018 ? Math.max(open, 1.753 + 0.006 * Math.sin(x * 160) - 0.25 * Math.abs(x) - y) : -1);
+    return Math.max(cap + strands, z > 0.018 ? Math.max(open, 1.753 + 0.006 * Math.sin(x * 160) - 0.25 * Math.abs(x) - y) : -1);
   };
   const hood: Field = (x, y, z) => {
     const folds = 0.006 * cloud(x * 13, y * 13, z * 13) + 0.0025 * cloud(x * 31, y * 31, z * 31);
@@ -267,16 +257,26 @@ function walker(cook: boolean, part: 'body' | 'head'): BufferGeometry {
   const band: Field = (x, y, z) => Math.max(Math.abs(ball([0, 1.735, -0.014], [0.0835, 0.105, 0.1])(x, y, z) - 0.004) - 0.003, Math.abs(y - 1.775 - 0.12 * z) - 0.016);
   const cloth: Part[] = cook
     ? [{ field: cloak, pen: { skin: 'cloth', tint: 0xcfcabd, dirt: 0.15 } }, { field: apron, pen: { skin: 'cloth', tint: 0x23304a, dirt: 0.2 } }, { field: skirt, pen: { skin: 'cloth', tint: 0x23304a, dirt: 0.2 } }]
-    : [{ field: cloak, pen: { skin: 'film', tint: 0x5d6a62, rough: 1.25, dirt: 0 } }];
+    : [{ field: cloak, pen: { skin: 'polymer', tint: 0x9d998c, rough: 1.25, dirt: 0.25 } }];
   if (part === 'body') return cast([
     ...cloth,
     { field: legs, pen: { skin: 'cloth', tint: 0x1d222c } },
     { field: boots(), pen: { skin: 'film', tint: 0x20292a, rough: 1.2, dirt: 0.2 } },
-    { field: hands, pen: { skin: 'skin', tint: 0xd8ae98, dirt: 0 } },
+    { field: hands, pen: cook ? { skin: 'skin', tint: 0xd8ae98, dirt: 0, rough: 1.3 } : { skin: 'leather', tint: 0x1d1c1d, dirt: 0 } },
   ], [-0.42, 0, -0.32], [0.42, 1.56, 0.36], 0.0045);
+  // Out here nobody shows their face: under the hood is a smooth black shield.
+  const shield: Field = (x, y, z) => Math.max(ball([0, 1.7, -0.002], [0.084, 0.125, 0.108])(x, y, z), -0.02 - z);
+  const scarf: Field = (x, y, z) => Math.max(limb([0, 1.5, -0.02], [0, 1.6, 0.0], 0.085, 0.075)(x, y, z) + 0.004 * Math.sin(y * 150 + x * 20), y - 1.62);
+  if (!cook) return cast([
+    { field: hood, pen: { skin: 'polymer', tint: 0x9d998c, rough: 1.25, dirt: 0.25 } },
+    { field: shield, pen: { skin: 'polymer', tint: 0x4c4f54, rough: 0.12, dirt: 0, metal: 1 } },
+    { field: scarf, pen: { skin: 'cloth', tint: 0x2a2224, dirt: 0 } },
+  ], [-0.17, 1.48, -0.2], [0.17, 1.9, 0.16], 0.0026);
   return cast([
     { field: face, pen: { skin: 'skin', tint: 0xdcb39c, dirt: 0 } },
-    ...(cook ? [{ field: band, pen: { skin: 'cloth', tint: 0xe3ded2, dirt: 0 } }] satisfies Part[] : [{ field: hood, pen: { skin: 'film', tint: 0x5d6a62, rough: 1.25, dirt: 0 } }, { field: mask, pen: { skin: 'cloth', tint: 0x1f2326, dirt: 0 } }, { field: loops, pen: { skin: 'cloth', tint: 0x1f2326, dirt: 0 } }] satisfies Part[]),
+    { field: band, pen: { skin: 'cloth', tint: 0xe3ded2, dirt: 0 } },
+    { field: mask, pen: { skin: 'cloth', tint: 0xd9dad6, dirt: 0 } },
+    { field: loops, pen: { skin: 'cloth', tint: 0xd9dad6, dirt: 0 } },
     { field: eyes, pen: { skin: 'polymer', tint: 0x3a332f, rough: 0.16, dirt: 0 } },
     { field: hair, pen: { skin: 'leather', tint: 0x15110f, rough: 0.62, dirt: 0 } },
   ], [-0.17, 1.48, -0.2], [0.17, 1.9, 0.16], 0.0021);

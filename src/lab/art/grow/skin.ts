@@ -30,8 +30,8 @@ vec3 mirrored(vec3 p, vec3 d, float rough) {
     p.x = clamp(p.x, lo.x + 0.01, hi.x - 0.01); p.y = max(p.y, 0.01);
     vec3 t = max((lo - p) / d, (hi - p) / d);
     d = p + d * min(min(t.x, t.y), t.z) - aroundAt;
-  }
-  return textureLod(around, d, rough * (2.2 - rough) * 6.4).rgb * aroundOn;
+  } else rough = max(rough, 0.6); // Indoors nobody has looked around, so only the rough tone is right.
+  return textureLod(around, d, rough * (2.2 - rough) * 7.2).rgb * aroundOn;
 }
 `;
 /** The lamp that throws real shadows. */
@@ -86,8 +86,7 @@ vec3 shade(vec3 p, vec3 flatN, vec3 n, vec3 v, vec3 color, float rough, float me
   float a = max(rough * rough, 0.05 + 0.5 * (1.0 - k)), nh = max(dot(n, hv), 0.0), nl = max(dot(n, l), 0.0), q = nh * nh * (a * a - 1.0) + 1.0;
   float vis = 0.5 / (nl * (nv * (1.0 - a) + a) + nv * (nl * (1.0 - a) + a) + 1e-4);
   vec3 fr = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, hv), 0.0), 5.0);
-  float smooth_ = 1.0 - smoothstep(0.35, 0.65, rough);
-  c += fr * a * a / (3.14159 * q * q) * vis * nl * mean * 12.566 * k * open * (1.0 - 0.8 * smooth_ * aroundOn);
+  c += fr * a * a / (3.14159 * q * q) * vis * nl * mean * 12.566 * k * open * (1.0 - smoothstep(0.65, 0.2, rough) * aroundOn);
   // And the lamp overhead, with its shadows.
   vec3 kl, ke = keyLight(p, flatN, kl); float kn = max(dot(n, kl), 0.0);
   if (kn > 0.0 && ke.r > 0.0) {

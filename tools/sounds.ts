@@ -19,7 +19,7 @@ const RATE = 44_100;
 const decibels = (x: number): number => 20 * Math.log10(Math.max(x, 1e-9));
 
 type Job =
-  | { name: string; sound: string; how: number }
+  | { name: string; sound: string; how: number; feeling?: string }
   | { name: string; feeling: string }
   | { name: string; song: SongName; level: number; from: number; bars: number };
 
@@ -58,7 +58,7 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     let play: (m: ReturnType<typeof createMixer>) => void;
     if ('sound' in job) {
       const all = { ...sfx.SOUNDS, ...sfx.CASTS, ...sfx.HITS } as Record<string, import('../src/audio/sfx.ts').Sound>;
-      play = (m) => all[job.sound](m, 0.02, { how: job.how, who: 1 });
+      play = (m) => all[job.sound](m, 0.02, { how: job.how, who: 1, feeling: job.feeling });
     } else if ('feeling' in job) {
       seconds = 8;
       // Five meters off to the right, while you Listen.
@@ -131,6 +131,7 @@ const jobs: Job[] = [
   ...Object.keys(SOUNDS).filter((n) => n !== 'cast' && n !== 'jab').map((sound) => ({ name: sound, sound, how: 1 })),
   ...Object.keys(CASTS).map((sound) => ({ name: `cast-${sound}`, sound, how: 1 })),
   ...Object.keys(HITS).map((sound) => ({ name: `jab-${sound}`, sound, how: 0.5 })),
+  ...FEELINGS.map((feeling) => ({ name: `take-${feeling}`, sound: 'take', how: 1, feeling })),
   ...FEELINGS.map((feeling) => ({ name: `mind-${feeling}`, feeling })),
   ...Object.entries(TRACKS).flatMap(([song, track]) => LEVELS.map((label, level) => ({
     name: `${song}-${level}-${label.toLowerCase()}`, song: song as SongName, level, ...(full ? { from: 0, bars: track.bars } : { from: 12, bars: 4 }),
@@ -148,7 +149,7 @@ await Promise.all(Array.from({ length: 4 }, async () => {
   await page.goto(`${server.url}CLAUDE.md`);
   for (let job = jobs.shift(); job; job = jobs.shift()) {
     const mine = job;
-    const rendered = 'feeling' in job ? (turn = turn.then(() => render(page, mine))) as Promise<Float32Array[]> : render(page, job);
+    const rendered = !('sound' in job) && 'feeling' in job ? (turn = turn.then(() => render(page, mine))) as Promise<Float32Array[]> : render(page, job);
     const measured = save(job.name, await rendered);
     if ('song' in job) {
       if (!levels.has(job.song)) levels.set(job.song, []);

@@ -6,11 +6,14 @@ Everything is synthesized in `src/audio`, which came from Virulent. Nobody has j
 
     const sound = new Sound(settings);              // reads volume and music, 0 to 10, as they change
     sound.wake();                                   // from a click or key
-    sound.update({ dt, tension, ears, minds, listening });  // every frame, also while paused
+    sound.update({ dt, tension, ears, minds, listening, inside });  // every frame, also while paused
     sound.happen(world.happened);
 
 - **Tension** 0 nobody suspects anything, 1 somebody does, 2 they are looking for you, 3 a fight, 4 you are losing. The music follows on the next bar line, at once going up and one level at a time coming down
-- **A new sound:** write it in `sfx.ts` and add its name to `SOUNDS`. A happening whose `what` is that name plays it, from its place. Names without a sound stay silent. If only the player ever makes it, add it to `OWN` in `index.ts` so it comes from the middle
+- **A new sound:** write it in `sfx.ts` and add its name to `SOUNDS`. A happening whose `what` is that name plays it, from its place. Names without a sound stay silent. See below for one that should come from the middle
+- **Whose sound it is:** things in `OWN` come from the middle when `who` is 0, and things in `HANDS` always do
+- **A feeling on the move:** `take`, `throw` and `soak` also read `feeling` from the happening, and sound like it
+- **Behind somebody's eyes:** `inside: true` dulls the world a little. Pass the host's ears
 - **An aim** lasts `AIM` seconds in `sfx.ts`, and the shot belongs at its end
 - **Everything with a pitch** keeps to D, A and the notes the three songs share, so a mind or a cast never clashes with the music
 

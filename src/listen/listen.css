@@ -51,6 +51,12 @@ main { padding: 24px var(--side) 40px; }
 #board { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 18px; margin-top: 12px; }
 #board button { border-bottom: 1px solid color-mix(in srgb, var(--night) 35%, transparent); }
 
+/* Magenta, as the tunes are painted. */
+#powers { background: #c2185f; color: var(--paper); padding: 40px var(--side) 40px; }
+#kits { display: grid; grid-template-columns: 170px minmax(0, 1fr); margin-top: 14px; }
+#kits > * { border-top: 1px solid color-mix(in srgb, var(--paper) 45%, transparent); padding: 4px 0; }
+#kits h3 { font: 700 17px/44px 'Schibsted Grotesk Variable', sans-serif; }
+
 #notes { padding: 40px var(--side) 64px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 64px; align-items: start; }
 #moment { margin: 10px 0; min-height: 1.4em; }
 textarea { display: block; width: 100%; padding: 10px 0; border: 0; border-bottom: 3px solid var(--night); border-radius: 0; background: none; color: inherit; font: inherit; font-size: 18px; resize: vertical; }
@@ -72,8 +78,9 @@ textarea::placeholder { color: inherit; opacity: 0.6; }
   #score { grid-template-columns: 96px minmax(0, 1fr); }
   #names li { font-size: 13px; overflow: hidden; }
   #parts button { font-size: 13px; padding-left: 3px; overflow: hidden; }
-  #minds, #spike, #notes { grid-template-columns: minmax(0, 1fr); }
+  #minds, #spike, #notes, #kits { grid-template-columns: minmax(0, 1fr); }
   #minds .words { padding: 32px var(--side) 0; }
+  #kits > div { border-top: 0; padding-top: 0; }
   #plaza { height: 380px; }
 }
 @media (max-width: 430px) { #levels button { font-size: 13px; padding: 0 2px; } #score { grid-template-columns: minmax(0, 1fr); } #names { display: none; } }

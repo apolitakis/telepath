@@ -10,8 +10,8 @@ export interface Mixer {
   /** Other people's feelings. They come forward while you Listen. */
   minds: GainNode;
   reverb: GainNode;
-  /** The world around you, 1 open to 0 shut out. Moves as you begin and stop to Listen. */
-  hush(on: boolean): void;
+  /** How the world and the music reach you. */
+  surround(how: keyof typeof SURROUND): void;
   /** A hole in the music for a blow to land in. `deep` 0 to 1. */
   dip(t: number, deep: number, seconds: number): void;
   /** Both are 1 for the mix as it was made. The first turns down everything, after the limiter. */
@@ -20,6 +20,8 @@ export interface Mixer {
 }
 
 const MUSIC = 0.5;
+/** Highest pitch let through, in hertz, and how loud. Listening shuts the world out, another skull only dulls it. */
+const SURROUND = { open: [20_000, 1], listening: [750, 0.55], inside: [2400, 0.9] } as const;
 
 export function createMixer(ctx: Ctx): Mixer {
   const master = gain(ctx, 0.9);
@@ -50,10 +52,11 @@ export function createMixer(ctx: Ctx): Mixer {
 
   return {
     ctx, master, sfx, music, minds, reverb,
-    hush(on) {
+    surround(how) {
       const t = ctx.currentTime;
-      outside.frequency.setTargetAtTime(on ? 750 : 20_000, t, on ? 0.07 : 0.16);
-      hushed.gain.setTargetAtTime(on ? 0.55 : 1, t, on ? 0.09 : 0.2);
+      const [hertz, loud] = SURROUND[how];
+      outside.frequency.setTargetAtTime(hertz, t, how === 'open' ? 0.16 : 0.07);
+      hushed.gain.setTargetAtTime(loud, t, how === 'open' ? 0.2 : 0.09);
     },
     dip(t, deep, seconds) {
       dipped.gain.cancelScheduledValues(t);

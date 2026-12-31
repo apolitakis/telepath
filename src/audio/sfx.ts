@@ -6,6 +6,8 @@ export interface SoundOptions extends PlayOptions {
   how?: number;
   /** Whose it is, so everybody has a voice of their own. */
   who?: number;
+  /** What was carried, for the sounds that move a feeling around. Without it they stay plain. */
+  feeling?: string | null;
 }
 /** Schedules a whole sound at audio time t. Whatever has a pitch keeps to D and its neighbors, as the music does. */
 export type Sound = (m: Mixer, t: number, options: SoundOptions) => void;
@@ -383,6 +385,195 @@ const notice: Sound = (m, t, options) => {
   }
 };
 
+// --- Take and throw ---
+
+/** A feeling in a third of a second, moving the way it does when you hear it in a mind. */
+function felt(m: Mixer, to: AudioNode, t: number, feeling: string | null | undefined, peak: number): void {
+  const say = (late: number, from: number, end: number, vowel: Vowel, seconds: number, loud = 1): void =>
+    utter(m, to, t + late, { hz: [from, end], vowels: [vowel, vowel], seconds, peak: peak * loud, attack: 0.02, air: 0.3 });
+  if (feeling === 'fear') for (let k = 0; k < 4; k++) say(k * 0.065, 587.3, 622.3, 'i', 0.075);
+  else if (feeling === 'anger') for (let k = 0; k < 2; k++) say(k * 0.15, 82.4, 73.4, 'a', 0.17, 1.5);
+  else if (feeling === 'calm') for (const hz of [293.7, 440]) tone(m, to, 'sine', t, hz, hz, 0.4, peak * 0.4, 0.09);
+  else if (feeling === 'grief') say(0, 440, 293.7, 'u', 0.4);
+  else if (feeling === 'longing') say(0, 293.7, 523.3, 'a', 0.36);
+}
+
+/** Drawn out of them by the left hand, and in your palm a fifth of a second later. */
+const take: Sound = (m, t, options) => {
+  const to = voice(m, { ...options, lean: -0.35 }, 0.16);
+  const hz = height(options.who) * 1.6;
+  hiss(m, to, t, 'bandpass', 420, 2300, 2, 0.21, 0.75, 0.18);
+  utter(m, to, t, { hz: [hz, hz * 1.5], vowels: ['a', 'm'], seconds: 0.2, peak: 0.4, attack: 0.05, air: 0.5 });
+  const palm = t + 0.2;
+  tone(m, to, 'sine', palm, 190, 82, 0.1, 0.8, 0.002);
+  hiss(m, to, palm, 'bandpass', 1500, 800, 1.5, 0.04, 0.6, 0.001);
+  felt(m, to, palm + 0.01, options.feeling, 0.4);
+};
+
+/** The right hand lets it go, and it wants to go. */
+const fling: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const to = voice(m, { ...options, lean: 0.35 }, 0.14);
+  hiss(m, to, t, 'bandpass', 1900, 1200, 1.4, 0.03, 0.8, 0.001);
+  tone(m, to, 'sine', t, 230, 58, 0.13, 0.9, 0.002);
+  const f = filter(ctx, 'bandpass', 600, 1.6);
+  f.frequency.setValueAtTime(600, t);
+  f.frequency.exponentialRampToValueAtTime(3000, t + 0.05);
+  f.frequency.exponentialRampToValueAtTime(700, t + 0.24);
+  chain(noise(ctx, t, 0.25), f, percussive(ctx, t, 1, 0.02, 0.25), to);
+  felt(m, to, t + 0.015, options.feeling, 0.45);
+};
+
+/** It sinks into somebody, and they breathe out as somebody else. */
+const soak: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.35);
+  tone(m, to, 'sine', t, 120, 55, 0.16, 0.8, 0.003);
+  hiss(m, to, t, 'lowpass', 2600, 240, 1.5, 0.32, 0.6, 0.01);
+  const hz = height(options.who) * 1.5;
+  utter(m, to, t + 0.03, { hz: [hz * 1.1, hz * 0.9], vowels: ['m', 'o'], seconds: 0.3, peak: 0.45, attack: 0.05, air: 0.6 });
+  felt(m, to, t + 0.12, options.feeling, 0.55);
+};
+
+// --- Wire ---
+
+/** One string, which can start slack or go slack: `from` and `end` are parts of its proper speed. */
+function string(m: Mixer, to: AudioNode, t: number, midi: number, ring: number, peak: number, from = 1, end = 1): void {
+  const source = plucked(m.ctx, midi, t, ring);
+  const speed = source.playbackRate.value;
+  source.playbackRate.setValueAtTime(speed * from, t);
+  source.playbackRate.exponentialRampToValueAtTime(speed * end, t + 0.09);
+  chain(source, gain(m.ctx, peak), to);
+}
+
+/** A thread pulled taut between two people. */
+const tie: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.35);
+  hiss(m, to, t, 'bandpass', 3800, 2600, 2, 0.025, 0.8, 0.001);
+  string(m, to, t, 62, 0.3, 1.1, 0.62);
+  string(m, to, t + 0.05, 69, 0.3, 0.8, 0.75);
+  tone(m, to, 'sine', t, 150, 90, 0.08, 0.5, 0.002);
+};
+
+/** One end is you: a thicker string that rubs against its neighbor, and your own heart, twice. */
+const knot: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.12);
+  hiss(m, to, t, 'bandpass', 2200, 1200, 2, 0.04, 0.9, 0.001);
+  string(m, to, t, 50, 0.35, 1.1, 0.6);
+  string(m, to, t + 0.03, 52, 0.25, 0.7, 0.7);
+  for (const [late, peak] of [[0.05, 0.95], [0.21, 0.65]]) tone(m, to, 'sine', t + late, 92, 46, 0.13, peak, 0.005);
+};
+
+/** It parts with a crack, and both ends fly. */
+const cut: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.3);
+  hiss(m, to, t, 'bandpass', 4200, 2000, 1.2, 0.035, 1.3, 0.001);
+  string(m, to, t, 69, 0.12, 1, 1.4, 0.5);
+  string(m, to, t + 0.02, 62, 0.12, 0.8, 1.2, 0.45);
+};
+
+// --- Edit ---
+
+/** You have hold of what somebody believes. Quiet, so that nobody turns around. */
+const draft: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  hiss(m, to, t, 'bandpass', 2800, 3600, 3, 0.16, 0.22, 0.05);
+  tone(m, to, 'sine', t, 293.7, 329.6, 0.35, 0.16, 0.12);
+  tone(m, to, 'sine', t, 440, 440, 0.35, 0.1, 0.12);
+};
+
+/** Doubt the other way around: two notes that disagree slide into one, and it clicks shut. */
+const lie: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  for (const from of [392, 493.9]) {
+    tone(m, to, 'triangle', t, from, 440, 0.16, 0.2, 0.01);
+    tone(m, to, 'triangle', t + 0.16, 440, 440, 0.4, 0.15, 0.004);
+  }
+  tone(m, to, 'sine', t + 0.16, 220, 110, 0.09, 0.55, 0.002);
+  hiss(m, to, t + 0.16, 'bandpass', 1500, 1000, 3, 0.03, 0.7, 0.001);
+};
+
+/** Friend and foe pass each other: one note climbs over the other. */
+const swap: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  tone(m, to, 'triangle', t, 293.7, 587.3, 0.2, 0.22, 0.01);
+  tone(m, to, 'triangle', t, 587.3, 293.7, 0.2, 0.22, 0.01);
+  tone(m, to, 'sine', t + 0.2, 146.8, 73.4, 0.14, 0.7, 0.002);
+  for (const hz of [293.7, 587.3]) tone(m, to, 'triangle', t + 0.2, hz, hz, 0.35, 0.14, 0.003);
+};
+
+// --- Ride ---
+
+/** The street rushes at you, and shuts behind you. Then a breath that isn't yours. */
+const enter: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.2);
+  hiss(m, to, t, 'bandpass', 380, 3400, 1.2, 0.2, 0.95, 0.17);
+  tone(m, to, 'sine', t, 110, 330, 0.2, 0.35, 0.1);
+  tone(m, to, 'sine', t + 0.2, 130, 40, 0.2, 1, 0.003);
+  hiss(m, to, t + 0.2, 'lowpass', 900, 180, 1, 0.12, 0.8, 0.002);
+  const hz = height(options.who) * 1.2;
+  utter(m, to, t + 0.36, { hz: [hz, hz * 0.9], vowels: ['m', 'm'], seconds: 0.3, peak: 0.35, attack: 0.1, air: 1.5 });
+};
+
+/** Back in your own skin, all at once. */
+const leave: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.2);
+  hiss(m, to, t, 'bandpass', 3400, 420, 1.2, 0.16, 0.9, 0.004);
+  tone(m, to, 'sine', t, 330, 110, 0.14, 0.4, 0.004);
+  tone(m, to, 'sine', t + 0.13, 150, 50, 0.13, 0.9, 0.002);
+  hiss(m, to, t + 0.2, 'bandpass', 900, 2400, 1.6, 0.2, 0.35, 0.14);
+};
+
+/** Hands that move without being asked: cloth, and a string that jerks. */
+const twitch: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.15);
+  for (const late of [0, 0.075]) {
+    string(m, to, t + late, late === 0 ? 57 : 62, 0.08, 0.9, 1.35, 0.95);
+    hiss(m, to, t + late, 'bandpass', 1500 * vary(0.1), 800, 1.4, 0.04, 0.8, 0.001);
+  }
+};
+
+/** "Mm-mm." The mind stays shut, and your push comes back to you. */
+const refuse: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.15);
+  const hz = height(options.who) * 1.3;
+  [1, 0.84].forEach((down, k) => {
+    const at = t + k * 0.13;
+    tone(m, to, 'sine', at, 200 * down, 120 * down, 0.08, 0.8, 0.002);
+    utter(m, to, at, { hz: [hz * down, hz * down * 0.95], vowels: ['m', 'm'], seconds: 0.12, peak: 0.6, attack: 0.012, air: 0 });
+  });
+};
+
+// --- Things to have ---
+
+const rolled = (m: Mixer, to: AudioNode, t: number, notes: readonly number[], every: number, peak: number): void =>
+  notes.forEach((midi, k) => string(m, to, t + k * every, midi, 0.7, peak));
+
+/** A kit comes off its stand: wood lets go, and it is in tune with your hands. */
+const pick: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.25);
+  hiss(m, to, t, 'bandpass', 1400, 900, 2, 0.04, 0.8, 0.001);
+  tone(m, to, 'sine', t, 180, 95, 0.08, 0.6, 0.002);
+  rolled(m, to, t + 0.05, [50, 57, 62], 0.045, 0.7);
+};
+
+/** What you came for. The same, and it goes on climbing. */
+const prize: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  hiss(m, to, t, 'bandpass', 900, 2600, 2, 0.09, 0.6, 0.02);
+  tone(m, to, 'sine', t + 0.04, 146.8, 73.4, 0.3, 0.7, 0.003);
+  rolled(m, to, t + 0.05, [57, 62, 69, 74, 76], 0.055, 0.65);
+};
+
+/** Out with it: the call from Long Noon, answered. */
+const win: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.45);
+  for (const [late, chord] of [[0, [50, 57]], [0.84, [43, 55, 59]], [1.26, [50, 57, 62, 64]]] as const) rolled(m, to, t + late, chord, 0.02, 0.6);
+  for (const [late, midi] of [[0, 69], [0.21, 72], [0.42, 74], [0.84, 76], [0.98, 79], [1.26, 81]]) {
+    string(m, to, t + late, midi, 0.8, 0.8);
+    tone(m, to, 'sine', t + late, hertz(midi), hertz(midi), 0.45, 0.16, 0.003);
+  }
+};
+
 /** The mix: how loud each sound is against the others, after hearing them one by one. */
 const mixed = (level: number, sound: Sound): Sound => (m, t, options) => sound(m, t, { ...options, volume: (options.volume ?? 1) * level });
 
@@ -400,5 +591,7 @@ export const SOUNDS = {
   jab: (m, t, options) => HITS[TASTE.hit](m, t, options),
   crack, miss: mixed(2.4, miss), doubt: mixed(0.8, doubt), tread: mixed(1.4, tread), say: mixed(0.6, say), call: mixed(0.75, call),
   aim, shot, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
+  take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, swap,
+  enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win: mixed(0.65, win),
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;

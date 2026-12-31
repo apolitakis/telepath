@@ -35,7 +35,18 @@ const BOARD: [string, SoundName, SoundOptions?][] = [
   ['They call out', 'call', { who: 1 }], ['They spot you', 'notice', { who: 1 }], ['Aim, then shot', 'aim', { who: 1 }], ['Bullet in a wall', 'impact', { how: 0.4, who: 1 }],
   ['Shove', 'shove', { who: 1 }], ['They fall', 'fall', { who: 1 }], ['You are hit', 'hurt'], ['You go down', 'out'],
 ];
-const SCOPES = ['This moment', 'The whole song', 'The minds', 'Spike', 'Anything else'] as const;
+/** The four kits, in the order a player meets their powers. */
+const KITS: [string, [string, SoundName, SoundOptions?][]][] = [
+  ['Take and throw', [
+    ...FEELINGS.map((feeling): [string, SoundName, SoundOptions] => [`Take ${feeling}`, 'take', { feeling }]),
+    ['Throw anger', 'throw', { feeling: 'anger' }], ['Fear soaks in', 'soak', { who: 1, feeling: 'fear' }],
+  ]],
+  ['Wire', [['Tie two minds', 'tie', { who: 1 }], ['Tie yourself', 'knot'], ['A wire breaks', 'cut', { who: 1 }]]],
+  ['Edit', [['Hold a belief', 'draft'], ['Plant a lie', 'lie', { who: 1 }], ['Friend and foe swap', 'swap', { who: 1 }]]],
+  ['Ride', [['Enter a head', 'enter'], ['Return to yours', 'leave'], ['Move their hands', 'twitch', { who: 1 }]]],
+  ['Any kit', [['A mind refuses', 'refuse', { who: 1 }], ['Pick up a kit', 'pick'], ['Grab the prize', 'prize'], ['Get out with it', 'win']]],
+];
+const SCOPES = ['This moment', 'The whole song', 'The minds', 'Spike', 'The kits', 'Anything else'] as const;
 const DRAFT = 'telepath.sound-draft';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -47,6 +58,7 @@ let playing = false;
 let cue = 0;
 let scope = 0;
 let hearing = 0;
+let lastKit = '';
 /** The moment a note is about is taken at its first letter. */
 let pinned: { song: SongName; bar: number; level: number } | null = null;
 
@@ -142,7 +154,7 @@ function setLevel(next: number): void {
 function setHearing(next: number): void {
   if (next === hearing) return;
   hearing = next;
-  wake().mixer.hush(next === 2);
+  wake().mixer.surround(next === 2 ? 'listening' : 'open');
   if (next === 2) sound('listen');
   show();
 }
@@ -347,7 +359,7 @@ function describe(): string {
   const loud = Object.entries(LOUD).find(([, v]) => v === loudness)![0].toLowerCase();
   if (scope === 2) return `The minds, ${HEARING[hearing].toLowerCase()}, ${loud}`;
   if (scope === 3) return `Spike: ${CAST_NAMES[TASTE.cast].toLowerCase()}, then ${HIT_NAMES[TASTE.hit].toLowerCase()}`;
-  return 'Anything else';
+  return scope === 4 ? `The kits${lastKit && `, last heard: ${lastKit.toLowerCase()}`}` : 'Anything else';
 }
 
 function saveNote(): void {
@@ -520,6 +532,19 @@ function show(): void {
   [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === level)));
   $('about').textContent = `${ABOUT[song]}. ${song === SONG ? 'It plays in the game.' : 'A rival, not in the game.'}`;
   $('play').textContent = playing ? 'Pause' : 'Play';
+}
+
+for (const [kit, sounds] of KITS) {
+  const row = h('div.choice', { role: 'group', 'aria-label': kit });
+  for (const [name, what, options] of sounds) {
+    const b = h('button', { type: 'button' }, name);
+    b.addEventListener('click', () => {
+      lastKit = name;
+      sound(what, options);
+    });
+    row.append(b);
+  }
+  $('kits').append(h('h3', null, kit), row);
 }
 
 let words = '';

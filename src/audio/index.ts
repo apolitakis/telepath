@@ -22,9 +22,13 @@ export interface Heard {
   how: number;
   /** 0 is the player. */
   who?: number;
+  /** For take, throw and soak: which feeling it is. */
+  feeling?: string | null;
 }
 
-/** Things only the player does, so they come from the middle, not from a place. */
+/** Your own hands and head, whoever they reach for. */
+const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win']);
+/** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
 const OWN = new Set(['jump', 'land', 'dash', 'climb', 'step', 'back', 'cast', 'hurt', 'out']);
 
 export interface Moment {
@@ -35,6 +39,8 @@ export interface Moment {
   ears: Ears;
   minds: readonly Mind[];
   listening: boolean;
+  /** Behind somebody else's eyes. The world is a little muffled then. */
+  inside?: boolean;
 }
 
 /** Everything the game sounds like. Every call is safe before `wake`, and then does nothing. */
@@ -48,6 +54,7 @@ export class Sound {
   private readonly gate = new Gate();
   private ears: Ears = { x: 0, y: 0, z: 0, yaw: 0 };
   private listening = false;
+  private inside = false;
 
   constructor(settings: { volume: number; music: number }) {
     this.settings = settings;
@@ -72,7 +79,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false }: Moment): void {
     this.ears = ears;
     if (!this.mixer || !this.player) return;
     this.setVolumes(this.mixer);
@@ -82,10 +89,10 @@ export class Sound {
     if (level - before >= 2) this.player.swell(level);
     else this.player.setLevel(level);
     this.player.update();
-    if (listening !== this.listening) {
-      this.listening = listening;
-      this.mixer.hush(listening);
-      this.play(listening ? 'listen' : 'unlisten');
+    if (listening !== this.listening || inside !== this.inside) {
+      this.mixer.surround(listening ? 'listening' : inside ? 'inside' : 'open');
+      if (listening !== this.listening) this.play(listening ? 'listen' : 'unlisten');
+      [this.listening, this.inside] = [listening, inside];
     }
     this.minds?.update(minds, ears, listening, dt);
   }
@@ -94,8 +101,8 @@ export class Sound {
     for (const e of events) {
       if (!(e.what in SOUNDS)) continue;
       const who = e.who ?? 0;
-      const own = who === 0 && OWN.has(e.what);
-      this.play(e.what as SoundName, { from: own ? undefined : seenFrom(this.ears, e.x, e.y, e.z), how: e.how, who });
+      const own = HANDS.has(e.what) || (who === 0 && OWN.has(e.what));
+      this.play(e.what as SoundName, { from: own ? undefined : seenFrom(this.ears, e.x, e.y, e.z), how: e.how, who, feeling: e.feeling });
     }
   }
 

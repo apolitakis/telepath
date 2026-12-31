@@ -35,7 +35,7 @@ export class Dressing {
       this.shade.clear();
       art.value?.dispose();
       art.value = picture;
-      const leaves = foliage([...BLOCK, ...leavesOf(look.id)], look, shape.sprigs);
+      const leaves = foliage(look.style === 4 ? BLOCK.filter((b) => b.x1 - b.x0 > 6) : [...BLOCK, ...leavesOf(look.id)], look, shape.sprigs);
       const worn = still(new Mesh(g, look.style === 4 ? (dark ??= nightDress(VERTEX, art)) : material));
       // Rooms behind closed doors are drawn only from in and around the office.
       worn.onBeforeRender = (_, __, camera) => {

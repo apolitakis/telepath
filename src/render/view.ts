@@ -14,6 +14,7 @@ import { Hands } from './hands.ts';
 import { lookOf, shared, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { NightCity } from './night-city.ts';
+import { Props } from './things.ts';
 import { Wet } from '../lab/wet.ts';
 import { wet } from './night-paint.ts';
 import { loadSurfaces } from './night-surfaces.ts';
@@ -56,6 +57,7 @@ export class View {
   private night = false;
   private readonly day = new Group();
   private city: NightCity | null = null;
+  private readonly props = new Props();
   private readonly doors: Doors;
   private readonly dressing = new Dressing();
   /** What never moves, and so shows in mirrors. */
@@ -117,7 +119,7 @@ export class View {
   /** Puts on a look. Everything is fetched first and then changes at once, so it can be called while playing. */
   async wear(id: string): Promise<void> {
     const look = lookOf(id);
-    const [light, dress] = await Promise.all([this.sun.load(look), this.dressing.load(look), look.style === 4 ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), look.style === 4 ? loadPeople() : null]);
+    const [light, dress] = await Promise.all([this.sun.load(look), this.dressing.load(look), look.style === 4 ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), look.style === 4 ? loadPeople() : null, look.style === 4 && !this.city ? this.props.load() : null]);
     light();
     dress();
     paintBlock(look, this.block);
@@ -125,6 +127,7 @@ export class View {
     this.night = look.style === 4;
     if (this.night && !this.city) {
       this.city = new NightCity(this.renderer);
+      this.city.group.add(this.props.group);
       this.standing.push(this.city.group);
       this.scene.add(this.city.group);
     }
@@ -256,6 +259,7 @@ export class View {
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(this.doors.group);
     this.city?.update(seconds);
+    if (this.night) this.props.update(this.camera.position);
     if (this.stale) {
       if (this.night) this.city!.lookAround(this.renderer, this.scene, this.standing);
       this.sun.lookAround(this.renderer, this.scene, this.standing);

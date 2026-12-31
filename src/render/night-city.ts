@@ -1,5 +1,6 @@
 import { BoxGeometry, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, PlaneGeometry, ShaderMaterial, WebGLCubeRenderTarget, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
-import { CANAL, TOWERS } from '../content/night.ts';
+import { CANAL, FAR_SIGNS, SHINES, TOWERS } from '../content/night.ts';
+import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
@@ -14,8 +15,18 @@ export class NightCity {
     const away = (x: number, z: number): number => Math.hypot(x, z - 10);
     const city = growCity(renderer, TOWERS.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 260 ? 1 : 0 })));
     for (const m of city.object.children) m.frustumCulled = false;
-    this.step = city.update;
-    this.group.add(city.object, this.water(), this.bank());
+    const own = SHINES.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
+    const far = FAR_SIGNS.map(([x, y, z, wide, high, yaw, color], i): Sign => ({ at: [x, y, z], wide, high, yaw, seed: 200 + i, kind: color === null ? 'box' : 'tubes', color: color ?? undefined, wall: 0.4, power: 0.8 }));
+    const signs = growSigns(renderer, [...own, ...far]);
+    const board = SHINES.find((h) => h.kind === 'screen')!;
+    const screen = growScreen(renderer, [board.at[0], board.at[1], board.at[2] + 0.06], board.size[0], board.size[1], 0);
+    for (const m of [...signs.object.children, screen.object]) m.frustumCulled = false;
+    this.step = (seconds) => {
+      city.update(seconds);
+      signs.update(seconds);
+      screen.update(seconds);
+    };
+    this.group.add(city.object, signs.object, screen.object, this.water(), this.bank());
   }
 
   update(seconds: number): void {

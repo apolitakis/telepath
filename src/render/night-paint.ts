@@ -180,32 +180,6 @@ export function nightDress(vertexShader: string, art: { value: Texture | null })
         return c * near * 1.6;
       }
 
-      /** An eye as large as a house, in rows of colored lamps. It looks at you. */
-      vec3 eyeOf(vec2 uv, vec3 toward, float wide) {
-        vec2 q = (uv - vec2(0.5, 0.56)) * vec2(wide, 1.0) * 2.0;
-        float blink = smoothstep(0.0, 0.12, abs(fract(time * 0.083) - 0.5) * 2.0 - 0.0);
-        float slow = sin(time * 0.23) * 0.04;
-        vec2 aim = clamp(toward.xy / max(0.35, toward.z) * 0.32, vec2(-0.55, -0.2), vec2(0.55, 0.2));
-        float open = mix(0.02, 1.0, blink);
-        float upper = (0.62 + slow) * (1.0 - pow(abs(q.x) / 1.55, 2.0)) * open, lower = -0.42 * (1.0 - pow(abs(q.x) / 1.55, 2.0)) * (0.6 + 0.4 * open);
-        vec3 skin = vec3(0.10, 0.15, 0.3) * (0.7 + 0.5 * soft(q * 3.0)) * (1.0 - 0.35 * length(q));
-        skin += vec3(0.2, 0.26, 0.42) * exp(-abs(q.y - upper - 0.12) * 16.0) * 0.5;
-        // Lashes.
-        float lash = smoothstep(0.06, 0.0, abs(fract(q.x * 9.0 + (q.y - upper) * (q.x > 0.0 ? 1.4 : -1.4)) - 0.5) - 0.08) * smoothstep(0.2, 0.0, q.y - upper) * step(upper, q.y);
-        skin *= 1.0 - 0.9 * lash;
-        vec2 i = q - aim - vec2(0.0, 0.04);
-        float r = length(i), a = atan(i.y, i.x);
-        float fibers = soft(vec2(a * 14.0, r * 5.0)) * 0.6 + soft(vec2(a * 37.0, r * 9.0)) * 0.4;
-        vec3 iris = mix(vec3(1.0, 0.45, 0.1), vec3(0.1, 0.55, 0.85), smoothstep(0.16, 0.4, r)) * (0.35 + 1.3 * fibers) * smoothstep(0.5, 0.42, r);
-        float pupil = 0.15 + 0.02 * sin(time * 0.9);
-        iris *= smoothstep(pupil, pupil + 0.03, r);
-        vec3 white = vec3(0.62, 0.68, 0.76) * (0.95 - 0.4 * abs(q.x)) * (1.0 - 0.5 * smoothstep(0.24, 0.0, upper - q.y));
-        vec3 ball = mix(iris, white, smoothstep(0.455, 0.5, r));
-        ball += vec3(1.0) * smoothstep(0.08, 0.05, length(i - vec2(-0.14, 0.15)));
-        float in_ = smoothstep(-0.012, 0.012, upper - q.y) * smoothstep(-0.012, 0.012, q.y - lower);
-        return mix(skin, ball, in_);
-      }
-
       void main() {
         vec3 eye = cameraPosition - vPlace;
         float far = length(eye);
@@ -266,29 +240,20 @@ export function nightDress(vertexShader: string, art: { value: Texture | null })
           color = t.rgb * 0.4;
           rough = 0.18;
         } else if (vKind == 17) {
-          bool main_ = vUv.x < 1.5;
-          vec2 size = main_ ? vec2(13.0, 7.0) : vec2(1.16, 4.3);
-          vec2 uv = main_ ? vUv : vec2(fract(vUv.x), vUv.y);
-          float pitch = main_ ? 0.034 : 0.012;
+          // The mood of the square, as somebody at the company reads it: every band a feeling, rising as long as people have it.
+          vec2 size = vec2(1.16, 4.3);
+          vec2 uv = vec2(fract(vUv.x), vUv.y);
+          const float pitch = 0.012;
           vec2 dots = uv * size / pitch;
           float sharp = clamp(1.4 - max(fwidth(dots.x), fwidth(dots.y)) * 1.6, 0.0, 1.0);
           vec2 at = mix(uv, (floor(dots) + 0.5) * pitch / size, sharp);
-          vec3 toward = vec3(dot(look, right), dot(look, up), dot(look, n0));
-          vec3 pic;
-          if (main_) {
-            // Now and then a row slips.
-            float slip = step(0.985, hash1(vec2(floor(at.y * 22.0), floor(time * 9.0)))) * step(0.9, sin(time * 0.7)) * 0.05;
-            pic = eyeOf(at + vec2(slip, 0.0), toward, size.x / size.y);
-            vec2 line_ = (at - vec2(0.06, 0.05)) / vec2(0.88, 0.17);
-            if (all(greaterThan(line_, vec2(0.0))) && all(lessThan(line_, vec2(1.0)))) pic = mix(pic, vec3(1.3), texture2D(art, vec2((1.0 + 1022.0 * line_.x), 2048.0 - 1889.0 + 158.0 * line_.y) / 2048.0).r);
-          } else {
-            // A crowd's thoughts, as rings that rise.
-            vec2 q = (at - vec2(0.5, 0.0)) * size;
-            float side = floor(vUv.x);
-            float field = cloudy(vec2(q.x * 1.6 + side * 5.0, q.y * 0.9 - time * 0.12)) + 0.1 * sin(q.y * 2.0 - time * 0.4);
-            float bands = abs(fract(field * 11.0) - 0.5);
-            pic = mix(vec3(1.0, 0.42, 0.2), vec3(1.0, 0.86, 0.7), soft(vec2(q.y * 0.6 - time * 0.1, side))) * smoothstep(0.17, 0.05, bands) * smoothstep(0.5, 0.42, abs(at.x - 0.5)) * 1.2;
-          }
+          float side = floor(vUv.x), row = at.y * 46.0 - time * 0.55;
+          float id = floor(row), k = hash1(vec2(id, 3.0)), much = 0.25 + 0.75 * soft(vec2(id * 0.21, time * 0.13));
+          float wide = much * (0.55 + 0.45 * sin(id * 1.7 + time * 0.9 + side));
+          vec3 hue = k < 0.3 ? vec3(0.15, 0.75, 1.0) : k < 0.5 ? vec3(1.0, 0.18, 0.12) : k < 0.68 ? vec3(0.42, 0.25, 1.0) : k < 0.85 ? vec3(1.0, 0.62, 0.12) : vec3(1.0, 0.9, 0.8);
+          float bar = step(abs(at.x - 0.5), 0.46 * wide) * step(0.22, fract(row));
+          vec3 pic = hue * bar * (0.35 + 0.65 * much) + hue * 0.03;
+          pic += vec3(0.9) * step(abs(abs(at.x - 0.5) - 0.475), 0.006);
           vec2 cell = fract(dots) - 0.5;
           vec3 lamp = smoothstep(0.42, 0.2, length(cell)) * vec3(2.6);
           glow = pic * mix(vec3(1.0), lamp, sharp) * 1.7;

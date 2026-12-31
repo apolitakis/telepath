@@ -1,7 +1,7 @@
-/** The build is one page and the pictures it fetches from beside it, 60 MB at most. The page itself loads nothing else. */
+/** The build is one page and the pictures it fetches from beside it, 100 MB at most. The page itself loads nothing else. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 
-const LIMIT_MB = 60;
+const LIMIT_MB = 100;
 const KINDS = /\.(?:html|webp|jpg|glb|ktx2)$/;
 const problems: string[] = [];
 

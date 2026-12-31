@@ -193,6 +193,10 @@ const VERTEX = /* glsl */ `
     #include <skinnormal_vertex>
     vec3 transformed = position;
     #include <skinning_vertex>
+    #ifdef USE_INSTANCING
+      transformed = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+      objectNormal = mat3(instanceMatrix) * objectNormal;
+    #endif
     vec4 p = modelMatrix * vec4(transformed, 1.0);
     vPlace = p.xyz;
     vUv = uv;
@@ -205,12 +209,12 @@ const VERTEX = /* glsl */ `
   }`;
 
 /** The scan's own pictures under the city's own light. */
-function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { value: Vector4 }, coat: number): ShaderMaterial {
+export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { value: Vector4 }, coat: number): ShaderMaterial {
   const has = (t: unknown, name: string): Record<string, number> => (t ? { [name]: 1 } : {});
   const cloth = m.name === 'coat' || m.name === 'cloth';
   return new ShaderMaterial({
     side: m.side === DoubleSide ? DoubleSide : FrontSide, alphaToCoverage: m.alphaTest > 0,
-    defines: { STEADY: 1, ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}) },
+    defines: { STEADY: 1, ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
     uniforms: {
       ...shared, struck, visor, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)) }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
     },
@@ -274,6 +278,9 @@ function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { valu
         vec3 f1 = f + (max(vec3(1.0 - rough), f) - f) * edgeOn;
         // People are lit a little better than the street, so nobody gets lost in it.
         vec3 c = color * (1.0 - metal) * light * 1.35;
+        #ifdef LEAF
+          c += color * vec3(0.8, 1.1, 0.4) * air(vPlace, -n) * 0.6;
+        #endif
         // A cracked, folded thing mirrors less of the street than a pane does.
         c += f1 * reflected(vPlace, way, rough, bounced) * mix(0.35, 1.0, open) * (vSoft < 0.2 ? 0.4 : 1.0);
         c += f * strong * min(glint(n, look, lamp.xyz, max(rough, 0.22)) * 3.1416, 9.0) * open;

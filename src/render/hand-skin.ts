@@ -56,7 +56,7 @@ export interface HandUniforms {
   /** Light in the tracks under the skin. */
   inner: { value: Color };
   struck: { value: Color };
-  /** Somebody else's glove or a statue's paint, with 1 for a glove and 2 for a statue. */
+  /** Somebody else's glove, or the color of a projected hand, with 1 for a glove and 2 for a hand of light. */
   glove: { value: Vector4 };
   shell: { value: Color };
   hem: { value: Color };
@@ -114,11 +114,16 @@ export function skinMaterial(own: HandUniforms): ShaderMaterial {
         float rough = deep.z, tracks = smoothstep(0.25, 0.75, deep.w), nail = smoothstep(0.3, 0.7, vPart);
         float skinny = 1.0;
         if (glove.w > 1.5) {
-          // A statue: glazed, one paint.
-          color = mix(glove.rgb, glove.rgb * 0.3 + 0.5, nail);
-          lean *= 0.35;
-          rough = 0.22;
-          skinny = 0.0;
+          // Thrown into the air by a projector: brightest at its edges, in lines that crawl, and now and then a line jumps.
+          vec3 m = normalize(n0 + right * lean.x * 0.7 + up * lean.y * 0.7);
+          float thin = pow(1.0 - max(0.0, dot(m, look)), 1.6);
+          float sharp = smoothstep(0.004, 0.0012, fwidth(vPlace.y));
+          float lines = mix(0.75, 0.5 + 0.5 * smoothstep(-0.2, 0.5, sin(vPlace.y * 1100.0 - time * 9.0)), sharp);
+          float jump = step(0.985, sin(vPlace.y * 23.0 + time * 2.1)) * 0.8;
+          float much = 0.10 + 1.15 * thin + tracks * 1.6 + nail * 0.35 + jump;
+          vec3 g = (glove.rgb * 0.85 + 0.06 + 0.25 * glove.rgb * thin) * much * lines * 2.1;
+          gl_FragColor = vec4(g + struck * 0.3, clamp(0.25 + 0.5 * thin, 0.0, 0.8) * lines);
+          return;
         } else if (glove.w > 0.5) {
           color = glove.rgb * (0.7 + 0.6 * cloudy(vUv * 24.0));
           lean = lean * 0.6 + (vec2(soft(vUv * 420.0), soft(vUv * 420.0 + 7.0)) - 0.5) * 0.35;
@@ -128,7 +133,7 @@ export function skinMaterial(own: HandUniforms): ShaderMaterial {
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);
         // Red light spreads furthest under skin, so it sees the soft shape, and blue the fine one.
         vec3 nr = normalize(mix(n, n0, 0.75 * skinny)), ng = normalize(mix(n, n0, 0.35 * skinny));
-        color = mix(color, vec3(0.018, 0.022, 0.03), tracks * 0.82 * step(glove.w, 1.5));
+        color = mix(color, vec3(0.018, 0.022, 0.03), tracks * 0.82);
         vec3 light = vec3(air(vPlace, nr).r, air(vPlace, ng).g, air(vPlace, n).b);
         vec4 lamp = lampOf(vPlace);
         lamp.xyz = normalize(lamp.xyz + look * 0.15);
@@ -145,7 +150,6 @@ export function skinMaterial(own: HandUniforms): ShaderMaterial {
         float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
         vec3 bounced = air(vPlace, n0);
         float sheen = 0.028 + (1.0 - rough) * 0.5 * edgeOn + nail * 0.02;
-        sheen = mix(sheen, 0.05 + 0.5 * edgeOn, step(1.5, glove.w));
         // Two coats: a wide soft one, and a thin film of oil that catches lamps.
         vec3 seen = reflected(vPlace, way, rough, bounced) * 0.65 + reflected(vPlace, way, max(rough - 0.25, 0.08), bounced) * 0.35;
         c += sheen * seen * (1.0 + tracks * 1.5);

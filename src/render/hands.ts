@@ -1,4 +1,4 @@
-import { Bone, Color, Group, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
+import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import type { Settings } from '../app/settings.ts';
 import { bodyMaterial } from './body.ts';
 import { GUN } from './figures.ts';
@@ -126,10 +126,11 @@ export class Hand {
     this.root.scale.x = side;
   }
 
-  /** One paint all over, for a hand that is a statue. */
+  /** Makes it a hand of light in one color. */
   paint(color: number): void {
     const { r, g, b } = new Color(color);
     this.own.glove.value.set(r, g, b, 2);
+    for (const m of this.root.children) if (m instanceof SkinnedMesh) Object.assign(m.material as ShaderMaterial, { transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   }
 
   /** Somebody else's sleeve and glove, or with nothing, your own again. */

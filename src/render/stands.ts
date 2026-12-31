@@ -9,23 +9,26 @@ import { Hand, POSES } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import { handful, sign, WIRE } from './powers.ts';
 
-/** A pot of clay with a neck, for two hands to float over. */
+/** A projector on a post, for two hands of light to float over. */
 const POT: readonly Lump[] = [
-  { a: [0, 0.05, 0], r: 0.3, flat: [1, 0.2, 1], bone: 0, paint: 1, melt: 0.02 },
-  { a: [0, 0.12, 0], b: [0, 0.55, 0], r: 0.23, rb: 0.12, bone: 0, paint: 0, melt: 0.05 },
-  { a: [0, 0.6, 0], b: [0, 0.8, 0], r: 0.1, rb: 0.2, bone: 0, paint: 0, melt: 0.06 },
-  { a: [0, 0.86, 0], r: 0.23, flat: [1, 0.22, 1], bone: 0, paint: 1, melt: 0.02 },
+  { a: [0, 0.03, 0], r: 0.24, flat: [1, 0.14, 1], bone: 0, paint: 0, melt: 0.01 },
+  { a: [0, 0.06, 0], b: [0, 0.8, 0], r: 0.045, bone: 0, paint: 0, melt: 0.03 },
+  { a: [0, 0.86, 0], r: 0.17, flat: [1, 0.3, 1], bone: 0, paint: 0, melt: 0.04 },
+  { a: [0, 0.895, 0], r: 0.135, flat: [1, 0.16, 1], bone: 0, paint: 1, melt: 0.002 },
+  { a: [0, 0.905, 0], r: 0.1, flat: [1, 0.2, 1], bone: 0, paint: 0, melt: 0.002 },
 ];
-/** A striped post with a wheel on top: turn it, and somebody else comes to the plaza. */
+/** A post with a wheel on top: turn it, and somebody else comes to the plaza. */
 const POLE: readonly Lump[] = [
-  { a: [0, 0.06, 0], r: 0.26, flat: [1, 0.25, 1], bone: 0, paint: 1, melt: 0.02 },
-  ...[0, 1, 2, 3, 4].map((i): Lump => ({ a: [0, 0.16 + i * 0.2, 0], b: [0, 0.3 + i * 0.2, 0], r: 0.075, bone: 0, paint: i % 2, melt: 0.006 })),
-  { a: [0, 1.28, 0], r: 0.24, flat: [1, 1, 0.3], bone: 0, paint: 0, melt: 0.01 },
-  { a: [0, 1.28, 0], r: 0.14, flat: [1, 1, 0.62], bone: 0, paint: 1, melt: 0.006 },
-  ...[0, 1, 2, 3, 4, 5].map((i): Lump => ({ a: [Math.cos(i * 1.047) * 0.26, 1.28 + Math.sin(i * 1.047) * 0.26, 0], r: 0.045, bone: 0, paint: 1, melt: 0.01 })),
+  { a: [0, 0.03, 0], r: 0.22, flat: [1, 0.16, 1], bone: 0, paint: 0, melt: 0.01 },
+  { a: [0, 0.1, 0], b: [0, 1.2, 0], r: 0.05, bone: 0, paint: 0, melt: 0.02 },
+  { a: [0, 1.28, 0], r: 0.24, flat: [1, 1, 0.22], bone: 0, paint: 0, melt: 0.01 },
+  { a: [0, 1.28, 0], r: 0.15, flat: [1, 1, 0.42], bone: 0, paint: 1, melt: 0.003 },
+  { a: [0, 1.28, 0], r: 0.12, flat: [1, 1, 0.6], bone: 0, paint: 0, melt: 0.003 },
+  ...[0, 1, 2, 3, 4, 5].map((i): Lump => ({ a: [Math.cos(i * 1.047) * 0.26, 1.28 + Math.sin(i * 1.047) * 0.26, 0], r: 0.04, bone: 0, paint: 0, melt: 0.01 })),
 ];
+const STEEL = { color: 0x1b1d20, shine: 0.35, stuff: 3 };
 
-/** The four kits at the start: a pair of painted hands over a pot, each showing what it does. */
+/** The four kits at the start: a pair of hands made of light over a projector, each showing what it does. */
 export class Stands {
   readonly group = new Group();
   readonly shade = new Group();
@@ -37,7 +40,7 @@ export class Stands {
     const pot = sculpt(POT, 0.015);
     for (const s of w.place.stands ?? []) {
       const kit = KITS.find((k) => k.id === s.kit)!;
-      const paint = [{ color: kit.color, shine: 0.5 }, { color: 0xfff3d6, shine: 0.3 }];
+      const paint = [STEEL, { color: kit.color, shine: 0.2, glow: 5 }];
       const base = new Mesh(pot, bodyMaterial(paint));
       const base2 = new Mesh(pot, flat);
       base.position.set(s.x, s.y, s.z);
@@ -56,7 +59,7 @@ export class Stands {
     }
     if (w.place.post) {
       const pole = sculpt(POLE, 0.018);
-      const base = new Mesh(pole, bodyMaterial([{ color: 0xff5a36, shine: 0.5 }, { color: 0xfff3d6, shine: 0.3 }]));
+      const base = new Mesh(pole, bodyMaterial([STEEL, { color: 0xff5a36, shine: 0.2, glow: 5 }]));
       const base2 = new Mesh(pole, flat);
       base.position.set(w.place.post.x, w.place.post.y, w.place.post.z);
       base.rotation.y = Math.atan2(w.place.start.x - w.place.post.x, w.place.start.z - w.place.post.z);

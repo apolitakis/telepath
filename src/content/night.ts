@@ -92,6 +92,10 @@ export interface Shine {
   /** What is there: letters bent from glass tubes, a lit box with print, a screen, or a plain lamp the shapes draw. */
   kind: 'tubes' | 'box' | 'screen' | 'lamp';
   says?: string;
+  /** In the city's own script instead of ours. src/lab/art/grow/boards.ts makes those, and this number decides what they say. */
+  seed?: number;
+  /** How far past its edge the wall is that holds a grown one, or behind it. Left is negative. */
+  wall?: number;
   /** Goes out now and then. Its light on the walls stays, so only for weak ones. */
   sick?: boolean;
 }
@@ -102,26 +106,54 @@ export const SHINES: readonly Shine[] = [
   { at: [-13.72, 6.1, -1.6], size: [6.6, 1.5], way: 90, color: 0xff3b24, power: 5, kind: 'tubes', says: 'NOODLE' },
   { at: [-13.1, 6.6, 8.6], size: [1.1, 4], way: 0, color: 0xfff0d2, power: 2.6, both: true, kind: 'box', says: 'OPEN|ALL|NIGHT' },
   // The office: a company that buys memories.
-  { at: [2.6, 14.6, -8.7], size: [13, 7], way: 0, color: 0xbfd2ff, power: 3, kind: 'screen' },
+  { at: [2.6, 14.6, -8.7], size: [13, 7], way: 0, color: 0xa983ff, power: 3.2, kind: 'screen' },
   { at: [-7.2, 6.1, -7.1], size: [1.5, 4.2], way: 90, color: 0x19e6c8, power: 3.4, both: true, kind: 'box', says: 'MEM|ORY|BANK' },
   // The workshop side: a pharmacy and a dentist.
   { at: [17.1, 4.3, 3.4], size: [1.3, 3.8], way: 0, color: 0x36ff6a, power: 3, both: true, kind: 'tubes', says: '+' },
-  { at: [17.86, 4.1, -3.4], size: [4.6, 1.2], way: -90, color: 0xffb21a, power: 4, kind: 'tubes', says: 'TEETH' },
+  { at: [17.86, 4.1, -3.4], size: [4.6, 1.2], way: -90, color: 0xffb21a, power: 4, kind: 'tubes', seed: 21 },
   // West alley: one magenta door light. East alley: a parking hall. Back: a lamp that is dying.
-  { at: [-13.2, 3.9, -15], size: [1.1, 2.6], way: 0, color: 0xff2f8e, power: 3.6, both: true, kind: 'tubes', says: 'ZZ' },
+  { at: [-13.2, 3.9, -15], size: [1.1, 2.6], way: 0, color: 0xff2f8e, power: 3.6, both: true, kind: 'tubes', seed: 5, wall: 0.25 },
   { at: [17.86, 3.6, -15.5], size: [2.6, 0.8], way: -90, color: 0xffe24a, power: 3.2, kind: 'box', says: 'PARK IN' },
   { at: [-1, 5.2, -29.7], size: [0.9, 0.25], way: 'down', color: 0xffa75a, power: 60, kind: 'lamp' },
   { at: [17.6, 4.2, -26.6], size: [0.6, 0.3], way: 'down', color: 0xdcefff, power: 40, kind: 'lamp', sick: true },
   // High on the old houses.
-  { at: [-29.2, 11.6, -4], size: [1.6, 7.5], way: 0, color: 0x9a4dff, power: 4, both: true, kind: 'tubes', says: 'SLEEP' },
-  { at: [29.1, 12.6, 6], size: [1.8, 8], way: 0, color: 0xff6a1f, power: 4, both: true, kind: 'box', says: 'QUI|ET|ROO|MS' },
-  { at: [6, 15.5, -29.8], size: [7.5, 1.6], way: 0, color: 0x2f8dff, power: 5, kind: 'tubes', says: 'DREAMS' },
+  { at: [-29.2, 11.6, -4], size: [1.6, 7.5], way: 0, color: 0x9a4dff, power: 4, both: true, kind: 'tubes', seed: 33, wall: -0.2 },
+  { at: [29.1, 12.6, 6], size: [1.8, 8], way: 0, color: 0xff6a1f, power: 4, both: true, kind: 'tubes', seed: 12, wall: 0.2 },
+  { at: [6, 15.5, -29.8], size: [7.5, 1.6], way: 0, color: 0x2f8dff, power: 5, kind: 'tubes', seed: 45 },
+  // Blades and boards all the way up the houses, each street with hues of its own.
+  ...([
+    [-28.3, 9.4, 13.5, 1, 3.4, 0, 0x20d4ff, 3, -0.2], [-28.2, 16.5, 4.5, 1.3, 5.2, 0, 0xff4fc4, 3.2, -0.2], [-28.3, 8.8, -13, 0.9, 2.8, 0, 0xffa01c, 3, -0.2], [-28.2, 18.5, -17.5, 1.5, 6, 0, 0xff1f3a, 3.4, -0.2],
+    [28.3, 9.6, -17, 1, 3.4, 0, 0xffe14a, 3, 0.2], [28.2, 17.5, -7, 1.4, 5.6, 0, 0x35ff8e, 3, 0.2], [28.3, 9.2, 15, 0.9, 3, 0, 0x4f7dff, 3.2, 0.2], [28.2, 20, 13.5, 1.5, 6, 0, 0xff4fc4, 3.2, 0.2],
+  ] as const).map(([x, y, z, w, h, way, color, power, wall], i): Shine => ({ at: [x, y, z], size: [w, h], way, color, power, wall, both: true, kind: 'tubes', seed: 60 + i })),
+  ...([[-15, 10.5, -29.75, 4.6, 1.2, 0xff5a1c], [18.5, 9.4, -29.75, 1.2, 3.6, 0x20d4ff], [-5.5, 18.5, -29.75, 1.6, 5, 0xa57bff], [13.5, 21, -29.75, 5.4, 1.5, 0xff1f3a]] as const)
+    .map(([x, y, z, w, h, color], i): Shine => ({ at: [x, y, z], size: [w, h], way: 0, color, power: 3.2, wall: 0.1, kind: 'tubes', seed: 80 + i })),
   // Bulbs under the market's roofs.
   ...([[-7.5, 3], [-7.5, 8.4], [-3.6, 16.6], [9.6, 3.4], [9.6, 9], [3.4, 17.6]] as const).map(([x, z], i): Shine => ({ at: [x, 2.35, z], size: [0.55, 0.55], way: 'down', color: i === 3 ? 0xe9fff4 : 0xffb46a, power: 30, kind: 'lamp' })),
   // White lamps on the walls, where a city puts them.
   ...([[-10.4, 4.6, -8.1, 0.9], [12.6, 3.4, -7.4, 0.9], [18.1, 5, 12.4, 1], [-15.2, 4.6, 16, 1], [24, 5.4, 9, 1], [-21, 4.9, -8.8, 0.6], [14.5, 5, -14.6, 0.8], [-8.6, 4.4, -22, 0.5]] as const).map(([x, y, z, k]): Shine => ({ at: [x, y, z], size: [0.7, 0.35], way: 'down', color: 0xffe3c0, power: 62 * k, kind: 'lamp' })),
   // Small ones along the canal wall.
   ...[-20, -4, 4, 20].map((x): Shine => ({ at: [x, 1.9, 22.35], size: [0.35, 0.2], way: 'down', color: 0xd8e8ff, power: 34, kind: 'lamp' })),
+];
+
+/** A thing from public/props: where its foot is, how it is turned in degrees (0 looks to +z), and whether it has a `-far` file. */
+export interface Prop { file: string; at: readonly [number, number, number]; turn: number; size?: number; light?: boolean }
+
+export const PROPS: readonly Prop[] = [
+  // Plants somebody still waters, in what used to be hedges.
+([[-12.7, 11.5, -9.9, 12.9, 0.85], [12.9, 13.3, 15.9, 14.7, 0.85], [-4.7, -4.5, -1.9, -3.3, 0.95], [6.5, -4.5, 9.3, -3.3, 0.95], [19.6, 11.8, 22.4, 13.2, 0.55], [19.6, 13.4, 22.4, 14.8, 0.55], [26.6, 17.6, 29.2, 19.2, 0.55], [26.6, 19.4, 29.2, 21, 0.55]] as const).flatMap(([x0, z0, x1, z1, y], b) => [0, 1, 2, 3, 4].map((i): Prop => {
+    const k = (n: number): number => { const v = Math.abs(Math.sin((b * 7 + i * 3 + n) * 12.9898) * 43758.5453); return v - Math.floor(v); };
+    const low = i % 2 === 0;
+    return { file: low ? 'plant-low' : 'plant-tall', at: [x0 + ((i + 0.5 + (k(1) - 0.5) * 0.3) / 5) * (x1 - x0), y - (low ? 0.5 : 0.6), (z0 + z1) / 2 + (k(2) - 0.5) * 0.5], turn: k(3) * 360, size: low ? 1.15 + k(4) * 0.35 : 0.85 + k(4) * 0.2 };
+  })),
+];
+
+/** Signs too far away to light anything here: across the water and on the towers. Place, width, height, where they look, and a color or a box of print. */
+export const FAR_SIGNS: readonly (readonly [x: number, y: number, z: number, wide: number, high: number, yaw: number, color: number | null])[] = [
+  [-49, 14, 63.5, 9, 2.6, 180, 0xff2d3d], [-31, 27, 63.5, 3, 15, 180, 0x3df0ff], [-14, 11, 63.5, 7, 2.2, 180, 0xffa21f], [4, 20, 63.5, 3.2, 14, 180, 0xff4fa0], [21, 33, 63.5, 11, 3.4, 180, 0x4dff9a], [39, 10, 63.5, 8, 2.4, 180, null],
+  [57, 22, 63.5, 3, 12, 180, 0xff5a1f], [74, 13, 63.5, 9, 2.6, 180, 0x6a8dff], [-67, 23, 63.5, 3.2, 14, 180, 0xffd23f], [-84, 9, 63.5, 8, 2.4, 180, 0x35e0c0], [92, 26, 63.5, 3, 13, 180, 0xff2f8e], [-102, 15, 63.5, 9, 2.6, 180, null],
+  [12, 14, 63.5, 2.6, 8, 180, null], [-22, 17, 63.5, 2.4, 7, 180, null], [30, 20, 63.5, 2.6, 9, 180, 0xffe14a], [-40, 8, 63.5, 5, 1.6, 180, null], [48, 31, 63.5, 7, 2.4, 180, 0xff1f3a], [-58, 12, 63.5, 2.4, 7, 180, null],
+  [3, 58, 88.4, 9, 27, 180, 0xff4fa0], [-32, 84, 90, 20, 6, 180, 0x3df0ff], [37, 70, 95, 6, 30, 180, null], [74, 64, 88.6, 16, 5, 180, 0xffa21f], [-70, 52, 88.4, 6, 24, 180, 0xff2d3d],
+  [21, 54, -43.5, 5, 22, 0, 0x20d4ff], [-24, 44, -40.6, 14, 4.4, 0, 0xff1f3a], [46, 60, -39.6, 5, 20, 0, 0xffe14a], [-41.6, 44, -20, 14, 4.6, 90, 0xa57bff], [-42.6, 38, 18, 4.6, 18, 90, null], [41.6, 42, -16, 4.6, 18, -90, 0xff4fc4], [42.6, 36, 24, 13, 4.2, -90, 0x35ff8e],
 ];
 
 /** The water past the block's wall: how low it lies, from where to where, and half its length. */

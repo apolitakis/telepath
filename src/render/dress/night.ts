@@ -34,6 +34,7 @@ export function night(s: Shape): void {
 /** Moves to a sign: x along it, y up, z out of its face. Lamps that look down keep x and z. */
 function shine(s: Shape, h: Shine): void {
   const [w, t] = h.size;
+  if (h.seed !== undefined) return;
   s.put(h.at, [0, h.way === 'down' ? 0 : h.way, 0], 1, () => {
     if (h.kind === 'lamp') {
       if (h.at[1] === 2.35) {
@@ -50,7 +51,9 @@ function shine(s: Shape, h: Shine): void {
       return;
     }
     if (h.kind === 'screen') {
-      s.grid(1, 1, (u, v) => [lerp(-w / 2, w / 2, u), lerp(-t / 2, t / 2, v), 0.06], { mat: 'screen', color: h.color, uv: (u, v) => [u, v] }, () => [0, 0, -9]);
+      // The picture itself is render/night-city.ts. The company's claim runs under it.
+      s.box(-3.6, -t / 2 - 0.88, -0.2, 3.6, -t / 2 - 0.26, 0.05, DARK, 0.02);
+      s.grid(1, 1, (u, v) => [lerp(-3.5, 3.5, u), lerp(-t / 2 - 0.86, -t / 2 - 0.28, v), 0.056], ART.at('claim', { mat: 'lightbox', color: 0xd9ccff }), () => [0, 0, -9]);
       s.box(-w / 2 - 0.18, -t / 2 - 0.18, -0.5, w / 2 + 0.18, t / 2 + 0.18, 0.02, DARK, 0.04);
       s.box(-w / 2 - 0.2, -t / 2 - 0.26, -0.3, w / 2 + 0.2, -t / 2 - 0.1, 0.16, STEEL, 0.02);
       s.box(-w / 2 - 0.2, t / 2 + 0.1, -0.3, w / 2 + 0.2, t / 2 + 0.26, 0.16, STEEL, 0.02);
@@ -455,19 +458,6 @@ function column(s: Shape): void {
 
 /** Across the water, on the houses of the far bank: large signs, far enough away that only their outline counts. */
 function bank(s: Shape): void {
-  const signs: [x: number, y: number, w: number, h: number, color: number, says: string][] = [
-    [-49, 14, 9, 2.6, 0xff2d3d, 'SEND'], [-31, 27, 3, 15, 0x3df0ff, 'MOON'], [-14, 11, 7, 2.2, 0xffa21f, 'LAST'], [4, 20, 3.2, 14, 0xff4fa0, 'ZONE'], [21, 33, 11, 3.4, 0x4dff9a, 'NEMO'],
-    [39, 10, 8, 2.4, 0xfff3d8, 'DOORS'], [57, 22, 3, 12, 0xff5a1f, 'HOTEL'], [74, 13, 9, 2.6, 0x6a8dff, 'MOTHS'], [-67, 23, 3.2, 14, 0xffd23f, 'SALT'], [-84, 9, 8, 2.4, 0x35e0c0, 'TRAMS'], [92, 26, 3, 13, 0xff2f8e, 'ROSE'], [-102, 15, 9, 2.6, 0xffffff, 'NORTH'],
-  ];
-  for (const [x, y, w, h, color, says] of signs) s.put([x, y, 63.4], [0, 180, 0], 1, () => {
-    s.box(-w / 2, -h / 2, -0.4, w / 2, h / 2, 0, { mat: 'steel', color: 0x141517 }, 0.05);
-    const tall = h > w;
-    const n = says.length;
-    const [cw, ch] = tall ? [w * 0.6, h / n] : [(w * 0.94) / n, h];
-    for (let i = 0; i < n; i++) for (const line of tubesOf(says[i], tall ? -cw / 2 : (i - n / 2 + 0.14) * cw, tall ? h / 2 - (i + 0.86) * ch : -h * 0.34, tall ? cw : cw * 0.72, tall ? ch * 0.72 : h * 0.68)) s.put([0, 0, 0.2], [0, 0, 0], 1, () => s.tube(line, 0.11, { mat: 'neon', color }, 5));
-    const [a, b] = [w / 2 - 0.15, h / 2 - 0.15];
-    s.tube([[-a, -b, 0.15], [a, -b, 0.15], [a, b, 0.15], [-a, b, 0.15], [-a, -b, 0.15]], 0.07, { mat: 'neon', color: blend(color, 0xffffff, 0.3) }, 5);
-  });
   for (let k = 0; k < 26; k++) s.put([-120 + k * 9.6, 3 + (k % 3) * 1.4, 64.9], [0, 180, 0], 3.2, () => little(s, k % 8, 0.9, 0.9));
 }
 

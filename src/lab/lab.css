@@ -1,0 +1,8 @@
+body { margin: 0; overflow: hidden; background: #05060d; }
+canvas { position: fixed; inset: 0; touch-action: none; }
+.lab { position: fixed; left: 20px; bottom: 18px; color: #fff; font: 500 15px/1.4 'Schibsted Grotesk Variable', sans-serif; text-shadow: 0 1px 3px #000; }
+.lab p { margin: 6px 0 0; }
+.lab nav { display: flex; gap: 18px; }
+.lab button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 4px 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.lab button.on { border-color: var(--sun); }
+.lab .keys { opacity: 0.75; }

@@ -1,6 +1,6 @@
 # Telepath
 
-A first-person sandbox in the browser for trying out telepath powers in a bright cyberpunk city. "Telepath" is a placeholder name. The power system is an open question, and answering it is the project.
+A first-person sandbox in the browser for trying out telepath powers in a dark cyberpunk city. "Telepath" is a placeholder name. The power system is an open question, and answering it is the project.
 
 Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When they disagree: what Alex says in the project, then the MUSTs in `SPEC.md`, then `docs/ALEX.md`, then the rest of `SPEC.md`.
 
@@ -21,7 +21,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - **Feel:** a cast feels good before it's clever. The hand moves on the next frame and the target answers at once
 - **Fun:** simple play works, strange play wins. Every power costs something you feel. Every situation has a second way in
 - **People:** each kind asks the player a different question
-- **Look:** light, surfaces and effects before model detail. Sunlight and saturated paint, never a rainy neon night. Only thoughts are pure light
+- **Look:** a dark cyberpunk city with colorful neon and tall realistic towers, lifelike people and sharp surfaces. Alex asked for this on 31 December, and it replaces the sunny city. See `docs/NIGHT.md`
 - **Comfort:** strong effects have levels, and the default is what most people want. The camera doesn't shake by default
 - **Interface:** it must not look LLM-built. One frame deep, one solid button per screen, about eight words per description, tooltips for the rest
 - **Controls:** mouse and keyboard and a controller both work from the first build
@@ -46,6 +46,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `npm run shot -- plaza --strip 8` | Pictures of the places in `tools/scenes.ts`, into `out/shots` |
 | `node tools/play.ts "situation=three&hands=take,enter" "aim 1, press left 8, shot"` | Plays a list of moves and takes pictures, into `out/play` |
 | `npm run sounds` | Every sound and level of music as files, with loudness. See `docs/SOUND.md` |
+| `node tools/lab.ts shot scan street` | The night corner in rival techniques, into `out/lab-shots`. See `docs/NIGHT.md` |
 | `npm run listen` | The page where Alex compares the music, in `out/listen` |
 | `npm run bake -- festival --rays 64` | Light for a look, two minutes. Needed after moving a box, changing paint or changing its dress in `src/render/dress` |
 

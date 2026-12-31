@@ -1,8 +1,8 @@
 # Progress
 
-**Current milestone:** none. M5 is done, and work stops until Alex answers
+**Current milestone:** M6, Night city. Alex played M5 and asked for lifelike visuals, a dark neon city, power systems to switch between, tutorials and a debug menu
 
-**Next:** what Alex says about Borrow. Don't start a full game or the full visuals step before that.
+**Next:** three rival art techniques on one corner (`docs/NIGHT.md`), and the systems, lessons and debug menu beside them
 
 | Milestone | Owner thread | Status | Commit |
 |---|---|---|---|
@@ -11,7 +11,8 @@
 | M2 Four kits, one room (Alex plays this one) | Build telepath from the spec | Done, waiting for nobody | |
 | M3 Second round | Build telepath from the spec | Done | |
 | M4 The block | Build telepath from the spec, Paint the plaza in three looks | Done, see Not verified | |
-| M5 The pitch | Build telepath from the spec | Done | |
+| M5 The pitch | Build telepath from the spec | Done, Alex played it | |
+| M6 Night city, systems, lessons | Build Telepath through the milestones, and one thread for each art technique | Going on | |
 
 **The page Alex plays:** https://claude.ai/artifact/VFVREdrskreBsbbYVEhw3M, private to Alex. Always update the same one.
 

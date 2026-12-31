@@ -2,6 +2,8 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Three rival ways to make the night city, on one street corner,** 2026-12-31. Alex asked for several techniques at once. A corner is small enough to finish and holds everything the city needs. Undo by deleting `src/lab`
+- **The sunny block stays as a second city,** 2026-12-31. Alex called it not bad, and tests walk it. Undo with `CITIES`
 - **Unreal 5.9 for the full visuals step, with the rules in C++ and no Blueprints,** 2026-12-31. It lights a room live, Unity's high-end renderer gets no new features, and Unreal 6 drops Blueprints. Nothing is built yet, so undo by choosing again. Sources are in `docs/RESEARCH.md`
 - **The stolen memory cries out when it's lifted, unless whoever lifts it is calm,** 2026-12-31. Running out with it was easier than getting in. Now the way out needs a power too, and the best one is somebody else's calm. Undo with `woken` in `src/sim/world.ts`
 - **Taking a second feeling gives them the first,** 2026-12-31. It used to vanish, and in this game nothing does. Undo in `take`, `src/sim/powers.ts`

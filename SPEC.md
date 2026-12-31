@@ -15,7 +15,8 @@ Claude designs and builds a first-person sandbox for trying out telepath powers 
 - MUST: first person, with casting as the main thing your hands do, in the style of Avowed
 - MUST: a sci-fi cyberpunk world that plays more like Deus Ex: Human Revolution
 - MUST: the caster is a telepath more than a wizard
-- MUST: a highly saturated world with lots of bright color, close to the art direction of Expedition 33
+- MUST: a dark cyberpunk cityscape with colorful neon and large, realistic skyscrapers, with lifelike models and high resolution textures. Alex asked for this after playing M5. It replaces the sunny world, which stays in the game as a second city
+- MUST: several whole power systems that can be switched in the game, with tutorials that teach each power by the hand, and a debug menu
 - MUST: it starts as a sketch sandbox to move around in and try ideas. The power system is an open question, and answering it is the project
 - MUST: Virulent’s working norms and autonomy, with playable builds at sensible milestones
 
@@ -164,7 +165,9 @@ One small city block, about 60 meters across, dense enough that every power has 
 
 ## Look and sound
 
-The world is bright, strange and lived in. Avoid the default cyberpunk picture: midnight, rain, black streets, purple and cyan neon.
+**Changed by Alex on 31 December 2026:** the city is dark, with colorful neon and tall towers that feel real. `docs/NIGHT.md` holds the plan. What follows describes the first, sunny city.
+
+The world is bright, strange and lived in.
 
 **Color**
 
@@ -297,7 +300,7 @@ House rules:
   redesign it.
 - Try several ideas, one of them strange. Drop most of them.
 - A cast feels good before it's clever.
-- Light, surfaces and effects come before model detail. No rainy neon night.
+- Light, surfaces and effects come before model detail.
 - The interface must not look LLM-built. Few words, tooltips for the rest.
 - A controller works from the start.
 - Strong visual effects have levels, and the default is what most people want.

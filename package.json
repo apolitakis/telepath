@@ -17,7 +17,8 @@
     "shot": "node tools/shot.ts",
     "bake": "node tools/bake.ts",
     "sounds": "node tools/sounds.ts",
-    "listen": "node tools/listen.ts"
+    "listen": "node tools/listen.ts",
+    "lab": "node tools/lab.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

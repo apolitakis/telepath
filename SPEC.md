@@ -221,6 +221,8 @@ Keep Virulent’s setup. It already lets Claude build, look, test and share a li
 
 **The honest limit:** Expedition 33 is an Unreal game, and a browser won’t reach that fidelity. It can reach the color, the light and the strangeness. The engine is worth deciding again in M5, when the powers are known.
 
+**After the sandbox: push the visuals.** Once a power system feels good, a later step takes the visuals as far as they go on Alex’s machine with a 5090, in an engine suited to that. The browser build stays the place to find the powers. Until then, nothing depends on the 5090. To make the move cheap, the rules, powers and people stay apart from the drawing, and models, the block and its colors are kept in formats other engines can open.
+
 ## Milestones
 
 Every milestone ends with something to play at the same link. Work goes straight on to the next one.
@@ -232,7 +234,8 @@ Every milestone ends with something to play at the same link. Work goes straight
 | **M2 Four kits, one room** (the one to play) | Pick up each kit and use it in all four situations. Mix two halves | All four kits work, and none can be mistaken for another. Claude has written which it would keep and why |
 | **M3 Second round** | Play the kits that survived, changed or merged, against new ideas. All six kinds of people are in | At least two kits are dropped or rebuilt, and at least two new ideas tried. Mixing kits gives results nobody planned |
 | **M4 The block** | Break into the office in finished light, with music | The break-in works by fighting, sneaking, lying and climbing. The chosen look covers the whole block. The frame rate holds on Alex’s Mac |
-| **M5 The pitch** | Read a short proposal and play the build behind it | It names one power system, says why it won, sketches a first mission and recommends an engine |
+| **M5 The pitch** | Read a short proposal and play the build behind it | It names one power system, says why it won, sketches a first mission and recommends an engine for full visuals on a 5090 |
+| **Later: full visuals** | Play the chosen power system with visuals pushed as far as a 5090 allows, in the engine picked in M5 | Not scheduled. It starts when Alex says the system feels good and gives the go-ahead |
 
 **M0 starts with reading.** Look up what others have learned about casting in first person, psychic powers in games, painterly color in real-time 3D, and first-person games in the browser. Put what applies in `docs/RESEARCH.md`, a page or two with links. Alex may want to read it, and building doesn’t wait.
 
@@ -240,7 +243,7 @@ Every milestone ends with something to play at the same link. Work goes straight
 
 **If Alex hasn’t answered after M2,** Claude follows its own verdicts into M3. Rework after late feedback is expected and fine.
 
-**After M5, stop** until Alex answers. Don’t start on a full game.
+**After M5, stop** until Alex answers. Don’t start on a full game, or on the full visuals step.
 
 **If something has to go,** cut in this order: the Chorus, the third look, the rooftops, the noodle bar. Never cut the feel of casting, the readable minds, or having rival kits to compare.
 

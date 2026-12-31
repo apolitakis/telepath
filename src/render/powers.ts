@@ -1,0 +1,316 @@
+import { Color, Group, Vector3, type PerspectiveCamera } from 'three';
+import { PLAIN_THOUGHT } from '../content/feelings.ts';
+import { PLAYER, type Feeling } from '../sim/mind.ts';
+import type { Side } from '../sim/powers.ts';
+import type { Happening, World } from '../sim/world.ts';
+import type { Casts } from './casts.ts';
+import { POSES, type Hands, type Pose } from './hands.ts';
+import { Ribbons, Shards } from './light-lines.ts';
+import type { Crowd } from './people.ts';
+import { feelingColor, Ghost } from './thoughts.ts';
+
+const plain = new Color(PLAIN_THOUGHT);
+/** Wires are neither a feeling nor a thought: they're yours. */
+export const WIRE = new Color(0xffd23c);
+const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
+
+/** Something of light on its way from one place to another. */
+interface Flight {
+  from: () => Vector3;
+  to: () => Vector3;
+  color: Color;
+  feeling: Feeling | null;
+  age: number;
+  life: number;
+  much: number;
+  land?: () => void;
+}
+/** What a hand does for a moment, before it goes back to what the body does. */
+interface Move {
+  pose: Pose;
+  stiff: number;
+  damp: number;
+  left: number;
+  then?: Move;
+}
+
+/** How a handful of one feeling looks: long needles, splinters, a smooth ring, drops or loose threads. */
+export function handful(shards: Shards, lines: Ribbons, at: Vector3, what: Feeling, size: number, seconds: number, much: number): void {
+  const color = feelingColor(what);
+  const n = 18;
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n;
+    const r = Math.sqrt(1 - y * y);
+    const turn = i * 2.4 + seconds * (what === 'calm' ? 0.6 : what === 'anger' ? 6 : 2);
+    b.set(Math.cos(turn) * r, y, Math.sin(turn) * r);
+    if (what === 'fear') {
+      const jump = Math.abs(Math.sin(Math.floor(seconds * 14 + i) * 7.3 + i));
+      c.copy(at).addScaledVector(b, size * (0.55 + jump * 0.5));
+      shards.add(c, b, size * (0.35 + jump * 0.5), size * 0.035, color, 1.5 * much);
+    } else if (what === 'anger') {
+      const beat = (seconds * 3 + i / n) % 1;
+      c.copy(at).addScaledVector(b, size * (0.25 + beat * 0.95));
+      shards.add(c, b, size * 0.35 * (1 - beat * 0.6), size * 0.1 * (1 - beat), color, 1.9 * much);
+    } else if (what === 'grief') {
+      const k = (seconds * 0.8 + i * 0.618) % 1;
+      c.set(at.x + b.x * size * 0.5, at.y + size * (0.7 - k * 2.2), at.z + b.z * size * 0.5);
+      shards.add(c, a.set(0, 1, 0), size * 0.3, size * 0.06, color, 1.8 * much * Math.sin(k * Math.PI));
+    }
+  }
+  if (what === 'calm' || what === 'longing') for (let i = 0; i < 4; i++) {
+    const [x, y, z] = [at.x, at.y, at.z];
+    const tilt = i * 0.8 + seconds * 0.5;
+    lines.add((t, out) => {
+      const turn = t * Math.PI * 2;
+      const r = size * (what === 'calm' ? 0.75 : 0.5 + 0.4 * Math.sin(t * 9 + seconds * 3 + i));
+      const [u, w] = [Math.cos(turn) * r, Math.sin(turn) * r];
+      out.set(x + u * Math.cos(tilt), y + w * 0.85 + u * Math.sin(tilt) * 0.35, z + u * Math.sin(tilt) + w * 0.3);
+    }, color, () => size * 0.05, () => 1.3 * much, 0.9);
+  }
+}
+
+/** What the four kits look like: in your hands, on the way, and in the minds they reach. */
+export class Works {
+  readonly group = new Group();
+  private readonly lines = new Ribbons();
+  private readonly shards = new Shards();
+  private readonly flights: Flight[] = [];
+  private readonly moves: Record<Side, Move | null> = { left: null, right: null };
+  private readonly ghost = new Ghost();
+  /** Light that runs down the wires after something went through them. */
+  private surge = 0;
+  private grown = 0;
+
+  constructor() {
+    this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh);
+    this.ghost.mesh.visible = false;
+  }
+
+  reset(): void {
+    this.flights.length = 0;
+    this.moves.left = this.moves.right = null;
+    this.surge = 0;
+  }
+
+  private move(side: Side, ...moves: [pose: Pose, seconds: number, stiff: number, damp: number][]): void {
+    let next: Move | undefined;
+    for (const [pose, left, stiff, damp] of moves.toReversed()) next = { pose, left, stiff, damp, then: next };
+    this.moves[side] = next ?? null;
+  }
+
+  /** The pose a power wants from a hand right now, if any. */
+  pose(w: World, side: Side): Move | null {
+    const s = w.powers;
+    const m = this.moves[side];
+    if (m) return m;
+    if (s.draft?.hand === side) return { pose: s.draft.half === 'place' ? POSES.drag : POSES.turn, stiff: 260, damp: 0.7, left: 0 };
+    if (side === 'right' && s.ride && w.people[s.ride.who - 1].kind.gun) return { pose: POSES.grip, stiff: 220, damp: 0.8, left: 0 };
+    if (side === 'left' && s.carry) return { pose: POSES.carry, stiff: 150, damp: 0.7, left: 0 };
+    if (side === 'left' && s.loose > 0) return { pose: POSES.pinch, stiff: 220, damp: 0.7, left: 0 };
+    if (s[side] === 'twitch' && s.rest[side] > 8 && !s.ride) return { pose: POSES.numb, stiff: 40, damp: 0.9, left: 0 };
+    return null;
+  }
+
+  happen(w: World, events: readonly Happening[], hands: Hands, crowd: Crowd, casts: Casts): void {
+    const s = w.powers;
+    const head = (who: number) => (): Vector3 => (who > 0 ? crowd.headOf(w.people[who - 1]) : c.set(w.player.x, w.player.y + 1.4, w.player.z));
+    const spray = (at: Vector3, color: Color, n: number, speed: number, long = 0.05, life = 0.4): void => {
+      const from = at.clone();
+      for (let i = 0; i < n; i++) casts.bit(from, b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize().multiplyScalar(chance(0.4, 1) * speed), long, 0.009, i % 4 === 0 ? plain : color, 1.8, chance(0.4, 1) * life, 4.5);
+    };
+    for (const e of events) {
+      const hand: Side = e.what === 'take' || e.what === 'enter' || e.what === 'lie' ? 'left' : 'right';
+      const color = e.feeling ? feelingColor(e.feeling) : plain;
+      if (e.what === 'shot' && s.ride?.who === e.who) hands.kick = 1;
+      if (e.what === 'take') {
+        this.move('left', [POSES.grab, 0.09, 1500, 0.8], [POSES.pull, 0.2, 420, 0.55]);
+        hands.left.push(0, 0.5, -5);
+        const palm = (): Vector3 => hands.left.palm(new Vector3());
+        spray(head(e.who)(), color, 26, 2.2);
+        casts.light(head(e.who)(), color, 1.6, 4.5, 0.3);
+        for (let i = 0; i < 3; i++) this.flights.push({ from: head(e.who), to: palm, color, feeling: e.feeling ?? null, age: -i * 0.03, life: 0.2, much: 1 - i * 0.25, land: i > 0 ? undefined : () => {
+          hands.left.push(0, -0.7, 1.6, -1.5);
+          hands.left.flick(7);
+          casts.light(palm(), color, 1.2, 2.4, 0.3);
+          this.grown = 0;
+        } });
+      } else if (e.what === 'throw') {
+        this.move('right', [POSES.fling, 0.16, 1700, 0.75], [POSES.ready, 0.2, 180, 0.6]);
+        hands.right.push(-0.8, 1.2, -6.5, -3);
+        const from = hands.right.palm(new Vector3());
+        this.flights.push({ from: () => from, to: head(e.who), color, feeling: e.feeling ?? null, age: 0, life: 0.13, much: 1.6 });
+        casts.light(from.clone(), color, 1, 2.2, 0.15);
+      } else if (e.what === 'soak') {
+        const at = head(e.who)().clone();
+        spray(at, color, 34, 3.4, 0.07, 0.6);
+        casts.light(at, color, 2, 5, 0.4);
+        // It sinks in: a ring that falls into the head.
+        for (let i = 0; i < 24; i++) {
+          const t = (i / 24) * Math.PI * 2;
+          casts.bit(a.copy(at).add(b.set(Math.cos(t) * 0.75, 0.1, Math.sin(t) * 0.75)), b.set(-Math.cos(t) * 3.4, 0, -Math.sin(t) * 3.4), 0.07, 0.012, color, 1.8, 0.24, 2);
+        }
+      } else if (e.what === 'tie') {
+        this.move('left', [POSES.pinch, 0.08, 1300, 0.8], [e.how < 1 ? POSES.pinch : POSES.snap, 0.18, 700, 0.45]);
+        hands.left.push(0.3, 0.6, -3.5);
+        if (e.how < 1) spray(head(e.who)(), WIRE, 14, 1.8);
+        else this.jolt(w, casts, crowd);
+      } else if (e.what === 'knot') {
+        this.move('right', [POSES.grab, 0.08, 1500, 0.8], [POSES.wrist, 0.35, 300, 0.5]);
+        hands.right.push(0, 0.4, -4);
+        this.jolt(w, casts, crowd);
+      } else if (e.what === 'cut') {
+        for (let i = 0; i < 26; i++) casts.bit(a.set(e.x, e.y, e.z).add(b.set(chance(-0.6, 0.6), chance(-0.2, 0.2), chance(-0.6, 0.6))), b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(2.4), 0.07, 0.007, WIRE, 1.6 * e.how, chance(0.2, 0.5), 4, 3);
+      } else if (e.what === 'draft') {
+        const h = hands[s.draft?.hand ?? 'left'];
+        h.push(0, 0.5, -3.4);
+        spray(head(e.who)(), plain, 14, 1.5);
+      } else if (e.what === 'lie' || e.what === 'swap') {
+        this.move(e.what === 'lie' ? 'left' : 'right', [e.what === 'lie' ? POSES.plant : POSES.flip, 0.22, 900, 0.5], [POSES.ready, 0.15, 160, 0.7]);
+        hands[hand].flick(8);
+        spray(e.what === 'lie' ? a.set(e.x, e.y, e.z) : head(e.who)(), plain, 30, 2.6, 0.06, 0.5);
+        casts.light(head(e.who)(), plain, 1.4, 4, 0.3);
+      } else if (e.what === 'enter') {
+        this.move('left', [POSES.reach, 0.16, 900, 0.8], [POSES.ready, 0.2, 200, 0.7]);
+        casts.flash = 0.22;
+      } else if (e.what === 'leave') {
+        casts.flash = 0.3 * e.how;
+        casts.shake = e.how;
+        for (const h of [hands.left, hands.right]) h.push(0, -0.4, 2.6, 2);
+      } else if (e.what === 'twitch') {
+        if (!s.ride) this.move('right', [POSES.claw, 0.13, 1800, 0.55], [POSES.numb, 0.3, 60, 0.9]);
+        hands.right.push(0, 0.9, -2, -4);
+        hands.right.flick(12);
+        const from = hands.right.tip(1).clone();
+        if (!s.ride) this.flights.push({ from: () => from, to: head(e.who), color: WIRE, feeling: null, age: 0, life: 0.09, much: 1.2 });
+        if (s.ride?.who !== e.who) spray(head(e.who)(), WIRE, 18, 2.5);
+      } else if (e.what === 'refuse') {
+        // It rings off the helmet.
+        const at = head(e.who)().clone();
+        for (let i = 0; i < 26; i++) {
+          const t = (i / 26) * Math.PI * 2;
+          casts.bit(at, b.set(Math.cos(t), Math.sin(t) * 0.9, 0).applyAxisAngle(a.set(0, 1, 0), Math.atan2(w.player.x - at.x, w.player.z - at.z)).multiplyScalar(3.2), 0.05, 0.008, i % 2 ? plain : WIRE, 1.5, 0.3, 5);
+        }
+        hands.right.push(0, 0.3, 2.4, 2.5);
+      } else if (e.what === 'helmet') {
+        const at = head(e.who)().clone();
+        for (let i = 0; i < 16; i++) casts.bit(at, b.set(chance(-1, 1), chance(0.2, 1.4), chance(-1, 1)).multiplyScalar(2.4 * e.how), 0.04, 0.012, WIRE, 1.3, 0.5, 2, 7);
+      } else if (e.what === 'pick') {
+        if (e.how !== 2) this.move('left', [POSES.grab, 0.16, 700, 0.6], [POSES.carry, 0.4, 200, 0.6]);
+        if (e.how !== 1) this.move('right', [POSES.grab, 0.16, 700, 0.6], [POSES.carry, 0.4, 200, 0.6]);
+        spray(a.set(e.x, e.y, e.z), WIRE, 40, 2.6, 0.06, 0.7);
+        casts.light(new Vector3(e.x, e.y, e.z), WIRE, 1.8, 4, 0.5);
+      } else if (e.what === 'win' || e.what === 'prize') {
+        spray(a.set(e.x, e.y, e.z), plain, 60, 5, 0.08, 1);
+        casts.light(new Vector3(e.x, e.y, e.z), plain, 2.4, 6, 0.7);
+      } else if ((e.what === 'jab' || e.what === 'crack' || e.what === 'hurt') && s.wires.length > 0) this.surge = 1;
+    }
+  }
+
+  private jolt(w: World, casts: Casts, crowd: Crowd): void {
+    this.surge = 1;
+    const last = w.powers.wires.at(-1);
+    if (!last) return;
+    for (const who of [last.a, last.b]) if (who !== PLAYER) casts.light(crowd.headOf(w.people[who - 1]).clone(), WIRE, 1.6, 4, 0.35);
+  }
+
+  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number): void {
+    const { lines, shards } = this;
+    const s = w.powers;
+    lines.begin(camera);
+    shards.begin();
+    for (const side of ['left', 'right'] as const) {
+      const m = this.moves[side];
+      if (m && (m.left -= dt) <= 0) this.moves[side] = m.then ?? null;
+    }
+
+    for (let i = this.flights.length - 1; i >= 0; i--) {
+      const f = this.flights[i];
+      f.age += dt;
+      if (f.age < 0) continue;
+      if (f.age >= f.life) {
+        f.land?.();
+        this.flights.splice(i, 1);
+        continue;
+      }
+      const [p, q] = [f.from().clone(), f.to().clone()];
+      const k = f.age / f.life;
+      const lift = p.distanceTo(q) * 0.09;
+      const at = (t: number, out: Vector3): void => {
+        out.lerpVectors(p, q, t);
+        out.y += Math.sin(t * Math.PI) * lift;
+      };
+      const tail = 0.42;
+      lines.add((t, out) => at(Math.max(0, k - tail * (1 - t)), out), f.color, (t) => 0.004 + 0.034 * t * f.much, (t) => 2.2 * t * f.much, 1);
+      at(k, a);
+      if (f.feeling) handful(shards, lines, a.clone(), f.feeling, 0.16 * f.much, seconds, 1.2);
+    }
+
+    // The feeling you carry sits in the left hand and works on you.
+    if (s.carry) {
+      this.grown = Math.min(1, this.grown + dt * 5);
+      const palm = hands.left.palm(new Vector3());
+      const up = b.set(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(0.075).clone();
+      handful(shards, lines, palm.add(up), s.carry.what, 0.042 * (0.55 + s.carry.much * 0.5) * this.grown, seconds, 0.6 + 0.5 * Math.min(1, s.carry.much));
+    }
+
+    // Wires sag a little, hum, and carry light when something runs through them.
+    this.surge *= Math.exp(-dt * 3.2);
+    const ends = (who: number, side: Side): Vector3 => (who === PLAYER ? (s.ride ? new Vector3(w.player.x, w.player.y + 1.1, w.player.z) : hands[side].palm(new Vector3())) : crowd.headOf(w.people[who - 1]).clone().add(a.set(0, 0.02, 0)));
+    const string = (p: Vector3, q: Vector3, much: number, sag: number): void => {
+      const far = p.distanceTo(q);
+      const shake = 0.012 + this.surge * 0.09;
+      for (const strand of [0, 1]) lines.add((t, out) => {
+        out.lerpVectors(p, q, t);
+        const mid = Math.sin(t * Math.PI);
+        out.y += -mid * sag + Math.sin(t * far * 2.6 + seconds * 26 + strand * 3) * shake * mid;
+        out.x += Math.cos(t * far * 2.1 + seconds * 21 + strand * 3) * shake * mid;
+      }, WIRE, () => 0.011 + this.surge * 0.016, () => much * (0.9 + this.surge * 1.4), 1, 0.5, (strand ? 1 : -1) * seconds * (1.4 + this.surge * 9));
+    };
+    for (const { a: from, b: to, tick } of s.wires) {
+      const [p, q] = [ends(from, 'right'), ends(to, 'right')];
+      const fresh = Math.max(0, 1 - (w.tick - tick) / 14);
+      string(p, q, 1, 0.12 + fresh * 0.5);
+      // Each end is knotted.
+      for (const [at, who] of [[p, from], [q, to]] as const) {
+        if (who === PLAYER) continue;
+        const [x, y, z] = [at.x, at.y, at.z];
+        lines.add((t, out) => out.set(x + Math.cos(t * Math.PI * 2 + seconds * 2) * 0.2, y + Math.sin(t * Math.PI * 4) * 0.02, z + Math.sin(t * Math.PI * 2 + seconds * 2) * 0.2), WIRE, () => 0.012, () => 1.1 + this.surge, 1);
+      }
+    }
+    if (s.loose > 0) string(hands.left.tip(1).clone(), ends(s.loose, 'left'), 0.7, 0.25);
+
+    // A belief on its way, with a thread back to the mind it came out of.
+    const { draft } = s;
+    const { mesh } = this.ghost;
+    mesh.visible = draft?.half === 'place';
+    if (draft) {
+      const from = crowd.headOf(w.people[draft.who - 1]);
+      const to = draft.half === 'place' ? a.set(draft.x, draft.y + 1.3, draft.z).clone() : draft.to === PLAYER ? hands.right.palm(new Vector3()) : crowd.headOf(w.people[draft.to - 1]).clone();
+      const [p, q] = [from.clone(), to];
+      lines.add((t, out) => out.lerpVectors(p, q, t).setY(p.y + (q.y - p.y) * t + Math.sin(t * Math.PI) * 0.3), plain, () => 0.018, () => 1.3, 1.1, 0.8, -seconds * 5);
+      const tip = hands[draft.hand].tip(1).clone();
+      lines.add((t, out) => out.lerpVectors(tip, q, t), plain, () => 0.006, (t) => 0.35 + 0.3 * t, 0.8, 0.8, -seconds * 4);
+      if (mesh.visible) {
+        const u = mesh.material.uniforms;
+        u.much.value = Math.min(1, draft.held / 8);
+        u.sure.value = 0.85 + 0.15 * Math.sin(seconds * 9);
+        u.time.value = seconds;
+        mesh.position.set(draft.x, draft.y, draft.z);
+        mesh.rotation.y = Math.atan2(p.x - draft.x, p.z - draft.z) + Math.PI;
+      } else if (draft.to !== PLAYER) {
+        const [x, y, z] = [q.x, q.y, q.z];
+        lines.add((t, out) => out.set(x + Math.cos(t * Math.PI * 2) * 0.32, y, z + Math.sin(t * Math.PI * 2) * 0.32), plain, () => 0.016, () => 1.5, 1);
+      }
+    }
+
+    // What the office hides: somebody's memory in a bottle of nothing.
+    if (w.prize) {
+      const at = w.prize.by === PLAYER ? hands.left.palm(new Vector3()).add(b.set(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(0.08)) : new Vector3(w.prize.x, w.prize.y + (w.prize.by > 0 ? 0.35 : 0.1), w.prize.z);
+      const size = w.prize.by === PLAYER ? 0.045 : 0.22;
+      for (const what of ['calm', 'longing'] as const) handful(shards, lines, at, what, size * (what === 'calm' ? 1.3 : 0.9), seconds, 0.9);
+    }
+    lines.end();
+    shards.end();
+  }
+}

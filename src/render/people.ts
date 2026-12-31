@@ -1,12 +1,12 @@
 import { Bone, Color, Group, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { FEELING } from '../content/feelings.ts';
-import { ruling, type Feeling } from '../sim/mind.ts';
-import { headOf, type Person } from '../sim/people.ts';
+import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
+import { headOf, newPerson, type Person } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial } from './body.ts';
 import { sculpt, sculptParts } from './clay.ts';
-import { armOf, B, FIGURES, GUN, JOINTS } from './figures.ts';
+import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 
 type Triple = readonly [number, number, number];
 const v = (t: Triple, side = 1): Vector3 => new Vector3(t[0] * side, t[1], t[2]);
@@ -59,6 +59,7 @@ class Body {
   private readonly bones: Bone[];
   private readonly gun: Mesh | null = null;
   private readonly gunShade: Mesh | null = null;
+  private readonly helmet: Mesh[] = [];
   /** Where the body was at the last two ticks, to draw between. */
   private from = { x: 0, y: 0, z: 0, yaw: 0, look: 0 };
   private to = { x: 0, y: 0, z: 0, yaw: 0, look: 0 };
@@ -111,7 +112,8 @@ class Body {
     for (const x of [0, -0.1, 0.1]) this.bones.push(bone(hips, new Vector3(x, 0.94, 0.02), v(at.hips)));
     hips.updateMatrixWorld(true);
     const skeleton = new Skeleton(this.bones);
-    this.material = bodyMaterial(figure.paints);
+    const clothes = [figure.paints, ...figure.others ?? []];
+    this.material = bodyMaterial(clothes[p.id % clothes.length]);
     for (const [material, group] of [[this.material, this.group], [flat, this.shade]] as const) {
       const mesh = new SkinnedMesh(shape, material);
       // Bones live in the figure's own space, and the group puts the whole figure into the world.
@@ -120,6 +122,19 @@ class Body {
       mesh.frustumCulled = false;
       group.add(mesh);
       group.scale.setScalar(figure.size);
+    }
+    if (figure.helmet) {
+      const key = `${p.kind.id} helmet`;
+      let own = shapes.get(key);
+      if (!own) shapes.set(key, own = sculpt(figure.helmet, 0.0125));
+      for (const [material, group] of [[this.material, this.group], [flat, this.shade]] as const) {
+        const mesh = new SkinnedMesh(own, material);
+        mesh.bindMode = 'detached';
+        mesh.bind(skeleton, new Matrix4());
+        mesh.frustumCulled = false;
+        group.add(mesh);
+        this.helmet.push(mesh);
+      }
     }
     if (figure.gun) {
       gunShape ??= sculpt(GUN.lumps, 0.0075);
@@ -152,6 +167,7 @@ class Body {
   }
 
   update(p: Person, tick: number, part: number, frame: number, seconds: number): void {
+    for (const m of this.helmet) m.visible = p.shut;
     // A hit holds the body for a moment before it answers.
     const dt = this.still > 0 ? 0 : frame;
     this.still -= frame;
@@ -372,6 +388,7 @@ export class Crowd {
   readonly bodies = new Map<number, Body>();
   private world: World | null = null;
   private seconds = 0;
+  private empty: { p: Person; body: Body } | null = null;
 
   update(w: World, part: number, seconds: number): void {
     if (w !== this.world) {
@@ -388,7 +405,29 @@ export class Crowd {
     }
     const dt = Math.max(0, Math.min(0.1, seconds - this.seconds));
     this.seconds = seconds;
-    for (const p of w.people) this.bodies.get(p.id)!.update(p, w.tick, part, dt, seconds);
+    for (const p of w.people) {
+      const body = this.bodies.get(p.id)!;
+      body.update(p, w.tick, part, dt, seconds);
+      // From behind their eyes, their own head would be in the way.
+      body.group.visible = !p.ridden;
+    }
+    // While you're away, your body stands where you left it, with its head down.
+    const away = w.powers.ride !== null;
+    if (away && !this.empty) {
+      const kind = { id: EMPTY, name: 'You', health: 100, stroll: 1, hurry: 1, temper: { what: 'grief', much: 1 }, player: 'none', gun: false, far: 0, quick: 0 } as const;
+      const p = newPerson(PLAYER, kind, { kind: EMPTY, at: [0, 0, 0] });
+      this.empty = { p, body: new Body(p) };
+    }
+    if (this.empty) {
+      const { p, body } = this.empty;
+      Object.assign(p, { x: w.player.x, y: w.player.y, z: w.player.z, yaw: w.player.yaw, low: w.player.low * 0.8 });
+      if (away) {
+        if (!body.group.parent) this.group.add(body.group);
+        if (!body.shade.parent) this.shade.add(body.shade);
+        body.update(p, w.tick, part, dt, seconds);
+      }
+      body.group.visible = body.shade.visible = away;
+    }
   }
 
   /** The drawn head of somebody, for thoughts to hang on. */

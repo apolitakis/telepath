@@ -224,8 +224,9 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
     const p = aimed(w, input);
     if (!p) {
       if (s.loose < 0) return nothing(w, input);
+      const at = end(w, s.loose);
+      tell(w, 'cut', 0.6, at.x, at.y, at.z, s.loose);
       s.loose = -1;
-      tell(w, 'cut', 0.4, ...eyesOf(w), PLAYER);
       return;
     }
     if (refuses(w, p)) return;

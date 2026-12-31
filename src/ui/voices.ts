@@ -31,6 +31,11 @@ export class Voices {
     camera.getWorldDirection(ahead);
     const taken: { x: number; y: number }[] = [];
     for (const p of w.people) {
+      if (p.ridden) {
+        const own = this.tags.get(p.id);
+        if (own) own.root.hidden = true;
+        continue;
+      }
       const head = headOf(p);
       const age = p.says ? w.tick - p.says.tick : 999;
       const says = p.says && age < 110 && !p.down ? p.says : null;

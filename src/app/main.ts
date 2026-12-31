@@ -1,11 +1,12 @@
 import '../ui/theme.css';
-import { BLOCK, DOORS, KINDS, SITUATIONS, START } from '../content/index.ts';
+import { BLOCK, DOORS, HALVES, KINDS, KITS, OFFERED, POST, PRIZE, SITUATIONS, STANDS, START } from '../content/index.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
 import { PLAYER, sideOf } from '../sim/mind.ts';
 import type { Cast } from '../sim/people.ts';
-import { DT, eyeHeight } from '../sim/player.ts';
-import { createWorld, doorAhead, step, type World } from '../sim/world.ts';
+import { DT } from '../sim/player.ts';
+import type { HalfId } from '../sim/powers.ts';
+import { createWorld, doorAhead, eyesOf, postAhead, prizeAhead, standAhead, step, type World } from '../sim/world.ts';
 import { POSES, type Pose } from '../render/hands.ts';
 import { View, type Eyes } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
@@ -25,10 +26,19 @@ const options = readOptions(location.search);
 const settings = loadSettings(options.set);
 const radians = Math.PI / 180;
 
+/** Which situation is on. */
+let waits = Math.max(0, SITUATIONS.findIndex((s) => s.id === options.situation));
+const afterThis = (): number => (waits + 1) % OFFERED;
+
 function fresh(old?: World): World {
   const start = options.at ? { x: options.at[0], y: options.at[1], z: options.at[2], yaw: (options.at[3] ?? 0) * radians } : START;
-  const situation = SITUATIONS.find((s) => s.id === options.situation) ?? SITUATIONS[0];
-  return createWorld({ boxes: BLOCK, doors: DOORS, start, sea: { x: 1.5, y: 0, z: 21.8, yaw: Math.PI } }, options.seed, options.at ? { ...situation, start } : situation, KINDS, old);
+  const situation = SITUATIONS[waits];
+  const place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y: 0, z: 21.8, yaw: Math.PI }, stands: STANDS, post: POST, prize: PRIZE };
+  const w = createWorld(place, options.seed, options.at ? { ...situation, start } : situation, KINDS, old);
+  const [left, right] = options.hands as (HalfId | '')[];
+  if (!old && left && left in HALVES) w.powers.left = left;
+  if (!old && right && right in HALVES) w.powers.right = right;
+  return w;
 }
 
 let world = fresh();
@@ -47,11 +57,13 @@ const perf = h('div.perf', { hidden: !options.perf });
 document.body.append(view.canvas, voices.root, dot, offer, word, pages.root, perf);
 
 /** The eyes at the last tick and the one before, to draw between. */
-const eyes = { from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, dip: 0, dipSpeed: 0, bob: 0 };
+const eyes = { from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, dip: 0, dipSpeed: 0, bob: 0, fly: { x: 0, y: 0, z: 0, left: 0 } };
+/** How long the way behind other eyes takes, in seconds. */
+const FLY = 0.24;
 function placeEyes(): void {
-  const p = world.player;
+  const [x, y, z] = eyesOf(world);
   eyes.from = eyes.to;
-  eyes.to = { x: p.x, y: p.y + eyeHeight(p), z: p.z };
+  eyes.to = { x, y, z };
 }
 placeEyes();
 eyes.from = eyes.to;
@@ -84,10 +96,26 @@ function tick(input: InputFrame): void {
     if (out === 0) say('They got you. From the top', 2.4);
     if (++out > 80) return restart();
   }
+  if (world.happened.some((e) => e.what === 'post')) {
+    waits = afterThis();
+    restart();
+    return say(SITUATIONS[waits].name, 2.2);
+  }
+  const was = { ...eyes.to };
   placeEyes();
+  for (const e of world.happened) {
+    if (e.what === 'enter' || e.what === 'leave') {
+      eyes.fly = { ...was, left: FLY };
+      eyes.from = eyes.to;
+    } else if (e.what === 'prize') say('Now get it home');
+    else if (e.what === 'win') say('Out with it, and nobody saw a thing', 4);
+    else if (e.what === 'drop') say('It fell');
+    else if (e.what === 'pick') say(named(), 1.4);
+  }
+  if (eyes.fly.left > 0) eyes.fly.left -= DT;
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
   const rise = eyes.to.y - eyes.from.y;
-  if (world.player.grounded && !world.player.climb && Math.abs(rise) > 0.08 && Math.abs(rise) < 0.4) eyes.dip -= rise;
+  if (world.player.grounded && !world.player.climb && !world.powers.ride && eyes.fly.left <= 0 && Math.abs(rise) > 0.08 && Math.abs(rise) < 0.4) eyes.dip -= rise;
   for (const e of world.happened) if (e.what === 'land') eyes.dipSpeed -= Math.min(2.4, e.how * 0.16);
   eyes.dipSpeed += (-eyes.dip * 190 - eyes.dipSpeed * 20) * DT;
   eyes.dip += eyes.dipSpeed * DT;
@@ -102,9 +130,18 @@ function rumble(): void {
     if (what === 'cast') pads.rumble(0, 0.35, 40, now);
     else if (what === 'jab') pads.rumble(0.45, 0.5, 80, now);
     else if (what === 'crack') pads.rumble(1, 0.8, 190, now);
+    else if (what === 'take' || what === 'throw' || what === 'knot' || what === 'enter') pads.rumble(0.35, 0.7, 110, now);
+    else if (what === 'tie' || what === 'lie' || what === 'swap' || what === 'twitch') pads.rumble(0.1, 0.6, 70, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
     else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
   }
+}
+
+/** What the hands hold, by name. A whole kit goes by the kit's. */
+function named(): string {
+  const { left, right } = world.powers;
+  const kit = KITS.find((k) => k.left === left && k.right === right);
+  return kit?.name ?? [left, right].filter((x) => x !== null).map((x) => HALVES[x].name).join(' and ');
 }
 
 function restart(): void {
@@ -137,10 +174,14 @@ function look(part: number): Eyes {
   const pace = Math.min(1, Math.hypot(p.vx, p.vz) / 7) * (p.grounded ? 1 : 0);
   eyes.bob += (pace - eyes.bob) * 0.15;
   const stride = (p.strode / 1.9) * Math.PI;
+  // On the way behind other eyes: slowly off, and fast at the end.
+  const k = Math.max(0, eyes.fly.left - part * DT) / FLY;
+  const back = k * k * (3 - 2 * k);
+  const way = (a: number, b: number, far: number): number => (a + (b - a) * part) * (1 - back) + far * back;
   return {
-    x: from.x + (to.x - from.x) * part,
-    y: from.y + (to.y - from.y) * part + eyes.dip + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
-    z: from.z + (to.z - from.z) * part,
+    x: way(from.x, to.x, eyes.fly.x),
+    y: way(from.y, to.y, eyes.fly.y) + eyes.dip + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
+    z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
     yaw: controls.yaw, pitch: controls.pitch, roll: Math.cos(stride) * 0.004 * bob * eyes.bob,
   };
 }
@@ -289,12 +330,12 @@ function frame(now: number): void {
     if (late > DT) late = 0;
   } else if (pages.open === 'title') seconds += dt;
   show(running ? late / DT : 1);
-  const p = world.player;
   // A stick gets heavier over a mind, which is most of what aim help should be.
   controls.drag = controls.device !== 'keys' && running && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: 0.035 }) ? settings.help / 2 : 0;
+  const [ex, ey, ez] = eyesOf(world);
   sound.update({
-    dt, tension: tension(), ears: { x: p.x, y: p.y + eyeHeight(p), z: p.z, yaw: controls.yaw }, listening: listening && running,
-    minds: world.people.filter((o) => !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
+    dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running, inside: world.powers.ride !== null,
+    minds: world.people.filter((o) => !o.down && !o.ridden).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
   });
   if (options.perf) {
     times.push(now);
@@ -304,18 +345,37 @@ function frame(now: number): void {
   }
 }
 
+/** What is within reach, in words. Drawn again only when it changes. */
+let offered = '';
+function offers(): void {
+  const stand = pages.open ? null : standAhead(world);
+  const door = pages.open || stand ? null : doorAhead(world);
+  const post = !pages.open && !stand && postAhead(world);
+  const prize = !pages.open && prizeAhead(world);
+  const now = [stand?.kit, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : door.locked ? 'locked' : 'open'), post && waits, prize, controls.device].join();
+  if (now === offered) return;
+  offered = now;
+  offer.hidden = !stand && !door && !post && !prize;
+  offer.classList.toggle('stand', stand !== null);
+  const key = (action: 'use' | 'left' | 'right'): HTMLElement => prompt(action, controls.device);
+  if (stand) {
+    const half = (hand: 'left' | 'right'): HTMLElement => h('p', null, key(hand), h('b', null, HALVES[stand[hand]].name), h('span', null, HALVES[stand[hand]].line));
+    offer.replaceChildren(h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), half('left'), half('right'), h('p.both', null, key('use'), h('b', null, 'Take both')));
+  } else if (post) offer.replaceChildren(key('use'), SITUATIONS[afterThis()].name);
+  else if (prize) offer.replaceChildren(key('use'), 'Take it');
+  else if (door) offer.replaceChildren(key('use'), door.locked && !door.wide ? 'Locked' : door.wide ? 'Close' : 'Open');
+}
+
 function show(part: number, paint = true): void {
   let at = look(part);
   // Behind the title the view drifts over the plaza.
-  if (pages.open === 'title') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0 };
+  if (pages.open === 'title') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening, showMinds);
   voices.root.hidden = pages.open !== null;
   dot.hidden = pages.open !== null;
   dot.classList.toggle('mind', mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
-  const door = pages.open ? null : doorAhead(world);
-  offer.hidden = !door;
-  if (door) offer.replaceChildren(prompt('use', controls.device), door.locked && !door.wide ? 'Locked' : door.wide ? 'Close' : 'Open');
+  offers();
 }
 
 // --- For tools and curious people ---

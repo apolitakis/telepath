@@ -1,5 +1,6 @@
 import { Color, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from 'three';
 import type { Settings } from '../app/settings.ts';
+import { FEELING } from '../content/feelings.ts';
 import { AIM } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
@@ -8,7 +9,10 @@ import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
 import { Hands } from './hands.ts';
 import { lookOf, shared, Sun } from './light.ts';
+import { figureOf } from './figures.ts';
 import { Crowd } from './people.ts';
+import { Works } from './powers.ts';
+import { Stands } from './stands.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
@@ -17,6 +21,8 @@ import { Thoughts } from './thoughts.ts';
 export interface Eyes {
   x: number; y: number; z: number;
   yaw: number; pitch: number; roll: number;
+  /** 0 to 1 in the middle of a flight into somebody else's head. */
+  rush?: number;
 }
 
 /** Draws the world. Reads it, never changes it. */
@@ -33,6 +39,8 @@ export class View {
   readonly crowd = new Crowd();
   readonly casts = new Casts();
   readonly thoughts = new Thoughts();
+  readonly works = new Works();
+  readonly stands: Stands;
   private readonly sun = new Sun();
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
@@ -49,6 +57,9 @@ export class View {
   private pace = 0;
   private air = 0;
   private listen = 0;
+  private edge = 0;
+  /** Whose hands these are. */
+  private worn = 0;
 
   constructor(world: World, settings: Settings) {
     this.settings = settings;
@@ -60,7 +71,9 @@ export class View {
     const block = blockMesh(boxes);
     this.doors = new Doors(world.space.doors);
     this.standing = [block, this.dressing.group, seaMesh(), skyMesh(), glassMesh(boxes)];
-    this.scene.add(...this.standing, this.doors.group, this.crowd.group, this.thoughts.group, this.casts.group);
+    this.stands = new Stands(world);
+    this.scene.add(...this.standing, this.stands.group, this.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group);
+    this.stillShade.add(this.stands.shade);
     const blockShade = new Mesh(block.geometry, flat);
     blockShade.frustumCulled = false;
     this.stillShade.add(blockShade, this.dressing.shade);
@@ -96,12 +109,24 @@ export class View {
   /** What a tick did. Call it after every one. */
   happen(world: World): void {
     this.casts.happen(world, world.happened, this.hands, this.crowd);
+    this.works.happen(world, world.happened, this.hands, this.crowd, this.casts);
   }
 
   /** The world starts over. */
   reset(): void {
     this.casts.reset();
+    this.works.reset();
     this.thoughts.reset();
+  }
+
+  /** Behind somebody's eyes you see their hands. */
+  private skin(world: World): void {
+    const who = world.powers.ride?.who ?? 0;
+    if (who === this.worn) return;
+    this.worn = who;
+    this.hands.gun.visible = who > 0 && world.people[who - 1].kind.gun;
+    const paints = who > 0 ? figureOf(world.people[who - 1]).paints : null;
+    for (const h of [this.hands.left, this.hands.right]) h.wear(paints?.[2].color, paints?.[0].color, paints?.[1].color);
   }
 
   /** Without `paint` everything moves on and nothing is drawn, for tools that skip ahead. */
@@ -112,7 +137,7 @@ export class View {
     this.finish.use(this.settings);
     // The setting names the width of the view, which is what players compare.
     const wide = (this.settings.fov * Math.PI) / 180;
-    this.camera.fov = (2 * Math.atan(Math.tan(wide / 2) / Math.max(1.2, this.camera.aspect)) * 180) / Math.PI;
+    this.camera.fov = (2 * Math.atan(Math.tan(wide / 2) / Math.max(1.2, this.camera.aspect)) * 180) / Math.PI + (eyes.rush ?? 0) * [6, 16, 26][this.settings.flash];
     this.camera.position.set(eyes.x, eyes.y, eyes.z);
     const rattle = this.casts.mood(this.settings).shake * 0.012;
     this.camera.rotation.set(eyes.pitch + Math.sin(seconds * 71) * rattle, eyes.yaw + Math.sin(seconds * 83) * rattle, eyes.roll, 'YXZ');
@@ -135,10 +160,18 @@ export class View {
     this.doors.update(world.space.doors);
     this.crowd.update(world, part, seconds);
     this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
-    this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening);
+    this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works);
+    this.works.update(world, this.hands, this.crowd, this.camera, passed, seconds);
+    this.stands.update(world, this.camera, passed, seconds);
+    this.skin(world);
     this.thoughts.update(world, this.crowd, this.camera, passed, seconds, this.listen);
     const { mood } = this.finish;
     mood.listen.value = this.listen;
+    // What you carry stands at the edge of your eyes.
+    const { carry } = world.powers;
+    this.edge += ((carry ? 0.2 + 0.25 * Math.min(1, carry.much) : 0) - this.edge) * (1 - Math.exp(-passed * 5));
+    mood.edge.value = this.edge * [0.5, 1, 1.5][this.settings.flash];
+    if (carry) mood.tint.value.setHex(FEELING[carry.what].color);
     mood.flash.value = this.casts.mood(this.settings).flash;
     // Ink comes in from the side the last bullet came from, and stays while you are badly hurt.
     const since = (world.tick - me.hurtAt) / 60;

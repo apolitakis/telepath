@@ -9,6 +9,7 @@ import { POSES } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import type { Crowd } from './people.ts';
 import { shared } from './light.ts';
+import type { Works } from './powers.ts';
 import { feelingColor } from './thoughts.ts';
 
 interface Bit {
@@ -157,7 +158,7 @@ export class Casts {
   }
 
   /** Poses the hands for what the body does, whenever no cast needs them. */
-  private pose(w: World, hands: Hands, listening: boolean, dt: number): void {
+  private pose(w: World, hands: Hands, listening: boolean, dt: number, works: Works): void {
     const p = w.player;
     if (this.alert > 0) this.alert -= dt;
     if (w.people.some((o) => !o.down && sideOf(o.mind, PLAYER) === 'foe' && (o.mind.sees.get(PLAYER) ?? 0) > 0.3)) this.alert = Math.max(this.alert, 1.5);
@@ -166,12 +167,16 @@ export class Casts {
     if (this.busy > 0) {
       if (hands.right.hold <= 0) this.busy -= dt;
       if (this.busy <= 0.17 && w.spike.t > 3 && hands.right.hold <= 0) hands.right.go(POSES.ready, 210, 0.62);
-    } else hands.right.go(idle, stiff, 0.75);
-    hands.left.go(this.busy > 0 && !listening ? POSES.ready : idle, stiff, 0.75);
+    } else {
+      const own = works.pose(w, 'right');
+      hands.right.go(own?.pose ?? idle, own?.stiff ?? stiff, own?.damp ?? 0.75);
+    }
+    const own = works.pose(w, 'left');
+    hands.left.go(own?.pose ?? (this.busy > 0 && !listening ? POSES.ready : idle), own?.stiff ?? stiff, own?.damp ?? 0.75);
   }
 
-  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, listening: boolean): void {
-    this.pose(w, hands, listening, dt);
+  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, listening: boolean, works: Works): void {
+    this.pose(w, hands, listening, dt, works);
     this.lines.begin(camera);
     this.shards.begin();
     this.flash *= Math.exp(-dt * 13);

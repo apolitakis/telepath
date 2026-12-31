@@ -15,7 +15,7 @@ export const feelingColor = (f: Feeling): Color => colors[f];
 let you: BufferGeometry | null = null;
 
 /** You, where somebody believes you are. The surer they are, the more solid it stands. */
-class Ghost {
+export class Ghost {
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
   show = 0;
 

@@ -1,6 +1,7 @@
-import { Bone, Color, Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3, type PerspectiveCamera } from 'three';
+import { Bone, Color, Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3, type PerspectiveCamera, Mesh } from 'three';
 import type { Settings } from '../app/settings.ts';
 import { bodyMaterial } from './body.ts';
+import { GUN } from './figures.ts';
 import { sculpt, type Lump } from './clay.ts';
 
 /*
@@ -101,6 +102,32 @@ export const POSES = {
   listen: { at: [0.33, -0.13, -0.42], turn: [1.0, -0.05, 0.6], curl: [0.2, 0.06, 0.12, 0.22, 0.34], spread: 1.1, wrist: 0.35 },
   climb: { at: [0.17, 0.0, -0.44], turn: [0.95, 0.1, 0.1], curl: [0.4, 0.55, 0.55, 0.55, 0.55], spread: 0.3, wrist: 0.7 },
   hurt: { at: [0.12, -0.07, -0.38], turn: [1.1, 0.5, 0.4], curl: [0.3, 0.3, 0.3, 0.35, 0.4], spread: 0.8, wrist: 0.5 },
+  /** Fingers wide, reaching into somebody. */
+  grab: { at: [0.1, -0.1, -0.56], turn: [0.75, 0.2, 0.15], curl: [0.1, 0.12, 0.05, 0.12, 0.2], spread: 1.2, wrist: 0.45 },
+  /** Closed around what it found, on the way back. */
+  pull: { at: [0.16, -0.15, -0.33], turn: [0.6, 0.35, 0.9], curl: [0.75, 0.8, 0.85, 0.85, 0.85], spread: 0.2, wrist: -0.25 },
+  /** Palm up, with something in it. */
+  carry: { at: [0.17, -0.165, -0.42], turn: [0.35, 0.5, 2.5], curl: [0.35, 0.3, 0.3, 0.34, 0.4], spread: 0.8, wrist: -0.2 },
+  fling: { at: [0.06, -0.08, -0.56], turn: [0.25, 0.15, -0.15], curl: [0.1, 0.0, 0.0, 0.02, 0.06], spread: 1.1, wrist: -0.35 },
+  /** Thumb and finger hold a thread. */
+  pinch: { at: [0.13, -0.12, -0.46], turn: [0.5, 0.35, 0.5], curl: [0.55, 0.42, 0.25, 0.3, 0.38], spread: 0.6, wrist: 0.1 },
+  snap: { at: [0.24, -0.1, -0.42], turn: [0.55, 0.0, 0.9], curl: [0.5, 0.55, 0.7, 0.75, 0.8], spread: 0.2, wrist: 0.2 },
+  /** Shows the inside of the wrist, where the knot sits. */
+  wrist: { at: [0.13, -0.13, -0.4], turn: [0.75, 0.4, 2.0], curl: [0.6, 0.75, 0.8, 0.82, 0.85], spread: 0.1, wrist: 0.2 },
+  /** Two fingers lead a thought through the air. */
+  drag: { at: [0.1, -0.11, -0.52], turn: [0.4, 0.12, 0.25], curl: [0.5, 0.05, 0.08, 0.7, 0.8], spread: 0.15, wrist: -0.1 },
+  plant: { at: [0.11, -0.15, -0.54], turn: [0.28, 0.1, 0.1], curl: [0.2, 0.05, 0.05, 0.1, 0.15], spread: 1.0, wrist: -0.4 },
+  turn: { at: [0.12, -0.12, -0.5], turn: [0.6, 0.2, 0.9], curl: [0.3, 0.25, 0.25, 0.28, 0.32], spread: 0.7, wrist: 0.1 },
+  /** The palm turns over, and so does a friend. */
+  flip: { at: [0.12, -0.12, -0.5], turn: [0.55, 0.2, -1.6], curl: [0.15, 0.1, 0.1, 0.14, 0.2], spread: 0.8, wrist: 0.2 },
+  reach: { at: [0.05, -0.05, -0.58], turn: [0.95, 0.1, 0.05], curl: [0.05, 0.05, 0.02, 0.05, 0.1], spread: 1.1, wrist: 0.6 },
+  /** Holding strings that aren't there. */
+  claw: { at: [0.12, -0.09, -0.5], turn: [0.62, 0.2, -0.1], curl: [0.55, 0.5, 0.55, 0.5, 0.55], spread: 1.2, wrist: -0.6 },
+  numb: { at: [0.21, -0.24, -0.4], turn: [-0.1, 0.35, -0.6], curl: [0.35, 0.45, 0.5, 0.55, 0.6], spread: 0.1, wrist: -0.9 },
+  /** Around the grip of somebody else's gun. */
+  grip: { at: [0.15, -0.17, -0.42], turn: [0.42, 0.12, -1.15], curl: [0.5, 0.42, 0.72, 0.76, 0.8], spread: 0, wrist: 0.12 },
+  /** On its stand, waiting to be taken. */
+  offer: { at: [0.15, -0.02, -0.42], turn: [0.7, 0.45, 0.6], curl: [0.2, 0.15, 0.18, 0.24, 0.3], spread: 0.6, wrist: 0.2 },
 } as const satisfies Record<string, Pose>;
 
 let clay: ReturnType<typeof sculpt>[] | null = null;
@@ -164,6 +191,30 @@ export class Hand {
       this.root.add(mesh);
     }
     this.root.scale.x = side;
+  }
+
+  /** One paint all over, for a hand that is a statue. */
+  paint(color: number): void {
+    const { paints, kinds } = this.material.uniforms as { paints: { value: Color[] }; kinds: { value: { x: number; y: number }[] } };
+    paints.value.forEach((p, i) => p.setHex(i === 1 || i === 4 ? 0xfff3d6 : color));
+    kinds.value.forEach((k) => Object.assign(k, { x: 0.45, y: 0 }));
+  }
+
+  private own: { paints: Color[]; kinds: [number, number][] } | null = null;
+  /** Somebody else's sleeve and glove, or with nothing, your own again. */
+  wear(glove?: number, sleeve?: number, cuff?: number): void {
+    const { paints, kinds } = this.material.uniforms as { paints: { value: Color[] }; kinds: { value: { x: number; y: number }[] } };
+    this.own ??= { paints: paints.value.map((p) => p.clone()), kinds: kinds.value.map((k) => [k.x, k.y]) };
+    const { own } = this;
+    paints.value.forEach((p, i) => p.copy(own.paints[i]));
+    kinds.value.forEach((k, i) => Object.assign(k, { x: own.kinds[i][0], y: own.kinds[i][1] }));
+    if (glove === undefined) return;
+    for (const i of [0, 1]) {
+      paints.value[i].setHex(glove);
+      Object.assign(kinds.value[i], { x: 0.3, y: 1 });
+    }
+    paints.value[3].setHex(sleeve!);
+    paints.value[2].setHex(cuff!);
   }
 
   /** Heads for a pose. `stiff` is how eagerly, and `damp` under 1 swings past it. */
@@ -244,6 +295,10 @@ export class Hands {
   readonly root = new Group();
   readonly right = new Hand(1);
   readonly left = new Hand(-1);
+  /** In the right hand, while it is somebody else's. */
+  readonly gun = new Mesh(sculpt(GUN.lumps, 0.006), bodyMaterial(GUN.paints));
+  /** How far a shot throws it up, 0 to 1. */
+  kick = 0;
   private yaw = 0;
   private pitch = 0;
   private lagX = 0;
@@ -251,7 +306,8 @@ export class Hands {
   private hurt = 0;
 
   constructor() {
-    this.root.add(this.right.root, this.left.root);
+    this.gun.frustumCulled = this.gun.visible = false;
+    this.root.add(this.right.root, this.left.root, this.gun);
   }
 
   /** Hangs the hands in front of the eyes and lets them lag behind a little. */
@@ -279,6 +335,15 @@ export class Hands {
       hand.material.uniforms.ink.value = this.hurt;
       hand.root.updateMatrixWorld(true);
     }
+    if (this.gun.visible) this.holdGun(dt);
+  }
+
+  private holdGun(dt: number): void {
+    this.kick *= Math.exp(-dt * 14);
+    const at = this.right.root.position;
+    this.gun.position.set(at.x - 0.028, at.y + 0.022 + this.kick * 0.012, at.z - 0.075 + this.kick * 0.05);
+    this.gun.rotation.set(0.05 + this.kick * 0.16, 0.05, 0);
+    this.gun.updateMatrixWorld(true);
   }
 
   glow(hand: Hand, color: Color, much: number): void {

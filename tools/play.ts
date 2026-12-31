@@ -5,7 +5,8 @@
  *   node tools/play.ts "situation=pair" "turn 20, go f 60, shot, hold spike 40, shot, film 30"
  *
  * go <f b l r, or two of them> <ticks> [buttons...]   walk, with buttons held: sprint crouch listen spike left right jump dash use
- * turn <degrees>, to the left when positive            look <degrees> up, absolute
+ * turn <degrees> [buttons...], to the left when positive            look <degrees> [buttons...] up, absolute
+ * aim <n> [buttons...]    turns to the head of person n (1, 2, ...)
  * press <button> [ticks after]                         hold <button...> <ticks>        wait <ticks>
  * shot [name]                                          film <ticks>  a picture every 5 ticks while nothing is pressed
  * film <ticks> <button...>                             the same with buttons held
@@ -49,10 +50,25 @@ for (const line of script.split(/[,\n;]/).map((l) => l.trim()).filter(Boolean)) 
   } else if (what === 'turn') {
     // Over a few ticks, as a hand would.
     const by = (Number(rest[0]) * Math.PI) / 180;
-    for (let i = 0; i < 6; i++) await step(1, { yaw: await page.evaluate((d) => window.telepath!.controls.yaw + d, by / 6) });
+    for (let i = 0; i < 6; i++) await step(1, { yaw: await page.evaluate((d) => window.telepath!.controls.yaw + d, by / 6), buttons: bits(rest.slice(1)) });
   } else if (what === 'look') {
     pitch = (Number(rest[0]) * Math.PI) / 180;
-    await step(2);
+    await step(2, { buttons: bits(rest.slice(1)) });
+  } else if (what === 'aim') {
+    // At the head of person 1, 2 and so on, as well as a good player would.
+    for (let i = 0; i < 6; i++) {
+      const to = await page.evaluate((n) => {
+        const { world, view, controls } = window.telepath!;
+        const h = view.crowd.headOf(world.people[n - 1]);
+        const e = view.camera.position;
+        const yaw = Math.atan2(-(h.x - e.x), -(h.z - e.z));
+        const turn = yaw - controls.yaw;
+        return { yaw: controls.yaw + turn - Math.PI * 2 * Math.round(turn / (Math.PI * 2)), pitch: Math.atan2(h.y - 0.1 - e.y, Math.hypot(h.x - e.x, h.z - e.z)) };
+      }, Number(rest[0]));
+      const from = await page.evaluate(() => window.telepath!.controls.yaw);
+      pitch += (to.pitch - pitch) / (6 - i);
+      await step(1, { yaw: from + (to.yaw - from) / (6 - i), buttons: bits(rest.slice(1)) });
+    }
   } else if (what === 'press') {
     await step(2, { buttons: bits([rest[0]]) });
     await step(Number(rest[1] ?? 1));

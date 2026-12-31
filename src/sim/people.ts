@@ -106,6 +106,8 @@ const LOW = 0.62;
 const BETWEEN = 7;
 export const AIM = 48;
 const CALL = 42;
+/** Meters around the start. */
+const HAVEN = 5.5;
 /** How far a voice carries along the way sound walks. */
 const VOICE = 18;
 
@@ -236,7 +238,7 @@ function see(w: World, p: Person, ticks: number): void {
   const [fx, fz] = [-sin(p.yaw + p.look), -cos(p.yaw + p.look)];
   for (let who = 0; who <= w.people.length; who++) {
     if (who === p.id) continue;
-    if (who === PLAYER && (w.player.gone || p.blind > 0)) continue;
+    if (who === PLAYER && (w.player.gone || p.blind > 0 || safe(w, p))) continue;
     const at = placeOf(w, who)!;
     const [dx, dz] = [at.x - p.x, at.z - p.z];
     const away = length(dx, dz);
@@ -262,6 +264,12 @@ function see(w: World, p: Person, ticks: number): void {
     else if (before === 1 && who === PLAYER) remember(mind, 'lost', w.tick, who, at.x, at.y, at.z);
   }
   checkBeliefs(w, p, eye, fx, fz, ticks);
+}
+
+/** Nobody picks a fight with whoever is still choosing a kit. */
+function safe(w: World, p: Person): boolean {
+  const { start, stands } = w.place;
+  return stands !== undefined && length(w.player.x - start.x, w.player.z - start.z) < HAVEN && !p.mind.where.has(PLAYER);
 }
 
 /** Somebody is in view. What was only a shape becomes a belief once there is no doubt. */
@@ -305,6 +313,8 @@ function checkBeliefs(w: World, p: Person, eye: number, fx: number, fz: number, 
     if (w.tick - b.tick < 35) continue;
     const [dx, dz] = [b.x - p.x, b.z - p.z];
     const away = length(dx, dz);
+    // A good lie holds from afar for a while, and up close it's only air.
+    if (b.lie && away > 4.5 && w.tick - b.tick < 330) continue;
     // A vague belief has to be walked up to.
     if (away > (b.sure > 0.6 ? 14 : 6) || (away > 1 && (dx * fx + dz * fz) / away < 0.75)) continue;
     if (!clearView(w, p.x, eye, p.z, b.x, b.y + 1, b.z)) continue;

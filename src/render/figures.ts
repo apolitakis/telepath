@@ -22,6 +22,10 @@ export interface Figure {
   /** Taller or smaller than most. */
   size: number;
   gun: boolean;
+  /** Comes off. */
+  helmet?: readonly Lump[];
+  /** Other clothes, so that no two people nearby look the same. */
+  others?: readonly (readonly Paint[])[];
 }
 
 const COAT = 0;
@@ -86,7 +90,77 @@ const guard: Lump[] = [
   { a: [-0.075, 1.648, -0.07], b: [0.075, 1.648, -0.07], r: 0.034, flat: [1, 0.72, 1.15], bone: B.head, paint: VISOR, melt: 0.003 },
 ];
 
+/** A bell of brass over a long, heavy coat. The largest thing in any room. */
+const officer: Lump[] = [
+  ...limbs(COAT, 1.22),
+  ...coat(0.34, 0.1),
+  ...pair({ a: [0.19, 1.47, 0.01], b: [0.33, 1.43, 0.02], r: 0.07, rb: 0.055, flat: [1, 0.7, 1.4], bone: B.armR, paint: MARK, melt: 0.01 }, B.armL),
+  { a: [0, 1.42, 0.02], b: [0, 1.5, 0.02], r: 0.105, rb: 0.1, bone: B.chest, paint: TRIM, melt: 0.01 },
+  ...[1.14, 1.22, 1.3].flatMap((y) => pair({ a: [0.05, y, -0.135], r: 0.017, bone: B.chest, paint: MARK, melt: 0.002 }, B.chest)),
+  // A bare head, for when the bell is off.
+  { a: [0, 1.6, -0.005], b: [0, 1.66, 0], r: 0.085, rb: 0.09, flat: [0.92, 1.05, 1.06], bone: B.head, paint: HELM, melt: 0.02 },
+  { a: [0, 1.5, 0.01], r: 0.055, bone: B.head, paint: HELM, melt: 0.02 },
+  { a: [0, 1.705, 0.025], r: 0.085, flat: [0.98, 0.72, 1.08], bone: B.head, paint: HIDE, melt: 0.006 },
+  { a: [-0.05, 1.655, -0.078], b: [0.05, 1.655, -0.078], r: 0.018, bone: B.head, paint: VISOR, melt: 0.003 },
+];
+const bell: Lump[] = [
+  { a: [0, 1.7, 0.01], b: [0, 1.56, 0.01], r: 0.15, rb: 0.185, flat: [1, 1, 1.05], bone: B.head, paint: 5, melt: 0.03 },
+  { a: [0, 1.5, 0.01], r: 0.215, flat: [1, 0.18, 1.05], bone: B.head, paint: 5, melt: 0.02 },
+  { a: [0, 1.86, 0.01], b: [0, 1.92, 0.01], r: 0.03, rb: 0.042, bone: B.head, paint: 5, melt: 0.012 },
+  { a: [0, 1.62, -0.15], r: 0.05, flat: [1, 1, 0.7], bone: B.head, paint: 2, melt: 0.004 },
+  { a: [0, 1.62, -0.155], r: 0.066, flat: [1, 1, 0.45], bone: B.head, paint: 5, melt: 0.004 },
+];
+
+/** Whoever happens to be here: a short jacket, wide trousers, a bun and round glasses. */
+const bystander: Lump[] = [
+  ...limbs(COAT, 0.92),
+  { a: [0, 1.0, 0.005], b: [0, 1.2, 0.01], r: 0.125, rb: 0.135, flat: [1.12, 1, 0.8], bone: B.spine, paint: COAT, melt: 0.05 },
+  { a: [0, 1.22, 0.012], b: [0, 1.38, 0.015], r: 0.142, rb: 0.118, flat: [1.14, 1, 0.8], bone: B.chest, paint: COAT, melt: 0.05 },
+  { a: [0, 0.97, 0.005], r: 0.145, flat: [1.12, 0.32, 0.88], bone: B.spine, paint: TRIM, melt: 0.01 },
+  ...pair({ a: [0.095, 0.9, 0], b: [0.12, 0.3, 0.01], r: 0.09, rb: 0.11, bone: B.thighR, paint: HIDE, melt: 0.03 }, B.thighL),
+  // A bag across the back.
+  { a: [-0.12, 1.36, -0.09], b: [0.1, 1.02, -0.12], r: 0.017, bone: B.chest, paint: MARK, melt: 0.004 },
+  { a: [0.17, 0.98, 0.05], r: 0.05, block: [0.02, 0.05, 0.07], bone: B.spine, paint: MARK, melt: 0.004 },
+  { a: [0, 1.42, 0.02], b: [0, 1.54, 0.005], r: 0.05, bone: B.head, paint: HELM, melt: 0.02 },
+  { a: [0, 1.6, -0.005], b: [0, 1.66, 0], r: 0.084, rb: 0.09, flat: [0.92, 1.05, 1.06], bone: B.head, paint: HELM, melt: 0.02 },
+  { a: [0, 1.69, 0.03], r: 0.098, flat: [0.98, 0.85, 1.05], bone: B.head, paint: MARK, melt: 0.008 },
+  { a: [0, 1.79, 0.08], r: 0.055, bone: B.head, paint: MARK, melt: 0.012 },
+  ...pair({ a: [0.036, 1.645, -0.09], r: 0.027, flat: [1, 1, 0.4], bone: B.head, paint: VISOR, melt: 0.002 }, B.head),
+];
+const people = (jacket: number, trim: number, legs: number, skin: number, hair: number): Paint[] => [
+  { color: jacket, shine: 0.1, stuff: 1 }, { color: trim, shine: 0.1, stuff: 1 }, { color: legs, shine: 0.08, stuff: 1 }, { color: skin, shine: 0.2 }, { color: 0x2b2140, shine: 1, stuff: 3 }, { color: hair, shine: 0.45 },
+];
+
+/** You, as others picture you: a loose coat, bare head, and hands held out. Nobody remembers a face. */
+export const YOU: readonly Lump[] = [
+  ...limbs(0, 1.05).map((l) => ({ ...l, paint: 0 })),
+  ...coat(0.42, 0.02, 0, 0),
+  { a: [0, 1.62, 0], b: [0, 1.68, 0.01], r: 0.088, rb: 0.092, flat: [0.9, 1.05, 1.05], bone: B.head, paint: 0, melt: 0.03 },
+  { a: [0, 1.4, 0.01], b: [0, 1.56, 0], r: 0.055, bone: B.head, paint: 0, melt: 0.03 },
+];
+
+/** Your body, when you aren't in it. */
+export const EMPTY = 'you';
+
+export const figureOf = (p: { kind: { id: string } }): Figure => FIGURES[p.kind.id];
+
 export const FIGURES: Record<string, Figure> = {
+  officer: {
+    lumps: officer, size: 1.12, gun: true, helmet: bell,
+    paints: [
+      { color: 0xa3123f, shine: 0.1, stuff: 1 }, { color: 0xffe2b0, shine: 0.1, stuff: 1 }, { color: 0x3a1f38, shine: 0.3 },
+      { color: 0xa87458, shine: 0.2 }, { color: 0x2b2140, shine: 1, stuff: 3 }, { color: 0xe0a63a, shine: 0.95, stuff: 3 },
+    ],
+  },
+  bystander: {
+    lumps: bystander, size: 0.98, gun: false,
+    paints: people(0x12b5a6, 0xffe2b0, 0xe8931c, 0x8f5f45, 0x2a1a2e),
+    others: [people(0xf4b41a, 0xffffff, 0x7a2f8c, 0xc08a68, 0x5a2417), people(0xe8507f, 0xffd9a0, 0x1c6f8f, 0x6f4632, 0xf0dcc0), people(0xf5efe2, 0xe0532e, 0x2f7f4f, 0xa87458, 0x20141f)],
+  },
+  you: {
+    lumps: [...YOU.map((l) => ({ ...l, paint: l.bone === B.head ? 3 : 0 })), { a: [0, 1.7, 0.03], r: 0.098, flat: [0.98, 0.85, 1.05], bone: B.head, paint: MARK, melt: 0.008 }], size: 1, gun: false,
+    paints: [{ color: 0xd8265a, shine: 0.12, stuff: 1 }, { color: 0xffb51f, shine: 0.05, stuff: 1 }, { color: 0x5b2a4c, shine: 0.2 }, { color: 0x8f5f45, shine: 0.13 }, { color: 0x2b2140 }, { color: 0x20141f, shine: 0.4 }],
+  },
   guard: {
     lumps: guard, size: 1.04, gun: true,
     paints: [
@@ -109,11 +183,3 @@ export const GUN: { lumps: readonly Lump[]; paints: readonly Paint[] } = {
   ],
   paints: [{ color: 0xf3e6c8, shine: 0.6 }, { color: 0x3b3550, shine: 0.7, stuff: 3 }, { color: 0xff5a36, shine: 0.5 }],
 };
-
-/** You, as others picture you: a loose coat, bare head, and hands held out. Nobody remembers a face. */
-export const YOU: readonly Lump[] = [
-  ...limbs(0, 1.05).map((l) => ({ ...l, paint: 0 })),
-  ...coat(0.42, 0.02, 0, 0),
-  { a: [0, 1.62, 0], b: [0, 1.68, 0.01], r: 0.088, rb: 0.092, flat: [0.9, 1.05, 1.05], bone: B.head, paint: 0, melt: 0.03 },
-  { a: [0, 1.4, 0.01], b: [0, 1.56, 0], r: 0.055, bone: B.head, paint: 0, melt: 0.03 },
-];

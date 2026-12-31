@@ -169,6 +169,13 @@ def plate(body, bones, a, b, front, span, along=(0, 1), off=.012, thick=.012, n=
     if lift is not None: r = r + lift(U, V)
     return rim(o + d * r[..., None], d, thick)
 
+def under(p, f, q, g, gap=.008, reach=.06):
+    """Presses one cloth in where another lies over it."""
+    t = tris(g); n = normals(q, t); m = q[t].mean((0, 1)); n *= np.sign((n * (q - m)).sum(1).mean()); w = np.array([(1, 1, 1), (2, 1, 0), (0, 2, 1), (1, 0, 2)]) / 3; Q = np.concatenate([q, (q[t][:, None] * w[None, :, :, None]).sum(2).reshape(-1, 3)]); N = unit(np.concatenate([n, (n[t][:, None] * w[None, :, :, None]).sum(2).reshape(-1, 3)])); tree = cKDTree(Q); p = p.copy()
+    for _ in range(3):
+        d, i = tree.query(p); high = ((p - Q[i]) * N[i]).sum(1); bad = (d < reach) & (high > -gap); p[bad] -= N[i][bad] * (high + gap)[bad][:, None]; s = smooth(p, f, 1); p[bad] = s[bad]
+    return p
+
 def rim(top, d, thick, soft=.0016):
     """Turns the edge of a surface in: a small round, then its thickness."""
     d = np.broadcast_to(d, top.shape)

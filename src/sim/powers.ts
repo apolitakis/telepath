@@ -224,7 +224,9 @@ export function hush(w: World, p: Person, who: number): boolean {
   }
   // It's quiet now. That was all they wanted.
   p.mind.where.delete(who);
-  p.mind.wants = { do: 'look', x: at.x, y: at.y, z: at.z, until: w.tick + 160 };
+  p.mind.sides.set(who, 'none');
+  p.mind.wants = { do: 'post' };
+  p.way = null;
   return true;
 }
 

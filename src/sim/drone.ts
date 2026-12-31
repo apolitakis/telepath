@@ -31,12 +31,15 @@ export function stepDrone(w: World, p: Person): void {
   const { mind } = pilot;
   const rules = ruling(mind);
   const lost = pilot.daze > 0 || pilot.ridden;
-  const b = sideOf(mind, PLAYER) === 'foe' ? known(mind, PLAYER, 0.3) : null;
+  // It never follows under a roof.
+  const open = (o: { x: number; y: number; z: number }): boolean => !w.space.ray(o.x, o.y + 1, o.z, 0, 1, 0, HIGH + 1);
+  const knows = sideOf(mind, PLAYER) === 'foe' ? known(mind, PLAYER, 0.3) : null;
+  const b = knows && open(knows) ? knows : null;
   let [x, y, z, speed] = [p.x, p.y, p.z, 3];
   if (lost) y += sin(w.tick * 0.11) * 0.8;
   else if (rules === 'fear') [x, y, z, speed] = [p.post.x, p.post.y + 7, p.post.z, 6];
   else if (rules === 'grief') y = p.y - 2;
-  else if (rules === 'anger' && !w.player.gone && (b || (p.mind.sees.get(PLAYER) ?? 0) > 0)) {
+  else if (rules === 'anger' && !w.player.gone && open(w.player) && (b || (p.mind.sees.get(PLAYER) ?? 0) > 0)) {
     // Up, and then down on your head.
     const dives = p.wait > 60;
     p.wait = (p.wait + 1) % 110;

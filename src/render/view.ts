@@ -133,7 +133,8 @@ export class View {
     }
     if (this.night) {
       this.props.fill(this.dressing.things);
-      this.hands.arm(thing('gun')[0]);
+      const gun = thing('gun')[0];
+      if (gun) this.hands.arm(gun);
     }
     if (this.city) this.city.group.visible = this.night;
     this.day.visible = !this.night;

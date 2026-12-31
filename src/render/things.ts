@@ -1,8 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, Vector4, type MeshStandardMaterial, type Object3D, type ShaderMaterial } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { PROPS } from '../content/night.ts';
 import type { Shape } from './dress/shape.ts';
+import { modelLoader } from './files.ts';
 import { skinOf } from './real.ts';
 
 type Part = { shape: BufferGeometry; material: ShaderMaterial };
@@ -18,11 +17,11 @@ let coming: Promise<void> | null = null;
 /** Gets every file the night needs. What each is made of stays here for whoever holds one, like a gun. */
 export function loadThings(): Promise<void> {
   return (coming ??= (async () => {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const loader = modelLoader();
     const from = new URL('props/', document.baseURI).href;
     const files = [...new Set([...PROPS.map((p) => p.file), 'cooler', 'downpipe', 'cables', 'lightbox', 'gun'])];
     await Promise.all(files.flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f])).map(async (file) => void parts.set(file, partsOf((await loader.loadAsync(`${from}${file}.glb`)).scene))));
-  })());
+  })().catch((e: unknown) => console.warn('Some models are missing, so simpler ones stand in.', e)));
 }
 
 export const thing = (file: string): readonly Part[] => parts.get(file) ?? [];

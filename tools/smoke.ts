@@ -10,7 +10,9 @@ const MAX_DRAWS = 500;
 const MAX_TRIANGLES = 9_000_000;
 /** Nothing here is looked at, so keep the pictures cheap. */
 const viewport = { width: 320, height: 200 };
-const server = await preview({ preview: { port: 0, open: false }, logLevel: 'error' });
+/** As strict as the private page, whose browser blocks anything that isn't a file of its own. */
+const policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:";
+const server = await preview({ preview: { port: 0, open: false, headers: { 'Content-Security-Policy': policy } }, logLevel: 'error' });
 const url = server.resolvedUrls!.local[0];
 const browser = await launch();
 const problems: string[] = [];

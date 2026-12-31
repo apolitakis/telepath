@@ -1,8 +1,7 @@
 import { Bone, Box3, Color, DoubleSide, FrontSide, Group, Matrix4, Quaternion, ShaderMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type BufferAttribute, type MeshStandardMaterial, type Object3D } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { flat } from './block.ts';
 import { B, type JOINTS } from './figures.ts';
+import { modelLoader } from './files.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 import { SHAPED } from './shaped.ts';
@@ -38,13 +37,13 @@ let coming: Promise<void> | null = null;
 
 export function loadPeople(): Promise<void> {
   return (coming ??= (async () => {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const loader = modelLoader();
     const from = new URL('people/', document.baseURI).href;
     await Promise.all([...new Set(Object.values(CAST).flatMap((c) => c.files))].map(async (file) => {
       const [near, far] = await Promise.all([loader.loadAsync(`${from}${file}.glb`), loader.loadAsync(`${from}${file}-far.glb`)]);
       models.set(file, modelOf(near.scene, far.scene));
     }));
-  })());
+  })().catch((e: unknown) => console.warn('Some models are missing, so simpler ones stand in.', e)));
 }
 
 function modelOf(near: Object3D, far: Object3D): Model {

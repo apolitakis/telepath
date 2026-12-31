@@ -34,7 +34,7 @@ const COOL = [0.94, 1, 1.08] as const;
 export const WEAR: Record<Skin, Wear> = {
   paving: { of: 'granite_tile_03', bright: 0.62, color: 0.35, tint: COOL, rough: 0.55 },
   road: { of: 'asphalt_02', bright: 0.62, color: 0.3, tint: COOL, rough: 0.75 },
-  plaster: { of: 'worn_plaster_wall', bright: 0.75, color: 0.5 },
+  plaster: { of: 'concrete_wall_006', bright: 0.95, color: 0.45, tint: [1.05, 0.98, 0.88] },
   plaster2: { of: 'rectangular_facade_tiles', bright: 1.15, color: 0.2, tint: COOL, rough: 0.42 },
   plaster3: { of: 'dirty_concrete', bright: 0.62, color: 0.45 },
   trim: { of: 'concrete_layers_02', bright: 0.5, color: 0.3 },
@@ -146,8 +146,26 @@ export const PROPS: readonly Prop[] = [
   ...([[-12.7, 11.5, -9.9, 12.9, 0.85], [12.9, 13.3, 15.9, 14.7, 0.85], [-4.7, -4.5, -1.9, -3.3, 0.95], [6.5, -4.5, 9.3, -3.3, 0.95], [19.6, 11.8, 22.4, 13.2, 0.55], [19.6, 13.4, 22.4, 14.8, 0.55], [26.6, 17.6, 29.2, 19.2, 0.55], [26.6, 19.4, 29.2, 21, 0.55]] as const).flatMap(([x0, z0, x1, z1, y], b) => [0, 1, 2, 3, 4].map((i): Prop => {
     const k = (n: number): number => { const v = Math.abs(Math.sin((b * 7 + i * 3 + n) * 12.9898) * 43758.5453); return v - Math.floor(v); };
     const low = i % 2 === 0;
-    return { file: low ? 'plant-low' : 'plant-tall', at: [x0 + ((i + 0.5 + (k(1) - 0.5) * 0.3) / 5) * (x1 - x0), y - (low ? 0.5 : 0.6), (z0 + z1) / 2 + (k(2) - 0.5) * 0.5], turn: k(3) * 360, size: low ? 1.15 + k(4) * 0.35 : 0.85 + k(4) * 0.2 };
+    return { file: low ? 'plant-low' : 'plant-tall', at: [x0 + 0.42 + ((i + (k(1) - 0.5) * 0.3) / 4) * (x1 - x0 - 0.84), y - (low ? 0.5 : 0.6), (z0 + z1) / 2 + (k(2) - 0.5) * 0.16], turn: k(3) * 360, size: low ? 1.15 + k(4) * 0.35 : 0.85 + k(4) * 0.2 };
   })),
+];
+
+/** Where steam comes up: place, how wide, how high it gets, how thick. */
+export const VENTS: readonly (readonly [x: number, y: number, z: number, wide: number, high: number, much: number])[] = [
+  // Grates in the street and the alleys.
+  [-6.2, 0, -2.4, 1.3, 3.6, 0.5], [12.2, 0, 1.2, 1.2, 3.2, 0.42], [-11, 0, -18.4, 1.4, 4.4, 0.6], [15.9, 0, -22.5, 1.4, 4.2, 0.6], [-3.4, 0, 19.2, 1.1, 2.6, 0.35],
+  // The noodle kitchen, inside and out through its wall.
+  [-21.6, 1.15, -1.8, 0.45, 1.5, 0.6], [-21.6, 1.15, 1.6, 0.45, 1.5, 0.6], [-13.7, 4.7, 5.4, 0.8, 2.6, 0.5],
+  // Roofs.
+  [4, 11.4, -22.5, 1.4, 5, 0.5], [-26.5, 8.3, -15.2, 1.3, 4.5, 0.5], [26, 9.5, -5.5, 1.3, 4.5, 0.5],
+];
+
+/** Lanes of flying cars: the middle, which way they go in degrees (0 is +z), how long, meters a second, and how many. */
+export const LANES: readonly { at: readonly [number, number, number]; way: number; long: number; speed: number; cars: number }[] = [
+  { at: [0, 23, 47], way: 90, long: 420, speed: 21, cars: 13 }, { at: [0, 30, 55], way: -90, long: 420, speed: 23, cars: 12 },
+  { at: [0, 31, -35], way: -90, long: 460, speed: 26, cars: 12 }, { at: [0, 38, -37], way: 90, long: 460, speed: 24, cars: 11 },
+  { at: [-36, 29, 0], way: 0, long: 460, speed: 22, cars: 11 }, { at: [36.5, 33, 0], way: 180, long: 460, speed: 24, cars: 11 },
+  { at: [20, 84, 0], way: 35, long: 620, speed: 34, cars: 14 },
 ];
 
 /** Signs too far away to light anything here: across the water and on the towers. Place, width, height, where they look, and a color or a box of print. */

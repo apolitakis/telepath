@@ -331,7 +331,7 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
           // A thing glows in its own colors, a visor in its owner's.
           c += visor.w > 0.0 ? visor.rgb * visor.w * dot(lit, vec3(0.34)) * 9.0 : lit * visor.rgb;
         #endif
-        c += struck * (0.12 + edgeOn + 0.25 * step(0.985, sin(vPlace.y * 90.0 - time * 60.0)));
+        c += struck * (0.03 + color * 0.4 + 0.8 * pow(1.0 - max(0.0, dot(n, look)), 2.5) + 0.22 * step(0.985, sin(vPlace.y * 90.0 - time * 60.0)));
         #ifdef CUT
           gl_FragColor = vec4(hazed(c, far), clamp(a, 0.0, 1.0));
         #else

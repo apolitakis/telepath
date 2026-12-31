@@ -4,6 +4,7 @@ import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
+import { StreetLife } from './street-life.ts';
 
 /** Everything past the block: a black canal, its far bank, towers on every side and the lit smog over them. */
 export class NightCity {
@@ -21,12 +22,14 @@ export class NightCity {
     const board = SHINES.find((h) => h.kind === 'screen')!;
     const screen = growScreen(renderer, [board.at[0], board.at[1], board.at[2] + 0.06], board.size[0], board.size[1], 0);
     for (const m of [...signs.object.children, screen.object]) m.frustumCulled = false;
+    const life = new StreetLife();
     this.step = (seconds) => {
+      life.update(seconds);
       city.update(seconds);
       signs.update(seconds);
       screen.update(seconds);
     };
-    this.group.add(city.object, signs.object, screen.object, this.water(), this.bank());
+    this.group.add(city.object, signs.object, screen.object, life.group, this.water(), this.bank());
   }
 
   update(seconds: number): void {

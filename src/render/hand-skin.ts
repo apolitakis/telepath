@@ -140,7 +140,10 @@ export function skinMaterial(own: HandUniforms): ShaderMaterial {
         vec3 strong = air(vPlace, lamp.xyz) * lamp.w;
         // Skin turns away from a lamp red, not black.
         vec3 toward = max(vec3(0.0), (vec3(dot(nr, lamp.xyz), dot(ng, lamp.xyz), dot(n, lamp.xyz)) + vec3(0.3, 0.1, 0.05) * skinny) / (1.0 + vec3(0.3, 0.1, 0.05) * skinny));
-        light = max(light, 0.0) * mix(1.0, 0.5, lamp.w) + strong * toward * 0.8 + thoughts(vPlace, ng);
+        // A cast burns right between the fingers. It lights them, and never drowns them.
+        vec3 held = thoughts(vPlace, ng);
+        held /= 1.0 + 13.0 * max(held.r, max(held.g, held.b));
+        light = max(light, 0.0) * mix(1.0, 0.5, lamp.w) + strong * toward * 0.8 + held;
         float facing = dot(n, sunWay);
         float shade = facing > -0.3 ? sunny(vPlace, n0) : 0.0;
         light += sunColor * shade * mix(vec3(max(0.0, facing)), max(vec3(0.0), (facing + vec3(0.35, 0.12, 0.07)) / (1.0 + vec3(0.35, 0.12, 0.07))), skinny);
@@ -154,7 +157,7 @@ export function skinMaterial(own: HandUniforms): ShaderMaterial {
         vec3 seen = reflected(vPlace, way, rough, bounced) * 0.65 + reflected(vPlace, way, max(rough - 0.25, 0.08), bounced) * 0.35;
         c += sheen * seen * (1.0 + tracks * 1.5);
         c += strong * (0.65 * glint(n, look, lamp.xyz, rough) + 0.35 * glint(n, look, lamp.xyz, rough * 0.6)) * (0.04 + nail * 0.02 + tracks * 0.1) * 3.1416 * 0.95;
-        c += sheen * thoughts(vPlace, way) * (1.0 - rough) * 3.5;
+        c += sheen * min(thoughts(vPlace, way), 0.7) * (1.0 - rough) * 3.5;
         c += sunColor * shade * sheen * pow(max(0.0, dot(way, sunWay)), mix(120.0, 12.0, rough)) * 3.0;
         c += color * edgeOn * air(vPlace, -look) * 0.35;
         if (ink > 0.0) {
@@ -165,9 +168,9 @@ export function skinMaterial(own: HandUniforms): ShaderMaterial {
         // A pulse runs out along the tracks, and skin around them glows with it.
         float beat = 0.55 + 0.45 * pow(0.5 + 0.5 * sin(-vOwn.z * 90.0 * -1.0 + time * 9.0), 3.0);
         float halo = texture2D(relief, vUv, 4.5).w;
-        c += inner * (tracks * 5.0 * beat + halo * vec3(1.6, 0.9, 0.8) * color * 8.0 + (0.02 + 0.35 * edgeOn) * smoothstep(0.03, 0.2, -vOwn.z));
+        c += inner * (tracks * 5.0 * beat + halo * vec3(1.6, 0.9, 0.8) * color * 5.0 + (0.006 + 0.3 * edgeOn) * smoothstep(0.03, 0.2, -vOwn.z));
         c += vec3(0.012, 0.055, 0.065) * tracks * skinny * (0.3 + 0.7 * beat);
-        c += struck * (0.12 + edgeOn);
+        c += struck * (0.05 + edgeOn);
         gl_FragColor = vec4(hazed(c, far), 1.0);
       }`,
   });

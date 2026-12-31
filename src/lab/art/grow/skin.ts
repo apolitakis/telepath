@@ -1,4 +1,4 @@
-import { DoubleSide, FrontSide, GLSL3, Matrix4, NormalBlending, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform } from 'three';
+import { Color, DoubleSide, FrontSide, GLSL3, Matrix4, NormalBlending, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform } from 'three';
 import { FIELD_READ, SKY } from './light.ts';
 import { HAZE } from './air.ts';
 import { NOISE } from './noise.ts';
@@ -10,7 +10,8 @@ export const shared: Record<string, IUniform> = {
   field0: { value: null }, field1: { value: null }, field2: { value: null },
   around: { value: null }, aroundAt: { value: new Vector3(0, 3, -4) }, aroundMean: { value: 0.1 }, aroundOn: { value: 0 },
   mirror: { value: null }, toMirror: { value: new Matrix4() }, mirrorOn: { value: 0 },
-  rain: { value: null },
+  rain: { value: null }, squeeze: { value: 0 },
+  keyAt: { value: new Vector3() }, keyColor: { value: new Color(0, 0, 0) }, toKey: { value: new Matrix4() }, keyStill: { value: null }, keyMoving: { value: null },
   seconds: { value: 0 }, pixels: { value: new Vector2(1280, 720) },
   /** People, as rounded rods that take light away from the ground: feet and head, with the radius in w. */
   rodLow: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] }, rodHigh: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] },
@@ -31,6 +32,38 @@ vec3 mirrored(vec3 p, vec3 d, float rough) {
     d = p + d * min(min(t.x, t.y), t.z) - aroundAt;
   }
   return textureLod(around, d, rough * (2.2 - rough) * 6.4).rgb * aroundOn;
+}
+`;
+/** The lamp that throws real shadows. */
+export const KEY = /* glsl */ `
+uniform vec3 keyAt, keyColor; uniform mat4 toKey; uniform sampler2D keyStill, keyMoving;
+float keyDeep(float d) { return 0.12 * 32.0 / (32.0 - d * 31.88); }
+float keyOpen(vec3 p, int taps) {
+  vec4 q = toKey * vec4(p, 1.0); if (q.w < 0.12) return 0.0;
+  vec2 at = q.xy / q.w; if (max(abs(at.x - 0.5), abs(at.y - 0.5)) > 0.495) return 0.0;
+  float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, z = q.w - 0.015 - 0.004 * q.w;
+  if (taps < 2) return step(z, keyDeep(textureLod(keyStill, at, 0.0).r)) * step(z, keyDeep(textureLod(keyMoving, at, 0.0).r));
+  // How far away is what stands in between? The closer it is, the sharper its edge.
+  float near = 0.0, many = 0.0, sum = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 2.4 + turn; vec2 o = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 8.0) * 0.035 / max(q.w, 0.5);
+    float d = min(keyDeep(textureLod(keyStill, at + o, 0.0).r), keyDeep(textureLod(keyMoving, at + o, 0.0).r));
+    if (d < z) { near += d; many += 1.0; }
+  }
+  if (many < 0.5) return 1.0;
+  near /= many; float wide = clamp((z - near) / near * 0.17, 0.0025, 0.4) / (7.46 * q.w);
+  wide = max(wide, 0.0006);
+  for (int i = 0; i < taps; i++) {
+    float a = float(i) * 2.4 + turn; vec2 o = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / float(taps)) * wide;
+    sum += step(z, keyDeep(textureLod(keyStill, at + o, 0.0).r)) * step(z, keyDeep(textureLod(keyMoving, at + o, 0.0).r));
+  }
+  return sum / float(taps);
+}
+/** Its light at p, over pi, and the way to it. */
+vec3 keyLight(vec3 p, vec3 n, out vec3 to) {
+  to = keyAt - p; float d2 = dot(to, to); to /= sqrt(d2);
+  float down = to.y; if (down < 0.2 || dot(n, to) < -0.2 || d2 > 700.0 || keyColor.r <= 0.0) return vec3(0.0);
+  return keyColor * down * smoothstep(0.24, 0.42, down) / (3.14159 * max(d2, 0.05)) * keyOpen(p + n * 0.02, 14);
 }
 `;
 const SHADE = /* glsl */ `
@@ -55,6 +88,13 @@ vec3 shade(vec3 p, vec3 flatN, vec3 n, vec3 v, vec3 color, float rough, float me
   vec3 fr = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, hv), 0.0), 5.0);
   float smooth_ = 1.0 - smoothstep(0.35, 0.65, rough);
   c += fr * a * a / (3.14159 * q * q) * vis * nl * mean * 12.566 * k * open * (1.0 - 0.8 * smooth_ * aroundOn);
+  // And the lamp overhead, with its shadows.
+  vec3 kl, ke = keyLight(p, flatN, kl); float kn = max(dot(n, kl), 0.0);
+  if (kn > 0.0 && ke.r > 0.0) {
+    vec3 kh = normalize(kl + v); float ka = max(rough * rough, 0.012), kd = max(dot(n, kh), 0.0); kd = kd * kd * (ka * ka - 1.0) + 1.0;
+    float kv = 0.5 / (kn * (nv * (1.0 - ka) + ka) + nv * (kn * (1.0 - ka) + ka) + 1e-4);
+    c += ke * kn * (color * (1.0 - metal) + 3.14159 * min(ka * ka / (3.14159 * kd * kd), 60.0) * kv * (f0 + (1.0 - f0) * pow(1.0 - max(dot(v, kh), 0.0), 5.0)));
+  }
   vec3 r = reflect(-v, n);
   // A tilted normal can look into its own surface.
   r += flatN * max(0.0, -dot(r, flatN)) * 1.02;
@@ -66,8 +106,8 @@ vec3 shade(vec3 p, vec3 flatN, vec3 n, vec3 v, vec3 color, float rough, float me
 `;
 
 /** Reflections and highlights: with a picture of the surroundings, or in a city that has none. */
-export const SHINE = AROUND + SHADE;
-export const SHINE_CITY = `const float aroundMean = 0.05, aroundOn = 1.0;\n${LUMA}vec3 mirrored(vec3 p, vec3 d, float rough) { return skyGlow(d); }\n${SHADE}`;
+export const SHINE = AROUND + KEY + SHADE;
+export const SHINE_CITY = `const float aroundMean = 0.05, aroundOn = 1.0;\n${LUMA}vec3 mirrored(vec3 p, vec3 d, float rough) { return skyGlow(d); }\nvec3 keyLight(vec3 p, vec3 n, out vec3 to) { to = n; return vec3(0.0); }\n${SHADE}`;
 
 const vertex = /* glsl */ `
 in vec4 pen; in vec4 tint;
@@ -204,9 +244,15 @@ void main() {
   float level = sunk - 0.63;
 #endif
   float water = smoothstep(-0.015, 0.03, level - (high - 0.5) * 0.22), damp = smoothstep(-0.3, -0.02, level);
+#ifdef FLOOR
+  water = damp = 0.0; vec2 slabs = abs(fract(vWorld.xz / 1.2) - 0.5) * 1.2; float gap = smoothstep(0.594, 0.5975, max(slabs.x, slabs.y));
+  c *= 1.0 - 0.8 * gap;
+#endif
   c = c * mix(0.8, 0.42, max(damp, water)) * (1.0 - 0.35 * weather.g);
   c = mix(c, vec3(0.012, 0.0115, 0.010), 0.55 * water);
+#ifndef FLOOR
   rough = mix(mix(rough, 0.34 + 0.25 * relief.z, 0.55 + 0.45 * damp), 0.035, water);
+#endif
   keep = mix(0.75, 0.02, water);
   metal = 0.0;
 #endif
@@ -230,6 +276,7 @@ void main() {
   vec3 shown;
 #ifdef GROUND
   shown = c * lit(vWorld + n * 0.3, m, from, mean) * open;
+  vec3 kl, ke = keyLight(vWorld, n, kl); shown += c * ke * max(dot(m, kl), 0.0);
   float nv = clamp(dot(m, v), 0.02, 1.0);
   vec3 r = reflect(-v, m); r.y = abs(r.y);
   vec4 at = toMirror * vec4(vWorld + r * 5.0, 1.0);
@@ -253,10 +300,11 @@ void main() {
 }`;
 
 /** The one material nearly everything is drawn with. The pen's numbers sit in the shape itself. */
-export function skin(kind: { ground?: 'road' | 'walk'; threeway?: boolean; shaded?: boolean; both?: boolean; rest?: boolean } = {}): ShaderMaterial {
+export function skin(kind: { ground?: 'road' | 'walk' | 'floor'; threeway?: boolean; shaded?: boolean; both?: boolean; rest?: boolean } = {}): ShaderMaterial {
   const defines: Record<string, string> = {};
   if (kind.ground) defines.GROUND = '';
   if (kind.ground === 'road') defines.ROAD = '';
+  if (kind.ground === 'floor') defines.FLOOR = '';
   if (kind.threeway) defines.THREEWAY = '';
   if (kind.shaded || kind.ground) defines.SHADED = '';
   if (kind.rest) defines.WORN = '';

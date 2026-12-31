@@ -109,7 +109,7 @@ export const SURFACES = {
     vec2 p = u * vec2(20.0, 40.0), f = fract(p);
     ivec2 i = ivec2(floor(p)), n = ivec2(20, 40);
     vec3 own = h2(wrap(i, n), 1), more = h2(wrap(i, n), 2);
-    float gone = step(0.35, fbm(u, ivec2(5), 4, 0.6, 3) + 0.75 * (more.z - 0.62));
+    float gone = step(0.52, fbm(u, ivec2(5), 4, 0.6, 3) + 0.75 * (more.z - 0.62));
     f += 0.018 * (own.yz - 0.5) * vec2(1.0, 2.0);
     vec2 q = (0.5 - abs(f - 0.5)) * vec2(0.1, 0.05);
     float edge = min(q.x, q.y);
@@ -225,11 +225,11 @@ export const SURFACES = {
     h = 0.028 * net - 0.05 * pore + 0.03 * fbm(u, ivec2(24), 3, 0.5, 20); r = 0.46 + 0.12 * flush + 0.12 * pore;` },
   /** Polished granite. */
   granite: { size: 1.2, code: /* glsl */ `
-    vec4 a = cells(u * 170.0, ivec2(170), 1.0, 1), b = cells(u * 80.0, ivec2(80), 1.0, 4);
+    vec4 a = cells(u * 420.0, ivec2(420), 1.0, 1), b = cells(u * 210.0, ivec2(210), 1.0, 4);
     float cloud = fbm(u, ivec2(5), 5, 0.6, 7);
-    c = mix(vec3(0.045, 0.046, 0.05), vec3(0.16, 0.155, 0.15), a.z * a.z);
-    c = mix(c, vec3(0.30, 0.29, 0.28), step(0.86, b.z) * smoothstep(0.02, 0.1, b.y)) * (1.0 + 0.2 * cloud);
-    h = 0.01 * a.z; r = 0.16 + 0.07 * a.w + 0.05 * cloud;` },
+    c = mix(vec3(0.016, 0.017, 0.019), vec3(0.07, 0.069, 0.066), a.z * a.z * a.z);
+    c = mix(c, vec3(0.16, 0.155, 0.15), step(0.93, b.z) * smoothstep(0.02, 0.1, b.y)) * (1.0 + 0.2 * cloud);
+    h = 0.01 * a.z; r = 0.12 + 0.03 * a.w + 0.05 * cloud;` },
   /** Plastic film, trash bags and tarpaulin. */
   film: { size: 0.5, code: /* glsl */ `
     vec4 a = cells(u * 7.0 + 0.6 * vec2(fbm(u, ivec2(7), 4, 0.5, 1), fbm(u, ivec2(7), 4, 0.5, 6)), ivec2(7), 1.0, 11);

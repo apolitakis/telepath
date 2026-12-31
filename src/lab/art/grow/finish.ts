@@ -1,6 +1,6 @@
-import { AdditiveBlending, DepthTexture, HalfFloatType, LinearFilter, Matrix4, NearestFilter, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
+import { AdditiveBlending, DepthTexture, HalfFloatType, LinearFilter, Matrix4, NearestFilter, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type Mesh, type PerspectiveCamera, type Scene, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { FIELD_READ } from './light.ts';
-import { shared } from './skin.ts';
+import { KEY, shared } from './skin.ts';
 import { Press } from './surfaces.ts';
 
 /** From the bare picture to what a camera would have caught: shadow in corners, air that glows near signs, light that bleeds in the lens. */
@@ -28,7 +28,7 @@ export class Finish {
       uniform sampler2D depth; uniform mat4 back; uniform vec3 eye, ahead; uniform float seconds, near, far, tall;
       vec3 place(vec2 at, float d) { vec4 p = back * vec4(vec3(at, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       float deep(float d) { return near * far / (far - d * (far - near)); }`;
-    this.look = Press.shader(/* glsl */ `out vec4 o; ${place} ${FIELD_READ}
+    this.look = Press.shader(/* glsl */ `out vec4 o; ${place} ${FIELD_READ} ${KEY}
       float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       void main() {
         float d = textureLod(depth, u, 0.0).r;
@@ -57,13 +57,16 @@ export class Finish {
         for (int i = 0; i < 26; i++) {
           float t = (float(i) + turn) / 26.0, s = len * t * t, ds = s - was; was = s;
           vec3 at = eye + ray * s;
-          float thick = 0.0052 * exp(-max(at.y, 0.0) / 34.0);
+          float thick = 0.0036 * exp(-max(at.y, 0.0) / 34.0);
           vec3 m = texture(field0, fieldAt(at)).rgb * smoothstep(52.0, 40.0, at.y);
+          // The lamp's own cone, cut by whatever hangs or stands in it.
+          vec3 kt = keyAt - at; float k2 = dot(kt, kt), kd = kt.y / sqrt(k2);
+          if (kd > 0.24 && k2 < 300.0) m += keyColor * kd * smoothstep(0.24, 0.42, kd) / (12.566 * max(k2, 0.25)) * keyOpen(at, 1);
           gone += thick * ds;
           glow += m * thick * ds * exp(-gone);
         }
         o = vec4(glow * 1.5, 1.0 - shut);
-      }`, { ...this.eye, field0: shared.field0, field1: shared.field1, field2: shared.field2 });
+      }`, { ...this.eye, field0: shared.field0, field1: shared.field1, field2: shared.field2, keyAt: shared.keyAt, keyColor: shared.keyColor, toKey: shared.toKey, keyStill: shared.keyStill, keyMoving: shared.keyMoving });
     this.blur = Press.shader(/* glsl */ `out vec4 o; ${place} uniform sampler2D from;
       void main() {
         vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, u, 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;
@@ -76,6 +79,7 @@ export class Finish {
     this.join = Press.shader(/* glsl */ `out vec4 o; uniform sampler2D from, soft;
       void main() {
         vec3 c = texture(from, u).rgb; vec4 s = texture(soft, u);
+        c /= 1.0 - min(max(c.r, max(c.g, c.b)), 0.985);
         if (!(dot(c, vec3(1.0)) < 1e4)) c = vec3(0.0);
         float bright = dot(c, vec3(0.3, 0.6, 0.1));
         o = vec4(c * mix(s.a, 1.0, smoothstep(0.7, 2.5, bright)) + s.rgb, 1.0);
@@ -109,7 +113,7 @@ export class Finish {
         c.r = texture(from, u + q * r * 0.0035).r; c.b = texture(from, u - q * r * 0.0035).b;
         c = mix(c, texture(bleed, u).rgb, 0.085);
         c *= 1.0 - 0.55 * r;
-        c = film(c * 2.7);
+        c = film(c * 3.2);
         float grain = fract(sin(dot(gl_FragCoord.xy + fract(seconds) * 91.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
         c = pow(c, vec3(1.0 / 2.2));
         c += grain * 0.022 * (1.0 - 0.7 * dot(c, vec3(0.33)));
@@ -132,7 +136,10 @@ export class Finish {
     const { renderer, press, eye } = this;
     renderer.setRenderTarget(this.picture);
     renderer.clear();
+    // The city brings its own uniforms, so everything is told by name.
+    this.squeeze(scene, 1);
     renderer.render(scene, camera);
+    this.squeeze(scene, 0);
     eye.back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     eye.eye.value.setFromMatrixPosition(camera.matrixWorld);
     [eye.near.value, eye.far.value, eye.tall.value, eye.seconds.value] = [camera.near, camera.far, camera.projectionMatrix.elements[5] / 2, seconds];
@@ -155,6 +162,13 @@ export class Finish {
     renderer.autoClear = auto;
     // Seven sizes were added up. Bring them back to one.
     press.run(this.show, null);
+  }
+
+  private squeeze(scene: Scene, on: number): void {
+    scene.traverse((o) => {
+      const { uniforms } = ((o as Mesh).material ?? {}) as Partial<ShaderMaterial>;
+      if (uniforms) (uniforms.squeeze ??= { value: 0 }).value = on;
+    });
   }
 
   dispose(): void {

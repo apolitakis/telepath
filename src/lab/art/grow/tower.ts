@@ -78,7 +78,6 @@ export function lobby(kit: Kit): void {
   const rnd = dice(12);
   const y = 0.15;
   kit.pen.dirt = 0.12;
-  kit.use('granite', 0xffffff, { rough: 0.7 }).box(X, y - 0.1, LZ0, LX1, y, LZ1, 0);
   kit.use('plaster', 0x8d8a84).box(X, 7, LZ0, LX1, 7.3, LZ1, 0);
   kit.use('granite').box(X, y, LZ0 - 0.2, LX1, 7, LZ0, 0).box(X, y, LZ1, LX1, 7, LZ1 + 0.2, 0);
   kit.use('wood').box(LX1, y, LZ0, LX1 + 0.2, 7, LZ1, 0);

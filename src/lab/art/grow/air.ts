@@ -15,11 +15,14 @@ float hazeBetween(vec3 a, vec3 b, out float cloud) {
   cloud = in_ * in_ * d * 0.0075 * clamp(150.0 / max(abs(b.y - a.y), 1.0), 0.0, 1.0);
   return 0.0027 * d * max(mean, 0.0) + 0.00045 * d + cloud;
 }
+/** Packs light into 0 to 1 while squeeze is 1, so that edges of very bright things come out smooth. Unpack with c / (1 - max(c)). */
+uniform float squeeze;
+vec3 squeezed(vec3 c) { c = c.r + c.g + c.b < 1e5 ? max(c, 0.0) : vec3(0.0); return c / (1.0 + squeeze * max(c.r, max(c.g, c.b))); }
 vec3 hazed(vec3 c, vec3 at, vec3 eye) {
   vec3 d = normalize(at - eye); float cloud;
   float t = exp(-hazeBetween(eye, at, cloud));
   vec3 low = skyGlow(normalize(vec3(d.x, max(d.y, 0.0) * 0.8 + 0.02, d.z)));
-  return c * t + low * (1.0 - t) * 1.1;
+  return squeezed(c * t + low * (1.0 - t) * 1.1);
 }
 `;
 
@@ -28,7 +31,7 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
   const m = new Mesh(new SphereGeometry(1200, 48, 24), new ShaderMaterial({
     glslVersion: GLSL3, side: BackSide, depthWrite: false, uniforms,
     vertexShader: 'out vec3 way; void main() { way = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `in vec3 way; out vec4 result; uniform float seconds; ${NOISE} ${SKY}
+    fragmentShader: /* glsl */ `in vec3 way; out vec4 result; uniform float seconds; ${NOISE} ${SKY} ${HAZE}
       void main() {
         vec3 d = normalize(way); vec3 c = skyGlow(d);
         vec2 at = d.xz / (max(d.y, 0.0) + 0.22) * 0.5 + vec2(seconds * 0.0025, 0.0);
@@ -37,7 +40,7 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
         // Whole districts light the cloud above them in their own color.
         vec3 town = mix(vec3(1.25, 0.86, 0.66), vec3(0.72, 0.98, 1.16), smoothstep(-0.3, 0.4, fbm(at * 0.05 + 0.3, ivec2(5), 3, 0.5, 21)));
         c = mix(c, c * mix(vec3(0.42), vec3(2.2) * town, body), up);
-        result = vec4(max(c, 0.0), 1.0);
+        result = vec4(squeezed(max(c, 0.0)), 1.0);
       }`,
   }));
   m.frustumCulled = false;

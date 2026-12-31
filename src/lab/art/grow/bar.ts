@@ -163,9 +163,14 @@ export function shopfronts(kit: Kit): void {
     kit.tube(Array.from({ length: 12 }, (_, k): P3 => [x + 0.018 + (i % 3) * 0.012 + rnd() * 0.004, 0.3 + k * 0.3, z + Math.sin(k * 0.7 + i) * 0.012]), 0.006 + (i % 3) * 0.0025, 6, 0, false);
   }
   for (let y = 0.7; y < 3.5; y += 0.62) kit.use('zinc').box(x, y, 1.59, x + 0.06, y + 0.02, 1.84, 0.003);
+  // A caged lamp over the meters, for whoever reads them.
+  kit.use('worn', 0x4a4f4e).box(x, 2.9, 2.08, x + 0.05, 3.06, 2.32, 0.01).tube([[x + 0.03, 3, 2.2], [x + 0.14, 3, 2.2], [x + 0.14, 2.96, 2.2]], 0.016, 8, 0.03);
+  kit.use('polymer', 0xffd9a4, { glow: 20 }).spin([[0, 0], [0.034, 0.012], [0.042, 0.05], [0.036, 0.09], [0.02, 0.1]], x + 0.14, 2.86, 2.2, 16);
+  kit.use('rust');
+  for (let k = 0; k < 6; k++) kit.put(x + 0.14, 2.9, 2.2, k * 60, () => kit.tube([[0, -0.065, 0], [0.04, -0.055, 0], [0.056, 0, 0], [0.05, 0.06, 0]], 0.0028, 5, 0.02));
   // What people leave outside: crates, bags, a broom, gas bottles.
-  for (let i = 0; i < 5; i++) crate(kit, -8.6 + (i % 2) * 0.04, 0.15 + i * 0.27, -12 + (i % 2) * 0.03, 4 + i * 3, [0x24455c, 0x7a2a20, 0x24455c, 0x8a7a30, 0x2f5a40][i]);
-  for (let i = 0; i < 3; i++) crate(kit, -8.05, 0.15 + i * 0.27, -12.1, -8, [0x7a2a20, 0x2f5a40, 0x24455c][i]);
+  for (let i = 0; i < 5; i++) crate(kit, -8.6 + (i % 2) * 0.04, 0.15 + i * 0.27, -11.35 + (i % 2) * 0.03, 4 + i * 3, [0x24455c, 0x7a2a20, 0x24455c, 0x8a7a30, 0x2f5a40][i]);
+  for (let i = 0; i < 3; i++) crate(kit, -8.05, 0.15 + i * 0.27, -11.4, -8, [0x7a2a20, 0x2f5a40, 0x24455c][i]);
   for (let i = 0; i < 3; i++) {
     kit.use('worn', 0x9aa0a0).spin([[0.13, 0], [0.155, 0.03], [0.16, 0.1], [0.16, 0.95], [0.12, 1.08], [0.05, 1.13], [0.045, 1.2], [0, 1.2]], -8.72, 0.15, -2.55 + i * 0.36, 22);
     kit.use('rust').spin([[0.075, 1.13], [0.08, 1.28], [0.072, 1.28]], -8.72, 0.15, -2.55 + i * 0.36, 16);

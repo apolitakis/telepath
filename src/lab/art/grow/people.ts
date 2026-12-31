@@ -1,11 +1,10 @@
-import { Bone, BufferAttribute, Skeleton, SkinnedMesh, type BufferGeometry, type Object3D } from 'three';
+import type { BufferGeometry } from 'three';
 import { ball, block, both, carve, cast, clamp, cloud, ease, limb, melt, mix, type Field, type Part } from './sculpt.ts';
-import { skin } from './skin.ts';
 
 type P3 = [number, number, number];
 
 /** Where a grown body bends, standing with its arms down. Meters, looking toward +z, its left on +x. */
-const JOINTS: Record<string, { at: P3; parent?: string; end: P3 }> = {
+export const JOINTS: Record<string, { at: P3; parent?: string; end: P3 }> = {
   hips: { at: [0, 0.98, 0], end: [0, 1.1, 0] },
   spine: { at: [0, 1.1, 0], parent: 'hips', end: [0, 1.28, -0.01] },
   chest: { at: [0, 1.28, -0.01], parent: 'spine', end: [0, 1.48, -0.02] },
@@ -21,48 +20,6 @@ for (const [side, s] of [['left', 1], ['right', -1]] as const) {
     [`${side}Shin`]: { at: [s * 0.115, 0.5, 0.01], parent: `${side}Leg`, end: [s * 0.13, 0.09, -0.03] },
     [`${side}Foot`]: { at: [s * 0.13, 0.09, -0.03], parent: `${side}Shin`, end: [s * 0.15, 0.03, 0.14] },
   });
-}
-
-export interface Person {
-  mesh: SkinnedMesh;
-  bones: Record<string, Bone>;
-}
-
-/** Hangs a mesh on the skeleton: each point follows the bones nearest to it. */
-function rig(g: BufferGeometry, only?: string): Person {
-  const names = Object.keys(JOINTS);
-  const bones = Object.fromEntries(names.map((name) => [name, new Bone()]));
-  for (const name of names) {
-    const { at, parent } = JOINTS[name];
-    const from = parent ? JOINTS[parent].at : [0, 0, 0];
-    bones[name].position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
-    bones[name].name = name;
-    if (parent) bones[parent].add(bones[name]);
-  }
-  const { position } = g.attributes;
-  const index = new Uint8Array(position.count * 4);
-  const weight = new Float32Array(position.count * 4);
-  const fields = names.map((name) => limb(JOINTS[name].at, JOINTS[name].end, 0, 0));
-  for (let i = 0; i < position.count; i++) {
-    if (only) {
-      index[i * 4] = names.indexOf(only);
-      weight[i * 4] = 1;
-      continue;
-    }
-    const near = fields.map((f, k) => [k, 1 / (f(position.getX(i), position.getY(i), position.getZ(i)) + 0.01) ** 5]).toSorted((a, b) => b[1] - a[1]).slice(0, 4);
-    const all = near.reduce((sum, [, w]) => sum + w, 0);
-    near.forEach(([k, w], j) => {
-      index[i * 4 + j] = k;
-      weight[i * 4 + j] = w / all;
-    });
-  }
-  g.setAttribute('skinIndex', new BufferAttribute(index, 4));
-  g.setAttribute('skinWeight', new BufferAttribute(weight, 4));
-  const mesh = new SkinnedMesh(g, skin({ threeway: true, shaded: false }));
-  mesh.frustumCulled = false;
-  mesh.add(bones.hips);
-  mesh.bind(new Skeleton(names.map((n) => bones[n])));
-  return { mesh, bones };
 }
 
 const ring = (y: number, z: number, rx: number, rz: number, thick: number, high: number): Field => (x, py, pz) => {
@@ -90,7 +47,8 @@ function coat(hem: number, wide: number, seed: number): Field {
     const gather = 0.007 * Math.exp(-(((y - 1.12) / 0.05) ** 2)) * Math.sin(a * 31 + seed);
     d += gather;
     // Sleeves: rings of folds in the bend of the elbow and above the cuff.
-    const bend = 0.007 * Math.sin((y - 0.3 * Math.abs(z) + 0.02 * Math.sin(x * 40)) * 105 + seed) * (Math.exp(-(((y - 1.19) / 0.07) ** 2)) + 0.8 * Math.exp(-(((y - 0.98) / 0.05) ** 2)));
+    const wander = cloud(x * 11 + seed, y * 15, z * 13);
+    const bend = 0.0085 * (1 - Math.abs(Math.sin((y + 0.35 * z * Math.sign(x) + 0.055 * wander) * 46 + seed)) ** 0.7) * (0.45 + Math.exp(-(((y - 1.19) / 0.08) ** 2)) + 0.6 * Math.exp(-(((y - 0.99) / 0.05) ** 2))) * (0.55 + 0.6 * wander) - 0.003;
     d = melt(d, Math.min(arm(x, y, z), fore(x, y, z)) + bend, 0.022);
     d += slack;
     // Hollow below, open in front.
@@ -134,7 +92,7 @@ function boots(): Field {
 }
 
 /** The guard: a coat over armor, and a helmet that shows you yourself. */
-export function guard(): Person[] {
+export function guardBody(): BufferGeometry {
   const cloak = coat(0.47, 0.085, 3);
   const legs: Field = (x, y, z) => {
     const a = both(limb([0.095, 0.95, 0], [0.118, 0.5, 0.012], 0.09, 0.068))(x, y, z);
@@ -184,8 +142,9 @@ export function guard(): Person[] {
     { field: straps, pen: { skin: 'cloth', tint: 0x1e2022 } },
     { field: (x, y, z) => Math.min(g1(x, y, z), g2(x, y, z)), pen: { skin: 'leather', tint: 0x222122, dirt: 0.3 } },
   ];
-  return [rig(cast(body, [-0.42, 0, -0.32], [0.42, 1.66, 0.36], 0.005)), rig(cast(helmet(), [-0.17, 1.5, -0.19], [0.17, 1.92, 0.21], 0.0022), 'head')];
+  return cast(body, [-0.42, 0, -0.32], [0.42, 1.66, 0.36], 0.005);
 }
+export const guardHead = (): BufferGeometry => cast(helmet(), [-0.17, 1.5, -0.19], [0.17, 1.92, 0.21], 0.0022);
 
 /** A closed helmet: shell, black visor, breathing filters, lamp and rail. */
 function helmet(): Part[] {
@@ -240,7 +199,7 @@ function helmet(): Part[] {
   const neck: Field = (x, y, z) => limb([0, 1.5, -0.02], [0, 1.66, -0.005], 0.07, 0.074)(x, y, z) + 0.003 * Math.sin(y * 260);
   return [
     { field: shell, pen: { skin: 'polymer', tint: 0x4a5054, dirt: 0.3, rough: 0.85 } },
-    { field: visor, pen: { skin: 'polymer', tint: 0x050608, dirt: 0, rough: 0.12 } },
+    { field: visor, pen: { skin: 'polymer', tint: 0x59606a, dirt: 0, rough: 0.1, metal: 1 } },
     { field: seal, pen: { skin: 'leather', tint: 0x111113, dirt: 0.1 } },
     { field: snout, pen: { skin: 'polymer', tint: 0x24272a, dirt: 0.2 } },
     { field: (x, y, z) => Math.min(canL(x, y, z), canR(x, y, z)), pen: { skin: 'enamel', tint: 0x2c2f30, dirt: 0.2 } },
@@ -251,63 +210,76 @@ function helmet(): Part[] {
   ];
 }
 
-/** Somebody on the way home: a raincoat with the hood up, a paper mask, and an umbrella you can see the signs through. */
-export function passerby(): Person[] {
-  const cloak = coat(0.52, 0.06, 11);
+/** Somebody on the way home in a raincoat with the hood up, or the cook in an apron. */
+function walker(cook: boolean, part: 'body' | 'head'): BufferGeometry {
+  const cloak = cook ? coat(0.86, 0.02, 21) : coat(0.52, 0.06, 11);
   const legs: Field = (x, y, z) => both(limb([0.09, 0.95, 0], [0.12, 0.3, 0.0], 0.082, 0.058))(x, y, z) + 0.005 * cloud(x * 14, y * 22, z * 14);
-  const hood: Field = (x, y, z) => {
-    const outer = melt(ball([0, 1.715, -0.025], [0.125, 0.15, 0.145])(x, y, z), ball([0, 1.58, -0.03], [0.13, 0.09, 0.115])(x, y, z), 0.07);
-    const face = ball([0, 1.695, 0.115], [0.078, 0.112, 0.1])(x, y, z);
-    return Math.max(carve(outer + 0.004 * cloud(x * 16, y * 16, z * 16), face, 0.02), -(outer + 0.011));
-  };
+  const skull = ball([0, 1.728, -0.008], [0.0745, 0.098, 0.094]);
+  const cheeks = ball([0, 1.665, 0.028], [0.056, 0.06, 0.06]);
+  const chin = ball([0, 1.622, 0.056], [0.022, 0.018, 0.022]);
+  const nose = limb([0, 1.722, 0.087], [0, 1.684, 0.105], 0.0065, 0.0105);
+  const wing = both(ball([0.009, 1.68, 0.094], [0.0075, 0.007, 0.01]));
+  const brow = both(limb([0.012, 1.741, 0.084], [0.046, 1.74, 0.066], 0.0065, 0.006));
+  const hollow = both(ball([0.031, 1.718, 0.099], [0.018, 0.012, 0.022]));
+  const globe = both(ball([0.0305, 1.7175, 0.0715], [0.0122, 0.0122, 0.0122]));
+  const lids = both(ball([0.0305, 1.7175, 0.071], [0.0142, 0.0138, 0.0142]));
+  const neck = limb([0, 1.5, -0.02], [0, 1.64, -0.008], 0.052, 0.05);
+  const ear = both(ball([0.076, 1.7, -0.008], [0.009, 0.029, 0.018]));
   const face: Field = (x, y, z) => {
-    let d = melt(ball([0, 1.715, 0], [0.074, 0.105, 0.092])(x, y, z), ball([0, 1.655, 0.03], [0.05, 0.055, 0.055])(x, y, z), 0.04);
-    d = melt(d, limb([0, 1.722, 0.088], [0, 1.69, 0.106], 0.008, 0.013)(x, y, z), 0.02);
-    d = melt(d, both(limb([0.012, 1.742, 0.087], [0.045, 1.744, 0.07], 0.007, 0.006))(x, y, z), 0.015);
-    d = carve(d, both(ball([0.031, 1.722, 0.095], [0.017, 0.0095, 0.02]))(x, y, z), 0.014);
-    return d;
+    let d = melt(skull(x, y, z), cheeks(x, y, z), 0.045);
+    d = melt(d, chin(x, y, z), 0.03);
+    d = melt(d, brow(x, y, z), 0.018);
+    d = melt(d, nose(x, y, z), 0.016);
+    d = melt(d, wing(x, y, z), 0.006);
+    d = carve(d, hollow(x, y, z), 0.016);
+    // Lids: a shell around the eye with a slit.
+    const slit = Math.abs(y - 1.7175 + 1.4 * (Math.abs(x) - 0.0305) ** 2 * 10) - 0.0046 * Math.sqrt(Math.max(0, 1 - ((Math.abs(x) - 0.0305) / 0.0135) ** 2));
+    d = melt(d, Math.max(lids(x, y, z), -slit), 0.004);
+    d = melt(d, neck(x, y, z), 0.03);
+    return Math.min(d, ear(x, y, z));
   };
   const mask: Field = (x, y, z) => {
-    const f = face(x, y, z);
-    return Math.max(Math.abs(f - 0.005 - 0.004 * Math.cos(clamp(x * 30, -1.5, 1.5)) + 0.0012 * Math.sin((y + 0.1 * Math.abs(x)) * 420)) - 0.0018, y - 1.708 + 0.12 * Math.abs(x), 1.622 - y, 0.03 - z);
+    const f = Math.min(melt(skull(x, y, z), cheeks(x, y, z), 0.05), melt(nose(x, y, z), chin(x, y, z), 0.05));
+    const pleats = 0.0011 * Math.sin((y + 0.12 * Math.abs(x)) * 380) * ease(0.055, 0.03, Math.abs(x));
+    return Math.max(Math.abs(f - 0.006 - pleats) - 0.0014, y - 1.7 + 0.16 * Math.abs(x), 1.612 - y, 0.022 - z);
   };
-  const eyes: Field = both(ball([0.031, 1.722, 0.074], [0.0125, 0.0125, 0.0125]));
+  const loops: Field = both((x, y, z) => Math.max(Math.abs(face(x, y, z) - 0.002) - 0.0016, Math.min(Math.abs(y - 1.69 - 0.1 * (0.03 - z)), Math.abs(y - 1.64 - 0.5 * (0.03 - z))) - 0.0018, z - 0.03, -0.012 - z));
+  const eyes: Field = globe;
   const hair: Field = (x, y, z) => {
-    const cap = ball([0, 1.725, -0.004], [0.083, 0.112, 0.1])(x, y, z);
-    const strands = 0.0022 * Math.sin(x * 900 + 30 * cloud(x * 20, y * 8, z * 20)) + 0.004 * cloud(x * 60, y * 9, z * 60);
-    return Math.max(cap + strands, Math.max(z - 0.02 - 0.1 * ease(1.735, 1.775, y) + 0.02 * Math.abs(x) * 10 * 0.2, 1.62 - y));
+    const cap = ball([0, 1.735, -0.014], [0.0835, 0.105, 0.1])(x, y, z);
+    const long = both(limb([0.07, 1.74, -0.02], [0.078, 1.58, 0.0], 0.026, 0.018))(x, y, z);
+    const flow = Math.atan2(x, z + 0.02);
+    const strands = 0.0016 * Math.sin(flow * 90 + 6 * cloud(x * 25, y * 7, z * 25)) + 0.003 * cloud(flow * 12, y * 9, 3) + 0.0012 * Math.sin(flow * 230 + 9 * cloud(x * 30, y * 11, z * 30));
+    // A fringe above the brows, open over the face.
+    const open = Math.max(z - 0.018, Math.min(1.758 + 0.006 * Math.sin(x * 160) + 0.4 * Math.abs(x) - y, 9));
+    return Math.max(melt(cap, cook ? 9 : long, 0.02) + strands, z > 0.018 ? Math.max(open, 1.753 + 0.006 * Math.sin(x * 160) - 0.25 * Math.abs(x) - y) : -1);
+  };
+  const hood: Field = (x, y, z) => {
+    const folds = 0.006 * cloud(x * 13, y * 13, z * 13) + 0.0025 * cloud(x * 31, y * 31, z * 31);
+    const outer = melt(ball([0, 1.735, -0.03], [0.118, 0.142, 0.14])(x, y, z), ball([0, 1.575, -0.03], [0.128, 0.09, 0.112])(x, y, z), 0.08) + folds;
+    const front = ball([0, 1.705, 0.13], [0.09, 0.125, 0.115])(x, y, z);
+    return carve(Math.max(outer, -(outer + 0.009)), front, 0.01);
   };
   const g1 = glove(1);
-  return [rig(cast([
-    { field: cloak, pen: { skin: 'film', tint: 0x7d7440, rough: 1.1, dirt: 0.1 } },
-    { field: hood, pen: { skin: 'film', tint: 0x7d7440, rough: 1.1, dirt: 0.1 } },
+  const hands: Field = (x, y, z) => Math.min(g1(x, y, z), g1(-x, y, z));
+  const apron: Field = (x, y, z) => Math.max(Math.abs(cloak(x, y, z) - 0.006) - 0.003, 0.02 - z, Math.abs(x) - 0.15, y - 1.36);
+  const skirt: Field = (x, y, z) => Math.max(Math.abs(Math.hypot(x / 0.2, (z + 0.01) / 0.17) - 1) * 0.17 - 0.003 + 0.006 * Math.sin(x * 40), 0.02 - z, y - 1.12, 0.5 - y);
+  const band: Field = (x, y, z) => Math.max(Math.abs(ball([0, 1.735, -0.014], [0.0835, 0.105, 0.1])(x, y, z) - 0.004) - 0.003, Math.abs(y - 1.775 - 0.12 * z) - 0.016);
+  const cloth: Part[] = cook
+    ? [{ field: cloak, pen: { skin: 'cloth', tint: 0xcfcabd, dirt: 0.15 } }, { field: apron, pen: { skin: 'cloth', tint: 0x23304a, dirt: 0.2 } }, { field: skirt, pen: { skin: 'cloth', tint: 0x23304a, dirt: 0.2 } }]
+    : [{ field: cloak, pen: { skin: 'film', tint: 0x5d6a62, rough: 1.25, dirt: 0 } }];
+  if (part === 'body') return cast([
+    ...cloth,
     { field: legs, pen: { skin: 'cloth', tint: 0x1d222c } },
-    { field: boots(), pen: { skin: 'film', tint: 0x2c3a34, rough: 1.2, dirt: 0.2 } },
-    { field: face, pen: { skin: 'skin', tint: 0xdab4a0, dirt: 0 } },
-    { field: mask, pen: { skin: 'cloth', tint: 0xb9c2c6, dirt: 0 } },
-    { field: eyes, pen: { skin: 'polymer', tint: 0x4a4541, rough: 0.2, dirt: 0 } },
-    { field: hair, pen: { skin: 'leather', tint: 0x121013, rough: 0.7, dirt: 0 } },
-    { field: (x, y, z) => Math.min(g1(x, y, z), g1(-x, y, z)), pen: { skin: 'skin', tint: 0xd8ae98, dirt: 0 } },
-  ], [-0.42, 0, -0.32], [0.42, 1.92, 0.36], 0.0045))];
+    { field: boots(), pen: { skin: 'film', tint: 0x20292a, rough: 1.2, dirt: 0.2 } },
+    { field: hands, pen: { skin: 'skin', tint: 0xd8ae98, dirt: 0 } },
+  ], [-0.42, 0, -0.32], [0.42, 1.56, 0.36], 0.0045);
+  return cast([
+    { field: face, pen: { skin: 'skin', tint: 0xdcb39c, dirt: 0 } },
+    ...(cook ? [{ field: band, pen: { skin: 'cloth', tint: 0xe3ded2, dirt: 0 } }] satisfies Part[] : [{ field: hood, pen: { skin: 'film', tint: 0x5d6a62, rough: 1.25, dirt: 0 } }, { field: mask, pen: { skin: 'cloth', tint: 0x1f2326, dirt: 0 } }, { field: loops, pen: { skin: 'cloth', tint: 0x1f2326, dirt: 0 } }] satisfies Part[]),
+    { field: eyes, pen: { skin: 'polymer', tint: 0x3a332f, rough: 0.16, dirt: 0 } },
+    { field: hair, pen: { skin: 'leather', tint: 0x15110f, rough: 0.62, dirt: 0 } },
+  ], [-0.17, 1.48, -0.2], [0.17, 1.9, 0.16], 0.0021);
 }
-
-/** Everybody breathes, shifts their weight and looks about a little. */
-export function breathe({ bones }: Person, t: number, own: number): void {
-  const breath = Math.sin(t * 1.5 + own);
-  bones.chest.scale.setScalar(1 + 0.008 * breath);
-  bones.chest.rotation.x = -0.008 * breath;
-  bones.spine.rotation.z = 0.012 * Math.sin(t * 0.37 + own * 2);
-  bones.hips.position.x = 0.008 * Math.sin(t * 0.37 + own * 2);
-  bones.neck.rotation.y = 0.12 * Math.sin(t * 0.23 + own) + 0.05 * Math.sin(t * 0.71 + own);
-  bones.head.rotation.x = 0.02 * Math.sin(t * 0.5 + own);
-  for (const [side, s] of [['left', 1], ['right', -1]] as const) bones[`${side}Arm`].rotation.z = s * (0.01 + 0.008 * breath);
-}
-
-export function stand(them: Person[], at: P3, yaw: number, into: Object3D): void {
-  for (const { mesh } of them) {
-    mesh.position.set(...at);
-    mesh.rotation.y = (yaw * Math.PI) / 180;
-    into.add(mesh);
-  }
-}
-
+export const walkerBody = (cook = false): BufferGeometry => walker(cook, 'body');
+export const walkerHead = (cook = false): BufferGeometry => walker(cook, 'head');

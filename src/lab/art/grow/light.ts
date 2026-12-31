@@ -10,6 +10,8 @@ export interface Lamp {
   /** Linear light per square meter. */
   color: Color;
   both?: boolean;
+  /** Its direct light is drawn elsewhere, so only what bounces is kept. */
+  key?: boolean;
 }
 /** A box that light bounces off, with a rough color and the light it gives off by itself. */
 export interface Solid {
@@ -73,10 +75,10 @@ vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
 export const SKY = /* glsl */ `
 vec3 skyGlow(vec3 d) {
   float up = max(d.y, 0.0);
-  vec3 low = vec3(0.078, 0.064, 0.060), mid = vec3(0.036, 0.036, 0.043), high = vec3(0.0165, 0.0185, 0.027);
-  // Downtown lies to the north. Its light is colder, and harbor light comes from the west.
+  vec3 low = vec3(0.060, 0.059, 0.063), mid = vec3(0.031, 0.034, 0.042), high = vec3(0.0165, 0.0185, 0.027);
+  // Downtown lies to the north, and its light is colder.
   float north = 0.5 - 0.5 * d.z / max(length(d.xz), 1e-3);
-  low = mix(low * vec3(0.75, 0.85, 1.0), low * vec3(1.25, 1.05, 1.0), north);
+  low = mix(low * vec3(1.3, 1.0, 0.8), low * vec3(0.84, 1.0, 1.16), north);
   return mix(mix(low, mid, smoothstep(0.0, 0.34, up)), high, smoothstep(0.2, 0.95, up));
 }
 `;
@@ -114,19 +116,19 @@ export async function growLight(renderer: WebGLRenderer, solids: Solid[], lamps:
     paint: { value: pad(solids.map((s) => four(s.color, 0)), MOST_SOLIDS, none) },
     glow: { value: pad(solids.map((s) => four(s.glow ?? new Color(0, 0, 0), 0)), MOST_SOLIDS, none) },
     many: { value: solids.length },
-    lampAt: { value: pad(lamps.map((l) => four(l.at, l.both ? 1 : 0)), MOST_LAMPS, none) },
+    lampAt: { value: pad(lamps.map((l) => four(l.at, l.key ? 2 : l.both ? 1 : 0)), MOST_LAMPS, none) },
     lampRight: { value: pad(lamps.map((l) => four(l.right, 0)), MOST_LAMPS, none) },
     lampUp: { value: pad(lamps.map((l) => four(l.up, 0)), MOST_LAMPS, none) },
     lampColor: { value: pad(lamps.map((l) => four(l.color, 0)), MOST_LAMPS, none) },
     lampMany: { value: lamps.length },
     field0: { value: textures[0] }, field1: { value: textures[1] }, field2: { value: textures[2] },
-    part: { value: 0 }, bounce: { value: 0 }, rays: { value: rays }, across: { value: rays < 32 ? 1 : 3 },
+    part: { value: 0 }, bounce: { value: 0 }, keyOnly: { value: false }, rays: { value: rays }, across: { value: rays < 32 ? 1 : 3 },
   };
   const material = Press.shader(/* glsl */ `
     layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
     uniform vec4 lo[${MOST_SOLIDS}], hi[${MOST_SOLIDS}], paint[${MOST_SOLIDS}], glow[${MOST_SOLIDS}];
     uniform vec4 lampAt[${MOST_LAMPS}], lampRight[${MOST_LAMPS}], lampUp[${MOST_LAMPS}], lampColor[${MOST_LAMPS}];
-    uniform int many, lampMany, part, bounce, rays, across;
+    uniform bool keyOnly; uniform int many, lampMany, part, bounce, rays, across;
     ${FIELD_READ}
     ${SKY}
     bool blocked(vec3 p, vec3 d, float far) {
@@ -160,6 +162,7 @@ export async function growLight(renderer: WebGLRenderer, solids: Solid[], lamps:
       vec3 sum = vec3(0.0), r = vec3(0.0), g = vec3(0.0), l = vec3(0.0);
       if (bounce == 0) {
         for (int i = 0; i < lampMany; i++) {
+          if ((lampAt[i].w > 1.5) != keyOnly) continue;
           vec3 n = cross(lampRight[i].xyz, lampUp[i].xyz);
           float area = 4.0 * length(n);
           n = normalize(n);
@@ -168,7 +171,7 @@ export async function growLight(renderer: WebGLRenderer, solids: Solid[], lamps:
             vec2 q = (vec2(s % across, s / across) + vec2(turn, turn2)) * 2.0 / float(across) - 1.0;
             vec3 to = lampAt[i].xyz + lampRight[i].xyz * q.x + lampUp[i].xyz * q.y - p;
             float d = length(to), face = -dot(n, to) / d;
-            if (lampAt[i].w > 0.5) face = abs(face);
+            if (lampAt[i].w == 1.0) face = abs(face);
             if (face <= 0.0 || d < 0.02) continue;
             vec3 dir = to / d;
             if (area * face / (d * d) < 0.0004 || blocked(p, dir, d)) continue;
@@ -207,15 +210,19 @@ export async function growLight(renderer: WebGLRenderer, solids: Solid[], lamps:
   const press = new Press(renderer);
   const cells = nx * ny * nz;
   const direct = [0, 1, 2].map(() => new Float32Array(cells * 4));
+  const keyed = [0, 1, 2].map(() => new Float32Array(cells * 4));
   const now = [0, 1, 2].map(() => new Float32Array(cells * 4));
   const picture = new Float32Array(flat.width * flat.height * 4);
-  for (let bounce = 0; bounce < 3; bounce++) {
+  // First every lamp but the key, then the key alone, then what bounces, twice.
+  for (let round = 0; round < 4; round++) {
+    const bounce = Math.max(0, round - 1);
     uniforms.bounce.value = bounce;
+    uniforms.keyOnly.value = round === 1;
     renderer.autoClear = false;
     for (let part = 0; part < 8; part++) {
       uniforms.part.value = part;
       press.run(material, flat);
-      await step((bounce * 8 + part + 1) / 24);
+      await step((round * 8 + part + 1) / 32);
     }
     renderer.autoClear = true;
     for (let k = 0; k < 3; k++) {
@@ -226,15 +233,15 @@ export async function growLight(renderer: WebGLRenderer, solids: Solid[], lamps:
         now[k].set(picture.subarray(from, from + nx * 4), to);
       }
     }
-    if (bounce === 0) for (let k = 0; k < 3; k++) direct[k].set(now[k]);
     fill(now);
+    if (round < 2) for (let k = 0; k < 3; k++) (round ? keyed : direct)[k].set(now[k]);
+    if (!round) continue;
     for (let k = 0; k < 3; k++) {
       const out = textures[k].image.data as unknown as Uint16Array;
-      const add = bounce ? direct[k] : null;
-      for (let i = 0; i < out.length; i++) out[i] = DataUtils.toHalfFloat(now[k][i] + (add ? add[i] : 0));
+      const [a, b, last] = [direct[k], keyed[k], round === 3];
+      for (let i = 0; i < out.length; i++) out[i] = DataUtils.toHalfFloat(a[i] + (round > 1 ? now[k][i] : 0) + (last ? 0 : b[i]));
       textures[k].needsUpdate = true;
     }
-    if (bounce === 0) for (let k = 0; k < 3; k++) direct[k].set(now[k]);
   }
   flat.dispose();
   material.dispose();

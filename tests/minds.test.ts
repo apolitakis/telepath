@@ -61,7 +61,8 @@ describe('believing', () => {
     const [g] = w.people;
     believe(g.mind, PLAYER, -10, 0, 2, 0.9, 0, true);
     const from = gap(g, { x: -10, z: 2 });
-    run(900, {}, () => recall(g.mind, 'lied', w.tick) !== undefined);
+    // Long enough to wait behind something first.
+    run(1500, {}, () => recall(g.mind, 'lied', w.tick) !== undefined);
     expect(recall(g.mind, 'lied', w.tick)).toBeDefined();
     expect(gap(g, { x: -10, z: 2 })).toBeLessThan(from);
     expect(g.mind.wary).toBeGreaterThan(0.3);

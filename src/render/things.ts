@@ -8,9 +8,9 @@ type Part = { shape: BufferGeometry; material: ShaderMaterial };
 interface Batch { near: InstancedMesh[]; far: InstancedMesh[]; spots: { at: Vector3; turn: Matrix4 }[] }
 
 /** What has a light file beside it, for the ones far away. */
-const LIGHT = new Set(['bags', 'bollard', 'cables', 'cooler', 'crate', 'dish', 'downpipe', 'gas', 'gun', 'hood', 'lightbox', 'meter', 'railing', 'scooter', 'stool', 'tank', 'transformer', 'vending']);
+const LIGHT = new Set(['bags', 'bollard', 'bottles', 'bowl', 'cables', 'cooler', 'crate', 'dish', 'downpipe', 'fruit', 'gas', 'gun', 'hood', 'lightbox', 'meter', 'railing', 'scooter', 'steamer', 'stool', 'tank', 'transformer', 'tv', 'vending']);
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
-const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank'];
+const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv'];
 /** From here on nobody can tell. */
 const NEAR = 8;
 const parts = new Map<string, Part[]>();

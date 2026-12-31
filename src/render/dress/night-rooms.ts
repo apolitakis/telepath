@@ -49,7 +49,7 @@ function lobby(s: Shape): void {
   s.put([-1.2, 1.1, -12.4], [0, 68, 0], 1, () => monitor(s, 2));
   s.put([-1.22, 1.1, -11.65], [0, 96, 0], 1, () => monitor(s, 0));
   s.box(-0.02, 1.1, -10.95, 0.3, 1.112, -10.72, BLACK, 0.004);
-  s.lathe([[0, 0], [0.034, 0], [0.036, 0.09], [0.032, 0.092], [0.03, 0.01], [0, 0.01]].map(([a, b]) => [a, b + 1.1]) as [number, number][], PALE);
+  s.put([-1.3, 1.1, -12.95], [0, 0, 0], 1, () => s.lathe([[0, 0], [0.034, 0], [0.036, 0.09], [0.032, 0.092], [0.03, 0.01], [0, 0.01]], PALE));
 
   // Benches nobody has ever been comfortable on.
   for (const x of [7.6, 10.8]) s.put([x, 0, -14.1], [0, 0, 0], 1, () => {
@@ -63,7 +63,7 @@ function lobby(s: Shape): void {
   s.box(-3.25, 2.6, -15.94, 1.05, 3.2, -15.86, BLACK, 0.008);
   s.grid(1, 1, (u, v) => [lerp(-3.15, 0.95, u), lerp(2.65, 3.15, v), -15.852], ART.at('claim', { mat: 'lightbox', color: 0x9fb0ff }), () => [0, 0, -99]);
   s.box(-7.6, 3.42, -15.94, 13.6, 3.46, -15.72, BLACK, 0.006);
-  s.box(-7.5, 3.462, -15.86, 13.5, 3.478, -15.83, light(COMPANY), 0.004);
+  s.box(-7.5, 3.462, -15.9, 13.5, 3.5, -15.82, light(COMPANY), 0.004);
   // A skirting, and steel round the foot of both posts.
   for (const [a, b] of [[-7.68, -4.7], [-3.3, 1.1], [3.3, 8.9], [10.3, 13.68]]) s.box(a, 0, -15.94, b, 0.12, -15.915, BLACK, 0.004);
   for (const [x, z] of [[-5.4, -14.4], [5, -14.6]]) {

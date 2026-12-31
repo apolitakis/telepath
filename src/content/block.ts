@@ -237,8 +237,13 @@ const alleys: Box[] = [
 
 /** Iron posts that keep cars off the pavement. */
 export const BOLLARDS = [[0.9, -5], [5.1, -5], [12.4, -5], [-7, -5]] as const;
+/** Where people leave their scooters, by the water: x, z and how they are turned. */
+export const SCOOTERS = [[-6.7, 21.1, 172], [-5.8, 21, 180], [-4.95, 21.15, 169], [9.6, 21, 186]] as const;
 /** Things in the way that only some looks draw, from files. */
-const street: Box[] = BOLLARDS.map(([x, z]) => box(x - 0.1, 0, z - 0.1, x + 0.1, 0.95, z + 0.1, 'metal', { hidden: true }));
+const street: Box[] = [
+  ...BOLLARDS.map(([x, z]) => box(x - 0.1, 0, z - 0.1, x + 0.1, 0.95, z + 0.1, 'metal', { hidden: true })),
+  ...SCOOTERS.map(([x, z]) => box(x - 0.32, 0, z - 0.8, x + 0.32, 1, z + 0.8, 'metal', { hidden: true, clear: true })),
+];
 
 /** Dishes and old machines on top of the roofs' boxes. Each look draws its own, or nothing. */
 const tops: Box[] = [

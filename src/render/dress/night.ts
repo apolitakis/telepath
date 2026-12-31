@@ -287,36 +287,36 @@ function market(s: Shape): void {
 function goods(s: Shape, i: number, w: number, d: number): void {
   const r = s.rng;
   const y = 0.945;
-  if (i === 0 || i === 4) {
-    // Bottles and jars.
-    for (let x = -w + 0.12; x < w - 0.1; x += 0.15) for (let k = 0; k < 3; k++) {
+  const lay = (file: string, x: number, z: number, turn: number, up = 0): void => s.put([x, y + up, z], [0, turn, 0], 1, () => s.thing(file));
+  if (i === 0) {
+    // Drink, by the crate and by the jar.
+    for (let x = -w + 0.26; x < w - 0.2; x += 0.5) lay('bottles', x, d - 0.24, r.range(-4, 4));
+    for (let x = -w + 0.12; x < w - 0.1; x += 0.14) for (let k = 0; k < 2; k++) {
       if (r.next() < 0.18) continue;
       const [h, thick] = [r.range(0.14, 0.32), r.range(0.03, 0.05)];
       const color = [0x23382a, 0x4a2c14, 0x9fb1b4, 0x5a1712, 0x1e2f44][r.int(5)];
-      s.put([x + r.range(-0.02, 0.02), y, -d + 0.15 + k * 0.16], [0, 0, 0], 1, () => s.lathe([[0, 0], [thick, 0.004], [thick, h * 0.6], [thick * 0.35, h * 0.78], [thick * 0.35, h], [0, h]], { mat: 'lacquer', color }, { round: 10 }));
+      s.put([x + r.range(-0.02, 0.02), y, -d + 0.1 + k * 0.15], [0, 0, 0], 1, () => s.lathe([[0, 0], [thick, 0.004], [thick, h * 0.6], [thick * 0.35, h * 0.78], [thick * 0.35, h], [0, h]], { mat: 'lacquer', color }, { round: 10 }));
     }
+  } else if (i === 4) {
+    // Dumplings, soup, and the pots they come from.
+    for (let x = -w + 0.22; x < w - 0.1; x += 0.38) lay('steamer', x, -d + 0.2, r.range(0, 360));
+    for (let x = -w + 0.2; x < w - 0.1; x += 0.3) if (r.next() < 0.75) lay('bowl', x + r.range(-0.04, 0.04), d - r.range(0.14, 0.24), r.range(0, 360));
   } else if (i === 1 || i === 3) {
-    // Fruit in heaps on trays. The only bright things on the street that aren't lit.
-    for (let k = 0; k < 4; k++) {
-      const [cx, color] = [lerp(-w + 0.35, w - 0.35, k / 3), [0xb5451b, 0x7d9a2c, 0x9e1b1b, 0xc78a1d][(k + i) % 4]];
-      s.box(cx - 0.27, y, -d + 0.06, cx + 0.27, y + 0.05, d - 0.06, { mat: 'steel', color: 0x3a3c3d }, 0.01);
-      for (let n = 0; n < 22; n++) {
-        const [a, q] = [r.range(0, TAU), Math.sqrt(r.next())];
-        s.ball([cx + Math.cos(a) * q * 0.2, y + 0.08 + (1 - q) * 0.13, Math.sin(a) * q * (d - 0.2)], r.range(0.034, 0.045), { mat: 'lacquer', color: blend(color, 0x2a1a08, r.range(0, 0.25)) }, 8);
-      }
+    // Fruit in its slat crates, the back row propped up. The only bright things on the street that aren't lit.
+    for (let x = -w + 0.26, k = 0; x < w - 0.2; x += 0.46, k++) for (const back of [0, 1]) {
+      if (i === 3 && (k + back) % 3 === 1) lay('bottles', x, back ? -d + 0.22 : d - 0.22, r.range(-5, 5));
+      else s.put([x, y + back * 0.09, back ? -d + 0.2 : d - 0.2], [0, r.range(-3, 3), 0], 1, () => s.put([0, 0, 0], [back * 14, 0, 0], 1, () => s.thing('fruit')));
     }
   } else {
     // Secondhand heads: helmets, old sets, coils of wire.
-    for (let k = 0; k < 6; k++) {
-      const x = lerp(-w + 0.25, w - 0.25, k / 5);
-      s.put([x, y, r.range(-d * 0.4, d * 0.4)], [0, r.range(-40, 40), 0], 1, () => {
-        if (k % 3 === 0) s.lathe([[0.1, 0], [0.125, 0.05], [0.13, 0.13], [0.1, 0.22], [0.04, 0.265], [0, 0.27]], { mat: 'lacquer', color: [0x1d1f22, 0x8b8d8c][k % 2] }, { round: 18 });
-        else if (k % 3 === 1) {
-          s.box(-0.17, 0, -0.13, 0.17, 0.25, 0.13, PLASTIC(0x2c2d2b), 0.03);
-          s.grid(1, 1, (u, v) => [lerp(-0.12, 0.12, u), lerp(0.05, 0.21, v), 0.134], { mat: 'pane', color: 0x3f6a78, uv: (u, v) => [u + k * 16, v] }, () => [0, 0, -9]);
-        } else for (let q = 0; q < 4; q++) s.tube(Array.from({ length: 17 }, (_, n): V3 => [Math.cos((n / 16) * TAU) * 0.11, 0.015 + q * 0.026, Math.sin((n / 16) * TAU) * 0.11]), 0.013, CABLE, 5);
-      });
+    for (let x = -w + 0.24; x < w - 0.2; x += 0.44) {
+      lay('tv', x, -d + 0.2, r.range(-9, 9));
+      if (r.next() < 0.45) lay('tv', x + 0.03, -d + 0.2, r.range(-16, 16), 0.342);
     }
+    for (let x = -w + 0.18, k = i; x < w - 0.1; x += 0.3, k++) s.put([x, y, d - 0.16], [0, r.range(-40, 40), 0], 1, () => {
+      if (k % 2 === 0) s.lathe([[0.1, 0], [0.125, 0.05], [0.13, 0.13], [0.1, 0.22], [0.04, 0.265], [0, 0.27]], { mat: 'lacquer', color: [0x1d1f22, 0x5c5e5d, 0x4a1410][k % 3] }, { round: 24 });
+      else for (let q = 0; q < 4; q++) s.tube(Array.from({ length: 17 }, (_, n): V3 => [Math.cos((n / 16) * TAU) * 0.11, 0.015 + q * 0.026, Math.sin((n / 16) * TAU) * 0.11]), 0.013, CABLE, 5);
+    });
   }
 }
 

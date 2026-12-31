@@ -8,13 +8,14 @@ export interface Scene {
   /** Shows this page over it. */
   /** Changes the world first. It runs in the page, so it can't use anything from here. */
   before?: (world: World) => void;
-  page?: 'title' | 'pause';
+  page?: 'title' | 'pause' | 'lab';
   steps?: [ticks: number, input?: Partial<InputFrame>][];
 }
 
 export const SCENES: Record<string, Scene> = {
   title: { query: '', page: 'title' },
   pause: { query: '', page: 'pause' },
+  tools: { query: 'situation=three', page: 'lab' },
   plaza: { query: 'at=6,0,20,18,-2' },
   /** The view the looks are compared from. */
   corner: { query: 'at=8.6,0,20.2,17,5' },

@@ -1,0 +1,28 @@
+/** Shapes shared by the rules and everything that is written down as data. Meters, y up, +x east, +z south. */
+
+/** What a surface is made of. Each look decides how that is painted. */
+export type Skin =
+  | 'paving' | 'road' | 'plaster' | 'plaster2' | 'plaster3' | 'trim' | 'tile' | 'floor' | 'wood' | 'counter'
+  | 'metal' | 'pipe' | 'roof' | 'glass' | 'cloth' | 'cloth2' | 'crate' | 'planter' | 'leaf' | 'sign' | 'screen' | 'prize' | 'lamp';
+
+export interface Box {
+  x0: number; y0: number; z0: number;
+  x1: number; y1: number; z1: number;
+  skin: Skin;
+  /** People and bodies go through it, such as cloth and leaves. */
+  soft?: boolean;
+  /** It can be seen and shot through, such as glass and railings. */
+  clear?: boolean;
+  /** It is in the way and never drawn. */
+  hidden?: boolean;
+}
+
+/** A door swings around one of its posts. It blocks bodies, eyes and wires while it is shut. */
+export interface DoorDef {
+  id: string;
+  /** The hole it fills, shut. */
+  x0: number; z0: number; x1: number; z1: number;
+  y0: number; y1: number;
+  /** Only somebody with a key opens it. */
+  locked?: boolean;
+}

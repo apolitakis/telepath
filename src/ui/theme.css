@@ -1,0 +1,48 @@
+@import '@fontsource/dela-gothic-one/latin-400.css';
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+
+:root {
+  --sun: #ffc42e;
+  --night: #221a5e;
+  --paper: #fff6e2;
+  font: 500 16px/1.4 'Schibsted Grotesk Variable', sans-serif;
+  color: var(--night);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #dfe9ee; }
+body > canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+kbd { font: 700 0.86em/1 'Schibsted Grotesk Variable', sans-serif; display: inline-grid; place-items: center; min-width: 1.9em; height: 1.75em; padding: 0 0.45em; border: 2px solid currentColor; }
+kbd svg { width: 1.35em; height: 1.35em; fill: none; stroke: currentColor; stroke-width: 2.2; }
+kbd .full { fill: currentColor; }
+
+/* One strip of paint down the left side holds every page. */
+.strip { position: fixed; inset: 0 auto 0 0; width: min(430px, 100vw); padding: 44px 40px 32px; background: var(--sun); display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--night) transparent; }
+.strip h1 { font: 400 58px/0.95 'Dela Gothic One', sans-serif; letter-spacing: -0.02em; margin: 0 0 26px -3px; }
+.strip.title { width: min(470px, 100vw); justify-content: flex-end; padding-bottom: 60px; }
+.strip.title h1 { font-size: min(110px, 15.5vh); writing-mode: vertical-rl; margin: 0 0 auto -14px; line-height: 1; }
+.main { align-self: flex-start; background: var(--night); color: var(--paper); font: 400 22px/1 'Dela Gothic One', sans-serif; padding: 18px 26px 19px; }
+.main:focus-visible, .main.on, .main:hover { outline: 4px solid var(--night); outline-offset: 4px; }
+.small { margin-top: 22px; max-width: 34ch; }
+
+.rows { margin: 28px 0 0; border-top: 2px solid var(--night); }
+.row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; min-height: 40px; border-bottom: 1px solid color-mix(in srgb, var(--night) 35%, transparent); padding: 0 2px; }
+.row.on { background: var(--paper); box-shadow: -40px 0 0 var(--paper), 40px 0 0 var(--paper); }
+.row .value { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.row .value button { width: 26px; height: 32px; text-align: center; font-weight: 800; }
+.row .value span { min-width: 7.6em; text-align: center; }
+.row[data-tip] > :first-child { text-decoration: underline dotted 1.5px; text-underline-offset: 4px; }
+.tip { min-height: 3em; margin-top: 12px; font-size: 14.5px; }
+.keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 12px; align-items: center; margin-top: 26px; font-size: 14.5px; }
+
+/* In play there is almost nothing: a dot, and the name of what a hand could do. */
+.dot { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--night) 70%, transparent); transition: opacity 0.15s; }
+.offer { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); color: var(--paper); font-weight: 700; display: flex; gap: 10px; align-items: center; text-shadow: 0 1px 0 var(--night), 0 0 6px var(--night), 0 0 2px var(--night); }
+.offer kbd { background: var(--night); border-color: var(--night); text-shadow: none; }
+.word { position: fixed; left: 50%; bottom: 11%; transform: translateX(-50%); color: var(--paper); font: 400 21px/1.2 'Dela Gothic One', sans-serif; text-align: center; text-shadow: 0 2px 0 var(--night), 0 0 10px var(--night); transition: opacity 0.4s; }
+.perf { position: fixed; right: 12px; top: 10px; font: 600 13px/1.35 ui-monospace, monospace; color: var(--paper); text-shadow: 0 1px 2px var(--night), 0 0 4px var(--night); white-space: pre; text-align: right; }
+
+.note { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); width: min(560px, 92vw); background: var(--sun); padding: 20px 22px; }
+.note textarea { width: 100%; height: 84px; resize: none; border: 0; border-bottom: 2px solid var(--night); background: none; font: inherit; font-size: 18px; color: inherit; outline: none; }
+.note p { margin-top: 10px; font-size: 14.5px; display: flex; gap: 8px; align-items: center; }
+[hidden] { display: none !important; }

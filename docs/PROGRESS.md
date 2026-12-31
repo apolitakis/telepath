@@ -1,13 +1,13 @@
 # Progress
 
-**Current milestone:** M0, Walk around
+**Current milestone:** M1, One good cast
 
-**Next:** the reading in M0 goes into `docs/RESEARCH.md`, then the foundations. Building doesn't wait for Alex to read it.
+**Next:** minds, people, hands and Spike, then the three looks.
 
 | Milestone | Owner thread | Status | Commit |
 |---|---|---|---|
-| M0 Walk around | | Not started | |
-| M1 One good cast | | Not started | |
+| M0 Walk around | Build telepath from the spec | Done, see Not verified | this one |
+| M1 One good cast | Build telepath from the spec | Started | |
 | M2 Four kits, one room (Alex plays this one) | | Not started | |
 | M3 Second round | | Not started | |
 | M4 The block | | Not started | |
@@ -17,4 +17,6 @@
 
 ## Not verified
 
-Nothing is built yet. List here what no person or real machine has checked.
+- **Frame rate on a real graphics card.** Every machine so far draws in software. `?perf` shows it
+- **A real controller.** Only a pretend one has been plugged in
+- **Whether moving feels good.** Bots and pictures can't say

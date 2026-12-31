@@ -1,0 +1,62 @@
+import { h } from './dom.ts';
+
+/** What the player holds, and how each of its buttons is written. */
+
+/** In the order browsers number them on a controller they know. South is the lowest of the four on the right. */
+export const PAD = ['south', 'east', 'west', 'north', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'] as const;
+export type PadButton = (typeof PAD)[number];
+
+export const DEVICES = ['keys', 'xbox', 'playstation', 'switch'] as const;
+/** The keyboard and mouse, or whose names the controller's buttons carry. */
+export type Device = (typeof DEVICES)[number];
+
+/** Everything the player can do, by name: the key or mouse button, and the controller's button. */
+export const ACTIONS = {
+  spike: ['Mouse0', 'rt'], left: ['Mouse2', 'lt'], right: ['KeyE', 'rb'], listen: ['KeyQ', 'lb'],
+  jump: ['Space', 'south'], dash: ['ShiftLeft', 'east'], sprint: ['ShiftLeft', 'l3'], crouch: ['KeyC', 'r3'], use: ['KeyF', 'west'],
+  reset: ['KeyR', 'left'], freeze: ['KeyT', 'up'], minds: ['KeyV', 'right'], note: ['KeyN', 'down'], pause: ['Escape', 'menu'],
+} as const satisfies Record<string, readonly [string, PadButton]>;
+export type Action = keyof typeof ACTIONS;
+
+const DRAWINGS: Record<string, string> = {
+  cross: '<path d="M6 6l12 12M18 6L6 18"/>',
+  circle: '<circle cx="12" cy="12" r="7.5"/>',
+  square: '<path d="M5.5 5.5h13v13h-13z"/>',
+  triangle: '<path d="M12 4.5l8 14H4z"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  up: '<path d="M12 5l6 8H6z"/>', down: '<path d="M12 19l6-8H6z"/>', left: '<path d="M5 12l8-6v12z"/>', right: '<path d="M19 12l-8-6v12z"/>',
+  mouse0: '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z"/><path class="full" d="M12 3a6 6 0 0 0-6 6v2h6z"/>',
+  mouse2: '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z"/><path class="full" d="M12 3a6 6 0 0 1 6 6v2h-6z"/>',
+};
+const NAMES: Record<Exclude<Device, 'keys'>, Partial<Record<PadButton, string>>> = {
+  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', l3: 'LS', r3: 'RS' },
+  playstation: { lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', menu: 'Options', l3: 'L3', r3: 'R3' },
+  switch: { south: 'B', east: 'A', west: 'Y', north: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', menu: '+', l3: 'LS', r3: 'RS' },
+};
+const PLAYSTATION: Partial<Record<PadButton, string>> = { south: 'cross', east: 'circle', west: 'square', north: 'triangle' };
+const KEY_NAMES: Record<string, string> = { Escape: 'Esc', ShiftLeft: 'Shift' };
+
+function drawing(name: string): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', name === 'mouse0' ? 'Left mouse button' : name === 'mouse2' ? 'Right mouse button' : name);
+  svg.innerHTML = DRAWINGS[name];
+  return svg;
+}
+
+/** The key or button for an action, the way it looks on what the player holds. */
+export function prompt(action: Action, device: Device): HTMLElement {
+  const [key, pad] = ACTIONS[action];
+  if (device === 'keys') {
+    const mouse = key.startsWith('Mouse');
+    return h('kbd', null, mouse ? drawing(key.toLowerCase()) : KEY_NAMES[key] ?? key.replace(/^(Key|Digit)/, ''));
+  }
+  const name = NAMES[device][pad];
+  return h('kbd', null, name ?? drawing((device === 'playstation' ? PLAYSTATION[pad] : undefined) ?? pad));
+}
+
+/** Fills a sentence such as "{jump} climbs" with what is in the player's hands. */
+export function sentence(text: string, device: Device): Node[] {
+  return text.split(/\{(\w+)\}/).map((part, i) => (i % 2 === 0 ? document.createTextNode(part) : prompt(part as Action, device)));
+}

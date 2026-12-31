@@ -1,0 +1,36 @@
+/** What the address bar can ask for. The table in CLAUDE.md lists them. */
+export interface Options {
+  look: string;
+  /** Start here instead: x, y, z, then yaw and pitch in degrees. */
+  at: number[] | null;
+  /** Time only moves through window.telepath.step(). Used by the screenshot tool. */
+  manual: boolean;
+  /** Skip the title. */
+  play: boolean;
+  perf: boolean;
+  mute: boolean;
+  seed: string;
+  set: Record<string, number>;
+}
+
+export function readOptions(query: string): Options {
+  const q = new URLSearchParams(query);
+  const take = (name: string): string | undefined => {
+    const value = q.get(name) ?? undefined;
+    q.delete(name);
+    return value;
+  };
+  const flag = (name: string): boolean => (take(name) ?? '0') !== '0';
+  const options: Options = {
+    look: take('look') ?? 'gray',
+    at: take('at')?.split(',').map(Number) ?? null,
+    manual: flag('manual'),
+    play: flag('play'),
+    perf: flag('perf'),
+    mute: flag('mute'),
+    seed: take('seed') ?? 'first',
+    set: Object.fromEntries((take('set')?.split(',') ?? []).map((pair) => pair.split(':')).map(([name, to]) => [name, Number(to)])),
+  };
+  for (const name of q.keys()) console.warn(`Unknown option ?${name}`);
+  return options;
+}

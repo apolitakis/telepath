@@ -1,0 +1,54 @@
+/** What the player can set. Strong effects come in levels, and the first number is what most people want. */
+export interface Setting {
+  label: string;
+  /** Names of its levels, or a range. */
+  levels: readonly string[] | { min: number; max: number; step: number; unit?: string };
+  start: number;
+  tip?: string;
+}
+
+export const SETTINGS = {
+  fov: { label: 'Field of view', levels: { min: 70, max: 110, step: 5, unit: '°' }, start: 90 },
+  mouse: { label: 'Mouse speed', levels: { min: 1, max: 20, step: 1 }, start: 8 },
+  stick: { label: 'Stick speed', levels: { min: 1, max: 20, step: 1 }, start: 9 },
+  invert: { label: 'Look up and down', levels: ['Normal', 'Inverted'], start: 0 },
+  help: { label: 'Aim help', levels: ['Off', 'Some', 'More'], start: 1, tip: 'How far off a mind you can aim and still catch it.' },
+  volume: { label: 'Sound', levels: { min: 0, max: 10, step: 1 }, start: 8 },
+  music: { label: 'Music', levels: { min: 0, max: 10, step: 1 }, start: 7 },
+  bob: { label: 'Head bob', levels: ['Off', 'A little', 'Full'], start: 1, tip: 'The view moves with your steps.' },
+  shake: { label: 'Shake', levels: ['Hands only', 'Hands and view', 'Violent'], start: 0, tip: 'What a hit rattles.' },
+  flash: { label: 'Flashes', levels: ['Soft', 'Normal', 'Blinding'], start: 1 },
+  bend: { label: 'Bent vision', levels: ['Off', 'A little', 'Full'], start: 1, tip: 'What strong feelings do to the edges of your view.' },
+  glow: { label: 'Glow', levels: ['Low', 'Normal', 'Dreamy'], start: 1 },
+  detail: { label: 'Sharpness', levels: ['Fast', 'Sharp', 'Finest'], start: 1, tip: 'Lower it if the picture stutters.' },
+} as const satisfies Record<string, Setting>;
+
+export type SettingName = keyof typeof SETTINGS;
+export type Settings = Record<SettingName, number>;
+
+const KEY = 'telepath.settings';
+
+export function loadSettings(override: Record<string, number> = {}): Settings {
+  const out = Object.fromEntries(Object.entries(SETTINGS).map(([k, s]) => [k, s.start])) as Settings;
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    for (const k of Object.keys(out) as SettingName[]) if (typeof kept[k] === 'number') out[k] = within(k, kept[k]);
+  } catch {
+    // No storage in this frame, so every visit starts fresh.
+  }
+  for (const [k, v] of Object.entries(override)) if (k in out) out[k as SettingName] = within(k as SettingName, v);
+  return out;
+}
+
+export function within(name: SettingName, value: number): number {
+  const levels: Setting['levels'] = SETTINGS[name].levels;
+  return 'min' in levels ? Math.max(levels.min, Math.min(levels.max, value)) : Math.max(0, Math.min(levels.length - 1, Math.round(value)));
+}
+
+export function keepSettings(settings: Settings): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    // As above.
+  }
+}

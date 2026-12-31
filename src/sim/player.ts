@@ -1,0 +1,209 @@
+import { BUTTON, type InputFrame } from './input.ts';
+import { clamp, cos, length, sin } from './math.ts';
+import { moveBody, pushOut, type Body, type Space } from './solid.ts';
+
+export const DT = 1 / 60;
+const TALL = 1.75;
+const LOW = 0.95;
+/** Eyes sit this far under the top of the head. */
+const BROW = 0.13;
+const WALK = 4.4;
+const RUN = 7;
+const CREEP = 2.3;
+const GRAVITY = 19;
+const JUMP = 6.7;
+const DASH_SPEED = 16;
+const DASH_TICKS = 9;
+const DASH_REST = 48;
+/** Jumping still works this long after walking off an edge, and a press counts this long before landing. */
+const GRACE = 7;
+/** How high hands reach over the feet. */
+const REACH = 2.35;
+
+export interface Climb {
+  t: number;
+  time: number;
+  from: { x: number; y: number; z: number };
+  to: { x: number; y: number; z: number };
+}
+
+export interface Player extends Body {
+  yaw: number;
+  pitch: number;
+  /** 0 standing, 1 crouched, and every height between. */
+  low: number;
+  dash: number;
+  dashRest: number;
+  dashX: number;
+  dashZ: number;
+  climb: Climb | null;
+  offGround: number;
+  wantJump: number;
+  /** One dash until the next landing. */
+  airDash: boolean;
+  running: boolean;
+  /** What goes up to the hands: how far feet have walked, and how hard the last landing was. */
+  strode: number;
+  held: number;
+  pressed: number;
+}
+
+/** How a carried feeling or a grip changes the way you move. */
+export interface Gait {
+  speed: number;
+  jump: number;
+  run: boolean;
+}
+
+export const PLAIN: Gait = { speed: 1, jump: 1, run: true };
+
+export type MoveEvent = 'jump' | 'land' | 'dash' | 'climb' | 'step';
+
+export function newPlayer(x: number, y: number, z: number, yaw: number): Player {
+  return {
+    x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: TALL, grounded: true, yaw, pitch: 0, low: 0, dash: 0, dashRest: 0, dashX: 0, dashZ: 0,
+    climb: null, offGround: 0, wantJump: 0, airDash: true, running: false, strode: 0, held: 0, pressed: 0,
+  };
+}
+
+export function eyeHeight(p: Player): number {
+  return p.h - BROW;
+}
+
+/** One tick of moving. `tell` hears what the feet did. */
+export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gait, tell: (what: MoveEvent, how: number) => void): void {
+  p.pressed = input.buttons & ~p.held;
+  p.held = input.buttons;
+  p.yaw = input.yaw;
+  p.pitch = clamp(input.pitch, -1.5, 1.5);
+  if (p.dashRest > 0) p.dashRest--;
+  if (p.wantJump > 0) p.wantJump--;
+  if (p.pressed & BUTTON.jump) p.wantJump = GRACE;
+  if (p.climb) {
+    climbOn(space, p);
+    return;
+  }
+
+  // Getting up needs room overhead.
+  const down = (p.held & BUTTON.crouch) !== 0;
+  const stand = clamp(p.low + (down ? 0.14 : -0.12), 0, 1);
+  const h = TALL + (LOW - TALL) * stand;
+  if (h <= p.h || space.ceiling(p.x, p.y + p.h - 0.02, p.z, p.r) >= p.y + h) {
+    p.low = stand;
+    p.h = h;
+  }
+
+  let mx = input.moveX / 127;
+  let my = input.moveY / 127;
+  const tilt = length(mx, my);
+  if (tilt > 1) {
+    mx /= tilt;
+    my /= tilt;
+  }
+  const [s, c] = [sin(p.yaw), cos(p.yaw)];
+  const wx = mx * c - my * s;
+  const wz = -mx * s - my * c;
+
+  p.running = gait.run && (p.held & BUTTON.sprint) !== 0 && my > 0.3 && p.low < 0.3;
+  const top = (p.low > 0.5 ? CREEP : p.running ? RUN : WALK) * gait.speed;
+
+  if (p.pressed & BUTTON.dash && p.dashRest === 0 && p.dash === 0 && (p.grounded || p.airDash)) {
+    const l = length(wx, wz);
+    p.dashX = l > 0.1 ? wx / l : -s;
+    p.dashZ = l > 0.1 ? wz / l : -c;
+    p.dash = DASH_TICKS;
+    p.dashRest = DASH_REST;
+    if (!p.grounded) p.airDash = false;
+    tell('dash', 1);
+  }
+
+  if (p.dash > 0) {
+    p.dash--;
+    // Starts at full speed and hands over to running.
+    const v = p.dash > 2 ? DASH_SPEED * gait.speed : top + 2;
+    p.vx = p.dashX * v;
+    p.vz = p.dashZ * v;
+    p.vy = Math.max(p.vy, p.grounded ? 0 : -1);
+  } else {
+    const grip = p.grounded ? 14 : 3.2;
+    const k = Math.min(1, grip * DT);
+    p.vx += (wx * top - p.vx) * k;
+    p.vz += (wz * top - p.vz) * k;
+  }
+
+  if (p.wantJump > 0 && tryClimb(space, p, wx, wz)) {
+    tell('climb', p.climb!.to.y - p.y);
+    return;
+  }
+  if (p.wantJump > 0 && (p.grounded || p.offGround < GRACE)) {
+    p.vy = JUMP * gait.jump;
+    p.grounded = false;
+    p.offGround = GRACE;
+    p.wantJump = 0;
+    tell('jump', 1);
+  }
+  if (p.dash <= 2) p.vy -= GRAVITY * DT;
+  // Pushing against a wall in the air catches its edge.
+  if (!p.grounded && p.offGround > 6 && p.vy < 3 && length(wx, wz) > 0.5 && tryClimb(space, p, wx, wz, 1.75)) {
+    tell('climb', p.climb!.to.y - p.y);
+    return;
+  }
+
+  const [ox, oz] = [p.x, p.z];
+  const landed = moveBody(space, p, DT);
+  if (p.grounded) {
+    p.offGround = 0;
+    p.airDash = true;
+    const before = Math.floor(p.strode / 1.9);
+    p.strode += length(p.x - ox, p.z - oz);
+    if (Math.floor(p.strode / 1.9) !== before && p.dash === 0) tell('step', p.running ? 1 : p.low > 0.5 ? 0.2 : 0.55);
+  } else p.offGround++;
+  if (landed > 2) tell('land', landed);
+}
+
+/** Looks for an edge ahead that hands can reach and a body can stand on. */
+function tryClimb(space: Space, p: Player, wx: number, wz: number, reach = REACH): boolean {
+  const l = length(wx, wz);
+  // Without a direction, ahead is where the eyes point.
+  const dx = l > 0.3 ? wx / l : -sin(p.yaw);
+  const dz = l > 0.3 ? wz / l : -cos(p.yaw);
+  for (const far of [0.45, 0.62]) {
+    const x = p.x + dx * far;
+    const z = p.z + dz * far;
+    const top = space.floor(x, p.y + reach, z, 0.12);
+    const up = top - p.y;
+    if (up < (p.grounded ? 0.55 : 0.2) || up > reach) continue;
+    // There has to be a wall under the edge, room over the head on the way up, and room to crouch on top.
+    if (space.ceiling(p.x, p.y + p.h - 0.02, p.z, p.r * 0.8) < top + LOW) continue;
+    const [tx, tz] = [p.x + dx * (far + 0.12), p.z + dz * (far + 0.12)];
+    if (!space.fits(tx, top + 0.01, tz, 0.2, LOW)) continue;
+    p.climb = { t: 0, time: 0.16 + up * 0.13, from: { x: p.x, y: p.y, z: p.z }, to: { x: tx, y: top, z: tz } };
+    p.vx = p.vy = p.vz = 0;
+    p.dash = p.wantJump = 0;
+    if (!space.fits(tx, top + 0.01, tz, p.r, TALL)) {
+      p.low = 1;
+      p.h = LOW;
+    }
+    return true;
+  }
+  return false;
+}
+
+/** Up along the wall first, then over the edge. */
+function climbOn(space: Space, p: Player): void {
+  const c = p.climb!;
+  c.t = Math.min(1, c.t + DT / c.time);
+  const up = Math.min(1, c.t / 0.7);
+  const over = clamp((c.t - 0.5) / 0.5, 0, 1);
+  const soft = up * (2 - up);
+  p.y = c.from.y + (c.to.y - c.from.y) * soft;
+  p.x = c.from.x + (c.to.x - c.from.x) * over;
+  p.z = c.from.z + (c.to.z - c.from.z) * over;
+  if (c.t < 1) return;
+  p.climb = null;
+  p.grounded = true;
+  p.airDash = true;
+  p.offGround = 0;
+  // Hands reach closer to a wall than shoulders fit.
+  pushOut(space, p, 0.1);
+}

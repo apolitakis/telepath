@@ -7,6 +7,10 @@ export class Mirror {
   readonly matrix = new Matrix4();
   private readonly eye = new PerspectiveCamera();
 
+  constructor() {
+    this.eye.layers.enable(2);
+  }
+
   resize(width: number, height: number, scale: number): void {
     this.target.setSize(Math.max(8, Math.round(width * scale)), Math.max(8, Math.round(height * scale)));
   }

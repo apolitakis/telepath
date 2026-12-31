@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from denoise import denoise  # noqa: E402
 from noise import F  # noqa: E402
 from stuff import STUFF  # noqa: E402
 
@@ -37,7 +38,7 @@ def light():
     for k in range(3):
         a = np.load(f'{CORNER}/light{k}.npy').astype(F)
         good = a[..., 3] > 0.99
-        a = spread(a[..., :3], good)
+        a = np.maximum(denoise(spread(a[..., :3], good)), 0)
         code = np.clip(a / RANGE, 0, 1) ** (1 / 3)
         code = np.clip(code * 255 + np.random.default_rng(k).random(code.shape) - 0.5 + 0.5, 0, 255).astype(np.uint8)
         Image.fromarray(code[::-1]).save(f'{OUT}/light{k}.webp', quality=88, method=4)

@@ -82,3 +82,28 @@ def build(w):
         w.box(shell, W / 2, -0.21, 0.05, W / 2 + 0.055, -0.03, 0.2, 0.01)
         for k, r2 in ((0, 0.017), (1, 0.012)):
             w.tube('rubber#b9b19c', bend([(W / 2 + 0.03 - 0.02 * k, -0.2, 0.12 - k * 0.03), (W / 2 + 0.035 - 0.02 * k, -0.30, 0.12 - k * 0.03), (W / 2 + 0.03 - 0.02 * k, -0.33, -0.11)], 0.06, 5), r2, 9)
+
+
+EYES = [((1.15, 0.55, 1.35), (0.40, 0.18, 0.2), 50), ((0.62, 0.42, 0.85), (0.50, 0.30, 0.38), 60)]
+
+
+def age(s):
+    import wear as a
+    from wear import step
+    paint, bolts, soft = s.of('paint'), s.of('steel'), s.of('rubber')
+    arms = s.of('paint#6a5a4c')
+    a.enamel(s, paint)
+    a.zinc(s, bolts)
+    a.plastic(s, soft, rough=0.6)
+    s.lay(s.of('black'), '#050505', 0.9)
+    a.sun(s, 1.0)
+    shell = paint - arms
+    holes = a.chips(s, shell, much=0.55)
+    worn = a.chips(s, arms, seed=33, much=1.15, size=0.02)
+    low = step(0.16, 0.06, s.P[:, 1]) * shell
+    a.rust(s, step(0.62, 0.70, low * 0.55 + s.noise(0.03, 91) * 0.62) * low, 92)
+    s.lay(bolts * step(0.4, 0.6, s.noise(0.02, 95)), (0.10, 0.045, 0.02), 0.85, 0.0)
+    a.bleed(s, holes + worn * 0.5 + bolts * (s.P[:, 2] > 0.3) * 0.5, 0.10)
+    a.grime(s, 1.0)
+    a.dust(s, 0.8)
+    a.scratches(s, shell, 25)

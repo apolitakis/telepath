@@ -87,10 +87,11 @@ def near_wall(w: World):
     a, b = 2 * BAY + 0.24, 3 * BAY - 0.24
     w.wall('mosaic', b - a, TOP - 0.42, [], a, 0.42, 0, 0)
     w.box('concrete', a, 0.15, -0.1, b, 0.42, 0.02, 0.006, 'd')
-    pipe_run(w, a + 0.32, 0.085, 0.055, 0.32, TOP, '7a746c', [1.05, 2.6])
+    pipe_run(w, a + 0.32, 0.085, 0.0525, 3.32, TOP, '7b8078', [])
+    w.prop('downpipe', move(a + 0.32, 0.32, 0))
     pipe_run(w, a + 0.52, 0.06, 0.03, 0.2, TOP, '8f8f8a', [0.9, 2.1, 3.3])
     with w.push(move(a + 0.32, 0.15, 0.085)):
-        w.tube('-paint#7a746c', bend([(0, 0.2, 0), (0, 0.09, 0), (0, 0.03, 0.09)], 0.05, 4), 0.055, 12, caps=False)
+        w.tube('-paint#7b8078', bend([(0, 0.2, 0), (0, 0.09, 0), (0, 0.03, 0.09)], 0.05, 4), 0.055, 12, caps=False)
     # the row of electricity meters on a board
     x = a + 0.95
     w.box('-paint#6d6f6a', x - 0.05, 1.28, 0, x + 1.33, 2.02, 0.03, 0.004)

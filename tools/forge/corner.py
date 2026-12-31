@@ -14,20 +14,20 @@ import numpy as np
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), 'art/props']
 import bpy  # noqa: E402
-from kit import F, Kit, unit  # noqa: E402
+from kit import F, Kit, rot_y, unit  # noqa: E402
 from stuff import GLASS, LIGHT, STUFF, linear, split  # noqa: E402
 from world import World  # noqa: E402
 
 OUT = 'out/forge/corner'
 TILES = 'out/forge/tiles'
 os.makedirs(OUT, exist_ok=True)
-PROPS = ['cooler', 'meter', 'stool', 'manhole']
+PEOPLE = {'officer': (2.2, 0.0, -3.4, -12), 'walker': (-6.2, 0.15, -5.2, 60)}
 RANGE = 24.0  # the brightest light a light map can hold
 
 
 def world():
     w = World(7)
-    for m in ('street', 'housing', 'shops', 'tower', 'signs', 'skyline'):
+    for m in ('street', 'housing', 'shops', 'tower', 'signs', 'skyline', 'dressing'):
         importlib.import_module(m).build(w)
     return w
 
@@ -330,7 +330,7 @@ def mesh(name, parts, mats, lights=None):
 
 
 def prop_kit(name):
-    k = Kit()
+    k = World(3)
     importlib.import_module(name).build(k)
     return k
 
@@ -365,6 +365,12 @@ def scene(w: World, big, detail, bent=None):
                 sc.collection.objects.link(q)
             c = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]])
             q.matrix_world = __import__('mathutils').Matrix((c @ m @ np.linalg.inv(c)).tolist())
+    # people throw shadows and block light, though the game lights them from the volume
+    for name, (x, y, z, yaw) in PEOPLE.items():
+        if os.path.exists(f'out/forge/people/{name}.npz'):
+            q = np.load(f'out/forge/people/{name}.npz')
+            r = rot_y(yaw)[:3, :3]
+            mesh(name, [('rubber', q['v'] @ r.T + [x, y, z], q['n'] @ r.T, np.zeros((len(q['v']), 2), F), q['f'], None)], lambda b: material(b, detail))
     for i, l in enumerate(w.lamps):
         d = bpy.data.lights.new(f'lamp{i}', 'POINT' if l['ball'] else 'AREA')
         d.color, d.energy = l['color'], l['power']
@@ -549,7 +555,10 @@ def write_shapes(w, big):
             by.setdefault((base, True), []).extend((tint, power, *c[:3], None, c[3]) for c in cs)
     for (base, thin), cs in by.items():
         emit('static', base, thin, cs)
-    for name, places in w.props.items():
+    baked = [name for name in w.props if os.path.exists(f'public/props/{name}.glb')]
+    for name in w.props:
+        if name in baked:
+            continue
         k = prop_kit(name)
         by = {}
         for m, cs in k.parts.items():
@@ -563,7 +572,7 @@ def write_shapes(w, big):
     for l in sorted(w.lamps, key=lambda l: -l['power'] * (0 if l['m'][2, 3] < -46 or abs(l['m'][0, 3]) > 9.01 else 1))[:12]:
         m = l['m']
         lamps.append(dict(at=[round(float(q), 3) for q in m[:3, 3]], axis=[round(float(q), 3) for q in m[:3, 2]], color=[round(l['power'] * c / 100, 4) for c in l['color']]))
-    info = dict(range=RANGE, lamps=lamps, shapes=index, props=props, stuff=stuff, volumes=[dict(low=v['low'], high=v['high'], size=[int(round((b - a) / s)) + 1 for a, b, s in zip(v['low'], v['high'], v['step'])]) for v in VOLUMES])
+    info = dict(range=RANGE, lamps=lamps, shapes=index, props=props, baked=baked, people={k: v for k, v in PEOPLE.items() if os.path.exists(f'public/people/{k}.glb')}, stuff=stuff, volumes=[dict(low=v['low'], high=v['high'], size=[int(round((b - a) / s)) + 1 for a, b, s in zip(v['low'], v['high'], v['step'])]) for v in VOLUMES])
     open(f'{OUT}/shapes.bin', 'wb').write(b''.join(blob))
     json.dump(info, open(f'{OUT}/shapes.json', 'w'))
     print(f"shapes: {len(index)} pieces, {sum(e['faces'] for e in index):,} triangles, {at / 1e6:.0f} MB raw", flush=True)

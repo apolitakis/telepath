@@ -101,9 +101,16 @@ out vec3 vNormal;
 out vec2 vUv;
 out vec4 vTint;
 out vec2 vLight;
+#include <skinning_pars_vertex>
 void main() {
   vec4 p = vec4(position, 1.0);
   vec3 n = normal;
+  #ifdef USE_SKINNING
+    mat4 bones = skinWeight.x * getBoneMatrix(skinIndex.x) + skinWeight.y * getBoneMatrix(skinIndex.y) + skinWeight.z * getBoneMatrix(skinIndex.z) + skinWeight.w * getBoneMatrix(skinIndex.w);
+    bones = bindMatrixInverse * bones * bindMatrix;
+    p = bones * p;
+    n = mat3(modelMatrix) * mat3(bones) * n;
+  #endif
   #ifdef USE_INSTANCING
     p = instanceMatrix * p;
     n = mat3(instanceMatrix) * n;
@@ -137,9 +144,15 @@ export const SURFACE = HEAD + HAZE + VOLUME + MIRROR + /* glsl */ `
 uniform sampler2D tileColor, tileRelief, cloud;
 uniform sampler2D light0, light1, light2;
 uniform float lightRange;
+#ifdef BAKED
+uniform sampler2D bakedColor, bakedNormal, bakedRest, bakedGlow;
+uniform float glowMuch;
+#endif
 uniform float meters;
 uniform vec3 own;
+#ifndef BAKED
 uniform float metal;
+#endif
 uniform vec2 roughness;
 #ifdef WET
 uniform sampler2D mirrorPicture;
@@ -172,10 +185,22 @@ void main() {
   float inv = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
   T *= inv; B *= inv;
 
-  vec3 base = toLinear(vTint.rgb) * own;
   vec3 n = N;
   float rough = roughness.y;
   float deep = 1.0;
+  #ifdef BAKED
+    vec3 base = toLinear(texture(bakedColor, vUv).rgb);
+    vec3 rest = texture(bakedRest, vUv).rgb;
+    vec3 lean = texture(bakedNormal, vUv).xyz * 2.0 - 1.0;
+    n = normalize(T * lean.x - B * lean.y + N * lean.z);
+    float metal = rest.b;
+    // Where the bumps get smaller than a pixel they turn into roughness, or wires would sparkle.
+    vec3 change = fwidth(n);
+    rough = sqrt(clamp(rest.g * rest.g + min(dot(change, change) * 0.25, 0.18), 0.002, 1.0));
+    deep = rest.r;
+  #else
+    vec3 base = toLinear(vTint.rgb) * own;
+  #endif
   #ifdef PRINT
     base *= toLinear(texture(tileColor, vUv).rgb);
   #endif
@@ -233,7 +258,7 @@ void main() {
 
   vec3 E;
   #ifdef THIN
-    E = volumeLight(vAt, n);
+    E = volumeLight(vAt, n) * deep;
     // Under and behind things less light arrives than the coarse volume says.
   #else
     vec3 t = normalize(cross(vec3(0.0, 1.0, 0.02), N)), u = cross(N, t);
@@ -273,7 +298,13 @@ void main() {
       spec = back * glaze * mix(0.55 * damp + 0.1, 1.0, water);
     }
   #endif
+  #ifdef BAKED
+    spec *= clamp(pow(facing + deep, exp2(-16.0 * rough - 1.0)) - 1.0 + deep, 0.0, 1.0);
+  #endif
   vec3 lit = E * base * (1.0 - metal) + spec;
+  #ifdef BAKED_GLOW
+    lit += toLinear(texture(bakedGlow, vUv).rgb) * glowMuch;
+  #endif
   if (inMirror) lit = throughHaze(lit, cameraPosition, vAt);
   color = vec4(lit, 1.0);
 }

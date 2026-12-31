@@ -7,6 +7,8 @@ import type { Art, Stage } from '../../art.ts';
 import { Finish } from './finish.ts';
 import { GLOW, PANE, SCREEN, SURFACE, VERTEX, WINDOW } from './glsl.ts';
 import { Mirror } from './mirror.ts';
+import { Person } from './people.ts';
+import { loadProp, type Baked } from './props.ts';
 
 const FILES = import.meta.glob<string>('./assets/*', { query: '?url', import: 'default', eager: true });
 const url = (name: string): string => {
@@ -39,6 +41,10 @@ interface Info {
   range: number;
   shapes: Shape[];
   props: Record<string, number[][]>;
+  /** Props that have a file in public/props. */
+  baked: string[];
+  /** Where somebody stands, and their yaw. */
+  people: Record<string, number[]>;
   stuff: Record<string, Stuff>;
   volumes: { low: number[]; high: number[]; size: [number, number, number] }[];
   lamps: Lamp[];
@@ -131,6 +137,45 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
     return m;
   };
 
+  const ownLook = (b: Baked): ShaderMaterial => {
+    for (const t of Object.values(b.maps)) if (t) t.anisotropy = Math.min(8, sharp);
+    return make(SURFACE, { BAKED: '', THIN: '', ...(b.maps.glow && { BAKED_GLOW: '' }) }, {
+      bakedColor: { value: b.maps.color }, bakedNormal: { value: b.maps.normal }, bakedRest: { value: b.maps.rest }, bakedGlow: { value: b.maps.glow }, glowMuch: { value: b.glow }, meters: { value: 1 }, own: { value: new Vector3(1, 1, 1) }, roughness: { value: new Vector2(1, 0) },
+    }, DoubleSide);
+  };
+  // Objects with pictures of their own come as files that any scene can use. From afar and in the mirror a lighter copy stands in.
+  const baked = new Map<string, Promise<Baked>>();
+  const NEAR = 16;
+  const placing = Object.entries(info.props).flatMap(([name, places]) => {
+    if (!info.baked.includes(name)) return [];
+    return ['', '-far'].map(async (end) => {
+      const file = name + end;
+      if (!baked.has(file)) baked.set(file, loadProp(`props/${file}`));
+      const b = await baked.get(file)!;
+      const m = ownLook(b);
+      const close = places.filter((p) => Math.hypot(p[12], p[13] - 2, p[14] + 3) < NEAR), away = places.filter((p) => !close.includes(p));
+      // Layer 1 is for the player's eye alone, 2 for the mirror alone.
+      for (const [some, layer] of (end ? [[close, 2], [away, 0]] : [[close, 1]]) as [number[][], number][]) {
+        if (!some.length) continue;
+        const mesh = new InstancedMesh(b.geometry, m, some.length);
+        some.forEach((place, i) => mesh.setMatrixAt(i, new Matrix4().fromArray(place)));
+        mesh.computeBoundingSphere();
+        mesh.matrixAutoUpdate = false;
+        mesh.layers.set(layer);
+        scene.add(mesh);
+      }
+    });
+  });
+  const people: Person[] = [];
+  const coming = Object.entries(info.people).map(async ([name, place], i) => {
+    const [near, far] = await Promise.all([loadProp(`people/${name}`), loadProp(`people/${name}-far`)]);
+    const p = new Person(near, far, ownLook, place, i);
+    p.update(0);
+    people.push(p);
+    scene.add(p.root);
+  });
+  await Promise.all([...placing, ...coming]);
+
   const bytes = new Uint8Array(bin);
   const read = (count: number, size: number, [start, length]: Range, mode: 'ATTRIBUTES' | 'TRIANGLES'): Uint8Array<ArrayBuffer> => {
     const out = new Uint8Array(count * size);
@@ -191,6 +236,8 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
     update: (seconds, eye) => {
       shared.time.value = seconds;
       camera = eye;
+      eye.layers.enable(1);
+      for (const p of people) p.update(seconds);
     },
     draw: (seconds) => {
       if (!camera) return;

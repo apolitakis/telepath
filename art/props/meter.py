@@ -18,3 +18,20 @@ def build(w):
         with w.push(move(x, -0.102, 0.075)):
             w.extrude('brushed', circle(0.008, 10), 0, 0.004)
             w.box('black', -0.006, -0.001, 0.004, 0.006, 0.001, 0.0045)
+
+
+EYES = [((0.32, 0.12, 0.62), (0, 0.0, 0.03), 50)]
+BEVEL = 0.0015
+
+
+def age(s):
+    import wear as a
+    from wear import step
+    from type import write
+    p = a.basics(s, 0.4)
+    s.high += 0.0003 * s.noise(0.004, 3) * p
+    s.stamp(a.label(420, 330, lambda d, w, h: (write(d, '電力量計', w / 2, 8, 52, '#1b1b1b', middle=True), write(d, '04827', w / 2, 120, 84, '#1b1b1b', middle=True, weight=800), write(d, 'No. 7-113  30A  100V', w / 2, 262, 32, '#1b1b1b', middle=True))), (0, 0.055, 0.05), (1, 0, 0), (0, 1, 0), 0.10, rough=0.5)
+    hole = a.chips(s, p, seed=191, much=0.8, size=0.008)
+    a.bleed(s, hole, 0.05)
+    a.grime(s, 1.0)
+    a.dust(s, 1.3)

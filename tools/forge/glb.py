@@ -1,0 +1,89 @@
+"""Writes binary glTF: one mesh, its pictures as WebP, and bones if it has any."""
+import io
+import json
+import struct
+import numpy as np
+
+F = np.float32
+
+
+def corners(v, nc, f, uv, extra=()):
+    """Triangles with a normal and a coordinate per corner become shared vertices."""
+    p = v[f].reshape(-1, 3)
+    n = np.round(nc.reshape(-1, 3) * 127).astype(np.int8)
+    key = np.concatenate([np.round(p, 5).astype(F).view(np.int32), n.astype(np.int32), np.round(uv.reshape(-1, 2) * 16384).astype(np.int32)], 1)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return (p[first].astype(F), n[first], uv.reshape(-1, 2)[first].astype(F), inv.reshape(-1, 3).astype(np.uint32)) + tuple(x[f].reshape(-1, *x.shape[1:])[first] for x in extra)
+
+
+def webp(image, quality):
+    b = io.BytesIO()
+    image.save(b, 'WEBP', quality=quality, method=5, exact=True)
+    return b.getvalue()
+
+
+def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, glow=4.0):
+    """meshes: [(p, n, uv, f) or (p, n, uv, f, joints, weights)]. bones: (names, parents, head positions)."""
+    quality = {'color': 86, 'normal': 90, 'orm': 82, 'glow': 86} | (quality or {})
+    blob, views, access = b'', [], []
+
+    def view(data, target=None):
+        nonlocal blob
+        blob += b'\0' * (-len(blob) % 4)
+        views.append({'buffer': 0, 'byteOffset': len(blob), 'byteLength': len(data)} | ({'target': target} if target else {}))
+        blob += data
+        return len(views) - 1
+
+    def acc(a, kind, ctype, target=None, norm=False, box=False, stride=None):
+        k = len(a)
+        data = a.tobytes()
+        i = view(data, target)
+        if stride:
+            views[i]['byteStride'] = stride
+        access.append({'bufferView': i, 'componentType': ctype, 'count': k, 'type': kind} | ({'normalized': True} if norm else {}) | ({'min': a.min(0).tolist(), 'max': a.max(0).tolist()} if box else {}))
+        return len(access) - 1
+    prims = []
+    for me in meshes:
+        p, n, uv, f = me[:4]
+        n4 = np.zeros((len(n), 4), np.int8)
+        n4[:, :3] = n
+        at = {'POSITION': acc(p.astype(F), 'VEC3', 5126, 34962, box=True), 'NORMAL': acc(n4, 'VEC3', 5120, 34962, norm=True, stride=4), 'TEXCOORD_0': acc(np.stack([uv[:, 0], 1 - uv[:, 1]], 1).astype(F), 'VEC2', 5126, 34962)}
+        if len(me) > 4:
+            at |= {'JOINTS_0': acc(me[4].astype(np.uint8), 'VEC4', 5121, 34962), 'WEIGHTS_0': acc(me[5].astype(np.uint8), 'VEC4', 5121, 34962, norm=True)}
+        idx = f.astype(np.uint16 if len(p) < 65536 else np.uint32).reshape(-1)
+        prims.append({'attributes': at, 'indices': acc(idx, 'SCALAR', 5123 if len(p) < 65536 else 5125, 34963), 'material': 0})
+    images, textures = [], []
+    for k in pictures:
+        images.append({'bufferView': view(webp(pictures[k], quality[k])), 'mimeType': 'image/webp', 'name': k})
+        textures.append({'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': len(images) - 1}}})
+    at = {k: {'index': i} for i, k in enumerate(pictures)}
+    mat = {'name': name, 'pbrMetallicRoughness': {'baseColorTexture': at['color'], 'metallicRoughnessTexture': at['orm']}, 'normalTexture': at['normal'], 'occlusionTexture': at['orm']}
+    if 'glow' in at:
+        mat |= {'emissiveTexture': at['glow'], 'emissiveFactor': [1, 1, 1], 'extensions': {'KHR_materials_emissive_strength': {'emissiveStrength': glow}}}
+    if sided:
+        mat['doubleSided'] = True
+    d = {'asset': {'version': '2.0', 'generator': 'telepath forge'}, 'extensionsUsed': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'extensionsRequired': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'scene': 0, 'materials': [mat], 'images': images, 'textures': textures, 'samplers': [{'magFilter': 9729, 'minFilter': 9987}], 'meshes': [{'name': name, 'primitives': prims}]}
+    if bones is None:
+        d['nodes'], d['scenes'] = [{'name': name, 'mesh': 0}], [{'nodes': [0]}]
+    else:
+        names, parents, heads = bones
+        nodes = []
+        for i, b in enumerate(names):
+            at0 = heads[i] - (heads[parents[i]] if parents[i] >= 0 else 0)
+            kids = [j for j, q in enumerate(parents) if q == i]
+            nodes.append({'name': b, 'translation': np.asarray(at0, float).tolist()} | ({'children': kids} if kids else {}))
+        inv = np.tile(np.eye(4, dtype=F), (len(names), 1, 1))
+        inv[:, 3, :3] = -np.asarray(heads)
+        k = len(names)
+        d['nodes'] = nodes + [{'name': name, 'mesh': 0, 'skin': 0}]
+        d['skins'] = [{'joints': list(range(k)), 'skeleton': parents.index(-1), 'inverseBindMatrices': acc(inv.reshape(k, 16), 'MAT4', 5126)}]
+        d['scenes'] = [{'nodes': [parents.index(-1), k]}]
+    if 'glow' in at:
+        d['extensionsUsed'].append('KHR_materials_emissive_strength')
+    blob += b'\0' * (-len(blob) % 4)
+    d |= {'buffers': [{'byteLength': len(blob)}], 'bufferViews': views, 'accessors': access}
+    j = json.dumps(d, separators=(',', ':')).encode()
+    j += b' ' * (-len(j) % 4)
+    with open(path, 'wb') as h:
+        h.write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(blob)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(blob), 0x004E4942) + blob)
+    return 28 + len(j) + len(blob)

@@ -11,7 +11,7 @@ export type { Mind } from './minds.ts';
 export type { Ears } from './space.ts';
 
 /** The song the game plays. Alex can hear the rivals on the listening page. */
-const SONG: SongName = 'long-noon';
+export const SONG: SongName = 'long-noon';
 
 /** What happened, as `src/sim/world.ts` tells it. A `what` that has no sound in SOUNDS stays silent. */
 export interface Heard {

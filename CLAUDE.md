@@ -46,6 +46,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `npm run shot -- plaza --strip 8` | Pictures of the places in `tools/scenes.ts`, into `out/shots` |
 | `npm run bake -- gray --rays 200` | Light for a look. Needed after moving a box or changing paint |
 | `npm run sounds` | Every sound and level of music as files, with loudness. See `docs/SOUND.md` |
+| `npm run listen` | The page where Alex compares the music, in `out/listen` |
 
 Address options: `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual`. The full list is `src/app/options.ts`.
 

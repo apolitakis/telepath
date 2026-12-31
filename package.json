@@ -16,7 +16,8 @@
     "smoke": "node tools/smoke.ts",
     "shot": "node tools/shot.ts",
     "bake": "node tools/bake.ts",
-    "sounds": "node tools/sounds.ts"
+    "sounds": "node tools/sounds.ts",
+    "listen": "node tools/listen.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

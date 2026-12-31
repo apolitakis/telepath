@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Telepath sound</title>
+<meta name="claude:search" content="Listening page for the music and sounds of the game Telepath. Plays three rival songs live at five levels of tension, drawn as painted stripes for each instrument that you can click to jump. Five feelings can be dragged around your head to hear where they are, attacks can be tried in different versions, and notes stay pinned to the bar you hear. A jukebox, sound board and feedback page in saffron and indigo.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<header>
+  <h1>Telepath sound</h1>
+  <nav id="songs" aria-label="Songs"></nav>
+  <button id="play" class="solid">Play</button>
+</header>
+<main>
+  <div id="top">
+    <p id="about"></p>
+    <div id="levels" role="group" aria-label="How much trouble you are in"></div>
+  </div>
+  <div id="score">
+    <ul id="names" aria-hidden="true"></ul>
+    <div id="paint">
+      <div id="parts"></div>
+      <canvas id="notes-drawn" aria-hidden="true"></canvas>
+      <div id="head"></div>
+    </div>
+  </div>
+</main>
+<section id="minds">
+  <div class="words">
+    <h2>Five minds around you</h2>
+    <p>Drag them. Headphones tell front from back.</p>
+    <div id="hearing" class="choice" role="group" aria-label="How you hear them"></div>
+    <p class="label">How loud</p>
+    <div id="loudness" class="choice" role="group" aria-label="How loud minds are"></div>
+  </div>
+  <canvas id="plaza" aria-label="A map with you in the middle and five feelings around you"></canvas>
+</section>
+<section id="spike">
+  <div>
+    <h2>Spike</h2>
+    <p class="label">Leaves your hand</p>
+    <div id="casts" class="choice" role="group" aria-label="How a cast sounds"></div>
+    <p class="label">Lands in a mind</p>
+    <div id="hits" class="choice" role="group" aria-label="How a hit sounds"></div>
+    <div class="keys"><button id="jab"><kbd>C</kbd>Cast it</button><button id="break"><kbd>V</kbd>Break their focus</button></div>
+  </div>
+  <div>
+    <h2>Everything else</h2>
+    <div id="board"></div>
+  </div>
+</section>
+<section id="notes">
+  <form id="write">
+    <label for="text"><h2>Your note</h2></label>
+    <div id="scope" class="choice" role="group" aria-label="What the note is about"></div>
+    <p id="moment"></p>
+    <textarea id="text" rows="3" placeholder="What should change, or stay?"></textarea>
+    <div class="keys">
+      <button id="save" type="submit"><kbd>Enter</kbd>Keep note</button>
+      <button id="send" type="button">Send notes to Claude</button>
+    </div>
+    <p id="status" role="status"></p>
+  </form>
+  <ol id="list"></ol>
+</section>
+<script type="module" src="/src/listen/main.ts"></script>
+</body>
+</html>

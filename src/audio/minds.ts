@@ -17,7 +17,7 @@ export interface Mind {
 /** More at once is a murmur, and nobody could point at one of them. */
 const MOST = 6;
 /** Meters at which a mind can no longer be heard, unless you Listen. */
-const REACH = 14;
+export const REACH = 14;
 
 interface Voice { feeling: Feeling; source: AudioBufferSourceNode; level: GainNode; dull: BiquadFilterNode; place: PannerNode }
 

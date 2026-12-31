@@ -1,0 +1,231 @@
+import { Color, Group, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
+import { FEELING, PLAIN_THOUGHT } from '../content/feelings.ts';
+import { PLAYER, sideOf, STRONG, type Feeling } from '../sim/mind.ts';
+import type { Person } from '../sim/people.ts';
+import type { World } from '../sim/world.ts';
+import { sculpt } from './clay.ts';
+import { YOU } from './figures.ts';
+import { COVERS, Ribbons, Shards } from './light-lines.ts';
+import type { Crowd } from './people.ts';
+
+const plain = new Color(PLAIN_THOUGHT);
+const colors = Object.fromEntries(Object.entries(FEELING).map(([k, f]) => [k, new Color(f.color)])) as Record<Feeling, Color>;
+export const feelingColor = (f: Feeling): Color => colors[f];
+
+let you: BufferGeometry | null = null;
+
+/** You, where somebody believes you are. The surer they are, the more solid it stands. */
+class Ghost {
+  readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
+  show = 0;
+
+  constructor() {
+    you ??= sculpt(YOU, 0.022);
+    this.mesh = new Mesh(you, new ShaderMaterial({
+      ...COVERS,
+      uniforms: { color: { value: new Color(PLAIN_THOUGHT) }, much: { value: 0 }, sure: { value: 1 }, time: { value: 0 } },
+      vertexShader: /* glsl */ `
+        uniform float time, sure;
+        varying vec3 vPlace, vNormal, vOwn;
+        void main() {
+          vec3 q = position;
+          // A vague idea can't hold still.
+          float loose = (1.0 - sure) * 0.05;
+          q.x += sin(q.y * 9.0 + time * 2.3) * loose;
+          q.z += cos(q.y * 7.0 - time * 1.9) * loose;
+          vec4 p = modelMatrix * vec4(q, 1.0);
+          vPlace = p.xyz;
+          vOwn = position;
+          vNormal = mat3(modelMatrix) * normal;
+          gl_Position = projectionMatrix * viewMatrix * p;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 color;
+        uniform float much, sure, time;
+        varying vec3 vPlace, vNormal, vOwn;
+        float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+        float grain(vec3 p) {
+          vec3 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          vec2 e = vec2(0.0, 1.0);
+          return mix(mix(mix(hash(i), hash(i + e.yxx), f.x), mix(hash(i + e.xyx), hash(i + e.yyx), f.x), f.y),
+                     mix(mix(hash(i + e.xxy), hash(i + e.yxy), f.x), mix(hash(i + e.xyy), hash(i + e.yyy), f.x), f.y), f.z);
+        }
+        void main() {
+          float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(cameraPosition - vPlace))), 1.7);
+          float smoke = grain(vOwn * vec3(11.0, 5.0, 11.0) - vec3(0.0, time * 0.7, 0.0)) * 0.65 + grain(vOwn * 27.0 - vec3(0.0, time * 1.6, 0.0)) * 0.35;
+          float solid = smoothstep(0.72 - sure * 0.75, 0.95 - sure * 0.65, smoke + rim * 0.25);
+          // It stands on its own dusk, fades at the feet, and has threads running up through it.
+          float feet = smoothstep(0.02, 0.45, vOwn.y);
+          float strand = pow(0.5 + 0.5 * sin(vOwn.y * 60.0 + smoke * 14.0 - time * 5.0), 6.0);
+          float a = much * solid * feet;
+          vec3 light = color * (rim * 2.6 + strand * 0.5 + 0.12);
+          gl_FragColor = vec4(light * a, a * (0.42 + rim * 0.4));
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 38;
+  }
+}
+
+const [a, b, c, d] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+
+/** What minds see, believe and feel, drawn as light in the world so that nobody needs a menu to read them. */
+export class Thoughts {
+  readonly group = new Group();
+  private readonly lines = new Ribbons();
+  private readonly shards = new Shards();
+  /** The same again through walls, for when you Listen. */
+  private readonly linesThrough = new Ribbons(true);
+  private readonly shardsThrough = new Shards(true);
+  private readonly ghosts = new Map<number, Ghost>();
+  private readonly seen = new Map<number, number>();
+
+  constructor() {
+    this.group.add(this.lines.mesh, this.shards.mesh, this.linesThrough.mesh, this.shardsThrough.mesh);
+  }
+
+  reset(): void {
+    for (const g of this.ghosts.values()) this.group.remove(g.mesh);
+    this.ghosts.clear();
+    this.seen.clear();
+  }
+
+  update(w: World, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, listening: number): void {
+    const all = [this.lines, this.linesThrough];
+    for (const l of all) l.begin(camera);
+    this.shards.begin();
+    this.shardsThrough.begin();
+    for (const p of w.people) {
+      const head = crowd.headOf(p);
+      this.attention(w, p, head, camera, dt, seconds, listening);
+      if (!p.down) this.aura(p, head, seconds, listening);
+    }
+    for (const l of all) l.end();
+    this.shards.end();
+    this.shardsThrough.end();
+  }
+
+  /** A line of light that reaches for you as somebody notices you, and a figure where they think you are. */
+  private attention(w: World, p: Person, head: Vector3, camera: PerspectiveCamera, dt: number, seconds: number, listening: number): void {
+    const { mind } = p;
+    const cares = sideOf(mind, PLAYER) === 'foe' && !p.down;
+    const sees = cares ? mind.sees.get(PLAYER) ?? 0 : 0;
+    const was = this.seen.get(p.id) ?? 0;
+    const now = was + (sees - was) * (1 - Math.exp(-dt * 14));
+    this.seen.set(p.id, now);
+    const color = mind.feels.much >= STRONG ? colors[mind.feels.what] : plain;
+    const from = a.copy(head);
+    if (now > 0.03) {
+      // It ends in front of your chest, not in your eyes.
+      const to = b.copy(camera.position).sub(from).normalize().multiplyScalar(-0.75).add(camera.position);
+      to.y -= 0.3;
+      const [fx, fy, fz, tx, ty, tz] = [from.x, from.y, from.z, to.x, to.y, to.z];
+      const far = from.distanceTo(to);
+      const loose = (1 - now) * 0.35 + 0.02;
+      const point = (t: number, out: Vector3): void => {
+        const k = t * now;
+        out.set(fx + (tx - fx) * k, fy + (ty - fy) * k, fz + (tz - fz) * k);
+        const w2 = Math.sin(k * Math.PI) * loose;
+        out.x += Math.sin(k * far * 1.1 - seconds * 4) * w2 * 0.5;
+        out.y += Math.cos(k * far * 0.9 - seconds * 3.1) * w2 * 0.6 + w2 * 0.3;
+      };
+      const taut = now > 0.97 ? 1 : 0;
+      this.lines.add(point, color, (t) => 0.013 + 0.012 * t + taut * 0.008, (t) => (0.5 + 0.9 * t) * (t > 0.96 && !taut ? 1.6 : 1), 0.7, taut ? 0.9 : 0, -seconds * 6);
+    }
+
+    const belief = cares ? mind.where.get(PLAYER) : undefined;
+    let ghost = this.ghosts.get(p.id);
+    const apart = belief ? Math.hypot(belief.x - w.player.x, belief.z - w.player.z) : 0;
+    const want = belief && sees < 1 && apart > 1.1 ? Math.min(1, 0.35 + belief.sure * 0.75) : 0;
+    if (!ghost) {
+      if (want === 0) return;
+      ghost = new Ghost();
+      this.ghosts.set(p.id, ghost);
+      this.group.add(ghost.mesh);
+    }
+    ghost.show += (want - ghost.show) * (1 - Math.exp(-dt * (want > ghost.show ? 9 : 5)));
+    ghost.mesh.visible = ghost.show > 0.02;
+    if (!ghost.mesh.visible) return;
+    const u = ghost.mesh.material.uniforms;
+    u.much.value = ghost.show;
+    u.time.value = seconds;
+    ghost.mesh.material.depthTest = listening < 0.4;
+    if (belief) {
+      u.sure.value = belief.sure;
+      ghost.mesh.position.set(belief.x, belief.y, belief.z);
+      ghost.mesh.rotation.y = Math.atan2(p.x - belief.x, p.z - belief.z) + Math.PI;
+      (u.color.value as Color).copy(color);
+      const [bx, by, bz] = [belief.x, belief.y + 1.35, belief.z];
+      const [fx, fy, fz] = [from.x, from.y, from.z];
+      const lift = Math.min(1.6, from.distanceTo(b.set(bx, by, bz)) * 0.14);
+      const lines = listening > 0.4 ? this.linesThrough : this.lines;
+      lines.add((t, out) => out.set(fx + (bx - fx) * t, fy + (by - fy) * t + Math.sin(t * Math.PI) * lift, fz + (bz - fz) * t), color, () => 0.012, (t) => ghost.show * (0.35 + 0.3 * Math.sin(t * Math.PI)), 0.6, 0.7, -seconds * 2.2);
+    }
+  }
+
+  /** What somebody feels, around the head. Strong feelings show by themselves, the rest when you Listen. */
+  private aura(p: Person, head: Vector3, seconds: number, listening: number): void {
+    const { what, much } = p.mind.feels;
+    const strong = Math.max(0, Math.min(1, (much - STRONG + 0.12) / 0.2));
+    const show = Math.max(strong * 0.85, listening * (0.35 + much * 0.65));
+    if (show < 0.02) return;
+    const shards = listening > 0.4 ? this.shardsThrough : this.shards;
+    const lines = listening > 0.4 ? this.linesThrough : this.lines;
+    const color = colors[what];
+    const size = 0.75 + much * 0.5;
+    const t = seconds + p.id * 1.7;
+    if (what === 'fear') {
+      // Needles that shiver, pointing every way like fur on end.
+      for (let i = 0; i < 26; i++) {
+        const y = 1 - (2 * (i + 0.5)) / 26;
+        const r = Math.sqrt(1 - y * y);
+        const jump = Math.floor(t * 11 + i * 0.37);
+        const shake = Math.sin(jump * 12.9898 + i * 78.2) * 0.14;
+        b.set(Math.cos(i * 2.4 + shake) * r, y + shake, Math.sin(i * 2.4 + shake) * r).normalize();
+        const long = (0.045 + 0.05 * Math.abs(Math.sin(jump * 3.7 + i * 5.1))) * size;
+        c.copy(head).addScaledVector(b, 0.2 * size + long);
+        shards.add(c, b, long, 0.0045, color, show * 1.5);
+      }
+    } else if (what === 'anger') {
+      // Splinters that burst out, again and again.
+      for (let i = 0; i < 24; i++) {
+        const beat = (t * 1.5 + (i % 3) / 3) % 1;
+        const y = 0.75 - (1.35 * (i + 0.5)) / 24;
+        const r = Math.sqrt(1 - y * y);
+        const turn = i * 2.4 + Math.floor(t * 1.5 + (i % 3) / 3) * 1.1;
+        b.set(Math.cos(turn) * r, y, Math.sin(turn) * r).normalize();
+        c.copy(head).addScaledVector(b, 0.16 + 0.3 * Math.sqrt(beat) * size);
+        shards.add(c, b, 0.055 * size * (1 - beat * 0.6), 0.014 * (1 - beat), color, show * 1.9 * (1 - beat));
+      }
+    } else if (what === 'calm') {
+      // Rings that widen like water.
+      for (let i = 0; i < 3; i++) {
+        const k = (t * 0.22 + i / 3) % 1;
+        const r = 0.15 + k * 0.34 * size;
+        const [hx, hy, hz] = [head.x, head.y + 0.16 - k * 0.1, head.z];
+        lines.add((s, out) => out.set(hx + Math.cos(s * Math.PI * 2) * r, hy + Math.sin(s * Math.PI * 6 + t) * 0.008, hz + Math.sin(s * Math.PI * 2) * r), color, () => 0.011 * (1 - k * 0.5), () => show * 1.5 * Math.sin(k * Math.PI), 0.8);
+      }
+    } else if (what === 'grief') {
+      // Drops that fall and never land.
+      for (let i = 0; i < 22; i++) {
+        const k = (t * 0.42 + i * 0.618) % 1;
+        const r = 0.13 + 0.15 * ((i * 0.377) % 1) * size;
+        c.set(head.x + Math.cos(i * 2.4) * r, head.y + 0.2 - k * k * 0.95, head.z + Math.sin(i * 2.4) * r);
+        shards.add(c, d.set(0, 1, 0), 0.03 + k * 0.075, 0.0075 * (1 - k * 0.5), color, show * 1.9 * Math.sin(k * Math.PI));
+      }
+    } else {
+      // Threads that lean toward what is missed.
+      const want = p.mind.wants;
+      if ('x' in want) d.set(want.x - p.x, 0.15, want.z - p.z).normalize();
+      else d.set(0, 0.1, 1);
+      for (let i = 0; i < 6; i++) {
+        const turn = i * 1.047 + t * 0.15;
+        const [hx, hy, hz] = [head.x + Math.cos(turn) * 0.13, head.y + 0.05 + Math.sin(turn * 2) * 0.09, head.z + Math.sin(turn) * 0.13];
+        const long = (0.5 + 0.25 * Math.sin(t * 0.9 + i * 2)) * size;
+        const [dx, dy, dz] = [d.x * long, d.y * long, d.z * long];
+        lines.add((s, out) => out.set(hx + dx * s - dz * Math.sin(s * 5 - t * 2 + i) * 0.09 * s, hy + dy * s + Math.sin(s * 4 - t * 1.6 + i * 2) * 0.07 * s, hz + dz * s + dx * Math.sin(s * 5 - t * 2 + i) * 0.09 * s), color, (s) => 0.011 * (1 - s * 0.7), (s) => show * 1.5 * (1 - s), 0.8);
+      }
+    }
+  }
+}

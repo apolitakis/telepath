@@ -1,0 +1,116 @@
+import type { Paint } from './body.ts';
+import type { Lump } from './clay.ts';
+
+type Triple = readonly [number, number, number];
+
+/** Where the joints of a standing figure are. It faces -z, and its right is +x. */
+export const JOINTS = {
+  hips: [0, 0.95, 0], spine: [0, 1.08, 0.01], chest: [0, 1.27, 0.015], head: [0, 1.5, 0],
+  shoulder: [0.185, 1.415, 0.01], elbow: [0.265, 1.16, 0.035], wrist: [0.3, 0.92, -0.01],
+  hip: [0.092, 0.92, 0], knee: [0.105, 0.5, -0.012], ankle: [0.11, 0.09, 0.02],
+} as const satisfies Record<string, Triple>;
+
+export const B = { hips: 0, spine: 1, chest: 2, head: 3, armL: 4, foreL: 5, armR: 6, foreR: 7, thighL: 8, shinL: 9, footL: 10, thighR: 11, shinR: 12, footR: 13, tail: 14, tailL: 15, tailR: 16 } as const;
+
+/** What one kind of person looks like: a silhouette first, paint second. */
+export interface Figure {
+  paints: readonly Paint[];
+  lumps: readonly Lump[];
+  /** Taller or smaller than most. */
+  size: number;
+  gun: boolean;
+}
+
+const COAT = 0;
+const TRIM = 1;
+const HIDE = 2;
+const HELM = 3;
+const VISOR = 4;
+const MARK = 5;
+
+const flip = (l: Lump, bone: number): Lump => ({ ...l, a: [-l.a[0], l.a[1], l.a[2]], b: l.b && [-l.b[0], l.b[1], l.b[2]], bone });
+
+/** A lump on the right side and its twin on the left. */
+function pair(l: Lump, left: number): Lump[] {
+  return [l, flip(l, left)];
+}
+
+/** What everybody has under the coat: legs, boots, arms, gloves. */
+function limbs(sleeve: number, wide = 1): Lump[] {
+  const { shoulder, elbow, wrist, hip, knee, ankle } = JOINTS;
+  return [
+    ...pair({ a: hip, b: knee, r: 0.082, rb: 0.06, bone: B.thighR, paint: HIDE, melt: 0.03 }, B.thighL),
+    ...pair({ a: knee, b: ankle, r: 0.062, rb: 0.05, bone: B.shinR, paint: HIDE, melt: 0.02 }, B.shinL),
+    ...pair({ a: [knee[0], 0.36, 0.004], b: [ankle[0], 0.12, 0.02], r: 0.07, rb: 0.062, bone: B.shinR, paint: TRIM, melt: 0.008 }, B.shinL),
+    ...pair({ a: [ankle[0], 0.05, 0.05], b: [ankle[0] + 0.012, 0.04, -0.13], r: 0.05, rb: 0.042, flat: [1, 0.95, 1], bone: B.footR, paint: HIDE, melt: 0.012 }, B.footL),
+    ...pair({ a: shoulder, b: elbow, r: 0.07 * wide, rb: 0.058 * wide, bone: B.armR, paint: sleeve, melt: 0.03 }, B.armL),
+    ...pair({ a: elbow, b: [wrist[0] - 0.006, wrist[1] + 0.05, wrist[2] - 0.003], r: 0.058 * wide, rb: 0.062 * wide, bone: B.foreR, paint: sleeve, melt: 0.02 }, B.foreL),
+    ...pair({ a: [wrist[0] - 0.004, wrist[1] + 0.055, wrist[2] - 0.004], r: 0.066 * wide, flat: [1, 0.45, 1], bone: B.foreR, paint: TRIM, melt: 0.005 }, B.foreL),
+    // A mitten with a thumb is all a hand needs at this distance.
+    ...pair({ a: wrist, b: [wrist[0] + 0.004, wrist[1] - 0.09, wrist[2] - 0.02], r: 0.034, rb: 0.028, flat: [0.72, 1, 1], bone: B.foreR, paint: HIDE, melt: 0.012 }, B.foreL),
+    ...pair({ a: [wrist[0] - 0.012, wrist[1] - 0.02, wrist[2] - 0.03], b: [wrist[0] - 0.02, wrist[1] - 0.06, wrist[2] - 0.055], r: 0.013, rb: 0.011, bone: B.foreR, paint: HIDE, melt: 0.01 }, B.foreL),
+  ];
+}
+
+/** A long coat that hangs from the shoulders and swings from the waist. */
+function coat(hem: number, flare: number, paint = COAT, edge = TRIM): Lump[] {
+  return [
+    { a: [0, 0.98, 0.005], b: [0, 1.2, 0.01], r: 0.125, rb: 0.15, flat: [1.12, 1, 0.82], bone: B.spine, paint, melt: 0.05 },
+    { a: [0, 1.22, 0.012], b: [0, 1.38, 0.015], r: 0.165, rb: 0.14, flat: [1.16, 1, 0.8], bone: B.chest, paint, melt: 0.05 },
+    { a: [0, 0.94, 0.04], b: [0, hem, 0.1 + flare * 0.5], r: 0.115, rb: 0.12 + flare * 0.4, flat: [1.1, 1, 0.75], bone: B.tail, paint, melt: 0.035 },
+    ...pair({ a: [0.09, 0.95, 0.01], b: [0.15 + flare, hem + 0.02, 0.03], r: 0.095, rb: 0.085 + flare * 0.3, flat: [0.8, 1, 1.1], bone: B.tailR, paint, melt: 0.035 }, B.tailL),
+    ...pair({ a: [0.075, 0.94, -0.05], b: [0.12 + flare * 0.7, hem + 0.05, -0.09], r: 0.07, rb: 0.06, bone: B.thighR, paint, melt: 0.03 }, B.thighL),
+    // Its hem in another paint.
+    { a: [0, hem - 0.09, 0.105 + flare * 0.5], r: 0.13 + flare * 0.42, flat: [1.08, 0.24, 0.78], bone: B.tail, paint: edge, melt: 0.012 },
+    { a: [0, 1.0, 0.003], r: 0.136, flat: [1.13, 0.2, 0.86], bone: B.spine, paint: edge, melt: 0.006 },
+  ];
+}
+
+const guard: Lump[] = [
+  ...limbs(COAT, 1.12),
+  ...coat(0.56, 0.05),
+  // Wide shoulder plates, a high collar, and a sash from one to the other.
+  ...pair({ a: [0.2, 1.45, 0.01], b: [0.285, 1.4, 0.015], r: 0.082, rb: 0.07, flat: [1, 0.72, 1.12], bone: B.armR, paint: HELM, melt: 0.01 }, B.armL),
+  { a: [0, 1.42, 0.03], b: [0, 1.515, 0.035], r: 0.1, rb: 0.115, flat: [1.05, 1, 1], bone: B.chest, paint: TRIM, melt: 0.008 },
+  { a: [0, 1.56, 0.02], r: 0.094, flat: [1.08, 0.8, 1], bone: B.chest, paint: TRIM, melt: 0.004, cut: true },
+  { a: [-0.125, 1.35, -0.098], b: [0.02, 1.19, -0.122], r: 0.03, flat: [1, 1, 0.55], bone: B.chest, paint: MARK, melt: 0.004 },
+  { a: [0.02, 1.19, -0.122], b: [0.1, 1.05, -0.098], r: 0.03, flat: [1, 1, 0.55], bone: B.spine, paint: MARK, melt: 0.004 },
+  // A smooth helmet with a fin, and one wide slit to look through.
+  { a: [0, 1.625, 0.008], b: [0, 1.675, 0.012], r: 0.108, rb: 0.106, flat: [0.92, 1.02, 1.1], bone: B.head, paint: HELM, melt: 0.012 },
+  { a: [0, 1.56, -0.045], r: 0.062, flat: [0.9, 0.85, 1], bone: B.head, paint: HELM, melt: 0.03 },
+  { a: [0, 1.7, 0.125], b: [0, 1.8, -0.035], r: 0.036, rb: 0.018, flat: [0.42, 1.5, 1], bone: B.head, paint: MARK, melt: 0.006 },
+  { a: [0, 1.62, 0.12], b: [0, 1.76, 0.13], r: 0.02, rb: 0.03, flat: [0.55, 1, 1], bone: B.head, paint: MARK, melt: 0.01 },
+  { a: [-0.075, 1.648, -0.07], b: [0.075, 1.648, -0.07], r: 0.034, flat: [1, 0.72, 1.15], bone: B.head, paint: VISOR, melt: 0.003 },
+];
+
+export const FIGURES: Record<string, Figure> = {
+  guard: {
+    lumps: guard, size: 1.04, gun: true,
+    paints: [
+      { color: 0x2747c9, shine: 0.08, stuff: 1 }, { color: 0xf3e6c8, shine: 0.1, stuff: 1 }, { color: 0x5b2a4c, shine: 0.3 },
+      { color: 0xf6efe0, shine: 0.75 }, { color: 0xffb545, shine: 1, stuff: 3 }, { color: 0xff5a36, shine: 0.35 },
+    ],
+  },
+};
+
+/** A stubby gun, pointing along -z with its grip at 0. */
+export const GUN: { lumps: readonly Lump[]; paints: readonly Paint[] } = {
+  lumps: [
+    { a: [0, 0.045, -0.1], r: 0.012, block: [0.012, 0.03, 0.15], bone: 0, paint: 0, melt: 0.004 },
+    { a: [0, 0.05, -0.27], b: [0, 0.05, -0.39], r: 0.019, rb: 0.022, bone: 0, paint: 1, melt: 0.004 },
+    { a: [0, 0.05, -0.36], b: [0, 0.05, -0.42], r: 0.011, bone: 0, paint: 1, melt: 0.002, cut: true },
+    { a: [0, 0.02, 0.005], b: [0, -0.06, 0.03], r: 0.018, rb: 0.016, bone: 0, paint: 1, melt: 0.006 },
+    { a: [0, 0.03, 0.1], b: [0, 0.01, 0.2], r: 0.018, rb: 0.026, bone: 0, paint: 0, melt: 0.01 },
+    { a: [0, -0.0, -0.13], b: [0, -0.08, -0.11], r: 0.016, bone: 0, paint: 2, melt: 0.004 },
+    { a: [0, 0.095, -0.12], b: [0, 0.095, -0.02], r: 0.009, bone: 0, paint: 2, melt: 0.004 },
+  ],
+  paints: [{ color: 0xf3e6c8, shine: 0.6 }, { color: 0x3b3550, shine: 0.7, stuff: 3 }, { color: 0xff5a36, shine: 0.5 }],
+};
+
+/** You, as others picture you: a loose coat, bare head, and hands held out. Nobody remembers a face. */
+export const YOU: readonly Lump[] = [
+  ...limbs(0, 1.05).map((l) => ({ ...l, paint: 0 })),
+  ...coat(0.42, 0.02, 0, 0),
+  { a: [0, 1.62, 0], b: [0, 1.68, 0.01], r: 0.088, rb: 0.092, flat: [0.9, 1.05, 1.05], bone: B.head, paint: 0, melt: 0.03 },
+  { a: [0, 1.4, 0.01], b: [0, 1.56, 0], r: 0.055, bone: B.head, paint: 0, melt: 0.03 },
+];

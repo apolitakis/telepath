@@ -1,6 +1,8 @@
 /** What the address bar can ask for. The table in CLAUDE.md lists them. */
 export interface Options {
   look: string;
+  /** Which situation waits in the plaza. */
+  situation: string;
   /** Start here instead: x, y, z, then yaw and pitch in degrees. */
   at: number[] | null;
   /** Time only moves through window.telepath.step(). Used by the screenshot tool. */
@@ -23,6 +25,7 @@ export function readOptions(query: string): Options {
   const flag = (name: string): boolean => (take(name) ?? '0') !== '0';
   const options: Options = {
     look: take('look') ?? 'gray',
+    situation: take('situation') ?? '',
     at: take('at')?.split(',').map(Number) ?? null,
     manual: flag('manual'),
     play: flag('play'),

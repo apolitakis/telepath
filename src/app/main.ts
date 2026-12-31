@@ -1,9 +1,11 @@
 import '../ui/theme.css';
-import { BLOCK, DOORS, START } from '../content/index.ts';
+import { BLOCK, DOORS, KINDS, SITUATIONS, START } from '../content/index.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { STILL } from '../sim/input.ts';
+import type { Cast } from '../sim/people.ts';
 import { DT, eyeHeight } from '../sim/player.ts';
 import { createWorld, doorAhead, step, type World } from '../sim/world.ts';
+import { POSES, type Pose } from '../render/hands.ts';
 import { View, type Eyes } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
 import { Pages } from '../ui/pages.ts';
@@ -19,9 +21,10 @@ const options = readOptions(location.search);
 const settings = loadSettings(options.set);
 const radians = Math.PI / 180;
 
-function fresh(): World {
+function fresh(old?: World): World {
   const start = options.at ? { x: options.at[0], y: options.at[1], z: options.at[2], yaw: (options.at[3] ?? 0) * radians } : START;
-  return createWorld({ boxes: BLOCK, doors: DOORS, start }, options.seed);
+  const situation = SITUATIONS.find((s) => s.id === options.situation) ?? SITUATIONS[0];
+  return createWorld({ boxes: BLOCK, doors: DOORS, start, sea: { x: 1.5, y: 0, z: 21.8, yaw: Math.PI } }, options.seed, options.at ? { ...situation, start } : situation, KINDS, old);
 }
 
 let world = fresh();
@@ -182,7 +185,7 @@ function tool(what: Tool): void {
     frozen = !frozen;
     say(frozen ? 'Time stands still' : 'Time runs');
   } else if (what === 'reset') {
-    world = fresh();
+    world = fresh(world);
     controls.yaw = world.player.yaw;
     controls.pitch = 0;
     placeEyes();
@@ -245,7 +248,7 @@ function show(part: number): void {
   let at = look(part);
   // Behind the title the view drifts over the plaza.
   if (pages.open === 'title') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0 };
-  view.draw(world, at, seconds);
+  view.draw(world, at, seconds, part);
   dot.hidden = pages.open !== null;
   const door = pages.open ? null : doorAhead(world);
   offer.hidden = !door;
@@ -261,6 +264,9 @@ export interface Handle {
   view: View;
   controls: Controls;
   pages: Pages;
+  poses: Record<string, Pose>;
+  /** A world with only these people in it, for looking at. */
+  stage(people: Cast[]): World;
   stats(): { tick: number; calls: number; triangles: number };
 }
 declare global {
@@ -282,6 +288,8 @@ window.telepath = {
   view,
   controls,
   pages,
+  poses: POSES,
+  stage: (people) => createWorld(world.place, 'stage', { id: 'stage', name: '', people }, KINDS, world),
   step(n, input = {}) {
     if (input.yaw !== undefined) controls.yaw = input.yaw;
     if (input.pitch !== undefined) controls.pitch = input.pitch;

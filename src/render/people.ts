@@ -1,0 +1,392 @@
+import { Bone, Color, Group, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
+import { FEELING } from '../content/feelings.ts';
+import { ruling, type Feeling } from '../sim/mind.ts';
+import { headOf, type Person } from '../sim/people.ts';
+import type { World } from '../sim/world.ts';
+import { flat } from './block.ts';
+import { bodyMaterial } from './body.ts';
+import { sculpt } from './clay.ts';
+import { B, FIGURES, GUN, JOINTS } from './figures.ts';
+
+type Triple = readonly [number, number, number];
+const v = (t: Triple, side = 1): Vector3 => new Vector3(t[0] * side, t[1], t[2]);
+const shapes = new Map<string, BufferGeometry>();
+let gunShape: BufferGeometry | null = null;
+
+const UP = new Vector3(0, 1, 0);
+const tmp = [0, 1, 2, 3, 4, 5].map(() => new Vector3());
+const [q1, q2, q3] = [new Quaternion(), new Quaternion(), new Quaternion()];
+
+/** Eases a number toward another, the same way at any frame rate. */
+const ease = (from: number, to: number, rate: number, dt: number): number => from + (to - from) * (1 - Math.exp(-rate * dt));
+
+/** How somebody holds themselves. Everything they feel and want ends up in here, so that one look tells. */
+interface Stance {
+  /** Hands, in the figure's own space, right then left. */
+  handR: Triple;
+  handL: Triple;
+  /** Bends forward, and how far the head hangs or lifts. */
+  lean: number;
+  nod: number;
+  /** Shoulders up to the ears. */
+  hunch: number;
+  sink: number;
+  /** Where the gun points: down and sideways from ahead. */
+  gunDown: number;
+  gunSide: number;
+}
+const STAND: Stance = { handR: [0.2, 1.0, -0.2], handL: [-0.05, 0.98, -0.3], lean: 0.02, nod: 0, hunch: 0, sink: 0, gunDown: 0.7, gunSide: 0.75 };
+const STANCES = {
+  stand: STAND,
+  walk: { ...STAND, lean: 0.06 },
+  ready: { ...STAND, handR: [0.18, 1.2, -0.22], handL: [-0.02, 1.2, -0.44], lean: 0.1, nod: 0.03, sink: 0.04, gunDown: 0.32, gunSide: 0.12 },
+  aim: { ...STAND, handR: [0.12, 1.44, -0.26], handL: [-0.01, 1.44, -0.5], lean: 0.08, nod: 0.06, hunch: 0.35, sink: 0.05, gunDown: 0, gunSide: 0 },
+  fear: { ...STAND, handR: [0.14, 1.42, -0.27], handL: [-0.14, 1.46, -0.27], lean: 0.24, nod: -0.12, hunch: 1, sink: 0.07, gunDown: 1.2, gunSide: 0.2 },
+  cower: { ...STAND, handR: [0.12, 1.66, -0.08], handL: [-0.12, 1.66, -0.08], lean: 0.5, nod: 0.45, hunch: 1, sink: 0.1, gunDown: 1.4, gunSide: 0 },
+  anger: { ...STAND, handR: [0.19, 1.3, -0.24], handL: [-0.03, 1.28, -0.46], lean: 0.26, nod: -0.1, hunch: 0.7, sink: 0.04, gunDown: 0.05, gunSide: 0 },
+  calm: { ...STAND, handR: [0.27, 0.86, -0.05], handL: [-0.29, 0.86, 0.02], lean: -0.05, nod: 0.02, hunch: -0.3, gunDown: 1.45, gunSide: 0 },
+  grief: { ...STAND, handR: [0.22, 0.76, -0.16], handL: [-0.1, 1.5, -0.14], lean: 0.34, nod: 0.62, hunch: 0.2, sink: 0.05, gunDown: 1.45, gunSide: 0 },
+  longing: { ...STAND, handR: [0.26, 0.88, -0.06], handL: [-0.12, 1.24, -0.4], lean: 0.05, nod: -0.14, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
+  daze: { ...STAND, handR: [0.13, 1.66, -0.1], handL: [-0.13, 1.68, -0.1], lean: 0.12, nod: 0.25, hunch: 0.6, sink: 0.08, gunDown: 1.2, gunSide: 0.6 },
+  crack: { ...STAND, handR: [0.3, 1.0, -0.22], handL: [-0.3, 1.06, -0.18], lean: 0.42, nod: 0.5, hunch: 0, sink: 0.36, gunDown: 1.3, gunSide: 0.6 },
+} as const satisfies Record<string, Stance>;
+
+/** One body: bones that answer to a Person of the rules. */
+class Body {
+  readonly group = new Group();
+  readonly shade = new Group();
+  readonly material: ShaderMaterial;
+  private readonly bones: Bone[];
+  private readonly gun: Mesh | null = null;
+  private readonly gunShade: Mesh | null = null;
+  /** Where the body was at the last two ticks, to draw between. */
+  private from = { x: 0, y: 0, z: 0, yaw: 0, look: 0 };
+  private to = { x: 0, y: 0, z: 0, yaw: 0, look: 0 };
+  private tick = -1;
+  private readonly now: Record<string, number> = {};
+  private readonly handR = v(STAND.handR);
+  private readonly handL = v(STAND.handL);
+  /** Springs that whip the head and chest: forward and sideways. */
+  private readonly whip = { hx: 0, hz: 0, vhx: 0, vhz: 0, cx: 0, cz: 0, vcx: 0, vcz: 0 };
+  private knocked = -999;
+  private kick = 0;
+  private shots = 0;
+  private fell = 0;
+  private fallX = 0;
+  private fallZ = 1;
+  private readonly tails = [0, 0];
+  private struck = 0;
+  /** Where the head is in the world this frame. */
+  readonly head = new Vector3();
+  /** The end of the gun. */
+  readonly muzzle = new Vector3();
+
+  constructor(p: Person) {
+    const figure = FIGURES[p.kind.id];
+    let shape = shapes.get(p.kind.id);
+    if (!shape) shapes.set(p.kind.id, shape = sculpt(figure.lumps, 0.0125));
+    const at = JOINTS;
+    const bone = (parent: Bone | null, place: Vector3, origin?: Vector3): Bone => {
+      const b = new Bone();
+      b.position.copy(place).sub(origin ?? tmp[0].set(0, 0, 0));
+      parent?.add(b);
+      return b;
+    };
+    const hips = bone(null, v(at.hips));
+    const spine = bone(hips, v(at.spine), v(at.hips));
+    const chest = bone(spine, v(at.chest), v(at.spine));
+    const head = bone(chest, v(at.head), v(at.chest));
+    this.bones = [hips, spine, chest, head];
+    for (const s of [-1, 1]) {
+      const upper = bone(chest, v(at.shoulder, s), v(at.chest));
+      this.bones.push(upper, bone(upper, v(at.elbow, s), v(at.shoulder, s)));
+    }
+    for (const s of [-1, 1]) {
+      const thigh = bone(hips, v(at.hip, s), v(at.hips));
+      const shin = bone(thigh, v(at.knee, s), v(at.hip, s));
+      this.bones.push(thigh, shin, bone(shin, v(at.ankle, s), v(at.knee, s)));
+    }
+    for (const x of [0, -0.1, 0.1]) this.bones.push(bone(hips, new Vector3(x, 0.94, 0.02), v(at.hips)));
+    hips.updateMatrixWorld(true);
+    const skeleton = new Skeleton(this.bones);
+    this.material = bodyMaterial(figure.paints);
+    for (const [material, group] of [[this.material, this.group], [flat, this.shade]] as const) {
+      const mesh = new SkinnedMesh(shape, material);
+      // Bones live in the figure's own space, and the group puts the whole figure into the world.
+      mesh.bindMode = 'detached';
+      mesh.bind(skeleton, new Matrix4());
+      mesh.frustumCulled = false;
+      group.add(mesh);
+      group.scale.setScalar(figure.size);
+    }
+    if (figure.gun) {
+      gunShape ??= sculpt(GUN.lumps, 0.0075);
+      this.gun = new Mesh(gunShape, gunPaint());
+      this.gunShade = new Mesh(gunShape, flat);
+      this.gun.frustumCulled = this.gunShade.frustumCulled = false;
+      this.group.add(this.gun);
+      this.shade.add(this.gunShade);
+    }
+    this.reach(p);
+    this.from = this.to;
+  }
+
+  private reach(p: Person): void {
+    this.from = this.to;
+    this.to = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, look: p.look };
+  }
+
+  private stance(p: Person): Stance {
+    if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
+    const rules = ruling(p.mind);
+    if (p.gun.phase === 'aim' || p.gun.phase === 'fire') return STANCES.aim;
+    if (rules === 'fear') return p.low > 0.5 ? STANCES.cower : STANCES.fear;
+    if (rules === 'grief') return STANCES.grief;
+    if (rules === 'longing') return STANCES.longing;
+    if (rules === 'calm') return STANCES.calm;
+    if (rules === 'anger') return STANCES.anger;
+    if (p.mind.wants.do === 'fight' || p.mind.wants.do === 'search' || p.mind.wants.do === 'look') return STANCES.ready;
+    return Math.hypot(p.vx, p.vz) > 0.5 ? STANCES.walk : STANCES.stand;
+  }
+
+  update(p: Person, tick: number, part: number, dt: number, seconds: number): void {
+    if (this.tick !== tick) {
+      this.reach(p);
+      if (tick - this.tick > 4 || Math.hypot(this.to.x - this.from.x, this.to.z - this.from.z) > 1) this.from = this.to;
+      this.tick = tick;
+    }
+    const { from, to, whip } = this;
+    const mix = (a: number, b: number): number => a + (b - a) * part;
+    const turn = to.yaw - from.yaw - Math.PI * 2 * Math.round((to.yaw - from.yaw) / (Math.PI * 2));
+    const yaw = from.yaw + turn * part;
+    this.group.position.set(mix(from.x, to.x), mix(from.y, to.y), mix(from.z, to.z));
+    this.group.rotation.set(0, yaw, 0);
+    const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+    /** A direction in the world, as right and back in the figure's own space. */
+    const own = (x: number, z: number): [number, number] => [x * c - z * s, x * s + z * c];
+
+    if (p.knock.tick !== this.knocked && p.knock.tick > 0) {
+      this.knocked = p.knock.tick;
+      const [x, z] = own(p.knock.x, p.knock.z);
+      const how = p.knock.how > 40 ? 1.7 : 1;
+      whip.vhx += z * 21 * how;
+      whip.vhz -= x * 21 * how;
+      whip.vcx += z * 7 * how;
+      whip.vcz -= x * 7 * how;
+      this.struck = how;
+      if (p.down) [this.fallX, this.fallZ] = [x, z];
+    }
+    for (let left = dt; left > 0; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      whip.vhx += (-whip.hx * 210 - whip.vhx * 13) * h;
+      whip.vhz += (-whip.hz * 210 - whip.vhz * 13) * h;
+      whip.vcx += (-whip.cx * 120 - whip.vcx * 12) * h;
+      whip.vcz += (-whip.cz * 120 - whip.vcz * 12) * h;
+      whip.hx += whip.vhx * h;
+      whip.hz += whip.vhz * h;
+      whip.cx += whip.vcx * h;
+      whip.cz += whip.vcz * h;
+    }
+    this.struck = ease(this.struck, 0, 9, dt);
+
+    const stance = this.stance(p);
+    const n = this.now;
+    const go = (name: string, want: number, rate = 10): number => (n[name] = n[name] === undefined ? want : ease(n[name], want, rate, dt));
+    const quick = p.gun.phase === 'aim' ? 16 : p.daze > 0 ? 26 : 9;
+    const [vx, vz] = own(p.vx, p.vz);
+    const speed = go('speed', p.down ? 0 : Math.hypot(vx, vz), 9);
+    const wayX = go('wayX', speed > 0.2 ? vx / Math.max(speed, 0.3) : 0, 8);
+    const wayZ = go('wayZ', speed > 0.2 ? vz / Math.max(speed, 0.3) : -0, 8);
+    const pace = Math.min(1, speed / 1.2);
+    // A shot throws the gun up a little.
+    const fired = p.gun.phase === 'fire' ? p.gun.left : 3;
+    if (p.gun.phase === 'fire' && fired !== this.shots) this.kick = 1;
+    this.shots = fired;
+    this.kick = ease(this.kick, 0, 14, dt);
+
+    this.fell = p.down ? Math.min(1, this.fell + dt / 0.72) : 0;
+    const knees = Math.min(1, this.fell / 0.4);
+    const over = Math.max(0, (this.fell - 0.22) / 0.78);
+    const lie = over * over * (3 - 2 * over);
+
+    // --- Hips and spine ---
+    const low = go('low', p.low, 12);
+    const phase = (p.strode / 1.6) * Math.PI;
+    const bounce = Math.abs(Math.sin(phase)) * 0.035 * pace;
+    const sink = go('sink', stance.sink, quick);
+    const breath = Math.sin(seconds * (p.mind.feels.what === 'fear' ? 5.5 : 1.8) + p.id) * (p.down ? 0 : 1);
+    const hipY = 0.95 - low * 0.36 - sink * 0.9 - 0.03 * pace + bounce - knees * 0.3 * (1 - lie) - lie * 0.0;
+    const [hips, spine, chest, head] = this.bones;
+    hips.position.set(0, hipY, low * 0.08 + sink * 0.15);
+    const lean = go('lean', stance.lean + speed * 0.035 + low * 0.35, quick);
+    const swing = Math.sin(phase) * pace;
+    hips.rotation.set(-lean * 0.35, swing * 0.14, Math.cos(phase) * 0.03 * pace);
+    spine.rotation.set(-lean * 0.35 + whip.cx * 0.5, -swing * 0.12, whip.cz * 0.5);
+    chest.rotation.set(-lean * 0.3 + breath * 0.012 + whip.cx * 0.6 + (stance === STANCES.aim ? this.kick * 0.05 : 0), -swing * 0.16 + (stance === STANCES.aim ? -0.12 : 0), whip.cz * 0.6);
+    const look = mix(from.look, to.look);
+    head.rotation.set(lean * 0.75 - go('nod', stance.nod, quick) + p.pitch * 0.8 + whip.hx, look + (stance === STANCES.aim ? 0.12 : 0), whip.hz);
+    head.position.set(0, JOINTS.head[1] - JOINTS.chest[1] - go('hunch', stance.hunch, quick) * 0.028, JOINTS.head[2] - JOINTS.chest[2]);
+
+    // Falling: the knees go, and then everything tips over the way it was pushed.
+    if (this.fell > 0) {
+      const l = Math.hypot(this.fallX, this.fallZ) || 1;
+      q1.setFromAxisAngle(tmp[0].set(this.fallZ / l, 0, -this.fallX / l), lie * 1.5);
+      hips.position.y = hipY * (1 - lie) + 0.17 * lie;
+      hips.position.x += (this.fallX / l) * lie * 0.5;
+      hips.position.z += (this.fallZ / l) * lie * 0.5;
+      hips.quaternion.premultiply(q1);
+      head.rotation.x += lie * 0.25;
+      head.rotation.y += lie * 0.5;
+    }
+    hips.updateMatrixWorld(true);
+
+    // --- Legs ---
+    for (const side of [-1, 1] as const) {
+      const [thigh, shin, foot] = side < 0 ? [B.thighL, B.shinL, B.footL] : [B.thighR, B.shinR, B.footR];
+      const t = phase + (side < 0 ? Math.PI : 0);
+      const stride = Math.min(0.42, 0.12 + speed * 0.12) * pace;
+      const step = Math.sin(t) * stride;
+      const lift = Math.max(0, Math.cos(t)) * (0.07 + speed * 0.022) * pace;
+      const wide = 0.115 + low * 0.03 + (stance === STANCES.aim ? 0.045 : 0);
+      const target = tmp[1].set(side * wide + wayX * step, JOINTS.ankle[1] + lift, JOINTS.ankle[2] + (pace > 0.05 ? wayZ * step : 0) + (1 - pace) * side * (stance === STANCES.aim ? 0.13 : 0.03) + low * side * 0.12);
+      if (lie > 0) {
+        // Legs trail behind the hips.
+        const l = Math.hypot(this.fallX, this.fallZ) || 1;
+        target.lerp(tmp[2].set(hips.position.x - (this.fallX / l) * 0.72 + side * 0.15 * Math.abs(this.fallZ / l), 0.08, hips.position.z - (this.fallZ / l) * 0.72 + side * 0.15 * Math.abs(this.fallX / l)), lie);
+      }
+      const pole = tmp[3].set(side * 0.12 + wayX * 0.1, 0.1 * (1 - lie), -1);
+      this.limb(thigh, shin, target, pole);
+      this.bones[foot].quaternion.copy(this.bones[shin].getWorldQuaternion(q1).invert());
+      this.bones[foot].rotateX(-lift * 3.2 * Math.max(0, -wayZ) - lie * 0.8);
+    }
+
+    // --- Arms and gun ---
+    const rate = stance === STANCES.aim || p.daze > 0 ? 20 : 9;
+    for (const [hand, want] of [[this.handR, stance.handR], [this.handL, stance.handL]] as const) hand.lerp(tmp[0].set(...want), 1 - Math.exp(-rate * dt * (dt > 1 ? 100 : 1)));
+    chest.updateMatrixWorld(true);
+    // Hands follow the chest, as far as it has moved from where it rests.
+    const carry = (hand: Vector3, side: 1 | -1, out: Vector3): Vector3 => {
+      out.copy(hand);
+      out.y -= JOINTS.chest[1];
+      out.z -= JOINTS.chest[2];
+      const loose = stance === STANCES.calm || stance === STANCES.longing || stance === STANCES.grief ? 1 : 0.25;
+      out.z += side * Math.sin(phase) * 0.16 * pace * loose;
+      out.y += breath * 0.004;
+      if (stance === STANCES.aim) out.y += p.pitch * -hand.z * 0.8;
+      if (stance === STANCES.fear || stance === STANCES.cower) out.x += Math.sin(seconds * 31 + side) * 0.006;
+      return chest.localToWorld(out);
+    };
+    const right = carry(this.handR, 1, tmp[4]);
+    const left = carry(this.handL, -1, tmp[5]);
+    if (lie > 0) {
+      right.y = Math.max(0.05, right.y * (1 - lie) + 0.06 * lie);
+      left.y = Math.max(0.05, left.y * (1 - lie) + 0.06 * lie);
+    }
+    this.limb(B.armR, B.foreR, right, tmp[3].set(0.75, -0.75, 0.35));
+    this.limb(B.armL, B.foreL, left, tmp[3].set(-0.75, -0.75, 0.35));
+    if (this.gun && this.gunShade) {
+      const down = go('gunDown', stance.gunDown, quick) - p.pitch * (stance === STANCES.aim ? 1 : 0) - this.kick * 0.12;
+      const side = go('gunSide', stance.gunSide, quick);
+      this.gun.position.copy(right).addScaledVector(UP, -0.0);
+      this.gun.position.z += this.kick * 0.03;
+      this.gun.rotation.set(-down, side, 0, 'YXZ');
+      if (lie > 0) this.gun.position.y = Math.max(0.04, this.gun.position.y);
+      this.gunShade.position.copy(this.gun.position);
+      this.gunShade.quaternion.copy(this.gun.quaternion);
+    }
+
+    // --- Coat tails, dragged by how fast the hips move ---
+    this.tails[0] = ease(this.tails[0], Math.max(-0.1, Math.min(0.9, -vz * 0.13)) + whip.cx * 0.8, 6, dt);
+    this.tails[1] = ease(this.tails[1], Math.max(-0.5, Math.min(0.5, vx * 0.1)), 6, dt);
+    const flap = Math.sin(phase * 2) * 0.06 * pace;
+    this.bones[B.tail].rotation.set(this.tails[0] + flap + low * 0.7 - lean * 0.2, 0, this.tails[1]);
+    this.bones[B.tailL].rotation.set(this.tails[0] * 0.6 + low * 0.3 + swing * 0.12, 0, this.tails[1] - 0.04 * pace);
+    this.bones[B.tailR].rotation.set(this.tails[0] * 0.6 + low * 0.3 - swing * 0.12, 0, this.tails[1] + 0.04 * pace);
+    hips.updateMatrixWorld(true);
+
+    this.group.updateMatrixWorld(true);
+    this.shade.position.copy(this.group.position);
+    this.shade.quaternion.copy(this.group.quaternion);
+    this.head.set(0, 0.13, -0.01);
+    head.localToWorld(this.head);
+    this.group.localToWorld(this.head);
+    if (this.gun) this.gun.localToWorld(this.muzzle.set(0, 0.05, -0.42));
+    else this.muzzle.copy(this.head);
+
+    // The visor shows what rules the mind behind it.
+    const rules = ruling(p.mind);
+    const tint = this.material.uniforms.struck.value as Color;
+    tint.setHex(FEELING[p.mind.feels.what].color).multiplyScalar(this.struck * 1.1);
+    this.visor(p.down ? null : rules, dt);
+  }
+
+  private glow = 0;
+  private visor(rules: Feeling | null, dt: number): void {
+    this.glow = ease(this.glow, rules ? 1 : 0, 5, dt);
+    const paint = (this.material.uniforms.paints.value as Color[])[4];
+    const kind = (this.material.uniforms.kinds.value as { z: number }[])[4];
+    if (rules) paint.setHex(FEELING[rules].color);
+    kind.z = this.glow * 2.4;
+  }
+
+  /** Two bones and a joint: puts the end of a limb where it should be, with the joint toward `pole`. */
+  private limb(upper: number, lower: number, target: Vector3, pole: Vector3): void {
+    const [a, b] = [this.bones[upper], this.bones[lower]];
+    const root = a.getWorldPosition(new Vector3());
+    const u = b.position.length();
+    const end = lower === B.foreL || lower === B.foreR ? v(JOINTS.wrist, lower === B.foreR ? 1 : -1).sub(v(JOINTS.elbow, lower === B.foreR ? 1 : -1)) : this.bones[lower + 1].position.clone();
+    const l = end.length();
+    const to = target.clone().sub(root);
+    const d = Math.min(u + l - 0.002, Math.max(Math.abs(u - l) + 0.01, to.length()));
+    to.normalize();
+    const side = pole.clone().addScaledVector(to, -pole.dot(to)).normalize();
+    const cos = Math.max(-1, Math.min(1, (u * u + d * d - l * l) / (2 * u * d)));
+    const dir = to.clone().multiplyScalar(cos).addScaledVector(side, Math.sqrt(1 - cos * cos));
+    const joint = root.clone().addScaledVector(dir, u);
+    q1.setFromUnitVectors(b.position.clone().normalize(), dir);
+    a.parent!.getWorldQuaternion(q2).invert();
+    a.quaternion.copy(q2.multiply(q1));
+    a.updateMatrixWorld(true);
+    const low = root.clone().addScaledVector(to, d).sub(joint).normalize();
+    q3.setFromUnitVectors(end.normalize(), low);
+    b.quaternion.copy(q1.invert().multiply(q3));
+    b.updateMatrixWorld(true);
+  }
+}
+
+let gunMaterial: ShaderMaterial | null = null;
+function gunPaint(): ShaderMaterial {
+  return (gunMaterial ??= bodyMaterial(GUN.paints));
+}
+
+/** Everybody, drawn from the rules' people. */
+export class Crowd {
+  readonly group = new Group();
+  readonly shade = new Group();
+  readonly bodies = new Map<number, Body>();
+  private world: World | null = null;
+  private seconds = 0;
+
+  update(w: World, part: number, seconds: number): void {
+    if (w !== this.world) {
+      this.world = w;
+      this.group.clear();
+      this.shade.clear();
+      this.bodies.clear();
+      for (const p of w.people) {
+        const body = new Body(p);
+        this.bodies.set(p.id, body);
+        this.group.add(body.group);
+        this.shade.add(body.shade);
+      }
+    }
+    const dt = Math.max(0, Math.min(0.1, seconds - this.seconds));
+    this.seconds = seconds;
+    for (const p of w.people) this.bodies.get(p.id)!.update(p, w.tick, part, dt, seconds);
+  }
+
+  /** The drawn head of somebody, for thoughts to hang on. */
+  headOf(p: Person): Vector3 {
+    return this.bodies.get(p.id)?.head ?? new Vector3(p.x, headOf(p), p.z);
+  }
+}

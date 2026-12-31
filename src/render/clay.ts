@@ -120,8 +120,10 @@ export function sculpt(lumps: readonly Lump[], cell: number): BufferGeometry {
   const normal = new Float32Array(count * 3);
   const skinIndex = new Uint8Array(count * 4);
   const skinWeight = new Float32Array(count * 4);
-  const paint = new Float32Array(count);
   const solid = lumps.filter((l) => !l.cut);
+  const paints = 1 + Math.max(...solid.map((l) => l.paint));
+  /** How far each corner is from the nearest clay of each paint. */
+  const reach = new Float32Array(count * paints).fill(Infinity);
   for (let v = 0; v < count; v++) {
     const [x, y, z] = [position[v * 3], position[v * 3 + 1], position[v * 3 + 2]];
     const e = cell * 0.6;
@@ -130,13 +132,10 @@ export function sculpt(lumps: readonly Lump[], cell: number): BufferGeometry {
     normal.set([g[0] / l, g[1] / l, g[2] / l], v * 3);
     // Bones pull by how near their clay is.
     const pull = new Map<number, number>();
-    let least = Infinity;
     for (const s of solid) {
       const d = far(s, x, y, z);
-      if (d < least) {
-        least = d;
-        paint[v] = s.paint;
-      }
+      const o = v * paints + s.paint;
+      if (d < reach[o]) reach[o] = d;
       const w = 1 / (0.25 + Math.max(0, d) / (s.melt ?? cell)) ** 4;
       pull.set(s.bone, Math.max(pull.get(s.bone) ?? 0, w));
     }
@@ -147,12 +146,47 @@ export function sculpt(lumps: readonly Lump[], cell: number): BufferGeometry {
       skinWeight[v * 4 + j] = w / sum;
     });
   }
+  return edges(index, { position, normal, skinIndex, skinWeight }, reach, paints);
+}
+
+/**
+ * Where two paints meet, the triangles between them get both and a number that crosses 0 exactly on the border, so
+ * the edge is as sharp as the screen and not as coarse as the clay.
+ */
+function edges(index: readonly number[], from: { position: number[]; normal: Float32Array; skinIndex: Uint8Array; skinWeight: Float32Array }, reach: Float32Array, paints: number): BufferGeometry {
+  const count = from.position.length / 3;
+  const nearest = new Uint8Array(count);
+  for (let i = 0; i < count; i++) for (let k = 1; k < paints; k++) if (reach[i * paints + k] < reach[i * paints + nearest[i]]) nearest[i] = k;
+  const source: number[] = Array.from({ length: count }, (_, i) => i);
+  const paint: number[] = Array.from({ length: count }, (_, i) => [nearest[i], nearest[i], -1]).flat();
+  const out: number[] = [];
+  for (let t = 0; t < index.length; t += 3) {
+    const three = [index[t], index[t + 1], index[t + 2]];
+    const [a, b, c] = three.map((i) => nearest[i]);
+    if (a === b && b === c) {
+      out.push(...three);
+      continue;
+    }
+    const other = b === a ? c : b;
+    for (const i of three) {
+      out.push(source.length);
+      source.push(i);
+      paint.push(a, other, reach[i * paints + a] - reach[i * paints + other]);
+    }
+  }
+  const pick = <T extends Float32Array | Uint8Array>(into: T, values: ArrayLike<number>, size: number): BufferAttribute => {
+    source.forEach((i, j) => {
+      for (let k = 0; k < size; k++) into[j * size + k] = values[i * size + k];
+    });
+    return new BufferAttribute(into, size);
+  };
+  const n = source.length;
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
-  geometry.setAttribute('normal', new BufferAttribute(normal, 3));
-  geometry.setAttribute('skinIndex', new BufferAttribute(skinIndex, 4));
-  geometry.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4));
-  geometry.setAttribute('paint', new BufferAttribute(paint, 1));
-  geometry.setIndex(index);
+  geometry.setAttribute('position', pick(new Float32Array(n * 3), from.position, 3));
+  geometry.setAttribute('normal', pick(new Float32Array(n * 3), from.normal, 3));
+  geometry.setAttribute('skinIndex', pick(new Uint8Array(n * 4), from.skinIndex, 4));
+  geometry.setAttribute('skinWeight', pick(new Float32Array(n * 4), from.skinWeight, 4));
+  geometry.setAttribute('paint', new BufferAttribute(new Float32Array(paint), 3));
+  geometry.setIndex(out);
   return geometry;
 }

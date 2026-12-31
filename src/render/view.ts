@@ -4,7 +4,9 @@ import type { World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
 import { Finish } from './finish.ts';
 import { foliage, foliageShadow, paintLeaves } from './foliage.ts';
+import { Hands } from './hands.ts';
 import { lookOf, shared, Sun } from './light.ts';
+import { Crowd } from './people.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 
@@ -24,6 +26,8 @@ export class View {
   readonly handScene = new Scene();
   readonly handCamera = new PerspectiveCamera(52, 1, 0.01, 10);
   readonly finish: Finish;
+  readonly hands = new Hands();
+  readonly crowd = new Crowd();
   private readonly sun = new Sun();
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
@@ -33,6 +37,8 @@ export class View {
   private stale = true;
   private open = 1;
   private seconds = -1;
+  private pace = 0;
+  private air = 0;
 
   constructor(world: World, settings: Settings) {
     this.settings = settings;
@@ -44,12 +50,14 @@ export class View {
     const block = blockMesh(boxes);
     const leaves = foliage(boxes);
     this.doors = new Doors(world.space.doors);
-    this.scene.add(block, leaves, this.doors.group, seaMesh(), skyMesh(), glassMesh(boxes));
+    this.scene.add(block, leaves, this.doors.group, seaMesh(), skyMesh(), glassMesh(boxes), this.crowd.group);
     const blockShade = new Mesh(block.geometry, flat);
     blockShade.frustumCulled = false;
     this.stillShade.add(blockShade, foliageShadow(leaves));
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
+    this.handScene.add(this.hands.root);
+    this.movingShade.add(this.crowd.shade);
   }
 
   async wear(id: string): Promise<void> {
@@ -74,7 +82,7 @@ export class View {
     this.camera.aspect = this.handCamera.aspect = w / h;
   }
 
-  draw(world: World, eyes: Eyes, seconds: number): void {
+  draw(world: World, eyes: Eyes, seconds: number, part = 1): void {
     this.fit();
     shared.time.value = seconds;
     this.finish.mood.time.value = seconds;
@@ -92,8 +100,15 @@ export class View {
     const passed = Math.max(0, Math.min(0.1, seconds - this.seconds));
     this.open += (want - this.open) * (this.seconds < 0 ? 1 : 1 - Math.exp(-passed * 2.2));
     this.seconds = seconds;
+    const me = world.player;
+    this.pace += (Math.min(1, Math.hypot(me.vx, me.vz) / 5) * (me.grounded ? 1 : 0) - this.pace) * Math.min(1, passed * 9);
+    this.air += ((me.grounded ? 0 : Math.max(-1, Math.min(1, -me.vy / 8))) - this.air) * Math.min(1, passed * 9);
+    this.hands.update(passed, this.camera, eyes, { stride: (me.strode / 1.9) * Math.PI, pace: this.pace, air: this.air, low: me.low, health: me.health }, seconds, this.settings);
+    this.handCamera.position.copy(this.camera.position);
+    this.handCamera.quaternion.copy(this.camera.quaternion);
     this.finish.mood.open.value = this.open;
     this.doors.update(world.space.doors);
+    this.crowd.update(world, part, seconds);
     this.renderer.info.reset();
     if (this.stale) this.sun.drawStill(this.renderer, this.stillShade);
     this.stale = false;
@@ -101,6 +116,6 @@ export class View {
     this.movingShade.add(this.doors.group);
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(this.doors.group);
-    this.finish.render(this.scene, this.camera, null, this.handCamera);
+    this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
   }
 }

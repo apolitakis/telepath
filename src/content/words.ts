@@ -1,0 +1,47 @@
+import type { Feeling, Mind } from '../sim/mind.ts';
+import { ruling } from '../sim/mind.ts';
+import type { Bark } from '../sim/people.ts';
+
+/** What people say out loud. */
+export const BARKS: Record<Bark, readonly string[]> = {
+  huh: ['Hm?', 'What was that?', 'Somebody there?'],
+  there: ['There!', 'You!', 'Over here!'],
+  nobody: ['Nobody.', 'Not here.', 'Where did they go?'],
+  gone: ['They’re gone.', 'Must have been the wind.', 'Back to it, then.'],
+  what: ['But I saw…', 'That isn’t right.', 'Somebody is in my head.'],
+  friend: ['Oh, it’s you.', 'All good?'],
+  watch: ['Watch it!', 'Hey! That’s me!'],
+  help: ['Help!', 'Over here, quick!'],
+  run: ['No, no, no.', 'Get away from me!', 'I can’t do this.'],
+  no: ['Oh no.', 'Get up. Please.'],
+  sigh: ['What is it all for?', 'I miss them.'],
+  miss: ['The sea is right there.', 'I should call home.'],
+};
+
+/** What goes through their heads, for those who Listen. */
+const IDLE: Record<Feeling, readonly string[]> = {
+  calm: ['Two more hours.', 'Noodles after this.', 'Nice light today.', 'Left foot, right foot.'],
+  fear: ['Something is wrong today.', 'Don’t let it be me.', 'Why is it so quiet?'],
+  anger: ['They never listen.', 'One word. Just one.', 'Always me on this post.'],
+  grief: ['She would have liked this sun.', 'It’s been a year.'],
+  longing: ['I could be on that boat.', 'Is she awake yet?'],
+};
+const RULED: Record<Feeling, readonly string[]> = {
+  calm: ['Everything is fine.', 'It doesn’t matter.', 'Let it ring.'],
+  fear: ['Run. Run.', 'It’s behind me.', 'Not like this.'],
+  anger: ['I’ll break them.', 'You. It was you.', 'Enough.'],
+  grief: ['What for?', 'All of it gone.', 'I can’t lift my arms.'],
+  longing: ['Just to be near.', 'Take me with you.', 'I only want to look.'],
+};
+const WANTS: Partial<Record<Mind['wants']['do'], readonly string[]>> = {
+  look: ['Was that a step?', 'I heard something.'],
+  search: ['You were right here.', 'Come out.', 'Behind the stall?'],
+  fight: ['Hold still.', 'Got you.', 'Keep your head down.'],
+};
+
+/** `turn` changes now and then, so that a mind moves on to another thought. */
+export function thoughtOf(m: Mind, turn: number): string {
+  const rules = ruling(m);
+  const from = rules ? RULED[rules] : (m.wary > 0.3 && m.wants.do !== 'fight' ? ['Don’t trust your eyes.', 'It lied to me.'] : WANTS[m.wants.do] ?? IDLE[m.feels.what]);
+  return from[turn % from.length];
+}

@@ -257,4 +257,4 @@ export const DOORS: readonly DoorDef[] = [
 ];
 
 export const PRIZE = { x: 10.2, y: UP + 1.15, z: -12.6 };
-export const START = { x: 1.5, y: 0, z: 19.4, yaw: 0 };
+export const START = { x: 0, y: 0, z: 21, yaw: 0 };

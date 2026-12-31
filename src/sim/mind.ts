@@ -60,6 +60,8 @@ export interface Mind {
   /** Believes: where others are, and whose side they're on. */
   readonly where: Map<number, Belief>;
   readonly sides: Map<number, Side>;
+  /** Which of those sides are lies, and what was true. */
+  readonly lies: Map<number, { was: Side; tick: number }>;
   feels: Feels;
   /** What it feels when nothing happens, and always drifts back to. */
   readonly temper: Feels;
@@ -73,7 +75,7 @@ export interface Mind {
 }
 
 export function newMind(temper: Feels): Mind {
-  return { sees: new Map(), where: new Map(), sides: new Map(), feels: { ...temper }, temper: { ...temper }, wants: { do: 'post' }, next: null, remembers: [], wary: 0 };
+  return { sees: new Map(), where: new Map(), sides: new Map(), lies: new Map(), feels: { ...temper }, temper: { ...temper }, wants: { do: 'post' }, next: null, remembers: [], wary: 0 };
 }
 
 export function sideOf(m: Mind, who: number): Side {

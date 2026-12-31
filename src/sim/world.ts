@@ -1,10 +1,11 @@
 import type { Box, DoorDef } from './types.ts';
 import { BUTTON, type InputFrame } from './input.ts';
-import { cos, length, sin } from './math.ts';
-import { PLAYER } from './mind.ts';
+import { cos, length, length3, sin } from './math.ts';
+import { PLAYER, type Feeling } from './mind.ts';
 import { Paths, type Spot } from './paths.ts';
-import { blame, HEAD, hit, newPerson, sound, stepPeople, type Cast, type Kind, type Person } from './people.ts';
-import { DT, eyeHeight, movePlayer, newPlayer, PLAIN, type Player } from './player.ts';
+import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
+import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
+import { carried, gaitOf, leave, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { Rng } from './rng.ts';
 import { Space, type Door } from './solid.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
@@ -15,10 +16,16 @@ export interface Happening {
     // People: a footstep, words, a call to friends, taking aim, a shot, a bullet that lands, a fall, a shove, a lie that breaks.
     | 'tread' | 'say' | 'call' | 'aim' | 'shot' | 'impact' | 'fall' | 'shove' | 'doubt'
     // The player: a jab goes out, finds a mind, breaks its focus, or finds nothing. Hurt, and knocked out.
-    | 'cast' | 'jab' | 'crack' | 'miss' | 'hurt' | 'out';
+    | 'cast' | 'jab' | 'crack' | 'miss' | 'hurt' | 'out'
+    // Powers, in powers.ts.
+    | 'take' | 'throw' | 'soak' | 'tie' | 'knot' | 'cut' | 'draft' | 'lie' | 'swap' | 'enter' | 'leave' | 'twitch' | 'refuse'
+    // A helmet comes off. A kit leaves its stand. The post is touched. The prize is taken, dropped, and brought home.
+    | 'helmet' | 'pick' | 'post' | 'prize' | 'drop' | 'win';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
+  /** Which feeling moves, when one does. */
+  feeling?: Feeling;
   /** Whose, or -1. The player is 0. */
   who: number;
 }
@@ -29,6 +36,17 @@ export interface Place {
   start: { x: number; y: number; z: number; yaw: number };
   /** Where those go who long for nothing in particular. */
   sea?: Spot & { yaw: number };
+  /** Kits to pick up, half by half. */
+  stands?: readonly Stand[];
+  /** Touch it for the next situation. */
+  post?: Spot;
+  prize?: Spot;
+}
+
+export interface Stand extends Spot {
+  kit: string;
+  left: HalfId;
+  right: HalfId;
 }
 
 export interface Situation {
@@ -36,6 +54,8 @@ export interface Situation {
   name: string;
   start?: Place['start'];
   people: readonly Cast[];
+  /** The office hides something worth taking home. */
+  prize?: boolean;
 }
 
 export interface Shot {
@@ -57,6 +77,11 @@ export interface World {
   readonly people: Person[];
   readonly shots: Shot[];
   readonly spike: Spike;
+  readonly powers: Powers;
+  /** A wound is on its way through the wires, and doesn't go around twice. */
+  sharing: boolean;
+  /** Where the prize is, and who carries it, or -1. */
+  prize: (Spot & { by: number; won: boolean }) | null;
   tick: number;
   /** Everybody but the player stands still. */
   still: boolean;
@@ -78,7 +103,8 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   // People who start together know each other.
   for (const p of people) for (const o of people) if (p !== o && p.kind.gun === o.kind.gun) p.mind.sides.set(o.id, 'friend');
   const w: World = {
-    place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(),
+    place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), sharing: false,
+    prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old ? old.paths.on(space) : new Paths(space, -30, -30, 30, 23),
     tick: 0, still: false, pathAt: -1, happened: [],
@@ -88,13 +114,17 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
 }
 
 /** Says that something happened. With `loud`, people within that many meters of walking hear it. */
-export function tell(w: World, what: Happening['what'], how: number, x: number, y: number, z: number, who = -1, loud = 0): void {
-  w.happened.push({ what, how, x, y, z, who });
+export function tell(w: World, what: Happening['what'], how: number, x: number, y: number, z: number, who = -1, loud = 0, feeling?: Feeling): void {
+  w.happened.push({ what, how, x, y, z, who, feeling });
   if (loud > 0) sound(w, what, x, y, z, who, loud);
 }
 
-export function eyesOf(p: Player): [number, number, number] {
-  return [p.x, p.y + eyeHeight(p), p.z];
+/** Where the player looks from: their own head, or somebody else's. */
+export function eyesOf(w: World): [number, number, number] {
+  const { player: p, powers } = w;
+  if (!powers.ride) return [p.x, p.y + eyeHeight(p), p.z];
+  const host = w.people[powers.ride.who - 1];
+  return [host.x, headOf(host), host.z];
 }
 
 function hurtPlayer(w: World, much: number, by: number, dx: number, dz: number): void {
@@ -105,16 +135,21 @@ function hurtPlayer(w: World, much: number, by: number, dx: number, dz: number):
   p.hurtX = dx;
   p.hurtZ = dz;
   tell(w, 'hurt', much / 20, p.x, p.y + 1.2, p.z, by);
+  // A wound to the empty body calls you home. The host's wounds don't.
+  if (w.powers.ride && by !== PLAYER && by !== w.powers.ride.who) leave(w, true);
+  share(w, PLAYER, { hurt: much, daze: 18, dx, dz, by: PLAYER });
   if (p.health > 0) return;
   p.health = 0;
   p.gone = true;
+  w.powers.draft = null;
+  if (w.powers.ride) leave(w, true);
   tell(w, 'out', 1, p.x, p.y, p.z, by);
 }
 
 /** The door the player looks at within arm's reach, or null. */
 export function doorAhead(w: World): Door | null {
   const p = w.player;
-  const [ex, ey, ez] = [p.x, p.y + eyeHeight(p), p.z];
+  const [ex, ey, ez] = eyesOf(w);
   const flat = cos(p.pitch);
   const [dx, dy, dz] = [-sin(p.yaw) * flat, sin(p.pitch), -cos(p.yaw) * flat];
   let best: Door | null = null;
@@ -136,9 +171,6 @@ export function doorAhead(w: World): Door | null {
 /** How loud feet are, in meters of walking. */
 const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9 } as const;
 
-/** Nobody runs with their hands at their temples. */
-const LISTENING = { speed: 0.62, jump: 1, run: false };
-
 export function step(w: World, input: InputFrame): void {
   w.happened = [];
   const p = w.player;
@@ -146,13 +178,20 @@ export function step(w: World, input: InputFrame): void {
     p.held = input.buttons;
     p.pressed = 0;
   } else {
-    movePlayer(w.space, p, input, input.buttons & BUTTON.listen ? LISTENING : PLAIN, (what, how) => {
+    if (w.powers.ride) {
+      // The body stands where you left it.
+      p.pressed = input.buttons & ~p.held;
+      p.held = input.buttons;
+      p.vx = p.vz = 0;
+    } else movePlayer(w.space, p, input, gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
       // Creeping is nearly silent, and running isn't.
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
-      tell(w, what, how, p.x, p.y, p.z, PLAYER, loud);
+      tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
     });
+    if (!pick(w)) stepPowers(w, input);
     stepSpike(w, input);
     use(w);
+    stepPrize(w);
     if (p.health < 100 && w.tick - p.hurtAt > REST) p.health = Math.min(100, p.health + 25 * DT);
   }
   for (const door of w.space.doors) moveDoor(w, door);
@@ -170,8 +209,80 @@ export function step(w: World, input: InputFrame): void {
   w.tick++;
 }
 
+/** The stand within reach that the player looks at. */
+export function standAhead(w: World): Stand | null {
+  const { player: p, powers } = w;
+  if (powers.ride) return null;
+  let best: Stand | null = null;
+  let least = 0.72;
+  for (const s of w.place.stands ?? []) {
+    const [dx, dz] = [s.x - p.x, s.z - p.z];
+    const l = length(dx, dz);
+    if (l > 2.1 || Math.abs(s.y - p.y) > 1.2) continue;
+    const straight = (dx * -sin(p.yaw) + dz * -cos(p.yaw)) / Math.max(0.1, l);
+    if (straight > least) {
+      least = straight;
+      best = s;
+    }
+  }
+  return best;
+}
+
+/** Puts a kit, or half of one, into the hands. The hand's own button takes that hand's half. */
+function pick(w: World): boolean {
+  const { pressed } = w.player;
+  if (!(pressed & (BUTTON.left | BUTTON.right | BUTTON.use))) return false;
+  const s = standAhead(w);
+  if (!s) return false;
+  const { powers } = w;
+  if (pressed & (BUTTON.left | BUTTON.use)) powers.left = s.left;
+  if (pressed & (BUTTON.right | BUTTON.use)) powers.right = s.right;
+  // What the old hands held is gone.
+  Object.assign(powers, { ...newPowers(powers) });
+  tell(w, 'pick', pressed & BUTTON.use ? 3 : pressed & BUTTON.left ? 1 : 2, s.x, s.y + 1.2, s.z, PLAYER);
+  return true;
+}
+
+export function postAhead(w: World): boolean {
+  const { post } = w.place;
+  const { player: p } = w;
+  if (!post || w.powers.ride) return false;
+  const [dx, dz] = [post.x - p.x, post.z - p.z];
+  const l = length(dx, dz);
+  return l < 2 && (dx * -sin(p.yaw) + dz * -cos(p.yaw)) / Math.max(0.1, l) > 0.7;
+}
+
+export function prizeAhead(w: World): boolean {
+  if (!w.prize || w.prize.by >= 0 || w.prize.won) return false;
+  const [x, y, z] = eyesOf(w);
+  return length3(w.prize.x - x, w.prize.y - y, w.prize.z - z) < 2.1;
+}
+
+/** Whoever carries it brings it back to the start. A host carries it as well as you do. */
+function stepPrize(w: World): void {
+  const { prize } = w;
+  if (!prize || prize.by < 0 || prize.won) return;
+  const who = prize.by === PLAYER ? w.player : w.people[prize.by - 1];
+  if (prize.by !== PLAYER && w.powers.ride?.who !== prize.by) {
+    // Let go of, it stays where it falls.
+    Object.assign(prize, { by: -1, x: who.x, y: who.y + 0.5, z: who.z });
+    tell(w, 'drop', 1, prize.x, prize.y, prize.z);
+    return;
+  }
+  Object.assign(prize, { x: who.x, y: who.y + 1, z: who.z });
+  const home = w.place.start;
+  if (length(who.x - home.x, who.z - home.z) > 4) return;
+  prize.won = true;
+  tell(w, 'win', 1, who.x, who.y + 1, who.z, PLAYER);
+}
+
 function use(w: World): void {
   if (!(w.player.pressed & BUTTON.use)) return;
+  if (postAhead(w)) return tell(w, 'post', 1, w.place.post!.x, 1, w.place.post!.z, PLAYER);
+  if (prizeAhead(w)) {
+    w.prize!.by = w.powers.ride?.who ?? PLAYER;
+    return tell(w, 'prize', 1, w.prize!.x, w.prize!.y, w.prize!.z, PLAYER);
+  }
   const door = doorAhead(w);
   if (!door) return;
   const { def } = door;
@@ -211,6 +322,7 @@ function stepShots(w: World): void {
     if (who === PLAYER) hurtPlayer(w, 15, s.by, s.dx, s.dz);
     else if (who > 0) {
       const o = w.people[who - 1];
+      unhelm(w, o);
       hit(w, o, { hurt: 30, daze: 20, dx: s.dx * 2, dz: s.dz * 2, by: s.by });
       if (!o.down) blame(w, o, s.by);
     }

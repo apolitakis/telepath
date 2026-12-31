@@ -1,7 +1,8 @@
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, sin } from './math.ts';
-import { believe, PLAYER } from './mind.ts';
-import { focused, headOf, hit, known, type Person } from './people.ts';
+import { believe, PLAYER, sideOf } from './mind.ts';
+import { blame, focused, headOf, hit, known, type Person } from './people.ts';
+import { carried, contradict } from './powers.ts';
 import { eyesOf, tell, type World } from './world.ts';
 
 /** The free attack: a jab at a mind that hurts a little and shatters what it was concentrating on. */
@@ -35,13 +36,13 @@ export function newSpike(): Spike {
 
 /** The mind nearest to where the eyes point, if it is close enough to that line. */
 export function mindAhead(w: World, input: InputFrame, far = FAR, test: (p: Person) => boolean = () => true): Person | null {
-  const [ex, ey, ez] = eyesOf(w.player);
+  const [ex, ey, ez] = eyesOf(w);
   const flat = cos(input.pitch);
   const [dx, dy, dz] = [-sin(input.yaw) * flat, sin(input.pitch), -cos(input.yaw) * flat];
   let best: Person | null = null;
   let least = Infinity;
   for (const p of w.people) {
-    if (p.down || !test(p)) continue;
+    if (p.down || p.ridden || !test(p)) continue;
     const head = headOf(p);
     // Anywhere from the head to the hips counts, and the head is what it finds.
     for (const y of [head, head - 0.35, head - 0.7]) {
@@ -74,8 +75,8 @@ export function stepSpike(w: World, input: InputFrame): void {
 
 function cast(w: World, input: InputFrame): void {
   const s = w.spike;
-  const [ex, ey, ez] = eyesOf(w.player);
-  const target = mindAhead(w, input);
+  const [ex, ey, ez] = eyesOf(w);
+  const target = mindAhead(w, { ...input, help: (input.help ?? 0.05) * (carried(w)?.help ?? 1) });
   if (s.t > 55 || s.row >= 3 || (target?.id ?? -1) !== s.last) s.row = 0;
   s.t = s.want = 0;
   s.to = target?.id ?? -1;
@@ -101,16 +102,27 @@ function land(w: World): void {
     tell(w, 'miss', 1, s.x, s.y, s.z, PLAYER);
     return;
   }
+  if (p.shut) {
+    s.row = 0;
+    tell(w, 'refuse', 1, p.x, headOf(p), p.z, p.id);
+    return;
+  }
   s.row++;
   const focus = focused(p);
   const deep = focus || s.row === 3;
   if (deep) s.row = 3;
   [s.x, s.y, s.z] = [p.x, headOf(p), p.z];
-  const [dx, dz] = [p.x - w.player.x, p.z - w.player.z];
+  // Behind somebody else's eyes, it comes from them.
+  const host = w.powers.ride ? w.people[w.powers.ride.who - 1] : null;
+  const from = host ?? w.player;
+  const [dx, dz] = [p.x - from.x, p.z - from.z];
   const l = Math.max(0.1, length(dx, dz));
-  hit(w, p, { hurt: deep ? DEEP : HURT, daze: deep ? 62 : 21, dx: dx / l, dz: dz / l, by: PLAYER });
+  hit(w, p, { hurt: (deep ? DEEP : HURT) * (carried(w)?.spike ?? 1), daze: deep ? 62 : 21, dx: dx / l, dz: dz / l, by: host?.id ?? PLAYER });
   tell(w, deep ? 'crack' : 'jab', focus ? 1.3 : 1, s.x, s.y, s.z, p.id);
-  if (p.down || (p.mind.sees.get(PLAYER) ?? 0) >= 1) return;
+  if (p.down) return;
+  if (host) return blame(w, p, host.id);
+  if (p.mind.lies.has(PLAYER)) contradict(w, p, PLAYER);
+  if ((p.mind.sees.get(PLAYER) ?? 0) >= 1 && sideOf(p.mind, PLAYER) === 'foe') return;
   // It feels which way the needle came from, not who held it.
   p.mind.sides.set(PLAYER, 'foe');
   const vague = 1.5 + l * 0.15;

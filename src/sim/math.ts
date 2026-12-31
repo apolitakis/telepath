@@ -35,3 +35,7 @@ export function ln(x: number): number {
   const s = t * t;
   return 2 * t * (1 + s * (1 / 3 + s * (1 / 5 + s * (1 / 7 + s * (1 / 9 + s / 11))))) + halvings * 0.6931471805599453;
 }
+
+export function length3(x: number, y: number, z: number): number {
+  return Math.sqrt(x * x + y * y + z * z);
+}

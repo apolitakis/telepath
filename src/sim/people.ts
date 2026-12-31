@@ -7,6 +7,7 @@ import type { Spot } from './paths.ts';
 import { DT } from './player.ts';
 import { moveBody, type Body } from './solid.ts';
 import { turnTo } from './walker.ts';
+import { carried, carryBody, contradict, share, stepTwitch } from './powers.ts';
 import { tell, type World } from './world.ts';
 
 /** What sets one kind of person apart. Written down in src/content/people.ts. */
@@ -24,6 +25,8 @@ export interface Kind {
   /** How far they see, and how fast they notice, 1 is a guard. */
   far: number;
   quick: number;
+  /** Wears a helmet that no thought gets through. */
+  shut?: boolean;
 }
 
 /** One person at the start of a situation. */
@@ -80,8 +83,18 @@ export interface Person extends Body {
   called: number;
   says: { text: Bark; tick: number } | null;
   strode: number;
-  /** Something else moves this body. */
+  /** Somebody else looks through these eyes and walks these legs. */
   ridden: boolean;
+  /** Ticks in which a wire walks them, in step with whoever is ridden. */
+  led: number;
+  /** The helmet is on, so nothing gets into this mind. */
+  shut: boolean;
+  /** Ticks until a lifted helmet goes back on. */
+  bare: number;
+  /** Ticks in which a fresh lie hides the player from these eyes. */
+  blind: number;
+  /** Ticks left in which the hands act on their own. */
+  twitch: number;
 }
 
 export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh';
@@ -106,7 +119,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     leg: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
-    call: 0, called: -9999, says: null, strode: 0, ridden: false,
+    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: kind.shut ?? false, bare: 0, blind: 0, twitch: 0,
   };
 }
 
@@ -129,6 +142,8 @@ export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: 
   p.says = null;
   p.gun.phase = 'down';
   p.health -= how.hurt;
+  if (how.hurt > 0) share(w, p.id, how);
+  if (p.ridden && how.hurt > 0) w.hurtPlayer(how.hurt * 0.5, p.id, how.dx, how.dz);
   if (how.hurt > 0) remember(p.mind, 'hurt', w.tick, how.by, p.x, p.y, p.z);
   if (p.health > 0) return;
   p.health = 0;
@@ -156,6 +171,16 @@ export function stepPeople(w: World): void {
     settle(p.mind, w.tick);
     // Eyes take turns, so that a crowd costs no more than a few people.
     if ((w.tick + p.id) % 3 === 0) see(w, p, 3);
+    if (p.blind > 0) p.blind--;
+    if (p.led > 0) p.led--;
+    stepTwitch(w, p);
+    if (p.kind.shut) helmet(w, p);
+    if (p.ridden || p.led > 0) {
+      if (p.daze > 0) p.daze--;
+      openDoors(w, p);
+      carryBody(w, p);
+      continue;
+    }
     if (p.daze > 0) {
       p.daze--;
       p.vx *= 0.86;
@@ -163,10 +188,30 @@ export function stepPeople(w: World): void {
       moveBody(w.space, fall(p), DT);
       continue;
     }
-    if (p.ridden) continue;
     decide(w, p);
     act(w, p);
   }
+}
+
+/** Heavy, hot and proof against thoughts. It comes off for a moment when nothing has happened for a while. */
+function helmet(w: World, p: Person): void {
+  if (p.bare > 0) {
+    if (--p.bare === 0) p.shut = true;
+    return;
+  }
+  if (p.shut && p.mind.wants.do === 'post' && p.daze === 0 && (w.tick + p.id * 131) % 720 === 600) {
+    p.shut = false;
+    p.bare = 260;
+    tell(w, 'helmet', 0.5, p.x, headOf(p), p.z, p.id);
+  }
+}
+
+/** Something heavy knocks it off, for good. */
+export function unhelm(w: World, p: Person): void {
+  if (!p.kind.shut || (!p.shut && p.bare === 0)) return;
+  p.shut = false;
+  p.bare = 0;
+  tell(w, 'helmet', 1, p.x, headOf(p), p.z, p.id);
 }
 
 function fall(p: Person): Person {
@@ -191,7 +236,7 @@ function see(w: World, p: Person, ticks: number): void {
   const [fx, fz] = [-sin(p.yaw + p.look), -cos(p.yaw + p.look)];
   for (let who = 0; who <= w.people.length; who++) {
     if (who === p.id) continue;
-    if (who === PLAYER && w.player.gone) continue;
+    if (who === PLAYER && (w.player.gone || p.blind > 0)) continue;
     const at = placeOf(w, who)!;
     const [dx, dz] = [at.x - p.x, at.z - p.z];
     const away = length(dx, dz);
@@ -206,6 +251,7 @@ function see(w: World, p: Person, ticks: number): void {
         rate *= parts * (at.low > 0.5 && at.low <= 1 ? 0.6 : 1) * (length(at.vx, at.vz) > 5 ? 1.35 : 1) * p.kind.quick;
         if (mind.wants.do !== 'post' || mind.wary > 0.3) rate *= 1.7;
         if (ruling(mind) === 'calm') rate *= 0.45;
+        if (who === PLAYER) rate *= carried(w)?.seen ?? 1;
       }
     }
     const before = mind.sees.get(who) ?? 0;
@@ -307,11 +353,19 @@ export function sound(w: World, what: string, x: number, y: number, z: number, w
 function hear(w: World, p: Person, what: string, x: number, y: number, z: number, who: number, faint: number): void {
   const { mind } = p;
   if (what === 'call') {
+    // A stranger's scream is worth a look.
+    if (sideOf(mind, who) === 'none' && mind.wants.do === 'post' && ruling(mind) !== 'calm') {
+      if (p.kind.gun) mind.wants = { do: 'search', x, y: y - HEAD, z, left: 1 };
+      else feel(mind, 'fear', 0.3);
+    }
     // Friends pass on what they believe, true or not.
     const caller = w.people[who - 1];
     if (sideOf(mind, who) !== 'friend') return;
     for (const b of caller.mind.where.values()) {
-      if (b.who === p.id || sideOf(caller.mind, b.who) !== 'foe' || known(mind, b.who, 0.8)) continue;
+      if (b.who === p.id || sideOf(caller.mind, b.who) !== 'foe') continue;
+      // Two people who disagree about a third: the lie loses.
+      if (mind.lies.has(b.who) && sideOf(mind, b.who) === 'friend') contradict(w, p, b.who);
+      if (known(mind, b.who, 0.8)) continue;
       believe(mind, b.who, b.x, b.y, b.z, 0.85, w.tick, b.lie);
       remember(mind, 'told', w.tick, who, b.x, b.y, b.z);
       if (sideOf(mind, b.who) === 'none') mind.sides.set(b.who, 'foe');
@@ -361,11 +415,31 @@ function decide(w: World, p: Person): void {
     if (want.do !== 'fight') p.gun.phase = 'down';
   };
   const foe = nearestFoe(p);
+  // A lie nobody backs up wears off.
+  for (const [who, l] of mind.lies) if (w.tick - l.tick > 1200) {
+    if (sideOf(mind, who) === 'foe') contradict(w, p, who);
+    else mind.lies.delete(who);
+  }
+  if (rules === 'anger' && (about === NOBODY || isDown(w, about))) {
+    // Anger finds somebody.
+    let near = 9;
+    for (const [who, much] of mind.sees) {
+      const at = placeOf(w, who);
+      if (much < 0.3 || !at || isDown(w, who) || length(at.x - p.x, at.z - p.z) > near) continue;
+      near = length(at.x - p.x, at.z - p.z);
+      mind.feels.about = who;
+      believe(mind, who, at.x, at.y, at.z, 1, w.tick);
+    }
+  }
 
   if (rules === 'fear') {
     const scary = about !== NOBODY ? mind.where.get(about) : foe ?? undefined;
     const last = scary ?? recall(mind, 'hurt', w.tick, 600) ?? recall(mind, 'shot', w.tick, 600);
-    if (mind.wants.do !== 'flee') say(w, p, 'run');
+    if (mind.wants.do !== 'flee') {
+      say(w, p, 'run');
+      // Those without a gun have a voice.
+      if (!p.kind.gun && w.tick - p.called > 500) p.call = 24;
+    }
     set({ do: 'flee', who: scary?.who ?? NOBODY, x: last?.x ?? p.x, y: last?.y ?? p.y, z: last?.z ?? p.z });
     return;
   }
@@ -578,7 +652,7 @@ function walk(w: World, p: Person, to: Spot, speed: number, close: number): bool
   return false;
 }
 
-function openDoors(w: World, p: Person): void {
+export function openDoors(w: World, p: Person): void {
   for (const door of w.space.doors) {
     const { def } = door;
     if (door.wide || p.y > def.y1 || p.y + 1 < def.y0) continue;
@@ -760,11 +834,12 @@ export function shoot(w: World, p: Person, spread: number): void {
   tell(w, 'shot', 1, x, y, z, p.id, 45);
 }
 
-function shove(w: World, p: Person, who: number): void {
+export function shove(w: World, p: Person, who: number): void {
   const at = placeOf(w, who);
   if (!at || length(at.x - p.x, at.z - p.z) > 1.6) return;
   const [dx, dz] = [-sin(p.yaw), -cos(p.yaw)];
   tell(w, 'shove', 1, at.x, at.y + 1.2, at.z, p.id, 8);
+  if (who !== PLAYER) unhelm(w, w.people[who - 1]);
   if (who === PLAYER) w.hurtPlayer(12, p.id, dx, dz);
   else hit(w, w.people[who - 1], { hurt: 15, daze: 16, dx: dx * 2, dz: dz * 2, by: p.id });
 }
@@ -775,6 +850,10 @@ export function blame(w: World, p: Person, by: number): void {
   if (by === p.id) return;
   const at = placeOf(w, by);
   if (!at) return;
+  const l = mind.lies.get(by);
+  // Pain proves one lie wrong, and another one right.
+  if (l && sideOf(mind, by) === 'friend') return contradict(w, p, by);
+  if (l) mind.lies.delete(by);
   if (sideOf(mind, by) === 'friend') {
     const times = mind.remembers.filter((m) => m.what === 'hurt' && m.who === by).length;
     if (times < 2 && ruling(mind) !== 'anger') {

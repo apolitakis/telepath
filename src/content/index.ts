@@ -1,3 +1,4 @@
 export { BLOCK, DOORS, PRIZE, START } from './block.ts';
+export { HALVES, KITS, POST, STANDS } from './kits.ts';
 export { KINDS } from './people.ts';
-export { SITUATIONS } from './situations.ts';
+export { OFFERED, SITUATIONS } from './situations.ts';

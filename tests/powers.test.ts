@@ -112,7 +112,7 @@ describe('lies', () => {
   it('sends a guard who sees you somewhere else, until he looks', () => {
     const { w, cast, run, did } = scene([guard(0, -6, 180)], { x: 0, z: 3 }, 'place');
     const [g] = w.people;
-    run(60);
+    run(120);
     expect(g.mind.where.get(PLAYER)?.lie).toBe(false);
     cast('left', g, 2);
     expect(g.mind.where.get(PLAYER)?.lie).toBe(true);

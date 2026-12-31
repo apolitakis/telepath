@@ -19,7 +19,7 @@ import { headOf, hit, HEAD, say, shoot, shove, type Person } from './people.ts';
 import { DT, PLAIN, type Gait } from './player.ts';
 import { moveBody } from './solid.ts';
 import { mindAhead } from './spike.ts';
-import { eyesOf, tell, type World } from './world.ts';
+import { eyesOf, tell, tellHand, type World } from './world.ts';
 
 export type HalfId = 'take' | 'throw' | 'tie' | 'knot' | 'place' | 'swap' | 'enter' | 'twitch';
 export type Side = 'left' | 'right';
@@ -136,9 +136,10 @@ function mindful(w: World, p: Person): number {
 }
 
 /** A closed mind lets nothing in, and gives you away a little. */
-function refuses(w: World, p: Person): boolean {
+function refuses(w: World, p: Person, hand: Side): boolean {
   if (!p.shut) return false;
-  tell(w, 'refuse', 1, p.x, headOf(p), p.z, p.id);
+  tellHand(w, 'refuse', 1, p.x, headOf(p), p.z, p.id, hand);
+  tire(w, hand, 20);
   return true;
 }
 
@@ -172,8 +173,8 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
   take(w, input, hand) {
     const p = aimed(w, input);
     tire(w, hand, p ? 26 : 14);
-    if (!p) return nothing(w, input);
-    if (refuses(w, p)) return;
+    if (!p) return nothing(w, input, hand);
+    if (refuses(w, p, hand)) return;
     w.powers.last[hand] = p.id;
     const { what } = p.mind.feels;
     let much = 0;
@@ -195,7 +196,7 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
     const p = aimed(w, input);
     if (!p) {
       tire(w, hand, 14);
-      return nothing(w, input);
+      return nothing(w, input, hand);
     }
     tire(w, hand, 24);
     const s = w.powers;
@@ -209,7 +210,7 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
     s.carry = null;
     tell(w, 'throw', f.much, p.x, headOf(p), p.z, p.id, 0, f.what);
     s.last[hand] = p.id;
-    if (refuses(w, p)) return;
+    if (refuses(w, p, hand)) return;
     hit(w, p, { hurt: 0, daze: 16, dx: (p.x - w.player.x) * 0.1, dz: (p.z - w.player.z) * 0.1, by: NOBODY });
     infect(w, p, f.what, 1, mindful(w, p));
     // What spills over goes to whoever stands close, and a big armful spills far.
@@ -223,13 +224,13 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
     const s = w.powers;
     const p = aimed(w, input);
     if (!p) {
-      if (s.loose < 0) return nothing(w, input);
+      if (s.loose < 0) return nothing(w, input, hand);
       const at = end(w, s.loose);
       tell(w, 'cut', 0.6, at.x, at.y, at.z, s.loose);
       s.loose = -1;
       return;
     }
-    if (refuses(w, p)) return;
+    if (refuses(w, p, hand)) return;
     s.last[hand] = p.id;
     if (s.loose === p.id) return;
     if (s.loose < 0 || w.people[s.loose - 1].down) {
@@ -244,8 +245,8 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
   knot(w, input, hand) {
     const s = w.powers;
     const p = aimed(w, input);
-    if (!p) return nothing(w, input);
-    if (refuses(w, p)) return;
+    if (!p) return nothing(w, input, hand);
+    if (refuses(w, p, hand)) return;
     s.last[hand] = p.id;
     tire(w, hand, 16);
     const at = s.wires.findIndex((o) => o.a === PLAYER && o.b === p.id);
@@ -269,11 +270,11 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
     const p = aimed(w, input);
     if (!p) {
       if (s.ride) leave(w, false);
-      else nothing(w, input);
+      else nothing(w, input, hand);
       tire(w, hand, 14);
       return;
     }
-    if (refuses(w, p)) return;
+    if (refuses(w, p, hand)) return;
     if (s.ride) w.people[s.ride.who - 1].ridden = false;
     s.last[hand] = p.id;
     s.ride = { who: p.id, tick: w.tick };
@@ -289,8 +290,8 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
     const s = w.powers;
     // Through somebody's eyes the hands are right there.
     const p = s.ride ? w.people[s.ride.who - 1] : aimed(w, input);
-    if (!p) return nothing(w, input);
-    if (refuses(w, p)) return;
+    if (!p) return nothing(w, input, hand);
+    if (refuses(w, p, hand)) return;
     s.last[hand] = p.id;
     // Your own hand goes numb meanwhile.
     tire(w, hand, s.ride ? 26 : 80);
@@ -299,10 +300,12 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
   },
 };
 
-function nothing(w: World, input: InputFrame): void {
+function nothing(w: World, input: InputFrame, hand: Side): void {
+  const far = mindAhead(w, input, 60, (p) => p.id !== w.powers.ride?.who);
   const [x, y, z] = eyesOf(w);
   const flat = cos(input.pitch);
-  tell(w, 'miss', 0.5, x - sin(input.yaw) * flat * 3, y + sin(input.pitch) * 3, z - cos(input.yaw) * flat * 3, PLAYER);
+  if (far) tellHand(w, 'fizzle', 1, far.x, headOf(far), far.z, far.id, hand);
+  else tellHand(w, 'fizzle', 0, x - sin(input.yaw) * flat * 3, y + sin(input.pitch) * 3, z - cos(input.yaw) * flat * 3, PLAYER, hand);
 }
 
 // --- Wires ---
@@ -363,7 +366,11 @@ export function share(w: World, who: number, how: { hurt: number; daze: number; 
     if (id === PLAYER) {
       if (how.hurt > 0) w.hurtPlayer(how.hurt * FELT, who, how.dx, how.dz);
       // Your own wounds reach them in full, and then some.
-    } else hit(w, w.people[id - 1], { ...how, hurt: how.hurt * (who === PLAYER ? 1.6 : SHARED), by: how.by === PLAYER ? PLAYER : NOBODY });
+    } else if (!w.people[id - 1].down) {
+      const o = w.people[id - 1];
+      tell(w, 'share', how.hurt / 20, o.x, headOf(o), o.z, id);
+      hit(w, o, { ...how, hurt: how.hurt * (who === PLAYER ? 1.6 : SHARED), by: how.by === PLAYER ? PLAYER : NOBODY });
+    }
   }
   w.sharing = false;
 }
@@ -372,8 +379,8 @@ export function share(w: World, who: number, how: { hurt: number; daze: number; 
 
 function draft(w: World, input: InputFrame, hand: Side, half: Draft['half']): void {
   const p = aimed(w, input);
-  if (!p) return nothing(w, input);
-  if (refuses(w, p)) return;
+  if (!p) return nothing(w, input, hand);
+  if (refuses(w, p, hand)) return;
   w.powers.last[hand] = p.id;
   w.powers.draft = { who: p.id, half, hand, x: p.x, y: p.y, z: p.z, to: PLAYER, held: 0 };
   tell(w, 'draft', 1, p.x, headOf(p), p.z, p.id);
@@ -447,7 +454,9 @@ function turnCoat(w: World, p: Person, about: number): void {
     tell(w, 'refuse', 1, p.x, headOf(p), p.z, p.id);
     return;
   }
-  const was = sideOf(mind, about);
+  // Said twice, it holds longer.
+  const told = mind.lies.get(about);
+  const was = told?.was ?? sideOf(mind, about);
   const now = was === 'foe' ? 'friend' : 'foe';
   mind.lies.set(about, { was, tick: w.tick });
   mind.sides.set(about, now);

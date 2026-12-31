@@ -93,7 +93,12 @@ export const LIGHT_PARS = /* glsl */ `
     vec4 q = toSun * vec4(place + normal * (0.02 + 0.05 * (1.0 - max(facing, 0.0))), 1.0);
     vec3 p = q.xyz * 0.5 + 0.5;
     if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) return 1.0;
-    float a = spin(gl_FragCoord.xy);
+    #ifdef STEADY
+      // Up close, grain would show on skin.
+      float a = 1.3;
+    #else
+      float a = spin(gl_FragCoord.xy);
+    #endif
     float still = 0.0, moving = 0.0;
     for (int i = 0; i < 6; i++) {
       float r = sqrt((float(i) + 0.5) / 6.0) * 1.7;

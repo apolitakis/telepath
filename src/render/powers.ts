@@ -11,7 +11,7 @@ import { feelingColor, Ghost } from './thoughts.ts';
 
 const plain = new Color(PLAIN_THOUGHT);
 /** Wires are neither a feeling nor a thought: they're yours. */
-export const WIRE = new Color(0xff9d0a);
+export const WIRE = new Color(0xffb400);
 const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 
@@ -99,6 +99,10 @@ export class Works {
     this.moves[side] = next ?? null;
   }
 
+  busy(side: Side): boolean {
+    return this.moves[side] !== null;
+  }
+
   /** The pose a power wants from a hand right now, if any. */
   pose(w: World, side: Side): Move | null {
     const s = w.powers;
@@ -123,6 +127,12 @@ export class Works {
       const hand: Side = e.what === 'take' || e.what === 'enter' || e.what === 'lie' ? 'left' : 'right';
       const color = e.feeling ? feelingColor(e.feeling) : plain;
       if (e.what === 'shot' && s.ride?.who === e.who) hands.kick = 1;
+      if (e.what === 'shot' && w.people[e.who - 1].twitch > 0) {
+        // Not their idea, and it shows.
+        const at = crowd.bodies.get(e.who)!.muzzle.clone();
+        if (s.ride?.who !== e.who) spray(at, WIRE, 22, 3.4, 0.09, 0.3);
+        casts.light(at, WIRE, 2.6, 6, 0.16);
+      }
       if (e.what === 'take') {
         this.move('left', [POSES.grab, 0.09, 1500, 0.8], [POSES.pull, 0.2, 420, 0.55]);
         hands.left.push(0, 0.5, -5);
@@ -184,14 +194,35 @@ export class Works {
         const from = hands.right.tip(1).clone();
         if (!s.ride) this.flights.push({ from: () => from, to: head(e.who), color: WIRE, feeling: null, age: 0, life: 0.09, much: 1.2 });
         if (s.ride?.who !== e.who) spray(head(e.who)(), WIRE, 18, 2.5);
+      } else if (e.what === 'fizzle') {
+        // The hand goes out all the same, closes on nothing and shakes it off.
+        const side = e.hand!;
+        this.move(side, [POSES.grab, 0.1, 1400, 0.8], [POSES.pull, 0.16, 500, 0.45]);
+        hands[side].push(0, 0.3, -3.5);
+        const tip = hands[side].tip(1).clone();
+        spray(tip, plain, 12, 0.9, 0.014, 0.35);
+        if (e.how > 0) {
+          // Somebody is there, and the thought falls short.
+          const to = new Vector3(e.x, e.y, e.z).sub(tip);
+          const short = tip.clone().addScaledVector(to, Math.min(0.6, 11 / to.length()));
+          this.flights.push({ from: () => tip, to: () => short, color: plain, feeling: null, age: 0, life: 0.2, much: 0.9, land: () => spray(short, plain, 22, 1.6, 0.05, 0.5) });
+        }
+      } else if (e.what === 'share') {
+        // What hit one arrives at the other end.
+        this.surge = 1;
+        spray(head(e.who)(), WIRE, 30, 3.6, 0.08, 0.45);
+        casts.light(head(e.who)().clone(), WIRE, 1.8, 4.5, 0.3);
       } else if (e.what === 'refuse') {
+        const side = e.hand ?? 'right';
+        if (e.hand) this.move(side, [POSES.grab, 0.08, 1500, 0.8], [POSES.hurt, 0.22, 500, 0.45]);
+        casts.light(head(e.who)().clone(), WIRE, 1.4, 3, 0.2);
         // It rings off the helmet.
         const at = head(e.who)().clone();
         for (let i = 0; i < 26; i++) {
           const t = (i / 26) * Math.PI * 2;
           casts.bit(at, b.set(Math.cos(t), Math.sin(t) * 0.9, 0).applyAxisAngle(a.set(0, 1, 0), Math.atan2(w.player.x - at.x, w.player.z - at.z)).multiplyScalar(3.2), 0.05, 0.008, i % 2 ? plain : WIRE, 1.5, 0.3, 5);
         }
-        hands.right.push(0, 0.3, 2.4, 2.5);
+        hands[side].push(0, 0.3, 2.4, 2.5);
       } else if (e.what === 'helmet') {
         const at = head(e.who)().clone();
         for (let i = 0; i < 16; i++) casts.bit(at, b.set(chance(-1, 1), chance(0.2, 1.4), chance(-1, 1)).multiplyScalar(2.4 * e.how), 0.04, 0.012, WIRE, 1.3, 0.5, 2, 7);
@@ -265,7 +296,7 @@ export class Works {
         const mid = Math.sin(t * Math.PI);
         out.y += -mid * sag + Math.sin(t * far * 2.6 + seconds * 26 + strand * 3) * shake * mid;
         out.x += Math.cos(t * far * 2.1 + seconds * 21 + strand * 3) * shake * mid;
-      }, WIRE, () => 0.02 + this.surge * 0.02, () => much * (0.95 + this.surge * 1.2), 1.6, 0.5, (strand ? 1 : -1) * seconds * (1.4 + this.surge * 9));
+      }, WIRE, () => 0.024 + this.surge * 0.02, () => much * (1.25 + this.surge * 1.2), 1.6, 0.5, (strand ? 1 : -1) * seconds * (1.4 + this.surge * 9));
     };
     for (const { a: from, b: to, tick } of s.wires) {
       const [p, q] = [ends(from, 'right'), ends(to, 'right')];

@@ -10,6 +10,37 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 
     Unproven until Alex plays: what nobody has felt yet
 
+## Round 4: which of the four kits is worth an hour?
+
+Each kit is two halves, one for each hand, and any two halves can be mixed. Somebody who had never seen the game played all of them, 14 runs. That finds what is unclear and what breaks. It can't prove that something is fun.
+
+| Kit | What it is | Verdict |
+|---|---|---|
+| Take and throw | Pull a feeling out of one mind, carry it, throw it into another | **Keep.** The best first cast: the hand closes on something and you wear it. Carrying changes how you move, so you plan the way between two people. Three clear ways through a room: calm the fearful, frighten the brave, start a fight |
+| Ride | Go behind somebody's eyes, and cast from there | **Keep, and build on it.** The biggest surprise of the four. Your empty body is a price you feel, and every other half plays differently from inside |
+| Edit | Place yourself somewhere you aren't, or swap friend and foe | **Keep Place, rebuild Swap.** Place is the quiet one that solves the break-in. Swap works, but it is a switch: nothing to aim, time or read |
+| Wire | Tie minds together, yourself included | **Rebuild.** The rules work and the surprise is real when it comes, but you mostly draw lines and wait. The tie has to do something in the moment you make it |
+
+The best pairs so far: Ride with Throw, Place with Twitch at the break-in, and Take with Throw to turn a guard's gun on an officer, whose helmet then comes off.
+
+Unproven until Alex plays: all of it, above all whether Wire is dull or only badly explained
+
+## Round 3: what does one Spike feel like?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| A thrown shard | A fast, bright splinter from the hand | Dropped. It is Fireball in another color |
+| A word spat into a mind | The hand jabs, a thin line is there at once, their thought cracks and a piece of the ring falls | **Keep.** It answers on the same frame, and the damage shows on the mind and not on the skin |
+| A held note that must match their pitch | The strange one: tune yourself until the mind breaks | Dropped as an attack, too slow with three guards. The pitch stays in Listen, where every mind has its own |
+
+## Round 2: how do you see what a guard believes?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| A ghost of you where they think you are | Your own shape in light, at the wrong place | **Keep, together with the line.** It makes a lie visible |
+| A line from their eyes to that place | White and thin | **Keep.** You read a room at a glance |
+| Their view in a small picture | The strange one: you see through every eye at once | Dropped from the screen, too much to read. It came back as Ride |
+
 ## Sound round 1: what does a sunny city sound like when you can hear minds?
 
 | Idea | What it is | Verdict |
@@ -36,14 +67,8 @@ Unproven until Alex looks: whether the festival is a joy or too much after ten m
 
 ## Waiting for a round
 
-The first four kits are described in `SPEC.md`, Powers to try first. Replace any of them with a better idea.
-
 | Idea | In a line | Verdict |
 |---|---|---|
-| Take and throw | Pull a feeling out of one mind, throw it into another | Not built |
-| Wire | Tie minds together, yourself included | Not built |
-| Edit | Change one belief until the world contradicts it | Not built |
-| Ride | Cast from behind someone else's eyes | Not built |
 | Loud | Plain force that every mind can hear | On the bench |
 | Residue | Rooms replay what happened in them | On the bench |
 | Crowd | Bystanders hide and strengthen your thoughts | On the bench |

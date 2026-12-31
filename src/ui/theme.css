@@ -39,6 +39,11 @@ kbd .full { fill: currentColor; }
 .dot { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--night) 70%, transparent); transition: opacity 0.15s, transform 0.12s; }
 /* A mind is in reach. */
 .dot.mind { transform: scale(2.6); background: transparent; box-shadow: inset 0 0 0 0.8px #fff, 0 0 0 0.6px var(--night); }
+.legend { display: flex; align-items: center; gap: 9px; margin-top: 18px; font-size: 14.5px; }
+.legend i { width: 26px; height: 4px; background: #fff; }
+.legend i:not(:first-child) { margin-left: 14px; }
+.legend .gun { background: #000; }
+.legend .wire { background: #ffb03c; outline: 1.5px solid var(--night); }
 .offer { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); color: var(--paper); font-weight: 700; display: flex; gap: 10px; align-items: center; text-shadow: 0 1px 0 var(--night), 0 0 6px var(--night), 0 0 2px var(--night); }
 .offer kbd { background: var(--night); border-color: var(--night); text-shadow: none; }
 /* A kit on its stand, cut from the same saffron paint as the pages. */

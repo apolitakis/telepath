@@ -60,6 +60,8 @@ export class View {
   private edge = 0;
   /** Whose hands these are. */
   private worn = 0;
+  /** Whether they hold a gun. */
+  private gun = false;
 
   constructor(world: World, settings: Settings) {
     this.settings = settings;
@@ -124,7 +126,7 @@ export class View {
     const who = world.powers.ride?.who ?? 0;
     if (who === this.worn) return;
     this.worn = who;
-    this.hands.gun.visible = who > 0 && world.people[who - 1].kind.gun;
+    this.gun = who > 0 && world.people[who - 1].kind.gun;
     const paints = who > 0 ? figureOf(world.people[who - 1]).paints : null;
     for (const h of [this.hands.left, this.hands.right]) h.wear(paints?.[2].color, paints?.[0].color, paints?.[1].color);
   }
@@ -161,6 +163,7 @@ export class View {
     this.crowd.update(world, part, seconds);
     this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works);
+    this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.camera, passed, seconds);
     this.stands.update(world, this.camera, passed, seconds);
     this.skin(world);
@@ -178,7 +181,7 @@ export class View {
     const since = (world.tick - me.hurtAt) / 60;
     const worn = 1 - me.health / 100;
     const [s, c] = [Math.sin(eyes.yaw), Math.cos(eyes.yaw)];
-    mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? Math.min(1.9, 0.9 + since * 1.6) : Math.max(worn * 0.72, 0.62 * Math.exp(-since * 2.2) * (me.hurtAt > 0 ? 1 : 0)), Math.exp(-since * 0.7));
+    mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? Math.min(1.9, 0.9 + since * 1.6) : Math.max(worn * 0.42, 0.4 * Math.exp(-since * 2.4) * (me.hurtAt > 0 ? 1 : 0)), 0.8 * Math.exp(-since * 0.9));
     // And before the shot, from the side of whoever aims at you from where you can't see.
     for (const p of world.people) {
       if (p.gun.phase !== 'aim' && p.gun.phase !== 'fire') continue;
@@ -186,8 +189,8 @@ export class View {
       const [dx, dz] = [p.x - me.x, p.z - me.z];
       const [side, ahead] = [dx * c - dz * s, -dx * s - dz * c];
       if (Math.abs(Math.atan2(side, ahead)) < wide / 2) continue;
-      const much = 0.24 + 0.36 * (p.gun.phase === 'fire' ? 1 : 1 - p.gun.t / AIM) ** 2;
-      if (much > mood.ink.value.z) mood.ink.value.set(side, ahead, much, 2.2);
+      const much = 0.2 + 0.26 * (p.gun.phase === 'fire' ? 1 : 1 - p.gun.t / AIM) ** 2;
+      if (much > mood.ink.value.z) mood.ink.value.set(side, ahead, much, 1.8);
     }
     if (!paint) return;
     this.renderer.info.reset();

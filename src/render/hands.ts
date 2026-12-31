@@ -125,7 +125,7 @@ export const POSES = {
   claw: { at: [0.12, -0.09, -0.5], turn: [0.62, 0.2, -0.1], curl: [0.55, 0.5, 0.55, 0.5, 0.55], spread: 1.2, wrist: -0.6 },
   numb: { at: [0.21, -0.24, -0.4], turn: [-0.1, 0.35, -0.6], curl: [0.35, 0.45, 0.5, 0.55, 0.6], spread: 0.1, wrist: -0.9 },
   /** Around the grip of somebody else's gun. */
-  grip: { at: [0.15, -0.17, -0.42], turn: [0.42, 0.12, -1.15], curl: [0.5, 0.42, 0.72, 0.76, 0.8], spread: 0, wrist: 0.12 },
+  grip: { at: [0.185, -0.195, -0.42], turn: [0.42, 0.12, -1.15], curl: [0.5, 0.42, 0.72, 0.76, 0.8], spread: 0, wrist: 0.12 },
   /** On its stand, waiting to be taken. */
   offer: { at: [0.15, -0.02, -0.42], turn: [0.7, 0.45, 0.6], curl: [0.2, 0.15, 0.18, 0.24, 0.3], spread: 0.6, wrist: 0.2 },
 } as const satisfies Record<string, Pose>;

@@ -19,6 +19,8 @@ export interface Happening {
     | 'cast' | 'jab' | 'crack' | 'miss' | 'hurt' | 'out'
     // Powers, in powers.ts.
     | 'take' | 'throw' | 'soak' | 'tie' | 'knot' | 'cut' | 'draft' | 'lie' | 'swap' | 'enter' | 'leave' | 'twitch' | 'refuse'
+    // A press that finds nobody: how is 1 when somebody is there but too far. A wound that comes through a wire.
+    | 'fizzle' | 'share'
     // A helmet comes off. A kit leaves its stand. The post is touched. The prize is taken, dropped, and brought home.
     | 'helmet' | 'pick' | 'post' | 'prize' | 'drop' | 'win';
   x: number; y: number; z: number;
@@ -26,6 +28,8 @@ export interface Happening {
   how: number;
   /** Which feeling moves, when one does. */
   feeling?: Feeling;
+  /** Which hand did it, when a power did. */
+  hand?: 'left' | 'right';
   /** Whose, or -1. The player is 0. */
   who: number;
 }
@@ -111,6 +115,11 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   return w;
+}
+
+/** The same, for something a hand did. */
+export function tellHand(w: World, what: Happening['what'], how: number, x: number, y: number, z: number, who: number, hand: 'left' | 'right'): void {
+  w.happened.push({ what, how, x, y, z, who, hand });
 }
 
 /** Says that something happened. With `loud`, people within that many meters of walking hear it. */
@@ -320,7 +329,7 @@ function stepShots(w: World): void {
     w.shots.splice(i, 1);
     if (s.age >= 90 && !wall && who === -1) continue;
     tell(w, 'impact', who === -1 ? 0.4 : 1, s.x, s.y, s.z, who);
-    if (who === PLAYER) hurtPlayer(w, 11, s.by, s.dx, s.dz);
+    if (who === PLAYER) hurtPlayer(w, 9, s.by, s.dx, s.dz);
     else if (who > 0) {
       const o = w.people[who - 1];
       unhelm(w, o);

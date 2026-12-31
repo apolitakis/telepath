@@ -7,6 +7,9 @@ const CONTROLS: [Action, string][] = [
   ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['note', 'Leave a note'], ['reset', 'Start over'], ['freeze', 'Freeze time'], ['minds', 'Show minds'],
 ];
 
+/** What the lines in the world mean. */
+const LEGEND = (): HTMLElement => h('p.legend', null, h('i.gaze'), 'Somebody’s eyes', h('i.gun'), 'A gun', h('i.wire'), 'Your wire');
+
 /** The strip of paint on the left: the title, or the pause with its settings. */
 export class Pages {
   readonly root = h('div');
@@ -45,7 +48,7 @@ export class Pages {
     } else {
       const list = h('div.rows', null, ...(Object.keys(SETTINGS) as SettingName[]).map((name) => this.row(name)));
       const keys = h('div.keys', null, ...CONTROLS.flatMap(([action, words]) => [prompt(action, this.device), h('span', null, words)]));
-      this.root.replaceChildren(h('section.strip', null, h('h1', null, 'Paused'), go, message ? h('p.small', null, message) : null, list, this.tip, keys, this.extra()));
+      this.root.replaceChildren(h('section.strip', null, h('h1', null, 'Paused'), go, message ? h('p.small', null, message) : null, list, this.tip, keys, LEGEND(), this.extra()));
     }
     this.mark();
   }

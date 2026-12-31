@@ -53,9 +53,9 @@ export class Ribbons {
           float a = abs(vAlong.x);
           float core = smoothstep(0.5, 0.26, a);
           float sheath = smoothstep(1.0, 0.45, a);
-          float run = vAlong.z > 0.0 ? 0.3 + 0.7 * smoothstep(0.25, 0.8, sin(vAlong.y * vAlong.z) * 0.5 + 0.5) : 1.0;
+          float run = vAlong.z > 0.0 ? 0.7 + 0.45 * smoothstep(0.25, 0.8, sin(vAlong.y * vAlong.z) * 0.5 + 0.5) : 1.0;
           float much = vPaint.a * (core * run + sheath * 0.12);
-          gl_FragColor = vec4(vPaint.rgb * much + vec3(0.035, 0.012, 0.12) * step(0.1, vPaint.r + vPaint.g + vPaint.b) * sheath * vPaint.a * vAlong.w, min(1.0, vPaint.a * (core * 0.9 + sheath * 0.5) * vAlong.w));
+          gl_FragColor = vec4(vPaint.rgb * much + vec3(0.02, 0.008, 0.06) * step(0.1, vPaint.r + vPaint.g + vPaint.b) * sheath * (1.0 - core) * vPaint.a * vAlong.w, min(1.0, vPaint.a * (core * 0.9 + sheath * 0.5) * vAlong.w));
         }`,
     }));
     this.mesh.frustumCulled = false;

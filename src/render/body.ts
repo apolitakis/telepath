@@ -49,6 +49,7 @@ export function bodyMaterial(paints: readonly Paint[], extra: Record<string, IUn
   const kind = Array.from({ length: PAINTS }, (_, i) => new Vector4(paints[i]?.shine ?? 0.1, paints[i]?.stuff ?? 0, paints[i]?.glow ?? 0, 0));
   return new ShaderMaterial({
     side: FrontSide,
+    defines: { STEADY: 1 },
     uniforms: {
       ...shared, paints: { value: color }, kinds: { value: kind },
       /** Black ink from the hands upward: how far it has come, 0 to 1. */

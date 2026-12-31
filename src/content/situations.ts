@@ -5,7 +5,7 @@ export const SITUATIONS: readonly Situation[] = [
   { id: 'one', name: 'One guard', people: [{ kind: 'guard', at: [2.4, 0, -4.6], yaw: 170, route: [[2.4, 0, -4.6], [-5.6, 0, 0.5], [-5.6, 0, 11]] }] },
   {
     id: 'three', name: 'Three guards', people: [
-      { kind: 'guard', at: [-3.5, 0, -5.8], yaw: 180, route: [[-3.5, 0, -5.8], [-11, 0, -1], [-11, 0, 6]] },
+      { kind: 'guard', at: [-0.4, 0, -4.4], yaw: 180, route: [[-0.4, 0, -4.4], [-6.6, 0, -1.6], [-11, 0, 6]] },
       { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'fear', much: 0.45 } },
       { kind: 'guard', at: [11.9, 0, 6], yaw: 90, route: [[11.9, 0, 6], [6.6, 0, -2], [12, 0, -4]], temper: { what: 'grief', much: 0.4 } },
     ],
@@ -13,7 +13,7 @@ export const SITUATIONS: readonly Situation[] = [
   {
     id: 'mixed', name: 'Mixed company', people: [
       { kind: 'officer', at: [1.5, 0, -2.2], yaw: 180 },
-      { kind: 'guard', at: [-6, 0, -5.8], yaw: 200, route: [[-6, 0, -5.8], [-11, 0, 0], [-5.6, 0, 6]] },
+      { kind: 'guard', at: [-6.6, 0, -2.4], yaw: 200, route: [[-6.6, 0, -2.4], [-11, 0, 0], [-5.6, 0, 6]] },
       { kind: 'guard', at: [11.9, 0, 11], yaw: 90, route: [[11.9, 0, 11], [11.9, 0, -3], [6, 0, -1.5]], temper: { what: 'fear', much: 0.45 } },
       { kind: 'bystander', at: [-5.6, 0, 3], yaw: 90 },
       { kind: 'bystander', at: [7.4, 0, 9.4], yaw: -90, temper: { what: 'grief', much: 0.5 } },
@@ -34,7 +34,7 @@ export const SITUATIONS: readonly Situation[] = [
   // For tools.
   {
     id: 'pair', name: 'Two guards', people: [
-      { kind: 'guard', at: [-3.5, 0, -5.5], yaw: 180, route: [[-3.5, 0, -5.5], [-11, 0, -1], [-11, 0, 6]] },
+      { kind: 'guard', at: [-0.4, 0, -4.4], yaw: 180, route: [[-0.4, 0, -4.4], [-6.6, 0, -1.6], [-11, 0, 6]] },
       { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'fear', much: 0.45 } },
     ],
   },

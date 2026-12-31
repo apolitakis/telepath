@@ -1,7 +1,7 @@
 import { Bone, Color, Group, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { FEELING } from '../content/feelings.ts';
 import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
-import { headOf, newPerson, type Person } from '../sim/people.ts';
+import { GREET, headOf, newPerson, type Person } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial } from './body.ts';
@@ -47,6 +47,7 @@ const STANCES = {
   calm: { ...STAND, handR: [0.27, 0.86, -0.05], handL: [-0.29, 0.86, 0.02], lean: -0.05, nod: 0.02, hunch: -0.3, gunDown: 1.45, gunSide: 0 },
   grief: { ...STAND, handR: [0.22, 0.76, -0.16], handL: [-0.1, 1.5, -0.14], lean: 0.34, nod: 0.62, hunch: 0.2, sink: 0.05, gunDown: 1.45, gunSide: 0 },
   longing: { ...STAND, handR: [0.26, 0.88, -0.06], handL: [-0.12, 1.24, -0.4], lean: 0.05, nod: -0.14, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
+  greet: { ...STAND, handR: [0.24, 0.84, -0.1], handL: [-0.34, 1.78, -0.16], lean: -0.04, nod: -0.06, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
   daze: { ...STAND, handR: [0.13, 1.66, -0.1], handL: [-0.13, 1.68, -0.1], lean: 0.12, nod: 0.25, hunch: 0.6, sink: 0.08, gunDown: 1.2, gunSide: 0.6 },
   crack: { ...STAND, handR: [0.3, 1.0, -0.22], handL: [-0.3, 1.06, -0.18], lean: 0.42, nod: 0.5, hunch: 0, sink: 0.36, gunDown: 1.3, gunSide: 0.6 },
 } as const satisfies Record<string, Stance>;
@@ -157,6 +158,8 @@ class Body {
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
     const rules = ruling(p.mind);
     if (p.gun.phase === 'aim' || p.gun.phase === 'fire') return STANCES.aim;
+    const friend = p.mind.lies.get(PLAYER);
+    if (friend && friend.tick + GREET > this.tick && p.mind.sides.get(PLAYER) === 'friend') return STANCES.greet;
     if (rules === 'fear') return p.low > 0.5 ? STANCES.cower : STANCES.fear;
     if (rules === 'grief') return STANCES.grief;
     if (rules === 'longing') return STANCES.longing;
@@ -294,6 +297,7 @@ class Body {
       const loose = stance === STANCES.calm || stance === STANCES.longing || stance === STANCES.grief ? 1 : 0.25;
       out.z += side * Math.sin(phase) * 0.16 * pace * loose;
       out.y += breath * 0.004;
+      if (stance === STANCES.greet && side < 0) out.x += Math.sin(seconds * 9) * 0.09;
       if (stance === STANCES.aim) out.y += p.pitch * -hand.z * 0.8;
       if (stance === STANCES.fear || stance === STANCES.cower) out.x += Math.sin(seconds * 31 + side) * 0.006;
       return chest.localToWorld(out);

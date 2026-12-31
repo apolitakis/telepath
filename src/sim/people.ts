@@ -106,6 +106,8 @@ const LOW = 0.62;
 const BETWEEN = 7;
 export const AIM = 48;
 const CALL = 42;
+/** How long somebody waves at a new friend. */
+export const GREET = 110;
 /** Meters around the start. */
 const HAVEN = 5.5;
 /** How far a voice carries along the way sound walks. */
@@ -268,6 +270,7 @@ function see(w: World, p: Person, ticks: number): void {
 
 /** Nobody picks a fight with whoever is still choosing a kit. */
 function safe(w: World, p: Person): boolean {
+  if (w.place.stands && w.tick < 60) return true;
   const { start, stands } = w.place;
   return stands !== undefined && length(w.player.x - start.x, w.player.z - start.z) < HAVEN && !p.mind.where.has(PLAYER);
 }
@@ -527,6 +530,13 @@ function act(w: World, p: Person): void {
   }
   switch (want.do) {
     case 'post': {
+      // Somebody just became a friend: a wave, and a moment to look.
+      const l = mind.lies.get(PLAYER);
+      if (l && sideOf(mind, PLAYER) === 'friend' && w.tick - l.tick < GREET) {
+        stop(p);
+        faceTo(p, w.player.x, w.player.z, 6);
+        break;
+      }
       const stops = p.route.length > 0 ? p.route : [p.post];
       const to = stops[p.leg % stops.length];
       if (walk(w, p, to, p.kind.stroll, 0.5)) {
@@ -792,7 +802,7 @@ function fight(w: World, p: Person, who: number): number {
   switch (gun.phase) {
     case 'down':
     case 'rest':
-      if (gun.phase === 'down') Object.assign(gun, { phase: 'rest', t: 8 });
+      if (gun.phase === 'down') Object.assign(gun, { phase: 'rest', t: angry ? 14 : 38 });
       if (--gun.t <= 0 && seesPlace && off < 0.5 && !inWay) {
         Object.assign(gun, { phase: 'aim', t: angry ? AIM * 0.6 : AIM });
         tell(w, 'aim', 1, p.x, eye, p.z, p.id);

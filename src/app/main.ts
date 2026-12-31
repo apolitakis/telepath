@@ -1,5 +1,6 @@
 import '../ui/theme.css';
 import { BLOCK, DOORS, HALVES, KINDS, KITS, OFFERED, POST, PRIZE, SITUATIONS, STANDS, START } from '../content/index.ts';
+import { FEELING } from '../content/feelings.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
 import { PLAYER, sideOf } from '../sim/mind.ts';
@@ -26,6 +27,9 @@ const options = readOptions(location.search);
 const settings = loadSettings(options.set);
 const radians = Math.PI / 180;
 
+/** How often the player has gone behind other eyes. The first time gets a word. */
+let enters = 0;
+let ties = 0;
 /** Which situation is on. */
 let waits = Math.max(0, SITUATIONS.findIndex((s) => s.id === options.situation));
 const afterThis = (): number => (waits + 1) % OFFERED;
@@ -107,10 +111,16 @@ function tick(input: InputFrame): void {
     if (e.what === 'enter' || e.what === 'leave') {
       eyes.fly = { ...was, left: FLY };
       eyes.from = eyes.to;
+      if (e.what === 'enter' && enters++ === 0) say('Again, at nobody, takes you home', 2.6);
     } else if (e.what === 'prize') say('Now get it home');
     else if (e.what === 'win') say('Out with it, and nobody saw a thing', 4);
     else if (e.what === 'drop') say('It fell');
     else if (e.what === 'pick') say(named(), 1.4);
+    else if (e.what === 'take') say(FEELING[e.feeling!].carry, 2);
+    else if (e.what === 'fizzle' && e.how > 0) say('Too far', 0.7);
+    else if (e.what === 'refuse') say('The helmet shuts you out', 1.2);
+    else if (e.what === 'tie' && e.how < 1) say('Now somebody else', 1.4);
+    else if (e.what === 'tie' && ties++ === 0) say('What one feels, the other feels', 2);
   }
   if (eyes.fly.left > 0) eyes.fly.left -= DT;
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
@@ -367,7 +377,10 @@ function frame(now: number): void {
 /** What is within reach, in words. Drawn again only when it changes. */
 let offered = '';
 function offers(): void {
-  const stand = pages.open ? null : standAhead(world);
+  const { powers } = world;
+  const near = pages.open ? null : standAhead(world);
+  // A stand whose both halves you hold has nothing to say.
+  const stand = near && (powers.left !== near.left || powers.right !== near.right) ? near : null;
   const door = pages.open || stand ? null : doorAhead(world);
   const post = !pages.open && !stand && postAhead(world);
   const prize = !pages.open && prizeAhead(world);
@@ -379,7 +392,7 @@ function offers(): void {
   const key = (action: 'use' | 'left' | 'right'): HTMLElement => prompt(action, controls.device);
   if (stand) {
     const half = (hand: 'left' | 'right'): HTMLElement => h('p', null, key(hand), h('b', null, HALVES[stand[hand]].name), h('span', null, HALVES[stand[hand]].line));
-    offer.replaceChildren(h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), half('left'), half('right'), h('p.both', null, key('use'), h('b', null, 'Take both')));
+    offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), h('p.both', null, key('use'), h('b', null, 'Take both'))].filter((e) => e !== null));
   } else if (post) offer.replaceChildren(key('use'), SITUATIONS[afterThis()].name);
   else if (prize) offer.replaceChildren(key('use'), 'Take it');
   else if (door) offer.replaceChildren(key('use'), door.locked && !door.wide ? 'Locked' : door.wide ? 'Close' : 'Open');

@@ -23,9 +23,10 @@ async function withKeys(): Promise<void> {
   await page.click('.main');
   await until('a click does not start the game', () => window.telepath?.controls.active === true);
   if (!(await page.evaluate(() => document.pointerLockElement !== null))) problems.push('the mouse is not caught');
+  const from = await page.evaluate(() => window.telepath!.world.player.z);
   await page.keyboard.down('KeyW');
   await until('time does not move', () => window.telepath!.world.tick > 40);
-  if (await page.evaluate(() => window.telepath!.world.player.z > 19)) problems.push('W does not walk');
+  await until('W does not walk', new Function(`return window.telepath.world.player.z < ${from - 1}`) as () => boolean);
   const yaw = await page.evaluate(() => window.telepath!.controls.yaw);
   await page.mouse.move(200, 100);
   await page.mouse.move(260, 100);

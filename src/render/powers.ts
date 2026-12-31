@@ -284,14 +284,17 @@ export class Works {
         const from = hands.right.tip(1).clone();
         if (!s.ride) this.flights.push({ from: () => from, to: head(e.who), color: WIRE, feeling: null, age: 0, life: 0.09, much: 1.2 });
         if (s.ride?.who !== e.who) spray(head(e.who)(), WIRE, 18, 2.5);
-      } else if (e.what === 'fizzle') {
+      } else if (e.what === 'given' && e.feeling) {
+        const from = hands.left.palm(new Vector3());
+        this.flights.push({ from: () => from, to: head(e.who), color: feelingColor(e.feeling).clone(), feeling: e.feeling, age: 0, life: 0.2, much: 1 });
+      } else if (e.what === 'fizzle' || e.what === 'empty') {
         // The hand goes out all the same, closes on nothing and shakes it off.
         const side = e.hand!;
         this.move(side, [POSES.grab, 0.1, 1400, 0.8], [POSES.pull, 0.16, 500, 0.45]);
         hands[side].push(0, 0.3, -3.5);
         const tip = hands[side].tip(1).clone();
         spray(tip, plain, 12, 0.9, 0.014, 0.35);
-        if (e.how > 0) {
+        if (e.what === 'fizzle' && e.how > 0) {
           // Somebody is there, and the thought falls short.
           const to = new Vector3(e.x, e.y, e.z).sub(tip);
           const short = tip.clone().addScaledVector(to, Math.min(0.6, 11 / to.length()));

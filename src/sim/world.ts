@@ -20,7 +20,7 @@ export interface Happening {
     // Powers, in powers.ts.
     | 'take' | 'throw' | 'soak' | 'tie' | 'knot' | 'cut' | 'draft' | 'lie' | 'trade' | 'forget' | 'echo' | 'faded' | 'enter' | 'leave' | 'twitch' | 'refuse'
     // A press that finds nobody: how is 1 when somebody is there but too far. A wound that comes through a wire.
-    | 'fizzle' | 'share'
+    | 'fizzle' | 'share' | 'empty' | 'given'
     // A Listener hears a cast, a crowd covers one, a Listener shuts you up. A drone rams.
     | 'ring' | 'cover' | 'hush' | 'ram'
     // A helmet comes off. A kit leaves its stand. The post is touched. The prize is taken, dropped, and brought home.
@@ -297,7 +297,8 @@ function stepPrize(w: World): void {
   Object.assign(prize, { x: who.x, y: who.y + 1, z: who.z });
   const home = w.place.start;
   if (length(who.x - home.x, who.z - home.z) > 4) return;
-  prize.won = true;
+  // Out of the hand it goes, and stays over the ring.
+  Object.assign(prize, { won: true, by: -1, x: home.x, y: home.y + 1.5, z: home.z - 1.6 });
   tell(w, 'win', 1, who.x, who.y + 1, who.z, PLAYER);
 }
 

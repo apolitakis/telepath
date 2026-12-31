@@ -85,6 +85,8 @@ placeEyes();
 eyes.from = eyes.to;
 
 let showMinds = options.minds;
+/** Somebody with a gun has seen you for what you are. */
+let known = false;
 /** Q is held. */
 let listening = false;
 /** Ticks since the player was knocked out. */
@@ -103,6 +105,7 @@ function say(text: string, forSeconds = 1.6): void {
 let quiet = 0;
 
 function tick(input: InputFrame): void {
+  const held = world.powers.memory?.who;
   listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone;
   step(world, input);
   view.happen(world);
@@ -115,9 +118,11 @@ function tick(input: InputFrame): void {
   if (world.happened.some((e) => e.what === 'post')) {
     waits = afterThis();
     restart();
-    const { goal, name } = SITUATIONS[waits];
-    return say(goal ?? name, goal ? 4.5 : 2.2);
+    return say(SITUATIONS[waits].name, 2.2);
   }
+  const { goal } = SITUATIONS[waits];
+  if (goal && world.tick === 70) say(goal, 5);
+  if (!known && world.people.some((p) => p.kind.gun && !p.down && !p.ridden && p.mind.sees.has(PLAYER) && sideOf(p.mind, PLAYER) === 'foe')) known = true;
   const was = { ...eyes.to };
   placeEyes();
   for (const e of world.happened) {
@@ -125,12 +130,20 @@ function tick(input: InputFrame): void {
       eyes.fly = { ...was, left: FLY };
       eyes.from = eyes.to;
       if (e.what === 'enter') first('enter', 'Again, at nobody, takes you home');
+      else if (e.how === 1 && !world.player.gone) first('torn', 'A hit pulls you back into your own body');
     } else if (e.what === 'prize') say('Now get it home, to the gold ring', 3);
-    else if (e.what === 'win') say('Out with it, and nobody saw a thing', 4);
+    else if (e.what === 'win') say(`Home in ${Math.floor(world.tick / 3600)}:${String(Math.floor(world.tick / 60) % 60).padStart(2, '0')}. ${known ? 'They know your face now' : 'Nobody saw a thing'}`, 7);
     else if (e.what === 'drop') say('It fell');
     else if (e.what === 'pick') say(named(), 1.4);
     else if (e.what === 'take') say(FEELING[e.feeling!].carry, 2);
     else if (e.what === 'fizzle' && e.how > 0) say('Too far', 0.7);
+    else if (e.what === 'fizzle' && world.powers.right === 'give' && world.powers.carry && e.hand === 'right') say('Nobody there to give it to', 1.4);
+    else if (e.what === 'empty') say('Nothing to give yet. Borrow first', 1.6);
+    else if (e.what === 'given' && e.feeling) say(`You keep theirs, they get your ${FEELING[e.feeling].name.toLowerCase()}`, 2.4);
+    else if (e.what === 'given') first('given legs', 'Now they walk to each other, and feel the same');
+    else if (e.what === 'throw') first('throw', 'Theirs now, and it spills onto whoever stands close');
+    else if (e.what === 'lie' && world.powers.thing === 'memory' && world.powers.right === 'give') first(e.who === held ? 'laid' : 'handed', e.who === held ? 'They remember you there, and go there' : 'Now they remember it, and go there');
+    else if (e.what === 'trade') first('trade', 'Each wakes up in the other’s body');
     else if (e.what === 'refuse') say(world.people[e.who - 1].kind.flies ? 'Nobody in there. Follow the thread' : world.people[e.who - 1].shut ? 'The helmet shuts you out' : 'Not twice', 1.4);
     else if (e.what === 'hush' && e.who === PLAYER) say('Hushed. Nothing leaves your head for a while', 2.6);
     else if (e.what === 'thing') sayThing();
@@ -147,6 +160,11 @@ function tick(input: InputFrame): void {
     else if (e.what === 'tie' && e.how < 1) say('Now somebody else', 1.4);
     else if (e.what === 'tie') first('tie', 'What one feels, the other feels');
   }
+  if (listening && world.prize && world.prize.by < 0 && !world.prize.won) first('where', 'Up there. Every mind here knows a way in', 3.5);
+  if (word.style.opacity === '0' && world.people.some((p) => {
+    const b = p.mind.where.get(PLAYER);
+    return b && !p.down && !p.ridden && b.sure > 0.6 && sideOf(p.mind, PLAYER) === 'foe' && Math.hypot(b.x - world.player.x, b.z - world.player.z) > 3 && Math.hypot(b.x - world.player.x, b.z - world.player.z) < 14 && b.tick < world.tick - 20;
+  })) first('ghost', 'That shape is where they think you are', 3);
   const { left, right } = world.powers;
   if (((world.player.pressed & BUTTON.left && !left) || (world.player.pressed & BUTTON.right && !right)) && !world.powers.ride && !standAhead(world)) say(left || right ? 'Empty hand' : 'Empty hands. The stands have powers', 1.4);
   if (eyes.fly.left > 0) eyes.fly.left -= DT;
@@ -183,6 +201,7 @@ function named(): string {
 
 function restart(): void {
   world = fresh(world);
+  known = false;
   view.reset();
   voices.reset();
   controls.yaw = world.player.yaw;

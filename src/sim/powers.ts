@@ -270,7 +270,7 @@ export function stepPowers(w: World, input: InputFrame): void {
     else if (!idle(w)) nothing(w, input, hand);
     else {
       DO[half](w, input, hand);
-      if (!w.happened.some((e) => e.what === 'fizzle')) ring(w, LOUD[half]);
+      if (!w.happened.some((e) => e.what === 'fizzle' || e.what === 'empty')) ring(w, LOUD[half]);
     }
   }
   if (s.draft) drag(w, input, s.draft);
@@ -293,8 +293,9 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
       const f = o.mind.feels;
       much += f.what === what ? Math.max(0.5, f.much) : 0;
       if (o !== p && f.what !== what) continue;
-      // What was under it comes up.
-      o.mind.feels = { what: OPPOSITE[f.what], much: 0.78, about: f.about === NOBODY ? mindful(w, o) : f.about };
+      // What was under it comes up, unless your hand was full: then they get what was in it.
+      const { carry } = w.powers;
+      o.mind.feels = { what: carry && carry.what !== what ? carry.what : OPPOSITE[f.what], much: 0.78, about: f.about === NOBODY ? mindful(w, o) : f.about };
       o.mind.wants = { do: 'post' };
       o.way = null;
       hit(w, o, { hurt: 0, daze: 24, dx: (w.player.x - o.x) * 0.1, dz: (w.player.z - o.z) * 0.1, by: PLAYER });
@@ -302,6 +303,7 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
     const { carry } = w.powers;
     w.powers.carry = { what, much: Math.min(1.5, much + (carry?.what === what ? carry.much : 0)) };
     tell(w, 'take', much, p.x, headOf(p), p.z, p.id, 0, what);
+    if (carry && carry.what !== what) tell(w, 'given', 1, p.x, headOf(p), p.z, p.id, 0, carry.what);
   },
   throw(w, input, hand) {
     const p = aimed(w, input);
@@ -463,23 +465,26 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
     if (p && refuses(w, p, hand)) return;
     if (p) s.last[hand] = p.id;
     if (s.thing === 'memory') {
-      if (!s.memory) return nothing(w, input, hand);
+      if (!s.memory) return empty(w, hand);
       tire(w, hand, 24);
       // Into a mind: you're where the memory says. On the ground: you're there, for the one it came from.
       const to = p ?? w.people[s.memory.who - 1];
       const at = p ? s.memory : ground(w, input);
-      if (!to.down) for (const o of minds(w, to)) lie(w, o, at);
+      if (!to.down) for (const o of minds(w, to)) lie(w, o, at, 260);
       tell(w, 'lie', 1, at.x, at.y + 1.2, at.z, to.id);
       s.memory = null;
     } else if (s.thing === 'legs') {
       const at = s.wires.findLastIndex((o) => o.a === PLAYER && o.b !== p?.id);
-      if (at < 0) return nothing(w, input, hand);
+      if (at < 0) return empty(w, hand);
       tire(w, hand, 20);
       const [{ b }] = s.wires.splice(at, 1);
-      if (p) wire(w, b, p.id);
+      if (p) {
+        wire(w, b, p.id);
+        tell(w, 'given', 1, p.x, headOf(p), p.z, p.id);
+      }
       else tell(w, 'cut', 1, w.people[b - 1].x, headOf(w.people[b - 1]), w.people[b - 1].z, b);
     } else {
-      if (!s.ride) return nothing(w, input, hand);
+      if (!s.ride) return empty(w, hand);
       tire(w, hand, 30);
       const host = w.people[s.ride.who - 1];
       leave(w, false);
@@ -490,6 +495,12 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
 
 /** How long a memory stays in your hand. */
 const MEMORY = 900;
+
+/** There is nothing in the hand to give. */
+function empty(w: World, hand: Side): void {
+  tellHand(w, 'empty', 1, w.player.x, w.player.y + 1.2, w.player.z, PLAYER, hand);
+  tire(w, hand, 14);
+}
 
 function nothing(w: World, input: InputFrame, hand: Side): void {
   const far = mindAhead(w, input, 60, (p) => p.id !== w.powers.ride?.who);
@@ -672,7 +683,7 @@ function behind(w: World, p: Person): { x: number; y: number; z: number } {
 }
 
 /** You are over there now. The eyes follow the belief, so for a moment they miss the real you. */
-function lie(w: World, p: Person, at: { x: number; y: number; z: number }): void {
+function lie(w: World, p: Person, at: { x: number; y: number; z: number }, holds = 100): void {
   const { mind } = p;
   if (mind.wary > 0.8) {
     tell(w, 'refuse', 1, p.x, headOf(p), p.z, p.id);
@@ -680,7 +691,7 @@ function lie(w: World, p: Person, at: { x: number; y: number; z: number }): void
   }
   believe(mind, PLAYER, at.x, at.y, at.z, 1, w.tick, true);
   mind.sees.delete(PLAYER);
-  p.blind = Math.round(100 * (1 - mind.wary));
+  p.blind = Math.round(holds * (1 - mind.wary));
   p.gun.phase = 'down';
   p.call = 0;
   p.cover = p.way = null;

@@ -48,6 +48,7 @@ const WANTS: Partial<Record<Mind['wants']['do'], readonly string[]>> = {
 /** `turn` changes now and then, so that a mind moves on to another thought. */
 export function thoughtOf(m: Mind, turn: number): string {
   const rules = ruling(m);
+  if (m.knows && !rules && m.wary < 0.3 && m.wants.do === 'post' && turn % 3 !== 2) return m.knows[turn % m.knows.length];
   const from = rules ? RULED[rules] : (m.wary > 0.3 && m.wants.do !== 'fight' ? ['Don’t trust your eyes.', 'It lied to me.'] : WANTS[m.wants.do] ?? IDLE[m.feels.what]);
   return from[turn % from.length];
 }

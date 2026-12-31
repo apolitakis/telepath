@@ -47,6 +47,8 @@ export interface Cast {
   /** Places to walk between instead of standing. */
   route?: readonly (readonly [x: number, y: number, z: number])[];
   temper?: { what: Feeling; much: number };
+  /** What they think about when nothing is wrong, for those who Listen. */
+  knows?: readonly string[];
   /** Whose mind flies it, by their place in the list, from 1. */
   pilot?: number;
 }
@@ -131,6 +133,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
   const temper = { ...(cast.temper ?? kind.temper), about: NOBODY };
   const mind = newMind(temper, kind.trained ?? kind.gun);
   mind.sides.set(PLAYER, kind.player);
+  if (cast.knows) mind.knows = cast.knows;
   return {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),

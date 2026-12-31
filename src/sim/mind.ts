@@ -57,6 +57,8 @@ export type Want =
   | { do: 'go'; who: number; x: number; y: number; z: number };
 
 export interface Mind {
+  /** What only this one knows, and thinks about when nothing is wrong. */
+  knows?: readonly string[];
   /** Sees: who is in view, and how clearly, 0 to 1. At 1 there is no doubt. */
   readonly sees: Map<number, number>;
   /** Believes: where others are, and whose side they're on. */

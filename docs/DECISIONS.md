@@ -2,6 +2,8 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **All songs and pitched sounds share the key of D,** 2026-12-31. A mind keeps one pitch whatever plays, and never clashes with the music. Undo in `src/audio/songs` and `sfx.ts`
+- **Long Noon plays in the game, and two rivals wait on the listening page,** 2026-12-31. Strings and hand drums sound like daylight, where a club track sounds like the night we avoid. Undo with `SONG` in `src/audio/index.ts`
 - **Danger is black ink** creeping in from the edges, 2026-12-31. The world is so bright that black is the one color free to mean only this. Undo in `src/render/finish.ts`
 - **The interface is one strip of saffron paint** with indigo type, square corners, Dela Gothic One and Schibsted Grotesk, 2026-12-31. It's cut from the world's own paint. Undo in `src/ui/theme.css`
 - **Hold Shift to run, tap it to dash,** 2026-12-31. A first press answers at once and one key less to learn. X and a side button also dash. Undo in `src/app/controls.ts`

@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import { FEELINGS, loopOf } from '../src/audio/feelings.ts';
+import { Gate } from '../src/audio/gate.ts';
+import { Heat } from '../src/audio/heat.ts';
+import { carries, Minds, type Mind } from '../src/audio/minds.ts';
+import type { Mixer } from '../src/audio/mixer.ts';
+import { Player } from '../src/audio/player.ts';
+import { barsOf, notesOf, readBass, type Track } from '../src/audio/song.ts';
+import { SONGS } from '../src/audio/songs/index.ts';
+import { onSphere, seenFrom } from '../src/audio/space.ts';
+
+describe.each(Object.values(SONGS))('$name', (song) => {
+  it('stays in its key, and every layer plays somewhere', () => {
+    for (const layer of song.layers) {
+      let played = 0;
+      for (let bar = 0; bar < barsOf(song); bar++) {
+        for (const n of notesOf(song, layer, bar)) {
+          played++;
+          for (const midi of [...n.midi, n.slideTo ?? n.midi[0] ?? song.key[0]]) expect(song.key, `${layer.name}, bar ${bar}, note ${midi}`).toContain(midi % 12);
+        }
+      }
+      expect(played, layer.name).toBeGreaterThan(0);
+      expect(Math.max(...layer.loud), layer.name).toBeGreaterThan(0);
+    }
+  });
+
+  it('has whole bars, and tunes that never play over themselves', () => {
+    for (const layer of song.layers) {
+      if (layer.kind === 'bass') for (const line of layer.line) expect(readBass(line), layer.name).toHaveLength(16);
+      else if (layer.kind === 'tune') {
+        for (const tune of Object.values(layer.tune)) {
+          const starts = tune.map(([bar, step, , long]) => [bar * 16 + step, long]);
+          starts.forEach(([at, long], i) => expect(at + long, `${layer.name}, ${at}`).toBeLessThanOrEqual(starts[i + 1]?.[0] ?? 128));
+        }
+      } else {
+        expect(128 % layer.beat.length, `${layer.name} ${layer.beat.length}`).toBe(0);
+        expect(layer.beat, layer.name).toMatch(/^[-Xx.]+$/);
+      }
+    }
+  });
+
+  it('plays something at every level', () => {
+    for (let level = 0; level < 5; level++) expect(song.layers.filter((l) => l.loud[level] > 0).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/** Stands in for every node and method of Web Audio. */
+const anything: unknown = new Proxy(() => anything, { get: (_, name) => (name === Symbol.toPrimitive ? () => 0 : anything), set: () => true });
+const pretend = (): { ctx: Record<string, unknown>; mixer: Mixer } => {
+  const ctx = new Proxy({ currentTime: 0, sampleRate: 8 } as Record<string, unknown>, { get: (at, name) => (name in at ? at[name as string] : anything) });
+  return { ctx, mixer: { ctx, music: anything, reverb: anything, minds: anything } as unknown as Mixer };
+};
+
+const track = (step: (...at: Parameters<Track['step']>) => unknown): Track => ({ song: { ...SONGS['long-noon'], bpm: 150 }, bars: 8, step: (...at) => void step(...at) });
+
+/** Plays for some seconds at 60 frames each, and hands back every step's time, place and level. A bar lasts 1.6 s. */
+const listen = (seconds: number, each: (player: Player, frame: number) => void) => {
+  const { ctx, mixer } = pretend();
+  const steps: { t: number; bar: number; step: number; level: number }[] = [];
+  const player = new Player(mixer);
+  player.play(track((_, t, bar, step, __, level) => steps.push({ t, bar, step, level })), 0);
+  for (let i = 0; i < seconds * 60; i++) {
+    ctx.currentTime = i / 60;
+    each(player, i);
+    player.update();
+  }
+  return steps;
+};
+
+describe('player', () => {
+  it.each(['setLevel', 'swell'] as const)('%s changes the level on a bar line, soon', (how) => {
+    const steps = listen(8, (player, frame) => frame === 130 && player[how](3));
+    const turn = steps.findIndex((s) => s.level === 3);
+    expect(steps[turn].step).toBe(0);
+    expect(steps[turn].t).toBeGreaterThan(130 / 60);
+    expect(steps[turn].t).toBeLessThan(130 / 60 + 1.6 + 0.3);
+    expect(steps.slice(turn).every((s) => s.level === 3)).toBe(true);
+  });
+
+  it('starts where it is told, and jumps on a bar line', () => {
+    const heard: number[] = [];
+    const steps = listen(8, (player, frame) => {
+      if (frame === 0) player.jump(5);
+      if (frame === 150) player.jump(2);
+      heard.push(player.heard()?.bar ?? -1);
+    });
+    expect(steps[0]).toMatchObject({ bar: 5, step: 0 });
+    const turn = steps.findIndex((s) => s.bar === 2);
+    expect(steps[turn].step).toBe(0);
+    expect(steps[turn - 1]).toMatchObject({ bar: 6, step: 15 });
+    expect(heard[180]).toBeCloseTo(6 + (3 - 1.7) / 1.6, 1);
+  });
+
+  it('keeps every step in order and evenly apart, also after a long pause', () => {
+    const { ctx, mixer } = pretend();
+    const times: number[] = [];
+    const player = new Player(mixer);
+    player.play(track((_, t) => times.push(t)), 0);
+    for (const now of [0, 0.1, 0.3, 30, 30.1, 30.2]) {
+      ctx.currentTime = now;
+      player.update();
+    }
+    for (let i = 1; i < times.length; i++) expect(((times[i] - times[i - 1]) / 0.1) % 1).toBeOneOf([expect.closeTo(0, 5), expect.closeTo(1, 5)]);
+    expect(times.filter((t) => t > 1 && t < 29)).toEqual([]);
+  });
+});
+
+describe('heat', () => {
+  /** Feeds one tension per 0.1 s and returns the level after each. */
+  const run = (heat: Heat, from: number, seconds: number, tension: number): number[] => Array.from({ length: seconds * 10 }, (_, i) => heat.update(tension, from + i / 10));
+
+  it.each([0, 1, 2, 3, 4])('settles on the level that tension %i names', (tension) => {
+    const heat = new Heat();
+    expect(run(heat, 0, 20, tension).at(-1)).toBe(tension);
+    run(heat, 20, 20, 4);
+    expect(run(heat, 40, 60, tension).at(-1)).toBe(tension);
+  });
+
+  it('goes straight to a fight within a second, and falls one level at a time', () => {
+    const heat = new Heat();
+    expect(new Set(run(heat, 0, 1, 3))).toEqual(new Set([0, 3]));
+    run(heat, 1, 11, 3);
+    const falling = run(heat, 12, 60, 0);
+    expect(falling.at(-1)).toBe(0);
+    falling.forEach((l, i) => i > 0 && expect(falling[i - 1] - l).toBeOneOf([0, 1]));
+  });
+
+  it('does not flicker when tension wobbles between two levels', () => {
+    const heat = new Heat();
+    run(heat, 0, 20, 2);
+    expect(new Set(Array.from({ length: 600 }, (_, i) => heat.update(i % 10 < 5 ? 1.5 : 2.5, 20 + i / 10))).size).toBe(1);
+  });
+});
+
+describe('space', () => {
+  const ears = { x: 10, y: 1.6, z: 5, yaw: 0 };
+  it('hears right as right, whichever way you look', () => {
+    expect(seenFrom(ears, 13, 1.6, 5)).toMatchObject({ x: 3, z: 0 });
+    // A quarter turn to the left looks toward -x, so what was ahead is now on the right.
+    const turned = seenFrom({ ...ears, yaw: Math.PI / 2 }, 10, 1.6, 1);
+    expect(turned.x).toBeCloseTo(4);
+    expect(turned.z).toBeCloseTo(0);
+    expect(seenFrom({ ...ears, yaw: Math.PI / 2 }, 8, 1.6, 5).z).toBeCloseTo(-2);
+  });
+  it('has a direction even for a sound inside your head', () => {
+    const at = onSphere({ x: 0, y: 0, z: 0 });
+    expect(Math.hypot(at.x, at.y, at.z)).toBeCloseTo(1);
+  });
+});
+
+describe('minds', () => {
+  it('carry farther while you Listen, and fade with distance', () => {
+    for (let m = 0; m < 60; m++) {
+      expect(carries(m, true)).toBeGreaterThan(carries(m, false));
+      expect(carries(m, true)).toBeGreaterThan(carries(m + 1, true));
+    }
+  });
+
+  it('never play more than six at once, and let go of whoever leaves', () => {
+    const { ctx, mixer } = pretend();
+    let playing = 0;
+    ctx.createBufferSource = () => ({ playbackRate: {}, connect: () => {}, start: () => playing++, stop: () => playing--, addEventListener: () => {} });
+    ctx.createBuffer = () => ({ duration: 4, copyToChannel: () => {} });
+    const minds = new Minds(mixer);
+    while (minds.prepare());
+    const crowd = (count: number, feeling: string | null): Mind[] => Array.from({ length: count }, (_, id) => ({ id, x: id, y: 0, z: 0, feeling, strength: 1 }));
+    const ears = { x: 0, y: 0, z: 0, yaw: 0 };
+    minds.update(crowd(20, 'fear'), ears, true, 1);
+    expect(playing).toBe(6);
+    minds.update(crowd(20, 'grief'), ears, true, 1);
+    expect(playing).toBe(6);
+    minds.update(crowd(20, null), ears, true, 1);
+    expect(playing).toBe(0);
+  });
+
+  it.each(FEELINGS)('%s goes round without a click', (feeling) => {
+    const loop = loopOf(feeling);
+    let steepest = 0;
+    for (let i = 1; i < loop.length; i++) steepest = Math.max(steepest, Math.abs(loop[i] - loop[i - 1]));
+    expect(steepest).toBeGreaterThan(0);
+    expect(Math.abs(loop[0] - loop[loop.length - 1])).toBeLessThanOrEqual(steepest);
+    expect(loop.every(Number.isFinite)).toBe(true);
+  });
+});
+
+it('the gate lets everybody speak, but nobody twice at once', () => {
+  const gate = new Gate();
+  expect([gate.ask('say', 1, 0), gate.ask('say', 1, 0.1), gate.ask('say', 2, 0.1), gate.ask('say', 1, 1)]).toEqual([true, false, true, true]);
+  expect(Array.from({ length: 20 }, (_, who) => gate.ask('tread', who, 5)).filter(Boolean)).toHaveLength(6);
+});

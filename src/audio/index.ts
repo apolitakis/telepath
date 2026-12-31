@@ -1,0 +1,121 @@
+import { Gate } from './gate.ts';
+import { Heat } from './heat.ts';
+import { Minds, type Mind } from './minds.ts';
+import { createMixer, type Mixer } from './mixer.ts';
+import { Player } from './player.ts';
+import { SOUNDS, type SoundName } from './sfx.ts';
+import { TRACKS, type SongName } from './songs/index.ts';
+import { seenFrom, type Ears } from './space.ts';
+
+export type { Mind } from './minds.ts';
+export type { Ears } from './space.ts';
+
+/** The song the game plays. Alex can hear the rivals on the listening page. */
+const SONG: SongName = 'long-noon';
+
+/** What happened, as `src/sim/world.ts` tells it. A `what` that has no sound in SOUNDS stays silent. */
+export interface Heard {
+  what: string;
+  x: number;
+  y: number;
+  z: number;
+  how: number;
+  /** 0 is the player. */
+  who?: number;
+}
+
+/** Things only the player does, so they come from the middle, not from a place. */
+const OWN = new Set(['jump', 'land', 'dash', 'climb', 'step', 'back', 'cast', 'hurt', 'out']);
+
+export interface Moment {
+  /** Seconds since the last call. */
+  dt: number;
+  /** 0 nobody suspects anything, 1 somebody does, 2 they are looking for you, 3 a fight, 4 you are losing it. */
+  tension: number;
+  ears: Ears;
+  minds: readonly Mind[];
+  listening: boolean;
+}
+
+/** Everything the game sounds like. Every call is safe before `wake`, and then does nothing. */
+export class Sound {
+  /** 0 to 10 each. Read on every update, so a settings page can simply change them. */
+  private readonly settings: { volume: number; music: number };
+  private mixer: Mixer | null = null;
+  private player: Player | null = null;
+  private minds: Minds | null = null;
+  private readonly heat = new Heat();
+  private readonly gate = new Gate();
+  private ears: Ears = { x: 0, y: 0, z: 0, yaw: 0 };
+  private listening = false;
+
+  constructor(settings: { volume: number; music: number }) {
+    this.settings = settings;
+  }
+
+  /** Browsers only allow sound after a key or click, so call this from one. Calling it again does no harm. */
+  wake(): void {
+    if (!this.mixer) {
+      const ctx = new AudioContext({ latencyHint: 'interactive' });
+      this.mixer = createMixer(ctx);
+      this.setVolumes(this.mixer);
+      this.player = new Player(this.mixer);
+      this.player.play(TRACKS[SONG], this.heat.level, 0);
+      const minds = (this.minds = new Minds(this.mixer));
+      // One loop at a time, so nothing stutters.
+      const prepare = (): void => void (minds.prepare() && setTimeout(prepare, 60));
+      setTimeout(prepare, 300);
+      document.addEventListener('visibilitychange', () => void (document.hidden ? ctx.suspend() : ctx.resume()));
+    }
+    const { ctx } = this.mixer;
+    if (ctx instanceof AudioContext && ctx.state === 'suspended') void ctx.resume();
+  }
+
+  /** Call every frame, also while the game is paused, so the music never runs dry. */
+  update({ dt, tension, ears, minds, listening }: Moment): void {
+    this.ears = ears;
+    if (!this.mixer || !this.player) return;
+    this.setVolumes(this.mixer);
+    const before = this.heat.level;
+    const level = this.heat.update(tension, this.mixer.ctx.currentTime);
+    // From peace straight into trouble gets a swell that lands on the bar line.
+    if (level - before >= 2) this.player.swell(level);
+    else this.player.setLevel(level);
+    this.player.update();
+    if (listening !== this.listening) {
+      this.listening = listening;
+      this.mixer.hush(listening);
+      this.play(listening ? 'listen' : 'unlisten');
+    }
+    this.minds?.update(minds, ears, listening, dt);
+  }
+
+  happen(events: readonly Heard[]): void {
+    for (const e of events) {
+      if (!(e.what in SOUNDS)) continue;
+      const who = e.who ?? 0;
+      const own = who === 0 && OWN.has(e.what);
+      this.play(e.what as SoundName, { from: own ? undefined : seenFrom(this.ears, e.x, e.y, e.z), how: e.how, who });
+    }
+  }
+
+  /** One sound by name, in the middle unless it gets a place. */
+  play(name: SoundName, options: Parameters<(typeof SOUNDS)[SoundName]>[2] = {}): void {
+    if (!this.mixer || this.mixer.ctx.state !== 'running') return;
+    const now = this.mixer.ctx.currentTime;
+    if (this.gate.ask(name, options.who ?? 0, now)) SOUNDS[name](this.mixer, now, options);
+  }
+
+  /** What the music is doing, for tools. */
+  heard(): { bar: number; level: number } | null {
+    return this.player?.heard() ?? null;
+  }
+
+  private setVolumes(mixer: Mixer): void {
+    const { volume, music } = this.settings;
+    // Ears count in steps of loudness, so the middle of the slider is half as loud, not half the signal.
+    mixer.setVolume((volume / 10) ** 1.7);
+    // 7 of 10 is where the settings start, and what the mix was made for.
+    mixer.setMusic((music / 7) ** 1.7);
+  }
+}

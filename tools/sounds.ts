@@ -1,0 +1,170 @@
+/**
+ * Renders every sound, and part of every song at each level, to out/sounds/<name>.wav without speakers, with a
+ * spectrogram beside it when ffmpeg is installed. Fails on anything silent, clipped or broken, and on a level that is
+ * hardly fuller than the one below it.
+ *
+ * `npm run sounds -- jab long-noon` renders only names that contain one of the words. `--full` renders whole songs.
+ */
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import type { Page } from 'playwright';
+import { FEELINGS } from '../src/audio/feelings.ts';
+import { CASTS, HITS, SOUNDS } from '../src/audio/sfx.ts';
+import { LEVELS } from '../src/audio/song.ts';
+import { TRACKS, type SongName } from '../src/audio/songs/index.ts';
+import { launch, serve } from './browser.ts';
+
+const OUT = 'out/sounds';
+const RATE = 44_100;
+const decibels = (x: number): number => 20 * Math.log10(Math.max(x, 1e-9));
+
+type Job =
+  | { name: string; sound: string; how: number }
+  | { name: string; feeling: string }
+  | { name: string; song: SongName; level: number; from: number; bars: number };
+
+function wav(channels: Float32Array[]): Buffer {
+  const frames = channels[0].length;
+  const buffer = Buffer.alloc(44 + frames * 4);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + frames * 4, 4);
+  buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(2, 22);
+  buffer.writeUInt32LE(RATE, 24);
+  buffer.writeUInt32LE(RATE * 4, 28);
+  buffer.writeUInt16LE(4, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(frames * 4, 40);
+  for (let i = 0; i < frames; i++) channels.forEach((c, k) => buffer.writeInt16LE(Math.round(Math.max(-1, Math.min(1, c[i])) * 32767), 44 + i * 4 + k * 2));
+  return buffer;
+}
+
+/** Loads the audio code in the page, makes its randomness repeat, and hands back what was rendered. */
+async function render(page: Page, job: Job): Promise<Float32Array[]> {
+  const packed = await page.evaluate(async ({ job, rate }) => {
+    const load = (path: string): Promise<unknown> => import(path);
+    const sfx = (await load('/src/audio/sfx.ts')) as typeof import('../src/audio/sfx.ts');
+    const { TRACKS } = (await load('/src/audio/songs/index.ts')) as typeof import('../src/audio/songs/index.ts');
+    const { createMixer } = (await load('/src/audio/mixer.ts')) as typeof import('../src/audio/mixer.ts');
+    const { createStems } = (await load('/src/audio/instruments.ts')) as typeof import('../src/audio/instruments.ts');
+    const { Minds } = (await load('/src/audio/minds.ts')) as typeof import('../src/audio/minds.ts');
+    const { setRandom } = (await load('/src/audio/synth.ts')) as typeof import('../src/audio/synth.ts');
+    let s = 42;
+    setRandom(() => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+    let seconds = 3;
+    let play: (m: ReturnType<typeof createMixer>) => void;
+    if ('sound' in job) {
+      const all = { ...sfx.SOUNDS, ...sfx.CASTS, ...sfx.HITS } as Record<string, import('../src/audio/sfx.ts').Sound>;
+      play = (m) => all[job.sound](m, 0.02, { how: job.how, who: 1 });
+    } else if ('feeling' in job) {
+      seconds = 8;
+      // Five meters off to the right, while you Listen.
+      play = (m) => {
+        const minds = new Minds(m);
+        while (minds.prepare());
+        minds.update([{ id: 1, x: 5, y: 0, z: 0, feeling: job.feeling, strength: 1 }], { x: 0, y: 0, z: 0, yaw: 0 }, true, 1);
+      };
+    } else {
+      const track = TRACKS[job.song];
+      const sd = 15 / track.song.bpm;
+      seconds = job.bars * 16 * sd;
+      play = (m) => {
+        const stems = createStems(m.ctx, m.music, m.reverb);
+        for (let i = 0; i < job.bars * 16; i++) track.step(stems, 0.02 + i * sd, (job.from + Math.floor(i / 16)) % track.bars, i % 16, sd, job.level);
+      };
+    }
+    const ctx = new OfflineAudioContext(2, Math.ceil(rate * seconds), rate);
+    play(createMixer(ctx));
+    const buffer = await ctx.startRendering();
+    const both = [buffer.getChannelData(0), buffer.getChannelData(1)];
+    let end = both[0].length;
+    while (end > 1 && Math.abs(both[0][end - 1]) < 1e-3 && Math.abs(both[1][end - 1]) < 1e-3) end--;
+    // Base64, because a list of a million numbers takes far longer to hand over.
+    return both.map((c) => {
+      const bytes = new Uint8Array(c.slice(0, end).buffer);
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    });
+  }, { job, rate: RATE });
+  return packed.map((p) => new Float32Array(new Uint8Array(Buffer.from(p, 'base64')).buffer));
+}
+
+let failed = false;
+
+/** Writes the file and its picture, and reports how loud it is. */
+function save(name: string, channels: Float32Array[]): { loud: number; bright: number } {
+  let peak = 0;
+  let sum = 0;
+  let edges = 0;
+  const sides = [0, 0];
+  channels.forEach((c, k) => {
+    for (let i = 0; i < c.length; i++) {
+      peak = Math.max(peak, Math.abs(c[i]));
+      sum += c[i] ** 2;
+      sides[k] += c[i] ** 2;
+      if (i > 0) edges += (c[i] - c[i - 1]) ** 2;
+    }
+  });
+  const loud = decibels(Math.sqrt(sum / channels[0].length / 2));
+  /** Energy of the slope, which counts high sounds for more. */
+  const bright = decibels(Math.sqrt(edges / channels[0].length / 2));
+  const file = `${OUT}/${name}.wav`;
+  writeFileSync(file, wav(channels));
+  spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-lavfi', 'showspectrumpic=s=800x400:stop=10000:scale=log', `${OUT}/${name}.png`]);
+  // Loudness as ears have it. A short sound gets silence around it, since the measure needs 0.4 s.
+  const report = spawnSync('ffmpeg', ['-nostats', '-i', file, '-af', 'apad=pad_dur=0.4,ebur128', '-f', 'null', '-']).stderr?.toString() ?? '';
+  const heard = [...report.matchAll(/ M: *(-?[\d.]+)/g)].reduce((most, [, v]) => Math.max(most, Number(v)), -99);
+  const trouble = !(peak <= 1) ? 'CLIPPED OR BROKEN' : peak < 0.03 ? 'TOO QUIET' : '';
+  failed ||= trouble !== '';
+  const lean = decibels(Math.sqrt(sides[1] / Math.max(sides[0], 1e-12)));
+  console.log(`${name.padEnd(26)} ${(channels[0].length / RATE).toFixed(2).padStart(6)} s  peak ${decibels(peak).toFixed(1).padStart(5)}  loudest ${heard.toFixed(1).padStart(5)}  average ${loud.toFixed(1)}  bright ${bright.toFixed(1)}  right ${lean.toFixed(1)}  ${trouble}`);
+  return { loud, bright };
+}
+
+const words = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const full = process.argv.includes('--full');
+const jobs: Job[] = [
+  ...Object.keys(SOUNDS).filter((n) => n !== 'cast' && n !== 'jab').map((sound) => ({ name: sound, sound, how: 1 })),
+  ...Object.keys(CASTS).map((sound) => ({ name: `cast-${sound}`, sound, how: 1 })),
+  ...Object.keys(HITS).map((sound) => ({ name: `jab-${sound}`, sound, how: 0.5 })),
+  ...FEELINGS.map((feeling) => ({ name: `mind-${feeling}`, feeling })),
+  ...Object.entries(TRACKS).flatMap(([song, track]) => LEVELS.map((label, level) => ({
+    name: `${song}-${level}-${label.toLowerCase()}`, song: song as SongName, level, ...(full ? { from: 0, bars: track.bars } : { from: 12, bars: 4 }),
+  }))),
+].filter((j) => words.length === 0 || words.some((w) => j.name.includes(w)));
+
+mkdirSync(OUT, { recursive: true });
+const [server, browser] = await Promise.all([serve(), launch()]);
+/** Renders that place a sound around the head take turns. Several at once now and then never finish in Chromium. */
+let turn: Promise<unknown> = Promise.resolve();
+const levels = new Map<string, { loud: number; bright: number }[]>();
+await Promise.all(Array.from({ length: 4 }, async () => {
+  const page = await browser.newPage();
+  // Any page of the server will do, and this one draws nothing.
+  await page.goto(`${server.url}CLAUDE.md`);
+  for (let job = jobs.shift(); job; job = jobs.shift()) {
+    const mine = job;
+    const rendered = 'feeling' in job ? (turn = turn.then(() => render(page, mine))) as Promise<Float32Array[]> : render(page, job);
+    const measured = save(job.name, await rendered);
+    if ('song' in job) {
+      if (!levels.has(job.song)) levels.set(job.song, []);
+      levels.get(job.song)![job.level] = measured;
+    }
+  }
+}));
+for (const [song, all] of levels) {
+  for (let k = 1; k < all.length; k++) {
+    if (!all[k] || !all[k - 1]) continue;
+    const more = all[k].loud - all[k - 1].loud + (all[k].bright - all[k - 1].bright);
+    if (more < 1) {
+      failed = true;
+      console.error(`${song}: ${LEVELS[k]} is hardly fuller than ${LEVELS[k - 1]} (${more.toFixed(1)} dB)`);
+    }
+  }
+}
+await Promise.all([browser.close(), server.close()]);
+process.exit(failed ? 1 : 0);

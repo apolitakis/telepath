@@ -1,0 +1,37 @@
+# Music and sound
+
+Everything is synthesized in `src/audio`, which came from Virulent. Nobody has judged it by ear yet. Alex does that on a private page, which follows. It plays the game's own code, so what it plays is what the game plays.
+
+## Using it
+
+    const sound = new Sound(settings);              // reads volume and music, 0 to 10, as they change
+    sound.wake();                                   // from a click or key
+    sound.update({ dt, tension, ears, minds, listening });  // every frame, also while paused
+    sound.happen(world.happened);
+
+- **Tension** 0 nobody suspects anything, 1 somebody does, 2 they are looking for you, 3 a fight, 4 you are losing. The music follows on the next bar line, at once going up and one level at a time coming down
+- **A new sound:** write it in `sfx.ts` and add its name to `SOUNDS`. A happening whose `what` is that name plays it, from its place. Names without a sound stay silent. If only the player ever makes it, add it to `OWN` in `index.ts` so it comes from the middle
+- **An aim** lasts `AIM` seconds in `sfx.ts`, and the shot belongs at its end
+- **Everything with a pitch** keeps to D, A and the notes the three songs share, so a mind or a cast never clashes with the music
+
+## Where things are
+
+| File in `src/audio` | Holds |
+|---|---|
+| `songs/*.ts` | Three rivals. Each lists its instruments, what they play, and how loud at each level |
+| `song.ts` | What a song is made of, and how it becomes notes |
+| `instruments.ts`, `synth.ts` | Instruments, strings and mouths |
+| `player.ts`, `heat.ts` | Bar lines, and which level tension calls for |
+| `feelings.ts`, `minds.ts` | The five feelings, and who is heard from where |
+| `sfx.ts` | Everything else. Spike has three casts and three hits, and `TASTE` says which the game plays |
+
+`npm run sounds` renders it all to `out/sounds` with pictures and loudness. `-- jab long-noon` renders only names with those words.
+
+## Alex's notes
+
+1. They are in the page's database, collection `notes`: `about` says the place in words, `song`, `bar` (from 0) and `level` say it exactly, and `build` is the commit that was playing
+2. Change the sound and check it with `npm run sounds`
+3. Write what was done into the note's `answer`, in one plain line. It shows under the note
+4. `npm run listen` builds the page into `out/listen/index.html`. Publish it over the same page, never a new one
+
+For a matter of taste, keep the old version beside the new one so that Alex can switch between them.

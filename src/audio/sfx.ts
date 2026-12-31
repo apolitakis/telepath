@@ -1,0 +1,404 @@
+import { voice, type Mixer, type PlayOptions } from './mixer.ts';
+import { chain, distort, filter, gain, hertz, noise, osc, percussive, plucked, sustained, sweep, vary, VOWELS, type Vowel } from './synth.ts';
+
+export interface SoundOptions extends PlayOptions {
+  /** How strongly it happened. */
+  how?: number;
+  /** Whose it is, so everybody has a voice of their own. */
+  who?: number;
+}
+/** Schedules a whole sound at audio time t. Whatever has a pitch keeps to D and its neighbors, as the music does. */
+export type Sound = (m: Mixer, t: number, options: SoundOptions) => void;
+
+/** One gliding note with a quick start and a dying end. */
+function tone(m: Mixer, out: AudioNode, type: OscillatorType, t: number, from: number, to: number, seconds: number, peak: number, attack = 0.003): void {
+  const o = osc(m.ctx, type, from, t, seconds * 1.15);
+  sweep(o.frequency, t, from, to, seconds);
+  chain(o, percussive(m.ctx, t, peak, attack, seconds * 1.15), out);
+}
+
+function hiss(m: Mixer, out: AudioNode, t: number, type: BiquadFilterType, from: number, to: number, q: number, seconds: number, peak: number, attack = 0.002): void {
+  const f = filter(m.ctx, type, from, q);
+  sweep(f.frequency, t, from, to, seconds);
+  chain(noise(m.ctx, t, seconds), f, percussive(m.ctx, t, peak, attack, seconds), out);
+}
+
+interface Uttered { hz: readonly [number, number]; vowels: readonly [Vowel, Vowel]; seconds: number; peak: number; attack?: number; air?: number }
+
+/** A mouth that moves from one vowel to another. */
+function utter({ ctx }: Mixer, out: AudioNode, t: number, { hz, vowels, seconds, peak, attack = 0.008, air = 0.2 }: Uttered): void {
+  const sung = gain(ctx, 1);
+  for (const cents of [-6, 7]) {
+    const o = osc(ctx, 'sawtooth', hz[0], t, seconds);
+    o.detune.value = cents;
+    sweep(o.frequency, t, hz[0], hz[1], seconds);
+    o.connect(sung);
+  }
+  if (air > 0) chain(noise(ctx, t, seconds), gain(ctx, air), sung);
+  const env = percussive(ctx, t, peak, attack, seconds);
+  VOWELS[vowels[0]].forEach(([from, level], i) => {
+    const [to, end] = VOWELS[vowels[1]][i];
+    const f = filter(ctx, 'bandpass', from, 5 + i * 2);
+    sweep(f.frequency, t, from, to, seconds);
+    const loud = gain(ctx, level * 2);
+    sweep(loud.gain, t, level * 2, end * 2, seconds);
+    chain(sung, f, loud, env);
+  });
+  env.connect(out);
+}
+
+/** Everybody speaks at a height of their own. */
+const height = (who = 1): number => 98 * 2 ** (((Math.abs(who) * 0.6180339887) % 1) * 1.1);
+
+// --- Your own body ---
+
+let foot = 1;
+/** A soft sole on warm stone, left and right in turn. */
+const step: Sound = (m, t, options) => {
+  foot = -foot;
+  const how = options.how ?? 0.55;
+  const out = voice(m, { ...options, lean: foot * 0.14, volume: (options.volume ?? 1) * (0.3 + 0.7 * how) }, 0.06);
+  const p = vary(0.09) * (foot > 0 ? 1.04 : 1);
+  tone(m, out, 'sine', t, 150 * p, 62, 0.06, 0.34);
+  hiss(m, out, t, 'bandpass', 1150 * p, 520, 1, 0.055, 0.42);
+  // The toes roll off.
+  hiss(m, out, t + 0.045 * vary(0.2), 'bandpass', 2500 * p, 1700, 1.4, 0.05, 0.13 + 0.14 * how, 0.012);
+};
+
+const jump: Sound = (m, t, options) => {
+  const out = voice(m, options, 0.05);
+  hiss(m, out, t, 'bandpass', 700, 1900, 1, 0.13, 0.32, 0.015);
+  tone(m, out, 'sine', t, 95, 150, 0.09, 0.26);
+};
+
+/** `how` is the speed of the fall in meters a second. */
+const land: Sound = (m, t, options) => {
+  const hard = Math.min(1, (options.how ?? 5) / 14);
+  const out = voice(m, options, 0.08 + 0.1 * hard);
+  tone(m, out, 'sine', t, 150, 45, 0.12 + 0.1 * hard, 0.35 + 0.65 * hard);
+  hiss(m, out, t, 'lowpass', 1500 + 1800 * hard, 300, 0.8, 0.1 + 0.08 * hard, 0.35 + 0.5 * hard);
+  hiss(m, out, t + 0.05, 'bandpass', 2200, 1100, 1.2, 0.09, 0.12 + 0.12 * hard, 0.015);
+};
+
+/** The air folds around you. */
+const dash: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const out = voice(m, options, 0.12);
+  const f = filter(ctx, 'bandpass', 500, 1.1);
+  f.frequency.setValueAtTime(420, t);
+  f.frequency.exponentialRampToValueAtTime(2600, t + 0.07);
+  f.frequency.exponentialRampToValueAtTime(500, t + 0.3);
+  chain(noise(ctx, t, 0.32), f, percussive(ctx, t, 1.05, 0.025, 0.32), out);
+  tone(m, out, 'sine', t, 130, 55, 0.16, 0.45);
+};
+
+/** Two hands, then the rest of you. */
+const climb: Sound = (m, t, options) => {
+  const out = voice(m, options, 0.08);
+  for (const [late, peak] of [[0, 0.6], [0.07, 0.45]]) {
+    hiss(m, out, t + late, 'bandpass', 1700 * vary(0.1), 800, 1.3, 0.045, peak);
+    tone(m, out, 'sine', t + late, 190, 90, 0.05, 0.25);
+  }
+  hiss(m, out, t + 0.16, 'bandpass', 900, 2100, 1, 0.2, 0.2, 0.09);
+};
+
+/** Someone hits you: a dull blow, and your own ears close for a moment. */
+const hurt: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const out = voice(m, options, 0.05);
+  const o = osc(ctx, 'square', 165, t, 0.17);
+  sweep(o.frequency, t, 165 * vary(0.04), 62, 0.15);
+  chain(o, distort(ctx, 3), filter(ctx, 'lowpass', 1500, 1), percussive(ctx, t, 0.42, 0.002, 0.17), out);
+  hiss(m, out, t, 'lowpass', 2600, 300, 1, 0.12, 0.8);
+  m.dip(t, 0.6, 0.16);
+};
+
+/** Everything goes down and doesn't come back. */
+const out: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const to = voice(m, options, 0.4);
+  for (const [f, level] of [[293.7, 0.14], [220, 0.14], [73.4, 0.3]]) {
+    const o = osc(ctx, 'sawtooth', f, t, 1.5);
+    o.frequency.setValueAtTime(f, t + 0.08);
+    o.frequency.exponentialRampToValueAtTime(f * 0.5, t + 1.3);
+    const lp = filter(ctx, 'lowpass', 1800, 1);
+    sweep(lp.frequency, t, 1800, 90, 1.2);
+    chain(o, lp, percussive(ctx, t, level, 0.01, 1.5), to);
+  }
+  tone(m, to, 'sine', t, 120, 36, 0.5, 0.8);
+  m.dip(t, 0.85, 0.9);
+};
+
+/** Out of the world and back at the start: a breath the wrong way around. */
+const back: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  hiss(m, to, t, 'bandpass', 500, 3200, 1.4, 0.5, 0.4, 0.44);
+  tone(m, to, 'sine', t + 0.46, 293.7, 293.7, 0.5, 0.22);
+  tone(m, to, 'sine', t + 0.46, 440, 440, 0.5, 0.16);
+};
+
+/** Listening begins: the world is drawn in like a breath. It ends with one let go. */
+const listen: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.3);
+  hiss(m, to, t, 'bandpass', 400, 1700, 1.6, 0.3, 0.3, 0.2);
+  tone(m, to, 'sine', t, 146.8, 293.7, 0.35, 0.12, 0.15);
+};
+const unlisten: Sound = (m, t, options) => hiss(m, voice(m, options, 0.2), t, 'bandpass', 1500, 380, 1.4, 0.28, 0.22, 0.04);
+
+// --- The block ---
+
+/** `how` 1 opens and 0 shuts. */
+const door: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.2);
+  const opens = (options.how ?? 1) > 0;
+  const latch = (at: number, peak: number): void => {
+    hiss(m, to, at, 'bandpass', 2300, 1500, 2, 0.03, peak);
+    tone(m, to, 'triangle', at, 420, 240, 0.04, peak * 0.6);
+  };
+  if (opens) {
+    latch(t, 0.6);
+    latch(t + 0.045, 0.4);
+    hiss(m, to, t + 0.05, 'bandpass', 320, 780, 1, 0.3, 0.42, 0.1);
+    tone(m, to, 'sine', t + 0.3, 110, 70, 0.1, 0.25);
+  } else {
+    hiss(m, to, t, 'bandpass', 700, 300, 1, 0.28, 0.36, 0.14);
+    tone(m, to, 'sine', t + 0.27, 120, 52, 0.16, 0.8);
+    hiss(m, to, t + 0.27, 'lowpass', 1400, 300, 1, 0.09, 0.6);
+    latch(t + 0.29, 0.5);
+  }
+};
+
+/** The handle gives a little, twice, and that is all. */
+const locked: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.15);
+  for (const at of [t, t + 0.11]) {
+    hiss(m, to, at, 'bandpass', 1700, 1100, 2.5, 0.035, 0.7);
+    tone(m, to, 'triangle', at, 240, 150, 0.05, 0.5);
+  }
+};
+
+// --- Spike ---
+
+/** A string pulled tight between two heads, let go. */
+const castString: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const to = voice(m, options, 0.12);
+  for (const [midi, peak] of [[50, 0.95], [57, 0.6], [62, 0.45]]) {
+    const string = plucked(ctx, midi, t, 0.1);
+    // It is slack a moment later.
+    const speed = string.playbackRate.value;
+    string.playbackRate.setValueAtTime(speed * 1.5, t);
+    string.playbackRate.exponentialRampToValueAtTime(speed * 0.97, t + 0.06);
+    chain(string, gain(ctx, peak * 1.3), to);
+  }
+  tone(m, to, 'sine', t, 210, 62, 0.09, 0.75, 0.002);
+  hiss(m, to, t, 'highpass', 5200, 2600, 0.8, 0.03, 0.4, 0.001);
+};
+
+/** One syllable, spat: "tkh". No throat in it, only teeth and breath over a push from the chest. */
+const castWord: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const to = voice(m, options, 0.14);
+  hiss(m, to, t, 'bandpass', 4600, 3600, 1.4, 0.022, 1.1, 0.001);
+  hiss(m, to, t + 0.018, 'bandpass', 1900 * vary(0.05), 950, 2.2, 0.12, 1.5, 0.004);
+  tone(m, to, 'sine', t, 190, 55, 0.12, 0.85, 0.002);
+  utter(m, to, t + 0.015, { hz: [220, 147], vowels: ['e', 'u'], seconds: 0.1, peak: 0.35, air: 0.8 });
+  // It leaves: a thin line that rises out of hearing.
+  const line = osc(ctx, 'sine', 880, t + 0.02, 0.12);
+  sweep(line.frequency, t + 0.02, 880, 3520, 0.11);
+  chain(line, percussive(ctx, t + 0.02, 0.09, 0.01, 0.12), to);
+};
+
+/** Fingers snapped inside a skull. */
+const castSnap: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.2);
+  hiss(m, to, t, 'bandpass', 2350 * vary(0.03), 2100, 5, 0.07, 2.1, 0.001);
+  hiss(m, to, t, 'bandpass', 1300, 1150, 4, 0.05, 1.1, 0.001);
+  tone(m, to, 'sine', t, 240, 50, 0.13, 0.95, 0.001);
+  tone(m, to, 'triangle', t, 587.3, 293.7, 0.05, 0.3, 0.001);
+};
+
+/** The blow that every landed Spike has under it, whichever voice goes on top. */
+function blow(m: Mixer, to: AudioNode, t: number, hard: number): void {
+  tone(m, to, 'sine', t, 175, 41, 0.17, 0.7 + 0.25 * hard, 0.001);
+  hiss(m, to, t, 'bandpass', 2900, 700, 0.9, 0.05, 0.9, 0.001);
+  m.dip(t, 0.35 + 0.3 * hard, 0.07 + 0.08 * hard);
+}
+
+/** You hear them lose their breath, from the inside. */
+const hitGasp: Sound = (m, t, options) => {
+  const how = options.how ?? 0.5;
+  const to = voice(m, options, 0.25);
+  blow(m, to, t, how);
+  const hz = height(options.who) * 1.9 * vary(0.03);
+  utter(m, to, t + 0.006, { hz: [hz * 1.35, hz * 0.8], vowels: ['a', 'u'], seconds: 0.2 + 0.1 * how, peak: 0.62, attack: 0.004, air: 0.9 });
+};
+
+/** A wooden knock with a head behind it. */
+const hitKnock: Sound = (m, t, options) => {
+  const how = options.how ?? 0.5;
+  const to = voice(m, options, 0.3);
+  blow(m, to, t, how);
+  const p = vary(0.03);
+  tone(m, to, 'sine', t, 610 * p, 587.3 * p, 0.12, 0.75, 0.001);
+  tone(m, to, 'sine', t, 905 * p, 880 * p, 0.07, 0.4, 0.001);
+  hiss(m, to, t, 'bandpass', 590, 580, 9, 0.1, 1.3, 0.001);
+};
+
+/** The thought they were having tears, and hangs in two pieces that drift apart. */
+const hitTear: Sound = (m, t, options) => {
+  const how = options.how ?? 0.5;
+  const to = voice(m, options, 0.45);
+  blow(m, to, t, how);
+  for (const [from, end, peak] of [[587.3, 494, 0.2], [587.3, 698.5, 0.16], [880, 880, 0.07]]) tone(m, to, 'triangle', t + 0.004, from, end, 0.42, peak, 0.002);
+  for (let k = 0; k < 4; k++) hiss(m, to, t + k * 0.019 * vary(0.3), 'bandpass', 3000 - 420 * k, 1100, 2.5, 0.045, 0.6, 0.001);
+};
+
+/** Their focus breaks. The big one: the world stops for a moment and then the voice falls out of it. */
+const crack: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const to = voice(m, options, 0.6);
+  blow(m, to, t, 1);
+  m.dip(t, 0.9, 0.24);
+  tone(m, to, 'sine', t, 98, 30, 0.5, 0.95, 0.002);
+  for (let k = 0; k < 7; k++) {
+    const at = t + 0.02 + k * k * 0.006;
+    chain(osc(ctx, 'triangle', hertz(86 - k * 2.5) * vary(0.02), at, 0.05), percussive(ctx, at, 0.3 - k * 0.025, 0.001, 0.055), to);
+  }
+  const hz = height(options.who) * 2;
+  utter(m, to, t + 0.05, { hz: [hz * 1.5, hz * 0.6], vowels: ['a', 'o'], seconds: 0.55, peak: 0.6, attack: 0.02, air: 0.7 });
+};
+
+/** It goes past everybody and thins out. */
+const miss: Sound = (m, t, options) => hiss(m, voice(m, options, 0.3), t, 'bandpass', 2400, 700, 2, 0.16, 0.26, 0.02);
+
+/** A lie breaks in somebody's mind: two notes that agreed until now slide apart, and they notice. "Hm?" */
+const doubt: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  tone(m, to, 'triangle', t, 440, 466.2, 0.45, 0.17, 0.02);
+  tone(m, to, 'triangle', t, 440, 392, 0.45, 0.17, 0.02);
+  const hz = height(options.who) * 1.2;
+  utter(m, to, t + 0.16, { hz: [hz, hz * 1.5], vowels: ['m', 'm'], seconds: 0.26, peak: 0.6, attack: 0.03, air: 0 });
+};
+
+// --- Other people ---
+
+/** Heavier than yours, with a heel, so you can tell them apart. */
+const tread: Sound = (m, t, options) => {
+  const how = options.how ?? 0.6;
+  const to = voice(m, { ...options, volume: (options.volume ?? 1) * (0.45 + 0.55 * how) }, 0.12);
+  const p = vary(0.07);
+  tone(m, to, 'sine', t, 175 * p, 70, 0.07, 0.6);
+  hiss(m, to, t, 'bandpass', 1750 * p, 900, 1.6, 0.03, 0.8);
+  hiss(m, to, t + 0.07, 'bandpass', 900 * p, 600, 1, 0.05, 0.3, 0.01);
+};
+
+/** A few syllables without words. Which words they are stands on the screen. */
+const say: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.15);
+  const hz = height(options.who);
+  const vowels: Vowel[] = ['a', 'e', 'o', 'i', 'u'];
+  const any = (): Vowel => vowels[Math.min(4, Math.floor((vary(1) / 2) * 5))];
+  const count = 3 + Math.round(vary(1));
+  let at = t;
+  for (let k = 0; k < count; k++) {
+    const seconds = (k === count - 1 ? 0.2 : 0.12) * vary(0.2);
+    const high = hz * (1.2 - 0.09 * k) * vary(0.08);
+    utter(m, to, at, { hz: [high, high * 0.88], vowels: [any(), any()], seconds, peak: 0.6, attack: 0.02, air: 0.12 });
+    at += seconds * 0.95;
+  }
+};
+
+/** "Hey, here!" */
+const call: Sound = (m, t, options) => {
+  const to = voice(m, { ...options, volume: (options.volume ?? 1) * 1.5 }, 0.35);
+  const hz = height(options.who) * 1.7;
+  utter(m, to, t, { hz: [hz, hz * 1.25], vowels: ['e', 'i'], seconds: 0.2, peak: 0.7, attack: 0.012, air: 0.3 });
+  utter(m, to, t + 0.2, { hz: [hz * 1.3, hz * 0.85], vowels: ['a', 'o'], seconds: 0.34, peak: 0.8, attack: 0.012, air: 0.3 });
+};
+
+/** How long a gun takes to settle on you. The shot belongs at the end of it. */
+export const AIM = 0.8;
+/** Three clicks and a whine that tightens. */
+const aim: Sound = (m, t, options) => {
+  const { ctx } = m;
+  // A warning is no use if it can't be heard, so it carries farther than it should.
+  const to = voice(m, { ...options, volume: (options.volume ?? 1) * 1.5 }, 0.08);
+  const o = osc(ctx, 'sawtooth', 220, t, AIM);
+  sweep(o.frequency, t, 220, 880, AIM);
+  const env = gain(ctx, 0);
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.32, t + AIM - 0.03);
+  env.gain.linearRampToValueAtTime(0.0001, t + AIM);
+  chain(o, filter(ctx, 'bandpass', 1100, 1.2), env, to);
+  for (const part of [0, 0.45, 0.75, 0.92]) hiss(m, to, t + AIM * part, 'bandpass', 2600, 2100, 3, 0.02, 0.9, 0.001);
+};
+
+/** Sharp and short: a street in daylight, with walls to answer it. */
+const shot: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const to = voice(m, { ...options, volume: (options.volume ?? 1) * 1.4 }, 0.55);
+  const burst = gain(ctx, 1);
+  hiss(m, burst, t, 'lowpass', 9000, 500, 0.8, 0.13, 1.3, 0.001);
+  tone(m, burst, 'sine', t, 230, 48, 0.12, 1, 0.001);
+  chain(burst, distort(ctx, 2.4), gain(ctx, 0.8), to);
+  hiss(m, to, t + 0.09, 'bandpass', 1500, 600, 0.8, 0.2, 0.25, 0.01);
+};
+
+/** Where the bullet ends. `how` 1 is a body, less is a wall. */
+const impact: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.15);
+  if ((options.how ?? 0) >= 1) {
+    tone(m, to, 'sine', t, 150, 50, 0.1, 0.8, 0.001);
+    hiss(m, to, t, 'lowpass', 1300, 300, 1, 0.08, 0.9);
+  } else {
+    hiss(m, to, t, 'bandpass', 3600 * vary(0.2), 1500, 2, 0.05, 1, 0.001);
+    hiss(m, to, t + 0.04, 'highpass', 3200, 4200, 0.7, 0.14, 0.12, 0.02);
+  }
+};
+
+/** Somebody goes down: knees, then the rest. */
+const fall: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.18);
+  for (const [late, peak] of [[0, 0.5], [0.2, 0.95], [0.29, 0.35]]) {
+    tone(m, to, 'sine', t + late, 120 * vary(0.1), 48, 0.12, peak);
+    hiss(m, to, t + late, 'lowpass', 1100, 260, 0.8, 0.12, peak * 0.8, 0.006);
+  }
+};
+
+const shove: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.1);
+  hiss(m, to, t, 'bandpass', 600, 1500, 1, 0.12, 0.55, 0.02);
+  tone(m, to, 'sine', t + 0.03, 135, 58, 0.11, 0.7);
+};
+
+/** Somebody sees you: a caught breath and two notes that stand up. Always the same, so it needs no learning. */
+const notice: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const to = voice(m, options, 0.4);
+  hiss(m, to, t, 'bandpass', 900, 2800, 2, 0.12, 0.55, 0.09);
+  for (const [f, late] of [[293.7, 0.1], [440, 0.1], [587.3, 0.17]]) {
+    const env = sustained(ctx, t + late, 0.11, 0.006, 0.12, 0.3);
+    chain(osc(ctx, 'sawtooth', f, t + late, 0.45), filter(ctx, 'lowpass', 2400, 1), env, to);
+  }
+};
+
+/** The mix: how loud each sound is against the others, after hearing them one by one. */
+const mixed = (level: number, sound: Sound): Sound => (m, t, options) => sound(m, t, { ...options, volume: (options.volume ?? 1) * level });
+
+/** What the listening page switches between. The game plays what TASTE says. */
+export const CASTS = { word: mixed(1.5, castWord), string: mixed(0.55, castString), snap: mixed(1.25, castSnap) };
+export const HITS = { gasp: hitGasp, knock: hitKnock, tear: hitTear };
+export type CastName = keyof typeof CASTS;
+export type HitName = keyof typeof HITS;
+export const TASTE: { cast: CastName; hit: HitName } = { cast: 'word', hit: 'gasp' };
+
+export const SOUNDS = {
+  step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, climb: mixed(1.3, climb), hurt: mixed(1.2, hurt), out, back: mixed(0.8, back),
+  listen, unlisten: mixed(2.2, unlisten), door: mixed(1.4, door), locked,
+  cast: (m, t, options) => CASTS[TASTE.cast](m, t, options),
+  jab: (m, t, options) => HITS[TASTE.hit](m, t, options),
+  crack, miss: mixed(2.4, miss), doubt: mixed(0.8, doubt), tread: mixed(1.4, tread), say: mixed(0.6, say), call: mixed(0.75, call),
+  aim, shot, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
+} satisfies Record<string, Sound>;
+export type SoundName = keyof typeof SOUNDS;

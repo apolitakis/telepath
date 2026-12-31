@@ -1,0 +1,43 @@
+# Telepath
+
+A first-person sandbox in the browser for trying out telepath powers in a bright cyberpunk city. "Telepath" is a placeholder name. The power system is an open question, and answering it is the project.
+
+Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When they disagree: what Alex says in the project, then the MUSTs in `SPEC.md`, then `docs/ALEX.md`, then the rest of `SPEC.md`.
+
+## How to work
+
+- Claude is the designer, Alex is the director. Decide, log it in `docs/DECISIONS.md`, and keep going. Never wait for an answer
+- An opinion you'd have liked goes in `docs/QUESTIONS.md` with the default you took
+- Stop only for spending money, making something public, or touching anything outside this repo
+- Commit small and push straight to `main` once `npm run check` passes. Rebase first. No pull requests, no force pushes. If `main` is broken, fixing it comes first
+- Push unfinished work to a branch every 30 to 45 minutes
+- Design in rounds: name the question, write three ideas in `docs/IDEAS.md` with one of them strange, build the ugliest version that can be felt, write a verdict. Drop most ideas, and leave nothing of them in the code
+- After any visible change, take a screenshot and look at it. After any change to hands, casts or movement, take a strip of frames
+- At each milestone, update the one private page with the build, and add 3 to 5 screenshots and at most ten lines. Then go on without waiting. M2 is the build Alex is asked to play
+
+## House rules
+
+- **Powers:** a telepath changes what somebody sees, believes, feels, wants or remembers. If a power could be called Fireball without changing how it plays, redesign it
+- **Feel:** a cast feels good before it's clever. The hand moves on the next frame and the target answers at once
+- **Fun:** simple play works, strange play wins. Every power costs something you feel. Every situation has a second way in
+- **People:** each kind asks the player a different question
+- **Look:** light, surfaces and effects before model detail. Sunlight and saturated paint, never a rainy neon night. Only thoughts are pure light
+- **Comfort:** strong effects have levels, and the default is what most people want. The camera doesn't shake by default
+- **Interface:** it must not look LLM-built. One frame deep, one solid button per screen, about eight words per description, tooltips for the rest
+- **Controls:** mouse and keyboard and a controller both work from the first build
+- **Testing:** look for bugs, not balance. Bots can't show that something is fun, so fun stays unproven until Alex has played
+
+## Code
+
+- TypeScript, Vite and Three.js. The reasons and the trials for M0 are in `SPEC.md`, Technical approach
+- `src/sim` holds the rules: 60 ticks a second, repeatable from a seed, no Three.js, no clock, no `Math.random`
+- Powers and people are data in `src/content`
+- Copy what fits from the `virulent` repo into this one. Never change that repo
+
+## Commands
+
+None yet. M0 creates them and fills in this table. `npm run check` stays under 3 minutes.
+
+## Keeping this file useful
+
+Stay under 80 lines. Details go in `docs/`, with a pointer here.

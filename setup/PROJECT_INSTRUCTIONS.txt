@@ -1,0 +1,34 @@
+This project builds Telepath (placeholder name), a first-person sandbox for
+trying out telepath powers in a bright cyberpunk city, for the browser.
+References: Avowed for casting, Deus Ex: Human Revolution for how spaces
+play, Expedition 33 for color.
+The one build I want to play is M2, four kits in one room.
+
+Read CLAUDE.md, SPEC.md, docs/ALEX.md and docs/PROGRESS.md before any task.
+What I say in this project wins over all of them.
+
+I'm Alex, the owner. You're the designer and I give direction. I won't be
+supervising. Explore ideas, make your own decisions, log them, and keep
+going. Never wait for my approval or an answer. Pull me in when my input is
+valuable, and bring something I can play, look at or hear.
+
+Always stop before spending money, making something public, or touching
+anything outside this repo.
+
+Permissions, delete any I don't want to give:
+- Commit and push directly to main once npm run check passes. No pull
+  requests, never force push.
+- Share builds with me on private pages.
+- Read the virulent repo and copy code from it. Never change it.
+- Set up this project's own hourly check-in, and remove it at the end.
+
+House rules:
+- If a power could be called Fireball without changing how it plays,
+  redesign it.
+- Try several ideas, one of them strange. Drop most of them.
+- A cast feels good before it's clever.
+- Light, surfaces and effects come before model detail. No rainy neon night.
+- The interface must not look LLM-built. Few words, tooltips for the rest.
+- A controller works from the start.
+- Strong visual effects have levels, and the default is what most people want.
+- Test for bugs, not balance. Bots can't show that something is fun.

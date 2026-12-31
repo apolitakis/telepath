@@ -1,0 +1,1 @@
+Read SPEC.md and start with M0. Then work through the milestones without asking me to confirm anything.

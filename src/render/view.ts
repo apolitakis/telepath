@@ -50,6 +50,8 @@ export class View {
   private readonly standing: Object3D[];
   private readonly settings: Settings;
   private size = [0, 0, 0];
+  /** How sharp the picture may be right now, 0 to 1. */
+  scale = 1;
   private stale = true;
   private open = 1;
   private eyes = 0.62;
@@ -99,7 +101,7 @@ export class View {
   /** How much of the light map's work is still to do. Called once a frame before drawing. */
   private fit(): void {
     const [w, h] = [innerWidth, innerHeight];
-    const ratio = Math.min(devicePixelRatio, [1, 1.5, 2][this.settings.detail]) * (this.settings.detail === 0 ? 0.8 : 1);
+    const ratio = Math.min(devicePixelRatio, [1, 1.5, 2][this.settings.detail]) * (this.settings.detail === 0 ? 0.8 : 1) * this.scale;
     if (this.size[0] === w && this.size[1] === h && this.size[2] === ratio) return;
     this.size = [w, h, ratio];
     this.renderer.setPixelRatio(ratio);

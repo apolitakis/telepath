@@ -19,6 +19,7 @@ import { Voices } from '../ui/voices.ts';
 import { Controls, type Tool } from './controls.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
 import { readOptions } from './options.ts';
+import { Pace } from './pace.ts';
 import { CITIES, keepSettings, loadSettings } from './settings.ts';
 
 declare const __BUILD__: string;
@@ -353,6 +354,7 @@ window.addEventListener('keydown', (e) => {
 // --- The loop ---
 
 const times: number[] = [];
+const pace = new Pace();
 let before = performance.now();
 
 function frame(now: number): void {
@@ -376,6 +378,7 @@ function frame(now: number): void {
     for (let i = 0; late >= DT && i < 6; i++, late -= DT) tick(controls.read());
     if (late > DT) late = 0;
   } else if (pages.open === 'title') seconds += dt;
+  if (running && !dressing && pace.frame(dt)) view.scale = pace.scale;
   show(running ? late / DT : 1);
   // A stick gets heavier over a mind, which is most of what aim help should be.
   controls.drag = controls.device !== 'keys' && running && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: 0.035 }) ? settings.help / 2 : 0;

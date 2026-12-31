@@ -5,7 +5,7 @@ import { PLAYER, type Feeling } from './mind.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
-import { carried, gaitOf, leave, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
+import { carried, gaitOf, leave, losesHost, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { Rng } from './rng.ts';
 import { Space, type Door } from './solid.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
@@ -199,6 +199,7 @@ export function step(w: World, input: InputFrame): void {
     stepPeople(w);
     stepShots(w);
   }
+  losesHost(w);
 
   // Out of the world somehow, so back to the start.
   if (p.y < -6) {

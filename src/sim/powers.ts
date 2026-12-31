@@ -495,15 +495,18 @@ export function leave(w: World, torn: boolean): void {
   tell(w, 'leave', torn ? 1 : 0.5, w.player.x, w.player.y + 1.6, w.player.z, PLAYER);
 }
 
+/** A host who falls throws you out, and that hurts. Checked once everybody has moved. */
+export function losesHost(w: World): void {
+  const { ride } = w.powers;
+  if (!ride || !w.people[ride.who - 1].down) return;
+  leave(w, true);
+  w.hurtPlayer(20, ride.who, 0, 0);
+}
+
 function stepRide(w: World, input: InputFrame): void {
   const { ride } = w.powers;
   if (!ride) return;
   const host = w.people[ride.who - 1];
-  if (host.down) {
-    leave(w, true);
-    w.hurtPlayer(20, host.id, 0, 0);
-    return;
-  }
   if (length(host.x - w.player.x, host.z - w.player.z) > 60) return leave(w, true);
   // Everybody tied to the host walks in step.
   let mx = input.moveX / 127;

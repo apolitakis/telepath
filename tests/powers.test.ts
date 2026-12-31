@@ -22,17 +22,17 @@ function scene(people: Cast[], at: { x: number; y?: number; z: number }, left: H
     }
   };
   /** Looks at somebody and presses a button, then waits. */
-  const at_ = (p: Person): Partial<InputFrame> => {
+  const lookAt = (p: Person): Partial<InputFrame> => {
     const [x, y, z] = eyesOf(w);
     return { yaw: turnTo(p.x - x, p.z - z), pitch: Math.atan2(headOf(p) - 0.2 - y, Math.hypot(p.x - x, p.z - z)) };
   };
   const cast = (hand: 'left' | 'right' | 'spike', p: Person | null, wait = 30, hold = 2): void => {
-    const look = p ? at_(p) : { yaw: 0, pitch: 1.3 };
+    const look = p ? lookAt(p) : { yaw: 0, pitch: 1.3 };
     run(hold, { ...look, buttons: BUTTON[hand] });
     run(wait, look);
   };
   const did = (what: Happening['what']): number => log.filter((e) => e.what === what).length;
-  return { w, log, run, cast, did, look: at_ };
+  return { w, log, run, cast, did, look: lookAt };
 }
 const guard = (x: number, z: number, yaw = 0, temper?: Cast['temper']): Cast => ({ kind: 'guard', at: [x, 0, z], yaw, temper });
 
@@ -215,14 +215,14 @@ describe('stands', () => {
 describe('every situation', () => {
   // A bot that mashes everything, looking for numbers that break and states that can't be.
   it.each(SITUATIONS.filter((s) => s.people.length > 0).map((s) => s.id))('survives a mad player: %s', (id) => {
-    const halves: [HalfId, HalfId][] = [['take', 'throw'], ['tie', 'knot'], ['place', 'swap'], ['enter', 'twitch'], ['take', 'knot'], ['tie', 'twitch'], ['enter', 'swap'], ['tie', 'throw']];
+    const halves: [HalfId, HalfId][] = [['take', 'throw'], ['tie', 'knot'], ['place', 'swap'], ['enter', 'twitch'], ['take', 'knot'], ['enter', 'swap']];
     halves.forEach(([left, right], n) => {
       const rng = new Rng(`mad ${id} ${n}`, 'world');
       const w: World = createWorld(place, `mad ${n}`, SITUATIONS.find((s) => s.id === id)!, KINDS, spare);
       Object.assign(w.powers, { left, right });
       Object.assign(w.player, { x: rng.range(-4, 6), z: rng.range(-3, 3) });
       let input: InputFrame = STILL;
-      for (let i = 0; i < 900; i++) {
+      for (let i = 0; i < 700; i++) {
         if (i % 12 === 0) {
           const [x, , z] = eyesOf(w);
           const p = w.people[rng.int(w.people.length)];

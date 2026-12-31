@@ -15,9 +15,12 @@
 
 **The page Alex plays:** https://claude.ai/artifact/VFVREdrskreBsbbYVEhw3M, private to Alex. Always update the same one.
 
+**The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, minds and Spike in versions, see `docs/SOUND.md`.
+
 ## Not verified
 
 - **Frame rate on a real graphics card.** Every machine so far draws in software. `?perf` shows it
 - **Mouse capture on the private page.** It works in the built file. The page's rules allow it after a click, and only Alex can open the page to see
 - **A real controller.** Only a pretend one has been plugged in
+- **How any of it sounds.** Loudness, pitch and timing are measured, and nobody has listened yet
 - **Whether moving feels good.** Bots and pictures can't say

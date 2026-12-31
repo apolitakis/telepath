@@ -1,6 +1,6 @@
 # Music and sound
 
-Everything is synthesized in `src/audio`, which came from Virulent. Nobody has judged it by ear yet. Alex does that on a private page, which follows. It plays the game's own code, so what it plays is what the game plays.
+Everything is synthesized in `src/audio`, which came from Virulent. Nobody has judged it by ear yet. Alex does that on a private page: https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9. It plays the game's own code, so what it plays is what the game plays.
 
 ## Using it
 
@@ -29,9 +29,9 @@ Everything is synthesized in `src/audio`, which came from Virulent. Nobody has j
 
 ## Alex's notes
 
-1. They are in the page's database, collection `notes`: `about` says the place in words, `song`, `bar` (from 0) and `level` say it exactly, and `build` is the commit that was playing
+1. They are in the page's database (slug `913a269b-4242-4fda-a9c8-16c5a6a67b9e`), collection `notes`: `about` says the place in words, `song`, `bar` (from 0) and `level` say it exactly, and `build` is the commit that was playing
 2. Change the sound and check it with `npm run sounds`
 3. Write what was done into the note's `answer`, in one plain line. It shows under the note
-4. `npm run listen` builds the page into `out/listen/index.html`. Publish it over the same page, never a new one
+4. `npm run listen` builds the page into `out/listen/index.html`. Publish it over the same page, never a new one, and keep its declared `db` and `comments`
 
 For a matter of taste, keep the old version beside the new one so that Alex can switch between them.

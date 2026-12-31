@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Settings } from '../app/settings.ts';
+import type { Look } from '../content/looks.ts';
 
 const STEPS = 6;
 const CORNER = /* glsl */ `
@@ -39,9 +40,13 @@ export class Finish {
     listen: new Uniform(0),
     flash: new Uniform(0),
     saturation: new Uniform(1.12),
+    /** What dark and light parts lean to. */
+    dark: new Uniform(new Color(0.95, 0.94, 1.14)),
+    bright: new Uniform(new Color(1.02, 1, 0.97)),
     /** Eyes open wider in dim rooms. */
     open: new Uniform(1),
   };
+  private much = 1;
   private readonly down: FullScreenQuad;
   private readonly up: FullScreenQuad;
   private readonly last: FullScreenQuad;
@@ -89,7 +94,7 @@ export class Finish {
       fragmentShader: /* glsl */ `
         uniform sampler2D from;
         uniform sampler2D glow;
-        uniform vec3 tint;
+        uniform vec3 tint, dark, bright;
         uniform vec4 ink;
         uniform float glows, edge, bend, time, listen, flash, saturation, open;
         varying vec2 vUv;
@@ -128,7 +133,7 @@ export class Finish {
           c += texture2D(glow, at).rgb * open * glows * (1.0 + listen * 0.6);
           light = dot(c, vec3(0.25, 0.6, 0.15));
           // Shadows lean to violet and lights to warm, which is most of what painters do with sun.
-          c *= mix(vec3(0.95, 0.94, 1.14), vec3(1.02, 1.0, 0.97), smoothstep(0.0, 0.45, light));
+          c *= mix(dark, bright, smoothstep(0.0, 0.45, light));
           c = max(vec3(0.0), mix(vec3(light), c, saturation));
           float veil = edge * smoothstep(0.35, 1.05, length(round_) + (noise(round_ * 3.0 + time * 0.25) - 0.5) * 0.35);
           c = mix(c, tint * (0.25 + light), clamp(veil, 0.0, 0.85));
@@ -148,8 +153,16 @@ export class Finish {
     }));
   }
 
+  /** The look's own colors. */
+  wear(grade: Look['grade']): void {
+    this.mood.dark.value.setRGB(...(grade?.dark ?? [0.95, 0.94, 1.14]));
+    this.mood.bright.value.setRGB(...(grade?.light ?? [1.02, 1, 0.97]));
+    this.mood.saturation.value = grade?.saturation ?? 1.12;
+    this.much = grade?.glow ?? 1;
+  }
+
   use(settings: Settings): void {
-    this.mood.glows.value = [0.08, 0.16, 0.34][settings.glow];
+    this.mood.glows.value = [0.08, 0.16, 0.34][settings.glow] * this.much;
   }
 
   resize(width: number, height: number): void {

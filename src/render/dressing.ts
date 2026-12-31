@@ -10,8 +10,10 @@ import type { Shape } from './dress/shape.ts';
 import { foliage, foliageShadow } from './foliage.ts';
 import { GRAIN } from './grain.ts';
 import { bakedFor, LIGHT_PARS, shared } from './light.ts';
+import { nightDress } from './night-paint.ts';
 
 const art = { value: null as Texture | null };
+let dark: ShaderMaterial | null = null;
 
 /** What a look adds to the bare block: shells, silk, signs and leaves. Taking on a look swaps all of it. */
 export class Dressing {
@@ -27,14 +29,14 @@ export class Dressing {
     return () => {
       for (const o of [...this.group.children, ...this.shade.children] as Mesh<BufferGeometry, ShaderMaterial>[]) {
         o.geometry.dispose();
-        if (o.material !== material && o.material !== shadow) o.material.dispose();
+        if (o.material !== material && o.material !== dark && o.material !== shadow) o.material.dispose();
       }
       this.group.clear();
       this.shade.clear();
       art.value?.dispose();
       art.value = picture;
       const leaves = foliage([...BLOCK, ...leavesOf(look.id)], look, shape.sprigs);
-      const worn = still(new Mesh(g, material));
+      const worn = still(new Mesh(g, look.style === 4 ? (dark ??= nightDress(VERTEX, art)) : material));
       // Rooms behind closed doors are drawn only from in and around the office.
       worn.onBeforeRender = (_, __, camera) => {
         const [x, , z] = camera.position.toArray();
@@ -87,25 +89,27 @@ const WIND = /* glsl */ `
     return p + how * vec3(sin(a) * 0.5 + sin(a * 2.3 + p.y) * 0.25, sin(a * 1.4 + 1.0) * 0.18, cos(a * 0.9 + p.y * 0.7) * 0.5 + sin(a * 2.9) * 0.2);
   }`;
 
+const VERTEX = /* glsl */ `
+  attribute vec4 paint;
+  attribute float kind;
+  attribute vec3 light;
+  varying vec3 vPlace, vNormal, vPaint, vLight;
+  varying vec2 vUv;
+  flat varying int vKind;
+  ${WIND}
+  void main() {
+    vPlace = blown(position, paint.a * 0.5);
+    vNormal = normal;
+    vPaint = mix(paint.rgb / 12.92, pow((paint.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, paint.rgb));
+    vLight = light;
+    vUv = uv;
+    vKind = int(kind + 0.5);
+    gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+  }`;
+
 const material = new ShaderMaterial({
   uniforms: { ...shared, art }, side: DoubleSide,
-  vertexShader: /* glsl */ `
-    attribute vec4 paint;
-    attribute float kind;
-    attribute vec3 light;
-    varying vec3 vPlace, vNormal, vPaint, vLight;
-    varying vec2 vUv;
-    flat varying int vKind;
-    ${WIND}
-    void main() {
-      vPlace = blown(position, paint.a * 0.5);
-      vNormal = normal;
-      vPaint = mix(paint.rgb / 12.92, pow((paint.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, paint.rgb));
-      vLight = light;
-      vUv = uv;
-      vKind = int(kind + 0.5);
-      gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
-    }`,
+  vertexShader: VERTEX,
   fragmentShader: /* glsl */ `
     uniform sampler2D art;
     uniform float time;

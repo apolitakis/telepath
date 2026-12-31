@@ -66,6 +66,7 @@ export const shared = {
   seaNear: { value: new Color() },
   seaFar: { value: new Color() },
   haze: { value: new Color() },
+  thick: { value: 0.0026 },
   /** Lights made by thoughts: place and reach, then color. */
   thoughtAt: { value: Array.from({ length: 4 }, () => new Vector4(0, -99, 0, 1)) },
   thoughtColor: { value: Array.from({ length: 4 }, () => new Color(0, 0, 0)) },
@@ -77,6 +78,7 @@ const ROOM = { lo: [-14, 0, -8], hi: [18, 15, 23], eye: [6.5, 3, 12.5] } as cons
 export const LIGHT_PARS = /* glsl */ `
   precision highp sampler3D;
   precision highp sampler2DShadow;
+  uniform float thick;
   uniform vec3 sunWay, sunColor, skyTop, skyRim, skyGlow, seaFar, haze;
   uniform mat4 toSun;
   uniform sampler2DShadow shadeStill, shadeMoving;
@@ -158,7 +160,7 @@ export const LIGHT_PARS = /* glsl */ `
     return sum;
   }
 
-  vec3 hazed(vec3 c, float far) { return mix(c, haze, 1.0 - exp(-far * 0.0026)); }
+  vec3 hazed(vec3 c, float far) { return mix(c, haze, 1.0 - exp(-far * thick)); }
 `;
 
 /** Half-size of the square of ground the shadow maps cover. */
@@ -192,6 +194,7 @@ export class Sun {
     shared.seaNear.value.setHex(look.sea.near);
     shared.seaFar.value.setHex(look.sea.far);
     shared.haze.value.setHex(look.haze);
+    shared.thick.value = look.thick ?? 0.0026;
     this.camera.position.set(x * 70, y * 70, z * 70 - 3);
     this.camera.lookAt(0, 0, -3);
     this.camera.updateMatrixWorld();
@@ -239,7 +242,7 @@ export class Sun {
 
   /** Takes the picture that shiny things mirror. Only what is in `keep` shows in it. */
   lookAround(r: WebGLRenderer, scene: Scene, keep: readonly Object3D[]): void {
-    const target = this.around ??= new WebGLCubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    const target = this.around ??= new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
     const nothing = this.nothing ??= new WebGLCubeRenderTarget(1);
     const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
     for (const o of hidden) o.visible = false;

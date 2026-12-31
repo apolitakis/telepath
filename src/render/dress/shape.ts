@@ -9,7 +9,11 @@ export type V3 = readonly [number, number, number];
 export type V2 = readonly [number, number];
 
 /** What things are made of. The order is the number the shader sees. */
-export const MATS = ['paint', 'metal', 'glass', 'cloth', 'lacquer', 'paper', 'concrete', 'leaf', 'cable', 'art', 'machine', 'wood', 'scales', 'pearl'] as const;
+export const MATS = ['paint', 'metal', 'glass', 'cloth', 'lacquer', 'paper', 'concrete', 'leaf', 'cable', 'art', 'machine', 'wood', 'scales', 'pearl',
+  // For the night: gas in glass tubes, panes with a room behind, printed light boxes, a moving screen, raw steel, rubber.
+  'neon', 'pane', 'lightbox', 'screen', 'steel', 'rubber', 'shutter', 'plaster', 'rust'] as const;
+/** Things that give light. The baker counts them on their own. */
+export const GLOWING: ReadonlySet<Mat> = new Set<Mat>(['neon', 'lightbox', 'screen']);
 export type Mat = (typeof MATS)[number];
 /** Thin things take light from both sides and let some of it through. */
 export const THIN: ReadonlySet<Mat> = new Set<Mat>(['cloth', 'paper', 'leaf', 'art']);
@@ -226,6 +230,11 @@ export class Shape {
       const mid = (profile[0][1] + profile[profile.length - 1][1]) / 2;
       return [0, lerp(y, mid, 0.5), 0];
     });
+  }
+
+  /** A short collar around an upright pipe. */
+  collar(x: number, y: number, z: number, r: number, h: number, paint: Paint): void {
+    this.put([x, y, z], [0, 0, 0], 1, () => this.lathe([[r * 0.7, 0], [r, 0.01], [r, h - 0.01], [r * 0.7, h]], paint, { round: 8 }));
   }
 
   ball(at: V3, r: number, paint: Paint, round = 12): void {

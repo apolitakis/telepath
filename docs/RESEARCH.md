@@ -40,3 +40,13 @@ Read before M0, 2026-12-31. Each point says what it changes here.
 | Collision: Rapier 0.21 | 4.3 MB. 0.08 ms a move, 0.003 ms a ray. Its walker stuck on our stairs with all four settings tried | Our own. The block is upright boxes, so a small solver does it, starts at once and gives the same result everywhere |
 | Paths: Recast 0.44 | 1 MB and 0.6 s to start. Good paths, but it answers with a path to the wrong place when it can't get there | Our own grid over the same boxes. Doors open and close in it without rebuilding |
 | Drawing: WebGPU | Not measured by us, because cloud machines have no graphics card. The forum's numbers above speak against it, and nothing we plan needs it | WebGL2. Decide again with the engine in M5 |
+
+## Which engine for the 5090
+
+Read for M5, 2026-12-31. The comparison is in the proposal, linked in `docs/PROGRESS.md`.
+
+- **Unreal 5.9** came out on 10 December 2026. Many moving lights with real shadows (MegaLights) are [production-ready since 5.8](https://irendering.net/lumen-vs-path-tracer-unreal-engine/), and Claude can work in the editor through [an experimental plugin](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available)
+- **Unreal 6** comes [without Blueprints and Actors](https://www.unrealengine.com/news/an-update-on-blueprints-and-the-path-to-ue6). Unreal 5 stays supported meanwhile. *Here:* rules in plain C++, and as little as possible in Actors
+- **Money:** free until a game earns $1 million, then [5% of the rest](https://www.unrealengine.com/news/whats-changing-in-the-unreal-engine-eula-with-5-9)
+- **Unity's HDRP** is [in maintenance, with no new features planned](https://unity.com/topics/render-pipelines-strategy-for-2026)
+- **Godot** has path tracing only in [NVIDIA's own version](https://ziva.sh/blogs/godot-ray-tracing)

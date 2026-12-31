@@ -47,9 +47,9 @@ kbd .full { fill: currentColor; }
 .offer { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); color: var(--paper); font-weight: 700; display: flex; gap: 10px; align-items: center; text-shadow: 0 1px 0 var(--night), 0 0 6px var(--night), 0 0 2px var(--night); }
 .offer kbd { background: var(--night); border-color: var(--night); text-shadow: none; }
 /* A kit on its stand, cut from the same saffron paint as the pages. */
-.offer.stand { display: grid; justify-items: start; gap: 7px; left: 60%; top: 27%; transform: none; padding: 16px 20px 15px; background: var(--sun); color: var(--night); text-shadow: none; font-weight: 500; }
+.offer.stand { display: grid; justify-items: start; gap: 7px; left: min(60%, calc(100% - 440px)); top: 27%; transform: none; padding: 16px 20px 15px; background: var(--sun); color: var(--night); text-shadow: none; font-weight: 500; }
 .offer.stand h2 { font: 400 23px/1 'Dela Gothic One', sans-serif; margin: 0 0 5px; }
-.offer.stand p { display: flex; gap: 9px; align-items: center; margin: 0; }
+.offer.stand p { display: grid; grid-template-columns: 34px 84px auto; gap: 9px; align-items: center; margin: 0; white-space: nowrap; }
 .offer.stand b { min-width: 84px; font-weight: 800; }
 .offer.stand kbd { color: var(--sun); }
 .word { position: fixed; width: max-content; max-width: 86vw; left: 50%; bottom: 11%; transform: translateX(-50%); color: var(--paper); font: 400 21px/1.2 'Dela Gothic One', sans-serif; text-align: center; text-shadow: 0 2px 0 var(--night), 0 0 10px var(--night); transition: opacity 0.4s; }

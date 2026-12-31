@@ -1,8 +1,8 @@
 # Progress
 
-**Current milestone:** M5, The pitch
+**Current milestone:** none. M5 is done, and work stops until Alex answers
 
-**Next:** the proposal and the last build. After that, stop until Alex answers.
+**Next:** what Alex says about Borrow. Don't start a full game or the full visuals step before that.
 
 | Milestone | Owner thread | Status | Commit |
 |---|---|---|---|
@@ -11,9 +11,11 @@
 | M2 Four kits, one room (Alex plays this one) | Build telepath from the spec | Done, waiting for nobody | |
 | M3 Second round | Build telepath from the spec | Done | |
 | M4 The block | Build telepath from the spec, Paint the plaza in three looks | Done, see Not verified | |
-| M5 The pitch | Build telepath from the spec | Going on | |
+| M5 The pitch | Build telepath from the spec | Done | |
 
 **The page Alex plays:** https://claude.ai/artifact/VFVREdrskreBsbbYVEhw3M, private to Alex. Always update the same one.
+
+**The proposal:** https://claude.ai/artifact/KTwor1BGHwhL2iufMJ8CMt, private to Alex. It names Borrow as the system, sketches a first mission and picks Unreal 5.9 for the 5090.
 
 **The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, minds and Spike in versions, see `docs/SOUND.md`.
 

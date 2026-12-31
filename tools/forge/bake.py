@@ -321,6 +321,10 @@ class Skin:
     def near(self, at, r):
         return np.exp(-((self.P - np.array(at, F)) ** 2).sum(1) / (r * r))
 
+    def near_rest(self, at, r):
+        """The same, on somebody before they took their pose."""
+        return np.exp(-((self.R - np.array(at, F)) ** 2).sum(1) / (r * r))
+
     def runs(self, source, length, seed=0, grid=0.0015, wander=0.35):
         """What rain washes down from the marked places, on whatever faces sideways."""
         out = np.zeros(len(self.P), F)
@@ -355,7 +359,7 @@ class Skin:
 
     def lay(self, mask, color=None, rough=None, metal=None, up=None):
         """Covers what is there as far as the mask says. Colors as '#rrggbb', linear numbers or one per texel."""
-        k = np.clip(np.asarray(mask, F), 0, 1)
+        k = np.broadcast_to(np.clip(np.asarray(mask, F), 0, 1), self.rough.shape)
         if color is not None:
             c = np.array(linear(color.lstrip('#')), F) if isinstance(color, str) else np.asarray(color, F)
             self.color += (c - self.color) * k[:, None]

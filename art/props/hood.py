@@ -62,8 +62,6 @@ def age(s):
     from_mouth = step(-0.10, -0.40, y)
     grease = np.clip(from_mouth * (0.45 + 0.7 * s.noise(0.03, 163)) + s.hollow * 0.8, 0, 1) * steel
     s.lay(grease * 0.92, np.array([0.045, 0.026, 0.010]) * (0.5 + s.noise(0.02, 164))[:, None], 0.26, 0.0)
-    drops = step(0.60, 0.68, s.noise(0.008, 165, 2)) * step(-0.25, -0.40, y)
-    s.high += drops * 0.0008
     r = s.runs(np.clip(s.hollow * 1.4, 0, 1) * step(0.4, 0.7, s.noise(0.02, 166)), 0.18, 5)
     s.lay(r * 0.8, (0.035, 0.020, 0.009), 0.30, 0.0)
     a.grime(s, 0.8)

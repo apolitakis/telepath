@@ -1,4 +1,4 @@
-import { Group, Quaternion, Vector3, type Bone, type Material, type SkinnedMesh } from 'three';
+import { Group, Quaternion, Vector3, type Bone, type Material, type Object3D, type SkinnedMesh } from 'three';
 import type { Baked } from './props.ts';
 
 type Way = 'x' | 'y' | 'z';
@@ -13,6 +13,8 @@ export class Person {
   private readonly bones = new Map<string, { bone: Bone; at: Vector3 }>();
   private readonly turn = new Quaternion();
   private readonly seed: number;
+  /** How much the right arm joins in. */
+  private still = 1;
 
   constructor(near: Baked, far: Baked, material: (b: Baked) => Material, [x, y, z, yaw]: number[], seed: number) {
     this.seed = seed;
@@ -28,6 +30,18 @@ export class Person {
     this.root.position.set(x, y, z);
     this.root.rotation.y = (yaw * Math.PI) / 180;
     for (const bone of mesh.skeleton.bones) this.bones.set(bone.name, { bone, at: bone.position.clone() });
+  }
+
+  /** Puts something into the right fist. `at` and `up` are where the fist closed when the pose was made. The arm keeps still from then on. */
+  hold(thing: Object3D, at: number[], up: number[]): void {
+    const hand = this.bones.get('hand.R') ?? this.bones.get('handR');
+    if (!hand) return;
+    this.root.updateMatrixWorld(true);
+    // Bones have no turn of their own in the file, so the body's directions are the hand's too.
+    thing.position.fromArray(at).sub(this.root.worldToLocal(hand.bone.getWorldPosition(new Vector3())));
+    thing.quaternion.setFromUnitVectors(AXES.y, new Vector3().fromArray(up).normalize());
+    hand.bone.add(thing);
+    this.still = 0.25;
   }
 
   private lean(name: string, ...turns: [Way, number][]): void {
@@ -51,10 +65,11 @@ export class Person {
       this.lean(`foot.${s}`, ['z', weight * 0.55]);
       const side = s === 'L' ? 1 : -1;
       this.lean(`clavicle.${s}`, ['z', side * air * 1.3]);
-      this.lean(`arm.${s}`, ['z', -side * air * 1.0 + drift(t * 0.7, side) * 0.5], ['x', drift(t * 0.5, 7 + side) * 0.9]);
+      const free = s === 'R' ? this.still : 1;
+      this.lean(`arm.${s}`, ['z', -side * air * free + drift(t * 0.7, side) * 0.5], ['x', drift(t * 0.5, 7 + side) * 0.9]);
       this.lean(`fore.${s}`, ['x', drift(t * 0.6, 11 + side) * 1.4]);
-      this.lean(`hand.${s}`, ['x', drift(t * 0.8, 15 + side) * 2.4]);
-      for (let k = 2; k <= 5; k++) this.lean(`finger${k}-1.${s}`, ['x', drift(t * 0.9, 20 + k + side * 3) * 3]);
+      this.lean(`hand.${s}`, ['x', drift(t * 0.8, 15 + side) * 2.4 * free]);
+      for (let k = 2; k <= 5; k++) this.lean(`finger${k}-1.${s}`, ['x', free < 1 ? 0 : drift(t * 0.9, 20 + k + side * 3) * 3]);
     }
     this.lean('spine', ['x', -air * 0.5], ['z', -weight * 0.5]);
     this.lean('chest', ['x', -air * 1.1], ['y', look * 1.2]);

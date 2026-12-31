@@ -53,6 +53,8 @@ def age(s):
     from type import write
     p = a.basics(s, 0.5)
     a.sun(s, 1.2)
+    # The sheet is thinner than the feeler that looks for edges, so only the rim and the bolts count as edges here.
+    s.edge *= 1 - p * (np.abs(s.G[:, 2]) > 0.2) * 0.8
     hole = a.chips(s, p, seed=151, much=0.8)
     steel = s.of('steel')
     a.rust(s, steel * step(0.36, 0.52, s.noise(0.03, 152)), 153)

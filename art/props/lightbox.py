@@ -56,7 +56,7 @@ def age(s):
     s.glow = s.color * (face * (0.10 + 0.55 * np.clip(tubes, 0, 1) * (0.45 + 0.55 * ends)))[:, None] * np.array([1.0, 0.95, 0.84])
     hole = a.chips(s, p, seed=141, much=0.7)
     a.bleed(s, hole + s.of('steel') * 0.6, 0.10)
-    bugs = step(0.70, 0.74, s.noise(0.006, 144, 2) * 0.55 + step(-0.30, -0.44, y) * 0.35) * face
+    bugs = step(0.74, 0.79, s.noise(0.004, 144, 2) * 0.62 + step(-0.36, -0.45, y) * 0.28) * face
     was = s.glow * (1 - 0.85 * bugs)[:, None]
     s.lay(bugs, '#1a140c', 0.8)
     a.grime(s, 0.55)

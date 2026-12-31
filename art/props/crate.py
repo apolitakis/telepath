@@ -1,6 +1,5 @@
 """A beer crate for twenty bottles, 445 x 365 x 315 mm, sun-bleached plastic. See crate.md."""
 import numpy as np
-from kit import move
 
 EYES = [((0.65, 0.62, 0.95), (0, 0.14, 0), 45)]
 BEVEL = 0.0015
@@ -9,15 +8,6 @@ BEVEL = 0.0015
 def build(w):
     c = 'rubber#b88412'
     W, D, H, t = 0.2225, 0.1825, 0.315, 0.005
-    def side(half, z, axis):
-        """One wall with its holes and ribs, seen from outside."""
-        def bar(a, y0, b, y1, out=0.0, thick=t):
-            z0, z1 = z - thick, z + out
-            if axis == 0:
-                w.box(c, a, y0, z0, b, y1, z1, 0.0012) if z > 0 else w.box(c, a, y0, -z1, b, y1, -z0, 0.0012)
-            else:
-                w.box(c, z0, y0, a, z1, y1, b, 0.0012) if z > 0 else None
-        return bar
     for sign in (1, -1):
         for axis, half, z in ((0, W, D), (1, D, W)):
             def bar(a, y0, b, y1, out=0.0, thick=t):
@@ -28,14 +18,15 @@ def build(w):
                     w.box(c, lo, y0, a, hi, y1, b, 0.0012)
             bar(-half, 0.0, half, 0.030, 0.0)
             bar(-half, 0.075, half, 0.165, 0.0)
-            bar(-half, 0.285, half, H, 0.004)
+            bar(-half, 0.285, half, H - 0.0006 * axis, 0.0035)
             bar(-half, 0.205, half, 0.222, 0.0)
             for q in np.linspace(-half + 0.012, half - 0.012, 7 if axis == 0 else 6):
-                bar(q - 0.006, 0.0, q + 0.006, H - 0.02, 0.003)
-            bar(-half - 0.003, 0.0, -half + 0.022, H, 0.004)
-            bar(half - 0.022, 0.0, half + 0.003, H, 0.004)
+                bar(q - 0.006, 0.001, q + 0.006, H - 0.02, 0.003, t - 0.0009)
+            for q in (-1, 1):
+                lo, hi = sorted((q * (half + 0.0035 + 0.0006 * axis), q * (half - 0.022)))
+                bar(lo, -0.0006 + 0.0003 * axis, hi, H + 0.0012 - 0.0006 * axis, 0.0045, t + 0.0009 + 0.0004 * axis)
             if axis == 1:
-                bar(-0.055, 0.222, 0.055, 0.236, 0.008)
+                bar(-0.055, 0.2215, 0.055, 0.236, 0.008, t - 0.0005)
     w.box(c, -W + 0.004, 0.004, -D + 0.004, W - 0.004, 0.010, D - 0.004)
     for x in np.linspace(-W, W, 6)[1:-1]:
         w.box(c, x - 0.0015, 0.01, -D + 0.004, x + 0.0015, 0.19, D - 0.004)

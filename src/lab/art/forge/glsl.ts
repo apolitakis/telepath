@@ -302,6 +302,27 @@ void main() {
     spec *= clamp(pow(facing + deep, exp2(-16.0 * rough - 1.0)) - 1.0 + deep, 0.0, 1.0);
   #endif
   vec3 lit = E * base * (1.0 - metal) + spec;
+  #ifdef BAKED
+    // The pictures of the surroundings are too coarse for the sparkle of a sign on wet cloth, so the twelve largest lamps answer for themselves.
+    vec3 glints = vec3(0.0);
+    for (int i = 0; i < LAMPS; i++) {
+      vec3 L = lampAt[i] - vAt;
+      float d2 = max(dot(L, L), 0.5);
+      L /= sqrt(d2);
+      float nl = dot(n, L);
+      if (nl <= 0.0) continue;
+      float al = rough * rough + 0.10 + 0.25 / sqrt(d2), a2 = al * al;
+      float sharp2 = (rough * rough + 0.02) / al;
+      vec3 H = normalize(L + V);
+      float nh = max(dot(n, H), 0.0), q = nh * nh * (a2 - 1.0) + 1.0;
+      float D = a2 * sharp2 * sharp2 / (3.1416 * q * q);
+      float vis = 0.25 / max(mix(nl * facing * 2.0, nl + facing, al), 0.05);
+      vec3 F1 = f0 + (1.0 - f0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
+      glints += lampColor[i] * F1 * (D * vis * nl * max(dot(-L, lampAxis[i]), 0.0) / d2);
+    }
+    // Light that the volume says never arrives here can't shine back either.
+    lit += glints * 31.8 * 2.0 * open * deep;
+  #endif
   #ifdef BAKED_GLOW
     lit += toLinear(texture(bakedGlow, vUv).rgb) * glowMuch;
   #endif
@@ -408,8 +429,57 @@ void main() {
 `;
 
 /** The screen as large as a house: a face drawn by lamps two centimeters apart. */
+/** Clear film with rain on it. Lamps behind it make it glow, drops turn what's behind them upside down. */
+export const FILM = HEAD + HAZE + VOLUME + MIRROR + /* glsl */ `
+uniform sampler2D cloud;
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vAt);
+  if (dot(N, V) < 0.0) N = -N;
+  vec3 P = vAt;
+  float a = vUv.x * 0.7854, r = vUv.y;
+  vec2 flat2 = r * 0.56 * vec2(cos(a), sin(a));
+  float ripple = texture(cloud, flat2 * 1.7).g - 0.5;
+  // Drops sit still on the film, larger toward the rim.
+  float bead = 0.0; vec2 lean = vec2(0.0);
+  for (int k = 0; k < 2; k++) {
+    float cell = k == 0 ? 0.0085 : 0.019;
+    vec2 q = flat2 / cell + float(k) * 7.3, i = floor(q), f = fract(q) - 0.5;
+    vec4 h = hash4(i + float(k) * 31.0);
+    vec2 d = f - (h.xy - 0.5) * 0.5;
+    float size = (0.12 + 0.24 * h.z) * step(h.w, k == 0 ? 0.55 : 0.30 + 0.3 * r), l = length(d) / max(size, 1e-3);
+    if (l < 1.0) { bead = sqrt(1.0 - l * l); lean = d / max(size, 1e-3); }
+  }
+  bead *= clamp(1.6 - fwidth(flat2.x + flat2.y) / 0.004, 0.0, 1.0);
+  vec3 side = normalize(cross(N, vec3(0.0, 1.0, 0.31))), up = cross(side, N);
+  vec3 n = normalize(N + (side * ripple + up * (texture(cloud, flat2.yx * 1.3).r - 0.5)) * 0.16 + (side * lean.x + up * lean.y) * 1.1 * step(0.01, bead));
+  float facing = clamp(dot(n, V), 0.001, 1.0);
+  float f = 0.05 + 0.95 * pow(1.0 - facing, 5.0);
+  vec3 seen = around(P, reflect(-V, n), 0.06);
+  float dirt = texture(cloud, flat2 * 2.3 + 0.4).r;
+  float milk = 0.05 + 0.05 * dirt + 0.05 * smoothstep(0.97, 0.995, r) + 0.10 * smoothstep(0.03, 0.0, min(fract(vUv.x), 1.0 - fract(vUv.x)) * r);
+  vec3 lit = (volumeLight(P, N) + volumeLight(P, -N)) * milk * 0.5;
+  for (int i = 0; i < LAMPS; i++) {
+    vec3 L = lampAt[i] - P;
+    float d2 = max(dot(L, L), 0.5);
+    L /= sqrt(d2);
+    // Straight through, with a wide soft edge: the halo that clear film has in front of a sign.
+    float ahead = max(dot(L, -V), 0.0);
+    lit += lampColor[i] * max(dot(-L, lampAxis[i]), 0.0) / d2 * (0.030 * pow(ahead, 24.0) + 0.006 * pow(ahead, 5.0));
+  }
+  vec3 through = bead > 0.01 ? around(P, normalize(-V - (side * lean.x + up * lean.y) * 1.5), 0.05) : vec3(0.0);
+  float cover = clamp(f + milk + 0.55 * step(0.01, bead) * bead, 0.0, 1.0);
+  vec3 all = seen * f + lit + through * 0.55 * bead;
+  color = vec4(all / cover, cover);
+}
+`;
 export const SCREEN = HEAD + HAZE + /* glsl */ `
 uniform sampler2D film;
+/** One of sixteen pictures: eight turns of a head with open eyes, then the same with closed ones. */
+vec3 frame(vec2 p, float k) {
+  vec2 at = vec2(mod(k, 4.0), 3.0 - floor(k / 4.0));
+  return toLinear(textureLod(film, (at + clamp(p, 0.002, 0.998)) / 4.0, 0.0).rgb);
+}
 void main() {
   vec2 px = vec2(480.0, 280.0);
   vec2 g = vUv * px;
@@ -417,7 +487,10 @@ void main() {
   float roll = step(0.985, hash(vec2(floor(time * 7.0), 3.0)));
   float line = hash(vec2(floor(c.y * 70.0), floor(time * 14.0)));
   c.x += roll * (line - 0.5) * 0.05;
-  vec3 a = toLinear(texture(film, c).rgb);
+  float turn = 3.5 + 3.5 * sin(time * 0.33 + 0.9 * sin(time * 0.13));
+  float k0 = min(floor(turn), 6.0), part = smoothstep(0.0, 1.0, turn - k0);
+  float beat = fract(time / 4.3), shut = smoothstep(0.0, 0.012, beat) * (1.0 - smoothstep(0.022, 0.045, beat));
+  vec3 a = mix(mix(frame(c, k0), frame(c, k0 + 1.0), part), mix(frame(c, k0 + 8.0), frame(c, k0 + 9.0), part), shut);
   float seen = clamp(1.4 - max(fwidth(g.x), fwidth(g.y)) * 1.1, 0.0, 1.0);
   vec2 f = fract(g) - 0.5;
   float dot1 = smoothstep(0.46, 0.20, length(f)) * 2.1;

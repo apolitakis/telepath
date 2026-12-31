@@ -17,6 +17,11 @@ def build(w: World):
     w.prop('hood', move(-9, 3.42, -11.95) @ WEST)
     for x, y, z, turn in ((-8.62, 0, -2.62, 88), (-8.62, 0.315, -2.62, 93), (-8.60, 0.63, -2.63, 84), (-8.55, 0, -13.85, 95), (-8.55, 0.315, -13.85, 90), (-8.1, 0, -13.75, 20)):
         w.prop('crate', move(x, ground + y, z) @ rot_y(turn))
+    for x, z, turn in ((-8.98, -3.75, 90), (-8.98, -14.75, 90), (8.98, -13.2, -90)):
+        w.prop('bags', move(x, ground, z) @ rot_y(turn))
+    # scooters, nose to the road, none quite straight
+    for x, z, turn in ((-6.05, 1.55, 84), (-6.0, 0.72, 92), (-5.92, -0.14, 87), (-6.1, -12.3, 100), (-6.0, -13.2, 88)):
+        w.prop('scooter', move(x, ground, z) @ rot_y(turn))
     for z in (2.4, 0.2, -2.0, -4.2, -6.4, -8.6, -10.8):
         w.prop('bollard', move(4.95, ground, z) @ rot_y(z * 50))
     for z in (-3.6, -5.8, -8.0, -10.2):

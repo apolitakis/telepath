@@ -104,17 +104,19 @@ def lobby(w: World):
     a, b, h, d = 21.0, 31.0, 6.85, 12.0
     w.quad('stone', (a, 0.151, 0), (b, 0.151, 0), (b, 0.151, -d), (a, 0.151, -d))
     w.quad('stone#c9c4ba', (a, 0.15, -d), (b, 0.15, -d), (b, h, -d), (a, h, -d))
-    w.quad('wood', (a, 0.15, 0), (a, 0.15, -d), (a, h, -d), (a, h, 0))
+    w.quad('paint#17100b', (a, 0.15, 0), (a, 0.15, -d), (a, h, -d), (a, h, 0))
     w.quad('stone#b9b6b0', (b, 0.15, -d), (b, 0.15, 0), (b, h, 0), (b, h, -d))
     w.quad('plaster#e8e6e0', (a, h, -d), (b, h, -d), (b, h, 0), (a, h, 0))
     w.wall('stone', b - a, GLASS - h, [], a, h, 0, 0)
     for k in range(5):
         z = -1.6 - k * 2.2
-        w.box('-glow#f3f6ff*9', a + 0.8, h - 0.02, z - 0.06, b - 0.8, h - 0.012, z + 0.06)
-        w.lamp((a + b) / 2, h - 0.05, z, b - a - 1.6, 0.14, (0.92, 0.95, 1), 170, pitch=90)
+        w.box('-glow#f3f6ff*14', a + 0.8, h - 0.02, z - 0.06, b - 0.8, h - 0.012, z + 0.06)
+        w.lamp((a + b) / 2, h - 0.05, z, b - a - 1.6, 0.14, (0.92, 0.95, 1), 420, pitch=90)
     # wood battens on the left wall
     for z in np.arange(-0.6, -d, -0.24):
-        w.box('wood', a, 0.15, z - 0.05, a + 0.07, h, z, 0.004, 'dw')
+        w.box('paint#6b4a2f', a, 0.15, z - 0.05, a + 0.07, h, z, 0.004, 'dw')
+    w.box('-glow#ffc98a*10', a + 0.16, 0.152, -d + 0.3, a + 0.19, 0.16, -0.5)
+    w.lamp(a + 0.18, 0.17, -d / 2, 0.05, d - 1.2, (1, 0.74, 0.45), 190, pitch=-90)
     # glass front: posts every two meters, a transom, a pair of doors
     for x in np.linspace(a, b, 6):
         w.box('-dark', x - 0.035, 0.15, -0.14, x + 0.035, h, 0.05, 0.004)
@@ -131,7 +133,7 @@ def lobby(w: World):
         w.box('stone', -1.9, 0, -0.45, 1.9, 1.08, 0.45, 0.012, 'd')
         w.box('-brushed', -2.0, 1.08, -0.5, 2.0, 1.12, 0.52, 0.006)
         w.box('-glow#ffd9a6*9', -1.9, 0.03, 0.455, 1.9, 0.06, 0.462)
-        w.lamp(0, 0.06, 0.56, 3.8, 0.06, (1, 0.8, 0.55), 22, pitch=20)
+        w.lamp(0, 0.06, 0.56, 3.8, 0.06, (1, 0.8, 0.55), 60, pitch=20)
         for x in (-0.9, 0.5):
             w.box('-dark', x, 1.2, -0.2, x + 0.62, 1.55, -0.17, 0.004)
             w.box('-dark', x + 0.26, 1.12, -0.2, x + 0.36, 1.24, -0.16, 0.002)

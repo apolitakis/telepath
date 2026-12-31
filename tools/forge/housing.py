@@ -224,7 +224,8 @@ def build(w: World):
         for i in range(12):
             with w.push(move(i * BAY, 0, 0)):
                 for f in range(13):
-                    (window_bay if kinds[i] == 'W' else balcony_bay)(w, i, f, lines[f])
+                    # no balcony behind the noodle bar's sign, or its parapet would cut the letters
+                    (window_bay if kinds[i] == 'W' or (f == 0 and 4 <= i <= 6) else balcony_bay)(w, i, f, lines[f])
         # the frame: columns, ledges
         for i in range(13):
             x = i * BAY

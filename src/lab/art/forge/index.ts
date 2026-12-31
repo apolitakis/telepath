@@ -1,14 +1,16 @@
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, Data3DTexture, FrontSide, DoubleSide, GLSL3, InstancedMesh, LinearFilter, Matrix4, Mesh, NoColorSpace, PMREMGenerator, RGBFormat,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, Data3DTexture, FrontSide, DoubleSide, GLSL3, Group, InstancedMesh, LinearFilter, Matrix4, Mesh, NoColorSpace, PMREMGenerator, RGBFormat,
   RepeatWrapping, ShaderMaterial, TextureLoader, UnsignedInt5999Type, Vector2, Vector3, WebGLCubeRenderTarget, type IUniform, type Object3D, type Texture,
 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Art, Stage } from '../../art.ts';
 import { Finish } from './finish.ts';
-import { GLOW, PANE, SCREEN, SURFACE, VERTEX, WINDOW } from './glsl.ts';
+import { FILM, GLOW, PANE, SCREEN, SURFACE, VERTEX, WINDOW } from './glsl.ts';
 import { Mirror } from './mirror.ts';
 import { Person } from './people.ts';
 import { loadProp, type Baked } from './props.ts';
+import grips from './people/hold.json';
+import { dome } from './umbrella.ts';
 
 const FILES = import.meta.glob<string>('./assets/*', { query: '?url', import: 'default', eager: true });
 const PEOPLE = import.meta.glob<string>('./people/*.glb', { query: '?url', import: 'default', eager: true });
@@ -171,9 +173,23 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
   const coming = Object.entries(info.people).map(async ([name, place], i) => {
     const [near, far] = await Promise.all([loadProp(PEOPLE[`./people/${name}.glb`]), loadProp(PEOPLE[`./people/${name}-far.glb`])]);
     const p = new Person(near, far, ownLook, place, i);
+    scene.add(p.root);
+    const grip = (grips as Record<string, { at: number[]; up: number[] }>)[name];
+    if (grip) {
+      const [frame, light] = await Promise.all([loadProp('props/brolly.glb'), loadProp('props/brolly-far.glb')]);
+      const it = new Group(), steel = new Mesh(frame.geometry, ownLook(frame)), low = new Mesh(light.geometry, ownLook(light));
+      steel.layers.set(1);
+      low.layers.set(2);
+      const film = make(FILM, {}, {}, DoubleSide);
+      film.transparent = true;
+      film.depthWrite = false;
+      const cover = new Mesh(dome(), film);
+      cover.renderOrder = 3;
+      it.add(steel, low, cover);
+      p.hold(it, grip.at, grip.up);
+    }
     p.update(0);
     people.push(p);
-    scene.add(p.root);
   });
   await Promise.all([...placing, ...coming]);
 

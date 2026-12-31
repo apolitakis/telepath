@@ -30,7 +30,9 @@ def age(s):
     from type import write
     p = a.basics(s, 0.4)
     s.high += 0.0003 * s.noise(0.004, 3) * p
-    s.stamp(a.label(420, 330, lambda d, w, h: (write(d, '電力量計', w / 2, 8, 52, '#1b1b1b', middle=True), write(d, '04827', w / 2, 120, 84, '#1b1b1b', middle=True, weight=800), write(d, 'No. 7-113  30A  100V', w / 2, 262, 32, '#1b1b1b', middle=True))), (0, 0.055, 0.05), (1, 0, 0), (0, 1, 0), 0.10, rough=0.5)
+    s.stamp(a.label(420, 330, lambda d, w, h: (write(d, '電力量計', w / 2, 8, 52, '#1b1b1b', middle=True), write(d, 'No. 7-113  30A  100V', w / 2, 262, 32, '#1b1b1b', middle=True))), (0, 0.055, 0.05), (1, 0, 0), (0, 1, 0), 0.10, rough=0.5)
+    for k, digit in enumerate('04827'):
+        s.stamp(a.label(60, 84, lambda d, w, h, digit=digit: write(d, digit, w / 2, 0, 74, '#e6e4dc' if digit != '7' else '#e0563a', middle=True, weight=700)), (-0.038 + k * 0.019, 0.065, 0.0515), (1, 0, 0), (0, 1, 0), 0.0125, depth=0.002, rough=0.4)
     hole = a.chips(s, p, seed=191, much=0.8, size=0.008)
     a.bleed(s, hole, 0.05)
     a.grime(s, 1.0)

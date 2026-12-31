@@ -226,7 +226,7 @@ export class Hands {
   readonly right = new Hand(1);
   readonly left = new Hand(-1);
   /** In the right hand, while it is somebody else's. */
-  readonly gun = new Mesh(sculpt(GUN.lumps, 0.006), bodyMaterial(GUN.paints));
+  readonly gun: Mesh<BufferGeometry, ShaderMaterial> = new Mesh(sculpt(GUN.lumps, 0.006), bodyMaterial(GUN.paints));
   /** How far a shot throws it up, 0 to 1. */
   kick = 0;
   private yaw = 0;
@@ -266,6 +266,12 @@ export class Hands {
       hand.root.updateMatrixWorld(true);
     }
     if (this.gun.visible) this.holdGun(dt);
+  }
+
+  /** Swaps the gun for a better one. */
+  arm(by: { shape: BufferGeometry; material: ShaderMaterial }): void {
+    this.gun.geometry = by.shape;
+    this.gun.material = by.material;
   }
 
   private holdGun(dt: number): void {

@@ -1,68 +1,103 @@
-import { Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, Vector4, type Material, type MeshStandardMaterial, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, Vector4, type MeshStandardMaterial, type Object3D, type ShaderMaterial } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { PROPS, type Prop } from '../content/night.ts';
+import { PROPS } from '../content/night.ts';
+import type { Shape } from './dress/shape.ts';
 import { skinOf } from './real.ts';
 
+type Part = { shape: BufferGeometry; material: ShaderMaterial };
 interface Batch { near: InstancedMesh[]; far: InstancedMesh[]; spots: { at: Vector3; turn: Matrix4 }[] }
 
-/** Things made after real ones, as files in public/props. Each file is drawn in one go, with its light version for the ones far away. */
-export class Props {
-  readonly group = new Group();
-  private readonly batches: Batch[] = [];
-  private readonly last = new Vector3(1e9, 0, 0);
+/** What has a light file beside it, for the ones far away. */
+const LIGHT = new Set(['bollard', 'cables', 'cooler', 'downpipe', 'gas', 'gun', 'lightbox', 'railing', 'transformer', 'vending']);
+/** From here on nobody can tell. */
+const NEAR = 8;
+const parts = new Map<string, Part[]>();
+let coming: Promise<void> | null = null;
 
-  async load(): Promise<void> {
+/** Gets every file the night needs. What each is made of stays here for whoever holds one, like a gun. */
+export function loadThings(): Promise<void> {
+  return (coming ??= (async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const from = new URL('props/', document.baseURI).href;
-    const fetch = async (file: string): Promise<Object3D> => (await loader.loadAsync(`${from}${file}.glb`)).scene;
-    const files = [...new Set(PROPS.map((p) => p.file))];
-    await Promise.all(files.map(async (file) => {
-      const spots = PROPS.filter((p) => p.file === file);
-      const light = spots[0].light;
-      const [near, far] = await Promise.all([fetch(file), light ? fetch(`${file}-far`) : null]);
-      this.batches.push({
-        near: this.meshes(near, spots.length), far: far ? this.meshes(far, spots.length) : [],
-        spots: spots.map((p) => ({ at: new Vector3(...p.at), turn: place(p) })),
-      });
+    const files = [...new Set([...PROPS.map((p) => p.file), 'cooler', 'downpipe', 'cables', 'lightbox', 'gun'])];
+    await Promise.all(files.flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f])).map(async (file) => void parts.set(file, partsOf((await loader.loadAsync(`${from}${file}.glb`)).scene))));
+  })());
+}
+
+export const thing = (file: string): readonly Part[] => parts.get(file) ?? [];
+
+function partsOf(scene: Object3D): Part[] {
+  scene.updateMatrixWorld(true);
+  const made = new Map<MeshStandardMaterial, ShaderMaterial>();
+  const out: Part[] = [];
+  scene.traverse((m) => {
+    if (!(m instanceof Mesh)) return;
+    const from = m.material as MeshStandardMaterial;
+    const { r, g, b } = from.emissive;
+    if (!made.has(from)) made.set(from, skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));
+    out.push({ shape: unpacked(m.geometry as BufferGeometry, m.matrixWorld), material: made.get(from)! });
+  });
+  return out;
+}
+
+/** Files keep places as small whole numbers. This gives them back in meters, already moved to where the file has them. */
+function unpacked(g: BufferGeometry, by: Matrix4): BufferGeometry {
+  const out = new BufferGeometry();
+  for (const name of ['position', 'normal', 'uv', 'color']) {
+    const a = g.getAttribute(name);
+    if (!a) continue;
+    const n = a.itemSize;
+    const list = new Float32Array(a.count * n);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) list[i * n + k] = a.getComponent(i, k);
+    out.setAttribute(name, new BufferAttribute(list, n));
+  }
+  out.setIndex(g.index);
+  return out.applyMatrix4(by);
+}
+
+/** Things made after real ones, as files in public/props. All of one kind are drawn in one go. */
+export class Props {
+  readonly group = new Group();
+  private batches: Batch[] = [];
+  private readonly last = new Vector3(1e9, 0, 0);
+
+  /** Puts them where the list in content/night.ts and the city's walls want them. */
+  fill(things: Shape['things']): void {
+    for (const { near, far } of this.batches) for (const m of [...near, ...far]) m.dispose();
+    this.group.clear();
+    this.last.set(1e9, 0, 0);
+    const spots = new Map<string, Matrix4[]>();
+    const add = (file: string, m: Matrix4): void => void (spots.get(file)?.push(m) ?? spots.set(file, [m]));
+    for (const p of PROPS) add(p.file, new Matrix4().compose(new Vector3(...p.at), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (p.turn * Math.PI) / 180), new Vector3(1, 1, 1).multiplyScalar(p.size ?? 1)));
+    for (const { file, at } of things) add(file, new Matrix4().fromArray([...at, 0, 0, 0, 1]).transpose());
+    this.batches = [...spots].map(([file, list]) => ({
+      near: this.meshes(file, list.length), far: LIGHT.has(file) ? this.meshes(`${file}-far`, list.length) : [],
+      spots: list.map((turn) => ({ at: new Vector3().setFromMatrixPosition(turn), turn })),
     }));
   }
 
-  private meshes(scene: Object3D, many: number): InstancedMesh[] {
-    const out: InstancedMesh[] = [];
-    scene.updateMatrixWorld(true);
-    const made = new Map<Material, Material>();
-    scene.traverse((m) => {
-      if (!(m instanceof Mesh)) return;
-      const from = m.material as MeshStandardMaterial;
-      if (!made.has(from)) made.set(from, skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(1, 0.95, 0.85, 1) }, 0xffffff));
-      const mesh = new InstancedMesh(m.geometry, made.get(from)!, many);
+  private meshes(file: string, many: number): InstancedMesh[] {
+    return thing(file).map(({ shape, material }) => {
+      const mesh = new InstancedMesh(shape, material, many);
       mesh.frustumCulled = false;
-      mesh.userData.own = m.matrixWorld.clone();
       this.group.add(mesh);
-      out.push(mesh);
+      return mesh;
     });
-    return out;
   }
 
   /** Sorts them by how far away they are, whenever you have gone a step. */
   update(eye: Vector3): void {
     if (eye.distanceTo(this.last) < 0.7) return;
     this.last.copy(eye);
-    const m = new Matrix4();
     for (const { near, far, spots } of this.batches) {
-      const close = far.length > 0 ? spots.filter((s) => s.at.distanceTo(eye) < 9) : spots;
-      const rest = far.length > 0 ? spots.filter((s) => s.at.distanceTo(eye) >= 9) : [];
-      for (const [list, meshes] of [[close, near], [rest, far]] as const) for (const mesh of meshes) {
-        list.forEach((s, i) => mesh.setMatrixAt(i, m.multiplyMatrices(s.turn, mesh.userData.own as Matrix4)));
+      const close = (s: Batch['spots'][number]): boolean => far.length === 0 || s.at.distanceTo(eye) < NEAR;
+      for (const [list, meshes] of [[spots.filter(close), near], [spots.filter((s) => !close(s)), far]] as const) for (const mesh of meshes) {
+        list.forEach((s, i) => mesh.setMatrixAt(i, s.turn));
         mesh.count = list.length;
+        mesh.visible = list.length > 0;
         mesh.instanceMatrix.needsUpdate = true;
       }
     }
   }
-}
-
-function place(p: Prop): Matrix4 {
-  const size = p.size ?? 1;
-  return new Matrix4().compose(new Vector3(...p.at), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (p.turn * Math.PI) / 180), new Vector3(size, size, size));
 }

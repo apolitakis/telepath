@@ -87,6 +87,8 @@ export class Shape {
   readonly index: number[] = [];
   /** Small leaves, drawn with the bushes: place, which way they face, size. Seven numbers each. The baker leaves them out. */
   readonly sprigs: number[] = [];
+  /** Files from public/props, each with where it goes: the first three rows of a matrix. The baker leaves them out too. */
+  readonly things: { file: string; at: M }[] = [];
   /** From here on, `index` holds what can only be seen from inside or close by. */
   far = Infinity;
   private m: M = SAME;
@@ -109,6 +111,10 @@ export class Shape {
     this.m = [move, ry, rx, rz, size].reduce(times, before);
     call();
     this.m = before;
+  }
+
+  thing(file: string): void {
+    this.things.push({ file, at: this.m });
   }
 
   sprig(p: V3, out: V3, size: number): void {

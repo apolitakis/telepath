@@ -292,8 +292,9 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
         // Light from behind catches the edge of wet cloth.
         c += (color * 0.5 + 0.05) * pow(1.0 - max(0.0, dot(n, look)), 3.0) * (air(vPlace, -look) * 1.5 + bounced * 0.5) * mix(0.4, 1.0, open);
         #ifdef GLOWS
-          float on = dot(texture2D(glows, vUv).rgb, vec3(0.34));
-          c += visor.rgb * visor.w * on * 9.0;
+          vec3 lit = texture2D(glows, vUv).rgb;
+          // A thing glows in its own colors, a visor in its owner's.
+          c += visor.w > 0.0 ? visor.rgb * visor.w * dot(lit, vec3(0.34)) * 9.0 : lit * visor.rgb;
         #endif
         c += struck * (0.12 + edgeOn + 0.25 * step(0.985, sin(vPlace.y * 90.0 - time * 60.0)));
         #ifdef CUT

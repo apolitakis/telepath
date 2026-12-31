@@ -3,7 +3,7 @@ import { HALVES, KITS } from '../content/kits.ts';
 import { THINGS } from '../sim/powers.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
-import { bodyMaterial } from './body.ts';
+import { bodyMaterial, type Paint } from './body.ts';
 import { sculpt, type Lump } from './clay.ts';
 import { Hand, POSES } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
@@ -26,7 +26,7 @@ const POLE: readonly Lump[] = [
   { a: [0, 1.28, 0], r: 0.12, flat: [1, 1, 0.6], bone: 0, paint: 0, melt: 0.003 },
   ...[0, 1, 2, 3, 4, 5].map((i): Lump => ({ a: [Math.cos(i * 1.047) * 0.26, 1.28 + Math.sin(i * 1.047) * 0.26, 0], r: 0.04, bone: 0, paint: 0, melt: 0.01 })),
 ];
-const STEEL = { color: 0x1b1d20, shine: 0.35, stuff: 3 };
+const STEEL: Paint = { color: 0x1b1d20, shine: 0.35, stuff: 3 };
 
 /** The four kits at the start: a pair of hands made of light over a projector, each showing what it does. */
 export class Stands {

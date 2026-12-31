@@ -21,6 +21,9 @@ export class Dressing {
   /** The same things for the shadow map. */
   readonly shade = new Group();
 
+  /** Files from public/props that hang on it. */
+  things: Shape['things'] = [];
+
   /** Gets a look ready. Nothing changes until the function it gives back is called. */
   async load(look: Look): Promise<() => void> {
     const shape = dressOf(look.id);
@@ -35,6 +38,7 @@ export class Dressing {
       this.shade.clear();
       art.value?.dispose();
       art.value = picture;
+      this.things = shape.things;
       const leaves = foliage(look.style === 4 ? BLOCK.filter((b) => b.x1 - b.x0 > 6) : [...BLOCK, ...leavesOf(look.id)], look, shape.sprigs);
       const worn = still(new Mesh(g, look.style === 4 ? (dark ??= nightDress(VERTEX, art)) : material));
       // Rooms behind closed doors are drawn only from in and around the office.

@@ -139,8 +139,11 @@ export const SHINES: readonly Shine[] = [
 export interface Prop { file: string; at: readonly [number, number, number]; turn: number; size?: number; light?: boolean }
 
 export const PROPS: readonly Prop[] = [
+  // Each stands around a box of the block that nobody walks through.
+  { file: 'vending', at: [18, 0, 8.6], turn: -90 }, { file: 'vending', at: [18, 0, 9.66], turn: -90 }, { file: 'vending', at: [-14, 0, 12.6], turn: 90 },
+  { file: 'gas', at: [-14, 0, -17], turn: 90 }, { file: 'gas', at: [18, 0, -19.4], turn: -90 },
   // Plants somebody still waters, in what used to be hedges.
-([[-12.7, 11.5, -9.9, 12.9, 0.85], [12.9, 13.3, 15.9, 14.7, 0.85], [-4.7, -4.5, -1.9, -3.3, 0.95], [6.5, -4.5, 9.3, -3.3, 0.95], [19.6, 11.8, 22.4, 13.2, 0.55], [19.6, 13.4, 22.4, 14.8, 0.55], [26.6, 17.6, 29.2, 19.2, 0.55], [26.6, 19.4, 29.2, 21, 0.55]] as const).flatMap(([x0, z0, x1, z1, y], b) => [0, 1, 2, 3, 4].map((i): Prop => {
+  ...([[-12.7, 11.5, -9.9, 12.9, 0.85], [12.9, 13.3, 15.9, 14.7, 0.85], [-4.7, -4.5, -1.9, -3.3, 0.95], [6.5, -4.5, 9.3, -3.3, 0.95], [19.6, 11.8, 22.4, 13.2, 0.55], [19.6, 13.4, 22.4, 14.8, 0.55], [26.6, 17.6, 29.2, 19.2, 0.55], [26.6, 19.4, 29.2, 21, 0.55]] as const).flatMap(([x0, z0, x1, z1, y], b) => [0, 1, 2, 3, 4].map((i): Prop => {
     const k = (n: number): number => { const v = Math.abs(Math.sin((b * 7 + i * 3 + n) * 12.9898) * 43758.5453); return v - Math.floor(v); };
     const low = i % 2 === 0;
     return { file: low ? 'plant-low' : 'plant-tall', at: [x0 + ((i + 0.5 + (k(1) - 0.5) * 0.3) / 5) * (x1 - x0), y - (low ? 0.5 : 0.6), (z0 + z1) / 2 + (k(2) - 0.5) * 0.5], turn: k(3) * 360, size: low ? 1.15 + k(4) * 0.35 : 0.85 + k(4) * 0.2 };

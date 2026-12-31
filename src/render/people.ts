@@ -10,6 +10,7 @@ import { Drone } from './drone.ts';
 import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 import { Real, realOf, type Joints } from './real.ts';
 import { shared } from './light.ts';
+import { thing } from './things.ts';
 
 type Triple = readonly [number, number, number];
 const v = (t: Triple, side = 1): Vector3 => new Vector3(t[0] * side, t[1], t[2]);
@@ -167,7 +168,8 @@ class Body implements Shown {
     }
     if (figure.gun) {
       gunShape ??= sculpt(GUN.lumps, 0.0075);
-      this.gun = new Mesh(gunShape, gunPaint());
+      const real = scan && thing('gun')[0];
+      this.gun = real ? new Mesh(real.shape, real.material) : new Mesh(gunShape, gunPaint());
       this.gunShade = new Mesh(gunShape, flat);
       this.gun.frustumCulled = this.gunShade.frustumCulled = false;
       this.group.add(this.gun);
@@ -380,7 +382,7 @@ class Body implements Shown {
     this.head.set(0, 0.13, -0.01);
     head.localToWorld(this.head);
     this.group.localToWorld(this.head);
-    if (this.gun) this.gun.localToWorld(this.muzzle.set(0, 0.05, -0.42));
+    if (this.gun) this.gun.localToWorld(this.real ? this.muzzle.set(0, 0.05, -0.29) : this.muzzle.set(0, 0.05, -0.42));
     else this.muzzle.copy(this.head);
 
     // The visor shows what rules the mind behind it.

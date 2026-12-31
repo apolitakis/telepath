@@ -138,20 +138,9 @@ function brackets(s: Shape, h: Shine): void {
   s.tube(hang([w * 0.3, -t / 2 - 0.2, -0.05], [-w * 0.2, -t / 2 - 0.02, -0.05], 0.16, 8), 0.01, CABLE, 4);
 }
 
-/** A split air cooler's outside half: 80 by 55 by 30 centimeters, on two angle irons. */
+/** A wall cooler's outside half on its two arms, turned a little as rust lets go. Its middle is at the origin. */
 export function cooler(s: Shape, tone = 0.5): void {
-  const skin: Paint = { mat: 'steel', color: blend(0x8f8d82, 0x5d5a50, tone) };
-  s.box(-0.4, -0.27, 0.06, 0.4, 0.28, 0.36, skin, 0.025);
-  const ring = (r: number, paint: Paint, thick: number): void => s.tube(Array.from({ length: 21 }, (_, i): V3 => [-0.1 + Math.cos((i / 20) * TAU) * r, Math.sin((i / 20) * TAU) * r, 0.372]), thick, paint, 4);
-  for (const r of [0.06, 0.12, 0.18, 0.225]) ring(r, skin, r > 0.2 ? 0.012 : 0.005);
-  s.grid(12, 1, (u, v) => [-0.1 + Math.cos(u * TAU) * 0.22 * v, Math.sin(u * TAU) * 0.22 * v, 0.3612], { mat: 'rubber', color: 0x0b0c0d }, () => [0, 0, 0]);
-  for (let k = 0; k < 3; k++) s.put([-0.1, 0, 0.365], [0, 0, k * 60 + tone * 90], 1, () => s.box(-0.22, -0.004, 0.0, 0.22, 0.004, 0.012, skin, 0.001));
-  for (let k = 0; k < 6; k++) s.box(0.2, -0.2 + k * 0.06, 0.355, 0.36, -0.185 + k * 0.06, 0.368, { mat: 'rubber', color: 0x23241f }, 0.002);
-  for (const x of [-0.28, 0.28]) {
-    s.box(x - 0.02, -0.31, 0, x + 0.02, -0.27, 0.4, RUST, 0.004);
-    s.tube([[x, -0.6, 0.01], [x, -0.29, 0.36]], 0.012, RUST, 4);
-  }
-  s.tube([[0.4, -0.16, 0.16], [0.5, -0.2, 0.14], [0.52, -0.5, 0.05], [0.52, -1.5, 0.03]], 0.02, { mat: 'rubber', color: 0xb8b3a4 }, 6);
+  s.put([-0.43, -0.33, 0], [0, 0, (tone - 0.5) * 2.4], 1, () => s.thing('cooler'));
 }
 
 /** A window of a flat: steel frame, a pane with a room behind it, sometimes a grille, a cooler, a rag of a curtain. */
@@ -223,11 +212,13 @@ function front(s: Shape, f: Front): void {
     for (let x = wide; x < f.long - 1; x += wide * (1 + r.int(2))) {
       const paint = r.next() < 0.5 ? RUST : { mat: 'steel', color: 0x57564f } as const;
       const at = x + 0.1;
-      s.tube([[at, 0.3, 0.1], [at, f.top - 0.2, 0.1]], 0.055, paint, 8);
-      for (let y = 1.6; y < f.top; y += 3) s.collar(at, y, 0.1, 0.075, 0.12, paint);
+      const rows = Math.floor((f.top - 0.2) / 3);
+      for (let k = 0; k < rows; k++) s.put([at, k * 3, 0], [0, 0, 0], 1, () => s.thing('downpipe'));
+      s.tube([[at, rows * 3, 0.1], [at, f.top - 0.2, 0.1]], 0.05, paint, 10);
       if (r.next() < 0.6) s.tube([[at + 0.18, 0.4, 0.06], [at + 0.18, f.top - 1.4, 0.06], [at + 0.55, f.top - 1.2, 0.06]], 0.022, WHITE, 6);
     }
     // Cables in bundles, pinned where somebody could reach.
+    for (let x = 1.5; x + 1.5 < f.long; x += 3) s.put([x, f.foot - 0.35, 0], [0, 0, 0], 1, () => s.thing('cables'));
     for (const y of [f.foot - 0.6, f.foot + 2.6]) for (let k = 0; k < 3; k++) {
       let x = 0;
       while (x < f.long - 0.5) {
@@ -248,7 +239,10 @@ function front(s: Shape, f: Front): void {
       for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) s.tube([[x, 0, z], [x, 1, z]], 0.06, RUST, 6);
     });
     // Small signs, on every third pier or so.
-    for (let x = 2.2, k = f.name.length; x < f.long - 1; x += 6.4, k++) if (f.foot > 3) s.put([x, f.foot + 0.15, 0.72], [0, 90, 0], 1, () => little(s, k % 8, 0.75, 1));
+    for (let x = 2.2, k = f.name.length; x < f.long - 1; x += 6.4, k++) if (f.foot > 3) {
+      if (k % 4 === 1) s.put([x, f.foot + 0.15, 0], [0, 0, 0], 1, () => s.thing('lightbox'));
+      else s.put([x, f.foot + 0.15, 0.72], [0, 90, 0], 1, () => little(s, k % 8, 0.75, 1));
+    }
   });
 }
 

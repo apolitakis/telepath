@@ -1,6 +1,7 @@
 import { Color, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from 'three';
 import type { Settings } from '../app/settings.ts';
 import { FEELING } from '../content/feelings.ts';
+import { STILL } from '../sim/input.ts';
 import { AIM } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
@@ -53,6 +54,7 @@ export class View {
   /** How sharp the picture may be right now, 0 to 1. */
   scale = 1;
   private stale = true;
+  private warmed = false;
   private open = 1;
   private eyes = 0.62;
   private seconds = -1;
@@ -101,7 +103,11 @@ export class View {
   /** Builds everything a cast will need, seen or not. Otherwise the first one of each stutters. */
   warm(): void {
     this.renderer.setRenderTarget(this.finish.frame);
+    const early = this.warmed ? [] : this.works.warm();
+    this.warmed = true;
+    this.scene.add(...early);
     this.renderer.compile(this.scene, this.camera);
+    this.scene.remove(...early);
     this.renderer.compile(this.handScene, this.handCamera);
     this.renderer.setRenderTarget(null);
   }
@@ -175,7 +181,7 @@ export class View {
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
-    this.works.update(world, this.hands, this.crowd, this.camera, passed, seconds);
+    this.works.update(world, this.hands, this.crowd, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 });
     this.stands.update(world, this.camera, passed, seconds);
     this.skin(world);
     this.thoughts.update(world, this.crowd, this.camera, passed, seconds, this.listen);

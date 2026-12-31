@@ -124,6 +124,14 @@ export const POSES = {
   reach: { at: [0.05, -0.05, -0.58], turn: [0.95, 0.1, 0.05], curl: [0.05, 0.05, 0.02, 0.05, 0.1], spread: 1.1, wrist: 0.6 },
   /** Holding strings that aren't there. */
   claw: { at: [0.12, -0.09, -0.5], turn: [0.62, 0.2, -0.1], curl: [0.55, 0.5, 0.55, 0.5, 0.55], spread: 1.2, wrist: -0.6 },
+  /** One finger, at somebody or something. */
+  point: { at: [0.1, -0.1, -0.57], turn: [0.22, 0.1, 0.1], curl: [0.55, 0.0, 0.82, 0.9, 0.95], spread: 0.05, wrist: -0.15 },
+  /** Come here. */
+  beckon: { at: [0.13, -0.11, -0.46], turn: [0.7, 0.35, 2.3], curl: [0.3, 0.45, 0.42, 0.42, 0.45], spread: 0.35, wrist: 0.5 },
+  /** Everybody up. */
+  raise: { at: [0.15, 0.02, -0.5], turn: [0.6, 0.2, 2.6], curl: [0.15, 0.12, 0.1, 0.14, 0.2], spread: 0.9, wrist: 0.2 },
+  /** And down. */
+  chop: { at: [0.09, -0.2, -0.55], turn: [0.1, 0.1, 0.2], curl: [0.6, 0.85, 0.88, 0.9, 0.92], spread: 0.1, wrist: -0.4 },
   numb: { at: [0.21, -0.24, -0.4], turn: [-0.1, 0.35, -0.6], curl: [0.35, 0.45, 0.5, 0.55, 0.6], spread: 0.1, wrist: -0.9 },
   /** Around the grip of somebody else's gun. */
   grip: { at: [0.185, -0.195, -0.42], turn: [0.42, 0.12, -1.15], curl: [0.5, 0.42, 0.72, 0.76, 0.8], spread: 0, wrist: 0.12 },

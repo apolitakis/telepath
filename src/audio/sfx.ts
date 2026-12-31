@@ -710,6 +710,25 @@ const win: Sound = (m, t, options) => {
   }
 };
 
+/** Everybody fills their lungs. */
+const breath: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  hiss(m, to, t, 'bandpass', 500, 2600, 1.2, 1.1, 0.7, 0.9);
+  for (const hz of [146.8, 220, 293.7]) tone(m, to, 'triangle', t, hz * 0.99, hz, 1.2, 0.12, 1);
+};
+
+/** One chord out of every mouth. Each mouth is a happening of its own, so more of them are louder. */
+const shout: Sound = (m, t, options) => {
+  const who = Math.abs(options.who ?? 0);
+  const to = voice(m, options, 0.6);
+  const hz = [146.8, 220, 293.7, 174.6, 349.2][who % 5];
+  utter(m, to, t, { hz: [hz * 1.03, hz * 0.97], vowels: ['a', 'o'], seconds: 0.8, peak: 0.9, attack: 0.008, air: 0.5 });
+  if (who === 0) {
+    tone(m, to, 'sine', t, 98, 36, 0.5, 1.4, 0.003);
+    hiss(m, to, t, 'lowpass', 2600, 200, 0.8, 0.5, 1, 0.002);
+  }
+};
+
 /** The mix: how loud each sound is against the others, after hearing them one by one. */
 const mixed = (level: number, sound: Sound): Sound => (m, t, options) => sound(m, t, { ...options, volume: (options.volume ?? 1) * level });
 
@@ -729,6 +748,7 @@ export const SOUNDS = {
   aim, shot, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
   take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, trade,
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win: mixed(0.65, win),
-  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft), keys: mixed(0.7, helmet),
+  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft),
+  whom: mixed(0.8, tie), wish: mixed(0.8, lie), wont: refuse, wonder: mixed(0.6, doubt), dream: draft, send: mixed(1.1, fling), shatter: mixed(1.2, doubt), unmade: mixed(0.7, faded), join: mixed(0.7, cover), unjoin: mixed(0.8, cut), order: mixed(0.6, tie), breath, shout, keys: mixed(0.7, helmet),
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;

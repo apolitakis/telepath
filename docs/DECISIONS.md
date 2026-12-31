@@ -49,3 +49,13 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **WebGL2, not WebGPU,** 2026-12-31. The rich look comes from baked light, which both do equally well, and no machine here can compare their speed. Undo is a new renderer, so decide again in M5
 - **Full visuals on a 5090 is a later step, after M5,** 2026-12-31. Alex asked for it once a system feels good. M5 now recommends an engine with that machine in mind. Undo by removing the last milestone row in `SPEC.md`
 - **Alex approved the spec as written,** 2026-12-31. Everything not marked MUST may still change for a good reason, logged here
+
+## Power systems, lessons and tools (M6)
+
+- **Five systems on one key.** Borrow, Suggest, Mirage, Choir and mixed hands. `G` goes through them where you stand, and the page of tools (`Tab`) says what each one costs. Halves of all of them still mix from the stands
+- **Verbs follow from what you point at.** Person, door, place, prize, or yourself (feet or sky). The wheel picks between two tones, so ten verbs need one button
+- **Each hand says what it would do now,** in two to four words under the hand. It can be switched off
+- **Lessons wait.** One step at a time, done when it has worked and not when a text was read. People in a lesson don't knock you out. The first visit goes through first steps and then the system that is on
+- **The page of tools** changes the system, who's here, what everybody feels, time, minds, hits and the city, and adds people
+- On a controller the cross holds next power (up), lesson (left), note (down) and minds (right). Freezing and starting over moved to the page of tools
+- Pages are dark now, with one lit yellow button. The saffron belonged to the sunny city

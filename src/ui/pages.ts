@@ -1,16 +1,28 @@
 import { SETTINGS, within, type Setting, type SettingName, type Settings } from '../app/settings.ts';
 import { h } from './dom.ts';
-import { prompt, type Action, type Device } from './prompts.ts';
+import { ACTIONS, prompt, type Action, type Device } from './prompts.ts';
 
 const CONTROLS: [Action, string][] = [
-  ['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left hand'], ['right', 'Right hand'], ['next', 'What to borrow'], ['jump', 'Jump, climb'], ['dash', 'Dash'],
-  ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['note', 'Leave a note'], ['reset', 'Start over'], ['freeze', 'Freeze time'], ['minds', 'Show minds'],
+  ['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left hand'], ['right', 'Right hand'], ['next', 'Choose'], ['system', 'Next power'], ['jump', 'Jump, climb'], ['dash', 'Dash'],
+  ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['lab', 'Powers and tools'], ['teach', 'Teach me this'], ['note', 'Leave a note'], ['reset', 'Start over'],
 ];
 
 /** What the lines in the world mean. */
 const LEGEND = (): HTMLElement => h('p.legend', null, h('i.gaze'), 'Somebody’s eyes', h('i.gun'), 'A gun', h('i.wire'), 'Your wire');
 
-/** The strip of paint on the left: the title, or the pause with its settings. */
+/** One line of a page: a name and something to change, or something to do. */
+export interface Row {
+  label: string;
+  /** What it's set to. Without it the row is a thing to press. */
+  value?: () => string;
+  /** One step up or down. */
+  change?: (by: number) => void;
+  press?: () => void;
+  tip?: string | (() => string);
+}
+export type Page = 'title' | 'pause' | 'lab';
+
+/** The strip on the left: the title, the pause with its settings, or the powers and tools. */
 export class Pages {
   readonly root = h('div');
   /** A choice was made that the game has to act on. */
@@ -18,20 +30,22 @@ export class Pages {
   onSet: () => void = () => {};
   /** What the game adds under the controls, such as notes that are waiting. */
   extra: () => Node | null = () => null;
+  /** What the page of powers and tools offers. */
+  tools: () => Row[] = () => [];
   device: Device = 'keys';
-  open: 'title' | 'pause' | null = null;
+  open: Page | null = null;
   private readonly settings: Settings;
   private at = 0;
-  private rows: HTMLElement[] = [];
+  private rows: { e: HTMLElement; row?: Row; say?: () => void }[] = [];
   private tip = h('p.tip');
 
   constructor(settings: Settings) {
     this.settings = settings;
   }
 
-  show(page: 'title' | 'pause' | null, message = ''): void {
+  show(page: Page | null, message = ''): void {
+    if (page !== this.open) this.at = page === 'lab' ? 1 : 0;
     this.open = page;
-    this.at = 0;
     this.draw(message);
   }
 
@@ -42,46 +56,66 @@ export class Pages {
       return;
     }
     const go = h('button.main', { onclick: () => this.onGo(), type: 'button' }, this.open === 'title' ? 'Start' : 'Go on');
-    this.rows.push(go);
+    this.rows.push({ e: go });
     if (this.open === 'title') {
       this.root.replaceChildren(h('section.strip.title', null, h('h1', null, 'Telepath'), go, message ? h('p.small', null, message) : null));
     } else {
-      const list = h('div.rows', null, ...(Object.keys(SETTINGS) as SettingName[]).map((name) => this.row(name)));
-      const keys = h('div.keys', null, ...CONTROLS.flatMap(([action, words]) => [prompt(action, this.device), h('span', null, words)]));
-      this.root.replaceChildren(h('section.strip', null, h('h1', null, 'Paused'), go, message ? h('p.small', null, message) : null, list, this.tip, keys, LEGEND(), this.extra()));
+      const from = this.open === 'lab' ? this.tools() : (Object.keys(SETTINGS) as SettingName[]).map((name) => this.setting(name));
+      const list = h('div.rows', null, ...from.map((row) => this.row(row)));
+      const keys = h('div.keys', null, ...CONTROLS.filter(([action]) => this.device === 'keys' || ACTIONS[action][1] !== null).flatMap(([action, words]) => [prompt(action, this.device), h('span', null, words)]));
+      const note = message ? h('p.small', null, message) : null;
+      this.root.replaceChildren(this.open === 'lab'
+        ? h('section.strip.lab', null, h('h1', null, 'Powers'), go, note, list, this.tip)
+        : h('section.strip', null, h('h1', null, 'Paused'), go, note, list, this.tip, keys, LEGEND(), this.extra()));
     }
+    this.at = Math.min(this.at, this.rows.length - 1);
     this.mark();
   }
 
-  private row(name: SettingName): HTMLElement {
+  private setting(name: SettingName): Row {
     const s: Setting = SETTINGS[name];
-    const value = h('span');
-    const say = (): void => {
-      const v = this.settings[name];
-      value.textContent = 'min' in s.levels ? `${v}${s.levels.unit ?? ''}` : s.levels[v];
+    return {
+      label: s.label, tip: s.tip,
+      value: () => {
+        const v = this.settings[name];
+        return 'min' in s.levels ? `${v}${s.levels.unit ?? ''}` : s.levels[v];
+      },
+      change: (by) => {
+        this.settings[name] = within(name, this.settings[name] + by * ('min' in s.levels ? s.levels.step : 1));
+        this.onSet();
+      },
     };
+  }
+
+  private row(row: Row): HTMLElement {
+    const value = h('span');
+    const say = (): void => void (value.textContent = row.value?.() ?? '');
     say();
     const change = (by: number): void => {
-      this.settings[name] = within(name, this.settings[name] + by * ('min' in s.levels ? s.levels.step : 1));
-      say();
-      this.onSet();
+      row.change?.(by);
+      // One choice can move another.
+      for (const r of this.rows) r.say?.();
+      this.mark();
     };
-    const arrow = (by: number, sign: string): HTMLElement => h('button', { type: 'button', tabIndex: -1, 'aria-label': by < 0 ? `Less ${s.label}` : `More ${s.label}`, onclick: () => change(by) }, sign);
-    const row = h('div.row', null, h('span', null, s.label), h('span.value', null, arrow(-1, '−'), value, arrow(1, '+')));
-    if (s.tip) row.dataset.tip = s.tip;
-    row.addEventListener('mouseenter', () => {
-      this.at = this.rows.indexOf(row);
+    const arrow = (by: number, sign: string): HTMLElement => h('button', { type: 'button', tabIndex: -1, 'aria-label': by < 0 ? `Less ${row.label}` : `More ${row.label}`, onclick: () => change(by) }, sign);
+    const e = row.change
+      ? h('div.row', null, h('span', null, row.label), h('span.value', null, arrow(-1, '−'), value, arrow(1, '+')))
+      : h('button.row', { type: 'button', tabIndex: -1, onclick: () => row.press?.() }, h('span', null, row.label), h('span.value', null, value));
+    if (row.tip) e.dataset.tip = '1';
+    e.addEventListener('mouseenter', () => {
+      this.at = this.rows.findIndex((r) => r.e === e);
       this.mark();
     });
-    row.addEventListener('change-by', (e) => change((e as CustomEvent<number>).detail));
-    this.rows.push(row);
-    return row;
+    e.addEventListener('change-by', (o) => change((o as CustomEvent<number>).detail));
+    this.rows.push({ e, row, say });
+    return e;
   }
 
   private mark(): void {
-    this.rows.forEach((r, i) => r.classList.toggle('on', i === this.at));
-    this.tip.textContent = this.rows[this.at]?.dataset.tip ?? '';
-    this.rows[this.at]?.scrollIntoView({ block: 'nearest' });
+    this.rows.forEach(({ e }, i) => e.classList.toggle('on', i === this.at));
+    const tip = this.rows[this.at]?.row?.tip;
+    this.tip.textContent = (typeof tip === 'function' ? tip() : tip) ?? '';
+    this.rows[this.at]?.e.scrollIntoView({ block: 'nearest' });
   }
 
   /** One step of a choice, from arrow keys or a stick. */
@@ -90,12 +124,14 @@ export class Pages {
     if (dy !== 0) {
       this.at = (this.at + dy + this.rows.length) % this.rows.length;
       this.mark();
-    } else if (dx !== 0) this.rows[this.at].dispatchEvent(new CustomEvent('change-by', { detail: dx }));
+    } else if (dx !== 0) this.rows[this.at].e.dispatchEvent(new CustomEvent('change-by', { detail: dx }));
   }
 
   /** Enter, or the lowest button. */
   press(): void {
-    if (this.at === 0) this.onGo();
+    const { row } = this.rows[this.at];
+    if (!row) this.onGo();
+    else if (row.press) row.press();
     else this.move(1, 0);
   }
 }

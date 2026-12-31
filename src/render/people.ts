@@ -412,12 +412,13 @@ export class Crowd {
       this.group.clear();
       this.shade.clear();
       this.bodies.clear();
-      for (const p of w.people) {
-        const body: Shown = p.kind.flies ? new Drone(p) : new Body(p);
-        this.bodies.set(p.id, body);
-        this.group.add(body.group);
-        this.shade.add(body.shade);
-      }
+    }
+    // Whoever is new, at the start or later.
+    for (const p of w.people) if (!this.bodies.has(p.id)) {
+      const body: Shown = p.kind.flies ? new Drone(p) : new Body(p);
+      this.bodies.set(p.id, body);
+      this.group.add(body.group);
+      this.shade.add(body.shade);
     }
     const dt = Math.max(0, Math.min(0.1, seconds - this.seconds));
     this.seconds = seconds;

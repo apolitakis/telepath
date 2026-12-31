@@ -50,7 +50,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `npm run listen` | The page where Alex compares the music, in `out/listen` |
 | `npm run bake -- festival --rays 64` | Light for a look, two minutes. Needed after moving a box, changing paint or changing its dress in `src/render/dress` |
 
-Address options: `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?minds`. The full list is `src/app/options.ts`.
+Address options: `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?minds`. The full list is `src/app/options.ts`.
 
 ## Keeping this file useful
 

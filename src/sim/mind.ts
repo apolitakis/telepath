@@ -2,6 +2,7 @@
  * A mind has five parts: what it sees, believes, feels, wants and remembers. Powers change these parts, and what a
  * person does follows from them in people.ts. Nothing here knows about any power.
  */
+import type { Wish } from './wishes.ts';
 
 /** The player's number. People count from 1. */
 export const PLAYER = 0;
@@ -52,6 +53,8 @@ export type Want =
   | { do: 'fight'; who: number }
   | { do: 'flee'; who: number; x: number; y: number; z: number }
   | { do: 'mourn'; x: number; y: number; z: number }
+  /** Somebody else's idea, in wishes.ts. */
+  | Wish
   /** Tied to somebody, and drawn to them. */
   | { do: 'meet'; who: number; until: number }
   | { do: 'go'; who: number; x: number; y: number; z: number };
@@ -70,6 +73,8 @@ export interface Mind {
   /** Wants: now, and after that. */
   wants: Want;
   next: Want | null;
+  /** Wishes that wait behind the one they're busy with. */
+  plans: Wish[];
   /** Remembers: the last half minute, oldest first. */
   remembers: Memory[];
   /** Lies that broke make it harder to fool, 0 to 1. */
@@ -79,12 +84,12 @@ export interface Mind {
 }
 
 export function newMind(temper: Feels, trained = false): Mind {
-  return { sees: new Map(), where: new Map(), sides: new Map(), feels: { ...temper }, temper: { ...temper }, wants: { do: 'post' }, next: null, remembers: [], wary: 0, trained };
+  return { sees: new Map(), where: new Map(), sides: new Map(), feels: { ...temper }, temper: { ...temper }, wants: { do: 'post' }, next: null, plans: [], remembers: [], wary: 0, trained };
 }
 
 /** The same mind once more, for a body that shares it. */
 export function copyMind(m: Mind): Mind {
-  return { ...m, sees: new Map(m.sees), where: new Map([...m.where].map(([who, b]) => [who, { ...b }])), sides: new Map(m.sides), feels: { ...m.feels }, wants: { ...m.wants }, remembers: m.remembers.map((e) => ({ ...e })) };
+  return { ...m, sees: new Map(m.sees), where: new Map([...m.where].map(([who, b]) => [who, { ...b }])), sides: new Map(m.sides), feels: { ...m.feels }, wants: { ...m.wants }, plans: [], remembers: m.remembers.map((e) => ({ ...e })) };
 }
 
 export function sideOf(m: Mind, who: number): Side {

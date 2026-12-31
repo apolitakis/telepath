@@ -1,0 +1,132 @@
+import { length } from '../sim/math.ts';
+import { PLAYER, ruling } from '../sim/mind.ts';
+import { sings } from '../sim/choir.ts';
+import { hides, VEIL } from '../sim/mirage.ts';
+import type { Cast } from '../sim/people.ts';
+import type { HalfId } from '../sim/powers.ts';
+import type { Happening, World } from '../sim/world.ts';
+
+/** What a step remembers, from its first tick. */
+export interface Learned {
+  /** Ticks since the step began, and ticks spent listening. */
+  t: number;
+  listened: number;
+  /** Where the player was. */
+  x: number; z: number;
+}
+export interface Step {
+  /** What to do. {left} becomes the button for the left hand. */
+  say: string;
+  /** What it means, in a smaller line. */
+  why?: string;
+  /** Somebody by number, or a place, that wears a mark. */
+  mark?: number | ((w: World) => { x: number; y: number; z: number } | null);
+  /** Gets things ready. */
+  begin?: (w: World) => void;
+  done: (w: World, m: Learned) => boolean;
+}
+export interface Lesson {
+  id: string;
+  name: string;
+  hands: readonly [HalfId, HalfId] | null;
+  people: readonly Cast[];
+  steps: readonly Step[];
+}
+
+const did = (w: World, what: Happening['what'], who?: number): boolean => w.happened.some((e) => e.what === what && (who === undefined || e.who === who));
+/** Turns somebody around, so that they don't see you, and makes them somebody who hunts you. */
+const hunts = (w: World, id: number): void => {
+  const p = w.people[id - 1];
+  p.mind.sides.set(PLAYER, 'foe');
+  p.mind.sees.delete(PLAYER);
+  p.mind.wants = { do: 'post' };
+  p.post = { x: p.x, y: p.y, z: p.z, yaw: Math.PI * 0 };
+};
+const guard = (x: number, z: number, yaw = 180): Cast => ({ kind: 'guard', at: [x, 0, z], yaw, side: 'none' });
+const passerby = (x: number, z: number, yaw = 180, temper?: Cast['temper']): Cast => ({ kind: 'bystander', at: [x, 0, z], yaw, temper });
+
+export const LESSONS: readonly Lesson[] = [
+  {
+    id: 'basics', name: 'First steps', hands: null,
+    people: [passerby(-4, 11, 180, { what: 'grief', much: 0.5 }), guard(-2.4, 8.6, 180)],
+    steps: [
+      { say: 'Walk to the light', mark: () => ({ x: -1, y: 0, z: 14.5 }), done: (w) => length(w.player.x + 1, w.player.z - 14.5) < 1.6 },
+      { say: 'Hold {listen} to Listen', why: 'What they think and feel shows, even through walls', mark: 1, done: (_, m) => m.listened > 80 },
+      { say: 'Look at the guard and Spike him with {spike}', why: 'Three in a row go deep and break what he’s doing', mark: 2, done: (w) => did(w, 'crack') },
+    ],
+  },
+  {
+    id: 'borrow', name: 'Borrow', hands: ['borrow', 'give'],
+    people: [passerby(-4.2, 11.4, 180, { what: 'grief', much: 0.6 }), guard(-2.2, 9.4, 180), guard(-4.4, 5, 180)],
+    steps: [
+      { say: 'Point at her and press {left}', why: 'You take what she feels. It weighs on you now', mark: 1, begin: (w) => void (w.powers.thing = 'feeling'), done: (w) => did(w, 'take') },
+      { say: 'Point at the guard and press {right}', why: 'It’s his now. A grieving guard lowers his gun', mark: 2, done: (w) => did(w, 'throw') },
+      { say: 'Turn {next} until your hand shows a small figure', why: 'You can borrow four things. This one is a memory', done: (w) => w.powers.thing === 'memory' },
+      { say: 'This one hunts you. Take his memory of you with {left}', why: 'He forgets you were ever here', mark: 3, begin: (w) => hunts(w, 3), done: (w) => w.powers.memory !== null },
+      { say: 'Look at the ground, far from you, and press {right}', why: 'He remembers you there, and goes to look', done: (w) => did(w, 'lie') },
+      { say: 'Turn {next} to the legs, and take hers with {left}', mark: 1, done: (w) => w.powers.thing === 'legs' && w.powers.wires.some((o) => o.a === PLAYER) },
+      { say: 'Walk. She walks as you do', why: '{right} at somebody else ties the two together', done: (w, m) => length(w.player.x - m.x, w.player.z - m.z) > 3 },
+      { say: 'Turn {next} to the eye, and press {left} at the guard', why: 'You look out of him, and walk him around', mark: 2, done: (w) => w.powers.ride !== null },
+      { say: 'Press {left} at nobody to go home', done: (w) => w.powers.ride === null },
+    ],
+  },
+  {
+    id: 'suggest', name: 'Suggest', hands: ['whom', 'wish'],
+    people: [guard(-3.8, 11, 180), guard(-2, 7, 200), passerby(1.6, 13.6, 150)],
+    steps: [
+      { say: 'Pick him with {left}', why: 'He stays picked until you pick somebody else', mark: 1, begin: (w) => void (w.powers.rough = false), done: (w) => w.powers.whom === 1 },
+      { say: 'Point at the ground, away from him, and press {right}', why: 'He thinks it was his own idea', done: (w) => did(w, 'wish') && acts(w, 1, 'go') },
+      { say: 'He’s still picked. Point at the other guard and press {right}', why: 'What you point at decides the verb. A person means talk', mark: 2, begin: calmDown, done: (w) => did(w, 'wish') && acts(w, 1, 'talk') },
+      { say: 'Turn {next} to be rough', why: 'The same things now mean: attack, watch, lock, go away', done: (w) => w.powers.rough },
+      { say: 'Point at the other guard and press {right}', why: 'Now it means attack', mark: 2, begin: calmDown, done: (w) => did(w, 'wish') && acts(w, 1, 'hit') },
+      { say: 'Turn {next} back, pick her, and press {right} at two places in a row', why: 'Ideas wait their turn, so you can tell a whole story', mark: 3, begin: (w) => { calmDown(w); w.powers.whom = -1; }, done: (w) => w.people[2].mind.plans.length > 0 },
+      { say: 'Now walk away from this spot', why: 'When they’re done, they look where the idea came from', done: (w, m) => length(w.player.x - m.x, w.player.z - m.z) > 5 },
+    ],
+  },
+  {
+    id: 'mirage', name: 'Mirage', hands: ['dream', 'send'],
+    people: [{ kind: 'guard', at: [-3.2, 0, 5], yaw: 0 }, { kind: 'guard', at: [6.4, 0, 9], yaw: -60, side: 'none' }],
+    steps: [
+      { say: 'He hunts you. Hold {left}, look at the ground past him, and let go', why: 'He sees you there, and forgets you here', mark: 1, begin: (w) => { w.powers.shape = 'you'; hunts(w, 1); }, done: (w) => w.powers.mirages.some((m) => m.shape === 'you') },
+      { say: 'Look somewhere else and press {right}', why: 'It walks there, and he follows', done: (w) => did(w, 'send') },
+      { say: 'Turn {next} to the wall. Set it down between you and him', why: 'He can’t see through it, and stops at it', begin: (w) => { w.powers.mirages = []; }, mark: 1, done: (w) => hides(w, w.people[0], w.player.x, w.player.y + 1.2, w.player.z) },
+      { say: 'Turn {next} to the beast. Set it down where he can see it', why: 'He runs. Touching it would break it, and that hurts you', mark: 1, begin: (w) => { w.powers.mirages = []; }, done: (w) => ruling(w.people[0].mind) === 'fear' },
+      { say: 'Turn {next} to the veil, and stand in it', why: 'From outside, nobody is in there', done: (w) => w.powers.mirages.some((m) => m.shape === 'veil' && length(m.x - w.player.x, m.z - w.player.z) < VEIL) },
+    ],
+  },
+  {
+    id: 'choir', name: 'Choir', hands: ['join', 'conduct'],
+    people: [passerby(-4.4, 12, 180), passerby(-3, 11, 180, { what: 'grief', much: 0.45 }), passerby(-1.7, 12.2, 180, { what: 'calm', much: 0.4 }), { kind: 'officer', at: [2.6, 0, 13.6], yaw: 180, side: 'none' }],
+    steps: [
+      { say: 'Gather her with {left}', why: 'She sings along with you, and follows', mark: 1, done: (w) => sings(w, w.people[0]) },
+      { say: 'Gather the other two', why: 'Each one slows you a little, and what hurts them hurts you', mark: (w) => w.people.slice(1, 3).find((p) => !sings(w, p)) ?? null, done: (w) => w.powers.choir.length >= 3 },
+      { say: 'Look at the ground over there and tap {right}', why: 'All of them go at once', done: (w) => did(w, 'order') && w.people.some((p) => acts(w, p.id, 'go')) },
+      { say: 'Look at your own feet and tap {right}', why: 'All of them come back', done: (w) => did(w, 'order') && w.people.some((p) => acts(w, p.id, 'follow')) },
+      { say: 'Walk them up to the helmet. Hold {right}, then let go', why: 'Four voices at once knock a helmet off, and break doors open', mark: 4, done: (w) => did(w, 'shout') && w.people[3].daze > 0 },
+    ],
+  },
+  {
+    id: 'mix', name: 'Mixed hands', hands: ['take', 'throw'],
+    people: [passerby(-4, 11, 180, { what: 'grief', much: 0.6 }), guard(-2.4, 8.6, 180)],
+    steps: [
+      { say: 'Walk to a stand on the right', why: 'Each holds two halves, one for each hand', mark: () => ({ x: 5.6, y: 1.6, z: 19.6 }), done: (w) => length(w.player.x - 5.6, w.player.z - 20) < 2.2 },
+      { say: 'Take only its left half with {left}, or only its right one with {right}', why: 'Your other hand keeps what it had', done: (w) => did(w, 'pick') },
+      { say: 'Try it on these two', why: 'Halves of different kits work together. {use} at a stand takes both', mark: 2, done: (w, m) => m.t > 60 && w.happened.some((e) => ['take', 'throw', 'tie', 'knot', 'lie', 'trade', 'forget', 'echo', 'enter', 'twitch', 'wish', 'join', 'dream'].includes(e.what)) },
+    ],
+  },
+];
+
+function acts(w: World, id: number, act: string): boolean {
+  const { mind } = w.people[id - 1];
+  return (mind.wants.do === 'wish' && mind.wants.act === act) || mind.plans.some((p) => p.act === act);
+}
+/** The last idea ends, so that the next one is seen at once. */
+function calmDown(w: World): void {
+  for (const p of w.people) {
+    p.mind.plans = [];
+    p.mind.wary = 0;
+    p.mind.sides.set(PLAYER, 'none');
+    p.health = p.kind.health;
+    if (p.mind.wants.do === 'wish') p.mind.wants = { do: 'post' };
+  }
+}

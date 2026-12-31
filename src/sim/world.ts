@@ -25,8 +25,14 @@ export interface Happening {
     | 'ring' | 'cover' | 'hush' | 'ram'
     // A helmet comes off. A kit leaves its stand. The post is touched. The prize is taken, dropped, and brought home.
     | 'helmet' | 'pick' | 'post' | 'prize' | 'drop' | 'win' | 'keys'
-    // Borrow reaches for something else.
-    | 'thing';
+    // Borrow reaches for something else, or a mirage or a tone changes.
+    | 'thing'
+    // Suggest: somebody is picked, gets a wish, won't have it, and wonders whose idea it was.
+    | 'whom' | 'wish' | 'wont' | 'wonder'
+    // Mirage: one is set down, sent off, touched, or wears out.
+    | 'dream' | 'send' | 'shatter' | 'unmade'
+    // Choir: somebody joins or leaves, all of them get an order, draw breath, and shout.
+    | 'join' | 'unjoin' | 'order' | 'breath' | 'shout';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
@@ -97,6 +103,8 @@ export interface World {
   tick: number;
   /** Everybody but the player stands still. */
   still: boolean;
+  /** Nothing knocks the player out. For lessons and trying things. */
+  mercy: boolean;
   /** The last tick somebody looked for a way. */
   pathAt: number;
   /** What happened in the last tick. */
@@ -119,7 +127,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old ? old.paths.on(space) : new Paths(space, -30, -30, 30, 23),
-    keys: false, tick: 0, still: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, still: false, mercy: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   return w;
@@ -148,6 +156,7 @@ function hurtPlayer(w: World, much: number, by: number, dx: number, dz: number):
   const p = w.player;
   if (p.gone) return;
   p.health -= much;
+  if (w.mercy) p.health = Math.max(p.health, 30);
   p.hurtAt = w.tick;
   p.hurtX = dx;
   p.hurtZ = dz;
@@ -298,7 +307,8 @@ function stepPrize(w: World): void {
   const { prize } = w;
   if (!prize || prize.by < 0 || prize.won) return;
   const who = prize.by === PLAYER ? w.player : w.people[prize.by - 1];
-  if (prize.by !== PLAYER && w.powers.ride?.who !== prize.by) {
+  const { wants } = w.people[Math.max(0, prize.by - 1)]?.mind ?? { wants: { do: 'post' } };
+  if (prize.by !== PLAYER && w.powers.ride?.who !== prize.by && !(wants.do === 'wish' && wants.act === 'fetch')) {
     // Let go of, it stays where it falls.
     Object.assign(prize, { by: -1, x: who.x, y: who.y + 0.5, z: who.z });
     tell(w, 'drop', 1, prize.x, prize.y, prize.z);

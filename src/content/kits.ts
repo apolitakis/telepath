@@ -1,4 +1,6 @@
+import type { Shape } from '../sim/mirage.ts';
 import type { HalfId, Thing } from '../sim/powers.ts';
+import type { Act } from '../sim/wishes.ts';
 import type { Stand } from '../sim/world.ts';
 
 /** What each half is called and does, for the stands and the pause page. The rules are in src/sim/powers.ts. */
@@ -14,6 +16,12 @@ export const HALVES: Record<HalfId, { name: string; line: string; tip: string }>
   enter: { name: 'Enter', line: 'Look out of their eyes', tip: 'Again to jump on, or at nothing to go home. Your body stays behind' },
   borrow: { name: 'Borrow', line: 'Take it out of one mind', tip: 'A feeling, the memory of you, legs or a whole self. Holding it has its price' },
   give: { name: 'Give', line: 'Put it into another', tip: 'What it does depends on what you hold and who gets it' },
+  whom: { name: 'Pick', line: 'Pick who it’s for', tip: 'They stay picked until you pick somebody else, or press at nobody' },
+  wish: { name: 'Suggest', line: 'Point, and they want to do it', tip: 'A person, a door, a place, your own feet. Several in a row wait their turn. Then they look where the idea came from' },
+  dream: { name: 'Dream', line: 'Set down something that isn’t there', tip: 'You, a wall, a beast or a veil. It lasts until somebody touches it, and that hurts you' },
+  send: { name: 'Send', line: 'Move it to where you look', tip: 'The last one you made. Walls slide, beasts run' },
+  join: { name: 'Gather', line: 'They sing along with you', tip: 'Whoever fights you won’t, unless a Spike dazes them. Each one slows you, and what hurts them hurts you' },
+  conduct: { name: 'Conduct', line: 'Tap to lead, hold to shout', tip: 'Tap at a person, a door or a place. A shout grows with every voice: helmets at two, doors at three' },
   twitch: { name: 'Twitch', line: 'Make their hands do their thing', tip: 'A gun fires, empty hands shove. Yours goes numb' },
 };
 
@@ -23,6 +31,19 @@ export const THING: Record<Thing, { name: string; line: string }> = {
   memory: { name: 'A memory', line: 'Their memory of you. Give it to somebody, or lay it down' },
   legs: { name: 'Legs', line: 'Legs. They walk when you walk, until you give them away' },
   self: { name: 'A self', line: 'A self. You look out of them, or give them another body' },
+};
+
+/** The other things the wheel chooses between. */
+export const SHAPE: Record<Shape, { name: string; line: string }> = {
+  you: { name: 'You', line: 'You. They chase it instead' },
+  wall: { name: 'Wall', line: 'A wall. Nobody sees or walks through it' },
+  beast: { name: 'Beast', line: 'A beast. Whoever sees it runs' },
+  veil: { name: 'Veil', line: 'A veil. Whoever stands in it isn’t there' },
+};
+export const TONE = [{ name: 'Kindly', line: 'Kindly: go, talk, open, come along' }, { name: 'Roughly', line: 'Roughly: watch, attack, lock, go away' }] as const;
+/** The verb that follows from what you point at. */
+export const ACT: Record<Act, string> = {
+  talk: 'Talk to them', hit: 'Attack them', open: 'Open it', shut: 'Lock it', fetch: 'Bring it to me', go: 'Go there', watch: 'Watch that spot', follow: 'Come with me', leave: 'Go away', rest: 'Sit down, eyes shut',
 };
 
 export interface Kit {
@@ -35,6 +56,9 @@ export interface Kit {
 }
 export const KITS: readonly Kit[] = [
   { id: 'borrow', name: 'Borrow', color: 0x9be32d, left: 'borrow', right: 'give' },
+  { id: 'suggest', name: 'Suggest', color: 0x2fa8ff, left: 'whom', right: 'wish' },
+  { id: 'mirage', name: 'Mirage', color: 0xd9f4ff, left: 'dream', right: 'send' },
+  { id: 'choir', name: 'Choir', color: 0xff8a2f, left: 'join', right: 'conduct' },
   { id: 'throw', name: 'Take and throw', color: 0xff5a36, left: 'take', right: 'throw' },
   { id: 'wire', name: 'Wire', color: 0xffc21f, left: 'tie', right: 'knot' },
   { id: 'edit', name: 'Edit', color: 0x7a3cff, left: 'place', right: 'trade' },
@@ -42,8 +66,8 @@ export const KITS: readonly Kit[] = [
   { id: 'ride', name: 'Ride', color: 0xff4fa0, left: 'enter', right: 'twitch' },
 ];
 
-/** In a half circle before the player. The newest one stands in the middle. */
-const SPOTS = [[0, 17], [-3.2, 18.7], [-1.6, 17.9], [1.5, 18.6], [3, 19.3], [3.9, 20.8]] as const;
+/** Whole systems in front of the player, and the five that mix in a second row to the right. */
+const SPOTS = [[-2.7, 18.9], [-0.95, 18.3], [0.95, 18.3], [2.7, 18.9], [4.4, 19.3], [5.7, 19.3], [7, 19.3], [5, 21.6], [6.3, 21.6]] as const;
 export const STANDS: readonly Stand[] = KITS.map(({ id, left, right }, i) => ({ kit: id, left, right, x: SPOTS[i][0], y: 0, z: SPOTS[i][1] }));
 /** The post that changes who waits in the plaza. */
 export const POST = { x: -3.6, y: 0, z: 20.8 };

@@ -8,14 +8,14 @@ const MOVES: Record<string, readonly [right: number, ahead: number]> = {
 };
 type Play = keyof typeof BUTTON;
 /** Things around the game, which the rules never hear about. */
-const TOOLS = ['reset', 'freeze', 'minds', 'note', 'pause'] as const;
+const TOOLS = ['reset', 'freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 const KEYS = new Map<string, (Action | Play)[]>();
 const PADS = new Map<PadButton, (Action | Play)[]>();
-for (const [action, [key, pad]] of Object.entries(ACTIONS) as [Action, readonly [string, PadButton]][]) {
+for (const [action, [key, pad]] of Object.entries(ACTIONS) as [Action, readonly [string, PadButton | null]][]) {
   KEYS.set(key, [...(KEYS.get(key) ?? []), action]);
-  PADS.set(pad, [...(PADS.get(pad) ?? []), action]);
+  if (pad) PADS.set(pad, [...(PADS.get(pad) ?? []), action]);
 }
 // For hands that expect it elsewhere.
 KEYS.set('WheelUp', ['prev']).set('Digit1', ['one']).set('Digit2', ['two']).set('Digit3', ['three']).set('Digit4', ['four']);

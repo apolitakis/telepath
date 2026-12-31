@@ -9,6 +9,8 @@ import { moveBody, type Body } from './solid.ts';
 import { turnTo } from './walker.ts';
 import { carried, carryBody, hush, share, stepTwitch } from './powers.ts';
 import { stepDrone } from './drone.ts';
+import { believeMirages, hides, stopsAt } from './mirage.ts';
+import { doWish, holdsWish } from './wishes.ts';
 import { tell, type World } from './world.ts';
 
 /** What sets one kind of person apart. Written down in src/content/people.ts. */
@@ -47,6 +49,8 @@ export interface Cast {
   /** Places to walk between instead of standing. */
   route?: readonly (readonly [x: number, y: number, z: number])[];
   temper?: { what: Feeling; much: number };
+  /** How they see the player, when it isn't what their kind does. */
+  side?: Side;
   /** What they think about when nothing is wrong, for those who Listen. */
   knows?: readonly string[];
   /** Whose mind flies it, by their place in the list, from 1. */
@@ -113,7 +117,7 @@ export interface Person extends Body {
   readonly pilot: number;
 }
 
-export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh' | 'know' | 'hands' | 'blank' | 'hush' | 'ring' | 'cry';
+export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh' | 'know' | 'hands' | 'blank' | 'hush' | 'ring' | 'cry' | 'idea' | 'talk' | 'wall' | 'beast';
 
 export const HEAD = 1.62;
 const CHEST = 1.2;
@@ -132,7 +136,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
   const yaw = ((cast.yaw ?? 0) * Math.PI) / 180;
   const temper = { ...(cast.temper ?? kind.temper), about: NOBODY };
   const mind = newMind(temper, kind.trained ?? kind.gun);
-  mind.sides.set(PLAYER, kind.player);
+  mind.sides.set(PLAYER, cast.side ?? kind.player);
   if (cast.knows) mind.knows = cast.knows;
   return {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
@@ -162,6 +166,7 @@ export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: 
   p.gun.phase = 'down';
   p.health -= how.hurt;
   if (how.hurt > 0) share(w, p.id, how);
+  if (how.hurt > 0 && w.powers.choir.includes(p.id)) w.hurtPlayer(how.hurt * 0.4, p.id, how.dx, how.dz);
   if (p.ridden && how.hurt > 0) w.hurtPlayer(how.hurt * 0.5, p.id, how.dx, how.dz);
   if (how.hurt > 0) remember(p.mind, 'hurt', w.tick, how.by, p.x, p.y, p.z);
   if (p.health > 0) return;
@@ -194,6 +199,7 @@ export function stepPeople(w: World): void {
     settle(p.mind, w.tick);
     // Eyes take turns, so that a crowd costs no more than a few people.
     if ((w.tick + p.id) % 3 === 0) see(w, p, 3);
+    if ((w.tick + p.id) % 9 === 0) believeMirages(w, p);
     if (p.blind > 0) p.blind--;
     if (p.led > 0) p.led--;
     stepTwitch(w, p);
@@ -274,6 +280,7 @@ function see(w: World, p: Person, ticks: number): void {
     if (away < p.kind.far) {
       const straight = away < 0.6 ? 1 : (dx * fx + dz * fz) / away;
       rate = notice(p, away, straight);
+      if (rate > 0 && hides(w, p, at.x, at.y + 1.2, at.z)) rate = 0;
       if (rate > 0) {
         const head = at.y + (at.low === 2 ? 0.3 : HEAD - at.low * 0.8);
         const chest = at.y + (at.low === 2 ? 0.2 : CHEST - at.low * 0.6);
@@ -469,6 +476,7 @@ function decide(w: World, p: Person): void {
     p.cover = null;
     if (want.do !== 'fight') p.gun.phase = 'down';
   };
+  if (mind.wants.do === 'wish' && holdsWish(w, p)) return;
   const foe = nearestFoe(p);
   if (mind.wants.do === 'meet') {
     if (w.tick < mind.wants.until && !isDown(w, mind.wants.who) && !recall(mind, 'hurt', w.tick, 60)) return;
@@ -636,16 +644,20 @@ function act(w: World, p: Person): void {
         else faceTo(p, want.x, want.z, 4);
       }
       break;
+    case 'wish':
+      low = doWish(w, p, want);
+      break;
     case 'fight':
       low = fight(w, p, want.who);
       break;
   }
   p.low += clamp(low - p.low, -0.09, 0.09);
-  if (want.do !== 'fight') p.pitch *= 0.9;
+  if (want.do !== 'fight' && !(want.do === 'wish' && want.act === 'hit')) p.pitch *= 0.9;
   const before = Math.floor(p.strode / 1.6);
   const [ox, oz] = [p.x, p.z];
   avoid(w, p);
   careful(w, p);
+  if (stopsAt(w, p)) p.vx = p.vz = 0;
   landed(w, p, moveBody(w.space, fall(p), DT));
   p.strode += length(p.x - ox, p.z - oz);
   if (Math.floor(p.strode / 1.6) !== before) tell(w, 'tread', length(p.vx, p.vz) > 3 ? 0.8 : 0.4, p.x, p.y, p.z, p.id);
@@ -659,7 +671,7 @@ function careful(w: World, p: Person): void {
   if (drops(p.x + p.vx * DT, p.z + p.vz * 0.14)) p.vz = 0;
 }
 
-function stop(p: Person): void {
+export function stop(p: Person): void {
   p.vx *= 0.8;
   p.vz *= 0.8;
 }
@@ -676,20 +688,20 @@ function face(p: Person, yaw: number, speed: number): number {
   return Math.abs(d);
 }
 
-function faceTo(p: Person, x: number, z: number, speed: number): number {
+export function faceTo(p: Person, x: number, z: number, speed: number): number {
   if (length(x - p.x, z - p.z) < 0.05) return 0;
   return face(p, turnTo(x - p.x, z - p.z, p.yaw), speed);
 }
 
 /** Looks around without moving the shoulders. */
-function glance(w: World, p: Person, more = 1): void {
+export function glance(w: World, p: Person, more = 1): void {
   const t = (w.tick + p.id * 97) / 150;
   const s = sin(t * 2.1) + 0.6 * sin(t * 1.3 + p.id);
   p.look += (clamp(s * 0.55 * more, -1.1, 1.1) - p.look) * 0.06;
 }
 
 /** Walks to a place. True once there. */
-function walk(w: World, p: Person, to: Spot, speed: number, close: number): boolean {
+export function walk(w: World, p: Person, to: Spot, speed: number, close: number): boolean {
   if (length(to.x - p.x, to.z - p.z) < close && Math.abs(to.y - p.y) < 1.2) {
     stop(p);
     p.way = null;
@@ -770,7 +782,7 @@ function near(w: World, at: Spot, far: number): Spot {
 }
 
 /** A place far from something, best out of its sight. */
-function away(w: World, p: Person, from: Spot): Spot {
+export function away(w: World, p: Person, from: Spot): Spot {
   let best: Spot = p.post;
   let score = -Infinity;
   const { nodes } = w.paths;
@@ -808,7 +820,7 @@ function coverFrom(w: World, p: Person, foe: Spot): Spot | null {
 }
 
 /** Shoots at where it believes the foe to be. Returns how low to stand. */
-function fight(w: World, p: Person, who: number): number {
+export function fight(w: World, p: Person, who: number): number {
   const { mind, gun } = p;
   const b = mind.where.get(who);
   if (!b) return 0;

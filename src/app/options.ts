@@ -4,6 +4,10 @@ export interface Options {
   look: string;
   /** Which situation waits in the plaza. */
   situation: string;
+  /** Which way of being a telepath to start with, by its id in src/content/systems.ts. */
+  system: string;
+  /** Start with this lesson, or `none` to skip the first ones. */
+  lesson: string;
   /** What the hands start with, such as take,throw. */
   hands: string[];
   /** Start here instead: x, y, z, then yaw and pitch in degrees. */
@@ -31,6 +35,8 @@ export function readOptions(query: string): Options {
   const options: Options = {
     look: take('look') ?? '',
     situation: take('situation') ?? '',
+    system: take('system') ?? '',
+    lesson: take('lesson') ?? '',
     hands: take('hands')?.split(',') ?? [],
     at: take('at')?.split(',').map(Number) ?? null,
     manual: flag('manual'),

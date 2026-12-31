@@ -1,5 +1,6 @@
-import { Color, Group, Vector3, type PerspectiveCamera } from 'three';
+import { Color, Group, Vector3, type Mesh, type PerspectiveCamera } from 'three';
 import { PLAIN_THOUGHT } from '../content/feelings.ts';
+import type { InputFrame } from '../sim/input.ts';
 import { PLAYER, type Feeling } from '../sim/mind.ts';
 import type { Side, Thing } from '../sim/powers.ts';
 import type { Happening, World } from '../sim/world.ts';
@@ -7,6 +8,7 @@ import type { Casts } from './casts.ts';
 import { POSES, type Hands, type Pose } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import type { Crowd } from './people.ts';
+import { Systems } from './systems.ts';
 import { feelingColor, Ghost } from './thoughts.ts';
 
 const plain = new Color(PLAIN_THOUGHT);
@@ -99,9 +101,12 @@ export function sign(lines: Ribbons, what: Thing, at: Vector3, across: Vector3, 
 /** What the kits look like: in your hands, on the way, and in the minds they reach. */
 export class Works {
   readonly group = new Group();
-  private readonly lines = new Ribbons();
-  private readonly shards = new Shards();
-  private readonly flights: Flight[] = [];
+  readonly lines = new Ribbons();
+  readonly shards = new Shards();
+  readonly flights: Flight[] = [];
+  private readonly systems = new Systems(this);
+  /** Where a lesson wants the eyes to go. */
+  mark: Vector3 | null = null;
   private readonly moves: Record<Side, Move | null> = { left: null, right: null };
   private readonly ghost = new Ghost();
   /** Your last five seconds. */
@@ -113,7 +118,7 @@ export class Works {
   private changed = 9;
 
   constructor() {
-    this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh);
+    this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh, this.systems.group);
     this.ghost.mesh.visible = this.echo.mesh.visible = false;
     // This one isn't what somebody believes. It's you.
     this.echo.mesh.material.uniforms.color.value.copy(WIRE);
@@ -123,9 +128,16 @@ export class Works {
     this.flights.length = 0;
     this.moves.left = this.moves.right = null;
     this.surge = 0;
+    this.systems.reset();
+    this.mark = null;
   }
 
-  private move(side: Side, ...moves: [pose: Pose, seconds: number, stiff: number, damp: number][]): void {
+  /** Things that take a while to make, made early. */
+  warm(): Mesh[] {
+    return (['wall', 'beast', 'veil'] as const).map((shape) => this.systems.make(shape).mesh);
+  }
+
+  move(side: Side, ...moves: [pose: Pose, seconds: number, stiff: number, damp: number][]): void {
     let next: Move | undefined;
     for (const [pose, left, stiff, damp] of moves.toReversed()) next = { pose, left, stiff, damp, after: next };
     this.moves[side] = next ?? null;
@@ -144,6 +156,8 @@ export class Works {
     if (s.draft?.hand === side) return { pose: s.draft.half === 'place' ? POSES.drag : POSES.turn, stiff: 260, damp: 0.7, left: 0 };
     if (side === 'right' && s.ride && w.people[s.ride.who - 1].kind.gun) return { pose: POSES.grip, stiff: 220, damp: 0.8, left: 0 };
     if (side === 'left' && (s.carry || s.memory)) return { pose: POSES.carry, stiff: 150, damp: 0.7, left: 0 };
+    if (s.dream?.hand === side) return { pose: POSES.drag, stiff: 260, damp: 0.7, left: 0 };
+    if (s.swell?.hand === side) return { pose: s.swell.t > 12 ? POSES.raise : POSES.point, stiff: 200, damp: 0.6, left: 0 };
     if (side === 'left' && s.loose > 0) return { pose: POSES.pinch, stiff: 220, damp: 0.7, left: 0 };
     if (s[side] === 'twitch' && s.rest[side] > 8 && !s.ride) return { pose: POSES.numb, stiff: 40, damp: 0.9, left: 0 };
     return null;
@@ -157,6 +171,7 @@ export class Works {
       for (let i = 0; i < n; i++) casts.bit(from, b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize().multiplyScalar(chance(0.4, 1) * speed), long, 0.009, i % 4 === 0 ? plain : color, 1.8, chance(0.4, 1) * life, 4.5);
     };
     for (const e of events) {
+      this.systems.happen(w, e, hands, crowd, casts);
       const hand: Side = e.what === 'take' || e.what === 'enter' || e.what === 'lie' || e.what === 'forget' ? 'left' : 'right';
       const color = e.feeling ? feelingColor(e.feeling) : plain;
       if (e.what === 'shot' && s.ride?.who === e.who) hands.kick = 1;
@@ -340,7 +355,7 @@ export class Works {
     for (const who of [last.a, last.b]) if (who !== PLAYER) casts.light(crowd.headOf(w.people[who - 1]).clone(), WIRE, 1.6, 4, 0.35);
   }
 
-  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number): void {
+  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, input: InputFrame): void {
     const { lines, shards } = this;
     const s = w.powers;
     lines.begin(camera);
@@ -482,6 +497,7 @@ export class Works {
         }
       }
     }
+    this.systems.update(w, hands, crowd, camera, dt, seconds, input, this.mark);
     lines.end();
     shards.end();
   }

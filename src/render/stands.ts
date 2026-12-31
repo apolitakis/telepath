@@ -124,5 +124,5 @@ export class Stands {
 const UP = new Vector3(0, 1, 0);
 const PLAIN = new Color(0xfff3c8);
 const SHOW = {
-  borrow: POSES.pull, give: POSES.fling, take: POSES.pull, throw: POSES.fling, tie: POSES.pinch, knot: POSES.wrist, place: POSES.plant, trade: POSES.flip, forget: POSES.wipe, echo: POSES.snap, enter: POSES.reach, twitch: POSES.claw,
+  whom: POSES.point, wish: POSES.point, dream: POSES.plant, send: POSES.fling, join: POSES.beckon, conduct: POSES.raise, borrow: POSES.pull, give: POSES.fling, take: POSES.pull, throw: POSES.fling, tie: POSES.pinch, knot: POSES.wrist, place: POSES.plant, trade: POSES.flip, forget: POSES.wipe, echo: POSES.snap, enter: POSES.reach, twitch: POSES.claw,
 } as const satisfies Record<keyof typeof HALVES, unknown>;

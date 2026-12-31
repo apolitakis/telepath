@@ -20,9 +20,9 @@ export class Ghost {
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
   show = 0;
 
-  constructor() {
-    you ??= sculptParts(YOU, 0.022, armOf);
-    this.mesh = new Mesh(you, new ShaderMaterial({
+  constructor(shape?: BufferGeometry) {
+    if (!shape) you ??= sculptParts(YOU, 0.022, armOf);
+    this.mesh = new Mesh(shape ?? you!, new ShaderMaterial({
       ...COVERS,
       uniforms: { color: { value: new Color(PLAIN_THOUGHT) }, much: { value: 0 }, sure: { value: 1 }, time: { value: 0 } },
       vertexShader: /* glsl */ `

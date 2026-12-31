@@ -149,3 +149,22 @@ Unproven until Alex looks: whether the festival is a joy or too much after ten m
 | Loud | Plain force that every mind can hear | Dropped in round 5 |
 | Residue | Rooms replay what happened in them | Became Echo |
 | Crowd | Bystanders hide and strengthen your thoughts | Became a rule |
+
+## Round 11: several ways of being a telepath
+
+**Question:** Alex wants several whole power systems to switch between. Which three others ask something that Borrow doesn't?
+
+| Idea | Question it asks | Verdict |
+|---|---|---|
+| **Suggest** | What would make this person do that? | Built. A sentence: the left hand picks who, the right hand points at what, and the verb follows. Several in a row are a small program |
+| **Mirage** | What do I want them to see? | Built. You, a wall, a beast or a veil. It lasts until a touch |
+| **Choir** (the strange one) | How many? | Built. A crowd that hums, follows and shouts. It slows you, and its wounds are yours |
+| Dreams: put people to sleep and walk in there | Where am I? | Dropped. Two worlds to build before anything can be felt |
+| Barter: everything has a price that they name | What is it worth? | Dropped. It's a menu, not a hand |
+| Weather: moods drift through the street like rain | Where is it going? | Dropped for now. Pretty, and slow to answer a press |
+
+**Fireball test.** None of them can be a fireball: Suggest needs somebody and something, Mirage hurts nobody, and Choir's shout is a cough when nobody sings.
+
+**Costs.** Suggest: when they're done they look where the idea came from. Mirage: it's made of you, so a touch hurts. Choir: slower with each voice, and their wounds.
+
+Not known until Alex plays: which one is the most fun.

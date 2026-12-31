@@ -15,8 +15,10 @@ export const ACTIONS = {
   spike: ['Mouse0', 'rt'], left: ['Mouse2', 'lt'], right: ['KeyE', 'rb'], listen: ['KeyQ', 'lb'],
   jump: ['Space', 'south'], dash: ['ShiftLeft', 'east'], sprint: ['ShiftLeft', 'l3'], crouch: ['KeyC', 'r3'], use: ['KeyF', 'west'],
   next: ['Wheel', 'north'],
-  reset: ['KeyR', 'left'], freeze: ['KeyT', 'up'], minds: ['KeyV', 'right'], note: ['KeyN', 'down'], pause: ['Escape', 'menu'],
-} as const satisfies Record<string, readonly [string, PadButton]>;
+  system: ['KeyG', 'up'], lab: ['Tab', 'view'], teach: ['KeyL', 'left'],
+  // On a controller these two are on the page of tools.
+  reset: ['KeyR', null], freeze: ['KeyT', null], minds: ['KeyV', 'right'], note: ['KeyN', 'down'], pause: ['Escape', 'menu'],
+} as const satisfies Record<string, readonly [string, PadButton | null]>;
 export type Action = keyof typeof ACTIONS;
 
 const DRAWINGS: Record<string, string> = {
@@ -32,9 +34,9 @@ const DRAWINGS: Record<string, string> = {
 // A wheel between two buttons.
 DRAWINGS.wheel = '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z"/><path class="full" d="M10.4 6.5h3.2v6h-3.2z"/>';
 const NAMES: Record<Exclude<Device, 'keys'>, Partial<Record<PadButton, string>>> = {
-  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', l3: 'LS', r3: 'RS' },
-  playstation: { lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', menu: 'Options', l3: 'L3', r3: 'R3' },
-  switch: { south: 'B', east: 'A', west: 'Y', north: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', menu: '+', l3: 'LS', r3: 'RS' },
+  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', view: 'View', l3: 'LS', r3: 'RS' },
+  playstation: { lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', view: 'Share', menu: 'Options', l3: 'L3', r3: 'R3' },
+  switch: { south: 'B', east: 'A', west: 'Y', north: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', view: '−', menu: '+', l3: 'LS', r3: 'RS' },
 };
 const PLAYSTATION: Partial<Record<PadButton, string>> = { south: 'cross', east: 'circle', west: 'square', north: 'triangle' };
 const KEY_NAMES: Record<string, string> = { Escape: 'Esc', ShiftLeft: 'Shift' };
@@ -55,6 +57,7 @@ export function prompt(action: Action, device: Device): HTMLElement {
     const mouse = key.startsWith('Mouse') || key === 'Wheel';
     return h('kbd', null, mouse ? drawing(key.toLowerCase()) : KEY_NAMES[key] ?? key.replace(/^(Key|Digit)/, ''));
   }
+  if (pad === null) return h('kbd', null, KEY_NAMES[key] ?? key.replace(/^Key/, ''));
   const name = NAMES[device][pad];
   return h('kbd', null, name ?? drawing((device === 'playstation' ? PLAYSTATION[pad] : undefined) ?? pad));
 }

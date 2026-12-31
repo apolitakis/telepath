@@ -2,7 +2,28 @@
 
 Alex, 31 December 2026: "the visuals can be way higher fidelity - aspire to more lifelike feel to the models and higher resolution textures. try a few different art approaches in parallel using different techniques to define assets." And: "do a dark cyberpunk cityscape with colorful neon and large realistic feeling skyscrapers."
 
+And an hour later: "I had a more cyberpunk aesthetic in mind - still lots of color but more as accent colors from particles from power use and neon and other accented objects in the scenery. I also do think we can achieve more visual fidelity and we're not close to taxing this machine's hardware yet so keep pushing; use more realistic cityscape props as starting points and define a loop similar to how virulent set its assets up to iterate blender models with real world objects as starting points."
+
 This wins over everything older about sunlight, and over "no attempt at realistic faces".
+
+## Color
+
+The city itself is close to colorless: wet asphalt, concrete, steel, black glass, rubber, old enamel. Color is an accent, and it comes from three places only: neon and screens, a few painted objects (one red vending machine, one yellow taxi, a string of plastic stools), and the player's powers, whose particles are the most saturated thing in any picture. If you turn all signs off and the street still looks colorful, it's wrong.
+
+## The loop: from a real object to the game
+
+Virulent's loop (`docs/ART_GUIDE.md` there), changed for things that exist. Every prop, facade part, sign and garment goes through it.
+
+1. **Pick a real object,** never "a crate" or "an AC unit" but one kind: a Daikin-style wall cooler from the nineties with a rusted bracket, a Hong Kong shop shutter, a Japanese pole transformer. Leave its brand off
+2. **Write its card** in `art/props/<name>.md`, ten lines: real size in millimeters, what it's made of, how it's built and mounted, where it wears, what sits next to it, and photos to compare with when you can open any (link and license)
+3. **Model it in Blender** by script, `art/props/<name>.py`, at full detail: bevels, screws, gaskets, dents, cables. Real sizes in meters. No shape floats or ends in thin air
+4. **Age it** in the order it would happen: paint, sun, dust from above, rain streaks from edges and screws, rust where water stands, hands and stickers where people reach
+5. **Bake it** onto a shape the game can draw: color, normal, roughness and metal, soft shadow in the corners. 1024 to 2048 pixels per meter for what stands within reach
+6. **Get a target.** Cycles renders the detailed one under the corner's own light, from the same eye as the game
+7. **Compare** target, game and photo side by side, at full size and at a 2x crop. Write the three worst differences, fix one cause at a time, look again. At least three rounds for whatever stands in the `street`, `bar` or `guard` view
+8. **A fresh judge** sees only pictures and says what gives it away. Then it ships, and its card says what is still wrong
+
+Props that make a street real, in rough order: wall coolers and brackets, downpipes and cable runs, shutters, sign brackets and transformers, drain covers, curb stones, bollards and railings, vending machine, scooter, taxi, crates and trash bags, stools, umbrellas, gas bottles, light boxes, CCTV, pole transformers, scaffolding of bamboo, satellite dishes, window grilles, balcony laundry, ventilation hoods with steam, tower mullions, floor slabs, masts, crown lights, window-cleaning cranes.
 
 ## The contest
 
@@ -10,8 +31,8 @@ Three threads build the same street corner at the same time, each with its own w
 
 | Id | Way | Where detail comes from |
 |---|---|---|
-| `scan` | **Scanned.** Photographed surfaces and measured human bodies | Free (CC0) photo textures and light maps, and a statistical body model with real skin |
-| `forge` | **Forged.** Everything is modeled in Blender with far more detail than a game can draw | Scripts for Blender's Python (`bpy`). Detail and light from Cycles are baked into textures |
+| `scan` | **Scanned.** Photographed surfaces, scanned props and measured human bodies | Free (CC0) scans, textures and light maps, cleaned up and aged in Blender, and a statistical body model with real skin |
+| `forge` | **Forged.** Real objects rebuilt in Blender with far more detail than a game can draw, by the loop above | Scripts for Blender's Python (`bpy`). Detail and light from Cycles are baked into textures |
 | `grow` | **Grown.** Nothing is downloaded. The graphics card makes every surface when the game starts | Shaders that lay down plaster, dirt, rust and water in the order they'd really arrive, and shapes from distance fields |
 
 ## What each one builds
@@ -33,7 +54,7 @@ Skip nothing, but if time runs out, `street`, `up` and `guard` matter most.
 - Neon is colorful and the city is dark, but not purple and cyan everywhere. Every sign has its own hue, and there are warm windows, black gaps and one place where nothing glows
 - Faces have to be right or hidden. A visor, a mask or hair is better than a doll
 - Invented words and signs only. No real brands
-- Budget: 40 MB to download, WebP, JPEG or KTX2 for pictures, meshopt for shapes. No AVIF. 300 draws, 3 million triangles, 1.5 GB on the card. Alex has a fast Mac, so spend it, but keep 60 frames a second in mind: a full screen of heavy pixel shader is the usual mistake
+- Budget: 60 MB to download, WebP, JPEG or KTX2 for pictures, meshopt for shapes. No AVIF. 500 draws, 5 million triangles, 2 GB on the card. Alex's Mac isn't close to its limit and Alex wants it pushed, so spend it. Settings for slower machines come later. A full screen of heavy pixel shader is the usual way to lose 60 frames a second
 - Only free licenses that allow a game to be sold (CC0, or CC BY and similar with the name in `docs/CREDITS.md`). No paid service. Note where each file came from
 - The body has to be able to move later: a normal skeleton and skin weights, about 60 joints at most
 - WebGL2, Three.js 0.188. The page may only load its own files, so nothing from another host at run time

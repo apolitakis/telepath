@@ -21,7 +21,7 @@ export function dish(s: Shape, r: number, deep: number, inside: number, outside:
     const tip = Math.abs(k - 0.5) * 2;
     return v > 0.93 ? GOLD : v > 0.55 + 0.3 * (1 - tip) ? inside : v > 0.5 + 0.3 * (1 - tip) ? GOLD : v < 0.16 ? GOLD : blend(inside, CREAM, 0.88);
   };
-  s.lathe(profile, { mat: detail > 1 ? 'lacquer' : 'paint', color: petals }, { round: ribs * 4 * detail });
+  s.lathe(profile, { mat: detail > 1 ? 'lacquer' : 'paint', color: petals }, { round: ribs * 4 * detail, up: true });
   s.lathe(profile.map(([q, y]) => [q, y - 0.035 * r ** 0.5]), { mat: 'lacquer', color: outside }, { round: ribs * 2 });
   for (let i = 0; i < ribs; i++) s.tube(profile.filter((_, k) => k % 2 === 0).map(([q, y]) => [Math.cos((i / ribs) * TAU) * q, y - 0.05 * r ** 0.5, Math.sin((i / ribs) * TAU) * q] as V3), 0.012 * r ** 0.7, gold, 4);
   s.tube(ring(r, 0, ribs * 4).map(([x, y]) => [x, deep, y] as V3), 0.018 * r ** 0.7, gold, 5);

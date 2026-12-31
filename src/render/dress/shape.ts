@@ -83,6 +83,8 @@ export class Shape {
   readonly index: number[] = [];
   /** Small leaves, drawn with the bushes: place, which way they face, size. Seven numbers each. The baker leaves them out. */
   readonly sprigs: number[] = [];
+  /** From here on, `index` holds what can only be seen from inside or close by. */
+  far = Infinity;
   private m: M = SAME;
 
   constructor(seed: string) {
@@ -201,8 +203,8 @@ export class Shape {
     if (flip) for (let i = from; i < this.index.length; i += 3) [this.index[i + 1], this.index[i + 2]] = [this.index[i + 2], this.index[i + 1]];
   }
 
-  /** Turned on a lathe around y. The profile goes from one end to the other as [radius, height]. `ribs` bulges it into gores. */
-  lathe(profile: readonly V2[], paint: Paint, { round = 20, ribs = 0, deep = 0.08, from = 0, to = TAU, fine = 1 }: { round?: number; ribs?: number; deep?: number; from?: number; to?: number; fine?: number } = {}): void {
+  /** Turned on a lathe around y. The profile goes from one end to the other as [radius, height]. `ribs` bulges it into gores. `up` is for the inside of a dish, which faces +y. */
+  lathe(profile: readonly V2[], paint: Paint, { round = 20, ribs = 0, deep = 0.08, from = 0, to = TAU, fine = 1, up = false }: { round?: number; ribs?: number; deep?: number; from?: number; to?: number; fine?: number; up?: boolean } = {}): void {
     const n = (profile.length - 1) * fine;
     const at = (v: number): V2 => {
       const x = v * (profile.length - 1);
@@ -218,7 +220,7 @@ export class Shape {
       const a = lerp(from, to, u);
       const k = ribs ? 1 + deep * (Math.abs(Math.cos((a * ribs) / 2)) * 2 - 1) : 1;
       return [Math.cos(a) * r * k, y, Math.sin(a) * r * k];
-    }, paint, (_, v) => {
+    }, paint, up ? () => [0, -99, 0] : (_, v) => {
       const [, y] = at(v);
       // The inner side is toward the middle of the whole body, or caps would face the wrong way.
       const mid = (profile[0][1] + profile[profile.length - 1][1]) / 2;

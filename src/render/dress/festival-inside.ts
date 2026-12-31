@@ -12,18 +12,24 @@ import { add, blend, curve, hang, lerp, TAU, type Paint, type Shape, type V3 } f
 const NOODLE: Paint = { mat: 'paint', color: 0xf0dca6 };
 const JADE = 0x1f9a8c;
 const COPPER: Paint = { mat: 'metal', color: 0xb05020 };
+const HOOD: Paint = { mat: 'lacquer', color: 0xb85a26 };
 const rod = (s: Shape, a: V3, b: V3, r = 0.02): void => s.tube([a, b], r, gold, 5);
 /** Sheets that hang flat against a wall. The wall faces +z before turning. */
 const sheet = (s: Shape, w: number, h: number, paint: Paint, sway = 0.03): void => s.grid(6, 3, (u, v) => [(u - 0.5) * w, (v - 1) * h, 0], { ...paint, sway: (_, v) => (1 - v) * sway });
 
+/** What can be seen from the plaza, through a window or a door. */
 export function inside(s: Shape): void {
   noodleBar(s);
   kitchen(s);
   lobby(s);
-  breakRoom(s);
   stairHall(s);
-  archive(s);
   upstairs(s);
+}
+
+/** Rooms behind closed doors. Nobody has to draw them from the plaza. */
+export function deepInside(s: Shape): void {
+  breakRoom(s);
+  archive(s);
   vault(s);
 }
 
@@ -41,7 +47,7 @@ function noodleBar(s: Shape): void {
   // An old dish pours noodles into the pot on the counter, and nobody has seen it stop.
   s.put([-21.5, 2.98, z0], [0, 90, 0], 1, () => s.put([0, 0, 0], [60, 0, 0], 1, () => {
     dish(s, 1.12, 0.42, RED, COBALT, 12, 2);
-    s.lathe(Array.from({ length: 6 }, (_, i) => [Math.max(0.01, i * 0.17), (i * 0.17 / 1.12) ** 2 * 0.42 + 0.015] as const), blue, { round: 36 });
+    s.lathe(Array.from({ length: 6 }, (_, i) => [Math.max(0.01, i * 0.17), (i * 0.17 / 1.12) ** 2 * 0.42 + 0.015] as const), blue, { round: 36, up: true });
     for (let i = 0; i < 20; i++) {
       const a = i * 2.4;
       const r = 0.2 + 0.035 * i;
@@ -109,9 +115,9 @@ function kitchen(s: Shape): void {
     for (let i = 0; i < 7; i++) s.tube(ring(0.1 + 0.05 * i, 0, 12, i * 2, i * 2 + 4.6).map(([x, y], q) => [x, 0.14 + 0.05 * Math.sin(q + i), y] as V3), 0.018, k ? NOODLE : { mat: 'leaf', color: 0x2f8a4c }, 4);
   });
   // A copper hood as long as the stoves.
-  s.grid(1, 3, (u, v) => [-25.4 - 0.75 * v ** 0.6, 2.35 + v * 1.7, lerp(-4.3, 5.3, u)], COPPER);
-  for (const z of [-4.3, 5.3]) s.grid(1, 3, (u, v) => [lerp(-27.8, -25.4 - 0.75 * v ** 0.6, u), 2.35 + v * 1.7, z], COPPER);
-  for (let z = -4.3; z <= 5.31; z += 1.6) s.tube(Array.from({ length: 4 }, (_, i) => [-25.38 - 0.75 * (i / 3) ** 0.6, 2.35 + (i / 3) * 1.7, z] as V3), 0.03, gold, 5);
+  s.grid(1, 3, (u, v) => [-25.4 - 0.75 * v, 2.35 + v * 1.7, lerp(-4.3, 5.3, u)], HOOD, () => [-27, 1, 0.5]);
+  for (const z of [-4.3, 5.3]) s.grid(1, 3, (u, v) => [lerp(-27.8, -25.4 - 0.75 * v, u), 2.35 + v * 1.7, z], HOOD, () => [-27, 1, 0.5]);
+  for (let z = -4.3; z <= 5.31; z += 1.6) s.tube(Array.from({ length: 4 }, (_, i) => [-25.38 - 0.75 * (i / 3), 2.35 + (i / 3) * 1.7, z] as V3), 0.03, gold, 5);
   s.box(-25.46, 2.28, -4.35, -25.32, 2.4, 5.35, gold, 0.02);
   // Things on hooks.
   for (let i = 0; i < 11; i++) s.put([-25.3, 2.3, -3.9 + i * 0.86], [0, 90, 0], 1, () => {
@@ -306,7 +312,7 @@ function archive(s: Shape): void {
 function horn(s: Shape, r: number, long: number, color: number, fine = 1): void {
   const profile = Array.from({ length: 11 }, (_, i) => [r * (0.05 + 0.95 * (i / 10) ** 3), long * (1 - (1 - i / 10) ** 1.25)] as const);
   s.lathe(profile, { mat: 'lacquer', color: (u, v) => (v > 0.95 ? GOLD : (u * 9) % 1 < 0.08 ? GOLD : v < 0.3 ? GOLD : color) }, { round: 27 * fine, ribs: 9, deep: 0.045 });
-  s.lathe(profile.map(([q, y]) => [q * 0.985, y + 0.01] as const), { mat: 'lacquer', color: (u, v) => (v < 0.4 ? PLUM : (u * 9) % 1 < 0.08 ? GOLD : blend(color, CREAM, color === CREAM ? 0 : 0.3 * v)) }, { round: 27 * fine, ribs: 9, deep: 0.045 });
+  s.lathe(profile.map(([q, y]) => [q * 0.985, y + 0.01] as const), { mat: 'lacquer', color: (u, v) => (v < 0.4 ? PLUM : (u * 9) % 1 < 0.08 ? GOLD : blend(color, CREAM, color === CREAM ? 0 : 0.3 * v)) }, { round: 27 * fine, ribs: 9, deep: 0.045, up: true });
 }
 
 function upstairs(s: Shape): void {
@@ -341,14 +347,14 @@ function vault(s: Shape): void {
   const [x, z] = [10.2, -12.6];
   // The stand is a lotus on a drum, and what it holds is somebody else's.
   s.put([x, UP, z], [0, 0, 0], 1, () => {
-    s.lathe([[1.1, 0], [1.1, 0.07], [0.98, 0.09], [0.98, 0.18], [0.87, 0.24], [0.862, 0.78], [0.875, 0.82], [0.875, 0.93], [0.86, 0.965], [0.02, 0.965]], { mat: 'lacquer', color: (_, v) => (v < 0.3 || v > 0.62 ? GOLD : 0x8c1a10) }, { round: 48 });
+    s.lathe([[1.1, 0], [1.1, 0.07], [0.98, 0.09], [0.98, 0.18], [0.87, 0.24], [0.862, 0.78], [0.875, 0.82], [0.875, 0.93], [0.86, 0.965], [0.02, 0.965]], { mat: 'lacquer', color: (_, v) => (v < 0.3 || v > 0.62 ? GOLD : 0x17399a) }, { round: 48 });
     for (const [r, y] of [[0.99, 0.13], [0.84, 0.86]]) s.tube(ring(r, 0, 48).map(([a, b]) => [a, y, b] as V3), 0.028, gold, 6);
     // Closed eyes in gold, all the way around.
     for (let i = 0; i < 12; i++) s.put([0, 0.52, 0], [0, i * 30, 0], 1, () => {
       s.tube(ring(0.13, 0, 10, Math.PI * 1.12, Math.PI * 1.88).map(([a, b]) => [a * 1.25, b * 0.8 + 0.06, 0.872 - a * a * 0.9] as V3), 0.013, gold, 5);
       for (const a of [-0.1, -0.035, 0.035, 0.1]) s.tube([[a, -0.04 + a * a * 2, 0.875], [a * 1.5, -0.1 + a * a * 3, 0.872]], 0.008, gold, 3);
     });
-    for (const [count, r0, r1, h, off, c] of [[16, 0.42, 0.76, 0.06, 0, RED], [12, 0.3, 0.68, 0.17, 0.13, 0xe0603a], [8, 0.18, 0.4, 0.2, 0.3, CREAM]] as const) for (let i = 0; i < count; i++) {
+    for (const [count, r0, r1, h, off, c] of [[16, 0.42, 0.76, 0.06, 0, 0xd8472a], [12, 0.3, 0.68, 0.17, 0.13, 0xe0603a], [8, 0.18, 0.4, 0.2, 0.3, CREAM]] as const) for (let i = 0; i < count; i++) {
       const a = (i / count) * TAU + off;
       const wide = (TAU / count) * r1 * 0.62;
       s.put([0, 0.965, 0], [0, (-a * 180) / Math.PI, 0], 1, () => s.grid(4, 6, (u, v) => {
@@ -362,7 +368,7 @@ function vault(s: Shape): void {
   s.tube(curve([[6.72, UP + 2.9, -15], [6.85, UP + 2.8, -15], [7.0, UP + 2.6, -14.95]], 4), 0.05, gold, 8);
   s.put([7.0, UP + 2.55, -14.95], [104, 53, 0], 1, () => {
     const cut = Array.from({ length: 7 }, (_, i) => [Math.max(0.01, (i / 6) * 0.7), (i / 6) ** 2 * 0.17] as const);
-    s.lathe(cut, { mat: 'lacquer', color: (_, v) => (v > 0.88 ? RED : 0xe8ab2c) }, { round: 40 });
+    s.lathe(cut, { mat: 'lacquer', color: (_, v) => (v > 0.88 ? RED : 0xe8ab2c) }, { round: 40, up: true });
     s.lathe(cut.map(([r, y]) => [r, y - 0.03] as const), red, { round: 40 });
     s.tube(ring(0.71, 0, 40).map(([a, b]) => [a, 0.17, b] as V3), 0.03, red, 6);
   });

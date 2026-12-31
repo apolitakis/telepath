@@ -23,7 +23,7 @@ The look had only dressed the plaza. Indoors every wall was the same red. Now ev
 | Stair hall | Cobalt, with gold leaf that thickens as you climb. Letters nobody could send, folded into birds | Keep |
 | Archive | Pasted paper. Memory tied into cords, and one knot nobody could undo | Keep. It may be a way to store a memory later |
 | Upper floor | Pleated pale blue. Horns that listen to the plaza | Keep |
-| Locked room | Green stone. A gold dish throws the skylight's sun onto a lotus. Every face on the walls is blindfolded | **Keep, the strange one.** The room says what is on the stand before you touch it |
+| Locked room | Wine red stone, because the officer in it wears green. A gold dish throws the skylight's sun onto a lotus. Every face on the walls is blindfolded | **Keep, the strange one.** The room says what is on the stand before you touch it |
 | Roofs | Each floor is a picture for whoever looks down: waves, a sun, an eye, scales. Carp fly from the corners | Keep |
 | Alleys | Parasols over one, dyed silk over the other, lanterns behind | Keep |
 | Silk falling through the skylight | | Dropped. Up close it was two stiff planks |

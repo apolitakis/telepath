@@ -26,7 +26,7 @@ export const ROOMS: readonly Room[] = [
   { id: 'break', lo: [-8, 0, -26], hi: [-1, 3.9, -16], wall: 0xd9776c, second: 0xe9b46a, floor: 0xb9b27c, floor2: 0xb53a28, ceiling: 0xf4d8c4, walls: 'quilt', floors: 'mats' },
   { id: 'stairs', lo: [-1, 0, -26], hi: [6, 8.1, -16], wall: 0x1b3f9c, second: 0xe0a83a, floor: 0x24549f, floor2: 0x183a80, ceiling: 0xf0e6d0, walls: 'leaf', floors: 'boards' },
   { id: 'archive', lo: [6, 0, -26], hi: [14, 3.9, -16], wall: 0xe4d6b6, second: 0xb8371f, floor: 0x7d4a2c, floor2: 0x5f3520, ceiling: 0xf0e2c2, walls: 'paper', floors: 'boards' },
-  { id: 'vault', lo: [6.6, 4.2, -16.5], hi: [14, 8.1, -7.99], wall: 0x0d6a52, second: 0xe0a83a, floor: 0xe6dcc4, floor2: 0x137058, ceiling: 0x0f5a4a, walls: 'stone', floors: 'mended' },
+  { id: 'vault', lo: [6.6, 4.2, -16.5], hi: [14, 8.1, -7.99], wall: 0x7a1440, second: 0xe0a83a, floor: 0xe6dcc4, floor2: 0x8a1a48, ceiling: 0x6a1c40, walls: 'stone', floors: 'mended' },
   { id: 'upstairs', lo: [-8, 4.2, -26], hi: [14, 8.1, -7.99], wall: 0x86b6cf, second: 0xe9e2cf, floor: 0xc98a52, floor2: 0xb0713c, ceiling: 0xf2ecdc, walls: 'pleats', floors: 'boards' },
 ];
 

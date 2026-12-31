@@ -34,8 +34,16 @@ export class Dressing {
       art.value?.dispose();
       art.value = picture;
       const leaves = foliage([...BLOCK, ...leavesOf(look.id)], look, shape.sprigs);
-      this.group.add(still(new Mesh(g, material)), leaves);
-      this.shade.add(still(new Mesh(g, shadow)), foliageShadow(leaves));
+      const worn = still(new Mesh(g, material));
+      // Rooms behind closed doors are drawn only from in and around the office.
+      worn.onBeforeRender = (_, __, camera) => {
+        const [x, , z] = camera.position.toArray();
+        g.setDrawRange(0, x > -15 && x < 19 && z < -5 ? Infinity : shape.far);
+      };
+      this.group.add(worn, leaves);
+      const shade = still(new Mesh(g, shadow));
+      shade.onBeforeRender = () => g.setDrawRange(0, Infinity);
+      this.shade.add(shade, foliageShadow(leaves));
     };
   }
 }
@@ -112,7 +120,7 @@ const material = new ShaderMaterial({
       vec3 look = eye / far;
       vec3 n0 = normalize(vNormal);
       bool thin = vKind == 3 || vKind == 5 || vKind == 7 || vKind == 9;
-      if (thin && dot(n0, look) < 0.0) n0 = -n0;
+      if (thin ? dot(n0, look) < 0.0 : !gl_FrontFacing) n0 = -n0;
       // Which way the surface's own right and up go, from how its places change across the screen.
       vec3 px = dFdx(vPlace), py = dFdy(vPlace);
       vec2 ux = dFdx(vUv), uy = dFdy(vUv);

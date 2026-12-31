@@ -5,7 +5,7 @@
  */
 import { ART } from './art.ts';
 import { awning, each, FRONTS, onFront, ring, stalls, string } from './common.ts';
-import { inside } from './festival-inside.ts';
+import { deepInside, inside } from './festival-inside.ts';
 import { over } from './festival-over.ts';
 import { banner, COBALT, CREAM, dish, dragon, GOLD, gold, lantern, machine, mask, pinwheel, PLUM, RED, red, ribbon, television } from './festival-parts.ts';
 import { add, curve, hang, lerp, mix3, Shape, TAU, type V3 } from './shape.ts';
@@ -163,4 +163,6 @@ export function festival(s: Shape): void {
   }
   inside(s);
   over(s);
+  s.far = s.index.length;
+  deepInside(s);
 }

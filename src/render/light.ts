@@ -135,6 +135,8 @@ export const LIGHT_PARS = /* glsl */ `
     vec3 at = from + way * min(far.x, min(far.y, far.z)) - vec3(${ROOM.eye.map((v) => v.toFixed(1)).join(', ')});
     vec3 seen = textureLod(around, at, rough * 6.0).rgb;
     float open = smoothstep(0.1, 0.45, dot(bounced, vec3(0.34)));
+    // Under a roof, lamps make a place just as bright, but nothing in there can see the plaza.
+    if ((place.z < -8.0 && place.y < 8.1 && place.x > -8.0 && place.x < 14.0) || (place.x < -14.0 && place.y < 4.1 && place.z > -8.0 && place.z < 10.0)) open = 0.0;
     return mix(air(place, way), seen, open);
   }
 

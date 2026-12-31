@@ -119,8 +119,10 @@ def main():
     p, n, u, g = glb.corners(v, nc, f, uv)
     os.makedirs('public/props', exist_ok=True)
     os.makedirs(TMP, exist_ok=True)
-    whole = glb.write(f'public/props/{name}.glb', name, [(p, n, u, g)], pics)
-    used, h = fewer(p, n, u, g, 0.2)
+    # The page that holds the game takes 60 MB in all, so what the eye forgives gets smaller.
+    pics['orm'] = pics['orm'].resize((size // 2, size // 2))
+    whole = glb.write(f'public/props/{name}.glb', name, [(p, n, u, g)], pics, {'color': 82, 'normal': 80, 'orm': 76})
+    used, h = fewer(p, n, u, g, getattr(m, 'FAR', 0.2))
     small = {k: x.resize((size // 4, size // 4)) for k, x in pics.items()}
     far = glb.write(f'public/props/{name}-far.glb', name, [(p[used], n[used], u[used], h)], small)
     json.dump({'triangles': len(g), 'far': len(h), 'bytes': whole, 'farBytes': far, 'texels a meter': round(float(1 / np.median(s.step)))}, open(f'{TMP}/{name}.json', 'w'))

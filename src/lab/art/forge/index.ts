@@ -11,6 +11,7 @@ import { Person } from './people.ts';
 import { loadProp, type Baked } from './props.ts';
 
 const FILES = import.meta.glob<string>('./assets/*', { query: '?url', import: 'default', eager: true });
+const PEOPLE = import.meta.glob<string>('./people/*.glb', { query: '?url', import: 'default', eager: true });
 const url = (name: string): string => {
   const u = FILES[`./assets/${name}`];
   if (!u) throw new Error(`No file ${name}`);
@@ -150,7 +151,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
     if (!info.baked.includes(name)) return [];
     return ['', '-far'].map(async (end) => {
       const file = name + end;
-      if (!baked.has(file)) baked.set(file, loadProp(`props/${file}`));
+      if (!baked.has(file)) baked.set(file, loadProp(`props/${file}.glb`));
       const b = await baked.get(file)!;
       const m = ownLook(b);
       const close = places.filter((p) => Math.hypot(p[12], p[13] - 2, p[14] + 3) < NEAR), away = places.filter((p) => !close.includes(p));
@@ -168,7 +169,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
   });
   const people: Person[] = [];
   const coming = Object.entries(info.people).map(async ([name, place], i) => {
-    const [near, far] = await Promise.all([loadProp(`people/${name}`), loadProp(`people/${name}-far`)]);
+    const [near, far] = await Promise.all([loadProp(PEOPLE[`./people/${name}.glb`]), loadProp(PEOPLE[`./people/${name}-far.glb`])]);
     const p = new Person(near, far, ownLook, place, i);
     p.update(0);
     people.push(p);

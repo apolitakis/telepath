@@ -94,7 +94,7 @@ def sun(s, much=1.0, seed=70):
     s.rough += 0.14 * k * (1 - s.metal)
 
 
-def scratches(s, m, count=60, seed=80, long=0.12, depth=0.00004, color=None):
+def scratches(s, m, count=60, seed=80, long=0.12, depth=0.00004, color=None, thin=1.0):
     """Thin straight lines at any angle."""
     rng = np.random.default_rng(seed)
     if not (m > 0.1).any():
@@ -104,7 +104,7 @@ def scratches(s, m, count=60, seed=80, long=0.12, depth=0.00004, color=None):
     at, n = s.P[i], s.G[i]
     t = np.cross(n, rng.normal(size=(count, 3)))
     t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9
-    out = _scratches(s.P, s.G, at, n, t.astype(F), np.cross(n, t).astype(F), (long * rng.uniform(0.2, 1, count)).astype(F), rng.uniform(0.0003, 0.0009, count).astype(F), rng.uniform(0.3, 1, count).astype(F))
+    out = _scratches(s.P, s.G, at, n, t.astype(F), np.cross(n, t).astype(F), (long * rng.uniform(0.2, 1, count)).astype(F), (thin * rng.uniform(0.0003, 0.0009, count)).astype(F), rng.uniform(0.3, 1, count).astype(F))
     out *= m
     s.high -= out * depth
     s.lay(out * 0.6, np.array([0.3, 0.3, 0.3], F) if color is None else color, 0.45)

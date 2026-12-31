@@ -79,11 +79,11 @@ class Person:
         p, n, u, g, j, q = glb.corners(V, N, T, uv, (top, q))
         heads = np.array([self.ms[b][:3, :3] @ self.rig.head[b] + self.ms[b][:3, 3] for b in self.rig.names])
         bones = (self.rig.names, [self.rig.names.index(BONES[b][0]) if BONES[b][0] else -1 for b in self.rig.names], heads)
-        os.makedirs('public/people', exist_ok=True)
-        whole = glb.write(f'public/people/{name}.glb', name, [(p, n, u, g, j, q)], pics, {'color': 84, 'normal': 84, 'orm': 78}, bones)
+        os.makedirs('src/lab/art/forge/people', exist_ok=True)
+        whole = glb.write(f'src/lab/art/forge/people/{name}.glb', name, [(p, n, u, g, j, q)], pics, {'color': 84, 'normal': 84, 'orm': 78}, bones)
         used, h = fewer(p, n, u, g, 0.12, 0.05)
         small = {a: x.resize((size // 4, size // 4)) for a, x in pics.items()}
-        far = glb.write(f'public/people/{name}-far.glb', name, [(p[used], n[used], u[used], h, j[used], q[used])], small, None, bones)
+        far = glb.write(f'src/lab/art/forge/people/{name}-far.glb', name, [(p[used], n[used], u[used], h, j[used], q[used])], small, None, bones)
         print(f'{len(g)} triangles, {whole / 1e6:.2f} MB; far {len(h)}, {far / 1e6:.2f} MB; {time.time() - t0:.0f} s', flush=True)
         np.savez(f'out/forge/people/{name}.npz', v=p[used], n=n[used] / 127.0, f=h)  # its shadow, for the corner's light
         json.dump({'triangles': len(g), 'bytes': whole}, open(f'{TMP}/{name}.json', 'w'))

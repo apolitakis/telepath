@@ -572,7 +572,7 @@ def write_shapes(w, big):
     for l in sorted(w.lamps, key=lambda l: -l['power'] * (0 if l['m'][2, 3] < -46 or abs(l['m'][0, 3]) > 9.01 else 1))[:12]:
         m = l['m']
         lamps.append(dict(at=[round(float(q), 3) for q in m[:3, 3]], axis=[round(float(q), 3) for q in m[:3, 2]], color=[round(l['power'] * c / 100, 4) for c in l['color']]))
-    info = dict(range=RANGE, lamps=lamps, shapes=index, props=props, baked=baked, people={k: v for k, v in PEOPLE.items() if os.path.exists(f'public/people/{k}.glb')}, stuff=stuff, volumes=[dict(low=v['low'], high=v['high'], size=[int(round((b - a) / s)) + 1 for a, b, s in zip(v['low'], v['high'], v['step'])]) for v in VOLUMES])
+    info = dict(range=RANGE, lamps=lamps, shapes=index, props=props, baked=baked, people={k: v for k, v in PEOPLE.items() if os.path.exists(f'src/lab/art/forge/people/{k}.glb')}, stuff=stuff, volumes=[dict(low=v['low'], high=v['high'], size=[int(round((b - a) / s)) + 1 for a, b, s in zip(v['low'], v['high'], v['step'])]) for v in VOLUMES])
     open(f'{OUT}/shapes.bin', 'wb').write(b''.join(blob))
     json.dump(info, open(f'{OUT}/shapes.json', 'w'))
     print(f"shapes: {len(index)} pieces, {sum(e['faces'] for e in index):,} triangles, {at / 1e6:.0f} MB raw", flush=True)

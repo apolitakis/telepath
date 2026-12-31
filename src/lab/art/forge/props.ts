@@ -13,13 +13,13 @@ export interface Baked {
 const loader = new GLTFLoader();
 
 /** One object from public: its shape and its own pictures, for our own shaders. */
-export async function loadProp(name: string): Promise<Baked> {
-  const { scene } = await loader.loadAsync(`${name}.glb`);
+export async function loadProp(file: string): Promise<Baked> {
+  const { scene } = await loader.loadAsync(file);
   let mesh: Mesh | null = null;
   scene.traverse((o) => {
     if ((o as Mesh).isMesh) mesh ??= o as Mesh;
   });
-  if (!mesh) throw new Error(`No shape in ${name}`);
+  if (!mesh) throw new Error(`No shape in ${file}`);
   const found: Mesh = mesh, m = found.material as MeshStandardMaterial;
   const maps = { color: m.map!, normal: m.normalMap!, rest: m.roughnessMap!, glow: m.emissiveMap };
   for (const t of Object.values(maps)) if (t) t.colorSpace = NoColorSpace;

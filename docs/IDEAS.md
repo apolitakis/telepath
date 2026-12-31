@@ -10,6 +10,24 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 
     Unproven until Alex plays: what nobody has felt yet
 
+## Round 9: what do you remember about each room?
+
+The look had only dressed the plaza. Indoors every wall was the same red. Now every room has one color, one shape and one thing in it that nobody would mix up with another room.
+
+| Room | What it is | Verdict |
+|---|---|---|
+| Noodle bar | Jade scales. A satellite dish pours noodles into a pot and never stops | **Keep.** Reads from across the plaza |
+| Kitchen | Blue and white tiles. A press that eats keyboards and gives noodles | Keep |
+| Lobby | Vermilion and gold rings. A face three meters high over the guard post, and the old net as a sea chart | Keep |
+| Break room | Quilted pink. Twelve televisions with fish in them | **Keep.** Still the best thing on |
+| Stair hall | Cobalt, with gold leaf that thickens as you climb. Letters nobody could send, folded into birds | Keep |
+| Archive | Pasted paper. Memory tied into cords, and one knot nobody could undo | Keep. It may be a way to store a memory later |
+| Upper floor | Pleated pale blue. Horns that listen to the plaza | Keep |
+| Locked room | Green stone. A gold dish throws the skylight's sun onto a lotus. Every face on the walls is blindfolded | **Keep, the strange one.** The room says what is on the stand before you touch it |
+| Roofs | Each floor is a picture for whoever looks down: waves, a sun, an eye, scales. Carp fly from the corners | Keep |
+| Alleys | Parasols over one, dyed silk over the other, lanterns behind | Keep |
+| Silk falling through the skylight | | Dropped. Up close it was two stiff planks |
+
 ## Round 6: what makes each kind of person a question?
 
 | Kind | The idea | What was dropped |

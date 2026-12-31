@@ -15,6 +15,7 @@ import { BLOCK } from '../src/content/block.ts';
 import { facesOf, LIGHT_WIDTH, SPREAD, type Face } from '../src/content/faces.ts';
 import { linear, LOOKS, skyLight, sunWay } from '../src/content/looks.ts';
 import { PROBES } from '../src/content/probes.ts';
+import { FOLLOWS, roomAt, roomPaint } from '../src/content/rooms.ts';
 import { dressOf, leavesOf } from '../src/render/dress/index.ts';
 import { Space } from '../src/sim/solid.ts';
 import { Mesh } from './mesh.ts';
@@ -75,7 +76,7 @@ if (isMainThread) {
 }
 
 function work(job: Job & { pass: number }): void {
-  const { look, faces, space, at, mesh } = setup(job.look);
+  const { look, faces, space, at: faceAt, mesh } = setup(job.look);
   const { dress, dressNext } = { dress: new Float32Array(job.dress), dressNext: new Float32Array(job.dressNext) };
   const light = new Float32Array(job.light);
   const next = new Float32Array(job.next);
@@ -128,6 +129,22 @@ function work(job: Job & { pass: number }): void {
     }
     return sum;
   };
+  /** The same for sun that a mirror throws. */
+  const mirrored = (x: number, y: number, z: number, n: readonly number[] | null): number => {
+    let sum = 0;
+    for (const { from, to, wide, power } of look.mirrors ?? []) {
+      const [dx, dy, dz] = [from[0] - x, from[1] - y, from[2] - z];
+      const d = Math.hypot(dx, dy, dz);
+      const long = Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
+      const along = (dx * (from[0] - to[0]) + dy * (from[1] - to[1]) + dz * (from[2] - to[2])) / long;
+      if (along <= 0 || d > long * 2.5) continue;
+      const off = Math.sqrt(Math.max(0, d * d - along * along)) / (0.35 + ((wide - 0.35) * along) / long);
+      const facing = n ? (n[0] * dx + n[1] * dy + n[2] * dz) / d : 0.5;
+      if (off > 1.1 || facing <= 0 || space.ray(x, y, z, dx / d, dy / d, dz / d, d) || mesh.blocked(x, y, z, dx / d, dy / d, dz / d, d)) continue;
+      sum += power * facing * Math.min(1, (1.1 - off) / 0.2);
+    }
+    return sum;
+  };
   /** Light arriving along one ray. */
   const see = (x: number, y: number, z: number, dx: number, dy: number, dz: number): void => {
     for (let hop = 0; hop < 3; hop++) {
@@ -163,7 +180,8 @@ function work(job: Job & { pass: number }): void {
         out[0] = out[1] = out[2] = 0;
         return;
       }
-      const c = paint[hit.box.skin];
+      const room = look.style === 3 && FOLLOWS.has(hit.box.skin) ? roomAt(px + hit.nx * 0.1, py + hit.ny * 0.1, pz + hit.nz * 0.1) : undefined;
+      const c = room ? roomPaint(room, hit.ny) : paint[hit.box.skin];
       const facing = hit.nx * sun[0] + hit.ny * sun[1] + hit.nz * sun[2];
       const b = hit.box;
       const cloth = b.skin === 'cloth' || b.skin === 'cloth2' || b.skin === 'leaf';
@@ -172,13 +190,14 @@ function work(job: Job & { pass: number }): void {
       else if (cloth && hit.ny < 0) direct = -facing * THROUGH * sunny(px, b.y1 + 0.01, pz);
       const axis = hit.nx !== 0 ? 0 : hit.ny !== 0 ? 1 : 2;
       const sign = hit.nx + hit.ny + hit.nz;
-      const face = at.get(`${b.x0},${b.y0},${b.z0},${b.x1},${b.y1},${b.z1},${axis},${sign}`);
+      const face = faceAt.get(`${b.x0},${b.y0},${b.z0},${b.x1},${b.y1},${b.z1},${axis},${sign}`);
       const i = face ? texel(face, px, py, pz) : -1;
       for (const k of [0, 1, 2]) out[k] = c[k] * (sunColor[k] * direct + (i >= 0 ? light[i + k] : 0.25));
       return;
     }
     out[0] = out[1] = out[2] = 0;
   };
+  const few = job.pass < PASSES - 1;
   const [grid, last] = [Math.ceil(Math.sqrt(job.rays)), job.pass === PASSES];
 
   if (last) {
@@ -218,9 +237,10 @@ function work(job: Job & { pass: number }): void {
         }
         const o = ((iz * PROBES.ny + iy) * PROBES.nx + ix) * 12;
         const e = lamplight(x, y, z, null, 6);
+        const m = mirrored(x, y, z, null);
         // One sided light comes out as a quarter all around and the rest from where it shines.
         for (const k of [0, 1, 2]) {
-          sh[k * 4] += e * n * 0.25 * lampColor[k];
+          sh[k * 4] += (e * lampColor[k] + m * sunColor[k]) * n * 0.25;
           for (const j of [1, 2, 3]) sh[k * 4 + j] += way[j - 1] * n * 0.25 * lampColor[k];
         }
         // Light falling on a surface that faces n is a + b . n, for each color.
@@ -258,6 +278,13 @@ function work(job: Job & { pass: number }): void {
         for (const q of [0, 1, 2]) sum[q] += out[q];
       }
       for (const q of [0, 1, 2]) dressNext[v * 3 + q] = sum[q] / (grid * grid);
+      // Panels are counted on their own here too, for what hangs under a ceiling.
+      const at = [0, 1, 2].map((q) => shape.position[v * 3 + q]);
+      if (roomAt(at[0], at[1], at[2])) for (const side of thin ? [-1, 1] : [1]) {
+        const e = lamplight(at[0] + n0[0] * side * 0.03, at[1] + n0[1] * side * 0.03, at[2] + n0[2] * side * 0.03, n0.map((q) => q * side), few ? 1 : 3) / (thin ? 2 : 1);
+        const m = mirrored(at[0] + n0[0] * side * 0.03, at[1] + n0[1] * side * 0.03, at[2] + n0[2] * side * 0.03, n0.map((q) => q * side));
+        for (const q of [0, 1, 2]) dressNext[v * 3 + q] += e * lampColor[q] + m * sunColor[q];
+      }
     }
   }
 
@@ -293,10 +320,11 @@ function work(job: Job & { pass: number }): void {
       const o = (j * f.lw + i) * 3;
       const normal = [0, 0, 0];
       normal[f.axis] = f.sign;
-      const e = f.skin === 'lamp' ? 0 : lamplight(p[0], p[1], p[2], normal, 5);
-      r += e * n * lampColor[0];
-      g += e * n * lampColor[1];
-      b += e * n * lampColor[2];
+      const e = f.skin === 'lamp' ? 0 : lamplight(p[0], p[1], p[2], normal, few ? 1 : 5);
+      const m = mirrored(p[0], p[1], p[2], normal);
+      r += (e * lampColor[0] + m * sunColor[0]) * n;
+      g += (e * lampColor[1] + m * sunColor[1]) * n;
+      b += (e * lampColor[2] + m * sunColor[2]) * n;
       rough[o] = r / n;
       rough[o + 1] = g / n;
       rough[o + 2] = b / n;

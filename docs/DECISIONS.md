@@ -22,6 +22,9 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Ink on your hands is your health,** 2026-12-31. Nothing to read in a corner. Undo in `src/render/hands.ts`
 - **A white line runs from each guard to where they think you are,** 2026-12-31. You see a lie work, because the line points to the wrong place. The other ideas are in `docs/IDEAS.md`, round 2. Undo in `src/render/thoughts.ts`
 - **Three Spikes and a mind is out, and the ring above a head shows how many,** 2026-12-31. A Spike also gives away which way it came from. A second one too soon costs more. Undo in `src/sim/spike.ts`
+- **A room's color comes from where a wall stands, not from its box,** 2026-12-31. So no box moved, and the light of the other looks still fits. The rooms are data in `src/content/rooms.ts`, which the baker reads too. Undo by emptying that list
+- **A gold dish throws sun onto the stand in the locked room,** 2026-12-31. The sun never gets there by itself. It's only in the baked light, so nobody casts a shadow in it. Undo with `mirrors` in `src/content/looks.ts`
+- **Dishes and machines on the roofs' boxes can be bumped into in every look,** 2026-12-31. Only the Festival draws them. Undo with `tops` in `src/content/block.ts`
 - **Listen slows the world and takes its color,** 2026-12-31. Then thoughts are the only color left. Undo in `src/render/view.ts`
 - **People are sculpted by code, in plain solid coats,** 2026-12-31. Guards wear yellow and violet, officers green with a brass bell. Nothing in the dressed plaza has those shapes. Undo in `src/content/people.ts`
 - **All songs and pitched sounds share the key of D,** 2026-12-31. A mind keeps one pitch whatever plays, and never clashes with the music. Undo in `src/audio/songs` and `sfx.ts`

@@ -13,6 +13,8 @@ export interface Look {
   haze: number;
   /** How bright ceiling panels are. */
   lamps: number;
+  /** Mirrors that throw sun somewhere it can't reach: from, to, how wide the spot is there, and its strength. Only baked, so nothing that moves casts a shadow in it. */
+  mirrors?: readonly { from: readonly [number, number, number]; to: readonly [number, number, number]; wide: number; power: number }[];
   /** How bright a place should look once the eyes are used to it. Strong paint needs less, or it bleaches. */
   eyes: number;
   /** Which set of surfaces the block wears: 0 bare, 1 seaside plaster, 2 wet concrete, 3 paper and lacquer. */
@@ -64,13 +66,15 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'festival', name: 'Festival of the dead net',
     skins: {
-      paving: 0x1d459e, road: 0x3c4a78, plaster: 0xbf2c17, plaster2: 0xe2cfac, plaster3: 0x1c3f9a, trim: 0xe9dabb, tile: 0xc9381f, floor: 0xb98a55, wood: 0x8a2417,
+      paving: 0x1d459e, road: 0xc9a98a, plaster: 0xbf2c17, plaster2: 0xe2cfac, plaster3: 0x1c3f9a, trim: 0xe9dabb, tile: 0xc9381f, floor: 0xb98a55, wood: 0x8a2417,
       counter: 0xcdbfa2, metal: 0xc4b696, pipe: 0xc62d16, roof: 0x8f6a52, glass: 0xbfd8e0, cloth: 0xc62d16, cloth2: 0x17399a, crate: 0xcdbd9b, planter: 0xb92a17,
       leaf: 0xf0e4cc, sign: 0xecdcbc, screen: 0x24506a, prize: 0xffc14a, lamp: 0xffe6bc,
     },
     sun: { around: 128, up: 36, color: 0xffe8c4, power: 2 },
     sky: { top: 0x0f50cc, rim: 0xdfe6e6, glow: 0xffe2b0, power: 0.62 },
-    sea: { near: 0x123f8f, far: 0x8fb4dc }, haze: 0xd9dde4, lamps: 13, eyes: 0.42,
+    sea: { near: 0x123f8f, far: 0x8fb4dc }, haze: 0xd9dde4, lamps: 24, eyes: 0.42,
+    // The gold dish in the locked room.
+    mirrors: [{ from: [7.3, 6.4, -14.75], to: [10.2, 5.2, -12.6], wide: 0.95, power: 1.6 }],
     style: 3, extra: [0x2f66c9, 0xc62d16, 0xe0a83a], leaves: { second: 0xd13a1f, thick: 0.9, size: 1.1, strip: true },
   },
 ];

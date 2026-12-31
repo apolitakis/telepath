@@ -5,7 +5,10 @@ export const ART_SIZE = 2048;
 /** x, y, width and height in pixels, from the top left. */
 const PARTS = {
   prices: [0, 0, 1024, 768],
+  menu: [0, 0, 1024, 420],
+  noren: [0, 420, 1024, 348],
   tides: [0, 768, 2048, 812],
+  cables: [0, 768, 2048, 812],
   tagA: [1024, 0, 512, 768],
   tagB: [1536, 0, 512, 768],
   strip: [0, 1580, 2048, 234],

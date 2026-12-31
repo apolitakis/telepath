@@ -147,6 +147,85 @@ function festival(pen: Pen, rng: Rng): void {
     pen.fill();
     for (let i = 0; i < 3; i++) glyph(pen, w / 2 - 62, 356 + i * 126, 124, 60 + i + k * 11);
   }));
+  part(pen, 'menu', (w, h) => {
+    // Slips of wood, one for every bowl on offer. Some are turned around, because it has run out.
+    pen.clearRect(0, 0, w, h);
+    for (let i = 0; i < 12; i++) {
+      const [x, wide] = [i * (w / 12) + 5, w / 12 - 10];
+      const out = i === 4 || i === 9;
+      pen.fillStyle = css(out ? 0x9a6a3c : [0xecdcbc, 0xe3cda2, 0xf0e2c6][i % 3]);
+      pen.fillRect(x, 10 + rng.int(12), wide, h - 34);
+      if (out) continue;
+      pen.fillStyle = css(0xc62d16);
+      pen.fillRect(x, 24, wide, 16);
+      pen.strokeStyle = pen.fillStyle = css(i % 5 === 2 ? 0xc62d16 : 0x2a2140);
+      for (let j = 0; j < 4; j++) glyph(pen, x + 9, 58 + j * 74, wide - 18, 200 + i * 4 + j);
+    }
+  });
+  part(pen, 'noren', (w, h) => {
+    // A door curtain in five strips, with one great bowl over all of them.
+    pen.clearRect(0, 0, w, h);
+    pen.fillStyle = css(0x17399a);
+    for (let i = 0; i < 5; i++) pen.fillRect((i * w) / 5 + 5, 0, w / 5 - 10, h - rng.int(10));
+    pen.globalCompositeOperation = 'source-atop';
+    pen.fillStyle = pen.strokeStyle = css(0xf0e2c6);
+    pen.beginPath();
+    pen.arc(w / 2, 150, 128, 0, Math.PI);
+    pen.fill();
+    pen.fillRect(w / 2 - 60, 262, 120, 26);
+    pen.lineWidth = 11;
+    for (let i = 0; i < 7; i++) {
+      pen.beginPath();
+      for (let y = 0; y <= 12; y++) pen.lineTo(w / 2 - 96 + i * 32 + Math.sin(y * 1.1 + i) * 9, 20 + y * 10);
+      pen.stroke();
+    }
+    for (const x of [90, w - 200]) glyph(pen, x, 110, 110, x);
+    pen.globalCompositeOperation = 'source-over';
+  });
+  part(pen, 'cables', (w, h) => {
+    // The old net as sailors would have drawn it: every cable that once lay in the sea, in gold.
+    pen.fillStyle = css(0x123a86);
+    pen.fillRect(0, 0, w, h);
+    pen.lineWidth = 5;
+    pen.strokeStyle = css(0x2b62b8);
+    for (let y = 20; y < h + 40; y += 34) for (let x = (y / 34) % 2 ? 0 : 46; x < w + 60; x += 92) for (const r of [18, 32, 46]) {
+      pen.beginPath();
+      pen.arc(x, y, r, Math.PI, Math.PI * 2);
+      pen.stroke();
+    }
+    const lands: [number, number, number][] = [[250, 250, 170], [520, 590, 140], [1010, 240, 190], [1190, 610, 120], [1560, 330, 210], [1880, 620, 130]];
+    for (const [x, y, r] of lands) for (const [k, c] of [[1.12, 0xe5ae42], [1.05, 0xecdcbc], [0.8, 0xc62d16], [0.52, 0xe8643a], [0.24, 0xecdcbc]] as const) {
+      pen.fillStyle = css(c);
+      pen.beginPath();
+      for (let a = 0; a < 64; a++) {
+        const q = (a / 64) * Math.PI * 2;
+        const d = r * k * (0.8 + 0.13 * Math.sin(q * 3 + x) + 0.09 * Math.sin(q * 5 + y) + 0.05 * Math.sin(q * 11));
+        pen.lineTo(x + Math.cos(q) * d * 1.15, y + Math.sin(q) * d * 0.8);
+      }
+      pen.fill();
+    }
+    pen.strokeStyle = pen.fillStyle = css(0xeeb84a);
+    for (let i = 0; i < 26; i++) {
+      const [a, b] = [lands[i % 6], lands[(i * 5 + 1 + (i >> 2)) % 6]];
+      if (a === b) continue;
+      const from = [a[0] + (rng.next() - 0.5) * a[2] * 1.6, a[1] + (rng.next() - 0.5) * a[2]];
+      const to = [b[0] + (rng.next() - 0.5) * b[2] * 1.6, b[1] + (rng.next() - 0.5) * b[2]];
+      pen.lineWidth = 3 + rng.int(3);
+      pen.beginPath();
+      pen.moveTo(from[0], from[1]);
+      const lift = (rng.next() - 0.5) * 420;
+      pen.bezierCurveTo(from[0] + (to[0] - from[0]) * 0.3, from[1] + lift, from[0] + (to[0] - from[0]) * 0.7, to[1] + lift, to[0], to[1]);
+      pen.stroke();
+      for (const [x, y] of [from, to]) {
+        pen.beginPath();
+        pen.arc(x, y, 9, 0, 7);
+        pen.fill();
+      }
+    }
+    pen.lineWidth = 14;
+    pen.strokeRect(16, 16, w - 32, h - 32);
+    for (let i = 0; i < 4; i++) glyph(pen, w - 110, 60 + i * 74, 62, 300 + i);
+  });
   (['strip', 'strip2'] as const).forEach((name, k) => part(pen, name, (w, h) => {
     const n = 8;
     const size = w / n;

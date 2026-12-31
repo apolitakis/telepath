@@ -232,6 +232,12 @@ const alleys: Box[] = [
   box(-1, 0, -29.8, 2.4, 1.4, -28.6, 'metal'),
 ];
 
+/** Dishes and old machines on top of the roofs' boxes. Each look draws its own, or nothing. */
+const tops: Box[] = [
+  ...[[-24.7, 5.7, -3.8, 0.1], [-20.2, 7.4, -21.5, 0.12], [24.5, 8.6, -22, 0.13], [-18.9, 5.3, 4.7, 0.06]].map(([x, y, z, r]) => box(x - r, y, z - r, x + r, y + 2.4, z + r, 'metal', { hidden: true })),
+  ...[[-26.5, 6.5, -15.2], [4, 9.6, -22.5], [26, 7.7, -5.5], [24.3, 6.7, 2.2]].map(([x, y, z]) => box(x - 0.6, y, z - 0.5, x + 0.6, y + 1.95, z + 0.5, 'metal', { hidden: true })),
+];
+
 /** Panels that glow, under ceilings. They light the rooms in the bake. */
 const lamp = (x: number, y: number, z: number, w: number, d: number): Box => box(x - w / 2, y - 0.07, z - d / 2, x + w / 2, y, z + d / 2, 'lamp');
 const lamps: Box[] = [
@@ -245,7 +251,7 @@ const lamps: Box[] = [
 
 export const BLOCK: readonly Box[] = [
   ...lamps,
-  ...ground, ...edges, ...noodle, ...terrace, ...shutters, ...office, ...workshop, ...garden, ...plaza, ...alleys,
+  ...ground, ...edges, ...noodle, ...terrace, ...shutters, ...office, ...workshop, ...garden, ...plaza, ...alleys, ...tops,
 ];
 
 const D = 0.05;

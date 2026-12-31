@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, ShaderMaterial } from 'three';
 import { facesOf, LIGHT_WIDTH, SPREAD } from '../content/faces.ts';
-import type { Look } from '../content/looks.ts';
+import { linear, type Look } from '../content/looks.ts';
+import { FLOORS, ROOMS, WALLS } from '../content/rooms.ts';
 import type { Box, Skin } from '../content/shape.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
@@ -72,6 +73,16 @@ export function blockMesh(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMat
 }
 
 export const flat = new MeshBasicMaterial({ side: DoubleSide });
+
+const list = (type: string, name: string, of: readonly string[]): string => `const ${type} ${name}[${of.length}] = ${type}[${of.length}](${of.join(', ')});`;
+const v3 = (v: readonly number[]): string => `vec3(${v.map((c) => c.toFixed(4)).join(', ')})`;
+const inRooms = (name: string, call: (r: (typeof ROOMS)[number]) => readonly number[]): string => list('vec3', name, ROOMS.map((r) => v3(call(r))));
+/** The rooms of the festival, as src/content/rooms.ts has them. */
+const ROOM_PARS = [
+  inRooms('ROOM_LO', (r) => r.lo), inRooms('ROOM_HI', (r) => r.hi), inRooms('ROOM_WALL', (r) => linear(r.wall)), inRooms('ROOM_SECOND', (r) => linear(r.second)),
+  inRooms('ROOM_FLOOR', (r) => linear(r.floor)), inRooms('ROOM_FLOOR2', (r) => linear(r.floor2)), inRooms('ROOM_CEILING', (r) => linear(r.ceiling)),
+  list('int', 'ROOM_WALLS', ROOMS.map((r) => String(WALLS.indexOf(r.walls)))), list('int', 'ROOM_FLOORS', ROOMS.map((r) => String(FLOORS.indexOf(r.floors)))),
+].join('\n');
 
 const VERTEX = /* glsl */ `
   attribute vec2 sheet, foot;
@@ -209,9 +220,228 @@ const FRAGMENT = /* glsl */ `
     }
   }
 
+  ${ROOM_PARS}
+  /** Which room this surface belongs to, or -1 in the open. */
+  int roomOf(vec3 at) {
+    for (int i = 0; i < ${ROOMS.length}; i++) if (all(greaterThan(at, ROOM_LO[i])) && all(lessThan(at, ROOM_HI[i]))) return i;
+    return -1;
+  }
+
+  void indoors(inout Surface s, int room, vec2 p, float up, float big, float fine) {
+    vec2 id, l = vec2(0.0);
+    vec3 second = ROOM_SECOND[room];
+    float w = fwidth(p.x) + fwidth(p.y) + 1e-4;
+    if (up < -0.5) {
+      // Ceilings of paper on a frame of thin wood.
+      float on = tiles(p, vec2(1.0, 0.5), 0.012, id, l);
+      s.color = ROOM_CEILING[room] * mix(0.9, 1.06, hash1(id)) * (0.9 + 0.16 * fine) * mix(0.42, 1.0, on);
+      return;
+    }
+    if (up > 0.5) {
+      vec3 a = ROOM_FLOOR[room], b = ROOM_FLOOR2[room];
+      int how = ROOM_FLOORS[room];
+      float on = 1.0;
+      s.rough = 0.3 + 0.25 * fine;
+      s.shine = 0.7;
+      if (how == 0) {
+        // Rings that spread from where people walk in.
+        float d = length(p - vec2(3.0, -11.6));
+        float k = fract(d / 1.3);
+        float band = smoothstep(0.0, w, (k - 0.7) * 1.3) * smoothstep(0.0, w, (1.0 - k) * 1.3);
+        s.color = mix(a, b, band) * mix(0.93, 1.05, hash1(vec2(floor(d / 1.3), 3.0)));
+        float gold = line((k - 0.62) * 1.3, 0.012, w);
+        s.color = mix(s.color, second, gold);
+        s.metal = gold;
+        s.rough = 0.16 + 0.2 * fine;
+        s.shine = 1.0;
+      } else if (how == 1) {
+        on = tiles(p, vec2(0.42), 0.004, id, l);
+        float dim = clamp(1.0 - w * 1.4, 0.0, 1.0);
+        s.color = mix(mix(a, b, 0.5), mix(a, b, mod(id.x + id.y, 2.0)), dim) * mix(0.88, 1.08, hash1(id));
+        s.rough = 0.2 + 0.2 * fine;
+        s.shine = 1.0;
+      } else if (how == 2) {
+        vec2 q = p;
+        q.x += mod(floor(p.y / 0.13), 2.0) * 0.14;
+        on = tiles(q, vec2(0.28, 0.13), 0.006, id, l);
+        s.color = mix(a, b, hash1(id));
+      } else if (how == 3) {
+        // Mats, woven the other way from their neighbors, with a silk hem.
+        vec2 g = floor(p / 1.8), q = mod(p, 1.8);
+        if (mod(g.x + g.y, 2.0) > 0.5) q = q.yx;
+        vec2 e = min(vec2(q.x, mod(q.y, 0.9)), vec2(1.8 - q.x, 0.9 - mod(q.y, 0.9)));
+        float weave = sin(q.x * 330.0) * clamp(1.0 - w * 40.0, 0.0, 1.0);
+        s.color = a * (0.92 + 0.08 * weave + 0.12 * (soft(vec2(q.x * 40.0, q.y * 3.0)) - 0.5));
+        float hem = smoothstep(0.055, 0.045, e.y);
+        s.color = mix(s.color, b, hem);
+        on = 1.0 - 0.6 * line(min(e.x, e.y), 0.006, w);
+        s.rough = 0.85;
+        s.shine = 0.1;
+      } else if (how == 4) {
+        on = tiles(vec2(p.x + floor(p.y / 0.18) * 0.83, p.y), vec2(2.4, 0.18), 0.004, id, l);
+        s.color = mix(a, b, hash1(id)) * mix(0.84, 1.1, cloudy(vec2(p.x * 1.4 + hash1(id) * 40.0, p.y * 26.0)));
+      } else {
+        float edge = cracks(p / 1.1, id) * 1.1;
+        s.color = mix(a, b, step(0.74, hash1(id))) * mix(0.86, 1.08, hash1(id + 3.0));
+        float vein = line(edge, 0.008 + 0.014 * soft(p * 3.0), w);
+        s.color = mix(s.color, second, vein);
+        s.metal = vein;
+        s.rough = 0.12 + 0.2 * fine;
+        s.shine = 1.1;
+      }
+      s.color *= mix(0.5, 1.0, on) * (0.88 + 0.22 * big);
+      s.lean = l * 0.4;
+      return;
+    }
+    vec3 c = ROOM_WALL[room];
+    int how = ROOM_WALLS[room];
+    float y = p.y - ROOM_LO[room].y;
+    if (how == 0) {
+      // Lacquer in frames, each with a thin gold ring let into it.
+      float on = tiles(p, vec2(1.6, 1.95), 0.016, id, l);
+      vec2 q = (fract(p / vec2(1.6, 1.95)) - 0.5) * vec2(1.6, 1.95);
+      vec2 e = abs(q);
+      c *= mix(0.88, 1.1, hash1(id)) * (0.86 + 0.24 * big);
+      c = mix(c, c * 0.66, clamp(step(0.7, e.x) + step(0.87, e.y), 0.0, 1.0));
+      float r = length(q);
+      float gold = max(line(r - 0.52, 0.014, w), line(r - 0.44, 0.005, w)) * (0.55 + 0.45 * smoothstep(0.3, 0.5, fine));
+      s.color = mix(c * mix(0.45, 1.0, on), second, gold);
+      s.metal = gold;
+      s.lean = l * 0.4;
+      s.rough = 0.16;
+      s.shine = 0.9;
+    } else if (how == 1) {
+      // Glazed scales as high as a hand reaches, wash above.
+      vec2 way;
+      float d = scales(p, 0.16, id, way);
+      float dim = clamp(1.0 - w * 3.0, 0.0, 1.0);
+      vec3 t = c * mix(1.0, mix(0.66, 1.3, hash1(id)) * (1.0 - 0.5 * smoothstep(0.78, 1.0, d)), dim);
+      t = mix(t, second, step(0.93, hash1(id + 4.0)) * 0.85 * dim);
+      float wash = smoothstep(2.56 - w, 2.56 + w, y);
+      s.color = mix(t, mix(second, c, 0.12) * (0.84 + 0.24 * big), wash);
+      float rail = line(y - 2.56, 0.035, w);
+      s.color = mix(s.color, vec3(0.56, 0.05, 0.02), rail);
+      s.lean = (way * 0.3 + (vec2(hash1(id + 1.0), hash1(id + 2.0)) - 0.5) * 0.12) * dim * (1.0 - wash);
+      s.rough = mix(0.14, 0.8, wash);
+      s.shine = mix(1.1, 0.1, wash);
+    } else if (how == 2) {
+      // Painted tiles: every one has two quarter circles, laid whichever way they came out of the box.
+      float on = tiles(p, vec2(0.24), 0.003, id, l);
+      vec2 q = fract(p / 0.24);
+      if (hash1(id) > 0.5) q.x = 1.0 - q.x;
+      float dim = clamp(1.0 - w * 4.0, 0.0, 1.0);
+      float r = min(length(q), length(1.0 - q));
+      float ink = max(line(r - 0.5, 0.13, w / 0.24), line(r - 0.25, 0.035, w / 0.24));
+      ink = mix(0.36, ink, dim);
+      s.color = mix(c, second * mix(0.75, 1.35, hash1(id + 2.0)), ink) * mix(0.6, 1.0, on) * (0.92 + 0.12 * big);
+      s.lean = l * 0.5 + (vec2(hash1(id + 1.0), hash1(id + 5.0)) - 0.5) * 0.05;
+      s.rough = 0.12;
+      s.shine = 1.0;
+    } else if (how == 3) {
+      // Quilted silk, buttoned down.
+      vec2 q = vec2(p.x + p.y, p.x - p.y) / 0.46, f = fract(q) - 0.5;
+      float dim = clamp(1.0 - w * 2.4, 0.0, 1.0);
+      float seam = 0.5 - max(abs(f.x), abs(f.y));
+      s.color = c * mix(1.0, mix(0.62, 1.06, smoothstep(0.0, 0.16, seam)), dim) * (0.9 + 0.18 * big);
+      s.lean = -vec2(f.x + f.y, f.x - f.y) * 0.75 * dim;
+      vec2 b = fract(q + 0.5) - 0.5;
+      float button = smoothstep(0.085, 0.07, length(b)) * dim;
+      s.color = mix(s.color, second, button);
+      s.metal = button;
+      s.rough = 0.42;
+      s.shine = 0.45;
+      float rail = step(y, 0.24);
+      s.color = mix(s.color, vec3(0.42, 0.05, 0.03), rail);
+      s.lean *= 1.0 - rail;
+    } else if (how == 4) {
+      // Gold leaf that gets thicker the higher you climb.
+      float gold = leafed(p) * smoothstep(0.98, 0.72, cloudy(p * 0.45 + 2.0) + 0.62 - y * 0.075);
+      s.color = mix(c * (0.8 + 0.34 * big), second * (0.8 + 0.4 * hash1(floor(p / 0.11))), gold);
+      s.metal = gold;
+      s.rough = mix(0.5, 0.3, gold);
+      s.shine = mix(0.4, 1.0, gold);
+      s.lean = gold * (vec2(hash1(floor(p / 0.11)), hash1(floor(p / 0.11) + 3.0)) - 0.5) * 0.16;
+    } else if (how == 6) {
+      // Folded paper from floor to ceiling, like the inside of a fan.
+      float k = p.x / 0.3, f = fract(k) - 0.5;
+      float dim = clamp(1.0 - w * 2.2, 0.0, 1.0);
+      s.color = c * (0.94 + 0.1 * fine) * mix(1.0, f < 0.0 ? 1.1 : 0.86, dim);
+      s.lean = vec2(sign(f) * -0.42 * dim, 0.0);
+      float band = line(y - 0.95, 0.06, w) + line(y - 3.2, 0.06, w);
+      s.color = mix(s.color, second, clamp(band, 0.0, 1.0));
+      s.rough = 0.8;
+    } else {
+      // Cut stone in rings, a hand high, with gold run into the seams.
+      vec2 slab = vec2(1.85, 1.95), g = floor(p / slab), f = fract(p / slab) - 0.5;
+      f = abs(f) * slab;
+      vec2 q = f + 0.35 * vec2(cloudy(f * 1.6 + g), cloudy(f * 1.6 + g + 9.0));
+      float r = length(q) * (3.2 + hash1(g)) + 2.2 * cloudy(q * 1.3 + g * 3.0);
+      float ringed = 0.5 + 0.5 * sin(r * 6.0);
+      float dim = clamp(1.0 - w * 3.0, 0.0, 1.0);
+      s.color = c * mix(0.75, mix(0.3, 1.5, ringed * ringed), dim) * (0.85 + 0.3 * fine);
+      vec2 e = slab * 0.5 - f;
+      float seam = line(min(e.x, e.y), 0.012, w);
+      s.color = mix(s.color, second, seam);
+      s.metal = seam;
+      s.rough = 0.08;
+      s.shine = 1.2;
+    }
+  }
+
+  /** Roofs are painted for whoever looks down on them. */
+  void fromAbove(inout Surface s, vec2 p, float big, float fine) {
+    vec2 id, way;
+    float w = fwidth(p.x) + fwidth(p.y) + 1e-4;
+    vec3 cream = vec3(0.8, 0.7, 0.5), red = extra[1], deep = vec3(0.02, 0.07, 0.36), jade = vec3(0.02, 0.32, 0.27);
+    vec3 c;
+    if (p.x > 17.0) {
+      // Waves over the workshop.
+      float d = scales(p, 1.6, id, way);
+      float band = step(0.5, fract(d * 3.0 - 0.02));
+      c = mix(mix(deep, extra[0], hash1(id)), cream, band * 0.8);
+      c = mix(c, extra[2], line((1.0 - d) * 1.6, 0.03, w));
+    } else if (p.x > -8.5) {
+      // A sun over the office.
+      vec2 q = p - vec2(1.5, -14.0);
+      float r = length(q), a = atan(q.y, q.x) / 6.2831853 * 28.0;
+      float ray = smoothstep(-w * 3.0, w * 3.0, (abs(fract(a) - 0.5) - 0.25) * r * 0.22);
+      c = mix(red, cream, r < 3.2 ? step(2.7, r) : ray);
+    } else if (p.y < -10.5) {
+      // An eye over the shops.
+      vec2 q = p - vec2(-22.0, -18.0);
+      float lid = length(vec2(q.x * 0.62, abs(q.y) + 3.4)) - 6.4, r = length(q);
+      c = lid > 0.0 ? mix(red, red * 0.6, step(0.5, fract(lid * 1.1))) : cream;
+      if (lid < 0.0 && r < 2.5) c = r < 1.0 ? deep * 0.4 : mix(jade, extra[2], step(0.5, fract(atan(q.y, q.x) * 5.0)) * 0.6);
+      c = mix(c, extra[2], line(lid, 0.07, w));
+    } else {
+      float d = scales(p, 0.55, id, way);
+      c = jade * mix(0.7, 1.5, hash1(id)) * (1.0 - 0.45 * smoothstep(0.75, 1.0, d));
+      c = mix(c, cream, step(0.9, hash1(id + 2.0)) * 0.8);
+    }
+    // Sun and feet have been at it for years.
+    float gone = smoothstep(0.6, 0.72, cloudy(p * 0.7 + 11.0) + 0.25 * fine);
+    s.color = mix(c * (0.78 + 0.34 * big), vec3(0.42, 0.33, 0.25) * (0.8 + 0.4 * fine), gone * 0.65);
+    s.rough = 0.75;
+    s.shine = 0.2;
+  }
+
   /** Paper, lacquer and gold leaf over dead machines. */
   void festival(inout Surface s, vec2 p, float wall, float big, float fine) {
     vec2 id;
+    float up = vNormal.y;
+    int room = -1;
+    if ((vSkin >= 2 && vSkin <= 4) || vSkin == 6 || vSkin == 7 || vSkin == 12) {
+      room = roomOf(vPlace + vNormal * 0.1);
+      if (room >= 0 && (ROOM_WALLS[room] != 5 || abs(up) > 0.5)) {
+        indoors(s, room, p, up, big, fine);
+        return;
+      }
+      if (room >= 0) s.color = ROOM_WALL[room];
+      if (room < 0 && up > 0.5 && vPlace.y > 4.3 && vPlace.y < 9.0) {
+        fromAbove(s, p, big, fine);
+        return;
+      }
+    }
     if (vSkin == 0) {
       // Glazed slabs, broken and mended with gold.
       float edge = cracks(p / 1.7, id) * 1.7;
@@ -225,7 +455,21 @@ const FRAGMENT = /* glsl */ `
       s.lean = (vec2(hash1(id + 1.0), hash1(id + 2.0)) - 0.5) * 0.035 * (1.0 - vein);
       s.rough = mix(0.1 + 0.25 * fine, 0.3, vein);
       s.shine = 1.1;
-    } else if (vSkin == 2) {
+    } else if (vSkin == 1) {
+      // The alleys are paved with what was left over, set in rows of fans.
+      vec2 way;
+      float d = scales(p, 0.8, id, way);
+      float ring = floor(d * 5.0), w = fwidth(p.x) + fwidth(p.y) + 1e-4;
+      float a = atan(way.x, way.y) * (ring + 1.0) * 1.4;
+      vec2 stone = vec2(ring + id.y * 7.0, floor(a) + id.x * 13.0);
+      float gap = max(line((fract(d * 5.0) - 0.5) * 0.16 - 0.08, 0.008, w), line((fract(d * 5.0) - 0.5) * 0.16 + 0.08, 0.008, w));
+      vec3 c = s.color * mix(0.72, 1.18, hash1(stone));
+      c = mix(c, extra[1] * 0.9, step(0.9, hash1(stone + 4.0)) * 0.8);
+      c = mix(c, vec3(0.12, 0.2, 0.5), step(0.93, hash1(stone + 8.0)) * 0.8);
+      s.color = c * mix(1.0, 0.5, gap) * (0.8 + 0.3 * big);
+      s.rough = 0.5;
+      s.shine = 0.4;
+    } else if (vSkin == 2 && room < 0) {
       // Lacquer boards in frames, rubbed through at shoulder height.
       vec2 l;
       float on = tiles(p, vec2(1.6, 2.1), 0.02, id, l);
@@ -239,7 +483,7 @@ const FRAGMENT = /* glsl */ `
       s.lean = l * 0.4;
       s.rough = mix(0.14, 0.7, rubbed);
       s.shine = mix(1.0, 0.1, rubbed);
-    } else if (vSkin == 3) {
+    } else if (vSkin == 3 || room >= 0) {
       // Sheet over sheet of pasted paper, corners lifting.
       vec3 c = s.color;
       vec2 l = vec2(0.0);
@@ -291,6 +535,15 @@ const FRAGMENT = /* glsl */ `
       s.rough = 0.35;
       s.shine = 0.6;
     }
+  }
+
+  /** A ceiling panel behind paper and a lattice, so that it is bright without being bare light. */
+  vec3 papered(vec2 p) {
+    vec2 q = abs(fract(p / 0.25) - 0.5) * 0.25;
+    float w = fwidth(p.x) + fwidth(p.y) + 1e-4;
+    float bar = max(line(q.x - 0.125, 0.012, w), line(q.y - 0.125, 0.012, w));
+    vec3 c = paint[22] * lamps * 0.085 * (0.75 + 0.35 * cloudy(p * 9.0));
+    return mix(c, c * vec3(0.3, 0.05, 0.03), max(bar, step(0.5, abs(vNormal.x) + abs(vNormal.z))));
   }
 
   void main() {
@@ -417,7 +670,7 @@ const FRAGMENT = /* glsl */ `
     c += sunColor * sun * shine * mix(vec3(0.06 + edgeOn), color, metal) * pow(max(0.0, dot(mirror, sunWay)), tight) * tight * 0.02;
 
     if (vSkin == 19 || vSkin == 20) c += color * 0.35;
-    if (vSkin == 22) c = color * lamps;
+    if (vSkin == 22) c = style == 3 ? papered(p) : color * lamps;
     if (vSkin == 21) c += color * (1.1 + 0.4 * sin(time * 2.0));
     gl_FragColor = vec4(hazed(c, far), 1.0);
   }`;

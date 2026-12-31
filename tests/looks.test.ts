@@ -20,6 +20,9 @@ function inTheWay(id: string): Map<string, number> {
     const floor = space.floor(x, y, z, 0.05);
     // Knee to forehead, with a person's middle right here.
     if (y - floor < 0.6 || y - floor > 1.7 || !space.fits(x, floor, z, 0.28, 1.75)) continue;
+    // Whoever climbs on a table indoors stands among the dishes.
+    const under = floor - (floor > 4 ? 4.2 : 0);
+    if (under > 0.4 && under < 1.3 && !space.fits(x, floor, z, 0.05, 6)) continue;
     // Balancing on a wall or a market roof is allowed to be a bit untidy.
     const wide = [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([a, b]) => Math.abs(space.floor(x + a, floor + 0.1, z + b, 0.05) - floor) < 0.35);
     if (!wide || Math.abs(floor - 2.62) < 0.01) continue;

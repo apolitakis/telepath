@@ -68,3 +68,37 @@ Skip nothing, but if time runs out, `street`, `up` and `guard` matter most.
 Each thread writes at the bottom of this file: what looks best, what still gives it away, download size, draws and triangles, how long one new building or person would take, and what the others should copy. Then the best parts are put together in the real map. The winner can be different for streets, towers and people.
 
 ## Results
+
+### Grown on the graphics card (`grow`)
+
+Nothing is downloaded but code: 0.3 MB on top of Three.js. Every surface, shape, sign and light is made when the page starts.
+
+**What looks best**
+- The skyline and the towers, from the street and looking up. Every window has a room with depth, a blind, a lamp or nobody home, and each of the eight plans takes a seed, so a new tower is one line of numbers. The real map uses them already
+- Neon and light boxes, and what they do to wet asphalt, glass and the guard's visor
+- Light. One field of 300,000 readings holds all lamps and two bounces, so a sign colors the balcony above it and the underside of a bumper. The street lamp has true shadows on top, soft far from what throws them and sharp up close
+- The smog. The same few lines run in every material and in the sky, so far things sink into it together
+
+**What still gives it away**
+- People. Coats look molded, and hands are gloves for a reason. Faces are hidden because a face from distance fields was a doll. Bodies should come from one of the other two ways
+- Everything is a little too even up close: tiles, rust and stains come from noise, and nothing has a story, such as a sticker somebody tore off
+- Small shapes. Plants, crates, stools and the taxi are simple next to a scan
+- Glass and metal mirror one picture taken from the middle of the street. In the lobby and in the bar that picture is wrong, so it's blurred there
+- The face on the big screen is smooth as a mannequin
+
+**Numbers**, counted by the page over everything it draws in a frame, mirror and shadows included
+
+| | street | up | bar | guard | face | wall | ground | lobby |
+|---|---|---|---|---|---|---|---|---|
+| Draws | 294 | 210 | 204 | 221 | 179 | 178 | 244 | 159 |
+| Triangles, millions | 4.4 | 2.7 | 3.4 | 4.7 | 4.6 | 2.4 | 4.3 | 2.8 |
+
+About 1.1 GB on the graphics card, by adding up textures and shapes. Shapes take 14 seconds on four cores before the page is ready. The light takes 2 minutes 40 here, because this container draws in software. A real card should be far faster, and it could be saved as a file of a few MB instead. **Nobody has measured the start or the frames per second on a real graphics card.** The finish and the mirror are the first places to look if it's slow.
+
+**One new building or person** (estimates): a tower with a plan that exists is one line. A new plan is 30 to 40 lines. An old house, a shop or a garment is 50 to 100 lines and a few rounds of looking.
+
+**What the others should copy**
+- `growCity`, `growSigns` and `growScreen` in `city.ts` and `boards.ts`. They know nothing about the corner
+- `HAZE` from `air.ts`, and packing bright colors before edges are smoothed (`squeeze`), without which neon has stairs
+- The mirrored street (`mirror.ts`) with roughness from the ground, and the box-corrected look around for glass and metal (`mirrored` in `skin.ts`). Check that yours is switched on. Here it was off for hours, the pictures looked plausible, and the corner only came alive afterwards
+- Two shapes for each person. The fine one is drawn only from close by, the coarse one in mirrors, in shadows and across the street. It took the frame from 12 million triangles to under 5

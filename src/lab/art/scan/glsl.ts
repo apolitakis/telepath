@@ -54,7 +54,7 @@ vec3 haze(vec3 color, vec3 eye, vec3 at) {
   float seen = exp(-max(far - 3.0, 0.0) * k);
   // One stray value would bloom over the whole picture.
   color = min(max(color, 0.0), vec3(60.0));
-  return color * seen + skyGlow(dir.y) * 0.9 * (1.0 - seen) + airlight(eye, dir, far) * 0.0004;
+  return color * seen + skyGlow(dir.y) * 0.9 * (1.0 - seen) + airlight(eye, dir, far) * 0.00018;
 }
 #endif
 `;

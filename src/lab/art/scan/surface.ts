@@ -182,7 +182,7 @@ function glowing({ glow }: Look): string {
       totalEmissiveRadiance = glowColor[hue] * on; diffuseColor.rgb *= 0.05;
     }`;
   }
-  if (glow === 'box') return 'totalEmissiveRadiance = scan * min(vExtra.x, 1.6); diffuseColor.rgb *= 0.4;';
+  if (glow === 'box') return 'totalEmissiveRadiance = scan * min(vExtra.x, 1.6) * 0.55; diffuseColor.rgb *= 0.4;';
   // Light that comes through cloth from behind.
   if (glow === 'through') return 'totalEmissiveRadiance = scan * 0.05;';
   return '';

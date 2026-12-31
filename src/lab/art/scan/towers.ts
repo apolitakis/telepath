@@ -119,7 +119,7 @@ vec3 face(vec2 p, float k) { float i = mod(floor(k), faceFrames); vec2 c = vec2(
 void main() {
   vec3 eye = normalize(vWorld - cameraPosition);
   vec2 dots = vec2(480.0, 280.0), g = vAt * dots, px = fwidth(g); vec2 at = (floor(g) + 0.5) / dots; at = mix(at, vAt, clamp(max(px.x, px.y) - 0.6, 0.0, 1.0));
-  float t = time * 6.0; float torn = step(0.93, hash1(vec2(floor(at.y * 28.0), floor(time * 9.0)))) * step(0.82, hash1(vec2(floor(time * 1.3), 3.0)));
+  float t = time * 3.5; float torn = step(0.93, hash1(vec2(floor(at.y * 28.0), floor(time * 9.0)))) * step(0.82, hash1(vec2(floor(time * 1.3), 3.0)));
   at.x += torn * 0.05; vec3 c = mix(face(at, t), face(at, t + 1.0), fract(t));
   c = pow(c, vec3(1.25)) * vec3(0.72, 0.62, 1.55) * 2.6; c += vec3(0.012, 0.010, 0.03);
   c *= 0.86 + 0.14 * sin(at.y * 60.0 - time * 2.0);

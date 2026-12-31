@@ -51,7 +51,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
   const cube = new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
   const uniforms: Record<string, IUniform> = {
     street: { value: null }, mirrorOn: { value: 0 }, grimePicture: shared.grime, roomPicture: shared.roomPicture, time: shared.time,
-    facePicture: { value: pictures.get('face') ?? new Texture() }, faceGrid: { value: new Vector2(1, 1) }, faceFrames: { value: 1 },
+    facePicture: { value: pictures.get('face') ?? new Texture() }, faceGrid: { value: new Vector2(5, 5) }, faceFrames: { value: 25 },
   };
   const wet = new Wet(0);
   const signs = { color: pictures.get('signs') };

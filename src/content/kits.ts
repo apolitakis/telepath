@@ -1,4 +1,4 @@
-import type { HalfId } from '../sim/powers.ts';
+import type { HalfId, Thing } from '../sim/powers.ts';
 import type { Stand } from '../sim/world.ts';
 
 /** What each half is called and does, for the stands and the pause page. The rules are in src/sim/powers.ts. */
@@ -12,7 +12,17 @@ export const HALVES: Record<HalfId, { name: string; line: string; tip: string }>
   forget: { name: 'Forget', line: 'Wipe you out of their mind', tip: 'They lose the last half minute. For five seconds you can’t read anybody' },
   echo: { name: 'Echo', line: 'Your last five seconds, once more', tip: 'People take it for you, and its Spikes hit again. Your hands are gone until it ends' },
   enter: { name: 'Enter', line: 'Look out of their eyes', tip: 'Again to jump on, or at nothing to go home. Your body stays behind' },
+  borrow: { name: 'Borrow', line: 'Take it out of one mind', tip: 'A feeling, the memory of you, legs or a whole self. Holding it has its price' },
+  give: { name: 'Give', line: 'Put it into another', tip: 'What it does depends on what you hold and who gets it' },
   twitch: { name: 'Twitch', line: 'Make their hands do their thing', tip: 'A gun fires, empty hands shove. Yours goes numb' },
+};
+
+/** What Borrow takes, and what it means to hold each. */
+export const THING: Record<Thing, { name: string; line: string }> = {
+  feeling: { name: 'A feeling', line: 'A feeling. You feel it while you hold it' },
+  memory: { name: 'A memory', line: 'Their memory of you. Give it to somebody, or lay it down' },
+  legs: { name: 'Legs', line: 'Legs. They walk when you walk, until you give them away' },
+  self: { name: 'A self', line: 'A self. You look out of them, or give them another body' },
 };
 
 export interface Kit {
@@ -24,6 +34,7 @@ export interface Kit {
   right: HalfId;
 }
 export const KITS: readonly Kit[] = [
+  { id: 'borrow', name: 'Borrow', color: 0x9be32d, left: 'borrow', right: 'give' },
   { id: 'throw', name: 'Take and throw', color: 0xff5a36, left: 'take', right: 'throw' },
   { id: 'wire', name: 'Wire', color: 0xffc21f, left: 'tie', right: 'knot' },
   { id: 'edit', name: 'Edit', color: 0x7a3cff, left: 'place', right: 'trade' },
@@ -31,8 +42,8 @@ export const KITS: readonly Kit[] = [
   { id: 'ride', name: 'Ride', color: 0xff4fa0, left: 'enter', right: 'twitch' },
 ];
 
-/** In a half circle before the player, with a way through the middle. */
-const SPOTS = [[-2.9, 18.8], [-1.25, 17.75], [1.25, 17.75], [2.9, 18.8], [3.5, 20.6]] as const;
+/** In a half circle before the player. The newest one stands in the middle. */
+const SPOTS = [[0, 17], [-3.2, 18.7], [-1.6, 17.9], [1.5, 18.6], [3, 19.3], [3.9, 20.8]] as const;
 export const STANDS: readonly Stand[] = KITS.map(({ id, left, right }, i) => ({ kit: id, left, right, x: SPOTS[i][0], y: 0, z: SPOTS[i][1] }));
 /** The post that changes who waits in the plaza. */
 export const POST = { x: -3.6, y: 0, z: 20.8 };

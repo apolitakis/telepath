@@ -1,7 +1,7 @@
 import { Color, Group, Vector3, type PerspectiveCamera } from 'three';
 import { PLAIN_THOUGHT } from '../content/feelings.ts';
 import { PLAYER, type Feeling } from '../sim/mind.ts';
-import type { Side } from '../sim/powers.ts';
+import type { Side, Thing } from '../sim/powers.ts';
 import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
 import { POSES, type Hands, type Pose } from './hands.ts';
@@ -72,7 +72,31 @@ export function handful(shards: Shards, lines: Ribbons, at: Vector3, what: Feeli
   }
 }
 
-/** What the four kits look like: in your hands, on the way, and in the minds they reach. */
+/** What Borrow reaches for, drawn with one or two strokes: a drop, somebody small, a pair of legs or an eye. */
+export function sign(lines: Ribbons, what: Thing, at: Vector3, across: Vector3, up: Vector3, size: number, seconds: number, much: number): void {
+  const [ox, oy, oz] = [at.x, at.y, at.z];
+  const stroke = (f: (t: number) => readonly [x: number, y: number]): void => lines.add((t, out) => {
+    const [x, y] = f(t);
+    out.set(ox + (across.x * x + up.x * y) * size, oy + (across.y * x + up.y * y) * size, oz + (across.z * x + up.z * y) * size);
+  }, WIRE, () => size * 0.2, () => much, 4);
+  const ring = (cx: number, cy: number, rx: number, ry: number): void => stroke((t) => [cx + Math.cos(t * Math.PI * 2) * rx, cy + Math.sin(t * Math.PI * 2) * ry]);
+  if (what === 'feeling') stroke((t) => {
+    const turn = t * Math.PI * 2;
+    return [Math.sin(turn) * Math.sin(turn / 2) * 0.85 + Math.sin(seconds * 5) * 0.08 * Math.max(0, Math.cos(turn)), Math.cos(turn)];
+  });
+  else if (what === 'memory') {
+    ring(0, 0.62, 0.36, 0.38);
+    stroke((t) => [Math.cos(Math.PI * (1 - t)) * 0.75, -0.95 + Math.sin(Math.PI * t) * 1.05]);
+  } else if (what === 'legs') {
+    const step = Math.sin(seconds * 5) * 0.55;
+    for (const s of [1, -1]) stroke((t) => (t < 0.8 ? [s * step * (t / 0.8), 0.95 - (t / 0.8) * 1.85] : [s * step + (t - 0.8) * 2, -0.9]));
+  } else {
+    for (const s of [1, -1]) stroke((t) => [t * 2.2 - 1.1, Math.sin(t * Math.PI) * 0.72 * s]);
+    ring(Math.sin(seconds * 1.6) * 0.3, 0, 0.3, 0.3);
+  }
+}
+
+/** What the kits look like: in your hands, on the way, and in the minds they reach. */
 export class Works {
   readonly group = new Group();
   private readonly lines = new Ribbons();
@@ -85,6 +109,8 @@ export class Works {
   /** Light that runs down the wires after something went through them. */
   private surge = 0;
   private grown = 0;
+  /** Seconds since Borrow last changed. */
+  private changed = 9;
 
   constructor() {
     this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh);
@@ -117,7 +143,7 @@ export class Works {
     if (s.hushed > 0) return { pose: POSES.numb, stiff: 40, damp: 0.9, left: 0 };
     if (s.draft?.hand === side) return { pose: s.draft.half === 'place' ? POSES.drag : POSES.turn, stiff: 260, damp: 0.7, left: 0 };
     if (side === 'right' && s.ride && w.people[s.ride.who - 1].kind.gun) return { pose: POSES.grip, stiff: 220, damp: 0.8, left: 0 };
-    if (side === 'left' && s.carry) return { pose: POSES.carry, stiff: 150, damp: 0.7, left: 0 };
+    if (side === 'left' && (s.carry || s.memory)) return { pose: POSES.carry, stiff: 150, damp: 0.7, left: 0 };
     if (side === 'left' && s.loose > 0) return { pose: POSES.pinch, stiff: 220, damp: 0.7, left: 0 };
     if (s[side] === 'twitch' && s.rest[side] > 8 && !s.ride) return { pose: POSES.numb, stiff: 40, damp: 0.9, left: 0 };
     return null;
@@ -140,7 +166,11 @@ export class Works {
         if (s.ride?.who !== e.who) spray(at, WIRE, 22, 3.4, 0.09, 0.3);
         casts.light(at, WIRE, 2.6, 6, 0.16);
       }
-      if (e.what === 'take') {
+      if (e.what === 'thing') {
+        this.changed = 0;
+        this.move('left', [POSES.pinch, 0.07, 900, 0.7], [POSES.ready, 0.1, 260, 0.6]);
+        hands.left.flick(4);
+      } else if (e.what === 'take') {
         this.move('left', [POSES.grab, 0.09, 1500, 0.8], [POSES.pull, 0.2, 420, 0.55]);
         hands.left.push(0, 0.5, -5);
         const palm = (): Vector3 => hands.left.palm(new Vector3());
@@ -209,6 +239,10 @@ export class Works {
         }
         casts.light(at, plain, 1.8, 5, 0.5);
         casts.flash = 0.16;
+        if (s.left === 'borrow') this.flights.push({ from: () => at, to: () => hands.left.palm(new Vector3()), color: plain, feeling: null, age: 0, life: 0.26, much: 1.8, land: () => {
+          this.grown = 0;
+          hands.left.push(0, -0.5, 1.4, -1);
+        } });
       } else if (e.what === 'echo') {
         for (const side of ['left', 'right'] as const) for (let f = 0; f < 5; f++) spray(hands[side].tip(f).clone(), plain, 9, 0.8, 0.02, 0.6);
         spray(a.set(e.x, e.y, e.z), plain, 40, 2.4, 0.07, 0.7);
@@ -341,6 +375,25 @@ export class Works {
       const palm = hands.left.palm(new Vector3());
       const up = b.set(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(0.075).clone();
       handful(shards, lines, palm.add(up), s.carry.what, 0.042 * (0.55 + s.carry.much * 0.5) * this.grown, seconds, 0.6 + 0.5 * Math.min(1, s.carry.much));
+    }
+
+    if (s.left === 'borrow' || s.right === 'give') {
+      this.changed += dt;
+      const [across, up] = [new Vector3(1, 0, 0).applyQuaternion(camera.quaternion), new Vector3(0, 1, 0).applyQuaternion(camera.quaternion)];
+      const fresh = Math.max(0, 1 - this.changed * 1.6);
+      if (!s.echo && s.hushed === 0) sign(lines, s.thing, hands.left.tip(2).clone().addScaledVector(up, 0.06 + fresh * 0.015).addScaledVector(across, 0.01), across, up, 0.026 + fresh * 0.016, seconds, 0.85 + fresh * 0.6);
+      if (s.memory) {
+        // Somebody small stands in your palm, and wears thin.
+        this.grown = Math.min(1, this.grown + dt * 5);
+        const at = hands.left.palm(new Vector3()).addScaledVector(up, 0.07);
+        const left = Math.min(1, s.memory.left / 240) * this.grown;
+        for (const [y, long, thick] of [[0, 0.034, 0.014], [0.05, 0.014, 0.012]]) shards.add(b.copy(at).addScaledVector(up, y), up, long, thick, plain, 1.7 * left);
+        for (const turn of [0, 2.1, 4.2]) lines.add((t, out) => {
+          const k = turn + t * 1.6 + seconds * 2;
+          out.copy(at).addScaledVector(across, Math.cos(k) * 0.045).addScaledVector(up, Math.sin(k * 0.5) * 0.03 + 0.015);
+          out.z += Math.sin(k) * 0.03;
+        }, plain, () => 0.003, () => 1.1 * left, 1);
+      }
     }
 
     // Wires sag a little, hum, and carry light when something runs through them.

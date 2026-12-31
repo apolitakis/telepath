@@ -14,6 +14,7 @@ export type Device = (typeof DEVICES)[number];
 export const ACTIONS = {
   spike: ['Mouse0', 'rt'], left: ['Mouse2', 'lt'], right: ['KeyE', 'rb'], listen: ['KeyQ', 'lb'],
   jump: ['Space', 'south'], dash: ['ShiftLeft', 'east'], sprint: ['ShiftLeft', 'l3'], crouch: ['KeyC', 'r3'], use: ['KeyF', 'west'],
+  next: ['Wheel', 'north'],
   reset: ['KeyR', 'left'], freeze: ['KeyT', 'up'], minds: ['KeyV', 'right'], note: ['KeyN', 'down'], pause: ['Escape', 'menu'],
 } as const satisfies Record<string, readonly [string, PadButton]>;
 export type Action = keyof typeof ACTIONS;
@@ -28,6 +29,8 @@ const DRAWINGS: Record<string, string> = {
   mouse0: '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z"/><path class="full" d="M12 3a6 6 0 0 0-6 6v2h6z"/>',
   mouse2: '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z"/><path class="full" d="M12 3a6 6 0 0 1 6 6v2h-6z"/>',
 };
+// A wheel between two buttons.
+DRAWINGS.wheel = '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z"/><path class="full" d="M10.4 6.5h3.2v6h-3.2z"/>';
 const NAMES: Record<Exclude<Device, 'keys'>, Partial<Record<PadButton, string>>> = {
   xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', l3: 'LS', r3: 'RS' },
   playstation: { lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', menu: 'Options', l3: 'L3', r3: 'R3' },
@@ -40,7 +43,7 @@ function drawing(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', name === 'mouse0' ? 'Left mouse button' : name === 'mouse2' ? 'Right mouse button' : name);
+  svg.setAttribute('aria-label', name === 'mouse0' ? 'Left mouse button' : name === 'mouse2' ? 'Right mouse button' : name === 'wheel' ? 'Mouse wheel' : name);
   svg.innerHTML = DRAWINGS[name];
   return svg;
 }
@@ -49,7 +52,7 @@ function drawing(name: string): SVGSVGElement {
 export function prompt(action: Action, device: Device): HTMLElement {
   const [key, pad] = ACTIONS[action];
   if (device === 'keys') {
-    const mouse = key.startsWith('Mouse');
+    const mouse = key.startsWith('Mouse') || key === 'Wheel';
     return h('kbd', null, mouse ? drawing(key.toLowerCase()) : KEY_NAMES[key] ?? key.replace(/^(Key|Digit)/, ''));
   }
   const name = NAMES[device][pad];

@@ -3,7 +3,7 @@ import { h } from './dom.ts';
 import { prompt, type Action, type Device } from './prompts.ts';
 
 const CONTROLS: [Action, string][] = [
-  ['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left hand'], ['right', 'Right hand'], ['jump', 'Jump, climb'], ['dash', 'Dash'],
+  ['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left hand'], ['right', 'Right hand'], ['next', 'What to borrow'], ['jump', 'Jump, climb'], ['dash', 'Dash'],
   ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['note', 'Leave a note'], ['reset', 'Start over'], ['freeze', 'Freeze time'], ['minds', 'Show minds'],
 ];
 

@@ -52,7 +52,7 @@ kbd .full { fill: currentColor; }
 .offer.stand p { display: flex; gap: 9px; align-items: center; margin: 0; }
 .offer.stand b { min-width: 84px; font-weight: 800; }
 .offer.stand kbd { color: var(--sun); }
-.word { position: fixed; left: 50%; bottom: 11%; transform: translateX(-50%); color: var(--paper); font: 400 21px/1.2 'Dela Gothic One', sans-serif; text-align: center; text-shadow: 0 2px 0 var(--night), 0 0 10px var(--night); transition: opacity 0.4s; }
+.word { position: fixed; width: max-content; max-width: 86vw; left: 50%; bottom: 11%; transform: translateX(-50%); color: var(--paper); font: 400 21px/1.2 'Dela Gothic One', sans-serif; text-align: center; text-shadow: 0 2px 0 var(--night), 0 0 10px var(--night); transition: opacity 0.4s; }
 .perf { position: fixed; right: 12px; top: 10px; font: 600 13px/1.35 ui-monospace, monospace; color: var(--paper); text-shadow: 0 1px 2px var(--night), 0 0 4px var(--night); white-space: pre; text-align: right; }
 
 .note { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); width: min(560px, 92vw); background: var(--sun); padding: 20px 22px; }

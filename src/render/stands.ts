@@ -1,12 +1,13 @@
 import { Color, Group, Mesh, Vector3, type PerspectiveCamera } from 'three';
 import { HALVES, KITS } from '../content/kits.ts';
+import { THINGS } from '../sim/powers.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial } from './body.ts';
 import { sculpt, type Lump } from './clay.ts';
 import { Hand, POSES } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
-import { handful, WIRE } from './powers.ts';
+import { handful, sign, WIRE } from './powers.ts';
 
 /** A pot of clay with a neck, for two hands to float over. */
 const POT: readonly Lump[] = [
@@ -103,7 +104,8 @@ export class Stands {
           const x = mid.x + (t - 0.5) * 0.3;
           for (const [y, long, thick] of [[0.0, 0.05, 0.022], [0.075, 0.022, 0.018]]) this.shards.add(new Vector3(x, mid.y + y + Math.abs(Math.sin(t * 12)) * 0.01, mid.z), UP, long * (1 - n * 0.1), thick * (1 - n * 0.16), PLAIN, (1.6 - n * 0.32) * Math.sin(t * Math.PI));
         }
-      } else for (const r of [0.1, 0.055, 0.02]) {
+      } else if (kit.id === 'borrow') sign(this.lines, THINGS[Math.floor(seconds / 1.3) % 4], mid, new Vector3(1, 0, 0).applyQuaternion(root.quaternion), UP, 0.085, seconds, 0.9);
+      else for (const r of [0.1, 0.055, 0.02]) {
         // An eye that looks around.
         const look = r < 0.09 ? Math.sin(seconds * 1.6) * 0.03 : 0;
         const across = new Vector3(1, 0, 0).applyQuaternion(root.quaternion);
@@ -122,5 +124,5 @@ export class Stands {
 const UP = new Vector3(0, 1, 0);
 const PLAIN = new Color(0xfff3c8);
 const SHOW = {
-  take: POSES.pull, throw: POSES.fling, tie: POSES.pinch, knot: POSES.wrist, place: POSES.plant, trade: POSES.flip, forget: POSES.wipe, echo: POSES.snap, enter: POSES.reach, twitch: POSES.claw,
+  borrow: POSES.pull, give: POSES.fling, take: POSES.pull, throw: POSES.fling, tie: POSES.pinch, knot: POSES.wrist, place: POSES.plant, trade: POSES.flip, forget: POSES.wipe, echo: POSES.snap, enter: POSES.reach, twitch: POSES.claw,
 } as const satisfies Record<keyof typeof HALVES, unknown>;

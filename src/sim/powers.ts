@@ -11,6 +11,8 @@
  *   echo   plays your last five seconds again, and people take that for you. Your hands are gone until it ends
  *   enter  goes behind somebody's eyes, while your body stands empty
  *   twitch makes somebody's hands do their one thing
+ *   borrow and give are one gesture for four things: a feeling, the memory of you, somebody's legs, or a whole self.
+ *          The left hand takes it out of a mind, holding it has its price, and the right hand puts it into another
  *
  * One rule holds for all of them: minds that are tied count as one.
  */
@@ -23,7 +25,10 @@ import { moveBody } from './solid.ts';
 import { mindAhead } from './spike.ts';
 import { eyesOf, tell, tellHand, type World } from './world.ts';
 
-export type HalfId = 'take' | 'throw' | 'tie' | 'knot' | 'place' | 'trade' | 'forget' | 'echo' | 'enter' | 'twitch';
+export type HalfId = 'take' | 'throw' | 'tie' | 'knot' | 'place' | 'trade' | 'forget' | 'echo' | 'enter' | 'twitch' | 'borrow' | 'give';
+/** What Borrow takes, in the order of the keys. */
+export const THINGS = ['feeling', 'memory', 'legs', 'self'] as const;
+export type Thing = (typeof THINGS)[number];
 export type Side = 'left' | 'right';
 
 export interface Wire {
@@ -72,6 +77,10 @@ export interface Powers {
   hushed: number;
   /** Where the eyes pointed a tick ago, for those who turn as you turn. */
   turned: number;
+  /** What Borrow reaches for. */
+  thing: Thing;
+  /** Somebody's last memory of you, out of their head and in your hand: whose, where you stood in it, and how long it lasts. */
+  memory: { who: number; x: number; y: number; z: number; left: number } | null;
   /** The last mind each hand reached, for the eyes to follow. */
   last: Record<Side, number>;
 }
@@ -91,6 +100,7 @@ export function newPowers(old?: Powers): Powers {
   return {
     left: old?.left ?? null, right: old?.right ?? null, rest: { left: 0, right: 0 }, rested: { left: 1, right: 1 }, want: { left: 0, right: 0 },
     carry: null, wires: [], loose: -1, draft: null, ride: null, trail: [], echo: null, blank: 0, hushed: 0, turned: 0, last: { left: -1, right: -1 },
+    thing: old?.thing ?? 'feeling', memory: null,
   };
 }
 
@@ -183,7 +193,7 @@ export function idle(w: World): boolean {
 }
 
 /** How far each half rings in a Listener's ears, in meters. */
-const LOUD: Record<HalfId, number> = { take: 14, throw: 18, tie: 9, knot: 10, place: 11, trade: 22, forget: 20, echo: 7, enter: 14, twitch: 14 };
+const LOUD: Record<HalfId, number> = { take: 14, throw: 18, tie: 9, knot: 10, place: 11, trade: 22, forget: 20, echo: 7, enter: 14, twitch: 14, borrow: 14, give: 14 };
 
 /** A cast is heard by those who listen for it, unless a crowd hums around whoever cast it. */
 export function ring(w: World, far: number): void {
@@ -218,7 +228,7 @@ export function hush(w: World, p: Person, who: number): boolean {
   } else {
     if (s.ride) leave(w, true);
     s.hushed = 270;
-    s.carry = s.draft = s.echo = null;
+    s.carry = s.draft = s.echo = s.memory = null;
     s.wires = [];
     s.loose = NOBODY;
   }
@@ -234,6 +244,20 @@ export function stepPowers(w: World, input: InputFrame): void {
   const s = w.powers;
   if (s.blank > 0) s.blank--;
   if (s.hushed > 0) s.hushed--;
+  if (s.left === 'borrow' || s.right === 'give') {
+    const at = THINGS.findIndex((_, i) => w.player.pressed & (BUTTON.one << i));
+    const by = w.player.pressed & BUTTON.next ? 1 : w.player.pressed & BUTTON.prev ? 3 : 0;
+    const thing = THINGS[at >= 0 ? at : (THINGS.indexOf(s.thing) + by) % 4];
+    if (thing !== s.thing || at >= 0) {
+      s.thing = thing;
+      tell(w, 'thing', 1, w.player.x, w.player.y, w.player.z, PLAYER);
+    }
+  }
+  if (s.memory) {
+    // With somebody else's memory in your head there is no room to read minds.
+    s.blank = Math.max(s.blank, 2);
+    if (--s.memory.left <= 0) s.memory = null;
+  }
   if (s.carry && (s.carry.much -= FADE) < 0.12) s.carry = null;
   for (const hand of ['left', 'right'] as const) {
     if (s.rest[hand] > 0) s.rest[hand]--;
@@ -418,7 +442,54 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
     tell(w, 'twitch', 1, p.x, headOf(p), p.z, p.id);
     for (const o of minds(w, p)) o.twitch = o.kind.gun ? 21 : 6;
   },
+  borrow(w, input, hand) {
+    const s = w.powers;
+    if (s.thing === 'feeling') return DO.take(w, input, hand);
+    if (s.thing === 'legs') return DO.knot(w, input, hand);
+    if (s.thing === 'self') return DO.enter(w, input, hand);
+    const p = aimed(w, input);
+    const old = p?.mind.where.get(PLAYER);
+    const { x, y, z } = old ?? w.player;
+    DO.forget(w, input, hand);
+    if (p && !p.shut) {
+      s.memory = { who: p.id, x, y, z, left: MEMORY };
+      s.blank = 2;
+    }
+  },
+  give(w, input, hand) {
+    const s = w.powers;
+    if (s.thing === 'feeling') return DO.throw(w, input, hand);
+    const p = aimed(w, input);
+    if (p && refuses(w, p, hand)) return;
+    if (p) s.last[hand] = p.id;
+    if (s.thing === 'memory') {
+      if (!s.memory) return nothing(w, input, hand);
+      tire(w, hand, 24);
+      // Into a mind: you're where the memory says. On the ground: you're there, for the one it came from.
+      const to = p ?? w.people[s.memory.who - 1];
+      const at = p ? s.memory : ground(w, input);
+      if (!to.down) for (const o of minds(w, to)) lie(w, o, at);
+      tell(w, 'lie', 1, at.x, at.y + 1.2, at.z, to.id);
+      s.memory = null;
+    } else if (s.thing === 'legs') {
+      const at = s.wires.findLastIndex((o) => o.a === PLAYER && o.b !== p?.id);
+      if (at < 0) return nothing(w, input, hand);
+      tire(w, hand, 20);
+      const [{ b }] = s.wires.splice(at, 1);
+      if (p) wire(w, b, p.id);
+      else tell(w, 'cut', 1, w.people[b - 1].x, headOf(w.people[b - 1]), w.people[b - 1].z, b);
+    } else {
+      if (!s.ride) return nothing(w, input, hand);
+      tire(w, hand, 30);
+      const host = w.people[s.ride.who - 1];
+      leave(w, false);
+      if (p) trade(w, host, p);
+    }
+  },
 };
+
+/** How long a memory stays in your hand. */
+const MEMORY = 900;
 
 function nothing(w: World, input: InputFrame, hand: Side): void {
   const far = mindAhead(w, input, 60, (p) => p.id !== w.powers.ride?.who);

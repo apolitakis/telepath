@@ -19,6 +19,8 @@ export const BUTTON = {
   /** The power in the left hand, and the one in the right. */
   left: 64, right: 128,
   listen: 256,
+  /** What Borrow takes: the next, the last, or one of the four by number. */
+  next: 512, prev: 1024, one: 2048, two: 4096, three: 8192, four: 16384,
 } as const;
 
 export const STILL: InputFrame = { moveX: 0, moveY: 0, yaw: 0, pitch: 0, buttons: 0 };

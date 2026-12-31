@@ -1,5 +1,5 @@
 import '../ui/theme.css';
-import { BLOCK, DOORS, HALVES, KINDS, KITS, OFFERED, POST, PRIZE, SITUATIONS, STANDS, START } from '../content/index.ts';
+import { THING, BLOCK, DOORS, HALVES, KINDS, KITS, OFFERED, POST, PRIZE, SITUATIONS, STANDS, START } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
@@ -34,6 +34,13 @@ function first(what: string, text: string, forSeconds = 2.4): void {
   if (told.has(what)) return;
   told.add(what);
   say(text, forSeconds);
+}
+/** What Borrow reaches for: in a line the first time, and then only by name. */
+function sayThing(): void {
+  const { name, line } = THING[world.powers.thing];
+  const key = `thing ${world.powers.thing}`;
+  if (told.has(key)) say(name, 0.8);
+  else first(key, line, 3.2);
 }
 /** Which situation is on. */
 let waits = Math.max(0, SITUATIONS.findIndex((s) => s.id === options.situation));
@@ -126,11 +133,12 @@ function tick(input: InputFrame): void {
     else if (e.what === 'fizzle' && e.how > 0) say('Too far', 0.7);
     else if (e.what === 'refuse') say(world.people[e.who - 1].kind.flies ? 'Nobody in there. Follow the thread' : world.people[e.who - 1].shut ? 'The helmet shuts you out' : 'Not twice', 1.4);
     else if (e.what === 'hush' && e.who === PLAYER) say('Hushed. Nothing leaves your head for a while', 2.6);
+    else if (e.what === 'thing') sayThing();
     else if (e.what === 'keys') first('keys', 'Their keys are yours');
     else if (e.what === 'cover') first('cover', 'The crowd covers it');
     else if (e.what === 'ring') first('ring', 'They heard that', 2);
     else if (e.what === 'knot') first('knot', 'They walk when you walk');
-    else if (e.what === 'forget') first('forget', 'You forget along with them');
+    else if (e.what === 'forget') first(world.powers.memory ? 'borrowed' : 'forget', world.powers.memory ? 'You can’t read minds while you hold it' : 'You forget along with them');
     else if (e.what === 'echo') first('echo', 'Your hands come back when it ends');
     else if (e.what === 'twitch') first('twitch', 'Your hand is on their arm');
     else if (e.what === 'draft') first(world.powers.draft?.half ?? '', world.powers.draft?.half === 'trade' ? 'Look at whom they trade with' : 'Hold, and drag yourself away');
@@ -415,7 +423,7 @@ function offers(): void {
   const key = (action: 'use' | 'left' | 'right'): HTMLElement => prompt(action, controls.device);
   if (stand) {
     const half = (hand: 'left' | 'right'): HTMLElement => h('p', null, key(hand), h('b', null, HALVES[stand[hand]].name), h('span', null, HALVES[stand[hand]].line));
-    offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), h('p.both', null, key('use'), h('b', null, 'Take both'))].filter((e) => e !== null));
+    offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), stand.left === 'borrow' ? h('p', null, prompt('next', controls.device), h('b', null, 'Change'), h('span', null, 'Feeling, memory, legs or self')) : null, h('p.both', null, key('use'), h('b', null, 'Take both'))].filter((e) => e !== null));
   } else if (post) offer.replaceChildren(key('use'), SITUATIONS[afterThis()].name);
   else if (prize) offer.replaceChildren(key('use'), 'Take it');
   else if (door) offer.replaceChildren(key('use'), shutTo(world, door) ? 'Locked' : door.wide ? 'Close' : 'Open');

@@ -191,6 +191,54 @@ describe('the wire moves people', () => {
   });
 });
 
+describe('borrow and give', () => {
+  const pick = (run: (n: number, i: Partial<InputFrame>) => void, thing: 'one' | 'two' | 'three' | 'four'): void => run(2, { buttons: BUTTON[thing] });
+  it('takes the memory of you out of one mind and puts it into another', () => {
+    const { w, cast, run } = scene([guard(-2, -4, 180), guard(4, -4, 0)], { x: 0, z: 3 }, 'borrow', 'give');
+    const [a, b] = w.people;
+    believe(a.mind, PLAYER, -6, 0, 2, 0.9, 0);
+    pick(run, 'two');
+    cast('left', a, 8);
+    expect(a.mind.where.has(PLAYER)).toBe(false);
+    expect(w.powers.memory).not.toBeNull();
+    expect(w.powers.blank).toBeGreaterThan(0);
+    cast('right', b, 8);
+    expect(w.powers.memory).toBeNull();
+    expect(b.mind.where.get(PLAYER)?.lie).toBe(true);
+    expect(b.mind.where.get(PLAYER)!.x).toBeLessThan(-3);
+  });
+  it('gives somebody’s legs to somebody else, and the two meet', () => {
+    const { w, cast, run } = scene([guard(-3, -4, 180), guard(3, -4, 180)], { x: 0, z: 3 }, 'borrow', 'give');
+    pick(run, 'three');
+    cast('left', w.people[0], 4);
+    expect(together(w, PLAYER)).toContain(1);
+    cast('right', w.people[1], 4);
+    expect(together(w, PLAYER)).toEqual([PLAYER]);
+    expect(together(w, 1)).toEqual([1, 2]);
+  });
+  it('gives the self you look out of another body', () => {
+    const { w, cast, run } = scene([guard(-3, -4, 180, { what: 'fear', much: 0.4 }), { kind: 'bystander', at: [3, 0, -4] }], { x: 0, z: 3 }, 'borrow', 'give');
+    const [a, b] = w.people;
+    const [ma, mb] = [a.mind, b.mind];
+    pick(run, 'four');
+    cast('left', a, 10);
+    expect(w.powers.ride?.who).toBe(1);
+    cast('right', b, 4);
+    expect(w.powers.ride).toBeNull();
+    expect([a.mind, b.mind]).toEqual([mb, ma]);
+  });
+  it('goes through the four in a circle', () => {
+    const { w, run } = scene([], { x: 0, z: 3 }, 'borrow', 'give');
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      run(1, { buttons: BUTTON.next });
+      run(1);
+      seen.push(w.powers.thing);
+    }
+    expect(seen).toEqual(['memory', 'legs', 'self', 'feeling']);
+  });
+});
+
 describe('mixes', () => {
   it('whoever is knotted follows your echo while you stand still', () => {
     const { w, cast, run } = scene([guard(0, -3, 180)], { x: 0, z: 3 }, 'echo', 'knot');
@@ -317,17 +365,17 @@ describe('stands', () => {
     const { w, run } = scene([], { x: STANDS[0].x, z: STANDS[0].z + 1.4 });
     run(2, { buttons: BUTTON.use });
     expect([w.powers.left, w.powers.right]).toEqual([KITS[0].left, KITS[0].right]);
-    Object.assign(w.player, { x: STANDS[3].x, z: STANDS[3].z + 1.4 });
+    Object.assign(w.player, { x: STANDS[4].x, z: STANDS[4].z + 1.4 });
     run(2);
     run(2, { buttons: BUTTON.left });
-    expect([w.powers.left, w.powers.right]).toEqual([KITS[3].left, KITS[0].right]);
+    expect([w.powers.left, w.powers.right]).toEqual([KITS[4].left, KITS[0].right]);
   });
 });
 
 describe('every situation', () => {
   // A bot that mashes everything, looking for numbers that break and states that can't be.
   it.each(SITUATIONS.filter((s) => s.people.length > 0).map((s) => s.id))('survives a mad player: %s', (id) => {
-    const halves: [HalfId, HalfId][] = [['take', 'throw'], ['tie', 'knot'], ['place', 'trade'], ['enter', 'twitch'], ['forget', 'echo'], ['enter', 'trade'], ['take', 'echo']];
+    const halves: [HalfId, HalfId][] = [['take', 'throw'], ['tie', 'knot'], ['place', 'trade'], ['enter', 'twitch'], ['forget', 'echo'], ['enter', 'trade'], ['take', 'echo'], ['borrow', 'give']];
     halves.forEach(([left, right], n) => {
       const rng = new Rng(`mad ${id} ${n}`, 'world');
       const w: World = createWorld(place, `mad ${n}`, SITUATIONS.find((s) => s.id === id)!, KINDS, spare);
@@ -341,7 +389,7 @@ describe('every situation', () => {
           const near = Math.hypot(p.x - x, p.z - z) < REACH;
           input = {
             ...STILL, yaw: near ? turnTo(p.x - x, p.z - z) : rng.range(-3, 3), pitch: rng.range(-0.3, 0.1), moveX: rng.range(-127, 127), moveY: rng.range(-60, 127), help: 0.07,
-            buttons: [BUTTON.left, BUTTON.right, BUTTON.spike, BUTTON.sprint, BUTTON.listen, BUTTON.use, BUTTON.jump, 0].filter(() => rng.range(0, 1) < 0.3).reduce((a, b) => a | b, 0),
+            buttons: [BUTTON.left, BUTTON.right, BUTTON.spike, BUTTON.sprint, BUTTON.listen, BUTTON.use, BUTTON.jump, BUTTON.next].filter(() => rng.range(0, 1) < 0.3).reduce((a, b) => a | b, 0),
           };
         }
         if (w.player.gone) Object.assign(w.player, { gone: false, health: 100 });

@@ -24,7 +24,9 @@ export interface Happening {
     // A Listener hears a cast, a crowd covers one, a Listener shuts you up. A drone rams.
     | 'ring' | 'cover' | 'hush' | 'ram'
     // A helmet comes off. A kit leaves its stand. The post is touched. The prize is taken, dropped, and brought home.
-    | 'helmet' | 'pick' | 'post' | 'prize' | 'drop' | 'win' | 'keys';
+    | 'helmet' | 'pick' | 'post' | 'prize' | 'drop' | 'win' | 'keys'
+    // Borrow reaches for something else.
+    | 'thing';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;

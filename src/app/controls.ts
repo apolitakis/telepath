@@ -6,21 +6,22 @@ import type { Settings } from './settings.ts';
 const MOVES: Record<string, readonly [right: number, ahead: number]> = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
-const PLAY = ['spike', 'left', 'right', 'listen', 'jump', 'dash', 'sprint', 'crouch', 'use'] as const;
+type Play = keyof typeof BUTTON;
 /** Things around the game, which the rules never hear about. */
 const TOOLS = ['reset', 'freeze', 'minds', 'note', 'pause'] as const;
 export type Tool = (typeof TOOLS)[number];
 
-const KEYS = new Map<string, Action[]>();
-const PADS = new Map<PadButton, Action[]>();
+const KEYS = new Map<string, (Action | Play)[]>();
+const PADS = new Map<PadButton, (Action | Play)[]>();
 for (const [action, [key, pad]] of Object.entries(ACTIONS) as [Action, readonly [string, PadButton]][]) {
   KEYS.set(key, [...(KEYS.get(key) ?? []), action]);
   PADS.set(pad, [...(PADS.get(pad) ?? []), action]);
 }
 // For hands that expect it elsewhere.
+KEYS.set('WheelUp', ['prev']).set('Digit1', ['one']).set('Digit2', ['two']).set('Digit3', ['three']).set('Digit4', ['four']);
 KEYS.set('Mouse1', ['right']).set('KeyX', ['dash']).set('Mouse3', ['dash']).set('Mouse4', ['listen']);
 // A tap runs until the stick lets go, as on most controllers.
-const isPlay = (a: Action): a is (typeof PLAY)[number] => (PLAY as readonly string[]).includes(a);
+const isPlay = (a: Action | Play): a is Play => a in BUTTON;
 
 /** A hand resting on the mouse isn't playing with it. */
 const MOUSE_WAKES = 4;
@@ -41,6 +42,8 @@ export class Controls {
   private readonly held = new Set<string>();
   /** Held at some time since the last tick, so that no quick tap is lost. */
   private tapped = 0;
+  /** When the wheel last moved. */
+  private turned = 0;
   private padRun = false;
   private spin = 0;
 
@@ -60,6 +63,13 @@ export class Controls {
       this.down(`Mouse${e.button}`);
     });
     target.addEventListener('mouseup', (e) => this.held.delete(`Mouse${e.button}`));
+    target.addEventListener('wheel', (e) => {
+      if (!this.active || Math.abs(e.deltaY) < 1) return;
+      e.preventDefault();
+      // One turn sends a burst, and a trackpad a flood.
+      if (e.timeStamp - this.turned > 160) this.act(KEYS.get(e.deltaY > 0 ? 'Wheel' : 'WheelUp'));
+      this.turned = e.timeStamp;
+    }, { passive: false });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
     target.addEventListener('blur', () => this.release());
     target.addEventListener('mousemove', (e) => {
@@ -77,7 +87,7 @@ export class Controls {
     this.act(KEYS.get(code));
   }
 
-  private act(actions: Action[] | undefined): void {
+  private act(actions: (Action | Play)[] | undefined): void {
     for (const action of actions ?? []) {
       if (isPlay(action)) this.tapped |= BUTTON[action];
       else this.onTool?.(action as Tool);

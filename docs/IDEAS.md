@@ -18,6 +18,18 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 | Listener | Deaf to steps, but every cast rings in their ears and they come for you. A crowd around you covers it, and calm in your hand does as well | A meter for how loud you are |
 | Chorus | Three bodies, one mind. What you do to one happens to all, and what one sees all shoot at | Three people with a long call for help |
 
+## Round 8: what is the one system behind all the kits?
+
+The powers that were liked best all do the same thing. Nothing is made and nothing is destroyed. Something is taken out of one head and ends up in another.
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| Two halves, freely mixed | What the stands offer now. You go in with two powers out of ten | The rival. Good for trying, but ten names to learn, and a mission has to guess which two you brought |
+| Borrow and give | One gesture for four things: a feeling, the memory of you, somebody's legs, a whole self. The left hand takes, holding it has its price, the right hand gives | **In, as the one to beat.** Two verbs, four nouns, and what comes out depends on who you take from and who gets it |
+| You have nothing of your own | The strange one: your Spike, your speed and your face are borrowed as well, and you start as an empty room | Dropped as a start, too slow before the first cast. Kept for the story: what does somebody become who only ever borrows? |
+
+What each thing does to you while you hold it: a feeling makes you feel it. A memory fills your head, so you can't read minds. Legs walk when you walk, so you can't sneak off alone. A self leaves your own body standing empty.
+
 ## Round 7: what comes out when kits are mixed?
 
 Nobody planned these. They fell out of the rules, and a script or a player found them.

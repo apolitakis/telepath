@@ -173,10 +173,10 @@ export const figureOf = (p: { kind: { id: string } }): Figure => FIGURES[p.kind.
 
 /** What scanned people wear on their heads. Places are from between the eyes, on the skin. */
 const EARS: Figure['gear'] = {
-  paints: [{ color: 0x17181b, shine: 0.3, stuff: 1 }, { color: 0x8d9094, shine: 0.8, stuff: 3 }, { color: 0x24262a, shine: 0.6, stuff: 3 }, { color: 0x121316, shine: 0.2, stuff: 1 }, { color: 0x7fe8ff, shine: 0.3, glow: 1 }, { color: 0x3fd8ff, shine: 0.2, glow: 5 }],
+  paints: [{ color: 0x17181b, shine: 0.3, stuff: 1 }, { color: 0xa9acb0, shine: 0.8, stuff: 3 }, { color: 0x62656b, shine: 0.6, stuff: 3 }, { color: 0x121316, shine: 0.2, stuff: 1 }, { color: 0x7fe8ff, shine: 0.3, glow: 1 }, { color: 0x3fd8ff, shine: 0.2, glow: 5 }],
   lumps: [
     { a: [0, 0.005, 0.088], r: 0.1, flat: [0.87, 0.24, 1.05], bone: B.head, paint: HELM, melt: 0.004 },
-    { a: [-0.035, 0.005, -0.016], b: [0.035, 0.005, -0.016], r: 0.0035, bone: B.head, paint: VISOR, melt: 0.001 },
+    { a: [-0.035, 0.005, -0.017], b: [0.035, 0.005, -0.017], r: 0.006, bone: B.head, paint: VISOR, melt: 0.001 },
     ...pair({ a: [0.09, 0.0, 0.1], b: [0.07, 0.1, 0.1], r: 0.009, bone: B.head, paint: HIDE, melt: 0.008 }, B.head),
     ...pair({ a: [0.07, 0.1, 0.1], b: [0, 0.137, 0.1], r: 0.009, bone: B.head, paint: HIDE, melt: 0.008 }, B.head),
     ...pair({ a: [0.09, -0.01, 0.1], r: 0.044, flat: [0.5, 1, 1], bone: B.head, paint: HIDE, melt: 0.006 }, B.head),
@@ -192,9 +192,9 @@ const MOON: Figure['gear'] = {
   lumps: [
     { a: [0, 0.02, 0.105], r: 0.124, flat: [0.88, 1.08, 1.0], bone: B.head, paint: COAT, melt: 0.03 },
     { a: [0, -0.09, 0.11], b: [0, -0.16, 0.1], r: 0.088, rb: 0.1, bone: B.head, paint: COAT, melt: 0.04 },
-    { a: [0, -0.025, 0.045], r: 0.108, flat: [0.8, 1.2, 0.66], bone: B.head, paint: HELM, melt: 0.004 },
-    { a: [-0.042, 0.004, -0.024], b: [0.042, 0.004, -0.024], r: 0.0075, bone: B.head, paint: VISOR, melt: 0.001 },
-    { a: [0, -0.045, -0.027], b: [0, -0.1, -0.015], r: 0.0028, bone: B.head, paint: MARK, melt: 0.001 },
+    { a: [0, -0.035, 0.04], r: 0.112, flat: [0.82, 1.2, 0.86], bone: B.head, paint: HELM, melt: 0.004 },
+    { a: [-0.036, 0.002, -0.05], b: [0.036, 0.002, -0.05], r: 0.011, bone: B.head, paint: VISOR, melt: 0.001 },
+    { a: [0, -0.045, -0.0565], b: [0, -0.1, -0.044], r: 0.0035, bone: B.head, paint: MARK, melt: 0.001 },
   ],
 };
 

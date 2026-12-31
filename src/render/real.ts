@@ -90,7 +90,11 @@ function modelOf(near: Object3D, far: Object3D): Model {
   const eyes = new Vector3(0, 1.62, -0.1);
   const pair = light.find((m) => m.userData.eyes);
   if (pair) {
-    const box = new Box3().setFromBufferAttribute(pair.geometry.getAttribute('position') as BufferAttribute).applyMatrix4(pair.bindMatrix);
+    // Places in the file only mean something through the bones that carry them.
+    const { bones: own, boneInverses } = pair.skeleton;
+    const i = own.findIndex((o) => o.name === 'head');
+    const head = lay.get('head')!;
+    const box = new Box3().setFromBufferAttribute(pair.geometry.getAttribute('position') as BufferAttribute).applyMatrix4(new Matrix4().makeTranslation(head.x, head.y, head.z).multiply(boneInverses[i]));
     eyes.set(0, ((box.min.y + box.max.y) / 2) * scale, -box.max.z * scale);
   }
   return { near: meshes(near), far: light, bones, lay, scale, joints, eyes };

@@ -64,6 +64,6 @@ export const FACE = /* glsl */ `out vec4 o; uniform float seconds, shape;
       c = mix(vec3(0.10, 0.02, 0.24), vec3(0.42, 0.10, 0.62), u.y) * (0.5 + 0.5 * smoothstep(0.8, 1.0, rise));
     }
     // Lines of the city's script run along the foot.
-    if (u.y < 0.12) { float x = u.x * 26.0 + t * 1.4; float m = step(0.35, n(vec2(x * 4.0, u.y * 70.0))) * step(0.18, fract(x)) * step(0.02, u.y) * step(u.y, 0.10); c = mix(vec3(0.02, 0.01, 0.05), vec3(1.0, 0.85, 0.95), m); }
+    if (u.y < 0.12) { float x = u.x * 26.0 + t * 1.4; float m = step(0.35, n(vec2(x * 4.0, u.y * 70.0))) * step(0.18, fract(x)) * step(0.02, u.y) * step(u.y, 0.10); c = mix(vec3(0.02, 0.01, 0.05), vec3(0.62, 0.42, 0.6), m); }
     o = vec4(c * c * 1.6, 1.0);
   }`;

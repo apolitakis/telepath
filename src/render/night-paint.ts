@@ -252,8 +252,7 @@ export function nightDress(vertexShader: string, art: { value: Texture | null })
           float wide = much * (0.55 + 0.45 * sin(id * 1.7 + time * 0.9 + side));
           vec3 hue = k < 0.3 ? vec3(0.15, 0.75, 1.0) : k < 0.5 ? vec3(1.0, 0.18, 0.12) : k < 0.68 ? vec3(0.42, 0.25, 1.0) : k < 0.85 ? vec3(1.0, 0.62, 0.12) : vec3(1.0, 0.9, 0.8);
           float bar = step(abs(at.x - 0.5), 0.46 * wide) * step(0.22, fract(row));
-          vec3 pic = hue * bar * (0.35 + 0.65 * much) + hue * 0.03;
-          pic += vec3(0.9) * step(abs(abs(at.x - 0.5) - 0.475), 0.006);
+          vec3 pic = hue * bar * (0.1 + 0.3 * much * much) + hue * 0.004;
           vec2 cell = fract(dots) - 0.5;
           vec3 lamp = smoothstep(0.42, 0.2, length(cell)) * vec3(2.6);
           glow = pic * mix(vec3(1.0), lamp, sharp) * 1.7;

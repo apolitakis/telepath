@@ -107,18 +107,18 @@ const office: Box[] = [
   ...wall('z', -1, OZ0 + 0.3, -16.12, 0, 3.9, 'plaster', [[-24.6, -23.4, 0, 2.2]], 0.12),
   ...wall('z', 6, OZ0 + 0.3, -16.12, 0, 3.9, 'plaster', [], 0.12),
   // Guard post in the lobby.
-  box(-1.6, 0, -13.4, -0.8, 1.1, -10.4, 'counter'),
-  box(-0.8, 0, -11.2, 0.6, 1.1, -10.4, 'counter'),
-  box(6.4, 0, -14.6, 8.8, 0.45, -13.6, 'wood'),
-  box(9.6, 0, -14.6, 12, 0.45, -13.6, 'wood'),
+  box(-1.6, 0, -13.4, -0.8, 1.1, -10.4, 'counter', { own: true }),
+  box(-0.8, 0, -11.2, 0.6, 1.1, -10.4, 'counter', { own: true }),
+  box(6.4, 0, -14.6, 8.8, 0.45, -13.6, 'wood', { own: true }),
+  box(9.6, 0, -14.6, 12, 0.45, -13.6, 'wood', { own: true }),
   box(12.6, 0, -11, 13.5, 0.6, -9, 'planter'),
   box(12.5, 0.6, -11.1, 13.6, 2.1, -8.9, 'leaf', { soft: true }),
   ...[[-5.4, -14.4], [5, -14.6]].map(([x, z]) => box(x - 0.3, 0, z - 0.3, x + 0.3, 3.9, z + 0.3, 'trim')),
   // Break room.
-  box(-6.8, 0, -20.6, -5, 0.74, -19.4, 'wood'),
-  box(-7.6, 0, -24, -7, 0.92, -17, 'counter'),
+  box(-6.8, 0, -20.6, -5, 0.74, -19.4, 'wood', { own: true }),
+  box(-7.6, 0, -24, -7, 0.92, -17, 'counter', { own: true }),
   // Archive: shelves, and a duct that climbs to the floor above.
-  ...[-23.2, -20.8].map((z) => box(8, 0, z - 0.25, 12, 2.2, z + 0.25, 'metal')),
+  ...[-23.2, -20.8].map((z) => box(8, 0, z - 0.25, 12, 2.2, z + 0.25, 'metal', { own: true })),
   box(11.6, 0, -19, 12.8, 1.4, -17.6, 'crate'), box(12.8, 0, -19, 13.6, 2.5, -17.5, 'metal'),
   // Stairs up, in two flights.
   ...stairs(-0.7, -23.6, 1.2, -18, 0, 2.2, '-z', 'wood'),
@@ -141,11 +141,11 @@ const office: Box[] = [
   // The locked room, with the door inside and a balcony door outside. The duct comes up beside it.
   ...wall('z', 6.6, -16.4, OZ1 - 0.3, UP, 8.1, 'plaster', [[-13.4, -12.2, 0, 2.2]], 0.12),
   ...wall('x', -16.5, 6.48, OX1 - 0.3, UP, 8.1, 'plaster', [[12.2, 13.2, 0, 1.05]], 0.12),
-  box(9.6, UP, -13.2, 10.8, UP + 0.95, -12, 'prize'),
-  box(7.2, UP, -8.9, 9.2, UP + 1.9, -8.4, 'metal'),
-  box(12.9, UP, -15.6, 13.6, UP + 1.6, -13, 'metal'),
+  box(9.6, UP, -13.2, 10.8, UP + 0.95, -12, 'prize', { own: true }),
+  box(7.2, UP, -8.9, 9.2, UP + 1.9, -8.4, 'metal', { own: true }),
+  box(12.9, UP, -15.6, 13.6, UP + 1.6, -13, 'metal', { own: true }),
   // Desks upstairs.
-  ...[[-6, -13], [-6, -22], [-2.6, -11.4], [1.6, -13.4]].map(([x, z]) => box(x - 0.8, UP, z - 0.45, x + 0.8, UP + 0.76, z + 0.45, 'wood')),
+  ...[[-6, -13], [-6, -22], [-2.6, -11.4], [1.6, -13.4]].map(([x, z]) => box(x - 0.8, UP, z - 0.45, x + 0.8, UP + 0.76, z + 0.45, 'wood', { own: true })),
   box(3.4, UP, -9.6, 5.6, UP + 1.2, -9.1, 'planter'),
   // Roof, with a skylight over the locked room.
   box(OX0, 8.1, OZ0, 8.8, OFFICE_ROOF, OZ1, 'roof'),
@@ -235,6 +235,11 @@ const alleys: Box[] = [
   box(-1, 0, -29.8, 2.4, 1.4, -28.6, 'metal'),
 ];
 
+/** Iron posts that keep cars off the pavement. */
+export const BOLLARDS = [[0.9, -5], [5.1, -5], [12.4, -5], [-7, -5]] as const;
+/** Things in the way that only some looks draw, from files. */
+const street: Box[] = BOLLARDS.map(([x, z]) => box(x - 0.1, 0, z - 0.1, x + 0.1, 0.95, z + 0.1, 'metal', { hidden: true }));
+
 /** Dishes and old machines on top of the roofs' boxes. Each look draws its own, or nothing. */
 const tops: Box[] = [
   ...[[-24.7, 5.7, -3.8, 0.1], [-20.2, 7.4, -21.5, 0.12], [24.5, 8.6, -22, 0.13], [-18.9, 5.3, 4.7, 0.06]].map(([x, y, z, r]) => box(x - r, y, z - r, x + r, y + 2.4, z + r, 'metal', { hidden: true })),
@@ -254,7 +259,7 @@ const lamps: Box[] = [
 
 export const BLOCK: readonly Box[] = [
   ...lamps,
-  ...ground, ...edges, ...noodle, ...terrace, ...shutters, ...office, ...workshop, ...garden, ...plaza, ...alleys, ...tops,
+  ...ground, ...edges, ...noodle, ...terrace, ...shutters, ...office, ...workshop, ...garden, ...plaza, ...alleys, ...tops, ...street,
 ];
 
 const D = 0.05;

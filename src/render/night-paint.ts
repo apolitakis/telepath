@@ -66,7 +66,7 @@ const uniforms = { ...shared, ...surfaces, ...wet };
 /** The block at night. Its corners come from render/block.ts, its surfaces from photographs. */
 export function nightBlock(vertexShader: string, lamps: { value: number }): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...uniforms, lamps }, vertexShader,
+    uniforms: { ...uniforms, lamps }, defines: { OWN: 1 }, vertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D lightMap;
       uniform float lamps;

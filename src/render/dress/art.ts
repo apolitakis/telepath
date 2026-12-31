@@ -25,6 +25,8 @@ const PARTS = {
   board: [0, 1400, 1024, 320],
   fascia0: [1030, 1400, 1010, 150], fascia1: [1030, 1556, 1010, 150], fascia2: [1030, 1712, 1010, 150], fascia3: [1030, 1868, 1010, 150],
   claim: [0, 1730, 1024, 160],
+  // What the company has on its screens.
+  desk0: [0, 1896, 250, 150], desk1: [256, 1896, 250, 150], desk2: [512, 1896, 250, 150], desk3: [768, 1896, 250, 150],
 } as const;
 export type Part = keyof typeof PARTS;
 

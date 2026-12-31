@@ -3,6 +3,7 @@
  * The baker, the shapes and the shaders all read this, so what is seen is what lights the walls.
  */
 import type { Skin } from './shape.ts';
+import { BOLLARDS } from './block.ts';
 
 /** Photographed surfaces: the file, how many meters one picture covers, and its average in linear light (tools/surfaces.py prints it). */
 export const SURFACES = [
@@ -65,7 +66,7 @@ export const INDOORS: Record<string, { wall: Wear; floor: Wear; ceiling: Wear; l
   break: { wall: { of: 'worn_plaster_wall', bright: 0.9, color: 0.6 }, floor: { of: 'granite_tile_03', bright: 0.9, color: 0.4, rough: 0.6 }, ceiling: { of: 'concrete_layers_02', bright: 0.6, color: 0.3 }, lamp: 0xe2ffd2, power: 0.6 },
   stairs: { wall: { of: 'dirty_concrete', bright: 0.6, color: 0.3 }, floor: { of: 'metal_plate_02', bright: 1.2, color: 0.2, rough: 0.7, metal: 0.6 }, ceiling: { of: 'concrete_layers_02', bright: 0.4, color: 0.3 }, lamp: 0xffd9a8, power: 0.5 },
   archive: { wall: { of: 'concrete_wall_006', bright: 1.3, color: 0.4 }, floor: { of: 'hangar_concrete_floor', bright: 1.8, color: 0.3, rough: 0.6 }, ceiling: { of: 'concrete_layers_02', bright: 0.4, color: 0.3 }, lamp: 0xfff2cc, power: 0.45 },
-  vault: { wall: { of: 'metal_plate_02', bright: 1.3, color: 0.1, rough: 0.5, metal: 0.75 }, floor: { of: 'metal_plate_02', bright: 0.9, color: 0.1, rough: 0.4, metal: 0.6 }, ceiling: { of: 'metal_plate_02', bright: 0.7, color: 0.1 }, lamp: 0xff6f52, power: 1.6 },
+  vault: { wall: { of: 'metal_plate_02', bright: 1.3, color: 0.1, rough: 0.5, metal: 0.75 }, floor: { of: 'metal_plate_02', bright: 0.9, color: 0.1, rough: 0.4, metal: 0.6 }, ceiling: { of: 'metal_plate_02', bright: 0.7, color: 0.1 }, lamp: 0xffb48c, power: 0.8 },
   upstairs: { wall: { of: 'concrete_layers_02', bright: 0.8, color: 0.2, tint: COOL }, floor: { of: 'dirty_carpet', bright: 2.4, color: 0.3 }, ceiling: { of: 'concrete_layers_02', bright: 0.7, color: 0.2 }, lamp: 0xbfd6ff, power: 0.7 },
 };
 
@@ -142,6 +143,15 @@ export const PROPS: readonly Prop[] = [
   // Each stands around a box of the block that nobody walks through.
   { file: 'vending', at: [18, 0, 8.6], turn: -90 }, { file: 'vending', at: [18, 0, 9.66], turn: -90 }, { file: 'vending', at: [-14, 0, 12.6], turn: 90 },
   { file: 'gas', at: [-14, 0, -17], turn: 90 }, { file: 'gas', at: [18, 0, -19.4], turn: -90 },
+  // Out of the kitchen, over the gas.
+  { file: 'hood', at: [-14, 2.9, -18.2], turn: 90 }, { file: 'hood', at: [-21, 3.1, 10], turn: 0 }, { file: 'hood', at: [18, 3, -20.6], turn: -90 },
+  // What nobody has come to fetch.
+  { file: 'bags', at: [-13.45, 0, -20.4], turn: 90 }, { file: 'bags', at: [17.45, 0, -10.1], turn: -90 }, { file: 'bags', at: [13.2, 0, -29.4], turn: 0 }, { file: 'bags', at: [-8.55, 0, -13.8], turn: -90 },
+  // Meters, for everybody who has a room behind this wall.
+  ...[0, 1, 2, 3, 4, 5].map((i): Prop => ({ file: 'meter', at: [-8, 1.35 + (i % 2) * 0.42, -9.5 - (i >> 1) * 0.3], turn: -90 })),
+  ...[0, 1, 2, 3].map((i): Prop => ({ file: 'meter', at: [18, 1.35 + (i % 2) * 0.42, -4 - (i >> 1) * 0.3], turn: -90 })),
+  { file: 'transformer', at: [18, 4.1, -14.6], turn: -90 },
+  ...BOLLARDS.map(([x, z], i): Prop => ({ file: 'bollard', at: [x, 0, z], turn: i * 90 })),
   // Plants somebody still waters, in what used to be hedges.
   ...([[-12.7, 11.5, -9.9, 12.9, 0.85], [12.9, 13.3, 15.9, 14.7, 0.85], [-4.7, -4.5, -1.9, -3.3, 0.95], [6.5, -4.5, 9.3, -3.3, 0.95], [19.6, 11.8, 22.4, 13.2, 0.55], [19.6, 13.4, 22.4, 14.8, 0.55], [26.6, 17.6, 29.2, 19.2, 0.55], [26.6, 19.4, 29.2, 21, 0.55]] as const).flatMap(([x0, z0, x1, z1, y], b) => [0, 1, 2, 3, 4].map((i): Prop => {
     const k = (n: number): number => { const v = Math.abs(Math.sin((b * 7 + i * 3 + n) * 12.9898) * 43758.5453); return v - Math.floor(v); };

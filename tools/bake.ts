@@ -32,7 +32,7 @@ function setup(lookId: string) {
   const look = LOOKS.find((l) => l.id === lookId)!;
   const { faces, height } = facesOf(BLOCK);
   // Leaves count here, so that trees give shade.
-  const boxes = [...BLOCK, ...leavesOf(lookId)].filter((b) => !b.hidden && !b.clear).map((b) => ({ ...b, soft: false }));
+  const boxes = [...BLOCK, ...leavesOf(lookId)].filter((b) => !b.hidden && !b.clear && !(b.own && lookId === 'night')).map((b) => ({ ...b, soft: false }));
   const space = new Space(boxes, []);
   const at = new Map<string, Face>();
   for (const f of faces) at.set(`${BLOCK[f.box].x0},${BLOCK[f.box].y0},${BLOCK[f.box].z0},${BLOCK[f.box].x1},${BLOCK[f.box].y1},${BLOCK[f.box].z1},${f.axis},${f.sign}`, f);

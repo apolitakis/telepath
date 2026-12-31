@@ -317,6 +317,12 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
           c += color * vec3(0.8, 1.1, 0.4) * air(vPlace, -n) * 0.6;
         #endif
         // A cracked, folded thing mirrors less of the street than a pane does.
+        #ifdef FLESH
+          // A face has to be read, also in the dark: as much light as there is around it, from over your shoulder, so nose and brow keep a shade side.
+          vec3 over = normalize(look + vec3(look.z, 0.0, -look.x) * 0.9 + vec3(0.0, 0.8, 0.0));
+          vec3 there = bounced + strong * 0.25;
+          c += color * open * (mix(vec3(dot(there, vec3(0.33))), there, 0.5) * 0.7 + 0.035) * pow(max(vec3(0.0), (vec3(dot(nr, over), dot(ng, over), dot(n, over)) + give) / (1.0 + give)), vec3(1.5));
+        #endif
         c += f1 * reflected(vPlace, way, rough, bounced) * mix(0.35, 1.0, open) * (vSoft < 0.2 ? 0.4 : 1.0);
         c += f * strong * min(glint(n, look, lamp.xyz, max(rough, 0.22)) * 3.1416, 9.0) * open;
         c += f1 * thoughts(vPlace, way) * (1.0 - rough) * 3.0;

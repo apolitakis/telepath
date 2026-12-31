@@ -15,6 +15,8 @@ export interface Box {
   clear?: boolean;
   /** It is in the way and never drawn. */
   hidden?: boolean;
+  /** Furniture. The night city draws its own in this place. */
+  own?: boolean;
 }
 
 /** A door swings around one of its posts. It blocks bodies, eyes and wires while it is shut. */

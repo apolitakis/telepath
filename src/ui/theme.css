@@ -78,6 +78,7 @@ kbd .full { fill: currentColor; }
 .lesson .dots .now { background: var(--sign); }
 .lesson .do { margin-top: 11px; font: 400 22px/1.35 'Dela Gothic One', sans-serif; }
 .lesson .do kbd { font-size: 17px; vertical-align: 0.1em; margin: 0 3px; border-color: var(--sign); color: var(--sign); }
+.lesson.away { visibility: hidden; }
 .lesson .why { margin-top: 6px; }
 .lesson .why kbd { margin: 0 3px; }
 .lesson.done .do { opacity: 0.5; }

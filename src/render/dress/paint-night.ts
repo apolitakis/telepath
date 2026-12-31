@@ -151,4 +151,50 @@ export function night(pen: Pen): void {
     pen.fillStyle = '#fff';
     word(pen, 'WE REMEMBER IT FOR YOU', w * 0.04, h * 0.1, w * 0.92, h * 0.7);
   });
+  for (const k of [0, 1, 2, 3]) part(pen, `desk${k}` as Part, (w, h) => screen(pen, rng, w, h, k));
+}
+
+/** A screen at the company: somebody's day as a list, a wave, a grid of faces or a map of what goes with what. */
+function screen(pen: Pen, rng: Rng, w: number, h: number, kind: number): void {
+  pen.fillStyle = '#04070c';
+  pen.fillRect(0, 0, w, h);
+  pen.fillStyle = '#3d5a78';
+  pen.fillRect(0, 0, w, 9);
+  const inks = ['#6fb7ff', '#ff9a3c', '#b6c6d8', '#ff5548', '#8f7bff'];
+  if (kind === 0) for (let y = 17; y < h - 8; y += 9) {
+    pen.fillStyle = inks[rng.next() < 0.75 ? 2 : rng.int(5)];
+    pen.fillRect(8, y, rng.range(20, 60), 3);
+    pen.fillRect(80, y, rng.range(30, 150), 3);
+  } else if (kind === 1) for (let k = 0; k < 4; k++) {
+    pen.strokeStyle = inks[k];
+    pen.lineWidth = 1.6;
+    pen.beginPath();
+    for (let x = 6; x < w - 6; x += 2) pen.lineTo(x, 32 + k * 30 + Math.sin(x * (0.05 + k * 0.03)) * 9 * Math.sin(x * 0.021 + k) + rng.range(-2, 2));
+    pen.stroke();
+  } else if (kind === 2) for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) {
+    const [x, y] = [8 + i * 34, 16 + j * 44];
+    pen.fillStyle = rng.next() < 0.2 ? '#5a2f16' : '#16283a';
+    pen.fillRect(x, y, 29, 38);
+    pen.fillStyle = rng.next() < 0.2 ? '#ff9a3c' : '#7fa2c4';
+    pen.beginPath();
+    pen.arc(x + 14.5, y + 15, 7, 0, 7);
+    pen.arc(x + 14.5, y + 38, 12, Math.PI, 0);
+    pen.fill();
+  } else {
+    const dots = Array.from({ length: 26 }, () => [rng.range(14, w - 14), rng.range(20, h - 12)]);
+    pen.strokeStyle = '#35506c';
+    pen.lineWidth = 1;
+    for (const [i, [x, y]] of dots.entries()) for (const [a, b] of dots.slice(i + 1)) if (Math.hypot(a - x, b - y) < 48) {
+      pen.beginPath();
+      pen.moveTo(x, y);
+      pen.lineTo(a, b);
+      pen.stroke();
+    }
+    for (const [i, [x, y]] of dots.entries()) {
+      pen.fillStyle = inks[i % 5];
+      pen.beginPath();
+      pen.arc(x, y, i % 6 === 0 ? 5 : 2.4, 0, 7);
+      pen.fill();
+    }
+  }
 }

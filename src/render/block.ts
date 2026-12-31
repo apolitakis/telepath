@@ -51,7 +51,7 @@ export function blockMesh(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMat
       sheet[o * 2] = (f.lx + 0.5 + (u === f.u0 ? 0 : f.lw - 1)) / LIGHT_WIDTH;
       sheet[o * 2 + 1] = (f.ly + 0.5 + (v === f.v0 ? 0 : f.lh - 1)) / height;
       [u - f.u0, f.u1 - u, v - f.v0, f.v1 - v].forEach((d, e) => (edges[o * 4 + e] = f.open[e] ? d : 9));
-      skin[o] = SKINS.indexOf(f.skin) + (f.v1 - f.v0 > f.u1 - f.u0 ? 64 : 0);
+      skin[o] = SKINS.indexOf(f.skin) + (f.v1 - f.v0 > f.u1 - f.u0 ? 64 : 0) + (b.own ? 128 : 0);
       foot[o * 2] = position[o * 3 + 1] - b.y0;
       foot[o * 2 + 1] = b.y1 - position[o * 3 + 1];
     });
@@ -100,8 +100,12 @@ const VERTEX = /* glsl */ `
     vFoot = foot;
     vEdges = edges;
     vSkin = int(skin + 0.5) & 63;
-    vTall = int(skin + 0.5) >> 6;
+    vTall = (int(skin + 0.5) >> 6) & 1;
     gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+    // A place where the look stands its own furniture.
+    #ifdef OWN
+      if (skin > 127.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    #endif
   }`;
 
 const FRAGMENT = /* glsl */ `

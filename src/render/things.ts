@@ -8,7 +8,9 @@ type Part = { shape: BufferGeometry; material: ShaderMaterial };
 interface Batch { near: InstancedMesh[]; far: InstancedMesh[]; spots: { at: Vector3; turn: Matrix4 }[] }
 
 /** What has a light file beside it, for the ones far away. */
-const LIGHT = new Set(['bollard', 'cables', 'cooler', 'downpipe', 'gas', 'gun', 'lightbox', 'railing', 'transformer', 'vending']);
+const LIGHT = new Set(['bags', 'bollard', 'cables', 'cooler', 'crate', 'dish', 'downpipe', 'gas', 'gun', 'hood', 'lightbox', 'meter', 'railing', 'scooter', 'stool', 'tank', 'transformer', 'vending']);
+/** What the city's walls and stalls ask for, besides the list in content/night.ts. */
+const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank'];
 /** From here on nobody can tell. */
 const NEAR = 8;
 const parts = new Map<string, Part[]>();
@@ -19,9 +21,15 @@ export function loadThings(): Promise<void> {
   return (coming ??= (async () => {
     const loader = modelLoader();
     const from = new URL('props/', document.baseURI).href;
-    const files = [...new Set([...PROPS.map((p) => p.file), 'cooler', 'downpipe', 'cables', 'lightbox', 'gun'])];
-    await Promise.all(files.flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f])).map(async (file) => void parts.set(file, partsOf((await loader.loadAsync(`${from}${file}.glb`)).scene))));
-  })().catch((e: unknown) => console.warn('Some models are missing, so simpler ones stand in.', e)));
+    const files = [...new Set([...PROPS.map((p) => p.file), ...WALLS])];
+    await Promise.all(files.flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f])).map(async (file) => {
+      try {
+        parts.set(file, partsOf((await loader.loadAsync(`${from}${file}.glb`)).scene));
+      } catch (e) {
+        console.warn(`The ${file} is missing.`, e);
+      }
+    }));
+  })());
 }
 
 export const thing = (file: string): readonly Part[] => parts.get(file) ?? [];

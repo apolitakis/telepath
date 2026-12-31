@@ -6,6 +6,7 @@ import { SHINES, type Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { each, FRONTS, onFront, stalls, type Front } from './common.ts';
 import { tubesOf } from './letters.ts';
+import { rooms } from './night-rooms.ts';
 import { blend, hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
@@ -29,6 +30,7 @@ export function night(s: Shape): void {
   alleys(s);
   overhead(s);
   roofs(s);
+  rooms(s);
 }
 
 /** Moves to a sign: x along it, y up, z out of its face. Lamps that look down keep x and z. */
@@ -277,25 +279,8 @@ function market(s: Shape): void {
       const x = r.range(-w + 0.3, w - 0.3);
       const z = (k % 2 ? 1 : -1) * (d * 0.55 + 0.24);
       if (r.next() < 0.5) s.put([x, 0, z], [0, r.range(0, 90), 0], 1, () => s.lathe([[0.13, 0], [0.17, 0.02], [0.2, 0.3], [0.215, 0.31], [0.2, 0.29], [0.165, 0.05], [0, 0.05]], PLASTIC([0x31566e, 0x70261c, 0x6c6f6c][r.int(3)]), { round: 16 }));
-      else crate(s, [x, 0, z], r.range(-20, 20), [0x39566a, 0x6e6a5e, 0x7a3a22][r.int(3)]);
+      else s.put([x, 0, z], [0, r.range(-20, 20), 0], 1, () => s.thing(r.next() < 0.7 ? 'crate' : 'stool'));
     }
-  });
-}
-
-/** A plastic crate with ribs, 48 by 32 by 27. */
-function crate(s: Shape, at: V3, turn: number, color: number): void {
-  const p = PLASTIC(color);
-  s.put(at, [0, turn, 0], 1, () => {
-    s.box(-0.24, 0, -0.16, 0.24, 0.03, 0.16, p, 0.008);
-    for (const y of [0.05, 0.12, 0.19]) {
-      s.box(-0.24, y, -0.16, 0.24, y + 0.045, -0.145, p, 0.004);
-      s.box(-0.24, y, 0.145, 0.24, y + 0.045, 0.16, p, 0.004);
-      s.box(-0.24, y, -0.145, -0.225, y + 0.045, 0.145, p, 0.004);
-      s.box(0.225, y, -0.145, 0.24, y + 0.045, 0.145, p, 0.004);
-    }
-    s.box(-0.25, 0.245, -0.17, 0.25, 0.27, -0.15, p, 0.006);
-    s.box(-0.25, 0.245, 0.15, 0.25, 0.27, 0.17, p, 0.006);
-    for (const [x, z] of [[-0.235, -0.155], [0.215, -0.155], [-0.235, 0.135], [0.215, 0.135]]) s.box(x, 0, z, x + 0.02, 0.26, z + 0.02, p, 0.004);
   });
 }
 
@@ -389,8 +374,8 @@ function office(s: Shape): void {
   for (const z of [-7.45, -6.95, -6.45]) s.box(1.55, 2.735, z - 0.03, 4.45, 2.752, z + 0.03, { mat: 'neon', color: 0xc9dcff }, 0.004);
   for (const y of [3.95, 8.3]) s.box(-8, y, -8, 8.5, y + 0.14, -7.8, { mat: 'steel', color: 0x3a3c40 }, 0.02);
   // A dull sheet with the company's claim in thin light.
-  s.box(-3.3, 3.2, -7.98, 1, 3.8, -7.9, fin, 0.01);
-  s.grid(1, 1, (u, v) => [lerp(-3.2, 0.95, u), lerp(3.25, 3.75, v), -7.89], ART.at('claim', { mat: 'lightbox', color: 0xa8c4ff }), () => [0, 0, -99]);
+  s.box(-3.3, 3.2, -7.98, 1, 3.8, -7.66, fin, 0.01);
+  s.grid(1, 1, (u, v) => [lerp(-3.2, 0.95, u), lerp(3.25, 3.75, v), -7.65], ART.at('claim', { mat: 'lightbox', color: 0xa8c4ff }), () => [0, 0, -99]);
   // Pipes and coolers on its blind sides.
   s.put([-8, 0, -12], [0, -90, 0], 1, () => side(s, 8, 8.1, 0));
   s.put([14, 0, -12], [0, 90, 0], 1, () => side(s, 7, 8.1, 1));
@@ -466,18 +451,8 @@ function canal(s: Shape): void {
 
 function alleys(s: Shape): void {
   const r = s.rng;
-  // Bags, crates and a wheelie bin where nobody walks.
-  const bag = (x: number, z: number, k: number): void => {
-    const lumps = r.range(0, 9);
-    s.grid(12, 8, (u, v) => {
-      const [a, b] = [u * TAU, v * Math.PI];
-      const q = k * (1 + 0.12 * Math.sin(a * 5 + lumps) * Math.sin(b * 4 + lumps) + 0.05 * Math.sin(a * 11));
-      const y = Math.cos(b) * q * 0.85;
-      return [x + Math.cos(a) * Math.sin(b) * q, Math.max(0.01, k * 0.62 + y + (v < 0.12 ? 0.16 * k : 0)), z + Math.sin(a) * Math.sin(b) * q];
-    }, { mat: 'lacquer', color: 0x0e0f10 }, () => [x, k * 0.6, z]);
-  };
-  for (const [x, z, k] of [[-13.4, -20.6, 0.34], [-13.2, -20, 0.28], [-8.7, -14.1, 0.33], [-8.6, -13.5, 0.25], [17.5, -10.4, 0.34], [17.4, -9.8, 0.27], [13.05, -29.3, 0.3], [13.4, -28.9, 0.34]]) bag(x, z, k);
-  for (const [x, z, t] of [[-13.6, -18.4, 8], [-13.6, -17.9, 3], [17.6, -5.2, 90], [-14.6, 7.4, 85]]) crate(s, [x, 0, z], t, [0x39566a, 0x6e6a5e][r.int(2)]);
+  // Crates in stacks where nobody walks.
+  for (const [x, z, t, n] of [[-13.7, -18.75, 88, 3], [-13.7, -19.25, 93, 2], [17.6, -5.2, 90, 3], [-14.6, 7.4, 85, 2], [17.7, -8.6, 86, 4]]) for (let k = 0; k < n; k++) s.put([x, k * 0.3, z], [0, t + r.range(-5, 5), 0], 1, () => s.thing('crate'));
   // Pipes that cross the alleys overhead.
   for (const [z, y] of [[-12.4, 4.9], [-21.4, 6.2]]) s.tube([[-14, y, z], [-8, y, z]], 0.08, RUST, 8);
   s.tube([[14, 6.4, -12], [18, 6.4, -12]], 0.1, RUST, 8);
@@ -498,15 +473,9 @@ function roofs(s: Shape): void {
   // Dishes on the masts that stand on every roof, and vents.
   for (const [x, y, z, k, turn] of [[-24.7, 8, -3.8, 0.7, 160], [-20.2, 9.7, -21.5, 0.9, 200], [24.5, 10.9, -22, 1.1, 170], [-18.9, 7.6, 4.7, 0.45, 150]]) {
     s.tube([[x, y - 2.4, z], [x, y, z]], 0.05, STEEL, 8);
-    s.put([x, y, z], [0, turn, 0], 1, () => s.put([0, 0, 0], [0, 62, 0], 1, () => {
-      s.lathe([[0, 0], [k * 0.4, k * 0.05], [k * 0.75, k * 0.17], [k, k * 0.31]], WHITE, { round: 24, up: true });
-      s.tube([[k * 0.5, k * 0.08, 0], [0, k * 0.75, 0]], 0.012, STEEL, 4);
-      s.ball([0, k * 0.78, 0], 0.05, DARK, 8);
-    }));
+    s.put([x, y - 0.2, z], [0, turn - 160, 0], 0.8 + k * 0.7, () => s.thing('dish'));
   }
-  for (const [x, y, z] of [[-26.5, 6.5, -15.2], [4, 9.6, -22.5], [26, 7.7, -5.5], [24.3, 6.7, 2.2]]) s.put([x, y, z], [0, 0, 0], 1, () => {
-    s.lathe([[0.5, 0], [0.5, 0.9], [0.62, 0.92], [0.62, 1.5], [0.5, 1.56], [0.2, 1.8], [0, 1.82]], { mat: 'steel', color: 0x7a7c78 }, { round: 22 });
-  });
+  for (const [x, y, z] of [[-26.5, 6.5, -15.2], [4, 9.6, -22.5], [26, 7.7, -5.5], [24.3, 6.7, 2.2]]) s.put([x, y, z], [0, x * 40, 0], 1, () => s.thing('tank'));
   for (const [x0, y, z0, x1, z1] of [[-26, 4.4, -1, -16, -1], [-28, 5.2, -13, -16, -13], [-7, 8.4, -13, 8, -13], [19, 5.6, -12, 29, -12]]) for (let k = 0; k < 3; k++) s.tube([[x0, y + 0.14, z0 + k * 0.17], [x1, y + 0.14, z1 + k * 0.17]], 0.045, k === 1 ? RUST : STEEL, 7);
   for (const [x, y, z] of [[-24, 5.7, -3.9], [-2.4, 10.65, -20], [25, 8.6, -21]]) s.put([x, y - 0.1, z], [0, r.range(0, 90), 0], 1, () => cooler(s, 0.4));
 }

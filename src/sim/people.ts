@@ -113,7 +113,7 @@ export interface Person extends Body {
   readonly pilot: number;
 }
 
-export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh' | 'know' | 'hands' | 'blank' | 'hush' | 'ring';
+export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh' | 'know' | 'hands' | 'blank' | 'hush' | 'ring' | 'cry';
 
 export const HEAD = 1.62;
 const CHEST = 1.2;
@@ -417,6 +417,15 @@ function hear(w: World, p: Person, what: string, x: number, y: number, z: number
     return;
   }
   if (p.kind.ears || (ruling(mind) === 'calm' && what !== 'shot')) return;
+  if (what === 'cry') {
+    // Every guard knows what that means.
+    if (p.ridden || !p.kind.gun) return;
+    remember(mind, 'heard', w.tick, who, x, y, z);
+    if (mind.wants.do === 'post' || mind.wants.do === 'look') mind.wants = { do: 'search', x, y, z, left: 2 };
+    p.way = null;
+    say(w, p, 'cry');
+    return;
+  }
   if (what === 'shot' || what === 'fall') {
     remember(mind, what === 'shot' ? 'shot' : 'heard', w.tick, who, x, y, z);
     if (mind.wants.do === 'post') mind.wants = { do: 'look', x, y: y + 1, z, until: w.tick + 100 };

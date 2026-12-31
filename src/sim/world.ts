@@ -1,11 +1,11 @@
 import type { Box, DoorDef } from './types.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
-import { PLAYER, type Feeling } from './mind.ts';
+import { PLAYER, ruling, type Feeling } from './mind.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
-import { carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
+import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { Rng } from './rng.ts';
 import { Space, type Door } from './solid.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
@@ -20,7 +20,7 @@ export interface Happening {
     // Powers, in powers.ts.
     | 'take' | 'throw' | 'soak' | 'tie' | 'knot' | 'cut' | 'draft' | 'lie' | 'trade' | 'forget' | 'echo' | 'faded' | 'enter' | 'leave' | 'twitch' | 'refuse'
     // A press that finds nobody: how is 1 when somebody is there but too far. A wound that comes through a wire.
-    | 'fizzle' | 'share' | 'empty' | 'given'
+    | 'fizzle' | 'share' | 'empty' | 'given' | 'cry'
     // A Listener hears a cast, a crowd covers one, a Listener shuts you up. A drone rams.
     | 'ring' | 'cover' | 'hush' | 'ram'
     // A helmet comes off. A kit leaves its stand. The post is touched. The prize is taken, dropped, and brought home.
@@ -91,7 +91,7 @@ export interface World {
   /** A wound is on its way through the wires, and doesn't go around twice. */
   sharing: boolean;
   /** Where the prize is, and who carries it, or -1. */
-  prize: (Spot & { by: number; won: boolean }) | null;
+  prize: (Spot & { by: number; won: boolean; woken: boolean }) | null;
   /** Taken off a guard who fell. They open every lock. */
   keys: boolean;
   tick: number;
@@ -116,7 +116,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
   const w: World = {
     place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), sharing: false,
-    prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false } : null,
+    prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old ? old.paths.on(space) : new Paths(space, -30, -30, 30, 23),
     keys: false, tick: 0, still: false, pathAt: -1, happened: [],
@@ -165,7 +165,7 @@ function hurtPlayer(w: World, much: number, by: number, dx: number, dz: number):
 
 /** The door the player looks at within arm's reach, or null. */
 export function doorAhead(w: World): Door | null {
-  const p = w.player;
+  const p = gaze(w);
   const [ex, ey, ez] = eyesOf(w);
   const flat = cos(p.pitch);
   const [dx, dy, dz] = [-sin(p.yaw) * flat, sin(p.pitch), -cos(p.yaw) * flat];
@@ -205,7 +205,7 @@ export function step(w: World, input: InputFrame): void {
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
     });
-    if (!pick(w)) stepPowers(w, input);
+    if (!pick(w, input)) stepPowers(w, input);
     if (idle(w)) stepSpike(w, input);
     if (!w.keys && !w.powers.ride) {
       const fallen = w.people.find((o) => o.down && o.kind.gun && length(o.x - p.x, o.z - p.z) < 1.3 && Math.abs(o.y - p.y) < 1);
@@ -254,11 +254,12 @@ export function standAhead(w: World): Stand | null {
 }
 
 /** Puts a kit, or half of one, into the hands. The hand's own button takes that hand's half. */
-function pick(w: World): boolean {
+function pick(w: World, input: InputFrame): boolean {
   const { pressed } = w.player;
   if (!(pressed & (BUTTON.left | BUTTON.right | BUTTON.use))) return false;
   const s = standAhead(w);
-  if (!s) return false;
+  // A cast at somebody goes before the stand.
+  if (!s || (!(pressed & BUTTON.use) && w.powers.left && aimed(w, input))) return false;
   const { powers } = w;
   if (pressed & (BUTTON.left | BUTTON.use)) powers.left = s.left;
   if (pressed & (BUTTON.right | BUTTON.use)) powers.right = s.right;
@@ -277,10 +278,19 @@ export function postAhead(w: World): boolean {
   return l < 2 && (dx * -sin(p.yaw) + dz * -cos(p.yaw)) / Math.max(0.1, l) > 0.7;
 }
 
+/** Where the eyes you look out of are turned. */
+function gaze(w: World): { yaw: number; pitch: number } {
+  return w.powers.ride ? w.people[w.powers.ride.who - 1] : w.player;
+}
+
 export function prizeAhead(w: World): boolean {
   if (!w.prize || w.prize.by >= 0 || w.prize.won) return false;
   const [x, y, z] = eyesOf(w);
-  return length3(w.prize.x - x, w.prize.y - y, w.prize.z - z) < 2.1;
+  const [dx, dy, dz] = [w.prize.x - x, w.prize.y - y, w.prize.z - z];
+  const l = length3(dx, dy, dz);
+  const { yaw, pitch } = gaze(w);
+  const flat = cos(pitch);
+  return l < 2.5 && (l < 0.8 || (dx * -sin(yaw) * flat + dy * sin(pitch) + dz * -cos(yaw) * flat) / l > 0.6);
 }
 
 /** Whoever carries it brings it back to the start. A host carries it as well as you do. */
@@ -315,6 +325,16 @@ function use(w: World): void {
   if (postAhead(w)) return tell(w, 'post', 1, w.place.post!.x, 1, w.place.post!.z, PLAYER);
   if (prizeAhead(w)) {
     w.prize!.by = w.powers.ride?.who ?? PLAYER;
+    // It wakes in your hand and cries out, unless whoever lifts it is calm.
+    if (!w.prize!.woken) {
+      const { ride, carry } = w.powers;
+      const calm = carry?.what === 'calm' || (ride && ruling(w.people[ride.who - 1].mind) === 'calm');
+      w.prize!.woken = true;
+      if (!calm) {
+        tell(w, 'cry', 1, w.prize!.x, w.prize!.y, w.prize!.z);
+        sound(w, 'cry', w.prize!.x, w.player.y, w.prize!.z, ride?.who ?? PLAYER, 40);
+      }
+    }
     return tell(w, 'prize', 1, w.prize!.x, w.prize!.y, w.prize!.z, PLAYER);
   }
   const door = doorAhead(w);

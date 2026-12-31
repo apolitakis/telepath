@@ -2,6 +2,12 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The stolen memory cries out when it's lifted, unless whoever lifts it is calm,** 2026-12-31. Running out with it was easier than getting in. Now the way out needs a power too, and the best one is somebody else's calm. Undo with `woken` in `src/sim/world.ts`
+- **Taking a second feeling gives them the first,** 2026-12-31. It used to vanish, and in this game nothing does. Undo in `take`, `src/sim/powers.ts`
+- **In the break-in people think about ways in,** 2026-12-31. Listen should be how you plan, not only how you find people. Undo with `knows` in `src/content/situations.ts`
+- **Borrow stands in the middle, and is the system I'd build on,** 2026-12-31. One gesture reaches a feeling, a memory, legs and a self, and what you give does the rest. The other kits stay beside it to compare. Undo in `src/content/kits.ts`
+- **A lock opens from inside, for anybody you ride, and with a fallen guard's keys,** 2026-12-31. So fighting, lying and climbing each get past the same door. Undo in `shutTo`, `src/sim/world.ts`
+- **The picture softens before the game slows down,** 2026-12-31. A sharp picture that stutters is worse to aim in. Undo in `src/app/pace.ts`
 - **Every press answers, even one that finds nobody,** 2026-12-31. The hand closes on nothing, and a mind that is there but too far says so. A silent press felt broken to the first players. Undo with `fizzle` in `src/sim/powers.ts`
 - **A lie wears off, and friends are told the truth by what they see,** 2026-12-31. Somebody made your friend forgives one bullet, turns back at the second thing you do, and holds about 5 seconds. Say it again and it holds longer. Undo in `turnCoat` and `contradict`, `src/sim/powers.ts`
 - **A feeling you carry works on you,** 2026-12-31. Fear makes you fast and loud, calm slow and hidden. So Take has a price that changes how you move, not a number. Undo in `CARRIED`

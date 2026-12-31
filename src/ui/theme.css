@@ -66,6 +66,6 @@ kbd .full { fill: currentColor; }
 .said { background: var(--paper); color: var(--night); font: 400 15px/1 'Dela Gothic One', sans-serif; padding: 6px 9px 7px; white-space: nowrap; }
 /* Heard, not seen. */
 .unseen .said { background: none; color: var(--paper); text-shadow: 0 0 3px var(--night), 0 0 8px var(--night), 0 1px 0 var(--night); opacity: 0.85; }
-.thought { color: color-mix(in srgb, var(--feels) 45%, #fff); font: 600 italic 21px/1.15 'Schibsted Grotesk Variable', sans-serif; white-space: nowrap; text-shadow: 0 0 12px var(--feels), 0 0 3px var(--night), 0 1px 2px var(--night); }
+.thought { color: color-mix(in srgb, var(--feels) 45%, #fff); font: 750 italic 25px/1.15 'Schibsted Grotesk Variable', sans-serif; white-space: nowrap; text-shadow: 0 0 2px var(--night), 0 0 4px var(--night), 0 0 9px var(--night), 0 0 16px var(--night); }
 .parts { white-space: pre; background: color-mix(in srgb, var(--night) 88%, transparent); color: var(--paper); font: 500 13.5px/1.45 'Schibsted Grotesk Variable', sans-serif; padding: 8px 11px; }
 .said:empty, .thought:empty, .parts:empty { display: none; }

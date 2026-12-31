@@ -55,7 +55,7 @@ export const SITUATIONS: readonly Situation[] = [
       { kind: 'guard', at: [2.6, 0, -6.4], yaw: 180, knows: ['Nobody comes in the front.', 'All this fuss over one memory.'] },
       { kind: 'guard', at: [2, 0, -11.5], yaw: 180, temper: { what: 'longing', much: 0.45 }, knows: ['The roof door doesn’t even shut.'] },
       { kind: 'guard', at: [-4, 0, -14.5], yaw: 200, route: [[-4, 0, -14.5], [2, 0, -15.6]], knows: ['Any of us could open that room.', 'My keys. Good, still here.'] },
-      { kind: 'guard', at: [-3, 4.2, -15.5], yaw: 0, route: [[-3, 4.2, -15.5], [4.6, 4.2, -12.6]], knows: ['Locked. My key, nobody else’s.', 'I won’t look at it. It looks back.'] },
+      { kind: 'guard', at: [-3, 4.2, -15.5], yaw: 0, route: [[-3, 4.2, -15.5], [4.6, 4.2, -12.6]], knows: ['Locked. My key, nobody else’s.', 'It cries out if you lift it. Unless you’re calm.'] },
       { kind: 'officer', at: [11.6, 4.2, -10.2], yaw: 0, knows: ['Who would come over the roofs?'] },
       { kind: 'bystander', at: [-5.6, 0, 3], yaw: 90, knows: ['They carried it up those stairs.'] },
       { kind: 'bystander', at: [7.4, 0, 9.4], yaw: -90, temper: { what: 'grief', much: 0.5 }, knows: ['It was the only one I had of her.'] },

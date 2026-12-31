@@ -468,11 +468,14 @@ export class Works {
 
     // What the office hides: somebody's memory in a bottle of nothing.
     if (w.prize) {
-      const at = w.prize.by === PLAYER ? hands.left.palm(new Vector3()).add(b.set(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(0.08)) : new Vector3(w.prize.x, w.prize.y + (w.prize.by > 0 ? 0.35 : 0.1), w.prize.z);
-      const size = w.prize.by === PLAYER ? 0.045 : 0.22;
+      const held = w.prize.by >= 0 && w.prize.by === (s.ride?.who ?? PLAYER);
+      const at = held ? hands.left.palm(new Vector3()).add(b.set(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(0.08)) : new Vector3(w.prize.x, w.prize.y + (w.prize.by > 0 ? 0.35 : 0.1), w.prize.z);
+      const size = held ? 0.045 : 0.22;
       for (const what of ['calm', 'longing'] as const) handful(shards, lines, at, what, size * (what === 'calm' ? 1.3 : 0.9), seconds, 0.9);
       // And where it goes: around the place you started from.
-      if (w.prize.by === PLAYER || (w.prize.by > 0 && s.ride)) {
+      // Where it fell, a thread of light stands up from it.
+      if (w.prize.by < 0 && w.prize.woken && !w.prize.won) lines.add((t, out) => out.set(at.x + Math.sin(t * 9 + seconds * 2) * 0.05, at.y + 0.3 + t * 3.2, at.z + Math.cos(t * 9 + seconds * 2) * 0.05), WIRE, () => 0.03, (t) => 1.4 * (1 - t), 1.2, 0.6, -seconds * 2);
+      if (held) {
         const { x, y, z } = w.place.start;
         for (const k of [0, 1, 2, 3]) for (const [up, much] of [[0.05, 1.4], [0.05 + ((seconds * 0.5) % 1) * 1.4, 1.1 * (1 - ((seconds * 0.5) % 1))]]) {
           lines.add((t, out) => out.set(x + Math.cos(((k + t) * Math.PI) / 2) * 3.4, y + up, z + Math.sin(((k + t) * Math.PI) / 2) * 3.4), WIRE, () => 0.03, () => much, 1);

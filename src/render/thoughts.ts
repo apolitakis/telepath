@@ -59,9 +59,10 @@ export class Ghost {
           // It stands on its own dusk, fades at the feet, and has threads running up through it.
           float feet = smoothstep(0.02, 0.45, vOwn.y);
           float strand = pow(0.5 + 0.5 * sin(vOwn.y * 60.0 + smoke * 14.0 - time * 5.0), 6.0);
-          float a = much * solid * feet;
+          float near = smoothstep(0.7, 2.2, distance(cameraPosition, vPlace));
+          float a = much * solid * feet * near;
           // Night inside, light at the edges: it has to stand out from a white wall as well as from a dark room.
-          float body = much * feet * (0.35 + 0.65 * solid);
+          float body = much * near * feet * (0.35 + 0.65 * solid);
           vec3 light = color * (rim * rim * 3.4 + strand * 0.55) * a;
           gl_FragColor = vec4(light + vec3(0.045, 0.018, 0.16) * body, body * 0.88);
         }`,

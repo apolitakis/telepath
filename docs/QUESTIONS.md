@@ -17,3 +17,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **What should Claude do more of?** Default: powers that show on the body of the person you use them on
 - **Is Memory a kit, or two tricks?** Default: it stays on trial until M5
 - **Do the Drone, the Listener and the Chorus each make you play differently?** Default: all three stay. The Chorus goes first if something has to
+- **Is Borrow better than mixing halves?** Default: yes, it is the system in the proposal. Fresh player two liked Take with Ride best, and Borrow holds both
+- **Should the stolen memory cry out?** Default: yes, unless you carry calm

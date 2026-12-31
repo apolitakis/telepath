@@ -100,10 +100,11 @@ describe('the break-in', () => {
   });
   it('works by lying: in through the front door behind a guard’s eyes', () => {
     const won = tries((seed) => {
-      const t = new Thief(seed, 'enter', 'twitch');
+      const t = new Thief(seed, 'take', 'enter');
       const [guard] = t.w.people;
       t.walk([at(12, 0, 17), at(11.4, 0, 12), at(11.2, 0, 3.4, 'crouch')], 20);
-      for (let i = 0; i < 400 && !t.w.powers.ride; i++) t.tick({ ...t.at(guard), buttons: (i % 40 === 30 ? BUTTON.left : 0) | BUTTON.crouch });
+      // With somebody's calm in hand, the memory doesn't wake.
+      for (let i = 0; i < 400 && !t.w.powers.ride; i++) t.tick({ ...t.at(guard), buttons: (i % 40 === 30 ? (t.w.powers.carry ? BUTTON.right : BUTTON.left) : 0) | BUTTON.crouch });
       if (process.env.SHOW) console.log('rides', t.w.powers.ride?.who, t.state);
       t.walk([at(3, 0, -10), at(2.4, 0, -14), at(2.2, 0, -17), at(0.3, 0, -17.2), at(0.3, 2.2, -24.4), at(4.6, 2.2, -24.4), at(4.6, UP, -16), at(5, UP, -12.8), at(9, UP, -12.7)], 60);
       if (process.env.SHOW) console.log('there', t.w.powers.ride?.who, t.state);
@@ -112,6 +113,19 @@ describe('the break-in', () => {
       return t;
     });
     expect(won.length).toBeGreaterThanOrEqual(2);
+  });
+  it('wakes the guards when the memory is lifted, and lets the calm have it', () => {
+    for (const calm of [true, false]) {
+      const t = new Thief('a');
+      const { w } = t;
+      Object.assign(w.player, { x: 9, y: UP, z: -12.6 });
+      Object.assign(w.prize!, { x: 8, z: -13.4 });
+      if (calm) w.powers.carry = { what: 'calm', much: 1 };
+      t.grab();
+      expect(w.prize!.by).toBe(0);
+      expect(t.did('cry')).toBe(calm ? 0 : 1);
+      expect(w.people.some((p) => p.mind.wants.do === 'search')).toBe(!calm);
+    }
   });
   it('works by fighting: Spikes, up the stairs, and through the door they left open', () => {
     const won = tries((seed) => {

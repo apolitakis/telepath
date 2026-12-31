@@ -121,7 +121,7 @@ function tick(input: InputFrame): void {
     return say(SITUATIONS[waits].name, 2.2);
   }
   const { goal } = SITUATIONS[waits];
-  if (goal && world.tick === 70) say(goal, 5);
+  if (goal && world.tick === 70 && world.prize?.by === -1) say(goal, 5);
   if (!known && world.people.some((p) => p.kind.gun && !p.down && !p.ridden && p.mind.sees.has(PLAYER) && sideOf(p.mind, PLAYER) === 'foe')) known = true;
   const was = { ...eyes.to };
   placeEyes();
@@ -131,9 +131,9 @@ function tick(input: InputFrame): void {
       eyes.from = eyes.to;
       if (e.what === 'enter') first('enter', 'Again, at nobody, takes you home');
       else if (e.how === 1 && !world.player.gone) first('torn', 'A hit pulls you back into your own body');
-    } else if (e.what === 'prize') say('Now get it home, to the gold ring', 3);
+    } else if (e.what === 'prize') say(world.happened.some((o) => o.what === 'cry') ? 'It cries out! Get it home, to the gold ring' : 'It sleeps on. Get it home, to the gold ring', 4);
     else if (e.what === 'win') say(`Home in ${Math.floor(world.tick / 3600)}:${String(Math.floor(world.tick / 60) % 60).padStart(2, '0')}. ${known ? 'They know your face now' : 'Nobody saw a thing'}`, 7);
-    else if (e.what === 'drop') say('It fell');
+    else if (e.what === 'drop') say(world.prize?.by === -1 ? 'They let it fall. A thread of light marks it' : 'It fell', 3);
     else if (e.what === 'pick') say(named(), 1.4);
     else if (e.what === 'take') say(FEELING[e.feeling!].carry, 2);
     else if (e.what === 'fizzle' && e.how > 0) say('Too far', 0.7);

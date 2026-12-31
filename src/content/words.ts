@@ -4,6 +4,7 @@ import type { Bark } from '../sim/people.ts';
 
 /** What people say out loud. */
 export const BARKS: Record<Bark, readonly string[]> = {
+  cry: ['The memory!', 'It’s awake!', 'Upstairs! Go!'],
   huh: ['Hm?', 'What was that?', 'Somebody there?'],
   there: ['There!', 'You!', 'Telepath!'],
   nobody: ['Nobody.', 'Not here.', 'Where did they go?'],

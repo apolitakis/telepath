@@ -10,6 +10,16 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 
     Unproven until Alex plays: what nobody has felt yet
 
+## Round 10: why would anybody need a power on the way out?
+
+The second fresh player ran from the locked room to the gold ring in 11 seconds and used nothing.
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| The memory cries out when you lift it | Every guard who hears it comes to look. It sleeps on for somebody calm, so you steal a guard's calm first, or ride a guard who is calm already | **Keep.** The heist now starts with a person and not with a door. A guard who came down to search found the thief's empty body through a window, which nobody planned |
+| Doors shut | | Dropped before building. Any game could have it |
+| It wants to go home by itself | The strange one: it pulls your legs toward whoever lost it | Waiting. It fits the first mission better than the sandbox |
+
 ## Round 9: what do you remember about each room?
 
 The look had only dressed the plaza. Indoors every wall was the same red. Now every room has one color, one shape and one thing in it that nobody would mix up with another room.

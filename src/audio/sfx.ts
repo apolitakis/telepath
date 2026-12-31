@@ -587,6 +587,15 @@ const faded: Sound = (m, t, options) => {
   hiss(m, to, t + 0.2, 'bandpass', 1300, 900, 1.6, 0.035, 0.7, 0.001);
 };
 
+/** The stolen memory wakes: a child's two notes, sung by three throats that don't quite agree. */
+const cry: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.6);
+  for (const [off, late] of [[1, 0], [1.012, 0.05], [0.5, 0.09]]) {
+    tone(m, to, 'triangle', t + late, 698.5 * off, 880 * off, 0.4, 0.3, 0.05);
+    tone(m, to, 'triangle', t + late + 0.36, 880 * off, 587.3 * off, 0.9, 0.3, 0.05);
+  }
+};
+
 /** A cast that finds nobody. One that fell short goes on a little, and sinks. */
 const fizzle: Sound = (m, t, options) => {
   const to = voice(m, options, 0.2);
@@ -720,6 +729,6 @@ export const SOUNDS = {
   aim, shot, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
   take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, trade,
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win: mixed(0.65, win),
-  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft), keys: mixed(0.7, helmet),
+  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft), keys: mixed(0.7, helmet),
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;

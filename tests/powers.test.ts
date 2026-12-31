@@ -335,7 +335,7 @@ describe('riding', () => {
   });
   it('gets the prize home on somebody else’s legs', () => {
     const { w, cast, run, did } = scene([{ kind: 'guard', at: [0, 0, 14], yaw: 180 }], { x: 3, z: 14 }, 'enter');
-    w.prize = { x: 0, y: 1, z: 14, by: -1, won: false };
+    w.prize = { x: 0, y: 1, z: 14, by: -1, won: false, woken: false };
     cast('left', w.people[0], 10);
     run(2, { buttons: BUTTON.use });
     expect(w.prize.by).toBe(1);

@@ -19,6 +19,8 @@ const problems: string[] = [];
 
 async function withKeys(): Promise<void> {
   const page = await browser.newPage({ viewport });
+  // Without a graphics card and with other work going on, a click can take a while.
+  page.setDefaultTimeout(75_000);
   const seen = watchForProblems(page);
   const until = (what: string, done: () => boolean): Promise<void> =>
     page.waitForFunction(done, null, { timeout: 30_000 }).then(() => {}, () => void problems.push(what));

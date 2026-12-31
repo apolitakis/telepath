@@ -150,6 +150,8 @@ export const PROPS: readonly Prop[] = [
   // Meters, for everybody who has a room behind this wall.
   ...[0, 1, 2, 3, 4, 5].map((i): Prop => ({ file: 'meter', at: [-8, 1.35 + (i % 2) * 0.42, -9.5 - (i >> 1) * 0.3], turn: -90 })),
   ...[0, 1, 2, 3].map((i): Prop => ({ file: 'meter', at: [18, 1.35 + (i % 2) * 0.42, -4 - (i >> 1) * 0.3], turn: -90 })),
+  // The company watches its own doors.
+  { file: 'cctv', at: [4.9, 3.3, -7.72], turn: 0 }, { file: 'cctv', at: [-7.65, 3.2, -12.5], turn: 90 }, { file: 'cctv', at: [8.6, 3.1, -15.94], turn: 0 }, { file: 'cctv', at: [18, 3.4, -9.4], turn: -90 }, { file: 'cctv', at: [6.67, 7.4, -9.4], turn: 90 },
   { file: 'transformer', at: [18, 4.1, -14.6], turn: -90 },
   { file: 'taxi', at: [TAXI[0], 0, TAXI[1]], turn: 90 },
   ...SCOOTERS.map(([x, z, turn]): Prop => ({ file: 'scooter', at: [x, 0, z], turn })),

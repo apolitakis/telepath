@@ -1,4 +1,5 @@
 /** What stands in the company's rooms at night. Every piece fills the place of a box in src/content/block.ts that is marked `own`. */
+import { CHAIRS, DESKS } from '../../content/block.ts';
 import { ART, type Part } from './art.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
@@ -18,7 +19,7 @@ export function rooms(s: Shape): void {
   lobby(s);
   kitchenette(s);
   for (const z of [-23.2, -20.8]) s.put([10, 0, z], [0, 0, 0], 1, () => shelves(s));
-  ([[-6, -13, 0], [-6, -22, 180], [-2.6, -11.4, 180], [1.6, -13.4, 0]] as const).forEach(([x, z, turn], i) => s.put([x, UP, z], [0, turn, 0], 1, () => desk(s, i)));
+  DESKS.forEach(([x, z, turn], i) => s.put([x, UP, z], [0, turn, 0], 1, () => desk(s, i)));
   vault(s);
 }
 
@@ -51,12 +52,10 @@ function lobby(s: Shape): void {
   s.box(-0.02, 1.1, -10.95, 0.3, 1.112, -10.72, BLACK, 0.004);
   s.put([-1.3, 1.1, -12.95], [0, 0, 0], 1, () => s.lathe([[0, 0], [0.034, 0], [0.036, 0.09], [0.032, 0.092], [0.03, 0.01], [0, 0.01]], PALE));
 
-  // Benches nobody has ever been comfortable on.
+  // Leather benches, back to back.
   for (const x of [7.6, 10.8]) s.put([x, 0, -14.1], [0, 0, 0], 1, () => {
     mat(s, -1.2, -0.5, 1.2, 0.5);
-    s.box(-1.05, 0.01, -0.36, 1.05, 0.2, 0.36, BLACK, 0.01);
-    for (const k of [-1, 0, 1]) s.box(k * 0.8 - 0.39, 0.22, -0.48, k * 0.8 + 0.39, 0.45, 0.48, LEATHER, 0.045);
-    s.box(-1.03, 0.03, 0.362, 1.03, 0.045, 0.372, light(COMPANY), 0.003);
+    for (const turn of [0, 180]) s.put([0, 0, 0], [0, turn, 0], 1, () => s.put([0, 0, 0.255], [0, 0, 0], [1.32, 1, 0.97], () => s.thing('bench')));
   });
 
   // The company's claim on the back wall, and a shelf that throws light up the concrete.
@@ -124,6 +123,7 @@ function shelves(s: Shape): void {
 function desk(s: Shape, i: number): void {
   const r = s.rng;
   mat(s, -0.8, -0.45, 0.8, 0.45);
+  s.put([CHAIRS[i][0], 0, CHAIRS[i][1]], [0, CHAIRS[i][2], 0], 1, () => s.thing('chair'));
   s.box(-0.8, 0.722, -0.45, 0.8, 0.76, 0.45, TOP, 0.008);
   s.box(-0.76, 0.35, -0.42, 0.76, 0.7, -0.4, BLACK, 0.004);
   for (const x of [-0.74, 0.74]) {

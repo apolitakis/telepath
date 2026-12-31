@@ -241,10 +241,19 @@ export const BOLLARDS = [[0.9, -5], [5.1, -5], [12.4, -5], [-7, -5]] as const;
 export const SCOOTERS = [[-6.7, 21.1, 172], [-5.8, 21, 180], [-4.95, 21.15, 169], [9.6, 21, 186]] as const;
 /** The one yellow taxi, side on. */
 export const TAXI = [14.4, 20.9] as const;
+/** The desks upstairs: x, z and how they are turned. */
+export const DESKS = [[-6, -13, 0], [-6, -22, 180], [-2.6, -11.4, 180], [1.6, -13.4, 0]] as const;
+/** The chair at each: x and z from the middle of the desk, and how it is turned. */
+export const CHAIRS = [[-0.2, 0.72, 165], [-0.1, 0.8, 215], [-0.15, 0.7, 184], [-0.25, 0.85, 140]] as const;
 /** Things in the way that only some looks draw, from files. */
 const street: Box[] = [
   // A slit in the office wall beside the duct, just high enough for a drone.
   box(13.7, 3.9, -19.2, 14, 4.2, -17.4, 'floor', { hidden: true }),
+  ...DESKS.map(([x, z, turn], i) => {
+    const k = turn ? -1 : 1;
+    const [cx, cz] = [x + CHAIRS[i][0] * k, z + CHAIRS[i][1] * k];
+    return box(cx - 0.24, 4.2, cz - 0.24, cx + 0.24, 5.15, cz + 0.24, 'metal', { hidden: true, clear: true });
+  }),
   ...BOLLARDS.map(([x, z]) => box(x - 0.1, 0, z - 0.1, x + 0.1, 0.95, z + 0.1, 'metal', { hidden: true })),
   box(TAXI[0] - 2.35, 0, TAXI[1] - 0.86, TAXI[0] + 2.35, 0.95, TAXI[1] + 0.86, 'metal', { hidden: true }),
   box(TAXI[0] - 1.5, 0.95, TAXI[1] - 0.7, TAXI[0] + 0.9, 1.5, TAXI[1] + 0.7, 'metal', { hidden: true, clear: true }),

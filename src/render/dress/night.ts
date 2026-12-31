@@ -464,6 +464,10 @@ function alleys(s: Shape): void {
 
 /** Cables between the houses, black against the smog. */
 function overhead(s: Shape): void {
+  // Two houses that somebody is still mending, in bamboo and green net.
+  for (const [name, x0, wide, high] of [['west', 12, 3, 3], ['east-high', 4.4, 2, 4]] as const) onFront(s, FRONTS.find((f) => f.name === name)!, () => {
+    for (let i = 0; i < wide; i++) for (let j = 0; j < high; j++) s.put([x0 + i * 2.4, 8 + j * 2.4, 0.02], [0, 0, 0], 1, () => s.thing('scaffold'));
+  });
   const r = s.rng;
   const spans: [V3, V3, number][] = [
     [[-14, 4.9, 7], [18, 5.6, 5], 5], [[-14, 5, -6], [-8, 7.6, -8], 6], [[14, 7.8, -9], [18, 5.8, -6], 6], [[-28, 5, 9.6], [-30, 9, 20], 3],

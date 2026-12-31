@@ -268,6 +268,13 @@ function stairHall(s: Shape): void {
   }
   s.tube(ring(1.5, 0, 36).map(([x, y]) => [2.4 + x * 0.72, 7.85, -20.9 + y] as V3), 0.03, gold, 5);
   for (const [x, z] of [[0.05, -25.62], [2.4, -25.62], [4.8, -25.62]] as const) s.put([x, 7.9, z], [0, 0, 0], 1, () => banner(s, 1.05, x === 2.4 ? 4.6 : 3.3, x === 2.4));
+  // Under the stairs, where letters wait to be folded.
+  for (const [y, z, c] of [[2.15, -21, CREAM], [2.75, -18.7, RED]] as const) s.put([4.7, y + 0.23, z], [0, 0, 0], 1, () => {
+    rod(s, [0, 0, 0], [0, 0.4, 0], 0.008);
+    lantern(s, 0.2, 0.3, c, c === RED ? CREAM : RED);
+  });
+  for (let i = 0; i < 26; i++) s.put([4.75 + 0.75 * Math.sin(i * 2.4) * Math.sqrt(i / 26), 0.03 + 0.012 * (i % 6), -20.3 + 1.3 * Math.cos(i * 2.4) * Math.sqrt(i / 26)], [0, i * 47, 0], 1, () => s.box(-0.13, 0, -0.18, 0.13, 0.01, 0.18, { mat: 'paper', color: [CREAM, 0xf6efe0, 0xe6d3a8][i % 3] }, 0.003));
+  for (const [x, z, c] of [[4.2, -19.2, GOLD], [5.3, -21.2, RED]] as const) s.put([x, 0.03, z], [0, z * 30, 0], 1, () => cushion(s, 0.34, c));
   // Rails rubbed bright by hands.
   s.tube([[-0.94, 5.22, -25.6], [-0.94, 5.22, -17.46], [3.4, 5.22, -17.46]], 0.045, gold, 6);
   s.tube([[5.94, 5.22, -25.6], [5.94, 5.22, -17.4]], 0.045, gold, 6);
@@ -298,6 +305,7 @@ function archive(s: Shape): void {
   cords([6.5, 3.45, -16.2], [8.8, 3.45, -16.2], 20, 2.2);
   cords([10.5, 3.45, -16.2], [13.5, 3.45, -16.2], 24, 1.9);
   for (const z of [-23.5, -22.9, -21.1, -20.5]) cords([8.1, 2.16, z], [11.9, 2.16, z], 30, 1.5);
+  s.put([12.3, 3.78, -17.1], [0, 0, 0], 1, () => lantern(s, 0.18, 0.26, CREAM, RED));
   // One knot nobody has managed to undo.
   s.tube([[10, 3.9, -19.4], [10, 3.55, -19.4]], 0.05, gold, 6);
   for (const [k, c, r] of [[0, 0xd8381c, 0.1], [0.42, 0xe8743a, 0.07]] as const) s.tube(Array.from({ length: 141 }, (_, i) => {

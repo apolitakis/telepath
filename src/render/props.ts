@@ -77,7 +77,8 @@ export function glassMesh(boxes: readonly Box[]): Mesh {
         n = normalize(n + 0.012 * vec3(sin(vPlace.y * 5.0 + vPlace.x * 2.0), sin(vPlace.x * 4.0 + vPlace.z * 4.0), sin(vPlace.y * 4.0)));
         vec3 mirror = reflect(-look, n);
         float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 4.0);
-        vec3 sky = mix(air(vPlace + n * 0.4, mirror), skyLight(mirror), step(0.0, mirror.y) * step(0.3, dot(air(vPlace + n * 0.8, n), vec3(0.4))));
+        // From inside, the pane mirrors the room and not the sky.
+        vec3 sky = roofed(vPlace + n * 0.3) ? air(vPlace + n * 0.4, mirror) : mix(air(vPlace + n * 0.4, mirror), skyLight(mirror), step(0.0, mirror.y) * step(0.3, dot(air(vPlace + n * 0.8, n), vec3(0.4))));
         sky += sunColor * 3.0 * pow(max(0.0, dot(mirror, sunWay)), 1200.0) * sunny(vPlace, n);
         float k = 0.1 + 0.75 * edgeOn;
         gl_FragColor = vec4(mix(tint * air(vPlace, n), sky, 0.35 + 0.65 * k), 0.16 + 0.8 * k);

@@ -19,6 +19,8 @@ export interface Look {
   eyes: number;
   /** Which set of surfaces the block wears: 0 bare, 1 seaside plaster, 2 wet concrete, 3 paper and lacquer. */
   style: 0 | 1 | 2 | 3;
+  /** Small lights with no panel, like a lantern in a dark corner. Only baked. */
+  glows?: readonly { at: readonly [number, number, number]; color: number; power: number }[];
   /** More colors for those surfaces: the second, the third, and the metal. */
   extra: readonly [number, number, number];
   /** Bushes and trees: their other color, how many leaves against the plain block, and how large. */
@@ -75,6 +77,8 @@ export const LOOKS: readonly Look[] = [
     sea: { near: 0x123f8f, far: 0x8fb4dc }, haze: 0xd9dde4, lamps: 24, eyes: 0.42,
     // The gold dish in the locked room.
     mirrors: [{ from: [7.3, 6.4, -14.75], to: [10.2, 5.2, -12.6], wide: 0.95, power: 1.6 }],
+    // Lanterns under the stairs, and behind the archive's door. The dress hangs them at the same places.
+    glows: [{ at: [4.7, 2.15, -21], color: 0xffcf94, power: 2.4 }, { at: [4.7, 2.75, -18.7], color: 0xffcf94, power: 2.6 }, { at: [12.3, 3.55, -17.1], color: 0xffcf94, power: 1.8 }],
     style: 3, extra: [0x2f66c9, 0xc62d16, 0xe0a83a], leaves: { second: 0xd13a1f, thick: 0.9, size: 1.1, strip: true },
   },
 ];

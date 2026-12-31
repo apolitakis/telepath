@@ -145,6 +145,22 @@ function work(job: Job & { pass: number }): void {
     }
     return sum;
   };
+  const glows = (look.glows ?? []).map((g) => ({ at: g.at, color: linear(g.color).map((c) => c * g.power) }));
+  const glow = [0, 0, 0];
+  /** Lanterns. What hangs near one never shades it, and it can't get blinding up close. */
+  const glowing = (x: number, y: number, z: number, n: readonly number[] | null): readonly number[] => {
+    glow.fill(0);
+    for (const { at, color } of glows) {
+      const [dx, dy, dz] = [at[0] - x, at[1] - y, at[2] - z];
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > 64) continue;
+      const d = Math.sqrt(d2) + 1e-4;
+      const facing = n ? (n[0] * dx + n[1] * dy + n[2] * dz) / d : 0.5;
+      if (facing <= 0 || space.ray(x, y, z, dx / d, dy / d, dz / d, d)) continue;
+      for (const k of [0, 1, 2]) glow[k] += color[k] * facing * Math.min(0.8, 1 / (d2 + 0.3)) * (1 - d2 / 64);
+    }
+    return glow;
+  };
   /** Light arriving along one ray. */
   const see = (x: number, y: number, z: number, dx: number, dy: number, dz: number): void => {
     for (let hop = 0; hop < 3; hop++) {
@@ -238,9 +254,10 @@ function work(job: Job & { pass: number }): void {
         const o = ((iz * PROBES.ny + iy) * PROBES.nx + ix) * 12;
         const e = lamplight(x, y, z, null, 6);
         const m = mirrored(x, y, z, null);
+        const w = glowing(x, y, z, null);
         // One sided light comes out as a quarter all around and the rest from where it shines.
         for (const k of [0, 1, 2]) {
-          sh[k * 4] += (e * lampColor[k] + m * sunColor[k]) * n * 0.25;
+          sh[k * 4] += (e * lampColor[k] + m * sunColor[k] + w[k]) * n * 0.25;
           for (const j of [1, 2, 3]) sh[k * 4 + j] += way[j - 1] * n * 0.25 * lampColor[k];
         }
         // Light falling on a surface that faces n is a + b . n, for each color.
@@ -283,7 +300,8 @@ function work(job: Job & { pass: number }): void {
       if (roomAt(at[0], at[1], at[2])) for (const side of thin ? [-1, 1] : [1]) {
         const e = lamplight(at[0] + n0[0] * side * 0.03, at[1] + n0[1] * side * 0.03, at[2] + n0[2] * side * 0.03, n0.map((q) => q * side), few ? 1 : 3) / (thin ? 2 : 1);
         const m = mirrored(at[0] + n0[0] * side * 0.03, at[1] + n0[1] * side * 0.03, at[2] + n0[2] * side * 0.03, n0.map((q) => q * side));
-        for (const q of [0, 1, 2]) dressNext[v * 3 + q] += e * lampColor[q] + m * sunColor[q];
+        const g = glowing(at[0] + n0[0] * side * 0.03, at[1] + n0[1] * side * 0.03, at[2] + n0[2] * side * 0.03, n0.map((q) => q * side));
+        for (const q of [0, 1, 2]) dressNext[v * 3 + q] += e * lampColor[q] + m * sunColor[q] + g[q];
       }
     }
   }
@@ -322,9 +340,10 @@ function work(job: Job & { pass: number }): void {
       normal[f.axis] = f.sign;
       const e = f.skin === 'lamp' ? 0 : lamplight(p[0], p[1], p[2], normal, few ? 1 : 5);
       const m = mirrored(p[0], p[1], p[2], normal);
-      r += (e * lampColor[0] + m * sunColor[0]) * n;
-      g += (e * lampColor[1] + m * sunColor[1]) * n;
-      b += (e * lampColor[2] + m * sunColor[2]) * n;
+      const w = glowing(p[0], p[1], p[2], normal);
+      r += (e * lampColor[0] + m * sunColor[0] + w[0]) * n;
+      g += (e * lampColor[1] + m * sunColor[1] + w[1]) * n;
+      b += (e * lampColor[2] + m * sunColor[2] + w[2]) * n;
       rough[o] = r / n;
       rough[o + 1] = g / n;
       rough[o + 2] = b / n;

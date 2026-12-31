@@ -127,6 +127,11 @@ export const LIGHT_PARS = /* glsl */ `
     return c + glow;
   }
 
+  /** In the office or the noodle bar. */
+  bool roofed(vec3 p) {
+    return (p.z < -8.0 && p.z > -26.0 && p.y < 8.1 && p.x > -8.0 && p.x < 14.0) || (p.x < -14.0 && p.x > -28.0 && p.y < 4.1 && p.z > -8.0 && p.z < 10.0);
+  }
+
   /** What a shiny surface mirrors: the plaza when it stands there, else the light in the air. The bounced light tells how open the place is. */
   vec3 reflected(vec3 place, vec3 way, float rough, vec3 bounced) {
     vec3 lo = vec3(${ROOM.lo.map((v) => v.toFixed(1)).join(', ')}), hi = vec3(${ROOM.hi.map((v) => v.toFixed(1)).join(', ')});
@@ -136,7 +141,7 @@ export const LIGHT_PARS = /* glsl */ `
     vec3 seen = textureLod(around, at, rough * 6.0).rgb;
     float open = smoothstep(0.1, 0.45, dot(bounced, vec3(0.34)));
     // Under a roof, lamps make a place just as bright, but nothing in there can see the plaza.
-    if ((place.z < -8.0 && place.y < 8.1 && place.x > -8.0 && place.x < 14.0) || (place.x < -14.0 && place.y < 4.1 && place.z > -8.0 && place.z < 10.0)) open = 0.0;
+    if (roofed(place)) open = 0.0;
     return mix(air(place, way), seen, open);
   }
 

@@ -17,6 +17,7 @@ Everything in the game that somebody else made, and where it came from. All of i
 | Surfaces `clean_asphalt`, `concrete_pavement_02`, `large_floor_tiles_02`, `plaster_grey_04`, `rock_face_03` | Poly Haven, by way of the same package |
 | Props `metal_stool_03`, `hanging_industrial_lamp`, `potted_plant_01`, `potted_plant_02`, `planter_box_02` | Poly Haven, by way of npm `fitout-assets` 1.2.0 |
 | Rooms behind the windows: `hotel_room`, `childrens_hospital`, `lythwood_lounge`, `combination_room`, `st_fagans_interior`, `wooden_lounge`, `fireplace`, `anniversary_lounge`, `phone_shop`, `colorful_studio`, `hospital_room`, `reading_room`, `gym_01`, `comfy_cafe`, `vintage_measuring_lab`, `cinema_lobby` | Poly Haven, by way of the public `kubric-public` bucket, `assets/HDRI_haven` |
+| The human body: base shape, targets, skins, eyes, hair, shoes and skeleton, in `public/people` | MakeHuman and MPFB (Data Collection AB, Joel Palmius, Jonas Hauquier), by way of npm `ara3d-data` 1.4.0 and PyPI `anny` 0.6.2 |
 
 ## Fonts (SIL Open Font License)
 

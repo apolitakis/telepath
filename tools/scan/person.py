@@ -1,0 +1,128 @@
+"""Gathers a person's parts, fits them to one skeleton and writes one .glb with everything in it."""
+import json, struct
+import bpy, cv2
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+import relief as R
+import wear as W
+
+def webp(a, q): return cv2.imencode('.webp', (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)[..., ::-1] if a.shape[-1] == 3 else (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)[..., [2, 1, 0, 3]], [cv2.IMWRITE_WEBP_QUALITY, q])[1].tobytes()
+def srgb(a): a = np.clip(a, 0, 1); return np.where(a <= .0031308, a * 12.92, 1.055 * np.power(np.maximum(a, 1e-6), 1 / 2.4) - .055)
+
+class Person:
+    def __init__(self, h, name): self.h, self.name, self.body, self.parts, self.materials = h, name, W.Body(h), [], {}
+    def material(self, name, **k): self.materials[name] = k
+    def add(self, material, p, t, uv, w=None, color=(1, 1, 1), n=None, only=None):
+        """w: bones per corner, else the nearest part of the body decides."""
+        p, t = np.asarray(p, float), np.asarray(t, int); w = self.body.weights(p, only=only) if w is None else (np.eye(len(self.h.names))[self.h.names.index(w)][None].repeat(len(p), 0) if isinstance(w, str) else w)
+        if n is None:
+            # Corners doubled for the picture's sake still share one normal.
+            _, first, back = np.unique((p * 20000).round(), axis=0, return_index=True, return_inverse=True); back = back.ravel(); n = W.normals(p[first], back[t])[back]
+        self.parts.append(dict(m=material, p=p, t=t, uv=np.asarray(uv, float), n=n, w=w, c=np.broadcast_to(np.asarray(color, float), (len(p), 3)).copy()))
+    def shade(self, rays=20, far=.35, seed=1, deep=.85):
+        """How much sky each corner sees past the rest of the person. Kept in the corners' colors."""
+        P = np.concatenate([q['p'] for q in self.parts if not q['m'].startswith(('hair', 'lash'))]); k = 0; T = []
+        for q in self.parts:
+            if not q['m'].startswith(('hair', 'lash')): T.append(q['t'] + k); k += len(q['p'])
+        T = np.concatenate(T); sc = bpy.context.scene; me = bpy.data.meshes.new('ao'); me.vertices.add(len(P)); me.vertices.foreach_set('co', W.B(P).astype(np.float32).ravel()); me.loops.add(T.size); me.loops.foreach_set('vertex_index', T.astype(np.int32).ravel()); me.polygons.add(len(T)); me.polygons.foreach_set('loop_start', np.arange(0, T.size, 3, dtype=np.int32)); me.update()
+        me.color_attributes.active_color = me.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT'); o = bpy.data.objects.new('ao', me); sc.collection.objects.link(o); sc.render.engine = 'CYCLES'; sc.cycles.samples = rays; sc.world = sc.world or bpy.data.worlds.new('w'); sc.world.light_settings.distance = far
+        for x in bpy.data.objects: x.select_set(False)
+        o.select_set(True); bpy.context.view_layer.objects.active = o; me.materials.append(bpy.data.materials.new('x')); bpy.ops.object.bake(type='AO', target='VERTEX_COLORS'); a = np.empty(len(P) * 4, np.float32); me.color_attributes['ao'].data.foreach_get('color', a); a = a.reshape(-1, 4)[:, 0]; bpy.data.objects.remove(o, do_unlink=True)
+        k = 0
+        for q in self.parts:
+            if q['m'].startswith(('hair', 'lash')): continue
+            v = a[k:k + len(q['p'])].copy(); k += len(q['p']); _, back = np.unique((q['p'] * 20000).round(), axis=0, return_inverse=True); back = back.ravel(); v = (np.bincount(back, v) / np.bincount(back))[back]
+            for _ in range(2): s = np.zeros(len(v)); c = np.zeros(len(v)); [(np.add.at(s, q['t'][:, i], v[q['t'][:, j]]), np.add.at(c, q['t'][:, i], 1)) for i, j in ((0, 1), (1, 2), (2, 0))]; v = v * .5 + s / np.maximum(c, 1) * .5
+            q['c'] *= (1 - deep + deep * np.clip(v * 1.15, 0, 1))[:, None]
+    def write(self, path):
+        h = self.h; blob, views, acc = bytearray(), [], []
+        def view(b, target=None):
+            while len(blob) % 4: blob.append(0)
+            v = {'buffer': 0, 'byteOffset': len(blob), 'byteLength': len(b)}; blob.extend(b)
+            if target: v['target'] = target
+            views.append(v); return len(views) - 1
+        def put(a, comp, typ, target=34962, norm=False, mm=False):
+            d = {'bufferView': view(a.tobytes(), target), 'componentType': comp, 'count': len(a), 'type': typ}
+            if norm: d['normalized'] = True
+            if mm: d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
+            acc.append(d); return len(acc) - 1
+        images, textures, mats, order = [], [], [], sorted({q['m'] for q in self.parts}); seen = {}
+        def picture(a, q):
+            key = id(a)
+            if key not in seen: images.append({'bufferView': view(webp(a, q) if isinstance(a, np.ndarray) else a), 'mimeType': 'image/webp'}); textures.append({'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': len(images) - 1}}}); seen[key] = len(textures) - 1
+            return {'index': seen[key]}
+        for name in order:
+            k = self.materials[name]; m = {'name': name, 'pbrMetallicRoughness': {'metallicFactor': k.get('metal', 1. if 'orm' in k else 0.), 'roughnessFactor': k.get('rough', 1.)}}; pbr = m['pbrMetallicRoughness']
+            if 'color' in k: pbr['baseColorTexture'] = picture(k['color'], 88)
+            if 'tint' in k: pbr['baseColorFactor'] = [*k['tint'], 1]
+            if 'orm' in k: pbr['metallicRoughnessTexture'] = picture(k['orm'], 86); m['occlusionTexture'] = picture(k['orm'], 86)
+            if 'normal' in k: m['normalTexture'] = {**picture(k['normal'], 92), 'scale': k.get('bump', 1.)}
+            if 'glow' in k: m['emissiveTexture'] = picture(k['glow'], 85); m['emissiveFactor'] = [1, 1, 1]
+            if k.get('cut'): m['alphaMode'] = 'MASK'; m['alphaCutoff'] = k['cut']
+            if k.get('blend'): m['alphaMode'] = 'BLEND'
+            if k.get('both'): m['doubleSided'] = True
+            mats.append(m)
+        prims = []
+        for name in order:
+            qs = [q for q in self.parts if q['m'] == name]; k = 0; T = []
+            for q in qs: T.append(q['t'] + k); k += len(q['p'])
+            p, n, uv, w, c = (np.concatenate([q[x] for q in qs]) for x in ('p', 'n', 'uv', 'w', 'c')); T = np.concatenate(T); j = np.argsort(-w, 1)[:, :4]; v = np.take_along_axis(w, j, 1); v /= v.sum(1, keepdims=True); j[v < 1e-3] = 0
+            b = np.round(v * 255).astype(int); b[:, 0] += 255 - b.sum(1)
+            prims.append({'attributes': {'POSITION': put(p.astype('<f4'), 5126, 'VEC3', mm=True), 'NORMAL': put(n.astype('<f4'), 5126, 'VEC3'), 'TEXCOORD_0': put(uv.astype('<f4'), 5126, 'VEC2'), 'COLOR_0': put((np.clip(np.c_[c, np.ones(len(c))], 0, 1) * 65535 + .5).astype('<u2'), 5123, 'VEC4', norm=True), 'JOINTS_0': put(j.astype('u1'), 5121, 'VEC4'), 'WEIGHTS_0': put(b.astype('u1'), 5121, 'VEC4', norm=True)}, 'indices': put(T.astype('<u4').ravel(), 5125, 'SCALAR', 34963), 'material': order.index(name)})
+        names = h.names; at = {n: h.bones[n]['head'] if n != 'Root' else np.zeros(3) for n in names}; nodes = []
+        for n in names: up = h.bones[n]['parent']; nodes.append({'name': n, 'translation': (at[n] - (at[up] if up else 0)).tolist(), 'children': [names.index(c) for c in names if h.bones[c]['parent'] == n]})
+        for x in nodes:
+            if not x['children']: del x['children']
+        inv = np.zeros((len(names), 16), '<f4'); inv[:, [0, 5, 10, 15]] = 1
+        for i, n in enumerate(names): inv[i, 12:15] = -at[n]
+        ib = put(inv, 5126, 'MAT4', None); nodes.append({'name': self.name, 'mesh': 0, 'skin': 0}); js = {'asset': {'version': '2.0', 'copyright': 'See docs/CREDITS.md'}, 'extensionsUsed': ['EXT_texture_webp'], 'extensionsRequired': ['EXT_texture_webp'], 'scene': 0, 'scenes': [{'nodes': [names.index('Root'), len(nodes) - 1]}], 'nodes': nodes, 'meshes': [{'name': self.name, 'primitives': prims}], 'skins': [{'joints': list(range(len(names))), 'skeleton': names.index('Root'), 'inverseBindMatrices': ib}], 'materials': mats, 'textures': textures, 'images': images, 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}], 'accessors': acc, 'bufferViews': views, 'buffers': [{'byteLength': 0}]}
+        while len(blob) % 4: blob.append(0)
+        js['buffers'][0]['byteLength'] = len(blob); j = json.dumps(js, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(blob)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(blob), b'BIN\0') + bytes(blob))
+        print(f"{self.name}: {sum(len(q['t']) for q in self.parts) / 1000:.0f}k triangles, {len(blob) / 1e6:.1f} MB before packing", {m: sum(len(q['t']) for q in self.parts if q['m'] == m) for m in order})
+
+class Plates:
+    """Plates share one atlas. Each has a drawing of its own, or another plate's."""
+    def __init__(self, person, material, grain, size=2048, **age): self.o, self.m, self.grain, self.size, self.age, self.todo = person, material, grain, size, age, []
+    def put(self, p, name, draw=None, w=None, base=None, only=None, tint=(1, 1, 1), **age): self.todo.append((p, name, draw, w, base or {}, only, tint, age))
+    def tuck(self, p, f, gap=.004, reach=.045, skip=()):
+        """Presses cloth down under the plates that lie on it."""
+        from scipy.spatial import cKDTree
+        A, N, D = [], [], []
+        for q, name, *_ in self.todo:
+            if name in skip: continue
+            i = q[2:-2, 2:-2]; h, w = i.shape[:2]; n = W.unit(np.cross(np.gradient(i, axis=1), np.gradient(i, axis=0))); deep = np.linalg.norm(q[0, w // 2] - q[1, w // 2]); out = i - q.reshape(-1, 3).mean(0); n *= np.sign((n * out).sum()); A.append(i.reshape(-1, 3)); N.append(n.reshape(-1, 3)); D.append(np.full(h * w, .012))
+        A, N, D = map(np.concatenate, (A, N, D)); p = p.copy()
+        for _ in range(3):
+            d, i = cKDTree(A).query(p); e = p - A[i]; high = (e * N[i]).sum(1); side = np.linalg.norm(e - N[i] * high[:, None], axis=1); bad = (d < reach) & (high > -(D[i] + gap)) & (side < .012); p[bad] -= N[i][bad] * (high + D[i] + gap)[bad][:, None]; q = W.smooth(p, f, 1); near = d < reach * 1.3; p[near] = q[near]
+        return p
+    def place(self, px, wh):
+        """Rows of falling height. Gives nothing back if they don't fit."""
+        g, n, x, y, row, out = 6, self.size, 0, 0, 0, {}
+        for k, (w, h) in sorted(wh.items(), key=lambda q: -q[1][1]):
+            w, h = max(16, int(w * 1000 * px)), max(16, int(h * 1000 * px))
+            if x + w + 2 * g > n: x = 0; y += row; row = 0
+            if w + 2 * g > n or y + h + 2 * g > n: return None
+            out[k] = x + g, y + g, w, h; x += w + 2 * g; row = max(row, h + 2 * g)
+        return out
+    def close(self, glow=(1, .45, .1), **k):
+        from concurrent.futures import ThreadPoolExecutor
+        size = self.size; wh = {}
+        for p, name, *_ in self.todo:
+            if name not in wh: i = p[3:-3, 3:-3]; wh[name] = np.linalg.norm(np.diff(i, axis=1), axis=-1).sum(1).max(), np.linalg.norm(np.diff(i, axis=0), axis=-1).sum(0).max()
+        px = next(q for q in np.arange(4, .3, -.02) if self.place(q, wh)); at = self.place(px, wh); n = (size, size); color, normal, orm, light = np.full((*n, 3), .05, np.float32), np.zeros((*n, 3), np.float32), np.ones((*n, 3), np.float32) * [1, .5, 0], np.zeros((*n, 3), np.float32); normal[..., 2] = 1; first = {}
+        for q in self.todo: first.setdefault(q[1], q)
+        def draw(i, name):
+            _, _, d, _, base, _, _, age = first[name]; s = R.Sheet(*wh[name], px, **base); s.w, s.h = at[name][2:]; s.__init__(s.w / px / 1000 + 1e-7, s.h / px / 1000 + 1e-7, px, **base)
+            if d: d(s)
+            f = R.finish(s, self.grain, seed=i + 1, **{**self.age, **age}); x, y, w0, h0 = at[name]; g = 5; pad = lambda a: cv2.copyMakeBorder(np.asarray(a, np.float32), g, g, g, g, cv2.BORDER_REPLICATE).reshape(s.h + 2 * g, s.w + 2 * g, -1); here = np.s_[y - g:y + s.h + g, x - g:x + s.w + g]; color[here], normal[here], orm[here], light[here] = (pad(f[k]) for k in ('color', 'normal', 'orm', 'glow'))
+        with ThreadPoolExecutor(4) as ex: list(ex.map(lambda a: draw(*a), enumerate(first)))
+        for p, name, _, w, _, only, tint, _ in self.todo:
+            h, wn = p.shape[:2]; q, t, uv = grid(p, at[name], size); fn = W.normals(q, t); out = p[h // 2, wn // 2] - p[-1].mean(0) * .5 - p[0].mean(0) * .5; mid = np.ravel_multi_index((h // 2, wn // 2), (h, wn)); out = W.unit(p[h // 2, wn // 2] - p[h // 2, 0]) + W.unit(p[h // 2, wn // 2] - p[h // 2, -1]) if name in ('belt', 'collar') else out
+            self.o.add(self.m, q, t if (fn[mid] * out).sum() > 0 else t[:, ::-1], uv, w, tint, only=only)
+        self.o.material(self.m, color=srgb(color), normal=normal * .5 + .5, orm=orm, **({'glow': srgb(light * np.array(glow))} if light.any() else {}), **k); print(f'{self.m}: {px:.2f} pixels per millimeter, {len(first)} drawings on {len(self.todo)} plates')
+
+def grid(p, r, size):
+    h, w = p.shape[:2]; x, y, rw, rh = r
+    spread = lambda n: np.clip(np.r_[-.006, -.004, -.002, np.linspace(0, 1, n - 6), 1.002, 1.004, 1.006], -.01, 1.01)
+    U, V = np.meshgrid(spread(w), spread(h)); uv = np.stack([(x + U * rw) / size, (y + V * rh) / size], -1).reshape(-1, 2); i = np.arange(h * w).reshape(h, w); q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4); return p.reshape(-1, 3), np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), uv

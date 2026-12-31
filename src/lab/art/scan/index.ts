@@ -1,11 +1,13 @@
 import {
   CubeCamera, HalfFloatType, LinearMipmapLinearFilter, LinearFilter, Mesh, NoColorSpace, PMREMGenerator, RepeatWrapping, SphereGeometry, SRGBColorSpace,
-  Texture, TextureLoader, Vector2, WebGLCubeRenderTarget, type IUniform, type Material, type Object3D,
+  Texture, TextureLoader, Vector2, Vector3, WebGLCubeRenderTarget, type IUniform, type Material, type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Art, Stage } from '../../art.ts';
+import { CORNER } from '../../corner.ts';
 import { Wet } from '../../wet.ts';
+import { person, RELAXED, type Standing } from './people.ts';
 import { surface, type Look, type Shared } from './surface.ts';
 import { glass, panes, screen, sky, towers } from './towers.ts';
 
@@ -45,7 +47,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
     ...names.map((n) => n.slice('./assets/'.length)).filter((n) => /\.(webp|jpg)$/.test(n)).map(load),
   ]);
 
-  const shared: Shared = { light: { value: pictures.get('light')! }, grime: { value: pictures.get('grime')! }, roomPicture: { value: pictures.get('rooms')! }, time: { value: 0 } };
+  const shared: Shared = { light: { value: pictures.get('light')! }, grime: { value: pictures.get('grime')! }, roomPicture: { value: pictures.get('rooms')! }, time: { value: 0 }, feet: { value: CORNER.people.map((p) => new Vector3(p.at[0], p.at[2], 0)) } };
   const cube = new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
   const uniforms: Record<string, IUniform> = {
     street: { value: null }, mirrorOn: { value: 0 }, grimePicture: shared.grime, roomPicture: shared.roomPicture, time: shared.time,
@@ -95,6 +97,12 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
   dome.frustumCulled = false;
   scene.add(dome);
 
+  const [guard] = CORNER.people;
+  const people: Standing[] = [
+    await person(gltf, `${import.meta.env.BASE_URL}people/guard.glb`, { at: guard.at, yaw: guard.yaw, pose: RELAXED }),
+  ];
+  for (const p of people) scene.add(p.root);
+
   // One look around from the middle of the street, for everything that mirrors it.
   const around = new CubeCamera(0.1, 1400, cube);
   around.position.set(0, 4, -5);
@@ -112,6 +120,7 @@ export async function build({ renderer, scene, progress }: Stage): Promise<Art> 
   return {
     update(seconds, camera) {
       shared.time.value = seconds;
+      for (const p of people) p.update(seconds);
       wet.draw(renderer, scene, camera);
     },
     resize: (w, h) => wet.resize(w, h),

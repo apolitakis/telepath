@@ -1,4 +1,4 @@
-import { MeshStandardMaterial, ShaderChunk, type Side, type Texture, FrontSide, DoubleSide } from 'three';
+import { MeshStandardMaterial, type Vector3, ShaderChunk, type Side, type Texture, FrontSide, DoubleSide } from 'three';
 import { GAIN } from './lights.ts';
 import { air, boxed, glows, LAMP_COUNT, neons, rooms, tints } from './glsl.ts';
 
@@ -8,6 +8,8 @@ export interface Shared {
   grime: { value: Texture | null };
   roomPicture: { value: Texture | null };
   time: { value: number };
+  /** Where people stand, seen from above. */
+  feet: { value: Vector3[] };
 }
 
 export interface Look {
@@ -33,10 +35,34 @@ export interface Look {
   cut?: boolean; side?: Side; glow?: 'neon' | 'lamp' | 'box' | 'through'; clear?: number;
 }
 
-const env = ShaderChunk.envmap_physical_pars_fragment.replaceAll(
+export const env = ShaderChunk.envmap_physical_pars_fragment.replaceAll(
   'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
   'reflectVec = alongStreet( transformDirectionByInverseViewMatrix( reflectVec, viewMatrix ), vWorld );',
 );
+
+/** Light and shine from every lamp, for one point. Things that move get it whole, the rest only its direction. */
+export const lampLoop = (live: boolean): string => /* glsl */ `
+          vec3 N = normalize((vec4(normal, 0.0) * viewMatrix).xyz), eyeTo = normalize(cameraPosition - vWorld), mirror = reflect(-eyeTo, N);
+          vec3 flatE = vec3(0.0), bentE = vec3(0.0), shine = vec3(0.0);
+          vec3 bends = fwidth(N); float a = min(1.0, sqrt(pow(material.roughness, 4.0) + min(dot(bends, bends) * 0.5, 0.3))), NV = clamp(dot(N, eyeTo), 0.02, 1.0);
+          for (int i = 0; i < ${LAMP_COUNT}; i++) {
+            vec3 to = lampAt[i] - vWorld; float rr = dot(lampRight[i], lampRight[i]), uu = dot(lampUp[i], lampUp[i]);
+            // Diffuse: from the nearest part of the sign.
+            vec3 near = lampAt[i] - lampRight[i] * clamp(dot(to, lampRight[i]) / rr, -0.7, 0.7) - lampUp[i] * clamp(dot(to, lampUp[i]) / uu, -0.7, 0.7);
+            vec3 L = near - vWorld; float d2 = dot(L, L); L *= inversesqrt(d2);
+            vec3 out3 = normalize(cross(lampRight[i], lampUp[i])); float face = dot(out3, -L); face = lampOne[i] > 0.5 ? max(face, 0.0) : abs(face) * 0.6 + 0.4;
+            float size = 4.0 * sqrt(rr * uu), power = size * face / (d2 + size * 0.35);
+            flatE += lampColor[i] * power * max(dot(flatN, L), 0.0);
+            bentE += lampColor[i] * power * ${live ? 'max((dot(N, L) + 0.12) / 1.12, 0.0)' : 'max(dot(N, L), 0.0)'};
+            // Shine: from the part nearest to the mirrored line of sight.
+            vec3 hitP = vWorld + mirror * max(dot(to, mirror), 0.0) - lampAt[i];
+            vec3 S = lampAt[i] + lampRight[i] * clamp(dot(hitP, lampRight[i]) / rr, -1.0, 1.0) + lampUp[i] * clamp(dot(hitP, lampUp[i]) / uu, -1.0, 1.0) - vWorld;
+            float s2 = dot(S, S); S *= inversesqrt(s2); vec3 H = normalize(S + eyeTo); float NH = clamp(dot(N, H), 0.0, 1.0), NS = clamp(dot(N, S), 0.0, 1.0);
+            float wide = clamp(a + sqrt(size) / (3.0 * sqrt(s2)), 0.0, 1.0), q = NH * NH * (a * a - 1.0) + 1.0, D = a * a / (3.14159 * q * q) * (a * a) / (wide * wide);
+            float V = 0.5 / (NS * (NV * (1.0 - a) + a) + NV * (NS * (1.0 - a) + a) + 1e-4);
+            vec3 F = material.specularColor + (1.0 - material.specularColor) * pow(1.0 - clamp(dot(H, eyeTo), 0.0, 1.0), 5.0);
+            shine += lampColor[i] * size * face / (s2 + size * 0.35) * D * V * F * NS;
+          }`;
 
 let made = 0;
 export function surface(shared: Shared, look: Look): MeshStandardMaterial {
@@ -46,7 +72,7 @@ export function surface(shared: Shared, look: Look): MeshStandardMaterial {
   const textured = Boolean(look.color);
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      lightPicture: shared.light, grimePicture: shared.grime, roomPicture: shared.roomPicture, time: shared.time,
+      lightPicture: shared.light, grimePicture: shared.grime, roomPicture: shared.roomPicture, time: shared.time, feet: shared.feet,
       scanColor: { value: look.color ?? null }, scanNormal: { value: look.normal ?? null }, scanSurface: { value: look.surface ?? null },
     });
     shader.vertexShader = shader.vertexShader
@@ -61,7 +87,7 @@ export function surface(shared: Shared, look: Look): MeshStandardMaterial {
     const at = look.own ? 'vAt' : `vAt / ${(look.size ?? 1).toFixed(3)}`;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D lightPicture, grimePicture, scanColor, scanNormal, scanSurface; uniform float time;
+        uniform sampler2D lightPicture, grimePicture, scanColor, scanNormal, scanSurface; uniform float time; uniform vec3 feet[2];
         varying vec3 vWorld; varying vec3 vFlat; varying vec2 vAt; varying vec2 vExtra; varying vec3 vKept;
         ${air} ${boxed} ${tints} ${look.glow === 'neon' ? neons : ''} ${look.glow === 'lamp' ? glows : ''} ${rooms}
         vec2 turned(vec2 p) { return mat2(0.8, 0.6, -0.6, 0.8) * p * 0.93 + 0.37; }`)
@@ -112,27 +138,7 @@ export function surface(shared: Shared, look: Look): MeshStandardMaterial {
         }` : '')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         {
-          vec3 N = normalize((vec4(normal, 0.0) * viewMatrix).xyz), eyeTo = normalize(cameraPosition - vWorld), mirror = reflect(-eyeTo, N);
-          vec3 flatE = vec3(0.0), bentE = vec3(0.0), shine = vec3(0.0);
-          vec3 bends = fwidth(N); float a = min(1.0, sqrt(pow(material.roughness, 4.0) + min(dot(bends, bends) * 0.5, 0.3))), NV = clamp(dot(N, eyeTo), 0.02, 1.0);
-          for (int i = 0; i < ${LAMP_COUNT}; i++) {
-            vec3 to = lampAt[i] - vWorld; float rr = dot(lampRight[i], lampRight[i]), uu = dot(lampUp[i], lampUp[i]);
-            // Diffuse: from the nearest part of the sign.
-            vec3 near = lampAt[i] - lampRight[i] * clamp(dot(to, lampRight[i]) / rr, -0.7, 0.7) - lampUp[i] * clamp(dot(to, lampUp[i]) / uu, -0.7, 0.7);
-            vec3 L = near - vWorld; float d2 = dot(L, L); L *= inversesqrt(d2);
-            vec3 out3 = normalize(cross(lampRight[i], lampUp[i])); float face = dot(out3, -L); face = lampOne[i] > 0.5 ? max(face, 0.0) : abs(face) * 0.6 + 0.4;
-            float size = 4.0 * sqrt(rr * uu), power = size * face / (d2 + size * 0.35);
-            flatE += lampColor[i] * power * max(dot(flatN, L), 0.0);
-            bentE += lampColor[i] * power * ${look.lit === 'live' ? 'max((dot(N, L) + 0.12) / 1.12, 0.0)' : 'max(dot(N, L), 0.0)'};
-            // Shine: from the part nearest to the mirrored line of sight.
-            vec3 hitP = vWorld + mirror * max(dot(to, mirror), 0.0) - lampAt[i];
-            vec3 S = lampAt[i] + lampRight[i] * clamp(dot(hitP, lampRight[i]) / rr, -1.0, 1.0) + lampUp[i] * clamp(dot(hitP, lampUp[i]) / uu, -1.0, 1.0) - vWorld;
-            float s2 = dot(S, S); S *= inversesqrt(s2); vec3 H = normalize(S + eyeTo); float NH = clamp(dot(N, H), 0.0, 1.0), NS = clamp(dot(N, S), 0.0, 1.0);
-            float wide = clamp(a + sqrt(size) / (3.0 * sqrt(s2)), 0.0, 1.0), q = NH * NH * (a * a - 1.0) + 1.0, D = a * a / (3.14159 * q * q) * (a * a) / (wide * wide);
-            float V = 0.5 / (NS * (NV * (1.0 - a) + a) + NV * (NS * (1.0 - a) + a) + 1e-4);
-            vec3 F = material.specularColor + (1.0 - material.specularColor) * pow(1.0 - clamp(dot(H, eyeTo), 0.0, 1.0), 5.0);
-            shine += lampColor[i] * size * face / (s2 + size * 0.35) * D * V * F * NS;
-          }
+${lampLoop(look.lit === 'live')}
           float lum = dot(flatE, vec3(0.3, 0.6, 0.1)) + 0.02, lumBent = dot(bentE, vec3(0.3, 0.6, 0.1)) + 0.02;
           ${look.lit === 'live' ? /* glsl */ `
             vec3 light = bentE; float open = 1.0;` : look.lit === 'far' ? 'vec3 light = vec3(0.10, 0.09, 0.11); float open = 0.0;' : /* glsl */ `
@@ -140,6 +146,10 @@ export function surface(shared: Shared, look: Look): MeshStandardMaterial {
             // The bake knows how much light arrives, the lamps know from where. Together they light the bumps.
             vec3 light = kept * clamp(mix(1.0, lumBent / lum, 0.85), 0.0, 3.0);
             float open = clamp(dot(kept, vec3(0.3, 0.6, 0.1)) / lum, 0.0, 1.2);`}
+          ${look.lit === 'map' ? /* glsl */ `if (flatN.y > 0.5) for (int i = 0; i < 2; i++) {
+            // People don't move the baked light, so the ground under them darkens here.
+            vec2 off = (vWorld.xz - feet[i].xy) / 0.34; light *= 1.0 - 0.8 * exp(-dot(off, off)) - 0.15 * exp(-dot(off, off) * 0.12);
+          }` : ''}
           light *= ${GAIN.toFixed(1)} / (1.0 + dot(light, vec3(0.3, 0.6, 0.1)) * 1.6); shine *= ${GAIN.toFixed(1)};
           reflectedLight.indirectDiffuse ${look.lit === 'live' ? '+=' : '='} light * RECIPROCAL_PI * material.diffuseColor * kinds.${look.own ? 'b' : 'r'};
           float gloss = smoothstep(0.12, 0.36, sqrt(a));

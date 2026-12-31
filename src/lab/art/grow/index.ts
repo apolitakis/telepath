@@ -1,41 +1,28 @@
-import { BackSide, BoxGeometry, Color, CubeCamera, GLSL3, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4, WebGLCubeRenderTarget, type BufferGeometry, type Material } from 'three';
+import { BoxGeometry, Color, CubeCamera, HalfFloatType, LinearMipmapLinearFilter, Mesh, Vector3, Vector4, WebGLCubeRenderTarget, type BufferGeometry, type Material, type ShaderMaterial } from 'three';
 import type { Art, Stage } from '../../art.ts';
 import { CORNER } from '../../corner.ts';
+import { growCity, type Plan, type Tower } from './city.ts';
 import { bar, shopfronts } from './bar.ts';
 import { Finish } from './finish.ts';
 import { clearGlass, windowGlass, Windows } from './glass.ts';
 import { housing } from './housing.ts';
 import { Kit } from './kit.ts';
-import { growLight, SKY, type Lamp, type Solid } from './light.ts';
+import { growLight, type Lamp, type Solid } from './light.ts';
 import { Mirror } from './mirror.ts';
-import { NOISE } from './noise.ts';
 import { breathe, guard, passerby, stand } from './people.ts';
 import { lamp, signs } from './signs.ts';
 import { shared, skin } from './skin.ts';
-import { furniture, road, walks } from './street.ts';
+import { furniture, road, STREET_LAMPS, walks } from './street.ts';
 import { growSurfaces } from './surfaces.ts';
 import { lobby, tower } from './tower.ts';
-import { skyline } from './towers.ts';
 
 const wait = (): Promise<void> => new Promise((done) => setTimeout(done));
 
-function sky(): Mesh {
-  const m = new Mesh(new SphereGeometry(1200, 48, 24), new ShaderMaterial({
-    glslVersion: GLSL3, side: BackSide, depthWrite: false, uniforms: shared,
-    vertexShader: 'out vec3 way; void main() { way = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `in vec3 way; out vec4 result; uniform float seconds; ${NOISE} ${SKY}
-      void main() {
-        vec3 d = normalize(way); vec3 c = skyGlow(d);
-        // Torn cloud at 420 m drags its lit belly over the roofs.
-        vec2 at = d.xz / max(d.y, 0.05) * 0.42 + vec2(seconds * 0.004, 0.0);
-        float a = fbm(at * 0.11 + 0.5, ivec2(6), 6, 0.55, 3), b = fbm(at * 0.11 + 0.5 + a * 0.05, ivec2(17), 5, 0.6, 9);
-        c *= 1.0 + smoothstep(0.02, 0.3, d.y) * (0.9 * a + 0.5 * b);
-        result = vec4(max(c, 0.0), 1.0);
-      }`,
-  }));
-  m.frustumCulled = false;
-  m.renderOrder = -1;
-  return m;
+/** The towers down the street and behind you. The nearest show every post, and each plan is picked for what it looks like from here. */
+function skyline(): Tower[] {
+  const plans: Plan[] = ['homes', 'curtain', 'drum', 'twins', 'stepped', 'spire', 'stack', 'frame', 'homes', 'stepped', 'stack', 'homes'];
+  const more: [number, number, number, number][] = [[-120, -190, 40, 260], [120, -200, 38, 220], [4, -330, 46, 300], [-60, -330, 50, 330], [90, -330, 50, 280], [-150, -90, 40, 170], [140, -60, 40, 200], [-64, 24, 30, 160], [66, 40, 30, 190], [-110, 40, 40, 250], [20, 90, 40, 270], [-40, 100, 44, 200], [110, 90, 50, 310]];
+  return [...CORNER.far, ...more].map(([x, z, wide, high], i) => ({ x, z, wide, deep: wide * (i % 4 === 1 ? 0.85 : 1), high, seed: i + 3, plan: plans[i], detail: Math.hypot(x, z) < 180 ? 2 : 1 }));
 }
 
 /** What light bounces off, in boxes. */
@@ -66,7 +53,7 @@ function solids(): Solid[] {
 function lamps(): Lamp[] {
   const out: Lamp[] = [];
   const flat = (x: number, y: number, z: number, wide: number, deep: number, color: number, much: number): void =>
-    void out.push({ at: new Vector3(x, y, z), right: new Vector3(wide / 2, 0, 0), up: new Vector3(0, 0, deep / 2), color: new Color(color).multiplyScalar(much) });
+    void out.push({ at: new Vector3(x, y, z), right: new Vector3(wide / 2, 0, 0), up: new Vector3(0, 0, deep / 2), color: new Color(color).multiplyScalar(much * 1.8) });
   // The bar's tubes and lanterns, the lobby's ceiling and wall, the canopy, the parking hall.
   for (const z of [-9.1, -6.8, -4.6]) flat(-10.96, 3.3, z, 0.4, 1.4, 0xffbe7a, 7);
   flat(-13.6, 2.6, -8, 0.6, 2.6, 0xffc98a, 3);
@@ -74,6 +61,7 @@ function lamps(): Lamp[] {
   out.push(lamp([20.8, 3.4, -8], -90, 9, 6, 0xffa860, 0.5));
   for (const z of [-11.5, -8, -4.5]) flat(7.8, 4.53, z, 1.4, 1.6, 0xfff0d8, 1.9);
   for (const z of [-23.3, -20.7]) flat(13, 3.7, z, 6, 0.4, 0xeef2e0, 4);
+  for (const [x, y, z] of STREET_LAMPS) flat(x, y, z, 0.7, 0.3, 0xffdcb0, 62);
   return out;
 }
 
@@ -97,8 +85,11 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
     scene.add(mesh);
     return mesh;
   };
+  const city = growCity(renderer, skyline());
+  scene.add(city.object);
+  shared.rain.value = (city.object.children[0] as Mesh<BufferGeometry, ShaderMaterial>).material.uniforms.rain.value;
+  clock('city');
   const near = new Kit();
-  const far = new Kit();
   const windows = new Windows();
   const board = signs(near, scene, renderer);
   housing(near, windows);
@@ -106,14 +97,13 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   bar(near);
   furniture(near, windows);
   await wait();
+  clock('street');
   tower(near, windows);
   lobby(near);
-  skyline(far, windows);
   progress(0.5);
   await wait();
   const plain = skin();
   put(near.geometry(), plain);
-  put(far.geometry(), plain);
   put(windows.geometry(), windowGlass());
   const ground = [new Kit(), new Kit()];
   road(ground[0]);
@@ -123,11 +113,13 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
   mirror.hidden.push(put(ground[1].geometry(), skin({ ground: 'walk' })));
   const pane = new Mesh(new BoxGeometry(0.02, 7.1, 10), clearGlass());
   pane.position.set(9, 3.7, -8);
-  scene.add(pane, sky());
+  scene.add(pane);
 
-  const them = [guard(), passerby()];
+  clock('buffers');
+  const them = ask.has('nobody') ? [] : [guard(), passerby()];
   await wait();
   CORNER.people.forEach(({ at, yaw }, i) => {
+    if (!them[i]) return;
     stand(them[i], at, yaw, scene);
     const [low, high] = [shared.rodLow.value as Vector4[], shared.rodHigh.value as Vector4[]];
     low[i * 2].set(at[0], at[1] + 0.12, at[2], 0.14);
@@ -176,6 +168,7 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
       shared.seconds.value = seconds;
       them.forEach((parts, i) => parts.forEach((p) => breathe(p, seconds, i * 2.1)));
       board.update(seconds);
+      city.update(seconds);
       mirror.draw(renderer, scene, camera);
     },
     draw: (seconds) => finish.draw(scene, camera, seconds),
@@ -187,6 +180,7 @@ export async function build({ scene, renderer, camera, progress }: Stage): Promi
       finish.dispose();
       mirror.dispose();
       around.dispose();
+      city.dispose();
       surfaces.dispose();
       for (const t of light.textures) t.dispose();
       scene.traverse((o) => o instanceof Mesh && o.geometry.dispose());

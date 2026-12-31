@@ -5,6 +5,7 @@ import { dice, type Kit } from './kit.ts';
 type P3 = [number, number, number];
 const [X, , Z0, X1, HIGH, Z1] = CORNER.tower;
 const [, , LZ0, LX1, , LZ1] = CORNER.lobby;
+const SCREEN = CORNER.signs[3];
 const BASE = 7.4;
 const FLOOR = 4.2;
 const BAY = 1.6;
@@ -26,6 +27,9 @@ export function tower(kit: Kit, windows: Windows): void {
       const y = BASE + f * FLOOR;
       if (f > 14 && f % 4) continue;
       const tall = f > 14 ? FLOOR * 4 : FLOOR;
+      // The screen hangs in front of these.
+      const behind = z > SCREEN.at[2] - SCREEN.size[0] / 2 - 0.4 && z < SCREEN.at[2] + SCREEN.size[0] / 2 + 0.4 && y < SCREEN.at[1] + SCREEN.size[1] / 2 + 0.6;
+      if (behind) continue;
       kit.box(X - 0.07, y + 0.012, z - 0.03, X + 0.1, y + tall - 0.012, z + 0.03, 0.004);
       kit.box(X - 0.3, y + 0.012, z - 0.009, X - 0.07, y + tall - 0.012, z + 0.009, 0.003);
       if (main) kit.use('worn', 0x2c3136).box(X - 0.62, y, z - 0.16, X - 0.3, y + tall, z + 0.16, 0.02).use('zinc', 0xffffff, { rough: 0.8 });
@@ -34,7 +38,7 @@ export function tower(kit: Kit, windows: Windows): void {
   for (let f = 0; f <= floors; f++) {
     const y = BASE + f * FLOOR;
     kit.use('zinc', 0xffffff, { rough: 0.8 }).box(X - 0.09, y + 0.68, Z0, X + 0.1, y + 0.74, Z1, 0.004).box(X - 0.09, y - 0.03, Z0, X + 0.1, y + 0.03, Z1, 0.004);
-    if (f % 6 === 0) kit.use('worn', 0x2c3136).box(X - 0.75, y - 0.25, Z0 - 0.3, X, y + 0.25, Z1 + 0.3, 0.03);
+    if (f && f % 6 === 0) kit.use('worn', 0x2c3136).box(X - 0.75, y - 0.25, Z0 - 0.3, X, y + 0.25, Z1 + 0.3, 0.03);
   }
   for (const [z, s] of [[Z1, 1], [Z0, -1]] as const) for (let x = X; x <= X1; x += BAY * 2) kit.use('zinc').box(x - 0.04, BASE, z, x + 0.04, HIGH, z + s * 0.25, 0.004);
   // Up top: setbacks, a screen of blades, masts.

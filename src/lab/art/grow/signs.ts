@@ -8,7 +8,7 @@ import { Press } from './surfaces.ts';
 
 const rad = Math.PI / 180;
 export function lamp(at: [number, number, number], yaw: number, wide: number, high: number, color: number, much: number, both = false): Lamp {
-  const c = new Color(color).multiplyScalar(much);
+  const c = new Color(color).multiplyScalar(much * 2.3);
   return { at: new Vector3(...at), right: new Vector3(Math.cos(yaw * rad), 0, -Math.sin(yaw * rad)).multiplyScalar(wide / 2), up: new Vector3(0, high / 2, 0), color: c, both };
 }
 

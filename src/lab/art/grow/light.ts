@@ -21,8 +21,34 @@ export interface Solid {
 /** Where light is known: one reading every half meter, tighter near the ground. */
 export const FIELD = { x0: -15, x1: 21.5, y1: 52, z0: -46, z1: 14, nx: 74, ny: 34, nz: 121 };
 
+/** Beyond the corner there are no readings, only the city's own glow: warm from the streets below, cold from above. */
+const CITY_GLOW = /* glsl */ `
+vec3 cityGlow(vec3 p, out vec3 way) {
+  way = normalize(vec3(sin(p.x * 0.031), -0.55, cos(p.z * 0.027))) * 0.62;
+  return vec3(0.095, 0.074, 0.062) * exp(-max(p.y, 0.0) / 42.0) + vec3(0.0125, 0.014, 0.020);
+}
+/** Light from a main direction (r, g and l hold one for each color) falling on a surface that faces n. */
+vec3 fall(vec3 mean, vec3 r, vec3 g, vec3 l, vec3 n) {
+  vec3 len = max(vec3(length(r), length(g), length(l)), 1e-6);
+  vec3 h = 0.5 + 0.5 * vec3(dot(r, n), dot(g, n), dot(l, n)) / len;
+  vec3 k = min(len / mean, 0.98), pw = 1.0 + 2.0 * k, w = (1.0 - k) / (1.0 + k);
+  return mean * (w + (1.0 - w) * (pw + 1.0) * pow(h, pw));
+}
+`;
+
+/** The same call as FIELD_READ's, for places that have no readings at all. */
+export const FIELD_NONE = /* glsl */ `
+${CITY_GLOW}
+vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
+  vec3 way; mean = cityGlow(p, way);
+  from = way * dot(mean, vec3(0.3, 0.55, 0.15));
+  return fall(mean, way * mean.r, way * mean.g, way * mean.b, n);
+}
+`;
+
 /** Reads the light at a place. Needs the three textures as `field0` to `field2`. */
 export const FIELD_READ = /* glsl */ `
+${CITY_GLOW}
 uniform highp sampler3D field0, field1, field2;
 vec3 fieldAt(vec3 p) {
   vec3 q = vec3((p.x - ${FIELD.x0.toFixed(1)}) / ${(FIELD.x1 - FIELD.x0).toFixed(1)}, sqrt(clamp(p.y, 0.0, ${FIELD.y1.toFixed(1)}) / ${FIELD.y1.toFixed(1)}), (p.z - ${FIELD.z0.toFixed(1)}) / ${(FIELD.z1 - FIELD.z0).toFixed(1)});
@@ -33,23 +59,13 @@ vec3 fieldAt(vec3 p) {
 vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
   vec3 q = fieldAt(p);
   vec4 a = texture(field0, q), b = texture(field1, q), c = texture(field2, q);
-  // Beyond the corner there are no readings, only the city's own glow: warm from the streets below, cold from above.
   vec3 out_ = max(max(vec3(${FIELD.x0.toFixed(1)}, 0.0, ${FIELD.z0.toFixed(1)}) - p, p - vec3(${FIELD.x1.toFixed(1)}, ${(FIELD.y1 - 8).toFixed(1)}, ${FIELD.z1.toFixed(1)})), 0.0);
   float away = smoothstep(0.0, 8.0, max(max(out_.x, out_.y), out_.z));
-  if (away > 0.0) {
-    vec3 glow = vec3(0.085, 0.068, 0.060) * exp(-max(p.y, 0.0) / 42.0) + vec3(0.0105, 0.012, 0.017);
-    vec3 way = normalize(vec3(sin(p.x * 0.031), -0.55, cos(p.z * 0.027))) * 0.62;
-    a = mix(a, vec4(glow, way.z * glow.b), away);
-    b = mix(b, vec4(way.x * glow, way.y * glow.r), away);
-    c = mix(c, vec4(way.y * glow.gb, way.z * glow.rg), away);
-  }
-  mean = max(a.rgb, 1e-5);
-  vec3 r = vec3(b.x, b.w, c.z), g = vec3(b.y, c.x, c.w), l = vec3(b.z, c.y, a.w);
+  vec3 r = vec3(b.x, b.w, c.z), g = vec3(b.y, c.x, c.w), l = vec3(b.z, c.y, a.w), way, glow = cityGlow(p, way);
+  mean = max(mix(a.rgb, glow, away), 1e-5);
+  r = mix(r, way * glow.r, away); g = mix(g, way * glow.g, away); l = mix(l, way * glow.b, away);
   from = r * 0.3 + g * 0.55 + l * 0.15;
-  vec3 len = max(vec3(length(r), length(g), length(l)), 1e-6);
-  vec3 h = 0.5 + 0.5 * vec3(dot(r, n), dot(g, n), dot(l, n)) / len;
-  vec3 k = min(len / mean, 0.98), pw = 1.0 + 2.0 * k, w = (1.0 - k) / (1.0 + k);
-  return mean * (w + (1.0 - w) * (pw + 1.0) * pow(h, pw));
+  return fall(mean, r, g, l, n);
 }
 `;
 
@@ -57,11 +73,11 @@ vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
 export const SKY = /* glsl */ `
 vec3 skyGlow(vec3 d) {
   float up = max(d.y, 0.0);
-  vec3 low = vec3(0.105, 0.070, 0.062), mid = vec3(0.030, 0.034, 0.046), high = vec3(0.010, 0.013, 0.021);
+  vec3 low = vec3(0.078, 0.064, 0.060), mid = vec3(0.036, 0.036, 0.043), high = vec3(0.0165, 0.0185, 0.027);
   // Downtown lies to the north. Its light is colder, and harbor light comes from the west.
   float north = 0.5 - 0.5 * d.z / max(length(d.xz), 1e-3);
   low = mix(low * vec3(0.75, 0.85, 1.0), low * vec3(1.25, 1.05, 1.0), north);
-  return mix(mix(low, mid, smoothstep(0.0, 0.32, up)), high, smoothstep(0.2, 0.95, up));
+  return mix(mix(low, mid, smoothstep(0.0, 0.34, up)), high, smoothstep(0.2, 0.95, up));
 }
 `;
 
@@ -104,13 +120,13 @@ export async function growLight(renderer: WebGLRenderer, solids: Solid[], lamps:
     lampColor: { value: pad(lamps.map((l) => four(l.color, 0)), MOST_LAMPS, none) },
     lampMany: { value: lamps.length },
     field0: { value: textures[0] }, field1: { value: textures[1] }, field2: { value: textures[2] },
-    part: { value: 0 }, bounce: { value: 0 }, rays: { value: rays },
+    part: { value: 0 }, bounce: { value: 0 }, rays: { value: rays }, across: { value: rays < 32 ? 1 : 3 },
   };
   const material = Press.shader(/* glsl */ `
     layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
     uniform vec4 lo[${MOST_SOLIDS}], hi[${MOST_SOLIDS}], paint[${MOST_SOLIDS}], glow[${MOST_SOLIDS}];
     uniform vec4 lampAt[${MOST_LAMPS}], lampRight[${MOST_LAMPS}], lampUp[${MOST_LAMPS}], lampColor[${MOST_LAMPS}];
-    uniform int many, lampMany, part, bounce, rays;
+    uniform int many, lampMany, part, bounce, rays, across;
     ${FIELD_READ}
     ${SKY}
     bool blocked(vec3 p, vec3 d, float far) {
@@ -148,15 +164,15 @@ export async function growLight(renderer: WebGLRenderer, solids: Solid[], lamps:
           float area = 4.0 * length(n);
           n = normalize(n);
           float turn = hash(uvec2(px) + uvec2(i * 37, 0)) , turn2 = hash(uvec2(px) + uvec2(0, i * 53 + 9));
-          for (int s = 0; s < 9; s++) {
-            vec2 q = (vec2(s % 3, s / 3) + vec2(turn, turn2)) / 1.5 - 1.0;
+          for (int s = 0; s < across * across; s++) {
+            vec2 q = (vec2(s % across, s / across) + vec2(turn, turn2)) * 2.0 / float(across) - 1.0;
             vec3 to = lampAt[i].xyz + lampRight[i].xyz * q.x + lampUp[i].xyz * q.y - p;
             float d = length(to), face = -dot(n, to) / d;
             if (lampAt[i].w > 0.5) face = abs(face);
             if (face <= 0.0 || d < 0.02) continue;
             vec3 dir = to / d;
-            if (blocked(p, dir, d)) continue;
-            vec3 e = lampColor[i].rgb * face * min(area / 9.0 / (d * d), 1.2);
+            if (area * face / (d * d) < 0.0004 || blocked(p, dir, d)) continue;
+            vec3 e = lampColor[i].rgb * face * min(area / float(across * across) / (d * d), 1.2);
             sum += e; r += e.r * dir; g += e.g * dir; l += e.b * dir;
           }
         }

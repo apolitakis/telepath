@@ -5,6 +5,8 @@ import { dice, type Kit } from './kit.ts';
 
 type P3 = [number, number, number];
 
+export const STREET_LAMPS: P3[] = [[-0.6, 6.1, 0.4], [0.4, 6.3, -25]];
+
 /** The road and the sidewalks. Fine enough across to sink toward the gutters. */
 export function road(kit: Kit): void {
   const [x0, , z0, x1, , z1] = CORNER.road;
@@ -105,6 +107,14 @@ export function furniture(kit: Kit, windows: Windows): void {
       return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 4 * drop * t * (1 - t), a[2] + (b[2] - a[2]) * t];
     }), r, 5, 0, false);
   };
+  // Street lamps hang over the middle of the road, each from two wires.
+  for (const [x, y, z] of STREET_LAMPS) {
+    wire([-8.9, y + 1.1, z], [x, y + 0.32, z], 0.05, 0.006);
+    wire([x, y + 0.32, z], [9, y + 1.1, z], 0.05, 0.006);
+    kit.use('worn', 0x565c5e).box(x - 0.36, y + 0.03, z - 0.15, x + 0.36, y + 0.13, z + 0.15, 0.03).box(x - 0.12, y + 0.12, z - 0.07, x + 0.12, y + 0.24, z + 0.07, 0.015).tube([[x, y + 0.2, z], [x, y + 0.34, z]], 0.012, 6);
+    kit.use('polymer', 0xffe3bd, { glow: 38 });
+    for (let k = 0; k < 6; k++) kit.box(x - 0.3 + k * 0.105, y + 0.018, z - 0.1, x - 0.225 + k * 0.105, y + 0.031, z + 0.1, 0.002);
+  }
   for (const x of [-6.2, -5.8, -5, -4.6]) { wire([x, 9.15, 11], [x, 9.15, -15.5], 0.7); wire([x, 9.15, -15.5], [x, 9.6, -39], 0.6); }
   for (let i = 0; i < 9; i++) wire([-5.4, 7.4 + rnd() * 0.6, i % 2 ? -15.5 : 11], [-8.9, 5 + rnd() * 8, -30 + rnd() * 38], 0.4 + rnd());
   for (let i = 0; i < 12; i++) wire([-8.9, 8 + rnd() * 18, 6 - i * 3.1], [9, 9 + rnd() * 12, 5 - i * 3 - rnd() * 3], 0.5 + rnd() * 1.4, 0.007 + rnd() * 0.007);

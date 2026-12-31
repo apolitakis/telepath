@@ -1,8 +1,8 @@
-import { BufferAttribute, BufferGeometry, CustomBlending, FrontSide, GLSL3, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type Texture } from 'three';
-import { FIELD_READ, SKY } from './light.ts';
+import { BufferAttribute, BufferGeometry, CustomBlending, FrontSide, GLSL3, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type IUniform, type Texture } from 'three';
+import { HAZE } from './air.ts';
+import { FIELD_NONE, FIELD_READ, SKY } from './light.ts';
 import { NOISE } from './noise.ts';
-import { HAZE, SHINE, shared } from './skin.ts';
-import { LAYER } from './surfaces.ts';
+import { SHINE, SHINE_CITY, shared } from './skin.ts';
 
 /** How a wall of windows is made up. All in meters. */
 export interface Front {
@@ -19,10 +19,18 @@ export interface Front {
   wall: number;
   /** Rooms' depth. */
   deep?: number;
+  /** Posts and floor edges drawn by the shader, as parts of a bay and of a floor, for towers too far off to build them. */
+  post?: number;
+  slab?: number;
 }
+
+type P3 = [number, number, number];
+const UP = new Vector3(0, 1, 0);
 
 /** Collects walls of windows into one mesh. */
 export class Windows {
+  /** Everything added is moved here: x, z and a turn in degrees. */
+  at: [x: number, z: number, turn: number] = [0, 0, 0];
   private p: number[] = [];
   private n: number[] = [];
   private cell: number[] = [];
@@ -33,15 +41,22 @@ export class Windows {
 
   /** A wall from a to b, seen from the side where a is on the left. */
   pane(a: [number, number], b: [number, number], y0: number, y1: number, f: Front, u0 = 0, v0 = 0): void {
-    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const n = new Vector3(-(b[1] - a[1]) / long, 0, (b[0] - a[0]) / long);
+    this.leaning([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], f, u0, v0);
+  }
+
+  /** The same between any four corners: lower left, lower right, upper right, upper left. */
+  leaning(a: P3, b: P3, c: P3, d: P3, f: Front, u0 = 0, v0 = 0): void {
+    const [ox, oz, turn] = this.at;
+    const [va, vb, vc, vd] = [a, b, c, d].map((p) => new Vector3(...p).applyAxisAngle(UP, (turn * Math.PI) / 180).add(new Vector3(ox, 0, oz)));
+    const n = vb.clone().sub(va).cross(vd.clone().sub(va)).normalize();
+    const [long, high] = [va.distanceTo(vb), c[1] - a[1]];
     const first = this.p.length / 3;
-    for (const [x, z, y, u] of [[...a, y0, 0], [...b, y0, 1], [...b, y1, 1], [...a, y1, 0]] as [number, number, number, number][]) {
-      this.p.push(x, y, z);
-      this.n.push(n.x, 0, n.z);
-      this.cell.push(u0 + (u * long) / f.bay, v0 + (y - y0) / f.floor, f.bay, f.floor);
+    for (const [q, u, v] of [[va, 0, 0], [vb, 1, 0], [vc, 1, 1], [vd, 0, 1]] as const) {
+      this.p.push(q.x, q.y, q.z);
+      this.n.push(n.x, n.y, n.z);
+      this.cell.push(u0 + (u * long) / f.bay, v0 + (v * high) / f.floor, f.bay, f.floor);
       this.room.push(f.seed, f.kind, f.awake, f.far);
-      this.more.push(f.deep ?? (f.kind === 0 ? 9 : 4.5));
+      this.more.push(f.deep ?? (f.kind === 0 ? 9 : 4.5), f.post ?? 0, f.slab ?? 0);
       this.wall.push((f.wall >> 16) & 255, (f.wall >> 8) & 255, f.wall & 255, 255);
     }
     this.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
@@ -53,23 +68,24 @@ export class Windows {
     g.setAttribute('normal', new BufferAttribute(new Float32Array(this.n), 3));
     g.setAttribute('cell', new BufferAttribute(new Float32Array(this.cell), 4));
     g.setAttribute('room', new BufferAttribute(new Float32Array(this.room), 4));
-    g.setAttribute('deep', new BufferAttribute(new Float32Array(this.more), 1));
+    g.setAttribute('deep', new BufferAttribute(new Float32Array(this.more), 3));
     g.setAttribute('wall', new BufferAttribute(new Uint8Array(this.wall), 4, true));
     g.setIndex(this.index);
     return g;
   }
 }
 
-const base = `precision highp sampler2DArray; precision highp sampler3D;\nuniform sampler2DArray skins, reliefs; uniform float seconds; out vec4 result;\n${NOISE}\n${FIELD_READ}\n${SKY}\n${HAZE}\n${SHINE}\n`;
+/** What a shader for the city starts with. `alone` leaves out everything that only this corner has. */
+export const base = (alone = false): string => `precision highp sampler3D;\nuniform sampler2D rain; uniform float seconds; out vec4 result;\n${NOISE}\n${alone ? FIELD_NONE : FIELD_READ}\n${SKY}\n${HAZE}\n${alone ? SHINE_CITY : SHINE}\n`;
 
 /** Glass with rooms behind it. The rooms aren't there: each pixel follows its own line of sight into a box. */
-export function windowGlass(): ShaderMaterial {
+export function windowGlass(uniforms: Record<string, IUniform> = shared, alone = false): ShaderMaterial {
   return new ShaderMaterial({
-    glslVersion: GLSL3, uniforms: shared, side: FrontSide,
-    vertexShader: /* glsl */ `in vec4 cell, room, wall; in float deep; out vec3 vWorld; out vec2 vCell; flat out vec3 vN; flat out vec2 vSize; flat out vec4 vRoom, vWall; flat out float vDeep;
+    glslVersion: GLSL3, uniforms, side: FrontSide,
+    vertexShader: /* glsl */ `in vec4 cell, room, wall; in vec3 deep; out vec3 vWorld; out vec2 vCell; flat out vec3 vN; flat out vec2 vSize; flat out vec4 vRoom, vWall; flat out vec3 vDeep;
       void main() { vCell = cell.xy; vSize = cell.zw; vRoom = room; vWall = wall; vDeep = deep; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */ `${base}
-      in vec3 vWorld; in vec2 vCell; flat in vec3 vN; flat in vec2 vSize; flat in vec4 vRoom, vWall; flat in float vDeep;
+    fragmentShader: /* glsl */ `${base(alone)}
+      in vec3 vWorld; in vec2 vCell; flat in vec3 vN; flat in vec2 vSize; flat in vec4 vRoom, vWall; flat in vec3 vDeep;
       vec3 warmth(float t) { // 2700 to 6500 kelvin
         return mix(mix(vec3(1.0, 0.60, 0.27), vec3(1.0, 0.82, 0.62), smoothstep(0.0, 0.5, t)), vec3(0.80, 0.92, 1.0), smoothstep(0.5, 1.0, t));
       }
@@ -121,7 +137,7 @@ export function windowGlass(): ShaderMaterial {
         vec3 pane = h3(ivec3(i, sd)), more = h3(ivec3(i, sd + 7)), level = h3(ivec3(i.y, 13, sd));
         vec3 d = vec3(dot(-v, t), -v.y, dot(v, n)), wallColor = pow(vWall.rgb, vec3(2.2));
         float px = max(w.x * vSize.x, w.y * vSize.y);
-        vec4 weather = texture(skins, vec3((vWorld.x + vWorld.z) / 9.0, vWorld.y / 9.0, ${LAYER.weather}.0)); weather.rgb *= weather.rgb;
+        vec4 weather = texture(rain, vec2((vWorld.x + vWorld.z) / 9.0, vWorld.y / 9.0)); weather.rgb *= weather.rgb;
         float glass, frame = 0.0; vec3 room = vec3(0.0); float lamp = 0.0, tone;
         vec2 lo, hi;
         if (kind == 0) {
@@ -135,7 +151,7 @@ export function windowGlass(): ShaderMaterial {
           lo = vec2(0.018, 0.20); hi = vec2(0.982, 0.985);
           glass = bar(f.x, lo.x, hi.x, w.x) * bar(f.y, lo.y, hi.y, w.y);
           vec2 at = vec2((vCell.x - float(first)) * vSize.x, f.y * vSize.y - 0.55);
-          room = inside(at, d, vec2(float(span) * vSize.x, vSize.y - 0.75), vDeep, lamp, tone, own, px, true);
+          room = inside(at, d, vec2(float(span) * vSize.x, vSize.y - 0.75), vDeep.x, lamp, tone, own, px, true);
           // Blinds, each at its own height.
           float drop = more.x > 0.62 ? more.y * 0.85 : 0.0, down = bar(f.y, 1.0 - drop * 0.78, 1.0, w.y);
           float slat = mix(0.75 + 0.25 * step(0.35, fract(f.y * vSize.y / 0.05)), 0.9, smoothstep(0.01, 0.04, px));
@@ -147,7 +163,7 @@ export function windowGlass(): ShaderMaterial {
           glass = bar(f.x, lo.x, hi.x, w.x) * bar(f.y, lo.y, hi.y, w.y);
           float mid = mix(lo.x, hi.x, more.x > 0.5 ? 0.5 : 0.34), fw = 0.035 / vSize.x, fh = 0.035 / vSize.y;
           frame = max(bar(f.x, mid - fw, mid + fw, w.x), max(1.0 - bar(f.x, lo.x + fw, hi.x - fw, w.x), 1.0 - bar(f.y, lo.y + fh, hi.y - fh, w.y)));
-          room = inside(f * vSize - vec2(0.0, 0.25), d, vec2(vSize.x, vSize.y - 0.3), vDeep, lamp, tone, more, px, false);
+          room = inside(f * vSize - vec2(0.0, 0.25), d, vec2(vSize.x, vSize.y - 0.3), vDeep.x, lamp, tone, more, px, false);
           float cloth = more.y < 0.6 ? 1.0 : 0.0, open_ = more.z * 0.45, x = (f.x - lo.x) / (hi.x - lo.x);
           float over = cloth * (1.0 - bar(x, 0.5 - open_, 0.5 + open_, w.x / (hi.x - lo.x)));
           vec3 dye = mix(vec3(0.62, 0.5, 0.36), 0.35 + 0.5 * h3(ivec3(i.yx, sd + 9)), 0.45);
@@ -177,6 +193,14 @@ export function windowGlass(): ShaderMaterial {
           solid = wallColor * (1.0 - 0.65 * clamp(run + drip, 0.0, 1.0)) * e;
         } else solid = shade(vWorld, n, bent, v, wallColor * (1.0 - 0.5 * weather.r), 0.3, 0.0, 1.0, 1.4);
         vec3 c = mix(solid, pane_, glass); c = mix(c, mix(solid, vec3(0.10, 0.10, 0.105) * e, float(kind == 1)), frame * glass);
+        // Posts and floor edges for towers far away: a lit cheek, a dark one, and the shadow they lay on the glass.
+        if (vDeep.y + vDeep.z > 0.0) {
+          float px_ = abs(f.x - 0.5) * 2.0, py_ = f.y, wide = vDeep.y, tall = vDeep.z;
+          float post = 1.0 - bar(f.x, wide * 0.5, 1.0 - wide * 0.5, w.x), edge = bar(f.y, 0.0, tall, w.y);
+          c *= 1.0 - 0.5 * bar(f.y, 1.0 - tall * 0.9, 1.0, w.y) - 0.35 * wide * smoothstep(0.4, 1.0, px_);
+          vec3 body = wallColor * 2.2 * e * (1.0 - 0.45 * weather.g);
+          c = mix(c, body * (f.x < 0.5 ? 1.15 : 0.7), post); c = mix(c, body * 1.1, edge * (1.0 - post));
+        }
         result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
       }`,
   });
@@ -187,11 +211,11 @@ export function clearGlass(): ShaderMaterial {
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms: shared, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: 'out vec3 vWorld, vN; void main() { vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: /* glsl */ `${base} in vec3 vWorld, vN;
+    fragmentShader: /* glsl */ `${base()} in vec3 vWorld, vN;
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld); if (dot(n, v) < 0.0) n = -n;
         vec2 at = vec2(vWorld.x + vWorld.z, vWorld.y);
-        vec4 weather = texture(skins, vec3(at / 5.0, ${LAYER.weather}.0)); weather.rgb *= weather.rgb;
+        vec4 weather = texture(rain, vec2(at / 5.0)); weather.rgb *= weather.rgb;
         vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n));
         vec3 bent = normalize(n + t * 0.004 * grad(at * 0.9, ivec2(4096), 3) + vec3(0.0, 0.004 * grad(at * 0.7, ivec2(4096), 5), 0.0));
         float mirror = 0.05 + 0.95 * pow(1.0 - clamp(dot(bent, v), 0.0, 1.0), 5.0) + 0.045, dirt = 0.05 * weather.g + 0.10 * weather.r * smoothstep(3.0, 0.0, vWorld.y) + 0.10 * smoothstep(0.7, 0.0, vWorld.y) * weather.b;
@@ -206,10 +230,10 @@ export function panel(map: Texture, glow: number, dots?: [number, number]): Shad
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms: { ...shared, map: { value: map }, glow: { value: glow } }, blending: NormalBlending, defines: dots ? { DOTS: `vec2(${dots[0].toFixed(1)}, ${dots[1].toFixed(1)})` } : {},
     vertexShader: 'out vec3 vWorld, vN; out vec2 vUv; void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: /* glsl */ `${base} in vec3 vWorld, vN; in vec2 vUv; uniform sampler2D map; uniform float glow;
+    fragmentShader: /* glsl */ `${base()} in vec3 vWorld, vN; in vec2 vUv; uniform sampler2D map; uniform float glow;
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld); vec2 at = vec2(vWorld.x + vWorld.z, vWorld.y);
-        vec4 weather = texture(skins, vec3(at / 3.0, ${LAYER.weather}.0)); weather.rgb *= weather.rgb;
+        vec4 weather = texture(rain, vec2(at / 3.0)); weather.rgb *= weather.rgb;
         vec3 c;
       #ifdef DOTS
         vec2 g = vUv * DOTS, w = fwidth(g); vec2 q = (floor(g) + 0.5) / DOTS;

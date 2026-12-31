@@ -1,5 +1,6 @@
 import { DoubleSide, FrontSide, GLSL3, Matrix4, NormalBlending, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform } from 'three';
 import { FIELD_READ, SKY } from './light.ts';
+import { HAZE } from './air.ts';
 import { NOISE } from './noise.ts';
 import { SIZES, LAYER } from './surfaces.ts';
 
@@ -9,32 +10,18 @@ export const shared: Record<string, IUniform> = {
   field0: { value: null }, field1: { value: null }, field2: { value: null },
   around: { value: null }, aroundAt: { value: new Vector3(0, 3, -4) }, aroundMean: { value: 0.1 }, aroundOn: { value: 0 },
   mirror: { value: null }, toMirror: { value: new Matrix4() }, mirrorOn: { value: 0 },
+  rain: { value: null },
   seconds: { value: 0 }, pixels: { value: new Vector2(1280, 720) },
   /** People, as rounded rods that take light away from the ground: feet and head, with the radius in w. */
   rodLow: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] }, rodHigh: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] },
 };
 
-export const HAZE = /* glsl */ `
-/** How thick the air is between two places. It lies thickest on the ground. */
-float hazeBetween(vec3 a, vec3 b) {
-  float d = length(b - a), h = 95.0, k = (b.y - a.y) / h;
-  float mean = abs(k) < 1e-3 ? exp(-a.y / h) : exp(-a.y / h) * (1.0 - exp(-k)) / k;
-  return 0.0031 * d * max(mean, 0.0) + 0.0004 * d;
-}
-vec3 hazed(vec3 c, vec3 at, vec3 eye) {
-  vec3 d = normalize(at - eye);
-  float t = exp(-hazeBetween(eye, at));
-  vec3 low = skyGlow(normalize(vec3(d.x, max(d.y, 0.0) * 0.8 + 0.02, d.z)));
-  return c * t + low * (1.0 - t) * 1.15;
-}
-`;
-
-/** Reflections and highlights. */
-export const SHINE = /* glsl */ `
+const LUMA = 'float luma(vec3 c) { return dot(c, vec3(0.25, 0.6, 0.15)); }\n';
+const AROUND = /* glsl */ `
 uniform samplerCube around;
 uniform vec3 aroundAt;
 uniform float aroundMean, aroundOn;
-float luma(vec3 c) { return dot(c, vec3(0.25, 0.6, 0.15)); }
+${LUMA}
 /** What a mirror at p shows in direction d. The street's two walls stand where they stand, so reflections in windows line up. */
 vec3 mirrored(vec3 p, vec3 d, float rough) {
   vec3 lo = vec3(-9.0, 0.0, -70.0), hi = vec3(9.0, 170.0, 30.0);
@@ -45,6 +32,8 @@ vec3 mirrored(vec3 p, vec3 d, float rough) {
   }
   return textureLod(around, d, rough * (2.2 - rough) * 6.4).rgb * aroundOn;
 }
+`;
+const SHADE = /* glsl */ `
 vec3 fresnel(vec3 f0, float rough, float nv) {
   vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
   float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
@@ -75,6 +64,10 @@ vec3 shade(vec3 p, vec3 flatN, vec3 n, vec3 v, vec3 color, float rough, float me
   return c;
 }
 `;
+
+/** Reflections and highlights: with a picture of the surroundings, or in a city that has none. */
+export const SHINE = AROUND + SHADE;
+export const SHINE_CITY = `const float aroundMean = 0.05, aroundOn = 1.0;\n${LUMA}vec3 mirrored(vec3 p, vec3 d, float rough) { return skyGlow(d); }\n${SHADE}`;
 
 const vertex = /* glsl */ `
 in vec4 pen; in vec4 tint;

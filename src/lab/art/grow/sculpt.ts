@@ -70,23 +70,31 @@ export interface Part {
 
 /** Turns parts into a mesh, at `cell` meters. Only cells near the surface are looked at. */
 export function cast(parts: Part[], lo: P3, hi: P3, cell: number): BufferGeometry {
+  // Only parts within reach of the block at hand are asked.
+  let some = parts;
   const whole: Field = (x, y, z) => {
     let d = 1e9;
-    for (const p of parts) d = Math.min(d, p.field(x, y, z));
+    for (const p of some) d = Math.min(d, p.field(x, y, z));
     return d;
   };
+  const near = new Map<number, Part[]>();
+  const [bx, by] = [0, 1].map((a) => Math.ceil((Math.ceil((hi[a] - lo[a]) / cell) + 1) / 8));
+  const blockOf = (i: number, j: number, k: number): number => ((k >> 3) * by + (j >> 3)) * bx + (i >> 3);
   const [nx, ny, nz] = [0, 1, 2].map((a) => Math.ceil((hi[a] - lo[a]) / cell) + 1);
   const B = 8;
   const values = new Float32Array(nx * ny * nz).fill(1e3);
   const live: number[] = [];
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
     // A block that is farther from everything than its own size can't hold any surface. Folds bend distances, so leave some room.
-    const d = whole(lo[0] + (i + B / 2) * cell, lo[1] + (j + B / 2) * cell, lo[2] + (k + B / 2) * cell);
+    const far = parts.map((p) => p.field(lo[0] + (i + B / 2) * cell, lo[1] + (j + B / 2) * cell, lo[2] + (k + B / 2) * cell));
+    const d = Math.min(...far);
     if (Math.abs(d) > B * cell * 1.5) {
       if (d < 0) for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) values.fill(-1e3, (c * ny + b) * nx + i, (c * ny + b) * nx + Math.min(nx, i + B));
       continue;
     }
     live.push(i, j, k);
+    some = parts.filter((_, p) => far[p] < B * cell * 2);
+    near.set(blockOf(i, j, k), some);
     for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) for (let a = i; a < Math.min(nx, i + B); a++) {
       values[(c * ny + b) * nx + a] = whole(lo[0] + a * cell, lo[1] + b * cell, lo[2] + c * cell);
     }
@@ -140,6 +148,7 @@ export function cast(parts: Part[], lo: P3, hi: P3, cell: number): BufferGeometr
   const e = cell * 0.5;
   for (let i = 0; i < many; i++) {
     let [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
+    some = near.get(blockOf(...([x, y, z].map((v, a) => Math.floor((v - lo[a]) / cell)) as P3))) ?? parts;
     // Slide each point onto the true surface.
     for (let k = 0; k < 2; k++) {
       n.set(whole(x + e, y, z) - whole(x - e, y, z), whole(x, y + e, z) - whole(x, y - e, z), whole(x, y, z + e) - whole(x, y, z - e)).divideScalar(2 * e);
@@ -150,11 +159,11 @@ export function cast(parts: Part[], lo: P3, hi: P3, cell: number): BufferGeometr
     }
     [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]] = [x, y, z];
     normal.set([n.x * 127, n.y * 127, n.z * 127], i * 4);
-    let best = parts[0];
-    let near = 1e9;
-    for (const p of parts) {
+    let best = some[0];
+    let least = 1e9;
+    for (const p of some) {
       const d = p.field(x, y, z);
-      if (d < near) [near, best] = [d, p];
+      if (d < least) [least, best] = [d, p];
     }
     const { skin, tint, rough = 1, dirt = 0.2, glow = 0, metal = 0 } = best.pen;
     pens.set([LAYER[skin], rough, dirt, glow], i * 4);

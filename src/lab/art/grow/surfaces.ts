@@ -330,3 +330,14 @@ export async function growSurfaces(renderer: WebGLRenderer, side: number, step: 
   for (const m of [toColor, toRelief]) m.dispose();
   return { color: color.texture, relief: relief.texture, dispose: () => (color.dispose(), relief.dispose()) };
 }
+
+/** What weather does to a wall, as one small picture for places that only need that. */
+export function growRain(renderer: WebGLRenderer, side = 1024): WebGLRenderTarget {
+  const t = new WebGLRenderTarget(side, side, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping });
+  t.texture.anisotropy = 4;
+  const make = Press.shader(`out vec4 o;\n${NOISE}\nvoid main() { vec3 c = vec3(0.5); float h = 0.0, r = 0.5, m = 0.0, tint = 1.0;\n${SURFACES.weather.code}\no = vec4(sqrt(c), tint); }`);
+  new Press(renderer).run(make, t);
+  make.dispose();
+  renderer.setRenderTarget(null);
+  return t;
+}

@@ -4,6 +4,9 @@ One line each: what was decided, why, and how to undo it. Newest first.
 
 - **All songs and pitched sounds share the key of D,** 2026-12-31. A mind keeps one pitch whatever plays, and never clashes with the music. Undo in `src/audio/songs` and `sfx.ts`
 - **Long Noon plays in the game, and two rivals wait on the listening page,** 2026-12-31. Strings and hand drums sound like daylight, where a club track sounds like the night we avoid. Undo with `SONG` in `src/audio/index.ts`
+- **The city is the Festival of the dead net,** 2026-12-31. It gives telepathy a reason, and thoughts stand out best on its dark blue floor. The reasons are in `docs/IDEAS.md`, round 1. Undo by choosing another look, since all three stay until M4
+- **A look may hang things on the block, but nobody can bump into them,** 2026-12-31. The rules never have to know which look is on. `tests/looks.test.ts` finds hard things where people walk. Undo by adding boxes to `src/content/block.ts`
+- **Shiny things mirror one picture of the plaza,** 2026-12-31. It's taken once when a look goes on, so it costs almost nothing, and people don't show in it. Undo in `reflected`, `src/render/light.ts`
 - **Danger is black ink** creeping in from the edges, 2026-12-31. The world is so bright that black is the one color free to mean only this. Undo in `src/render/finish.ts`
 - **The interface is one strip of saffron paint** with indigo type, square corners, Dela Gothic One and Schibsted Grotesk, 2026-12-31. It's cut from the world's own paint. Undo in `src/ui/theme.css`
 - **Hold Shift to run, tap it to dash,** 2026-12-31. A first press answers at once and one key less to learn. X and a side button also dash. Undo in `src/app/controls.ts`

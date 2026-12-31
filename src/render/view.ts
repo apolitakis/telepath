@@ -1,11 +1,11 @@
-import { Color, Mesh, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Color, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from 'three';
 import type { Settings } from '../app/settings.ts';
 import { AIM } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
 import { Casts } from './casts.ts';
+import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
-import { foliage, foliageShadow, paintLeaves } from './foliage.ts';
 import { Hands } from './hands.ts';
 import { lookOf, shared, Sun } from './light.ts';
 import { Crowd } from './people.ts';
@@ -37,10 +37,14 @@ export class View {
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
   private readonly doors: Doors;
+  private readonly dressing = new Dressing();
+  /** What never moves, and so shows in mirrors. */
+  private readonly standing: Object3D[];
   private readonly settings: Settings;
   private size = [0, 0, 0];
   private stale = true;
   private open = 1;
+  private eyes = 0.62;
   private seconds = -1;
   private pace = 0;
   private air = 0;
@@ -54,25 +58,26 @@ export class View {
     this.finish = new Finish(this.renderer);
     const { boxes } = world.place;
     const block = blockMesh(boxes);
-    const leaves = foliage(boxes);
     this.doors = new Doors(world.space.doors);
-    this.scene.add(block, leaves, this.doors.group, seaMesh(), skyMesh(), glassMesh(boxes), this.crowd.group, this.thoughts.group, this.casts.group);
+    this.standing = [block, this.dressing.group, seaMesh(), skyMesh(), glassMesh(boxes)];
+    this.scene.add(...this.standing, this.doors.group, this.crowd.group, this.thoughts.group, this.casts.group);
     const blockShade = new Mesh(block.geometry, flat);
     blockShade.frustumCulled = false;
-    this.stillShade.add(blockShade, foliageShadow(leaves));
+    this.stillShade.add(blockShade, this.dressing.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
     this.handScene.add(this.hands.root);
     this.movingShade.add(this.crowd.shade);
   }
 
+  /** Puts on a look. Everything is fetched first and then changes at once, so it can be called while playing. */
   async wear(id: string): Promise<void> {
     const look = lookOf(id);
+    for (const put of await Promise.all([this.sun.load(look), this.dressing.load(look)])) put();
     paintBlock(look);
-    paintLeaves(look);
     this.doors.paint(look);
+    this.eyes = look.eyes;
     glassTint.value = new Color(look.skins.glass);
-    await this.sun.shine(look);
     this.stale = true;
   }
 
@@ -116,7 +121,7 @@ export class View {
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
     const dim = this.sun.brightness(eyes.x, eyes.y, eyes.z);
-    const want = Math.max(0.9, Math.min(1.9, 0.62 / Math.max(0.12, dim)));
+    const want = Math.max(this.eyes * 1.45, Math.min(1.9, this.eyes / Math.max(0.12, dim)));
     const passed = Math.max(0, Math.min(0.1, seconds - this.seconds));
     this.open += (want - this.open) * (this.seconds < 0 ? 1 : 1 - Math.exp(-passed * 2.2));
     this.seconds = seconds;
@@ -153,11 +158,12 @@ export class View {
     if (!paint) return;
     this.renderer.info.reset();
     if (this.stale) this.sun.drawStill(this.renderer, this.stillShade);
-    this.stale = false;
     // Things can have one parent, so doors visit the shadow scene and come back.
     this.movingShade.add(this.doors.group);
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(this.doors.group);
+    if (this.stale) this.sun.lookAround(this.renderer, this.scene, this.standing);
+    this.stale = false;
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
   }
 }

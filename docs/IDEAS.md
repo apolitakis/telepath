@@ -20,6 +20,18 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 
 Unproven until Alex listens: all of it. Claude can measure loudness and pitch, and can't hear
 
+## Round 1: which city is worth being in?
+
+Three looks for the plaza corner, in light that bounces their own paint. Compare them with `npm run shot -- corner --with look=festival`, or `?look=`.
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| Festival of the dead net | Cobalt floor mended with gold, lacquer, silk and cut paper over dead machines. A dragon with a television for a head | **Keep, it wins.** The network died, so minds are the only network left, which gives the powers a reason. White light has a contrast of 4.9 to 1 against its floor, and 2.6 to 1 in the other two, so thoughts show best here. The sun through cut paper is the best light in the game. Risk: it is busy above head height, so people need plain, solid clothes |
+| Coral exchange | Coral limewash, turquoise glass and brass. A rooftop abacus, a cut nautilus, a gilded whale | Second. The most beautiful at first sight, and the most like places we have seen. Coral over everything also makes one place hard to tell from the next |
+| Hothouse | Pale concrete, magenta leaves, saffron sails. A bloom as large as a room and a watering can on a crane | Third. The leaves are the best single thing. The pale ground is dull next to them, and it swallows thoughts |
+
+Unproven until Alex looks: whether the festival is a joy or too much after ten minutes. The measurement covers the lower half of two views, not real thoughts on real people.
+
 ## Waiting for a round
 
 The first four kits are described in `SPEC.md`, Powers to try first. Replace any of them with a better idea.

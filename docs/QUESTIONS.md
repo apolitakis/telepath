@@ -9,3 +9,4 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **What's it called?** Default: Telepath, as a placeholder
 - **Which of the three songs fits?** Default: Long Noon plays in the game. Compare them on [the listening page](https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9)
 - **Which Spike sounds best in the hand, and are the minds loud enough?** Default: a spat word, then a gasp, with minds at Normal. The same page switches between versions
+- **Which of the three looks is the city?** Default: Festival of the dead net. Coral exchange is the calmer choice

@@ -60,7 +60,7 @@ const noodle: Box[] = [
   box(-18.4, 0, 6.6, -16.6, 0.74, 7.6, 'wood'),
   box(-17.4, 0, 2.4, -16, 0.74, 3.8, 'wood'),
   // Awning over the opening. Strong enough to stand on.
-  box(-14, 3.05, -5, -12.1, 3.2, 7, 'cloth'),
+  box(-14, 3.05, -5, -12.1, 3.2, 7, 'cloth', { hidden: true }),
   ...rim(NX0, -8, NX1, 10, NOODLE_ROOF, 0.55, 'trim', { n: [[-24.6, -23.4, 0, 0.55]], e: [[-3, 2, 0, 0.55]], s: [[-19, -16, 0, 0.55]] }),
   box(-26, NOODLE_ROOF, -5, -23.4, 5.7, -2.6, 'metal'),
   box(-19.6, NOODLE_ROOF, 4, -18.2, 5.3, 5.4, 'metal'),
@@ -193,24 +193,29 @@ const garden: Box[] = [
   box(20.6, 4.4, 12, 28.8, 7.4, 20.2, 'leaf', { soft: true }),
 ];
 
-/** Market stalls and what stands between them. */
+/** Where the market stands, for whatever a look hangs over it. */
+export const STALLS = [
+  [-7.5, 3, 'z', 'cloth'], [-7.5, 8.4, 'z', 'cloth2'], [-3.6, 16.6, 'x', 'cloth'],
+  [9.6, 3.4, 'z', 'cloth2'], [9.6, 9, 'z', 'cloth'], [3.4, 17.6, 'x', 'cloth2'],
+] as const;
+
+/** Market stalls and what stands between them. Awnings and the tall thing in the fountain are hidden here, and each look draws its own. */
 function stall(x: number, z: number, way: 'x' | 'z', cloth: 'cloth' | 'cloth2'): Box[] {
   const [w, d] = way === 'x' ? [1.7, 0.95] : [0.95, 1.7];
   return [
     box(x - w, 0, z - d * 0.55, x + w, 0.92, z + d * 0.55, 'crate'),
     ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => box(x + i * w - 0.05, 0, z + j * d - 0.05, x + i * w + 0.05, 2.5, z + j * d + 0.05, 'wood')),
-    box(x - w - 0.35, 2.5, z - d - 0.35, x + w + 0.35, 2.62, z + d + 0.35, cloth),
+    box(x - w - 0.35, 2.5, z - d - 0.35, x + w + 0.35, 2.62, z + d + 0.35, cloth, { hidden: true }),
   ];
 }
 const plaza: Box[] = [
-  ...stall(-7.5, 3, 'z', 'cloth'), ...stall(-7.5, 8.4, 'z', 'cloth2'), ...stall(-3.6, 16.6, 'x', 'cloth'),
-  ...stall(9.6, 3.4, 'z', 'cloth2'), ...stall(9.6, 9, 'z', 'cloth'), ...stall(3.4, 17.6, 'x', 'cloth2'),
+  ...STALLS.flatMap(([x, z, way, cloth]) => stall(x, z, way, cloth)),
   // The old fountain, dry now, around something tall.
   box(-1.4, 0, 5, 4.4, 0.5, 5.5, 'trim'), box(-1.4, 0, 10.3, 4.4, 0.5, 10.8, 'trim'),
   box(-1.4, 0, 5.5, -0.9, 0.5, 10.3, 'trim'), box(3.9, 0, 5.5, 4.4, 0.5, 10.3, 'trim'),
   box(-0.9, 0, 5.5, 3.9, 0.12, 10.3, 'tile'),
   box(0.6, 0.12, 7, 2.4, 1.3, 8.8, 'trim'),
-  box(0.9, 1.3, 7.3, 2.1, 6.2, 8.5, 'sign'),
+  box(0.9, 1.3, 7.3, 2.1, 6.2, 8.5, 'sign', { hidden: true }),
   // Benches and planters to hide behind.
   box(-12.6, 0, 11.6, -10, 0.85, 12.8, 'planter'), box(-12.7, 0.85, 11.5, -9.9, 1.7, 12.9, 'leaf', { soft: true }),
   box(13, 0, 13.4, 15.8, 0.85, 14.6, 'planter'), box(12.9, 0.85, 13.3, 15.9, 1.7, 14.7, 'leaf', { soft: true }),

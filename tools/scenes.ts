@@ -16,6 +16,8 @@ export const SCENES: Record<string, Scene> = {
   title: { query: '', page: 'title' },
   pause: { query: '', page: 'pause' },
   plaza: { query: 'at=6,0,20,18,-2' },
+  /** The view the looks are compared from. */
+  corner: { query: 'at=8.6,0,20.2,17,5' },
   market: { query: 'at=-11.5,0,17,-35,2' },
   noodle: { query: 'at=-9,0,-3,70,2' },
   inside: { query: 'at=-15.5,0,7.6,55,-4' },

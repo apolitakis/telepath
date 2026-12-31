@@ -1,6 +1,7 @@
 import {
-  Color, Data3DTexture, DataTexture, DataUtils, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, Matrix4, NearestFilter, NoColorSpace, OrthographicCamera,
-  RGBAFormat, RGBFormat, UnsignedInt5999Type, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type Scene, type WebGLRenderer,
+  Color, CubeCamera, Data3DTexture, DataTexture, DataUtils, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, NearestFilter,
+  NoColorSpace, OrthographicCamera, RGBAFormat, RGBFormat, UnsignedInt5999Type, UnsignedIntType, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget,
+  type Object3D, type Scene, type Texture, type WebGLRenderer,
 } from 'three';
 import { LIGHT_WIDTH } from '../content/faces.ts';
 import { LOOKS, sunWay, type Look } from '../content/looks.ts';
@@ -14,6 +15,24 @@ async function unpack(name: string): Promise<ArrayBuffer> {
   const text = atob(url.slice(url.indexOf(',') + 1));
   const bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+/** The light on every corner of what dresses a look, or null when the bake is older than the dress. */
+export async function bakedFor(id: string, corners: number): Promise<Float32Array | null> {
+  if (!files[`../assets/light/${id}-dress.bin`]) return null;
+  const packed = new Uint32Array(await unpack(`${id}-dress`));
+  if (packed.length !== corners) {
+    console.info(`The light baked for ${id} is out of date: ${packed.length} corners, not ${corners}. Run npm run bake -- ${id}`);
+    return null;
+  }
+  const out = new Float32Array(corners * 3);
+  packed.forEach((v, i) => {
+    const k = 2 ** ((v >>> 27) - 24);
+    out[i * 3] = (v & 511) * k;
+    out[i * 3 + 1] = ((v >>> 9) & 511) * k;
+    out[i * 3 + 2] = ((v >>> 18) & 511) * k;
+  });
+  return out;
 }
 
 /** Shadows of what stands still are drawn once, those of people every frame, in two maps. */
@@ -39,6 +58,8 @@ export const shared = {
   airR: { value: null as Data3DTexture | null },
   airG: { value: null as Data3DTexture | null },
   airB: { value: null as Data3DTexture | null },
+  /** The plaza as seen from its middle, for everything that shines. */
+  around: { value: null as Texture | null },
   skyTop: { value: new Color() },
   skyRim: { value: new Color() },
   skyGlow: { value: new Color() },
@@ -50,6 +71,9 @@ export const shared = {
   thoughtColor: { value: Array.from({ length: 4 }, () => new Color(0, 0, 0)) },
 };
 
+/** The plaza as one big room, for mirrors. */
+const ROOM = { lo: [-14, 0, -8], hi: [18, 15, 23], eye: [6.5, 3, 12.5] } as const;
+
 export const LIGHT_PARS = /* glsl */ `
   precision highp sampler3D;
   precision highp sampler2DShadow;
@@ -57,6 +81,7 @@ export const LIGHT_PARS = /* glsl */ `
   uniform mat4 toSun;
   uniform sampler2DShadow shadeStill, shadeMoving;
   uniform sampler3D airR, airG, airB;
+  uniform samplerCube around;
   uniform vec4 thoughtAt[4];
   uniform vec3 thoughtColor[4];
 
@@ -95,6 +120,17 @@ export const LIGHT_PARS = /* glsl */ `
     return c + glow;
   }
 
+  /** What a shiny surface mirrors: the plaza when it stands there, else the light in the air. The bounced light tells how open the place is. */
+  vec3 reflected(vec3 place, vec3 way, float rough, vec3 bounced) {
+    vec3 lo = vec3(${ROOM.lo.map((v) => v.toFixed(1)).join(', ')}), hi = vec3(${ROOM.hi.map((v) => v.toFixed(1)).join(', ')});
+    vec3 from = clamp(place, lo + 0.05, hi - 0.05);
+    vec3 far = max((lo - from) / way, (hi - from) / way);
+    vec3 at = from + way * min(far.x, min(far.y, far.z)) - vec3(${ROOM.eye.map((v) => v.toFixed(1)).join(', ')});
+    vec3 seen = textureLod(around, at, rough * 6.0).rgb;
+    float open = smoothstep(0.1, 0.45, dot(bounced, vec3(0.34)));
+    return mix(air(place, way), seen, open);
+  }
+
   /** Light from casts and bare thoughts. */
   vec3 thoughts(vec3 place, vec3 n) {
     vec3 sum = vec3(0.0);
@@ -108,7 +144,7 @@ export const LIGHT_PARS = /* glsl */ `
     return sum;
   }
 
-  vec3 hazed(vec3 c, float far) { return mix(c, haze, 1.0 - exp(-far * 0.0045)); }
+  vec3 hazed(vec3 c, float far) { return mix(c, haze, 1.0 - exp(-far * 0.0026)); }
 `;
 
 /** Half-size of the square of ground the shadow maps cover. */
@@ -118,14 +154,21 @@ export class Sun {
   readonly camera = new OrthographicCamera(-HALF, HALF, HALF, -HALF, 1, 140);
   private readonly still = depthMap(STILL);
   private readonly moving = depthMap(MOVING);
+  private around: WebGLCubeRenderTarget | null = null;
+  private nothing: WebGLCubeRenderTarget | null = null;
 
   constructor() {
     shared.shadeStill.value = this.still.depthTexture;
     shared.shadeMoving.value = this.moving.depthTexture;
   }
 
-  /** Points the sun and loads the light that was baked for a look. */
-  async shine(look: Look): Promise<void> {
+  /** Fetches the light that was baked for a look. The function it gives back points the sun and turns that light on. */
+  async load(look: Look): Promise<() => void> {
+    const [map, airs] = await Promise.all([unpack(look.id), unpack(`${look.id}-air`)]);
+    return () => this.shine(look, map, airs);
+  }
+
+  private shine(look: Look, map: ArrayBuffer, airs: ArrayBuffer): void {
     const [x, y, z] = sunWay(look);
     shared.sunWay.value.set(x, y, z);
     shared.sunColor.value.setHex(look.sun.color).multiplyScalar(look.sun.power);
@@ -140,7 +183,6 @@ export class Sun {
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
     shared.toSun.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
-    const [map, airs] = await Promise.all([unpack(look.id), unpack(`${look.id}-air`)]);
     const texels = new Uint32Array(map);
     const light = new DataTexture(texels, LIGHT_WIDTH, texels.length / LIGHT_WIDTH, RGBFormat, UnsignedInt5999Type);
     light.internalFormat = 'RGB9_E5';
@@ -179,6 +221,21 @@ export class Sun {
 
   drawMoving(r: WebGLRenderer, scene: Scene): void {
     this.draw(r, scene, this.moving);
+  }
+
+  /** Takes the picture that shiny things mirror. Only what is in `keep` shows in it. */
+  lookAround(r: WebGLRenderer, scene: Scene, keep: readonly Object3D[]): void {
+    const target = this.around ??= new WebGLCubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    const nothing = this.nothing ??= new WebGLCubeRenderTarget(1);
+    const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
+    for (const o of hidden) o.visible = false;
+    // It can't mirror the picture it is painting.
+    shared.around.value = nothing.texture;
+    const camera = new CubeCamera(0.1, 600, target);
+    camera.position.set(...ROOM.eye);
+    camera.update(r, scene);
+    shared.around.value = target.texture;
+    for (const o of hidden) o.visible = true;
   }
 
   private draw(r: WebGLRenderer, scene: Scene, to: WebGLRenderTarget): void {

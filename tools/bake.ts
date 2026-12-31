@@ -15,23 +15,26 @@ import { BLOCK } from '../src/content/block.ts';
 import { facesOf, LIGHT_WIDTH, SPREAD, type Face } from '../src/content/faces.ts';
 import { linear, LOOKS, skyLight, sunWay } from '../src/content/looks.ts';
 import { PROBES } from '../src/content/probes.ts';
+import { dressOf, leavesOf } from '../src/render/dress/index.ts';
 import { Space } from '../src/sim/solid.ts';
+import { Mesh } from './mesh.ts';
 
+/** Rounds of bouncing. The first ones only feed the next, so they make do with a quarter of the rays. */
 const PASSES = 3;
 /** Share of the sun that comes out under an awning or a leaf. */
 const THROUGH = 0.42;
 
-interface Job { look: string; rays: number; light: SharedArrayBuffer; next: SharedArrayBuffer; probes: SharedArrayBuffer; turn: SharedArrayBuffer }
+interface Job { look: string; rays: number; light: SharedArrayBuffer; next: SharedArrayBuffer; probes: SharedArrayBuffer; dress: SharedArrayBuffer; dressNext: SharedArrayBuffer; turn: SharedArrayBuffer }
 
 function setup(lookId: string) {
   const look = LOOKS.find((l) => l.id === lookId)!;
   const { faces, height } = facesOf(BLOCK);
   // Leaves count here, so that trees give shade.
-  const boxes = BLOCK.filter((b) => !b.hidden && !b.clear).map((b) => ({ ...b, soft: false }));
+  const boxes = [...BLOCK, ...leavesOf(lookId)].filter((b) => !b.hidden && !b.clear).map((b) => ({ ...b, soft: false }));
   const space = new Space(boxes, []);
   const at = new Map<string, Face>();
   for (const f of faces) at.set(`${BLOCK[f.box].x0},${BLOCK[f.box].y0},${BLOCK[f.box].z0},${BLOCK[f.box].x1},${BLOCK[f.box].y1},${BLOCK[f.box].z1},${f.axis},${f.sign}`, f);
-  return { look, faces, height, space, at };
+  return { look, faces, height, space, at, mesh: new Mesh(dressOf(lookId)) };
 }
 
 if (isMainThread) {
@@ -39,26 +42,32 @@ if (isMainThread) {
   mkdirSync('src/assets/light', { recursive: true });
   for (const look of LOOKS.filter((l) => positionals.length === 0 || positionals.includes(l.id))) {
     const started = Date.now();
-    const { height } = setup(look.id);
+    const { height, mesh } = setup(look.id);
     const size = LIGHT_WIDTH * height * 3 * 4;
     const light = new SharedArrayBuffer(size);
     const next = new SharedArrayBuffer(size);
+    const corners = mesh.shape.mat.length;
+    const [dress, dressNext] = [new SharedArrayBuffer(corners * 12), new SharedArrayBuffer(corners * 12)];
     const probes = new SharedArrayBuffer(PROBES.nx * PROBES.ny * PROBES.nz * 12 * 4);
     for (let pass = 0; pass <= PASSES; pass++) {
-      const turn = new SharedArrayBuffer(4);
-      const job: Job & { pass: number } = { look: look.id, rays: Number(values.rays), light, next, probes, turn, pass };
+      const turn = new SharedArrayBuffer(8);
+      const job: Job & { pass: number } = { look: look.id, rays: Math.ceil(Number(values.rays) / (pass < PASSES - 1 ? 4 : 1)), light, next, probes, dress, dressNext, turn, pass };
       await Promise.all(Array.from({ length: cpus().length }, () => new Promise<void>((resolve, reject) => {
         new Worker(new URL(import.meta.url), { workerData: job }).on('error', reject).on('exit', () => resolve());
       })));
       new Float32Array(light).set(new Float32Array(next));
+      if (pass < PASSES) new Float32Array(dress).set(mesh.calm(new Float32Array(dressNext)));
     }
     const map = new Float32Array(light);
     const packed = new Uint32Array(LIGHT_WIDTH * height);
     for (let i = 0; i < packed.length; i++) packed[i] = rgb9e5(map[i * 3], map[i * 3 + 1], map[i * 3 + 2]);
     writeFileSync(`src/assets/light/${look.id}.bin`, gzipSync(Buffer.from(packed.buffer), { level: 9 }));
+    const worn = new Float32Array(dress);
+    const corner = Uint32Array.from({ length: corners }, (_, i) => rgb9e5(worn[i * 3], worn[i * 3 + 1], worn[i * 3 + 2]));
+    writeFileSync(`src/assets/light/${look.id}-dress.bin`, gzipSync(Buffer.from(corner.buffer), { level: 9 }));
     const half = Uint16Array.from(new Float32Array(probes), toHalf);
     writeFileSync(`src/assets/light/${look.id}-air.bin`, gzipSync(Buffer.from(half.buffer), { level: 9 }));
-    console.log(`${look.id}: ${LIGHT_WIDTH} x ${height}, ${((Date.now() - started) / 1000).toFixed(0)} s`);
+    console.log(`${look.id}: ${LIGHT_WIDTH} x ${height}, ${corners} corners, ${((Date.now() - started) / 1000).toFixed(0)} s`);
   }
 } else {
   work(workerData as Job & { pass: number });
@@ -66,7 +75,8 @@ if (isMainThread) {
 }
 
 function work(job: Job & { pass: number }): void {
-  const { look, faces, space, at } = setup(job.look);
+  const { look, faces, space, at, mesh } = setup(job.look);
+  const { dress, dressNext } = { dress: new Float32Array(job.dress), dressNext: new Float32Array(job.dressNext) };
   const light = new Float32Array(job.light);
   const next = new Float32Array(job.next);
   const probes = new Float32Array(job.probes);
@@ -82,6 +92,7 @@ function work(job: Job & { pass: number }): void {
   const sunny = (x: number, y: number, z: number): number => {
     let part = 1;
     for (let k = 0; k < 3; k++) {
+      if (mesh.blocked(x, y, z, sun[0], sun[1], sun[2], 80)) return 0;
       const hit = space.ray(x, y, z, sun[0], sun[1], sun[2], 80);
       if (!hit) return part;
       if (hit.box.skin !== 'leaf') return 0;
@@ -107,7 +118,7 @@ function work(job: Job & { pass: number }): void {
         const d2 = dx * dx + dy * dy + dz * dz;
         const d = Math.sqrt(d2);
         const facing = n ? Math.max(0, (n[0] * dx + n[1] * dy + n[2] * dz) / d) : 1;
-        if (facing === 0 || space.ray(x, y, z, dx / d, dy / d, dz / d, d - 0.01)) continue;
+        if (facing === 0 || space.ray(x, y, z, dx / d, dy / d, dz / d, d - 0.01) || mesh.blocked(x, y, z, dx / d, dy / d, dz / d, d - 0.01)) continue;
         const e = (facing * (dy / d) * area) / (Math.PI * Math.max(0.05, d2)) / tries;
         sum += e;
         way[0] += (e * dx) / d;
@@ -121,6 +132,22 @@ function work(job: Job & { pass: number }): void {
   const see = (x: number, y: number, z: number, dx: number, dy: number, dz: number): void => {
     for (let hop = 0; hop < 3; hop++) {
       const hit = space.ray(x, y, z, dx, dy, dz, 90);
+      const worn = mesh.ray(x, y, z, dx, dy, dz, hit?.t ?? 200);
+      if (worn) {
+        // Curved things: their own color, the sun on this side or through the cloth, and what bounced here last time.
+        const { n, color: c, thin, corners: k3, a, b: b2 } = worn;
+        const side = n[0] * dx + n[1] * dy + n[2] * dz > 0 ? -1 : 1;
+        if (side < 0 && !thin) {
+          out[0] = out[1] = out[2] = 0;
+          return;
+        }
+        const facing = (n[0] * sun[0] + n[1] * sun[1] + n[2] * sun[2]) * side;
+        const to = facing > 0 ? side : -side;
+        const lit = facing > 0 || thin ? sunny(x + dx * worn.t + n[0] * to * 0.02, y + dy * worn.t + n[1] * to * 0.02, z + dz * worn.t + n[2] * to * 0.02) : 0;
+        const direct = Math.abs(facing) * lit * (facing > 0 ? 1 : THROUGH);
+        for (const k of [0, 1, 2]) out[k] = c[k] * (sunColor[k] * direct + dress[k3[0] * 3 + k] * (1 - a - b2) + dress[k3[1] * 3 + k] * a + dress[k3[2] * 3 + k] * b2);
+        return;
+      }
       if (!hit) {
         const c = skyLight(look, dx, dy, dz, sun);
         [out[0], out[1], out[2]] = c;
@@ -202,6 +229,35 @@ function work(job: Job & { pass: number }): void {
           for (const j of [1, 2, 3]) probes[o + k * 4 + j] = (2 * sh[k * 4 + j]) / n;
         }
       }
+    }
+  }
+
+  // Corners of the dress. Thin things gather from both sides.
+  const { shape } = mesh;
+  for (;;) {
+    const from = Atomics.add(turn, 1, 256);
+    if (from >= shape.mat.length) break;
+    s = 6271 * (from + 1) + job.pass * 97;
+    for (let v = from; v < Math.min(from + 256, shape.mat.length); v++) {
+      const thin = mesh.thin(v);
+      const sum = [0, 0, 0];
+      const n0 = [shape.normal[v * 3], shape.normal[v * 3 + 1], shape.normal[v * 3 + 2]];
+      const t0 = Math.abs(n0[1]) < 0.9 ? [n0[2], 0, -n0[0]] : [0, -n0[2], n0[1]];
+      const l = Math.hypot(...t0) || 1;
+      const t = t0.map((c) => c / l);
+      const b = [n0[1] * t[2] - n0[2] * t[1], n0[2] * t[0] - n0[0] * t[2], n0[0] * t[1] - n0[1] * t[0]];
+      // Neighbors are evened out later, and far corners matter less.
+      const grid = Math.max(3, Math.ceil(Math.sqrt(job.rays * (Math.hypot(shape.position[v * 3], shape.position[v * 3 + 2] - 6) > 26 ? 0.25 : 0.5))));
+      for (let a = 0; a < grid; a++) for (let c = 0; c < grid; c++) {
+        const e = (a + random()) / grid;
+        const turnBy = ((c + random()) / grid) * Math.PI * 2;
+        const side = thin && (a + c) % 2 ? -1 : 1;
+        const [i, j, k] = [Math.cos(turnBy) * Math.sqrt(e), Math.sin(turnBy) * Math.sqrt(e), side * Math.sqrt(1 - e)];
+        const d = [0, 1, 2].map((q) => t[q] * i + b[q] * j + n0[q] * k);
+        see(...([0, 1, 2].map((q) => shape.position[v * 3 + q] + n0[q] * side * 0.03) as [number, number, number]), d[0], d[1], d[2]);
+        for (const q of [0, 1, 2]) sum[q] += out[q];
+      }
+      for (const q of [0, 1, 2]) dressNext[v * 3 + q] = sum[q] / (grid * grid);
     }
   }
 

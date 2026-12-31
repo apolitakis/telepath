@@ -5,6 +5,7 @@ import {
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Settings } from '../app/settings.ts';
 import type { Look } from '../content/looks.ts';
+import { NightAir } from './night-air.ts';
 
 const STEPS = 6;
 const CORNER = /* glsl */ `
@@ -26,6 +27,7 @@ export class Finish {
   private readonly from: IUniform = new Uniform(null);
   private readonly texel = new Uniform(new Vector2());
   private readonly first = new Uniform(1);
+  private readonly whole: IUniform = new Uniform(this.frame.texture);
   readonly mood = {
     glows: new Uniform(0.16),
     /** A feeling at the edge of the eyes: its color, and how far in it reaches. */
@@ -43,10 +45,13 @@ export class Finish {
     /** What dark and light parts lean to. */
     dark: new Uniform(new Color(0.95, 0.94, 1.14)),
     bright: new Uniform(new Color(1.02, 1, 0.97)),
+    /** How much light falls on the film at night, and 0 by day. */
+    film: new Uniform(0),
     /** Eyes open wider in dim rooms. */
     open: new Uniform(1),
   };
   private much = 1;
+  private air: NightAir | null = null;
   private readonly down: FullScreenQuad;
   private readonly up: FullScreenQuad;
   private readonly last: FullScreenQuad;
@@ -89,14 +94,14 @@ export class Finish {
         }`,
     }));
     this.last = new FullScreenQuad(new ShaderMaterial({
-      uniforms: { from: new Uniform(this.frame.texture), glow: new Uniform(this.steps[0].texture), ...this.mood },
+      uniforms: { from: this.whole, glow: new Uniform(this.steps[0].texture), ...this.mood },
       vertexShader: CORNER, depthTest: false, depthWrite: false,
       fragmentShader: /* glsl */ `
         uniform sampler2D from;
         uniform sampler2D glow;
         uniform vec3 tint, dark, bright;
         uniform vec4 ink;
-        uniform float glows, edge, bend, time, listen, flash, saturation, open;
+        uniform float film, glows, edge, bend, time, listen, flash, saturation, open;
         varying vec2 vUv;
 
         float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -114,6 +119,12 @@ export class Finish {
           float now = 1.0 - room * room / (peak + room - start);
           c *= now / peak;
           return mix(c, vec3(now), 1.0 - 1.0 / (0.16 * (peak - now) + 1.0));
+        }
+        /** Stephen Hill's fit of the curve that cinema film has. */
+        vec3 filmed(vec3 c) {
+          c = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c;
+          c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
+          return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * c, 0.0, 1.0);
         }
         void main() {
           vec2 off = vUv - 0.5;
@@ -138,7 +149,7 @@ export class Finish {
           float veil = edge * smoothstep(0.35, 1.05, length(round_) + (noise(round_ * 3.0 + time * 0.25) - 0.5) * 0.35);
           c = mix(c, tint * (0.25 + light), clamp(veil, 0.0, 0.85));
           c += flash * (0.35 + 0.65 * rim);
-          c = fold(c);
+          c = film > 0.0 ? filmed(c * film * (1.0 - 0.22 * rim)) : fold(c);
           if (ink.z > 0.0) {
             // Ink runs in from the side the danger is on.
             float side = dot(normalize(off + 1e-5), normalize(ink.xy + 1e-5));
@@ -159,6 +170,11 @@ export class Finish {
     this.mood.bright.value.setRGB(...(grade?.light ?? [1.02, 1, 0.97]));
     this.mood.saturation.value = grade?.saturation ?? 1.12;
     this.much = grade?.glow ?? 1;
+    this.mood.film.value = grade?.film ?? 0;
+    if (grade && !this.air) {
+      this.air = new NightAir(this.renderer, this.frame.texture, this.frame.depthTexture!);
+      this.air.resize(this.frame.width, this.frame.height);
+    }
   }
 
   use(settings: Settings): void {
@@ -167,6 +183,7 @@ export class Finish {
 
   resize(width: number, height: number): void {
     this.frame.setSize(width, height);
+    this.air?.resize(width, height);
     this.steps.forEach((t, i) => t.setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1))));
   }
 
@@ -174,6 +191,9 @@ export class Finish {
     const r = this.renderer;
     r.setRenderTarget(this.frame);
     r.render(scene, camera);
+    const air = this.mood.film.value > 0 ? this.air : null;
+    air?.gather(camera);
+    if (air) r.setRenderTarget(this.frame);
     if (over) {
       // Hands are drawn after the world, so they never poke into a wall.
       const autoClear = r.autoClear;
@@ -184,9 +204,11 @@ export class Finish {
     }
     const autoClear = r.autoClear;
     r.autoClear = false;
-    let source = this.frame;
+    const whole = air?.lay() ?? this.frame;
+    this.whole.value = whole.texture;
+    let source = whole;
     for (const target of this.steps) {
-      this.first.value = source === this.frame ? 1 : 0;
+      this.first.value = source === whole ? 1 : 0;
       this.pass(this.down, source, target);
       source = target;
     }

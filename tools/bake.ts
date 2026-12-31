@@ -148,8 +148,8 @@ function work(job: Job & { pass: number }): void {
       const [ax, ay, az] = [h.at[0] - x, h.at[1] - y, h.at[2] - z];
       const a2 = ax * ax + ay * ay + az * az;
       if (most / (Math.PI * Math.max(0.3, a2)) < 0.004) continue;
-      const times_ = a2 < 9 * area ? tries : Math.max(1, tries >> 1);
-      for (let i = 0; i < times_; i++) {
+      const times = a2 < 9 * area ? tries : Math.max(1, tries >> 1);
+      for (let i = 0; i < times; i++) {
         const [p, q] = [(random() - 0.5) * h.size[0], (random() - 0.5) * h.size[1]];
         const [dx, dy, dz] = [ax + u[0] * p + v[0] * q, ay + u[1] * p + v[1] * q, az + u[2] * p + v[2] * q];
         const d2 = dx * dx + dy * dy + dz * dz;
@@ -162,7 +162,7 @@ function work(job: Job & { pass: number }): void {
         // The sign's own frame is no shade.
         const free = Math.max(0.01, d - 0.3);
         if (space.ray(x, y, z, dx / d, dy / d, dz / d, free) || mesh.blocked(x, y, z, dx / d, dy / d, dz / d, free)) continue;
-        falls((facing * toward * area) / (Math.PI * Math.max(0.12, d2)) / times_, color, dx / d, dy / d, dz / d);
+        falls((facing * toward * area) / (Math.PI * Math.max(0.12, d2)) / times, color, dx / d, dy / d, dz / d);
       }
     }
   };

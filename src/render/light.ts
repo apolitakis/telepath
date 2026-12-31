@@ -67,6 +67,8 @@ export const shared = {
   seaFar: { value: new Color() },
   haze: { value: new Color() },
   thick: { value: 0.0026 },
+  /** 1 where clothes are dark and dull, so that only light has color. */
+  muted: { value: 0 },
   /** Lights made by thoughts: place and reach, then color. */
   thoughtAt: { value: Array.from({ length: 4 }, () => new Vector4(0, -99, 0, 1)) },
   thoughtColor: { value: Array.from({ length: 4 }, () => new Color(0, 0, 0)) },
@@ -195,6 +197,7 @@ export class Sun {
     shared.seaFar.value.setHex(look.sea.far);
     shared.haze.value.setHex(look.haze);
     shared.thick.value = look.thick ?? 0.0026;
+    shared.muted.value = look.style === 4 ? 1 : 0;
     this.camera.position.set(x * 70, y * 70, z * 70 - 3);
     this.camera.lookAt(0, 0, -3);
     this.camera.updateMatrixWorld();

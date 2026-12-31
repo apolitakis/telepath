@@ -1,0 +1,106 @@
+import { BoxGeometry, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, PlaneGeometry, ShaderMaterial, WebGLCubeRenderTarget, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { CANAL, TOWERS } from '../content/night.ts';
+import { growCity } from '../lab/art/grow/city.ts';
+import { GRAIN } from './grain.ts';
+import { LIGHT_PARS, shared } from './light.ts';
+
+/** Everything past the block: a black canal, its far bank, towers on every side and the lit smog over them. */
+export class NightCity {
+  readonly group = new Group();
+  private readonly step: (seconds: number) => void;
+  private readonly picture = { value: null as Texture | null };
+
+  constructor(renderer: WebGLRenderer) {
+    const away = (x: number, z: number): number => Math.hypot(x, z - 10);
+    const city = growCity(renderer, TOWERS.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 260 ? 1 : 0 })));
+    for (const m of city.object.children) m.frustumCulled = false;
+    this.step = city.update;
+    this.group.add(city.object, this.water(), this.bank());
+  }
+
+  update(seconds: number): void {
+    this.step(seconds);
+  }
+
+  /** Takes the picture the water mirrors, from the middle of the canal. */
+  lookAround(renderer: WebGLRenderer, scene: Scene, keep: readonly Object3D[]): void {
+    const target = new WebGLCubeRenderTarget(1024, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    const nothing = new WebGLCubeRenderTarget(1);
+    const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
+    for (const o of hidden) o.visible = false;
+    this.picture.value = nothing.texture;
+    const camera = new CubeCamera(0.5, 1500, target);
+    camera.position.set(0, CANAL.y + 1, (CANAL.z0 + CANAL.z1) / 2);
+    camera.update(renderer, scene);
+    this.picture.value = target.texture;
+    for (const o of hidden) o.visible = true;
+  }
+
+  private water(): Mesh {
+    const g = new PlaneGeometry(CANAL.wide * 2, CANAL.z1 - CANAL.z0);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, CANAL.y, (CANAL.z0 + CANAL.z1) / 2);
+    const mesh = new Mesh(g, new ShaderMaterial({
+      uniforms: { ...shared, picture: this.picture },
+      vertexShader: 'varying vec3 vPlace; void main() { vPlace = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform float time;
+        uniform samplerCube picture;
+        varying vec3 vPlace;
+        ${LIGHT_PARS}
+        ${GRAIN}
+        void main() {
+          vec3 eye = cameraPosition - vPlace;
+          float far = length(eye);
+          vec3 look = eye / far;
+          vec2 p = vPlace.xz;
+          vec2 lean = (vec2(soft(p * 0.35 + time * 0.22), soft(p * 0.35 + 40.0 - time * 0.2)) - 0.5) * 0.1;
+          lean += (vec2(soft(p * 1.1 - time * 0.5), soft(p * 1.1 + 20.0 + time * 0.45)) - 0.5) * 0.09;
+          lean += (vec2(soft(p * 4.0 + time * 0.8), soft(p * 4.0 + 9.0 - time * 0.8)) - 0.5) * 0.05 / (1.0 + far * 0.03);
+          vec3 n = normalize(vec3(lean.x, 1.0, lean.y));
+          vec3 way = reflect(-look, n);
+          way.y = abs(way.y) + 0.004;
+          // The banks are where they are, not at the end of the world.
+          vec3 mid = vec3(0.0, ${(CANAL.y + 1).toFixed(1)}, ${((CANAL.z0 + CANAL.z1) / 2).toFixed(1)});
+          float wall = way.z > 0.0 ? ${(CANAL.z1 + 6).toFixed(1)} : ${(CANAL.z0 - 6).toFixed(1)};
+          float reach = min((wall - vPlace.z) / (abs(way.z) < 1e-3 ? 1e-3 : way.z), 160.0);
+          vec3 at = vPlace + way * max(reach, 0.0) - mid;
+          vec3 seen = min(textureLod(picture, at, 1.0 + far * 0.012).rgb, vec3(16.0));
+          float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
+          vec3 c = vec3(0.004, 0.006, 0.007) + seen * (0.05 + 1.3 * edgeOn);
+          // Oil, thin and only in places.
+          float oil = smoothstep(0.6, 0.8, cloudy(p * 0.13 + 5.0));
+          c *= mix(vec3(1.0), 0.75 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + cloudy(p * 0.5 + time * 0.02) * 16.0), oil * 0.5);
+          gl_FragColor = vec4(hazed(c, far), 1.0);
+        }`,
+    }));
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  /** The other quay. */
+  private bank(): Mesh {
+    const g = new BoxGeometry(CANAL.wide * 2, 4.4, 34);
+    g.translate(0, CANAL.y + 1.9, CANAL.z1 + 17);
+    const mesh = new Mesh(g, new ShaderMaterial({
+      uniforms: shared,
+      vertexShader: 'varying vec3 vPlace, vNormal; void main() { vPlace = position; vNormal = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `
+        varying vec3 vPlace, vNormal;
+        ${LIGHT_PARS}
+        ${GRAIN}
+        void main() {
+          vec2 p = vec2(vPlace.x, abs(vNormal.y) > 0.5 ? vPlace.z : vPlace.y);
+          vec2 id, lean;
+          float on = tiles(p, vec2(2.4, 1.1), 0.02, id, lean);
+          vec3 c = vec3(0.05, 0.048, 0.045) * (0.6 + 0.8 * cloudy(p * 0.6)) * mix(0.5, 1.0, on) * smoothstep(-3.4, 0.5, vPlace.y);
+          // Lamps along the edge.
+          float along = abs(fract(vPlace.x / 11.0) - 0.5) * 11.0;
+          c *= 0.35 + 5.0 / (0.6 + along * along + (vPlace.y - 1.2) * (vPlace.y - 1.2)) * vec3(1.0, 0.86, 0.66);
+          gl_FragColor = vec4(hazed(c, length(cameraPosition - vPlace)), 1.0);
+        }`,
+    }));
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+}

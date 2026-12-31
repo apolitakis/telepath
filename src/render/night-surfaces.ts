@@ -8,11 +8,11 @@ export const surfaces = { surfColor: { value: null as DataArrayTexture | null },
 let coming: Promise<void> | null = null;
 
 /** Fetches them once. `size` is how many pixels wide each one is kept. */
-export function loadSurfaces(renderer: WebGLRenderer, size: number): Promise<void> {
-  return (coming ??= fetchAll(renderer, size));
+export function loadSurfaces(renderer: WebGLRenderer, size: number, step: (much: number) => void = () => {}): Promise<void> {
+  return (coming ??= fetchAll(renderer, size, step));
 }
 
-async function fetchAll(renderer: WebGLRenderer, size: number): Promise<void> {
+async function fetchAll(renderer: WebGLRenderer, size: number, step: (much: number) => void): Promise<void> {
   const loader = new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
   const make = (srgb: boolean): DataArrayTexture => {
     const t = new DataArrayTexture(null, size, size, SURFACES.length);
@@ -36,6 +36,7 @@ async function fetchAll(renderer: WebGLRenderer, size: number): Promise<void> {
   await Promise.all(SURFACES.map(async ({ id }, layer) => {
     const pair = await Promise.all([loader.loadAsync(`${from}${id}-c.webp`), loader.loadAsync(`${from}${id}-n.jpg`)]);
     left--;
+    step(1 - left / SURFACES.length);
     pair.forEach((image, k) => {
       const source = new Texture(image as unknown as HTMLImageElement);
       source.colorSpace = k === 0 ? SRGBColorSpace : '';

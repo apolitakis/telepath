@@ -31,12 +31,12 @@ const COMMON = /* glsl */ `
   vec3 mirrored(vec3 place, vec3 n, float rough) {
     vec4 q = wetMatrix * vec4(place, 1.0);
     vec2 at = q.xy / q.w + (viewMatrix * vec4(n.x, 0.0, n.z, 0.0)).xy * vec2(0.16, 0.5);
-    float lod = rough * 6.5;
+    float lod = rough * 7.5;
     vec3 sum = vec3(0.0);
     float all_ = 0.0;
     float jump = spin(gl_FragCoord.xy) / 6.2831853 - 0.5;
-    for (int i = -3; i <= 3; i++) {
-      float t = float(i) + jump;
+    for (int i = -5; i <= 5; i++) {
+      float t = (float(i) + jump * 0.6) * 0.6;
       float w = exp(-t * t * 0.22);
       sum += w * min(textureLod(wetPicture, at + vec2(0.0, t * rough * 0.05), lod).rgb, vec3(12.0));
       all_ += w;
@@ -128,7 +128,8 @@ export function nightBlock(vertexShader: string, lamps: { value: number }): Shad
           } else if (ground) mirror = 1.0;
           // Along a wall the ground sees half the street only, and dirt gathers.
         }
-        lean *= smoothstep(26.0, 6.0, far) * 0.85 + 0.15;
+        // Relief that is finer than a pixel only flickers.
+        lean *= (smoothstep(26.0, 6.0, far) * 0.85 + 0.15) * smoothstep(0.03, 0.006, max(fwidth(p.x), fwidth(p.y)));
         lean += vec2(e.y - e.x, e.w - e.z) * 0.8 * (dot(right, vec3(1.0, 0.0, -1.0)) < 0.0 ? vec2(-1.0, 1.0) : vec2(1.0)) * vec2(1.0, a.y > 0.5 && n0.y > 0.0 ? -1.0 : 1.0);
         color = mix(color, color * 1.7 + 0.01, worn * (0.25 + 0.6 * fine));
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);

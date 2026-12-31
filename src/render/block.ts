@@ -22,7 +22,7 @@ export function paintBlock(look: Look, block: Mesh<BufferGeometry, ShaderMateria
   block.userData.day ??= block.material;
   block.material = look.style === 4 ? (block.userData.night ??= nightBlock(VERTEX, lamps)) : block.userData.day;
   SKINS.forEach((s, i) => paint.value[i].setHex(look.skins[s]));
-  lamps.value = look.lamps * (look.style === 4 ? 0.32 : 0.6);
+  lamps.value = look.lamps * (look.style === 4 ? 0.2 : 0.6);
   grain.value = look.style === 0 ? 0.25 : 1;
   style.value = look.style;
   look.extra.forEach((c, i) => extra.value[i].setHex(c));

@@ -98,3 +98,10 @@ kbd .full { fill: currentColor; }
 .thought { color: color-mix(in srgb, var(--feels) 45%, #fff); font: 750 italic 25px/1.15 'Schibsted Grotesk Variable', sans-serif; white-space: nowrap; text-shadow: 0 0 2px var(--ink), 0 0 4px var(--ink), 0 0 9px var(--ink), 0 0 16px var(--ink); }
 .parts { white-space: pre; background: color-mix(in srgb, var(--ink) 88%, transparent); color: var(--paper); font: 500 13.5px/1.45 'Schibsted Grotesk Variable', sans-serif; padding: 8px 11px; }
 .said:empty, .thought:empty, .parts:empty { display: none; }
+
+.wait {
+  position: fixed;
+  left: 6vw;
+  bottom: 8vh;
+  margin: 0;
+}

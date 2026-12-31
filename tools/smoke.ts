@@ -1,15 +1,17 @@
 /**
- * Opens the built file straight from disk, the way a player would, and plays for a moment with real keys and with a
+ * Opens the built page the way a player would, and plays for a moment with real keys and with a
  * pretend controller. Fails on any error or warning, if the picture is blank, if time doesn't move, or if it draws too much.
  */
-import { pathToFileURL } from 'node:url';
+import { preview } from 'vite';
 import { launch, pretendPad, watchForProblems } from './browser.ts';
 
-const MAX_DRAWS = 200;
-const MAX_TRIANGLES = 1_500_000;
+/** The street is drawn twice: once for the eye, once for what lies in the puddles. */
+const MAX_DRAWS = 500;
+const MAX_TRIANGLES = 9_000_000;
 /** Nothing here is looked at, so keep the pictures cheap. */
 const viewport = { width: 320, height: 200 };
-const url = pathToFileURL('dist/index.html').href;
+const server = await preview({ preview: { port: 0, open: false }, logLevel: 'error' });
+const url = server.resolvedUrls!.local[0];
 const browser = await launch();
 const problems: string[] = [];
 
@@ -70,7 +72,7 @@ for (const part of [withKeys, withAController]) {
   await part();
   await Promise.all(browser.contexts().map((c) => c.close()));
 }
-await browser.close();
+await Promise.all([browser.close(), server.close()]);
 for (const p of problems) console.error(`Smoke: ${p}`);
 if (problems.length > 0) process.exit(1);
 console.log('The build plays');

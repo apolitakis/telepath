@@ -25,6 +25,7 @@ export function night(s: Shape): void {
   workshop(s);
   column(s);
   canal(s);
+  bank(s);
   alleys(s);
   overhead(s);
   roofs(s);
@@ -244,7 +245,7 @@ function front(s: Shape, f: Front): void {
       for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) s.tube([[x, 0, z], [x, 1, z]], 0.06, RUST, 6);
     });
     // Small signs, on every third pier or so.
-    for (let x = 2.2, k = f.name.length; x < f.long - 1; x += 6.4, k++) if (f.foot > 3) s.put([x, f.foot - 1.7, 0.72], [0, 90, 0], 1, () => little(s, k % 8, 0.75, 1));
+    for (let x = 2.2, k = f.name.length; x < f.long - 1; x += 6.4, k++) if (f.foot > 3) s.put([x, f.foot + 0.15, 0.72], [0, 90, 0], 1, () => little(s, k % 8, 0.75, 1));
   });
 }
 
@@ -451,6 +452,24 @@ function column(s: Shape): void {
   }
 }
 
+/** Across the water, on the houses of the far bank: large signs, far enough away that only their outline counts. */
+function bank(s: Shape): void {
+  const signs: [x: number, y: number, w: number, h: number, color: number, says: string][] = [
+    [-49, 14, 9, 2.6, 0xff2d3d, 'SEND'], [-31, 27, 3, 15, 0x3df0ff, 'MOON'], [-14, 11, 7, 2.2, 0xffa21f, 'LAST'], [4, 20, 3.2, 14, 0xff4fa0, 'ZONE'], [21, 33, 11, 3.4, 0x4dff9a, 'NEMO'],
+    [39, 10, 8, 2.4, 0xfff3d8, 'DOORS'], [57, 22, 3, 12, 0xff5a1f, 'HOTEL'], [74, 13, 9, 2.6, 0x6a8dff, 'MOTHS'], [-67, 23, 3.2, 14, 0xffd23f, 'SALT'], [-84, 9, 8, 2.4, 0x35e0c0, 'TRAMS'], [92, 26, 3, 13, 0xff2f8e, 'ROSE'], [-102, 15, 9, 2.6, 0xffffff, 'NORTH'],
+  ];
+  for (const [x, y, w, h, color, says] of signs) s.put([x, y, 63.4], [0, 180, 0], 1, () => {
+    s.box(-w / 2, -h / 2, -0.4, w / 2, h / 2, 0, { mat: 'steel', color: 0x141517 }, 0.05);
+    const tall = h > w;
+    const n = says.length;
+    const [cw, ch] = tall ? [w * 0.6, h / n] : [(w * 0.94) / n, h];
+    for (let i = 0; i < n; i++) for (const line of tubesOf(says[i], tall ? -cw / 2 : (i - n / 2 + 0.14) * cw, tall ? h / 2 - (i + 0.86) * ch : -h * 0.34, tall ? cw : cw * 0.72, tall ? ch * 0.72 : h * 0.68)) s.put([0, 0, 0.2], [0, 0, 0], 1, () => s.tube(line, 0.11, { mat: 'neon', color }, 5));
+    const [a, b] = [w / 2 - 0.15, h / 2 - 0.15];
+    s.tube([[-a, -b, 0.15], [a, -b, 0.15], [a, b, 0.15], [-a, b, 0.15], [-a, -b, 0.15]], 0.07, { mat: 'neon', color: blend(color, 0xffffff, 0.3) }, 5);
+  });
+  for (let k = 0; k < 26; k++) s.put([-120 + k * 9.6, 3 + (k % 3) * 1.4, 64.9], [0, 180, 0], 3.2, () => little(s, k % 8, 0.9, 0.9));
+}
+
 /** Along the water: a rail on the wall, lamps, a ladder down, rings for boats nobody ties up. */
 function canal(s: Shape): void {
   for (const y of [1.42, 1.78]) s.tube([[-30, y, 22.78], [30, y, 22.78]], 0.028, STEEL, 7);
@@ -472,7 +491,7 @@ function alleys(s: Shape): void {
       return [x + Math.cos(a) * Math.sin(b) * q, Math.max(0.01, k * 0.62 + y + (v < 0.12 ? 0.16 * k : 0)), z + Math.sin(a) * Math.sin(b) * q];
     }, { mat: 'lacquer', color: 0x0e0f10 }, () => [x, k * 0.6, z]);
   };
-  for (const [x, z, k] of [[-13.4, -20.6, 0.34], [-13.2, -20, 0.28], [-8.7, -14.1, 0.33], [-8.6, -13.5, 0.25], [17.5, -10.4, 0.34], [17.4, -9.8, 0.27], [-29.2, -26.9, 0.36], [13.4, -28.9, 0.34]]) bag(x, z, k);
+  for (const [x, z, k] of [[-13.4, -20.6, 0.34], [-13.2, -20, 0.28], [-8.7, -14.1, 0.33], [-8.6, -13.5, 0.25], [17.5, -10.4, 0.34], [17.4, -9.8, 0.27], [13.05, -29.3, 0.3], [13.4, -28.9, 0.34]]) bag(x, z, k);
   for (const [x, z, t] of [[-13.6, -18.4, 8], [-13.6, -17.9, 3], [17.6, -5.2, 90], [-14.6, 7.4, 85]]) crate(s, [x, 0, z], t, [0x39566a, 0x6e6a5e][r.int(2)]);
   // Pipes that cross the alleys overhead.
   for (const [z, y] of [[-12.4, 4.9], [-21.4, 6.2]]) s.tube([[-14, y, z], [-8, y, z]], 0.08, RUST, 8);
@@ -484,7 +503,7 @@ function overhead(s: Shape): void {
   const r = s.rng;
   const spans: [V3, V3, number][] = [
     [[-14, 4.9, 7], [18, 5.6, 5], 5], [[-14, 5, -6], [-8, 7.6, -8], 6], [[14, 7.8, -9], [18, 5.8, -6], 6], [[-28, 5, 9.6], [-30, 9, 20], 3],
-    [[18, 5.7, -12], [14, 8.2, -20], 4], [[-14, 5.6, -22], [-8, 8, -24], 5], [[-6, 8.2, -26], [-2, 10, -30], 4], [[-14, 5.2, 2], [2.4, 6.2, 7.9], 3], [[18, 5.6, 1], [2.2, 6.2, 7.9], 3],
+    [[18, 5.7, -12], [14, 8.2, -20], 4], [[-14, 5.6, -22], [-8, 8, -24], 5], [[-6, 8.2, -26], [-2, 10, -30], 4], [[-14, 6.3, 2.6], [2.4, 6.2, 7.9], 3], [[18, 5.6, 1], [2.2, 6.2, 7.9], 3],
   ];
   for (const [a, b, n] of spans) for (let k = 0; k < n; k++) s.tube(hang([a[0], a[1] + r.range(-0.2, 0.2), a[2] + r.range(-0.3, 0.3)], [b[0], b[1] + r.range(-0.2, 0.2), b[2] + r.range(-0.3, 0.3)], r.range(0.25, 1.1), 14), r.range(0.008, 0.018), CABLE, 4);
 }
@@ -504,5 +523,5 @@ function roofs(s: Shape): void {
     s.lathe([[0.5, 0], [0.5, 0.9], [0.62, 0.92], [0.62, 1.5], [0.5, 1.56], [0.2, 1.8], [0, 1.82]], { mat: 'steel', color: 0x7a7c78 }, { round: 22 });
   });
   for (const [x0, y, z0, x1, z1] of [[-26, 4.4, -1, -16, -1], [-28, 5.2, -13, -16, -13], [-7, 8.4, -13, 8, -13], [19, 5.6, -12, 29, -12]]) for (let k = 0; k < 3; k++) s.tube([[x0, y + 0.14, z0 + k * 0.17], [x1, y + 0.14, z1 + k * 0.17]], 0.045, k === 1 ? RUST : STEEL, 7);
-  for (const [x, y, z] of [[-24, 5.7, -3.9], [-5, 10.4, -20], [25, 8.6, -21]]) s.put([x, y - 0.1, z], [0, r.range(0, 90), 0], 1, () => cooler(s, 0.4));
+  for (const [x, y, z] of [[-24, 5.7, -3.9], [-2.4, 10.65, -20], [25, 8.6, -21]]) s.put([x, y - 0.1, z], [0, r.range(0, 90), 0], 1, () => cooler(s, 0.4));
 }

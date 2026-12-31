@@ -23,7 +23,7 @@ export interface Look {
   /** How fast far things sink into the haze, a meter. */
   thick?: number;
   /** What the eye does to the picture: dark parts and light parts lean to these colors. */
-  grade?: { dark: readonly [number, number, number]; light: readonly [number, number, number]; saturation: number; glow: number };
+  grade?: { dark: readonly [number, number, number]; light: readonly [number, number, number]; saturation: number; glow: number; film: number };
   /** Small lights with no panel, like a lantern in a dark corner. Only baked. */
   glows?: readonly { at: readonly [number, number, number]; color: number; power: number }[];
   /** More colors for those surfaces: the second, the third, and the metal. */
@@ -50,9 +50,9 @@ export const LOOKS: readonly Look[] = [
     skins: { ...Object.fromEntries(Object.entries(WEAR).map(([k, w]) => [k, hex(worn(w))])) as Record<Skin, number>, glass: 0x8fa3ad, prize: 0xff8a3c, lamp: 0xffffff, leaf: 0x1c2a1e },
     // Not a sun but the glow of the towers across the canal, from high in the south.
     sun: { around: 158, up: 52, color: 0x9db4e6, power: 0.085 },
-    sky: { top: 0x0b0d14, rim: 0x3a3440, glow: 0x4a3c3a, power: 0.5 },
-    sea: { near: 0x05080a, far: 0x14181e }, haze: 0x2b2a33, lamps: 7, eyes: 0.3, thick: 0.0042,
-    grade: { dark: [0.94, 1, 1.07], light: [1.02, 1, 0.98], saturation: 1.05, glow: 1.6 },
+    sky: { top: 0x22242b, rim: 0x4f4846, glow: 0x000000, power: 1 },
+    sea: { near: 0x05080a, far: 0x14181e }, haze: 0x453f3d, lamps: 24, eyes: 0.3, thick: 0.0028,
+    grade: { dark: [0.94, 1, 1.07], light: [1.02, 1, 0.98], saturation: 1.05, glow: 1.5, film: 1.9 },
     style: 4, extra: [0xffffff, 0xffffff, 0xffffff], leaves: { second: 0x2c3d2a, thick: 1.1, size: 1 },
   },
   {

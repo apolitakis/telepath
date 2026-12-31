@@ -628,8 +628,12 @@ declare global {
   }
 }
 
+const wait = h('p.wait', null, 'Loading the city');
+document.body.append(wait);
+view.coming = (much) => (wait.textContent = `Loading the city, ${Math.round(much * 100)} percent`);
 await dress();
 await document.fonts.ready;
+wait.remove();
 if (options.play || options.manual) {
   begin();
   play();

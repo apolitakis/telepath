@@ -1,14 +1,15 @@
-/** The build has to be one HTML file that needs nothing else, under 15 MB. */
+/** The build is one page and the pictures it fetches from beside it, 60 MB at most. The page itself loads nothing else. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 
-const LIMIT_MB = 15;
+const LIMIT_MB = 60;
+const KINDS = /\.(?:html|webp|jpg|glb|ktx2)$/;
 const problems: string[] = [];
 
-const files = readdirSync('dist');
-if (files.length !== 1 || files[0] !== 'index.html') problems.push(`dist holds ${files.join(', ')}`);
-
-const mb = statSync('dist/index.html').size / 1e6;
+const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
+for (const f of files) if (!KINDS.test(f)) problems.push(`it holds ${f}, which the private page may refuse to serve`);
+const mb = files.reduce((sum, f) => sum + statSync(f).size, 0) / 1e6;
 if (mb > LIMIT_MB) problems.push(`it is ${mb.toFixed(1)} MB, over the ${LIMIT_MB} MB limit`);
+if (files.length > 250) problems.push(`it is ${files.length} files, and the page takes 256`);
 
 const html = readFileSync('dist/index.html', 'utf8');
 for (const [tag] of html.matchAll(/<(?:script|link|img)\b[^>]*\b(?:src|href)="(?!data:)[^"]*"[^>]*>/g)) {
@@ -17,4 +18,4 @@ for (const [tag] of html.matchAll(/<(?:script|link|img)\b[^>]*\b(?:src|href)="(?
 
 for (const p of problems) console.error(`Build: ${p}`);
 if (problems.length > 0) process.exit(1);
-console.log(`dist/index.html, ${mb.toFixed(2)} MB`);
+console.log(`dist, ${files.length} files, ${mb.toFixed(1)} MB`);

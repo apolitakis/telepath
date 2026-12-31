@@ -1,4 +1,4 @@
-import { Color, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from 'three';
+import { Color, Group, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from 'three';
 import type { Settings } from '../app/settings.ts';
 import { FEELING } from '../content/feelings.ts';
 import { STILL } from '../sim/input.ts';
@@ -11,6 +11,7 @@ import { Finish } from './finish.ts';
 import { Hands } from './hands.ts';
 import { lookOf, shared, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
+import { NightCity } from './night-city.ts';
 import { Wet } from '../lab/wet.ts';
 import { wet } from './night-paint.ts';
 import { loadSurfaces } from './night-surfaces.ts';
@@ -34,7 +35,7 @@ export class View {
   readonly canvas: HTMLCanvasElement;
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(75, 1, 0.05, 900);
+  readonly camera = new PerspectiveCamera(75, 1, 0.05, 1500);
   /** Hands have their own lens, so a wide view doesn't stretch them. */
   readonly handScene = new Scene();
   readonly handCamera = new PerspectiveCamera(52, 1, 0.01, 10);
@@ -51,6 +52,8 @@ export class View {
   private readonly block: ReturnType<typeof blockMesh>;
   private readonly wet = new Wet(0);
   private night = false;
+  private readonly day = new Group();
+  private city: NightCity | null = null;
   private readonly doors: Doors;
   private readonly dressing = new Dressing();
   /** What never moves, and so shows in mirrors. */
@@ -59,6 +62,8 @@ export class View {
   private size = [0, 0, 0];
   /** How sharp the picture may be right now, 0 to 1. */
   scale = 1;
+  /** Called while a look's pictures arrive, with how many of them are here, 0 to 1. */
+  coming: (much: number) => void = () => {};
   private stale = true;
   private warmed = false;
   private open = 1;
@@ -82,7 +87,8 @@ export class View {
     const { boxes } = world.place;
     const block = (this.block = blockMesh(boxes));
     this.doors = new Doors(world.space.doors);
-    this.standing = [block, this.dressing.group, seaMesh(), skyMesh(), glassMesh(boxes)];
+    this.standing = [block, this.dressing.group, glassMesh(boxes), this.day];
+    this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world);
     this.scene.add(...this.standing, this.stands.group, this.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group);
     this.stillShade.add(this.stands.shade);
@@ -109,12 +115,19 @@ export class View {
   /** Puts on a look. Everything is fetched first and then changes at once, so it can be called while playing. */
   async wear(id: string): Promise<void> {
     const look = lookOf(id);
-    const [light, dress] = await Promise.all([this.sun.load(look), this.dressing.load(look), look.style === 4 ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048) : null]);
+    const [light, dress] = await Promise.all([this.sun.load(look), this.dressing.load(look), look.style === 4 ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null]);
     light();
     dress();
     paintBlock(look, this.block);
     this.finish.wear(look.grade);
     this.night = look.style === 4;
+    if (this.night && !this.city) {
+      this.city = new NightCity(this.renderer);
+      this.standing.push(this.city.group);
+      this.scene.add(this.city.group);
+    }
+    if (this.city) this.city.group.visible = this.night;
+    this.day.visible = !this.night;
     this.doors.paint(look);
     this.eyes = look.eyes;
     glassTint.value = new Color(look.skins.glass);
@@ -186,7 +199,7 @@ export class View {
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
     const dim = this.sun.brightness(eyes.x, eyes.y, eyes.z);
-    const want = Math.max(this.eyes * 1.45, Math.min(1.9, this.eyes / Math.max(0.12, dim)));
+    const want = Math.max(this.eyes * 1.45, Math.min(this.night ? 2.6 : 1.9, this.eyes / Math.max(this.night ? 0.08 : 0.12, dim)));
     const passed = Math.max(0, Math.min(0.1, seconds - this.seconds));
     this.open += (want - this.open) * (this.seconds < 0 ? 1 : 1 - Math.exp(-passed * 2.2));
     this.seconds = seconds;
@@ -238,7 +251,11 @@ export class View {
     this.movingShade.add(this.doors.group);
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(this.doors.group);
-    if (this.stale) this.sun.lookAround(this.renderer, this.scene, this.standing);
+    this.city?.update(seconds);
+    if (this.stale) {
+      if (this.night) this.city!.lookAround(this.renderer, this.scene, this.standing);
+      this.sun.lookAround(this.renderer, this.scene, this.standing);
+    }
     this.stale = false;
     if (this.night) this.soak();
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);

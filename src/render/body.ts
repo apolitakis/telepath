@@ -64,7 +64,7 @@ export function bodyMaterial(paints: readonly Paint[], extra: Record<string, IUn
     fragmentShader: /* glsl */ `
       uniform vec3 paints[${PAINTS}];
       uniform vec4 kinds[${PAINTS}];
-      uniform float ink, time;
+      uniform float ink, time, muted;
       uniform vec3 inner, struck;
       varying vec3 vPlace, vNormal, vOwn, vRest;
       varying vec3 vPaint;
@@ -79,6 +79,7 @@ export function bodyMaterial(paints: readonly Paint[], extra: Record<string, IUn
         vec3 eye = cameraPosition - vPlace;
         float far = length(eye);
         vec3 look = eye / far;
+        if (muted > 0.0 && (kind.y < 1.5 || kind.y > 2.5)) color = mix(vec3(dot(color, vec3(0.25, 0.6, 0.15))), color, 0.28) * 0.4;
         float shine = kind.x;
         float rings = 0.0;
         if (kind.y > 0.5 && kind.y < 1.5) {

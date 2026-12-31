@@ -25,15 +25,15 @@ export const BARKS: Record<Bark, readonly string[]> = {
   wall: ['Was this always here?', 'Hm. A wall.'],
   beast: ['What is THAT?', 'It has too many legs!', 'Run!'],
   ring: ['I hear you.', 'There, that note.'],
-  miss: ['The sea is right there.', 'I should call home.'],
+  miss: ['The water is right there.', 'I should call home.'],
 };
 
 /** What goes through their heads, for those who Listen. */
 const IDLE: Record<Feeling, readonly string[]> = {
-  calm: ['Two more hours.', 'Noodles after this.', 'Nice light today.', 'Left foot, right foot.'],
+  calm: ['Two more hours.', 'Noodles after this.', 'Nobody looks up here.', 'Left foot, right foot.'],
   fear: ['Something is wrong today.', 'Don’t let it be me.', 'Why is it so quiet?'],
   anger: ['They never listen.', 'One word. Just one.', 'Always me on this post.'],
-  grief: ['She would have liked this sun.', 'It’s been a year.'],
+  grief: ['She would have liked these lights.', 'It’s been a year.'],
   longing: ['I could be on that boat.', 'Is she awake yet?'],
 };
 const RULED: Record<Feeling, readonly string[]> = {

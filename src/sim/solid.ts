@@ -13,6 +13,8 @@ export interface Door {
   swing: number;
   /** Where it is heading. */
   wide: boolean;
+  /** When it shuts by itself, or 0. */
+  shutAt: number;
   locked: boolean;
 }
 
@@ -47,7 +49,7 @@ export class Space {
       for (let cz = this.cz(b.z0); cz <= this.cz(b.z1); cz++) for (let cx = this.cx(b.x0); cx <= this.cx(b.x1); cx++) this.cells[cz * this.w + cx].push(i);
     });
     this.seen = new Int32Array(this.boxes.length);
-    this.doors = doors.map((def) => ({ def, box: { ...def, skin: 'wood' }, swing: 0, wide: false, locked: def.locked ?? false }));
+    this.doors = doors.map((def) => ({ def, box: { ...def, skin: 'wood' }, swing: 0, wide: false, shutAt: 0, locked: def.locked ?? false }));
   }
 
   private cx(x: number): number {

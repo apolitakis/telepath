@@ -1,3 +1,3 @@
-import { BLOCK, DOORS, PRIZE, START } from './block.ts';
-
-export { BLOCK, DOORS, PRIZE, START };
+export { BLOCK, DOORS, PRIZE, START } from './block.ts';
+export { KINDS } from './people.ts';
+export { SITUATIONS } from './situations.ts';

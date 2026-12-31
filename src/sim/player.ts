@@ -46,6 +46,13 @@ export interface Player extends Body {
   strode: number;
   held: number;
   pressed: number;
+  health: number;
+  /** When and from which way the last hit came. */
+  hurtAt: number;
+  hurtX: number;
+  hurtZ: number;
+  /** Knocked out. */
+  gone: boolean;
 }
 
 /** How a carried feeling or a grip changes the way you move. */
@@ -63,6 +70,7 @@ export function newPlayer(x: number, y: number, z: number, yaw: number): Player 
   return {
     x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: TALL, grounded: true, yaw, pitch: 0, low: 0, dash: 0, dashRest: 0, dashX: 0, dashZ: 0,
     climb: null, offGround: 0, wantJump: 0, airDash: true, running: false, strode: 0, held: 0, pressed: 0,
+    health: 100, hurtAt: -9999, hurtX: 0, hurtZ: 0, gone: false,
   };
 }
 

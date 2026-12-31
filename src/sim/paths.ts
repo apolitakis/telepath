@@ -17,7 +17,7 @@ export interface Spot {
 
 /** Where people can walk: a grid with several floors, made once. Doors are open in it, and marked. */
 export class Paths {
-  private readonly space: Space;
+  private space: Space;
   private readonly x0: number;
   private readonly z0: number;
   private readonly w: number;
@@ -74,6 +74,12 @@ export class Paths {
         }
       }
     }
+  }
+
+  /** The same map for a fresh copy of the same place. */
+  on(space: Space): this {
+    this.space = space;
+    return this;
   }
 
   private beside(cx: number, cz: number, y: number): number {

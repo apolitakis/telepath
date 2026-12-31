@@ -1,0 +1,778 @@
+import { clamp, cos, length, sin } from './math.ts';
+import {
+  believe, feel, newMind, NOBODY, PLAYER, recall, remember, ruling, settle, sideOf, STRONG,
+  type Belief, type Feeling, type Mind, type Side,
+} from './mind.ts';
+import type { Spot } from './paths.ts';
+import { DT } from './player.ts';
+import { moveBody, type Body } from './solid.ts';
+import { turnTo } from './walker.ts';
+import { tell, type World } from './world.ts';
+
+/** What sets one kind of person apart. Written down in src/content/people.ts. */
+export interface Kind {
+  id: string;
+  name: string;
+  health: number;
+  /** Meters a second: strolling, and in a hurry. */
+  stroll: number;
+  hurry: number;
+  temper: { what: Feeling; much: number };
+  /** How they see the player before anything happens. */
+  player: Side;
+  gun: boolean;
+  /** How far they see, and how fast they notice, 1 is a guard. */
+  far: number;
+  quick: number;
+}
+
+/** One person at the start of a situation. */
+export interface Cast {
+  kind: string;
+  at: readonly [x: number, y: number, z: number];
+  /** Degrees, 0 looks north and it grows to the left. */
+  yaw?: number;
+  /** Places to walk between instead of standing. */
+  route?: readonly (readonly [x: number, y: number, z: number])[];
+  temper?: { what: Feeling; much: number };
+}
+
+export interface Gun {
+  /** Down, coming up onto a place, firing, or waiting for the next round. */
+  phase: 'down' | 'aim' | 'fire' | 'rest';
+  t: number;
+  left: number;
+  /** Where it points: at a belief, which may be wrong. */
+  x: number; y: number; z: number;
+}
+
+export interface Person extends Body {
+  readonly id: number;
+  readonly kind: Kind;
+  readonly mind: Mind;
+  yaw: number;
+  /** Where the eyes point, apart from the shoulders. */
+  look: number;
+  pitch: number;
+  health: number;
+  down: boolean;
+  /** Ticks left of being unable to do anything, and how hard it was. */
+  daze: number;
+  dazed: number;
+  /** The last push, for the body to answer: a direction and how hard. */
+  knock: { x: number; z: number; how: number; tick: number };
+  /** 0 standing, 1 in cover. */
+  low: number;
+  readonly post: Spot & { yaw: number };
+  readonly route: readonly Spot[];
+  leg: number;
+  wait: number;
+  way: Spot[] | null;
+  wayTo: Spot | null;
+  wayAge: number;
+  stuck: number;
+  gun: Gun;
+  /** Where to stand while fighting. */
+  cover: Spot | null;
+  coverAge: number;
+  /** Ticks until a call for others gets out, or 0. Breaking concentration stops it. */
+  call: number;
+  called: number;
+  says: { text: Bark; tick: number } | null;
+  strode: number;
+  /** Something else moves this body. */
+  ridden: boolean;
+}
+
+export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh';
+
+export const HEAD = 1.62;
+const CHEST = 1.2;
+const LOW = 0.62;
+/** Ticks between shots of one burst, and how long the gun needs to settle on a place. */
+const BETWEEN = 7;
+export const AIM = 48;
+const CALL = 42;
+/** How far a voice carries along the way sound walks. */
+const VOICE = 18;
+
+export function newPerson(id: number, kind: Kind, cast: Cast): Person {
+  const [x, y, z] = cast.at;
+  const yaw = ((cast.yaw ?? 0) * Math.PI) / 180;
+  const temper = { ...(cast.temper ?? kind.temper), about: NOBODY };
+  const mind = newMind(temper);
+  mind.sides.set(PLAYER, kind.player);
+  return {
+    id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
+    daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
+    leg: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
+    call: 0, called: -9999, says: null, strode: 0, ridden: false,
+  };
+}
+
+export function headOf(p: Person): number {
+  return p.y + HEAD - p.low * LOW;
+}
+
+/** Whether somebody is busy with something that a jab can shatter. */
+export function focused(p: Person): boolean {
+  return p.gun.phase === 'aim' || p.call > 0;
+}
+
+/** Hurts somebody, or just startles them. `from` is where it came from, `by` who did it. */
+export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: number; dz: number; by: number }): void {
+  if (p.down) return;
+  p.knock = { x: how.dx, z: how.dz, how: how.daze, tick: w.tick };
+  p.daze = Math.max(p.daze, how.daze);
+  p.dazed = p.daze;
+  p.call = 0;
+  p.gun.phase = 'down';
+  p.health -= how.hurt;
+  if (how.hurt > 0) remember(p.mind, 'hurt', w.tick, how.by, p.x, p.y, p.z);
+  if (p.health > 0) return;
+  p.health = 0;
+  p.down = true;
+  p.way = null;
+  p.says = null;
+  tell(w, 'fall', 1, p.x, p.y, p.z, p.id, 9);
+}
+
+/** Everybody else who can be met: people, and the player as number 0. */
+function placeOf(w: World, who: number): (Spot & { low: number; vx: number; vz: number }) | null {
+  if (who === PLAYER) return { x: w.player.x, y: w.player.y, z: w.player.z, low: w.player.low, vx: w.player.vx, vz: w.player.vz };
+  const p = w.people[who - 1];
+  return p ? { x: p.x, y: p.y, z: p.z, low: p.down ? 2 : p.low, vx: p.vx, vz: p.vz } : null;
+}
+
+export function stepPeople(w: World): void {
+  for (const p of w.people) {
+    if (p.down) {
+      p.vx *= 0.9;
+      p.vz *= 0.9;
+      moveBody(w.space, fall(p), DT);
+      continue;
+    }
+    settle(p.mind, w.tick);
+    // Eyes take turns, so that a crowd costs no more than a few people.
+    if ((w.tick + p.id) % 3 === 0) see(w, p, 3);
+    if (p.daze > 0) {
+      p.daze--;
+      p.vx *= 0.86;
+      p.vz *= 0.86;
+      moveBody(w.space, fall(p), DT);
+      continue;
+    }
+    if (p.ridden) continue;
+    decide(w, p);
+    act(w, p);
+  }
+}
+
+function fall(p: Person): Person {
+  p.vy -= 19 * DT;
+  return p;
+}
+
+// --- Seeing and hearing ---
+
+/** How fast somebody at this distance and angle is noticed, a second. Sharp ahead, weak at the sides. */
+function notice(p: Person, away: number, straight: number): number {
+  const far = p.kind.far;
+  if (away > far || straight < -0.1) return 0;
+  if (straight > 0.82) return away < 7 ? 5 : 4.2 * (1 - away / far) + 0.55;
+  if (away > far * 0.45) return 0;
+  return straight > 0.4 ? 1.9 * (1 - away / (far * 0.5)) : away < 4 ? 0.9 : 0;
+}
+
+function see(w: World, p: Person, ticks: number): void {
+  const { mind } = p;
+  const eye = headOf(p);
+  const [fx, fz] = [-sin(p.yaw + p.look), -cos(p.yaw + p.look)];
+  for (let who = 0; who <= w.people.length; who++) {
+    if (who === p.id) continue;
+    if (who === PLAYER && w.player.gone) continue;
+    const at = placeOf(w, who)!;
+    const [dx, dz] = [at.x - p.x, at.z - p.z];
+    const away = length(dx, dz);
+    let rate = 0;
+    if (away < p.kind.far) {
+      const straight = away < 0.6 ? 1 : (dx * fx + dz * fz) / away;
+      rate = notice(p, away, straight);
+      if (rate > 0) {
+        const head = at.y + (at.low === 2 ? 0.3 : HEAD - at.low * 0.8);
+        const chest = at.y + (at.low === 2 ? 0.2 : CHEST - at.low * 0.6);
+        const parts = (clearView(w, p.x, eye, p.z, at.x, head, at.z) ? 0.55 : 0) + (clearView(w, p.x, eye, p.z, at.x, chest, at.z) ? 0.45 : 0);
+        rate *= parts * (at.low > 0.5 && at.low <= 1 ? 0.6 : 1) * (length(at.vx, at.vz) > 5 ? 1.35 : 1) * p.kind.quick;
+        if (mind.wants.do !== 'post' || mind.wary > 0.3) rate *= 1.7;
+        if (ruling(mind) === 'calm') rate *= 0.45;
+      }
+    }
+    const before = mind.sees.get(who) ?? 0;
+    const now = clamp(before + (rate > 0 ? rate : -0.7) * ticks * DT, 0, 1);
+    if (now === 0) mind.sees.delete(who);
+    else mind.sees.set(who, now);
+    if (rate > 0) spot(w, p, who, before, now, at);
+    else if (before === 1 && who === PLAYER) remember(mind, 'lost', w.tick, who, at.x, at.y, at.z);
+  }
+  checkBeliefs(w, p, eye, fx, fz, ticks);
+}
+
+/** Somebody is in view. What was only a shape becomes a belief once there is no doubt. */
+function spot(w: World, p: Person, who: number, before: number, now: number, at: Spot & { low: number; vx: number; vz: number }): void {
+  const { mind } = p;
+  const side = sideOf(mind, who);
+  if (now >= 1) {
+    const old = mind.where.get(who);
+    // Truth pushes a lie about the same person out, and that stings.
+    if (old?.lie && length(old.x - at.x, old.z - at.z) > 2.5) broken(w, p, old);
+    believe(mind, who, at.x, at.y, at.z, 1, w.tick);
+    if (who !== PLAYER && at.low === 2 && !mind.remembers.some((m) => m.what === 'fell' && m.who === who)) {
+      remember(mind, 'fell', w.tick, who, at.x, at.y, at.z);
+      if (sideOf(mind, who) !== 'foe') {
+        feel(mind, mind.temper.what === 'fear' ? 'fear' : 'grief', 0.35, who);
+        say(w, p, 'no');
+        if (!known(mind, PLAYER)) mind.wants = { do: 'search', x: at.x, y: at.y, z: at.z, left: 3 };
+      }
+    }
+    if (before < 1 && who === PLAYER) {
+      remember(mind, 'saw', w.tick, who, at.x, at.y, at.z);
+      if (side === 'foe') {
+        say(w, p, 'there');
+        if (p.kind.gun && w.tick - p.called > 600) p.call = CALL;
+        if (mind.temper.what === 'fear') feel(mind, 'fear', 0.2, who);
+      }
+    }
+  } else if (before < 0.3 && now >= 0.3 && who === PLAYER && side === 'foe' && !known(mind, who, 0.6)) {
+    believe(mind, who, at.x, at.y, at.z, 0.35, w.tick);
+    say(w, p, 'huh');
+  }
+}
+
+/** Looking at the place where somebody should be, and seeing nobody, ends the belief. */
+function checkBeliefs(w: World, p: Person, eye: number, fx: number, fz: number, ticks: number): void {
+  const { mind } = p;
+  for (const b of mind.where.values()) {
+    if (b.sure <= 0) continue;
+    if ((mind.sees.get(b.who) ?? 0) >= 1) continue;
+    b.sure = Math.max(0, b.sure - 0.03 * ticks * DT);
+    if (w.tick - b.tick < 35) continue;
+    const [dx, dz] = [b.x - p.x, b.z - p.z];
+    const away = length(dx, dz);
+    // A vague belief has to be walked up to.
+    if (away > (b.sure > 0.6 ? 14 : 6) || (away > 1 && (dx * fx + dz * fz) / away < 0.75)) continue;
+    if (!clearView(w, p.x, eye, p.z, b.x, b.y + 1, b.z)) continue;
+    broken(w, p, b);
+  }
+}
+
+function broken(w: World, p: Person, b: Belief): void {
+  const { mind } = p;
+  mind.where.delete(b.who);
+  if (b.lie) {
+    mind.wary = Math.min(1, mind.wary + 0.45);
+    remember(mind, 'lied', w.tick, b.who, b.x, b.y, b.z);
+    say(w, p, 'what');
+    tell(w, 'doubt', 1, p.x, headOf(p), p.z, p.id);
+  }
+  if (sideOf(mind, b.who) === 'foe') {
+    if (!b.lie) say(w, p, 'nobody');
+    mind.next = null;
+    mind.wants = { do: 'search', x: b.x, y: b.y, z: b.z, left: 2 + Math.round(mind.wary * 2) };
+  }
+}
+
+function clearView(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  return w.space.clear(ax, ay, az, bx, by, bz);
+}
+
+/** Whether a mind has an idea where somebody is. */
+export function known(m: Mind, who: number, sure = 0.25): Belief | null {
+  const b = m.where.get(who);
+  return b && b.sure >= sure ? b : null;
+}
+
+/** Everybody within `loud` meters of walking hears it. */
+export function sound(w: World, what: string, x: number, y: number, z: number, who: number, loud: number): void {
+  if (!w.people.some((p) => !p.down && p.id !== who && length(p.x - x, p.z - z) < loud)) return;
+  w.paths.flood({ x, y, z }, loud);
+  for (const p of w.people) {
+    if (p.down || p.id === who) continue;
+    const far = w.paths.heardAt(p);
+    if (far > loud) continue;
+    hear(w, p, what, x, y, z, who, far / loud);
+  }
+}
+
+function hear(w: World, p: Person, what: string, x: number, y: number, z: number, who: number, faint: number): void {
+  const { mind } = p;
+  if (what === 'call') {
+    // Friends pass on what they believe, true or not.
+    const caller = w.people[who - 1];
+    if (sideOf(mind, who) !== 'friend') return;
+    for (const b of caller.mind.where.values()) {
+      if (b.who === p.id || sideOf(caller.mind, b.who) !== 'foe' || known(mind, b.who, 0.8)) continue;
+      believe(mind, b.who, b.x, b.y, b.z, 0.85, w.tick, b.lie);
+      remember(mind, 'told', w.tick, who, b.x, b.y, b.z);
+      if (sideOf(mind, b.who) === 'none') mind.sides.set(b.who, 'foe');
+    }
+    return;
+  }
+  if (ruling(mind) === 'calm' && what !== 'shot') return;
+  if (what === 'shot' || what === 'fall') {
+    remember(mind, what === 'shot' ? 'shot' : 'heard', w.tick, who, x, y, z);
+    if (mind.wants.do === 'post') mind.wants = { do: 'look', x, y: y + 1, z, until: w.tick + 100 };
+    if (mind.temper.what === 'fear') feel(mind, 'fear', 0.25 * (1 - faint));
+    return;
+  }
+  // Steps of people one knows are nothing.
+  if (who !== PLAYER || sideOf(mind, PLAYER) !== 'foe' || (mind.sees.get(PLAYER) ?? 0) >= 1) return;
+  const old = mind.where.get(PLAYER);
+  if (old && old.sure > 0.6 && w.tick - old.tick < 240) return;
+  // The fainter, the vaguer.
+  const off = 0.4 + faint * 2.6;
+  believe(mind, PLAYER, x + w.dice.range(-off, off), y, z + w.dice.range(-off, off), old && old.sure > 0.4 ? 0.55 : 0.42, w.tick);
+  remember(mind, 'heard', w.tick, who, x, y, z);
+  if (!old) say(w, p, 'huh');
+}
+
+export function say(w: World, p: Person, text: Bark): void {
+  if (p.says && w.tick - p.says.tick < 50 && text !== 'there') return;
+  if (p.says?.text === text && w.tick - p.says.tick < 240) return;
+  p.says = { text, tick: w.tick };
+  tell(w, 'say', 1, p.x, headOf(p), p.z, p.id);
+}
+
+// --- Wanting ---
+
+/** Chooses what to want from what is seen, believed, felt and remembered. */
+function decide(w: World, p: Person): void {
+  const { mind } = p;
+  const rules = ruling(mind);
+  const { about } = mind.feels;
+  const set = (want: Mind['wants']): void => {
+    if (mind.wants.do === want.do && 'who' in want && 'who' in mind.wants && mind.wants.who === want.who) {
+      Object.assign(mind.wants, want);
+      return;
+    }
+    mind.wants = want;
+    p.way = null;
+    p.cover = null;
+    if (want.do !== 'fight') p.gun.phase = 'down';
+  };
+  const foe = nearestFoe(p);
+
+  if (rules === 'fear') {
+    const scary = about !== NOBODY ? mind.where.get(about) : foe ?? undefined;
+    const last = scary ?? recall(mind, 'hurt', w.tick, 600) ?? recall(mind, 'shot', w.tick, 600);
+    if (mind.wants.do !== 'flee') say(w, p, 'run');
+    set({ do: 'flee', who: scary?.who ?? NOBODY, x: last?.x ?? p.x, y: last?.y ?? p.y, z: last?.z ?? p.z });
+    return;
+  }
+  if (rules === 'grief') {
+    const at = about !== NOBODY ? mind.where.get(about) : undefined;
+    if (mind.wants.do !== 'mourn') say(w, p, 'sigh');
+    set({ do: 'mourn', x: at?.x ?? p.x, y: at?.y ?? p.y, z: at?.z ?? p.z });
+    return;
+  }
+  if (rules === 'longing') {
+    const at = about !== NOBODY ? mind.where.get(about) : undefined;
+    const to = at ?? w.place.sea ?? p.post;
+    if (mind.wants.do !== 'go') say(w, p, 'miss');
+    set({ do: 'go', who: at ? about : NOBODY, x: to.x, y: to.y, z: to.z });
+    return;
+  }
+  if (rules === 'calm' && !recall(mind, 'hurt', w.tick, 90)) {
+    if (mind.wants.do !== 'post') set({ do: 'post' });
+    return;
+  }
+  // Strong anger needs somebody to be about, and doesn't care whose side they are on.
+  if (rules === 'anger' && about !== NOBODY && known(mind, about, 0.1) && !isDown(w, about)) {
+    set({ do: 'fight', who: about });
+    return;
+  }
+  if (foe && foe.sure > 0.6) {
+    if (p.kind.gun) set({ do: 'fight', who: foe.who });
+    else {
+      feel(mind, 'fear', 0.7, foe.who);
+    }
+    return;
+  }
+  if (foe && p.kind.gun) {
+    // A vague idea is worth a look, and a second one is worth a walk.
+    if (foe.sure > 0.5 || w.tick - foe.tick > 70) {
+      if (mind.wants.do !== 'search') set({ do: 'search', x: foe.x, y: foe.y, z: foe.z, left: 1 });
+    } else if (mind.wants.do !== 'search') set({ do: 'look', x: foe.x, y: foe.y + 1.4, z: foe.z, until: w.tick + 80 });
+    return;
+  }
+  if (mind.wants.do === 'look' && w.tick < mind.wants.until) return;
+  if (mind.wants.do === 'search' && mind.wants.left > 0) return;
+  if (mind.wants.do === 'search') say(w, p, 'gone');
+  if (mind.wants.do !== 'post') set(mind.next ?? { do: 'post' });
+  mind.next = null;
+}
+
+function isDown(w: World, who: number): boolean {
+  return who === PLAYER ? w.player.gone : w.people[who - 1]?.down ?? true;
+}
+
+/** The foe a mind is surest about. */
+function nearestFoe(p: Person): Belief | null {
+  let best: Belief | null = null;
+  let score = 0.2;
+  for (const b of p.mind.where.values()) {
+    if (sideOf(p.mind, b.who) !== 'foe' || p.mind.remembers.some((m) => m.what === 'fell' && m.who === b.who)) continue;
+    const s = b.sure + 0.3 / (1 + length(b.x - p.x, b.z - p.z));
+    if (b.sure > 0.2 && s > score) {
+      score = s;
+      best = b;
+    }
+  }
+  return best;
+}
+
+// --- Doing ---
+
+function act(w: World, p: Person): void {
+  const { mind } = p;
+  const want = mind.wants;
+  let low = 0;
+  if (p.call > 0 && --p.call === 0) {
+    p.called = w.tick;
+    tell(w, 'call', 1, p.x, headOf(p), p.z, p.id, VOICE);
+  }
+  switch (want.do) {
+    case 'post': {
+      const stops = p.route.length > 0 ? p.route : [p.post];
+      const to = stops[p.leg % stops.length];
+      if (walk(w, p, to, p.kind.stroll, 0.5)) {
+        if (p.route.length === 0) face(p, p.post.yaw, 2.5);
+        if (p.route.length > 0 && ++p.wait > 150) {
+          p.wait = 0;
+          p.leg++;
+        }
+        glance(w, p);
+      } else p.look *= 0.94;
+      break;
+    }
+    case 'look':
+      stop(p);
+      faceTo(p, want.x, want.z, 5);
+      break;
+    case 'search': {
+      if (walk(w, p, want, p.kind.stroll * 1.35, 1.6)) {
+        glance(w, p, 1.6);
+        if (++p.wait > 100) {
+          p.wait = 0;
+          want.left--;
+          if (want.left > 0) Object.assign(want, near(w, want, 7));
+          p.way = null;
+        }
+      } else glance(w, p, 0.9);
+      break;
+    }
+    case 'flee': {
+      const from = want.who !== NOBODY ? mind.where.get(want.who) ?? want : want;
+      if (!p.wayTo || p.way === null) p.wayTo = away(w, p, from);
+      if (walk(w, p, p.wayTo, p.kind.hurry, 0.8)) {
+        low = 1;
+        faceTo(p, from.x, from.z, 6);
+        if (length(from.x - p.x, from.z - p.z) < 9 && ++p.wait > 40) {
+          p.wait = 0;
+          p.way = null;
+        }
+      }
+      break;
+    }
+    case 'mourn':
+      if (walk(w, p, want, p.kind.stroll * 0.7, 1.2)) low = 1;
+      p.look *= 0.95;
+      break;
+    case 'go':
+      if (walk(w, p, want, p.kind.stroll, want.who === NOBODY ? 0.6 : 1.8)) {
+        if (want.who === NOBODY) face(p, w.place.sea?.yaw ?? p.yaw, 2);
+        else faceTo(p, want.x, want.z, 4);
+      }
+      break;
+    case 'fight':
+      low = fight(w, p, want.who);
+      break;
+  }
+  p.low += clamp(low - p.low, -0.09, 0.09);
+  if (want.do !== 'fight') p.pitch *= 0.9;
+  const before = Math.floor(p.strode / 1.6);
+  const [ox, oz] = [p.x, p.z];
+  avoid(w, p);
+  moveBody(w.space, fall(p), DT);
+  p.strode += length(p.x - ox, p.z - oz);
+  if (Math.floor(p.strode / 1.6) !== before) tell(w, 'tread', length(p.vx, p.vz) > 3 ? 0.8 : 0.4, p.x, p.y, p.z, p.id);
+}
+
+function stop(p: Person): void {
+  p.vx *= 0.8;
+  p.vz *= 0.8;
+}
+
+function turn(from: number, to: number): number {
+  const d = to - from;
+  return d - Math.PI * 2 * Math.floor(d / (Math.PI * 2) + 0.5);
+}
+
+function face(p: Person, yaw: number, speed: number): number {
+  const d = turn(p.yaw, yaw);
+  p.yaw += clamp(d * 0.16, -speed * DT, speed * DT);
+  p.look *= 0.9;
+  return Math.abs(d);
+}
+
+function faceTo(p: Person, x: number, z: number, speed: number): number {
+  if (length(x - p.x, z - p.z) < 0.05) return 0;
+  return face(p, turnTo(x - p.x, z - p.z, p.yaw), speed);
+}
+
+/** Looks around without moving the shoulders. */
+function glance(w: World, p: Person, more = 1): void {
+  const t = (w.tick + p.id * 97) / 150;
+  const s = sin(t * 2.1) + 0.6 * sin(t * 1.3 + p.id);
+  p.look += (clamp(s * 0.55 * more, -1.1, 1.1) - p.look) * 0.06;
+}
+
+/** Walks to a place. True once there. */
+function walk(w: World, p: Person, to: Spot, speed: number, close: number): boolean {
+  if (length(to.x - p.x, to.z - p.z) < close && Math.abs(to.y - p.y) < 1.2) {
+    stop(p);
+    p.way = null;
+    return true;
+  }
+  p.wayAge++;
+  const moved = p.wayTo && length(p.wayTo.x - to.x, p.wayTo.z - to.z) > 0.8;
+  if (!p.way || (moved && p.wayAge > 25)) {
+    // One path a tick for the whole crowd.
+    if (w.pathAt === w.tick) {
+      stop(p);
+      return false;
+    }
+    w.pathAt = w.tick;
+    p.way = w.paths.find(p, to, p.kind.gun) ?? [];
+    p.wayTo = { x: to.x, y: to.y, z: to.z };
+    p.wayAge = p.stuck = 0;
+  }
+  while (p.way.length > 0 && length(p.way[0].x - p.x, p.way[0].z - p.z) < 0.32) p.way.shift();
+  const next = p.way[0];
+  if (!next) {
+    stop(p);
+    // As near as it gets.
+    return true;
+  }
+  const [dx, dz] = [next.x - p.x, next.z - p.z];
+  const l = length(dx, dz);
+  faceTo(p, next.x, next.z, 7);
+  // Turning on the spot looks better than walking sideways.
+  const ahead = (-sin(p.yaw) * dx - cos(p.yaw) * dz) / l;
+  const v = speed * clamp(0.25 + ahead, 0.15, 1);
+  p.vx += ((dx / l) * v - p.vx) * 0.16;
+  p.vz += ((dz / l) * v - p.vz) * 0.16;
+  openDoors(w, p);
+  p.stuck = length(p.vx, p.vz) < 0.2 ? p.stuck + 1 : 0;
+  if (p.stuck > 60) p.way = null;
+  return false;
+}
+
+function openDoors(w: World, p: Person): void {
+  for (const door of w.space.doors) {
+    const { def } = door;
+    if (door.wide || p.y > def.y1 || p.y + 1 < def.y0) continue;
+    const [x, z] = [(def.x0 + def.x1) / 2, (def.z0 + def.z1) / 2];
+    const [dx, dz] = [x - p.x, z - p.z];
+    if (length(dx, dz) > 1.25 || dx * p.vx + dz * p.vz < 0 || (door.locked && !p.kind.gun)) continue;
+    door.wide = true;
+    door.shutAt = w.tick + 110;
+    tell(w, 'door', 1, x, def.y0 + 1, z, p.id);
+  }
+}
+
+/** Keeps bodies out of each other. */
+function avoid(w: World, p: Person): void {
+  const push = (x: number, y: number, z: number, r: number): void => {
+    const [dx, dz] = [p.x - x, p.z - z];
+    const l = length(dx, dz);
+    if (l >= r || l < 1e-4 || Math.abs(y - p.y) > 1.5) return;
+    const k = ((r - l) / r) * 2.2;
+    // Sideways too, so that two people who meet head on get past.
+    p.vx += (dx / l) * k - (dz / l) * k * 0.6;
+    p.vz += (dz / l) * k + (dx / l) * k * 0.6;
+  };
+  for (const o of w.people) if (o !== p) push(o.x, o.y, o.z, o.down ? 0.5 : 0.85);
+  if (!w.player.gone) push(w.player.x, w.player.y, w.player.z, 0.8);
+}
+
+/** A free place near another. */
+function near(w: World, at: Spot, far: number): Spot {
+  const { nodes } = w.paths;
+  for (let i = 0; i < 60; i++) {
+    const n = nodes[w.dice.int(nodes.length)];
+    if (length(n.x - at.x, n.z - at.z) < far && Math.abs(n.y - at.y) < 0.8) return { ...n };
+  }
+  return { x: at.x, y: at.y, z: at.z };
+}
+
+/** A place far from something, best out of its sight. */
+function away(w: World, p: Person, from: Spot): Spot {
+  let best: Spot = p.post;
+  let score = -Infinity;
+  const { nodes } = w.paths;
+  for (let i = 0; i < 40; i++) {
+    const n = nodes[w.dice.int(nodes.length)];
+    const walkTo = length(n.x - p.x, n.z - p.z);
+    if (Math.abs(n.y - p.y) > 1 || walkTo > 26) continue;
+    const s = Math.min(18, length(n.x - from.x, n.z - from.z)) - walkTo * 0.35 + (w.space.clear(from.x, from.y + 1.5, from.z, n.x, n.y + 1, n.z) ? 0 : 7);
+    if (s > score) {
+      score = s;
+      best = n;
+    }
+  }
+  return { ...best };
+}
+
+/** A place to crouch behind something, from which one can still shoot when standing. */
+function coverFrom(w: World, p: Person, foe: Spot): Spot | null {
+  let best: Spot | null = null;
+  let score = -Infinity;
+  const { nodes } = w.paths;
+  for (let i = 0; i < 260; i++) {
+    const n = nodes[w.dice.int(nodes.length)];
+    const walkTo = length(n.x - p.x, n.z - p.z);
+    const toFoe = length(n.x - foe.x, n.z - foe.z);
+    if (walkTo > 9 || toFoe < 4 || toFoe > 20 || Math.abs(n.y - p.y) > 0.8) continue;
+    if (w.space.clear(n.x, n.y + 0.85, n.z, foe.x, foe.y + 1.5, foe.z) || !w.space.clear(n.x, n.y + 1.5, n.z, foe.x, foe.y + 1.3, foe.z)) continue;
+    const s = -walkTo - Math.abs(toFoe - 9) * 0.4;
+    if (s > score && !w.people.some((o) => o !== p && o.cover && length(o.cover.x - n.x, o.cover.z - n.z) < 1.5)) {
+      score = s;
+      best = { ...n };
+    }
+  }
+  return best;
+}
+
+/** Shoots at where it believes the foe to be. Returns how low to stand. */
+function fight(w: World, p: Person, who: number): number {
+  const { mind, gun } = p;
+  const b = mind.where.get(who);
+  if (!b) return 0;
+  const angry = mind.feels.what === 'anger' && mind.feels.much >= STRONG;
+  const toFoe = length(b.x - p.x, b.z - p.z);
+  if (!p.kind.gun) {
+    // Bare hands: up close, and a shove.
+    if (walk(w, p, b, p.kind.hurry, 1.1) && (w.tick + p.id * 7) % 50 === 0) shove(w, p, who);
+    return 0;
+  }
+  const eye = headOf(p);
+  const seesPlace = w.space.clear(p.x, p.y + 1.5, p.z, b.x, b.y + CHEST, b.z);
+  const settled = gun.phase === 'aim' || gun.phase === 'fire';
+
+  // Where to stand. Anger walks up to people and forgets about cover.
+  if (angry) {
+    if (toFoe > 5 || !seesPlace) walk(w, p, b, p.kind.hurry * 0.8, 4.5);
+    else stop(p);
+  } else if (!settled) {
+    if (!p.cover && w.tick - p.coverAge > 90) {
+      p.coverAge = w.tick;
+      p.cover = coverFrom(w, p, b);
+    } else if (p.cover && w.tick - p.coverAge > 420) p.cover = null;
+    if (p.cover) {
+      if (!walk(w, p, p.cover, p.kind.hurry, 0.4)) {
+        gun.phase = 'rest';
+        gun.t = 14;
+        return 0;
+      }
+    } else if (!seesPlace) {
+      walk(w, p, b, p.kind.hurry * 0.8, 2);
+      gun.phase = 'rest';
+      gun.t = 14;
+      return 0;
+    } else stop(p);
+  } else stop(p);
+
+  const off = faceTo(p, b.x, b.z, angry ? 8 : 5.5);
+  p.pitch = clamp((b.y + CHEST - eye) / Math.max(1, toFoe), -1, 1);
+
+  switch (gun.phase) {
+    case 'down':
+    case 'rest':
+      if (gun.phase === 'down') Object.assign(gun, { phase: 'rest', t: 8 });
+      if (--gun.t <= 0 && seesPlace && off < 0.5 && !blocked(p, b, who)) {
+        Object.assign(gun, { phase: 'aim', t: angry ? AIM * 0.6 : AIM });
+        tell(w, 'aim', 1, p.x, eye, p.z, p.id);
+      }
+      break;
+    case 'aim': {
+      // It follows for most of the way, then stays. That is the moment to move.
+      if (gun.t > 9) Object.assign(gun, { x: b.x, y: b.y + CHEST, z: b.z });
+      if (--gun.t <= 0) Object.assign(gun, { phase: 'fire', t: 0, left: 3 });
+      if (blocked(p, b, who)) Object.assign(gun, { phase: 'rest', t: 20 });
+      break;
+    }
+    case 'fire':
+      if (--gun.t <= 0) {
+        gun.t = BETWEEN;
+        gun.left--;
+        shoot(w, p, angry ? 0.05 : mind.feels.what === 'fear' ? 0.045 : 0.018);
+        if (gun.left <= 0) Object.assign(gun, { phase: 'rest', t: angry ? 24 : 55 + w.dice.int(40) });
+      }
+      break;
+  }
+  return p.cover && gun.phase === 'rest' ? 1 : 0;
+}
+
+/** Whether a friend, as far as this mind knows, stands in the line of fire. */
+function blocked(p: Person, b: Spot, foe: number): boolean {
+  const [dx, dz] = [b.x - p.x, b.z - p.z];
+  const l = length(dx, dz);
+  for (const f of p.mind.where.values()) {
+    if (f.who === foe || f.who === PLAYER || sideOf(p.mind, f.who) !== 'friend' || f.sure < 0.5) continue;
+    const t = ((f.x - p.x) * dx + (f.z - p.z) * dz) / (l * l);
+    if (t <= 0 || t >= 1) continue;
+    if (length(p.x + dx * t - f.x, p.z + dz * t - f.z) < 0.7) return true;
+  }
+  return false;
+}
+
+/** One bullet from somebody's gun, at whatever it points at. */
+export function shoot(w: World, p: Person, spread: number): void {
+  const side = 0.2;
+  const [x, y, z] = [p.x + cos(p.yaw) * side - sin(p.yaw) * 0.7, p.y + 1.42 - p.low * LOW, p.z - sin(p.yaw) * side - cos(p.yaw) * 0.7];
+  const [dx, dy, dz] = [p.gun.x - x, p.gun.y - y, p.gun.z - z];
+  const l = Math.max(0.1, Math.sqrt(dx * dx + dy * dy + dz * dz));
+  const d = w.dice;
+  w.shots.push({
+    x, y, z, by: p.id, age: 0,
+    dx: dx / l + d.range(-spread, spread), dy: dy / l + d.range(-spread, spread) * 0.7, dz: dz / l + d.range(-spread, spread),
+  });
+  tell(w, 'shot', 1, x, y, z, p.id, 45);
+}
+
+function shove(w: World, p: Person, who: number): void {
+  const at = placeOf(w, who);
+  if (!at || length(at.x - p.x, at.z - p.z) > 1.6) return;
+  const [dx, dz] = [-sin(p.yaw), -cos(p.yaw)];
+  tell(w, 'shove', 1, at.x, at.y + 1.2, at.z, p.id, 8);
+  if (who === PLAYER) w.hurtPlayer(12, p.id, dx, dz);
+  else hit(w, w.people[who - 1], { hurt: 15, daze: 16, dx: dx * 2, dz: dz * 2, by: p.id });
+}
+
+/** Being hurt by somebody changes what one thinks of them. Once is an accident between friends. */
+export function blame(w: World, p: Person, by: number): void {
+  const { mind } = p;
+  if (by === p.id) return;
+  const at = placeOf(w, by);
+  if (!at) return;
+  if (sideOf(mind, by) === 'friend') {
+    const times = mind.remembers.filter((m) => m.what === 'hurt' && m.who === by).length;
+    if (times < 2 && ruling(mind) !== 'anger') {
+      say(w, p, 'watch');
+      feel(mind, 'anger', 0.3, by);
+      return;
+    }
+  }
+  if (ruling(mind) !== 'calm' && ruling(mind) !== 'longing') mind.sides.set(by, 'foe');
+  if (!known(mind, by, 0.6)) believe(mind, by, at.x, at.y, at.z, 0.7, w.tick);
+}

@@ -107,7 +107,8 @@ function tick(input: InputFrame): void {
   if (world.happened.some((e) => e.what === 'post')) {
     waits = afterThis();
     restart();
-    return say(SITUATIONS[waits].name, 2.2);
+    const { goal, name } = SITUATIONS[waits];
+    return say(goal ?? name, goal ? 4.5 : 2.2);
   }
   const was = { ...eyes.to };
   placeEyes();
@@ -116,7 +117,7 @@ function tick(input: InputFrame): void {
       eyes.fly = { ...was, left: FLY };
       eyes.from = eyes.to;
       if (e.what === 'enter') first('enter', 'Again, at nobody, takes you home');
-    } else if (e.what === 'prize') say('Now get it home');
+    } else if (e.what === 'prize') say('Now get it home, to the gold ring', 3);
     else if (e.what === 'win') say('Out with it, and nobody saw a thing', 4);
     else if (e.what === 'drop') say('It fell');
     else if (e.what === 'pick') say(named(), 1.4);
@@ -124,6 +125,7 @@ function tick(input: InputFrame): void {
     else if (e.what === 'fizzle' && e.how > 0) say('Too far', 0.7);
     else if (e.what === 'refuse') say(world.people[e.who - 1].kind.flies ? 'Nobody in there. Follow the thread' : world.people[e.who - 1].shut ? 'The helmet shuts you out' : 'Not twice', 1.4);
     else if (e.what === 'hush' && e.who === PLAYER) say('Hushed. Nothing leaves your head for a while', 2.6);
+    else if (e.what === 'keys') first('keys', 'Their keys are yours');
     else if (e.what === 'cover') first('cover', 'The crowd covers it');
     else if (e.what === 'ring') first('ring', 'They heard that', 2);
     else if (e.what === 'knot') first('knot', 'They walk when you walk');

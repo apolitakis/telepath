@@ -51,7 +51,7 @@ export const SITUATIONS: readonly Situation[] = [
     ],
   },
   {
-    id: 'break-in', name: 'Break-in', prize: true, people: [
+    id: 'break-in', name: 'Break-in', goal: 'A memory is locked away upstairs. Bring it back here', prize: true, people: [
       { kind: 'guard', at: [2.6, 0, -6.4], yaw: 180 },
       { kind: 'guard', at: [2, 0, -11.5], yaw: 180, temper: { what: 'longing', much: 0.45 } },
       { kind: 'guard', at: [-4, 0, -14.5], yaw: 200, route: [[-4, 0, -14.5], [2, 0, -15.6]] },

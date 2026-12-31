@@ -287,6 +287,8 @@ export class Works {
         if (e.how !== 1) this.move('right', [POSES.grab, 0.16, 700, 0.6], [POSES.carry, 0.4, 200, 0.6]);
         spray(a.set(e.x, e.y, e.z), WIRE, 40, 2.6, 0.06, 0.7);
         casts.light(new Vector3(e.x, e.y, e.z), WIRE, 1.8, 4, 0.5);
+      } else if (e.what === 'keys') {
+        this.move('left', [POSES.grab, 0.16, 700, 0.6], [POSES.carry, 0.4, 200, 0.6]);
       } else if (e.what === 'win' || e.what === 'prize') {
         spray(a.set(e.x, e.y, e.z), plain, 60, 5, 0.08, 1);
         casts.light(new Vector3(e.x, e.y, e.z), plain, 2.4, 6, 0.7);
@@ -413,6 +415,13 @@ export class Works {
       const at = w.prize.by === PLAYER ? hands.left.palm(new Vector3()).add(b.set(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(0.08)) : new Vector3(w.prize.x, w.prize.y + (w.prize.by > 0 ? 0.35 : 0.1), w.prize.z);
       const size = w.prize.by === PLAYER ? 0.045 : 0.22;
       for (const what of ['calm', 'longing'] as const) handful(shards, lines, at, what, size * (what === 'calm' ? 1.3 : 0.9), seconds, 0.9);
+      // And where it goes: around the place you started from.
+      if (w.prize.by === PLAYER || (w.prize.by > 0 && s.ride)) {
+        const { x, y, z } = w.place.start;
+        for (const k of [0, 1, 2, 3]) for (const [up, much] of [[0.05, 1.4], [0.05 + ((seconds * 0.5) % 1) * 1.4, 1.1 * (1 - ((seconds * 0.5) % 1))]]) {
+          lines.add((t, out) => out.set(x + Math.cos(((k + t) * Math.PI) / 2) * 3.4, y + up, z + Math.sin(((k + t) * Math.PI) / 2) * 3.4), WIRE, () => 0.03, () => much, 1);
+        }
+      }
     }
     lines.end();
     shards.end();

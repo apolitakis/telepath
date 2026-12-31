@@ -720,6 +720,6 @@ export const SOUNDS = {
   aim, shot, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
   take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, trade,
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win: mixed(0.65, win),
-  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post,
+  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, keys: mixed(0.7, helmet),
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;

@@ -24,7 +24,7 @@ export interface Happening {
     // A Listener hears a cast, a crowd covers one, a Listener shuts you up. A drone rams.
     | 'ring' | 'cover' | 'hush' | 'ram'
     // A helmet comes off. A kit leaves its stand. The post is touched. The prize is taken, dropped, and brought home.
-    | 'helmet' | 'pick' | 'post' | 'prize' | 'drop' | 'win';
+    | 'helmet' | 'pick' | 'post' | 'prize' | 'drop' | 'win' | 'keys';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
@@ -60,6 +60,8 @@ export interface Situation {
   name: string;
   start?: Place['start'];
   people: readonly Cast[];
+  /** What to do, in a line, where the name doesn't say it. */
+  goal?: string;
   /** The office hides something worth taking home. */
   prize?: boolean;
 }
@@ -88,6 +90,8 @@ export interface World {
   sharing: boolean;
   /** Where the prize is, and who carries it, or -1. */
   prize: (Spot & { by: number; won: boolean }) | null;
+  /** Taken off a guard who fell. They open every lock. */
+  keys: boolean;
   tick: number;
   /** Everybody but the player stands still. */
   still: boolean;
@@ -113,7 +117,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old ? old.paths.on(space) : new Paths(space, -30, -30, 30, 23),
-    tick: 0, still: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, still: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   return w;
@@ -201,6 +205,13 @@ export function step(w: World, input: InputFrame): void {
     });
     if (!pick(w)) stepPowers(w, input);
     if (idle(w)) stepSpike(w, input);
+    if (!w.keys && !w.powers.ride) {
+      const fallen = w.people.find((o) => o.down && o.kind.gun && length(o.x - p.x, o.z - p.z) < 1.3 && Math.abs(o.y - p.y) < 1);
+      if (fallen) {
+        w.keys = true;
+        tell(w, 'keys', 1, fallen.x, fallen.y + 0.4, fallen.z, PLAYER);
+      }
+    }
     use(w);
     stepPrize(w);
     if (p.health < 100 && w.tick - p.hurtAt > REST) p.health = Math.min(100, p.health + 25 * DT);
@@ -290,7 +301,7 @@ function stepPrize(w: World): void {
 
 /** Whether a door won't open for you. Guards have keys, so it does while you ride one, and from inside it always does. */
 export function shutTo(w: World, door: Door): boolean {
-  if (!door.locked || door.wide || (w.powers.ride && w.people[w.powers.ride.who - 1].kind.gun)) return false;
+  if (!door.locked || door.wide || w.keys || (w.powers.ride && w.people[w.powers.ride.who - 1].kind.gun)) return false;
   const { def } = door;
   const [x, , z] = eyesOf(w);
   return !def.room || (x - (def.x0 + def.x1) / 2) * def.room[0] + (z - (def.z0 + def.z1) / 2) * def.room[1] <= 0;

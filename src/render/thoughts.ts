@@ -122,6 +122,14 @@ export class Thoughts {
       this.aura(p, head, seconds, listening);
       this.halo(p, head, dt, seconds, listening);
     }
+    // Somebody's memory can be read through walls, as every mind can.
+    if (w.prize && w.prize.by < 0 && listening > 0.4) {
+      const { x, y, z } = w.prize;
+      for (const k of [0, 1, 2]) this.linesThrough.add((t, out) => {
+        const [turn, r] = [t * Math.PI * 2 + seconds * (k - 1), 0.34 + k * 0.1];
+        out.set(x + Math.cos(turn) * r, y + 0.1 + Math.sin(turn + k * 2) * r * 0.8, z + Math.sin(turn) * r * (k === 1 ? 1 : 0.3));
+      }, colors[k === 1 ? 'calm' : 'longing'], () => 0.02, () => 1.3 * listening, 1.2);
+    }
     for (const l of all) l.end();
     this.shards.end();
     this.shardsThrough.end();

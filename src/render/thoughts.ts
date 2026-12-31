@@ -140,7 +140,7 @@ export class Thoughts {
         out.y += Math.cos(k * far * 0.9 - seconds * 3.1) * w2 * 0.6 + w2 * 0.3;
       };
       const taut = now > 0.97 ? 1 : 0;
-      this.lines.add(point, color, (t) => 0.02 + 0.008 * taut - (0.0165 + 0.006 * taut) * t * now, (t) => (0.5 + 0.9 * t) * (1 - Math.max(0, t * now - 0.94) / 0.06), 1.15, taut ? 0.9 : 0, -seconds * 6);
+      this.lines.add(point, color, (t) => 0.013 + 0.005 * taut - (0.0105 + 0.004 * taut) * t * now, (t) => (0.4 + 0.5 * t) * (1 - Math.max(0, t * now - 0.94) / 0.06), 1.15, taut ? 0.9 : 0, -seconds * 6);
     }
 
     const belief = cares ? mind.where.get(PLAYER) : undefined;

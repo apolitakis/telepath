@@ -11,7 +11,7 @@ import { feelingColor, Ghost } from './thoughts.ts';
 
 const plain = new Color(PLAIN_THOUGHT);
 /** Wires are neither a feeling nor a thought: they're yours. */
-export const WIRE = new Color(0xffd23c);
+export const WIRE = new Color(0xff9d0a);
 const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 
@@ -265,7 +265,7 @@ export class Works {
         const mid = Math.sin(t * Math.PI);
         out.y += -mid * sag + Math.sin(t * far * 2.6 + seconds * 26 + strand * 3) * shake * mid;
         out.x += Math.cos(t * far * 2.1 + seconds * 21 + strand * 3) * shake * mid;
-      }, WIRE, () => 0.02 + this.surge * 0.02, () => much * (1.3 + this.surge * 1.4), 1.6, 0.5, (strand ? 1 : -1) * seconds * (1.4 + this.surge * 9));
+      }, WIRE, () => 0.02 + this.surge * 0.02, () => much * (0.95 + this.surge * 1.2), 1.6, 0.5, (strand ? 1 : -1) * seconds * (1.4 + this.surge * 9));
     };
     for (const { a: from, b: to, tick } of s.wires) {
       const [p, q] = [ends(from, 'right'), ends(to, 'right')];

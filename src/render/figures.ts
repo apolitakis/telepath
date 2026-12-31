@@ -22,6 +22,8 @@ export interface Figure {
   /** Taller or smaller than most. */
   size: number;
   gun: boolean;
+  /** Worn over a scanned head. */
+  gear?: { lumps: readonly Lump[]; paints: readonly Paint[]; hood?: boolean };
   /** Comes off. */
   helmet?: readonly Lump[];
   /** Other clothes, so that no two people nearby look the same. */
@@ -169,6 +171,33 @@ export const EMPTY = 'you';
 
 export const figureOf = (p: { kind: { id: string } }): Figure => FIGURES[p.kind.id];
 
+/** What scanned people wear on their heads. Places are from between the eyes, on the skin. */
+const EARS: Figure['gear'] = {
+  paints: [{ color: 0x17181b, shine: 0.3, stuff: 1 }, { color: 0x8d9094, shine: 0.8, stuff: 3 }, { color: 0x24262a, shine: 0.6, stuff: 3 }, { color: 0x121316, shine: 0.2, stuff: 1 }, { color: 0x7fe8ff, shine: 0.3, glow: 1 }, { color: 0x3fd8ff, shine: 0.2, glow: 5 }],
+  lumps: [
+    { a: [0, 0.005, 0.088], r: 0.1, flat: [0.87, 0.24, 1.05], bone: B.head, paint: HELM, melt: 0.004 },
+    { a: [-0.035, 0.005, -0.016], b: [0.035, 0.005, -0.016], r: 0.0035, bone: B.head, paint: VISOR, melt: 0.001 },
+    ...pair({ a: [0.09, 0.0, 0.1], b: [0.07, 0.1, 0.1], r: 0.009, bone: B.head, paint: HIDE, melt: 0.008 }, B.head),
+    ...pair({ a: [0.07, 0.1, 0.1], b: [0, 0.137, 0.1], r: 0.009, bone: B.head, paint: HIDE, melt: 0.008 }, B.head),
+    ...pair({ a: [0.09, -0.01, 0.1], r: 0.044, flat: [0.5, 1, 1], bone: B.head, paint: HIDE, melt: 0.006 }, B.head),
+    ...pair({ a: [0.1, 0, 0.095], b: [0.158, 0.025, 0.06], r: 0.02, rb: 0.088, bone: B.head, paint: 1, melt: 0.004 }, B.head),
+    ...pair({ a: [0.128, 0.012, 0.078], b: [0.2, 0.044, 0.034], r: 0.016, rb: 0.112, bone: B.head, paint: HIDE, melt: 0.002, cut: true }, B.head),
+    ...pair({ a: [0.12, 0.008, 0.083], b: [0.18, 0.035, 0.046], r: 0.005, bone: B.head, paint: HIDE, melt: 0.002 }, B.head),
+    ...pair({ a: [0.184, 0.037, 0.043], r: 0.011, bone: B.head, paint: MARK, melt: 0.001 }, B.head),
+  ],
+};
+const MOON: Figure['gear'] = {
+  hood: true,
+  paints: [{ color: 0x15161a, shine: 0.12, stuff: 1 }, { color: 0x24262a, shine: 0.5, stuff: 3 }, { color: 0x24262a, shine: 0.5, stuff: 3 }, { color: 0xcfc9bc, shine: 0.65 }, { color: 0xff5a36, shine: 0.3, glow: 1 }, { color: 0xff3a20, shine: 0.2, glow: 4 }],
+  lumps: [
+    { a: [0, 0.02, 0.105], r: 0.124, flat: [0.88, 1.08, 1.0], bone: B.head, paint: COAT, melt: 0.03 },
+    { a: [0, -0.09, 0.11], b: [0, -0.16, 0.1], r: 0.088, rb: 0.1, bone: B.head, paint: COAT, melt: 0.04 },
+    { a: [0, -0.025, 0.045], r: 0.108, flat: [0.8, 1.2, 0.66], bone: B.head, paint: HELM, melt: 0.004 },
+    { a: [-0.042, 0.004, -0.024], b: [0.042, 0.004, -0.024], r: 0.0075, bone: B.head, paint: VISOR, melt: 0.001 },
+    { a: [0, -0.045, -0.027], b: [0, -0.1, -0.015], r: 0.0028, bone: B.head, paint: MARK, melt: 0.001 },
+  ],
+};
+
 export const FIGURES: Record<string, Figure> = {
   officer: {
     lumps: officer, size: 1.12, gun: true, helmet: bell,
@@ -178,14 +207,14 @@ export const FIGURES: Record<string, Figure> = {
     ],
   },
   listener: {
-    lumps: listener, size: 1.06, gun: false,
+    lumps: listener, size: 1.06, gun: false, gear: EARS,
     paints: [
       { color: 0xf0288c, shine: 0.1, stuff: 1 }, { color: 0xfff0d8, shine: 0.1, stuff: 1 }, { color: 0x5a1440, shine: 0.3 },
       { color: 0xc08a68, shine: 0.2 }, { color: 0x2b2140, shine: 1, stuff: 3 }, { color: 0xf2b134, shine: 0.95, stuff: 3 },
     ],
   },
   chorus: {
-    lumps: chorus, size: 1.08, gun: true,
+    lumps: chorus, size: 1.08, gun: true, gear: MOON,
     paints: [
       { color: 0x1d1748, shine: 0.12, stuff: 1 }, { color: 0xff5a36, shine: 0.1, stuff: 1 }, { color: 0xfff3d6, shine: 0.3 },
       { color: 0xfff6e4, shine: 0.55 }, { color: 0x2b2140, shine: 1, stuff: 3 }, { color: 0xff5a36, shine: 0.4 },

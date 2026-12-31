@@ -41,6 +41,8 @@ export const SCENES: Record<string, Scene> = {
   alley: { query: 'at=-11,0,-27,185,4' },
   /** People. Use --strip on these. */
   passer: { query: 'at=9,0,9.4,90,-4', steps: [[30]] },
+  line: { query: 'situation=line&at=-5,0,15.2,0,-3', steps: [[20]] },
+  line2: { query: 'situation=line&at=-1.6,0,14.9,0,-3', steps: [[20]] },
   guard: { query: 'situation=pair&at=1.6,0,-3.4,-30,-2', steps: [[20]] },
   spike: { query: 'situation=pair&at=4.6,0,-2.2,0,3', steps: [[12], [40, { buttons: BUTTON.spike, pitch: 0.03 }]] },
   third: { query: 'situation=pair&at=4.6,0,-2.2,0,3', steps: [[12], [40, { buttons: BUTTON.spike, pitch: 0.03 }], [30, { buttons: BUTTON.spike, pitch: 0.03 }]] },

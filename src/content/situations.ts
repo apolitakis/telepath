@@ -68,6 +68,10 @@ export const SITUATIONS: readonly Situation[] = [
       { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'fear', much: 0.45 } },
     ],
   },
+  {
+    id: 'line', name: 'Everybody in a row', people: ([['bystander', -6.6], ['bystander', -5.7], ['bystander', -4.8], ['bystander', -3.9], ['guard', -3], ['officer', -2.1], ['listener', -1.1], ['chorus', -0.1]] as const)
+      .map(([kind, x]) => ({ kind, at: [x, 0, 12.4], yaw: 180, side: 'none' })),
+  },
   { id: 'empty', name: 'Nobody', people: [] },
 ];
 /** How many of them the post offers. */

@@ -108,7 +108,7 @@ class Body implements Shown {
     const figure = FIGURES[p.kind.id];
     const scan = shared.muted.value > 0 ? realOf(p.kind.id, p.id) : null;
     if (scan) {
-      this.real = new Real(scan, figure.gun);
+      this.real = new Real(scan, figure.gun, figure.gear?.hood ?? false);
       this.joints = scan.model.joints;
     }
     let shape = shapes.get(p.kind.id);
@@ -138,7 +138,7 @@ class Body implements Shown {
     hips.updateMatrixWorld(true);
     const skeleton = new Skeleton(this.bones);
     const clothes = [figure.paints, ...figure.others ?? []];
-    this.material = bodyMaterial(clothes[p.id % clothes.length]);
+    this.material = bodyMaterial(this.real && figure.gear ? figure.gear.paints : clothes[p.id % clothes.length]);
     if (this.real) {
       this.group.add(this.real.group);
       this.shade.add(this.real.shade);
@@ -153,17 +153,18 @@ class Body implements Shown {
       mesh.frustumCulled = false;
       group.add(mesh);
     }
-    if (figure.helmet && !this.real) {
-      const key = `${p.kind.id} helmet`;
+    const hat = this.real ? figure.gear?.lumps : figure.helmet;
+    if (hat) {
+      const key = `${p.kind.id} ${this.real ? 'gear' : 'helmet'}`;
       let own = shapes.get(key);
-      if (!own) shapes.set(key, own = sculpt(figure.helmet, 0.0125));
+      if (!own) shapes.set(key, own = scan ? sculpt(hat, 0.0055).translate(scan.model.eyes.x, scan.model.eyes.y, scan.model.eyes.z) : sculpt(hat, 0.0125));
       for (const [material, group] of [[this.material, this.group], [flat, this.shade]] as const) {
         const mesh = new SkinnedMesh(own, material);
         mesh.bindMode = 'detached';
         mesh.bind(skeleton, new Matrix4());
         mesh.frustumCulled = false;
         group.add(mesh);
-        this.helmet.push(mesh);
+        if (!this.real) this.helmet.push(mesh);
       }
     }
     if (figure.gun) {
@@ -373,7 +374,7 @@ class Body implements Shown {
       this.real.follow(this.bones, ahead && above && across ? [
         { side: 'r', fingers: ahead, thumb: above },
         ...(both ? [{ side: 'l' as const, fingers: ahead.clone().addScaledVector(across, 0.7), thumb: above.clone().multiplyScalar(0.5).addScaledVector(across, -0.6) }] : []),
-      ] : [], eye ? Math.hypot(eye.x - this.group.position.x, eye.y - this.group.position.y - 1.2, eye.z - this.group.position.z) : 0);
+      ] : [], eye ? Math.hypot(eye.x - this.group.position.x, eye.y - this.group.position.y - 1.2, eye.z - this.group.position.z) : 0, p.shut);
     }
 
     this.group.updateMatrixWorld(true);

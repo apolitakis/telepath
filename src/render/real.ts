@@ -1,4 +1,4 @@
-import { Bone, Color, DoubleSide, FrontSide, Group, Matrix4, Quaternion, ShaderMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type MeshStandardMaterial, type Object3D } from 'three';
+import { Bone, Box3, Color, DoubleSide, FrontSide, Group, Matrix4, Quaternion, ShaderMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type BufferAttribute, type MeshStandardMaterial, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { flat } from './block.ts';
@@ -20,12 +20,18 @@ interface Model {
   lay: Map<string, Vector3>;
   scale: number;
   joints: Joints;
+  /** How high and far ahead the eyes are, in the game's own space. */
+  eyes: Vector3;
 }
 
 /** Which file plays which kind, and the paints its coat can have. White leaves the scan as it is. */
 const CAST: Record<string, { files: string[]; coats: number[] }> = {
   guard: { files: ['guard'], coats: [0xffffff] },
-  bystander: { files: ['passer'], coats: [0xffffff, 0x8f9aa8, 0xb8a58c, 0x9c6f6a] },
+  officer: { files: ['officer'], coats: [0xffffff] },
+  bystander: { files: ['passer', 'clerk', 'courier', 'cook'], coats: [0xffffff, 0x8f9aa8, 0xb8a58c, 0x9c6f6a] },
+  // Their heads are covered by what makes them who they are: see `gear` in figures.ts.
+  listener: { files: ['clerk'], coats: [0x9fb4c4] },
+  chorus: { files: ['passer'], coats: [0x7d7f8c] },
 };
 const models = new Map<string, Model>();
 let coming: Promise<void> | null = null;
@@ -34,7 +40,7 @@ export function loadPeople(): Promise<void> {
   return (coming ??= (async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const from = new URL('people/', document.baseURI).href;
-    await Promise.all(Object.values(CAST).flatMap((c) => c.files).map(async (file) => {
+    await Promise.all([...new Set(Object.values(CAST).flatMap((c) => c.files))].map(async (file) => {
       const [near, far] = await Promise.all([loader.loadAsync(`${from}${file}.glb`), loader.loadAsync(`${from}${file}-far.glb`)]);
       models.set(file, modelOf(near.scene, far.scene));
     }));
@@ -44,7 +50,18 @@ export function loadPeople(): Promise<void> {
 function modelOf(near: Object3D, far: Object3D): Model {
   const meshes = (o: Object3D): SkinnedMesh[] => {
     const out: SkinnedMesh[] = [];
-    o.traverse((m) => m instanceof SkinnedMesh && out.push(m));
+    o.traverse((m) => {
+      if (!(m instanceof SkinnedMesh)) return;
+      // What can be taken off is its own part of the file.
+      m.userData.part = [m.name, m.parent?.name ?? ''].map((n) => /^(helmet|hair)/.exec(n)?.[1]).find(Boolean) ?? ((m.material as MeshStandardMaterial).name === 'hair' ? 'hair' : 'body');
+      // Corners hold how open they lie, times the paint of the cloth.
+      const c = m.geometry.getAttribute('color');
+      const most = [1e-4, 1e-4, 1e-4];
+      if (c) for (let i = 0; i < c.count; i++) for (let k = 0; k < 3; k++) most[k] = Math.max(most[k], c.getComponent(i, k));
+      m.userData.most = c ? new Color(...most as Triple) : new Color(1, 1, 1);
+      m.userData.eyes = (m.material as MeshStandardMaterial).name === 'eyes';
+      out.push(m);
+    });
     return out;
   };
   const bones: Model['bones'] = [];
@@ -69,13 +86,20 @@ function modelOf(near: Object3D, far: Object3D): Model {
   const joints: Joints = {
     hips: at('pelvis'), spine: at('spine_01'), chest: at('spine_03'), head: at('head'), shoulder: at('upperarm_r'), elbow: at('lowerarm_r'), wrist: at('hand_r'), hip: at('thigh_r'), knee: at('calf_r'), ankle: at('foot_r'),
   };
-  return { near: meshes(near), far: meshes(far), bones, lay, scale, joints };
+  const light = meshes(far);
+  const eyes = new Vector3(0, 1.62, -0.1);
+  const pair = light.find((m) => m.userData.eyes);
+  if (pair) {
+    const box = new Box3().setFromBufferAttribute(pair.geometry.getAttribute('position') as BufferAttribute).applyMatrix4(pair.bindMatrix);
+    eyes.set(0, ((box.min.y + box.max.y) / 2) * scale, -box.max.z * scale);
+  }
+  return { near: meshes(near), far: light, bones, lay, scale, joints, eyes };
 }
 
 export function realOf(kind: string, id: number): { model: Model; coat: number } | null {
   const c = CAST[kind];
   const model = c && models.get(c.files[id % c.files.length]);
-  return model ? { model, coat: c.coats[id % c.coats.length] } : null;
+  return model ? { model, coat: c.coats[Math.floor(id / c.files.length) % c.coats.length] } : null;
 }
 
 const [q1, q2] = [new Quaternion(), new Quaternion()];
@@ -103,12 +127,15 @@ export class Real {
   private readonly bones: Bone[];
   private readonly turns: Quaternion[];
   private readonly model: Model;
+  private readonly hood: boolean;
+  private readonly shades: SkinnedMesh[];
   private readonly meshes: { near: SkinnedMesh[]; far: SkinnedMesh[] };
   /** The way each hand rests, to turn it from. */
   private readonly palms: Record<'l' | 'r', Quaternion>;
 
-  constructor({ model, coat }: { model: Model; coat: number }, armed: boolean) {
+  constructor({ model, coat }: { model: Model; coat: number }, armed: boolean, hood: boolean) {
     this.model = model;
+    this.hood = hood;
     this.bones = model.bones.map(({ name, at }) => {
       const b = new Bone();
       b.name = name;
@@ -123,14 +150,15 @@ export class Real {
     }
     const byName = new Map(this.bones.map((b) => [b.name, b]));
     const dress = (from: SkinnedMesh[], shadow: boolean): SkinnedMesh[] => from.map((m) => {
-      const mesh = new SkinnedMesh(m.geometry, shadow ? flat : skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat));
+      const mesh = new SkinnedMesh(m.geometry, shadow ? flat : skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat, m.userData.most as Color));
       mesh.frustumCulled = false;
       mesh.bind(new Skeleton(m.skeleton.bones.map((b) => byName.get(b.name)!), m.skeleton.boneInverses), m.bindMatrix);
+      mesh.userData.part = m.userData.part as string;
       (shadow ? this.shade : this.group).add(mesh);
       return mesh;
     });
     this.meshes = { near: dress(model.near, false), far: dress(model.far, false) };
-    dress(model.far, true);
+    this.shades = dress(model.far, true);
     this.palms = { l: this.rest('l', armed ? 0.75 : 0.3), r: this.rest('r', armed ? 1 : 0.35) };
   }
 
@@ -154,7 +182,7 @@ export class Real {
   }
 
   /** Copies a pose. `hands` says where the fingers and the thumb's side point, in the figure's own space, for hands that hold something. */
-  follow(figure: readonly Bone[], hands: { side: 'l' | 'r'; fingers: Vector3; thumb: Vector3 }[], far: number): void {
+  follow(figure: readonly Bone[], hands: { side: 'l' | 'r'; fingers: Vector3; thumb: Vector3 }[], far: number, shut: boolean): void {
     const { bones, turns, model } = this;
     model.bones.forEach(({ name, parent }, i) => {
       const lead = FOLLOW[name];
@@ -173,8 +201,11 @@ export class Real {
       bones[i].quaternion.copy(parent < 0 ? q2.identity() : q2.copy(turns[parent]).invert()).multiply(q1);
     });
     const close = far < 7;
-    for (const m of this.meshes.near) m.visible = close;
-    for (const m of this.meshes.far) m.visible = !close;
+    const hidden = this.hood || (shut && this.meshes.near.some((m) => m.userData.part === 'helmet'));
+    const worn = (m: SkinnedMesh): boolean => m.userData.part === 'helmet' ? shut : m.userData.part !== 'hair' || !hidden;
+    for (const m of this.meshes.near) m.visible = close && worn(m);
+    for (const m of this.meshes.far) m.visible = !close && worn(m);
+    for (const m of this.shades) m.visible = worn(m);
   }
 }
 const [v1, v2] = [new Vector3(), new Vector3()];
@@ -185,6 +216,7 @@ const VERTEX = /* glsl */ `
   varying float vSoft;
   #ifdef SOFT
     attribute vec4 color;
+    uniform float most;
   #endif
   #include <skinning_pars_vertex>
   void main() {
@@ -202,21 +234,21 @@ const VERTEX = /* glsl */ `
     vUv = uv;
     vSoft = 1.0;
     #ifdef SOFT
-      vSoft = color.g;
+      vSoft = min(1.0, color.g / most);
     #endif
     vNormal = mat3(modelMatrix) * objectNormal;
     gl_Position = projectionMatrix * viewMatrix * p;
   }`;
 
 /** The scan's own pictures under the city's own light. */
-export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { value: Vector4 }, coat: number): ShaderMaterial {
+export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { value: Vector4 }, coat: number, most = new Color(1, 1, 1)): ShaderMaterial {
   const has = (t: unknown, name: string): Record<string, number> => (t ? { [name]: 1 } : {});
   const cloth = m.name === 'coat' || m.name === 'cloth';
   return new ShaderMaterial({
     side: m.side === DoubleSide ? DoubleSide : FrontSide, alphaToCoverage: m.alphaTest > 0,
     defines: { STEADY: 1, ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
     uniforms: {
-      ...shared, struck, visor, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)) }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
+      ...shared, struck, visor, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)).multiply(most) }, most: { value: most.g }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
     },
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `

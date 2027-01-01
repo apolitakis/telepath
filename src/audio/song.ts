@@ -16,7 +16,7 @@ export interface Played {
 }
 export type Instrument = (s: Stems, t: number, n: Played) => void;
 
-export type Part = 'a' | 'b' | 'c';
+export type Part = 'a' | 'b' | 'c' | 'd';
 /** Every part lasts eight bars. */
 export const PHRASE = 8;
 
@@ -30,6 +30,8 @@ interface Shared {
   loud: readonly [number, number, number, number, number];
   /** Plays only in these parts. */
   only?: string;
+  /** How far its filter opens and shuts again over every eight bars, on top of what the level does. */
+  moves?: number;
 }
 /** One instrument with what it plays. Patterns have a character per sixteenth: `X` hard, `x` normal, `-` soft, `.` nothing. */
 export type Layer = Shared & (
@@ -56,7 +58,7 @@ export interface Song {
   /** How late every second sixteenth comes, as a part of its length. */
   swing: number;
   /** Two bars for each chord. The first note is the bass. */
-  chords: Record<Part, readonly (readonly number[])[]>;
+  chords: Partial<Record<Part, readonly (readonly number[])[]>>;
   /** The parts in order. */
   form: string;
   layers: readonly Layer[];
@@ -115,7 +117,8 @@ export function notesOf(song: Song, layer: Layer, bar: number): Note[] {
   const part = song.form[Math.floor(bar / PHRASE) % song.form.length] as Part;
   if (layer.only && !layer.only.includes(part)) return [];
   const phrase = bar % PHRASE;
-  const chord = song.chords[part][Math.floor(phrase / 2) % song.chords[part].length];
+  const chords = song.chords[part]!;
+  const chord = chords[Math.floor(phrase / 2) % chords.length];
   if (layer.kind === 'tune') {
     return (layer.tune[part] ?? []).filter(([b]) => b === phrase).map(([, step, midi, long]) => ({ step, long, midi: [midi + (layer.up ?? 0)], v: 1 }));
   }
@@ -172,7 +175,8 @@ export function compose(song: Song): Track {
       for (const { layer, bars } of layers) {
         const v = layer.loud[level];
         const n = v > 0 ? bars[bar][step] : undefined;
-        if (n) layer.play(s, at, { midi: n.midi, seconds: n.long * sd, v: v * n.v, open: OPEN[level], accent: n.accent, slideTo: n.slideTo });
+        const tide = layer.moves ? (layer.moves * (1 - Math.cos((((bar % PHRASE) + step / 16) / PHRASE) * 2 * Math.PI))) / 2 : 0;
+        if (n) layer.play(s, at, { midi: n.midi, seconds: n.long * sd, v: v * n.v, open: Math.min(1, OPEN[level] + tide), accent: n.accent, slideTo: n.slideTo });
       }
     },
   };

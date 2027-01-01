@@ -16,7 +16,7 @@ import { asText, Notes, type Note } from './notes.ts';
 declare const __BUILD__: string;
 
 const MEANS = ['Nobody knows you are here', 'Somebody thinks they saw something', 'They are looking for you', 'It has come to blows', 'You are about to go down'];
-const TUNES: Record<string, string> = { a: 'First', b: 'Second', c: 'Third' };
+const TUNES: Record<string, string> = { a: 'First', b: 'Second', c: 'Third', d: 'Bridge' };
 const PAINT: Record<Layer['kind'], string> = { tune: '#ff3d8b', arp: '#ffb02e', chord: '#19c2ae', bass: '#9a86ff', drum: '#ff6a4d' };
 const CAST_NAMES: Record<CastName, string> = { word: 'A spat word', string: 'A slack string', snap: 'A finger snap' };
 const HIT_NAMES: Record<HitName, string> = { gasp: 'They gasp', knock: 'A knock on wood', tear: 'A thought tears' };

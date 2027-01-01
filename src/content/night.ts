@@ -117,6 +117,9 @@ export const SHINES: readonly Shine[] = [
   { at: [17.86, 3.6, -15.5], size: [2.6, 0.8], way: -90, color: 0xffe24a, power: 3.2, kind: 'box', says: 'PARK IN' },
   { at: [-1, 5.2, -29.7], size: [0.9, 0.25], way: 'down', color: 0xffa75a, power: 60, kind: 'lamp' },
   { at: [17.6, 4.2, -26.6], size: [0.6, 0.3], way: 'down', color: 0xdcefff, power: 40, kind: 'lamp', sick: true },
+  // Two doors in the back alley that want to be found.
+  { at: [6.4, 3.5, -29.35], size: [0.9, 2.3], way: 90, color: 0x19d8ff, power: 3.4, both: true, kind: 'tubes', seed: 27, wall: 0.25 },
+  { at: [11.2, 2.9, -29.75], size: [2.4, 0.75], way: 0, color: 0xff3a5e, power: 3.2, wall: 0.1, kind: 'tubes', seed: 53 },
   // High on the old houses.
   { at: [-29.2, 11.6, -4], size: [1.6, 7.5], way: 0, color: 0x9a4dff, power: 4, both: true, kind: 'tubes', seed: 33, wall: -0.2 },
   { at: [29.1, 12.6, 6], size: [1.8, 8], way: 0, color: 0xff6a1f, power: 4, both: true, kind: 'tubes', seed: 12, wall: 0.2 },
@@ -145,6 +148,8 @@ export const PROPS: readonly Prop[] = [
   { file: 'gas', at: [-14, 0, -17], turn: 90 }, { file: 'gas', at: [18, 0, -19.4], turn: -90 },
   // Out of the kitchen, over the gas.
   { file: 'hood', at: [-14, 2.9, -18.2], turn: 90 }, { file: 'hood', at: [-21, 3.1, 10], turn: 0 }, { file: 'hood', at: [18, 3, -20.6], turn: -90 },
+  // Behind the kitchens, and where scooters get a full battery.
+  { file: 'dumpster', at: [-13.8, 0, -23.8], turn: 90 }, { file: 'dumpster', at: [17.95, 0, -12.2], turn: -90 }, { file: 'battery', at: [-13.8, 0, -21.8], turn: 90 },
   // What nobody has come to fetch.
   { file: 'bags', at: [-13.45, 0, -20.4], turn: 90 }, { file: 'bags', at: [17.45, 0, -10.1], turn: -90 }, { file: 'bags', at: [13.2, 0, -29.4], turn: 0 }, { file: 'bags', at: [-8.55, 0, -13.8], turn: -90 },
   // Meters, for everybody who has a room behind this wall.

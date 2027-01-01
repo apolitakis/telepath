@@ -2,6 +2,8 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The vault's walls hold the memories the company bought,** 2027-01-01. A bare room hid what the whole break-in is about. Warm cells are still somebody's. Undo `cells` in `src/render/dress/night-rooms.ts`
+- **Dim neon keeps its color,** 2027-01-01. Its white core was as bright on a faint tube as on a strong one. Undo in `nightDress`, `src/render/night-paint.ts`
 - **A finished build squeezes its models,** 2027-01-01. It was 1.4 MB below the 100 MB limit, and zipping loses nothing and saves 13 MB. Files in `public` stay as they are. Undo by taking `pack` out of `vite.config.ts`
 - **Three rival ways to make the night city, on one street corner,** 2026-12-31. Alex asked for several techniques at once. A corner is small enough to finish and holds everything the city needs. Undo by deleting `src/lab`
 - **The sunny block stays as a second city,** 2026-12-31. Alex called it not bad, and tests walk it. Undo with `CITIES`

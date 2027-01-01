@@ -40,6 +40,8 @@ const edges: Box[] = [
 const NX0 = -28;
 const NX1 = -14;
 const NOODLE_ROOF = 4.4;
+/** Where people eat: x and z of two corners. */
+export const TABLES = [[-18.4, -6.6, -16.6, -5.6], [-18.4, 6.6, -16.6, 7.6], [-17.4, 2.4, -16, 3.8]] as const;
 const noodle: Box[] = [
   box(NX0, 0, -8, NX1, 0.02, 10, 'floor'),
   // Wide open to the plaza, with the counter's stools in the sun.
@@ -55,10 +57,8 @@ const noodle: Box[] = [
   box(-26.6, 0, -4, -25.6, 0.92, 5, 'metal'),
   box(-27.7, 0, -4, -27, 1.9, 1, 'metal'),
   box(-25.2, 0, 7, -23, 2, 7.6, 'wood'),
-  ...[-2.5, -1, 0.5, 2, 3.5].map((z) => box(-20.45, 0, z - 0.2, -20.05, 0.62, z + 0.2, 'metal')),
-  box(-18.4, 0, -6.6, -16.6, 0.74, -5.6, 'wood'),
-  box(-18.4, 0, 6.6, -16.6, 0.74, 7.6, 'wood'),
-  box(-17.4, 0, 2.4, -16, 0.74, 3.8, 'wood'),
+  ...[-2.5, -1, 0.5, 2, 3.5].map((z) => box(-20.45, 0, z - 0.2, -20.05, 0.62, z + 0.2, 'metal', { own: true })),
+  ...TABLES.map(([x0, z0, x1, z1]) => box(x0, 0, z0, x1, 0.74, z1, 'wood', { own: true })),
   // Awning over the opening. Strong enough to stand on.
   box(-14, 3.05, -5, -12.1, 3.2, 7, 'cloth', { hidden: true }),
   ...rim(NX0, -8, NX1, 10, NOODLE_ROOF, 0.55, 'trim', { n: [[-24.6, -23.4, 0, 0.55]], e: [[-3, 2, 0, 0.55]], s: [[-19, -16, 0, 0.55]] }),
@@ -228,11 +228,11 @@ const alleys: Box[] = [
   // Drinks machines, and gas bottles for the kitchens.
   box(17.4, 0, 8.15, 18, 1.75, 10.1, 'metal'), box(-14, 0, 12.15, -13.4, 1.75, 13.05, 'metal'),
   box(-13.98, 0, -17.4, -13.65, 1.25, -16.6, 'metal'), box(17.65, 0, -19.8, 17.98, 1.25, -19, 'metal'),
-  box(-13.7, 0, -25, -12.4, 1.2, -22.6, 'crate'), box(-13.7, 0, -22.4, -12.6, 2.1, -21.2, 'crate'),
-  box(-9.4, 0, -13, -8.2, 1.3, -11.4, 'metal'),
-  box(16.8, 0, -13.4, 17.9, 1.2, -11, 'crate'), box(14.2, 0, -25.8, 15.6, 1.1, -25, 'crate'),
+  box(-13.7, 0, -25, -12.4, 1.2, -22.6, 'crate', { own: true }), box(-13.7, 0, -22.4, -12.6, 2.1, -21.2, 'crate', { own: true }),
+  box(-9.4, 0, -13, -8.2, 1.3, -11.4, 'metal', { own: true }),
+  box(16.7, 0, -13.4, 17.9, 1.2, -11, 'crate', { own: true }), box(14.2, 0, -25.8, 15.6, 1.1, -25, 'crate', { own: true }),
   // Crates under the duct's outside end.
-  box(-1, 0, -29.8, 2.4, 1.4, -28.6, 'metal'),
+  box(-1, 0, -29.8, 2.4, 1.4, -28.6, 'metal', { own: true }),
 ];
 
 /** Iron posts that keep cars off the pavement. */

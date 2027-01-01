@@ -1,5 +1,5 @@
 /** What stands in the company's rooms at night. Every piece fills the place of a box in src/content/block.ts that is marked `own`. */
-import { CHAIRS, DESKS } from '../../content/block.ts';
+import { CHAIRS, DESKS, TABLES } from '../../content/block.ts';
 import { ART, type Part } from './art.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
@@ -21,6 +21,8 @@ export function rooms(s: Shape): void {
   for (const z of [-23.2, -20.8]) s.put([10, 0, z], [0, 0, 0], 1, () => shelves(s));
   DESKS.forEach(([x, z, turn], i) => s.put([x, UP, z], [0, turn, 0], 1, () => desk(s, i)));
   vault(s);
+  yard(s);
+  TABLES.forEach((t) => table(s, t));
 }
 
 /** Something flat and dark on the floor, where the floor itself has a hole. */
@@ -145,7 +147,80 @@ function desk(s: Shape, i: number): void {
 }
 
 /** The room everybody wants into: racks of kept lives, and the machine that holds one of them awake. */
+/** A table in the noodle bar: a worn top on steel legs, with what the last guests left, and stools pushed under it. */
+function table(s: Shape, [x0, z0, x1, z1]: readonly [number, number, number, number]): void {
+  const r = s.rng;
+  const [w, d] = [x1 - x0, z1 - z0];
+  s.put([(x0 + x1) / 2, 0, (z0 + z1) / 2], [0, 0, 0], 1, () => {
+    s.box(-w / 2 - 0.02, 0.001, -d / 2 - 0.02, w / 2 + 0.02, 0.008, d / 2 + 0.02, { mat: 'concrete', color: 0x3a2c22 }, 0.003);
+    s.box(-w / 2, 0.7, -d / 2, w / 2, 0.74, d / 2, TOP, 0.008);
+    s.box(-w / 2 + 0.06, 0.64, -d / 2 + 0.06, w / 2 - 0.06, 0.7, d / 2 - 0.06, BLACK, 0.004);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) s.tube([[a * (w / 2 - 0.09), 0, b * (d / 2 - 0.09)], [a * (w / 2 - 0.09), 0.66, b * (d / 2 - 0.09)]], 0.02, STEEL, 8);
+    const seats = w > 1.5 ? [-0.45, 0.45] : [0];
+    for (const x of seats) for (const side of [-1, 1]) {
+      s.put([x + r.range(-0.06, 0.06), 0, side * (d / 2 - 0.02 + r.range(-0.04, 0.05))], [0, r.range(-25, 25), 0], 1, () => s.thing('stool'));
+      if (r.next() < 0.55) s.put([x + r.range(-0.08, 0.08), 0.74, side * (d / 2 - 0.22)], [0, r.range(0, 360), 0], 1, () => s.thing('bowl'));
+    }
+    // Soy, vinegar and a steel cup of chopsticks stay in the middle.
+    for (const [x, c, h] of [[-0.06, 0x2a120a, 0.15], [0.01, 0x8a2414, 0.13]] as const) s.put([x, 0.74, 0], [0, 0, 0], 1, () => s.lathe([[0, 0], [0.026, 0.002], [0.026, h * 0.65], [0.011, h * 0.85], [0.011, h], [0, h]], { mat: 'lacquer', color: c }, { round: 10 }));
+    s.put([0.09, 0.74, 0.01], [0, 0, 0], 1, () => {
+      s.lathe([[0, 0], [0.034, 0], [0.036, 0.11], [0.033, 0.11], [0.031, 0.01], [0, 0.01]], STEEL, { round: 12 });
+      for (let k = 0; k < 9; k++) {
+        const a = r.range(0, TAU);
+        s.tube([[Math.cos(a) * 0.012, 0.015, Math.sin(a) * 0.012], [Math.cos(a) * 0.036, 0.21, Math.sin(a) * 0.036]], 0.003, { mat: 'wood', color: 0xb08a55 }, 4);
+      }
+    });
+  });
+}
+
+/** What stands in the alleys in place of their boxes: dry ground under the wheels, and empties waiting to be fetched. */
+function yard(s: Shape): void {
+  const wet: Paint = { mat: 'concrete', color: 0x1b1c1e };
+  const ground = (x0: number, z0: number, x1: number, z1: number): void => s.box(x0, 0.001, z0, x1, 0.01, z1, wet, 0.003);
+  ground(-13.72, -25.02, -12.38, -22.58);
+  ground(-13.72, -22.42, -12.58, -21.18);
+  ground(16.68, -13.42, 17.92, -10.98);
+  ground(14.18, -25.82, 15.62, -24.98);
+  ground(-9.42, -13.02, -8.18, -11.38);
+  ground(-1.02, -29.82, 2.42, -28.58);
+  s.put([0.3, 0, -29.84], [0, 0, 0], [1.04, 1.12, 0.94], () => s.thing('dumpster'));
+  const r = s.rng;
+  /** Beer crates, as many across, deep and high. Nobody sees the ones in the middle. */
+  const empties = (at: V3, turn: number, across: number, deep: number, high: number, gone = 0.3): void => s.put(at, [0, turn, 0], 1, () => {
+    for (let i = 0; i < across; i++) for (let k = 0; k < deep; k++) {
+      const n = high - (r.next() < gone ? 1 : 0);
+      for (let j = i > 0 && i < across - 1 && k > 0 && k < deep - 1 ? n - 1 : 0; j < n; j++) {
+        s.put([(i - (across - 1) / 2) * 0.465 + r.range(-0.012, 0.012), 0.01 + j * 0.3, (k - (deep - 1) / 2) * 0.39 + r.range(-0.012, 0.012)], [0, r.range(-2.5, 2.5), 0], 1, () => s.thing('crate'));
+      }
+    }
+  });
+  empties([14.9, 0, -25.4], 0, 3, 2, 4, 0.4);
+  empties([-8.8, 0, -12.2], 90, 3, 3, 4);
+  empties([2, 0, -29.2], 0, 1, 3, 4, 0.2);
+}
+
+/** Everything the company bought this year, in a wall of small cells. The ones still warm glow. */
+function cells(s: Shape, across: number, up: number): void {
+  const r = s.rng;
+  const [w, h] = [across * 0.24, up * 0.24];
+  s.box(-w / 2 - 0.04, -0.04, -0.01, w / 2 + 0.04, h + 0.04, 0.012, { mat: 'steel', color: 0x101113 }, 0.004);
+  for (let i = 0; i <= across; i++) s.box(-w / 2 + i * 0.24 - 0.012, -0.04, 0, -w / 2 + i * 0.24 + 0.012, h + 0.04, 0.2, BLACK, 0.004);
+  for (let j = 0; j <= up; j++) s.box(-w / 2 - 0.02, j * 0.24 - 0.01, 0, w / 2 + 0.02, j * 0.24 + 0.01, 0.196, BLACK, 0.004);
+  for (let i = 0; i < across; i++) for (let j = 0; j < up; j++) {
+    const k = r.next();
+    if (k < 0.16) continue;
+    s.put([-w / 2 + (i + 0.5) * 0.24, j * 0.24 + 0.01, 0.11], [0, 0, 0], 1, () => {
+      s.lathe([[0, 0], [0.05, 0], [0.054, 0.012], [0.054, 0.03], [0.04, 0.036], [0, 0.036]], STEEL, { round: 10 });
+      s.lathe([[0.04, 0.17], [0.054, 0.174], [0.054, 0.192], [0, 0.196]], STEEL, { round: 10 });
+      const fill = k < 0.52 ? light([0x6e3408, 0x7a4212, 0x5a2605][r.int(3)]) : { mat: 'lacquer', color: [0x2a1a10, 0x1a1d22, 0x33241a][r.int(3)] } as const;
+      s.lathe([[0.034, 0.036], [0.037, 0.06], [0.037, 0.15], [0.034, 0.172]], fill, { round: 10 });
+    });
+  }
+}
+
 function vault(s: Shape): void {
+  s.put([9.35, UP + 0.45, -16.43], [0, 0, 0], 1, () => cells(s, 19, 9));
+  s.put([6.67, UP + 0.45, -10.35], [0, 90, 0], 1, () => cells(s, 13, 9));
   s.put([8.2, UP, -8.65], [0, 180, 0], 1, () => rack(s, 2, 1.9, 0.5));
   s.put([13.25, UP, -14.3], [0, -90, 0], 1, () => rack(s, 2.6, 1.6, 0.7));
   s.put([10.2, UP, -12.6], [0, 0, 0], 1, () => {

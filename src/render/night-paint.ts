@@ -239,7 +239,7 @@ export function nightDress(vertexShader: string, art: { value: Texture | null })
         } else if (vKind == 14) {
           // Gas in a tube: white where you look through the most of it.
           float core = pow(max(0.0, dot(n0, look)), 2.2);
-          glow = vPaint * 5.5 + (vPaint + 0.25) * 5.0 * core;
+          glow = vPaint * 5.5 + (vPaint + 0.25 * max(vPaint.r, max(vPaint.g, vPaint.b))) * 5.0 * core;
           if (fwidth(vPlace.x) + fwidth(vPlace.y) > 0.03) glow = vPaint * 7.0;
           color = vec3(0.05);
           rough = 0.1;

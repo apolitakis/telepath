@@ -274,6 +274,7 @@ function market(s: Shape): void {
     s.tube([[-w, 2.55, 0], [w, 2.55, 0]], 0.02, STEEL, 5);
     // The counter wears a sheet and a printed front.
     s.box(-counter - 0.02, 0.9, -d * 0.55 - 0.03, counter + 0.02, 0.945, d * 0.55 + 0.03, { mat: 'steel', color: 0x7b7f81 }, 0.012);
+    skirt(s, i, counter + 0.03, d * 0.55 + 0.035);
     goods(s, i, counter, d * 0.5);
     // Tubs and crates around it.
     for (let k = 0; k < 3; k++) {
@@ -283,6 +284,28 @@ function market(s: Shape): void {
       else s.put([x, 0, z], [0, r.range(-20, 20), 0], 1, () => s.thing(r.next() < 0.7 ? 'crate' : 'stool'));
     }
   });
+}
+
+/** Oilcloth nailed round a counter, in strips, faded and splashed at the foot. */
+function skirt(s: Shape, i: number, w: number, d: number): void {
+  const r = s.rng;
+  const [a, b] = ([[0x6e2018, 0x8c8672], [0x1f3552, 0x8c8672], [0x2c4a3c, 0x2c4a3c], [0x54201f, 0x1d2c44], [0x3b3a38, 0x7a5a22], [0x7a2b18, 0x8c8672]] as const)[i];
+  const side = (at: V3, turn: number, long: number): void => s.put(at, [0, turn, 0], 1, () => {
+    const n = Math.max(2, Math.round(long / 0.62));
+    for (let k = 0; k < n; k++) {
+      const [x0, x1, foot, phase] = [lerp(-long / 2, long / 2, k / n) + 0.006, lerp(-long / 2, long / 2, (k + 1) / n) - 0.006, r.range(0.05, 0.13), r.range(0, 6)];
+      const color = k % 2 ? a : b;
+      s.grid(18, 8, (u, v) => [lerp(x0, x1, u), lerp(foot + 0.02 * Math.sin(u * 5 + phase), 0.9, v), 0.012 + (1 - v) * (0.022 + 0.02 * Math.sin(u * 15 + phase) + 0.008 * Math.sin(u * 37 + phase))], {
+        mat: 'cloth',
+        color: (u, v) => blend(blend(color, 0x17130f, 0.75 * Math.max(0, 1 - v * 2.6)), 0x17130f, 0.3 * Math.abs(Math.sin(u * 7 + v * 3 + phase))),
+        sway: (_, v) => 0.035 * (1 - v),
+      });
+    }
+  });
+  side([0, 0, d], 0, w * 2);
+  side([0, 0, -d], 180, w * 2);
+  side([w, 0, 0], 90, d * 2);
+  side([-w, 0, 0], -90, d * 2);
 }
 
 function goods(s: Shape, i: number, w: number, d: number): void {
@@ -335,6 +358,7 @@ function bar(s: Shape): void {
   }, { mat: 'steel', color: 0x8a8c8b }, () => [-26, 2.4, 0.4]);
   s.box(-26.4, 3.05, -0.1, -25.6, 4.1, 0.9, { mat: 'steel', color: 0x8a8c8b }, 0.02);
   for (const z of [-2.5, -1, 0.5, 2, 3.5]) s.put([-20.25, 0, z], [0, 0, 0], 1, () => {
+    s.box(-0.215, 0.001, -0.215, 0.215, 0.012, 0.215, DARK, 0.004);
     s.lathe([[0.2, 0.62], [0.215, 0.64], [0.21, 0.69], [0.15, 0.705], [0, 0.705]], { mat: 'lacquer', color: 0x7d1812 }, { round: 18 });
     s.lathe([[0.2, 0], [0.19, 0.03], [0.04, 0.05], [0.035, 0.62]], STEEL, { round: 14 });
   });

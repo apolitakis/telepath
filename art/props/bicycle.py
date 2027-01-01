@@ -299,6 +299,7 @@ def age(s):
     s.lay(s.of('steel') + s.of('spoke') + s.of('wire'), np.array([0.46, 0.465, 0.475]) * (0.85 + 0.3 * s.noise(0.03, 9))[:, None], 0.24, 1.0)
     s.lay(s.of('black'), np.array([0.020, 0.020, 0.022]) * (0.8 + 0.4 * s.noise(0.04, 2))[:, None], 0.55)
     seat = s.of('seat')
+    s.lay(seat, '#241d1a', 0.38)
     s.high += seat * (s.noise(0.0022, 3, 2) - 0.5) * 0.00030
     s.lay(seat * s.noise(0.05, 4) * 0.5, (0.045, 0.042, 0.038), 0.42)
     # a tear in the seat, mended with tape
@@ -311,11 +312,15 @@ def age(s):
     s.stamp(a.label(500, 220, lambda d, w, h: (write(d, '東港 7-1107', w / 2, 18, 70, '#1c2e6a', weight=800, middle=True), write(d, '拾ったら電話ください', w / 2, 122, 42, '#a81a14', weight=700, middle=True))), (0, 0.850, 0.735), (1, 0, 0), (0, 0.99, 0.14), 0.096, depth=0.004, rough=0.35)
     for sx in (-1, 1):
         s.stamp(a.label(700, 120, lambda d, w, h: write(d, 'Tsukimi 26', w / 2, 8, 90, '#22282c', 'bebas-neue', 400, middle=True)), (sx * 0.068, 0.312, -0.30), (0, -0.10 * -sx, -sx * 0.995), (0, 0.995, -0.10), 0.20, depth=0.006, rough=0.3, wear=step(0.2, 0.35, s.noise(0.008, 5)))
-    hole = a.chips(s, paint, seed=301, much=0.10 if not WRECK else 0.75, size=0.008, thick=0.00012)
+    hole = a.chips(s, paint, seed=301, much=0.10 if not WRECK else 0.40, size=0.008, thick=0.00012)
     a.scratches(s, paint, 120, seed=305, long=0.08, depth=0.00005, color=np.array([0.50, 0.52, 0.52]), thin=0.6)
-    old = 1.0 if WRECK else 0.55
-    a.rust(s, (s.of('steel')) * step(0.62 - 0.25 * (old == 1), 0.80 - 0.2 * (old == 1), s.noise(0.02, 306)) * 0.9, 307)
-    a.rust(s, (s.of('spoke') + s.of('wire')) * step(0.60 - 0.2 * (old == 1), 0.78, s.noise(0.05, 308)) * 0.8, 309)
+    # chrome dies in freckles that grow together, never in patches
+    bare = s.of('steel') + s.of('spoke') + s.of('wire')
+    where, dot = s.noise(0.06, 306, 3), s.noise(0.0032, 307, 2)
+    at = (0.50 if WRECK else 0.80) - 0.42 * where - 0.25 * s.hollow
+    a.rust(s, bare * np.clip(step(at, at + 0.10, dot) + WRECK * step(0.52, 0.70, where) * 0.85, 0, 1), 308, 0.0001)
+    s.lay(bare * step(0.35, 0.75, where) * (0.55 if WRECK else 0.20), (0.11, 0.065, 0.040), 0.6, 0.6)
+    a.rust(s, paint * step(0.58, 0.63, s.noise(0.006, 309, 3) * 0.6 + where * 0.4) * (1.0 if WRECK else 0.0), 310)
     tread = s.of('rubber') * step(0.322, 0.334, np.minimum(np.hypot(y - R, z - FRONT), np.hypot(y - R, z - BACK))) * (y < 0.70)
     s.high += tread * 0.0006 * np.sign(np.sin(np.arctan2(y - R, np.where(z > 0, z - FRONT, z - BACK)) * 220 + np.abs(x) * 900))
     s.lay(s.of('rubber') * 0.35, (0.050, 0.046, 0.042), 0.85)

@@ -202,6 +202,8 @@ The corner downloads 79 MB, over the 60 MB it was allowed: 34 MB for props, 13 M
 **What the others should copy**
 - `tools/forge/prop.py` with `bake.py` and `wear.py`. One script per object goes in, a file for any scene comes out, with a light copy for far away
 - **Things that are lit from inside** (drinks, snacks, capsule toys): a prop can have `inside(w)`, `paint(s, told)` and `shine(s, hidden)`. What stands behind the glass gets pictures of its own, and its light is a photo Blender takes from the eye of somebody a meter away, so bottles bend light and bags shine. Walls of such a box must face inward, or the photo is black. Each half is kept in `out/forge/parts`, so `prop.py vending 3072 inside` does one again and `again` only develops the light anew
+- **Thin things.** A sheet of leaves gets both its sides from one picture when the second is called `twin-<name>`, with the same triangles in the same order, turned over. `GAP` is how many pixels lie between islands, 1 or 2 when there are thousands. The edge mask takes a thin sheet, or a plate on a plate, for one big edge, so lower `s.edge` there or it rusts all over
+- **Every material in `build` has to be painted in `age`.** What nobody paints comes out white
 - `tools/forge/brands.py` and `goods.py`: 45 invented brands as print, and the cans, bottles, bags and cups they go on. `kitchen.py`: pots, bowls, ladles, sieves, food in tins
 - `src/render/pane.ts`: a sheet named `pane` in a model becomes glass with the street in it, seen from both sides
 - A box of the block that has a model in it needs `hidden` or `own`, or the night draws the box as well and it hides what stands inside

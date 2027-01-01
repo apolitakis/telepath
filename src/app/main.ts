@@ -26,6 +26,7 @@ import { Voices } from '../ui/voices.ts';
 import { Wanted } from '../ui/wanted.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
 import { Behind } from './behind.ts';
+import { lastSpot, stay } from './stay.ts';
 import { steer } from './steer.ts';
 import { Controls, type Tool } from './controls.ts';
 import { Demo } from './demo.ts';
@@ -38,10 +39,13 @@ import { CITIES, keepSettings, loadSettings, SETTINGS } from './settings.ts';
 declare const __BUILD__: string;
 
 const options = readOptions(location.search);
+/** The page got a newer game while you played, and you go on from here. */
+const back = location.search ? null : lastSpot(__BUILD__);
 const settings = loadSettings(options.set);
 const radians = Math.PI / 180;
 /** An address that names something from the full set turns it on. */
 if (options.set.powers === undefined && (options.hands.length > 0 || ![options.system, options.lesson, options.demo].every((id) => ['', '0', '1', 'none', 'lucid', 'basics'].includes(id) || scenesFor(true).some((s) => s.id === id)))) settings.powers = 1;
+if (back) Object.assign(options, { map: back.map, situation: back.situation, at: [...back.at.slice(0, 3), ...back.at.slice(3).map((a) => (a * 180) / Math.PI)], hands: back.hands, system: back.system, god: back.god });
 /** Whether only the basic powers are on. */
 const basic = (): boolean => settings.powers === 0;
 const behind = new Behind();
@@ -99,12 +103,25 @@ function fresh(old?: World): World {
   if (scene) Object.assign(w.powers, newPowers(), { left: scene.hands?.[0] ?? null, right: scene.hands?.[1] ?? null });
   if (plan?.hands) [w.powers.left, w.powers.right] = plan.hands;
   w.powers.basic = basic();
-  w.mercy = safe || high() || demo.on;
+  w.mercy = high() || demo.on;
+  w.god = god && !demo.on;
   return w;
 }
 
-/** Nothing knocks you out, a wish from the page of tools. */
-let safe = false;
+/** Every gun, and health and focus without end. Stays through restarts and maps. */
+let god = options.god;
+function deify(): void {
+  god = !god;
+  world.god = god && !demo.on;
+  // Whoever lies there gets up again.
+  if (god && world.player.gone) {
+    Object.assign(world.player, { gone: false, health: 100 });
+    out = 0;
+  }
+  holster();
+  say(god ? 'God Mode on' : 'God Mode off');
+  if (god) under.textContent = 'All weapons. Unlimited ammo, health and focus';
+}
 /** How fast time runs: 1, slowly, or not at all. */
 let speed = 1;
 const lesson = new Lesson();
@@ -211,7 +228,7 @@ function browse(): void {
 /** One setting takes the guns out. */
 function holster(): void {
   const { arm } = world;
-  const on = settings.guns > 0 && !lesson.plan && !demo.on;
+  const on = (settings.guns > 0 || god) && !lesson.plan && !demo.on;
   if (on === (arm.kinds !== null)) return;
   Object.assign(arm, newArm(on ? { ...arm, kinds: GUNS, armor: ARMOR } : undefined));
 }
@@ -432,7 +449,8 @@ function wield(to: number): void {
   view.works.reset();
   if (lesson.plan) lesson.stop();
   demo.stop();
-  world.mercy = safe || high();
+  world.mercy = high();
+  world.god = god;
   say(name, 2.6);
   under.textContent = line;
 }
@@ -505,7 +523,8 @@ function perform(from: InputFrame): InputFrame {
   last = held;
   if (pressed & BUTTON.use) {
     demo.stop();
-    world.mercy = safe || high();
+    world.mercy = high();
+    world.god = god;
     say('You have control', 2);
     nudge = performance.now() + 800;
     return { ...STILL, yaw: controls.yaw, pitch: controls.pitch };
@@ -727,9 +746,9 @@ pages.tools = (): Row[] => {
     } },
     { label: SETTINGS.city.label, tip: SETTINGS.city.tip, value: () => (SETTINGS.city.levels as readonly string[])[settings.city], change: (by) => { settings.city = cycle(CITIES.length, settings.city, by); pages.onSet(); } },
     { head: 'Debug', label: 'Time Scale', value: () => ['Frozen', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'Affects everyone except you.' },
-    { label: 'Invulnerability', value: () => (safe ? 'On' : 'Off'), change: () => { safe = !safe; world.mercy = safe || high(); }, tip: 'On: hits no longer knock you out.' },
+    { label: 'God Mode', value: () => (god ? 'On' : 'Off'), change: deify, tip: 'All weapons, with unlimited ammo, health and focus.' },
     { label: 'Mind Details', value: () => (showMinds ? 'Always' : basic() ? 'Off' : 'While Listening'), change: () => void (showMinds = !showMinds), tip: 'Shows what each character sees, believes, feels, wants and remembers.' },
-    ...(settings.guns > 0 ? [{ label: 'Weapon', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Holstered'), change: (by: number) => {
+    ...(settings.guns > 0 || god ? [{ label: 'Weapon', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Holstered'), change: (by: number) => {
       // Around in a circle, and then none.
       holster();
       const { arm } = world;
@@ -1022,7 +1041,8 @@ function tool(what: Tool): void {
     world.still = !world.still;
     speed = world.still ? 0 : 1;
     say(world.still ? 'Time frozen' : 'Time resumed');
-  } else if (what === 'minds') {
+  } else if (what === 'god' && !demo.on) deify();
+  else if (what === 'minds') {
     showMinds = !showMinds;
   }
 }
@@ -1071,6 +1091,7 @@ function frame(now: number): void {
   const wasOpen = pages.open !== null;
   controls.grounded = world.player.grounded;
   controls.shelves = world.arm.shelves;
+  controls.god = world.god;
   const { state } = controls.pads;
   controls.look(now, dt);
   if (controls.pads.lost && controls.active) pause('pause', 'Controller disconnected.');
@@ -1097,6 +1118,7 @@ function frame(now: number): void {
   chase(now);
   const running = controls.active && !trip.classList.contains('on');
   if (running) {
+    if (!demo.on && !lesson.plan) stay(__BUILD__, world, () => ({ map: where, situation: waiting()[waits].id, system: SYSTEMS[system].id, hands: [world.powers.left ?? '', world.powers.right ?? ''], pitch: controls.pitch }));
     const slow = paceOf(world);
     // Choosing a gun happens in your own time.
     late += dt * (speed || 1) * (world.arm.shelves ? 1 : slow);
@@ -1268,7 +1290,8 @@ if (options.play || options.manual) {
   begin();
   play();
 }
-else pages.show('title');
+else pages.show('title', back ? 'The game was updated. Play continues where you were.' : '');
+if (back) options.at = null;
 if (options.manual) controls.active = false;
 
 window.telepath = {

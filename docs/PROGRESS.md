@@ -36,6 +36,10 @@
 
 ## The private page
 
+**Only the thread "Build Telepath through the milestones" updates it.** A new version reloads the page by itself, even while Alex plays. Push to `main`, then send that thread one line: what is new and which files of `dist` changed.
+
+That thread looks at the document `play/last` in the page's database first. The game writes the time there every minute it is played. Less than ten minutes old means somebody is playing, so the update waits. After an update the game goes on at the same spot (`src/app/stay.ts`).
+
 One version of it holds 256 MiB, all files together, and refuses a publish that goes over. Alex's rule is to add detail and not to worry about file size, so make room without taking detail away. `npm run build` says how much is left.
 
 - Publish files from `dist`, never from `public`: models there are squeezed to about half

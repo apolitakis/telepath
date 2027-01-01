@@ -15,6 +15,7 @@ import { createWorld, doorAhead, eyesOf, postAhead, prizeAhead, shutTo, standAhe
 import { POSES, type Pose } from '../render/hands.ts';
 import { View, type Eyes } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
+import { fit, ui } from '../ui/fit.ts';
 import { Sound } from '../audio/index.ts';
 import { mindAhead } from '../sim/spike.ts';
 import { demoPanel } from '../ui/demo.ts';
@@ -112,6 +113,8 @@ const view = new View(world, settings, PLACES[where].area);
 view.enter(world.place, world.player.y, world.player.z);
 const controls = new Controls(window, settings);
 const pages = new Pages(settings);
+fit(settings.size);
+addEventListener('resize', () => fit(settings.size));
 const voices = new Voices();
 const wanted = new Wanted();
 const sound = new Sound(settings);
@@ -780,6 +783,7 @@ pages.onGo = () => {
 };
 pages.onSet = () => {
   keepSettings(settings);
+  fit(settings.size);
   void dress();
 };
 pages.extra = () => {
@@ -1130,7 +1134,8 @@ function show(part: number, paint = true): void {
   const gun = armed(world) && !world.powers.ride && world.arm.up > 0.5;
   dot.classList.toggle('gun', gun);
   dot.classList.toggle('steady', gun && world.arm.steady > 0.7);
-  const off = (angle: number): string => `${((Math.tan(angle) / Math.tan((view.camera.fov * Math.PI) / 360)) * innerHeight) / 2}px`;
+  // The dot is scaled with the rest of the interface, and so is any length given to it.
+  const off = (angle: number): string => `${((Math.tan(angle) / Math.tan((view.camera.fov * Math.PI) / 360)) * innerHeight) / 2 / ui}px`;
   dot.style.translate = gun ? `${off(-world.arm.yaw)} ${off(-world.arm.pitch)}` : '';
   dot.classList.toggle('mind', !gun && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
   focus.show(world, real, pages.open === null);

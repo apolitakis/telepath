@@ -3,6 +3,7 @@
  *
  *   node tools/menus.ts            into out/menus
  *   node tools/menus.ts xbox       with a controller's buttons
+ *   WIDE=3440 HIGH=1440 node tools/menus.ts    on Alex's screen
  */
 import { mkdirSync, rmSync } from 'node:fs';
 import { launch, openGame, serve, watchForProblems } from './browser.ts';
@@ -12,7 +13,7 @@ const out = process.env.OUT ?? 'out/menus';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const [server, browser] = await Promise.all([serve(), launch()]);
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(process.env.SCALE ?? 1) });
+const page = await browser.newPage({ viewport: { width: Number(process.env.WIDE ?? 1280), height: Number(process.env.HIGH ?? 720) }, deviceScaleFactor: Number(process.env.SCALE ?? 1) });
 page.setDefaultTimeout(150_000);
 const problems = watchForProblems(page);
 await openGame(page, server.url, 'set=detail:0,towers:0,smoke:0');

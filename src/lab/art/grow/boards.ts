@@ -1,9 +1,10 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Quaternion, ShaderMaterial, Vector3, WebGLRenderTarget, type IUniform, type WebGLRenderer } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, GLSL3, Group, ImageBitmapLoader, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, Quaternion, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer } from 'three';
 import { stuff } from './city.ts';
 import { mileUniforms } from '../../../render/mile-light.ts';
 import { base } from './glass.ts';
 import { dice, Kit } from './kit.ts';
 import { board, glyph, neon } from './script.ts';
+import { ANDROID } from './android.ts';
 import { FACE } from './screen.ts';
 import { growRain, Press } from './surfaces.ts';
 
@@ -219,12 +220,44 @@ export function growSigns(renderer: WebGLRenderer, signs: readonly Sign[]): Sign
   };
 }
 
-/** A face as large as a house, on a screen of real lamps. It looks around, blinks and speaks. */
+/** A picture from public/screen, there once and for all. Until it arrives there is nothing to see in it. */
+const pictures = new Map<string, Promise<Texture>>();
+const none = new DataTexture(new Uint8Array(4), 1, 1);
+none.needsUpdate = true;
+function picture(name: string, size?: [number, number]): Promise<Texture> {
+  let p = pictures.get(name);
+  if (!p) pictures.set(name, p = new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(size && { resizeWidth: size[0], resizeHeight: size[1], resizeQuality: 'high' as const }) }).loadAsync(new URL(`screen/${name}.webp`, document.baseURI).href).then((image) => {
+    const t = new Texture(image as unknown as HTMLImageElement);
+    t.flipY = false;
+    t.generateMipmaps = false;
+    t.minFilter = t.magFilter = LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }));
+  return p;
+}
+/** Fetches what the screens show. `part` is how fine the android's pictures are kept: 1 is one dot of them for each lamp, and 190 MB on the graphics card. */
+export const loadFilms = (part = 1): Promise<unknown> => Promise.all([picture('words'), picture('android', part < 1 ? [ANDROID.across * ANDROID.side * part, ANDROID.down * ANDROID.side * part] : undefined), picture('android-flow')]);
+
+/** Which two pictures of the android's film a moment lies between, and how far. */
+export function frameAt(seconds: number): [from: number, to: number, part: number] {
+  const { long, times } = ANDROID;
+  const s = ((seconds % long) + long) % long;
+  const next = times.findIndex((t) => t > s);
+  const [a, b] = next < 0 ? [times.length - 1, 0] : [(next + times.length - 1) % times.length, next];
+  const from = times[a] > s ? times[a] - long : times[a];
+  const to = times[b] <= from ? times[b] + long : times[b];
+  return [a, b, (s - from) / (to - from)];
+}
+
+/** A screen as large as a house, of real lamps, with one of the films from screen.ts on it. */
 export function growScreen(renderer: WebGLRenderer, at: [number, number, number], wide: number, high: number, yaw: number, film = FACE): { object: Mesh; update(seconds: number): void; dispose(): void } {
   const rain = growRain(renderer, 256);
-  const dots = [Math.round((wide / high) * 224), 224];
-  const picture = new WebGLRenderTarget(dots[0], dots[1], { depthBuffer: false, type: 1016, generateMipmaps: true, minFilter: 1008 });
-  const show = Press.shader(film, { seconds: { value: 0 }, shape: { value: wide / high } });
+  const dots = [Math.round((wide / high) * 720), 720];
+  const shown = new WebGLRenderTarget(dots[0], dots[1], { depthBuffer: false, type: 1016, generateMipmaps: true, minFilter: 1008 });
+  const now = new Vector4();
+  const show = Press.shader(film, { seconds: { value: 0 }, shape: { value: wide / high }, wide: { value: new Vector2(...dots) }, now: { value: now }, words: { value: none }, film: { value: none }, flow: { value: none } });
+  for (const [name, to] of [['words', 'words'], ...(film === FACE ? [['android', 'film'], ['android-flow', 'flow']] : [])]) void picture(name).then((t) => (show.uniforms[to].value = t));
   const press = new Press(renderer);
   const g = new BufferGeometry();
   const [x, y] = [wide / 2, high / 2];
@@ -232,7 +265,7 @@ export function growScreen(renderer: WebGLRenderer, at: [number, number, number]
   g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const object = new Mesh(g, new ShaderMaterial({
-    glslVersion: GLSL3, uniforms: { map: { value: picture.texture }, rain: { value: rain.texture }, seconds: { value: 0 }, squeeze: { value: 0 } },
+    glslVersion: GLSL3, uniforms: { map: { value: shown.texture }, rain: { value: rain.texture }, seconds: { value: 0 }, squeeze: { value: 0 } },
     vertexShader: 'out vec3 vWorld; out vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */ `${base(true)} in vec3 vWorld; in vec2 vUv; uniform sampler2D map;
       void main() {
@@ -243,7 +276,7 @@ export function growScreen(renderer: WebGLRenderer, at: [number, number, number]
         vec3 lamp = vec3(length(vec2(p.x + 0.25, p.y)), length(p), length(vec2(p.x - 0.25, p.y))), s = smoothstep(0.17, 0.09, lamp) * 11.0;
         vec3 c = mix(one * s, far, smoothstep(0.18, 0.55, max(w.x, w.y))) * 2.6;
         // Tiles of half a meter, of which some have aged more than others.
-        vec2 tile = floor(vUv * DOTS / 16.0); c *= 0.9 + 0.2 * h2(ivec2(tile), 3).x;
+        vec2 tile = floor(vUv * DOTS / 48.0); c *= 0.985 + 0.03 * h2(ivec2(tile), 3).x;
         result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
       }`,
   }));
@@ -253,12 +286,13 @@ export function growScreen(renderer: WebGLRenderer, at: [number, number, number]
     object,
     update: (seconds) => {
       show.uniforms.seconds.value = seconds;
-      press.run(show, picture);
+      now.set(...frameAt(seconds), 0);
+      press.run(show, shown);
       renderer.setRenderTarget(null);
     },
     dispose: () => {
       rain.dispose();
-      picture.dispose();
+      shown.dispose();
       g.dispose();
     },
   };

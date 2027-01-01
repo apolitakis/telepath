@@ -21,6 +21,7 @@ import { loadPeople } from './real.ts';
 import { Hands, tempo } from './hands.ts';
 import { lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
+import { loadFilms } from '../lab/art/grow/boards.ts';
 import { NightCity } from './night-city.ts';
 import { mile } from '../content/mile/index.ts';
 import { MileStreets } from './mile-streets.ts';
@@ -196,7 +197,7 @@ export class View {
     const look = lookOf(id);
     const night = look.style === 4;
     const next = this.stageOf(area);
-    const [light, dress] = await Promise.all([this.sun.load(look, area, next.block.userData.rows as number), next.dressing.load(look, area), night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), night ? loadPeople() : null, night ? loadThings(area.mile ? [...area.props, ...mile().props] : area.props) : null]);
+    const [light, dress] = await Promise.all([this.sun.load(look, area, next.block.userData.rows as number), next.dressing.load(look, area), night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), night ? loadPeople() : null, night ? loadThings(area.mile ? [...area.props, ...mile().props] : area.props) : null, night ? loadFilms(this.settings.detail === 0 ? 0.5 : 1) : null]);
     light();
     dress();
     if (next !== this.stage) this.change(next);

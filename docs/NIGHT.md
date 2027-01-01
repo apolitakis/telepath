@@ -59,6 +59,16 @@ The rules know it as `far` boxes in a coarse grid (`Space` in `src/sim/solid.ts`
 
 `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0` opens the map once and takes as many pictures as you name places. `SUMS=1` lists what costs the most triangles.
 
+## The big screens
+
+Three films, one for each large screen, in `src/lab/art/grow/screen.ts`: an android for the Registry, an eye, an afternoon at the sea. A screen has 720 rows of lamps, 10 to 13 millimeters apart, as real ones have.
+
+- **The android** is filmed in Blender, 80 pictures of 14 seconds, packed into `public/screen`. Each picture also says how far every point moves until the next one, so the game slides points along instead of fading between pictures. That's what makes 5 pictures a second look smooth. Blinks have more, since a lid hides what is behind it
+- **To change it:** `tools/screen/android.py` is the head, its light and its camera, `times.py` what it does and when it blinks. `android.py <MakeHuman> <MPFB> try 0 30` takes pictures of single moments in half a minute, `film` takes all of them in about half an hour, and `pack.py` puts them into the game
+- **Words** come from `tools/screen/type.py` as one picture at the size of the lamps, so letters are never stretched. New lines go in `RUN` and the headlines below it
+- **To look at a screen without the city:** `node tools/screen/look.ts 2 9`, five seconds. Its picture is brighter in the game, where the finish lifts what is dark
+- The light a screen throws on the street is baked from `color` in `src/content`. Keep a film's average near it, or bake again
+
 ## Water
 
 Alex, 1 January 2027: the reflections "both have too much aliasing and are a little too in focus / don't sell any rippling". Puddles, wet ground and the canal now share one recipe, which is what large games do with their mirrors:
@@ -149,7 +159,7 @@ Nothing is downloaded but code: 0.3 MB on top of Three.js. Every surface, shape,
 - Everything is a little too even up close: tiles, rust and stains come from noise, and nothing has a story, such as a sticker somebody tore off
 - Small shapes. Plants, crates, stools and the taxi are simple next to a scan
 - Glass and metal mirror one picture taken from the middle of the street. In the lobby and in the bar that picture is wrong, so it's blurred there
-- The face on the big screen is smooth as a mannequin
+- The face on the big screen is smooth as a mannequin. Since replaced, see The big screens
 
 **Numbers**, counted by the page over everything it draws in a frame, mirror and shadows included
 

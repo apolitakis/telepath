@@ -152,7 +152,9 @@ async function onTheOtherMap(): Promise<void> {
 }
 
 // One at a time, since pages that draw in software at once slow each other to a crawl.
-for (const part of [withKeys, withAController, onTheOtherMap]) {
+/** A word after the command plays only the parts that have it in their name, such as `controller`. */
+const only = process.argv[2]?.toLowerCase() ?? '';
+for (const part of [withKeys, withAController, onTheOtherMap].filter((p) => p.name.toLowerCase().includes(only))) {
   const since = Date.now();
   await part();
   console.log(`${part.name}: ${((Date.now() - since) / 1000).toFixed(0)} s`);

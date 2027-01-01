@@ -674,8 +674,9 @@ function begin(): void {
   const known = finished();
   if (learn && basic()) return teach(known.includes('basics') ? 'lucid' : 'basics');
   if (learn) return known.includes('basics') ? go('roof') : teach('basics');
-  if (options.lesson === 'none' || options.situation || options.map || options.at || options.hands.length > 0) return;
+  if (options.lesson === 'none' || options.situation || options.at || options.hands.length > 0) return;
   if (options.lesson) teach(options.lesson);
+  else if (options.map) return;
   else if (!known.includes('basics')) say(h('span', null, prompt('teach', controls.device), ' Start the tutorial'), 6);
 }
 

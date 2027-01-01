@@ -5,10 +5,10 @@ import { lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 const TONES = [0x9a978d, 0x8d8d88, 0x6d6a60, 0x3b4048, 0x24262a, 0x6a3a34, 0x3b5068, 0x3a524e, 0x7a6848] as const;
 const PEGS = [0x8a6f4a, 0x8a6f4a, 0x3c6a80, 0x8c3a30] as const;
 
-interface Line { from: V3; to: V3; /** How far it hangs in the middle, in meters. */ sag?: number; /** Seed of what hangs there. */ seed: string; /** How much of it is in use, from 0 to 1. */ full?: number; /** The longest thing that fits under it. */ room?: number }
+interface Line { from: V3; to: V3; /** How far it hangs in the middle, in meters. */ sag?: number; /** Seed of what hangs there. */ seed: string; /** How much of it is in use, from 0 to 1. */ full?: number; /** The longest thing that fits under it. */ room?: number; /** How finely it is folded. Half is enough for what hangs over the street. */ fine?: number }
 
 /** Fills a line from one end to the other. The line itself is the caller's. */
-export function washing(s: Shape, { from, to, sag = 0, seed, full = 0.85, room = 1.1 }: Line): void {
+export function washing(s: Shape, { from, to, sag = 0, seed, full = 0.85, room = 1.1, fine = 1 }: Line): void {
   const r = new Rng(seed, 'world');
   const wide = Math.hypot(to[0] - from[0], to[2] - from[2]);
   const [ax, az] = [(to[0] - from[0]) / wide, (to[2] - from[2]) / wide];
@@ -40,7 +40,7 @@ export function washing(s: Shape, { from, to, sag = 0, seed, full = 0.85, room =
     };
     /** A flat tube of cloth. `edge` gives its middle, its half width and how far it stands open at each height. */
     const tube = (rows: number, round: number, edge: (v: number) => { x: number; y: number; half: number; open: number }, color: (v: number) => number, deep: number, top?: (side: number, front: boolean) => number): void => {
-      s.grid(round, rows, (u, v) => {
+      s.grid(Math.max(8, Math.round(round * fine)), Math.max(3, Math.round(rows * fine)), (u, v) => {
         const { x, y, half, open } = edge(v), z = Math.sin(u * TAU), across = x + half * bow(u);
         const low = top ? top(Math.abs(across - x) / half, z > 0) * (1 - v) ** 3 : 0;
         return at(across, y + low, z * open + fold(across, y, deep));
@@ -58,7 +58,7 @@ export function washing(s: Shape, { from, to, sag = 0, seed, full = 0.85, room =
         const k = Math.round(v * n), e = end(k);
         return worn(e < 0.023 ? dim(tone, 0.72) : (e > 0.0235 && e < 0.076) || (e > 0.101 && e < 0.126) ? band : tone, (u - 0.5) * size, Math.abs(rows[k]));
       };
-      s.grid(Math.round(size * 34), n, (u, v) => {
+      s.grid(Math.round(size * 34 * fine), n, (u, v) => {
         const y = rows[Math.round(v * n)], deep = Math.abs(y), x = (u - 0.5) * size;
         // Cloth between two pegs sinks a little and closes up.
         return at(x * (1 - 0.05 * Math.min(1, deep)), deep - 0.006 + 0.012 * Math.sin(u * Math.PI) ** 2, Math.sign(y) * Math.min(0.012, deep * 0.5) + fold(x, deep, sheet ? 0.05 : 0.036) + (y < 0 ? -0.01 : 0.01) * deep);

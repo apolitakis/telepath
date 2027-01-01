@@ -2,9 +2,9 @@ import { SETTINGS, within, type Setting, type SettingName, type Settings } from 
 import { h } from './dom.ts';
 import { ACTIONS, prompt, type Action, type Device } from './prompts.ts';
 
-const CONTROLS: [Action, string][] = [
+export const CONTROLS: [Action, string][] = [
   ['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left hand'], ['right', 'Right hand'], ['next', 'Choose'], ['system', 'Next power'], ['jump', 'Jump, climb'], ['dash', 'Dash'],
-  ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['gun', 'Gun'], ['load', 'Reload'], ['lab', 'Powers and tools'], ['teach', 'Teach me this'], ['clip', 'Clip the last 5 seconds'], ['skip', 'Next song'], ['note', 'Leave a note'], ['reset', 'Start over'],
+  ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['gun', 'Gun'], ['load', 'Reload'], ['lab', 'Powers and tools'], ['teach', 'Teach me this'], ['clip', 'Clip the last 5 seconds'], ['skip', 'Next song'], ['note', 'Leave a note'], ['freeze', 'Stop time'], ['minds', 'Show minds'],
 ];
 
 /** What the lines in the world mean. */
@@ -39,6 +39,8 @@ export class Pages {
   tools: () => Row[] = () => [];
   /** The song that plays, below how loud it is. */
   song: Row | null = null;
+  /** Starts over, first below the button to go on. No key does it, so nobody does it by accident. */
+  again: Row | null = null;
   film: Film | null = null;
   device: Device = 'keys';
   open: Page | null = null;
@@ -83,7 +85,7 @@ export class Pages {
     if (this.open === 'title') {
       this.root.replaceChildren(h('section.strip.title', null, h('h1', null, 'Telepath'), go, message ? h('p.small', null, message) : null, h('div.rows', null, ...this.first.map((row) => this.row(row)))));
     } else {
-      const from = this.open === 'lab' ? this.tools() : (Object.keys(SETTINGS) as SettingName[]).flatMap((name) => (name === 'music' && this.song ? [this.setting(name), this.song] : [this.setting(name)]));
+      const from = this.open === 'lab' ? this.tools() : [...(this.again ? [this.again] : []), ...(Object.keys(SETTINGS) as SettingName[]).flatMap((name) => (name === 'music' && this.song ? [this.setting(name), this.song] : [this.setting(name)]))];
       const list = h('div.rows', null, ...from.map((row) => this.row(row)));
       const keys = h('div.keys', null, ...CONTROLS.filter(([action]) => this.device === 'keys' || ACTIONS[action][1] !== null).flatMap(([action, words]) => [prompt(action, this.device), h('span', null, words)]));
       const note = message ? h('p.small', null, message) : null;

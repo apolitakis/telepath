@@ -205,7 +205,7 @@ export class View {
       stage.standing.push(stage.city.group);
       this.scene.add(stage.city.group);
     }
-    stage.props.fill(stage.area.props, stage.dressing.things, stage.area.sheet.deep);
+    stage.props.fill(stage.area.props, stage.dressing.things, stage.area.sheet.deep, stage.area.rooms);
   }
 
   /** One map goes, another comes. */
@@ -314,7 +314,7 @@ export class View {
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 });
-    this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'));
+    this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'), !this.works.busy('left') && !this.works.pose(world, 'left'));
     this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];
     this.sparks.update(seconds, this.hands.left.palm(new Vector3()), this.hands.right.palm(new Vector3()));
     this.stands.update(world, this.camera, passed, seconds);

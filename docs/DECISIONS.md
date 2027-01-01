@@ -2,6 +2,10 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The arcade has four games that exist nowhere else,** 2027-01-01. Plain boxes with one glowing sheet stood there. Now you thread a line through strangers' thoughts, play a detective mole, drive the last bus or win by forgetting. Three claw machines are full of plush moles, and the prizes include other people's memories. Undo `GAMES` and `CRANES` in `src/content/district.ts`
+- **Small things inside a room vanish sooner when you look from far outside,** 2027-01-01. From 25 meters on, a window shows little of them, and the crossing was over its limit of triangles. Undo with the line about `room` in `src/render/things.ts`
+- **The noodle room looks lived in,** 2027-01-01. Lamps hang over the tables, the dishes hang as tablets, regulars keep their bottles and the photos show this street. The shop in the crossing gets the same things. Undo `dining` in `src/render/dress/night-bar.ts` and the props in `src/content/night.ts`
+- **R reloads, and Start over has no key,** 2027-01-01. Alex saw both on R. Reload is what hands expect there, and starting over in the middle of a fight by accident costs the most. It's the first line on the pause page now, so Esc, down, Enter, also on a controller. `tests/controls.test.ts` fails when two things share a button. Undo in `ACTIONS`, `src/ui/prompts.ts`
 - **Leads keep within a fifth, and four tracks have none in a fight,** 2027-01-01. Alex liked the tracks less with full melodies, and they play behind action. Cut strings, a dirty wire, metal, a ride and a low horn fill Fight and Losing instead. The music takes a quarter more processor time there. Undo with the songs in `src/audio/songs` before this change
 - **The listening page can play any instruments alone,** 2027-01-01. Alex heard a lead that only played one note, and was right. Picking one that rests here skips to the next part that has it. Undo `solo` in `src/listen/main.ts`
 - **Water ripples and blurs what lies in it,** 2027-01-01. Alex found the reflections jagged, too sharp and without any waves. Near things stay crisp, high ones blur, gusts cross the puddles, and every step leaves a ring. Water drips from cables here and there, but it doesn't rain. Undo `mirrored` in `src/render/night-paint.ts`, or calm it with `much` in `src/render/ripples.ts`
@@ -136,7 +140,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Listen steadies it.** Only a trained mind within 18 m helps, a helmet doesn't stop it, a Listener who shuts you up does
 - **Four plates on a guard, each with its own count.** Under a broken one is yellow fiber, so you can see where to aim from across the plaza. A pistol needs about 8 hits in the chest for a guard and 3 for a bystander
 - **The gun and Spike share a button.** With the gun in your hand it fires, put away it's Spike. No sixth thing to hold in mind
-- **Keys:** `Z` or right on the cross takes the gun out, puts it away, and takes one from a fallen guard. `R` or X loads it. So `R` only starts over while your hand is empty, and Minds on a controller moved to the page of tools
+- **Keys:** `Z` or right on the cross takes the gun out, puts it away, and takes one from a fallen guard. `R` or X loads it. `R` does nothing else, and Minds on a controller moved to the page of tools
 - **No guns during lessons**
+- **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 

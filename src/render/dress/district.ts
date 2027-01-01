@@ -356,20 +356,16 @@ function registry(s: Shape): void {
 
 function noodles(s: Shape): void {
   const r = s.rng;
-  // A cloth over the opening in strips, lanterns, and a hood over the stove.
+  // A cloth over the opening in strips, and a hood over the stove.
   for (let k = 0; k < 8; k++) doorCloth(s, (x, y, z) => [AW + 0.02 + z, 3 - y, -20.5 + k * 0.8 + x], 0.752, 0.6, k);
-  for (const z of [-21.1, -13.5, -23.6]) s.put([AW - 0.45, 2.75, z], SAME, 1, () => {
-    s.lathe([[0.09, -0.34], [0.2, -0.26], [0.25, 0], [0.2, 0.26], [0.09, 0.34]], light(0xff8a4a), { round: 18, fine: 3 });
-    for (const y of [-0.36, 0.34]) s.lathe([[0.1, y], [0.1, y + 0.04]], DARK, { round: 14 });
-    s.tube([[0, 0.36, 0], [0, 0.6, 0], [0.5, 0.64, 0]], 0.012, CABLE, 4);
-  });
+  // The hooks of the lanterns.
+  for (const z of [-23.6, -21.1, -13.5]) s.tube([[AW - 0.45, 3.32, z], [AW - 0.45, 3.35, z], [AW + 0.05, 3.39, z]], 0.012, CABLE, 5);
   s.put([22.46, 3.02, -17.4], [0, -90, 0], 1, () => {
     s.box(-2.6, -0.34, -0.1, 2.6, 0.34, 0.04, DARK, 0.02);
-    s.grid(1, 1, (u, v) => [lerp(-2.55, 2.55, u), lerp(-0.3, 0.3, v), 0.05], ART.at('board', { mat: 'lightbox', color: 0xfff1d6 }), () => [0, 0, -9]);
+    s.grid(1, 1, (u, v) => [lerp(-2.55, 2.55, u), lerp(-0.3, 0.3, v), 0.05], ART.at('board', { mat: 'lightbox', color: 0xa08c6c }), () => [0, 0, -9]);
   });
   s.box(23.7, 2.2, -20.2, 25.2, 2.5, -14.8, { mat: 'steel', color: 0x8a8c8b }, 0.02);
   s.box(24.1, 2.5, -18, 24.8, 3.6, -17, { mat: 'steel', color: 0x8a8c8b }, 0.02);
-  for (const z of [-19.4, -18.2, -17, -15.8]) s.put([24.45, 0.92, z], SAME, 1, () => s.lathe([[0, 0.02], [0.2, 0.02], [0.23, 0.06], [0.24, 0.3], [0.25, 0.31], [0.22, 0.31], [0.21, 0.08], [0, 0.07]], ZINC, { round: 18 }));
   // Bottles on the counter, bowls in front of the stools.
   for (let z = -20.3; z < -14.2; z += 0.21) if (r.next() < 0.6) s.put([20.2, 1.02, z], SAME, 1, () => {
     const h = r.range(0.16, 0.3);
@@ -381,8 +377,8 @@ function noodles(s: Shape): void {
   for (const [y, c] of [[8.5, 0xff3f8e], [8.38, 0x2fb8ff]] as const) {
     s.tube([[12.9, y, -25.6], [28.6, y, -25.6], [28.6, y, -10.9], [12.9, y, -10.9], [12.9, y, -25.6]], 0.016, light(c), 6);
   }
-  for (const x of [15.6, 20.4]) s.put([x, 7.2, -25.66], SAME, 1, () => {
-    for (let k = 0; k < 4; k++) s.put([(k - 1.5) * 1.02, 0, 0], SAME, 1, () => little(s, (k * 3 + Math.round(x)) % 8, 0.9, 1.2));
+  for (const x of [15.6, 20.4]) s.put([x, 7.74, -25.66], SAME, 1, () => {
+    for (let k = 0; k < 4; k++) s.put([(k - 1.5) * 1.02, 0, 0], SAME, 1, () => little(s, (k * 3 + Math.round(x)) % 8, 0.9, 1.1, 0x8a8480));
   });
   s.put([24.47, WALK, -20], [0, -90, 0], 1, () => posters(s, [0, 1.7, 0], 0, 3, 1));
 }
@@ -728,7 +724,8 @@ const PIECE: Record<PieceKind, Piece> = {
     s.box(-w / 2, h - 0.06, -d / 2, w / 2, h, d / 2, STONE, 0.012);
     for (const k of [-1, 1]) for (let x = -w / 2 + 0.1; x < w / 2 - 0.05; x += 0.1) s.box(x - 0.022, 0.08, Math.min(k * (d / 2 - 0.06), k * (d / 2 - 0.02)), x + 0.022, h - 0.1, Math.max(k * (d / 2 - 0.06), k * (d / 2 - 0.02)), WOOD, 0.006);
     for (const k of [-1, 1]) s.box(-w / 2 + 0.03, h - 0.075, k * (d / 2 - 0.035) - 0.01, w / 2 - 0.03, h - 0.062, k * (d / 2 - 0.035) + 0.01, light(COMPANY), 0.003);
-    for (let x = -w / 2 + 0.7; x < w / 2 - 0.4; x += 1.5) s.put([x, h, 0.05], [0, 180, 0], 1, () => monitor(s, Math.round(x * 3 + 20)));
+    // The lower one is the arcade's. Its screens stand close, so that the prizes fit beside them.
+    for (let k = 0; -w / 2 + 0.7 + k * 1.5 < w / 2 - 0.4; k++) s.put([-w / 2 + (h < 1.08 ? 0.45 + k * 0.95 : 0.7 + k * 1.5), h, 0.05], [0, 180, 0], 1, () => monitor(s, Math.round((-w / 2 + 0.7 + k * 1.5) * 3 + 20)));
   }),
   gate: (s, x0, y0, z0, x1, _, z1) => {
     const alongX = x1 - x0 > z1 - z0;
@@ -773,21 +770,6 @@ const PIECE: Record<PieceKind, Piece> = {
   stool: (s, x0, y0, z0, x1, _, z1) => s.put([mid(x0, x1), y0 + 0.02, mid(z0, z1)], SAME, [0.95, 0.9, 0.95], () => {
     s.lathe([[0.2, 0.62], [0.215, 0.64], [0.21, 0.69], [0.15, 0.705], [0, 0.705]], { mat: 'lacquer', color: 0x7d1812 }, { round: 18 });
     s.lathe([[0.2, 0], [0.19, 0.03], [0.04, 0.05], [0.035, 0.62]], STEEL, { round: 14 });
-  }),
-  // A game: a cabinet with a slanted screen, a board of buttons, a name that glows.
-  game: (s, x0, y0, z0, x1, _, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], SAME, 1, () => {
-    const k = PIECES.filter((p) => p.kind === 'game').findIndex((p) => p.box.x0 === x0 && p.box.z0 === z0);
-    const hue = [0xff3f8e, 0x35d0ff, 0xffb21a, 0x6dff7a, 0xff5a2a, 0x9a6bff][k % 6];
-    const side: Paint = { mat: 'paint', color: [0x1c1d22, 0x2a1418, 0x14222a][k % 3] };
-    for (const x of [-0.42, 0.38]) s.put([x + 0.02, 0, 0], [0, 90, 0], 1, () => s.plate([[0.38, 0], [-0.38, 0], [-0.38, 1.74], [0.16, 1.74], [0.2, 1.5], [0.02, 1.38], [0.1, 0.94], [0.38, 0.86]].map(([a, b]) => [-a, b] as const), 0.04, side));
-    s.box(-0.4, 0.02, -0.36, 0.4, 1.72, -0.06, BLACK, 0.01);
-    s.box(-0.4, 0.02, -0.06, 0.4, 0.84, 0.28, BLACK, 0.01);
-    s.grid(1, 1, (u, v) => [lerp(-0.35, 0.35, u), lerp(0.98, 1.38, v), lerp(0.04, -0.045, v)], ART.at(`desk${k % 4}` as 'desk0', { mat: 'lightbox', color: hue }), () => [0, 1, -9]);
-    s.grid(1, 1, (u, v) => [lerp(-0.38, 0.38, u), lerp(0.86, 0.92, v), lerp(0.36, 0.06, v)], { mat: 'paint', color: 0x26282c }, () => [0, -9, 0]);
-    for (const x of [-0.22, 0.1]) s.ball([x, 0.96, 0.22], 0.024, { mat: 'lacquer', color: 0xa3201a }, 8);
-    for (let b = 0; b < 4; b++) s.ball([-0.08 + b * 0.055 + (b > 1 ? 0.2 : 0), 0.895, 0.24], 0.014, light(hue), 6);
-    s.box(-0.38, 1.52, 0.02, 0.38, 1.7, 0.14, light(hue), 0.01);
-    for (const x of [-0.43, 0.43]) s.tube([[x, 0.02, 0.36], [x, 0.86, 0.36], [x, 0.95, 0.08], [x, 1.37, 0]], 0.008, light(hue), 5);
   }),
   empties: along((s, w, _, d) => {
     const r = s.rng;

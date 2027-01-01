@@ -3,7 +3,7 @@
  * The baker, the shapes and the shaders all read this, so what is seen is what lights the walls.
  */
 import type { Skin } from './shape.ts';
-import { BOLLARDS, SCOOTERS, STANDS, TAXI } from './block.ts';
+import { BOLLARDS, SCOOTERS, STANDS, TABLES, TAXI } from './block.ts';
 
 /** Photographed surfaces: the file, how many meters one picture covers, and its average in linear light (tools/surfaces.py prints it). */
 export const SURFACES = [
@@ -106,6 +106,10 @@ export interface Shine {
 /** Bulbs on the strings over the roof. */
 export const BULBS: readonly (readonly [number, number, number])[] = [70.5, 76, 81.5].flatMap((z) => [0.2, 5.4, 10.6, 15.8].map((x): readonly [number, number, number] => [x, 16.72 - 0.25 * Math.sin(((x + 3) / 24) * Math.PI), z])).concat([[-10.4, 16.7, 84.2], [-5.6, 16.7, 79.9], [-10.4, 16.7, 68], [-5.6, 16.7, 69.4]]);
 
+/** Lamps over the tables of the noodle bar, x and z, and red lanterns along its awning, z. */
+const DINERS = TABLES.map(([x0, z0, x1, z1]) => [(x0 + x1) / 2, (z0 + z1) / 2] as const);
+const LANTERNS = [-4.4, -1.7, 1, 3.7, 6.4] as const;
+
 /** Every sign has its own hue, and most of the city has none. */
 export const SHINES: readonly Shine[] = [
   // Noodle bar: over the opening, and a blade at its corner.
@@ -142,6 +146,12 @@ export const SHINES: readonly Shine[] = [
   ...([[-10.4, 4.6, -8.1, 0.9], [12.6, 3.4, -7.4, 0.9], [18.1, 5, 12.4, 1], [-15.2, 4.6, 16, 1], [24, 5.4, 9, 1], [-21, 4.9, -8.8, 0.6], [14.5, 5, -14.6, 0.8], [-8.6, 4.4, -22, 0.5]] as const).map(([x, y, z, k]): Shine => ({ at: [x, y, z], size: [0.7, 0.35], way: 'down', color: 0xffe3c0, power: 62 * k, kind: 'lamp' })),
   // Under the hood of the noodle kitchen.
   ...[-1.6, 0.4, 2.4].map((z): Shine => ({ at: [-25.6, 2.24, z], size: [0.18, 0.8], way: 'down', color: 0xffe6c4, power: 26, kind: 'lamp' })),
+  // Where people eat: a lamp over each table, lanterns along the awning, the fridge, the ticket machine and the television.
+  ...DINERS.map(([x, z]): Shine => ({ at: [x, 2.62, z], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 46, kind: 'lamp', own: true })),
+  ...LANTERNS.map((z): Shine => ({ at: [-12.32, 2.64, z], size: [0.28, 0.46], way: 90, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
+  { at: [-18.35, 0.95, 9.08], size: [0.5, 1.25], way: 180, color: 0xd6ecff, power: 2.6, kind: 'box', own: true },
+  { at: [-14.71, 1.24, -4.9], size: [0.55, 0.68], way: -90, color: 0xfff0d0, power: 2.4, kind: 'box', own: true },
+  { at: [-20.8, 2.72, -7.2], size: [0.28, 0.22], way: 12, color: 0x9ac4ff, power: 7, kind: 'box', own: true },
   // Two street lamps by the water.
   ...[-7.8, 10.9].map((x): Shine => ({ at: [x, 6.85, 20.3], size: [0.32, 0.8], way: 'down', color: 0xffd9a6, power: 150, kind: 'lamp' })),
   // The roof across the canal: what the tall house beside it sells, the sign over the city, and the lift.
@@ -170,6 +180,14 @@ export const PROPS: readonly Prop[] = [
   { file: 'prep', at: [-26.6, 0, 3.5], turn: 90 }, { file: 'range', at: [-26.6, 0, 0.5], turn: 90 }, { file: 'sink', at: [-26.6, 0, -2.5], turn: 90 },
   { file: 'larder', at: [-27.7, 0, -0.25], turn: 90 }, { file: 'larder', at: [-27.7, 0, -2.75], turn: 90 }, { file: 'larder', at: [-24.25, 0, 7.02], turn: 0 },
   ...[-1.75, 1.25, 2.75].map((z, i): Prop => ({ file: 'condiments', at: [-21.46, 1.02, z], turn: 88 + i * 3 })),
+  // Where people eat. What's on the menu, whose bottle is whose, who has been here, and something to read.
+  { file: 'menutags', at: [-21.875, 1.5, 6.1], turn: 90 }, { file: 'keepshelf', at: [-21.877, 1.3, -4.6], turn: 90 }, { file: 'wallpics', at: [-17.5, 2.02, -7.695], turn: 0 },
+  { file: 'mealticket', at: [-14.315, 0, -4.9], turn: -90 }, { file: 'beerfridge', at: [-18.35, 0, 9.68], turn: 180 }, { file: 'mangashelf', at: [-17.3, 0, 9.675], turn: 180 }, { file: 'extinguisher', at: [-16.55, 0, 9.69], turn: 180 },
+  { file: 'wallfan', at: [-14.3, 2.62, 7.45], turn: -90 }, { file: 'tv', at: [-20.8, 2.55, -7.4], turn: 12 },
+  ...DINERS.map(([x, z], i): Prop => ({ file: 'pendant', at: [x, 4.1, z], turn: i * 70 })),
+  ...LANTERNS.map((z, i): Prop => ({ file: 'lantern', at: [-12.32, 3.04, z], turn: 90 + [4, -7, 2, 9, -3][i] })),
+  // A curtain in every doorway.
+  { file: 'noren', at: [-21.87, 2.2, -6.6], turn: 90 }, { file: 'noren', at: [-21.87, 2.2, 8.6], turn: 90 }, { file: 'noren', at: [-19.4, 2.2, 9.63], turn: 180 },
   // Behind the kitchens, and where scooters get a full battery.
   { file: 'dumpster', at: [-13.8, 0, -23.8], turn: 90 }, { file: 'dumpster', at: [17.95, 0, -12.2], turn: -90 }, { file: 'battery', at: [-13.8, 0, -21.8], turn: 90 },
   // What nobody has come to fetch.

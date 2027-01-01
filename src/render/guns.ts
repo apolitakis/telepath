@@ -4,7 +4,8 @@ import { PLAIN_THOUGHT } from '../content/feelings.ts';
 import type { Bullet } from '../sim/guns.ts';
 import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
-import { Hand, POSES, type Hands, type Pose } from './hands.ts';
+import { GRIPS, type Hold } from './grips.ts';
+import { POSES, type Hands, type Pose } from './hands.ts';
 import { Ribbons } from './light-lines.ts';
 import { caseShape, hard, Holes, Litter, Puffs, splinterShape } from './litter.ts';
 import type { Crowd } from './people.ts';
@@ -16,7 +17,7 @@ import { thing } from './things.ts';
 
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 const [a, b, c, d] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
-const [m, q] = [new Matrix4(), new Quaternion()];
+const [m, n, q] = [new Matrix4(), new Matrix4(), new Quaternion()];
 const HOT = new Color(1, 0.62, 0.26);
 const BRASS = new Color(1, 0.72, 0.36);
 const plain = new Color(PLAIN_THOUGHT);
@@ -31,8 +32,8 @@ const GRIT: Manner = { life: [0.2, 0.55], size: 0.004, speed: 2.6, drag: 2, fall
 /** Ends of the two guns, in their own space. */
 const MUZZLE = { pistol: [0, 0.052, -0.14], taken: [0, 0.05, -0.29] } as const;
 const PORT = { pistol: [0.014, 0.057, -0.022], taken: [0.022, 0.05, -0.05] } as const;
-/** Where each lies while the hand is in its pose, in front of the eyes. */
-const LIES = { pistol: [0.115, -0.098, -0.434], taken: [0.157, -0.173, -0.495] } as const;
+/** Where the left elbow is, seen from a hand on a gun. */
+const ELBOW = [-0.42, -0.5, 0.76] as const;
 const BACK = 0.038;
 /** Meters over which a bullet, which starts at your eyes, seems to come out of the barrel. */
 const MERGE = 9;
@@ -59,8 +60,6 @@ export class Guns {
   /** Magazines and a gun, once their files are here. */
   private dropped: Litter | null = null;
   private thrown: Litter | null = null;
-  /** From the palm to each gun. */
-  private readonly grips: Record<'pistol' | 'taken', Matrix4>;
   private readonly trails: Trail[] = [];
   /** 0 shut, 1 all the way back. */
   private open = 0;
@@ -106,14 +105,6 @@ export class Guns {
       this.group.add(mesh);
       return { mesh, material, age: 9, size: 1 };
     });
-    const grip = (kind: 'pistol' | 'taken', pose: Pose): Matrix4 => {
-      const hand = new Hand(1, true);
-      hand.snap(pose);
-      hand.update(0, [0, 0, 0], [0, 0, 0]);
-      hand.root.updateMatrixWorld(true);
-      return hand.held.clone().invert().multiply(new Matrix4().setPosition(...(LIES[kind] as [number, number, number])));
-    };
-    this.grips = { pistol: grip('pistol', POSES.pistol), taken: grip('taken', POSES.grip) };
     this.group.add(this.lines.mesh, this.puffs.mesh, this.holes.mesh, this.brass.mesh, this.chips.mesh, ...this.splinters.map((x) => x.mesh));
   }
 
@@ -151,11 +142,8 @@ export class Guns {
     if (!arm.kinds || w.powers.ride || w.powers.echo || w.player.climb) return null;
     const t = arm.load > 0 ? 1 - arm.load / arm.loads : -1;
     if (side === 'left') {
-      if (t < 0.1 || t > 0.86) return null;
-      // It follows the magazine, which knows where the way in is.
-      a.setFromMatrixPosition(m.multiplyMatrices(this.held.matrix, this.mag.matrix));
-      const p = POSES.feed;
-      return { pose: { ...p, at: [-(a.x - 0.045), a.y - 0.125, a.z + 0.085] }, stiff: 900, damp: 0.9 };
+      // Down for the new one. Once it has it, `help` takes over.
+      return t < 0 || t > 0.86 ? null : { pose: POSES.feed, stiff: 260, damp: 0.9 };
     }
     if (arm.up === 0 && !arm.out) return null;
     const base: Pose = arm.kind === 'taken' ? POSES.grip : t > 0.04 && t < 0.9 ? POSES.reload : POSES.pistol;
@@ -180,7 +168,7 @@ export class Guns {
       if (e.what === 'fire') {
         const loud = arm.kind === 'pistol' ? 1 : 0.78;
         hands.right.push(chance(-0.25, 0.25), 1 * loud, 3.4 * loud, 9 * loud * (1 - arm.steady * 0.5), chance(-0.9, 0.7), chance(-1.6, 1.2));
-        hands.right.flick(-1.2);
+        hands.right.squeeze = 1;
         this.cycle = 0;
         this.heat = Math.min(1, this.heat + 0.16);
         const tip = this.place(hands, arm.kind === 'pistol' ? pistol : taken, new Vector3());
@@ -286,7 +274,7 @@ export class Guns {
     return hands.right.seen(out);
   }
 
-  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, settings: Settings, casting: boolean): void {
+  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, settings: Settings, casting: boolean, free: boolean): void {
     const { arm } = w;
     this.seconds += dt;
     const own = arm.kinds !== null && !w.powers.ride && !w.powers.echo;
@@ -297,7 +285,7 @@ export class Guns {
     this.held.visible = wanted || (own && this.fall < 1);
     if (wanted) {
       // The palm carries it.
-      this.held.matrix.copy(hands.root.matrixWorld).invert().multiply(hands.right.held).multiply(this.grips[arm.kind]);
+      this.held.matrix.copy(hands.root.matrixWorld).invert().multiply(hands.right.held).multiply(GRIPS[arm.kind].thing);
     } else if (this.held.visible) {
       // Let go of, because that hand has something better to do.
       this.held.matrix.premultiply(m.makeTranslation(dt * 0.35, -dt * (0.4 + this.fall * 4.5), dt * 0.3)).multiply(m.makeRotationX(dt * 5));
@@ -306,6 +294,7 @@ export class Guns {
     this.taken.visible = arm.kind === 'taken';
     this.parts(w, hands, dt);
     this.held.matrixWorldNeedsUpdate = true;
+    this.grasp(w, hands, dt, wanted, free);
 
     this.lines.begin(camera);
     this.trace(w, dt, part);
@@ -334,6 +323,31 @@ export class Guns {
     }
     this.puffs.update(dt);
     for (const x of [this.brass, this.chips, ...this.splinters, this.dropped, this.thrown]) x?.update(w.space, dt);
+  }
+
+  /** Both hands on it. The left one helps while it is free, and lets go to cast, to carry and to load. */
+  private grasp(w: World, hands: Hands, dt: number, wanted: boolean, free: boolean): void {
+    const { arm } = w;
+    const { left, right } = hands;
+    const theirs = w.powers.ride !== null && hands.gun.visible;
+    const kind = theirs ? 'taken' : arm.kind;
+    right.grasp(theirs || wanted ? kind : null);
+    const t = arm.load > 0 ? 1 - arm.load / arm.loads : -1;
+    let on: string | null = null;
+    let hold: Hold = `${kind}Help`;
+    m.copy(theirs ? hands.gun.matrix : this.held.matrix);
+    if (free && !w.player.climb && (theirs || wanted)) {
+      if (t < 0 || t > 0.86) on = theirs || arm.up > 0.8 ? kind : null;
+      else if (t > 0.16 && t < 0.78) {
+        on = hold = 'magazine';
+        // The fingers slide down as it goes in, until only the palm pushes.
+        const out = -this.mag.position.y / 0.978;
+        m.multiply(this.mag.matrix).multiply(n.makeTranslation(0, -Math.max(0, 0.085 - out), 0));
+      }
+    }
+    if (on) left.grasp(hold);
+    else left.grasp(null);
+    left.lay(on, hold, m, ELBOW, dt);
   }
 
   /** The slide, the magazine and the lamps. */

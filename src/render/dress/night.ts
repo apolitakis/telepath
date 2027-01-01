@@ -7,6 +7,7 @@ import { SHINES, type Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { each, FRONTS, onFront, stalls, type Front } from './common.ts';
 import { tubesOf } from './letters.ts';
+import { dining } from './night-bar.ts';
 import { rooms } from './night-rooms.ts';
 import { rooftop } from './night-roof.ts';
 import { bed } from './green.ts';
@@ -26,6 +27,7 @@ export function night(s: Shape): void {
   for (const f of FRONTS) front(s, f);
   market(s);
   bar(s);
+  dining(s);
   office(s);
   workshop(s);
   column(s);
@@ -46,7 +48,7 @@ export function night(s: Shape): void {
 /** Moves to a sign: x along it, y up, z out of its face. Lamps that look down keep x and z. */
 export function shine(s: Shape, h: Shine): void {
   const [w, t] = h.size;
-  if (h.seed !== undefined) return;
+  if (h.seed !== undefined || h.own) return;
   s.put(h.at, [0, h.way === 'down' ? 0 : h.way, 0], 1, () => {
     if (h.kind === 'lamp') {
       if (h.at[1] === 2.35) {
@@ -178,7 +180,7 @@ export function flat(s: Shape, w: number, h: number, rough: number): void {
     for (const y of [-h / 2 - 0.05, 0, h / 2 + 0.05]) s.tube([[-w / 2 - 0.05, y, 0], [-w / 2 - 0.05, y, d], [w / 2 + 0.05, y, d], [w / 2 + 0.05, y, 0]], 0.012, RUST, 4);
     if (r.next() < 0.6) s.box(-w * 0.35, -h / 2 - 0.03, 0.12, -w * 0.05, -h / 2 + 0.24, 0.36, { mat: 'rubber', color: [0x7c3b2a, 0x35506b, 0x6a6a66][r.int(3)] }, 0.03);
   } else if (what < 0.48) {
-    s.grid(24, 8, (u, v) => [lerp(-w / 2 - 0.1, w / 2 + 0.1, u), h / 2 + 0.16 - Math.min(1, v * 1.15) * 0.2 - Math.max(0, v - 0.87) * (0.9 + 0.25 * Math.sin(u * 40)) - 0.018 * Math.abs(Math.sin(u * Math.PI * 3)) * Math.sin(v * Math.PI), 0.05 + Math.min(1, v * 1.15) * 0.75], { mat: 'cloth', color: [0x4d5250, 0x6d2a22, 0x2d4252, 0x5c5647][r.int(4)], sway: (_, v) => v * 0.02 });
+    s.grid(12, 7, (u, v) => [lerp(-w / 2 - 0.1, w / 2 + 0.1, u), h / 2 + 0.16 - Math.min(1, v * 1.15) * 0.2 - Math.max(0, v - 0.87) * (0.9 + 0.25 * Math.sin(u * 40)) - 0.018 * Math.abs(Math.sin(u * Math.PI * 3)) * Math.sin(v * Math.PI), 0.05 + Math.min(1, v * 1.15) * 0.75], { mat: 'cloth', color: [0x4d5250, 0x6d2a22, 0x2d4252, 0x5c5647][r.int(4)], sway: (_, v) => v * 0.02 });
   }
   if (r.next() < 0.55) s.put([w / 2 + 0.62, -h * 0.1 - r.range(0, 0.4), 0], [0, 0, 0], 1, () => cooler(s, r.next()));
 }
@@ -199,7 +201,7 @@ function balcony(s: Shape, w: number): void {
   if (r.next() < 0.5) {
     // Washing on a pole.
     s.tube([[-w / 2, 0.95, d - 0.15], [w / 2, 0.95, d - 0.15]], 0.015, STEEL, 5);
-    washing(s, { from: [-w / 2, 0.965, d - 0.15], to: [w / 2, 0.965, d - 0.15], seed: `balcony ${s.mat.length}`, room: 1.15 });
+    washing(s, { from: [-w / 2, 0.965, d - 0.15], to: [w / 2, 0.965, d - 0.15], seed: `balcony ${s.mat.length}`, room: 1.15, fine: 0.55 });
   }
   if (r.next() < 0.4) s.put([-w / 2 + 0.55, -0.88, 0.1], [0, 0, 0], 1, () => cooler(s, r.next()));
 }
@@ -252,9 +254,9 @@ export function front(s: Shape, f: Front): void {
 }
 
 /** A small light box on an arm, its face to the left and the right. */
-export function little(s: Shape, which: number, w: number, h: number): void {
+export function little(s: Shape, which: number, w: number, h: number, color = 0xffffff): void {
   s.box(-w / 2, -h / 2, -0.09, w / 2, h / 2, 0.09, DARK, 0.02);
-  for (const turn of [0, 180]) s.put([0, 0, 0], [0, turn, 0], 1, () => s.grid(1, 1, (u, v) => [lerp(-w / 2 + 0.03, w / 2 - 0.03, u), lerp(-h / 2 + 0.03, h / 2 - 0.03, v), 0.095], ART.at(`box${which}` as 'box0', { mat: 'lightbox', color: 0xffffff }), () => [0, 0, -9]));
+  for (const turn of [0, 180]) s.put([0, 0, 0], [0, turn, 0], 1, () => s.grid(1, 1, (u, v) => [lerp(-w / 2 + 0.03, w / 2 - 0.03, u), lerp(-h / 2 + 0.03, h / 2 - 0.03, v), 0.095], ART.at(`box${which}` as 'box0', { mat: 'lightbox', color }), () => [0, 0, -9]));
   for (const y of [-h * 0.3, h * 0.3]) s.box(w / 2, y - 0.02, -0.02, w / 2 + 0.35, y + 0.02, 0.02, STEEL, 0.005);
 }
 
@@ -361,7 +363,7 @@ function goods(s: Shape, i: number, w: number, d: number): void {
 function bar(s: Shape): void {
   s.put([-21.8, 3.2, 0.5], [0, 90, 0], 1, () => {
     s.box(-3.5, -0.42, -0.1, 3.5, 0.42, 0.04, DARK, 0.02);
-    s.grid(1, 1, (u, v) => [lerp(-3.44, 3.44, u), lerp(-0.38, 0.38, v), 0.05], ART.at('board', { mat: 'lightbox', color: 0xfff1d6 }), () => [0, 0, -9]);
+    s.grid(1, 1, (u, v) => [lerp(-3.44, 3.44, u), lerp(-0.38, 0.38, v), 0.05], ART.at('board', { mat: 'lightbox', color: 0xa08c6c }), () => [0, 0, -9]);
   });
   // The hood over the kitchen, and its duct through the roof.
   s.grid(8, 2, (u, v) => {
@@ -389,13 +391,9 @@ function bar(s: Shape): void {
     const h = r.range(0.16, 0.3);
     s.lathe([[0, 0], [0.034, 0.003], [0.034, h * 0.6], [0.013, h * 0.8], [0.013, h], [0, h]], { mat: 'lacquer', color: [0x6b2510, 0x20301f, 0xb8b5a6, 0x3c1508][r.int(4)] }, { round: 9 });
   });
-  // A cloth over the opening, in five strips, and lanterns of plain paper.
+  // A cloth over the opening, in five strips, and a wire along the awning that lanterns hang from.
   for (let k = 0; k < 6; k++) doorCloth(s, (x, y, z) => [-13.82 + z, 3 - y, -3.9 + k * 0.75 + x], 0.705, 0.62, k);
-  for (const z of [-5.4, 6.7]) s.put([-13.4, 2.55, z], [0, 0, 0], 1, () => {
-    s.lathe([[0.09, -0.34], [0.2, -0.26], [0.25, 0], [0.2, 0.26], [0.09, 0.34]], { mat: 'neon', color: 0xff8a4a }, { round: 18, ribs: 0, fine: 3 });
-    for (const y of [-0.36, 0.34]) s.lathe([[0.1, y], [0.1, y + 0.04]], DARK, { round: 14 });
-    s.tube([[0, 0.36, 0], [0, 0.8, 0], [-0.55, 0.85, 0]], 0.012, CABLE, 4);
-  });
+  s.tube([[-12.32, 3.05, -4.95], [-12.32, 3.05, 6.95]], 0.006, CABLE, 5);
   // Outside: coolers in a row over the south door, a gas bottle cage, posters.
   for (const x of [-26.5, -25.2, -17]) s.put([x, 3.2, 10], [0, 0, 0], 1, () => cooler(s, r.next()));
   posters(s, [-13.95, 1.75, 8.1], 90, 3, 5);

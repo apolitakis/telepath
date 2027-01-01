@@ -15,9 +15,10 @@ export const ACTIONS = {
   spike: ['Mouse0', 'rt'], left: ['Mouse2', 'lt'], right: ['KeyE', 'rb'], listen: ['KeyQ', 'lb'],
   jump: ['Space', 'south'], dash: ['ShiftLeft', 'east'], sprint: ['ShiftLeft', 'l3'], crouch: ['KeyC', 'r3'], use: ['KeyF', 'west'],
   next: ['Wheel', 'north'],
+  gun: ['KeyZ', 'right'], load: ['KeyR', 'west'],
   system: ['KeyG', 'up'], lab: ['Tab', 'view'], teach: ['KeyL', 'left'],
   // What a controller has no button for is on one of the pages.
-  reset: ['KeyR', null], freeze: ['KeyT', null], minds: ['KeyV', 'right'], note: ['KeyN', null], clip: ['KeyP', 'down'], skip: ['KeyM', null], pause: ['Escape', 'menu'],
+  reset: ['KeyR', null], freeze: ['KeyT', null], minds: ['KeyV', null], note: ['KeyN', null], clip: ['KeyP', 'down'], skip: ['KeyM', null], pause: ['Escape', 'menu'],
 } as const satisfies Record<string, readonly [string, PadButton | null]>;
 export type Action = keyof typeof ACTIONS;
 

@@ -21,6 +21,8 @@ export const BUTTON = {
   listen: 256,
   /** What Borrow takes: the next, the last, or one of the four by number. */
   next: 512, prev: 1024, one: 2048, two: 4096, three: 8192, four: 16384,
+  /** Draws the gun and puts it away, and loads it. */
+  gun: 32768, load: 65536,
 } as const;
 
 export const STILL: InputFrame = { moveX: 0, moveY: 0, yaw: 0, pitch: 0, buttons: 0 };

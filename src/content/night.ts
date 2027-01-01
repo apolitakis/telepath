@@ -107,7 +107,7 @@ export const SHINES: readonly Shine[] = [
   { at: [-13.72, 6.1, -1.6], size: [6.6, 1.5], way: 90, color: 0xff3b24, power: 5, kind: 'tubes', says: 'NOODLE' },
   { at: [-13.1, 6.6, 8.6], size: [1.1, 4], way: 0, color: 0xfff0d2, power: 2.6, both: true, kind: 'box', says: 'OPEN|ALL|NIGHT' },
   // The office: a company that buys memories.
-  { at: [2.6, 14.6, -8.7], size: [13, 7], way: 0, color: 0xa983ff, power: 3.2, kind: 'screen' },
+  { at: [2.6, 14.6, -8.7], size: [13, 7], way: 0, color: 0xc4bcd6, power: 2.6, kind: 'screen' },
   { at: [-7.2, 6.1, -7.1], size: [1.5, 4.2], way: 90, color: 0x19e6c8, power: 3.4, both: true, kind: 'box', says: 'MEM|ORY|BANK' },
   // The workshop side: a pharmacy and a dentist.
   { at: [17.1, 4.3, 3.4], size: [1.3, 3.8], way: 0, color: 0x36ff6a, power: 3, both: true, kind: 'tubes', says: '+' },

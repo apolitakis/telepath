@@ -207,7 +207,7 @@ export class View {
       stage.standing.push(stage.city.group);
       this.scene.add(stage.city.group);
     }
-    stage.props.fill(stage.area.props, stage.dressing.things, stage.area.sheet.deep);
+    stage.props.fill(stage.area.props, stage.dressing.things, stage.area.sheet.deep, stage.area.rooms);
   }
 
   /** One map goes, another comes. */

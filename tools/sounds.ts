@@ -133,7 +133,7 @@ function save(name: string, channels: Float32Array[]): { loud: number; bright: n
 const words = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const full = process.argv.includes('--full');
 const jobs: Job[] = [
-  ...Object.keys(SOUNDS).filter((n) => n !== 'cast' && n !== 'jab').map((sound) => ({ name: sound, sound, how: 1 })),
+  ...Object.keys(SOUNDS).filter((n) => n !== 'cast' && n !== 'jab').map((sound) => ({ name: sound, sound, how: sound === 'slam' ? 16 : 1 })),
   ...Object.keys(CASTS).map((sound) => ({ name: `cast-${sound}`, sound, how: 1 })),
   ...Object.keys(HITS).map((sound) => ({ name: `jab-${sound}`, sound, how: 0.5 })),
   ...FEELINGS.map((feeling) => ({ name: `take-${feeling}`, sound: 'take', how: 1, feeling })),

@@ -22,7 +22,7 @@ export const ROAD = -0.15;
 export const DEEP = -4.5, WALK = 5.4, PODIUM = 10.8, DECK_TOP = 8.1;
 
 /** What stands in the rooms. The dress draws each where its box is, by its kind. */
-export type PieceKind = 'desk-stone' | 'gate' | 'bench' | 'shelf' | 'table' | 'units' | 'desk' | 'stool' | 'game' | 'empties' | 'till' | 'goods' | 'kiosk' | 'seats';
+export type PieceKind = 'desk-stone' | 'gate' | 'bench' | 'shelf' | 'table' | 'units' | 'desk' | 'stool' | 'empties' | 'till' | 'goods' | 'kiosk' | 'seats';
 export const PIECES: { kind: PieceKind; box: Box }[] = [];
 function piece(kind: PieceKind, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box {
   const b = box(x0, y0, z0, x1, y1, z1, 'metal', { own: true });
@@ -207,9 +207,15 @@ const stall = ([x, z, way]: readonly [number, number, 'x' | 'z']): Box[] => {
     box(x - w - 0.35, 2.5, z - d - 0.35, x + w + 0.35, 2.62, z + d + 0.35, 'cloth', { hidden: true }),
   ];
 };
-/** Where the noodle shop's guests eat, and where people play upstairs. */
+/** Where the noodle shop's guests eat. */
 export const EATING = [[15, -24.8, 16.6, -23.8], [18.4, -24.8, 20, -23.8], [14.6, -12.6, 16.2, -11.6], [18.2, -12.6, 19.8, -11.6]] as const;
-export const MACHINES = [[14.2, -24.6], [15.3, -24.6], [16.4, -24.6], [17.5, -24.6], [18.6, -24.6], [19.7, -24.6], [20.8, -24.6], [19, -18.4], [20.1, -18.4], [21.2, -18.4], [22.3, -18.4]] as const;
+/** Arcade cabinets: two rows back to back, and one along the wall. Which game, and which way it looks. */
+const GAMES: readonly (readonly [game: 1 | 2 | 3 | 4, x: number, z: number, turn: number])[] = [
+  ...([1, 3, 2, 4, 1, 2, 3] as const).map((n, i) => [n, 14.2 + i * 1.1, -24.95, 0] as const),
+  ...([4, 2, 3, 1] as const).map((n, i) => [n, 19 + i * 1.1, -18.4, 0] as const), ...([3, 1, 4, 2] as const).map((n, i) => [n, 19 + i * 1.1, -19.24, 180] as const),
+];
+/** Boxes full of plush moles, with a claw that lets go. */
+const CRANES = [[20.9, -11.55], [21.95, -11.55], [23, -11.55]] as const;
 const houses: Box[] = [
   // The noodle shop. Its roof is the floor of the arcade.
   box(NOODLE[0], 0, NOODLE[1], NOODLE[2], 0.02, NOODLE[3], 'floor'),
@@ -218,7 +224,7 @@ const houses: Box[] = [
   ...wall('z', 29 - 0.15, -26, -CW - 0.3, 0, 3.6, 'plaster', [[-13.4, -12.2, 0, 2.2]]),
   ...wall('x', -25.85, AW + 0.3, 28.7, 0, 3.6, 'plaster', [[23.6, 24.8, 0, 2.2]]),
   ...wall('z', 22.6, -25.7, -10.8, 0, 3.6, 'tile', [[-24.6, -23.4, 0, 2.2], [-20, -15, 1.05, 2.5], [-12.6, -11.4, 0, 2.2]], 0.12),
-  box(19.4, 0, -20.6, 20.4, 1.02, -14, 'counter'), box(24, 0, -20, 24.9, 0.92, -15, 'metal'),
+  box(19.4, 0, -20.6, 20.4, 1.02, -14, 'counter'),
   ...[-20, -18.5, -17, -15.5].map((z) => piece('stool', 18.5, 0, z - 0.2, 18.9, 0.62, z + 0.2)),
   ...EATING.map(([x0, z0, x1, z1]) => piece('table', x0, 0, z0, x1, 0.74, z1)),
   ...slab([AW, -26, 29, -CW], 3.6, WALK, 'roof', [UP_STAIRS]),
@@ -228,7 +234,6 @@ const houses: Box[] = [
   ...wall('x', -CW - 0.15, AW + 0.3, 29, WALK, LOW_ROOF - 0.3, 'plaster', [[14.4, 20, 0.9, 2.6, 'glass']]),
   ...wall('z', 29 - 0.15, -26, -CW - 0.3, WALK, LOW_ROOF - 0.3, 'plaster'), ...wall('x', -25.85, AW + 0.3, 28.7, WALK, LOW_ROOF - 0.3, 'plaster'),
   ...rail('z', UP_STAIRS[0] - 0.05, UP_STAIRS[1], UP_STAIRS[3], WALK), ...rail('x', UP_STAIRS[3] + 0.05, UP_STAIRS[0], 28.7, WALK),
-  ...MACHINES.map(([x, z]) => piece('game', x - 0.45, WALK, z - 0.4, x + 0.45, WALK + 1.75, z + 0.4)),
   piece('desk-stone', 13.4, WALK, -12.6, 18, WALK + 1.05, -11.9),
   ...stairs(ROOF_STAIRS[0], ROOF_STAIRS[1], ROOF_STAIRS[2], ROOF_STAIRS[3], WALK, LOW_ROOF, '-z', 'metal'),
   ...slab([AW, -26, 29, -CW], LOW_ROOF - 0.3, LOW_ROOF, 'roof', [ROOF_STAIRS]),
@@ -469,6 +474,9 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   van: [0.76, 1.98, -1.72, 1.74], bollard: [0.1, 0.95, -0.1, 0.1], bags: [0.5, 0.7, 0, 0.9], tank: [0.56, 2.1, -0.56, 0.56],
   ticket: [0.43, 1.9, 0, 0.6], lockers: [0.75, 1.85, 0, 0.55], newsrack: [0.45, 1.25, 0, 0.5], hydrant: [0.21, 0.86, -0.18, 0.18], bin: [0.25, 1, -0.25, 0.25], tub: [0.6, 0.55, -0.3, 0.3],
   bicycle: [0.28, 1.06, -0.87, 0.87], wreck: [0.28, 1, -0.87, 0.87], barrier: [0.95, 1, -0.3, 0.3], cone: [0.18, 0.7, -0.18, 0.18], tree: [0.2, 4, -0.2, 0.2], postbox: [0.24, 1.37, -0.21, 0.24],
+  arcade1: [0.38, 1.72, -0.38, 0.39], arcade2: [0.38, 1.72, -0.38, 0.39], arcade3: [0.38, 1.72, -0.38, 0.39], arcade4: [0.38, 1.72, -0.38, 0.39], crane: [0.45, 2.02, -0.45, 0.45], capsules: [0.51, 1.44, 0, 0.5], stool: [0.17, 0.45, -0.17, 0.17],
+  mealticket: [0.31, 1.62, 0, 0.38], beerfridge: [0.31, 1.95, 0, 0.62], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21],
+  range: [1.5, 0.95, 0, 0.98], prep: [1.5, 0.95, 0, 0.95], sink: [1.5, 0.95, 0, 0.98], larder: [1.23, 1.9, 0, 0.63],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1])[]): Stood[] => list.map(([n, south]) => ({ file: 'taxi', x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
 const stand = (file: string, y: number, list: readonly (readonly [x: number, z: number, turn: number])[]): Stood[] => list.map(([x, z, turn]) => ({ file, x, y, z, turn }));
@@ -503,13 +511,21 @@ export const STOOD: readonly Stood[] = [
   ...stand('barrier', ROAD, [[-2.4, 46, 180], [-4.9, 46, 180], [-2.4, 50.5, 0], [-4.9, 50.5, 0]]), ...stand('cone', ROAD, [[-1.2, 46.4, 10], [-1.1, 47.8, 80], [-1.2, 49.2, 200], [-1.1, 50.2, 140], [18.1, -3.1, 30], [22, -3.3, 60]]),
   // For those who take the train, or leave something behind.
   ...stand('vending', DEEP, [[-15.2, -14, 0], [-14.1, -14, 0]]), ...stand('ticket', DEEP, [-20.1, -19.1, -18.1].map((x) => [x, -14, 0])), ...stand('lockers', DEEP, [[-16.6, -14, 0], [-24, -5.5, 90], [-31, -9.7, 0]]),
+  // Upstairs, over the noodles: games, moles in boxes, and something to sit on while you lose.
+  ...GAMES.map(([n, x, z, turn]): Stood => ({ file: `arcade${n}`, x, y: WALK, z, turn })), ...stand('crane', WALK, CRANES.map(([x, z]) => [x, z, 180])),
+  ...stand('stool', WALK, [[14.25, -24.15, 20], [16.5, -24.1, 75], [17.45, -24.2, 4], [20.85, -23.9, 40], [19.05, -17.65, 12], [22.2, -17.5, 50], [20.2, -20.05, 33], [21.15, -20.1, 8]]),
+  ...stand('capsules', WALK, [[12.82, -13.6, 90], [24.3, -10.82, 180]]), ...stand('vending', WALK, [[12.82, -17.75, 90]]),
+  // The noodle shop below: pay at the door, take a bottle, read something.
+  ...stand('mealticket', 0, [[12.81, -21, 90]]), ...stand('beerfridge', 0, [[21.7, -25.69, 0]]), ...stand('mangashelf', 0, [[17.9, -25.68, 0]]), ...stand('extinguisher', 0, [[19.6, -10.81, 180]]),
+  // Its kitchen: cold counter, stove and sink in a row, stock along the walls.
+  ...stand('range', 0, [[25.05, -17.5, -90]]), ...stand('prep', 0, [[25.05, -20.55, -90]]), ...stand('sink', 0, [[25.05, -14.45, -90]]), ...stand('larder', 0, [[26.5, -25.68, 0], [25, -10.82, 180]]),
   // Water on the roofs.
   { file: 'tank', x: 15, y: LOW_ROOF, z: -12.6, turn: 0 }, { file: 'tank', x: 43, y: DECK_TOP, z: -31, turn: 30 }, { file: 'tank', x: 59.6, y: HALL_ROOF, z: -23.6, turn: 90 }, { file: 'tank', x: 41.6, y: PODIUM, z: 41.6, turn: 200 },
   // Corners of the crossing, so that nobody cuts them.
   ...[-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, 1, 2].map((n): Stood => ({ file: 'bollard', x: i * (7.35 + n * 0.9), y: 0, z: k * (5.75 + [0.35, 0, 0.35][n]), turn: 0 })))).filter(({ x, z }) => !(x > 0 && z > 0 && x > 8.4)),
 ];
 /** What light goes around. */
-const THIN = new Set(['scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant']);
+const THIN = new Set(['scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher']);
 const stoodIn = ({ file, x, y, z, turn }: Stood): Box[] => {
   const [w, h, back, front] = FOOT[file];
   // Boxes only turn by quarters.

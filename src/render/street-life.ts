@@ -118,7 +118,7 @@ const carPaint = (): ShaderMaterial => new ShaderMaterial({
     ${LIGHT_PARS}
     ${GRAIN}
     /** A line of some width that is never thinner than a pixel, only fainter. */
-    float line(float off, float wide) { float px = fwidth(off) + 1e-4; return (1.0 - smoothstep(0.0, max(wide, px), abs(off))) * min(1.0, wide / px); }
+    float seamAt(float off, float wide) { float px = fwidth(off) + 1e-4; return (1.0 - smoothstep(0.0, max(wide, px), abs(off))) * min(1.0, wide / px); }
     void main() {
       vec3 n = normalize(vNormal);
       vec3 eye = cameraPosition - vPlace;
@@ -128,12 +128,12 @@ const carPaint = (): ShaderMaterial => new ShaderMaterial({
       vec3 below = vec3(0.30, 0.17, 0.14), beside = vec3(0.13, 0.13, 0.19);
       vec3 light = mix(beside, below, smoothstep(0.2, -0.9, n.y));
       float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
-      vec3 c = vPaint * light * 2.0 + (0.05 + 0.6 * edgeOn) * mix(beside, below, smoothstep(0.3, -0.6, reflect(-look, n).y)) * 1.6;
+      vec3 c = vPaint * light * 2.0 + (0.03 + 0.5 * edgeOn) * mix(beside, below, smoothstep(0.3, -0.6, reflect(-look, n).y)) * 1.6;
       if (vWhat < 0.5) {
         // Whoever flies sees them from every side: doors and hatches above, below a tray of plates with a spine, screws and road dirt.
         float under = smoothstep(-0.25, -0.7, vUp.y), z = vOn.z, x = abs(vOn.x);
-        float seam = max(max(line(z - 0.52, 0.012), line(z + 0.5, 0.012)), max(line(z - 1.38, 0.014), line(z + 1.62, 0.014)));
-        float plate = max(line(mod(z + 0.31, 0.62) - 0.31, 0.016), line(x - 0.34, 0.018));
+        float seam = max(max(seamAt(z - 0.52, 0.012), seamAt(z + 0.5, 0.012)), max(seamAt(z - 1.38, 0.014), seamAt(z + 1.62, 0.014)));
+        float plate = max(seamAt(mod(z + 0.31, 0.62) - 0.31, 0.016), seamAt(x - 0.34, 0.018));
         float spine = 1.0 - smoothstep(0.1, 0.13, x), ribs = smoothstep(0.35, 0.5, abs(fract(z * 9.0) - 0.5) * 2.0);
         vec2 screw = vec2(mod(z + 0.155, 0.31) - 0.155, x - 0.4);
         float dirt = cloudy(vOn.xz * vec2(2.6, 0.9) + vPaint.xy * 90.0);

@@ -270,7 +270,7 @@ def shine(s, back):
 
 
 SAMPLES = 32
-GLOW, GLOW_IN = 1.5, 0.85
+GLOW, GLOW_IN = 1.15, 0.66
 PANES = [[(X0, Y0, GLASS), (X1, Y0, GLASS), (X1, Y1, GLASS), (X0, Y1, GLASS)]]
 
 
@@ -309,9 +309,9 @@ def age(s):
         d.rectangle((0, 0, 330, h), '#16343a')
         d.ellipse((100, 30, 230, 160), '#e8a23a')
         d.ellipse((135, 15, 245, 125), '#16343a')
-        write(d, '夜食', 380, 4, 160, '#16343a', 'dela-gothic-one', 400)
+        write(d, '夜食', 380, -12, 140, '#16343a', 'dela-gothic-one', 400)
         write(d, 'おなかも心も、からっぽの人へ', 780, 52, 74, '#b3341c', 'mochiy-pop-one', 400)
-        write(d, '24H', 2260, 0, 190, '#16343a', 'anton', 400)
+        write(d, '24H', 2260, -20, 150, '#16343a', 'anton', 400)
     lit(a.label(2600, 190, head), (0, 1.774, D + 0.0015), 0.876, 0.62, 0.45 + 0.65 * np.exp(-((y - 1.780) / 0.03) ** 2) * (0.85 + 0.3 * s.noise(0.15, 31)))
     cx, P = 0.3625, D + 0.003
     def screen(d, w, h):

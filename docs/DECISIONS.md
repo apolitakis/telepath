@@ -97,3 +97,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Hair is drawn by code, not taken from a model.** Strips of strands grow out of the scalp in layers, each person with a cut of their own: gray combed back, a wet black bob, a bleached one with grown-out roots, short curls, cropped gray. Undo in `tools/scan/hair.py`
 - **Clothes are tailored by code too.** The cloth falls by simulation, then gets the folds of wearing, and every seam, cuff, strap and button is laid on it as a piece of its own. Plates and straps keep about half their triangles, so a person near you has 65,000 to 100,000. Undo in `tools/scan/tailor.py` and `LEAN`, `tools/scan/people.py`
 - **The sneakers are our own drawing.** The free ones had a real brand's stripes on them. Undo in `sneaker`, `tools/scan/shoes.py`
+- **Goods in machines are brands of this city,** with names, flavors and prices that belong to it: a drink called MUTE, plugs against other people's thoughts, a train ticket to Yesterday. No real brand, and nothing that looks like one. Undo in `tools/forge/brands.py`
+- **The light inside machines is a photo for one place to stand,** not worked out live. Highlights on cans don't move when you walk past, and in exchange a bottle looks like a bottle. Undo by leaving out `shine`
+- **Two machines beside the drinks sell things:** snacks, and toys in capsules. Full recycling boxes stand next to them, as they do in Japan
+

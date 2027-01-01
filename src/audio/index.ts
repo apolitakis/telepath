@@ -6,6 +6,7 @@ import { Player } from './player.ts';
 import { SOUNDS, type SoundName } from './sfx.ts';
 import { SONGS, TRACKS, type SongName } from './songs/index.ts';
 import { seenFrom, type Ears } from './space.ts';
+import { Gale } from './gale.ts';
 import { Wings, type Wing } from './wings.ts';
 
 export type { Mind } from './minds.ts';
@@ -33,7 +34,7 @@ export interface Heard {
 /** Your own hands and head, whoever they reach for. */
 const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
-const OWN = new Set(['jump', 'land', 'dash', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crawl', 'resume']);
+const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crawl', 'resume']);
 
 export interface Moment {
   /** Seconds since the last call. */
@@ -49,6 +50,8 @@ export interface Moment {
   inside?: boolean;
   /** The drones in the air. Leave them out while the game is paused. */
   wings?: readonly Wing[];
+  /** How hard the air rushes past you, 0 to 1. */
+  wind?: number;
 }
 
 /** Everything the game sounds like. Every call is safe before `wake`, and then does nothing. */
@@ -62,6 +65,7 @@ export class Sound {
   private player: Player | null = null;
   private minds: Minds | null = null;
   private wings: Wings | null = null;
+  private gale: Gale | null = null;
   private readonly heat = new Heat();
   private readonly gate = new Gate();
   private ears: Ears = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -84,6 +88,7 @@ export class Sound {
       this.player = new Player(this.mixer);
       this.player.play(TRACKS[this.track.id], this.heat.level, 0);
       this.wings = new Wings(this.mixer);
+      this.gale = new Gale(this.mixer);
       const minds = (this.minds = new Minds(this.mixer));
       // One loop at a time, so nothing stutters.
       const prepare = (): void => void (minds.prepare() && setTimeout(prepare, 60));
@@ -117,7 +122,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [] }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], wind = 0 }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
@@ -141,6 +146,7 @@ export class Sound {
     }
     this.minds?.update(minds, ears, listening, dt);
     this.wings?.update(wings, ears, dt);
+    this.gale?.update(wind, dt);
   }
 
   happen(events: readonly Heard[]): void {

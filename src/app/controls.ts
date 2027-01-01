@@ -128,6 +128,7 @@ export class Controls {
   /** Forgets every key, so nobody walks on when a page opens. */
   release(): void {
     this.held.clear();
+    this.pads.spend();
     this.tapped = 0;
     this.padRun = false;
   }

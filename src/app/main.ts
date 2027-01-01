@@ -21,6 +21,7 @@ import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { prompt } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
+import { Behind } from './behind.ts';
 import { Controls, type Tool } from './controls.ts';
 import { Demo } from './demo.ts';
 import { finished, keep, Lesson } from './lesson.ts';
@@ -34,6 +35,7 @@ declare const __BUILD__: string;
 const options = readOptions(location.search);
 const settings = loadSettings(options.set);
 const radians = Math.PI / 180;
+const behind = new Behind();
 
 /** Some things get a word the first time, and never again. */
 const told = new Set<string>();
@@ -143,6 +145,7 @@ function settle(): void {
   eyes.from = eyes.to;
   eyes.tall = eyes.to.tall;
   eyes.low = world.player.low;
+  behind.reset();
 }
 settle();
 
@@ -281,6 +284,14 @@ function tick(from: InputFrame): void {
   eyes.to.dip = eyes.dip;
 }
 
+/** How much air rushes past your ears: 0 not at all, 1 at full speed. Falling counts too. */
+function windy(): number {
+  const p = world.player;
+  if (p.grounded || p.climb) return 0;
+  const speed = Math.hypot(p.vx, p.vy, p.vz);
+  return Math.max(p.flying ? 0.1 : 0, Math.min(1, (speed - (p.flying ? 2 : 9)) / 24));
+}
+
 /** What a hand on a controller feels. */
 function rumble(): void {
   const { pads, device } = controls;
@@ -298,6 +309,9 @@ function rumble(): void {
     else if (what === 'leap' || what === 'recoil' || what === 'grip' || what === 'kickoff') pads.rumble(0.4, 0.5, 90, now);
     else if (what === 'stopped' || what === 'close') pads.rumble(0.1, 0.9, 50, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
+    else if (what === 'soar') pads.rumble(0.5, 0.35, 160, now);
+    else if (what === 'dash' && world.player.flying) pads.rumble(0.25, 0.5, 120, now);
+    else if (what === 'sink') pads.rumble(0.2, 0, 240, now);
     else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
   }
 }
@@ -487,12 +501,13 @@ function look(part: number): Eyes {
   const k = Math.max(0, eyes.fly.left - part * DT) / FLY;
   const back = k * k * (3 - 2 * k);
   const way = (a: number, b: number, far: number): number => between(a, b) * (1 - back) + far * back;
-  return {
+  const view: Eyes = {
     x: way(from.x, to.x, eyes.fly.x),
     y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
     yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob + eyes.lean, stride, low: eyes.low,
   };
+  return behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, p, world.space, settings.flight, settings.rush, passed);
 }
 
 /** Another map takes a moment to arrive, and the screen stays dark until it has. Nobody walks on in the meantime. */
@@ -927,6 +942,7 @@ function frame(now: number): void {
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running, slow: running ? world.powers.slow : 0, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
+    wind: running ? windy() : 0,
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
   if (running && !options.manual) clip.keep(now, view.canvas, strip);
@@ -975,7 +991,7 @@ function offers(): void {
 /** What each hand would do right now, beside the button that does it. */
 let hinted = '';
 function hints(): void {
-  const on = settings.hints > 0 && !pages.open;
+  const on = settings.hints > 0 && !pages.open && !world.player.flying;
   hint.hidden = !on;
   if (!on) return;
   const now = hintsOf(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help });

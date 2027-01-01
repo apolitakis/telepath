@@ -25,7 +25,7 @@ const HEARING = ['Silent', 'Walking by', 'Listening'];
 /** Name on the page, the sound, and how it is played. Other people stand a few meters off, to the right. */
 const BOARD: [string, SoundName, SoundOptions?][] = [
   ['Walking', 'step', { how: 0.55 }], ['Running', 'step', { how: 1 }], ['Jump', 'jump'], ['Land', 'land', { how: 5 }], ['Land hard', 'land', { how: 14 }],
-  ['Dash', 'dash'], ['Climb', 'climb'], ['Door opens', 'door', { how: 1 }], ['Door shuts', 'door', { how: 0 }], ['Door is locked', 'locked'],
+  ['Dash', 'dash'], ['Climb', 'climb'], ['Take off', 'soar'], ['Out of lift', 'sink'], ['Door opens', 'door', { how: 1 }], ['Door shuts', 'door', { how: 0 }], ['Door is locked', 'locked'],
   ['Spike misses', 'miss'], ['A lie breaks', 'doubt', { who: 2 }], ['They walk', 'tread', { who: 1 }], ['They talk', 'say', { who: 1 }], ['Another talks', 'say', { who: 3 }],
   ['They call out', 'call', { who: 1 }], ['They spot you', 'notice', { who: 1 }], ['Aim, then shot', 'aim', { who: 1 }], ['Bullet in a wall', 'impact', { how: 0.4, who: 1 }],
   ['Shove', 'shove', { who: 1 }], ['They fall', 'fall', { who: 1 }], ['You are hit', 'hurt'], ['You go down', 'out'],

@@ -159,6 +159,8 @@ export class Hand {
   private readonly here: Arm = { at: new Vector3(), turn: new Quaternion(), wrist: 0, bend: 0 };
   private readonly left: Arm = { at: new Vector3(), turn: new Quaternion(), wrist: 0, bend: 0 };
   private readonly goal: Arm = { at: new Vector3(), turn: new Quaternion(), wrist: 0, bend: 0 };
+  /** Where your real hand is while you look at yourself from outside. Whatever it holds goes there. */
+  afar: Vector3 | null = null;
   private readonly tips: Vector3[] = Array.from({ length: 5 }, () => new Vector3());
 
   /** `plain` has fewer corners and no sleeve, for hands on a stand. */
@@ -346,6 +348,7 @@ export class Hand {
 
   tip(finger: number): Vector3 {
     const out = this.tips[finger];
+    if (this.afar) return out.copy(this.afar);
     const bone = 4 + finger * 3;
     out.fromArray(TIPS[finger]).sub(at.fromArray(BONES[bone]));
     return this.seen(this.bones[bone].localToWorld(out));
@@ -353,6 +356,7 @@ export class Hand {
 
   /** The middle of the palm, a little under the skin. */
   palm(out: Vector3): Vector3 {
+    if (this.afar) return out.copy(this.afar);
     return this.seen(this.bones[1].localToWorld(out.set(0, -0.035, -0.06)));
   }
 }

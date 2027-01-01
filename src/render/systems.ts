@@ -280,9 +280,19 @@ export class Systems {
       }
     };
 
+    /** An idea shows on whoever has it, all over. */
+    const hum = (who: number, much: number): void => {
+      const p = w.people[who - 1];
+      for (let n = sparks.rate(much, dt); n > 0; n--) {
+        crowd.skinOf(p, a);
+        sparks.add(a, b.set(0, chance(0.25, 0.7), 0), chance(0.4, 1), IDEA, mannerOf(IDEA), p.y);
+      }
+    };
+
     // --- Suggest: the sentence you're about to say, and the ones that are being done ---
     if (s.whom > 0 && s.right === 'wish') {
       const head = crowd.headOf(w.people[s.whom - 1]).clone();
+      hum(s.whom, 160);
       for (const k of [0, 1, 2]) circle(head.x, head.y + 0.02, head.z, 0.27, IDEA, 0.016, 1.8, seconds * 2.4 + k * 2.094, 0.22);
       const now = sentenceNow(w, input);
       if (now) {
@@ -297,6 +307,7 @@ export class Systems {
       const { wants, plans } = p.mind;
       if (p.down || wants.do !== 'wish' || !wants.from) continue;
       // The way it's going to go, step by step.
+      hum(p.id, 70);
       let from = crowd.headOf(p).clone();
       for (const wish of [wants, ...plans] as Wish[]) {
         const to = wish.who > 0 ? crowd.headOf(w.people[wish.who - 1]).clone() : wish.who === PLAYER ? new Vector3(w.player.x, w.player.y + 0.5, w.player.z) : new Vector3(wish.x, wish.y + 0.08, wish.z);

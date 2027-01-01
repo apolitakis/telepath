@@ -6,7 +6,7 @@ import {
 import type { Area } from '../content/area.ts';
 import { LOOKS, sunWay, type Look } from '../content/looks.ts';
 import { AIR_PARS, layersOf } from '../content/probes.ts';
-import { openLight } from '../content/light-file.ts';
+import { openLight } from './light-file.ts';
 
 const files = import.meta.glob<string>('../assets/light/*.bin', { eager: true, import: 'default', query: '?inline' });
 

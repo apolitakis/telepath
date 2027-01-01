@@ -16,7 +16,7 @@ import { deflateSync, gzipSync } from 'node:zlib';
 import type { Area } from '../src/content/area.ts';
 import { AREAS } from '../src/content/areas.ts';
 import { facesOf, SPREAD, type Face } from '../src/content/faces.ts';
-import { sealLight } from '../src/content/light-file.ts';
+import { sealLight } from '../src/render/light-file.ts';
 import { linear, LOOKS, skyLight, sunWay } from '../src/content/looks.ts';
 import { worn as wornOf } from '../src/content/night.ts';
 import { layersOf, probeAt } from '../src/content/probes.ts';

@@ -206,8 +206,6 @@ const material = new ShaderMaterial({
         color *= 0.93 + 0.1 * weave + 0.1 * big;
         lean = vec2(cloudy(vec2(p.x * 5.0, p.y * 0.8)) - 0.5, cloudy(p * 1.7) - 0.5) * 0.35;
         through = 0.62;
-        shine = 0.25;
-        rough = 0.5;
       } else if (vKind == 4) {
         // Lacquer: many clear coats over deep color, rubbed through at the high places.
         color *= 0.86 + 0.22 * big;

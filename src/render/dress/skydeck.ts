@@ -2,6 +2,7 @@
 import { BOARD, COOLERS, FRONT, FRONT_Z, HOUSE, POLES, RING, SKY, SKY_BENCHES, SKY_TABLE, SKYDECK } from '../../content/skydeck.ts';
 import { ART } from './art.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
+import { washing } from './washing.ts';
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
 const DARK: Paint = { mat: 'steel', color: 0x26282b };
@@ -204,7 +205,6 @@ function cords(s: Shape): void {
 
 /** Two benches that look over the avenue, a table with what is left of the evening, and shoes by the bed. */
 function evening(s: Shape): void {
-  const r = s.rng;
   for (const [x, z] of SKY_BENCHES) s.put([x + 0.25, D, z], [0, -90, 0], 1, () => s.thing('bench'));
   const [tx, tz] = SKY_TABLE;
   s.put([tx, D, tz], [0, 15, 0], 1, () => {
@@ -226,14 +226,10 @@ function evening(s: Shape): void {
     s.box(-0.04, 0.03, -0.13, 0.04, 0.085, 0.02, { mat: 'cloth', color: 0x7a2f2a }, 0.02);
   });
   // Washing between the machines' poles, in the warm air.
-  const line = hang([24.75, D + 2.5, -35.3], [28.6, D + 2.5, -37.2], 0.14, 9);
-  for (const p of [line[0], line[9]]) s.tube([[p[0], D, p[2]], [p[0], p[1] + 0.05, p[2]]], 0.022, STEEL, 7);
-  s.tube(line, 0.007, CABLE, 4);
-  for (let k = 1; k < 8; k++) {
-    const [[ax, ay, az], [bx, by, bz]] = [line[k], line[k + 1]];
-    const long = r.range(0.45, 0.95);
-    if (k !== 4) s.grid(6, 8, (u, v) => [lerp(ax, bx, u * 0.88), lerp(ay, by, u * 0.88) - v * long, lerp(az, bz, u * 0.88) + Math.sin(u * 5 + v * 2 + k) * 0.03], { mat: 'cloth', color: [0x8d8d88, 0x7a2f2a, 0x24262a, 0x3b5068, 0x6d6a60][k % 5], sway: (_, v) => v * 0.16 });
-  }
+  const [from, to]: [V3, V3] = [[24.75, D + 2.5, -35.3], [28.6, D + 2.5, -37.2]];
+  for (const p of [from, to]) s.tube([[p[0], D, p[2]], [p[0], p[1] + 0.05, p[2]]], 0.022, STEEL, 7);
+  s.tube(hang(from, to, 0.14, 9), 0.007, CABLE, 4);
+  washing(s, { from, to, sag: 0.14, seed: 'sky', room: 1.2 });
 }
 
 /** What keeps four hundred flats cool: louvers, fans in cages, ducts to the house, and a drip that never stops. */

@@ -109,6 +109,8 @@ def age(s):
     s.stamp(a.label(520, 420, lambda d, w, h: (d.polygon([(w / 2, 10), (w - 20, 300), (20, 300)], '#f0c020'), d.polygon([(w / 2 + 20, 70), (w / 2 - 60, 200), (w / 2 - 5, 200), (w / 2 - 30, 285), (w / 2 + 60, 160), (w / 2 + 5, 160)], '#151515'), write(d, '高電圧', w / 2, 310, 80, '#c3161c', weight=800, middle=True))), (-0.90, 0.80, 1.118), (1, 0, 0), (0, 1, 0), 0.17, depth=0.004, rough=0.4)
     torn = step(0.28, 0.40, s.noise(0.012, 117))
     s.stamp(a.label(700, 200, lambda d, w, h: write(d, 'モグラ参上', w / 2, 20, 130, '#1a1a1c', 'reggae-one', 400, middle=True)), (-0.55, 0.45, 1.118), (0.99, 0.1, 0), (-0.1, 0.99, 0), 0.55, depth=0.01, rough=0.5, wear=torn)
+    # a sheet on top of a box counts as all edge
+    s.edge[s.G[:, 1] > 0.9] *= 0.15
     hole = a.chips(s, p, seed=131, much=0.9, size=0.02, thick=0.0003)
     rot = step(0.56, 0.68, 0.45 * step(0.45, 0.18, y) + 0.35 * s.hollow + 0.45 * s.noise(0.05, 132)) * (p + s.of('steel'))
     a.rust(s, rot, 133)

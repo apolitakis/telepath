@@ -74,10 +74,14 @@ def basket(w, lift=0.0):
     w.tube('wood#8a5a30', [(0, lift + 0.075, r + 0.15), (0, lift + 0.125, r + 0.255)], 0.0115, 12)
 
 
+SHELF = []  # every bottle that was made: where it stands, how wide, and its skin
+
+
 def bottle(w, mat, cap, r=0.034, h=0.24, neck=0.012):
     """Glass or plastic with a label band. Materials: mat for the skin, 'tag' for the paper."""
     w.lathe(mat, [(0, 0), (r - 0.004, 0), (r, 0.004), (r, h * 0.62), (r * 0.9, h * 0.70), (neck, h * 0.82), (neck, h * 0.93)], 28)
     w.lathe('tag', [(r + 0.0004, h * 0.16), (r + 0.0004, h * 0.52)], 28)
+    SHELF.append((w.at.copy(), r, h, mat))
     w.lathe(cap, [(neck + 0.002, h * 0.93), (neck + 0.002, h * 0.995), (neck, h), (0, h)], 20)
 
 
@@ -118,23 +122,79 @@ def ringlet(r, h, k=10, hole=0.6):
     return v, np.array(f)
 
 
+def labels(s):
+    """What the bottles hold. The color of the glass decides."""
+    import wear as a
+    from type import write
+    dela = ('dela-gothic-one', 400)
+    def twice(ground, draw):
+        def face(d, w, h):
+            d.rectangle((0, 0, w, h), ground)
+            for x in (w // 4, 3 * w // 4):
+                draw(d, x, w, h)
+        return face
+    def beer(d, x, w, h):
+        d.rectangle((0, 0, w, 34), '#a81a14'); d.rectangle((0, h - 34, w, h), '#a81a14')
+        d.ellipse((x - 120, 50, x + 120, 290), '#16351f')
+        d.ellipse((x + 2, 72, x + 88, 158), '#e8c040'); d.ellipse((x - 22, 58, x + 66, 146), '#16351f')
+        write(d, '新月', x, 142, 104, '#efe6cc', *dela, middle=True)
+        write(d, 'ビール', x, 300, 74, '#a81a14', weight=900, middle=True)
+        write(d, 'NEW MOON LAGER', x, 392, 44, '#1a1a1c', 'bebas-neue', 400, middle=True)
+    def sake(d, x, w, h):
+        d.rectangle((0, 20, w, 30), '#9a7a2a'); d.rectangle((0, h - 30, w, h - 20), '#9a7a2a')
+        write(d, '東港', x, 40, 190, '#1a1a1c', 'yuji-mai', 400, middle=True)
+        d.rectangle((x - 130, 276, x + 130, 366), '#a81a14')
+        write(d, '純米酒', x, 284, 66, '#f4f1e2', weight=800, middle=True)
+        write(d, '記憶に残らない味', x, 384, 42, '#1a1a1c', weight=700, middle=True)
+    def soy(d, x, w, h):
+        d.rectangle((0, 0, w, 110), '#1a1a1c')
+        write(d, '新月醤油', x, 16, 76, '#f0c040', *dela, middle=True)
+        write(d, 'こいくち', x, 140, 104, '#a81a14', *dela, middle=True)
+        write(d, '業務用 1.8L', x, 290, 60, '#1a1a1c', weight=800, middle=True)
+        write(d, '大豆 小麦 塩 時間', x, 384, 42, '#1a1a1c', weight=700, middle=True)
+    def sesame(d, x, w, h):
+        for k in range(26):
+            q, e = x - 230 + (k * 97) % 460, 20 + (k * 61) % 90
+            d.ellipse((q, e, q + 20, e + 11), '#c9a468')
+        write(d, 'ごまだれ', x, 130, 104, '#5a3210', *dela, middle=True)
+        write(d, '夜鳴き特製', x, 280, 64, '#a81a14', weight=800, middle=True)
+        write(d, 'よく振ってください', x, 380, 44, '#5a3210', weight=700, middle=True)
+    def chili(d, x, w, h):
+        write(d, '激辛', x, 20, 190, '#ffe48a', *dela, middle=True)
+        write(d, 'ラー油', x, 250, 90, '#ffffff', weight=900, middle=True)
+        write(d, '後悔は自己責任で', x, 384, 42, '#ffe48a', weight=700, middle=True)
+    kinds = {'3a1c0a': ('#efe6cc', beer), '12301c': ('#f4f1e2', sake), '1a0c08': ('#f4efdc', soy), 'c9b070': ('#f4efdc', sesame), 'a8401c': ('#a81a14', chili)}
+    made = {}
+    for m, r, h, mat in SHELF:
+        key = mat.split('#')[-1]
+        if key not in kinds:
+            continue
+        if key not in made:
+            made[key] = a.label(1100, 480, twice(*kinds[key]))
+        d = (s.P - m[:3, 3]) @ np.linalg.inv(m[:3, :3]).T
+        here = s.of('tag') * (np.hypot(d[:, 0], d[:, 2]) < r + 0.003) * (d[:, 1] > 0) * (d[:, 1] < h)
+        s.wrap(made[key], m, h * 0.16, h * 0.52, here, rough=0.5)
+
+
 def paint(s, seed=7):
     """Steel that is scoured every night, lacquer, wood, and food that looks like food."""
     import wear as a
     from wear import step
     t = a.tints(s)
     steel = s.of('steel')
-    rub = s.noise(0.0012, seed, 2, stretch=(30, 1, 30))
-    s.lay(steel, np.array([0.52, 0.52, 0.51]) * (0.82 + 0.3 * rub)[:, None], 0.24, 1.0)
-    s.rough += steel * (0.14 * s.noise(0.03, seed + 1, 3) + 0.10 * rub)
+    # brushed along x, and along z where it faces sideways
+    along = np.where(np.abs(s.G[:, 0]) > 0.7, s.noise(0.0022, seed, 3, stretch=(1, 1, 140)), s.noise(0.0022, seed, 3, stretch=(140, 1, 1)))
+    s.lay(steel, np.array([0.52, 0.52, 0.51]) * (0.90 + 0.16 * along)[:, None], 0.27, 1.0)
+    s.rough += steel * (0.06 * (s.noise(0.18, seed + 1, 2) - 0.5) + 0.10 * (along - 0.5))
     s.lay(s.of('bowl') + s.of('inner'), t, 0.14)
     s.lay(s.of('tag'), '#eee9da', 0.45)
+    labels(s)
     if s.of('wood').any():
         s.lay(s.of('wood'), t * (0.6 + 0.8 * s.noise(0.003, seed + 2, 3, stretch=(1, 0.08, 1)))[:, None], 0.6)
     # soup: brown, with eyes of fat on it
     so = s.of('soup')
     if so.any():
-        fat = step(0.60, 0.66, s.noise(0.010, seed + 3, 2))
+        fat = step(0.56, 0.70, s.noise(0.008, seed + 3, 4))
         s.lay(so, np.array([0.20, 0.095, 0.028]) * (0.7 + 0.5 * s.noise(0.04, seed + 4))[:, None], 0.06)
         s.lay(so * fat, (0.34, 0.19, 0.05), 0.03)
         s.high += so * fat * 0.0004
@@ -146,9 +206,9 @@ def paint(s, seed=7):
 def greasy(s, much=1.0, seed=31):
     """Years of steam and fat: dull films, drips, brown corners."""
     from wear import step
-    film = step(0.42, 0.75, s.noise(0.06, seed, 4))
-    s.rough += 0.22 * much * film
-    s.color *= (1 - 0.25 * much * film)[:, None]
+    film = step(0.35, 0.95, s.noise(0.14, seed, 3))
+    s.rough += 0.13 * much * film
+    s.color *= (1 - 0.14 * much * film)[:, None]
     drip = step(0.58, 0.72, s.noise(0.010, seed + 1, 3, stretch=(1, 0.05, 1)))
     side = np.abs(s.G[:, 1]) < 0.4
     s.lay(drip * side * 0.45 * much, (0.10, 0.055, 0.020), 0.25)

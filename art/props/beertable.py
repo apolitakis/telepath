@@ -58,7 +58,7 @@ def build(w):
         z = cb + np.sign(b) * np.where(np.abs(b) > 0.59, out * np.where(corner, 0.6, 1), 0)
         return np.stack([x, 0.658 - over * 0.97 - low + 0.0016 * np.sin(a * 21) * np.sin(b * 17) * (over == 0), z], 1)
     w.grid('cloth', (-0.8, 0.66, 0.8), (0.8, 0.66, 0.8), (-0.8, 0.66, -0.8), 84, 84, bend=lambda p, s, t: cloth(p, s, 1 - t))
-    w.grid('under', (0.8, 0.66, 0.8), (-0.8, 0.66, 0.8), (0.8, 0.66, -0.8), 84, 84, bend=lambda p, s, t: cloth(p, 1 - s, 1 - t, 0.0015))
+    w.twin('cloth')
     Y = 0.660
     # a gas cartridge grill, still hot, with what nobody dared to take
     with w.push(move(-0.08, Y, -0.10) @ rot_y(14)):
@@ -78,8 +78,8 @@ def build(w):
             w.tube('steel', [(k, 0.097, -e), (k, 0.097, e)], 0.0016, 5)
         w.tube('steel', [(-0.136, 0.0945, 0), (0.136, 0.0945, 0)], 0.003, 6)
         for k in range(9):
-            a, q = rng.uniform(0, 6.28), rng.uniform(0.02, 0.10)
-            with w.push(move(q * np.cos(a), 0.101, q * np.sin(a)) @ rot_y(rng.uniform(0, 360)) @ rot_x(-90)):
+            a, q = k * 2.4 + rng.uniform(-0.2, 0.2), 0.108 * np.sqrt((k + 0.4) / 9)
+            with w.push(move(q * np.cos(a), 0.101 + 0.0013 * k, q * np.sin(a)) @ rot_y(rng.uniform(0, 360)) @ rot_x(-90)):
                 n = np.linspace(0, 2 * np.pi, 22, endpoint=False)
                 r = 0.024 * (1 + 0.22 * np.sin(2 * n + k) + 0.1 * np.sin(5 * n + 2 * k))
                 w.extrude('meat', np.stack([r * np.cos(n) * 1.3, r * np.sin(n)], 1), 0, 0.005, 0.0015)
@@ -141,7 +141,7 @@ def age(s, told):
     a.basics(s)
     x, y, z = s.P.T
     t = k_.paint(s, 111)
-    print_all(s, told, 0.8)
+    print_all(s, told[:1], 0.8)
     a.plastic(s, s.of('crate'), 112, 0.5)
     a.scratches(s, s.of('crate'), 200, seed=113, long=0.05)
     # checks of red and cream, printed on plastic
@@ -152,7 +152,6 @@ def age(s, told):
     tone = np.array([(0.66, 0.60, 0.50), (0.50, 0.16, 0.13), (0.36, 0.018, 0.016)])[(fx + fz).astype(int)]
     s.lay(c, tone, 0.20)
     s.high += c * (np.sin(x * 2400) * np.sin(z * 2400)) * 0.00006
-    s.lay(s.of('under'), (0.5, 0.47, 0.42), 0.8)
     s.lay(s.of('grill'), t, 0.35)
     s.lay(s.of('tin'), t, 0.35, 1.0)
     s.lay(s.of('black'), (0.012, 0.012, 0.013), 0.3)
@@ -164,13 +163,12 @@ def age(s, told):
     s.lay(m * step(0.55, 0.62, s.noise(0.012, 117)), (0.34, 0.20, 0.11), 0.14)
     s.high += m * s.noise(0.004, 118, 3) * 0.002
     s.lay(s.of('pod') + s.of('stick') + s.of('sauce'), np.where(s.of('sauce')[:, None] > 0, np.array([0.05, 0.02, 0.008]), t) * (0.75 + 0.5 * s.noise(0.005, 119))[:, None], 0.25)
-    s.lay(s.of('tag'), '#f4f1e2', 0.7)
     b = np.radians(20)
     def bill(d, w, h):
         d.rectangle((0, 0, w, h), '#f4f1e2')
         write(d, 'お会計', w / 2, 20, 70, '#1a1a1c', weight=800, middle=True)
         for k, (n, p) in enumerate((('生中 ×5', '2,400'), ('ホルモン', '680'), ('枝豆', '350'), ('ねぎ塩', '720'), ('相談', '0'))):
-            write(d, n, 20, 130 + k * 70, 46, '#2a2a7a', 'yuji-mai', 400); write(d, p, 210, 130 + k * 70, 46, '#2a2a7a', 'yuji-mai', 400)
+            write(d, n, 14, 130 + k * 70, 50, '#20207a', weight=800); write(d, p, w - 125, 130 + k * 70, 50, '#20207a', weight=800)
         d.line((20, 490, w - 20, 490), '#1a1a1c', 4)
         write(d, '4,150', w / 2 + 40, 510, 80, '#2a2a7a', 'yuji-mai', 400, middle=True)
     s.stamp(a.label(330, 800, bill), (0.02, 0.6617, 0.26), (np.cos(b), 0, -np.sin(b)), (-np.sin(b), 0, -np.cos(b)), 0.070, depth=0.004, rough=0.7, wear=s.of('tag') if s.of('tag').any() else None)
@@ -194,7 +192,7 @@ def age(s, told):
         ring = np.exp(-((r - 0.044) / 0.0025) ** 2) * c
         s.rough *= 1 - 0.6 * ring; s.color *= (1 - 0.3 * ring)[:, None]
     s.lay(s.of('grill') * (y > 0.72) * step(0.3, 0.7, s.noise(0.01, 121)), (0.02, 0.012, 0.008), 0.4)
-    drops = step(0.70, 0.73, s.noise(0.009, 122, 2)) * c * step(0.34, 0.16, np.sqrt(d2))
+    drops = step(0.78, 0.86, s.noise(0.007, 122, 2)) * c * step(0.34, 0.16, np.sqrt(d2))
     s.lay(drops * 0.7, (0.14, 0.055, 0.015), 0.08)
     a.grime(s, 0.5)
     s.glow = glow

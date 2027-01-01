@@ -153,6 +153,17 @@ def age(s):
         v = (np.clip(1 - q[:, 1] / h, 0, 1) * 379).astype(int)
         s.color = np.where(on[:, None] > 0, im[v, u] ** 2.2 * 0.9, s.color)
         s.rough = np.where(on > 0, 0.4, s.rough)
+    # jars, each with a strip of handwriting
+    for i, (n, q) in enumerate((('唐辛子', '泣く用'), ('花椒', 'しびれ'), ('胡麻', '白'), ('海苔', 'もみ'), ('生姜', '甘酢'), ('大蒜', '醤油漬'))):
+        def strip(d, w, h, n=n, q=q):
+            d.rectangle((0, 0, w, h), '#eee6cc')
+            for o in (w // 4, 3 * w // 4):
+                write(d, n, o, 14, 120, '#1a1a1c', 'yuji-mai', 400, middle=True)
+                write(d, q, o, 150, 50, '#a81a14', weight=800, middle=True)
+        m = np.eye(4)
+        m[:3, 3] = np.linspace(-1.08, -0.22, 6)[i], Y[2] + 0.006, 0.46 + 0.02 * (i % 2)
+        d = s.P - m[:3, 3]
+        s.wrap(a.label(1100, 220, strip), m, 0.045, 0.115, s.of('tag') * (np.hypot(d[:, 0], d[:, 2]) < 0.068) * (d[:, 1] > 0.03) * (d[:, 1] < 0.13), rough=0.6)
     sack = s.of('sack')
     s.lay(sack, np.array([0.62, 0.58, 0.48]) * (0.85 + 0.2 * s.noise(0.01, 57))[:, None], 0.85)
     s.high += sack * (s.noise(0.012, 58, 3) - 0.5) * 0.003

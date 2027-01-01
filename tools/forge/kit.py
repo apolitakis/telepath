@@ -130,6 +130,11 @@ class Kit:
         f = np.concatenate([np.stack([i, i + 1, i + nu + 2], 1), np.stack([i, i + nu + 2, i + nu + 1], 1)])
         self.add(mat, p, smooth(p, f), uv, f)
 
+    def twin(self, mat, thick=0.0008):
+        """The other side of thin sheets, with the same picture."""
+        for v, n, uv, f in self.parts[mat]:
+            self.parts.setdefault('twin-' + mat, []).append((v - n * thick, -n, uv, np.asarray(f)[:, ::-1]))
+
     def poly(self, mat, points, normal, uv=None):
         """A flat convex outline."""
         p = np.asarray(points, float)

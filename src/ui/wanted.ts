@@ -56,7 +56,12 @@ export class Wanted {
     this.drawn += Math.max(-dt * 1.2, Math.min(dt * 1.5, want - this.drawn));
     this.layers.forEach((paths, i) => {
       const k = Math.max(0, Math.min(1, this.drawn - i)) * paths.length;
-      paths.forEach((p, j) => (p.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, k - j)))));
+      paths.forEach((p, j) => {
+        const done = Math.max(0, Math.min(1, k - j));
+        p.style.strokeDashoffset = String(1 - done);
+        // A round pen leaves a dot before it moves.
+        p.style.visibility = done > 0 ? 'visible' : 'hidden';
+      });
     });
     this.root.classList.toggle('on', this.drawn > 0.02);
     const quiet = w.tick - alarm.news > 1200;

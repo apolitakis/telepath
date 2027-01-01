@@ -1,5 +1,5 @@
 import { length } from '../sim/math.ts';
-import { PLAYER, ruling } from '../sim/mind.ts';
+import { believe, PLAYER, ruling } from '../sim/mind.ts';
 import { sings } from '../sim/choir.ts';
 import { hides, VEIL } from '../sim/mirage.ts';
 import type { Cast } from '../sim/people.ts';
@@ -45,6 +45,15 @@ const hunts = (w: World, id: number): void => {
   p.mind.wants = { do: 'post' };
   p.post = { x: p.x, y: p.y, z: p.z, yaw: Math.PI * 0 };
 };
+/** And makes them see you and fire, whatever happened to them before. */
+const shoots = (w: World, id: number): void => {
+  const p = w.people[id - 1];
+  Object.assign(p, { down: false, health: p.kind.health, disarmed: false });
+  p.mind.feels = { ...p.mind.temper };
+  p.mind.sides.set(PLAYER, 'foe');
+  p.mind.sees.set(PLAYER, 1);
+  believe(p.mind, PLAYER, w.player.x, w.player.y, w.player.z, 1, w.tick);
+};
 /** Lessons take place on the roof across the canal. Here x is to the right of where you start and z how far away, both from 0. */
 const on = (x: number, z: number): [number, number, number] => [DECK.x + x, DECK.y, DECK.z - z];
 const guard = (x: number, z: number, yaw = 180): Cast => ({ kind: 'guard', at: on(x, z), yaw, side: 'none' });
@@ -63,6 +72,21 @@ export const LESSONS: readonly Lesson[] = [
       { say: 'Tap {dash} to dash', why: 'In the air too', mark: along(67.4), done: (w) => did(w, 'dash') },
       { say: 'Somebody is behind that wall. Hold {listen}', why: 'What they think and feel shows, even through walls', mark: 1, done: (_, m) => m.listened > 80 },
       { say: 'Go around, look at the guard and Spike him with {spike}', why: 'Three in a row go deep and break what he’s doing', mark: 2, done: (w) => did(w, 'crack') },
+    ],
+  },
+  {
+    id: 'lucid', name: 'Lucid', hands: ['hold', 'push'],
+    people: [guard(-1.6, 13, 180), guard(3.6, 10, 190)],
+    steps: [
+      { say: 'Hold {jump}', why: 'As long as you hold it, you go on rising', done: (w) => did(w, 'leap') },
+      { say: 'Jump, and press {jump} again in the air', why: 'You fly where you look. {sprint} makes it fast', done: (w) => did(w, 'soar') },
+      { say: 'Leap once more, and press {crouch} up there', why: 'You land like a hammer', begin: land, done: (w) => did(w, 'slam') },
+      { say: 'He’s going to shoot. Hold {listen}', why: 'Time crawls, and the thin ring is how long you can keep it up', mark: 1, begin: (w) => shoots(w, 1), done: (w, m) => w.powers.slow === 1 && m.listened > 50 },
+      { say: 'Look at him and hold {left} when he fires', why: 'Bullets stop where your hand says so', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'stopped') },
+      { say: 'Stop them again, and press {right} as well', why: 'They go home', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'return') },
+      { say: 'Hold {left} at the other one, swing him, let go', why: 'Or press {right}, and he flies straight', mark: 2, begin: calmDown, done: (w) => did(w, 'thud') },
+      { say: 'Tap {left} at his gun', why: 'A quick press takes it. Without one, they’re pulled to you', mark: (w) => w.people.find((p) => !p.down && !p.disarmed) ?? null, begin: calmDown, done: (w) => did(w, 'snatch') },
+      { say: 'Press {right} at the ground', why: 'You push the world, and it weighs more. At people, they fly', done: (w) => did(w, 'recoil') || did(w, 'push') },
     ],
   },
   {
@@ -130,6 +154,11 @@ function acts(w: World, id: number, act: string): boolean {
   const { mind } = w.people[id - 1];
   return (mind.wants.do === 'wish' && mind.wants.act === act) || mind.plans.some((p) => p.act === act);
 }
+/** Both feet on the ground, and a full store. */
+function land(w: World): void {
+  w.player.flying = false;
+  w.player.lift = 1;
+}
 /** The last idea ends, so that the next one is seen at once. */
 function calmDown(w: World): void {
   for (const p of w.people) {
@@ -137,6 +166,7 @@ function calmDown(w: World): void {
     p.mind.wary = 0;
     p.mind.sides.set(PLAYER, 'none');
     p.health = p.kind.health;
+    p.down = false;
     if (p.mind.wants.do === 'wish') p.mind.wants = { do: 'post' };
   }
 }

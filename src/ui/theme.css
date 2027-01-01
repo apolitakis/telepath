@@ -40,6 +40,12 @@ kbd .full { fill: currentColor; }
 
 /* In play there is almost nothing: a dot, and the name of what a hand could do. */
 .dot { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 70%, transparent); transition: opacity 0.15s, transform 0.12s; }
+/* What is left of your focus. It only shows while it changes. */
+.focus { position: fixed; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; pointer-events: none; opacity: 0; transition: opacity 0.35s; }
+.focus.on { opacity: 1; transition-duration: 0.08s; }
+.focus circle { fill: none; stroke: #fff; stroke-width: 1; transform: rotate(-90deg); }
+.focus circle:first-child { stroke: var(--ink); stroke-width: 1.5; opacity: 0.45; }
+.focus.low circle:last-child { stroke: var(--sign); }
 /* A mind is in reach. */
 .dot.mind { transform: scale(2.6); background: transparent; box-shadow: inset 0 0 0 0.8px #fff, 0 0 0 0.6px var(--ink); }
 /* Where the barrel points, which isn't where you look. */

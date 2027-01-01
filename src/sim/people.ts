@@ -227,6 +227,7 @@ export function stepPeople(w: World): void {
       moveBody(w.space, fall(p), DT);
       continue;
     }
+    p.flew = 0;
     decide(w, p);
     act(w, p);
   }

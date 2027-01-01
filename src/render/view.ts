@@ -12,10 +12,12 @@ import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
 import { FLAT } from './street-life.ts';
 import { clouds } from './smoke.ts';
+import { warps } from './lucid.ts';
+import { pace } from '../sim/lucid.ts';
 import { Guns } from './guns.ts';
 import { loadHands } from './hand-skin.ts';
 import { loadPeople } from './real.ts';
-import { Hands } from './hands.ts';
+import { Hands, tempo } from './hands.ts';
 import { lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { NightCity } from './night-city.ts';
@@ -276,7 +278,10 @@ export class View {
   draw(world: World, eyes: Eyes, seconds: number, part = 1, listening = false, paint = true): void {
     this.finish.use(this.settings);
     this.fit();
-    clouds.length = 0;
+    clouds.length = warps.length = 0;
+    // While the world is slow, your eyes are as quick as ever, and your hands nearly.
+    const quick = 1 / pace(world);
+    tempo.hand = Math.min(3, quick);
     shared.time.value = seconds;
     tread(world.player, seconds, eyes.yaw);
     for (const p of world.people) if (!p.kind.flies) tread(p, seconds, p.yaw);
@@ -297,23 +302,23 @@ export class View {
     const dim = this.sun.brightness(eyes.x, eyes.y, eyes.z);
     const want = Math.max(this.eyes * 1.45, Math.min(this.night ? 2.6 : 1.9, this.eyes / Math.max(this.night ? 0.08 : 0.12, dim)));
     const passed = Math.max(0, Math.min(0.1, seconds - this.seconds));
-    this.open += (want - this.open) * (this.seconds < 0 ? 1 : 1 - Math.exp(-passed * 2.2));
+    this.open += (want - this.open) * (this.seconds < 0 ? 1 : 1 - Math.exp(-passed * quick * 2.2));
     this.seconds = seconds;
     const me = world.player;
     this.pace += (Math.min(1, Math.hypot(me.vx, me.vz) / 5) * (me.grounded ? 1 : 0) - this.pace) * Math.min(1, passed * 9);
     this.air += ((me.grounded ? 0 : Math.max(-1, Math.min(1, -me.vy / 8))) - this.air) * Math.min(1, passed * 9);
-    this.hands.update(passed, this.camera, eyes, { stride: eyes.stride ?? 0, pace: this.pace, air: this.air, low: eyes.low ?? me.low, health: me.health }, seconds, this.settings);
+    this.hands.update(passed * tempo.hand, this.camera, eyes, { stride: eyes.stride ?? 0, pace: this.pace, air: this.air, low: eyes.low ?? me.low, health: me.health }, seconds, this.settings);
     this.handCamera.position.copy(this.camera.position);
     this.handCamera.quaternion.copy(this.camera.quaternion);
     this.finish.mood.open.value = this.open;
     const { stage } = this;
     stage.doors.update(world.space.doors);
     this.crowd.update(world, part, seconds, this.camera.position);
-    this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
+    this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
-    this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 });
+    this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 }, part);
     this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'));
     this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];
     this.sparks.update(seconds, this.hands.left.palm(new Vector3()), this.hands.right.palm(new Vector3()));
@@ -321,7 +326,11 @@ export class View {
     this.skin(world);
     this.thoughts.update(world, this.crowd, this.camera, passed, seconds, this.listen);
     const { mood } = this.finish;
-    mood.listen.value = this.listen;
+    // In slow time the look of it takes the place of the listening one.
+    const { slow } = world.powers;
+    mood.slow.value = slow;
+    mood.listen.value = this.listen * (1 - slow * 0.55);
+    this.finish.warp(this.camera, [0.35, 1, 1.5][this.settings.bend]);
     // What you carry stands at the edge of your eyes.
     const { carry } = world.powers;
     this.edge += ((carry ? 0.2 + 0.25 * Math.min(1, carry.much) : 0) - this.edge) * (1 - Math.exp(-passed * 5));

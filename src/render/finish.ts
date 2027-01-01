@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, Color, DepthTexture, HalfFloatType, LinearFilter, ShaderMaterial, Uniform, Vector2, Vector4, WebGLRenderTarget,
+  AdditiveBlending, Color, DepthTexture, HalfFloatType, LinearFilter, ShaderMaterial, Uniform, Vector2, Vector3, Vector4, WebGLRenderTarget,
   type IUniform, type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
@@ -7,9 +7,13 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Area } from '../content/area.ts';
 import type { Settings } from '../app/settings.ts';
 import type { Look } from '../content/looks.ts';
+import { warps } from './lucid.ts';
 import { NightAir } from './night-air.ts';
 
 const STEPS = 6;
+/** As many places can bend the air at once. */
+const WARPS = 20;
+const seen = new Vector3();
 const CORNER = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -49,6 +53,10 @@ export class Finish {
     bright: new Uniform(new Color(1.02, 1, 0.97)),
     /** How much light falls on the film at night, and 0 by day. */
     film: new Uniform(0),
+    /** Where air bends the picture: place on screen, how wide, how strongly. A ring has a width below 0. */
+    warps: new Uniform(Array.from({ length: WARPS }, () => new Vector4())),
+    /** How far time has slowed down. */
+    slow: new Uniform(0),
     /** Eyes open wider in dim rooms. */
     open: new Uniform(1),
   };
@@ -113,8 +121,8 @@ export class Finish {
         uniform sampler2D from;
         uniform sampler2D glow;
         uniform vec3 tint, dark, bright;
-        uniform vec4 ink;
-        uniform float film, glows, edge, bend, time, listen, flash, saturation, open;
+        uniform vec4 ink, warps[${WARPS}];
+        uniform float film, glows, edge, bend, time, listen, flash, saturation, open, slow;
         varying vec2 vUv;
 
         float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -145,8 +153,21 @@ export class Finish {
           vec2 round_ = off * vec2(wide, 1.0);
           float rim = smoothstep(0.32, 0.95, length(round_));
           vec2 at = vUv + bend * rim * 0.05 * vec2(noise(vUv * 5.0 + time * 0.7) - 0.5, noise(vUv * 5.0 + 9.0 - time * 0.6) - 0.5);
+          for (int i = 0; i < ${WARPS}; i++) {
+            vec4 w = warps[i];
+            if (w.w == 0.0) break;
+            vec2 to = (vUv - w.xy) * vec2(wide, 1.0);
+            float far = length(to) / abs(w.z);
+            if (far > 1.25 || far < 0.001) continue;
+            // A ring has one steep edge, a lens has ripples in it.
+            float push_ = w.z < 0.0 ? -exp(-pow((far - 0.86) / 0.13, 2.0)) * sign(far - 0.86 + 0.3) : sin(far * 15.7 - time * 30.0) * pow(max(0.0, 1.0 - far), 1.5) * smoothstep(0.0, 0.2, far);
+            at += normalize(to) / vec2(wide, 1.0) * push_ * w.w;
+          }
           vec2 texel = 1.0 / vec2(textureSize(from, 0));
           vec3 c = texture2D(from, at).rgb;
+          // In slow time the colors of light come in one after another at the rim.
+          float split = slow * 0.0065 * dot(round_, round_);
+          if (split > 0.0) c = vec3(texture2D(from, at - off * split * 2.0).r, c.g, texture2D(from, at + off * split * 2.0).b);
           // A touch of contrast between neighbors.
           vec3 around = texture2D(from, at + vec2(texel.x, 0.0)).rgb + texture2D(from, at - vec2(texel.x, 0.0)).rgb + texture2D(from, at + vec2(0.0, texel.y)).rgb + texture2D(from, at - vec2(0.0, texel.y)).rgb;
           c = max(c + clamp((c - around * 0.25) * 0.25, vec3(-0.06), vec3(0.06)), vec3(0.0));
@@ -154,6 +175,9 @@ export class Finish {
           float light = dot(c, vec3(0.25, 0.6, 0.15));
           // Listening drains the world a little, so that thoughts stand out. What glows stays.
           c = mix(c, mix(vec3(light), c, 0.35) * vec3(0.5, 0.56, 0.7), listen * smoothstep(2.2, 0.9, light));
+          // And what has no light of its own goes green and still, like an old screen.
+          float gray = dot(c, vec3(0.25, 0.6, 0.15));
+          c = mix(c, mix(vec3(gray), c, 0.62) * vec3(0.74, 1.08, 0.86), slow * smoothstep(3.0, 0.6, gray));
           c += texture2D(glow, at).rgb * open * glows * (1.0 + listen * 0.6);
           light = dot(c, vec3(0.25, 0.6, 0.15));
           // Shadows lean to violet and lights to warm, which is most of what painters do with sun.
@@ -226,6 +250,25 @@ export class Finish {
     for (const t of this.shown) t.setSize(width, height);
     this.smooth.setSize(width, height);
     this.steps.forEach((t, i) => t.setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1))));
+  }
+
+  /** `much` is the setting for bent pictures, 0 to about 2. */
+  warp(camera: PerspectiveCamera, much: number): void {
+    const list = this.mood.warps.value;
+    let n = 0;
+    const tall = 2 * Math.tan((camera.fov * Math.PI) / 360);
+    // The strongest first, for when there are more than fit.
+    for (const w of much > 0 ? warps.toSorted((p, q) => q.much - p.much) : []) {
+      if (n === WARPS) break;
+      seen.copy(w.at).applyMatrix4(camera.matrixWorldInverse);
+      const far = -seen.z;
+      if (far < 0.15) continue;
+      const wide = Math.min(3, w.wide / (far * tall));
+      if (wide < 0.004) continue;
+      seen.applyMatrix4(camera.projectionMatrix);
+      list[n++].set(seen.x * 0.5 + 0.5, seen.y * 0.5 + 0.5, w.ring ? -wide : wide, Math.min(0.05, wide * 0.16) * w.much * much);
+    }
+    if (n < WARPS) list[n].w = 0;
   }
 
   render(scene: Scene, camera: PerspectiveCamera, over: Scene | null, overCamera: PerspectiveCamera): void {

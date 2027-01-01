@@ -61,6 +61,9 @@ const STANCES = {
   /** Whose are these? */
   hands: { ...STAND, handR: [0.13, 1.28, -0.34], handL: [-0.13, 1.3, -0.34], lean: 0.12, nod: 0.5, hunch: 0.2, sink: 0.03, gunDown: 1.45, gunSide: 0.5 },
   daze: { ...STAND, handR: [0.13, 1.66, -0.1], handL: [-0.13, 1.68, -0.1], lean: 0.12, nod: 0.25, hunch: 0.6, sink: 0.08, gunDown: 1.2, gunSide: 0.6 },
+  /** Nothing under the feet, and nothing to hold on to. */
+  hung: { ...STAND, handR: [0.44, 1.36, -0.12], handL: [-0.42, 1.44, -0.06], lean: -0.14, nod: -0.16, hunch: 0.5, gunDown: 1.1, gunSide: 0.9 },
+  flung: { ...STAND, handR: [0.34, 1.3, -0.42], handL: [-0.34, 1.34, -0.42], lean: 0.5, nod: 0.4, hunch: 0.2, gunDown: 0.5, gunSide: 0.8 },
   crack: { ...STAND, handR: [0.3, 1.0, -0.22], handL: [-0.3, 1.06, -0.18], lean: 0.42, nod: 0.5, hunch: 0, sink: 0.36, gunDown: 1.3, gunSide: 0.6 },
 } as const satisfies Record<string, Stance>;
 /** What people without a gun do with their hands while nothing happens. */
@@ -223,6 +226,7 @@ class Body implements Shown {
   private seconds = 0;
   private stance(p: Person): Stance {
     if (p.says?.text === 'hands' && this.tick - p.says.tick < 100) return STANCES.hands;
+    if (p.borne) return p.borne === 'held' ? STANCES.hung : STANCES.flung;
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
     const rules = ruling(p.mind);
     if (p.gun.phase === 'aim' || p.gun.phase === 'fire') return STANCES.aim;
@@ -306,7 +310,13 @@ class Body implements Shown {
     this.shots = fired;
     this.kick = ease(this.kick, 0, 14, dt);
 
-    this.fell = p.down ? Math.min(1, this.fell + dt / 0.72) : 0;
+    // Whoever was thrown goes down flat, and gets up again.
+    const flat_ = p.flew > 0 && !p.borne && p.daze > 26;
+    this.fell = p.down ? Math.min(1, this.fell + dt / 0.72) : flat_ ? Math.min(1, Math.max(0.5, this.fell) + dt / 0.3) : Math.max(0, this.fell - dt / 0.5);
+    // In the air the body tips the way it flies, and the legs come after.
+    const air = go('air', p.borne ? 1 : 0, 12);
+    const fling = go('fling', p.borne === 'flung' ? Math.min(1.15, Math.hypot(p.vx, p.vy, p.vz) / 11) : p.borne ? 0.16 : 0, 9);
+    if (p.borne === 'flung' && speed > 1) [this.fallX, this.fallZ] = [vx, vz];
     const knees = Math.min(1, this.fell / 0.4);
     const over = Math.max(0, (this.fell - 0.22) / 0.78);
     const lie = over * over * (3 - 2 * over);
@@ -349,6 +359,11 @@ class Body implements Shown {
       head.rotation.x += lie * 0.25;
       head.rotation.y += lie * 0.5;
     }
+    if (fling > 0.01 && this.fell === 0) {
+      const l = Math.hypot(this.fallX, this.fallZ) || 1;
+      q1.setFromAxisAngle(tmp[0].set(this.fallZ / l, 0, -this.fallX / l), -fling * 0.85);
+      hips.quaternion.premultiply(q1);
+    }
     hips.updateMatrixWorld(true);
 
     // --- Legs ---
@@ -367,10 +382,15 @@ class Body implements Shown {
         const l = Math.hypot(this.fallX, this.fallZ) || 1;
         target.lerp(tmp[2].set(hips.position.x - (this.fallX / l) * 0.72 + side * 0.15 * Math.abs(this.fallZ / l), 0.08, hips.position.z - (this.fallZ / l) * 0.72 + side * 0.15 * Math.abs(this.fallX / l)), lie);
       }
+      if (air > 0.01 && lie === 0) {
+        const l = Math.hypot(this.fallX, this.fallZ) || 1;
+        const kick = Math.sin(seconds * 5.5 + side * 1.4) * 0.07 * (p.borne === 'held' ? 1 : 0.3);
+        target.lerp(tmp[2].set(hips.position.x + side * 0.13 + (this.fallX / l) * fling * 0.62, hips.position.y - 0.8 + fling * 0.22, hips.position.z + 0.06 + kick + side * 0.06 + (this.fallZ / l) * fling * 0.62), air);
+      }
       const pole = tmp[3].set(side * 0.12 + wayX * 0.1, 0.1 * (1 - lie), -1);
       this.limb(thigh, shin, target, pole);
       this.bones[foot].quaternion.copy(this.bones[shin].getWorldQuaternion(q1).invert());
-      this.bones[foot].rotateX(-lift * 3.2 * Math.max(0, -wayZ) - lie * 0.8);
+      this.bones[foot].rotateX(-lift * 3.2 * Math.max(0, -wayZ) - lie * 0.8 - air * 0.55);
     }
 
     // --- Arms and gun ---

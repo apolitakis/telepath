@@ -91,9 +91,19 @@ export const POSES = {
   reload: { at: [0.13, -0.085, -0.36], turn: [0.85, 0.3, -2.05], curl: [0.4, 0.12, 0.79, 0.83, 0.87], spread: 0, wrist: 0, bend: 0.42 },
   /** Brings a full magazine from below. */
   feed: { at: [0.1, -0.24, -0.34], turn: [0.9, 0.5, -2.3], curl: [0.42, 0.5, 0.55, 0.6, 0.65], spread: 0, wrist: 0.1 },
+  /** Fingers bent around a weight that hangs over there. */
+  hold: { at: [0.12, -0.07, -0.54], turn: [0.95, 0.12, -0.1], curl: [0.3, 0.3, 0.22, 0.28, 0.36], spread: 1.25, wrist: 0.5 },
+  /** No. */
+  halt: { at: [0.1, -0.03, -0.56], turn: [1.15, 0.06, -0.02], curl: [0.12, 0.02, 0.0, 0.02, 0.06], spread: 0.95, wrist: 0.85 },
+  shove: { at: [0.06, -0.08, -0.62], turn: [1.0, 0.04, -0.02], curl: [0.05, 0.0, 0.0, 0.0, 0.03], spread: 1.1, wrist: 0.95 },
+  /** Fingertips along a wall that is floor for the moment. */
+  along: { at: [0.3, -0.06, -0.47], turn: [0.55, -0.5, 0.75], curl: [0.15, 0.08, 0.06, 0.08, 0.14], spread: 0.8, wrist: 0.35 },
   /** On its stand, waiting to be taken. */
   offer: { at: [0.15, -0.02, -0.42], turn: [0.7, 0.45, -0.6], curl: [0.2, 0.15, 0.18, 0.24, 0.3], spread: 0.6, wrist: 0.2 },
 } as const satisfies Record<string, Pose>;
+
+/** How much faster than the world your hands are. Only slow time changes it. */
+export const tempo = { hand: 1 };
 
 const spot = new Vector3();
 const between = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));

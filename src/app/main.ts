@@ -5,6 +5,7 @@ import { FEELING } from '../content/feelings.ts';
 import { armed, gunNear, newArm, take } from '../sim/guns.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
+import { lucid, pace as paceOf } from '../sim/lucid.ts';
 import { FEELINGS, PLAYER, sideOf } from '../sim/mind.ts';
 import { newPerson, type Cast } from '../sim/people.ts';
 import { DT } from '../sim/player.ts';
@@ -107,6 +108,7 @@ controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
 
 const dot = h('div.dot');
+const focus = focusArc();
 const offer = h('div.offer', { hidden: true });
 const word = h('div.word', { hidden: true });
 const hint = h('div.hints', { hidden: true });
@@ -114,14 +116,14 @@ const perf = h('div.perf');
 const dark = h('div.dark');
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
-document.body.append(view.canvas, voices.root, dot, offer, hint, lesson.root, panel.root, word, playing, dark, pages.root, perf);
+document.body.append(view.canvas, voices.root, dot, focus.root, offer, hint, lesson.root, panel.root, word, playing, dark, pages.root, perf);
 pages.first = [{ label: 'Learn the powers', press: () => { learn = true; pages.onGo(); } }, { label: 'Watch every power', press: () => { watch(0); pages.onGo(); } }];
 
 /** The eyes at the last tick and the one before, to draw between. */
 const eyes = {
   // `y` is where your feet are and `tall` how far the eyes are above them. In somebody else's head `y` is all of it.
   from: { x: 0, y: 0, z: 0, tall: 0, dip: 0, strode: 0 }, to: { x: 0, y: 0, z: 0, tall: 0, dip: 0, strode: 0 },
-  dip: 0, dipSpeed: 0, bob: 0, nod: 0, tall: 0, low: 0, seen: 0, fly: { x: 0, y: 0, z: 0, left: 0 },
+  dip: 0, dipSpeed: 0, bob: 0, nod: 0, lean: 0, tall: 0, low: 0, seen: 0, fly: { x: 0, y: 0, z: 0, left: 0 },
 };
 /** How long the way behind other eyes takes, in seconds. */
 const FLY = 0.24;
@@ -152,7 +154,9 @@ let listening = false;
 /** Ticks since the player was knocked out. */
 let out = 0;
 let late = 0;
+/** The world's time, and your own. They only part while time crawls. */
 let seconds = 0;
+let real = 0;
 let notes: Note[] = readNotes();
 
 function say(text: string, forSeconds = 1.6): void {
@@ -233,6 +237,13 @@ function tick(from: InputFrame): void {
     else if (e.what === 'refuse') say(e.how < 1 ? 'Too set on you. Daze them with Spikes first' : world.people[e.who - 1].kind.flies ? 'Nobody in there. Follow the thread' : world.people[e.who - 1].shut ? 'The helmet shuts you out' : 'Not twice', 1.4);
     else if (e.what === 'hush' && e.who === PLAYER) say('Hushed. Nothing leaves your head for a while', 2.6);
     else if (e.what === 'thing') sayThing();
+    else if (e.what === 'leap') first('leap', 'Jump again up there, and you fly', 3);
+    else if (e.what === 'crawl') first('crawl', 'Time crawls while you listen', 3);
+    else if (e.what === 'stopped') first('stopped', 'Your other hand sends them home', 3);
+    else if (e.what === 'snatch') first('snatch', 'That was his gun', 2.2);
+    else if (e.what === 'close') first('close', 'That close wakes you up. Focus comes back', 3);
+    else if (e.what === 'awe') first('awe', 'They saw that. Seeing it often enough breaks them', 3.4);
+    else if (e.what === 'spent') say('No focus left. Stand still for a moment', 1.6);
     else if (e.what === 'draw') first('draw', 'Nobody ever taught you this. Watch it wander', 3);
     else if (e.what === 'fire' && ++fired === 7) first('lend', 'Listen to a guard as you aim. They know how', 3.6);
     else if (e.what === 'ping') first('ping', 'Armor. It holds for a few', 2.4);
@@ -264,7 +275,7 @@ function tick(from: InputFrame): void {
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
   const rise = eyes.to.y - eyes.from.y;
   if (world.player.grounded && !world.player.climb && !world.powers.ride && eyes.fly.left <= 0 && Math.abs(rise) > 0.08 && Math.abs(rise) < 0.4) eyes.dip -= rise;
-  for (const e of world.happened) if (e.what === 'land') eyes.dipSpeed -= Math.min(2.4, e.how * 0.16);
+  for (const e of world.happened) if (e.what === 'land' || e.what === 'slam') eyes.dipSpeed -= Math.min(e.what === 'slam' ? 4.2 : 2.4, e.how * 0.16);
   eyes.dipSpeed += (-eyes.dip * 190 - eyes.dipSpeed * 20) * DT;
   eyes.dip += eyes.dipSpeed * DT;
   eyes.to.dip = eyes.dip;
@@ -283,6 +294,9 @@ function rumble(): void {
     else if (what === 'tie' || what === 'lie' || what === 'trade' || what === 'forget' || what === 'twitch') pads.rumble(0.1, 0.6, 70, now);
     else if (what === 'fire') pads.rumble(0.55, 0.9, 70, now);
     else if (what === 'plate') pads.rumble(0.5, 0.4, 90, now);
+    else if (what === 'slam' || what === 'kick' || what === 'push' || what === 'return' || what === 'burst') pads.rumble(1, 0.7, 170, now);
+    else if (what === 'leap' || what === 'recoil' || what === 'grip' || what === 'kickoff') pads.rumble(0.4, 0.5, 90, now);
+    else if (what === 'stopped' || what === 'close') pads.rumble(0.1, 0.9, 50, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
     else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
   }
@@ -321,7 +335,7 @@ function wield(to: number): void {
 const under = h('small');
 
 /** Each system has a stand of its own up there. The other stands teach how to mix. */
-const taughtBy = (kit = 'borrow'): string => (SYSTEMS.some((s) => s.id === kit) ? kit : 'mix');
+const taughtBy = (kit = 'lucid'): string => (SYSTEMS.some((s) => s.id === kit) ? kit : 'mix');
 /** The song from before you went up, and where you were. */
 let song0 = '';
 let below: Where = where === 'roof' ? 'plaza' : where;
@@ -407,7 +421,7 @@ lesson.onEnd = () => {
   Object.assign(controls, { yaw, pitch });
   settle();
   const left = untaught();
-  say(left ? (left.kit === 'borrow' ? 'Now pick a power' : 'That’s all of it. Pick the next one') : 'That was the last one', 4);
+  say(left ? (left === TEACHERS[0] ? 'Now pick a power' : 'That’s all of it. Pick the next one') : 'That was the last one', 4);
   under.textContent = 'Or take the lift down to the city';
 };
 const untaught = (): (typeof TEACHERS)[number] | undefined => TEACHERS.find((s) => !finished().includes(taughtBy(s.kit)));
@@ -455,14 +469,17 @@ function look(part: number): Eyes {
   const { from, to } = eyes;
   const bob = [0, 0.4, 1][settings.bob];
   const pace = Math.min(1, Math.hypot(p.vx, p.vz) / 7) * (p.grounded ? 1 : 0);
-  const passed = Math.max(0, Math.min(0.1, seconds - eyes.seen));
-  eyes.seen = seconds;
+  const passed = Math.max(0, Math.min(0.1, real - eyes.seen));
+  eyes.seen = real;
   // Everything here moves with the frame, not with the tick, or a fast screen shows steps.
   const toward = (now: number, want: number, rate: number): number => now + (want - now) * (1 - Math.exp(-passed * rate));
   const between = (a: number, b: number): number => a + (b - a) * part;
   eyes.bob = toward(eyes.bob, pace, 9);
   eyes.tall = toward(eyes.tall, between(from.tall, to.tall), 18);
   eyes.low = toward(eyes.low, p.low, 14);
+  // Along a wall the head leans away from it, a little.
+  const lean = p.wall ? (p.wall.nx * Math.cos(controls.yaw) - p.wall.nz * Math.sin(controls.yaw)) * -0.13 : 0;
+  eyes.lean = toward(eyes.lean, lean * [0, 0.55, 1][settings.bob], 8);
   const stride = (between(from.strode, to.strode) / 1.9) * Math.PI;
   const nod = p.climb ? Math.sin(Math.min(1, p.climb.t + (part * DT) / p.climb.time) * Math.PI) * 0.16 * bob : 0;
   eyes.nod = toward(eyes.nod, nod, 20);
@@ -474,7 +491,7 @@ function look(part: number): Eyes {
     x: way(from.x, to.x, eyes.fly.x),
     y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
-    yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob, stride, low: eyes.low,
+    yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob + eyes.lean, stride, low: eyes.low,
   };
 }
 
@@ -565,6 +582,7 @@ pages.tools = (): Row[] => {
       for (const p of world.people) Object.assign(p.mind, { feels: { what: FEELINGS[moods], much: 1, about: -1 }, wants: { do: 'post' } });
     } },
     { label: 'Time', value: () => ['Stands still', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'You always move. Stands still stops only the others.' },
+    { label: 'Flying', value: () => (world.powers.wings ? 'With every power' : 'Only with Lucid'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Jump, and jump again in the air.' },
     { label: 'Minds', value: () => (showMinds ? 'All five parts' : 'When you Listen'), change: () => void (showMinds = !showMinds), tip: 'What they see, believe, feel, want and remember.' },
     ...(settings.guns > 0 ? [{ label: 'Gun', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Put away'), change: () => {
       // Around in a circle: the pistol, a guard's, none.
@@ -886,11 +904,15 @@ function frame(now: number): void {
   chase(now);
   const running = controls.active && !trip.classList.contains('on');
   if (running) {
-    late += dt * (speed || 1);
-    seconds += dt;
+    const slow = paceOf(world);
+    late += dt * (speed || 1) * slow;
+    seconds += dt * slow;
+    real += dt;
+    // A press doesn't wait for slow time.
+    if (slow < 0.9 && controls.fresh) late = Math.max(late, DT);
     for (let i = 0; late >= DT && i < 6; i++, late -= DT) tick(controls.read());
     if (late > DT) late = 0;
-  } else if (pages.open === 'title') seconds += dt;
+  } else if (pages.open === 'title') real = seconds += dt;
   if (running && !dressing && pace.frame(dt)) view.scale = pace.scale;
   // Behind the page where a clip is made the picture waits, which makes it quicker.
   if (!filming) show(running ? late / DT : 1);
@@ -984,8 +1006,29 @@ function show(part: number, paint = true): void {
   const off = (angle: number): string => `${((Math.tan(angle) / Math.tan((view.camera.fov * Math.PI) / 360)) * innerHeight) / 2}px`;
   dot.style.translate = gun ? `${off(-world.arm.yaw)} ${off(-world.arm.pitch)}` : '';
   dot.classList.toggle('mind', !gun && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
+  focus.show(world, real, pages.open === null);
   offers();
   hints();
+}
+
+/** What is left of your focus: a thin arc around the dot, and nothing while there is plenty. */
+function focusArc(): { root: HTMLElement; show(w: World, now: number, on: boolean): void } {
+  const root = h('div.focus');
+  root.innerHTML = '<svg viewBox="-20 -20 40 40"><circle r="16" pathLength="100"/><circle r="16" pathLength="100"/></svg>';
+  const line = root.querySelectorAll('circle')[1];
+  let was = 1;
+  let busy = -9;
+  return {
+    root,
+    show(w, now, on) {
+      const { lift } = w.player;
+      if (lift < 0.995 && Math.abs(lift - was) > 1e-4) busy = now;
+      root.classList.toggle('on', on && lucid(w) && now - busy < 0.7);
+      root.classList.toggle('low', lift < 0.22);
+      if (lift !== was) line.style.strokeDasharray = `${(lift * 100).toFixed(1)} 100`;
+      was = lift;
+    },
+  };
 }
 
 // --- For tools and curious people ---
@@ -1036,6 +1079,7 @@ window.telepath = {
     for (let i = 0; i < n; i++) {
       tick({ ...STILL, yaw: controls.yaw, pitch: controls.pitch, ...input });
       seconds += DT;
+      real += DT / paceOf(world);
       if (i % 2 === 1) show(1, false);
     }
   },

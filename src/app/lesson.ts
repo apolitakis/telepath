@@ -1,5 +1,6 @@
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON } from '../sim/input.ts';
+import { pace } from '../sim/lucid.ts';
 import type { World } from '../sim/world.ts';
 import { headAt } from '../content/hints.ts';
 import { LESSONS, type Learned, type Lesson as Plan } from '../content/lessons.ts';
@@ -60,7 +61,7 @@ export class Lesson {
       return;
     }
     memory.t++;
-    if (input.buttons & BUTTON.listen) memory.listened++;
+    if (input.buttons & BUTTON.listen) memory.listened += 1 / pace(w);
     if (!plan.steps[this.at].done(w, memory)) return;
     this.rest = PAUSE;
     this.root.classList.add('done');

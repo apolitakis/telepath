@@ -9,7 +9,7 @@ import {
  */
 export const COVERS = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 
-const LINES = 160;
+const LINES = 260;
 const PARTS = 22;
 
 /** Ribbons of light that face the eyes. Everything is written anew each frame. */

@@ -5,8 +5,9 @@ import { PLAYER, type Feeling } from '../sim/mind.ts';
 import type { Side, Thing } from '../sim/powers.ts';
 import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
-import { POSES, type Hands, type Pose } from './hands.ts';
+import { POSES, tempo, type Hands, type Pose } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
+import { Lucid } from './lucid.ts';
 import type { Crowd } from './people.ts';
 import { mannerOf, MANNERS, teach, type Sparks } from './sparks.ts';
 import { Systems } from './systems.ts';
@@ -110,6 +111,7 @@ export class Works {
   readonly shards = new Shards();
   readonly flights: Flight[] = [];
   private readonly systems = new Systems(this);
+  private readonly lucid = new Lucid(this);
   /** Where a lesson wants the eyes to go. */
   mark: Vector3 | null = null;
   private readonly moves: Record<Side, Move | null> = { left: null, right: null };
@@ -137,6 +139,7 @@ export class Works {
     this.moves.left = this.moves.right = null;
     this.surge = 0;
     this.systems.reset();
+    this.lucid.reset();
     this.mark = null;
   }
 
@@ -161,6 +164,8 @@ export class Works {
     const m = this.moves[side];
     if (m) return m;
     if (s.hushed > 0) return { pose: POSES.numb, stiff: 40, damp: 0.9, left: 0 };
+    const own = this.lucid.pose(w, side);
+    if (own) return own;
     if (s.draft?.hand === side) return { pose: s.draft.half === 'place' ? POSES.drag : POSES.turn, stiff: 260, damp: 0.7, left: 0 };
     if (side === 'right' && s.ride && w.people[s.ride.who - 1].kind.gun) return { pose: POSES.grip, stiff: 220, damp: 0.8, left: 0 };
     if (side === 'left' && (s.carry || s.memory)) return { pose: POSES.carry, stiff: 150, damp: 0.7, left: 0 };
@@ -185,6 +190,7 @@ export class Works {
     };
     for (const e of events) {
       this.systems.happen(w, e, hands, crowd, casts);
+      this.lucid.happen(w, e, hands, crowd, casts);
       const hand: Side = e.what === 'take' || e.what === 'enter' || e.what === 'lie' || e.what === 'forget' ? 'left' : 'right';
       const color = e.feeling ? feelingColor(e.feeling) : plain;
       if (e.what === 'shot' && s.ride?.who === e.who) hands.kick = 1;
@@ -416,7 +422,7 @@ export class Works {
     }
   }
 
-  update(w: World, hands: Hands, crowd: Crowd, casts: Casts, camera: PerspectiveCamera, dt: number, seconds: number, input: InputFrame): void {
+  update(w: World, hands: Hands, crowd: Crowd, casts: Casts, camera: PerspectiveCamera, dt: number, seconds: number, input: InputFrame, part = 1): void {
     const { lines, shards, sparks } = this;
     this.shed(w, hands, crowd, casts, camera, dt);
     const s = w.powers;
@@ -424,7 +430,7 @@ export class Works {
     shards.begin();
     for (const side of ['left', 'right'] as const) {
       const m = this.moves[side];
-      if (m && (m.left -= dt) <= 0) this.moves[side] = m.after ?? null;
+      if (m && (m.left -= dt * tempo.hand) <= 0) this.moves[side] = m.after ?? null;
     }
 
     for (let i = this.flights.length - 1; i >= 0; i--) {
@@ -572,6 +578,7 @@ export class Works {
       }
     }
     this.systems.update(w, hands, crowd, camera, dt, seconds, input, this.mark);
+    this.lucid.update(w, hands, crowd, camera, dt, seconds, part);
     lines.end();
     shards.end();
   }

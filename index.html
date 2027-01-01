@@ -9,8 +9,18 @@
       name="claude:search"
       content="Early build of Telepath, a first-person sandbox game for trying out mind powers in a dark, neon-lit cyberpunk city block. Run, climb, dash and cast with a mouse and keyboard or a controller."
     />
+    <style>
+      html { background: #0b0c0e; }
+      .loading { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 max(6vw, calc(50vw - 80vh)) 9vh; color: #efece3; background: linear-gradient(#0b0c0e00 40%, #0b0c0eee 88%), var(--picture, none) center / cover, #0b0c0e; font: 600 max(16px, 1.9vh)/1.3 'Schibsted Grotesk Variable', sans-serif; }
+      .loading h1 { margin: 0 0 0.12em -0.04em; font: 400 max(44px, 7vh)/1 'Dela Gothic One', sans-serif; letter-spacing: -0.02em; }
+      .loading p { margin: 0 0 0.9em; }
+      .loading div { height: max(6px, 0.7vh); background: #efece333; overflow: hidden; }
+      .loading i { display: block; height: 100%; background: #ffd21a; transform: scaleX(0); transform-origin: left; will-change: transform; }
+      .loading.off { opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+    </style>
   </head>
   <body>
+    <div class="loading" role="status"><h1>Telepath</h1><p>Loading</p><div><i></i></div></div>
     <script type="module" src="/src/app/main.ts"></script>
   </body>
 </html>

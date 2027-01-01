@@ -1,4 +1,4 @@
-import { Color, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Scene, WebGLRenderer, Vector3, type Object3D } from 'three';
+import { Color, DepthTexture, FramebufferTexture, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Scene, Texture, WebGLRenderer, Vector3, type Material, type Object3D, type ShaderMaterial } from 'three';
 import type { Area } from '../content/area.ts';
 import { Sparks } from './sparks.ts';
 import type { Settings } from '../app/settings.ts';
@@ -20,6 +20,7 @@ import { Guns } from './guns.ts';
 import { loadHands } from './hand-skin.ts';
 import { loadPeople } from './real.ts';
 import { Hands, tempo } from './hands.ts';
+import { arriving } from './files.ts';
 import { everywhere, lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
@@ -60,6 +61,28 @@ const smog = (y: number): number => {
   const k = Math.max(0.01, y) / 95;
   return ((1 - Math.exp(-k)) / k + 0.16) / 1.16;
 };
+
+const rest = (ms: number): Promise<void> => new Promise((go) => setTimeout(go, ms));
+
+/** The pictures on everything that shows now. The whole city's would fill 11 GB, so the others wait until somebody comes near. */
+function texturesOf(scenes: readonly Scene[]): Set<Texture> {
+  const out = new Set<Texture>();
+  const keep = (v: unknown): void => {
+    if (v instanceof Texture && !v.isRenderTargetTexture && !(v instanceof FramebufferTexture) && !(v instanceof DepthTexture) && v.version > 0) out.add(v);
+  };
+  const seen = new Set<Material>();
+  for (const scene of scenes) scene.traverseVisible((o) => {
+    const { material, count } = o as Partial<Mesh> & { count?: number };
+    if (count === 0) return;
+    for (const m of [material ?? []].flat()) {
+      if (seen.has(m)) continue;
+      seen.add(m);
+      Object.values(m).forEach(keep);
+      for (const u of Object.values((m as Partial<ShaderMaterial>).uniforms ?? {})) keep(u.value);
+    }
+  });
+  return out;
+}
 
 /** One map as it is drawn: its walls, what hangs on them, its doors, and the city around it. Made when you first go there, and kept. */
 class Stage {
@@ -121,8 +144,10 @@ export class View {
   private size = [0, 0, 0, 0];
   /** How sharp the picture may be right now, 0 to 1. */
   scale = 1;
-  /** Called while a look's pictures arrive, with how many of them are here, 0 to 1. */
-  coming: (much: number) => void = () => {};
+  /** Called while a look arrives: the step it is at, and how much of that is done, 0 to 1. */
+  coming: (step: 'files' | 'shaders' | 'textures', much: number) => void = () => {};
+  /** Called before a step that holds up the page. Waits until that can be seen. */
+  holding: (step: 'city' | 'first') => Promise<void> = () => Promise.resolve();
   private stale = true;
   private warmed = false;
   private readonly seen = new Frustum();
@@ -198,7 +223,16 @@ export class View {
     const look = lookOf(id);
     const night = look.style === 4;
     const next = this.stageOf(area);
-    const [light, dress] = await Promise.all([this.sun.load(look, area, next.block.userData.rows as number), next.dressing.load(look, area), night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), night ? loadPeople() : null, night ? loadThings(area.mile ? [...area.props, ...mile().props] : area.props) : null, night ? loadFilms(this.settings.detail === 0 ? 0.5 : 1) : null]);
+    arriving.begin((much) => this.coming('files', much));
+    const [light, , , , , dress] = await Promise.all([
+      this.sun.load(look, area, next.block.userData.rows as number),
+      night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048) : null,
+      arriving.of(loadHands(), 5), night ? loadPeople() : null,
+      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
+      // Last, because it thinks for a while before it fetches anything.
+      next.dressing.load(look, area),
+    ]);
+    await this.holding('city');
     light();
     dress();
     if (next !== this.stage) this.change(next);
@@ -243,16 +277,63 @@ export class View {
     next.dressing.enter();
   }
 
-  /** Builds everything a cast will need, seen or not. Otherwise the first one of each stutters. */
-  warm(): void {
-    this.renderer.setRenderTarget(this.finish.frame);
+  /** Waits until the card has drawn everything it was given. */
+  async drawn(): Promise<void> {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    if (!done) return;
+    for (let tries = 0; tries < 4000; tries++) {
+      if (gl.isContextLost() || gl.getSyncParameter(done, gl.SYNC_STATUS) === gl.SIGNALED) break;
+      await rest(15);
+    }
+    gl.deleteSync(done);
+  }
+
+  /** Whether a look and a map are here already, so that changing to them takes no time. */
+  has(id: string, area: Area): boolean {
+    return this.stages.has(area.id) && (lookOf(id).style !== 4 || this.stages.get(area.id)!.city !== null);
+  }
+
+  /**
+   * Builds everything the first picture and a cast will need, seen or not. Otherwise the first one of each stutters, and the first picture
+   * holds up the page for seconds. Call it after everybody in the world was drawn once without paint. `calmly` leaves the page time to move.
+   */
+  async warm(calmly: boolean): Promise<void> {
+    const { stage, renderer, camera } = this;
+    if (this.night) {
+      stage.props.update(camera.position, null, 0, 0.004);
+      stage.city!.look(camera.position);
+      this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      stage.streets?.update(camera.position, this.seen, this.wet.y, this.settings.things);
+    }
+    renderer.setRenderTarget(this.finish.frame);
     const early = this.warmed ? [] : this.works.warm();
     this.warmed = true;
     this.scene.add(...early);
-    this.renderer.compile(this.scene, this.camera);
+    renderer.compile(this.scene, camera);
     this.scene.remove(...early);
-    this.renderer.compile(this.handScene, this.handCamera);
-    this.renderer.setRenderTarget(null);
+    renderer.compile(this.handScene, this.handCamera);
+    renderer.setRenderTarget(null);
+    if (!calmly) return;
+    // The card's driver builds shaders beside the page, and says which are done.
+    const programs = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+    for (let tries = 0; tries < 1200; tries++) {
+      const ready = programs.filter((p) => p.isReady()).length;
+      this.coming('shaders', ready / programs.length);
+      if (ready === programs.length) break;
+      await rest(50);
+    }
+    const all = [...texturesOf([this.scene, this.handScene])];
+    let since = performance.now();
+    for (const [i, t] of all.entries()) {
+      renderer.initTexture(t);
+      if (performance.now() - since < 30) continue;
+      this.coming('textures', i / all.length);
+      await rest(0);
+      since = performance.now();
+    }
+    this.coming('textures', 1);
   }
 
   /** How much of the light map's work is still to do. Called once a frame before drawing. */

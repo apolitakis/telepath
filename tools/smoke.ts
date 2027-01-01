@@ -34,7 +34,7 @@ async function withKeys(): Promise<void> {
   const seen = watchForProblems(page);
   const until = (what: string, done: () => unknown): Promise<void> =>
     page.waitForFunction(done, null, { timeout: PATIENCE }).then(() => {}, () => void problems.push(what));
-  await page.goto(`${url}?set=detail:0,towers:0&lesson=none`);
+  await page.goto(`${url}?map=plaza&set=detail:0,towers:0&lesson=none`);
   await until('the title does not show', () => document.querySelector('.title') !== null);
   await page.click('.main');
   await until('a click does not start the game', () => window.telepath?.controls.active === true);
@@ -104,13 +104,13 @@ async function withAController(): Promise<void> {
     page.waitForFunction(done, null, { timeout: PATIENCE }).then(() => {}, () => void problems.push(`controller: ${what}`));
   const tap = (button: number): Promise<void> => page.evaluate((b) => window.pretend!.tap(b), button);
   await pretendPad(page);
-  await page.goto(`${url}?set=detail:0,smoke:0,towers:0`);
+  await page.goto(`${url}?map=plaza&lesson=basics&set=detail:0,smoke:0,towers:0`);
   await until('the title does not show', () => document.querySelector('.title') !== null);
   await tap(0);
   await tap(0);
   await until('the lowest button does not start the game', () => window.telepath?.controls.active === true);
   await page.evaluate(() => window.pretend!.move(0, 1));
-  await until('the first visit does not start on the roof', () => window.telepath!.world.player.y > 10);
+  await until('the tutorial does not start on the roof', () => window.telepath!.world.player.y > 10);
   await until('the left stick does not walk', () => window.telepath!.world.player.strode > 2);
   await page.evaluate(() => window.pretend!.aim(1, 0));
   await until('the right stick does not look', () => window.telepath!.controls.yaw < -0.5);

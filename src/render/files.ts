@@ -42,6 +42,28 @@ class Models extends GLTFLoader {
   }
 }
 
+/** Counts what a look waits for. Whoever fetches something says so here, with its size in megabytes, give or take. */
+class Arriving {
+  private all = 0;
+  private here = 0;
+  /** Gets how much of it has arrived, 0 to 1. */
+  tell: (much: number) => void = () => {};
+  begin(tell: (much: number) => void): void {
+    this.all = this.here = 0;
+    this.tell = tell;
+  }
+  of<T>(what: Promise<T>, size: number): Promise<T> {
+    this.all += size;
+    const done = (): void => {
+      this.here += size;
+      this.tell(this.here / this.all);
+    };
+    what.then(done, done);
+    return what;
+  }
+}
+export const arriving = new Arriving();
+
 /** Reads models. Their pictures go through image elements, because a private page lets those open what is packed in a file and may refuse a fetch of it. */
 export const modelLoader = (): GLTFLoader => new Models().setMeshoptDecoder(MeshoptDecoder).register((parser) => {
   parser.textureLoader = new TextureLoader(parser.options.manager);

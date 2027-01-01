@@ -3,7 +3,7 @@ import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.j
 import type { AreaRoom } from '../content/area.ts';
 import type { Prop } from '../content/night.ts';
 import type { Shape } from './dress/shape.ts';
-import { modelLoader } from './files.ts';
+import { arriving, modelLoader } from './files.ts';
 import { paneOf } from './pane.ts';
 import { skinOf } from './real.ts';
 
@@ -42,7 +42,7 @@ export async function loadThings(props: readonly Prop[]): Promise<void> {
         console.warn(`The ${file} is missing.`, e);
       }
     })());
-    return coming.get(file);
+    return arriving.of(coming.get(file)!, file.endsWith('-far') ? 0.3 : 1);
   }));
 }
 

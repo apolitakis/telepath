@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK, DOORS } from '../src/content/index.ts';
+import { AREAS } from '../src/content/areas.ts';
 import { LOOKS } from '../src/content/looks.ts';
+import { SHINES } from '../src/content/night.ts';
 import { dressOf } from '../src/render/dress/index.ts';
+import { ARMS } from '../src/render/dress/night.ts';
 import { MATS, THIN } from '../src/render/dress/shape.ts';
 import { Space } from '../src/sim/solid.ts';
 
@@ -42,5 +45,28 @@ describe.each(LOOKS.map((l) => l.id))('the look %s', (id) => {
     expect(a.mat.length).toBe(b.mat.length);
     expect(a.position).toEqual(b.position);
     expect(a.position.every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe('things hang on something', () => {
+  // A cooler over a shop without a house behind it, or a lamp without its arm, floats. It shows from the roofs, not from the street.
+  it.each(AREAS.map((a) => a.id))('the coolers of %s', (id) => {
+    const { boxes } = AREAS.find((a) => a.id === id)!;
+    const solid = boxes.filter((b) => !b.soft);
+    const inside = ([x, y, z]: number[], more = 0): boolean => solid.some((b) => x > b.x0 && x < b.x1 && y > b.y0 - more && y < b.y1 + more && z > b.z0 && z < b.z1);
+    const floating = dressOf(id === 'plaza' ? 'night' : id).things.filter((t) => t.file === 'cooler').flatMap(({ at }) => {
+      const p = (x: number, y: number, z: number): number[] => [0, 1, 2].map((r) => at[r * 4] * x + at[r * 4 + 1] * y + at[r * 4 + 2] * z + at[r * 4 + 3]);
+      const held = [[0.15, 0.1], [0.7, 0.1], [0.15, 0.55], [0.7, 0.55]].filter(([x, y]) => inside(p(x, y, -0.12))).length >= 2;
+      // Or it stands on a roof, with or without brackets under it.
+      return held || [-0.06, -0.33].some((y) => inside(p(0.43, y, 0.15), 0.1)) ? [] : [p(0.43, 0.3, 0).map((v) => v.toFixed(1)).join(', ')];
+    });
+    expect(floating).toEqual([]);
+  });
+  // The two at 6.85 are the heads of the posts by the canal.
+  it('the street lamps of the plaza', () => {
+    const lamps = SHINES.filter((h) => h.kind === 'lamp' && h.way === 'down' && !h.own && h.at[1] > 3 && h.at[1] !== 6.85 && h.at[2] < 23);
+    expect(lamps.filter((h) => !ARMS.some(([at]) => at.every((v, i) => v === h.at[i]))).map((h) => h.at)).toEqual([]);
+    const solid = BLOCK.filter((b) => !b.soft);
+    expect(ARMS.filter(([, [x, y, z]]) => !solid.some((b) => x > b.x0 - 0.1 && x < b.x1 + 0.1 && y > b.y0 - 0.1 && y < b.y1 + 0.1 && z > b.z0 - 0.1 && z < b.z1 + 0.1))).toEqual([]);
   });
 });

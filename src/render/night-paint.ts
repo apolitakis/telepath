@@ -309,6 +309,10 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
           float id = floor((p.x + 8.0) / 16.0);
           vec2 q = vec2(p.x - id * 16.0, p.y);
           vec3 d = -look;
+          // Glass is flat, so its own right and up follow from the way it faces. Worked out from corner to corner of a pixel, they'd tremble.
+          vec3 level = normalize(cross(vec3(0.0, 1.0, 0.0), n0));
+          right = level * (dot(level, right) < 0.0 ? -1.0 : 1.0);
+          up = cross(n0, level);
           vec3 in_ = vec3(dot(d, right), dot(d, up), max(0.03, dot(d, -n0)));
           // The height of the pane's middle, the same all over it.
           float mid = floor((vPlace.y - p.y) * 4.0 + 0.37);

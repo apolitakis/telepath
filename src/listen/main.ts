@@ -4,7 +4,7 @@ import { Minds, REACH, type Mind } from '../audio/minds.ts';
 import { createMixer, type Mixer } from '../audio/mixer.ts';
 import { Player } from '../audio/player.ts';
 import { note } from '../audio/release.ts';
-import { loadSamples } from '../audio/samples.ts';
+import { instead, loadSamples } from '../audio/samples.ts';
 import { AIM, CASTS, HITS, SOUNDS, TASTE, type CastName, type HitName, type SoundName, type SoundOptions } from '../audio/sfx.ts';
 import { barsOf, LEVELS, notesOf, PHRASE, type Layer } from '../audio/song.ts';
 import { SONGS, TRACKS, type SongName } from '../audio/songs/index.ts';
@@ -14,6 +14,7 @@ import { h } from '../ui/dom.ts';
 import { FIRING, PLACES, type Beat, type Place } from './firing.ts';
 import { asText, Notes, type Note } from './notes.ts';
 import { OLD_GUNS } from './old-guns.ts';
+import TRIES from './tries.json';
 
 /** The page Alex judges the sound on. `npm run listen` builds it, and `docs/SOUND.md` says how the notes come back. */
 
@@ -138,12 +139,19 @@ function sound(name: SoundName, options: SoundOptions = {}, late = 0): void {
   const from = options.who ? seenFrom(EARS, 3, 0, -3) : undefined;
   note(() => SOUNDS[name](mixer, ctx.currentTime + 0.01 + late, { from, ...options }));
 }
+/** Big guns as they were, and deeper than in the game. They go once Alex has chosen. */
+let tries: Promise<AudioBuffer> | null = null;
 /** A few seconds with a gun. The recordings may still be on their way, so the first click waits for them. */
-async function shoot(gun: string, beats: Beat[], all: Partial<typeof SOUNDS> = {}): Promise<void> {
+async function shoot(gun: string, beats: Beat[], all: Partial<typeof SOUNDS> = {}, version?: string): Promise<void> {
   const { ctx, mixer } = wake();
   await loadSamples();
+  if (version) {
+    const buffer = await (tries ??= fetch(new URL('sounds/tries.flac', document.baseURI)).then(async (f) => new OfflineAudioContext(2, 1, 48_000).decodeAudioData(await f.arrayBuffer())));
+    instead({ whose: gun, buffer, takes: (TRIES as unknown as Record<string, Record<string, [number, number, number][]>>)[gun][version] });
+  }
   const start = ctx.currentTime + 0.03;
   for (const b of beats) note(() => (all[b.what as SoundName] ?? SOUNDS[b.what as SoundName])(mixer, start + b.at, { gun, how: b.how, lean: b.lean, around: PLACES[place].around }));
+  instead(null);
 }
 /** The hit comes as long after the cast as it takes to cross a room. */
 function spike(hit: SoundName): void {
@@ -632,6 +640,7 @@ for (const [gun, { name, shots, reload }] of Object.entries(FIRING)) {
   gunRow(name, [
     ['Fire', () => void shoot(gun, shots)],
     [gun === 'taken' ? 'Take it from a guard' : gun === 'twins' ? 'Throw both, draw two' : 'Reload', () => void shoot(gun, reload)],
+    ...(gun in TRIES ? [['Before', 'before'], ['Even deeper', 'deeper']] : []).map(([label, version]): [string, () => void] => [label, () => void shoot(gun, shots, {}, version)]),
     ...(BEFORE[gun] ?? []).map(([label, beats]): [string, () => void] => [label, () => void shoot(gun, beats, OLD_GUNS)]),
   ]);
 }

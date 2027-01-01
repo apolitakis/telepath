@@ -2,7 +2,7 @@
  * What stands and hangs in the night city. Real things in real sizes: wall coolers, downpipes, shutters, sign frames.
  * Nearly all of it is gray, rusty or black. Color comes from the signs in src/content/night.ts and from what people sell.
  */
-import { SCOOTERS, TAXI, UP } from '../../content/block.ts';
+import { ROW_ROOF, SCOOTERS, TAXI, UP } from '../../content/block.ts';
 import { SHINES, type Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { each, FRONTS, onFront, stalls, type Front } from './common.ts';
@@ -32,6 +32,7 @@ export function night(s: Shape): void {
   workshop(s);
   column(s);
   canal(s);
+  arms(s);
   bank(s);
   alleys(s);
   overhead(s);
@@ -404,7 +405,7 @@ function office(s: Shape): void {
   // Pipes and coolers on its blind sides.
   s.put([-8, 0, -12], [0, -90, 0], 1, () => side(s, 8, 8.1, 0));
   s.put([14, 0, -12], [0, 90, 0], 1, () => side(s, 7, 8.1, 1));
-  s.put([-7.8, 0, -26], [0, 180, 0], 1, () => side(s, 4, 8.1, 2));
+  s.put([-3.8, 0, -26], [0, 180, 0], 1, () => side(s, 4, 8.1, 2));
   posters(s, [-7.72 + 0.02, 1.7, -7.985], 0, 1, 3);
   posters(s, [5.4, 1.6, -7.985], 0, 1, 6);
 }
@@ -424,14 +425,29 @@ export function side(s: Shape, long: number, top: number, kind: number): void {
 /** Shutters down for the night, each with its fascia. The workshop's west side, seen across the plaza. */
 function workshop(s: Shape): void {
   s.put([18, 0, 5.6], [0, -90, 0], 1, () => {
-    for (let k = 0; k < 4; k++) s.put([1.9 + k * 3.35, 0, 0], [0, 0, 0], 1, () => shop(s, k));
+    for (let k = 0; k < 4; k++) s.put([1.9 + k * 3.35, 0, 0], [0, 0, 0], 1, () => shop(s, k, ROW_ROOF));
   });
+  row(s);
   s.put([-14, 0, -11.6], [0, 90, 0], 1, () => {
     for (let k = 0; k < 3; k++) s.put([1.9 + k * 3.6, 0, 0], [0, 0, 0], 1, () => shop(s, (k + 2) % 4));
   });
   s.put([-19, 0, -11], [0, 0, 0], 1, () => shop(s, 1));
 }
-export function shop(s: Shape, k: number): void {
+/** What holds the roof over the row of shops along the garden, which has no house behind it: posts, joists, and a gutter at the back. */
+function row(s: Shape): void {
+  const [x0, x1, z0, z1, under] = [18, 19.25, 6, 19.1, ROW_ROOF - 0.14];
+  for (const z of [8.95, 12.3, 15.65, 19]) {
+    s.box(x1 - 0.14, 0, z - 0.04, x1 - 0.06, under - 0.1, z + 0.04, STEEL, 0.01);
+    s.box(x0 - 0.02, under - 0.1, z - 0.035, x1, under, z + 0.035, STEEL, 0.008);
+  }
+  s.box(x1 - 0.12, under - 0.08, z0 + 2.5, x1 + 0.02, under, z1, STEEL, 0.008);
+  s.tube([[x1 + 0.07, under + 0.03, z0 + 2.5], [x1 + 0.07, under, z1 - 0.1], [x1 + 0.07, 0.1, z1 - 0.1]], 0.045, RUST, 7);
+  // What feeds the coolers, along the roof and down at the end.
+  for (const k of [0, 1]) s.tube([[18.95 + k * 0.1, ROW_ROOF + 0.05, 6.6], [18.95 + k * 0.1, ROW_ROOF + 0.05, z1 - 0.2]], 0.022, k ? CABLE : STEEL, 6);
+}
+
+/** `roof` is where its cooler stands if there is no wall over it to hang on. */
+export function shop(s: Shape, k: number, roof?: number): void {
   const r = s.rng;
   s.box(-1.4, 0.02, 0, 1.4, 2.5, 0.05, { mat: 'shutter', color: [0x6d7073, 0x4f5a5c, 0x75706a, 0x5a5550][k] }, 0.005);
   for (const x of [-1.48, 1.4]) s.box(x, 0, 0, x + 0.08, 2.55, 0.12, STEEL, 0.01);
@@ -440,7 +456,7 @@ export function shop(s: Shape, k: number): void {
   s.box(-0.12, 0.3, 0.05, 0.12, 0.36, 0.075, STEEL, 0.006);
   s.box(-1.5, 2.9, 0.02, 1.5, 3.36, 0.16, DARK, 0.02);
   s.grid(1, 1, (u, v) => [lerp(-1.47, 1.47, u), lerp(2.93, 3.33, v), 0.166], ART.at(`fascia${k}` as 'fascia0', { mat: 'art', color: 0x5f5b50 }), () => [0, 0, -9]);
-  if (r.next() < 0.7) s.put([r.range(-0.9, 0.9), 4.2, 0], [0, 0, 0], 1, () => cooler(s, r.next()));
+  if (r.next() < 0.7) s.put(roof === undefined ? [r.range(-0.9, 0.9), 4.2, 0] : [r.range(-0.9, 0.9), roof + 0.63, -0.66], [0, 0, 0], 1, () => cooler(s, r.next()));
 }
 
 /** Where the fountain was: a four-sided screen on a steel foot, with a tangle at its feet. */
@@ -463,6 +479,34 @@ export function column(s: Shape): void {
 /** Across the water, on the houses of the far bank: large signs, far enough away that only their outline counts. */
 function bank(s: Shape): void {
   for (let k = 0; k < 26; k++) s.put([-120 + k * 9.6, 3 + (k % 3) * 1.4, 64.9], [0, 180, 0], 3.2, () => little(s, k % 8, 0.9, 0.9));
+}
+
+/** The arms of the street lamps, each from the wall or the roof that holds it. Without one a lamp hangs in the air. */
+export const ARMS: [lamp: V3, foot: V3][] = [
+  [[-10.4, 4.6, -8.1], [-8, 4.72, -8.15]], [[12.6, 3.4, -7.4], [12.6, 3.52, -8]], [[18.1, 5.4, 12.4], [18.9, ROW_ROOF, 12.4]], [[-15.2, 4.6, 16], [-15.2, 1.2, 16.6]],
+  [[24, 5.4, 9], [24, 5.3, 6]], [[-21, 4.9, -8.8], [-21, 4.9, -11]], [[14.5, 5, -14.6], [14, 5.12, -14.6]], [[-8.6, 4.4, -22], [-8, 4.52, -22]],
+  [[-1, 5.2, -29.7], [-1, 5.32, -30]], [[17.6, 4.2, -26.6], [18, 4.32, -26]],
+];
+function arms(s: Shape): void {
+  for (const [[x, y, z], [fx, fy, fz]] of ARMS) {
+    const [dx, dz, top] = [fx - x, fz - z, y + 0.1];
+    const far = Math.hypot(dx, dz);
+    if (fy < y - 1) {
+      // On a mast, which bends over at the top.
+      s.box(fx - 0.09, fy, fz - 0.09, fx + 0.09, fy + 0.03, fz + 0.09, STEEL, 0.006);
+      s.tube([[fx, fy, fz], [fx, top, fz], [fx - dx * 0.12, top + 0.13, fz - dz * 0.12], [fx - dx * 0.3, top + 0.16, fz - dz * 0.3], [x, top, z]], 0.032, DARK, 8);
+      continue;
+    }
+    s.tube([[fx, top + 0.1, fz], [x, top, z]], 0.028, DARK, 8);
+    const w = 0.07;
+    s.box(fx - w, top - 0.28, fz - w, fx + w, top + 0.2, fz + w, STEEL, 0.008);
+    // A long one is held from above and below.
+    if (far > 1) {
+      s.tube([[fx, top - 0.22, fz], [x + dx * 0.45, top + 0.05, z + dz * 0.45]], 0.018, DARK, 6);
+      s.tube([[fx, top + 0.9, fz], [x + dx * 0.2, top + 0.03, z + dz * 0.2]], 0.008, CABLE, 4);
+      s.box(fx - 0.04, top + 0.82, fz - 0.04, fx + 0.04, top + 0.96, fz + 0.04, STEEL, 0.006);
+    }
+  }
 }
 
 /** Along the water: a rail on the wall, lamps, a ladder down, rings for boats nobody ties up. */

@@ -35,53 +35,56 @@ function numbers(p: Pose): number[] {
   return [...p.at, ...p.turn, ...p.curl, p.spread, p.wrist ?? 0];
 }
 
-/** Poses are written for the right hand. The left one mirrors them. */
+/**
+ * Poses are written for the right hand. The left one mirrors them. A forearm turns the palm up over the thumb's side only,
+ * so a hand that shows its palm has a roll near -2.5, never +2.5: that looks like a left hand on a right arm.
+ */
 export const POSES = {
   rest: { at: [0.17, -0.175, -0.43], turn: [0.34, 0.3, -0.35], curl: [0.2, 0.16, 0.24, 0.33, 0.42], spread: 0.4, wrist: -0.1 },
   ready: { at: [0.185, -0.2, -0.43], turn: [0.45, 0.26, -0.3], curl: [0.15, 0.06, 0.12, 0.26, 0.36], spread: 0.75, wrist: 0.1 },
   run: { at: [0.21, -0.2, -0.38], turn: [0.6, 0.35, -0.8], curl: [0.55, 0.6, 0.65, 0.7, 0.72], spread: 0.1 },
   /** Two fingers go in, and the rest gets out of the way. */
-  jab: { at: [0.085, -0.125, -0.55], turn: [0.45, 0.24, 0.12], curl: [0.8, 0.0, 0.03, 0.95, 1], spread: 0.05, wrist: -0.3 },
+  jab: { at: [0.085, -0.125, -0.55], turn: [0.45, 0.24, -0.15], curl: [0.8, 0.0, 0.03, 0.95, 1], spread: 0.05, wrist: -0.3 },
   wind: { at: [0.17, -0.14, -0.34], turn: [0.5, 0.4, -0.3], curl: [0.7, 0.25, 0.3, 0.85, 0.95], spread: 0.1, wrist: 0.35 },
   /** Hands beside the head, feeling for a sound. */
-  listen: { at: [0.33, -0.13, -0.42], turn: [1.0, -0.05, 0.6], curl: [0.2, 0.06, 0.12, 0.22, 0.34], spread: 1.1, wrist: 0.35 },
-  climb: { at: [0.17, 0.0, -0.44], turn: [0.95, 0.1, 0.1], curl: [0.4, 0.55, 0.55, 0.55, 0.55], spread: 0.3, wrist: 0.7 },
-  hurt: { at: [0.12, -0.07, -0.38], turn: [1.1, 0.5, 0.4], curl: [0.3, 0.3, 0.3, 0.35, 0.4], spread: 0.8, wrist: 0.5 },
+  listen: { at: [0.33, -0.13, -0.42], turn: [1.0, -0.05, -0.3], curl: [0.2, 0.06, 0.12, 0.22, 0.34], spread: 1.1, wrist: 0.35 },
+  climb: { at: [0.17, 0.0, -0.44], turn: [0.95, 0.1, -0.1], curl: [0.4, 0.55, 0.55, 0.55, 0.55], spread: 0.3, wrist: 0.7 },
+  hurt: { at: [0.12, -0.07, -0.38], turn: [1.1, 0.5, -0.25], curl: [0.3, 0.3, 0.3, 0.35, 0.4], spread: 0.8, wrist: 0.5 },
   /** Fingers wide, reaching into somebody. */
-  grab: { at: [0.1, -0.1, -0.56], turn: [0.75, 0.2, 0.15], curl: [0.1, 0.12, 0.05, 0.12, 0.2], spread: 1.2, wrist: 0.45 },
+  grab: { at: [0.1, -0.1, -0.56], turn: [0.75, 0.2, -0.15], curl: [0.1, 0.12, 0.05, 0.12, 0.2], spread: 1.2, wrist: 0.45 },
   /** Closed around what it found, on the way back. */
-  pull: { at: [0.16, -0.15, -0.33], turn: [0.6, 0.35, 0.9], curl: [0.75, 0.8, 0.85, 0.85, 0.85], spread: 0.2, wrist: -0.25 },
+  pull: { at: [0.16, -0.15, -0.33], turn: [0.6, 0.35, -1.15], curl: [0.75, 0.8, 0.85, 0.85, 0.85], spread: 0.2, wrist: -0.25 },
   /** Palm up, with something in it. */
-  carry: { at: [0.17, -0.165, -0.42], turn: [0.35, 0.5, 2.5], curl: [0.35, 0.3, 0.3, 0.34, 0.4], spread: 0.8, wrist: -0.2 },
+  carry: { at: [0.17, -0.165, -0.42], turn: [0.35, 0.5, -2.45], curl: [0.35, 0.3, 0.3, 0.34, 0.4], spread: 0.8, wrist: -0.2 },
   fling: { at: [0.06, -0.08, -0.56], turn: [0.25, 0.15, -0.15], curl: [0.1, 0.0, 0.0, 0.02, 0.06], spread: 1.1, wrist: -0.35 },
   /** Thumb and finger hold a thread. */
-  pinch: { at: [0.13, -0.12, -0.46], turn: [0.5, 0.35, 0.5], curl: [0.55, 0.42, 0.25, 0.3, 0.38], spread: 0.6, wrist: 0.1 },
-  snap: { at: [0.24, -0.1, -0.42], turn: [0.55, 0.0, 0.9], curl: [0.5, 0.55, 0.7, 0.75, 0.8], spread: 0.2, wrist: 0.2 },
+  pinch: { at: [0.13, -0.12, -0.46], turn: [0.5, 0.35, -0.75], curl: [0.55, 0.42, 0.25, 0.3, 0.38], spread: 0.6, wrist: 0.1 },
+  snap: { at: [0.24, -0.1, -0.42], turn: [0.55, 0.0, -1.2], curl: [0.5, 0.55, 0.7, 0.75, 0.8], spread: 0.2, wrist: 0.2 },
   /** Shows the inside of the wrist, where the knot sits. */
-  wrist: { at: [0.13, -0.13, -0.4], turn: [0.75, 0.4, 2.0], curl: [0.6, 0.75, 0.8, 0.82, 0.85], spread: 0.1, wrist: 0.2 },
+  wrist: { at: [0.13, -0.13, -0.4], turn: [0.75, 0.4, -2.1], curl: [0.6, 0.75, 0.8, 0.82, 0.85], spread: 0.1, wrist: 0.2 },
   /** Two fingers lead a thought through the air. */
-  drag: { at: [0.1, -0.11, -0.52], turn: [0.4, 0.12, 0.25], curl: [0.5, 0.05, 0.08, 0.7, 0.8], spread: 0.15, wrist: -0.1 },
-  plant: { at: [0.11, -0.15, -0.54], turn: [0.28, 0.1, 0.1], curl: [0.2, 0.05, 0.05, 0.1, 0.15], spread: 1.0, wrist: -0.4 },
-  turn: { at: [0.12, -0.12, -0.5], turn: [0.6, 0.2, 0.9], curl: [0.3, 0.25, 0.25, 0.28, 0.32], spread: 0.7, wrist: 0.1 },
+  drag: { at: [0.1, -0.11, -0.52], turn: [0.4, 0.12, -0.25], curl: [0.5, 0.05, 0.08, 0.7, 0.8], spread: 0.15, wrist: -0.1 },
+  plant: { at: [0.11, -0.15, -0.54], turn: [0.28, 0.1, 0], curl: [0.2, 0.05, 0.05, 0.1, 0.15], spread: 1.0, wrist: -0.4 },
+  turn: { at: [0.12, -0.12, -0.5], turn: [0.6, 0.2, -0.2], curl: [0.3, 0.25, 0.25, 0.28, 0.32], spread: 0.7, wrist: 0.1 },
   /** The palm turns over, and so does a friend. */
-  flip: { at: [0.12, -0.12, -0.5], turn: [0.55, 0.2, -1.6], curl: [0.15, 0.1, 0.1, 0.14, 0.2], spread: 0.8, wrist: 0.2 },
-  wipe: { at: [0.02, -0.09, -0.54], turn: [0.9, 0.5, 0.25], curl: [0.15, 0.08, 0.06, 0.08, 0.12], spread: 0.35, wrist: 0.35 },
-  reach: { at: [0.05, -0.05, -0.58], turn: [0.95, 0.1, 0.05], curl: [0.05, 0.05, 0.02, 0.05, 0.1], spread: 1.1, wrist: 0.6 },
+  flip: { at: [0.12, -0.12, -0.5], turn: [0.55, 0.2, -2.6], curl: [0.15, 0.1, 0.1, 0.14, 0.2], spread: 0.8, wrist: 0.2 },
+  wipe: { at: [0.02, -0.09, -0.54], turn: [0.9, 0.5, -0.25], curl: [0.15, 0.08, 0.06, 0.08, 0.12], spread: 0.35, wrist: 0.35 },
+  reach: { at: [0.05, -0.05, -0.58], turn: [0.95, 0.1, -0.05], curl: [0.05, 0.05, 0.02, 0.05, 0.1], spread: 1.1, wrist: 0.6 },
   /** Holding strings that aren't there. */
   claw: { at: [0.12, -0.09, -0.5], turn: [0.62, 0.2, -0.1], curl: [0.55, 0.5, 0.55, 0.5, 0.55], spread: 1.2, wrist: -0.6 },
   /** One finger, at somebody or something. */
-  point: { at: [0.1, -0.1, -0.57], turn: [0.22, 0.1, 0.1], curl: [0.55, 0.0, 0.82, 0.9, 0.95], spread: 0.05, wrist: -0.15 },
+  point: { at: [0.1, -0.1, -0.57], turn: [0.22, 0.1, -0.2], curl: [0.55, 0.0, 0.82, 0.9, 0.95], spread: 0.05, wrist: -0.15 },
   /** Come here. */
-  beckon: { at: [0.13, -0.11, -0.46], turn: [0.7, 0.35, 2.3], curl: [0.3, 0.45, 0.42, 0.42, 0.45], spread: 0.35, wrist: 0.5 },
+  beckon: { at: [0.13, -0.11, -0.46], turn: [0.7, 0.35, -2.3], curl: [0.3, 0.45, 0.42, 0.42, 0.45], spread: 0.35, wrist: 0.5 },
   /** Everybody up. */
-  raise: { at: [0.15, 0.02, -0.5], turn: [0.6, 0.2, 2.6], curl: [0.15, 0.12, 0.1, 0.14, 0.2], spread: 0.9, wrist: 0.2 },
+  raise: { at: [0.15, 0.02, -0.5], turn: [0.6, 0.2, -2.5], curl: [0.15, 0.12, 0.1, 0.14, 0.2], spread: 0.9, wrist: 0.2 },
   /** And down. */
-  chop: { at: [0.09, -0.2, -0.55], turn: [0.1, 0.1, 0.2], curl: [0.6, 0.85, 0.88, 0.9, 0.92], spread: 0.1, wrist: -0.4 },
+  chop: { at: [0.09, -0.2, -0.55], turn: [0.1, 0.1, -0.5], curl: [0.6, 0.85, 0.88, 0.9, 0.92], spread: 0.1, wrist: -0.4 },
   numb: { at: [0.21, -0.24, -0.4], turn: [-0.1, 0.35, -0.6], curl: [0.35, 0.45, 0.5, 0.55, 0.6], spread: 0.1, wrist: -0.9 },
   /** Around the grip of somebody else's gun. */
   grip: { at: [0.185, -0.195, -0.42], turn: [0.42, 0.12, -1.15], curl: [0.5, 0.42, 0.72, 0.76, 0.8], spread: 0, wrist: 0.12 },
   /** On its stand, waiting to be taken. */
-  offer: { at: [0.15, -0.02, -0.42], turn: [0.7, 0.45, 0.6], curl: [0.2, 0.15, 0.18, 0.24, 0.3], spread: 0.6, wrist: 0.2 },
+  offer: { at: [0.15, -0.02, -0.42], turn: [0.7, 0.45, -0.6], curl: [0.2, 0.15, 0.18, 0.24, 0.3], spread: 0.6, wrist: 0.2 },
 } as const satisfies Record<string, Pose>;
 
 /** One hand: a skin on bones, and a spring on every number of its pose. */

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 
 /** Alex: don't worry about file size. This only catches a mistake. */
 const LIMIT_MB = 900;
-const KINDS = /\.(?:html|webp|jpg|glb|ktx2)$/;
+const KINDS = /\.(?:html|webp|jpg|glb|ktx2|wav)$/;
 const problems: string[] = [];
 
 const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);

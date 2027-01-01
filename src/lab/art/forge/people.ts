@@ -1,4 +1,4 @@
-import { Group, Quaternion, Vector3, type Bone, type Material, type Object3D, type SkinnedMesh } from 'three';
+import { CustomBlending, GLSL3, Group, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, SrcColorFactor, Vector3, ZeroFactor, type Bone, type Material, type Object3D, type SkinnedMesh } from 'three';
 import type { Baked } from './props.ts';
 
 type Way = 'x' | 'y' | 'z';
@@ -6,6 +6,28 @@ const AXES: Record<Way, Vector3> = { x: new Vector3(1, 0, 0), y: new Vector3(0, 
 
 /** Slow noise between -1 and 1, the same at the same second. */
 const drift = (t: number, seed: number): number => (Math.sin(t * 0.61 + seed * 1.7) + Math.sin(t * 1.07 + seed * 4.1) * 0.6 + Math.sin(t * 0.23 + seed * 9.3)) / 2.6;
+
+/** The baked light doesn't know that people stand here, so each brings the dark under their feet along. */
+function shade(): Mesh {
+  const g = new PlaneGeometry(2.2, 2.2).rotateX(-Math.PI / 2);
+  const m = new ShaderMaterial({
+    glslVersion: GLSL3, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: SrcColorFactor,
+    vertexShader: 'out vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      in vec2 vAt; layout(location = 0) out vec4 color;
+      float soft(vec2 p, vec2 size) { return exp(-dot(p / size, p / size)); }
+      void main() {
+        float under = 1.0 - 0.52 * soft(vAt, vec2(0.46, 0.40));
+        for (float s = -1.0; s < 2.0; s += 2.0) under *= 1.0 - 0.62 * soft(vAt - vec2(s * 0.11, 0.05), vec2(0.085, 0.17));
+        color = vec4(vec3(under), 1.0);
+      }`,
+  });
+  const mesh = new Mesh(g, m);
+  mesh.position.y = 0.006;
+  mesh.renderOrder = 1;
+  mesh.layers.set(1);
+  return mesh;
+}
 
 /** Somebody who stands there: breathes, shifts their weight, looks around. The file's own pose is the pose they come back to. */
 export class Person {
@@ -26,7 +48,7 @@ export class Person {
     mesh.layers.set(1);
     light.layers.set(2);
     mesh.frustumCulled = light.frustumCulled = false;
-    this.root.add(near.root, light);
+    this.root.add(near.root, light, shade());
     this.root.position.set(x, y, z);
     this.root.rotation.y = (yaw * Math.PI) / 180;
     for (const bone of mesh.skeleton.bones) this.bones.set(bone.name, { bone, at: bone.position.clone() });

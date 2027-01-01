@@ -439,7 +439,7 @@ def bake_light(w, big, size, samples):
         np.save(f'{OUT}/light{k}.npy', a.astype(np.float16))
         print(f'light {k}: {time.time() - t:.0f} s, mean {a[..., :3][a[..., 3] > 0].mean():.3f}, p99 {np.percentile(a[..., :3][a[..., 3] > 0], 99):.2f}, covered {(a[..., 3] > 0).mean():.2f}', flush=True)
         if k == 0:
-            bake_volumes(o, samples * 2)
+            bake_volumes(o, samples)
 
 
 def bake_volumes(o, samples):

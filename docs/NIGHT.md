@@ -153,3 +153,43 @@ Photographed surfaces and props, rooms cut from photographs, light computed in B
 - Leave to the grown way: the skyline, light that must change, and anything needed in a hundred variants
 
 **Making it again:** the downloads aren't in the repo. `docs/CREDITS.md` lists where each comes from. The order is `textures.py`, `props.py`, `signs.py`, `city.py`, `bake.py`, `finish.py`, then `people.py`, `face.py`, `taxi.py` and `covered.py`, each with its arguments in its first lines.
+
+### Rebuilt in Blender (`forge`)
+
+Real objects, each built and aged by a script, their detail baked in Cycles. The facades, the shops and the lobby are made the same way. So is the light. `docs/night/forge.jpg` shows all eight views.
+
+![The rebuilt corner from all eight places](night/forge.jpg)
+
+**What looks best**
+- Things. A wall cooler with bent fins and rust under its screws, meters with a digit half turned, scooters, a beer crate, trash bags whose creases come from a cloth simulation. They hold at half a meter, and most of them stand in the game already
+- The street as a whole. Rain, scooters, stools, scaffolding and cables fill it the way a real one is full
+- The guard: a visor that mirrors the street, plates over cloth, straps with buckles
+- Wear with a cause. Every prop knows its edges, its hollows, what faces the sky and where water runs down, so rust starts at a screw and the streak below it is the right length
+
+**What still gives it away**
+- The passer-by. The coat is too clean and too even, the shoes are plain shapes, and a mask hides most of the face for a reason. The people of the scanned corner are better
+- Nobody walks. The steam and the rain move, and people only breathe and look around
+- Walls between the props. Their tiles, plaster and paving are painted by script and repeat. Photographs do that better
+- The light is baked. A new lamp takes about ten minutes, and what moves has only a soft dark patch under it
+- No card could be compared with a photograph, because the photo sites were out of reach or busy. Step 7 of the loop compared two pictures instead of three, and proportions come from memory
+
+**Numbers**, counted by the page over everything it draws, mirror included
+
+| | street | up | bar | guard | face | wall | ground | lobby |
+|---|---|---|---|---|---|---|---|---|
+| Draws | 453 | 295 | 360 | 334 | 280 | 264 | 415 | 190 |
+| Triangles, millions | 4.5 | 3.1 | 4.3 | 3.3 | 3.0 | 3.5 | 4.2 | 1.7 |
+
+The corner downloads 79 MB, over the 60 MB it was allowed: 34 MB for props, 13 MB for two people, and the rest for surfaces, shapes and light. **Nobody has measured frames per second on a real graphics card.**
+
+**One new building or person** (estimates): a small prop is 60 to 100 lines, one to two minutes to bake and two or three rounds of looking, 15 to 30 minutes in all. A vehicle takes about twice as long. A house front in the same style is 100 lines, then the light again. A person takes one to two hours, most of it cloth.
+
+**What the others should copy**
+- `tools/forge/prop.py` with `bake.py` and `wear.py`. One script per object goes in, a file for any scene comes out, with a light copy for far away
+- `slim.py` takes triangles out of a finished prop, `peek.py` shows a shape in seconds before anybody waits for its paint
+- `denoise.py`: Blender's own denoiser on a light map. It turns a speckled three-minute bake into a smooth one
+- `glsl.ts`, `FILM`: the clear umbrella. `weather.ts`: rain that is brightest in front of a sign, steam that takes the color of the light it drifts through
+- Light takes the color of what a screen shows, not of its frame. One purple lamp behind the big screen had painted the whole street purple
+- Leave to the other ways: skyline and towers (grown), faces and skin (scanned)
+
+**Making it again:** `python tools/forge/prop.py <name>` for a prop, `corner.py light 32 2048`, then `pack.py light volume` and `pack-shapes.mjs` for the corner. `guard.py` and `walker.py` make the people. Python is `/opt/bpy/bin/python`.

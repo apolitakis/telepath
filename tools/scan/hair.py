@@ -172,6 +172,11 @@ def cropped(s, r, few):
     """Thin, gray, cut by himself."""
     way = lambda p: unit(np.stack([p[:, 0] * 6, -.5 - .6 * np.clip((np.abs(s.az(p)) - 100) / 60, 0, 1), np.where(p[:, 1] > s.eye[1] + .07, .5, -.5)], -1)); high = lambda p: np.clip(s.over(p) / .05, 0, 1)
     c = layers(s, r, way, lambda p: .012 + .020 * high(p), lambda p: .002 + .004 * high(p), few, wander=.35, rise=.8, sets=None if few else [(.0085, .020, (0, 2), .0008, .5, 5, 2, (.35, .75), .002), (.0100, .016, (2, 3), .0016, 1., 5, 2, (.5, 1.), .004), (.020, .014, (5, 6), .003, 1.3, 5, 2, (.7, 1.), .006)]); few or edge(s, c, r, way, .012, .0055, .007, .009); return c
+def ruffled(s, r, few):
+    """Short at the nape and the sides, longer on top, pushed back by the wind and left that way."""
+    high = lambda p: np.clip(s.over(p) / .05, 0, 1); round_ = lambda p: np.clip((np.abs(s.az(p)) - 95) / 50, 0, 1)
+    way = lambda p: unit(np.stack([p[:, 0] * 5 + .25, -.35 - .9 * round_(p) - .5 * (1 - high(p)), -.9 + .9 * round_(p)], -1)); length = lambda p: .016 + .040 * high(p) * (1 - .35 * round_(p)); lift = lambda p: .002 + .011 * high(p)
+    c = layers(s, r, way, length, lift, few, wander=.55, rise=.7, sets=None if few else [(.0085, .020, (0, 2), .0008, .5, 6, 2, (.35, .75), .002), (.0085, .016, (2, 3), .0020, 1., 6, 2, (.5, 1.), .004), (.0100, .013, (2, 3, 4), .0036, 1.3, 6, 3, (.65, 1.), .006), (.018, .011, (5, 6), .0045, 1.6, 6, 2, (.7, 1.), .008)]); few or edge(s, c, r, way, .016, .0050, .008, .009); return c
 def brows(s, q, alpha, r, gap=.0015):
     """Short hairs where the brow's own picture has them. They rise at the nose and lie down toward the temple."""
     c = Cards(s); n = alpha.shape[0]

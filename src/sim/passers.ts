@@ -12,9 +12,9 @@ import { eyesOf, type World } from './world.ts';
  */
 
 /** They come into the world between these two, in meters from you, and leave it past the last. */
-const [CLOSE, WIDE, GONE] = [52, 125, 150];
+const [CLOSE, WIDE, GONE] = [40, 125, 145];
 /** Out of sight they may come and go this close already. */
-const HIDDEN = 70;
+const HIDDEN = 55;
 /** How many corners a round has. */
 const ROUND = 7;
 const MOODS = ['calm', 'calm', 'longing', 'grief', 'fear', 'anger'] as const;
@@ -32,13 +32,17 @@ function passer(id: number, kind: Kind, walks: Walks, about: Spot, rng: Rng, oth
   const near = links.filter(([a, b]) => Math.abs((spots[a].x + spots[b].x) / 2 - about.x) < reach && Math.abs((spots[a].z + spots[b].z) / 2 - about.z) < reach);
   if (near.length === 0) return null;
   for (let n = 0; n < 40; n++) {
-    const [a, b] = near[rng.int(near.length)], t = rng.range(0.08, 0.92);
+    let [a, b] = near[rng.int(near.length)];
+    // Most come your way, so that the street you are in is the busy one.
+    const away = (i: number): number => length(spots[i].x - about.x, spots[i].z - about.z);
+    if (away(a) < away(b) === rng.next() < 0.75) [a, b] = [b, a];
+    const t = rng.range(0.08, 0.92);
     const [x, z] = [spots[a].x + (spots[b].x - spots[a].x) * t, spots[a].z + (spots[b].z - spots[a].z) * t];
     const far = length(x - about.x, z - about.z);
-    if (far < CLOSE || far > WIDE || others.some((o) => length(o.x - x, o.z - z) < 2) || (far < 100 && seen?.(x, z))) continue;
+    if (far < (seen ? CLOSE : 6) || far > WIDE || others.some((o) => length(o.x - x, o.z - z) < 2) || (far < 82 && seen?.(x, z))) continue;
     // Each keeps to a line of their own, a little left or right of the others'.
     const side = rng.range(-0.25, 0.25);
-    const route = round(walks, a, b, rng).map((i): [number, number, number] => [spots[i].x + side, spots[i].y, spots[i].z + side]);
+    const route = round(walks, a, b, rng, away).map((i): [number, number, number] => [spots[i].x + side, spots[i].y, spots[i].z + side]);
     const p = newPerson(id, kind, { kind: kind.id, at: [x, spots[a].y, z], route, temper: { what: MOODS[rng.int(MOODS.length)], much: rng.range(0.4, 0.52) } });
     p.yaw = Math.atan2(-(route[0][0] - x), -(route[0][2] - z));
     p.rests = rng.int(3) === 0 ? 120 : 6;
@@ -48,13 +52,14 @@ function passer(id: number, kind: Kind, walks: Walks, about: Spot, rng: Rng, oth
 }
 
 /** A way from corner to corner that comes back to where it began, without turning on its heel. */
-function round({ links }: Walks, from: number, to: number, rng: Rng): number[] {
+function round({ links }: Walks, from: number, to: number, rng: Rng, away: (i: number) => number): number[] {
   const way = [to];
   let [last, here] = [from, to];
   for (let i = 1; i < ROUND; i++) {
     const on = links.flatMap(([a, b]) => (a === here && b !== last ? [b] : b === here && a !== last ? [a] : []));
     if (on.length === 0) break;
-    [last, here] = [here, on[rng.int(on.length)]];
+    const toward = i < 4 && rng.next() < 0.6;
+    [last, here] = [here, toward ? on.reduce((m, j) => (away(j) < away(m) ? j : m)) : on[rng.int(on.length)]];
     way.push(here);
   }
   // And back the same way, so that no stretch of it is one nobody knows.

@@ -175,8 +175,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The barriers at the ends of the crossing's streets are gone,** and so are the painted towers behind them. You can walk out of it
 - **Light out there is worked out when the map opens,** not baked. A bake of this size would take hours and a file the private page can't hold. It is a little simpler: no shadows of houses, only of cars, trees and bins
 - **Four kinds of quarter,** so that you can tell where you are: glass and the tallest towers around the crossing and in two more places, homes, old streets full of signs in the north-east, and works with few lights in the south-west
-- **Details come as you come near,** and the settings Towers and Small things move how near. Nothing was left out for speed
-- **Thirty people walk the streets around you, wherever you go.** They are real minds, so powers and guns reach them. Whoever you leave behind, out of sight, becomes somebody else ahead of you, unless a power of yours holds them. Undo with `passers` in `src/content/district-people.ts`
+- **Details come as you come near,** and the settings Building Detail and Prop Draw Distance move how near. Crowd Density sets how many people there are. Nothing was left out for speed
+- **Ninety people walk the streets around you, wherever you go.** They are real minds, so powers and guns reach them. Whoever you leave behind, out of sight, becomes somebody else ahead of you, unless a power of yours holds them. Undo with `passers` in `src/content/district-people.ts`
 
 ## Guns
 

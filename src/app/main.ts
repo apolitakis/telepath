@@ -86,7 +86,8 @@ function fresh(old?: World): World {
   const { plan } = lesson;
   const scene = demo.on ? demo.scene : null;
   const situation = scene ? { id: `demo-${scene.id}`, name: scene.name, people: scene.people, start: scene.start } : plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high() ? { id: 'roof', name: 'Rooftop', people: ROOF_PEOPLE } : waiting()[waits];
-  const w = createWorld({ ...PLACES[where].place }, options.seed, start ? { ...situation, start } : situation, KINDS, old);
+  const passers = 'passers' in situation ? Math.round((situation.passers ?? 0) * [0.4, 1, 1.8][settings.crowd]) : 0;
+  const w = createWorld({ ...PLACES[where].place }, options.seed, { ...situation, passers, ...(start ? { start } : {}) }, KINDS, old);
   const [left, right] = options.hands as (HalfId | '')[];
   if (!old) [w.powers.left, w.powers.right] = SYSTEMS[system].hands;
   if (!old && left !== undefined) w.powers.left = left && left in HALVES ? left : null;

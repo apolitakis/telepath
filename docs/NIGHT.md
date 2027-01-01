@@ -50,12 +50,12 @@ Around the crossing lie 1,600 by 1,600 meters of streets, houses and towers, all
 | What a tower is made of, its roofs, and what stands on them | `tower.ts` beside it. Drawing and rules both read it, so a roof is where it looks |
 | Signs | `signs.ts` beside it. 200 designs in one picture, 3,800 signs in one draw |
 | Light on the ground | `src/render/mile-light.ts` paints a picture of all streets from above when the map opens: each lamp, shop front and sign adds its patch. `air()` reads it, so walls, people and things out there are lit too |
-| Shops, doors and bills | `src/render/dress/mile.ts`, built when you come within 85 m, a few milliseconds a frame. The setting Small things moves that distance |
+| Shops, doors and bills | `src/render/dress/mile.ts`, built when you come within 85 m, a few milliseconds a frame. The setting Prop Draw Distance moves that |
 | Cars, trees and small things | `src/render/mile-streets.ts` and `Scatter` in `things.ts`: only what is near is asked, and past 75 m each is under 1,100 triangles |
 | Markings | `streets()` in `src/render/markings.ts` works them out from the list of streets |
 | Towers and houses up close | `growCity` gives each its balconies, frames and roof things only when you come near |
 
-The rules know it as `far` boxes in a coarse grid (`Space` in `src/sim/solid.ts`). On the crossing people know every step (`Paths`). Out here they know the sidewalks and the zebras (`mileWalks`, `src/sim/ways.ts`), and a test walks all 1,700 of them, so nothing may stand in the middle of one. Thirty people walk around you wherever you go (`src/sim/passers.ts`).
+The rules know it as `far` boxes in a coarse grid (`Space` in `src/sim/solid.ts`). On the crossing people know every step (`Paths`). Out here they know the sidewalks and the zebras (`mileWalks`, `src/sim/ways.ts`), and a test walks all 1,700 of them, so nothing may stand in the middle of one. Ninety people walk around you wherever you go (`src/sim/passers.ts`).
 
 `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0` opens the map once and takes as many pictures as you name places. `SUMS=1` lists what costs the most triangles.
 

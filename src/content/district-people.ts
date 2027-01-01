@@ -33,8 +33,8 @@ const CROWD: Situation['people'] = [
   { kind: 'bystander', ...SKY_GUEST, temper: longing },
 ];
 
-/** How many walk the streets around you. */
-const PASSERS = 30;
+/** How many walk the streets around you, at the middle level of the setting. */
+const PASSERS = 90;
 
 export const DISTRICT_SITUATIONS: readonly Situation[] = [
   {

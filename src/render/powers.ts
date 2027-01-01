@@ -8,14 +8,19 @@ import type { Casts } from './casts.ts';
 import { POSES, type Hands, type Pose } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import type { Crowd } from './people.ts';
+import { mannerOf, MANNERS, teach, type Sparks } from './sparks.ts';
 import { Systems } from './systems.ts';
 import { feelingColor, Ghost } from './thoughts.ts';
 
 const plain = new Color(PLAIN_THOUGHT);
 /** Wires are neither a feeling nor a thought: they're yours. */
 export const WIRE = new Color(0xffb400);
+teach(WIRE, MANNERS.wire);
 const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
+
+/** In your hand they stay small and close, whatever they do out there. */
+const HELD = Object.fromEntries(Object.entries(MANNERS).map(([k, m]) => [k, { ...m, fall: m.fall * 0.14, stray: m.stray * 0.14, glow: m.glow * 0.8 }])) as typeof MANNERS;
 
 /** Something of light on its way from one place to another. */
 interface Flight {
@@ -117,7 +122,10 @@ export class Works {
   /** Seconds since Borrow last changed. */
   private changed = 9;
 
-  constructor() {
+  readonly sparks: Sparks;
+
+  constructor(sparks: Sparks) {
+    this.sparks = sparks;
     this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh, this.systems.group);
     this.ghost.mesh.visible = this.echo.mesh.visible = false;
     // This one isn't what somebody believes. It's you.
@@ -166,8 +174,13 @@ export class Works {
   happen(w: World, events: readonly Happening[], hands: Hands, crowd: Crowd, casts: Casts): void {
     const s = w.powers;
     const head = (who: number) => (): Vector3 => (who > 0 ? crowd.headOf(w.people[who - 1]) : c.set(w.player.x, w.player.y + 1.4, w.player.z));
+    const { sparks } = this;
+    const floor = (y: number): number => (y > w.player.y - 0.5 && y < w.player.y + 3 ? w.player.y : y - 1.6);
+    const skin = (who: number) => (out: Vector3): void => void (who > 0 ? crowd.skinOf(w.people[who - 1], out) : out.copy(head(who)()));
     const spray = (at: Vector3, color: Color, n: number, speed: number, long = 0.05, life = 0.4): void => {
       const from = at.clone();
+      const how = mannerOf(color);
+      sparks.burst(from, n * 7 * Math.min(1, long * 20), color, how, floor(from.y), { size: Math.min(1, long * 20), speed: Math.max(0.5, (speed * 0.8) / how.speed), round: 0.1 });
       for (let i = 0; i < n; i++) casts.bit(from, b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize().multiplyScalar(chance(0.4, 1) * speed), long, 0.009, i % 4 === 0 ? plain : color, 1.8, chance(0.4, 1) * life, 4.5);
     };
     for (const e of events) {
@@ -188,13 +201,20 @@ export class Works {
       } else if (e.what === 'take') {
         this.move('left', [POSES.grab, 0.09, 1500, 0.8], [POSES.pull, 0.2, 420, 0.55]);
         hands.left.push(0, 0.5, -5);
+        // It comes off all of them, and the last of it drips off the coat.
+        sparks.stream(skin(e.who), 1600, color, mannerOf(color), 'left', [0.28, 0.62], 0.34);
+        for (let i = 0; i < 160 * sparks.much; i++) {
+          skin(e.who)(a);
+          sparks.add(a, b.set(chance(-0.4, 0.4), chance(-0.2, 0.5), chance(-0.4, 0.4)), chance(0.4, 1.2), color, mannerOf(color), w.people[e.who - 1].y, undefined, chance(0, 0.3));
+        }
         const palm = (): Vector3 => hands.left.palm(new Vector3());
         spray(head(e.who)(), color, 26, 2.2);
         casts.light(head(e.who)(), color, 1.6, 4.5, 0.3);
         for (let i = 0; i < 3; i++) this.flights.push({ from: head(e.who), to: palm, color, feeling: e.feeling ?? null, age: -i * 0.03, life: 0.2, much: 1 - i * 0.25, land: i > 0 ? undefined : () => {
           hands.left.push(0, -0.7, 1.6, -1.5);
           hands.left.flick(7);
-          casts.light(palm(), color, 1.2, 2.4, 0.3);
+          casts.light(palm(), color, 0.3, 2.4, 0.3);
+          sparks.burst(palm(), 90, color, mannerOf(color), w.player.y, { speed: 0.4, size: 0.4 });
           this.grown = 0;
         } });
       } else if (e.what === 'throw') {
@@ -202,9 +222,17 @@ export class Works {
         hands.right.push(-0.8, 1.2, -6.5, -3);
         const from = hands.right.palm(new Vector3());
         this.flights.push({ from: () => from, to: head(e.who), color, feeling: e.feeling ?? null, age: 0, life: 0.13, much: 1.6 });
-        casts.light(from.clone(), color, 1, 2.2, 0.15);
+        casts.light(from.clone(), color, 0.35, 2.2, 0.15);
+        sparks.burst(from, 110, color, mannerOf(color), w.player.y, { way: head(e.who)().clone().sub(from).normalize(), size: 0.5, speed: 1.4 });
       } else if (e.what === 'soak') {
         const at = head(e.who)().clone();
+        // It closes around them and goes in.
+        for (let i = 0; i < 700 * sparks.much; i++) {
+          skin(e.who)(a);
+          const to = a.clone();
+          a.sub(at).setY(0).normalize().multiplyScalar(chance(0.5, 1.3)).add(to).y += chance(-0.3, 0.5);
+          sparks.add(a, b.set(chance(-1, 1), chance(0, 1), chance(-1, 1)), chance(0.25, 0.7), color, mannerOf(color), 0, to, chance(0, 0.25));
+        }
         spray(at, color, 34, 3.4, 0.07, 0.6);
         casts.light(at, color, 2, 5, 0.4);
         // It sinks in: a ring that falls into the head.
@@ -252,6 +280,7 @@ export class Works {
           const [t, y] = [chance(0, 6.283), chance(-0.25, 0.4)];
           casts.bit(a.copy(at).add(b.set(Math.cos(t) * 0.3, y, Math.sin(t) * 0.3)), b.set(Math.cos(t) * 0.5, chance(-0.2, 0.5), Math.sin(t) * 0.5), 0.035, 0.013, plain, 1.7, chance(0.5, 1.3), 1.2, 1.9);
         }
+        sparks.burst(at, 900, plain, MANNERS.longing, w.people[e.who - 1].y, { round: 0.3, wait: 0.25 });
         casts.light(at, plain, 1.8, 5, 0.5);
         casts.flash = 0.16;
         if (s.left === 'borrow') this.flights.push({ from: () => at, to: () => hands.left.palm(new Vector3()), color: plain, feeling: null, age: 0, life: 0.26, much: 1.8, land: () => {
@@ -352,11 +381,44 @@ export class Works {
     this.surge = 1;
     const last = w.powers.wires.at(-1);
     if (!last) return;
-    for (const who of [last.a, last.b]) if (who !== PLAYER) casts.light(crowd.headOf(w.people[who - 1]).clone(), WIRE, 1.6, 4, 0.35);
+    for (const who of [last.a, last.b]) if (who !== PLAYER) {
+      const at = crowd.headOf(w.people[who - 1]).clone();
+      casts.light(at, WIRE, 1.6, 4, 0.35);
+      this.sparks.burst(at, 260, WIRE, MANNERS.wire, w.people[who - 1].y, { speed: 1.3 });
+    }
   }
 
-  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, input: InputFrame): void {
-    const { lines, shards } = this;
+  /** What goes on giving off sparks: a mind full of something, and what you hold. */
+  private shed(w: World, hands: Hands, crowd: Crowd, casts: Casts, camera: PerspectiveCamera, dt: number): void {
+    const { sparks } = this;
+    const { carry } = w.powers;
+    casts.steady = null;
+    if (carry) {
+      const color = feelingColor(carry.what);
+      const at = hands.left.palm(new Vector3()).add(b.set(0, 0.05, 0).applyQuaternion(camera.quaternion));
+      for (let n = sparks.rate(130 * (0.5 + carry.much * 0.5), dt); n > 0; n--) {
+        a.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize();
+        const how = mannerOf(color);
+        sparks.add(c.copy(at).addScaledVector(a, 0.035), a.multiplyScalar(how.speed * 0.16).add(b.set(w.player.vx, 0, w.player.vz).multiplyScalar(0.7)), chance(...how.life) * 0.5, color, HELD[carry.what], w.player.y, undefined, 0, 0.36);
+      }
+      casts.steady = { at, color, power: 0.1 + 0.08 * carry.much, reach: 2.6 };
+    }
+    for (const p of w.people) {
+      const { feels, temper } = p.mind;
+      const more = feels.what === temper.what ? feels.much - temper.much : feels.much - 0.25;
+      if (p.down || p.ridden || more < 0.15 || Math.hypot(p.x - w.player.x, p.z - w.player.z) > 30) continue;
+      const how = mannerOf(feelingColor(feels.what));
+      for (let n = sparks.rate(170 * Math.min(1, more), dt); n > 0; n--) {
+        crowd.skinOf(p, a);
+        b.set(a.x - p.x, 0, a.z - p.z).normalize().multiplyScalar(how.speed * 0.22).y = how.speed * chance(0, 0.25);
+        sparks.add(a, b, chance(...how.life), feelingColor(feels.what), how, p.y);
+      }
+    }
+  }
+
+  update(w: World, hands: Hands, crowd: Crowd, casts: Casts, camera: PerspectiveCamera, dt: number, seconds: number, input: InputFrame): void {
+    const { lines, shards, sparks } = this;
+    this.shed(w, hands, crowd, casts, camera, dt);
     const s = w.powers;
     lines.begin(camera);
     shards.begin();
@@ -382,9 +444,16 @@ export class Works {
         out.y += Math.sin(t * Math.PI) * lift;
       };
       const tail = 0.42;
-      lines.add((t, out) => at(Math.max(0, k - tail * (1 - t)), out), f.color, (t) => 0.004 + 0.034 * t * f.much, (t) => 2.2 * t * f.much, 1);
-      at(k, a);
-      if (f.feeling) handful(shards, lines, a.clone(), f.feeling, 0.16 * f.much, seconds, 1.2);
+      lines.add((t, out) => at(Math.max(0, k - tail * (1 - t)), out), f.color, (t) => 0.003 + 0.016 * t * f.much, (t) => 1.8 * t * f.much, 1);
+      // It leaves a trail that hangs in the air for a moment.
+      const how = mannerOf(f.color);
+      for (let n = sparks.rate((f.feeling ? 5000 : 2200) * Math.min(1, f.much), dt); n > 0; n--) {
+        // Most of it in a knot at the front.
+        at(Math.max(0, k - Math.random() ** 2 * 0.3), c);
+        c.add(a.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(0.07 * Math.random()));
+        b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(0.35).addScaledVector(q.clone().sub(p).normalize(), 1.2);
+        sparks.add(c, b, chance(0.12, 0.5), f.color, how, w.player.y, undefined, 0, 0.7);
+      }
     }
 
     // The feeling you carry sits in the left hand and works on you.
@@ -431,6 +500,11 @@ export class Works {
       const [p, q] = [ends(from, 'right'), ends(to, 'right')];
       const fresh = Math.max(0, 1 - (w.tick - tick) / 14);
       string(p, q, 1, 0.12 + fresh * 0.5);
+      // It drips, like a cable somebody welds on.
+      for (let n = sparks.rate((60 + this.surge * 420) * Math.min(4, p.distanceTo(q) / 4), dt); n > 0; n--) {
+        const t = Math.random();
+        sparks.add(c.lerpVectors(p, q, t).setY(p.y + (q.y - p.y) * t - Math.sin(t * Math.PI) * 0.12), b.set(chance(-1, 1), chance(-0.5, 1), chance(-1, 1)).multiplyScalar(0.3 + this.surge * 2), chance(0.4, 1), WIRE, MANNERS.wire, w.player.y);
+      }
       // Each end is knotted.
       for (const [at, who] of [[p, from], [q, to]] as const) {
         if (who === PLAYER) continue;

@@ -76,5 +76,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Models load without breaking the private page's rules.** Pictures inside a model go through an image element. `npm run check` plays the build under rules as strict as the page's
 - **A small light over your shoulder on every face,** as strong as the light around it. Without it nobody had a face at night. Undo in `skinOf`, `src/render/real.ts`
 - **Stands, and the post with the wheel, are gone during a lesson.** Undo in `show`, `src/app/main.ts`
+- **Powers are made of sparks the graphics card moves,** up to 24,000, and each feeling moves in its own way. How each one moves is a table in `src/render/sparks.ts`. Ribbons stay for what has to be read: wires, threads and signs. Settings have Few, Normal and A storm
+- **What you carry tints the edge of the view half as much at night.** Color should be an accent, and it was a filter
+- **Shade under people is worked out from nine capsules,** not from a shadow map. Night lamps are large, so their shadows are soft, and this costs no extra drawing. Undo in `beside`, `src/render/night-paint.ts`
 - **The Listener wears ears and the Chorus a mask,** so both can be told from far away in dark clothes
 - **The plinth in the vault is a machine that keeps a memory awake,** not a glowing block

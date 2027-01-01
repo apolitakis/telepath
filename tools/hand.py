@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
+from sleeve import cloud, lump, sleeve
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / 'out' / 'hand'
@@ -178,16 +179,6 @@ nail = ndimage.map_coordinates(ndimage.gaussian_filter(mark, 1), [(1 - field[...
 nail = smooth(0.35, 0.6, nail)
 
 # ---- Noise in space, so nothing shows where the map was cut
-def lump(q, seed):
-    i = np.floor(q).astype(np.int64); f = q - i; f = f * f * (3 - 2 * f)
-    def at(o):
-        h = (i[..., 0] + o[0]) * 374761393 + (i[..., 1] + o[1]) * 668265263 + (i[..., 2] + o[2]) * 2147483647 + seed * 1274126177
-        h = (h ^ (h >> 13)) * 1274126177 & 0xffffffff
-        return ((h ^ (h >> 16)) & 0xffff).astype(np.float32) / 65535
-    s = 0
-    for o in np.ndindex(2, 2, 2): s = s + at(o) * np.prod([f[..., k] if o[k] else 1 - f[..., k] for k in range(3)], axis=0)
-    return s
-def cloud(q, seed, layers=4): return sum(lump(q * 2.03 ** k, seed + k) * 0.5 ** k for k in range(layers)) / sum(0.5 ** k for k in range(layers))
 def cells(q, seed):
     """Distance to the border between a net of random cells."""
     flat = q.reshape(-1, 3)
@@ -381,39 +372,6 @@ def save(rgb, name, q):
     Image.fromarray((a[::-1] * 255 + 0.5).astype('uint8')).save(OUT / name, quality=q, method=6, exact=True)
 save(np.where(c < 0.0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, 1) ** (1 / 2.4) - 0.055), 'skin.webp', 90)
 save(np.stack([0.5 - sx * nz * 0.5, 0.5 - sy * nz * 0.5, rough, 0.004 + marks], -1), 'relief.webp', 92)
-
-# ---- The sleeve: a worn dark shell, pushed up a little, so it folds above the wrist
-def sleeve(around=160, along=150):
-    a, l = np.meshgrid(np.arange(around + 1) / around * 2 * np.pi, np.linspace(0, 1, along))
-    z = 0.066 + l * 0.4
-    wide = 0.0365 + 0.03 * smooth(0, 0.75, l) + 0.0035 * smooth(0.12, 0.0, l)
-    ring = np.stack([np.cos(a) * 30, np.sin(a) * 30, z * 1000], -1)
-    # Folds: where cloth is pushed together it buckles in crescents, tight at the hem and long toward the elbow.
-    bent = cloud(ring * [0.022, 0.022, 0.03], 201, 2) - 0.5
-    wave = np.sin((z * 1000 + bent * 58 + np.sin(a + 0.7) * 7) / (3.6 + 6.5 * l))
-    fold = (1 - np.abs(wave)) ** 1.6 * smooth(0.075, 0.16, l) * smooth(0.95, 0.35, l) * (0.35 + 1.3 * smooth(0.35, 0.65, lump(ring * 0.05, 207)))
-    soft = cloud(ring * 0.045, 211, 3) - 0.5
-    out = wide + fold * 0.0062 + soft * 0.006 * smooth(0.05, 0.2, l)
-    out += 0.0016 * smooth(0.078, 0.074, l) + 0.0012 * np.exp(-((l - 0.04) / 0.003) ** 2) * -1
-    # Turned in at the hem, so it has a thickness and an inside.
-    lip = np.linspace(0, 1, 12)[:, None]
-    inz = 0.066 + np.concatenate([-0.0012 * np.sin(lip[:4] / lip[3] * np.pi), 0.03 * lip[4:] ** 1.5]) + 0 * a[:12]
-    inr = out[0] - np.concatenate([0.0028 * lip[:4] / lip[3], 0.0028 + 0.0008 * lip[4:]])
-    r_, z_ = np.concatenate([inr[::-1], out]), np.concatenate([inz[::-1], z])
-    a_ = np.concatenate([a[:12], a])
-    P = np.stack([np.cos(a_) * r_, np.sin(a_) * r_ * 0.9 - 0.004 - 0.02 * smooth(0.09, 0.4, z_), z_], -1)
-    du, dv = np.gradient(P, axis=1), np.gradient(P, axis=0)
-    du[:, 0] = du[:, -1] = (P[:, 1] - P[:, -2]) / 2
-    nn = unit(np.cross(du, dv))
-    if (nn[-1] * P[-1])[:, 0].mean() < 0: nn = -nn
-    rows_, cols = P.shape[:2]
-    i = (np.arange(rows_ - 1)[:, None] * cols + np.arange(cols - 1)).reshape(-1)
-    tri = np.concatenate([np.stack([i, i + 1, i + cols + 1], 1), np.stack([i, i + cols + 1, i + cols], 1)])
-    if np.cross(P.reshape(-1, 3)[tri[-1][1]] - P.reshape(-1, 3)[tri[-1][0]], P.reshape(-1, 3)[tri[-1][2]] - P.reshape(-1, 3)[tri[-1][0]]) @ nn.reshape(-1, 3)[tri[-1][0]] < 0: tri = tri[:, [0, 2, 1]]
-    uv = np.stack([a_ / 2 / np.pi, (z_ - 0.05) / 0.45], -1)
-    kind = np.where(np.arange(rows_)[:, None] + 0 * a_ < 12 + int(0.077 * along), 3, 2)
-    pw = np.zeros((P.reshape(-1, 3).shape[0], 20)); pw[:, :3] = P.reshape(-1, 3); pw[:, 3] = 1
-    return pw, nn.reshape(-1, 3), uv.reshape(-1, 2), tri, kind.reshape(-1)
 
 # ---- One file for the shape. Numbers first, then the arrays, in the order the header names them
 arrays, head = [], {'bones': [[0, 0, 0], [0, 0, 0]] + [rest[f][k].round(5).tolist() for f in range(1, 6) for k in range(3)], 'tips': [rest[f][3].round(5).tolist() for f in range(1, 6)], 'levels': []}

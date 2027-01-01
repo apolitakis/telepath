@@ -8,6 +8,7 @@
  * turn <degrees> [buttons...], to the left when positive            look <degrees> [buttons...] up, absolute
  * aim <n> [buttons...]    turns to the head of person n (1, 2, ...)
  * press <button> [ticks after]                         hold <button...> <ticks>        wait <ticks>
+ * feel <n> <fear anger calm grief or longing>           fills person n with it
  * shot [name]                                          film <ticks>  a picture every 5 ticks while nothing is pressed
  * film <ticks> <button...>                             the same with buttons held
  * 60 ticks are a second. Pictures go to out/play, numbered, and out/play/sheet.jpg holds them all.
@@ -73,7 +74,12 @@ for (const line of script.split(/[,\n;]/).map((l) => l.trim()).filter(Boolean)) 
     await step(2, { buttons: bits([rest[0]]) });
     await step(Number(rest[1] ?? 1));
   } else if (what === 'hold') await step(Number(rest.at(-1)), { buttons: bits(rest.slice(0, -1)) });
-  else if (what === 'wait') await step(Number(rest[0]));
+  else if (what === 'feel') {
+    await page.evaluate(([n, f]) => {
+      const { mind } = window.telepath!.world.people[Number(n) - 1];
+      mind.feels = { ...mind.feels, what: f as typeof mind.feels.what, much: 1 };
+    }, rest);
+  } else if (what === 'wait') await step(Number(rest[0]));
   else if (what === 'shot') await shoot(rest[0]);
   else if (what === 'film') for (let i = 0; i < Number(rest[0]); i += 5) {
     await step(5, { buttons: bits(rest.slice(1)) });

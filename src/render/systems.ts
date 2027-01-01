@@ -12,6 +12,7 @@ import { POSES, type Hands } from './hands.ts';
 import { COVERS } from './light-lines.ts';
 import type { Crowd } from './people.ts';
 import type { Works } from './powers.ts';
+import { mannerOf, teach } from './sparks.ts';
 import { Ghost } from './thoughts.ts';
 
 /** Every system has a color that nothing else in the city wears for long. */
@@ -19,6 +20,11 @@ export const IDEA = new Color(0x2f9dff);
 export const DREAMT = new Color(0x7df9ff);
 export const SONG = new Color(0xff6a1f);
 const REFUSED = new Color(0xff2f4a);
+// An idea is exact, a mirage is glass dust that the light catches, and a song is embers over a fire.
+teach(IDEA, { life: [0.3, 0.8], size: 0.005, speed: 2.6, drag: 6, fall: 0, stray: 0.004, flicker: 0, hot: 0.6, glow: 3.0 });
+teach(DREAMT, { life: [0.8, 2.2], size: 0.006, speed: 1.1, drag: 2.4, fall: 0.35, stray: 0.1, flicker: 0.95, hot: 0.5, glow: 2.2 });
+teach(SONG, { life: [0.7, 1.8], size: 0.008, speed: 2, drag: 1.8, fall: -1.1, stray: 0.1, flicker: 0.3, hot: 0.6, glow: 2.5 });
+teach(REFUSED, { life: [0.2, 0.5], size: 0.007, speed: 3, drag: 3, fall: 7, stray: 0.01, flicker: 0.4, hot: 0.4, glow: 2.5 });
 const [a, b] = [new Vector3(), new Vector3()];
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 
@@ -131,10 +137,14 @@ export class Systems {
     const { works } = this;
     const at = new Vector3(e.x, e.y, e.z);
     const head = (who: number) => (): Vector3 => crowd.headOf(w.people[who - 1]);
+    const { sparks } = works;
+    const floor = e.who > 0 ? w.people[e.who - 1].y : w.player.y;
     const spray = (from: Vector3, color: Color, n: number, speed: number, long = 0.05, life = 0.4): void => {
+      sparks.burst(from, n * 7 * Math.min(1, long * 20), color, mannerOf(color), floor, { size: Math.min(1, long * 20), speed: (speed * 0.9) / mannerOf(color).speed, round: 0.1 });
       for (let i = 0; i < n; i++) casts.bit(from, b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize().multiplyScalar(chance(0.4, 1) * speed), long, 0.009, color, 2, chance(0.4, 1) * life, 4.5);
     };
     const ring = (from: Vector3, color: Color, n: number, speed: number, life: number): void => {
+      sparks.ring(from, n * 7, color, mannerOf(color), floor, speed * 1.2);
       for (let i = 0; i < n; i++) {
         const t = (i / n) * Math.PI * 2;
         casts.bit(from, b.set(Math.cos(t) * speed, 0, Math.sin(t) * speed), 0.11, 0.012, color, 2, life, 3);
@@ -159,6 +169,10 @@ export class Systems {
         // Past the goal and into the head, as if it had come from there.
         works.flights.push({ from: () => tip, to: () => at, color: IDEA, feeling: null, age: 0, life: 0.1, much: 1.2, land: () => {
           ring(at, IDEA, 26, 2.2, 0.4);
+          sparks.stream((out) => {
+            const turn = Math.random() * Math.PI * 2;
+            out.set(at.x + Math.cos(turn) * 0.4, at.y + Math.random() * 0.3, at.z + Math.sin(turn) * 0.4);
+          }, 700, IDEA, mannerOf(IDEA), head(e.who)().clone(), [0.25, 0.6], 0.25);
           works.flights.push({ from: () => at, to: head(e.who), color: IDEA, feeling: null, age: 0, life: 0.2, much: 1.8, high: 0.22, land: () => {
             const to = head(e.who)().clone();
             spray(to, IDEA, 40, 2.8, 0.07, 0.5);
@@ -181,6 +195,12 @@ export class Systems {
         hands.left.flick(9);
         ring(a.set(e.x, e.y - 1.1, e.z).clone(), DREAMT, 40, 4, 0.6);
         spray(at, DREAMT, 40, 2.6, 0.08, 0.7);
+        // It comes up out of the ground, grain by grain.
+        for (let i = 0; i < 900 * sparks.much; i++) {
+          const turn = Math.random() * Math.PI * 2;
+          const r = chance(0.3, 1.4);
+          sparks.add(a.set(e.x + Math.cos(turn) * r, e.y - 1.15, e.z + Math.sin(turn) * r), b.set(0, chance(0.5, 2), 0), chance(0.3, 0.9), DREAMT, mannerOf(DREAMT), 0, a.clone().set(e.x + chance(-0.5, 0.5), e.y + chance(-1, 1), e.z + chance(-0.5, 0.5)), chance(0, 0.3));
+        }
         casts.light(at, DREAMT, 2.4, 6, 0.6);
         break;
       case 'send': {
@@ -194,6 +214,7 @@ export class Systems {
       case 'unmade': {
         const hard = e.what === 'shatter';
         for (let i = 0; i < (hard ? 120 : 40); i++) casts.bit(a.set(e.x + chance(-0.7, 0.7), e.y + chance(-1.1, 1.1), e.z + chance(-0.7, 0.7)), b.set(chance(-1, 1), chance(-0.2, 1), chance(-1, 1)).multiplyScalar(hard ? 3.4 : 0.8), chance(0.03, 0.12), 0.016, DREAMT, 2, chance(0.3, 1), 2.4, 3);
+        sparks.burst(at, hard ? 1600 : 500, DREAMT, { ...mannerOf(DREAMT), fall: hard ? 5 : 0.4 }, e.y - 1.2, { round: 1.1, speed: hard ? 3 : 0.7 });
         if (!hard) break;
         casts.light(at, DREAMT, 3, 8, 0.5);
         works.move('left', [POSES.hurt, 0.3, 700, 0.45]);
@@ -205,6 +226,7 @@ export class Systems {
         hands.left.flick(7);
         const palm = (): Vector3 => hands.left.palm(new Vector3());
         works.flights.push({ from: head(e.who), to: palm, color: SONG, feeling: null, age: 0, life: 0.24, much: 1.5, high: 0.12 });
+        sparks.stream((out) => void crowd.skinOf(w.people[e.who - 1], out), 600, SONG, mannerOf(SONG), 'left', [0.35, 0.7], 0.3);
         ring(at, SONG, 26, 2.2, 0.45);
         spray(at, SONG, 24, 2, 0.06, 0.5);
         casts.light(at, SONG, 2, 5, 0.45);
@@ -228,17 +250,14 @@ export class Systems {
         }
         const far = reachOf(w.powers.choir.length + 1, Math.min(1, e.how / (w.powers.choir.length + 1)));
         this.pulses.push({ at, far, age: 0, much: Math.min(1.6, 0.6 + e.how * 0.2) });
-        for (let i = 0; i < 46; i++) {
-          const t = (i / 46) * Math.PI * 2;
-          casts.bit(at, b.set(Math.cos(t), chance(-0.12, 0.12), Math.sin(t)).multiplyScalar(far * chance(2.4, 3.2)), 0.2, 0.016, SONG, 2.2, 0.5, 3.4);
-        }
-        casts.light(at, SONG, 3, far * 1.4, 0.5);
+        for (const y of [-0.9, 0, 0.3]) sparks.ring(a.set(at.x, at.y + y, at.z).clone(), 500 * Math.min(2, 0.6 + e.how * 0.25), SONG, { ...mannerOf(SONG), drag: 2.6, fall: y < 0 ? 0 : 1.5 }, floor, far * 2.9, 0.06);
+        casts.light(at.clone().setY(at.y + 1.1), SONG, 1.3, far * 1.4, 0.5);
       }
     }
   }
 
   update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, input: InputFrame, mark: Vector3 | null): void {
-    const { lines, shards } = this.works;
+    const { lines, shards, sparks } = this.works;
     const s = w.powers;
     const circle = (x: number, y: number, z: number, r: number, color: Color, wide: number, much: number, turn = 0, part = 1): void => {
       lines.add((t, out) => out.set(x + Math.cos(t * Math.PI * 2 * part + turn) * r, y, z + Math.sin(t * Math.PI * 2 * part + turn) * r), color, () => wide, () => much, 1);
@@ -249,6 +268,16 @@ export class Systems {
         out.lerpVectors(from, to, t);
         out.y += Math.sin(t * Math.PI) * high;
       }, color, () => wide, (t) => much * (0.55 + 0.45 * t), 1, 0.7, -seconds * 5);
+      // What runs along it, all in one direction.
+      const far = from.distanceTo(to);
+      for (let n = sparks.rate(70 * much * Math.min(3, far / 3), dt); n > 0; n--) {
+        const t = Math.random();
+        a.lerpVectors(from, to, t).y += Math.sin(t * Math.PI) * high;
+        b.copy(to).sub(from).divideScalar(far || 1).multiplyScalar(1.6).y += Math.cos(t * Math.PI) * high;
+        b.x += chance(-0.15, 0.15);
+        b.z += chance(-0.15, 0.15);
+        sparks.add(a, b, chance(0.3, 0.9), color, mannerOf(color), -99);
+      }
     };
 
     // --- Suggest: the sentence you're about to say, and the ones that are being done ---
@@ -302,6 +331,17 @@ export class Systems {
       u.much.value = own.show * (m.shape === 'you' || m.shape === 'beast' ? 1 - worn : 1);
       if (u.worn) u.worn.value = worn;
       if (u.sure) u.sure.value = key === 'draft' ? 0.5 : 1 - worn * 0.5;
+      // Dust that never settles, off everything that isn't there.
+      const dust = mannerOf(DREAMT);
+      for (let n = sparks.rate(key === 'draft' ? 60 : 90 + worn * 260, dt); n > 0; n--) {
+        const turn = Math.random() * Math.PI * 2;
+        const wide = m.shape === 'veil' ? VEIL : m.shape === 'beast' ? 1 : 0.25;
+        if (m.shape === 'wall') {
+          const x = chance(-WALL, WALL);
+          a.set(m.x + Math.cos(m.yaw) * x, m.y + Math.random() * WALL_HIGH, m.z - Math.sin(m.yaw) * x);
+        } else a.set(m.x + Math.cos(turn) * wide, m.y + Math.random() * (m.shape === 'veil' ? 2.5 : 1.8), m.z + Math.sin(turn) * wide);
+        sparks.add(a, b.set(Math.cos(turn) * 0.15, chance(0, 0.3), Math.sin(turn) * 0.15), chance(...dust.life), DREAMT, dust, m.y);
+      }
       const step = 'to' in m && m.to && m.shape !== 'wall' ? Math.abs(Math.sin(seconds * 9)) * 0.07 : 0;
       own.mesh.position.set(m.x, m.y + step + (m.shape === 'veil' ? 1.25 : 0), m.z);
       own.mesh.rotation.y = m.yaw + (m.shape === 'beast' && key === 'draft' ? 0 : 0);
@@ -333,6 +373,8 @@ export class Systems {
           circle(h.x, h.y + 0.24 + rise * 0.34, h.z, open * (0.6 + rise), SONG, 0.013 + breath * 0.012, (1.5 + breath) * Math.sin(rise * Math.PI));
         }
         arc(h, palm, SONG, 0.006 + breath * 0.012, 0.5 + breath, -0.25);
+        const person = w.people[id - 1];
+        sparks.stream((out) => void crowd.skinOf(person, out), sparks.rate(22 + breath * 420, dt) / sparks.much, SONG, mannerOf(SONG), 'right', [0.6, 1.2], 0);
         if (breath > 0) circle(w.people[id - 1].x, w.people[id - 1].y + 0.06, w.people[id - 1].z, reachOf(s.choir.length + 1, breath), SONG, 0.03, 0.4 + breath);
       });
       if (breath > 0) {

@@ -47,6 +47,8 @@ function depthMap(size: number): WebGLRenderTarget {
 }
 
 /** Uniforms that every lit thing in the world shares. */
+/** How many people throw a soft shade at once, you among them. */
+export const STANDING = 9;
 export const shared = {
   time: { value: 0 },
   sunWay: { value: new Vector3(0, 1, 0) },
@@ -69,6 +71,9 @@ export const shared = {
   thick: { value: 0.0026 },
   /** 1 where clothes are dark and dull, so that only light has color. */
   muted: { value: 0 },
+  /** Who stands close: feet and how wide, then head. Their shade on the ground is worked out from these, soft as the lamps are large. */
+  standA: { value: Array.from({ length: STANDING }, () => new Vector4(0, -99, 0, 0.2)) },
+  standB: { value: Array.from({ length: STANDING }, () => new Vector4(0, -98, 0, 0)) },
   /** Lights made by thoughts: place and reach, then color. */
   thoughtAt: { value: Array.from({ length: 4 }, () => new Vector4(0, -99, 0, 1)) },
   thoughtColor: { value: Array.from({ length: 4 }, () => new Color(0, 0, 0)) },

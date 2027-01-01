@@ -168,3 +168,15 @@ Unproven until Alex looks: whether the festival is a joy or too much after ten m
 **Costs.** Suggest: when they're done they look where the idea came from. Mirage: it's made of you, so a touch hurts. Choir: slower with each voice, and their wounds.
 
 Not known until Alex plays: which one is the most fun.
+
+## Round 12: what does a power look like at night?
+
+**Question:** Alex wants color as accents, from neon and from the particles of powers. Until now a cast was five ribbons and some shards, and it read as a drawing on top of the city.
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **Sparks with a temper** | The graphics card moves up to 24,000 sparks. They come off the real coat and skin of a person and stream into your hand. Each feeling moves its own way: fear jumps like static, anger falls and bounces like sparks from a grinder, calm drifts, grief only falls, longing rises | **Keep.** The wet street mirrors them for free, and the systems can be told apart by how they move: an idea flies straight, a mirage is glass dust, a song is embers |
+| Smoke of color | Clouds that roll out of a head | Dropped on paper. Fog hides faces, and faces are what the player has to read |
+| The neon pays (the strange one) | Each cast drains the nearest sign, which goes dark and gives the cast its color | Dropped on paper. The color would say which sign is close, and not what the person feels. Worth another look if powers ever need fuel |
+
+What the frames showed on the way: too bright, and film turns every color white, so sparks are dimmer than they want to be. Light in the palm painted both hands like plastic, so the hand lights the street and hardly itself. And a shout next to your eyes was an orange wall, so light fades within a meter and a half of them.

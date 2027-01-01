@@ -16,6 +16,7 @@ type Triple = readonly [number, number, number];
 const { bones: BONES, tips: TIPS } = bonesOf as unknown as { bones: readonly Triple[]; tips: readonly Triple[] };
 
 const at = new Vector3();
+const back = new Quaternion();
 
 /** How a hand is held, in the eyes' space: right, up and back are positive. Angles in radians. */
 export interface Pose {
@@ -205,20 +206,35 @@ export class Hand {
   }
 
   /** Where a fingertip is in the world: 0 thumb to 4 little. */
+  /**
+   * Your own hands are drawn through a lens of their own, so what hangs on them in the world has to move out a little
+   * to meet them on the screen.
+   */
+  eye: PerspectiveCamera | null = null;
+  wider = 1;
+  private seen(p: Vector3): Vector3 {
+    if (!this.eye) return p;
+    p.sub(this.eye.position).applyQuaternion(back.copy(this.eye.quaternion).invert());
+    p.x *= this.wider;
+    p.y *= this.wider;
+    return p.applyQuaternion(this.eye.quaternion).add(this.eye.position);
+  }
+
   tip(finger: number): Vector3 {
     const out = this.tips[finger];
     const bone = 4 + finger * 3;
     out.fromArray(TIPS[finger]).sub(at.fromArray(BONES[bone]));
-    return this.bones[bone].localToWorld(out);
+    return this.seen(this.bones[bone].localToWorld(out));
   }
 
   /** The middle of the palm, a little under the skin. */
   palm(out: Vector3): Vector3 {
-    return this.bones[1].localToWorld(out.set(0, -0.035, -0.06));
+    return this.seen(this.bones[1].localToWorld(out.set(0, -0.035, -0.06)));
   }
 }
 
 const turned = new Quaternion();
+const LENS = Math.tan((52 * Math.PI) / 360);
 
 /** Both hands, and everything that moves them besides a cast. */
 export class Hands {
@@ -257,6 +273,8 @@ export class Hands {
     const breath = Math.sin(seconds * 1.7);
     this.hurt += (1 - body.health / 100 - this.hurt) * (1 - Math.exp(-dt * 6));
     for (const hand of [this.right, this.left]) {
+      hand.eye = camera;
+      hand.wider = Math.tan((camera.fov * Math.PI) / 360) / LENS;
       const s = hand === this.right ? 1 : -1;
       const step = Math.sin(body.stride + (s > 0 ? 0 : Math.PI));
       hand.update(dt, [

@@ -25,6 +25,7 @@ export const SETTINGS = {
   flash: { label: 'Flashes', levels: ['Soft', 'Normal', 'Blinding'], start: 1 },
   bend: { label: 'Bent vision', levels: ['Off', 'A little', 'Full'], start: 1, tip: 'What strong feelings do to the edges of your view.' },
   glow: { label: 'Glow', levels: ['Low', 'Normal', 'Dreamy'], start: 1 },
+  sparks: { label: 'Particles', levels: ['Few', 'Normal', 'A storm'], start: 1, tip: 'How many sparks a power throws.' },
   detail: { label: 'Sharpness', levels: ['Fast', 'Sharp', 'Finest'], start: 1, tip: 'Lower it if the picture stutters.' },
 } as const satisfies Record<string, Setting>;
 

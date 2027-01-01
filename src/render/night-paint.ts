@@ -3,7 +3,8 @@ import { ROOMS } from '../content/rooms.ts';
 import { INDOORS } from '../content/night.ts';
 import { linear } from '../content/looks.ts';
 import { GRAIN } from './grain.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, STANDING } from './light.ts';
+import { SHAPED } from './shaped.ts';
 import { SURFACE_PARS, surfaces } from './night-surfaces.ts';
 
 /** The street seen from under the ground, for everything flat and wet. */
@@ -44,10 +45,35 @@ const COMMON = /* glsl */ `
     return sum / all_;
   }
 
+  uniform vec4 standA[${STANDING}], standB[${STANDING}];
+  ${SHAPED}
+  /** How much light people who stand close leave: less of all of it near their feet, and a soft shade away from the lamps. */
+  float beside(vec3 place, vec3 n) {
+    float open = 1.0, way_ = 1.0;
+    vec4 lamp = vec4(0.0);
+    for (int i = 0; i < ${STANDING}; i++) {
+      vec3 a = standA[i].xyz, ab = standB[i].xyz - a, pa = place - a;
+      if (dot(pa.xz, pa.xz) > 12.0 || abs(pa.y) > 4.0) continue;
+      if (lamp.w == 0.0) lamp = lampOf(place + n * 0.3) + vec4(0.0, 0.0, 0.0, 1e-3);
+      float r = standA[i].w, long_ = dot(ab, ab);
+      vec3 to = ab * clamp(dot(pa, ab) / long_, 0.0, 1.0) - pa;
+      float l2 = dot(to, to);
+      open *= 1.0 - 0.75 * clamp(max(0.0, dot(n, to) / sqrt(l2 + 1e-5) + 0.15) * r * r / l2 * 1.6, 0.0, 1.0);
+      // The closest a ray toward the lamps comes to the body, as an angle.
+      float bard = dot(ab, lamp.xyz), bapa = dot(ab, pa), rdpa = dot(lamp.xyz, pa);
+      float s_ = clamp((long_ * -rdpa + bapa * bard) / max(long_ - bard * bard, 1e-3), 0.0, 9.0);
+      float h = clamp((bapa + s_ * bard) / long_, 0.0, 1.0);
+      float near = length(pa + lamp.xyz * s_ - ab * h);
+      way_ *= mix(0.25, 1.0, smoothstep(0.0, 1.0, (near - r * 0.4) / (r * 0.7 + s_ * 0.3)));
+    }
+    return open * (1.0 - min(1.0, lamp.w * 1.3) * (1.0 - way_));
+  }
+
   /** Light on a surface: what bounced here, the glow from the south, casts, and what it mirrors. */
   vec3 lit(vec3 place, vec3 flat_, vec3 n, vec3 look, vec3 color, float rough, float metal, vec3 bounced, float mirror) {
     float facing = max(0.0, dot(n, sunWay));
     float shade = facing > 0.0 ? sunny(place, flat_) : 0.0;
+    bounced *= beside(place, flat_);
     vec3 c = color * (1.0 - metal) * (bounced + sunColor * facing * shade + thoughts(place, n));
     vec3 way = reflect(-look, n);
     float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);

@@ -135,6 +135,8 @@ export class Shards {
           float dark = step(vPaint.r + vPaint.g + vPaint.b, 0.1);
           // Ink right before the eyes would be a black slab.
           float a = vPaint.a * mix(0.55 + 0.45 * facing, smoothstep(0.5, 1.6, length(vLook)), dark);
+          // And light right before them a wall of it.
+          a *= mix(smoothstep(0.4, 1.8, length(vLook)), 1.0, dark);
           gl_FragColor = vec4(vPaint.rgb * a * (0.6 + 0.8 * facing), a);
         }`,
     }), SHARDS);

@@ -477,6 +477,18 @@ export class Crowd {
       // From behind their eyes, their own head would be in the way.
       body.group.visible = !p.ridden;
     }
+    if (eye) {
+      // The closest few, and you, for the shade around their feet.
+      const near = w.people.filter((p) => !p.kind.flies && !p.ridden).map((p) => ({ p, far: Math.hypot(p.x - eye.x, p.z - eye.z) })).toSorted((a, b) => a.far - b.far);
+      const { standA, standB } = shared;
+      standA.value.forEach((a, i) => {
+        const p = near[i - 1]?.p;
+        const top = i === 0 ? null : p && this.bodies.get(p.id)?.head;
+        const { x, y, z } = i === 0 ? w.player : (p ?? { x: 0, y: -99, z: 0 });
+        a.set(x, y + 0.12, z, i === 0 ? 0.16 : 0.19);
+        standB.value[i].set(top?.x ?? x, (top?.y ?? y + 1.25) + (top ? 0 : 0.01), top?.z ?? z, 0);
+      });
+    }
     // While you're away, your body stands where you left it, with its head down.
     const away = w.powers.ride !== null;
     if (away && !this.empty) {
@@ -494,6 +506,14 @@ export class Crowd {
       }
       body.group.visible = body.shade.visible = away;
     }
+  }
+
+  /** Any place on somebody's body, for light that comes out of it. */
+  skinOf(p: Person, out: Vector3): Vector3 {
+    const body = this.bodies.get(p.id);
+    if (body instanceof Body && body.real) return body.real.point(out);
+    const turn = Math.random() * Math.PI * 2;
+    return p.kind.flies ? out.copy(this.headOf(p)) : out.set(p.x + Math.cos(turn) * 0.2, p.y + 0.1 + Math.random() * (headOf(p) - p.y), p.z + Math.sin(turn) * 0.2);
   }
 
   /** The drawn head of somebody, for thoughts to hang on. */

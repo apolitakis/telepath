@@ -40,7 +40,10 @@ async function shape(): Promise<void> {
   };
   head.levels.forEach(({ corners, triangles }, i) => {
     const g = [shapes.fine, shapes.plain, shapes.sleeve][i];
-    g.setAttribute('position', new BufferAttribute(take(Float32Array, 4, corners * 3), 3));
+    const places = take(Float32Array, 4, corners * 3);
+    // The scanned arm hangs down from the wrist, and the sleeve runs straight on. So the arm does as well.
+    if (i < 2) for (let k = 2; k < places.length; k += 3) places[k - 1] += 0.25 * Math.max(0, places[k] - 0.006);
+    g.setAttribute('position', new BufferAttribute(places, 3));
     g.setAttribute('normal', new BufferAttribute(take(Int16Array, 2, corners * 3), 3, true));
     g.setAttribute('uv', new BufferAttribute(take(Uint16Array, 2, corners * 2), 2, true));
     g.setAttribute('skinIndex', new BufferAttribute(take(Uint8Array, 1, corners * 4), 4));

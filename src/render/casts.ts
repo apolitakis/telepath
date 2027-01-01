@@ -10,6 +10,7 @@ import { Ribbons, Shards } from './light-lines.ts';
 import type { Crowd } from './people.ts';
 import { shared } from './light.ts';
 import type { Works } from './powers.ts';
+import { mannerOf, MANNERS, type Sparks } from './sparks.ts';
 import { feelingColor } from './thoughts.ts';
 
 interface Bit {
@@ -59,7 +60,12 @@ export class Casts {
   /** How hard the last hit rattled, for those who want the view to feel it. */
   shake = 0;
 
-  constructor() {
+  /** Light that stays as long as somebody sets it each frame: what you hold in your hand. */
+  steady: { at: Vector3; color: Color; power: number; reach: number } | null = null;
+  private readonly sparks: Sparks;
+
+  constructor(sparks: Sparks) {
+    this.sparks = sparks;
     this.group.add(this.lines.mesh, this.shards.mesh);
   }
 
@@ -93,13 +99,17 @@ export class Casts {
         this.busy = deep ? 0.34 : 0.2;
         this.shake = deep ? 1 : 0.35;
         this.flash = deep ? 0.14 : 0;
-        this.burst(at, a.set(p.knock.x, 0.12, p.knock.z).normalize(), color, deep);
+        const way = new Vector3(p.knock.x, 0.12, p.knock.z).normalize();
+        this.burst(at, way, color, deep);
+        this.sparks.burst(at, deep ? 700 : 190, color, mannerOf(color), p.y, { way: way.multiplyScalar(deep ? 1.5 : 1), speed: deep ? 1.5 : 1, round: 0.12 });
+        this.sparks.burst(at, deep ? 260 : 70, plain, MANNERS.wire, p.y, { speed: deep ? 2 : 1.3 });
         this.light(at, color, deep ? 2.2 : 1.2, deep ? 6 : 4, deep ? 0.36 : 0.2);
       } else if (e.what === 'miss') {
         // It goes to pieces at the fingers, so you know it found nobody.
         const tip = hands.right.tip(1).clone();
         for (let i = 0; i < 16; i++) this.bit(tip, b.set(chance(-0.5, 0.5), chance(-0.1, 0.6), chance(-0.5, 0.5)), 0.016, 0.0022, i % 3 ? dull : plain, 1, chance(0.2, 0.45), 2.5, 3);
         for (let i = 0; i < 7; i++) this.bit(a.set(e.x, e.y, e.z), b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(1.4), 0.025, 0.004, plain, 0.9, 0.22, 6);
+        this.sparks.burst(a.set(e.x, e.y, e.z), 50, plain, MANNERS.plain, e.y - 1.5);
         this.busy = 0.12;
       } else if (e.what === 'shot') {
         const body = crowd.bodies.get(e.who);
@@ -260,7 +270,9 @@ export class Casts {
     // The brightest few flashes light the walls.
     for (let i = this.flashes.length - 1; i >= 0; i--) if ((this.flashes[i].age += dt) >= this.flashes[i].life) this.flashes.splice(i, 1);
     for (let i = 0; i < 4; i++) {
-      const f = this.flashes[i];
+      // The steady one takes the last place, unless something louder needs it.
+      const held = i === 3 && !this.flashes[3] ? this.steady : null;
+      const f = held ? { ...held, age: 0, life: 1 } : this.flashes[i];
       shared.thoughtAt.value[i].set(f?.at.x ?? 0, f?.at.y ?? -99, f?.at.z ?? 0, f?.reach ?? 1);
       shared.thoughtColor.value[i].copy(f?.color ?? INK).multiplyScalar(f ? f.power * (1 - f.age / f.life) ** 2 : 0);
     }

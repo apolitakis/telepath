@@ -165,6 +165,15 @@ export class Real {
     this.palms = { l: this.rest('l', armed ? 0.75 : 0.3), r: this.rest('r', armed ? 1 : 0.35) };
   }
 
+  /** Any place on the skin or the coat, where it is right now. */
+  point(out: Vector3): Vector3 {
+    const all = this.meshes.far;
+    let i = Math.floor(Math.random() * all.reduce((sum, m) => sum + m.geometry.attributes.position.count, 0));
+    const mesh = all.find((m) => (i -= m.geometry.attributes.position.count) < 0)!;
+    mesh.getVertexPosition(i + mesh.geometry.attributes.position.count, out);
+    return out.applyMatrix4(mesh.matrixWorld);
+  }
+
   /** Closes a hand that far, and tells how it lies. */
   private rest(side: 'l' | 'r', shut: number): Quaternion {
     const lay = (n: string): Vector3 => this.model.lay.get(`${n}_${side}`)!;
@@ -265,6 +274,11 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
       ${LIGHT_PARS}
       ${GRAIN}
       ${SHAPED}
+      #ifdef HAIR
+        const float HAIRY = 0.2;
+      #else
+        const float HAIRY = 1.0;
+      #endif
       void main() {
         vec3 color = tint;
         #ifdef MAP
@@ -323,12 +337,27 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
           vec3 there = bounced + strong * 0.25;
           c += color * open * (mix(vec3(dot(there, vec3(0.33))), there, 0.5) * 0.7 + 0.035) * pow(max(vec3(0.0), (vec3(dot(nr, over), dot(ng, over), dot(n, over)) + give) / (1.0 + give)), vec3(1.5));
         #endif
-        c += f1 * reflected(vPlace, way, rough, bounced) * mix(0.35, 1.0, open) * (vSoft < 0.2 ? 0.4 : 1.0);
-        c += f * strong * min(glint(n, look, lamp.xyz, max(rough, 0.22)) * 3.1416, 9.0) * open;
+        c += HAIRY * f1 * reflected(vPlace, way, rough, bounced) * mix(0.35, 1.0, open) * (vSoft < 0.2 ? 0.4 : 1.0);
+        c += HAIRY * f * strong * min(glint(n, look, lamp.xyz, max(rough, 0.22)) * 3.1416, 9.0) * open;
         c += f1 * thoughts(vPlace, way) * (1.0 - rough) * 3.0;
         c += f * sunColor * shade * glint(n, look, sunWay, rough) * 3.1416;
         #ifdef HAIR
-          c += color * strong * pow(max(0.0, 1.0 - abs(dot(normalize(cross(n0, vec3(1.0, 0.0, 0.0))), normalize(look + lamp.xyz)))), 12.0) * 0.8;
+          // Each strand is a thin glass rod: a white line across all of them where the light meets their skin, and under it
+          // a wider one in the hair's own color, from light that went in and came out again.
+          vec3 along, aside;
+          axes(vPlace, vUv, n0, aside, along);
+          along = normalize(along + 1e-5);
+          float lock = cloudy(vec2(vUv.x * 190.0, vUv.y * 4.0)) + 0.5 * cloudy(vec2(vUv.x * 620.0, vUv.y * 7.0)) - 0.75;
+          vec3 one = normalize(along + n0 * (0.10 + 0.5 * lock)), two = normalize(along + n0 * (-0.16 + 0.6 * lock));
+          vec3 sheen = vec3(0.0);
+          vec3 from[3] = vec3[3](lamp.xyz, normalize(look + vec3(look.z, 1.4, -look.x)), normalize(vec3(-look.x, 1.2, -look.z)));
+          vec3 much[3] = vec3[3](strong, bounced * 0.9 + 0.02, air(vPlace, from[2]) * 0.9);
+          for (int i = 0; i < 3; i++) {
+            vec3 h = normalize(look + from[i]);
+            float a1 = dot(one, h), a2 = dot(two, h);
+            sheen += much[i] * smoothstep(-0.35, 0.5, dot(n0, from[i])) * (0.11 * pow(1.0 - a1 * a1, 60.0) + (color * 1.6 + 0.01) * pow(1.0 - a2 * a2, 9.0));
+          }
+          c += sheen * open;
         #endif
         // Light from behind catches the edge of wet cloth.
         c += (color * 0.5 + 0.05) * pow(1.0 - max(0.0, dot(n, look)), 3.0) * (air(vPlace, -look) * 1.5 + bounced * 0.5) * mix(0.4, 1.0, open);

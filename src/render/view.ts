@@ -1,4 +1,5 @@
-import { Color, Group, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from 'three';
+import { Color, Group, Mesh, PerspectiveCamera, Scene, WebGLRenderer, Vector3, type Object3D } from 'three';
+import { Sparks } from './sparks.ts';
 import type { Settings } from '../app/settings.ts';
 import { FEELING } from '../content/feelings.ts';
 import { STILL } from '../sim/input.ts';
@@ -45,9 +46,10 @@ export class View {
   readonly finish: Finish;
   readonly hands = new Hands();
   readonly crowd = new Crowd();
-  readonly casts = new Casts();
+  readonly sparks = new Sparks();
+  readonly casts = new Casts(this.sparks);
   readonly thoughts = new Thoughts();
-  readonly works = new Works();
+  readonly works = new Works(this.sparks);
   readonly stands: Stands;
   private readonly sun = new Sun();
   private readonly stillShade = new Scene();
@@ -94,7 +96,7 @@ export class View {
     this.standing = [block, this.dressing.group, glassMesh(boxes), this.day];
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world);
-    this.scene.add(...this.standing, this.stands.group, this.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group);
+    this.scene.add(...this.standing, this.stands.group, this.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.sparks.mesh);
     this.stillShade.add(this.stands.shade);
     const blockShade = new Mesh(block.geometry, flat);
     blockShade.frustumCulled = false;
@@ -181,6 +183,7 @@ export class View {
   reset(): void {
     this.casts.reset();
     this.works.reset();
+    this.sparks.reset();
     this.thoughts.reset();
   }
 
@@ -228,7 +231,9 @@ export class View {
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
-    this.works.update(world, this.hands, this.crowd, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 });
+    this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 });
+    this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];
+    this.sparks.update(seconds, this.hands.left.palm(new Vector3()), this.hands.right.palm(new Vector3()));
     this.stands.update(world, this.camera, passed, seconds);
     this.skin(world);
     this.thoughts.update(world, this.crowd, this.camera, passed, seconds, this.listen);
@@ -237,7 +242,7 @@ export class View {
     // What you carry stands at the edge of your eyes.
     const { carry } = world.powers;
     this.edge += ((carry ? 0.2 + 0.25 * Math.min(1, carry.much) : 0) - this.edge) * (1 - Math.exp(-passed * 5));
-    mood.edge.value = this.edge * [0.5, 1, 1.5][this.settings.flash];
+    mood.edge.value = this.edge * (this.night ? 0.55 : 1) * [0.5, 1, 1.5][this.settings.flash];
     mood.bend.value = this.edge * (carry?.what === 'fear' || carry?.what === 'anger' ? 1.6 : 0.7) * [0, 0.6, 1.8][this.settings.bend];
     if (carry) mood.tint.value.setHex(FEELING[carry.what].color);
     mood.flash.value = this.casts.mood(this.settings).flash;

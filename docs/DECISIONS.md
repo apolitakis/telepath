@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Menus, prompts and tutorial text grow with the screen and keep to the middle 16:9,** 2027-01-01. Alex plays at 3440 by 1440, where everything was drawn as small as on a laptop and the menu sat at the far left edge. Above 900 pixels of height the interface grows by the same share, and Interface Scale under Accessibility makes it smaller or larger. Undo `fit` in `src/ui/fit.ts` and `zoom: var(--ui)` in `src/ui/theme.css`
 - **Menus and tutorials are written the way shipped games write them,** 2027-01-01. Alex asked for a conventional tone. Every line a player reads was reworded to the rules in `docs/WRITING.md`: the input and the action, standard names, Off to High. What people say and think in the world keeps its own voice. Undo by reverting the commit that added `docs/WRITING.md`
 - **Settings have five tabs, and the pause menu is short,** 2027-01-01. Twenty-five settings in one list under the pause was the least conventional part of the layout. Now: Resume, Restart, Settings, Controls, Debug Menu, with Gameplay, Controls, Video, Audio and Accessibility inside Settings, Back one level up, and the buttons at the foot of each page. City Theme moved to the debug menu only. Undo `group` in `src/app/settings.ts` and `fill` in `src/ui/pages.ts`
 - **The title reads left to right, and its button says Play,** 2027-01-01. The word stood on its side and was cut off on a screen 720 pixels high. Undo `.strip.title h1` in `src/ui/theme.css`

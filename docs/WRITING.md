@@ -49,6 +49,8 @@ A step has two lines, `say` and `why`, in `src/content/lessons.ts` and `demo.ts`
 - Every page shows the buttons that work it at its foot
 - Numbers get a bar, choices get arrows, and a row that opens a page gets an arrow at its end
 
+On a screen taller than 900 pixels the menus, prompts and tutorial text grow with it, and on one wider than 16:9 they keep to the middle 16:9 (`src/ui/fit.ts`). Check a new page at 1280 by 720 and at 3440 by 1440, which is Alex's screen: `WIDE=3440 HIGH=1440 node tools/menus.ts`.
+
 ## Names
 
 | Say | Not |

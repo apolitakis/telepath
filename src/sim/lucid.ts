@@ -10,6 +10,7 @@
  * just misses. And whoever sees you do it loses a little of their own hold on what is possible: that is fear.
  *
  * `powers.basic` leaves five of these: leap, fly, slow time, stop bullets and send them back, and a strike that lunges.
+ * The right hand then has the two of vivid.ts instead of the push.
  */
 import { cutOff } from './alarm.ts';
 import { hurl, weight, type Doll } from './doll.ts';
@@ -21,8 +22,9 @@ import { believe, feel, NOBODY, PLAYER, ruling, sideOf } from './mind.ts';
 import { blame, headOf, hit, landed, unhelm, type Person } from './people.ts';
 import { DASH_SPEED, DT } from './player.ts';
 import { nothing, tire, type Side } from './powers.ts';
-import { moveBody } from './solid.ts';
+import { moveBody, type Door } from './solid.ts';
 import { mindAhead } from './spike.ts';
+import { burst } from './vivid.ts';
 import { eyesOf, tell, tellHand, type Shot, type World } from './world.ts';
 
 /** What the left hand has hold of: somebody, or with nobody, the bullets in the air. */
@@ -48,10 +50,10 @@ const CLOSE = 0.16;
 const FLING = 17;
 
 /** Whether the body is free. Either half is enough. */
-export const lucid = (w: World): boolean => (w.powers.left === 'hold' || w.powers.right === 'push') && !w.powers.ride && w.powers.hushed === 0;
+export const lucid = (w: World): boolean => (w.powers.left === 'hold' || w.powers.right === 'push' || w.powers.left === 'pour' || w.powers.right === 'burst') && !w.powers.ride && w.powers.hushed === 0;
 
 /** Takes what it costs. With less than that left, nothing happens. */
-function spend(w: World, much: number): boolean {
+export function spend(w: World, much: number): boolean {
   if (w.player.lift < much) return false;
   w.player.lift -= much;
   return true;
@@ -68,7 +70,7 @@ const ahead = (input: InputFrame): [number, number, number] => {
 };
 
 /** Whoever sees the impossible believes a little less in everything else. */
-function awe(w: World, much: number, but = NOBODY): void {
+export function awe(w: World, much: number, but = NOBODY): void {
   for (const p of w.people) {
     if (p.down || p.id === but || p.kind.flies || p.kind.ears || ruling(p.mind) === 'calm' || (p.mind.sees.get(PLAYER) ?? 0) < 0.6) continue;
     feel(p.mind, 'fear', (p.mind.trained ? 0.26 : 0.5) * much, PLAYER);
@@ -155,18 +157,14 @@ export function push(w: World, input: InputFrame, hand: Side): void {
   }
   const caught = w.shots.filter((o) => o.held);
   if (caught.length > 0) return giveBack(w, caught, hand);
-  if (s.basic) return nothing(w, input, hand);
+  if (s.basic) return burst(w, input, hand);
   const p = graspable(w, input);
   const far = p ? length3(p.x - ex, p.y + 1 - ey, p.z - ez) : 0;
   const wall = p ? null : w.space.ray(ex, ey, ez, dx, dy, dz, 6);
   const door = p ? undefined : w.space.doors.find((d) => wall?.box === d.box && !d.wide);
   if (!p && !wall) return nothing(w, input, hand);
   if (!spend(w, COST.push)) return void tellHand(w, 'spent', 1, me.x, me.y + 1.2, me.z, PLAYER, hand);
-  if (door) {
-    const [x, z] = [(door.def.x0 + door.def.x1) / 2, (door.def.z0 + door.def.z1) / 2];
-    if (!door.locked || spend(w, COST.door)) Object.assign(door, { wide: true, locked: false, shutAt: 0 });
-    return void tell(w, door.wide ? 'burst' : 'locked', 1, x, door.def.y0 + 1.1, z, PLAYER, door.wide ? 30 : 8);
-  }
+  if (door) return breach(w, door);
   if (!p) {
     // You push the world. The world weighs more.
     const much = 12 * (1 - (wall!.t / 6) * 0.55);
@@ -190,6 +188,13 @@ export function push(w: World, input: InputFrame, hand: Side): void {
   tellHand(w, 'push', 1, p.x, p.y + 1.1, p.z, p.id, hand);
   tell(w, 'boom', 0.5, me.x, me.y + 1.3, me.z, PLAYER, 12);
   awe(w, 0.8, p.id);
+}
+
+/** A door flies open. A locked one takes more out of you. */
+export function breach(w: World, door: Door): void {
+  const [x, z] = [(door.def.x0 + door.def.x1) / 2, (door.def.z0 + door.def.z1) / 2];
+  if (!door.locked || spend(w, COST.door)) Object.assign(door, { wide: true, locked: false, shutAt: 0 });
+  tell(w, door.wide ? 'burst' : 'locked', 1, x, door.def.y0 + 1.1, z, PLAYER, door.wide ? 30 : 8);
 }
 
 /** Every bullet goes home. */
@@ -374,6 +379,7 @@ function kick(w: World, input: InputFrame): void {
   const l = length(me.dashX, me.dashZ);
   const [dx, dz] = [me.dashX / l, me.dashZ / l];
   hit(w, p, { hurt: 16, daze: 40, dx: dx * 2, dz: dz * 2, by: PLAYER });
+  p.soak = Math.min(0.9, p.soak + 0.3);
   unhelm(w, p);
   if (!p.down || p.limp) fling(w, p, dx * 12, 4.2, dz * 12);
   // You stop where they stood, and come off them a little.

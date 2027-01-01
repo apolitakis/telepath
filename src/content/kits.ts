@@ -27,6 +27,8 @@ export const HALVES: Record<HalfId, { name: string; line: string; tip: string }>
   conduct: { name: 'Conduct', line: 'Tap to command, hold to Shout', tip: 'Tap at a person, a door or a place to command the choir. A Shout grows with each member: 2 knock off helmets, 3 break doors.' },
   hold: { name: 'Hold', line: 'Lift a body or stop bullets', tip: 'Release to drop, or swing and release to throw. Tap to take a weapon or pull a target closer. Works through helmets and on drones.' },
   push: { name: 'Push', line: 'Knock back whoever you aim at', tip: 'Throws a held body and returns held bullets. With no target, pushes off the surface and launches you back.' },
+  burst: { name: 'Burst', line: 'Blast everyone in front of you', tip: 'Strongest up close. Also bursts doors open and pushes you back.' },
+  pour: { name: 'Stream', line: 'Hold to fill targets with color', tip: 'A full target goes down and spills onto anyone nearby.' },
   twitch: { name: 'Twitch', line: 'Trigger the target’s hands', tip: 'Armed targets fire, unarmed targets shove. Your own hand is numb briefly.' },
 };
 
@@ -61,6 +63,7 @@ export interface Kit {
 }
 export const KITS: readonly Kit[] = [
   { id: 'lucid', name: 'Lucid', color: 0x35ff8a, left: 'hold', right: 'push' },
+  { id: 'vivid', name: 'Vivid', color: 0xff5fb0, left: 'pour', right: 'burst' },
   { id: 'borrow', name: 'Borrow', color: 0x9be32d, left: 'borrow', right: 'give' },
   { id: 'suggest', name: 'Suggest', color: 0x2fa8ff, left: 'whom', right: 'wish' },
   { id: 'mirage', name: 'Mirage', color: 0xd9f4ff, left: 'dream', right: 'send' },
@@ -73,7 +76,7 @@ export const KITS: readonly Kit[] = [
 ];
 
 /** Whole systems in front of the player, and the five that mix in a second row to the right. */
-const SPOTS = [[0, 18.1], [-3, 19.1], [-1.5, 18.4], [1.5, 18.4], [3, 19.1], [4.4, 19.3], [5.7, 19.3], [7, 19.3], [5, 21.6], [6.3, 21.6]] as const;
+const SPOTS = [[0, 18.1], [-4.4, 19.8], [-3, 19.1], [-1.5, 18.4], [1.5, 18.4], [3, 19.1], [4.4, 19.3], [5.7, 19.3], [7, 19.3], [5, 21.6], [6.3, 21.6]] as const;
 export const STANDS: readonly Stand[] = KITS.map(({ id, left, right }, i) => ({ kit: id, left, right, x: SPOTS[i][0], y: 0, z: SPOTS[i][1] }));
 /** The post that changes who waits in the plaza. */
 export const POST = { x: -3.6, y: 0, z: 20.8 };

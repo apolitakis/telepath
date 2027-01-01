@@ -2,6 +2,9 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Which of the six next powers of color do you want first?** Default: True Colors, where each color makes people feel what it is, then the signs that wake up. All six: `docs/VIVID.md`
+- **Should the city stay painted?** Default: yes, until you restart
+- **Should Burst and Stream work while you fly?** Default: no, a flier's arms are its wings. Say so and both get it
 - **On your wide screen, should the menu sit at the screen's edge or where a 16:9 screen would end?** Default: where 16:9 would end, with black to its left, as most games place menus on ultrawide
 - **Do the menus and tutorials read right now?** Default: the wording of shipped first-person games, by the rules in `docs/WRITING.md`. Menu names are in Title Case
 - **Should the strange names go too: Spike, Borrow, Knot, Dream, Choir?** Default: they stay. Only the words around them became plain

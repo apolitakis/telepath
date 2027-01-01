@@ -34,6 +34,7 @@ export const SETTINGS = {
 
   mouse: { label: 'Mouse Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 8 },
   stick: { label: 'Controller Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 9 },
+  vibration: { label: 'Controller Vibration', group: 'Controls', levels: OFF_HIGH, start: 2 },
   invert: { label: 'Invert Y-Axis', group: 'Controls', levels: OFF_ON, start: 0 },
   help: { label: 'Aim Assist', group: 'Controls', levels: OFF_HIGH, start: 1, tip: 'Snaps your aim to targets near the crosshair.' },
 
@@ -52,7 +53,7 @@ export const SETTINGS = {
   volume: { label: 'Master Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 8 },
   music: { label: 'Music Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 7 },
 
-  size: { label: 'Interface Scale', group: 'Accessibility', levels: ['Small', 'Medium', 'Large'], start: 1, tip: 'Size of menus, prompts and tutorial text.' },
+  size: { label: 'Interface Scale', group: 'Accessibility', levels: ['Small', 'Medium', 'Large'], start: 1, tip: 'Size of menus, prompts and tutorial text. They are larger while you use a controller.' },
   shake: { label: 'Camera Shake', group: 'Accessibility', levels: OFF_HIGH, start: 0, tip: 'Shakes the camera on impacts. Your hands always react.' },
   bob: { label: 'Head Bob', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Camera movement while walking and running.' },
   flash: { label: 'Flash Intensity', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Brightness of muzzle flashes and power bursts.' },

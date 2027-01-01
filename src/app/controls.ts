@@ -23,8 +23,13 @@ KEYS.set('Mouse1', ['right']).set('KeyX', ['dash']).set('Mouse3', ['dash']).set(
 // A tap runs until the stick lets go, as on most controllers.
 const isPlay = (a: Action | Play): a is Play => a in BUTTON;
 
-/** A hand resting on the mouse isn't playing with it. */
+/** A hand resting on the mouse isn't playing with it, and a controller that shakes on the same table can move it. */
 const MOUSE_WAKES = 4;
+const MOUSE_WAITS = 700;
+/** Letting go of the crouch button this soon, in ms, was a tap, and a tap keeps you down until the next. */
+const TAP = 260;
+/** Where the stick points between the shelves of guns, as angles: how far to the sides and up and down, around a middle below the eyes. */
+const SHELVES = { wide: 0.4, high: 0.22, middle: -0.05 };
 
 /** Turns keys, the mouse or a controller into one InputFrame per tick, and a view that turns every frame. */
 export class Controls {
@@ -40,6 +45,10 @@ export class Controls {
   drag = 0;
   /** How much slower the view turns through a long barrel, 0 to 1. Set by the game every frame. */
   zoom = 0;
+  /** Whether you stand on something. Set by the game every frame. */
+  grounded = true;
+  /** Where the shelves of guns are, while they are there. Set by the game every frame. */
+  shelves: { yaw: number; pitch: number } | null = null;
   private readonly settings: Settings;
   private readonly held = new Set<string>();
   /** Held at some time since the last tick, so that no quick tap is lost. */
@@ -48,6 +57,13 @@ export class Controls {
   private turned = 0;
   private padRun = false;
   private spin = 0;
+  /** When the controller was last touched. */
+  private padAt = -Infinity;
+  /** A tap on a controller keeps you crouched, since holding a stick down while you turn it hurts. */
+  private low = false;
+  private lowAt: number | null = null;
+  /** Where you looked before the shelves came, and go back to after them. */
+  private back: { yaw: number; pitch: number } | null = null;
 
   constructor(target: Window, settings: Settings) {
     this.settings = settings;
@@ -75,7 +91,7 @@ export class Controls {
     target.addEventListener('contextmenu', (e) => e.preventDefault());
     target.addEventListener('blur', () => this.release());
     target.addEventListener('mousemove', (e) => {
-      if (Math.hypot(e.movementX, e.movementY) >= MOUSE_WAKES) this.use('keys');
+      if (Math.hypot(e.movementX, e.movementY) >= MOUSE_WAKES && e.timeStamp - this.padAt > MOUSE_WAITS) this.use('keys');
       if (!this.active) return;
       // Browsers now and then report one huge jump just after the mouse is caught.
       if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
@@ -112,20 +128,55 @@ export class Controls {
   look(now: number, dt: number): void {
     const { pads } = this;
     pads.read(now);
-    if (pads.touched) this.use(pads.device);
+    if (pads.touched) {
+      this.padAt = now;
+      this.use(pads.device);
+    }
     if (!this.active) return;
     for (const button of pads.pressed) {
       this.act(PADS.get(button));
       if (button === 'l3') this.padRun = true;
+      if (button === 'r3' && this.grounded && !this.low) this.lowAt = now;
+      // Anything quick stands you up.
+      if (button === 'r3' || button === 'l3' || button === 'south') this.low = false;
     }
+    if (this.lowAt !== null && !pads.holding.includes('r3')) {
+      this.low = this.grounded && now - this.lowAt < TAP;
+      this.lowAt = null;
+    }
+    if (!this.grounded) this.low = false;
     if (Math.hypot(pads.move.x, pads.move.y) < 0.5) this.padRun = false;
     // Gentle near the middle for aiming, quick at the rim, and quicker still when held there.
     const { x, y } = pads.aim;
     const l = Math.hypot(x, y);
+    if (this.browse(x, y, l, dt)) return;
     this.spin = l > 0.95 ? Math.min(1, this.spin + dt * 2.5) : 0;
     if (l === 0) return;
     const speed = this.settings.stick * 0.36 * l * l * (1 + this.spin * 0.5) * (1 - this.drag * 0.55) * dt;
     this.turn((-x / l) * speed, (y / l) * speed * 0.7);
+  }
+
+  /**
+   * Between the shelves the stick points straight at a gun, and letting go of it changes nothing. Afterwards you look
+   * where you looked before. True while it does any of that.
+   */
+  private browse(x: number, y: number, l: number, dt: number): boolean {
+    const { shelves } = this;
+    const near = (to: number, from: number, pull: number): number => from + (to - from) * (1 - Math.exp(-dt * pull));
+    if (shelves) {
+      if (this.device === 'keys') return false;
+      this.back = shelves;
+      if (l > 0.3) {
+        this.yaw = near(shelves.yaw - x * SHELVES.wide, this.yaw, 16);
+        this.pitch = near(shelves.pitch + SHELVES.middle + y * SHELVES.high, this.pitch, 16);
+      }
+      return true;
+    }
+    if (!this.back) return false;
+    const { yaw, pitch } = this.back;
+    if (l > 0.3 || this.device === 'keys' || Math.hypot(yaw - this.yaw, pitch - this.pitch) < 0.004) this.back = null;
+    else [this.yaw, this.pitch] = [near(yaw, this.yaw, 14), near(pitch, this.pitch, 14)];
+    return this.back !== null;
   }
 
   /** Forgets every key, so nobody walks on when a page opens. */
@@ -161,6 +212,7 @@ export class Controls {
     }
     for (const button of this.pads.holding) for (const action of PADS.get(button) ?? []) if (isPlay(action) && action !== 'sprint') buttons |= BUTTON[action];
     if (this.padRun) buttons |= BUTTON.sprint;
+    if (this.low) buttons |= BUTTON.crouch;
     const l = Math.hypot(right, ahead);
     const k = l > 0 ? 127 / l : 0;
     const stick = this.pads.move;

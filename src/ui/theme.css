@@ -19,9 +19,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 kbd { font: 700 0.86em/1 'Schibsted Grotesk Variable', sans-serif; display: inline-grid; place-items: center; min-width: 1.9em; height: 1.75em; padding: 0 0.45em; border: 2px solid currentColor; }
 kbd svg { width: 1.35em; height: 1.35em; fill: none; stroke: currentColor; stroke-width: 2.2; }
 kbd .full { fill: currentColor; }
+kbd.cross { border: 0; min-width: 0; padding: 0; background: none !important; }
+kbd.cross svg { width: 1.95em; height: 1.95em; stroke-width: 1.7; }
 
 /* One panel down the left side holds every menu, so the game stays in view while a setting changes. */
-.strip { --w: 430px; zoom: var(--ui); position: fixed; inset: 0 auto 0 0; width: min(calc(var(--w) + var(--edge)), 100vw); padding: 44px 40px 0 calc(40px + var(--edge)); background: var(--ink); display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--paper) transparent; }
+.strip { --w: 430px; scroll-padding-bottom: 84px; zoom: var(--ui); position: fixed; inset: 0 auto 0 0; width: min(calc(var(--w) + var(--edge)), 100vw); padding: 44px 40px 0 calc(40px + var(--edge)); background: var(--ink); display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--paper) transparent; }
 .strip > * { flex: none; }
 .strip h1 { font: 400 52px/0.95 'Dela Gothic One', sans-serif; letter-spacing: -0.02em; margin: 0 0 26px -3px; }
 .strip h2 { font: 700 14.5px/1.2 'Schibsted Grotesk Variable', sans-serif; margin: 24px 0 8px 2px; opacity: 0.62; }
@@ -72,6 +74,17 @@ kbd .full { fill: currentColor; }
 .nav span { display: flex; align-items: center; gap: 4px; }
 .nav kbd { font-size: 12px; margin-right: 2px; }
 
+/* Letters to choose with a controller, over whatever is there. */
+.typing { zoom: var(--ui); position: fixed; left: 50%; bottom: 6%; transform: translateX(-50%); width: min(620px, 92vw); padding: 20px 24px 22px; background: var(--ink); }
+.typing .line { min-height: 2.9em; max-height: 5.7em; overflow: hidden; display: flow-root; font-size: 19px; border-bottom: 2px solid var(--paper); padding-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.typing .line i { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.16em; background: var(--sign); }
+.letters { display: grid; grid-template-columns: repeat(10, 1fr); margin: 14px 0 4px; }
+.letters b { display: grid; place-items: center; height: 40px; font-size: 19px; font-weight: 700; }
+.letters .held { box-shadow: inset 0 -3px 0 var(--sign); }
+.letters .on { background: var(--paper); color: var(--ink); }
+/* Nobody holds the mouse. */
+.pad, .pad * { cursor: none !important; }
+
 /* In play there is almost nothing: a dot, and the name of what a hand could do. */
 .dot { zoom: var(--ui); position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 70%, transparent); transition: opacity 0.15s, transform 0.12s; }
 /* What is left of your focus. It only shows while it changes. */
@@ -104,7 +117,7 @@ kbd .full { fill: currentColor; }
 .dark { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 .dark.on { animation: dark 1.1s ease-out both; }
 @keyframes dark { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
-.word { zoom: var(--ui); position: fixed; width: max-content; max-width: 86vw; left: 50%; bottom: 11%; transform: translateX(-50%); color: var(--paper); font: 400 21px/1.2 'Dela Gothic One', sans-serif; text-align: center; text-shadow: 0 2px 0 var(--ink), 0 0 10px var(--ink); transition: opacity 0.4s; }
+.word { zoom: var(--ui); position: fixed; width: max-content; max-width: 86vw; left: 50%; bottom: max(11%, 60px); transform: translateX(-50%); color: var(--paper); font: 400 21px/1.2 'Dela Gothic One', sans-serif; text-align: center; text-shadow: 0 2px 0 var(--ink), 0 0 10px var(--ink); transition: opacity 0.4s; }
 .word small { display: block; margin-top: 7px; font: 600 16px/1.3 'Schibsted Grotesk Variable', sans-serif; }
 .word small:empty { display: none; }
 

@@ -42,7 +42,7 @@ export const BEYOND: readonly Tower[] = ((): Tower[] => {
 })();
 export { frontsOf, onSide } from './fronts.ts';
 export { mileSigns, NEON, type MileSign } from './signs.ts';
-export { address, districtAt, DISTRICTS, LANDMARKS, openName, streetAt, streetName, towerName, type Name } from './names.ts';
+export { address, districtAt, DISTRICTS, LANDMARKS, kanji, openName, streetAt, streetName, towerName, type Name } from './names.ts';
 export { shopsOf, type Shop } from './shops.ts';
 export { TRADES, type Group, type Trade } from './trades.ts';
 

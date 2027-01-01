@@ -20,6 +20,7 @@ import { Sound } from '../audio/index.ts';
 import { mindAhead } from '../sim/spike.ts';
 import { demoPanel } from '../ui/demo.ts';
 import { Loading, painted } from '../ui/loading.ts';
+import { Typing } from '../ui/typing.ts';
 import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { keycap, padcap, prompt, type PadButton } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
@@ -127,8 +128,10 @@ view.holding = (step) => (options.manual ? Promise.resolve() : loading.hold(step
 view.enter(world.place, world.player.y, world.player.z);
 const controls = new Controls(window, settings);
 const pages = new Pages(settings);
-fit(settings.size);
-addEventListener('resize', () => fit(settings.size));
+const fits = (): void => fit(settings.size, controls.device);
+fits();
+controls.pads.force = settings.vibration / 2;
+addEventListener('resize', fits);
 const voices = new Voices();
 const wanted = new Wanted();
 const sound = new Sound(settings);
@@ -661,6 +664,20 @@ async function dress(): Promise<void> {
 // --- Pages, the mouse and the notes ---
 
 let writing: HTMLTextAreaElement | null = null;
+/** The letters on the screen, for whoever writes with a controller. */
+let typing: Typing | null = null;
+function type(title: string, text: string, done: (text: string | null) => void): void {
+  if (controls.device === 'keys') return;
+  typing = new Typing(title, text, controls.device, (said) => {
+    typing?.root.remove();
+    typing = null;
+    done(said);
+  });
+  document.body.append(typing.root);
+}
+/** Only the program for a computer can be closed from within. */
+const program = location.protocol === 'game:';
+if (program) pages.out = { label: 'Quit to Desktop', press: () => window.close() };
 
 function play(): void {
   if (pages.base === 'title') begin();
@@ -735,7 +752,7 @@ pages.tools = (): Row[] => {
     }, tip: 'In play, hold the weapon button to choose. Turn Firearms off under Settings, Gameplay.' }] : []),
     ...(settings.police > 0 ? [{ label: 'Wanted Level', value: () => (world.alarm.level > 0 ? RESPONSE.threats[world.alarm.level - 1].name : 'None'), change: (by: number) => { police(); want(world, cycle(6, world.alarm.level, by)); }, tip: 'Sets how many police come after you.' }] : []),
     { label: 'Save Clip', press: () => void film(), tip: 'Saves the last 5 seconds of play as a GIF.' },
-
+    { label: 'Add Feedback Note', press: () => { pages.show(null); write(); }, tip: 'Saves your words with the place you are in.' },
   ];
 };
 const speeds = [0, 0.35, 1];
@@ -805,29 +822,50 @@ pages.onGo = () => {
 };
 pages.onSet = () => {
   keepSettings(settings);
-  fit(settings.size);
+  controls.pads.force = settings.vibration / 2;
+  fits();
   void dress();
 };
-pages.extra = () => {
-  if (notes.length === 0) return null;
-  const copy = h('button', { type: 'button' }, h('u', null, `Copy ${notes.length === 1 ? '1 Feedback Note' : `${notes.length} Feedback Notes`}`));
-  copy.addEventListener('click', () => {
-    navigator.clipboard.writeText(asText(notes)).then(() => (copy.textContent = 'Copied. Paste them into the chat'), () => copy.replaceWith(h('textarea', { value: asText(notes), rows: 6, style: 'width:100%' })));
-  });
-  const wipe = h('button', { type: 'button', onclick: () => { clearNotes(); notes = []; pages.draw(); } }, h('u', null, 'Delete All'));
-  return h('p.small', { style: 'display:flex;gap:18px' }, copy, wipe);
+pages.extra = () => (notes.length === 0 ? [] : [
+  { label: 'Copy Feedback Notes', value: () => String(notes.length), press: () => void copied(asText(notes)).then((ok) => pages.draw(ok ? 'Copied. Paste them into the chat.' : 'Your browser blocked copying. Save a clip with a note instead.')) },
+  { label: 'Delete Feedback Notes', press: () => { clearNotes(); notes = []; pages.draw(); } },
+]);
+async function copied(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // The old way, which some frames still allow.
+    const box = h('textarea', { value: text, style: 'position:fixed;opacity:0' }) as HTMLTextAreaElement;
+    document.body.append(box);
+    box.select();
+    const ok = document.execCommand('copy');
+    box.remove();
+    return ok;
+  }
+}
+const MADE = { xbox: 'Xbox', playstation: 'PlayStation', switch: 'Switch' } as const;
+const PLUG = {
+  ready: ['', ''],
+  none: ['Not Detected', 'Connect a controller, then press any of its buttons.'],
+  unknown: ['Unsupported', 'If it has a mode switch, set it to X (XInput).'],
+  blocked: ['Blocked', 'Your browser keeps controllers from this page. The Windows version supports them.'],
+} as const;
+pages.plugged = {
+  label: 'Controller', tip: () => PLUG[controls.pads.state][1],
+  value: () => (controls.pads.state === 'ready' ? MADE[controls.pads.device] : PLUG[controls.pads.state][0]),
 };
 
 /** When the last page opened. */
 let opened = 0;
-function pause(page: 'pause' | 'lab' | 'clip' | 'map' = 'pause'): void {
+function pause(page: 'pause' | 'lab' | 'clip' | 'map' = 'pause', message = ''): void {
   if (pages.open) return;
   opened = performance.now();
   controls.active = false;
   controls.release();
   view.canvas.style.cursor = '';
   if (document.pointerLockElement) document.exitPointerLock();
-  pages.show(page);
+  pages.show(page, message);
   if (page === 'map') openMap();
 }
 
@@ -844,17 +882,24 @@ document.addEventListener('visibilitychange', () => {
 function write(): void {
   controls.active = false;
   controls.release();
+  const keep = (text: string): void => {
+    notes = addNote(world, text, `look ${worn}`, __BUILD__);
+    say('Note saved. Copy notes from the pause menu');
+  };
+  if (controls.device !== 'keys') {
+    return type('Your note', '', (text) => {
+      if (text) keep(text);
+      pages.onGo();
+    });
+  }
   const box = h('textarea', { maxLength: 600, 'aria-label': 'Your note' }) as HTMLTextAreaElement;
   const panel = h('div.note', null, box, h('p', null, h('kbd', null, 'Enter'), 'Save', h('kbd', null, 'Esc'), 'Cancel'));
   writing = box;
-  const done = (keep: boolean): void => {
+  const done = (saves: boolean): void => {
     if (!writing) return;
     writing = null;
     panel.remove();
-    if (keep && box.value.trim()) {
-      notes = addNote(world, box.value.trim(), `look ${worn}`, __BUILD__);
-      say('Note saved. Copy notes from the pause menu');
-    }
+    if (saves && box.value.trim()) keep(box.value.trim());
     pages.onGo();
   };
   box.addEventListener('keydown', (e) => {
@@ -923,6 +968,9 @@ function travel(to: Found, roof: boolean): void {
     if (!Number.isFinite(y) || (roof && y < (to.roof ?? 0) - 12) || !space.fits(x, y + 0.02, z, r, tall)) continue;
     demo.stop();
     if (lesson.plan) lesson.stop();
+    // A little to the side, so that the street is in view too.
+    if (!roof && to.facing !== undefined) controls.yaw = (to.facing + 28) * radians;
+    controls.pitch = 0;
     Object.assign(world.player, newPlayer(x, y + 0.02, z, controls.yaw), { health: world.player.health, lift: world.player.lift });
     settle();
     view.enter(world.place, y, z);
@@ -976,12 +1024,13 @@ async function film(): Promise<void> {
   const resume = (): void => {
     if (demo.on) setTimeout(() => pages.open === 'clip' && pages.film === page && pages.onGo(), 1600);
   };
-  const page: Film = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), words: box, main: { label: 'Save', press: () => void keepIt() }, rows: demo.on ? [goOn, onward] : [goOn], note: `${(file.size / 1e6).toFixed(1)} MB. Attach it in the chat.` };
+  const words: Row = { label: 'Add Note', pad: true, press: () => type('Your note', box.value, (text) => { box.value = text ?? box.value; show(); }) };
+  const page: Film = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), words: box, main: { label: 'Save', press: () => void keepIt() }, rows: [words, ...(demo.on ? [goOn, onward] : [goOn])], note: `${(file.size / 1e6).toFixed(1)} MB. ${program ? 'Saves to the clips folder next to the game.' : 'Attach it in the chat.'}` };
   const show = (): void => {
     if (pages.open === 'clip' && pages.film === page) pages.draw();
   };
   const keepIt = async (): Promise<void> => {
-    page.note = await save(await noted(file, box.value), name).then(() => { resume(); return 'Saved. Attach it in the chat.'; }, () => 'Download blocked. Drag the image out instead.');
+    page.note = await save(await noted(file, box.value), name).then(() => { resume(); return program ? 'Saved in the clips folder next to the game.' : 'Saved. Attach it in the chat.'; }, () => 'Download blocked. Drag the image out instead.');
     show();
   };
   // While you type, no key does anything else.
@@ -1015,7 +1064,7 @@ async function film(): Promise<void> {
       show();
     };
     Object.assign(page, { main: { label: 'Send to Claude', press: () => void leave() }, note: '' });
-    page.rows.unshift({ label: 'Save as File', tip: `${(file.size / 1e6).toFixed(1)} MB, with your note embedded.`, press: () => void keepIt() });
+    page.rows.splice(1, 0, { label: 'Save as File', tip: `${(file.size / 1e6).toFixed(1)} MB, with your note embedded.`, press: () => void keepIt() });
   }
   if (pages.open !== 'clip') return;
   pages.film = page;
@@ -1076,7 +1125,11 @@ function tool(what: Tool): void {
 controls.onTool = tool;
 controls.onDevice = () => {
   pages.device = controls.device;
+  document.documentElement.classList.toggle('pad', controls.device !== 'keys');
+  fits();
   map.legend(mapKeys());
+  // Whoever takes the keyboard goes on writing there.
+  if (typing && controls.device === 'keys') typing.press('menu');
   lesson.draw(controls.device);
   panel.draw(controls.device);
   hinted = '';
@@ -1119,12 +1172,23 @@ function frame(now: number): void {
   if (loading.on) return;
   // The press that opens a page must not also close it.
   const wasOpen = pages.open !== null;
+  controls.grounded = world.player.grounded;
+  controls.shelves = world.arm.shelves;
+  const { state } = controls.pads;
   controls.look(now, dt);
-  if (wasOpen && pages.open === 'map') steerMap(dt);
-  if (wasOpen && pages.open && pages.open !== 'map') {
+  if (controls.pads.lost && controls.active) pause('pause', 'Controller disconnected.');
+  else if (state !== controls.pads.state && pages.open === 'settings') pages.draw();
+  if (typing) {
+    const { step: way, pressed } = controls.pads;
+    if (way) typing.move(way[0], way[1]);
+    for (const button of pressed) typing?.press(button);
+    controls.release();
+  } else if (wasOpen && pages.open === 'map') steerMap(dt);
+  else if (wasOpen && pages.open) {
     const { step: way, pressed } = controls.pads;
     if (way) pages.move(way[0], way[1]);
     if (pressed.includes('south')) pages.press();
+    else if (pages.open === 'title' && pressed.includes('menu')) pages.onGo();
     else if (pressed.includes('lb') || pressed.includes('rb')) pages.turn(pressed.includes('lb') ? -1 : 1);
     // The right button goes back one level. Menu and View close every page at once, except over the title.
     else if (pressed.includes('east') && pages.back()) opened = now;

@@ -1,4 +1,5 @@
 import { GROUPS, SETTINGS, within, type Group, type Setting, type SettingName, type Settings } from '../app/settings.ts';
+import { NAME } from '../content/name.ts';
 import { h } from './dom.ts';
 import { ACTIONS, keycap, padcap, prompt, type Action, type Device } from './prompts.ts';
 
@@ -29,6 +30,8 @@ export interface Row {
   tip?: string | (() => string);
   /** A heading above this row, which starts a group. */
   head?: string;
+  /** Only there while a controller is in use. */
+  pad?: boolean;
   /** Opens another page, and shows it with an arrow. */
   opens?: boolean;
 }
@@ -45,10 +48,14 @@ export class Pages {
   /** A choice was made that the game has to act on. */
   onGo: () => void = () => {};
   onSet: () => void = () => {};
-  /** What the game adds under the pause menu, such as notes that are waiting. */
-  extra: () => Node | null = () => null;
+  /** What the game adds to the pause menu, such as notes that are waiting. */
+  extra: () => Row[] = () => [];
   /** What the title offers below its button. */
   first: Row[] = [];
+  /** The way out of the program, at the end of the title and the pause menu. A page in a browser has none. */
+  out: Row | null = null;
+  /** Says which controller is there, above its settings. */
+  plugged: Row | null = null;
   /** What the debug menu offers. */
   tools: () => Row[] = () => [];
   /** The track that plays, below how loud it is. */
@@ -127,21 +134,23 @@ export class Pages {
       this.rows.push({ e: button, row: { label, press } });
       return button;
     };
+    const out = this.out ? [this.out] : [];
     const to = (label: string, page: Page): Row => ({ label, opens: true, press: () => this.show(page) });
     if (open === 'clip' && this.film) {
       const { picture, words, main: first, rows, note: says } = this.film;
-      this.root.replaceChildren(h('section.strip.clip', null, h('h1', null, 'Clip'), picture, words ?? null, main(first.label, () => first.press?.()), h('p.small', null, says), list(rows), this.foot(false)));
+      this.root.replaceChildren(h('section.strip.clip', null, h('h1', null, 'Clip'), picture, words ?? null, main(first.label, () => first.press?.()), h('p.small', null, says), list(rows.filter((row) => !row.pad || this.device !== 'keys')), this.foot(false)));
     } else if (open === 'title') {
-      this.root.replaceChildren(h('section.strip.title', null, h('h1', null, 'Telepath'), main('Play', () => this.onGo()), note, list([...this.first, to('Settings', 'settings'), to('Controls', 'controls')]), this.foot()));
+      this.root.replaceChildren(h('section.strip.title', null, h('h1', null, NAME), main('Play', () => this.onGo()), note, list([...this.first, to('Settings', 'settings'), to('Controls', 'controls'), ...out]), this.foot()));
     } else if (open === 'pause') {
-      const rows = [...(this.map ? [this.map] : []), ...(this.again ? [this.again] : []), to('Settings', 'settings'), to('Controls', 'controls'), to('Debug Menu', 'lab')];
-      this.root.replaceChildren(h('section.strip', null, h('h1', null, 'Paused'), main('Resume', () => this.onGo()), note, list(rows), this.extra(), this.foot()));
+      const rows = [...(this.map ? [this.map] : []), ...(this.again ? [this.again] : []), to('Settings', 'settings'), to('Controls', 'controls'), to('Debug Menu', 'lab'), ...this.extra(), ...out];
+      this.root.replaceChildren(h('section.strip', null, h('h1', null, 'Paused'), main('Resume', () => this.onGo()), note, list(rows), this.foot()));
     } else if (open === 'lab') {
       this.root.replaceChildren(h('section.strip.lab', null, h('h1', null, 'Debug Menu'), main('Resume', () => this.onGo()), note, list(this.tools()), this.foot(true)));
     } else if (open === 'settings') {
       const tabs = h('nav.tabs', null, ...this.shoulders(0), ...GROUPS.map((group) => h(group === this.tab ? 'button.on' : 'button', { type: 'button', tabIndex: -1, onclick: () => this.turn(GROUPS.indexOf(group) - GROUPS.indexOf(this.tab)) }, group)), ...this.shoulders(1));
       const names = (Object.keys(SETTINGS) as SettingName[]).filter((name) => (SETTINGS[name] as Setting).group === this.tab);
       const rows = names.flatMap((name) => (name === 'music' && this.song ? [this.setting(name), this.song] : [this.setting(name)]));
+      if (this.tab === 'Controls' && this.plugged) rows.unshift(this.plugged);
       rows.push({ label: 'Reset to Defaults', press: () => this.reset(names), tip: `Restores every ${this.tab} setting.` });
       this.root.replaceChildren(h('section.strip.wide', null, this.up(), h('h1', null, 'Settings'), tabs, list(rows), this.foot(true)));
     } else {
@@ -238,6 +247,8 @@ export class Pages {
       ? h(bar ? 'div.row.range' : 'div.row', null, h('span', null, row.label), h('span.value', null, arrow(-1), bar ? h('span.bar', null, bar) : null, value, arrow(1)))
       : h(row.opens ? 'button.row.opens' : 'button.row', { type: 'button', tabIndex: -1, onclick: () => row.press?.() }, h('span', null, row.label), h('span.value', null, value));
     e.addEventListener('mouseenter', () => {
+      // A page that opens under a mouse nobody holds is no choice.
+      if (this.device !== 'keys') return;
       this.at = this.rows.findIndex((r) => r.e === e);
       this.mark();
     });

@@ -1,7 +1,8 @@
-import { AdditiveBlending, BoxGeometry, Color, Euler, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Vector4, type Material, type PerspectiveCamera } from 'three';
+import { AdditiveBlending, BoxGeometry, Color, DynamicDrawUsage, Euler, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Uniform, UniformsGroup, Vector3, Vector4, type Material, type PerspectiveCamera } from 'three';
 import type { GunId } from '../sim/guns.ts';
 import type { World } from '../sim/world.ts';
 import { assemble, ease, middle, rest, type Gear } from './armory.ts';
+import { everywhere, sharedBlock } from './light.ts';
 import { hard } from './litter.ts';
 import type { Hands } from './hands.ts';
 
@@ -31,12 +32,20 @@ export class Shelves {
   private yaw = 0;
   private pitch = 0;
   private readonly turn = new Quaternion();
-  private readonly lit = { thoughtAt: { value: LAMPS.map(() => new Vector4(0, -99, 0, 1)) }, thoughtColor: { value: LAMPS.map(() => new Color(0, 0, 0)) } };
+  /** The block that everything lit reads, with these lamps in the place of the lights of casts. */
+  private readonly lit = {
+    thoughtAt: new Uniform(everywhere.thoughtAt.value.map(() => new Vector4(0, -99, 0, 1))),
+    thoughtColor: new Uniform(everywhere.thoughtColor.value.map(() => new Color(0, 0, 0))),
+  };
+  private readonly block = new UniformsGroup();
   private readonly worn = new Map<ShaderMaterial, ShaderMaterial>();
   /** The street steps back while you choose. */
   private readonly dusk = new Mesh(new PlaneGeometry(16, 12), new MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0, depthWrite: false }));
 
   constructor() {
+    this.block.setName(sharedBlock.name);
+    this.block.setUsage(DynamicDrawUsage);
+    for (const one of Object.values({ ...everywhere, ...this.lit })) this.block.add(one);
     this.group.visible = this.dusk.visible = false;
     this.dusk.position.z = -2.4;
     this.dusk.renderOrder = -10;
@@ -45,7 +54,7 @@ export class Shelves {
   /** The same paint under these lamps. */
   private wear = (m: ShaderMaterial): ShaderMaterial => {
     let own = this.worn.get(m);
-    if (!own) this.worn.set(m, (own = new ShaderMaterial({ side: m.side, defines: { ...m.defines }, transparent: m.transparent, depthWrite: m.depthWrite, blending: m.blending, alphaToCoverage: m.alphaToCoverage, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: { ...m.uniforms, ...this.lit } })));
+    if (!own) this.worn.set(m, (own = new ShaderMaterial({ side: m.side, defines: { ...m.defines }, transparent: m.transparent, depthWrite: m.depthWrite, blending: m.blending, alphaToCoverage: m.alphaToCoverage, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: { ...m.uniforms }, uniformsGroups: [this.block] })));
     return own;
   };
 

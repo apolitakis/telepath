@@ -6,7 +6,7 @@ import { fit, ui } from '../ui/fit.ts';
 /** The city's map on a page of its own. `npm run map` builds it. */
 const map = new CityMap('crossing', h('div.nav', null, h('span', null, 'Drag to move, scroll to zoom')));
 document.body.append(map.root);
-const size = (): void => fit(1);
+const size = (): void => fit(1, 'keys');
 addEventListener('resize', size);
 size();
 map.show(true);

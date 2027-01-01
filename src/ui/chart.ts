@@ -15,7 +15,7 @@ export const KINDS: Record<Group, { name: string; color: string }> = {
 };
 export const GROUP_IDS = Object.keys(KINDS) as Group[];
 /** What the map can point at. */
-export interface Found { name: Name; what: string; where: Name; district: Name; x: number; z: number; shop?: Shop; house?: House; roof?: number }
+export interface Found { name: Name; what: string; where: Name; district: Name; x: number; z: number; shop?: Shop; house?: House; roof?: number; /** Which way to stand to have it in front of you, in degrees. */ facing?: number }
 
 const SIDE = 256;
 /** Pixels a meter at which tiles are kept. */
@@ -276,8 +276,8 @@ export class Chart {
     if (best) {
       const s = best, t = TRADES[s.trade];
       const house = [...near.houses].find((h) => h.seed === s.house);
-      const [ox, oz] = onSide([s.x, s.z, s.turn, 0], 0, 1.6);
-      return { name: s, what: `${title(t.en)}  ${t.ja}`, where: house ? address(house, s.side, s.along) : streetName('ew', streetAt(x, z).street), district, x: ox, z: oz, shop: s, house };
+      const [ox, oz] = onSide([s.x, s.z, s.turn, 0], 0, 2.2);
+      return { name: s, what: `${title(t.en)}  ${t.ja}`, where: house ? address(house, s.side, s.along) : streetName('ew', streetAt(x, z).street), district, x: ox, z: oz, shop: s, house, facing: s.turn };
     }
     if (Math.abs(x) < INNER && Math.abs(z) < INNER) {
       const l = LANDMARKS.toSorted((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
@@ -290,7 +290,7 @@ export class Chart {
       const t = h.tower;
       const high = Math.round(t ? (t.y ?? 0) + t.h : h.top);
       const n = towerName(h.seed, h.quarter);
-      return { name: t ? n : address(h, Math.max(0, side), f[3] / 2), what: `${Math.round(high / 3.3)} floors, ${high} m`, where: t ? address(h, Math.max(0, side), f[3] / 2) : n, district, x: ox, z: oz, house: h, roof: high };
+      return { name: t ? n : address(h, Math.max(0, side), f[3] / 2), what: `${Math.round(high / 3.3)} floors, ${high} m`, where: t ? address(h, Math.max(0, side), f[3] / 2) : n, district, x: ox, z: oz, house: h, roof: high, facing: f[2] };
     }
     for (const { at: [a, b, d, e], kind, seed } of near.open) if (x > a && x < d && z > b && z < e) return { name: openName(seed, kind), what: kind === 'park' ? 'Park' : kind === 'parking' ? 'Parking' : 'Square', where: this.street(x, z), district, x: (a + d) / 2, z: (b + e) / 2 };
     const name = this.street(x, z);

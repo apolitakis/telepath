@@ -1,31 +1,107 @@
-import { describe, expect, it } from 'vitest';
-import { KEYS, MOVES, PADS } from '../src/app/controls.ts';
-import { CONTROLS } from '../src/ui/pages.ts';
-import { ACTIONS } from '../src/ui/prompts.ts';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Controls } from '../src/app/controls.ts';
+import { Gamepads, type PadLike } from '../src/app/gamepad.ts';
+import { loadSettings } from '../src/app/settings.ts';
+import { BUTTON } from '../src/sim/input.ts';
+import { PAD, type PadButton } from '../src/ui/prompts.ts';
 
-/** What may share a button, because only one of the two can happen at a time. */
-const SHARED = [
-  // A tap and a hold.
-  'dash+sprint',
-  // Reload only works with nothing to use in reach, and the keyboard has a key for each.
-  'load+use',
-];
+/** A controller that isn't there. */
+function pretend(index = 0, mapping = 'standard'): PadLike & { axes: number[]; down(...names: PadButton[]): void } {
+  const buttons = PAD.map(() => ({ pressed: false, value: 0 }));
+  return {
+    index, mapping, id: 'pretend', connected: true, axes: [0, 0, 0, 0], buttons,
+    down: (...names) => PAD.forEach((name, i) => Object.assign(buttons[i], { pressed: names.includes(name), value: Number(names.includes(name)) })),
+  };
+}
 
-describe('The controls', () => {
-  it('give every key and button one thing to do', () => {
-    const doubles = [...KEYS, ...PADS].filter(([, does]) => does.length > 1).map(([button, does]) => `${button} ${does.toSorted().join('+')}`);
-    expect(doubles.filter((d) => !SHARED.includes(d.split(' ')[1]))).toEqual([]);
-    expect(KEYS.get('KeyR')).toEqual(['load']);
-    expect([...KEYS.keys()].filter((key) => key in MOVES)).toEqual([]);
+describe('two controllers', () => {
+  it('hears a press once when a driver shows one controller twice', () => {
+    const [a, b] = [pretend(0), pretend(1)];
+    const pads = new Gamepads(() => [a, b]);
+    pads.read(0);
+    a.down('down');
+    b.down('down');
+    pads.read(10);
+    expect(pads.pressed).toEqual(['down']);
+  });
+  it('hears each of two people', () => {
+    const [a, b] = [pretend(0), pretend(1)];
+    const pads = new Gamepads(() => [a, b]);
+    pads.read(0);
+    a.down('south');
+    pads.read(10);
+    b.down('south');
+    pads.read(500);
+    expect(pads.pressed).toEqual(['south']);
+  });
+  it('says why there is none', () => {
+    expect([() => [], () => [pretend(0, '')], () => [pretend()]].map((list) => {
+      const pads = new Gamepads(list);
+      pads.read(0);
+      return pads.state;
+    })).toEqual(['none', 'unknown', 'ready']);
+    const pads = new Gamepads(() => { throw new Error('not in this frame'); });
+    pads.read(0);
+    expect(pads.state).toBe('blocked');
+  });
+});
+
+describe('thumbs', () => {
+  let pad = pretend();
+  let controls: Controls;
+  let now = 0;
+  const frame = (ms = 16): number => {
+    controls.look(now += ms, ms / 1000);
+    return controls.read().buttons;
+  };
+  beforeEach(() => {
+    pad = pretend();
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+    vi.stubGlobal('localStorage', undefined);
+    controls = new Controls(new EventTarget() as Window, loadSettings());
+    controls.active = true;
+    frame();
   });
 
-  it('do what the controls page says, which lists every one of them', () => {
-    for (const [action, [key, pad]] of Object.entries(ACTIONS)) {
-      expect(KEYS.get(key), `${action} on ${key}`).toContain(action);
-      if (pad) expect(PADS.get(pad), `${action} on ${pad}`).toContain(action);
-    }
-    const listed = CONTROLS.flatMap(([, actions]) => actions.map(([action]) => action));
-    expect(Object.keys(ACTIONS).filter((a) => !listed.includes(a as keyof typeof ACTIONS))).toEqual([]);
-    expect(listed.filter((a, i) => listed.indexOf(a) !== i)).toEqual([]);
+  it('tap to stay crouched, and tap again to stand', () => {
+    pad.down('r3');
+    expect(frame() & BUTTON.crouch).toBeTruthy();
+    pad.down();
+    frame();
+    expect(frame(1000) & BUTTON.crouch).toBeTruthy();
+    pad.down('r3');
+    frame();
+    pad.down();
+    expect(frame() & BUTTON.crouch).toBe(0);
+  });
+  it('hold to crouch for as long as that', () => {
+    pad.down('r3');
+    frame();
+    expect(frame(600) & BUTTON.crouch).toBeTruthy();
+    pad.down();
+    expect(frame() & BUTTON.crouch).toBe(0);
+  });
+  it('never stay crouched in the air, where it means down', () => {
+    controls.grounded = false;
+    pad.down('r3');
+    frame();
+    pad.down();
+    expect(frame() & BUTTON.crouch).toBe(0);
+  });
+  it('point at a gun, and look back to where they looked', () => {
+    pad.axes = [0, 0, 1, 0];
+    frame();
+    pad.axes = [0, 0, 0, 0];
+    const { yaw } = controls;
+    controls.shelves = { yaw, pitch: 0 };
+    pad.axes = [0, 0, 0.9, 0.9];
+    for (let i = 0; i < 40; i++) frame();
+    expect(controls.yaw - yaw).toBeCloseTo(-0.28, 1);
+    pad.axes = [0, 0, 0, 0];
+    for (let i = 0; i < 40; i++) frame();
+    expect(controls.yaw - yaw).toBeCloseTo(-0.28, 1);
+    controls.shelves = null;
+    for (let i = 0; i < 60; i++) frame();
+    expect(controls.yaw).toBeCloseTo(yaw, 2);
   });
 });

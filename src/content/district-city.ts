@@ -107,6 +107,11 @@ const SHINES: readonly Shine[] = [
   ...([[-41.9, 2.9, -34.3, 0xffb46a, 0.7], [-24, 4.4, -36.7, 0xe6efff, 0.9], [24.2, 3.6, -26.3, 0xffc890, 0.6], [29.3, 4.8, -23, 0xe6efff, 0.8], [30.6, 5.6, -31, 0xffc890, 0.8], [47.5, 5.4, -40, 0xe6efff, 0.9], [47.5, 5, -30.2, 0xffb46a, 0.7], [50.9, 3, 50.3, 0xffc890, 0.8], [25, 4.6, 50.3, 0xe6efff, 0.9], [-28.5, 3.2, 48.3, 0xffc890, 0.8], [-53, 4.4, 48.3, 0xe6efff, 0.9], [-62.3, 4.6, 32, 0xffc890, 0.9], [62.3, 4.6, 45, 0xe6efff, 0.9], [62.3, 4.4, -35, 0xffc890, 0.9], [-30, 4.4, -50.3, 0xe6efff, 0.9], [20, 4.6, -50.3, 0xffc890, 0.9], [39, 4.4, -50.3, 0xe6efff, 0.9]] as const).map(([x, y, z, c, k]): Shine => lamp(x, y, z, c, 90 * k)),
   // Under the strings of bulbs on the mall's roof.
   ...[[27, 36.2], [35, 43.6], [31, 47.1], [23.1, 40]].map(([x, z]): Shine => lamp(x, PODIUM + 2.3, z, 0xffb869, 42, 0.5, 0.5)),
+  // The builder's lamp on that roof, and the one letter of the bar's sign that is plugged in.
+  ...STOOD.filter((q) => q.file === 'worksite').flatMap(({ x, y, z, turn }): Shine[] => {
+    const [[u, v], [p, q]] = [placed(x, z, turn, -0.95, 0.12), placed(x, z, turn, 0.02, -0.3)];
+    return [{ at: [u, y + 1.49, v], size: [0.5, 0.16], way: turn + 28, color: 0xfff0d0, power: 26, kind: 'box', own: true }, { at: [p, y + 0.34, q], size: [0.6, 0.56], way: turn, color: 0x8affc0, power: 3, kind: 'box', own: true }];
+  }),
   // Noodles: a lamp over every table, lanterns in front, a fridge, a machine for tickets and a small TV.
   ...EATEN.map(([x, z]): Shine => ({ at: [x, 2.12, z], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 46, kind: 'lamp', own: true })),
   ...HUNG.map((z): Shine => ({ at: [AW - 0.45, 2.92, z], size: [0.28, 0.46], way: -90, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),

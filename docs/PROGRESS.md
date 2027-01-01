@@ -45,7 +45,7 @@ One version of it holds 256 MiB, all files together, and refuses a publish that 
 
 - **Frame rate on a real graphics card.** Every machine so far draws in software. `?perf` shows it
 - **Mouse capture on the private page.** It works in the built file. The page's rules allow it after a click, and only Alex can open the page to see
-- **A real controller.** Only a pretend one has been plugged in
+- **A real controller.** Only a pretend one has been plugged in, for a whole round (`node tools/pad.ts`). Vibration, and whether claude.ai lets the private page read a controller, need a real one. Settings, Controls says which one the game sees
 - **Whether any kit is fun.** Fresh Claudes played 14 runs of M2, 19 of M3 and about 70 of M4, and found bugs and dull spots. Only Alex can say the rest
 - **How any of it sounds.** Loudness, pitch and timing are measured, and nobody has listened yet
 - **Whether moving feels good.** Bots and pictures can't say

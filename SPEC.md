@@ -261,7 +261,7 @@ None of these holds up the start. Claude uses the default until Alex says otherw
 | Can a telepath move objects? | Bodies, bullets and guns since 1 January, because Alex asked for a default like The Matrix and Star Wars: see `docs/LUCID.md`. Before that: only by getting someone to do it. Throwing things with your mind is fun, well covered by other games, and would take over the sandbox |
 | Do people die? | They collapse, and the sandbox doesn’t say. Killing gets decided with the story |
 | Where and when is this? | An unnamed, dense, sunny city. The look chosen in M1 suggests the rest |
-| What’s it called? | Telepath, as a placeholder |
+| What’s it called? | Hue and Cry, settled by Alex on 1 January |
 
 ## Starting it
 

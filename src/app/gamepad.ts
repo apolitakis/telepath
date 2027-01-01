@@ -13,6 +13,8 @@ const UPRIGHT = 0.4;
 /** Holding a direction repeats after this long, then this often, in ms. */
 const REPEAT_AFTER = 380;
 const REPEAT_EVERY = 120;
+/** Steam and some drivers show one controller twice. For this long, in ms, the same button on another one is an echo. */
+const ECHO = 120;
 
 export type Step = readonly [dx: number, dy: number];
 
@@ -89,6 +91,10 @@ export class Gamepads {
   touched = false;
   /** The controller in use was there at the last look and is gone now. */
   lost = false;
+  /** Whether there is one at all: in use, none, one whose buttons nobody can tell apart, or a page that isn't allowed to look. */
+  state: 'ready' | 'none' | 'unknown' | 'blocked' = 'none';
+  /** How hard it shakes, 0 to 1. */
+  force = 1;
 
   private readonly list: () => readonly (PadLike | null)[];
   private readonly held = new Map<number, Set<PadButton>>();
@@ -98,6 +104,7 @@ export class Gamepads {
   private pad: PadLike | null = null;
   private readonly steps = new Repeater();
   private readonly looks = new Repeater();
+  private readonly echo = { from: -1, until: 0, buttons: new Set<PadButton>() };
   private rumbleUntil = 0;
   private rumblePower = 0;
 
@@ -115,16 +122,19 @@ export class Gamepads {
     this.pressed.length = 0;
     this.touched = this.lost = false;
     let pads: readonly (PadLike | null)[] = [];
+    let blocked = false;
     try {
       pads = this.list();
     } catch {
       // The page is in a frame that isn't allowed to see controllers.
+      blocked = true;
     }
+    this.state = blocked ? 'blocked' : pads.some((p) => p?.connected && p.mapping === 'standard') ? 'ready' : pads.some((p) => p?.connected) ? 'unknown' : 'none';
     let mine: PadLike | null = null;
     for (const pad of pads) {
       // Without the standard layout there is no telling which button is which.
       if (!pad?.connected || pad.mapping !== 'standard') continue;
-      const fresh = this.presses(pad);
+      const fresh = this.heard(pad.index, this.presses(pad), now);
       const [mx = 0, my = 0, ax = 0, ay = 0] = pad.axes;
       const leans = Math.max(Math.hypot(mx, my), Math.hypot(ax, ay)) > LEAN;
       if (fresh === null || fresh.length > 0 || (leans && this.current < 0)) {
@@ -157,6 +167,15 @@ export class Gamepads {
     const way = cross.x || cross.y ? cross : this.move;
     this.step = this.steps.read(way.x, -way.y, now);
     this.look = this.looks.read(this.aim.x, -this.aim.y, now);
+  }
+
+  /** Leaves out what another controller has just said. */
+  private heard(index: number, fresh: PadButton[] | null, now: number): PadButton[] | null {
+    const { echo } = this;
+    if (!fresh || fresh.length === 0) return fresh;
+    if (index !== echo.from && now < echo.until) return fresh.filter((b) => !echo.buttons.has(b));
+    Object.assign(echo, { from: index, until: now + ECHO, buttons: new Set(fresh) });
+    return fresh;
   }
 
   /**
@@ -194,11 +213,11 @@ export class Gamepads {
 
   /** Shakes the controller, both 0 to 1. A weaker shake never cuts off a stronger one. */
   rumble(strong: number, weak: number, ms: number, now: number): void {
-    const power = Math.max(strong, weak);
+    const power = Math.max(strong, weak) * this.force;
     if (power <= 0 || (now < this.rumbleUntil && power < this.rumblePower)) return;
     this.rumbleUntil = now + ms;
     this.rumblePower = power;
     // Some browsers and controllers can't, and say so with a rejection.
-    void this.pad?.vibrationActuator?.playEffect?.('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => {});
+    void this.pad?.vibrationActuator?.playEffect?.('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong * this.force, weakMagnitude: weak * this.force })?.catch(() => {});
   }
 }

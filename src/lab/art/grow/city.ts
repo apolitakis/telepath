@@ -436,8 +436,8 @@ export interface City {
   update(seconds: number): void;
   /** Brings out the edges of what is near `eye`. With `seen`, only of what is in view or lies in a wet ground at the height `mirror`. */
   look(eye: Vector3, seen?: Frustum | null, mirror?: number): void;
-  /** Takes the picture that the windows mirror, from `from`. Hide first what shouldn't be in it. */
-  lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3): void;
+  /** Takes the picture that the windows mirror, from `from`, `side` pixels wide. Hide first what shouldn't be in it. */
+  lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3, side: number): void;
   /** How much is drawn: 0 plain, 1 usual, 2 everything. */
   level(much: number): void;
   /** What was copied onto the fronts, and how often. */
@@ -451,7 +451,7 @@ export interface More {
   glows?: readonly Glow[];
 }
 /** How far every edge is drawn, and how far off posts, sills and balconies are real. In meters. */
-const REACH: readonly [near: number, mid: number][] = [[18, 70], [55, 190], [90, 320]];
+const REACH: readonly [near: number, mid: number][] = [[16, 60], [40, 180], [90, 320]];
 
 /** Builds the towers. The sky they stand in comes along unless `sky` is false. */
 export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {
@@ -480,8 +480,8 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
   copies.look(new Vector3(0, 2, 0));
   return {
     object, level,
-    lookAround: (by, scene, from) => {
-      const target = new WebGLCubeRenderTarget(1024, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    lookAround: (by, scene, from, side) => {
+      const target = new WebGLCubeRenderTarget(side, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
       const camera = new CubeCamera(1, 1500, target);
       camera.position.copy(from);
       uniforms.city.value = null;

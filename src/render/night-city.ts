@@ -14,7 +14,7 @@ export class NightCity {
   readonly group = new Group();
   /** How much of the towers is built: 0 plain, 1 usual, 2 everything. */
   readonly level: (much: number) => void;
-  private readonly mirrors: (renderer: WebGLRenderer, scene: Scene) => void;
+  private readonly mirrors: (renderer: WebGLRenderer, scene: Scene, side: number) => void;
   /** Brings out the edges of the towers around `eye`: only of what is `seen`, if that is known. */
   readonly look: (eye: Vector3, seen?: Frustum | null, mirror?: number) => void;
   private readonly step: (seconds: number) => void;
@@ -30,7 +30,7 @@ export class NightCity {
     const city = growCity(renderer, area.towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows });
     this.level = city.level;
     this.look = city.look;
-    this.mirrors = (r, scene) => city.lookAround(r, scene, new Vector3(area.middle[0], 16, area.middle[1]));
+    this.mirrors = (r, scene, side) => city.lookAround(r, scene, new Vector3(area.middle[0], 16, area.middle[1]), side);
     for (const m of city.object.children) m.frustumCulled = false;
     const own = area.shines.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
     const far = area.farSigns.map(([x, y, z, wide, high, yaw, color], i): Sign => ({ at: [x, y, z], wide, high, yaw, seed: 200 + i, kind: color === null ? 'box' : 'tubes', color: color ?? undefined, wall: 0.4, power: 0.8 }));
@@ -55,11 +55,11 @@ export class NightCity {
     this.step(seconds);
   }
 
-  /** Takes the pictures that windows and water mirror. */
-  lookAround(renderer: WebGLRenderer, scene: Scene, keep: readonly Object3D[]): void {
+  /** Takes the pictures that windows and water mirror. `side` is how sharp the one in the windows is. */
+  lookAround(renderer: WebGLRenderer, scene: Scene, keep: readonly Object3D[], side: number): void {
     const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
     for (const o of hidden) o.visible = false;
-    this.mirrors(renderer, scene);
+    this.mirrors(renderer, scene, side);
     if (this.canal) this.lookAtCanal(renderer, scene, this.canal);
     for (const o of hidden) o.visible = true;
   }

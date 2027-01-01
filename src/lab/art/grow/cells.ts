@@ -19,8 +19,12 @@ export interface Part {
 /** What one copy carries: corner, right, up, cell with seed and part awake, paint and kind of room, its four strongest lights, the bay and floor in meters, and how deep it is. */
 const STRIDE = 24;
 const GROUP = 6;
+const NONE: number[] = [-1, -1, -1, -1];
+/** Light too weak to show. */
+const LEAST = 0.004;
+const linear = (c: number): number => ((c & 255) / 255) ** 2.2;
 
-interface Batch { part: string; from: number; many: number; mid: Vector3; round: number; way: Vector3; rows: number[] }
+interface Batch { part: string; from: number; many: number; mid: Vector3; round: number; way: Vector3; rows: number[]; near: readonly number[] }
 
 /** A wall to hang parts on: its lower left corner, one bay to the right and one floor up. */
 export interface Wall { o: Vector3; x: Vector3; y: Vector3; seed: number; awake: number; kind: number; u: number;
@@ -57,27 +61,38 @@ export class Cells {
     const way = x.clone().cross(y).normalize();
     // Seen from every side, so it has no back.
     if (around) way.set(0, 0, 0);
-    const key = [part, Math.round(way.x * 50), Math.round(way.z * 50), Math.round(o.dot(way) / 2), Math.floor(cell[0] / GROUP), Math.floor(cell[1] / GROUP), cell[2], around ? `${o.x.toFixed(1)} ${o.z.toFixed(1)}` : ''].join();
+    const key = `${part} ${Math.round(way.x * 50)} ${Math.round(way.z * 50)} ${Math.round(o.dot(way) / 2)} ${Math.floor(cell[0] / GROUP)} ${Math.floor(cell[1] / GROUP)} ${cell[2]} ${around ? Math.round(o.x * 10) * 100003 + Math.round(o.z * 10) : 0}`;
     let batch = this.open.get(key);
     if (!batch) {
-      this.open.set(key, (batch = { part, from: 0, many: 0, mid: o.clone(), round: 0, way, rows: [] }));
+      this.open.set(key, (batch = { part, from: 0, many: 0, mid: o.clone(), round: 0, way, rows: [], near: this.around(o) }));
       this.batches.push(batch);
     }
-    const linear = [16, 8, 0].map((s) => (((tint >> s) & 255) / 255) ** 2.2);
-    batch.rows.push(...o.toArray(), ...x.toArray(), ...y.toArray(), ...cell, ...linear, kind, ...this.strongest(o, way), ...size, depth);
+    batch.rows.push(o.x, o.y, o.z, x.x, x.y, x.z, y.x, y.y, y.z, cell[0], cell[1], cell[2], cell[3], linear(tint >> 16), linear(tint >> 8), linear(tint), kind, ...this.strongest(batch.near, o, way), size[0], size[1], depth);
     batch.many++;
     batch.round = Math.max(batch.round, batch.mid.distanceTo(o) + 3);
   }
 
-  /** The lights that matter most here, as places in the list, or -1. */
-  private strongest(o: Vector3, way: Vector3): number[] {
-    const best = this.glows.map((g, i): [number, number] => {
+  /** The lights that may matter to a batch that starts at o. */
+  private around(o: Vector3): number[] {
+    return this.glows.flatMap((g, i) => {
+      const off = Math.max(0, Math.hypot(g.at[0] - o.x, g.at[1] - o.y, g.at[2] - o.z) - 30);
+      return off < 60 && Math.max(...g.color) / (off * off + 4) > LEAST ? [i] : [];
+    });
+  }
+
+  /** The four that matter most at one place, as places in the list, or -1. */
+  private strongest(near: readonly number[], o: Vector3, way: Vector3): number[] {
+    if (!near.length) return NONE;
+    const best: [much: number, i: number][] = [];
+    for (const i of near) {
+      const g = this.glows[i];
       const [x, y, z] = [g.at[0] - o.x, g.at[1] - o.y, g.at[2] - o.z];
       const d2 = x * x + y * y + z * z;
-      if (x * way.x + y * way.y + z * way.z < -2 || d2 > 3600) return [0, i];
-      return [Math.max(...g.color) / (d2 + 4), i];
-    }).filter((a) => a[0] > 0.004).toSorted((a, b) => b[0] - a[0]);
-    return [0, 1, 2, 3].map((k) => best[k]?.[1] ?? -1);
+      const much = Math.max(...g.color) / (d2 + 4);
+      if (x * way.x + y * way.y + z * way.z > -2 && d2 < 3600 && much > LEAST) best.push([much, i]);
+    }
+    const sorted = best.toSorted((a, b) => b[0] - a[0]);
+    return NONE.map((_, k) => sorted[k]?.[1] ?? -1);
   }
 
   /** Done adding: makes the meshes. */
@@ -161,14 +176,16 @@ export class Copies {
     } else this.way.set(0, 0, 0);
     const misses = (p: Vector3, round: number): boolean => seen!.planes.some((plane, i) => i < 4 && plane.distanceToPoint(p) < -round);
     const flat = new Vector3();
+    // Without it, this is for a picture that something mirrors, and nobody counts balconies in a puddle.
+    const [close, far] = seen ? this.reach : [0, Math.min(this.reach[1], 80)];
     for (const pair of this.levels.values()) for (const l of pair) if (l) l.count = 0;
     const to = new Vector3();
     for (const b of this.batches) {
       to.copy(eye).sub(b.mid);
       if (to.dot(b.way) < -3) continue;
       const d = to.length() - b.round;
-      const level = this.levels.get(b.part)![d < this.reach[0] ? 0 : 1];
-      if (!level || d > this.reach[1]) continue;
+      const level = this.levels.get(b.part)![d < close ? 0 : 1];
+      if (!level || d > far) continue;
       if (seen) {
         const round = b.round + 3 + Math.max(d, 0) * 0.18;
         if (misses(b.mid, round) && (mirror === undefined || misses(flat.set(b.mid.x, 2 * mirror - b.mid.y, b.mid.z), round))) continue;

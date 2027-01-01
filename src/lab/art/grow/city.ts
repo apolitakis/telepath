@@ -390,7 +390,8 @@ class Builder {
       this.louvers(o, at(0.94), top, s.metal);
       this.lid(o, top);
       if (loud > 0.45) this.name(id, 4, 0, top - 1.2, d + 0.9, t.high * 0.028 + 2.4, hue, 10, false);
-      if (loud > 0.8) for (const [a, b] of o) kit.use('polymer', hue, { glow: 9 }).box(a * 1.01 - 0.14, at(0.3), b * 1.01 - 0.14, a * 1.01 + 0.14, at(0.93), b * 1.01 + 0.14, 0);
+      // Dim enough to keep their color: at 9 they burned white, and outshone the roof next door.
+      if (loud > 0.8) for (const [a, b] of o) kit.use('polymer', hue === 0xffffff ? 0x2f9dff : hue, { glow: 3.2 }).box(a * 1.01 - 0.14, at(0.3), b * 1.01 - 0.14, a * 1.01 + 0.14, at(0.93), b * 1.01 + 0.14, 0);
       this.machines(w * 0.8, d * 0.8, top, rnd, mast, detail);
       if (detail > 0) for (const side of [0, 180]) kit.put(0, 0, 0, side, () => this.cradle((rnd() - 0.5) * w * 0.8, top, t.high * (0.25 + rnd() * 0.6), d + 1.35));
     }

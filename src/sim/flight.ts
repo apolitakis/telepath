@@ -26,6 +26,8 @@ const HANG = 0.035;
 const CLIMB = 0.0022;
 const SPEED = 0.03;
 const BURST_COST = 0.05;
+/** From here up there are only roofs, in meters. */
+const ROOFS = 16;
 /** How wide a thing overhead one still slides out from under, in meters. */
 const SLIDE = 2.4;
 /** And given back by standing. */
@@ -51,8 +53,10 @@ export function takeOff(p: Player, tell: (what: MoveEvent, how: number) => void)
 
 /** Nobody leaves the city by air either. */
 export function keepIn(p: Player, air: Air | undefined): void {
-  if (!air || p.grounded) return;
+  if (!air) return;
   const [x, z] = [clamp(p.x, air.x0 + p.r, air.x1 - p.r), clamp(p.z, air.z0 + p.r, air.z1 - p.r)];
+  // Some floors go on past the air, so walking is free. Only the back edge of a roof, where flying got you, holds you.
+  if (p.grounded && (p.y < ROOFS || length(x - p.x, z - p.z) > 0.5)) return;
   if (x !== p.x) p.vx = 0;
   if (z !== p.z) p.vz = 0;
   p.x = x;
@@ -125,7 +129,14 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   keepIn(p, air);
 
   if (p.vy > 1) around(space, p);
+  const [ox, oz, pushes] = [p.x, p.z, length(dx, dz)];
   const falls = moveBody(space, p, DT);
+  // Flying against something no higher than your chest lifts you over it.
+  if (pushes > 0.4 && up >= 0 && length(p.x - ox, p.z - oz) < pushes * top * DT * 0.5) {
+    const [x, z] = [p.x + (dx / pushes) * 0.5, p.z + (dz / pushes) * 0.5];
+    const edge = space.floor(x, p.y + 1.45, z, p.r) - p.y;
+    if (edge > 0.05 && edge <= 1.45 && space.fits(x, p.y + edge + 0.05, z, p.r, p.h)) p.vy = Math.max(p.vy, 5);
+  }
   if (p.grounded && landing) {
     p.flying = false;
     p.offGround = 0;

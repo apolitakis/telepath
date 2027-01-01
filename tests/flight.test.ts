@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK, BLOCK_AIR, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_SITUATIONS, DOORS, KINDS, START } from '../src/content/index.ts';
-import { BOARD, SKYDECK } from '../src/content/skydeck.ts';
+import { BOARD, SKY, SKYDECK } from '../src/content/skydeck.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
@@ -61,6 +61,14 @@ describe('flying', () => {
       while (w.player.y < SKYDECK + 1.2 && ticks++ < 240) run(w, 1, { moveY: 127, yaw, pitch });
       expect(w.player.y, `from ${x}, ${z}`).toBeGreaterThan(SKYDECK + 1);
     }
+  });
+
+  it('sails over a rail and the edge of a roof', () => {
+    const w = city({ x: BOARD.x0 - 1.4, y: SKYDECK - 0.2, z: BOARD.out, yaw: 0 });
+    w.player.flying = true;
+    w.player.grounded = false;
+    run(w, 90, { moveY: 127 });
+    expect(w.player.z).toBeLessThan(SKY.z + SKY.deep - 1.5);
   });
 
   it('gets to the roof without hurrying too', () => {

@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Water ripples and blurs what lies in it,** 2027-01-01. Alex found the reflections jagged, too sharp and without any waves. Near things stay crisp, high ones blur, gusts cross the puddles, and every step leaves a ring. Water drips from cables here and there, but it doesn't rain. Undo `mirrored` in `src/render/night-paint.ts`, or calm it with `much` in `src/render/ripples.ts`
 - **Street things come as a set with a story each,** 2027-01-01. A lamp, traffic lights, a delivery van and a bus stop for the crossing, all with invented names. The bus stop sells your memories, and the van promises quick delivery and quick forgetting. Undo by deleting the cards and scripts in `art/props`
 - **A second map, the crossing, beside the plaza,** 2027-01-01. Alex asked for a larger, connected map with several skyscrapers and sidewalks between them. Two streets cross, a tower stands on every corner, and the station, the street, the skywalk and the roofs each join all four. The plaza stays as it is. Pick it under Place, or with `?map=crossing`. Undo by taking `CROSSING` out of `src/content/areas.ts`
 - **Every corner of the crossing can be reached on four levels,** 2027-01-01. Towers in a row with empty sidewalks between them would only be longer. Now each way has a second one above or below it, and `tests/district.test.ts` walks them

@@ -38,6 +38,16 @@ No way of making things won everything, so each does what it was best at.
 
 Then `npx vitest run tests/district` and `npm run bake -- crossing`. With `--draft` the light takes about 5 minutes on four cores and is good enough to look at. Pictures: every scene in `tools/scenes.ts` that begins with `x_`.
 
+## Water
+
+Alex, 1 January 2027: the reflections "both have too much aliasing and are a little too in focus / don't sell any rippling". Puddles, wet ground and the canal now share one recipe, which is what large games do with their mirrors:
+
+- **Blur by distance.** `src/render/mirror.ts` draws the street from below with smoothed edges, makes it softer in eight steps, and keeps how far away each thing is. What touches the water stays sharp, what is high above blurs
+- **Every sample is a real bounce.** `mirrored` in `src/render/night-paint.ts` tilts the water a little for each of 14 samples and follows the light from there. Long streaks far down the street come out by themselves
+- **Ripples** are in `src/render/ripples.ts`: eight wave lengths at their real speed, gusts with calm water between them, drips, and a ring for every step. To make water calmer or wilder, change `much` in `waves`
+- **No flicker.** A wave too fine for a pixel isn't drawn, it makes the water rougher instead. Do the same with anything new that leans the water
+- The `Water` setting changes how many samples there are, and how fine the mirrored picture is
+
 ## Color
 
 The city itself is close to colorless: wet asphalt, concrete, steel, black glass, rubber, old enamel. Color is an accent, and it comes from three places only: neon and screens, a few painted objects (one red vending machine, one yellow taxi, a string of plastic stools), and the player's powers, whose particles are the most saturated thing in any picture. If you turn all signs off and the street still looks colorful, it's wrong.

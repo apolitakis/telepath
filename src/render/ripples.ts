@@ -46,13 +46,14 @@ export const RIPPLES = /* glsl */ `
     // Gusts cross the water, and between them it nearly lies still.
     float gust = soft(p * 0.33 + vec2(-seconds * 0.24, seconds * 0.1)) * 0.65 + soft(p * 0.9 + vec2(-seconds * 0.5, 7.0)) * 0.35;
     much *= 0.16 + 1.5 * smoothstep(0.34, 0.85, gust);
-    vec2 bent = p + 0.07 * vec2(soft(p * 1.7 + 3.0), soft(p * 1.7 + 11.0));
+    // Crests break off and start again, or the waves would cross like a woven cloth.
+    vec2 broken = 7.0 * vec2(soft(p * 2.9 + vec2(3.0, seconds * 0.2)), soft(p * 2.3 + vec2(-seconds * 0.17, 11.0)));
     vec2 slope = vec2(0.0);
     rest = 0.0;
     for (int i = 0; i < ${WAVES.length}; i++) {
       vec2 k = vec2(WAVE_X[i], WAVE_Z[i]) * WAVE_K[i];
       float on = shown(abs(dot(k, dx)) + abs(dot(k, dy))), steep = WAVE_STEEP[i] * much;
-      slope += normalize(k) * steep * on * cos(dot(k, bent) - WAVE_SPEED[i] * seconds + float(i) * 2.4);
+      slope += normalize(k) * steep * on * cos(dot(k, p) - WAVE_SPEED[i] * seconds + float(i) * 2.4 + broken.x * WAVE_Z[i] + broken.y * WAVE_X[i]);
       rest += 0.5 * steep * steep * (1.0 - on * on);
     }
     return slope;

@@ -7,6 +7,7 @@ import { SHINES, type Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { each, FRONTS, onFront, stalls, type Front } from './common.ts';
 import { tubesOf } from './letters.ts';
+import { dining } from './night-bar.ts';
 import { rooms } from './night-rooms.ts';
 import { rooftop } from './night-roof.ts';
 import { blend, hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
@@ -24,6 +25,7 @@ export function night(s: Shape): void {
   for (const f of FRONTS) front(s, f);
   market(s);
   bar(s);
+  dining(s);
   office(s);
   workshop(s);
   column(s);
@@ -39,7 +41,7 @@ export function night(s: Shape): void {
 /** Moves to a sign: x along it, y up, z out of its face. Lamps that look down keep x and z. */
 export function shine(s: Shape, h: Shine): void {
   const [w, t] = h.size;
-  if (h.seed !== undefined) return;
+  if (h.seed !== undefined || h.own) return;
   s.put(h.at, [0, h.way === 'down' ? 0 : h.way, 0], 1, () => {
     if (h.kind === 'lamp') {
       if (h.at[1] === 2.35) {
@@ -379,13 +381,9 @@ function bar(s: Shape): void {
     const h = r.range(0.16, 0.3);
     s.lathe([[0, 0], [0.034, 0.003], [0.034, h * 0.6], [0.013, h * 0.8], [0.013, h], [0, h]], { mat: 'lacquer', color: [0x6b2510, 0x20301f, 0xb8b5a6, 0x3c1508][r.int(4)] }, { round: 9 });
   });
-  // A cloth over the opening, in five strips, and lanterns of plain paper.
+  // A cloth over the opening, in five strips, and a wire along the awning that lanterns hang from.
   for (let k = 0; k < 6; k++) s.grid(5, 5, (u, v) => [-13.82 + Math.sin(u * 4 + k) * 0.02, 3 - v * 0.62, -3.9 + (k + u * 0.94) * 0.75], { mat: 'cloth', color: 0x47150f, sway: (_, v) => v * 0.08 });
-  for (const z of [-5.4, 6.7]) s.put([-13.4, 2.55, z], [0, 0, 0], 1, () => {
-    s.lathe([[0.09, -0.34], [0.2, -0.26], [0.25, 0], [0.2, 0.26], [0.09, 0.34]], { mat: 'neon', color: 0xff8a4a }, { round: 18, ribs: 0, fine: 3 });
-    for (const y of [-0.36, 0.34]) s.lathe([[0.1, y], [0.1, y + 0.04]], DARK, { round: 14 });
-    s.tube([[0, 0.36, 0], [0, 0.8, 0], [-0.55, 0.85, 0]], 0.012, CABLE, 4);
-  });
+  s.tube([[-12.32, 3.05, -4.95], [-12.32, 3.05, 6.95]], 0.006, CABLE, 5);
   // Outside: coolers in a row over the south door, a gas bottle cage, posters.
   for (const x of [-26.5, -25.2, -17]) s.put([x, 3.2, 10], [0, 0, 0], 1, () => cooler(s, r.next()));
   posters(s, [-13.95, 1.75, 8.1], 90, 3, 5);

@@ -316,6 +316,21 @@ class Kit:
             self.add(mat, np.c_[p, np.full(k, z0)], np.tile([0, 0, -1.0], (k, 1)), p, tri[:, ::-1])
 
 
+def ball(w, mat, r, at=(0, 0, 0), sides=16, squash=(1, 1, 1)):
+    t, u = np.meshgrid(np.linspace(0, np.pi, sides // 2 + 2), np.linspace(0, 2 * np.pi, sides + 1))
+    v = np.stack([np.sin(t) * np.cos(u), np.cos(t), np.sin(t) * np.sin(u)], -1)
+    n = unit(v.reshape(-1, 3) / np.array(squash, float))
+    v = v.reshape(-1, 3) * r * np.array(squash) + np.array(at)
+    a, b = sides + 1, sides // 2 + 2
+    i, j = np.meshgrid(np.arange(a - 1), np.arange(b - 1), indexing='ij')
+    q = (i * b + j).ravel()
+    f = np.concatenate([np.stack([q, q + 1, q + b + 1], 1), np.stack([q, q + b + 1, q + b], 1)])
+    t = v[f]
+    if np.einsum('ij,ij->i', np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), t.mean(1) - v.mean(0)).sum() < 0:
+        f = f[:, ::-1]
+    w.add(mat, v, n, np.zeros((len(v), 2)), f)
+
+
 def smooth(p, f):
     n = np.zeros_like(p)
     fn = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])

@@ -106,7 +106,8 @@ describe('the break-in', () => {
       // With somebody's calm in hand, the memory doesn't wake.
       for (let i = 0; i < 400 && !t.w.powers.ride; i++) t.tick({ ...t.at(guard), buttons: (i % 40 === 30 ? (t.w.powers.carry ? BUTTON.right : BUTTON.left) : 0) | BUTTON.crouch });
       if (process.env.SHOW) console.log('rides', t.w.powers.ride?.who, t.state);
-      t.walk([at(3, 0, -10), at(2.4, 0, -14), at(2.2, 0, -17), at(0.3, 0, -17.2), at(0.3, 2.2, -24.4), at(4.6, 2.2, -24.4), at(4.6, UP, -16), at(5, UP, -12.8), at(9, UP, -12.7)], 60);
+      // In front of the door first: the host stands wherever it ran to, and the wall is in between.
+      t.walk([at(3, 0, -6.6), at(3, 0, -10), at(2.4, 0, -14), at(2.2, 0, -17), at(0.3, 0, -17.2), at(0.3, 2.2, -24.4), at(4.6, 2.2, -24.4), at(4.6, UP, -16), at(5, UP, -12.8), at(9, UP, -12.7)], 60);
       if (process.env.SHOW) console.log('there', t.w.powers.ride?.who, t.state);
       t.grab();
       t.walk([at(5, UP, -12.8), at(4.6, UP, -16), at(4.6, 2.2, -24.4), at(0.3, 2.2, -24.4), at(0.3, 0, -17.2), at(2.2, 0, -17), at(2.4, 0, -14), at(3, 0, -10), at(3, 0, -4), at(5.5, 0, 3), at(6, 0, 12), at(0, 0, 13.6), at(0, 0, 18.4)], 60);

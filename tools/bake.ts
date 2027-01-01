@@ -65,7 +65,9 @@ class Reach<T> {
       const [x, z, far] = of(t);
       for (let i = Math.floor((x - far) / 4); i <= Math.floor((x + far) / 4); i++) for (let k = Math.floor((z - far) / 4); k <= Math.floor((z + far) / 4); k++) {
         const key = i * 4096 + k;
-        this.cells.get(key)?.push(t) ?? this.cells.set(key, [t]);
+        const list = this.cells.get(key);
+        if (list) list.push(t);
+        else this.cells.set(key, [t]);
       }
     }
   }

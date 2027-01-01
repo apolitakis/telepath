@@ -32,7 +32,9 @@ export function facesOf(boxes: readonly Box[], sheet: Sheet): { faces: Face[]; h
   const key = (x: number, z: number): number => Math.floor(x / SPAN) * 4096 + Math.floor(z / SPAN);
   for (const b of solid) for (let x = Math.floor(b.x0 / SPAN); x <= Math.floor(b.x1 / SPAN); x++) for (let z = Math.floor(b.z0 / SPAN); z <= Math.floor(b.z1 / SPAN); z++) {
     const k = x * 4096 + z;
-    near.get(k)?.push(b) ?? near.set(k, [b]);
+    const list = near.get(k);
+    if (list) list.push(b);
+    else near.set(k, [b]);
   }
   const inside = (p: number[], but: Box): boolean =>
     (near.get(key(p[0], p[2])) ?? []).some((b) => b !== but && p[0] > b.x0 && p[0] < b.x1 && p[1] > b.y0 && p[1] < b.y1 && p[2] > b.z0 && p[2] < b.z1);

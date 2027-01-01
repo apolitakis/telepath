@@ -275,6 +275,10 @@ const square: Box[] = [
 ];
 const mall: Box[] = [
   box(SX0, 0, SZ0, CX1, 0.02, SZ1, 'floor'),
+  // Something to sit on, something green, and somebody who sells batteries.
+  ...[[19, 35.6, 21, 37.2, 0.02], [38.5, 35.6, 40.5, 37.2, 0.02], [46, 41, 48, 42.6, 0.02], [31, 30.5, 33, 31.3, WALK]].map(([x0, z0, x1, z1, y]) => box(x0, y, z0, x1, y + 0.6, z1, 'planter')),
+  ...[[19.1, 34.6, 0.02], [19.1, 37.5, 0.02], [38.6, 34.6, 0.02], [46.1, 40.1, 0.02], [25, 30.6, WALK], [38, 30.6, WALK]].map(([x, z, y]) => piece('bench', x, y, z, x + 1.8, y + 0.45, z + 0.7)),
+  piece('kiosk', 45, 0.02, 34.6, 48.6, 1.07, 35.5),
   ...wall('x', SZ0 + 0.15, SX0, CX1, 0, M0, 'plaster2', [...bays(SX0, CX1, 4, 0.4, 0.35, 4.4, [[25.9, 30.1], [45.9, 50]]), [26, 30, 0, 3.2], [46, 50, 0, 3.2]]),
   ...wall('x', SZ0 + 0.15, SX0, CX1, M0, TOP, 'plaster2', [...bays(SX0, 44, 3.75, 0.4, 1.2, 4.8), [44.6, 48, 0.3, 3.4]]),
   ...wall('x', SZ1 - 0.15, SX0, CX1, 0, TOP, 'plaster2', [[50.2, 51.6, 0, 2.2]]),
@@ -417,7 +421,7 @@ const lamps: Box[] = [
   // Under the tower on stilts.
   ...[49.2, 56.8].flatMap((x) => [14, 20.4, 26.6].map((z) => lamp(x, TOP, z, 3, 0.3))), ...[13, 20, 27].map((z) => lamp(46.2, M0, z, 0.3, 4)),
   // Tubes in the parking house.
-  ...[1, 2, 3].flatMap((i) => [-38, -29.2, -19.2].flatMap((x) => [18, 42].map((z) => lamp(x, LEVELS[i] - 0.3, z, 0.18, 2.4)))), ...[1, 2, 3].map((i) => lamp(-20.4, LEVELS[i] - 0.3, 30, 0.18, 2.4)),
+  ...[1, 2, 3].flatMap((i) => [-38, -29.2, -19.2].flatMap((x) => [15.4, 22.6, 37.2, 44.6].map((z) => lamp(x, LEVELS[i] - 0.3, z, 0.18, 2.4)))), ...[1, 2, 3].map((i) => lamp(-20.4, LEVELS[i] - 0.3, 30, 0.18, 2.4)),
   // The market's strip lights, and the station's.
   ...[36, 42, 52, 58].flatMap((x) => [-22.8, -14.2].map((z) => lamp(x, HALL_ROOF - 0.3, z, 3, 0.25))),
   ...[-20, -14, -8].flatMap((x) => [-11, -3.5, 4.6].map((z) => lamp(x, CEIL, z, 3, 0.3))), ...[1, 7, 14, 21, 28, 35].flatMap((x) => [-4.4, 2.4].map((z) => lamp(x, CEIL, z, 3, 0.25))),

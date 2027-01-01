@@ -27,8 +27,9 @@ async function unpack(name: string): Promise<ArrayBuffer> {
 export async function bakedFor(id: string, corners: number): Promise<Float32Array | null> {
   const file = await unpack(`${id}-dress`).catch(() => null);
   if (!file) return null;
-  const packed = new Uint32Array(file).subarray(0, id === 'crossing' ? corners : undefined);
-  if (packed.length !== corners) {
+  const all = new Uint32Array(file), packed = all.subarray(0, corners);
+  // Large maps keep theirs in rows of 1024.
+  if (all.length !== corners && all.length !== Math.ceil(corners / 1024) * 1024) {
     console.info(`The light baked for ${id} is out of date: ${packed.length} corners, not ${corners}. Run npm run bake -- ${id}`);
     return null;
   }

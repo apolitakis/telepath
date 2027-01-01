@@ -81,7 +81,8 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
     float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
     vec3 f = mix(vec3(0.04), color, metal);
     f += (max(vec3(1.0 - rough), f) - f) * edgeOn;
-    vec3 seen = mirror > 0.0 ? mirrored(place, n - flat_, look, rough) : reflected(place, way, rough, bounced);
+    // The light in the air is kept at points more than a meter apart. Asked from a step away, a floor doesn't shine with the lamps under it.
+    vec3 seen = mirror > 0.0 ? mirrored(place, n - flat_, look, rough) : reflected(place + flat_ * 0.45, way, rough, bounced);
     // Cracks and folds don't mirror the open street.
     c += f * seen * (mirror > 0.0 ? mirror : 1.0);
     c += f * thoughts(place, way) * (1.0 - rough) * 3.0;
@@ -165,7 +166,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
 
         vec3 bounced = texture2D(lightMap, vSheet).rgb;
         // Bumps in light that comes from one side. The probes know which.
-        vec3 flat_ = air(vPlace + n0 * 0.3, n0), bent = air(vPlace + n0 * 0.3, n);
+        vec3 flat_ = air(vPlace + n0 * 0.45, n0), bent = air(vPlace + n0 * 0.45, n);
         bounced *= clamp((bent + 0.004) / (flat_ + 0.004), 0.3, 2.2);
         if (wetOn < 0.5) mirror = 0.0;
         vec3 c = lit(vPlace, n0, n, look, color, rough, metal, bounced, mirror);

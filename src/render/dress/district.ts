@@ -27,7 +27,7 @@ const AMBER = 0xff7a24;
 const SAME: V3 = [0, 0, 0];
 
 export function district(s: Shape): void {
-  for (const h of CROSSING.shines) h.kind === 'screen' ? screen(s, h) : shine(s, h);
+  for (const h of CROSSING.shines) (h.kind === 'screen' ? screen : shine)(s, h);
   lampposts(s);
   signals(s);
   houses(s);
@@ -624,7 +624,7 @@ function skywalk(s: Shape): void {
       bar(a + 0.05, WALK - 0.72, v - 0.02, c - 0.05, WALK - 0.3, v + 0.02, DARK);
       for (const y of [WALK - 0.74, WALK - 0.33]) bar(a + 0.05, y, v - 0.14, c - 0.05, y + 0.035, v + 0.14, DARK);
     }
-    for (let u = a + 1; u < c - 0.4; u += 2.2) alongX ? s.box(u - 0.04, WALK - 0.55, p + 0.3, u + 0.04, WALK - 0.3, q - 0.3, DARK, 0.008) : s.box(p + 0.3, WALK - 0.55, u - 0.04, q - 0.3, WALK - 0.3, u + 0.04, DARK, 0.008);
+    for (let u = a + 1; u < c - 0.4; u += 2.2) bar(u - 0.04, WALK - 0.55, p + 0.3, u + 0.04, WALK - 0.3, q - 0.3, DARK);
     for (const v of [p - 0.03, q + 0.005]) bar(a + 0.02, WALK - 0.2, v, c - 0.02, WALK - 0.17, v + 0.025, light(0xbcd6ff));
   }
   both(s, [-27, 0, -8.44], [-18, WALK, -8.44], [0, 0, 1.88]);
@@ -785,7 +785,8 @@ const PIECE: Record<PieceKind, Piece> = {
     });
   },
   bench: along((s, w, _, d) => {
-    mat(s, w, d);
+    // What is under the seat throws the shade, since things from files aren't in the baked light.
+    s.box(-w / 2 + 0.06, 0.28, -d / 2 + 0.06, w / 2 - 0.06, 0.34, d / 2 - 0.06, BLACK, 0.01);
     s.put(SAME, SAME, [w / 1.8, 1, Math.max(0.9, d / 0.52)], () => s.thing('bench'));
   }),
   shelf: along((s, w, h) => {
@@ -927,6 +928,8 @@ function roofs(s: Shape): void {
     s.tube([[x, y, z], [x, y + 0.9, z]], 0.04, STEEL, 7);
     s.put([x, y + 0.7, z], [0, t, 0], k, () => s.thing('dish'));
   }
+  // A lamp on a pole for the top deck.
+  s.tube([[-24, DECK_TOP, 47.86], [-24, 11.1, 47.86], [-24, 11.32, 47.7]], 0.04, DARK, 8);
   // Coolers as large as a car, with a fan on top.
   for (const [x, y, z, w, h, d] of [[20.5, 9, -13.5, 3, 1.9, 2.2], [57, HALL_ROOF, -15, 4, 2.1, 4], [37.5, HALL_ROOF, -13, 3, 1.4, 2], [42, DECK_TOP, -44, 4, 2.4, 4], [39.5, PODIUM, 36, 4, 2, 4]]) s.put([x, y, z], SAME, 1, () => {
     for (let i = 0; i < 12; i++) for (const k of [-1, 1]) s.box(-w / 2 + 0.1, 0.2 + (i * (h - 0.4)) / 12, k * (d / 2 + 0.01) - 0.02, w / 2 - 0.1, 0.24 + (i * (h - 0.4)) / 12, k * (d / 2 + 0.01) + 0.02, STEEL, 0.006);

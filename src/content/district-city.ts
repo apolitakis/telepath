@@ -19,7 +19,7 @@ const ROOMS: readonly AreaRoom[] = [
   { id: 'market', lo: [32, 0, -26], hi: [62, 7.55, -10.55], wall: { of: 'long_white_tiles', bright: 0.42, color: 0.7, rough: 0.85 }, floor: { of: 'hangar_concrete_floor', bright: 1.8, color: 0.4, rough: 0.35 }, ceiling: { of: 'rusty_metal_04', bright: 0.6, color: 0.5, metal: 0.4 }, lamp: 0xeefaea, power: 0.9 },
   { id: 'shops', lo: [14, 0, 45], hi: [50, 10.6, 50], wall: { of: 'worn_plaster_wall', bright: 0.9, color: 0.4 }, floor: { of: 'dark_wooden_planks', bright: 1.4, color: 0.7, rough: 0.6 }, ceiling: DARK_CEILING, lamp: 0xffe0bd, power: 1.1 },
   { id: 'mall', lo: [14, 0, 30.05], hi: [62, 10.6, 50], wall: { of: 'rectangular_facade_tiles', bright: 1.9, color: 0.2, tint: COOL, rough: 0.4 }, floor: { of: 'granite_tile_03', bright: 0.85, color: 0.25, rough: 0.2 }, ceiling: { of: 'concrete_layers_02', bright: 0.7, color: 0.2 }, lamp: 0xe8f0ff, power: 0.8 },
-  { id: 'garage', lo: [-44, 0, 12], hi: [-14, 7.85, 48], wall: { of: 'concrete_wall_006', bright: 1.1, color: 0.3 }, floor: { of: 'hangar_concrete_floor', bright: 1.7, color: 0.3, rough: 0.45 }, ceiling: { of: 'concrete_layers_02', bright: 0.5, color: 0.2 }, lamp: 0xe4f2d4, power: 1.3 },
+  { id: 'garage', lo: [-44, 0, 12], hi: [-14, 7.85, 48], wall: { of: 'concrete_wall_006', bright: 1.1, color: 0.3 }, floor: { of: 'hangar_concrete_floor', bright: 1.7, color: 0.3, rough: 0.45 }, ceiling: { of: 'concrete_layers_02', bright: 0.5, color: 0.2 }, lamp: 0xe4f2d4, power: 1.9 },
   { id: 'train', lo: [3, -4.52, -9.65], hi: [37.6, -1.9, -6.75], wall: { of: 'metal_plate_02', bright: 1.5, color: 0.1, rough: 0.5, metal: 0.5 }, floor: { of: 'dirty_carpet', bright: 1.8, color: 0.3 }, ceiling: { of: 'metal_plate_02', bright: 1.6, color: 0.1 }, lamp: 0xf4f8ff, power: 1.3 },
   { id: 'station', lo: [-45, -6, -40], hi: [41, -0.45, 24], wall: { of: 'long_white_tiles', bright: 0.5, color: 0.7, rough: 0.6 }, floor: { of: 'granite_tile_03', bright: 0.75, color: 0.3, rough: 0.35 }, ceiling: { of: 'concrete_layers_02', bright: 0.5, color: 0.3 }, lamp: 0xe9f3ff, power: 0.85 },
 ];
@@ -85,10 +85,12 @@ const SHINES: readonly Shine[] = [
   ...DISTRICT_STALLS.map(([x, z], i): Shine => lamp(x, 2.35, z, i % 5 === 3 ? 0xe9fff4 : 0xffb46a, 30, 0.55, 0.55)),
   // Over back doors, and along the alleys.
   ...([[-41.9, 2.9, -34.3, 0xffb46a, 0.7], [-24, 4.4, -36.7, 0xe6efff, 0.9], [24.2, 3.6, -26.3, 0xffc890, 0.6], [29.3, 4.8, -23, 0xe6efff, 0.8], [30.6, 5.6, -31, 0xffc890, 0.8], [47.5, 5.4, -40, 0xe6efff, 0.9], [47.5, 5, -30.2, 0xffb46a, 0.7], [50.9, 3, 50.3, 0xffc890, 0.8], [25, 4.6, 50.3, 0xe6efff, 0.9], [-28.5, 3.2, 48.3, 0xffc890, 0.8], [-53, 4.4, 48.3, 0xe6efff, 0.9], [-62.3, 4.6, 32, 0xffc890, 0.9], [62.3, 4.6, 45, 0xe6efff, 0.9], [62.3, 4.4, -35, 0xffc890, 0.9], [-30, 4.4, -50.3, 0xe6efff, 0.9], [20, 4.6, -50.3, 0xffc890, 0.9], [39, 4.4, -50.3, 0xe6efff, 0.9]] as const).map(([x, y, z, c, k]): Shine => lamp(x, y, z, c, 62 * k)),
+  // Under the strings of bulbs on the mall's roof.
+  ...[[27, 36.2], [35, 43.6], [31, 47.1], [23.1, 40]].map(([x, z]): Shine => lamp(x, PODIUM + 2.3, z, 0xffb869, 42, 0.5, 0.5)),
   // The games are played in the dark, but not in that much of it.
   ...([[15.6, -24, 0xff4f9a, 1], [20.6, -24, 0x3fa8ff, 1], [14.6, -12.4, 0x9a6bff, 0.9], [20, -12.2, 0xff5aa8, 0.9], [24.9, -17, 0xffb06a, 0.8], [17.6, -18, 0x3fc8ff, 0.8]] as const).map(([x, z, color, k]): Shine => lamp(x, 8.62, z, color, 62 * k)),
   // On the roofs, by the doors of the stairs.
-  ...([[-44.5, 13.3, -22.9, 0.7], [25.4, 11.2, -17.1, 0.7], [16, 13.1, 43.6, 0.7], [30, 12.6, 47.4, 0.7], [-29, 11, 46.6, 0.8], [57, 9.7, -12.8, 0.6], [42, 10.3, -41.8, 0.6]] as const).map(([x, y, z, k]): Shine => lamp(x, y, z, 0xe6efff, 62 * k)),
+  ...([[-44.5, 13.3, -22.9, 0.7], [25.4, 11.2, -17.1, 0.7], [16, 13.1, 43.6, 0.7], [30, 12.6, 47.4, 0.7], [-29, 11, 46.6, 0.8], [57, 9.7, -12.8, 0.6], [42, 10.3, -41.8, 0.6], [-43.7, 11.2, 20, 1.8], [-43.7, 11.2, 39, 1.8], [-24, 11.2, 47.7, 1.2]] as const).map(([x, y, z, k]): Shine => lamp(x, y, z, 0xe6efff, 62 * k)),
 ];
 
 /** Towers on the four corners, rising from their podiums, and a canyon of others behind them. */

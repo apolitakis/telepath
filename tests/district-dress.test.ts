@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS } from '../src/content/district.ts';
 import { DISTRICT_SITUATIONS, DISTRICT_STANDS } from '../src/content/district-people.ts';
+import { CROSSING } from '../src/content/district-city.ts';
+import { facesOf } from '../src/content/faces.ts';
 import { dressOf } from '../src/render/dress/index.ts';
 import { MATS, THIN } from '../src/render/dress/shape.ts';
 import { Space } from '../src/sim/solid.ts';
@@ -33,6 +36,15 @@ describe('what hangs in the crossing', () => {
     expect(s.mat.length).toBe(b.mat.length);
     expect(s.position).toEqual(b.position);
     expect(s.position.every(Number.isFinite)).toBe(true);
+  });
+
+  it('has light that was baked for it. If not, run npm run bake -- crossing', () => {
+    const size = (file: string): number[] => {
+      const head = readFileSync(`public/light/${file}.ktx2`);
+      return [head.readUInt32LE(20), head.readUInt32LE(24)];
+    };
+    expect(size('crossing-dress')).toEqual([1024, Math.ceil(s.mat.length / 1024)]);
+    expect(size('crossing')).toEqual([CROSSING.sheet.width, facesOf(CROSSING.boxes, CROSSING.sheet).height]);
   });
 });
 

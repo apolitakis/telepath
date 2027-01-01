@@ -111,7 +111,7 @@ export const EYE = /* glsl */ `out vec4 o; uniform float seconds, shape;
     float lash = step(-0.01, at.y - top) * step(at.y - top, 0.17 + 0.07 * n(vec2(at.x * 19.0, 3.0))) * smoothstep(0.34, 0.2, abs(fract((at.x + (at.y - top) * at.x * 0.5) * 19.0) - 0.5) + l) * step(abs(across), 0.97);
     c = mix(c, vec3(0.015, 0.008, 0.008), max(lash, smoothstep(0.035, 0.01, abs(at.y - top)) * step(abs(across), 1.0)));
     if (u.y < 0.12) c = mix(vec3(0.03, 0.01, 0.0), vec3(0.75, 0.5, 0.25), script(u, t));
-    o = vec4(c * 1.15, 1.0);
+    o = vec4(c * c * 1.1, 1.0);
   }`;
 
 /** An afternoon at the sea that somebody sold. The sun in it is the only one in this city. */
@@ -154,5 +154,5 @@ export const SEA = /* glsl */ `out vec4 o; uniform float seconds, shape;
     c *= 0.88 + 0.12 * n(vec2(floor(t * 12.0), 4.0)); c *= 1.0 - 0.28 * dot(at, at) * 0.25;
     c = mix(c, vec3(1.0, 0.85, 0.65), 0.25 * step(0.997, n(vec2(u.x * 90.0, floor(t * 9.0)))));
     if (u.y < 0.12) c = mix(vec3(0.02, 0.03, 0.04), vec3(0.8, 0.66, 0.45), script(u, t));
-    o = vec4(c * 1.05, 1.0);
+    o = vec4(c * c * 1.25, 1.0);
   }`;

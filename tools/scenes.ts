@@ -27,7 +27,7 @@ export const SCENES: Record<string, Scene> = {
   x_walk: { query: 'map=crossing&at=10,5.4,8,48,-4' },
   x_lobby: { query: 'map=crossing&at=-16.5,0,-12.5,60,4' },
   x_vault: { query: 'map=crossing&at=-36.6,5.4,-12,60,-4' },
-  x_noodles: { query: 'map=crossing&at=11.6,0,-10.8,-35,2' },
+  x_noodles: { query: 'map=crossing&at=7.9,0,-14.6,-68,4' },
   x_arcade: { query: 'map=crossing&at=14,5.4,-12,-45,-2' },
   x_hall: { query: 'map=crossing&at=34,0,-12,-50,4' },
   x_alley: { query: 'map=crossing&at=30.5,0,-28,0,6' },

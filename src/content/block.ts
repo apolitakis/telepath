@@ -59,6 +59,11 @@ const noodle: Box[] = [
   box(-25.5, 0, 7, -23, 2, 7.7, 'wood', { own: true }),
   ...[-2.5, -1, 0.5, 2, 3.5].map((z) => box(-20.45, 0, z - 0.2, -20.05, 0.62, z + 0.2, 'metal', { own: true })),
   ...TABLES.map(([x0, z0, x1, z1]) => box(x0, 0, z0, x1, 0.74, z1, 'wood', { own: true })),
+  // Along the walls where people eat: the ticket machine, the fridge, the comics, a fire extinguisher.
+  box(-14.69, 0, -5.21, -14.3, 1.62, -4.59, 'metal', { own: true }),
+  box(-18.66, 0, 9.1, -18.04, 1.88, 9.7, 'metal', { own: true }),
+  box(-17.77, 0, 9.44, -16.84, 1.28, 9.7, 'wood', { own: true }),
+  box(-16.66, 0, 9.47, -16.44, 0.5, 9.7, 'metal', { own: true }),
   // Awning over the opening. Strong enough to stand on.
   box(-14, 3.05, -5, -12.1, 3.2, 7, 'cloth', { hidden: true }),
   ...rim(NX0, -8, NX1, 10, NOODLE_ROOF, 0.55, 'trim', { n: [[-24.6, -23.4, 0, 0.55]], e: [[-3, 2, 0, 0.55]], s: [[-19, -16, 0, 0.55]] }),

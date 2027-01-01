@@ -497,6 +497,11 @@ class Body implements Shown {
       const k = 1 - Math.exp(-6 * dt);
       value.set(value.x + (want.x - value.x) * k, value.y + (want.y - value.y) * k, value.z + (want.z - value.z) * k, value.w + ((p.down ? 0 : rules ? 1.8 : 0.8) - value.w) * k);
     }
+    if (this.real?.tails) {
+      // You, left standing. Your own light stays yours, and the coat hangs.
+      this.real.visor.value.set(1, 1, 1, 0);
+      this.real.blow(this.bones, this.group.quaternion, tmp[0].set(0, 0, 0), 0.02, dt);
+    }
     this.visor(p.down ? null : rules, dt);
   }
 
@@ -509,7 +514,13 @@ class Body implements Shown {
     as.bend(this.bones, this.joints);
     if (this.phone) this.phone.visible = false;
     this.bones[B.hips].updateMatrixWorld(true);
-    this.real?.follow(this.bones, [], eye.distanceTo(as.place), false);
+    if (this.real) {
+      // The lines on the coat and the hands keep the color they have in your own eyes.
+      this.real.visor.value.set(1, 1, 1, 0);
+      if (as.began) this.real.tails?.rest();
+      this.real.blow(this.bones, as.turn, as.way, as.floor - as.place.y, as.passed);
+      this.real.follow(this.bones, [], eye.distanceTo(as.place), false);
+    }
     this.group.updateMatrixWorld(true);
     this.bones[B.head].localToWorld(this.head.set(0, 0.13, -0.01));
     this.group.localToWorld(this.head);

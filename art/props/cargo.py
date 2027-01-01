@@ -55,7 +55,7 @@ def build(w):
         y = y + flat * (0.010 * np.abs(np.sin(a * 7 + b * 5)) * np.abs(np.sin(b * 8 - a * 3)) + 0.012 * np.exp(-((a * 0.6 + b + 0.2) / 0.05) ** 2))
         return np.stack([x, y, z], 1)
     w.grid('tarp', (-1.28, 1.6, 0.3), (1.28, 1.6, 0.3), (-1.28, 1.6, -1.25), 110, 76, bend=lambda p, s, t: tarp(p, s, 1 - t))
-    w.grid('tarpin', (1.28, 1.6, 0.3), (-1.28, 1.6, 0.3), (1.28, 1.6, -1.25), 110, 76, bend=lambda p, s, t: tarp(p, 1 - s, 1 - t, 0.002))
+    w.twin('tarp')
     # straps with a ratchet
     for x in (-0.34, 0.34):
         path = [(x, 0.12, 0.765), (x, 1.575, 0.772), (x, 1.598, 0.755), (x, 1.604, -0.765), (x, 1.58, -0.80), (x, 0.12, -0.775)]
@@ -80,22 +80,16 @@ def age(s):
     a.basics(s)
     x, y, z = s.P.T
     wd = s.of('wood')
-    # each board came from another tree
-    grain = np.where(np.abs(s.G[:, 1]) < 0.5, s.noise(0.006, 3, 4, stretch=(0.05, 1, 0.05)), s.noise(0.006, 4, 4, stretch=(1, 1, 0.05)))
-    own = s.each() if hasattr(s, 'each') else s.noise(0.14, 5, 1)
-    s.lay(wd, np.array([0.30, 0.205, 0.115]) * (0.35 + 0.75 * grain + 0.45 * own)[:, None], 0.78)
-    s.high += wd * (grain - 0.5) * 0.0016
-    knot = step(0.74, 0.80, s.noise(0.025, 6, 1, stretch=(0.5, 1, 0.5)))
-    s.lay(wd * knot * 0.8, (0.085, 0.045, 0.020), 0.6)
+    a.boards(s, 'wood', 3)
     s.lay(s.of('nail'), (0.16, 0.10, 0.07), 0.6, 0.8)
     a.plastic(s, s.of('strap'), 7, 0.7)
     s.high += s.of('strap') * np.sin(y * 2600) * 0.0002
     tp = s.of('tarp')
-    s.lay(tp + s.of('tarpin'), np.array([0.035, 0.085, 0.16]) * (0.7 + 0.5 * s.noise(0.05, 8))[:, None], 0.38)
+    s.lay(tp, np.array([0.035, 0.085, 0.16]) * (0.7 + 0.5 * s.noise(0.05, 8))[:, None], 0.38)
     weave = np.sin(s.P @ np.array([1500.0, 1500, 0])) * np.sin(s.P @ np.array([0, 1500.0, 1500]))
     s.high += tp * (weave * 0.00012 + (s.noise(0.03, 9, 4) - 0.5) * 0.010)
     s.lay(tp * step(0.52, 0.60, s.noise(0.20, 10)) * 0.5, (0.02, 0.022, 0.024), 0.06)
-    wear_ = step(0.20, 0.45, s.noise(0.006, 11, 3)) * wd
+    wear_ = step(0.10, 0.30, s.noise(0.004, 11, 3)) * wd
     def mark(d, w, h):
         write(d, '東港', 30, 10, 250, '#15130f', 'dela-gothic-one', 400)
         write(d, 'No. 7118', 620, 10, 170, '#15130f', 'bebas-neue', 400)

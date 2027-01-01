@@ -31,10 +31,22 @@ No way of making things won everything, so each does what it was best at.
 |---|---|
 | Walls, floors, stairs, doors, furniture as boxes | `src/content/district.ts` |
 | Signs, lamps, towers, props, flying cars | `src/content/district-city.ts` |
+| How tower fronts are built: one bay of one floor per kind, drawn near and far | `src/lab/art/grow/fronts.ts` |
+| What tower fronts are made of, and the rooms behind their windows | `src/render/night-towers.ts`, `src/lab/art/grow/glass.ts` |
 | People and situations | `src/content/district-people.ts` |
 | What everything looks like | `src/render/dress/district.ts` |
 
 Then `npx vitest run tests/district` and `npm run bake -- crossing`. With `--draft` the light takes about 5 minutes on four cores and is good enough to look at. Pictures: every scene in `tools/scenes.ts` that begins with `x_`.
+
+## Water
+
+Alex, 1 January 2027: the reflections "both have too much aliasing and are a little too in focus / don't sell any rippling". Puddles, wet ground and the canal now share one recipe, which is what large games do with their mirrors:
+
+- **Blur by distance.** `src/render/mirror.ts` draws the street from below with smoothed edges, makes it softer in eight steps, and keeps how far away each thing is. What touches the water stays sharp, what is high above blurs
+- **Every sample is a real bounce.** `mirrored` in `src/render/night-paint.ts` tilts the water a little for each of 14 samples and follows the light from there. Long streaks far down the street come out by themselves
+- **Ripples** are in `src/render/ripples.ts`: eight wave lengths at their real speed, gusts with calm water between them, drips, and a ring for every step. To make water calmer or wilder, change `much` in `waves`
+- **No flicker.** A wave too fine for a pixel isn't drawn, it makes the water rougher instead. Do the same with anything new that leans the water
+- The `Water` setting changes how many samples there are, and how fine the mirrored picture is
 
 ## Color
 
@@ -200,6 +212,8 @@ The corner downloads 79 MB, over the 60 MB it was allowed: 34 MB for props, 13 M
 **What the others should copy**
 - `tools/forge/prop.py` with `bake.py` and `wear.py`. One script per object goes in, a file for any scene comes out, with a light copy for far away
 - **Things that are lit from inside** (drinks, snacks, capsule toys): a prop can have `inside(w)`, `paint(s, told)` and `shine(s, hidden)`. What stands behind the glass gets pictures of its own, and its light is a photo Blender takes from the eye of somebody a meter away, so bottles bend light and bags shine. Walls of such a box must face inward, or the photo is black. Each half is kept in `out/forge/parts`, so `prop.py vending 3072 inside` does one again and `again` only develops the light anew
+- **Thin things.** A sheet of leaves gets both its sides from one picture when the second is called `twin-<name>`, with the same triangles in the same order, turned over. `GAP` is how many pixels lie between islands, 1 or 2 when there are thousands. The edge mask takes a thin sheet, or a plate on a plate, for one big edge, so lower `s.edge` there or it rusts all over
+- **Every material in `build` has to be painted in `age`.** What nobody paints comes out white
 - `tools/forge/brands.py` and `goods.py`: 45 invented brands as print, and the cans, bottles, bags and cups they go on. `kitchen.py`: pots, bowls, ladles, sieves, food in tins
 - `src/render/pane.ts`: a sheet named `pane` in a model becomes glass with the street in it, seen from both sides
 - A box of the block that has a model in it needs `hidden` or `own`, or the night draws the box as well and it hides what stands inside

@@ -6,7 +6,9 @@ EYES = [((4.2, 1.9, 6.6), (0, 3.05, 0), 36), ((1.3, 1.6, 1.7), (0, 0.75, 0), 42)
 BEVEL = 0.002
 NEAR = 0.05
 GLOW = 2.2
-FAR = 0.45
+FAR = 0.08
+LEAVES = (4, 0.09, 3.3)                         # from afar: one leaf in eleven, larger
+OFF = 0.05
 GAP = 2
 SCALE = {'bark': 0.55, 'twig': 0.25, 'leaf': 0.55, 'grate': 0.8, 'soil': 0.7, 'post': 0.8, 'rope': 0.9, 'wire': 0.4, 'bulb': 0.5, 'tag': 2.0}
 

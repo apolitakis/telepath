@@ -43,6 +43,28 @@ def fewer(p, n, uv, f, share, error=0.02):
     return used, inv.reshape(-1, 3)
 
 
+def sparse(v, nc, f, uv, tris, share, grow):
+    """A crown from afar: most leaves go, the ones that stay get larger. tris: how many triangles make a leaf. Its two sides stay together."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    n, of = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), (len(v), len(v))), False)
+    mine = of[f[:, 0]]
+    many = np.bincount(mine, minlength=n)
+    ids, first = np.unique(mine, return_index=True)
+    leaf = ids[many[ids] == tris][np.argsort(first[many[ids] == tris])]
+    half = len(leaf) // 2
+    keep = np.random.default_rng(1).random(half) < share
+    stays = np.ones(n, bool)
+    stays[leaf[:half][~keep]] = stays[leaf[half:][~keep]] = False
+    on = np.zeros(n, bool)
+    on[leaf] = True
+    size = np.maximum(np.bincount(of, minlength=n), 1)
+    c = np.stack([np.bincount(of, v[:, k], n) for k in range(3)], 1) / size[:, None]
+    big = np.where(on[of][:, None], c[of] + (v - c[of]) * grow, v)
+    t, crown = stays[mine], on[mine]
+    return [(big, nc[t & q], f[t & q], uv[t & q]) for q in (crown, ~crown)]
+
+
 def picture(path, parts, eye, at, lens=60, size=(1100, 800), samples=20):
     """The low shape with its baked pictures, lit like a street at night. parts: (v, nc, f, uv, pics, glow)."""
     sc = bake.fresh()
@@ -163,7 +185,7 @@ def main():
     glow = getattr(m, 'GLOW', 4.0)
     parts = []
     if 'inside' not in sys.argv and 'again' not in sys.argv:
-        parts.append((name, *make(m, size, m.build, lambda s, told, hidden: m.age(s, told) if told else m.age(s)), glow))
+        parts.append((name, *make(m, size, m.build, lambda s, told, hidden: m.age(s, told) if told is not None else m.age(s)), glow))
     if hasattr(m, 'inside') and 'shell' not in sys.argv and 'again' not in sys.argv:
         def paint(s, told, hidden):
             m.paint(s, told)
@@ -192,8 +214,18 @@ def main():
             half['color'] = pics['color'].resize([q // 4 for q in pics['color'].size])
         p, n, u, g = glb.corners(v, nc, f, uv)
         near.append((called, [(p, n, u, g)], half, much))
-        used, h = fewer(p, n, u, g, getattr(m, 'FAR', 0.2))
-        far.append((called, [(p[used], n[used], u[used], h)], {k: x.resize([q // (8 if k != 'glow' and called == 'inside' else 4) for q in pics['color'].size]) for k, x in pics.items()}, much))
+        crown = None
+        if hasattr(m, 'LEAVES') and called != 'inside':
+            # leaves go around the simplifier, which takes them for crumbs and throws them all away
+            crown, rest = (glb.corners(*q) for q in sparse(v, nc, f, uv, *m.LEAVES))
+            p, n, u, g = rest
+        used, h = fewer(p, n, u, g, getattr(m, 'FAR', 0.2), getattr(m, 'OFF', 0.02))
+        p, n, u = p[used], n[used], u[used]
+        if crown:
+            h = np.concatenate([h, crown[3] + len(p)])
+            p, n, u = (np.concatenate([a, b]) for a, b in zip((p, n, u), crown))
+        print(f'{called}: {len(g)} triangles for the far one, {len(h)} after', flush=True)
+        far.append((called, [(p, n, u, h)], {k: x.resize([q // (8 if k != 'glow' and called == 'inside' else 4) for q in pics['color'].size]) for k, x in pics.items()}, much))
     for i, pane in enumerate(getattr(m, 'PANES', ())):
         q = np.array(pane, np.float32)
         n = np.round(np.cross(q[1] - q[0], q[3] - q[0]) / np.linalg.norm(np.cross(q[1] - q[0], q[3] - q[0])) * 127).astype(np.int8)

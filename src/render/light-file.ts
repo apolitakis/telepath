@@ -29,3 +29,18 @@ export function sealLight(packed: Uint8Array, long: number, kind: keyof typeof K
   out.set(packed, HEAD + ABOUT);
   return out;
 }
+
+/** The list of corners lies in rows too, so that the file is a picture like the others. */
+export const ROW = 1024;
+/** What fills the last row. No light is this bright. */
+const NONE = 0xffffffff;
+export function inRows(corners: Uint32Array): Uint32Array<ArrayBuffer> {
+  const out = new Uint32Array(Math.max(1, Math.ceil(corners.length / ROW)) * ROW).fill(NONE);
+  out.set(corners);
+  return out;
+}
+export function outOfRows(rows: Uint32Array): Uint32Array {
+  let end = rows.length;
+  while (end > 0 && rows[end - 1] === NONE) end--;
+  return rows.subarray(0, end);
+}

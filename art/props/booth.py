@@ -8,7 +8,7 @@ NEAR = 0.05
 GLOW = 1.6
 FAR = 0.3
 GAP = 3
-SCALE = {'frame': 0.7, 'roof': 0.35, 'phone': 1.9, 'head': 1.3, 'lamp': 0.4, 'screen': 2.4, 'key': 2.0, 'paper': 1.7, 'cord': 0.7, 'floor': 0.8, 'steel': 0.9, 'black': 0.4, 'dark': 0.4, 'rubber': 0.5, 'film': 1.0}
+SCALE = {'frame': 0.7, 'board': 2.3, 'roof': 0.35, 'phone': 1.9, 'head': 1.3, 'lamp': 0.4, 'screen': 2.4, 'key': 2.0, 'paper': 1.7, 'cord': 0.7, 'floor': 0.8, 'steel': 0.9, 'black': 0.4, 'dark': 0.4, 'rubber': 0.5, 'film': 1.0}
 C = 'frame#7d8486'
 G = 'phone#2c7a58'
 H = 0.455                                        # half its width, to the middle of the posts
@@ -249,15 +249,15 @@ def age(s):
         for k, (n, t) in enumerate((('110', '警備'), ('119', '火・煙'), ('114', '昨日'))):
             write(d, n, 90, 70 + k * 78, 84, '#a81a14', 'bebas-neue', 400, middle=True)
             write(d, t, 190, 84 + k * 78, 52, '#22282a', weight=700)
-        write(d, '声が聞こえても', w - 250, 90, 46, '#22282a', weight=700, middle=True)
-        write(d, '返事をしないこと', w - 250, 160, 46, '#22282a', weight=700, middle=True)
+        write(d, '声が聞こえても', w - 176, 96, 40, '#22282a', weight=700, middle=True)
+        write(d, '返事をしないこと', w - 176, 166, 40, '#22282a', weight=700, middle=True)
     s.stamp(a.label(720, 320, dial), (-0.015, 0.917, -0.2424), (1, 0, 0), (0, 1, 0), 0.136, depth=0.002, rough=0.5)
     # what people glue, write and scratch while nobody answers
     board = -0.415
     bills = (('高価買取', '思い出なんでも', '#f2d21c', '#a81a14', -0.15, 1.50, 5, 0.12), ('家庭教師', '夢の中で教えます', '#f4f2ea', '#1c2e6a', 0.03, 1.47, -4, 0.13), ('迷いネコ', '名前は終電', '#f4f2ea', '#22282a', 0.155, 1.51, 8, 0.10), ('即日融資', '0120-000-471', '#e0507a', '#ffffff', -0.175, 1.30, -7, 0.09))
     for k, (big, small, ground, ink, bx, by, lean, wide) in enumerate(bills):
         q = np.radians(lean)
-        s.stamp(a.label(520, 340, lambda d, w, h: (write(d, big, w / 2, 40, 112, ink, 'dela-gothic-one', 400, middle=True), write(d, small, w / 2, 214, 54, ink, weight=700, middle=True)), ground, 6), (bx, by, board), (np.cos(q), np.sin(q), 0), (-np.sin(q), np.cos(q), 0), wide, depth=0.004, rough=0.6, wear=step(0.20, 0.34, s.noise(0.03, 90 + k)))
+        s.stamp(a.label(520, 340, lambda d, w, h: (write(d, big, w / 2, 40, 112, ink, 'dela-gothic-one', 400, middle=True), write(d, small, w / 2, 214, 54, ink, weight=700, middle=True)), ground, 6), (bx, by, board), (np.cos(q), np.sin(q), 0), (-np.sin(q), np.cos(q), 0), wide, depth=0.004, rough=0.6, wear=step(0.12, 0.24, s.noise(0.03, 90 + k)))
     for t, bx, by, wide, ink in (('まだ切らないで', 0.10, 1.34, 0.17, '#12141a'), ('471-0112', -0.02, 1.25, 0.10, '#1a3a8a'), ('いま どこ', 0.16, 1.24, 0.09, '#8a1a1a')):
         s.stamp(a.label(700, 150, lambda d, w, h: write(d, t, w / 2, 14, 92, ink, 'yuji-mai', 400, middle=True)), (bx, by, board), (0.995, 0.09, 0), (-0.09, 0.995, 0), wide, depth=0.004, rough=0.5)
     def book(d, w, h):

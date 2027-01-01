@@ -19,7 +19,8 @@ import { lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { NightCity } from './night-city.ts';
 import { loadThings, Props, thing } from './things.ts';
-import { Wet } from '../lab/wet.ts';
+import { Mirror } from './mirror.ts';
+import { rings, tread } from './ripples.ts';
 import { wet } from './night-paint.ts';
 import { loadSurfaces } from './night-surfaces.ts';
 import { Crowd } from './people.ts';
@@ -84,11 +85,11 @@ export class View {
   private readonly movingShade = new Scene();
   private readonly stages = new Map<string, Stage>();
   private stage: Stage;
-  private readonly wet = new Wet(0);
+  private readonly wet: Mirror;
   private night = false;
   private readonly day = new Group();
   private readonly settings: Settings;
-  private size = [0, 0, 0];
+  private size = [0, 0, 0, 0];
   /** How sharp the picture may be right now, 0 to 1. */
   scale = 1;
   /** Called while a look's pictures arrive, with how many of them are here, 0 to 1. */
@@ -115,6 +116,7 @@ export class View {
     this.renderer.info.autoReset = false;
     this.canvas = this.renderer.domElement;
     this.finish = new Finish(this.renderer);
+    this.wet = new Mirror(this.renderer);
     this.stage = this.stageOf(area);
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
@@ -156,7 +158,7 @@ export class View {
     wetOn.value = 0;
     wetPicture.value = null;
     this.wet.draw(this.renderer, this.scene, this.camera);
-    wetPicture.value = this.wet.target.texture;
+    wetPicture.value = this.wet.picture;
     wetMatrix.value.copy(this.wet.toPicture);
     wetOn.value = 1;
   }
@@ -225,12 +227,12 @@ export class View {
   private fit(): void {
     const [w, h] = [innerWidth, innerHeight];
     const ratio = Math.min(devicePixelRatio, [1, 1.5, 2][this.settings.detail]) * (this.settings.detail === 0 ? 0.8 : 1) * this.scale;
-    if (this.size[0] === w && this.size[1] === h && this.size[2] === ratio) return;
-    this.size = [w, h, ratio];
+    if (this.size[0] === w && this.size[1] === h && this.size[2] === ratio && this.size[3] === this.settings.water) return;
+    this.size = [w, h, ratio, this.settings.water];
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h);
     this.finish.resize(Math.round(w * ratio), Math.round(h * ratio));
-    this.wet.scale = [0.4, 0.6, 0.8][this.settings.detail];
+    this.wet.scale = [0.4, 0.6, 0.8][this.settings.detail] * [0.75, 1, 1.25][this.settings.water];
     this.wet.resize(Math.round(w * ratio), Math.round(h * ratio));
     this.camera.aspect = this.handCamera.aspect = w / h;
   }
@@ -264,6 +266,9 @@ export class View {
     this.fit();
     clouds.length = 0;
     shared.time.value = seconds;
+    tread(world.player, seconds, eyes.yaw);
+    for (const p of world.people) if (!p.kind.flies) tread(p, seconds, p.yaw);
+    rings.waterSamples.value = [6, 14, 24][this.settings.water];
     this.finish.mood.time.value = seconds;
     this.finish.use(this.settings);
     this.camera.layers[this.settings.smoke === 0 ? 'enable' : 'disable'](FLAT);
@@ -334,18 +339,21 @@ export class View {
     this.movingShade.add(stage.doors.group);
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(stage.doors.group);
+    stage.city?.level(this.settings.towers);
     stage.city?.update(seconds);
     const moved = standIn(stage.area, eyes.y, eyes.z);
     if (this.stale || moved) {
       if (this.night) stage.props.update(this.camera.position, null);
+      if (this.night) stage.city!.look(this.camera.position);
       const keep = [...stage.standing, this.day];
-      if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep);
+      if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep, [512, 1024, 2048][this.settings.detail]);
       this.sun.lookAround(this.renderer, this.scene, keep, this.stale);
     }
     this.stale = false;
     if (this.night) {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
       stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
+      stage.city!.look(this.camera.position, this.seen, this.wet.y);
       this.soak();
     }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);

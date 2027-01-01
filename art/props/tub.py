@@ -5,7 +5,7 @@ from kit import bend, circle, move, rot_x, rot_y, rot_z, unit
 EYES = [((0.9, 1.35, 1.5), (0, 0.42, 0), 40), ((0.3, 1.0, 0.85), (0.05, 0.55, 0), 42)]
 BEVEL = 0.003
 NEAR = 0.04
-FAR = 0.45
+FAR = 0.2
 SCALE = {'stone': 0.7, 'soil': 0.7, 'leaf': 0.8, 'cabbage': 1.0, 'petal': 0.9, 'stem': 0.3, 'butt': 1.2, 'tag': 2.0}
 
 

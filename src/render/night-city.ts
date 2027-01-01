@@ -1,15 +1,23 @@
-import { BoxGeometry, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, PlaneGeometry, ShaderMaterial, WebGLCubeRenderTarget, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
+import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
+import { RIPPLES, rings } from './ripples.ts';
 import { StreetLife } from './street-life.ts';
 
 /** Everything past the block: a black canal, its far bank, towers on every side and the lit smog over them. */
 export class NightCity {
   readonly group = new Group();
+  /** How much of the towers is built: 0 plain, 1 usual, 2 everything. */
+  readonly level: (much: number) => void;
+  private readonly nothing = new WebGLCubeRenderTarget(1).texture;
+  private readonly mirrors: (renderer: WebGLRenderer, scene: Scene, side: number) => Texture;
+  /** Brings out the edges of the towers around `eye`: only of what is `seen`, if that is known. */
+  readonly look: (eye: Vector3, seen?: Frustum | null, mirror?: number) => void;
   private readonly step: (seconds: number) => void;
   private readonly picture = { value: null as Texture | null };
 
@@ -17,8 +25,13 @@ export class NightCity {
 
   constructor(renderer: WebGLRenderer, area: Area) {
     this.canal = area.canal;
+    // Signs color the towers they hang on. What shines in a shop or under the street doesn't get up there.
+    const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power)), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5))];
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
-    const city = growCity(renderer, area.towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 260 ? 1 : 0 })));
+    const city = growCity(renderer, area.towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows });
+    this.level = city.level;
+    this.look = city.look;
+    this.mirrors = (r, scene, side) => city.lookAround(r, scene, area.canal ? new Vector3(0, area.canal.y + 1, (area.canal.z0 + area.canal.z1) / 2) : new Vector3(area.middle[0], 16, area.middle[1]), side);
     for (const m of city.object.children) m.frustumCulled = false;
     const own = area.shines.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
     const far = area.farSigns.map(([x, y, z, wide, high, yaw, color], i): Sign => ({ at: [x, y, z], wide, high, yaw, seed: 200 + i, kind: color === null ? 'box' : 'tubes', color: color ?? undefined, wall: 0.4, power: 0.8 }));
@@ -43,19 +56,17 @@ export class NightCity {
     this.step(seconds);
   }
 
-  /** Takes the picture the water mirrors, from the middle of the canal. */
-  lookAround(renderer: WebGLRenderer, scene: Scene, keep: readonly Object3D[]): void {
-    if (!this.canal) return;
-    const CANAL = this.canal;
-    const target = new WebGLCubeRenderTarget(1024, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
-    const nothing = new WebGLCubeRenderTarget(1);
+  /** Takes the picture that windows and water mirror, `side` pixels wide. */
+  lookAround(renderer: WebGLRenderer, scene: Scene, keep: readonly Object3D[], side: number): void {
     const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
     for (const o of hidden) o.visible = false;
-    this.picture.value = nothing.texture;
-    const camera = new CubeCamera(0.5, 1500, target);
-    camera.position.set(0, CANAL.y + 1, (CANAL.z0 + CANAL.z1) / 2);
-    camera.update(renderer, scene);
-    this.picture.value = target.texture;
+    // Over the canal, one picture from its middle does for the water and for the windows.
+    if (this.canal) this.picture.value = this.nothing;
+    // On the lowest level, windows away from the canal mirror only the sky.
+    if (this.canal || side > 512) {
+      const taken = this.mirrors(renderer, scene, side);
+      if (this.canal) this.picture.value = taken;
+    }
     for (const o of hidden) o.visible = true;
   }
 
@@ -64,31 +75,46 @@ export class NightCity {
     g.rotateX(-Math.PI / 2);
     g.translate(0, CANAL.y, (CANAL.z0 + CANAL.z1) / 2);
     const mesh = new Mesh(g, new ShaderMaterial({
-      uniforms: { ...shared, picture: this.picture },
+      uniforms: { ...shared, ...rings, picture: this.picture },
       vertexShader: 'varying vec3 vPlace; void main() { vPlace = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform float time;
+        uniform float time, waterSamples;
         uniform samplerCube picture;
         varying vec3 vPlace;
         ${LIGHT_PARS}
         ${GRAIN}
+        ${RIPPLES}
+        /** What comes from that way. The banks are where they are, not at the end of the world. */
+        vec3 from(vec3 way, float lod) {
+          vec3 mid = vec3(0.0, ${(CANAL.y + 1).toFixed(1)}, ${((CANAL.z0 + CANAL.z1) / 2).toFixed(1)});
+          float wall = way.z > 0.0 ? ${(CANAL.z1 + 6).toFixed(1)} : ${(CANAL.z0 - 6).toFixed(1)};
+          float reach = min((wall - vPlace.z) / (abs(way.z) < 1e-3 ? 1e-3 : way.z), 160.0);
+          return min(textureLod(picture, vPlace + way * max(reach, 0.0) - mid, lod).rgb, vec3(16.0));
+        }
         void main() {
           vec3 eye = cameraPosition - vPlace;
           float far = length(eye);
           vec3 look = eye / far;
           vec2 p = vPlace.xz;
-          vec2 lean = (vec2(soft(p * 0.35 + time * 0.22), soft(p * 0.35 + 40.0 - time * 0.2)) - 0.5) * 0.1;
-          lean += (vec2(soft(p * 1.1 - time * 0.5), soft(p * 1.1 + 20.0 + time * 0.45)) - 0.5) * 0.09;
-          lean += (vec2(soft(p * 4.0 + time * 0.8), soft(p * 4.0 + 9.0 - time * 0.8)) - 0.5) * 0.05 / (1.0 + far * 0.03);
+          vec2 px = dFdx(p), py = dFdy(p);
+          // The same wind as in the puddles, on water deep enough for longer waves. What is too fine to see blurs, as in render/night-paint.ts.
+          float rest, rest2;
+          vec2 lean = waves(p / 3.7 + 20.0, px / 3.7, py / 3.7, 2.4, time * 0.52, rest) + waves(p, px, py, 1.7, time, rest2);
+          float lean_ = sqrt(rest + rest2 + 1.2e-4);
           vec3 n = normalize(vec3(lean.x, 1.0, lean.y));
-          vec3 way = reflect(-look, n);
-          way.y = abs(way.y) + 0.004;
-          // The banks are where they are, not at the end of the world.
-          vec3 mid = vec3(0.0, ${(CANAL.y + 1).toFixed(1)}, ${((CANAL.z0 + CANAL.z1) / 2).toFixed(1)});
-          float wall = way.z > 0.0 ? ${(CANAL.z1 + 6).toFixed(1)} : ${(CANAL.z0 - 6).toFixed(1)};
-          float reach = min((wall - vPlace.z) / (abs(way.z) < 1e-3 ? 1e-3 : way.z), 160.0);
-          vec3 at = vPlace + way * max(reach, 0.0) - mid;
-          vec3 seen = min(textureLod(picture, at, 1.0 + far * 0.012).rgb, vec3(16.0));
+          vec3 along = normalize(vec3(look.x, 0.0, look.z) + vec3(1e-4, 0.0, 0.0)), across = vec3(-along.z, 0.0, along.x);
+          float jump = spin(gl_FragCoord.xy) / 6.2831853;
+          float tall = 2.0 * lean_ * float(textureSize(picture, 0).x) / 1.5708, lod = clamp(log2(max(tall * max(max(0.06, look.y) * 1.3, 4.6 / waterSamples), 1.0)), 0.0, 7.0);
+          vec3 seen = vec3(0.0);
+          float all_ = 0.0;
+          for (float i = 0.0; i < waterSamples; i += 1.0) {
+            float t = ((i + 0.5 + (jump - 0.5) * 0.7) / waterSamples - 0.5) * 4.6, side = (fract(i * 0.618034 + jump * 0.3) - 0.5) * 2.0, w = exp(-0.5 * t * t);
+            vec3 way = reflect(-look, normalize(n + (along * t + across * side) * lean_));
+            way.y = abs(way.y) + 0.004;
+            seen += w * from(way, lod);
+            all_ += w;
+          }
+          seen /= all_;
           float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
           vec3 c = vec3(0.004, 0.006, 0.007) + seen * (0.05 + 1.3 * edgeOn);
           // Oil, thin and only in places.

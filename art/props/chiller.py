@@ -109,6 +109,8 @@ def age(s):
     s.stamp(a.label(520, 420, lambda d, w, h: (d.polygon([(w / 2, 10), (w - 20, 300), (20, 300)], '#f0c020'), d.polygon([(w / 2 + 20, 70), (w / 2 - 60, 200), (w / 2 - 5, 200), (w / 2 - 30, 285), (w / 2 + 60, 160), (w / 2 + 5, 160)], '#151515'), write(d, '高電圧', w / 2, 310, 80, '#c3161c', weight=800, middle=True))), (-0.90, 0.80, 1.118), (1, 0, 0), (0, 1, 0), 0.17, depth=0.004, rough=0.4)
     torn = step(0.28, 0.40, s.noise(0.012, 117))
     s.stamp(a.label(700, 200, lambda d, w, h: write(d, 'モグラ参上', w / 2, 20, 130, '#1a1a1c', 'reggae-one', 400, middle=True)), (-0.55, 0.45, 1.118), (0.99, 0.1, 0), (-0.1, 0.99, 0), 0.55, depth=0.01, rough=0.5, wear=torn)
+    # a sheet on top of a box counts as all edge
+    s.edge[s.G[:, 1] > 0.9] *= 0.15
     hole = a.chips(s, p, seed=131, much=0.9, size=0.02, thick=0.0003)
     rot = step(0.56, 0.68, 0.45 * step(0.45, 0.18, y) + 0.35 * s.hollow + 0.45 * s.noise(0.05, 132)) * (p + s.of('steel'))
     a.rust(s, rot, 133)
@@ -116,8 +118,15 @@ def age(s):
     a.sun(s, 0.8)
     a.grime(s, 1.0)
     top = (s.G[:, 1] > 0.9) * p
-    s.lay(top * step(0.50, 0.56, s.noise(0.16, 134, 3)) * 0.5, (0.035, 0.034, 0.03), 0.10)
-    s.lay(top * step(0.765, 0.79, s.noise(0.022, 135, 1)) * 0.9, (0.62, 0.62, 0.58), 0.7)
+    s.lay(top * step(0.45, 0.70, s.noise(0.30, 134, 4)) * 0.45, (0.035, 0.034, 0.03), 0.10)
+    # pigeons sit on the fans
+    rng = np.random.default_rng(135)
+    birds = np.zeros(len(x), np.float32)
+    ragged = 0.7 + 0.6 * s.noise(0.006, 136, 3)
+    for _ in range(26):
+        d = np.hypot(x - rng.uniform(-1.2, 1.2), z - rng.uniform(-1.0, 1.0)) * ragged
+        birds = np.maximum(birds, step(1.15, 0.85, d / (0.004 + 0.011 * rng.random() ** 2)))
+    s.lay(top * birds * 0.85, (0.55, 0.55, 0.50), 0.7)
     a.dust(s, 1.0)
     led = s.of('led')
     s.glow = led[:, None] * np.where(y[:, None] > 0.885, np.array([0.1, 1.0, 0.3]), np.array([1.0, 0.25, 0.05])).astype(np.float32)

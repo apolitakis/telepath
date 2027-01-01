@@ -31,11 +31,11 @@ def age(s):
     u = np.arctan2(z, x)
     s.high += bands * 0.0004 * np.abs(np.sin(u * 60)) * np.abs(np.sin(y * 420))
     s.high += bands * 0.0006
-    lost = bands * step(0.60, 0.63, s.noise(0.035, 11))
-    s.lay(lost, (0.33, 0.13, 0.05), 0.6)
+    lost = bands * step(0.70, 0.715, s.noise(0.022, 11, 4))
+    s.lay(lost, (0.50, 0.14, 0.045), 0.6)
     # a tire went over it once
     mark = c * step(0.06, 0.02, np.abs(y - 0.16 - 0.25 * (x + 0.1))) * (z > 0) * step(0.3, 0.6, np.sin(u * 46) * 0.5 + 0.5)
-    s.lay(mark * 0.8, (0.02, 0.02, 0.02), 0.7)
+    s.lay(mark * step(0.35, 0.65, s.noise(0.03, 15)) * 0.7, (0.02, 0.02, 0.02), 0.7)
     a.scratches(s, c, 150, seed=12, long=0.08, depth=0.0001)
     a.sun(s, 0.5)
     a.grime(s, 1.0)

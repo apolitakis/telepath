@@ -18,6 +18,8 @@ const CROWD: Situation['people'] = [
   { kind: 'bystander', at: [46, 0, 8.4], yaw: 90, route: [[46, 0, 8.4], [24, 0, 7.6], [9.4, 0, 8.4], [-9.4, 0, 8.4]], temper: fear },
   { kind: 'bystander', at: [0, WALK, -8.5], yaw: 0, temper: longing }, { kind: 'bystander', at: [1, WALK, -8.9], yaw: 60, temper: grief },
   { kind: 'bystander', at: [-10, WALK, 4], yaw: 180, route: [[-10, WALK, 4], [-10, WALK, -8], [10, WALK, -8.5], [10, WALK, 8.5]], temper: calm },
+  // Waiting for a bus.
+  { kind: 'bystander', at: [7.95, 0, 21.4], yaw: 90, temper: longing }, { kind: 'bystander', at: [-7.95, 0, -19.4], yaw: -90, temper: calm }, { kind: 'bystander', at: [45.4, 0, 6.3], yaw: 0, temper: anger },
   // The market and the square.
   { kind: 'bystander', at: [38, 0, -20.6], yaw: 180, temper: calm }, { kind: 'bystander', at: [47, 0, -20.4], yaw: 20, route: [[47, 0, -20.4], [47, 0, -12.6], [55, 0, -18.4]], temper: longing },
   { kind: 'bystander', at: [29, 0, 20], yaw: -90, route: [[29, 0, 20], [35, 0, 21.6], [28.6, 0, 27]], temper: calm }, { kind: 'bystander', at: [37.6, 0, 25.4], yaw: -90, temper: grief },

@@ -3,7 +3,7 @@
  * The baker, the shapes and the shaders all read this, so what is seen is what lights the walls.
  */
 import type { Skin } from './shape.ts';
-import { BOLLARDS, SCOOTERS, TAXI } from './block.ts';
+import { BOLLARDS, SCOOTERS, STANDS, TAXI } from './block.ts';
 
 /** Photographed surfaces: the file, how many meters one picture covers, and its average in linear light (tools/surfaces.py prints it). */
 export const SURFACES = [
@@ -99,6 +99,8 @@ export interface Shine {
   wall?: number;
   /** Goes out now and then. Its light on the walls stays, so only for weak ones. */
   sick?: boolean;
+  /** The thing it belongs to is a model and looks lit by itself, so only its light is needed. */
+  own?: boolean;
 }
 
 /** Bulbs on the strings over the roof. */
@@ -138,6 +140,10 @@ export const SHINES: readonly Shine[] = [
   ...([[-7.5, 3], [-7.5, 8.4], [-3.6, 16.6], [9.6, 3.4], [9.6, 9], [3.4, 17.6]] as const).map(([x, z], i): Shine => ({ at: [x, 2.35, z], size: [0.55, 0.55], way: 'down', color: i === 3 ? 0xe9fff4 : 0xffb46a, power: 30, kind: 'lamp' })),
   // White lamps on the walls, where a city puts them.
   ...([[-10.4, 4.6, -8.1, 0.9], [12.6, 3.4, -7.4, 0.9], [18.1, 5, 12.4, 1], [-15.2, 4.6, 16, 1], [24, 5.4, 9, 1], [-21, 4.9, -8.8, 0.6], [14.5, 5, -14.6, 0.8], [-8.6, 4.4, -22, 0.5]] as const).map(([x, y, z, k]): Shine => ({ at: [x, y, z], size: [0.7, 0.35], way: 'down', color: 0xffe3c0, power: 62 * k, kind: 'lamp' })),
+  // Under the hood of the noodle kitchen.
+  ...[-1.6, 0.4, 2.4].map((z): Shine => ({ at: [-25.6, 2.24, z], size: [0.18, 0.8], way: 'down', color: 0xffe6c4, power: 26, kind: 'lamp' })),
+  // Two street lamps by the water.
+  ...[-7.8, 10.9].map((x): Shine => ({ at: [x, 6.85, 20.3], size: [0.32, 0.8], way: 'down', color: 0xffd9a6, power: 150, kind: 'lamp' })),
   // The roof across the canal: what the tall house beside it sells, the sign over the city, and the lift.
   ...([
     [-12.9, 18.4, 80.5, 1.5, 3.9, 90, 0xff2f8e, 3.4], [-12.9, 18.9, 69, 5.4, 1.4, 90, 0x20d4ff, 3.2], [-3.2, 16.1, 82.5, 3, 0.8, -90, 0xffa01c, 3],
@@ -175,6 +181,7 @@ export const PROPS: readonly Prop[] = [
   { file: 'cctv', at: [4.9, 3.3, -7.72], turn: 0 }, { file: 'cctv', at: [-7.65, 3.2, -12.5], turn: 90 }, { file: 'cctv', at: [8.6, 3.1, -15.94], turn: 0 }, { file: 'cctv', at: [18, 3.4, -9.4], turn: -90 }, { file: 'cctv', at: [6.67, 7.4, -9.4], turn: 90 },
   { file: 'transformer', at: [18, 4.1, -14.6], turn: -90 },
   { file: 'taxi', at: [TAXI[0], 0, TAXI[1]], turn: 90 },
+  ...STANDS.map(([file, x, z, turn]): Prop => ({ file, at: [x, 0, z], turn })),
   ...SCOOTERS.map(([x, z, turn]): Prop => ({ file: 'scooter', at: [x, 0, z], turn })),
   ...BOLLARDS.map(([x, z], i): Prop => ({ file: 'bollard', at: [x, 0, z], turn: i * 90 })),
   // Plants somebody still waters, in what used to be hedges.

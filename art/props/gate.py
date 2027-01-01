@@ -27,9 +27,9 @@ def build(w):
             for k in range(14):
                 w.extrude('glass#1a0508', circle(0.011, 16, -0.72 + k * 0.1108, 0.832), 0.0015, 0.003)
             w.extrude('steel', circle(0.010, 20, 0.74, 0.69), 0.0025, 0.007)
-    # the flaps: padded wings on hinges, half open
+    # the flaps: padded wings on hinges, folded open, for a gate that has given up
     for z, turn in ((0.30, 1), (-0.30, -1)):
-        with w.push(move(0.128, 0.0, z) @ rot_y(-20 * turn)):
+        with w.push(move(0.128, 0.0, z) @ rot_y(-77 * turn)):
             w.extrude('flap#c3281c', wing(), -0.014, 0.014, 0.010)
             w.tube('steel', [(0.0, 0.50, 0), (0.0, 0.93, 0)], 0.017, 14)
     for s in (1, -1):

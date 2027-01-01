@@ -51,7 +51,7 @@ export function cooler(kit: Kit, rnd: () => number): void {
 }
 
 /** Bars in front of a window, bowed out at the bottom as they often are. x is out from the wall. */
-function cage(kit: Kit, z0: number, z1: number, y0: number, y1: number, out: number, rnd: () => number): void {
+export function cage(kit: Kit, z0: number, z1: number, y0: number, y1: number, out: number, rnd: () => number): void {
   kit.use(rnd() > 0.5 ? 'worn' : 'rust', [0x7d8a86, 0x9a978c, 0x58605e][Math.floor(rnd() * 3)]);
   const bars = Math.round((z1 - z0) / 0.12);
   for (let i = 0; i <= bars; i++) {
@@ -65,7 +65,7 @@ function cage(kit: Kit, z0: number, z1: number, y0: number, y1: number, out: num
   for (let i = 1; i < 5; i++) kit.box((out * i) / 5 - 0.008, y0 - 0.004, z0, (out * i) / 5 + 0.008, y0 + 0.008, z1, 0.002);
 }
 
-function laundry(kit: Kit, z0: number, z1: number, y: number, out: number, rnd: () => number): void {
+export function laundry(kit: Kit, z0: number, z1: number, y: number, out: number, rnd: () => number): void {
   kit.use('steel').tube([[out, y, z0], [out, y, z1]], 0.011, 6);
   let z = z0 + 0.08;
   while (z < z1 - 0.3) {

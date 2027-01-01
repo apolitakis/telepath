@@ -15,7 +15,7 @@ const COME = 0.26;
 const GO = 0.16;
 
 /** Lamps of their own, since a street at night shows black guns as holes: to the side, up, toward you, and how strong. The last one follows your eyes. */
-const LAMPS = [[-0.9, 0.75, 0.75, 0.62], [0.9, 0.75, 0.75, 0.62], [0, -0.7, 0.55, 0.2], [0, 0, 0.55, 0.9]] as const;
+const LAMPS = [[-0.9, 0.75, 0.75, 0.4], [0.9, 0.75, 0.75, 0.4], [0, -0.7, 0.55, 0.12], [0, 0, 0.55, 0.55]] as const;
 const WHITE = new Color(0.86, 0.95, 1);
 
 interface Hung { id: GunId; gear: Gear; hook: Group; near: number; row: number }

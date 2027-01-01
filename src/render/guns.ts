@@ -6,7 +6,7 @@ import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
 import { ARMS, assemble, type Gear, type Now, type Touch } from './armory.ts';
 import { GRIPS, type Hold } from './grips.ts';
-import { POSES, type Hands, type Pose } from './hands.ts';
+import { POSES, tempo, type Hands, type Pose } from './hands.ts';
 import { Ribbons } from './light-lines.ts';
 import { caseShape, hard, Holes, Litter, Puffs, splinterShape } from './litter.ts';
 import type { Crowd } from './people.ts';
@@ -363,12 +363,14 @@ export class Guns {
     // New ones come out of your coat.
     const gone = arm.kind === 'twins' && load >= 0 && load < 0.35;
     const wanted = own && arm.up > 0.5 && !casting && !gone;
-    this.carry(0, own, wanted, casting && arm.out, hands, dt, arm.kind);
-    this.carry(1, own && arm.kind === 'twins', wanted && free && this.both(w), arm.out, hands, dt, 'twins');
+    // Between the shelves the world stands still, and your hands and the shelves don't.
+    const mine = arm.shelves ? dt * tempo.hand : dt;
+    this.carry(0, own, wanted, casting && arm.out, hands, mine, arm.kind);
+    this.carry(1, own && arm.kind === 'twins', wanted && free && this.both(w), arm.out, hands, mine, 'twins');
     for (const [id, gear] of this.gear) gear.root.visible = id === arm.kind;
     this.parts(w, hands, dt);
-    this.grasp(w, hands, dt, wanted, free);
-    this.shelves.update(w, hands, camera, dt);
+    this.grasp(w, hands, mine, wanted, free);
+    this.shelves.update(w, hands, camera, mine);
 
     this.lines.begin(camera);
     this.trace(w, dt, part);

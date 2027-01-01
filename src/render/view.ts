@@ -291,7 +291,7 @@ export class View {
     clouds.length = warps.length = 0;
     // While the world is slow, your eyes are as quick as ever, and your hands nearly.
     const quick = 1 / pace(world);
-    tempo.hand = Math.min(3, quick);
+    tempo.hand = world.arm.shelves ? quick : Math.min(3, quick);
     shared.time.value = seconds;
     tread(world.player, seconds, eyes.yaw);
     for (const p of world.people) if (!p.kind.flies) tread(p, seconds, p.yaw);

@@ -95,6 +95,27 @@ const dash: Sound = (m, t, options) => {
   tone(m, out, 'sine', t, 130, 55, 0.16, 0.45);
 };
 
+/** The ground lets go: a soft boom that opens upward, and the air closing behind you. */
+const soar: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const out = voice(m, options, 0.3);
+  tone(m, out, 'sine', t, 62, 36, 0.55, 0.85, 0.008);
+  tone(m, out, 'triangle', t, 110, 48, 0.2, 0.35);
+  const f = filter(ctx, 'bandpass', 260, 0.9);
+  sweep(f.frequency, t, 260, 2400, 0.5);
+  chain(noise(ctx, t, 0.75), f, percussive(ctx, t, 0.8, 0.09, 0.75), out);
+  // D and A, far up and hardly there.
+  for (const [i, note] of [587.3, 880, 1174.7].entries()) tone(m, out, 'sine', t + 0.05 + i * 0.05, note * 0.97, note, 0.9, 0.05 / (i + 1), 0.18);
+};
+
+/** What held you up runs out. */
+const sink: Sound = (m, t, options) => {
+  const out = voice(m, options, 0.25);
+  for (const [i, note] of [587.3, 440].entries()) tone(m, out, 'sine', t + i * 0.06, note, note * 0.5, 0.7, 0.13, 0.02);
+  tone(m, out, 'triangle', t, 120, 41, 0.6, 0.35, 0.02);
+  hiss(m, out, t, 'bandpass', 1600, 240, 1, 0.55, 0.35, 0.03);
+};
+
 /** Two hands, then the rest of you. */
 const climb: Sound = (m, t, options) => {
   const out = voice(m, options, 0.08);
@@ -752,7 +773,7 @@ export type HitName = keyof typeof HITS;
 export const TASTE: { cast: CastName; hit: HitName } = { cast: 'word', hit: 'gasp' };
 
 export const SOUNDS = {
-  step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, climb: mixed(1.3, climb), hurt: mixed(1.2, hurt), out, back: mixed(0.8, back),
+  step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, soar, sink, climb: mixed(1.3, climb), hurt: mixed(1.2, hurt), out, back: mixed(0.8, back),
   listen, unlisten: mixed(2.2, unlisten), door: mixed(1.4, door), locked,
   cast: (m, t, options) => CASTS[TASTE.cast](m, t, options),
   jab: (m, t, options) => HITS[TASTE.hit](m, t, options),

@@ -1,11 +1,13 @@
 import { Quaternion, Vector3, type Bone } from 'three';
 import type { Player } from '../sim/player.ts';
-import { B } from './figures.ts';
+import { B, JOINTS } from './figures.ts';
 
 /** You in the air, as somebody close behind sees you. Everything follows from how you move, so nothing is ever played twice. */
 
 type Pose = Record<'armR' | 'armL' | 'foreR' | 'foreL' | 'thighR' | 'thighL' | 'shinR' | 'shinL' | 'footR' | 'footL' | 'spine' | 'chest' | 'head', readonly [x: number, y: number, z: number]>;
 type Part = keyof Pose;
+/** Where a figure's bones meet while it rests. */
+type Joints = Record<keyof typeof JOINTS, readonly [number, number, number]>;
 
 /** Angles from standing with the arms down. Ahead is +x for a limb, and the right side's outward is +z. */
 const HANG: Pose = {
@@ -159,18 +161,30 @@ export class Flier {
     this.glance = clamp(turned * 0.8, -0.8, 0.8) + angles.head[1];
   }
 
+  /** Left and right, in the world, once the figure has taken its pose. */
+  readonly palms: readonly [Vector3, Vector3] = [new Vector3(), new Vector3()];
+
   private sway: Partial<Record<Part, number>> = {};
   private glance = 0;
 
   /** Puts the figure's bones where the pose wants them. */
-  bend(bones: readonly Bone[], hips: readonly [number, number, number]): void {
-    bones[B.hips].position.set(...hips);
+  bend(bones: readonly Bone[], joints: Joints): void {
+    bones[B.hips].position.set(...joints.hips);
     bones[B.hips].rotation.set(0, 0, 0);
     for (const part of PARTS) {
       const [x, y, z] = this.angles[part];
       bones[BONE[part]].rotation.set(x + (this.sway[part] ?? 0), part === 'head' ? this.glance : y, z);
     }
+    // A figure rests with its arms a little out, and the poses count from arms that hang.
+    const { shoulder, elbow, wrist } = joints;
+    for (const [side, upper, lower] of [[1, B.armR, B.foreR], [-1, B.armL, B.foreL]] as const) {
+      q1.setFromUnitVectors(tmp[0].set(side * (elbow[0] - shoulder[0]), elbow[1] - shoulder[1], elbow[2] - shoulder[2]).normalize(), DOWN);
+      q2.setFromUnitVectors(tmp[0].set(side * (wrist[0] - elbow[0]), wrist[1] - elbow[1], wrist[2] - elbow[2]).normalize(), DOWN);
+      bones[upper].quaternion.multiply(q1);
+      bones[lower].quaternion.premultiply(q1.invert()).multiply(q2);
+    }
   }
 }
 const tmp = Array.from({ length: 6 }, () => new Vector3());
-const q1 = new Quaternion();
+const [q1, q2] = [new Quaternion(), new Quaternion()];
+const DOWN = new Vector3(0, -1, 0);

@@ -178,6 +178,12 @@ export class Real {
   }
 
   /** Any place on the skin or the coat, where it is right now. */
+  /** The middle of a palm, after `follow`. */
+  palm(side: 'l' | 'r', out: Vector3): Vector3 {
+    const at = this.model.bones.findIndex((b) => b.name === `middle_01_${side}`);
+    return at < 0 ? out.copy(this.group.position) : this.bones[at].getWorldPosition(out);
+  }
+
   point(out: Vector3): Vector3 {
     const all = this.meshes.far;
     let i = Math.floor(Math.random() * all.reduce((sum, m) => sum + m.geometry.attributes.position.count, 0));

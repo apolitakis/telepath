@@ -273,6 +273,14 @@ function tick(from: InputFrame): void {
   eyes.to.dip = eyes.dip;
 }
 
+/** How much air rushes past your ears: 0 not at all, 1 at full speed. Falling counts too. */
+function windy(): number {
+  const p = world.player;
+  if (p.grounded || p.climb) return 0;
+  const speed = Math.hypot(p.vx, p.vy, p.vz);
+  return Math.max(p.flying ? 0.1 : 0, Math.min(1, (speed - (p.flying ? 2 : 9)) / 24));
+}
+
 /** What a hand on a controller feels. */
 function rumble(): void {
   const { pads, device } = controls;
@@ -287,6 +295,9 @@ function rumble(): void {
     else if (what === 'fire') pads.rumble(0.55, 0.9, 70, now);
     else if (what === 'plate') pads.rumble(0.5, 0.4, 90, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
+    else if (what === 'soar') pads.rumble(0.5, 0.35, 160, now);
+    else if (what === 'dash' && world.player.flying) pads.rumble(0.25, 0.5, 120, now);
+    else if (what === 'sink') pads.rumble(0.2, 0, 240, now);
     else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
   }
 }
@@ -909,6 +920,7 @@ function frame(now: number): void {
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
+    wind: running ? windy() : 0,
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
   if (running && !options.manual) clip.keep(now, view.canvas, strip);
@@ -957,7 +969,7 @@ function offers(): void {
 /** What each hand would do right now, beside the button that does it. */
 let hinted = '';
 function hints(): void {
-  const on = settings.hints > 0 && !pages.open;
+  const on = settings.hints > 0 && !pages.open && !world.player.flying;
   hint.hidden = !on;
   if (!on) return;
   const now = hintsOf(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help });

@@ -29,7 +29,7 @@ import { Crowd } from './people.ts';
 import { Works } from './powers.ts';
 import { Stands } from './stands.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
-import { Wind } from './wind.ts';
+import { Wake } from './wake.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
 
@@ -89,7 +89,7 @@ export class View {
   readonly works = new Works(this.sparks);
   readonly guns = new Guns(this.sparks);
   readonly flier = new Flier();
-  private readonly wind = new Wind();
+  private readonly wake = new Wake(this.sparks);
   /** The stands of the place you are in. */
   stands: Stands;
   private readonly places = new Map<Place['boxes'], Stands>();
@@ -134,7 +134,7 @@ export class View {
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.sparks.mesh, this.wind.mesh);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.sparks.mesh, this.wake.group);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
@@ -258,6 +258,7 @@ export class View {
   happen(world: World): void {
     this.casts.happen(world, world.happened, this.hands, this.crowd);
     this.works.happen(world, world.happened, this.hands, this.crowd, this.casts);
+    this.wake.happen(world, this.casts);
     this.guns.happen(world, world.happened, this.hands, this.crowd, this.casts);
   }
 
@@ -267,6 +268,7 @@ export class View {
     this.works.reset();
     this.guns.reset();
     this.sparks.reset();
+    this.wake.reset();
     this.thoughts.reset();
   }
 
@@ -320,7 +322,9 @@ export class View {
     if (body) this.flier.update(me, body, eyes.yaw, eyes.pitch, passed);
     else this.flier.rest();
     this.crowd.update(world, part, seconds, this.camera.position, body?.shown ? this.flier : undefined);
-    this.wind.update(this.camera.position, tmp.set(me.vx, me.vy, me.vz).multiplyScalar(me.flying || body ? 1 : 0), this.settings.rush);
+    const { palms } = this.flier;
+    [this.hands.left.afar, this.hands.right.afar] = body ? palms : [null, null];
+    this.wake.update(world, body?.shown ? palms : null, this.camera, passed, seconds, this.settings.rush);
     this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body;
@@ -383,4 +387,3 @@ export class View {
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
   }
 }
-const tmp = new Vector3();

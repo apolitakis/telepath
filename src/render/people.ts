@@ -484,12 +484,17 @@ class Body implements Shown {
       g.position.copy(as.place);
       g.quaternion.copy(as.turn);
     }
-    as.bend(this.bones, this.joints.hips);
+    as.bend(this.bones, this.joints);
+    if (this.phone) this.phone.visible = false;
     this.bones[B.hips].updateMatrixWorld(true);
     this.real?.follow(this.bones, [], eye.distanceTo(as.place), false);
     this.group.updateMatrixWorld(true);
     this.bones[B.head].localToWorld(this.head.set(0, 0.13, -0.01));
     this.group.localToWorld(this.head);
+    for (const [i, side] of (['l', 'r'] as const).entries()) {
+      if (this.real) this.real.palm(side, as.palms[i]);
+      else this.bones[i ? B.foreR : B.foreL].localToWorld(as.palms[i].set(0, -0.3, -0.03));
+    }
   }
 
   private glow = 0;

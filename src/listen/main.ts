@@ -1,6 +1,5 @@
 import './listen.css';
 import { FEELINGS } from '../audio/feelings.ts';
-import { SONG } from '../audio/index.ts';
 import { Minds, REACH, type Mind } from '../audio/minds.ts';
 import { createMixer, type Mixer } from '../audio/mixer.ts';
 import { Player } from '../audio/player.ts';
@@ -16,11 +15,6 @@ import { asText, Notes, type Note } from './notes.ts';
 
 declare const __BUILD__: string;
 
-const ABOUT: Record<SongName, string> = {
-  'long-noon': 'Nylon strings, wood and hand drums in the midday heat',
-  'glass-arcade': 'Glass bells over a skipping two-step: the sunny end of a club',
-  'inner-voices': 'No instruments. Everything comes out of a mouth',
-};
 const MEANS = ['Nobody knows you are here', 'Somebody thinks they saw something', 'They are looking for you', 'It has come to blows', 'You are about to go down'];
 const TUNES: Record<string, string> = { a: 'First', b: 'Second', c: 'Third' };
 const PAINT: Record<Layer['kind'], string> = { tune: '#d81e6f', arp: '#e0651a', chord: '#0d9488', bass: '#221a5e', drum: '#e5432f' };
@@ -56,7 +50,7 @@ const DRAFT = 'telepath.sound-draft';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
-let song: SongName = SONG;
+let song = Object.keys(SONGS)[0] as SongName;
 let level = 0;
 let playing = false;
 /** Where the song starts when Play is pressed. */
@@ -542,7 +536,7 @@ addEventListener('keyup', (e) => e.key === ' ' && e.target !== text && e.prevent
 function show(): void {
   for (const mark of choices) mark();
   [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === level)));
-  $('about').textContent = `${ABOUT[song]}. ${song === SONG ? 'It plays in the game.' : 'A rival, not in the game.'}`;
+  $('about').textContent = `${SONGS[song].mood}.`;
   $('play').textContent = playing ? 'Pause' : 'Play';
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FEELINGS, loopOf } from '../src/audio/feelings.ts';
+import { Sound } from '../src/audio/index.ts';
 import { Gate } from '../src/audio/gate.ts';
 import { Heat } from '../src/audio/heat.ts';
 import { carries, Minds, type Mind } from '../src/audio/minds.ts';
@@ -92,6 +93,25 @@ describe('player', () => {
     expect(heard[180]).toBeCloseTo(6 + (3 - 1.7) / 1.6, 1);
   });
 
+  it('ends on a bar line after so many rounds, but not in a fight', () => {
+    const { ctx, mixer } = pretend();
+    let steps = 0;
+    const player = new Player(mixer);
+    player.play(track(() => steps++), 3);
+    const until = (seconds: number): void => {
+      while ((ctx.currentTime as number) < seconds) {
+        player.update(1);
+        (ctx.currentTime as number) += 1 / 60;
+      }
+    };
+    until(8 * 1.6 + 2);
+    expect(player.over).toBeNull();
+    player.setLevel(1);
+    until(8 * 1.6 + 6);
+    expect(player.over).toBeCloseTo(0.1 + 10 * 1.6);
+    expect(steps).toBe(160);
+  });
+
   it('keeps every step in order and evenly apart, also after a long pause', () => {
     const { ctx, mixer } = pretend();
     const times: number[] = [];
@@ -104,6 +124,19 @@ describe('player', () => {
     for (let i = 1; i < times.length; i++) expect(((times[i] - times[i - 1]) / 0.1) % 1).toBeOneOf([expect.closeTo(0, 5), expect.closeTo(1, 5)]);
     expect(times.filter((t) => t > 1 && t < 29)).toEqual([]);
   });
+});
+
+it('skips around the list, also before there is any sound, and ignores a name it does not know', () => {
+  const sound = new Sound({ volume: 8, music: 7 });
+  const ids = sound.tracks.map((t) => t.id);
+  expect(sound.track).toBe(sound.tracks[0]);
+  sound.skip(-1);
+  expect(sound.track.id).toBe(ids.at(-1));
+  sound.skip(1);
+  expect(sound.track.id).toBe(ids[0]);
+  sound.choose(ids[2]);
+  sound.choose('no such thing');
+  expect(sound.track.id).toBe(ids[2]);
 });
 
 describe('heat', () => {

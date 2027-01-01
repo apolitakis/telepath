@@ -15,6 +15,8 @@ export class Player {
   private at = 0;
   private wanted = 0;
   private level = 0;
+  /** When the track came to its end, if `update` was given one. */
+  over: number | null = null;
   /** The step on which a swell lands. */
   private lands = -1;
   /** A bar asked for by `jump`. */
@@ -26,14 +28,16 @@ export class Player {
     this.mixer = mixer;
   }
 
-  play(track: Track, level: number, fade = 0.2): void {
+  /** `from` is the time of its first note, if that should be later than now. */
+  play(track: Track, level: number, fade = 0.2, from = 0): void {
     this.stop(fade);
     const { ctx } = this.mixer;
     this.track = track;
     this.out = ctx.createGain();
     this.out.connect(this.mixer.music);
     this.stems = createStems(ctx, this.out, this.mixer.reverb);
-    this.next = ctx.currentTime + 0.1;
+    this.next = Math.max(ctx.currentTime + 0.1, from);
+    this.over = null;
     this.at = 0;
     this.level = this.wanted = level;
     this.lands = -1;
@@ -75,10 +79,10 @@ export class Player {
     this.wanted = level;
   }
 
-  /** Call every frame or so. */
-  update(): void {
+  /** Call every frame or so. After so many `rounds` it falls silent on the bar line, but never in the middle of a fight. */
+  update(rounds = Infinity): void {
     const { track, stems } = this;
-    if (!track || !stems) return;
+    if (!track || !stems || this.over !== null) return;
     const now = this.mixer.ctx.currentTime;
     const sd = 15 / track.song.bpm;
     // After a hidden tab, skip what was missed and keep the beat.
@@ -90,6 +94,10 @@ export class Player {
       const step = this.at % 16;
       if (step === 0) {
         this.level = this.wanted;
+        if (this.level < 3 && this.at >= rounds * track.bars * 16) {
+          this.over = this.next;
+          return;
+        }
         if (this.target !== null) {
           this.at = this.target * 16;
           this.target = null;

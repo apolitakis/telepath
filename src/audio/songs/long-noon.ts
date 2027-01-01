@@ -42,6 +42,7 @@ const seven = (bar: string, last: string): string => bar.repeat(7) + last;
 /** Nylon strings, wood and hand drums in the midday heat. D dorian, with a dembow under the fights. */
 export const longNoon: Song = {
   name: 'Long Noon',
+  mood: 'Nylon strings, wood and hand drums in the midday heat',
   bpm: 102,
   key: [2, 4, 5, 7, 9, 11, 0],
   swing: 0.12,

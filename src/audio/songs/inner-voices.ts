@@ -39,6 +39,7 @@ const seven = (bar: string, last: string): string => bar.repeat(7) + last;
 /** No instruments: everything comes out of a mouth. Beats fall in threes, with a four to catch up. D minor. */
 export const innerVoices: Song = {
   name: 'Inner Voices',
+  mood: 'No instruments. Everything comes out of a mouth',
   bpm: 94,
   key: [2, 4, 5, 7, 9, 10, 0],
   swing: 0,

@@ -34,6 +34,7 @@ const seven = (bar: string, last: string): string => bar.repeat(7) + last;
 /** Glass bells and a skipping two-step: the sunny end of a club. D minor that keeps looking at F major. */
 export const glassArcade: Song = {
   name: 'Glass Arcade',
+  mood: 'Glass bells over a skipping two-step: the sunny end of a club',
   bpm: 128,
   key: [2, 4, 5, 7, 9, 10, 0],
   swing: 0.2,

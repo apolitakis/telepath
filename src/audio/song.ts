@@ -48,6 +48,8 @@ export type Layer = Shared & (
 
 export interface Song {
   name: string;
+  /** A few words for whoever wonders what it is. */
+  mood: string;
   bpm: number;
   /** The notes it may use, 0 to 11 from C. */
   key: readonly number[];

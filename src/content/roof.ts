@@ -65,8 +65,8 @@ export const COURSE = { x: -8, y: R, z: 86, yaw: 0 };
 /** What calls the lift down to the market, beside its doors. */
 export const LIFT = { x: 20.5, y: R, z: 83.7 };
 
-/** The four systems in front, and the kits that mix on the right. */
-const SPOTS = [[6.3, 83.2], [8.05, 82.6], [9.95, 82.6], [11.7, 83.2], [14.4, 83.6], [15.7, 83.6], [17, 83.6], [14.9, 86], [16.3, 86]] as const;
+/** The five systems in front, and the kits that mix on the right. */
+const SPOTS = [[9, 82.3], [6, 83.3], [7.5, 82.6], [10.5, 82.6], [12, 83.3], [14.4, 83.6], [15.7, 83.6], [17, 83.6], [14.9, 86], [16.3, 86]] as const;
 export const TEACHERS: readonly Stand[] = KITS.map(({ id, left, right }, i) => ({ kit: id, left, right, x: SPOTS[i][0], y: R, z: SPOTS[i][1] }));
 
 /** Who is up here between lessons. None of them minds. */

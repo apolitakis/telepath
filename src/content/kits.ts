@@ -22,6 +22,8 @@ export const HALVES: Record<HalfId, { name: string; line: string; tip: string }>
   send: { name: 'Send', line: 'Move it to where you look', tip: 'The last one you made. Walls slide, beasts run' },
   join: { name: 'Gather', line: 'They sing along with you', tip: 'Whoever fights you won’t, unless a Spike dazes them. Each one slows you, and what hurts them hurts you' },
   conduct: { name: 'Conduct', line: 'Tap to lead, hold to shout', tip: 'Tap at a person, a door or a place. A shout grows with every voice: helmets at two, doors at three' },
+  hold: { name: 'Hold', line: 'Bodies and bullets stay where you want', tip: 'Let go to drop them, or swing and let go to throw. A quick press takes a gun, or pulls somebody close. Helmets and drones are no help against it' },
+  push: { name: 'Push', line: 'Away with whoever you look at', tip: 'What you hold flies, and held bullets go home. With nobody there you push the wall, and it pushes you' },
   twitch: { name: 'Twitch', line: 'Make their hands do their thing', tip: 'A gun fires, empty hands shove. Yours goes numb' },
 };
 
@@ -55,6 +57,7 @@ export interface Kit {
   right: HalfId;
 }
 export const KITS: readonly Kit[] = [
+  { id: 'lucid', name: 'Lucid', color: 0x35ff8a, left: 'hold', right: 'push' },
   { id: 'borrow', name: 'Borrow', color: 0x9be32d, left: 'borrow', right: 'give' },
   { id: 'suggest', name: 'Suggest', color: 0x2fa8ff, left: 'whom', right: 'wish' },
   { id: 'mirage', name: 'Mirage', color: 0xd9f4ff, left: 'dream', right: 'send' },
@@ -67,7 +70,7 @@ export const KITS: readonly Kit[] = [
 ];
 
 /** Whole systems in front of the player, and the five that mix in a second row to the right. */
-const SPOTS = [[-2.7, 18.9], [-0.95, 18.3], [0.95, 18.3], [2.7, 18.9], [4.4, 19.3], [5.7, 19.3], [7, 19.3], [5, 21.6], [6.3, 21.6]] as const;
+const SPOTS = [[0, 18.1], [-3, 19.1], [-1.5, 18.4], [1.5, 18.4], [3, 19.1], [4.4, 19.3], [5.7, 19.3], [7, 19.3], [5, 21.6], [6.3, 21.6]] as const;
 export const STANDS: readonly Stand[] = KITS.map(({ id, left, right }, i) => ({ kit: id, left, right, x: SPOTS[i][0], y: 0, z: SPOTS[i][1] }));
 /** The post that changes who waits in the plaza. */
 export const POST = { x: -3.6, y: 0, z: 20.8 };

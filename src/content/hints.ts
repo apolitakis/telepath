@@ -2,6 +2,7 @@ import { headOf } from '../sim/people.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { PLAYER, type Feeling } from '../sim/mind.ts';
 import { BREATH, sings, TAP } from '../sim/choir.ts';
+import { graspable, incoming } from '../sim/lucid.ts';
 import { aimed, idle } from '../sim/powers.ts';
 import { sentenceNow } from '../sim/suggest.ts';
 import { askFor, wont } from '../sim/wishes.ts';
@@ -25,6 +26,7 @@ export function hintsOf(w: World, input: InputFrame): Hints {
   const p = aimed(w, input);
   const them = p ? `the ${p.kind.name.toLowerCase()}` : '';
   const out: Hints = none;
+  const body = s.left === 'hold' || s.right === 'push' ? graspable(w, input) : null;
   const { ride } = s;
 
   switch (s.left) {
@@ -41,6 +43,7 @@ export function hintsOf(w: World, input: InputFrame): Hints {
     case 'enter': out.left = p ? `Look out of ${them}` : ride ? 'Go home' : ''; break;
     case 'whom': out.left = p ? (s.whom === p.id ? '' : `Pick ${them}`) : s.whom > 0 ? 'Pick nobody' : ''; break;
     case 'dream': out.left = s.dream ? 'Let go to set it down' : `Set down ${s.shape === 'you' ? 'yourself' : `a ${SHAPE[s.shape].name.toLowerCase()}`}`; break;
+    case 'hold': out.left = s.grip ? '' : w.shots.some((o) => incoming(w, o)) ? 'Stop the bullets' : body ? `Lift the ${body.kind.name.toLowerCase()}` : ''; break;
     case 'join': out.left = p ? (sings(w, p) ? `Let ${them} go` : `Gather ${them}`) : ''; break;
   }
 
@@ -61,6 +64,11 @@ export function hintsOf(w: World, input: InputFrame): Hints {
       if (now) out.right = wont(now.p, now.ask.act) ? `Too ${{ fear: 'scared', anger: 'angry', grief: 'sad' }[wont(now.p, now.ask.act)!]} for that` : ACT[now.ask.act];
       break;
     }
+    case 'push':
+      if (s.grip && s.grip.who > 0) out.right = `Throw the ${w.people[s.grip.who - 1].kind.name.toLowerCase()}`;
+      else if (w.shots.some((o) => o.held)) out.right = 'Send them back';
+      else out.right = body ? `Push the ${body.kind.name.toLowerCase()} away` : '';
+      break;
     case 'send': out.right = s.mirages.length > 0 ? (s.mirages.at(-1)!.shape === 'you' ? 'Send yourself there' : `Send the ${SHAPE[s.mirages.at(-1)!.shape].name.toLowerCase()} there`) : ''; break;
     case 'conduct':
       if (s.swell && s.swell.t >= TAP) out.right = s.swell.t < BREATH ? 'Let go to shout' : 'Now!';

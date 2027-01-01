@@ -1,4 +1,4 @@
-import { gif } from './gif.ts';
+import { captioned, gif } from './gif.ts';
 
 /** How many seconds are kept, how many pictures a second, and how wide they are. Together that is a file of a few megabytes. */
 export const SECONDS = 5;
@@ -61,6 +61,36 @@ export class Clip {
     });
     return new Blob([bytes], { type: 'image/gif' });
   }
+}
+
+/** The clip with a note under it. */
+export async function noted(file: Blob, words: string): Promise<Blob> {
+  const said = words.trim();
+  if (!said) return file;
+  const canvas = document.createElement('canvas');
+  const pen = canvas.getContext('2d', { willReadFrequently: true })!;
+  const font = '600 13px ui-monospace, monospace';
+  pen.font = font;
+  const lines: string[] = [];
+  for (const part of said.split('\n')) {
+    let line = '';
+    for (const word of part.split(' ')) {
+      if (line && pen.measureText(`${line} ${word}`).width > WIDE - 16) {
+        lines.push(line);
+        line = word;
+      } else line = line ? `${line} ${word}` : word;
+    }
+    lines.push(line);
+  }
+  [canvas.width, canvas.height] = [WIDE, lines.length * 18 + 12];
+  pen.fillStyle = '#0b0c0e';
+  pen.fillRect(0, 0, WIDE, canvas.height);
+  pen.font = font;
+  pen.textBaseline = 'middle';
+  pen.fillStyle = '#efece3';
+  lines.forEach((line, i) => pen.fillText(line, 8, 15 + i * 18, WIDE - 16));
+  const bytes = captioned(new Uint8Array(await file.arrayBuffer()), pen.getImageData(0, 0, WIDE, canvas.height).data, canvas.height, said);
+  return new Blob([bytes], { type: 'image/gif' });
 }
 
 interface Claude {

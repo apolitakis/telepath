@@ -25,6 +25,8 @@ export interface Climb {
   time: number;
   from: { x: number; y: number; z: number };
   to: { x: number; y: number; z: number };
+  /** Where the edge is that the hands press on, and which way it lies. */
+  edge: { x: number; z: number; dx: number; dz: number };
 }
 
 export interface Player extends Body {
@@ -185,7 +187,9 @@ function tryClimb(space: Space, p: Player, wx: number, wz: number, reach = REACH
     if (space.ceiling(p.x, p.y + p.h - 0.02, p.z, p.r * 0.8) < top + LOW) continue;
     const [tx, tz] = [p.x + dx * (far + 0.12), p.z + dz * (far + 0.12)];
     if (!space.fits(tx, top + 0.01, tz, 0.2, LOW)) continue;
-    p.climb = { t: 0, time: 0.16 + up * 0.13, from: { x: p.x, y: p.y, z: p.z }, to: { x: tx, y: top, z: tz } };
+    let near = far;
+    while (near > 0.24 && Math.abs(space.floor(p.x + dx * (near - 0.04), p.y + reach, p.z + dz * (near - 0.04), 0.02) - top) < 0.05) near -= 0.04;
+    p.climb = { t: 0, time: 0.24 + up * 0.17, from: { x: p.x, y: p.y, z: p.z }, to: { x: tx, y: top, z: tz }, edge: { x: p.x + dx * near, z: p.z + dz * near, dx, dz } };
     p.vx = p.vy = p.vz = 0;
     p.dash = p.wantJump = 0;
     if (!space.fits(tx, top + 0.01, tz, p.r, TALL)) {
@@ -197,13 +201,14 @@ function tryClimb(space: Space, p: Player, wx: number, wz: number, reach = REACH
   return false;
 }
 
-/** Up along the wall first, then over the edge. */
+/** The hands go to the edge, they push you up along the wall, and then over it. */
 function climbOn(space: Space, p: Player): void {
   const c = p.climb!;
   c.t = Math.min(1, c.t + DT / c.time);
-  const up = Math.min(1, c.t / 0.7);
-  const over = clamp((c.t - 0.5) / 0.5, 0, 1);
-  const soft = up * (2 - up);
+  const up = clamp((c.t - 0.1) / 0.68, 0, 1);
+  const on = clamp((c.t - 0.48) / 0.52, 0, 1);
+  const soft = up * up * (3 - 2 * up);
+  const over = on * (0.4 + 0.6 * on);
   p.y = c.from.y + (c.to.y - c.from.y) * soft;
   p.x = c.from.x + (c.to.x - c.from.x) * over;
   p.z = c.from.z + (c.to.z - c.from.z) * over;

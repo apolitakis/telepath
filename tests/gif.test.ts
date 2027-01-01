@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { gif, pack } from '../src/app/gif.ts';
+import { captioned, gif, pack } from '../src/app/gif.ts';
 
 /** Reads what `pack` wrote, the way any viewer does. */
 function unpack(bytes: number[]): number[] {
@@ -47,4 +47,18 @@ test('a still picture costs almost nothing the second time', async () => {
   const two = await gif([p, p], 64, 64, 8);
   expect(new TextDecoder().decode(one.slice(0, 6))).toBe('GIF89a');
   expect(two.length - one.length).toBeLessThan(140);
+});
+
+test('a note goes under the pictures and can be read from the bytes', async () => {
+  const p = Uint8ClampedArray.from({ length: 64 * 64 * 4 }, (_, i) => (i * 7) & 255);
+  const plain = await gif([p, p], 64, 64, 8);
+  const words = 'The hands rise. Ünten sollten sie drücken. '.repeat(9);
+  const noted = captioned(plain, new Uint8ClampedArray(64 * 20 * 4).fill(200), 20, words);
+  expect([noted[6], noted[8]]).toEqual([64, 84]);
+  let at = 13 + 768 + 19;
+  expect([noted[at], noted[at + 1]]).toEqual([0x21, 0xfe]);
+  const said: number[] = [];
+  for (at += 2; noted[at] !== 0; at += noted[at] + 1) said.push(...noted.subarray(at + 1, at + 1 + noted[at]));
+  expect(new TextDecoder().decode(Uint8Array.from(said))).toBe(words);
+  expect(noted.at(-1)).toBe(0x3b);
 });

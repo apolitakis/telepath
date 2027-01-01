@@ -15,10 +15,10 @@ import { View, type Eyes } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
 import { Sound } from '../audio/index.ts';
 import { mindAhead } from '../sim/spike.ts';
-import { Pages, type Row } from '../ui/pages.ts';
+import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { prompt } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
-import { Clip, save, shelf } from './clip.ts';
+import { Clip, noted, save, shelf } from './clip.ts';
 import { Controls, type Tool } from './controls.ts';
 import { finished, keep, Lesson } from './lesson.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
@@ -112,16 +112,31 @@ document.body.append(view.canvas, voices.root, dot, offer, hint, lesson.root, wo
 pages.first = [{ label: 'Learn the powers', press: () => { learn = true; pages.onGo(); } }];
 
 /** The eyes at the last tick and the one before, to draw between. */
-const eyes = { from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, dip: 0, dipSpeed: 0, bob: 0, fly: { x: 0, y: 0, z: 0, left: 0 } };
+const eyes = {
+  // `y` is where your feet are and `tall` how far the eyes are above them. In somebody else's head `y` is all of it.
+  from: { x: 0, y: 0, z: 0, tall: 0, dip: 0, strode: 0 }, to: { x: 0, y: 0, z: 0, tall: 0, dip: 0, strode: 0 },
+  dip: 0, dipSpeed: 0, bob: 0, nod: 0, tall: 0, low: 0, seen: 0, fly: { x: 0, y: 0, z: 0, left: 0 },
+};
 /** How long the way behind other eyes takes, in seconds. */
 const FLY = 0.24;
 function placeEyes(): void {
   const [x, y, z] = eyesOf(world);
+  const p = world.player;
+  const tall = world.powers.ride ? 0 : y - p.y;
+  // On the way over an edge the knees come up under you.
+  const tuck = p.climb && tall > 1 ? Math.min(0.62, (p.climb.to.y - p.climb.from.y) * 0.4) : 0;
   eyes.from = eyes.to;
-  eyes.to = { x, y, z };
+  eyes.to = { x, y: y - tall, z, tall: tall - tuck, dip: eyes.dip, strode: p.strode };
 }
-placeEyes();
-eyes.from = eyes.to;
+/** Is there, without a way from where it was. */
+function settle(): void {
+  placeEyes();
+  eyes.dip = eyes.dipSpeed = eyes.to.dip = 0;
+  eyes.from = eyes.to;
+  eyes.tall = eyes.to.tall;
+  eyes.low = world.player.low;
+}
+settle();
 
 let showMinds = options.minds;
 /** Somebody with a gun has seen you for what you are. */
@@ -179,12 +194,13 @@ function tick(input: InputFrame): void {
   const { goal } = waiting()[waits];
   if (goal && !high() && world.tick === 70 && world.prize?.by === -1) say(goal, 5);
   if (!known && world.people.some((p) => p.kind.gun && !p.down && !p.ridden && p.mind.sees.has(PLAYER) && sideOf(p.mind, PLAYER) === 'foe')) known = true;
-  const was = { ...eyes.to };
+  const was = { x: eyes.to.x, y: eyes.to.y + eyes.to.tall, z: eyes.to.z };
   placeEyes();
   for (const e of world.happened) {
     if (e.what === 'enter' || e.what === 'leave') {
       eyes.fly = { ...was, left: FLY };
       eyes.from = eyes.to;
+      eyes.tall = eyes.to.tall;
       if (e.what === 'enter') first('enter', 'Again, at nobody, takes you home');
       else if (e.how === 1 && !world.player.gone) first('torn', 'A hit pulls you back into your own body');
     } else if (e.what === 'prize') say(world.happened.some((o) => o.what === 'cry') ? 'It cries out! Get it home, to the gold ring' : 'It sleeps on. Get it home, to the gold ring', 4);
@@ -242,6 +258,7 @@ function tick(input: InputFrame): void {
   for (const e of world.happened) if (e.what === 'land') eyes.dipSpeed -= Math.min(2.4, e.how * 0.16);
   eyes.dipSpeed += (-eyes.dip * 190 - eyes.dipSpeed * 20) * DT;
   eyes.dip += eyes.dipSpeed * DT;
+  eyes.to.dip = eyes.dip;
 }
 
 /** What a hand on a controller feels. */
@@ -339,8 +356,7 @@ lesson.onEnd = () => {
   restart();
   Object.assign(world.player, { x, y, z, yaw });
   Object.assign(controls, { yaw, pitch });
-  placeEyes();
-  eyes.from = eyes.to;
+  settle();
   const left = untaught();
   say(left ? (left.kit === 'borrow' ? 'Now pick a power' : 'That’s all of it. Pick the next one') : 'That was the last one', 4);
   under.textContent = 'Or take the lift down to the city';
@@ -370,9 +386,7 @@ function restart(): void {
   controls.yaw = world.player.yaw;
   controls.pitch = 0;
   out = 0;
-  placeEyes();
-  eyes.from = eyes.to;
-  eyes.dip = eyes.dipSpeed = 0;
+  settle();
 }
 
 /** How tight things are, for the music: 0 nobody knows, 1 somebody wonders, 2 a search, 3 a fight, 4 it goes badly. */
@@ -391,17 +405,26 @@ function look(part: number): Eyes {
   const { from, to } = eyes;
   const bob = [0, 0.4, 1][settings.bob];
   const pace = Math.min(1, Math.hypot(p.vx, p.vz) / 7) * (p.grounded ? 1 : 0);
-  eyes.bob += (pace - eyes.bob) * 0.15;
-  const stride = (p.strode / 1.9) * Math.PI;
+  const passed = Math.max(0, Math.min(0.1, seconds - eyes.seen));
+  eyes.seen = seconds;
+  // Everything here moves with the frame, not with the tick, or a fast screen shows steps.
+  const toward = (now: number, want: number, rate: number): number => now + (want - now) * (1 - Math.exp(-passed * rate));
+  const between = (a: number, b: number): number => a + (b - a) * part;
+  eyes.bob = toward(eyes.bob, pace, 9);
+  eyes.tall = toward(eyes.tall, between(from.tall, to.tall), 18);
+  eyes.low = toward(eyes.low, p.low, 14);
+  const stride = (between(from.strode, to.strode) / 1.9) * Math.PI;
+  const nod = p.climb ? Math.sin(Math.min(1, p.climb.t + (part * DT) / p.climb.time) * Math.PI) * 0.16 * bob : 0;
+  eyes.nod = toward(eyes.nod, nod, 20);
   // On the way behind other eyes: slowly off, and fast at the end.
   const k = Math.max(0, eyes.fly.left - part * DT) / FLY;
   const back = k * k * (3 - 2 * k);
-  const way = (a: number, b: number, far: number): number => (a + (b - a) * part) * (1 - back) + far * back;
+  const way = (a: number, b: number, far: number): number => between(a, b) * (1 - back) + far * back;
   return {
     x: way(from.x, to.x, eyes.fly.x),
-    y: way(from.y, to.y, eyes.fly.y) + eyes.dip + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
+    y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
-    yaw: controls.yaw, pitch: controls.pitch, roll: Math.cos(stride) * 0.004 * bob * eyes.bob,
+    yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob, stride, low: eyes.low,
   };
 }
 
@@ -444,9 +467,12 @@ let writing: HTMLTextAreaElement | null = null;
 
 function play(): void {
   if (pages.open === 'title') begin();
+  writing = null;
   pages.show(null);
   controls.active = true;
   controls.release();
+  view.canvas.style.cursor = 'none';
+  nudge = performance.now() + 2500;
 }
 
 /** The first time, the roof comes before everything else. */
@@ -512,7 +538,12 @@ function add(kind: string): void {
 }
 
 /** Browsers catch the mouse only after a click, and refuse for a second after Esc. */
-async function catchMouse(): Promise<boolean> {
+/** One try at a time. Two at once make the browser drop the mouse again. */
+let asking: Promise<boolean> | null = null;
+function catchMouse(): Promise<boolean> {
+  return (asking ??= tryMouse().finally(() => (asking = null)));
+}
+async function tryMouse(): Promise<boolean> {
   if (document.pointerLockElement) return true;
   for (const how of [{ unadjustedMovement: true }, undefined]) {
     try {
@@ -525,15 +556,36 @@ async function catchMouse(): Promise<boolean> {
   return false;
 }
 
+/** How often the browser kept the mouse since the game went on, and when to ask again. */
 let refused = 0;
+let again = 0;
+/** When to say that a click helps. */
+let nudge = Infinity;
+/**
+ * Esc gives no right to the mouse, and nothing does for a second after it. So the game goes on at once, the mouse
+ * turns the view uncaught, and it is caught as soon as the browser allows, mostly with the next key or click.
+ */
+function chase(now: number): void {
+  if (!controls.active || controls.device !== 'keys' || document.pointerLockElement || options.manual) return;
+  if (now > nudge) {
+    nudge = Infinity;
+    say('Click to catch the mouse', 2.5);
+  }
+  if (now < again || refused > 20) return;
+  if (!(navigator.userActivation?.isActive ?? refused < 3)) return;
+  again = now + 250;
+  void catchMouse().then((ok) => {
+    if (!ok) refused++;
+    // Caught too late, when a page is open again, it has to be let go.
+    else if (pages.open && document.pointerLockElement) document.exitPointerLock();
+  });
+}
+window.addEventListener('mousedown', () => (refused = again = 0));
 pages.onGo = () => {
   if (!options.mute) sound.wake();
   if (controls.device !== 'keys') return play();
-  void catchMouse().then((ok) => {
-    // Refused twice, it isn't coming, and playing without it beats not playing.
-    if (ok || ++refused > 1) play();
-    else pages.show(pages.open ?? 'pause', 'The browser kept the mouse. Click once more.');
-  });
+  refused = 0;
+  void Promise.race([catchMouse(), new Promise((go) => setTimeout(go, 400))]).then(play);
 };
 pages.onSet = () => {
   keepSettings(settings);
@@ -549,16 +601,23 @@ pages.extra = () => {
   return h('p.small', { style: 'display:flex;gap:18px' }, copy, wipe);
 };
 
+/** When the last page opened. */
+let opened = 0;
 function pause(page: 'pause' | 'lab' | 'clip' = 'pause'): void {
   if (pages.open) return;
+  opened = performance.now();
   controls.active = false;
   controls.release();
+  view.canvas.style.cursor = '';
   if (document.pointerLockElement) document.exitPointerLock();
   pages.show(page);
 }
 
+let caught = false;
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && controls.device === 'keys' && !writing) pause();
+  const had = caught;
+  caught = document.pointerLockElement !== null;
+  if (had && !caught && controls.device === 'keys' && !writing) pause();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !options.manual) pause();
@@ -578,8 +637,7 @@ function write(): void {
       notes = addNote(world, box.value.trim(), `look ${worn}`, __BUILD__);
       say('Kept. Copy your notes from the pause page');
     }
-    if (controls.device === 'keys') void catchMouse().then((ok) => (ok ? play() : pause()));
-    else play();
+    pages.onGo();
   };
   box.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -615,23 +673,52 @@ async function film(): Promise<void> {
   filming = false;
   const url = URL.createObjectURL(file);
   const name = `telepath-${new Date().toISOString().slice(5, 19).replace(/[T:]/g, '-')}.gif`;
-  const page = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), main: { label: 'Save', press: () => void keepIt() } as Row, rows: [{ label: 'Go on', press: () => pages.onGo() }] as Row[], note: `${(file.size / 1e6).toFixed(1)} MB. Drop it into the chat.` };
+  const box = h('textarea', { maxLength: 600, 'aria-label': 'Your note', placeholder: 'What is it about?' }) as HTMLTextAreaElement;
+  const goOn: Row = { label: 'Go on', press: () => pages.onGo() };
+  const page: Film = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), words: box, main: { label: 'Save', press: () => void keepIt() }, rows: [goOn], note: `${(file.size / 1e6).toFixed(1)} MB. Drop it into the chat.` };
   const show = (): void => {
     if (pages.open === 'clip' && pages.film === page) pages.draw();
   };
   const keepIt = async (): Promise<void> => {
-    page.note = await save(file, name).then(() => 'Saved. Drop it into the chat.', () => 'The browser kept it back. Drag the picture out instead.');
+    page.note = await save(await noted(file, box.value), name).then(() => 'Saved. Drop it into the chat.', () => 'The browser kept it back. Drag the picture out instead.');
     show();
   };
+  // While you type, no key does anything else.
+  box.addEventListener('focus', () => (writing = box));
+  box.addEventListener('blur', () => (writing = null));
+  box.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      box.blur();
+      page.main.press?.();
+    } else if (e.key === 'Escape') {
+      box.blur();
+      if (!box.value) pages.onGo();
+    }
+  });
   const place = await Promise.race([shelf, new Promise<null>((go) => setTimeout(go, 1500, null))]);
-  if (place) page.rows.unshift({ label: 'Leave it here for Claude', tip: 'It stays on this private page. Tell Claude to look.', press: () => {
-    page.note = 'One moment';
-    show();
-    place.upload(file).then(() => (page.note = 'It’s here. Tell Claude to look at your clip.'), () => (page.note = 'That didn’t work. Save it instead.')).finally(show);
-  } });
+  if (place) {
+    const leave = async (): Promise<void> => {
+      page.note = 'One moment';
+      box.disabled = true;
+      show();
+      try {
+        await place.upload(await noted(file, box.value));
+        Object.assign(page, { note: box.value.trim() ? 'It’s here, with your note. Tell Claude to look.' : 'It’s here. Tell Claude to look.', main: goOn, rows: [], words: box.value.trim() ? box : undefined });
+      } catch {
+        page.note = 'That didn’t work. Save it instead.';
+        box.disabled = false;
+      }
+      show();
+    };
+    Object.assign(page, { main: { label: 'Leave it here for Claude', press: () => void leave() }, note: '' });
+    page.rows.unshift({ label: 'Save it as a file', tip: `${(file.size / 1e6).toFixed(1)} MB, with your note in it.`, press: () => void keepIt() });
+  }
   if (pages.open !== 'clip') return;
   pages.film = page;
   pages.draw();
+  if (controls.device === 'keys') box.focus();
 }
 
 // --- The song that plays ---
@@ -699,6 +786,8 @@ window.addEventListener('keydown', (e) => {
   if (go) pages.move(...go);
   else if (e.code === 'Enter' || e.code === 'Space') pages.press();
   else if (e.code === 'Tab' && pages.open !== 'title') pages.onGo();
+  // The press that lets go of the mouse opens a page, and some browsers report it only after that.
+  else if (e.code === 'Escape' && pages.open !== 'title' && !e.repeat && performance.now() - opened > 200) pages.onGo();
   else return;
   e.preventDefault();
 });
@@ -725,6 +814,7 @@ function frame(now: number): void {
     else if (pages.open !== 'title' && (pressed.includes('menu') || pressed.includes('view') || pressed.includes('east'))) play();
     controls.release();
   }
+  chase(now);
   const running = controls.active && !trip.classList.contains('on');
   if (running) {
     late += dt * (speed || 1);

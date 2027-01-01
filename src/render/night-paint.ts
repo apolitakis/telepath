@@ -98,7 +98,11 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
     bounced *= beside(place, flat_);
     vec3 c = color * (1.0 - metal) * (bounced + sunColor * facing * shade + thoughts(place, n));
     vec3 way = reflect(-look, n);
-    float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
+    // A pipe a few pixels wide shows all its sides in each of them, so its shine is a blurred one. Otherwise it's a row of dots.
+    vec3 du = dFdx(flat_), dv = dFdy(flat_);
+    float bends = min(1.0, dot(du, du) + dot(dv, dv));
+    rough = mirror > 0.0 ? rough : pow(min(1.0, rough * rough * rough * rough + bends * 0.5), 0.25);
+    float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0) * (1.0 - min(1.0, bends * 2.0));
     vec3 f = mix(vec3(0.04), color, metal);
     f += (max(vec3(1.0 - rough), f) - f) * edgeOn;
     // The light in the air is kept at points more than a meter apart. Asked from a step away, a floor doesn't shine with the lamps under it.

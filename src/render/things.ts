@@ -13,7 +13,7 @@ interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix
 /** What has a light file beside it, for the ones far away. */
 const LIGHT = new Set(['bags', 'barrier', 'battery', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'cctv', 'chair', 'chiller', 'condiments', 'cone', 'cooler', 'crate', 'dish', 'downpipe', 'dumpster', 'fruit', 'gas', 'gate', 'gun', 'hood', 'hydrant', 'larder', 'lightbox', 'lockers', 'meter', 'newsrack', 'postbox', 'prep', 'railing', 'range', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'snacks', 'steamer', 'stool', 'streetlamp', 'tank', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'van', 'vending', 'wallmap', 'wreck']);
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
-const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'pistol', 'pistol-slide', 'pistol-mag'];
+const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'pistol', 'pistol-slide', 'pistol-mag'];
 /** Meters from which on nobody can tell: the light ones, and the lightest. */
 const FROM = [8, 30];
 const parts = new Map<string, Part[]>();
@@ -27,8 +27,9 @@ export async function loadThings(props: readonly Prop[]): Promise<void> {
   await Promise.all(files.map((file) => {
     if (!coming.has(file)) coming.set(file, (async () => {
       try {
-        const [scene] = await Promise.all([loader.loadAsync(`${from}${file}.glb`).then((f) => f.scene), MeshoptSimplifier.ready]);
-        parts.set(file, partsOf(scene));
+        const [whence, only, down] = BARE[file] ?? [file, null, 0];
+        const [scene] = await Promise.all([loader.loadAsync(`${from}${whence}.glb`).then((f) => f.scene), MeshoptSimplifier.ready]);
+        parts.set(file, partsOf(scene, only, down));
         // What came without a light file gets one made here, and everything gets a third.
         if (LIGHT.has(file)) return;
         const whole = file.replace(/-far$/, '');
@@ -41,6 +42,9 @@ export async function loadThings(props: readonly Prop[]): Promise<void> {
     return coming.get(file);
   }));
 }
+
+/** Plants without their pots, moved down until the pot's earth would be level with the ground: which file, which parts of it, and how far down. */
+const BARE: Record<string, readonly [file: string, parts: RegExp, down: number]> = { bush: ['plant-low', /leaves/, 0.27], stalk: ['plant-tall', /stem|leaves/, 0.45] };
 
 export const thing = (file: string): readonly Part[] => parts.get(file) ?? [];
 
@@ -56,12 +60,13 @@ function lighter(list: readonly Part[], share: number, off: number): Part[] {
   });
 }
 
-function partsOf(scene: Object3D): Part[] {
+function partsOf(scene: Object3D, only: RegExp | null, down: number): Part[] {
+  scene.position.y -= down;
   scene.updateMatrixWorld(true);
   const made = new Map<MeshStandardMaterial, ShaderMaterial>();
   const out: Part[] = [];
   scene.traverse((m) => {
-    if (!(m instanceof Mesh)) return;
+    if (!(m instanceof Mesh) || (only && !only.test(m.name) && !only.test(m.parent?.name ?? ''))) return;
     const from = m.material as MeshStandardMaterial;
     const { r, g, b } = from.emissive;
     if (!made.has(from)) made.set(from, from.name === 'pane' ? paneOf() : skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));

@@ -1,5 +1,6 @@
 import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import type { Settings } from '../app/settings.ts';
+import type { Climb } from '../sim/player.ts';
 import { bodyMaterial } from './body.ts';
 import { GUN } from './figures.ts';
 import { sculpt } from './clay.ts';
@@ -50,7 +51,6 @@ export const POSES = {
   wind: { at: [0.17, -0.14, -0.34], turn: [0.5, 0.4, -0.3], curl: [0.7, 0.25, 0.3, 0.85, 0.95], spread: 0.1, wrist: 0.35 },
   /** Hands beside the head, feeling for a sound. */
   listen: { at: [0.33, -0.13, -0.42], turn: [1.0, -0.05, -0.3], curl: [0.2, 0.06, 0.12, 0.22, 0.34], spread: 1.1, wrist: 0.35 },
-  climb: { at: [0.17, 0.0, -0.44], turn: [0.95, 0.1, -0.1], curl: [0.4, 0.55, 0.55, 0.55, 0.55], spread: 0.3, wrist: 0.7 },
   hurt: { at: [0.12, -0.07, -0.38], turn: [1.1, 0.5, -0.25], curl: [0.3, 0.3, 0.3, 0.35, 0.4], spread: 0.8, wrist: 0.5 },
   /** Fingers wide, reaching into somebody. */
   grab: { at: [0.1, -0.1, -0.56], turn: [0.75, 0.2, -0.15], curl: [0.1, 0.12, 0.05, 0.12, 0.2], spread: 1.2, wrist: 0.45 },
@@ -94,6 +94,31 @@ export const POSES = {
   /** On its stand, waiting to be taken. */
   offer: { at: [0.15, -0.02, -0.42], turn: [0.7, 0.45, -0.6], curl: [0.2, 0.15, 0.18, 0.24, 0.3], spread: 0.6, wrist: 0.2 },
 } as const satisfies Record<string, Pose>;
+
+const spot = new Vector3();
+const between = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+/**
+ * A hand on the edge you climb. The edge stays where it is, so the hand goes down past your eyes as you come up. The palm
+ * lies flat, and the forearm turns over it: from hanging below to pushing from above.
+ */
+export function onEdge(c: Climb, side: 1 | -1, camera: PerspectiveCamera, wider: number): Pose {
+  const { x, z, dx, dz } = c.edge;
+  const under = c.to.y - camera.position.y;
+  spot.set(x - dz * 0.19 * side + dx * 0.02, c.to.y + 0.045, z + dx * 0.19 * side + dz * 0.02).sub(camera.position).applyQuaternion(back.copy(camera.quaternion).invert());
+  const pitch = Math.asin(between(new Vector3(0, 0, -1).applyQuaternion(camera.quaternion).y, -1, 1));
+  // Straight arms keep pressing at the bottom of the view for a moment before they let go.
+  const least = -0.17 - 0.33 * between((c.t - 0.52) / 0.3, 0, 1);
+  const ahead = spot.set(between((spot.x * side) / wider, 0.1, 0.36), between(spot.y / wider, least, 0.2), between(spot.z, -0.58, -0.36));
+  // An elbow never comes up over its shoulder.
+  const arm = Math.max(between(0.5 + under * 2, -1.05, 1.05), Math.asin(between((ahead.y + 0.15) / 0.26, -1, 1)));
+  const faces = Math.atan2(-dx, -dz) - Math.atan2(camera.matrixWorld.elements[8], camera.matrixWorld.elements[10]);
+  const off = between(Math.atan2(Math.sin(faces), Math.cos(faces)), -0.5, 0.5);
+  const hooked = between(under * 2.5, 0, 1);
+  return {
+    at: [ahead.x, ahead.y, ahead.z], turn: [arm - pitch, 0.28 + off * side, -0.05],
+    curl: [0.12, 0.08 + hooked * 0.2, 0.06 + hooked * 0.2, 0.08 + hooked * 0.2, 0.12 + hooked * 0.2], spread: 0.85, wrist: -arm,
+  };
+}
 
 /** One hand: a skin on bones, and a spring on every number of its pose. */
 export class Hand {

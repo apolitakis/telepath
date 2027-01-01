@@ -43,10 +43,30 @@ async function withKeys(): Promise<void> {
   await page.keyboard.up('KeyW');
   await page.keyboard.press('KeyP');
   await until('P makes no clip', () => (document.querySelector('img.film') as HTMLImageElement | null)?.naturalWidth === 480);
+  // A note is only words: none of its letters is a key of the game.
+  await page.keyboard.type('wrong p, m and g');
+  if (!(await page.evaluate(() => document.querySelector('textarea')?.value === 'wrong p, m and g' && window.telepath!.pages.open === 'clip'))) problems.push('typing under a clip does something else');
   // Browsers refuse the mouse for a second after letting go of it.
   await until('the clip does not let go', () => window.telepath!.controls.active || void window.telepath!.pages.onGo());
   await page.evaluate(() => document.exitPointerLock());
   await until('letting go of the mouse does not pause', () => document.querySelector('.rows') !== null);
+  // Esc closes the menu too, also in a browser that keeps the mouse for a while after it.
+  await page.evaluate(() => {
+    const real = HTMLElement.prototype.requestPointerLock;
+    let kept = 2;
+    HTMLElement.prototype.requestPointerLock = function (how) {
+      return kept-- > 0 ? Promise.reject(new DOMException('Too soon', 'SecurityError')) : real.call(this, how);
+    };
+  });
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await until('Esc does not close the menu', () => window.telepath!.controls.active && document.querySelector('.rows') === null);
+  const turned = await page.evaluate(() => window.telepath!.controls.yaw);
+  await page.mouse.move(150, 100);
+  await page.mouse.move(210, 100);
+  await until('after Esc the mouse does not turn the view', new Function(`return window.telepath.controls.yaw !== ${turned}`) as () => boolean);
+  await page.keyboard.press('KeyW');
+  await until('after Esc the mouse is not caught again', () => document.pointerLockElement !== null);
   const s = await page.evaluate(() => window.telepath!.stats());
   if (s.calls > MAX_DRAWS) problems.push(`${s.calls} draw calls, over ${MAX_DRAWS}`);
   if (s.triangles > MAX_TRIANGLES) problems.push(`${s.triangles} triangles, over ${MAX_TRIANGLES}`);
@@ -60,7 +80,7 @@ async function withAController(): Promise<void> {
     page.waitForFunction(done, null, { timeout: PATIENCE }).then(() => {}, () => void problems.push(`controller: ${what}`));
   const tap = (button: number): Promise<void> => page.evaluate((b) => window.pretend!.tap(b), button);
   await pretendPad(page);
-  await page.goto(`${url}?set=detail:0,smoke:0`);
+  await page.goto(`${url}?set=detail:0,smoke:0,towers:0`);
   await until('the title does not show', () => document.querySelector('.title') !== null);
   await tap(0);
   await tap(0);

@@ -33,6 +33,7 @@ export function washing(s: Shape, { from, to, sag = 0, seed, full = 0.85, room =
     const sway = (y: number): number => Math.max(0, y) * 0.11;
     const peg = (x: number): void => {
       const p = at(x, 0, 0), paint: Paint = { mat: 'wood', color: PEGS[r.int(PEGS.length)] };
+      if (fine < 1) { s.tube([[p[0], p[1] - 0.045, p[2]], [p[0], p[1] + 0.032, p[2]]], 0.008, paint, 3); return; }
       s.put(p, [0, (Math.atan2(-az, ax) * 180) / Math.PI, r.range(-7, 7)], 1, () => {
         s.box(-0.006, -0.045, 0.004, 0.006, 0.032, 0.012, paint, 0.002);
         s.box(-0.006, -0.045, -0.012, 0.006, 0.032, -0.004, paint, 0.002);
@@ -49,9 +50,9 @@ export function washing(s: Shape, { from, to, sag = 0, seed, full = 0.85, room =
     if (kind < 0.46) {
       // Over the line, with the short end behind. Towels have bands near the hem, and both have a hem.
       const sheet = kind >= 0.34, front = Math.min(room, sheet ? r.range(0.85, 1.1) : r.range(0.5, 0.85)), back = front * r.range(0.3, 0.85);
-      const band = !sheet && r.next() < 0.6 ? TONES[r.int(TONES.length)] : tone;
-      const marks = [0, 0.022, 0.024, 0.075, 0.077, 0.1, 0.102, 0.125, 0.127];
-      const rows = [...marks.map((m) => -back + m), ...[0.8, 0.55, 0.3, 0.12, 0.03].map((m) => -(back - 0.13) * m), 0, ...[0.03, 0.12, 0.26, 0.4, 0.55, 0.7, 0.85].map((m) => (front - 0.13) * m), ...marks.map((_, i) => front - marks[marks.length - 1 - i])];
+      const band = !sheet && fine === 1 && r.next() < 0.6 ? TONES[r.int(TONES.length)] : tone;
+      const marks = fine < 1 ? [0, 0.022, 0.024, 0.127] : [0, 0.022, 0.024, 0.075, 0.077, 0.1, 0.102, 0.125, 0.127];
+      const rows = [...marks.map((m) => -back + m), ...(fine < 1 ? [0.5, 0.08] : [0.8, 0.55, 0.3, 0.12, 0.03]).map((m) => -(back - 0.13) * m), 0, ...(fine < 1 ? [0.08, 0.35, 0.68] : [0.03, 0.12, 0.26, 0.4, 0.55, 0.7, 0.85]).map((m) => (front - 0.13) * m), ...marks.map((_, i) => front - marks[marks.length - 1 - i])];
       const n = rows.length - 1;
       const end = (k: number): number => (rows[k] < 0 ? back : front) - Math.abs(rows[k]);
       const color = (u: number, v: number): number => {

@@ -244,9 +244,13 @@ def shine(s, back):
     s.seen = s.shoot((0.0, 1.42, 1.75), lamps, back, samples=SAMPLES)
     # the game adds the street's light on top, so what it starts from is darker than the print
     s.color = s.color * 0.35
+    # prices can be read by whoever stands in front
+    told = s.color * ((s.of('card') + s.of('strip')) * 0.85)[:, None]
+    s.glow = told if s.glow is None else np.maximum(s.glow, told)
 
 
 SAMPLES = 32
+GLOW, GLOW_IN = 1.5, 0.85
 PANES = [[(-X, FLOORS[r] + 0.002, 0.7165), (X, FLOORS[r] + 0.002, 0.7165), (X, top, 0.7165), (-X, top, 0.7165)] for r, top in ((0, FLOORS[1] - 0.045), (1, FLOORS[2] - 0.045), (2, Y1))]
 
 

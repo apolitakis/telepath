@@ -175,8 +175,9 @@ def main():
     for called, v, nc, f, uv, pics, much in parts:
         # What the eye forgives gets smaller.
         half = pics | {'orm': pics['orm'].resize([q // 2 for q in pics['orm'].size])}
-        if called == 'inside':
+        if called == 'inside' or pics['normal'].size[0] > 2048:
             half['normal'] = pics['normal'].resize([q // 2 for q in pics['normal'].size])
+        if called == 'inside':
             half['color'] = pics['color'].resize([q // 4 for q in pics['color'].size])
         p, n, u, g = glb.corners(v, nc, f, uv)
         near.append((called, [(p, n, u, g)], half, much))

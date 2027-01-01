@@ -210,6 +210,7 @@ def shine(s, back):
 
 
 SAMPLES = 32
+GLOW, GLOW_IN = 1.5, 0.85
 FAR = 0.1
 HIDE = ('toy',)
 PANES = [[(x + WIN[0], y + WIN[1], GLASS), (x + WIN[2], y + WIN[1], GLASS), (x + WIN[2], y + WIN[3], GLASS), (x + WIN[0], y + WIN[3], GLASS)] for x, y in CELLS]

@@ -6,7 +6,7 @@ import { LIGHT_PARS, shared } from './light.ts';
 /** Clear plastic or glass in front of something: what's behind stays as it is, and the street, fingers and dried rain lie on top. */
 export function paneOf(): ShaderMaterial {
   return new ShaderMaterial({
-    ...COVERS, uniforms: shared,
+    ...COVERS, uniforms: shared, side: 2,
     vertexShader: /* glsl */ `
       varying vec3 vPlace, vNormal;
       varying vec2 vUv;
@@ -31,6 +31,8 @@ export function paneOf(): ShaderMaterial {
         float far = length(look);
         look /= far;
         vec3 n = normalize(vNormal);
+        // Seen from both sides, like the walls of a bus stop.
+        if (dot(n, look) < 0.0) n = -n;
         vec2 p = vec2(dot(vPlace.xz, vec2(-n.z, n.x)), vPlace.y);
         // A big sheet of plastic is never flat, and bends what it mirrors.
         vec2 lean = vec2(cloudy(p * 2.3) - 0.5, cloudy(p * 2.3 + 7.0) - 0.5) * 0.035;

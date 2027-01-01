@@ -128,6 +128,20 @@ Unproven until Alex plays: all of it, above all whether Wire is dull or only bad
 
 Unproven until Alex listens: all of it. Claude can measure loudness and pitch, and can't hear
 
+The city went dark on 1 January, and Alex asked for synths. All three are gone from the code.
+
+## Sound round 2: what does the night sound like?
+
+Carpenter for the nerves, Mass Effect for the scale. Each track does one thing that the others don't.
+
+| Track | What it is | Verdict |
+|---|---|---|
+| Nobody Home Upstairs | A walking bass and one finger on the keys, with a whistle over the roofs | Plays first. The plainest Carpenter |
+| The Long Way Up | Sequencers of uneven length climbing over wide chords | The most Mass Effect |
+| Curfew | The strange one: five notes that never line up with the bar, and a half tone that won't settle | The most nervous, for sneaking |
+| Sodium Rain | Slow brass calls with room between them | The calmest. The tutorial can start with it |
+| Last Train Down | Fast, low and close to a club | The fight that wants to go on |
+
 ## Round 1: which city is worth being in?
 
 Three looks for the plaza corner, in light that bounces their own paint. Compare them with `npm run shot -- corner --with look=festival`, or `?look=`.

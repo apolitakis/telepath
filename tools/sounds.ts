@@ -3,7 +3,7 @@
  * spectrogram beside it when ffmpeg is installed. Fails on anything silent, clipped or broken, and on a level that is
  * hardly fuller than the one below it.
  *
- * `npm run sounds -- jab long-noon` renders only names that contain one of the words. `--full` renders whole songs.
+ * `npm run sounds -- jab curfew` renders only names that contain one of the words. `--full` renders whole songs.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -77,7 +77,7 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
       const sd = 15 / track.song.bpm;
       seconds = job.bars * 16 * sd;
       play = (m) => {
-        const stems = createStems(m.ctx, m.music, m.reverb);
+        const stems = createStems(m.ctx, m.music, m.hall, sd);
         for (let i = 0; i < job.bars * 16; i++) track.step(stems, 0.02 + i * sd, (job.from + Math.floor(i / 16)) % track.bars, i % 16, sd, job.level);
       };
     }

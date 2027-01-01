@@ -1,4 +1,4 @@
-import { crash, createStems, riser, type Stems } from './instruments.ts';
+import { createStems, impact, riser, type Stems } from './instruments.ts';
 import type { Mixer } from './mixer.ts';
 import type { Track } from './song.ts';
 
@@ -35,7 +35,7 @@ export class Player {
     this.track = track;
     this.out = ctx.createGain();
     this.out.connect(this.mixer.music);
-    this.stems = createStems(ctx, this.out, this.mixer.reverb);
+    this.stems = createStems(ctx, this.out, this.mixer.hall, 15 / track.song.bpm);
     this.next = Math.max(ctx.currentTime + 0.1, from);
     this.over = null;
     this.at = 0;
@@ -63,11 +63,12 @@ export class Player {
     const { out, stems } = this;
     if (!out || !stems) return;
     const { currentTime } = this.mixer.ctx;
-    for (const { gain } of [out, stems.reverb as GainNode]) {
+    for (const { gain } of [out, stems.reverb]) {
       gain.setValueAtTime(gain.value, currentTime);
       gain.linearRampToValueAtTime(0, currentTime + seconds);
     }
     setTimeout(() => {
+      stems.end();
       out.disconnect();
       stems.reverb.disconnect();
     }, (seconds + 0.5) * 1000);
@@ -115,7 +116,7 @@ export class Player {
     }
   }
 
-  /** A riser into the next bar line and a crash on it, where the music steps up. */
+  /** A riser into the next bar line and an impact on it, where the music steps up. */
   swell(level: number): void {
     const { track, stems } = this;
     this.wanted = level;
@@ -125,8 +126,8 @@ export class Player {
     const hit = this.next + steps * sd;
     this.lands = this.at + steps;
     const long = Math.min(hit - this.mixer.ctx.currentTime - 0.03, 1.8);
-    // With the bar line this close there is only time for the crash.
+    // With the bar line this close there is only time for the impact.
     if (long > 0.35) riser(stems, hit - long, long);
-    crash(stems, hit, 1);
+    impact(stems, hit, 1);
   }
 }

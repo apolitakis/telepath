@@ -4,7 +4,7 @@
  */
 export interface Note {
   id: string;
-  /** What it is about, in words: "Long Noon, bar 21, Hunted". */
+  /** What it is about, in words: "Curfew, bar 21, Hunted". */
   about: string;
   song: string | null;
   bar: number | null;

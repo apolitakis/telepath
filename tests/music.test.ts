@@ -50,10 +50,10 @@ describe.each(Object.values(SONGS))('$name', (song) => {
 const anything: unknown = new Proxy(() => anything, { get: (_, name) => (name === Symbol.toPrimitive ? () => 0 : anything), set: () => true });
 const pretend = (): { ctx: Record<string, unknown>; mixer: Mixer } => {
   const ctx = new Proxy({ currentTime: 0, sampleRate: 8 } as Record<string, unknown>, { get: (at, name) => (name in at ? at[name as string] : anything) });
-  return { ctx, mixer: { ctx, music: anything, reverb: anything, minds: anything } as unknown as Mixer };
+  return { ctx, mixer: { ctx, music: anything, reverb: anything, hall: anything, minds: anything } as unknown as Mixer };
 };
 
-const track = (step: (...at: Parameters<Track['step']>) => unknown): Track => ({ song: { ...SONGS['long-noon'], bpm: 150 }, bars: 8, step: (...at) => void step(...at) });
+const track = (step: (...at: Parameters<Track['step']>) => unknown): Track => ({ song: { ...SONGS.curfew, bpm: 150 }, bars: 8, step: (...at) => void step(...at) });
 
 /** Plays for some seconds at 60 frames each, and hands back every step's time, place and level. A bar lasts 1.6 s. */
 const listen = (seconds: number, each: (player: Player, frame: number) => void) => {

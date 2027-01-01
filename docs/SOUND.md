@@ -8,8 +8,11 @@ Everything is synthesized in `src/audio`, which came from Virulent. Nobody has j
     sound.wake();                                   // from a click or key
     sound.update({ dt, tension, ears, minds, listening, inside, wings });  // every frame, also while paused
     sound.happen(world.happened);
+    sound.skip(1);                                  // the next track, -1 for the one before. Also sound.choose(id)
+    sound.track                                     // { id, title, mood } of what plays now
 
 - **Tension** 0 nobody suspects anything, 1 somebody does, 2 they are looking for you, 3 a fight, 4 you are losing. The music follows on the next bar line, at once going up and one level at a time coming down
+- **Tracks** play twice through and hand over on a bar line, but never in the middle of a fight. So compare `sound.track.id` to know when to show a title
 - **A new sound:** write it in `sfx.ts` and add its name to `SOUNDS`. A happening whose `what` is that name plays it, from its place. Names without a sound stay silent. See below for one that should come from the middle
 - **Whose sound it is:** things in `OWN` come from the middle when `who` is 0, and things in `HANDS` always do
 - **A feeling on the move:** `take`, `throw` and `soak` also read `feeling` from the happening, and sound like it
@@ -17,21 +20,21 @@ Everything is synthesized in `src/audio`, which came from Virulent. Nobody has j
 - **Drones:** `wings` lists `{ id, x, y, z, dive }` for each one in the air, `dive` 0 to 1. Leave them out while paused
 - **A Listener's hand:** `hush` with `who` 0 quiets everything for about 4 seconds by itself
 - **An aim** lasts `AIM` seconds in `sfx.ts`, and the shot belongs at its end
-- **Everything with a pitch** keeps to D, A and the notes the three songs share, so a mind or a cast never clashes with the music
+- **Everything with a pitch** keeps to D, A, C and F, which every track's key has. Tracks may sit in D, G or A minor, so a mind or a cast never clashes with the music
 
 ## Where things are
 
 | File in `src/audio` | Holds |
 |---|---|
-| `songs/*.ts` | Three rivals. Each lists its instruments, what they play, and how loud at each level |
+| `songs/*.ts` | The five tracks, in the order of `songs/index.ts`. Each lists its instruments, what they play, and how loud at each level |
 | `song.ts` | What a song is made of, and how it becomes notes |
-| `instruments.ts`, `synth.ts` | Instruments, strings and mouths |
+| `instruments.ts`, `synth.ts` | The synthesizers and drum machines, with an echo in time with the track |
 | `player.ts`, `heat.ts` | Bar lines, and which level tension calls for |
 | `feelings.ts`, `minds.ts` | The five feelings, and who is heard from where |
 | `wings.ts` | The paper flutter of a drone, for as long as it flies |
 | `sfx.ts` | Everything else. Spike has three casts and three hits, and `TASTE` says which the game plays |
 
-`npm run sounds` renders it all to `out/sounds` with pictures and loudness. `-- jab long-noon` renders only names with those words.
+`npm run sounds` renders it all to `out/sounds` with pictures and loudness. `-- jab curfew` renders only names with those words.
 
 ## Alex's notes
 

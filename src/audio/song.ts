@@ -64,6 +64,11 @@ export interface Song {
 
 export interface Note { step: number; long: number; midi: readonly number[]; v: number; accent?: boolean; slideTo?: number }
 
+/** A beat that strikes once in so many steps. */
+export const once = (steps: number, at = 0): string => `${'.'.repeat(at)}x`.padEnd(steps, '.');
+/** A beat that is silent until its end. */
+export const fill = (steps: number, end: string): string => end.padStart(steps, '.');
+
 const HARD: Record<string, number> = { X: 1.2, x: 1, '-': 0.5 };
 const OPEN = [0, 0.15, 0.4, 0.7, 1];
 

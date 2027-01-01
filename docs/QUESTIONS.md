@@ -7,7 +7,7 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Do people die?** Default: they collapse, and the sandbox doesn't say
 - **Where and when is this?** Default: an unnamed, dense city at night
 - **What's it called?** Default: Telepath, as a placeholder
-- **Which of the three songs fits?** Default: Long Noon plays in the game. Compare them on [the listening page](https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9)
+- **Which of the five tracks belong in the game, and which should go?** Default: all five play in turn, with Nobody Home Upstairs first. Compare them at every level of tension on [the listening page](https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9)
 - **Which Spike sounds best in the hand, and are the minds loud enough?** Default: a spat word, then a gasp, with minds at Normal. The same page switches between versions
 - **Which look is the city?** Default: Night, since Alex asked for it. The older ones are still in the page of tools
 - **Which kit would you play for an hour?** Default: Ride, with Throw in the other hand

@@ -10,6 +10,8 @@ export interface Mixer {
   /** Other people's feelings. They come forward while you Listen. */
   minds: GainNode;
   reverb: GainNode;
+  /** A much larger room, for the music alone. */
+  hall: GainNode;
   /** How the world and the music reach you. */
   surround(how: keyof typeof SURROUND): void;
   /** A hole in the music for a blow to land in. `deep` 0 to 1. */
@@ -21,7 +23,7 @@ export interface Mixer {
   setMusic(volume: number): void;
 }
 
-const MUSIC = 0.5;
+const MUSIC = 0.4;
 /** Highest pitch let through, in hertz, and how loud. Listening shuts the world out, another skull only dulls it. */
 const SURROUND = { open: [20_000, 1], listening: [750, 0.55], inside: [2400, 0.9] } as const;
 
@@ -36,11 +38,11 @@ export function createMixer(ctx: Ctx): Mixer {
   const loud = gain(ctx, 1);
   const palm = filter(ctx, 'lowpass', 20_000, 0.5);
   const under = gain(ctx, 1);
-  chain(master, palm, under, limiter, loud, ctx.destination);
+  chain(master, palm, under, limiter, gain(ctx, 1 / 2), ceiling(ctx, 2), loud, ctx.destination);
 
   const reverb = gain(ctx, 0.32);
   const convolver = ctx.createConvolver();
-  convolver.buffer = roomEcho(ctx, 1.6);
+  convolver.buffer = roomEcho(ctx, 1.6, 3.2);
   chain(reverb, convolver, filter(ctx, 'lowpass', 5200), master);
 
   const sfx = gain(ctx, 1);
@@ -51,11 +53,15 @@ export function createMixer(ctx: Ctx): Mixer {
   const dipped = gain(ctx, 1);
   const volume = gain(ctx, MUSIC);
   chain(music, volume, dipped, hushed, outside, master);
+  const hall = gain(ctx, 0.5);
+  const far = ctx.createConvolver();
+  far.buffer = roomEcho(ctx, 4.2, 4.5);
+  chain(hall, filter(ctx, 'highpass', 180, 0.5), far, filter(ctx, 'lowpass', 3600, 0.5), music);
   const minds = gain(ctx, 1);
   minds.connect(master);
 
   return {
-    ctx, master, sfx, music, minds, reverb,
+    ctx, master, sfx, music, minds, reverb, hall,
     surround(how) {
       const t = ctx.currentTime;
       const [hertz, loud] = SURROUND[how];
@@ -83,7 +89,19 @@ export function createMixer(ctx: Ctx): Mixer {
   };
 }
 
-function roomEcho(ctx: Ctx, seconds: number): AudioBuffer {
+/** Rounds off what still gets past the limiter, so a shot on top of a loud fight never crackles. `reach` is the loudest it takes in. */
+function ceiling(ctx: Ctx, reach: number): WaveShaperNode {
+  const node = ctx.createWaveShaper();
+  const flat = 0.75;
+  node.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+    const x = (i / 2048 - 1) * reach;
+    const over = Math.abs(x) - flat;
+    return over <= 0 ? x : Math.sign(x) * (flat + (0.98 - flat) * Math.tanh(over / (0.98 - flat)));
+  });
+  return node;
+}
+
+function roomEcho(ctx: Ctx, seconds: number, steep: number): AudioBuffer {
   const length = Math.floor(ctx.sampleRate * seconds);
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
   let s = 11;
@@ -91,7 +109,7 @@ function roomEcho(ctx: Ctx, seconds: number): AudioBuffer {
     const data = buffer.getChannelData(channel);
     for (let i = 0; i < length; i++) {
       s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-      data[i] = (s / 2147483648 - 1) * (1 - i / length) ** 3.2;
+      data[i] = (s / 2147483648 - 1) * (1 - i / length) ** steep;
     }
   }
   return buffer;

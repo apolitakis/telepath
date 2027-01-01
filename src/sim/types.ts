@@ -17,6 +17,8 @@ export interface Box {
   hidden?: boolean;
   /** Furniture. The night city draws its own in this place. */
   own?: boolean;
+  /** Its shape from above, where its sides aren't square to the map: corners x, z, x, z and so on, round an outline without dents. The corners above hold all of it. */
+  plan?: readonly number[];
 }
 
 /** A door swings around one of its posts. It blocks bodies, eyes and wires while it is shut. */

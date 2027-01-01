@@ -19,7 +19,7 @@ export function dice(seed: number): () => number {
 
 export type P2 = readonly [x: number, z: number];
 type Rect = readonly [x0: number, z0: number, x1: number, z1: number];
-type Solid = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
+type Solid = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, plan?: readonly P2[]];
 
 export const TOWER_PLANS = ['curtain', 'stepped', 'drum', 'twins', 'homes', 'spire', 'stack', 'frame'] as const;
 
@@ -130,11 +130,10 @@ export function built(t: Tower): Built {
     out.things.push(...furnish([free[0] + x, free[1] + z, free[2] + x, free[3] + z], y, t.seed * 7 + out.decks.length, what, taken, pole));
   };
   const square = (x: number, z: number, a: number, b: number, y0: number, y1: number): void => solid(x - a, y0, z - b, x + a, y1, z + b);
-  /** A box with its corners cut off. */
-  const cut = (a: number, b: number, c: number, y0: number, y1: number): void => {
-    square(0, 0, a, b - c, y0, y1);
-    square(0, 0, a - c, b, y0, y1);
-    if (c > 0.8) square(0, 0, a - c / 2, b - c / 2, y0, y1);
+  /** Walls that stand at an angle: the same outline that is drawn. */
+  const shaped = (o: readonly P2[], y0: number, y1: number): void => {
+    const [xs, zs] = [o.map((p) => p[0]), o.map((p) => p[1])];
+    out.solids.push([Math.min(...xs), y0, Math.min(...zs), Math.max(...xs), y1, Math.max(...zs), o]);
   };
   const plan = t.plan ?? TOWER_PLANS[Math.floor(dice(t.seed * 101 + 7)() * TOWER_PLANS.length)];
   if (plan === 'homes') {
@@ -151,17 +150,16 @@ export function built(t: Tower): Built {
     const cuts = [[0, 0.42, 1], [0.42, 0.72, 0.82], [0.72, 0.9, 0.62], [0.9, 1, 0.4]] as const;
     for (const [i, [a, b, k]] of cuts.entries()) {
       const c = Math.min(w, d) * 0.12;
-      cut(w * k, d * k, c, at(a), at(b));
+      shaped(chamfer(w * k, d * k, c), at(a), at(b));
       const over = (cuts[i + 1]?.[2] ?? 0) * 1;
       const free: Rect = [-w * k + c * 0.4, -d * k + c * 0.4, w * k - c * 0.4, d * k - c * 0.4];
       deck(0, 0, chamfer(w * k, d * k, c), free, at(b), i === 3 ? (roof === 'pad' ? 'works' : roof) : i === 0 ? 'bare' : 'bare', i === 3 ? mast : 0, over ? [[-w * over, -d * over, w * over, d * over]] : []);
     }
   } else if (plan === 'drum') {
-    const ring = (k: number, y0: number, y1: number): void => { for (const a of [12, 27, 45, 63, 78]) { const r = (a * Math.PI) / 180; square(0, 0, Math.sin(r) * w * k, Math.cos(r) * d * k, y0, y1); } };
-    ring(0.985, ground, top);
-    ring(0.79, top, top + 9);
     const s = 0.8 * 0.7;
     const round = (k: number): P2[] => Array.from({ length: 24 }, (_, i): P2 => [Math.sin(((i + 0.5) / 24) * Math.PI * 2) * w * k, Math.cos(((i + 0.5) / 24) * Math.PI * 2) * d * k]);
+    shaped(round(1), ground, top);
+    shaped(round(0.8), top, top + 9);
     out.decks.push({ at: [0, 0], outline: round(1), free: [0, 0, 0, 0], y: top, rim: true });
     deck(0, 0, round(0.8), [-w * s, -d * s, w * s, d * s], top + 9, roof, mast);
   } else if (plan === 'twins') {
@@ -174,14 +172,15 @@ export function built(t: Tower): Built {
     for (const k of [0.3, 0.62]) square(0, 0, w * 0.17, d * 0.86, at(k), at(k) + 9);
   } else if (plan === 'spire') {
     const c = Math.min(w, d) * 0.28;
-    const cuts = [[0, 1], [0.35, 0.93], [0.7, 0.74], [0.92, 0.45], [0.9201, 0.37], [1, 0.03]];
-    const n = Math.max(6, Math.round(t.h / 6));
-    for (let i = 0; i < n; i++) {
-      const v = (i + 0.5) / n;
-      const j = cuts.findIndex((q, m) => m < cuts.length - 1 && v >= q[0] && v < cuts[m + 1][0]);
-      const [a, b] = [cuts[j], cuts[j + 1]];
-      const k = a[1] + ((b[1] - a[1]) * (v - a[0])) / (b[0] - a[0]);
-      cut(w * k, d * k, c * k, at(i / n), at((i + 1) / n));
+    const cuts = [[0, 1], [0.35, 0.93], [0.7, 0.74], [0.92, 0.45], [0.92, 0.369], [1, 0.06]];
+    for (let j = 1; j < cuts.length; j++) {
+      const [[v0, k0], [v1, k1]] = [cuts[j - 1], cuts[j]];
+      // A step for every 30 cm that it leans in, so that the glass is never further off than that.
+      const n = v1 > v0 ? Math.max(1, Math.ceil((Math.max(w, d) * (k0 - k1)) / 0.3)) : 0;
+      for (let i = 0; i < n; i++) {
+        const k = k0 + ((k1 - k0) * i) / n;
+        shaped(chamfer(w * k, d * k, c * k), at(v0 + ((v1 - v0) * i) / n), at(v0 + ((v1 - v0) * (i + 1)) / n));
+      }
     }
   } else if (plan === 'stack') {
     out.blocks = stackOf(t);
@@ -194,20 +193,27 @@ export function built(t: Tower): Built {
     });
   } else {
     const c = plan === 'frame' ? 0 : Math.min(w, d) * 0.18;
-    cut(w, d, c, ground, top);
+    if (c) shaped(chamfer(w, d, c), ground, top);
+    else square(0, 0, w, d, ground, top);
     deck(0, 0, c ? chamfer(w, d, c) : rect(w, d), [-w + c * 0.5, -d + c * 0.5, w - c * 0.5, d - c * 0.5], top, roof, mast);
   }
   return out;
 }
 
-/** The low wall along the straight edges of a roof, as boxes around the tower's middle. */
+/** The low wall along the edges of a roof, as boxes around the tower's middle. */
 function rims(deck: Deck): Solid[] {
   const o = deck.outline;
   return o.flatMap(([ax, az], i): Solid[] => {
     const [bx, bz] = o[(i + 1) % o.length];
-    if (Math.abs(ax - bx) > 1e-6 && Math.abs(az - bz) > 1e-6) return [];
     const [x, z] = deck.at;
     const t = 0.2;
+    if (Math.abs(ax - bx) > 1e-6 && Math.abs(az - bz) > 1e-6) {
+      const l = Math.hypot(bx - ax, bz - az);
+      const [nx, nz] = [((bz - az) / l) * t, (-(bx - ax) / l) * t];
+      const plan: P2[] = [[x + ax + nx, z + az + nz], [x + bx + nx, z + bz + nz], [x + bx - nx, z + bz - nz], [x + ax - nx, z + az - nz]];
+      const [xs, zs] = [plan.map((p) => p[0]), plan.map((p) => p[1])];
+      return [[Math.min(...xs), deck.y, Math.min(...zs), Math.max(...xs), deck.y + RIM, Math.max(...zs), plan]];
+    }
     return Math.abs(ax - bx) + Math.abs(az - bz) < 0.5 ? [] : [[x + Math.min(ax, bx) - t, deck.y, z + Math.min(az, bz) - t, x + Math.max(ax, bx) + t, deck.y + RIM, z + Math.max(az, bz) + t]];
   });
 }
@@ -225,7 +231,7 @@ function solidThings({ kind, x0, z0, x1, z1, y, h, turn }: Thing): Solid[] {
 
 /** All of it in the world, for the rules: nothing of it is drawn by the block. */
 export function towerBoxes(t: Tower, b: Built = built(t)): Box[] {
-  return [...b.solids, ...b.decks.filter((k) => k.rim).flatMap(rims), ...b.things.flatMap(solidThings)].map(([x0, y0, z0, x1, y1, z1]) => box(x0 + t.x, y0, z0 + t.z, x1 + t.x, y1, z1 + t.z, 'plaster2', { hidden: true }));
+  return [...b.solids, ...b.decks.filter((k) => k.rim).flatMap(rims), ...b.things.flatMap(solidThings)].map(([x0, y0, z0, x1, y1, z1, plan]) => box(x0 + t.x, y0, z0 + t.z, x1 + t.x, y1, z1 + t.z, 'plaster2', plan ? { hidden: true, plan: plan.flatMap(([x, z]) => [x + t.x, z + t.z]) } : { hidden: true }));
 }
 /** A roof's things in the world, where no tower is under them. */
 export const thingBoxes = (things: readonly Thing[]): Box[] => things.flatMap(solidThings).map(([x0, y0, z0, x1, y1, z1]) => box(x0, y0, z0, x1, y1, z1, 'metal', { hidden: true }));

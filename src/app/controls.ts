@@ -3,16 +3,16 @@ import { ACTIONS, type Action, type Device, type PadButton } from '../ui/prompts
 import { Gamepads } from './gamepad.ts';
 import type { Settings } from './settings.ts';
 
-const MOVES: Record<string, readonly [right: number, ahead: number]> = {
+export const MOVES: Record<string, readonly [right: number, ahead: number]> = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 type Play = keyof typeof BUTTON;
 /** Things around the game, which the rules never hear about. */
-const TOOLS = ['reset', 'freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip'] as const;
+const TOOLS = ['freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip'] as const;
 export type Tool = (typeof TOOLS)[number];
 
-const KEYS = new Map<string, (Action | Play)[]>();
-const PADS = new Map<PadButton, (Action | Play)[]>();
+export const KEYS = new Map<string, (Action | Play)[]>();
+export const PADS = new Map<PadButton, (Action | Play)[]>();
 for (const [action, [key, pad]] of Object.entries(ACTIONS) as [Action, readonly [string, PadButton | null]][]) {
   KEYS.set(key, [...(KEYS.get(key) ?? []), action]);
   if (pad) PADS.set(pad, [...(PADS.get(pad) ?? []), action]);

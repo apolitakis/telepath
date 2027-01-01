@@ -1,41 +1,58 @@
 /** What the player can set. Strong effects come in levels, and the first number is what most people want. */
 export interface Setting {
   label: string;
+  /** The tab of the settings page it is on. Without one it is only in the debug menu. */
+  group?: Group;
   /** Names of its levels, or a range. */
   levels: readonly string[] | { min: number; max: number; step: number; unit?: string };
   start: number;
+  /** One sentence for the description line: what it changes, in plain words. */
   tip?: string;
 }
 
-/** In the order of the City setting. */
+/** The tabs of the settings page, in their order. */
+export const GROUPS = ['Gameplay', 'Controls', 'Video', 'Audio', 'Accessibility'] as const;
+export type Group = (typeof GROUPS)[number];
+
+/** In the order of the City Theme setting. */
 export const CITIES = ['night', 'festival', 'coral', 'hothouse'] as const;
 
+const OFF_ON = ['Off', 'On'] as const;
+const LOW_HIGH = ['Low', 'Medium', 'High'] as const;
+const OFF_HIGH = ['Off', 'Low', 'High'] as const;
+
+/** The wording follows `docs/WRITING.md`: the name other games use, levels as Off, Low, Medium, High. */
 export const SETTINGS = {
-  city: { label: 'City', levels: ['Night', 'Festival', 'Coral', 'Hothouse'], start: 0, tip: 'The city now, and three sunny ones from before. Changing it takes a moment.' },
-  fov: { label: 'Field of view', levels: { min: 70, max: 110, step: 5, unit: '°' }, start: 90 },
-  mouse: { label: 'Mouse speed', levels: { min: 1, max: 20, step: 1 }, start: 8 },
-  stick: { label: 'Stick speed', levels: { min: 1, max: 20, step: 1 }, start: 9 },
-  invert: { label: 'Look up and down', levels: ['Normal', 'Inverted'], start: 0 },
-  help: { label: 'Aim help', levels: ['Off', 'Some', 'More'], start: 1, tip: 'How far off a mind you can aim and still catch it.' },
-  volume: { label: 'Sound', levels: { min: 0, max: 10, step: 1 }, start: 8 },
-  music: { label: 'Music', levels: { min: 0, max: 10, step: 1 }, start: 7 },
-  hints: { label: 'Hand hints', levels: ['Off', 'On'], start: 1, tip: 'Says what each hand would do if you pressed now.' },
-  bob: { label: 'Head bob', levels: ['Off', 'A little', 'Full'], start: 1, tip: 'The view moves with your steps.' },
-  shake: { label: 'Shake', levels: ['Hands only', 'Hands and view', 'Violent'], start: 0, tip: 'What a hit rattles.' },
-  flash: { label: 'Flashes', levels: ['Soft', 'Normal', 'Blinding'], start: 1 },
-  bend: { label: 'Bent vision', levels: ['Off', 'A little', 'Full'], start: 1, tip: 'What strong feelings do to the edges of your view.' },
-  glow: { label: 'Glow', levels: ['Low', 'Normal', 'Dreamy'], start: 1 },
-  smoke: { label: 'Smoke', levels: ['Flat', 'Thick', 'Finest'], start: 1, tip: 'How finely steam and mist are drawn.' },
-  water: { label: 'Water', levels: ['Simple', 'Soft', 'Finest'], start: 1, tip: 'How finely puddles blur the city in them.' },
-  sparks: { label: 'Particles', levels: ['Few', 'Normal', 'A storm'], start: 1, tip: 'How many sparks a power throws.' },
-  flight: { label: 'When you fly', levels: ['Behind you', 'Farther back', 'Your own eyes'], start: 0, tip: 'Where you look from in the air.' },
-  rush: { label: 'Speed', levels: ['Calm', 'Normal', 'Full'], start: 1, tip: 'How much fast flying widens the view and draws the wind.' },
-  fps: { label: 'Frame rate', levels: ['Hidden', 'Small', 'Everything'], start: 1, tip: 'Pictures a second, top right.' },
-  things: { label: 'Small things', levels: ['Near', 'Normal', 'Far'], start: 1, tip: 'How far off you still see bottles, pipes and cables.' },
-  towers: { label: 'Towers', levels: ['Plain', 'Detailed', 'Every bolt'], start: 1, tip: 'How far off balconies, frames and pipes are real.' },
-  guns: { label: 'Guns', levels: ['Off', 'On'], start: 1, tip: 'An experiment. A small gun, and a hand that never learned it.' },
-  detail: { label: 'Sharpness', levels: ['Fast', 'Sharp', 'Finest'], start: 2, tip: 'Lower it if the picture stutters.' },
-  edges: { label: 'Edges', levels: ['As they come', 'Smooth', 'Finest'], start: 1, tip: 'Finest draws the picture larger than your screen.' },
+  city: { label: 'City Theme', levels: ['Night', 'Festival', 'Coral', 'Hothouse'], start: 0, tip: 'Changes the look of the whole city. Takes a moment to load.' },
+
+  hints: { label: 'Action Prompts', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows what each hand will do to your current target.' },
+  flight: { label: 'Flight Camera', group: 'Gameplay', levels: ['Third Person', 'Third Person (Far)', 'First Person'], start: 0, tip: 'Camera position while flying.' },
+  guns: { label: 'Firearms', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Experimental. Lets you carry and fire a pistol.' },
+
+  mouse: { label: 'Mouse Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 8 },
+  stick: { label: 'Controller Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 9 },
+  invert: { label: 'Invert Y-Axis', group: 'Controls', levels: OFF_ON, start: 0 },
+  help: { label: 'Aim Assist', group: 'Controls', levels: OFF_HIGH, start: 1, tip: 'Snaps your aim to targets near the crosshair.' },
+
+  fov: { label: 'Field of View', group: 'Video', levels: { min: 70, max: 110, step: 5, unit: '°' }, start: 90 },
+  detail: { label: 'Resolution Scale', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Lower this first if the frame rate drops.' },
+  edges: { label: 'Anti-Aliasing', group: 'Video', levels: ['Off', 'On', 'Supersampled'], start: 1, tip: 'Smooths jagged edges. Supersampled renders above screen resolution.' },
+  glow: { label: 'Bloom', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Glow around neon and bright lights.' },
+  smoke: { label: 'Volumetric Fog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of steam, smoke and mist.' },
+  water: { label: 'Reflection Quality', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of reflections in puddles and water.' },
+  sparks: { label: 'Particle Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of particles from powers.' },
+  things: { label: 'Prop Draw Distance', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which small props appear.' },
+  towers: { label: 'Building Detail', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which balconies, frames and pipes are modeled.' },
+  fps: { label: 'FPS Counter', group: 'Video', levels: ['Off', 'On', 'Detailed'], start: 1, tip: 'Shows the frame rate in the top right corner.' },
+
+  volume: { label: 'Master Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 8 },
+  music: { label: 'Music Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 7 },
+
+  shake: { label: 'Camera Shake', group: 'Accessibility', levels: OFF_HIGH, start: 0, tip: 'Shakes the camera on impacts. Your hands always react.' },
+  bob: { label: 'Head Bob', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Camera movement while walking and running.' },
+  flash: { label: 'Flash Intensity', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Brightness of muzzle flashes and power bursts.' },
+  bend: { label: 'Screen Distortion', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Warping at the screen edges from strong emotions.' },
+  rush: { label: 'Speed Effects', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Field-of-view change and wind streaks during fast flight.' },
 } as const satisfies Record<string, Setting>;
 
 export type SettingName = keyof typeof SETTINGS;

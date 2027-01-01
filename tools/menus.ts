@@ -1,0 +1,52 @@
+/**
+ * Pictures of every menu and of a lesson, to read the words and judge the layout.
+ *
+ *   node tools/menus.ts            into out/menus
+ *   node tools/menus.ts xbox       with a controller's buttons
+ */
+import { mkdirSync, rmSync } from 'node:fs';
+import { launch, openGame, serve, watchForProblems } from './browser.ts';
+
+const device = process.argv[2] ?? 'keys';
+const out = process.env.OUT ?? 'out/menus';
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+const [server, browser] = await Promise.all([serve(), launch()]);
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(process.env.SCALE ?? 1) });
+page.setDefaultTimeout(150_000);
+const problems = watchForProblems(page);
+await openGame(page, server.url, 'set=detail:0,towers:0,smoke:0');
+await page.evaluate((d) => {
+  const { pages } = window.telepath!;
+  pages.device = d as typeof pages.device;
+  window.telepath!.draw();
+}, device);
+
+let n = 0;
+async function shoot(name: string): Promise<void> {
+  await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${name}.png` });
+}
+const show = (name: string): Promise<void> => page.evaluate((p) => window.telepath!.pages.show(p as never), name);
+
+for (const name of ['title', 'pause', 'settings', 'controls', 'lab']) {
+  await show(name);
+  await shoot(name);
+  if (name !== 'settings') continue;
+  // Each tab after the first.
+  for (let i = 1; i < 5; i++) {
+    await page.evaluate(() => window.telepath!.pages.turn(1));
+    await shoot(await page.evaluate(() => window.telepath!.pages.tab.toLowerCase()));
+  }
+  await page.evaluate(() => window.telepath!.pages.turn(1));
+}
+// A lesson in play, and what a stand offers.
+await page.evaluate(() => window.telepath!.pages.onGo());
+await page.evaluate(() => {
+  window.telepath!.step(30);
+  window.telepath!.draw();
+});
+await shoot('lesson');
+
+await Promise.all([browser.close(), server.close()]);
+for (const p of new Set(problems)) console.error(p);
+console.log(out);

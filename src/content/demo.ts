@@ -14,7 +14,7 @@ export type Aim = number | readonly [x: number, y: number, z: number];
 export interface Move {
   /** Gets things ready, unseen. */
   first?: (w: World) => void;
-  /** What happens, with the button as {left}. It stays until the next one. */
+  /** What to press and what it does, with the button as {left}. It stays until the next one. Wording: `docs/WRITING.md`. */
   say?: string;
   why?: string;
   /** Where to look, before and while pressing. */
@@ -92,14 +92,14 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'listen', name: 'Listen', people: [passerby(-2.4, 7, 200, { what: 'grief', much: 0.7 }), guard(0.4, 9, 150), passerby(3, 8, 170, { what: 'calm', much: 0.6 })],
       moves: [
-        { say: 'Hold {listen} to hear what they think', why: 'Every mind shows its feeling, even through walls', at: 1, press: 'listen', hold: 170, drag: 3, wait: 30 },
+        { say: 'Hold {listen} to Listen', why: 'Shows thoughts and emotions, even through walls', at: 1, press: 'listen', hold: 170, drag: 3, wait: 30 },
       ],
     },
     {
       id: 'spike', name: 'Spike', people: [guard(0, 7)],
       moves: [
-        { say: 'Press {spike} at a head', why: 'It hurts, and stops what they’re doing', at: 1, press: 'spike', wait: 26 },
-        { say: 'Three in a row go deep', why: 'The third one breaks their thought', at: 1, press: 'spike', wait: 26 },
+        { say: 'Press {spike} to Spike a target', why: 'Deals damage and interrupts their action', at: 1, press: 'spike', wait: 26 },
+        { say: 'Land three Spikes in a row', why: 'The third hit stuns the target', at: 1, press: 'spike', wait: 26 },
         { at: 1, press: 'spike', after: 1, wait: 150 },
       ],
     },
@@ -160,140 +160,140 @@ export const DEMO: readonly Scene[] = [
   ]),
   ...scenes('borrow', [
     {
-      id: 'feeling', name: 'A feeling', people: [passerby(-2.4, 7, 180, { what: 'grief', much: 0.7 }), guard(1.6, 9, 180)],
+      id: 'feeling', name: 'Emotion', people: [passerby(-2.4, 7, 180, { what: 'grief', much: 0.7 }), guard(1.6, 9, 180)],
       set: { thing: 'feeling' },
       moves: [
-        { say: 'One of them grieves. Take it with {left}', why: 'Now you carry it, and it weighs on you', at: 1, press: 'left', after: 1, wait: 110 },
-        { say: 'Give it to the guard with {right}', why: 'A grieving guard lowers his gun', at: 2, press: 'right', after: 2, wait: 190 },
+        { say: 'Press {left} to take the bystander’s grief', why: 'You carry it now, and it affects you', at: 1, press: 'left', after: 1, wait: 110 },
+        { say: 'Press {right} to give it to the guard', why: 'A grieving guard lowers their weapon', at: 2, press: 'right', after: 2, wait: 190 },
       ],
     },
     {
-      id: 'memory', name: 'A memory', people: [guard(-3, 7, 0)],
+      id: 'memory', name: 'Memory', people: [guard(-3, 7, 0)],
       set: { thing: 'memory' },
       moves: [
-        { first: hunts(1, 5, 14), say: 'He hunts you, and thinks you’re over there', at: 1, after: 1, wait: 60 },
-        { say: 'Take his memory of you with {left}', why: 'He forgets that you were ever here', at: 1, press: 'left', after: 1, wait: 110 },
-        { say: 'Lay it down somewhere else with {right}', why: 'He remembers you there, and goes to look', at: on(-5.4, 14), press: 'right', after: 1, wait: 230 },
+        { first: hunts(1, 5, 14), say: 'The guard is searching for you in the wrong place', at: 1, after: 1, wait: 60 },
+        { say: 'Press {left} to take their memory of you', why: 'The guard forgets you were here', at: 1, press: 'left', after: 1, wait: 110 },
+        { say: 'Press {right} to place it somewhere else', why: 'The guard remembers you there and investigates', at: on(-5.4, 14), press: 'right', after: 1, wait: 230 },
       ],
     },
     {
       id: 'legs', name: 'Legs', people: [passerby(-2, 6.4, 180), guard(3.4, 9, 200)],
       set: { thing: 'legs' },
       moves: [
-        { say: 'Take their legs with {left}', at: 1, press: 'left', after: 1, wait: 40 },
-        { say: 'They walk when you walk', why: 'Stand still, and they’re free again', at: 1, walk: [0.8, 0], after: 1, wait: 85 },
+        { say: 'Press {left} to take a target’s legs', at: 1, press: 'left', after: 1, wait: 40 },
+        { say: 'The target moves when you move', why: 'Stand still to release them', at: 1, walk: [0.8, 0], after: 1, wait: 85 },
         { at: 1, walk: [-0.8, 0], after: 1, wait: 85 },
-        { say: 'Give them to the guard with {right}', why: 'Now these two walk to each other', at: 2, press: 'right', after: middle(1, 2), wait: 190 },
+        { say: 'Press {right} to give the legs to the guard', why: 'The two targets walk to each other', at: 2, press: 'right', after: middle(1, 2), wait: 190 },
       ],
     },
     {
-      id: 'self', name: 'A self', people: [guard(-2, 8, 180), passerby(2.6, 9.4, 180)],
+      id: 'self', name: 'Self', people: [guard(-2, 8, 180), passerby(2.6, 9.4, 180)],
       set: { thing: 'self' },
       moves: [
-        { say: 'Look out of his eyes with {left}', why: 'Your own body stays behind, and stands open', at: 1, press: 'left', after: [DECK.x + 1, DECK.y + 1.4, DECK.z - 4], wait: 60 },
-        { say: 'Walk in his boots', at: [DECK.x + 2, DECK.y + 1.4, DECK.z - 3], walk: [0, 0.7], wait: 70 },
-        { say: 'Give him another body with {right}', why: 'The two change places, and you go home', at: 2, press: 'right', after: middle(1, 2), wait: 190 },
+        { say: 'Press {left} to see through the guard’s eyes', why: 'Your own body stays behind, unprotected', at: 1, press: 'left', after: [DECK.x + 1, DECK.y + 1.4, DECK.z - 4], wait: 60 },
+        { say: 'Move to control the guard', at: [DECK.x + 2, DECK.y + 1.4, DECK.z - 3], walk: [0, 0.7], wait: 70 },
+        { say: 'Press {right} on another target to swap their bodies', why: 'The two trade places, and you return to your body', at: 2, press: 'right', after: middle(1, 2), wait: 190 },
       ],
     },
   ]),
   ...scenes('suggest', [
     {
-      id: 'go', name: 'Go there', people: [guard(-2, 8, 180)],
+      id: 'go', name: 'Go There', people: [guard(-2, 8, 180)],
       set: { rough: false },
       moves: [
-        { say: 'Pick him with {left}', at: 1, press: 'left', after: 1, wait: 40 },
-        { say: 'Point at a place and press {right}', why: 'He thinks it was his own idea', at: on(2, 9), press: 'right', after: 1, wait: 600, until: (w) => w.happened.some((e) => e.what === 'wonder') },
-        { say: 'Then he looks where the idea came from', why: 'That is what it costs', at: 1, after: 1, wait: 170 },
+        { say: 'Press {left} to select a target', at: 1, press: 'left', after: 1, wait: 40 },
+        { say: 'Aim at a place and press {right}', why: 'The guard goes there and believes it was their own idea', at: on(2, 9), press: 'right', after: 1, wait: 600, until: (w) => w.happened.some((e) => e.what === 'wonder') },
+        { say: 'Afterward, the guard looks for the source', why: 'This is the cost of Suggest', at: 1, after: 1, wait: 170 },
       ],
     },
     {
-      id: 'talk', name: 'Talk to them', people: [guard(-3.6, 8, 180), guard(3, 10, 200)],
+      id: 'talk', name: 'Talk', people: [guard(-3.6, 8, 180), guard(3, 10, 200)],
       set: { rough: false, whom: 1 },
       moves: [
-        { say: 'Point at somebody else and press {right}', why: 'Two who talk don’t watch the door', at: 2, press: 'right', after: 1, wait: 260 },
+        { say: 'Aim at another person and press {right}', why: 'Guards who are talking stop watching the door', at: 2, press: 'right', after: 1, wait: 260 },
       ],
     },
     {
-      id: 'follow', name: 'Come with me', people: [passerby(-3, 10, 150)],
+      id: 'follow', name: 'Follow', people: [passerby(-3, 10, 150)],
       set: { rough: false, whom: 1 },
       moves: [
-        { say: 'Point at your own feet and press {right}', why: 'They come along, wherever you go', at: feet, press: 'right', after: 1, wait: 150 },
+        { say: 'Aim at your feet and press {right}', why: 'The target follows you', at: feet, press: 'right', after: 1, wait: 150 },
         { at: 1, walk: [-0.6, -0.5], after: 1, wait: 100 },
       ],
     },
     {
-      id: 'rest', name: 'Sit down, eyes shut', people: [guard(0.6, 7.4, 180)],
+      id: 'rest', name: 'Rest', people: [guard(0.6, 7.4, 180)],
       set: { rough: false, whom: 1 },
       moves: [
-        { say: 'Press {right} at the one you picked', why: 'For a while he sees nothing at all', at: 1, press: 'right', after: 1, wait: 230 },
+        { say: 'Press {right} on the selected target', why: 'The target sits down and sees nothing for a while', at: 1, press: 'right', after: 1, wait: 230 },
       ],
     },
     {
-      id: 'hit', name: 'Attack them', people: [guard(-3.4, 8, 180), guard(3.2, 10, 190)],
+      id: 'hit', name: 'Attack', people: [guard(-3.4, 8, 180), guard(3.2, 10, 190)],
       set: { rough: false, whom: 1 },
       moves: [
-        { say: 'Turn {next} to be rough', why: 'The same gesture, and the other verb', at: 2, press: 'next', wait: 60 },
-        { say: 'Point at his friend and press {right}', at: 2, press: 'right', after: middle(1, 2), wait: 300 },
+        { say: 'Use {next} to switch to Hostile commands', why: 'The same input now gives a different command', at: 2, press: 'next', wait: 60 },
+        { say: 'Aim at the other guard and press {right}', at: 2, press: 'right', after: middle(1, 2), wait: 300 },
       ],
     },
     {
-      id: 'leave', name: 'Go away', people: [guard(-0.6, 6, 180)],
+      id: 'leave', name: 'Go Away', people: [guard(-0.6, 6, 180)],
       set: { rough: true, whom: 1 },
       moves: [
-        { say: 'Roughly, at your own feet with {right}', why: 'He wants to be anywhere but near you', at: feet, press: 'right', after: 1, wait: 230 },
+        { say: 'With Hostile commands, aim at your feet and press {right}', why: 'The target moves away from you', at: feet, press: 'right', after: 1, wait: 230 },
       ],
     },
     {
-      id: 'door', name: 'Open, or lock', where: 'plaza', start: { x: -2.6, y: 0, z: -9.6, yaw: 0.2 }, people: [{ kind: 'guard', at: [0.8, 0, -13.2], yaw: 180, side: 'none' }],
+      id: 'door', name: 'Open or Lock', where: 'plaza', start: { x: -2.6, y: 0, z: -9.6, yaw: 0.2 }, people: [{ kind: 'guard', at: [0.8, 0, -13.2], yaw: 180, side: 'none' }],
       set: { rough: false, whom: 1 },
       moves: [
-        { say: 'Point at a door and press {right}', why: 'Anybody can open one. A guard has keys too', at: [-4, 1.2, -16], press: 'right', after: 1, wait: 190 },
+        { say: 'Aim at a door and press {right}', why: 'Anyone can open a door. Guards can also unlock them', at: [-4, 1.2, -16], press: 'right', after: 1, wait: 190 },
         { at: 1, press: 'next', wait: 20 },
-        { say: 'Roughly, and it’s locked', why: 'Nobody gets through, unless they have a key', at: [-4.95, 1.4, -16], press: 'right', after: 1, wait: 190 },
+        { say: 'With Hostile commands, the target locks it', why: 'Only characters with a key can get through', at: [-4.95, 1.4, -16], press: 'right', after: 1, wait: 190 },
       ],
     },
     {
-      id: 'plans', name: 'Several in a row', people: [passerby(-3, 7.4, 180), guard(4, 12, 180)],
+      id: 'plans', name: 'Command Queue', people: [passerby(-3, 7.4, 180), guard(4, 12, 180)],
       set: { rough: false, whom: 1 },
       moves: [
-        { say: 'Press {right} at one place', at: on(1.5, 6), press: 'right', after: on(-1, 12), wait: 4 },
-        { say: 'Then at the next, with {right}', why: 'Ideas wait their turn, so you can tell a whole story', at: on(-1, 12), press: 'right', after: 2, wait: 4 },
+        { say: 'Press {right} on one place', at: on(1.5, 6), press: 'right', after: on(-1, 12), wait: 4 },
+        { say: 'Then press {right} on the next', why: 'Commands queue and run in order', at: on(-1, 12), press: 'right', after: 2, wait: 4 },
         { at: 2, press: 'right', after: 1, wait: 800, until: (w) => { const { wants } = w.people[0].mind; return wants.do === 'wish' && wants.act === 'talk' && wants.there > 110; } },
       ],
     },
   ]),
   ...scenes('mirage', [
     {
-      id: 'you', name: 'Another you', people: [guard(-2, 7, 0)],
+      id: 'you', name: 'Decoy', people: [guard(-2, 7, 0)],
       set: { shape: 'you' },
       moves: [
-        { first: hunts(1), say: 'Hold {left}, look at the ground, let go', why: 'He sees you there, and forgets you here', at: on(2.4, 11), press: 'left', hold: 30, after: 1, wait: 110 },
-        { say: 'Send it on with {right}', why: 'If he touches it, it breaks, and that hurts you', at: on(-5, 16), press: 'right', after: 1, wait: 220 },
+        { first: hunts(1), say: 'Hold {left}, aim at the ground, then release', why: 'The guard sees you there and loses track of you', at: on(2.4, 11), press: 'left', hold: 30, after: 1, wait: 110 },
+        { say: 'Press {right} to move the Decoy', why: 'If the guard touches it, it breaks and you take damage', at: on(-5, 16), press: 'right', after: 1, wait: 220 },
       ],
     },
     {
-      id: 'wall', name: 'A wall', people: [guard(0, 11)],
+      id: 'wall', name: 'Wall', people: [guard(0, 11)],
       set: { shape: 'wall' },
       moves: [
-        { say: 'Set a wall down with {left}', why: 'Only minds see it. They stop at it', at: on(0, 5), press: 'left', hold: 24, after: 1, wait: 70 },
-        { first: hunts(1, 0, 3), say: 'Now he hunts you, and there is a wall', why: 'Hold {listen} to see him through it', at: 1, wait: 50 },
+        { say: 'Hold {left} to place a Wall', why: 'Only minds perceive it. It blocks their sight and path', at: on(0, 5), press: 'left', hold: 24, after: 1, wait: 70 },
+        { first: hunts(1, 0, 3), say: 'The guard searches for you, and the Wall blocks them', why: 'Hold {listen} to see the guard through it', at: 1, wait: 50 },
         { at: 1, press: 'listen', hold: 160, wait: 5 },
       ],
     },
     {
-      id: 'beast', name: 'A beast', people: [guard(-1.5, 9, 180), guard(1.8, 10, 180)],
+      id: 'beast', name: 'Beast', people: [guard(-1.5, 9, 180), guard(1.8, 10, 180)],
       set: { shape: 'beast' },
       moves: [
-        { say: 'Set a beast before them with {left}', why: 'Whoever sees it runs', at: on(0.2, 6), press: 'left', hold: 24, after: middle(1, 2), wait: 230 },
+        { say: 'Hold {left} to place a Beast in front of them', why: 'Anyone who sees it flees', at: on(0.2, 6), press: 'left', hold: 24, after: middle(1, 2), wait: 230 },
       ],
     },
     {
-      id: 'veil', name: 'A veil', people: [guard(-1, 10, 0)],
+      id: 'veil', name: 'Veil', people: [guard(-1, 10, 0)],
       set: { shape: 'veil' },
       moves: [
-        { say: 'Set a veil around yourself with {left}', why: 'From outside, nobody is in here', at: on(0, 2.2), press: 'left', hold: 24, after: 1, wait: 20 },
+        { say: 'Hold {left} to place a Veil around yourself', why: 'You are invisible from outside', at: on(0, 2.2), press: 'left', hold: 24, after: 1, wait: 20 },
         { at: 1, walk: [0, 0.35], after: 1, wait: 50 },
-        { first: hunts(1, 0.6, 5), say: 'He comes close, and sees nobody', at: 1, after: 1, wait: 240 },
+        { first: hunts(1, 0.6, 5), say: 'The guard comes close and cannot see you', at: 1, after: 1, wait: 240 },
       ],
     },
   ]),
@@ -301,32 +301,32 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'gather', name: 'Gather', people: [passerby(-3.4, 7.6), passerby(-0.4, 8.6, 190, { what: 'grief', much: 0.45 }), passerby(2.6, 7.4, 170, { what: 'calm', much: 0.4 })],
       moves: [
-        { say: 'Gather them one by one with {left}', why: 'They sing along. Each one slows you a little', at: 1, press: 'left', wait: 4 },
+        { say: 'Press {left} on each target to Gather them', why: 'They join your choir. Each member slows you slightly', at: 1, press: 'left', wait: 4 },
         { at: 2, press: 'left', wait: 4 },
         { at: 3, press: 'left', after: on(0, 8), wait: 70 },
-        { say: 'Tap {right} at a place, and all of them go', at: on(-5, 13), press: 'right', after: on(-3, 12), wait: 230 },
-        { say: 'Tap {right} at your feet, and they come back', at: feet, press: 'right', after: on(-2, 9), wait: 170 },
+        { say: 'Tap {right} on a place to send the choir there', at: on(-5, 13), press: 'right', after: on(-3, 12), wait: 230 },
+        { say: 'Tap {right} at your feet to call them back', at: feet, press: 'right', after: on(-2, 9), wait: 170 },
       ],
     },
     {
       id: 'shout', name: 'Shout', people: [passerby(-3.6, 5), passerby(3.8, 5.4), passerby(5.4, 7.6), officer(0, 8)],
       moves: [
-        { say: 'A helmet keeps you out', at: 4, press: 'left', after: 4, wait: 50 },
-        { say: 'So gather a few with {left}', at: 1, press: 'left', wait: 4 },
+        { say: 'A helmet blocks your powers', at: 4, press: 'left', after: 4, wait: 50 },
+        { say: 'Gather several targets with {left}', at: 1, press: 'left', wait: 4 },
         { at: 2, press: 'left', wait: 4 },
         { at: 3, press: 'left', after: 4, wait: 50 },
         { at: 4, walk: [0, 1], wait: 120, until: (w) => length(w.people[3].x - w.player.x, w.people[3].z - w.player.z) < 3 },
         { at: 4, wait: 70 },
-        { say: 'Now hold {right}, then let go', why: 'Four voices at once knock a helmet off', at: 4, press: 'right', hold: 100, after: 4, wait: 170 },
+        { say: 'Hold {right}, then release to Shout', why: 'Four voices together knock a helmet off', at: 4, press: 'right', hold: 100, after: 4, wait: 170 },
       ],
     },
   ]),
   ...scenes('mix', [
     {
-      id: 'throw', name: 'Take and throw', people: [guard(-2.4, 7), guard(1.4, 7.6, 60), guard(-1.4, 11, 180)],
+      id: 'throw', name: 'Take and Throw', people: [guard(-2.4, 7), guard(1.4, 7.6, 60), guard(-1.4, 11, 180)],
       moves: [
-        { first: (w) => void (w.people[0].mind.feels = { what: 'anger', much: 1, about: -1 }), say: 'Pull his anger out with {left}', why: 'The opposite is left behind', at: 1, press: 'left', after: 1, wait: 100 },
-        { say: 'Throw it at somebody else with {right}', why: 'He feels it about whoever he looks at', first: (w) => void w.people[1].mind.sees.set(3, 1), at: 2, press: 'right', after: middle(2, 3), wait: 240 },
+        { first: (w) => void (w.people[0].mind.feels = { what: 'anger', much: 1, about: -1 }), say: 'Press {left} to take the guard’s anger', why: 'The opposite emotion is left behind', at: 1, press: 'left', after: 1, wait: 100 },
+        { say: 'Press {right} to throw it at another target', why: 'They feel it toward whoever they are looking at', first: (w) => void w.people[1].mind.sees.set(3, 1), at: 2, press: 'right', after: middle(2, 3), wait: 240 },
       ],
     },
   ], 'throw'),
@@ -334,16 +334,16 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'tie', name: 'Tie', people: [guard(-3.4, 8, 180), guard(3.4, 9, 180)],
       moves: [
-        { say: 'Tie two together with {left}', at: 1, press: 'left', wait: 20 },
-        { why: 'They go to each other', say: 'Then the other, {left}', at: 2, press: 'left', after: middle(1, 2), wait: 170 },
-        { say: 'Hurt one with {spike}, and both feel it', at: 1, press: 'spike', after: middle(1, 2), wait: 80 },
+        { say: 'Press {left} on the first target', at: 1, press: 'left', wait: 20 },
+        { say: 'Press {left} on the second target to link them', why: 'Linked targets walk to each other', at: 2, press: 'left', after: middle(1, 2), wait: 170 },
+        { say: 'Spike one with {spike}, and both take the hit', at: 1, press: 'spike', after: middle(1, 2), wait: 80 },
       ],
     },
     {
       id: 'knot', name: 'Knot', people: [guard(0, 6.6, 180)],
       moves: [
-        { say: 'Knot him to you with {right}', why: 'Your wounds are his, and some of his are yours', at: 1, press: 'right', after: 1, wait: 40 },
-        { say: 'He walks when you walk', at: 1, walk: [0.9, 0], after: 1, wait: 90 },
+        { say: 'Press {right} to link a target to yourself', why: 'You share damage with each other', at: 1, press: 'right', after: 1, wait: 40 },
+        { say: 'The target moves when you move', at: 1, walk: [0.9, 0], after: 1, wait: 90 },
         { at: 1, walk: [-0.9, 0], after: 1, wait: 110 },
       ],
     },
@@ -352,14 +352,14 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'place', name: 'Elsewhere', people: [guard(-2, 7, 0)],
       moves: [
-        { first: hunts(1, -5, 14), say: 'He hunts you, and thinks you’re over there', at: 1, after: 1, wait: 40 },
-        { say: 'Hold {left} and drag yourself away', why: 'Now he believes you’re where you let go', at: 1, press: 'left', hold: 60, drag: on(5.4, 13), after: 1, wait: 210 },
+        { first: hunts(1, -5, 14), say: 'The guard is searching for you in the wrong place', at: 1, after: 1, wait: 40 },
+        { say: 'Hold {left} and drag to a new position', why: 'The guard now believes you are where you released', at: 1, press: 'left', hold: 60, drag: on(5.4, 13), after: 1, wait: 210 },
       ],
     },
     {
       id: 'trade', name: 'Trade', people: [guard(-1.6, 7.4, 0), passerby(1.6, 8.4, 180)],
       moves: [
-        { first: hunts(1), say: 'Two minds change bodies with {right}', why: 'The gun stays where it was. The training doesn’t', at: 1, press: 'right', after: middle(1, 2), wait: 200 },
+        { first: hunts(1), say: 'Press {right} to swap two minds', why: 'Weapons stay with the body. Skill moves with the mind', at: 1, press: 'right', after: middle(1, 2), wait: 200 },
       ],
     },
   ], 'edit'),
@@ -367,28 +367,28 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'forget', name: 'Forget', people: [guard(-3, 7, 0)],
       moves: [
-        { first: hunts(1, 4, 15), say: 'He hunts you', at: 1, after: 1, wait: 50 },
-        { say: 'Wipe yourself out of his mind with {left}', why: 'He loses half a minute. You can’t read anybody for a while', at: 1, press: 'left', after: 1, wait: 210 },
+        { first: hunts(1, 4, 15), say: 'The guard is searching for you', at: 1, after: 1, wait: 50 },
+        { say: 'Press {left} to erase yourself from their memory', why: 'The guard loses 30 seconds. You cannot Listen for a short time', at: 1, press: 'left', after: 1, wait: 210 },
       ],
     },
     {
       id: 'echo', name: 'Echo', people: [guard(-1, 10)],
       moves: [
-        { say: 'Whatever you just did…', at: 1, walk: [0.9, 0], wait: 80 },
+        { say: 'Perform any actions…', at: 1, walk: [0.9, 0], wait: 80 },
         { at: 1, walk: [0.2, -0.9], wait: 60 },
-        { say: '…{right} does it once more', why: 'They take it for you. Your hands are gone until it ends', at: 1, press: 'right', wait: 2 },
+        { say: '…then press {right} to replay them', why: 'Enemies mistake the Echo for you. Your powers are disabled until it ends', at: 1, press: 'right', wait: 2 },
         { first: hunts(1), at: on(0, 3), wait: 260 },
       ],
     },
   ], 'memory'),
   ...scenes('mix', [
     {
-      id: 'ride', name: 'Enter and twitch', people: [guard(-1.4, 6, 0), guard(0.6, 12, 0)],
+      id: 'ride', name: 'Enter and Twitch', people: [guard(-1.4, 6, 0), guard(0.6, 12, 0)],
       moves: [
-        { say: 'Go into his head with {left}', at: 1, press: 'left', after: 2, wait: 70 },
+        { say: 'Press {left} to enter a target’s mind', at: 1, press: 'left', after: 2, wait: 70 },
         { at: 2, walk: [0.5, 0.4], wait: 50 },
-        { say: 'Make his hands do their thing with {right}', why: 'The gun fires, and the blame is his', at: 2, press: 'right', after: 2, wait: 130 },
-        { say: 'Press {left} at nobody to go home', at: NOBODY, press: 'left', after: middle(1, 2), wait: 130 },
+        { say: 'Press {right} to trigger their hands', why: 'Their weapon fires, and they take the blame', at: 2, press: 'right', after: 2, wait: 130 },
+        { say: 'Press {left} on empty space to return to your body', at: NOBODY, press: 'left', after: middle(1, 2), wait: 130 },
       ],
     },
   ], 'ride'),

@@ -35,14 +35,14 @@ const CROWD: Situation['people'] = [
 
 export const DISTRICT_SITUATIONS: readonly Situation[] = [
   {
-    id: 'crossing', name: 'The crossing', people: [
+    id: 'crossing', name: 'Street Crowd', people: [
       ...CROWD,
       { kind: 'guard', at: [-22, 0, -8.8], yaw: 180, knows: ['Lobby’s open. Upstairs isn’t.'] },
       { kind: 'guard', at: [-10.8, 0, -23], yaw: -90, route: [[-10.8, 0, -23], [-10.8, 0, -12.4]], temper: longing },
     ],
   },
   {
-    id: 'registry', name: 'The Registry', goal: 'A memory is locked away in the Registry, one floor up. Bring it back here', prize: true, people: [
+    id: 'registry', name: 'Registry Break-In', goal: 'Objective: steal the memory from the Registry, one floor up, and bring it back here', prize: true, people: [
       // The front door, the lobby, and behind the gates.
       { kind: 'guard', at: [-22, 0, -8.8], yaw: 180, knows: ['Nobody comes in the front.', 'There’s a ledge up there. Who’d walk on that?'] },
       { kind: 'guard', at: [-19.6, 0, -19.6], yaw: 180, temper: longing, knows: ['The kitchen alley. They never lock that roof.'] },
@@ -62,7 +62,7 @@ export const DISTRICT_SITUATIONS: readonly Situation[] = [
       ...CROWD.slice(0, 10),
     ],
   },
-  { id: 'nobody', name: 'Nobody', people: [] },
+  { id: 'nobody', name: 'Empty', people: [] },
 ];
 
 /** The powers wait on the square in a shallow bow, where you come up. */

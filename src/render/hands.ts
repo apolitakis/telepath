@@ -1,4 +1,4 @@
-import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
+import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import type { Settings } from '../app/settings.ts';
 import type { Climb } from '../sim/player.ts';
 import { bodyMaterial } from './body.ts';
@@ -94,9 +94,19 @@ export const POSES = {
   reload: holding('pistol', [0.085, -0.035, -0.45], [0.5, 0.3, -0.5], [0.3, -0.6, 0.74]),
   /** Brings a full magazine from below. */
   feed: { at: [0.1, -0.24, -0.34], turn: [0.9, 0.5, -2.3], curl: [0.42, 0.5, 0.55, 0.6, 0.65], spread: 0, wrist: 0.1 },
+  /** Fingers bent around a weight that hangs over there. */
+  hold: { at: [0.12, -0.07, -0.54], turn: [0.95, 0.12, -0.1], curl: [0.3, 0.3, 0.22, 0.28, 0.36], spread: 1.25, wrist: 0.5 },
+  /** No. */
+  halt: { at: [0.16, -0.1, -0.53], turn: [0.95, 0.14, -0.06], curl: [0.12, 0.02, 0.0, 0.02, 0.06], spread: 0.95, wrist: 0.65 },
+  shove: { at: [0.06, -0.08, -0.62], turn: [1.0, 0.04, -0.02], curl: [0.05, 0.0, 0.0, 0.0, 0.03], spread: 1.1, wrist: 0.95 },
+  /** Fingertips along a wall that is floor for the moment. */
+  along: { at: [0.3, -0.06, -0.47], turn: [0.55, -0.5, 0.75], curl: [0.15, 0.08, 0.06, 0.08, 0.14], spread: 0.8, wrist: 0.35 },
   /** On its stand, waiting to be taken. */
   offer: { at: [0.15, -0.02, -0.42], turn: [0.7, 0.45, -0.6], curl: [0.2, 0.15, 0.18, 0.24, 0.3], spread: 0.6, wrist: 0.2 },
 } as const satisfies Record<string, Pose>;
+
+/** How much faster than the world your hands are. Only slow time changes it. */
+export const tempo = { hand: 1 };
 
 const spot = new Vector3();
 const between = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -173,8 +183,10 @@ export class Hand {
     if (!plain) skins.push([shapes.sleeve, sleeveMaterial(this.own)]);
     for (const [g, material] of skins) {
       const mesh = new SkinnedMesh(g, material);
-      mesh.frustumCulled = false;
       mesh.bind(skeleton, new Matrix4());
+      // Your own hands are always in view. The ones on a stand are within a meter of it.
+      if (plain) mesh.boundingSphere = new Sphere(new Vector3(), 1);
+      else mesh.frustumCulled = false;
       this.root.add(mesh);
     }
     this.root.scale.x = side;

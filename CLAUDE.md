@@ -33,6 +33,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - TypeScript, Vite and Three.js. The reasons and the trials for M0 are in `SPEC.md`, Technical approach
 - `src/sim` holds the rules: 60 ticks a second, repeatable from a seed, no Three.js, no clock, no `Math.random`
 - Powers and people are data in `src/content`
+- The game starts with Lucid, the free body of The Matrix and Star Wars. What it does and what waits: `docs/LUCID.md`
 - Copy what fits from the `virulent` repo into this one. Never change that repo
 
 ## Commands

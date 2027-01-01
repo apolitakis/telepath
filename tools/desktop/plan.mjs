@@ -19,6 +19,8 @@ export const LOADS = [
       { name: 'on the skywalk', at: [10, 5.4, 8, 48, -4] },
       { name: 'arcade', at: [14, 5.4, -12, -45, -2] },
       { name: 'on the roof, 103 m up', at: [15, 102.8, -36, 115, -12] },
+      { name: 'a street in the square mile', at: [0, 0, -180, 178, 3] },
+      { name: 'over the square mile', at: [-130, 140, -250, 160, -20] },
     ],
     /** A flight from the street up past the towers and back down, in ten seconds. */
     flight: [[10, 2, 30, 20, 10], [0, 20, 10, 60, 5], [-20, 60, -5, 140, -10], [0, 115, 0, 220, -35], [20, 60, 20, 300, -20], [10, 3, 20, 380, 5]],

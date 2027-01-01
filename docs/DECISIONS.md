@@ -79,6 +79,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Powers are made of sparks the graphics card moves,** up to 24,000, and each feeling moves in its own way. How each one moves is a table in `src/render/sparks.ts`. Ribbons stay for what has to be read: wires, threads and signs. Settings have Few, Normal and A storm
 - **What you carry tints the edge of the view a third as much at night, and hardly your hands.** Color should be an accent, and it was a filter
 - **Shade under people is worked out from nine capsules,** not from a shadow map. Night lamps are large, so their shadows are soft, and this costs no extra drawing. Undo in `beside`, `src/render/night-paint.ts`
+- **People without a gun do something with their hands:** let them hang, pockets, crossed arms or a phone, and change every 19 seconds. It's only drawn, so nobody sees or hears less because of a phone. Undo in `IDLE` and `PHONE`, `src/render/people.ts`
 - **The Listener wears ears and the Chorus a mask,** so both can be told from far away in dark clothes
 - **The plinth in the vault is a machine that keeps a memory awake,** not a glowing block
 - **Hair is drawn by code, not taken from a model.** Strips of strands grow out of the scalp in layers, each person with a cut of their own: gray combed back, a wet black bob, a bleached one with grown-out roots, short curls, cropped gray. Undo in `tools/scan/hair.py`

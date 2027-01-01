@@ -9,6 +9,7 @@
  * All of it comes out of one store, `player.lift`. Standing still in the world fills it, and so does a bullet that only
  * just misses. And whoever sees you do it loses a little of their own hold on what is possible: that is fear.
  */
+import { cutOff } from './alarm.ts';
 import { take as takeGun } from './guns.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
@@ -106,6 +107,7 @@ export function hold(w: World, input: InputFrame, hand: Side): void {
 function lift(w: World, p: Person): void {
   Object.assign(p, { borne: 'held', grounded: false, call: 0, says: null, way: null, cover: null });
   p.gun.phase = 'down';
+  if (p.report > 0) cutOff(w, p);
   p.daze = p.dazed = Math.max(p.daze, 30);
   if (p.kind.flies) return;
   if (sideOf(p.mind, PLAYER) !== 'friend') p.mind.sides.set(PLAYER, 'foe');
@@ -232,7 +234,7 @@ function grasp(w: World, input: InputFrame): void {
     // One behind the other, so that they don't hang in a clump.
     for (const o of w.shots) if (incoming(w, o) && facing(input, me, o) && length3(o.x - me.x, o.y - me.y - 1.3, o.z - me.z) < PALM - (many % 3) * 0.5) {
       o.held = true;
-      me.lift = Math.max(0, me.lift - COST.bullet);
+      me.lift = Math.max(0, me.lift - COST.bullet * (o.shell ? 8 : 1));
       tell(w, 'stopped', 1, o.x, o.y, o.z, PLAYER);
       if (w.shots.filter((b) => b.held).length === 1) awe(w, 1.4);
     }

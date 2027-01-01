@@ -8,5 +8,7 @@ export const KINDS: Record<string, Kind> = {
   listener: { id: 'listener', name: 'Listener', health: 90, stroll: 1.1, hurry: 3.7, temper: { what: 'grief', much: 0.35 }, player: 'none', gun: false, trained: true, ears: true, far: 2.5, quick: 1 },
   chorus: { id: 'chorus', name: 'Chorus', health: 100, stroll: 1.3, hurry: 3.6, temper: { what: 'calm', much: 0.3 }, player: 'foe', gun: true, choir: true, far: 24, quick: 0.7 },
   drone: { id: 'drone', name: 'Drone', health: 40, stroll: 2.2, hurry: 5, temper: { what: 'calm', much: 0 }, player: 'none', gun: false, flies: true, far: 9, quick: 1 },
+  // Sits in a gunship's door or stands in a tank's hatch. An ordinary head, and that is the way in.
+  crew: { id: 'crew', name: 'Gunner', health: 80, stroll: 1.4, hurry: 4, temper: { what: 'anger', much: 0.35 }, player: 'foe', gun: true, far: 48, quick: 1.5 },
   bystander: { id: 'bystander', name: 'Bystander', health: 50, stroll: 1.2, hurry: 4.6, temper: { what: 'longing', much: 0.45 }, player: 'none', gun: false, far: 20, quick: 0.8 },
 };

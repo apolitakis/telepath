@@ -12,6 +12,7 @@ import { believe, feel, PLAYER, remember, sideOf, type Feeling } from './mind.ts
 import { AIM, blame, HEAD, hit, known, unhelm, type Person } from './people.ts';
 import { DT } from './player.ts';
 import { share } from './powers.ts';
+import { dent, hullAhead } from './vehicles.ts';
 import { doorAhead, eyesOf, postAhead, prizeAhead, standAhead, tell, type World } from './world.ts';
 
 export interface GunKind {
@@ -311,6 +312,8 @@ function fly(w: World, b: Bullet): boolean {
   let t = wall?.t ?? far;
   let who: Person | null = null;
   let zone: Zone = 'chest';
+  const hull = hullAhead(w, b.x, b.y, b.z, b.dx, b.dy, b.dz, t);
+  if (hull) t = hull.t;
   for (const o of w.people) {
     if (o.down || o.ridden) continue;
     const found = o.kind.flies ? through(b, o.x, o.y + 0.2, o.z, 0.3, 0.3, t) : body(b, o, t);
@@ -329,6 +332,10 @@ function fly(w: World, b: Bullet): boolean {
   b.age++;
   if (who || wall) w.arm.struck = { who: who?.id ?? -1, zone, thrown: b.thrown, x: b.x, y: b.y, z: b.z, dx: b.dx, dy: b.dy, dz: b.dz };
   if (who) struck(w, who, zone, b);
+  else if (hull) {
+    dent(w, hull.v, b.hurt * 0.15, b.x, b.y, b.z);
+    return true;
+  }
   else if (wall) tell(w, b.thrown ? 'clatter' : 'hole', 1, b.x, b.y, b.z, -1, b.thrown ? 14 : 0);
   return who !== null || wall !== null || b.age > 60;
 }

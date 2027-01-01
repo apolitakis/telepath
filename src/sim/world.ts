@@ -8,6 +8,8 @@ import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Ca
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { armed, newArm, stepGuns, type Arm } from './guns.ts';
+import { newAlarm, stepAlarm, type Alarm } from './alarm.ts';
+import { blast, dent, hullAhead } from './vehicles.ts';
 import { Rng } from './rng.ts';
 import { moveBody, Space, type Door } from './solid.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
@@ -42,7 +44,13 @@ export interface Happening {
     // The player's gun, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.
     | 'draw' | 'stow' | 'fire' | 'dry' | 'load' | 'loaded' | 'rob' | 'toss' | 'clatter'
     // Where the bullet ends: in a wall, on armor, in a plate that breaks, in somebody.
-    | 'hole' | 'ping' | 'plate' | 'flesh';
+    | 'hole' | 'ping' | 'plate' | 'flesh'
+    // The police, in alarm.ts: somebody starts to call, is cut off, gets through, says it was nothing, forgets why. How is what it was worth.
+    | 'report' | 'cutoff' | 'reported' | 'nothing' | 'hungup'
+    // A squad that doesn't answer. What they think of you goes up or down, and how is the new level.
+    | 'silence' | 'wanted' | 'cooler'
+    // Vehicles: one is on its way, sets down, lets somebody out, leaves. A cannon, what it hits, a dent, and the end of one.
+    | 'inbound' | 'touchdown' | 'deploy' | 'cannon' | 'blast' | 'clang' | 'wreck';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
@@ -97,6 +105,8 @@ export interface Shot {
   /** Stands still in the air, before an open hand. And whether it has gone past you already. */
   held?: boolean;
   past?: boolean;
+  /** From a cannon: slower, and it takes everybody nearby along. */
+  shell?: boolean;
 }
 
 export interface World {
@@ -113,6 +123,8 @@ export interface World {
   readonly spike: Spike;
   readonly powers: Powers;
   readonly arm: Arm;
+  /** What the police know, and whom they send. */
+  readonly alarm: Alarm;
   /** A wound is on its way through the wires, and doesn't go around twice. */
   sharing: boolean;
   /** Where the prize is, and who carries it, or -1. */
@@ -132,6 +144,7 @@ export interface World {
 }
 
 const SHOT_SPEED = 42;
+export const SHELL_SPEED = 26;
 /** Health comes back after this long without a scratch. */
 const REST = 240;
 
@@ -142,7 +155,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   // People who start together know each other.
   for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
   const w: World = {
-    place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), sharing: false,
+    place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), alarm: newAlarm(seed, old?.alarm), sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? new Paths(space, ...place.reach, 0.02) : new Paths(space, -30, -30, 30, 23),
@@ -265,6 +278,7 @@ export function step(w: World, input: InputFrame): void {
   if (!w.still) {
     stepPeople(w);
     stepShots(w);
+    stepAlarm(w);
   }
   losesHost(w);
 
@@ -397,7 +411,7 @@ function stepShots(w: World): void {
   for (let i = w.shots.length - 1; i >= 0; i--) {
     const s = w.shots[i];
     if (s.held) continue;
-    const far = SHOT_SPEED * DT;
+    const far = (s.shell ? SHELL_SPEED : SHOT_SPEED) * DT;
     const wall = w.space.ray(s.x, s.y, s.z, s.dx, s.dy, s.dz, far);
     let t = wall?.t ?? far;
     let who = -1;
@@ -410,14 +424,24 @@ function stepShots(w: World): void {
       who = id;
     };
     if (!w.player.gone) test(PLAYER, w.player.x, w.player.y, w.player.z, w.player.h, 0.3);
+    const hull = hullAhead(w, s.x, s.y, s.z, s.dx, s.dy, s.dz, t, s.by);
+    if (hull) t = hull.t;
     for (const o of w.people) if (!o.down) test(o.id, o.x, o.y, o.z, o.kind.flies ? 0.5 : HEAD + 0.15 - o.low * 0.6, 0.32);
     s.x += s.dx * t;
     s.y += s.dy * t;
     s.z += s.dz * t;
     s.age++;
-    if (who === -1 && !wall && s.age < 90) continue;
+    if (who === -1 && !wall && !hull && s.age < 90) continue;
     w.shots.splice(i, 1);
-    if (s.age >= 90 && !wall && who === -1) continue;
+    if (s.age >= 90 && !wall && !hull && who === -1) continue;
+    if (s.shell) {
+      blast(w, s.x - s.dx * 0.2, s.y - s.dy * 0.2, s.z - s.dz * 0.2, 4.4, s.by);
+      continue;
+    }
+    if (hull && who === -1) {
+      dent(w, hull.v, 8, s.x, s.y, s.z);
+      continue;
+    }
     tell(w, 'impact', who === -1 ? 0.4 : 1, s.x, s.y, s.z, who);
     if (who === PLAYER) hurtPlayer(w, 9, s.by, s.dx, s.dz);
     else if (who > 0) {

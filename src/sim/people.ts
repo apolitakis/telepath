@@ -9,6 +9,8 @@ import { moveBody, type Body } from './solid.ts';
 import { turnTo } from './walker.ts';
 import { carried, carryBody, hush, share, stepTwitch } from './powers.ts';
 import { stepDrone } from './drone.ts';
+import { cutOff } from './alarm.ts';
+import { fireAboard, offBoard } from './vehicles.ts';
 import { stepBorne } from './lucid.ts';
 import { believeMirages, hides, stopsAt } from './mirage.ts';
 import { doWish, holdsWish } from './wishes.ts';
@@ -121,9 +123,20 @@ export interface Person extends Body {
   flew: number;
   /** Their gun is gone, and they fight with their hands. */
   disarmed: boolean;
+  /** Which of the police's vehicles they work in, or 0. */
+  aboard: number;
+  /** Came because somebody called. */
+  police: boolean;
+  /** Left the map. Another may take the number. */
+  gone: boolean;
+  /** Ticks left of telling the police, and how long it takes in all. */
+  report: number;
+  reports: number;
 }
 
-export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh' | 'know' | 'hands' | 'blank' | 'hush' | 'ring' | 'cry' | 'idea' | 'talk' | 'wall' | 'beast';
+export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh' | 'know' | 'hands' | 'blank' | 'hush' | 'ring' | 'cry' | 'idea' | 'talk' | 'wall' | 'beast'
+  // On the phone: that it begins, that it was nothing after all, and that they forgot why they called.
+  | 'report' | 'nothing' | 'why';
 
 export const HEAD = 1.62;
 const CHEST = 1.2;
@@ -148,7 +161,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     leg: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
-    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, disarmed: false,
+    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, disarmed: false, aboard: 0, police: false, gone: false, report: 0, reports: 1,
   };
 }
 
@@ -168,6 +181,7 @@ export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: 
   p.daze = Math.max(p.daze, how.daze);
   p.dazed = p.daze;
   p.call = 0;
+  if (p.report > 0) cutOff(w, p);
   p.says = null;
   p.gun.phase = 'down';
   p.health -= how.hurt;
@@ -192,6 +206,8 @@ function placeOf(w: World, who: number): (Spot & { low: number; vx: number; vz: 
 
 export function stepPeople(w: World): void {
   for (const p of w.people) {
+    if (p.gone) continue;
+    if (p.aboard && (p.down || p.borne)) offBoard(w, p);
     if (p.down) {
       p.vx *= 0.9;
       p.vz *= 0.9;
@@ -216,12 +232,14 @@ export function stepPeople(w: World): void {
     if (p.kind.shut) helmet(w, p);
     if (p.ridden || p.led > 0) {
       if (p.daze > 0) p.daze--;
+      if (p.aboard) continue;
       openDoors(w, p);
       carryBody(w, p);
       continue;
     }
     if (p.daze > 0) {
       p.daze--;
+      if (p.aboard) continue;
       p.vx *= 0.86;
       p.vz *= 0.86;
       moveBody(w.space, fall(p), DT);
@@ -229,7 +247,8 @@ export function stepPeople(w: World): void {
     }
     p.flew = 0;
     decide(w, p);
-    act(w, p);
+    // Whoever sits in a vehicle wants things like anybody else, and the vehicle does them.
+    if (!p.aboard) act(w, p);
   }
 }
 
@@ -395,7 +414,7 @@ function broken(w: World, p: Person, b: Belief): void {
   }
 }
 
-function clearView(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+export function clearView(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
   return w.space.clear(ax, ay, az, bx, by, bz);
 }
 
@@ -781,7 +800,7 @@ function avoid(w: World, p: Person): void {
     p.vx += (dx / l) * k - (dz / l) * k * 0.6;
     p.vz += (dz / l) * k + (dx / l) * k * 0.6;
   };
-  for (const o of w.people) if (o !== p) push(o.x, o.y, o.z, o.down ? 0.5 : 0.85);
+  for (const o of w.people) if (o !== p && !o.aboard) push(o.x, o.y, o.z, o.down ? 0.5 : 0.85);
   if (!w.player.gone) push(w.player.x, w.player.y, w.player.z, 0.8);
 }
 
@@ -932,6 +951,7 @@ function blocked(p: Person, b: Spot, foe: number): boolean {
 
 /** One bullet from somebody's gun, at whatever it points at. */
 export function shoot(w: World, p: Person, spread: number): void {
+  if (p.aboard) return fireAboard(w, p);
   const side = 0.2;
   const [x, y, z] = [p.x + cos(p.yaw) * side - sin(p.yaw) * 0.7, p.y + 1.42 - p.low * LOW, p.z - sin(p.yaw) * side - cos(p.yaw) * 0.7];
   const [dx, dy, dz] = [p.gun.x - x, p.gun.y - y, p.gun.z - z];

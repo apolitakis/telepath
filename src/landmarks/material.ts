@@ -95,9 +95,11 @@ vec3 mirrored(vec3 p, vec3 d, float rough) {
 vec3 under(vec3 p, vec2 lean, float rough, float far) {
   vec4 q = toMirror * vec4(p, 1.0);
   vec2 at = q.xy / q.w + lean * vec2(0.10, 0.34);
-  float lod = rough * 7.5, r = exp2(lod) * 0.75; vec2 px = r / pixels; vec3 sum = vec3(0.0);
-  for (int i = 0; i < 4; i++) { float a = float(i) * 1.5708 + 0.6; sum += min(textureLod(mirror, clamp(at + vec2(cos(a), sin(a) * 1.8) * px, 0.002, 0.998), lod).rgb, vec3(14.0)); }
-  return sum * 0.25;
+  float lod = rough * 7.5, r = exp2(lod); vec2 px = r / pixels; vec3 sum = vec3(0.0);
+  // Turned by another angle in every pixel, so that bright lamps don't come back as a pattern of dots.
+  float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  for (int i = 0; i < 8; i++) { float a = float(i) * 2.399963 + turn, d = sqrt((float(i) + 0.5) / 8.0) * 1.25; sum += min(textureLod(mirror, clamp(at + vec2(cos(a), sin(a) * 1.7) * d * px, 0.002, 0.998), lod).rgb, vec3(14.0)); }
+  return sum * 0.125;
 }
 `;
 const OWN_SHINE = SHINE_CITY.replace('const float aroundMean = 0.05, aroundOn = 1.0;', 'const float aroundOn = 1.0;').replace('vec3 mirrored(vec3 p, vec3 d, float rough) { return skyGlow(d); }', MIRRORED);
@@ -247,6 +249,46 @@ export function clear(uniforms: Record<string, IUniform>): ShaderMaterial {
         vec3 c = mirrored(vWorld, reflect(-v, n), 0.03) * edge + e * 0.3 * dirt;
         float much = min(edge + dirt, 1.0); c = hazed(c / max(much, 1e-3), vWorld, cameraPosition) * much;
         result = vec4(c, much);
+      }`,
+  });
+}
+
+/** Somebody out of the game's people, in the light of the place where they stand. */
+export function somebody(uniforms: Record<string, IUniform>, of: { map: IUniform; bumps: IUniform; rough: IUniform; has: Vector3; tint: Vector3; much: Vector3; hole: number; skin: boolean }): ShaderMaterial {
+  return new ShaderMaterial({
+    glslVersion: GLSL3, side: of.hole ? DoubleSide : FrontSide, vertexColors: true,
+    uniforms: { ...shared, ...uniforms, map: of.map, bumps: of.bumps, roughs: of.rough, has: { value: of.has }, cloth: { value: of.tint }, much: { value: of.much }, hole: { value: of.hole } },
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <skinning_pars_vertex>
+      out vec3 vWorld, vN, vColor; out vec2 vAt;
+      void main() {
+        #include <skinbase_vertex>
+        vec3 objectNormal = normal;
+        #include <skinnormal_vertex>
+        vec3 transformed = position;
+        #include <skinning_vertex>
+        vec4 w = modelMatrix * vec4(transformed, 1.0);
+        vWorld = w.xyz; vN = mat3(modelMatrix) * objectNormal; vAt = uv; vColor = color.rgb;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */ `${BASE}
+      in vec3 vWorld, vN, vColor; in vec2 vAt; uniform sampler2D map, bumps, roughs; uniform vec3 has, cloth, much; uniform float hole;
+      void main() {
+        vec4 c = has.x > 0.5 ? texture(map, vAt) : vec4(1.0); if (c.a < hole) discard;
+        c.rgb *= cloth * vColor;
+        vec3 v = normalize(cameraPosition - vWorld), n0 = normalize(vN), n; if (!gl_FrontFacing) n0 = -n0; n = n0;
+        vec3 px = dFdx(vWorld), py = dFdy(vWorld); vec2 ux = dFdx(vAt), uy = dFdy(vAt);
+        if (has.y > 0.5) {
+          vec3 cy = cross(py, n0), cx = cross(n0, px), T = cy * ux.x + cx * uy.x, U = cy * ux.y + cx * uy.y;
+          vec3 b = texture(bumps, vAt).xyz * 2.0 - 1.0; b.xy *= much.z;
+          n = normalize(n0 + (T * b.x - U * b.y) * inversesqrt(max(max(dot(T, T), dot(U, U)), 1e-20)));
+        }
+        float rough = much.x, metal = much.y, open = 1.0;
+        if (has.z > 0.5) { vec3 r = texture(roughs, vAt).rgb; open = r.r; rough *= r.g; metal *= r.b; }
+        vec3 sum = shade(vWorld, n0, n, v, c.rgb, clamp(rough, 0.08, 1.0), metal, open, 1.0);
+        ${of.skin ? '{ vec3 from, mean; lit(vWorld, n0, from, mean); sum += c.rgb * vec3(1.0, 0.45, 0.3) * mean * 0.22; }' : ''}
+        result = vec4(hazed(sum, vWorld, cameraPosition), 1.0);
       }`,
   });
 }

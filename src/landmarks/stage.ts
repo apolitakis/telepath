@@ -19,7 +19,9 @@ import type { About } from './file.ts';
 import { LANDMARKS } from './landmarks.ts';
 import { clear, field, FIELD, pictures, shared, solid, VOLUMES, type Field } from './material.ts';
 import { opened, type List } from './pack.ts';
+import { bring, type Person } from './people.ts';
 import { FILES, STUFF, type Surface } from './surfaces.ts';
+import { Ground } from './walk.ts';
 
 /** Where the files lie: in the repository while working, beside the page once it's built. */
 const DATA = new URL(import.meta.env.DEV ? '/art/landmarks/' : 'data/', document.baseURI).href;
@@ -48,7 +50,7 @@ const photos: Photos = {
 const vec = (v: readonly number[]): Vector3 => new Vector3(v[0], v[1], v[2]);
 
 /** A landmark as it stands in the city: its file, its light, and what of it is shown from where the eye is. */
-class Standing {
+export class Standing {
   readonly group = new Group();
   readonly of: Landmark;
   readonly about: About;
@@ -160,6 +162,7 @@ class Standing {
         }
       }
     }
+    for (const p of this.people) p.look(eye, seconds);
     const q = new Matrix4();
     for (const m of this.movers) {
       // There, a wait, and back.
@@ -178,6 +181,21 @@ class Standing {
     for (let c = 0; c < 4; c++) a[to * 4 + c] = this.tint[from * 4 + c];
   }
   again(): void { this.last.x = 1e9; }
+  private people: Person[] = [];
+  private asked = false;
+  /** Lets its people in. They come after the building, one by one. */
+  async fill(): Promise<void> {
+    if (this.asked) return;
+    this.asked = true;
+    for (const p of this.about.people) {
+      const who = await bring(p.who, this.uniforms, vec(p.at).add(this.group.position), p.turn, this.people.length);
+      this.people.push(who);
+      this.group.parent?.add(who.group);
+    }
+  }
+  private floor: Ground | null = null;
+  /** What one can stand on and bump into. */
+  get ground(): Ground { return (this.floor ??= new Ground(this.about, this.lists, this.of)); }
 }
 
 /** Copies as the three rows of their matrices. */
@@ -282,6 +300,20 @@ export class Stage {
     shared.mirror.value = this.under.texture;
     this.finish = new Finish(renderer, { parts: AIR, uniforms: { ...mileUniforms, ...this.air.uniforms } });
     step(1);
+  }
+
+  /** Another level, without leaving. */
+  async set(quality: Quality): Promise<void> {
+    const was = this.quality;
+    this.quality = quality;
+    this.city.level(quality.city);
+    this.now?.again();
+    this.resize(this.camera.userData.wide as number, this.camera.userData.high as number);
+    if (was.surfaces !== quality.surfaces) {
+      const old = [shared.surfColor.value, shared.surfNormal.value] as DataArrayTexture[];
+      await this.surfaces(quality.surfaces, () => {});
+      for (const t of old) t.dispose();
+    }
   }
 
   private async surfaces(side: number, step: (much: number) => void): Promise<void> {
@@ -407,13 +439,14 @@ export class Stage {
   }
 
   resize(width: number, height: number): void {
-    const k = this.quality.scale;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * this.quality.scale);
     this.renderer.setSize(width, height, false);
     this.renderer.getDrawingBufferSize(this.size);
-    void k;
+    this.finish?.smooth(this.quality.samples);
     this.finish?.resize(this.size.x, this.size.y);
     (shared.pixels.value as Vector2).copy(this.size).multiplyScalar(this.quality.mirror);
     this.under.setSize(Math.max(8, Math.round(this.size.x * this.quality.mirror)), Math.max(8, Math.round(this.size.y * this.quality.mirror)));
+    Object.assign(this.camera.userData, { wide: width, high: height });
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }

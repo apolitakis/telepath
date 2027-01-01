@@ -130,6 +130,13 @@ export class Finish {
       }`, { from: { value: this.whole.texture }, bleed: { value: this.steps[0].texture }, seconds: this.eye.seconds });
   }
 
+  /** How often each pixel's edges are looked at: 0, 4 or 8. */
+  smooth(samples: number): void {
+    if (this.picture.samples === samples) return;
+    this.picture.samples = samples;
+    this.picture.dispose();
+  }
+
   resize(width: number, height: number): void {
     [width, height] = [Math.round(width), Math.round(height)];
     this.picture.setSize(width, height);

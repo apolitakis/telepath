@@ -321,7 +321,7 @@ export class Mason {
     for (const [a, b, c] of ShapeUtils.triangulateShape(out, ins)) {
       const t = [all[a], all[b], all[c]];
       if (ShapeUtils.area(t) < 0) t.reverse();
-      const xs = t.map((p) => p.x), zs = t.map((p) => p.y);
+      const xs = t.map((p) => p.x);
       const tri = t.map((p): P2 => [p.x, p.y]);
       for (let i = Math.floor(Math.min(...xs) / G); i <= Math.floor(Math.max(...xs) / G); i++) {
         const strip = clip(clip(tri, 0, i * G, true), 0, (i + 1) * G, false);

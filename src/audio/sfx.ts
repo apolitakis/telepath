@@ -1,6 +1,7 @@
 import { GUNS } from './guns.ts';
 import { LUCID } from './lucid.ts';
 import { voice, type Mixer, type PlayOptions } from './mixer.ts';
+import type { Around } from './walls.ts';
 import { chain, distort, filter, gain, hertz, noise, osc, percussive, plucked, sustained, sweep, vary, VOWELS, type Vowel } from './synth.ts';
 
 export interface SoundOptions extends PlayOptions {
@@ -10,6 +11,12 @@ export interface SoundOptions extends PlayOptions {
   who?: number;
   /** What was carried, for the sounds that move a feeling around. Without it they stay plain. */
   feeling?: string | null;
+  /** Which gun it was. */
+  gun?: string;
+  /** How far time has slowed down, 0 to 1. Only guns follow it. */
+  slow?: number;
+  /** The walls around a shot. */
+  around?: Around;
 }
 /** Schedules a whole sound at audio time t. Whatever has a pitch keeps to D and its neighbors, as the music does. */
 export type Sound = (m: Mixer, t: number, options: SoundOptions) => void;
@@ -357,29 +364,6 @@ const aim: Sound = (m, t, options) => {
   env.gain.linearRampToValueAtTime(0.0001, t + AIM);
   chain(o, filter(ctx, 'bandpass', 1100, 1.2), env, to);
   for (const part of [0, 0.45, 0.75, 0.92]) hiss(m, to, t + AIM * part, 'bandpass', 2600, 2100, 3, 0.02, 0.9, 0.001);
-};
-
-/** Sharp and short: a street in daylight, with walls to answer it. */
-const shot: Sound = (m, t, options) => {
-  const { ctx } = m;
-  const to = voice(m, { ...options, volume: (options.volume ?? 1) * 1.4 }, 0.55);
-  const burst = gain(ctx, 1);
-  hiss(m, burst, t, 'lowpass', 9000, 500, 0.8, 0.13, 1.3, 0.001);
-  tone(m, burst, 'sine', t, 230, 48, 0.12, 1, 0.001);
-  chain(burst, distort(ctx, 2.4), gain(ctx, 0.8), to);
-  hiss(m, to, t + 0.09, 'bandpass', 1500, 600, 0.8, 0.2, 0.25, 0.01);
-};
-
-/** Where the bullet ends. `how` 1 is a body, less is a wall. */
-const impact: Sound = (m, t, options) => {
-  const to = voice(m, options, 0.15);
-  if ((options.how ?? 0) >= 1) {
-    tone(m, to, 'sine', t, 150, 50, 0.1, 0.8, 0.001);
-    hiss(m, to, t, 'lowpass', 1300, 300, 1, 0.08, 0.9);
-  } else {
-    hiss(m, to, t, 'bandpass', 3600 * vary(0.2), 1500, 2, 0.05, 1, 0.001);
-    hiss(m, to, t + 0.04, 'highpass', 3200, 4200, 0.7, 0.14, 0.12, 0.02);
-  }
 };
 
 /** Somebody goes down: knees, then the rest. */
@@ -779,7 +763,7 @@ export const SOUNDS = {
   cast: (m, t, options) => CASTS[TASTE.cast](m, t, options),
   jab: (m, t, options) => HITS[TASTE.hit](m, t, options),
   crack, miss: mixed(2.4, miss), doubt: mixed(0.8, doubt), tread: mixed(1.4, tread), say: mixed(0.6, say), call: mixed(0.75, call),
-  aim, shot, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
+  aim, fall: mixed(0.8, fall), shove, notice,
   take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, trade,
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win,
   forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft),

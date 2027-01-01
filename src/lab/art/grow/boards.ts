@@ -230,7 +230,7 @@ function picture(name: string, size?: [number, number]): Promise<Texture> {
   }));
   return p;
 }
-/** Fetches what the screens show. `part` is how fine the android's pictures are kept: 1 is one dot of them for each lamp, and 150 MB on the graphics card. */
+/** Fetches what the screens show. `part` is how fine the android's pictures are kept: 1 is one dot of them for each lamp, and 190 MB on the graphics card. */
 export const loadFilms = (part = 1): Promise<unknown> => Promise.all([picture('words'), picture('android', part < 1 ? [ANDROID.across * ANDROID.side * part, ANDROID.down * ANDROID.side * part] : undefined), picture('android-flow')]);
 
 /** Which two pictures of the android's film a moment lies between, and how far. */

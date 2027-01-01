@@ -281,3 +281,17 @@ What the script found: the guard in the Mirage lesson stood so close to the edge
 | They hold on | Somebody lifted grabs a railing or a friend, and takes them along | Waits. It wants hands that know what is near them |
 
 **Verdict:** the moods do more than the physics. A body that braces a moment before the wall makes the wall hard. Whether holding somebody by the foot is funny, cruel or both is for Alex to say.
+
+## Round 19: what does a whole rack of guns ask of a telepath?
+
+**Question:** Alex wants a bigger roster, and powers should still make more sense than shooting. Eight guns that only differ in damage would be one gun eight times. What is each one for?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **One job each** | Every gun answers a question the others can't: a lock, a wall in between, a silent way past somebody, a guard who has to be moved now | Built. Seven to choose from, and a guard's gun to take |
+| **Shelves that come to you** (the strange one) | Hold the button, the street goes dark and stops, and racks rush in from both sides. What you look at is in your hand when you let go | Built. It's The Matrix, and no wheel or list is needed |
+| **The best gun needs somebody else's hand** | The marksman's rifle can't be held still by you. Listen to a guard, and the view moves closer and stands still, for one shot | Built. The strongest gun is the one that needs your mind most |
+| Ammunition to hunt for | Every round has to be found | Dropped on paper. Loading already costs time, and counting rounds is another game |
+| Guns with a mind | The gun remembers its owner and pulls toward whom he feared | Waits. Good for one special gun, too much for eight |
+
+**Verdict:** the dart gun fits this game best: silent, slow, and only for somebody without armor, so it asks you to look at people first. The shotgun is the opposite and honest about it, everybody hears you. The rifle with a borrowed hand is the one to build on. Whether choosing from shelves stays fun the twentieth time is for Alex to say.

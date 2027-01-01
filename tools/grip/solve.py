@@ -2,13 +2,18 @@
 
 A thing becomes a solid of 1 mm cubes with the distance to its skin everywhere. The palm and every joint then move until the
 inside of the hand touches it, nothing sinks in more than 1.5 mm, no finger goes through its neighbour, and no joint bends in
-a way that joints don't. It starts from the last result, so a changed gun needs a few seconds. The left hand closes around the
-gun and the right hand together. Left hands are worked out in a mirrored world.
+a way that joints don't. It starts from the last result, so a changed gun needs a few seconds. What is new starts from a grip
+that is like it, or from a palm laid next to it, and takes a few more. The left hand closes around the gun and the right hand
+together. Left hands are worked out in a mirrored world.
+
+    python3 tools/grip/solve.py [grip ...]     only those, and a left hand needs its right one first
 """
 import json, sys, numpy as np
 from scipy import ndimage
 from scipy.spatial.transform import Rotation as Ro
-R=json.load(open('out/grips/shapes.json')); B=json.load(open('src/assets/hand-bones.json'))
+R=json.load(open('out/grips/shapes.json')); import os
+if os.path.exists('out/grips/more.json'): R['things']|=json.load(open('out/grips/more.json'))
+B=json.load(open('src/assets/hand-bones.json'))
 BON=np.array(B['bones'],float); TIP=np.array(B['tips'],float)
 PAR=[-1,0]+[1 if (i-2)%3==0 else i-1 for i in range(2,17)]
 P=np.array(R['p'],float).reshape(-1,3); J=np.array(R['j']).reshape(-1,4); Wt=np.array(R['w'],float).reshape(-1,4); Wt/=Wt.sum(1,keepdims=True)
@@ -118,9 +123,10 @@ def solve(sol,x0,extra,contact,allow=.0016,verbose=0,n=40,free=None,rest=None,wr
 
 FILE = 'src/assets/grips.json'
 OLD = json.load(open(FILE)); NEW = {}
-PISTOL = gun(['pistol', 'pistol-slide', 'pistol-mag'])
+ONLY = sys.argv[1:]
 PALM = np.where((DOM == 1) & PALMAR & (P[:, 2] < -.015))[0]
 CREASE = np.where(((DOM == 1) | (DOM == 2) | (DOM == 3)) & (N[:, 2] < -.3) & (P[:, 0] < -.02) & (P[:, 2] > -.085) & (P[:, 2] < -.035))[0]
+STAGES = ((.0040, .008, 20), (.0025, .005, 30), (.0016, .004, 30))
 
 
 def mirrored(s):
@@ -132,10 +138,44 @@ def near(s, M, which, share): return np.sort(np.maximum(0, s(skin(M, which))))[:
 def verts(x): return skin(fk(unpackE(x), T_of(x)), np.arange(len(P)))
 
 
-def work(name, s, extra, contact):
-    x = np.clip(np.array(OLD[name]['solved']), LO + 1e-4, HI - 1e-4)
-    print(name, end=' ')
-    NEW[name] = x = solve(s, x, extra, contact, allow=.0016, verbose=1, n=30, wrest=.004)
+def seat(sol, x0, extra, loose=.3, allow=.0025):
+    """Only the palm moves, until it lies on the thing."""
+    idx = np.where((DOM == 1) | (DOM == 2))[0]; pal = np.where((DOM == 1) & PALMAR)[0]; rest = Ro.from_rotvec(x0[3:6])
+    def res(y):
+        x = x0.copy(); x[:6] = y; M = fk(unpackE(x), T_of(x)); d = sol(skin(M, idx)); c = np.sort(np.maximum(0, sol(skin(M, pal))))[:len(pal) // 3]
+        return np.concatenate([30 * np.minimum(0, d + allow), 7.2 * c / np.sqrt(len(c)), np.ravel(extra(x, M)), loose * (Ro.from_rotvec(y[3:6]) * rest.inv()).as_rotvec()])
+    x = x0.copy(); x[:6] = least_squares(res, x0[:6], x_scale=[.01] * 3 + [.2] * 3, max_nfev=40, diff_step=1e-4).x
+    return x
+
+
+def close(sol, x, start=(.3, .3, .2), stop=(1.5, 1.8, 1.1), skinin=.001):
+    """Each joint bends until something is in the way."""
+    x = x.copy()
+    for f in range(4):
+        bs = [5 + 3 * f, 6 + 3 * f, 7 + 3 * f]; ids = [np.where(DOM == b)[0] for b in bs]; slots = (11 + 4 * f, 13 + 4 * f, 14 + 4 * f)
+        x[list(slots)] = start
+        for j, (slot, lim) in enumerate(zip(slots, stop)):
+            while x[slot] < lim:
+                x[slot] += .03; M = fk(unpackE(x), T_of(x))
+                if sol(skin(M, ids[j])).min() < -skinin or (j < 2 and sol(skin(M, np.concatenate(ids[j + 1:]))).min() < -.006): x[slot] -= .03; break
+    return x
+
+
+def laid(turn, bone, place, thumb):
+    """A hand with its palm turned like this (columns are the hand's own axes) and one knuckle at a place."""
+    x = np.zeros(27); x[3:6] = Ro.from_matrix(turn).as_rotvec(); x[6:11] = thumb
+    x[:3] = np.array(place) - turn @ BON[bone]
+    return x
+
+
+def work(name, s, extra, contact, start=None):
+    """Start is a list of numbers for a grip that isn't there yet, or the name of one that is like it."""
+    x = np.array(OLD[name]['solved']) if name in OLD else start() if callable(start) else np.array((NEW.get(start) if start in NEW else OLD[start]['solved']))
+    stages = ((.0016, .004, 30),) if name in OLD else STAGES
+    print(name)
+    x = np.clip(x, LO + 1e-4, HI - 1e-4); rest = x.copy()
+    for allow, wrest, n in stages: x = solve(s, x, extra, contact, allow=allow, verbose=1, n=n, rest=rest, wrest=wrest)
+    NEW[name] = x
     return x
 
 
@@ -155,22 +195,107 @@ def left(s, index, thumb, toward, elbow):
     return extra
 
 
-FINGERS = {b: 1.2 for b in range(8, 17)}
-lo, hi = (-.08, -.13, -.16), (.08, .09, .13)
-s = Solid(PISTOL, lo, hi)
-x = work('pistol', s, right(s, [-.002, .0085, -.034], .014, .019), {2: .6, 3: .6, 4: 1.2, 7: .5} | FINGERS)
-s = mirrored(put(s, [(verts(x), F)], lo, hi))
-work('pistolHelp', s, left(s, -.017, .026, -.042, [.03, -.06, 1]), {2: .4, 3: .6, 4: 1.2, 5: 1.2, 6: 1.2, 7: 1.2} | FINGERS)
-lo, hi = (-.09, -.15, -.20), (.09, .11, .14)
-s = Solid(gun(['gun']), lo, hi)
-x = work('taken', s, right(s, [-.002, .0085, -.037], .016, .016), {2: .6, 3: .6, 4: 1.2, 7: .5} | FINGERS)
-s = mirrored(put(s, [(verts(x), F)], lo, hi))
-work('takenHelp', s, left(s, .004, .030, -.105, [.10, -.12, .98]), {2: .4, 3: .6, 4: 1., 5: 1.2, 6: 1.2, 7: 1.2} | FINGERS)
-s = mirrored(Solid(gun(['pistol-mag']), (-.06, -.13, -.06), (.06, .05, .11)))
-work('magazine', s, left(s, -.045, -.050, .034, [.26, -.65, .70]), {3: .5, 4: 1.2, 6: .6, 7: 1.2} | FINGERS)
+def under(s, middle, high, out):
+    """The left hand below something long, in the mirrored world: the palm carries it, the fingers come up on the far side, the thumb on the near one."""
+    def extra(x, M):
+        tp = tips(M)
+        return np.concatenate([.35 * near(s, M, PALM, .5), [1.2 * (at(M, 8, BON[8])[2] - middle), 1.0 * (tp[0][1] - high), .9 * max(0, out - tp[0][0]), .5 * (tp[1][1] - high), .5 * (tp[2][1] - high)], .03 * (M[1][:3, 2] - M0[:, 2]), .03 * (M[1][:3, 1] - M0[:, 1])])
+    return extra
 
+
+A = np.radians(38)
+M0 = np.array([[-np.sin(A), 0, np.cos(A)], [0, -1, 0], [np.cos(A), 0, np.sin(A)]]) @ Ro.from_euler('z', 14, degrees=True).as_matrix()
+
+
+def cradle(s, middle, floor, high):
+    """Where such a hand starts."""
+    def go():
+        x = seat(s, laid(M0, 8, (.000, floor - .016, middle), [-.3, .1, 0, .1, .1]), lambda x, M: [2 * (at(M, 8, BON[8])[2] - middle), 1.5 * (at(M, 8, BON[8])[0] + .004)])
+        return close(s, x)
+    return go
+
+
+FINGERS = {b: 1.2 for b in range(8, 17)}
+R_TOUCH = {2: .6, 3: .6, 4: 1.2, 7: .5} | FINGERS
+L_TOUCH = {2: .4, 3: .6, 4: 1.2, 5: 1.2, 6: 1.2, 7: 1.2} | FINGERS
+U_TOUCH = {2: .3, 3: .5, 4: 1.2, 5: .8, 6: 1.2, 7: 1.2} | FINGERS
+
+
+def pair(name, files, lo, hi, grip, help_=None, start='taken'):
+    """A gun in the right hand, and then the left one on it."""
+    which = name if help_ is None or not ONLY or name in ONLY else None
+    if ONLY and name not in ONLY and name + 'Help' not in ONLY: return
+    s = Solid(gun(files), lo, hi)
+    x = work(name, s, right(s, *grip), R_TOUCH, start) if which else np.array(OLD[name]['solved'])
+    if not help_ or (ONLY and name + 'Help' not in ONLY): return
+    s = mirrored(put(s, [(verts(x), F)], lo, hi))
+    extra, touch, start = help_(s)
+    work(name + 'Help', s, extra, touch, start)
+
+
+SMALL = ((-.08, -.13, -.16), (.08, .09, .13))
+pair('pistol', ['pistol', 'pistol-slide', 'pistol-mag'], *SMALL, ([-.002, .0085, -.034], .014, .019), lambda s: (left(s, -.017, .026, -.042, [.03, -.06, 1]), L_TOUCH, None))
+pair('taken', ['gun'], (-.09, -.15, -.20), (.09, .11, .14), ([-.002, .0085, -.037], .016, .016), lambda s: (left(s, .004, .030, -.105, [.10, -.12, .98]), L_TOUCH | {4: 1.}, None))
+pair('revolver', ['revolver', 'revolver-drum'], (-.08, -.13, -.16), (.08, .11, .13), ([-.002, .0075, -.0385], .014, .030), lambda s: (left(s, -.019, .034, -.030, [.03, -.06, 1]), L_TOUCH, 'pistolHelp'), 'pistol')
+pair('dart', ['dart', 'dart-barrel'], (-.08, -.13, -.16), (.08, .11, .13), ([-.002, .0085, -.036], .014, .026), lambda s: (left(s, -.019, .030, -.036, [.03, -.06, 1]), L_TOUCH, 'revolverHelp'), 'pistol')
+pair('twins', ['twin'], (-.08, -.13, -.16), (.08, .11, .13), ([-.002, .0085, -.037], .014, .020), None, 'pistol')
+LONG = ((-.08, -.13, -.42), (.08, .11, .13))
+pair('shotgun', ['shotgun', 'shotgun-pump'], *LONG, ([-.002, .0085, -.037], .016, .018), lambda s: (under(s, -.325, .052, .020), U_TOUCH, cradle(s, -.325, .018, .05)))
+pair('carbine', ['carbine', 'carbine-mag'], *LONG, ([-.002, .0085, -.037], .016, .018), lambda s: (under(s, -.215, .078, .022), U_TOUCH, cradle(s, -.215, .045, .07)))
+pair('rifle', ['rifle', 'rifle-mag'], *LONG, ([-.002, .0085, -.037], .016, .018), lambda s: (under(s, -.235, .046, .020), U_TOUCH, cradle(s, -.235, .018, .05)))
+
+if not ONLY or 'magazine' in ONLY:
+    s = mirrored(Solid(gun(['pistol-mag']), (-.06, -.13, -.06), (.06, .05, .11)))
+    work('magazine', s, left(s, -.045, -.050, .034, [.26, -.65, .70]), {3: .5, 4: 1.2, 6: .6, 7: 1.2} | FINGERS)
+
+
+def moved(name, by):
+    def go():
+        x = np.array(OLD[name]['solved']); x[:3] += by
+        return x
+    return go
+
+
+for name, files, lo, hi, by, index, thumb, toward in (
+    ('carbineMag', ['carbine-mag'], (-.06, -.16, -.20), (.06, .07, -.03), (.002, -.030, -.142), -.064, -.060, -.100),
+    ('rifleMag', ['rifle-mag'], (-.07, -.10, -.20), (.07, .07, -.02), (.004, .045, -.125), -.012, -.018, -.086),
+):
+    if ONLY and name not in ONLY: continue
+    s = mirrored(Solid(gun(files), lo, hi))
+    work(name, s, left(s, index, thumb, toward, [.26, -.65, .70]), {3: .5, 4: 1.2, 6: .6, 7: 1.2} | FINGERS, moved('magazine', by))
+
+if not ONLY or 'bolt' in ONLY:
+    # A fist around the knob: the palm to its right, the fingers in front of it, the thumb above.
+    s = Solid(gun(['rifle', 'rifle-bolt']), (-.06, -.06, -.15), (.14, .12, .15)); c = np.array([.0512, .0368, .0095])
+    turn = np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.]]) @ Ro.from_euler('x', 12, degrees=True).as_matrix()
+    def extra(x, M):
+        tp = tips(M); mid = at(M, 6, (BON[6] + BON[7]) / 2 + [0, -.008, 0])
+        return np.concatenate([2. * (mid - c - [0, -.002, -.011]), 1.2 * (at(M, 4, TIP[0] + [.006, 0, .008]) - c - [-.001, .011, .004]), .02 * (M[1][:3, 2] - turn[:, 2])])
+    work('bolt', s, extra, {4: 1., 6: 1.2, 7: 1.2, 9: .6, 10: .6}, lambda: close(s, laid(turn, 5, c + [.022, .004, .020], [-.5, .2, -.1, .3, .3]), (.5, .5, .3)))
+
+if not ONLY or 'loader' in ONLY:
+    # Fingertips around a knob, the hand behind it.
+    s = mirrored(Solid(gun(['revolver-loader']), (-.05, -.05, -.02), (.05, .05, .09)))
+    turn = Ro.from_euler('YXZ', (18, 20, 20), degrees=True).as_matrix()
+    def extra(x, M):
+        tp = tips(M)
+        pad = lambda f: at(M, 4 + 3 * f, TIP[f] + [0, -.006, .009] if f else TIP[0] + [.006, -.002, .009])
+        c = [np.r_[np.array([np.cos(q), np.sin(q)]) * .0100, .044] for q in np.radians((205, 75, 15))]
+        return np.concatenate([1.6 * (pad(0) - c[0]), 1.4 * (pad(1) - c[1]), 1.4 * (pad(2) - c[2]), .03 * (M[1][:3, 2] - turn[:, 2])])
+    def go():
+        x = laid(turn, 8, (.012, .050, .118), [-.5, .5, -.1, .4, .4]); x[11:] = [.8, 0, .6, .3, .85, 0, .6, .3, 1.0, 0, .8, .5, 1.1, 0, .9, .6]
+        return x
+    work('loader', s, extra, {4: 1.2, 7: 1.2, 10: 1.2, 13: .5}, go)
+
+# Several of these may run side by side.
+import fcntl
+lock = open('out/grips/lock', 'w'); fcntl.flock(lock, fcntl.LOCK_EX)
+names = sorted(set(OLD) | set(NEW), key=lambda n: (list(OLD) + list(NEW)).index(n))
+if ONLY: OLD = json.load(open(FILE)); names = list(OLD) + [n for n in NEW if n not in OLD]
 rows = []
-for name, x in NEW.items():
-    o = dict(palm=T_of(x).ravel()[:12].round(5).tolist(), bones=unpackE(x).ravel().round(3).tolist(), solved=x.round(5).tolist())
+for name in names:
+    if name in NEW:
+        x = NEW[name]; o = dict(palm=T_of(x).ravel()[:12].round(5).tolist(), bones=unpackE(x).ravel().round(3).tolist(), solved=x.round(5).tolist())
+    else: o = OLD[name]
     rows.append(f'  "{name}": ' + json.dumps(o, separators=(',', ':')))
 open(FILE, 'w').write('{\n' + ',\n'.join(rows) + '\n}\n')

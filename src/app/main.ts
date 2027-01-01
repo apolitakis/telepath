@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
-import { armed, gunNear, newArm, take } from '../sim/guns.ts';
+import { armed, GUN_IDS, gunNear, newArm, take, type GunId } from '../sim/guns.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
 import { lucid, pace as paceOf } from '../sim/lucid.ts';
@@ -69,7 +69,7 @@ const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DE
 const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: DISTRICT_AIR, hulls: DISTRICT_HULLS };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
-  plaza: { name: 'The plaza', place: CITY, area: AREAS[0] }, roof: { name: 'The roof', place: HIGH, area: AREAS[0] }, crossing: { name: 'The crossing', place: CROSS, area: AREAS[1] },
+  plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
 };
 const WHERE = Object.keys(PLACES) as Where[];
 let where: Where = options.map === 'crossing' || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
@@ -85,7 +85,7 @@ function fresh(old?: World): World {
   const start = options.at && { x: options.at[0], y: options.at[1], z: options.at[2], yaw: (options.at[3] ?? 0) * radians };
   const { plan } = lesson;
   const scene = demo.on ? demo.scene : null;
-  const situation = scene ? { id: `demo-${scene.id}`, name: scene.name, people: scene.people, start: scene.start } : plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high() ? { id: 'roof', name: 'The roof', people: ROOF_PEOPLE } : waiting()[waits];
+  const situation = scene ? { id: `demo-${scene.id}`, name: scene.name, people: scene.people, start: scene.start } : plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high() ? { id: 'roof', name: 'Rooftop', people: ROOF_PEOPLE } : waiting()[waits];
   const w = createWorld({ ...PLACES[where].place }, options.seed, start ? { ...situation, start } : situation, KINDS, old);
   const [left, right] = options.hands as (HalfId | '')[];
   if (!old) [w.powers.left, w.powers.right] = SYSTEMS[system].hands;
@@ -112,6 +112,8 @@ const controls = new Controls(window, settings);
 const pages = new Pages(settings);
 const voices = new Voices();
 const sound = new Sound(settings);
+sound.walls = (x, y, z, dx, dy, dz, far) => world.space.ray(x, y, z, dx, dy, dz, far, false)?.t ?? null;
+if (!options.mute) sound.load();
 controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
 
@@ -125,7 +127,10 @@ const dark = h('div.dark');
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
 document.body.append(view.canvas, voices.root, dot, focus.root, offer, hint, lesson.root, panel.root, word, playing, dark, pages.root, perf);
-pages.first = [{ label: 'Learn the powers', press: () => { learn = true; pages.onGo(); } }, { label: 'Watch every power', press: () => { watch(0); pages.onGo(); } }];
+pages.first = [
+  { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
+  { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
+];
 
 /** The eyes at the last tick and the one before, to draw between. */
 const eyes = {
@@ -180,7 +185,20 @@ function say(text: string, forSeconds = 1.6): void {
 }
 let quiet = 0;
 
-/** Guns are an experiment, and one setting takes them out. */
+/** The gun you look at between the shelves, by name, and what it's good for. */
+let looked: GunId | null = null;
+function browse(): void {
+  const pick = world.arm.shelves?.pick ?? null;
+  // It stays until you have chosen, and a moment longer.
+  const now = pick ?? looked;
+  if (now && pick !== looked) {
+    say(GUNS[now].name, pick ? 60 : 1);
+    under.textContent = GUNS[now].line;
+  }
+  looked = pick;
+}
+
+/** One setting takes the guns out. */
 function holster(): void {
   const { arm } = world;
   const on = settings.guns > 0 && !lesson.plan && !demo.on;
@@ -204,8 +222,9 @@ function tick(from: InputFrame): void {
   lesson.tick(world, input, controls.device);
   view.works.mark = marked();
   rumble();
+  browse();
   if (world.player.gone) {
-    if (out === 0) say('They got you. From the top', 2.4);
+    if (out === 0) say('Knocked out. Restarting', 2.4);
     if (++out > 80) return restart();
   }
   if (world.happened.some((e) => e.what === 'post')) {
@@ -226,63 +245,64 @@ function tick(from: InputFrame): void {
       eyes.fly = { ...was, left: FLY };
       eyes.from = eyes.to;
       eyes.tall = eyes.to.tall;
-      if (e.what === 'enter') first('enter', 'Again, at nobody, takes you home');
-      else if (e.how === 1 && !world.player.gone) first('torn', 'A hit pulls you back into your own body');
-    } else if (e.what === 'prize') say(world.happened.some((o) => o.what === 'cry') ? 'It cries out! Get it home, to the gold ring' : 'It sleeps on. Get it home, to the gold ring', 4);
-    else if (e.what === 'win') say(`Home in ${Math.floor(world.tick / 3600)}:${String(Math.floor(world.tick / 60) % 60).padStart(2, '0')}. ${known ? 'They know your face now' : 'Nobody saw a thing'}`, 7);
-    else if (e.what === 'drop') say(world.prize?.by === -1 ? 'They let it fall. A thread of light marks it' : 'It fell', 3);
+      if (e.what === 'enter') first('enter', 'Use it again on empty space to return to your body', 3);
+      else if (e.how === 1 && !world.player.gone) first('torn', 'Taking damage returns you to your body');
+    } else if (e.what === 'prize') say(world.happened.some((o) => o.what === 'cry') ? 'Alarm raised. Carry the memory to the gold ring' : 'Memory taken. Carry it to the gold ring', 4);
+    else if (e.what === 'win') say(`Completed in ${Math.floor(world.tick / 3600)}:${String(Math.floor(world.tick / 60) % 60).padStart(2, '0')}. ${known ? 'You were seen' : 'Undetected'}`, 7);
+    else if (e.what === 'drop') say(world.prize?.by === -1 ? 'Memory dropped. Follow the light trail' : 'Memory dropped', 3);
     else if (e.what === 'pick') say(named(), 1.4);
     else if (e.what === 'take') say(FEELING[e.feeling!].carry, 2);
-    else if (e.what === 'fizzle' && e.how > 0) say('Too far', 0.7);
-    else if (e.what === 'fizzle' && world.powers.right === 'give' && world.powers.carry && e.hand === 'right') say('Nobody there to give it to', 1.4);
-    else if (e.what === 'empty') say(EMPTY[world.powers[e.hand!] ?? 'give'] ?? 'Nothing to give yet. Borrow first', 1.8);
-    else if (e.what === 'wish') say(ACT[(world.people[e.who - 1].mind.plans.at(-1) ?? world.people[e.who - 1].mind.wants as { act: 'go' }).act] + (world.people[e.who - 1].mind.plans.length > 0 ? ', after that' : ''), 1.2);
-    else if (e.what === 'wont') say(`Too ${{ fear: 'scared', anger: 'angry', grief: 'sad', calm: 'calm', longing: 'far away' }[e.feeling!]} for that`, 1.6);
-    else if (e.what === 'wonder') first('wonder', 'They look where the idea came from. Be somewhere else', 3.4);
-    else if (e.what === 'shatter') first('shatter', 'Somebody touched it. That hurts, and they trust their eyes less', 3.4);
-    else if (e.what === 'join') say(e.how === 1 ? 'One voice' : `${['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][e.how]} voices`, 1.2);
-    else if (e.what === 'given' && e.feeling) say(`You keep theirs, they get your ${FEELING[e.feeling].name.toLowerCase()}`, 2.4);
-    else if (e.what === 'given') first('given legs', 'Now they walk to each other, and feel the same');
-    else if (e.what === 'throw') first('throw', 'Theirs now, and it spills onto whoever stands close');
-    else if (e.what === 'lie' && world.powers.thing === 'memory' && world.powers.right === 'give') first(e.who === held ? 'laid' : 'handed', e.who === held ? 'They remember you there, and go there' : 'Now they remember it, and go there');
-    else if (e.what === 'trade') first('trade', 'Each wakes up in the other’s body');
-    else if (e.what === 'refuse') say(e.how < 1 ? 'Too set on you. Daze them with Spikes first' : world.people[e.who - 1].kind.flies ? 'Nobody in there. Follow the thread' : world.people[e.who - 1].shut ? 'The helmet shuts you out' : 'Not twice', 1.4);
-    else if (e.what === 'hush' && e.who === PLAYER) say('Hushed. Nothing leaves your head for a while', 2.6);
+    else if (e.what === 'fizzle' && e.how > 0) say('Out of range', 0.7);
+    else if (e.what === 'fizzle' && world.powers.right === 'give' && world.powers.carry && e.hand === 'right') say('No target', 1.4);
+    else if (e.what === 'empty') say(EMPTY[world.powers[e.hand!] ?? 'give'] ?? 'Nothing to give. Take something first', 1.8);
+    else if (e.what === 'wish') say(ACT[(world.people[e.who - 1].mind.plans.at(-1) ?? world.people[e.who - 1].mind.wants as { act: 'go' }).act] + (world.people[e.who - 1].mind.plans.length > 0 ? ' (queued)' : ''), 1.2);
+    else if (e.what === 'wont') say(`Refused: too ${{ fear: 'scared', anger: 'angry', grief: 'sad', calm: 'calm', longing: 'distracted' }[e.feeling!]}`, 1.6);
+    else if (e.what === 'wonder') first('wonder', 'Targets look for the source afterward. Move away', 3.4);
+    else if (e.what === 'shatter') first('shatter', 'Illusion broken. You take damage, and they grow wary', 3.4);
+    else if (e.what === 'join') say(`Choir: ${e.how}`, 1.2);
+    else if (e.what === 'given' && e.feeling) say(`Emotions swapped. They now feel your ${FEELING[e.feeling].name.toLowerCase()}`, 2.4);
+    else if (e.what === 'given') first('given legs', 'Linked. They walk to each other and share emotions');
+    else if (e.what === 'throw') first('throw', 'Emotion given. It also spreads to anyone nearby');
+    else if (e.what === 'lie' && world.powers.thing === 'memory' && world.powers.right === 'give') first(e.who === held ? 'laid' : 'handed', e.who === held ? 'They now remember you there and will investigate' : 'They now hold the memory and will investigate');
+    else if (e.what === 'trade') first('trade', 'Minds swapped. Each controls the other’s body');
+    else if (e.what === 'refuse') say(e.how < 1 ? 'Target is alert. Stun with Spike first' : world.people[e.who - 1].kind.flies ? 'Drones have no mind. Follow the line to its pilot' : world.people[e.who - 1].shut ? 'Blocked by helmet' : 'No effect a second time', 1.4);
+    else if (e.what === 'hush' && e.who === PLAYER) say('Silenced. Powers are disabled for a short time', 2.6);
     else if (e.what === 'thing') sayThing();
-    else if (e.what === 'leap') first('leap', 'Jump again up there, and you fly', 3);
-    else if (e.what === 'crawl') first('crawl', 'Bullet Time uses up your focus', 3);
-    else if (e.what === 'stopped') first('stopped', 'Your other hand sends them home', 3);
-    else if (e.what === 'snatch') first('snatch', 'That was his gun', 2.2);
-    else if (e.what === 'close') first('close', 'That close wakes you up. Focus comes back', 3);
-    else if (e.what === 'awe') first('awe', 'They saw that. Seeing it often enough breaks them', 3.4);
-    else if (e.what === 'spent') say('No focus left. Stand still for a moment', 1.6);
-    else if (e.what === 'draw') first('draw', 'Nobody ever taught you this. Watch it wander', 3);
-    else if (e.what === 'fire' && ++fired === 7 && !basic()) first('lend', 'Listen to a guard as you aim. They know how', 3.6);
-    else if (e.what === 'ping') first('ping', 'Armor. It holds for a few', 2.4);
-    else if (e.what === 'plate') first('plate', 'That plate is gone. Yellow is soft', 3);
-    else if (e.what === 'rob') first('rob', 'Theirs now. There’s no second magazine', 2.8);
-    else if (e.what === 'toss') first('toss', 'Empty, and still heavy', 2.4);
-    else if (e.what === 'keys') first('keys', 'Their keys are yours');
-    else if (e.what === 'cover') first('cover', 'The crowd covers it');
-    else if (e.what === 'ring') first('ring', 'They heard that', 2);
-    else if (e.what === 'knot') first('knot', 'They walk when you walk');
-    else if (e.what === 'forget') first(world.powers.memory ? 'borrowed' : 'forget', world.powers.memory ? 'You can’t read minds while you hold it' : 'You forget along with them');
-    else if (e.what === 'echo') first('echo', 'Your hands come back when it ends');
-    else if (e.what === 'twitch') first('twitch', 'Your hand is on their arm');
-    else if (e.what === 'draft') first(world.powers.draft?.half ?? '', world.powers.draft?.half === 'trade' ? 'Look at whom they trade with' : 'Hold, and drag yourself away');
-    else if (e.what === 'aim' && Math.hypot(world.people[e.who - 1].gun.x - world.player.x, world.people[e.who - 1].gun.z - world.player.z) < 2) first('aim', 'Black means a gun is on you', 3);
-    else if (['jab', 'soak', 'lie'].includes(e.what) && e.who !== PLAYER && world.people[e.who - 1]?.kind.choir) first('choir', 'Three bodies, one mind', 3);
-    else if (e.what === 'tie' && e.how < 1) say('Now somebody else', 1.4);
-    else if (e.what === 'tie') first('tie', 'What one feels, the other feels');
+    else if (e.what === 'leap') first('leap', 'Press Jump again in mid-air to Fly', 3);
+    else if (e.what === 'crawl') first('crawl', 'Bullet Time drains Focus while active', 3);
+    else if (e.what === 'stopped') first('stopped', 'Use your right hand to return the bullets', 3);
+    else if (e.what === 'snatch') first('snatch', 'Disarmed', 2.2);
+    else if (e.what === 'close') first('close', 'Near miss. Focus restored', 3);
+    else if (e.what === 'awe') first('awe', 'Witnesses are shaken. Repeated displays make them panic', 3.4);
+    else if (e.what === 'spent') say('Out of Focus. Stand on solid ground to recharge', 1.6);
+    else if (e.what === 'draw') first('racks', 'Hold the same button to choose another weapon', 3.4);
+    else if (e.what === 'fire' && ++fired === 2) first('draw', 'You are untrained. Expect your aim to drift', 3);
+    else if (e.what === 'fire' && fired === 7 && !basic()) first('lend', 'Hold Listen on a guard while aiming to borrow their skill', 3.6);
+    else if (e.what === 'ping') first('ping', 'Armor absorbs the first few hits', 2.4);
+    else if (e.what === 'plate') first('plate', 'Armor plate broken. Aim for the yellow areas', 3);
+    else if (e.what === 'rob') first('rob', 'Weapon taken. It has no spare magazine', 2.8);
+    else if (e.what === 'toss') first('toss', 'Out of ammo. Weapon thrown', 2.4);
+    else if (e.what === 'keys') first('keys', 'Keys acquired');
+    else if (e.what === 'cover') first('cover', 'The crowd masks your power use');
+    else if (e.what === 'ring') first('ring', 'A Listener heard your power use', 2.4);
+    else if (e.what === 'knot') first('knot', 'Linked. They move when you move');
+    else if (e.what === 'forget') first(world.powers.memory ? 'borrowed' : 'forget', world.powers.memory ? 'Listen is disabled while you hold a memory' : 'Listen is disabled for 5 seconds');
+    else if (e.what === 'echo') first('echo', 'Powers are disabled until the Echo ends');
+    else if (e.what === 'twitch') first('twitch', 'Your right hand is numb briefly');
+    else if (e.what === 'draft') first(world.powers.draft?.half ?? '', world.powers.draft?.half === 'trade' ? 'Keep holding and look at the second target' : 'Keep holding and drag to where they should believe you are');
+    else if (e.what === 'aim' && Math.hypot(world.people[e.who - 1].gun.x - world.player.x, world.people[e.who - 1].gun.z - world.player.z) < 2) first('aim', 'A black line means a gun is aimed at you', 3);
+    else if (['jab', 'soak', 'lie'].includes(e.what) && e.who !== PLAYER && world.people[e.who - 1]?.kind.choir) first('choir', 'The Chorus shares one mind across three bodies', 3);
+    else if (e.what === 'tie' && e.how < 1) say('Select a second target', 1.4);
+    else if (e.what === 'tie') first('tie', 'Linked. They share emotions and damage');
   }
-  if (world.arm.from > 0 && world.arm.steady > 0.6) first('steady', 'Their training, in your hand. The bang breaks it', 3.4);
-  if (listening && !basic() && world.prize && world.prize.by < 0 && !world.prize.won) first('where', 'Up there. Every mind here knows a way in', 3.5);
+  if (world.arm.from > 0 && world.arm.steady > 0.6) first('steady', 'Aim steadied with borrowed skill. Firing ends it', 3.4);
+  if (listening && !basic() && world.prize && world.prize.by < 0 && !world.prize.won) first('where', 'The vault is upstairs. Listen to minds to find a way in', 3.5);
   if (word.style.opacity === '0' && world.people.some((p) => {
     const b = p.mind.where.get(PLAYER);
     return b && !p.down && !p.ridden && b.sure > 0.6 && sideOf(p.mind, PLAYER) === 'foe' && Math.hypot(b.x - world.player.x, b.z - world.player.z) > 3 && Math.hypot(b.x - world.player.x, b.z - world.player.z) < 14 && b.tick < world.tick - 20;
-  })) first('ghost', 'That shape is where they think you are', 3);
+  })) first('ghost', 'The outline shows where they think you are', 3);
   const { left, right } = world.powers;
-  if (((world.player.pressed & BUTTON.left && !left) || (world.player.pressed & BUTTON.right && !right)) && !world.powers.ride && !standAhead(world)) say(left || right ? 'Empty hand' : 'Empty hands. The stands have powers', 1.4);
+  if (((world.player.pressed & BUTTON.left && !left) || (world.player.pressed & BUTTON.right && !right)) && !world.powers.ride && !standAhead(world)) say(left || right ? 'No power in that hand' : 'No powers equipped. Pick one up at a stand', 1.4);
   if (eyes.fly.left > 0) eyes.fly.left -= DT;
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
   const rise = eyes.to.y - eyes.from.y;
@@ -306,13 +326,15 @@ function rumble(): void {
   const { pads, device } = controls;
   if (device === 'keys' || demo.on) return;
   const now = performance.now();
+  const kick = GUNS[world.arm.kind].kick;
   for (const { what, how } of world.happened) {
     if (what === 'cast') pads.rumble(0, 0.35, 40, now);
     else if (what === 'jab') pads.rumble(0.45, 0.5, 80, now);
     else if (what === 'crack') pads.rumble(1, 0.8, 190, now);
     else if (what === 'take' || what === 'throw' || what === 'knot' || what === 'enter') pads.rumble(0.35, 0.7, 110, now);
     else if (what === 'tie' || what === 'lie' || what === 'trade' || what === 'forget' || what === 'twitch') pads.rumble(0.1, 0.6, 70, now);
-    else if (what === 'fire') pads.rumble(0.55, 0.9, 70, now);
+    else if (what === 'fire') pads.rumble(Math.min(1, 0.35 + kick * 4), 0.9, 60 + kick * 400, now);
+    else if (what === 'rack' || what === 'choose') pads.rumble(0.15, 0.45, 50, now);
     else if (what === 'plate') pads.rumble(0.5, 0.4, 90, now);
     else if (what === 'slam' || what === 'kick' || what === 'push' || what === 'return' || what === 'burst') pads.rumble(1, 0.7, 170, now);
     else if (what === 'leap' || what === 'recoil' || what === 'grip' || what === 'kickoff') pads.rumble(0.4, 0.5, 90, now);
@@ -334,7 +356,7 @@ function named(): string {
 
 /** What a hand says when it has nothing to work with. */
 const EMPTY: Partial<Record<HalfId, string>> = {
-  wish: 'Pick somebody first, with your left hand', send: 'Set something down first', conduct: 'Nobody sings yet. Gather somebody', give: 'Nothing to give yet. Borrow first',
+  wish: 'Select a target with your left hand first', send: 'Place an illusion first', conduct: 'No followers. Gather someone first', give: 'Nothing to give. Take something first',
 };
 
 /** After the setting changes: only the basic powers, or all of them. */
@@ -434,7 +456,7 @@ function perform(from: InputFrame): InputFrame {
   if (pressed & BUTTON.use) {
     demo.stop();
     world.mercy = safe || high();
-    say('Your turn', 2);
+    say('You have control', 2);
     nudge = performance.now() + 800;
     return { ...STILL, yaw: controls.yaw, pitch: controls.pitch };
   }
@@ -457,8 +479,8 @@ lesson.onEnd = () => {
   Object.assign(controls, { yaw, pitch });
   settle();
   const left = untaught();
-  say(left ? (left === TEACHERS[0] ? 'Now pick a power' : 'That’s all of it. Pick the next one') : basic() ? 'You know all the basic powers' : 'That was the last one', 4);
-  under.textContent = basic() ? 'Take the lift down to the city' : 'Or take the lift down to the city';
+  say(left ? (left === TEACHERS[0] ? 'Tutorial complete. Choose a power' : 'Tutorial complete. Choose the next power') : basic() ? 'Tutorial complete' : 'All tutorials complete', 4);
+  under.textContent = basic() ? 'Take the elevator down to the city' : 'Or take the elevator down to the city';
 };
 const untaught = (): (typeof TEACHERS)[number] | undefined => (basic() ? [] : TEACHERS).find((s) => !finished().includes(taughtBy(s.kit)));
 const teachThis = (): void => {
@@ -469,8 +491,8 @@ const teachThis = (): void => {
   lesson.stop();
   if (basic() && id === 'basics' && !finished().includes('lucid')) return teach('lucid');
   restart();
-  say('The roof', 1.6);
-  under.textContent = basic() ? 'Take the lift down to the city' : 'Pick a power, or take the lift down';
+  say('Tutorial skipped', 1.6);
+  under.textContent = basic() ? 'Take the elevator down to the city' : 'Choose a power, or take the elevator down';
 };
 const point = new Vector3();
 function marked(): Vector3 | null {
@@ -510,6 +532,10 @@ function look(part: number): Eyes {
   const pace = Math.min(1, Math.hypot(p.vx, p.vz) / 7) * (p.grounded ? 1 : 0);
   const passed = Math.max(0, Math.min(0.1, real - eyes.seen));
   eyes.seen = real;
+  // A rifle held by trained hands is a long look ahead.
+  const { arm } = world;
+  const far = arm.kind === 'rifle' && arm.out && arm.up > 0.9 && arm.load === 0 && !arm.shelves && !world.powers.ride ? arm.steady : 0;
+  controls.zoom += (far - controls.zoom) * (1 - Math.exp(-passed * 9));
   // Everything here moves with the frame, not with the tick, or a fast screen shows steps.
   const toward = (now: number, want: number, rate: number): number => now + (want - now) * (1 - Math.exp(-passed * rate));
   const between = (a: number, b: number): number => a + (b - a) * part;
@@ -530,7 +556,7 @@ function look(part: number): Eyes {
     x: way(from.x, to.x, eyes.fly.x),
     y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
-    yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob + eyes.lean, stride, low: eyes.low,
+    yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob + eyes.lean, stride, low: eyes.low, wide: -27 * controls.zoom,
   };
   return behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, p, world.space, settings.flight, settings.rush, passed);
 }
@@ -579,7 +605,7 @@ async function dress(): Promise<void> {
 let writing: HTMLTextAreaElement | null = null;
 
 function play(): void {
-  if (pages.open === 'title') begin();
+  if (pages.base === 'title') begin();
   writing = null;
   pages.show(null);
   controls.active = true;
@@ -605,7 +631,7 @@ let learn = false;
 
 /** From the top, with whatever is on: the scene, the lesson, or the people who wait here. */
 const startOver: Row = {
-  label: 'Start over', press: () => {
+  label: 'Restart', tip: 'Restarts the current encounter or tutorial.', press: () => {
     if (demo.on) watch(demo.at);
     else if (lesson.plan) teach(lesson.plan.id);
     else restart();
@@ -622,34 +648,33 @@ pages.tools = (): Row[] => {
   const cycle = (list: number, at: number, by: number): number => (at + by + list) % list;
   const done = (id: string): boolean => finished().includes(id);
   return [
-    { label: 'Powers', value: () => SETTINGS.powers.levels[settings.powers], change: () => { settings.powers = 1 - settings.powers; pages.onSet(); pages.draw(); }, tip: SETTINGS.powers.tip },
-    ...(basic() ? [] : [{ label: 'Power set', value: () => SYSTEMS[system].name, change: (by: number) => wield(system + by), tip: () => `${SYSTEMS[system].line}. ${SYSTEMS[system].cost}.` }]),
-    { label: 'Teach me', value: () => (done(SYSTEMS[system].id) ? 'Again' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'One step at a time, with people who don’t mind.' },
-    { label: 'Watch every power', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Somebody else’s hands play all of them, one after another.' },
-    { label: 'Who’s here', value: () => (high() ? 'The roof' : waiting()[waits].name), change: (by) => { quit(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Starts over with other people.' },
-    { label: 'Place', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'The plaza, the roof where powers are taught, or a whole block with a skywalk and a station.' },
+    { head: 'Powers', label: SETTINGS.powers.label, value: () => SETTINGS.powers.levels[settings.powers], change: () => { settings.powers = 1 - settings.powers; pages.onSet(); pages.draw(); }, tip: SETTINGS.powers.tip },
+    ...(basic() ? [] : [{ label: 'Power Set', value: () => SYSTEMS[system].name, change: (by: number) => wield(system + by), tip: () => `${SYSTEMS[system].line}. ${SYSTEMS[system].cost}.` }]),
+    { label: 'Tutorial', value: () => (done(SYSTEMS[system].id) ? 'Replay' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} Steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'Practice this power set step by step on the training rooftop.' },
+    { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
+    ...(basic() ? [] : [{ label: 'Flight', value: () => (world.powers.wings ? 'All Power Sets' : 'Lucid Only'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Which power sets can fly. Press Jump in mid-air to take off.' }]),
+    { head: 'Scenario', label: 'Map', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'Plaza, the training Rooftop, or the Crossing, a full city block.' },
+    { label: 'Encounter', value: () => (high() ? 'Rooftop' : waiting()[waits].name), change: (by) => { quit(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Restarts with a different group of characters.' },
     startOver,
-    { label: 'Add', value: () => KINDS[CROWD[adds]].name, change: (by) => void (adds = cycle(CROWD.length, adds, by)), press: () => add(CROWD[adds]), tip: 'Press to put one in front of you.' },
-    { label: 'Everybody feels', value: () => (moods < 0 ? 'As they do' : FEELING[FEELINGS[moods]].name), change: (by) => {
+    { label: 'Spawn Character', value: () => KINDS[CROWD[adds]].name, change: (by) => void (adds = cycle(CROWD.length, adds, by)), press: () => add(CROWD[adds]), tip: 'Select to spawn one in front of you.' },
+    { label: 'Set All Emotions', value: () => (moods < 0 ? 'Default' : FEELING[FEELINGS[moods]].name), change: (by) => {
       moods = cycle(FEELINGS.length, moods < 0 && by < 0 ? 0 : moods, by);
       for (const p of world.people) Object.assign(p.mind, { feels: { what: FEELINGS[moods], much: 1, about: -1 }, wants: { do: 'post' } });
     } },
-    { label: 'Time', value: () => ['Stands still', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'You always move. Stands still stops only the others.' },
-    ...(basic() ? [] : [{ label: 'Flying', value: () => (world.powers.wings ? 'With every power' : 'Only with Lucid'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Jump, and jump again in the air.' }]),
-    { label: 'Minds', value: () => (showMinds ? 'All five parts' : basic() ? 'Hidden' : 'When you Listen'), change: () => void (showMinds = !showMinds), tip: 'What they see, believe, feel, want and remember.' },
-    ...(settings.guns > 0 ? [{ label: 'Gun', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Put away'), change: () => {
-      // Around in a circle: the pistol, a guard's, none.
+    { label: SETTINGS.city.label, tip: SETTINGS.city.tip, value: () => (SETTINGS.city.levels as readonly string[])[settings.city], change: (by) => { settings.city = cycle(CITIES.length, settings.city, by); pages.onSet(); } },
+    { head: 'Debug', label: 'Time Scale', value: () => ['Frozen', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'Affects everyone except you.' },
+    { label: 'Invulnerability', value: () => (safe ? 'On' : 'Off'), change: () => { safe = !safe; world.mercy = safe || high(); }, tip: 'On: hits no longer knock you out.' },
+    { label: 'Mind Details', value: () => (showMinds ? 'Always' : basic() ? 'Off' : 'While Listening'), change: () => void (showMinds = !showMinds), tip: 'Shows what each character sees, believes, feels, wants and remembers.' },
+    ...(settings.guns > 0 ? [{ label: 'Weapon', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Holstered'), change: (by: number) => {
+      // Around in a circle, and then none.
       holster();
       const { arm } = world;
-      if (arm.out && arm.kind === 'taken') {
-        take(arm, 'pistol');
-        arm.out = false;
-      } else if (arm.out) take(arm, 'taken');
-      else arm.out = true;
-    }, tip: 'Weak on purpose. Turn guns off for good on the pause page.' }] : []),
-    { label: 'Hits', value: () => (safe ? 'Can’t stop you' : 'Knock you out'), change: () => { safe = !safe; world.mercy = safe || high(); } },
-    { label: 'City', value: () => (SETTINGS.city.levels as readonly string[])[settings.city], change: (by) => { settings.city = cycle(CITIES.length, settings.city, by); pages.onSet(); } },
-    { label: 'Save a clip', press: () => void film(), tip: 'The last 5 seconds you played, as a small file.' },
+      const at = arm.out ? GUN_IDS.indexOf(arm.kind) + by : by > 0 ? 0 : GUN_IDS.length - 1;
+      arm.out = at >= 0 && at < GUN_IDS.length;
+      take(arm, GUN_IDS[at] ?? 'pistol');
+    }, tip: 'In play, hold the weapon button to choose. Turn Firearms off under Settings, Gameplay.' }] : []),
+    { label: 'Save Clip', press: () => void film(), tip: 'Saves the last 5 seconds of play as a GIF.' },
+
   ];
 };
 const speeds = [0, 0.35, 1];
@@ -699,7 +724,7 @@ function chase(now: number): void {
   if (!controls.active || demo.on || controls.device !== 'keys' || document.pointerLockElement || options.manual) return;
   if (now > nudge) {
     nudge = Infinity;
-    say('Click to catch the mouse', 2.5);
+    say('Click to capture the mouse', 2.5);
   }
   if (now < again || refused > 20) return;
   if (!(navigator.userActivation?.isActive ?? refused < 3)) return;
@@ -723,11 +748,11 @@ pages.onSet = () => {
 };
 pages.extra = () => {
   if (notes.length === 0) return null;
-  const copy = h('button', { type: 'button' }, h('u', null, `Copy ${notes.length === 1 ? 'your note' : `${notes.length} notes`}`));
+  const copy = h('button', { type: 'button' }, h('u', null, `Copy ${notes.length === 1 ? '1 Feedback Note' : `${notes.length} Feedback Notes`}`));
   copy.addEventListener('click', () => {
-    navigator.clipboard.writeText(asText(notes)).then(() => (copy.textContent = 'Copied. Paste them to Claude'), () => copy.replaceWith(h('textarea', { value: asText(notes), rows: 6, style: 'width:100%' })));
+    navigator.clipboard.writeText(asText(notes)).then(() => (copy.textContent = 'Copied. Paste them into the chat'), () => copy.replaceWith(h('textarea', { value: asText(notes), rows: 6, style: 'width:100%' })));
   });
-  const wipe = h('button', { type: 'button', onclick: () => { clearNotes(); notes = []; pages.draw(); } }, h('u', null, 'Throw away'));
+  const wipe = h('button', { type: 'button', onclick: () => { clearNotes(); notes = []; pages.draw(); } }, h('u', null, 'Delete All'));
   return h('p.small', { style: 'display:flex;gap:18px' }, copy, wipe);
 };
 
@@ -757,7 +782,7 @@ function write(): void {
   controls.active = false;
   controls.release();
   const box = h('textarea', { maxLength: 600, 'aria-label': 'Your note' }) as HTMLTextAreaElement;
-  const panel = h('div.note', null, box, h('p', null, h('kbd', null, 'Enter'), 'keeps it with this spot', h('kbd', null, 'Esc'), 'drops it'));
+  const panel = h('div.note', null, box, h('p', null, h('kbd', null, 'Enter'), 'Save', h('kbd', null, 'Esc'), 'Cancel'));
   writing = box;
   const done = (keep: boolean): void => {
     if (!writing) return;
@@ -765,7 +790,7 @@ function write(): void {
     panel.remove();
     if (keep && box.value.trim()) {
       notes = addNote(world, box.value.trim(), `look ${worn}`, __BUILD__);
-      say('Kept. Copy your notes from the pause page');
+      say('Note saved. Copy notes from the pause menu');
     }
     pages.onGo();
   };
@@ -793,29 +818,29 @@ const strip = (): string => {
 let filming = false;
 async function film(): Promise<void> {
   if (filming) return;
-  if (clip.seconds < 0.5) return say('Play a little first', 1.6);
+  if (clip.seconds < 0.5) return say('Nothing recorded yet', 1.6);
   filming = true;
   const bar = h('i');
-  pages.film = { picture: h('div.film', null, bar), main: { label: 'Go on', press: () => pages.onGo() }, rows: [], note: '' };
+  pages.film = { picture: h('div.film', null, bar), main: { label: 'Resume', press: () => pages.onGo() }, rows: [], note: '' };
   pause('clip');
   pages.show('clip');
   const file = await clip.file((done) => (bar.style.width = `${done * 100}%`));
   filming = false;
   const url = URL.createObjectURL(file);
   const name = `telepath-${new Date().toISOString().slice(5, 19).replace(/[T:]/g, '-')}.gif`;
-  const box = h('textarea', { maxLength: 600, 'aria-label': 'Your note', placeholder: 'What is it about?' }) as HTMLTextAreaElement;
-  const goOn: Row = { label: 'Go on', press: () => pages.onGo() };
-  const onward: Row = { label: 'Next power', press: () => { watch(demo.at + 1); pages.onGo(); } };
+  const box = h('textarea', { maxLength: 600, 'aria-label': 'Your note', placeholder: 'Add a note (optional)' }) as HTMLTextAreaElement;
+  const goOn: Row = { label: 'Resume', press: () => pages.onGo() };
+  const onward: Row = { label: 'Next Power', press: () => { watch(demo.at + 1); pages.onGo(); } };
   /** The demonstration waits for the clip, and goes on by itself once that is dealt with. */
   const resume = (): void => {
     if (demo.on) setTimeout(() => pages.open === 'clip' && pages.film === page && pages.onGo(), 1600);
   };
-  const page: Film = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), words: box, main: { label: 'Save', press: () => void keepIt() }, rows: demo.on ? [goOn, onward] : [goOn], note: `${(file.size / 1e6).toFixed(1)} MB. Drop it into the chat.` };
+  const page: Film = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), words: box, main: { label: 'Save', press: () => void keepIt() }, rows: demo.on ? [goOn, onward] : [goOn], note: `${(file.size / 1e6).toFixed(1)} MB. Attach it in the chat.` };
   const show = (): void => {
     if (pages.open === 'clip' && pages.film === page) pages.draw();
   };
   const keepIt = async (): Promise<void> => {
-    page.note = await save(await noted(file, box.value), name).then(() => { resume(); return 'Saved. Drop it into the chat.'; }, () => 'The browser kept it back. Drag the picture out instead.');
+    page.note = await save(await noted(file, box.value), name).then(() => { resume(); return 'Saved. Attach it in the chat.'; }, () => 'Download blocked. Drag the image out instead.');
     show();
   };
   // While you type, no key does anything else.
@@ -835,21 +860,21 @@ async function film(): Promise<void> {
   const place = await Promise.race([shelf, new Promise<null>((go) => setTimeout(go, 1500, null))]);
   if (place) {
     const leave = async (): Promise<void> => {
-      page.note = 'One moment';
+      page.note = 'Uploading…';
       box.disabled = true;
       show();
       try {
         await place.upload(await noted(file, box.value));
-        Object.assign(page, { note: box.value.trim() ? 'It’s here, with your note. Tell Claude to look.' : 'It’s here. Tell Claude to look.', main: goOn, rows: [], words: box.value.trim() ? box : undefined });
+        Object.assign(page, { note: box.value.trim() ? 'Uploaded with your note. Ask Claude to view it.' : 'Uploaded. Ask Claude to view it.', main: goOn, rows: [], words: box.value.trim() ? box : undefined });
         resume();
       } catch {
-        page.note = 'That didn’t work. Save it instead.';
+        page.note = 'Upload failed. Save it as a file instead.';
         box.disabled = false;
       }
       show();
     };
-    Object.assign(page, { main: { label: 'Leave it here for Claude', press: () => void leave() }, note: '' });
-    page.rows.unshift({ label: 'Save it as a file', tip: `${(file.size / 1e6).toFixed(1)} MB, with your note in it.`, press: () => void keepIt() });
+    Object.assign(page, { main: { label: 'Send to Claude', press: () => void leave() }, note: '' });
+    page.rows.unshift({ label: 'Save as File', tip: `${(file.size / 1e6).toFixed(1)} MB, with your note embedded.`, press: () => void keepIt() });
   }
   if (pages.open !== 'clip') return;
   pages.film = page;
@@ -885,14 +910,14 @@ try {
 } catch {
   // As above.
 }
-pages.song = { label: 'Song', value: () => sound.track.title, change: (by) => { sound.skip(by); heard ||= ' '; song(); }, tip: () => sound.track.mood };
+pages.song = { label: 'Music Track', value: () => sound.track.title, change: (by) => { sound.skip(by); heard ||= ' '; song(); }, tip: () => sound.track.mood };
 
 function tool(what: Tool): void {
   if (what === 'pause') pause();
   else if (what === 'note') write();
   else if (what === 'lab') pause('lab');
   else if (what === 'system' && demo.on) watch(demo.after());
-  else if (what === 'system' && basic()) say('Turn on all powers in the settings', 2.4);
+  else if (what === 'system' && basic()) say('Set Available Powers to All in Settings to switch power sets', 3);
   else if (what === 'system') wield(system + 1);
   else if (what === 'teach' && demo.on) teach(SYSTEMS[system].id);
   else if (what === 'teach') teachThis();
@@ -901,7 +926,7 @@ function tool(what: Tool): void {
   else if (what === 'freeze' && !demo.on) {
     world.still = !world.still;
     speed = world.still ? 0 : 1;
-    say(world.still ? 'Time stands still' : 'Time runs');
+    say(world.still ? 'Time frozen' : 'Time resumed');
   } else if (what === 'minds') {
     showMinds = !showMinds;
   }
@@ -920,11 +945,14 @@ window.addEventListener('keydown', (e) => {
   const go = way[e.code];
   if (go) pages.move(...go);
   else if (e.code === 'Enter' || e.code === 'Space') pages.press();
+  else if (e.code === 'KeyQ' || e.code === 'KeyE') pages.turn(e.code === 'KeyQ' ? -1 : 1);
   // The press that opened the page reaches this too, and must not close it again.
-  else if (e.code === 'Tab' && pages.open !== 'title' && !e.repeat && performance.now() - opened > 200) pages.onGo();
+  else if (e.code === 'Tab' && (pages.open === 'pause' || pages.open === 'lab') && !e.repeat && performance.now() - opened > 200) pages.onGo();
+  // Esc goes back one level, and from the top level back into the game.
   // The press that lets go of the mouse opens a page, and some browsers report it only after that.
-  else if (e.code === 'Escape' && pages.open !== 'title' && !e.repeat && performance.now() - opened > 200) pages.onGo();
-  else return;
+  else if (e.code === 'Escape' && pages.open !== 'title' && !e.repeat && performance.now() - opened > 200) {
+    if (!pages.back()) pages.onGo();
+  } else return;
   e.preventDefault();
 });
 
@@ -947,14 +975,21 @@ function frame(now: number): void {
     const { step: way, pressed } = controls.pads;
     if (way) pages.move(way[0], way[1]);
     if (pressed.includes('south')) pages.press();
-    else if (pages.open !== 'title' && (pressed.includes('menu') || pressed.includes('view') || pressed.includes('east'))) play();
+    else if (pressed.includes('lb') || pressed.includes('rb')) pages.turn(pressed.includes('lb') ? -1 : 1);
+    // The right button goes back one level. Menu and View close every page at once, except over the title.
+    else if (pressed.includes('east') && pages.back()) opened = now;
+    else if (pages.open !== 'title' && (pressed.includes('menu') || pressed.includes('view') || pressed.includes('east'))) {
+      if (pages.base === 'title') pages.show('title');
+      else play();
+    }
     controls.release();
   }
   chase(now);
   const running = controls.active && !trip.classList.contains('on');
   if (running) {
     const slow = paceOf(world);
-    late += dt * (speed || 1) * slow;
+    // Choosing a gun happens in your own time.
+    late += dt * (speed || 1) * (world.arm.shelves ? 1 : slow);
     seconds += dt * slow;
     real += dt;
     // A press doesn't wait for slow time.
@@ -969,7 +1004,7 @@ function frame(now: number): void {
   controls.drag = controls.device !== 'keys' && running && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: 0.035 }) ? settings.help / 2 : 0;
   const [ex, ey, ez] = eyesOf(world);
   sound.update({
-    dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? world.powers.slow : 0, inside: world.powers.ride !== null,
+    dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? (world.arm.shelves ? 0.85 : world.powers.slow) : 0, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
     wind: running ? windy() : 0,
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
@@ -1008,13 +1043,13 @@ function offers(): void {
   const key = (action: 'use' | 'left' | 'right' | 'gun'): HTMLElement => prompt(action, controls.device);
   if (stand && high() && !lesson.plan) {
     const s = SYSTEMS.find((o) => o.id === taughtBy(stand.kit))!;
-    offer.replaceChildren(h('h2', null, s.name), h('p.wide', null, s.line), h('p.learn', null, key('use'), h('b', null, finished().includes(s.id) ? 'Learn it again' : 'Learn it')));
+    offer.replaceChildren(h('h2', null, s.name), h('p.wide', null, s.line), h('p.learn', null, key('use'), h('b', null, finished().includes(s.id) ? 'Replay Tutorial' : 'Start Tutorial')));
   } else if (stand) {
     const half = (hand: 'left' | 'right'): HTMLElement => h('p', null, key(hand), h('b', null, HALVES[stand[hand]].name), h('span', null, HALVES[stand[hand]].line));
-    offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), stand.left === 'borrow' ? h('p', null, prompt('next', controls.device), h('b', null, 'Change'), h('span', null, 'Feeling, memory, legs or self')) : null, h('p.both', null, key('use'), h('b', null, 'Take both'))].filter((e) => e !== null));
-  } else if (post) offer.replaceChildren(key('use'), high() ? 'Down to the city' : waiting()[afterThis()].name);
-  else if (prize) offer.replaceChildren(key('use'), 'Take it');
-  else if (gun) offer.replaceChildren(key('gun'), 'Take their gun');
+    offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), stand.left === 'borrow' ? h('p', null, prompt('next', controls.device), h('b', null, 'Switch Mode'), h('span', null, 'Emotion, Memory, Legs or Self')) : null, h('p.both', null, key('use'), h('b', null, 'Equip Both'))].filter((e) => e !== null));
+  } else if (post) offer.replaceChildren(key('use'), high() ? 'Take Elevator to City' : `Start Encounter: ${waiting()[afterThis()].name}`);
+  else if (prize) offer.replaceChildren(key('use'), 'Take Memory');
+  else if (gun) offer.replaceChildren(key('gun'), 'Pick Up Weapon');
   else if (door) offer.replaceChildren(key('use'), shutTo(world, door) ? 'Locked' : door.wide ? 'Close' : 'Open');
 }
 
@@ -1104,9 +1139,9 @@ declare global {
   }
 }
 
-const wait = h('p.wait', null, 'Loading the city');
+const wait = h('p.wait', null, 'Loading…');
 document.body.append(wait);
-view.coming = (much) => (wait.textContent = `Loading the city, ${Math.round(much * 100)} percent`);
+view.coming = (much) => (wait.textContent = `Loading… ${Math.round(much * 100)}%`);
 await dress();
 await document.fonts.ready;
 wait.remove();
@@ -1131,8 +1166,10 @@ window.telepath = {
     if (input.pitch !== undefined) controls.pitch = input.pitch;
     for (let i = 0; i < n; i++) {
       tick({ ...STILL, yaw: controls.yaw, pitch: controls.pitch, ...input });
-      seconds += DT;
-      real += DT / paceOf(world);
+      // Choosing a gun takes none of the world's time.
+      const racks = world.arm.shelves !== null;
+      seconds += DT * (racks ? paceOf(world) : 1);
+      real += racks ? DT : DT / paceOf(world);
       if (i % 2 === 1) show(1, false);
     }
   },

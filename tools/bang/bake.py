@@ -1,6 +1,8 @@
 """Builds `public/sounds` and `src/assets/gun-sounds.json` from free recordings of real guns. See docs/SOUND.md.
 
-  python3 tools/bang/bake.py <Free Firearm Sound Library> <game-sound-effects>/public/sounds
+  python3 tools/bang/bake.py <Free Firearm Sound Library> <game-sound-effects>/public/sounds [gun ...]
+
+With names of guns it makes only their shots again and keeps every other sound as it is, to the last sample.
 
 Needs numpy, scipy and soundfile, and ffmpeg for the MP3s. Takes about a minute.
 """
@@ -19,11 +21,12 @@ from scipy.signal import butter, fftconvolve, resample_poly, sosfilt, sosfiltfil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from recipe import FOLDERS, HANDS, SHOTS, THINGS  # noqa: E402
 
-LIB, SFX = sys.argv[1:3]
+LIB, SFX, *ONLY = sys.argv[1:]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 # Pushed hard, a sound grows overtones, and at twice the final rate they don't fold back down.
 R = 96_000
 OUT = 48_000
+INDEX = os.path.join(ROOT, 'src', 'assets', 'gun-sounds.json')
 # Every sound starts this long before its loudest edge, so the edge itself is never cut.
 LEAD = 0.002
 rng = np.random.default_rng(7)
@@ -200,12 +203,29 @@ def shot(how, take, k, bend):
     turn = np.cumsum(end + (hz * bend - end) * np.exp(-t / (seconds * 0.3))) / R
     thump = np.sin(2 * np.pi * turn) * np.minimum(1, t / 0.0015) * np.exp(-t / (seconds * 0.45))
     mix += push(thump[:, None] * 1.1, 1.5) * much
+    if 'boom' in how:
+        hz, end, seconds, much = how['boom']
+        # It waits for the crack, so that the two don't push each other down, and then it leans on you.
+        late = np.maximum(0, t - 0.009)
+        turn = np.cumsum((end + (hz - end) * np.exp(-late / (seconds * 0.22))) * bend) / R
+        swell = np.sin(2 * np.pi * turn) * np.minimum(1, late / 0.012) * (0.75 * np.exp(-late / (seconds * 0.28)) + 0.25 * np.exp(-late / (seconds * 0.8)))
+        # Air is never a pure tone. Low noise around it rolls.
+        roll = band(rng.standard_normal((n, 2)), 'bandpass', (end * 0.9, hz * 1.6))
+        roll = (roll * 0.3 + roll.mean(1, keepdims=True) * 0.7) / np.sqrt((roll ** 2).mean()) * 0.3 * np.minimum(1, late / 0.02)[:, None] * np.exp(-late / (seconds * 0.55))[:, None]
+        low = swell[:, None] + roll
+        # Pushed a little to one side, so that the octave above comes along too.
+        boom = np.tanh(low * 2.2 + 0.35) - np.tanh(0.35)
+        boom = band(band(boom, 'lowpass', 420), 'highpass', 26)
     if 'air' in how:
         # Gas instead of powder: a puff that closes.
         puff = band(rng.standard_normal((n, 2)), 'bandpass', (500, 2600)) * np.minimum(1, t / 0.004)[:, None] * np.exp(-t / 0.03)[:, None]
         mix += normal(puff) * how['air']
     mix = tilt(mix, how['tilt'])
-    return finish(push(normal(mix), how['glue']) * 1.05, hold * 2.4)
+    out = push(normal(mix), how['glue']) * 1.05
+    if 'boom' in how:
+        # After the glue, which would flatten it, and with the roar out of its way.
+        out = band(out, 'highpass', 70, 1) * 0.86 + boom * how['boom'][3]
+    return finish(out, hold * 2.4)
 
 
 def distant(where, far, pace, seconds):
@@ -267,7 +287,17 @@ def things(_):
 
 def work(job):
     make, name = job
-    return make(name)
+    name, parts = make(name)
+    # A whisper of noise hides the steps of 16 bits in a fading tail.
+    return name, {part: [x + (rng.random(x.shape) - rng.random(x.shape)) / 65536 for x in takes] for part, takes in parts.items()}
+
+
+def kept(file):
+    """The sounds as the last bake left them."""
+    with open(INDEX) as f:
+        found = json.load(f)[file]
+    x = sf.read(os.path.join(ROOT, 'public', 'sounds', file + '.flac'), always_2d=True)[0]
+    return [(name, {part: [x[round(at * OUT):round(at * OUT) + round(long * OUT)] for at, long, _ in takes] for part, takes in parts.items()}) for name, parts in found.items()]
 
 
 def sheet(file, sounds, mono):
@@ -285,7 +315,7 @@ def sheet(file, sounds, mono):
     whole = np.concatenate(rows)
     whole = whole.mean(1) if mono else whole
     path = os.path.join(ROOT, 'public', 'sounds', file + '.flac')
-    sf.write(path, whole + (rng.random(whole.shape) - rng.random(whole.shape)) / 65536, OUT, format='FLAC', subtype='PCM_16', compression_level=1.0)
+    sf.write(path, whole, OUT, format='FLAC', subtype='PCM_16', compression_level=1.0)
     print(f'{file}.flac, {os.path.getsize(path) / 1e6:.1f} MB')
     return where
 
@@ -293,8 +323,14 @@ def sheet(file, sounds, mono):
 if __name__ == '__main__':
     os.makedirs(os.path.join(ROOT, 'public', 'sounds'), exist_ok=True)
     with ProcessPoolExecutor() as pool:
-        shots = pool.map(work, [(gun, n) for n in SHOTS])
-        rest = pool.map(work, [(hands, n) for n in HANDS] + [(things, 'things')])
-        index = {'shots': sheet('shots', shots, False), 'hands': sheet('hands', rest, True)}
-    with open(os.path.join(ROOT, 'src', 'assets', 'gun-sounds.json'), 'w') as f:
+        shots = pool.map(work, [(gun, n) for n in ONLY or SHOTS])
+        if ONLY:
+            new = dict(shots)
+            with open(INDEX) as f:
+                index = json.load(f)
+            index['shots'] = sheet('shots', [(name, new.get(name, parts)) for name, parts in kept('shots')], False)
+        else:
+            rest = pool.map(work, [(hands, n) for n in HANDS] + [(things, 'things')])
+            index = {'shots': sheet('shots', shots, False), 'hands': sheet('hands', rest, True)}
+    with open(INDEX, 'w') as f:
         f.write('{\n' + ',\n'.join(f'  {json.dumps(file)}: {{\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in found.items()) + '\n  }' for file, found in index.items()) + '\n}\n')

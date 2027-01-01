@@ -138,7 +138,7 @@ export class Props {
 
   /**
    * Draws what the camera can see, or what the wet ground at `wet` mirrors: whole ones nearby, lighter ones farther off, and
-   * nothing that looks smaller than `least`, or six times that inside another room. Without a camera's view, all of them.
+   * nothing that looks smaller than `least`, or six times that inside another room. Without a camera's view, in every direction.
    */
   update(eye: Vector3, seen: Frustum | null, wet = 0, least = 0.0025): void {
     const below = eye.y < -1;
@@ -147,17 +147,15 @@ export class Props {
       const many = [0, 0, 0];
       for (const { ball, turn, room } of spots) {
         const away = ball.center.distanceTo(eye) - ball.radius;
-        if (seen) {
-          if (away * least > ball.radius) continue;
-          // From far off a window or a door shows little of a room.
-          if (room >= 0 && room !== mine && away > 25 && away * least * 6 > ball.radius) continue;
-          // Nobody sees far into the station from the street, nor out of it.
-          if (this.cellar && away > 15 && ball.center.y < -1 !== below) continue;
-          if (!seen.intersectsSphere(ball)) {
-            if (away * 0.006 > ball.radius) continue;
-            this.under.copy(ball).center.y = 2 * wet - ball.center.y;
-            if (!seen.intersectsSphere(this.under)) continue;
-          }
+        if (away * least > ball.radius) continue;
+        // From far off a window or a door shows little of a room.
+        if (room >= 0 && room !== mine && away > 25 && away * least * 6 > ball.radius) continue;
+        // Nobody sees far into the station from the street, nor out of it.
+        if (this.cellar && away > 15 && ball.center.y < -1 !== below) continue;
+        if (seen && !seen.intersectsSphere(ball)) {
+          if (away * 0.006 > ball.radius) continue;
+          this.under.copy(ball).center.y = 2 * wet - ball.center.y;
+          if (!seen.intersectsSphere(this.under)) continue;
         }
         const k = away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : 2;
         for (const m of levels[k]) m.setMatrixAt(many[k], turn);

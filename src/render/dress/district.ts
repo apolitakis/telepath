@@ -8,7 +8,7 @@ import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { onFront, type Front } from './common.ts';
 import { bed } from './green.ts';
-import { column, cooler, doorCloth, front, little, market, posters, shine, shop, side } from './night.ts';
+import { CROSSING_SELLERS, column, cooler, doorCloth, front, little, market, posters, shine, shop, side } from './night.ts';
 import { cells, desk, monitor, plinth, rack, table } from './night-rooms.ts';
 import { skydeck } from './skydeck.ts';
 import { washing } from './washing.ts';
@@ -37,7 +37,7 @@ export function district(s: Shape): void {
   lampposts(s);
   houses(s);
   streets(s);
-  market(s, DISTRICT_STALLS);
+  market(s, DISTRICT_STALLS, CROSSING_SELLERS);
   registry(s);
   noodles(s);
   hall(s);

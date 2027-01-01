@@ -261,7 +261,7 @@ export function little(s: Shape, which: number, w: number, h: number, color = 0x
 }
 
 /** Tarps, crates, tubs and things for sale, under one bulb each. */
-export function market(s: Shape, list: Parameters<typeof stalls>[2] = undefined): void {
+export function market(s: Shape, list: Parameters<typeof stalls>[2] = undefined, sellers: readonly string[] | undefined = list ? undefined : PLAZA): void {
   const r = s.rng;
   stalls(s, (n, w, d, _, counter) => {
     const i = n % 6;
@@ -278,13 +278,16 @@ export function market(s: Shape, list: Parameters<typeof stalls>[2] = undefined)
     }
     s.tube([[-w, 2.55, 0], [w, 2.55, 0]], 0.02, STEEL, 5);
     // The counter wears a sheet and a printed front.
-    s.box(-counter - 0.02, 0.9, -d * 0.55 - 0.03, counter + 0.02, 0.945, d * 0.55 + 0.03, { mat: 'steel', color: 0x7b7f81 }, 0.012);
-    skirt(s, i, counter + 0.03, d * 0.55 + 0.035);
-    goods(s, i, counter, d * 0.5);
+    // A short stall is a block as deep as it is long, and two sellers stand back to back at it.
+    const deep = sellers && counter < 1 ? 0.95 : d * 0.55;
+    s.box(-counter - 0.02, 0.9, -deep - 0.03, counter + 0.02, 0.945, deep + 0.03, { mat: 'steel', color: 0x7b7f81 }, 0.012);
+    skirt(s, i, counter + 0.03, deep + 0.035);
+    if (sellers) goods(s, sellers[n], counter < 1);
+    else plain(s, i, counter, d * 0.5);
     // Tubs and crates around it.
     for (let k = 0; k < 3; k++) {
       const x = r.range(-w + 0.3, w - 0.3);
-      const z = (k % 2 ? 1 : -1) * (d * 0.55 + 0.24);
+      const z = (k % 2 ? 1 : -1) * (deep + 0.24);
       if (r.next() < 0.5) s.put([x, 0, z], [0, r.range(0, 90), 0], 1, () => s.lathe([[0.13, 0], [0.17, 0.02], [0.2, 0.3], [0.215, 0.31], [0.2, 0.29], [0.165, 0.05], [0, 0.05]], PLASTIC([0x31566e, 0x70261c, 0x6c6f6c][r.int(3)]), { round: 16 }));
       else s.put([x, 0, z], [0, r.range(-20, 20), 0], 1, () => s.thing(r.next() < 0.7 ? 'crate' : 'stool'));
     }
@@ -323,7 +326,18 @@ function skirt(s: Shape, i: number, w: number, d: number): void {
   side([-w, 0, 0], -90, d * 2);
 }
 
-function goods(s: Shape, i: number, w: number, d: number): void {
+/** Whose goods lie where, two sellers to a stall: side by side at a long one, back to back at a short one. Side by side, a minus turns a seller round. */
+const PLAZA = ['masks greens', 'skewers keys', '-parts -hands', 'hands catch', 'masks spices', '-keys -greens'];
+
+function goods(s: Shape, sellers: string, backs: boolean): void {
+  for (const [k, name] of sellers.split(' ').entries()) {
+    const round = backs ? k === 1 : name.startsWith('-');
+    s.put(backs ? [0, 0.945, 0.48 - k * 0.96] : [k * 1.68 - 0.84, 0.945, 0], [0, round ? 180 : 0, 0], 1, () => s.thing(name.replace('-', '')));
+  }
+}
+
+/** What the crossing's stalls show until its light is baked again. Goes away with CROSSING_SELLERS, which wait on the branch claude/project-thread-vjz36v. */
+function plain(s: Shape, i: number, w: number, d: number): void {
   const r = s.rng;
   const y = 0.945;
   const lay = (file: string, x: number, z: number, turn: number, up = 0): void => s.put([x, y + up, z], [0, turn, 0], 1, () => s.thing(file));

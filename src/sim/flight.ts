@@ -22,10 +22,14 @@ const FAST_RISE = 20;
 const BURST = 15;
 const BURST_REST = 40;
 /** Lift used a second: always, for every meter climbed, and for going fast. */
-const HANG = 0.05;
-const CLIMB = 0.0032;
+const HANG = 0.035;
+const CLIMB = 0.0022;
 const SPEED = 0.03;
 const BURST_COST = 0.05;
+/** From here up there are only roofs, in meters. */
+const ROOFS = 16;
+/** How wide a thing overhead one still slides out from under, in meters. */
+const SLIDE = 2.4;
 /** And given back by standing. */
 const REST = 1 / 3;
 /** Less than this is too little to take off with. */
@@ -49,8 +53,10 @@ export function takeOff(p: Player, tell: (what: MoveEvent, how: number) => void)
 
 /** Nobody leaves the city by air either. */
 export function keepIn(p: Player, air: Air | undefined): void {
-  if (!air || p.grounded) return;
+  if (!air) return;
   const [x, z] = [clamp(p.x, air.x0 + p.r, air.x1 - p.r), clamp(p.z, air.z0 + p.r, air.z1 - p.r)];
+  // Some floors go on past the air, so walking is free. Only the back edge of a roof, where flying got you, holds you.
+  if (p.grounded && (p.y < ROOFS || length(x - p.x, z - p.z) > 0.5)) return;
   if (x !== p.x) p.vx = 0;
   if (z !== p.z) p.vz = 0;
   p.x = x;
@@ -61,6 +67,25 @@ export function keepIn(p: Player, air: Air | undefined): void {
 
 export function regain(p: Player): void {
   if (p.grounded) p.lift = Math.min(1, p.lift + REST * DT);
+}
+
+/** Whoever goes up under a ledge or a beam swings out around its nearest edge, with some room to spare. Under a real ceiling nothing happens. */
+function around(space: Space, p: Player): void {
+  const w = p.r + 0.35;
+  for (const b of space.around(p.x - w, p.z - w, p.x + w, p.z + w)) {
+    const over = b.y0 - p.y - p.h;
+    if (over < -0.05 || over > 0.1 + p.vy * 0.12 || b.x0 >= p.x + w || b.x1 <= p.x - w || b.z0 >= p.z + w || b.z1 <= p.z - w) continue;
+    const ways = [[p.x - b.x0, -1, 0], [b.x1 - p.x, 1, 0], [p.z - b.z0, 0, -1], [b.z1 - p.z, 0, 1]] as const;
+    let best: (typeof ways)[number] | null = null;
+    for (const way of ways) {
+      const far = way[0] + w;
+      if (far > SLIDE || (best && way[0] >= best[0])) continue;
+      if (space.fits(p.x + way[1] * far, p.y, p.z + way[2] * far, p.r, p.h)) best = way;
+    }
+    if (!best) continue;
+    if (best[1] !== 0) p.vx = best[1] * 5;
+    else p.vz = best[2] * 5;
+  }
 }
 
 /** One tick in the air. `mx` and `my` are where the stick leans, right and ahead. */
@@ -103,7 +128,15 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   }
   keepIn(p, air);
 
+  if (p.vy > 1) around(space, p);
+  const [ox, oz, pushes] = [p.x, p.z, length(dx, dz)];
   const falls = moveBody(space, p, DT);
+  // Flying against something no higher than your chest lifts you over it.
+  if (pushes > 0.4 && up >= 0 && length(p.x - ox, p.z - oz) < pushes * top * DT * 0.5) {
+    const [x, z] = [p.x + (dx / pushes) * 0.5, p.z + (dz / pushes) * 0.5];
+    const edge = space.floor(x, p.y + 1.45, z, p.r) - p.y;
+    if (edge > 0.05 && edge <= 1.45 && space.fits(x, p.y + edge + 0.05, z, p.r, p.h)) p.vy = Math.max(p.vy, 5);
+  }
   if (p.grounded && landing) {
     p.flying = false;
     p.offGround = 0;

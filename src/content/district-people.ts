@@ -1,5 +1,6 @@
 import type { Situation, Stand } from '../sim/world.ts';
 import { DEEP, PODIUM, WALK } from './district.ts';
+import { SKY_GUEST } from './skydeck.ts';
 import { KITS } from './kits.ts';
 
 /** Who is about in the crossing, and what waits there. Heights: the station, the street, the skywalk, the roofs. */
@@ -28,6 +29,8 @@ const CROWD: Situation['people'] = [
   { kind: 'bystander', at: [18, WALK, -22.8], yaw: 0, temper: anger }, { kind: 'bystander', at: [22, WALK, 31.4], yaw: -90, route: [[22, WALK, 31.4], [41, WALK, 33.6], [41, WALK, 43.6]], temper: calm },
   { kind: 'bystander', at: [20, 0, 42.6], yaw: 180, temper: longing }, { kind: 'bystander', at: [8, DEEP, -3.4], yaw: 0, temper: grief }, { kind: 'bystander', at: [22, DEEP, 1], yaw: 90, route: [[22, DEEP, 1], [34, DEEP, -3], [4, DEEP, 1]], temper: calm },
   { kind: 'bystander', at: [-12, DEEP, 2.6], yaw: 180, temper: fear }, { kind: 'bystander', at: [32, PODIUM, 32], yaw: 0, temper: longing },
+  // And one who comes up to the roof after work.
+  { kind: 'bystander', ...SKY_GUEST, temper: longing },
 ];
 
 export const DISTRICT_SITUATIONS: readonly Situation[] = [

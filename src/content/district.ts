@@ -1,3 +1,4 @@
+import { SKY_BOXES, SKY_STOOD, SKYDECK } from './skydeck.ts';
 import { box, rim, stairs as steps, wall, type Box, type DoorDef, type Extra, type Hole, type Skin } from './shape.ts';
 
 /**
@@ -176,8 +177,6 @@ const registry: Box[] = [
 
 // --- North-east: old houses, and alleys between them ---
 
-/** The roof of the one tower that can be reached, by air. */
-export const SKYDECK = PODIUM + 92;
 /** A tower of flats: a broad foot of 16 meters, and over it a cross, as its plan `homes` is drawn. */
 function cross(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, skin: Skin): Box[] {
   const [x, z, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, ((x1 - x0) / 2) * 0.45, ((z1 - z0) / 2) * 0.45];
@@ -534,6 +533,7 @@ export const STOOD: readonly Stood[] = [
   ...stand('range', 0, [[25.05, -17.5, -90]]), ...stand('prep', 0, [[25.05, -20.55, -90]]), ...stand('sink', 0, [[25.05, -14.45, -90]]), ...stand('larder', 0, [[26.5, -25.68, 0], [25, -10.82, 180]]),
   // Water on the roofs.
   { file: 'tank', x: 15, y: LOW_ROOF, z: -12.6, turn: 0 }, { file: 'tank', x: 43, y: DECK_TOP, z: -31, turn: 30 }, { file: 'tank', x: 59.6, y: HALL_ROOF, z: -23.6, turn: 90 }, { file: 'tank', x: 41.6, y: PODIUM, z: 41.6, turn: 200 },
+  ...SKY_STOOD,
   // Corners of the crossing, so that nobody cuts them.
   ...[-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, 1, 2].map((n): Stood => ({ file: 'bollard', x: i * (7.35 + n * 0.9), y: 0, z: k * (5.75 + [0.35, 0, 0.35][n]), turn: 0 })))).filter(({ x, z }) => !(x > 0 && z > 0 && x > 8.4)),
 ];
@@ -576,7 +576,7 @@ const kept: Box[] = ([
   ...[-1, 1].flatMap((k) => [[-AW, ROAD, k * (EZ - 0.6) - 0.06, AW, 3.4, k * (EZ - 0.6) + 0.06], [k * (EX - 0.6) - 0.06, ROAD, -CW, k * (EX - 0.6) + 0.06, 3.4, CW]]),
 ] as [number, number, number, number, number, number][]).map(([x0, y0, z0, x1, y1, z1]) => box(x0, y0, z0, x1, y1, z1, 'metal', { hidden: true, clear: true }));
 
-export const DISTRICT: readonly Box[] = [...posts, ...lamps, ...ground, ...around, ...registry, ...houses, ...square, ...mall, ...garage, ...skywalk, ...station, ...kept];
+export const DISTRICT: readonly Box[] = [...posts, ...lamps, ...ground, ...around, ...registry, ...houses, ...square, ...mall, ...garage, ...skywalk, ...station, ...kept, ...SKY_BOXES];
 
 const D = 0.05;
 const inX = (id: string, z: number, x0: number, x1: number, y: number, extra: Partial<DoorDef> = {}): DoorDef => ({ id, x0, x1, z0: z - D, z1: z + D, y0: y, y1: y + 2.2, ...extra });

@@ -31,6 +31,8 @@ export interface Area {
   /** One grid, or two with a line between them, by z. Both have the same width and height. */
   grids: readonly Grid[];
   between: number;
+  /** Or by height: over this line the second grid counts. */
+  high?: number;
   /** Rooms inside others come first. */
   rooms: readonly AreaRoom[];
   /** Places with a roof over them, where nothing mirrors the open street. Ten at most. */

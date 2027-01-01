@@ -66,7 +66,7 @@ export class NightAir {
           glow += m * thick * ds * exp(-gone);
         }
         o = vec4(max(glow, vec3(0.0)), 1.0 - shut);
-      }`, { ...this.eye, airR: shared.airR, airG: shared.airG, airB: shared.airB, airFrom: shared.airFrom, airMany: shared.airMany, airCell: shared.airCell, airBetween: shared.airBetween, airLayers: shared.airLayers, grain: this.smoke.grain, time: shared.time });
+      }`, { ...this.eye, airR: shared.airR, airG: shared.airG, airB: shared.airB, airFrom: shared.airFrom, airMany: shared.airMany, airCell: shared.airCell, airBetween: shared.airBetween, airHigh: shared.airHigh, airLayers: shared.airLayers, grain: this.smoke.grain, time: shared.time });
     this.blur = Press.shader(/* glsl */ `out vec4 o; ${place} uniform sampler2D from;
       void main() {
         vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, u, 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;

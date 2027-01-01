@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK, BLOCK_AIR, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_SITUATIONS, DOORS, KINDS, START } from '../src/content/index.ts';
-import { SKYDECK } from '../src/content/district.ts';
+import { BOARD, SKY, SKYDECK } from '../src/content/skydeck.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
@@ -52,10 +52,38 @@ describe('flying', () => {
     expect(w.player.lift).toBe(1);
   });
 
+  it('swings around the board when it comes up under it, however it steers', () => {
+    for (const [x, z, yaw, pitch] of [[0.9, -1.6, 0, 0.6], [0.8, -1.6, 0, 0.8], [0.4, -2.2, 0.3, 0.7], [0.8, -0.5, 0, 1.2], [1.5, -2.6, 0.2, 0.9], [-2, -2, 0, 0.9], [4, -2.5, 0, 0.6]]) {
+      const w = city({ x: BOARD.x0 + x, y: SKYDECK - 9, z: BOARD.out + z, yaw });
+      w.player.flying = true;
+      w.player.grounded = false;
+      let ticks = 0;
+      while (w.player.y < SKYDECK + 1.2 && ticks++ < 240) run(w, 1, { moveY: 127, yaw, pitch });
+      expect(w.player.y, `from ${x}, ${z}`).toBeGreaterThan(SKYDECK + 1);
+    }
+  });
+
+  it('sails over a rail and the edge of a roof', () => {
+    const w = city({ x: BOARD.x0 - 1.4, y: SKYDECK - 0.2, z: BOARD.out, yaw: 0 });
+    w.player.flying = true;
+    w.player.grounded = false;
+    run(w, 90, { moveY: 127 });
+    expect(w.player.z).toBeLessThan(SKY.z + SKY.deep - 1.5);
+  });
+
+  it('gets to the roof without hurrying too', () => {
+    const w = city();
+    off(w);
+    let ticks = 0;
+    while (w.player.y < SKYDECK + 3 && ticks++ < 60 * 20) run(w, 1, { buttons: BUTTON.jump });
+    expect(w.player.y).toBeGreaterThan(SKYDECK + 2);
+    expect(w.player.lift).toBeGreaterThan(0.2);
+  });
+
   it('ends when nobody is sure anymore, and comes back by standing', () => {
     const w = city();
     off(w);
-    const heard = run(w, 60 * 21, { buttons: 0, moveX: 40 });
+    const heard = run(w, 60 * 30, { buttons: 0, moveX: 40 });
     expect(heard).toContain('sink');
     run(w, 400);
     expect(w.player.grounded).toBe(true);

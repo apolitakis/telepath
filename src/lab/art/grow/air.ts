@@ -32,8 +32,30 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
     glslVersion: GLSL3, side: BackSide, depthWrite: false, uniforms,
     vertexShader: 'out vec3 way; void main() { way = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `in vec3 way; out vec4 result; uniform float seconds; ${NOISE} ${SKY} ${HAZE}
+      float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      /** The rest of the city from above, past the last house that is built: dark roofs, and streets that glow between them. */
+      vec3 beyond(vec2 p) {
+        vec2 block = p / vec2(58.0, 74.0), q = abs(fract(block) - 0.5) * vec2(58.0, 74.0), fine = fwidth(p);
+        float soft = 0.5 + max(fine.x, fine.y);
+        float street = max(smoothstep(23.0 - soft, 23.0 + soft, q.x), smoothstep(30.0 - soft, 30.0 + soft, q.y));
+        float tone = chance(floor(block)), part = chance(floor(p / 9.5) + 7.0);
+        vec3 roof = vec3(0.011, 0.012, 0.015) * (0.5 + tone + 0.7 * part);
+        // A few lit roofs, and lamps along every street.
+        vec2 cell = floor(p / 6.0), in_ = (fract(p / 6.0) - 0.5) * 6.0;
+        float dots = exp(-dot(in_, in_) / (0.5 * soft * soft)) * min(1.0, 1.4 / (soft * soft)) * 2.2;
+        vec3 hue = mix(vec3(1.0, 0.6, 0.3), mix(vec3(0.35, 0.75, 1.0), vec3(1.0, 0.25, 0.55), chance(cell + 3.0)), step(0.72, chance(cell + 11.0)));
+        roof += hue * dots * step(0.94, chance(cell));
+        vec3 road = mix(vec3(0.085, 0.05, 0.028), vec3(0.05, 0.055, 0.062), step(0.6, tone)) * (0.6 + 0.8 * part) + hue * dots * step(0.45, chance(cell + 5.0));
+        return mix(roof, road, street);
+      }
       void main() {
-        vec3 d = normalize(way); vec3 c = skyGlow(d);
+        vec3 d = normalize(way);
+        if (d.y < -0.002 && cameraPosition.y > 0.5) {
+          vec3 there = cameraPosition - d * (cameraPosition.y / d.y);
+          result = vec4(hazed(beyond(there.xz), there, cameraPosition), 1.0);
+          return;
+        }
+        vec3 c = skyGlow(d);
         vec2 at = d.xz / (max(d.y, 0.0) + 0.22) * 0.5 + vec2(seconds * 0.0025, 0.0);
         float a = fbm(at * 0.21 + 0.5, ivec2(6), 7, 0.55, 3), b = fbm(at * 0.21 + 0.5 + a * 0.06, ivec2(13), 6, 0.6, 9);
         float body = smoothstep(-0.35, 0.65, a + 0.45 * b), up = smoothstep(0.02, 0.35, d.y);

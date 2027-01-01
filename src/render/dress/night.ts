@@ -11,6 +11,7 @@ import { dining } from './night-bar.ts';
 import { rooms } from './night-rooms.ts';
 import { rooftop } from './night-roof.ts';
 import { bed } from './green.ts';
+import { washing } from './washing.ts';
 import { blend, hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
@@ -179,7 +180,7 @@ export function flat(s: Shape, w: number, h: number, rough: number): void {
     for (const y of [-h / 2 - 0.05, 0, h / 2 + 0.05]) s.tube([[-w / 2 - 0.05, y, 0], [-w / 2 - 0.05, y, d], [w / 2 + 0.05, y, d], [w / 2 + 0.05, y, 0]], 0.012, RUST, 4);
     if (r.next() < 0.6) s.box(-w * 0.35, -h / 2 - 0.03, 0.12, -w * 0.05, -h / 2 + 0.24, 0.36, { mat: 'rubber', color: [0x7c3b2a, 0x35506b, 0x6a6a66][r.int(3)] }, 0.03);
   } else if (what < 0.48) {
-    s.grid(8, 3, (u, v) => [lerp(-w / 2 - 0.1, w / 2 + 0.1, u), h / 2 + 0.16 - v * 0.2, 0.05 + v * 0.75], { mat: 'cloth', color: [0x4d5250, 0x6d2a22, 0x2d4252, 0x5c5647][r.int(4)], sway: (_, v) => v * 0.02 });
+    s.grid(12, 7, (u, v) => [lerp(-w / 2 - 0.1, w / 2 + 0.1, u), h / 2 + 0.16 - Math.min(1, v * 1.15) * 0.2 - Math.max(0, v - 0.87) * (0.9 + 0.25 * Math.sin(u * 40)) - 0.018 * Math.abs(Math.sin(u * Math.PI * 3)) * Math.sin(v * Math.PI), 0.05 + Math.min(1, v * 1.15) * 0.75], { mat: 'cloth', color: [0x4d5250, 0x6d2a22, 0x2d4252, 0x5c5647][r.int(4)], sway: (_, v) => v * 0.02 });
   }
   if (r.next() < 0.55) s.put([w / 2 + 0.62, -h * 0.1 - r.range(0, 0.4), 0], [0, 0, 0], 1, () => cooler(s, r.next()));
 }
@@ -200,14 +201,7 @@ function balcony(s: Shape, w: number): void {
   if (r.next() < 0.5) {
     // Washing on a pole.
     s.tube([[-w / 2, 0.95, d - 0.15], [w / 2, 0.95, d - 0.15]], 0.015, STEEL, 5);
-    let x = -w / 2 + 0.15;
-    while (x < w / 2 - 0.5) {
-      const [cw, ch] = [r.range(0.28, 0.6), r.range(0.4, 0.95)];
-      const tone = [0x8d8d88, 0x3b4048, 0x6d6a60, 0x24262a, 0x7a2f2a][r.int(5)];
-      const x0 = x;
-      s.grid(4, 5, (u, v) => [x0 + u * cw, 0.95 - v * ch, d - 0.15 + Math.sin(u * 5 + v * 2) * 0.03], { mat: 'cloth', color: tone, sway: (_, v) => v * 0.09 });
-      x += cw + r.range(0.06, 0.2);
-    }
+    washing(s, { from: [-w / 2, 0.965, d - 0.15], to: [w / 2, 0.965, d - 0.15], seed: `balcony ${s.mat.length}`, room: 1.15, fine: 0.55 });
   }
   if (r.next() < 0.4) s.put([-w / 2 + 0.55, -0.88, 0.1], [0, 0, 0], 1, () => cooler(s, r.next()));
 }
@@ -295,6 +289,16 @@ export function market(s: Shape, list: Parameters<typeof stalls>[2] = undefined)
       else s.put([x, 0, z], [0, r.range(-20, 20), 0], 1, () => s.thing(r.next() < 0.7 ? 'crate' : 'stool'));
     }
   }, list);
+}
+
+/** One strip of the cloth over a door: pleats from the rod, a hem, and a lower edge that isn't straight. */
+export function doorCloth(s: Shape, at: (x: number, y: number, z: number) => V3, wide: number, tall: number, k: number, color = 0x47150f): void {
+  const rows = [0, 0.03, 0.034, 0.16, 0.3, 0.45, 0.6, 0.75, 0.88, 0.952, 0.956, 1];
+  const row = (v: number): number => rows[Math.round(v * (rows.length - 1))];
+  s.grid(26, rows.length - 1, (u, v) => {
+    const y = row(v);
+    return at(u * wide, y * (tall + 0.012 * Math.sin(u * 5 + k * 2)), (0.008 + 0.024 * y) * (Math.sin(u * 17 + k * 1.9 + y) * 0.65 + Math.sin(u * 36 + k - y * 2) * 0.35));
+  }, { mat: 'cloth', color: (_, v) => (row(v) < 0.032 || row(v) > 0.954 ? blend(color, 0x000000, 0.35) : color), sway: (_, v) => row(v) * 0.08 });
 }
 
 /** Oilcloth nailed round a counter, in strips, faded and splashed at the foot. */
@@ -388,7 +392,7 @@ function bar(s: Shape): void {
     s.lathe([[0, 0], [0.034, 0.003], [0.034, h * 0.6], [0.013, h * 0.8], [0.013, h], [0, h]], { mat: 'lacquer', color: [0x6b2510, 0x20301f, 0xb8b5a6, 0x3c1508][r.int(4)] }, { round: 9 });
   });
   // A cloth over the opening, in five strips, and a wire along the awning that lanterns hang from.
-  for (let k = 0; k < 6; k++) s.grid(5, 5, (u, v) => [-13.82 + Math.sin(u * 4 + k) * 0.02, 3 - v * 0.62, -3.9 + (k + u * 0.94) * 0.75], { mat: 'cloth', color: 0x47150f, sway: (_, v) => v * 0.08 });
+  for (let k = 0; k < 6; k++) doorCloth(s, (x, y, z) => [-13.82 + z, 3 - y, -3.9 + k * 0.75 + x], 0.705, 0.62, k);
   s.tube([[-12.32, 3.05, -4.95], [-12.32, 3.05, 6.95]], 0.006, CABLE, 5);
   // Outside: coolers in a row over the south door, a gas bottle cage, posters.
   for (const x of [-26.5, -25.2, -17]) s.put([x, 3.2, 10], [0, 0, 0], 1, () => cooler(s, r.next()));

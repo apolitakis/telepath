@@ -1,5 +1,6 @@
 import type { Area, AreaRoom, Lane } from './area.ts';
 import { AW, BOOTHS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, ROAD, SHELTERS, SIGNALS, STOOD, TRADES, TREES, WALK } from './district.ts';
+import { SKY_SHINES, SKY_VENTS, SKYDECK } from './skydeck.ts';
 import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.ts';
 
 /** The crossing by night: what shines in it, what its rooms are made of, and the towers on it and around it. */
@@ -131,13 +132,14 @@ const SHINES: readonly Shine[] = [
   ...([[15.6, -24, 0xff4f9a, 1], [20.6, -24, 0x3fa8ff, 1], [14.6, -12.4, 0xffb06a, 0.9], [20, -12.2, 0xffa070, 0.9], [24.9, -17, 0xffb06a, 0.8], [17.6, -18, 0x3fc8ff, 0.8]] as const).map(([x, z, color, k]): Shine => lamp(x, 8.62, z, color, 62 * k)),
   // On the roofs, by the doors of the stairs.
   ...([[-44.5, 13.3, -22.9, 0.7], [25.4, 11.2, -17.1, 0.7], [16, 13.1, 43.6, 0.7], [30, 12.6, 47.4, 0.7], [-29, 11, 46.6, 0.8], [57, 9.7, -12.8, 0.6], [42, 10.3, -41.8, 0.6], [-43.7, 11.2, 20, 1.8], [-43.7, 11.2, 39, 1.8], [-24, 11.2, 47.7, 1.2]] as const).map(([x, y, z, k]): Shine => lamp(x, y, z, 0xe6efff, 62 * k)),
+  ...SKY_SHINES,
 ];
 
 /** Towers on the four corners, rising from their podiums, and a canyon of others behind them. */
 const TOWERS: readonly Tower[] = ((): Tower[] => {
   const near: Omit<Tower, 'seed'>[] = [
     { x: -29, z: -22, w: 24, d: 18, h: 268, y: PODIUM, plan: 'curtain' },
-    { x: 20.75, z: -39.5, w: 16.1, d: 20.6, h: 92, y: PODIUM, plan: 'homes' }, { x: 55.5, z: -39.5, w: 12.6, d: 20.6, h: 124, y: PODIUM, plan: 'homes' },
+    { x: 20.75, z: -39.5, w: 16.1, d: 20.6, h: 91.9, y: PODIUM, plan: 'homes', bare: true }, { x: 55.5, z: -39.5, w: 12.6, d: 20.6, h: 124, y: PODIUM, plan: 'homes' },
     { x: 53.25, z: 30, w: 17.5, d: 38, h: 214, y: PODIUM, plan: 'spire' },
     { x: -53, z: 30, w: 17, d: 35, h: 236, y: PODIUM, plan: 'twins' },
     // On the houses along the streets that go on.
@@ -207,6 +209,7 @@ const VENTS: Area['vents'] = [
   ...([[26.5, 14.6], [39.6, 19], [41, -14.4], [50, -22.6]] as const).map(([x, z]): Area['vents'][number] => [x + 0.5, 1, z, 0.4, 1.3, 0.55]),
   // Roofs.
   [20.4, 10.9, -13.4, 1.3, 4.4, 0.5], [57, 9.9, -15, 1.4, 4.6, 0.5], [37.4, 9.2, -13, 1.1, 3.6, 0.4], [39.5, 12.8, 36, 1.4, 4.6, 0.5], [42, 10.5, -44, 1.2, 4, 0.45], [-15.2, 2.3, 43.5, 0.8, 2.4, 0.4],
+  ...SKY_VENTS,
   // The way around, and the track.
   [-64.8, 0, -27, 1.4, 4.4, 0.5], [65, 0, 33, 1.4, 4.4, 0.5], [-20, 0, 53, 1.4, 4.2, 0.5], [34, 0, -53, 1.4, 4.4, 0.5], [0.6, -5.5, -8.4, 1.2, 2.6, 0.4], [39, -5.5, -8.4, 1.2, 2.6, 0.35],
 ];
@@ -234,7 +237,7 @@ const FAR_SIGNS: Area['farSigns'] = [
 export const CROSSING: Area = {
   id: 'crossing', boxes: DISTRICT, doors: DISTRICT_DOORS,
   sheet: { density: 6, width: 4096, most: 1200, deep: true, between: 1e9 },
-  grids: [{ x0: -69, y0: -5.4, z0: -57, cell: 1.25, nx: 110, ny: 15, nz: 92 }], between: 1e9,
+  grids: [{ x0: -69, y0: -5.4, z0: -57, cell: 1.25, nx: 110, ny: 15, nz: 92 }, { x0: -48, y0: SKYDECK - 2.5, z0: -53.25, cell: 1.25, nx: 110, ny: 15, nz: 22 }], between: 1e9, high: 60,
   rooms: ROOMS,
   under: [
     [[-46, -0.1, -34], [-AW, PODIUM - 0.3, -CW]], [[AW, -0.1, -26], [29, 8.72, -CW]], [[HALL[0], -0.1, HALL[1]], [HALL[2], HALL_ROOF - 0.28, HALL[3]]], [[14, -0.1, 30], [62, PODIUM - 0.3, 50]],
@@ -242,8 +245,9 @@ export const CROSSING: Area = {
   ],
   // Mirrors see the crossing as it is from its middle, under the ring.
   // Up on the skywalk nobody sees the lamps under it.
-  mirror: (y) => ({ lo: [-AW, ROAD, -CW - 14], hi: [AW, 24, CW + 14], eye: [0, y > 6.4 ? 7.6 : 2.6, 0] }),
-  wet: (y) => (y < -2 ? DEEP : ROAD),
+  // And up on the roof, everything is far away.
+  mirror: (y) => y > 60 ? { lo: [-60, 20, -130], hi: [110, 220, 60], eye: [20.75, SKYDECK + 2.2, -33] } : ({ lo: [-AW, ROAD, -CW - 14], hi: [AW, 24, CW + 14], eye: [0, y > 6.4 ? 7.6 : 2.6, 0] }),
+  wet: (y) => (y > 60 ? SKYDECK : y < -2 ? DEEP : ROAD),
   shade: { half: 86, x: 0, z: 0 },
   shines: SHINES, props: PROPS, vents: VENTS, mists: MISTS, lanes: LANES, farSigns: FAR_SIGNS, towers: TOWERS, middle: [0, 0],
 };

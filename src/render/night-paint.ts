@@ -112,6 +112,18 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
     c += f * thoughts(place, way) * (1.0 - rough) * 3.0;
     return c;
   }
+
+  /** Light on cloth and paper. They scatter all of it: a fuzz of fibers at the edge, a glow from behind, and no mirror. */
+  vec3 woven(vec3 place, vec3 flat_, vec3 n, vec3 look, vec3 color, vec3 bounced, float through) {
+    float facing = dot(n, sunWay);
+    vec3 front = bounced * beside(place, flat_) + sunColor * max(0.0, facing) * (facing > 0.0 ? sunny(place, flat_) : 0.0) + thoughts(place, n);
+    // Most of the light comes from one side, and that's what draws a crease.
+    vec4 lamp = lampOf(place);
+    front *= clamp(1.0 + 1.9 * lamp.w * dot(n - flat_, lamp.xyz), 0.25, 2.2);
+    float fuzz = pow(1.0 - max(0.0, dot(n, look)), 3.0);
+    vec3 behind_ = air(place, -n) + thoughts(place, -n);
+    return color * front + (color * 0.5 + 0.02) * front * fuzz * 0.45 + color * mix(vec3(1.0), color / (max(color.r, max(color.g, color.b)) + 0.02), 0.3) * behind_ * through;
+  }
 `;
 
 const uniforms = { ...shared, ...surfaces, ...wet, ...rings };
@@ -333,12 +345,19 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
           rough = 0.12 + 0.2 * smoothstep(0.55, 0.8, fine);
           lean = (vec2(soft(p * 16.0), soft(p * 16.0 + 4.0)) - 0.5) * 0.12;
         } else if (vKind == 3 || vKind == 5) {
-          float weave = sin(p.x * 900.0) * sin(p.y * 900.0) * clamp(1.0 - fwidth(p.x) * 420.0, 0.0, 1.0);
-          color *= (0.8 + 0.4 * big) * (0.95 + 0.1 * weave);
-          color = mix(color, color * 0.4, smoothstep(0.55, 0.75, cloudy(p * 1.8 + 5.0)) * 0.6);
-          lean = vec2(cloudy(vec2(p.x * 4.0, p.y * 0.9)) - 0.5, cloudy(p * 1.7) - 0.5) * 0.4;
+          // Threads over and under each other, each a little different, then creases from wear. Nothing in cloth or paper mirrors.
+          vec2 thread = p * 420.0, turn_ = floor(thread);
+          float close = clamp(1.3 - max(fwidth(thread.x), fwidth(thread.y)) * 1.6, 0.0, 1.0) * (vKind == 3 ? 1.0 : 0.0);
+          float over = mod(turn_.x + turn_.y, 2.0);
+          vec2 round_ = fract(thread) - 0.5;
+          float slub = soft(vec2(p.x * 420.0, p.y * 14.0)) + soft(vec2(p.x * 14.0, p.y * 420.0)) - 1.0;
+          color *= 0.86 + 0.28 * big;
+          color *= 1.0 + close * (0.16 * slub - 0.5 * dot(round_, round_) + 0.05);
+          color = mix(color, color * 0.5, smoothstep(0.55, 0.8, cloudy(p * 1.8 + 5.0)) * 0.25);
+          lean = vec2(cloudy(vec2(p.x * 7.0, p.y * 1.4)) - 0.5, cloudy(vec2(p.x * 2.1, p.y * 3.4) + 7.0) - 0.5) * 0.45 + (vec2(soft(vec2(p.x * 26.0, p.y * 7.0)), soft(vec2(p.x * 9.0, p.y * 24.0) + 4.0)) - 0.5) * 0.07;
+          lean += close * 0.5 * (over > 0.5 ? vec2(round_.x, 0.0) : vec2(0.0, round_.y));
           through = 0.5;
-          rough = 0.4 + 0.3 * big;
+          rough = 1.0;
         } else if (vKind == 9) {
           vec4 t = texture2D(art, vUv);
           if (t.a < 0.5) discard;
@@ -351,9 +370,8 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
         lean *= smoothstep(22.0, 5.0, far) * 0.9 + 0.1;
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);
         vec3 bounced = vLight.x < 0.0 ? air(vPlace, n) : vLight;
-        if (vLight.x >= 0.0 && layer >= 0) bounced *= clamp((air(vPlace + n0 * 0.2, n) + 0.004) / (air(vPlace + n0 * 0.2, n0) + 0.004), 0.3, 2.2);
-        vec3 c = lit(vPlace, n0, n, look, color, rough, metal, bounced, 0.0, 0.0);
-        if (through > 0.0) c += color * air(vPlace, -n0) * through;
+        if (vLight.x >= 0.0 && (layer >= 0 || through > 0.0)) bounced *= clamp((air(vPlace + n0 * 0.2, n) + 0.004) / (air(vPlace + n0 * 0.2, n0) + 0.004), 0.3, 2.2);
+        vec3 c = through > 0.0 ? woven(vPlace, n0, n, look, color, bounced, through) : lit(vPlace, n0, n, look, color, rough, metal, bounced, 0.0, 0.0);
         c += glow;
         gl_FragColor = vec4(hazed(c, far), 1.0);
       }`,

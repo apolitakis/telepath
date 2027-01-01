@@ -256,3 +256,15 @@ What the script found: the guard in the Mirage lesson stood so close to the edge
 | Not yet (the strange one) | You die, and wake up three seconds earlier. The others half remember it | Waiting. It needs the whole world to run backward |
 
 **Verdict:** slow time and the open hand against bullets belong together: one shows you the shot, the other answers it. Hold and Push are strong enough alone that the mind could be forgotten, and only the fear of those who watch works against that. If Alex finds the kit too physical, the one who jumps from body to body comes next. All the other powers of this brainstorm, built, waiting and dropped, are in `docs/LUCID.md`.
+
+## Round 17: what is flying for somebody who only reaches minds?
+
+**Question:** Alex wants to fly and to see it from outside. House rule: if a power could be called Fireball, redesign it. Who holds a telepath up?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **Hang and steer** | You stop falling where you are, and float wherever you push | Built, as the slow end. Easy in a minute, dull in two |
+| **Weight** | You fly where you look, speed has to be built and turned, the body lies into the curve, and a burst costs | Built, as the fast end. Both are one power: how hard you push decides |
+| **Only while somebody believes it** (the strange one) | You stay up for as long as one person looks at you and believes it. Their doubt is your fall, a crowd that stares is a strong wind | Waits. It's the version that belongs to this game alone, and it needs people who look up. First they have to, and today nobody does |
+
+**Verdict:** you don't fly, the city agrees that you do. That is also why the view leaves your head: you see what they see. What we have feels like speed in pictures, and whether it feels like freedom is for Alex to say. If it does, the strange one comes next, as a third way to refill the lift.

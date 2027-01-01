@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
-import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
+import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileHulls, mileWalks, OFFERED, POST, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
 import { armed, GUN_IDS, gunNear, newArm, take, type GunId } from '../sim/guns.ts';
@@ -69,7 +69,7 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: DISTRICT_AIR, hulls: DISTRICT_HULLS };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: MILE_AIR, get far() { return farBoxes(); }, get walks() { return mileWalks(); } };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
@@ -89,7 +89,8 @@ function fresh(old?: World): World {
   const { plan } = lesson;
   const scene = demo.on ? demo.scene : null;
   const situation = scene ? { id: `demo-${scene.id}`, name: scene.name, people: scene.people, start: scene.start } : plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high() ? { id: 'roof', name: 'Rooftop', people: ROOF_PEOPLE } : waiting()[waits];
-  const w = createWorld({ ...PLACES[where].place }, options.seed, start ? { ...situation, start } : situation, KINDS, old);
+  const passers = 'passers' in situation ? Math.round((situation.passers ?? 0) * [0.4, 1, 1.8][settings.crowd]) : 0;
+  const w = createWorld({ ...PLACES[where].place }, options.seed, { ...situation, passers, ...(start ? { start } : {}) }, KINDS, old);
   const [left, right] = options.hands as (HalfId | '')[];
   if (!old) [w.powers.left, w.powers.right] = SYSTEMS[system].hands;
   if (!old && left !== undefined) w.powers.left = left && left in HALVES ? left : null;
@@ -217,7 +218,7 @@ function police(): void {
   const on = settings.police > 0 && !lesson.plan && !demo.on && !high();
   if (on === (alarm.response !== null)) return;
   if (on) {
-    alarm.response = { ...RESPONSE, towers: PLACES[where].area.towers };
+    alarm.response = { ...RESPONSE, towers: where === 'crossing' ? mileHulls() : PLACES[where].area.towers };
     if (options.wanted > 0) want(world, options.wanted);
     options.wanted = 0;
     return;

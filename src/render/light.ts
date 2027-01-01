@@ -7,6 +7,7 @@ import type { Area } from '../content/area.ts';
 import { LOOKS, sunWay, type Look } from '../content/looks.ts';
 import { AIR_PARS, layersOf } from '../content/probes.ts';
 import { openLight, outOfRows } from './light-file.ts';
+import { MILE_PARS, mileUniforms } from './mile-light.ts';
 
 /** Baked light lies beside the page, which may only hold 16 MB itself. */
 async function unpack(name: string): Promise<ArrayBuffer> {
@@ -61,6 +62,7 @@ const UNDER = 10;
 /** How many people throw a soft shade at once, you among them. */
 export const STANDING = 9;
 export const shared = {
+  ...mileUniforms,
   time: { value: 0 },
   sunWay: { value: new Vector3(0, 1, 0) },
   sunColor: { value: new Color() },
@@ -143,8 +145,9 @@ export const LIGHT_PARS = /* glsl */ `
   }
 
   ${AIR_PARS}
-  /** Bounced light at a place in the air, on something that faces n. */
-  vec3 air(vec3 place, vec3 n) {
+  ${MILE_PARS}
+  /** Bounced light at a place in the air, on something that faces n, as it was baked. */
+  vec3 airHere(vec3 place, vec3 n) {
     vec3 at = airAt(place);
     vec4 k = vec4(1.0, n);
     vec3 here = max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
@@ -155,6 +158,13 @@ export const LIGHT_PARS = /* glsl */ `
     at = airFor(place, other);
     vec3 there = max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
     return other == 1 ? mix(here, there, half_) : mix(there, here, half_);
+  }
+  /** The same everywhere, also out in the mile, where nothing was baked. */
+  vec3 air(vec3 place, vec3 n) {
+    float out_ = mileOut(place.xz);
+    if (out_ >= 1.0) return mileAir(place, n);
+    vec3 here = airHere(place, n);
+    return out_ > 0.0 ? mix(here, mileAir(place, n), out_) : here;
   }
 
   /** The sky without the sun, as src/content/looks.ts has it. */
@@ -177,8 +187,10 @@ export const LIGHT_PARS = /* glsl */ `
     vec3 from = clamp(place, roomLo + 0.05, roomHi - 0.05);
     vec3 far = max((roomLo - from) / way, (roomHi - from) / way);
     vec3 at = from + way * min(far.x, min(far.y, far.z)) - roomEye;
-    vec3 seen = textureLod(around, at, rough * 6.0).rgb;
-    float open = smoothstep(0.1, 0.45, dot(bounced, vec3(0.34)));
+    float out_ = mileOut(place.xz);
+    // Out in the mile every street looks a little like the one in the picture, and is as bright as its own lamps.
+    vec3 seen = textureLod(around, mix(at, way, out_), rough * 6.0).rgb;
+    float open = mix(smoothstep(0.1, 0.45, dot(bounced, vec3(0.34))), smoothstep(0.01, 0.25, dot(bounced, vec3(0.34))) * 0.8, out_);
     // Under a roof, lamps make a place just as bright, but nothing in there can see the plaza.
     if (roofed(place)) open = 0.0;
     return mix(air(place, way), seen, open);
@@ -219,7 +231,8 @@ export const LIGHT_PARS = /* glsl */ `
     return sum;
   }
 
-  vec3 hazed(vec3 c, float far) { return mix(c, haze, 1.0 - exp(-far * thick)); }
+  /** Far over the city the smog has the color that the towers' own shaders give it, so that streets and houses fade into one. */
+  vec3 hazed(vec3 c, float far) { return mix(c, mix(haze, vec3(0.0615, 0.0625, 0.068), mileOn * smoothstep(50.0, 320.0, far)), 1.0 - exp(-far * thick)); }
 `;
 
 export class Sun {
@@ -230,6 +243,8 @@ export class Sun {
   private area: Area | null = null;
   private readonly around = new Map<string, WebGLCubeRenderTarget>();
   private readonly fresh = new Set<string>();
+  /** How thick the haze is where you walk. */
+  thick = 0.0026;
   private nothing: WebGLCubeRenderTarget | null = null;
 
   constructor() {
@@ -255,7 +270,7 @@ export class Sun {
     shared.seaNear.value.setHex(look.sea.near);
     shared.seaFar.value.setHex(look.sea.far);
     shared.haze.value.setHex(look.haze);
-    shared.thick.value = look.thick ?? 0.0026;
+    shared.thick.value = this.thick = look.thick ?? 0.0026;
     shared.muted.value = look.style === 4 ? 1 : 0;
     const { half, x: mx, z: mz } = area.shade;
     Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half, far: 52 + half * 2 });
@@ -278,7 +293,9 @@ export class Sun {
     shared.lightMap.value = light;
     const all = new Uint16Array(airs);
     const { grids } = area;
-    const [{ nx, ny, cell }] = grids;
+    const [{ x0, z0, nx, ny, nz, cell }] = grids;
+    mileUniforms.mileOn.value = area.mile ? 1 : 0;
+    mileUniforms.mileIn.value.set(x0, z0, x0 + nx * cell, z0 + nz * cell);
     const layers = layersOf(grids);
     shared.airCell.value = cell;
     shared.airBetween.value = area.between;
@@ -310,7 +327,9 @@ export class Sun {
   brightness(x: number, y: number, z: number): number {
     const g = shared.airG.value;
     if (!g || !this.area) return 1;
-    const { between, high: line = 1e9 } = this.area;
+    const { between, high: line = 1e9, grids: [a] } = this.area;
+    // Out in the mile the streets are as bright as each other, and high up it is dark.
+    if (this.area.mile && (x < a.x0 || z < a.z0 || x > a.x0 + a.nx * a.cell || z > a.z0 + a.nz * a.cell)) return 0.05 + 0.13 * Math.exp(-Math.max(0, y) / 30);
     const half = Math.max(0, Math.min(1, (y - line) / 40 + 0.5));
     if (half > 0 && half < 1) return this.in(x, y, z, 0) * (1 - half) + this.in(x, y, z, 1) * half;
     return this.in(x, y, z, z > between || half === 1 ? 1 : 0);

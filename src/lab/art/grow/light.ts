@@ -1,5 +1,6 @@
 import { ClampToEdgeWrapping, Color, Data3DTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat, Vector3, Vector4, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import type { Block } from '../../corner.ts';
+import { MILE_PARS } from '../../../render/mile-light.ts';
 import { Press } from './surfaces.ts';
 
 /** A flat thing that gives light: its middle, half its width and half its height as arrows, and how bright. Shines along the cross of the two. */
@@ -41,10 +42,14 @@ vec3 fall(vec3 mean, vec3 r, vec3 g, vec3 l, vec3 n) {
 /** The same call as FIELD_READ's, for places that have no readings at all. */
 export const FIELD_NONE = /* glsl */ `
 ${CITY_GLOW}
+${MILE_PARS}
 vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
   vec3 way; mean = cityGlow(p, way);
   from = way * dot(mean, vec3(0.3, 0.55, 0.15));
-  return fall(mean, way * mean.r, way * mean.g, way * mean.b, n);
+  vec3 sum = fall(mean, way * mean.r, way * mean.g, way * mean.b, n);
+  // The feet of the houses stand in the light of their street.
+  if (mileOn > 0.5 && p.y < 45.0) sum += max(mileAir(p, n) - mileSmog(p.y, n.y), 0.0) * 1.3;
+  return sum;
 }
 `;
 

@@ -2,6 +2,8 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The coat hangs on a small simulation, not on a played wave,** 2027-01-01. Six chains of four links know gravity, the wind of your own speed, your legs and the ground, so a stop, a curve and a landing each look like themselves. Each link bends only so far, because a hard turn folded the coat over your back. Undo `blow` in `src/render/real.ts`. The numbers are at the top of `src/render/tails.ts`
+- **Your own line of light is the same cyan from outside as in your own eyes,** 2027-01-01. A guard's visor shows who rules them, and nobody rules you. Undo where `people.ts` sets `visor` to white
 - **The game starts with Lucid,** 2027-01-01. Alex asked for a default close to The Matrix and Star Wars, with the other systems kept. High leaps, flight, wall runs, bullet time, bodies and bullets held in the air. Undo by moving `lucid` down in `src/content/systems.ts`, the first one is the default. All ideas, also the dropped ones: `docs/LUCID.md`
 - **Everything in Lucid is paid from one store,** 2027-01-01. Flight came with one already, and one ring around the dot is easier to read than three. It fills on the ground, and when a bullet just misses you. Undo `COST` in `src/sim/lucid.ts`
 - **Lucid slows the clock, not the people,** 2027-01-01. Everything stays repeatable from a seed, since the rules never learn of it: the game just asks for fewer ticks. You move almost twice as fast as the rest. Undo `pace` in `src/sim/lucid.ts`

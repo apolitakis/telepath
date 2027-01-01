@@ -98,7 +98,7 @@ def age(s):
     ring = np.exp(-((y - 0.20) / 0.028) ** 2) * p
     s.lay(step(0.3, 0.6, ring) * step(0.25, 0.4, s.noise(0.01, 25)), (0.62, 0.62, 0.60), 0.35)
     hole = a.chips(s, p, seed=26, much=1.5, size=0.012, thick=0.0006)
-    rot = step(0.55, 0.66, 0.4 * step(0.16, 0.0, y) + 0.3 * s.occ + 0.5 * s.noise(0.02, 27)) * (p + s.of('black'))
+    rot = step(0.55, 0.66, 0.4 * step(0.16, 0.0, y) + 0.3 * s.hollow + 0.5 * s.noise(0.02, 27)) * (p + s.of('black'))
     a.rust(s, rot, 28)
     a.bleed(s, hole + rot + 0.4 * s.of('chain'), 0.08, 0.9)
     a.grime(s, 1.0)

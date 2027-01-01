@@ -152,4 +152,4 @@ def greasy(s, much=1.0, seed=31):
     drip = step(0.58, 0.72, s.noise(0.010, seed + 1, 3, stretch=(1, 0.05, 1)))
     side = np.abs(s.G[:, 1]) < 0.4
     s.lay(drip * side * 0.45 * much, (0.10, 0.055, 0.020), 0.25)
-    s.lay(np.clip(s.occ * 1.3 - 0.35, 0, 1) * 0.7 * much * s.noise(0.02, seed + 2), (0.045, 0.028, 0.014), 0.45)
+    s.lay(np.clip(s.hollow * 1.3 - 0.35, 0, 1) * 0.7 * much * s.noise(0.02, seed + 2), (0.045, 0.028, 0.014), 0.45)

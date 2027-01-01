@@ -179,7 +179,7 @@ def age(s):
     around(bill('迷い猫', ('灰色 右耳が電気', '名前はノイズ'), '#dfe6ea', '#222222'), 1.50, -78, 0.14, torn)
     for text, g, ink, face, yy, turn, wide in (('NO SIGNAL', '#141414', '#e8d23a', 'anton', 1.10, 30, 0.085), ('月', '#151a3a', '#f2e6a0', 'yuji-mai', 1.03, -20, 0.05), ('I HEARD THAT', '#f2f2ea', '#c3161c', 'bebas-neue', 0.98, 130, 0.09), ('モグラ通信', '#7a1f5c', '#f2f2ea', 'reggae-one', 1.14, -130, 0.10), ('東港ラジオ', '#b3341c', '#f2f2ea', 'reggae-one', 2.02, -35, 0.10), ('ねむれない', '#e9e6da', '#3a1a5a', 'mochiy-pop-one', 1.95, 65, 0.09)):
         around(sticker(text, g, ink, face), yy, turn, wide, torn, 0.5)
-    paper = step(0.62, 0.70, s.noise(0.03, 51) + 0.1 * s.noise(0.006, 52)) * step(0.85, 0.95, y) * step(1.85, 1.75, y) * s.of('post')
+    paper = step(0.73, 0.78, s.noise(0.03, 51) + 0.1 * s.noise(0.006, 52)) * step(0.85, 0.95, y) * step(1.85, 1.75, y) * s.of('post')
     s.lay(paper * 0.75, '#b9b3a2', 0.85)
     s.stamp(a.label(400, 620, lambda d, w, h: (d.rectangle((0, 0, w, h), '#f0c818'), d.polygon([(w / 2, 40), (w - 60, 330), (60, 330)], '#1a1a1c'), write(d, '⚡' if False else '!', w / 2, 92, 210, '#f0c818', 'anton', 400, middle=True), write(d, '高圧注意', w / 2, 380, 88, '#1a1a1c', weight=800, middle=True), write(d, 'DANGER', w / 2, 490, 90, '#1a1a1c', 'bebas-neue', 400, middle=True))), (np.sin(np.radians(20)) * (at(2.95) + 0.119), 3.01, np.cos(np.radians(20)) * (at(2.95) + 0.119)), (np.cos(np.radians(20)), 0, -np.sin(np.radians(20))), (0, 1, 0), 0.10, depth=0.004, rough=0.4)
     # years: rust from the foot, where dogs and bikes meet it

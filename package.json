@@ -18,7 +18,8 @@
     "bake": "node tools/bake.ts",
     "sounds": "node tools/sounds.ts",
     "listen": "node tools/listen.ts",
-    "lab": "node tools/lab.ts"
+    "lab": "node tools/lab.ts",
+    "desktop": "node tools/desktop.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

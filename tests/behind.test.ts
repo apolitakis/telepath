@@ -1,5 +1,9 @@
+import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { Behind } from '../src/app/behind.ts';
+import { steer } from '../src/app/steer.ts';
+import { Flier } from '../src/render/flier.ts';
+import { STILL } from '../src/sim/input.ts';
 import { box } from '../src/content/shape.ts';
 import { newPlayer } from '../src/sim/player.ts';
 import { Space } from '../src/sim/solid.ts';
@@ -37,4 +41,34 @@ test('whoever likes their own eyes better keeps them', () => {
   const view = run(new Behind(), flier(), open, 60, 2);
   expect(view.body).toBeUndefined();
   expect(view.z).toBe(0);
+});
+
+test.each([[1, 'right'], [-1, 'left']])('a turn rolls the body into it like a plane, and the horizon the other way (%i, %s)', (side) => {
+  const [b, p, body] = [new Behind(), flier(), new Flier()];
+  let yaw = 0;
+  let view = b.look(eyes, feet, p, open, 0, 1, 1 / 60);
+  for (let i = 0; i < 60; i++) {
+    yaw -= side * 1.5 / 60;
+    [p.vx, p.vz] = [-Math.sin(yaw) * 19, -Math.cos(yaw) * 19];
+    view = b.look({ ...eyes, yaw }, feet, p, open, 0, 1, 1 / 60);
+    body.update(p, view.body!, yaw, 0, 1 / 60);
+  }
+  // The shoulder inside the turn is the lower one, by half a right angle at least.
+  const shoulder = new Vector3(side, 0, 0).applyQuaternion(body.turn);
+  expect(shoulder.y).toBeLessThan(-0.7);
+  // The body lies flat, without any boost, and its back is up.
+  expect(Math.abs(new Vector3(0, 1, 0).applyQuaternion(body.turn).y)).toBeLessThan(0.25);
+  expect(new Vector3(0, 0, 1).applyQuaternion(body.turn).y).toBeGreaterThan(0.1);
+  expect(view.roll * side).toBeLessThan(-0.1);
+});
+
+test('leaning aside at speed turns you, and hanging in place it only drifts', () => {
+  const p = flier();
+  const from = { ...STILL, moveX: 127, moveY: 0 };
+  expect(steer(p, from, 1 / 60)).toEqual({ input: from, turn: 0 });
+  p.vz = -19;
+  const { input, turn } = steer(p, { ...STILL, moveX: 90, moveY: 90 }, 1 / 60);
+  expect(turn).toBeLessThan(0);
+  expect(input.moveX).toBeLessThan(40);
+  expect(input.moveY).toBeGreaterThan(110);
 });

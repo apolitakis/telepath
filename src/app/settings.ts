@@ -30,7 +30,7 @@ export const SETTINGS = {
   water: { label: 'Water', levels: ['Simple', 'Soft', 'Finest'], start: 1, tip: 'How finely puddles blur the city in them.' },
   sparks: { label: 'Particles', levels: ['Few', 'Normal', 'A storm'], start: 1, tip: 'How many sparks a power throws.' },
   flight: { label: 'When you fly', levels: ['Behind you', 'Farther back', 'Your own eyes'], start: 0, tip: 'Where you look from in the air.' },
-  rush: { label: 'Speed', levels: ['Calm', 'Normal', 'Full'], start: 1, tip: 'How much fast flying widens the view and draws the wind.' },
+  rush: { label: 'Speed', levels: ['Calm', 'Normal', 'Full'], start: 1, tip: 'How much fast flying widens your view, tilts it and draws the wind.' },
   fps: { label: 'Frame rate', levels: ['Hidden', 'Small', 'Everything'], start: 1, tip: 'Pictures a second, top right.' },
   things: { label: 'Small things', levels: ['Near', 'Normal', 'Far'], start: 1, tip: 'How far off you still see bottles, pipes and cables.' },
   towers: { label: 'Towers', levels: ['Plain', 'Detailed', 'Every bolt'], start: 1, tip: 'How far off balconies, frames and pipes are real.' },

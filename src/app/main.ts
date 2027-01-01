@@ -22,6 +22,7 @@ import { prompt } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
 import { Behind } from './behind.ts';
+import { steer } from './steer.ts';
 import { Controls, type Tool } from './controls.ts';
 import { Demo } from './demo.ts';
 import { finished, keep, Lesson } from './lesson.ts';
@@ -192,7 +193,9 @@ let fired = 0;
 function tick(from: InputFrame): void {
   outfit();
   holster();
-  const input = demo.on ? perform(from) : from;
+  const steered = demo.on ? { input: perform(from), turn: 0 } : steer(world.player, from, DT);
+  const { input } = steered;
+  controls.yaw += steered.turn;
   const held = world.powers.memory?.who;
   listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone && world.arm.deaf === 0;
   step(world, input);
@@ -295,7 +298,7 @@ function windy(): number {
   const p = world.player;
   if (p.grounded || p.climb) return 0;
   const speed = Math.hypot(p.vx, p.vy, p.vz);
-  return Math.max(p.flying ? 0.1 : 0, Math.min(1, (speed - (p.flying ? 2 : 9)) / 24));
+  return Math.max(p.flying ? 0.1 : 0, Math.min(1, (speed - (p.flying ? 2 : 9)) / (p.running ? 24 : 30)));
 }
 
 /** What a hand on a controller feels. */

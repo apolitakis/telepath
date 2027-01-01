@@ -1,5 +1,5 @@
 import type { Area, AreaRoom, Lane } from './area.ts';
-import { AW, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EDGE, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, ROAD, SHELTERS, SIGNALS, STOOD, WALK } from './district.ts';
+import { AW, BOOTHS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, ROAD, SHELTERS, SIGNALS, STOOD, WALK } from './district.ts';
 import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.ts';
 
 /** The crossing by night: what shines in it, what its rooms are made of, and the towers on it and around it. */
@@ -146,6 +146,8 @@ const some = (n: number): number => { const v = Math.abs(Math.sin(n * 12.9898) *
 const PROPS: readonly Prop[] = [
   ...STOOD.map(({ file, x, y, z, turn, size }): Prop => ({ file, at: [x, y, z], turn, size })),
   ...([['streetlamp', LAMPS], ['signal', SIGNALS], ['shelter', SHELTERS]] as const).flatMap(([file, list]) => list.map(([x, z, turn]): Prop => ({ file, at: [x, 0, z], turn }))),
+  ...BOOTHS.map(([x, y, z, turn]): Prop => ({ file: 'booth', at: [x, y, z], turn })), ...GATES.map((z): Prop => ({ file: 'gate', at: [-2.4, DEEP, z], turn: -90 })),
+  ...hung('wallmap', [[-21.8, DEEP + 1.55, -14, 0], [-23.98, DEEP + 1.55, 5.6, 90], [1, DEEP + 1.6, 6, 180], [8.52, DEEP + 1.55, -20, 90]]),
   ...hung('cctv', [[-17.4, 3.5, -10.35, 0], [-26.4, 3.5, -10.35, 0], [-12.35, 3.5, -19.6, 90], [-12.35, 3.5, -25.2, 90], [-40.6, 2.7, -34.15, 180], [12.35, 3.3, -13.4, -90], [25.2, 4, 29.85, 180], [45.2, 4, 29.85, 180], [-13.85, 2.9, 21.2, 90], [-38, 9.6, -16.7, 180], [-23.85, -1.4, -5, 90], [16.9, -1.5, 5.85, 180], [39.85, -1.4, 4.6, -90], [-4.5, -1.4, -13.3, 0], [33.2, 4.4, -10.3, 0]]),
   ...hung('transformer', [[28.95, 4.1, -25, 90], [31.95, 4.4, -12, -90], [46.1, 5, -42, 90], [-46.15, 5.4, -20, -90], [-62.1, 5, 16, -90]]),
   ...hung('hood', [[25.4, 3, -26.15, 180], [29.1, 3, -17.6, 90], [22.2, 3, -50.15, 180], [44, 3, -50.15, 180]]),

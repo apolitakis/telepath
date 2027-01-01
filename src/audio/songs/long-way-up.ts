@@ -1,4 +1,4 @@
-import { boom, clap, deep, engine, fog, glass, grit, hat, heart, highTom, kick, lowTom, machine, midTom, openHat, rubber, section, sequence, shaker, snare, solo, stab, voices, whistle } from '../instruments.ts';
+import { boom, chop, clap, deep, engine, fog, glass, grit, hat, heart, highTom, kick, lowTom, machine, midTom, openHat, ride, rubber, section, sequence, shaker, snare, solo, stab, voices, whistle, wire } from '../instruments.ts';
 import { fill, once, type Song, type Tune } from '../song.ts';
 
 const Am9 = [45, 57, 59, 60, 64];
@@ -11,18 +11,18 @@ const Em7 = [40, 55, 59, 62, 64];
 const AmOverF = [41, 57, 60, 64];
 const GoverA = [45, 55, 59, 62];
 
-/** Steps that keep getting wider, as on a lift with a glass wall. */
+/** One note that stays while the chords climb past it. It steps aside twice and comes back. */
 const a: Tune = [
-  [0, 0, 76, 12], [0, 12, 79, 4], [1, 0, 76, 4], [1, 4, 74, 4], [1, 8, 72, 8],
-  [2, 0, 69, 8], [2, 8, 72, 8], [3, 0, 76, 14],
-  [4, 0, 79, 8], [4, 8, 84, 8], [5, 0, 83, 4], [5, 4, 79, 4], [5, 8, 76, 8],
-  [6, 0, 74, 12], [6, 12, 71, 4], [7, 0, 74, 14],
+  [0, 0, 64, 12], [0, 12, 67, 4], [1, 0, 64, 14],
+  [2, 12, 67, 4], [3, 0, 64, 14],
+  [4, 0, 64, 12], [4, 12, 67, 4], [5, 0, 64, 14],
+  [6, 0, 62, 30],
 ];
 const b: Tune = [
-  [0, 0, 77, 8], [0, 8, 76, 4], [0, 12, 74, 4], [1, 0, 81, 12],
-  [2, 0, 79, 8], [2, 8, 76, 8], [3, 0, 72, 12],
-  [4, 0, 74, 4], [4, 4, 76, 4], [4, 8, 79, 8], [5, 0, 83, 12],
-  [6, 0, 84, 8], [6, 8, 83, 4], [6, 12, 79, 4], [7, 0, 76, 14],
+  [0, 0, 69, 12], [0, 12, 67, 4], [1, 0, 64, 14],
+  [2, 8, 64, 8], [3, 0, 67, 14],
+  [4, 0, 67, 12], [4, 12, 69, 4], [5, 0, 67, 14],
+  [6, 0, 64, 30],
 ];
 
 /** Sequencers that climb past lit windows, in the light of something large. */
@@ -40,15 +40,16 @@ export const longWayUp: Song = {
     { name: 'Climbing sequencer', kind: 'arp', play: sequence, loud: [0.55, 0.5, 0.7, 0.75, 0.85], beat: 'X-x-X-x-X-x-X-x-', steps: [0, 7, 12, 14, 19, 12, 7, 24], long: 1 },
     { name: 'Another, in threes', kind: 'arp', play: sequence, loud: [0, 0, 0.45, 0.5, 0.65], beat: 'x..x..x..x..x..x..x..x..x..x..x.', steps: [24, 31, 28, 36, 31], long: 1 },
     { name: 'Windows', kind: 'arp', play: glass, loud: [0.5, 0.4, 0, 0.35, 0.35], beat: '......x.........x.....x.........', steps: [24, 31, 28, 35], long: 4 },
-    { name: 'Whistle', kind: 'tune', play: whistle, loud: [0.55, 0, 0, 0, 0], only: 'b', tune: { a, b } },
-    { name: 'Lead', kind: 'tune', play: solo, loud: [0, 0, 0, 0.95, 1], tune: { a, b } },
-    { name: 'Lead above', kind: 'tune', play: solo, loud: [0, 0, 0, 0, 0.35], tune: { a, b }, up: 12 },
+    { name: 'Whistle', kind: 'tune', play: whistle, loud: [0.55, 0, 0, 0, 0], only: 'b', tune: { b }, up: 12 },
+    { name: 'Lead', kind: 'tune', play: solo, loud: [0, 0, 0, 0.6, 0.62], tune: { a, b } },
     { name: 'Engine room', kind: 'bass', play: engine, loud: [0, 0.6, 0.8, 0.5, 0.7], line: ['0 - - - | - - - - | - - - - | - - - -'] },
     { name: 'Rolling bass', kind: 'bass', play: rubber, loud: [0, 0, 0.9, 0, 0], line: ['. . 0 - | . . 0 - | . . 0 - | . . 7 -', '. . 0 - | . . 0 - | . . 0 - | 12 - 7 -'] },
     { name: 'Off the beat', kind: 'bass', play: grit, loud: [0, 0, 0, 1, 1.05], line: ['. 0 0^ 0 | . 0 0^ 0 | . 0 0^ 0 | . 0 12^ 0', '. 0 0^ 0 | . 0 0^ 0 | . 0 0^ 7 | . 7 12^ 7'] },
+    { name: 'Live wire', kind: 'arp', play: wire, loud: [0, 0, 0, 0, 0.7], beat: 'X-xxX-xxX-xxX-xx', steps: [0, 12, 0, 7, 12], long: 1, up: -12, moves: 0.6 },
     { name: 'Voices', kind: 'chord', play: voices, loud: [0, 0.75, 0.5, 0, 0.8], beat: once(32), long: 30 },
     { name: 'Section', kind: 'chord', play: section, loud: [0, 0, 0, 0.6, 0.8], beat: once(32, 16), long: 15 },
     { name: 'Stabs', kind: 'chord', play: stab, loud: [0, 0, 0, 0, 0.7], beat: 'x..x..x.........', long: 2 },
+    { name: 'Cut strings', kind: 'chord', play: chop, loud: [0, 0, 0, 0.5, 0.8], beat: 'x.x-x.x-x.xxx.x-', long: 1, moves: 0.4 },
     { name: 'String machine', kind: 'chord', play: machine, loud: [0, 0, 0.35, 0.6, 0.9], beat: once(32), long: 32 },
     { name: 'Pulse', kind: 'drum', play: heart, loud: [0, 0.8, 0, 0, 0], beat: 'x..-....x..-....' },
     { name: 'Soft kick', kind: 'drum', play: heart, loud: [0, 0, 1, 0, 0], beat: 'x...x...x...x...' },
@@ -59,6 +60,7 @@ export const longWayUp: Song = {
     { name: 'Claps', kind: 'drum', play: clap, loud: [0, 0, 0.45, 0.6, 0.7], beat: '....x.......x...' },
     { name: 'Snare', kind: 'drum', play: snare, loud: [0, 0, 0, 0.7, 1], beat: '....X.......X...' },
     { name: 'Open hat', kind: 'drum', play: openHat, loud: [0, 0, 0, 0.7, 0.9], beat: '..x...x...x...x.' },
+    { name: 'Ride', kind: 'drum', play: ride, loud: [0, 0, 0, 0, 0.7], beat: 'x...x.x.x...x.x.' },
     { name: 'Toms falling', kind: 'drum', play: highTom, loud: [0, 0, 0.5, 0.8, 0.9], beat: fill(128, 'x.x.........') },
     { name: 'and falling', kind: 'drum', play: midTom, loud: [0, 0, 0.5, 0.8, 0.9], beat: fill(128, 'x.x.....') },
     { name: 'Low tom', kind: 'drum', play: lowTom, loud: [0, 0, 0.6, 0.8, 0.9], beat: fill(128, 'x.x.') },

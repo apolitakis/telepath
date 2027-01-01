@@ -11,6 +11,7 @@
  *
  * `powers.basic` leaves five of these: leap, fly, slow time, stop bullets and send them back, and a strike that lunges.
  */
+import { cutOff } from './alarm.ts';
 import { hurl, weight, type Doll } from './doll.ts';
 import { take as takeGun } from './guns.ts';
 import { BUTTON, type InputFrame } from './input.ts';
@@ -115,21 +116,22 @@ export function hold(w: World, input: InputFrame, hand: Side): void {
 }
 
 /** Off the ground, and out of their own hands. */
-function lift(w: World, p: Person): void {
+function lift(w: World, p: Person, by = PLAYER): void {
   Object.assign(p, { borne: 'held', grounded: false, call: 0, says: null, way: null, cover: null });
-  if (!p.kind.flies) giveWay(w, p, PLAYER);
+  if (!p.kind.flies) giveWay(w, p, by);
   if (p.down) return;
   p.gun.phase = 'down';
+  if (p.report > 0) cutOff(w, p);
   p.daze = p.dazed = Math.max(p.daze, 30);
   if (p.kind.flies) return;
-  if (sideOf(p.mind, PLAYER) !== 'friend') p.mind.sides.set(PLAYER, 'foe');
+  if (by === PLAYER && sideOf(p.mind, PLAYER) !== 'friend') p.mind.sides.set(PLAYER, 'foe');
   believe(p.mind, PLAYER, w.player.x, w.player.y, w.player.z, 0.9, w.tick);
   if (!p.mind.trained) feel(p.mind, 'fear', 0.7, PLAYER);
 }
 
 /** Sends a body through the air. It lands by itself. */
-export function fling(w: World, p: Person, vx: number, vy: number, vz: number): void {
-  lift(w, p);
+export function fling(w: World, p: Person, vx: number, vy: number, vz: number, by = PLAYER): void {
+  lift(w, p, by);
   Object.assign(p, { borne: 'flung', flew: 0, vx, vy, vz });
   if (p.limp) toss(p.limp, vx, vy, vz);
   const l = Math.max(0.1, length(vx, vz));
@@ -248,7 +250,7 @@ function grasp(w: World, input: InputFrame): void {
     // One behind the other, so that they don't hang in a clump.
     for (const o of w.shots) if (incoming(w, o) && facing(input, me, o) && length3(o.x - me.x, o.y - me.y - 1.3, o.z - me.z) < PALM - (many % 3) * 0.5) {
       o.held = true;
-      me.lift = Math.max(0, me.lift - COST.bullet);
+      me.lift = Math.max(0, me.lift - COST.bullet * (o.shell ? 8 : 1));
       tell(w, 'stopped', 1, o.x, o.y, o.z, PLAYER);
       if (w.shots.filter((b) => b.held).length === 1) awe(w, 1.4);
     }

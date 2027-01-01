@@ -199,3 +199,15 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Hold takes the part you point at,** and it lifts the fallen too. Undo in `seize` and `bodyAhead`, `src/sim/limp.ts`
 - **Anybody who falls more than about a floor goes limp,** pushed or not, and it hurts as if they were thrown. Undo with `TRIP`, `src/sim/people.ts`
 - **No setting for it.** It's part of the rules, and a body at rest costs nothing
+
+## Police
+
+- **No stars. The police know what they are told.** A witness calls, and what gets through makes the threat grow: Disturbance, Dangerous person, Telepath, Threat to the city, Act of war. Nobody sees you, nobody comes. The rules are `src/sim/alarm.ts` and the numbers `src/content/alarm.ts`
+- **What a caller feels is how they tell it.** Fear counts 1.7 times and may skip a step, calm is a false alarm and takes one back, longing forgets why they called. So every kit has a way to stop a call
+- **Police who go silent are news too.** Knocking a squad out quietly buys time, and not for long
+- **What you did decides who comes.** Fly, and a gunship comes a step early. Use powers on minds, and the officer wears a helmet
+- **Every vehicle has one person inside, and no other brain.** Scared gunners pull back, calm ones hold fire, sad ones land. Pull them out with Hold, or ride them and drive
+- **After 20 seconds without news the drawing fades,** about a step in 15 to 40 seconds
+- **Off in lessons, in the demonstration and on the rooftop.** The setting Police turns it off everywhere. Wanted Level in the debug menu goes straight to a step, `?wanted=5` too
+- **Vehicles hover** because the plaza has stairs and canals, and no street a wheel could use. Six models of our own, with no real maker's marks: `art/props/patrol`, `gunship`, `doorgun`, `hovertank`, `tankturret`, `tankgun`
+- **To delete it:** `src/sim/alarm.ts` and `vehicles.ts`, `src/content/alarm.ts`, `src/render/vehicles.ts`, `src/audio/engines.ts` and `police.ts`, `src/ui/wanted.ts`, then what no longer compiles

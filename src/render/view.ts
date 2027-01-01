@@ -31,6 +31,7 @@ import { Crowd } from './people.ts';
 import { Works } from './powers.ts';
 import { Stands } from './stands.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
+import { Vehicles } from './vehicles.ts';
 import { Wake } from './wake.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
@@ -90,6 +91,7 @@ export class View {
   readonly thoughts = new Thoughts();
   readonly works = new Works(this.sparks);
   readonly guns = new Guns(this.sparks);
+  readonly vehicles = new Vehicles(this.sparks);
   readonly flier = new Flier();
   private readonly wake = new Wake(this.sparks);
   /** The stands of the place you are in. */
@@ -136,13 +138,13 @@ export class View {
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.sparks.mesh, this.wake.group);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.sparks.mesh, this.wake.group);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
     this.hands.root.add(this.guns.held, this.guns.second);
     this.handScene.add(this.hands.root);
-    this.movingShade.add(this.crowd.shade);
+    this.movingShade.add(this.crowd.shade, this.vehicles.shade);
   }
 
   private stageOf(area: Area): Stage {
@@ -262,6 +264,7 @@ export class View {
     this.works.happen(world, world.happened, this.hands, this.crowd, this.casts);
     this.wake.happen(world, this.casts);
     this.guns.happen(world, world.happened, this.hands, this.crowd, this.casts);
+    this.vehicles.happen(world, this.crowd, this.casts);
   }
 
   /** The world starts over. */
@@ -269,6 +272,7 @@ export class View {
     this.casts.reset();
     this.works.reset();
     this.guns.reset();
+    this.vehicles.reset();
     this.sparks.reset();
     this.wake.reset();
     this.thoughts.reset();
@@ -327,6 +331,7 @@ export class View {
     if (body) this.flier.update(me, body, eyes.yaw, eyes.pitch, passed);
     else this.flier.rest();
     this.crowd.update(world, part, seconds, this.camera.position, body?.shown ? this.flier : undefined);
+    this.vehicles.update(world, this.crowd, this.camera, passed, part, seconds);
     const { palms } = this.flier;
     [this.hands.left.afar, this.hands.right.afar] = body ? palms : [null, null];
     this.wake.update(world, body?.shown ? palms : null, this.camera, passed, seconds, this.settings.rush);
@@ -367,7 +372,7 @@ export class View {
       const [dx, dz] = [p.x - me.x, p.z - me.z];
       const [side, ahead] = [dx * c - dz * s, -dx * s - dz * c];
       if (Math.abs(Math.atan2(side, ahead)) < wide / 2) continue;
-      const much = 0.1 + 0.22 * (p.gun.phase === 'fire' ? 1 : 1 - p.gun.t / AIM) ** 2;
+      const much = 0.1 + 0.22 * (p.gun.phase === 'fire' ? 1 : Math.max(0, 1 - p.gun.t / AIM)) ** 2;
       if (much > mood.ink.value.z) mood.ink.value.set(side, ahead, much, 1.1);
     }
     if (!paint) return;

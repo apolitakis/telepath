@@ -263,7 +263,7 @@ export class Casts {
       if (p.gun.phase !== 'aim' && p.gun.phase !== 'fire') continue;
       const body = crowd.bodies.get(p.id);
       if (!body) continue;
-      const soon = p.gun.phase === 'fire' ? 1 : 1 - p.gun.t / AIM;
+      const soon = p.gun.phase === 'fire' ? 1 : Math.max(0, 1 - p.gun.t / AIM);
       const { x: mx, y: my, z: mz } = body.muzzle;
       const far = Math.hypot(p.gun.x - mx, p.gun.y - my, p.gun.z - mz);
       // It stops short of your face.
@@ -274,6 +274,7 @@ export class Casts {
       this.shards.add(a.set(mx, my, mz), b.set(0, 1, 0), swell, swell, INK, 1);
     }
     for (const s of w.shots) {
+      if (s.shell) continue;
       const ahead = s.held ? 0 : (part - 1) * 0.7;
       const [x, y, z] = [s.x + s.dx * ahead, s.y + s.dy * ahead, s.z + s.dz * ahead];
       const long = s.held ? 0.12 : Math.min(1.7, s.age * 0.7 + 0.2);

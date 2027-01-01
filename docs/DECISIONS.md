@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Cars are worth looking into, and somebody repairs them,** 2027-01-01. The garage held twelve of the same taxi with black glass. Now a tiny car from the sixties, a black wedge from the eighties and the taxi share one builder with seats, dashboards and clear glass. A mechanic has a corner on the first floor, with the wedge in the air. Undo `RACK` and `parked` in `src/content/district.ts`
 - **Your hands hang out of view until you use them,** 2027-01-01. Alex: nobody holds their hands up like that. Standing, walking and crouching show no hands. A sprint swings fists at the edges, a fall, a dash and a hard landing bring the arms out at the sides, and a climb plants them wider apart. Undo `src/render/arms.ts`, and `down` in `POSES`
 - **A hand stays up for a second after a power, then sinks,** 2027-01-01. Without it, powers in a row would make the hand go up and down each time. Undo `LINGER` in `src/render/arms.ts`
 - **A cast starts right under the edge of the picture,** 2027-01-01. From the hip a hand would take a tenth of a second to be seen. Undo `near` in `src/render/hands.ts`

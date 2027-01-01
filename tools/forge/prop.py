@@ -177,7 +177,7 @@ def film(pics, much):
 
 
 def main():
-    """A prop can have a second set of pictures for what stands inside it, lit from in there: inside(w), paint(s, told) and shine(s, hidden). PANES are sheets of glass, corner by corner."""
+    """A prop can have a second set of pictures for what stands inside it, lit from in there: inside(w), paint(s, told) and shine(s, hidden). PANES are sheets of glass, corner by corner. panes(w) builds bent ones."""
     name = sys.argv[1]
     size = next((int(a) for a in sys.argv[2:] if a.isdigit()), 2048)
     t0 = time.time()
@@ -230,6 +230,16 @@ def main():
         q = np.array(pane, np.float32)
         n = np.round(np.cross(q[1] - q[0], q[3] - q[0]) / np.linalg.norm(np.cross(q[1] - q[0], q[3] - q[0])) * 127).astype(np.int8)
         near.append(('pane', [(q, np.tile(n, (4, 1)), np.array([[0, 0], [1, 0], [1, 1], [0, 1]], np.float32), np.array([[0, 1, 2], [0, 2, 3]], np.uint32))], None, 0))
+    if hasattr(m, 'panes'):
+        w = World(3)
+        m.panes(w)
+        v, nc, f, _, _ = bake.soup(w)
+        lo, hi = v.min(0), v.max(0)
+        uv = np.stack([0.1 + 0.8 * (v[:, 2] - lo[2]) / (hi[2] - lo[2]), (v[:, 1] - lo[1]) / (hi[1] - lo[1])], 1)[f]
+        p, n, u, g = glb.corners(v, nc, f, uv)
+        for list_, share in ((near, 0.5), (far, 0.06)):
+            used, h = fewer(p, n, u, g, share, 0.02)
+            list_.append(('pane', [(p[used], n[used], u[used], h)], None, 0))
     for end, list_, quality in (('', near, {'color': 82, 'normal': 80, 'orm': 76, 'glow': 84}), ('-far', far, None)):
         called, meshes, pics, much = list_[0]
         size_ = glb.write(f'public/props/{name}{end}.glb', called, meshes, pics, quality, glow=much, more=list_[1:])

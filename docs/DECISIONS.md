@@ -2,6 +2,10 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Your hands hang out of view until you use them,** 2027-01-01. Alex: nobody holds their hands up like that. Standing, walking and crouching show no hands. A sprint swings fists at the edges, a fall, a dash and a hard landing bring the arms out at the sides, and a climb plants them wider apart. Undo `src/render/arms.ts`, and `down` in `POSES`
+- **A hand stays up for a second after a power, then sinks,** 2027-01-01. Without it, powers in a row would make the hand go up and down each time. Undo `LINGER` in `src/render/arms.ts`
+- **A cast starts right under the edge of the picture,** 2027-01-01. From the hip a hand would take a tenth of a second to be seen. Undo `near` in `src/render/hands.ts`
+- **A hit throws your hands up,** 2027-01-01. The ink on them is your health, and hands at your sides don't show it. The ink at the edge of the view stays as well. Undo `hurt` in `src/render/arms.ts`
 - **Every sound is taken apart when it ends,** 2027-01-01. Alex's sound broke up after a minute or two, because finished notes kept the audio thread busy. Frame rate on Everything now shows whether the sound keeps up. Undo `note` in `src/audio/release.ts`
 - **Lift carries you almost 300 meters up in one go,** 2027-01-01. It was 220, and the bigger city gets towers of 350, which now take one rest on a lower roof. Hanging still lasts 33 seconds. Undo `HANG` and `CLIMB` in `src/sim/flight.ts`
 - **Five powers at the start: Leap, Fly, Bullet Time, Stop Bullets, Strike,** 2027-01-01. Alex called flying a keeper and asked for far fewer powers, closer to The Matrix, with the rest behind a setting. The setting Powers goes from Basic to All, which brings back lifting, pushing, the slam, wall runs, taking guns, Spike, mind reading, the stands and the other five systems. Undo: `start: 1` at `powers` in `src/app/settings.ts`

@@ -22,7 +22,7 @@ export const HALVES: Record<HalfId, { name: string; line: string; tip: string }>
   send: { name: 'Send', line: 'Move it to where you look', tip: 'The last one you made. Walls slide, beasts run' },
   join: { name: 'Gather', line: 'They sing along with you', tip: 'Whoever fights you won’t, unless a Spike dazes them. Each one slows you, and what hurts them hurts you' },
   conduct: { name: 'Conduct', line: 'Tap to lead, hold to shout', tip: 'Tap at a person, a door or a place. A shout grows with every voice: helmets at two, doors at three' },
-  hold: { name: 'Hold', line: 'Bodies and bullets stay where you want', tip: 'Let go to drop them, or swing and let go to throw. A quick press takes a gun, or pulls somebody close. Helmets and drones are no help against it' },
+  hold: { name: 'Hold', line: 'Lifts a body, stops bullets', tip: 'Let go to drop them, or swing and let go to throw. A quick press takes a gun, or pulls somebody close. Helmets and drones are no help against it' },
   push: { name: 'Push', line: 'Away with whoever you look at', tip: 'What you hold flies, and held bullets go home. With nobody there you push the wall, and it pushes you' },
   twitch: { name: 'Twitch', line: 'Make their hands do their thing', tip: 'A gun fires, empty hands shove. Yours goes numb' },
 };

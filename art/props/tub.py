@@ -5,7 +5,7 @@ from kit import bend, circle, move, rot_x, rot_y, rot_z, unit
 EYES = [((0.9, 1.35, 1.5), (0, 0.42, 0), 40), ((0.3, 1.0, 0.85), (0.05, 0.55, 0), 42)]
 BEVEL = 0.003
 NEAR = 0.04
-FAR = 0.45
+FAR = 0.2
 SCALE = {'stone': 0.7, 'soil': 0.7, 'leaf': 0.8, 'cabbage': 1.0, 'petal': 0.9, 'stem': 0.3, 'butt': 1.2, 'tag': 2.0}
 
 
@@ -22,7 +22,8 @@ def build(w):
     for x in (-0.33, 0.33):
         w.box('stone', x - 0.06, -0.001, -0.19, x + 0.06, 0.03, 0.19)
     rng = np.random.default_rng(14)
-    w.grid('soil', (-0.55, 0.49, 0.248), (0.55, 0.49, 0.248), (-0.55, 0.49, -0.248), 60, 26, bend=lambda p, s, t: p + np.stack([0 * s, 0.016 * np.sin(s * 31 + t * 9) * np.sin(t * 17) + 0.012 * np.sin(s * 11), 0 * s], 1))
+    lumps = np.random.default_rng(12)
+    w.grid('soil', (-0.55, 0.49, 0.248), (0.55, 0.49, 0.248), (-0.55, 0.49, -0.248), 60, 26, bend=lambda p, s, t: p + np.stack([0 * s, 0.007 * np.sin(s * 31 + t * 9) * np.sin(t * 17) + 0.008 * np.sin(s * 11) + lumps.random(len(s)) * 0.010, 0 * s], 1))
     parts = {}
     def sheet(mat, o, out, up, long, wide, curl, frill=0.0, nu=4, nv=5, seed=0):
         """A leaf from o outward, with two sides."""
@@ -97,7 +98,10 @@ def age(s):
     holes = st * step(0.74, 0.80, s.noise(0.007, 7, 2))
     s.high -= holes * 0.002
     s.lay(s.of('soil'), np.array([0.035, 0.026, 0.018]) * (0.5 + s.noise(0.005, 8, 3))[:, None], 0.95)
-    s.high += s.of('soil') * s.noise(0.006, 9, 3) * 0.006
+    # crumbs, not waves
+    crumb = np.clip(s.noise(0.007, 9, 2) - 0.42, 0, 1) + 0.6 * np.clip(s.noise(0.0028, 10, 2) - 0.45, 0, 1)
+    s.high += s.of('soil') * crumb * 0.007
+    s.lay(s.of('soil') * np.clip(crumb * 1.6, 0, 0.7), (0.085, 0.064, 0.043), 0.95)
     t = a.tints(s)
     lf = s.of('leaf') + s.of('stem')
     s.lay(lf, t * (0.7 + 0.5 * s.noise(0.01, 10))[:, None], 0.5)

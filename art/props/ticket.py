@@ -133,7 +133,7 @@ def age(s):
     s.stamp(a.label(300, 300, lambda d, w, h: (write(d, '係員', w / 2, 60, 84, '#ffffff', weight=800, middle=True), write(d, 'HELP', w / 2, 160, 84, '#ffffff', 'bebas-neue', 400, middle=True))), on(0.300, 0.070, 0.017), (1, 0, 0), up, 0.068, depth=0.003, rough=0.3)
     for text, xx, yy, wide in (('硬貨  10・50・100・500', 0.255, 0.404, 0.15), ('紙幣', 0.255, 0.283, 0.045)):
         s.stamp(a.label(90 * len(text), 100, lambda d, w, h: write(d, text, w / 2, 8, 70, '#e8e8e2', weight=700, middle=True)), on(xx, yy, 0.005), (1, 0, 0), up, wide, depth=0.008, rough=0.4, wear=s.of('panel') + s.of('brushed') * 0)
-    s.stamp(a.label(900, 110, lambda d, w, h: write(d, 'きっぷ・おつり   TICKETS & CHANGE', w / 2, 14, 66, '#d9d9d4', weight=800, middle=True)), (0, 0.912, 0.576), (1, 0, 0), (0, 1, 0), 0.40, depth=0.003, rough=0.4)
+    s.stamp(a.label(1500, 88, lambda d, w, h: write(d, 'きっぷ・おつり   TICKETS & CHANGE', w / 2, 8, 60, '#d9d9d4', weight=800, middle=True)), (0, 0.9125, 0.576), (1, 0, 0), (0, 1, 0), 0.42, depth=0.003, rough=0.4)
     s.stamp(a.label(570, 300, lambda d, w, h: (d.rectangle((0, 0, w, h), '#f0d8b0'), write(d, '東港七 → 150円区間', w / 2, 30, 52, '#3a2a1a', weight=700, middle=True), write(d, '当日限り', w / 2, 120, 70, '#3a2a1a', weight=800, middle=True), write(d, '-1.-1', w / 2, 215, 56, '#3a2a1a', 'bebas-neue', 400, middle=True))), (-0.15 - 0.003, 0.80, 0.583), (0.978, 0.1, -0.18), (-0.2, 0.34, -0.92), 0.056, depth=0.02, rough=0.6, wear=s.of('label'))
     def note(d, w, h):
         d.rectangle((0, 0, w, h), '#f4f1e2')

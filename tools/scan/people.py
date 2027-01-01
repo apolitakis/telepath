@@ -32,6 +32,7 @@ def lay(o, name, p, f, color=(1, 1, 1), most=None, w=None, only=None, fine=None,
     vi, t, uv = W.cloth_uv(W.smooth(p, f, soft) if soft else p, f); q = p[vi]; o.add(name, q, t, uv / o.materials[name]['size'], w, color, only=only)
     if full: n = o.parts[-1]['n']; m = full[1][W.cKDTree(full[0]).query(q)[1]]; k = (m * n).sum(1) > .5; n[k] = m[k]
     return q
+def hangs(o): o.parts[-1]['skirt'] = True
 def thin(p, f, most):
     t = W.tris(f)
     if len(t) <= most: return p, t
@@ -54,10 +55,21 @@ def hung(p, f, b, **k):
     if not os.path.exists(at): np.save(at, W.hang(p, f, b, **k))
     return np.load(at)
 def arms_of(h, s): return [f'hand_{s}'] + [n for n in h.names if n.endswith('_' + s) and n.split('_')[0] in ('thumb', 'index', 'middle', 'ring', 'pinky')]
+def crotch(b): q = b.P[np.unique(b.suit)]; return q[(np.abs(q[:, 0]) < .012) & (q[:, 1] > .4), 1].min()
+def skirt(o, *names):
+    """What hangs below the hips swings with the legs at its sides and with the hips in the middle. Left to the nearest leg, it would tear open along the middle."""
+    b = o.body; at = b.names.index; legs_ = [i for i, n in enumerate(b.names) if n.startswith(('thigh', 'calf', 'foot', 'ball'))]; top = crotch(b) + .16
+    for q in o.parts:
+        if not (q.get('skirt') or q['m'] in names) or np.ptp(q['w'], axis=0).max() < 1e-6: continue
+        # Shoes and turn-ups share a picture with the coat's trim, and stay with the leg.
+        p = q['p']; on = (p[:, 1] > (-1 if q.get('skirt') or o.name == 'passer' else .24)) & (p[:, 1] < top + .01); w = q['w'].copy(); k = np.clip((top - p[:, 1]) / .16, 0, 1); k = k * k * (3 - 2 * k); a = np.clip(np.abs(p[:, 0]) / .085, 0, 1); a = a * a * (3 - 2 * a); new = np.zeros_like(w); new[:, at('thigh_l')] = a * (p[:, 0] > 0); new[:, at('thigh_r')] = a * (p[:, 0] <= 0); new[:, at('pelvis')] = 1 - a
+        old = w.copy(); w = old * (1 - k[:, None]) + new * k[:, None]; q['w'] = np.where(on[:, None], w, old)
 def suit(o, ease=.012, along=.13, round_=.08, bend=.25, levels=2, neck=.05, cuff=.93, ankle=.86, hold=None, seed=1):
     b, h = o.body, o.h; nk = b.bone('neck_01'); cuts = [(nk[0] + [0, neck, 0], (0, 1, -.25), ['neck_01', 'head', 'spine_03', 'clavicle_l', 'clavicle_r'])]
     for s in 'lr': f = b.bone('lowerarm_' + s); cuts.append((f[0] + (f[1] - f[0]) * cuff, unit(f[1] - f[0]), ['lowerarm_' + s, *arms_of(h, s)])); c = b.bone('calf_' + s); cuts.append((c[0] + (c[1] - c[0]) * ankle, unit(c[1] - c[0]), ['calf_' + s, 'foot_' + s, 'ball_' + s]))
     p, f = W.shell(b, cuts, ease, levels); pin = np.zeros(len(p)); [pin.__setitem__(r, 1) for r in W.rims(f)]
+    # Slack cloth sinks between the legs, and then a web of it opens when they part. So it's held where they meet.
+    low = crotch(b); pin = np.maximum(pin, .97 * np.exp(-(p[:, 0] / .030) ** 2) * np.exp(-(np.maximum(np.abs(p[:, 1] - low - .01) - .05, 0) / .02) ** 2))
     if hold: pin = np.maximum(pin, hold(p))
     return hung(p, f, b, along=along, round_=round_, bend=bend, pin=pin, seed=seed), f
 
@@ -209,19 +221,20 @@ def guard(S, chief=False):
     cloth(o, 'cloth', 'denim_fabric_05', .27, (1.0, -.12), (.115, .120, .135), 1., 768); cloth(o, 'rubber', 'rubber', .35, (.8, 0.), (.55, .55, .55), .7, 512)
     p, f = suit(o, along=.13, round_=.07, bend=.22, neck=.02 if chief else .05); more = .010 if chief else 0.
     if chief: rain_on(o, 'coat', (.085, .074, .078), .30, dim=.04); pc, fc, _ = coat(o, .46, .10, .026, .06, .05, hem=.30, collar=(.004, .0), seed=15); t0 = trunk(b, -.13); pc, fc = worn(o, pc, fc, 71, body=pulled(np.random.default_rng(71), high=.0060, wide=.011, waist=.36), high=.0055, wide=.0095, pipe=t0); fc = without(pc, fc, J('neck_01')[0], lambda m: (m[:, 1] > -.03) & (np.hypot(m[:, 0], m[:, 2]) < .13)); p = W.under(p, f, pc, fc, .008)
-    P = Plates(o, 'armor', read(f'{ART}/paint_s.webp')[::2, ::2, 1], 2048, rain=.8); chest = ['spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'pelvis']
+    P = Plates(o, 'armor', read(f'{ART}/paint_s.webp')[::2, ::2, 1], 2048, rain=.8); P.hard = True; chest = ['spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'pelvis']
     lo, hi = J('spine_01')[0], J('neck_01')[0]; at = lambda t: lo + (hi - lo) * t; c0, c1 = V(0, lo[1], .0), V(0, hi[1], .0); L = c1[1] - c0[1]
     dark, web = dict(color=DARK, rough=.46), dict(color=(.028, .029, .030), rough=.85)
+    spine = np.isin(b.names, ['pelvis', 'spine_01', 'spine_02', 'spine_03']); soft = lambda q: (lambda w: w / w.sum(1, keepdims=True))(b.weights(q) * spine + 1e-6 * spine)
     # Vest: webbing over the whole trunk, hard plates on top of it.
     def vest(s): s.weave(12, .7); [s.groove([(x, 0), (x, 1)], 1.2, 1.) for x in np.linspace(.04, .96, 13)]
-    if not chief: P.put(W.plate(b, chest, c1, c0, (0, 0, 1), (88, 88), (0.16, 0.90), .030, .012, (34, 22), .04, 2.), 'vest front', vest, base=web, rain=0, wear=.2); P.put(W.plate(b, chest, c1, c0, (0, 0, -1), (88, 88), (0.10, 0.90), .030, .012, (34, 22), .04, 2.), 'vest front')
+    if not chief: P.put(W.plate(b, chest, c1, c0, (0, 0, 1), (88, 88), (0.16, 0.90), .030, .012, (34, 22), .04, 2.), 'vest front', vest, base=web, w=soft, rain=0, wear=.2); P.put(W.plate(b, chest, c1, c0, (0, 0, -1), (88, 88), (0.10, 0.90), .030, .012, (34, 22), .04, 2.), 'vest front', w=soft)
     def front(s):
         s.lift(s.box(.07, .05, .93, .60, 22), 2.6, .7).lift(s.box(.30, .66, .70, .95, 14), 2.0, .6); s.groove([(.5, .05), (.5, .60)], 1.6, 1.8).groove([(.07, .34), (.38, .34), (.46, .42), (.54, .42), (.62, .34), (.93, .34)], 1.8, 2.); s.vent(.36, .72, .64, .90, 5)
         s.paint([(.10, .44), (.31, .44), (.31, .54), (.10, .54)], PALE, .5).write('夜警', JP, .205, .49, 31, (.03, .03, .03)); s.write('07', LATIN, .80, .49, 34, PALE); [s.bolt(x, y) for x in (.11, .89) for y in (.10, .56)]; s.paint([(.62, .115), (.88, .115), (.88, .135), (.62, .135)], SIGN)
         [s.paint([(.62 + i * .044, .15), (.64 + i * .044, .15), (.625 + i * .044, .20), (.605 + i * .044, .20)], SIGN) for i in range(6)]
-    P.put(W.plate(b, chest, c1, c0, (0, 0, 1), (52, 52), (0.08, 0.64), .045 + more, .016, (34, 30), .13, 2.2, bulge=.010, taper=(.86, 1.), lift=lambda u, v: .010 * np.exp(-(u / .16) ** 2) * (1 - v)), 'chest', front, base=dark)
+    P.put(W.plate(b, chest, c1, c0, (0, 0, 1), (52, 52), (0.08, 0.64), .045 + more, .016, (34, 30), .13, 2.2, bulge=.010, taper=(.86, 1.), lift=lambda u, v: .010 * np.exp(-(u / .16) ** 2) * (1 - v)), 'chest', front, base=dark, w='spine_03')
     def rear(s): s.lift(s.box(.10, .08, .90, .92, 26), 2.6, .7).lift(s.box(.36, .16, .64, .84, 8), 3., .6); s.vent(.40, .22, .60, .55, 9); s.write('NIGHT WATCH', LATIN, .5, .66, 13, PALE); [s.bolt(x, y) for x in (.16, .84) for y in (.14, .86)]
-    P.put(W.plate(b, chest, c1, c0, (0, 0, -1), (50, 50), (0.05, 0.64), .045 + more, .016, (30, 28), .12, 2.2, bulge=.006), 'back', rear, base=dark)
+    P.put(W.plate(b, chest, c1, c0, (0, 0, -1), (50, 50), (0.05, 0.64), .045 + more, .016, (30, 28), .12, 2.2, bulge=.006), 'back', rear, base=dark, w='spine_03')
     def belly(s): [s.groove([(0, y), (1, y)], 2.4, 2.2) for y in (.33, .66)]; [s.lift(s.box(.08, y, .92, y + .22, 8), 1.6, .5) for y in (.055, .39, .72)]
     if not chief: P.put(W.plate(b, chest, c1, c0, (0, 0, 1), (46, 46), (0.63, 0.95), .040, .012, (26, 16), .08, 2.), 'belly', belly, base=dark)
     def groin(s): s.lift(s.box(.14, .10, .86, .80, 14), 2.2, .7).groove([(.14, .42), (.86, .42)], 1.6, 1.6)
@@ -285,7 +298,7 @@ def guard(S, chief=False):
     if chief:
         p2, f2 = P.tuck(pc, fc, reach=.055, skip=('belt', 'pouch', 'pouch wide', 'shin', 'knee')), fc
         for l in W.rims(fc): p2, f2 = W.hem(p2, f2, l, .02, .003)
-        lay(o, 'coat', p2, f2, most=22000, soft=5); skin(o, 'middleage_caucasian_female', tone=(.84, .80, .78), rough=.46); head(o, h, n0[1] - .03, hands=False); features(o, h, 'grey', 'eyebrow002', 'eyelashes01')
+        lay(o, 'coat', p2, f2, most=22000, soft=5); hangs(o); skin(o, 'middleage_caucasian_female', tone=(.84, .80, .78), rough=.46); head(o, h, n0[1] - .03, hands=False); features(o, h, 'grey', 'eyebrow002', 'eyelashes01')
         for q in o.parts:
             if q['m'] == 'hair': q['mesh'] = 'hair'
     P.close(); return o
@@ -303,7 +316,7 @@ def passer(S):
     flutes = [(hip + r.uniform(-.05, .06), a + r.normal(0, 6), t0.long - .01, a + r.normal(0, 8), .0065 * r.uniform(.6, 1.3), .020 * r.uniform(.8, 1.3), r.normal(0, .01)) for a in np.arange(-165, 180, 30)]
     p, f = worn(o, p, f, 31, body=pulled(r, high=.0055, wide=.012) + flutes, high=.0055, wide=.011); hem = T.edge_of(t0, p[min(W.rims(f), key=lambda l: p[l][:, 1].mean())]); end = hem(0.); p2, f2 = p, f
     for l in W.rims(f): p2, f2 = W.hem(p2, f2, l, .02, .003)
-    p, f = thin(p2, f2, 24000); near = surface(p, f); cl = parts(o, p, f); lay(o, 'coat', p, f, fine=(p2, f2), soft=3); legs(o, 'cloth', (1, 1, 1), 8000, .37)
+    p, f = thin(p2, f2, 24000); near = surface(p, f); cl = parts(o, p, f); lay(o, 'coat', p, f, fine=(p2, f2), soft=3); hangs(o); legs(o, 'cloth', (1, 1, 1), 6000, .27)
     P = Plates(o, 'trim', read(f'{ART}/plastic_s.webp')[..., 1], 1536, rain=.8, wear=0.); lo, hi = V(0, J('pelvis')[0][1] - .46, 0), V(0, J('neck_01')[0][1] + .022, 0); body = dict(color=(.30, .28, .24), rough=.30); thread = T.stitched(thread=(.55, .52, .45))
     for k in (1, -1): T.sew(P, cl['trunk'], t0, [(.17, 90 * k), (end - .02, 90 * k)], body, .011, draw=thread)
     T.sew(P, cl['trunk'], t0, [(.03, 180), (end - .02, 180)], body, .011, draw=thread); T.sew(P, cl['trunk'], t0, [(.125, 112), (.135, 180), (.125, 248)], body, .012, draw=thread)
@@ -351,7 +364,7 @@ def cook(S):
     p, f = worn(o, p, f, 51, body=pulled(r, high=.0045, wide=.009, waist=.30), high=.0045, wide=.009, cuff=False, pipe=t0); whole = p, f; f = without(p, f, J('neck_01')[0], lambda q: (q[:, 1] > -.125) & (np.abs(q[:, 0]) < .064 * np.clip((q[:, 1] + .125) / .11, 0, 1)) & (q[:, 2] > 0)); p = T.trim(p, f, lambda q: abs(q[:, 0].mean()) < .1 and q[:, 1].mean() > J('spine_03')[0][1]); lip = T.edge_of(t0, p[max(W.rims(f), key=lambda l: p[l][:, 1].max())]); p2, f2 = p, f
     cuffs = [p[l] for l in W.rims(f) if abs(p[l][:, 0].mean()) > .2]
     for l in W.rims(f): p2, f2 = W.hem(p2, f2, l, .012, .002)
-    p, f = thin(p2, f2, 13000); near = surface(p, f); cl = parts(o, p, f); lay(o, 'cloth', p, f, white, fine=(p2, f2)); below = pants(o, 'canvas', (.05, .052, .06), 12000, over=whole); foot, lasts = shoes(o, h, '04', 1., .42, 1.3)
+    p, f = thin(p2, f2, 13000); near = surface(p, f); cl = parts(o, p, f); lay(o, 'cloth', p, f, white, fine=(p2, f2)); hangs(o); below = pants(o, 'canvas', (.05, .052, .06), 12000, over=whole); foot, lasts = shoes(o, h, '04', 1., .42, 1.3)
     Q = Plates(o, 'shirt trim', read(f'{ART}/weave_s.webp')[..., 1], 1024, threads('rough_linen'), rain=0, wear=0., under=(.1, .1, .1)); linen = dict(color=like(o, 'cloth', white), rough=.85); edge = dict(color=tuple(np.array(like(o, 'cloth', white)) * .80), rough=.85); thread = T.stitched(thread=(.10, .10, .11), strong=.35)
     # One side of the collar crosses over the other, as on a work jacket.
     for k, off in ((1, .0022), (-1, .0052)): T.sew(Q, cl['trunk'], t0, [*((lip(k * a) + .012, k * a) for a in (178, 150, 120, 95, 75, 58, 44, 32, 22)), (.135, k * 6), (.20, -k * 14), (.235, -k * 20)], edge, .034, 'collar', lambda d: d.groove([(.08, 0), (.08, 1)], .6, .5).groove([(.92, 0), (.92, 1)], .6, .5), off=off)
@@ -385,7 +398,7 @@ def clerk(S):
     f = without(p, f, J('neck_01')[0], lambda q: (q[:, 1] > -.12) & (np.abs(q[:, 0]) < .050 + .25 * np.clip(q[:, 1] + .04, 0, 1)) & (q[:, 2] > 0)); p2, f2 = p, f
     for l in W.rims(f): p2, f2 = W.hem(p2, f2, l, .015, .003)
     wool, white = dict(color=like(o, 'cloth', (.040, .043, .055)), rough=.85), dict(color=(.50, .50, .52), rough=.7); thread = T.stitched(rows=(), ridge=.25)
-    o.materials['cloth']['both'] = True; p, f = thin(p2, f2, 15000); near = surface(p, f); cl = parts(o, p, f); lay(o, 'cloth', p, f, (.040, .043, .055), fine=(p2, f2)); below = pants(o, 'cloth', (.040, .043, .055), 9000, along=.05, round_=.04, over=whole, front=True)
+    o.materials['cloth']['both'] = True; p, f = thin(p2, f2, 15000); near = surface(p, f); cl = parts(o, p, f); lay(o, 'cloth', p, f, (.040, .043, .055), fine=(p2, f2)); hangs(o); below = pants(o, 'cloth', (.040, .043, .055), 9000, along=.05, round_=.04, over=whole, front=True)
     Q = Plates(o, 'wool trim', read(f'{ART}/weave_s.webp')[..., 1], 1536, threads('poly_wool_herringbone'), rain=0, wear=0., under=(.1, .1, .1)); P = Plates(o, 'trim', read(f'{ART}/weave_s.webp')[..., 1], 768, rain=0, wear=0., under=(.1, .1, .1))
     for k in (1, -1): T.sew(Q, cl['trunk'], t0, [(.17, 84 * k), (end - .034, 84 * k)], wool, .008, draw=thread)
     T.sew(Q, cl['trunk'], t0, [(.03, 180), (hem(180.) - .15, 180)], wool, .008, draw=thread); P0 = T.strip(cl['trunk'], t0, [(hem(180.) - .15, 180), (hem(180.) - .010, 181)], .016, 20, .0016); Q.put(P0, 'vent', lambda d: d.groove([(.55, 0), (.55, 1)], 2.2, 2.2), base=wool, away=t0.a + t0.d * .3)
@@ -446,7 +459,7 @@ def courier(S):
         s = 'l' if m[0] > 0 else 'r'; axis = np.linalg.svd(c - m)[2][2]; axis = axis * np.sign(axis @ (J('upperarm_' + s)[1] - J('upperarm_' + s)[0])); u = unit(np.cross(axis, [0, 0, 1.])); v = np.cross(axis, u); th = np.linspace(0, 2 * np.pi, 97); off = c - m; R = np.median(np.hypot(off @ u, off @ v)) * .90; k = np.linspace(0, 2 * np.pi, 15)
         rad = R + .009 * np.sin(k)[:, None] + .0016 * np.sign(np.sin(th * 48))[None] * (np.sin(k)[:, None] > .1); q0 = m + axis * .010 + axis * (.036 * np.cos(k))[:, None, None] + rad[..., None] * (np.cos(th)[None, :, None] * u + np.sin(th)[None, :, None] * v); i = np.arange(15 * 97).reshape(15, 97); z = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); t = np.concatenate([z[:, [0, 1, 2]], z[:, [0, 2, 3]]]); fn = W.normals(q0.reshape(-1, 3), t); t = t if (fn[3 * 97 + 5] * (q0[3, 5] - m)).sum() > 0 else t[:, ::-1]
         o.add('cloth', q0.reshape(-1, 3), t, np.stack(np.broadcast_arrays(th[None] * R / .26, k[:, None] * .1), -1).reshape(-1, 2), None, (.028, .029, .032), only=['upperarm_' + s, 'lowerarm_' + s])
-    whole = p, f; p, f = thin(p2, f2, 22000); cl = parts(o, p, f); lay(o, 'shell', p, f, (.33, .075, .010), fine=(p2, f2), soft=12); lay(o, 'cloth', W.under(q, g, *whole, .010), g, (.050, .054, .058), 15000); near = surface(p, f)
+    whole = p, f; p, f = thin(p2, f2, 22000); cl = parts(o, p, f); lay(o, 'shell', p, f, (.33, .075, .010), fine=(p2, f2), soft=12); hangs(o); lay(o, 'cloth', W.under(q, g, *whole, .010), g, (.050, .054, .058), 15000); near = surface(p, f)
     P = Plates(o, 'trim', read(f'{ART}/plastic_s.webp')[..., 1], 1024, rain=.5, wear=.5); lo, hi = J('pelvis')[0][1] - .10, J('neck_01')[0][1] + .01; black = dict(color=(.025, .025, .028), rough=.55)
     def zipper(d): d.groove([(.5, 0), (.5, 1)], 1.2, 1.2); [d.lift([(.40, t), (.60, t), (.60, t + .004), (.40, t + .004)], .9, .15, (.35, .35, .36), .35, .9) for t in np.linspace(.01, .985, 110)]
     P.put(W.plate(b, [], V(0, hi, 0), V(0, t0.a[1] - hem(0.) + .006, 0), (0, 0, 1), (6, 6), (.02, .98), .008, .005, (6, 50), 0., 1., near=near), 'zip', zipper, base=black, rain=.2)
@@ -490,4 +503,4 @@ LEAN = {'armor': .5, 'rubber': .6, 'trim': .7, 'wool trim': .75, 'shirt trim': .
 if __name__ == '__main__':
     t0 = time.time(); S = Source(ARA, MPFB); os.makedirs(OUT, exist_ok=True)
     for who in sys.argv[4:]:
-        bpy.ops.wm.read_factory_settings(use_empty=True); o = KINDS[who](S); print(f'{who} built after {time.time() - t0:.0f} s', flush=True); rigid = getattr(o, 'rigid', False); rigid or (slim(o, LEAN | ({'cloth': .7} if who == 'guard' else {'coat': .85} if who == 'officer' else {'cloth': .85} if who == 'courier' else {})), o.shade()); o.write(f'{OUT}/{who}.glb', rigid); rigid or far(o).write(f'{OUT}/{who}-far.glb'); print(f'{who} written after {time.time() - t0:.0f} s', flush=True)
+        bpy.ops.wm.read_factory_settings(use_empty=True); o = KINDS[who](S); getattr(o, 'rigid', False) or skirt(o, *(() if who in ('guard', 'officer') else ('trim', 'wool trim', 'shirt trim'))); print(f'{who} built after {time.time() - t0:.0f} s', flush=True); rigid = getattr(o, 'rigid', False); rigid or (slim(o, LEAN | ({'cloth': .7} if who == 'guard' else {'coat': .85} if who == 'officer' else {'cloth': .85} if who == 'courier' else {})), o.shade()); o.write(f'{OUT}/{who}.glb', rigid); rigid or far(o).write(f'{OUT}/{who}-far.glb'); print(f'{who} written after {time.time() - t0:.0f} s', flush=True)

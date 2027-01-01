@@ -342,6 +342,8 @@ class Body implements Shown {
       const lift = Math.max(0, Math.cos(t)) * (0.07 + speed * 0.022) * pace;
       const wide = J.ankle[0] + 0.005 + low * 0.03 + (stance === STANCES.aim ? 0.045 : 0);
       const target = tmp[1].set(side * (wide + Math.max(0, -hip * side) * 0.045) + wayX * step, J.ankle[1] + lift, J.ankle[2] + (pace > 0.05 ? wayZ * step : 0) + (1 - pace) * side * (stance === STANCES.aim ? 0.13 : 0.03) - Math.max(0, -hip * side) * 0.09 + low * side * 0.12);
+      // Going sideways, the feet close and part. Legs that cross would turn a coat inside out.
+      target.x = side * Math.max(0.045, side * target.x);
       if (lie > 0) {
         // Legs trail behind the hips.
         const l = Math.hypot(this.fallX, this.fallZ) || 1;

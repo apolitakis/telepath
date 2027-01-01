@@ -50,6 +50,75 @@ def build(w):
     return told
 
 
+def cover(d, x, y, r, name, ink, ground, rng):
+    """Every magazine gets a picture of its own, in its two colors. r is half the height there is."""
+    ring = lambda a, b, q, c: d.ellipse((a - q, b - q, a + q, b + q), c)  # noqa: E731
+    if name == '週刊 耳':                       # an ear that is also a question
+        ring(x, y, r, ink)
+        d.arc((x - r * 0.52, y - r * 0.78, x + r * 0.52, y + r * 0.26), 170, 440, ground, int(r * 0.17))
+        d.arc((x - r * 0.24, y - r * 0.50, x + r * 0.26, y + r * 0.02), 150, 400, ground, int(r * 0.11))
+        d.line([(x + r * 0.30, y + r * 0.10), (x + r * 0.10, y + r * 0.34), (x + r * 0.06, y + r * 0.52)], ground, int(r * 0.17), 'curve')
+        ring(x + r * 0.06, y + r * 0.74, r * 0.11, ground)
+    elif name == 'モグラ通信':                   # a mole in its hole, with glasses
+        d.pieslice((x - r * 1.1, y - r * 0.05, x + r * 1.1, y + r * 1.9), 180, 360, ink)
+        d.pieslice((x - r * 0.62, y - r * 0.95, x + r * 0.62, y + r * 1.2), 180, 360, ground)
+        d.pieslice((x - r * 0.54, y - r * 0.87, x + r * 0.54, y + r * 1.2), 180, 360, '#1a0d18')
+        for q in (-1, 1):
+            ring(x + q * r * 0.23, y - r * 0.36, r * 0.20, ink)
+            ring(x + q * r * 0.23, y - r * 0.36, r * 0.14, '#1a0d18')
+            d.line((x + q * r * 0.17, y - r * 0.42, x + q * r * 0.25, y - r * 0.48), ink, 6)
+            for t in range(4):
+                d.line((x + q * r * (0.56 + t * 0.10), y + r * 0.20, x + q * r * (0.50 + t * 0.13), y + r * 0.02), ink, 14)
+        ring(x, y - r * 0.12, r * 0.11, '#e0507a')
+    elif name == '部屋':                        # a plan: one room, no window, a door that leads back in
+        a = r * 0.92
+        d.rectangle((x - a, y - a, x + a, y + a), ink)
+        d.rectangle((x - a + 22, y - a + 22, x + a - 22, y + a - 22), ground)
+        d.line((x + r * 0.16, y - a, x + r * 0.16, y + r * 0.10), ink, 16)
+        d.line((x + r * 0.16, y + r * 0.42, x + a, y + r * 0.42), ink, 16)
+        d.pieslice((x + r * 0.16 - r * 0.42, y + r * 0.0, x + r * 0.16 + r * 0.42, y + r * 0.84), 90, 180, None, ink, 7)
+        d.rounded_rectangle((x - r * 0.74, y - r * 0.72, x - r * 0.26, y + r * 0.12), 14, None, ink, 8)
+        d.rounded_rectangle((x - r * 0.66, y - r * 0.66, x - r * 0.34, y - r * 0.46), 8, ink)
+        d.ellipse((x + r * 0.34, y - r * 0.66, x + r * 0.72, y - r * 0.28), None, ink, 8)
+        d.rectangle((x + r * 0.34, y + r * 0.58, x + r * 0.74, y + r * 0.72), None, ink, 7)
+    elif name == 'CHROME':                     # a hand with its joints on show
+        d.rounded_rectangle((x - r * 0.40, y + r * 0.02, x + r * 0.36, y + r * 0.74), int(r * 0.16), ink)
+        d.rectangle((x - r * 0.26, y + r * 0.70, x + r * 0.22, y + r * 1.0), ink)
+        for q, (top, lean) in enumerate(((-0.62, -0.10), (-0.92, -0.03), (-0.86, 0.04), (-0.58, 0.13))):
+            a = x - r * 0.31 + q * r * 0.195
+            pts = [(a + lean * r * t, y + r * 0.10 + (top - 0.10) * r * t) for t in (0, 0.36, 0.40, 0.68, 0.72, 1.0)]
+            for u, v in ((0, 1), (2, 3), (4, 5)):
+                d.line((*pts[u], *pts[v]), ink, int(r * 0.15))
+            ring(*pts[5], r * 0.074, ink)
+            for c in (1, 3):
+                m = (pts[c][0] + pts[c + 1][0]) / 2, (pts[c][1] + pts[c + 1][1]) / 2
+                ring(*m, r * 0.045, '#e8641c')
+        d.line([(x + r * 0.26, y + r * 0.52), (x + r * 0.56, y + r * 0.24), (x + r * 0.68, y - r * 0.08)], ink, int(r * 0.16), 'curve')
+        ring(x + r * 0.68, y - r * 0.08, r * 0.08, ink)
+        ring(x - r * 0.02, y + r * 0.40, r * 0.17, ground)
+        ring(x - r * 0.02, y + r * 0.40, r * 0.10, '#e8641c')
+    elif name == 'ラーメン地図':                 # a bowl that holds a town's streets
+        d.pieslice((x - r, y - r * 0.95, x + r, y + r * 0.95), 0, 180, ink)
+        d.rectangle((x - r * 0.42, y + r * 0.84, x + r * 0.42, y + r * 1.0), ink)
+        for q in range(7):
+            a = x - r * 0.78 + q * r * 0.26
+            d.line([(a + 9 * np.sin(t * 0.9 + q), y - r * 0.05 - t * r * 0.045) for t in range(11)], ink, 11, 'curve')
+        for k in range(2):
+            d.line([(x + r * (0.50 + 0.07 * k), y), (x + r * (0.16 + 0.07 * k), y - r * 0.98)], ink, 9)
+        for a, b, c, e in ((-0.8, 0.22, 0.8, 0.22), (-0.66, 0.5, 0.66, 0.5), (-0.4, 0.02, -0.28, 0.80), (0.1, 0.02, 0.1, 0.88), (0.5, 0.02, 0.36, 0.72)):
+            d.line((x + a * r, y + b * r, x + c * r, y + e * r), ground, 9)
+        ring(x + r * 0.10, y + r * 0.36, r * 0.13, ground)
+        ring(x + r * 0.10, y + r * 0.36, r * 0.06, ink)
+    else:                                      # night jobs: a grid of offers, most of them gone
+        for c in range(4):
+            for q in range(4):
+                a, b = x - r * 1.16 + c * r * 0.59, y - r * 0.98 + q * r * 0.50
+                full = rng.random() < 0.55
+                d.rounded_rectangle((a, b, a + r * 0.54, b + r * 0.44), 8, ink if full else None, ink, 5)
+                for t in range(3):
+                    d.line((a + 12, b + 18 + t * r * 0.12, a + r * rng.uniform(0.28, 0.46), b + 18 + t * r * 0.12), ground if full else ink, 8)
+
+
 def page(d, w, h, k):
     from type import write
     rng = np.random.default_rng(40 + k)
@@ -80,10 +149,7 @@ def page(d, w, h, k):
             for y in range(540 if col < 2 else 310, h - 20, 15):
                 d.line((x0, y, x0 + int(rng.integers(90, 158)), y), '#66645c', 5)
     else:
-        cx, cy = w / 2, h * 0.55
-        for q in range(7, 0, -1):
-            r = q * 26
-            d.ellipse((cx - r, cy - r, cx + r, cy + r), ink if q % 2 else ground)
+        cover(d, w / 2, 150 + (h - 340) / 2, min(w * 0.42, (h - 360) / 2), name, ink, ground, rng)
         d.rectangle((0, h - 190, w, h), ink)
         write(d, big, w / 2, h - 172, 52 if len(big) < 10 else 42, ground, weight=800, middle=True)
         write(d, small, w / 2, h - 90, 38, ground, weight=700, middle=True)
@@ -114,6 +180,8 @@ def age(s, told):
     s.stamp(a.label(1440, 180, head), (0, 1.215, 0.050), (1, 0, 0), (0, 1, 0), 0.80, depth=0.004, rough=0.35)
     s.stamp(a.label(200, 200, lambda d, w, h: (write(d, '100', w / 2, 20, 110, '#1a1a1c', 'bebas-neue', 400, middle=True), write(d, '円', w / 2, 125, 54, '#1a1a1c', weight=800, middle=True))), (0.475, 0.78, 0.145), (1, 0, 0), (0, 1, 0), 0.055, depth=0.004, rough=0.4)
     s.stamp(a.label(420, 160, lambda d, w, h: write(d, 'NO SIGNAL', w / 2, 26, 92, '#e8d23a', 'anton', 400, middle=True), '#141414', 12), (-0.30, 0.245, 0.3955), (1, 0.05, 0), (-0.05, 0.94, -0.34), 0.08, rough=0.5, wear=step(0.28, 0.40, s.noise(0.012, 117)), depth=0.02)
+    # thin sheets count as all edge, and they aren't
+    s.edge *= 0.5
     hole = a.chips(s, p, seed=61, much=0.9, size=0.010, thick=0.0002)
     a.scratches(s, p, 120, seed=62, long=0.05)
     rot = step(0.58, 0.68, 0.5 * step(0.35, 0.0, y) + 0.3 * s.hollow + 0.45 * s.noise(0.02, 63)) * (p + s.of('steel'))

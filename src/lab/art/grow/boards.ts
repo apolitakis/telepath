@@ -89,7 +89,7 @@ export function growSigns(renderer: WebGLRenderer, signs: readonly Sign[]): Sign
             const o = (i - (many - 1) / 2) * size * 1.28;
             neon(kit, glyph(s.seed * 13 + i), (down ? 0 : o) - size / 2, (down ? -o : 0) - size / 2, size, 0.08, tube, 14, Math.max(0.011, size * 0.014), dirt);
           }
-          if (rim) kit.use('polymer', second, { glow: 10, dirt }).tube([[-w / 2 + 0.06, -h / 2 + 0.06, 0.05], [w / 2 - 0.06, -h / 2 + 0.06, 0.05], [w / 2 - 0.06, h / 2 - 0.06, 0.05], [-w / 2 + 0.06, h / 2 - 0.06, 0.05], [-w / 2 + 0.06, -h / 2 + 0.06, 0.05]], 0.011, 6, 0.06);
+          if (rim) kit.use('polymer', second, { glow: 10, dirt }).tube([[-w / 2 + 0.06, -h / 2 + 0.06, 0.05], [w / 2 - 0.06, -h / 2 + 0.06, 0.05], [w / 2 - 0.06, h / 2 - 0.06, 0.05], [-w / 2 + 0.06, h / 2 - 0.06, 0.05], [-w / 2 + 0.06, -h / 2 + 0.06, 0.05]], Math.max(0.011, size * 0.013), 6, 0.06);
         });
       });
     });

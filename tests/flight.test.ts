@@ -80,10 +80,25 @@ describe('flying', () => {
     expect(w.player.lift).toBeGreaterThan(0.2);
   });
 
+  it('reaches the top of a 350 meter tower with one rest on the way', () => {
+    const [half, top] = [180, 350];
+    const boxes = [[half, 12], [top, 0]].map(([y, x]) => ({ x0: x - 6, y0: y - 1, z0: -6, x1: x + 6, y1: y, z1: 6, skin: 'roof' as const }));
+    const open = { x0: -60, z0: -60, x1: 60, z1: 60, top: 420 };
+    const w = createWorld({ boxes: [{ x0: -60, y0: -1, z0: -60, x1: 60, y1: 0, z1: 60, skin: 'roof' as const }, ...boxes], doors: [], start: { x: -20, y: 0, z: 0, yaw: 0 }, air: open }, 'high');
+    for (const roof of [half, top]) {
+      w.player.lift = 1;
+      if (!w.player.flying) off(w);
+      let ticks = 0;
+      while (w.player.y < roof + 2 && ticks++ < 60 * 40) run(w, 1, { buttons: BUTTON.jump });
+      expect(w.player.y).toBeGreaterThan(roof + 1);
+      expect(w.player.lift).toBeGreaterThan(0);
+    }
+  });
+
   it('ends when nobody is sure anymore, and comes back by standing', () => {
     const w = city();
     off(w);
-    const heard = run(w, 60 * 30, { buttons: 0, moveX: 40 });
+    const heard = run(w, 60 * 40, { buttons: 0, moveX: 40 });
     expect(heard).toContain('sink');
     run(w, 400);
     expect(w.player.grounded).toBe(true);

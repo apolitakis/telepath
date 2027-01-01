@@ -47,7 +47,7 @@ export interface Eyes {
   /** Degrees more than usual, for speed. */
   wide?: number;
   /** Where your feet are, while you look at yourself from outside. */
-  body?: { x: number; y: number; z: number; shown: boolean };
+  body?: { x: number; y: number; z: number; shown: boolean; /** How far you lean into a turn: right is positive, in radians. */ bank: number };
 }
 
 /** One map as it is drawn: its walls, what hangs on them, its doors, and the city around it. Made when you first go there, and kept. */
@@ -330,7 +330,8 @@ export class View {
     const { palms } = this.flier;
     [this.hands.left.afar, this.hands.right.afar] = body ? palms : [null, null];
     this.wake.update(world, body?.shown ? palms : null, this.camera, passed, seconds, this.settings.rush);
-    this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
+    // With the basic powers the button slows time and reads nobody.
+    this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body;
     this.hands.gun.visible = this.gun && !this.works.busy('right');

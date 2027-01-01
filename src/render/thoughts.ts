@@ -124,6 +124,7 @@ export class Thoughts {
       this.halo(p, head, dt, seconds, listening);
     }
     // Somebody's memory can be read through walls, as every mind can.
+    if (w.powers.basic) listening = w.powers.slow;
     if (w.prize && w.prize.by < 0 && listening > 0.4) {
       const { x, y, z } = w.prize;
       for (const k of [0, 1, 2]) this.linesThrough.add((t, out) => {

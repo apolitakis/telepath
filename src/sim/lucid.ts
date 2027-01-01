@@ -8,13 +8,17 @@
  *
  * All of it comes out of one store, `player.lift`. Standing still in the world fills it, and so does a bullet that only
  * just misses. And whoever sees you do it loses a little of their own hold on what is possible: that is fear.
+ *
+ * `powers.basic` leaves five of these: leap, fly, slow time, stop bullets and send them back, and a strike that lunges.
  */
+import { hurl, weight, type Doll } from './doll.ts';
 import { take as takeGun } from './guns.ts';
 import { BUTTON, type InputFrame } from './input.ts';
+import { bodyAhead, getUp, giveWay, RISE, seize, stepLimp, type Limp } from './limp.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { believe, feel, NOBODY, PLAYER, ruling, sideOf } from './mind.ts';
 import { blame, headOf, hit, landed, unhelm, type Person } from './people.ts';
-import { DT } from './player.ts';
+import { DASH_SPEED, DT } from './player.ts';
 import { nothing, tire, type Side } from './powers.ts';
 import { moveBody } from './solid.ts';
 import { mindAhead } from './spike.ts';
@@ -83,13 +87,17 @@ export const danger = (w: World): boolean => w.shots.some((o) => incoming(w, o))
   || w.people.some((p) => !p.down && (p.gun.phase === 'fire' || (p.gun.phase === 'aim' && p.gun.t < 16)) && length3(p.gun.x - w.player.x, p.gun.y - w.player.y - 1.2, p.gun.z - w.player.z) < 1.5);
 
 /** Whom a hand would get hold of. What it grips is a body, so helmets and machines are no help against it. */
-export const graspable = (w: World, input: InputFrame): Person | null => mindAhead(w, { ...input, help: Math.max(0.04, input.help ?? 0) }, GRASP, (p) => !p.borne);
+export function graspable(w: World, input: InputFrame): Person | null {
+  const help = Math.max(0.04, input.help ?? 0);
+  // Somebody awake goes before somebody who lies there.
+  return mindAhead(w, { ...input, help }, GRASP, (p) => !p.borne) ?? bodyAhead(w, ...eyesOf(w), ...ahead(input), GRASP, help);
+}
 
 // --- The hands ---
 
 export function hold(w: World, input: InputFrame, hand: Side): void {
   const s = w.powers;
-  const p = danger(w) ? null : graspable(w, input);
+  const p = s.basic || danger(w) ? null : graspable(w, input);
   if (w.player.lift < 0.04) {
     tellHand(w, 'spent', 1, w.player.x, w.player.y + 1.2, w.player.z, PLAYER, hand);
     return tire(w, hand, 14);
@@ -98,6 +106,8 @@ export function hold(w: World, input: InputFrame, hand: Side): void {
   if (!p) return tellHand(w, 'palm', 1, w.player.x, w.player.y + 1.4, w.player.z, PLAYER, hand);
   s.last[hand] = p.id;
   lift(w, p);
+  // It has them by whatever you looked at.
+  if (p.limp) seize(p.limp, ...eyesOf(w), ...ahead(input));
   tellHand(w, 'grip', 1, p.x, headOf(p), p.z, p.id, hand);
   awe(w, 1, p.id);
 }
@@ -105,6 +115,8 @@ export function hold(w: World, input: InputFrame, hand: Side): void {
 /** Off the ground, and out of their own hands. */
 function lift(w: World, p: Person): void {
   Object.assign(p, { borne: 'held', grounded: false, call: 0, says: null, way: null, cover: null });
+  if (!p.kind.flies) giveWay(w, p, PLAYER);
+  if (p.down) return;
   p.gun.phase = 'down';
   p.daze = p.dazed = Math.max(p.daze, 30);
   if (p.kind.flies) return;
@@ -117,6 +129,7 @@ function lift(w: World, p: Person): void {
 export function fling(w: World, p: Person, vx: number, vy: number, vz: number): void {
   lift(w, p);
   Object.assign(p, { borne: 'flung', flew: 0, vx, vy, vz });
+  if (p.limp) toss(p.limp, vx, vy, vz);
   const l = Math.max(0.1, length(vx, vz));
   p.knock = { x: vx / l, z: vz / l, how: 50, tick: w.tick };
 }
@@ -138,6 +151,7 @@ export function push(w: World, input: InputFrame, hand: Side): void {
   }
   const caught = w.shots.filter((o) => o.held);
   if (caught.length > 0) return giveBack(w, caught, hand);
+  if (s.basic) return nothing(w, input, hand);
   const p = graspable(w, input);
   const far = p ? length3(p.x - ex, p.y + 1 - ey, p.z - ez) : 0;
   const wall = p ? null : w.space.ray(ex, ey, ez, dx, dy, dz, 6);
@@ -161,8 +175,8 @@ export function push(w: World, input: InputFrame, hand: Side): void {
   s.last[hand] = p.id;
   // Whoever stands beside them gets some of it.
   for (const o of w.people) {
-    if (o.down) continue;
-    const [x, y, z] = [o.x - ex, o.y + 1 - ey, o.z - ez];
+    if (o.down && !o.limp) continue;
+    const [x, y, z] = [o.x - ex, o.y + (o.down ? 0.2 : 1) - ey, o.z - ez];
     const l = Math.max(0.3, length3(x, y, z));
     const straight = (x * dx + y * dy + z * dz) / l;
     if (o !== p && (straight < 0.9 || l > far + 2.5 || !w.space.clear(ex, ey, ez, o.x, o.y + 1.2, o.z))) continue;
@@ -225,7 +239,7 @@ function grasp(w: World, input: InputFrame): void {
   const { player: me } = w;
   g.t++;
   const p = g.who > 0 ? w.people[g.who - 1] : null;
-  if (!(me.held & BUTTON[g.hand]) || me.lift <= 0 || me.gone || p?.down) return letGo(w);
+  if (!(me.held & BUTTON[g.hand]) || me.lift <= 0 || me.gone || (p?.down && !p.limp)) return letGo(w);
   me.lift = Math.max(0, me.lift - COST.hold * (p ? 1 : 0.6));
   if (!p) {
     const many = w.shots.filter((o) => o.held).length;
@@ -244,6 +258,20 @@ function grasp(w: World, input: InputFrame): void {
   const [ex, ey, ez] = eyesOf(w);
   const room = Math.max(1.2, Math.min(g.far, (w.space.ray(ex, ey, ez, dx, dy, dz, g.far + 0.6)?.t ?? 99) - 0.5));
   const [x, y, z] = [ex + dx * room, Math.max(ey + dy * room - 1, me.y - 2), ez + dz * room];
+  if (p.limp) {
+    const { hook } = p.limp.doll;
+    if (!hook) return;
+    // Hung by a leg, they hang lower, and nobody is pulled through the floor.
+    const to: [number, number, number] = [x, Math.max(ey + dy * room, me.y - 1) + sin(w.tick * 0.07) * 0.05, z];
+    const soft = Math.min(1, g.t / 24) * 0.3;
+    for (let k = 0; k < 3; k++) {
+      const next = hook.to[k] + clamp((to[k] - hook.to[k]) * soft, -0.2, 0.2);
+      hook.go[k] = (next - hook.to[k]) / DT;
+      hook.to[k] = next;
+    }
+    p.daze = p.dazed = Math.max(p.daze, 24);
+    return;
+  }
   const pull = Math.min(1, g.t / 20) * 9;
   const most = 15;
   const way = (to: number, at: number, v: number): number => v + (clamp((to - at) * pull, -most, most) - v) * 0.2;
@@ -267,14 +295,16 @@ function letGo(w: World): void {
   for (const o of fallen) tell(w, 'spill', 1, o.x, o.y, o.z, PLAYER);
   if (fallen.length > 0) w.shots.splice(0, w.shots.length, ...w.shots.filter((o) => !o.held));
   const p = g.who > 0 ? w.people[g.who - 1] : null;
-  if (!p || p.down) return;
+  if (!p || (p.down && !p.limp)) return;
   if (g.t >= TAP) return fling(w, p, p.vx, p.vy, p.vz);
   const [dx, dz] = [me.x - p.x, me.z - p.z];
   const l = Math.max(0.5, length(dx, dz));
   me.lift = Math.max(0, me.lift - COST.tap);
-  if (p.kind.gun && !p.disarmed) {
+  if (p.kind.gun && !p.disarmed && !p.down) {
     p.disarmed = true;
     p.borne = null;
+    // It was quick, so they never left their feet for long.
+    getUp(w, p, true);
     hit(w, p, { hurt: 0, daze: 44, dx: dx / l, dz: dz / l, by: PLAYER });
     tell(w, 'snatch', 1, p.x, p.y + 1.2, p.z, p.id);
     if (w.arm.kinds) {
@@ -306,18 +336,44 @@ function dodge(w: World): void {
   }
 }
 
+/** How far off a lunge finds somebody, and how long it takes to gather for the next one. */
+const LUNGE = 9;
+const LUNGE_REST = 32;
+/** With the basic powers the main button strikes. You lunge at whoever you look at, down from the air and out of flight too. */
+export function strike(w: World, input: InputFrame): void {
+  const { player: me } = w;
+  if (!w.powers.basic || !lucid(w) || me.gone || me.climb || me.dashRest > 0 || me.dash > 0 || !(me.held & BUTTON.spike)) return;
+  const p = mindAhead(w, { ...input, help: Math.max(0.08, input.help ?? 0) }, LUNGE, (o) => !o.borne);
+  // At nobody it's a short step, once for each press.
+  if (!p && (!(me.pressed & BUTTON.spike) || me.flying || !(me.grounded || me.airDash))) return;
+  const [dx, dy, dz] = p ? [p.x - me.x, p.y - me.y, p.z - me.z] : [0, 0, 0];
+  const l = length(dx, dz);
+  const ticks = p ? Math.ceil(clamp((Math.max(l - 0.7, Math.abs(dy)) * 60) / DASH_SPEED, 4, 36)) : 7;
+  // From high up there is less way to go than time to fall, so it's slower along the ground.
+  const far = p ? clamp(((l - 0.7) * 60) / DASH_SPEED / ticks, 0.1, 1) : 1;
+  Object.assign(me, {
+    dashX: (l > 0.05 ? dx / l : -sin(input.yaw)) * far, dashZ: (l > 0.05 ? dz / l : -cos(input.yaw)) * far, dashY: p && (!me.grounded || dy > 0.5) ? (dy * 60) / ticks : 0,
+    dash: ticks + 2, dashRest: LUNGE_REST, airDash: me.grounded, flying: false, rise: 0,
+  });
+  tell(w, 'dash', 1, me.x, me.y, me.z, PLAYER, 7);
+  tell(w, 'lunge', ticks, me.x, me.y + 1.2, me.z, p?.id ?? PLAYER);
+}
+
 /** A dash ends in whoever fights you, or whoever you look at. */
 function kick(w: World, input: InputFrame): void {
   const { player: me } = w;
   const meant = mindAhead(w, input, 3.2, (p) => !p.borne);
   const p = w.people.find((o) => !o.down && !o.borne && (o === meant || sideOf(o.mind, PLAYER) === 'foe') && Math.abs(o.y + 0.9 - me.y - 0.9) < 1.6
     && length(o.x - me.x, o.z - me.z) < 1.15 && (o.x - me.x) * me.dashX + (o.z - me.z) * me.dashZ > 0);
-  if (!p || !spend(w, COST.kick)) return;
-  hit(w, p, { hurt: 16, daze: 40, dx: me.dashX * 2, dz: me.dashZ * 2, by: PLAYER });
+  if (!p) return;
+  me.lift = Math.max(0, me.lift - COST.kick);
+  const l = length(me.dashX, me.dashZ);
+  const [dx, dz] = [me.dashX / l, me.dashZ / l];
+  hit(w, p, { hurt: 16, daze: 40, dx: dx * 2, dz: dz * 2, by: PLAYER });
   unhelm(w, p);
-  if (!p.down) fling(w, p, me.dashX * 12, 4.2, me.dashZ * 12);
+  if (!p.down || p.limp) fling(w, p, dx * 12, 4.2, dz * 12);
   // You stop where they stood, and come off them a little.
-  me.dash = 0;
+  me.dash = me.dashY = 0;
   me.vx *= 0.25;
   me.vz *= 0.25;
   me.vy = 3.4;
@@ -335,11 +391,11 @@ function slam(w: World, how: number): void {
   for (const o of w.people) {
     const [x, z] = [o.x - me.x, o.z - me.z];
     const l = Math.max(0.2, length(x, z));
-    if (o.down || l > wide * much || Math.abs(o.y - me.y) > 1.6) continue;
+    if ((o.down && !o.limp) || l > wide * much || Math.abs(o.y - me.y) > 1.6) continue;
     const near = 1 - l / (wide + 1);
-    hit(w, o, { hurt: 20 * near, daze: 50, dx: x / l, dz: z / l, by: PLAYER });
+    if (!o.down) hit(w, o, { hurt: 20 * near, daze: 50, dx: x / l, dz: z / l, by: PLAYER });
     if (near > 0.6) unhelm(w, o);
-    if (!o.down) fling(w, o, (x / l) * (4 + near * 7), 3 + near * 3.4, (z / l) * (4 + near * 7));
+    if (!o.down || o.limp) fling(w, o, (x / l) * (4 + near * 7), 3 + near * 3.4, (z / l) * (4 + near * 7));
   }
   awe(w, 1.2);
 }
@@ -387,9 +443,80 @@ export function stepBorne(w: World, p: Person): void {
   if (!p.down) blame(w, p, PLAYER);
 }
 
-function crash(w: World, p: Person, lost: number, vx: number, vz: number): void {
+/** One tick for somebody whose body does what bodies do. */
+export function stepFallen(w: World, p: Person, l: Limp, others: readonly Doll[]): void {
+  if (p.borne === 'held' && w.powers.grip?.who !== p.id) {
+    p.borne = 'flung';
+    p.flew = 0;
+  }
+  if (p.borne !== 'held') l.doll.hook = null;
+  if (p.borne === 'flung') p.flew++;
+  const blow = stepLimp(w, p, l, others);
+  if (blow.wall > 0) crash(w, p, blow.wall, blow.vx, blow.vz, l.by);
+  if (p.borne) {
+    strikeDown(w, p, l.by);
+    if (p.daze > 2 && p.borne === 'flung') p.daze--;
+    if (p.borne === 'flung' && (blow.ground > 0 || p.flew > 420)) {
+      p.borne = null;
+      tell(w, 'thud', Math.min(1, blow.ground / 12), p.x, p.y, p.z, p.id, 8);
+      landed(w, p, blow.ground);
+      if (!p.down && l.by === PLAYER) hit(w, p, { hurt: 4, daze: 64, dx: blow.vx * 0.02, dz: blow.vz * 0.02, by: PLAYER });
+      p.daze = p.dazed = Math.max(p.daze, 64);
+      if (!p.down && l.by === PLAYER) blame(w, p, PLAYER);
+    }
+    return;
+  }
+  if (p.down) return;
+  // They lie there until the worst is over, and get up with what is left of the daze.
+  if (p.daze > RISE) p.daze--;
+  else {
+    p.daze = p.dazed = RISE;
+    getUp(w, p);
+  }
+}
+
+/** A body that flies into somebody takes them along. */
+function strikeDown(w: World, p: Person, by: number): void {
+  const fast = length3(p.vx, p.vy, p.vz);
+  if (fast < 4.5) return;
+  const d = p.limp!.doll;
+  for (const o of w.people) {
+    if (o === p || o.down || o.borne || length(o.x - p.x, o.z - p.z) > 0.8 || Math.abs(o.y + 0.9 - d.p[1]) > 1.2) continue;
+    hit(w, o, { hurt: fast * 1.1, daze: 40, dx: p.vx / fast, dz: p.vz / fast, by });
+    unhelm(w, o);
+    if (!o.down) fling(w, o, p.vx * 0.6, 2.5, p.vz * 0.6);
+    hit(w, p, { hurt: fast * 0.7, daze: 40, dx: 0, dz: 0, by });
+    hurl(d, -p.vx * 0.5, 0, -p.vz * 0.5);
+    tell(w, 'thud', fast / 14, (o.x + p.x) / 2, o.y + 1.1, (o.z + p.z) / 2, o.id, 9);
+    return;
+  }
+}
+
+/** A throw takes the trunk first, and the limbs come after. */
+function toss(l: Limp, vx: number, vy: number, vz: number): void {
+  const { doll } = l;
+  doll.hook = null;
+  l.drop = 0;
+  l.past.length = 0;
+  const now = weight(doll);
+  hurl(doll, vx - now[3], vy - now[4], vz - now[5]);
+  // Nobody is pushed through their middle exactly.
+  const fast = length3(vx, vy, vz);
+  const [x, z] = [vz / Math.max(fast, 1), -vx / Math.max(fast, 1)];
+  const much = Math.min(1, fast / 12) * (1.2 + 2.4 * l.luck % 1);
+  for (let i = 0; i < doll.n; i++) {
+    const [ox, oy, oz] = [doll.p[i * 3] - now[0], doll.p[i * 3 + 1] - now[1], doll.p[i * 3 + 2] - now[2]];
+    doll.v[i * 3] -= z * oy * much;
+    doll.v[i * 3 + 1] += (z * ox - x * oz) * much;
+    doll.v[i * 3 + 2] += x * oy * much;
+    doll.w[i * 3] += x * much;
+    doll.w[i * 3 + 2] += z * much;
+  }
+}
+
+function crash(w: World, p: Person, lost: number, vx: number, vz: number, by: number = PLAYER): void {
   const l = Math.max(0.1, length(vx, vz));
   tell(w, 'thud', lost / 12, p.x + (vx / l) * p.r, p.y + 1.1, p.z + (vz / l) * p.r, p.id, 12);
   unhelm(w, p);
-  hit(w, p, { hurt: p.kind.flies ? 200 : (lost - 3) * 4.2, daze: 70, dx: -vx / l, dz: -vz / l, by: PLAYER });
+  hit(w, p, { hurt: p.kind.flies ? 200 : (lost - 3) * 4.2, daze: 70, dx: p.limp ? 0 : -vx / l, dz: p.limp ? 0 : -vz / l, by });
 }

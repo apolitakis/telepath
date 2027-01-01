@@ -1,4 +1,5 @@
 import type { Box, DoorDef } from './types.ts';
+import { knock, throughLimp } from './limp.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { PLAYER, ruling, type Feeling } from './mind.ts';
@@ -6,6 +7,7 @@ import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
+import { strike } from './lucid.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { armed, newArm, stepGuns, type Arm } from './guns.ts';
 import { Rng } from './rng.ts';
@@ -35,8 +37,8 @@ export interface Happening {
     | 'dream' | 'send' | 'shatter' | 'unmade'
     // Choir: somebody joins or leaves, all of them get an order, draw breath, and shout.
     | 'join' | 'unjoin' | 'order' | 'breath' | 'shout'
-    // Lucid: a leap, feet on a wall and off it, and the hard way down. Time crawls, and runs again. Somebody is gripped, pushed, kicked, or hits a wall.
-    | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'crawl' | 'resume' | 'grip' | 'push' | 'recoil' | 'kick' | 'thud' | 'boom' | 'burst'
+    // Lucid: a leap, feet on a wall and off it, and the hard way down. Time crawls, and runs again. Somebody is gripped, pushed, lunged at, struck, or hits a wall.
+    | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'crawl' | 'resume' | 'grip' | 'push' | 'recoil' | 'lunge' | 'kick' | 'thud' | 'boom' | 'burst'
     // A hand goes up against bullets, one stops, they fall, or go home, and one goes past. A gun leaves a hand. Nothing left, and somebody can't believe it.
     | 'palm' | 'stopped' | 'spill' | 'return' | 'close' | 'snatch' | 'spent' | 'awe'
     // The player's gun, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.
@@ -241,6 +243,7 @@ export function step(w: World, input: InputFrame): void {
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
     }, w.place.air);
+    if (!armed(w)) strike(w, input);
     // Both hands hold the air.
     if (p.flying) {
       input = { ...input, buttons: input.buttons & ~HANDS };
@@ -249,7 +252,7 @@ export function step(w: World, input: InputFrame): void {
     }
     if (!pick(w, input)) stepPowers(w, input);
     stepGuns(w, input);
-    if (idle(w) && !armed(w)) stepSpike(w, input);
+    if (idle(w) && !armed(w) && !w.powers.basic) stepSpike(w, input);
     if (!w.keys && !w.powers.ride) {
       const fallen = w.people.find((o) => o.down && o.kind.gun && length(o.x - p.x, o.z - p.z) < 1.3 && Math.abs(o.y - p.y) < 1);
       if (fallen) {
@@ -410,7 +413,10 @@ function stepShots(w: World): void {
       who = id;
     };
     if (!w.player.gone) test(PLAYER, w.player.x, w.player.y, w.player.z, w.player.h, 0.3);
-    for (const o of w.people) if (!o.down) test(o.id, o.x, o.y, o.z, o.kind.flies ? 0.5 : HEAD + 0.15 - o.low * 0.6, 0.32);
+    for (const o of w.people) if (o.limp) {
+      const found = o.id === s.by ? null : throughLimp(o.limp, s.x, s.y, s.z, s.dx, s.dy, s.dz, t, 0.04);
+      if (found) [t, who] = [found.t, o.id];
+    } else if (!o.down) test(o.id, o.x, o.y, o.z, o.kind.flies ? 0.5 : HEAD + 0.15 - o.low * 0.6, 0.32);
     s.x += s.dx * t;
     s.y += s.dy * t;
     s.z += s.dz * t;
@@ -424,6 +430,7 @@ function stepShots(w: World): void {
       const o = w.people[who - 1];
       unhelm(w, o);
       hit(w, o, { hurt: 30, daze: 20, dx: s.dx * 2, dz: s.dz * 2, by: s.by });
+      knock(w, o, 'chest', s.x, s.y, s.z, s.dx, s.dy, s.dz);
       if (!o.down) blame(w, o, s.by);
     }
   }

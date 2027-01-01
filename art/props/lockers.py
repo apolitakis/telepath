@@ -71,7 +71,7 @@ def within(w, x, y, h):
         return p + np.stack([0.008 * np.sin(q[:, 1] * 60 + q[:, 0] * 25), -0.018 * np.clip(q[:, 1] * 9, 0, 1) * (1 + np.sin(q[:, 0] * 21)), 0.006 * np.sin(q[:, 0] * 48 + q[:, 1] * 31)], 1)
     ang = np.linspace(0, 2 * np.pi, 29)
     path = [(x + 0.06, y + 0.115, 0.30), (x + 0.075, y + 0.115, 0.30), (x + 0.10, y + 0.113, 0.30), (x + 0.20, y + 0.105, 0.30), (x + 0.30, y + 0.110, 0.30), (x + 0.36, y + 0.115, 0.30), (x + 0.385, y + 0.115, 0.30), (x + 0.395, y + 0.115, 0.30)]
-    w.tube('bag#22304a', path, None or 0.105, 28, taper=[0.55, 0.85, 1.0, 0.96, 0.98, 1.0, 0.85, 0.55])
+    w.tube('bag#22304a', path, 0.105, 48, taper=[0.55, 0.85, 1.0, 0.96, 0.98, 1.0, 0.85, 0.55])
     for q in (0.15, 0.30):
         w.tube('strap#c8402a', [(x + q, y + 0.112 + 0.108 * np.sin(s), 0.30 + 0.110 * np.cos(s)) for s in np.linspace(-0.6, 3.5, 22)], 0.0075, 6)
     w.tube('strap#c8402a', bend([(x + 0.15, y + 0.21, 0.335), (x + 0.16, y + 0.27, 0.36), (x + 0.29, y + 0.265, 0.37), (x + 0.30, y + 0.21, 0.335)], 0.04, 5), 0.006, 6)
@@ -135,6 +135,9 @@ def age(s):
     for text, g, ink, f, at_, wide, turn in (('NO SIGNAL', '#141414', '#e8d23a', 'anton', (-0.50, 1.47, F + 0.0018), 0.11, 6), ('耳、あります', '#e9e6da', '#3a1a5a', 'mochiy-pop-one', (0.06, 0.62, F + 0.0018), 0.13, -8), ('東港ラジオ', '#b3341c', '#f2f2ea', 'reggae-one', (0.50, 1.28, F + 0.0018), 0.12, 3), ('LISTEN', '#f2e03a', '#151515', 'anton', (0.44, 0.33, F + 0.0018), 0.10, -14), ('探しています', '#f4f1e2', '#1a1a1c', 'yuji-mai', (-0.49, 0.58, F + 0.0018), 0.13, 2)):
         t = np.radians(turn)
         s.stamp(a.label(560, 160, lambda d, w, h: write(d, text, w / 2, 30, 78, ink, f, 400, middle=True), g, 12), at_, (np.cos(t), np.sin(t), 0), (-np.sin(t), np.cos(t), 0), wide, rough=0.5, wear=torn, depth=0.004)
+    # a field on a door counts as all edge, and it isn't
+    s.edge[(s.P[:, 2] > F + 0.0012) & (s.G[:, 2] > 0.9)] *= 0.1
+    s.edge[(s.P[:, 2] > F + 0.02) & (s.of('door') > 0)] *= 0.3
     hole = a.chips(s, p, seed=911, much=0.8, size=0.010, thick=0.0002)
     a.scratches(s, p, 320, seed=912, long=0.07)
     for n, c, r, x0, y0, h in doors():

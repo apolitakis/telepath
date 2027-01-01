@@ -13,6 +13,6 @@ Alex, 1 January 2027: "can you explore what would need to happen to get an offli
 | `tools/desktop/plan.mjs` | What is measured, and the page with the results |
 | `tools/desktop/bench.js` | Runs in the page: stands in each place, draws as fast as it can, and times it |
 
-- **`Measure.cmd`** or F8 measures: eight places and a flight, three sizes, normal settings and everything up. About five minutes. Results go to `results` beside the program, as a page and as JSON
-- **Processor, ms** is our script for one frame. **Card, ms** is what the graphics card needed for it. Whichever is larger holds the frame rate down. **Card busy** and **Watts** come from NVIDIA's own tool
+- **`Measure.cmd`** or F8 measures: eight places and a flight, its own screen and four sizes, normal settings and everything up. Six to seven minutes. Results go to `results` beside the program, as a page and as JSON
+- **Processor, ms** is our script for one frame, and **Card, ms** the time from the card's first to its last piece of work in it. When both are nearly equal, one waits for the other and neither number says which. The size of 480 x 270 does: what a frame costs there is the processor's and the driver's, since there is next to nothing to paint. **Card busy** and **Watts** come from NVIDIA's own tool
 - `npm run desktop -- linux-x64 --try` tries the whole way in the cloud with one tiny picture. Its numbers mean nothing

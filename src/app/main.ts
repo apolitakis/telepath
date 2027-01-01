@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
-import { armed, gunNear, newArm, take } from '../sim/guns.ts';
+import { armed, GUN_IDS, gunNear, newArm, take, type GunId } from '../sim/guns.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
 import { lucid, pace as paceOf } from '../sim/lucid.ts';
@@ -188,7 +188,20 @@ function say(text: string, forSeconds = 1.6): void {
 }
 let quiet = 0;
 
-/** Guns are an experiment, and one setting takes them out. */
+/** The gun you look at between the shelves, by name, and what it's good for. */
+let looked: GunId | null = null;
+function browse(): void {
+  const pick = world.arm.shelves?.pick ?? null;
+  // It stays until you have chosen, and a moment longer.
+  const now = pick ?? looked;
+  if (now && pick !== looked) {
+    say(GUNS[now].name, pick ? 60 : 1);
+    under.textContent = GUNS[now].line;
+  }
+  looked = pick;
+}
+
+/** One setting takes the guns out. */
 function holster(): void {
   const { arm } = world;
   const on = settings.guns > 0 && !lesson.plan && !demo.on;
@@ -212,6 +225,7 @@ function tick(from: InputFrame): void {
   lesson.tick(world, input, controls.device);
   view.works.mark = marked();
   rumble();
+  browse();
   if (world.player.gone) {
     if (out === 0) say('Knocked out. Restarting', 2.4);
     if (++out > 80) return restart();
@@ -264,8 +278,9 @@ function tick(from: InputFrame): void {
     else if (e.what === 'close') first('close', 'Near miss. Focus restored', 3);
     else if (e.what === 'awe') first('awe', 'Witnesses are shaken. Repeated displays make them panic', 3.4);
     else if (e.what === 'spent') say('Out of Focus. Stand on solid ground to recharge', 1.6);
-    else if (e.what === 'draw') first('draw', 'You are untrained. Expect your aim to drift', 3);
-    else if (e.what === 'fire' && ++fired === 7 && !basic()) first('lend', 'Hold Listen on a guard while aiming to borrow their skill', 3.6);
+    else if (e.what === 'draw') first('racks', 'Hold the same button to choose another weapon', 3.4);
+    else if (e.what === 'fire' && ++fired === 2) first('draw', 'You are untrained. Expect your aim to drift', 3);
+    else if (e.what === 'fire' && fired === 7 && !basic()) first('lend', 'Hold Listen on a guard while aiming to borrow their skill', 3.6);
     else if (e.what === 'ping') first('ping', 'Armor absorbs the first few hits', 2.4);
     else if (e.what === 'plate') first('plate', 'Armor plate broken. Aim for the yellow areas', 3);
     else if (e.what === 'rob') first('rob', 'Weapon taken. It has no spare magazine', 2.8);
@@ -314,13 +329,15 @@ function rumble(): void {
   const { pads, device } = controls;
   if (device === 'keys' || demo.on) return;
   const now = performance.now();
+  const kick = GUNS[world.arm.kind].kick;
   for (const { what, how } of world.happened) {
     if (what === 'cast') pads.rumble(0, 0.35, 40, now);
     else if (what === 'jab') pads.rumble(0.45, 0.5, 80, now);
     else if (what === 'crack') pads.rumble(1, 0.8, 190, now);
     else if (what === 'take' || what === 'throw' || what === 'knot' || what === 'enter') pads.rumble(0.35, 0.7, 110, now);
     else if (what === 'tie' || what === 'lie' || what === 'trade' || what === 'forget' || what === 'twitch') pads.rumble(0.1, 0.6, 70, now);
-    else if (what === 'fire') pads.rumble(0.55, 0.9, 70, now);
+    else if (what === 'fire') pads.rumble(Math.min(1, 0.35 + kick * 4), 0.9, 60 + kick * 400, now);
+    else if (what === 'rack' || what === 'choose') pads.rumble(0.15, 0.45, 50, now);
     else if (what === 'plate') pads.rumble(0.5, 0.4, 90, now);
     else if (what === 'slam' || what === 'kick' || what === 'push' || what === 'return' || what === 'burst') pads.rumble(1, 0.7, 170, now);
     else if (what === 'leap' || what === 'recoil' || what === 'grip' || what === 'kickoff') pads.rumble(0.4, 0.5, 90, now);
@@ -518,6 +535,10 @@ function look(part: number): Eyes {
   const pace = Math.min(1, Math.hypot(p.vx, p.vz) / 7) * (p.grounded ? 1 : 0);
   const passed = Math.max(0, Math.min(0.1, real - eyes.seen));
   eyes.seen = real;
+  // A rifle held by trained hands is a long look ahead.
+  const { arm } = world;
+  const far = arm.kind === 'rifle' && arm.out && arm.up > 0.9 && arm.load === 0 && !arm.shelves && !world.powers.ride ? arm.steady : 0;
+  controls.zoom += (far - controls.zoom) * (1 - Math.exp(-passed * 9));
   // Everything here moves with the frame, not with the tick, or a fast screen shows steps.
   const toward = (now: number, want: number, rate: number): number => now + (want - now) * (1 - Math.exp(-passed * rate));
   const between = (a: number, b: number): number => a + (b - a) * part;
@@ -538,7 +559,7 @@ function look(part: number): Eyes {
     x: way(from.x, to.x, eyes.fly.x),
     y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
-    yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob + eyes.lean, stride, low: eyes.low,
+    yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob + eyes.lean, stride, low: eyes.low, wide: -27 * controls.zoom,
   };
   return behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, p, world.space, settings.flight, settings.rush, passed);
 }
@@ -647,16 +668,14 @@ pages.tools = (): Row[] => {
     { head: 'Debug', label: 'Time Scale', value: () => ['Frozen', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'Affects everyone except you.' },
     { label: 'Invulnerability', value: () => (safe ? 'On' : 'Off'), change: () => { safe = !safe; world.mercy = safe || high(); }, tip: 'On: hits no longer knock you out.' },
     { label: 'Mind Details', value: () => (showMinds ? 'Always' : basic() ? 'Off' : 'While Listening'), change: () => void (showMinds = !showMinds), tip: 'Shows what each character sees, believes, feels, wants and remembers.' },
-    ...(settings.guns > 0 ? [{ label: 'Weapon', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Holstered'), change: () => {
-      // Around in a circle: the pistol, a guard's, none.
+    ...(settings.guns > 0 ? [{ label: 'Weapon', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Holstered'), change: (by: number) => {
+      // Around in a circle, and then none.
       holster();
       const { arm } = world;
-      if (arm.out && arm.kind === 'taken') {
-        take(arm, 'pistol');
-        arm.out = false;
-      } else if (arm.out) take(arm, 'taken');
-      else arm.out = true;
-    }, tip: 'Intentionally weak. Turn Firearms off under Settings, Gameplay.' }] : []),
+      const at = arm.out ? GUN_IDS.indexOf(arm.kind) + by : by > 0 ? 0 : GUN_IDS.length - 1;
+      arm.out = at >= 0 && at < GUN_IDS.length;
+      take(arm, GUN_IDS[at] ?? 'pistol');
+    }, tip: 'In play, hold the weapon button to choose. Turn Firearms off under Settings, Gameplay.' }] : []),
     { label: 'Save Clip', press: () => void film(), tip: 'Saves the last 5 seconds of play as a GIF.' },
 
   ];
@@ -973,7 +992,8 @@ function frame(now: number): void {
   const running = controls.active && !trip.classList.contains('on');
   if (running) {
     const slow = paceOf(world);
-    late += dt * (speed || 1) * slow;
+    // Choosing a gun happens in your own time.
+    late += dt * (speed || 1) * (world.arm.shelves ? 1 : slow);
     seconds += dt * slow;
     real += dt;
     // A press doesn't wait for slow time.
@@ -988,7 +1008,7 @@ function frame(now: number): void {
   controls.drag = controls.device !== 'keys' && running && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: 0.035 }) ? settings.help / 2 : 0;
   const [ex, ey, ez] = eyesOf(world);
   sound.update({
-    dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? world.powers.slow : 0, inside: world.powers.ride !== null,
+    dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? (world.arm.shelves ? 0.85 : world.powers.slow) : 0, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
     wind: running ? windy() : 0,
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
@@ -1151,8 +1171,10 @@ window.telepath = {
     if (input.pitch !== undefined) controls.pitch = input.pitch;
     for (let i = 0; i < n; i++) {
       tick({ ...STILL, yaw: controls.yaw, pitch: controls.pitch, ...input });
-      seconds += DT;
-      real += DT / paceOf(world);
+      // Choosing a gun takes none of the world's time.
+      const racks = world.arm.shelves !== null;
+      seconds += DT * (racks ? paceOf(world) : 1);
+      real += racks ? DT : DT / paceOf(world);
       if (i % 2 === 1) show(1, false);
     }
   },

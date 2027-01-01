@@ -4,7 +4,7 @@ import { PLAIN_THOUGHT } from '../content/feelings.ts';
 import { AIM } from '../sim/people.ts';
 import type { Happening, World } from '../sim/world.ts';
 import { BUTTON } from '../sim/input.ts';
-import { Arms, type Move } from './arms.ts';
+import { Arms, aside, type Move } from './arms.ts';
 import type { Guns } from './guns.ts';
 import type { Hands } from './hands.ts';
 import { onEdge, POSES, tempo } from './hands.ts';
@@ -190,8 +190,8 @@ export class Casts {
     arms.pass(p, w.powers.ride !== null, dt);
     const idle = (side: 'right' | 'left'): Move => {
       // Who listens, or bends time, needs both hands for it.
-      if (listening) return { pose: w.powers.slow > 0 ? POSES.slow : POSES.listen, stiff: 190, damp: 0.75 };
-      return arms.pose(p, side, hands.stride, seconds, swing);
+      const at: Move = listening ? { pose: w.powers.slow > 0 ? POSES.slow : POSES.listen, stiff: 190, damp: 0.75 } : arms.pose(p, side, hands.stride, seconds, swing);
+      return { ...at, pose: aside(at.pose, camera.aspect) };
     };
     const go = (side: 'right' | 'left', power: Move | null, gun: Move | null): void => {
       // After a power the hand stays up for a moment. A gun takes it down with it.

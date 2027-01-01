@@ -5,7 +5,8 @@ const LEVELS = [
   { name: 'as it comes', set: { edges: 1, water: 1, smoke: 1, sparks: 1, things: 1, towers: 1, glow: 1 } },
   { name: 'everything up', set: { edges: 2, water: 2, smoke: 2, sparks: 2, things: 2, towers: 2, glow: 1 } },
 ];
-const SIZES = [[1920, 1080], [2560, 1440], [3840, 2160]];
+/** The first is so small that the card has next to nothing to paint. What is left is what the processor and the driver need, which no picture can beat. */
+const SIZES = [[480, 270], [1920, 1080], [2560, 1440], [3840, 2160]];
 const ALWAYS = 'manual&mute&lesson=none&set=detail:2,fps:0';
 
 /** Places are x, y, z, yaw and pitch as in the address, taken from tools/scenes.ts. */
@@ -51,5 +52,5 @@ export function page({ build, when, computer: c, loads, tests, problems }) {
 <p>${safe(c.card)}, driver ${safe(c.driver ?? 'unknown')}. ${safe(c.processor)}, ${c.threads} threads, ${c.memory} GB. Screen ${safe(c.screen)}. Build ${safe(build)}, ${safe(when.slice(0, 16).replace('T', ' '))} UTC.
 <p>${loads.map((l) => `${safe(l.map)} opened in ${l.seconds.toFixed(0)} s`).join(', ')}. Alt+F4 closes this.
 <table><tr><th>Place<th>Settings<th>Picture<th>Frames a second<th>Slowest 1%<th>Processor, ms<th>Card, ms<th>Card busy<th>Watts<th>Draws<th>Million triangles</tr>${rows.join('</tr>')}</tr></table>
-${problems.map((p) => `<p>${safe(p)}`).join('')}`;
+${problems.filter((p) => !p.includes('warning X')).map((p) => `<p>${safe(p)}`).join('')}`;
 }

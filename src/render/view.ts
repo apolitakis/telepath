@@ -140,7 +140,7 @@ export class View {
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
-    this.hands.root.add(this.guns.held);
+    this.hands.root.add(this.guns.held, this.guns.second);
     this.handScene.add(this.hands.root);
     this.movingShade.add(this.crowd.shade);
   }
@@ -291,16 +291,16 @@ export class View {
     clouds.length = warps.length = 0;
     // While the world is slow, your eyes are as quick as ever, and your hands nearly.
     const quick = 1 / pace(world);
-    tempo.hand = Math.min(3, quick);
+    tempo.hand = world.arm.shelves ? quick : Math.min(3, quick);
     shared.time.value = seconds;
     tread(world.player, seconds, eyes.yaw);
     for (const p of world.people) if (!p.kind.flies) tread(p, seconds, p.yaw);
     rings.waterSamples.value = [6, 14, 24][this.settings.water];
     this.finish.mood.time.value = seconds;
     this.camera.layers[this.settings.smoke === 0 ? 'enable' : 'disable'](FLAT);
-    // The setting names the width of the view, which is what players compare.
+    // The setting names the width of the view on an ordinary screen, which is what players compare. A wider one shows more at the sides, and never less above and below.
     const wide = (this.settings.fov * Math.PI) / 180;
-    this.camera.fov = (2 * Math.atan(Math.tan(wide / 2) / Math.max(1.2, this.camera.aspect)) * 180) / Math.PI + (eyes.rush ?? 0) * [6, 16, 26][this.settings.flash] + (eyes.wide ?? 0);
+    this.camera.fov = (2 * Math.atan(Math.tan(wide / 2) / Math.max(1.2, Math.min(16 / 9, this.camera.aspect))) * 180) / Math.PI + (eyes.rush ?? 0) * [6, 16, 26][this.settings.flash] + (eyes.wide ?? 0);
     this.camera.position.set(eyes.x, eyes.y, eyes.z);
     const rattle = this.casts.mood(this.settings).shake * 0.012;
     this.camera.rotation.set(eyes.pitch + Math.sin(seconds * 71) * rattle, eyes.yaw + Math.sin(seconds * 83) * rattle, eyes.roll, 'YXZ');

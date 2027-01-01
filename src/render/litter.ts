@@ -79,9 +79,13 @@ export function hard(color: number, rough: number, metal: number): ShaderMateria
     vertexShader: /* glsl */ `
       varying vec3 vPlace, vNormal;
       void main() {
-        vec4 p = instanceMatrix * vec4(position, 1.0);
+        mat4 to = modelMatrix;
+        #ifdef USE_INSTANCING
+          to = to * instanceMatrix;
+        #endif
+        vec4 p = to * vec4(position, 1.0);
         vPlace = p.xyz;
-        vNormal = mat3(instanceMatrix) * normal;
+        vNormal = mat3(to) * normal;
         gl_Position = projectionMatrix * viewMatrix * p;
       }`,
     fragmentShader: /* glsl */ `

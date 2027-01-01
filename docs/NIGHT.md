@@ -69,7 +69,7 @@ Virulent's loop (`docs/ART_GUIDE.md` there), changed for things that exist. Ever
 
 Props that make a street real, in rough order: wall coolers and brackets, downpipes and cable runs, shutters, sign brackets and transformers, drain covers, curb stones, bollards and railings, vending machine, scooter, taxi, crates and trash bags, stools, umbrellas, gas bottles, light boxes, CCTV, pole transformers, scaffolding of bamboo, satellite dishes, window grilles, balcony laundry, ventilation hoods with steam, tower mullions, floor slabs, masts, crown lights, window-cleaning cranes.
 
-**Things that are held** need a grip: give `tools/grip/solve.py` the thing and where a finger and the thumb should end up, run `node tools/grip/run.ts solve`, and look at `out/grips`. Without `solve` it only takes the pictures. Run it again after changing the hand, a gun or its magazine.
+**Things that are held** need a grip: give `tools/grip/solve.py` the thing and where a finger and the thumb should end up, run `node tools/grip/run.ts solve`, and look at `out/grips`. Without `solve` it only takes the pictures, and with names after it only those. What moves on a gun, and which hand is on what, is in `src/render/armory.ts`. Run it again after changing the hand, a gun or its magazine.
 
 ## The contest
 

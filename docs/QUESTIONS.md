@@ -9,7 +9,6 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Which of the powers that are now off do you miss?** Default: none come back by themselves. Running along walls would be the first, since it is so much The Matrix, then lifting people
 - **Is a quarter of a minute of fast flight too short, and is the view from behind close enough?** Default: fifteen seconds at speed, thirty hanging still, and 3.3 meters that grow with speed. When you fly and Speed are settings
 - **Should your hands do anything while you fly?** Default: only Listen
-- **Does the player ever hold a gun?** Default: no. Only the people you face have them
 - **Can a telepath move objects?** Default: bodies, bullets and guns in Lucid, and no crates or cars. Say so if you want to throw the city too
 - **Do people die?** Default: they collapse, and the sandbox doesn't say
 - **Where and when is this?** Default: an unnamed, dense city at night
@@ -32,7 +31,8 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Which of the two maps should the game begin on?** Default: the rooftop and the plaza, as before. The crossing is one click away under Place
 - **Should it rain?** Default: no, only wet ground, steam and smog
 - **Does the night city run smoothly on the Mac?** Default: everything stays on. The first thing to turn down would be the mirrored street
-- **Does the gun stay?** Default: it's on until Alex has played with it. Claude would keep the borrowed aim and the fear, and could do without the rest
-- **Should the gun be something you find, not something you have?** Default: you have it from the start, so that it's quick to try
+- **Which guns stay?** Default: all eight until Alex has played with them. Claude would keep the dart gun, the rifle and the shotgun first
+- **Should guns be things you find?** Default: all of them hang on the shelves from the start, so that they're quick to try
+- **Should guards carry different guns too?** Default: no, all of them have the same one. A guard with a shotgun would be a new kind of person, and that is its own question
 - **Is a climb too slow now?** Default: a third longer than before, 0.4 seconds for a wall as high as your chest
 - **Do the new guns sound right, and are they too loud?** Default: a shot sits about level with a full fight in the music and ducks it for a moment. The pistol measures a little quieter than the old one, with a longer tail. Old and new are side by side on the listening page

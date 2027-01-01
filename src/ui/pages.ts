@@ -5,7 +5,7 @@ import { ACTIONS, keycap, padcap, prompt, type Action, type Device } from './pro
 /** The controls page, in the groups a player looks for. The wording follows `docs/WRITING.md`. */
 export const CONTROLS: [string, [Action, string][]][] = [
   ['Movement', [['jump', 'Jump / Climb'], ['sprint', 'Sprint'], ['dash', 'Dash'], ['crouch', 'Crouch'], ['use', 'Interact']]],
-  ['Powers', [['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left Hand Power'], ['right', 'Right Hand Power'], ['next', 'Switch Mode'], ['system', 'Next Power Set'], ['gun', 'Draw Weapon'], ['load', 'Reload']]],
+  ['Powers', [['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left Hand Power'], ['right', 'Right Hand Power'], ['next', 'Switch Mode'], ['system', 'Next Power Set'], ['gun', 'Draw Weapon (Hold to Choose)'], ['load', 'Reload']]],
   ['Menus', [['pause', 'Pause'], ['lab', 'Debug Menu'], ['teach', 'Start / Skip Tutorial'], ['skip', 'Next Music Track'], ['clip', 'Save Clip (Last 5 s)'], ['note', 'Add Feedback Note'], ['freeze', 'Freeze Time'], ['minds', 'Show Mind Details']]],
 ];
 

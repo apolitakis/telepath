@@ -2,10 +2,10 @@ import { AmbientLight, Color, DirectionalLight, DoubleSide, Group, Matrix4, Mesh
 import { GRIPS, type Hold } from '../../src/render/grips.ts';
 import { loadHands, shapes } from '../../src/render/hand-skin.ts';
 import { Hand, POSES } from '../../src/render/hands.ts';
-import { loadThings, thing } from '../../src/render/things.ts';
+import { ARMORY, loadThings, thing } from '../../src/render/things.ts';
 
 /** Hands on the things they hold in plain gray, from six sides. tools/grip/run.ts opens it. */
-const FILES = ['pistol', 'pistol-slide', 'pistol-mag', 'gun'];
+const FILES = [...ARMORY, 'gun'];
 const SIDES = [[-0.45, 0.03, 0.05], [0.45, 0.03, 0], [0, 0.08, 0.5], [0, 0, -0.5], [-0.3, -0.25, -0.3], [-0.25, 0.22, 0.35]] as const;
 const [WIDE, HIGH] = [426, 346];
 const renderer = new WebGLRenderer({ canvas: document.querySelector('canvas')!, antialias: true, preserveDrawingBuffer: true });
@@ -18,7 +18,8 @@ function shapesOut(): object {
   return { p: all('position'), j: all('skinIndex'), w: all('skinWeight'), i: Array.from(shapes.plain.index!.array), things: Object.fromEntries(things) as object };
 }
 
-function show(files: string[], holds: { hold: Hold; left: boolean }[]): void {
+/** `big` is how much of the thing has to fit, in meters from its middle, and `z` is where that middle is. */
+function show(files: string[], holds: { hold: Hold; left: boolean }[], big = 1, z = 0): void {
   const scene = new Scene();
   scene.background = new Color(0xb9c0c8);
   const [sun, sky] = [new DirectionalLight(0xffffff, 2.4), new DirectionalLight(0x99bbff, 1)];
@@ -39,9 +40,10 @@ function show(files: string[], holds: { hold: Hold; left: boolean }[]): void {
   renderer.setSize(WIDE * 3, HIGH * 2);
   renderer.setScissorTest(true);
   SIDES.forEach((from, k) => {
-    const camera = new PerspectiveCamera(files[0] === 'gun' ? 36 : 26, WIDE / HIGH, 0.01, 5);
-    camera.position.fromArray(from);
-    camera.lookAt(new Vector3(0, -0.02, files[0] === 'gun' ? -0.05 : 0));
+    const camera = new PerspectiveCamera(26, WIDE / HIGH, 0.01, 5);
+    camera.position.fromArray(from).multiplyScalar(big);
+    camera.position.z += z;
+    camera.lookAt(new Vector3(0, -0.02, z));
     const at = [(k % 3) * WIDE, k < 3 ? HIGH : 0, WIDE, HIGH] as const;
     renderer.setViewport(...at);
     renderer.setScissor(...at);

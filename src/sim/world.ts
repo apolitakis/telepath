@@ -10,7 +10,7 @@ import { newPassers, stepPassers } from './passers.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { strike } from './lucid.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
-import { armed, newArm, stepGuns, type Arm } from './guns.ts';
+import { armed, newArm, stepGuns, type Arm, type GunId } from './guns.ts';
 import { Rng } from './rng.ts';
 import { moveBody, Space, type Door } from './solid.ts';
 import { Ways, type Walks } from './ways.ts';
@@ -43,17 +43,21 @@ export interface Happening {
     | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'crawl' | 'resume' | 'grip' | 'push' | 'recoil' | 'lunge' | 'kick' | 'thud' | 'boom' | 'burst'
     // A hand goes up against bullets, one stops, they fall, or go home, and one goes past. A gun leaves a hand. Nothing left, and somebody can't believe it.
     | 'palm' | 'stopped' | 'spill' | 'return' | 'close' | 'snatch' | 'spent' | 'awe'
-    // The player's gun, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.
+    // The player's guns, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.
     | 'draw' | 'stow' | 'fire' | 'dry' | 'load' | 'loaded' | 'rob' | 'toss' | 'clatter'
-    // Where the bullet ends: in a wall, on armor, in a plate that breaks, in somebody.
-    | 'hole' | 'ping' | 'plate' | 'flesh';
+    // One shell goes in, a pump or a bolt is worked, shelves of guns rush in, and one is taken from them.
+    | 'feed' | 'rack' | 'racks' | 'choose'
+    // Where the bullet ends: in a wall, on armor, in a plate that breaks, in somebody, and a dart.
+    | 'hole' | 'ping' | 'plate' | 'flesh' | 'prick';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
   /** Which feeling moves, when one does. */
   feeling?: Feeling;
-  /** Which hand did it, when a power did. */
+  /** Which hand did it, when a power did, or one of two guns. */
   hand?: 'left' | 'right';
+  /** Which gun, when it was one. */
+  gun?: GunId;
   /** Whose, or -1. The player is 0. */
   who: number;
 }
@@ -236,6 +240,13 @@ const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0,
 export function step(w: World, input: InputFrame): void {
   w.happened = [];
   const p = w.player;
+  // Nothing moves while you stand between shelves of guns.
+  if (w.arm.shelves && !p.gone) {
+    Object.assign(p, { pressed: input.buttons & ~p.held, held: input.buttons, yaw: input.yaw, pitch: input.pitch });
+    stepGuns(w, input);
+    w.tick++;
+    return;
+  }
   if (p.gone) {
     p.held = input.buttons;
     p.pressed = 0;

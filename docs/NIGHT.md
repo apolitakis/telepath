@@ -55,7 +55,7 @@ Around the crossing lie 1,600 by 1,600 meters of streets, houses and towers, all
 | Markings | `streets()` in `src/render/markings.ts` works them out from the list of streets |
 | Towers and houses up close | `growCity` gives each its balconies, frames and roof things only when you come near |
 
-The rules know it as `far` boxes in a coarse grid (`Space` in `src/sim/solid.ts`). People walk only on the crossing so far, since `Paths` covers only that.
+The rules know it as `far` boxes in a coarse grid (`Space` in `src/sim/solid.ts`). On the crossing people know every step (`Paths`). Out here they know the sidewalks and the zebras (`mileWalks`, `src/sim/ways.ts`), and a test walks all 1,700 of them, so nothing may stand in the middle of one. Thirty people walk around you wherever you go (`src/sim/passers.ts`).
 
 `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0` opens the map once and takes as many pictures as you name places. `SUMS=1` lists what costs the most triangles.
 
@@ -88,7 +88,7 @@ Virulent's loop (`docs/ART_GUIDE.md` there), changed for things that exist. Ever
 
 Props that make a street real, in rough order: wall coolers and brackets, downpipes and cable runs, shutters, sign brackets and transformers, drain covers, curb stones, bollards and railings, vending machine, scooter, taxi, crates and trash bags, stools, umbrellas, gas bottles, light boxes, CCTV, pole transformers, scaffolding of bamboo, satellite dishes, window grilles, balcony laundry, ventilation hoods with steam, tower mullions, floor slabs, masts, crown lights, window-cleaning cranes.
 
-**Things that are held** need a grip: give `tools/grip/solve.py` the thing and where a finger and the thumb should end up, run `node tools/grip/run.ts solve`, and look at `out/grips`. Without `solve` it only takes the pictures. Run it again after changing the hand, a gun or its magazine.
+**Things that are held** need a grip: give `tools/grip/solve.py` the thing and where a finger and the thumb should end up, run `node tools/grip/run.ts solve`, and look at `out/grips`. Without `solve` it only takes the pictures, and with names after it only those. What moves on a gun, and which hand is on what, is in `src/render/armory.ts`. Run it again after changing the hand, a gun or its magazine.
 
 ## The contest
 

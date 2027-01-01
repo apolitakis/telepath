@@ -17,26 +17,57 @@ kbd { font: 700 0.86em/1 'Schibsted Grotesk Variable', sans-serif; display: inli
 kbd svg { width: 1.35em; height: 1.35em; fill: none; stroke: currentColor; stroke-width: 2.2; }
 kbd .full { fill: currentColor; }
 
-/* One strip of paint down the left side holds every page. */
-.strip { position: fixed; inset: 0 auto 0 0; width: min(430px, 100vw); padding: 44px 40px 32px; background: var(--ink); display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--paper) transparent; }
-.strip h1 { font: 400 58px/0.95 'Dela Gothic One', sans-serif; letter-spacing: -0.02em; margin: 0 0 26px -3px; }
-.strip.lab { width: min(460px, 100vw); }
-.strip.title { width: min(470px, 100vw); justify-content: flex-end; padding-bottom: 60px; }
-.strip.title h1 { font-size: min(110px, 15.5vh); writing-mode: vertical-rl; margin: 0 0 auto -14px; line-height: 1; }
-.main { align-self: flex-start; background: var(--sign); color: var(--ink); font: 400 22px/1 'Dela Gothic One', sans-serif; padding: 18px 26px 19px; }
+/* One panel down the left side holds every menu, so the game stays in view while a setting changes. */
+.strip { position: fixed; inset: 0 auto 0 0; width: min(430px, 100vw); padding: 44px 40px 0; background: var(--ink); display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--paper) transparent; }
+.strip > * { flex: none; }
+.strip h1 { font: 400 52px/0.95 'Dela Gothic One', sans-serif; letter-spacing: -0.02em; margin: 0 0 26px -3px; }
+.strip h2 { font: 700 14.5px/1.2 'Schibsted Grotesk Variable', sans-serif; margin: 24px 0 8px 2px; opacity: 0.62; }
+.strip.lab { width: min(540px, 100vw); }
+.strip.wide { width: min(600px, 100vw); }
+.strip.title { width: min(470px, 100vw); }
+.strip.title h1 { font-size: 72px; margin-bottom: auto; }
+.main { align-self: flex-start; background: var(--sign); color: var(--ink); font: 400 22px/1 'Dela Gothic One', sans-serif; padding: 18px 26px 19px; min-width: 190px; }
 .main:focus-visible, .main.on, .main:hover { outline: 4px solid var(--paper); outline-offset: 4px; }
 .small { margin-top: 22px; max-width: 34ch; }
+/* The way back, above the heading of a page one level down. */
+.back { align-self: flex-start; display: flex; align-items: center; gap: 8px; margin: -14px 0 18px -8px; padding: 5px 10px 6px 8px; font-weight: 700; }
+.back::before { content: '‹'; font-size: 22px; line-height: 0.8; }
+.back.on, .back:hover { background: var(--paper); color: var(--ink); }
+
+.tabs { display: flex; align-items: center; gap: 4px; margin: -4px 0 0 -2px; }
+.tabs button { padding: 8px 9px 9px; font-weight: 700; opacity: 0.58; border-bottom: 3px solid transparent; }
+.tabs button:hover { opacity: 1; }
+.tabs .on { opacity: 1; border-color: var(--sign); }
+.tabs kbd { flex: none; font-size: 12.5px; opacity: 0.7; }
+.tabs kbd:first-child { margin-right: 6px; }
+.tabs kbd:last-child { margin-left: 6px; }
 
 .rows { margin: 28px 0 0; border-top: 2px solid var(--paper); }
+.tabs + .rows { margin-top: 0; border-top-width: 1px; }
+.rows h2 { margin-top: 22px; }
+.rows h2:first-child { margin-top: 14px; }
 .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; min-height: 40px; border-bottom: 1px solid color-mix(in srgb, var(--paper) 22%, transparent); padding: 0 2px; }
 .row.on { background: var(--paper); color: var(--ink); box-shadow: -40px 0 0 var(--paper), 40px 0 0 var(--paper); }
 .rows button.row { width: 100%; text-align: left; }
 .row .value { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.row .value button { width: 26px; height: 32px; text-align: center; font-weight: 800; }
-.row .value span { min-width: 7.6em; text-align: center; }
-.row[data-tip] > :first-child { text-decoration: underline dotted 1.5px; text-underline-offset: 4px; }
-.tip { min-height: 3em; margin-top: 12px; font-size: 14.5px; }
-.keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 12px; align-items: center; margin-top: 26px; font-size: 14.5px; }
+.row .value button { width: 26px; height: 32px; text-align: center; font-size: 22px; line-height: 1; padding-bottom: 3px; }
+.row .value > span:not(.bar) { min-width: 7.6em; text-align: center; }
+.row.opens .value::after { content: '›'; font-size: 22px; line-height: 1; padding: 0 9px 3px 0; }
+/* A number: a bar that fills, and the number itself. */
+.row.range .value > span:not(.bar) { min-width: 2.6em; }
+.bar { width: 5em; height: 4px; background: color-mix(in srgb, currentColor 28%, transparent); }
+.bar i { display: block; height: 100%; background: currentColor; }
+.tip { min-height: 2.8em; font-size: 14.5px; max-width: 46ch; }
+.tip:empty { min-height: 0; }
+.keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 12px; align-items: center; font-size: 14.5px; }
+.keys h2 { grid-column: 1 / -1; margin: 16px 0 2px 2px; }
+.keys h2:first-child { margin-top: 0; }
+.keys .cap { display: flex; gap: 3px; }
+/* What the marked row does and which buttons work the menu, at the foot of every page and always in view. */
+.strip footer { position: sticky; bottom: 0; margin-top: auto; padding: 14px 0 22px; background: var(--ink); }
+.nav { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-top: 10px; font-size: 13.5px; color: color-mix(in srgb, var(--paper) 80%, var(--ink)); }
+.nav span { display: flex; align-items: center; gap: 4px; }
+.nav kbd { font-size: 12px; margin-right: 2px; }
 
 /* In play there is almost nothing: a dot, and the name of what a hand could do. */
 .dot { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 70%, transparent); transition: opacity 0.15s, transform 0.12s; }
@@ -51,7 +82,7 @@ kbd .full { fill: currentColor; }
 /* Where the barrel points, which isn't where you look. */
 .dot.gun { background: transparent; box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px color-mix(in srgb, var(--ink) 70%, transparent); width: 9px; height: 9px; margin: -4.5px; }
 .dot.gun.steady { background: #fff; transform: scale(0.6); }
-.legend { display: flex; align-items: center; gap: 9px; margin-top: 18px; font-size: 14.5px; }
+.legend { display: flex; align-items: center; gap: 9px; font-size: 14.5px; }
 .legend i { width: 26px; height: 4px; background: #fff; }
 .legend i:not(:first-child) { margin-left: 14px; }
 .legend .gun { background: #000; outline: 1px solid var(--paper); }
@@ -116,7 +147,6 @@ kbd .full { fill: currentColor; }
 @keyframes playing { 0% { opacity: 0; transform: translateX(-14px); } 8%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 .strip.clip { width: min(560px, 100vw); }
-.strip.clip > * { flex: none; }
 @media (max-height: 800px) { .strip.clip { padding-top: 24px; } .strip.clip h1 { font-size: 40px; margin-bottom: 16px; } }
 .film { display: block; width: 100%; margin-bottom: 26px; background: #000; }
 .strip.clip textarea { display: block; width: 100%; height: 62px; margin: -8px 0 20px; resize: none; border: 0; border-bottom: 2px solid var(--paper); background: none; font: inherit; font-size: 17px; color: inherit; outline: none; }

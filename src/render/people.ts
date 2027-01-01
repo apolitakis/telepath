@@ -91,6 +91,8 @@ export interface Shown {
   mark?(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void;
   /** Somebody took their gun. */
   disarm?(): void;
+  /** A dart stays where it went in. */
+  stick?(place: Vector3, way: Vector3): void;
 }
 
 /** One body: bones that answer to a Person of the rules. */
@@ -215,6 +217,10 @@ class Body implements Shown {
   mark(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void {
     this.shot = this.marked = true;
     this.real?.mark(place, way, zone, mark);
+  }
+
+  stick(place: Vector3, way: Vector3): void {
+    this.real?.stick(place, way);
   }
 
   disarm(bare = true): void {

@@ -1,52 +1,67 @@
-import { SETTINGS, within, type Setting, type SettingName, type Settings } from '../app/settings.ts';
+import { GROUPS, SETTINGS, within, type Group, type Setting, type SettingName, type Settings } from '../app/settings.ts';
 import { h } from './dom.ts';
-import { ACTIONS, prompt, type Action, type Device } from './prompts.ts';
+import { ACTIONS, keycap, padcap, prompt, type Action, type Device } from './prompts.ts';
 
-export const CONTROLS: [Action, string][] = [
-  ['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left hand'], ['right', 'Right hand'], ['next', 'Choose'], ['system', 'Next power'], ['jump', 'Jump, climb'], ['dash', 'Dash'],
-  ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['gun', 'Gun'], ['load', 'Reload'], ['lab', 'Powers and tools'], ['teach', 'Teach me this'], ['clip', 'Clip the last 5 seconds'], ['skip', 'Next song'], ['note', 'Leave a note'], ['freeze', 'Stop time'], ['minds', 'Show minds'],
+/** The controls page, in the groups a player looks for. The wording follows `docs/WRITING.md`. */
+export const CONTROLS: [string, [Action, string][]][] = [
+  ['Movement', [['jump', 'Jump / Climb'], ['sprint', 'Sprint'], ['dash', 'Dash'], ['crouch', 'Crouch'], ['use', 'Interact']]],
+  ['Powers', [['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left Hand Power'], ['right', 'Right Hand Power'], ['next', 'Switch Mode'], ['system', 'Next Power Set'], ['gun', 'Draw Weapon (Hold to Choose)'], ['load', 'Reload']]],
+  ['Menus', [['pause', 'Pause'], ['lab', 'Debug Menu'], ['teach', 'Start / Skip Tutorial'], ['skip', 'Next Music Track'], ['clip', 'Save Clip (Last 5 s)'], ['note', 'Add Feedback Note'], ['freeze', 'Freeze Time'], ['minds', 'Show Mind Details']]],
 ];
 
 /** What some of them do with the basic powers. Those with no words have nothing to do then. */
-const BASIC: Partial<Record<Action, string>> = { spike: 'Strike', listen: 'Bullet Time', left: 'Stop Bullets', right: 'Send bullets back', next: '', system: '', minds: '' };
+const BASIC: Partial<Record<Action, string>> = { spike: 'Strike', listen: 'Bullet Time', left: 'Stop Bullets', right: 'Return Bullets', next: '', system: '', minds: '' };
 
 /** What the lines in the world mean. */
-const LEGEND = (): HTMLElement => h('p.legend', null, h('i.gaze'), 'Somebody’s eyes', h('i.gun'), 'A gun', h('i.wire'), 'Your wire');
+const LEGEND = (): HTMLElement => h('p.legend', null, h('i.gaze'), 'Line of Sight', h('i.gun'), 'Weapon Aim', h('i.wire'), 'Your Link');
 
 /** One line of a page: a name and something to change, or something to do. */
 export interface Row {
   label: string;
   /** What it's set to. Without it the row is a thing to press. */
   value?: () => string;
+  /** How full its bar is, from 0 to 1, for a row that is a number. */
+  fill?: () => number;
   /** One step up or down. */
   change?: (by: number) => void;
   press?: () => void;
+  /** The description line. */
   tip?: string | (() => string);
+  /** A heading above this row, which starts a group. */
+  head?: string;
+  /** Opens another page, and shows it with an arrow. */
+  opens?: boolean;
 }
-export type Page = 'title' | 'pause' | 'lab' | 'clip';
+/** The pages a player can be on. Settings and controls lie one level below the title and the pause. */
+export type Page = 'title' | 'pause' | 'settings' | 'controls' | 'lab' | 'clip';
+const BELOW: readonly Page[] = ['settings', 'controls'];
 
 /** What the page of a clip shows: the picture, the one thing to do with it, and the rest. */
 export interface Film { picture: Node; words?: Node; main: Row; rows: Row[]; note: string }
 
-/** The strip on the left: the title, the pause with its settings, or the powers and tools. */
+/** The panel on the left: the title, the pause menu, settings, controls, or the debug menu. */
 export class Pages {
   readonly root = h('div');
   /** A choice was made that the game has to act on. */
   onGo: () => void = () => {};
   onSet: () => void = () => {};
-  /** What the game adds under the controls, such as notes that are waiting. */
+  /** What the game adds under the pause menu, such as notes that are waiting. */
   extra: () => Node | null = () => null;
   /** What the title offers below its button. */
   first: Row[] = [];
-  /** What the page of powers and tools offers. */
+  /** What the debug menu offers. */
   tools: () => Row[] = () => [];
-  /** The song that plays, below how loud it is. */
+  /** The track that plays, below how loud it is. */
   song: Row | null = null;
-  /** Starts over, first below the button to go on. No key does it, so nobody does it by accident. */
+  /** Restarts, first below the button to resume. No key does it, so nobody does it by accident. */
   again: Row | null = null;
   film: Film | null = null;
   device: Device = 'keys';
   open: Page | null = null;
+  /** The tab of the settings page. */
+  tab: Group = GROUPS[0];
+  /** Where Back leads from settings and controls. */
+  private above: Page = 'pause';
   private readonly settings: Settings;
   private at = 0;
   private rows: { e: HTMLElement; row?: Row; say?: () => void }[] = [];
@@ -56,10 +71,39 @@ export class Pages {
     this.settings = settings;
   }
 
+  /** The page at the top of the stack: the title while its settings are open. */
+  get base(): Page | null {
+    return this.open && BELOW.includes(this.open) ? this.above : this.open;
+  }
+
   show(page: Page | null, message = ''): void {
-    if (page !== this.open) this.at = page === 'lab' ? 1 : 0;
+    if (page !== this.open) {
+      if (page && BELOW.includes(page) && this.open && !BELOW.includes(this.open)) this.above = this.open;
+      // The first thing to change, not the way back.
+      this.at = page === 'lab' || page === 'settings' ? 1 : 0;
+    }
     this.open = page;
     this.draw(message);
+  }
+
+  /** One level up. False when there is none, and the game should go on. */
+  back(): boolean {
+    if (!this.open || !BELOW.includes(this.open)) return false;
+    const from = this.open;
+    this.show(this.above);
+    // Back on the row that led there.
+    const row = this.rows.findIndex((r) => r.row?.label === (from === 'settings' ? 'Settings' : 'Controls'));
+    if (row >= 0) this.at = row;
+    this.mark();
+    return true;
+  }
+
+  /** The next tab of the settings, from Q and E or the shoulder buttons. */
+  turn(by: number): void {
+    if (this.open !== 'settings') return;
+    this.tab = GROUPS[(GROUPS.indexOf(this.tab) + by + GROUPS.length) % GROUPS.length];
+    this.at = 1;
+    this.draw();
   }
 
   draw(message = ''): void {
@@ -71,53 +115,114 @@ export class Pages {
 
   private fill(message: string): void {
     this.rows = [];
-    if (this.open === 'clip' && this.film) {
-      const { picture, words, main, rows, note } = this.film;
-      const button = h('button.main', { onclick: () => main.press?.(), type: 'button' }, main.label);
-      this.rows.push({ e: button, row: main });
-      this.root.replaceChildren(h('section.strip.clip', null, h('h1', null, 'Clip'), picture, words ?? null, button, h('p.small', null, note), h('div.rows', null, ...rows.map((row) => this.row(row))), this.tip));
-      this.at = Math.min(this.at, this.rows.length - 1);
-      return this.mark();
-    }
-    if (!this.open) {
-      this.root.replaceChildren();
-      return;
-    }
-    const go = h('button.main', { onclick: () => this.onGo(), type: 'button' }, this.open === 'title' ? 'Start' : 'Go on');
-    this.rows.push({ e: go });
-    if (this.open === 'title') {
-      this.root.replaceChildren(h('section.strip.title', null, h('h1', null, 'Telepath'), go, message ? h('p.small', null, message) : null, h('div.rows', null, ...this.first.map((row) => this.row(row)))));
+    const { open } = this;
+    if (!open) return this.root.replaceChildren();
+    const note = message ? h('p.small', null, message) : null;
+    const list = (rows: Row[]): HTMLElement => h('div.rows', null, ...rows.flatMap((row) => (row.head ? [h('h2', null, row.head), this.row(row)] : [this.row(row)])));
+    const main = (label: string, press: () => void): HTMLElement => {
+      const button = h('button.main', { onclick: press, type: 'button' }, label);
+      this.rows.push({ e: button, row: { label, press } });
+      return button;
+    };
+    const to = (label: string, page: Page): Row => ({ label, opens: true, press: () => this.show(page) });
+    if (open === 'clip' && this.film) {
+      const { picture, words, main: first, rows, note: says } = this.film;
+      this.root.replaceChildren(h('section.strip.clip', null, h('h1', null, 'Clip'), picture, words ?? null, main(first.label, () => first.press?.()), h('p.small', null, says), list(rows), this.foot(false)));
+    } else if (open === 'title') {
+      this.root.replaceChildren(h('section.strip.title', null, h('h1', null, 'Telepath'), main('Play', () => this.onGo()), note, list([...this.first, to('Settings', 'settings'), to('Controls', 'controls')]), this.foot()));
+    } else if (open === 'pause') {
+      const rows = [...(this.again ? [this.again] : []), to('Settings', 'settings'), to('Controls', 'controls'), to('Debug Menu', 'lab')];
+      this.root.replaceChildren(h('section.strip', null, h('h1', null, 'Paused'), main('Resume', () => this.onGo()), note, list(rows), this.extra(), this.foot()));
+    } else if (open === 'lab') {
+      this.root.replaceChildren(h('section.strip.lab', null, h('h1', null, 'Debug Menu'), main('Resume', () => this.onGo()), note, list(this.tools()), this.foot(true)));
+    } else if (open === 'settings') {
+      const tabs = h('nav.tabs', null, ...this.shoulders(0), ...GROUPS.map((group) => h(group === this.tab ? 'button.on' : 'button', { type: 'button', tabIndex: -1, onclick: () => this.turn(GROUPS.indexOf(group) - GROUPS.indexOf(this.tab)) }, group)), ...this.shoulders(1));
+      const names = (Object.keys(SETTINGS) as SettingName[]).filter((name) => (SETTINGS[name] as Setting).group === this.tab);
+      const rows = names.flatMap((name) => (name === 'music' && this.song ? [this.setting(name), this.song] : [this.setting(name)]));
+      rows.push({ label: 'Reset to Defaults', press: () => this.reset(names), tip: `Restores every ${this.tab} setting.` });
+      this.root.replaceChildren(h('section.strip.wide', null, this.up(), h('h1', null, 'Settings'), tabs, list(rows), this.foot(true)));
     } else {
-      const from = this.open === 'lab' ? this.tools() : [...(this.again ? [this.again] : []), ...(Object.keys(SETTINGS) as SettingName[]).flatMap((name) => (name === 'music' && this.song ? [this.setting(name), this.song] : [this.setting(name)]))];
-      const list = h('div.rows', null, ...from.map((row) => this.row(row)));
-      const keys = h('div.keys', null, ...CONTROLS.map(([action, words]): [Action, string] => [action, this.settings.powers === 0 ? BASIC[action] ?? words : words]).filter(([action, words]) => words && ( this.device === 'keys' || ACTIONS[action][1] !== null)).flatMap(([action, words]) => [prompt(action, this.device), h('span', null, words)]));
-      const note = message ? h('p.small', null, message) : null;
-      this.root.replaceChildren(this.open === 'lab'
-        ? h('section.strip.lab', null, h('h1', null, 'Powers'), go, note, list, this.tip)
-        : h('section.strip', null, h('h1', null, 'Paused'), go, note, list, this.tip, keys, LEGEND(), this.extra()));
+      // With the basic powers some buttons do something else, and some do nothing.
+      const named = (action: Action, words: string): string => (this.settings.powers === 0 ? BASIC[action] ?? words : words);
+      const shown = CONTROLS.map(([group, actions]) => [group, actions.map(([action, words]): [Action, string] => [action, named(action, words)]).filter(([action, words]) => words && (this.device === 'keys' || ACTIONS[action][1] !== null))] as const).filter(([, actions]) => actions.length > 0);
+      // One grid for all of them, so that the keys of every group stand in the same two columns.
+      const keys = h('div.keys', null, ...shown.flatMap(([group, actions], i) => {
+        const cells = [...(i === 0 ? this.sticks() : []), ...actions.flatMap(([action, words]) => [h('span.cap', null, prompt(action, this.device)), h('span', null, words)])];
+        // An odd number leaves half a line open, and the next heading starts a new one anyway.
+        return [h('h2', null, group), ...cells];
+      }));
+      this.root.replaceChildren(h('section.strip.wide', null, this.up(), h('h1', null, 'Controls'), keys, h('h2', null, 'World Markers'), LEGEND(), this.foot()));
     }
-    this.at = Math.min(this.at, this.rows.length - 1);
+    this.at = Math.max(0, Math.min(this.at, this.rows.length - 1));
     this.mark();
+  }
+
+  /** The way back, above the heading of a page one level down. */
+  private up(): HTMLElement {
+    const press = (): void => void this.back();
+    const e = h('button.back', { type: 'button', tabIndex: -1, onclick: press }, 'Back');
+    this.rows.push({ e, row: { label: 'Back', press } });
+    return e;
+  }
+
+  /** Walking and looking, which have no single key. */
+  private sticks(): Node[] {
+    const keys = this.device === 'keys';
+    const caps = (...names: string[]): HTMLElement => h('span.cap', null, ...names.map(keycap));
+    return [keys ? caps('W', 'A', 'S', 'D') : caps('Left Stick'), h('span', null, 'Move'), keys ? caps('Mouse') : caps('Right Stick'), h('span', null, 'Look')];
+  }
+
+  /** The buttons that go through the tabs, on either side of them. */
+  private shoulders(side: 0 | 1): HTMLElement[] {
+    return [this.device === 'keys' ? keycap(side ? 'E' : 'Q') : padcap(side ? 'rb' : 'lb', this.device)];
+  }
+
+  /** The foot of every page, which stays in view: what the marked row does, and which buttons work the menu. */
+  private foot(changes?: boolean): HTMLElement {
+    return h('footer', null, this.tip, changes === undefined || changes ? this.keys(changes ?? false) : null);
+  }
+
+  private keys(changes: boolean): HTMLElement {
+    const pad = this.device === 'keys' ? null : this.device;
+    const one = (caps: HTMLElement[], words: string): HTMLElement => h('span', null, ...caps, words);
+    return h('p.nav', null,
+      one(pad ? [padcap('up', pad), padcap('down', pad)] : [keycap('↑'), keycap('↓')], 'Navigate'),
+      changes ? one(pad ? [padcap('left', pad), padcap('right', pad)] : [keycap('←'), keycap('→')], 'Adjust') : null,
+      one([pad ? padcap('south', pad) : keycap('Enter')], 'Select'),
+      this.open === 'title' ? null : one([pad ? padcap('east', pad) : keycap('Esc')], this.open === 'pause' || this.open === 'lab' ? 'Resume' : 'Back'),
+    );
   }
 
   private setting(name: SettingName): Row {
     const s: Setting = SETTINGS[name];
+    const { levels } = s;
     return {
       label: s.label, tip: s.tip,
       value: () => {
         const v = this.settings[name];
-        return 'min' in s.levels ? `${v}${s.levels.unit ?? ''}` : s.levels[v];
+        return 'min' in levels ? `${v}${levels.unit ?? ''}` : levels[v];
       },
+      fill: 'min' in levels ? () => (this.settings[name] - levels.min) / (levels.max - levels.min) : undefined,
       change: (by) => {
-        this.settings[name] = within(name, this.settings[name] + by * ('min' in s.levels ? s.levels.step : 1));
+        this.settings[name] = within(name, this.settings[name] + by * ('min' in levels ? levels.step : 1));
         this.onSet();
       },
     };
   }
 
+  private reset(names: SettingName[]): void {
+    for (const name of names) this.settings[name] = SETTINGS[name].start;
+    this.onSet();
+    this.draw();
+  }
+
   private row(row: Row): HTMLElement {
     const value = h('span');
-    const say = (): void => void (value.textContent = row.value?.() ?? '');
+    const bar = row.fill ? h('i') : null;
+    const say = (): void => {
+      value.textContent = row.value?.() ?? '';
+      if (bar) bar.style.width = `${Math.round(row.fill!() * 100)}%`;
+    };
     say();
     const change = (by: number): void => {
       row.change?.(by);
@@ -125,11 +230,10 @@ export class Pages {
       for (const r of this.rows) r.say?.();
       this.mark();
     };
-    const arrow = (by: number, sign: string): HTMLElement => h('button', { type: 'button', tabIndex: -1, 'aria-label': by < 0 ? `Less ${row.label}` : `More ${row.label}`, onclick: () => change(by) }, sign);
+    const arrow = (by: number): HTMLElement => h('button', { type: 'button', tabIndex: -1, 'aria-label': `${by < 0 ? 'Previous' : 'Next'} ${row.label}`, onclick: () => change(by) }, by < 0 ? '‹' : '›');
     const e = row.change
-      ? h('div.row', null, h('span', null, row.label), h('span.value', null, arrow(-1, '−'), value, arrow(1, '+')))
-      : h('button.row', { type: 'button', tabIndex: -1, onclick: () => row.press?.() }, h('span', null, row.label), h('span.value', null, value));
-    if (row.tip) e.dataset.tip = '1';
+      ? h(bar ? 'div.row.range' : 'div.row', null, h('span', null, row.label), h('span.value', null, arrow(-1), bar ? h('span.bar', null, bar) : null, value, arrow(1)))
+      : h(row.opens ? 'button.row.opens' : 'button.row', { type: 'button', tabIndex: -1, onclick: () => row.press?.() }, h('span', null, row.label), h('span.value', null, value));
     e.addEventListener('mouseenter', () => {
       this.at = this.rows.findIndex((r) => r.e === e);
       this.mark();
@@ -148,7 +252,7 @@ export class Pages {
 
   /** One step of a choice, from arrow keys or a stick. */
   move(dx: number, dy: number): void {
-    if (!this.open) return;
+    if (!this.open || this.rows.length === 0) return;
     if (dy !== 0) {
       this.at = (this.at + dy + this.rows.length) % this.rows.length;
       this.mark();
@@ -157,9 +261,9 @@ export class Pages {
 
   /** Enter, or the lowest button. */
   press(): void {
-    const { row } = this.rows[this.at];
-    if (!row) this.onGo();
-    else if (row.press) row.press();
+    const row = this.rows[this.at]?.row;
+    if (!row) return;
+    if (row.press) row.press();
     else this.move(1, 0);
   }
 }

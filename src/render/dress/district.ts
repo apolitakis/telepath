@@ -376,8 +376,8 @@ function noodles(s: Shape): void {
   for (const [y, c] of [[8.5, 0xff3f8e], [8.38, 0x2fb8ff]] as const) {
     s.tube([[12.9, y, -25.6], [28.6, y, -25.6], [28.6, y, -10.9], [12.9, y, -10.9], [12.9, y, -25.6]], 0.016, light(c), 6);
   }
-  for (const x of [15.6, 20.4]) s.put([x, 7.2, -25.66], SAME, 1, () => {
-    for (let k = 0; k < 4; k++) s.put([(k - 1.5) * 1.02, 0, 0], SAME, 1, () => little(s, (k * 3 + Math.round(x)) % 8, 0.9, 1.2));
+  for (const x of [15.6, 20.4]) s.put([x, 7.74, -25.66], SAME, 1, () => {
+    for (let k = 0; k < 4; k++) s.put([(k - 1.5) * 1.02, 0, 0], SAME, 1, () => little(s, (k * 3 + Math.round(x)) % 8, 0.9, 1.1, 0x8a8480));
   });
   s.put([24.47, WALK, -20], [0, -90, 0], 1, () => posters(s, [0, 1.7, 0], 0, 3, 1));
 }
@@ -723,7 +723,8 @@ const PIECE: Record<PieceKind, Piece> = {
     s.box(-w / 2, h - 0.06, -d / 2, w / 2, h, d / 2, STONE, 0.012);
     for (const k of [-1, 1]) for (let x = -w / 2 + 0.1; x < w / 2 - 0.05; x += 0.1) s.box(x - 0.022, 0.08, Math.min(k * (d / 2 - 0.06), k * (d / 2 - 0.02)), x + 0.022, h - 0.1, Math.max(k * (d / 2 - 0.06), k * (d / 2 - 0.02)), WOOD, 0.006);
     for (const k of [-1, 1]) s.box(-w / 2 + 0.03, h - 0.075, k * (d / 2 - 0.035) - 0.01, w / 2 - 0.03, h - 0.062, k * (d / 2 - 0.035) + 0.01, light(COMPANY), 0.003);
-    for (let x = -w / 2 + 0.7; x < w / 2 - 0.4; x += 1.5) s.put([x, h, 0.05], [0, 180, 0], 1, () => monitor(s, Math.round(x * 3 + 20)));
+    // The lower one is the arcade's. Its screens stand close, so that the prizes fit beside them.
+    for (let k = 0; -w / 2 + 0.7 + k * 1.5 < w / 2 - 0.4; k++) s.put([-w / 2 + (h < 1.08 ? 0.45 + k * 0.95 : 0.7 + k * 1.5), h, 0.05], [0, 180, 0], 1, () => monitor(s, Math.round((-w / 2 + 0.7 + k * 1.5) * 3 + 20)));
   }),
   gate: (s, x0, y0, z0, x1, _, z1) => {
     const alongX = x1 - x0 > z1 - z0;

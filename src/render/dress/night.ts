@@ -260,9 +260,9 @@ export function front(s: Shape, f: Front): void {
 }
 
 /** A small light box on an arm, its face to the left and the right. */
-export function little(s: Shape, which: number, w: number, h: number): void {
+export function little(s: Shape, which: number, w: number, h: number, color = 0xffffff): void {
   s.box(-w / 2, -h / 2, -0.09, w / 2, h / 2, 0.09, DARK, 0.02);
-  for (const turn of [0, 180]) s.put([0, 0, 0], [0, turn, 0], 1, () => s.grid(1, 1, (u, v) => [lerp(-w / 2 + 0.03, w / 2 - 0.03, u), lerp(-h / 2 + 0.03, h / 2 - 0.03, v), 0.095], ART.at(`box${which}` as 'box0', { mat: 'lightbox', color: 0xffffff }), () => [0, 0, -9]));
+  for (const turn of [0, 180]) s.put([0, 0, 0], [0, turn, 0], 1, () => s.grid(1, 1, (u, v) => [lerp(-w / 2 + 0.03, w / 2 - 0.03, u), lerp(-h / 2 + 0.03, h / 2 - 0.03, v), 0.095], ART.at(`box${which}` as 'box0', { mat: 'lightbox', color }), () => [0, 0, -9]));
   for (const y of [-h * 0.3, h * 0.3]) s.box(w / 2, y - 0.02, -0.02, w / 2 + 0.35, y + 0.02, 0.02, STEEL, 0.005);
 }
 

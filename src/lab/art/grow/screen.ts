@@ -52,7 +52,7 @@ export const FACE = /* glsl */ `out vec4 o; uniform float seconds, shape;
     say = max(say, word(p, vec2(64.0, 668.0), vec4(10.0, 438.0, 400.0, 56.0)));
     c = mix(c, ink, say);
     // Porcelain is bright, but what gives it its shape is the shade.
-    c = c * (1.0 - her.a) + her.rgb * (0.60 + 0.40 * dot(her.rgb, vec3(0.5, 0.35, 0.15)) / max(her.a, 0.01)) * vec3(1.04, 1.0, 0.98);
+    c = c * (1.0 - her.a) + her.rgb * (0.60 + 0.40 * dot(her.rgb, vec3(0.5, 0.35, 0.15)) / max(her.a, 0.01)) * vec3(0.92, 0.885, 0.87);
     c = foot(c, p, 0.0, ink, t);
     o = vec4(pow(c, vec3(2.5)) * 0.25, 1.0);
   }`;
@@ -153,7 +153,7 @@ export const SEA = /* glsl */ `out vec4 o; uniform float seconds, shape;
     c = mix(c, vec3(1.0, 0.85, 0.65), 0.25 * step(0.997, n(vec2(u.x * 90.0, floor(t * 9.0)))));
     vec2 lamp = u * wide;
     vec3 ink = vec3(1.0, 0.95, 0.86);
-    c = mix(c, ink, max(word(lamp, vec2(64.0, 668.0), vec4(770.0, 438.0, 400.0, 56.0)), max(word(lamp, vec2(62.0, 622.0), vec4(2290.0, 148.0, 690.0, 250.0)), word(lamp, vec2(64.0, 376.0), vec4(770.0, 494.0, 400.0, 56.0)))));
+    c = mix(c, ink, max(word(lamp, vec2(64.0, 668.0), vec4(770.0, 438.0, 400.0, 56.0)), max(word(lamp, vec2(62.0, 622.0), vec4(2290.0, 148.0, 690.0, 250.0)), word(lamp, vec2(64.0, 392.0), vec4(770.0, 494.0, 400.0, 56.0)))));
     c = foot(c, lamp, 2.0, ink, t);
     o = vec4(c * c * 1.25, 1.0);
   }`;

@@ -29,9 +29,9 @@ for k, words in enumerate(RUN):
     gap = (WIDE - long) / len(words); x = gap / 2; y = k * BAND
     for w in words: x = write(x, y + 35, w, font, .6); d.ellipse((x + gap / 2 - 3.5, y + 20.5, x + gap / 2 + 3.5, y + 27.5), fill=255); x += gap
 # What the company promises, two lines each, and its name.
-big = face(SERIF, 104); y = 3 * BAND
+big = face(SERIF, 92); y = 3 * BAND
 for k, lines in enumerate((('Keep every', 'summer.'), ('She said yes.', 'Hear it again.'), ('Lose', 'nothing.'), ('An afternoon', 'at the sea'))):
-    for i, l in enumerate(lines): end = write(20 + k * 760, y + 108 + i * 112, l, big, -1.2); assert end < (k + 1) * 760, l
+    for i, l in enumerate(lines): end = write(20 + k * 760, y + 100 + i * 100, l, big, -1.2); assert end < (k + 1) * 760, l
 small = face(SANS_BOLD, 30); y += 290
 for k, l in enumerate(('THE REGISTRY', 'LOT 4471')): write(20 + k * 760, y + 40, l, small, 7.)
 for k, l in enumerate(('We remember it for you', 'To the highest bidder')): write(20 + k * 760, y + 100, l, face(SANS, 32), .4)

@@ -23,3 +23,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Which of the two maps should the game begin on?** Default: the rooftop and the plaza, as before. The crossing is one click away under Place
 - **Should it rain?** Default: no, only wet ground, steam and smog
 - **Does the night city run smoothly on the Mac?** Default: everything stays on. The first thing to turn down would be the mirrored street
+- **Does the gun stay?** Default: it's on until Alex has played with it. Claude would keep the borrowed aim and the fear, and could do without the rest
+- **Should the gun be something you find, not something you have?** Default: you have it from the start, so that it's quick to try

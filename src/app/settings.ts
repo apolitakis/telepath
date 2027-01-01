@@ -31,6 +31,7 @@ export const SETTINGS = {
   fps: { label: 'Frame rate', levels: ['Hidden', 'Small', 'Everything'], start: 1, tip: 'Pictures a second, top right.' },
   things: { label: 'Small things', levels: ['Near', 'Normal', 'Far'], start: 1, tip: 'How far off you still see bottles, pipes and cables.' },
   towers: { label: 'Towers', levels: ['Plain', 'Detailed', 'Every bolt'], start: 1, tip: 'How far off balconies, frames and pipes are real.' },
+  guns: { label: 'Guns', levels: ['Off', 'On'], start: 1, tip: 'An experiment. A small gun, and a hand that never learned it.' },
   detail: { label: 'Sharpness', levels: ['Fast', 'Sharp', 'Finest'], start: 1, tip: 'Lower it if the picture stutters.' },
 } as const satisfies Record<string, Setting>;
 

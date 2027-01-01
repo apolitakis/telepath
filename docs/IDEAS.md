@@ -230,3 +230,17 @@ What the script found: the guard in the Mirage lesson stood so close to the edge
 | **One crossing on four levels** | Station, street, skywalk and roofs, and each joins all four corners | Built. Wherever somebody stands in your way, there's a way above or below them |
 | A row of towers along one street | Five lobbies side by side | Dropped on paper. Connected like beads, so there is one way through |
 | A tower that lies on its side (the strange one) | It fell years ago, and people live in its corridors | Dropped for now. It would be a place nobody forgets, and it isn't what Alex asked for |
+
+## Round 15: what is a gun worth to a telepath?
+
+**Question:** Alex wants to try gunplay, and doubts that it will stay. Guns are weak: guards wear strong armor, and you were never trained. Can a weak gun be interesting next to these powers?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **Plates** | Armor sits in four places and breaks in each by itself. What is under it is soft | Built. The base of everything else |
+| **Somebody else's training** (the strange one) | You can't hold a gun still. Listen to a mind that was trained, and for as long as you hear it, your hand knows how. The bang throws you out again | Built. Your best teacher is the one you're shooting at |
+| **A gun is a loud feeling** | Each shot fills heads with fear, and a guard who loses plates gets scared | Built. Fear is what Borrow carries around, so a shot in the air is ammunition |
+| Bullets that carry what you carry | Hold grief, and the bullet brings it | Dropped on paper. It's Throw with a longer arm, and it makes the gun the better power |
+| A gun that only knows its owner | You have to hold his self to fire it | Dropped on paper. A lock in front of the thing we want to feel |
+
+**Verdict:** the borrowed hand is the part that belongs in this game. It makes you do what a telepath does before you do what a shooter does, and the bang takes it away again each time. Fear as a by-product of every shot works with Borrow, and was nearly free. Plates are good to look at and teach where to aim, but they belong to any shooter. Whether any of it is fun is for Alex to say: bots and pictures can't.

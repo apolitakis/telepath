@@ -1,3 +1,4 @@
+import { GUNS } from './guns.ts';
 import { voice, type Mixer, type PlayOptions } from './mixer.ts';
 import { chain, distort, filter, gain, hertz, noise, osc, percussive, plucked, sustained, sweep, vary, VOWELS, type Vowel } from './synth.ts';
 
@@ -13,13 +14,13 @@ export interface SoundOptions extends PlayOptions {
 export type Sound = (m: Mixer, t: number, options: SoundOptions) => void;
 
 /** One gliding note with a quick start and a dying end. */
-function tone(m: Mixer, out: AudioNode, type: OscillatorType, t: number, from: number, to: number, seconds: number, peak: number, attack = 0.003): void {
+export function tone(m: Mixer, out: AudioNode, type: OscillatorType, t: number, from: number, to: number, seconds: number, peak: number, attack = 0.003): void {
   const o = osc(m.ctx, type, from, t, seconds * 1.15);
   sweep(o.frequency, t, from, to, seconds);
   chain(o, percussive(m.ctx, t, peak, attack, seconds * 1.15), out);
 }
 
-function hiss(m: Mixer, out: AudioNode, t: number, type: BiquadFilterType, from: number, to: number, q: number, seconds: number, peak: number, attack = 0.002): void {
+export function hiss(m: Mixer, out: AudioNode, t: number, type: BiquadFilterType, from: number, to: number, q: number, seconds: number, peak: number, attack = 0.002): void {
   const f = filter(m.ctx, type, from, q);
   sweep(f.frequency, t, from, to, seconds);
   chain(noise(m.ctx, t, seconds), f, percussive(m.ctx, t, peak, attack, seconds), out);
@@ -761,5 +762,6 @@ export const SOUNDS = {
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win,
   forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft),
   whom: mixed(0.8, tie), wish: mixed(0.8, lie), wont: refuse, wonder: mixed(0.6, doubt), dream: draft, send: mixed(1.1, fling), shatter: mixed(1.2, doubt), unmade: mixed(0.7, faded), join: mixed(0.7, cover), unjoin: mixed(0.8, cut), order: mixed(0.6, tie), breath, shout, keys: mixed(0.7, helmet),
+  ...GUNS,
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;

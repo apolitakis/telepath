@@ -6,6 +6,7 @@ import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
+import { armed, newArm, stepGuns, type Arm } from './guns.ts';
 import { Rng } from './rng.ts';
 import { Space, type Door } from './solid.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
@@ -32,7 +33,11 @@ export interface Happening {
     // Mirage: one is set down, sent off, touched, or wears out.
     | 'dream' | 'send' | 'shatter' | 'unmade'
     // Choir: somebody joins or leaves, all of them get an order, draw breath, and shout.
-    | 'join' | 'unjoin' | 'order' | 'breath' | 'shout';
+    | 'join' | 'unjoin' | 'order' | 'breath' | 'shout'
+    // The player's gun, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.
+    | 'draw' | 'stow' | 'fire' | 'dry' | 'load' | 'loaded' | 'rob' | 'toss' | 'clatter'
+    // Where the bullet ends: in a wall, on armor, in a plate that breaks, in somebody.
+    | 'hole' | 'ping' | 'plate' | 'flesh';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
@@ -96,6 +101,7 @@ export interface World {
   readonly shots: Shot[];
   readonly spike: Spike;
   readonly powers: Powers;
+  readonly arm: Arm;
   /** A wound is on its way through the wires, and doesn't go around twice. */
   sharing: boolean;
   /** Where the prize is, and who carries it, or -1. */
@@ -125,7 +131,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   // People who start together know each other.
   for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
   const w: World = {
-    place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), sharing: false,
+    place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? new Paths(space, ...place.reach, 0.02) : new Paths(space, -30, -30, 30, 23),
@@ -217,7 +223,8 @@ export function step(w: World, input: InputFrame): void {
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
     });
     if (!pick(w, input)) stepPowers(w, input);
-    if (idle(w)) stepSpike(w, input);
+    stepGuns(w, input);
+    if (idle(w) && !armed(w)) stepSpike(w, input);
     if (!w.keys && !w.powers.ride) {
       const fallen = w.people.find((o) => o.down && o.kind.gun && length(o.x - p.x, o.z - p.z) < 1.3 && Math.abs(o.y - p.y) < 1);
       if (fallen) {

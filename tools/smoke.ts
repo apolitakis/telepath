@@ -12,6 +12,8 @@ const MAX_TRIANGLES = 9_000_000;
 const viewport = { width: 320, height: 200 };
 /** As strict as the private page, whose browser blocks anything that isn't a file of its own. */
 const policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:";
+/** Without a graphics card the first picture of the city takes up to a minute, and each one after it two seconds. */
+const PATIENCE = 150_000;
 const server = await preview({ preview: { port: 0, open: false, headers: { 'Content-Security-Policy': policy } }, logLevel: 'error' });
 const url = server.resolvedUrls!.local[0];
 const browser = await launch();
@@ -19,12 +21,11 @@ const problems: string[] = [];
 
 async function withKeys(): Promise<void> {
   const page = await browser.newPage({ viewport });
-  // Without a graphics card and with other work going on, a click can take a while.
-  page.setDefaultTimeout(75_000);
+  page.setDefaultTimeout(PATIENCE);
   // This one plays in the city. The controller plays as somebody new, who starts on the roof.
   const seen = watchForProblems(page);
   const until = (what: string, done: () => unknown): Promise<void> =>
-    page.waitForFunction(done, null, { timeout: 30_000 }).then(() => {}, () => void problems.push(what));
+    page.waitForFunction(done, null, { timeout: PATIENCE }).then(() => {}, () => void problems.push(what));
   await page.goto(`${url}?set=detail:0,towers:0&lesson=none`);
   await until('the title does not show', () => document.querySelector('.title') !== null);
   await page.click('.main');
@@ -56,7 +57,7 @@ async function withAController(): Promise<void> {
   const page = await browser.newPage({ viewport });
   const seen = watchForProblems(page);
   const until = (what: string, done: () => boolean): Promise<void> =>
-    page.waitForFunction(done, null, { timeout: 30_000 }).then(() => {}, () => void problems.push(`controller: ${what}`));
+    page.waitForFunction(done, null, { timeout: PATIENCE }).then(() => {}, () => void problems.push(`controller: ${what}`));
   const tap = (button: number): Promise<void> => page.evaluate((b) => window.pretend!.tap(b), button);
   await pretendPad(page);
   await page.goto(`${url}?set=detail:0,smoke:0`);
@@ -83,7 +84,7 @@ async function onTheOtherMap(): Promise<void> {
   const page = await browser.newPage({ viewport });
   const seen = watchForProblems(page);
   await page.goto(`${url}?map=crossing&set=detail:0,smoke:0&lesson=none&manual`);
-  await page.waitForFunction(() => window.telepath !== undefined, null, { timeout: 75_000 }).catch(() => void problems.push('the crossing does not open'));
+  await page.waitForFunction(() => window.telepath !== undefined, null, { timeout: PATIENCE }).catch(() => void problems.push('the crossing does not open'));
   await page.evaluate(() => {
     window.telepath!.step(4);
     window.telepath!.draw();

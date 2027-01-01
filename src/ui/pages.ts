@@ -4,7 +4,7 @@ import { ACTIONS, prompt, type Action, type Device } from './prompts.ts';
 
 const CONTROLS: [Action, string][] = [
   ['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left hand'], ['right', 'Right hand'], ['next', 'Choose'], ['system', 'Next power'], ['jump', 'Jump, climb'], ['dash', 'Dash'],
-  ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['lab', 'Powers and tools'], ['teach', 'Teach me this'], ['clip', 'Clip the last 5 seconds'], ['skip', 'Next song'], ['note', 'Leave a note'], ['reset', 'Start over'],
+  ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['gun', 'Gun'], ['load', 'Reload'], ['lab', 'Powers and tools'], ['teach', 'Teach me this'], ['clip', 'Clip the last 5 seconds'], ['skip', 'Next song'], ['note', 'Leave a note'], ['reset', 'Start over'],
 ];
 
 /** What the lines in the world mean. */

@@ -1,3 +1,4 @@
+import { watch } from './release.ts';
 import { chain, filter, gain, type Ctx } from './synth.ts';
 import { panner, type Spot } from './space.ts';
 
@@ -28,6 +29,7 @@ const MUSIC = 0.4;
 const SURROUND = { open: [20_000, 1], listening: [750, 0.55], inside: [2400, 0.9] } as const;
 
 export function createMixer(ctx: Ctx): Mixer {
+  watch(ctx);
   const master = gain(ctx, 0.9);
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -14;

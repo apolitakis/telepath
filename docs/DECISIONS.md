@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Every sound is taken apart when it ends,** 2027-01-01. Alex's sound broke up after a minute or two, because finished notes kept the audio thread busy. Frame rate on Everything now shows whether the sound keeps up. Undo `note` in `src/audio/release.ts`
 - **Lift carries you almost 300 meters up in one go,** 2027-01-01. It was 220, and the bigger city gets towers of 350, which now take one rest on a lower roof. Hanging still lasts 33 seconds. Undo `HANG` and `CLIMB` in `src/sim/flight.ts`
 - **Five powers at the start: Leap, Fly, Bullet Time, Stop Bullets, Strike,** 2027-01-01. Alex called flying a keeper and asked for far fewer powers, closer to The Matrix, with the rest behind a setting. The setting Powers goes from Basic to All, which brings back lifting, pushing, the slam, wall runs, taking guns, Spike, mind reading, the stands and the other five systems. Undo: `start: 1` at `powers` in `src/app/settings.ts`
 - **Strike is the main button with the basic powers,** 2027-01-01. Spike reads as mind magic, and without it the button did nothing. You lunge up to nine meters at whoever you look at, from the ground, the air or out of flight, and a fist sends them flying. It costs focus, but works without any, so nobody is ever helpless. Undo `strike` in `src/sim/lucid.ts`

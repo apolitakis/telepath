@@ -7,6 +7,8 @@ import * as instruments from '../src/audio/instruments.ts';
 import { carries, Minds, type Mind } from '../src/audio/minds.ts';
 import type { Mixer } from '../src/audio/mixer.ts';
 import { Player } from '../src/audio/player.ts';
+import { nodesAlive, note, watch } from '../src/audio/release.ts';
+import { SOUNDS, type SoundName } from '../src/audio/sfx.ts';
 import { barsOf, compose, loudAlone, notesOf, readBass, type Instrument, type Layer, type Track } from '../src/audio/song.ts';
 import { SONGS } from '../src/audio/songs/index.ts';
 import { onSphere, seenFrom } from '../src/audio/space.ts';
@@ -101,6 +103,49 @@ describe('the pitch that comes out', () => {
   it('ends the lead on its note, with an octave below', () => {
     expect(pitches('solo', 69).map((tone) => Math.round(tone.at(-1)!))).toEqual([440, 440, 220]);
   });
+});
+
+/** A context that remembers its nodes, which ones were taken apart, and when each source ends. */
+function counting() {
+  const nodes: { kind: string; gone: boolean; ends: number; over(): void }[] = [];
+  const param = (): unknown => new Proxy({ value: 1 }, { get: (at, key) => (key === 'value' ? at.value : () => {}), set: () => true });
+  const made: Record<string, unknown> = { currentTime: 0, sampleRate: 800, destination: {}, state: 'running' };
+  made.createBuffer = (_: number, length: number, rate: number) => ({ duration: length / rate, length, numberOfChannels: 1, sampleRate: rate, getChannelData: () => new Float32Array(length), copyToChannel: () => {} });
+  for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'BufferSource', 'ConstantSource', 'StereoPanner', 'Panner', 'WaveShaper', 'Delay', 'Convolver', 'DynamicsCompressor']) {
+    made[`create${kind}`] = () => {
+      const heard: (() => void)[] = [];
+      const entry = { kind, gone: false, ends: Infinity, over: () => heard.forEach((f) => f()) };
+      nodes.push(entry);
+      const params = new Map<unknown, unknown>();
+      const own: Record<string, unknown> = {
+        connect: () => {}, disconnect: () => (entry.gone = true), addEventListener: (_: string, f: () => void) => heard.push(f),
+        ...(/Oscillator|Source/.test(kind) && { start: (t = 0, from = 0, long = Infinity) => (entry.ends = Math.min(entry.ends, own.loop ? Infinity : own.buffer ? t + Math.min(long, (own.buffer as AudioBuffer).duration - from) : Infinity)), stop: (t = 0) => (entry.ends = t) }),
+      };
+      return new Proxy(own, { get: (at, key) => (key in at ? at[key as string] : (params.has(key) || params.set(key, param()), params.get(key))), set: (at, key, value) => ((at[key as string] = value), true) });
+    };
+  }
+  return { ctx: made as unknown as BaseAudioContext, nodes };
+}
+
+describe('what is over is let go', () => {
+  const plays = (run: (ctx: BaseAudioContext) => void): void => {
+    const { ctx, nodes } = counting();
+    watch(ctx);
+    const before = nodesAlive();
+    note(() => run(ctx));
+    expect(nodes.length).toBeGreaterThan(0);
+    const sources = nodes.filter((n) => /Oscillator|Source/.test(n.kind));
+    for (const s of sources) expect(s.ends, `a ${s.kind} without an end`).toBeLessThan(60);
+    for (const s of sources) s.over();
+    expect(nodes.filter((n) => !n.gone).map((n) => n.kind)).toEqual([]);
+    expect(nodesAlive()).toBe(before);
+  };
+  const aside = { connect: () => {}, gain: { setValueAtTime: () => {}, linearRampToValueAtTime: () => {} } };
+  const tones = Object.entries(instruments).filter(([name]) => !['createStems', 'ownStems', 'riser', 'impact'].includes(name)) as [string, Instrument][];
+  it.each(tones)('%s', (_, play) => plays((ctx) => play({ ctx, dry: aside, pumped: aside, duck: aside, reverb: aside, echo: aside, end: () => {} } as unknown as instruments.Stems, 1, { midi: [45], seconds: 0.5, v: 1, open: 0.5 })));
+  it.each(Object.keys(SOUNDS) as SoundName[])('the sound %s', (name) => plays((ctx) => {
+    SOUNDS[name]({ ctx, sfx: aside, music: aside, reverb: aside, hall: aside, minds: aside, master: aside, dip: () => {}, smother: () => {}, surround: () => {} } as unknown as Mixer, 1, { how: 1, who: 1, feeling: 'fear', from: { x: 1, y: 0, z: -3 } });
+  }));
 });
 
 describe('an instrument alone', () => {

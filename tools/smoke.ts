@@ -18,7 +18,13 @@ const PATIENCE = 150_000;
 const server = await preview({ preview: { port: 0, open: false, headers: { 'Content-Security-Policy': policy } }, logLevel: 'error' });
 const url = server.resolvedUrls!.local[0];
 const browser = await launch();
-const problems: string[] = [];
+/** Said at once too, since each failed wait takes minutes and a run that is stopped early would say nothing. */
+const problems: string[] = new Proxy([] as string[], {
+  set(list, key, value) {
+    if (key !== 'length') console.error(`Smoke, so far: ${String(value)}`);
+    return Reflect.set(list, key, value);
+  },
+});
 
 async function withKeys(): Promise<void> {
   const page = await browser.newPage({ viewport });
@@ -107,6 +113,11 @@ async function withAController(): Promise<void> {
   await until('the left stick does not walk', () => window.telepath!.world.player.strode > 2);
   await page.evaluate(() => window.pretend!.aim(1, 0));
   await until('the right stick does not look', () => window.telepath!.controls.yaw < -0.5);
+  // Thumbs off the sticks: a held one would go on stepping through the menu.
+  await page.evaluate(() => {
+    window.pretend!.move(0, 0);
+    window.pretend!.aim(0, 0);
+  });
   await tap(9);
   await until('the menu button does not pause', () => document.querySelector('.rows') !== null);
   await tap(13);

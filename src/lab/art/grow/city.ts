@@ -1,3 +1,4 @@
+import { mileUniforms } from '../../../render/mile-light.ts';
 import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { cloudedSky } from './air.ts';
 import { Cells, Copies, MOST_GLOWS, type CellSet, type Glow, type Wall } from './cells.ts';
@@ -472,7 +473,7 @@ const REACH: readonly [near: number, mid: number][] = [[16, 60], [40, 180], [90,
 export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {
   const rain = growRain(renderer);
   const glows = (more.glows ?? []).slice(0, MOST_GLOWS);
-  const uniforms: Record<string, IUniform> = { rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
+  const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
   const b = new Builder(new Cells(glows));
   const copies = new Copies(PARTS, fabric(uniforms, true, more.photos));
   const plots: Plot[] = [];

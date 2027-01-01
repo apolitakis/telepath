@@ -56,3 +56,8 @@ export interface Area {
   mile?: boolean;
   canal?: { y: number; z0: number; z1: number; wide: number };
 }
+
+/** A room nobody is ever in, for shaders that ask about rooms on ground that has none. */
+export const NOWHERE: AreaRoom = {
+  id: 'nowhere', lo: [1e6, 1e6, 1e6], hi: [1e6, 1e6, 1e6], wall: { of: 'dirty_concrete', bright: 1 }, floor: { of: 'dirty_concrete', bright: 1 }, ceiling: { of: 'dirty_concrete', bright: 1 }, lamp: 0xffffff, power: 0,
+};

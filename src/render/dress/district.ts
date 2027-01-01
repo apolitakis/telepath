@@ -6,7 +6,7 @@ import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
-import { each, onFront, type Front } from './common.ts';
+import { onFront, type Front } from './common.ts';
 import { bed } from './green.ts';
 import { column, cooler, doorCloth, front, little, market, posters, shine, shop, side } from './night.ts';
 import { cells, desk, monitor, plinth, rack, table } from './night-rooms.ts';
@@ -120,7 +120,7 @@ function entry(s: Shape, k: number): void {
 }
 
 /** The ground floor of a house: shops that are open, shops that aren't, doors and bills. `open` is how many of ten are. */
-function ground(s: Shape, f: Front, seed: number, open = 4): void {
+export function ground(s: Shape, f: Front, seed: number, open = 4): void {
   const r = s.rng;
   onFront(s, f, () => {
     const n = Math.max(1, Math.floor(f.long / 3.5));
@@ -145,40 +145,20 @@ function ground(s: Shape, f: Front, seed: number, open = 4): void {
   });
 }
 
-/** Windows seen only from far down the street: panes, sills, and a cooler here and there. */
-function plain(s: Shape, f: Front): void {
-  const r = s.rng;
-  each(s, f, 3.3, 3, (i, j) => {
-    const color = r.next() < 0.4 ? [0xffb877, 0xffd9a8, 0xcfe6ff, 0xffa35e][r.int(4)] : 0x020203;
-    s.grid(1, 1, (u, v) => [lerp(-0.7, 0.7, u), lerp(-0.72, 0.72, v), 0.03], { mat: 'pane', color, uv: (u, v) => [(u - 0.5) * 1.4 + 16 * ((i * 5 + j * 3) % 50), (v - 0.5) * 1.45] }, () => [0, 0, -9]);
-    s.box(-0.82, -0.84, 0, 0.82, -0.72, 0.16, CONCRETE, 0.015);
-    if (r.next() < 0.3) s.put([1.3, -0.3, 0], SAME, 1, () => cooler(s, r.next()));
-  });
-}
-
 function houses(s: Shape): void {
   const [EX, EZ] = EDGE;
   const clip = (v: number, far: number): number => Math.max(-far, Math.min(far, v));
   AROUND.forEach(([x0, z0, x1, z1, top], i) => {
-    const near = Math.max(Math.abs(x0), Math.abs(x1)) <= EX + 6 && Math.max(Math.abs(z0), Math.abs(z1)) <= EZ + 6;
     const list: Front[] = [];
     const face = (turn: number, at: V3, long: number): void => void (long > 2 && list.push({ name: `house${'-'.repeat(i % 5)}`, at, turn, long, foot: 3.6, top }));
-    if (near) {
-      if (z1 === -EZ) face(0, [clip(x0, EX), 0, z1], clip(x1, EX) - clip(x0, EX));
-      else if (z0 === EZ) face(180, [clip(x1, EX), 0, z0], clip(x1, EX) - clip(x0, EX));
-      else if (x1 === -EX) face(90, [x1, 0, clip(z1, EZ)], clip(z1, EZ) - clip(z0, EZ));
-      else if (x0 === EX) face(-90, [x0, 0, clip(z0, EZ)], clip(z1, EZ) - clip(z0, EZ));
-      for (const f of list) {
-        front(s, f);
-        ground(s, f, i);
-      }
-      return;
+    if (z1 === -EZ) face(0, [clip(x0, EX), 0, z1], clip(x1, EX) - clip(x0, EX));
+    else if (z0 === EZ) face(180, [clip(x1, EX), 0, z0], clip(x1, EX) - clip(x0, EX));
+    else if (x1 === -EX) face(90, [x1, 0, clip(z1, EZ)], clip(z1, EZ) - clip(z0, EZ));
+    else if (x0 === EX) face(-90, [x0, 0, clip(z0, EZ)], clip(z1, EZ) - clip(z0, EZ));
+    for (const f of list) {
+      front(s, f);
+      ground(s, f, i);
     }
-    if (x1 === -AW) face(90, [x1, 0, z1], z1 - z0);
-    else if (x0 === AW) face(-90, [x0, 0, z0], z1 - z0);
-    else if (z1 === -CW) face(0, [x0, 0, z1], x1 - x0);
-    else if (z0 === CW) face(180, [x1, 0, z0], x1 - x0);
-    for (const f of list) plain(s, f);
   });
   // The houses of the block itself. Towers stand on two of them.
   const own: [Front, number, number][] = [

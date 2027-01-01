@@ -1,7 +1,8 @@
 import { TOWERS } from '../district-city.ts';
+import type { Lane } from '../area.ts';
 import type { Tower } from '../night.ts';
 import type { Box } from '../shape.ts';
-import { builtOf, HALF, mile } from './plan.ts';
+import { builtOf, HALF, mile, type Mile } from './plan.ts';
 import { dice, towerBoxes } from './tower.ts';
 
 export { builtOf, HALF, INNER, mile, type House, type Lamp, type Mile, type Open, type Quarter, type Side, type Street } from './plan.ts';
@@ -33,3 +34,13 @@ export const BEYOND: readonly Tower[] = ((): Tower[] => {
   }
   return out;
 })();
+export { frontsOf, mileSigns, NEON, onSide, type MileSign } from './signs.ts';
+
+/** Cars in the air go along the wide streets, one way on each side, in two storeys. The crossing's own streets have theirs. */
+export const mileLanes = (): Lane[] => [['ns', mile().ns], ['ew', mile().ew]].flatMap(([way, list]) => (list as Mile['ns']).filter((s) => s.road > 4 && s.at !== 0).flatMap((s, i): Lane[] => [-1, 1].map((side): Lane => {
+  const y = (way === 'ns' ? 27 : 36) + (i % 3) * 5 + (side < 0 ? 0 : 3.5), off = s.at + side * 3.8;
+  const long = HALF * 2 + 300;
+  return way === 'ns'
+    ? { at: [off, y, 0], way: side < 0 ? 180 : 0, long, speed: 18 + (i % 4) * 2, cars: s.road > 6 ? 26 : 13 }
+    : { at: [0, y, off], way: side < 0 ? 90 : -90, long, speed: 19 + (i % 3) * 2, cars: s.road > 6 ? 26 : 13 };
+})));

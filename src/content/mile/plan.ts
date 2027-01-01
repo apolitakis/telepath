@@ -1,4 +1,4 @@
-import { AW, CW, placed, ROAD } from '../district.ts';
+import { ALONG, AW, CW, placed, ROAD } from '../district.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { built, dice, furnish, thingBoxes, towerBoxes, type Built, type Thing } from './tower.ts';
@@ -246,6 +246,14 @@ function lay(): Mile {
     build(corner(78, 32, INNER, 62), sides(true, false));
     ground.push(box(...flat(corner(AW, 62, INNER, INNER)), 'paving'), box(...flat(corner(74, CW, INNER, 62)), 'paving'));
   }
+  // Along the crossing's own streets, up to the ones around it. Some carry a tower, so their roofs are where they always were.
+  const { x0: ax, z0: az, far } = ALONG;
+  for (const [x0, z0, x1, z1, top, sides] of [
+    [-30, -far, -AW, -az, 17, ['street', 'street', 'joined', 'alley']], [AW, -far, 30, -az, 20, ['street', 'alley', 'joined', 'street']],
+    [-30, az, -AW, far, 20, ['joined', 'street', 'street', 'alley']], [AW, az, 30, far, 17, ['joined', 'alley', 'street', 'street']],
+    [-far, -28, -ax, -CW, 20, ['alley', 'joined', 'street', 'street']], [-far, CW, -ax, 28, 17, ['street', 'joined', 'alley', 'street']],
+    [ax, -28, far, -CW, 17, ['alley', 'street', 'street', 'joined']], [ax, CW, far, 28, 20, ['street', 'street', 'alley', 'joined']],
+  ] as const) houses.push({ x0, z0, x1, z1, top, seed: seed++, quarter: 'old', sides, tower: null, things: [] });
   // The road is one sheet with a hole in the middle, the blocks lie on it a curb higher.
   const out = HALF + 30;
   for (const [x0, z0, x1, z1] of [[-out, -out, out, -INNER], [-out, INNER, out, out], [-out, -INNER, -INNER, INNER], [INNER, -INNER, out, INNER]] as Rect[]) ground.push(box(x0, -0.5, z0, x1, ROAD, z1, 'road'));
@@ -312,6 +320,13 @@ function lay(): Mile {
     const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
     const white = 0xdbe8ff;
     for (const [lx, lz, turn] of [[x0 + 3, cz + 2.6, 180], [x1 - 3, cz - 2.6, 0], [cx - 2.6, z0 + 3, 90], [cx + 2.6, z1 - 3, -90]] as const) furniture.lamps.push({ x: lx, z: lz, turn, color: white });
+  }
+  // What lies on them: asphalt for cars, lawns between the ways of a park.
+  for (const { at: [x0, z0, x1, z1], kind } of open) {
+    if (kind === 'parking') ground.push(box(x0 + 0.3, 0, z0 + 0.3, x1 - 0.3, 0.02, z1 - 0.3, 'road'));
+    if (kind !== 'park') continue;
+    const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+    for (const [a, c] of [[x0 + 1.5, cx - 2.6], [cx + 2.6, x1 - 1.5]]) for (const [b, d] of [[z0 + 1.5, cz - 2.6], [cz + 2.6, z1 - 1.5]]) ground.push(box(a, 0, b, c, 0.1, d, 'leaf'));
   }
   const props: Prop[] = [...furniture.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
   const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...rimOf(h), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);

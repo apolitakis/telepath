@@ -1,11 +1,13 @@
 import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
-import { BEYOND, HALF, mile } from '../content/mile/index.ts';
-import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
+import { BEYOND, HALF, mile, mileLanes, mileSigns } from '../content/mile/index.ts';
+import { growMany, growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import { GRAIN } from './grain.ts';
+import { mileGround } from './block.ts';
 import { LIGHT_PARS, shared } from './light.ts';
+import { shineMile } from './mile-light.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
 import { RIPPLES, rings } from './ripples.ts';
 import { StreetLife } from './street-life.ts';
@@ -44,11 +46,17 @@ export class NightCity {
       return growScreen(renderer, [h.at[0] + Math.sin(a) * 0.06, h.at[1], h.at[2] + Math.cos(a) * 0.06], h.size[0], h.size[1], h.way === 'down' ? 0 : h.way, [FACE, EYE, SEA][i % 3]);
     });
     for (const m of [...signs.object.children, ...screens.map((s) => s.object)]) m.frustumCulled = false;
-    const life = new StreetLife(area);
+    const many = around ? growMany(renderer, mileSigns()) : null;
+    if (around && many) {
+      this.group.add(mileGround(around.ground, area), many.object);
+      shineMile(renderer, area, many.lamps, 4096);
+    }
+    const life = new StreetLife(around ? { ...area, lanes: [...area.lanes, ...mileLanes()] } : area);
     this.step = (seconds) => {
       life.update(seconds);
       city.update(seconds);
       signs.update(seconds);
+      many?.update(seconds);
       for (const s of screens) s.update(seconds);
     };
     this.group.add(city.object, signs.object, ...screens.map((s) => s.object), life.group);

@@ -99,10 +99,9 @@ export const AROUND: readonly (readonly [number, number, number, number, number,
   [AW, EZ, 30, EZ + 6, 23, 'plaster'], [30, EZ, 52, EZ + 6, 14, 'plaster3'], [52, EZ, EX, EZ + 6, 20, 'plaster2'],
   [-EX - 6, -EZ - 6, -EX, -34, 17, 'plaster2'], [-EX - 6, -34, -EX, -CW, 23, 'plaster3'], [-EX - 6, CW, -EX, 32, 20, 'plaster'], [-EX - 6, 32, -EX, EZ + 6, 14, 'plaster2'],
   [EX, -EZ - 6, EX + 6, -30, 23, 'plaster'], [EX, -30, EX + 6, -CW, 14, 'plaster2'], [EX, CW, EX + 6, 30, 17, 'plaster3'], [EX, 30, EX + 6, EZ + 6, 26, 'plaster'],
-  // Along the streets that go on.
-  [-30, -FAR, -AW, -EZ - 6, 17, 'plaster'], [AW, -FAR, 30, -EZ - 6, 20, 'plaster2'], [-30, EZ + 6, -AW, FAR, 20, 'plaster3'], [AW, EZ + 6, 30, FAR, 17, 'plaster'],
-  [-FAR, -28, -EX - 6, -CW, 20, 'plaster'], [-FAR, CW, -EX - 6, 28, 17, 'plaster2'], [EX + 6, -28, FAR, -CW, 17, 'plaster3'], [EX + 6, CW, FAR, 28, 20, 'plaster'],
 ];
+/** Where the houses along the streets go on, out of the crossing. The mile in src/content/mile draws those. */
+export const ALONG = { x0: EX + 6, z0: EZ + 6, far: FAR } as const;
 const around: Box[] = [...AROUND.map(([x0, z0, x1, z1, h, skin]) => box(x0, -0.5, z0, x1, h, z1, skin))];
 
 // --- North-west: the Registry, which keeps what people remember ---

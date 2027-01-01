@@ -4,6 +4,7 @@ import { linear } from '../content/looks.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, STANDING } from './light.ts';
 import { groundOf } from './markings.ts';
+import { MILE_SIDE } from './mile-light.ts';
 import { RIPPLES, rings } from './ripples.ts';
 import { SHAPED } from './shaped.ts';
 import { surfaceParts, surfaces } from './night-surfaces.ts';
@@ -129,9 +130,9 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
 const uniforms = { ...shared, ...surfaces, ...wet, ...rings };
 
 /** The block at night. Its corners come from render/block.ts, its surfaces from photographs. */
-export function nightBlock(vertexShader: string, lamps: { value: number }, area: Area): ShaderMaterial {
+export function nightBlock(vertexShader: string, lamps: { value: number }, area: Area, mile = false): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...uniforms, lamps }, defines: { OWN: 1 }, vertexShader,
+    uniforms: { ...uniforms, lamps }, defines: mile ? { OWN: 1, MILE: 1 } : { OWN: 1 }, vertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D lightMap;
       uniform float lamps;
@@ -210,7 +211,12 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
         color = mix(color, color * 1.7 + 0.01, worn * (0.25 + 0.6 * fine));
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);
 
-        vec3 bounced = texture2D(lightMap, vSheet).rgb;
+        #ifdef MILE
+          // The picture from above has the lamps themselves. What the houses send back comes on top, and less of it close to their walls.
+          vec3 bounced = n0.y > 0.5 ? texture2D(mileLight, vPlace.xz / ${MILE_SIDE} + 0.5).rgb + mileAt(vPlace.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0) : air(vPlace + n0 * 0.1, n0);
+        #else
+          vec3 bounced = texture2D(lightMap, vSheet).rgb;
+        #endif
         // Bumps in light that comes from one side. The probes know which.
         vec3 flat_ = air(vPlace + n0 * 0.45, n0), bent = air(vPlace + n0 * 0.45, n);
         bounced *= clamp((bent + 0.004) / (flat_ + 0.004), 0.3, 2.2);

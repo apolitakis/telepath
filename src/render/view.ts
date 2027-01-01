@@ -22,6 +22,8 @@ import { Hands, tempo } from './hands.ts';
 import { lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { NightCity } from './night-city.ts';
+import { mile } from '../content/mile/index.ts';
+import { MileStreets } from './mile-streets.ts';
 import { loadThings, Props, thing } from './things.ts';
 import { Mirror } from './mirror.ts';
 import { rings, tread } from './ripples.ts';
@@ -56,6 +58,8 @@ class Stage {
   readonly dressing = new Dressing();
   readonly doors: Doors;
   readonly props = new Props();
+  /** What stands in the streets around it, if there are any. */
+  streets: MileStreets | null = null;
   readonly shade = new Group();
   /** What never moves, and so shows in mirrors. */
   readonly standing: Object3D[];
@@ -184,7 +188,7 @@ export class View {
     const look = lookOf(id);
     const night = look.style === 4;
     const next = this.stageOf(area);
-    const [light, dress] = await Promise.all([this.sun.load(look, area, next.block.userData.rows as number), next.dressing.load(look, area), night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), night ? loadPeople() : null, night ? loadThings(area.props) : null]);
+    const [light, dress] = await Promise.all([this.sun.load(look, area, next.block.userData.rows as number), next.dressing.load(look, area), night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), night ? loadPeople() : null, night ? loadThings(area.mile ? [...area.props, ...mile().props] : area.props) : null]);
     light();
     dress();
     if (next !== this.stage) this.change(next);
@@ -212,6 +216,7 @@ export class View {
     if (!stage.city) {
       stage.city = new NightCity(this.renderer, stage.area);
       stage.city.group.add(stage.props.group);
+      if (stage.area.mile) stage.city.group.add((stage.streets = new MileStreets(stage.area)).group);
       stage.standing.push(stage.city.group);
       this.scene.add(stage.city.group);
     }
@@ -392,6 +397,7 @@ export class View {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
       stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
       stage.city!.look(this.camera.position, this.seen, this.wet.y);
+      stage.streets?.update(this.camera.position, this.seen, this.wet.y, this.settings.things);
       this.soak();
     }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);

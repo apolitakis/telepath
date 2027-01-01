@@ -61,7 +61,7 @@ function shinesAround(): Shine[] {
       out.push({ at: [x, 1.5, z], size: [(front[3] / n) * 0.9, 2.3], way: front[2], color: k % 2 ? 0xffd9a0 : 0xfff0d8, power: 0.35 + 0.5 * (Math.sin(h.seed * 12.9 + i * 78.2 + k * 37.7) * 0.5 + 0.5), kind: 'box' });
     }
   });
-  for (const { at, wide, high, yaw, kind, color, both } of mileSigns()) if (near(at[0], at[2]) && at[1] < 24) out.push({ at, size: [wide, high], way: yaw, color, power: kind === 'box' ? 2.4 : 1.8, both, kind: 'box' });
+  for (const { at, wide, high, yaw, kind, back, ink, both, power } of mileSigns()) if (near(at[0], at[2]) && at[1] < 24) out.push({ at, size: [wide, high], way: yaw, color: kind === 'box' || kind === 'paint' ? back : ink, power: (kind === 'paint' ? 0.4 : kind === 'box' ? 2.4 : 1.8) * power, both, kind: 'box' });
   return out;
 }
 

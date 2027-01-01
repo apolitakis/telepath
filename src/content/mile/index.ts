@@ -41,8 +41,10 @@ export const BEYOND: readonly Tower[] = ((): Tower[] => {
   return out;
 })();
 export { frontsOf, onSide } from './fronts.ts';
-export { mileSigns, NEON, type MileSign } from './signs.ts';
+export { mileSigns, NEON, type Line, type MileSign } from './signs.ts';
 export { address, districtAt, DISTRICTS, LANDMARKS, kanji, openName, streetAt, streetName, towerName, type Name } from './names.ts';
+export { CELL, EM, known, long, PAD, SHEET_HIGH, SHEET_WIDE, spotOf, FACES, type Face } from './letters.ts';
+export { PHRASES, RUNNING } from './phrases.ts';
 export { shopsOf, type Shop } from './shops.ts';
 export { TRADES, type Group, type Trade } from './trades.ts';
 

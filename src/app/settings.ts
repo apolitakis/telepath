@@ -28,6 +28,7 @@ export const SETTINGS = {
   smoke: { label: 'Smoke', levels: ['Flat', 'Thick', 'Finest'], start: 1, tip: 'How finely steam and mist are drawn.' },
   sparks: { label: 'Particles', levels: ['Few', 'Normal', 'A storm'], start: 1, tip: 'How many sparks a power throws.' },
   fps: { label: 'Frame rate', levels: ['Hidden', 'Small', 'Everything'], start: 1, tip: 'Pictures a second, top right.' },
+  things: { label: 'Small things', levels: ['Near', 'Normal', 'Far'], start: 1, tip: 'How far off you still see bottles, pipes and cables.' },
   detail: { label: 'Sharpness', levels: ['Fast', 'Sharp', 'Finest'], start: 1, tip: 'Lower it if the picture stutters.' },
 } as const satisfies Record<string, Setting>;
 

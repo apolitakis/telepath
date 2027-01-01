@@ -1,0 +1,7 @@
+/** What we use of three's copy of meshoptimizer, which comes without types. */
+declare module 'three/addons/libs/meshopt_simplifier.module.js' {
+  export const MeshoptSimplifier: {
+    ready: Promise<void>;
+    simplify(index: Uint32Array, places: Float32Array, stride: number, target: number, off: number): [Uint32Array, number];
+  };
+}

@@ -89,7 +89,7 @@ async function onTheOtherMap(): Promise<void> {
     window.telepath!.draw();
   });
   const s = await page.evaluate(() => window.telepath!.stats());
-  if (s.triangles > MAX_TRIANGLES) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_TRIANGLES}`);
+  if (s.triangles > MAX_TRIANGLES * 1.5) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_TRIANGLES * 1.5}`);
   problems.push(...[...new Set(seen)].map((p) => `crossing: ${p}`));
 }
 

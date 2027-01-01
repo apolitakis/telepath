@@ -196,7 +196,7 @@ export class View {
       stage.standing.push(stage.city.group);
       this.scene.add(stage.city.group);
     }
-    stage.props.fill(stage.area.props, stage.dressing.things);
+    stage.props.fill(stage.area.props, stage.dressing.things, stage.area.sheet.deep);
   }
 
   /** One map goes, another comes. */
@@ -345,7 +345,7 @@ export class View {
     this.stale = false;
     if (this.night) {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
-      stage.props.update(this.camera.position, this.seen);
+      stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
       this.soak();
     }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);

@@ -654,6 +654,12 @@ for (const [name, sounds] of BULLETS) {
   }
   gunRow(name, now);
 }
+/** Bullets that stop an arm's length in front of you. */
+const caught = (how: typeof SOUNDS.stopped, many: number): void => void loadSamples().then(() => {
+  const { ctx, mixer } = wake();
+  for (let k = 0; k < many; k++) note(() => how(mixer, ctx.currentTime + 0.02 + k * 0.13, { from: { x: 0.3 * k - 0.3, y: 0, z: -1.2 } }));
+});
+gunRow('You catch bullets', [['One', () => caught(SOUNDS.stopped, 1)], ['Four in a row', () => caught(SOUNDS.stopped, 4)], ['Before', () => caught(OLD_GUNS.stopped, 4)]]);
 
 let words = '';
 function frame(ms: number): void {

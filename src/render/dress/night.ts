@@ -359,7 +359,7 @@ function goods(s: Shape, i: number, w: number, d: number): void {
 function bar(s: Shape): void {
   s.put([-21.8, 3.2, 0.5], [0, 90, 0], 1, () => {
     s.box(-3.5, -0.42, -0.1, 3.5, 0.42, 0.04, DARK, 0.02);
-    s.grid(1, 1, (u, v) => [lerp(-3.44, 3.44, u), lerp(-0.38, 0.38, v), 0.05], ART.at('board', { mat: 'lightbox', color: 0xfff1d6 }), () => [0, 0, -9]);
+    s.grid(1, 1, (u, v) => [lerp(-3.44, 3.44, u), lerp(-0.38, 0.38, v), 0.05], ART.at('board', { mat: 'lightbox', color: 0xa08c6c }), () => [0, 0, -9]);
   });
   // The hood over the kitchen, and its duct through the roof.
   s.grid(8, 2, (u, v) => {

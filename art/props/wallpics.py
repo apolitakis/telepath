@@ -69,19 +69,11 @@ def printed(kind, W, H):
     q = np.clip(0.10 + 0.86 * q ** 0.82, 0, 1)
     im = Image.fromarray((q * 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
-    if kind == 'crew':
-        # one face has been scratched out
-        cx, cy = W * SCRATCH[0], H * SCRATCH[1]
-        for _ in range(26):
-            a, r = rng.uniform(0, np.pi), W * 0.045
-            o = rng.normal(0, r * 0.35, 2)
-            d.line((cx + o[0] - r * np.cos(a), cy + o[1] - r * np.sin(a), cx + o[0] + r * np.cos(a), cy + o[1] + r * np.sin(a)), (238, 232, 220), 4)
     rim = int(W * 0.03)
     d.rectangle((0, 0, W - 1, H - 1), None, (236, 228, 208), rim)
     return np.asarray(im.convert('RGBA'), np.float32) / 255
 
 
-SCRATCH = (0.5, 0.3)
 PHOTOS = ('shop', 'crew', 'bowl', 'mole', 'race')
 
 

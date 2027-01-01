@@ -181,7 +181,7 @@ export const PROPS: readonly Prop[] = [
   { file: 'larder', at: [-27.7, 0, -0.25], turn: 90 }, { file: 'larder', at: [-27.7, 0, -2.75], turn: 90 }, { file: 'larder', at: [-24.25, 0, 7.02], turn: 0 },
   ...[-1.75, 1.25, 2.75].map((z, i): Prop => ({ file: 'condiments', at: [-21.46, 1.02, z], turn: 88 + i * 3 })),
   // Where people eat. What's on the menu, whose bottle is whose, who has been here, and something to read.
-  { file: 'menutags', at: [-21.935, 1.5, 6.1], turn: 90 }, { file: 'keepshelf', at: [-21.93, 1.3, -4.6], turn: 90 }, { file: 'wallpics', at: [-17.5, 2.02, -7.695], turn: 0 },
+  { file: 'menutags', at: [-21.875, 1.5, 6.1], turn: 90 }, { file: 'keepshelf', at: [-21.877, 1.3, -4.6], turn: 90 }, { file: 'wallpics', at: [-17.5, 2.02, -7.695], turn: 0 },
   { file: 'mealticket', at: [-14.315, 0, -4.9], turn: -90 }, { file: 'beerfridge', at: [-18.35, 0, 9.68], turn: 180 }, { file: 'mangashelf', at: [-17.3, 0, 9.675], turn: 180 }, { file: 'extinguisher', at: [-16.55, 0, 9.69], turn: 180 },
   { file: 'wallfan', at: [-14.3, 2.62, 7.45], turn: -90 }, { file: 'tv', at: [-20.8, 2.55, -7.4], turn: 12 },
   ...DINERS.map(([x, z], i): Prop => ({ file: 'pendant', at: [x, 4.1, z], turn: i * 70 })),

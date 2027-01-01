@@ -71,7 +71,7 @@ function wires(s: Shape): void {
   const box = (x: number, y: number, z: number, w: number, h: number, turn: number, kind: 'joint' | 'switch' | 'socket'): void => s.put([x, y, z], [0, turn, 0], 1, () => {
     s.box(-w / 2, -h / 2, 0, w / 2, h / 2, kind === 'joint' ? 0.04 : 0.014, kind === 'joint' ? PIPE : PALE, 0.005);
     if (kind === 'switch') for (const q of [-0.026, 0, 0.026]) s.box(q - 0.01, -0.02, 0.014, q + 0.01, 0.02, 0.02, PALE, 0.003);
-    if (kind === 'socket') for (const y_ of [-0.024, 0.024]) for (const q of [-0.007, 0.007]) s.box(q - 0.0012, y_ - 0.006, 0.0135, q + 0.0012, y_ + 0.006, 0.0146, CABLE, 0.0004);
+    if (kind === 'socket') for (const v of [-0.024, 0.024]) for (const q of [-0.007, 0.007]) s.box(q - 0.0012, v - 0.006, 0.0135, q + 0.0012, v + 0.006, 0.0146, CABLE, 0.0004);
   });
   // North wall: from the kitchen to the television, and on to the ticket machine.
   pipe([[X0 + 0.02, 3.55, Z0 + 0.014], [X1 - 0.4, 3.55, Z0 + 0.014]], [0, 0, 1]);

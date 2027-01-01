@@ -4,6 +4,6 @@
 - **Made of:** Dark wood, paper, gold-edged card, a steel clock.
 - **Built and mounted:** Nails, string and pins.
 - **Wears at:** Photos yellow, card browns from its rim, nothing hangs straight.
-- **Strange:** The staff photo has one face scratched out. The regular is a mole. The clock counts 13 where 7 belongs, and the calendar shows month 13.
+- **Strange:** In the staff photo everybody looks away. The regular is a mole. The clock counts 13 where 7 belongs, and the calendar shows month 13.
 - **Photos:** none could be opened from the cloud machine, so sizes and wear are from memory of the real thing
-- **Still wrong:** The pictures are drawn, so the photos look like prints when you stand right before them.
+- **Still wrong:** The photos are the game's own pictures of this street, so they show it as it is now.

@@ -72,6 +72,8 @@ const RADIO = 84;
 const PHONE = 168;
 /** Ticks until somebody gets over it far enough to call. */
 const BREATH = 80;
+/** Police don't pick up the radio for every single thing. */
+const SETTLED = 260;
 /** Without news for this long, they begin to forget, this much a tick. */
 const QUIET = 1200;
 const FORGET = 1 / 200;
@@ -99,7 +101,7 @@ function witness(w: World, p: Person, what: Deed, much: number, at: Spot, tick =
   const { mind } = p;
   const response = w.alarm.response!;
   const worth = much * response.worth[what];
-  const tale: Tale = (mind.tale ??= { deeds: [], x: at.x, y: at.y, z: at.z, from: w.tick + (mind.trained ? BREATH / 2 : BREATH) });
+  const tale: Tale = (mind.tale ??= { deeds: [], x: at.x, y: at.y, z: at.z, from: w.tick + (p.police ? SETTLED : mind.trained ? BREATH / 2 : BREATH) });
   Object.assign(tale, { x: at.x, y: at.y, z: at.z });
   if (tale.deeds.some((d) => d.what === what && d.tick === tick)) return;
   tale.deeds.push({ what, much: worth, tick });
@@ -133,6 +135,12 @@ function watch(w: World): void {
   // Somebody lies there, and nobody is beside them.
   for (const p of w.people) {
     if (!canTell(p)) continue;
+    // Whoever fights you has a reason to call, once.
+    const { wants } = p.mind;
+    if (p.mind.trained && !p.police && wants.do === 'fight' && wants.who === PLAYER && (p.mind.sees.get(PLAYER) ?? 0) >= 0.6 && !w.alarm.heard.has(-1000 - p.id)) {
+      w.alarm.heard.add(-1000 - p.id);
+      witness(w, p, 'mind', 1, w.player);
+    }
     const body = p.mind.remembers.find((m) => m.what === 'fell' && w.tick - m.tick < 40);
     if (body && !w.alarm.heard.has(-body.who) && !p.mind.tale) {
       w.alarm.heard.add(-body.who);

@@ -115,6 +115,12 @@ describe('the police', () => {
     s.run(600, {}, () => ship.phase === 'wreck');
     expect(ship.phase).toBe('wreck');
   });
+  it('are called by guards who fight you, once each', () => {
+    const s = scene([{ kind: 'guard', at: [0, 0, -2], yaw: 180 }]);
+    s.w.people[0].mind.sides.set(PLAYER, 'foe');
+    s.run(1500, {}, () => has(s.log, 'reported'));
+    expect(s.log.filter((e) => e.what === 'report')).toHaveLength(1);
+  });
   it('forget, and go home', () => {
     const s = scene([]);
     want(s.w, 1);

@@ -2,6 +2,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, ShaderMaterial, SRGBColorSpace, type Texture,
 } from 'three';
 import { BLOCK } from '../content/block.ts';
+import { ALL } from '../content/roof.ts';
 import type { Look } from '../content/looks.ts';
 import { ART_SIZE } from './dress/art.ts';
 import { dressOf, leavesOf } from './dress/index.ts';
@@ -39,7 +40,7 @@ export class Dressing {
       art.value?.dispose();
       art.value = picture;
       this.things = shape.things;
-      const leaves = foliage(look.style === 4 ? BLOCK.filter((b) => b.x1 - b.x0 > 6) : [...BLOCK, ...leavesOf(look.id)], look, shape.sprigs);
+      const leaves = foliage(look.style === 4 ? ALL.filter((b) => b.x1 - b.x0 > 6) : [...BLOCK, ...leavesOf(look.id)], look, shape.sprigs);
       const worn = still(new Mesh(g, look.style === 4 ? (dark ??= nightDress(VERTEX, art)) : material));
       // Rooms behind closed doors are drawn only from in and around the office.
       worn.onBeforeRender = (_, __, camera) => {

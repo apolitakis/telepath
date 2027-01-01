@@ -10,7 +10,7 @@ interface Batch { near: InstancedMesh[]; far: InstancedMesh[]; spots: { at: Vect
 /** What has a light file beside it, for the ones far away. */
 const LIGHT = new Set(['bags', 'bench', 'bollard', 'bottles', 'bowl', 'battery', 'dumpster', 'cables', 'cctv', 'chair', 'cooler', 'crate', 'dish', 'downpipe', 'fruit', 'gas', 'gun', 'hood', 'lightbox', 'meter', 'railing', 'scaffold', 'scooter', 'steamer', 'stool', 'tank', 'transformer', 'tv', 'vending']);
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
-const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold'];
+const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood'];
 /** From here on nobody can tell. */
 const NEAR = 8;
 const parts = new Map<string, Part[]>();

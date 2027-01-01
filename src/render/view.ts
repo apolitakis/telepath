@@ -4,15 +4,17 @@ import type { Settings } from '../app/settings.ts';
 import { FEELING } from '../content/feelings.ts';
 import { STILL } from '../sim/input.ts';
 import { AIM } from '../sim/people.ts';
-import type { World } from '../sim/world.ts';
+import type { Place, World } from '../sim/world.ts';
+import { ALL, ROOF } from '../content/roof.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
+import { FLAT } from './street-life.ts';
 import { loadHands } from './hand-skin.ts';
 import { loadPeople } from './real.ts';
 import { Hands } from './hands.ts';
-import { lookOf, shared, Sun } from './light.ts';
+import { lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { NightCity } from './night-city.ts';
 import { loadThings, Props, thing } from './things.ts';
@@ -50,7 +52,9 @@ export class View {
   readonly casts = new Casts(this.sparks);
   readonly thoughts = new Thoughts();
   readonly works = new Works(this.sparks);
-  readonly stands: Stands;
+  /** The stands of the place you are in. */
+  stands: Stands;
+  private readonly places = new Map<Place['boxes'], Stands>();
   private readonly sun = new Sun();
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
@@ -90,12 +94,13 @@ export class View {
     this.renderer.info.autoReset = false;
     this.canvas = this.renderer.domElement;
     this.finish = new Finish(this.renderer);
-    const { boxes } = world.place;
-    const block = (this.block = blockMesh(boxes));
+    const block = (this.block = blockMesh(ALL));
+    this.sun.rows = block.userData.rows as number;
     this.doors = new Doors(world.space.doors);
-    this.standing = [block, this.dressing.group, glassMesh(boxes), this.day];
+    this.standing = [block, this.dressing.group, glassMesh(ALL), this.day];
     this.day.add(seaMesh(), skyMesh());
-    this.stands = new Stands(world);
+    this.stands = new Stands(world.place);
+    this.places.set(world.place.boxes, this.stands);
     this.scene.add(...this.standing, this.stands.group, this.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.sparks.mesh);
     this.stillShade.add(this.stands.shade);
     const blockShade = new Mesh(block.geometry, flat);
@@ -105,6 +110,22 @@ export class View {
     this.movingShade.overrideMaterial = flat;
     this.handScene.add(this.hands.root);
     this.movingShade.add(this.crowd.shade);
+  }
+
+  /** You are somewhere else now: on the roof across the canal, or back from it. */
+  enter(place: Place, high: boolean): void {
+    for (const s of this.places.values()) s.group.visible = s.shade.visible = false;
+    let stands = this.places.get(place.boxes);
+    if (!stands) {
+      this.places.set(place.boxes, (stands = new Stands(place)));
+      this.scene.add(stands.group);
+      this.stillShade.add(stands.shade);
+    }
+    this.stands = stands;
+    standIn(high);
+    this.wet.y = wet.wetLevel.value = high ? ROOF : 0;
+    this.stale = true;
+    this.seconds = -1;
   }
 
   /** Draws the street once more from under the ground, for everything wet to mirror. */
@@ -203,6 +224,7 @@ export class View {
     shared.time.value = seconds;
     this.finish.mood.time.value = seconds;
     this.finish.use(this.settings);
+    this.camera.layers[this.settings.smoke === 0 ? 'enable' : 'disable'](FLAT);
     // The setting names the width of the view, which is what players compare.
     const wide = (this.settings.fov * Math.PI) / 180;
     this.camera.fov = (2 * Math.atan(Math.tan(wide / 2) / Math.max(1.2, this.camera.aspect)) * 180) / Math.PI + (eyes.rush ?? 0) * [6, 16, 26][this.settings.flash];

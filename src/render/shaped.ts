@@ -1,5 +1,3 @@
-import { PROBES } from '../content/probes.ts';
-
 /** Which way the picture's axes run on the skin, worked out per pixel, so the mirrored hand needs nothing of its own. */
 export const SHAPED = /* glsl */ `
   void axes(vec3 place, vec2 uv, vec3 n, out vec3 right, out vec3 up) {
@@ -14,7 +12,7 @@ export const SHAPED = /* glsl */ `
   }
   /** The bounced light remembers roughly where most of it comes from. Treated as one soft lamp, it gives small shapes an edge. */
   vec4 lampOf(vec3 place) {
-    vec3 at = (place - vec3(${PROBES.x0.toFixed(1)}, ${PROBES.y0.toFixed(1)}, ${PROBES.z0.toFixed(1)})) / (${PROBES.cell} * vec3(${PROBES.nx}.0, ${PROBES.ny}.0, ${PROBES.nz}.0));
+    vec3 at = airAt(place);
     vec4 k = texture(airR, at) * 0.3 + texture(airG, at) * 0.55 + texture(airB, at) * 0.15;
     float far_ = length(k.yzw);
     return vec4(k.yzw / max(far_, 1e-5), clamp(far_ / max(k.x, 1e-5), 0.0, 1.0));

@@ -8,6 +8,7 @@ import { ART } from './art.ts';
 import { each, FRONTS, onFront, stalls, type Front } from './common.ts';
 import { tubesOf } from './letters.ts';
 import { rooms } from './night-rooms.ts';
+import { rooftop } from './night-roof.ts';
 import { blend, hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
@@ -31,6 +32,7 @@ export function night(s: Shape): void {
   alleys(s);
   overhead(s);
   roofs(s);
+  rooftop(s, { front, cooler, posters });
   rooms(s);
 }
 

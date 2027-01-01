@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { LIGHT_WIDTH } from '../content/faces.ts';
 import { LOOKS, sunWay, type Look } from '../content/looks.ts';
-import { PROBES } from '../content/probes.ts';
+import { AIR_PARS, BETWEEN, HIGH, LAYERS, PROBES } from '../content/probes.ts';
 
 const files = import.meta.glob<string>('../assets/light/*.bin', { eager: true, import: 'default', query: '?inline' });
 
@@ -46,6 +46,19 @@ function depthMap(size: number): WebGLRenderTarget {
   return new WebGLRenderTarget(size, size, { depthTexture, minFilter: NearestFilter, magFilter: NearestFilter });
 }
 
+/** The plaza as one big room, for mirrors. */
+const ROOM = { lo: [-14, 0, -8], hi: [18, 15, 23], eye: [6.5, 3, 12.5] } as const;
+/** And the roof as another. */
+const OPEN = { lo: [-13, 14, 64.5], hi: [21, 25, 87.5], eye: [9, 17, 76] } as const;
+const room = { lo: { value: new Vector3(...ROOM.lo) }, hi: { value: new Vector3(...ROOM.hi) }, eye: { value: new Vector3(...ROOM.eye) } };
+/** Which of the two you are in. */
+export function standIn(high: boolean): void {
+  for (const k of ['lo', 'hi', 'eye'] as const) {
+    const [x, y, z] = (high ? OPEN : ROOM)[k];
+    room[k].value.set(x, y, z);
+  }
+}
+
 /** Uniforms that every lit thing in the world shares. */
 /** How many people throw a soft shade at once, you among them. */
 export const STANDING = 9;
@@ -60,7 +73,8 @@ export const shared = {
   airR: { value: null as Data3DTexture | null },
   airG: { value: null as Data3DTexture | null },
   airB: { value: null as Data3DTexture | null },
-  /** The plaza as seen from its middle, for everything that shines. */
+  roomLo: room.lo, roomHi: room.hi, roomEye: room.eye,
+  /** The place you are in as seen from its middle, for everything that shines. */
   around: { value: null as Texture | null },
   skyTop: { value: new Color() },
   skyRim: { value: new Color() },
@@ -79,9 +93,6 @@ export const shared = {
   thoughtColor: { value: Array.from({ length: 4 }, () => new Color(0, 0, 0)) },
 };
 
-/** The plaza as one big room, for mirrors. */
-const ROOM = { lo: [-14, 0, -8], hi: [18, 15, 23], eye: [6.5, 3, 12.5] } as const;
-
 export const LIGHT_PARS = /* glsl */ `
   precision highp sampler3D;
   precision highp sampler2DShadow;
@@ -91,6 +102,7 @@ export const LIGHT_PARS = /* glsl */ `
   uniform sampler2DShadow shadeStill, shadeMoving;
   uniform sampler3D airR, airG, airB;
   uniform samplerCube around;
+  uniform vec3 roomLo, roomHi, roomEye;
   uniform vec4 thoughtAt[4];
   uniform vec3 thoughtColor[4];
 
@@ -121,9 +133,10 @@ export const LIGHT_PARS = /* glsl */ `
     return still * moving / 36.0;
   }
 
+  ${AIR_PARS}
   /** Bounced light at a place in the air, on something that faces n. */
   vec3 air(vec3 place, vec3 n) {
-    vec3 at = (place - vec3(${PROBES.x0.toFixed(1)}, ${PROBES.y0.toFixed(1)}, ${PROBES.z0.toFixed(1)})) / (${PROBES.cell} * vec3(${PROBES.nx}.0, ${PROBES.ny}.0, ${PROBES.nz}.0));
+    vec3 at = airAt(place);
     vec4 k = vec4(1.0, n);
     return max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
   }
@@ -143,10 +156,9 @@ export const LIGHT_PARS = /* glsl */ `
 
   /** What a shiny surface mirrors: the plaza when it stands there, else the light in the air. The bounced light tells how open the place is. */
   vec3 reflected(vec3 place, vec3 way, float rough, vec3 bounced) {
-    vec3 lo = vec3(${ROOM.lo.map((v) => v.toFixed(1)).join(', ')}), hi = vec3(${ROOM.hi.map((v) => v.toFixed(1)).join(', ')});
-    vec3 from = clamp(place, lo + 0.05, hi - 0.05);
-    vec3 far = max((lo - from) / way, (hi - from) / way);
-    vec3 at = from + way * min(far.x, min(far.y, far.z)) - vec3(${ROOM.eye.map((v) => v.toFixed(1)).join(', ')});
+    vec3 from = clamp(place, roomLo + 0.05, roomHi - 0.05);
+    vec3 far = max((roomLo - from) / way, (roomHi - from) / way);
+    vec3 at = from + way * min(far.x, min(far.y, far.z)) - roomEye;
     vec3 seen = textureLod(around, at, rough * 6.0).rgb;
     float open = smoothstep(0.1, 0.45, dot(bounced, vec3(0.34)));
     // Under a roof, lamps make a place just as bright, but nothing in there can see the plaza.
@@ -177,6 +189,8 @@ export class Sun {
   readonly camera = new OrthographicCamera(-HALF, HALF, HALF, -HALF, 1, 140);
   private readonly still = depthMap(STILL);
   private readonly moving = depthMap(MOVING);
+  /** How high the light map is. */
+  rows = 0;
   private around: WebGLCubeRenderTarget | null = null;
   private nothing: WebGLCubeRenderTarget | null = null;
 
@@ -208,7 +222,9 @@ export class Sun {
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
     shared.toSun.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
-    const texels = new Uint32Array(map);
+    // Looks from before the roof have no light for it, and never show it.
+    const texels = new Uint32Array(LIGHT_WIDTH * this.rows);
+    texels.set(new Uint32Array(map));
     const light = new DataTexture(texels, LIGHT_WIDTH, texels.length / LIGHT_WIDTH, RGBFormat, UnsignedInt5999Type);
     light.internalFormat = 'RGB9_E5';
     light.minFilter = light.magFilter = LinearFilter;
@@ -217,11 +233,11 @@ export class Sun {
     shared.lightMap.value?.dispose();
     shared.lightMap.value = light;
     const all = new Uint16Array(airs);
-    const n = PROBES.nx * PROBES.ny * PROBES.nz;
+    const n = PROBES.nx * PROBES.ny * LAYERS;
     (['airR', 'airG', 'airB'] as const).forEach((name, k) => {
       const data = new Uint16Array(n * 4);
       for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) data[i * 4 + j] = all[i * 12 + k * 4 + j];
-      const t = new Data3DTexture(data, PROBES.nx, PROBES.ny, PROBES.nz);
+      const t = new Data3DTexture(data, PROBES.nx, PROBES.ny, LAYERS);
       t.format = RGBAFormat;
       t.type = HalfFloatType;
       t.minFilter = t.magFilter = LinearFilter;
@@ -236,7 +252,10 @@ export class Sun {
     const g = shared.airG.value;
     if (!g) return 1;
     const at = (v: number, from: number, n: number): number => Math.max(0, Math.min(n - 1, Math.floor((v - from) / PROBES.cell)));
-    const i = (at(z, PROBES.z0, PROBES.nz) * PROBES.ny + at(y, PROBES.y0, PROBES.ny)) * PROBES.nx + at(x, PROBES.x0, PROBES.nx);
+    const high = z > BETWEEN;
+    const from = high ? HIGH : PROBES;
+    const layer = at(z, from.z0, from.nz) + (high ? PROBES.nz + 1 : 0);
+    const i = (layer * PROBES.ny + at(y, from.y0, PROBES.ny)) * PROBES.nx + at(x, from.x0, PROBES.nx);
     return DataUtils.fromHalfFloat((g.image.data as unknown as Uint16Array)[i * 4]);
   }
 
@@ -257,7 +276,7 @@ export class Sun {
     // It can't mirror the picture it is painting.
     shared.around.value = nothing.texture;
     const camera = new CubeCamera(0.1, 600, target);
-    camera.position.set(...ROOM.eye);
+    camera.position.copy(shared.roomEye.value);
     camera.update(r, scene);
     shared.around.value = target.texture;
     for (const o of hidden) o.visible = true;

@@ -11,11 +11,11 @@ import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { gzipSync } from 'node:zlib';
-import { BLOCK } from '../src/content/block.ts';
+import { ALL } from '../src/content/roof.ts';
 import { facesOf, LIGHT_WIDTH, SPREAD, type Face } from '../src/content/faces.ts';
 import { linear, LOOKS, skyLight, sunWay } from '../src/content/looks.ts';
 import { INDOORS, SHINES, worn as wornOf } from '../src/content/night.ts';
-import { PROBES } from '../src/content/probes.ts';
+import { LAYERS, probeAt, PROBES } from '../src/content/probes.ts';
 import { FOLLOWS, roomAt, roomPaint } from '../src/content/rooms.ts';
 import { dressOf, leavesOf } from '../src/render/dress/index.ts';
 import { Space } from '../src/sim/solid.ts';
@@ -30,12 +30,12 @@ interface Job { look: string; rays: number; light: SharedArrayBuffer; next: Shar
 
 function setup(lookId: string) {
   const look = LOOKS.find((l) => l.id === lookId)!;
-  const { faces, height } = facesOf(BLOCK);
+  const { faces, height } = facesOf(ALL);
   // Leaves count here, so that trees give shade.
-  const boxes = [...BLOCK, ...leavesOf(lookId)].filter((b) => !b.hidden && !b.clear && !(b.own && lookId === 'night')).map((b) => ({ ...b, soft: false }));
+  const boxes = [...ALL, ...leavesOf(lookId)].filter((b) => !b.hidden && !b.clear && !(b.own && lookId === 'night')).map((b) => ({ ...b, soft: false }));
   const space = new Space(boxes, []);
   const at = new Map<string, Face>();
-  for (const f of faces) at.set(`${BLOCK[f.box].x0},${BLOCK[f.box].y0},${BLOCK[f.box].z0},${BLOCK[f.box].x1},${BLOCK[f.box].y1},${BLOCK[f.box].z1},${f.axis},${f.sign}`, f);
+  for (const f of faces) at.set(`${ALL[f.box].x0},${ALL[f.box].y0},${ALL[f.box].z0},${ALL[f.box].x1},${ALL[f.box].y1},${ALL[f.box].z1},${f.axis},${f.sign}`, f);
   return { look, faces, height, space, at, mesh: new Mesh(dressOf(lookId)) };
 }
 
@@ -50,7 +50,7 @@ if (isMainThread) {
     const next = new SharedArrayBuffer(size);
     const corners = mesh.shape.mat.length;
     const [dress, dressNext] = [new SharedArrayBuffer(corners * 12), new SharedArrayBuffer(corners * 12)];
-    const probes = new SharedArrayBuffer(PROBES.nx * PROBES.ny * PROBES.nz * 12 * 4);
+    const probes = new SharedArrayBuffer(PROBES.nx * PROBES.ny * LAYERS * 12 * 4);
     for (let pass = 0; pass <= PASSES; pass++) {
       const turn = new SharedArrayBuffer(8);
       const job: Job & { pass: number } = { look: look.id, rays: Math.ceil(Number(values.rays) / (pass < PASSES - 1 ? 4 : 1)), light, next, probes, dress, dressNext, turn, pass };
@@ -104,7 +104,7 @@ function work(job: Job & { pass: number }): void {
     return part;
   };
   const out: [number, number, number] = [0, 0, 0];
-  const lamps = BLOCK.filter((b) => b.skin === 'lamp');
+  const lamps = ALL.filter((b) => b.skin === 'lamp');
   const night = look.style === 4;
   const lampColors = lamps.map((l) => {
     const own = night ? INDOORS[roomAt((l.x0 + l.x1) / 2, l.y0 - 0.2, (l.z0 + l.z1) / 2)?.id ?? 'lobby'] : undefined;
@@ -263,10 +263,11 @@ function work(job: Job & { pass: number }): void {
     // The final round fills the air with probes, for everything that moves.
     for (;;) {
       const iz = Atomics.add(turn, 0, 1);
-      if (iz >= PROBES.nz) return;
+      if (iz >= LAYERS) return;
+      if (iz === PROBES.nz) continue;
       s = 7919 * (iz + 1);
       for (let iy = 0; iy < PROBES.ny; iy++) for (let ix = 0; ix < PROBES.nx; ix++) {
-        let [x, y, z] = [PROBES.x0 + (ix + 0.5) * PROBES.cell, PROBES.y0 + (iy + 0.5) * PROBES.cell, PROBES.z0 + (iz + 0.5) * PROBES.cell];
+        let [x, y, z] = probeAt(ix, iy, iz)!;
         // A probe inside a wall looks for the nearest free air.
         if (!space.fits(x, y, z, 0.05, 0.1)) {
           for (let k = 0; k < 40; k++) {
@@ -393,7 +394,7 @@ function work(job: Job & { pass: number }): void {
       rough[o + 2] = b / n;
       if (cloth) {
         const c = paint[f.skin];
-        const lit = sun[1] * THROUGH * sunny(p[0], BLOCK[f.box].y1 + 0.01, p[2]);
+        const lit = sun[1] * THROUGH * sunny(p[0], ALL[f.box].y1 + 0.01, p[2]);
         for (const k of [0, 1, 2]) rough[o + k] += lit * sunColor[k] * (0.4 + 0.6 * c[k]);
       }
     }

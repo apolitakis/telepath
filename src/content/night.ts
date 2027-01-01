@@ -101,6 +101,9 @@ export interface Shine {
   sick?: boolean;
 }
 
+/** Bulbs on the strings over the roof. */
+export const BULBS: readonly (readonly [number, number, number])[] = [70.5, 76, 81.5].flatMap((z) => [0.2, 5.4, 10.6, 15.8].map((x): readonly [number, number, number] => [x, 16.72 - 0.25 * Math.sin(((x + 3) / 24) * Math.PI), z])).concat([[-10.4, 16.7, 84.2], [-5.6, 16.7, 79.9], [-10.4, 16.7, 68], [-5.6, 16.7, 69.4]]);
+
 /** Every sign has its own hue, and most of the city has none. */
 export const SHINES: readonly Shine[] = [
   // Noodle bar: over the opening, and a blade at its corner.
@@ -135,6 +138,14 @@ export const SHINES: readonly Shine[] = [
   ...([[-7.5, 3], [-7.5, 8.4], [-3.6, 16.6], [9.6, 3.4], [9.6, 9], [3.4, 17.6]] as const).map(([x, z], i): Shine => ({ at: [x, 2.35, z], size: [0.55, 0.55], way: 'down', color: i === 3 ? 0xe9fff4 : 0xffb46a, power: 30, kind: 'lamp' })),
   // White lamps on the walls, where a city puts them.
   ...([[-10.4, 4.6, -8.1, 0.9], [12.6, 3.4, -7.4, 0.9], [18.1, 5, 12.4, 1], [-15.2, 4.6, 16, 1], [24, 5.4, 9, 1], [-21, 4.9, -8.8, 0.6], [14.5, 5, -14.6, 0.8], [-8.6, 4.4, -22, 0.5]] as const).map(([x, y, z, k]): Shine => ({ at: [x, y, z], size: [0.7, 0.35], way: 'down', color: 0xffe3c0, power: 62 * k, kind: 'lamp' })),
+  // The roof across the canal: what the tall house beside it sells, the sign over the city, and the lift.
+  ...([
+    [-12.9, 18.4, 80.5, 1.5, 3.9, 90, 0xff2f8e, 3.4], [-12.9, 18.9, 69, 5.4, 1.4, 90, 0x20d4ff, 3.2], [-3.2, 16.1, 82.5, 3, 0.8, -90, 0xffa01c, 3],
+    [9, 21.2, 87.4, 9, 2.2, 180, 0x9a4dff, 2.2], [-8, 20.2, 87.4, 1.3, 4.4, 180, 0xff5a1c, 3], [18, 19.4, 87.4, 1.3, 4, 180, 0x19e6c8, 3.2],
+    [20.9, 16.2, 71.4, 1, 2.2, -90, 0xff1f3a, 3.2], [20.9, 16.72, 82, 1.9, 0.62, -90, 0x36ff6a, 3.4], [-17.2, 24.4, 65.4, 8, 3.4, 180, 0xff4fc4, 3.4],
+  ] as const).map(([x, y, z, w, h, way, color, power], i): Shine => ({ at: [x, y, z], size: [w, h], way, color, power, wall: 0.1, both: i === 8, kind: 'tubes', seed: 110 + i })),
+  ...BULBS.map(([x, y, z]): Shine => ({ at: [x, y, z], size: [0.4, 0.4], way: 'down', color: 0xffb46a, power: 120, kind: 'lamp', seed: 0 })),
+  ...([[-8, 17.06, 87, 0.8], [-8, 16.95, 74.4, 1], [-8, 17, 71.6, 0.8], [19.9, 16.9, 75.6, 0.7]] as const).map(([x, y, z, k]): Shine => ({ at: [x, y, z], size: [0.7, 0.3], way: 'down', color: 0xe6efff, power: 75 * k, kind: 'lamp' })),
   // Small ones along the canal wall.
   ...[-20, -4, 4, 20].map((x): Shine => ({ at: [x, 1.9, 22.35], size: [0.35, 0.2], way: 'down', color: 0xd8e8ff, power: 34, kind: 'lamp' })),
 ];
@@ -177,6 +188,15 @@ export const VENTS: readonly (readonly [x: number, y: number, z: number, wide: n
   [-21.6, 1.15, -1.8, 0.45, 1.5, 0.6], [-21.6, 1.15, 1.6, 0.45, 1.5, 0.6], [-13.7, 4.7, 5.4, 0.8, 2.6, 0.5],
   // Roofs.
   [4, 11.4, -22.5, 1.4, 5, 0.5], [-26.5, 8.3, -15.2, 1.3, 4.5, 0.5], [26, 9.5, -5.5, 1.3, 4.5, 0.5],
+  // Across the canal.
+  [-10.6, 15.2, 77.3, 0.9, 3, 0.5], [13.2, 14.55, 66.9, 1.2, 3.4, 0.35], [24.6, 18.4, 70, 1.5, 5, 0.5], [19.8, 15.4, 86.6, 0.7, 2.8, 0.5],
+];
+
+/** Mist that creeps over wet ground: the middle of a patch, how wide it reaches, how high it stands, how thick. */
+export const MISTS: readonly (readonly [x: number, y: number, z: number, wide: number, high: number, much: number])[] = [
+  [-7, 0, -3, 5, 0.9, 0.14], [11, 0, 2, 5, 0.8, 0.12], [-10.5, 0, -19, 5, 1.1, 0.18], [14, 0, -22.4, 5.5, 1.1, 0.18], [1, 0, 20.5, 7, 0.9, 0.14], [-19, 0, 19.5, 5, 0.8, 0.13], [21, 0, 18.5, 5, 0.8, 0.13],
+  // Over the canal, and on the roof across it.
+  [-18, -3.2, 34, 15, 1.9, 0.14], [9, -3.2, 42, 17, 2.1, 0.14], [34, -3.2, 33, 14, 1.8, 0.13], [-8, 14, 72, 4.5, 0.7, 0.12], [12, 14, 79, 7, 0.6, 0.09],
 ];
 
 /** Lanes of flying cars: the middle, which way they go in degrees (0 is +z), how long, meters a second, and how many. */
@@ -189,9 +209,9 @@ export const LANES: readonly { at: readonly [number, number, number]; way: numbe
 
 /** Signs too far away to light anything here: across the water and on the towers. Place, width, height, where they look, and a color or a box of print. */
 export const FAR_SIGNS: readonly (readonly [x: number, y: number, z: number, wide: number, high: number, yaw: number, color: number | null])[] = [
-  [-49, 14, 63.5, 9, 2.6, 180, 0xff2d3d], [-31, 27, 63.5, 3, 15, 180, 0x3df0ff], [-14, 11, 63.5, 7, 2.2, 180, 0xffa21f], [4, 20, 63.5, 3.2, 14, 180, 0xff4fa0], [21, 33, 63.5, 11, 3.4, 180, 0x4dff9a], [39, 10, 63.5, 8, 2.4, 180, null],
+  [-49, 14, 63.5, 9, 2.6, 180, 0xff2d3d], [-31, 27, 63.5, 3, 15, 180, 0x3df0ff], [-12, 9, 64.2, 7, 2.2, 180, 0xffa21f], [4, 6.6, 64.2, 11, 2, 180, 0xff4fa0], [39, 10, 63.5, 8, 2.4, 180, null],
   [57, 22, 63.5, 3, 12, 180, 0xff5a1f], [74, 13, 63.5, 9, 2.6, 180, 0x6a8dff], [-67, 23, 63.5, 3.2, 14, 180, 0xffd23f], [-84, 9, 63.5, 8, 2.4, 180, 0x35e0c0], [92, 26, 63.5, 3, 13, 180, 0xff2f8e], [-102, 15, 63.5, 9, 2.6, 180, null],
-  [12, 14, 63.5, 2.6, 8, 180, null], [-22, 17, 63.5, 2.4, 7, 180, null], [30, 20, 63.5, 2.6, 9, 180, 0xffe14a], [-40, 8, 63.5, 5, 1.6, 180, null], [48, 31, 63.5, 7, 2.4, 180, 0xff1f3a], [-58, 12, 63.5, 2.4, 7, 180, null],
+  [17, 8, 64.2, 2.2, 6.5, 180, null], [-19.6, 13, 64.2, 2.2, 7, 180, null], [35, 20, 63.5, 2.6, 9, 180, 0xffe14a], [-40, 8, 63.5, 5, 1.6, 180, null], [48, 31, 63.5, 7, 2.4, 180, 0xff1f3a], [-58, 12, 63.5, 2.4, 7, 180, null],
   [3, 58, 88.4, 9, 27, 180, 0xff4fa0], [-32, 84, 90, 20, 6, 180, 0x3df0ff], [37, 70, 95, 6, 30, 180, null], [74, 64, 88.6, 16, 5, 180, 0xffa21f], [-70, 52, 88.4, 6, 24, 180, 0xff2d3d],
   [21, 54, -43.5, 5, 22, 0, 0x20d4ff], [-24, 44, -40.6, 14, 4.4, 0, 0xff1f3a], [46, 60, -39.6, 5, 20, 0, 0xffe14a], [-41.6, 44, -20, 14, 4.6, 90, 0xa57bff], [-42.6, 38, 18, 4.6, 18, 90, null], [41.6, 42, -16, 4.6, 18, -90, 0xff4fc4], [42.6, 36, 24, 13, 4.2, -90, 0x35ff8e],
 ];
@@ -215,7 +235,8 @@ export const TOWERS: readonly Tower[] = ((): Tower[] => {
     // West and east.
     { x: -58, z: -20, w: 32, d: 30, h: 212, plan: 'stepped' }, { x: -56, z: 16, w: 26, d: 32, h: 96, plan: 'homes' }, { x: 57, z: -14, w: 30, d: 34, h: 232, plan: 'twins' }, { x: 58, z: 24, w: 30, d: 28, h: 112, plan: 'frame' },
   ];
-  const out: Tower[] = near.map((t, i) => ({ ...t, seed: i + 1 }));
+  // The roof's own house stands where three of them would.
+  const out: Tower[] = near.map((t, i) => ({ ...t, seed: i + 1 })).filter((t) => t.z !== 72 || t.x < -22 || t.x > 29);
   let s = 77;
   const next = (): number => ((s = (s * 48271) % 2147483647) % 10007) / 10007;
   for (let ring = 0; ring < 5; ring++) {

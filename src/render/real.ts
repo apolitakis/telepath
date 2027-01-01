@@ -378,7 +378,7 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
         #endif
         c += HAIRY * f1 * reflected(vPlace, way, rough, bounced) * mix(0.35, 1.0, open) * (vSoft < 0.2 ? 0.4 : 1.0);
         c += HAIRY * f * strong * min(glint(n, look, lamp.xyz, max(rough, 0.22)) * 3.1416, 9.0) * open;
-        c += f1 * thoughts(vPlace, way) * (1.0 - rough) * 3.0;
+        c += f1 * gleam(vPlace, way, rough) * (1.0 - rough) * 3.0;
         c += f * sunColor * shade * glint(n, look, sunWay, rough) * 3.1416;
         #ifdef HAIR
           // Each strand is a thin glass rod: a white line across all of them where the light meets their skin, and under it

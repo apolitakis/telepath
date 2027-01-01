@@ -15,7 +15,7 @@ import { LOADS, page, SHORT } from './plan.mjs';
 
 const HERE = import.meta.dirname;
 const GAME = join(HERE, 'game');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.ktx2': 'application/octet-stream' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.ktx2': 'application/octet-stream', '.wav': 'audio/wav' };
 const measuring = process.argv.includes('--bench');
 const short = process.argv.includes('--short');
 
@@ -96,9 +96,13 @@ async function measure() {
   });
   window.webContents.on('render-process-gone', (_, why) => problems.push(`The page died: ${why.reason}`));
   const script = readFileSync(join(HERE, 'bench.js'), 'utf8');
+  // Players look at their own screen, which can be far wider than the usual three sizes.
+  const { size, scaleFactor, displayFrequency } = screen.getPrimaryDisplay();
+  const own = [Math.round(size.width * scaleFactor), Math.round(size.height * scaleFactor)];
+  const looks = LOADS.map((l) => ({ ...l, sizes: [own, ...l.sizes.filter((size) => size.join() !== own.join())] }));
   const tests = [];
   const loads = [];
-  for (const load of short ? [SHORT] : LOADS) {
+  for (const load of short ? [SHORT] : looks) {
     // Some drivers lose the picture when they are asked how long they took. Then the card's own time stays empty.
     const all = async (timer) => {
       const began = Date.now();
@@ -125,14 +129,13 @@ async function measure() {
     t.watts = mean(during.map((s) => s.watts));
     t.memory = mean(during.map((s) => s.memory));
   }
-  const { size, scaleFactor, displayFrequency } = screen.getPrimaryDisplay();
   const info = await app.getGPUInfo('complete').catch(() => null);
   const result = {
     build: readFileSync(join(GAME, 'build.txt'), 'utf8').trim(), when: new Date().toISOString(),
     computer: {
       card: card.seen[0]?.name ?? info?.auxAttributes?.glRenderer ?? 'unknown', driver: card.seen[0]?.driver ?? null, renderer: info?.auxAttributes?.glRenderer ?? null,
       processor: cpus()[0]?.model.trim(), threads: cpus().length, memory: Math.round(totalmem() / 2 ** 30), system: `${process.platform} ${release()}`,
-      screen: `${Math.round(size.width * scaleFactor)} x ${Math.round(size.height * scaleFactor)} at ${displayFrequency} Hz`, chrome: process.versions.chrome,
+      screen: `${own.join(' x ')} at ${displayFrequency} Hz`, chrome: process.versions.chrome,
     },
     loads, tests, problems,
   };

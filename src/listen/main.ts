@@ -55,7 +55,7 @@ const BEFORE: Record<string, [string, Beat[]][]> = { pistol: [['Old shots', FIRI
 const guard = (name: string, meters: number, slow = 0): [string, SoundName, SoundOptions] => [name, 'shot', { who: 1, slow, from: { x: meters * 0.5, y: 0, z: -meters * 0.87 } }];
 const BULLETS: [string, [string, SoundName, SoundOptions?][]][] = [
   ['A guard fires', [guard('5 meters away', 5), guard('20 meters', 20), guard('60 meters', 60), guard('In slow time', 8, 1)]],
-  ['It hits', [['A wall', 'hole', { who: 1 }], ['Armor that holds', 'ping', { who: 1 }], ['A plate breaks', 'plate', { who: 1 }], ['A body', 'flesh', { who: 1 }]]],
+  ['It hits', [['A wall', 'hole', { who: 1 }], ['Armor that holds', 'ping', { who: 1 }], ['A plate breaks', 'plate', { who: 1 }], ['A body', 'flesh', { who: 1 }], ['A dart', 'prick', { who: 1 }]]],
   ['In your hands', [['Draw', 'draw'], ['Put away', 'stow'], ['Empty', 'dry'], ['Throw it', 'toss'], ['It lands', 'clatter', { who: 1 }], ['Shelves rush in', 'racks'], ['Take one', 'choose', { gun: 'carbine' }]]],
 ];
 const SCOPES = ['This moment', 'The whole song', 'The guns', 'The minds', 'Spike', 'Powers and people', 'Anything else'] as const;

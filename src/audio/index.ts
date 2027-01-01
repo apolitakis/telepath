@@ -36,6 +36,8 @@ export interface Heard {
   feeling?: string | null;
   /** Which gun it was. */
   gun?: string;
+  /** Which of your hands did it. Only a gun in each is heard from its side. */
+  hand?: 'left' | 'right';
 }
 
 /** Shots hear the place they are fired in. */
@@ -184,7 +186,7 @@ export class Sound {
       // In slow time you also hear the powder burn.
       if (e.what === 'shot' && this.slow > 0.4) this.play('drawl', { from, how: e.how, who, volume: 0.6 });
       const place = this.walls && LOUD.has(e.what) ? around(this.walls, e, this.ears) : undefined;
-      this.play(e.what as SoundName, { from, how: e.how, who, feeling: e.feeling, gun: e.gun, slow: this.slow, around: place });
+      this.play(e.what as SoundName, { from, how: e.how, who, feeling: e.feeling, gun: e.gun, lean: e.hand && e.gun === 'twins' ? (e.hand === 'left' ? -0.35 : 0.35) : undefined, slow: this.slow, around: place });
     }
   }
 

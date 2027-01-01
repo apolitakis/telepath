@@ -63,13 +63,15 @@ const WARM = [0xffd9a0, 0xe6f2ff, 0xffc489, 0xfff3da, 0xffe2b4, 0xd6ffe9];
 
 function patches(area: Area, signs: readonly Shining[]): Patch[] {
   const out: Patch[] = [];
-  const { lamps, houses } = mile();
+  const { lamps, houses, props } = mile();
   for (const { x, z, turn, color } of lamps) {
     const [u, v] = placed(x, z, turn, 0, 1.99);
     out.push({ line: [u, v, u, v], color: new Color(color).multiplyScalar((LAMP * 190 * 0.256) / Math.PI), high: 6.87, reach: 17, kind: 0, way: [0, 0] });
     const [p, q] = placed(x, z, turn, 0, -0.66);
     out.push({ line: [p, q, p, q], color: new Color(0xffdcae).multiplyScalar((34 * 0.0576) / Math.PI), high: 4.38, reach: 8, kind: 0, way: [0, 0] });
   }
+  // Strings of small bulbs around the trees.
+  for (const { file, at, size = 1 } of props) if (file === 'tree') out.push({ line: [at[0], at[2], at[0], at[2]], color: new Color(0xffb45e).multiplyScalar(4.5 * size), high: 2.4, reach: 9, kind: 0, way: [0, 0] });
   // Shops on the ground floor: one long window along every street front.
   for (const h of houses) frontsOf(h).forEach(([x, z, turn, long], i) => {
     if (h.sides[i] !== 'street') return;

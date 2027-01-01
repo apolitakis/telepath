@@ -55,6 +55,8 @@ export interface GunKind {
   speed?: number;
   /** Where it hangs when the shelves come: to the left and up, as angles. */
   shelf?: readonly [left: number, up: number];
+  /** What it's good for, in a few words. */
+  line: string;
 }
 
 export const ZONES = ['head', 'chest', 'back', 'legs'] as const;

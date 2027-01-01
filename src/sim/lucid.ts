@@ -53,7 +53,9 @@ function spend(w: World, much: number): boolean {
 }
 
 /** How fast the game's clock runs, 1 or less. */
-export const pace = (w: World): number => 1 - (1 - CRAWL) * w.powers.slow;
+export const pace = (w: World): number => (w.arm.shelves ? SHELVES : 1 - (1 - CRAWL) * w.powers.slow);
+/** Between shelves of guns the world all but stops. */
+const SHELVES = 0.06;
 
 const ahead = (input: InputFrame): [number, number, number] => {
   const flat = cos(input.pitch);

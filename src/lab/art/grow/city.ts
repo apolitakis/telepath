@@ -468,7 +468,7 @@ const EARLY = 40, LATE = 90;
 /** How long one frame may build, in milliseconds. */
 const SPARE = 5;
 /** How far every edge is drawn, and how far off posts, sills and balconies are real. In meters. */
-const REACH: readonly [near: number, mid: number][] = [[20, 80], [60, 240], [120, 420]];
+const REACH: readonly [near: number, mid: number][] = [[16, 60], [40, 180], [120, 420]];
 
 /** Builds the towers. The sky they stand in comes along unless `sky` is false. */
 export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {

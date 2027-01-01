@@ -468,6 +468,7 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   mealticket: [0.31, 1.62, 0, 0.38], beerfridge: [0.31, 1.95, 0, 0.62], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21],
   range: [1.5, 0.95, 0, 0.98], prep: [1.5, 0.95, 0, 0.95], sink: [1.5, 0.95, 0, 0.98], larder: [1.23, 1.9, 0, 0.63],
   lampwall: [0.81, 2.34, 0, 0.44], sweets: [0.81, 2.34, 0, 0.44], hatwall: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], kioskwall: [0.81, 2.34, 0, 0.44], fishtank: [0.75, 1.53, 0, 0.56], records: [0.58, 0.98, 0, 0.74],
+  roofbar: [1.53, 1.1, -0.37, 0.44], worksite: [1.25, 0.6, -0.62, 0.62], beertable: [0.55, 0.73, -0.55, 0.55],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1, file?: string])[]): Stood[] => list.map(([n, south, file = 'taxi']) => ({ file, x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
 /** The mechanic's corner on the garage's first floor: two posts that hold a car in the air, and how high its wheels hang. */
@@ -531,6 +532,8 @@ export const STOOD: readonly Stood[] = [
   ...stand('mealticket', 0, [[12.81, -21, 90]]), ...stand('beerfridge', 0, [[21.7, -25.69, 0]]), ...stand('mangashelf', 0, [[17.9, -25.68, 0]]), ...stand('extinguisher', 0, [[19.6, -10.81, 180]]),
   // Its kitchen: cold counter, stove and sink in a row, stock along the walls.
   ...stand('range', 0, [[25.05, -17.5, -90]]), ...stand('prep', 0, [[25.05, -20.55, -90]]), ...stand('sink', 0, [[25.05, -14.45, -90]]), ...stand('larder', 0, [[26.5, -25.68, 0], [25, -10.82, 180]]),
+  // On the mall's roof somebody is building a bar, and went home with the lamp on.
+  ...stand('roofbar', PODIUM, [[24.8, 44.4, 180]]), ...stand('worksite', PODIUM, [[28.7, 44.8, 180]]), ...stand('beertable', PODIUM, [[22, 38.6, 24]]),
   // Water on the roofs.
   { file: 'tank', x: 15, y: LOW_ROOF, z: -12.6, turn: 0 }, { file: 'tank', x: 43, y: DECK_TOP, z: -31, turn: 30 }, { file: 'tank', x: 59.6, y: HALL_ROOF, z: -23.6, turn: 90 }, { file: 'tank', x: 41.6, y: PODIUM, z: 41.6, turn: 200 },
   ...SKY_STOOD,

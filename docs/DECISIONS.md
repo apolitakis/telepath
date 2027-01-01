@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **A finished build squeezes its models,** 2027-01-01. It was 1.4 MB below the 100 MB limit, and zipping loses nothing and saves 13 MB. Files in `public` stay as they are. Undo by taking `pack` out of `vite.config.ts`
 - **Three rival ways to make the night city, on one street corner,** 2026-12-31. Alex asked for several techniques at once. A corner is small enough to finish and holds everything the city needs. Undo by deleting `src/lab`
 - **The sunny block stays as a second city,** 2026-12-31. Alex called it not bad, and tests walk it. Undo with `CITIES`
 - **Unreal 5.9 for the full visuals step, with the rules in C++ and no Blueprints,** 2026-12-31. It lights a room live, Unity's high-end renderer gets no new features, and Unreal 6 drops Blueprints. Nothing is built yet, so undo by choosing again. Sources are in `docs/RESEARCH.md`

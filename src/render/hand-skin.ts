@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, LinearFilter, LinearMipmapLinearFilter, ShaderMaterial, SRGBColorSpace, Texture, ImageBitmapLoader, Vector4 } from 'three';
+import { unpacked } from './files.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 import { SHAPED } from './shaped.ts';
@@ -27,7 +28,7 @@ async function picture(name: 'skin' | 'relief'): Promise<void> {
 }
 
 async function shape(): Promise<void> {
-  const raw = await (await fetch(from('hand.glb'))).arrayBuffer();
+  const raw = await unpacked(await (await fetch(from('hand.glb'))).arrayBuffer());
   const long = new Uint32Array(raw, 12, 1)[0];
   const head = (JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 20, long))) as { extras: { levels: { corners: number; triangles: number }[] } }).extras;
   let at = 28 + long;

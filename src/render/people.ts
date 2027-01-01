@@ -40,7 +40,7 @@ interface Stance {
   gunSide: number;
   /** How freely the arms swing along, if not at all a little. */
   loose?: number;
-  /** Elbows back, for hands in pockets. */
+  /** Elbows back, for hands in pockets. Below 0 they come forward. */
   back?: number;
 }
 const STAND: Stance = { handR: [0.2, 1.0, -0.2], handL: [-0.05, 0.98, -0.3], lean: 0.02, nod: 0, hunch: 0, sink: 0, gunDown: 0.7, gunSide: 0.75 };
@@ -65,7 +65,7 @@ const STANCES = {
 const IDLE: readonly Stance[] = [
   { ...STAND, handR: [0.26, 0.84, -0.03], handL: [-0.26, 0.84, -0.05], loose: 1 },
   { ...STAND, handR: [0.215, 0.9, -0.03], handL: [-0.215, 0.9, -0.03], hunch: 0.35, nod: 0.06, back: 1 },
-  { ...STAND, handR: [-0.15, 1.19, -0.17], handL: [0.12, 1.12, -0.13], lean: -0.03, hunch: 0.15 },
+  { ...STAND, handR: [-0.11, 1.2, -0.27], handL: [0.09, 1.13, -0.23], back: -0.7, lean: -0.03, hunch: 0.15 },
 ];
 /** And this is most of what they do. */
 const PHONE: Stance = { ...STAND, handR: [0.085, 1.2, -0.27], handL: [-0.26, 0.84, -0.05], lean: 0.05, nod: 0.42, hunch: 0.3, loose: 0.6 };

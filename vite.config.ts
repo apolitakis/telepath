@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { packModels } from './tools/pack.ts';
 
 let build = 'source';
 try {
@@ -20,6 +21,6 @@ export default defineConfig({
     assetsInlineLimit: 100_000_000,
     chunkSizeWarningLimit: 20_000,
   },
-  plugins: [viteSingleFile({ removeViteModuleLoader: true })],
+  plugins: [viteSingleFile({ removeViteModuleLoader: true }), { name: 'pack', apply: 'build', closeBundle: () => packModels('dist') }],
   test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
 });

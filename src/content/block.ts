@@ -328,5 +328,8 @@ export const DOORS: readonly DoorDef[] = [
   { id: 'side', x0: 13.85 - D, x1: 13.85 + D, z0: -21.6, z1: -20.4, y0: UP, y1: UP + 2.2 },
 ];
 
+/** Where one can fly: between the fronts, and well over the roofs that can be walked on. */
+export const BLOCK_AIR = { x0: -30, z0: -30, x1: 30, z1: 22.6, top: 36 } as const;
+
 export const PRIZE = { x: 10.2, y: UP + 1.15, z: -12.6 };
 export const START = { x: 0, y: 0, z: 21, yaw: 0 };

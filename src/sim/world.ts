@@ -2,18 +2,19 @@ import type { Box, DoorDef } from './types.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { PLAYER, ruling, type Feeling } from './mind.ts';
+import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { armed, newArm, stepGuns, type Arm } from './guns.ts';
 import { Rng } from './rng.ts';
-import { Space, type Door } from './solid.ts';
+import { moveBody, Space, type Door } from './solid.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
 
 /** Something that just happened, for eyes, ears and hands. */
 export interface Happening {
-  what: 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'door' | 'locked' | 'back'
+  what: 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'soar' | 'sink' | 'door' | 'locked' | 'back'
     // People: a footstep, words, a call to friends, taking aim, a shot, a bullet that lands, a fall, a shove, a lie that breaks.
     | 'tread' | 'say' | 'call' | 'aim' | 'shot' | 'impact' | 'fall' | 'shove' | 'doubt'
     // The player: a jab goes out, finds a mind, breaks its focus, or finds nothing. Hurt, and knocked out.
@@ -62,6 +63,9 @@ export interface Place {
   prize?: Spot;
   /** How far people can walk, and how high: x, z, x, z, y. */
   reach?: readonly [number, number, number, number, number];
+  /** Where one can fly, and what stands in the way up there without ever being drawn by the block. */
+  air?: Air;
+  hulls?: readonly Box[];
 }
 
 export interface Stand extends Spot {
@@ -125,7 +129,7 @@ const SHOT_SPEED = 42;
 const REST = 240;
 
 export function createWorld(place: Place, seed: string, situation: Situation = { id: 'empty', name: 'Nobody', people: [] }, kinds: Record<string, Kind> = {}, old?: World): World {
-  const space = new Space(place.boxes, place.doors);
+  const space = new Space(place.hulls ? [...place.boxes, ...place.hulls] : place.boxes, place.doors);
   const { x, y, z, yaw } = situation.start ?? place.start;
   const people = situation.people.map((cast, i) => newPerson(i + 1, kinds[cast.kind], cast));
   // People who start together know each other.
@@ -202,8 +206,11 @@ export function doorAhead(w: World): Door | null {
   return best;
 }
 
+/** What hands do, and so can't while you fly. */
+const HANDS = BUTTON.spike | BUTTON.left | BUTTON.right | BUTTON.next | BUTTON.prev | BUTTON.one | BUTTON.two | BUTTON.three | BUTTON.four | BUTTON.gun | BUTTON.load;
+
 /** How loud feet are, in meters of walking. */
-const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9 } as const;
+const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0 } as const;
 
 export function step(w: World, input: InputFrame): void {
   w.happened = [];
@@ -211,6 +218,11 @@ export function step(w: World, input: InputFrame): void {
   if (p.gone) {
     p.held = input.buttons;
     p.pressed = 0;
+    p.flying = false;
+    if (!p.grounded && !p.climb) {
+      p.vy -= 19 * DT;
+      moveBody(w.space, p, DT);
+    }
   } else {
     if (w.powers.ride) {
       // The body stands where you left it.
@@ -221,7 +233,13 @@ export function step(w: World, input: InputFrame): void {
       // Creeping is nearly silent, and running isn't.
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
-    });
+    }, w.place.air);
+    // Both hands hold the air.
+    if (p.flying) {
+      input = { ...input, buttons: input.buttons & ~HANDS };
+      p.pressed &= ~HANDS;
+      p.held &= ~HANDS;
+    }
     if (!pick(w, input)) stepPowers(w, input);
     stepGuns(w, input);
     if (idle(w) && !armed(w)) stepSpike(w, input);

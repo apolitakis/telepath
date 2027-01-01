@@ -92,6 +92,8 @@ export class Gamepads {
 
   private readonly list: () => readonly (PadLike | null)[];
   private readonly held = new Map<number, Set<PadButton>>();
+  /** Buttons that were down when something else took over. They count again once they have been let go. */
+  private readonly spent = new Set<PadButton>();
   private current = -1;
   private pad: PadLike | null = null;
   private readonly steps = new Repeater();
@@ -146,6 +148,7 @@ export class Gamepads {
       return;
     }
     this.pad = mine;
+    for (const button of this.spent) if (!this.held.get(mine.index)?.has(button)) this.spent.delete(button);
     this.device = maker(mine.id);
     this.move = stick(mine.axes[0], mine.axes[1]);
     this.aim = stick(mine.axes[2], mine.axes[3]);
@@ -180,8 +183,13 @@ export class Gamepads {
   }
 
   /** Every button that is down on the controller in use. */
-  get holding(): Iterable<PadButton> {
-    return this.held.get(this.current) ?? [];
+  get holding(): PadButton[] {
+    return [...(this.held.get(this.current) ?? [])].filter((button) => !this.spent.has(button));
+  }
+
+  /** What is down now has done its work: the press that starts the game is no jump in it. */
+  spend(): void {
+    for (const button of this.held.get(this.current) ?? []) this.spent.add(button);
   }
 
   /** Shakes the controller, both 0 to 1. A weaker shake never cuts off a stronger one. */

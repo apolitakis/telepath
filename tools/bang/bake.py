@@ -284,9 +284,9 @@ def sheet(file, sounds, mono):
         print(f'{name:16s} {(at - begun) / OUT:5.1f} s  ' + ' '.join(f'{p} {len(t)}' for p, t in parts.items()))
     whole = np.concatenate(rows)
     whole = whole.mean(1) if mono else whole
-    path = os.path.join(ROOT, 'public', 'sounds', file + '.wav')
-    sf.write(path, whole + (rng.random(whole.shape) - rng.random(whole.shape)) / 65536, OUT, subtype='PCM_16')
-    print(f'{file}.wav, {os.path.getsize(path) / 1e6:.1f} MB')
+    path = os.path.join(ROOT, 'public', 'sounds', file + '.flac')
+    sf.write(path, whole + (rng.random(whole.shape) - rng.random(whole.shape)) / 65536, OUT, format='FLAC', subtype='PCM_16', compression_level=1.0)
+    print(f'{file}.flac, {os.path.getsize(path) / 1e6:.1f} MB')
     return where
 
 

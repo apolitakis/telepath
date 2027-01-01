@@ -1,5 +1,5 @@
 /** Squeezes the models of a finished build. They keep their names and stay whole files, and `src/render/files.ts` unpacks them. */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const pad = (b: Buffer, to: number, by: string): Buffer => Buffer.concat([b, Buffer.alloc(-b.length & (to - 1), by)]);
@@ -108,10 +108,14 @@ export function wrap(model: Buffer): Buffer {
   return Buffer.concat([head, json, middle, bin]);
 }
 
+/** Models that no map shows. Take one off this list when a map gets it. */
+const IDLE = /^(?:desk|turnstile|umbrella)(?:-far)?\.glb$/;
+
 export function packModels(dir: string): void {
   for (const f of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!f.isFile() || !f.name.endsWith('.glb')) continue;
     const path = `${f.parentPath}/${f.name}`;
+    if (IDLE.test(f.name)) { rmSync(path); continue; }
     const model = readFileSync(path);
     const small = wrap(model);
     if (small.length < model.length * 0.97) writeFileSync(path, small);

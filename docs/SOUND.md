@@ -65,19 +65,19 @@ Shots, slides, bolts and cases are cut from real recordings, all free of conditi
 
 **A new gun:** add it to `SHOTS` and `HANDS` in `tools/bang/recipe.py`, bake, add it to `VOICES` and `LOADING` in `guns.ts` and to `FIRING` in `src/listen/firing.ts`. Until then it sounds like the pistol. A happening says which gun it was in `gun`, and `how` is how long a movement takes, in seconds.
 
-**Baking** takes half a minute and needs numpy, scipy, soundfile and ffmpeg. It writes `public/sounds/*.wav` and `src/assets/gun-sounds.json`:
+**Baking** takes half a minute and needs numpy, scipy, soundfile and ffmpeg. It writes `public/sounds/*.flac` and `src/assets/gun-sounds.json`:
 
     git clone --filter=blob:none --no-checkout https://github.com/buddingmonkey/FreeFirearmsSFXLibrary lib   # then check out only the folders in recipe.py, all of it is 3.4 GB
     npm pack game-sound-effects@0.2.6                                                                       # then unpack it
     python3 tools/bang/bake.py lib package/public/sounds
 
-The files are WAV, since a private page serves them and MP3 adds a delay at the start. `npm run sounds -- gun-` renders every gun in a street, a plaza and a room. If the files don't load, every sound has a plain synthesized stand-in.
+The files are FLAC: every sample of a WAV at a third of its size, where MP3 adds a delay at the start. `npm run sounds -- gun-` renders every gun in a street, a plaza and a room. If the files don't load, every sound has a plain synthesized stand-in.
 
 ## Alex's notes
 
 1. They are in the page's database (slug `913a269b-4242-4fda-a9c8-16c5a6a67b9e`), collection `notes`: `about` says the place in words, `song`, `bar` (from 0) and `level` say it exactly, and `build` is the commit that was playing
 2. Change the sound and check it with `npm run sounds`
 3. Write what was done into the note's `answer`, in one plain line. It shows under the note
-4. `npm run listen` builds the page into `out/listen`. Publish `index.html` and `sounds/*.wav` over the same page, never a new one, and keep its declared `db` and `comments`
+4. `npm run listen` builds the page into `out/listen`. Publish `index.html` and `sounds/*.flac` over the same page, never a new one, and keep its declared `db` and `comments`
 
 For a matter of taste, keep the old version beside the new one so that Alex can switch between them.

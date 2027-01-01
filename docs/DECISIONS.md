@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The gun recordings are FLAC,** 2027-01-01. The private page holds 256 MiB at most and was full. FLAC keeps every sample and takes a third of the room, so nothing sounds different, and no detail had to go. Three models that no map shows stay out of the build. Undo with `git log -- tools/pack.ts public/sounds`
 - **The delivery van has real windows,** 2027-01-01. Next to the new cars its painted glass looked flat. Now there is a cab with a plaster gull, and shelves of parcels that are addressed to places in the city. Undo with `git log -- art/props/van.py`
 - **Every market stall belongs to somebody with a trade,** 2027-01-01. Six heaps of bottles and fruit said nothing about the city. Eight sellers now deal in second-hand hands, fish, skewers, spices, machine parts, masks, keys and greens, and every one of them has something that isn't quite goods. Undo with `PLAZA` in `src/render/dress/night.ts`
 - **Menus, prompts and tutorial text grow with the screen and keep to the middle 16:9,** 2027-01-01. Alex plays at 3440 by 1440, where everything was drawn as small as on a laptop and the menu sat at the far left edge. Above 900 pixels of height the interface grows by the same share, and Interface Scale under Accessibility makes it smaller or larger. Undo `fit` in `src/ui/fit.ts` and `zoom: var(--ui)` in `src/ui/theme.css`

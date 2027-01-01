@@ -40,7 +40,7 @@ def build(w):
             d, hh = WIDE - 0.008, h - 0.006
             w.box(color, 0, 0, -0.018, d, hh, 0.0, 0.003)
             # a field pressed into the sheet, hinges, air slots
-            w.box(color, 0.055, 0.035, -0.001, d - 0.085, hh - 0.035, 0.0018, 0.0015)
+            w.box(color, 0.055, 0.035, -0.016, d - 0.085, hh - 0.035, 0.0018, 0.0015)
             for q in (0.16, 0.84):
                 w.tube('steel', [(0.0, hh * q - 0.022, 0.003), (0.0, hh * q + 0.022, 0.003)], 0.005, 10)
             for k in range(4):

@@ -21,7 +21,7 @@ def build(w):
         # doors for repair, a light line along the floor, sensors that count legs
         with w.push(rot_y(90 * s) @ move(0, 0, 0.128)):
             for a, b in ((-0.80, -0.27), (-0.26, 0.26), (0.27, 0.80)):
-                w.box('case#a4a9aa', a, 0.16, -0.002, b, 0.74, 0.0025, 0.0015)
+                w.box('case#a4a9aa', a, 0.16, -0.05, b, 0.74, 0.0025, 0.0015)
             w.box('strip', -0.80, 0.105, -0.002, 0.80, 0.117, 0.002, 0.0)
             w.box('black', -0.80, 0.80, -0.002, 0.80, 0.865, 0.0015, 0.0005)
             for k in range(14):
@@ -77,7 +77,7 @@ def age(s):
             d.rounded_rectangle((10, 10, w - 11, h - 11), 80, '#0b3fa8' if q > 0 else '#3a0c0c')
             d.rounded_rectangle((50, 50, w - 51, h - 51), 60, None, '#8fd0ff' if q > 0 else '#ff6a5a', 14)
             write(d, 'IC', w / 2, 90, 190, '#ffffff', 'bebas-neue', 400, middle=True)
-            write(d, 'カードをタッチ' if q > 0 else '出口専用', w / 2, 320, 62, '#ffffff', weight=800, middle=True)
+            write(d, 'カードをタッチ' if q > 0 else '出口専用', w / 2, 330, 50, '#ffffff', weight=800, middle=True)
         lit(a.label(560, 590, pad), (0, 1.032, q * 0.50), (q, 0, 0), (0, 0, -q), 0.200, 0.55)
         def told(d, w, h):
             d.rectangle((0, 0, w, h), '#04141c' if q > 0 else '#1c0404')
@@ -96,7 +96,7 @@ def age(s):
     for q in (1, -1):
         s.stamp(a.label(1200, 130, lambda d, w, h: write(d, '新月地下鉄  東港七丁目', w / 2, 10, 90, '#22262a', weight=800, middle=True)), (q * 0.1305, 0.66, 0), (0, 0, -q), (0, 1, 0), 0.46, depth=0.004, rough=0.4)
     s.stamp(a.label(420, 160, lambda d, w, h: write(d, 'NO SIGNAL', w / 2, 26, 92, '#e8d23a', 'anton', 400, middle=True), '#141414', 12), (0.1305, 0.38, 0.55), (0, 0.1, -0.995), (0, 0.995, 0.1), 0.10, depth=0.004, rough=0.5, wear=step(0.28, 0.40, s.noise(0.012, 117)))
-    hole = a.chips(s, p, seed=711, much=0.45, size=0.012, thick=0.0002)
+    hole = a.chips(s, p, seed=711, much=0.14, size=0.009, thick=0.0002)
     a.scratches(s, p + s.of('top'), 260, seed=712, long=0.10)
     a.scratches(s, s.of('flap'), 120, seed=713, long=0.06, color=(0.35, 0.16, 0.12))
     # bags and knees at the same height for twenty years

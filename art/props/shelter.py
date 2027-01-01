@@ -107,7 +107,7 @@ PANES = [[(a + 0.035, 0.22, Z0 + 0.035), (b - 0.035, 0.22, Z0 + 0.035), (b - 0.0
 def ad():
     """A company asks for memories, politely."""
     from brands import Print, MIN
-    p = Print(600, 910, seed=12, zoom=2.0)
+    p = Print(600, 910, seed=12, zoom=1.0)
     w, h = p.w, p.h
     p.fade(['#07151c', '#0d3a44', '#1f8f8a', '#f2b27a', '#f7d9b4'])
     p.disc(0, h * 0.62, w * 0.25, '#fff0d4')
@@ -124,25 +124,30 @@ def ad():
     p.words('まだ要りますか。', 0, h * 0.135, 62, '#fff4de', MIN)
     p.words('高価買取・即日お支払い・痛みはありません', 0, h * 0.235, 21, '#bfe8e2', MIN)
     p.card(-w * 0.5, h * 0.905, w * 0.5, h, '#f4f0e6', 0)
-    p.words('記憶銀行', -w * 0.20, h * 0.918, 50, '#0d3a44', 'dela-gothic-one')
-    p.words('MEMORY BANK  東港支店 この先 200m →', w * 0.20, h * 0.935, 16, '#0d3a44', weight=800)
+    p.words('記憶銀行', -w * 0.27, h * 0.920, 46, '#0d3a44', 'dela-gothic-one')
+    p.words('MEMORY BANK', w * 0.24, h * 0.922, 20, '#0d3a44', weight=800)
+    p.words('東港支店 この先 200m →', w * 0.24, h * 0.953, 18, '#0d3a44', weight=800)
     p.grain()
     return p.done(1)
 
 
 def other():
     from brands import Print, DELA
-    p = Print(600, 910, seed=13, zoom=2.0)
+    p = Print(600, 910, seed=13, zoom=1.0)
     w, h = p.w, p.h
     p.fade(['#ff5a2a', '#ffb02a', '#ffe48a'])
     p.rays(0, h * 0.60, 20, h, 34, '#ffc84a')
     p.disc(0, h * 0.60, w * 0.36, '#b5121b')
     p.disc(0, h * 0.60, w * 0.33, '#f6e6c8')
     p.disc(0, h * 0.60, w * 0.29, '#c8742a')
-    for k in range(26):
-        t = np.linspace(0, 1, 40)
-        a = p.rnd.uniform(-0.8, 0.8)
-        p.line([(w * 0.25 * (2 * q - 1) * 0.9, h * 0.60 + h * 0.13 * a + 9 * np.sin(q * 14 + k)) for q in t], '#f8d67a', 4.5)
+    for k in range(44):
+        t = np.linspace(-1, 1, 60)
+        a = p.rnd.uniform(-0.92, 0.92)
+        wide, turn = w * 0.262 * (1 - a * a) ** 0.5, 0.35 + p.rnd.uniform(-0.25, 0.25)
+        at = [(wide * q, w * 0.262 * a + 9 * np.sin(q * 8 + k) * (1 - q * q)) for q in t]
+        at = [(x * np.cos(turn) - y * np.sin(turn), h * 0.60 + x * np.sin(turn) + y * np.cos(turn)) for x, y in at]
+        p.line(at, '#a85a1c', 7.5)
+        p.line(at, ['#f8d67a', '#f2c65e', '#ffe39a'][k % 3], 5)
     for x, y in ((-60, -40), (50, 30)):
         p.disc(x, h * 0.60 + y, 46, '#fffaf0')
         p.disc(x + 4, h * 0.60 + y, 24, '#ff9a1a')

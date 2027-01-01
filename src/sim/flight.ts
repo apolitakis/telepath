@@ -24,9 +24,12 @@ const RISE = 9;
 const FAST_RISE = 20;
 const BURST = 15;
 const BURST_REST = 40;
-/** Lift used a second: always, for every meter climbed, and for going fast. */
-const HANG = 0.035;
-const CLIMB = 0.0022;
+/**
+ * Lift used a second: always, for every meter climbed, and for going fast. From the street that is a bit under 300 m up in
+ * one go when you fly steeply and 200 by the button alone, so the tallest towers take one rest on a lower roof.
+ */
+const HANG = 0.03;
+const CLIMB = 0.0014;
 const SPEED = 0.03;
 const BURST_COST = 0.05;
 /** From here up there are only roofs, in meters. */

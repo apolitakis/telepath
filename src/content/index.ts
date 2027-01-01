@@ -5,10 +5,10 @@ export { DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_START
 export { DISTRICT_SITUATIONS, DISTRICT_STANDS } from './district-people.ts';
 export { ARMOR, GUNS } from './guns.ts';
 export { hintsOf } from './hints.ts';
-export { LESSONS } from './lessons.ts';
+export { LESSONS, stepsFor } from './lessons.ts';
 export { ALL, COURSE, ROOF_AIR, DECK, LIFT, ROOF_PEOPLE, ROOFTOP, TEACHERS } from './roof.ts';
 export { SYSTEMS } from './systems.ts';
 export { KINDS } from './people.ts';
 export { OFFERED, SITUATIONS } from './situations.ts';
-export { DEMO } from './demo.ts';
+export { DEMO, scenesFor } from './demo.ts';
 export { farBoxes, MILE_AIR } from './mile/index.ts';

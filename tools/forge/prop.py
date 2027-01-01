@@ -240,9 +240,9 @@ def main():
         for list_, share in ((near, 0.5), (far, 0.06)):
             used, h = fewer(p, n, u, g, share, 0.02)
             list_.append(('pane', [(p[used], n[used], u[used], h)], None, 0))
-    for end, list_, quality in (('', near, {'color': 82, 'normal': 80, 'orm': 76, 'glow': 84}), ('-far', far, None)):
+    for end, list_ in (('', near), ('-far', far)):
         called, meshes, pics, much = list_[0]
-        size_ = glb.write(f'public/props/{name}{end}.glb', called, meshes, pics, quality, glow=much, more=list_[1:])
+        size_ = glb.write(f'public/props/{name}{end}.glb', called, meshes, pics, glow=much, more=list_[1:])
         print(f"{name}{end}: {sum(len(q[3]) for p in list_ for q in p[1])} triangles, {size_ / 1e6:.2f} MB; {time.time() - t0:.0f} s", flush=True)
     for i, (eye, at, lens) in enumerate([] if 'blind' in sys.argv else m.EYES if 'all' in sys.argv else m.EYES[:1]):
         picture(f'out/forge/look/{name}-{i}.png', [(v, nc, f, uv, pics, much) for _, v, nc, f, uv, pics, much in parts], eye, at, lens)

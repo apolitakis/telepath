@@ -34,6 +34,8 @@ export const SCENES: Record<string, Scene> = {
   x_trees: { query: 'map=crossing&at=-10,0,49.5,-18,6' },
   x_tickets: { query: 'map=crossing&at=-13.5,-4.5,-9.4,52,0' },
   x_booth: { query: 'map=crossing&at=24.8,0,7.2,128,2' },
+  x_beds: { query: 'map=crossing&at=-54.5,0,-32.6,-20,-14' },
+  x_bed: { query: 'map=crossing&at=16,0,25.6,70,-16' },
   x_hall: { query: 'map=crossing&at=34,0,-12,-50,4' },
   x_alley: { query: 'map=crossing&at=30.5,0,-28,0,6' },
   x_mall: { query: 'map=crossing&at=17,0,32,-115,6' },

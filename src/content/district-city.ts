@@ -162,7 +162,6 @@ const TOWERS: readonly Tower[] = ((): Tower[] => {
 
 /** Props without a box: over heads, flat on walls, or too low to stop at. */
 const hung = (file: string, list: readonly (readonly [x: number, y: number, z: number, turn: number])[], size?: number): Prop[] => list.map(([x, y, z, turn]) => ({ file, at: [x, y, z], turn, size }));
-const some = (n: number): number => { const v = Math.abs(Math.sin(n * 12.9898) * 43758.5453); return v - Math.floor(v); };
 const PROPS: readonly Prop[] = [
   ...STOOD.map(({ file, x, y, z, turn, size }): Prop => ({ file, at: [x, y, z], turn, size })),
   ...([['streetlamp', LAMPS], ['signal', SIGNALS], ['shelter', SHELTERS]] as const).flatMap(([file, list]) => list.map(([x, z, turn]): Prop => ({ file, at: [x, 0, z], turn }))),
@@ -182,22 +181,6 @@ const PROPS: readonly Prop[] = [
     return { file: 'meter', at: [x + Math.cos(a) * along, y + (i % 2) * 0.42, z - Math.sin(a) * along], turn };
   })),
   ...hung('manhole', [[-3.4, ROAD, -22, 0], [3.2, ROAD, 27, 40], [1.4, ROAD, -44, 80], [-24, ROAD, 1.6, 10], [30, ROAD, -1.8, 60], [52, ROAD, 2, 30], [-46, ROAD, -2.4, 0], [30.4, 0, -28, 20], [47.6, 0, -36, 70], [-28, 0, -35.5, 0]].map(([x, y, z, t]) => [x, y + 0.012, z, t] as const)),
-  // Something green in every planter, and nobody knows who waters it.
-  ...DISTRICT.filter((b) => b.skin === 'planter').flatMap((b, k) => {
-    const alongX = b.x1 - b.x0 > b.z1 - b.z0;
-    const long = Math.max(b.x1 - b.x0, b.z1 - b.z0);
-    const [mx, mz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
-    const wide = Math.min(b.x1 - b.x0, b.z1 - b.z0);
-    const rows = wide > 1.8 ? 2 : 1;
-    const n = Math.max(2, Math.round(long / 0.78));
-    return Array.from({ length: n * rows }, (_, i): Prop => {
-      const r = (q: number): number => some(k * 31 + i * 7 + q);
-      const t = ((Math.floor(i / rows) + 0.5 + (r(1) - 0.5) * 0.4) / n - 0.5) * (long - 0.5);
-      const off = (rows === 2 ? (i % 2 ? 0.28 : -0.28) * wide : 0) + (r(2) - 0.5) * 0.2;
-      const low = r(5) < 0.58;
-      return { file: low ? 'plant-low' : 'plant-tall', at: [mx + (alongX ? t : off), b.y1 - (low ? 0.45 : 0.55), mz + (alongX ? off : t)], turn: r(3) * 360, size: low ? 1.2 + r(4) * 0.5 : 0.95 + r(4) * 0.45 };
-    });
-  }),
 ];
 
 const VENTS: Area['vents'] = [

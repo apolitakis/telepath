@@ -7,6 +7,7 @@ import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { each, onFront, type Front } from './common.ts';
+import { bed } from './green.ts';
 import { column, cooler, front, little, market, posters, shine, shop, side } from './night.ts';
 import { cells, desk, monitor, plinth, rack, table } from './night-rooms.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
@@ -45,6 +46,8 @@ export function district(s: Shape): void {
   for (const { kind, box: b } of PIECES) PIECE[kind](s, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1);
   overhead(s);
   roofs(s);
+  // Something green in every planter, and nobody knows who waters it.
+  for (const [i, b] of DISTRICT.filter((q) => q.skin === 'planter').entries()) bed(s, b.x0, b.z0, b.x1, b.z1, b.y1, `crossing bed ${i}`);
   // Things from files aren't in the baked light, so something dark inside them throws their shadow.
   for (const { file, x, y, z, turn } of STOOD) if (file !== 'bollard') s.put([x, y, z], [0, turn, 0], 1, () => {
     const dark: Paint = { mat: 'rubber', color: 0x050505 };

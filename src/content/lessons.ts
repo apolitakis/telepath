@@ -89,7 +89,7 @@ export const LESSONS: readonly Lesson[] = [
       { say: 'The guard is about to shoot. Hold {listen} for Bullet Time', why: 'The ring in the middle shows your focus. Everything you do uses it', mark: 1, begin: (w) => shoots(w, 1), done: (w, m) => w.powers.slow === 1 && m.listened > 50 },
       { say: 'Face the guard and hold {left} to Stop Bullets', why: 'Keep holding until they hang in the air', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'stopped') },
       { say: 'Stop them again, then press {right} to send them back', why: 'Keep {left} held while you press it', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'return') },
-      { only: 'basic', say: 'Look at a guard and press {spike} to Kick', why: 'You lunge from a few steps away. It works from the air too', mark: (w) => w.people.find((p) => !p.down) ?? null, begin: calmDown, done: (w) => did(w, 'kick') },
+      { only: 'basic', say: 'Look at a guard and press {spike} to Strike', why: 'You lunge from a few steps away. It works from the air too', mark: (w) => w.people.find((p) => !p.down) ?? null, begin: calmDown, done: (w) => did(w, 'kick') },
       { only: 'all', say: 'Hold {left} on the other guard to lift him', why: 'Let go to drop him, or press {right} to throw him', mark: 2, begin: calmDown, done: (w) => did(w, 'thud') },
       { only: 'all', say: 'Tap {left} on a guard to take his gun', why: 'People without a gun are pulled to you', mark: (w) => w.people.find((p) => !p.down && !p.disarmed) ?? null, begin: calmDown, done: (w) => did(w, 'snatch') },
       { only: 'all', say: 'Press {right} at the ground to Push', why: 'It launches you. Aimed at people, it throws them', done: (w) => did(w, 'recoil') || did(w, 'push') },

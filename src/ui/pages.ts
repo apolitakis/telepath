@@ -8,7 +8,7 @@ export const CONTROLS: [Action, string][] = [
 ];
 
 /** What some of them do with the basic powers. Those with no words have nothing to do then. */
-const BASIC: Partial<Record<Action, string>> = { spike: 'Kick', listen: 'Bullet Time', left: 'Stop Bullets', right: 'Send bullets back', next: '', system: '', minds: '' };
+const BASIC: Partial<Record<Action, string>> = { spike: 'Strike', listen: 'Bullet Time', left: 'Stop Bullets', right: 'Send bullets back', next: '', system: '', minds: '' };
 
 /** What the lines in the world mean. */
 const LEGEND = (): HTMLElement => h('p.legend', null, h('i.gaze'), 'Somebody’s eyes', h('i.gun'), 'A gun', h('i.wire'), 'Your wire');

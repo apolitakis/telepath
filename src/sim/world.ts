@@ -36,8 +36,8 @@ export interface Happening {
     | 'dream' | 'send' | 'shatter' | 'unmade'
     // Choir: somebody joins or leaves, all of them get an order, draw breath, and shout.
     | 'join' | 'unjoin' | 'order' | 'breath' | 'shout'
-    // Lucid: a leap, feet on a wall and off it, and the hard way down. Time crawls, and runs again. Somebody is gripped, pushed, kicked, or hits a wall.
-    | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'crawl' | 'resume' | 'grip' | 'push' | 'recoil' | 'kick' | 'thud' | 'boom' | 'burst'
+    // Lucid: a leap, feet on a wall and off it, and the hard way down. Time crawls, and runs again. Somebody is gripped, pushed, lunged at, struck, or hits a wall.
+    | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'crawl' | 'resume' | 'grip' | 'push' | 'recoil' | 'lunge' | 'kick' | 'thud' | 'boom' | 'burst'
     // A hand goes up against bullets, one stops, they fall, or go home, and one goes past. A gun leaves a hand. Nothing left, and somebody can't believe it.
     | 'palm' | 'stopped' | 'spill' | 'return' | 'close' | 'snatch' | 'spent' | 'awe'
     // The player's gun, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.

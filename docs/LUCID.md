@@ -1,12 +1,17 @@
 # Lucid, the kit you start with
 
-Alex asked for it on 1 January 2027: a default close to The Matrix and Star Wars, with very high jumps, limited flight and bullet time. The other five systems stay, one press of `G` away.
+Alex asked for it on 1 January 2027: a default close to The Matrix and Star Wars, with very high jumps, limited flight and bullet time. Later that day Alex called flying a keeper and asked for far fewer powers at the start. The setting Powers decides:
+
+- **Basic**, the default: Leap, Fly, Bullet Time, Stop Bullets with sending them back, and Strike
+- **All**: everything below, Spike, mind reading, the stands, and the other five systems on `G`
+
+**Strike** exists only with Basic: the main button lunges at whoever you look at, up to nine meters off, from the ground, the air or out of flight, and the punch sends them flying.
 
 **The idea:** the city is a thing everybody has agreed on. A telepath is the one who noticed. So you jump as high as you believe you can, and a bullet stops because you said so. Whoever sees it stops being sure of things, and that fear is what keeps this a telepath's kit.
 
 **The cost:** one store for all of it, called Focus. It is the thin ring around the dot. It fills up while you stand on your feet, and a bullet that just misses you gives some back.
 
-## What you can do now
+## What you can do with all of it
 
 | Power | How | What makes it more than a trick |
 |---|---|---|
@@ -14,7 +19,7 @@ Alex asked for it on 1 January 2027: a default close to The Matrix and Star Wars
 | **Fly** | Jump again in the air | Limited: it drains Focus, and then you sink |
 | **Hammer** | Crouch in the air | You come down, and everybody around you goes up. From higher up it reaches further |
 | **Wall run** | Run along a wall in the air | Jump kicks you off it, toward the next one |
-| **Kick** | Dash into somebody | They fly, and they knock over whoever they hit |
+| **Strike** | Dash into somebody | They fly, and they knock over whoever they hit |
 | **Bullet time** | Hold Listen | Time crawls for them, and less for you. Bullets leave rings in the air, so you can see where not to stand. Listening always meant paying attention, and this is all of it |
 | **Hold** | Hold the left hand | Lift a body and carry it where you look. Let go, and it keeps the speed you gave it. It takes helmets and drones too |
 | **No** | The same hand, when somebody shoots | Bullets stop in front of your palm and wait |
@@ -52,4 +57,4 @@ In the order Claude would build them.
 
 ## Where it is in the code
 
-Rules in `src/sim/lucid.ts` and `src/sim/flight.ts`, movement in `src/sim/player.ts`. Looks in `src/render/lucid.ts`, and the bent air in `src/render/finish.ts`. Sounds in `src/audio/lucid.ts`. The lesson and the seven scenes are in `src/content/lessons.ts` and `demo.ts`. Every number that decides how it feels is at the top of the two rule files.
+Rules in `src/sim/lucid.ts` and `src/sim/flight.ts`, movement in `src/sim/player.ts`. Looks in `src/render/lucid.ts`, and the bent air in `src/render/finish.ts`. Sounds in `src/audio/lucid.ts`. `powers.basic` in the rules is the short set. The lesson and the scenes are in `src/content/lessons.ts` and `demo.ts`. Every number that decides how it feels is at the top of the two rule files.

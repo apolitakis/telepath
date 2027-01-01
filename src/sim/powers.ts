@@ -107,7 +107,7 @@ export interface Powers {
   spent: boolean;
   /** Whether you fly with any powers in your hands, and not with Lucid alone. */
   wings: boolean;
-  /** Lucid with only its five plain powers: leap, fly, slow time, stop bullets, kick. Nothing else is there. */
+  /** Lucid with only its five plain powers: leap, fly, slow time, stop bullets, strike. Nothing else is there. */
   basic: boolean;
   /** The last mind each hand reached, for the eyes to follow. */
   last: Record<Side, number>;

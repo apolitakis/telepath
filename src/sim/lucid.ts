@@ -9,7 +9,7 @@
  * All of it comes out of one store, `player.lift`. Standing still in the world fills it, and so does a bullet that only
  * just misses. And whoever sees you do it loses a little of their own hold on what is possible: that is fear.
  *
- * `powers.basic` leaves five of these: leap, fly, slow time, stop bullets and send them back, and a kick that lunges.
+ * `powers.basic` leaves five of these: leap, fly, slow time, stop bullets and send them back, and a strike that lunges.
  */
 import { take as takeGun } from './guns.ts';
 import { BUTTON, type InputFrame } from './input.ts';
@@ -312,7 +312,7 @@ function dodge(w: World): void {
 /** How far off a lunge finds somebody, and how long it takes to gather for the next one. */
 const LUNGE = 9;
 const LUNGE_REST = 32;
-/** With the basic powers the main button kicks. You lunge at whoever you look at, down from the air and out of flight too. */
+/** With the basic powers the main button strikes. You lunge at whoever you look at, down from the air and out of flight too. */
 export function strike(w: World, input: InputFrame): void {
   const { player: me } = w;
   if (!w.powers.basic || !lucid(w) || me.gone || me.climb || me.dashRest > 0 || me.dash > 0 || !(me.held & BUTTON.spike)) return;
@@ -329,6 +329,7 @@ export function strike(w: World, input: InputFrame): void {
     dash: ticks + 2, dashRest: LUNGE_REST, airDash: me.grounded, flying: false, rise: 0,
   });
   tell(w, 'dash', 1, me.x, me.y, me.z, PLAYER, 7);
+  tell(w, 'lunge', ticks, me.x, me.y + 1.2, me.z, p?.id ?? PLAYER);
 }
 
 /** A dash ends in whoever fights you, or whoever you look at. */

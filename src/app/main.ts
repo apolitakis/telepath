@@ -247,7 +247,7 @@ function tick(from: InputFrame): void {
     else if (e.what === 'hush' && e.who === PLAYER) say('Hushed. Nothing leaves your head for a while', 2.6);
     else if (e.what === 'thing') sayThing();
     else if (e.what === 'leap') first('leap', 'Jump again up there, and you fly', 3);
-    else if (e.what === 'crawl') first('crawl', 'Time crawls while you listen', 3);
+    else if (e.what === 'crawl') first('crawl', 'Bullet Time uses up your focus', 3);
     else if (e.what === 'stopped') first('stopped', 'Your other hand sends them home', 3);
     else if (e.what === 'snatch') first('snatch', 'That was his gun', 2.2);
     else if (e.what === 'close') first('close', 'That close wakes you up. Focus comes back', 3);
@@ -632,8 +632,8 @@ pages.tools = (): Row[] => {
       for (const p of world.people) Object.assign(p.mind, { feels: { what: FEELINGS[moods], much: 1, about: -1 }, wants: { do: 'post' } });
     } },
     { label: 'Time', value: () => ['Stands still', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'You always move. Stands still stops only the others.' },
-    { label: 'Flying', value: () => (world.powers.wings ? 'With every power' : 'Only with Lucid'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Jump, and jump again in the air.' },
-    { label: 'Minds', value: () => (showMinds ? 'All five parts' : 'When you Listen'), change: () => void (showMinds = !showMinds), tip: 'What they see, believe, feel, want and remember.' },
+    ...(basic() ? [] : [{ label: 'Flying', value: () => (world.powers.wings ? 'With every power' : 'Only with Lucid'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Jump, and jump again in the air.' }]),
+    { label: 'Minds', value: () => (showMinds ? 'All five parts' : basic() ? 'Hidden' : 'When you Listen'), change: () => void (showMinds = !showMinds), tip: 'What they see, believe, feel, want and remember.' },
     ...(settings.guns > 0 ? [{ label: 'Gun', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Put away'), change: () => {
       // Around in a circle: the pistol, a guard's, none.
       holster();
@@ -917,7 +917,8 @@ window.addEventListener('keydown', (e) => {
   const go = way[e.code];
   if (go) pages.move(...go);
   else if (e.code === 'Enter' || e.code === 'Space') pages.press();
-  else if (e.code === 'Tab' && pages.open !== 'title') pages.onGo();
+  // The press that opened the page reaches this too, and must not close it again.
+  else if (e.code === 'Tab' && pages.open !== 'title' && !e.repeat && performance.now() - opened > 200) pages.onGo();
   // The press that lets go of the mouse opens a page, and some browsers report it only after that.
   else if (e.code === 'Escape' && pages.open !== 'title' && !e.repeat && performance.now() - opened > 200) pages.onGo();
   else return;

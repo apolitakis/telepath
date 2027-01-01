@@ -147,9 +147,9 @@ export const DEMO: readonly Scene[] = [
       ],
     },
     {
-      id: 'kick', name: 'Kick', only: 'basic', people: [guard(-1.6, 7, 180), guard(1.8, 9, 200)],
+      id: 'strike', name: 'Strike', only: 'basic', people: [guard(-1.6, 7, 180), guard(1.8, 9, 200)],
       moves: [
-        { say: 'Press {spike} to Kick', why: 'You lunge at whoever you look at', at: 1, press: 'spike', after: 1, wait: 110 },
+        { say: 'Press {spike} to Strike', why: 'You lunge at whoever you look at', at: 1, press: 'spike', after: 1, wait: 110 },
         { say: 'It works from the air too', at: 2, press: 'jump', hold: 26, wait: 4 },
         { at: 2, press: 'spike', after: 2, wait: 150 },
       ],
@@ -172,7 +172,7 @@ export const DEMO: readonly Scene[] = [
       id: 'snatch', name: 'Take the gun', only: 'all', people: [guard(-0.4, 5.6, 180)],
       moves: [
         { say: 'Tap {left} on a guard to take his gun', at: 1, press: 'left', after: 1, wait: 70 },
-        { say: 'Press {dash} into him to Kick', why: 'It sends him flying', at: 1, walk: [0, 1], after: 1, wait: 90, until: (w) => length(w.people[0].x - w.player.x, w.people[0].z - w.player.z) < 4 },
+        { say: 'Dash into him with {dash} to Strike', why: 'It sends him flying', at: 1, walk: [0, 1], after: 1, wait: 90, until: (w) => length(w.people[0].x - w.player.x, w.people[0].z - w.player.z) < 4 },
         { at: 1, press: 'dash', walk: [0, 1], after: 1, wait: 140 },
       ],
     },

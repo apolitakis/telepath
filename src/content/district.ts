@@ -271,7 +271,7 @@ const houses: Box[] = [
 // --- South-east: the station square, a tower on stilts, and the mall ---
 
 const [CX0, CX1] = [44, 62];
-const [SX0, SZ0, SZ1] = [14, 30, 50];
+export const [SX0, SZ0, SZ1] = [14, 30, 50];
 const MALL_ROOF_STAIRS: Rect = [15, 34, 17, 43];
 const ATRIUM: Rect = [25, 35.5, 37, 42.5];
 /** What holds the tower up. */

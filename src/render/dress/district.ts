@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -27,6 +27,9 @@ const COMPANY = 0x7f8cff;
 const AMBER = 0xff7a24;
 const SAME: V3 = [0, 0, 0];
 
+/** The tall shelves in the mall. */
+const SELLING = new Set(['lampwall', 'sweets', 'hatwall', 'tvwall']);
+
 export function district(s: Shape): void {
   for (const h of CROSSING.shines) if (!h.own) (h.kind === 'screen' ? screen : shine)(s, h);
   lampposts(s);
@@ -38,6 +41,7 @@ export function district(s: Shape): void {
   hall(s);
   square(s);
   mall(s);
+  trades(s);
   garage(s);
   flights(s);
   skywalk(s);
@@ -51,7 +55,10 @@ export function district(s: Shape): void {
   // Things from files aren't in the baked light, so something dark inside them throws their shadow.
   for (const { file, x, y, z, turn } of STOOD) if (file !== 'bollard') s.put([x, y, z], [0, turn, 0], 1, () => {
     const dark: Paint = { mat: 'rubber', color: 0x050505 };
-    if (file === 'taxi') s.box(-0.72, 0.18, -2.05, 0.72, 0.3, 2.05, dark, 0.05);
+    if (SELLING.has(file)) { s.box(-0.77, 0.05, 0.004, 0.77, 2.1, 0.014, dark, 0); s.box(-0.77, 0.05, 0.03, 0.77, 0.15, 0.38, dark, 0.01); }
+    else if (file === 'fishtank') s.box(-0.7, 0.06, 0.08, 0.7, 0.09, 0.5, dark, 0);
+    else if (file === 'records') s.box(-0.5, 0.1, 0.1, 0.5, 0.4, 0.6, dark, 0.02);
+    else if (file === 'taxi') s.box(-0.72, 0.18, -2.05, 0.72, 0.3, 2.05, dark, 0.05);
     else if (file === 'van') s.box(-0.62, 0.2, -1.6, 0.62, 0.34, 1.6, dark, 0.05);
     else if (file === 'lockers') s.box(-0.7, 0.05, 0.05, 0.7, 1.8, 0.45, dark, 0.03);
     else if (file === 'ticket') s.box(-0.38, 0.05, 0.05, 0.38, 1.7, 0.4, dark, 0.03);
@@ -445,6 +452,70 @@ function square(s: Shape): void {
 
 // --- The mall ---
 
+/** How each shop in the mall has dressed its walls: boards, striped paper, tiles or bare steel, a shelf of light over the goods, spots on a rail. */
+function trades(s: Shape): void {
+  const looks: { at: [number, number]; y: number; wall: Paint; other: Paint; line: number; kind: 'boards' | 'stripes' | 'tiles' | 'steel' }[] = [
+    { at: [SX0 + 0.3, 24.15], y: 0.02, wall: { mat: 'wood', color: 0x3c281a }, other: { mat: 'wood', color: 0x2a1a10 }, line: 0xffc07a, kind: 'boards' },
+    { at: [24.25, 35.35], y: 0.02, wall: { mat: 'paper', color: 0xe6c8c4 }, other: { mat: 'paper', color: 0xb04a58 }, line: 0xffd0d8, kind: 'stripes' },
+    { at: [35.45, 50], y: 0.02, wall: { mat: 'lacquer', color: 0x1c5064 }, other: { mat: 'lacquer', color: 0x2f8fa8 }, line: 0x7fe0ff, kind: 'tiles' },
+    { at: [SX0 + 0.3, 24.15], y: WALK, wall: { mat: 'wood', color: 0x1f3a30 }, other: { mat: 'wood', color: 0x15281f }, line: 0xd8ffdc, kind: 'boards' },
+    { at: [24.25, 35.35], y: WALK, wall: { mat: 'paper', color: 0xc8772a }, other: { mat: 'paper', color: 0x5a2a1a }, line: 0xffb04a, kind: 'stripes' },
+    { at: [35.45, 50], y: WALK, wall: { mat: 'steel', color: 0x33363c }, other: { mat: 'steel', color: 0x202226 }, line: 0x9fe8ff, kind: 'steel' },
+  ];
+  const Z = SZ1 - 0.3, HIGH = 4.96;
+  looks.forEach(({ at: [x0, x1], y, wall, other, line, kind }, shop) => {
+    const r = s.rng;
+    // The back wall whole, the sides from the front to the back. Each is drawn from its left end, seen from the room.
+    const sides: [V3, number, number][] = [[[x1, y, Z], 180, x1 - x0], [[x0, y, Z], 90, Z - 45.1]];
+    if (shop % 3 < 2) sides.push([[x1, y, 45.1], -90, Z - 45.1]);
+    for (const [from, turn, long] of sides) s.put(from, [0, turn, 0], 1, () => {
+      const wide = { boards: 0.16, stripes: 0.3, tiles: 0.3, steel: 1.2 }[kind];
+      const n = Math.max(1, Math.round(long / wide)), b = long / n;
+      const shade = (p: Paint): Paint => { const k = r.range(0.85, 1.12), c = p.color as number; return { ...p, color: [16, 8, 0].reduce((sum, q) => sum | (Math.min(255, Math.round(((c >> q) & 255) * k)) << q), 0) }; };
+      for (let i = 0; i < n; i++) {
+        const [a, c] = [i * b, (i + 1) * b];
+        if (kind === 'boards') s.box(a + 0.002, 0.14, 0, c - 0.002, HIGH, 0.014 + r.range(0, 0.004), shade(wall), 0.004);
+        else if (kind === 'stripes') s.box(a, 0.14, 0, c, HIGH, 0.006, i % 2 ? wall : other, 0);
+        else if (kind === 'tiles') for (let k = 0; k < 9; k++) s.box(a + 0.003, 0.14 + k * 0.3, 0, c - 0.003, 0.434 + k * 0.3, 0.012, shade((i * 5 + k * 3) % 11 === 0 ? other : wall), 0.004);
+        else {
+          s.box(a + 0.01, 0.14, 0, c - 0.01, 2.5, 0.02, wall, 0.006); s.box(a + 0.01, 2.52, 0, c - 0.01, HIGH, 0.02, other, 0.006);
+          for (const u of [a + 0.06, c - 0.06]) for (const v of [0.24, 2.4, 2.62, HIGH - 0.1]) s.ball([u, v, 0.02], 0.012, ZINC, 6);
+        }
+      }
+      if (kind === 'tiles') s.box(0, 2.84, 0, long, HIGH, 0.008, { mat: 'plaster', color: 0x24404a }, 0);
+      s.box(0, 0, 0, long, 0.14, 0.03, other, 0.005);
+      s.box(0, HIGH - 0.1, 0, long, HIGH, 0.05, other, 0.008);
+    });
+    // Over the goods: a deep board with a line of light below and boxes from the last delivery on top.
+    const [a, c] = [x0 + 0.5, x1 - (shop % 3 === 2 ? 3.4 : 0.5)];
+    s.box(a, y + 2.62, Z - 0.5, c, y + 2.68, Z - 0.02, kind === 'steel' || kind === 'tiles' ? ZINC : WOOD, 0.008);
+    s.box(a + 0.05, y + 2.608, Z - 0.46, c - 0.05, y + 2.62, Z - 0.43, light(line), 0.002);
+    for (let x = a + 0.4; x < c; x += 1.7) s.tube([[x, y + 2.62, Z - 0.44], [x, y + 2.25, Z - 0.03]], 0.014, DARK, 6);
+    for (let x = a + 0.1; x < c - 0.7;) {
+      const [w, h, d] = [r.range(0.3, 0.62), r.range(0.2, 0.44), r.range(0.28, 0.38)];
+      const card: Paint = { mat: 'paper', color: [0x8a6a44, 0x9a7a52, 0x7a5c3c, 0xb8b0a0][r.int(4)] };
+      if (r.next() < 0.78) s.put([x + w / 2, y + 2.68, Z - 0.24], [0, r.range(-7, 7), 0], 1, () => {
+        s.box(-w / 2, 0, -d / 2, w / 2, h, d / 2, card, 0.006);
+        s.box(-0.03, 0.01, -d / 2 - 0.002, 0.03, h + 0.002, d / 2 + 0.002, { mat: 'paper', color: 0xc8a878 }, 0);
+        s.box(-w / 2 + 0.04, h * 0.3, -d / 2 - 0.003, -w / 2 + 0.16, h * 0.62, -d / 2, { mat: 'paper', color: 0xe8e4da }, 0);
+        if (r.next() < 0.4) s.box(-w / 2 + 0.05, h, -d / 2 + 0.03, w / 2 - 0.09, h + r.range(0.1, 0.24), d / 2 - 0.05, { ...card, color: 0x6e5236 }, 0.006);
+      });
+      x += w + r.range(0.03, 0.2);
+    }
+    // Spots on a rail, each turned toward something for sale, and a pipe that came with the building.
+    s.box(x0 + 0.8, y + 4.62, 47.9, x1 - 0.8, y + 4.66, 47.94, BLACK, 0.006);
+    for (let x = x0 + 1.4; x < x1 - 1; x += 1.45) {
+      s.tube([[x, y + 4.62, 47.92], [x, y + 4.5, 47.92]], 0.01, BLACK, 6);
+      s.put([x, y + 4.44, 47.92], [-38, r.range(-16, 16), 0], 1, () => {
+        s.lathe([[0, 0.1], [0.04, 0.1], [0.05, 0.06], [0.056, -0.08], [0.05, -0.08], [0.045, -0.05]], BLACK, { round: 18 });
+        s.lathe([[0.046, -0.06], [0, -0.055]], light(line), { round: 18 });
+      });
+    }
+    for (const x of [x0 + 1, (x0 + x1) / 2, x1 - 1]) s.tube([[x, y + 4.66, 47.92], [x, y + 5.08, 47.92]], 0.012, BLACK, 6);
+    s.tube([[x0 + 0.02, y + 4.3, 46.1], [x1 - 0.02, y + 4.3, 46.1]], 0.05, ZINC, 10);
+  });
+}
+
 function mall(s: Shape): void {
   const r = s.rng;
   const fin: Paint = { mat: 'steel', color: 0x2e3033 };
@@ -483,13 +554,6 @@ function mall(s: Shape): void {
     for (const z of [31.6, 34.4]) s.tube([[14.6, y, z], [51.6, y, z]], 0.16, ZINC, 12);
     for (let x = 16; x < 51; x += 3.1) s.tube([[x, y + 0.34, 32.2], [x, y + 0.34, 35]], 0.02, { mat: 'paint', color: 0x8e1f16 }, 5);
     s.tube([[14.6, y + 0.3, 33], [51.6, y + 0.3, 33]], 0.03, { mat: 'paint', color: 0x8e1f16 }, 6);
-  }
-  // Boards over the shops inside, seen from the gallery too.
-  for (const y of [0.02, WALK]) {
-    [[20.4, 0], [30.6, 2], [43, 3]].forEach(([x, k]) => s.put([x, y + 3.05, 44.88], [0, 180, 0], 1, () => {
-      s.box(-3, 0, 0, 3, 0.56, 0.12, DARK, 0.02);
-      s.grid(1, 1, (u, v) => [lerp(-2.95, 2.95, u), lerp(0.04, 0.52, v), 0.128], ART.at(`fascia${(k + (y > 1 ? 1 : 0)) % 4}` as 'fascia0', { mat: 'lightbox', color: 0xffffff }), () => [0, 0, -9]);
-    }));
   }
   s.put([52, 0, 40], [0, -90, 0], 1, () => {
     for (const y of [0.02, WALK]) for (const x of [-3, -1, 1, 3]) {
@@ -775,11 +839,39 @@ const PIECE: Record<PieceKind, Piece> = {
     const [n, m] = [Math.max(1, Math.floor(w / 0.465)), Math.max(1, Math.floor((d + 0.1) / 0.4))];
     for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) for (let j = 0; j < 4 - (r.next() < 0.4 ? 1 : 0); j++) s.put([(i - (n - 1) / 2) * 0.465, 0.01 + j * 0.3, (k - (m - 1) / 2) * 0.39], [0, r.range(-2.5, 2.5), 0], 1, () => s.thing('crate'));
   }),
-  till: along((s, w, h, d) => {
-    s.box(-w / 2, 0, -d / 2, w / 2, h - 0.05, d / 2, { mat: 'wood', color: 0x3a2a20 }, 0.012);
-    s.box(-w / 2 - 0.03, h - 0.05, -d / 2 - 0.03, w / 2 + 0.03, h, d / 2 + 0.03, STONE, 0.01);
-    s.put([w * 0.3, h, 0], [0, 0, 0], 1, () => monitor(s, Math.round(w * 7), 0.4));
-    s.box(-w / 2 + 0.1, 0.12, -d / 2 - 0.012, w / 2 - 0.1, 0.14, -d / 2, light(0xffd9a0), 0.002);
+  /** A counter in the colors of its shop: lamps, sweets and fish below, hats, records and televisions above. */
+  till: (s, x0, y0, z0, x1, y1, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], SAME, 1, () => {
+    const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
+    const shop = (x0 < 24 ? 0 : x0 < 35 ? 1 : 2) + (y0 > 3 ? 3 : 0);
+    const [body, trim, line, top] = ([
+      [{ mat: 'wood', color: 0x3a2418 }, { mat: 'steel', color: 0xa8803c }, 0xffc07a, WOOD], [{ mat: 'paint', color: 0xe9dcd2 }, { mat: 'paint', color: 0xb8203a }, 0xffd0d8, STONE], [{ mat: 'paint', color: 0x123a4c }, { mat: 'paint', color: 0x2f8fa8 }, 0x7fe0ff, STONE],
+      [{ mat: 'wood', color: 0x1c3028 }, { mat: 'steel', color: 0x8a7a4a }, 0x8dff9a, WOOD], [{ mat: 'wood', color: 0x6a3a1a }, BLACK, 0xffb04a, WOOD], [DARK, ZINC, 0x9fe8ff, { mat: 'steel', color: 0x3c4446 }],
+    ] as [Paint, Paint, number, Paint][])[shop];
+    const f = -d / 2;
+    s.box(-w / 2, 0.1, f, w / 2, h - 0.05, d / 2, body, 0.012);
+    s.box(-w / 2 + 0.05, 0, f + 0.06, w / 2 - 0.05, 0.1, d / 2, BLACK, 0.004);
+    s.box(-w / 2 - 0.04, h - 0.05, f - 0.06, w / 2 + 0.04, h, d / 2 + 0.03, top, 0.012);
+    s.box(-w / 2 + 0.04, h - 0.062, f - 0.05, w / 2 - 0.04, h - 0.05, f - 0.03, light(line), 0.002);
+    const n = [6, 15, 20, 5, 9, 12][shop], step = (w - 0.12) / n;
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [-w / 2 + 0.06 + i * step, -w / 2 + 0.06 + (i + 1) * step];
+      // Panels in frames, stripes, tiles, or slots, as the trade likes it.
+      if (shop === 0 || shop === 3) for (const [q0, q1, r0, r1] of [[a + 0.02, b - 0.02, 0.16, 0.2], [a + 0.02, b - 0.02, 0.76, 0.8], [a + 0.02, a + 0.06, 0.2, 0.76], [b - 0.06, b - 0.02, 0.2, 0.76]]) s.box(q0, r0, f - 0.022, q1, r1, f, body, 0.006);
+      else if (shop === 1) { if (i % 2 === 0) s.box(a, 0.12, f - 0.014, b, h - 0.08, f, trim, 0.005); }
+      else if (shop === 2) for (let k = 0; k < 5; k++) s.box(a + 0.004, 0.12 + k * 0.16, f - 0.01, b - 0.004, 0.272 + k * 0.16, f, (i * 7 + k * 5) % 6 === 0 ? trim : body, 0.004);
+      else if (shop === 4) for (let k = 0; k < 2; k++) s.box(a + 0.03, 0.2 + k * 0.34, f - 0.016, b - 0.03, 0.48 + k * 0.34, f, k === i % 2 ? trim : { mat: 'wood', color: 0x8a5228 }, 0.01);
+      else s.box(a + step / 2 - 0.012, 0.12, f - 0.03, a + step / 2 + 0.012, h - 0.08, f, trim, 0.006);
+    }
+    if (shop === 0 || shop === 3 || shop === 4) {
+      // A rail for the feet.
+      s.tube([[-w / 2 + 0.08, 0.16, f - 0.12], [w / 2 - 0.08, 0.16, f - 0.12]], 0.018, trim, 10);
+      for (const x of [-w / 2 + 0.2, 0, w / 2 - 0.2]) s.tube([[x, 0.16, f - 0.12], [x, 0.16, f]], 0.01, trim, 6);
+    }
+    s.put([w * 0.36, h, 0.02], SAME, 1, () => monitor(s, Math.round(w * 7) + shop * 5, 0.4));
+    // A bell, a pad for the card, and paper that somebody will sort tomorrow.
+    s.lathe([[0, h + 0.05], [0.006, h + 0.049], [0.03, h + 0.04], [0.042, h + 0.016], [0.046, h + 0.012], [0.046, h], [0, h]], trim, { round: 20 });
+    s.put([w * 0.16, h, -0.16], [0, 12, 0], 1, () => { s.box(-0.04, 0, -0.08, 0.04, 0.035, 0.08, BLACK, 0.008); s.box(-0.03, 0.035, -0.07, 0.03, 0.037, -0.01, light(line), 0.001); });
+    for (let i = 0; i < 4; i++) s.put([-w * 0.42, h + i * 0.003, 0.05], [0, i * 23 - 30, 0], 1, () => s.box(-0.1, 0, -0.07, 0.1, 0.003, 0.07, { mat: 'paper', color: [0xe8e2d0, 0xd8c8a8, 0xf0ece0, 0xc8d4dc][i] }, 0.001));
   }),
   goods: along((s, w, h) => {
     const r = s.rng;

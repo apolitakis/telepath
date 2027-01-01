@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Six shops in the mall sell things only this city needs,** 2027-01-01. They all had the same gray shelf. Now they sell lamps that remember a room, sweets that taste of an afternoon, fish that forget your secret, hats lined with foil, second-hand sounds, and televisions whose programs are about you. Each has its own counter, walls and a name in bent neon. Undo `TRADES` in `src/content/district.ts`, `NAMES` in `src/content/district-city.ts` and `trades` in `src/render/dress/district.ts`
 - **The arcade has four games that exist nowhere else,** 2027-01-01. Plain boxes with one glowing sheet stood there. Now you thread a line through strangers' thoughts, play a detective mole, drive the last bus or win by forgetting. Three claw machines are full of plush moles, and the prizes include other people's memories. Undo `GAMES` and `CRANES` in `src/content/district.ts`
 - **Small things inside a room vanish sooner when you look from far outside,** 2027-01-01. From 25 meters on, a window shows little of them, and the crossing was over its limit of triangles. Undo with the line about `room` in `src/render/things.ts`
 - **The noodle room looks lived in,** 2027-01-01. Lamps hang over the tables, the dishes hang as tablets, regulars keep their bottles and the photos show this street. The shop in the crossing gets the same things. Undo `dining` in `src/render/dress/night-bar.ts` and the props in `src/content/night.ts`

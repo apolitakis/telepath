@@ -1,6 +1,6 @@
 """Takes one object through the bake and writes it for any scene.
 
-    python tools/forge/prop.py cooler [2048] [all] [shell | inside | again]     public/props/cooler.glb and cooler-far.glb, and a picture of it in out/forge/look
+    python tools/forge/prop.py cooler [2048] [all | blind] [shell | inside | again]     public/props/cooler.glb and cooler-far.glb, and a picture of it in out/forge/look
 """
 import importlib.util
 import json
@@ -234,7 +234,7 @@ def main():
         called, meshes, pics, much = list_[0]
         size_ = glb.write(f'public/props/{name}{end}.glb', called, meshes, pics, quality, glow=much, more=list_[1:])
         print(f"{name}{end}: {sum(len(q[3]) for p in list_ for q in p[1])} triangles, {size_ / 1e6:.2f} MB; {time.time() - t0:.0f} s", flush=True)
-    for i, (eye, at, lens) in enumerate(m.EYES if 'all' in sys.argv else m.EYES[:1]):
+    for i, (eye, at, lens) in enumerate([] if 'blind' in sys.argv else m.EYES if 'all' in sys.argv else m.EYES[:1]):
         picture(f'out/forge/look/{name}-{i}.png', [(v, nc, f, uv, pics, much) for _, v, nc, f, uv, pics, much in parts], eye, at, lens)
     print(f'done after {time.time() - t0:.0f} s')
 

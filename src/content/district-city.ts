@@ -6,6 +6,8 @@ import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.t
 
 /** Over the middle of every table, and along the front of the noodle shop. */
 const EATEN = EATING.map(([x0, z0, x1, z1]) => [(x0 + x1) / 2, (z0 + z1) / 2] as const);
+/** The boards over the shops in the mall: lamps, sweets, fish, hats, records, televisions. */
+const NAMES = [0.02, WALK].flatMap((y, k) => [19.4, 30.2, 42.8].map((x, i) => [x, y + 3.5, [[0xff9a34, 0xff4a86, 0x28b8ff], [0x4aff78, 0xff8a1c, 0xff4028]][k][i]] as const));
 const HUNG = [-23.6, -21.1, -13.5] as const;
 const COOL = [0.94, 1, 1.08] as const;
 const DARK_CEILING: Wear = { of: 'concrete_layers_02', bright: 0.45, color: 0.3 };
@@ -69,8 +71,6 @@ const SHINES: readonly Shine[] = [
     [28, 5, 29.85, 5.6, 1.3, 180, 0x4f9dff, 4], [48, 9.4, 29.85, 4.4, 1, 180, 0xffa01c, 3.4], [20, 9.2, 29.85, 4.6, 1.4, 180, 0xff2f6e, 3.8], [37, 9.2, 29.85, 4.6, 1.4, 180, 0x3dffa0, 3.6], [13.85, 5.2, 37.5, 4.2, 1.1, -90, 0xff6a1f, 3.8], [13.85, 9, 47, 3.6, 1.1, -90, 0x20d4ff, 3.4], [62.15, 4.4, 32.7, 2, 0.7, 90, 0xff3a5e, 3.2],
     // South-west: the parking house and the twins.
     [-13.85, 9.6, 30, 6.4, 1.5, 90, 0xff8a1c, 3.6], [-53, 7.6, 11.85, 8, 1.9, 180, 0xff3b52, 3.8], [-62.15, 5, 24, 4.4, 1.2, -90, 0x35e0c0, 3.4], [-62.15, 7, 40, 1.4, 4.6, -90, 0xffd23f, 3.2],
-    // Shops inside the mall, one color each.
-    [20.4, 4.1, 44.85, 3.4, 0.8, 180, 0xffd9a0, 2.6], [30.6, 4.1, 44.85, 4.2, 0.8, 180, 0xff5a8a, 2.6], [43, 4.1, 44.85, 5, 0.8, 180, 0x7fe0ff, 2.6], [20.4, 9.5, 44.85, 3.4, 0.8, 180, 0x8dff9a, 2.6], [30.6, 9.5, 44.85, 4.2, 0.8, 180, 0xffb04a, 2.6], [43, 9.5, 44.85, 5, 0.8, 180, 0xff5a3c, 2.6],
     // Under the street: where the trains went.
     [-12, -1.45, 7.85, 5, 0.62, 180, 0xffb45a, 3], [-23.85, -2.2, 0, 3.2, 0.9, 90, 0x4fd0ff, 3], [-14, -1.7, -13.85, 5, 0.7, 0, 0xff5a3c, 3], [9, -1.5, 5.85, 4, 0.7, 180, 0x7dffb0, 2.8], [25, -1.5, 5.85, 4, 0.7, 180, 0xff7ab0, 2.8], [39.85, -2, 0, 4, 1, -90, 0xffa21f, 3],
     // Houses on the way around, one or two to a side.
@@ -118,7 +118,8 @@ const SHINES: readonly Shine[] = [
   }),
   ...STOOD.filter((t) => t.file === 'crane').map(({ x, y, z, turn }): Shine => { const [u, v] = placed(x, z, turn, 0, 0.47); return { at: [u, y + 1.35, v], size: [0.8, 0.8], way: turn, color: 0xfff0e4, power: 3.5, kind: 'box', own: true }; }),
   { at: [17.05, WALK + 1.28, -12.48], size: [1.4, 0.34], way: 180, color: 0xffe0c0, power: 2.4, kind: 'box', own: true },
-  // Six trades in the mall, each in its own light.
+  // Six trades in the mall, each in its own light, and its name in neon over the door.
+  ...NAMES.map(([x, y, color]): Shine => ({ at: [x, y, 44.7], size: [4.6, 0.56], way: 180, color, power: 4.5, kind: 'box', own: true })),
   ...TRADES.map(([file, y, x, z, turn]): Shine => {
     const [u, v] = placed(x, z, turn, 0, file === 'fishtank' ? 0.6 : 0.48);
     const [high, tall, wide, color, power] = ({ lampwall: [1.15, 1.8, 1.5, 0xffc07a, 3.4], sweets: [1.15, 1.8, 1.5, 0xffe2d4, 2.6], hatwall: [1.15, 1.8, 1.5, 0xffecd2, 2.4], tvwall: [1.15, 1.8, 1.5, 0xa9c4ff, 2.6], fishtank: [1.12, 0.6, 1.4, 0x5fb8ff, 3.4], records: [0.9, 0.1, 1, 0xffc890, 0.6] } as Record<string, [number, number, number, number, number]>)[file];
@@ -180,8 +181,9 @@ const PROPS: readonly Prop[] = [
   ...hung('condiments', [...EATEN.map(([x, z], i) => [x + 0.1, 0.74, z - 0.08, i * 50] as const), [19.66, 1.02, -19.05, -88], [19.66, 1.02, -16.3, -94]]),
   ...hung('menutags', [[22.47, 1.5, -21.7, -90]]), ...hung('keepshelf', [[22.477, 1.3, -13.8, -90]]), ...hung('noren', [[22.47, 2.2, -24, -90], [22.47, 2.2, -12, -90], [21.2, 2.4, -10.79, 180]]),
   ...hung('prizecase', [[17.05, WALK + 1.05, -12.27, 180]]),
+  ...NAMES.map(([x, y], i): Prop => ({ file: `name${i + 1}`, at: [x, y, 44.9], turn: 180 })),
   // On the counters of the mall, and over them.
-  ...hung('prizecase', [[29.8, 1.02, 46.8, 180]]), ...hung('tv', [[20, 1.02, 46.8, 160], [43.4, WALK + 1, 46.75, 200]]), ...hung('bowl', [[41.6, 1.02, 46.75, 40], [29.4, WALK + 1, 46.7, 10]]), ...hung('condiments', [[18.2, WALK + 1, 46.8, 90]]),
+  ...hung('prizecase', [[29.6, 1.02, 46.8, 180]]), ...hung('tv', [[18.1, 1.02, 46.85, 200], [41.5, WALK + 1, 46.85, 160]]), ...hung('bowl', [[41.6, 1.02, 46.75, 40], [29.4, WALK + 1, 46.7, 10]]), ...hung('condiments', [[18.2, WALK + 1, 46.8, 90]]),
   ...hung('lantern', [[16, 3.9, 47.2, 0], [22.6, 3.9, 47.2, 30]]), ...hung('pendant', [[18.2, 3.6, 46.8, 0], [19.8, 3.6, 46.8, 90]]), ...hung('wallpics', [[29.6, WALK + 1.95, 49.69, 180]]),
   ...hung('wallfan', [[19.6, 2.62, -10.81, 180], [12.81, 7.9, -11.9, 90], [28.69, 7.9, -25, -90]]), ...hung('tv', [[13.3, 2.45, -25.2, 30]]),
   ...hung('cctv', [[-17.4, 3.5, -10.35, 0], [-26.4, 3.5, -10.35, 0], [-12.35, 3.5, -19.6, 90], [-12.35, 3.5, -25.2, 90], [-40.6, 2.7, -34.15, 180], [12.35, 3.3, -13.4, -90], [25.2, 4, 29.85, 180], [45.2, 4, 29.85, 180], [-13.85, 2.9, 21.2, 90], [-38, 9.6, -16.7, 180], [-23.85, -1.4, -5, 90], [16.9, -1.5, 5.85, 180], [39.85, -1.4, 4.6, -90], [-4.5, -1.4, -13.3, 0], [33.2, 4.4, -10.3, 0]]),

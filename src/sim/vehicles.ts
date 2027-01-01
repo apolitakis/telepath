@@ -7,7 +7,7 @@
  *   gunship  circles you with a lamp, and a gunner in its open door
  *   tank     falls out of the sky, hovers on the street, and has a cannon. Its commander stands in the hatch
  */
-import { enlist, inSight, spotNear } from './alarm.ts';
+import { behind, enlist, inSight, spotNear } from './alarm.ts';
 import { fling } from './lucid.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { PLAYER, ruling } from './mind.ts';
@@ -392,8 +392,40 @@ function point(v: Vehicle, at: Spot, speed: number): boolean {
 
 const free = (w: World, x: number, y: number, z: number): boolean => w.space.fits(x, y - 0.6, z, 3, 3.4, false) && !inTower(w, x, y, z, 3.5);
 
+/** Where you must be by now if you kept going, up to the next wall. From the air they follow a street for a few seconds. */
+function guess(w: World): Spot {
+  const { at, drift, news } = w.alarm;
+  const t = Math.min(5, (w.tick - news) * DT);
+  for (let k = 1; k > 0; k -= 0.25) {
+    const s = { x: at.x + drift.x * t * k, y: Math.max(at.y + drift.y * Math.min(t, 1) * k, at.y * 0.5), z: at.z + drift.z * t * k };
+    if (w.space.clear(at.x, at.y + 1, at.z, s.x, s.y + 1, s.z)) return s;
+  }
+  return at;
+}
+
+/** Where a gunship heads for: its place on the circle, else a street corner that sees both, else over the roofs. */
+function course(w: World, v: Vehicle, at: Spot, wide: number, high: number): Spot {
+  for (const r of [wide, wide * 0.5, 3]) {
+    const s = { x: at.x + cos(v.turn) * r, y: high, z: at.z + sin(v.turn) * r };
+    if (free(w, s.x, s.y, s.z) && straight(w, v, s, 3.5)) return s;
+  }
+  const above = { x: at.x, y: high, z: at.z };
+  let best: Spot | null = null;
+  let least = Infinity;
+  for (let i = 0; i < 24; i++) {
+    const [turn, r] = [(i % 8) * 0.7854, [18, 38, 62][i >> 3]];
+    const s = { x: at.x + cos(turn) * r, y: high, z: at.z + sin(turn) * r };
+    const far = length(s.x - v.x, s.z - v.z) + r;
+    if (far < least && free(w, s.x, s.y, s.z) && straight(w, s, above, 3.5) && straight(w, v, s, 3.5)) [best, least] = [s, far];
+  }
+  if (best) return best;
+  const over = { x: at.x, y: Math.max(high, v.y), z: at.z };
+  return straight(w, v, over, 3.5) ? over : { x: v.x, y: v.y + 12, z: v.z };
+}
+
 function fly(w: World, v: Vehicle): void {
-  const { p, at, sure, rules } = intent(w, v);
+  const { p, who, at: told, sure, rules } = intent(w, v);
+  const at = sure || who !== PLAYER ? told : guess(w);
   const ridden = p?.ridden ?? false;
   const leaves = v.phase === 'go' || !p || rules === 'longing' || (w.alarm.level === 0 && !ridden);
   if (leaves && v.phase !== 'go') [v.phase, v.t] = ['go', 0];
@@ -412,10 +444,12 @@ function fly(w: World, v: Vehicle): void {
     const wide = scared ? 48 : rules === 'anger' ? 11 : sure ? 15 : 21;
     const high = Math.max(at.y, 0) + (scared ? 34 : rules === 'anger' ? 7.5 : 12);
     v.turn += v.way * (sure ? 0.24 : 0.34) * DT;
-    const [dx, dy, dz] = [at.x + cos(v.turn) * wide - v.x, high - v.y, at.z + sin(v.turn) * wide - v.z];
+    if (w.tick - v.pathAt >= 15 || v.path.length === 0) [v.pathAt, v.path] = [w.tick, [course(w, v, at, wide, high)]];
+    const [to] = v.path;
+    const [dx, dy, dz] = [to.x - v.x, to.y - v.y, to.z - v.z];
     const l = Math.max(0.1, length(dx, dz));
-    const speed = Math.min(scared ? 15 : 12, l * 0.9);
-    [wx, wy, wz] = [(dx / l) * speed, clamp(dy * 0.8, -11, 7), (dz / l) * speed];
+    const speed = Math.min(length(at.x - v.x, at.z - v.z) > 34 ? 19 : scared ? 15 : 12, l * 0.9);
+    [wx, wy, wz] = [(dx / l) * speed, clamp(dy * 0.8, -11, 9), (dz / l) * speed];
     const way = turnTo(at.x - v.x, at.z - v.z, v.yaw);
     // The gunner's door looks at you, and on a long way it flies nose first.
     const want = l > 26 ? turnTo(dx, dz, v.yaw) : way - Math.PI / 2;
@@ -526,7 +560,7 @@ function drive(w: World, v: Vehicle): void {
     p.pitch = v.pitch;
     trigger(w, v, p, at, sure && rules !== 'calm' && rules !== 'grief' && rules !== 'longing', rules === 'anger' ? TANK_AIM * 0.7 : TANK_AIM, lined);
     if (rules === 'longing' && v.t > 600 && !inSight(w, v.x, v.y, v.z)) [v.phase, v.t] = ['go', 300];
-    if (w.alarm.level === 0 && v.t > 600 && !inSight(w, v.x, v.y, v.z)) [v.phase, v.t] = ['go', 300];
+    if ((w.alarm.level === 0 || behind(w, v)) && v.t > 600 && !inSight(w, v.x, v.y, v.z)) [v.phase, v.t] = ['go', 300];
   }
   const l = length(want[0], want[1]);
   let go = 0;

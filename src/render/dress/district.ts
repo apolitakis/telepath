@@ -789,7 +789,10 @@ const PIECE: Record<PieceKind, Piece> = {
     for (const k of [-1, 1]) for (let x = -w / 2 + 0.1; x < w / 2 - 0.05; x += 0.1) s.box(x - 0.022, 0.08, Math.min(k * (d / 2 - 0.06), k * (d / 2 - 0.02)), x + 0.022, h - 0.1, Math.max(k * (d / 2 - 0.06), k * (d / 2 - 0.02)), WOOD, 0.006);
     for (const k of [-1, 1]) s.box(-w / 2 + 0.03, h - 0.075, k * (d / 2 - 0.035) - 0.01, w / 2 - 0.03, h - 0.062, k * (d / 2 - 0.035) + 0.01, light(COMPANY), 0.003);
     // The lower one is the arcade's. Its screens stand close, so that the prizes fit beside them.
-    for (let k = 0; -w / 2 + 0.7 + k * 1.5 < w / 2 - 0.4; k++) s.put([-w / 2 + (h < 1.08 ? 0.45 + k * 0.95 : 0.7 + k * 1.5), h, 0.05], [0, 180, 0], 1, () => monitor(s, Math.round((-w / 2 + 0.7 + k * 1.5) * 3 + 20)));
+    // On the Registry's long one they make room for the bell, the lilies and the book.
+    const long = w > 4 && h >= 1.08;
+    for (let k = 0; -w / 2 + 0.7 + k * 1.5 < w / 2 - 0.4; k++) s.put([-w / 2 + (h < 1.08 ? 0.45 + k * 0.95 : 0.7 + k * 1.5), h, long ? -0.2 : 0.05], [0, 180, 0], 1, () => monitor(s, Math.round((-w / 2 + 0.7 + k * 1.5) * 3 + 20)));
+    if (long) s.put([0.65, h, 0.17], SAME, 1, () => s.thing('frontdesk'));
   }),
   gate: (s, x0, y0, z0, x1, _, z1) => {
     const alongX = x1 - x0 > z1 - z0;

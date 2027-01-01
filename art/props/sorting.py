@@ -112,7 +112,7 @@ def fill(me, w):
         w.lathe('bright', m_.soft([(0, 0.100), (0.135, 0.100), (0.145, 0.106), (0.145, 0.110), (0.132, 0.106), (0, 0.106)], 1), 48, crease=50)
         with w.push(move(0, 0.050, 0.171)):
             w.box('crt', -0.070, -0.022, 0, 0.070, 0.022, 0.002)
-            me.screens.append((w.at @ move(0, 0, 0.002), 0.136, 0.042, grams, 'flat'))
+            me.screens.append((w.at @ move(0, 0, 0.002), 0.136, 0.042, grams, 'crt'))
         with w.push(move(0.010, 0.106, 0.0)):
             k_.jar(w, 0.040, 0.165, True, 20); me.jars.append((w.at.copy(), 0.040, 0.165)); me.lamps.append((w.at @ np.array([0, 0.08, 0, 1]))[:3])
     # the box that is open now, and its jars in foam

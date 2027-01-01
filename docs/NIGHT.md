@@ -96,6 +96,8 @@ Virulent's loop (`docs/ART_GUIDE.md` there), changed for things that exist. Ever
 7. **Compare** target, game and photo side by side, at full size and at a 2x crop. Write the three worst differences, fix one cause at a time, look again. At least three rounds for whatever stands in the `street`, `bar` or `guard` view
 8. **A fresh judge** sees only pictures and says what gives it away. Then it ships, and its card says what is still wrong
 
+**Signs and labels mix Japanese and English.** Alex, 1 January 2027: “I like the japanese on signs and want you to mix japanese and english. in lore the two countries and cultures will have merged or something”. So both stand on one sign, as on the Registry's front desk, and neither is a translation in small print under the other.
+
 Props that make a street real, in rough order: wall coolers and brackets, downpipes and cable runs, shutters, sign brackets and transformers, drain covers, curb stones, bollards and railings, vending machine, scooter, taxi, crates and trash bags, stools, umbrellas, gas bottles, light boxes, CCTV, pole transformers, scaffolding of bamboo, satellite dishes, window grilles, balcony laundry, ventilation hoods with steam, tower mullions, floor slabs, masts, crown lights, window-cleaning cranes.
 
 **Things that are held** need a grip: give `tools/grip/solve.py` the thing and where a finger and the thumb should end up, run `node tools/grip/run.ts solve`, and look at `out/grips`. Without `solve` it only takes the pictures, and with names after it only those. What moves on a gun, and which hand is on what, is in `src/render/armory.ts`. Run it again after changing the hand, a gun or its magazine.

@@ -6,3 +6,8 @@
 - **What they decide:** each form asks for a memory to be kept or forgotten, with its smell, its sound and the weather. Two stamps lie ready
 - **Wears at:** the varnish under both elbows, rings of cups, the edges
 - **Photos:** none could be opened from the cloud machine
+
+## The front desk (`frontdesk`)
+
+- **Real size:** 1.70 x 0.50 m of things on a counter
+- **What stands there:** a brass bell, a red machine for numbers (312 is being served), lilies that begin to fall, a visitors' book that asks what you have forgotten, seven badges, and a sign: today's forgetting is over, those who remember please wait

@@ -75,7 +75,7 @@ class Post(Desk):
         s.lay(v, t * (0.65 + 0.6 * weave)[:, None], 0.9)
         s.high += v * (weave - 0.5) * 0.0004
         s.lay(s.of('coffee'), (0.018, 0.007, 0.003), 0.03)
-        s.glow = np.maximum(s.glow, (s.of('bulb')[:, None] * t).astype(np.float32))
+        s.glow = np.maximum(s.glow, (s.of('bulb')[:, None] * t * 0.42).astype(np.float32))
 
 
 def camera(kind, name, clock):

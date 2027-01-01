@@ -79,7 +79,7 @@ class Bay(Post):
         s.lay(q, np.array([0.030, 0.032, 0.036]) * (0.75 + 0.5 * s.noise(0.08, seed))[:, None], 0.45, 0.4)
         q = s.of('face')
         s.lay(q, t * (0.85 + 0.25 * s.noise(0.04, seed + 1) + 0.12 * s.noise(0.002, seed + 2, 2, stretch=(0.06, 1, 1)))[:, None], 0.38, 0.55)
-        a.chips(s, q, seed=seed + 3, much=0.34, size=0.006, thick=0.00006, bare=(0.34, 0.34, 0.34))
+        a.chips(s, q, seed=seed + 3, much=0.16, size=0.005, thick=0.00006, bare=(0.34, 0.34, 0.34))
         a.scratches(s, q, 90, seed=seed + 4, long=0.05)
         s.lay(s.of('reel'), np.array([0.58, 0.585, 0.59]) * (0.85 + 0.2 * s.noise(0.02, seed + 5))[:, None], 0.24, 1.0)
         x, y, z = s.P.T

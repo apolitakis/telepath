@@ -15,7 +15,7 @@ def name(rng):
     return WHEN[(COUNT[0] * 7) % len(WHEN)]
 
 
-def jar(w, r=0.040, h=0.165, lit=True, turn=0.0, cap='brass', fine=74):
+def jar(w, r=0.040, h=0.165, lit=True, turn=0.0, cap='brass', fine=100):
     """One memory: a glass with a foot and a cap of brass, and a wire inside that is still warm, or isn't."""
     with w.push(rot_y(turn)):
         w.lathe(cap, soft([(0, 0), (r * 1.18, 0), (r * 1.18, 0.006), (r * 1.02, 0.014), (r * 1.02, 0.022)], 1) + [(r * 0.9, 0.024), (0, 0.024)], 26, crease=38)

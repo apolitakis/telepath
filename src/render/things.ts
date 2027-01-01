@@ -61,6 +61,27 @@ function lighter(list: readonly Part[], share: number, off: number): Part[] {
   });
 }
 
+/** Meters from which on a thing in the mile is only a few hundred triangles, whatever they cost its shape. */
+const DOT = 75;
+/** As few triangles as still give its outline. Made when the first one is that far off. */
+function dotOf(file: string): Part[] {
+  const had = parts.get(`${file}-dot`);
+  if (had) return had;
+  const from = parts.get(`${file}-tiny`) ?? [];
+  const all = from.reduce((sum, { shape }) => sum + shape.index!.count / 3, 0);
+  const share = Math.min(1, (file === 'tree' ? 1100 : 700) / Math.max(1, all));
+  const made = share === 1 ? from : from.map(({ shape, material }) => {
+    const index = Uint32Array.from(shape.index!.array);
+    const [fewer] = MeshoptSimplifier.simplifySloppy(index, shape.getAttribute('position').array as Float32Array, 3, null, Math.max(4, Math.floor((index.length / 3) * share)) * 3, 1);
+    const out = new BufferGeometry();
+    for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
+    out.setIndex(new BufferAttribute(fewer, 1));
+    return { shape: out, material };
+  });
+  parts.set(`${file}-dot`, made);
+  return made;
+}
+
 function partsOf(scene: Object3D, only: RegExp | null, down: number): Part[] {
   scene.position.y -= down;
   scene.updateMatrixWorld(true);
@@ -190,7 +211,7 @@ export class Scatter {
     if (k) return k;
     const box = new Box3();
     for (const { shape } of thing(file)) box.union(new Box3().setFromBufferAttribute(shape.getAttribute('position') as BufferAttribute));
-    k = { ball: box.getBoundingSphere(new Sphere()), levels: [0, 1, 2].map(() => ({ meshes: [], room: 0, many: 0, from: new Float32Array(0) })) };
+    k = { ball: box.getBoundingSphere(new Sphere()), levels: [0, 1, 2, 3].map(() => ({ meshes: [], room: 0, many: 0, from: new Float32Array(0) })) };
     this.kinds.set(file, k);
     return k;
   }
@@ -221,7 +242,7 @@ export class Scatter {
           this.under.copy(ball).center.y = 2 * wet - ball.center.y;
           if (!seen.intersectsSphere(this.under)) continue;
         }
-        const l = this.kinds.get(file)!.levels[away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : 2];
+        const l = this.kinds.get(file)!.levels[away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : away < DOT ? 2 : 3];
         if (l.many >= l.room) {
           l.room = Math.max(16, l.room * 2);
           const wider = new Float32Array(l.room * 16);
@@ -238,7 +259,7 @@ export class Scatter {
           this.group.remove(m);
           m.dispose();
         }
-        l.meshes = thing(file + ['', '-far', '-tiny'][i]).map(({ shape, material }) => {
+        l.meshes = (i === 3 ? dotOf(file) : thing(file + ['', '-far', '-tiny'][i])).map(({ shape, material }) => {
           const m = new InstancedMesh(shape, material, l.room);
           m.instanceMatrix.array = l.from;
           m.frustumCulled = false;

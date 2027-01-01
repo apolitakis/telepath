@@ -163,9 +163,10 @@ export class Builder {
     for (let i = 0; i < 4; i++) {
       const what = h.sides[order[i]];
       const [a, b] = [o[i], o[(i + 1) % 4]];
-      if (what === 'joined') this.blank(a, b, 0, h.top, 0x5e5b54);
+      // Where houses touch, a bare wall shows over the lower one. Some have windows that were never allowed.
+      if (what === 'joined' && (h.seed + i) % 3) this.blank(a, b, 0, h.top, [0x5e5b54, 0x66584c, 0x54585a][h.seed % 3]);
       else {
-        u += this.face(o, o, i, SHOPS, h.top, style, h.seed * 7, 1, u);
+        u += this.face(o, o, i, SHOPS, h.top, what === 'joined' ? { ...style, awake: style.awake * 0.5 } : style, h.seed * 7, 1, u);
         if (what === 'street') u += this.face(o, o, i, 0, SHOPS, { ...HEAVY, bay: 3.5, floor: SHOPS, awake: 0.7, wall: 0x2a2724 }, h.seed * 7 + 3, 0, u);
         else this.blank(a, b, 0, SHOPS, 0x55534d);
       }

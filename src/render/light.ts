@@ -227,6 +227,8 @@ export class Sun {
   private area: Area | null = null;
   private readonly around = new Map<string, WebGLCubeRenderTarget>();
   private readonly fresh = new Set<string>();
+  /** How thick the haze is where you walk. */
+  thick = 0.0026;
   private nothing: WebGLCubeRenderTarget | null = null;
 
   constructor() {
@@ -252,7 +254,7 @@ export class Sun {
     shared.seaNear.value.setHex(look.sea.near);
     shared.seaFar.value.setHex(look.sea.far);
     shared.haze.value.setHex(look.haze);
-    shared.thick.value = look.thick ?? 0.0026;
+    shared.thick.value = this.thick = look.thick ?? 0.0026;
     shared.muted.value = look.style === 4 ? 1 : 0;
     const { half, x: mx, z: mz } = area.shade;
     Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half, far: 52 + half * 2 });

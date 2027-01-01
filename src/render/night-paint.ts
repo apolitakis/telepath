@@ -225,6 +225,10 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
 
         if (vSkin == 22) c = (room >= 0 ? ROOM_LAMP[room] : vec3(1.0)) * lamps;
         if (vSkin == 21) c = lit(vPlace, n0, n, look, vec3(0.02), 0.1, 0.0, bounced, 0.0, 0.0) + vec3(1.0, 0.36, 0.1) * (1.3 + 0.5 * sin(time * 2.0)) * (0.25 + step(0.94, max(fract(vPlace.y * 3.2), fract((vPlace.x + vPlace.z) * 3.2))) * 3.0);
+        #ifdef MILE
+          // From far off and above, the smog that hangs in the lamplight is brighter than the street under it.
+          c += mileAt(vPlace.xz, 2.0) * 0.07 * smoothstep(40.0, 180.0, far);
+        #endif
         gl_FragColor = vec4(hazed(c, far), 1.0);
       }`,
   });

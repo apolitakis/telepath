@@ -321,6 +321,13 @@ function lay(): Mile {
     const white = 0xdbe8ff;
     for (const [lx, lz, turn] of [[x0 + 3, cz + 2.6, 180], [x1 - 3, cz - 2.6, 0], [cx - 2.6, z0 + 3, 90], [cx + 2.6, z1 - 3, -90]] as const) furniture.lamps.push({ x: lx, z: lz, turn, color: white });
   }
+  // A wall that looked at a neighbor looks at an empty lot now, and somebody broke windows into it.
+  for (const { at: [x0, z0, x1, z1] } of open) houses.forEach((h, i) => {
+    const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.2;
+    const [overX, overZ] = [h.x0 < x1 - 0.2 && h.x1 > x0 + 0.2, h.z0 < z1 - 0.2 && h.z1 > z0 + 0.2];
+    const free = [overX && near(h.z0, z1), overZ && near(h.x1, x0), overX && near(h.z1, z0), overZ && near(h.x0, x1)];
+    if (free.some((f, k) => f && h.sides[k] === 'joined')) houses[i] = { ...h, sides: h.sides.map((side, k) => (free[k] && side === 'joined' ? 'alley' : side)) as [Side, Side, Side, Side] };
+  });
   // What lies on them: asphalt for cars, lawns between the ways of a park.
   for (const { at: [x0, z0, x1, z1], kind } of open) {
     if (kind === 'parking') ground.push(box(x0 + 0.3, 0, z0 + 0.3, x1 - 0.3, 0.02, z1 - 0.3, 'road'));

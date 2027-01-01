@@ -52,6 +52,12 @@ export interface Eyes {
   body?: { x: number; y: number; z: number; shown: boolean; /** How far you lean into a turn: right is positive, in radians. */ bank: number };
 }
 
+/** How thick the smog is between somebody at a height and the street, against what it is down there. As in src/lab/art/grow/air.ts. */
+const smog = (y: number): number => {
+  const k = Math.max(0.01, y) / 95;
+  return ((1 - Math.exp(-k)) / k + 0.16) / 1.16;
+};
+
 /** One map as it is drawn: its walls, what hangs on them, its doors, and the city around it. Made when you first go there, and kept. */
 class Stage {
   readonly block: ReturnType<typeof blockMesh>;
@@ -384,6 +390,8 @@ export class View {
     this.scene.add(stage.doors.group);
     stage.city?.level(this.settings.towers);
     stage.city?.update(seconds);
+    // Smog lies on the ground. Seen from above, less of it is in the way.
+    if (stage.area.mile) shared.thick.value = this.sun.thick * smog(eyes.y);
     const moved = standIn(stage.area, eyes.y, eyes.z);
     if (this.stale || moved) {
       if (this.night) stage.props.update(this.camera.position, null, 0, [0.012, 0.008, 0.004][this.settings.detail]);

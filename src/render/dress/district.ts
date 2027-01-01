@@ -155,6 +155,11 @@ function houses(s: Shape): void {
     else if (z0 === EZ) face(180, [clip(x1, EX), 0, z0], clip(x1, EX) - clip(x0, EX));
     else if (x1 === -EX) face(90, [x1, 0, clip(z1, EZ)], clip(z1, EZ) - clip(z0, EZ));
     else if (x0 === EX) face(-90, [x0, 0, clip(z0, EZ)], clip(z1, EZ) - clip(z0, EZ));
+    // The ends at the two streets, which run on past them.
+    if (x0 === AW && (z1 === -EZ || z0 === EZ)) face(-90, [AW, 0, z0], z1 - z0);
+    else if (x1 === -AW && (z1 === -EZ || z0 === EZ)) face(90, [-AW, 0, z1], z1 - z0);
+    else if (z1 === -CW && (x1 === -EX || x0 === EX)) face(0, [x0, 0, z1], x1 - x0);
+    else if (z0 === CW && (x1 === -EX || x0 === EX)) face(180, [x1, 0, z0], x1 - x0);
     for (const f of list) {
       front(s, f);
       ground(s, f, i);

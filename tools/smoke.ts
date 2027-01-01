@@ -25,7 +25,7 @@ async function withKeys(): Promise<void> {
   const seen = watchForProblems(page);
   const until = (what: string, done: () => unknown): Promise<void> =>
     page.waitForFunction(done, null, { timeout: 30_000 }).then(() => {}, () => void problems.push(what));
-  await page.goto(`${url}?set=detail:0&lesson=none`);
+  await page.goto(`${url}?set=detail:0,towers:0&lesson=none`);
   await until('the title does not show', () => document.querySelector('.title') !== null);
   await page.click('.main');
   await until('a click does not start the game', () => window.telepath?.controls.active === true);

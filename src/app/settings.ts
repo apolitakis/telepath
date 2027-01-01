@@ -26,6 +26,7 @@ export const SETTINGS = {
   bend: { label: 'Bent vision', levels: ['Off', 'A little', 'Full'], start: 1, tip: 'What strong feelings do to the edges of your view.' },
   glow: { label: 'Glow', levels: ['Low', 'Normal', 'Dreamy'], start: 1 },
   smoke: { label: 'Smoke', levels: ['Flat', 'Thick', 'Finest'], start: 1, tip: 'How finely steam and mist are drawn.' },
+  water: { label: 'Water', levels: ['Simple', 'Soft', 'Finest'], start: 1, tip: 'How finely puddles blur the city in them.' },
   sparks: { label: 'Particles', levels: ['Few', 'Normal', 'A storm'], start: 1, tip: 'How many sparks a power throws.' },
   fps: { label: 'Frame rate', levels: ['Hidden', 'Small', 'Everything'], start: 1, tip: 'Pictures a second, top right.' },
   things: { label: 'Small things', levels: ['Near', 'Normal', 'Far'], start: 1, tip: 'How far off you still see bottles, pipes and cables.' },

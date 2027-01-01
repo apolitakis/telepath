@@ -366,18 +366,6 @@ const aim: Sound = (m, t, options) => {
   for (const part of [0, 0.45, 0.75, 0.92]) hiss(m, to, t + AIM * part, 'bandpass', 2600, 2100, 3, 0.02, 0.9, 0.001);
 };
 
-/** Where the bullet ends. `how` 1 is a body, less is a wall. */
-const impact: Sound = (m, t, options) => {
-  const to = voice(m, options, 0.15);
-  if ((options.how ?? 0) >= 1) {
-    tone(m, to, 'sine', t, 150, 50, 0.1, 0.8, 0.001);
-    hiss(m, to, t, 'lowpass', 1300, 300, 1, 0.08, 0.9);
-  } else {
-    hiss(m, to, t, 'bandpass', 3600 * vary(0.2), 1500, 2, 0.05, 1, 0.001);
-    hiss(m, to, t + 0.04, 'highpass', 3200, 4200, 0.7, 0.14, 0.12, 0.02);
-  }
-};
-
 /** Somebody goes down: knees, then the rest. */
 const fall: Sound = (m, t, options) => {
   const to = voice(m, options, 0.18);
@@ -775,7 +763,7 @@ export const SOUNDS = {
   cast: (m, t, options) => CASTS[TASTE.cast](m, t, options),
   jab: (m, t, options) => HITS[TASTE.hit](m, t, options),
   crack, miss: mixed(2.4, miss), doubt: mixed(0.8, doubt), tread: mixed(1.4, tread), say: mixed(0.6, say), call: mixed(0.75, call),
-  aim, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
+  aim, fall: mixed(0.8, fall), shove, notice,
   take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, trade,
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win,
   forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft),

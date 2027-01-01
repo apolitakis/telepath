@@ -13,6 +13,9 @@ export interface Mixer {
   reverb: GainNode;
   /** A much larger room, for the music alone. */
   hall: GainNode;
+  /** The air that a loud bang fills: a canyon of towers, and a room. They cost little while nobody shoots. */
+  street: GainNode;
+  room: GainNode;
   /** How the world and the music reach you. */
   surround(how: keyof typeof SURROUND): void;
   /** A hole in the music for a blow to land in. `deep` 0 to 1. */
@@ -61,9 +64,16 @@ export function createMixer(ctx: Ctx): Mixer {
   chain(hall, filter(ctx, 'highpass', 180, 0.5), far, filter(ctx, 'lowpass', 3600, 0.5), music);
   const minds = gain(ctx, 1);
   minds.connect(master);
+  const [street, room] = ([[wash(ctx, 2.8, 0.06, 3.4, 2.6), 90], [wash(ctx, 0.7, 0.006, 3, 5), 140]] as const).map(([air, low]) => {
+    const input = gain(ctx, 1);
+    const space = ctx.createConvolver();
+    space.buffer = air;
+    chain(input, filter(ctx, 'highpass', low, 0.5), space, sfx);
+    return input;
+  });
 
   return {
-    ctx, master, sfx, music, minds, reverb, hall,
+    ctx, master, sfx, music, minds, reverb, hall, street, room,
     surround(how) {
       const t = ctx.currentTime;
       const [hertz, loud] = SURROUND[how];
@@ -112,6 +122,28 @@ function roomEcho(ctx: Ctx, seconds: number, steep: number): AudioBuffer {
     for (let i = 0; i < length; i++) {
       s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
       data[i] = (s / 2147483648 - 1) * (1 - i / length) ** steep;
+    }
+  }
+  return buffer;
+}
+
+/** Noise that dies the way a place does: `gap` until the first wall, `seconds` until it is gone, and the top goes first. */
+function wash(ctx: Ctx, seconds: number, gap: number, steep: number, dark: number): AudioBuffer {
+  const { sampleRate } = ctx;
+  const n = Math.floor(sampleRate * seconds);
+  const buffer = ctx.createBuffer(2, n, sampleRate);
+  let s = 77;
+  for (let side = 0; side < 2; side++) {
+    const data = buffer.getChannelData(side);
+    let low = 0;
+    for (let i = 0; i < n; i++) {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      const t = i / sampleRate;
+      const much = Math.min(1, Math.max(0, t - gap * 0.3) / gap) * (1 - t / seconds) ** steep;
+      // From bright to a rumble on the way down the street.
+      const open = 1 - Math.exp((-2 * Math.PI * (350 + 7000 * Math.exp(-t * dark))) / sampleRate);
+      low += (s / 2147483648 - 1 - low) * open;
+      data[i] = low * much;
     }
   }
   return buffer;

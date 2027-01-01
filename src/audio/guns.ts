@@ -1,8 +1,7 @@
 import { voice, type Mixer } from './mixer.ts';
 import { sample, takesOf, type Played } from './samples.ts';
 import { hiss, tone, type Sound, type SoundOptions } from './sfx.ts';
-import { panner } from './space.ts';
-import { chain, filter, gain, noise, percussive, sweep, vary, type Ctx } from './synth.ts';
+import { chain, filter, gain, noise, percussive, sweep, vary } from './synth.ts';
 import { OPEN, type Around } from './walls.ts';
 
 /**
@@ -40,59 +39,19 @@ const paceOf = (options: SoundOptions): number => 1 - 0.55 * Math.min(1, options
 
 // --- The air of a place ---
 
-interface Air { street: GainNode; room: GainNode }
-const airs = new WeakMap<Mixer, Air>();
-
-/** Noise that dies the way a place does: `gap` until the first wall, `seconds` until it is gone, and the top goes first. */
-function wash(ctx: Ctx, seconds: number, gap: number, steep: number, dark: number): AudioBuffer {
-  const { sampleRate } = ctx;
-  const n = Math.floor(sampleRate * seconds);
-  const buffer = ctx.createBuffer(2, n, sampleRate);
-  let s = 77;
-  for (let side = 0; side < 2; side++) {
-    const data = buffer.getChannelData(side);
-    let low = 0;
-    for (let i = 0; i < n; i++) {
-      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-      const t = i / sampleRate;
-      const much = Math.min(1, Math.max(0, t - gap * 0.3) / gap) * (1 - t / seconds) ** steep;
-      // From bright to a rumble on the way down the street.
-      const open = 1 - Math.exp((-2 * Math.PI * (350 + 7000 * Math.exp(-t * dark))) / sampleRate);
-      low += (s / 2147483648 - 1 - low) * open;
-      data[i] = low * much;
-    }
-  }
-  return buffer;
-}
-
-/** Two places that are always there and cost nothing while nobody shoots: a canyon of towers, and a room. */
-function airOf(m: Mixer): Air {
-  let air = airs.get(m);
-  if (!air) {
-    const { ctx } = m;
-    const place = (impulse: AudioBuffer, low: number): GainNode => {
-      const input = gain(ctx, 1);
-      const space = ctx.createConvolver();
-      space.buffer = impulse;
-      chain(input, filter(ctx, 'highpass', low, 0.5), space, m.sfx);
-      return input;
-    };
-    airs.set(m, (air = { street: place(wash(ctx, 2.8, 0.06, 3.4, 2.6), 90), room: place(wash(ctx, 0.7, 0.006, 3, 5), 140) }));
-  }
-  return air;
-}
-
 /** What the walls send back. Each answer is the same gun through a far microphone, later, duller and from its own side. */
 function answer(m: Mixer, t: number, gun: string, from: AudioNode, place: Around, loud: number, pace: number): void {
   const { ctx } = m;
   const v = VOICES[gun];
-  const { street, room } = airOf(m);
-  if (place.roof > 0) chain(from, gain(ctx, v.air * 0.9 * place.roof), room);
+  if (place.roof > 0) chain(from, gain(ctx, v.air * 0.9 * place.roof), m.room);
   const open = (1 - place.roof) * (0.1 + 1.3 * place.street);
-  if (open > 0) chain(from, gain(ctx, v.air * 0.8 * open), street);
+  if (open > 0) chain(from, gain(ctx, v.air * 0.8 * open), m.street);
   for (const e of place.echoes.slice(0, v.echoes)) {
     const dull = filter(ctx, 'lowpass', 900 + 5200 / (1 + e.path / 30), 0.5);
-    chain(dull, panner(ctx, e.from), m.sfx);
+    // Only left and right. A dozen of these may sound at once, and a whole head for each would cost too much.
+    const side = ctx.createStereoPanner();
+    side.pan.value = (e.from.x / Math.max(1, Math.hypot(e.from.x, e.from.y, e.from.z))) * 0.9;
+    chain(dull, side, m.sfx);
     sample(ctx, dull, t + e.late / pace, 'shots', gun, 'far', { rate: 0.96 * pace, peak: loud * e.loud * 0.85 });
   }
 }
@@ -348,7 +307,10 @@ const flesh: Sound = (m, t, options) => {
   tone(m, to, 'sine', t, 165 * vary(0.08), 62, 0.1, 0.9, 0.001);
 };
 
+/** Where somebody else's bullet ends. `how` 1 is a body, less is a wall. */
+const impact: Sound = (m, t, options) => ((options.how ?? 0) >= 1 ? flesh : hole)(m, t, options);
+
 /** How loud each is against the rest of the game. */
 const mixed = (level: number, sound: Sound): Sound => (m, t, options) => sound(m, t, { ...options, volume: (options.volume ?? 1) * level });
 
-export const GUNS = { fire, shot, dry, draw, stow, load, loaded, rack, feed, rob, toss, clatter, racks, choose, hole: mixed(0.9, hole), ping, plate: mixed(0.85, plate), flesh } satisfies Record<string, Sound>;
+export const GUNS = { fire, shot, dry, draw, stow, load, loaded, rack, feed, rob, toss, clatter, racks, choose, impact: mixed(0.8, impact), hole: mixed(0.9, hole), ping, plate: mixed(0.85, plate), flesh } satisfies Record<string, Sound>;

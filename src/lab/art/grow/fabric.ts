@@ -48,10 +48,12 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         vPiece = h3(ivec3(cell, sd + 31)).x;
         // Light from the room falls on the frame, the sill and whatever stands in front of it.
         RoomLight room = roomLight(kind, cell, sd, iCell.w);
+        // Lamps outside burn where somebody is home.
+        vPen.w *= step(0.3, room.lamp);
         vec4 hole = opening(kind); vec2 size = iSize.xy;
         vec3 mid = vec3((hole.x + hole.z) * 0.5 * size.x, (hole.y + hole.w) * 0.5 * size.y, -0.25), to = mid - position;
         float d2 = dot(to, to), face = max(0.0, dot(normal, to) / sqrt(d2) + 0.12) * smoothstep(-0.1, 0.25, position.z);
-        vLight = warmth(room.tone) * room.lamp * 0.85 * face * (size.x * size.y * 0.16) / (0.35 + d2);
+        vLight = mood(fract(room.own.x * 53.7 + room.own.z * 91.3), room.own.y) * warmth(room.tone) * room.lamp * 0.85 * face * (size.x * size.y * 0.16) / (0.35 + d2);
         for (int k = 0; k < 4; k++) {
           int i = int(iLights[k]); if (i < 0) break;
           vec3 l = glowAt[i].xyz - w; float r2 = dot(l, l); l /= sqrt(r2);
@@ -96,7 +98,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         float side = 1.0 - abs(n0.y);
         vec4 weather = texture(rain, vAt / 9.0), close = texture(rain, vAt / 2.3 + 0.37); weather.rgb *= weather.rgb; close.rgb *= close.rgb;
         // Dirt runs down the fronts and lies on what points up.
-        float dirt = clamp(max(vPen.z, 0.0) * (0.75 * weather.r + 0.5 * weather.g + 0.4 * close.r * side + 0.3 * close.g), 0.0, 0.8);
+        float dirt = clamp(max(vPen.z, 0.0) * (0.7 * weather.r + 0.3 * weather.g + 0.45 * close.r * side + 0.15 * close.g), 0.0, 0.75);
         dirt = max(dirt, 0.35 * smoothstep(0.5, 1.0, n0.y));
         c = mix(c, vec3(0.030, 0.026, 0.021), dirt); rough = mix(rough, 0.8, dirt * 0.7); metal *= 1.0 - dirt;
         rough = mix(rough, 0.25, 0.5 * weather.b * side);

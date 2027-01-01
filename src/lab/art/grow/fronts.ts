@@ -1,5 +1,4 @@
-import type { Part, Wall } from './cells.ts';
-import type { Cells } from './cells.ts';
+import type { Cells, Part, Wall } from './cells.ts';
 import { cage, cooler, laundry } from './housing.ts';
 import { dice, type Kit } from './kit.ts';
 
@@ -370,13 +369,6 @@ export const PARTS: Record<string, Part> = {
       box(-0.5, 0.004, -0.5, 0.5, 0.996, 0.5, 0.03);
     },
   },
-  /** A strip of lamps along a ledge, one in a while out of order. */
-  strip: {
-    draw(kit, near) {
-      kit.use('polymer', OWN, { glow: 5 });
-      plain(kit, near)(0.02, -0.03, 0, 0.98, 0.03, 0.05, 0);
-    },
-  },
 };
 
 const pick = <T>(list: readonly T[], r: number): T => list[Math.min(list.length - 1, Math.floor(r * list.length))];
@@ -397,7 +389,7 @@ export function dressFront(cells: Cells, wall: Wall, bays: number, floors: numbe
       put('heavy', i, j, paint);
       if (rnd() < 0.07) put('unitOld', i, j, paint, 0.32, 0.205);
     } else if (make === 'black') {
-      put(i % 6 ? 'black' : 'black', i, j, paint);
+      put('black', i, j, paint);
       if (i % 6 === 0) put('blackColumn', i, j, paint);
       if (j % 3 === 0) put('blackBelt', i, j, paint);
     } else if (make === 'bands') {

@@ -1,4 +1,4 @@
-import { BoxGeometry, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, PlaneGeometry, ShaderMaterial, WebGLCubeRenderTarget, type Object3D, type Scene, type Texture, type Vector3, type WebGLRenderer } from 'three';
+import { BoxGeometry, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
@@ -13,6 +13,7 @@ export class NightCity {
   readonly group = new Group();
   /** How much of the towers is built: 0 plain, 1 usual, 2 everything. */
   readonly level: (much: number) => void;
+  private readonly mirrors: (renderer: WebGLRenderer, scene: Scene) => void;
   private readonly step: (seconds: number, eye: Vector3) => void;
   private readonly picture = { value: null as Texture | null };
 
@@ -25,6 +26,7 @@ export class NightCity {
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
     const city = growCity(renderer, area.towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows });
     this.level = city.level;
+    this.mirrors = (r, scene) => city.lookAround(r, scene, new Vector3(area.middle[0], 16, area.middle[1]));
     for (const m of city.object.children) m.frustumCulled = false;
     const own = area.shines.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
     const far = area.farSigns.map(([x, y, z, wide, high, yaw, color], i): Sign => ({ at: [x, y, z], wide, high, yaw, seed: 200 + i, kind: color === null ? 'box' : 'tubes', color: color ?? undefined, wall: 0.4, power: 0.8 }));
@@ -49,20 +51,23 @@ export class NightCity {
     this.step(seconds, eye);
   }
 
-  /** Takes the picture the water mirrors, from the middle of the canal. */
+  /** Takes the pictures that windows and water mirror. */
   lookAround(renderer: WebGLRenderer, scene: Scene, keep: readonly Object3D[]): void {
-    if (!this.canal) return;
-    const CANAL = this.canal;
-    const target = new WebGLCubeRenderTarget(1024, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
-    const nothing = new WebGLCubeRenderTarget(1);
     const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
     for (const o of hidden) o.visible = false;
+    this.mirrors(renderer, scene);
+    if (this.canal) this.lookAtCanal(renderer, scene, this.canal);
+    for (const o of hidden) o.visible = true;
+  }
+
+  private lookAtCanal(renderer: WebGLRenderer, scene: Scene, CANAL: NonNullable<Area['canal']>): void {
+    const target = new WebGLCubeRenderTarget(1024, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    const nothing = new WebGLCubeRenderTarget(1);
     this.picture.value = nothing.texture;
     const camera = new CubeCamera(0.5, 1500, target);
     camera.position.set(0, CANAL.y + 1, (CANAL.z0 + CANAL.z1) / 2);
     camera.update(renderer, scene);
     this.picture.value = target.texture;
-    for (const o of hidden) o.visible = true;
   }
 
   private water(CANAL: NonNullable<Area['canal']>): Mesh {

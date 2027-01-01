@@ -339,6 +339,7 @@ export class Lucid {
       if (p.borne === null) continue;
       const mid = crowd.headOf(p).clone();
       mid.y -= 0.65;
+      if (p.limp) mid.set(p.limp.doll.p[0], p.limp.doll.p[1], p.limp.doll.p[2]);
       if (p.borne === 'held') {
         warps.push({ at: mid, wide: 1.25, much: 0.35, ring: false });
         for (const k of [0, 1]) {

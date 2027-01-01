@@ -3,6 +3,7 @@ import glob, hashlib, importlib.util, os, sys, time
 import bpy, cv2
 import numpy as np
 import hair as H
+import shoes as F
 import wear as W
 from human import Human, Source
 from person import Person, Plates, collapse, far, srgb
@@ -263,7 +264,8 @@ def passer(S):
     face = b.hull(['head', 'neck_01']); chin = J('head')[0][1]
     def mask(d): [d.groove([(.16, y), (.84, y)], 2.2, 1.3) for y in (.32, .47, .62)]; d.groove([(.03, .06), (.97, .06), (.97, .94), (.03, .94)], 1., .7, True); d.write('静', JP, .22, .80, 11, (.30, .30, .30))
     P.put(W.plate(b, ['head'], V(0, e[1] - .012, e[2] - .058), V(0, e[1] - .118, e[2] - .062), (0, 0, 1), (60, 60), (.06, .98), .0035, .002, (30, 24), .10, 1.8, near=face, taper=(.86, .80), lift=lambda u, v: .004 * (1 - u * u) + .016 * np.exp(-(u / .22) ** 2 - ((v - .14) / .30) ** 2)), 'mask', mask, base=dict(color=(.020, .020, .022), rough=.75), w='head', rain=0)
-    P.close(); o.material('boots', color=linearless(f'{ARA}/textures/outfit_shoes03.jpg', 1.4), rough=.34, metal=0.); proxy(o, h, 'shoes_shoes03', 'boots'); return o
+    shoes(o, h, '03', 1.6, .30)
+    P.close(); return o
 
 def shirt(o, name, color, ease=.010, along=.05, round_=.05, neck=.028, cuff=.95, tail=.10, collar=(.030, .034), seed=4, most=16000, levels=2, near=None):
     """A shirt or jacket: a short coat without a flare."""
@@ -275,7 +277,8 @@ def pants(o, name, color=(1, 1, 1), most=16000, top=.03, along=.07, round_=.05, 
     p, f = suit(o, ease=.010, along=along, round_=round_, ankle=ankle, seed=seed, levels=levels)
     if over: p = W.under(p, f, *over, gap=.012, reach=.09)
     y = o.body.bone('pelvis')[0][1] + top; f = [q for q in f if max(p[v][1] for v in q) < y and all(abs(p[v][0]) < .30 for v in q)]; used = np.unique(np.concatenate([np.array(q) for q in f])); at = np.full(len(p), -1); at[used] = np.arange(len(used)); lay(o, name, p[used], [[at[v] for v in q] for q in f], color, most)
-def shoes(o, h, kind, bright=1., rough=.35): o.material('boots', color=linearless(f'{ARA}/textures/outfit_shoes{kind}.jpg', bright), rough=rough, metal=0.); proxy(o, h, f'shoes_shoes{kind}', 'boots')
+def shoes(o, h, kind, bright=1., rough=.35, much=1.):
+    q, lasts = F.dress(o, h, kind, None, photo=read(f'{ARA}/textures/outfit_shoes{kind}.jpg'), bright=bright, rough=rough, much=much); proxy(o, h, q, 'boots'); return q, lasts
 def soft_plate(color, rough=.8, **k): return dict(color=color, rough=rough)
 
 def cook(S):
@@ -285,18 +288,19 @@ def cook(S):
     def press(q): d = q - band[0]; r = np.linalg.norm(d, axis=-1); u = d / r[..., None]; el = np.degrees(np.arcsin(u[..., 1])); most = (np.abs(u / np.array(band[1])) ** 2.3).sum(-1) ** (-1 / 2.3) - .003 + .012 * np.clip(np.abs(el - 28) / 3 - 4, 0, 9); return band[0] + u * np.minimum(r, most)[..., None]
     o.press = press
     skin(o, 'old_asian_male', tone=(.74, .76, .78), rough=.50); head(o, h, J('neck_01')[0][1] - .09); arms_bare(o, h, .10); features(o, h, 'darkbrown', 'eyebrow011', 'eyelashes01'); cloth(o, 'cloth', 'weave', .30, (1., 0.), (1, 1, 1), 1., 512); cloth(o, 'canvas', 'canvas', .30, (1., 0.), (1, 1, 1), 1., 512)
-    p, f, put_on = shirt(o, 'cloth', (.42, .41, .38), cuff=.12, along=.09, round_=.08, collar=(.006, 0)); pants(o, 'canvas', (.05, .052, .06)); near = surface(p, f); shoes(o, h, '04')
+    p, f, put_on = shirt(o, 'cloth', (.42, .41, .38), cuff=.12, along=.09, round_=.08, collar=(.006, 0)); pants(o, 'canvas', (.05, .052, .06)); near = surface(p, f); foot, lasts = shoes(o, h, '04', 1., .42, 1.3)
     P = Plates(o, 'trim', read(f'{ART}/canvas_s.webp')[..., 1], 1024, rain=0, wear=0., under=(.1, .1, .1)); y = J('pelvis')[0][1]; navy = dict(color=(.018, .026, .050), rough=.85)
     def apron(d): d.groove([(.03, .02), (.97, .02), (.97, .98), (.03, .98)], 1., .7, True).groove([(.28, .40), (.72, .40), (.72, .66), (.28, .66)], 1., .8, True); d.write('夜光', BRUSH, .5, .20, 60, (.42, .40, .36)); d.rough *= .8
     P.put(W.plate(b, ['pelvis', 'spine_01', 'spine_02', 'thigh_l', 'thigh_r'], V(0, y + .30, 0), V(0, y - .42, .03), (0, 0, 1), (70, 70), (0, 1), .040, .003, (30, 34), .05, 3.4, taper=(.72, 1.), lift=lambda u, v: .010 * np.sin(u * 7) * v ** 1.5 + .012 * v), 'apron', apron, base=navy)
     P.put(W.plate(b, ['pelvis', 'spine_01', 'spine_02'], V(0, y + .13, 0), V(0, y + .08, 0), (0, 0, 1), (179.5, 179.5), (0, 1), .046, .003, (60, 5), 0., 2.), 'tie', lambda d: d.groove([(0, .5), (1, .5)], 1, .5), base=navy)
     P.put(W.dome(*band, (-179.5, 179.5), (17, 40), (60, 9), .004, .003, corner=0., shape=lambda a, q: .0035 * np.sin(np.radians(a * 5) + q * .4)), 'band', lambda d: [d.groove([(0, y0), (1, y0 + .1)], 2., 1.) for y0 in (.25, .5, .72)] and d.write('夜', BRUSH, .5, .5, 24, (.35, .02, .02)), base=dict(color=(.40, .39, .36), rough=.9), w='head')
+    F.laces(o, P, lasts, foot, (.64, .605, .57, .535), .012, .0013, (.02, .02, .02))
     put_on(P.tuck(p, f, reach=.07)); P.close(); return o
 
 def clerk(S):
     """An office worker on the way home: suit, tie, wet shoulders, glasses."""
     h = Human(S, gender=1, age=39, muscle=.45, weight=.44, height=.60, race={'african': .85, 'caucasian': .15}, seed=33); o = Person(h, 'clerk'); b = o.body; J = b.bone; e = h.wear('eyes_high-poly')['p']; e0 = e.mean(0)
-    skin(o, 'young_african_male', tone=(.80, .78, .80), rough=.38); head(o, h, J('neck_01')[0][1] - .09); features(o, h, 'darkbrown', 'eyebrow009', 'eyelashes01'); cloth(o, 'cloth', 'weave', .22, (1., 0.), (1, 1, 1), .8, 512); shoes(o, h, '04', 1.2, .25)
+    skin(o, 'young_african_male', tone=(.80, .78, .80), rough=.38); head(o, h, J('neck_01')[0][1] - .09); features(o, h, 'darkbrown', 'eyebrow009', 'eyelashes01'); cloth(o, 'cloth', 'weave', .22, (1., 0.), (1, 1, 1), .8, 512); foot, lasts = shoes(o, h, '04', 1.3, .24, .7)
     p, f, top = coat(o, .13, .006, .016, .05, .035, hem=.03, collar=(.002, 0), cuff=.97, seed=8, neck=(-.004, -.50)); near = surface(p, f)
     # Open in front, where the shirt shows.
     f = without(p, f, J('neck_01')[0], lambda m: (m[:, 1] > -.10) & (np.abs(m[:, 0]) < .045) & (m[:, 2] > 0)); p2, f2 = p, f
@@ -317,7 +321,7 @@ def clerk(S):
     c = J('neck_01')[0][2]; q = W.plate(b, ['neck_01', 'head', 'spine_03'], V(0, y1 + .050, c - .004), V(0, y1 - .030, c - .010), (0, 0, -1), (128, 128), (0, 1), .016, .004, (44, 10), 0., 1.6, least=.062)
     v = np.linspace(0, 1, q.shape[0])[:, None, None]; q = q + unit((q - V(0, 0, c - .008)) * [1, 0, 1]) * .034 * v ** 1.6; P.put(q, 'collar', lambda d: d.groove([(0, .90), (1, .90)], .7, .5), base=wool, w='spine_03')
     for i in range(2): on([[(.010, m - .03 - i * .10), (.010, m - .046 - i * .10)], [(.026, m - .03 - i * .10), (.026, m - .046 - i * .10)]], 'button', lambda d: d.lift(d.ring(.5, .5, 6), 1., .4), dict(color=(.02, .02, .02), rough=.4), .004, (6, 6))
-    glasses(o, h, (.02, .02, .022)); P.close(); return o
+    F.laces(o, P, lasts, foot, (.64, .605, .57, .535), .012, .0012, (.012, .011, .011)); glasses(o, h, (.02, .02, .022)); P.close(); return o
 Y1 = lambda v: V(v[0], v[2], -v[1])
 def glasses(o, h, color, r=.021, tall=.8):
     """Thin frames in front of the eyes."""
@@ -338,7 +342,7 @@ def courier(S):
     """Fast, young, and listening to something: a padded vest with a hood, earphones, cropped hair with one bleached side."""
     h = Human(S, gender=.62, age=21, muscle=.55, weight=.42, height=.56, race={'caucasian': .55, 'asian': .45}, seed=44, shape={'expression/units/asian/mouth-corner-puller': .15}); o = Person(h, 'courier'); b = o.body; J = b.bone; e = h.wear('eyes_high-poly')['p'].mean(0)
     o.press = lambda q: np.where((np.linalg.norm(np.abs(q)[..., 1:] * [1, 1] - [e[1] - .012, J('head')[0][2] + .012], axis=-1) < .046)[..., None], np.stack([np.clip(q[..., 0], -.073, .073), q[..., 1], q[..., 2]], -1), q)
-    skin(o, 'young_caucasian_male2', tone=(.92, .88, .86)); head(o, h, J('neck_01')[0][1] - .09); features(o, h, 'grey', 'eyebrow008', 'eyelashes02'); cloth(o, 'cloth', 'canvas', .26, (1., 0.), (1, 1, 1), 1., 512); rain_on(o, 'shell', (1, 1, 1), .30, .36, 512); shoes(o, h, '05', .75, .5)
+    skin(o, 'young_caucasian_male2', tone=(.92, .88, .86)); head(o, h, J('neck_01')[0][1] - .09); features(o, h, 'grey', 'eyebrow008', 'eyelashes02'); cloth(o, 'cloth', 'canvas', .26, (1., 0.), (1, 1, 1), 1., 512); rain_on(o, 'shell', (1, 1, 1), .30, .36, 512); foot, lasts = F.dress(o, h, '05', None, F.sneaker); proxy(o, h, foot, 'boots')
     q, g = suit(o, ease=.012, along=.10, round_=.08, seed=9); p, f, top = coat(o, .13, -.01, .034, .12, .07, hem=-.02, collar=(.050, .070), cuff=.02, bend=.5, seed=12)
     arm = [b.names.index('lowerarm_l'), b.names.index('lowerarm_r'), b.names.index('upperarm_l'), b.names.index('upperarm_r')]; near = surface(p, f)
     # Padded: seams pull it in every 9 cm.
@@ -361,6 +365,8 @@ def courier(S):
     y = J('pelvis')[0][1] + .02; hip = near.ray_cast(W.Vector(W.B(V(0, y, 0))), W.Vector(W.B(unit(V(-1, 0, -.15)))), .5)[3] or .2; P.put(W.block(V(-hip - .004, y - .06, -.03), V(.15, 0, 1), (0, 1, 0), (.25, .19, .07), (14, 12), .10, .012), 'bag', bag, base=black, w='pelvis')
     ear = V(.074, e[1] - .012, J('head')[0][2] + .012)
     for k in (1, -1): P.put(W.block(ear * [k, 1, 1], V(0, 0, -k), (0, 1, 0), (.052, .062, .020), (10, 10), .34, .004), 'phone', lambda d: d.lift(d.ring(.5, .5, 17), 1.6, .5).lift(d.ring(.5, .5, 8), 1., .4, (.5, .1, .01)), base=black, w='head')
+    def edge(d): d.groove([(0, .52), (1, .52)], 1.2, 1.1); d.paint([(0, .60), (1, .60), (1, .86), (0, .86)], (.50, .11, .015)); [d.groove([(x, .86), (x + .002, 1)], 1.6, 1.6) for x in np.linspace(0, 1, 60)]; d.paint([(0, .88), (1, .88), (1, 1), (0, 1)], (.03, .03, .032))
+    F.soles(o, P, lasts, .027, .006, .005, draw=edge, q=foot); F.laces(o, P, lasts, foot, (.70, .655, .61, .565, .52, .475), .017)
     P.close(); return o
 
 def officer(S):

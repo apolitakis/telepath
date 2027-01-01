@@ -99,7 +99,8 @@ const fire: Sound = (m, t, options) => {
   // What moves inside it, under the roar. You feel it more than you hear it.
   if (gun !== 'revolver' && gun !== 'shotgun' && gun !== 'rifle' && gun !== 'dart') part(m, to, t + 0.045 / pace, gun, 'slide', 0.16 * v.loud, { rate: pace * 1.05 });
   answer(m, t, gun, burst, options.around ?? OPEN, v.loud, pace);
-  if (v.brass && !(gun === 'twins' && vary(1) < 1)) thing(m, to, t + (v.brass * vary(0.15)) / pace, 'brass', 0.05, { rate: pace * vary(0.1) });
+  // Nobody can count the cases of a fast gun, so half of them will do.
+  if (v.brass && (v.echoes > 3 || vary(1) < 1)) thing(m, to, t + (v.brass * vary(0.15)) / pace, 'brass', 0.05, { rate: pace * vary(0.1) });
   if (v.dip[0]) m.dip(t, v.dip[0], v.dip[1]);
 };
 
@@ -264,7 +265,7 @@ const hole: Sound = (m, t, options) => {
   hiss(m, to, t, 'lowpass', 6200, 700, 0.8, 0.05, 0.9, 0.0006);
   thing(m, to, t, 'stone', 0.6, { rate: 1.15 * vary(0.1) });
   tone(m, to, 'sine', t, 260 * vary(0.1), 90, 0.07, 0.5, 0.001);
-  for (let k = 0; k < 5; k++) hiss(m, to, t + 0.07 + k * 0.045 * vary(0.4), 'bandpass', 4200 * vary(0.3), 3000, 3, 0.02, 0.2 - k * 0.03, 0.001);
+  for (const [late, peak] of [[0.09, 0.07], [0.17, 0.04]]) thing(m, to, t + late * vary(0.3), 'stone', peak, { rate: 2.4 * vary(0.25) });
 };
 
 /** What is left of a bullet goes off singing, lower as it leaves. */

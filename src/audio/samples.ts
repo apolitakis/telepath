@@ -21,6 +21,10 @@ export function loadSamples(from = new URL('sounds/', document.baseURI).href): P
   })).then(() => undefined, (e: unknown) => console.warn('The guns fall back to plain sounds.', e)));
 }
 
+/** Another version in place of a gun's shots, until it is taken back with null. Only the listening page has any. */
+let other: { whose: string; buffer: AudioBuffer; takes: Take[] } | null = null;
+export const instead = (version: typeof other): void => void (other = version);
+
 /** How many takes of something there are. 0 says that there is no such sound. */
 export const takesOf = (sheet: Sheet, whose: string, part: string): number => TAKES[sheet][whose]?.[part]?.length ?? 0;
 
@@ -46,10 +50,11 @@ export interface Played {
 
 /** Plays one take into `to`. False when there is none, or it hasn't arrived yet. */
 export function sample(ctx: Ctx, to: AudioNode, t: number, sheet: Sheet, whose: string, part: string, { rate = 1, peak = 1, loose = 0.03, hit = false }: Played = {}): boolean {
-  const takes = TAKES[sheet][whose]?.[part];
-  const buffer = sheets.get(sheet);
+  const swapped = other?.whose === whose && part === 'shot' ? other : null;
+  const takes = swapped?.takes ?? TAKES[sheet][whose]?.[part];
+  const buffer = swapped?.buffer ?? sheets.get(sheet);
   if (!takes || !buffer) return false;
-  const [at, long, loudest] = takes[another(`${whose} ${part}`, takes.length)];
+  const [at, long, loudest] = takes[another(`${whose} ${part} ${takes.length}`, takes.length)];
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   const speed = rate * vary(loose);

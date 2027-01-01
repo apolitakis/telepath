@@ -147,6 +147,18 @@ export const DEMO: readonly Scene[] = [
       ],
     },
     {
+      id: 'burst', name: 'Burst', only: 'basic', people: [guard(-1, 6, 180), guard(0.6, 6.6, 190), passerby(-0.2, 9.5)],
+      moves: [
+        { say: 'Press {right} to Burst', why: 'Strongest up close. Everyone in front of you is hit', at: 2, press: 'right', after: 2, wait: 150 },
+      ],
+    },
+    {
+      id: 'stream', name: 'Stream', only: 'basic', people: [guard(-0.6, 9.2, 180), guard(1.3, 9.8, 190), officer(3, 10.6)],
+      moves: [
+        { say: 'Hold {right} to Stream', why: 'Fills a target with color. A full target bursts onto everyone nearby', at: 1, press: 'right', hold: 200, enough: (w) => w.people.some((p) => p.down), after: 2, wait: 170 },
+      ],
+    },
+    {
       id: 'strike', name: 'Strike', only: 'basic', people: [guard(-1.6, 7, 180), guard(1.8, 9, 200)],
       moves: [
         { say: 'Press {spike} to Strike', why: 'You lunge at the target you aim at', at: 1, press: 'spike', after: 1, wait: 110 },
@@ -174,6 +186,21 @@ export const DEMO: readonly Scene[] = [
         { say: 'Tap {left} on a guard to take their weapon', at: 1, press: 'left', after: 1, wait: 70 },
         { say: 'Dash into the guard with {dash} to Strike', why: 'The hit sends them flying', at: 1, walk: [0, 1], after: 1, wait: 90, until: (w) => length(w.people[0].x - w.player.x, w.people[0].z - w.player.z) < 4 },
         { at: 1, press: 'dash', walk: [0, 1], after: 1, wait: 140 },
+      ],
+    },
+  ]),
+  ...scenes('vivid', [
+    {
+      id: 'bloom', name: 'Burst', people: [guard(-1, 6, 180), guard(0.6, 6.6, 190), passerby(-0.2, 9.5)],
+      moves: [
+        { say: 'Press {right} to Burst', why: 'Strongest up close. Everyone in front of you is hit', at: 2, press: 'right', after: 2, wait: 120 },
+        { say: 'Press {right} at the ground to launch yourself', at: feet, press: 'right', after: on(0, 12), wait: 75 },
+      ],
+    },
+    {
+      id: 'pour', name: 'Stream', people: [guard(-0.6, 7, 180), guard(1.1, 7.8, 190), officer(2.5, 9)],
+      moves: [
+        { say: 'Hold {left} to Stream', why: 'Fills a target with color. A full target bursts onto everyone nearby', at: 1, press: 'left', hold: 200, enough: (w) => w.people.filter((p) => p.down).length > 1, after: 2, wait: 170 },
       ],
     },
   ]),

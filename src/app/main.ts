@@ -326,6 +326,8 @@ function tick(from: InputFrame): void {
     else if (e.what === 'leap') first('leap', 'Press Jump again in mid-air to Fly', 3);
     else if (e.what === 'crawl') first('crawl', 'Bullet Time drains Focus while active', 3);
     else if (e.what === 'stopped') first('stopped', 'Use your right hand to return the bullets', 3);
+    else if (e.what === 'bloom' && basic()) first('bloom', 'Hold the button to Stream', 2.6);
+    else if (e.what === 'brim') first('brim', 'Filled targets burst and color everyone nearby', 3);
     else if (e.what === 'snatch') first('snatch', 'Disarmed', 2.2);
     else if (e.what === 'close') first('close', 'Near miss. Focus restored', 3);
     else if (e.what === 'awe') first('awe', 'Witnesses are shaken. Repeated displays make them panic', 3.4);
@@ -392,6 +394,9 @@ function rumble(): void {
     else if (what === 'rack' || what === 'choose') pads.rumble(0.15, 0.45, 50, now);
     else if (what === 'plate') pads.rumble(0.5, 0.4, 90, now);
     else if (what === 'slam' || what === 'kick' || what === 'push' || what === 'return' || what === 'burst') pads.rumble(1, 0.7, 170, now);
+    else if (what === 'bloom') pads.rumble(1, 0.9, 200, now);
+    else if (what === 'brim') pads.rumble(0.7, 0.8, 240, now);
+    else if (what === 'pour') pads.rumble(0.16, 0.5, 90, now);
     else if (what === 'leap' || what === 'recoil' || what === 'grip' || what === 'kickoff') pads.rumble(0.4, 0.5, 90, now);
     else if (what === 'stopped' || what === 'close') pads.rumble(0.1, 0.9, 50, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
@@ -1222,7 +1227,7 @@ function frame(now: number): void {
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? (world.arm.shelves ? 0.85 : world.powers.slow) : 0, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
-    wind: running ? windy() : 0,
+    wind: running ? windy() : 0, pour: running && (world.powers.flow?.t ?? 0) > 0 ? 1 : 0, hue: world.powers.hue,
     engines: running ? world.alarm.vehicles.filter((v) => v.phase !== 'wreck' && !(v.kind === 'tank' && v.phase === 'come' && v.t < 100)).map((v) => ({ id: v.id, kind: v.kind, x: v.x, y: v.y + 1, z: v.z, hard: Math.min(1, Math.hypot(v.vx, v.vy, v.vz) / 14), siren: v.kind === 'patrol' && v.phase === 'come' })) : [],
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });

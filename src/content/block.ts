@@ -190,7 +190,11 @@ const workshop: Box[] = [
   box(23.5, SHOP_ROOF, 1.4, 25.1, 6.7, 3, 'crate'),
 ];
 
+/** The top of the roof over the row of shops that closes the garden off from the plaza. */
+export const ROW_ROOF = 3.5;
+
 const garden: Box[] = [
+  box(18, ROW_ROOF - 0.14, 6, 19.25, ROW_ROOF, 19.1, 'roof'),
   box(19, 0, 11, 29.6, 0.55, 21.6, 'planter'),
   box(19.6, 0.55, 11.6, 22.4, 1.5, 15, 'leaf', { soft: true }),
   box(26.4, 0.55, 17.4, 29.4, 1.7, 21.4, 'leaf', { soft: true }),

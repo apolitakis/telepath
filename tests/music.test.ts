@@ -42,9 +42,24 @@ describe.each(Object.values(SONGS))('$name', (song) => {
     }
   });
 
+  it('keeps its tunes small, since they play behind a fight', () => {
+    for (const layer of song.layers) {
+      if (layer.kind !== 'tune') continue;
+      const notes = Object.values(layer.tune).flat();
+      const midi = notes.map((n) => n[2]);
+      expect(Math.max(...midi) - Math.min(...midi), layer.name).toBeLessThanOrEqual(7);
+      for (const tune of Object.values(layer.tune)) expect(tune.length, layer.name).toBeLessThanOrEqual(13);
+    }
+  });
+
   it('plays something at every level', () => {
     for (let level = 0; level < 5; level++) expect(song.layers.filter((l) => l.loud[level] > 0).length).toBeGreaterThanOrEqual(3);
   });
+});
+
+it('leaves some fights without any tune', () => {
+  const without = Object.values(SONGS).filter((song) => song.layers.every((l) => l.kind !== 'tune' || (l.loud[3] === 0 && l.loud[4] === 0)));
+  expect(without.length).toBeGreaterThanOrEqual(3);
 });
 
 /** Stands in for every node and method of Web Audio. */
@@ -74,7 +89,7 @@ function pitches(name: string, midi: number, slideTo?: number): number[][] {
 }
 
 describe('the pitch that comes out', () => {
-  const pitched = ['throb', 'rubber', 'grit', 'deep', 'engine', 'fog', 'machine', 'shimmer', 'brass', 'section', 'stab', 'voices', 'chant', 'sequence', 'beads', 'keys', 'glass', 'solo', 'glow', 'whistle'];
+  const pitched = ['throb', 'rubber', 'grit', 'deep', 'engine', 'wire', 'braam', 'chop', 'fog', 'machine', 'shimmer', 'brass', 'section', 'stab', 'voices', 'chant', 'sequence', 'beads', 'keys', 'glass', 'solo', 'glow', 'whistle'];
   it.each(pitched)('%s follows the note it is given', (name) => {
     const [low, high] = [pitches(name, 45), pitches(name, 52)];
     expect(low.length).toBeGreaterThan(0);

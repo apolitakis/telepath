@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Leads keep within a fifth, and four tracks have none in a fight,** 2027-01-01. Alex liked the tracks less with full melodies, and they play behind action. Cut strings, a dirty wire, metal, a ride and a low horn fill Fight and Losing instead. The music takes a quarter more processor time there. Undo with the songs in `src/audio/songs` before this change
 - **The listening page can play any instruments alone,** 2027-01-01. Alex heard a lead that only played one note, and was right. Picking one that rests here skips to the next part that has it. Undo `solo` in `src/listen/main.ts`
 - **Water ripples and blurs what lies in it,** 2027-01-01. Alex found the reflections jagged, too sharp and without any waves. Near things stay crisp, high ones blur, gusts cross the puddles, and every step leaves a ring. Water drips from cables here and there, but it doesn't rain. Undo `mirrored` in `src/render/night-paint.ts`, or calm it with `much` in `src/render/ripples.ts`
 - **The demonstration plays the real game with an invisible player,** 2027-01-01. Alex asked to see every power without touching anything. A film would be wrong after the next change, and this can't be: a test plays every scene and asks for what it should show. 28 scenes in `src/content/demo.ts`. Undo by taking `watch` out of `src/app/main.ts`

@@ -9,7 +9,7 @@ import { dice, Kit } from './kit.ts';
 import { built, chamfer, rect, stackOf, TOWER_PLANS, wings, type Built, type P2, type Thing } from '../../../content/mile/tower.ts';
 import type { House } from '../../../content/mile/plan.ts';
 import { roofThing } from './roofs.ts';
-import { glyph } from './script.ts';
+import { strokesOf, word } from './script.ts';
 import { growRain } from './surfaces.ts';
 
 /**
@@ -253,14 +253,15 @@ export class Builder {
     this.kit.tube(pts, thick, 4, 0, false);
   }
 
-  /** A name in the city's script on a wall that faces +z, one character under the other or side by side. */
+  /** A name in Japanese on a wall that faces +z, one character under the other or side by side. */
   name(seed: number, many: number, x: number, y: number, z: number, size: number, tint: number, glow: number, down: boolean): void {
     if (!this.far) return;
     const { kit } = this;
-    for (let i = 0; i < many; i++) {
-      const [ox, oy] = down ? [x - size / 2, y - (i + 1) * size * 1.25] : [x + (i - many / 2) * size * 1.25, y - size];
+    const said = word(seed, many);
+    for (const [i, c] of said.entries()) {
+      const [ox, oy] = down ? [x - size / 2, y - (i + 1) * size * 1.25] : [x + (i - said.length / 2) * size * 1.25, y - size];
       kit.use('polymer', tint, { glow });
-      for (const s of glyph(seed + i)) kit.tube(s.map(([a, b]): [number, number, number] => [ox + a * size, oy + b * size, z]), size * 0.045, 4);
+      for (const s of strokesOf(c)) kit.tube(s.map(([a, b]): [number, number, number] => [ox + a * size, oy + b * size, z]), size * 0.045, 4);
     }
   }
 

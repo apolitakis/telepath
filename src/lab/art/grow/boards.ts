@@ -3,13 +3,13 @@ import { stuff } from './city.ts';
 import { mileUniforms } from '../../../render/mile-light.ts';
 import { base } from './glass.ts';
 import { dice, Kit } from './kit.ts';
-import { board, glyph, neon } from './script.ts';
+import { board, neon, printed, strokesOf, word } from './script.ts';
 import { ANDROID } from './android.ts';
 import { FACE } from './screen.ts';
 import { growRain, Press } from './surfaces.ts';
 
 /**
- * Signs for a night city, a few hundred at a time, in two draws: glass tubes and light boxes in the city's own script. Like the towers, they know
+ * Signs for a night city, a few hundred at a time, in two draws: glass tubes and light boxes in Japanese. Like the towers, they know
  * nothing about the street corner. `lamps` says what light they give, for whoever lights the scene.
  */
 export interface Sign {
@@ -55,7 +55,7 @@ export interface Signs {
 interface Cell { s: Omit<Sign, 'kind'>; ink: [number, number]; rnd: () => number; x: number; y: number; w: number; h: number }
 
 /** Paints one light box: paper, letters, a band or a round mark, and the tubes behind the sheet. */
-function paintBox(c: CanvasRenderingContext2D, write: (seed: number, x: number, y: number, size: number, weight?: number) => void, { s, ink: [back, front], rnd, x, y, w, h }: Cell): void {
+function paintBox(c: CanvasRenderingContext2D, write: (letter: string | number, x: number, y: number, size: number, weight?: number) => void, { s, ink: [back, front], rnd, x, y, w, h }: Cell): void {
   c.save();
   c.beginPath();
   c.rect(x, y, w, h);
@@ -75,19 +75,20 @@ function paintBox(c: CanvasRenderingContext2D, write: (seed: number, x: number, 
     c.fill();
   } else if (band) {
     c.strokeStyle = css(back);
-    write(s.seed * 17 + 9, x + (down ? w - short * 0.62 : band - short * 0.62) / 2, y + (down ? band - short * 0.62 : h - short * 0.62) / 2, short * 0.62, 0.13);
+    write(word(s.seed * 17 + 9, 1)[0], x + (down ? w - short * 0.62 : band - short * 0.62) / 2, y + (down ? band - short * 0.62 : h - short * 0.62) / 2, short * 0.62, 0.13);
   }
   c.strokeStyle = css(front);
   const foot = rnd() > 0.5 && long > short * 3 ? short * 0.5 : 0;
   const room = long - band - foot;
-  const many = Math.max(1, Math.round(room / (short * 0.95)));
+  const said = word(s.seed * 17, Math.max(1, Math.round(room / (short * 0.8))));
+  const many = said.length;
   const size = Math.min(short * 0.72, (room / many) * 0.82);
   for (let i = 0; i < many; i++) {
     const o = band + (room * (i + 0.5)) / many - size / 2;
-    write(s.seed * 17 + i, x + (down ? (w - size) / 2 : o), y + (down ? o : (h - size) / 2), size, 0.12);
+    write(said[i], x + (down ? (w - size) / 2 : o), y + (down ? o : (h - size) / 2), size, 0.12);
   }
   const small = short * 0.17;
-  if (foot) for (let i = 0; i < 4; i++) write(s.seed * 19 + i, x + (down ? w * 0.08 + i * w * 0.215 : w - foot + (i % 2) * foot * 0.45), y + (down ? h - foot * 0.7 : h * 0.12 + (i >> 1) * h * 0.4), small, 0.11);
+  if (foot) for (let i = 0; i < 4; i++) write(printed(s.seed * 19 + i), x + (down ? w * 0.08 + i * w * 0.215 : w - foot + (i % 2) * foot * 0.45), y + (down ? h - foot * 0.7 : h * 0.12 + (i >> 1) * h * 0.4), small, 0.11);
   // The tubes behind the sheet show, and one is on its way out.
   const tubes = Math.max(1, Math.round(long / (short * 1.4)));
   const bad = Math.floor(rnd() * tubes * 3);
@@ -139,9 +140,10 @@ export function growSigns(renderer: WebGLRenderer, signs: readonly Sign[]): Sign
       for (const turn of s.both ? [0, 180] : [0]) kit.put(0, 0, 0, turn, () => {
         const z = s.both ? deep : 0;
         kit.put(0, 0, z, 0, () => {
-          for (let i = 0; i < many; i++) {
-            const o = (i - (many - 1) / 2) * size * 1.28;
-            neon(kit, glyph(s.seed * 13 + i), (down ? 0 : o) - size / 2, (down ? -o : 0) - size / 2, size, 0.08, tube, 14, Math.max(0.011, size * 0.014), dirt);
+          const said = word(s.seed * 13, many);
+          for (const [i, c] of said.entries()) {
+            const o = (i - (said.length - 1) / 2) * size * 1.28;
+            neon(kit, strokesOf(c), (down ? 0 : o) - size / 2, (down ? -o : 0) - size / 2, size, 0.08, tube, 14, Math.max(0.011, size * 0.014), dirt);
           }
           if (rim) kit.use('polymer', second, { glow: 10, dirt }).tube([[-w / 2 + 0.06, -h / 2 + 0.06, 0.05], [w / 2 - 0.06, -h / 2 + 0.06, 0.05], [w / 2 - 0.06, h / 2 - 0.06, 0.05], [-w / 2 + 0.06, h / 2 - 0.06, 0.05], [-w / 2 + 0.06, -h / 2 + 0.06, 0.05]], Math.max(0.011, size * 0.013), 6, 0.06);
         });

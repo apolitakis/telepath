@@ -25,7 +25,11 @@ export interface Shop {
 }
 
 /** How wide a shop is. Tokyo's are 8 meters for a whole house, and most houses here hold several. */
-export const UNIT = 3.5;
+const UNIT = 3.5;
+/** How many fronts a house of this length has. */
+export const units = (long: number): number => Math.max(1, Math.floor(long / UNIT));
+/** Which of them are doors to the stairs: every fourth. The names over them are those of the floors above. */
+export const stairsOf = (h: House, long: number): number[] => Array.from({ length: units(long) }, (_, i) => i).filter((i) => units(long) > 1 && i % 4 === h.seed % 4);
 /** What a part of the city has more or less of than the two cities together. See docs/CITY-DATA.md. */
 type Taste = Partial<Record<Trade, number>>;
 const TASTE: Record<Quarter, Taste> = {
@@ -76,6 +80,7 @@ export function fill(houses: readonly House[]): Map<number, Shop[]> {
   const grid = new Map<string, Shop[]>();
   const cell = (x: number, z: number): string => `${Math.floor(x / NEAR)} ${Math.floor(z / NEAR)}`;
   const streets = nuclei(houses);
+  const blocked = atWalls();
   const chance = new Float32Array(TRADE_IDS.length);
   const pull = new Float32Array(TRADE_IDS.length);
   const choose = (x: number, z: number, quarter: Quarter, floor: number, rnd: () => number): Trade => {
@@ -112,16 +117,16 @@ export function fill(houses: readonly House[]): Map<number, Shop[]> {
     const rnd = dice(h.seed * 53 + 29);
     frontsOf(h).forEach((f, side) => {
       if (h.sides[side] !== 'street' || lobbyAt(h)) return;
-      const n = Math.max(1, Math.floor(f[3] / UNIT));
+      const n = units(f[3]), doors = stairsOf(h, f[3]);
       const wide = f[3] / n;
       for (let i = 0; i < n; i++) {
-        // Every fourth is the door to the stairs, and the names over it are those of the floors above.
-        const stairs = i % 4 === h.seed % 4 && n > 1;
+        const stairs = doors.includes(i);
         const floors = Math.min(5, Math.floor((h.top - 4.2) / 3));
         for (const floor of stairs ? Array.from({ length: floors }, (_, k) => k + 1) : [0]) {
           if (rnd() > (floor ? 0.55 : LIT[h.quarter])) continue;
           const along = (i + 0.5) * wide;
           const [x, z] = onSide(f, along, 0);
+          if (floor === 0 && blocked(x, z)) continue;
           const trade = choose(x, z, h.quarter, floor, rnd);
           const card = TRADES[trade];
           const [en, ja] = CALLED[Math.floor(rnd() * CALLED.length)];
@@ -137,6 +142,16 @@ export function fill(houses: readonly House[]): Map<number, Shop[]> {
     out.set(h.seed, mine);
   }
   return out;
+}
+
+/** What leans on the walls and came first: nobody opens a shop behind a row of vending machines. */
+function atWalls(): (x: number, z: number) => boolean {
+  const at = new Map<string, [number, number][]>();
+  for (const { file, at: [x, , z] } of mile().props) if (file === 'vending' || file === 'capsules' || file === 'newsrack' || file === 'tub') {
+    const key = `${Math.floor(x / 4)} ${Math.floor(z / 4)}`;
+    at.set(key, [...(at.get(key) ?? []), [x, z]]);
+  }
+  return (x, z) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => (at.get(`${Math.floor(x / 4) + i} ${Math.floor(z / 4) + j}`) ?? []).some(([a, b]) => Math.hypot(a - x, b - z) < 1.9)));
 }
 
 /** Three of five towers in the money quarter have a hall of glass instead of shops. */

@@ -2,7 +2,7 @@ import { Mesh, type Material } from 'three';
 import { Kit } from './kit.ts';
 import { JOINTS } from './people.ts';
 import type { Person } from './rig.ts';
-import { glyph } from './script.ts';
+import { printed, strokesOf } from './script.ts';
 
 type P3 = [number, number, number];
 
@@ -26,7 +26,7 @@ const GEAR: Record<string, (kit: Kit) => void> = {
       }
       // A number in the city's script, printed on the dark strip, and a lamp that says the suit is awake.
       kit.use('film', 0xe8e4d4, { rough: 1.5, dirt: 0.5 });
-      for (let i = 0; i < 3; i++) for (const s of glyph(812 + i)) for (let k = 1; k < s.length; k++) {
+      for (let i = 0; i < 3; i++) for (const s of strokesOf(printed(812 + i))) for (let k = 1; k < s.length; k++) {
         const [a, b] = [s[k - 1], s[k]].map(([x, y]): P3 => [-0.066 + i * 0.034 + x * 0.025, -0.0255 + y * 0.026, f + 0.0099]);
         const w = 0.0017;
         const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
@@ -105,7 +105,7 @@ GEAR.shield = (kit) => {
   const on = (x: number, y: number): P3 => [x, y, -0.002 + 0.1092 * Math.sqrt(Math.max(0, 1 - (x / 0.084) ** 2 - ((y - 1.7) / 0.125) ** 2))];
   const line = (x0: number, y0: number, x1: number, y1: number): void => void kit.tube(Array.from({ length: 9 }, (_, i) => on(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * i) / 8)), 0.0011, 6);
   for (const s of [-1, 1]) line(s * 0.017, 1.722, s * 0.043, 1.722);
-  for (const s of glyph(77)) for (let k = 1; k < s.length; k++) line(-0.009 + s[k - 1][0] * 0.018, 1.655 + s[k - 1][1] * 0.018, -0.009 + s[k][0] * 0.018, 1.655 + s[k][1] * 0.018);
+  for (const s of strokesOf(printed(77))) for (let k = 1; k < s.length; k++) line(-0.009 + s[k - 1][0] * 0.018, 1.655 + s[k - 1][1] * 0.018, -0.009 + s[k][0] * 0.018, 1.655 + s[k][1] * 0.018);
 };
 
 /** Hangs the gear on the bones it belongs to. */

@@ -45,7 +45,7 @@ export { mileSigns, NEON, type Line, type MileSign } from './signs.ts';
 export { address, districtAt, DISTRICTS, LANDMARKS, kanji, openName, streetAt, streetName, towerName, type Name } from './names.ts';
 export { CELL, EM, known, long, PAD, SHEET_HIGH, SHEET_WIDE, spotOf, FACES, type Face } from './letters.ts';
 export { PHRASES, RUNNING } from './phrases.ts';
-export { shopsOf, type Shop } from './shops.ts';
+export { shopsOf, stairsOf, units, type Shop } from './shops.ts';
 export { TRADES, type Group, type Trade } from './trades.ts';
 
 /** Cars in the air go along the wide streets, one way on each side, in two storeys. The crossing's own streets have theirs. */

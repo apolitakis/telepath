@@ -1,8 +1,9 @@
-import { frontsOf, type House } from '../../content/mile/index.ts';
+import { frontsOf, shopsOf, stairsOf, units, type House } from '../../content/mile/index.ts';
 import { onFront, type Front } from './common.ts';
-import { ground } from './district.ts';
-import { little, side } from './night.ts';
+import { entry } from './district.ts';
+import { cooler, posters, side } from './night.ts';
 import { hang, lerp, Shape, type Paint } from './shape.ts';
+import { shopfront, shuttered } from './shopfront.ts';
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
 const DARK: Paint = { mat: 'steel', color: 0x2b2d30 };
@@ -37,8 +38,29 @@ export function streetFront(h: House, i: number): Shape {
     const tone = WALL[h.quarter];
     s.box(0, 0, 0, long, HIGH, 0.03, { mat: 'concrete', color: tone[(h.seed + i) % tone.length] }, 0);
   });
-  s.put([0, 0, 0], [0, 0, 0], 1, () => ground(s, { ...f, at: [x + Math.sin((turn * Math.PI) / 180) * 0.03, 0, z + Math.cos((turn * Math.PI) / 180) * 0.03] }, h.seed + i, h.quarter === 'works' ? 2 : 6));
+  const shops = (shopsOf().get(h.seed) ?? []).filter((k) => k.side === i && k.floor === 0);
+  const stairs = new Set(stairsOf(h, long));
   onFront(s, f, () => {
+    const n = units(long), w = long / n;
+    const out = 0.03;
+    for (let k = 0; k < n; k++) s.put([(k + 0.5) * w, 0, out], [0, 0, 0], 1, () => {
+      const seed = h.seed * 5 + i + k * 3;
+      const shop = shops.find((o) => Math.abs(o.along - (k + 0.5) * w) < 0.1);
+      if (shop?.open) shopfront(s, shop, Math.min(w - 0.35, 3.2));
+      else if (shop) {
+        shuttered(s, shop, Math.min(w - 0.35, 3.2));
+        if (r.next() < 0.5) s.put([r.range(-0.9, 0.9), 4.2, 0], [0, 0, 0], 1, () => cooler(s, r.next()));
+      } else if (stairs.has(k)) {
+        s.put([-0.5, 0, 0], [0, 0, 0], 1, () => entry(s, seed));
+        posters(s, [1.15, 1.65, 0.01], 0, 1, seed);
+      } else {
+        posters(s, [0, 1.7, 0.01], 0, 1 + (seed % 3), seed);
+        s.put([-1.3, 0, 0], [0, 0, 0], 1, () => s.thing('downpipe'));
+        for (const x of [-0.6, 0.7]) s.put([x, 3, 0], [0, 0, 0], 1, () => cooler(s, r.next()));
+      }
+    });
+    // A band of concrete where the houses begin.
+    s.box(0, 3.4, out, long, 3.58, 0.19, { mat: 'concrete', color: 0x6a6a68 }, 0.02);
     for (let k = 0; k < 3; k++) {
       let at = 0;
       while (at < long - 0.5) {
@@ -46,10 +68,6 @@ export function streetFront(h: House, i: number): Shape {
         s.tube(hang([at, 3.75 + k * 0.06, 0.1 + k * 0.02], [to, 3.75 + k * 0.06 + r.range(-0.05, 0.05), 0.1 + k * 0.02], r.range(0.05, 0.28), 6), 0.013, CABLE, 4);
         at = to;
       }
-    }
-    for (let at = 2.2, k = h.seed; at < long - 1; at += 5.2 + r.next() * 4, k++) {
-      if (k % 4 === 1) s.put([at, HIGH + 0.15, 0], [0, 0, 0], 1, () => s.thing('lightbox'));
-      else s.put([at, 3.05, 0.72], [0, 90, 0], 1, () => little(s, k % 8, 0.75, 1));
     }
   });
   return s;

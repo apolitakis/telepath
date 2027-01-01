@@ -117,7 +117,7 @@ function store(s: Shape, k: number, w: number): void {
 }
 
 /** A door to the stairs: steel, a grille, bells for everybody who lives up there, and a light over it. */
-function entry(s: Shape, k: number): void {
+export function entry(s: Shape, k: number): void {
   s.box(-0.62, 0, 0, 0.62, 2.35, 0.08, DARK, 0.02);
   s.box(-0.5, 0.02, 0.05, 0.5, 2.15, 0.12, k % 2 ? { mat: 'rust', color: 0x5c4a3e } : { mat: 'steel', color: [0x39443f, 0x45332c, 0x2c3540][k % 3] }, 0.015);
   for (let i = 0; i < 5; i++) s.tube([[-0.34 + i * 0.17, 1.2, 0.13], [-0.34 + i * 0.17, 2, 0.13]], 0.009, STEEL, 5);
@@ -128,7 +128,7 @@ function entry(s: Shape, k: number): void {
 }
 
 /** The ground floor of a house: shops that are open, shops that aren't, doors and bills. `open` is how many of ten are. */
-export function ground(s: Shape, f: Front, seed: number, open = 4): void {
+function ground(s: Shape, f: Front, seed: number, open = 4): void {
   const r = s.rng;
   onFront(s, f, () => {
     const n = Math.max(1, Math.floor(f.long / 3.5));

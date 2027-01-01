@@ -2,6 +2,9 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The powers are taught on a rooftop across the canal,** 2027-01-01. Alex asked for a tutorial with its own map. A roof is small, looks down on the market where the game begins, and has no door to get lost behind. The first lesson is a course to climb, and after it stands with the powers start the others in any order. The lift goes down to the city. Undo `HIGH` in `src/app/main.ts`
+- **Steam and mist are volumes, not pictures of puffs,** 2027-01-01. Alex wanted far more detail in the smoke. Every pixel walks through them, and each side takes the color of the sign it faces. The Smoke setting turns them back into flat puffs, and puddles always mirror the flat ones. Undo `src/render/smoke.ts`
+- **The smog drifts in banks,** 2027-01-01. An even haze looked like a gray filter. Undo `bank` in `src/render/night-air.ts`
 - **P makes a GIF of the last five seconds, and the game waits meanwhile,** 2027-01-01. Alex asked for something small enough to send. A GIF plays in every chat, and the line below the picture says where it was and what was pressed. It holds 480 by 270 at 12.5 a second. Undo `src/app/clip.ts`
 - **Notes need a keyboard,** 2027-01-01. The cross down makes a clip now, and nobody types with a controller. Undo in `ACTIONS`
 - **When in doubt, more detail,** 2027-01-01. Alex's rule until Alex says otherwise. What might cost too much becomes a setting that can be turned down. It's in `docs/ALEX.md` and `CLAUDE.md`

@@ -194,3 +194,15 @@ Not known until Alex plays: which one is the most fun.
 | The neon pays (the strange one) | Each cast drains the nearest sign, which goes dark and gives the cast its color | Dropped on paper. The color would say which sign is close, and not what the person feels. Worth another look if powers ever need fuel |
 
 What the frames showed on the way: too bright, and film turns every color white, so sparks are dimmer than they want to be. Light in the palm painted both hands like plastic, so the hand lights the street and hardly itself. And a shout next to your eyes was an orange wall, so light fades within a meter and a half of them.
+
+## Round 13: where do you learn this?
+
+**Question:** Alex wants a tutorial with a map of its own. Until now lessons happened in the middle of the market, with strangers walking through them.
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **A rooftop across the canal** | A short course to climb, then a deck with the powers on stands and the market glowing below | Built. You see where you're going next, and the lift is the end of the lesson |
+| A white room in the company's office | Everything clean, one thing at a time | Dropped on paper. Every game has it, and it shows nothing of the city |
+| Somebody else's memory of learning (the strange one) | You relive how they learned it, and they get it wrong | Dropped for now. Lovely for a story, and confusing before you know what right looks like |
+
+What the script found: the guard in the Mirage lesson stood so close to the edge that a false you behind him broke at once. He stands closer to you now.

@@ -11,6 +11,7 @@ import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
 import { FLAT } from './street-life.ts';
+import { clouds } from './smoke.ts';
 import { loadHands } from './hand-skin.ts';
 import { loadPeople } from './real.ts';
 import { Hands } from './hands.ts';
@@ -221,6 +222,7 @@ export class View {
   /** Without `paint` everything moves on and nothing is drawn, for tools that skip ahead. */
   draw(world: World, eyes: Eyes, seconds: number, part = 1, listening = false, paint = true): void {
     this.fit();
+    clouds.length = 0;
     shared.time.value = seconds;
     this.finish.mood.time.value = seconds;
     this.finish.use(this.settings);

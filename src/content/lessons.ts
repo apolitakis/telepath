@@ -95,10 +95,10 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'mirage', name: 'Mirage', hands: ['dream', 'send'],
-    people: [{ kind: 'guard', at: on(-3.2, 16), yaw: 0 }, { kind: 'guard', at: on(6.4, 12), yaw: -60, side: 'none' }],
+    people: [{ kind: 'guard', at: on(-3.2, 10.5), yaw: 0 }, { kind: 'guard', at: on(6.4, 12), yaw: -60, side: 'none' }],
     steps: [
       { say: 'He hunts you. Hold {left}, look at the ground past him, and let go', why: 'He sees you there, and forgets you here', mark: 1, begin: (w) => { w.powers.shape = 'you'; hunts(w, 1); }, done: (w) => w.powers.mirages.some((m) => m.shape === 'you') },
-      { say: 'Look somewhere else and press {right}', why: 'It walks there, and he follows', done: (w) => did(w, 'send') },
+      { say: 'Look somewhere else and press {right}', why: 'It walks there, and he follows. If he touches it, set down another', done: (w) => did(w, 'send') },
       { say: 'Turn {next} to the wall. Set it down between you and him', why: 'He can’t see through it, and stops at it', begin: (w) => { w.powers.mirages = []; }, mark: 1, done: (w) => hides(w, w.people[0], w.player.x, w.player.y + 1.2, w.player.z) },
       { say: 'Turn {next} to the beast. Set it down where he can see it', why: 'He runs. Touching it would break it, and that hurts you', mark: 1, begin: (w) => { w.powers.mirages = []; }, done: (w) => ruling(w.people[0].mind) === 'fear' },
       { say: 'Turn {next} to the veil, and stand in it', why: 'From outside, nobody is in there', done: (w) => w.powers.mirages.some((m) => m.shape === 'veil' && length(m.x - w.player.x, m.z - w.player.z) < VEIL) },

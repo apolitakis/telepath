@@ -2,7 +2,9 @@
 
 **Current milestone:** M6, Night city. Alex played M5 and asked for lifelike visuals, a dark neon city, power systems to switch between, tutorials and a debug menu
 
-**Next:** the terrace crates and roof boxes are still bare, the kitchen behind the noodle counter too. More real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the five systems
+**Just landed:** the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
+
+**Next:** a whole connected block is being built in its own thread. The terrace crates and roof boxes are still bare, the kitchen behind the noodle counter too. More real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the five systems
 
 | Milestone | Owner thread | Status | Commit |
 |---|---|---|---|

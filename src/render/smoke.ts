@@ -20,7 +20,7 @@ export interface Cloud {
 const SHAPES = ['column', 'sheet', 'ring'] as const;
 const MOST = 64;
 
-/** Smoke that powers make. Whoever draws them fills this before every picture, and it is empty again after. */
+/** Smoke that powers make. Whoever draws them fills this anew for every moment. */
 export const clouds: Cloud[] = [];
 
 const ALWAYS: readonly Cloud[] = [
@@ -67,7 +67,7 @@ export class Smoke {
         void main() {
           vFrom = from; vHow = how; vGlow = glow;
           // A column leans with the wind as it climbs.
-          float half_ = how.w < 0.5 ? how.x * 1.6 : how.w < 1.5 ? how.x : how.x * 1.45, lean = how.w < 0.5 ? how.y * 0.2 : 0.0;
+          float half_ = how.w < 0.5 ? how.x * 1.6 : how.w < 1.5 ? how.x * 1.35 : how.x * 1.45, lean = how.w < 0.5 ? how.y * 0.2 : 0.0;
           vLow = from.xyz + vec3(-half_, 0.0, -half_);
           vHigh = from.xyz + vec3(half_ + lean, how.y, half_);
           vPlace = mix(vLow, vHigh, position + 0.5);
@@ -100,7 +100,7 @@ export class Smoke {
             vec2 push = textureLod(grain, s * 0.6, 0.0).ba - 0.5;
             float d = length(q.xz + push * wide * (0.25 + 1.5 * h)) / (wide * (0.24 + 0.95 * pow(h, 0.75)));
             body = smoothstep(1.0, 0.1, d) * smoothstep(0.0, 0.05, h) * pow(1.0 - h, 0.6) * 0.98;
-            fray = 1.08 - 0.5 * h;
+            fray = 1.2 - 0.6 * h;
             s.xz += push * 0.22;
           } else if (vHow.w < 1.5) {
             s = vec3(q.x - t * 0.16, q.y * 1.6 - t * 0.03, q.z + t * 0.07) / 2.3 + seed;
@@ -108,7 +108,7 @@ export class Smoke {
             float d = length(q.xz) / wide + push.x * 0.7;
             // Banks that roll: high in one place, nearly nothing in the next.
             float top = 0.25 + 1.3 * textureLod(grain, vec3(s.x * 0.4, 0.3, s.z * 0.4), 0.0).r;
-            body = smoothstep(1.0, 0.35, d) * smoothstep(top, 0.0, h) * smoothstep(0.0, 0.1, h) * 0.9;
+            body = smoothstep(1.0, 0.35, d) * smoothstep(top, 0.0, h) * smoothstep(0.0, 0.1, h) * 0.75;
             s.xz += push * 0.3;
           } else {
             float a = t * 0.25 + q.y * 0.35;
@@ -121,8 +121,8 @@ export class Smoke {
           }
           if (body < 0.02) return 0.0;
           float n = textureLod(grain, s, 0.0).r;
-          if (fine) n = n * 0.62 + textureLod(grain, s * 2.3 + vec3(0.0, -t * 0.05, 0.0), 0.0).g * 0.26 + textureLod(grain, s * 5.1 + n * 0.3, 0.0).g * 0.12;
-          return max(0.0, body - (1.0 - n) * fray) * vHow.z * 5.0;
+          if (fine) n = n * 0.6 + textureLod(grain, s * 2.3 + vec3(0.0, -t * 0.05, 0.0), 0.0).g * 0.34 + textureLod(grain, s * 5.3 + n * 0.3, 0.0).g * 0.2;
+          return max(0.0, body - (1.0 - n) * fray) * vHow.z * 7.0;
         }
 
         /** Light that arrives there from all sides, and the side most of it comes from. */
@@ -195,8 +195,7 @@ export class Smoke {
     const r = this.renderer;
     const { x, y, z } = camera.position;
     const off = (c: Cloud): number => Math.hypot(c.at[0] - x, c.at[1] + c.high / 2 - y, c.at[2] - z);
-    const all = this.level === 0 ? [] : [...ALWAYS, ...clouds].sort((a, b) => off(b) - off(a)).slice(-MOST);
-    clouds.length = 0;
+    const all = this.level === 0 ? [] : [...ALWAYS, ...clouds].toSorted((a, b) => off(b) - off(a)).slice(-MOST);
     all.forEach((c, i) => {
       this.from.setXYZW(i, ...c.at, c.seed);
       this.how.setXYZW(i, c.wide, c.high, c.much, SHAPES.indexOf(c.shape));

@@ -145,7 +145,7 @@ export const SHINES: readonly Shine[] = [
     [20.9, 16.2, 71.4, 1, 2.2, -90, 0xff1f3a, 3.2], [20.9, 16.72, 82, 1.9, 0.62, -90, 0x36ff6a, 3.4], [-17.2, 24.4, 65.4, 8, 3.4, 180, 0xff4fc4, 3.4],
   ] as const).map(([x, y, z, w, h, way, color, power], i): Shine => ({ at: [x, y, z], size: [w, h], way, color, power, wall: 0.1, both: i === 8, kind: 'tubes', seed: 110 + i })),
   ...BULBS.map(([x, y, z]): Shine => ({ at: [x, y, z], size: [0.4, 0.4], way: 'down', color: 0xffb46a, power: 120, kind: 'lamp', seed: 0 })),
-  ...([[-8, 17.06, 87, 0.8], [-8, 16.95, 74.4, 1], [-8, 17, 71.6, 0.8], [19.9, 16.9, 75.6, 0.7]] as const).map(([x, y, z, k]): Shine => ({ at: [x, y, z], size: [0.7, 0.3], way: 'down', color: 0xe6efff, power: 75 * k, kind: 'lamp' })),
+  ...([[-8, 17.06, 87, 0.8], [-8, 16.95, 74.4, 1], [-8, 17, 71.6, 1.9], [19.9, 16.9, 75.6, 0.7]] as const).map(([x, y, z, k]): Shine => ({ at: [x, y, z], size: [0.7, 0.3], way: 'down', color: 0xe6efff, power: 75 * k, kind: 'lamp' })),
   // Small ones along the canal wall.
   ...[-20, -4, 4, 20].map((x): Shine => ({ at: [x, 1.9, 22.35], size: [0.35, 0.2], way: 'down', color: 0xd8e8ff, power: 34, kind: 'lamp' })),
 ];
@@ -196,7 +196,7 @@ export const VENTS: readonly (readonly [x: number, y: number, z: number, wide: n
 export const MISTS: readonly (readonly [x: number, y: number, z: number, wide: number, high: number, much: number])[] = [
   [-7, 0, -3, 5, 0.9, 0.14], [11, 0, 2, 5, 0.8, 0.12], [-10.5, 0, -19, 5, 1.1, 0.18], [14, 0, -22.4, 5.5, 1.1, 0.18], [1, 0, 20.5, 7, 0.9, 0.14], [-19, 0, 19.5, 5, 0.8, 0.13], [21, 0, 18.5, 5, 0.8, 0.13],
   // Over the canal, and on the roof across it.
-  [-18, -3.2, 34, 15, 1.9, 0.14], [9, -3.2, 42, 17, 2.1, 0.14], [34, -3.2, 33, 14, 1.8, 0.13], [-8, 14, 72, 4.5, 0.7, 0.12], [12, 14, 79, 7, 0.6, 0.09],
+  [-18, -3.2, 34, 15, 1.9, 0.14], [9, -3.2, 42, 17, 2.1, 0.14], [34, -3.2, 33, 14, 1.8, 0.13], [-8, 14, 72, 4.5, 0.7, 0.12], [12, 14, 77, 6, 0.55, 0.055],
 ];
 
 /** Lanes of flying cars: the middle, which way they go in degrees (0 is +z), how long, meters a second, and how many. */

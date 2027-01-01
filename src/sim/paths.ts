@@ -49,7 +49,7 @@ export class Paths {
         const tops = [...new Set(space.around(x - 0.01, z - 0.01, x + 0.01, z + 0.01, false).map((b) => b.y1))].toSorted((a, b) => a - b);
         for (const y of tops) {
           // A foot may stand partly on the next step, so the body starts a step higher.
-          if (y > top || !space.fits(x, y + RISE, z, R * 0.8, TALL - RISE, false) || !space.fits(x, y, z, 0.01, TALL, false)) continue;
+          if (y > top || !space.fits(x, y + RISE, z, R * 0.8, TALL - RISE, false) || !space.fits(x, y, z, 0.02, TALL, false)) continue;
           this.at[cz * this.w + cx].push(this.nodes.length);
           this.nodes.push({ x, y, z });
           this.door.push(space.doors.findIndex(({ def }) => y >= def.y0 - 0.1 && y < def.y1 && x > def.x0 - 0.3 && x < def.x1 + 0.3 && z > def.z0 - 0.3 && z < def.z1 + 0.3));

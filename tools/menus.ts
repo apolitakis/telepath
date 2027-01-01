@@ -26,7 +26,11 @@ let n = 0;
 async function shoot(name: string): Promise<void> {
   await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${name}.png` });
 }
-const show = (name: string): Promise<void> => page.evaluate((p) => window.telepath!.pages.show(p as never), name);
+// Time stands still here, so each page needs a frame drawn behind it, which also hides what only shows in play.
+const show = (name: string): Promise<void> => page.evaluate((p) => {
+  window.telepath!.pages.show(p as never);
+  window.telepath!.draw();
+}, name);
 
 for (const name of ['title', 'pause', 'settings', 'controls', 'lab']) {
   await show(name);

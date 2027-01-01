@@ -23,7 +23,7 @@ kbd .full { fill: currentColor; }
 .strip h1 { font: 400 52px/0.95 'Dela Gothic One', sans-serif; letter-spacing: -0.02em; margin: 0 0 26px -3px; }
 .strip h2 { font: 700 14.5px/1.2 'Schibsted Grotesk Variable', sans-serif; margin: 24px 0 8px 2px; opacity: 0.62; }
 .strip.lab { width: min(540px, 100vw); }
-.strip.wide { width: min(580px, 100vw); }
+.strip.wide { width: min(600px, 100vw); }
 .strip.title { width: min(470px, 100vw); }
 .strip.title h1 { font-size: 72px; margin-bottom: auto; }
 .main { align-self: flex-start; background: var(--sign); color: var(--ink); font: 400 22px/1 'Dela Gothic One', sans-serif; padding: 18px 26px 19px; min-width: 190px; }
@@ -38,7 +38,7 @@ kbd .full { fill: currentColor; }
 .tabs button { padding: 8px 9px 9px; font-weight: 700; opacity: 0.58; border-bottom: 3px solid transparent; }
 .tabs button:hover { opacity: 1; }
 .tabs .on { opacity: 1; border-color: var(--sign); }
-.tabs kbd { font-size: 12.5px; opacity: 0.7; }
+.tabs kbd { flex: none; font-size: 12.5px; opacity: 0.7; }
 .tabs kbd:first-child { margin-right: 6px; }
 .tabs kbd:last-child { margin-left: 6px; }
 

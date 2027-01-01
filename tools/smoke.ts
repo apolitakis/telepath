@@ -56,6 +56,15 @@ async function withKeys(): Promise<void> {
   await page.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
   await page.evaluate(() => document.exitPointerLock());
   await until('letting go of the mouse does not pause', () => document.querySelector('.rows') !== null);
+  // Settings lie one level down: Enter opens them, E goes to the next tab, and Esc leads back up, not into the game.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await until('Enter does not open the settings', () => document.querySelector('.tabs') !== null);
+  await page.keyboard.press('KeyE');
+  await until('E does not change the tab', () => window.telepath!.pages.tab === 'Controls');
+  await page.keyboard.press('Escape');
+  await until('Esc does not lead back to the pause menu', () => window.telepath!.pages.open === 'pause' && !window.telepath!.controls.active);
   // Esc closes the menu too, also in a browser that keeps the mouse for a while after it.
   await page.evaluate(() => {
     const real = HTMLElement.prototype.requestPointerLock;
@@ -100,6 +109,13 @@ async function withAController(): Promise<void> {
   await until('the menu button does not pause', () => document.querySelector('.rows') !== null);
   await tap(13);
   await until('the cross does not choose', () => document.querySelector('.row.on') !== null);
+  await tap(13);
+  await tap(0);
+  await until('the lowest button does not open the settings', () => window.telepath!.pages.open === 'settings');
+  await tap(5);
+  await until('the right shoulder does not change the tab', () => window.telepath!.pages.tab === 'Controls');
+  await tap(1);
+  await until('the right button does not lead back', () => window.telepath!.pages.open === 'pause');
   await tap(9);
   await until('the menu button does not go on', () => window.telepath!.controls.active);
   problems.push(...new Set(seen));

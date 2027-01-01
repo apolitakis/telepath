@@ -30,6 +30,12 @@ export function pump(swing: number): Pose {
   return { ...p, at: [p.at[0] + out * 0.02, p.at[1] - out * 0.03, p.at[2] - out * 0.05] };
 }
 
+/** Poses are written for a screen of 16 to 9. On a wider one the edges of the picture are farther out, so the arms are too. */
+export function aside(p: Pose, aspect: number): Pose {
+  const out = Math.max(0.78, Math.min(1.5, aspect / (16 / 9)));
+  return { ...p, at: [p.at[0] * out, p.at[1], p.at[2]] };
+}
+
 export class Arms {
   /** Seconds left in which a hand stays up, for the right one and the left one. */
   private readonly up = { right: 0, left: 0 };

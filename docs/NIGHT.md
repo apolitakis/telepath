@@ -67,6 +67,8 @@ Virulent's loop (`docs/ART_GUIDE.md` there), changed for things that exist. Ever
 
 Props that make a street real, in rough order: wall coolers and brackets, downpipes and cable runs, shutters, sign brackets and transformers, drain covers, curb stones, bollards and railings, vending machine, scooter, taxi, crates and trash bags, stools, umbrellas, gas bottles, light boxes, CCTV, pole transformers, scaffolding of bamboo, satellite dishes, window grilles, balcony laundry, ventilation hoods with steam, tower mullions, floor slabs, masts, crown lights, window-cleaning cranes.
 
+**Things that are held** need a grip: give `tools/grip/solve.py` the thing and where a finger and the thumb should end up, run `node tools/grip/run.ts solve`, and look at `out/grips`. Without `solve` it only takes the pictures. Run it again after changing the hand, a gun or its magazine.
+
 ## The contest
 
 Three threads build the same street corner at the same time, each with its own way of making things. `src/lab/corner.ts` says what stands where. Everything is seen from the eight places in `EYES`, so that the pictures can be laid side by side.

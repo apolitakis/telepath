@@ -398,7 +398,7 @@ export class Hands {
       hand.own.ink.value = this.hurt;
       hand.root.updateMatrixWorld(true);
     }
-    if (this.gun.visible) this.holdGun(dt);
+    this.holdGun(dt);
   }
 
   /** Swaps the gun for a better one. */

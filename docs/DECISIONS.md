@@ -137,7 +137,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Listen steadies it.** Only a trained mind within 18 m helps, a helmet doesn't stop it, a Listener who shuts you up does
 - **Four plates on a guard, each with its own count.** Under a broken one is yellow fiber, so you can see where to aim from across the plaza. A pistol needs about 8 hits in the chest for a guard and 3 for a bystander
 - **The gun and Spike share a button.** With the gun in your hand it fires, put away it's Spike. No sixth thing to hold in mind
-- **Keys:** `Z` or right on the cross takes the gun out, puts it away, and takes one from a fallen guard. `R` or X loads it. So `R` only starts over while your hand is empty, and Minds on a controller moved to the page of tools
+- **Keys:** `Z` or right on the cross takes the gun out, puts it away, and takes one from a fallen guard. `R` or X loads it. `R` does nothing else, and Minds on a controller moved to the page of tools
 - **No guns during lessons**
+- **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 

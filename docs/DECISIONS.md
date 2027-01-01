@@ -159,7 +159,6 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - On a controller the cross holds next power (up), lesson (left), note (down) and minds (right). Freezing and starting over moved to the page of tools
 - Pages are dark now, with one lit yellow button. The saffron belonged to the sunny city
 
-
 ## The scanned corner
 
 - **People come from one measured body and one set of tools,** not from bought or scanned characters. Free scans of whole people with a license for a sold game didn't turn up, and one skeleton for all six keeps the animation simple
@@ -228,7 +227,6 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **No paid library.** They would add closer microphones and more takes, and the free one is enough to judge by
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 
-
 ## Bodies that fall
 
 - **Fallen, thrown and held bodies are simulated,** each with joints, weight and muscles, because Alex asked for it on 1 January. Research, the trial of three libraries and how it works: `docs/RAGDOLL.md`. To go back: `git revert` of the commit that added `src/sim/doll.ts`
@@ -260,3 +258,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The last 14 places stay broken until you leave the map.** Environment Damage in the video settings lowers that to 8 or 4, with fewer chunks and plainer cracks
 - **The camera doesn't shake for it.** The knees bend deeper and a controller rumbles
 - **To delete it:** `src/render/craters.ts`, `crater-paint.ts` and `fracture.ts`, then what no longer compiles
+
+## Walking, and what pops in
+
+- **A foot stays where it lands.** The rules count steps, not meters, and a step is 0.62 m times the root of the speed: 0.7 m in a stroll, 1.3 m in a run. `src/render/gait.ts` moves a carrying foot back exactly as fast as the body goes ahead and holds it to its spot in turns. Before, feet went 0.6 m while the body went 1.6. `node tools/steps.ts` draws eight moments of a walk and measures how far flat feet slide
+- **Sideways steps are half as long,** because legs that cross would turn a coat inside out
+- **The wall around a roof was missing for whoever stood on it,** and came up only 3 m in front of them: parts are left out when seen from behind, and a parapet is seen from both sides. That was most of the popping on roofs
+- **Nothing pops in, it grows.** Posts, sills and balconies grow out of their wall over the last sixth of the way while the glass stops painting them, parapets grow up from the roof, and cars, trees and hydrants from their foot. All of it also reaches farther: 240 m instead of 180, small things 480 m instead of 300. The settings Building Detail and Prop Draw Distance still turn that down. `node tools/pop.ts` measures how much of a picture changes at once
+- **Whatever is hung up has something behind it.** `tests/looks.test.ts` checks it for air conditioners and street lamps
+- **A bicycle that is ridden has whole chrome.** Rust sits in joints, under tubes and down by the wheels. Only the wreck rusts all over

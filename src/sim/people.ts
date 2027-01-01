@@ -110,7 +110,8 @@ export interface Person extends Body {
   call: number;
   called: number;
   says: { text: Bark; tick: number } | null;
-  strode: number;
+  /** Steps taken so far. The right foot lands at even numbers, the left one at odd ones. */
+  steps: number;
   /** Somebody else looks through these eyes and walks these legs. */
   ridden: boolean;
   /** Ticks in which a wire walks them, in step with whoever is ridden. */
@@ -175,7 +176,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     rests: 150, leg: 0, since: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
-    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, police: false, soak: 0, gone: false, report: 0, reports: 1,
+    call: 0, called: -9999, says: null, steps: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, police: false, soak: 0, gone: false, report: 0, reports: 1,
   };
 }
 
@@ -714,14 +715,24 @@ function act(w: World, p: Person): void {
   }
   p.low += clamp(low - p.low, -0.09, 0.09);
   if (want.do !== 'fight' && !(want.do === 'wish' && want.act === 'hit')) p.pitch *= 0.9;
-  const before = Math.floor(p.strode / 1.6);
   const [ox, oz] = [p.x, p.z];
   avoid(w, p);
   careful(w, p);
   if (stopsAt(w, p)) p.vx = p.vz = 0;
   landed(w, p, moveBody(w.space, fall(p), DT));
-  p.strode += length(p.x - ox, p.z - oz);
-  if (Math.floor(p.strode / 1.6) !== before) tell(w, 'tread', length(p.vx, p.vz) > 3 ? 0.8 : 0.4, p.x, p.y, p.z, p.id);
+  stride(w, p, ox, oz, length(p.vx, p.vz) > 3 ? 0.8 : 0.4);
+}
+
+/** How long a step is at this speed: short when strolling, long when running. `aside` is how much of it goes sideways, where feet would cross. */
+export const stepOf = (speed: number, aside = 0): number => Math.max(0.25, 0.62 * Math.sqrt(speed)) * (1 - 0.5 * aside);
+/** How much of somebody's way goes to their side, from 0 to 1. */
+export const asideOf = (p: { vx: number; vz: number; yaw: number }): number => Math.min(1, Math.abs(p.vx * cos(p.yaw) - p.vz * sin(p.yaw)) / Math.max(0.2, length(p.vx, p.vz)));
+
+/** Counts the steps on the way from `x` and `z`, and a foot is heard with each. */
+export function stride(w: World, p: Person, x: number, z: number, loud: number): void {
+  const before = Math.floor(p.steps);
+  p.steps += length(p.x - x, p.z - z) / stepOf(length(p.vx, p.vz), asideOf(p));
+  if (Math.floor(p.steps) !== before) tell(w, 'tread', loud, p.x, p.y, p.z, p.id);
 }
 
 /** Nobody steps off an edge by themselves, however much they want to be over there. */

@@ -12,6 +12,12 @@ export const SHAPED = /* glsl */ `
   }
   /** The bounced light remembers roughly where most of it comes from. Treated as one soft lamp, it gives small shapes an edge. */
   vec4 lampOf(vec3 place) {
+    if (mileOut(place.xz) > 0.5) {
+      // Out in the mile: toward where the ground is brighter, and up.
+      vec3 k = vec3(0.3, 0.55, 0.15);
+      float e = dot(mileAt(place.xz + vec2(1.5, 0.0), 1.0), k), w = dot(mileAt(place.xz - vec2(1.5, 0.0), 1.0), k), s = dot(mileAt(place.xz + vec2(0.0, 1.5), 1.0), k), n = dot(mileAt(place.xz - vec2(0.0, 1.5), 1.0), k);
+      return vec4(normalize(vec3((e - w) * 3.0, (e + w + s + n) * 0.5 + 1e-4, (s - n) * 3.0)), 0.55);
+    }
     vec3 at = airAt(place);
     vec4 k = texture(airR, at) * 0.3 + texture(airG, at) * 0.55 + texture(airB, at) * 0.15;
     float far_ = length(k.yzw);

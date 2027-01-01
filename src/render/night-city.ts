@@ -1,10 +1,13 @@
 import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
-import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
+import { BEYOND, HALF, mile, mileLanes, mileSigns } from '../content/mile/index.ts';
+import { growMany, growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import { GRAIN } from './grain.ts';
+import { mileGround } from './block.ts';
 import { LIGHT_PARS, shared } from './light.ts';
+import { shineMile } from './mile-light.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
 import { RIPPLES, rings } from './ripples.ts';
 import { StreetLife } from './street-life.ts';
@@ -28,7 +31,9 @@ export class NightCity {
     // Signs color the towers they hang on. What shines in a shop or under the street doesn't get up there.
     const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power)), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5))];
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
-    const city = growCity(renderer, area.towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows });
+    const around = area.mile ? mile() : null;
+    const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? []), ...BEYOND] : area.towers;
+    const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? (Math.max(Math.abs(t.x), Math.abs(t.z)) < HALF ? 1 : 0) : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around });
     this.level = city.level;
     this.look = city.look;
     this.mirrors = (r, scene, side) => city.lookAround(r, scene, area.canal ? new Vector3(0, area.canal.y + 1, (area.canal.z0 + area.canal.z1) / 2) : new Vector3(area.middle[0], 16, area.middle[1]), side);
@@ -41,11 +46,17 @@ export class NightCity {
       return growScreen(renderer, [h.at[0] + Math.sin(a) * 0.06, h.at[1], h.at[2] + Math.cos(a) * 0.06], h.size[0], h.size[1], h.way === 'down' ? 0 : h.way, [FACE, EYE, SEA][i % 3]);
     });
     for (const m of [...signs.object.children, ...screens.map((s) => s.object)]) m.frustumCulled = false;
-    const life = new StreetLife(area);
+    const many = around ? growMany(renderer, mileSigns()) : null;
+    if (around && many) {
+      this.group.add(mileGround(around.ground, area), many.object);
+      shineMile(renderer, area, many.lamps, 4096);
+    }
+    const life = new StreetLife(around ? { ...area, lanes: [...area.lanes, ...mileLanes()] } : area);
     this.step = (seconds) => {
       life.update(seconds);
       city.update(seconds);
       signs.update(seconds);
+      many?.update(seconds);
       for (const s of screens) s.update(seconds);
     };
     this.group.add(city.object, signs.object, ...screens.map((s) => s.object), life.group);

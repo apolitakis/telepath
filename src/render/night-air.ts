@@ -3,6 +3,7 @@ import type { Area } from '../content/area.ts';
 import { AIR_PARS } from '../content/probes.ts';
 import { Press } from '../lab/art/grow/surfaces.ts';
 import { shared } from './light.ts';
+import { MILE_PARS, mileUniforms } from './mile-light.ts';
 import { Smoke } from './smoke.ts';
 
 /** Between the bare picture and the lens: shadow where surfaces meet, and wet air that glows near every sign. Worked out at half size. */
@@ -31,6 +32,7 @@ export class NightAir {
     this.look = Press.shader(/* glsl */ `out vec4 o; ${place}
       uniform highp sampler3D airR, airG, airB, grain; uniform float time;
       ${AIR_PARS}
+      ${MILE_PARS}
       float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       void main() {
         float d = textureLod(depth, u, 0.0).r;
@@ -62,11 +64,14 @@ export class NightAir {
           float bank = textureLod(grain, w, 0.0).b * 0.7 + textureLod(grain, w * 2.7 + 0.4, 0.0).r * 0.5;
           float thick = 0.0085 * (0.25 + 2.0 * smoothstep(0.3, 0.85, bank));
           vec3 m = vec3(texture(airR, from).r, texture(airG, from).r, texture(airB, from).r) * inside.x * inside.y * inside.z;
+          // Out in the mile, every lamp stands in a cone of it.
+          float out_ = mileOut(at.xz);
+          if (out_ > 0.0 && at.y < 40.0) m += (mileAt(at.xz, 2.5) * 0.4 * (1.0 - smoothstep(5.0, 7.5, at.y)) + mileAt(at.xz, 5.0) * 0.5 * exp(-max(at.y, 0.0) / 11.0)) * out_;
           gone += thick * ds;
           glow += m * thick * ds * exp(-gone);
         }
         o = vec4(max(glow, vec3(0.0)), 1.0 - shut);
-      }`, { ...this.eye, airR: shared.airR, airG: shared.airG, airB: shared.airB, airFrom: shared.airFrom, airMany: shared.airMany, airCell: shared.airCell, airBetween: shared.airBetween, airHigh: shared.airHigh, airLayers: shared.airLayers, grain: this.smoke.grain, time: shared.time });
+      }`, { ...this.eye, ...mileUniforms, airR: shared.airR, airG: shared.airG, airB: shared.airB, airFrom: shared.airFrom, airMany: shared.airMany, airCell: shared.airCell, airBetween: shared.airBetween, airHigh: shared.airHigh, airLayers: shared.airLayers, grain: this.smoke.grain, time: shared.time });
     this.blur = Press.shader(/* glsl */ `out vec4 o; ${place} uniform sampler2D from;
       void main() {
         vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, u, 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;

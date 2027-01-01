@@ -92,7 +92,11 @@ export interface Person extends Body {
   /** Ticks without a way back to it. */
   lost: number;
   route: readonly Spot[];
+  /** How long they stand at each stop of it, in ticks. */
+  rests: number;
   leg: number;
+  /** The tick they came into the world, if it wasn't the first. */
+  since: number;
   wait: number;
   way: Spot[] | null;
   wayTo: Spot | null;
@@ -168,7 +172,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
   return {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
-    leg: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
+    rests: 150, leg: 0, since: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
     call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, police: false, gone: false, report: 0, reports: 1,
   };
 }
@@ -638,7 +642,7 @@ function act(w: World, p: Person): void {
       const to = stops[p.leg % stops.length];
       if (walk(w, p, to, p.kind.stroll, 0.5)) {
         if (p.route.length === 0) face(p, p.post.yaw, 2.5);
-        if (p.route.length > 0 && ++p.wait > 150) {
+        if (p.route.length > 0 && ++p.wait > p.rests) {
           p.wait = 0;
           p.leg++;
         }
@@ -828,9 +832,8 @@ function avoid(w: World, p: Person): void {
 
 /** A free place near another. */
 function near(w: World, at: Spot, far: number): Spot {
-  const { nodes } = w.paths;
   for (let i = 0; i < 60; i++) {
-    const n = nodes[w.dice.int(nodes.length)];
+    const n = w.paths.some(w.dice, at, far);
     if (length(n.x - at.x, n.z - at.z) < far && Math.abs(n.y - at.y) < 0.8) return { ...n };
   }
   return { x: at.x, y: at.y, z: at.z };
@@ -840,9 +843,8 @@ function near(w: World, at: Spot, far: number): Spot {
 export function away(w: World, p: Person, from: Spot): Spot {
   let best: Spot = p.post;
   let score = -Infinity;
-  const { nodes } = w.paths;
   for (let i = 0; i < 40; i++) {
-    const n = nodes[w.dice.int(nodes.length)];
+    const n = w.paths.some(w.dice, p, 26);
     const walkTo = length(n.x - p.x, n.z - p.z);
     if (Math.abs(n.y - p.y) > 1 || walkTo > 26) continue;
     const s = Math.min(18, length(n.x - from.x, n.z - from.z)) - walkTo * 0.35 + (w.space.clear(from.x, from.y + 1.5, from.z, n.x, n.y + 1, n.z) ? 0 : 7);
@@ -858,9 +860,8 @@ export function away(w: World, p: Person, from: Spot): Spot {
 function coverFrom(w: World, p: Person, foe: Spot): Spot | null {
   let best: Spot | null = null;
   let score = -Infinity;
-  const { nodes } = w.paths;
   for (let i = 0; i < 260; i++) {
-    const n = nodes[w.dice.int(nodes.length)];
+    const n = w.paths.some(w.dice, p, 9);
     const walkTo = length(n.x - p.x, n.z - p.z);
     const toFoe = length(n.x - foe.x, n.z - foe.z);
     if (walkTo > 9 || toFoe < 4 || toFoe > 20 || Math.abs(n.y - p.y) > 0.8) continue;

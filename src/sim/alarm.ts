@@ -277,6 +277,11 @@ export function spotNear(w: World, at: Spot, from: number, to: number): Spot | n
   for (const y of at.y > 1 ? [at.y, 0] : [at.y]) {
     const i = w.paths.node(x, y, z, 3);
     if (i >= 0) return { ...w.paths.nodes[i] };
+    // Out in the city nobody knows every step, so anywhere with room will do.
+    const reach = w.place.walks && w.place.reach;
+    if (!reach || (x > reach[0] && z > reach[1] && x < reach[2] && z < reach[3])) continue;
+    const top = w.space.floor(x, y + 0.5, z, 0.3);
+    if (top > y - 1 && w.space.fits(x, top + 0.05, z, 0.35, 1.7, false)) return { x, y: top, z };
   }
   return null;
 }
@@ -286,7 +291,7 @@ export function enlist(w: World, kind: string, at: Spot, yaw: number): Person | 
   const { alarm } = w;
   const k = alarm.response!.kinds[kind];
   const free = w.people.find((p) => p.gone);
-  if (!k || (!free && w.people.length >= 60)) return null;
+  if (!k || (!free && w.people.length >= 60 + (w.passers?.many ?? 0))) return null;
   const id = free?.id ?? w.people.length + 1;
   const p = newPerson(id, k, { kind, at: [at.x, at.y, at.z], yaw: (yaw * 180) / Math.PI, side: 'foe' });
   p.police = true;

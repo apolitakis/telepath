@@ -1,10 +1,14 @@
+import { mileUniforms } from '../../../render/mile-light.ts';
 import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { cloudedSky } from './air.ts';
-import { Cells, MOST_GLOWS, type Glow, type Wall } from './cells.ts';
+import { Cells, Copies, MOST_GLOWS, type CellSet, type Glow, type Wall } from './cells.ts';
 import { fabric, glowUniforms, type Photos } from './fabric.ts';
 import { dressFront, PARTS, type Make } from './fronts.ts';
 import { base, windowGlass, Windows, type Front } from './glass.ts';
 import { dice, Kit } from './kit.ts';
+import { built, chamfer, rect, stackOf, TOWER_PLANS, wings, type Built, type P2, type Thing } from '../../../content/mile/tower.ts';
+import type { House } from '../../../content/mile/plan.ts';
+import { roofThing } from './roofs.ts';
 import { glyph } from './script.ts';
 import { growRain } from './surfaces.ts';
 
@@ -31,10 +35,8 @@ export interface Tower {
   /** Its roof stays empty. */
   bare?: boolean;
 }
-export const PLANS = ['curtain', 'stepped', 'drum', 'twins', 'homes', 'spire', 'stack', 'frame'] as const;
+export const PLANS = TOWER_PLANS;
 export type Plan = (typeof PLANS)[number];
-
-type P2 = [number, number];
 
 /** How a tower's outside is built. */
 interface Style {
@@ -57,70 +59,149 @@ const BANDS: Style = { make: 'bands', bay: 2, floor: 4.2, kind: 0, awake: 0.5, w
 const FLATS: Style = { make: 'flats', bay: 3.1, floor: 2.95, kind: 1, awake: 0.36, wall: 0x8d8778, post: [3, 0.5, 0.35], slab: [1, 0.06, 0.12], metal: 0x857f72 };
 const SLABS: Style = { make: 'slabs', bay: 2.6, floor: 3, kind: 3, awake: 0.4, wall: 0x6f7674, post: [2, 0.25, 0.25], slab: [1, 0.9, 0.18], metal: 0x8b8b86 };
 
-/** Closed outlines, counterclockwise from above when x is right and z comes toward you. */
-const rect = (w: number, d: number): P2[] => [[-w, d], [w, d], [w, -d], [-w, -d]];
-const chamfer = (w: number, d: number, c: number): P2[] => [[-w + c, d], [w - c, d], [w, d - c], [w, -d + c], [w - c, -d], [-w + c, -d], [-w, -d + c], [-w, d - c]];
-const wings = (w: number, d: number, a: number): P2[] => [[-a * w, d], [a * w, d], [a * w, a * d], [w, a * d], [w, -a * d], [a * w, -a * d], [a * w, -d], [-a * w, -d], [-a * w, -a * d], [-w, -a * d], [-w, a * d], [-a * w, a * d]];
-const round = (w: number, d: number, sides: number): P2[] => Array.from({ length: sides }, (_, i) => [Math.sin(((i + 0.5) / sides) * Math.PI * 2) * w, Math.cos(((i + 0.5) / sides) * Math.PI * 2) * d]);
-const scaled = (o: P2[], k: number): P2[] => o.map(([x, z]) => [x * k, z * k]);
+/** Closed outlines go counterclockwise from above when x is right and z comes toward you. */
+const round = (w: number, d: number, sides: number): P2[] => Array.from({ length: sides }, (_, i): P2 => [Math.sin(((i + 0.5) / sides) * Math.PI * 2) * w, Math.cos(((i + 0.5) / sides) * Math.PI * 2) * d]);
+const scaled = (o: readonly P2[], k: number): P2[] => o.map(([x, z]): P2 => [x * k, z * k]);
+
+/** How high the floor with the shops is. */
+export const SHOPS = 4.2;
 
 /** Neon that only lines an edge or spells a name. Every tower that has any gets one color of its own. */
 const HUES = [0xff2f4e, 0xffa21f, 0x23d8ff, 0x3dff9a, 0xff5ad0, 0x5f8cff, 0xffe14a, 0xffffff, 0xff6a2a, 0xb08cff];
 
-class Builder {
-  readonly kit = new Kit();
-  readonly windows = new Windows();
-  readonly cells: Cells;
+export class Builder {
+  /** Walls, lids, neon: what is always drawn. */
+  kit = new Kit();
+  windows = new Windows();
+  /** What stands on roofs, as outlines, and with everything it has. */
+  rough = new Kit();
+  fine = new Kit();
+  cells: Cells;
+  /** Which half is being built: what the whole city sees, what only somebody nearby does, or both. */
+  far = true;
+  near = true;
   constructor(cells: Cells) {
     this.cells = cells;
   }
 
-  /** One stretch of tower between two outlines: windows, posts and floors. */
-  shaft(low: P2[], high: P2[], y0: number, y1: number, s: Style, seed: number, detail: number): void {
-    const { windows } = this;
-    const floors = Math.max(1, Math.round((y1 - y0) / s.floor));
-    const floor = (y1 - y0) / floors;
-    const lean = low !== high;
-    let u = 0;
-    low.forEach((a, i) => {
-      const b = low[(i + 1) % low.length];
-      const [c, d] = [high[(i + 1) % high.length], high[i]];
-      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (long < 0.2) return;
-      const bays = Math.max(1, Math.round(long / s.bay));
-      const bay = long / bays;
-      const [every, , wide] = s.post;
-      const [often, , tall] = s.slab;
-      // Seen from far off, the glass paints its own posts and floors. Nearby, copied parts stand in front of it.
-      const front: Front = { bay, floor, kind: s.kind, seed: seed * 17 + (s.kind ? i : 0), awake: s.awake, far: 1, wall: s.wall, post: every === 1 || detail < 1 ? wide / bay : 0, slab: often === 1 || detail < 1 ? tall / floor : 0 };
-      const rows = lean ? Math.ceil(floors / 4) : 1;
-      for (let k = 0; k < rows; k++) {
-        const at = (p: P2, q: P2, t: number): [number, number, number] => [p[0] + (q[0] - p[0]) * t, y0 + (y1 - y0) * t, p[1] + (q[1] - p[1]) * t];
-        const [t0, t1] = [k / rows, (k + 1) / rows];
-        windows.leaning(at(a, d, t0), at(b, c, t0), at(b, c, t1), at(a, d, t1), front, u, t0 * floors, bays, t0 * floors, t1 * floors);
-      }
-      if (detail > 0) {
-        const wall = this.wall(a, b, y0, y1, floors, bays, front, u);
-        if (lean) {
-          const top = this.wall(d, c, y1, y1 + 1, 1, bays, front, u);
-          wall.top = { o: top.o, x: top.x, floors };
-        }
-        dressFront(this.cells, wall, bays, floors, s.make, s.metal, s.wall, seed * 31 + i);
-        this.corner(low, i, y0, y1, floors, s, lean ? high : null);
-      }
-      u += bays;
+  /** Runs `what` with every pen moved to the same place. */
+  at(x: number, z: number, turn: number, what: () => void): void {
+    this.windows.at = [x, z, turn];
+    this.kit.put(x, 0, z, turn, () => this.rough.put(x, 0, z, turn, () => this.fine.put(x, 0, z, turn, what)));
+  }
+
+  things(list: readonly Thing[]): void {
+    for (const t of list) {
+      if (this.far) roofThing(this.rough, t, false);
+      if (this.near) roofThing(this.fine, t, true);
+    }
+  }
+
+  /** The low walls around its roofs. */
+  rims(b: Built): void {
+    if (this.near) for (const k of b.decks) if (k.rim) this.kit.put(k.at[0], 0, k.at[1], 0, () => this.rim(k.outline, k.y));
+  }
+  rim(outline: readonly P2[], y: number): void {
+    outline.forEach((a, i) => {
+      const b = outline[(i + 1) % outline.length];
+      const many = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+      const wall = this.wall(a, b, y, y + 1, 1, many, { bay: 1, floor: 1, kind: 2, seed: 1, awake: 0, far: 1, wall: 0 }, 0);
+      for (let k = 0; k < many; k++) this.cells.hang('parapet', wall, k, 0, [1, 1], 0x6a6862);
     });
   }
 
+  /** One stretch of tower between two outlines: windows, posts and floors. */
+  shaft(low: readonly P2[], high: readonly P2[], y0: number, y1: number, s: Style, seed: number, detail: number): void {
+    let u = 0;
+    low.forEach((_, i) => (u += this.face(low, high, i, y0, y1, s, seed, detail, u)));
+  }
+
+  /** One of its walls. Gives back how many bays it has. */
+  private face(low: readonly P2[], high: readonly P2[], i: number, y0: number, y1: number, s: Style, seed: number, detail: number, u: number): number {
+    const floors = Math.max(1, Math.round((y1 - y0) / s.floor));
+    const floor = (y1 - y0) / floors;
+    const lean = low !== high;
+    const [a, b, c, d] = [low[i], low[(i + 1) % low.length], high[(i + 1) % high.length], high[i]];
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (long < 0.2) return 0;
+    const bays = Math.max(1, Math.round(long / s.bay));
+    const bay = long / bays;
+    const [every, , wide] = s.post;
+    const [often, , tall] = s.slab;
+    // Seen from far off, the glass paints its own posts and floors. Nearby, copied parts stand in front of it.
+    const front: Front = { bay, floor, kind: s.kind, seed: seed * 17 + (s.kind ? i : 0), awake: s.awake, far: 1, wall: s.wall, post: every === 1 || detail < 1 ? wide / bay : 0, slab: often === 1 || detail < 1 ? tall / floor : 0 };
+    const rows = lean ? Math.ceil(floors / 4) : 1;
+    if (this.far) for (let k = 0; k < rows; k++) {
+      const at = (p: P2, q: P2, t: number): [number, number, number] => [p[0] + (q[0] - p[0]) * t, y0 + (y1 - y0) * t, p[1] + (q[1] - p[1]) * t];
+      const [t0, t1] = [k / rows, (k + 1) / rows];
+      this.windows.leaning(at(a, d, t0), at(b, c, t0), at(b, c, t1), at(a, d, t1), front, u, t0 * floors, bays, t0 * floors, t1 * floors);
+    }
+    if (this.near && detail > 0) {
+      const wall = this.wall(a, b, y0, y1, floors, bays, front, u);
+      if (lean) {
+        const top = this.wall(d, c, y1, y1 + 1, 1, bays, front, u);
+        wall.top = { o: top.o, x: top.x, floors };
+      }
+      dressFront(this.cells, wall, bays, floors, s.make, s.metal, s.wall, seed * 31 + i);
+      this.corner(low, i, y0, y1, floors, s, lean ? high : null);
+    }
+    return bays;
+  }
+
+  /** A house of some floors: shops toward the street, flats or offices over them, blank walls where the next one leans on it. Its middle is where it stands. */
+  house(h: House): void {
+    const rnd = dice(h.seed * 53 + 29);
+    const [w, d] = [(h.x1 - h.x0) / 2, (h.z1 - h.z0) / 2];
+    const o = rect(w, d);
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)];
+    const s = pick({ old: [FLATS, SLABS, FLATS], homes: [FLATS, SLABS, BANDS, HEAVY], money: [FINE, HEAVY, BANDS, BLACK], works: [HEAVY, FLATS, BANDS] }[h.quarter]);
+    const wall = s.kind ? pick([0x8d8778, 0x7f8a86, 0x92806f, 0x76798a, 0x8a6a58, 0x6d7468]) : s.wall;
+    const style: Style = { ...s, wall, awake: h.quarter === 'works' ? 0.16 : s.awake };
+    // North, east, south and west, as the outline runs: south first.
+    const order = [2, 1, 0, 3];
+    let u = 0;
+    for (let i = 0; i < 4; i++) {
+      const what = h.sides[order[i]];
+      const [a, b] = [o[i], o[(i + 1) % 4]];
+      // Where houses touch, a bare wall shows over the lower one. Some have windows that were never allowed.
+      if (what === 'joined' && (h.seed + i) % 3) this.blank(a, b, 0, h.top, [0x5e5b54, 0x66584c, 0x54585a][h.seed % 3]);
+      else {
+        u += this.face(o, o, i, SHOPS, h.top, what === 'joined' ? { ...style, awake: style.awake * 0.5 } : style, h.seed * 7, 1, u);
+        if (what === 'street') u += this.face(o, o, i, 0, SHOPS, { ...HEAVY, bay: 3.5, floor: SHOPS, awake: 0.7, wall: 0x2a2724 }, h.seed * 7 + 3, 0, u);
+        else this.blank(a, b, 0, SHOPS, 0x55534d);
+      }
+      // A ledge where the houses begin, over the shops.
+      if (this.far && what === 'street') this.ledge(a, b, SHOPS - 0.12, 0.34, 0.3);
+    }
+    this.lid(o, h.top, 0x45443f);
+    if (this.near) this.rim(o, h.top);
+  }
+
+  private blank(a: P2, b: P2, y0: number, y1: number, tint: number): void {
+    if (!this.far) return;
+    const { kit } = this;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [nx, nz] = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+    kit.use('concrete', tint);
+    kit.face(kit.vertex(a[0], y0, a[1], nx, 0, nz), kit.vertex(b[0], y0, b[1], nx, 0, nz), kit.vertex(b[0], y1, b[1], nx, 0, nz), kit.vertex(a[0], y1, a[1], nx, 0, nz));
+  }
+
+  private ledge(a: P2, b: P2, y: number, high: number, out: number): void {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const { kit } = this;
+    kit.use('concrete', 0x6d6a62);
+    kit.put(a[0], y, a[1], (Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * 180) / Math.PI, () => this.slim(0, 0, l, high, out));
+  }
+
   /** The same wall in the world, for the parts that hang on it. */
-  private wall(a: P2, b: P2, y0: number, y1: number, floors: number, bays: number, f: Front, u: number): Wall {
+  wall(a: P2, b: P2, y0: number, y1: number, floors: number, bays: number, f: Front, u: number): Wall {
     const { at } = this.kit;
     const o = new Vector3(a[0], y0, a[1]).applyMatrix4(at);
     return { o, x: new Vector3(b[0], y0, b[1]).applyMatrix4(at).sub(o).divideScalar(bays), y: new Vector3(0, (y1 - y0) / floors, 0), seed: f.seed, awake: f.awake, kind: f.kind, u };
   }
 
   /** A post where two fronts meet, if they meet at an angle. */
-  private corner(o: P2[], i: number, y0: number, y1: number, floors: number, s: Style, high: P2[] | null): void {
+  private corner(o: readonly P2[], i: number, y0: number, y1: number, floors: number, s: Style, high: readonly P2[] | null): void {
     const [p, a, b] = [o[(i + o.length - 1) % o.length], o[i], o[(i + 1) % o.length]];
     const [v, w] = [new Vector3(a[0] - p[0], 0, a[1] - p[1]).normalize(), new Vector3(b[0] - a[0], 0, b[1] - a[1]).normalize()];
     const turn = v.x * w.z - v.z * w.x;
@@ -153,27 +234,20 @@ class Builder {
     quad([[x0, y0, 0], [x1, y0, 0], [x1, y0, out], [x0, y0, out]], [0, -1, 0]);
   }
 
-  /** Whether roofs get a parapet, which only matters where you can see one. */
-  private edged = false;
-
   /** Closes an outline from above, or from below with `down`. */
-  lid(outline: P2[], y: number, tint = 0x4c4b48, down = false): void {
+  lid(outline: readonly P2[], y: number, tint = 0x4c4b48, down = false): void {
+    if (!this.far) return;
     const { kit } = this;
     kit.use('concrete', tint);
     const n = down ? -1 : 1;
     const mid = kit.vertex(0, y, 0, 0, n, 0);
     const ids = outline.map(([a, b]) => kit.vertex(a, y, b, 0, n, 0));
-    if (!down && this.edged) outline.forEach((a, i) => {
-      const b = outline[(i + 1) % outline.length];
-      const many = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
-      const wall: Wall = { ...this.wall(a, b, y, y + 1, 1, many, { bay: 1, floor: 1, kind: 2, seed: 1, awake: 0, far: 1, wall: 0 }, 0) };
-      for (let k = 0; k < many; k++) this.cells.hang('parapet', wall, k, 0, [1, 1], 0x6a6862);
-    });
     ids.forEach((id, i) => (down ? kit.face(mid, ids[(i + 1) % ids.length], id) : kit.face(mid, id, ids[(i + 1) % ids.length])));
   }
 
   /** A line of light along an outline. */
-  halo(outline: P2[], y: number, tint: number, glow: number, thick = 0.22): void {
+  halo(outline: readonly P2[], y: number, tint: number, glow: number, thick = 0.22): void {
+    if (!this.far) return;
     this.kit.use('polymer', tint, { glow });
     const pts = [...outline, outline[0]].map(([a, b]): [number, number, number] => [a * 1.015, y, b * 1.015]);
     this.kit.tube(pts, thick, 4, 0, false);
@@ -181,6 +255,7 @@ class Builder {
 
   /** A name in the city's script on a wall that faces +z, one character under the other or side by side. */
   name(seed: number, many: number, x: number, y: number, z: number, size: number, tint: number, glow: number, down: boolean): void {
+    if (!this.far) return;
     const { kit } = this;
     for (let i = 0; i < many; i++) {
       const [ox, oy] = down ? [x - size / 2, y - (i + 1) * size * 1.25] : [x + (i - many / 2) * size * 1.25, y - size];
@@ -189,72 +264,10 @@ class Builder {
     }
   }
 
-  /** What gathers on a roof: machines, tanks, masts with dishes, red lamps for aircraft, and the crane that lowers the window cleaners. */
-  machines(w: number, d: number, y: number, rnd: () => number, mast: number, detail: number): void {
-    const { kit } = this;
-    kit.use('concrete', 0x5c5c5a);
-    const top = y + 4 + rnd() * 5;
-    kit.box(-w * 0.55, y, -d * 0.45, w * 0.35, top, d * 0.5, 0);
-    if (detail > 0) {
-      kit.use('zinc', 0x8f9294);
-      for (let i = 0; i < 8; i++) {
-        const [a, b, s] = [(rnd() - 0.5) * w * 1.6, (rnd() - 0.5) * d * 1.6, 0.8 + rnd() * 2];
-        const high = 1.4 + rnd() * 2;
-        kit.use(i % 3 ? 'zinc' : 'enamel', [0x8f9294, 0x6d7a78, 0xa39f92][i % 3]).box(a - s, y + 0.3, b - s * 0.7, a + s, y + 0.3 + high, b + s * 0.7, 0.03);
-        // Grilles on its long side, a fan on top, feet of steel.
-        kit.use('steel', 0x4c4f51);
-        for (let k = 0.3; k < high - 0.2; k += 0.22) kit.box(a - s * 0.85, y + 0.3 + k, b + s * 0.7, a + s * 0.85, y + 0.38 + k, b + s * 0.7 + 0.04, 0);
-        kit.box(a - s, y, b - 0.1, a - s + 0.2, y + 0.3, b + 0.1, 0).box(a + s - 0.2, y, b - 0.1, a + s, y + 0.3, b + 0.1, 0);
-        const r = s * 0.5;
-        kit.use('worn', 0x55595a).spin([[r, 0], [r * 1.06, 0.35], [r, 0.38], [r * 0.94, 0.05], [0, 0.05]], a, y + 0.3 + high, b, 14);
-        for (let k = 0; k < 4; k++) kit.put(a, y + 0.55 + high, b, k * 90 + i * 20, () => kit.box(0.05, 0, -0.09, r * 0.9, 0.03, 0.09, 0));
-      }
-      // Ducts cross the roof, pipes follow them, and a tank stands on legs.
-      const from = (rnd() - 0.5) * d;
-      kit.use('zinc', 0x9a9d9f).box(-w * 0.9, y + 0.6, from - 0.5, w * 0.7, y + 1.5, from + 0.5, 0.03).box(w * 0.7, y, from - 0.55, w * 0.7 + 1.1, y + 1.55, from + 0.55, 0.03);
-      for (let k = -0.8; k < 0.7; k += 0.16) kit.box(w * k - 0.05, y + 0.56, from - 0.55, w * k + 0.05, y + 1.54, from + 0.55, 0);
-      for (let k = 0; k < 3; k++) kit.use(k ? 'worn' : 'rust', 0x777a7a).tube([[-w * 0.9, y + 0.3, from + 0.9 + k * 0.3], [w * 0.8, y + 0.3, from + 0.9 + k * 0.3], [w * 0.8, y + 2.4, from + 0.9 + k * 0.3]], 0.09, 6, 0.3);
-      const [tx, tz, tr] = [w * 0.55 * (rnd() > 0.5 ? 1 : -1), -d * 0.55, 1.4 + rnd()];
-      kit.use('worn', 0x7d7465).spin([[0, 4.9], [tr, 4.3], [tr * 1.02, 4.25], [tr, 4.2], [tr, 1.9], [tr * 0.9, 1.8], [0, 1.8]], tx, y, tz, 20);
-      kit.use('rust');
-      for (const h of [2.4, 3.1, 3.8]) kit.spin([[tr, h], [tr + 0.05, h + 0.03], [tr + 0.05, h + 0.09], [tr, h + 0.12]], tx, y, tz, 20);
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) kit.tube([[tx + a * tr * 0.65, y, tz + b * tr * 0.65], [tx + a * tr * 0.6, y + 1.9, tz + b * tr * 0.6]], 0.09, 4, 0, false).tube([[tx + a * tr * 0.65, y, tz + b * tr * 0.65], [tx - b * tr * 0.6, y + 1.8, tz + a * tr * 0.6]], 0.03, 4, 0, false);
-      // Aerials on poles at the edge, where the street can see them.
-      for (let k = 0; k < 5; k++) {
-        const [s, t, high] = [k % 2 ? 1 : -1, (rnd() - 0.5) * 1.7, 3 + rnd() * 4];
-        const [a, b] = k < 3 ? [t * w, s * d * 0.97] : [s * w * 0.97, t * d];
-        kit.use('zinc', 0x8b8e90).tube([[a, y, b], [a, y + high, b]], 0.06, 6);
-        for (let q = 0; q < 3; q++) kit.put(a, y + high - 1.9, b, q * 120 + k * 31, () => kit.use('enamel', 0xb9b9b2).box(-0.15, 0, 0.16, 0.15, 1.6, 0.3, 0.02).use('steel', 0x6b6d6f).box(-0.03, 0.7, 0, 0.03, 0.8, 0.17, 0));
-        if (k % 2) kit.put(a, y + high * 0.45, b, rnd() * 360, () => kit.use('enamel', 0xc4c2b8).put(0, 0, 0.35, 0, () => kit.spin([[0, 0], [0.45, 0.07], [0.8, 0.25], [0.82, 0.25], [0.45, 0.03], [0, -0.03]], 0, 0, 0, 18), 70));
-      }
-      const side = rnd() > 0.5 ? 1 : -1;
-      kit.use('worn', 0x9a8f7a);
-      kit.box(side * w * 0.5 - 1, y, d * 0.4, side * w * 0.5 + 1, y + 3.5, d * 0.4 + 2, 0);
-      kit.tube([[side * w * 0.5, y + 3.3, d * 0.4 + 1], [side * w * 0.8, y + 6.5, d * 0.9], [side * w * 0.95, y + 5.6, d + 2.6]], 0.28, 5);
-      kit.use('concrete', 0x5c5c5a);
-      for (const s of [-1, 1]) {
-        kit.box(-w, y, s * d - 0.2, w, y + 1.3, s * d + 0.2, 0).box(s * w - 0.2, y, -d, s * w + 0.2, y + 1.3, d, 0);
-      }
-    }
-    const [mx, tip] = [-w * 0.1, top + mast];
-    if (mast > 4) {
-      kit.use('worn', 0x7a3a30);
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) kit.tube([[mx + a * 1.2, top, b * 1.2], [mx, tip, 0]], 0.16, 4, 0, false);
-      if (detail > 0) for (let h = 2; h < mast - 3; h += 2.6) {
-        const r = 1.2 * (1 - h / mast);
-        kit.box(mx - r, top + h, -r, mx + r, top + h + 0.14, r, 0);
-      }
-    }
-    // A pen with negative dirt blinks.
-    kit.use('polymer', 0xff2b1c, { glow: 30, dirt: -1 });
-    kit.box(mx - 0.4, tip, -0.4, mx + 0.4, tip + 0.8, 0.4, 0);
-    kit.use('polymer', 0xff2b1c, { glow: 22, dirt: 0 });
-    for (const [a, b] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) kit.box(a * w - 0.25, y + 1.3, b * d - 0.25, a * w + 0.25, y + 1.8, b * d + 0.25, 0);
-  }
-
   /** The cradle that window cleaners left hanging, with its work lamp on. */
   cradle(x: number, top: number, drop: number, z: number): void {
-    const { kit } = this;
+    if (!this.near) return;
+    const kit = this.fine;
     const y = top - drop;
     kit.use('steel', 0x55585a);
     for (const s of [-1.7, 1.7]) {
@@ -276,7 +289,10 @@ class Builder {
     const rnd = dice(t.seed * 101 + 7);
     const plan = t.plan ?? PLANS[Math.floor(rnd() * PLANS.length)];
     const detail = t.detail ?? 1;
-    this.edged = detail > 0;
+    const own = { x: t.x, z: t.z, w: t.wide, d: t.deep, h: t.high, y: t.y, plan, seed: t.seed, bare: t.bare };
+    const parts = built(own);
+    if (detail > 0) this.rims(parts);
+    this.things(parts.things);
     const [w, d, ground] = [t.wide / 2, t.deep / 2, t.y ?? 0];
     const top = ground + t.high;
     const at = (part: number): number => ground + t.high * part;
@@ -286,7 +302,7 @@ class Builder {
     const id = t.seed * 7;
     const shop = { ...HEAVY, awake: 0.75 };
     kit.pen.dirt = 0.6;
-    const whole = (o: P2[], a: number, b: number, s: Style, k = 0): void => this.shaft(o, o, a, b, s, id + k, detail);
+    const whole = (o: readonly P2[], a: number, b: number, s: Style, k = 0): void => this.shaft(o, o, a, b, s, id + k, detail);
     const foot = (high: number): void => {
       whole(rect(w, d), ground, ground + high, shop, 1);
       this.lid(rect(w, d), ground + high);
@@ -296,9 +312,7 @@ class Builder {
       const s = rnd() > 0.5 ? FLATS : SLABS;
       const o = wings(w, d, 0.45);
       whole(o, ground + 16, top, { ...s, wall: [0x8d8778, 0x7f8a86, 0x92806f, 0x76798a][Math.floor(rnd() * 4)] });
-      if (t.bare) this.edged = false;
       this.lid(o, top);
-      if (!t.bare) this.machines(w * 0.4, d * 0.4, top, rnd, mast * 0.5, detail);
       if (loud > 0.6 && !t.bare) this.name(id, 3, 0, top - 4, d + 0.6, 5, hue, 9, true);
     } else if (plan === 'stepped') {
       const s = rnd() > 0.4 ? HEAVY : BANDS;
@@ -310,29 +324,26 @@ class Builder {
         // A line of lamps lies on each ledge.
         if (i && loud > 0.35) this.halo(o, at(a) + 0.5, loud > 0.75 ? hue : 0xffc58a, 7, 0.16);
       }
-      this.machines(w * 0.3, d * 0.3, top, rnd, mast * 1.5, detail);
     } else if (plan === 'drum') {
-      const o = round(w, d, detail > 1 ? 36 : 24);
+      const o = round(w, d, 24);
       whole(o, ground, top, rnd() > 0.5 ? BANDS : FINE);
       this.lid(o, top);
       const crown = scaled(o, 0.8);
       this.shaft(crown, crown, top, top + 9, { ...FINE, awake: 1 }, id + 5, 0);
       this.lid(crown, top + 9);
       if (loud > 0.3) this.halo(o, top + 0.6, hue, 12);
-      this.machines(w * 0.45, d * 0.45, top + 9, rnd, mast, detail);
     } else if (plan === 'twins') {
       const s = rnd() > 0.5 ? FINE : BLACK;
       for (const [side, k] of [[-1, 1], [1, 0.9]] as const) {
         kit.put(side * w * 0.58, 0, 0, 0, () => {
           this.moved(side * w * 0.58, () => whole(rect(w * 0.42, d), ground, at(k), s, side));
           this.lid(rect(w * 0.42, d), at(k));
-          this.machines(w * 0.36, d * 0.8, at(k), rnd, side < 0 ? mast : 0, detail);
         });
       }
-      kit.use('concrete', 0x2c2e31).box(-w * 0.17, ground, -d * 0.7, w * 0.17, at(0.86), d * 0.7, 0);
+      if (this.far) kit.use('concrete', 0x2c2e31).box(-w * 0.17, ground, -d * 0.7, w * 0.17, at(0.86), d * 0.7, 0);
       // Lifts climb in the gap, and bridges cross it.
       kit.use('polymer', loud > 0.5 ? hue : 0xffe0b0, { glow: 7 });
-      for (const x of [-0.12, 0.12]) kit.box(x * w - 0.12, ground + 6, d * 0.7, x * w + 0.12, at(0.85), d * 0.7 + 0.12, 0);
+      if (this.far) for (const x of [-0.12, 0.12]) kit.box(x * w - 0.12, ground + 6, d * 0.7, x * w + 0.12, at(0.85), d * 0.7 + 0.12, 0);
       for (const k of [0.3, 0.62]) {
         this.shaft(rect(w * 0.17, d * 0.86), rect(w * 0.17, d * 0.86), at(k), at(k) + 9, { ...FINE, awake: 1 }, id + 9, 0);
         this.lid(rect(w * 0.17, d * 0.86), at(k), 0x333333, true);
@@ -346,34 +357,26 @@ class Builder {
       this.lid(neck, at(0.92));
       this.shaft(scaled(neck, 0.82), tip, at(0.92), top, { ...FINE, awake: 1.4, bay: 1.2, floor: 3 }, id + 8, 0);
       this.halo(neck, at(0.92) + 0.5, loud > 0.4 ? hue : 0xffe6c0, 11);
-      kit.use('worn', 0x8a8f94).tube([[0, top, 0], [0, top + mast * 1.3, 0]], (k) => 0.7 - 0.6 * k, 6);
-      kit.use('polymer', 0xff2b1c, { glow: 30, dirt: -1 }).box(-0.4, top + mast * 1.3, -0.4, 0.4, top + mast * 1.3 + 0.8, 0.4, 0);
+      if (this.far) kit.use('worn', 0x8a8f94).tube([[0, top, 0], [0, top + mast * 1.3, 0]], (k) => 0.7 - 0.6 * k, 6);
+      if (this.far) kit.use('polymer', 0xff2b1c, { glow: 30, dirt: -1 }).box(-0.4, top + mast * 1.3, -0.4, 0.4, top + mast * 1.3 + 0.8, 0.4, 0);
     } else if (plan === 'stack') {
       // Boxes put on each other by somebody in a hurry. Each hangs over the one below.
-      let y = ground;
-      let i = 0;
-      while (y < top - 12) {
-        const h = Math.min(top - y, t.high * (0.12 + rnd() * 0.16));
-        const [k, ox, oz] = [0.68 + rnd() * 0.3, (rnd() - 0.5) * w * 0.35, (rnd() - 0.5) * d * 0.35];
-        const s = [FINE, HEAVY, SLABS, BLACK][Math.floor(rnd() * 4)];
-        const o = rect(w * k, d * k);
-        const [from, own] = [y, ++i];
-        kit.put(ox, 0, oz, 0, () => {
-          this.moved(ox, () => whole(o, from + 2.5, from + h, s, own), oz);
-          this.lid(o, from + h);
-          this.lid(o, from + 2.5, 0x2a2a2a, true);
-          kit.use('concrete', 0x232528).box(-w * k * 0.8, from, -d * k * 0.8, w * k * 0.8, from + 2.5, d * k * 0.8, 0);
-          if (loud > 0.55 && own % 2) this.halo(o, from + 2.4, hue, 8, 0.16);
+      stackOf(own).forEach((q, i) => {
+        const o = rect(q.w, q.d);
+        kit.put(q.x, 0, q.z, 0, () => {
+          this.moved(q.x, () => whole(o, q.y0 + 2.5, q.y1, [FINE, HEAVY, SLABS, BLACK][q.style], i + 1), q.z);
+          this.lid(o, q.y1);
+          this.lid(o, q.y0 + 2.5, 0x2a2a2a, true);
+          if (this.far) kit.use('concrete', 0x232528).box(-q.w * 0.8, q.y0, -q.d * 0.8, q.w * 0.8, q.y0 + 2.5, q.d * 0.8, 0);
+          if (loud > 0.55 && !(i % 2)) this.halo(o, q.y0 + 2.4, hue, 8, 0.16);
         });
-        y += h;
-      }
-      kit.put(0, 0, 0, 0, () => this.machines(w * 0.5, d * 0.5, y, rnd, mast, detail));
+      });
     } else {
       const frame = plan === 'frame';
       const o = frame ? rect(w, d) : chamfer(w, d, Math.min(w, d) * 0.18);
       const s = frame ? BLACK : [FINE, BANDS, HEAVY][Math.floor(rnd() * 3)];
       whole(o, ground, at(0.94), s);
-      if (frame) {
+      if (frame && this.far) {
         // Its bones are outside: crossed braces eight floors high.
         kit.use('worn', 0x4a4f55);
         const steps = Math.max(2, Math.round((t.high * 0.94) / 34));
@@ -391,16 +394,16 @@ class Builder {
       this.lid(o, top);
       if (loud > 0.45) this.name(id, 4, 0, top - 1.2, d + 0.9, t.high * 0.028 + 2.4, hue, 10, false);
       // Dim enough to keep their color: at 9 they burned white, and outshone the roof next door.
-      if (loud > 0.8) for (const [a, b] of o) kit.use('polymer', hue === 0xffffff ? 0x2f9dff : hue, { glow: 3.2 }).box(a * 1.01 - 0.14, at(0.3), b * 1.01 - 0.14, a * 1.01 + 0.14, at(0.93), b * 1.01 + 0.14, 0);
-      this.machines(w * 0.8, d * 0.8, top, rnd, mast, detail);
+      if (loud > 0.8 && this.far) for (const [a, b] of o) kit.use('polymer', hue === 0xffffff ? 0x2f9dff : hue, { glow: 3.2 }).box(a * 1.01 - 0.14, at(0.3), b * 1.01 - 0.14, a * 1.01 + 0.14, at(0.93), b * 1.01 + 0.14, 0);
       if (detail > 0) for (const side of [0, 180]) kit.put(0, 0, 0, side, () => this.cradle((rnd() - 0.5) * w * 0.8, top, t.high * (0.25 + rnd() * 0.6), d + 1.35));
     }
   }
 
-  louvers(o: P2[], y0: number, y1: number, tint: number): void {
+  louvers(o: readonly P2[], y0: number, y1: number, tint: number): void {
+    if (!this.far) return;
     o.forEach((a, i) => {
       const b = o[(i + 1) % o.length];
-      this.windows.pane(a, b, y0, y1, { bay: 3, floor: 3, kind: 2, seed: 1, awake: 0, far: 1, wall: tint });
+      this.windows.pane([...a], [...b], y0, y1, { bay: 3, floor: 3, kind: 2, seed: 1, awake: 0, far: 1, wall: tint });
     });
   }
 
@@ -453,7 +456,17 @@ export interface More {
   photos?: Photos;
   /** Signs and screens that throw their color on the walls. */
   glows?: readonly Glow[];
+  /** Houses between the towers. */
+  houses?: readonly House[];
+  /** Builds the details of a house only when somebody comes near it, as a city needs that is larger than one can see. */
+  grows?: boolean;
 }
+/** Something that gets its details when you are near: its ball, its outline in the large mesh, and what stands there instead of it. */
+interface Plot { x: number; y: number; z: number; r: number; make: () => void; from: number; many: number; now: { fine: Mesh | null; cells: CellSet } | null }
+/** Details come this much before they are seen, and go this much later, in meters. */
+const EARLY = 24, LATE = 90;
+/** How long one frame may build, in milliseconds. */
+const SPARE = 5;
 /** How far every edge is drawn, and how far off posts, sills and balconies are real. In meters. */
 const REACH: readonly [near: number, mid: number][] = [[16, 60], [40, 180], [90, 320]];
 
@@ -461,17 +474,80 @@ const REACH: readonly [near: number, mid: number][] = [[16, 60], [40, 180], [90,
 export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {
   const rain = growRain(renderer);
   const glows = (more.glows ?? []).slice(0, MOST_GLOWS);
-  const uniforms: Record<string, IUniform> = { rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
-  const b = new Builder(new Cells(PARTS, glows));
-  for (const t of towers) {
-    b.windows.at = [t.x, t.z, t.turn ?? 0];
-    b.kit.put(t.x, 0, t.z, t.turn ?? 0, () => b.build(t));
+  const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
+  const b = new Builder(new Cells(glows));
+  const copies = new Copies(PARTS, fabric(uniforms, true, more.photos));
+  const plots: Plot[] = [];
+  const grow = (x: number, z: number, r: number, y: number, close: boolean, make: () => void): void => {
+    [b.far, b.near] = [true, close && !more.grows];
+    // Whoever gets everything now needs no outline of it.
+    const rough = b.rough;
+    if (b.near) b.rough = new Kit();
+    const from = b.rough.size;
+    make();
+    if (close && more.grows) plots.push({ x, y, z, r, make, from, many: b.rough.size - from, now: null });
+    b.rough = rough;
+  };
+  for (const t of towers) grow(t.x, t.z, Math.hypot(t.wide, t.deep, t.high) / 2, (t.y ?? 0) + t.high / 2, (t.detail ?? 1) > 0, () => b.at(t.x, t.z, t.turn ?? 0, () => b.build(t)));
+  for (const h of more.houses ?? []) {
+    const [x, z] = [(h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2];
+    grow(x, z, Math.hypot(h.x1 - h.x0, h.z1 - h.z0, h.top) / 2, h.top / 2, true, () => {
+      b.at(x, z, 0, () => b.house(h));
+      // Their roofs are measured from the map's own middle.
+      b.at(0, 0, 0, () => b.things(h.things));
+    });
   }
   const object = new Group();
-  for (const [g, m] of [[b.windows.geometry(), windowGlass(uniforms, true)], [b.kit.geometry(), fabric(uniforms, false, more.photos)]] as const) object.add(new Mesh(g, m));
+  const plain = fabric(uniforms, false, more.photos);
+  const outlines = new Mesh(b.rough.geometry(), plain);
+  object.add(new Mesh(b.windows.geometry(), windowGlass(uniforms, true)), new Mesh(b.kit.geometry(), plain), outlines);
+  if (b.fine.count) object.add(new Mesh(b.fine.geometry(), plain));
   if (sky) object.add(cloudedSky(uniforms));
-  const copies = b.cells.finish(fabric(uniforms, true, more.photos));
+  copies.add(b.cells.pack());
   object.add(copies.object);
+  const index = outlines.geometry.index!;
+  const whole = more.grows ? index.array.slice() : null;
+  const show = ({ from, many }: Plot, on: boolean): void => {
+    if (!many) return;
+    if (on) index.array.set(whole!.subarray(from, from + many), from);
+    else index.array.fill(0, from, from + many);
+    index.addUpdateRange(from, many);
+    index.needsUpdate = true;
+  };
+  const away = (p: Plot, eye: Vector3): number => Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) - p.r;
+  const begin = (p: Plot): void => {
+    [b.far, b.near, b.cells, b.fine] = [false, true, new Cells(glows), new Kit()];
+    p.make();
+    const fine = b.fine.count ? new Mesh(b.fine.geometry(), plain) : null;
+    if (fine) object.add(fine);
+    p.now = { fine, cells: b.cells.pack() };
+    copies.add(p.now.cells);
+    show(p, false);
+  };
+  const end = (p: Plot): void => {
+    copies.remove(p.now!.cells);
+    if (p.now!.fine) {
+      object.remove(p.now!.fine);
+      p.now!.fine.geometry.dispose();
+    }
+    p.now = null;
+    show(p, true);
+  };
+  const last = new Vector3(1e9, 0, 0);
+  let wanted: Plot[] = [];
+  /** Brings the nearest houses their details, a little every frame. The first time it does all of them at once. */
+  const tend = (eye: Vector3): void => {
+    if (!plots.length) return;
+    const jumped = last.distanceToSquared(eye) > 3600;
+    if (jumped || last.distanceToSquared(eye) > 36) {
+      last.copy(eye);
+      const reach = uniforms.reach.value as number;
+      for (const p of plots) if (p.now && away(p, eye) > reach + LATE) end(p);
+      wanted = plots.filter((p) => !p.now && away(p, eye) < reach + EARLY).toSorted((p, q) => away(q, eye) - away(p, eye));
+    }
+    const until = performance.now() + (jumped ? 1e5 : SPARE);
+    while (wanted.length && performance.now() < until) begin(wanted.pop()!);
+  };
   let picture: WebGLCubeRenderTarget | null = null;
   let now = -1;
   const level = (much: number): void => {
@@ -479,9 +555,10 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
     now = much;
     copies.far(...REACH[much]);
     uniforms.reach.value = REACH[much][1];
+    last.x = 1e9;
   };
   level(1);
-  copies.look(new Vector3(0, 2, 0));
+  if (!more.grows) copies.look(new Vector3(0, 2, 0));
   return {
     object, level,
     lookAround: (by, scene, from, side) => {
@@ -498,7 +575,10 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
       return target.texture;
     },
     update: (seconds) => void (uniforms.seconds.value = seconds),
-    look: (eye, seen, mirror) => copies.look(eye, seen, mirror),
+    look: (eye, seen, mirror) => {
+      if (seen) tend(eye);
+      copies.look(eye, seen, mirror);
+    },
     sums: () => copies.sums,
     dispose: () => {
       rain.dispose();

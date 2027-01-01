@@ -6,6 +6,7 @@ import { PLAYER, ruling, type Feeling } from './mind.ts';
 import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
+import { newPassers, stepPassers } from './passers.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { strike } from './lucid.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
@@ -14,6 +15,7 @@ import { blast, dent, hullAhead } from './vehicles.ts';
 import { armed, newArm, stepGuns, type Arm, type GunId } from './guns.ts';
 import { Rng } from './rng.ts';
 import { moveBody, Space, type Door } from './solid.ts';
+import { Ways, type Walks } from './ways.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
 
 /** Something that just happened, for eyes, ears and hands. */
@@ -84,6 +86,10 @@ export interface Place {
   /** Where one can fly, and what stands in the way up there without ever being drawn by the block. */
   air?: Air;
   hulls?: readonly Box[];
+  /** The rest of a large map: its ground, its houses and all that stands there. People walk only where `reach` says. */
+  far?: readonly Box[];
+  /** Its sidewalks out there, which take people on from where `reach` ends. */
+  walks?: Walks;
 }
 
 export interface Stand extends Spot {
@@ -101,6 +107,8 @@ export interface Situation {
   goal?: string;
   /** The office hides something worth taking home. */
   prize?: boolean;
+  /** How many people walk the streets around you, wherever you go. They come after the others. */
+  passers?: number;
 }
 
 export interface Shot {
@@ -125,6 +133,8 @@ export interface World {
   readonly dice: Rng;
   readonly player: Player;
   readonly people: Person[];
+  /** Which of them are only passing through: from there on, so many. */
+  readonly passers: { from: number; many: number } | null;
   readonly shots: Shot[];
   readonly spike: Spike;
   readonly powers: Powers;
@@ -155,16 +165,18 @@ export const SHELL_SPEED = 26;
 const REST = 240;
 
 export function createWorld(place: Place, seed: string, situation: Situation = { id: 'empty', name: 'Nobody', people: [] }, kinds: Record<string, Kind> = {}, old?: World): World {
-  const space = new Space(place.hulls ? [...place.boxes, ...place.hulls] : place.boxes, place.doors);
+  const space = new Space(place.hulls ? [...place.boxes, ...place.hulls] : place.boxes, place.doors, place.far);
   const { x, y, z, yaw } = situation.start ?? place.start;
   const people = situation.people.map((cast, i) => newPerson(i + 1, kinds[cast.kind], cast));
   // People who start together know each other.
   for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
+  const many = place.walks ? situation.passers ?? 0 : 0;
+  if (many) people.push(...newPassers(kinds.bystander, place.walks!, many, people.length + 1, { x, y, z }, new Rng(seed, 'looks')));
   const w: World = {
-    place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), alarm: newAlarm(seed, old?.alarm), sharing: false,
+    place, situation, space, passers: many ? { from: people.length - many, many } : null, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), alarm: newAlarm(seed, old?.alarm), sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
-    paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? new Paths(space, ...place.reach, 0.02) : new Paths(space, -30, -30, 30, 23),
+    paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
     keys: false, tick: 0, still: false, mercy: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
@@ -291,6 +303,7 @@ export function step(w: World, input: InputFrame): void {
   for (const door of w.space.doors) moveDoor(w, door);
   if (!w.still) {
     stepPeople(w);
+    stepPassers(w);
     stepShots(w);
     stepAlarm(w);
   }

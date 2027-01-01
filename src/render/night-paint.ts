@@ -4,6 +4,7 @@ import { linear } from '../content/looks.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, STANDING } from './light.ts';
 import { groundOf } from './markings.ts';
+import { MILE_SIDE } from './mile-light.ts';
 import { RIPPLES, rings } from './ripples.ts';
 import { SHAPED } from './shaped.ts';
 import { surfaceParts, surfaces } from './night-surfaces.ts';
@@ -129,9 +130,9 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
 const uniforms = { ...shared, ...surfaces, ...wet, ...rings };
 
 /** The block at night. Its corners come from render/block.ts, its surfaces from photographs. */
-export function nightBlock(vertexShader: string, lamps: { value: number }, area: Area): ShaderMaterial {
+export function nightBlock(vertexShader: string, lamps: { value: number }, area: Area, mile = false): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...uniforms, lamps }, defines: { OWN: 1 }, vertexShader,
+    uniforms: { ...uniforms, lamps }, defines: mile ? { OWN: 1, MILE: 1 } : { OWN: 1 }, vertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D lightMap;
       uniform float lamps;
@@ -168,6 +169,8 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
         color *= 0.7 + 0.6 * big;
 
         vec4 e = 1.0 - smoothstep(vec4(0.0), vec4(0.03), vEdges);
+        // A road has no edge where one slab of it ends and the next begins.
+        if (vSkin == 1 && n0.y > 0.5) e = vec4(0.0);
         float worn = max(max(e.x, e.y), max(e.z, e.w));
         float mirror = 0.0, pool = 0.0, rest = 0.0;
         vec2 ripple = vec2(0.0);
@@ -182,7 +185,8 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
         } else if (n0.y > 0.5) {
           bool ground = wetAt(vPlace), low = lowAt(vPlace);
           painted(vPlace, vSkin, color, rough, lean);
-          if (outside) {
+          if (vSkin == 18) color *= 0.8;
+          else if (outside) {
             // Water stands where the ground is low, and in the joints. Everything else is only damp.
             float deep = cloudy(p * 0.23 + 3.0) * 0.8 + 0.28 * soft(p * 0.9) + 0.1 * (1.0 - rough);
             pool = smoothstep(0.55, 0.64, deep + (low ? 0.0 : -0.06));
@@ -210,7 +214,12 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
         color = mix(color, color * 1.7 + 0.01, worn * (0.25 + 0.6 * fine));
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);
 
-        vec3 bounced = texture2D(lightMap, vSheet).rgb;
+        #ifdef MILE
+          // The picture from above has the lamps themselves. What the houses send back comes on top, and less of it close to their walls.
+          vec3 bounced = n0.y > 0.5 ? texture2D(mileLight, vPlace.xz / ${MILE_SIDE} + 0.5).rgb + mileAt(vPlace.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0) : air(vPlace + n0 * 0.1, n0);
+        #else
+          vec3 bounced = texture2D(lightMap, vSheet).rgb;
+        #endif
         // Bumps in light that comes from one side. The probes know which.
         vec3 flat_ = air(vPlace + n0 * 0.45, n0), bent = air(vPlace + n0 * 0.45, n);
         bounced *= clamp((bent + 0.004) / (flat_ + 0.004), 0.3, 2.2);
@@ -219,6 +228,10 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
 
         if (vSkin == 22) c = (room >= 0 ? ROOM_LAMP[room] : vec3(1.0)) * lamps;
         if (vSkin == 21) c = lit(vPlace, n0, n, look, vec3(0.02), 0.1, 0.0, bounced, 0.0, 0.0) + vec3(1.0, 0.36, 0.1) * (1.3 + 0.5 * sin(time * 2.0)) * (0.25 + step(0.94, max(fract(vPlace.y * 3.2), fract((vPlace.x + vPlace.z) * 3.2))) * 3.0);
+        #ifdef MILE
+          // From far off and above, the smog that hangs in the lamplight is brighter than the street under it.
+          c += mileAt(vPlace.xz, 2.0) * 0.07 * smoothstep(40.0, 180.0, far);
+        #endif
         gl_FragColor = vec4(hazed(c, far), 1.0);
       }`,
   });

@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, ShaderMaterial } from 'three';
-import type { Area } from '../content/area.ts';
+import { NOWHERE, type Area } from '../content/area.ts';
 import { facesOf, SPREAD } from '../content/faces.ts';
 import { linear, type Look } from '../content/looks.ts';
 import { FLOORS, ROOMS, WALLS } from '../content/rooms.ts';
@@ -74,6 +74,14 @@ export function blockMesh({ boxes, sheet: light }: Area): Mesh<BufferGeometry, S
   mesh.frustumCulled = false;
   const across = faces.findIndex((f) => boxes[f.box].z0 > light.between);
   Object.assign(mesh.userData, { near: across < 0 ? Infinity : across * 6, rows: height });
+  return mesh;
+}
+
+/** The ground of the square mile. Its light comes from the picture in mile-light.ts, so it needs no place in a light map. */
+export function mileGround(boxes: Area['boxes'], area: Area): Mesh<BufferGeometry, ShaderMaterial> {
+  const mesh = blockMesh({ ...area, boxes, sheet: { density: 0, width: 4096, most: 1, deep: false, between: 1e9 } });
+  mesh.material.dispose();
+  mesh.material = nightBlock(VERTEX, lamps, { ...area, id: 'mile', rooms: [NOWHERE] }, true);
   return mesh;
 }
 

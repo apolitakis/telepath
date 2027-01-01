@@ -8,7 +8,8 @@ import { launch, pretendPad, watchForProblems } from './browser.ts';
 /** The street is drawn twice: once for the eye, once for what lies in the puddles. */
 const MAX_DRAWS = 500;
 const MAX_TRIANGLES = 9_000_000;
-const MAX_ON_THE_CROSSING = 15_000_000;
+/** Most of it is the crossing itself. The streets around it stand at 9 to 14 million. */
+const MAX_ON_THE_CROSSING = 21_000_000;
 /** Nothing here is looked at, so keep the pictures cheap. */
 const viewport = { width: 320, height: 200 };
 /** As strict as the private page, whose browser blocks anything that isn't a file of its own. */

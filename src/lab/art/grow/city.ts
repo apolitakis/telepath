@@ -545,8 +545,8 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
       for (const p of plots) if (p.now && away(p, eye) > reach + LATE) end(p);
       wanted = plots.filter((p) => !p.now && away(p, eye) < reach + EARLY).toSorted((p, q) => away(q, eye) - away(p, eye));
     }
-    const from = performance.now();
-    while (wanted.length && (jumped || performance.now() - from < SPARE)) begin(wanted.pop()!);
+    const until = performance.now() + (jumped ? 1e5 : SPARE);
+    while (wanted.length && performance.now() < until) begin(wanted.pop()!);
   };
   let picture: WebGLCubeRenderTarget | null = null;
   let now = -1;

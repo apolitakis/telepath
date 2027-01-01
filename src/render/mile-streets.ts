@@ -66,8 +66,8 @@ export class MileStreets {
       for (const s of this.strips) if (s.now && away(s) > NEAR[level] + 30) this.drop(s);
       this.wanted = this.strips.filter((s) => !s.now && away(s) < NEAR[level] + 10).toSorted((a, b) => away(b) - away(a));
     }
-    const from = performance.now();
-    while (this.wanted.length && (jumped || performance.now() - from < SPARE)) this.build(this.wanted.pop()!);
+    const until = performance.now() + (jumped ? 1e5 : SPARE);
+    while (this.wanted.length && performance.now() < until) this.build(this.wanted.pop()!);
   }
 
   private build(s: Strip): void {

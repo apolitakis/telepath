@@ -62,7 +62,7 @@ export class Ways extends Paths {
     if (to) out.push(...super.find(last, b, keys, close) ?? []);
     else if (close || this.open(last, b)) out.push({ ...b });
     // Whoever stands between two corners doesn't go back to the first.
-    while (!from && out.length > 1 && this.open(a, out[1])) out.shift();
+    if (!from) while (out.length > 1 && this.open(a, out[1])) out.shift();
     return out;
   }
 

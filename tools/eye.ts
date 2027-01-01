@@ -42,7 +42,7 @@ for (const place of places) {
       const key = `${window.telepath!.view.scene.children.indexOf(top)}/${path.slice(0, 2).join('/')}`;
       out.set(key, (out.get(key) ?? 0) + many);
     });
-    return [...out].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k}: ${Math.round(v / 1000)}k`).join('  ');
+    return [...out].toSorted((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k}: ${Math.round(v / 1000)}k`).join('  ');
   }));
   console.log(`out/eye/${name}.png  ${s.calls} draws, ${s.k}k triangles, ${Date.now() - then} ms`);
 }

@@ -48,6 +48,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `npm run check` | Types, lint, tests, build and a short play in a real browser |
 | `npm run build` | The folder `dist`, which is what the private page holds |
 | `npm run shot -- plaza --strip 8` | Pictures of the places in `tools/scenes.ts`, into `out/shots` |
+| `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20` | Opens the map once and takes pictures from any places, into `out/eye` |
 | `node tools/play.ts "situation=three&hands=take,enter" "aim 1, press left 8, shot"` | Plays a list of moves and takes pictures, into `out/play` |
 | `npm run sounds` | Every sound and level of music as files, with loudness. See `docs/SOUND.md` |
 | `node tools/lab.ts shot scan street` | The night corner in rival techniques, into `out/lab-shots`. See `docs/NIGHT.md` |

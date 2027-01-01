@@ -63,7 +63,7 @@ function round({ links }: Walks, from: number, to: number, rng: Rng, away: (i: n
     way.push(here);
   }
   // And back the same way, so that no stretch of it is one nobody knows.
-  return [...way, ...way.slice(0, -1).reverse(), from];
+  return [...way, ...way.slice(0, -1).toReversed(), from];
 }
 
 /** One of them a tick, by turns. */

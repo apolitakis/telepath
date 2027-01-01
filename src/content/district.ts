@@ -102,7 +102,7 @@ export const AROUND: readonly (readonly [number, number, number, number, number,
 ];
 /** Where the houses along the streets go on, out of the crossing. The mile in src/content/mile draws those. */
 export const ALONG = { x0: EX + 6, z0: EZ + 6, far: FAR } as const;
-const around: Box[] = [...AROUND.map(([x0, z0, x1, z1, h, skin]) => box(x0, -0.5, z0, x1, h, z1, skin))];
+const around: Box[] = AROUND.map(([x0, z0, x1, z1, h, skin]) => box(x0, -0.5, z0, x1, h, z1, skin));
 
 // --- North-west: the Registry, which keeps what people remember ---
 

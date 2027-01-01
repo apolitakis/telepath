@@ -9,6 +9,9 @@ export const CONTROLS: [string, [Action, string][]][] = [
   ['Menus', [['pause', 'Pause'], ['lab', 'Debug Menu'], ['teach', 'Start / Skip Tutorial'], ['skip', 'Next Music Track'], ['clip', 'Save Clip (Last 5 s)'], ['note', 'Add Feedback Note'], ['freeze', 'Freeze Time'], ['minds', 'Show Mind Details']]],
 ];
 
+/** What some of them do with the basic powers. Those with no words have nothing to do then. */
+const BASIC: Partial<Record<Action, string>> = { spike: 'Strike', listen: 'Bullet Time', left: 'Stop Bullets', right: 'Return Bullets', next: '', system: '', minds: '' };
+
 /** What the lines in the world mean. */
 const LEGEND = (): HTMLElement => h('p.legend', null, h('i.gaze'), 'Line of Sight', h('i.gun'), 'Weapon Aim', h('i.wire'), 'Your Link');
 
@@ -139,7 +142,9 @@ export class Pages {
       rows.push({ label: 'Reset to Defaults', press: () => this.reset(names), tip: `Restores every ${this.tab} setting.` });
       this.root.replaceChildren(h('section.strip.wide', null, this.up(), h('h1', null, 'Settings'), tabs, list(rows), this.foot(true)));
     } else {
-      const shown = CONTROLS.map(([group, actions]) => [group, actions.filter(([action]) => this.device === 'keys' || ACTIONS[action][1] !== null)] as const).filter(([, actions]) => actions.length > 0);
+      // With the basic powers some buttons do something else, and some do nothing.
+      const named = (action: Action, words: string): string => (this.settings.powers === 0 ? BASIC[action] ?? words : words);
+      const shown = CONTROLS.map(([group, actions]) => [group, actions.map(([action, words]): [Action, string] => [action, named(action, words)]).filter(([action, words]) => words && (this.device === 'keys' || ACTIONS[action][1] !== null))] as const).filter(([, actions]) => actions.length > 0);
       // One grid for all of them, so that the keys of every group stand in the same two columns.
       const keys = h('div.keys', null, ...shown.flatMap(([group, actions], i) => {
         const cells = [...(i === 0 ? this.sticks() : []), ...actions.flatMap(([action, words]) => [h('span.cap', null, prompt(action, this.device)), h('span', null, words)])];

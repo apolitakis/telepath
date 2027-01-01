@@ -4,6 +4,7 @@ Nothing here blocks work. Each entry has the default that was taken.
 
 - **Do the menus and tutorials read right now?** Default: the wording of shipped first-person games, by the rules in `docs/WRITING.md`. Menu names are in Title Case
 - **Should the strange names go too: Spike, Borrow, Knot, Dream, Choir?** Default: they stay. Only the words around them became plain
+- **Which of the powers that are now off do you miss?** Default: none come back by themselves. Running along walls would be the first, since it is so much The Matrix, then lifting people
 - **Is a quarter of a minute of fast flight too short, and is the view from behind close enough?** Default: fifteen seconds at speed, thirty hanging still, and 3.3 meters that grow with speed. When you fly and Speed are settings
 - **Should your hands do anything while you fly?** Default: only Listen
 - **Does the player ever hold a gun?** Default: no. Only the people you face have them
@@ -25,7 +26,7 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Should the stolen memory cry out?** Default: yes, unless you carry calm
 - **Is Lucid too physical for a telepath?** Default: no, as long as people fear what they see. The next step would be an enemy who jumps from body to body, see `docs/LUCID.md`
 - **Should only Lucid fly?** Default: every system does. A row in the page of tools changes it
-- **Which of the six power systems is the one?** Default: Lucid is on at the start, since Alex asked for it, and `G` goes through the others
+- **Which of the six power systems is the one?** Default: five powers of Lucid are on at the start. With Powers on All, `G` goes through the others
 - **Which of the two maps should the game begin on?** Default: the rooftop and the plaza, as before. The crossing is one click away under Place
 - **Should it rain?** Default: no, only wet ground, steam and smog
 - **Does the night city run smoothly on the Mac?** Default: everything stays on. The first thing to turn down would be the mirrored street

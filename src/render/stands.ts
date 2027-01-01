@@ -35,6 +35,10 @@ export class Stands {
   readonly shade = new Group();
   /** Switched off, so nothing distracts from a lesson. */
   off = false;
+  /** Only the post is left. */
+  bare = false;
+  private readonly kits = new Group();
+  private readonly kitShade = new Group();
   private readonly hands: { left: Hand; right: Hand; at: Vector3; kit: (typeof KITS)[number]; root: Group }[] = [];
   private readonly lines = new Ribbons();
   private readonly shards = new Shards();
@@ -56,8 +60,8 @@ export class Stands {
         h.paint(kit.color);
         root.add(h.root);
       }
-      this.group.add(base, root);
-      this.shade.add(base2);
+      this.kits.add(base, root);
+      this.kitShade.add(base2);
       this.hands.push({ ...hands, at: root.position, kit, root });
     }
     if (place.post) {
@@ -71,15 +75,17 @@ export class Stands {
       this.group.add(base);
       this.shade.add(base2);
     }
-    this.group.add(this.lines.mesh, this.shards.mesh);
+    this.group.add(this.kits, this.lines.mesh, this.shards.mesh);
+    this.shade.add(this.kitShade);
   }
 
   update(w: World, camera: PerspectiveCamera, dt: number, seconds: number): void {
     this.group.visible = this.shade.visible = !this.off;
+    this.kits.visible = this.kitShade.visible = !this.bare;
     this.lines.begin(camera);
     this.shards.begin();
     // Far away nobody sees fingers move.
-    const near = !this.off && Math.hypot(camera.position.x - w.place.start.x, camera.position.z - w.place.start.z) < 26;
+    const near = !this.off && !this.bare && Math.hypot(camera.position.x - w.place.start.x, camera.position.z - w.place.start.z) < 26;
     for (const { root } of this.hands) root.visible = near;
     if (near) this.hands.forEach(({ left, right, at, kit, root }, i) => {
       const float = Math.sin(seconds * 1.3 + i * 1.7) * 0.02;

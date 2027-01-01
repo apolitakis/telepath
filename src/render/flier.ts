@@ -21,10 +21,16 @@ const GLIDE: Pose = {
   thighR: [0.34, 0, 0.04], thighL: [-0.12, 0, -0.05], shinR: [-0.78, 0, 0], shinL: [-0.3, 0, 0], footR: [-0.8, 0, 0], footL: [-0.85, 0, 0],
   spine: [0.1, 0, 0], chest: [0.12, 0, 0], head: [0.3, 0, 0],
 };
-/** As fast as it goes: one long line, arms back, chin up. */
+/** How you fly: flat like a plane, and the arms are its wings, swept back. */
+const WING: Pose = {
+  armR: [-0.3, 0, 0.82], armL: [-0.3, 0, -0.82], foreR: [0.12, 0, 0], foreL: [0.12, 0, 0],
+  thighR: [-0.05, 0, 0.05], thighL: [-0.13, 0, -0.05], shinR: [-0.12, 0, 0], shinL: [-0.24, 0, 0], footR: [-1.0, 0, 0], footL: [-1.0, 0, 0],
+  spine: [0.12, 0, 0], chest: [0.16, 0, 0], head: [0.72, 0, 0],
+};
+/** With a boost: everything tucked in, one long line. */
 const DART: Pose = {
-  armR: [-0.3, 0, 0.3], armL: [-0.3, 0, -0.3], foreR: [0.1, 0, 0], foreL: [0.1, 0, 0],
-  thighR: [-0.06, 0, 0.03], thighL: [-0.14, 0, -0.03], shinR: [-0.1, 0, 0], shinL: [-0.2, 0, 0], footR: [-1.05, 0, 0], footL: [-1.05, 0, 0],
+  armR: [-0.24, 0, 0.14], armL: [-0.24, 0, -0.14], foreR: [0.06, 0, 0], foreL: [0.06, 0, 0],
+  thighR: [-0.08, 0, 0.0], thighL: [-0.1, 0, 0.0], shinR: [-0.06, 0, 0], shinL: [-0.1, 0, 0], footR: [-1.05, 0, 0], footL: [-1.05, 0, 0],
   spine: [0.12, 0, 0], chest: [0.16, 0, 0], head: [0.72, 0, 0],
 };
 /** Stopping: the legs come through and the hands push against the air. */
@@ -72,7 +78,7 @@ export class Flier {
   private readonly axis = new Vector3(0, 1, 0);
   private readonly angles = Object.fromEntries(PARTS.map((p) => [p, [...STAND[p]]])) as Record<Part, number[]>;
   private yaw = 0;
-  private bank = 0;
+  private boost = 0;
   private before = new Vector3();
   private brake = 0;
   private knees = 0;
@@ -85,8 +91,8 @@ export class Flier {
     this.fresh = true;
   }
 
-  /** `at` is where the feet are in this frame, `yaw` and `pitch` where the eyes point. */
-  update(p: Player, at: { x: number; y: number; z: number }, yaw: number, pitch: number, dt: number): void {
+  /** `at` is where the feet are in this frame and how far you lean into a turn, `yaw` and `pitch` where the eyes point. */
+  update(p: Player, at: { x: number; y: number; z: number; bank: number }, yaw: number, pitch: number, dt: number): void {
     const { way, axis, before } = this;
     this.seconds += dt;
     this.passed = dt;
@@ -98,7 +104,7 @@ export class Flier {
       before.copy(way);
       axis.copy(UP);
       this.yaw = yaw;
-      this.bank = this.brake = this.knees = this.sunk = 0;
+      this.boost = this.brake = this.knees = this.sunk = 0;
       for (const part of PARTS) this.angles[part] = [...STAND[part]];
     }
     const k = 1 - Math.exp(-9 * dt);
@@ -107,7 +113,7 @@ export class Flier {
     way.z += (p.vz - way.z) * k;
     const speed = way.length();
     const turned = yaw - this.yaw - Math.PI * 2 * Math.round((yaw - this.yaw) / (Math.PI * 2));
-    this.yaw += turned * (1 - Math.exp(-8 * dt));
+    this.yaw += turned * (1 - Math.exp(-(8 + 10 * smooth(5, 14, speed)) * dt));
 
     // The body lies along the way it goes, as far as that is where you look. Sideways and backward it only leans.
     const flat = Math.cos(pitch);
@@ -115,23 +121,27 @@ export class Flier {
     const dir = tmp[1].copy(way).divideScalar(Math.max(speed, 0.01));
     const along = dir.dot(ahead);
     const air = p.grounded ? 0 : 1;
-    let lie = smooth(2, 21, speed) * 0.96 * (0.22 + 0.78 * smooth(0, 0.8, along)) * air;
+    let lie = smooth(1.5, 13, speed) * 0.97 * (0.22 + 0.78 * smooth(0, 0.8, along)) * air;
     if (dir.y < 0 && along < 0.5) lie *= 0.25;
-    const want = tmp[2].copy(UP).lerp(dir, lie).addScaledVector(ahead, 0.02).normalize();
-    axis.lerp(want, 1 - Math.exp(-6.5 * dt)).normalize();
+    // The nose goes first into a turn, and the way you go comes after it.
+    const leads = yaw - at.bank * 0.24;
+    const nose = tmp[3].set(-Math.sin(leads) * flat, Math.sin(pitch), -Math.cos(leads) * flat);
+    nose.lerp(dir, 1 - 0.85 * smooth(0.3, 0.75, along)).normalize();
+    const want = tmp[2].copy(UP).lerp(nose, lie).addScaledVector(ahead, 0.02).normalize();
+    axis.lerp(want, 1 - Math.exp(-(6.5 + 8 * smooth(5, 14, speed)) * dt)).normalize();
 
-    // Into a curve, as a cyclist does: by how hard the way bends.
     const pull = tmp[3].copy(way).sub(before).divideScalar(Math.max(dt, 1e-3));
     before.copy(way);
     const right = tmp[4].set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const lean = clamp(pull.dot(right) * 0.035 - turned * Math.min(1, speed / 14) * 0.7, -1.05, 1.05) * air;
-    this.bank = ease(this.bank, lean, 5, dt);
+    this.boost = ease(this.boost, p.running ? 1 : 0, 6, dt);
     this.brake = ease(this.brake, air * smooth(7, 26, -pull.dot(dir)) * smooth(3, 9, speed), 7, dt);
     this.sunk = ease(this.sunk, !p.flying && !p.grounded ? 1 : 0, 5, dt);
     this.knees = p.grounded ? ease(this.knees, 0, 4.2, dt) : 1;
 
     this.turn.setFromUnitVectors(UP, axis).multiply(q1.setFromAxisAngle(UP, this.yaw));
-    this.turn.premultiply(q1.setFromAxisAngle(tmp[2].copy(axis), -this.bank * smooth(0.1, 0.8, lie + 0.3)));
+    // Into a turn like a plane: the inner shoulder goes down. Around the way you go, and while you hang around where you face.
+    const around = tmp[2].set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).lerp(axis, smooth(0.3, 0.8, lie)).normalize();
+    this.turn.premultiply(q1.setFromAxisAngle(around, at.bank * air));
     // A body that hangs is never quite still.
     const still = (1 - smooth(1, 8, speed)) * air;
     const t = this.seconds;
@@ -140,11 +150,15 @@ export class Flier {
     this.place.sub(tmp[5].set(0, WAIST, 0).applyQuaternion(this.turn));
 
     // A mix of what it does: each pose counts as far as it's true.
-    const dart = smooth(0.45, 0.92, lie);
-    const glide = smooth(0.06, 0.45, lie) * (1 - dart);
+    const level = smooth(0.4, 0.85, lie);
+    const dart = level * this.boost;
+    const wing = level - dart;
+    const glide = smooth(0.06, 0.4, lie) * (1 - level);
     const list: [Pose, number][] = p.grounded ? [[LAND, this.knees], [STAND, 1 - this.knees]]
-      : [[DART, dart], [GLIDE, glide], [HANG, Math.max(0, 1 - dart - glide)]];
-    const shake = Math.sin(t * 23) * 0.012 * dart;
+      : [[DART, dart], [WING, wing], [GLIDE, glide], [HANG, Math.max(0, 1 - level - glide)]];
+    const shake = Math.sin(t * 23) * (0.006 * wing + 0.016 * dart);
+    // Rudders: the wing inside the turn drops, and the legs swing out.
+    const steers = clamp(at.bank, -1, 1) * level;
     for (const part of PARTS) for (const i of [0, 1, 2]) {
       let sum = 0;
       for (const [pose, much] of list) sum += pose[part][i] * much;
@@ -157,8 +171,8 @@ export class Flier {
     }
     const { angles } = this;
     this.sway = {
-      armR: Math.sin(t * 1.3) * 0.07 * still + shake, armL: Math.sin(t * 1.3 + 0.9) * 0.07 * still - shake,
-      thighR: Math.sin(t * 1.1 + 2) * 0.09 * still + shake, thighL: Math.sin(t * 1.1 + 3.4) * 0.09 * still - shake,
+      armR: Math.sin(t * 1.3) * 0.07 * still + shake + steers * 0.2, armL: Math.sin(t * 1.3 + 0.9) * 0.07 * still - shake - steers * 0.2,
+      thighR: Math.sin(t * 1.1 + 2) * 0.09 * still + shake - steers * 0.1, thighL: Math.sin(t * 1.1 + 3.4) * 0.09 * still - shake + steers * 0.1,
       shinR: Math.sin(t * 1.1 + 1.2) * 0.12 * still, shinL: Math.sin(t * 1.1 + 2.6) * 0.12 * still,
     };
     if (this.sunk > 0.05) for (const [i, part] of (['armR', 'armL', 'thighR', 'thighL'] as const).entries()) this.sway[part] = (this.sway[part] ?? 0) + Math.sin(t * (7 + i) + i * 2) * 0.28 * this.sunk;

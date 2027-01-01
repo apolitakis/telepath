@@ -17,7 +17,7 @@ Claude designs and builds a first-person sandbox for trying out telepath powers 
 - MUST: the caster is a telepath more than a wizard
 - MUST: a dark cyberpunk cityscape with colorful neon and large, realistic skyscrapers, with lifelike models and high resolution textures. Alex asked for this after playing M5. It replaces the sunny world, which stays in the game as a second city
 - MUST: several whole power systems that can be switched in the game, with tutorials that teach each power by the hand, and a debug menu
-- MUST: the game starts with a kit close to The Matrix and Star Wars: very high jumps, limited flight, bullet time. Alex asked for it on 1 January. The other systems stay and can be switched to
+- MUST: the game starts with a kit close to The Matrix and Star Wars: very high jumps, limited flight, bullet time. Alex asked for it on 1 January. Later that day Alex asked for far fewer powers at the start, with the rest behind a setting. The other systems stay and can be switched to
 - MUST: it starts as a sketch sandbox to move around in and try ideas. The power system is an open question, and answering it is the project
 - MUST: Virulent’s working norms and autonomy, with playable builds at sensible milestones
 

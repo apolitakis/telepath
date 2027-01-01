@@ -64,6 +64,7 @@ def age(s, en, ground, ink, main, heart, trim=(0.02, 0.02, 0.022), metal=0.0):
     from type import write
     a.basics(s)
     main, heart, base = (np.array(linear(c.lstrip('#'))) for c in (main, heart, ground))
+    main = main ** 1.5 * 0.85      # bright light loses its color on the way to the eye
     s.lay(s.of('case'), (0.03, 0.03, 0.034), 0.5)
     s.lay(s.of('face'), base, 0.38)
     s.lay(s.of('trim'), trim, 0.35, metal)
@@ -78,7 +79,7 @@ def age(s, en, ground, ink, main, heart, trim=(0.02, 0.02, 0.022), metal=0.0):
     # the board catches the light of its tubes: brighter near to them
     x, y, z = s.P.T
     near = s.of('face') * np.clip(1 - np.abs(y - 0.055) / 0.30, 0, 1) * np.clip((W - 0.1 - np.abs(x)) / 0.4, 0, 1)
-    glow = (base * 0.8 + 0.02) * main * (near * 0.55)[:, None]
+    glow = (s.color * 0.8 + 0.01) * main * (near * 0.16)[:, None]
     for name, c, k in (('tubea', main, 1.0), ('tubeb', heart, 1.0), ('bulb', heart, 0.9)):
         m = s.of(name)
         s.lay(m, 0.3 + 0.5 * c, 0.15)

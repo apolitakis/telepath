@@ -486,17 +486,16 @@ export const TREES = [[-8.2, -34], [-8.2, -43.5], [-8.2, 34.5], [-8.2, 44.5], [8
 export const BOOTHS: readonly (readonly [x: number, y: number, z: number, turn: number])[] = [[-11.7, 0, -24, 90], [22.3, 0, 9.7, 180], [-47.8, 0, 11.2, 180], [-28.4, DEEP, -9.1, 0]];
 /** What the six shops in the mall sell, along their back walls and one side: lamps, sweets and fish below, hats, records and televisions above. */
 export const TRADES: readonly (readonly [file: string, y: number, x: number, z: number, turn: number])[] = [
-  ['lampwall', 0.02, 17.5, 49.68, 180], ['lampwall', 0.02, 21.3, 49.68, 180], ['lampwall', 0.02, 14.32, 48, 90],
-  ['sweets', 0.02, 28.1, 49.68, 180], ['sweets', 0.02, 31.4, 49.68, 180], ['sweets', 0.02, 35.33, 48, -90],
-  ...[37.6, 39.2, 42.6, 44.2].map((x) => ['fishtank', 0.02, x, 49.68, 180] as const), ['fishtank', 0.02, 35.47, 47.6, 90],
-  ['hatwall', WALK, 17.5, 49.68, 180], ['hatwall', WALK, 21.3, 49.68, 180], ['hatwall', WALK, 14.32, 48, 90],
-  ...[27, 28.25, 29.5, 31.2, 32.45].map((x) => ['records', WALK, x, 49.68, 180] as const), ...[47, 48.25].map((z) => ['records', WALK, 35.33, z, -90] as const),
-  ['tvwall', WALK, 38.2, 49.68, 180], ['tvwall', WALK, 41.9, 49.68, 180], ['tvwall', WALK, 43.6, 49.68, 180], ['tvwall', WALK, 35.47, 47.8, 90],
+  ...[16.7, 18.35, 21.2].flatMap((x) => [['lampwall', 0.02, x, 49.68, 180], ['hatwall', WALK, x, 49.68, 180]] as const), ['lampwall', 0.02, 24.08, 48, -90], ['hatwall', WALK, 24.08, 48, -90],
+  ...[27.6, 29.25, 32.6].map((x) => ['sweets', 0.02, x, 49.68, 180] as const), ['sweets', 0.02, 35.28, 48, -90],
+  ...[37.6, 39.2, 40.8, 42.6, 44.2].map((x) => ['fishtank', 0.02, x, 49.68, 180] as const), ['fishtank', 0.02, 35.52, 47.6, 90],
+  ...[27, 28.25, 29.5, 31.2, 32.45].map((x) => ['records', WALK, x, 49.68, 180] as const), ...[47, 48.25].map((z) => ['records', WALK, 35.28, z, -90] as const),
+  ...[38.2, 39.85, 41.5, 43.15].map((x) => ['tvwall', WALK, x, 49.68, 180] as const), ['tvwall', WALK, 35.52, 47.8, 90],
 ];
 export const STOOD: readonly Stood[] = [
   ...TRADES.map(([file, y, x, z, turn]): Stood => ({ file, x, y, z, turn })),
-  // Between them: green for the lamps and the hats, moles in capsules for children, comics for those who wait.
-  ...stand('capsules', 0.02, [[25.1, 49.68, 180], [29.75, 49.68, 180]]), ...stand('mangashelf', WALK, [[33.9, 49.68, 180]]), ...stand('beerfridge', 0.02, [[46, 49.68, 180]]), ...stand('stool', WALK, [[40.1, 48.2, 30], [41.2, 47.9, 75], [19.4, 49.2, 10]]),
+  // Between them: moles in capsules for children, comics for those who wait.
+  ...stand('capsules', 0.02, [[25.3, 49.68, 180], [30.9, 49.68, 180]]), ...stand('mangashelf', WALK, [[33.9, 49.68, 180]]), ...stand('beerfridge', 0.02, [[46, 49.68, 180]]), ...stand('stool', WALK, [[40.4, 47.9, 30], [41.4, 48.1, 75], [19.8, 49.2, 10]]),
   // Cars at the curbs, and cars nobody has come back for.
   { file: 'taxi', x: 5.5, y: ROAD, z: 35, turn: 0 }, { file: 'taxi', x: 5.5, y: ROAD, z: 41.5, turn: 0 }, { file: 'taxi', x: -5.5, y: ROAD, z: -31, turn: 180 }, { file: 'taxi', x: -29, y: ROAD, z: 4.2, turn: -90 }, { file: 'taxi', x: 47.5, y: ROAD, z: -4.2, turn: 90 },
   { file: 'taxi', x: -66.4, y: 0, z: -40, turn: 0 }, { file: 'taxi', x: 64, y: 0, z: 42, turn: 180 },

@@ -455,18 +455,20 @@ function square(s: Shape): void {
 /** How each shop in the mall has dressed its walls: boards, striped paper, tiles or bare steel, a shelf of light over the goods, spots on a rail. */
 function trades(s: Shape): void {
   const looks: { at: [number, number]; y: number; wall: Paint; other: Paint; line: number; kind: 'boards' | 'stripes' | 'tiles' | 'steel' }[] = [
-    { at: [SX0 + 0.3, 24.15], y: 0.02, wall: { mat: 'wood', color: 0x3c281a }, other: { mat: 'wood', color: 0x2a1a10 }, line: 0xffc07a, kind: 'boards' },
-    { at: [24.25, 35.35], y: 0.02, wall: { mat: 'paper', color: 0xe6c8c4 }, other: { mat: 'paper', color: 0xb04a58 }, line: 0xffd0d8, kind: 'stripes' },
-    { at: [35.45, 50], y: 0.02, wall: { mat: 'lacquer', color: 0x1c5064 }, other: { mat: 'lacquer', color: 0x2f8fa8 }, line: 0x7fe0ff, kind: 'tiles' },
-    { at: [SX0 + 0.3, 24.15], y: WALK, wall: { mat: 'wood', color: 0x1f3a30 }, other: { mat: 'wood', color: 0x15281f }, line: 0xd8ffdc, kind: 'boards' },
-    { at: [24.25, 35.35], y: WALK, wall: { mat: 'paper', color: 0xc8772a }, other: { mat: 'paper', color: 0x5a2a1a }, line: 0xffb04a, kind: 'stripes' },
-    { at: [35.45, 50], y: WALK, wall: { mat: 'steel', color: 0x33363c }, other: { mat: 'steel', color: 0x202226 }, line: 0x9fe8ff, kind: 'steel' },
+    { at: [SX0 + 0.3, 24.1], y: 0.02, wall: { mat: 'lacquer', color: 0x4a2c1a }, other: { mat: 'wood', color: 0x2a1a10 }, line: 0xffc07a, kind: 'boards' },
+    { at: [24.3, 35.3], y: 0.02, wall: { mat: 'paper', color: 0xe6c8c4 }, other: { mat: 'paper', color: 0xb04a58 }, line: 0xffd0d8, kind: 'stripes' },
+    { at: [35.5, 50], y: 0.02, wall: { mat: 'lacquer', color: 0x1c5064 }, other: { mat: 'lacquer', color: 0x2f8fa8 }, line: 0x7fe0ff, kind: 'tiles' },
+    { at: [SX0 + 0.3, 24.1], y: WALK, wall: { mat: 'lacquer', color: 0x1f3a30 }, other: { mat: 'wood', color: 0x15281f }, line: 0xd8ffdc, kind: 'boards' },
+    { at: [24.3, 35.3], y: WALK, wall: { mat: 'paper', color: 0xc8772a }, other: { mat: 'paper', color: 0x5a2a1a }, line: 0xffb04a, kind: 'stripes' },
+    { at: [35.5, 50], y: WALK, wall: { mat: 'steel', color: 0x33363c }, other: { mat: 'steel', color: 0x202226 }, line: 0x9fe8ff, kind: 'steel' },
   ];
   const Z = SZ1 - 0.3, HIGH = 4.96;
   looks.forEach(({ at: [x0, x1], y, wall, other, line, kind }, shop) => {
     const r = s.rng;
     // The back wall whole, the sides from the front to the back. Each is drawn from its left end, seen from the room.
-    const sides: [V3, number, number][] = [[[x1, y, Z], 180, x1 - x0], [[x0, y, Z], 90, Z - 45.1]];
+    const sides: [V3, number, number][] = [[[x1, y, Z], 180, x1 - x0]];
+    // One can look in from the street on one end, and the other stays open.
+    if (shop % 3) sides.push([[x0, y, Z], 90, Z - 45.1]);
     if (shop % 3 < 2) sides.push([[x1, y, 45.1], -90, Z - 45.1]);
     for (const [from, turn, long] of sides) s.put(from, [0, turn, 0], 1, () => {
       const wide = { boards: 0.16, stripes: 0.3, tiles: 0.3, steel: 1.2 }[kind];

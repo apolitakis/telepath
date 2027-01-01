@@ -10,6 +10,14 @@ Give this guide to Claude at the start of a new game. It collects what Alex aske
 
 Whatever Alex says in the new project wins over this page. The last section is a block to paste into a new project’s instructions.
 
+## Detail, the standing rule for Telepath
+
+Alex, 1 January 2027: “commit as a general matter of design principle that when in doubt, add more detail / fidelity until I tell you otherwise. if you're nervous about performance, make a visual element a setting that can be turned down later rather than skipping the addition of more detail / effects”
+
+- Between a plain version and a richer one, build the richer one
+- A cost in frame rate is a reason for a setting, never a reason to leave something out. The richer level is the default
+- It holds for models, textures, light, smoke, particles and sound. Words on screen stay few, which is another rule
+
 ## The short version
 
 1. **Decide and keep going.** Bring Alex in where their input is valuable or blocking, with something to play, look at or hear

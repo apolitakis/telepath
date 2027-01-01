@@ -21,6 +21,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - **Feel:** a cast feels good before it's clever. The hand moves on the next frame and the target answers at once
 - **Fun:** simple play works, strange play wins. Every power costs something you feel. Every situation has a second way in
 - **People:** each kind asks the player a different question
+- **Detail:** when in doubt, add more detail and fidelity. Worried about performance? Make it a setting that can be turned down, and never skip it. Alex's rule from 1 January 2027, until Alex says otherwise
 - **Look:** a dark cyberpunk city with colorful neon and tall realistic towers, lifelike people and sharp surfaces. Alex asked for this on 31 December, and it replaces the sunny city. See `docs/NIGHT.md`
 - **Comfort:** strong effects have levels, and the default is what most people want. The camera doesn't shake by default
 - **Interface:** it must not look LLM-built. One frame deep, one solid button per screen, about eight words per description, tooltips for the rest

@@ -12,7 +12,7 @@ type Part = { shape: BufferGeometry; material: ShaderMaterial };
 interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4; room: number }[] }
 
 /** What has a light file beside it, for the ones far away. */
-const LIGHT = new Set(['arcade1', 'arcade2', 'arcade3', 'arcade4', 'bags', 'barrier', 'battery', 'beerfridge', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'cctv', 'chair', 'chiller', 'condiments', 'cone', 'cooler', 'crane', 'crate', 'dish', 'downpipe', 'dumpster', 'extinguisher', 'fruit', 'gas', 'gate', 'gun', 'hood', 'hydrant', 'keepshelf', 'lantern', 'larder', 'lightbox', 'lockers', 'mangashelf', 'mealticket', 'menutags', 'meter', 'newsrack', 'noren', 'pendant', 'postbox', 'prep', 'prizecase', 'railing', 'range', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'snacks', 'steamer', 'stool', 'streetlamp', 'tank', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'van', 'vending', 'wallfan', 'wallmap', 'wallpics', 'wreck']);
+const LIGHT = new Set(['arcade1', 'arcade2', 'arcade3', 'arcade4', 'bags', 'barrier', 'battery', 'beerfridge', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'cctv', 'chair', 'chiller', 'condiments', 'cone', 'cooler', 'crane', 'crate', 'dish', 'downpipe', 'dumpster', 'extinguisher', 'fishtank', 'fruit', 'gas', 'gate', 'gun', 'hatwall', 'hood', 'hydrant', 'keepshelf', 'kioskwall', 'lampwall', 'lantern', 'larder', 'lightbox', 'lockers', 'mangashelf', 'mealticket', 'menutags', 'meter', 'name1', 'name2', 'name3', 'name4', 'name5', 'name6', 'newsrack', 'noren', 'pendant', 'postbox', 'prep', 'prizecase', 'railing', 'range', 'records', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'snacks', 'steamer', 'stool', 'streetlamp', 'sweets', 'tank', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'tvwall', 'van', 'vending', 'wallfan', 'wallmap', 'wallpics', 'wreck']);
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
 const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'pistol', 'pistol-slide', 'pistol-mag'];
 /** Meters from which on nobody can tell: the light ones, and the lightest. */
@@ -138,7 +138,7 @@ export class Props {
 
   /**
    * Draws what the camera can see, or what the wet ground at `wet` mirrors: whole ones nearby, lighter ones farther off, and
-   * nothing that looks smaller than `least`, or six times that inside another room. Without a camera's view, all of them.
+   * nothing that looks smaller than `least`, or six times that inside another room. Without a camera's view, in every direction.
    */
   update(eye: Vector3, seen: Frustum | null, wet = 0, least = 0.0025): void {
     const below = eye.y < -1;
@@ -147,17 +147,15 @@ export class Props {
       const many = [0, 0, 0];
       for (const { ball, turn, room } of spots) {
         const away = ball.center.distanceTo(eye) - ball.radius;
-        if (seen) {
-          if (away * least > ball.radius) continue;
-          // From far off a window or a door shows little of a room.
-          if (room >= 0 && room !== mine && away > 25 && away * least * 6 > ball.radius) continue;
-          // Nobody sees far into the station from the street, nor out of it.
-          if (this.cellar && away > 15 && ball.center.y < -1 !== below) continue;
-          if (!seen.intersectsSphere(ball)) {
-            if (away * 0.006 > ball.radius) continue;
-            this.under.copy(ball).center.y = 2 * wet - ball.center.y;
-            if (!seen.intersectsSphere(this.under)) continue;
-          }
+        if (away * least > ball.radius) continue;
+        // From far off a window or a door shows little of a room.
+        if (room >= 0 && room !== mine && away > 25 && away * least * 6 > ball.radius) continue;
+        // Nobody sees far into the station from the street, nor out of it.
+        if (this.cellar && away > 15 && ball.center.y < -1 !== below) continue;
+        if (seen && !seen.intersectsSphere(ball)) {
+          if (away * 0.006 > ball.radius) continue;
+          this.under.copy(ball).center.y = 2 * wet - ball.center.y;
+          if (!seen.intersectsSphere(this.under)) continue;
         }
         const k = away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : 2;
         for (const m of levels[k]) m.setMatrixAt(many[k], turn);

@@ -23,7 +23,7 @@ export const ROAD = -0.15;
 export const DEEP = -4.5, WALK = 5.4, PODIUM = 10.8, DECK_TOP = 8.1;
 
 /** What stands in the rooms. The dress draws each where its box is, by its kind. */
-export type PieceKind = 'desk-stone' | 'gate' | 'bench' | 'shelf' | 'table' | 'units' | 'desk' | 'stool' | 'empties' | 'till' | 'goods' | 'kiosk' | 'seats';
+export type PieceKind = 'desk-stone' | 'gate' | 'bench' | 'shelf' | 'table' | 'units' | 'desk' | 'stool' | 'empties' | 'till' | 'kiosk' | 'seats';
 export const PIECES: { kind: PieceKind; box: Box }[] = [];
 function piece(kind: PieceKind, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box {
   const b = box(x0, y0, z0, x1, y1, z1, 'metal', { own: true });
@@ -270,7 +270,7 @@ const houses: Box[] = [
 // --- South-east: the station square, a tower on stilts, and the mall ---
 
 const [CX0, CX1] = [44, 62];
-const [SX0, SZ0, SZ1] = [14, 30, 50];
+export const [SX0, SZ0, SZ1] = [14, 30, 50];
 const MALL_ROOF_STAIRS: Rect = [15, 34, 17, 43];
 const ATRIUM: Rect = [25, 35.5, 37, 42.5];
 /** What holds the tower up. */
@@ -309,7 +309,6 @@ const mall: Box[] = [
     ...wall('x', 45, SX0 + 0.3, 50, y, y + 5.08, 'plaster', [[15, 17.6, 0, 2.8], [18.4, 23.4, 0.5, 2.8, 'glass'], [25, 27.6, 0, 2.8], [28.4, 34.4, 0.5, 2.8, 'glass'], [36.4, 39, 0, 2.8], [40, 48.6, 0.5, 2.8, 'glass']], 0.1),
     ...[24.2, 35.4].flatMap((x) => wall('z', x, 45.1, SZ1 - 0.3, y, y + 5.08, 'plaster', [], 0.1)),
     ...[[19, 46.8], [30.4, 46.8], [42.4, 46.8]].map(([x, z]) => piece('till', x - 1.5, y, z - 0.35, x + 1.5, y + 1, z + 0.35)),
-    ...[[20.5, 49.2], [31, 49.2], [43, 49.2]].map(([x, z]) => piece('goods', x - 2.4, y, z - 0.3, x + 2.4, y + 2, z + 0.3)),
   ]).map((b) => (b.y1 > TOP ? { ...b, y1: TOP } : b)),
   ...[[22, 33], [39.6, 33], [22, 43.6], [39.6, 43.6]].map(([x, z]) => post(x, z, 0.02, TOP, 0.3)),
   ...stairs(MALL_ROOF_STAIRS[0], MALL_ROOF_STAIRS[1], MALL_ROOF_STAIRS[2], MALL_ROOF_STAIRS[3], WALK, PODIUM, '+z', 'metal'),
@@ -404,7 +403,7 @@ const station: Box[] = [
   box(-2.5, DEEP, 3.6, -2.3, DEEP + 1.1, 6, 'metal', { clear: true }),
   ...[3, 10, 17, 24, 31, 38].map((x) => post(x, -1.2, DEEP, CEIL, 0.3, 'tile')), ...[-18, -10].flatMap((x) => [-8, 1].map((z) => post(x, z, DEEP, CEIL, 0.35, 'tile'))),
   ...[6.5, 27.5, 34.5].map((x) => piece('bench', x - 1.2, DEEP, -1.45, x + 1.2, DEEP + 0.45, -0.95)),
-  piece('kiosk', -15.6, DEEP, 4.4, -8.4, DEEP + 1.05, 5.3), piece('goods', -15.6, DEEP, 7.4, -8.4, DEEP + 2, 7.95),
+  piece('kiosk', -15.6, DEEP, 4.4, -8.4, DEEP + 1.05, 5.3),
   // The train. Its doors stand open.
   ...TRAIN.flatMap(([a, b]) => {
     const [n, s, y] = [-9.6, -6.8, DEEP];
@@ -476,6 +475,7 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   arcade1: [0.38, 1.72, -0.38, 0.39], arcade2: [0.38, 1.72, -0.38, 0.39], arcade3: [0.38, 1.72, -0.38, 0.39], arcade4: [0.38, 1.72, -0.38, 0.39], crane: [0.45, 2.02, -0.45, 0.45], capsules: [0.51, 1.44, 0, 0.5], stool: [0.17, 0.45, -0.17, 0.17],
   mealticket: [0.31, 1.62, 0, 0.38], beerfridge: [0.31, 1.95, 0, 0.62], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21],
   range: [1.5, 0.95, 0, 0.98], prep: [1.5, 0.95, 0, 0.95], sink: [1.5, 0.95, 0, 0.98], larder: [1.23, 1.9, 0, 0.63],
+  lampwall: [0.81, 2.34, 0, 0.44], sweets: [0.81, 2.34, 0, 0.44], hatwall: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], kioskwall: [0.81, 2.34, 0, 0.44], fishtank: [0.75, 1.53, 0, 0.56], records: [0.58, 0.98, 0, 0.74],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1])[]): Stood[] => list.map(([n, south]) => ({ file: 'taxi', x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
 const stand = (file: string, y: number, list: readonly (readonly [x: number, z: number, turn: number])[]): Stood[] => list.map(([x, z, turn]) => ({ file, x, y, z, turn }));
@@ -483,7 +483,20 @@ const stand = (file: string, y: number, list: readonly (readonly [x: number, z: 
 export const TREES = [[-8.2, -34], [-8.2, -43.5], [-8.2, 34.5], [-8.2, 44.5], [8.2, 29], [8.2, 39.5], [8.2, -46.5], [50.5, 6.6], [-22, 6.5], [-50, 6.5], [27, -6.6], [52, -6.6], [-50, -6.6], [43, 23.4], [35.9, 27.8]] as const;
 /** Lit boxes to telephone from, open toward their front. */
 export const BOOTHS: readonly (readonly [x: number, y: number, z: number, turn: number])[] = [[-11.7, 0, -24, 90], [22.3, 0, 9.7, 180], [-47.8, 0, 11.2, 180], [-28.4, DEEP, -9.1, 0]];
+/** What the six shops in the mall sell, along their back walls and one side: lamps, sweets and fish below, hats, records and televisions above. */
+export const TRADES: readonly (readonly [file: string, y: number, x: number, z: number, turn: number])[] = [
+  ...[16.7, 18.35, 21.2].flatMap((x) => [['lampwall', 0.02, x, 49.68, 180], ['hatwall', WALK, x, 49.68, 180]] as const), ['lampwall', 0.02, 24.08, 48, -90], ['hatwall', WALK, 24.08, 48, -90],
+  ...[27.6, 29.25, 32.6].map((x) => ['sweets', 0.02, x, 49.68, 180] as const), ['sweets', 0.02, 35.28, 48, -90],
+  ...[37.6, 39.2, 40.8, 42.6, 44.2].map((x) => ['fishtank', 0.02, x, 49.68, 180] as const), ['fishtank', 0.02, 35.52, 47.6, 90],
+  ...[27, 28.25, 29.5, 31.2, 32.45].map((x) => ['records', WALK, x, 49.68, 180] as const), ...[47, 48.25].map((z) => ['records', WALK, 35.28, z, -90] as const),
+  ...[38.2, 39.85, 41.5, 43.15].map((x) => ['tvwall', WALK, x, 49.68, 180] as const), ['tvwall', WALK, 35.52, 47.8, 90],
+];
 export const STOOD: readonly Stood[] = [
+  ...TRADES.map(([file, y, x, z, turn]): Stood => ({ file, x, y, z, turn })),
+  // Behind the kiosk in the station.
+  ...stand('kioskwall', DEEP, [-14.75, -13.1, -11.45, -9.8].map((x) => [x, 7.97, 180])),
+  // Between them: moles in capsules for children, comics for those who wait.
+  ...stand('capsules', 0.02, [[25.3, 49.68, 180], [30.9, 49.68, 180]]), ...stand('mangashelf', WALK, [[33.9, 49.68, 180]]), ...stand('beerfridge', 0.02, [[46, 49.68, 180]]), ...stand('stool', WALK, [[40.4, 47.9, 30], [41.4, 48.1, 75], [19.8, 49.2, 10]]),
   // Cars at the curbs, and cars nobody has come back for.
   { file: 'taxi', x: 5.5, y: ROAD, z: 35, turn: 0 }, { file: 'taxi', x: 5.5, y: ROAD, z: 41.5, turn: 0 }, { file: 'taxi', x: -5.5, y: ROAD, z: -31, turn: 180 }, { file: 'taxi', x: -29, y: ROAD, z: 4.2, turn: -90 }, { file: 'taxi', x: 47.5, y: ROAD, z: -4.2, turn: 90 },
   { file: 'taxi', x: -66.4, y: 0, z: -40, turn: 0 }, { file: 'taxi', x: 64, y: 0, z: 42, turn: 180 },

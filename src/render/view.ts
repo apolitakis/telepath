@@ -380,7 +380,7 @@ export class View {
     stage.city?.update(seconds);
     const moved = standIn(stage.area, eyes.y, eyes.z);
     if (this.stale || moved) {
-      if (this.night) stage.props.update(this.camera.position, null);
+      if (this.night) stage.props.update(this.camera.position, null, 0, [0.012, 0.008, 0.004][this.settings.detail]);
       if (this.night) stage.city!.look(this.camera.position);
       const keep = [...stage.standing, this.day];
       if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep, [512, 1024, 2048][this.settings.detail]);

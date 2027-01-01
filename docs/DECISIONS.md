@@ -2,6 +2,9 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **You fly like a plane, and Shift is only a boost,** 2027-01-01. Alex's clip: the body rolled the wrong way in turns, and the flat pose of the fast flight should be the normal one. Now everybody lies flat at 19 meters a second with the arms out as wings, the inner shoulder drops as steeply as the curve is tight, and the nose leads. Shift adds speed up to 34, tucks the arms in and tears sparks off the hands. Undo `CRUISE` and `FAST` in `src/sim/flight.ts`, `WING` in `src/render/flier.ts`
+- **Going ahead, left and right steer a curve,** 2027-01-01. A plane has no sidestep, and a controller can fly with one stick this way. Hanging in place they still drift. Undo `src/app/steer.ts`
+- **The horizon tilts a quarter as far as you do,** 2027-01-01. Off at Calm, half at Full, under the setting Speed. Undo `TILT` in `src/app/behind.ts`
 - **The coat hangs on a small simulation, not on a played wave,** 2027-01-01. Six chains of four links know gravity, the wind of your own speed, your legs and the ground, so a stop, a curve and a landing each look like themselves. Each link bends only so far, because a hard turn folded the coat over your back. Undo `blow` in `src/render/real.ts`. The numbers are at the top of `src/render/tails.ts`
 - **Your own line of light is the same cyan from outside as in your own eyes,** 2027-01-01. A guard's visor shows who rules them, and nobody rules you. Undo where `people.ts` sets `visor` to white
 - **The game starts with Lucid,** 2027-01-01. Alex asked for a default close to The Matrix and Star Wars, with the other systems kept. High leaps, flight, wall runs, bullet time, bodies and bullets held in the air. Undo by moving `lucid` down in `src/content/systems.ts`, the first one is the default. All ideas, also the dropped ones: `docs/LUCID.md`

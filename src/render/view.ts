@@ -47,7 +47,7 @@ export interface Eyes {
   /** Degrees more than usual, for speed. */
   wide?: number;
   /** Where your feet are, while you look at yourself from outside. */
-  body?: { x: number; y: number; z: number; shown: boolean };
+  body?: { x: number; y: number; z: number; shown: boolean; /** How far you lean into a turn: right is positive, in radians. */ bank: number };
 }
 
 /** One map as it is drawn: its walls, what hangs on them, its doors, and the city around it. Made when you first go there, and kept. */

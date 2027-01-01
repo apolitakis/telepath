@@ -14,10 +14,13 @@ export interface Air {
   top: number;
 }
 
-const CRUISE = 11;
-const FAST = 28;
+/** Flat out like a plane, that is how everybody flies. Sprint only adds to it. */
+const CRUISE = 19;
+const FAST = 34;
+/** Sideways or backward there is no flying, only drifting. */
+const DRIFT = 9;
 /** Straight up or down, by button. */
-const RISE = 8;
+const RISE = 9;
 const FAST_RISE = 20;
 const BURST = 15;
 const BURST_REST = 40;
@@ -61,6 +64,9 @@ export function keepIn(p: Player, air: Air | undefined): void {
   if (z !== p.z) p.vz = 0;
   p.x = x;
   p.z = z;
+  // However fast, this tick ends inside too.
+  p.vx = clamp(p.vx, (air.x0 + p.r - x) / DT, (air.x1 - p.r - x) / DT);
+  p.vz = clamp(p.vz, (air.z0 + p.r - z) / DT, (air.z1 - p.r - z) / DT);
   // The air gets thin over the last few meters, so nobody hits their head on nothing.
   if (p.vy > 0) p.vy = Math.min(p.vy, Math.max(0, (air.top - p.y) * 2.5));
 }
@@ -98,7 +104,10 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   const fast = gait.run && held(BUTTON.sprint) === 1 && moves + Math.abs(up) > 0.3;
   // You go where you look, and sideways stays level.
   const [dx, dy, dz] = [mx * c - my * s * flat, my * rise, -mx * s - my * c * flat];
-  const top = (fast ? FAST * (1 + (dy < 0 ? -0.5 : -0.2) * dy) : CRUISE) * gait.speed;
+  const ahead = moves > 0.01 ? Math.max(0, my / moves) : 0;
+  p.running = fast && ahead > 0.3;
+  // Down is faster than up.
+  const top = (DRIFT + ((fast ? FAST : CRUISE) * (1 + (dy < 0 ? -0.4 : -0.2) * dy) - DRIFT) * ahead) * gait.speed;
   const wy = dy * top + up * (fast ? FAST_RISE : RISE) * (1 - 0.6 * Math.abs(dy));
 
   if (p.pressed & BUTTON.dash && p.dashRest === 0) {
@@ -113,7 +122,8 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   }
 
   // Fast flight has weight: it swings around behind your eyes instead of turning with them.
-  const k = (fast ? 2.9 : moves + Math.abs(up) > 0.1 ? 4 : 2.6) * DT;
+  const quick = clamp((length(p.vx, p.vz) - 6) / 10, 0, 1);
+  const k = (moves + Math.abs(up) > 0.1 ? 4 - 1.1 * quick : 2.8) * DT;
   p.vx += (dx * top - p.vx) * k;
   p.vz += (dz * top - p.vz) * k;
   p.vy += (wy - p.vy) * k * 1.2;
@@ -138,7 +148,7 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
     if (edge > 0.05 && edge <= 1.45 && space.fits(x, p.y + edge + 0.05, z, p.r, p.h)) p.vy = Math.max(p.vy, 5);
   }
   if (p.grounded && landing) {
-    p.flying = false;
+    p.flying = p.running = false;
     p.offGround = 0;
     p.airDash = true;
     tell('land', Math.max(3, falls));
@@ -149,6 +159,6 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   p.lift -= (p.vy < -2 ? 0 : HANG + Math.max(0, p.vy) * CLIMB + (fast ? SPEED : 0)) * DT;
   if (p.lift > 0) return;
   p.lift = 0;
-  p.flying = false;
+  p.flying = p.running = false;
   tell('sink', 1);
 }

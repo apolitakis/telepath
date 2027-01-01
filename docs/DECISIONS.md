@@ -81,3 +81,4 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Shade under people is worked out from nine capsules,** not from a shadow map. Night lamps are large, so their shadows are soft, and this costs no extra drawing. Undo in `beside`, `src/render/night-paint.ts`
 - **The Listener wears ears and the Chorus a mask,** so both can be told from far away in dark clothes
 - **The plinth in the vault is a machine that keeps a memory awake,** not a glowing block
+- **Hair is drawn by code, not taken from a model.** Strips of strands grow out of the scalp in layers, each person with a cut of their own: gray combed back, a wet black bob, a bleached one with grown-out roots, short curls, cropped gray. Undo in `tools/scan/hair.py`

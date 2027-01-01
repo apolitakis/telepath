@@ -1,5 +1,5 @@
 """Gathers a person's parts, fits them to one skeleton and writes one .glb with everything in it."""
-import json, struct
+import io, json, struct
 import bpy, cv2
 import numpy as np
 from mathutils import Vector
@@ -7,7 +7,9 @@ from mathutils.bvhtree import BVHTree
 import relief as R
 import wear as W
 
-def webp(a, q): return cv2.imencode('.webp', (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)[..., ::-1] if a.shape[-1] == 3 else (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)[..., [2, 1, 0, 3]], [cv2.IMWRITE_WEBP_QUALITY, q])[1].tobytes()
+def webp(a, q):
+    from PIL import Image
+    f = io.BytesIO(); Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(f, 'WEBP', quality=q, alpha_quality=45, method=6); return f.getvalue()
 def srgb(a): a = np.clip(a, 0, 1); return np.where(a <= .0031308, a * 12.92, 1.055 * np.power(np.maximum(a, 1e-6), 1 / 2.4) - .055)
 
 class Person:
@@ -84,26 +86,38 @@ class Person:
         js['buffers'][0]['byteLength'] = len(blob); j = json.dumps(js, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(blob)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(blob), b'BIN\0') + bytes(blob))
         print(f"{self.name}: {sum(len(q['t']) for q in self.parts) / 1000:.0f}k triangles, {len(blob) / 1e6:.1f} MB before packing", {m: sum(len(q['t']) for q in self.parts if q['m'] == m) for m in order})
 
+def collapse(p, t, uv, ratio, hold=None):
+    """Fewer triangles for the same surface. hold: corners that should stay, 0 to 1. Returns corners, triangles, uv."""
+    # Joined where the picture is cut, or the seams would open.
+    _, first, back = np.unique((p * 20000).round(), axis=0, return_index=True, return_inverse=True); back = back.ravel(); g = back[t]; ok = (g[:, 0] != g[:, 1]) & (g[:, 1] != g[:, 2]) & (g[:, 0] != g[:, 2]); g, corner = g[ok], t[ok]; me = bpy.data.meshes.new('f'); me.from_pydata(p[first].tolist(), [], g.tolist())
+    if len(me.polygons) != len(g): me.validate()
+    l = me.uv_layers.new(); order = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', order)
+    if len(order) == corner.size: l.uv.foreach_set('vector', uv[corner.ravel()].astype(np.float32).ravel())
+    ob = bpy.data.objects.new('f', me); bpy.context.scene.collection.objects.link(ob); d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, ratio)
+    if hold is not None:
+        v = ob.vertex_groups.new(name='loose'); [v.add([int(i)], float(1 - w), 'REPLACE') for i, w in enumerate(hold[first])]; d.vertex_group = 'loose'; d.vertex_group_factor = 1.
+    e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); r = e.to_mesh(); r.calc_loop_triangles(); vi = np.empty(len(r.loops), np.int32); r.loops.foreach_get('vertex_index', vi); w = np.empty(len(vi) * 2, np.float32); r.uv_layers[0].uv.foreach_get('vector', w); w = w.reshape(-1, 2).astype(float); q = np.array([v.co for v in r.vertices]); T = np.array([c.loops for c in r.loop_triangles]).reshape(-1, 3); e.to_mesh_clear(); bpy.data.objects.remove(ob, do_unlink=True)
+    if not len(T): return q[:0], T, w[:0]
+    _, f1, b1 = np.unique(np.c_[vi, (w * 20000).round()], axis=0, return_index=True, return_inverse=True); return q[vi[f1]], b1.ravel()[T], w[f1]
+
 def far(o, most=15000, px=1024):
     """The same person for a distance: fewer triangles, smaller pictures, same bones."""
     from scipy.spatial import cKDTree
     q = Person.__new__(Person); q.h, q.name, q.body, q.parts, q.materials, q.mesh = o.h, o.name, o.body, [], {}, o.name; small = {}
     for n, m in o.materials.items():
-        if n == 'hair strand': continue
         q.materials[n] = dict(m)
         for k in ('color', 'normal', 'orm', 'glow'):
             if k in m: a = m[k]; size = min(a.shape[0], px if a.shape[0] >= 2048 else px // 2); small.setdefault(id(a), cv2.resize(a.astype(np.float32), (size, size), interpolation=cv2.INTER_AREA)); q.materials[n][k] = small[id(a)]
-    parts = [x for x in o.parts if x['m'] != 'hair strand']; total = sum(len(x['t']) for x in parts)
+    # Hair has a wider, thinner cut of its own, and brows keep every third hair.
+    few = getattr(o, 'few', None); q.parts += [dict(x, mesh=next(y['mesh'] for y in o.parts if y['m'] == 'hair')) for x in few.parts] if few else []; most -= sum(len(x['t']) for x in q.parts)
+    for x in o.parts:
+        if x['m'] == 'hair brow': q.parts.append(dict(x, t=x['t'][(x['t'][:, 0] // 8) % 3 == 0]))
+    parts = [x for x in o.parts if not x['m'].startswith('hair')]; total = sum(len(x['t']) for x in parts)
     for x in parts:
         n = len(x['t']); want = max(n * most / total, 8)
-        # Joined where the picture is cut, or the seams would open.
-        _, first, back = np.unique((x['p'] * 20000).round(), axis=0, return_index=True, return_inverse=True); back = back.ravel(); t = back[x['t']]; ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); t, corner = t[ok], x['t'][ok]; me = bpy.data.meshes.new('f'); me.from_pydata(x['p'][first].tolist(), [], t.tolist())
-        if len(me.polygons) != len(t): me.validate()
-        l = me.uv_layers.new(); order = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', order)
-        if len(order) == corner.size: l.uv.foreach_set('vector', x['uv'][corner.ravel()].astype(np.float32).ravel())
-        ob = bpy.data.objects.new('f', me); bpy.context.scene.collection.objects.link(ob); d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, want / n); e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); r = e.to_mesh(); r.calc_loop_triangles(); vi = np.empty(len(r.loops), np.int32); r.loops.foreach_get('vertex_index', vi); uv = np.empty(len(vi) * 2, np.float32); r.uv_layers[0].uv.foreach_get('vector', uv); uv = uv.reshape(-1, 2).astype(float); p = np.array([v.co for v in r.vertices]); T = np.array([c.loops for c in r.loop_triangles]).reshape(-1, 3); e.to_mesh_clear(); bpy.data.objects.remove(ob, do_unlink=True)
+        p, T, uv = collapse(x['p'], x['t'], x['uv'], want / n)
         if not len(T): continue
-        _, f1, b1 = np.unique(np.c_[vi, (uv * 20000).round()], axis=0, return_index=True, return_inverse=True); i = cKDTree(x['p']).query(p[vi[f1]])[1]; q.parts.append(dict(m=x['m'], mesh=x['mesh'], p=p[vi[f1]], t=b1.ravel()[T], uv=uv[f1], n=x['n'][i], w=x['w'][i], c=x['c'][i]))
+        i = cKDTree(x['p']).query(p)[1]; q.parts.append(dict(m=x['m'], mesh=x['mesh'], p=p, t=T, uv=uv, n=x['n'][i], w=x['w'][i], c=x['c'][i]))
     return q
 
 class Plates:

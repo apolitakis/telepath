@@ -65,7 +65,7 @@ const STANCES = {
 const IDLE: readonly Stance[] = [
   { ...STAND, handR: [0.26, 0.84, -0.03], handL: [-0.26, 0.84, -0.05], loose: 1 },
   { ...STAND, handR: [0.215, 0.9, -0.03], handL: [-0.215, 0.9, -0.03], hunch: 0.35, nod: 0.06, back: 1 },
-  { ...STAND, handR: [-0.16, 1.2, -0.2], handL: [0.16, 1.13, -0.215], lean: -0.03, hunch: 0.15 },
+  { ...STAND, handR: [-0.15, 1.19, -0.17], handL: [0.12, 1.12, -0.13], lean: -0.03, hunch: 0.15 },
 ];
 /** And this is most of what they do. */
 const PHONE: Stance = { ...STAND, handR: [0.085, 1.2, -0.27], handL: [-0.26, 0.84, -0.05], lean: 0.05, nod: 0.42, hunch: 0.3, loose: 0.6 };
@@ -404,6 +404,7 @@ class Body implements Shown {
     this.bones[B.tailR].rotation.set(this.tails[0] * 0.6 + low * 0.3 - swing * 0.12, 0, this.tails[1] + 0.04 * pace);
     hips.updateMatrixWorld(true);
     const reading = go('reading', stance === PHONE ? 1 : 0, 7);
+    const crossed = go('crossed', stance === IDLE[2] ? 1 : 0, 6);
     const along = new Vector3(-0.25, 0.75, -0.62).normalize();
     if (this.phone) {
       this.phone.visible = reading > 0.6;
@@ -425,7 +426,11 @@ class Body implements Shown {
       this.real.follow(this.bones, ahead && above && across ? [
         { side: 'r', fingers: ahead, thumb: above },
         ...(both ? [{ side: 'l' as const, fingers: ahead.clone().addScaledVector(across, 0.7), thumb: above.clone().multiplyScalar(0.5).addScaledVector(across, -0.6) }] : []),
-      ] : reading > 0.02 ? [{ side: 'r', fingers: along, thumb: new Vector3(0.9, 0.1, -0.45) }] : [], eye ? Math.hypot(eye.x - this.group.position.x, eye.y - this.group.position.y - 1.2, eye.z - this.group.position.z) : 0, p.shut);
+      ] : [
+        ...(reading > 0.02 ? [{ side: 'r' as const, fingers: along, thumb: new Vector3(0.9, 0.1, -0.45), much: reading }] : []),
+        // One hand lies on the other arm, and the other one is tucked in.
+        ...(crossed > 0.02 && reading < 0.5 ? [{ side: 'r' as const, fingers: new Vector3(-0.62, 0.2, 0.75), thumb: new Vector3(0.1, 1, 0), much: crossed }, { side: 'l' as const, fingers: new Vector3(0.6, 0.05, 0.8), thumb: new Vector3(-0.1, 1, 0), much: crossed }] : []),
+      ], eye ? Math.hypot(eye.x - this.group.position.x, eye.y - this.group.position.y - 1.2, eye.z - this.group.position.z) : 0, p.shut);
     }
 
     this.group.updateMatrixWorld(true);

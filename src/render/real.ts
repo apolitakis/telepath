@@ -196,7 +196,7 @@ export class Real {
   }
 
   /** Copies a pose. `hands` says where the fingers and the thumb's side point, in the figure's own space, for hands that hold something. */
-  follow(figure: readonly Bone[], hands: { side: 'l' | 'r'; fingers: Vector3; thumb: Vector3 }[], far: number, shut: boolean): void {
+  follow(figure: readonly Bone[], hands: { side: 'l' | 'r'; fingers: Vector3; thumb: Vector3; much?: number }[], far: number, shut: boolean): void {
     const { bones, turns, model } = this;
     model.bones.forEach(({ name, parent }, i) => {
       const lead = FOLLOW[name];
@@ -209,8 +209,11 @@ export class Real {
       if (name === 'pelvis') bones[i].position.set(-v1.x, v1.y, -v1.z).divideScalar(model.scale);
       if (name === 'neck_01') q1.slerp(figure[B.head].getWorldQuaternion(q2), 0.45);
       const held = hands.find((h) => name === `hand_${h.side}`);
-      if (held) q1.copy(basis(turned(held.fingers), turned(held.thumb))).multiply(this.palms[held.side]);
-      else about(q1);
+      if (held) {
+        const to = basis(turned(held.fingers), turned(held.thumb)).clone().multiply(this.palms[held.side]);
+        about(q1);
+        q1.slerp(to, held.much ?? 1);
+      } else about(q1);
       turns[i].copy(q1);
       bones[i].quaternion.copy(parent < 0 ? q2.identity() : q2.copy(turns[parent]).invert()).multiply(q1);
     });

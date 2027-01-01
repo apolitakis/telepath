@@ -6,7 +6,7 @@ import { AIM } from '../sim/people.ts';
 import type { Happening, World } from '../sim/world.ts';
 import type { Guns } from './guns.ts';
 import type { Hands } from './hands.ts';
-import { onEdge, POSES } from './hands.ts';
+import { onEdge, POSES, tempo } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import type { Crowd } from './people.ts';
 import { shared } from './light.ts';
@@ -173,7 +173,8 @@ export class Casts {
     const p = w.player;
     if (this.alert > 0) this.alert -= dt;
     if (w.people.some((o) => !o.down && sideOf(o.mind, PLAYER) === 'foe' && (o.mind.sees.get(PLAYER) ?? 0) > 0.3)) this.alert = Math.max(this.alert, 1.5);
-    const idle = listening ? POSES.listen : p.running || p.dash > 0 ? POSES.run : this.alert > 0 ? POSES.ready : POSES.rest;
+    // Who bends time needs both hands for it, and keeps them where they can be seen.
+    const idle = listening && w.powers.slow > 0 ? POSES.ready : listening ? POSES.listen : p.running || p.dash > 0 ? POSES.run : this.alert > 0 ? POSES.ready : POSES.rest;
     const stiff = listening ? 190 : 120;
     if (this.busy > 0) {
       if (hands.right.hold <= 0) this.busy -= dt;
@@ -191,7 +192,7 @@ export class Casts {
   }
 
   update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, listening: boolean, works: Works, guns: Guns): void {
-    this.pose(w, hands, listening, dt, works, guns, camera);
+    this.pose(w, hands, listening, dt * tempo.hand, works, guns, camera);
     this.lines.begin(camera);
     this.shards.begin();
     this.flash *= Math.exp(-dt * 13);
@@ -248,9 +249,9 @@ export class Casts {
       this.shards.add(a.set(mx, my, mz), b.set(0, 1, 0), swell, swell, INK, 1);
     }
     for (const s of w.shots) {
-      const ahead = (part - 1) * 0.7;
+      const ahead = s.held ? 0 : (part - 1) * 0.7;
       const [x, y, z] = [s.x + s.dx * ahead, s.y + s.dy * ahead, s.z + s.dz * ahead];
-      const long = Math.min(1.7, s.age * 0.7 + 0.2);
+      const long = s.held ? 0.12 : Math.min(1.7, s.age * 0.7 + 0.2);
       this.lines.add((t, out) => out.set(x - s.dx * long * t, y - s.dy * long * t, z - s.dz * long * t), INK, (t) => 0.034 * (1 - t), () => 1, 1.6);
       this.shards.add(a.set(x, y, z), b.set(s.dx, s.dy, s.dz).normalize(), 0.12, 0.03, INK, 1);
     }

@@ -35,6 +35,10 @@ export interface Happening {
     | 'dream' | 'send' | 'shatter' | 'unmade'
     // Choir: somebody joins or leaves, all of them get an order, draw breath, and shout.
     | 'join' | 'unjoin' | 'order' | 'breath' | 'shout'
+    // Lucid: a leap, feet on a wall and off it, and the hard way down. Time crawls, and runs again. Somebody is gripped, pushed, kicked, or hits a wall.
+    | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'crawl' | 'resume' | 'grip' | 'push' | 'recoil' | 'kick' | 'thud' | 'boom' | 'burst'
+    // A hand goes up against bullets, one stops, they fall, or go home, and one goes past. A gun leaves a hand. Nothing left, and somebody can't believe it.
+    | 'palm' | 'stopped' | 'spill' | 'return' | 'close' | 'snatch' | 'spent' | 'awe'
     // The player's gun, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.
     | 'draw' | 'stow' | 'fire' | 'dry' | 'load' | 'loaded' | 'rob' | 'toss' | 'clatter'
     // Where the bullet ends: in a wall, on armor, in a plate that breaks, in somebody.
@@ -90,6 +94,9 @@ export interface Shot {
   dx: number; dy: number; dz: number;
   by: number;
   age: number;
+  /** Stands still in the air, before an open hand. And whether it has gone past you already. */
+  held?: boolean;
+  past?: boolean;
 }
 
 export interface World {
@@ -210,7 +217,7 @@ export function doorAhead(w: World): Door | null {
 const HANDS = BUTTON.spike | BUTTON.left | BUTTON.right | BUTTON.next | BUTTON.prev | BUTTON.one | BUTTON.two | BUTTON.three | BUTTON.four | BUTTON.gun | BUTTON.load;
 
 /** How loud feet are, in meters of walking. */
-const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0 } as const;
+const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0, leap: 5, wall: 5, kickoff: 5, plunge: 0, slam: 26 } as const;
 
 export function step(w: World, input: InputFrame): void {
   w.happened = [];
@@ -389,6 +396,7 @@ function use(w: World): void {
 function stepShots(w: World): void {
   for (let i = w.shots.length - 1; i >= 0; i--) {
     const s = w.shots[i];
+    if (s.held) continue;
     const far = SHOT_SPEED * DT;
     const wall = w.space.ray(s.x, s.y, s.z, s.dx, s.dy, s.dz, far);
     let t = wall?.t ?? far;

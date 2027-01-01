@@ -17,6 +17,7 @@ Claude designs and builds a first-person sandbox for trying out telepath powers 
 - MUST: the caster is a telepath more than a wizard
 - MUST: a dark cyberpunk cityscape with colorful neon and large, realistic skyscrapers, with lifelike models and high resolution textures. Alex asked for this after playing M5. It replaces the sunny world, which stays in the game as a second city
 - MUST: several whole power systems that can be switched in the game, with tutorials that teach each power by the hand, and a debug menu
+- MUST: the game starts with a kit close to The Matrix and Star Wars: very high jumps, limited flight, bullet time. Alex asked for it on 1 January. The other systems stay and can be switched to
 - MUST: it starts as a sketch sandbox to move around in and try ideas. The power system is an open question, and answering it is the project
 - MUST: Virulent’s working norms and autonomy, with playable builds at sensible milestones
 
@@ -257,7 +258,7 @@ None of these holds up the start. Claude uses the default until Alex says otherw
 | Question | Default |
 | --- | --- |
 | Does the player ever hold a gun? | On trial since 1 January, because Alex asked: see Guns in `docs/DECISIONS.md`. Before that: no. Only the people you face have them, so powers can’t hide behind shooting |
-| Can a telepath move objects? | Only by getting someone to do it. Throwing things with your mind is fun, well covered by other games, and would take over the sandbox |
+| Can a telepath move objects? | Bodies, bullets and guns since 1 January, because Alex asked for a default like The Matrix and Star Wars: see `docs/LUCID.md`. Before that: only by getting someone to do it. Throwing things with your mind is fun, well covered by other games, and would take over the sandbox |
 | Do people die? | They collapse, and the sandbox doesn’t say. Killing gets decided with the story |
 | Where and when is this? | An unnamed, dense, sunny city. The look chosen in M1 suggests the rest |
 | What’s it called? | Telepath, as a placeholder |

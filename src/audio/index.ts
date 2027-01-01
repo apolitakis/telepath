@@ -32,9 +32,9 @@ export interface Heard {
 }
 
 /** Your own hands and head, whoever they reach for. */
-const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob']);
+const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
-const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'toss']);
+const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crawl', 'resume']);
 
 export interface Moment {
   /** Seconds since the last call. */
@@ -44,6 +44,8 @@ export interface Moment {
   ears: Ears;
   minds: readonly Mind[];
   listening: boolean;
+  /** How far time has slowed down, 0 to 1. */
+  slow?: number;
   /** Behind somebody else's eyes. The world is a little muffled then. */
   inside?: boolean;
   /** The drones in the air. Leave them out while the game is paused. */
@@ -69,6 +71,9 @@ export class Sound {
   private ears: Ears = { x: 0, y: 0, z: 0, yaw: 0 };
   private listening = false;
   private inside = false;
+  private slow = 0;
+  /** Seconds until your heart beats again, which you only hear in slow time. */
+  private heart = 0;
 
   constructor(settings: { volume: number; music: number }) {
     this.settings = settings;
@@ -117,8 +122,9 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, wings = [], wind = 0 }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], wind = 0 }: Moment): void {
     this.ears = ears;
+    this.slow = slow;
     if (!this.mixer || !this.player) return;
     this.setVolumes(this.mixer);
     const before = this.heat.level;
@@ -133,6 +139,11 @@ export class Sound {
       if (listening !== this.listening) this.play(listening ? 'listen' : 'unlisten');
       [this.listening, this.inside] = [listening, inside];
     }
+    this.heart = slow > 0.5 ? this.heart - dt : 0.35;
+    if (this.heart < 0) {
+      this.heart = 0.92;
+      this.play('beat');
+    }
     this.minds?.update(minds, ears, listening, dt);
     this.wings?.update(wings, ears, dt);
     this.gale?.update(wind, dt);
@@ -143,7 +154,8 @@ export class Sound {
       if (!(e.what in SOUNDS)) continue;
       const who = e.who ?? 0;
       const own = HANDS.has(e.what) || (who === 0 && OWN.has(e.what));
-      this.play(e.what as SoundName, { from: own ? undefined : seenFrom(this.ears, e.x, e.y, e.z), how: e.how, who, feeling: e.feeling });
+      const name = e.what === 'shot' && this.slow > 0.4 ? 'drawl' : e.what;
+      this.play(name as SoundName, { from: own ? undefined : seenFrom(this.ears, e.x, e.y, e.z), how: e.how, who, feeling: e.feeling });
     }
   }
 

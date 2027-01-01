@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK, DECK, DEMO, DOORS, HALVES, KINDS, ROOFTOP, START, SYSTEMS } from '../src/content/index.ts';
+import { BLOCK, BLOCK_AIR, DECK, DEMO, DOORS, HALVES, KINDS, ROOF_AIR, ROOFTOP, START, SYSTEMS } from '../src/content/index.ts';
 import { Demo } from '../src/app/demo.ts';
 import { PLAYER, sideOf } from '../src/sim/mind.ts';
 import { newPowers } from '../src/sim/powers.ts';
 import { createWorld, step, type Happening, type Place, type World } from '../src/sim/world.ts';
 
 const PLACES: Record<'roof' | 'plaza', Place> = {
-  roof: { boxes: ROOFTOP, doors: [], start: DECK, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5] },
-  plaza: { boxes: BLOCK, doors: DOORS, start: START },
+  roof: { boxes: ROOFTOP, doors: [], start: DECK, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR },
+  plaza: { boxes: BLOCK, doors: DOORS, start: START, air: BLOCK_AIR },
 };
 const spare = { roof: createWorld(PLACES.roof, 'spare'), plaza: createWorld(PLACES.plaza, 'spare') };
 
@@ -33,6 +33,7 @@ function play(id: string, each: (w: World) => void = () => {}): { w: World; log:
 const SHOWS: Record<string, readonly Happening['what'][]> = {
   spike: ['jab', 'jab', 'crack'], feeling: ['take', 'throw'], memory: ['forget', 'lie'], legs: ['knot', 'given'], self: ['enter', 'trade'],
   go: ['whom', 'wish', 'wonder'], talk: ['wish'], follow: ['wish'], rest: ['wish'], hit: ['thing', 'wish', 'shot'], leave: ['wish'], door: ['wish', 'door', 'thing', 'wish', 'door'], plans: ['wish', 'wish', 'wish'],
+  leap: ['leap', 'plunge', 'slam', 'thud'], fly: ['leap', 'soar'], crawl: ['shot', 'crawl', 'resume'], stop: ['palm', 'shot', 'stopped', 'stopped', 'stopped', 'return'], lift: ['grip', 'push', 'thud'], push: ['push', 'thud', 'recoil'], snatch: ['grip', 'snatch', 'kick', 'thud'],
   you: ['dream', 'send'], wall: ['dream'], beast: ['dream'], veil: ['dream'],
   gather: ['join', 'join', 'join', 'order', 'order'], shout: ['join', 'join', 'join', 'shout', 'helmet'],
   throw: ['take', 'throw', 'shot'], tie: ['tie', 'tie', 'share'], knot: ['knot'], place: ['draft', 'lie'], trade: ['trade'], forget: ['forget'], echo: ['echo', 'faded'], ride: ['enter', 'twitch', 'leave'],
@@ -48,7 +49,7 @@ describe('The demonstration', () => {
   for (const { id } of DEMO) it(`shows ${id}`, () => {
     let most = 100;
     const { log, ticks } = play(id, (w) => (most = Math.min(most, w.player.health)));
-    if (process.env.TELL) console.log(id, (ticks / 60).toFixed(1), Math.round(most), log.filter((e) => !['tread', 'step'].includes(e.what)).map((e) => e.what).join(' '));
+    if (process.env.TELL) process.stderr.write([id, (ticks / 60).toFixed(1), Math.round(most), log.filter((e) => !['tread', 'step'].includes(e.what)).map((e) => e.what).join(' ')].join(' ') + '\n');
     let at = 0;
     for (const e of log) if (e.what === SHOWS[id]?.[at]) at++;
     expect((SHOWS[id] ?? []).slice(at)).toEqual([]);

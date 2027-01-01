@@ -245,7 +245,19 @@ What the script found: the guard in the Mirage lesson stood so close to the edge
 
 **Verdict:** the borrowed hand is the part that belongs in this game. It makes you do what a telepath does before you do what a shooter does, and the bang takes it away again each time. Fear as a by-product of every shot works with Borrow, and was nearly free. Plates are good to look at and teach where to aim, but they belong to any shooter. Whether any of it is fun is for Alex to say: bots and pictures can't.
 
-## Round 16: what is flying for somebody who only reaches minds?
+## Round 16: what does a telepath do who has read The Matrix?
+
+**Question:** Alex wants the game to start with a kit close to The Matrix and Star Wars. High jumps, flight and slow time are in every superhero game. What makes them a telepath's?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **Lucid** | The city is something everybody agreed on, and you noticed. One store of belief pays for all of it, and whoever sees you gets scared | Built, and on at the start |
+| A borrowed body | Each of these is a skill you take out of a trained head, and it runs out | Dropped on paper. Borrow with other content, and you would have to rob somebody before you could jump |
+| Not yet (the strange one) | You die, and wake up three seconds earlier. The others half remember it | Waiting. It needs the whole world to run backward |
+
+**Verdict:** slow time and the open hand against bullets belong together: one shows you the shot, the other answers it. Hold and Push are strong enough alone that the mind could be forgotten, and only the fear of those who watch works against that. If Alex finds the kit too physical, the one who jumps from body to body comes next. All the other powers of this brainstorm, built, waiting and dropped, are in `docs/LUCID.md`.
+
+## Round 17: what is flying for somebody who only reaches minds?
 
 **Question:** Alex wants to fly and to see it from outside. House rule: if a power could be called Fireball, redesign it. Who holds a telepath up?
 

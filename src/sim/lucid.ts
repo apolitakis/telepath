@@ -1,0 +1,395 @@
+/**
+ * Lucid: the city is something everybody agrees on, and you stopped. Weight, bullets and time are habits, and habits
+ * can be dropped.
+ *
+ * With either half in a hand your own body is free: it leaps, runs along walls, comes down like a hammer, and flies.
+ * Listen so hard that you hear a shot before it's fired, and time crawls. The left hand holds: a body, or every bullet
+ * on its way to you. The right hand pushes: whatever you hold, whoever you look at, or with nobody there, yourself.
+ *
+ * All of it comes out of one store, `player.lift`. Standing still in the world fills it, and so does a bullet that only
+ * just misses. And whoever sees you do it loses a little of their own hold on what is possible: that is fear.
+ */
+import { take as takeGun } from './guns.ts';
+import { BUTTON, type InputFrame } from './input.ts';
+import { clamp, cos, length, length3, sin } from './math.ts';
+import { believe, feel, NOBODY, PLAYER, ruling, sideOf } from './mind.ts';
+import { blame, headOf, hit, landed, unhelm, type Person } from './people.ts';
+import { DT } from './player.ts';
+import { nothing, tire, type Side } from './powers.ts';
+import { moveBody } from './solid.ts';
+import { mindAhead } from './spike.ts';
+import { eyesOf, tell, tellHand, type Shot, type World } from './world.ts';
+
+/** What the left hand has hold of: somebody, or with nobody, the bullets in the air. */
+export interface Grip {
+  hand: Side;
+  who: number;
+  /** How far in front of the eyes, and ticks so far. */
+  far: number;
+  t: number;
+}
+
+/** How far the hands reach, and how far off bullets stop: close enough to see them turn. */
+export const GRASP = 20;
+export const PALM = 3.4;
+/** A press shorter than this takes a gun, or pulls somebody close. */
+export const TAP = 11;
+/** How much of time is left when you Listen as hard as you can. */
+export const CRAWL = 0.2;
+/** What things take out of the store. Per tick for what goes on, and time crawls for about seven seconds. */
+const COST = { slow: 0.0115, hold: 0.0026, bullet: 0.02, push: 0.13, slam: 0.12, kick: 0.05, door: 0.4, tap: 0.08 } as const;
+/** What a bullet gives back that goes past your ear. */
+const CLOSE = 0.16;
+const FLING = 17;
+
+/** Whether the body is free. Either half is enough. */
+export const lucid = (w: World): boolean => (w.powers.left === 'hold' || w.powers.right === 'push') && !w.powers.ride && w.powers.hushed === 0;
+
+/** Takes what it costs. With less than that left, nothing happens. */
+function spend(w: World, much: number): boolean {
+  if (w.player.lift < much) return false;
+  w.player.lift -= much;
+  return true;
+}
+
+/** How fast the game's clock runs, 1 or less. */
+export const pace = (w: World): number => 1 - (1 - CRAWL) * w.powers.slow;
+
+const ahead = (input: InputFrame): [number, number, number] => {
+  const flat = cos(input.pitch);
+  return [-sin(input.yaw) * flat, sin(input.pitch), -cos(input.yaw) * flat];
+};
+
+/** Whoever sees the impossible believes a little less in everything else. */
+function awe(w: World, much: number, but = NOBODY): void {
+  for (const p of w.people) {
+    if (p.down || p.id === but || p.kind.flies || p.kind.ears || ruling(p.mind) === 'calm' || (p.mind.sees.get(PLAYER) ?? 0) < 0.6) continue;
+    feel(p.mind, 'fear', (p.mind.trained ? 0.26 : 0.5) * much, PLAYER);
+    if (p.gun.phase === 'aim') p.gun.t += 8;
+    tell(w, 'awe', much, p.x, headOf(p), p.z, p.id);
+  }
+}
+
+/** A shot on its way to you that the hand can still catch. */
+export function incoming(w: World, s: Shot): boolean {
+  if (s.by === PLAYER || s.held) return false;
+  const [x, y, z] = [w.player.x - s.x, w.player.y + 1.2 - s.y, w.player.z - s.z];
+  const l = length3(x, y, z);
+  return l < 13 && (x * s.dx + y * s.dy + z * s.dz) / Math.max(0.1, l) > 0.6;
+}
+
+/** Bullets are in the air, or about to be. Nobody raises a hand at that and wants the man. */
+export const danger = (w: World): boolean => w.shots.some((o) => incoming(w, o))
+  || w.people.some((p) => !p.down && (p.gun.phase === 'fire' || (p.gun.phase === 'aim' && p.gun.t < 16)) && length3(p.gun.x - w.player.x, p.gun.y - w.player.y - 1.2, p.gun.z - w.player.z) < 1.5);
+
+/** Whom a hand would get hold of. What it grips is a body, so helmets and machines are no help against it. */
+export const graspable = (w: World, input: InputFrame): Person | null => mindAhead(w, { ...input, help: Math.max(0.04, input.help ?? 0) }, GRASP, (p) => !p.borne);
+
+// --- The hands ---
+
+export function hold(w: World, input: InputFrame, hand: Side): void {
+  const s = w.powers;
+  const p = danger(w) ? null : graspable(w, input);
+  if (w.player.lift < 0.04) {
+    tellHand(w, 'spent', 1, w.player.x, w.player.y + 1.2, w.player.z, PLAYER, hand);
+    return tire(w, hand, 14);
+  }
+  s.grip = { hand, who: p?.id ?? NOBODY, far: p ? clamp(length3(p.x - w.player.x, p.y - w.player.y, p.z - w.player.z), 2.4, GRASP) : 0, t: 0 };
+  if (!p) return tellHand(w, 'palm', 1, w.player.x, w.player.y + 1.4, w.player.z, PLAYER, hand);
+  s.last[hand] = p.id;
+  lift(w, p);
+  tellHand(w, 'grip', 1, p.x, headOf(p), p.z, p.id, hand);
+  awe(w, 1, p.id);
+}
+
+/** Off the ground, and out of their own hands. */
+function lift(w: World, p: Person): void {
+  Object.assign(p, { borne: 'held', grounded: false, call: 0, says: null, way: null, cover: null });
+  p.gun.phase = 'down';
+  p.daze = p.dazed = Math.max(p.daze, 30);
+  if (p.kind.flies) return;
+  if (sideOf(p.mind, PLAYER) !== 'friend') p.mind.sides.set(PLAYER, 'foe');
+  believe(p.mind, PLAYER, w.player.x, w.player.y, w.player.z, 0.9, w.tick);
+  if (!p.mind.trained) feel(p.mind, 'fear', 0.7, PLAYER);
+}
+
+/** Sends a body through the air. It lands by itself. */
+export function fling(w: World, p: Person, vx: number, vy: number, vz: number): void {
+  lift(w, p);
+  Object.assign(p, { borne: 'flung', flew: 0, vx, vy, vz });
+  const l = Math.max(0.1, length(vx, vz));
+  p.knock = { x: vx / l, z: vz / l, how: 50, tick: w.tick };
+}
+
+export function push(w: World, input: InputFrame, hand: Side): void {
+  const s = w.powers;
+  const [dx, dy, dz] = ahead(input);
+  const [ex, ey, ez] = eyesOf(w);
+  const { player: me } = w;
+  tire(w, hand, 22);
+  const { grip } = s;
+  if (grip && grip.who > 0) {
+    // What the other hand holds leaves it, fast.
+    const p = w.people[grip.who - 1];
+    s.grip = null;
+    tire(w, grip.hand, 16);
+    fling(w, p, dx * FLING, dy * FLING + 2.5, dz * FLING);
+    return tellHand(w, 'push', 1.3, p.x, p.y + 1.1, p.z, p.id, hand);
+  }
+  const caught = w.shots.filter((o) => o.held);
+  if (caught.length > 0) return giveBack(w, caught, hand);
+  const p = graspable(w, input);
+  const far = p ? length3(p.x - ex, p.y + 1 - ey, p.z - ez) : 0;
+  const wall = p ? null : w.space.ray(ex, ey, ez, dx, dy, dz, 6);
+  const door = p ? undefined : w.space.doors.find((d) => wall?.box === d.box && !d.wide);
+  if (!p && !wall) return nothing(w, input, hand);
+  if (!spend(w, COST.push)) return void tellHand(w, 'spent', 1, me.x, me.y + 1.2, me.z, PLAYER, hand);
+  if (door) {
+    const [x, z] = [(door.def.x0 + door.def.x1) / 2, (door.def.z0 + door.def.z1) / 2];
+    if (!door.locked || spend(w, COST.door)) Object.assign(door, { wide: true, locked: false, shutAt: 0 });
+    return void tell(w, door.wide ? 'burst' : 'locked', 1, x, door.def.y0 + 1.1, z, PLAYER, door.wide ? 30 : 8);
+  }
+  if (!p) {
+    // You push the world. The world weighs more.
+    const much = 12 * (1 - (wall!.t / 6) * 0.55);
+    me.vx -= dx * much;
+    me.vz -= dz * much;
+    me.vy = Math.max(me.vy, 0) * 0.5 - dy * much + 1.5;
+    Object.assign(me, { grounded: false, offGround: 30, dash: 0, drop: false, wall: null });
+    return tellHand(w, 'recoil', much / 12, ex + dx * wall!.t, ey + dy * wall!.t, ez + dz * wall!.t, PLAYER, hand);
+  }
+  s.last[hand] = p.id;
+  // Whoever stands beside them gets some of it.
+  for (const o of w.people) {
+    if (o.down) continue;
+    const [x, y, z] = [o.x - ex, o.y + 1 - ey, o.z - ez];
+    const l = Math.max(0.3, length3(x, y, z));
+    const straight = (x * dx + y * dy + z * dz) / l;
+    if (o !== p && (straight < 0.9 || l > far + 2.5 || !w.space.clear(ex, ey, ez, o.x, o.y + 1.2, o.z))) continue;
+    const much = (o === p ? 15 : 10) * (1 - (l / GRASP) * 0.45);
+    fling(w, o, (x / l) * much, 3.6 + Math.max(0, dy) * much, (z / l) * much);
+  }
+  tellHand(w, 'push', 1, p.x, p.y + 1.1, p.z, p.id, hand);
+  tell(w, 'boom', 0.5, me.x, me.y + 1.3, me.z, PLAYER, 12);
+  awe(w, 0.8, p.id);
+}
+
+/** Every bullet goes home. */
+function giveBack(w: World, caught: readonly Shot[], hand: Side): void {
+  for (const o of caught) {
+    const by = w.people[o.by - 1];
+    const to = by && !by.down ? by : w.people.find((p) => !p.down && sideOf(p.mind, PLAYER) === 'foe');
+    if (!to) continue;
+    const [x, y, z] = [to.x - o.x, to.y + 1.15 - o.y, to.z - o.z];
+    const l = Math.max(0.1, length3(x, y, z));
+    Object.assign(o, { held: false, by: PLAYER, age: 0, dx: x / l, dy: y / l, dz: z / l });
+  }
+  w.powers.grip = null;
+  tellHand(w, 'return', caught.length, w.player.x, w.player.y + 1.3, w.player.z, PLAYER, hand);
+  awe(w, 1.6);
+}
+
+// --- Every tick ---
+
+export function stepLucid(w: World, input: InputFrame): void {
+  const s = w.powers;
+  const { player: me } = w;
+  const free = lucid(w);
+  slow(w, free && (input.buttons & BUTTON.listen) !== 0 && s.blank === 0);
+  if (!free) {
+    if (s.grip) letGo(w);
+    return;
+  }
+  if (s.grip) grasp(w, input);
+  dodge(w);
+  if (me.dash > 2) kick(w, input);
+  for (const e of w.happened) if (e.what === 'slam') slam(w, e.how);
+}
+
+/** Listening so hard that time crawls. Once the store is empty it runs again until you let go and try anew. */
+function slow(w: World, wants: boolean): void {
+  const s = w.powers;
+  if (!wants) s.spent = false;
+  else if (w.player.lift < COST.slow * 2) s.spent = true;
+  const on = wants && !s.spent;
+  if (on) {
+    w.player.lift -= COST.slow * s.slow;
+    if (s.slow === 0) tell(w, 'crawl', 1, w.player.x, w.player.y + 1.5, w.player.z, PLAYER);
+  } else if (s.slow === 1) tell(w, 'resume', 1, w.player.x, w.player.y + 1.5, w.player.z, PLAYER);
+  s.slow = clamp(s.slow + (on ? 0.2 : -0.1), 0, 1);
+}
+
+function grasp(w: World, input: InputFrame): void {
+  const s = w.powers;
+  const g = s.grip!;
+  const { player: me } = w;
+  g.t++;
+  const p = g.who > 0 ? w.people[g.who - 1] : null;
+  if (!(me.held & BUTTON[g.hand]) || me.lift <= 0 || me.gone || p?.down) return letGo(w);
+  me.lift = Math.max(0, me.lift - COST.hold * (p ? 1 : 0.6));
+  if (!p) {
+    const many = w.shots.filter((o) => o.held).length;
+    // One behind the other, so that they don't hang in a clump.
+    for (const o of w.shots) if (incoming(w, o) && facing(input, me, o) && length3(o.x - me.x, o.y - me.y - 1.3, o.z - me.z) < PALM - (many % 3) * 0.5) {
+      o.held = true;
+      me.lift = Math.max(0, me.lift - COST.bullet);
+      tell(w, 'stopped', 1, o.x, o.y, o.z, PLAYER);
+      if (w.shots.filter((b) => b.held).length === 1) awe(w, 1.4);
+    }
+    return;
+  }
+  // They come a little closer, and then hang where you look.
+  g.far += (clamp(g.far, 3, 5.5) - g.far) * 0.06;
+  const [dx, dy, dz] = ahead(input);
+  const [ex, ey, ez] = eyesOf(w);
+  const room = Math.max(1.2, Math.min(g.far, (w.space.ray(ex, ey, ez, dx, dy, dz, g.far + 0.6)?.t ?? 99) - 0.5));
+  const [x, y, z] = [ex + dx * room, Math.max(ey + dy * room - 1, me.y - 2), ez + dz * room];
+  const pull = Math.min(1, g.t / 20) * 9;
+  const most = 15;
+  const way = (to: number, at: number, v: number): number => v + (clamp((to - at) * pull, -most, most) - v) * 0.2;
+  Object.assign(p, { vx: way(x, p.x, p.vx), vy: way(y + sin(w.tick * 0.07) * 0.06, p.y, p.vy), vz: way(z, p.z, p.vz) });
+  p.daze = p.dazed = Math.max(p.daze, 24);
+}
+
+const facing = (input: InputFrame, me: { x: number; z: number }, o: Shot): boolean => {
+  const l = Math.max(0.1, length(o.x - me.x, o.z - me.z));
+  return ((o.x - me.x) * -sin(input.yaw) + (o.z - me.z) * -cos(input.yaw)) / l > 0.1;
+};
+
+/** The hand opens. A quick press takes the gun instead, or brings them to you. */
+function letGo(w: World): void {
+  const s = w.powers;
+  const g = s.grip!;
+  s.grip = null;
+  tire(w, g.hand, 14);
+  const { player: me } = w;
+  const fallen = w.shots.filter((o) => o.held);
+  for (const o of fallen) tell(w, 'spill', 1, o.x, o.y, o.z, PLAYER);
+  if (fallen.length > 0) w.shots.splice(0, w.shots.length, ...w.shots.filter((o) => !o.held));
+  const p = g.who > 0 ? w.people[g.who - 1] : null;
+  if (!p || p.down) return;
+  if (g.t >= TAP) return fling(w, p, p.vx, p.vy, p.vz);
+  const [dx, dz] = [me.x - p.x, me.z - p.z];
+  const l = Math.max(0.5, length(dx, dz));
+  me.lift = Math.max(0, me.lift - COST.tap);
+  if (p.kind.gun && !p.disarmed) {
+    p.disarmed = true;
+    p.borne = null;
+    hit(w, p, { hurt: 0, daze: 44, dx: dx / l, dz: dz / l, by: PLAYER });
+    tell(w, 'snatch', 1, p.x, p.y + 1.2, p.z, p.id);
+    if (w.arm.kinds) {
+      w.arm.robbed.push(p.id);
+      takeGun(w.arm, 'taken');
+      w.arm.out = true;
+    }
+    return awe(w, 1);
+  }
+  const fast = Math.min(13, 3 + l * 1.5);
+  fling(w, p, (dx / l) * fast, 2.6 + clamp(me.y - p.y, 0, 4) * 2, (dz / l) * fast);
+}
+
+/** A bullet that nearly had you wakes you up further. */
+function dodge(w: World): void {
+  const { player: me } = w;
+  for (const o of w.shots) {
+    if (o.by === PLAYER || o.held || o.past) continue;
+    const [x, y, z] = [me.x - o.x, me.y + me.h * 0.62 - o.y, me.z - o.z];
+    // Only once it is behind you.
+    if (x * o.dx + y * o.dy + z * o.dz > 0) continue;
+    o.past = true;
+    const off = length3(x, y, z);
+    if (off > 2.2) continue;
+    const along = x * o.dx + y * o.dy + z * o.dz;
+    if (length3(x - o.dx * along, y - o.dy * along, z - o.dz * along) > 1.15) continue;
+    me.lift = Math.min(1, me.lift + CLOSE);
+    tell(w, 'close', 1, me.x - x, me.y + 1.5, me.z - z, PLAYER);
+  }
+}
+
+/** A dash ends in whoever fights you, or whoever you look at. */
+function kick(w: World, input: InputFrame): void {
+  const { player: me } = w;
+  const meant = mindAhead(w, input, 3.2, (p) => !p.borne);
+  const p = w.people.find((o) => !o.down && !o.borne && (o === meant || sideOf(o.mind, PLAYER) === 'foe') && Math.abs(o.y + 0.9 - me.y - 0.9) < 1.6
+    && length(o.x - me.x, o.z - me.z) < 1.15 && (o.x - me.x) * me.dashX + (o.z - me.z) * me.dashZ > 0);
+  if (!p || !spend(w, COST.kick)) return;
+  hit(w, p, { hurt: 16, daze: 40, dx: me.dashX * 2, dz: me.dashZ * 2, by: PLAYER });
+  unhelm(w, p);
+  if (!p.down) fling(w, p, me.dashX * 12, 4.2, me.dashZ * 12);
+  // You stop where they stood, and come off them a little.
+  me.dash = 0;
+  me.vx *= 0.25;
+  me.vz *= 0.25;
+  me.vy = 3.4;
+  me.grounded = false;
+  me.airDash = true;
+  tell(w, 'kick', 1, p.x, p.y + 1.1, p.z, p.id, 7);
+  awe(w, 0.6, p.id);
+}
+
+/** You come down, and the street gives way first. */
+function slam(w: World, how: number): void {
+  const { player: me } = w;
+  const wide = slamWidth(how);
+  const much = spend(w, COST.slam) ? 1 : 0.5;
+  for (const o of w.people) {
+    const [x, z] = [o.x - me.x, o.z - me.z];
+    const l = Math.max(0.2, length(x, z));
+    if (o.down || l > wide * much || Math.abs(o.y - me.y) > 1.6) continue;
+    const near = 1 - l / (wide + 1);
+    hit(w, o, { hurt: 20 * near, daze: 50, dx: x / l, dz: z / l, by: PLAYER });
+    if (near > 0.6) unhelm(w, o);
+    if (!o.down) fling(w, o, (x / l) * (4 + near * 7), 3 + near * 3.4, (z / l) * (4 + near * 7));
+  }
+  awe(w, 1.2);
+}
+/** How far it reaches, from how fast you came down. */
+export const slamWidth = (how: number): number => Math.min(7, 1.6 + how * 0.17);
+
+// --- Bodies in the air ---
+
+/** One tick for somebody whose feet aren't on the ground, and who had no say in it. */
+export function stepBorne(w: World, p: Person): void {
+  if (p.daze > 0 && p.borne === 'flung') p.daze = Math.max(p.daze - 1, 2);
+  if (p.borne === 'held' && w.powers.grip?.who !== p.id) p.borne = 'flung';
+  const [vx, vz] = [p.vx, p.vz];
+  if (p.borne === 'flung') {
+    p.flew++;
+    p.vy -= 19 * DT;
+  }
+  p.grounded = false;
+  const fell = moveBody(w.space, p, DT);
+  // A wall takes the speed away, and the body keeps the rest.
+  const lost = length(vx - p.vx, vz - p.vz);
+  if (lost > 4.5) crash(w, p, lost, vx, vz);
+  if (p.down) return;
+  const fast = length3(p.vx, p.vy, p.vz);
+  if (fast > 4.5) for (const o of w.people) {
+    if (o === p || o.down || o.borne || length(o.x - p.x, o.z - p.z) > 0.75 || Math.abs(o.y - p.y) > 1.5) continue;
+    hit(w, o, { hurt: fast * 1.1, daze: 40, dx: p.vx / fast, dz: p.vz / fast, by: PLAYER });
+    unhelm(w, o);
+    if (!o.down) fling(w, o, p.vx * 0.6, 2.5, p.vz * 0.6);
+    hit(w, p, { hurt: fast * 0.7, daze: 40, dx: -p.vx / fast, dz: -p.vz / fast, by: PLAYER });
+    p.vx *= 0.45;
+    p.vz *= 0.45;
+    tell(w, 'thud', fast / 14, (o.x + p.x) / 2, o.y + 1.1, (o.z + p.z) / 2, o.id, 9);
+    if (p.down) return;
+  }
+  if (p.borne !== 'flung' || !p.grounded) return;
+  p.borne = null;
+  if (p.kind.flies) {
+    hit(w, p, { hurt: 200, daze: 0, dx: 0, dz: 0, by: PLAYER });
+    return;
+  }
+  tell(w, 'thud', Math.min(1, fell / 12), p.x, p.y, p.z, p.id, 8);
+  landed(w, p, fell);
+  if (!p.down) hit(w, p, { hurt: 4, daze: 64, dx: vx * 0.1, dz: vz * 0.1, by: PLAYER });
+  if (!p.down) blame(w, p, PLAYER);
+}
+
+function crash(w: World, p: Person, lost: number, vx: number, vz: number): void {
+  const l = Math.max(0.1, length(vx, vz));
+  tell(w, 'thud', lost / 12, p.x + (vx / l) * p.r, p.y + 1.1, p.z + (vz / l) * p.r, p.id, 12);
+  unhelm(w, p);
+  hit(w, p, { hurt: p.kind.flies ? 200 : (lost - 3) * 4.2, daze: 70, dx: -vx / l, dz: -vz / l, by: PLAYER });
+}

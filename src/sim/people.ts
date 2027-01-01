@@ -9,6 +9,7 @@ import { moveBody, type Body } from './solid.ts';
 import { turnTo } from './walker.ts';
 import { carried, carryBody, hush, share, stepTwitch } from './powers.ts';
 import { stepDrone } from './drone.ts';
+import { stepBorne } from './lucid.ts';
 import { believeMirages, hides, stopsAt } from './mirage.ts';
 import { doWish, holdsWish } from './wishes.ts';
 import { tell, type World } from './world.ts';
@@ -115,6 +116,11 @@ export interface Person extends Body {
   /** Ticks left in which the hands act on their own. */
   twitch: number;
   readonly pilot: number;
+  /** Off the ground because somebody wants it: held there, or on the way down. And for how long. */
+  borne: 'held' | 'flung' | null;
+  flew: number;
+  /** Their gun is gone, and they fight with their hands. */
+  disarmed: boolean;
 }
 
 export type Bark = 'what' | 'there' | 'gone' | 'nobody' | 'friend' | 'watch' | 'help' | 'run' | 'no' | 'sigh' | 'miss' | 'huh' | 'know' | 'hands' | 'blank' | 'hush' | 'ring' | 'cry' | 'idea' | 'talk' | 'wall' | 'beast';
@@ -142,7 +148,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     leg: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
-    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0,
+    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, disarmed: false,
   };
 }
 
@@ -172,7 +178,7 @@ export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: 
   if (p.health > 0) return;
   p.health = 0;
   p.down = true;
-  p.way = null;
+  p.way = p.borne = null;
   p.says = null;
   tell(w, 'fall', 1, p.x, p.y, p.z, p.id, 9);
 }
@@ -190,6 +196,10 @@ export function stepPeople(w: World): void {
       p.vx *= 0.9;
       p.vz *= 0.9;
       moveBody(w.space, fall(p), DT);
+      continue;
+    }
+    if (p.borne) {
+      stepBorne(w, p);
       continue;
     }
     if (p.kind.flies) {
@@ -217,6 +227,7 @@ export function stepPeople(w: World): void {
       moveBody(w.space, fall(p), DT);
       continue;
     }
+    p.flew = 0;
     decide(w, p);
     act(w, p);
   }
@@ -354,6 +365,9 @@ function checkBeliefs(w: World, p: Person, eye: number, fx: number, fz: number, 
     if (w.tick - b.tick < 35) continue;
     const [dx, dz] = [b.x - p.x, b.z - p.z];
     const away = length(dx, dz);
+    // Somebody is there, they just can't say who yet.
+    const there = !b.lie && (mind.sees.get(b.who) ?? 0) > 0 ? placeOf(w, b.who) : null;
+    if (there && length(there.x - b.x, there.z - b.z) < 2.5) continue;
     // A good lie holds from afar for a while, and up close it's only air.
     if (b.lie && away > 4.5 && w.tick - b.tick < 330) continue;
     // Those who only listen have to feel around for you.
@@ -831,7 +845,7 @@ export function fight(w: World, p: Person, who: number): number {
     if (walk(w, p, b, p.kind.hurry, 1.4) && w.tick - p.called > 150 && hush(w, p, who)) p.called = w.tick;
     return 0;
   }
-  if (!p.kind.gun || !mind.trained) {
+  if (!p.kind.gun || p.disarmed || !mind.trained) {
     // Bare hands: up close, and a shove.
     if (walk(w, p, b, p.kind.hurry, 1.45) && (w.tick + p.id * 7) % 50 === 0) shove(w, p, who);
     return 0;

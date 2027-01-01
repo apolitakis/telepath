@@ -2,6 +2,12 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The game starts with Lucid,** 2027-01-01. Alex asked for a default close to The Matrix and Star Wars, with the other systems kept. High leaps, flight, wall runs, bullet time, bodies and bullets held in the air. Undo by moving `lucid` down in `src/content/systems.ts`, the first one is the default. All ideas, also the dropped ones: `docs/LUCID.md`
+- **Everything in Lucid is paid from one store,** 2027-01-01. Flight came with one already, and one ring around the dot is easier to read than three. It fills on the ground, and when a bullet just misses you. Undo `COST` in `src/sim/lucid.ts`
+- **Lucid slows the clock, not the people,** 2027-01-01. Everything stays repeatable from a seed, since the rules never learn of it: the game just asks for fewer ticks. You move almost twice as fast as the rest. Undo `pace` in `src/sim/lucid.ts`
+- **Whoever sees it is afraid,** 2027-01-01. Without that it would be a superhero's kit in a telepath's city. Undo `awe` in `src/sim/lucid.ts`
+- **Flying works with every system,** 2027-01-01. Alex asked for it before this kit existed. A row in the page of tools leaves it to Lucid alone. Undo `wings` in `src/sim/powers.ts`
+- **Nobody says “Nobody” to your face,** 2027-01-01. Somebody who was stunned had to recognize you again from nothing, and lost track of you while you stood there. Undo `there` in `src/sim/people.ts`
 - **From high up the city goes on past the map,** 2027-01-01. Where the built houses end, the pale sky showed under the horizon, which nobody saw before flying. Now roofs, streets and lamps lie there, painted in the sky's shader. Undo `beyond` in `src/lab/art/grow/air.ts`
 - **WAKE UP hangs down the front of the tower too,** 2027-01-01. From the street the roof's edge hid the sign over the lifts, so nothing said where to fly. Undo `FRONT` in `src/content/skydeck.ts`
 - **The arcade has four games that exist nowhere else,** 2027-01-01. Plain boxes with one glowing sheet stood there. Now you thread a line through strangers' thoughts, play a detective mole, drive the last bus or win by forgetting. Three claw machines are full of plush moles, and the prizes include other people's memories. Undo `GAMES` and `CRANES` in `src/content/district.ts`

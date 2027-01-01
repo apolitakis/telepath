@@ -52,6 +52,8 @@ async function withKeys(): Promise<void> {
   // It lends the mouse only for a few seconds after a key, and on a slow machine those are over by now.
   await page.keyboard.press('KeyW');
   await until('the mouse is not caught again after the clip', () => document.pointerLockElement !== null);
+  // Caught and let go within one frame, the browser tells the page of neither, and this would wait for nothing.
+  await page.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
   await page.evaluate(() => document.exitPointerLock());
   await until('letting go of the mouse does not pause', () => document.querySelector('.rows') !== null);
   // Esc closes the menu too, also in a browser that keeps the mouse for a while after it.

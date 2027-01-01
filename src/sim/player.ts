@@ -44,11 +44,18 @@ export interface Player extends Body {
   wantJump: number;
   /** One dash until the next landing. */
   airDash: boolean;
-  /** In the air for good, until `lift` is used up, 1 to 0. For how many ticks. */
+  /** In the air for good, until `lift` is used up, 1 to 0. For how many ticks. Leaps and slow time are paid with it as well. */
   flying: boolean;
   lift: number;
   flown: number;
   running: boolean;
+  /** Ticks left in which a held jump goes on rising. */
+  rise: number;
+  /** Feet on a wall: which way it pushes you, and for how long. Then a moment before the next one. */
+  wall: { nx: number; nz: number; t: number } | null;
+  wallRest: number;
+  /** Coming down as hard as you can. */
+  drop: boolean;
   /** What goes up to the hands: how far feet have walked, and how hard the last landing was. */
   strode: number;
   held: number;
@@ -69,16 +76,21 @@ export interface Gait {
   run: boolean;
   /** Whether a jump in the air takes off. */
   fly: boolean;
+  /** Weight is a habit: leaps, walls to run on, and hard landings. */
+  free?: boolean;
+  /** Something else is drinking from the same store, so feet on the ground don't fill it. */
+  busy?: boolean;
 }
 
 export const PLAIN: Gait = { speed: 1, jump: 1, run: true, fly: true };
 
-export type MoveEvent = 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'soar' | 'sink';
+export type MoveEvent = 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'soar' | 'sink' | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam';
 
 export function newPlayer(x: number, y: number, z: number, yaw: number): Player {
   return {
     x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: TALL, grounded: true, yaw, pitch: 0, low: 0, dash: 0, dashRest: 0, dashX: 0, dashZ: 0,
-    climb: null, offGround: 0, wantJump: 0, airDash: true, flying: false, lift: 1, flown: 0, running: false, strode: 0, held: 0, pressed: 0,
+    climb: null, offGround: 0, wantJump: 0, airDash: true, flying: false, lift: 1, flown: 0, running: false, rise: 0, wall: null, wallRest: 0, drop: false,
+    strode: 0, held: 0, pressed: 0,
     health: 100, hurtAt: -9999, hurtX: 0, hurtZ: 0, gone: false,
   };
 }
@@ -121,7 +133,7 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     fly(space, p, input, mx, my, gait, air, tell);
     return;
   }
-  regain(p);
+  if (!gait.busy) regain(p);
   const [s, c] = [sin(p.yaw), cos(p.yaw)];
   const wx = mx * c - my * s;
   const wz = -mx * s - my * c;
@@ -139,6 +151,8 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     tell('dash', 1);
   }
 
+  if (gait.free && freeBody(space, p, wx, wz, my, tell)) return;
+
   if (p.dash > 0) {
     p.dash--;
     // Starts at full speed and hands over to running.
@@ -147,7 +161,8 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     p.vz = p.dashZ * v;
     p.vy = Math.max(p.vy, p.grounded ? 0 : -1);
   } else {
-    const grip = p.grounded ? 14 : 3.2;
+    // Just off a wall, the push is still yours.
+    const grip = p.grounded ? 14 : p.wallRest > 0 ? 0.6 : 3.2;
     const k = Math.min(1, grip * DT);
     p.vx += (wx * top - p.vx) * k;
     p.vz += (wz * top - p.vz) * k;
@@ -162,13 +177,16 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     p.grounded = false;
     p.offGround = GRACE;
     p.wantJump = 0;
+    p.rise = gait.free ? RISE : 0;
     tell('jump', 1);
   }
   if (p.pressed & BUTTON.jump && p.wantJump > 0 && mayFly(space, p, gait, air)) {
+    Object.assign(p, { rise: 0, wall: null, drop: false });
     takeOff(p, tell);
     return;
   }
-  if (p.dash <= 2) p.vy -= GRAVITY * DT;
+  if (p.rise > 0) rise(p, wx * top, wz * top, tell);
+  if (p.dash <= 2) p.vy -= GRAVITY * DT * (gait.free && p.held & BUTTON.jump && Math.abs(p.vy) < 3.5 ? 0.5 : 1);
   // Pushing against a wall in the air catches its edge.
   if (!p.grounded && p.offGround > 6 && p.vy < 3 && length(wx, wz) > 0.5 && tryClimb(space, p, wx, wz, 1.75)) {
     tell('climb', p.climb!.to.y - p.y);
@@ -181,12 +199,124 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
   if (p.grounded) {
     p.offGround = 0;
     p.airDash = true;
+    p.wall = null;
+    p.rise = 0;
     const before = Math.floor(p.strode / 1.9);
     p.strode += length(p.x - ox, p.z - oz);
     if (Math.floor(p.strode / 1.9) !== before && p.dash === 0) tell('step', p.running ? 1 : p.low > 0.5 ? 0.2 : 0.55);
   } else p.offGround++;
-  if (landed > 2) tell('land', landed);
+  if (landed > 2) tell(p.drop ? 'slam' : 'land', landed);
+  if (p.grounded) p.drop = false;
 }
+
+// --- A body that weighs what it wants ---
+
+/** Ticks a held jump goes on rising, how fast it gets, and what a tick of it costs. Nine meters, all in all. */
+const RISE = 21;
+const LEAP = 14.6;
+const RISE_COST = 0.0052;
+/** Along a wall: how fast, and for how long. */
+const ALONG = 8.8;
+const WALL_TICKS = 105;
+const PLUNGE = 26;
+
+/** As long as the button is down you go on believing that you go up. */
+function rise(p: Player, wx: number, wz: number, tell: (what: MoveEvent, how: number) => void): void {
+  const t = RISE - p.rise--;
+  // Tapped, it's a jump like anybody's.
+  if (!(p.held & BUTTON.jump) || p.lift <= 0 || p.vy <= 0) {
+    p.rise = 0;
+    return;
+  }
+  if (t < 4) return;
+  if (t === 4) tell('leap', 1);
+  p.lift = Math.max(0, p.lift - RISE_COST);
+  p.vy += (LEAP - p.vy) * 0.24;
+  // And forward, if that's where you were going.
+  const l = length(wx, wz);
+  if (l > 3 && p.wallRest === 0) {
+    p.vx += ((wx / l) * (l + 3) - p.vx) * 0.12;
+    p.vz += ((wz / l) * (l + 3) - p.vz) * 0.12;
+  }
+}
+
+/** Walls to run on, and the hard way down. True when it has moved the body itself. */
+function freeBody(space: Space, p: Player, wx: number, wz: number, my: number, tell: (what: MoveEvent, how: number) => void): boolean {
+  if (p.wallRest > 0) p.wallRest--;
+  if (p.grounded) {
+    p.wall = null;
+    return false;
+  }
+  if (!p.drop && p.pressed & BUTTON.crouch && p.y - space.floor(p.x, p.y + 0.1, p.z, p.r) > 2) {
+    Object.assign(p, { drop: true, wall: null, rise: 0, dash: 0 });
+    tell('plunge', 1);
+  }
+  if (p.drop) {
+    // A moment in which the air holds its breath, and then down.
+    p.vy = Math.max(-PLUNGE, p.vy > -2 ? p.vy * 0.5 - 2.6 : p.vy * 1.25);
+    p.vx *= 0.94;
+    p.vz *= 0.94;
+    return false;
+  }
+  const fast = length(p.vx, p.vz);
+  if (!p.wall) {
+    if (p.wallRest > 0 || p.dash > 2 || p.offGround < 5 || fast < 4.6 || my < 0.3 || p.vy < -9 || p.lift < 0.05) return false;
+    const found = wallBeside(space, p, p.vx / fast, p.vz / fast);
+    if (!found) return false;
+    p.wall = { ...found, t: 0 };
+    p.vy = Math.max(p.vy * 0.45, 4);
+    p.rise = 0;
+    tell('wall', 1);
+  }
+  const { wall } = p;
+  // Along it, the way you were going.
+  let [ax, az] = [-wall.nz, wall.nx];
+  if (ax * p.vx + az * p.vz < 0) [ax, az] = [-ax, -az];
+  const still = wallBeside(space, p, ax, az, wall);
+  if (p.wantJump > 0) {
+    // Off it, and up again.
+    Object.assign(p, { wall: null, wallRest: 16, wantJump: 0, rise: RISE - 4, airDash: true });
+    p.vx = ax * ALONG * 0.85 + wall.nx * 5.5;
+    p.vz = az * ALONG * 0.85 + wall.nz * 5.5;
+    p.vy = JUMP * 1.15;
+    tell('kickoff', 1);
+    return false;
+  }
+  if (!still || ++wall.t > WALL_TICKS || my < 0.1 || wx * wall.nx + wz * wall.nz > 2.5 || p.pressed & BUTTON.dash) {
+    p.wall = null;
+    p.wallRest = 16;
+    return false;
+  }
+  p.wall = { ...still, t: wall.t };
+  p.vx = ax * ALONG - still.nx * 0.8;
+  p.vz = az * ALONG - still.nz * 0.8;
+  p.vy -= 5 * DT;
+  p.dash = 0;
+  const before = Math.floor(p.strode / 1.7);
+  p.strode += ALONG * DT;
+  if (Math.floor(p.strode / 1.7) !== before) tell('step', 0.9);
+  moveBody(space, p, DT);
+  p.offGround = p.grounded ? 0 : 9;
+  if (p.grounded) p.wall = null;
+  return true;
+}
+
+/** A wall on the left or right, from the knee to over the head. The body runs beside it, never into it. */
+function wallBeside(space: Space, p: Player, ax: number, az: number, on?: { nx: number; nz: number }): { nx: number; nz: number } | null {
+  for (const side of on ? [on.nx * -az + on.nz * ax > 0 ? -1 : 1] : [1, -1]) {
+    const [dx, dz] = on ? [-on.nx, -on.nz] : [-az * side, ax * side];
+    // A little ahead as well, so that a wall at an angle is found in time.
+    const [lx, lz] = on ? [dx, dz] : [dx * 0.94 + ax * 0.34, dz * 0.94 + az * 0.34];
+    const low = space.ray(p.x, p.y + 0.35, p.z, lx, 0, lz, 0.95, false);
+    const high = space.ray(p.x, p.y + 1.5, p.z, lx, 0, lz, 0.95, false);
+    if (!low || !high || Math.abs(low.ny) > 0.5 || (low.nx !== high.nx || low.nz !== high.nz)) continue;
+    // Not head on.
+    if (ax * low.nx + az * low.nz < -0.8) continue;
+    return { nx: low.nx, nz: low.nz };
+  }
+  return null;
+}
+
 
 /** Looks for an edge ahead that hands can reach and a body can stand on. */
 function tryClimb(space: Space, p: Player, wx: number, wz: number, reach = REACH): boolean {

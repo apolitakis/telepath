@@ -6,6 +6,7 @@ import { flat } from './block.ts';
 import { bodyMaterial, type Paint } from './body.ts';
 import { sculpt, type Lump } from './clay.ts';
 import { Hand, POSES } from './hands.ts';
+import { WOKE } from './lucid.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import { handful, sign, WIRE } from './powers.ts';
 
@@ -111,7 +112,20 @@ export class Stands {
           for (const [y, long, thick] of [[0.0, 0.05, 0.022], [0.075, 0.022, 0.018]]) this.shards.add(new Vector3(x, mid.y + y + Math.abs(Math.sin(t * 12)) * 0.01, mid.z), UP, long * (1 - n * 0.1), thick * (1 - n * 0.16), PLAIN, (1.6 - n * 0.32) * Math.sin(t * Math.PI));
         }
       } else if (kit.id === 'borrow') sign(this.lines, THINGS[Math.floor(seconds / 1.3) % 4], mid, new Vector3(1, 0, 0).applyQuaternion(root.quaternion), UP, 0.085, seconds, 0.9);
-      else for (const r of [0.1, 0.055, 0.02]) {
+      else if (kit.id === 'lucid') {
+        // A bullet that was told to stop, and the rings it left in the air.
+        const way = new Vector3(1, 0, 0).applyQuaternion(root.quaternion);
+        const back = new Vector3(0, 0, 1).applyQuaternion(root.quaternion);
+        const turn = seconds * 2.4;
+        this.shards.add(mid.clone(), way, 0.055, 0.016, PLAIN, 1.8);
+        this.shards.add(mid.clone().addScaledVector(way, 0.02), UP.clone().multiplyScalar(Math.cos(turn)).addScaledVector(back, Math.sin(turn)), 0.02, 0.005, PLAIN, 1.4);
+        for (let n = 0; n < 4; n++) {
+          const t = (seconds * 0.35 + n / 4) % 1;
+          const r = 0.022 + t * 0.06;
+          const from = mid.clone().addScaledVector(way, 0.05 + t * 0.15);
+          this.lines.add((k, out) => void out.copy(from).addScaledVector(UP, Math.cos(k * Math.PI * 2) * r).addScaledVector(back, Math.sin(k * Math.PI * 2) * r * 0.9).addScaledVector(way, Math.cos(k * Math.PI * 2) * r * 0.35), WOKE, () => 0.004, () => 1.6 * Math.sin(t * Math.PI), 1);
+        }
+      } else for (const r of [0.1, 0.055, 0.02]) {
         // An eye that looks around.
         const look = r < 0.09 ? Math.sin(seconds * 1.6) * 0.03 : 0;
         const across = new Vector3(1, 0, 0).applyQuaternion(root.quaternion);
@@ -130,5 +144,5 @@ export class Stands {
 const UP = new Vector3(0, 1, 0);
 const PLAIN = new Color(0xfff3c8);
 const SHOW = {
-  whom: POSES.point, wish: POSES.point, dream: POSES.plant, send: POSES.fling, join: POSES.beckon, conduct: POSES.raise, borrow: POSES.pull, give: POSES.fling, take: POSES.pull, throw: POSES.fling, tie: POSES.pinch, knot: POSES.wrist, place: POSES.plant, trade: POSES.flip, forget: POSES.wipe, echo: POSES.snap, enter: POSES.reach, twitch: POSES.claw,
+  hold: POSES.hold, push: POSES.shove, whom: POSES.point, wish: POSES.point, dream: POSES.plant, send: POSES.fling, join: POSES.beckon, conduct: POSES.raise, borrow: POSES.pull, give: POSES.fling, take: POSES.pull, throw: POSES.fling, tie: POSES.pinch, knot: POSES.wrist, place: POSES.plant, trade: POSES.flip, forget: POSES.wipe, echo: POSES.snap, enter: POSES.reach, twitch: POSES.claw,
 } as const satisfies Record<keyof typeof HALVES, unknown>;

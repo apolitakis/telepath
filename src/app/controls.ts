@@ -138,6 +138,11 @@ export class Controls {
     return [0.006, 0.07, 0.12][this.settings.help] * (this.device === 'keys' ? 1 : 1.5);
   }
 
+  /** Something was pressed since the last tick. */
+  get fresh(): boolean {
+    return this.tapped !== 0;
+  }
+
   read(): InputFrame {
     let right = 0;
     let ahead = 0;

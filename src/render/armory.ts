@@ -1,4 +1,4 @@
-import { Euler, Group, Matrix4, Mesh, Vector3 } from 'three';
+import { Euler, Group, Matrix4, Mesh, Vector3, type ShaderMaterial } from 'three';
 import type { Arm, GunId } from '../sim/guns.ts';
 import type { Hold } from './grips.ts';
 import { holding, type Triple } from './grips.ts';
@@ -192,7 +192,7 @@ export const ARMS: Record<GunId, Look> = {
   },
   dart: {
     files: ['dart', 'dart-barrel', 'dart-needle'], muzzle: [0, 0.062, -0.247], port: null, brass: 0, flame: 0, throws: 0.35,
-    up: pose('dart', [0.1, -0.108, -0.42]), load: pose('dart', [0.12, -0.12, -0.43], [0.84, 0.34, -0.2], DOWN),
+    up: pose('dart', [0.1, -0.108, -0.42]), load: pose('dart', [0.12, -0.12, -0.43], [0.84, -0.34, 0.12], DOWN),
     move({ parts }, now) {
       const t = now.load;
       const [barrel, needle] = [parts['dart-barrel'], parts['dart-needle']];
@@ -213,13 +213,13 @@ export const ARMS: Record<GunId, Look> = {
 };
 
 /** Puts one together out of its files. The first is what the others sit on. */
-export function assemble(id: GunId): Gear {
+export function assemble(id: GunId, wear = (m: ShaderMaterial): ShaderMaterial => m): Gear {
   const root = new Group();
   const parts: Record<string, Group> = {};
   for (const file of ARMS[id].files) {
     const part = new Group();
     for (const { shape, material } of thing(file)) {
-      const mesh = new Mesh(shape, material);
+      const mesh = new Mesh(shape, wear(material));
       mesh.frustumCulled = false;
       part.add(mesh);
     }

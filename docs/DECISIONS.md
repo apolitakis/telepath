@@ -159,9 +159,14 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Signs color the wall they hang on,** each part by its four nearest. They are plain lamps without shadows. Undo in `glows`, `src/render/night-city.ts`
 
 
-## Guns, on trial
+## Guns
 
-- **The player can hold a gun.** Alex asked to try it on 1 January and doubts that it stays, so this overrides the default in `SPEC.md`. The setting Guns turns all of it off. To delete it: `src/sim/guns.ts`, `src/content/guns.ts`, `src/audio/guns.ts`, `src/render/guns.ts`, `litter.ts` and `wounds.ts`, `tests/guns.test.ts`, `art/props/pistol*` and `public/props/pistol*`, then what no longer compiles
+- **The player can hold a gun, and has seven to choose from.** Alex asked to try one on 1 January and on the same day for a bigger roster, with powers still the better answer. The setting Guns turns all of it off. The rules are in `src/sim/guns.ts`, the numbers in `src/content/guns.ts`, what each is made of and how it is held in `src/render/armory.ts`, the cards in `art/props`
+- **Every gun has one job.** Pistol: none in particular, and easy. Revolver: armor, in two hits, and everybody hears it. Twin machine pistols: a lot at once, thrown away when empty, and no hand left for a power. Shotgun: moves people, opens locks. Carbine: bursts that climb, so aim low. Marksman's rifle: through armor, a body and half a meter of wall, and too heavy for an untrained hand. Dart gun: silent sleep for bare skin. A guard's gun: what it always was
+- **Hold the gun button to choose.** `Z` or right on the cross, a fifth of a second. The world stops, shelves rush in, the gun you look at comes closer, and letting go takes it. A short press still draws and puts away. Undo in `reach`, `src/sim/guns.ts`, and `src/render/shelves.ts`
+- **Rounds are free, loading isn't.** Every gun remembers how many it has left while it hangs on the shelf
+- **Borrowed training brings the rifle closer.** There is no scope to look through. While you Listen to a trained mind the view narrows and turns slower. Undo with `zoom` in `src/app/main.ts`
+- **Darts need bare skin.** On a guard only the neck from behind, from within 3 meters. The others forget what they were angry about before they sleep
 - **The bullet goes where the barrel points, not where you look.** The dot shows it. Nothing is rolled behind your back: a miss is a hand that wandered
 - **Listen steadies it.** Only a trained mind within 18 m helps, a helmet doesn't stop it, a Listener who shuts you up does
 - **Four plates on a guard, each with its own count.** Under a broken one is yellow fiber, so you can see where to aim from across the plaza. A pistol needs about 8 hits in the chest for a guard and 3 for a bystander

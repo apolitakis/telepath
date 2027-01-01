@@ -162,6 +162,8 @@ export class Guns {
   pose(w: World, side: 'left' | 'right'): Omit<Move, 'left'> | null {
     const { arm } = w;
     if (!arm.kinds || w.powers.ride || w.powers.echo || w.player.climb) return null;
+    // Out of the way while you choose.
+    if (arm.shelves) return { pose: { ...POSES.feed, at: [0.2, -0.5, -0.3] }, stiff: 260, damp: 0.9 };
     const { load, rack } = this.times(w);
     const look = ARMS[arm.kind];
     const loading = load > 0.04 && load < 0.9;

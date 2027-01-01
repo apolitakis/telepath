@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, Quaternion, Euler, type Material, type PerspectiveCamera } from 'three';
+import { AdditiveBlending, BoxGeometry, Color, Euler, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Vector4, type Material, type PerspectiveCamera } from 'three';
 import type { GunId } from '../sim/guns.ts';
 import type { World } from '../sim/world.ts';
 import { assemble, ease, middle, rest, type Gear } from './armory.ts';
@@ -14,6 +14,10 @@ const SIDE = 3.4;
 const COME = 0.26;
 const GO = 0.16;
 
+/** Lamps of their own, since a street at night shows black guns as holes: to the side, up, toward you, and how strong. The last one follows your eyes. */
+const LAMPS = [[-0.9, 0.75, 0.75, 0.62], [0.9, 0.75, 0.75, 0.62], [0, -0.7, 0.55, 0.2], [0, 0, 0.55, 0.9]] as const;
+const WHITE = new Color(0.86, 0.95, 1);
+
 interface Hung { id: GunId; gear: Gear; hook: Group; near: number; row: number }
 interface Row { root: Group; up: number; from: 1 | -1 }
 
@@ -27,14 +31,27 @@ export class Shelves {
   private yaw = 0;
   private pitch = 0;
   private readonly turn = new Quaternion();
+  private readonly lit = { thoughtAt: { value: LAMPS.map(() => new Vector4(0, -99, 0, 1)) }, thoughtColor: { value: LAMPS.map(() => new Color(0, 0, 0)) } };
+  private readonly worn = new Map<ShaderMaterial, ShaderMaterial>();
+  /** The street steps back while you choose. */
+  private readonly dusk = new Mesh(new PlaneGeometry(16, 12), new MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0, depthWrite: false }));
 
   constructor() {
-    this.group.visible = false;
+    this.group.visible = this.dusk.visible = false;
+    this.dusk.position.z = -2.4;
+    this.dusk.renderOrder = -10;
   }
+
+  /** The same paint under these lamps. */
+  private wear = (m: ShaderMaterial): ShaderMaterial => {
+    let own = this.worn.get(m);
+    if (!own) this.worn.set(m, (own = new ShaderMaterial({ side: m.side, defines: { ...m.defines }, transparent: m.transparent, depthWrite: m.depthWrite, blending: m.blending, alphaToCoverage: m.alphaToCoverage, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: { ...m.uniforms, ...this.lit } })));
+    return own;
+  };
 
   /** Needs the files. What hangs where is told by the rules. */
   fill(): void {
-    const steel = hard(0x2b2e33, 0.42, 0.85);
+    const steel = this.wear(hard(0x1c1e22, 0.45, 0.6));
     const strip = new MeshBasicMaterial({ color: new Color(0.62, 0.78, 0.86).multiplyScalar(0.9), blending: AdditiveBlending });
     this.strip = strip;
     const bar = (to: Group, material: Material, w: number, h: number, d: number, x: number, y: number, z: number): void => {
@@ -57,6 +74,8 @@ export class Shelves {
     }
   }
   private strip: MeshBasicMaterial | null = null;
+  private readonly spot = new Vector3();
+  private readonly off = new Vector3();
 
   /** One of each that has a place, the first time anybody asks. */
   private hang(w: World): void {
@@ -64,7 +83,7 @@ export class Shelves {
       if (!kind.shelf) continue;
       const [left, up] = kind.shelf;
       const row = this.rows.findIndex((r) => Math.abs(r.up - up) < 0.05);
-      const gear = assemble(kind.id);
+      const gear = assemble(kind.id, this.wear);
       const hook = new Group();
       const m = middle(kind.id);
       gear.root.position.copy(m).negate();
@@ -81,8 +100,9 @@ export class Shelves {
   update(w: World, hands: Hands, camera: PerspectiveCamera, dt: number): void {
     const { shelves } = w.arm;
     this.here = Math.max(0, Math.min(1, this.here + (shelves ? dt / COME : -dt / GO)));
-    this.group.visible = this.here > 0 && this.rows.length > 0;
-    if (!this.group.parent) hands.root.add(this.group);
+    this.group.visible = this.dusk.visible = this.here > 0 && this.rows.length > 0;
+    if (!this.group.parent) hands.root.add(this.group, this.dusk);
+    this.dusk.material.opacity = 0.8 * ease(this.here, 0, 1);
     if (!this.group.visible) return;
     if (shelves) {
       this.yaw = shelves.yaw;
@@ -100,16 +120,18 @@ export class Shelves {
     for (const h of this.hung) {
       const mine = shelves?.pick === h.id;
       h.near += ((mine ? 1 : 0) - h.near) * (1 - Math.exp(-dt * 18));
-      h.hook.position.z = h.near * 0.2;
+      h.hook.position.z = h.near * 0.3;
       h.hook.position.y = h.near * 0.02;
       h.hook.rotation.set(0, Math.PI / 2 - h.near * 0.32, 0);
     }
+    this.group.updateMatrixWorld(true);
+    LAMPS.forEach(([x, y, z, power], i) => {
+      const on = i === 3 ? this.hung.find((h) => h.id === shelves?.pick) : undefined;
+      const at = on ? on.hook.getWorldPosition(this.spot) : this.spot.set(0, 0, -AWAY).applyMatrix4(this.group.matrixWorld);
+      at.add(this.off.set(x, y + (on ? 0.25 : 0), z).applyQuaternion(this.group.getWorldQuaternion(this.turn)));
+      this.lit.thoughtAt.value[i].set(at.x, at.y, at.z, 4);
+      this.lit.thoughtColor.value[i].copy(WHITE).multiplyScalar(i === 3 && !on ? 0 : power * this.here);
+    });
     if (this.strip) this.strip.color.setRGB(0.62, 0.78, 0.86).multiplyScalar(0.5 + this.here * 0.6);
   }
-
-  /** Where the chosen one is, for whoever wants to light it. */
-  get open(): number {
-    return this.here;
-  }
 }
-

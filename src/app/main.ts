@@ -184,9 +184,11 @@ let quiet = 0;
 let looked: GunId | null = null;
 function browse(): void {
   const pick = world.arm.shelves?.pick ?? null;
-  if (pick && pick !== looked) {
-    say(GUNS[pick].name, 1.3);
-    under.textContent = GUNS[pick].line;
+  // It stays until you have chosen, and a moment longer.
+  const now = pick ?? looked;
+  if (now && pick !== looked) {
+    say(GUNS[now].name, pick ? 60 : 1);
+    under.textContent = GUNS[now].line;
   }
   looked = pick;
 }

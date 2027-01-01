@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
+import { TIMES } from '../content/hours.ts';
 import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
@@ -33,6 +34,7 @@ import { Behind } from './behind.ts';
 import { lastSpot, stay } from './stay.ts';
 import { steer } from './steer.ts';
 import { Controls, type Tool } from './controls.ts';
+import { Clock } from './clock.ts';
 import { Demo } from './demo.ts';
 import { finished, keep, Lesson } from './lesson.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
@@ -47,6 +49,15 @@ const options = readOptions(location.search);
 const back = location.search ? null : lastSpot(__BUILD__);
 const settings = loadSettings(options.set);
 const radians = Math.PI / 180;
+const clock = new Clock(options.hour ?? TIMES[settings.time].at);
+/** To the next time of day, or the one before. */
+function pass(by: number): void {
+  if (worn !== 'night') return say('Time of day changes only in the Night city theme', 2.4);
+  settings.time = (clock.time + by + TIMES.length) % TIMES.length;
+  clock.go(settings.time, by, !options.manual);
+  keepSettings(settings);
+  say(TIMES[settings.time].name, 1.4);
+}
 /** An address that names something from the full set turns it on. */
 if (options.set.powers === undefined && (options.hands.length > 0 || ![options.system, options.lesson, options.demo].every((id) => ['', '0', '1', 'none', 'lucid', 'basics'].includes(id) || scenesFor(true).some((s) => s.id === id)))) settings.powers = 1;
 if (back) Object.assign(options, { map: back.map, situation: back.situation, at: [...back.at.slice(0, 3), ...back.at.slice(3).map((a) => (a * 180) / Math.PI)], hands: back.hands, system: back.system, god: back.god });
@@ -766,6 +777,7 @@ pages.tools = (): Row[] => {
       for (const p of world.people) Object.assign(p.mind, { feels: { what: FEELINGS[moods], much: 1, about: -1 }, wants: { do: 'post' } });
     } },
     { label: SETTINGS.city.label, tip: SETTINGS.city.tip, value: () => (SETTINGS.city.levels as readonly string[])[settings.city], change: (by) => { settings.city = cycle(CITIES.length, settings.city, by); pages.onSet(); } },
+    { label: SETTINGS.time.label, tip: 'Also on the [ and ] keys during play.', value: () => TIMES[settings.time].name, change: (by) => pass(by) },
     { head: 'Debug', label: 'Time Scale', value: () => ['Frozen', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'Affects everyone except you.' },
     { label: 'God Mode', value: () => (god ? 'On' : 'Off'), change: deify, tip: 'All weapons, with unlimited ammo, health and focus.' },
     { label: 'Mind Details', value: () => (showMinds ? 'Always' : basic() ? 'Off' : 'While Listening'), change: () => void (showMinds = !showMinds), tip: 'Shows what each character sees, believes, feels, wants and remembers.' },
@@ -851,6 +863,7 @@ pages.onSet = () => {
   keepSettings(settings);
   controls.pads.force = settings.vibration / 2;
   fits();
+  if (settings.time !== clock.time) clock.go(settings.time, 0, !options.manual);
   void dress();
 };
 pages.extra = () => (notes.length === 0 ? [] : [
@@ -1141,6 +1154,7 @@ function tool(what: Tool): void {
   else if (what === 'clip') void film();
   else if (what === 'skip') sound.skip(1);
   else if (what === 'map') pause('map');
+  else if (what === 'earlier' || what === 'later') pass(what === 'later' ? 1 : -1);
   else if (what === 'freeze' && !demo.on) {
     world.still = !world.still;
     speed = world.still ? 0 : 1;
@@ -1245,6 +1259,8 @@ function frame(now: number): void {
     world.sky += dt;
   }
   if (running && !dressing && pace.frame(dt)) view.scale = pace.scale;
+  clock.update(dt, settings.cycle, running && !dressing);
+  settings.time = clock.time;
   // Behind the page where a clip is made the picture waits, which makes it quicker.
   // The map covers everything, so nothing is drawn behind it.
   if (pages.open === 'map') map.draw(ui);
@@ -1336,6 +1352,7 @@ function show(part: number, paint = true): void {
   }
   for (const { root } of [lesson, panel]) root.classList.toggle('away', pages.open !== null);
   corner();
+  view.hours.hour = clock.hour;
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening && !basic(), showMinds);
   voices.root.hidden = pages.open !== null;
@@ -1387,6 +1404,7 @@ export interface Handle {
   draw(): void;
   view: View;
   controls: Controls;
+  clock: Clock;
   pages: Pages;
   poses: Record<string, Pose>;
   /** What the police know, 0 to 5. */
@@ -1418,6 +1436,7 @@ window.telepath = {
   },
   view,
   controls,
+  clock,
   pages,
   poses: POSES,
   want: (level) => { police(); want(world, level); },

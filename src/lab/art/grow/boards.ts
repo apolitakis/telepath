@@ -265,7 +265,7 @@ export function growScreen(renderer: WebGLRenderer, at: [number, number, number]
   g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const object = new Mesh(g, new ShaderMaterial({
-    glslVersion: GLSL3, uniforms: { map: { value: shown.texture }, rain: { value: rain.texture }, seconds: { value: 0 }, squeeze: { value: 0 } },
+    glslVersion: GLSL3, uniforms: { ...mileUniforms, map: { value: shown.texture }, rain: { value: rain.texture }, seconds: { value: 0 }, squeeze: { value: 0 } },
     vertexShader: 'out vec3 vWorld; out vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */ `${base(true)} in vec3 vWorld; in vec2 vUv; uniform sampler2D map;
       void main() {
@@ -406,7 +406,7 @@ export function growMany(renderer: WebGLRenderer, signs: readonly Plain[]): Sign
       uniform sampler2D map;
       void main() {
         vec4 weather = texture(rain, vec2(vWorld.x + vWorld.z, vWorld.y) / 3.0); weather.rgb *= weather.rgb;
-        vec3 from, mean, c = vec3(0.035) * (1.0 - 0.5 * weather.r) * lit(vWorld, normalize(vN), from, mean);
+        vec3 from, mean, c = vec3(0.035) * (1.0 - 0.5 * weather.r) * (lit(vWorld, normalize(vN), from, mean) + sunOn(vWorld, normalize(vN)));
         if (vFace > 0.5) {
           vec3 t = texture(map, vUv).rgb;
           // One in fifteen has a bad contact.

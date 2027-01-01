@@ -231,12 +231,22 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         else {
           seen = skyGlow(r) * 1.3;
         #ifdef ALONE
+          // The sun flares in panes that stand right for it.
+          float flare = max(dot(r, dayWay), 0.0);
+          if (daySun.r > 0.0) seen += daySun * (5.0 * pow(flare, 700.0) + 0.5 * pow(flare, 40.0)) * dayShadow(vWorld, n, 1.3);
+        #endif
+        #ifdef ALONE
           // The rest of the city, from a picture taken in the middle of it. What's in it stands about 90 meters away.
           vec3 p = vWorld - cityAt.xyz; float b_ = dot(p, r), h_ = b_ * b_ - dot(p, p) + 8100.0;
-          if (cityAt.w > 0.0 && h_ > 0.0) seen = min(textureLod(city, p + r * (sqrt(h_) - b_), 0.6 + 2.0 * weather.g).rgb, vec3(14.0));
+          if (cityAt.w > 0.0 && h_ > 0.0) seen = min(textureLod(city, p + r * (sqrt(h_) - b_), 0.6 + 2.0 * weather.g).rgb, vec3(14.0)) + (daySun.r > 0.0 ? daySun * 4.0 * pow(flare, 700.0) * dayShadow(vWorld, n, 1.3) : vec3(0.0));
         #endif
         }
         vec3 e = lit(vWorld + n * 0.4, n, from, mean);
+        #ifdef ALONE
+          e += sunOn(vWorld, n);
+          // By day most lamps are off, and daylight falls a little way in.
+          room = room * mix(1.0, 0.45, dayHow.x) + e * vec3(0.055, 0.052, 0.046) * dayHow.x * (0.5 + pane.y);
+        #endif
         vec3 pane_ = room * vec3(0.86, 0.95, 0.93) * (1.0 - mirror) + seen * mirror * vec3(0.92, 1.0, 1.02) + e * 0.018 * (0.4 + weather.g + weather.r);
         vec3 solid;
         if (kind == 1 || kind == 3) {

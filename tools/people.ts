@@ -4,11 +4,11 @@ import { mkdirSync } from 'node:fs';
 import { launch, openGame, serve, watchForProblems } from './browser.ts';
 
 const STATES: Record<string, string> = {
-  stand: '', walk: 'p.vx = 0; p.vz = 1.5; p.strode = 1.2;', ready: 'p.mind.wants = { do: "search", x: 0, y: 0, z: 0, left: 1 };', aim: 'p.gun.phase = "aim"; p.gun.t = 20;',
+  stand: '', walk: 'p.vx = 0; p.vz = 1.5; p.steps = 0.05;', ready: 'p.mind.wants = { do: "search", x: 0, y: 0, z: 0, left: 1 };', aim: 'p.gun.phase = "aim"; p.gun.t = 20;',
   fear: 'p.mind.feels = { what: "fear", much: 1, about: -1 };', cower: 'p.mind.feels = { what: "fear", much: 1, about: -1 }; p.low = 1;',
   anger: 'p.mind.feels = { what: "anger", much: 1, about: -1 };', calm: 'p.mind.feels = { what: "calm", much: 1, about: -1 };',
   grief: 'p.mind.feels = { what: "grief", much: 1, about: -1 }; p.low = 1;', longing: 'p.mind.feels = { what: "longing", much: 1, about: -1 };',
-  daze: 'p.daze = p.dazed = 20;', crack: 'p.daze = p.dazed = 60;', cover: 'p.mind.wants = { do: "fight", who: 0 }; p.low = 1;', run: 'p.vx = 0; p.vz = 4.2; p.strode = 0.3;',
+  daze: 'p.daze = p.dazed = 20;', crack: 'p.daze = p.dazed = 60;', cover: 'p.mind.wants = { do: "fight", who: 0 }; p.low = 1;', run: 'p.vx = 0; p.vz = 4.2; p.steps = 0.3;',
 };
 mkdirSync('out/people', { recursive: true });
 const kind = process.argv[2] ?? 'guard';

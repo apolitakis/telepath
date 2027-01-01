@@ -7,7 +7,7 @@
  */
 import { hitPart, hurl, lowest, newDoll, PART, PARTS, stepDoll, strike, strikePose, wake, want, way, weight, type Doll, type Post } from './doll.ts';
 import type { Zone } from './guns.ts';
-import { clamp, length, length3, sin } from './math.ts';
+import { clamp, cos, length, length3, sin } from './math.ts';
 import type { Person } from './people.ts';
 import { turnTo } from './walker.ts';
 import type { World } from './world.ts';
@@ -62,7 +62,7 @@ export function giveWay(w: World, p: Person, by: number): Limp {
   }
   const doll = newDoll(p.x, p.y, p.z, p.yaw, p.vx, p.vy, p.vz, p.kind.gun && !p.disarmed);
   const luck = (p.id * 7.31 + w.tick * 0.617) % 1000;
-  const step = sin((p.strode / 1.6) * Math.PI) * clamp(length(p.vx, p.vz) / 3, 0, 1) * 0.5;
+  const step = cos(p.steps * Math.PI) * clamp(length(p.vx, p.vz) / 3, 0, 1) * 0.5;
   stand(doll, p, step, chance(luck, 1));
   strikePose(doll, p.y);
   const quick = (n: number, lo: number, hi: number): number => Math.floor(lo + chance(luck, n) * (hi - lo));

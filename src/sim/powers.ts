@@ -26,7 +26,7 @@
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { believe, copyMind, NOBODY, OPPOSITE, PLAYER, remember, ruling, sideOf, STRONG, type Feeling } from './mind.ts';
-import { headOf, hit, HEAD, landed, say, shoot, shove, type Person } from './people.ts';
+import { headOf, hit, HEAD, landed, say, shoot, shove, stride, type Person } from './people.ts';
 import { conduct, join, stepChoir } from './choir.ts';
 import { hold, lucid, push, stepLucid, type Grip } from './lucid.ts';
 import { dream, send, SHAPES, stepMirages, type Dream, type Mirage, type Shape } from './mirage.ts';
@@ -888,12 +888,10 @@ function stepKnots(w: World, input: InputFrame): void {
 
 /** A body that somebody else moves: legs, gravity and doors. */
 export function carryBody(w: World, p: Person): void {
-  const before = Math.floor(p.strode / 1.6);
   const [x, z] = [p.x, p.z];
   p.vy -= 19 * DT;
   landed(w, p, moveBody(w.space, p, DT));
-  p.strode += length(p.x - x, p.z - z);
-  if (Math.floor(p.strode / 1.6) !== before) tell(w, 'tread', 0.5, p.x, p.y, p.z, p.id);
+  stride(w, p, x, z, 0.5);
 }
 
 /** The hands do their one thing, wherever they point. */

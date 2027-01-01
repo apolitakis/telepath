@@ -2,7 +2,7 @@ import { HalfFloatType, LinearFilter, Matrix4, NearestFilter, Vector3, WebGLRend
 import type { Area } from '../content/area.ts';
 import { AIR_PARS } from '../content/probes.ts';
 import { Press } from '../lab/art/grow/surfaces.ts';
-import { shared } from './light.ts';
+import { BLOCK_PARS, shared, sharedBlock } from './light.ts';
 import { MILE_PARS, mileUniforms } from './mile-light.ts';
 import { Smoke } from './smoke.ts';
 
@@ -31,6 +31,7 @@ export class NightAir {
       float deep(float d) { return near * far / (far - d * (far - near)); }`;
     this.look = Press.shader(/* glsl */ `out vec4 o; ${place}
       uniform highp sampler3D airR, airG, airB, grain; uniform float time;
+      ${BLOCK_PARS}
       ${AIR_PARS}
       ${MILE_PARS}
       float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -71,7 +72,8 @@ export class NightAir {
           glow += m * thick * ds * exp(-gone);
         }
         o = vec4(max(glow, vec3(0.0)), 1.0 - shut);
-      }`, { ...this.eye, ...mileUniforms, airR: shared.airR, airG: shared.airG, airB: shared.airB, airFrom: shared.airFrom, airMany: shared.airMany, airCell: shared.airCell, airBetween: shared.airBetween, airHigh: shared.airHigh, airLayers: shared.airLayers, grain: this.smoke.grain, time: shared.time });
+      }`, { ...this.eye, ...mileUniforms, airR: shared.airR, airG: shared.airG, airB: shared.airB, grain: this.smoke.grain, time: shared.time });
+    this.look.uniformsGroups = [sharedBlock];
     this.blur = Press.shader(/* glsl */ `out vec4 o; ${place} uniform sampler2D from;
       void main() {
         vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, u, 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;

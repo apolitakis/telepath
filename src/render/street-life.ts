@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, InstancedBufferGeometry, PlaneGeometry, ShaderMaterial } from 'three';
 import type { Area, Lane } from '../content/area.ts';
 import { GRAIN } from './grain.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 /** The layer of flat smoke, which puddles mirror, and eyes see only when the Smoke setting is at its lowest. */
 export const FLAT = 1;
@@ -95,7 +95,7 @@ function carShape(): BufferGeometry {
 }
 
 const carPaint = (): ShaderMaterial => new ShaderMaterial({
-  uniforms: shared,
+  uniformsGroups: [sharedBlock], uniforms: shared,
   vertexShader: /* glsl */ `
     attribute float what;
     varying vec3 vPlace, vNormal, vPaint, vOn, vUp;
@@ -175,7 +175,7 @@ function steam(vents: Area['vents']): Mesh {
   g.setAttribute('how', new InstancedBufferAttribute(new Float32Array(how), 4));
   g.instanceCount = from.length / 4;
   const mesh = new Mesh(g, new ShaderMaterial({
-    uniforms: shared, transparent: true, depthWrite: false,
+    uniformsGroups: [sharedBlock], uniforms: shared, transparent: true, depthWrite: false,
     vertexShader: /* glsl */ `
       attribute vec4 from, how;
       uniform float time;

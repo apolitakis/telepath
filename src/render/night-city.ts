@@ -6,7 +6,7 @@ import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import { GRAIN } from './grain.ts';
 import { mileGround } from './block.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { shineMile } from './mile-light.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
 import { RIPPLES, rings } from './ripples.ts';
@@ -86,7 +86,7 @@ export class NightCity {
     g.rotateX(-Math.PI / 2);
     g.translate(0, CANAL.y, (CANAL.z0 + CANAL.z1) / 2);
     const mesh = new Mesh(g, new ShaderMaterial({
-      uniforms: { ...shared, ...rings, picture: this.picture },
+      uniformsGroups: [sharedBlock], uniforms: { ...shared, ...rings, picture: this.picture },
       vertexShader: 'varying vec3 vPlace; void main() { vPlace = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
         uniform float time, waterSamples;
@@ -143,7 +143,7 @@ export class NightCity {
     const g = new BoxGeometry(CANAL.wide * 2, 4.4, 34);
     g.translate(0, CANAL.y + 1.9, CANAL.z1 + 17);
     const mesh = new Mesh(g, new ShaderMaterial({
-      uniforms: shared,
+      uniformsGroups: [sharedBlock], uniforms: shared,
       vertexShader: 'varying vec3 vPlace, vNormal; void main() { vPlace = position; vNormal = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
         varying vec3 vPlace, vNormal;

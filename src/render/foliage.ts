@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedBufferAttr
 import type { Look } from '../content/looks.ts';
 import type { Box } from '../content/shape.ts';
 import { Rng } from '../sim/rng.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 const leafColor = { value: new Color() };
 const leafSecond = { value: new Color() };
@@ -86,7 +86,7 @@ export function foliage(boxes: readonly Box[], look: Look, sprigs: readonly numb
   g.setAttribute('how', new InstancedBufferAttribute(new Float32Array(how), 3));
   g.instanceCount = at.length / 3;
   const mesh = new Mesh(g, new ShaderMaterial({
-    uniforms: { ...shared, leafColor, leafSecond, leafStrip }, side: DoubleSide, vertexShader: VERTEX,
+    uniformsGroups: [sharedBlock], uniforms: { ...shared, leafColor, leafSecond, leafStrip }, side: DoubleSide, vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
       uniform vec3 leafColor, leafSecond;
       varying vec3 vPlace, vOut;

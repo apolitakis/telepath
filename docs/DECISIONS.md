@@ -109,4 +109,6 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Goods in machines are brands of this city,** with names, flavors and prices that belong to it: a drink called MUTE, plugs against other people's thoughts, a train ticket to Yesterday. No real brand, and nothing that looks like one. Undo in `tools/forge/brands.py`
 - **The light inside machines is a photo for one place to stand,** not worked out live. Highlights on cans don't move when you walk past, and in exchange a bottle looks like a bottle. Undo by leaving out `shine`
 - **Two machines beside the drinks sell things:** snacks, and toys in capsules. Full recycling boxes stand next to them, as they do in Japan
-
+- **Towers are built from copied parts,** because Alex asked for more polygons and sharper surfaces on them. Six kinds of fronts, each with its own frames, sills, balconies, railings, cooling units and pipes, drawn whole within 55 meters and as outlines to 190. They wear the street's photographs. Undo with the setting Towers on Plain, or per part in `PARTS`, `src/lab/art/grow/fronts.ts`
+- **Windows on the towers mirror one picture of the city,** taken once from the middle of the map, so cars that fly past don't show in them. Undo in `mirrors`, `src/render/night-city.ts`
+- **Signs color the wall they hang on,** each part by its four nearest. They are plain lamps without shadows. Undo in `glows`, `src/render/night-city.ts`

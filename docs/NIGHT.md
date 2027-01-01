@@ -31,6 +31,8 @@ No way of making things won everything, so each does what it was best at.
 |---|---|
 | Walls, floors, stairs, doors, furniture as boxes | `src/content/district.ts` |
 | Signs, lamps, towers, props, flying cars | `src/content/district-city.ts` |
+| How tower fronts are built: one bay of one floor per kind, drawn near and far | `src/lab/art/grow/fronts.ts` |
+| What tower fronts are made of, and the rooms behind their windows | `src/render/night-towers.ts`, `src/lab/art/grow/glass.ts` |
 | People and situations | `src/content/district-people.ts` |
 | What everything looks like | `src/render/dress/district.ts` |
 

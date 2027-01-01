@@ -449,7 +449,7 @@ export interface More {
   glows?: readonly Glow[];
 }
 /** How far every edge is drawn, and how far off posts, sills and balconies are real. In meters. */
-const REACH: readonly [near: number, mid: number][] = [[18, 70], [55, 190], [110, 320]];
+const REACH: readonly [near: number, mid: number][] = [[18, 70], [55, 190], [90, 320]];
 
 /** Builds the towers. The sky they stand in comes along unless `sky` is false. */
 export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {

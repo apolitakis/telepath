@@ -99,6 +99,8 @@ export interface Shine {
   wall?: number;
   /** Goes out now and then. Its light on the walls stays, so only for weak ones. */
   sick?: boolean;
+  /** The thing it belongs to is a model and looks lit by itself, so only its light is needed. */
+  own?: boolean;
 }
 
 /** Bulbs on the strings over the roof. */

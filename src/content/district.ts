@@ -439,15 +439,22 @@ export const LAMPS: readonly (readonly [x: number, z: number, turn: number, colo
   // The park and the square have white ones.
   [-55.5, -15, 90, 0xdbe8ff], [-50.2, -32, -90, 0xdbe8ff], [27.6, 20.5, 90, 0xdbe8ff], [42.6, 14.4, -90, 0xdbe8ff],
 ];
-/** Signals at the crossing: post, which way the arm points (0 is +x for it), and what it shows. */
-export const SIGNALS: readonly (readonly [x: number, z: number, turn: number])[] = [[7.5, 11.2, 180], [-7.5, -11.2, 0], [12.9, -6, 90], [-12.9, 6, -90]];
+/** Signals at the crossing: post, and its turn. At 0 the arm reaches toward +x and its lights look south. Cars keep left, and everybody walks at once. */
+export const SIGNALS: readonly (readonly [x: number, z: number, turn: number])[] = [[-7.5, 11.2, 0], [7.5, -11.2, 180], [12.9, 6, 90], [-12.9, -6, -90]];
+/** Bus stops: the middle of their back, and their turn. At 0 they're open to the south. */
+export const SHELTERS: readonly (readonly [x: number, z: number, turn: number])[] = [[8.95, 22, -90], [-8.95, -20, 90], [46.5, 7.35, 180], [-37, -7.27, 0]];
+/** From a thing's own place to the map's: x to its right, z out of its front. */
+export const placed = (x: number, z: number, turn: number, u: number, v: number): [x: number, z: number] => {
+  const a = (turn * Math.PI) / 180;
+  return [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)];
+};
 
 /** A file from public/props with a box around it: x, y, z, its turn in quarters, and how large it is. */
 export interface Stood { file: string; x: number; y: number; z: number; turn: number; size?: number }
 /** Half as wide, how high, and from where to where it goes forward. */
 const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
   vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 0.95, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], battery: [0.63, 2.16, 0, 1.16], gas: [0.5, 1.98, 0, 0.41],
-  bollard: [0.1, 0.95, -0.1, 0.1], bags: [0.5, 0.7, 0, 0.9], tank: [0.56, 2.1, -0.56, 0.56],
+  van: [0.76, 1.98, -1.72, 1.74], bollard: [0.1, 0.95, -0.1, 0.1], bags: [0.5, 0.7, 0, 0.9], tank: [0.56, 2.1, -0.56, 0.56],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1])[]): Stood[] => list.map(([n, south]) => ({ file: 'taxi', x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
 export const STOOD: readonly Stood[] = [
@@ -455,6 +462,8 @@ export const STOOD: readonly Stood[] = [
   { file: 'taxi', x: 5.5, y: ROAD, z: 35, turn: 0 }, { file: 'taxi', x: 5.5, y: ROAD, z: 41.5, turn: 0 }, { file: 'taxi', x: -5.5, y: ROAD, z: -31, turn: 180 }, { file: 'taxi', x: -29, y: ROAD, z: 4.2, turn: -90 }, { file: 'taxi', x: 47.5, y: ROAD, z: -4.2, turn: 90 },
   { file: 'taxi', x: -66.4, y: 0, z: -40, turn: 0 }, { file: 'taxi', x: 64, y: 0, z: 42, turn: 180 },
   ...parked(0.02, [[2, 1], [5, 1], [7, 0]]), ...parked(2.7, [[3, 0], [6, 1], [9, 0], [9, 1]]), ...parked(WALK, [[2, 1], [4, 0], [7, 1]]), ...parked(DECK_TOP, [[3, 0], [8, 0]]),
+  // Vans whose drivers will be right back.
+  { file: 'van', x: 20, y: ROAD, z: -4.3, turn: 90 }, { file: 'van', x: -52, y: ROAD, z: -4.3, turn: 90 }, { file: 'van', x: 5.6, y: ROAD, z: -29.5, turn: 0 }, { file: 'van', x: -5.6, y: ROAD, z: 31, turn: 180 }, { file: 'van', x: 64, y: 0, z: -30, turn: 180 }, { file: 'van', x: -15, y: 0, z: -36, turn: 90 }, { file: 'van', x: 56, y: 0, z: 48, turn: 90 }, { file: 'van', x: -18.16, y: 0.02, z: 45, turn: 180 },
   // Drinks, by twos and threes.
   ...[-57.6, -56.5, -55.4].map((x): Stood => ({ file: 'vending', x, y: 0, z: 12, turn: 180 })), ...[2, 3.1, 30, 31.1].map((x): Stood => ({ file: 'vending', x, y: DEEP, z: 6, turn: 180 })), ...[-6.6, -5.5].map((x): Stood => ({ file: 'vending', x, y: DEEP, z: 8, turn: 180 })),
   ...[-33.4, -32.3].map((z): Stood => ({ file: 'vending', x: 12.5, y: 0, z, turn: -90 })), { file: 'vending', x: 62, y: 0, z: 22.9, turn: -90 }, { file: 'vending', x: 51.4, y: 0, z: 30, turn: 180 }, { file: 'vending', x: 24.6, y: 0, z: 30, turn: 180 }, { file: 'vending', x: -46, y: 0, z: -14.2, turn: -90 },
@@ -480,7 +489,15 @@ const stoodIn = ({ file, x, y, z, turn }: Stood): Box[] => {
   const [[px, pz], [qx, qz]] = [at(-0.7, -1.5), at(0.7, 0.9)];
   return [body, box(Math.min(px, qx), y + 0.95, Math.min(pz, qz), Math.max(px, qx), y + 1.5, Math.max(pz, qz), 'metal', { hidden: true, clear: true })];
 };
+const shelter = ([x, z, turn]: readonly [number, number, number]): Box[] => ([
+  // Two panes and a lit poster behind, one pane to the side, a bench, and a roof to climb on.
+  [-1.98, 0, 0.06, 0.72, 2.12, 0.13, true], [0.72, 0, 0.06, 2, 2.14, 0.25, false], [-1.98, 0, 0.13, -1.9, 2.12, 1.2, true], [-1.86, 0, 0.2, 0.55, 0.47, 0.55, false], [-2.02, 2.36, -0.02, 2, 2.44, 1.47, false],
+] as const).map(([u0, y0, v0, u1, y1, v1, clear]) => {
+  const [[ax, az], [bx, bz]] = [placed(x, z, turn, u0, v0), placed(x, z, turn, u1, v1)];
+  return box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), 'metal', { hidden: true, clear });
+});
 const posts: Box[] = [
+  ...SHELTERS.flatMap(shelter),
   ...LAMPS.map(([x, z]) => box(x - 0.1, 0, z - 0.1, x + 0.1, 7, z + 0.1, 'metal', { hidden: true, clear: true })), ...SIGNALS.map(([x, z]) => box(x - 0.11, 0, z - 0.11, x + 0.11, 5.9, z + 0.11, 'metal', { hidden: true, clear: true })),
   ...STOOD.flatMap(stoodIn),
 ];

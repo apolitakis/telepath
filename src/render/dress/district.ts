@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, SIGNALS, STILTS, STOOD, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -27,9 +27,8 @@ const AMBER = 0xff7a24;
 const SAME: V3 = [0, 0, 0];
 
 export function district(s: Shape): void {
-  for (const h of CROSSING.shines) (h.kind === 'screen' ? screen : shine)(s, h);
+  for (const h of CROSSING.shines) if (!h.own) (h.kind === 'screen' ? screen : shine)(s, h);
   lampposts(s);
-  signals(s);
   houses(s);
   streets(s);
   market(s, DISTRICT_STALLS);
@@ -50,6 +49,7 @@ export function district(s: Shape): void {
   for (const { file, x, y, z, turn } of STOOD) if (file !== 'bollard') s.put([x, y, z], [0, turn, 0], 1, () => {
     const dark: Paint = { mat: 'rubber', color: 0x050505 };
     if (file === 'taxi') s.box(-0.72, 0.18, -2.05, 0.72, 0.3, 2.05, dark, 0.05);
+    else if (file === 'van') s.box(-0.62, 0.2, -1.6, 0.62, 0.34, 1.6, dark, 0.05);
     else if (file === 'scooter') s.box(-0.1, 0.12, -0.4, 0.1, 0.2, 0.4, dark, 0.03);
     else if (file === 'vending') s.box(-0.44, 0.06, 0.05, 0.44, 1.7, 0.6, dark, 0.03);
     else if (file === 'dumpster') s.box(-1.1, 0.2, 0.2, 1.1, 0.9, 1.1, dark, 0.05);
@@ -59,51 +59,9 @@ export function district(s: Shape): void {
 
 // --- In the street ---
 
+/** The posts are models. What burns in them is ours, since each lamp has aged to a color of its own. */
 function lampposts(s: Shape): void {
-  LAMPS.forEach(([x, z, turn], i) => s.put([x, 0, z], [0, turn, 0], 1, () => {
-    s.lathe([[0.19, 0], [0.19, 0.03], [0.13, 0.06], [0.12, 0.9], [0.1, 0.96], [0.075, 1.1], [0.055, 6.2], [0.05, 6.5]], DARK, { round: 12 });
-    s.tube([[0, 6.4, 0], [0, 6.78, 0.1], [0, 6.94, 0.4], [0, 6.98, 1], [0, 6.97, 1.62]], (t) => lerp(0.05, 0.036, t), DARK, 9);
-    s.box(-0.07, 0.3, 0.1, 0.07, 0.72, 0.13, STEEL, 0.01);
-    // What a post collects: a strap, a bill, a loop of cable, a small sign.
-    if (i % 3 === 0) s.put([0, 1.7, 0.085], SAME, 0.55, () => posters(s, SAME, 0, 1, i));
-    if (i % 3 === 1) s.put([0, 3.3, 0], [0, 90, 0], 1, () => {
-      s.box(0.05, -0.34, -0.02, 0.62, 0.3, 0.02, ZINC, 0.006);
-      for (const t of [0, 180]) s.put([0.335, -0.02, 0], [0, t, 0], 1, () => s.grid(1, 1, (u, v) => [lerp(-0.27, 0.27, u), lerp(-0.3, 0.3, v), 0.024], ART.at(`bill${(i * 5) % 8}` as 'bill0', { mat: 'art', color: 0x8a8274 }), () => [0, 0, -9]));
-    });
-    for (const y of [2.9, 2.95]) s.lathe([[0.075, y], [0.083, y + 0.01], [0.083, y + 0.03], [0.075, y + 0.04]], ZINC, { round: 10 });
-  }));
-}
-
-/** Three lamps under hoods. One of them is on. */
-function head(s: Shape, on: number): void {
-  s.box(-0.17, -0.52, -0.1, 0.17, 0.52, 0.1, BLACK, 0.03);
-  s.box(-0.27, -0.64, -0.13, 0.27, 0.64, -0.1, { mat: 'rubber', color: 0x0b0c0d }, 0.02);
-  [0xff2a18, 0xffa01c, 0x2dffa0].forEach((color, k) => s.put([0, 0.33 - k * 0.33, 0.1], SAME, 1, () => {
-    const lit = k === on;
-    s.grid(12, 2, (u, v) => [Math.cos(u * TAU) * 0.11 * v, Math.sin(u * TAU) * 0.11 * v, 0.03 * (1 - v)], lit ? light(color) : { mat: 'lacquer', color: [0x2a0806, 0x2a1a04, 0x06231a][k] }, () => [0, 0, -9]);
-    s.grid(10, 1, (u, v) => [Math.cos(u * Math.PI) * 0.13, Math.sin(u * Math.PI) * 0.13 + 0.005, v * 0.2], BLACK);
-  }));
-}
-function signals(s: Shape): void {
-  SIGNALS.forEach(([x, z, turn], i) => s.put([x, 0, z], [0, turn, 0], 1, () => {
-    const on = i < 2 ? 2 : 0;
-    s.lathe([[0.22, 0], [0.22, 0.04], [0.13, 0.08], [0.115, 1], [0.09, 5.9], [0, 5.95]], DARK, { round: 12 });
-    s.tube([[0, 5.5, 0], [1.2, 5.68, 0], [4.6, 5.78, 0]], (t) => lerp(0.07, 0.04, t), DARK, 9);
-    s.tube([[0, 4.7, 0], [1.5, 5.68, 0]], 0.03, DARK, 6);
-    const face = i < 2 ? (z > 0 ? 0 : 180) : x > 0 ? 90 : -90;
-    for (const along of [2.5, 4.4]) s.put([along, 5.3, 0], [0, face - turn, 0], 1, () => head(s, on));
-    s.put([0, 3.2, 0], [0, face - turn, 0], 1, () => s.put([0, 0, 0.2], SAME, 1, () => head(s, on)));
-    // For those who walk: a little figure, red or green, and a button.
-    for (const t of [90, 180]) s.put([0, 2.45, 0], [0, t, 0], 1, () => {
-      s.box(-0.16, -0.24, 0.1, 0.16, 0.24, 0.28, BLACK, 0.02);
-      for (const [y, c, lit] of [[0.11, 0xff2a18, on === 2], [-0.11, 0x2dffa0, on === 0]] as const) {
-        s.box(-0.022, y + 0.045, 0.282, 0.022, y + 0.085, 0.29, lit ? light(c) : BLACK, 0.004);
-        s.box(-0.035, y - 0.07, 0.282, 0.035, y + 0.035, 0.29, lit ? light(c) : BLACK, 0.004);
-      }
-      s.box(-0.06, -1.48, 0.1, 0.06, -1.28, 0.18, YELLOW, 0.01);
-      s.ball([0, -1.38, 0.185], 0.022, light(0xff5a3c), 8);
-    });
-  }));
+  for (const [x, z, turn, color] of LAMPS) s.put([x, 0, z], [0, turn, 0], 1, () => s.box(-0.1, 6.889, 1.78, 0.1, 6.897, 2.2, { mat: 'neon', color }, 0.002));
 }
 
 /** A shop that is still open: a deep window under a board, a door of glass, goods against the pane. */

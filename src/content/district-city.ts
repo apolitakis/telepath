@@ -1,5 +1,5 @@
 import type { Area, AreaRoom, Lane } from './area.ts';
-import { AW, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EDGE, HALL, HALL_ROOF, LAMPS, LEVELS, PODIUM, ROAD, STOOD, WALK } from './district.ts';
+import { AW, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EDGE, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, ROAD, SHELTERS, SIGNALS, STOOD, WALK } from './district.ts';
 import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.ts';
 
 /** The crossing by night: what shines in it, what its rooms are made of, and the towers on it and around it. */
@@ -78,8 +78,18 @@ const SHINES: readonly Shine[] = [
   ...([[20.8, 38, -29.05, 2.2, 12, 0, 0xff4fc4, 3], [55.5, 46, -29.05, 2.4, 14, 0, 0x4f9dff, 3], [44.35, 40, 30, 12, 3, -90, 0xff5a1c, 2.8], [-44.35, 34, 21, 2.4, 13, 90, 0xffe14a, 3], [-53, 30, 12.35, 9, 2.6, 180, 0x35ff8e, 2.8]] as Row[]).map((r, i): Shine => ({ ...board(r, 90 + i), power: r[7] * 0.7 })),
   // Street lamps hang over the road from the end of their arms.
   ...LAMPS.map(([x, z, turn, color]): Shine => {
-    const a = (turn * Math.PI) / 180;
-    return lamp(x + Math.sin(a) * 1.9, 6.85, z + Math.cos(a) * 1.9, color, 190, turn % 180 === 0 ? 0.32 : 0.8, turn % 180 === 0 ? 0.8 : 0.32);
+    const [u, v] = placed(x, z, turn, 0, 1.99);
+    return { ...lamp(u, 6.87, v, color, 190, turn % 180 === 0 ? 0.32 : 0.8, turn % 180 === 0 ? 0.8 : 0.32), own: true };
+  }),
+  // A small one on the back of the post is for the sidewalk.
+  ...LAMPS.map(([x, z, turn]): Shine => {
+    const [u, v] = placed(x, z, turn, 0, -0.66);
+    return { ...lamp(u, 4.38, v, 0xffdcae, 34, 0.24, 0.24), own: true };
+  }),
+  // Bus stops: a tube under the roof, and a poster that lights the sidewalk.
+  ...SHELTERS.flatMap(([x, z, turn]): Shine[] => {
+    const [[tx, tz], [px, pz]] = [placed(x, z, turn, 0, 0.7), placed(x, z, turn, 1.37, 0.27)];
+    return [{ ...lamp(tx, 2.28, tz, 0xe6f2ff, 46, turn % 180 === 0 ? 3.3 : 0.1, turn % 180 === 0 ? 0.1 : 3.3), own: true }, { at: [px, 1.22, pz], size: [1.13, 1.71], way: turn, color: 0xd6dcff, power: 1.5, kind: 'box', own: true }];
   }),
   // A bulb under the roof of every stall.
   ...DISTRICT_STALLS.map(([x, z], i): Shine => lamp(x, 2.35, z, i % 5 === 3 ? 0xe9fff4 : 0xffb46a, 30, 0.55, 0.55)),
@@ -135,6 +145,7 @@ const hung = (file: string, list: readonly (readonly [x: number, y: number, z: n
 const some = (n: number): number => { const v = Math.abs(Math.sin(n * 12.9898) * 43758.5453); return v - Math.floor(v); };
 const PROPS: readonly Prop[] = [
   ...STOOD.map(({ file, x, y, z, turn, size }): Prop => ({ file, at: [x, y, z], turn, size })),
+  ...([['streetlamp', LAMPS], ['signal', SIGNALS], ['shelter', SHELTERS]] as const).flatMap(([file, list]) => list.map(([x, z, turn]): Prop => ({ file, at: [x, 0, z], turn }))),
   ...hung('cctv', [[-17.4, 3.5, -10.35, 0], [-26.4, 3.5, -10.35, 0], [-12.35, 3.5, -19.6, 90], [-12.35, 3.5, -25.2, 90], [-40.6, 2.7, -34.15, 180], [12.35, 3.3, -13.4, -90], [25.2, 4, 29.85, 180], [45.2, 4, 29.85, 180], [-13.85, 2.9, 21.2, 90], [-38, 9.6, -16.7, 180], [-23.85, -1.4, -5, 90], [16.9, -1.5, 5.85, 180], [39.85, -1.4, 4.6, -90], [-4.5, -1.4, -13.3, 0], [33.2, 4.4, -10.3, 0]]),
   ...hung('transformer', [[28.95, 4.1, -25, 90], [31.95, 4.4, -12, -90], [46.1, 5, -42, 90], [-46.15, 5.4, -20, -90], [-62.1, 5, 16, -90]]),
   ...hung('hood', [[25.4, 3, -26.15, 180], [29.1, 3, -17.6, 90], [22.2, 3, -50.15, 180], [44, 3, -50.15, 180]]),

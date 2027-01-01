@@ -7,7 +7,7 @@ import type { Pose } from './hands.ts';
  * finger touches. All are written for a right hand. A left one has them mirrored, like its poses.
  */
 export type Hold = keyof typeof worked;
-type Triple = readonly [number, number, number];
+export type Triple = readonly [number, number, number];
 
 interface Grip {
   /** From the thing to the palm. */

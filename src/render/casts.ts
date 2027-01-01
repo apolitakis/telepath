@@ -4,7 +4,7 @@ import { PLAIN_THOUGHT } from '../content/feelings.ts';
 import { AIM } from '../sim/people.ts';
 import type { Happening, World } from '../sim/world.ts';
 import { BUTTON } from '../sim/input.ts';
-import { Arms, type Move } from './arms.ts';
+import { Arms, aside, type Move } from './arms.ts';
 import type { Guns } from './guns.ts';
 import type { Hands } from './hands.ts';
 import { onEdge, POSES, tempo } from './hands.ts';
@@ -190,8 +190,8 @@ export class Casts {
     arms.pass(p, w.powers.ride !== null, dt);
     const idle = (side: 'right' | 'left'): Move => {
       // Who listens, or bends time, needs both hands for it.
-      if (listening) return { pose: w.powers.slow > 0 ? POSES.slow : POSES.listen, stiff: 190, damp: 0.75 };
-      return arms.pose(p, side, hands.stride, seconds, swing);
+      const at: Move = listening ? { pose: w.powers.slow > 0 ? POSES.slow : POSES.listen, stiff: 190, damp: 0.75 } : arms.pose(p, side, hands.stride, seconds, swing);
+      return { ...at, pose: aside(at.pose, camera.aspect) };
     };
     const go = (side: 'right' | 'left', power: Move | null, gun: Move | null): void => {
       // After a power the hand stays up for a moment. A gun takes it down with it.
@@ -263,7 +263,7 @@ export class Casts {
       if (p.gun.phase !== 'aim' && p.gun.phase !== 'fire') continue;
       const body = crowd.bodies.get(p.id);
       if (!body) continue;
-      const soon = p.gun.phase === 'fire' ? 1 : 1 - p.gun.t / AIM;
+      const soon = p.gun.phase === 'fire' ? 1 : Math.max(0, 1 - p.gun.t / AIM);
       const { x: mx, y: my, z: mz } = body.muzzle;
       const far = Math.hypot(p.gun.x - mx, p.gun.y - my, p.gun.z - mz);
       // It stops short of your face.
@@ -274,6 +274,7 @@ export class Casts {
       this.shards.add(a.set(mx, my, mz), b.set(0, 1, 0), swell, swell, INK, 1);
     }
     for (const s of w.shots) {
+      if (s.shell) continue;
       const ahead = s.held ? 0 : (part - 1) * 0.7;
       const [x, y, z] = [s.x + s.dx * ahead, s.y + s.dy * ahead, s.z + s.dz * ahead];
       const long = s.held ? 0.12 : Math.min(1.7, s.age * 0.7 + 0.2);

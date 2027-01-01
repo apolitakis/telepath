@@ -92,8 +92,12 @@ export const shared = {
   standA: { value: Array.from({ length: STANDING }, () => new Vector4(0, -99, 0, 0.2)) },
   standB: { value: Array.from({ length: STANDING }, () => new Vector4(0, -98, 0, 0)) },
   /** Lights made by thoughts: place and reach, then color. */
-  thoughtAt: { value: Array.from({ length: 4 }, () => new Vector4(0, -99, 0, 1)) },
-  thoughtColor: { value: Array.from({ length: 4 }, () => new Color(0, 0, 0)) },
+  thoughtAt: { value: Array.from({ length: 6 }, () => new Vector4(0, -99, 0, 1)) },
+  thoughtColor: { value: Array.from({ length: 6 }, () => new Color(0, 0, 0)) },
+  /** A lamp that points: from where and how far, which way and how narrow, and its color. */
+  beamAt: { value: new Vector4(0, -99, 0, 1) },
+  beamWay: { value: new Vector4(0, -1, 0, 0.99) },
+  beamColor: { value: new Color(0, 0, 0) },
 };
 
 export const LIGHT_PARS = /* glsl */ `
@@ -106,8 +110,10 @@ export const LIGHT_PARS = /* glsl */ `
   uniform sampler3D airR, airG, airB;
   uniform samplerCube around;
   uniform vec3 roomLo, roomHi, roomEye;
-  uniform vec4 thoughtAt[4];
-  uniform vec3 thoughtColor[4];
+  uniform vec4 thoughtAt[6];
+  uniform vec3 thoughtColor[6];
+  uniform vec4 beamAt, beamWay;
+  uniform vec3 beamColor;
 
   float spin(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) * 6.2831853; }
 
@@ -181,12 +187,21 @@ export const LIGHT_PARS = /* glsl */ `
   /** Light from casts and bare thoughts. */
   vec3 thoughts(vec3 place, vec3 n) {
     vec3 sum = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 6; i++) {
       vec3 d = thoughtAt[i].xyz - place;
       float l2 = dot(d, d);
       float reach = thoughtAt[i].w;
       float fall = max(0.0, 1.0 - l2 / (reach * reach));
       sum += thoughtColor[i] * fall * fall / (0.3 + l2) * (0.35 + 0.65 * max(0.0, dot(n, d) / sqrt(l2 + 1e-4)));
+    }
+    if (beamColor.r > 0.0) {
+      vec3 d = beamAt.xyz - place;
+      float far = length(d);
+      float in_ = dot(-d / far, beamWay.xyz);
+      // A hard edge with a faint rim, as a lamp with a lens throws it.
+      float w = (1.0 - beamWay.w) * 0.16;
+      float spot = smoothstep(beamWay.w - w, beamWay.w + w, in_) + 0.05 * smoothstep(beamWay.w - w * 9.0, beamWay.w, in_);
+      sum += beamColor * spot * smoothstep(beamAt.w, beamAt.w - 2.0, far) * max(0.0, dot(n, d) / far);
     }
     return sum;
   }
@@ -195,7 +210,7 @@ export const LIGHT_PARS = /* glsl */ `
   vec3 gleam(vec3 place, vec3 way, float rough) {
     vec3 sum = vec3(0.0);
     float sharp = mix(48.0, 3.0, sqrt(rough));
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 6; i++) {
       vec3 d = thoughtAt[i].xyz - place;
       float l2 = dot(d, d), reach = thoughtAt[i].w;
       float fall = max(0.0, 1.0 - l2 / (reach * reach));

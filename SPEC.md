@@ -257,7 +257,7 @@ None of these holds up the start. Claude uses the default until Alex says otherw
 
 | Question | Default |
 | --- | --- |
-| Does the player ever hold a gun? | On trial since 1 January, because Alex asked: see Guns in `docs/DECISIONS.md`. Before that: no. Only the people you face have them, so powers can’t hide behind shooting |
+| Does the player ever hold a gun? | Yes since 1 January, because Alex asked, and eight of them. Powers should still be the better answer: see Guns in `docs/DECISIONS.md`. Before that: no. Only the people you face have them, so powers can’t hide behind shooting |
 | Can a telepath move objects? | Bodies, bullets and guns since 1 January, because Alex asked for a default like The Matrix and Star Wars: see `docs/LUCID.md`. Before that: only by getting someone to do it. Throwing things with your mind is fun, well covered by other games, and would take over the sandbox |
 | Do people die? | They collapse, and the sandbox doesn’t say. Killing gets decided with the story |
 | Where and when is this? | An unnamed, dense, sunny city. The look chosen in M1 suggests the rest |

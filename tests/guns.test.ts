@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARMOR, BLOCK, DOORS, GUNS, KINDS, START } from '../src/content/index.ts';
-import { platesOf } from '../src/sim/guns.ts';
+import { newArm, platesOf, take, type GunId } from '../src/sim/guns.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
 import { PLAYER, sideOf } from '../src/sim/mind.ts';
 import { HEAD, type Cast, type Person } from '../src/sim/people.ts';
@@ -12,7 +12,7 @@ const spare = createWorld(place, 'spare');
 
 function scene(people: Cast[], guns = true): { w: World; log: Happening[]; run: (ticks: number, input?: Partial<InputFrame>) => void; shoot: (p: Person, high?: number, more?: number) => void } {
   const w = createWorld(place, 'test', { id: 'test', name: 'Test', people, start: { x: 0, y: 0, z: 6, yaw: 0 } }, KINDS, spare);
-  Object.assign(w.arm, { kinds: guns ? GUNS : null, armor: ARMOR, rounds: 9, kept: 9 });
+  Object.assign(w.arm, newArm({ ...w.arm, kinds: guns ? GUNS : null, armor: ARMOR }));
   w.mercy = true;
   const log: Happening[] = [];
   const run = (ticks: number, input: Partial<InputFrame> = {}): void => {
@@ -231,5 +231,156 @@ describe('a guard’s own gun', () => {
     expect(count(log, 'shot')).toBeGreaterThan(2);
     expect(count(log, 'fire')).toBe(0);
     expect(sideOf(w.people[1].mind, PLAYER)).toBe('foe');
+  });
+});
+
+describe('the roster', () => {
+  const near: Cast = { kind: 'guard', at: [0, 0, 3.4], yaw: 180 };
+  /** A scene with this gun already up. */
+  const holding = (kind: GunId, people: Cast[]): ReturnType<typeof scene> => {
+    const s = scene(people);
+    take(s.w.arm, kind);
+    draw(s.run);
+    s.log.length = 0;
+    return s;
+  };
+  const fire = (run: (ticks: number, input?: Partial<InputFrame>) => void, rest = 60): void => {
+    run(1, { buttons: BUTTON.spike });
+    run(rest);
+  };
+
+  it('comes on shelves when the button stays down, and what you look at is in your hand', () => {
+    const { w, log, run } = scene([]);
+    const [yaw] = [w.player.yaw];
+    run(14, { buttons: BUTTON.gun });
+    expect(count(log, 'racks')).toBe(1);
+    expect(w.arm.shelves?.pick).toBe(null);
+    for (const kind of Object.values(GUNS)) {
+      if (!('shelf' in kind)) continue;
+      run(1, { buttons: BUTTON.gun, yaw: yaw + kind.shelf[0], pitch: kind.shelf[1] });
+      expect(w.arm.shelves?.pick).toBe(kind.id);
+    }
+    // Nothing goes off between the shelves.
+    run(3, { buttons: BUTTON.gun | BUTTON.spike, yaw: yaw + GUNS.shotgun.shelf[0], pitch: GUNS.shotgun.shelf[1] });
+    run(20);
+    expect(count(log, 'fire')).toBe(0);
+    expect(log.find((e) => e.what === 'choose')?.gun).toBe('shotgun');
+    expect([w.arm.kind, w.arm.out, w.arm.up]).toEqual(['shotgun', true, 1]);
+    // Whoever looks at nothing keeps what they had.
+    run(14, { buttons: BUTTON.gun });
+    run(1);
+    expect([w.arm.kind, w.arm.out]).toEqual(['shotgun', true]);
+  });
+  it('remembers what was left in each', () => {
+    const { w, run } = holding('carbine', []);
+    fire(run);
+    expect(w.arm.rounds).toBe(21);
+    take(w.arm, 'rifle');
+    expect(w.arm.rounds).toBe(5);
+    take(w.arm, 'carbine');
+    expect(w.arm.rounds).toBe(21);
+  });
+  it('puts its name on every noise it makes', () => {
+    for (const kind of Object.keys(GUNS) as GunId[]) {
+      const { log, run } = holding(kind, []);
+      fire(run, 120);
+      const own = log.filter((e) => ['fire', 'rack', 'load', 'feed', 'loaded', 'toss'].includes(e.what));
+      expect(own.length).toBeGreaterThan(0);
+      for (const e of own) expect(e.gun).toBe(kind);
+    }
+  });
+  it('breaks a chest plate with two from the revolver', () => {
+    const { w, log, run, shoot } = holding('revolver', [guard]);
+    shoot(w.people[0]);
+    run(12);
+    w.people[0].daze = 30;
+    shoot(w.people[0]);
+    expect([count(log, 'ping'), count(log, 'plate')]).toEqual([1, 1]);
+  });
+  it('fires the twins in turn, only the right one while the left hand is busy, and throws both when they are empty', () => {
+    const { w, log, run } = holding('twins', []);
+    run(30, { buttons: BUTTON.spike, pitch: 0.4 });
+    const hands = log.filter((e) => e.what === 'fire').map((e) => e.hand);
+    expect(hands.length).toBeGreaterThan(8);
+    hands.forEach((hand, i) => i > 0 && expect(hand).not.toBe(hands[i - 1]));
+    log.length = 0;
+    run(40, { buttons: BUTTON.spike | BUTTON.left, pitch: 0.4 });
+    expect(new Set(log.filter((e) => e.what === 'fire').map((e) => e.hand))).toEqual(new Set(['right']));
+    w.arm.rounds = 0;
+    run(30);
+    log.length = 0;
+    run(1, { buttons: BUTTON.spike });
+    expect(w.arm.bullets.filter((b) => b.thrown).length).toBe(2);
+    run(80);
+    expect([w.arm.kind, w.arm.rounds]).toEqual(['twins', 40]);
+  });
+  it('sends a guard flying with the shotgun close up, and only rattles one far away', () => {
+    const close = holding('shotgun', [near]);
+    close.shoot(close.w.people[0]);
+    expect(close.w.people[0].z).toBeLessThan(2.6);
+    expect(count(close.log, 'ping')).toBeLessThan(4);
+    const far = holding('shotgun', [{ ...guard, at: [0, 0, -5] }]);
+    far.shoot(far.w.people[0]);
+    expect(far.w.people[0].z).toBeCloseTo(-5, 0);
+  });
+  it('takes shells one by one, and a shot stops that', () => {
+    const { w, log, run } = holding('shotgun', []);
+    for (let i = 0; i < 4; i++) fire(run);
+    expect(count(log, 'rack')).toBe(4);
+    expect(w.arm.rounds).toBe(1);
+    run(1, { buttons: BUTTON.load });
+    run(70);
+    expect(count(log, 'feed')).toBe(2);
+    fire(run, 3);
+    expect(w.arm.rounds).toBe(2);
+    run(200);
+    expect(count(log, 'feed')).toBe(2);
+  });
+  it('opens a locked door with the shotgun', () => {
+    const { w, log, run } = holding('shotgun', []);
+    const door = w.space.doors.find((d) => d.locked && Math.abs(d.def.x1 - d.def.x0) > Math.abs(d.def.z1 - d.def.z0))!;
+    const [x, z] = [(door.def.x0 + door.def.x1) / 2, (door.def.z0 + door.def.z1) / 2];
+    Object.assign(w.player, { x, y: door.def.y0, z: z + 1.4, vx: 0, vz: 0 });
+    fire((n, input) => run(n, { yaw: 0, pitch: -0.2, ...input }));
+    expect(count(log, 'burst')).toBe(1);
+    expect(door.locked).toBe(false);
+  });
+  it('fires three from the carbine for one press', () => {
+    const { log, run } = holding('carbine', []);
+    fire(run);
+    expect(count(log, 'fire')).toBe(3);
+  });
+  it('goes through a plate, and whoever stands behind it, with the rifle', () => {
+    const { w, log, shoot } = holding('rifle', [guard, { ...guard, at: [0, 0, -2] }]);
+    const [a, b] = w.people;
+    for (const p of [a, b]) p.daze = 20;
+    Object.assign(a, { x: 0, z: 0 });
+    Object.assign(b, { x: 0, z: -2 });
+    shoot(a);
+    expect(platesOf(w, a).chest).toBe(0);
+    expect(100 - a.health).toBeGreaterThan(30);
+    // It comes down on the way.
+    expect(Object.values(platesOf(w, b))).toContain(0);
+    expect(count(log, 'plate')).toBe(2);
+  });
+  it('puts a passerby to sleep with a dart, and nobody hears it', () => {
+    const { w, log, run, shoot } = holding('dart', [{ kind: 'bystander', at: [0, 0, 0], yaw: 180 }, { kind: 'guard', at: [4, 0, -3], yaw: 0 }]);
+    const [p, g] = w.people;
+    shoot(p);
+    expect(count(log, 'prick')).toBe(1);
+    expect(p.down).toBe(false);
+    run(160);
+    expect(p.down).toBe(true);
+    expect(g.mind.wants.do).toBe('post');
+    // The next one is in already.
+    expect(w.arm.rounds).toBe(1);
+  });
+  it('needs the neck of a guard for a dart', () => {
+    const front = holding('dart', [near]);
+    front.shoot(front.w.people[0]);
+    expect([count(front.log, 'prick'), count(front.log, 'ping')]).toEqual([0, 1]);
+    const back = holding('dart', [{ ...near, yaw: 0 }]);
+    back.shoot(back.w.people[0]);
+    expect(count(back.log, 'prick')).toBe(1);
   });
 });

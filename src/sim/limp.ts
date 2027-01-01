@@ -315,12 +315,12 @@ export function throughLimp(l: Limp, x: number, y: number, z: number, dx: number
 
 /** What a bullet does to the body itself. The head is light, and a neck is not a spring. */
 const KICK: Record<Zone, number> = { head: 16, chest: 46, back: 46, legs: 24 };
-export function knock(w: World, p: Person, zone: Zone, x: number, y: number, z: number, dx: number, dy: number, dz: number): void {
+export function knock(w: World, p: Person, zone: Zone, x: number, y: number, z: number, dx: number, dy: number, dz: number, much = 1): void {
   const l = p.limp;
-  if (!l) return;
+  if (!l || much <= 0) return;
   const found = throughLimp(l, x - dx, y - dy, z - dz, dx, dy, dz, 2, 0.15);
   const part = found?.part ?? (zone === 'head' ? P.head : zone === 'legs' ? (w.tick % 2 ? P.shinL : P.shinR) : P.chest);
-  const k = KICK[zone];
+  const k = KICK[zone] * much;
   const at = part === P.head ? undefined : ([x, y, z] as const);
   strike(l.doll, part, dx * k, dy * k, dz * k, at && length3(x - l.doll.p[part * 3], y - l.doll.p[part * 3 + 1], z - l.doll.p[part * 3 + 2]) < 0.4 ? at : undefined);
 }

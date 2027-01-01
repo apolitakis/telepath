@@ -1,19 +1,21 @@
 import { Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type PerspectiveCamera } from 'three';
 import type { Settings } from '../app/settings.ts';
 import { PLAIN_THOUGHT } from '../content/feelings.ts';
-import type { Bullet } from '../sim/guns.ts';
+import type { Bullet, GunId, Strike } from '../sim/guns.ts';
 import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
+import { ARMS, assemble, type Gear, type Now, type Touch } from './armory.ts';
 import { GRIPS, type Hold } from './grips.ts';
-import { POSES, type Hands, type Pose } from './hands.ts';
+import { POSES, tempo, type Hands, type Pose } from './hands.ts';
 import { Ribbons } from './light-lines.ts';
 import { caseShape, hard, Holes, Litter, Puffs, splinterShape } from './litter.ts';
 import type { Crowd } from './people.ts';
 import type { Move } from './powers.ts';
+import { Shelves } from './shelves.ts';
 import type { Manner, Sparks } from './sparks.ts';
 import { thing } from './things.ts';
 
-/** How the player's gun looks: in the hand, in the air, and in whatever it hits. The rules are in src/sim/guns.ts. */
+/** How the player's guns look: in the hand, in the air, and in whatever they hit. What each is made of is in armory.ts, the rules are in src/sim/guns.ts. */
 
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 const [a, b, c, d] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
@@ -29,12 +31,13 @@ const RICOCHET: Manner = { life: [0.12, 0.5], size: 0.0045, speed: 6, drag: 2.2,
 /** Grains of stone that nothing lights but the street. */
 const GRIT: Manner = { life: [0.2, 0.55], size: 0.004, speed: 2.6, drag: 2, fall: 9, stray: 0, flicker: 0, hot: 0, glow: 0.35 };
 
-/** Ends of the two guns, in their own space. */
-const MUZZLE = { pistol: [0, 0.052, -0.14], taken: [0, 0.05, -0.29] } as const;
-const PORT = { pistol: [0.014, 0.057, -0.022], taken: [0.022, 0.05, -0.05] } as const;
 /** Where the left elbow is, seen from a hand on a gun. */
 const ELBOW = [-0.42, -0.5, 0.76] as const;
-const BACK = 0.038;
+const ELBOW_RIGHT = [0.3, -0.55, 0.78] as const;
+/** In the left hand everything is mirrored. */
+const MIRROR = new Matrix4().makeScale(-1, 1, 1);
+/** Guns that are thrown, and the file that flies. */
+const THROWN: Partial<Record<GunId, string>> = { taken: 'gun', twins: 'twin' };
 /** Meters over which a bullet, which starts at your eyes, seems to come out of the barrel. */
 const MERGE = 9;
 
@@ -45,10 +48,11 @@ export class Guns {
   readonly group = new Group();
   /** What the hand holds. Its place is worked out from the palm. */
   readonly held = new Group();
-  private readonly slide = new Group();
-  private readonly mag = new Group();
-  private readonly pistol = new Group();
-  private readonly taken = new Group();
+  /** The one in the left hand, when there are two. */
+  readonly second = new Group();
+  readonly shelves = new Shelves();
+  private readonly gear = new Map<GunId, Gear>();
+  private twin: Gear | null = null;
   private readonly lamps: ShaderMaterial;
   private readonly flash: { mesh: Mesh; material: ShaderMaterial; age: number; size: number }[];
   private readonly lines = new Ribbons();
@@ -57,28 +61,27 @@ export class Guns {
   private readonly brass = new Litter(caseShape(), hard(0xc9963f, 0.28, 1), 90, 0.005);
   private readonly splinters = [1, 2, 3].map((k) => new Litter(splinterShape(0.05 - k * 0.006, 0.006, k), hard(0x26282c, 0.4, 0.3), 24, 0.002));
   private readonly chips = new Litter(splinterShape(0.011, 0.003, 7), hard(0x2a2b2e, 0.5, 0.3), 130, 0.002);
-  /** Magazines and a gun, once their files are here. */
-  private dropped: Litter | null = null;
-  private thrown: Litter | null = null;
+  /** Magazines, empty hulls, a loader and guns, once their files are here. */
+  private readonly loose = new Map<string, Litter>();
   private readonly trails: Trail[] = [];
-  /** 0 shut, 1 all the way back. */
-  private open = 0;
-  private cycle = 1;
+  /** Where the slide or bolt is on its way back and forth, and seconds since the last shot, for both guns. */
+  private readonly cycle = [1, 1];
+  private since = 9;
+  /** What the parts do right now, and how far the picture is between two ticks. */
+  private part = 1;
+  private out = true;
+  private touch: { left?: Touch | null; right?: Touch | null } = {};
   /** Heat in the barrel: it smokes for a while after a few shots. */
   private heat = 0;
-  /** The gun falls out of view when the hand needs to cast. */
-  private fall = 1;
-  private was = false;
-  private magIn = true;
+  /** A gun falls out of view when its hand needs to cast: how far it has, right and left. */
+  private readonly fall = [1, 1];
+  private readonly was = [false, false];
   private seconds = 0;
   private readonly sparks: Sparks;
 
   constructor(sparks: Sparks) {
     this.sparks = sparks;
-    this.held.matrixAutoUpdate = false;
-    this.held.visible = false;
-    this.pistol.add(this.slide, this.mag);
-    this.held.add(this.pistol, this.taken);
+    for (const g of [this.held, this.second]) g.matrixAutoUpdate = g.visible = false;
     this.lamps = new ShaderMaterial({
       uniforms: { left: { value: 9 }, blink: { value: 1 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -94,9 +97,6 @@ export class Guns {
           gl_FragColor = vec4(c * lamp * (on * 1.5 + 0.03) * mix(1.0, blink, step(left, 0.5)) + vec3(0.9, 0.1, 0.04) * step(left, 0.5) * lamp * blink * 0.9, 1.0);
         }`,
     });
-    const strip = new Mesh(new PlaneGeometry(0.0176, 0.0036), this.lamps);
-    strip.position.set(0, 0.045, 0.0506);
-    this.slide.add(strip);
     this.flash = Array.from({ length: 2 }, () => {
       const material = flame();
       const mesh = new Mesh(new PlaneGeometry(2, 2), material);
@@ -110,158 +110,224 @@ export class Guns {
 
   /** Puts the parts together, when their files are here. */
   arm(): void {
-    if (this.dropped || !thing('pistol')[0]) return;
-    const add = (to: Group, file: string): void => {
-      for (const { shape, material } of thing(file)) {
-        const mesh = new Mesh(shape, material);
-        mesh.frustumCulled = false;
-        to.add(mesh);
-      }
-    };
-    add(this.pistol, 'pistol');
-    add(this.slide, 'pistol-slide');
-    add(this.mag, 'pistol-mag');
-    add(this.taken, 'gun');
-    const [mag, gun] = [thing('pistol-mag')[0], thing('gun')[0]];
-    this.dropped = new Litter(mag.shape, mag.material, 12, 0.012);
-    this.thrown = new Litter(gun.shape, gun.material, 4, 0.03);
-    this.group.add(this.dropped.mesh, this.thrown.mesh);
+    if (this.gear.size > 0 || !thing('pistol')[0]) return;
+    for (const id of Object.keys(ARMS) as GunId[]) {
+      const gear = assemble(id);
+      this.gear.set(id, gear);
+      this.held.add(gear.root);
+    }
+    this.twin = assemble('twins');
+    this.second.add(this.twin.root);
+    const strip = new Mesh(new PlaneGeometry(0.0176, 0.0036), this.lamps);
+    strip.position.set(0, 0.045, 0.0506);
+    this.gear.get('pistol')!.parts['pistol-slide'].add(strip);
+    for (const [file, most, flat] of [['pistol-mag', 12, 0.012], ['carbine-mag', 8, 0.012], ['rifle-mag', 8, 0.013], ['shell', 30, 0.01], ['revolver-loader', 6, 0.012], ['gun', 4, 0.03], ['twin', 10, 0.02]] as const) {
+      const part = thing(file)[0];
+      if (!part) continue;
+      const litter = new Litter(part.shape, part.material, most, flat);
+      this.loose.set(file, litter);
+      this.group.add(litter.mesh);
+    }
+    this.shelves.fill();
+  }
+
+  private get litter(): Litter[] {
+    return [this.brass, this.chips, ...this.splinters, ...this.loose.values()];
   }
 
   reset(): void {
-    for (const x of [this.brass, this.chips, ...this.splinters, this.dropped, this.thrown, this.puffs, this.holes]) x?.clear();
+    for (const x of [...this.litter, this.puffs, this.holes]) x.clear();
     this.trails.length = 0;
-    this.open = this.heat = 0;
-    this.cycle = this.fall = 1;
-    this.magIn = true;
+    this.heat = 0;
+    this.since = 9;
+    this.cycle.fill(1);
+    this.fall.fill(1);
+    this.out = true;
+  }
+
+  /** How far loading and the pump are, 0 to 1, or -1. */
+  private times(w: World): { load: number; rack: number } {
+    const { arm } = w;
+    const cock = arm.kinds?.[arm.kind].cock;
+    const late = Math.min(1, this.part);
+    return { load: arm.load > 0 ? 1 - Math.max(0, arm.load - late) / arm.loads : -1, rack: cock && arm.cock > 0 && arm.cock <= cock[1] ? 1 - Math.max(0, arm.cock - late) / cock[1] : -1 };
+  }
+
+  /** Whether the left hand holds a gun of its own right now. */
+  private both(w: World): boolean {
+    return w.arm.kind === 'twins' && w.arm.leftAway === 0 && !w.powers.grip;
   }
 
   /** The pose the gun wants from a hand right now, if any. */
   pose(w: World, side: 'left' | 'right'): Omit<Move, 'left'> | null {
     const { arm } = w;
     if (!arm.kinds || w.powers.ride || w.powers.echo || w.player.climb) return null;
-    const t = arm.load > 0 ? 1 - arm.load / arm.loads : -1;
+    // Out of the way while you choose.
+    if (arm.shelves) return { pose: { ...POSES.feed, at: [0.2, -0.5, -0.3] }, stiff: 260, damp: 0.9 };
+    const { load, rack } = this.times(w);
+    const look = ARMS[arm.kind];
+    const loading = load > 0.04 && load < 0.9;
     if (side === 'left') {
-      // Down for the new one. Once it has it, `help` takes over.
-      return t < 0 || t > 0.86 ? null : { pose: POSES.feed, stiff: 260, damp: 0.9 };
-    }
-    if (arm.up === 0 && !arm.out) return null;
-    const base: Pose = arm.kind === 'taken' ? POSES.grip : t > 0.04 && t < 0.9 ? POSES.reload : POSES.pistol;
+      // Down for the new one. Once it has it, `grasp` takes over.
+      if (!this.both(w)) return load < 0 || load > 0.86 || arm.kind === 'twins' ? null : { pose: POSES.feed, stiff: 260, damp: 0.9 };
+      if (arm.up === 0 && !arm.out) return null;
+    } else if (arm.up === 0 && !arm.out) return null;
+    const base: Pose = loading ? look.load : rack >= 0 && look.work ? look.work : look.up;
     const low = 1 - arm.up;
     const s = arm.steady;
     const run = w.player.running ? 0.16 : 0;
+    // Trained hands bring long ones up to the eye, and pistols closer to the middle.
+    const near = arm.kind === 'rifle' ? 1.6 : 1;
+    const mirror = side === 'left' ? -1 : 1;
     return {
       pose: {
         ...base,
-        at: [base.at[0] - 0.05 * s + low * 0.02, base.at[1] + 0.022 * s - low * 0.3 - run * 0.2, base.at[2] + low * 0.1 - s * 0.02],
-        turn: [base.turn[0] + arm.pitch - low * 0.9 - run * 1.6, base.turn[1] + arm.yaw + run, base.turn[2]],
+        at: [base.at[0] - 0.05 * s * near + low * 0.02, base.at[1] + 0.022 * s * near - low * 0.3 - run * 0.2, base.at[2] + low * 0.1 - s * 0.02],
+        turn: [base.turn[0] + arm.pitch - low * 0.9 - run * 1.6, base.turn[1] + arm.yaw * mirror + run, base.turn[2]],
       },
-      stiff: arm.up < 1 ? 620 : t >= 0 ? 190 : 1100, damp: t >= 0 ? 0.72 : 0.85,
+      stiff: arm.up < 1 ? 620 : load >= 0 || rack >= 0 ? 190 : 1100, damp: load >= 0 ? 0.72 : 0.85,
     };
   }
 
   /** Called every tick with what happened in it. */
   happen(w: World, events: readonly Happening[], hands: Hands, crowd: Crowd, casts: Casts): void {
     const { arm } = w;
-    const { pistol, taken } = MUZZLE;
+    const look = ARMS[arm.kind];
     for (const e of events) {
-      if (e.what === 'fire') {
-        const loud = arm.kind === 'pistol' ? 1 : 0.78;
-        hands.right.push(chance(-0.25, 0.25), 1 * loud, 3.4 * loud, 9 * loud * (1 - arm.steady * 0.5), chance(-0.9, 0.7), chance(-1.6, 1.2));
-        hands.right.squeeze = 1;
-        this.cycle = 0;
-        this.heat = Math.min(1, this.heat + 0.16);
-        const tip = this.place(hands, arm.kind === 'pistol' ? pistol : taken, new Vector3());
-        const ahead = b.set(0, 0, -1).applyQuaternion(hands.root.quaternion).clone();
-        const wide = hands.right.wider;
-        for (const f of this.flash) if (f.age > 1) {
-          Object.assign(f, { age: 0, size: loud * wide * chance(0.85, 1.15) });
-          f.mesh.position.copy(tip).addScaledVector(ahead, 0.02);
-          f.material.uniforms.seed.value = chance(0, 40);
-          break;
-        }
-        casts.shake = Math.max(casts.shake, 0.4 * loud);
-        casts.light(tip.clone().addScaledVector(ahead, 0.6), HOT, 0.55 * loud, 9, 0.075);
-        for (let i = 0; i < 3; i++) this.puffs.add(a.copy(tip).addScaledVector(ahead, 0.03 + i * 0.05), b.copy(ahead).multiplyScalar(chance(0.8, 2.2)).add(c.set(chance(-0.3, 0.3), chance(0, 0.4), chance(-0.3, 0.3))), 0.02, chance(0.1, 0.2), chance(0.5, 1), 0.2, SMOKE);
-        this.sparks.burst(tip, 9, BRASS, RICOCHET, w.player.y, { way: ahead, speed: 0.9, round: 0.01, size: 0.7 });
-        // The case goes over your right shoulder.
-        const port = this.place(hands, PORT[arm.kind], new Vector3());
-        const right = c.set(1, 0, 0).applyQuaternion(hands.root.quaternion);
-        this.brass.add(port, b.set(w.player.vx, 0, w.player.vz).addScaledVector(right, chance(1.1, 1.9)).addScaledVector(ahead, chance(-0.9, -0.2)).add(a.set(0, chance(1.5, 2.3), 0)), chance(18, 34), wide * 0.75);
-        for (const of of arm.bullets) this.trail(w, of, tip);
-      } else if (e.what === 'toss') {
-        hands.right.push(-1, 1.5, -7, -5);
+      if (e.what === 'fire') this.bang(w, e.hand === 'left', hands, casts);
+      else if (e.what === 'toss') {
+        for (const hand of arm.kind === 'twins' ? [hands.right, hands.left] : [hands.right]) hand.push(-1, 1.5, -7, -5);
         for (const of of arm.bullets) if (of.thrown && !this.trails.some((t) => t.of === of)) this.trail(w, of, hands.right.palm(new Vector3()));
       } else if (e.what === 'dry') {
         hands.right.push(0, 0, 0.3, -0.6);
         hands.right.flick(2);
-      } else if (e.what === 'load') this.magIn = false;
+      } else if (e.what === 'load') this.out = false;
+      else if (e.what === 'feed') hands.right.push(0, 0.16, 0, 0.3);
       else if (e.what === 'loaded') {
         hands.right.push(0, 0.1, -0.7, -1.4);
-        this.open = Math.max(this.open, 0.6);
-      } else if (e.what === 'hole') this.hole(w, e);
-      else if (e.what === 'clatter') this.land(e);
-      else if (e.what === 'ping' || e.what === 'plate' || e.what === 'flesh') this.hit(w, e, crowd, casts);
-      else if (e.what === 'rob') crowd.bodies.get(e.who)?.disarm?.();
-      if (arm.struck?.thrown && arm.struck.who === e.who && e.what === 'shove') this.land(e);
+        if (arm.kind === 'pistol') this.cycle[0] = 0.5;
+      } else if (e.what === 'rack') {
+        hands.right.push(0, 0.05, 0.4 * look.throws, 0.4, arm.kind === 'rifle' ? 0.3 : 0, arm.kind === 'rifle' ? -0.6 : 0);
+        this.out = false;
+      } else if (e.what === 'rob') crowd.bodies.get(e.who)?.disarm?.();
     }
+    const many = 1 / Math.sqrt(Math.max(1, arm.strikes.length));
+    arm.strikes.forEach((s, i) => {
+      if (s.what === 'hole') this.hole(w, s, many);
+      else if (s.what === 'clatter' || s.what === 'shove') this.land(s);
+      else if (s.what === 'prick') crowd.bodies.get(s.who)?.stick?.(new Vector3(s.x, s.y, s.z), new Vector3(s.dx, s.dy, s.dz));
+      else this.hit(w, s, crowd, casts, many, i);
+    });
+  }
+
+  /** A shot, at the end of the gun it came from. */
+  private bang(w: World, left: boolean, hands: Hands, casts: Casts): void {
+    const { arm } = w;
+    const look = ARMS[arm.kind];
+    const hand = left ? hands.left : hands.right;
+    const loud = look.throws;
+    const calm = 1 - arm.steady * 0.5;
+    hand.push(chance(-0.25, 0.25), loud, 3.4 * loud, 9 * loud * calm, chance(-0.9, 0.7), chance(-1.6, 1.2));
+    hand.squeeze = 1;
+    this.cycle[left ? 1 : 0] = 0;
+    this.since = 0;
+    this.out = look.port !== null && look.work === undefined;
+    const tip = this.place(hands, look.muzzle, new Vector3(), left);
+    const ahead = b.set(0, 0, -1).applyQuaternion(hands.root.quaternion).clone();
+    for (const of of arm.bullets) this.trail(w, of, tip);
+    if (look.flame === 0) {
+      // Only a breath of gas.
+      for (let i = 0; i < 4; i++) this.puffs.add(a.copy(tip).addScaledVector(ahead, 0.02), b.copy(ahead).multiplyScalar(chance(0.3, 1.1)), 0.012, chance(0.05, 0.1), chance(0.25, 0.5), 0.16, SMOKE);
+      return;
+    }
+    const big = look.flame;
+    this.heat = Math.min(1, this.heat + 0.16 * big);
+    const wide = hands.right.wider;
+    for (const f of this.flash) if (f.age > 1) {
+      Object.assign(f, { age: 0, size: big * wide * chance(0.85, 1.15) });
+      f.mesh.position.copy(tip).addScaledVector(ahead, 0.02);
+      f.material.uniforms.seed.value = chance(0, 40);
+      break;
+    }
+    casts.shake = Math.max(casts.shake, Math.min(0.8, 0.4 * loud));
+    casts.light(tip.clone().addScaledVector(ahead, 0.6), HOT, 0.55 * Math.min(1.5, big), 9 + big * 2, 0.075);
+    for (let i = 0; i < 3 * big; i++) this.puffs.add(a.copy(tip).addScaledVector(ahead, 0.03 + i * 0.05), b.copy(ahead).multiplyScalar(chance(0.8, 2.2) * Math.sqrt(big)).add(c.set(chance(-0.3, 0.3), chance(0, 0.4), chance(-0.3, 0.3))), 0.02, chance(0.1, 0.2) * Math.sqrt(big), chance(0.5, 1) * Math.sqrt(big), 0.2, SMOKE);
+    this.sparks.burst(tip, Math.round(9 * big * big), BRASS, RICOCHET, w.player.y, { way: ahead, speed: 0.9 * Math.sqrt(big), round: 0.01, size: 0.7 });
+    if (look.port && !look.work) this.eject(w, hands, left);
+  }
+
+  /** What is left of a cartridge goes over your shoulder, or out to the left from the left hand. */
+  private eject(w: World, hands: Hands, left = false): void {
+    const look = ARMS[w.arm.kind];
+    if (!look.port) return;
+    const port = this.place(hands, look.port, new Vector3(), left);
+    const right = c.set(1, 0, 0).applyQuaternion(hands.root.quaternion);
+    const ahead = d.set(0, 0, -1).applyQuaternion(hands.root.quaternion);
+    const go = b.set(w.player.vx, 0, w.player.vz).addScaledVector(right, chance(1.1, 1.9)).addScaledVector(ahead, chance(-0.9, -0.2)).add(a.set(0, chance(1.5, 2.3), 0));
+    if (w.arm.kind === 'shotgun') this.loose.get('shell')?.add(port, go, chance(10, 20));
+    else this.brass.add(port, go, chance(18, 34), hands.right.wider * look.brass);
+  }
+
+  private speed(w: World, of: Bullet): number {
+    return of.thrown ? 15 : w.arm.kinds?.[of.from].speed ?? 130;
   }
 
   private trail(w: World, of: Bullet, tip: Vector3): void {
     if (this.trails.some((t) => t.of === of)) return;
     const from = new Vector3(of.x, of.y, of.z);
-    const back = (of.age * 130) / 60;
+    const back = (of.age * this.speed(w, of)) / 60;
     from.addScaledVector(a.set(of.dx, of.dy, of.dz), of.thrown ? 0 : -back);
     this.trails.push({ of, from, off: tip.clone().sub(from), age: 0, far: 0 });
-    if (of.thrown) return;
+    if (of.thrown || of.from === 'dart') return;
     // What is clear lets it through, and keeps a hole.
     const pane = w.space.ray(from.x, from.y, from.z, of.dx, of.dy, of.dz, 60, false);
     if (pane?.box.clear && pane.box.skin === 'glass') this.holes.add(from.clone().addScaledVector(a, pane.t), new Vector3(pane.nx, pane.ny, pane.nz), true);
   }
 
   /** In a wall: a crater, dust out of it, and grit. */
-  private hole(w: World, e: Happening): void {
-    const at = new Vector3(e.x, e.y, e.z);
-    const s = w.arm.struck;
-    if (!s) return;
+  private hole(w: World, s: Strike, many: number): void {
+    const at = new Vector3(s.x, s.y, s.z);
     const hit = w.space.ray(at.x - s.dx * 0.1, at.y - s.dy * 0.1, at.z - s.dz * 0.1, s.dx, s.dy, s.dz, 0.3);
     const n = hit ? new Vector3(hit.nx, hit.ny, hit.nz) : new Vector3(-s.dx, -s.dy, -s.dz);
     if (hit && !hit.box.soft) this.holes.add(at, n);
     const metal = hit && ['metal', 'pipe', 'crate', 'screen', 'sign'].includes(hit.box.skin);
-    for (let i = 0; i < 5; i++) this.puffs.add(a.copy(at).addScaledVector(n, 0.03), b.copy(n).multiplyScalar(chance(0.4, 2)).add(c.randomDirection().multiplyScalar(0.5)), 0.03, chance(0.16, 0.38), chance(0.5, 1.3), metal ? 0.16 : 0.42, DUST, 0.05);
-    this.sparks.burst(at, metal ? 34 : 7, BRASS, RICOCHET, w.player.y, { way: n, speed: metal ? 1 : 0.6, round: 0.01 });
-    this.sparks.burst(at, 26, DUST, GRIT, w.player.y, { way: n, round: 0.02 });
-    for (let i = 0; i < 4; i++) this.chips.add(a.copy(at).addScaledVector(n, 0.03), b.copy(n).multiplyScalar(chance(0.8, 2.4)).add(c.randomDirection()), chance(6, 20), chance(0.3, 0.7));
+    if (s.from === 'dart') return;
+    const some = (of: number): number => Math.max(1, Math.round(of * many));
+    for (let i = 0; i < some(5); i++) this.puffs.add(a.copy(at).addScaledVector(n, 0.03), b.copy(n).multiplyScalar(chance(0.4, 2)).add(c.randomDirection().multiplyScalar(0.5)), 0.03, chance(0.16, 0.38), chance(0.5, 1.3), metal ? 0.16 : 0.42, DUST, 0.05);
+    this.sparks.burst(at, some(metal ? 34 : 7), BRASS, RICOCHET, w.player.y, { way: n, speed: metal ? 1 : 0.6, round: 0.01 });
+    this.sparks.burst(at, some(26), DUST, GRIT, w.player.y, { way: n, round: 0.02 });
+    for (let i = 0; i < some(4); i++) this.chips.add(a.copy(at).addScaledVector(n, 0.03), b.copy(n).multiplyScalar(chance(0.8, 2.4)).add(c.randomDirection()), chance(6, 20), chance(0.3, 0.7));
   }
 
-  private hit(w: World, e: Happening, crowd: Crowd, casts: Casts): void {
-    const s = w.arm.struck;
+  private hit(w: World, e: Strike, crowd: Crowd, casts: Casts, many: number, nth: number): void {
+    const s = e;
     const p = w.people[e.who - 1];
-    if (!s || !p) return;
+    if (!p) return;
+    const some = (of: number): number => Math.max(1, Math.round(of * many));
     const at = new Vector3(e.x, e.y, e.z);
     const way = new Vector3(s.dx, s.dy, s.dz);
     crowd.bodies.get(e.who)?.mark?.(at, way, s.zone, e.what === 'ping' ? 'dent' : e.what === 'plate' ? 'broken' : 'wound');
     const back = way.clone().multiplyScalar(-1);
     if (e.what === 'flesh') {
-      for (let i = 0; i < 4; i++) this.puffs.add(at, b.copy(way).multiplyScalar(chance(-0.6, 1)).add(c.randomDirection().multiplyScalar(0.4)), 0.02, chance(0.08, 0.17), chance(0.25, 0.5), 0.5, SOAKED, -0.25);
+      for (let i = 0; i < some(4); i++) this.puffs.add(at, b.copy(way).multiplyScalar(chance(-0.6, 1)).add(c.randomDirection().multiplyScalar(0.4)), 0.02, chance(0.08, 0.17), chance(0.25, 0.5), 0.5, SOAKED, -0.25);
       return;
     }
     const broken = e.what === 'plate';
     back.y += 0.35;
-    this.sparks.burst(at, broken ? 90 : 30, BRASS, RICOCHET, p.y, { way: back, speed: broken ? 0.9 : 0.75, round: 0.02 });
-    casts.light(at.clone().addScaledVector(back, 0.15), HOT, broken ? 1.1 : 0.45, 2.6, broken ? 0.14 : 0.07);
-    for (let i = 0; i < (broken ? 6 : 2); i++) this.puffs.add(at, b.copy(back).multiplyScalar(chance(0.3, 1.4)).add(c.randomDirection().multiplyScalar(0.7)), 0.03, chance(0.12, broken ? 0.36 : 0.18), chance(0.4, 0.9), 0.3, SMOKE);
-    for (let i = 0; i < (broken ? 26 : 3); i++) this.chips.add(at, b.copy(back).multiplyScalar(chance(0.6, 3)).add(c.randomDirection().multiplyScalar(1.6)), chance(8, 30), chance(0.6, 1.5));
+    this.sparks.burst(at, some(broken ? 90 : 30), BRASS, RICOCHET, p.y, { way: back, speed: broken ? 0.9 : 0.75, round: 0.02 });
+    if (nth === 0) casts.light(at.clone().addScaledVector(back, 0.15), HOT, broken ? 1.1 : 0.45, 2.6, broken ? 0.14 : 0.07);
+    for (let i = 0; i < some(broken ? 6 : 2); i++) this.puffs.add(at, b.copy(back).multiplyScalar(chance(0.3, 1.4)).add(c.randomDirection().multiplyScalar(0.7)), 0.03, chance(0.12, broken ? 0.36 : 0.18), chance(0.4, 0.9), 0.3, SMOKE);
+    for (let i = 0; i < some(broken ? 26 : 3); i++) this.chips.add(at, b.copy(back).multiplyScalar(chance(0.6, 3)).add(c.randomDirection().multiplyScalar(1.6)), chance(8, 30), chance(0.6, 1.5));
     if (broken) for (const [i, kind] of this.splinters.entries()) for (let k = 0; k < 3; k++) kind.add(a.copy(at).add(c.randomDirection().multiplyScalar(0.05)), b.copy(back).multiplyScalar(chance(0.8, 2.6)).add(c.randomDirection().multiplyScalar(1.3)).add(d.set(0, 1.1, 0)), chance(5, 18), chance(0.7, 1.15) + i * 0.05);
   }
 
   /** An empty gun hits something and falls. */
-  private land(e: Happening): void {
-    const trail = this.trails.find((t) => t.of.thrown);
+  private land(e: Strike): void {
+    const trail = this.trails.find((t) => t.of.thrown && Math.hypot(t.of.x - e.x, t.of.z - e.z) < 0.5) ?? this.trails.find((t) => t.of.thrown);
     if (!trail) return;
     this.trails.splice(this.trails.indexOf(trail), 1);
     const { dx, dz } = trail.of;
-    this.thrown?.add(a.set(e.x - dx * 0.08, e.y, e.z - dz * 0.08), b.set(-dx * 1.6, 1.2, -dz * 1.6), chance(5, 9), 1, this.tumble(trail.age));
+    this.loose.get(THROWN[trail.of.from] ?? 'gun')?.add(a.set(e.x - dx * 0.08, e.y, e.z - dz * 0.08), b.set(-dx * 1.6, 1.2, -dz * 1.6), chance(5, 9), 1, this.tumble(trail.age));
   }
 
   private tumble(age: number): Quaternion {
@@ -269,32 +335,42 @@ export class Guns {
   }
 
   /** A place on the gun, for the street. */
-  private place(hands: Hands, at: readonly [number, number, number], out: Vector3): Vector3 {
-    out.set(...at).applyMatrix4(this.held.matrix).applyMatrix4(hands.root.matrixWorld);
+  private place(hands: Hands, at: readonly [number, number, number], out: Vector3, left = false): Vector3 {
+    out.set(...at).applyMatrix4(left ? this.second.matrix : this.held.matrix).applyMatrix4(hands.root.matrixWorld);
     return hands.right.seen(out);
+  }
+
+  /** Lies in the palm, or falls out of view because that hand has something better to do. */
+  private carry(i: 0 | 1, own: boolean, wanted: boolean, casting: boolean, hands: Hands, dt: number, hold: Hold): void {
+    const gun = i === 0 ? this.held : this.second;
+    if (this.was[i] && !wanted && casting) this.fall[i] = 0;
+    this.was[i] = wanted;
+    this.fall[i] = Math.min(1, this.fall[i] + dt / 0.22);
+    gun.visible = wanted || (own && this.fall[i] < 1);
+    if (wanted) {
+      gun.matrix.copy(hands.root.matrixWorld).invert().multiply(i === 0 ? hands.right.held : hands.left.held).multiply(GRIPS[hold].thing);
+      if (i === 1) gun.matrix.multiply(MIRROR);
+    } else if (gun.visible) gun.matrix.premultiply(m.makeTranslation(dt * (i === 0 ? 0.35 : -0.35), -dt * (0.4 + this.fall[i] * 4.5), dt * 0.3)).multiply(m.makeRotationX(dt * 5));
+    gun.matrixWorldNeedsUpdate = true;
   }
 
   update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, settings: Settings, casting: boolean, free: boolean): void {
     const { arm } = w;
     this.seconds += dt;
+    this.part = part;
     const own = arm.kinds !== null && !w.powers.ride && !w.powers.echo;
-    const wanted = own && arm.up > 0.5 && !casting;
-    if (this.was && !wanted && arm.out && casting) this.fall = 0;
-    this.was = wanted;
-    this.fall = Math.min(1, this.fall + dt / 0.22);
-    this.held.visible = wanted || (own && this.fall < 1);
-    if (wanted) {
-      // The palm carries it.
-      this.held.matrix.copy(hands.root.matrixWorld).invert().multiply(hands.right.held).multiply(GRIPS[arm.kind].thing);
-    } else if (this.held.visible) {
-      // Let go of, because that hand has something better to do.
-      this.held.matrix.premultiply(m.makeTranslation(dt * 0.35, -dt * (0.4 + this.fall * 4.5), dt * 0.3)).multiply(m.makeRotationX(dt * 5));
-    }
-    this.pistol.visible = arm.kind === 'pistol';
-    this.taken.visible = arm.kind === 'taken';
+    const { load } = this.times(w);
+    // New ones come out of your coat.
+    const gone = arm.kind === 'twins' && load >= 0 && load < 0.35;
+    const wanted = own && arm.up > 0.5 && !casting && !gone;
+    // Between the shelves the world stands still, and your hands and the shelves don't.
+    const mine = arm.shelves ? dt * tempo.hand : dt;
+    this.carry(0, own, wanted, casting && arm.out, hands, mine, arm.kind);
+    this.carry(1, own && arm.kind === 'twins', wanted && free && this.both(w), arm.out, hands, mine, 'twins');
+    for (const [id, gear] of this.gear) gear.root.visible = id === arm.kind;
     this.parts(w, hands, dt);
-    this.held.matrixWorldNeedsUpdate = true;
-    this.grasp(w, hands, dt, wanted, free);
+    this.grasp(w, hands, mine, wanted, free);
+    this.shelves.update(w, hands, camera, mine);
 
     this.lines.begin(camera);
     this.trace(w, dt, part);
@@ -319,102 +395,124 @@ export class Guns {
     // The barrel smokes on.
     this.heat = Math.max(0, this.heat - dt * 0.22);
     if (this.held.visible && this.heat > 0.3 && Math.random() < dt * 22 * this.heat) {
-      this.puffs.add(this.place(hands, MUZZLE[arm.kind], c), b.set(chance(-0.04, 0.04), 0.14, chance(-0.04, 0.04)), 0.008, chance(0.04, 0.09), chance(0.7, 1.3), 0.13 * this.heat, SMOKE, 0.22);
+      this.puffs.add(this.place(hands, ARMS[arm.kind].muzzle, c), b.set(chance(-0.04, 0.04), 0.14, chance(-0.04, 0.04)), 0.008, chance(0.04, 0.09), chance(0.7, 1.3), 0.13 * this.heat, SMOKE, 0.22);
     }
     this.puffs.update(dt);
-    for (const x of [this.brass, this.chips, ...this.splinters, this.dropped, this.thrown]) x?.update(w.space, dt);
+    for (const x of this.litter) x.update(w.space, dt);
   }
 
-  /** Both hands on it. The left one helps while it is free, and lets go to cast, to carry and to load. */
+  /** Both hands on it. The left one helps while it is free, and lets go to cast, to carry and to load. The right one works a bolt. */
   private grasp(w: World, hands: Hands, dt: number, wanted: boolean, free: boolean): void {
     const { arm } = w;
     const { left, right } = hands;
     const theirs = w.powers.ride !== null && hands.gun.visible;
     const kind = theirs ? 'taken' : arm.kind;
-    right.grasp(theirs || wanted ? kind : null);
-    const t = arm.load > 0 ? 1 - arm.load / arm.loads : -1;
-    let on: string | null = null;
-    let hold: Hold = `${kind}Help`;
-    m.copy(theirs ? hands.gun.matrix : this.held.matrix);
-    if (free && !w.player.climb && (theirs || wanted)) {
-      if (t < 0 || t > 0.86) on = theirs || arm.up > 0.8 ? kind : null;
-      else if (t > 0.16 && t < 0.78) {
-        on = hold = 'magazine';
-        // The fingers slide down as it goes in, until only the palm pushes.
-        const out = -this.mag.position.y / 0.978;
-        m.multiply(this.mag.matrix).multiply(n.makeTranslation(0, -Math.max(0, 0.085 - out), 0));
-      }
+    const { load } = this.times(w);
+    const from = theirs ? hands.gun.matrix : this.held.matrix;
+    const at = (t: Touch): Matrix4 => m.multiplyMatrices(from, t.at);
+
+    const work = wanted && !theirs ? this.touch.right ?? null : null;
+    right.grasp(work ? work.hold : theirs || wanted ? kind : null);
+    right.lay(work?.on ?? null, work?.hold ?? 'bolt', work ? at(work) : from, ELBOW_RIGHT, dt);
+
+    if (kind === 'twins') {
+      left.grasp(this.second.visible && this.was[1] ? 'twins' : null);
+      return left.lay(null, 'pistolHelp', from, ELBOW, dt);
     }
-    if (on) left.grasp(hold);
-    else left.grasp(null);
-    left.lay(on, hold, m, ELBOW, dt);
+    let on: Touch | null = null;
+    if (free && !w.player.climb && (theirs || wanted)) {
+      const own = theirs ? undefined : this.touch.left;
+      if (own) on = own;
+      else if ((load < 0 || load > 0.86) && (theirs || arm.up > 0.8)) on = { on: kind, hold: `${kind}Help`, at: HERE };
+    }
+    left.grasp(on?.hold ?? null);
+    left.lay(on?.on ?? null, on?.hold ?? 'pistolHelp', on ? at(on) : from, ELBOW, dt);
   }
 
-  /** The slide, the magazine and the lamps. */
+  /** Slides, drums, bolts and magazines, the lamps, and what falls out of them. */
   private parts(w: World, hands: Hands, dt: number): void {
     const { arm } = w;
-    const t = arm.load > 0 ? 1 - arm.load / arm.loads : -1;
-    // Back with the shot, and forward again by its spring. Empty, it stays back.
-    this.cycle = Math.min(1, this.cycle + dt / 0.085);
-    const back = this.cycle < 1 ? Math.min(1, Math.sin(Math.min(1, this.cycle * 1.15) * Math.PI) * 1.25) : 0;
-    const locked = arm.kind === 'pistol' && arm.rounds === 0 && this.cycle > 0.35;
-    this.open = locked ? Math.max(this.open, 0.9) : Math.max(back, this.open - dt * 16);
-    this.slide.position.z = this.open * BACK;
-    this.lamps.uniforms.left.value = t >= 0 ? (t > 0.9 ? 9 : 0) : arm.rounds;
+    const gear = this.gear.get(arm.kind);
+    if (!gear) return;
+    const { load, rack } = this.times(w);
+    this.since += dt;
+    // Back with the shot, and forward again by its spring.
+    const open = this.cycle.map((k, i) => {
+      this.cycle[i] = Math.min(1, k + dt / 0.085);
+      return this.cycle[i] < 1 ? Math.max(0, Math.min(1, Math.sin(Math.min(1, this.cycle[i] * 1.15) * Math.PI) * 1.25)) : 0;
+    });
+    const now: Now = { arm, open: open[0], since: this.since, load, clumsy: 1 - arm.steady, rack, seconds: this.seconds };
+    this.touch = ARMS[arm.kind].move(gear, now);
+    if (this.twin && arm.kind === 'twins') ARMS.twins.move(this.twin, { ...now, open: open[1] });
+    this.lamps.uniforms.left.value = load >= 0 ? (load > 0.9 ? 9 : 0) : arm.rounds;
     this.lamps.uniforms.blink.value = Math.sin(this.seconds * 11) > 0 ? 1 : 0.15;
+    if (!this.held.visible) return;
 
-    // The old one drops, and a new one comes up, misses, and goes in.
-    if (t < 0) {
-      this.magIn = true;
-      this.mag.visible = true;
-      this.mag.position.set(0, 0, 0);
-      this.mag.rotation.set(0, 0, 0);
-      this.mag.updateMatrix();
-      return;
+    if (!this.out && rack > 0.3) {
+      this.out = true;
+      this.eject(w, hands);
     }
-    const clumsy = 1 - arm.steady;
-    let out = 0;
-    let aside = 0;
-    if (t < 0.15) out = (Math.max(0, t - 0.05) / 0.1) ** 2 * 0.13;
-    else {
-      if (!this.magIn) {
-        this.magIn = true;
-        this.mag.updateMatrix();
-        const at = m.multiplyMatrices(hands.root.matrixWorld, this.held.matrix).multiply(this.mag.matrix);
-        this.dropped?.add(hands.right.seen(a.setFromMatrixPosition(at)), b.set(w.player.vx * 0.8, -1.6, w.player.vz * 0.8), chance(2, 5), 1, q.setFromRotationMatrix(at));
-      }
-      const ease = (from: number, to: number): number => { const k = Math.max(0, Math.min(1, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
-      // Up to the edge, a knock against it, off to the side, and then in, with a slap.
-      out = 0.24 - 0.155 * ease(0.2, 0.42) + 0.03 * clumsy * ease(0.43, 0.48) - 0.03 * clumsy * ease(0.5, 0.62) - 0.055 * ease(0.62, 0.7) - 0.03 * ease(0.74, 0.77);
-      aside = clumsy * (0.016 * ease(0.3, 0.42) + 0.012 * ease(0.43, 0.49) - 0.028 * ease(0.5, 0.63));
+    if (arm.kind === 'revolver') this.empty(w, hands, load);
+    const mag = gear.parts[`${arm.kind}-mag`];
+    if (!this.out && mag && load >= 0.15) {
+      this.out = true;
+      mag.updateMatrix();
+      const at = n.multiplyMatrices(hands.root.matrixWorld, this.held.matrix).multiply(mag.matrix);
+      this.loose.get(`${arm.kind}-mag`)?.add(hands.right.seen(a.setFromMatrixPosition(at)), b.set(w.player.vx * 0.8, -1.6, w.player.vz * 0.8), chance(2, 5), 1, q.setFromRotationMatrix(at));
     }
-    this.mag.visible = true;
-    // The way in leans back with the grip.
-    this.mag.position.set(-aside, -out * 0.978, out * 0.208 + aside * 0.5);
-    this.mag.rotation.set(0, 0, -aside * 9);
-    this.mag.updateMatrix();
-    if (t > 0.745 && t < 0.745 + 1.01 / arm.loads) hands.right.push(0, 0.55, 0, 1.1);
-    if (clumsy > 0.5 && t > 0.43 && t < 0.43 + 1.01 / arm.loads) hands.right.push(0.1, 0.2, 0, 0.5, 0, 0.8);
+    const at = (t: number): boolean => load > t && load < t + 1.01 / arm.loads;
+    if (mag && at(0.745)) hands.right.push(0, 0.55, 0, 1.1);
+    if (mag && now.clumsy > 0.5 && at(0.43)) hands.right.push(0.1, 0.2, 0, 0.5, 0, 0.8);
+    if (arm.kind === 'revolver' && at(0.86)) hands.right.push(0.3, 0, 0, 0, 1.4, -4);
+    if (arm.kind === 'dart' && at(0.82)) hands.right.push(0, 0.3, 0, 1.6);
   }
+
+  /** Five cases fall out of the drum at once, and later the thing that held the new ones. */
+  private empty(w: World, hands: Hands, load: number): void {
+    const gear = this.gear.get('revolver')!;
+    const drop = (part: Group, add: (at: Vector3, turn: Quaternion) => void): void => {
+      const at = n.multiplyMatrices(hands.root.matrixWorld, this.held.matrix).multiply(part.matrix);
+      const turn = new Quaternion().setFromRotationMatrix(at);
+      add(hands.right.seen(new Vector3().setFromMatrixPosition(at)), turn);
+    };
+    const back = (): Vector3 => b.set(w.player.vx * 0.8 + chance(-0.25, 0.25), chance(-0.9, -0.3), w.player.vz * 0.8 + chance(-0.25, 0.25)).addScaledVector(c.set(0, 0, 1).applyQuaternion(hands.root.quaternion), chance(0.3, 0.8));
+    if (!this.out && load >= 0.2) {
+      this.out = true;
+      this.dropped = false;
+      drop(gear.parts['revolver-rounds'], (at) => {
+        for (let i = 0; i < 5; i++) this.brass.add(a.copy(at).add(d.randomDirection().multiplyScalar(0.016)), back(), chance(6, 18), hands.right.wider * ARMS.revolver.brass);
+      });
+    }
+    if (!this.dropped && load >= 0.68) {
+      this.dropped = true;
+      drop(gear.parts['revolver-loader'], (at, turn) => this.loose.get('revolver-loader')?.add(at, back(), chance(3, 8), hands.right.wider, turn));
+    }
+  }
+  private dropped = true;
 
   /** Thin warm lines after bullets, from the barrel to where you looked. */
   private trace(w: World, dt: number, part: number): void {
+    for (const all of this.flying.values()) for (const one of all) one.visible = false;
     for (let i = this.trails.length - 1; i >= 0; i--) {
       const t = this.trails[i];
       const { of, from, off } = t;
       t.age += dt;
       const flying = w.arm.bullets.includes(of);
       const way = a.set(of.dx, of.dy, of.dz).clone();
-      const ahead = flying ? ((part - 1) * (of.thrown ? 15 : 130)) / 60 : 0;
+      const fast = this.speed(w, of);
+      const ahead = flying ? ((part - 1) * fast) / 60 : 0;
       const far = Math.max(0.01, Math.hypot(of.x - from.x, of.y - from.y, of.z - from.z) + ahead);
-      if (of.thrown) {
-        if (!flying) continue;
-        // It turns over as it goes.
+      if (of.thrown || of.from === 'dart') {
+        if (!flying) {
+          if (!of.thrown) this.trails.splice(i, 1);
+          continue;
+        }
+        // A gun turns over as it goes, and a dart doesn't.
         const at = b.set(of.x, of.y, of.z).addScaledVector(way, ahead).addScaledVector(off, Math.max(0, 1 - far / 4));
-        this.spinning(at, t.age);
+        this.fly(of.thrown ? THROWN[of.from] ?? 'gun' : 'dart-needle', at, of.thrown ? this.tumble(t.age) : q.setFromUnitVectors(c.set(0, 0, -1), way));
         continue;
       }
-      const tail = Math.max(0, (t.age - 0.03) * 130);
+      const tail = Math.max(0, (t.age - 0.03) * fast);
       if (tail > far && !flying) {
         this.trails.splice(i, 1);
         continue;
@@ -426,20 +524,27 @@ export class Guns {
         out.copy(from).addScaledVector(way, l).addScaledVector(off, Math.max(0, 1 - l / MERGE) ** 1.5);
       }, HOT, (k) => 0.002 + 0.006 * k, (k) => 0.12 + 1.5 * k * k, 0.25);
     }
-    this.flying.visible = this.trails.some((t) => t.of.thrown && w.arm.bullets.includes(t.of));
   }
 
-  /** The gun on its way through the air. */
-  private readonly flying = new Group();
-  private spinning(at: Vector3, age: number): void {
-    if (!this.flying.parent) {
-      for (const { shape, material } of thing('gun')) this.flying.add(new Mesh(shape, material));
-      this.group.add(this.flying);
+  /** Guns and darts on their way through the air, by file. */
+  private readonly flying = new Map<string, Group[]>();
+  private fly(file: string, at: Vector3, turn: Quaternion): void {
+    const all = this.flying.get(file) ?? [];
+    this.flying.set(file, all);
+    let one = all.find((g) => !g.visible);
+    if (!one) {
+      one = new Group();
+      for (const { shape, material } of thing(file)) one.add(new Mesh(shape, material));
+      all.push(one);
+      this.group.add(one);
     }
-    this.flying.position.copy(at);
-    this.flying.quaternion.copy(this.tumble(age));
+    one.visible = true;
+    one.position.copy(at);
+    one.quaternion.copy(turn);
   }
 }
+
+const HERE = new Matrix4();
 
 /** Burning gas, seen from behind: a white core, five ragged tongues, and a wide warm glow. */
 function flame(): ShaderMaterial {

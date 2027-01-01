@@ -58,10 +58,10 @@ export interface Vehicle {
 export const SIZE: Record<Ride, { w: number; h: number; l: number; health: number }> = {
   patrol: { w: 1.25, h: 1.7, l: 2.9, health: 400 }, gunship: { w: 1.35, h: 2.3, l: 4.2, health: 260 }, tank: { w: 1.7, h: 2.1, l: 3.3, health: 360 },
 };
-/** Where the one who works it stands: to the right, up, and ahead. */
-export const SEAT: Record<Ride, readonly [number, number, number]> = { patrol: [0, 0, 0], gunship: [-1.15, 0.42, 0.15], tank: [0.42, 1.3, -0.55] };
+/** Where the one who works it stands: to the right, up, and ahead. In a tank, from the middle of the turret. */
+export const SEAT: Record<Ride, readonly [number, number, number]> = { patrol: [0, 0, 0], gunship: [-0.98, 0.42, 0.15], tank: [0.42, 1.18, -0.6] };
 /** The end of the barrel, seen from where it turns: how high that is, how far it reaches. */
-export const BARREL = { tank: { y: 1.78, z: 0.1, long: 3.4 }, gunship: { y: 1.5, z: 0.15, long: 1.2 } } as const;
+export const BARREL = { tank: { y: 1.52, z: 0.1, long: 3.3 }, gunship: { y: 1.5, z: 0.15, long: 1.2 } } as const;
 /** How high it floats over the street. */
 const FLOAT = 0.42;
 const COME = 260;
@@ -147,7 +147,13 @@ function board(w: World, v: Vehicle, kind: string): void {
 }
 
 function seat(v: Vehicle, p: Person): void {
-  [p.x, p.y, p.z] = onIt(v, ...SEAT[v.kind]);
+  const [right, up, front] = SEAT[v.kind];
+  if (v.kind === 'tank') {
+    // The hatch goes around with the turret.
+    const [x, , z] = onIt(v, 0, 0, BARREL.tank.z);
+    const [s, c] = [sin(v.turret), cos(v.turret)];
+    [p.x, p.y, p.z] = [x + c * right - s * front, v.y + up, z - s * right - c * front];
+  } else [p.x, p.y, p.z] = onIt(v, right, up, front);
   p.vy = 0;
   p.grounded = true;
 }

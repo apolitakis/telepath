@@ -35,6 +35,7 @@ export const SETTINGS = {
   things: { label: 'Small things', levels: ['Near', 'Normal', 'Far'], start: 1, tip: 'How far off you still see bottles, pipes and cables.' },
   towers: { label: 'Towers', levels: ['Plain', 'Detailed', 'Every bolt'], start: 1, tip: 'How far off balconies, frames and pipes are real.' },
   guns: { label: 'Guns', levels: ['Off', 'On'], start: 1, tip: 'An experiment. A small gun, and a hand that never learned it.' },
+  police: { label: 'Police', levels: ['Off', 'On'], start: 1, tip: 'They come when somebody reports you. More reports bring more of them.' },
   detail: { label: 'Sharpness', levels: ['Fast', 'Sharp', 'Finest'], start: 2, tip: 'Lower it if the picture stutters.' },
   edges: { label: 'Edges', levels: ['As they come', 'Smooth', 'Finest'], start: 1, tip: 'Finest draws the picture larger than your screen.' },
 } as const satisfies Record<string, Setting>;

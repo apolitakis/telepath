@@ -1,3 +1,4 @@
+import { Engines, type Engine } from './engines.ts';
 import { Gate } from './gate.ts';
 import { Heat } from './heat.ts';
 import { Minds, type Mind } from './minds.ts';
@@ -10,6 +11,7 @@ import { Gale } from './gale.ts';
 import { Wings, type Wing } from './wings.ts';
 
 export type { Mind } from './minds.ts';
+export type { Engine } from './engines.ts';
 export type { Ears } from './space.ts';
 export type { Wing } from './wings.ts';
 
@@ -50,6 +52,8 @@ export interface Moment {
   inside?: boolean;
   /** The drones in the air. Leave them out while the game is paused. */
   wings?: readonly Wing[];
+  /** What the police hover about in. */
+  engines?: readonly Engine[];
   /** How hard the air rushes past you, 0 to 1. */
   wind?: number;
 }
@@ -65,6 +69,7 @@ export class Sound {
   private player: Player | null = null;
   private minds: Minds | null = null;
   private wings: Wings | null = null;
+  private engines: Engines | null = null;
   private gale: Gale | null = null;
   private readonly heat = new Heat();
   private readonly gate = new Gate();
@@ -88,6 +93,7 @@ export class Sound {
       this.player = new Player(this.mixer);
       this.player.play(TRACKS[this.track.id], this.heat.level, 0);
       this.wings = new Wings(this.mixer);
+      this.engines = new Engines(this.mixer);
       this.gale = new Gale(this.mixer);
       const minds = (this.minds = new Minds(this.mixer));
       // One loop at a time, so nothing stutters.
@@ -122,7 +128,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], wind = 0 }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], wind = 0 }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
@@ -146,6 +152,7 @@ export class Sound {
     }
     this.minds?.update(minds, ears, listening, dt);
     this.wings?.update(wings, ears, dt);
+    this.engines?.update(engines, ears, dt);
     this.gale?.update(wind, dt);
   }
 

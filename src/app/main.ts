@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
-import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
+import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
+import { newAlarm, want } from '../sim/alarm.ts';
 import { armed, gunNear, newArm, take } from '../sim/guns.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
@@ -20,6 +21,7 @@ import { demoPanel } from '../ui/demo.ts';
 import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { prompt } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
+import { Wanted } from '../ui/wanted.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
 import { Behind } from './behind.ts';
 import { steer } from './steer.ts';
@@ -111,6 +113,7 @@ view.enter(world.place, world.player.y, world.player.z);
 const controls = new Controls(window, settings);
 const pages = new Pages(settings);
 const voices = new Voices();
+const wanted = new Wanted();
 const sound = new Sound(settings);
 controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
@@ -124,7 +127,7 @@ const perf = h('div.perf');
 const dark = h('div.dark');
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
-document.body.append(view.canvas, voices.root, dot, focus.root, offer, hint, lesson.root, panel.root, word, playing, dark, pages.root, perf);
+document.body.append(view.canvas, voices.root, wanted.calls, wanted.root, dot, focus.root, offer, hint, lesson.root, panel.root, word, playing, dark, pages.root, perf);
 pages.first = [{ label: 'Learn the powers', press: () => { learn = true; pages.onGo(); } }, { label: 'Watch every power', press: () => { watch(0); pages.onGo(); } }];
 
 /** The eyes at the last tick and the one before, to draw between. */
@@ -187,12 +190,42 @@ function holster(): void {
   if (on === (arm.kinds !== null)) return;
   Object.assign(arm, newArm(on ? { ...arm, kinds: GUNS, armor: ARMOR } : undefined));
 }
+/** Nobody calls the police where powers are taught or shown. */
+function police(): void {
+  const { alarm } = world;
+  const on = settings.police > 0 && !lesson.plan && !demo.on && !high();
+  if (on === (alarm.response !== null)) return;
+  if (on) {
+    alarm.response = RESPONSE;
+    if (options.wanted > 0) want(world, options.wanted);
+    options.wanted = 0;
+    return;
+  }
+  for (const p of world.people) if (p.police) Object.assign(p, { gone: true, down: true, y: -60, aboard: 0, report: 0, says: null });
+  Object.assign(world.alarm, newAlarm(options.seed));
+}
+/** What is on its way, in words, and only the first time each. */
+function dispatched(): void {
+  const { alarm } = world;
+  for (const e of world.happened) {
+    if (e.what === 'report') first('report', 'Someone is calling the police. Stop them', 3.4);
+    else if (e.what === 'cutoff') first('cutoff', 'Cut off. They will try again', 2.8);
+    else if (e.what === 'nothing') say('They told the police it was nothing', 2.4);
+    else if (e.what === 'hungup') first('hungup', 'They forgot why they called', 2.6);
+    else if (e.what === 'silence') say('A squad went silent. More are coming', 2.8);
+    else if (e.what === 'wanted') first(`wanted ${e.how}`, COMES[e.how - 1], 3);
+    else if (e.what === 'cooler' && e.how === 0) say('The police stopped looking', 2.4);
+    else if (e.what === 'deploy' && alarm.level === 2 && world.people[e.who - 1].kind.flies) first('drone', 'The drone sees you from above', 2.6);
+  }
+}
+const COMES = ['The police are sending two guards', 'Armed police and a drone', 'Officers with helmets that block you', 'A gunship is on its way', 'They are sending a tank'];
 /** How often you have fired, until you know who could help. */
 let fired = 0;
 
 function tick(from: InputFrame): void {
   outfit();
   holster();
+  police();
   const steered = demo.on ? { input: perform(from), turn: 0 } : steer(world.player, from, DT);
   const { input } = steered;
   controls.yaw += steered.turn;
@@ -221,6 +254,7 @@ function tick(from: InputFrame): void {
   if (!known && world.people.some((p) => p.kind.gun && !p.down && !p.ridden && p.mind.sees.has(PLAYER) && sideOf(p.mind, PLAYER) === 'foe')) known = true;
   const was = { x: eyes.to.x, y: eyes.to.y + eyes.to.tall, z: eyes.to.z };
   placeEyes();
+  dispatched();
   for (const e of world.happened) {
     if (e.what === 'enter' || e.what === 'leave') {
       eyes.fly = { ...was, left: FLY };
@@ -318,6 +352,7 @@ function rumble(): void {
     else if (what === 'leap' || what === 'recoil' || what === 'grip' || what === 'kickoff') pads.rumble(0.4, 0.5, 90, now);
     else if (what === 'stopped' || what === 'close') pads.rumble(0.1, 0.9, 50, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
+    else if (what === 'blast' || what === 'cannon' || (what === 'touchdown' && how > 1)) pads.rumble(1, 0.6, 260, now);
     else if (what === 'soar') pads.rumble(0.5, 0.35, 160, now);
     else if (what === 'dash' && world.player.flying) pads.rumble(0.25, 0.5, 120, now);
     else if (what === 'sink') pads.rumble(0.2, 0, 240, now);
@@ -495,11 +530,11 @@ function restart(): void {
 function tension(): number {
   let most = 0;
   for (const p of world.people) {
-    if (p.down || sideOf(p.mind, PLAYER) !== 'foe') continue;
+    if (p.down || p.gone || sideOf(p.mind, PLAYER) !== 'foe') continue;
     const does = p.mind.wants.do;
     most = Math.max(most, does === 'fight' ? 3 : does === 'search' ? 2 : does === 'look' || (p.mind.sees.get(PLAYER) ?? 0) > 0.25 ? 1 : 0);
   }
-  return most === 3 && world.player.health < 40 ? 4 : most;
+  return (most === 3 && world.player.health < 40) || world.alarm.level === 5 ? 4 : Math.max(most, world.alarm.level > 0 ? 1 : 0);
 }
 
 function look(part: number): Eyes {
@@ -647,6 +682,7 @@ pages.tools = (): Row[] => {
       } else if (arm.out) take(arm, 'taken');
       else arm.out = true;
     }, tip: 'Weak on purpose. Turn guns off for good on the pause page.' }] : []),
+    ...(settings.police > 0 ? [{ label: 'Wanted', value: () => (world.alarm.level > 0 ? RESPONSE.threats[world.alarm.level - 1].name : 'No'), change: (by: number) => { police(); want(world, cycle(6, world.alarm.level, by)); }, tip: 'What the police think you are. Each step brings more of them.' }] : []),
     { label: 'Hits', value: () => (safe ? 'Can’t stop you' : 'Knock you out'), change: () => { safe = !safe; world.mercy = safe || high(); } },
     { label: 'City', value: () => (SETTINGS.city.levels as readonly string[])[settings.city], change: (by) => { settings.city = cycle(CITIES.length, settings.city, by); pages.onSet(); } },
     { label: 'Save a clip', press: () => void film(), tip: 'The last 5 seconds you played, as a small file.' },
@@ -972,6 +1008,7 @@ function frame(now: number): void {
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? world.powers.slow : 0, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
     wind: running ? windy() : 0,
+    engines: running ? world.alarm.vehicles.filter((v) => v.phase !== 'wreck' && !(v.kind === 'tank' && v.phase === 'come' && v.t < 100)).map((v) => ({ id: v.id, kind: v.kind, x: v.x, y: v.y + 1, z: v.z, hard: Math.min(1, Math.hypot(v.vx, v.vy, v.vz) / 14), siren: v.kind === 'patrol' && v.phase === 'come' })) : [],
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
   if (running && !options.manual) clip.keep(now, view.canvas, strip);
@@ -1051,6 +1088,8 @@ function show(part: number, paint = true): void {
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening && !basic(), showMinds);
   voices.root.hidden = pages.open !== null;
+  wanted.update(world, (p) => view.crowd.headOf(p), view.camera, Math.min(0.1, Math.max(0, seconds - sketched)), pages.open === null);
+  sketched = seconds;
   dot.hidden = pages.open !== null;
   const gun = armed(world) && !world.powers.ride && world.arm.up > 0.5;
   dot.classList.toggle('gun', gun);
@@ -1062,6 +1101,9 @@ function show(part: number, paint = true): void {
   offers();
   hints();
 }
+
+/** When the drawing of you last moved on. */
+let sketched = 0;
 
 /** What is left of your focus: a thin arc around the dot, and nothing while there is plenty. */
 function focusArc(): { root: HTMLElement; show(w: World, now: number, on: boolean): void } {
@@ -1093,6 +1135,8 @@ export interface Handle {
   controls: Controls;
   pages: Pages;
   poses: Record<string, Pose>;
+  /** What the police know, 0 to 5. */
+  want(level: number): void;
   /** A world with only these people in it, for looking at. */
   stage(people: Cast[]): World;
   stats(): { tick: number; calls: number; triangles: number };
@@ -1124,6 +1168,7 @@ window.telepath = {
   controls,
   pages,
   poses: POSES,
+  want: (level) => { police(); want(world, level); },
   stage: (people) => createWorld(world.place, 'stage', { id: 'stage', name: '', people }, KINDS, world),
   step(n, input = {}) {
     if (input.yaw !== undefined) controls.yaw = input.yaw;

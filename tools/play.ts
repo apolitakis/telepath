@@ -10,6 +10,8 @@
  * press <button> [ticks after]                         hold <button...> <ticks>        wait <ticks>
  * until <event> [buttons...]                            goes on until the world tells of it: shot, stopped, slam, ... 15 seconds at most
  * feel <n> <fear anger calm grief or longing>           fills person n with it
+ * want <0 to 5>          tells the police that much about you
+ * face <patrol gunship or tank>   looks at the nearest of them      meet <tank>   goes on until one is at work
  * shot [name]                                          film <ticks>  a picture every 5 ticks while nothing is pressed
  * film <ticks> <button...>                             the same with buttons held
  * 60 ticks are a second. Pictures go to out/play, numbered, and out/play/sheet.jpg holds them all.
@@ -56,6 +58,22 @@ for (const line of script.split(/[,\n;]/).map((l) => l.trim()).filter(Boolean)) 
   } else if (what === 'look') {
     pitch = (Number(rest[0]) * Math.PI) / 180;
     await step(2, { buttons: bits(rest.slice(1)) });
+  } else if (what === 'want') await page.evaluate((n) => window.telepath!.want(n), Number(rest[0]));
+  else if (what === 'face') {
+    const [yaw, up] = await page.evaluate((kind) => {
+      const { world: w } = window.telepath!;
+      const v = w.alarm.vehicles.find((o) => o.kind === kind);
+      if (!v) return [w.player.yaw, 0];
+      const [dx, dy, dz] = [v.x - w.player.x, v.y + 1 - w.player.y - 1.6, v.z - w.player.z];
+      return [Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))];
+    }, rest[0]);
+    pitch = up;
+    await step(2, { yaw });
+  } else if (what === 'meet') {
+    for (let i = 0; i < 200; i++) {
+      if (await page.evaluate((kind) => window.telepath!.world.alarm.vehicles.some((v) => v.kind === kind && ['work', 'stay'].includes(v.phase)), rest[0])) break;
+      await step(10);
+    }
   } else if (what === 'aim') {
     // At the head of person 1, 2 and so on, as well as a good player would.
     for (let i = 0; i < 6; i++) {

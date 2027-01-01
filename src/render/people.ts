@@ -61,6 +61,12 @@ const STANCES = {
   greet: { ...STAND, handR: [0.24, 0.84, -0.1], handL: [-0.34, 1.78, -0.16], lean: -0.04, nod: -0.06, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
   /** Whose are these? */
   hands: { ...STAND, handR: [0.13, 1.28, -0.34], handL: [-0.13, 1.3, -0.34], lean: 0.12, nod: 0.5, hunch: 0.2, sink: 0.03, gunDown: 1.45, gunSide: 0.5 },
+  /** On the phone with the police, and a radio at the shoulder. */
+  call: { ...STAND, handR: [0.13, 1.6, -0.1], handL: [-0.16, 1.18, -0.24], lean: 0.1, nod: 0.12, hunch: 0.5, gunDown: 1.2, gunSide: 0.4 },
+  radio: { ...STAND, handR: [0.2, 1.05, -0.24], handL: [-0.13, 1.45, -0.15], lean: 0.05, nod: 0.18, hunch: 0.2, gunDown: 0.9, gunSide: 0.5 },
+  /** Both hands on a gun that hangs in a door, and both on the rim of a hatch. */
+  door: { ...STAND, handR: [0.07, 1.16, -0.44], handL: [-0.07, 1.16, -0.44], lean: 0.16, nod: 0.02, hunch: 0.3, sink: 0.05, gunDown: 0, gunSide: 0 },
+  hatch: { ...STAND, handR: [0.3, 1.0, -0.26], handL: [-0.3, 1.0, -0.26], lean: 0.08, nod: 0.02, hunch: 0.15, gunDown: 0, gunSide: 0 },
   daze: { ...STAND, handR: [0.13, 1.66, -0.1], handL: [-0.13, 1.68, -0.1], lean: 0.12, nod: 0.25, hunch: 0.6, sink: 0.08, gunDown: 1.2, gunSide: 0.6 },
   /** Nothing under the feet, and nothing to hold on to. */
   hung: { ...STAND, handR: [0.44, 1.36, -0.12], handL: [-0.42, 1.44, -0.06], lean: -0.14, nod: -0.16, hunch: 0.5, gunDown: 1.1, gunSide: 0.9 },
@@ -89,6 +95,8 @@ export interface Shown {
   mark?(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void;
   /** Somebody took their gun. */
   disarm?(): void;
+  /** What they stand in. */
+  mans?: 'gunship' | 'tank' | 'patrol';
 }
 
 /** One body: bones that answer to a Person of the rules. */
@@ -207,6 +215,7 @@ class Body implements Shown {
     this.reach(p);
     this.from = this.to;
   }
+  mans?: 'gunship' | 'tank' | 'patrol';
   private phone: Group | null = null;
   private shot = false;
 
@@ -231,6 +240,8 @@ class Body implements Shown {
     if (p.borne) return p.borne === 'held' ? STANCES.hung : STANCES.flung;
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
     const rules = ruling(p.mind);
+    if (p.aboard && rules !== 'fear' && rules !== 'grief') return this.mans === 'tank' ? STANCES.hatch : STANCES.door;
+    if (p.report > 0) return this.gun ? STANCES.radio : STANCES.call;
     if (p.gun.phase === 'aim' || p.gun.phase === 'fire') return STANCES.aim;
     if (p.mind.wants.do === 'meet') return Math.hypot(p.vx, p.vz) > 0.5 ? STANCES.longing : STANCES.greet;
     if (rules === 'fear') return p.low > 0.5 ? STANCES.cower : STANCES.fear;
@@ -270,7 +281,7 @@ class Body implements Shown {
     /** A direction in the world, as right and back in the figure's own space. */
     const own = (x: number, z: number): [number, number] => [x * c - z * s, x * s + z * c];
 
-    if (p.disarmed !== this.bare) this.disarm(this.bare = p.disarmed);
+    if ((p.disarmed || p.aboard > 0) !== this.bare) this.disarm(this.bare = !this.bare);
     if (p.knock.tick !== this.knocked && p.knock.tick > 0) {
       this.knocked = p.knock.tick;
       const [x, z] = own(p.knock.x, p.knock.z);
@@ -446,7 +457,7 @@ class Body implements Shown {
     this.bones[B.tailL].rotation.set(this.tails[0] * 0.6 + low * 0.3 + swing * 0.12, 0, this.tails[1] - 0.04 * pace);
     this.bones[B.tailR].rotation.set(this.tails[0] * 0.6 + low * 0.3 - swing * 0.12, 0, this.tails[1] + 0.04 * pace);
     hips.updateMatrixWorld(true);
-    const reading = go('reading', stance === PHONE ? 1 : 0, 7);
+    const reading = go('reading', stance === PHONE || stance === STANCES.call ? 1 : 0, 7);
     const crossed = go('crossed', stance === IDLE[2] ? 1 : 0, 6);
     const along = new Vector3(-0.25, 0.75, -0.62).normalize();
     if (this.phone) {
@@ -585,6 +596,8 @@ export class Crowd {
   readonly shade = new Group();
   readonly bodies = new Map<number, Shown>();
   private world: World | null = null;
+  /** Whose body is whose: a number can go to somebody new. */
+  private readonly whose = new Map<number, Person>();
   private seconds = 0;
   private empty: { p: Person; body: Body } | null = null;
 
@@ -602,7 +615,13 @@ export class Crowd {
       this.bodies.clear();
     }
     // Whoever is new, at the start or later.
-    for (const p of w.people) if (!this.bodies.has(p.id)) {
+    for (const p of w.people) if (!this.bodies.has(p.id) || this.whose.get(p.id) !== p) {
+      const old = this.bodies.get(p.id);
+      if (old) {
+        this.group.remove(old.group);
+        this.shade.remove(old.shade);
+      }
+      this.whose.set(p.id, p);
       const body: Shown = p.kind.flies ? new Drone(p) : new Body(p);
       this.bodies.set(p.id, body);
       this.group.add(body.group);
@@ -612,13 +631,15 @@ export class Crowd {
     this.seconds = seconds;
     for (const p of w.people) {
       const body = this.bodies.get(p.id)!;
+      body.group.visible = body.shade.visible = !p.gone;
+      if (p.gone) continue;
       body.update(p, w.tick, part, dt, seconds, eye);
       // From behind their eyes, their own head would be in the way.
       body.group.visible = !p.ridden;
     }
     if (eye) {
       // The closest few, and you, for the shade around their feet.
-      const near = w.people.filter((p) => !p.kind.flies && !p.ridden).map((p) => ({ p, far: Math.hypot(p.x - eye.x, p.z - eye.z) })).toSorted((a, b) => a.far - b.far);
+      const near = w.people.filter((p) => !p.kind.flies && !p.ridden && !p.gone && !p.aboard).map((p) => ({ p, far: Math.hypot(p.x - eye.x, p.z - eye.z) })).toSorted((a, b) => a.far - b.far);
       const { standA, standB } = shared;
       standA.value.forEach((a, i) => {
         const p = near[i - 1]?.p;

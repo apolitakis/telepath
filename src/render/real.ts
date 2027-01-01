@@ -30,6 +30,8 @@ interface Model {
 const CAST: Record<string, { files: string[]; coats: number[] }> = {
   guard: { files: ['guard'], coats: [0xffffff] },
   officer: { files: ['officer'], coats: [0xffffff] },
+  // The same armor in the olive of their vehicles.
+  crew: { files: ['guard'], coats: [0x8f9678] },
   // The player, as seen from outside. The coat's tails hang on bones of their own: tail_fl_01 and on.
   you: { files: ['you'], coats: [0xffffff] },
   bystander: { files: ['passer', 'clerk', 'courier', 'cook'], coats: [0xffffff, 0x8f9aa8, 0xb8a58c, 0x9c6f6a] },

@@ -5,6 +5,7 @@ import { modelLoader } from './files.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 import { SHAPED } from './shaped.ts';
+import { Tails } from './tails.ts';
 import type { Zone } from '../sim/guns.ts';
 import { Wounds, WOUNDS, WOUNDS_VERTEX, type Mark } from './wounds.ts';
 
@@ -137,12 +138,15 @@ export class Real {
   readonly wounds = new Wounds();
   private readonly bones: Bone[];
   private readonly turns: Quaternion[];
+  private readonly byName: ReadonlyMap<string, Bone>;
   private readonly model: Model;
   private readonly hood: boolean;
   private readonly shades: SkinnedMesh[];
   private readonly meshes: { near: SkinnedMesh[]; far: SkinnedMesh[] };
   /** The way each hand rests, to turn it from. */
   private readonly palms: Record<'l' | 'r', Quaternion>;
+  /** The tails of a long coat, for whoever wears one. */
+  readonly tails: Tails | null;
 
   constructor({ model, coat }: { model: Model; coat: number }, armed: boolean, hood: boolean) {
     this.model = model;
@@ -155,11 +159,16 @@ export class Real {
     });
     model.bones.forEach(({ parent }, i) => (parent < 0 ? this.group : this.bones[parent]).add(this.bones[i]));
     this.turns = this.bones.map(() => new Quaternion());
+    this.tails = Tails.of((name) => {
+      const at = model.lay.get(name);
+      return at ? turned(at).multiplyScalar(model.scale) : null;
+    });
+    this.byName = new Map(this.bones.map((b) => [b.name, b]));
     for (const g of [this.group, this.shade]) {
       g.rotation.y = Math.PI;
       g.scale.setScalar(model.scale);
     }
-    const byName = new Map(this.bones.map((b) => [b.name, b]));
+    const { byName } = this;
     const dress = (from: SkinnedMesh[], shadow: boolean): SkinnedMesh[] => from.map((m) => {
       // Each part of the file has numbers of its own. Through its bones they become places on the body at rest.
       const lead = m.skeleton.bones.findIndex((b) => model.lay.has(b.name));
@@ -214,6 +223,15 @@ export class Real {
     bend('thumb_02', 0.45);
     bend('thumb_03', 0.55);
     return basis(reach, across).invert();
+  }
+
+  /** Lets the coat hang and blow. The figure has its pose already, `turn` is how it's turned in the world. */
+  blow(figure: readonly Bone[], turn: Quaternion, way: Vector3, floor: number, dt: number): void {
+    if (!this.tails) return;
+    const place = (i: number): Vector3 => new Vector3().setFromMatrixPosition(figure[i].matrixWorld).applyQuaternion(turn);
+    const legs = [[B.thighL, B.shinL, B.footL], [B.thighR, B.shinR, B.footR]].map(([a, b, c]) => [place(a), place(b), place(c)] as const);
+    this.tails.update({ turn: figure[B.hips].getWorldQuaternion(new Quaternion()).premultiply(turn), at: place(B.hips) }, way, legs, floor, dt);
+    this.tails.bend(this.byName);
   }
 
   /** Copies a pose. `hands` says where the fingers and the thumb's side point, in the figure's own space, for hands that hold something. */

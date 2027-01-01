@@ -65,6 +65,10 @@ export class Flier {
   readonly turn = new Quaternion();
   /** How fast you go, eased, in meters a second, and which way. */
   readonly way = new Vector3();
+  /** The ground under your feet, how long the last frame was, and whether it was the first one in the air. For the coat. */
+  floor = -1e3;
+  passed = 0;
+  began = true;
   private readonly axis = new Vector3(0, 1, 0);
   private readonly angles = Object.fromEntries(PARTS.map((p) => [p, [...STAND[p]]])) as Record<Part, number[]>;
   private yaw = 0;
@@ -85,6 +89,9 @@ export class Flier {
   update(p: Player, at: { x: number; y: number; z: number }, yaw: number, pitch: number, dt: number): void {
     const { way, axis, before } = this;
     this.seconds += dt;
+    this.passed = dt;
+    this.began = this.fresh;
+    this.floor = p.grounded ? at.y + 0.02 : -1e3;
     if (this.fresh) {
       this.fresh = false;
       way.set(p.vx, p.vy, p.vz);

@@ -121,6 +121,14 @@ describe('With only the basic powers', () => {
     expect(hold.did('bloom')).toBe(1);
     expect(hold.did('pour')).toBeGreaterThan(5);
   });
+  it('a button pressed too early and held on to still works', () => {
+    const { run, did } = scene([], true);
+    run(3, { buttons: BUTTON.right });
+    run(5);
+    run(70, { buttons: BUTTON.right });
+    expect(did('bloom')).toBe(2);
+    expect(did('pour')).toBeGreaterThan(3);
+  });
   it('still returns bullets that hang in the air', () => {
     const { w, run, look, did } = scene([guard(0, -4, 'foe')], true);
     for (let i = 0; i < 900 && !w.shots.some((s) => s.held); i++) run(1, { ...look(w.people[0]), buttons: BUTTON.left });

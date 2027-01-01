@@ -303,7 +303,8 @@ export function stepPowers(w: World, input: InputFrame): void {
   if (s.carry && (s.carry.much -= FADE) < 0.12) s.carry = null;
   for (const hand of ['left', 'right'] as const) {
     if (s.rest[hand] > 0) s.rest[hand]--;
-    if (s.want[hand] > 0) s.want[hand]--;
+    // A press that came too early counts for a moment, and for as long as it's held.
+    if (s.want[hand] > 0 && !(s.rest[hand] > 0 && w.player.held & BUTTON[hand])) s.want[hand]--;
     if (w.player.pressed & BUTTON[hand]) s.want[hand] = 10;
     const half = s[hand];
     if (!half || s.want[hand] === 0 || s.rest[hand] > 0 || s.draft || s.dream || s.swell || s.grip?.hand === hand || (s.flow?.hand === hand && s.flow.t > 0)) continue;

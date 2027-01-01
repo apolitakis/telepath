@@ -151,11 +151,20 @@ export function notesOf(song: Song, layer: Layer, bar: number): Note[] {
   return notes;
 }
 
+/** Some instruments alone. Each has stems of its own, so the others can fall silent at once. */
+export interface Alone { stems: readonly Stems[]; layers: ReadonlySet<number> }
+
+/** How loud a layer is when it plays alone. One that this level leaves out plays as it does at the nearest level that has it. */
+export function loudAlone({ loud }: Layer, level: number): number {
+  const near = [0, 1, -1, 2, -2, 3, -3, 4, -4].find((by) => (loud[level + by] ?? 0) > 0) ?? 0;
+  return loud[level + near];
+}
+
 /** A song made ready: each layer's notes for every bar, by step. */
 export interface Track {
   song: Song;
   bars: number;
-  step(s: Stems, t: number, bar: number, step: number, sd: number, level: number): void;
+  step(s: Stems, t: number, bar: number, step: number, sd: number, level: number, alone?: Alone): void;
 }
 
 export function compose(song: Song): Track {
@@ -170,13 +179,13 @@ export function compose(song: Song): Track {
   }));
   return {
     song, bars,
-    step(s, t, bar, step, sd, level) {
+    step(s, t, bar, step, sd, level, alone) {
       const at = step % 2 === 1 ? t + sd * song.swing : t;
-      for (const { layer, bars } of layers) {
-        const v = layer.loud[level];
+      for (const [i, { layer, bars }] of layers.entries()) {
+        const v = alone?.layers.has(i) ? loudAlone(layer, level) : layer.loud[level];
         const n = v > 0 ? bars[bar][step] : undefined;
         const tide = layer.moves ? (layer.moves * (1 - Math.cos((((bar % PHRASE) + step / 16) / PHRASE) * 2 * Math.PI))) / 2 : 0;
-        if (n) layer.play(s, at, { midi: n.midi, seconds: n.long * sd, v: v * n.v, open: Math.min(1, OPEN[level] + tide), accent: n.accent, slideTo: n.slideTo });
+        if (n) layer.play(alone?.stems[i] ?? s, at, { midi: n.midi, seconds: n.long * sd, v: v * n.v, open: Math.min(1, OPEN[level] + tide), accent: n.accent, slideTo: n.slideTo });
       }
     },
   };

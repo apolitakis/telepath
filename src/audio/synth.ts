@@ -35,6 +35,7 @@ export function noise(ctx: Ctx, t: number, seconds: number): AudioNode {
 
 export function osc(ctx: Ctx, type: OscillatorType, hz: number, t: number, seconds: number): OscillatorNode {
   const node = ctx.createOscillator();
+  // Never read `frequency.value` back: until the note begins it says 440, whatever was asked for.
   node.detune.automationRate = 'k-rate';
   node.type = type;
   node.frequency.setValueAtTime(hz, t);

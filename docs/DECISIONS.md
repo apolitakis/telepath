@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The listening page can play any instruments alone,** 2027-01-01. Alex heard a lead that only played one note, and was right. Picking one that rests here skips to the next part that has it. Undo `solo` in `src/listen/main.ts`
 - **Water ripples and blurs what lies in it,** 2027-01-01. Alex found the reflections jagged, too sharp and without any waves. Near things stay crisp, high ones blur, gusts cross the puddles, and every step leaves a ring. Water drips from cables here and there, but it doesn't rain. Undo `mirrored` in `src/render/night-paint.ts`, or calm it with `much` in `src/render/ripples.ts`
 - **Street things come as a set with a story each,** 2027-01-01. A lamp, traffic lights, a delivery van and a bus stop for the crossing, all with invented names. The bus stop sells your memories, and the van promises quick delivery and quick forgetting. Undo by deleting the cards and scripts in `art/props`
 - **The noodle bar has a kitchen that works,** 2027-01-01. A stove with soup that has been topped up for 41 years, a cold counter with toppings, shelves of stock and a sink with a mountain of bowls stand behind the counter, and a grill is still hot on a table outside. Undo in `PROPS`, `src/content/night.ts`

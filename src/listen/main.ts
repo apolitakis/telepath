@@ -58,9 +58,12 @@ let playing = false;
 let cue = 0;
 let scope = 0;
 let hearing = 0;
+/** The instruments that play alone, by their place in the song. Empty means everybody plays. */
+const alone = new Set<number>();
 let lastKit = '';
 /** The moment a note is about is taken at its first letter. */
-let pinned: { song: SongName; bar: number; level: number } | null = null;
+interface Moment { song: SongName; bar: number; level: number; alone?: string[] }
+let pinned: Moment | null = null;
 
 // --- Sound ---
 
@@ -75,7 +78,7 @@ function wake(): Ready {
     if (session) session.type = 'playback';
     const ctx = new AudioContext({ latencyHint: 'interactive' });
     const mixer = createMixer(ctx);
-    ready = { ctx, mixer, player: new Player(mixer), minds: new Minds(mixer), wings: new Wings(mixer) };
+    ready = { ctx, mixer, player: new Player(mixer, true), minds: new Minds(mixer), wings: new Wings(mixer) };
     ready.minds.taste = loudness;
     everyMoment(tick);
   }
@@ -131,6 +134,7 @@ function play(): void {
   const { player } = wake();
   player.play(TRACKS[song], level, 0.05);
   player.jump(cue);
+  player.solo(alone);
   playing = true;
   show();
 }
@@ -143,6 +147,7 @@ function pause(): void {
 /** Another song takes over at the same level, from the start of the same part. */
 function choose(next: SongName, bar = Math.floor(here() / PHRASE) * PHRASE): void {
   const same = next === song;
+  if (!same) alone.clear();
   cue = bar;
   song = next;
   if (playing && same) ready!.player.jump(bar);
@@ -169,12 +174,37 @@ const here = (): number => (playing ? ready!.player.heard()?.bar ?? cue : cue);
 
 // --- The song as stripes of paint ---
 
-const tall = (layer: Layer): number => (layer.kind === 'tune' ? 34 : layer.kind === 'arp' || layer.kind === 'bass' ? 20 : 17);
+const tall = (layer: Layer): number => (layer.kind === 'tune' ? 34 : 24);
+
+/** Adds an instrument to those that play alone, or takes it out again. */
+function solo(i: number): void {
+  if (!alone.delete(i)) alone.add(i);
+  ready?.player.solo(alone);
+  drawn = '';
+  // Where it rests, go on to the next part that has it.
+  const { layers, form } = SONGS[song];
+  const from = Math.floor(here() / PHRASE);
+  const plays = (part: number): boolean => Array.from({ length: PHRASE }, (_, k) => notesOf(SONGS[song], layers[i], part * PHRASE + k)).some((n) => n.length > 0);
+  const next = Array.from(form, (_, k) => (from + k) % form.length).find(plays) ?? from;
+  if (alone.has(i) && alone.size === 1 && next !== from) choose(song, next * PHRASE);
+  if (alone.has(i) && !playing) play();
+  show();
+}
+function everybody(): void {
+  alone.clear();
+  ready?.player.solo(alone);
+  drawn = '';
+  show();
+}
 let drawn = '';
 
 function buildScore(): void {
   const { layers, form } = SONGS[song];
-  $('names').replaceChildren(...layers.map((l) => h('li', { style: `height:${tall(l)}px` }, l.name)));
+  $('names').replaceChildren(...layers.map((l, i) => {
+    const b = h('button', { type: 'button', title: l.name }, l.name);
+    b.addEventListener('click', () => solo(i));
+    return h('li', { style: `height:${tall(l)}px` }, b);
+  }));
   $('parts').replaceChildren(...Array.from(form, (part, i) => {
     const b = h('button', { type: 'button' }, TUNES[part]);
     b.setAttribute('aria-label', `Go to part ${i + 1}, ${TUNES[part].toLowerCase()} tune`);
@@ -201,8 +231,9 @@ function drawScore(): void {
   const x = (step: number): number => (step / (bars * 16)) * width;
   let top = 0;
   layers.forEach((layer, i) => {
-    const on = layer.loud[level] > 0;
+    const on = alone.size > 0 ? alone.has(i) : layer.loud[level] > 0;
     $('names').children[i].classList.toggle('off', !on);
+    $('names').children[i].firstElementChild!.setAttribute('aria-pressed', String(alone.has(i)));
     const rows = tall(layer);
     const notes = Array.from({ length: bars }, (_, bar) => notesOf(SONGS[song], layer, bar).map((n) => ({ ...n, at: bar * 16 + n.step }))).flat();
     if (on) {
@@ -357,11 +388,11 @@ function plazaPointer(): void {
 
 const notes = new Notes(() => showNotes());
 
-const moment = (): { song: SongName; bar: number; level: number } => pinned ?? { song, bar: Math.floor(here()), level };
+const moment = (): Moment => pinned ?? { song, bar: Math.floor(here()), level, alone: [...alone].map((i) => SONGS[song].layers[i].name) };
 
 function describe(): string {
   const m = moment();
-  if (scope === 0) return `${SONGS[m.song].name}, bar ${m.bar + 1}, ${LEVELS[m.level]}`;
+  if (scope === 0) return `${SONGS[m.song].name}, bar ${m.bar + 1}, ${LEVELS[m.level]}${m.alone?.length ? `, only ${m.alone.join(' and ')}` : ''}`;
   if (scope === 1) return SONGS[m.song].name;
   const loud = Object.entries(LOUD).find(([, v]) => v === loudness)![0].toLowerCase();
   if (scope === 2) return `The minds, ${HEARING[hearing].toLowerCase()}, ${loud}`;
@@ -493,6 +524,7 @@ for (const [name, what, options] of BOARD) {
 }
 
 $('play').addEventListener('click', () => (playing ? pause : play)());
+$('everybody').addEventListener('click', everybody);
 $('jab').addEventListener('click', () => spike('jab'));
 $('break').addEventListener('click', () => spike('crack'));
 $('send').addEventListener('click', () => void send());
@@ -527,6 +559,7 @@ addEventListener('keydown', (e) => {
   else if (digit >= 1 && digit <= LEVELS.length) setLevel(digit - 1);
   else if (key === 'c') spike('jab');
   else if (key === 'v') spike('crack');
+  else if (key === 'a') everybody();
   else if (key === 'n') text.focus();
   else return;
   e.preventDefault();
@@ -538,6 +571,8 @@ function show(): void {
   for (const mark of choices) mark();
   [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === level)));
   $('about').textContent = `${SONGS[song].mood}.`;
+  $('solo').textContent = alone.size > 0 ? 'Only what you picked plays.' : 'Click an instrument to hear it alone, and more to add them.';
+  $('everybody').hidden = alone.size === 0;
   $('play').textContent = playing ? 'Pause' : 'Play';
 }
 

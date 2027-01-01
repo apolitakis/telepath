@@ -46,9 +46,26 @@ function numbers(p: Pose): number[] {
  * so a hand that shows its palm has a roll near -2.5, never +2.5: that looks like a left hand on a right arm.
  */
 export const POSES = {
+  /** At your sides, under the picture. Nobody walks around with their hands up. */
+  down: { at: [0.29, -0.47, -0.3], turn: [-0.75, 0.1, -0.9], curl: [0.25, 0.3, 0.38, 0.45, 0.52], spread: 0.2 },
+  /** Right under the edge of the picture, where a hand starts that is needed now. */
+  edge: { at: [0.23, -0.315, -0.37], turn: [0.1, 0.25, -0.5], curl: [0.2, 0.2, 0.25, 0.3, 0.36], spread: 0.4 },
+  /** In the corner of the eye, for the next cast. */
+  low: { at: [0.26, -0.265, -0.42], turn: [0.5, 0.28, -0.45], curl: [0.18, 0.12, 0.18, 0.28, 0.38], spread: 0.6, wrist: 0 },
+  /** A sprint: the fist in front, and the fist behind you. */
+  front: { at: [0.3, -0.13, -0.49], turn: [0.88, 0.62, -1.35], curl: [0.72, 0.88, 0.9, 0.92, 0.94], spread: 0, wrist: 0.05 },
+  back: { at: [0.34, -0.43, -0.2], turn: [0.1, 0.1, -1.2], curl: [0.7, 0.85, 0.88, 0.9, 0.92], spread: 0, wrist: 0 },
+  /** Arms out, with nothing under your feet. */
+  aloft: { at: [0.345, -0.19, -0.44], turn: [0.45, -0.18, -0.2], curl: [0.1, 0.1, 0.16, 0.22, 0.3], spread: 1, wrist: 0.25 },
+  /** They catch a hard landing. */
+  brace: { at: [0.27, -0.25, -0.46], turn: [0.3, 0.3, -0.1], curl: [0.1, 0.12, 0.16, 0.2, 0.28], spread: 1, wrist: 0.3 },
+  /** Up before you thought about it. */
+  flinch: { at: [0.26, -0.18, -0.41], turn: [1.15, 0.5, -0.35], curl: [0.3, 0.3, 0.32, 0.36, 0.42], spread: 0.8, wrist: 0.45 },
+  /** Bullet time: both hands feel for it, at the edges of your view. */
+  slow: { at: [0.33, -0.2, -0.45], turn: [0.7, 0.1, -0.35], curl: [0.15, 0.05, 0.1, 0.2, 0.3], spread: 1.1, wrist: 0.3 },
+  /** Held out to be looked at. */
   rest: { at: [0.17, -0.175, -0.43], turn: [0.34, 0.3, -0.35], curl: [0.2, 0.16, 0.24, 0.33, 0.42], spread: 0.4, wrist: -0.1 },
   ready: { at: [0.185, -0.2, -0.43], turn: [0.45, 0.26, -0.3], curl: [0.15, 0.06, 0.12, 0.26, 0.36], spread: 0.75, wrist: 0.1 },
-  run: { at: [0.21, -0.2, -0.38], turn: [0.6, 0.35, -0.8], curl: [0.55, 0.6, 0.65, 0.7, 0.72], spread: 0.1 },
   /** Two fingers go in, and the rest gets out of the way. */
   jab: { at: [0.085, -0.125, -0.55], turn: [0.45, 0.24, -0.15], curl: [0.8, 0.0, 0.03, 0.95, 1], spread: 0.05, wrist: -0.3 },
   wind: { at: [0.17, -0.14, -0.34], turn: [0.5, 0.4, -0.3], curl: [0.7, 0.25, 0.3, 0.85, 0.95], spread: 0.1, wrist: 0.35 },
@@ -120,11 +137,14 @@ const between = (v: number, a: number, b: number): number => Math.max(a, Math.mi
 export function onEdge(c: Climb, side: 1 | -1, camera: PerspectiveCamera, wider: number): Pose {
   const { x, z, dx, dz } = c.edge;
   const under = c.to.y - camera.position.y;
-  spot.set(x - dz * 0.19 * side + dx * 0.02, c.to.y + 0.045, z + dx * 0.19 * side + dz * 0.02).sub(camera.position).applyQuaternion(back.copy(camera.quaternion).invert());
+  spot.set(x - dz * 0.25 * side + dx * 0.02, c.to.y + 0.045, z + dx * 0.25 * side + dz * 0.02).sub(camera.position).applyQuaternion(back.copy(camera.quaternion).invert());
   const pitch = Math.asin(between(new Vector3(0, 0, -1).applyQuaternion(camera.quaternion).y, -1, 1));
   // Straight arms keep pressing at the bottom of the view for a moment before they let go.
   const least = -0.17 - 0.33 * between((c.t - 0.52) / 0.3, 0, 1);
-  const ahead = spot.set(between((spot.x * side) / wider, 0.1, 0.36), between(spot.y / wider, least, 0.2), between(spot.z, -0.58, -0.36));
+  const high = between(spot.y / wider, least, 0.2);
+  // A low edge is under the picture, and the hands stay in it. So they go where the top of the thing shows that far up.
+  const nearer = under < 0 ? between((high * wider) / under, 0.58, 1) : 1;
+  const ahead = spot.set(between(((spot.x * side) / wider) * nearer, 0.1, 0.36), high, between(spot.z, -0.58, -0.36));
   // An elbow never comes up over its shoulder.
   const arm = Math.max(between(0.5 + under * 2, -1.05, 1.05), Math.asin(between((ahead.y + 0.15) / 0.26, -1, 1)));
   const faces = Math.atan2(-dx, -dz) - Math.atan2(camera.matrixWorld.elements[8], camera.matrixWorld.elements[10]);
@@ -169,8 +189,8 @@ export class Hand {
   /** `plain` has fewer corners and no sleeve, for hands on a stand. */
   constructor(side: 1 | -1, plain = false) {
     this.side = side;
-    this.now = numbers(POSES.rest);
-    this.want = numbers(POSES.rest);
+    this.now = numbers(POSES.down);
+    this.want = numbers(POSES.down);
     this.bones = BONES.map(([x, y, z], i) => {
       const b = new Bone();
       const parent = i === 0 ? -1 : i === 1 ? 0 : (i - 2) % 3 === 0 ? 1 : i - 1;
@@ -221,6 +241,16 @@ export class Hand {
     this.want = numbers(pose);
     this.stiff = stiff;
     this.damp = damp;
+  }
+
+  /** A hand under the picture moves up to its edge, unseen, so that what it does next shows at once. */
+  near(): void {
+    if (this.now[1] >= POSES.edge.at[1]) return;
+    numbers(POSES.edge).forEach((v, i) => (this.now[i] = v));
+    if (this.on) return;
+    // Light can leave its fingers in this very tick.
+    this.update(0, [0, 0, 0], [0, 0, 0]);
+    this.root.updateMatrixWorld(true);
   }
 
   /** Is there this instant. */
@@ -384,6 +414,8 @@ export class Hands {
   private lagX = 0;
   private lagY = 0;
   private hurt = 0;
+  /** How far your steps are, for arms that swing with them. */
+  stride = 0;
 
   constructor() {
     this.gun.frustumCulled = this.gun.visible = this.gun.matrixAutoUpdate = false;
@@ -403,6 +435,7 @@ export class Hands {
     this.root.position.copy(camera.position);
     this.root.quaternion.copy(turned.copy(camera.quaternion));
     this.root.updateMatrixWorld(true);
+    this.stride = body.stride;
     const bob = body.pace * [0.35, 1, 1][settings.bob];
     const breath = Math.sin(seconds * 1.7);
     this.hurt += (1 - body.health / 100 - this.hurt) * (1 - Math.exp(-dt * 6));

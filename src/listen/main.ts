@@ -3,6 +3,7 @@ import { FEELINGS } from '../audio/feelings.ts';
 import { Minds, REACH, type Mind } from '../audio/minds.ts';
 import { createMixer, type Mixer } from '../audio/mixer.ts';
 import { Player } from '../audio/player.ts';
+import { note } from '../audio/release.ts';
 import { AIM, CASTS, HITS, SOUNDS, TASTE, type CastName, type HitName, type SoundName, type SoundOptions } from '../audio/sfx.ts';
 import { barsOf, LEVELS, notesOf, PHRASE, type Layer } from '../audio/song.ts';
 import { SONGS, TRACKS, type SongName } from '../audio/songs/index.ts';
@@ -122,7 +123,7 @@ function tick(): void {
 function sound(name: SoundName, options: SoundOptions = {}, late = 0): void {
   const { ctx, mixer } = wake();
   const from = options.who ? seenFrom(EARS, 3, 0, -3) : undefined;
-  SOUNDS[name](mixer, ctx.currentTime + 0.01 + late, { from, ...options });
+  note(() => SOUNDS[name](mixer, ctx.currentTime + 0.01 + late, { from, ...options }));
 }
 /** The hit comes as long after the cast as it takes to cross a room. */
 function spike(hit: SoundName): void {

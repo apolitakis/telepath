@@ -40,6 +40,8 @@ Loudness can't show a wrong note: the lead once played an A for every note, and 
 
 **Leads stay small.** The music plays behind a fight, so a tune keeps within a fifth, with at most 13 notes in eight bars, and sits well under the bass. Deep Survey, Nobody Home Upstairs, Curfew and Last Train Down have none at Fight and Losing. What makes those levels fuller is rhythm: `wire`, `chop`, `clang`, `ride`, `braam` and sequencers of odd lengths. A test holds the range.
 
+**Everything that ends is let go.** A source that stops leaves its gains and filters connected, and the audio thread works them out until the browser happens to collect its garbage. That once broke up the sound after a minute. `note` in `release.ts` takes a sound apart when its last source ends, so: make every node through the mixer's `ctx`, inside the function of the sound, and give every source an end. A test checks each instrument and sound. `node tools/endure.ts` plays a loud fight for half a minute and fails if the sound can't keep up. In the game, Frame rate on Everything shows the nodes at work and the seconds lost.
+
 `npm run sounds` renders it all to `out/sounds` with pictures and loudness. `-- jab curfew` renders only names with those words.
 
 ## Alex's notes

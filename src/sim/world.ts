@@ -1,4 +1,5 @@
 import type { Box, DoorDef } from './types.ts';
+import { knock, throughLimp } from './limp.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { PLAYER, ruling, type Feeling } from './mind.ts';
@@ -412,7 +413,10 @@ function stepShots(w: World): void {
       who = id;
     };
     if (!w.player.gone) test(PLAYER, w.player.x, w.player.y, w.player.z, w.player.h, 0.3);
-    for (const o of w.people) if (!o.down) test(o.id, o.x, o.y, o.z, o.kind.flies ? 0.5 : HEAD + 0.15 - o.low * 0.6, 0.32);
+    for (const o of w.people) if (o.limp) {
+      const found = o.id === s.by ? null : throughLimp(o.limp, s.x, s.y, s.z, s.dx, s.dy, s.dz, t, 0.04);
+      if (found) [t, who] = [found.t, o.id];
+    } else if (!o.down) test(o.id, o.x, o.y, o.z, o.kind.flies ? 0.5 : HEAD + 0.15 - o.low * 0.6, 0.32);
     s.x += s.dx * t;
     s.y += s.dy * t;
     s.z += s.dz * t;
@@ -426,6 +430,7 @@ function stepShots(w: World): void {
       const o = w.people[who - 1];
       unhelm(w, o);
       hit(w, o, { hurt: 30, daze: 20, dx: s.dx * 2, dz: s.dz * 2, by: s.by });
+      knock(w, o, 'chest', s.x, s.y, s.z, s.dx, s.dy, s.dz);
       if (!o.down) blame(w, o, s.by);
     }
   }

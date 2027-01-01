@@ -4,6 +4,7 @@ Nothing here blocks work. Each entry has the default that was taken.
 
 - **Do the menus and tutorials read right now?** Default: the wording of shipped first-person games, by the rules in `docs/WRITING.md`. Menu names are in Title Case
 - **Should the strange names go too: Spike, Borrow, Knot, Dream, Choir?** Default: they stay. Only the words around them became plain
+- **Should your arms show when you walk, or only when you run?** Default: only when you run, climb, fall, get hit or use a power
 - **Which of the powers that are now off do you miss?** Default: none come back by themselves. Running along walls would be the first, since it is so much The Matrix, then lifting people
 - **Is a quarter of a minute of fast flight too short, and is the view from behind close enough?** Default: fifteen seconds at speed, thirty hanging still, and 3.3 meters that grow with speed. When you fly and Speed are settings
 - **Should your hands do anything while you fly?** Default: only Listen

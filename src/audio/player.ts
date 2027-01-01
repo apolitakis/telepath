@@ -1,5 +1,6 @@
 import { createStems, impact, ownStems, riser, type Stems } from './instruments.ts';
 import type { Mixer } from './mixer.ts';
+import { note } from './release.ts';
 import type { Track } from './song.ts';
 
 /** Seconds of music scheduled ahead, so a slow frame doesn't leave a hole. */
@@ -140,7 +141,7 @@ export class Player {
     this.lands = this.at + steps;
     const long = Math.min(hit - this.mixer.ctx.currentTime - 0.03, 1.8);
     // With the bar line this close there is only time for the impact.
-    if (long > 0.35) riser(stems, hit - long, long);
-    impact(stems, hit, 1);
+    if (long > 0.35) note(() => riser(stems, hit - long, long));
+    note(() => impact(stems, hit, 1));
   }
 }

@@ -4,6 +4,7 @@ import { linear } from '../content/looks.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, STANDING } from './light.ts';
 import { groundOf } from './markings.ts';
+import { RIPPLES, rings } from './ripples.ts';
 import { SHAPED } from './shaped.ts';
 import { surfaceParts, surfaces } from './night-surfaces.ts';
 
@@ -16,9 +17,10 @@ const inRooms = (rooms: readonly AreaRoom[], name: string, call: (r: AreaRoom) =
 const common = ({ id, rooms }: Area): string => /* glsl */ `
   uniform sampler2D wetPicture;
   uniform mat4 wetMatrix;
-  uniform float wetOn, wetLevel, time;
+  uniform float wetOn, wetLevel, time, waterSamples;
   ${LIGHT_PARS}
   ${GRAIN}
+  ${RIPPLES}
   ${surfaceParts(rooms)}
   ${groundOf(id)}
   ${inRooms(rooms, 'ROOM_LO', (r) => r.lo)}
@@ -29,22 +31,40 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
     return -1;
   }
 
-  /** What lies in water at a place: sharp when calm, drawn out toward you when the ground is rough. */
-  vec3 mirrored(vec3 place, vec3 n, vec3 look, float rough) {
-    // A curb higher than the mirror, things a few steps away are still where they belong.
-    vec4 q = wetMatrix * vec4(place + reflect(-look, vec3(0.0, 1.0, 0.0)) * 2.5, 1.0);
-    vec2 at = q.xy / q.w + (viewMatrix * vec4(n.x, 0.0, n.z, 0.0)).xy * vec2(0.16, 0.5);
-    float lod = rough * 7.5;
+  /**
+   * What lies in water at a place. "n" is how the water leans here, "rest" the slopes too fine to see, squared. Every sample is a way the light
+   * could have come: bounced off a slope, out to where the street is, and looked up in the picture from below. So a lamp's foot stays sharp,
+   * its head blurs, and lights far down the street turn into long streaks, as they do in real water.
+   */
+  vec3 mirrored(vec3 place, vec3 n, vec3 look, float rest) {
+    vec3 below = vec3(cameraPosition.x, 2.0 * wetLevel - cameraPosition.y, cameraPosition.z);
+    float far = distance(below, place);
+    vec3 way = reflect(-look, n);
+    way.y = max(way.y, 0.02);
+    // A curb higher than the mirror: things a few steps away are still where they belong.
+    vec4 q = wetMatrix * vec4(place + way * 2.5, 1.0);
+    float reach = clamp(1.0 / max(textureLod(wetPicture, q.xy / q.w, 3.0).a, 2e-3) - far, 0.02, 400.0);
+    float lean_ = sqrt(rest);
+    vec3 along = normalize(vec3(look.x, 0.0, look.z) + vec3(1e-4, 0.0, 0.0)), across = vec3(-along.z, 0.0, along.x);
+    // How wide one standard step of slope smears things, in points of the picture: lengthwise, and sideways, where it's as much less as you look along the water.
+    float points = float(textureSize(wetPicture, 0).y) * length(vec3(wetMatrix[0].y, wetMatrix[1].y, wetMatrix[2].y));
+    float tall = 2.0 * lean_ * reach / (reach + far) * points, wide = tall * max(0.06, look.y);
+    float many = waterSamples, jump = spin(gl_FragCoord.xy) / 6.2831853;
+    float lod = clamp(log2(max(max(wide * 1.3, tall * 4.6 / many), 1.0)), 0.0, 7.0);
     vec3 sum = vec3(0.0);
     float all_ = 0.0;
-    float jump = spin(gl_FragCoord.xy) / 6.2831853 - 0.5;
-    for (int i = -5; i <= 5; i++) {
-      float t = (float(i) + jump * 0.6) * 0.6;
-      float w = exp(-t * t * 0.22);
-      sum += w * min(textureLod(wetPicture, at + vec2(0.0, t * rough * 0.05), lod).rgb, vec3(12.0));
+    for (float i = 0.0; i < many; i += 1.0) {
+      float t = ((i + 0.5 + (jump - 0.5) * 0.7) / many - 0.5) * 4.6, side = (fract(i * 0.618034 + jump * 0.3) - 0.5) * 2.0;
+      float w = exp(-0.5 * t * t);
+      vec3 r = reflect(-look, normalize(n + (along * t + across * side) * lean_));
+      r.y = max(r.y, 0.01);
+      q = wetMatrix * vec4(place + r * reach, 1.0);
+      sum += w * textureLod(wetPicture, q.xy / q.w, lod).rgb;
       all_ += w;
     }
-    return sum / all_;
+    // A rough surface has a wide, faint skirt around its streaks.
+    q = wetMatrix * vec4(place + way * reach, 1.0);
+    return mix(sum / all_, textureLod(wetPicture, q.xy / q.w, min(lod + 2.5, 7.0)).rgb, smoothstep(0.01, 0.08, lean_) * 0.22);
   }
 
   uniform vec4 standA[${STANDING}], standB[${STANDING}];
@@ -72,7 +92,7 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
   }
 
   /** Light on a surface: what bounced here, the glow from the south, casts, and what it mirrors. */
-  vec3 lit(vec3 place, vec3 flat_, vec3 n, vec3 look, vec3 color, float rough, float metal, vec3 bounced, float mirror) {
+  vec3 lit(vec3 place, vec3 flat_, vec3 n, vec3 look, vec3 color, float rough, float metal, vec3 bounced, float mirror, float rest) {
     float facing = max(0.0, dot(n, sunWay));
     float shade = facing > 0.0 ? sunny(place, flat_) : 0.0;
     bounced *= beside(place, flat_);
@@ -82,7 +102,7 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
     vec3 f = mix(vec3(0.04), color, metal);
     f += (max(vec3(1.0 - rough), f) - f) * edgeOn;
     // The light in the air is kept at points more than a meter apart. Asked from a step away, a floor doesn't shine with the lamps under it.
-    vec3 seen = mirror > 0.0 ? mirrored(place, n - flat_, look, rough) : reflected(place + flat_ * 0.45, way, rough, bounced);
+    vec3 seen = mirror > 0.0 ? mirrored(place, n, look, rest) : reflected(place + flat_ * 0.45, way, rough, bounced);
     // Cracks and folds don't mirror the open street.
     c += f * seen * (mirror > 0.0 ? mirror : 1.0);
     c += f * thoughts(place, way) * (1.0 - rough) * 3.0;
@@ -90,7 +110,7 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
   }
 `;
 
-const uniforms = { ...shared, ...surfaces, ...wet };
+const uniforms = { ...shared, ...surfaces, ...wet, ...rings };
 
 /** The block at night. Its corners come from render/block.ts, its surfaces from photographs. */
 export function nightBlock(vertexShader: string, lamps: { value: number }, area: Area): ShaderMaterial {
@@ -109,6 +129,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
         vec3 right = a.x > 0.5 ? vec3(0.0, 0.0, -sign(n0.x)) : vec3(a.y > 0.5 ? 1.0 : sign(n0.z), 0.0, 0.0);
         vec3 up = a.y > 0.5 ? vec3(0.0, 0.0, -sign(n0.y)) : vec3(0.0, 1.0, 0.0);
         vec2 p = vec2(dot(vPlace, right), dot(vPlace, up));
+        vec2 px = dFdx(p), py = dFdy(p);
         float wall = 1.0 - a.y;
         vec3 eye = cameraPosition - vPlace;
         float far = length(eye);
@@ -132,7 +153,8 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
 
         vec4 e = 1.0 - smoothstep(vec4(0.0), vec4(0.03), vEdges);
         float worn = max(max(e.x, e.y), max(e.z, e.w));
-        float mirror = 0.0;
+        float mirror = 0.0, pool = 0.0, rest = 0.0;
+        vec2 ripple = vec2(0.0);
         bool outside = room < 0;
         if (wall > 0.5) {
           // Rain runs down from every ledge and takes the dirt with it. Below, feet and spray.
@@ -147,19 +169,27 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
           if (outside) {
             // Water stands where the ground is low, and in the joints. Everything else is only damp.
             float deep = cloudy(p * 0.23 + 3.0) * 0.8 + 0.28 * soft(p * 0.9) + 0.1 * (1.0 - rough);
-            float pool = smoothstep(0.55, 0.64, deep + (low ? 0.0 : -0.06));
+            pool = smoothstep(0.55, 0.64, deep + (low ? 0.0 : -0.06));
             float damp = 0.55 + 0.45 * big;
             color *= mix(1.0, 0.5, damp);
             color = mix(color, color * 0.45, pool);
             rough = mix(mix(rough, rough * 0.42 + 0.06, damp), 0.025, pool);
-            vec2 ripple = (vec2(soft(p * 7.0 + time * 0.6), soft(p * 7.0 + 9.0 - time * 0.5)) - 0.5) * 0.016;
-            lean = mix(lean, ripple, pool);
+            // Water is thin at its rim and can't wave there.
+            if (wetOn > 0.5 && pool > 0.0) ripple = waves(p, px, py, pool, time, rest) + (ground ? stirred(p, max(length(px), length(py)), time) * pool : vec2(0.0));
+            lean *= 1.0 - pool;
             if (ground) mirror = 1.0;
           } else if (ground) mirror = 1.0;
           // Along a wall the ground sees half the street only, and dirt gathers.
         }
         // Relief that is finer than a pixel only flickers.
+        vec2 whole = lean;
         lean *= (smoothstep(26.0, 6.0, far) * 0.85 + 0.15) * smoothstep(0.03, 0.006, max(fwidth(p.x), fwidth(p.y)));
+        if (mirror > 0.0) {
+          // What the eye can't make out in wet stone smears what it mirrors.
+          rest = rest * pool + 0.15 * pow(rough, 4.0) * (1.0 - pool) + dot(whole, whole) * 0.03 + 5e-5;
+          lean *= 0.8;
+        }
+        lean += ripple;
         lean += vec2(e.y - e.x, e.w - e.z) * 0.8 * (dot(right, vec3(1.0, 0.0, -1.0)) < 0.0 ? vec2(-1.0, 1.0) : vec2(1.0)) * vec2(1.0, a.y > 0.5 && n0.y > 0.0 ? -1.0 : 1.0);
         color = mix(color, color * 1.7 + 0.01, worn * (0.25 + 0.6 * fine));
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);
@@ -169,10 +199,10 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
         vec3 flat_ = air(vPlace + n0 * 0.45, n0), bent = air(vPlace + n0 * 0.45, n);
         bounced *= clamp((bent + 0.004) / (flat_ + 0.004), 0.3, 2.2);
         if (wetOn < 0.5) mirror = 0.0;
-        vec3 c = lit(vPlace, n0, n, look, color, rough, metal, bounced, mirror);
+        vec3 c = lit(vPlace, n0, n, look, color, rough, metal, bounced, mirror, rest);
 
         if (vSkin == 22) c = (room >= 0 ? ROOM_LAMP[room] : vec3(1.0)) * lamps;
-        if (vSkin == 21) c = lit(vPlace, n0, n, look, vec3(0.02), 0.1, 0.0, bounced, 0.0) + vec3(1.0, 0.36, 0.1) * (1.3 + 0.5 * sin(time * 2.0)) * (0.25 + step(0.94, max(fract(vPlace.y * 3.2), fract((vPlace.x + vPlace.z) * 3.2))) * 3.0);
+        if (vSkin == 21) c = lit(vPlace, n0, n, look, vec3(0.02), 0.1, 0.0, bounced, 0.0, 0.0) + vec3(1.0, 0.36, 0.1) * (1.3 + 0.5 * sin(time * 2.0)) * (0.25 + step(0.94, max(fract(vPlace.y * 3.2), fract((vPlace.x + vPlace.z) * 3.2))) * 3.0);
         gl_FragColor = vec4(hazed(c, far), 1.0);
       }`,
   });
@@ -318,7 +348,7 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);
         vec3 bounced = vLight.x < 0.0 ? air(vPlace, n) : vLight;
         if (vLight.x >= 0.0 && layer >= 0) bounced *= clamp((air(vPlace + n0 * 0.2, n) + 0.004) / (air(vPlace + n0 * 0.2, n0) + 0.004), 0.3, 2.2);
-        vec3 c = lit(vPlace, n0, n, look, color, rough, metal, bounced, 0.0);
+        vec3 c = lit(vPlace, n0, n, look, color, rough, metal, bounced, 0.0, 0.0);
         if (through > 0.0) c += color * air(vPlace, -n0) * through;
         c += glow;
         gl_FragColor = vec4(hazed(c, far), 1.0);

@@ -9,17 +9,19 @@ import {
  */
 export class Wet {
   readonly target: WebGLRenderTarget;
-  private readonly eye = new PerspectiveCamera();
+  protected readonly eye = new PerspectiveCamera();
   readonly toPicture = new Matrix4();
   /** How high the floor lies. */
   y: number;
   private readonly hidden: Object3D[] = [];
   /** How large the mirrored picture is next to the real one. */
   scale = 0.5;
+  /** How much more than the real picture it shows. */
+  margin = 1;
 
-  constructor(y: number) {
+  constructor(y: number, target = new WebGLRenderTarget(8, 8, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter })) {
     this.y = y;
-    this.target = new WebGLRenderTarget(8, 8, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+    this.target = target;
   }
 
   resize(width: number, height: number): void {
@@ -78,6 +80,9 @@ export class Wet {
     eye.matrixWorldInverse.copy(eye.matrixWorld).invert();
     eye.matrixWorldAutoUpdate = false;
     eye.projectionMatrix.copy(camera.projectionMatrix);
+    eye.projectionMatrix.elements[0] /= this.margin;
+    eye.projectionMatrix.elements[5] /= this.margin;
+    const plain = eye.projectionMatrix.clone();
     // Whatever is under the floor is cut off by leaning the near plane onto it.
     const plane = new Plane(new Vector3(0, 1, 0), -y + 0.01).applyMatrix4(eye.matrixWorldInverse);
     const clip = new Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
@@ -87,7 +92,7 @@ export class Wet {
     [p[2], p[6], p[10], p[14]] = [clip.x, clip.y, clip.z + 1, clip.w];
     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     // Read with the plain projection, or the leaning plane bends the picture.
-    toPicture.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(eye.matrixWorldInverse);
+    toPicture.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(plain).multiply(eye.matrixWorldInverse);
     const shown = this.hidden.map((o) => o.visible);
     for (const o of this.hidden) o.visible = false;
     const old = renderer.getRenderTarget();

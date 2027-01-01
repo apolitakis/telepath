@@ -10,7 +10,8 @@ const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filt
 for (const f of files) if (!KINDS.test(f)) problems.push(`it holds ${f}, which the private page may refuse to serve`);
 const mb = files.reduce((sum, f) => sum + statSync(f).size, 0) / 1e6;
 if (mb > LIMIT_MB) problems.push(`it is ${mb.toFixed(1)} MB, over the ${LIMIT_MB} MB limit`);
-if (files.length > 250) problems.push(`it is ${files.length} files, and the page takes 256`);
+// One upload takes 256 files and the rest can follow in the next, so this too only catches a mistake.
+if (files.length > 900) problems.push(`it is ${files.length} files, over the limit of 900`);
 
 const html = readFileSync('dist/index.html', 'utf8');
 const page = statSync('dist/index.html').size / 2 ** 20;

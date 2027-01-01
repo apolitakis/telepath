@@ -14,8 +14,9 @@ JUICE = dict(tea=('juice', '#b9b84a', '#f4f4f0'), barley=('juice', '#9a4f12', '#
 SIDES = 44
 
 
-def ringed(w, mat, rings, sides=SIDES, square=2.0, caps=True):
+def ringed(w, mat, rings, sides=None, square=2.0, caps=True):
     """Rings (radius, height) become a skin, bottom to top. square 2 is round, 5 nearly a box."""
+    sides = sides or SIDES
     a = np.linspace(0, 2 * np.pi, sides, endpoint=False)
     c, s = np.cos(a), np.sin(a)
     form = (np.abs(c) ** square + np.abs(s) ** square) ** (-1 / square)

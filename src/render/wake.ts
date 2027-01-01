@@ -3,7 +3,7 @@ import type { World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
 import { Ribbons } from './light-lines.ts';
 import { clouds, type Cloud } from './smoke.ts';
-import { MANNERS, type Sparks } from './sparks.ts';
+import { MANNERS, type Manner, type Sparks } from './sparks.ts';
 import { feelingColor } from './thoughts.ts';
 import { Wind } from './wind.ts';
 
@@ -12,6 +12,10 @@ const AIR = new Color(0x5f9dff);
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 /** Seconds that the light behind a hand lasts. */
 const TAIL = 0.36;
+/** How long it gets, in meters: as you fly, and with a boost. Longer ones would run past your own eyes like wires. */
+const LONG = [1.7, 2.7] as const;
+/** What a boost tears out of the air around you. */
+const TORN: Manner = { life: [0.2, 0.55], size: 0.0085, speed: 1, drag: 0.5, fall: 0, stray: 0.07, flicker: 0.5, hot: 0.6, glow: 3 };
 
 interface Puff { at: readonly [number, number, number]; age: number; life: number; much: number; from: number; to: number; high: number; seed: number }
 
@@ -23,6 +27,7 @@ export class Wake {
   private puffs: Puff[] = [];
   private readonly tails: [Vector3, number][][] = [[], []];
   private glow = 0;
+  private boost = 0;
   private was = false;
 
   constructor(sparks: Sparks) {
@@ -89,24 +94,46 @@ export class Wake {
     this.wind.update(camera.position, a.set(p.vx, p.vy, p.vz).multiplyScalar(p.flying || hands ? 1 : 0), level);
 
     const speed = Math.hypot(p.vx, p.vy, p.vz);
-    const want = p.flying ? Math.max(0, Math.min(1, (speed - 6) / 16)) : 0;
+    const want = p.flying ? Math.max(0, Math.min(1, (speed - 6) / 12)) * (p.running ? 1 : 0.4) : 0;
+    this.boost += ((p.flying && p.running ? 1 : 0) - this.boost) * (1 - Math.exp(-dt * 7));
     this.glow += (want - this.glow) * (1 - Math.exp(-dt * 5));
     this.lines.begin(camera);
     const color = w.powers.carry ? feelingColor(w.powers.carry.what) : AIR;
     this.tails.forEach((tail, i) => {
-      if (hands && this.glow > 0.02) tail.push([hands[i].clone(), seconds]);
-      while (tail.length > 0 && (seconds - tail[0][1] > TAIL || seconds < tail[0][1])) tail.shift();
+      const hand = hands?.[i];
+      if (hand && this.glow > 0.02) tail.push([hand.clone(), seconds]);
+      const long = LONG[0] + (LONG[1] - LONG[0]) * this.boost;
+      const gone = ([place, when]: [Vector3, number]): boolean => seconds - when > TAIL || seconds < when || (hand !== undefined && place.distanceTo(hand) > long);
+      while (tail.length > 0 && gone(tail[0])) tail.shift();
       if (tail.length < 3) return;
       const last = tail.length - 1;
       this.lines.add((t, out) => {
         const at = (1 - t) * last;
         const k = Math.min(last - 1, Math.floor(at));
         return out.copy(tail[k][0]).lerp(tail[k + 1][0], at - k).addScaledVector(Y, Math.sin(seconds * 9 - t * 7 + i * 2) * 0.05 * t);
-      }, color, (t) => 0.011 * (1 - t) + 0.001, (t) => 0.24 * this.glow * (1 - t) ** 2, 0);
+      }, color, (t) => (0.011 + 0.012 * this.boost) * (1 - t) + 0.001, (t) => (0.24 + 0.3 * this.boost) * this.glow * (1 - t) ** 2, 0);
     });
     this.lines.end();
+    if (!hands || this.boost < 0.05 || speed < 8) return;
+    // The boost itself: sparks torn off both hands, and a loose sleeve of them around you that you fly out of.
+    const way = a.set(p.vx, p.vy, p.vz).divideScalar(speed);
+    const side = b.crossVectors(way, Math.abs(way.y) > 0.9 ? X : Y).normalize();
+    const over = c.crossVectors(side, way);
+    for (const hand of hands) for (let i = this.sparks.rate(420 * this.boost, dt); i > 0; i--) {
+      at.copy(hand).addScaledVector(way, -Math.random() * speed * dt);
+      go.copy(way).multiplyScalar(speed * chance(0.78, 0.97)).add(out.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(0.55));
+      this.sparks.add(at, go, chance(...TORN.life), color, TORN, -99);
+    }
+    const waist = (hands[0].y + hands[1].y) / 2;
+    for (let i = this.sparks.rate(520 * this.boost, dt); i > 0; i--) {
+      const t = Math.random() * Math.PI * 2;
+      out.copy(side).multiplyScalar(Math.cos(t)).addScaledVector(over, Math.sin(t));
+      at.set((hands[0].x + hands[1].x) / 2, waist, (hands[0].z + hands[1].z) / 2).addScaledVector(way, chance(0.4, 1.3)).addScaledVector(out, chance(0.35, 0.6));
+      this.sparks.add(at, go.copy(way).multiplyScalar(speed * chance(0.7, 0.92)).addScaledVector(out, chance(0.2, 1.1)), chance(0.15, 0.42), AIR, TORN, -99, undefined, 0, 0.7);
+    }
   }
 }
 const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+const [at, go, out] = [new Vector3(), new Vector3(), new Vector3()];
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);

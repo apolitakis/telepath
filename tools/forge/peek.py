@@ -1,4 +1,4 @@
-"""A quick look at a prop's shape, before any baking: python tools/forge/peek.py scooter [inside]"""
+"""A quick look at a prop's shape, before any baking: python tools/forge/peek.py scooter [inside] [front]"""
 import os
 import sys
 import numpy as np
@@ -16,6 +16,11 @@ if 'inside' not in sys.argv:
     m.build(w)
 if hasattr(m, 'inside'):
     m.inside(w)
+if 'front' in sys.argv:  # as the painting sees it: whatever faces away is gone
+    from goods import behind
+    behind(w)
+    for k in [k for k in w.parts if k.startswith(getattr(m, 'HIDE', ()))]:
+        del w.parts[k]
 things = []
 for mat in list(w.parts):
     a = w.arrays(mat)

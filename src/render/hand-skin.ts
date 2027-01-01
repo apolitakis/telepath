@@ -146,6 +146,10 @@ export function skinMaterial(own: HandUniforms): ShaderMaterial {
         // A cast burns right between the fingers. It lights them, and never drowns them.
         vec3 held = thoughts(vPlace, ng);
         held /= 1.0 + 13.0 * max(held.r, max(held.g, held.b));
+        // In a dark street that is still more than all the lamps together, and a hand would turn to plastic.
+        float most = max(light.r, max(light.g, light.b)) + lamp.w * max(strong.r, max(strong.g, strong.b));
+        float tame = min(1.0, (most * 0.06 + 0.001) / max(1e-4, max(held.r, max(held.g, held.b))));
+        held *= tame;
         light = max(light, 0.0) * mix(1.0, 0.5, lamp.w) + strong * toward * 0.8 + held;
         float facing = dot(n, sunWay);
         float shade = facing > -0.3 ? sunny(vPlace, n0) : 0.0;
@@ -160,7 +164,7 @@ export function skinMaterial(own: HandUniforms): ShaderMaterial {
         vec3 seen = reflected(vPlace, way, rough, bounced) * 0.65 + reflected(vPlace, way, max(rough - 0.25, 0.08), bounced) * 0.35;
         c += sheen * seen * (1.0 + tracks * 1.5);
         c += strong * (0.65 * glint(n, look, lamp.xyz, rough) + 0.35 * glint(n, look, lamp.xyz, rough * 0.6)) * (0.04 + nail * 0.02 + tracks * 0.1) * 3.1416 * 0.95;
-        c += sheen * min(thoughts(vPlace, way), 0.7) * (1.0 - rough) * 3.5;
+        c += sheen * min(thoughts(vPlace, way), 0.7) * (1.0 - rough) * 3.5 * max(tame, 0.05);
         c += sunColor * shade * sheen * pow(max(0.0, dot(way, sunWay)), mix(120.0, 12.0, rough)) * 3.0;
         c += color * edgeOn * air(vPlace, -look) * 0.35;
         if (ink > 0.0) {
@@ -216,12 +220,14 @@ export function sleeveMaterial(own: HandUniforms): ShaderMaterial {
         float rough = mix(0.62 - 0.12 * worn, 0.42, rubber);
         vec3 bounced = air(vPlace, n0);
         float facing = max(0.0, dot(n, sunWay));
-        vec3 c = color * (air(vPlace, n) + thoughts(vPlace, n) + (facing > 0.0 ? sunColor * facing * sunny(vPlace, n0) : vec3(0.0)));
+        vec3 own = air(vPlace, n), held = thoughts(vPlace, n);
+        held *= min(1.0, (max(own.r, max(own.g, own.b)) * 0.3 + 0.004) / max(1e-4, max(held.r, max(held.g, held.b))));
+        vec3 c = color * (own + held + (facing > 0.0 ? sunColor * facing * sunny(vPlace, n0) : vec3(0.0)));
         vec3 way = reflect(-look, n);
         float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
         float sheen = 0.04 + (1.0 - rough) * edgeOn;
         c += sheen * reflected(vPlace, way, rough, bounced);
-        c += sheen * thoughts(vPlace, way) * (1.0 - rough) * 3.0;
+        c += sheen * min(thoughts(vPlace, way), 0.1) * (1.0 - rough) * 3.0;
         vec4 lamp = lampOf(vPlace);
         c += air(vPlace, lamp.xyz) * lamp.w * (color * max(0.0, dot(n, lamp.xyz)) * 0.6 + 0.04 * 3.1416 * glint(n, look, lamp.xyz, rough));
         // Fuzz at the edge of cloth.

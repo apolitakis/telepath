@@ -1,0 +1,35 @@
+import { TOWERS } from '../district-city.ts';
+import type { Tower } from '../night.ts';
+import type { Box } from '../shape.ts';
+import { builtOf, HALF, mile } from './plan.ts';
+import { dice, towerBoxes } from './tower.ts';
+
+export { builtOf, HALF, INNER, mile, type House, type Lamp, type Mile, type Open, type Quarter, type Side, type Street } from './plan.ts';
+export { built, dice, RIM, type Block, type Built, type Deck, type P2, type Thing, type ThingKind } from './tower.ts';
+
+/** How far and how high one can fly. Past the last street the city goes on, but only to look at. */
+export const MILE_AIR = { x0: -HALF, z0: -HALF, x1: HALF, z1: HALF, top: 400 } as const;
+
+let solids: Box[] | null = null;
+/** Everything solid that the crossing's own boxes don't have: the mile, and the towers over the crossing. The one with the landing roof has boxes of its own. */
+export function farBoxes(): readonly Box[] {
+  return (solids ??= [...mile().solids, ...TOWERS.filter((t) => !t.bare).flatMap((t) => towerBoxes(t, builtOf(t)))]);
+}
+
+/** Where the mile ends, the city doesn't: three rows of towers on every side, for the skyline only. */
+export const BEYOND: readonly Tower[] = ((): Tower[] => {
+  const rnd = dice(990);
+  const out: Tower[] = [];
+  for (let row = 0; row < 4; row++) {
+    const off = HALF + 46 + row * 74;
+    for (const side of [0, 1, 2, 3]) for (let along = -off - 20; along < off + 20; along += 40 + rnd() * 34) {
+      const [w, d] = [24 + rnd() * 20, 24 + rnd() * 20];
+      const [a, b] = [along + rnd() * 10, (side & 1 ? 1 : -1) * (off + (rnd() - 0.5) * 30)];
+      const [x, z] = side < 2 ? [a, b] : [b, a];
+      const h = 40 + 90 * rnd() + 190 * rnd() ** 4;
+      if (out.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 + 3 && Math.abs(t.z - z) < (t.d + d) / 2 + 3)) continue;
+      out.push({ x, z, w, d, h, y: -1, seed: 9000 + out.length });
+    }
+  }
+  return out;
+})();

@@ -70,6 +70,8 @@ export interface Place {
   /** Where one can fly, and what stands in the way up there without ever being drawn by the block. */
   air?: Air;
   hulls?: readonly Box[];
+  /** The rest of a large map: its ground, its houses and all that stands there. People walk only where `reach` says. */
+  far?: readonly Box[];
 }
 
 export interface Stand extends Spot {
@@ -136,7 +138,7 @@ const SHOT_SPEED = 42;
 const REST = 240;
 
 export function createWorld(place: Place, seed: string, situation: Situation = { id: 'empty', name: 'Nobody', people: [] }, kinds: Record<string, Kind> = {}, old?: World): World {
-  const space = new Space(place.hulls ? [...place.boxes, ...place.hulls] : place.boxes, place.doors);
+  const space = new Space(place.hulls ? [...place.boxes, ...place.hulls] : place.boxes, place.doors, place.far);
   const { x, y, z, yaw } = situation.start ?? place.start;
   const people = situation.people.map((cast, i) => newPerson(i + 1, kinds[cast.kind], cast));
   // People who start together know each other.

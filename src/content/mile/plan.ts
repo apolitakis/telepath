@@ -1,0 +1,334 @@
+import { AW, CW, placed, ROAD } from '../district.ts';
+import type { Prop, Tower } from '../night.ts';
+import { box, type Box } from '../shape.ts';
+import { built, dice, furnish, thingBoxes, towerBoxes, type Built, type Thing } from './tower.ts';
+
+/**
+ * The square mile around the crossing, from one seed. Streets come first, then blocks between them, lots in the blocks, and on each lot
+ * a house of some floors with or without a tower on it. The crossing and the houses along its streets keep their place in the middle.
+ * North is -z. Nothing in here draws anything: src/render/mile.ts does, and the rules get boxes.
+ */
+
+/** Half of a side. 800 meters each way is a square mile. */
+export const HALF = 800;
+/** The crossing's own ground reaches this far, with its streets. */
+export const INNER = 118;
+
+/** A street: where its middle is, half its road, and how far from the middle its houses start. */
+export interface Street { at: number; road: number; line: number }
+type Rect = readonly [x0: number, z0: number, x1: number, z1: number];
+
+export type Quarter = 'money' | 'homes' | 'old' | 'works';
+/** What a front of a house faces. */
+export type Side = 'street' | 'alley' | 'joined';
+export interface House {
+  /** What it covers, from the ground to `top`. */
+  x0: number; z0: number; x1: number; z1: number;
+  top: number;
+  seed: number;
+  quarter: Quarter;
+  /** North, east, south and west. */
+  sides: readonly [n: Side, e: Side, s: Side, w: Side];
+  tower: Tower | null;
+  /** What stands on the roof of the low part, in the world. */
+  things: readonly Thing[];
+}
+/** A lot without a house. */
+export interface Open { at: Rect; kind: 'square' | 'park' | 'parking'; seed: number }
+export interface Lamp { x: number; z: number; turn: number; color: number }
+export interface Mile {
+  /** Streets that run north and south, and those that run east and west. */
+  ns: readonly Street[];
+  ew: readonly Street[];
+  blocks: readonly Rect[];
+  houses: readonly House[];
+  open: readonly Open[];
+  lamps: readonly Lamp[];
+  props: readonly Prop[];
+  /** What is drawn of the ground. */
+  ground: readonly Box[];
+  /** For the rules: the ground, the houses, the towers and their roofs, and what stands in the street. */
+  solids: readonly Box[];
+}
+
+const AVENUE: Street = { at: 0, road: 7, line: AW }, CROSS: Street = { at: 0, road: 5.5, line: CW };
+
+/** Streets from the middle outward, on both sides. */
+function streets(middle: Street, seed: number): Street[] {
+  const rnd = dice(seed);
+  const out: Street[] = [middle];
+  for (const side of [-1, 1]) {
+    let edge = INNER;
+    for (let i = 0; edge < HALF - 30; i++) {
+      // The one around the crossing is a wide one, and every third is.
+      const wide = i % 3 === 0;
+      const road = wide ? 7 : rnd() < 0.35 ? 3.4 : 4.8;
+      const line = road + (wide ? 5 : road < 4 ? 2.4 : 3.6);
+      out.push({ at: side * (edge + line), road, line });
+      edge += line * 2 + 72 + rnd() * 34;
+    }
+  }
+  return out.toSorted((a, b) => a.at - b.at);
+}
+
+/** How high the city wants to be somewhere, 0 to 1: most around the crossing, and in two more places. */
+function height(x: number, z: number): number {
+  const hill = (cx: number, cz: number, r: number, h: number): number => h * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
+  return Math.min(1, hill(0, 0, 330, 1) + hill(-470, -430, 210, 0.95) + hill(540, 330, 230, 0.85) + hill(420, -560, 170, 0.5) + 0.12);
+}
+function quarterAt(x: number, z: number, h: number): Quarter {
+  if (h > 0.66) return 'money';
+  if (x < -180 && z > 250) return 'works';
+  if (x > 190 && z < -120) return 'old';
+  return h > 0.34 || (x + z) % 7 > 3 ? 'homes' : 'old';
+}
+
+/** Cuts a block into lots, along its longer side first, and leaves an alley between some of them. */
+function lots(at: Rect, rnd: () => number, most: number): { at: Rect; sides: [Side, Side, Side, Side] }[] {
+  const out: { at: Rect; sides: [Side, Side, Side, Side] }[] = [];
+  const go = ([x0, z0, x1, z1]: Rect, sides: [Side, Side, Side, Side]): void => {
+    const [w, d] = [x1 - x0, z1 - z0];
+    const long = Math.max(w, d);
+    if (long < most || long < 36) return void out.push({ at: [x0, z0, x1, z1], sides });
+    const gap = rnd() < 0.62 ? 3 + rnd() * 1.4 : 0;
+    const k = 0.38 + rnd() * 0.24;
+    const edge: Side = gap ? 'alley' : 'joined';
+    const [n, e, s, o] = sides;
+    if (w > d) {
+      const c = x0 + w * k;
+      go([x0, z0, c - gap / 2, z1], [n, edge, s, o]);
+      go([c + gap / 2, z0, x1, z1], [n, e, s, edge]);
+    } else {
+      const c = z0 + d * k;
+      go([x0, z0, x1, c - gap / 2], [n, e, edge, o]);
+      go([x0, c + gap / 2, x1, z1], [edge, e, s, o]);
+    }
+  };
+  go(at, ['street', 'street', 'street', 'street']);
+  return out;
+}
+
+const PLANS: Record<Quarter, readonly NonNullable<Tower['plan']>[]> = {
+  money: ['curtain', 'stepped', 'drum', 'twins', 'spire', 'frame', 'curtain', 'stepped'],
+  homes: ['homes', 'homes', 'stack', 'stepped', 'curtain'],
+  old: ['homes', 'stack', 'homes'],
+  works: ['frame', 'stack', 'homes'],
+};
+
+function house(at: Rect, sides: readonly [Side, Side, Side, Side], seed: number, rnd: () => number): House {
+  const [x0, z0, x1, z1] = at;
+  const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
+  const h = height(cx, cz);
+  const quarter = quarterAt(cx, cz, h);
+  const small = Math.min(w, d);
+  const high = small > 21 && rnd() < (quarter === 'old' ? 0.16 : quarter === 'works' ? 0.22 : 0.3 + h * 0.75);
+  const floors = (n: number): number => 4.2 + n * 3;
+  const roof = (['works', 'garden', 'panels', 'works', 'works'] as const)[Math.floor(rnd() * 5)];
+  if (!high) {
+    const top = floors(quarter === 'works' ? 1 + Math.floor(rnd() * 3) : 2 + Math.floor(rnd() * (quarter === 'old' ? 6 : 9)));
+    return { x0, z0, x1, z1, top, seed, quarter, sides, tower: null, things: furnish([x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3], top, seed, roof) };
+  }
+  const top = floors(1 + Math.floor(rnd() * 4));
+  const plans = PLANS[quarter];
+  const plan = plans[Math.floor(rnd() * plans.length)];
+  // Towers stand back from the edge of their house, some to one side.
+  const [back, lean] = [2.5 + rnd() * 3, rnd() - 0.5];
+  const [tw, td] = [Math.min(46, w - back * 2), Math.min(46, d - back * 2)];
+  const tall = (46 + 84 * rnd() + 150 * h * (0.35 + 0.65 * rnd()) + (h > 0.7 ? 120 * rnd() ** 3 : 0)) * (small < 26 ? 0.8 : 1);
+  const tower: Tower = { x: cx + (w - back * 2 - tw) * lean, z: cz + (d - back * 2 - td) * lean, w: tw, d: td, y: top, h: Math.min(310, tall), plan, seed };
+  const taken: Rect = [tower.x - tw / 2, tower.z - td / 2, tower.x + tw / 2, tower.z + td / 2];
+  return { x0, z0, x1, z1, top, seed, quarter, sides, tower, things: furnish([x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3], top, seed, roof === 'panels' ? 'garden' : roof, [taken]) };
+}
+
+/** The low wall around a house's roof. */
+function rimOf({ x0, z0, x1, z1, top }: House): Box[] {
+  const [t, h] = [0.3, 0.9];
+  return ([[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]] as const).map(([a, b, c, e]) => box(a, top, b, c, top + h, e, 'trim', { hidden: true }));
+}
+
+/** What a thing in the street keeps free, half as wide, how high, and from where to where it goes forward. */
+const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
+  vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 1.4, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], van: [0.76, 1.98, -1.72, 1.74], bags: [0.5, 0.7, 0, 0.9], newsrack: [0.45, 1.25, 0, 0.5],
+  hydrant: [0.21, 0.86, -0.18, 0.18], bin: [0.25, 1, -0.25, 0.25], bicycle: [0.28, 1.06, -0.87, 0.87], tree: [0.2, 4, -0.2, 0.2], postbox: [0.24, 1.37, -0.21, 0.24], gas: [0.5, 1.98, 0, 0.41], battery: [0.63, 2.16, 0, 1.16],
+  streetlamp: [0.1, 7, -0.1, 0.1], signal: [0.11, 5.9, -0.11, 0.11], barrier: [0.95, 1, -0.3, 0.3], cone: [0.18, 0.7, -0.18, 0.18], capsules: [0.51, 1.44, 0, 0.5], bench: [0.9, 0.48, -0.3, 0.3], booth: [0.48, 2.32, -0.48, 0.48], tub: [0.6, 0.55, -0.3, 0.3], crate: [0.3, 0.3, -0.2, 0.2],
+};
+function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
+  const f = FOOT[file];
+  if (!f) return [];
+  const [w, h, back, front] = f;
+  const quarter = Math.round(turn / 90) * 90;
+  const [[ax, az], [bx, bz]] = [placed(x, z, quarter, -w, back), placed(x, z, quarter, w, front)];
+  return [box(Math.min(ax, bx), y, Math.min(az, bz), Math.max(ax, bx), y + h, Math.max(az, bz), 'metal', { hidden: true, clear: true })];
+}
+
+const LIGHTS = [0xffd2a0, 0xffe6cc, 0xffdab0, 0xdbe8ff];
+
+/** Everything along one side of a street, from one crossing to the next. `ax` goes along the street. */
+function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Street, side: -1 | 1, way: 'ns' | 'ew', from: number, to: number, seed: number): void {
+  const at = (along: number, off: number): [number, number] => (way === 'ns' ? [s.at + side * off, along] : [along, s.at + side * off]);
+  /** The turn of something that looks at the road. */
+  const road = way === 'ns' ? (side < 0 ? 90 : -90) : side < 0 ? 0 : 180;
+  const put = (file: string, along: number, off: number, turn: number, y = 0): void => {
+    const [x, z] = at(along, off);
+    out.props.push({ file, at: [x, y, z], turn });
+  };
+  const long = to - from;
+  if (long < 16) return;
+  const edge = s.road + 0.5;
+  const wall = s.line - 0.05;
+  const hue = LIGHTS[seed % 4];
+  const n = Math.max(1, Math.round(long / 27));
+  const taken: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const along = from + ((i + (side < 0 ? 0.3 : 0.7)) / n) * long;
+    const [x, z] = at(along, edge);
+    out.lamps.push({ x, z, turn: road, color: hue });
+    taken.push(along);
+  }
+  const clear = (along: number, r: number): boolean => along > from + r + 3 && along < to - r - 3 && taken.every((t) => Math.abs(t - along) > r + 0.8);
+  const take = (along: number, r: number): boolean => clear(along, r) && !!taken.push(along);
+  // Trees in the wide streets.
+  if (s.road > 6) for (let a = from + 9; a < to - 6; a += 11 + rnd() * 5) if (take(a, 0.9)) put('tree', a, edge + 0.3, Math.floor(rnd() * 360));
+  // Cars at the curb. They keep left.
+  const drive = way === 'ns' ? (side < 0 ? 180 : 0) : side < 0 ? 90 : -90;
+  for (let a = from + 8 + rnd() * 12; a < to - 8; a += 6.4 + rnd() * 26) if (s.road > 4) put(rnd() < 0.72 ? 'taxi' : 'van', a, s.road - 1.35, drive, ROAD);
+  // Small things on the sidewalk: along the curb, and with their backs to the wall.
+  for (let a = from + 5; a < to - 4; a += 5 + rnd() * 13) {
+    const k = rnd();
+    if (k < 0.5) {
+      const file = (['hydrant', 'bin', 'postbox', 'bin', 'booth'] as const)[Math.floor(rnd() * 5)];
+      if (take(a, 0.7)) put(file, a, edge + (file === 'booth' ? 0.4 : 0.15), file === 'booth' ? road + 180 : road);
+    } else if (k < 0.72) {
+      const many = 2 + Math.floor(rnd() * 4);
+      if (take(a, many * 0.4)) for (let i = 0; i < many; i++) put(rnd() < 0.55 ? 'bicycle' : 'scooter', a + (i - many / 2) * 0.72, edge + 0.75, road + (rnd() - 0.5) * 12);
+    } else {
+      const many = 1 + Math.floor(rnd() * 3);
+      const file = (['vending', 'vending', 'capsules', 'newsrack', 'tub'] as const)[Math.floor(rnd() * 5)];
+      for (let i = 0; i < many; i++) put(file, a + i * 1.06, wall, road);
+    }
+  }
+}
+
+function lay(): Mile {
+  const ns = streets(AVENUE, 77), ew = streets(CROSS, 131);
+  const rnd = dice(20270101);
+  const blocks: Rect[] = [];
+  const houses: House[] = [];
+  const open: Open[] = [];
+  const furniture: { lamps: Lamp[]; props: Prop[] } = { lamps: [], props: [] };
+  const ground: Box[] = [];
+  let seed = 1000;
+  /** Builds on a piece of land whose four sides are streets, unless they are told otherwise. */
+  const build = (at: Rect, sides: readonly [Side, Side, Side, Side] = ['street', 'street', 'street', 'street']): void => {
+    const [cx, cz] = [(at[0] + at[2]) / 2, (at[1] + at[3]) / 2];
+    const h = height(cx, cz);
+    for (const lot of lots(at, rnd, h > 0.6 ? 54 : h > 0.34 ? 44 : 34)) {
+      const own = lot.sides.map((s, i): Side => (s === 'street' ? sides[i] : s)) as [Side, Side, Side, Side];
+      const s = seed++;
+      const small = Math.min(lot.at[2] - lot.at[0], lot.at[3] - lot.at[1]);
+      if (small > 17 && rnd() < 0.07) open.push({ at: lot.at, kind: rnd() < 0.5 ? 'square' : 'parking', seed: s });
+      else houses.push(house(lot.at, own, s, rnd));
+    }
+  };
+  const gaps = (list: readonly Street[]): (readonly [from: number, to: number])[] => list.slice(1).map((b, i) => [list[i].at + list[i].line, b.at - b.line] as const);
+  for (const [x0, x1] of gaps(ns)) for (const [z0, z1] of gaps(ew)) {
+    if (Math.abs(x0 + x1) < INNER * 2 && Math.abs(z0 + z1) < INNER * 2) continue;
+    blocks.push([x0, z0, x1, z1]);
+    const k = dice(Math.round(x0 * 7 + z0 * 131))();
+    if (k < 0.045) open.push({ at: [x0, z0, x1, z1], kind: 'park', seed: seed++ });
+    else build([x0, z0, x1, z1]);
+  }
+  // Behind the houses of the crossing, four corners that nobody had filled.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const corner = (a: number, b: number, c: number, d: number): Rect => [Math.min(sx * a, sx * c), Math.min(sz * b, sz * d), Math.max(sx * a, sx * c), Math.max(sz * b, sz * d)];
+    const sides = (x: boolean, z: boolean): [Side, Side, Side, Side] => [sz < 0 && z ? 'street' : 'alley', sx > 0 && x ? 'street' : 'alley', sz > 0 && z ? 'street' : 'alley', sx < 0 && x ? 'street' : 'alley'];
+    build(corner(34, 66, INNER, INNER), sides(true, true));
+    build(corner(78, 32, INNER, 62), sides(true, false));
+    ground.push(box(...flat(corner(AW, 62, INNER, INNER)), 'paving'), box(...flat(corner(74, CW, INNER, 62)), 'paving'));
+  }
+  // The road is one sheet with a hole in the middle, the blocks lie on it a curb higher.
+  const out = HALF + 30;
+  for (const [x0, z0, x1, z1] of [[-out, -out, out, -INNER], [-out, INNER, out, out], [-out, -INNER, -INNER, INNER], [INNER, -INNER, out, INNER]] as Rect[]) ground.push(box(x0, -0.5, z0, x1, ROAD, z1, 'road'));
+  const widened = (list: readonly Street[], a: number, b: number): [number, number] => {
+    const [p, q] = [list.find((s) => s.at + s.line === a), list.find((s) => s.at - s.line === b)];
+    return [p ? p.at + p.road : a, q ? q.at - q.road : b];
+  };
+  for (const [x0, z0, x1, z1] of blocks) {
+    const [a, c] = widened(ns, x0, x1);
+    const [b, d] = widened(ew, z0, z1);
+    ground.push(box(a, -0.5, b, c, 0, d, 'paving'));
+  }
+  // The crossing's own corner blocks get their sidewalk toward the street around them.
+  const ring = { w: ns.find((s) => s.at < -INNER && s.at > -INNER - 20)!, e: ns.find((s) => s.at > INNER && s.at < INNER + 20)!, n: ew.find((s) => s.at < -INNER && s.at > -INNER - 20)!, s: ew.find((s) => s.at > INNER && s.at < INNER + 20)! };
+  const [wx, ex, nz, sz] = [ring.w.at + ring.w.road, ring.e.at - ring.e.road, ring.n.at + ring.n.road, ring.s.at - ring.s.road];
+  for (const [x0, z0, x1, z1] of [
+    [wx, nz, -AVENUE.road, -INNER], [AVENUE.road, nz, ex, -INNER], [wx, INNER, -AVENUE.road, sz], [AVENUE.road, INNER, ex, sz],
+    [wx, -INNER, -INNER, -CROSS.road], [wx, CROSS.road, -INNER, INNER], [INNER, -INNER, ex, -CROSS.road], [INNER, CROSS.road, ex, INNER],
+  ] as Rect[]) ground.push(box(x0, -0.5, z0, x1, 0, z1, 'paving'));
+
+  // Along every street, from crossing to crossing. The crossing's own streets have theirs already, up to where its houses go on without it.
+  const along = (list: readonly Street[], other: readonly Street[], way: 'ns' | 'ew'): void => list.forEach((s, i) => {
+    for (let k = 0; k + 1 < other.length; k++) {
+      let [from, to] = [other[k].at + other[k].line, other[k + 1].at - other[k + 1].line];
+      const inner = s.at === 0 && Math.abs(from + to) < INNER * 2;
+      if (inner) { if (from > 0) from = way === 'ns' ? 62 : 74; else to = way === 'ns' ? -62 : -74; }
+      for (const side of [-1, 1] as const) curb(furniture, rnd, s, side, way, from, to, i * 3 + k + side);
+    }
+  });
+  along(ns, ew, 'ns');
+  along(ew, ns, 'ew');
+  // Signals where a wide street meets another.
+  for (const a of ns) for (const b of ew) if (a.road > 6 && b.road > 4.5 && (a.at || b.at) && Math.abs(a.at) < HALF && Math.abs(b.at) < HALF) {
+    const [u, v] = [a.road + 0.5, b.road + 4.4];
+    furniture.props.push({ file: 'signal', at: [a.at - u, 0, b.at + v], turn: 0 }, { file: 'signal', at: [a.at + u, 0, b.at - v], turn: 180 }, { file: 'signal', at: [a.at + a.road + 4.6, 0, b.at + b.road + 0.5], turn: 90 }, { file: 'signal', at: [a.at - a.road - 4.6, 0, b.at - b.road - 0.5], turn: -90 });
+  }
+  // Alleys collect what nobody wants to see from the street.
+  for (const h of houses) {
+    const r = dice(h.seed * 17 + 5);
+    h.sides.forEach((side, i) => {
+      if (side !== 'alley') return;
+      const [x, z, turn, long] = ([[h.x0, h.z0, 180, h.x1 - h.x0], [h.x1, h.z0, 90, h.z1 - h.z0], [h.x0, h.z1, 0, h.x1 - h.x0], [h.x0, h.z0, -90, h.z1 - h.z0]] as const)[i];
+      for (let a = 4 + r() * 8; a < long - 3; a += 7 + r() * 16) {
+        const file = (['dumpster', 'bags', 'bags', 'gas', 'battery', 'vending', 'crate'] as const)[Math.floor(r() * 7)];
+        furniture.props.push({ file, at: i % 2 ? [x, 0, z + a] : [x + a, 0, z], turn });
+      }
+    });
+  }
+  // Lots without a house: trees and benches, or cars that wait.
+  for (const { at: [x0, z0, x1, z1], kind, seed: s } of open) {
+    const r = dice(s * 23 + 1);
+    const [w, d] = [x1 - x0, z1 - z0];
+    if (kind === 'parking') {
+      for (let x = x0 + 3; x < x1 - 2; x += 2.8) for (const [z, turn] of [[z0 + 3.4, 0], [z1 - 3.4, 180]] as const) if (r() < 0.55) furniture.props.push({ file: r() < 0.8 ? 'taxi' : 'van', at: [x, 0, z], turn });
+    } else {
+      for (let i = 0; i < (w * d) / (kind === 'park' ? 70 : 90); i++) {
+        const [x, z] = [x0 + 2 + r() * (w - 4), z0 + 2 + r() * (d - 4)];
+        // Two ways cross in the middle, and stay open.
+        if (Math.abs(x - (x0 + x1) / 2) < 2.6 || Math.abs(z - (z0 + z1) / 2) < 2.6) continue;
+        furniture.props.push({ file: 'tree', at: [x, 0, z], turn: Math.floor(r() * 360), size: 0.9 + r() * 0.5 });
+      }
+      for (let i = -3; i <= 3; i++) if (i && Math.abs(i) * 7 < w / 2) for (const side of [-1, 1]) furniture.props.push({ file: 'bench', at: [(x0 + x1) / 2 + i * 7, 0, (z0 + z1) / 2 + side * 3.1], turn: side < 0 ? 0 : 180 });
+    }
+    const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+    const white = 0xdbe8ff;
+    for (const [lx, lz, turn] of [[x0 + 3, cz + 2.6, 180], [x1 - 3, cz - 2.6, 0], [cx - 2.6, z0 + 3, 90], [cx + 2.6, z1 - 3, -90]] as const) furniture.lamps.push({ x: lx, z: lz, turn, color: white });
+  }
+  const props: Prop[] = [...furniture.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
+  const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...rimOf(h), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
+  return { ns, ew, blocks, houses, open, lamps: furniture.lamps, props, ground, solids: [...ground, ...walls, ...props.flatMap(footOf)] };
+}
+/** A box's corners from a rectangle of ground. */
+function flat([x0, z0, x1, z1]: Rect): [number, number, number, number, number, number] { return [x0, -0.5, z0, x1, 0, z1]; }
+
+const known = new Map<number, Built>();
+/** What a tower is made of, worked out once. */
+export function builtOf(t: Tower): Built {
+  let b = known.get(t.seed);
+  if (!b) known.set(t.seed, (b = built(t)));
+  return b;
+}
+
+let whole: Mile | null = null;
+/** The mile. It takes a moment to lay out, so only whoever goes there asks for it. */
+export const mile = (): Mile => (whole ??= lay());
+

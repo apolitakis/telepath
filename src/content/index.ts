@@ -1,7 +1,7 @@
 export { AREAS } from './areas.ts';
 export { BLOCK, BLOCK_AIR, DOORS, PRIZE, START } from './block.ts';
 export { ACT, HALVES, KITS, POST, SHAPE, STANDS, THING, TONE } from './kits.ts';
-export { DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_START } from './district.ts';
+export { DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_START } from './district.ts';
 export { DISTRICT_SITUATIONS, DISTRICT_STANDS } from './district-people.ts';
 export { ARMOR, GUNS } from './guns.ts';
 export { hintsOf } from './hints.ts';
@@ -11,3 +11,4 @@ export { SYSTEMS } from './systems.ts';
 export { KINDS } from './people.ts';
 export { OFFERED, SITUATIONS } from './situations.ts';
 export { DEMO } from './demo.ts';
+export { farBoxes, MILE_AIR } from './mile/index.ts';

@@ -25,49 +25,45 @@ export interface Hit {
   box: Box;
 }
 
-/** Everything that stands still, plus the doors. All of it upright boxes, so every question has an exact answer. */
-export class Space {
-  readonly doors: Door[];
-  private readonly boxes: Box[];
-  private readonly cells: number[][];
+/** Boxes by the squares of ground they stand on. */
+class Grid {
+  private readonly boxes: readonly Box[];
+  private readonly cells: (number[] | undefined)[];
   private readonly x0: number;
   private readonly z0: number;
   private readonly w: number;
   private readonly d: number;
+  private readonly cell: number;
   private readonly seen: Int32Array;
   private look = 0;
-  private readonly near: Box[] = [];
 
-  constructor(boxes: readonly Box[], doors: readonly DoorDef[]) {
-    this.boxes = boxes.filter((b) => !b.soft);
-    this.x0 = Math.min(...this.boxes.map((b) => b.x0));
-    this.z0 = Math.min(...this.boxes.map((b) => b.z0));
-    this.w = Math.ceil((Math.max(...this.boxes.map((b) => b.x1)) - this.x0) / CELL) + 1;
-    this.d = Math.ceil((Math.max(...this.boxes.map((b) => b.z1)) - this.z0) / CELL) + 1;
-    this.cells = Array.from({ length: this.w * this.d }, () => []);
-    this.boxes.forEach((b, i) => {
-      for (let cz = this.cz(b.z0); cz <= this.cz(b.z1); cz++) for (let cx = this.cx(b.x0); cx <= this.cx(b.x1); cx++) this.cells[cz * this.w + cx].push(i);
+  constructor(boxes: readonly Box[], cell: number) {
+    [this.boxes, this.cell] = [boxes, cell];
+    let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const b of boxes) [x0, z0, x1, z1] = [Math.min(x0, b.x0), Math.min(z0, b.z0), Math.max(x1, b.x1), Math.max(z1, b.z1)];
+    [this.x0, this.z0] = boxes.length ? [x0, z0] : [0, 0];
+    this.w = boxes.length ? Math.ceil((x1 - x0) / cell) + 1 : 0;
+    this.d = boxes.length ? Math.ceil((z1 - z0) / cell) + 1 : 0;
+    this.cells = Array.from({ length: this.w * this.d });
+    boxes.forEach((b, i) => {
+      for (let cz = this.at(b.z0, this.z0, this.d); cz <= this.at(b.z1, this.z0, this.d); cz++) for (let cx = this.at(b.x0, this.x0, this.w); cx <= this.at(b.x1, this.x0, this.w); cx++) (this.cells[cz * this.w + cx] ??= []).push(i);
     });
-    this.seen = new Int32Array(this.boxes.length);
-    this.doors = doors.map((def) => ({ def, box: { ...def, skin: 'wood' }, swing: 0, wide: false, shutAt: 0, locked: def.locked ?? false }));
+    this.seen = new Int32Array(boxes.length);
   }
 
-  private cx(x: number): number {
-    return Math.max(0, Math.min(this.w - 1, Math.floor((x - this.x0) / CELL)));
+  private at(v: number, from: number, many: number): number {
+    return Math.max(0, Math.min(many - 1, Math.floor((v - from) / this.cell)));
   }
 
-  private cz(z: number): number {
-    return Math.max(0, Math.min(this.d - 1, Math.floor((z - this.z0) / CELL)));
-  }
-
-  /** What may touch this area. The list is reused by the next call. */
-  around(x0: number, z0: number, x1: number, z1: number, doors = true): readonly Box[] {
-    const out = this.near;
-    out.length = 0;
+  around(x0: number, z0: number, x1: number, z1: number, out: Box[]): void {
+    if (!this.w) return;
     const mark = ++this.look;
-    for (let cz = this.cz(z0); cz <= this.cz(z1); cz++) {
-      for (let cx = this.cx(x0); cx <= this.cx(x1); cx++) {
-        for (const i of this.cells[cz * this.w + cx]) {
+    const [ax, az, bx, bz] = [this.at(x0, this.x0, this.w), this.at(z0, this.z0, this.d), this.at(x1, this.x0, this.w), this.at(z1, this.z0, this.d)];
+    for (let cz = az; cz <= bz; cz++) {
+      for (let cx = ax; cx <= bx; cx++) {
+        const list = this.cells[cz * this.w + cx];
+        if (!list) continue;
+        for (const i of list) {
           if (this.seen[i] === mark) continue;
           this.seen[i] = mark;
           const b = this.boxes[i];
@@ -75,6 +71,59 @@ export class Space {
         }
       }
     }
+  }
+
+  /** Hands every box near a ray to `test`, in the order of the cells it crosses, until the cells lie farther than `best` says. */
+  along(x: number, z: number, dx: number, dz: number, best: () => number, test: (b: Box) => void): void {
+    if (!this.w) return;
+    const { cell } = this;
+    let cx = Math.floor((x - this.x0) / cell);
+    let cz = Math.floor((z - this.z0) / cell);
+    const sx = Math.sign(dx);
+    const sz = Math.sign(dz);
+    let tx = dx === 0 ? Infinity : ((cx + (sx > 0 ? 1 : 0)) * cell + this.x0 - x) / dx;
+    let tz = dz === 0 ? Infinity : ((cz + (sz > 0 ? 1 : 0)) * cell + this.z0 - z) / dz;
+    const mark = ++this.look;
+    for (let t = 0; t < best();) {
+      if (cx >= 0 && cz >= 0 && cx < this.w && cz < this.d) {
+        for (const i of this.cells[cz * this.w + cx] ?? []) {
+          if (this.seen[i] === mark) continue;
+          this.seen[i] = mark;
+          test(this.boxes[i]);
+        }
+      }
+      if (tx < tz) {
+        t = tx;
+        tx += cell / Math.abs(dx);
+        cx += sx;
+      } else {
+        t = tz;
+        tz += cell / Math.abs(dz);
+        cz += sz;
+      }
+      if (t === Infinity) break;
+    }
+  }
+}
+
+/** Everything that stands still, plus the doors. All of it upright boxes, so every question has an exact answer. */
+export class Space {
+  readonly doors: Door[];
+  /** What is close together, and what lies far around it in squares eight times as wide. */
+  private readonly grids: readonly Grid[];
+  private readonly near: Box[] = [];
+
+  /** `far` is the rest of a large map. A grid once made for it can be handed on, since none of it ever moves. */
+  constructor(boxes: readonly Box[], doors: readonly DoorDef[], far: readonly Box[] = []) {
+    this.grids = [new Grid(boxes.filter((b) => !b.soft), CELL), ...(far.length ? [gridOf(far)] : [])];
+    this.doors = doors.map((def) => ({ def, box: { ...def, skin: 'wood' }, swing: 0, wide: false, shutAt: 0, locked: def.locked ?? false }));
+  }
+
+  /** What may touch this area. The list is reused by the next call. */
+  around(x0: number, z0: number, x1: number, z1: number, doors = true): readonly Box[] {
+    const out = this.near;
+    out.length = 0;
+    for (const g of this.grids) g.around(x0, z0, x1, z1, out);
     if (doors) for (const door of this.doors) if (door.swing < 0.6 && door.box.x1 > x0 && door.box.x0 < x1 && door.box.z1 > z0 && door.box.z0 < z1) out.push(door.box);
     return out;
   }
@@ -134,34 +183,8 @@ export class Space {
       found = b;
       axis = a;
     };
-    // Walk the cells the ray crosses, in order.
-    let cx = Math.floor((x - this.x0) / CELL);
-    let cz = Math.floor((z - this.z0) / CELL);
-    const sx = Math.sign(dx);
-    const sz = Math.sign(dz);
-    let tx = dx === 0 ? Infinity : ((cx + (sx > 0 ? 1 : 0)) * CELL + this.x0 - x) / dx;
-    let tz = dz === 0 ? Infinity : ((cz + (sz > 0 ? 1 : 0)) * CELL + this.z0 - z) / dz;
-    const mark = ++this.look;
-    for (let t = 0; t < best;) {
-      if (cx >= 0 && cz >= 0 && cx < this.w && cz < this.d) {
-        for (const i of this.cells[cz * this.w + cx]) {
-          if (this.seen[i] === mark) continue;
-          this.seen[i] = mark;
-          const b = this.boxes[i];
-          if (!(throughClear && b.clear)) test(b);
-        }
-      }
-      if (tx < tz) {
-        t = tx;
-        tx += CELL / Math.abs(dx);
-        cx += sx;
-      } else {
-        t = tz;
-        tz += CELL / Math.abs(dz);
-        cz += sz;
-      }
-      if (t === Infinity) break;
-    }
+    const solid = (b: Box): void => { if (!(throughClear && b.clear)) test(b); };
+    for (const g of this.grids) g.along(x, z, dx, dz, () => best, solid);
     for (const door of this.doors) if (door.swing < 0.6) test(door.box);
     if (!found) return null;
     const side = (k: number, d: number): number => (axis === k ? -Math.sign(d) : 0);
@@ -174,6 +197,13 @@ export class Space {
     const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
     return l < 1e-6 || this.ray(ax, ay, az, dx / l, dy / l, dz / l, l) === null;
   }
+}
+
+const grids = new WeakMap<readonly Box[], Grid>();
+function gridOf(far: readonly Box[]): Grid {
+  let g = grids.get(far);
+  if (!g) grids.set(far, (g = new Grid(far.filter((b) => !b.soft), CELL * 8)));
+  return g;
 }
 
 /** Squared distance from a point to a box, seen from above. */

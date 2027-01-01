@@ -200,23 +200,8 @@ function houses(s: Shape): void {
   for (const [x, y, z, turn, n, k] of [[-46.02, 1.7, -30, -90, 3, 1], [29.02, 1.7, -19, 90, 2, 4], [31.98, 1.7, -24.4, -90, 2, 6], [-13.98, 1.5, 15, 90, 1, 2], [40, 1.7, -26.02, 180, 3, 3], [52, 1.7, -26.02, 180, 3, 7], [33, 1.7, 50.02, 0, 3, 5], [56.4, 1.7, 29.98, 180, 3, 0], [AW - 0.02, 1.7, -12, -90, 1, 2]] as const) posters(s, [x, y, z], turn, n, k);
 }
 
-/** Concrete across the ends of the streets, painted so that somebody stops, with a fence and lamps that blink no more. */
+/** What lies in the street: gullies, and grates over the vents. */
 function streets(s: Shape): void {
-  const [EX, EZ] = EDGE;
-  const gate = (at: V3, turn: number, half: number): void => s.put(at, [0, turn, 0], 1, () => {
-    for (let x = -half; x < half; x += 0.42) s.put([x, 0.34, 0.31], SAME, 1, () => s.grid(1, 1, (u, v) => [u * 0.2 + v * 0.3, v * 0.42, 0], YELLOW, () => [0, 0, -9]));
-    for (let x = -half; x <= half + 0.01; x += half / 5) {
-      s.box(x - 0.04, 0.95, -0.04, x + 0.04, 3.3, 0.04, STEEL, 0.008);
-      s.ball([x, 3.38, 0], 0.07, light(0xff3a1c), 8);
-    }
-    for (const y of [1.1, 2.1, 3.15]) s.tube([[-half, y, 0], [half, y, 0]], 0.018, STEEL, 5);
-    for (let x = -half + 0.2; x < half; x += 0.24) s.tube([[x, 1.1, 0], [x, 3.15, 0]], 0.008, STEEL, 3);
-    s.put([-half * 0.35, 2.4, 0.05], SAME, 1.3, () => posters(s, SAME, 0, 1, 6));
-  });
-  gate([0, 0, -EZ + 0.6], 0, AW - 0.4);
-  gate([0, 0, EZ - 0.6], 180, AW - 0.4);
-  gate([-EX + 0.6, 0, 0], 90, CW - 0.4);
-  gate([EX - 0.6, 0, 0], -90, CW - 0.4);
   // Gullies in the curb where the water goes.
   for (const k of [-1, 1]) {
     for (let z = -50; z <= 50; z += 12.5) if (Math.abs(z) > 14) grate(s, k * (AV - 0.28), ROAD, z, 0.44, 0.8);

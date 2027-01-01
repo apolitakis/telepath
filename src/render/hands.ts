@@ -1,4 +1,4 @@
-import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
+import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import type { Settings } from '../app/settings.ts';
 import type { Climb } from '../sim/player.ts';
 import { bodyMaterial } from './body.ts';
@@ -183,8 +183,10 @@ export class Hand {
     if (!plain) skins.push([shapes.sleeve, sleeveMaterial(this.own)]);
     for (const [g, material] of skins) {
       const mesh = new SkinnedMesh(g, material);
-      mesh.frustumCulled = false;
       mesh.bind(skeleton, new Matrix4());
+      // Your own hands are always in view. The ones on a stand are within a meter of it.
+      if (plain) mesh.boundingSphere = new Sphere(new Vector3(), 1);
+      else mesh.frustumCulled = false;
       this.root.add(mesh);
     }
     this.root.scale.x = side;

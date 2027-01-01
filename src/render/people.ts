@@ -277,7 +277,7 @@ class Body implements Shown {
       whip.vcx += z * 7 * how;
       whip.vcz -= x * 7 * how;
       // A mind that was hit lights up in its color. A body that was hit doesn't.
-      this.struck = this.shot ? 0 : how;
+      this.struck = this.shot || p.borne || p.flew > 0 ? 0 : how;
       this.shot = false;
       this.still = how > 1 ? 0.085 : 0.035;
       if (p.down) [this.fallX, this.fallZ] = [x, z];

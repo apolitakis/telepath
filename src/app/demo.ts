@@ -87,7 +87,7 @@ export class Demo {
     }
     const also = m.also ? BUTTON[m.also] : 0;
     if (this.part === 'seek') {
-      const off = this.frame(w, m.at, also);
+      const off = this.frame(w, m.at, also, also ? m.walk : undefined);
       const near = m.at === undefined || this.far(w, m.at) < 0.02;
       if (this.t > 16 && near || this.t > SEEK) this.turn(m.press ? 'press' : 'wait');
       return off;
@@ -102,7 +102,9 @@ export class Demo {
       if (this.move === moves.length - 1) return null;
       this.go(w);
     }
-    return this.frame(w, m.after ?? m.at, 0, m.walk);
+    // Straight on, with the hand still closed around something.
+    const next = m.wait === 0 ? moves[this.move].also : undefined;
+    return this.frame(w, m.after ?? m.at, next ? BUTTON[next] : 0, m.walk);
   }
 
   private go(w: World): void {

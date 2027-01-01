@@ -2,7 +2,7 @@ import { headOf } from '../sim/people.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { PLAYER, type Feeling } from '../sim/mind.ts';
 import { BREATH, sings, TAP } from '../sim/choir.ts';
-import { graspable, incoming } from '../sim/lucid.ts';
+import { danger, graspable } from '../sim/lucid.ts';
 import { aimed, idle } from '../sim/powers.ts';
 import { sentenceNow } from '../sim/suggest.ts';
 import { askFor, wont } from '../sim/wishes.ts';
@@ -43,7 +43,7 @@ export function hintsOf(w: World, input: InputFrame): Hints {
     case 'enter': out.left = p ? `Look out of ${them}` : ride ? 'Go home' : ''; break;
     case 'whom': out.left = p ? (s.whom === p.id ? '' : `Pick ${them}`) : s.whom > 0 ? 'Pick nobody' : ''; break;
     case 'dream': out.left = s.dream ? 'Let go to set it down' : `Set down ${s.shape === 'you' ? 'yourself' : `a ${SHAPE[s.shape].name.toLowerCase()}`}`; break;
-    case 'hold': out.left = s.grip ? '' : w.shots.some((o) => incoming(w, o)) ? 'Stop the bullets' : body ? `Lift the ${body.kind.name.toLowerCase()}` : ''; break;
+    case 'hold': out.left = s.grip ? '' : danger(w) ? 'Stop the bullets' : body ? `Lift the ${body.kind.name.toLowerCase()}` : ''; break;
     case 'join': out.left = p ? (sings(w, p) ? `Let ${them} go` : `Gather ${them}`) : ''; break;
   }
 

@@ -49,7 +49,7 @@ describe('The demonstration', () => {
   for (const { id } of DEMO) it(`shows ${id}`, () => {
     let most = 100;
     const { log, ticks } = play(id, (w) => (most = Math.min(most, w.player.health)));
-    if (process.env.TELL) console.log(id, (ticks / 60).toFixed(1), Math.round(most), log.filter((e) => !['tread', 'step'].includes(e.what)).map((e) => e.what).join(' '));
+    if (process.env.TELL) process.stderr.write([id, (ticks / 60).toFixed(1), Math.round(most), log.filter((e) => !['tread', 'step'].includes(e.what)).map((e) => e.what).join(' ')].join(' ') + '\n');
     let at = 0;
     for (const e of log) if (e.what === SHOWS[id]?.[at]) at++;
     expect((SHOWS[id] ?? []).slice(at)).toEqual([]);

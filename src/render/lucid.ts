@@ -34,7 +34,7 @@ const [a, b] = [new Vector3(), new Vector3()];
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 
 interface Shock { at: Vector3; way: Vector3 | null; far: number; age: number; life: number; much: number }
-interface Puff { at: Vector3; wide: number; high: number; much: number; age: number; life: number; seed: number }
+interface Puff { at: Vector3; wide: number; high: number; much: number; age: number; life: number; seed: number; ring: boolean }
 
 /** What Lucid looks like: nothing but what it does to air, dust, metal and bodies. */
 export class Lucid {
@@ -65,8 +65,8 @@ export class Lucid {
     return null;
   }
 
-  private dust(at: Vector3, wide: number, high: number, much: number, life: number): void {
-    this.puffs.push({ at: at.clone(), wide, high, much, age: 0, life, seed: Math.random() * 20 });
+  private dust(at: Vector3, wide: number, high: number, much: number, life: number, ring = false): void {
+    this.puffs.push({ at: at.clone(), wide, high, much, age: 0, life, seed: Math.random() * 20, ring });
   }
 
   private shock(at: Vector3, far: number, much: number, life: number, way: Vector3 | null = null): void {
@@ -107,15 +107,16 @@ export class Lucid {
       case 'slam': {
         const hard = Math.min(1.6, e.how / 16);
         for (const h of both) h.push(0, -2.6, -1, -3);
-        casts.flash = 0.16 * hard;
+        casts.flash = 0.08 * hard;
         casts.shake = 1.4 * hard;
         a.copy(at).setY(at.y + 0.08);
         this.shock(a, 5 + hard * 3, 1.2, 0.55);
-        for (const k of [0, 1, 2]) this.dust(a, 1.6 + k * 1.3 + hard, 1.8 - k * 0.35, 0.3 * hard, 1.6 + k * 0.5);
+        // It runs outward, so that you still see whom it threw.
+        for (const k of [0, 1, 2]) this.dust(a, 3 + k * 1.5 + hard, 1.5 - k * 0.25, 0.2 * hard, 1.1 + k * 0.35, true);
         ring(a.clone(), GRIT, 40, 11 * hard, 0.5, at.y);
         ring(a.clone(), WOKE, 34, 8 * hard, 0.45, at.y);
         sparks.burst(a.clone(), 700, GRIT, mannerOf(GRIT), at.y, { speed: 1.5, round: 0.4, way: b.set(0, 0.9, 0).clone() });
-        casts.light(a.clone().setY(at.y + 0.8), WOKE, 1.8, 8, 0.4);
+        casts.light(a.clone().setY(at.y + 0.8), WOKE, 1, 7, 0.3);
         break;
       }
       case 'crawl':
@@ -161,7 +162,7 @@ export class Lucid {
           a.copy(from).addScaledVector(way, k * far).add(b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(0.12 + k * 0.5));
           sparks.add(a, b.copy(way).multiplyScalar(chance(5, 14)), chance(0.2, 0.7), i % 4 ? GRIT : WOKE, { ...mannerOf(WOKE), drag: 3, fall: 2, glow: i % 4 ? 0.5 : 2 }, me.y);
         }
-        this.dust(b.copy(from).addScaledVector(way, Math.min(3, far * 0.5)).setY(me.y + 0.1), 1.6, 1.3, 0.16, 1.1);
+        this.dust(b.copy(from).addScaledVector(way, Math.min(3, far * 0.5)).setY(me.y + 0.05), 1.3, 0.8, 0.07, 0.9);
         casts.flash = 0.06;
         casts.shake = 0.5;
         casts.light(at, WOKE, 1.2, 5, 0.25);
@@ -246,7 +247,7 @@ export class Lucid {
     }
   }
 
-  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, part: number): void {
+  update(w: World, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, part: number): void {
     const { lines, shards, sparks } = this.works;
     camera.getWorldDirection(camera0);
     const loop = (at: Vector3, u: Vector3, v: Vector3, r: number, color: Color, wide: number, much: number): void => {
@@ -273,7 +274,7 @@ export class Lucid {
       const mine = s.by === PLAYER;
       if (s.held || slow > 0.05 || mine) {
         const spin = seconds * 40;
-        shards.add(at.clone(), way, 0.055, 0.015, LEAD, 2.4);
+        shards.add(at.clone(), way, 0.07, 0.019, LEAD, 2.4);
         shards.add(at.clone().addScaledVector(way, 0.03), b.set(Math.cos(spin), Math.sin(spin), 0), 0.02, 0.004, LEAD, 1.5);
       }
       if (s.held) {
@@ -317,11 +318,11 @@ export class Lucid {
       mid.y -= 0.65;
       if (p.borne === 'held') {
         warps.push({ at: mid, wide: 1.25, much: 0.35, ring: false });
-        for (const k of [0, 1, 2]) {
-          const rise = (seconds * 0.5 + k / 3) % 1;
+        for (const k of [0, 1]) {
+          const rise = (seconds * 0.5 + k / 2) % 1;
           const r = 0.62 - 0.25 * Math.abs(rise - 0.5);
           const c = mid.clone().setY(mid.y - 1 + rise * 1.9);
-          loop(c, a.set(1, 0.12 * Math.sin(seconds + k), 0).clone(), b.set(0, 0.12 * Math.cos(seconds * 1.3 + k), 1).clone(), r, WOKE, 0.007, 0.75 * Math.sin(rise * Math.PI));
+          loop(c, a.set(1, 0.12 * Math.sin(seconds + k), 0).clone(), b.set(0, 0.12 * Math.cos(seconds * 1.3 + k), 1).clone(), r, WOKE, 0.0045, 0.5 * Math.sin(rise * Math.PI));
         }
         // Small things that gave up their weight as well.
         for (let n = sparks.rate(80, dt); n > 0; n--) {
@@ -329,23 +330,13 @@ export class Lucid {
           sparks.add(a.set(mid.x + Math.cos(t) * 0.5, mid.y - chance(0.6, 1.1), mid.z + Math.sin(t) * 0.5), b.set(Math.cos(t + 1.6) * 0.4, chance(0.4, 1.3), Math.sin(t + 1.6) * 0.4), chance(0.6, 1.3), Math.random() < 0.5 ? WOKE : GRIT, { ...mannerOf(WOKE), fall: -0.4 }, -99);
         }
       } else if (Math.hypot(p.vx, p.vy, p.vz) > 5) {
-        this.wakes.push({ at: mid, way: new Vector3(p.vx, p.vy, p.vz).normalize(), age: -0.05 });
-        warps.push({ at: mid, wide: 0.9, much: 0.4, ring: false });
+        warps.push({ at: mid, wide: 1.1, much: 0.6, ring: false });
       }
     }
     if (grip) {
-      const palm = hands[grip.hand].palm(new Vector3());
       const much = Math.min(1, grip.t / TAP);
-      warps.push({ at: palm.clone().addScaledVector(camera0, 0.25), wide: 0.16, much: 0.5 * much, ring: false });
       // A dome of air where bullets end.
-      if (grip.who < 0) {
-        const c = camera.position.clone().addScaledVector(camera0, 2.2);
-        const [u, v] = across(camera0);
-        for (const k of [0, 1, 2]) {
-          const rise = (seconds * 0.7 + k / 3) % 1;
-          loop(c, u, v, 0.25 + rise * 1.3, WOKE, 0.005, 0.28 * much * Math.sin(rise * Math.PI));
-        }
-      }
+      if (grip.who < 0) warps.push({ at: camera.position.clone().addScaledVector(camera0, 3.4), wide: 2.6, much: 0.16 * much, ring: false });
     }
 
     // --- Your own body ---
@@ -382,7 +373,7 @@ export class Lucid {
           if (run === 0) continue;
           const c = s.at.clone().addScaledVector(s.way, run * s.far);
           const r = 0.1 + run * s.far * 0.13;
-          loop(c, u, v, r, AIR, 0.018, 0.5 * s.much * (1 - k) ** 1.5);
+          loop(c, u, v, r, AIR, 0.008, 0.35 * s.much * (1 - k) ** 1.5);
           warps.push({ at: c, wide: r * 2.2, much: 1.1 * s.much * (1 - k), ring: true });
         }
         continue;
@@ -398,7 +389,7 @@ export class Lucid {
         continue;
       }
       const grow = 1 - (1 - k) ** 3;
-      clouds.push({ at: [p.at.x, p.at.y, p.at.z], shape: 'column', wide: p.wide * (0.35 + grow), high: p.high * (0.45 + grow * 0.8), much: p.much * Math.min(1, k * 12) * (1 - k) ** 1.3, seed: p.seed });
+      clouds.push({ at: [p.at.x, p.at.y, p.at.z], shape: p.ring ? 'ring' : 'column', wide: p.wide * (0.35 + grow), high: p.high * (0.45 + grow * 0.8), much: p.much * Math.min(1, k * 12) * (1 - k) ** 1.3, seed: p.seed });
     }
   }
 }

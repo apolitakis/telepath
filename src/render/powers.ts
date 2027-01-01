@@ -578,7 +578,7 @@ export class Works {
       }
     }
     this.systems.update(w, hands, crowd, camera, dt, seconds, input, this.mark);
-    this.lucid.update(w, hands, crowd, camera, dt, seconds, part);
+    this.lucid.update(w, crowd, camera, dt, seconds, part);
     lines.end();
     shards.end();
   }

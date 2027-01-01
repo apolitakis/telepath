@@ -1,4 +1,5 @@
 import { GUNS } from './guns.ts';
+import { LUCID } from './lucid.ts';
 import { voice, type Mixer, type PlayOptions } from './mixer.ts';
 import { chain, distort, filter, gain, hertz, noise, osc, percussive, plucked, sustained, sweep, vary, VOWELS, type Vowel } from './synth.ts';
 
@@ -762,6 +763,6 @@ export const SOUNDS = {
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win,
   forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft),
   whom: mixed(0.8, tie), wish: mixed(0.8, lie), wont: refuse, wonder: mixed(0.6, doubt), dream: draft, send: mixed(1.1, fling), shatter: mixed(1.2, doubt), unmade: mixed(0.7, faded), join: mixed(0.7, cover), unjoin: mixed(0.8, cut), order: mixed(0.6, tie), breath, shout, keys: mixed(0.7, helmet),
-  ...GUNS,
+  ...GUNS, ...LUCID,
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;

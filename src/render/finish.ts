@@ -115,11 +115,11 @@ export class Finish {
         }`,
     }));
     this.last = new FullScreenQuad(new ShaderMaterial({
-      uniforms: { from: this.whole, glow: new Uniform(this.steps[0].texture), ...this.mood },
+      uniforms: { from: this.whole, glow: new Uniform(this.steps[0].texture), hands: new Uniform(this.frame.depthTexture), ...this.mood },
       vertexShader: CORNER, depthTest: false, depthWrite: false,
       fragmentShader: /* glsl */ `
         uniform sampler2D from;
-        uniform sampler2D glow;
+        uniform sampler2D glow, hands;
         uniform vec3 tint, dark, bright;
         uniform vec4 ink, warps[${WARPS}];
         uniform float film, glows, edge, bend, time, listen, flash, saturation, open, slow;
@@ -163,6 +163,8 @@ export class Finish {
             float push_ = w.z < 0.0 ? -exp(-pow((far - 0.86) / 0.13, 2.0)) * sign(far - 0.86 + 0.3) : sin(far * 15.7 - time * 30.0) * pow(max(0.0, 1.0 - far), 1.5) * smoothstep(0.0, 0.2, far);
             at += normalize(to) / vec2(wide, 1.0) * push_ * w.w;
           }
+          // The air is behind your hands, and they don't end up in it either. Only they are left in this depth.
+          if (min(texture2D(hands, vUv).r, texture2D(hands, at).r) < 1.0) at = vUv;
           vec2 texel = 1.0 / vec2(textureSize(from, 0));
           vec3 c = texture2D(from, at).rgb;
           // In slow time the colors of light come in one after another at the rim.

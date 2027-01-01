@@ -108,14 +108,14 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'leap', name: 'Leap', people: [guard(-1.8, 7.5, 150), guard(1.6, 8.4, 200), passerby(0.2, 10.4, 180)],
       moves: [
-        { say: 'Hold {jump}, and you go on rising', why: 'Weight is a habit', at: on(0, 8), press: 'jump', hold: 40, walk: [0, 0.75], wait: 30, after: on(0, 8.5) },
-        { say: 'Press {crouch} up there', why: 'You come down like a hammer', at: on(0, 8.4), press: 'crouch', hold: 6, after: on(0, 9), wait: 130 },
+        { say: 'Hold {jump}, and you go on rising', why: 'Weight is a habit', at: on(0, 8), press: 'jump', hold: 40, walk: [0, 0.75], wait: 6, after: on(0, 9) },
+        { say: 'Press {crouch} up there', why: 'You come down like a hammer', at: on(0, 9.4), press: 'crouch', hold: 6, after: on(0, 12), wait: 130 },
       ],
     },
     {
-      id: 'fly', name: 'Fly', where: 'plaza', start: { x: 2, y: 0, z: 18, yaw: 0.1 }, people: [],
+      id: 'fly', name: 'Fly', where: 'plaza', start: { x: 2, y: 0, z: 12, yaw: 0.1 }, people: [],
       moves: [
-        { say: 'Jump, and press {jump} again in the air', why: 'You fly where you look', at: [0, 10, -10], press: 'jump', hold: 16, wait: 0, walk: [0, 0.6] },
+        { say: 'Jump, and press {jump} again in the air', why: 'You fly where you look', at: [0, 10, -10], press: 'jump', hold: 16, wait: 0 },
         { at: [0, 12, -10], press: 'jump', wait: 110, walk: [0, 1] },
         { say: 'Solid ground gives your focus back', why: 'Without any you fall', at: [4, 2, -12], walk: [0.5, 0.8], wait: 130, after: [-6, 3, -14] },
       ],
@@ -128,9 +128,10 @@ export const DEMO: readonly Scene[] = [
       ],
     },
     {
-      id: 'stop', name: 'No', people: [guard(0.4, 11)],
+      id: 'stop', name: 'No', people: [guard(0.4, 10)],
       moves: [
-        { first: shoots(1), say: 'Hold {left} against his bullets', why: 'They stop, and wait for you', at: 1, press: 'left', hold: 400, enough: (w) => w.shots.filter((s) => s.held).length > 2 && w.shots.every((s) => s.held), wait: 0 },
+        { first: shoots(1), say: 'He’s about to shoot', at: 1, after: 1, wait: 300, until: (w) => w.people[0].gun.phase === 'aim' && w.people[0].gun.t < 30 },
+        { say: 'Hold {left} against his bullets', why: 'They stop, and wait for you', at: 1, press: 'left', hold: 400, enough: (w) => w.shots.filter((s) => s.held).length > 2 && w.shots.every((s) => s.held), wait: 0 },
         { say: 'Then press {right}', why: 'Each one goes home', at: 1, also: 'left', press: 'right', after: 1, wait: 130 },
       ],
     },
@@ -144,8 +145,8 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'push', name: 'Push', people: [guard(-1, 6, 180), guard(0.8, 6.8, 190), officer(0, 8.4)],
       moves: [
-        { say: 'Press {right} at whoever stands there', why: 'Everybody beside them gets some of it', at: 2, press: 'right', after: 2, wait: 170 },
-        { say: 'With nobody there, you push the world', why: 'It weighs more than you', at: feet, press: 'right', after: on(0, 12), wait: 110 },
+        { say: 'Press {right} at whoever stands there', why: 'Everybody beside them gets some of it', at: 2, press: 'right', after: 2, wait: 120 },
+        { say: 'With nobody there, you push the world', why: 'It weighs more than you', at: feet, press: 'right', after: on(0, 12), wait: 75 },
       ],
     },
     {

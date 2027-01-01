@@ -94,7 +94,7 @@ export const POSES = {
   /** Fingers bent around a weight that hangs over there. */
   hold: { at: [0.12, -0.07, -0.54], turn: [0.95, 0.12, -0.1], curl: [0.3, 0.3, 0.22, 0.28, 0.36], spread: 1.25, wrist: 0.5 },
   /** No. */
-  halt: { at: [0.1, -0.03, -0.56], turn: [1.15, 0.06, -0.02], curl: [0.12, 0.02, 0.0, 0.02, 0.06], spread: 0.95, wrist: 0.85 },
+  halt: { at: [0.16, -0.1, -0.53], turn: [0.95, 0.14, -0.06], curl: [0.12, 0.02, 0.0, 0.02, 0.06], spread: 0.95, wrist: 0.65 },
   shove: { at: [0.06, -0.08, -0.62], turn: [1.0, 0.04, -0.02], curl: [0.05, 0.0, 0.0, 0.0, 0.03], spread: 1.1, wrist: 0.95 },
   /** Fingertips along a wall that is floor for the moment. */
   along: { at: [0.3, -0.06, -0.47], turn: [0.55, -0.5, 0.75], curl: [0.15, 0.08, 0.06, 0.08, 0.14], spread: 0.8, wrist: 0.35 },

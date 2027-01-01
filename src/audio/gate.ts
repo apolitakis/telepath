@@ -1,9 +1,9 @@
 import type { SoundName } from './sfx.ts';
 
 /** Seconds before the same person may make the same sound again. Others wait 0.03. */
-const REST: Partial<Record<SoundName, number>> = { say: 0.5, call: 0.6, notice: 0.8, doubt: 0.4, aim: 0.5, hurt: 0.12, locked: 0.25, ring: 0.4, cover: 0.5, fizzle: 0.1 };
+const REST: Partial<Record<SoundName, number>> = { say: 0.5, call: 0.6, notice: 0.8, doubt: 0.4, aim: 0.5, hurt: 0.12, locked: 0.25, ring: 0.4, cover: 0.5, fizzle: 0.1, close: 0.12, thud: 0.06, spent: 0.3 };
 /** The ordinary noise of a street shares a budget. Everything else is news, and always plays. */
-const ORDINARY = new Set<SoundName>(['tread', 'say', 'impact']);
+const ORDINARY = new Set<SoundName>(['tread', 'say', 'impact', 'thud']);
 const BUDGET = 6;
 const WINDOW = 0.25;
 

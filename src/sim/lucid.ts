@@ -29,9 +29,9 @@ export interface Grip {
   t: number;
 }
 
-/** How far the hands reach, and how far off a bullet can be caught. */
+/** How far the hands reach, and how far off bullets stop: close enough to see them turn. */
 export const GRASP = 16;
-export const PALM = 9;
+export const PALM = 3.4;
 /** A press shorter than this takes a gun, or pulls somebody close. */
 export const TAP = 11;
 /** How much of time is left when you Listen as hard as you can. */
@@ -75,8 +75,12 @@ export function incoming(w: World, s: Shot): boolean {
   if (s.by === PLAYER || s.held) return false;
   const [x, y, z] = [w.player.x - s.x, w.player.y + 1.2 - s.y, w.player.z - s.z];
   const l = length3(x, y, z);
-  return l < PALM * 1.6 && (x * s.dx + y * s.dy + z * s.dz) / Math.max(0.1, l) > 0.6;
+  return l < 13 && (x * s.dx + y * s.dy + z * s.dz) / Math.max(0.1, l) > 0.6;
 }
+
+/** Bullets are in the air, or about to be. Nobody raises a hand at that and wants the man. */
+export const danger = (w: World): boolean => w.shots.some((o) => incoming(w, o))
+  || w.people.some((p) => !p.down && (p.gun.phase === 'fire' || (p.gun.phase === 'aim' && p.gun.t < 16)) && length3(p.gun.x - w.player.x, p.gun.y - w.player.y - 1.2, p.gun.z - w.player.z) < 1.5);
 
 /** Whom a hand would get hold of. What it grips is a body, so helmets and machines are no help against it. */
 export const graspable = (w: World, input: InputFrame): Person | null => mindAhead(w, { ...input, help: Math.max(0.04, input.help ?? 0) }, GRASP, (p) => !p.borne);
@@ -85,8 +89,7 @@ export const graspable = (w: World, input: InputFrame): Person | null => mindAhe
 
 export function hold(w: World, input: InputFrame, hand: Side): void {
   const s = w.powers;
-  // Bullets first. Nobody presses this at a gun that fires and wants the man.
-  const p = w.shots.some((o) => incoming(w, o)) ? null : graspable(w, input);
+  const p = danger(w) ? null : graspable(w, input);
   if (w.player.lift < 0.04) {
     tellHand(w, 'spent', 1, w.player.x, w.player.y + 1.2, w.player.z, PLAYER, hand);
     return tire(w, hand, 14);
@@ -225,7 +228,9 @@ function grasp(w: World, input: InputFrame): void {
   if (!(me.held & BUTTON[g.hand]) || me.lift <= 0 || me.gone || p?.down) return letGo(w);
   me.lift = Math.max(0, me.lift - COST.hold * (p ? 1 : 0.6));
   if (!p) {
-    for (const o of w.shots) if (incoming(w, o) && facing(input, me, o) && length3(o.x - me.x, o.y - me.y - 1.3, o.z - me.z) < PALM) {
+    const many = w.shots.filter((o) => o.held).length;
+    // One behind the other, so that they don't hang in a clump.
+    for (const o of w.shots) if (incoming(w, o) && facing(input, me, o) && length3(o.x - me.x, o.y - me.y - 1.3, o.z - me.z) < PALM - (many % 3) * 0.5) {
       o.held = true;
       me.lift = Math.max(0, me.lift - COST.bullet);
       tell(w, 'stopped', 1, o.x, o.y, o.z, PLAYER);

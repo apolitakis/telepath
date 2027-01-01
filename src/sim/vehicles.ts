@@ -100,6 +100,7 @@ export function summon(w: World, kind: Ride, load: string[]): boolean {
     return false;
   }
   const r = kind === 'tank' ? 2.1 : 1.9;
+  let asked = 0;
   for (let i = 0; i < 10; i++) {
     const s = spotNear(w, alarm.at, kind === 'tank' ? 12 : 9, 38);
     if (!s || length(s.x - w.player.x, s.z - w.player.z) < 8 || !open(w, s, r)) continue;
@@ -112,6 +113,7 @@ export function summon(w: World, kind: Ride, load: string[]): boolean {
       return true;
     }
     // Only where its people can walk to you, or as near as anybody gets.
+    if (++asked > 2) return false;
     if (!w.paths.find(s, alarm.at, true, true)) continue;
     for (let k = 0; k < 6; k++) {
       const turn = dice.range(0, 6.283);
@@ -287,12 +289,20 @@ function intent(w: World, v: Vehicle): { p: Person | null; who: number; at: Spot
   return { p, who, at: b ?? at, sure: wants.do === 'fight' && b !== null && b.sure > 0.6, rules };
 }
 
+/** Whether a shell gets near enough. What you hide behind doesn't help against one. */
+function reaches(w: World, x: number, y: number, z: number, at: Spot): boolean {
+  const [dx, dy, dz] = [at.x - x, at.y + 0.7 - y, at.z - z];
+  const l = Math.max(0.1, length3(dx, dy, dz));
+  const hit = w.space.ray(x, y, z, dx / l, dy / l, dz / l, l);
+  return l < 60 && (!hit || l - hit.t < 2.6);
+}
+
 /** Aims and fires, with the same four steps as a gun in a hand, so that whoever watches for those sees this one too. */
 function trigger(w: World, v: Vehicle, p: Person, at: Spot, sure: boolean, aim: number, lined: boolean): void {
   const { gun } = p;
   const b = p.mind.where.get(PLAYER);
   const chest = at.y + 1.1 - (b && b.x === at.x ? b.low * 0.5 : 0);
-  const sees = sure && clearView(w, p.x, p.y + 1.5, p.z, at.x, chest, at.z);
+  const sees = sure && (v.kind === 'tank' ? reaches(w, v.x, v.y + 1.8, v.z, at) : clearView(w, p.x, p.y + 1.5, p.z, at.x, chest, at.z));
   if (p.daze > 0 || !sure) {
     gun.phase = 'down';
     return;
@@ -439,7 +449,7 @@ function route(w: World, from: Spot, to: Spot, near: number): Spot[] {
     const o = nodes.get(k)!;
     o.done = true;
     if (gap(o.x, o.z) < gap(nodes.get(best)!.x, nodes.get(best)!.z)) best = k;
-    if (gap(o.x, o.z) < near && w.space.clear(o.x, o.y + 1.8, o.z, to.x, to.y + 1.2, to.z)) {
+    if (gap(o.x, o.z) < near && reaches(w, o.x, o.y + 1.8 + FLOAT, o.z, to)) {
       best = k;
       break;
     }
@@ -474,7 +484,7 @@ function drive(w: World, v: Vehicle): void {
   } else {
     const leaves = rules === 'longing' || rules === 'fear' || w.alarm.level === 0;
     const here = { x: v.x, y: ground, z: v.z };
-    const sees = sure && clearView(w, v.x, v.y + 1.8, v.z, at.x, at.y + 1.1, at.z);
+    const sees = sure && reaches(w, v.x, v.y + 1.8, v.z, at);
     const far = length(at.x - v.x, at.z - v.z);
     const stays = rules === 'calm' || rules === 'grief' || (sees && !leaves && far < (rules === 'anger' ? 5 : 22));
     if (stays) v.path = [];

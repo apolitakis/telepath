@@ -1,5 +1,5 @@
 /** The roof you can only fly to: what a tower of flats keeps up there, and what people brought up to stay a while. */
-import { BOARD, COOLERS, HOUSE, POLES, RING, SKY, SKY_BENCHES, SKY_TABLE, SKYDECK } from '../../content/skydeck.ts';
+import { BOARD, COOLERS, FRONT, FRONT_Z, HOUSE, POLES, RING, SKY, SKY_BENCHES, SKY_TABLE, SKYDECK } from '../../content/skydeck.ts';
 import { ART } from './art.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
@@ -22,6 +22,7 @@ export function skydeck(s: Shape, tools: Tools): void {
   ring(s);
   house(s, tools);
   sign(s);
+  front(s);
   cords(s);
   evening(s);
   machines(s);
@@ -153,7 +154,20 @@ function house(s: Shape, { cooler, posters }: Tools): void {
   for (const [x, w] of [[x0 + 0.7, 0.9], [x0 + 1.9, 0.6]]) s.box(x - w / 2, top + 0.2, z0 + 0.5, x + w / 2, top + 0.2 + w, z0 + 1.3, ZINC, 0.03);
 }
 
-/** What holds the sign up, so that it can be seen from the street. */
+/** Two ladders of steel down the front of the tower, and the long words on them. */
+function front(s: Shape): void {
+  const z = FRONT_Z - 0.16;
+  const low = FRONT[1][1] - 2.7;
+  for (const dx of [-1.75, 1.75]) for (const dz of [0, -0.4]) s.tube([[SKY.x + dx, low, z + dz], [SKY.x + dx, D - 0.35, z + dz]], 0.05, RUST, 7);
+  for (const dx of [-1.75, 1.75]) for (let y = low + 0.3; y < D - 0.5; y += 1.3) {
+    s.tube([[SKY.x + dx, y, z], [SKY.x + dx, y, z - 1.1]], 0.03, RUST, 5);
+    s.tube([[SKY.x + dx, y, z], [SKY.x + dx, y + 1.3 > D - 0.5 ? y : y + 1.3, z - 0.4]], 0.018, RUST, 4);
+  }
+  for (const [, y, wide] of FRONT) for (const dy of [-2.45, 0, 2.45]) s.tube([[SKY.x - wide / 2 - 0.1, y + dy, z], [SKY.x + wide / 2 + 0.1, y + dy, z]], 0.04, RUST, 6);
+  for (let k = 0; k < 3; k++) s.tube(hang([SKY.x - 1.5 + k * 0.1, D - 0.3, z], [SKY.x - 1.6, FRONT[1][1] + 1.5 - k, z], 0.25 + k * 0.1, 12), 0.014, CABLE, 4);
+}
+
+/** What holds the sign over the lifts. */
 function sign(s: Shape): void {
   const [y, z] = [HOUSE.top + 0.2, HOUSE.z1 + 0.02];
   for (const dx of [-3.4, -1.9, 1.9, 3.4]) {

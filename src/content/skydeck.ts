@@ -28,7 +28,7 @@ export const BOARD = { x0: 19.95, x1: 21.55, out: S + 2.9 } as const;
 /** Where one comes down: a ring on the ground. */
 export const RING = { x: 20.75, z: -35.6, r: 2.6 } as const;
 /** What stands about: beds, benches along the view, a low table, and machines. */
-export const SKY_BEDS = [[W + 0.35, z0 + 0.35, W + 1.15, z0 + 3.1], [W + 0.35, z1 - 2.9, W + 1.15, z1 - 0.35], [17.2, -44, 19, -42.2]] as const;
+export const SKY_BEDS = [[W + 0.35, z0 + 0.35, W + 1.15, z0 + 3.1], [W + 0.35, z1 - 2.9, W + 1.15, z1 - 0.35], [15.1, -44, 16.8, -42.3]] as const;
 export const SKY_BENCHES = [[W + 1.9, -41.2], [W + 1.9, -38.3]] as const;
 export const SKY_TABLE = [15.9, -39.7] as const;
 export const COOLERS = [[27.25, -41.9, 1.7, 1.75, 2.3], [27.25, -39.1, 1.7, 1.4, 1.9]] as const;
@@ -68,16 +68,20 @@ export const SKY_BOXES: readonly Box[] = [
 
 /** Things from files that one can bump into. */
 export const SKY_STOOD = [
-  { file: 'vending', x: 25.35, y: D, z: z0 + 0.3, turn: 0 }, { file: 'tank', x: 27.6, y: D, z: -35.75, turn: 40 }, { file: 'tree', x: 18.1, y: D + 0.5, z: -43.1, turn: 70 },
+  { file: 'vending', x: 25.35, y: D, z: z0 + 0.3, turn: 0 }, { file: 'tank', x: 27.6, y: D, z: -35.75, turn: 40 }, { file: 'tree', x: 15.9, y: D + 0.5, z: -43.15, turn: 70 },
   { file: 'bin', x: 24.2, y: D, z: -43.6, turn: 0 }, { file: 'tub', x: 23.5, y: D, z: -45.2, turn: 0 }, { file: 'bicycle', x: 23.75, y: D, z: -47.4, turn: 4 }, { file: 'gas', x: HOUSE.x0, y: D, z: -47.8, turn: -90 },
 ] as const;
 
 const lamp = (x: number, y: number, z: number, color: number, power: number, w = 0.5, d = 0.5): Shine => ({ at: [x, y, z], size: [w, d], way: 'down', color, power, kind: 'lamp', own: true });
 /** Two poles, and where the cords between them, the sign and the house hang. */
 export const POLES = [[W + 0.75, z0 + 0.7], [W + 0.75, z1 - 0.7], [x1 - 0.4, z1 + 0.5], [x0 + 0.4, z1 + 0.5]] as const;
+export const FRONT = [['WAKE', D - 4.4, 7.4], ['UP', D - 10, 3.9]] as const;
+export const FRONT_Z = S + 1.15;
 export const SKY_SHINES: readonly Shine[] = [
-  // What the whole crossing can read, from the street up. Over the edge of the lid, so that it also lights the ring.
+  // Over the edge of the lid, so that it also lights the ring. Flying in, you see it behind where you land.
   { at: [SKY.x, D + 5.1, HOUSE.z1 + 0.1], size: [7.8, 1.9], way: 0, color: 0xff3a1c, power: 3.6, both: true, kind: 'tubes', says: 'WAKE UP', wall: 0 },
+  // From the street the roof's edge hides that one, so the same words hang down the front, as high as a house.
+  ...FRONT.map(([says, y, wide]): Shine => ({ at: [SKY.x, y, FRONT_Z], size: [wide, 4.7], way: 0, color: 0xff3a1c, power: 3.2, both: true, kind: 'tubes', says, wall: 0 })),
   lamp(20.75, D + 2.75, HOUSE.z1 + 0.28, 0xffd9a8, 62, 1.2, 0.3),
   // Bulbs on cords.
   ...[[14.6, -42.2], [14.6, -36.8], [18.6, -40.2], [22.6, -38.6], [17.9, -32.4], [23.4, -32.2]].map(([x, z]) => lamp(x, D + 2.55, z, 0xffb469, 34)),

@@ -95,7 +95,7 @@ def age(s, told):
         n = np.array([at_[0], 0, at_[2]]); n /= np.linalg.norm(n)
         s.stamp(a.label(420, 160, lambda d, w, h: write(d, text, w / 2, 32, 72, ink, f, 400, middle=True), g, 12), at_, (n[2], 0, -n[0]), (0, 1, 0), 0.085, rough=0.5, wear=step(0.28, 0.40, s.noise(0.012, 117)), depth=0.03)
     hole = a.chips(s, p, seed=71, much=1.1, size=0.010, thick=0.0002)
-    rot = step(0.56, 0.66, 0.5 * step(0.20, 0.0, y) + 0.3 * s.occ + 0.45 * s.noise(0.02, 73)) * p
+    rot = step(0.56, 0.66, 0.5 * step(0.20, 0.0, y) + 0.3 * s.hollow + 0.45 * s.noise(0.02, 73)) * p
     a.rust(s, rot, 74)
     a.bleed(s, hole + rot, 0.10, 0.8)
     a.grime(s, 1.1)

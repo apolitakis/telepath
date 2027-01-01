@@ -23,6 +23,19 @@ No way of making things won everything, so each does what it was best at.
 
 **Rooms:** a box marked `own` in `src/content/block.ts` isn't drawn at night. `src/render/dress/night-rooms.ts` puts furniture in its place. Bake afterwards.
 
+## More than one map
+
+`src/content/areas.ts` lists the maps. Each is an `Area`: boxes, rooms, signs, lamps, towers, props, traffic and how finely light is kept. To change the crossing:
+
+| What | Where |
+|---|---|
+| Walls, floors, stairs, doors, furniture as boxes | `src/content/district.ts` |
+| Signs, lamps, towers, props, flying cars | `src/content/district-city.ts` |
+| People and situations | `src/content/district-people.ts` |
+| What everything looks like | `src/render/dress/district.ts` |
+
+Then `npx vitest run tests/district` and `npm run bake -- crossing`. With `--draft` the light takes about 5 minutes on four cores and is good enough to look at. Pictures: every scene in `tools/scenes.ts` that begins with `x_`.
+
 ## Color
 
 The city itself is close to colorless: wet asphalt, concrete, steel, black glass, rubber, old enamel. Color is an accent, and it comes from three places only: neon and screens, a few painted objects (one red vending machine, one yellow taxi, a string of plastic stools), and the player's powers, whose particles are the most saturated thing in any picture. If you turn all signs off and the street still looks colorful, it's wrong.

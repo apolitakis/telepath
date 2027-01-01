@@ -1,11 +1,11 @@
-import { Color, Group, Mesh, PerspectiveCamera, Scene, WebGLRenderer, Vector3, type Object3D } from 'three';
+import { Color, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Scene, WebGLRenderer, Vector3, type Object3D } from 'three';
+import type { Area } from '../content/area.ts';
 import { Sparks } from './sparks.ts';
 import type { Settings } from '../app/settings.ts';
 import { FEELING } from '../content/feelings.ts';
 import { STILL } from '../sim/input.ts';
 import { AIM } from '../sim/people.ts';
 import type { Place, World } from '../sim/world.ts';
-import { ALL, ROOF } from '../content/roof.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
@@ -37,6 +37,29 @@ export interface Eyes {
   rush?: number;
 }
 
+/** One map as it is drawn: its walls, what hangs on them, its doors, and the city around it. Made when you first go there, and kept. */
+class Stage {
+  readonly block: ReturnType<typeof blockMesh>;
+  readonly dressing = new Dressing();
+  readonly doors: Doors;
+  readonly props = new Props();
+  readonly shade = new Group();
+  /** What never moves, and so shows in mirrors. */
+  readonly standing: Object3D[];
+  city: NightCity | null = null;
+  readonly area: Area;
+
+  constructor(area: Area) {
+    this.area = area;
+    this.block = blockMesh(area);
+    this.doors = new Doors(area.doors.map((def) => ({ def })));
+    this.standing = [this.block, this.dressing.group, glassMesh(area.boxes)];
+    const blockShade = new Mesh(this.block.geometry, flat);
+    blockShade.frustumCulled = false;
+    this.shade.add(blockShade, this.dressing.shade);
+  }
+}
+
 /** Draws the world. Reads it, never changes it. */
 export class View {
   readonly canvas: HTMLCanvasElement;
@@ -59,16 +82,11 @@ export class View {
   private readonly sun = new Sun();
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
-  private readonly block: ReturnType<typeof blockMesh>;
+  private readonly stages = new Map<string, Stage>();
+  private stage: Stage;
   private readonly wet = new Wet(0);
   private night = false;
   private readonly day = new Group();
-  private city: NightCity | null = null;
-  private readonly props = new Props();
-  private readonly doors: Doors;
-  private readonly dressing = new Dressing();
-  /** What never moves, and so shows in mirrors. */
-  private readonly standing: Object3D[];
   private readonly settings: Settings;
   private size = [0, 0, 0];
   /** How sharp the picture may be right now, 0 to 1. */
@@ -77,6 +95,8 @@ export class View {
   coming: (much: number) => void = () => {};
   private stale = true;
   private warmed = false;
+  private readonly seen = new Frustum();
+  private readonly reach = new Matrix4();
   private open = 1;
   private eyes = 0.62;
   private seconds = -1;
@@ -89,32 +109,34 @@ export class View {
   /** Whether they hold a gun. */
   private gun = false;
 
-  constructor(world: World, settings: Settings) {
+  constructor(world: World, settings: Settings, area: Area) {
     this.settings = settings;
     this.renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
     this.renderer.info.autoReset = false;
     this.canvas = this.renderer.domElement;
     this.finish = new Finish(this.renderer);
-    const block = (this.block = blockMesh(ALL));
-    this.sun.rows = block.userData.rows as number;
-    this.doors = new Doors(world.space.doors);
-    this.standing = [block, this.dressing.group, glassMesh(ALL), this.day];
+    this.stage = this.stageOf(area);
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.standing, this.stands.group, this.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.sparks.mesh);
-    this.stillShade.add(this.stands.shade);
-    const blockShade = new Mesh(block.geometry, flat);
-    blockShade.frustumCulled = false;
-    this.stillShade.add(blockShade, this.dressing.shade);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.sparks.mesh);
+    this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
     this.handScene.add(this.hands.root);
     this.movingShade.add(this.crowd.shade);
   }
 
-  /** You are somewhere else now: on the roof across the canal, or back from it. */
-  enter(place: Place, high: boolean): void {
+  private stageOf(area: Area): Stage {
+    const old = this.stages.get(area.id);
+    if (old) return old;
+    const stage = new Stage(area);
+    this.stages.set(area.id, stage);
+    return stage;
+  }
+
+  /** You are somewhere else now: on the roof across the canal, back from it, or on another map. */
+  enter(place: Place, y: number, z: number): void {
     for (const s of this.places.values()) s.group.visible = s.shade.visible = false;
     let stands = this.places.get(place.boxes);
     if (!stands) {
@@ -123,8 +145,7 @@ export class View {
       this.stillShade.add(stands.shade);
     }
     this.stands = stands;
-    standIn(high);
-    this.wet.y = wet.wetLevel.value = high ? ROOF : 0;
+    standIn(this.stage.area, y, z);
     this.stale = true;
     this.seconds = -1;
   }
@@ -140,33 +161,52 @@ export class View {
     wetOn.value = 1;
   }
 
-  /** Puts on a look. Everything is fetched first and then changes at once, so it can be called while playing. */
-  async wear(id: string): Promise<void> {
+  /** Puts on a look, and a map. Everything is fetched first and then changes at once, so it can be called while playing. */
+  async wear(id: string, area: Area): Promise<void> {
     const look = lookOf(id);
-    const [light, dress] = await Promise.all([this.sun.load(look), this.dressing.load(look), look.style === 4 ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), look.style === 4 ? loadPeople() : null, look.style === 4 ? loadThings() : null]);
+    const night = look.style === 4;
+    const next = this.stageOf(area);
+    const [light, dress] = await Promise.all([this.sun.load(look, area, next.block.userData.rows as number), next.dressing.load(look, area), night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048, (much) => this.coming(much)) : null, loadHands(), night ? loadPeople() : null, night ? loadThings(area.props) : null]);
     light();
     dress();
-    paintBlock(look, this.block);
+    if (next !== this.stage) this.change(next);
+    paintBlock(look, area, next.block);
     this.finish.wear(look.grade);
-    this.night = look.style === 4;
-    if (this.night && !this.city) {
-      this.city = new NightCity(this.renderer);
-      this.city.group.add(this.props.group);
-      this.standing.push(this.city.group);
-      this.scene.add(this.city.group);
-    }
-    if (this.night) {
-      this.props.fill(this.dressing.things);
+    this.finish.enter(area);
+    this.night = night;
+    if (night) {
+      this.furnish(next);
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
     }
-    if (this.city) this.city.group.visible = this.night;
-    this.day.visible = !this.night;
-    this.doors.paint(look);
+    if (next.city) next.city.group.visible = night;
+    this.day.visible = !night;
+    next.doors.paint(look);
     this.eyes = look.eyes;
     this.crowd.forget();
     glassTint.value = new Color(look.skins.glass);
     this.stale = true;
+  }
+
+  /** What only the night has: towers, signs, traffic and props. */
+  private furnish(stage: Stage): void {
+    if (!stage.city) {
+      stage.city = new NightCity(this.renderer, stage.area);
+      stage.city.group.add(stage.props.group);
+      stage.standing.push(stage.city.group);
+      this.scene.add(stage.city.group);
+    }
+    stage.props.fill(stage.area.props, stage.dressing.things, stage.area.sheet.deep);
+  }
+
+  /** One map goes, another comes. */
+  private change(next: Stage): void {
+    this.scene.remove(...this.stage.standing, this.stage.doors.group);
+    this.stillShade.remove(this.stage.shade);
+    this.stage = next;
+    this.scene.add(...next.standing, next.doors.group);
+    this.stillShade.add(next.shade);
+    next.dressing.enter();
   }
 
   /** Builds everything a cast will need, seen or not. Otherwise the first one of each stutters. */
@@ -235,6 +275,7 @@ export class View {
     this.camera.rotation.set(eyes.pitch + Math.sin(seconds * 71) * rattle, eyes.yaw + Math.sin(seconds * 83) * rattle, eyes.roll, 'YXZ');
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
+    this.wet.y = wet.wetLevel.value = this.stage.area.wet(eyes.y, eyes.z);
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
     const dim = this.sun.brightness(eyes.x, eyes.y, eyes.z);
@@ -249,7 +290,8 @@ export class View {
     this.handCamera.position.copy(this.camera.position);
     this.handCamera.quaternion.copy(this.camera.quaternion);
     this.finish.mood.open.value = this.open;
-    this.doors.update(world.space.doors);
+    const { stage } = this;
+    stage.doors.update(world.space.doors);
     this.crowd.update(world, part, seconds, this.camera.position);
     this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works);
@@ -289,17 +331,23 @@ export class View {
     this.renderer.info.reset();
     if (this.stale) this.sun.drawStill(this.renderer, this.stillShade);
     // Things can have one parent, so doors visit the shadow scene and come back.
-    this.movingShade.add(this.doors.group);
+    this.movingShade.add(stage.doors.group);
     this.sun.drawMoving(this.renderer, this.movingShade);
-    this.scene.add(this.doors.group);
-    this.city?.update(seconds);
-    if (this.night) this.props.update(this.camera.position);
-    if (this.stale) {
-      if (this.night) this.city!.lookAround(this.renderer, this.scene, this.standing);
-      this.sun.lookAround(this.renderer, this.scene, this.standing);
+    this.scene.add(stage.doors.group);
+    stage.city?.update(seconds);
+    const moved = standIn(stage.area, eyes.y, eyes.z);
+    if (this.stale || moved) {
+      if (this.night) stage.props.update(this.camera.position, null);
+      const keep = [...stage.standing, this.day];
+      if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep);
+      this.sun.lookAround(this.renderer, this.scene, keep, this.stale);
     }
     this.stale = false;
-    if (this.night) this.soak();
+    if (this.night) {
+      this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+      stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
+      this.soak();
+    }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
   }
 }

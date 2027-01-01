@@ -2,7 +2,7 @@ import {
   BackSide, BoxGeometry, CustomBlending, Data3DTexture, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, OneFactor,
   OneMinusSrcAlphaFactor, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer,
 } from 'three';
-import { MISTS, VENTS } from '../content/night.ts';
+import type { Area } from '../content/area.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 
 /** One body of smoke: a column that rises from a vent, a sheet that creeps over the ground, or a ring that hangs around a place. */
@@ -23,9 +23,10 @@ const MOST = 64;
 /** Smoke that powers make. Whoever draws them fills this anew for every moment. */
 export const clouds: Cloud[] = [];
 
-const ALWAYS: readonly Cloud[] = [
-  ...VENTS.map(([x, y, z, wide, high, much], i): Cloud => ({ at: [x, y, z], shape: 'column', wide, high, much, seed: i * 1.7 + 0.3 })),
-  ...MISTS.map(([x, y, z, wide, high, much], i): Cloud => ({ at: [x, y, z], shape: 'sheet', wide, high, much, seed: i * 2.3 + 11 })),
+/** What always steams and drifts on a map. */
+const always = ({ vents, mists }: Area): Cloud[] => [
+  ...vents.map(([x, y, z, wide, high, much], i): Cloud => ({ at: [x, y, z], shape: 'column', wide, high, much, seed: i * 1.7 + 0.3 })),
+  ...mists.map(([x, y, z, wide, high, much], i): Cloud => ({ at: [x, y, z], shape: 'sheet', wide, high, much, seed: i * 2.3 + 11 })),
 ];
 
 /**
@@ -46,6 +47,11 @@ export class Smoke {
   private readonly shape = new InstancedBufferGeometry();
   private readonly paint: ShaderMaterial;
   private size: [number, number] = [8, 8];
+  private own: Cloud[] = [];
+
+  enter(area: Area): void {
+    this.own = always(area);
+  }
 
   constructor(renderer: WebGLRenderer, depth: Texture) {
     this.renderer = renderer;
@@ -195,7 +201,7 @@ export class Smoke {
     const r = this.renderer;
     const { x, y, z } = camera.position;
     const off = (c: Cloud): number => Math.hypot(c.at[0] - x, c.at[1] + c.high / 2 - y, c.at[2] - z);
-    const all = this.level === 0 ? [] : [...ALWAYS, ...clouds].toSorted((a, b) => off(b) - off(a)).slice(-MOST);
+    const all = this.level === 0 ? [] : [...this.own, ...clouds].toSorted((a, b) => off(b) - off(a)).slice(-MOST);
     all.forEach((c, i) => {
       this.from.setXYZW(i, ...c.at, c.seed);
       this.how.setXYZW(i, c.wide, c.high, c.much, SHAPES.indexOf(c.shape));

@@ -78,8 +78,23 @@ async function withAController(): Promise<void> {
   problems.push(...new Set(seen));
 }
 
+/** The large map: its files arrive, its light fits, and nothing in it makes the browser complain. */
+async function onTheOtherMap(): Promise<void> {
+  const page = await browser.newPage({ viewport });
+  const seen = watchForProblems(page);
+  await page.goto(`${url}?map=crossing&set=detail:0,smoke:0&lesson=none&manual`);
+  await page.waitForFunction(() => window.telepath !== undefined, null, { timeout: 75_000 }).catch(() => void problems.push('the crossing does not open'));
+  await page.evaluate(() => {
+    window.telepath!.step(4);
+    window.telepath!.draw();
+  });
+  const s = await page.evaluate(() => window.telepath!.stats());
+  if (s.triangles > MAX_TRIANGLES * 1.5) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_TRIANGLES * 1.5}`);
+  problems.push(...[...new Set(seen)].map((p) => `crossing: ${p}`));
+}
+
 // One at a time, since pages that draw in software at once slow each other to a crawl.
-for (const part of [withKeys, withAController]) {
+for (const part of [withKeys, withAController, onTheOtherMap]) {
   await part();
   await Promise.all(browser.contexts().map((c) => c.close()));
 }

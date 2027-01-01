@@ -97,7 +97,7 @@ export class Doors {
   private readonly wood = movingMaterial(0xffffff);
   private readonly brass = movingMaterial(0xffffff, 0.9);
 
-  constructor(doors: readonly Door[]) {
+  constructor(doors: readonly Pick<Door, 'def'>[]) {
     for (const { def } of doors) {
       const hinge = new Group();
       const [w, d] = [def.x1 - def.x0, def.z1 - def.z0];

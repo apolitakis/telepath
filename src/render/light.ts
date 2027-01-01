@@ -3,15 +3,21 @@ import {
   NoColorSpace, OrthographicCamera, RGBAFormat, RGBFormat, UnsignedInt5999Type, UnsignedIntType, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget,
   type Object3D, type Scene, type Texture, type WebGLRenderer,
 } from 'three';
-import { LIGHT_WIDTH } from '../content/faces.ts';
+import type { Area } from '../content/area.ts';
 import { LOOKS, sunWay, type Look } from '../content/looks.ts';
-import { AIR_PARS, BETWEEN, HIGH, LAYERS, PROBES } from '../content/probes.ts';
+import { AIR_PARS, layersOf } from '../content/probes.ts';
+import { openLight } from './light-file.ts';
 
 const files = import.meta.glob<string>('../assets/light/*.bin', { eager: true, import: 'default', query: '?inline' });
 
+/** The plaza's light is part of the page. That of larger maps lies beside it and is fetched on the way there. */
 async function unpack(name: string): Promise<ArrayBuffer> {
   const url = files[`../assets/light/${name}.bin`];
-  if (!url) throw new Error(`No baked light called ${name}. Run npm run bake`);
+  if (!url) {
+    const file = await fetch(new URL(`light/${name}.ktx2`, document.baseURI));
+    if (!file.ok) throw new Error(`No baked light called ${name}. Run npm run bake`);
+    return openLight(await file.arrayBuffer());
+  }
   const text = atob(url.slice(url.indexOf(',') + 1));
   const bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -19,9 +25,11 @@ async function unpack(name: string): Promise<ArrayBuffer> {
 
 /** The light on every corner of what dresses a look, or null when the bake is older than the dress. */
 export async function bakedFor(id: string, corners: number): Promise<Float32Array | null> {
-  if (!files[`../assets/light/${id}-dress.bin`]) return null;
-  const packed = new Uint32Array(await unpack(`${id}-dress`));
-  if (packed.length !== corners) {
+  const file = await unpack(`${id}-dress`).catch(() => null);
+  if (!file) return null;
+  const all = new Uint32Array(file), packed = all.subarray(0, corners);
+  // Large maps keep theirs in rows of 1024.
+  if (all.length !== corners && all.length !== Math.ceil(corners / 1024) * 1024) {
     console.info(`The light baked for ${id} is out of date: ${packed.length} corners, not ${corners}. Run npm run bake -- ${id}`);
     return null;
   }
@@ -46,18 +54,17 @@ function depthMap(size: number): WebGLRenderTarget {
   return new WebGLRenderTarget(size, size, { depthTexture, minFilter: NearestFilter, magFilter: NearestFilter });
 }
 
-/** The plaza as one big room, for mirrors. */
-const ROOM = { lo: [-14, 0, -8], hi: [18, 15, 23], eye: [6.5, 3, 12.5] } as const;
-/** And the roof as another. */
-const OPEN = { lo: [-13, 14, 64.5], hi: [21, 25, 87.5], eye: [9, 17, 76] } as const;
-const room = { lo: { value: new Vector3(...ROOM.lo) }, hi: { value: new Vector3(...ROOM.hi) }, eye: { value: new Vector3(...ROOM.eye) } };
-/** Which of the two you are in. */
-export function standIn(high: boolean): void {
-  for (const k of ['lo', 'hi', 'eye'] as const) {
-    const [x, y, z] = (high ? OPEN : ROOM)[k];
-    room[k].value.set(x, y, z);
-  }
+/** The street around you as one big room, for mirrors. */
+const room = { lo: { value: new Vector3() }, hi: { value: new Vector3(1, 1, 1) }, eye: { value: new Vector3() } };
+/** Says whether it's another room than before. */
+export function standIn(area: Area, y: number, z: number): boolean {
+  const now = area.mirror(y, z);
+  if (now.eye.every((v, i) => v === room.eye.value.getComponent(i)) && now.lo.every((v, i) => v === room.lo.value.getComponent(i))) return false;
+  for (const k of ['lo', 'hi', 'eye'] as const) room[k].value.set(...now[k]);
+  return true;
 }
+/** How many places with a roof over them a map can have. */
+const UNDER = 10;
 
 /** Uniforms that every lit thing in the world shares. */
 /** How many people throw a soft shade at once, you among them. */
@@ -73,6 +80,11 @@ export const shared = {
   airR: { value: null as Data3DTexture | null },
   airG: { value: null as Data3DTexture | null },
   airB: { value: null as Data3DTexture | null },
+  airFrom: { value: [new Vector3(), new Vector3()] },
+  airMany: { value: [new Vector3(1, 1, 1), new Vector3(1, 1, 1)] },
+  airCell: { value: 1 }, airBetween: { value: 1e9 }, airLayers: { value: 1 },
+  underLo: { value: Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6)) },
+  underHi: { value: Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6)) },
   roomLo: room.lo, roomHi: room.hi, roomEye: room.eye,
   /** The place you are in as seen from its middle, for everything that shines. */
   around: { value: null as Texture | null },
@@ -149,9 +161,11 @@ export const LIGHT_PARS = /* glsl */ `
     return c + glow;
   }
 
-  /** In the office or the noodle bar. */
+  uniform vec3 underLo[${UNDER}], underHi[${UNDER}];
+  /** In a house, where nobody sees the street. */
   bool roofed(vec3 p) {
-    return (p.z < -8.0 && p.z > -26.0 && p.y < 8.1 && p.x > -8.0 && p.x < 14.0) || (p.x < -14.0 && p.x > -28.0 && p.y < 4.1 && p.z > -8.0 && p.z < 10.0);
+    for (int i = 0; i < ${UNDER}; i++) if (all(greaterThan(p, underLo[i])) && all(lessThan(p, underHi[i]))) return true;
+    return false;
   }
 
   /** What a shiny surface mirrors: the plaza when it stands there, else the light in the air. The bounced light tells how open the place is. */
@@ -182,16 +196,14 @@ export const LIGHT_PARS = /* glsl */ `
   vec3 hazed(vec3 c, float far) { return mix(c, haze, 1.0 - exp(-far * thick)); }
 `;
 
-/** Half-size of the square of ground the shadow maps cover. */
-const HALF = 44;
-
 export class Sun {
-  readonly camera = new OrthographicCamera(-HALF, HALF, HALF, -HALF, 1, 140);
+  readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
   private readonly still = depthMap(STILL);
   private readonly moving = depthMap(MOVING);
-  /** How high the light map is. */
-  rows = 0;
-  private around: WebGLCubeRenderTarget | null = null;
+  /** The map you are in, whose grids the light in the air is read from. */
+  private area: Area | null = null;
+  private readonly around = new Map<string, WebGLCubeRenderTarget>();
+  private readonly fresh = new Set<string>();
   private nothing: WebGLCubeRenderTarget | null = null;
 
   constructor() {
@@ -200,12 +212,14 @@ export class Sun {
   }
 
   /** Fetches the light that was baked for a look. The function it gives back points the sun and turns that light on. */
-  async load(look: Look): Promise<() => void> {
-    const [map, airs] = await Promise.all([unpack(look.id), unpack(`${look.id}-air`)]);
-    return () => this.shine(look, map, airs);
+  async load(look: Look, area: Area, rows: number): Promise<() => void> {
+    const name = area.id === 'plaza' ? look.id : area.id;
+    const [map, airs] = await Promise.all([unpack(name), unpack(`${name}-air`)]);
+    return () => this.shine(look, area, rows, map, airs);
   }
 
-  private shine(look: Look, map: ArrayBuffer, airs: ArrayBuffer): void {
+  private shine(look: Look, area: Area, rows: number, map: ArrayBuffer, airs: ArrayBuffer): void {
+    this.area = area;
     const [x, y, z] = sunWay(look);
     shared.sunWay.value.set(x, y, z);
     shared.sunColor.value.setHex(look.sun.color).multiplyScalar(look.sun.power);
@@ -217,15 +231,19 @@ export class Sun {
     shared.haze.value.setHex(look.haze);
     shared.thick.value = look.thick ?? 0.0026;
     shared.muted.value = look.style === 4 ? 1 : 0;
-    this.camera.position.set(x * 70, y * 70, z * 70 - 3);
-    this.camera.lookAt(0, 0, -3);
+    const { half, x: mx, z: mz } = area.shade;
+    Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half, far: 52 + half * 2 });
+    const off = 26 + half;
+    this.camera.position.set(mx + x * off, y * off, mz + z * off);
+    this.camera.lookAt(mx, 0, mz);
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
     shared.toSun.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     // Looks from before the roof have no light for it, and never show it.
-    const texels = new Uint32Array(LIGHT_WIDTH * this.rows);
-    texels.set(new Uint32Array(map));
-    const light = new DataTexture(texels, LIGHT_WIDTH, texels.length / LIGHT_WIDTH, RGBFormat, UnsignedInt5999Type);
+    const { width } = area.sheet;
+    const texels = new Uint32Array(width * rows);
+    texels.set(new Uint32Array(map).subarray(0, texels.length));
+    const light = new DataTexture(texels, width, rows, RGBFormat, UnsignedInt5999Type);
     light.internalFormat = 'RGB9_E5';
     light.minFilter = light.magFilter = LinearFilter;
     light.colorSpace = NoColorSpace;
@@ -233,11 +251,25 @@ export class Sun {
     shared.lightMap.value?.dispose();
     shared.lightMap.value = light;
     const all = new Uint16Array(airs);
-    const n = PROBES.nx * PROBES.ny * LAYERS;
+    const { grids } = area;
+    const [{ nx, ny, cell }] = grids;
+    const layers = layersOf(grids);
+    shared.airCell.value = cell;
+    shared.airBetween.value = area.between;
+    shared.airLayers.value = layers;
+    grids.forEach((g, i) => {
+      shared.airFrom.value[i].set(g.x0, g.y0, g.z0);
+      shared.airMany.value[i].set(g.nx, g.ny, g.nz);
+    });
+    for (let i = 0; i < UNDER; i++) {
+      shared.underLo.value[i].set(...(area.under[i]?.[0] ?? ([1e6, 1e6, 1e6] as const)));
+      shared.underHi.value[i].set(...(area.under[i]?.[1] ?? ([1e6, 1e6, 1e6] as const)));
+    }
+    const n = nx * ny * layers;
     (['airR', 'airG', 'airB'] as const).forEach((name, k) => {
       const data = new Uint16Array(n * 4);
       for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) data[i * 4 + j] = all[i * 12 + k * 4 + j];
-      const t = new Data3DTexture(data, PROBES.nx, PROBES.ny, LAYERS);
+      const t = new Data3DTexture(data, nx, ny, layers);
       t.format = RGBAFormat;
       t.type = HalfFloatType;
       t.minFilter = t.magFilter = LinearFilter;
@@ -250,12 +282,13 @@ export class Sun {
   /** How much light hangs in the air at a place, from the same probes the picture uses. */
   brightness(x: number, y: number, z: number): number {
     const g = shared.airG.value;
-    if (!g) return 1;
-    const at = (v: number, from: number, n: number): number => Math.max(0, Math.min(n - 1, Math.floor((v - from) / PROBES.cell)));
-    const high = z > BETWEEN;
-    const from = high ? HIGH : PROBES;
-    const layer = at(z, from.z0, from.nz) + (high ? PROBES.nz + 1 : 0);
-    const i = (layer * PROBES.ny + at(y, from.y0, PROBES.ny)) * PROBES.nx + at(x, from.x0, PROBES.nx);
+    if (!g || !this.area) return 1;
+    const { grids, between } = this.area;
+    const high = z > between;
+    const from = grids[high ? 1 : 0];
+    const at = (v: number, start: number, n: number): number => Math.max(0, Math.min(n - 1, Math.floor((v - start) / from.cell)));
+    const layer = at(z, from.z0, from.nz) + (high ? grids[0].nz + 1 : 0);
+    const i = (layer * from.ny + at(y, from.y0, from.ny)) * from.nx + at(x, from.x0, from.nx);
     return DataUtils.fromHalfFloat((g.image.data as unknown as Uint16Array)[i * 4]);
   }
 
@@ -268,8 +301,18 @@ export class Sun {
   }
 
   /** Takes the picture that shiny things mirror. Only what is in `keep` shows in it. */
-  lookAround(r: WebGLRenderer, scene: Scene, keep: readonly Object3D[]): void {
-    const target = this.around ??= new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+  lookAround(r: WebGLRenderer, scene: Scene, keep: readonly Object3D[], anew: boolean): void {
+    // Each room's picture is taken once.
+    const which = shared.roomEye.value.toArray().join();
+    const had = this.around.get(which);
+    if (anew) this.fresh.clear();
+    if (had && this.fresh.has(which)) {
+      shared.around.value = had.texture;
+      return;
+    }
+    const target = had ?? new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    this.around.set(which, target);
+    this.fresh.add(which);
     const nothing = this.nothing ??= new WebGLCubeRenderTarget(1);
     const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
     for (const o of hidden) o.visible = false;

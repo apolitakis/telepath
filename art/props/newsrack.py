@@ -116,7 +116,7 @@ def age(s, told):
     s.stamp(a.label(420, 160, lambda d, w, h: write(d, 'NO SIGNAL', w / 2, 26, 92, '#e8d23a', 'anton', 400, middle=True), '#141414', 12), (-0.30, 0.245, 0.3955), (1, 0.05, 0), (-0.05, 0.94, -0.34), 0.08, rough=0.5, wear=step(0.28, 0.40, s.noise(0.012, 117)), depth=0.02)
     hole = a.chips(s, p, seed=61, much=0.9, size=0.010, thick=0.0002)
     a.scratches(s, p, 120, seed=62, long=0.05)
-    rot = step(0.58, 0.68, 0.5 * step(0.35, 0.0, y) + 0.3 * s.occ + 0.45 * s.noise(0.02, 63)) * (p + s.of('steel'))
+    rot = step(0.58, 0.68, 0.5 * step(0.35, 0.0, y) + 0.3 * s.hollow + 0.45 * s.noise(0.02, 63)) * (p + s.of('steel'))
     a.rust(s, rot, 64)
     a.bleed(s, hole + rot, 0.06, 0.6)
     a.grime(s, 0.7)

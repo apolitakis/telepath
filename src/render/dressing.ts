@@ -1,8 +1,8 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, ShaderMaterial, SRGBColorSpace, type Texture,
+  Box3, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Sphere, SRGBColorSpace, Vector3, type Texture,
 } from 'three';
+import type { Area } from '../content/area.ts';
 import { BLOCK } from '../content/block.ts';
-import { ALL } from '../content/roof.ts';
 import type { Look } from '../content/looks.ts';
 import { ART_SIZE } from './dress/art.ts';
 import { dressOf, leavesOf } from './dress/index.ts';
@@ -14,7 +14,6 @@ import { bakedFor, LIGHT_PARS, shared } from './light.ts';
 import { nightDress } from './night-paint.ts';
 
 const art = { value: null as Texture | null };
-let dark: ShaderMaterial | null = null;
 
 /** What a look adds to the bare block: shells, silk, signs and leaves. Taking on a look swaps all of it. */
 export class Dressing {
@@ -22,26 +21,39 @@ export class Dressing {
   /** The same things for the shadow map. */
   readonly shade = new Group();
 
+  private readonly art = { value: null as Texture | null };
+  /** What the night wears, made for this map's rooms. */
+  private dark: ShaderMaterial | null = null;
+
   /** Files from public/props that hang on it. */
   things: Shape['things'] = [];
 
   /** Gets a look ready. Nothing changes until the function it gives back is called. */
-  async load(look: Look): Promise<() => void> {
-    const shape = dressOf(look.id);
-    const g = geometry(shape, await bakedFor(look.id, shape.mat.length));
+  async load(look: Look, area: Area): Promise<() => void> {
+    const name = area.id === 'plaza' ? look.id : area.id;
+    const shape = dressOf(name);
+    const g = geometry(shape, await bakedFor(name, shape.mat.length));
     const picture = pictureOf(look.id);
     return () => {
       for (const o of [...this.group.children, ...this.shade.children] as Mesh<BufferGeometry, ShaderMaterial>[]) {
         o.geometry.dispose();
-        if (o.material !== material && o.material !== dark && o.material !== shadow) o.material.dispose();
+        if (o.material !== material && o.material !== this.dark && o.material !== shadow) o.material.dispose();
       }
       this.group.clear();
       this.shade.clear();
-      art.value?.dispose();
-      art.value = picture;
+      this.art.value?.dispose();
+      art.value = this.art.value = picture;
       this.things = shape.things;
-      const leaves = foliage(look.style === 4 ? ALL.filter((b) => b.x1 - b.x0 > 6) : [...BLOCK, ...leavesOf(look.id)], look, shape.sprigs);
-      const worn = still(new Mesh(g, look.style === 4 ? (dark ??= nightDress(VERTEX, art)) : material));
+      const leaves = foliage(look.style === 4 ? area.boxes.filter((b) => b.x1 - b.x0 > 6) : [...BLOCK, ...leavesOf(look.id)], look, shape.sprigs);
+      const paint = look.style === 4 ? (this.dark ??= nightDress(VERTEX, this.art, area)) : material;
+      if (area.id !== 'plaza') {
+        // A large map in pieces, so that what is behind you isn't drawn.
+        const pieces = split(g);
+        this.group.add(...pieces.map((p) => new Mesh(p, paint)), leaves);
+        this.shade.add(...pieces.map((p) => new Mesh(p, shadow)), foliageShadow(leaves));
+        return;
+      }
+      const worn = still(new Mesh(g, paint));
       // Rooms behind closed doors are drawn only from in and around the office.
       worn.onBeforeRender = (_, __, camera) => {
         const [x, , z] = camera.position.toArray();
@@ -53,6 +65,37 @@ export class Dressing {
       this.shade.add(shade, foliageShadow(leaves));
     };
   }
+
+  /** You came to this map from another, which had other pictures. */
+  enter(): void {
+    art.value = this.art.value;
+  }
+}
+
+/** Meters of ground that one piece of a large map covers. */
+const PIECE = 24;
+
+/** The same corners, with the triangles of each square of ground in a list of its own. */
+function split(g: BufferGeometry): BufferGeometry[] {
+  const [at, index] = [g.getAttribute('position'), g.index!.array];
+  const lists = new Map<number, number[]>();
+  for (let i = 0; i < index.length; i += 3) {
+    const k = Math.floor(at.getX(index[i]) / PIECE) * 1000 + Math.floor(at.getZ(index[i]) / PIECE) + (at.getY(index[i]) < -0.4 ? 1e6 : 0);
+    const list = lists.get(k) ?? [];
+    if (list.length === 0) lists.set(k, list);
+    list.push(index[i], index[i + 1], index[i + 2]);
+  }
+  return [...lists.values()].map((list) => {
+    const out = new BufferGeometry();
+    for (const name of Object.keys(g.attributes)) out.setAttribute(name, g.getAttribute(name));
+    out.setIndex(new BufferAttribute(new Uint32Array(list), 1));
+    const box = new Box3();
+    const p = new Vector3();
+    for (const i of list) box.expandByPoint(p.set(at.getX(i), at.getY(i), at.getZ(i)));
+    out.boundingBox = box;
+    out.boundingSphere = box.expandByScalar(0.3).getBoundingSphere(new Sphere());
+    return out;
+  });
 }
 
 function still(m: Mesh): Mesh {

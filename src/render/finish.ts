@@ -3,6 +3,7 @@ import {
   type IUniform, type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import type { Area } from '../content/area.ts';
 import type { Settings } from '../app/settings.ts';
 import type { Look } from '../content/looks.ts';
 import { NightAir } from './night-air.ts';
@@ -52,6 +53,7 @@ export class Finish {
   };
   private much = 1;
   private air: NightAir | null = null;
+  private area: Area | null = null;
   private readonly down: FullScreenQuad;
   private readonly up: FullScreenQuad;
   private readonly last: FullScreenQuad;
@@ -174,7 +176,15 @@ export class Finish {
     if (grade && !this.air) {
       this.air = new NightAir(this.renderer, this.frame.texture, this.frame.depthTexture!);
       this.air.resize(this.frame.width, this.frame.height);
+      if (this.area) this.air.enter(this.area);
     }
+  }
+
+  /** Steam and mist are where the map has them. */
+  enter(area: Area): void {
+    if (this.area === area) return;
+    this.area = area;
+    this.air?.enter(area);
   }
 
   use(settings: Settings): void {

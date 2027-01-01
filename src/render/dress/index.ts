@@ -2,6 +2,7 @@
 import type { Box } from '../../content/shape.ts';
 import { stalls } from './common.ts';
 import { coral } from './coral.ts';
+import { district } from './district.ts';
 import { festival } from './festival.ts';
 import { hothouse, hothouseLeaves } from './hothouse.ts';
 import { night } from './night.ts';
@@ -9,6 +10,7 @@ import { Shape } from './shape.ts';
 
 const DRESS: Record<string, { hang: (s: Shape) => void; leaves: Box[] }> = {
   night: { hang: night, leaves: [] },
+  crossing: { hang: district, leaves: [] },
   gray: { hang: gray, leaves: [] },
   coral: { hang: coral, leaves: [] },
   hothouse: { hang: hothouse, leaves: hothouseLeaves },

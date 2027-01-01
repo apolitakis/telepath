@@ -1,39 +1,60 @@
-import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, Vector4, type MeshStandardMaterial, type Object3D, type ShaderMaterial } from 'three';
-import { PROPS } from '../content/night.ts';
+import { Box3, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Sphere, Vector3, Vector4, type Frustum, type MeshStandardMaterial, type Object3D, type ShaderMaterial } from 'three';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+import type { Prop } from '../content/night.ts';
 import type { Shape } from './dress/shape.ts';
 import { modelLoader } from './files.ts';
 import { paneOf } from './pane.ts';
 import { skinOf } from './real.ts';
 
 type Part = { shape: BufferGeometry; material: ShaderMaterial };
-interface Batch { near: InstancedMesh[]; far: InstancedMesh[]; spots: { at: Vector3; turn: Matrix4 }[] }
+/** The same thing three times: whole, light, and lighter still for the other end of the street. */
+interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4 }[] }
 
 /** What has a light file beside it, for the ones far away. */
-const LIGHT = new Set(['bags', 'battery', 'beertable', 'bench', 'bin', 'bollard', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'cctv', 'chair', 'chiller', 'condiments', 'cooler', 'crate', 'dish', 'downpipe', 'dumpster', 'fruit', 'gas', 'gate', 'gun', 'hood', 'hydrant', 'larder', 'lightbox', 'lockers', 'meter', 'newsrack', 'prep', 'railing', 'range', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'snacks', 'steamer', 'stool', 'streetlamp', 'tank', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'van', 'vending', 'wallmap']);
+const LIGHT = new Set(['bags', 'barrier', 'battery', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'cctv', 'chair', 'chiller', 'condiments', 'cone', 'cooler', 'crate', 'dish', 'downpipe', 'dumpster', 'fruit', 'gas', 'gate', 'gun', 'hood', 'hydrant', 'larder', 'lightbox', 'lockers', 'meter', 'newsrack', 'postbox', 'prep', 'railing', 'range', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'snacks', 'steamer', 'stool', 'streetlamp', 'tank', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'van', 'vending', 'wallmap', 'wreck']);
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
 const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller'];
-/** From here on nobody can tell. */
-const NEAR = 8;
+/** Meters from which on nobody can tell: the light ones, and the lightest. */
+const FROM = [8, 30];
 const parts = new Map<string, Part[]>();
-let coming: Promise<void> | null = null;
+const coming = new Map<string, Promise<void>>();
 
 /** Gets every file the night needs. What each is made of stays here for whoever holds one, like a gun. */
-export function loadThings(): Promise<void> {
-  return (coming ??= (async () => {
-    const loader = modelLoader();
-    const from = new URL('props/', document.baseURI).href;
-    const files = [...new Set([...PROPS.map((p) => p.file), ...WALLS])];
-    await Promise.all(files.flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f])).map(async (file) => {
+export async function loadThings(props: readonly Prop[]): Promise<void> {
+  const loader = modelLoader();
+  const from = new URL('props/', document.baseURI).href;
+  const files = [...new Set([...props.map((p) => p.file), ...WALLS])].flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f]));
+  await Promise.all(files.map((file) => {
+    if (!coming.has(file)) coming.set(file, (async () => {
       try {
-        parts.set(file, partsOf((await loader.loadAsync(`${from}${file}.glb`)).scene));
+        const [scene] = await Promise.all([loader.loadAsync(`${from}${file}.glb`).then((f) => f.scene), MeshoptSimplifier.ready]);
+        parts.set(file, partsOf(scene));
+        // What came without a light file gets one made here, and everything gets a third.
+        if (LIGHT.has(file)) return;
+        const whole = file.replace(/-far$/, '');
+        if (whole === file) parts.set(`${whole}-far`, lighter(parts.get(file)!, 0.3, 0.002));
+        parts.set(`${whole}-tiny`, lighter(parts.get(file)!, whole === file ? 0.08 : 0.25, 0.012));
       } catch (e) {
         console.warn(`The ${file} is missing.`, e);
       }
-    }));
-  })());
+    })());
+    return coming.get(file);
+  }));
 }
 
 export const thing = (file: string): readonly Part[] => parts.get(file) ?? [];
+
+/** The same corners with fewer triangles between them. `off` is how far it may stray, as a share of its size. */
+function lighter(list: readonly Part[], share: number, off: number): Part[] {
+  return list.map(({ shape, material }) => {
+    const index = Uint32Array.from(shape.index!.array);
+    const [fewer] = MeshoptSimplifier.simplify(index, shape.getAttribute('position').array as Float32Array, 3, Math.max(3, Math.floor((index.length / 3) * share)) * 3, off);
+    const out = new BufferGeometry();
+    for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
+    out.setIndex(new BufferAttribute(fewer, 1));
+    return { shape: out, material };
+  });
+}
 
 function partsOf(scene: Object3D): Part[] {
   scene.updateMatrixWorld(true);
@@ -68,21 +89,28 @@ function unpacked(g: BufferGeometry, by: Matrix4): BufferGeometry {
 export class Props {
   readonly group = new Group();
   private batches: Batch[] = [];
-  private readonly last = new Vector3(1e9, 0, 0);
+  private readonly under = new Sphere();
+  /** This map has a storey under the street. */
+  private cellar = false;
 
-  /** Puts them where the list in content/night.ts and the city's walls want them. */
-  fill(things: Shape['things']): void {
-    for (const { near, far } of this.batches) for (const m of [...near, ...far]) m.dispose();
+  /** Puts them where the map's list and its walls want them. */
+  fill(props: readonly Prop[], things: Shape['things'], cellar: boolean): void {
+    this.cellar = cellar;
+    for (const { levels } of this.batches) for (const m of levels.flat()) m.dispose();
     this.group.clear();
-    this.last.set(1e9, 0, 0);
     const spots = new Map<string, Matrix4[]>();
     const add = (file: string, m: Matrix4): void => void (spots.get(file)?.push(m) ?? spots.set(file, [m]));
-    for (const p of PROPS) add(p.file, new Matrix4().compose(new Vector3(...p.at), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (p.turn * Math.PI) / 180), new Vector3(1, 1, 1).multiplyScalar(p.size ?? 1)));
+    for (const p of props) add(p.file, new Matrix4().compose(new Vector3(...p.at), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (p.turn * Math.PI) / 180), new Vector3(1, 1, 1).multiplyScalar(p.size ?? 1)));
     for (const { file, at } of things) add(file, new Matrix4().fromArray([...at, 0, 0, 0, 1]).transpose());
-    this.batches = [...spots].map(([file, list]) => ({
-      near: this.meshes(file, list.length), far: LIGHT.has(file) ? this.meshes(`${file}-far`, list.length) : [],
-      spots: list.map((turn) => ({ at: new Vector3().setFromMatrixPosition(turn), turn })),
-    }));
+    this.batches = [...spots].map(([file, list]) => {
+      const box = new Box3();
+      for (const { shape } of thing(file)) box.union(new Box3().setFromBufferAttribute(shape.getAttribute('position') as BufferAttribute));
+      const ball = box.getBoundingSphere(new Sphere());
+      return {
+        levels: ['', '-far', '-tiny'].map((end) => this.meshes(file + end, list.length)),
+        spots: list.map((turn) => ({ ball: ball.clone().applyMatrix4(turn), turn })),
+      };
+    });
   }
 
   private meshes(file: string, many: number): InstancedMesh[] {
@@ -95,18 +123,37 @@ export class Props {
     });
   }
 
-  /** Sorts them by how far away they are, whenever you have gone a step. */
-  update(eye: Vector3): void {
-    if (eye.distanceTo(this.last) < 0.7) return;
-    this.last.copy(eye);
-    for (const { near, far, spots } of this.batches) {
-      const close = (s: Batch['spots'][number]): boolean => far.length === 0 || s.at.distanceTo(eye) < NEAR;
-      for (const [list, meshes] of [[spots.filter(close), near], [spots.filter((s) => !close(s)), far]] as const) for (const mesh of meshes) {
-        list.forEach((s, i) => mesh.setMatrixAt(i, s.turn));
-        mesh.count = list.length;
-        mesh.visible = list.length > 0;
-        mesh.instanceMatrix.needsUpdate = true;
+  /**
+   * Draws what the camera can see, or what the wet ground at `wet` mirrors: whole ones nearby, lighter ones farther off, and
+   * nothing that looks smaller than `least`. Without a camera's view, all of them.
+   */
+  update(eye: Vector3, seen: Frustum | null, wet = 0, least = 0.0025): void {
+    const below = eye.y < -1;
+    for (const { levels, spots } of this.batches) {
+      const many = [0, 0, 0];
+      for (const { ball, turn } of spots) {
+        const away = ball.center.distanceTo(eye) - ball.radius;
+        if (seen) {
+          if (away * least > ball.radius) continue;
+          // Nobody sees far into the station from the street, nor out of it.
+          if (this.cellar && away > 15 && ball.center.y < -1 !== below) continue;
+          if (!seen.intersectsSphere(ball)) {
+            if (away * 0.006 > ball.radius) continue;
+            this.under.copy(ball).center.y = 2 * wet - ball.center.y;
+            if (!seen.intersectsSphere(this.under)) continue;
+          }
+        }
+        const k = away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : 2;
+        for (const m of levels[k]) m.setMatrixAt(many[k], turn);
+        many[k]++;
       }
+      levels.forEach((meshes, k) => meshes.forEach((m) => {
+        m.visible = many[k] > 0;
+        m.count = many[k];
+        m.instanceMatrix.clearUpdateRanges();
+        m.instanceMatrix.addUpdateRange(0, many[k] * 16);
+        m.instanceMatrix.needsUpdate = many[k] > 0;
+      }));
     }
   }
 }

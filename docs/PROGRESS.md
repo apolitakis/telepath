@@ -2,9 +2,9 @@
 
 **Current milestone:** M6, Night city. Alex played M5 and asked for lifelike visuals, a dark neon city, power systems to switch between, tutorials and a debug menu
 
-**Just landed:** the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
+**Just landed:** a second map, the crossing: 136 by 112 meters, a skyscraper on every corner, four levels that each join all corners (`src/content/district.ts`, and More than one map in `docs/NIGHT.md`). Before it: the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
 
-**Next:** a whole connected block is being built in its own thread. The terrace crates and roof boxes are still bare, the kitchen behind the noodle counter too. More real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the five systems
+**Next:** the crossing has no lesson and no mission written for it yet, only the Registry's vault to break into. Real street furniture from the loop (lamps, signals, a shelter, a van) can take the place of what the dress draws. The plaza's terrace crates and roof boxes are still bare, the kitchen behind the noodle counter too. More real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the five systems
 
 | Milestone | Owner thread | Status | Commit |
 |---|---|---|---|

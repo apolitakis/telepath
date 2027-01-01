@@ -40,7 +40,7 @@ def build(w):
             d, hh = WIDE - 0.008, h - 0.006
             w.box(color, 0, 0, -0.018, d, hh, 0.0, 0.003)
             # a field pressed into the sheet, hinges, air slots
-            w.box(color, 0.055, 0.035, -0.001, d - 0.085, hh - 0.035, 0.0018, 0.0015)
+            w.box(color, 0.055, 0.035, -0.016, d - 0.085, hh - 0.035, 0.0018, 0.0015)
             for q in (0.16, 0.84):
                 w.tube('steel', [(0.0, hh * q - 0.022, 0.003), (0.0, hh * q + 0.022, 0.003)], 0.005, 10)
             for k in range(4):
@@ -140,7 +140,7 @@ def age(s):
     for n, c, r, x0, y0, h in doors():
         # keys that missed
         s.lay(s.near((x0 + WIDE - 0.048, y0 + h / 2 - 0.018, F + 0.008), 0.022) * step(0.5, 0.65, s.noise(0.0016, 913, 2, stretch=(1, 0.2, 1))) * 0.6, (0.55, 0.55, 0.55), 0.3, 1.0)
-    rot = step(0.60, 0.70, 0.6 * step(0.35, 0.05, y) + 0.3 * s.occ + 0.45 * s.noise(0.03, 914)) * p
+    rot = step(0.60, 0.70, 0.6 * step(0.35, 0.05, y) + 0.3 * s.hollow + 0.45 * s.noise(0.03, 914)) * p
     a.rust(s, rot, 915)
     clean = s.of('sign')[:, None]
     was = s.color.copy()

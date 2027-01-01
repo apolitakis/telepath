@@ -7,6 +7,7 @@ BEVEL = 0.002
 NEAR = 0.05
 GLOW = 2.2
 FAR = 0.45
+GAP = 2
 SCALE = {'bark': 0.55, 'twig': 0.25, 'leaf': 0.55, 'grate': 0.8, 'soil': 0.7, 'post': 0.8, 'rope': 0.9, 'wire': 0.4, 'bulb': 0.5, 'tag': 2.0}
 
 
@@ -56,7 +57,7 @@ def build(w):
         long = np.interp(y, [2.1, 3.0, 4.0, 4.8], [1.45, 1.55, 1.15, 0.6])
         grow(p, (np.cos(a), np.interp(y, [2.1, 4.8], [0.45, 1.3]), np.sin(a)), long, 0)
     # leaves: each one a folded blade with two sides, turned half toward the sky
-    V, N, F = [], [], []
+    V, N, F = ([], []), ([], []), ([], [])
     n = 0
     blade = np.array([(0, 0, 0), (-0.37, 0.12, 0.36), (-0.27, 0.06, 0.74), (0, -0.10, 1.06), (0.27, 0.06, 0.74), (0.37, 0.12, 0.36)])
     tri = np.array([(0, 3, 2), (0, 2, 1), (0, 4, 3), (0, 5, 4)])[:, ::-1]
@@ -72,14 +73,15 @@ def build(w):
                 s = rng.uniform(0.050, 0.088)
                 v = path[j] + s * (blade[:, :1] * x + blade[:, 1:2] * y + blade[:, 2:] * z)
                 soft = unit(0.55 * y + 0.75 * unit((v.mean(0) - mid) * (1, 1.2, 1)))
-                for side in (1, -1):
-                    V.append(v + y * side * 0.0006)
-                    N.append(np.tile(soft if side > 0 else unit(soft - 1.1 * y), (6, 1)))
-                    F.append((tri if side > 0 else tri[:, ::-1]) + n)
-                    n += 6
-    V, N, F = np.concatenate(V), np.concatenate(N), np.concatenate(F)
-    w.add('leaf', V, N, V[:, :2], F)
-    print(len(F) // 8, 'leaves', V.min(0).round(2), V.max(0).round(2))
+                for k, side in enumerate((1, -1)):
+                    V[k].append(v + y * side * 0.0006)
+                    N[k].append(np.tile(soft if side > 0 else unit(soft - 1.1 * y), (6, 1)))
+                    F[k].append((tri if side > 0 else tri[:, ::-1]) + n)
+                n += 6
+    for k, name in enumerate(('leaf', 'twin-leaf')):
+        v = np.concatenate(V[k])
+        w.add(name, v, np.concatenate(N[k]), v[:, :2], np.concatenate(F[k]))
+    print(n // 6, 'leaves', v.min(0).round(2), v.max(0).round(2))
     # the grate: two halves of cast iron, rings and spokes, flush with the pavement
     w.box('soil', -0.58, -0.06, -0.58, 0.58, -0.030, 0.58)
     for a, b, c, d in ((-0.60, -0.60, 0.60, -0.565), (-0.60, 0.565, 0.60, 0.60), (-0.60, -0.565, -0.565, 0.565), (0.565, -0.565, 0.60, 0.565)):

@@ -20,5 +20,6 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Is Borrow better than mixing halves?** Default: yes, it is the system in the proposal. Fresh player two liked Take with Ride best, and Borrow holds both
 - **Should the stolen memory cry out?** Default: yes, unless you carry calm
 - **Which of the five power systems is the one?** Default: Borrow is on at the start, and `G` goes through the others
+- **Which of the two maps should the game begin on?** Default: the rooftop and the plaza, as before. The crossing is one click away under Place
 - **Should it rain?** Default: no, only wet ground, steam and smog
 - **Does the night city run smoothly on the Mac?** Default: everything stays on. The first thing to turn down would be the mirrored street

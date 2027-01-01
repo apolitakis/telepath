@@ -2,6 +2,12 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **A second map, the crossing, beside the plaza,** 2027-01-01. Alex asked for a larger, connected map with several skyscrapers and sidewalks between them. Two streets cross, a tower stands on every corner, and the station, the street, the skywalk and the roofs each join all four. The plaza stays as it is. Pick it under Place, or with `?map=crossing`. Undo by taking `CROSSING` out of `src/content/areas.ts`
+- **Every corner of the crossing can be reached on four levels,** 2027-01-01. Towers in a row with empty sidewalks between them would only be longer. Now each way has a second one above or below it, and `tests/district.test.ts` walks them
+- **Each large screen shows something else,** 2027-01-01. A face, an eye that looks for somebody, and an afternoon at the sea that somebody sold. Undo in `src/render/night-city.ts`
+- **Light for large maps lies in files of its own beside the page,** 2027-01-01. The page itself may hold 16 MB, and the crossing's light is more than that.
+- **Props that the camera can't see aren't drawn, and far ones are drawn with fewer triangles,** 2027-01-01. The crossing went from 22 to 12 million triangles in its longest view. How far small things show is a setting. Undo in `update`, `src/render/things.ts`
+- **The build may be as large as it needs,** 2027-01-01. Alex said not to worry about file size. The check stops at 900 MB, only to catch a mistake. Undo `LIMIT_MB` in `tools/check-build.ts`
 - **The powers are taught on a rooftop across the canal,** 2027-01-01. Alex asked for a tutorial with its own map. A roof is small, looks down on the market where the game begins, and has no door to get lost behind. The first lesson is a course to climb, and after it stands with the powers start the others in any order. The lift goes down to the city. Undo `HIGH` in `src/app/main.ts`
 - **Steam and mist are volumes, not pictures of puffs,** 2027-01-01. Alex wanted far more detail in the smoke. Every pixel walks through them, and each side takes the color of the sign it faces. The Smoke setting turns them back into flat puffs, and puddles always mirror the flat ones. Undo `src/render/smoke.ts`
 - **The smog drifts in banks,** 2027-01-01. An even haze looked like a gray filter. Undo `bank` in `src/render/night-air.ts`

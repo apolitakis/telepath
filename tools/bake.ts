@@ -1,21 +1,25 @@
 /**
  * Works out the sunlight that has bounced off walls, awnings and paving, for every look, and keeps it in src/assets/light.
  * It needs only the boxes of the block and the colors of the look, so it runs in Node, about a minute a look.
+ * Larger maps are baked by their own name, in the night look, into public/light.
  *
- *   npm run bake               every look
- *   npm run bake -- gray       one of them
- *   npm run bake -- --rays 32  quick and grainy
+ *   npm run bake                        every look of the plaza
+ *   npm run bake -- gray                one of them
+ *   npm run bake -- crossing --draft    the large map, coarse, for a first look
+ *   npm run bake -- --rays 32           quick and grainy
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { gzipSync } from 'node:zlib';
-import { ALL } from '../src/content/roof.ts';
-import { facesOf, LIGHT_WIDTH, SPREAD, type Face } from '../src/content/faces.ts';
+import { deflateSync, gzipSync } from 'node:zlib';
+import type { Area } from '../src/content/area.ts';
+import { AREAS } from '../src/content/areas.ts';
+import { facesOf, SPREAD, type Face } from '../src/content/faces.ts';
+import { sealLight } from '../src/render/light-file.ts';
 import { linear, LOOKS, skyLight, sunWay } from '../src/content/looks.ts';
-import { INDOORS, SHINES, worn as wornOf } from '../src/content/night.ts';
-import { LAYERS, probeAt, PROBES } from '../src/content/probes.ts';
+import { worn as wornOf } from '../src/content/night.ts';
+import { layersOf, probeAt } from '../src/content/probes.ts';
 import { FOLLOWS, roomAt, roomPaint } from '../src/content/rooms.ts';
 import { dressOf, leavesOf } from '../src/render/dress/index.ts';
 import { Space } from '../src/sim/solid.ts';
@@ -26,50 +30,99 @@ const PASSES = 3;
 /** Share of the sun that comes out under an awning or a leaf. */
 const THROUGH = 0.42;
 
-interface Job { look: string; rays: number; light: SharedArrayBuffer; next: SharedArrayBuffer; probes: SharedArrayBuffer; dress: SharedArrayBuffer; dressNext: SharedArrayBuffer; turn: SharedArrayBuffer }
+/** How far the glow of a tower's windows counts for a wall across the street. */
+const WINDOWS = [0.03, 0.027, 0.024] as const;
 
-function setup(lookId: string) {
+interface Job { look: string; rays: number; every: number; light: SharedArrayBuffer; next: SharedArrayBuffer; probes: SharedArrayBuffer; dress: SharedArrayBuffer; dressNext: SharedArrayBuffer; turn: SharedArrayBuffer }
+
+/** The map that goes by this name, and its look. */
+function mapOf(name: string): { area: Area; lookId: string } {
+  const own = AREAS.slice(1).find((a) => a.id === name);
+  return own ? { area: own, lookId: 'night' } : { area: AREAS[0], lookId: name };
+}
+
+function setup(name: string) {
+  const { area, lookId } = mapOf(name);
   const look = LOOKS.find((l) => l.id === lookId)!;
-  const { faces, height } = facesOf(ALL);
-  // Leaves count here, so that trees give shade.
-  const boxes = [...ALL, ...leavesOf(lookId)].filter((b) => !b.hidden && !b.clear && !(b.own && lookId === 'night')).map((b) => ({ ...b, soft: false }));
+  const { faces, height } = facesOf(area.boxes, area.sheet);
+  const large = area !== AREAS[0];
+  // Leaves count here, so that trees give shade. So do towers that only the game draws.
+  const boxes = [...area.boxes, ...leavesOf(name)].filter((b) => (!b.hidden || (large && b.y1 > 50)) && !b.clear && !(b.own && lookId === 'night')).map((b) => ({ ...b, soft: false }));
   const space = new Space(boxes, []);
   const at = new Map<string, Face>();
-  for (const f of faces) at.set(`${ALL[f.box].x0},${ALL[f.box].y0},${ALL[f.box].z0},${ALL[f.box].x1},${ALL[f.box].y1},${ALL[f.box].z1},${f.axis},${f.sign}`, f);
-  return { look, faces, height, space, at, mesh: new Mesh(dressOf(lookId)) };
+  for (const f of faces) {
+    const b = area.boxes[f.box];
+    at.set(`${b.x0},${b.y0},${b.z0},${b.x1},${b.y1},${b.z1},${f.axis},${f.sign}`, f);
+  }
+  return { area, large, look, faces, height, space, at, mesh: new Mesh(dressOf(name)) };
+}
+
+/** Things by the ground they can reach, so that nobody asks a lamp two streets away. */
+class Reach<T> {
+  private readonly cells = new Map<number, T[]>();
+  constructor(list: readonly T[], of: (t: T) => readonly [x: number, z: number, far: number]) {
+    for (const t of list) {
+      const [x, z, far] = of(t);
+      for (let i = Math.floor((x - far) / 4); i <= Math.floor((x + far) / 4); i++) for (let k = Math.floor((z - far) / 4); k <= Math.floor((z + far) / 4); k++) {
+        const key = i * 4096 + k;
+        const list = this.cells.get(key);
+        if (list) list.push(t);
+        else this.cells.set(key, [t]);
+      }
+    }
+  }
+  at(x: number, z: number): readonly T[] {
+    return this.cells.get(Math.floor(x / 4) * 4096 + Math.floor(z / 4)) ?? [];
+  }
 }
 
 if (isMainThread) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { rays: { type: 'string', default: '160' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { rays: { type: 'string' }, draft: { type: 'boolean', default: false } } });
   mkdirSync('src/assets/light', { recursive: true });
-  for (const look of LOOKS.filter((l) => positionals.length === 0 || positionals.includes(l.id))) {
+  mkdirSync('public/light', { recursive: true });
+  for (const name of positionals.length > 0 ? positionals : LOOKS.map((l) => l.id)) {
     const started = Date.now();
-    const { height, mesh } = setup(look.id);
-    const size = LIGHT_WIDTH * height * 3 * 4;
+    const { area, large, height, mesh } = setup(name);
+    const { width } = area.sheet;
+    const rays = Number(values.rays ?? (values.draft ? 16 : large ? 48 : 160));
+    const size = width * height * 3 * 4;
     const light = new SharedArrayBuffer(size);
     const next = new SharedArrayBuffer(size);
     const corners = mesh.shape.mat.length;
     const [dress, dressNext] = [new SharedArrayBuffer(corners * 12), new SharedArrayBuffer(corners * 12)];
-    const probes = new SharedArrayBuffer(PROBES.nx * PROBES.ny * LAYERS * 12 * 4);
+    const probes = new SharedArrayBuffer(area.grids[0].nx * area.grids[0].ny * layersOf(area.grids) * 12 * 4);
     for (let pass = 0; pass <= PASSES; pass++) {
       const turn = new SharedArrayBuffer(8);
-      const job: Job & { pass: number } = { look: look.id, rays: Math.ceil(Number(values.rays) / (pass < PASSES - 1 ? 4 : 1)), light, next, probes, dress, dressNext, turn, pass };
+      const job: Job & { pass: number } = { look: name, rays: Math.ceil(rays / (pass < PASSES - 1 ? 4 : 1)), every: !large ? 1 : values.draft ? 6 : pass < PASSES - 1 ? 4 : 2, light, next, probes, dress, dressNext, turn, pass };
       await Promise.all(Array.from({ length: cpus().length }, () => new Promise<void>((resolve, reject) => {
         new Worker(new URL(import.meta.url), { workerData: job }).on('error', reject).on('exit', () => resolve());
       })));
+      console.log(`${name}: round ${pass + 1} of ${PASSES + 1}, ${((Date.now() - started) / 1000).toFixed(0)} s`);
       new Float32Array(light).set(new Float32Array(next));
       if (pass < PASSES) new Float32Array(dress).set(mesh.calm(new Float32Array(dressNext)));
     }
     const map = new Float32Array(light);
-    const packed = new Uint32Array(LIGHT_WIDTH * height);
+    const packed = new Uint32Array(width * height);
     for (let i = 0; i < packed.length; i++) packed[i] = rgb9e5(map[i * 3], map[i * 3 + 1], map[i * 3 + 2]);
-    writeFileSync(`src/assets/light/${look.id}.bin`, gzipSync(Buffer.from(packed.buffer), { level: 9 }));
     const worn = new Float32Array(dress);
     const corner = Uint32Array.from({ length: corners }, (_, i) => rgb9e5(worn[i * 3], worn[i * 3 + 1], worn[i * 3 + 2]));
-    writeFileSync(`src/assets/light/${look.id}-dress.bin`, gzipSync(Buffer.from(corner.buffer), { level: 9 }));
     const half = Uint16Array.from(new Float32Array(probes), toHalf);
-    writeFileSync(`src/assets/light/${look.id}-air.bin`, gzipSync(Buffer.from(half.buffer), { level: 9 }));
-    console.log(`${look.id}: ${LIGHT_WIDTH} x ${height}, ${corners} corners, ${((Date.now() - started) / 1000).toFixed(0)} s`);
+    if (large) {
+      const keep = (end: string, data: Uint32Array | Uint16Array, kind: 'shared' | 'half', w: number, h: number, d = 0): void =>
+        writeFileSync(`public/light/${name}${end}.ktx2`, sealLight(deflateSync(Buffer.from(data.buffer), { level: 9 }), data.byteLength, kind, w, h, d));
+      keep('', packed, 'shared', width, height);
+      // The list of corners lies in rows too, so that the file is a picture like the others.
+      const long = new Uint32Array(Math.ceil(corners / 1024) * 1024);
+      long.set(corner);
+      keep('-dress', long, 'shared', 1024, long.length / 1024);
+      const [g] = area.grids;
+      keep('-air', half, 'half', g.nx * 3, g.ny, layersOf(area.grids));
+    } else {
+      writeFileSync(`src/assets/light/${name}.bin`, gzipSync(Buffer.from(packed.buffer), { level: 9 }));
+      writeFileSync(`src/assets/light/${name}-dress.bin`, gzipSync(Buffer.from(corner.buffer), { level: 9 }));
+      writeFileSync(`src/assets/light/${name}-air.bin`, gzipSync(Buffer.from(half.buffer), { level: 9 }));
+    }
+    console.log(`${name}: ${width} x ${height}, ${corners} corners, ${((Date.now() - started) / 1000).toFixed(0)} s`);
   }
 } else {
   work(workerData as Job & { pass: number });
@@ -77,7 +130,9 @@ if (isMainThread) {
 }
 
 function work(job: Job & { pass: number }): void {
-  const { look, faces, space, at: faceAt, mesh } = setup(job.look);
+  const { area, large, look, faces, space, at: faceAt, mesh } = setup(job.look);
+  const { boxes: ALL, sheet: { width }, grids } = area;
+  const roomIn = (x: number, y: number, z: number): Area['rooms'][number] | undefined => area.rooms.find(({ lo, hi }) => x > lo[0] && x < hi[0] && y > lo[1] && y < hi[1] && z > lo[2] && z < hi[2]);
   const { dress, dressNext } = { dress: new Float32Array(job.dress), dressNext: new Float32Array(job.dressNext) };
   const light = new Float32Array(job.light);
   const next = new Float32Array(job.next);
@@ -107,14 +162,16 @@ function work(job: Job & { pass: number }): void {
   const lamps = ALL.filter((b) => b.skin === 'lamp');
   const night = look.style === 4;
   const lampColors = lamps.map((l) => {
-    const own = night ? INDOORS[roomAt((l.x0 + l.x1) / 2, l.y0 - 0.2, (l.z0 + l.z1) / 2)?.id ?? 'lobby'] : undefined;
+    const own = night ? (roomIn((l.x0 + l.x1) / 2, l.y0 - 0.2, (l.z0 + l.z1) / 2) ?? (large ? { lamp: 0xdfe8ff, power: 0.5 } : area.rooms.find((o) => o.id === 'lobby'))) : undefined;
     return own ? linear(own.lamp).map((c) => c * look.lamps * own.power) : paint.lamp.map((c) => c * look.lamps);
   });
-  const shines = (night ? SHINES : []).map((h) => {
+  const lampsBy = new Reach(lamps.map((l, i) => ({ l, color: lampColors[i] })), ({ l }) => [(l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2, 14]);
+  const shines = (night ? area.shines : []).map((h) => {
     const a = h.way === 'down' ? 0 : (h.way * Math.PI) / 180;
     const area = h.size[0] * h.size[1];
     return { h, area, n: h.way === 'down' ? [0, -1, 0] : [Math.sin(a), 0, Math.cos(a)], u: h.way === 'down' ? [1, 0, 0] : [Math.cos(a), 0, -Math.sin(a)], v: h.way === 'down' ? [0, 0, 1] : [0, 1, 0], color: linear(h.color).map((c) => c * h.power), most: Math.max(...linear(h.color)) * h.power * area };
   });
+  const shinesBy = new Reach(shines, ({ h, most }) => [h.at[0], h.at[2], Math.sqrt(most / (Math.PI * 0.004)) + 0.5]);
   /** What lamplight() found: how much of each color, and the way each came. */
   const fell = [0, 0, 0];
   const way = [0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -131,7 +188,7 @@ function work(job: Job & { pass: number }): void {
   const lamplight = (x: number, y: number, z: number, n: readonly number[] | null, tries: number): void => {
     fell.fill(0);
     way.fill(0);
-    lamps.forEach((l, li) => {
+    lampsBy.at(x, z).forEach(({ l, color }) => {
       const [cx, cz] = [(l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2];
       if (l.y0 < y || Math.hypot(cx - x, cz - z) > 14 || l.y0 - y > 6) return;
       const area = (l.x1 - l.x0) * (l.z1 - l.z0);
@@ -141,10 +198,10 @@ function work(job: Job & { pass: number }): void {
         const d = Math.sqrt(d2);
         const facing = n ? Math.max(0, (n[0] * dx + n[1] * dy + n[2] * dz) / d) : 1;
         if (facing === 0 || space.ray(x, y, z, dx / d, dy / d, dz / d, d - 0.01) || mesh.blocked(x, y, z, dx / d, dy / d, dz / d, d - 0.01)) continue;
-        falls((facing * (dy / d) * area) / (Math.PI * Math.max(0.05, d2)) / tries, lampColors[li], dx / d, dy / d, dz / d);
+        falls((facing * (dy / d) * area) / (Math.PI * Math.max(0.05, d2)) / tries, color, dx / d, dy / d, dz / d);
       }
     });
-    for (const { h, area, n: out, u, v, color, most } of shines) {
+    for (const { h, area, n: out, u, v, color, most } of shinesBy.at(x, z)) {
       const [ax, ay, az] = [h.at[0] - x, h.at[1] - y, h.at[2] - z];
       const a2 = ax * ax + ay * ay + az * az;
       if (most / (Math.PI * Math.max(0.3, a2)) < 0.004) continue;
@@ -198,10 +255,10 @@ function work(job: Job & { pass: number }): void {
     }
     return glow;
   };
-  const rooms = Object.fromEntries(Object.entries(INDOORS).map(([id, r]) => [id, [wornOf(r.wall), wornOf(r.floor), wornOf(r.ceiling)]]));
+  const rooms = Object.fromEntries(area.rooms.map((r) => [r.id, [wornOf(r.wall), wornOf(r.floor), wornOf(r.ceiling)]]));
   /** What the night city's rooms are covered with. */
   const inside = (skin: string, x: number, y: number, z: number, ny: number): [number, number, number] | undefined => {
-    const room = night && FOLLOWS.has(skin) ? roomAt(x, y, z) : undefined;
+    const room = night && FOLLOWS.has(skin) ? roomIn(x, y, z) : undefined;
     return room && rooms[room.id][ny > 0.5 ? 1 : ny < -0.5 ? 2 : 0];
   };
   /** Light arriving along one ray. */
@@ -234,6 +291,10 @@ function work(job: Job & { pass: number }): void {
         [x, y, z] = [px + dx * 0.3, py + dy * 0.3, pz + dz * 0.3];
         continue;
       }
+      if (large && hit.box.hidden) {
+        [out[0], out[1], out[2]] = WINDOWS;
+        return;
+      }
       // Panels are counted on their own, without the grain of finding them by luck.
       if (hit.box.skin === 'lamp') {
         out[0] = out[1] = out[2] = 0;
@@ -250,7 +311,7 @@ function work(job: Job & { pass: number }): void {
       const axis = hit.nx !== 0 ? 0 : hit.ny !== 0 ? 1 : 2;
       const sign = hit.nx + hit.ny + hit.nz;
       const face = faceAt.get(`${b.x0},${b.y0},${b.z0},${b.x1},${b.y1},${b.z1},${axis},${sign}`);
-      const i = face ? texel(face, px, py, pz) : -1;
+      const i = face ? texel(face, px, py, pz, width) : -1;
       for (const k of [0, 1, 2]) out[k] = c[k] * (sunColor[k] * direct + (i >= 0 ? light[i + k] : 0.25));
       return;
     }
@@ -259,15 +320,17 @@ function work(job: Job & { pass: number }): void {
   const few = job.pass < PASSES - 1;
   const [grid, last] = [Math.ceil(Math.sqrt(job.rays)), job.pass === PASSES];
 
+  const probeGrid = grids[0];
+  const layers = layersOf(grids);
   if (last) {
     // The final round fills the air with probes, for everything that moves.
     for (;;) {
       const iz = Atomics.add(turn, 0, 1);
-      if (iz >= LAYERS) return;
-      if (iz === PROBES.nz) continue;
+      if (iz >= layers) return;
+      if (iz === probeGrid.nz) continue;
       s = 7919 * (iz + 1);
-      for (let iy = 0; iy < PROBES.ny; iy++) for (let ix = 0; ix < PROBES.nx; ix++) {
-        let [x, y, z] = probeAt(ix, iy, iz)!;
+      for (let iy = 0; iy < probeGrid.ny; iy++) for (let ix = 0; ix < probeGrid.nx; ix++) {
+        let [x, y, z] = probeAt(grids, ix, iy, iz)!;
         // A probe inside a wall looks for the nearest free air.
         if (!space.fits(x, y, z, 0.05, 0.1)) {
           for (let k = 0; k < 40; k++) {
@@ -295,7 +358,7 @@ function work(job: Job & { pass: number }): void {
             sh[k * 4 + 3] += out[k] * dz;
           }
         }
-        const o = ((iz * PROBES.ny + iy) * PROBES.nx + ix) * 12;
+        const o = ((iz * probeGrid.ny + iy) * probeGrid.nx + ix) * 12;
         lamplight(x, y, z, null, 6);
         const m = mirrored(x, y, z, null);
         const w = glowing(x, y, z, null);
@@ -328,7 +391,7 @@ function work(job: Job & { pass: number }): void {
       const t = t0.map((c) => c / l);
       const b = [n0[1] * t[2] - n0[2] * t[1], n0[2] * t[0] - n0[0] * t[2], n0[0] * t[1] - n0[1] * t[0]];
       // Neighbors are evened out later, and far corners matter less.
-      const grid = Math.max(3, Math.ceil(Math.sqrt(job.rays * (Math.hypot(shape.position[v * 3], shape.position[v * 3 + 2] - 6) > 26 ? 0.25 : 0.5))));
+      const grid = Math.max(3, Math.ceil(Math.sqrt(job.rays * (large || Math.hypot(shape.position[v * 3], shape.position[v * 3 + 2] - 6) > 26 ? 0.25 : 0.5))));
       for (let a = 0; a < grid; a++) for (let c = 0; c < grid; c++) {
         const e = (a + random()) / grid;
         const turnBy = ((c + random()) / grid) * Math.PI * 2;
@@ -356,14 +419,20 @@ function work(job: Job & { pass: number }): void {
     const f = faces[fi];
     s = 104729 * (fi + 1) + job.pass * 31;
     const [ku, kv] = SPREAD[f.axis];
-    const rough = new Float32Array(f.lw * f.lh * 3);
     const cloth = f.skin.startsWith('cloth') && f.axis === 1 && f.sign < 0;
-    for (let j = 0; j < f.lh; j++) for (let i = 0; i < f.lw; i++) {
-      const p = [0, 0, 0];
+    const place = (s1: number, t1: number): [number, number, number] => {
+      const p: [number, number, number] = [0, 0, 0];
       p[f.axis] = f.at + f.sign * 0.008;
       const inset = 0.03;
-      p[ku] = Math.max(f.u0 + inset, Math.min(f.u1 - inset, f.u0 + ((f.u1 - f.u0) * i) / (f.lw - 1)));
-      p[kv] = Math.max(f.v0 + inset, Math.min(f.v1 - inset, f.v0 + ((f.v1 - f.v0) * j) / (f.lh - 1)));
+      p[ku] = Math.max(f.u0 + inset, Math.min(f.u1 - inset, f.u0 + (f.u1 - f.u0) * s1));
+      p[kv] = Math.max(f.v0 + inset, Math.min(f.v1 - inset, f.v0 + (f.v1 - f.v0) * t1));
+      return p;
+    };
+    // What bounces changes slowly, so on large maps it's gathered at every second texel or fewer. Lamps are asked for each.
+    const [cw, ch] = [Math.ceil((f.lw - 1) / job.every) + 1, Math.ceil((f.lh - 1) / job.every) + 1];
+    const soft = new Float32Array(cw * ch * 3);
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      const p = place(i / (cw - 1), j / (ch - 1));
       let [r, g, b] = [0, 0, 0];
       for (let a = 0; a < grid; a++) for (let c = 0; c < grid; c++) {
         const e = (a + random()) / grid;
@@ -379,54 +448,86 @@ function work(job: Job & { pass: number }): void {
         b += out[2];
       }
       const n = grid * grid;
-      const o = (j * f.lw + i) * 3;
+      soft.set([r / n, g / n, b / n], (j * cw + i) * 3);
+    }
+    /** Light that comes straight from somewhere. */
+    const straight = (i: number, j: number, w: number, h: number, into: Float32Array): void => {
+      const p = place(i / (w - 1), j / (h - 1));
+      const o = (j * w + i) * 3;
       const normal = [0, 0, 0];
       normal[f.axis] = f.sign;
       if (f.skin === 'lamp') fell.fill(0);
-      else lamplight(p[0], p[1], p[2], normal, few ? 1 : 5);
+      else lamplight(p[0], p[1], p[2], normal, few ? 1 : job.every > 1 ? 3 : 5);
       const m = mirrored(p[0], p[1], p[2], normal);
-      const w = glowing(p[0], p[1], p[2], normal);
-      r += (fell[0] + m * sunColor[0] + w[0]) * n;
-      g += (fell[1] + m * sunColor[1] + w[1]) * n;
-      b += (fell[2] + m * sunColor[2] + w[2]) * n;
-      rough[o] = r / n;
-      rough[o + 1] = g / n;
-      rough[o + 2] = b / n;
+      const g = glowing(p[0], p[1], p[2], normal);
+      for (const k of [0, 1, 2]) into[o + k] += fell[k] + m * sunColor[k] + g[k];
       if (cloth) {
         const c = paint[f.skin];
         const lit = sun[1] * THROUGH * sunny(p[0], ALL[f.box].y1 + 0.01, p[2]);
-        for (const k of [0, 1, 2]) rough[o + k] += lit * sunColor[k] * (0.4 + 0.6 * c[k]);
+        for (const k of [0, 1, 2]) into[o + k] += lit * sunColor[k] * (0.4 + 0.6 * c[k]);
       }
+    };
+    const put = (i: number, j: number, r: number, g: number, b: number): void => {
+      const t = ((f.ly + j) * width + f.lx + i) * 3;
+      next[t] = r;
+      next[t + 1] = g;
+      next[t + 2] = b;
+    };
+    if (job.every === 1) {
+      for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) straight(i, j, cw, ch, soft);
+      const even = evened(soft, cw, ch);
+      for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) put(i, j, even[(j * cw + i) * 3], even[(j * cw + i) * 3 + 1], even[(j * cw + i) * 3 + 2]);
+      continue;
     }
-    // Grain goes, corners stay: neighbors count by how alike they are.
+    if (few || job.every > 2) for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) straight(i, j, cw, ch, soft);
+    const even = evened(soft, cw, ch);
+    let sharp: Float32Array | null = null;
+    if (!few && job.every <= 2) {
+      sharp = new Float32Array(f.lw * f.lh * 3);
+      for (let j = 0; j < f.lh; j++) for (let i = 0; i < f.lw; i++) straight(i, j, f.lw, f.lh, sharp);
+      sharp = evened(sharp, f.lw, f.lh);
+    }
     for (let j = 0; j < f.lh; j++) for (let i = 0; i < f.lw; i++) {
-      const o = (j * f.lw + i) * 3;
-      const here = rough[o] + rough[o + 1] + rough[o + 2];
-      let [sum, r, g, b] = [0, 0, 0, 0];
-      for (let y = Math.max(0, j - 2); y <= Math.min(f.lh - 1, j + 2); y++) for (let x = Math.max(0, i - 2); x <= Math.min(f.lw - 1, i + 2); x++) {
-        const q = (y * f.lw + x) * 3;
-        const there = rough[q] + rough[q + 1] + rough[q + 2];
-        const like = Math.abs(there - here) / (0.18 * here + 0.02);
-        const w = Math.exp(-((x - i) ** 2 + (y - j) ** 2) / 3 - like * like);
-        sum += w;
-        r += rough[q] * w;
-        g += rough[q + 1] * w;
-        b += rough[q + 2] * w;
-      }
-      const t = ((f.ly + j) * LIGHT_WIDTH + f.lx + i) * 3;
-      next[t] = r / sum;
-      next[t + 1] = g / sum;
-      next[t + 2] = b / sum;
+      const [x, y] = [(i / (f.lw - 1)) * (cw - 1), (j / (f.lh - 1)) * (ch - 1)];
+      const [x0, y0] = [Math.min(cw - 2, Math.floor(x)), Math.min(ch - 2, Math.floor(y))];
+      const [u, v] = [x - x0, y - y0];
+      const [a, b, c, d] = [(y0 * cw + x0) * 3, (y0 * cw + x0 + 1) * 3, ((y0 + 1) * cw + x0) * 3, ((y0 + 1) * cw + x0 + 1) * 3];
+      const mix = (k: number): number => (even[a + k] * (1 - u) + even[b + k] * u) * (1 - v) + (even[c + k] * (1 - u) + even[d + k] * u) * v + (sharp ? sharp[(j * f.lw + i) * 3 + k] : 0);
+      put(i, j, mix(0), mix(1), mix(2));
     }
   }
 }
 
-function texel(f: Face, x: number, y: number, z: number): number {
+/** Grain goes, corners stay: neighbors count by how alike they are. */
+function evened(rough: Float32Array, w: number, h: number): Float32Array {
+  const out = new Float32Array(rough.length);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const o = (j * w + i) * 3;
+    const here = rough[o] + rough[o + 1] + rough[o + 2];
+    let [sum, r, g, b] = [0, 0, 0, 0];
+    for (let y = Math.max(0, j - 2); y <= Math.min(h - 1, j + 2); y++) for (let x = Math.max(0, i - 2); x <= Math.min(w - 1, i + 2); x++) {
+      const q = (y * w + x) * 3;
+      const there = rough[q] + rough[q + 1] + rough[q + 2];
+      const like = Math.abs(there - here) / (0.18 * here + 0.02);
+      const k = Math.exp(-((x - i) ** 2 + (y - j) ** 2) / 3 - like * like);
+      sum += k;
+      r += rough[q] * k;
+      g += rough[q + 1] * k;
+      b += rough[q + 2] * k;
+    }
+    out[o] = r / sum;
+    out[o + 1] = g / sum;
+    out[o + 2] = b / sum;
+  }
+  return out;
+}
+
+function texel(f: Face, x: number, y: number, z: number, width: number): number {
   const [ku, kv] = SPREAD[f.axis];
   const p = [x, y, z];
   const i = Math.round(((p[ku] - f.u0) / (f.u1 - f.u0)) * (f.lw - 1));
   const j = Math.round(((p[kv] - f.v0) / (f.v1 - f.v0)) * (f.lh - 1));
-  return ((f.ly + Math.max(0, Math.min(f.lh - 1, j))) * LIGHT_WIDTH + f.lx + Math.max(0, Math.min(f.lw - 1, i))) * 3;
+  return ((f.ly + Math.max(0, Math.min(f.lh - 1, j))) * width + f.lx + Math.max(0, Math.min(f.lw - 1, i))) * 3;
 }
 
 /** Three colors that share an exponent, which WebGL2 reads and blends by itself. */

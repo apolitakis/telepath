@@ -226,7 +226,7 @@ def patch(w, mat, o, out, belly=0.0):
     o = o if area > 0 else o[::-1]
     c, k = o.mean(0), len(o)
     rows = []
-    for share, up in ((1.0, -0.03), (1.0, out * 0.6), (0.985, out), (0.85, out + belly * 0.5), (0.6, out + belly), (0.3, out + belly * 1.1), (0.02, out + belly * 1.1)):
+    for share, up in ((1.0, -0.03), (1.0, out * 0.6), (0.985, out), (0.85, out + belly * 0.5), (0.6, out + belly), (0.3, out + belly * 1.1), (0.002, out + belly * 1.1)):
         q = c + (o - c) * share
         rows.append([(a, b, skin(a, b) + up) for a, b in q])
     v = np.array(rows).reshape(-1, 3)

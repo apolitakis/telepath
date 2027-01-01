@@ -66,8 +66,8 @@ export function awning(s: Shape, x0: number, z0: number, x1: number, z1: number,
 }
 
 /** Calls once for every market stall, with x along it, y = 0 on the ground, the half sizes of its roof and half the length of its counter. */
-export function stalls(s: Shape, call: (i: number, w: number, d: number, second: boolean, counter: number) => void): void {
-  STALLS.forEach(([x, z, way, cloth], i) => s.put([x, 0, z], [0, way === 'x' ? 0 : 90, 0], 1, () => call(i, 1.7, 0.95, cloth === 'cloth2', way === 'x' ? 1.7 : 0.93)));
+export function stalls(s: Shape, call: (i: number, w: number, d: number, second: boolean, counter: number) => void, list: readonly (readonly [x: number, z: number, way: 'x' | 'z', cloth?: string])[] = STALLS): void {
+  list.forEach(([x, z, way, cloth], i) => s.put([x, 0, z], [0, way === 'x' ? 0 : 90, 0], 1, () => call(i, 1.7, 0.95, cloth === 'cloth2', way === 'x' ? 1.7 : 0.93)));
 }
 
 /** A heap of round things on a counter. */

@@ -206,3 +206,13 @@ What the frames showed on the way: too bright, and film turns every color white,
 | Somebody else's memory of learning (the strange one) | You relive how they learned it, and they get it wrong | Dropped for now. Lovely for a story, and confusing before you know what right looks like |
 
 What the script found: the guard in the Mirage lesson stood so close to the edge that a false you behind him broke at once. He stands closer to you now.
+
+## Round 14: what makes a whole block worth crossing?
+
+**Question:** Alex wants a larger map with several skyscrapers and sidewalks that connect them. A bigger plaza would only mean longer walks.
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **One crossing on four levels** | Station, street, skywalk and roofs, and each joins all four corners | Built. Wherever somebody stands in your way, there's a way above or below them |
+| A row of towers along one street | Five lobbies side by side | Dropped on paper. Connected like beads, so there is one way through |
+| A tower that lies on its side (the strange one) | It fell years ago, and people live in its corridors | Dropped for now. It would be a place nobody forgets, and it isn't what Alex asked for |

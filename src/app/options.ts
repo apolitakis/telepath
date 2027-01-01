@@ -2,7 +2,9 @@
 export interface Options {
   /** A look by its id, instead of the one in the settings. */
   look: string;
-  /** Which situation waits in the plaza. */
+  /** `crossing` for the large map. Its situations lead there too. */
+  map: string;
+  /** Which situation waits. */
   situation: string;
   /** Which way of being a telepath to start with, by its id in src/content/systems.ts. */
   system: string;
@@ -34,6 +36,7 @@ export function readOptions(query: string): Options {
   const flag = (name: string): boolean => (take(name) ?? '0') !== '0';
   const options: Options = {
     look: take('look') ?? '',
+    map: take('map') ?? '',
     situation: take('situation') ?? '',
     system: take('system') ?? '',
     lesson: take('lesson') ?? '',

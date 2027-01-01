@@ -1,6 +1,6 @@
 import { DataArrayTexture, ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, Vector3, type WebGLRenderer } from 'three';
-import { INDOORS, layerOf, LUMA, SURFACES, WEAR, type Wear } from '../content/night.ts';
-import { ROOMS } from '../content/rooms.ts';
+import type { AreaRoom } from '../content/area.ts';
+import { layerOf, LUMA, SURFACES, WEAR, type Wear } from '../content/night.ts';
 import type { Skin } from '../content/shape.ts';
 
 /** The photographed surfaces, one picture deep each: color, and normal with roughness. */
@@ -58,11 +58,13 @@ export const SKINS: readonly Skin[] = [
   'paving', 'road', 'plaster', 'plaster2', 'plaster3', 'trim', 'tile', 'floor', 'wood', 'counter', 'metal', 'pipe', 'roof', 'glass', 'cloth', 'cloth2',
   'crate', 'planter', 'leaf', 'sign', 'screen', 'prize', 'lamp',
 ];
-const WORN: readonly Wear[] = [...SKINS.map((s) => WEAR[s]), ...ROOMS.flatMap((r) => [INDOORS[r.id].wall, INDOORS[r.id].floor, INDOORS[r.id].ceiling])];
 const v4 = (v: readonly number[]): string => `vec4(${v.map((c) => c.toFixed(4)).join(', ')})`;
 const list = (name: string, of: readonly string[], type = 'vec4'): string => `const ${type} ${name}[${of.length}] = ${type}[${of.length}](${of.join(', ')});`;
 
-export const SURFACE_PARS = /* glsl */ `
+/** The photographs, and how the skins and the rooms of a map wear them: skins first, then wall, floor and ceiling of every room. */
+export function surfaceParts(rooms: readonly AreaRoom[]): string {
+  const WORN: readonly Wear[] = [...SKINS.map((s) => WEAR[s]), ...rooms.flatMap((r) => [r.wall, r.floor, r.ceiling])];
+  return /* glsl */ `
   precision highp sampler2DArray;
   uniform sampler2DArray surfColor, surfNormal;
   ${list('WEAR_A', WORN.map((w) => v4([layerOf(w), SURFACES[layerOf(w)].wide, w.rough ?? 1, w.metal ?? 0])))}
@@ -92,3 +94,4 @@ export const SURFACE_PARS = /* glsl */ `
     rough = n.z;
   }
 `;
+}

@@ -112,10 +112,15 @@ def photo(name, w, h, lift=1.15):
 
 
 def program(show, d, w, h):
-    from type import write
+    from type import write as letters
     from PIL import Image, ImageFilter
     rng = np.random.default_rng(len(show) * 7 + ord(show[0]))
     im = d._image
+    def write(d, text, x, y, size, ink, *a, **k):
+        """Letters that stay inside the picture, however narrow the set."""
+        room = (2 * min(x, w - x) if k.get('middle') else w - x) - w * 0.05
+        fit = min(size, room / sum(1 if ord(c) > 255 else 0.62 for c in text))
+        letters(d, text, x, y + (size - fit) * 0.5, fit, ink, *a, **k)
     def fade(top, low):
         for y in range(h):
             t = y / h
@@ -281,7 +286,7 @@ def shine(s, back):
 
 
 SAMPLES = 32
-GLOW, GLOW_IN = 1.0, 1.0
+GLOW, GLOW_IN = 1.0, 1.35
 
 
 def age(s, *_):

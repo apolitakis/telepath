@@ -42,6 +42,8 @@ export interface Lesson {
 export const stepsFor = (plan: Lesson, basic: boolean): readonly Step[] => plan.steps.filter((s) => s.only !== (basic ? 'all' : 'basic'));
 
 const did = (w: World, what: Happening['what'], who?: number): boolean => w.happened.some((e) => e.what === what && (who === undefined || e.who === who));
+/** About a second of the stream. Nobody has to be left standing for it. */
+const poured = (w: World): boolean => (w.powers.flow?.t ?? 0) > 60 || did(w, 'brim');
 /** Turns somebody around, so that they don't see you, and makes them somebody who hunts you. */
 const hunts = (w: World, id: number): void => {
   const p = w.people[id - 1];
@@ -89,10 +91,21 @@ export const LESSONS: readonly Lesson[] = [
       { say: 'Hold {listen} for Bullet Time', why: 'The ring at the crosshair shows your Focus. Every power drains it', mark: 1, begin: (w) => shoots(w, 1), done: (w, m) => w.powers.slow === 1 && m.listened > 50 },
       { say: 'Face the guard and hold {left} to Stop Bullets', why: 'Keep holding until the bullets hang in the air', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'stopped') },
       { say: 'Stop the bullets again, then press {right} to return them', why: 'Keep {left} held while you press {right}', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'return') },
+      { only: 'basic', say: 'Aim at the other guard and press {right} to Burst', why: 'Strongest up close. Everyone in front of you is hit', mark: 2, begin: fresh, done: (w) => did(w, 'bloom') && w.people[1].soak > 0.3 },
+      { only: 'basic', say: 'Hold {right} on a guard to Stream', why: 'Fills them with color. A full target bursts onto everyone nearby', mark: (w) => w.people.find((p) => !p.down) ?? null, begin: fresh, done: poured },
       { only: 'basic', say: 'Aim at a guard and press {spike} to Strike', why: 'You lunge from a few steps away. Also works in mid-air', mark: (w) => w.people.find((p) => !p.down) ?? null, begin: calmDown, done: (w) => did(w, 'kick') },
       { only: 'all', say: 'Hold {left} on the other guard to lift them', why: 'Release to drop them, or press {right} to throw them', mark: 2, begin: calmDown, done: (w) => did(w, 'thud') },
       { only: 'all', say: 'Tap {left} on a guard to take their weapon', why: 'Unarmed targets are pulled toward you', mark: (w) => w.people.find((p) => !p.down && !p.disarmed) ?? null, begin: calmDown, done: (w) => did(w, 'snatch') },
       { only: 'all', say: 'Press {right} at the ground to Push', why: 'Pushing the ground launches you. Pushing people throws them', done: (w) => did(w, 'recoil') || did(w, 'push') },
+    ],
+  },
+  {
+    id: 'vivid', name: 'Vivid', hands: ['pour', 'burst'],
+    people: [guard(-3.2, 8, 180), guard(1.2, 9, 180), guard(2.8, 10, 190)],
+    steps: [
+      { say: 'Aim at the guard on the left and press {right} to Burst', why: 'Strongest up close. Everyone in front of you is hit', mark: 1, done: (w) => did(w, 'bloom') && w.people[0].soak > 0.3 },
+      { say: 'Hold {left} on another guard to Stream', why: 'Fills them with color. A full target bursts onto everyone nearby', mark: 2, done: poured },
+      { say: 'Press {right} at the ground in mid-air', why: 'The Burst carries you higher', begin: land, done: (w) => did(w, 'bloom') && w.player.vy > 2 },
     ],
   },
   {
@@ -163,6 +176,12 @@ function acts(w: World, id: number, act: string): boolean {
 /** Both feet on the ground, and a full store. */
 function land(w: World): void {
   w.player.flying = false;
+  w.player.lift = 1;
+}
+/** Everybody is up again, without a drop on them. */
+function fresh(w: World): void {
+  calmDown(w);
+  for (const p of w.people) p.soak = 0;
   w.player.lift = 1;
 }
 /** The last idea ends, so that the next one is seen at once. */

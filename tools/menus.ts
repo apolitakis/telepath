@@ -18,8 +18,9 @@ page.setDefaultTimeout(150_000);
 const problems = watchForProblems(page);
 await openGame(page, server.url, 'set=detail:0,towers:0,smoke:0');
 await page.evaluate((d) => {
-  const { pages } = window.telepath!;
-  pages.device = d as typeof pages.device;
+  const { controls } = window.telepath!;
+  controls.device = d as typeof controls.device;
+  controls.onDevice!();
   window.telepath!.draw();
 }, device);
 

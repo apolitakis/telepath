@@ -34,7 +34,7 @@ function play(id: string, each: (w: World) => void = () => {}, basic = DEMO.find
 const SHOWS: Record<string, readonly Happening['what'][]> = {
   spike: ['jab', 'jab', 'crack'], feeling: ['take', 'throw'], memory: ['forget', 'lie'], legs: ['knot', 'given'], self: ['enter', 'trade'],
   go: ['whom', 'wish', 'wonder'], talk: ['wish'], follow: ['wish'], rest: ['wish'], hit: ['thing', 'wish', 'shot'], leave: ['wish'], door: ['wish', 'door', 'thing', 'wish', 'door'], plans: ['wish', 'wish', 'wish'],
-  leap: ['leap'], slam: ['leap', 'plunge', 'slam', 'thud'], strike: ['lunge', 'kick', 'thud', 'leap', 'lunge', 'kick', 'thud'], fly: ['leap', 'soar'], crawl: ['shot', 'crawl', 'resume'], stop: ['palm', 'shot', 'stopped', 'stopped', 'stopped', 'return'], lift: ['grip', 'push', 'thud'], push: ['push', 'thud', 'recoil'], snatch: ['grip', 'snatch', 'kick', 'thud'],
+  leap: ['leap'], slam: ['leap', 'plunge', 'slam', 'thud'], strike: ['lunge', 'kick', 'thud', 'leap', 'lunge', 'kick', 'thud'], fly: ['leap', 'soar'], burst: ['bloom', 'release'], stream: ['pour', 'brim', 'release'], bloom: ['bloom', 'release', 'bloom'], pour: ['pour', 'brim', 'release'], crawl: ['shot', 'crawl', 'resume'], stop: ['palm', 'shot', 'stopped', 'stopped', 'stopped', 'return'], lift: ['grip', 'push', 'thud'], push: ['push', 'thud', 'recoil'], snatch: ['grip', 'snatch', 'kick', 'thud'],
   you: ['dream', 'send'], wall: ['dream'], beast: ['dream'], veil: ['dream'],
   gather: ['join', 'join', 'join', 'order', 'order'], shout: ['join', 'join', 'join', 'shout', 'helmet'],
   throw: ['take', 'throw', 'shot'], tie: ['tie', 'tie', 'share'], knot: ['knot'], place: ['draft', 'lie'], trade: ['trade'], forget: ['forget'], echo: ['echo', 'faded'], ride: ['enter', 'twitch', 'leave'],
@@ -57,9 +57,9 @@ describe('The demonstration', () => {
     expect(ticks).toBeLessThan(1300);
   });
 
-  it('shows five powers when only the basic ones are on', () => {
+  it('shows seven powers when only the basic ones are on', () => {
     const scenes = scenesFor(true);
-    expect(scenes.map((s) => s.id)).toEqual(['leap', 'fly', 'crawl', 'stop', 'strike']);
+    expect(scenes.map((s) => s.id)).toEqual(['leap', 'fly', 'crawl', 'stop', 'burst', 'stream', 'strike']);
     for (const { id } of scenes) {
       let at = 0;
       for (const e of play(id, () => {}, true).log) if (e.what === SHOWS[id][at]) at++;

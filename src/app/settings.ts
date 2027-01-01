@@ -25,7 +25,7 @@ const OFF_HIGH = ['Off', 'Low', 'High'] as const;
 export const SETTINGS = {
   city: { label: 'City Theme', levels: ['Night', 'Festival', 'Coral', 'Hothouse'], start: 0, tip: 'Changes the look of the whole city. Takes a moment to load.' },
 
-  powers: { label: 'Available Powers', group: 'Gameplay', levels: ['Basic', 'All'], start: 0, tip: 'Basic: Leap, Fly, Bullet Time, Stop Bullets and Strike. All adds every other power and five more power sets.' },
+  powers: { label: 'Available Powers', group: 'Gameplay', levels: ['Basic', 'All'], start: 0, tip: 'Basic: Leap, Fly, Bullet Time, Stop Bullets, Strike, Burst and Stream. All adds every other power and six more power sets.' },
   hints: { label: 'Action Prompts', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows what each hand will do to your current target.' },
   flight: { label: 'Flight Camera', group: 'Gameplay', levels: ['Third Person', 'Third Person (Far)', 'First Person'], start: 0, tip: 'Camera position while flying.' },
   guns: { label: 'Firearms', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Lets you carry and fire seven weapons.' },
@@ -33,6 +33,7 @@ export const SETTINGS = {
 
   mouse: { label: 'Mouse Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 8 },
   stick: { label: 'Controller Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 9 },
+  vibration: { label: 'Controller Vibration', group: 'Controls', levels: OFF_HIGH, start: 2 },
   invert: { label: 'Invert Y-Axis', group: 'Controls', levels: OFF_ON, start: 0 },
   help: { label: 'Aim Assist', group: 'Controls', levels: OFF_HIGH, start: 1, tip: 'Snaps your aim to targets near the crosshair.' },
 
@@ -43,6 +44,7 @@ export const SETTINGS = {
   smoke: { label: 'Volumetric Fog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of steam, smoke and mist.' },
   water: { label: 'Reflection Quality', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of reflections in puddles and water.' },
   sparks: { label: 'Particle Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of particles from powers.' },
+  color: { label: 'Color Trails', group: 'Video', levels: OFF_HIGH, start: 2, tip: 'How much color your powers leave on the city.' },
   things: { label: 'Prop Draw Distance', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which small props appear.' },
   towers: { label: 'Building Detail', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which balconies, frames and pipes are modeled.' },
   crowd: { label: 'Crowd Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of people on the streets. Applies after a restart.' },
@@ -51,7 +53,7 @@ export const SETTINGS = {
   volume: { label: 'Master Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 8 },
   music: { label: 'Music Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 7 },
 
-  size: { label: 'Interface Scale', group: 'Accessibility', levels: ['Small', 'Medium', 'Large'], start: 1, tip: 'Size of menus, prompts and tutorial text.' },
+  size: { label: 'Interface Scale', group: 'Accessibility', levels: ['Small', 'Medium', 'Large'], start: 1, tip: 'Size of menus, prompts and tutorial text. They are larger while you use a controller.' },
   shake: { label: 'Camera Shake', group: 'Accessibility', levels: OFF_HIGH, start: 0, tip: 'Shakes the camera on impacts. Your hands always react.' },
   bob: { label: 'Head Bob', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Camera movement while walking and running.' },
   flash: { label: 'Flash Intensity', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Brightness of muzzle flashes and power bursts.' },

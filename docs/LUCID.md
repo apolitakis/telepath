@@ -2,8 +2,8 @@
 
 Alex asked for it on 1 January 2027: a default close to The Matrix and Star Wars, with very high jumps, limited flight and bullet time. Later that day Alex called flying a keeper and asked for far fewer powers at the start. The setting Powers decides:
 
-- **Basic**, the default: Leap, Fly, Bullet Time, Stop Bullets with sending them back, and Strike
-- **All**: everything below, Spike, mind reading, the stands, and the other five systems on `G`
+- **Basic**, the default: Leap, Fly, Bullet Time, Stop Bullets with sending them back, Strike, and two from `docs/VIVID.md`: Burst and Stream
+- **All**: everything below, Spike, mind reading, the stands, and the other six systems on `G`
 
 **Strike** exists only with Basic: the main button lunges at whoever you look at, up to nine meters off, from the ground, the air or out of flight, and the punch sends them flying.
 

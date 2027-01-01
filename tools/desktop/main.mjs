@@ -15,6 +15,7 @@ import { LOADS, page, SHORT } from './plan.mjs';
 
 const HERE = import.meta.dirname;
 const GAME = join(HERE, 'game');
+const { title } = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8'));
 /** Where the program lies. What it writes goes into folders beside it. */
 const BESIDE = app.isPackaged ? dirname(process.execPath) : process.cwd();
 const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.ktx2': 'application/octet-stream', '.flac': 'audio/flac' };
@@ -59,7 +60,7 @@ function open() {
   const { x, y, width, height } = screenOf().workArea;
   const [w, h] = [Math.min(1600, width), Math.min(900, height)];
   const window = new BrowserWindow({
-    x: x + Math.round((width - w) / 2), y: y + Math.round((height - h) / 2), width: w, height: h, fullscreen: !short, backgroundColor: '#000000', autoHideMenuBar: true, title: 'Telepath',
+    x: x + Math.round((width - w) / 2), y: y + Math.round((height - h) / 2), width: w, height: h, fullscreen: !short, backgroundColor: '#000000', autoHideMenuBar: true, title,
     webPreferences: { backgroundThrottling: false, /* Or it fetches a dictionary. */ spellcheck: false },
   });
   window.removeMenu();
@@ -189,7 +190,7 @@ async function measure() {
   mkdirSync(folder, { recursive: true });
   const name = join(folder, `telepath-${result.when.slice(0, 19).replace(/[T:]/g, '-')}`);
   writeFileSync(`${name}.json`, JSON.stringify(result, null, 1));
-  writeFileSync(`${name}.html`, page(result));
+  writeFileSync(`${name}.html`, page(result, title));
   console.log(`${name}.json`);
   if (short) app.quit();
   else {

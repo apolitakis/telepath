@@ -137,6 +137,8 @@ export interface Person extends Body {
   aboard: number;
   /** Came because somebody called. */
   police: boolean;
+  /** How full of color they are, 0 to 1. At 1 they run over. */
+  soak: number;
   /** Left the map. Another may take the number. */
   gone: boolean;
   /** Ticks left of telling the police, and how long it takes in all. */
@@ -173,7 +175,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     rests: 150, leg: 0, since: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
-    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, police: false, gone: false, report: 0, reports: 1,
+    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, police: false, soak: 0, gone: false, report: 0, reports: 1,
   };
 }
 

@@ -19,6 +19,7 @@ const hands = (id: string): readonly [HalfId, HalfId] => {
 
 export const SYSTEMS: readonly System[] = [
   { id: 'lucid', name: 'Lucid', line: 'Leap, fly, slow time and stop bullets', cost: 'Every power drains Focus. Solid ground and near misses refill it', hands: hands('lucid') },
+  { id: 'vivid', name: 'Vivid', line: 'Blast or drench targets with color, and leap and fly', cost: 'Every power drains Focus. Solid ground and near misses refill it', hands: hands('vivid') },
   { id: 'borrow', name: 'Borrow', line: 'Take something from one mind and give it to another', cost: 'Whatever you carry also affects you', hands: hands('borrow') },
   { id: 'suggest', name: 'Suggest', line: 'Select a target, aim, and they carry out a command', cost: 'Afterward they look for where the idea came from', hands: hands('suggest') },
   { id: 'mirage', name: 'Mirage', line: 'Place illusions that others believe are real', cost: 'A touch breaks an illusion and damages you', hands: hands('mirage') },

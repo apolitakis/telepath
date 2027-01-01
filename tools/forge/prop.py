@@ -117,10 +117,19 @@ def make(m, size, build, paint, back=False, scale='SCALE'):
         for k in [k for k in w.parts if k.startswith(getattr(m, 'HIDE', ()))]:
             hidden.parts.setdefault(k, []).extend(w.parts.pop(k))
     v, nc, f, mat, names = bake.soup(w)
+    # the other side of a thin sheet, like a leaf, is named `twin-` and shares its picture
+    far_side = np.array([n.startswith('twin-') for n in names])[mat]
+    twins = None
+    if far_side.any():
+        of = np.array([next((j for j, q in enumerate(names) if n == 'twin-' + q), -1) for n in names])
+        twins = (nc[far_side], f[far_side], np.concatenate([np.nonzero(mat == of[k])[0] for k in np.nonzero(of >= 0)[0]]))
+        new = np.cumsum(~far_side) - 1
+        twins = (*twins[:2], new[twins[2]])
+        nc, f, mat = nc[~far_side], f[~far_side], mat[~far_side]
     print('from', v.min(0).round(3), 'to', v.max(0).round(3))
     table = getattr(m, scale, {})
     big = np.array([next((table[k] for k in (q, q.rstrip('0123456789')) if k in table), 1.0) for q in (n.lstrip('-').split('#')[0] for n in names)])[mat]
-    uv = bake.unwrap(v, f, size, big=big if (big != 1).any() else None, split=getattr(m, 'SPLIT', None))
+    uv = bake.unwrap(v, f, size, big=big if (big != 1).any() else None, split=getattr(m, 'SPLIT', None), gap=getattr(m, 'GAP', 3))
     s = bake.Skin(v, nc, f, mat, names, uv, size, bevel=getattr(m, 'BEVEL', 0.0015), near=getattr(m, 'NEAR', 0.02), extra=getattr(m, 'BEHIND', None) if not back else None)
     paint(s, told, hidden)
     seen, own = getattr(s, 'seen', None), s.glow
@@ -129,6 +138,8 @@ def make(m, size, build, paint, back=False, scale='SCALE'):
     pics = s.pictures()
     if seen is not None:
         pics |= {'seen': s.spread(seen).astype(np.float16), 'own': s.spread(own if own is not None else np.zeros((len(s.P), 1))).astype(np.float16)}
+    if twins:
+        nc, f, uv = np.concatenate([nc, twins[0]]), np.concatenate([f, twins[1]]), np.concatenate([uv, uv[twins[2]][:, ::-1]])
     return v, nc, f, uv, pics
 
 

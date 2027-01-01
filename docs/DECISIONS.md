@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Street things come as a set with a story each,** 2027-01-01. A lamp, traffic lights, a delivery van and a bus stop for the crossing, all with invented names. The bus stop sells your memories, and the van promises quick delivery and quick forgetting. Undo by deleting the cards and scripts in `art/props`
 - **A second map, the crossing, beside the plaza,** 2027-01-01. Alex asked for a larger, connected map with several skyscrapers and sidewalks between them. Two streets cross, a tower stands on every corner, and the station, the street, the skywalk and the roofs each join all four. The plaza stays as it is. Pick it under Place, or with `?map=crossing`. Undo by taking `CROSSING` out of `src/content/areas.ts`
 - **Every corner of the crossing can be reached on four levels,** 2027-01-01. Towers in a row with empty sidewalks between them would only be longer. Now each way has a second one above or below it, and `tests/district.test.ts` walks them
 - **Each large screen shows something else,** 2027-01-01. A face, an eye that looks for somebody, and an afternoon at the sea that somebody sold. Undo in `src/render/night-city.ts`

@@ -41,7 +41,7 @@ A step has two lines, `say` and `why`, in `src/content/lessons.ts` and `demo.ts`
 
 ## Menus
 
-- The title has Play, Tutorial, Power Showcase, Settings and Controls. The pause menu has Resume, Restart, Settings, Controls and Debug Menu
+- The title has Play, Tutorial, Power Showcase, Settings and Controls. The pause menu has Resume, Restart, Settings, Controls and Debug Menu. In the Windows program both end with Quit to Desktop
 - Settings are in five tabs, in this order: Gameplay, Controls, Video, Audio, Accessibility. A new setting needs a `group` in `src/app/settings.ts`, or it shows only in the debug menu
 - Levels are Off, On, Low, Medium and High. A level gets a name of its own only when those don't describe it, as in Third Person
 - A setting's description is one sentence that says what changes on screen. Write none when the name says it all, as for Master Volume
@@ -83,4 +83,4 @@ These are the marks of a screen an LLM wrote. The first four come from published
 
 ## Checking
 
-`node tools/menus.ts` takes a picture of every menu page and of a lesson, into `out/menus`. Read them as a player would, and add `xbox` to see the controller's buttons.
+`node tools/menus.ts` takes a picture of every menu page and of a lesson, into `out/menus`. Read them as a player would, and add `xbox` to see the controller's buttons. `node tools/pad.ts` plays a round with a pretend controller, and needs a line for a new page or button.

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, renameSync, statSync } from 'node:fs';
 import { build } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { named } from './named.ts';
 
 const version = execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim();
 await build({
@@ -12,7 +13,7 @@ await build({
   publicDir: false,
   define: { __BUILD__: JSON.stringify(version) },
   build: { target: 'es2023', outDir: 'out/listen', emptyOutDir: true, assetsInlineLimit: 100_000_000, rollupOptions: { input: 'listen.html' } },
-  plugins: [viteSingleFile({ removeViteModuleLoader: true })],
+  plugins: [named, viteSingleFile({ removeViteModuleLoader: true })],
 });
 cpSync('public/sounds', 'out/listen/sounds', { recursive: true });
 renameSync('out/listen/listen.html', 'out/listen/index.html');

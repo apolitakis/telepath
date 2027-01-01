@@ -185,7 +185,7 @@ def main():
     glow = getattr(m, 'GLOW', 4.0)
     parts = []
     if 'inside' not in sys.argv and 'again' not in sys.argv:
-        parts.append((name, *make(m, size, m.build, lambda s, told, hidden: m.age(s, told) if told else m.age(s)), glow))
+        parts.append((name, *make(m, size, m.build, lambda s, told, hidden: m.age(s, told) if told is not None else m.age(s)), glow))
     if hasattr(m, 'inside') and 'shell' not in sys.argv and 'again' not in sys.argv:
         def paint(s, told, hidden):
             m.paint(s, told)
@@ -216,7 +216,7 @@ def main():
         near.append((called, [(p, n, u, g)], half, much))
         if hasattr(m, 'LEAVES') and called != 'inside':
             p, n, u, g = glb.corners(*sparse(v, nc, f, uv, *m.LEAVES))
-        used, h = fewer(p, n, u, g, getattr(m, 'FAR', 0.2))
+        used, h = fewer(p, n, u, g, getattr(m, 'FAR', 0.2), getattr(m, 'OFF', 0.02))
         print(f'{called}: {len(g)} triangles for the far one, {len(h)} after', flush=True)
         far.append((called, [(p[used], n[used], u[used], h)], {k: x.resize([q // (8 if k != 'glow' and called == 'inside' else 4) for q in pics['color'].size]) for k, x in pics.items()}, much))
     for i, pane in enumerate(getattr(m, 'PANES', ())):

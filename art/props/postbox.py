@@ -79,9 +79,9 @@ def age(s):
     s.high += wool * 0.0009 * np.sin(x * 1500) * np.sin(z * 1200)
     s.rough = np.where(wool > 0, 0.95, s.rough)
     F = 0.200
-    s.stamp(a.label(700, 150, lambda d, w, h: write(d, '郵  便', w / 2, 2, 120, '#ece6d6', 'dela-gothic-one', 400, middle=True)), (0, 1.2585, F), (1, 0, 0), (0, 1, 0), 0.20, depth=0.01, rough=0.3, wear=step(0.20, 0.36, s.noise(0.01, 31)))
+    s.stamp(a.label(700, 150, lambda d, w, h: write(d, '郵  便', w / 2, 2, 120, '#ece6d6', weight=900, middle=True)), (0, 1.2585, F), (1, 0, 0), (0, 1, 0), 0.25, depth=0.01, rough=0.3, wear=step(0.08, 0.2, s.noise(0.01, 31)))
     for t, e, at in (('手紙・はがき', 'LETTERS', -0.108), ('大きな気持ち', 'LARGE FEELINGS', 0.108)):
-        s.stamp(a.label(520, 130, lambda d, w, h: (write(d, t, w / 2, 2, 66, '#ece6d6', weight=800, middle=True), write(d, e, w / 2, 78, 44, '#ece6d6', 'bebas-neue', 400, middle=True))), (at, 1.135, F), (1, 0, 0), (0, 1, 0), 0.160, depth=0.008, rough=0.3, wear=step(0.20, 0.36, s.noise(0.008, 32)))
+        s.stamp(a.label(520, 130, lambda d, w, h: (write(d, t, w / 2, 2, 66, '#ece6d6', weight=800, middle=True), write(d, e, w / 2, 78, 44, '#ece6d6', 'bebas-neue', 400, middle=True))), (at, 1.135, F), (1, 0, 0), (0, 1, 0), 0.160, depth=0.008, rough=0.3, wear=step(0.12, 0.26, s.noise(0.008, 32)))
     def when(d, w, h):
         d.rectangle((0, 0, w, h), '#f2f0e6')
         d.rectangle((0, 0, w, 130), '#a81a14')

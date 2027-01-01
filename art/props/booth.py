@@ -249,8 +249,8 @@ def age(s):
         for k, (n, t) in enumerate((('110', '警備'), ('119', '火・煙'), ('114', '昨日'))):
             write(d, n, 90, 70 + k * 78, 84, '#a81a14', 'bebas-neue', 400, middle=True)
             write(d, t, 190, 84 + k * 78, 52, '#22282a', weight=700)
-        write(d, '声が聞こえても', w - 250, 90, 46, '#22282a', weight=700, middle=True)
-        write(d, '返事をしないこと', w - 250, 160, 46, '#22282a', weight=700, middle=True)
+        write(d, '声が聞こえても', w - 176, 96, 40, '#22282a', weight=700, middle=True)
+        write(d, '返事をしないこと', w - 176, 166, 40, '#22282a', weight=700, middle=True)
     s.stamp(a.label(720, 320, dial), (-0.015, 0.917, -0.2424), (1, 0, 0), (0, 1, 0), 0.136, depth=0.002, rough=0.5)
     # what people glue, write and scratch while nobody answers
     board = -0.415

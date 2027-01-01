@@ -52,13 +52,15 @@ describe('flying', () => {
     expect(w.player.lift).toBe(1);
   });
 
-  it('slides around the board when it comes up right under it', () => {
-    const w = city({ x: BOARD.x0 + 0.9, y: SKYDECK - 9, z: BOARD.out - 1.6 });
-    w.player.flying = true;
-    w.player.grounded = false;
-    let ticks = 0;
-    while (w.player.y < SKYDECK + 1.5 && ticks++ < 240) run(w, 1, { buttons: BUTTON.jump, moveY: 60, pitch: 0.6 });
-    expect(w.player.y).toBeGreaterThan(SKYDECK + 1);
+  it('swings around the board when it comes up under it, however it steers', () => {
+    for (const [x, z, yaw, pitch] of [[0.9, -1.6, 0, 0.6], [0.8, -1.6, 0, 0.8], [0.4, -2.2, 0.3, 0.7], [0.8, -0.5, 0, 1.2], [1.5, -2.6, 0.2, 0.9], [-2, -2, 0, 0.9], [4, -2.5, 0, 0.6]]) {
+      const w = city({ x: BOARD.x0 + x, y: SKYDECK - 9, z: BOARD.out + z, yaw });
+      w.player.flying = true;
+      w.player.grounded = false;
+      let ticks = 0;
+      while (w.player.y < SKYDECK + 1.2 && ticks++ < 240) run(w, 1, { moveY: 127, yaw, pitch });
+      expect(w.player.y, `from ${x}, ${z}`).toBeGreaterThan(SKYDECK + 1);
+    }
   });
 
   it('gets to the roof without hurrying too', () => {

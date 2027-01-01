@@ -65,15 +65,16 @@ export function regain(p: Player): void {
   if (p.grounded) p.lift = Math.min(1, p.lift + REST * DT);
 }
 
-/** Whoever goes up against a ledge or a beam slides around its nearest edge. Under a real ceiling nothing happens. */
+/** Whoever goes up under a ledge or a beam swings out around its nearest edge, with some room to spare. Under a real ceiling nothing happens. */
 function around(space: Space, p: Player): void {
-  for (const b of space.around(p.x - p.r, p.z - p.r, p.x + p.r, p.z + p.r)) {
+  const w = p.r + 0.35;
+  for (const b of space.around(p.x - w, p.z - w, p.x + w, p.z + w)) {
     const over = b.y0 - p.y - p.h;
-    if (over < -0.05 || over > 0.12 || b.x0 >= p.x + p.r || b.x1 <= p.x - p.r || b.z0 >= p.z + p.r || b.z1 <= p.z - p.r) continue;
+    if (over < -0.05 || over > 0.1 + p.vy * 0.12 || b.x0 >= p.x + w || b.x1 <= p.x - w || b.z0 >= p.z + w || b.z1 <= p.z - w) continue;
     const ways = [[p.x - b.x0, -1, 0], [b.x1 - p.x, 1, 0], [p.z - b.z0, 0, -1], [b.z1 - p.z, 0, 1]] as const;
     let best: (typeof ways)[number] | null = null;
     for (const way of ways) {
-      const far = way[0] + p.r;
+      const far = way[0] + w;
       if (far > SLIDE || (best && way[0] >= best[0])) continue;
       if (space.fits(p.x + way[1] * far, p.y, p.z + way[2] * far, p.r, p.h)) best = way;
     }
@@ -123,9 +124,8 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   }
   keepIn(p, air);
 
-  const rises = p.vy;
+  if (p.vy > 1) around(space, p);
   const falls = moveBody(space, p, DT);
-  if (rises > 1 && p.vy < 0.5) around(space, p);
   if (p.grounded && landing) {
     p.flying = false;
     p.offGround = 0;

@@ -5,6 +5,7 @@ import {
 import type { Area } from '../content/area.ts';
 import { frontsOf, HALF, mile } from '../content/mile/index.ts';
 import { placed } from '../content/district.ts';
+import { DAY_PARS, dayPictures, dayPlain } from './day.ts';
 
 /**
  * Light on the streets of the square mile. A bake of the whole map would take hours and a file no page could hold, so a picture of its ground
@@ -17,21 +18,25 @@ export const mileUniforms = {
   mileOn: { value: 0 },
   /** The ground where baked light is better: x0, z0, x1, z1. */
   mileIn: { value: new Vector4() },
+  ...dayPlain,
+  ...dayPictures,
 };
 /** Meters that the picture shows, on each side. A little more than there is. */
 const SIDE = HALF * 2 + 64;
 /** The same for shaders. */
 export const MILE_SIDE = SIDE.toFixed(1);
 
+/** Needs the shared block, or DAY_PLAIN. Everything here is the city's own light, which pales by day. */
 export const MILE_PARS = /* glsl */ `
+  ${DAY_PARS}
   uniform sampler2D mileLight;
   uniform float mileOn;
   uniform vec4 mileIn;
   /** 0 where baked light knows better, 1 out in the mile. */
   float mileOut(vec2 p) { vec2 d = max(mileIn.xy - p, p - mileIn.zw); return mileOn * smoothstep(-5.0, 1.0, max(d.x, d.y)); }
-  vec3 mileAt(vec2 p, float lod) { return textureLod(mileLight, p / ${MILE_SIDE} + 0.5, lod).rgb; }
+  vec3 mileAt(vec2 p, float lod) { return textureLod(mileLight, p / ${MILE_SIDE} + 0.5, lod).rgb * dayHow.y; }
   /** What smog gives back of a whole city's light: warm from below, cold from above. */
-  vec3 mileSmog(float y, float up) { return mix(vec3(0.05, 0.039, 0.032) * exp(-max(y, 0.0) / 42.0), vec3(0.012, 0.0125, 0.0155), 0.5 + 0.5 * up) + 0.004; }
+  vec3 mileSmog(float y, float up) { return (mix(vec3(0.05, 0.039, 0.032) * exp(-max(y, 0.0) / 42.0), vec3(0.012, 0.0125, 0.0155), 0.5 + 0.5 * up) + 0.004) * dayHow.z; }
   /** Light in the air out there, on something that faces n. */
   vec3 mileAir(vec3 p, vec3 n) {
     float y = max(p.y, 0.0);

@@ -18,7 +18,7 @@ export const ACTIONS = {
   gun: ['KeyZ', 'right'], load: ['KeyR', 'west'],
   system: ['KeyG', 'up'], lab: ['Tab', 'view'], teach: ['KeyL', 'left'],
   // What a controller has no button for is on one of the pages.
-  freeze: ['KeyT', null], minds: ['KeyV', null], note: ['KeyN', null], clip: ['KeyP', 'down'], skip: ['KeyM', null], pause: ['Escape', 'menu'],
+  freeze: ['KeyT', null], minds: ['KeyV', null], note: ['KeyN', null], clip: ['KeyP', 'down'], skip: ['KeyM', null], earlier: ['BracketLeft', null], later: ['BracketRight', null], pause: ['Escape', 'menu'],
 } as const satisfies Record<string, readonly [string, PadButton | null]>;
 export type Action = keyof typeof ACTIONS;
 
@@ -40,7 +40,7 @@ const NAMES: Record<Exclude<Device, 'keys'>, Partial<Record<PadButton, string>>>
   switch: { south: 'B', east: 'A', west: 'Y', north: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', view: '−', menu: '+', l3: 'LS', r3: 'RS' },
 };
 const PLAYSTATION: Partial<Record<PadButton, string>> = { south: 'cross', east: 'circle', west: 'square', north: 'triangle' };
-const KEY_NAMES: Record<string, string> = { Escape: 'Esc', ShiftLeft: 'Shift' };
+const KEY_NAMES: Record<string, string> = { Escape: 'Esc', ShiftLeft: 'Shift', BracketLeft: '[', BracketRight: ']' };
 
 function drawing(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

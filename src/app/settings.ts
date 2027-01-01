@@ -1,3 +1,5 @@
+import { TIMES } from '../content/hours.ts';
+
 /** What the player can set. Strong effects come in levels, and the first number is what most people want. */
 export interface Setting {
   label: string;
@@ -31,6 +33,9 @@ export const SETTINGS = {
   guns: { label: 'Firearms', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Lets you carry and fire seven weapons.' },
   police: { label: 'Police', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Witnesses report you, and each report brings a stronger response.' },
 
+  cycle: { label: 'Day/Night Cycle', group: 'Gameplay', levels: ['Off', 'Slow', 'Normal', 'Fast'], start: 2, tip: 'Speed at which time passes. Off keeps the current time of day.' },
+  time: { label: 'Time of Day', group: 'Gameplay', levels: TIMES.map((t) => t.name), start: TIMES.length - 1, tip: 'Moves the sun to this time.' },
+
   mouse: { label: 'Mouse Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 8 },
   stick: { label: 'Controller Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 9 },
   invert: { label: 'Invert Y-Axis', group: 'Controls', levels: OFF_ON, start: 0 },
@@ -41,6 +46,7 @@ export const SETTINGS = {
   edges: { label: 'Anti-Aliasing', group: 'Video', levels: ['Off', 'On', 'Supersampled'], start: 1, tip: 'Smooths jagged edges. Supersampled renders above screen resolution.' },
   glow: { label: 'Bloom', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Glow around neon and bright lights.' },
   smoke: { label: 'Volumetric Fog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of steam, smoke and mist.' },
+  smog: { label: 'Smog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Density of the haze over the city.' },
   water: { label: 'Reflection Quality', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of reflections in puddles and water.' },
   sparks: { label: 'Particle Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of particles from powers.' },
   things: { label: 'Prop Draw Distance', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which small props appear.' },

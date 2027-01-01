@@ -1,9 +1,10 @@
 /**
  * Opens a map once and looks at it from many places, for maps that take long to open. Pictures go to out/eye.
  *
- *   node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0
+ *   node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0,14
  *
- * A place is x, y and z of the eye, then yaw and pitch in degrees. WIDE=1600 makes the pictures larger.
+ * A place is x, y and z of the eye, then yaw and pitch in degrees, then the hour of the day if it's another than in the address.
+ * WIDE=1600 makes the pictures larger.
  */
 import { mkdirSync } from 'node:fs';
 import { launch, openGame, serve, watchForProblems } from './browser.ts';
@@ -21,12 +22,13 @@ console.log(`open after ${Math.round((Date.now() - began) / 1000)} s`);
 for (const place of places) {
   const [name, at] = place.split('=');
   const then = Date.now();
-  await page.evaluate(([x, y, z, yaw, pitch]) => {
-    const { view, world } = window.telepath!;
+  await page.evaluate(([x, y, z, yaw, pitch, hour]) => {
+    const { view, world, clock } = window.telepath!;
+    view.hours.hour = hour ?? clock.hour;
     document.querySelectorAll<HTMLElement>('body > :not(canvas)').forEach((e) => (e.style.visibility = 'hidden'));
     const eyes = { x, y, z, yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1];
-    // Twice: the first one fetches what is near this place.
-    for (let i = 0; i < 2; i++) view.draw(world, eyes, 100 + i * 3);
+    // Twice: the first one fetches what is near this place. Another hour needs twelve more for what is mirrored.
+    for (let i = 0; i < (hour === undefined ? 2 : 14); i++) view.draw(world, eyes, 100 + i * 3);
   }, at.split(',').map(Number));
   await page.screenshot({ path: `out/eye/${name}.png` });
   const s = await page.evaluate(() => { const r = window.telepath!.view.renderer.info.render; return { calls: r.calls, k: Math.round(r.triangles / 1000) }; });

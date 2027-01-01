@@ -138,7 +138,11 @@ export class Smoke {
           way = r.gba * 0.35 + g.gba * 0.5 + b.gba * 0.15;
           way /= max(length(way), 1e-4);
           vec4 k = vec4(1.0, n * 1.25);
-          return max(vec3(dot(r, k), dot(g, k), dot(b, k)), vec3(0.0));
+          vec3 lamps = max(vec3(dot(r, k), dot(g, k), dot(b, k)), vec3(0.0));
+          if (dayHow.x <= 0.0) return lamps;
+          // By day it shines on the side of the sun, or from wherever the sky is open.
+          if (daySun.r > 0.0) way = dayWay;
+          return daylit(lamps, p, n) + daySun * (0.4 + 0.6 * max(dot(n, dayWay), 0.0)) * dayShadow(p, vec3(0.0), 1.0);
         }
 
         void main() {

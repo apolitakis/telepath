@@ -16,6 +16,8 @@ export interface Options {
   wanted: number;
   /** What the hands start with, such as take,throw. */
   hands: string[];
+  /** What time it is, 0 to 24, or null for the one from the settings. */
+  hour: number | null;
   /** Start here instead: x, y, z, then yaw and pitch in degrees. */
   at: number[] | null;
   /** Time only moves through window.telepath.step(). Used by the screenshot tool. */
@@ -46,6 +48,7 @@ export function readOptions(query: string): Options {
     lesson: take('lesson') ?? '',
     demo: take('demo') ?? '',
     wanted: Number(take('wanted') ?? 0),
+    hour: ((h) => (h === undefined ? null : Number(h)))(take('hour')),
     hands: take('hands')?.split(',') ?? [],
     at: take('at')?.split(',').map(Number) ?? null,
     manual: flag('manual'),

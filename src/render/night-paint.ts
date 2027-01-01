@@ -215,10 +215,11 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
 
         #ifdef MILE
           // The picture from above has the lamps themselves. What the houses send back comes on top, and less of it close to their walls.
-          vec3 bounced = n0.y > 0.5 ? texture2D(mileLight, vPlace.xz / ${MILE_SIDE} + 0.5).rgb + mileAt(vPlace.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0) : air(vPlace + n0 * 0.1, n0);
+          vec3 bounced = n0.y > 0.5 ? texture2D(mileLight, vPlace.xz / ${MILE_SIDE} + 0.5).rgb * dayHow.y + mileAt(vPlace.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0) : airNight(vPlace + n0 * 0.1, n0);
         #else
           vec3 bounced = texture2D(lightMap, vSheet).rgb;
         #endif
+        bounced = daylit(bounced, vPlace + n0 * 0.45, n0);
         // Bumps in light that comes from one side. The probes know which.
         vec3 flat_ = air(vPlace + n0 * 0.45, n0), bent = air(vPlace + n0 * 0.45, n);
         bounced *= clamp((bent + 0.004) / (flat_ + 0.004), 0.3, 2.2);
@@ -381,7 +382,7 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
         }
         lean *= smoothstep(22.0, 5.0, far) * 0.9 + 0.1;
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);
-        vec3 bounced = vLight.x < 0.0 ? air(vPlace, n) : vLight;
+        vec3 bounced = vLight.x < 0.0 ? air(vPlace, n) : daylit(vLight, vPlace + n0 * 0.2, n0);
         if (vLight.x >= 0.0 && (layer >= 0 || through > 0.0)) bounced *= clamp((air(vPlace + n0 * 0.2, n) + 0.004) / (air(vPlace + n0 * 0.2, n0) + 0.004), 0.3, 2.2);
         vec3 c = through > 0.0 ? woven(vPlace, n0, n, look, color, bounced, through) : lit(vPlace, n0, n, look, color, rough, metal, bounced, 0.0, 0.0);
         c += glow;

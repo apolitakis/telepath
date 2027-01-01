@@ -1,5 +1,6 @@
 import { mileUniforms } from '../../../render/mile-light.ts';
 import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { takeAround } from '../../../render/faces.ts';
 import { cloudedSky } from './air.ts';
 import { Cells, Copies, MOST_GLOWS, type CellSet, type Glow, type Wall } from './cells.ts';
 import { fabric, glowUniforms, type Photos } from './fabric.ts';
@@ -427,7 +428,7 @@ export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
         vec3 n = normalize(vN), tone = pow(vTint.rgb, vec3(2.2)), from, mean;
         vec2 at = abs(n.y) > 0.6 ? vWorld.xz : vec2(vWorld.x + vWorld.z, vWorld.y);
         vec4 weather = texture(rain, at / 11.0); weather.rgb *= weather.rgb;
-        vec3 c = tone * step(vPen.w, 0.01) * (1.0 - 0.45 * weather.r - 0.35 * weather.g) * lit(vWorld, n, from, mean);
+        vec3 c = tone * step(vPen.w, 0.01) * (1.0 - 0.45 * weather.r - 0.35 * weather.g) * (lit(vWorld, n, from, mean) + sunOn(vWorld, n));
         float blink = vPen.z < -0.5 ? smoothstep(0.5, 0.62, abs(fract(seconds * 0.55 + dot(vWorld.xz, vec2(0.013, 0.027))) - 0.5) * 2.0) : 1.0;
         // A bad contact stutters.
         if (vPen.z < -1.5) blink = value(vec2(seconds * 13.0 + dot(floor(vWorld.xz), vec2(3.7, 9.1)), 0.5), ivec2(9999), 5) > 0.24 ? 1.0 : 0.12;
@@ -443,8 +444,8 @@ export interface City {
   update(seconds: number): void;
   /** Brings out the edges of what is near `eye`. With `seen`, only of what is in view or lies in a wet ground at the height `mirror`. */
   look(eye: Vector3, seen?: Frustum | null, mirror?: number): void;
-  /** Takes the picture that the windows mirror, from `from`, `side` pixels wide. Hide first what shouldn't be in it. */
-  lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3, side: number): Texture;
+  /** Takes the picture that the windows mirror, from `from`, `side` pixels wide, or only one of its six faces again. Hide first what shouldn't be in it. */
+  lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3, side: number, face?: number): Texture;
   /** How much is drawn: 0 plain, 1 usual, 2 everything. */
   level(much: number): void;
   /** What was copied onto the fronts, and how often. */
@@ -561,15 +562,16 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
   if (!more.grows) copies.look(new Vector3(0, 2, 0));
   return {
     object, level,
-    lookAround: (by, scene, from, side) => {
-      const target = new WebGLCubeRenderTarget(side, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    lookAround: (by, scene, from, side, face) => {
+      const old = face !== undefined && picture?.width === side ? picture : null;
+      const target = old ?? new WebGLCubeRenderTarget(side, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
       const camera = new CubeCamera(1, 1500, target);
       camera.position.copy(from);
       uniforms.city.value = null;
       uniforms.cityAt.value.set(0, 0, 0, 0);
-      picture?.dispose();
+      if (!old) picture?.dispose();
       picture = target;
-      camera.update(by, scene);
+      takeAround(by, scene, camera, old ? face : undefined);
       uniforms.city.value = target.texture;
       uniforms.cityAt.value.set(from.x, from.y, from.z, 1);
       return target.texture;

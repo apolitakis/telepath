@@ -106,7 +106,7 @@ vec3 shade(vec3 p, vec3 flatN, vec3 n, vec3 v, vec3 color, float rough, float me
 
 /** Reflections and highlights: with a picture of the surroundings, or in a city that has none. */
 export const SHINE = AROUND + KEY + SHADE;
-export const SHINE_CITY = `const float aroundMean = 0.05, aroundOn = 1.0;\n${LUMA}vec3 mirrored(vec3 p, vec3 d, float rough) { return skyGlow(d); }\nvec3 keyLight(vec3 p, vec3 n, out vec3 to) { to = n; return vec3(0.0); }\n${SHADE}`;
+export const SHINE_CITY = `const float aroundMean = 0.05, aroundOn = 1.0;\n${LUMA}vec3 mirrored(vec3 p, vec3 d, float rough) { return skyGlow(d); }\nvec3 keyLight(vec3 p, vec3 n, out vec3 to) { to = dayWay; return daySun.r > 0.0 && dot(n, dayWay) > -0.1 ? daySun * dayShadow(p, n, 1.3) : vec3(0.0); }\n${SHADE}`;
 
 const vertex = /* glsl */ `
 in vec4 pen; in vec4 tint;

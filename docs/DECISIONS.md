@@ -83,3 +83,5 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The Listener wears ears and the Chorus a mask,** so both can be told from far away in dark clothes
 - **The plinth in the vault is a machine that keeps a memory awake,** not a glowing block
 - **Hair is drawn by code, not taken from a model.** Strips of strands grow out of the scalp in layers, each person with a cut of their own: gray combed back, a wet black bob, a bleached one with grown-out roots, short curls, cropped gray. Undo in `tools/scan/hair.py`
+- **Clothes are tailored by code too.** The cloth falls by simulation, then gets the folds of wearing, and every seam, cuff, strap and button is laid on it as a piece of its own. Plates and straps keep about half their triangles, so a person near you has 65,000 to 100,000. Undo in `tools/scan/tailor.py` and `LEAN`, `tools/scan/people.py`
+- **The sneakers are our own drawing.** The free ones had a real brand's stripes on them. Undo in `sneaker`, `tools/scan/shoes.py`

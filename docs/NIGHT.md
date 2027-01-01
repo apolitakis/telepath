@@ -146,7 +146,7 @@ Photographed surfaces and props, rooms cut from photographs, light computed in B
 **One new building or person** (estimates): a person is 20 to 40 lines on top of the shared tools, under a minute to compute and about half an hour with the looking. A new front in the same style is 50 to 100 lines, then the light again. A scanned prop that exists takes minutes. One that nobody scanned costs as much as in any other way.
 
 **What the others should copy**
-- The people and their tools: `tools/scan/human.py`, `wear.py` (cloth), `hair.py` (cuts and brows), `relief.py` (drawn armor), `people.py`. All share 53 bones and one resting pose
+- The people and their tools: `tools/scan/human.py`, `wear.py` (cloth), `hair.py` (cuts and brows), `shoes.py` (soles, laces, sneakers), `tailor.py` (folds, seams, cuffs, straps), `relief.py` (drawn armor), `people.py`. All share 53 bones and one resting pose
 - `surface.ts`: baked light says how much arrives, the lamps say from where. Together they light the bumps, and neon shows in wet stone. The puddles are in there too
 - Rooms from photographs (`rooms` in `glsl.ts`) and the lamp wall with a face (`screen` in `towers.ts`, `tools/scan/face.py`)
 - `steam.ts`, 60 lines that know nothing about the corner

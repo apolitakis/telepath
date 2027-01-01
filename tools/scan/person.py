@@ -57,7 +57,7 @@ class Person:
             if key not in seen: images.append({'bufferView': view(webp(a, q) if isinstance(a, np.ndarray) else a), 'mimeType': 'image/webp'}); textures.append({'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': len(images) - 1}}}); seen[key] = len(textures) - 1
             return {'index': seen[key]}
         for name in order:
-            k = self.materials[name]; m = {'name': name, 'pbrMetallicRoughness': {'metallicFactor': k.get('metal', 1. if 'orm' in k else 0.), 'roughnessFactor': k.get('rough', 1.)}}; pbr = m['pbrMetallicRoughness']
+            k = self.materials[name]; m = {'name': k.get('as', name), 'pbrMetallicRoughness': {'metallicFactor': k.get('metal', 1. if 'orm' in k else 0.), 'roughnessFactor': k.get('rough', 1.)}}; pbr = m['pbrMetallicRoughness']
             if 'color' in k: pbr['baseColorTexture'] = picture(k['color'], 80)
             if 'tint' in k: pbr['baseColorFactor'] = [*k['tint'], 1][:4]
             if 'orm' in k: pbr['metallicRoughnessTexture'] = picture(k['orm'], 74); m['occlusionTexture'] = picture(k['orm'], 74)
@@ -99,6 +99,15 @@ def collapse(p, t, uv, ratio, hold=None):
     e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); r = e.to_mesh(); r.calc_loop_triangles(); vi = np.empty(len(r.loops), np.int32); r.loops.foreach_get('vertex_index', vi); w = np.empty(len(vi) * 2, np.float32); r.uv_layers[0].uv.foreach_get('vector', w); w = w.reshape(-1, 2).astype(float); q = np.array([v.co for v in r.vertices]); T = np.array([c.loops for c in r.loop_triangles]).reshape(-1, 3); e.to_mesh_clear(); bpy.data.objects.remove(ob, do_unlink=True)
     if not len(T): return q[:0], T, w[:0]
     _, f1, b1 = np.unique(np.c_[vi, (w * 20000).round()], axis=0, return_index=True, return_inverse=True); return q[vi[f1]], b1.ravel()[T], w[f1]
+
+def slim(o, much):
+    """Plates are fine grids, flat for the most part: fewer triangles for the same shape. much: how many to keep, by material."""
+    from scipy.spatial import cKDTree
+    for i, x in enumerate(o.parts):
+        if x['m'] not in much or len(x['t']) < 60: continue
+        p, T, uv = collapse(x['p'], x['t'], x['uv'], much[x['m']])
+        # A corner takes its light from the old corner that had the same place on the picture too.
+        k = cKDTree(np.c_[x['p'], x['uv'] * .2]).query(np.c_[p, uv * .2])[1]; o.parts[i] = dict(x, p=p, t=T, uv=uv, n=x['n'][k], w=x['w'][k], c=x['c'][k])
 
 def far(o, most=15000, px=1024):
     """The same person for a distance: fewer triangles, smaller pictures, same bones."""

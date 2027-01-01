@@ -2,6 +2,11 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Your hands hang out of view until you use them,** 2027-01-01. Alex: nobody holds their hands up like that. Standing, walking and crouching show no hands. A sprint swings fists at the edges, a fall, a dash and a hard landing bring the arms out at the sides, and a climb plants them wider apart. Undo `src/render/arms.ts`, and `down` in `POSES`
+- **A hand stays up for a second after a power, then sinks,** 2027-01-01. Without it, powers in a row would make the hand go up and down each time. Undo `LINGER` in `src/render/arms.ts`
+- **A cast starts right under the edge of the picture,** 2027-01-01. From the hip a hand would take a tenth of a second to be seen. Undo `near` in `src/render/hands.ts`
+- **A hit throws your hands up,** 2027-01-01. The ink on them is your health, and hands at your sides don't show it. The ink at the edge of the view stays as well. Undo `hurt` in `src/render/arms.ts`
+- **Every sound is taken apart when it ends,** 2027-01-01. Alex's sound broke up after a minute or two, because finished notes kept the audio thread busy. Frame rate on Everything now shows whether the sound keeps up. Undo `note` in `src/audio/release.ts`
 - **Lift carries you almost 300 meters up in one go,** 2027-01-01. It was 220, and the bigger city gets towers of 350, which now take one rest on a lower roof. Hanging still lasts 33 seconds. Undo `HANG` and `CLIMB` in `src/sim/flight.ts`
 - **Five powers at the start: Leap, Fly, Bullet Time, Stop Bullets, Strike,** 2027-01-01. Alex called flying a keeper and asked for far fewer powers, closer to The Matrix, with the rest behind a setting. The setting Powers goes from Basic to All, which brings back lifting, pushing, the slam, wall runs, taking guns, Spike, mind reading, the stands and the other five systems. Undo: `start: 1` at `powers` in `src/app/settings.ts`
 - **Strike is the main button with the basic powers,** 2027-01-01. Spike reads as mind magic, and without it the button did nothing. You lunge up to nine meters at whoever you look at, from the ground, the air or out of flight, and a fist sends them flying. It costs focus, but works without any, so nobody is ever helpless. Undo `strike` in `src/sim/lucid.ts`
@@ -160,7 +165,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 
 ## Guns, on trial
 
-- **The player can hold a gun.** Alex asked to try it on 1 January and doubts that it stays, so this overrides the default in `SPEC.md`. The setting Guns turns all of it off. To delete it: `src/sim/guns.ts`, `src/content/guns.ts`, `src/audio/guns.ts`, `src/render/guns.ts`, `litter.ts` and `wounds.ts`, `tests/guns.test.ts`, `art/props/pistol*` and `public/props/pistol*`, then what no longer compiles
+- **The player can hold a gun.** Alex asked to try it on 1 January and doubts that it stays, so this overrides the default in `SPEC.md`. The setting Guns turns all of it off. To delete it: `src/sim/guns.ts`, `src/content/guns.ts`, `src/audio/guns.ts`, `samples.ts` and `walls.ts`, `src/assets/gun-sounds.json`, `public/sounds`, `tools/bang`, `src/listen/firing.ts` and `old-guns.ts`, `tests/gun-sounds.test.ts`, `src/render/guns.ts`, `litter.ts` and `wounds.ts`, `tests/guns.test.ts`, `art/props/pistol*` and `public/props/pistol*`, then what no longer compiles
 - **The bullet goes where the barrel points, not where you look.** The dot shows it. Nothing is rolled behind your back: a miss is a hand that wandered
 - **Listen steadies it.** Only a trained mind within 18 m helps, a helmet doesn't stop it, a Listener who shuts you up does
 - **Four plates on a guard, each with its own count.** Under a broken one is yellow fiber, so you can see where to aim from across the plaza. A pistol needs about 8 hits in the chest for a guard and 3 for a bystander
@@ -168,5 +173,16 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Keys:** `Z` or right on the cross takes the gun out, puts it away, and takes one from a fallen guard. `R` or X loads it. `R` does nothing else, and Minds on a controller moved to the page of tools
 - **No guns during lessons**
 - **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
+- **The guns are recordings, not synthesis.** Alex found the synthesized ones weak and left the method to Claude. Eight guns come from a free library, with several takes each and echoes from the walls that really stand there. The old sounds are beside the new ones on the listening page, and `src/listen/old-guns.ts` holds them in case Alex likes them better. 17 MB of WAV in `public/sounds`
+- **No paid library.** They would add closer microphones and more takes, and the free one is enough to judge by
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 
+
+## Bodies that fall
+
+- **Fallen, thrown and held bodies are simulated,** each with joints, weight and muscles, because Alex asked for it on 1 January. Research, the trial of three libraries and how it works: `docs/RAGDOLL.md`. To go back: `git revert` of the commit that added `src/sim/doll.ts`
+- **Our own solver, no library.** It holds joints tighter than Jolt and Box3D did on the same body, one seed gives one fall, and nothing has to load. It takes about three times as long as Jolt, which is fine for the eight or so bodies of a fight
+- **The body decides where the person is.** From the fall until they get up, the rules follow the doll, so a shot at a leg hits the leg, and whoever slid down the stairs wakes up at the bottom
+- **Hold takes the part you point at,** and it lifts the fallen too. Undo in `seize` and `bodyAhead`, `src/sim/limp.ts`
+- **Anybody who falls more than about a floor goes limp,** pushed or not, and it hurts as if they were thrown. Undo with `TRIP`, `src/sim/people.ts`
+- **No setting for it.** It's part of the rules, and a body at rest costs nothing

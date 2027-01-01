@@ -2,6 +2,7 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Should your arms show when you walk, or only when you run?** Default: only when you run, climb, fall, get hit or use a power
 - **Which of the powers that are now off do you miss?** Default: none come back by themselves. Running along walls would be the first, since it is so much The Matrix, then lifting people
 - **Is a quarter of a minute of fast flight too short, and is the view from behind close enough?** Default: fifteen seconds at speed, thirty hanging still, and 3.3 meters that grow with speed. When you fly and Speed are settings
 - **Should your hands do anything while you fly?** Default: only Listen
@@ -31,3 +32,4 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Does the gun stay?** Default: it's on until Alex has played with it. Claude would keep the borrowed aim and the fear, and could do without the rest
 - **Should the gun be something you find, not something you have?** Default: you have it from the start, so that it's quick to try
 - **Is a climb too slow now?** Default: a third longer than before, 0.4 seconds for a wall as high as your chest
+- **Do the new guns sound right, and are they too loud?** Default: a shot sits about level with a full fight in the music and ducks it for a moment. The pistol measures a little quieter than the old one, with a longer tail. Old and new are side by side on the listening page

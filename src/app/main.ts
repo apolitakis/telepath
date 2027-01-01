@@ -112,6 +112,8 @@ const controls = new Controls(window, settings);
 const pages = new Pages(settings);
 const voices = new Voices();
 const sound = new Sound(settings);
+sound.walls = (x, y, z, dx, dy, dz, far) => world.space.ray(x, y, z, dx, dy, dz, far, false)?.t ?? null;
+if (!options.mute) sound.load();
 controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
 
@@ -984,7 +986,8 @@ function frame(now: number): void {
     perf.textContent = `${times.length} fps`;
   } else if (settings.fps === 2) {
     const { render, memory } = view.renderer.info;
-    perf.textContent = `${times.length} fps\n${(performance.now() - now).toFixed(1)} ms script\n${render.calls} draws, ${Math.round(render.triangles / 1000)}k triangles\n${memory.geometries} meshes, ${memory.textures} textures\n${view.canvas.width} x ${view.canvas.height}`;
+    const { nodes, lost } = sound.health();
+    perf.textContent = `${times.length} fps\n${(performance.now() - now).toFixed(1)} ms script\n${render.calls} draws, ${Math.round(render.triangles / 1000)}k triangles\n${memory.geometries} meshes, ${memory.textures} textures\n${view.canvas.width} x ${view.canvas.height}\n${nodes} sound nodes, ${lost.toFixed(1)} s of sound lost`;
   }
 }
 

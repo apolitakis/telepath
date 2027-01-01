@@ -1,0 +1,65 @@
+import { PerspectiveCamera, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { Arms, type Move } from '../src/render/arms.ts';
+import { Hand, POSES } from '../src/render/hands.ts';
+import { newPlayer, type Player } from '../src/sim/player.ts';
+
+const DT = 1 / 60;
+const camera = new PerspectiveCamera(52, 16 / 9, 0.01, 10);
+camera.updateMatrixWorld();
+/** How far up the picture the highest part of a hand reaches: -1 is the lower edge. */
+function top(hand: Hand): number {
+  hand.root.updateMatrixWorld(true);
+  const at = new Vector3();
+  return Math.max(...[0, 1, 2, 3, 4].map((f) => at.copy(hand.tip(f)).project(camera).y), hand.palm(at).project(camera).y, at.setFromMatrixPosition(hand.root.matrixWorld).project(camera).y);
+}
+const player = (now: Partial<Player> = {}): Player => Object.assign(newPlayer(0, 0, 0, 0), now);
+function play(arms: Arms, hand: Hand, p: Player, seconds: number, stride = (_t: number): number => 0): number[] {
+  const out: number[] = [];
+  for (let t = 0; t < seconds; t += DT) {
+    arms.pass(p, false, DT);
+    const { pose, stiff, damp }: Move = arms.pose(p, 'right', stride(t), t, 1);
+    hand.go(pose, stiff, damp);
+    hand.update(DT, [0, 0, 0], [0, 0, 0]);
+    out.push(top(hand));
+  }
+  return out;
+}
+
+describe('arms', () => {
+  it('stay out of the picture while you stand, walk and step off a curb', () => {
+    const [arms, hand] = [new Arms(), new Hand(1)];
+    expect(Math.max(...play(arms, hand, player(), 0.5), ...play(arms, hand, player({ vz: -4.4 }), 2, (t) => t * 7), ...play(arms, hand, player({ grounded: false, offGround: 4 }), 0.1))).toBeLessThan(-1.1);
+  });
+
+  it('swing into it and out of it again in a sprint', () => {
+    const [arms, hand] = [new Arms(), new Hand(1)];
+    const tops = play(arms, hand, player({ running: true, vz: -7 }), 3, (t) => t * 11.6).slice(60);
+    expect(Math.max(...tops)).toBeGreaterThan(-0.5);
+    expect(Math.min(...tops)).toBeLessThan(-1);
+  });
+
+  it('come up for a fall, a hit, a dash and a hard landing, and go back down', () => {
+    for (const how of ['fall', 'hit', 'dash', 'land'] as const) {
+      const [arms, hand] = [new Arms(), new Hand(1)];
+      if (how === 'hit') arms.hurt();
+      if (how === 'dash') arms.dash();
+      if (how === 'land') arms.land(14);
+      expect(Math.max(...play(arms, hand, player(how === 'fall' ? { grounded: false, offGround: 30, vy: -9 } : {}), 0.5)), how).toBeGreaterThan(-0.9);
+      expect(play(arms, hand, player(), 1.5).at(-1), how).toBeLessThan(-1.1);
+    }
+  });
+
+  it('wait a moment after a power, and start the next one right under the picture', () => {
+    const [arms, hand] = [new Arms(), new Hand(1)];
+    hand.snap(POSES.ready);
+    arms.used('right');
+    expect(play(arms, hand, player(), 0.8).at(-1)).toBeGreaterThan(-1);
+    expect(play(arms, hand, player(), 2).at(-1)).toBeLessThan(-1.1);
+    hand.near();
+    expect(top(hand)).toBeLessThan(-1);
+    hand.go(POSES.jab, 2600, 0.85);
+    hand.update(DT * 2, [0, 0, 0], [0, 0, 0]);
+    expect(top(hand)).toBeGreaterThan(-1);
+  });
+});

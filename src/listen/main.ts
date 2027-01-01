@@ -3,13 +3,17 @@ import { FEELINGS } from '../audio/feelings.ts';
 import { Minds, REACH, type Mind } from '../audio/minds.ts';
 import { createMixer, type Mixer } from '../audio/mixer.ts';
 import { Player } from '../audio/player.ts';
+import { note } from '../audio/release.ts';
+import { loadSamples } from '../audio/samples.ts';
 import { AIM, CASTS, HITS, SOUNDS, TASTE, type CastName, type HitName, type SoundName, type SoundOptions } from '../audio/sfx.ts';
 import { barsOf, LEVELS, notesOf, PHRASE, type Layer } from '../audio/song.ts';
 import { SONGS, TRACKS, type SongName } from '../audio/songs/index.ts';
 import { seenFrom } from '../audio/space.ts';
 import { Wings } from '../audio/wings.ts';
 import { h } from '../ui/dom.ts';
+import { FIRING, PLACES, type Beat, type Place } from './firing.ts';
 import { asText, Notes, type Note } from './notes.ts';
+import { OLD_GUNS } from './old-guns.ts';
 
 /** The page Alex judges the sound on. `npm run listen` builds it, and `docs/SOUND.md` says how the notes come back. */
 
@@ -46,7 +50,15 @@ const KITS: [string, [string, SoundName | 'wings', SoundOptions?][]][] = [
   ['Any kit', [['A cast finds nobody', 'fizzle', { how: 0 }], ['A cast falls short', 'fizzle', { how: 1 }], ['A mind refuses', 'refuse', { who: 1 }], ['A helmet comes off', 'helmet', { who: 1 }]]],
   ['Things', [['Pick up a kit', 'pick'], ['Turn the post', 'post'], ['Grab the prize', 'prize'], ['Drop it', 'drop'], ['Get out with it', 'win']]],
 ];
-const SCOPES = ['This moment', 'The whole song', 'The minds', 'Spike', 'Powers and people', 'Anything else'] as const;
+/** How a gun sounded before the recordings, beside the same gun now. */
+const BEFORE: Record<string, [string, Beat[]][]> = { pistol: [['Old shots', FIRING.pistol.shots], ['Old reload', FIRING.pistol.reload]] };
+const guard = (name: string, meters: number, slow = 0): [string, SoundName, SoundOptions] => [name, 'shot', { who: 1, slow, from: { x: meters * 0.5, y: 0, z: -meters * 0.87 } }];
+const BULLETS: [string, [string, SoundName, SoundOptions?][]][] = [
+  ['A guard fires', [guard('5 meters away', 5), guard('20 meters', 20), guard('60 meters', 60), guard('In slow time', 8, 1)]],
+  ['It hits', [['A wall', 'hole', { who: 1 }], ['Armor that holds', 'ping', { who: 1 }], ['A plate breaks', 'plate', { who: 1 }], ['A body', 'flesh', { who: 1 }]]],
+  ['In your hands', [['Draw', 'draw'], ['Put away', 'stow'], ['Empty', 'dry'], ['Throw it', 'toss'], ['It lands', 'clatter', { who: 1 }], ['Shelves rush in', 'racks'], ['Take one', 'choose', { gun: 'carbine' }]]],
+];
+const SCOPES = ['This moment', 'The whole song', 'The guns', 'The minds', 'Spike', 'Powers and people', 'Anything else'] as const;
 const DRAFT = 'telepath.sound-draft';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -61,6 +73,8 @@ let hearing = 0;
 /** The instruments that play alone, by their place in the song. Empty means everybody plays. */
 const alone = new Set<number>();
 let lastKit = '';
+let lastGun = '';
+let place: Place = 'street';
 /** The moment a note is about is taken at its first letter. */
 interface Moment { song: SongName; bar: number; level: number; alone?: string[] }
 let pinned: Moment | null = null;
@@ -122,7 +136,14 @@ function tick(): void {
 function sound(name: SoundName, options: SoundOptions = {}, late = 0): void {
   const { ctx, mixer } = wake();
   const from = options.who ? seenFrom(EARS, 3, 0, -3) : undefined;
-  SOUNDS[name](mixer, ctx.currentTime + 0.01 + late, { from, ...options });
+  note(() => SOUNDS[name](mixer, ctx.currentTime + 0.01 + late, { from, ...options }));
+}
+/** A few seconds with a gun. The recordings may still be on their way, so the first click waits for them. */
+async function shoot(gun: string, beats: Beat[], all: Partial<typeof SOUNDS> = {}): Promise<void> {
+  const { ctx, mixer } = wake();
+  await loadSamples();
+  const start = ctx.currentTime + 0.03;
+  for (const b of beats) note(() => (all[b.what as SoundName] ?? SOUNDS[b.what as SoundName])(mixer, start + b.at, { gun, how: b.how, lean: b.lean, around: PLACES[place].around }));
 }
 /** The hit comes as long after the cast as it takes to cross a room. */
 function spike(hit: SoundName): void {
@@ -394,10 +415,11 @@ function describe(): string {
   const m = moment();
   if (scope === 0) return `${SONGS[m.song].name}, bar ${m.bar + 1}, ${LEVELS[m.level]}${m.alone?.length ? `, only ${m.alone.join(' and ')}` : ''}`;
   if (scope === 1) return SONGS[m.song].name;
+  if (scope === 2) return `The guns${lastGun && `, last heard: ${lastGun}`}, ${PLACES[place].name.toLowerCase()}`;
   const loud = Object.entries(LOUD).find(([, v]) => v === loudness)![0].toLowerCase();
-  if (scope === 2) return `The minds, ${HEARING[hearing].toLowerCase()}, ${loud}`;
-  if (scope === 3) return `Spike: ${CAST_NAMES[TASTE.cast].toLowerCase()}, then ${HIT_NAMES[TASTE.hit].toLowerCase()}`;
-  return scope === 4 ? `Powers and people${lastKit && `, last heard: ${lastKit.toLowerCase()}`}` : 'Anything else';
+  if (scope === 3) return `The minds, ${HEARING[hearing].toLowerCase()}, ${loud}`;
+  if (scope === 4) return `Spike: ${CAST_NAMES[TASTE.cast].toLowerCase()}, then ${HIT_NAMES[TASTE.hit].toLowerCase()}`;
+  return scope === 5 ? `Powers and people${lastKit && `, last heard: ${lastKit.toLowerCase()}`}` : 'Anything else';
 }
 
 function saveNote(): void {
@@ -502,6 +524,7 @@ const choices = [
     TASTE.hit = n;
     spike('jab');
   }),
+  choice('places', (Object.keys(PLACES) as Place[]).map((n) => [PLACES[n].name, n]), () => place, (n) => (place = n)),
   choice('scope', SCOPES.map((n, i) => [n, i]), () => scope, (i) => {
     scope = i;
     keepDraft();
@@ -591,6 +614,36 @@ for (const [kit, sounds] of KITS) {
     row.append(b);
   }
   $('kits').append(h('h3', null, kit), row);
+}
+
+void loadSamples();
+/** One line of the guns: a name, and what there is to hear. */
+function gunRow(name: string, sounds: [string, () => void][]): void {
+  $('guns-all').append(h('h3', null, name), h('div.choice', { role: 'group', 'aria-label': name }, ...sounds.map(([label, run]) => {
+    const b = h('button', { type: 'button' }, label);
+    b.addEventListener('click', () => {
+      lastGun = `${name}, ${label.toLowerCase()}`;
+      run();
+    });
+    return b;
+  })));
+}
+for (const [gun, { name, shots, reload }] of Object.entries(FIRING)) {
+  gunRow(name, [
+    ['Fire', () => void shoot(gun, shots)],
+    [gun === 'taken' ? 'Take it from a guard' : gun === 'twins' ? 'Throw both, draw two' : 'Reload', () => void shoot(gun, reload)],
+    ...(BEFORE[gun] ?? []).map(([label, beats]): [string, () => void] => [label, () => void shoot(gun, beats, OLD_GUNS)]),
+  ]);
+}
+for (const [name, sounds] of BULLETS) {
+  const now = sounds.map(([label, what, options]): [string, () => void] => [label, () => void loadSamples().then(() => sound(what, { around: PLACES[place].around, ...options }))]);
+  if (name === 'A guard fires') {
+    now.push(['Old shot, 5 meters', () => {
+      const { ctx, mixer } = wake();
+      note(() => OLD_GUNS.shot(mixer, ctx.currentTime + 0.01, { from: { x: 2.5, y: 0, z: -4.35 } }));
+    }]);
+  }
+  gunRow(name, now);
 }
 
 let words = '';

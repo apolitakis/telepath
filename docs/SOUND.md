@@ -1,6 +1,6 @@
 # Music and sound
 
-Everything is synthesized in `src/audio`, which came from Virulent. Nobody has judged it by ear yet. Alex does that on a private page: https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9. It plays the game's own code, so what it plays is what the game plays.
+Everything but the guns is synthesized in `src/audio`, which came from Virulent. The guns are recordings, see Guns below. Nobody has judged it by ear yet. Alex does that on a private page: https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9. It plays the game's own code, so what it plays is what the game plays.
 
 ## Using it
 
@@ -32,6 +32,9 @@ Everything is synthesized in `src/audio`, which came from Virulent. Nobody has j
 | `player.ts`, `heat.ts` | Bar lines, and which level tension calls for |
 | `feelings.ts`, `minds.ts` | The five feelings, and who is heard from where |
 | `wings.ts` | The paper flutter of a drone, for as long as it flies |
+| `guns.ts` | The guns and what bullets hit, from recordings |
+| `samples.ts` | Loads the recordings and picks a take, never the same one twice in a row |
+| `walls.ts` | Which walls stand around a shot, and how they answer |
 | `sfx.ts` | Everything else. Spike has three casts and three hits, and `TASTE` says which the game plays |
 
 On Alex's page a click on an instrument plays it alone, and more clicks add others. It rests at some levels: alone it then plays as loud as at the nearest level that has it. Only that page pays for it, with `new Player(mixer, true)`.
@@ -40,13 +43,41 @@ Loudness can't show a wrong note: the lead once played an A for every note, and 
 
 **Leads stay small.** The music plays behind a fight, so a tune keeps within a fifth, with at most 13 notes in eight bars, and sits well under the bass. Deep Survey, Nobody Home Upstairs, Curfew and Last Train Down have none at Fight and Losing. What makes those levels fuller is rhythm: `wire`, `chop`, `clang`, `ride`, `braam` and sequencers of odd lengths. A test holds the range.
 
+**Everything that ends is let go.** A source that stops leaves its gains and filters connected, and the audio thread works them out until the browser happens to collect its garbage. That once broke up the sound after a minute. `note` in `release.ts` takes a sound apart when its last source ends, so: make every node through the mixer's `ctx`, inside the function of the sound, and give every source an end. A test checks each instrument and sound. `node tools/endure.ts` plays a loud fight for half a minute and fails if the sound can't keep up. In the game, Frame rate on Everything shows the nodes at work and the seconds lost.
+
 `npm run sounds` renders it all to `out/sounds` with pictures and loudness. `-- jab curfew` renders only names with those words.
+
+## Guns
+
+Shots, slides, bolts and cases are cut from real recordings, all free of conditions (CC0, see `docs/CREDITS.md`). A listening study found that people prefer recorded gunshots to synthesized ones ([paper](https://core.ac.uk/download/77040887.pdf)), and the old synthesized guns agreed with it. They live on in `src/listen/old-guns.ts`, for the listening page only.
+
+**How a shot is built,** the way sound designers describe it ([Splice](https://splice.com/blog/design-weapon-sound-video-games/), [Violet Recording](https://violetrecording.com/how-to-design-weapon-sounds/), [Game Audio wiki](https://gameaudio.fandom.com/wiki/Gun_design_chatlog)): each layer has one job.
+
+1. `crack`, the first 30 ms, without bass
+2. The body: a close microphone, squeezed and distorted
+3. `bloom`: a raw recording is a needle of 10 ms and then silence, so its first 28 ms are smeared into noise that dies slowly. Without it every gun is a kick drum
+4. `thump`, 40 to 120 Hz, and only a little
+5. In the game: the slide or bolt, brass on the ground, echoes, and the air of the place
+
+**Echoes come from the real walls.** `around()` in `walls.ts` sends 16 feelers out from a shot. Each wall throws back the same gun through a far microphone, after the time sound needs, from its own side. A roof gives the sound of a room. Fast guns get fewer echoes, or they turn into mush.
+
+**A guard's shot** fades from the close microphone to the middle one to the far one over distance. Slow time plays everything deeper and longer.
+
+**A new gun:** add it to `SHOTS` and `HANDS` in `tools/bang/recipe.py`, bake, add it to `VOICES` and `LOADING` in `guns.ts` and to `FIRING` in `src/listen/firing.ts`. Until then it sounds like the pistol. A happening says which gun it was in `gun`, and `how` is how long a movement takes, in seconds.
+
+**Baking** takes half a minute and needs numpy, scipy, soundfile and ffmpeg. It writes `public/sounds/*.wav` and `src/assets/gun-sounds.json`:
+
+    git clone --filter=blob:none --no-checkout https://github.com/buddingmonkey/FreeFirearmsSFXLibrary lib   # then check out only the folders in recipe.py, all of it is 3.4 GB
+    npm pack game-sound-effects@0.2.6                                                                       # then unpack it
+    python3 tools/bang/bake.py lib package/public/sounds
+
+The files are WAV, since a private page serves them and MP3 adds a delay at the start. `npm run sounds -- gun-` renders every gun in a street, a plaza and a room. If the files don't load, every sound has a plain synthesized stand-in.
 
 ## Alex's notes
 
 1. They are in the page's database (slug `913a269b-4242-4fda-a9c8-16c5a6a67b9e`), collection `notes`: `about` says the place in words, `song`, `bar` (from 0) and `level` say it exactly, and `build` is the commit that was playing
 2. Change the sound and check it with `npm run sounds`
 3. Write what was done into the note's `answer`, in one plain line. It shows under the note
-4. `npm run listen` builds the page into `out/listen/index.html`. Publish it over the same page, never a new one, and keep its declared `db` and `comments`
+4. `npm run listen` builds the page into `out/listen`. Publish `index.html` and `sounds/*.wav` over the same page, never a new one, and keep its declared `db` and `comments`
 
 For a matter of taste, keep the old version beside the new one so that Alex can switch between them.

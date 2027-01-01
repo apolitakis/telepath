@@ -1,4 +1,5 @@
 import type { Stems } from './instruments.ts';
+import { note } from './release.ts';
 
 /** What each level of tension is called, from strolling to nearly dead. */
 export const LEVELS = ['Unnoticed', 'Suspected', 'Hunted', 'Fight', 'Losing'] as const;
@@ -188,7 +189,7 @@ export function compose(song: Song): Track {
         const v = alone?.layers.has(i) ? loudAlone(layer, level) : layer.loud[level];
         const n = v > 0 ? bars[bar][step] : undefined;
         const tide = layer.moves ? (layer.moves * (1 - Math.cos((((bar % PHRASE) + step / 16) / PHRASE) * 2 * Math.PI))) / 2 : 0;
-        if (n) layer.play(alone?.stems[i] ?? s, at, { midi: n.midi, seconds: n.long * sd, v: v * n.v, open: Math.min(1, OPEN[level] + tide), accent: n.accent, slideTo: n.slideTo });
+        if (n) note(() => layer.play(alone?.stems[i] ?? s, at, { midi: n.midi, seconds: n.long * sd, v: v * n.v, open: Math.min(1, OPEN[level] + tide), accent: n.accent, slideTo: n.slideTo }));
       }
     },
   };

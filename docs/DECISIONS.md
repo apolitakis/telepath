@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The build may be as large as it needs,** 2027-01-01. Alex said not to worry about file size. The check stops at 900 MB, only to catch a mistake. Undo `LIMIT_MB` in `tools/check-build.ts`
 - **The powers are taught on a rooftop across the canal,** 2027-01-01. Alex asked for a tutorial with its own map. A roof is small, looks down on the market where the game begins, and has no door to get lost behind. The first lesson is a course to climb, and after it stands with the powers start the others in any order. The lift goes down to the city. Undo `HIGH` in `src/app/main.ts`
 - **Steam and mist are volumes, not pictures of puffs,** 2027-01-01. Alex wanted far more detail in the smoke. Every pixel walks through them, and each side takes the color of the sign it faces. The Smoke setting turns them back into flat puffs, and puddles always mirror the flat ones. Undo `src/render/smoke.ts`
 - **The smog drifts in banks,** 2027-01-01. An even haze looked like a gray filter. Undo `bank` in `src/render/night-air.ts`

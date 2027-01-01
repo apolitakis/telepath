@@ -8,6 +8,7 @@
  *   tank     falls out of the sky, hovers on the street, and has a cannon. Its commander stands in the hatch
  */
 import { enlist, inSight, spotNear } from './alarm.ts';
+import { fling } from './lucid.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { PLAYER, ruling } from './mind.ts';
 import { clearView, hit, known, sound, unhelm, type Person } from './people.ts';
@@ -84,16 +85,30 @@ function open(w: World, s: Spot, r: number): boolean {
   return w.space.fits(s.x, s.y + 0.75, s.z, r, 40, false);
 }
 
+/** The towers around the block are only scenery to whoever walks. */
+function inTower(w: World, x: number, y: number, z: number, r: number): boolean {
+  for (const t of w.alarm.response?.towers ?? []) if (y < t.h + r && Math.abs(x - t.x) < t.w / 2 + r && Math.abs(z - t.z) < t.d / 2 + r) return true;
+  return false;
+}
+/** Whether something can fly there in a straight line. */
+function straight(w: World, a: Spot, b: Spot, r: number): boolean {
+  if (!w.space.clear(a.x, a.y, a.z, b.x, b.y, b.z)) return false;
+  for (let i = 0; i <= 12; i++) if (inTower(w, a.x + ((b.x - a.x) * i) / 12, a.y + ((b.y - a.y) * i) / 12, a.z + ((b.z - a.z) * i) / 12, r)) return false;
+  return true;
+}
+
 /** Sends one, if there is a place for it. Looks at a few places a call. */
 export function summon(w: World, kind: Ride, load: string[]): boolean {
   const { alarm } = w;
   const { dice } = alarm;
   if (kind === 'gunship') {
-    for (let i = 0; i < 8; i++) {
+    // From far down a street if there is one, and else from straight above.
+    for (let i = 0; i < 12; i++) {
       const turn = dice.range(0, 6.283);
-      const y = Math.max(alarm.at.y, 0) + 34 + i * 6;
-      const [x, z] = [alarm.at.x + cos(turn) * 70, alarm.at.z + sin(turn) * 70];
-      if (!w.space.fits(x, y, z, 4, 4, false)) continue;
+      const far = i < 8 ? 76 - i * 6 : 20;
+      const y = Math.max(alarm.at.y, 0) + (i < 8 ? 30 : 74);
+      const [x, z] = [alarm.at.x + cos(turn) * far, alarm.at.z + sin(turn) * far];
+      if (!free(w, x, y, z) || !straight(w, { x: alarm.at.x, y, z: alarm.at.z }, { x, y, z }, 3)) continue;
       board(w, add(w, kind, { x, y, z }, { x, y, z }, [], turn), load[0]);
       return true;
     }
@@ -101,8 +116,9 @@ export function summon(w: World, kind: Ride, load: string[]): boolean {
   }
   const r = kind === 'tank' ? 2.1 : 1.9;
   let asked = 0;
+  const wide = Math.min(90, 38 + alarm.tries++ * 5);
   for (let i = 0; i < 10; i++) {
-    const s = spotNear(w, alarm.at, kind === 'tank' ? 12 : 9, 38);
+    const s = spotNear(w, alarm.at, kind === 'tank' ? 12 : 9, wide);
     if (!s || length(s.x - w.player.x, s.z - w.player.z) < 8 || !open(w, s, r)) continue;
     if (alarm.vehicles.some((v) => length(v.spot.x - s.x, v.spot.z - s.z) < 7)) continue;
     if (kind === 'tank') {
@@ -118,7 +134,7 @@ export function summon(w: World, kind: Ride, load: string[]): boolean {
     for (let k = 0; k < 6; k++) {
       const turn = dice.range(0, 6.283);
       const from = { x: s.x + cos(turn) * 62, y: s.y + 40, z: s.z + sin(turn) * 62 };
-      if (!w.space.clear(s.x, s.y + 4, s.z, from.x, from.y, from.z)) continue;
+      if (!straight(w, { x: s.x, y: s.y + 4, z: s.z }, from, 2)) continue;
       add(w, kind, s, from, load, turn);
       return true;
     }
@@ -133,6 +149,7 @@ function add(w: World, kind: Ride, spot: Spot, from: Spot, load: string[], turn:
   };
   v.turret = v.yaw;
   w.alarm.vehicles.push(v);
+  w.alarm.tries = 0;
   tell(w, 'inbound', kind === 'tank' ? 2 : 1, spot.x, spot.y, spot.z);
   return v;
 }
@@ -195,7 +212,7 @@ function over(w: World, v: Vehicle): boolean {
   const done = v.phase === 'go' ? v.t > 420 || (v.t > 200 && !inSight(w, v.x, v.y, v.z)) : v.phase === 'wreck' && v.t > 1800 && !inSight(w, v.x, v.y, v.z);
   if (!done) return false;
   const p = w.people[v.crew - 1];
-  if (p?.aboard === v.id) Object.assign(p, { aboard: 0, gone: true, down: true, y: -60, report: 0, call: 0, says: null });
+  if (p?.aboard === v.id) Object.assign(p, { aboard: 0, gone: true, down: true, y: -60, report: 0, call: 0, says: null, limp: null, rise: null, borne: null });
   return true;
 }
 
@@ -373,7 +390,7 @@ function point(v: Vehicle, at: Spot, speed: number): boolean {
   return Math.abs(d) < 0.12;
 }
 
-const free = (w: World, x: number, y: number, z: number): boolean => w.space.fits(x, y - 0.6, z, 3, 3.4, false);
+const free = (w: World, x: number, y: number, z: number): boolean => w.space.fits(x, y - 0.6, z, 3, 3.4, false) && !inTower(w, x, y, z, 3.5);
 
 function fly(w: World, v: Vehicle): void {
   const { p, at, sure, rules } = intent(w, v);
@@ -388,7 +405,7 @@ function fly(w: World, v: Vehicle): void {
     v.turret = p!.yaw;
     v.pitch = p!.pitch;
     v.yaw += turned(v.yaw, p!.yaw - Math.PI / 2) * 0.05;
-  } else if (v.phase === 'go') [wx, wy, wz] = [cos(v.turn) * 13, 7, sin(v.turn) * 13];
+  } else if (v.phase === 'go') [wx, wy, wz] = [cos(v.turn) * Math.min(13, v.t / 16), 9, sin(v.turn) * Math.min(13, v.t / 16)];
   else if (rules === 'grief') wy = w.space.floor(v.x, v.y, v.z, 2) < v.y - 1 ? -2.2 : 0;
   else {
     const scared = rules === 'fear';
@@ -398,7 +415,7 @@ function fly(w: World, v: Vehicle): void {
     const [dx, dy, dz] = [at.x + cos(v.turn) * wide - v.x, high - v.y, at.z + sin(v.turn) * wide - v.z];
     const l = Math.max(0.1, length(dx, dz));
     const speed = Math.min(scared ? 15 : 12, l * 0.9);
-    [wx, wy, wz] = [(dx / l) * speed, clamp(dy * 0.8, -6, 7), (dz / l) * speed];
+    [wx, wy, wz] = [(dx / l) * speed, clamp(dy * 0.8, -11, 7), (dz / l) * speed];
     const way = turnTo(at.x - v.x, at.z - v.z, v.yaw);
     // The gunner's door looks at you, and on a long way it flies nose first.
     const want = l > 26 ? turnTo(dx, dz, v.yaw) : way - Math.PI / 2;
@@ -537,7 +554,7 @@ function drive(w: World, v: Vehicle): void {
   const fast = length(v.vx, v.vz);
   if (fast > 2.5) for (const o of w.people) {
     if (o.down || o.aboard || o.borne || Math.abs(o.y - v.y) > 1.4 || length(o.x - v.x - (v.vx / fast) * 2.6, o.z - v.z - (v.vz / fast) * 2.6) > 1.5) continue;
-    throwOff(w, o, v.vx * 0.9, 2.6, v.vz * 0.9);
+    fling(w, o, v.vx * 0.9, 2.6, v.vz * 0.9, v.crew);
   }
 }
 
@@ -612,17 +629,10 @@ export function dent(w: World, v: Vehicle, much: number, x: number, y: number, z
   if (p) {
     p.aboard = v.crew = 0;
     unhelm(w, p);
-    throwOff(w, p, v.vx + w.alarm.dice.range(-3, 3), 6.5, v.vz + w.alarm.dice.range(-3, 3));
+    fling(w, p, v.vx + w.alarm.dice.range(-3, 3), 6.5, v.vz + w.alarm.dice.range(-3, 3));
     hit(w, p, { hurt: 45, daze: 60, dx: 0, dz: 0, by: PLAYER });
   }
   if (v.kind === 'tank') blast(w, v.x, v.y + 1.4, v.z, 5.5, -1);
-}
-
-function throwOff(w: World, o: Person, vx: number, vy: number, vz: number): void {
-  if (o.down) return;
-  Object.assign(o, { borne: 'flung', flew: 0, grounded: false, call: 0, way: null, cover: null, vx, vy, vz });
-  const l = Math.max(0.1, length(vx, vz));
-  o.knock = { x: vx / l, z: vz / l, how: 50, tick: w.tick };
 }
 
 function shake(o: Person, x: number, y: number, z: number, r: number): void {
@@ -639,14 +649,16 @@ export function blast(w: World, x: number, y: number, z: number, r: number, by: 
     if (l < r + 2 && v.phase !== 'come') dent(w, v, 130 * (1 - l / (r + 3)) + 20, x, y, z);
   }
   for (const o of w.people) {
-    if (o.down || o.aboard) continue;
+    if ((o.down && !o.limp) || o.gone || o.aboard) continue;
     const [dx, dy, dz] = [o.x - x, o.y + 0.9 - y, o.z - z];
     const l = Math.max(0.3, length3(dx, dy, dz));
     if (l > r) continue;
     const near = 1 - l / r;
-    unhelm(w, o);
-    hit(w, o, { hurt: 25 + 90 * near, daze: 60, dx: dx / l, dz: dz / l, by });
-    throwOff(w, o, (dx / l) * (4 + near * 8), 3.5 + near * 4, (dz / l) * (4 + near * 8));
+    if (!o.down) {
+      unhelm(w, o);
+      hit(w, o, { hurt: 25 + 90 * near, daze: 60, dx: dx / l, dz: dz / l, by });
+    }
+    fling(w, o, (dx / l) * (4 + near * 8), 3.5 + near * 4, (dz / l) * (4 + near * 8), by);
   }
   const { player: p } = w;
   const [dx, dy, dz] = [p.x - x, p.y + 0.9 - y, p.z - z];

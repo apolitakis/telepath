@@ -5,7 +5,7 @@ import { STILL, type InputFrame } from '../src/sim/input.ts';
 import { believe, feel, PLAYER, remember } from '../src/sim/mind.ts';
 import { hit, type Cast } from '../src/sim/people.ts';
 import { createWorld, step, type Happening, type World } from '../src/sim/world.ts';
-import { dent, hullAhead } from '../src/sim/vehicles.ts';
+import { blast, dent, hullAhead } from '../src/sim/vehicles.ts';
 
 const place = { boxes: BLOCK, doors: DOORS, start: START };
 const spare = createWorld(place, 'spare');
@@ -145,5 +145,33 @@ describe('the police', () => {
     const v = s.w.alarm.vehicles.find((o) => o.kind === 'tank')!;
     expect(hullAhead(s.w, v.x, v.y + 10, v.z, 0, -1, 0, 20)?.v).toBe(v);
     expect(hullAhead(s.w, v.x + 9, v.y + 1, v.z, 1, 0, 0, 20)?.v).not.toBe(v);
+  });
+
+  it('keep the gunship out of the towers, and bring it close', () => {
+    const towers = [{ x: 0, z: 40, w: 30, d: 20, h: 90 }, { x: -48, z: 0, w: 20, d: 60, h: 120 }, { x: 44, z: 0, w: 20, d: 60, h: 120 }];
+    const s = scene([passer(3, 12)]);
+    s.w.alarm.response = { ...RESPONSE, towers };
+    want(s.w, 4);
+    let near = Infinity;
+    for (let i = 0; i < 1500; i++) {
+      s.run(1);
+      for (const v of s.w.alarm.vehicles) {
+        if (v.kind !== 'gunship' || v.phase !== 'work') continue;
+        expect(towers.some((t) => v.y < t.h && Math.abs(v.x - t.x) < t.w / 2 && Math.abs(v.z - t.z) < t.d / 2), `tick ${i}`).toBe(false);
+        near = Math.min(near, Math.hypot(v.x - s.w.player.x, v.y, v.z - s.w.player.z));
+      }
+    }
+    expect(near).toBeLessThan(26);
+  });
+  it('blow bodies through the air, and blame nobody who did not do it', () => {
+    const s = scene([passer(3, 2), passer(0, -3)]);
+    s.run(5);
+    const [a] = s.w.people;
+    blast(s.w, a.x + 1, 0.5, a.z, 4.4, 2);
+    s.run(8);
+    expect(a.limp).not.toBeNull();
+    expect(a.x).toBeLessThan(2.9);
+    s.run(900);
+    expect(Number.isFinite(a.x + a.y + a.z)).toBe(true);
   });
 });

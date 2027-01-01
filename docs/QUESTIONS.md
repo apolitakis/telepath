@@ -31,3 +31,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Does the gun stay?** Default: it's on until Alex has played with it. Claude would keep the borrowed aim and the fear, and could do without the rest
 - **Should the gun be something you find, not something you have?** Default: you have it from the start, so that it's quick to try
 - **Is a climb too slow now?** Default: a third longer than before, 0.4 seconds for a wall as high as your chest
+- **Do the five steps of police come at the right speed?** Default: a step for every one or two calls that get through, and about 20 seconds without news before it cools. The numbers are in `src/content/alarm.ts`
+- **Should police stay away until you turn them on?** Default: they're on everywhere but in lessons, the demonstration and on the rooftop, and the setting Police turns them off

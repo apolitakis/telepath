@@ -2,11 +2,13 @@ import { Bone, BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, Plan
 import { FEELING } from '../content/feelings.ts';
 import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
 import { headOf, newPerson, type Person } from '../sim/people.ts';
+import type { Doll } from '../sim/doll.ts';
 import type { Zone } from '../sim/guns.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial } from './body.ts';
 import { sculpt, sculptParts } from './clay.ts';
+import { Drape } from './drape.ts';
 import { Drone } from './drone.ts';
 import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 import { Real, realOf, type Joints } from './real.ts';
@@ -68,11 +70,11 @@ const STANCES = {
   door: { ...STAND, handR: [0.07, 1.16, -0.44], handL: [-0.07, 1.16, -0.44], lean: 0.16, nod: 0.02, hunch: 0.3, sink: 0.05, gunDown: 0, gunSide: 0 },
   hatch: { ...STAND, handR: [0.3, 1.0, -0.26], handL: [-0.3, 1.0, -0.26], lean: 0.08, nod: 0.02, hunch: 0.15, gunDown: 0, gunSide: 0 },
   daze: { ...STAND, handR: [0.13, 1.66, -0.1], handL: [-0.13, 1.68, -0.1], lean: 0.12, nod: 0.25, hunch: 0.6, sink: 0.08, gunDown: 1.2, gunSide: 0.6 },
-  /** Nothing under the feet, and nothing to hold on to. */
-  hung: { ...STAND, handR: [0.44, 1.36, -0.12], handL: [-0.42, 1.44, -0.06], lean: -0.14, nod: -0.16, hunch: 0.5, gunDown: 1.1, gunSide: 0.9 },
-  flung: { ...STAND, handR: [0.34, 1.3, -0.42], handL: [-0.34, 1.34, -0.42], lean: 0.5, nod: 0.4, hunch: 0.2, gunDown: 0.5, gunSide: 0.8 },
   crack: { ...STAND, handR: [0.3, 1.0, -0.22], handL: [-0.3, 1.06, -0.18], lean: 0.42, nod: 0.5, hunch: 0, sink: 0.36, gunDown: 1.3, gunSide: 0.6 },
 } as const satisfies Record<string, Stance>;
+/** The wrist of a scanned person is behind the grip, and the grip is in the palm. */
+const PALM = new Vector3(-0.028, 0.035, -0.085);
+const NO_PALM = new Vector3();
 /** What people without a gun do with their hands while nothing happens. */
 const IDLE: readonly Stance[] = [
   { ...STAND, handR: [0.26, 0.84, -0.03], handL: [-0.26, 0.84, -0.05], loose: 1 },
@@ -120,9 +122,7 @@ class Body implements Shown {
   private knocked = -999;
   private kick = 0;
   private shots = 0;
-  private fell = 0;
-  private fallX = 0;
-  private fallZ = 1;
+  private readonly drape = new Drape();
   private readonly tails = [0, 0];
   private struck = 0;
   /** Seconds the body still hangs in the moment of a hit. */
@@ -237,7 +237,6 @@ class Body implements Shown {
   private seconds = 0;
   private stance(p: Person): Stance {
     if (p.says?.text === 'hands' && this.tick - p.says.tick < 100) return STANCES.hands;
-    if (p.borne) return p.borne === 'held' ? STANCES.hung : STANCES.flung;
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
     const rules = ruling(p.mind);
     if (p.aboard && rules !== 'fear' && rules !== 'grief') return this.mans === 'tank' ? STANCES.hatch : STANCES.door;
@@ -294,7 +293,6 @@ class Body implements Shown {
       this.struck = this.shot || p.borne || p.flew > 0 ? 0 : how;
       this.shot = false;
       this.still = how > 1 ? 0.085 : 0.035;
-      if (p.down) [this.fallX, this.fallZ] = [x, z];
     }
     for (let left = dt; left > 0; left -= 1 / 120) {
       const h = Math.min(left, 1 / 120);
@@ -324,24 +322,13 @@ class Body implements Shown {
     this.shots = fired;
     this.kick = ease(this.kick, 0, 14, dt);
 
-    // Whoever was thrown goes down flat, and gets up again.
-    const flattened = p.flew > 0 && !p.borne && p.daze > 26;
-    this.fell = p.down ? Math.min(1, this.fell + dt / 0.72) : flattened ? Math.min(1, Math.max(0.5, this.fell) + dt / 0.3) : Math.max(0, this.fell - dt / 0.5);
-    // In the air the body tips the way it flies, and the legs come after.
-    const air = go('air', p.borne ? 1 : 0, 12);
-    const fling = go('fling', p.borne === 'flung' ? Math.min(1.15, Math.hypot(p.vx, p.vy, p.vz) / 11) : p.borne ? 0.16 : 0, 9);
-    if (p.borne === 'flung' && speed > 1) [this.fallX, this.fallZ] = [vx, vz];
-    const knees = Math.min(1, this.fell / 0.4);
-    const over = Math.max(0, (this.fell - 0.22) / 0.78);
-    const lie = over * over * (3 - 2 * over);
-
     // --- Hips and spine ---
     const low = go('low', p.low, 12);
     const phase = (p.strode / 1.6) * Math.PI;
     const bounce = Math.abs(Math.sin(phase)) * 0.035 * pace;
     const sink = go('sink', stance.sink, quick);
     const breath = Math.sin(seconds * (p.mind.feels.what === 'fear' ? 5.5 : 1.8) + p.id) * (p.down ? 0 : 1);
-    const hipY = J.hips[1] - low * 0.36 - sink * 0.9 - 0.03 * pace + bounce - knees * 0.3 * (1 - lie) - lie * 0.0;
+    const hipY = J.hips[1] - low * 0.36 - sink * 0.9 - 0.03 * pace + bounce;
     const [hips, spine, chest, head] = this.bones;
     hips.position.set(0, hipY, J.hips[2] + low * 0.08 + sink * 0.15);
     const lean = go('lean', stance.lean + speed * 0.035 + low * 0.35, quick);
@@ -362,22 +349,6 @@ class Body implements Shown {
     head.rotation.set(lean * 0.75 - go('nod', stance.nod, quick) + p.pitch * 0.8 + whip.hx, look + (stance === STANCES.aim ? 0.12 : 0), whip.hz);
     head.position.set(0, J.head[1] - J.chest[1] - go('hunch', stance.hunch, quick) * 0.028, J.head[2] - J.chest[2]);
 
-    // Falling: the knees go, and then everything tips over the way it was pushed.
-    if (this.fell > 0) {
-      const l = Math.hypot(this.fallX, this.fallZ) || 1;
-      q1.setFromAxisAngle(tmp[0].set(this.fallZ / l, 0, -this.fallX / l), lie * 1.5);
-      hips.position.y = hipY * (1 - lie) + 0.17 * lie;
-      hips.position.x += (this.fallX / l) * lie * 0.5;
-      hips.position.z += (this.fallZ / l) * lie * 0.5;
-      hips.quaternion.premultiply(q1);
-      head.rotation.x += lie * 0.25;
-      head.rotation.y += lie * 0.5;
-    }
-    if (fling > 0.01 && this.fell === 0) {
-      const l = Math.hypot(this.fallX, this.fallZ) || 1;
-      q1.setFromAxisAngle(tmp[0].set(this.fallZ / l, 0, -this.fallX / l), -fling * 0.85);
-      hips.quaternion.premultiply(q1);
-    }
     hips.updateMatrixWorld(true);
 
     // --- Legs ---
@@ -391,20 +362,10 @@ class Body implements Shown {
       const target = tmp[1].set(side * (wide + Math.max(0, -hip * side) * 0.045) + wayX * step, J.ankle[1] + lift, J.ankle[2] + (pace > 0.05 ? wayZ * step : 0) + (1 - pace) * side * (stance === STANCES.aim ? 0.13 : 0.03) - Math.max(0, -hip * side) * 0.09 + low * side * 0.12);
       // Going sideways, the feet close and part. Legs that cross would turn a coat inside out.
       target.x = side * Math.max(0.045, side * target.x);
-      if (lie > 0) {
-        // Legs trail behind the hips.
-        const l = Math.hypot(this.fallX, this.fallZ) || 1;
-        target.lerp(tmp[2].set(hips.position.x - (this.fallX / l) * 0.72 + side * 0.15 * Math.abs(this.fallZ / l), 0.08, hips.position.z - (this.fallZ / l) * 0.72 + side * 0.15 * Math.abs(this.fallX / l)), lie);
-      }
-      if (air > 0.01 && lie === 0) {
-        const l = Math.hypot(this.fallX, this.fallZ) || 1;
-        const kick = Math.sin(seconds * 5.5 + side * 1.4) * 0.07 * (p.borne === 'held' ? 1 : 0.3);
-        target.lerp(tmp[2].set(hips.position.x + side * 0.13 + (this.fallX / l) * fling * 0.62, hips.position.y - 0.8 + fling * 0.22, hips.position.z + 0.06 + kick + side * 0.06 + (this.fallZ / l) * fling * 0.62), air);
-      }
-      const pole = tmp[3].set(side * 0.12 + wayX * 0.1, 0.1 * (1 - lie), -1);
+      const pole = tmp[3].set(side * 0.12 + wayX * 0.1, 0.1, -1);
       this.limb(thigh, shin, target, pole);
       this.bones[foot].quaternion.copy(this.bones[shin].getWorldQuaternion(q1).invert());
-      this.bones[foot].rotateX(-lift * 3.2 * Math.max(0, -wayZ) - lie * 0.8 - air * 0.55);
+      this.bones[foot].rotateX(-lift * 3.2 * Math.max(0, -wayZ));
     }
 
     // --- Arms and gun ---
@@ -428,10 +389,6 @@ class Body implements Shown {
     const elbow = 0.35 + go('back', stance.back ?? 0, 9) * 1.6;
     const right = carry(this.handR, 1, tmp[4]);
     const left = carry(this.handL, -1, tmp[5]);
-    if (lie > 0) {
-      right.y = Math.max(0.05, right.y * (1 - lie) + 0.06 * lie);
-      left.y = Math.max(0.05, left.y * (1 - lie) + 0.06 * lie);
-    }
     this.limb(B.armR, B.foreR, right, tmp[3].set(0.75, -0.75, elbow));
     this.limb(B.armL, B.foreL, left, tmp[3].set(-0.75, -0.75, elbow));
     if (this.gun && this.gunShade) {
@@ -440,13 +397,7 @@ class Body implements Shown {
       this.gun.position.copy(right).addScaledVector(UP, -0.0);
       this.gun.position.z += this.kick * 0.03;
       this.gun.rotation.set(-down, side, 0, 'YXZ');
-      if (lie > 0) this.gun.position.y = Math.max(0.04, this.gun.position.y);
-      if (this.real) {
-        // The wrist is behind the grip, and the grip is in the palm.
-        this.gun.position.add(tmp[0].set(-0.028, 0.035, -0.085).applyQuaternion(this.gun.quaternion));
-      }
-      this.gunShade.position.copy(this.gun.position);
-      this.gunShade.quaternion.copy(this.gun.quaternion);
+      if (this.real) this.gun.position.add(tmp[0].copy(PALM).applyQuaternion(this.gun.quaternion));
     }
 
     // --- Coat tails, dragged by how fast the hips move ---
@@ -456,9 +407,16 @@ class Body implements Shown {
     this.bones[B.tail].rotation.set(this.tails[0] + flap + low * 0.7 - lean * 0.2, 0, this.tails[1]);
     this.bones[B.tailL].rotation.set(this.tails[0] * 0.6 + low * 0.3 + swing * 0.12, 0, this.tails[1] - 0.04 * pace);
     this.bones[B.tailR].rotation.set(this.tails[0] * 0.6 + low * 0.3 - swing * 0.12, 0, this.tails[1] + 0.04 * pace);
+    if (this.gun) this.drape.hold(this.gun, this.bones[B.foreR], hips);
+    const limp = this.drape.lay(p, this.bones, this.group, tick, part, frame);
     hips.updateMatrixWorld(true);
-    const reading = go('reading', stance === PHONE || stance === STANCES.call ? 1 : 0, 7);
-    const crossed = go('crossed', stance === IDLE[2] ? 1 : 0, 6);
+    if (this.gun && this.gunShade) {
+      this.drape.gun(p.limp?.doll ?? null, this.gun, this.bones[B.foreR], this.group, part, this.real ? PALM : NO_PALM);
+      this.gunShade.position.copy(this.gun.position);
+      this.gunShade.quaternion.copy(this.gun.quaternion);
+    }
+    const reading = go('reading', (stance === PHONE || stance === STANCES.call) && !limp ? 1 : 0, 7);
+    const crossed = go('crossed', stance === IDLE[2] && !limp ? 1 : 0, limp ? 60 : 6);
     const along = new Vector3(-0.25, 0.75, -0.62).normalize();
     if (this.phone) {
       this.phone.visible = reading > 0.6;
@@ -475,9 +433,9 @@ class Body implements Shown {
     if (this.real) {
       const ahead = this.gun ? new Vector3(0, 0, -1).applyQuaternion(this.gun.quaternion) : null;
       const above = this.gun ? new Vector3(0, 1, 0).applyQuaternion(this.gun.quaternion) : null;
-      const both = stance === STANCES.aim || stance === STANCES.ready || stance === STANCES.anger || stance === STANCES.stand || stance === STANCES.walk;
+      const both = !limp && (stance === STANCES.aim || stance === STANCES.ready || stance === STANCES.anger || stance === STANCES.stand || stance === STANCES.walk);
       const across = this.gun ? new Vector3(1, 0, 0).applyQuaternion(this.gun.quaternion) : null;
-      this.real.follow(this.bones, ahead && above && across ? [
+      this.real.follow(this.bones, p.limp?.doll.loose ? [] : ahead && above && across ? [
         { side: 'r', fingers: ahead, thumb: above },
         ...(both ? [{ side: 'l' as const, fingers: ahead.clone().addScaledVector(across, 0.7), thumb: above.clone().multiplyScalar(0.5).addScaledVector(across, -0.6) }] : []),
       ] : [
@@ -575,6 +533,9 @@ class Body implements Shown {
   }
 }
 
+/** For the shade around a body: a little under its hips, which is where it lies. */
+const middle = ({ p }: Doll): { x: number; y: number; z: number } => ({ x: p[0], y: p[1] - 0.12, z: p[2] });
+
 /** A sheet of glass with somebody's whole life on it, and the only light on their face. */
 function phone(): Group {
   const g = new Group();
@@ -644,7 +605,7 @@ export class Crowd {
       standA.value.forEach((a, i) => {
         const p = near[i - 1]?.p;
         const top = i === 0 ? null : p && this.bodies.get(p.id)?.head;
-        const { x, y, z } = i === 0 ? w.player : (p ?? { x: 0, y: -99, z: 0 });
+        const { x, y, z } = i === 0 ? w.player : p?.limp ? middle(p.limp.doll) : (p ?? { x: 0, y: -99, z: 0 });
         a.set(x, y + 0.12, z, i === 0 ? 0.16 : 0.19);
         standB.value[i].set(top?.x ?? x, (top?.y ?? y + 1.25) + (top ? 0 : 0.01), top?.z ?? z, 0);
       });

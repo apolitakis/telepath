@@ -34,6 +34,8 @@ export interface Response {
   /** The first is what comes at 1. */
   threats: readonly Threat[];
   kinds: Record<string, Kind>;
+  /** Towers that only flyers have to mind: the middle, how wide and deep, and how high. */
+  towers?: readonly { x: number; z: number; w: number; d: number; h: number }[];
   /** What each thing you do is worth once it is told. */
   worth: Record<Deed, number>;
 }
@@ -58,6 +60,8 @@ export interface Alarm {
   /** When the next flyer may leave, and how many have. */
   next: number;
   waves: number;
+  /** How often in a row no place was found to land. They look further each time. */
+  tries: number;
   /** Goes up by one for every vehicle, for its number. */
   made: number;
   dice: Rng;
@@ -86,7 +90,7 @@ const MOST_TALES = 10;
 const MOST = 16;
 
 export function newAlarm(seed: string, old?: Alarm): Alarm {
-  return { response: old?.response ?? null, level: 0, points: 0, news: 0, at: { x: 0, y: 0, z: 0 }, file: { ...NO_FILE }, heard: new Set(), vehicles: [], squads: [], next: 0, waves: 0, made: 0, dice: new Rng(seed, 'police') };
+  return { response: old?.response ?? null, level: 0, points: 0, news: 0, at: { x: 0, y: 0, z: 0 }, file: { ...NO_FILE }, heard: new Set(), vehicles: [], squads: [], next: 0, waves: 0, tries: 0, made: 0, dice: new Rng(seed, 'police') };
 }
 
 // --- What people saw ---
@@ -359,7 +363,7 @@ function tidy(w: World): void {
       if (w.tick - alarm.news < QUIET) continue;
     }
     if (inSight(w, p.x, p.y, p.z)) continue;
-    Object.assign(p, { gone: true, down: true, y: -60, report: 0, call: 0, says: null, vx: 0, vz: 0, vy: 0 });
+    Object.assign(p, { gone: true, down: true, y: -60, report: 0, call: 0, says: null, limp: null, rise: null, borne: null, vx: 0, vz: 0, vy: 0 });
     p.mind.tale = null;
     w.powers.wires = w.powers.wires.filter((o) => o.a !== p.id && o.b !== p.id);
   }

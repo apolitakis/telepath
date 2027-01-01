@@ -11,7 +11,9 @@ import { carried, carryBody, hush, share, stepTwitch } from './powers.ts';
 import { stepDrone } from './drone.ts';
 import { cutOff } from './alarm.ts';
 import { fireAboard, offBoard } from './vehicles.ts';
-import { stepBorne } from './lucid.ts';
+import { dolls, giveWay, goOut, type Limp } from './limp.ts';
+import { stepBorne, stepFallen } from './lucid.ts';
+import { hurl } from './doll.ts';
 import { believeMirages, hides, stopsAt } from './mirage.ts';
 import { doWish, holdsWish } from './wishes.ts';
 import { tell, type World } from './world.ts';
@@ -121,6 +123,10 @@ export interface Person extends Body {
   /** Off the ground because somebody wants it: held there, or on the way down. And for how long. */
   borne: 'held' | 'flung' | null;
   flew: number;
+  /** The body itself, while it doesn't stand by itself. */
+  limp: Limp | null;
+  /** When they began to get up, and whether from their back. `quick` if they only found their feet again. */
+  rise: { tick: number; back: boolean; quick: boolean } | null;
   /** Their gun is gone, and they fight with their hands. */
   disarmed: boolean;
   /** Which of the police's vehicles they work in, or 0. */
@@ -145,6 +151,8 @@ const LOW = 0.62;
 const BETWEEN = 7;
 export const AIM = 48;
 const CALL = 42;
+/** Falling faster than this, somebody loses their footing. That is about a floor down. */
+const TRIP = -8;
 /** Meters around the start. */
 const HAVEN = 5.5;
 /** How far a voice carries along the way sound walks. */
@@ -161,7 +169,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     leg: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
-    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, disarmed: false, aboard: 0, police: false, gone: false, report: 0, reports: 1,
+    call: 0, called: -9999, says: null, strode: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, police: false, gone: false, report: 0, reports: 1,
   };
 }
 
@@ -177,22 +185,29 @@ export function focused(p: Person): boolean {
 /** Hurts somebody, or just startles them. `from` is where it came from, `by` who did it. */
 export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: number; dz: number; by: number }): void {
   if (p.down) return;
+  if (p.limp && length(how.dx, how.dz) > 0.5) hurl(p.limp.doll, how.dx * 0.4, 0, how.dz * 0.4);
   p.knock = { x: how.dx, z: how.dz, how: how.daze, tick: w.tick };
   p.daze = Math.max(p.daze, how.daze);
   p.dazed = p.daze;
   p.call = 0;
   if (p.report > 0) cutOff(w, p);
   p.says = null;
-  p.gun.phase = 'down';
   p.health -= how.hurt;
   if (how.hurt > 0) share(w, p.id, how);
   if (how.hurt > 0 && w.powers.choir.includes(p.id)) w.hurtPlayer(how.hurt * 0.4, p.id, how.dx, how.dz);
   if (p.ridden && how.hurt > 0) w.hurtPlayer(how.hurt * 0.5, p.id, how.dx, how.dz);
   if (how.hurt > 0) remember(p.mind, 'hurt', w.tick, how.by, p.x, p.y, p.z);
-  if (p.health > 0) return;
+  if (p.health > 0) {
+    p.gun.phase = 'down';
+    return;
+  }
   p.health = 0;
   p.down = true;
-  p.way = p.borne = null;
+  p.way = null;
+  // Whoever is in the air stays there a little longer.
+  if (p.kind.flies) p.borne = null;
+  else goOut(w, p, how.dx, how.dz, how.by);
+  p.gun.phase = 'down';
   p.says = null;
   tell(w, 'fall', 1, p.x, p.y, p.z, p.id, 9);
 }
@@ -205,9 +220,16 @@ function placeOf(w: World, who: number): (Spot & { low: number; vx: number; vz: 
 }
 
 export function stepPeople(w: World): void {
+  const bodies = dolls(w);
   for (const p of w.people) {
     if (p.gone) continue;
     if (p.aboard && (p.down || p.borne)) offBoard(w, p);
+    // Nobody lands a long fall on their feet.
+    if (!p.limp && !p.down && !p.borne && !p.kind.flies && !p.ridden && p.vy < TRIP) Object.assign(p, { borne: 'flung', flew: 0, limp: giveWay(w, p, NOBODY) });
+    if (p.limp) {
+      stepFallen(w, p, p.limp, bodies);
+      continue;
+    }
     if (p.down) {
       p.vx *= 0.9;
       p.vz *= 0.9;

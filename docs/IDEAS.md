@@ -268,3 +268,30 @@ What the script found: the guard in the Mirage lesson stood so close to the edge
 | **Only while somebody believes it** (the strange one) | You stay up for as long as one person looks at you and believes it. Their doubt is your fall, a crowd that stares is a strong wind | Waits. It's the version that belongs to this game alone, and it needs people who look up. First they have to, and today nobody does |
 
 **Verdict:** you don't fly, the city agrees that you do. That is also why the view leaves your head: you see what they see. What we have feels like speed in pictures, and whether it feels like freedom is for Alex to say. If it does, the strange one comes next, as a third way to refill the lift.
+
+## Round 18: who is in a body that falls?
+
+**Question:** every body went down with the same animation. Alex asked for ragdolls, for instance when you lift somebody. What should a body tell while nobody steers it?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **Limp** | Weight on joints and nothing else | Built first, and it stays for whoever is out. Alone it makes everybody dead, also those who scream |
+| **Muscles with a mood** | The same body, and what its muscles try is what the person wants: hold on to something, cover the head, get away from your hand | Built. You can tell from across the street who is still awake |
+| **By the part you look at** (the strange one) | The hand takes the chest, an arm or a leg. By the leg they hang upside down and double up to reach you | Built. It costs the player nothing to learn, and it's the one that makes you try again |
+| They hold on | Somebody lifted grabs a railing or a friend, and takes them along | Waits. It wants hands that know what is near them |
+
+**Verdict:** the moods do more than the physics. A body that braces a moment before the wall makes the wall hard. Whether holding somebody by the foot is funny, cruel or both is for Alex to say.
+
+## Round 19: how does a city go after a telepath?
+
+**Question:** Alex wants police that escalate as in GTA, from plain guards to military vehicles, and asks for something better than stars. What does this game have that a counter of crimes doesn't? People who saw it, and what they believe.
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| A meter that fills | Every power in the open adds heat, five levels, hide to cool down | Dropped. It's stars with another picture, and it punishes you for playing. The mind has no part in it |
+| **Word gets around** | The police know only what somebody tells them. Who saw you gets over it, takes out a phone and calls. Until they are through you can take the call from them: knock them out, lift them, ride them, or change what they feel. Fear makes you worse than you are, calm makes it a false alarm | Built. The threat is a rumor, and rumors are what a telepath works with |
+| One mind in the squad car (the strange one) | Everybody in uniform shares one picture of you. Put a lie into one head, and the whole force believes it | Half of it is built: they search where the caller believes you are, and a lie goes out over the radio like a fact. The rest waits for the Chorus to grow |
+
+What they have of you is a drawing. Each report adds lines to it, and when nobody has news it fades. So it says two things at once: how much they know, and that somebody told them.
+
+**Verdict:** the good part is the moment after a power, when you look around for who saw it. Every vehicle has a person in it, and that made the tank more interesting than its gun: you can fight it, or make its gunner sad. Whether five steps come too fast or too slowly is for Alex to say. All the numbers are in `src/content/alarm.ts`.

@@ -238,6 +238,8 @@ class Glows {
           vAt = position.xy; vPaint = paint;
           vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
           vec3 eye = normalize(cameraPosition - at.xyz);
+          // Inside a ball of fire there is only fire, and nobody wants a white screen.
+          if (paint.w >= 0.0) vPaint.z *= mix(0.16, 1.0, smoothstep(0.6, 4.0, distance(cameraPosition, at.xyz) / at.w));
           // A glare comes a little way out of its lamp, or the lamp would cut it in half.
           vec3 p = at.xyz + eye * min(at.w * 0.5, 0.35) + (right * position.x + up * position.y) * at.w;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -499,9 +501,9 @@ export class Vehicles {
         if (alive && v.phase !== 'fall') {
           const from = rig.at(...CHIN);
           const to = new Vector3(v.lamp.x, v.lamp.y, v.lamp.z);
-          this.shine(this.beams[0], from, to, 3.1, 1);
-          this.glows.glare(from, 1.3, WHITE, 1.3 + 2.2 * Math.max(0, b.copy(to).sub(from).normalize().dot(c.copy(eye).sub(from).normalize())) ** 30);
-          lamp = { from, to, power: 1.15 };
+          this.shine(this.beams[0], from, to, 3.1, 3.4);
+          this.glows.glare(from, 2.6, WHITE, 1.5 + 3 * Math.max(0, b.copy(to).sub(from).normalize().dot(c.copy(eye).sub(from).normalize())) ** 30);
+          lamp = { from, to, power: 1.9 };
         }
       } else if (v.kind === 'tank') {
         if (v.phase === 'come') {
@@ -509,7 +511,7 @@ export class Vehicles {
           const k = Math.min(1, v.t / 90) * (v.t > 200 ? Math.max(0, 1 - (v.t - 200) / 40) : 1);
           const from = new Vector3(v.spot.x, v.spot.y + 70, v.spot.z);
           const to = new Vector3(v.spot.x, v.spot.y, v.spot.z);
-          this.shine(this.beams[1], from, to, 2.8, 1.6 * k);
+          this.shine(this.beams[1], from, to, 2.8, 3.6 * k);
           lamp ??= { from, to, power: 1.9 * k };
           if (v.t > 105) for (const [x, z] of [[1.35, 2], [-1.35, 2], [1.35, -2.2], [-1.35, -2.2]]) this.glows.glare(rig.at(x, -0.3, z, a), 1.8, PUSH, 2.2);
         } else if (alive) {

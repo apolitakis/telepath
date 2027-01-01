@@ -6,6 +6,7 @@
  * trained, so the barrel wanders, and the bullet goes exactly where it points. And while you Listen to somebody who was
  * trained, your hand knows how, until the bang throws you out of their head.
  */
+import { knock, throughLimp } from './limp.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { believe, feel, PLAYER, remember, sideOf, type Feeling } from './mind.ts';
@@ -315,8 +316,8 @@ function fly(w: World, b: Bullet): boolean {
   const hull = hullAhead(w, b.x, b.y, b.z, b.dx, b.dy, b.dz, t);
   if (hull) t = hull.t;
   for (const o of w.people) {
-    if (o.down || o.ridden) continue;
-    const found = o.kind.flies ? through(b, o.x, o.y + 0.2, o.z, 0.3, 0.3, t) : body(b, o, t);
+    if ((o.down && !o.limp) || o.ridden) continue;
+    const found = o.limp ? throughLimp(o.limp, b.x, b.y, b.z, b.dx, b.dy, b.dz, t, b.thrown ? 0.1 : 0.02) : o.kind.flies ? through(b, o.x, o.y + 0.2, o.z, 0.3, 0.3, t) : body(b, o, t);
     if (!found || found.t >= t) continue;
     t = found.t;
     who = o;
@@ -331,8 +332,15 @@ function fly(w: World, b: Bullet): boolean {
   b.z += b.dz * t;
   b.age++;
   if (who || wall) w.arm.struck = { who: who?.id ?? -1, zone, thrown: b.thrown, x: b.x, y: b.y, z: b.z, dx: b.dx, dy: b.dy, dz: b.dz };
-  if (who) struck(w, who, zone, b);
-  else if (hull) {
+  if (who?.down) {
+    // It is past caring, and it still has weight.
+    knock(w, who, zone, b.x, b.y, b.z, b.dx, b.dy, b.dz);
+    const plate = platesOf(w, who)[zone] > 0;
+    tell(w, b.thrown ? 'clatter' : plate ? 'ping' : 'flesh', 0.7, b.x, b.y, b.z, who.id);
+  } else if (who) {
+    struck(w, who, zone, b);
+    knock(w, who, zone, b.x, b.y, b.z, b.dx, b.dy, b.dz);
+  } else if (hull) {
     dent(w, hull.v, b.hurt * 0.15, b.x, b.y, b.z);
     return true;
   }

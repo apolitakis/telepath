@@ -196,12 +196,12 @@ function police(): void {
   const on = settings.police > 0 && !lesson.plan && !demo.on && !high();
   if (on === (alarm.response !== null)) return;
   if (on) {
-    alarm.response = RESPONSE;
+    alarm.response = { ...RESPONSE, towers: PLACES[where].area.towers };
     if (options.wanted > 0) want(world, options.wanted);
     options.wanted = 0;
     return;
   }
-  for (const p of world.people) if (p.police) Object.assign(p, { gone: true, down: true, y: -60, aboard: 0, report: 0, says: null });
+  for (const p of world.people) if (p.police) Object.assign(p, { gone: true, down: true, y: -60, aboard: 0, report: 0, says: null, limp: null, rise: null, borne: null });
   Object.assign(world.alarm, newAlarm(options.seed));
 }
 /** What is on its way, in words, and only the first time each. */
@@ -1021,7 +1021,8 @@ function frame(now: number): void {
     perf.textContent = `${times.length} fps`;
   } else if (settings.fps === 2) {
     const { render, memory } = view.renderer.info;
-    perf.textContent = `${times.length} fps\n${(performance.now() - now).toFixed(1)} ms script\n${render.calls} draws, ${Math.round(render.triangles / 1000)}k triangles\n${memory.geometries} meshes, ${memory.textures} textures\n${view.canvas.width} x ${view.canvas.height}`;
+    const { nodes, lost } = sound.health();
+    perf.textContent = `${times.length} fps\n${(performance.now() - now).toFixed(1)} ms script\n${render.calls} draws, ${Math.round(render.triangles / 1000)}k triangles\n${memory.geometries} meshes, ${memory.textures} textures\n${view.canvas.width} x ${view.canvas.height}\n${nodes} sound nodes, ${lost.toFixed(1)} s of sound lost`;
   }
 }
 

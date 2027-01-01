@@ -1,14 +1,9 @@
 import type { Paint } from './body.ts';
 import type { Lump } from './clay.ts';
+import { JOINTS } from '../sim/doll.ts';
 
-type Triple = readonly [number, number, number];
 
-/** Where the joints of a standing figure are. It faces -z, and its right is +x. */
-export const JOINTS = {
-  hips: [0, 0.95, 0], spine: [0, 1.08, 0.01], chest: [0, 1.27, 0.015], head: [0, 1.5, 0],
-  shoulder: [0.185, 1.415, 0.01], elbow: [0.265, 1.16, 0.035], wrist: [0.3, 0.92, -0.01],
-  hip: [0.092, 0.92, 0], knee: [0.105, 0.5, -0.012], ankle: [0.11, 0.09, 0.02],
-} as const satisfies Record<string, Triple>;
+export { JOINTS } from '../sim/doll.ts';
 
 export const B = { hips: 0, spine: 1, chest: 2, head: 3, armL: 4, foreL: 5, armR: 6, foreR: 7, thighL: 8, shinL: 9, footL: 10, thighR: 11, shinR: 12, footR: 13, tail: 14, tailL: 15, tailR: 16 } as const;
 

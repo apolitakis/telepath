@@ -2,6 +2,7 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Are the medal times of the time trials fair, and which trial do you like best?** Default: gold is 15% slower than a pilot who makes no mistakes, and all eight stay
 - **Which of the six next powers of color do you want first?** Default: True Colors, where each color makes people feel what it is, then the signs that wake up. All six: `docs/VIVID.md`
 - **Should the city stay painted?** Default: yes, until you restart
 - **Should Burst and Stream work while you fly?** Default: no, a flier's arms are its wings. Say so and both get it

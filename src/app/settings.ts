@@ -30,6 +30,8 @@ export const SETTINGS = {
   flight: { label: 'Flight Camera', group: 'Gameplay', levels: ['Third Person', 'Third Person (Far)', 'First Person'], start: 0, tip: 'Camera position while flying.' },
   guns: { label: 'Firearms', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Lets you carry and fire seven weapons.' },
   police: { label: 'Police', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Witnesses report you, and each report brings a stronger response.' },
+  guide: { label: 'Racing Line', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows the way to the next gate in time trials.' },
+  ghost: { label: 'Ghost', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Your best run flies along in time trials. Before you set a time, a sample run does.' },
 
   mouse: { label: 'Mouse Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 8 },
   stick: { label: 'Controller Sensitivity', group: 'Controls', levels: { min: 1, max: 20, step: 1 }, start: 9 },

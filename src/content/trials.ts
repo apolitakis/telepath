@@ -36,7 +36,7 @@ export const COURSES: readonly Course[] = [
   {
     id: 'loop', name: 'Crossing Loop', line: 'Once around the block', color: 0x35c8ff, gold: 30, silver: 36, limit: 47,
     start: walk(10, 15),
-    gates: [ns(0, -28, 16, 7), ns(0, -78, 20, 7), corner(0, -130, 24, 7), ew(65, -130, 26, 7), corner(130, -130, 26, 7), ns(130, -60, 22, 7), ns(130, 50, 20, 7), corner(130, 130, 22, 7), ew(62, 130, 20, 7), corner(0, 130, 18, 7), ns(0, 70, 16, 7), ns(0, 18, 14, 7)],
+    gates: [ns(0, 60, 14, 7), corner(0, 130, 18, 7), ew(62, 130, 20, 7), corner(130, 130, 22, 7), ns(130, 50, 20, 7), ns(130, -60, 22, 7), corner(130, -130, 26, 7), ew(65, -130, 26, 7), corner(0, -130, 24, 7), ns(0, -78, 20, 7), ns(0, -28, 16, 7), ns(0, 18, 14, 7)],
   },
   {
     id: 'street', name: 'Street Level', line: 'Low and narrow, through the back streets', color: 0xff8a1f, gold: 35, silver: 43, limit: 56,
@@ -73,7 +73,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     id: 'tour', name: 'Grand Tour', line: 'Every corner of the city in one flight', color: 0xf4f0e6, gold: 111, silver: 135, limit: 178,
-    start: walk(12, -118),
+    start: walk(-11, -152),
     gates: [ns(0, -190, 20, 7), corner(0, -229, 24, 7), ew(-120, -229, 26, 7), corner(-234, -229, 30, 7), ns(-234, -330, 40, 7), corner(-234, -417, 60, 7), ew(-340, -417, 100, 7), corner(-440, -417, 130, 7), corner(-440, -319, 110, 7), ns(-440, -220, 70, 7), corner(-440, -130, 36, 7), ns(-440, 0, 20, 7), corner(-440, 130, 18, 7), ns(-440, 250, 14, 7), corner(-440, 346, 14, 7), ew(-340, 346, 14, 7), corner(-234, 346, 20, 7), corner(-130, 346, 24, 7), ew(-60, 346, 22, 7), corner(0, 346, 22, 7), corner(130, 346, 24, 7), corner(242, 346, 28, 7), corner(354, 346, 44, 7), corner(449, 346, 70, 7), corner(449, 244, 110, 7), ns(449, 130, 80, 7), corner(449, 0, 44, 7), ew(354, 0, 34, 7), ew(242, 0, 24, 7), corner(130, 0, 20, 7), ew(60, 0, 15, 7), corner(0, 0, 15, 7)],
   },
 ];
@@ -105,7 +105,7 @@ export function trialsIn(space: Space): Trial[] {
   const city: City = {
     ns: (x) => near(mile().ns, x), ew: (z) => near(mile().ew, z), roof,
     flat: (x, z, from) => search(x, z, 3.2, (y) => y >= from),
-    side: (x, z) => search(x, z, 2.6, (y) => y < 1),
+    side: (x, z) => search(x, z, 2.2, (y) => y > -0.05 && y < 1),
   };
   /** Up a little or to the side until the middle of a gate is free. */
   const clear = (s: Spot): Spot => {

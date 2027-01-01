@@ -14,6 +14,8 @@ export interface Options {
   demo: string;
   /** What the police know from the start, 0 to 5. */
   wanted: number;
+  /** Starts this time trial at once, by its id in src/content/trials.ts. */
+  race: string;
   /** What the hands start with, such as take,throw. */
   hands: string[];
   /** Start here instead: x, y, z, then yaw and pitch in degrees. */
@@ -46,6 +48,7 @@ export function readOptions(query: string): Options {
     lesson: take('lesson') ?? '',
     demo: take('demo') ?? '',
     wanted: Number(take('wanted') ?? 0),
+    race: take('race') ?? '',
     hands: take('hands')?.split(',') ?? [],
     at: take('at')?.split(',').map(Number) ?? null,
     manual: flag('manual'),

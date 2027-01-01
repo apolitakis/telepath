@@ -28,7 +28,12 @@ export function newPilot(trial: Trial): Pilot {
 const wrap = (a: number): number => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 /** What their hands do now. */
-function steer(space: Space, { run, p }: Pilot): InputFrame {
+export function steer(space: Space, { run, p }: Pick<Pilot, 'run' | 'p'>): InputFrame {
+  const input = fly(space, { run, p });
+  // Off a roof again: jump, and once more in the air.
+  return p.flying ? input : { ...input, buttons: (input.buttons & ~BUTTON.crouch) | (run.t % 8 < 2 && (p.grounded || p.vy < 5.5) ? BUTTON.jump : 0) };
+}
+function fly(space: Space, { run, p }: Pick<Pilot, 'run' | 'p'>): InputFrame {
   const { gates } = run.trial;
   const g = gateNow(run, run.at);
   const next = gates[run.at + 1];
@@ -98,9 +103,7 @@ export function pilot(space: Space, air: Air, q: Pilot, ticks: number): void {
   const { run, p } = q;
   for (let i = 0; i < ticks && !q.over; i++) {
     const from = { x: p.x, y: p.y, z: p.z };
-    let input = run.phase === 'go' ? steer(space, q) : { moveX: 0, moveY: 0, yaw: p.yaw, pitch: 0, buttons: 0 };
-    // Off a roof again: jump, and once more in the air.
-    if (run.phase === 'go' && !p.flying) input = { ...input, buttons: (input.buttons & ~BUTTON.crouch) | (run.t % 8 < 2 && (p.grounded || p.vy < 5.5) ? BUTTON.jump : 0) };
+    const input = run.phase === 'go' ? steer(space, q) : { moveX: 0, moveY: 0, yaw: p.yaw, pitch: 0, buttons: 0 };
     if (run.phase === 'go') {
       if ((run.t - 1) % KEEP === 0) q.track.push(p.x, p.y, p.z, p.yaw, p.pitch);
       movePlayer(space, p, input, PLAIN, () => {}, air);

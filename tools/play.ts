@@ -13,6 +13,8 @@
  * safe                   nobody can knock you out from here on
  * want <0 to 5>          tells the police that much about you
  * face <patrol gunship or tank>   looks at the nearest of them      meet <tank>   goes on until one is at work
+ * at <x> <y> <z> <yaw>   puts you there
+ * race <id>              starts a time trial, its count and all        fly <ticks>   a pilot flies on from there
  * shot [name]                                          film <ticks>  a picture every 5 ticks while nothing is pressed
  * film <ticks> <button...>                             the same with buttons held
  * 60 ticks are a second. Pictures go to out/play, numbered, and out/play/sheet.jpg holds them all.
@@ -28,7 +30,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const [server, browser] = await Promise.all([serve(), launch()]);
 const page = await browser.newPage({ viewport: { width: Number(process.env.WIDE ?? 960), height: Number(process.env.HIGH ?? (Number(process.env.WIDE ?? 960) * 9) / 16) } });
-page.setDefaultTimeout(90_000);
+page.setDefaultTimeout(240_000);
 const problems = watchForProblems(page);
 await openGame(page, server.url, query);
 
@@ -61,6 +63,24 @@ for (const line of script.split(/[,\n;]/).map((l) => l.trim()).filter(Boolean)) 
     await step(2, { buttons: bits(rest.slice(1)) });
   } else if (what === 'safe') await page.evaluate(() => void (window.telepath!.world.mercy = true));
   else if (what === 'want') await page.evaluate((n) => window.telepath!.want(n), Number(rest[0]));
+  else if (what === 'at') await page.evaluate(([x, y, z, yaw]) => {
+    const { world: w, controls } = window.telepath!;
+    Object.assign(w.player, { x, y, z, vx: 0, vy: 0, vz: 0, flying: false });
+    controls.yaw = (yaw * Math.PI) / 180;
+  }, rest.map(Number)).then(() => step(4));
+  else if (what === 'race') await page.evaluate((id) => {
+    const t = window.telepath!;
+    t.race(t.world.place.trials!.find((c) => c.id === id)!);
+  }, rest[0]);
+  else if (what === 'fly') await page.evaluate(async ([n, url]) => {
+    const { steer } = (await import(url as string)) as typeof import('../src/sim/pilot.ts');
+    const t = window.telepath!;
+    for (let i = 0; i < Number(n); i++) {
+      const { run } = t.world.race;
+      const { player: p } = t.world;
+      t.step(1, run?.phase === 'go' ? steer(t.world.space, { run, p }) : {});
+    }
+  }, [rest[0], '/src/sim/pilot.ts']);
   else if (what === 'face') {
     const [yaw, up] = await page.evaluate((kind) => {
       const { world: w } = window.telepath!;

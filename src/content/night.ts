@@ -140,6 +140,8 @@ export const SHINES: readonly Shine[] = [
   ...([[-7.5, 3], [-7.5, 8.4], [-3.6, 16.6], [9.6, 3.4], [9.6, 9], [3.4, 17.6]] as const).map(([x, z], i): Shine => ({ at: [x, 2.35, z], size: [0.55, 0.55], way: 'down', color: i === 3 ? 0xe9fff4 : 0xffb46a, power: 30, kind: 'lamp' })),
   // White lamps on the walls, where a city puts them.
   ...([[-10.4, 4.6, -8.1, 0.9], [12.6, 3.4, -7.4, 0.9], [18.1, 5, 12.4, 1], [-15.2, 4.6, 16, 1], [24, 5.4, 9, 1], [-21, 4.9, -8.8, 0.6], [14.5, 5, -14.6, 0.8], [-8.6, 4.4, -22, 0.5]] as const).map(([x, y, z, k]): Shine => ({ at: [x, y, z], size: [0.7, 0.35], way: 'down', color: 0xffe3c0, power: 62 * k, kind: 'lamp' })),
+  // Under the hood of the noodle kitchen.
+  ...[-1.6, 0.4, 2.4].map((z): Shine => ({ at: [-25.6, 2.24, z], size: [0.18, 0.8], way: 'down', color: 0xffe6c4, power: 26, kind: 'lamp' })),
   // Two street lamps by the water.
   ...[-7.8, 10.9].map((x): Shine => ({ at: [x, 6.85, 20.3], size: [0.32, 0.8], way: 'down', color: 0xffd9a6, power: 150, kind: 'lamp' })),
   // The roof across the canal: what the tall house beside it sells, the sign over the city, and the lift.

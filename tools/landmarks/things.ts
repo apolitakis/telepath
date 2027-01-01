@@ -202,3 +202,29 @@ export function hasTube(m: Mason, name: string, long: number, color: number, glo
     m.light(color, glow, power).quad([-long / 2 + 0.01, -0.045, -wide / 2], [long / 2 - 0.01, -0.045, -wide / 2], [long / 2 - 0.01, -0.045, wide / 2], [-long / 2 + 0.01, -0.045, wide / 2]);
   }, 'same');
 }
+
+/** A skin over rings: each has its middle, half width, half height and how square it is (2 is round, 6 nearly a box). They stand across the line that runs through them. */
+export interface Ring { at: P3; w: number; h: number; sq?: number }
+export function loft(m: Mason, rings: readonly Ring[], around = 24, each = 5): void {
+  const n = rings.length - 1;
+  const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+  const get = (t: number): { at: P3; w: number; h: number; sq: number } => {
+    const i = Math.min(n - 1, Math.floor(t * n)), k = t * n - i, f = k * k * (3 - 2 * k) * 0.5 + k * 0.5, [a, b] = [rings[i], rings[i + 1]];
+    return { at: [mix(a.at[0], b.at[0], k), mix(a.at[1], b.at[1], f), mix(a.at[2], b.at[2], k)], w: mix(a.w, b.w, f), h: mix(a.h, b.h, f), sq: mix(a.sq ?? 2, b.sq ?? 2, k) };
+  };
+  m.sheet(around, n * each, (s, t) => {
+    const r = get(t), p = get(Math.min(1, t + 0.01)), q = get(Math.max(0, t - 0.01));
+    const dy = p.at[1] - q.at[1], dz = p.at[2] - q.at[2], l = Math.hypot(dy, dz) || 1;
+    const a = s * Math.PI * 2, c = Math.cos(a), z = Math.sin(a), e = 2 / r.sq;
+    const [u, v] = [Math.sign(c) * Math.abs(c) ** e * r.w, Math.sign(z) * Math.abs(z) ** e * r.h];
+    return [r.at[0] + u, r.at[1] + (v * dz) / l, r.at[2] - (v * dy) / l];
+  });
+}
+/** A wall at z 0 that looks along +z, with a round window in it: `w` by `h`, and the hole's middle `up` from its foot. */
+export function porthole(m: Mason, w: number, h: number, up: number, r: number, sides = 40): void {
+  m.sheet(sides, 3, (s, t) => {
+    const a = s * Math.PI * 2, [x, y] = [Math.sin(a), Math.cos(a)];
+    const k = Math.min(x ? w / 2 / Math.abs(x) : 1e9, y ? (y > 0 ? h - up : up) / Math.abs(y) : 1e9), q = r + (k - r) * t;
+    return [x * q, up + y * q, 0];
+  }, true);
+}

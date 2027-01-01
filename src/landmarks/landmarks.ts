@@ -37,4 +37,41 @@ export const LANDMARKS: readonly Landmark[] = [
     ],
     spills: [[[0, 6, 30], 0, 50, 9, 0xfff0dc, 1.4], [[0, 6, -30], 180, 50, 9, 0xfff0dc, 1.4], [[30, 6, 0], 90, 50, 9, 0xfff0dc, 1.1], [[-30, 6, 0], -90, 50, 9, 0xfff0dc, 1.1]],
   },
+  {
+    id: 'rooms', name: 'Ten Thousand Rooms', own: '満室', from: 'Nakagin Capsule Tower, Tokyo', high: 165,
+    line: 'Rooms the size of a van, bolted to concrete shafts. One of them is open.',
+    at: [298.5, -64.5], half: [47.5, 53.5], cell: 3,
+    rooms: [
+      { lo: [14.5, 91.15, 23.3], hi: [16.9, 93.25, 26.95], cell: 0.2, eye: [15.6, 92.5, 25.2], floors: [], closed: true },
+      { lo: [-25.8, 0.05, 20.4], hi: [-3.2, 4.1, 26.7], cell: 0.4, eye: [-14, 1.8, 24], floors: [0.02], closed: true },
+      { lo: [-5, 0.05, -30], hi: [4.5, 8, 31], cell: 0.7, eye: [0, 2, 8], floors: [] },
+    ],
+    views: [
+      { name: 'Whole tower', at: [128, 112, 168], to: [0, 74, 0], fov: 52, around: true },
+      { name: 'Alley', at: [0.4, 1.7, 27], to: [-0.6, 9, 0], fov: 80 },
+      { name: 'Front desk', at: [-8.6, 1.65, 26], to: [-18.5, 1.6, 20], fov: 74 },
+      { name: 'Bridge', at: [-14.6, 92.7, 0.5], to: [14, 84, 10], fov: 76 },
+      { name: 'Your room', at: [15.1, 92.72, 23.95], to: [15.95, 92.1, 27], fov: 82 },
+      { name: 'Look up', at: [-0.4, 1.4, 1.5], to: [0.4, 40, -3], fov: 92 },
+    ],
+    spills: [[[0, 4, 33], 0, 30, 7, 0xffc890, 1.1], [[0, 4, -32], 180, 30, 7, 0xffc890, 0.9]],
+  },
+  {
+    id: 'crown', name: 'The Crown', own: '王冠', from: 'Chrysler Building, New York', high: 330,
+    line: 'Brick in steps, then arches of steel with lamps in them. The club is under the arches.',
+    at: [-502.5, -480], half: [50, 51], cell: 4,
+    rooms: [
+      { lo: [-16, 222.1, -16], hi: [16, 230.4, 16], cell: 0.6, eye: [0, 225, 4], floors: [222.03], closed: true },
+      { lo: [-12, 0.05, 20], hi: [12, 10.5, 44.6], cell: 0.6, eye: [0, 3, 34], floors: [0.03], closed: true },
+    ],
+    views: [
+      { name: 'Whole tower', at: [165, 205, 245], to: [0, 168, 0], fov: 56, around: true },
+      { name: 'The arches', at: [-46, 262, 58], to: [0, 264, 0], fov: 62 },
+      { name: 'Street', at: [14, 1.7, 62], to: [-1, 70, 0], fov: 84 },
+      { name: 'Lobby', at: [5.5, 1.7, 42.5], to: [-1.5, 4, 22], fov: 78 },
+      { name: 'Club', at: [11.5, 223.75, 12.8], to: [-4, 224.9, -6], fov: 78 },
+      { name: 'Eagle', at: [15.1, 223.8, 20.6], to: [24, 221.6, 14], fov: 74 },
+    ],
+    spills: [[[0, 5, 46], 0, 24, 9, 0xffd8a0, 1.3]],
+  },
 ];

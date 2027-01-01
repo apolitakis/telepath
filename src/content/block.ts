@@ -54,25 +54,25 @@ const noodle: Box[] = [
   // The kitchen behind the counter.
   ...wall('z', -22, -7.7, 9.7, 0, 4.1, 'tile', [[-7.2, -6, 0, 2.2], [-3, 4, 1.05, 2.5], [8, 9.2, 0, 2.2]], 0.12),
   box(-21.88, 0, -3.2, -20.9, 1.02, 4.2, 'counter'),
-  box(-26.6, 0, -4, -25.6, 0.92, 5, 'metal'),
-  box(-27.7, 0, -4, -27, 1.9, 1, 'metal'),
-  box(-25.2, 0, 7, -23, 2, 7.6, 'wood'),
+  box(-26.6, 0, -4, -25.6, 0.92, 5, 'metal', { own: true }),
+  box(-27.7, 0, -4, -27, 1.9, 1, 'metal', { own: true }),
+  box(-25.5, 0, 7, -23, 2, 7.7, 'wood', { own: true }),
   ...[-2.5, -1, 0.5, 2, 3.5].map((z) => box(-20.45, 0, z - 0.2, -20.05, 0.62, z + 0.2, 'metal', { own: true })),
   ...TABLES.map(([x0, z0, x1, z1]) => box(x0, 0, z0, x1, 0.74, z1, 'wood', { own: true })),
   // Awning over the opening. Strong enough to stand on.
   box(-14, 3.05, -5, -12.1, 3.2, 7, 'cloth', { hidden: true }),
   ...rim(NX0, -8, NX1, 10, NOODLE_ROOF, 0.55, 'trim', { n: [[-24.6, -23.4, 0, 0.55]], e: [[-3, 2, 0, 0.55]], s: [[-19, -16, 0, 0.55]] }),
-  box(-26, NOODLE_ROOF, -5, -23.4, 5.7, -2.6, 'metal'),
-  box(-19.6, NOODLE_ROOF, 4, -18.2, 5.3, 5.4, 'metal'),
+  box(-26, NOODLE_ROOF, -5, -23.4, 5.7, -2.6, 'metal', { own: true }),
+  box(-19.6, NOODLE_ROOF, 4, -18.2, 5.3, 5.4, 'metal', { own: true }),
 ];
 
 /** South of the noodle bar: a raised terrace, and the easy climb to its roof. */
 const terrace: Box[] = [
   box(-28, 0, 10.2, -15.4, 1.2, 22.6, 'paving'),
   ...stairs(-15.4, 13, -13.6, 17, 0, 1.2, '-x', 'trim'),
-  box(-18.6, 1.2, 10.3, -17, 2.9, 11.9, 'crate'),
-  box(-16.9, 1.2, 10.3, -15.7, 2.1, 11.6, 'crate'),
-  ...[[-24, 14.5], [-20.5, 18], [-25, 19.5]].map(([x, z]) => box(x - 0.6, 1.2, z - 0.6, x + 0.6, 1.94, z + 0.6, 'wood')),
+  box(-18.6, 1.2, 10.3, -17, 2.9, 11.9, 'crate', { own: true }),
+  box(-16.9, 1.2, 10.3, -15.7, 2.1, 11.6, 'crate', { own: true }),
+  ...[[-24, 14.5], [-20.5, 18], [-25, 19.5]].map(([x, z]) => box(x - 0.6, 1.2, z - 0.6, x + 0.6, 1.94, z + 0.6, 'wood', { own: true })),
   box(-27.9, 1.2, 12, -27, 1.8, 21, 'planter'),
   box(-27.95, 1.8, 11.9, -26.9, 2.7, 21.1, 'leaf', { soft: true }),
 ];
@@ -82,8 +82,8 @@ const SHUT_ROOF = 5.2;
 const shutters: Box[] = [
   box(-30, 0, -26, -14, SHUT_ROOF, -11, 'plaster3'),
   ...rim(-30, -26, -14, -11, SHUT_ROOF, 0.6, 'trim', { s: [[-24.6, -23.4, 0, 0.6]], e: [[-19, -17.6, 0, 0.6]] }),
-  box(-22, SHUT_ROOF, -23, -18.5, 7.4, -20, 'metal'),
-  box(-27.5, SHUT_ROOF, -16.5, -25.5, 6.5, -14, 'metal'),
+  box(-22, SHUT_ROOF, -23, -18.5, 7.4, -20, 'metal', { own: true }),
+  box(-27.5, SHUT_ROOF, -16.5, -25.5, 6.5, -14, 'metal', { own: true }),
   // A pipe bridge over the passage, and one over the west alley to the office windows.
   box(-24.4, 4.6, -11, -23.6, 4.95, -8, 'pipe'),
   box(-14, 5, -18.7, -8, 5.3, -17.9, 'pipe'),
@@ -248,6 +248,30 @@ export const TAXI = [14.4, 20.9] as const;
 export const DESKS = [[-6, -13, 0], [-6, -22, 180], [-2.6, -11.4, 180], [1.6, -13.4, 0]] as const;
 /** The chair at each: x and z from the middle of the desk, and how it is turned. */
 export const CHAIRS = [[-0.2, 0.72, 165], [-0.1, 0.8, 215], [-0.15, 0.7, 184], [-0.25, 0.85, 140]] as const;
+/** What else a city puts on its sidewalks: file, x, z and how it is turned. */
+export const STANDS: readonly (readonly [file: string, x: number, z: number, turn: number])[] = [
+  // In front of the office: a last phone box, post, a planter, and a van that is only here for a minute.
+  ['booth', -7.35, -7.35, 0], ['postbox', 5.3, -7.72, 0], ['tub', 0.95, -7.6, 0], ['hydrant', -11.2, -6.6, 20], ['van', 12.6, -2.7, 93],
+  // Somebody is remembering the road, round the steam.
+  ['barrier', 13, 2.35, 4], ['cone', 11.9, 0.3, 31], ['cone', 14, 0.2, -12],
+  // Papers beside the machines, bicycles along the garden, and one that nobody will fetch.
+  ['newsrack', 17.95, 12.72, -90], ['bicycle', 17.85, 16.6, -86], ['bicycle', 17.95, 17.25, -93], ['bicycle', 17.8, 17.9, -88], ['wreck', 17.95, 18.6, -97],
+  // By the water: lamps, bins that were full last week, and two trees with bulbs in them.
+  ['streetlamp', -7.8, 22.2, 180], ['streetlamp', 10.9, 22.2, 180], ['bin', -8.05, 20.7, 15], ['bin', 11.25, 20.95, -140], ['tree', -9.2, 15.7, 40], ['tree', 10.7, 14.7, 0],
+];
+/** How much room each takes: half as wide, how high, and from where to where it goes forward. */
+const ROOM: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
+  booth: [0.48, 2.32, -0.48, 0.48], postbox: [0.24, 1.38, -0.2, 0.22], tub: [0.6, 0.55, -0.3, 0.3], hydrant: [0.19, 0.86, -0.18, 0.19], van: [0.75, 1.95, -1.7, 1.7], barrier: [0.95, 0.75, -0.16, 0.2], cone: [0.17, 0.7, -0.17, 0.17],
+  newsrack: [0.45, 1.27, 0, 0.47], bicycle: [0.28, 1.05, -0.88, 0.92], wreck: [0.28, 0.95, -0.88, 0.62], streetlamp: [0.1, 7, -0.1, 0.1], bin: [0.24, 1, -0.24, 0.24], tree: [0.14, 4, -0.14, 0.14],
+};
+/** What somebody can see over or past, though nobody walks through it. */
+const SLIM = ['cone', 'bicycle', 'wreck', 'streetlamp', 'tree'];
+const room = ([file, x, z, turn]: (typeof STANDS)[number]): Box => {
+  const [w, h, back, front] = ROOM[file];
+  const [c, s] = [[1, 0], [0, 1], [-1, 0], [0, -1]][((Math.round(turn / 90) % 4) + 4) % 4];
+  const [a, b] = [[x - w * c + back * s, z + w * s + back * c], [x + w * c + front * s, z - w * s + front * c]];
+  return box(Math.min(a[0], b[0]), 0, Math.min(a[1], b[1]), Math.max(a[0], b[0]), h, Math.max(a[1], b[1]), 'metal', { hidden: true, clear: SLIM.includes(file) });
+};
 /** Things in the way that only some looks draw, from files. */
 const street: Box[] = [
   // A slit in the office wall beside the duct, just high enough for a drone.
@@ -261,6 +285,7 @@ const street: Box[] = [
   box(TAXI[0] - 2.35, 0, TAXI[1] - 0.86, TAXI[0] + 2.35, 0.95, TAXI[1] + 0.86, 'metal', { hidden: true }),
   box(TAXI[0] - 1.5, 0.95, TAXI[1] - 0.7, TAXI[0] + 0.9, 1.5, TAXI[1] + 0.7, 'metal', { hidden: true, clear: true }),
   ...SCOOTERS.map(([x, z]) => box(x - 0.32, 0, z - 0.8, x + 0.32, 1, z + 0.8, 'metal', { hidden: true, clear: true })),
+  ...STANDS.map(room),
 ];
 
 /** Dishes and old machines on top of the roofs' boxes. Each look draws its own, or nothing. */

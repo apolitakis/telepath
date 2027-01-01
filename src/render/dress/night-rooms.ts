@@ -22,6 +22,7 @@ export function rooms(s: Shape): void {
   DESKS.forEach(([x, z, turn], i) => s.put([x, UP, z], [0, turn, 0], 1, () => desk(s, i)));
   vault(s);
   yard(s);
+  outside(s);
   TABLES.forEach((t) => table(s, t));
 }
 
@@ -197,6 +198,24 @@ function yard(s: Shape): void {
   empties([14.9, 0, -25.4], 0, 3, 2, 4, 0.4);
   empties([-8.8, 0, -12.2], 90, 3, 3, 4);
   empties([2, 0, -29.2], 0, 1, 3, 4, 0.2);
+}
+
+/** The terrace at the end of an evening, freight that nobody asks about, and what hums on the roofs. */
+function outside(s: Shape): void {
+  const r = s.rng;
+  for (const [x, z, turn] of [[-24, 14.5, 4], [-20.5, 18, -86], [-25, 19.5, 171]] as const) {
+    s.put([x, 1.2, z], [0, turn, 0], 1, () => s.thing('beertable'));
+    for (let k = 0; k < 4; k++) {
+      const a = (k * 90 + turn + r.range(-14, 14)) * (Math.PI / 180);
+      if (r.next() < 0.88) s.put([x + Math.sin(a) * r.range(0.8, 0.98), 1.2, z + Math.cos(a) * r.range(0.8, 0.98)], [0, r.range(0, 360), 0], 1, () => s.thing('stool'));
+    }
+  }
+  s.put([-17.8, 1.2, 11.1], [0, 90, 0], [1, 1.07, 1], () => s.thing('cargo'));
+  s.put([-16.3, 1.2, 10.95], [0, 0, 0], [0.76, 0.565, 0.81], () => s.thing('cargo'));
+  s.put([-24.7, 4.4, -3.8], [0, 0, 0], 1, () => s.thing('chiller'));
+  s.put([-18.9, 4.4, 4.7], [0, 90, 0], [0.54, 0.69, 0.58], () => s.thing('chiller'));
+  s.put([-20.25, 5.2, -21.5], [0, 180, 0], [1.34, 1.69, 1.25], () => s.thing('chiller'));
+  s.put([-26.5, 5.2, -15.25], [0, 90, 0], [0.96, 1, 0.83], () => s.thing('chiller'));
 }
 
 /** Everything the company bought this year, in a wall of small cells. The ones still warm glow. */

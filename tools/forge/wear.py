@@ -143,3 +143,41 @@ def wood(s, m, seed=100):
     g = s.noise(0.012, seed, 4, stretch=(12, 1, 1))
     s.lay(m, np.array([0.16, 0.10, 0.06], F) * (0.5 + 0.9 * g[:, None]), 0.75, 0.0)
     s.high += (g - 0.5) * 0.0006 * m
+
+
+def boards(s, base, seed=100, color=(0.30, 0.205, 0.115), rough=0.78):
+    """Sawn boards. Each piece is a material of its own (wood1, wood2, ...), from another tree, with its grain along it."""
+    rng = np.random.default_rng(seed)
+    for k, name in enumerate(s.names):
+        if not name.lstrip('-').startswith(base):
+            continue
+        i = np.nonzero(s.mat == k)[0]
+        if len(i) < 3:
+            continue
+        p = s.P[i] - s.P[i].mean(0)
+        axes = np.linalg.eigh(p.T @ p / len(p))[1][:, ::-1]                # along, across, through
+        u, v, w = (p @ axes).T
+        u = u + rng.uniform(-9, 9)
+        # the trunk it was cut from: rings around a heart that lies beside or under the board and wanders
+        sway = (s.noise(0.5, seed + 1, 2, at=np.stack([u, v * 0.3, w * 0.3], 1)) - 0.5) * 0.10
+        r = np.hypot(v - rng.uniform(-0.05, 0.05) + sway, w + rng.uniform(0.01, 0.09))
+        r += (s.noise(0.02, seed + 2, 3, at=np.stack([u * 0.10, v, w], 1)) - 0.5) * 0.008
+        knot = np.zeros(len(i), F)
+        for _ in range(rng.integers(0, 4)):
+            a, b = rng.uniform(u.min(), u.max()), rng.uniform(v.min(), v.max())
+            d = np.hypot((u - a) * 0.55, v - b)
+            r += 0.012 * np.exp(-(d / 0.022) ** 2)
+            knot = np.maximum(knot, step(0.0095, 0.006, d * (0.8 + 0.4 * s.noise(0.01, seed + 3, 2, at=np.stack([u, v, w], 1)))))
+        ring = (r / rng.uniform(0.0045, 0.0075)) % 1
+        late = ring ** 3 * step(1.0, 0.92, ring)                          # pale in spring, darker until winter, then it starts again
+        fiber = s.noise(0.0016, seed + 4, 3, at=np.stack([u * 0.03, v, w], 1))
+        gray = s.noise(0.12, seed + 5, 3, at=np.stack([u * 0.25, v, w], 1)) * rng.uniform(0.3, 1.0)
+        c = np.array(color, F) * rng.uniform(0.72, 1.18) * (1 + rng.uniform(-0.06, 0.06) * np.array([1, 0, -1], F))
+        tone = (1.10 - 0.42 * late) * (0.72 + 0.50 * fiber)
+        col = c * tone[:, None]
+        col += (col.mean(1, keepdims=True) * np.array([1.02, 1.0, 0.96], F) - col) * (0.75 * gray)[:, None]
+        col += (np.array([0.075, 0.038, 0.018], F) - col) * (knot * 0.85)[:, None]
+        split_ = step(0.80, 0.86, s.noise(0.004, seed + 6, 2, at=np.stack([u * 0.02, v, w], 1)))
+        col *= (1 - 0.55 * split_)[:, None]
+        s.color[i], s.rough[i], s.metal[i] = col, rough - 0.08 * late, 0.0
+        s.high[i] += (0.5 - late) * 0.00025 + (fiber - 0.5) * 0.0005 - split_ * 0.0008

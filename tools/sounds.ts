@@ -22,6 +22,7 @@ type Job =
   | { name: string; sound: string; how: number; feeling?: string }
   | { name: string; feeling: string }
   | { name: string; dive: number }
+  | { name: string; engine: 'patrol' | 'gunship' | 'tank' }
   | { name: string; song: SongName; level: number; from: number; bars: number };
 
 function wav(channels: Float32Array[]): Buffer {
@@ -53,6 +54,7 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     const { createStems } = (await load('/src/audio/instruments.ts')) as typeof import('../src/audio/instruments.ts');
     const { Minds } = (await load('/src/audio/minds.ts')) as typeof import('../src/audio/minds.ts');
     const { Wings } = (await load('/src/audio/wings.ts')) as typeof import('../src/audio/wings.ts');
+    const { Engines } = (await load('/src/audio/engines.ts')) as typeof import('../src/audio/engines.ts');
     const { setRandom } = (await load('/src/audio/synth.ts')) as typeof import('../src/audio/synth.ts');
     let s = 42;
     setRandom(() => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -72,6 +74,10 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     } else if ('dive' in job) {
       // Four meters off to the right.
       play = (m) => new Wings(m).update([{ id: 1, x: 4, y: 0, z: 0, dive: job.dive }], { x: 0, y: 0, z: 0, yaw: 0 }, 1);
+    } else if ('engine' in job) {
+      // Twelve meters off to the right, with its siren if it has one.
+      seconds = 5;
+      play = (m) => new Engines(m).update([{ id: 1, kind: job.engine, x: 12, y: 2, z: 0, hard: 0.4, siren: job.engine === 'patrol' }], { x: 0, y: 0, z: 0, yaw: 0 }, 1);
     } else {
       const track = TRACKS[job.song];
       const sd = 15 / track.song.bpm;
@@ -133,12 +139,13 @@ function save(name: string, channels: Float32Array[]): { loud: number; bright: n
 const words = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const full = process.argv.includes('--full');
 const jobs: Job[] = [
-  ...Object.keys(SOUNDS).filter((n) => n !== 'cast' && n !== 'jab').map((sound) => ({ name: sound, sound, how: sound === 'slam' ? 16 : 1 })),
+  ...Object.keys(SOUNDS).filter((n) => n !== 'cast' && n !== 'jab').map((sound) => ({ name: sound, sound, how: sound === 'slam' ? 16 : sound === 'wanted' ? 5 : 1 })),
   ...Object.keys(CASTS).map((sound) => ({ name: `cast-${sound}`, sound, how: 1 })),
   ...Object.keys(HITS).map((sound) => ({ name: `jab-${sound}`, sound, how: 0.5 })),
   ...FEELINGS.map((feeling) => ({ name: `take-${feeling}`, sound: 'take', how: 1, feeling })),
   ...FEELINGS.map((feeling) => ({ name: `mind-${feeling}`, feeling })),
   ...[0, 1].map((dive) => ({ name: dive ? 'wings-dive' : 'wings-cruise', dive })),
+  ...(['patrol', 'gunship', 'tank'] as const).map((engine) => ({ name: `engine-${engine}`, engine })),
   ...Object.entries(TRACKS).flatMap(([song, track]) => LEVELS.map((label, level) => ({
     name: `${song}-${level}-${label.toLowerCase()}`, song: song as SongName, level, ...(full ? { from: 0, bars: track.bars } : { from: 12, bars: 4 }),
   }))),
@@ -147,7 +154,7 @@ const jobs: Job[] = [
 mkdirSync(OUT, { recursive: true });
 const [server, browser] = await Promise.all([serve(), launch()]);
 /** Placing a sound around the head now and then never finishes in Chromium while anything else renders, so these wait and go one by one. */
-const placed = (job: Job): boolean => 'dive' in job || (!('sound' in job) && 'feeling' in job);
+const placed = (job: Job): boolean => 'dive' in job || 'engine' in job || (!('sound' in job) && 'feeling' in job);
 const levels = new Map<string, { loud: number; bright: number }[]>();
 const work = async (queue: Job[]): Promise<void> => {
   const page = await browser.newPage();

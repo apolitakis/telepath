@@ -1,4 +1,5 @@
 import type { Mixer } from './mixer.ts';
+import { note } from './release.ts';
 import { onSphere, panner, seenFrom, type Ears } from './space.ts';
 import { chain, distort, filter, gain } from './synth.ts';
 
@@ -18,9 +19,9 @@ export interface Engine {
  * of the sound that takes with it, `air` the color of what it blows down, `reach` how far off it is half as loud.
  */
 const RUNS = {
-  patrol: { hum: 92, whine: 1120, beat: 31, chop: 0.3, air: 900, rush: 0.5, drone: 0.2, reach: 11, loud: 0.5 },
-  gunship: { hum: 47, whine: 1760, beat: 15.5, chop: 0.92, air: 620, rush: 1.5, drone: 0.34, reach: 20, loud: 0.85 },
-  tank: { hum: 34, whine: 430, beat: 6.5, chop: 0.55, air: 240, rush: 1.1, drone: 0.75, reach: 15, loud: 0.95 },
+  patrol: { hum: 92, whine: 1120, beat: 31, chop: 0.3, air: 900, rush: 0.5, drone: 0.2, reach: 11, loud: 0.42 },
+  gunship: { hum: 47, whine: 1760, beat: 15.5, chop: 0.92, air: 620, rush: 1.5, drone: 0.34, reach: 20, loud: 0.4 },
+  tank: { hum: 34, whine: 430, beat: 6.5, chop: 0.55, air: 240, rush: 1.1, drone: 0.75, reach: 15, loud: 0.36 },
 } as const;
 const MOST = 4;
 const SOUND_SPEED = 343;
@@ -67,7 +68,8 @@ export class Engines {
 
     const now = this.mixer.ctx.currentTime;
     for (const { e, at, far, loud } of heard) {
-      const voice = this.voices.get(e.id) ?? this.add(e, far);
+      if (!this.voices.has(e.id)) note(() => this.add(e, far));
+      const voice = this.voices.get(e.id)!;
       const { x, y, z } = onSphere(at);
       [voice.place.positionX.value, voice.place.positionY.value, voice.place.positionZ.value] = [x, y, z];
       const nearing = Math.max(-45, Math.min(45, (voice.far - far) / passed));
@@ -81,7 +83,7 @@ export class Engines {
     }
   }
 
-  private add({ id, kind }: Engine, far: number): Voice {
+  private add({ id, kind }: Engine, far: number): void {
     const { ctx, sfx, reverb } = this.mixer;
     const run = RUNS[kind];
     const own = 0.96 + ((id * 0.6180339887) % 1) * 0.08;
@@ -141,9 +143,7 @@ export class Engines {
       sources.push(sweep);
     }
     const voice = { place, level, dull, wail, turns, air, far, stop: (t: number) => sources.forEach((s) => s.stop(t)) };
-    blown.addEventListener('ended', () => place.disconnect());
     this.voices.set(id, voice);
-    return voice;
   }
 
   private noise(): AudioBuffer {

@@ -23,6 +23,8 @@ const RED = new Color(1, 0.05, 0.03);
 const BLUE = new Color(0.08, 0.25, 1);
 const WHITE = new Color(0.82, 0.91, 1);
 const HOT = new Color(1, 0.52, 0.16);
+/** The color of the signs, as it lies on metal. */
+const EDGE = new Color(1, 0.28, 0.62);
 const PUSH = new Color(0.25, 0.55, 1);
 const CALL = new Color(1, 0.82, 0.1);
 const SMOKE = new Color(0.10, 0.10, 0.11);
@@ -522,6 +524,11 @@ export class Vehicles {
           }
           this.laser(w, v, rig);
         }
+      }
+      // What else shines up there isn't in the light of the block, so a dark hull gets a cool edge and a warm one.
+      if (alive && v.kind !== 'patrol' && far < 90 && (!siren || far < siren.far) && v.phase !== 'come') {
+        const key = v.kind === 'tank' ? rig.at(1.6, 3.4, 5.2, a).clone() : b.copy(eye).sub(rig.root.position).setY(0).normalize().multiplyScalar(4.5).add(rig.root.position).setY(v.y + 3.2).clone();
+        siren = { far, lamps: [[key, WHITE, v.kind === 'tank' ? 34 : 46], [rig.at(-3.6, v.kind === 'tank' ? 3 : -1.6, -3, a).clone(), EDGE, 30]] };
       }
       this.crew(w, v, rig, crowd);
       // Hurt, it smokes. Broken, it burns.

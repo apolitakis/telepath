@@ -1,8 +1,15 @@
-import { voice, type Mixer } from './mixer.ts';
+import { voice, type Mixer, type PlayOptions } from './mixer.ts';
 import { hiss, tone, type Sound } from './sfx.ts';
 import { chain, distort, filter, gain, mouth, osc, sustained, vary, VOWELS, type Vowel } from './synth.ts';
 
 /** Calls to the police, and what answers them. Engines and sirens are in engines.ts. */
+
+/** Loud things carry: the same as `voice`, but half as loud only at `reach` meters. Near you nothing gets louder than it is. */
+function carried(m: Mixer, options: PlayOptions, reach: number, volume: number, wet: number): GainNode {
+  const { from } = options;
+  const far = from ? Math.hypot(from.x, from.y, from.z) : 0;
+  return voice(m, { ...options, volume: (volume * (1 + (far / 5) ** 1.4)) / (1 + (far / reach) ** 1.4) }, wet);
+}
 
 /** The click and the breath of a radio that somebody opens. */
 function squelch(m: Mixer, to: AudioNode, t: number, seconds: number, peak: number): void {
@@ -30,7 +37,7 @@ function chatter(m: Mixer, out: AudioNode, t: number, words: number, hz: number,
 
 /** Somebody dials. Two notes that ask, so you look up. */
 const report: Sound = (m, t, options) => {
-  const to = voice(m, { ...options, volume: 2 }, 0.35);
+  const to = carried(m, options, 13, 0.9, 0.35);
   squelch(m, to, t, 0.07, 0.35);
   for (const [late, hz] of [[0.08, 1180], [0.2, 1570], [0.44, 1180], [0.56, 1570]]) {
     tone(m, to, 'triangle', t + late, hz, hz, 0.1, 0.34, 0.004);
@@ -39,7 +46,7 @@ const report: Sound = (m, t, options) => {
 };
 /** The line goes dead. */
 const cutoff: Sound = (m, t, options) => {
-  const to = voice(m, { ...options, volume: 2 }, 0.3);
+  const to = carried(m, options, 13, 1.1, 0.3);
   squelch(m, to, t, 0.16, 0.5);
   tone(m, to, 'triangle', t + 0.02, 1180, 240, 0.24, 0.4, 0.002);
 };
@@ -65,7 +72,7 @@ const silence: Sound = (m, t) => {
 const wanted: Sound = (m, t, options) => {
   const { ctx } = m;
   const how = options.how ?? 1;
-  const to = voice(m, { volume: 0.34 + how * 0.05 }, 1.1);
+  const to = voice(m, { volume: 0.18 + how * 0.035 }, 1.1);
   const horn = gain(ctx, 1);
   chain(horn, filter(ctx, 'lowpass', 500 + how * 190, 1.1), to);
   const root = [196, 174.6, 155.6, 130.8, 98][how - 1] ?? 196;
@@ -84,7 +91,7 @@ const cooler: Sound = (m, t) => {
 /** Tons come down on a cushion of air, and the street feels it. */
 const touchdown: Sound = (m, t, options) => {
   const heavy = (options.how ?? 1) > 1;
-  const to = voice(m, { ...options, volume: heavy ? 5 : 2.6 }, 0.6);
+  const to = carried(m, options, heavy ? 34 : 18, heavy ? 0.8 : 0.6, 0.6);
   tone(m, to, 'sine', t, heavy ? 74 : 110, heavy ? 27 : 46, heavy ? 1.1 : 0.4, 1.1, 0.004);
   hiss(m, to, t, 'lowpass', heavy ? 900 : 1500, 130, 0.7, heavy ? 1.3 : 0.6, 0.9, 0.01);
   for (const [hz, late] of [[310, 0.03], [437, 0.05], [702, 0.11]]) tone(m, to, 'triangle', t + late, hz, hz * 0.96, heavy ? 0.5 : 0.2, 0.18, 0.001);
@@ -92,7 +99,7 @@ const touchdown: Sound = (m, t, options) => {
 };
 /** A door slides, boots on a step. */
 const deploy: Sound = (m, t, options) => {
-  const to = voice(m, { ...options, volume: 1.8 }, 0.35);
+  const to = carried(m, options, 14, 0.6, 0.35);
   hiss(m, to, t, 'bandpass', 700, 1900, 1.6, 0.3, 0.5, 0.05);
   tone(m, to, 'triangle', t + 0.3, 190, 90, 0.1, 0.7, 0.001);
   hiss(m, to, t + 0.3, 'bandpass', 2400, 1400, 2, 0.06, 0.6, 0.001);
@@ -100,7 +107,7 @@ const deploy: Sound = (m, t, options) => {
 /** Air tears first, then the hull rings, then every wall sends it back. */
 const cannon: Sound = (m, t, options) => {
   const { ctx } = m;
-  const to = voice(m, { ...options, volume: 8 }, 0.9);
+  const to = carried(m, options, 38, 0.65, 0.9);
   const burst = gain(ctx, 1);
   chain(burst, distort(ctx, 5), filter(ctx, 'highpass', 26), gain(ctx, 0.85), to);
   hiss(m, burst, t, 'lowpass', 12_000, 260, 0.7, 0.28, 1.8, 0.0006);
@@ -111,7 +118,7 @@ const cannon: Sound = (m, t, options) => {
 };
 const blast: Sound = (m, t, options) => {
   const { ctx } = m;
-  const to = voice(m, { ...options, volume: 8 }, 1);
+  const to = carried(m, options, 38, 0.55, 1);
   const burst = gain(ctx, 1);
   chain(burst, distort(ctx, 6), filter(ctx, 'highpass', 24), gain(ctx, 0.85), to);
   hiss(m, burst, t, 'lowpass', 7000, 90, 0.7, 1.1, 2, 0.001);
@@ -123,14 +130,14 @@ const blast: Sound = (m, t, options) => {
 };
 /** A bullet on a hull that doesn't care. */
 const clang: Sound = (m, t, options) => {
-  const to = voice(m, { ...options, volume: 1.6 }, 0.4);
+  const to = carried(m, options, 16, 0.9, 0.4);
   const hz = 620 * vary(0.2);
   for (const [by, much, long] of [[1, 1, 0.5], [1.71, 0.7, 0.35], [2.63, 0.5, 0.22], [4.1, 0.35, 0.1]]) tone(m, to, 'sine', t, hz * by, hz * by * 0.99, long, 0.36 * much, 0.0008);
   hiss(m, to, t, 'highpass', 5200, 3000, 0.7, 0.03, 0.8, 0.0006);
 };
 const wreck: Sound = (m, t, options) => {
   blast(m, t, options);
-  const to = voice(m, { ...options, volume: 4 }, 0.8);
+  const to = carried(m, options, 30, 0.5, 0.8);
   for (let i = 0; i < 7; i++) {
     const at = t + 0.2 + i * 0.17 * vary(0.3);
     const hz = 240 * vary(0.5);

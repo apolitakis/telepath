@@ -2,6 +2,9 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Which of the six next powers of color do you want first?** Default: True Colors, where each color makes people feel what it is, then the signs that wake up. All six: `docs/VIVID.md`
+- **Should the city stay painted?** Default: yes, until you restart
+- **Should Burst and Stream work while you fly?** Default: no, a flier's arms are its wings. Say so and both get it
 - **On your wide screen, should the menu sit at the screen's edge or where a 16:9 screen would end?** Default: where 16:9 would end, with black to its left, as most games place menus on ultrawide
 - **Do the menus and tutorials read right now?** Default: the wording of shipped first-person games, by the rules in `docs/WRITING.md`. Menu names are in Title Case
 - **Should the strange names go too: Spike, Borrow, Knot, Dream, Choir?** Default: they stay. Only the words around them became plain
@@ -38,4 +41,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Is a climb too slow now?** Default: a third longer than before, 0.4 seconds for a wall as high as your chest
 - **Do the five steps of police come at the right speed?** Default: all five take about a minute of open mayhem, and it takes about 20 seconds without news before it cools. The numbers are in `src/content/alarm.ts`
 - **Should police stay away until you turn them on?** Default: they're on everywhere but in lessons, the demonstration and on the rooftop, and the setting Police turns them off
-- **Do the new guns sound right, and are they too loud?** Default: a shot sits about level with a full fight in the music and ducks it for a moment. The pistol measures a little quieter than the old one, with a longer tail. Old and new are side by side on the listening page
+- **How deep should the big guns go?** Default: the middle one of three. Before, Fire and Even deeper are side by side on the listening page
+- **Are the other guns too loud?** Default: a shot sits about level with a full fight in the music and ducks it for a moment. The pistol measures a little quieter than the old one, with a longer tail. Old and new are side by side on the listening page

@@ -25,7 +25,7 @@ const OFF_HIGH = ['Off', 'Low', 'High'] as const;
 export const SETTINGS = {
   city: { label: 'City Theme', levels: ['Night', 'Festival', 'Coral', 'Hothouse'], start: 0, tip: 'Changes the look of the whole city. Takes a moment to load.' },
 
-  powers: { label: 'Available Powers', group: 'Gameplay', levels: ['Basic', 'All'], start: 0, tip: 'Basic: Leap, Fly, Bullet Time, Stop Bullets and Strike. All adds every other power and five more power sets.' },
+  powers: { label: 'Available Powers', group: 'Gameplay', levels: ['Basic', 'All'], start: 0, tip: 'Basic: Leap, Fly, Bullet Time, Stop Bullets, Strike, Burst and Stream. All adds every other power and six more power sets.' },
   hints: { label: 'Action Prompts', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows what each hand will do to your current target.' },
   minimap: { label: 'Minimap', group: 'Gameplay', levels: ['Off', 'Rotating', 'North Up'], start: 1, tip: 'Shows the streets around you in the corner of the screen.' },
   flight: { label: 'Flight Camera', group: 'Gameplay', levels: ['Third Person', 'Third Person (Far)', 'First Person'], start: 0, tip: 'Camera position while flying.' },
@@ -45,6 +45,7 @@ export const SETTINGS = {
   smoke: { label: 'Volumetric Fog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of steam, smoke and mist.' },
   water: { label: 'Reflection Quality', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of reflections in puddles and water.' },
   sparks: { label: 'Particle Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of particles from powers.' },
+  color: { label: 'Color Trails', group: 'Video', levels: OFF_HIGH, start: 2, tip: 'How much color your powers leave on the city.' },
   things: { label: 'Prop Draw Distance', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which small props appear.' },
   towers: { label: 'Building Detail', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which balconies, frames and pipes are modeled.' },
   crowd: { label: 'Crowd Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of people on the streets. Applies after a restart.' },

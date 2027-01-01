@@ -45,6 +45,8 @@ export interface Happening {
     | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'crawl' | 'resume' | 'grip' | 'push' | 'recoil' | 'lunge' | 'kick' | 'thud' | 'boom' | 'burst'
     // A hand goes up against bullets, one stops, they fall, or go home, and one goes past. A gun leaves a hand. Nothing left, and somebody can't believe it.
     | 'palm' | 'stopped' | 'spill' | 'return' | 'close' | 'snatch' | 'spent' | 'awe'
+    // Vivid: a burst, every few ticks of a stream, somebody who runs over, and a color that is let go.
+    | 'bloom' | 'pour' | 'brim' | 'release'
     // The player's guns, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.
     | 'draw' | 'stow' | 'fire' | 'dry' | 'load' | 'loaded' | 'rob' | 'toss' | 'clatter'
     // One shell goes in, a pump or a bolt is worked, shelves of guns rush in, and one is taken from them.

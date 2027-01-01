@@ -16,5 +16,6 @@ await build({
   plugins: [named, viteSingleFile({ removeViteModuleLoader: true })],
 });
 cpSync('public/sounds', 'out/listen/sounds', { recursive: true });
+cpSync('src/listen/tries.flac', 'out/listen/sounds/tries.flac');
 renameSync('out/listen/listen.html', 'out/listen/index.html');
 console.log(`out/listen/index.html, ${(statSync('out/listen/index.html').size / 1000).toFixed(0)} KB, sound at ${version}`);

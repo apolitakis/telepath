@@ -24,6 +24,7 @@ type Job =
   | { name: string; gun: string; part: 'shots' | 'reload'; place: Place; old: boolean }
   | { name: string; feeling: string }
   | { name: string; dive: number }
+  | { name: string; pour: 'own' | 'grief' }
   | { name: string; engine: 'patrol' | 'gunship' | 'tank' }
   | { name: string; song: SongName; level: number; from: number; bars: number };
 
@@ -56,6 +57,7 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     const { createStems } = (await load('/src/audio/instruments.ts')) as typeof import('../src/audio/instruments.ts');
     const { Minds } = (await load('/src/audio/minds.ts')) as typeof import('../src/audio/minds.ts');
     const { Wings } = (await load('/src/audio/wings.ts')) as typeof import('../src/audio/wings.ts');
+    const { Pouring } = (await load('/src/audio/vivid.ts')) as typeof import('../src/audio/vivid.ts');
     const { Engines } = (await load('/src/audio/engines.ts')) as typeof import('../src/audio/engines.ts');
     const { setRandom } = (await load('/src/audio/synth.ts')) as typeof import('../src/audio/synth.ts');
     const { loadSamples } = (await load('/src/audio/samples.ts')) as typeof import('../src/audio/samples.ts');
@@ -88,6 +90,8 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     } else if ('dive' in job) {
       // Four meters off to the right.
       play = (m) => new Wings(m).update([{ id: 1, x: 4, y: 0, z: 0, dive: job.dive }], { x: 0, y: 0, z: 0, yaw: 0 }, 1);
+    } else if ('pour' in job) {
+      play = (m) => new Pouring(m).update(1, job.pour === 'own' ? null : job.pour, 1);
     } else if ('engine' in job) {
       // Twelve meters off to the right, with its siren if it has one.
       seconds = 5;
@@ -164,6 +168,7 @@ const jobs: Job[] = [
   { name: 'gun-pistol-old', gun: 'pistol', part: 'shots' as const, place: 'street' as const, old: true },
   ...FEELINGS.map((feeling) => ({ name: `mind-${feeling}`, feeling })),
   ...[0, 1].map((dive) => ({ name: dive ? 'wings-dive' : 'wings-cruise', dive })),
+  ...(['own', 'grief'] as const).map((pour) => ({ name: `pour-${pour}`, pour })),
   ...(['patrol', 'gunship', 'tank'] as const).map((engine) => ({ name: `engine-${engine}`, engine })),
   ...Object.entries(TRACKS).flatMap(([song, track]) => LEVELS.map((label, level) => ({
     name: `${song}-${level}-${label.toLowerCase()}`, song: song as SongName, level, ...(full ? { from: 0, bars: track.bars } : { from: 12, bars: 4 }),

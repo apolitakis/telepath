@@ -1,4 +1,4 @@
-import { Color, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, AddEquation, Mesh, OneFactor, ShaderMaterial, Vector3 } from 'three';
+import { Color, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, AddEquation, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, ZeroFactor, Vector3 } from 'three';
 import type { Feeling } from '../sim/mind.ts';
 import { feelingColor } from './thoughts.ts';
 
@@ -24,6 +24,8 @@ export interface Manner {
   /** How white it starts. */
   hot: number;
   glow: number;
+  /** Not a spark but a petal: it covers what is behind it, and it turns over as it drifts. */
+  petal?: boolean;
 }
 
 /** What each feeling is made of. You should know them apart with the colors taken away. */
@@ -76,15 +78,15 @@ export class Sparks {
     }
     this.geometry.instanceCount = 0;
     this.mesh = new Mesh(this.geometry, new ShaderMaterial({
-      uniforms: this.uniforms, transparent: true, depthWrite: false, side: 2, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor,
+      uniforms: this.uniforms, transparent: true, depthWrite: false, side: 2, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
       vertexShader: /* glsl */ `
-        // born: place, time. way: speed, life. paint: color, size. manner: drag, fall, stray, flicker and home. goal: where to, and a number of its own.
+        // born: place, time. way: speed, life. paint: color, size, and below 0 it is a petal. manner: drag, fall, stray, flicker and home. goal: where to, and a number of its own.
         attribute vec4 born, way, paint, manner, goal;
         uniform float time;
         uniform vec3 left, right;
         varying vec3 vPaint;
         varying vec2 vAt;
-        varying float vHot;
+        varying float vHot, vPetal;
 
         vec3 wander(float seed, float t) {
           vec3 k = vec3(seed * 91.7, seed * 47.3, seed * 73.1);
@@ -126,14 +128,28 @@ export class Sparks {
           vec3 eye = cameraPosition - p;
           float far = length(eye);
           float much = length(go);
-          float size = paint.w * (0.6 + 0.8 * fract(goal.w * 13.7)) * (1.0 - k * k);
+          float size = abs(paint.w) * (0.6 + 0.8 * fract(goal.w * 13.7)) * (1.0 - k * k);
           // Smaller than a pixel would flicker. It stays as large as one and gets dimmer.
           float least = far * 0.0010;
           float real = size;
-          size = clamp(size, least, far * 0.0042);
+          bool petal = paint.w < 0.0;
+          size = clamp(size, least, far * (petal ? 0.014 : 0.0042));
           vec3 ahead = much > size ? go / much : normalize(cross(eye, vec3(0.3, 1.0, 0.2)));
           vec3 side = normalize(cross(ahead, eye)) * size;
           vec3 half_ = ahead * max(size, min(much, far * 0.25) * 0.5 + size * 0.5);
+          // A petal turns over once it is slow. Before that the air holds it flat.
+          float turns = petal ? smoothstep(6.0, 1.0, much / size) : 0.0;
+          float shade = 1.0;
+          if (turns > 0.0) {
+            vec3 spin = goal.w * vec3(40.0, 70.0, 110.0) + age * (1.5 + 4.0 * fract(goal.w * 31.1)) * vec3(1.0, 0.7, 0.4);
+            vec3 tip = normalize(vec3(cos(spin.x) * cos(spin.y), sin(spin.y), sin(spin.x) * cos(spin.y)));
+            vec3 flat_ = normalize(cross(tip, vec3(sin(spin.z), cos(spin.z), 0.31)));
+            ahead = normalize(mix(ahead, tip, turns));
+            side = mix(side, flat_ * size, turns);
+            half_ = ahead * max(size * 1.5, length(half_));
+            // One side of it catches the light.
+            shade = mix(1.0, 0.45 + 0.9 * abs(dot(normalize(cross(tip, flat_)), normalize(eye))), turns);
+          }
           p += side * position.x + half_ * position.y - (much > size ? go * 0.5 : vec3(0.0));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
           vAt = position.xy;
@@ -142,14 +158,24 @@ export class Sparks {
           float light = smoothstep(0.0, 0.06, k) * (1.0 - k) * blink * min(1.0, real / least + 0.25) * smoothstep(0.12, 0.7, far);
           // A long streak is the same light, spread.
           light *= mix(1.0, 0.55, smoothstep(1.0, 12.0, much / size));
-          vHot = way.w > 0.0 ? 0.55 * goal.w * pow(1.0 - k, 4.0) : 0.0;
-          vPaint = paint.rgb * light;
+          vHot = 0.55 * goal.w * pow(1.0 - k, 4.0);
+          vPetal = petal ? smoothstep(0.0, 0.05, k) * smoothstep(1.0, 0.75, k) * min(1.0, real / least + 0.25) * smoothstep(0.15, 0.9, far) * mix(1.0, 0.6, smoothstep(2.0, 20.0, much / size)) : 0.0;
+          vPaint = petal ? paint.rgb * shade * (1.0 + 0.9 * pow(1.0 - k, 6.0)) : paint.rgb * light;
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vPaint;
         varying vec2 vAt;
-        varying float vHot;
+        varying float vHot, vPetal;
         void main() {
+          if (vPetal > 0.0) {
+            // Broad above, and it runs to a point below.
+            float wide = sqrt(max(0.0, 1.0 - vAt.y * vAt.y)) * (0.72 + 0.28 * vAt.y);
+            float edge = (wide - abs(vAt.x) * 0.95) * 3.0;
+            if (edge <= 0.0) discard;
+            float a = vPetal * min(1.0, edge) * 0.9;
+            gl_FragColor = vec4(vPaint * a * (0.75 + 0.35 * vAt.y + 0.35 * smoothstep(0.12, 0.0, abs(vAt.x))), a);
+            return;
+          }
           float d = dot(vAt, vAt);
           if (d > 1.0) discard;
           float soft = (1.0 - d) * (1.0 - d);
@@ -183,7 +209,9 @@ export class Sparks {
     const peak = Math.max(color.r, color.g, color.b);
     (this.parts[0].array as Float32Array).set([at.x, at.y, at.z, born], o);
     (this.parts[1].array as Float32Array).set([go.x, go.y, go.z, life], o);
-    (this.parts[2].array as Float32Array).set([(color.r + (peak - color.r) * white) * glow, (color.g + (peak - color.g) * white) * glow, (color.b + (peak - color.b) * white) * glow, how.size * size], o);
+    // Light adds up to white, paint doesn't. So a petal can have the full color.
+    const tint = (v: number): number => (how.petal ? (v / peak) ** 1.35 * (0.6 + 0.4 * peak) : v + (peak - v) * white) * glow;
+    (this.parts[2].array as Float32Array).set([tint(color.r), tint(color.g), tint(color.b), how.size * size * (how.petal ? -1 : 1)], o);
     (this.parts[3].array as Float32Array).set([how.drag, how.fall, how.stray, where], o);
     (this.parts[4].array as Float32Array).set([to?.x ?? 0, to?.y ?? floor, to?.z ?? 0, Math.random()], o);
   }

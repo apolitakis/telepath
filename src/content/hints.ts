@@ -26,7 +26,7 @@ export function hintsOf(w: World, input: InputFrame): Hints {
   const p = aimed(w, input);
   const them = p ? `the ${p.kind.name.toLowerCase()}` : '';
   const out: Hints = none;
-  const body = s.left === 'hold' || s.right === 'push' ? graspable(w, input) : null;
+  const body = !s.basic && (s.left === 'hold' || s.right === 'push') ? graspable(w, input) : null;
   const { ride } = s;
 
   switch (s.left) {

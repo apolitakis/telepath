@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KINDS, LESSONS, ROOF_AIR, ROOF_PEOPLE, SYSTEMS } from '../src/content/index.ts';
+import { KINDS, LESSONS, ROOF_AIR, ROOF_PEOPLE, stepsFor, SYSTEMS } from '../src/content/index.ts';
 import type { Learned } from '../src/content/lessons.ts';
 import { DECK, LIFT, ROOFTOP, TEACHERS } from '../src/content/roof.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
@@ -10,11 +10,17 @@ import { createWorld, eyesOf, step, type Place } from '../src/sim/world.ts';
 const roof: Place = { boxes: ROOFTOP, doors: [], start: DECK, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 const spare = createWorld(roof, 'spare');
 
-/** Plays a lesson with a move for each of its steps, and gives back how many steps took it as done. */
-function learn(id: string, moves: ((t: Tutor) => void)[]): number {
+const lessonOf = (id: string, basic: boolean): (typeof LESSONS)[number] => {
   const plan = LESSONS.find((l) => l.id === id)!;
+  return { ...plan, steps: stepsFor(plan, basic) };
+};
+
+/** Plays a lesson with a move for each of its steps, and gives back how many steps took it as done. */
+function learn(id: string, moves: ((t: Tutor) => void)[], basic = false): number {
+  const plan = lessonOf(id, basic);
   const w = createWorld({ ...roof }, 'lesson', { id, name: id, people: plan.people, start: plan.start }, KINDS, spare);
   w.mercy = true;
+  w.powers.basic = basic;
   if (plan.hands) [w.powers.left, w.powers.right] = plan.hands;
   let at = 0;
   let m: Learned = { t: 0, listened: 0, x: w.player.x, z: w.player.z };
@@ -61,7 +67,19 @@ interface Tutor {
 }
 const ground = (x: number, z: number): readonly [number, number, number] => [DECK.x + x, DECK.y, DECK.z - z];
 const ahead = { yaw: 0, pitch: 0, moveY: 127 };
-const many = (id: string): number => LESSONS.find((l) => l.id === id)!.steps.length;
+const many = (id: string, basic = false): number => lessonOf(id, basic).steps.length;
+
+/** Turned to somebody's middle. */
+const face = (t: Tutor, who: number): Partial<InputFrame> => {
+  const p = t.w.people[who - 1];
+  const [x, y, z] = eyesOf(t.w);
+  return { yaw: turnTo(p.x - x, p.z - z), pitch: Math.atan2(headOf(p) - 0.3 - y, Math.hypot(p.x - x, p.z - z)) };
+};
+/** Waits for the first one to fire, and holds the bullets. */
+const catches = (t: Tutor): void => {
+  for (let i = 0; i < 500 && !t.w.shots.some((s) => !s.held) && t.w.people[0].gun.phase !== 'fire'; i++) t.at(1);
+  for (let i = 0; i < 90 && !t.w.shots.some((s) => s.held); i++) t.run(1, { ...face(t, 1), buttons: BUTTON.left });
+};
 
 describe('Lessons on the roof', () => {
   it('has room for everybody, on both feet', () => {
@@ -92,27 +110,29 @@ describe('Lessons on the roof', () => {
   });
   it('teaches Lucid', () => {
     const leap = (t: Tutor): void => t.run(40, { buttons: BUTTON.jump });
-    const fired = (t: Tutor): boolean => t.w.shots.some((s) => !s.held) || t.w.people[0].gun.phase === 'fire';
-    const stop = (t: Tutor): void => {
-      for (let i = 0; i < 500 && !fired(t); i++) t.at(1);
-      for (let i = 0; i < 90 && !t.w.shots.some((s) => s.held); i++) t.run(1, { ...face(t, 1), buttons: BUTTON.left });
-    };
-    const face = (t: Tutor, who: number): Partial<InputFrame> => {
-      const p = t.w.people[who - 1];
-      const [x, y, z] = eyesOf(t.w);
-      return { yaw: turnTo(p.x - x, p.z - z), pitch: Math.atan2(headOf(p) - 0.3 - y, Math.hypot(p.x - x, p.z - z)) };
-    };
     expect(learn('lucid', [
       leap,
       (t) => { t.run(200); leap(t); t.run(10); t.run(10, { buttons: BUTTON.jump }); t.run(30); },
       (t) => { t.run(200); leap(t); t.run(20); t.run(60, { buttons: BUTTON.crouch }); },
       (t) => t.run(120, { buttons: BUTTON.listen }),
-      (t) => stop(t),
-      (t) => { t.run(60); stop(t); t.run(2, { ...face(t, 1), buttons: BUTTON.left | BUTTON.right }); t.run(20); },
+      (t) => catches(t),
+      (t) => { t.run(60); catches(t); t.run(2, { ...face(t, 1), buttons: BUTTON.left | BUTTON.right }); t.run(20); },
       (t) => { t.run(90); t.run(50, { ...face(t, 2), buttons: BUTTON.left }); t.run(20, { pitch: 0.2, yaw: t.w.player.yaw + 0.5, buttons: BUTTON.left }); t.run(200); },
       (t) => { const who = t.w.people.find((p) => !p.down && !p.disarmed)!.id; for (let i = 0; i < 60; i++) t.run(1, { ...face(t, who), moveY: 100 }); t.run(3, { ...face(t, who), buttons: BUTTON.left }); t.run(20); },
       (t) => { t.run(60); t.run(3, { pitch: -1.2, buttons: BUTTON.right }); t.run(30); },
     ])).toBe(many('lucid'));
+  });
+  it('teaches the basic powers, and nothing else', () => {
+    expect(many('basics', true)).toBe(4);
+    const hold = (t: Tutor, buttons: number, ticks: number): void => t.run(ticks, { yaw: 0, pitch: 0, buttons });
+    expect(learn('lucid', [
+      (t) => hold(t, BUTTON.jump, 40),
+      (t) => { t.run(200); hold(t, BUTTON.jump, 40); t.run(10); hold(t, BUTTON.jump, 10); t.run(30); },
+      (t) => t.run(120, { buttons: BUTTON.listen }),
+      (t) => catches(t),
+      (t) => { t.run(60); catches(t); t.run(2, { buttons: BUTTON.left | BUTTON.right }); t.run(20); },
+      (t) => { for (let i = 0; i < 200 && !t.w.happened.some((e) => e.what === 'kick'); i++) t.run(1, { ...face(t, 2), moveY: 127, buttons: i % 30 === 0 ? BUTTON.spike : 0 }); },
+    ], true)).toBe(many('lucid', true));
   });
   it('teaches Borrow', () => {
     const turn = (t: Tutor, to: string): void => { for (let i = 0; i < 4 && t.w.powers.thing !== to; i++) t.press('next'); };

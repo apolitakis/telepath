@@ -25,6 +25,9 @@ export const BARKS: Record<Bark, readonly string[]> = {
   wall: ['Was this always here?', 'Hm. A wall.'],
   beast: ['What is THAT?', 'It has too many legs!', 'Run!'],
   ring: ['I hear you.', 'There, that note.'],
+  report: ['Hello? Police?', 'I need help here.', 'You won’t believe this.'],
+  nothing: ['False alarm. All quiet.', 'No, it was nothing.', 'Sorry to bother you.'],
+  why: ['Why did I call?', 'Sorry, who is this?'],
   miss: ['The water is right there.', 'I should call home.'],
 };
 

@@ -41,6 +41,31 @@ Read before M0, 2026-12-31. Each point says what it changes here.
 | Paths: Recast 0.44 | 1 MB and 0.6 s to start. Good paths, but it answers with a path to the wrong place when it can't get there | Our own grid over the same boxes. Doors open and close in it without rebuilding |
 | Drawing: WebGPU | Not measured by us, because cloud machines have no graphics card. The forum's numbers above speak against it, and nothing we plan needs it | WebGL2. Decide again with the engine in M5 |
 
+## Words on screen
+
+Read on 2027-01-01, when Alex asked for tutorials and menus in a conventional tone. The rules that came out of it are in `docs/WRITING.md`.
+
+**How shipped games teach**
+
+- **Eight words at a time.** George Fan's rule from Plants vs. Zombies: at most eight words on screen at any moment, the player does it once instead of reading about it, and every line either helps or goes ([Game Developer](https://gamedeveloper.com/design/gdc-2012-10-tutorial-tips-from-i-plants-vs-zombies-i-creator-george-fan)). *Here:* a step is the input and the action, and the result goes in the smaller line.
+- **Teach a skill when it is first needed,** one at a time, and let an obstacle ask for it. One prompt doesn't mean it was learned ([Game Developer](https://www.gamedeveloper.com/audio/no-more-tutorials-how-to-convey-information-through-design-repost-)). *Here:* the lessons already wait until each step has worked. That stays.
+- **Use what players already know.** Familiar words and genre habits need no teaching. *Here:* Resume, Restart, Invert Y-Axis, Camera Shake, and levels named Off, Low, Medium and High.
+
+**How shipped games lay out menus**
+
+- **Settings in groups, reachable from the title and the pause,** with Back going up one level only, and the buttons that work the menu shown on screen ([Game Developer's checklist](https://gamedeveloper.com/design/create-better-game-settings-options-handy-checklist-)). *Here:* five tabs, a Back row, and a line of buttons at the foot of every page.
+- **Say what a setting does before it is changed,** next to the control, and show the change in the game itself where possible ([Xbox Accessibility Guideline 114](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/114)). *Here:* one description line for the marked row, and the menu is a panel beside the running picture.
+- **Button labels are one to three words that start with a verb, and descriptions use words a player already knows** ([Unity's copy style](https://foundations.unity.com/fundamentals/ui-copy-style)).
+- **Screens are a stack:** open pushes, Back pops, and the page below gets its marked row back ([a published agent skill for game UI](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)).
+
+**What gives away a screen an LLM wrote**
+
+- A widely shared list names eight smells. Four are about words: text that leaks the builder's own context, labels and badges with nothing to say, emoji as icons, and copy that performs instead of informing. Its fix for the last one: write literal, plain copy ([Taylor Finley's list](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb), [Simon Willison on it](https://simonwillison.net/2026/Dec/7/llm-ui-smells/)).
+- Banning the obvious only moves the model to a second template: cream, serifs, small mono labels. The way out is a real reference to match, and a separate pass afterwards that only deletes ([a write-up of that list](https://yage.ai/share/llm-ui-smells-two-step-audit-en-20261212.md)). *Here:* the reference is the menus of first-person action games, and `tools/menus.ts` takes the pictures for the second pass.
+- Readers of a similar list flagged text nobody wants to read under every heading, headings phrased as questions, and dots as separators ([Hacker News](https://news.ycombinator.com/item?id=50865101)).
+- **Our own smell was the opposite of marketing copy.** The game's text was spare and poetic: "They go home", "Weight is a habit", a setting called When you fly with a level called Your own eyes. It passed every published list and still read as written by nobody who ships games. *Here:* the test in `docs/WRITING.md` is whether a line would look at home in a shipped game's menu.
+- We found little written about tutorial text in LLM-built games specifically. The guides for building games with Claude that we read are about code structure.
+
 ## Which engine for the 5090
 
 Read for M5, 2026-12-31. The comparison is in the proposal, linked in `docs/PROGRESS.md`.

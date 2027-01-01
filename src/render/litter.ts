@@ -79,9 +79,13 @@ export function hard(color: number, rough: number, metal: number): ShaderMateria
     vertexShader: /* glsl */ `
       varying vec3 vPlace, vNormal;
       void main() {
-        vec4 p = instanceMatrix * vec4(position, 1.0);
+        mat4 to = modelMatrix;
+        #ifdef USE_INSTANCING
+          to = to * instanceMatrix;
+        #endif
+        vec4 p = to * vec4(position, 1.0);
         vPlace = p.xyz;
-        vNormal = mat3(instanceMatrix) * normal;
+        vNormal = mat3(to) * normal;
         gl_Position = projectionMatrix * viewMatrix * p;
       }`,
     fragmentShader: /* glsl */ `
@@ -248,11 +252,15 @@ const PUFFS = 96;
 /** Small soft smoke that the large clouds are too coarse for: from a barrel, and dust out of a wall. */
 export class Puffs {
   readonly mesh: InstancedMesh;
-  private readonly paint = new InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
-  private readonly how = new InstancedBufferAttribute(new Float32Array(PUFFS * 2), 2).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+  private readonly paint: InstancedBufferAttribute;
+  private readonly how: InstancedBufferAttribute;
   private readonly all: Puff[] = [];
+  private readonly most: number;
 
-  constructor() {
+  constructor(most = PUFFS) {
+    this.most = most;
+    this.paint = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    this.how = new InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     const g = new PlaneGeometry(2, 2);
     g.setAttribute('paint', this.paint);
     g.setAttribute('how', this.how);
@@ -292,7 +300,7 @@ export class Puffs {
           vec3 light = air(vPlace, up) * 0.8 + air(vPlace, -up) * 0.4 + thoughts(vPlace, up) * 1.3;
           gl_FragColor = vec4(vPaint.rgb * light * (0.7 + 0.6 * fold) * a, a);
         }`,
-    }), PUFFS);
+    }), most);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 38;
   }
@@ -302,7 +310,7 @@ export class Puffs {
   }
 
   add(at: Vector3, go: Vector3, from: number, to: number, life: number, much: number, color: Color, rise = 0.15): void {
-    if (this.all.length >= PUFFS) this.all.shift();
+    if (this.all.length >= this.most) this.all.shift();
     this.all.push({ at: at.clone(), go: go.clone(), age: 0, life, from, to, much, color, seed: chance(0, 60), rise });
   }
 

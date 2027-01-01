@@ -281,3 +281,31 @@ What the script found: the guard in the Mirage lesson stood so close to the edge
 | They hold on | Somebody lifted grabs a railing or a friend, and takes them along | Waits. It wants hands that know what is near them |
 
 **Verdict:** the moods do more than the physics. A body that braces a moment before the wall makes the wall hard. Whether holding somebody by the foot is funny, cruel or both is for Alex to say.
+
+## Round 19: what does a whole rack of guns ask of a telepath?
+
+**Question:** Alex wants a bigger roster, and powers should still make more sense than shooting. Eight guns that only differ in damage would be one gun eight times. What is each one for?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **One job each** | Every gun answers a question the others can't: a lock, a wall in between, a silent way past somebody, a guard who has to be moved now | Built. Seven to choose from, and a guard's gun to take |
+| **Shelves that come to you** (the strange one) | Hold the button, the street goes dark and stops, and racks rush in from both sides. What you look at is in your hand when you let go | Built. It's The Matrix, and no wheel or list is needed |
+| **The best gun needs somebody else's hand** | The marksman's rifle can't be held still by you. Listen to a guard, and the view moves closer and stands still, for one shot | Built. The strongest gun is the one that needs your mind most |
+| Ammunition to hunt for | Every round has to be found | Dropped on paper. Loading already costs time, and counting rounds is another game |
+| Guns with a mind | The gun remembers its owner and pulls toward whom he feared | Waits. Good for one special gun, too much for eight |
+
+**Verdict:** the dart gun fits this game best: silent, slow, and only for somebody without armor, so it asks you to look at people first. The shotgun is the opposite and honest about it, everybody hears you. The rifle with a borrowed hand is the one to build on. Whether choosing from shelves stays fun the twentieth time is for Alex to say.
+
+## Round 20: how does a city go after a telepath?
+
+**Question:** Alex wants police that escalate as in GTA, from plain guards to military vehicles, and asks for something better than stars. What does this game have that a counter of crimes doesn't? People who saw it, and what they believe.
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| A meter that fills | Every power in the open adds heat, five levels, hide to cool down | Dropped. It's stars with another picture, and it punishes you for playing. The mind has no part in it |
+| **Word gets around** | The police know only what somebody tells them. Who saw you gets over it, takes out a phone and calls. Until they are through you can take the call from them: knock them out, lift them, ride them, or change what they feel. Fear makes you worse than you are, calm makes it a false alarm | Built. The threat is a rumor, and rumors are what a telepath works with |
+| One mind in the squad car (the strange one) | Everybody in uniform shares one picture of you. Put a lie into one head, and the whole force believes it | Half of it is built: they search where the caller believes you are, and a lie goes out over the radio like a fact. The rest waits for the Chorus to grow |
+
+What they have of you is a drawing. Each report adds lines to it, and when nobody has news it fades. So it says two things at once: how much they know, and that somebody told them.
+
+**Verdict:** the good part is the moment after a power, when you look around for who saw it. Every vehicle has a person in it, and that made the tank more interesting than its gun: you can fight it, or make its gunner sad. Whether five steps come too fast or too slowly is for Alex to say. All the numbers are in `src/content/alarm.ts`.

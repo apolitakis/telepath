@@ -69,7 +69,7 @@ Virulent's loop (`docs/ART_GUIDE.md` there), changed for things that exist. Ever
 
 Props that make a street real, in rough order: wall coolers and brackets, downpipes and cable runs, shutters, sign brackets and transformers, drain covers, curb stones, bollards and railings, vending machine, scooter, taxi, crates and trash bags, stools, umbrellas, gas bottles, light boxes, CCTV, pole transformers, scaffolding of bamboo, satellite dishes, window grilles, balcony laundry, ventilation hoods with steam, tower mullions, floor slabs, masts, crown lights, window-cleaning cranes.
 
-**Things that are held** need a grip: give `tools/grip/solve.py` the thing and where a finger and the thumb should end up, run `node tools/grip/run.ts solve`, and look at `out/grips`. Without `solve` it only takes the pictures. Run it again after changing the hand, a gun or its magazine.
+**Things that are held** need a grip: give `tools/grip/solve.py` the thing and where a finger and the thumb should end up, run `node tools/grip/run.ts solve`, and look at `out/grips`. Without `solve` it only takes the pictures, and with names after it only those. What moves on a gun, and which hand is on what, is in `src/render/armory.ts`. Run it again after changing the hand, a gun or its magazine.
 
 ## The contest
 
@@ -218,6 +218,7 @@ The corner downloads 79 MB, over the 60 MB it was allowed: 34 MB for props, 13 M
 - **Things that are lit from inside** (drinks, snacks, capsule toys): a prop can have `inside(w)`, `paint(s, told)` and `shine(s, hidden)`. What stands behind the glass gets pictures of its own, and its light is a photo Blender takes from the eye of somebody a meter away, so bottles bend light and bags shine. Walls of such a box must face inward, or the photo is black. Each half is kept in `out/forge/parts`, so `prop.py vending 3072 inside` does one again and `again` only develops the light anew
 - **Thin things.** A sheet of leaves gets both its sides from one picture when the second is called `twin-<name>`, with the same triangles in the same order, turned over. `GAP` is how many pixels lie between islands, 1 or 2 when there are thousands. The edge mask takes a thin sheet, or a plate on a plate, for one big edge, so lower `s.edge` there or it rusts all over
 - **Every material in `build` has to be painted in `age`.** What nobody paints comes out white
+- `tools/forge/car.py`: cars. A car's own file gives curves for its skin, outlines for its windows and the parts on it. The builder cuts the windows, puts rubber around them, and has seats, a bench, a dashboard, a wheel and wheels. `panes(w)` in a prop gives bent glass, which the game draws as clear. `taxi.py`, `kei.py` and `coupe.py` show how
 - `tools/forge/brands.py` and `goods.py`: 45 invented brands as print, and the cans, bottles, bags and cups they go on. `kitchen.py`: pots, bowls, ladles, sieves, food in tins
 - `src/render/pane.ts`: a sheet named `pane` in a model becomes glass with the street in it, seen from both sides
 - A box of the block that has a model in it needs `hidden` or `own`, or the night draws the box as well and it hides what stands inside

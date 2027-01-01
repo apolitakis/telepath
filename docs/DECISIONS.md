@@ -2,13 +2,20 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **A wider screen than 16:9 shows more at the sides,** 2027-01-01. The field of view was the width of any screen, so Alex's 3440 x 1440 was zoomed in. It now names the width on a 16:9 screen. Undo `Math.min(16 / 9` in `src/render/view.ts`
+- **Menus and tutorials are written the way shipped games write them,** 2027-01-01. Alex asked for a conventional tone. Every line a player reads was reworded to the rules in `docs/WRITING.md`: the input and the action, standard names, Off to High. What people say and think in the world keeps its own voice. Undo by reverting the commit that added `docs/WRITING.md`
+- **Settings have five tabs, and the pause menu is short,** 2027-01-01. Twenty-five settings in one list under the pause was the least conventional part of the layout. Now: Resume, Restart, Settings, Controls, Debug Menu, with Gameplay, Controls, Video, Audio and Accessibility inside Settings, Back one level up, and the buttons at the foot of each page. City Theme moved to the debug menu only. Undo `group` in `src/app/settings.ts` and `fill` in `src/ui/pages.ts`
+- **The title reads left to right, and its button says Play,** 2027-01-01. The word stood on its side and was cut off on a screen 720 pixels high. Undo `.strip.title h1` in `src/ui/theme.css`
+- **Power names stay, the words around them change,** 2027-01-01. Feeling is Emotion on screen, a system is a power set, a half is a power, Mixed hands is Custom. Renaming Spike or Borrow would be design, not tone. Undo in `src/content/kits.ts` and `systems.ts`
+- **On a wider screen the arms are farther out,** 2027-01-01. Alex plays at 3440 by 1440, where they stood halfway to the middle. Climbing hands stay on the real edge. Undo `aside` in `src/render/arms.ts`
+- **Cars are worth looking into, and somebody repairs them,** 2027-01-01. The garage held twelve of the same taxi with black glass. Now a tiny car from the sixties, a black wedge from the eighties and the taxi share one builder with seats, dashboards and clear glass. A mechanic has a corner on the first floor, with the wedge in the air. Undo `RACK` and `parked` in `src/content/district.ts`
 - **Your hands hang out of view until you use them,** 2027-01-01. Alex: nobody holds their hands up like that. Standing, walking and crouching show no hands. A sprint swings fists at the edges, a fall, a dash and a hard landing bring the arms out at the sides, and a climb plants them wider apart. Undo `src/render/arms.ts`, and `down` in `POSES`
 - **A hand stays up for a second after a power, then sinks,** 2027-01-01. Without it, powers in a row would make the hand go up and down each time. Undo `LINGER` in `src/render/arms.ts`
 - **A cast starts right under the edge of the picture,** 2027-01-01. From the hip a hand would take a tenth of a second to be seen. Undo `near` in `src/render/hands.ts`
 - **A hit throws your hands up,** 2027-01-01. The ink on them is your health, and hands at your sides don't show it. The ink at the edge of the view stays as well. Undo `hurt` in `src/render/arms.ts`
 - **Every sound is taken apart when it ends,** 2027-01-01. Alex's sound broke up after a minute or two, because finished notes kept the audio thread busy. Frame rate on Everything now shows whether the sound keeps up. Undo `note` in `src/audio/release.ts`
 - **Lift carries you almost 300 meters up in one go,** 2027-01-01. It was 220, and the bigger city gets towers of 350, which now take one rest on a lower roof. Hanging still lasts 33 seconds. Undo `HANG` and `CLIMB` in `src/sim/flight.ts`
-- **Five powers at the start: Leap, Fly, Bullet Time, Stop Bullets, Strike,** 2027-01-01. Alex called flying a keeper and asked for far fewer powers, closer to The Matrix, with the rest behind a setting. The setting Powers goes from Basic to All, which brings back lifting, pushing, the slam, wall runs, taking guns, Spike, mind reading, the stands and the other five systems. Undo: `start: 1` at `powers` in `src/app/settings.ts`
+- **Five powers at the start: Leap, Fly, Bullet Time, Stop Bullets, Strike,** 2027-01-01. Alex called flying a keeper and asked for far fewer powers, closer to The Matrix, with the rest behind a setting. The setting Available Powers goes from Basic to All, which brings back lifting, pushing, the slam, wall runs, taking guns, Spike, mind reading, the stands and the other five systems. Undo: `start: 1` at `powers` in `src/app/settings.ts`
 - **Strike is the main button with the basic powers,** 2027-01-01. Spike reads as mind magic, and without it the button did nothing. You lunge up to nine meters at whoever you look at, from the ground, the air or out of flight, and a fist sends them flying. It costs focus, but works without any, so nobody is ever helpless. Undo `strike` in `src/sim/lucid.ts`
 - **Wall runs are off with the basic powers,** 2027-01-01. They caught jumps that were meant to become flights. Undo `tricks` in `gaitOf` in `src/sim/powers.ts`
 - **You fly like a plane, and Shift is only a boost,** 2027-01-01. Alex's clip: the body rolled the wrong way in turns, and the flat pose of the fast flight should be the normal one. Now everybody lies flat at 19 meters a second with the arms out as wings, the inner shoulder drops as steeply as the curve is tight, and the nose leads. Shift adds speed up to 34, tucks the arms in and tears sparks off the hands. Undo `CRUISE` and `FAST` in `src/sim/flight.ts`, `WING` in `src/render/flier.ts`
@@ -163,9 +170,14 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Signs color the wall they hang on,** each part by its four nearest. They are plain lamps without shadows. Undo in `glows`, `src/render/night-city.ts`
 
 
-## Guns, on trial
+## Guns
 
-- **The player can hold a gun.** Alex asked to try it on 1 January and doubts that it stays, so this overrides the default in `SPEC.md`. The setting Guns turns all of it off. To delete it: `src/sim/guns.ts`, `src/content/guns.ts`, `src/audio/guns.ts`, `samples.ts` and `walls.ts`, `src/assets/gun-sounds.json`, `public/sounds`, `tools/bang`, `src/listen/firing.ts` and `old-guns.ts`, `tests/gun-sounds.test.ts`, `src/render/guns.ts`, `litter.ts` and `wounds.ts`, `tests/guns.test.ts`, `art/props/pistol*` and `public/props/pistol*`, then what no longer compiles
+- **The player can hold a gun, and has seven to choose from.** Alex asked to try one on 1 January and on the same day for a bigger roster, with powers still the better answer. The setting Firearms turns all of it off. The rules are in `src/sim/guns.ts`, the numbers in `src/content/guns.ts`, what each is made of and how it is held in `src/render/armory.ts`, the cards in `art/props`
+- **Every gun has one job.** Pistol: none in particular, and easy. Revolver: armor, in two hits, and everybody hears it. Twin machine pistols: a lot at once, thrown away when empty, and no hand left for a power. Shotgun: moves people, opens locks. Carbine: bursts that climb, so aim low. Marksman's rifle: through armor, a body and half a meter of wall, and too heavy for an untrained hand. Dart gun: silent sleep for bare skin. A guard's gun: what it always was
+- **Hold the gun button to choose.** `Z` or right on the cross, a fifth of a second. The world stops, shelves rush in, the gun you look at comes closer, and letting go takes it. A short press still draws and puts away. Undo in `reach`, `src/sim/guns.ts`, and `src/render/shelves.ts`
+- **Rounds are free, loading isn't.** Every gun remembers how many it has left while it hangs on the shelf
+- **Borrowed training brings the rifle closer.** There is no scope to look through. While you Listen to a trained mind the view narrows and turns slower. Undo with `zoom` in `src/app/main.ts`
+- **Darts need bare skin.** On a guard only the neck from behind, from within 3 meters. The others forget what they were angry about before they sleep
 - **The bullet goes where the barrel points, not where you look.** The dot shows it. Nothing is rolled behind your back: a miss is a hand that wandered
 - **Listen steadies it.** Only a trained mind within 18 m helps, a helmet doesn't stop it, a Listener who shuts you up does
 - **Four plates on a guard, each with its own count.** Under a broken one is yellow fiber, so you can see where to aim from across the plaza. A pistol needs about 8 hits in the chest for a guard and 3 for a bystander
@@ -186,3 +198,15 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Hold takes the part you point at,** and it lifts the fallen too. Undo in `seize` and `bodyAhead`, `src/sim/limp.ts`
 - **Anybody who falls more than about a floor goes limp,** pushed or not, and it hurts as if they were thrown. Undo with `TRIP`, `src/sim/people.ts`
 - **No setting for it.** It's part of the rules, and a body at rest costs nothing
+
+## Police
+
+- **No stars. The police know what they are told.** A witness calls, and what gets through makes the threat grow: Disturbance, Dangerous person, Telepath, Threat to the city, Act of war. Nobody sees you, nobody comes. The rules are `src/sim/alarm.ts` and the numbers `src/content/alarm.ts`
+- **What a caller feels is how they tell it.** Fear counts 1.7 times and may skip a step, calm is a false alarm and takes one back, longing forgets why they called. So every kit has a way to stop a call
+- **Police who go silent are news too.** Knocking a squad out quietly buys time, and not for long
+- **What you did decides who comes.** Fly, and a gunship comes a step early. Use powers on minds, and the officer wears a helmet
+- **Every vehicle has one person inside, and no other brain.** Scared gunners pull back, calm ones hold fire, sad ones land. Pull them out with Hold, or ride them and drive
+- **After 20 seconds without news the drawing fades,** about a step in 15 to 40 seconds
+- **Off in lessons, in the demonstration and on the rooftop.** The setting Police turns it off everywhere. Wanted Level in the debug menu goes straight to a step, `?wanted=5` too
+- **Vehicles hover** because the plaza has stairs and canals, and no street a wheel could use. Six models of our own, with no real maker's marks: `art/props/patrol`, `gunship`, `doorgun`, `hovertank`, `tankturret`, `tankgun`
+- **To delete it:** `src/sim/alarm.ts` and `vehicles.ts`, `src/content/alarm.ts`, `src/render/vehicles.ts`, `src/audio/engines.ts` and `police.ts`, `src/ui/wanted.ts`, then what no longer compiles

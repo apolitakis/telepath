@@ -5,7 +5,7 @@ import { KITS } from './kits.ts';
 export interface System {
   id: string;
   name: string;
-  /** What it is, in a line. */
+  /** What it does, in a line. Wording: `docs/WRITING.md`. */
   line: string;
   /** What it costs. */
   cost: string;
@@ -18,10 +18,10 @@ const hands = (id: string): readonly [HalfId, HalfId] => {
 };
 
 export const SYSTEMS: readonly System[] = [
-  { id: 'lucid', name: 'Lucid', line: 'Weight, bullets and time are only habits. Drop them', cost: 'It all drinks from one focus. Close calls and solid ground refill it', hands: hands('lucid') },
-  { id: 'borrow', name: 'Borrow', line: 'Take something out of one mind, put it into another', cost: 'What you hold works on you', hands: hands('borrow') },
-  { id: 'suggest', name: 'Suggest', line: 'Pick somebody, point at something, and they want it', cost: 'Afterwards they look where the idea came from', hands: hands('suggest') },
-  { id: 'mirage', name: 'Mirage', line: 'Set down things that aren’t there', cost: 'One touch breaks it, and hurts you', hands: hands('mirage') },
-  { id: 'choir', name: 'Choir', line: 'Gather a crowd, and lead it with one hand', cost: 'What hurts them hurts you', hands: hands('choir') },
-  { id: 'mix', name: 'Mixed hands', line: 'Any half from the stands in either hand', cost: 'Each half has its own price', hands: hands('throw') },
+  { id: 'lucid', name: 'Lucid', line: 'Leap, fly, slow time and stop bullets', cost: 'Every power drains Focus. Solid ground and near misses refill it', hands: hands('lucid') },
+  { id: 'borrow', name: 'Borrow', line: 'Take something from one mind and give it to another', cost: 'Whatever you carry also affects you', hands: hands('borrow') },
+  { id: 'suggest', name: 'Suggest', line: 'Select a target, aim, and they carry out a command', cost: 'Afterward they look for where the idea came from', hands: hands('suggest') },
+  { id: 'mirage', name: 'Mirage', line: 'Place illusions that others believe are real', cost: 'A touch breaks an illusion and damages you', hands: hands('mirage') },
+  { id: 'choir', name: 'Choir', line: 'Gather followers and command them as a group', cost: 'You share the damage your followers take', hands: hands('choir') },
+  { id: 'mix', name: 'Custom', line: 'Equip any two powers from the stands', cost: 'Each power keeps its own cost', hands: hands('throw') },
 ];

@@ -251,8 +251,10 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
           vec2 q = vec2(p.x - id * 16.0, p.y);
           vec3 d = -look;
           vec3 in_ = vec3(dot(d, right), dot(d, up), max(0.03, dot(d, -n0)));
-          float k = hash1(vec2(id, vPlace.y));
-          vec3 room = behind(q, in_, id + floor(vPlace.y * 0.33) * 7.0);
+          // The height of the pane's middle, the same all over it.
+          float mid = floor((vPlace.y - p.y) * 4.0 + 0.37);
+          float k = hash1(vec2(id, mid));
+          vec3 room = behind(q, in_, id + floor(mid * 0.083) * 7.0);
           // Curtains, half drawn or shut.
           float shut = k < 0.4 ? 9.0 : k < 0.75 ? (0.62 - abs(q.x)) * -1.0 + 0.24 : -1.0;
           float fold = 0.75 + 0.25 * sin(q.x * 42.0 + sin(q.y * 2.0));

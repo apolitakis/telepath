@@ -23,7 +23,7 @@ const CROWD: Situation['people'] = [
   { kind: 'bystander', at: [29, 0, 20], yaw: -90, route: [[29, 0, 20], [35, 0, 21.6], [28.6, 0, 27]], temper: calm }, { kind: 'bystander', at: [37.6, 0, 25.4], yaw: -90, temper: grief },
   { kind: 'bystander', at: [16.8, 0, -13.6], yaw: 200, temper: longing }, { kind: 'bystander', at: [55, 0, 20.5], yaw: 90, temper: fear },
   // Indoors, upstairs and down below.
-  { kind: 'bystander', at: [18, WALK, -22.8], yaw: 0, temper: anger }, { kind: 'bystander', at: [22, WALK, 33], yaw: -90, route: [[22, WALK, 33], [41, WALK, 33.6], [41, WALK, 43.6]], temper: calm },
+  { kind: 'bystander', at: [18, WALK, -22.8], yaw: 0, temper: anger }, { kind: 'bystander', at: [22, WALK, 31.4], yaw: -90, route: [[22, WALK, 31.4], [41, WALK, 33.6], [41, WALK, 43.6]], temper: calm },
   { kind: 'bystander', at: [20, 0, 42.6], yaw: 180, temper: longing }, { kind: 'bystander', at: [8, DEEP, -3.4], yaw: 0, temper: grief }, { kind: 'bystander', at: [22, DEEP, 1], yaw: 90, route: [[22, DEEP, 1], [34, DEEP, -3], [4, DEEP, 1]], temper: calm },
   { kind: 'bystander', at: [-12, DEEP, 2.6], yaw: 180, temper: fear }, { kind: 'bystander', at: [32, PODIUM, 32], yaw: 0, temper: longing },
 ];
@@ -41,7 +41,7 @@ export const DISTRICT_SITUATIONS: readonly Situation[] = [
       // The front door, the lobby, and behind the gates.
       { kind: 'guard', at: [-22, 0, -8.8], yaw: 180, knows: ['Nobody comes in the front.', 'There’s a ledge up there. Who’d walk on that?'] },
       { kind: 'guard', at: [-19.6, 0, -19.6], yaw: 180, temper: longing, knows: ['The kitchen alley. They never lock that roof.'] },
-      { kind: 'guard', at: [-31, 0, -24], yaw: -90, route: [[-31, 0, -24], [-16, 0, -28.6]], knows: ['My keys. Good, still here.'] },
+      { kind: 'guard', at: [-31, 0, -28], yaw: -90, route: [[-31, 0, -28], [-16, 0, -28.6]], knows: ['My keys. Good, still here.'] },
       { kind: 'guard', at: [-39, 0, -28.6], yaw: 90, temper: grief, knows: ['One window won’t shut. I told them.'] },
       // The gallery.
       { kind: 'guard', at: [-15.4, WALK, -14], yaw: -90, route: [[-15.4, WALK, -14], [-15.4, WALK, -29], [-31, WALK, -29]], knows: ['Everybody on the skywalk can look in here.'] },
@@ -62,6 +62,6 @@ export const DISTRICT_SITUATIONS: readonly Situation[] = [
 
 /** The powers wait on the square in a shallow bow, where you come up. */
 export const DISTRICT_STANDS: readonly Stand[] = KITS.map(({ id, left, right }, i) => {
-  const a = -1.15 + (i / (KITS.length - 1)) * 1.5;
-  return { kit: id, left, right, x: 21.6 + Math.sin(a) * 7.4, y: 0, z: 27.4 - Math.cos(a) * 7.4 };
+  const a = -0.38 + (i / (KITS.length - 1)) * 1.2;
+  return { kit: id, left, right, x: 26 + Math.sin(a) * 7.7, y: 0, z: 27.2 - Math.cos(a) * 7.7 };
 });

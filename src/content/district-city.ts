@@ -34,8 +34,8 @@ const [EX, EZ] = EDGE;
 const SHINES: readonly Shine[] = [
   // The screens: on the Registry's tower, on the twins' podium, and over the mall.
   { at: [-29, 22.4, -12.7], size: [18, 9.6], way: 0, color: 0xc4bcd6, power: 2.3, kind: 'screen' },
-  { at: [-16.7, 18.2, -21], size: [10, 5.6], way: 90, color: 0xc4bcd6, power: 2.1, kind: 'screen' },
-  { at: [53, 18.6, 10.8], size: [12, 6.6], way: 180, color: 0xc4bcd6, power: 2.1, kind: 'screen' },
+  { at: [-16.7, 18.2, -21], size: [10, 5.6], way: 90, color: 0xc98a66, power: 1.7, kind: 'screen' },
+  { at: [53, 18.6, 10.8], size: [12, 6.6], way: 180, color: 0xc9a285, power: 2, kind: 'screen' },
   // Names of houses.
   { at: [-11.8, 8, -27.6], size: [1.5, 4.2], way: 0, color: 0x19e6c8, power: 3.4, both: true, kind: 'box', says: 'MEM|ORY|BANK', wall: -0.1 },
   { at: [12.36, 4.35, -21.6], size: [6, 1.25], way: -90, color: 0xff3b24, power: 4.6, kind: 'tubes', says: 'NOODLE' },
@@ -85,6 +85,8 @@ const SHINES: readonly Shine[] = [
   ...DISTRICT_STALLS.map(([x, z], i): Shine => lamp(x, 2.35, z, i % 5 === 3 ? 0xe9fff4 : 0xffb46a, 30, 0.55, 0.55)),
   // Over back doors, and along the alleys.
   ...([[-41.9, 2.9, -34.3, 0xffb46a, 0.7], [-24, 4.4, -36.7, 0xe6efff, 0.9], [24.2, 3.6, -26.3, 0xffc890, 0.6], [29.3, 4.8, -23, 0xe6efff, 0.8], [30.6, 5.6, -31, 0xffc890, 0.8], [47.5, 5.4, -40, 0xe6efff, 0.9], [47.5, 5, -30.2, 0xffb46a, 0.7], [50.9, 3, 50.3, 0xffc890, 0.8], [25, 4.6, 50.3, 0xe6efff, 0.9], [-28.5, 3.2, 48.3, 0xffc890, 0.8], [-53, 4.4, 48.3, 0xe6efff, 0.9], [-62.3, 4.6, 32, 0xffc890, 0.9], [62.3, 4.6, 45, 0xe6efff, 0.9], [62.3, 4.4, -35, 0xffc890, 0.9], [-30, 4.4, -50.3, 0xe6efff, 0.9], [20, 4.6, -50.3, 0xffc890, 0.9], [39, 4.4, -50.3, 0xe6efff, 0.9]] as const).map(([x, y, z, c, k]): Shine => lamp(x, y, z, c, 62 * k)),
+  // The games are played in the dark, but not in that much of it.
+  ...([[15.6, -24, 0xff4f9a, 1], [20.6, -24, 0x3fa8ff, 1], [14.6, -12.4, 0x9a6bff, 0.9], [20, -12.2, 0xff5aa8, 0.9], [24.9, -17, 0xffb06a, 0.8], [17.6, -18, 0x3fc8ff, 0.8]] as const).map(([x, z, color, k]): Shine => lamp(x, 8.62, z, color, 62 * k)),
   // On the roofs, by the doors of the stairs.
   ...([[-44.5, 13.3, -22.9, 0.7], [25.4, 11.2, -17.1, 0.7], [16, 13.1, 43.6, 0.7], [30, 12.6, 47.4, 0.7], [-29, 11, 46.6, 0.8], [57, 9.7, -12.8, 0.6], [42, 10.3, -41.8, 0.6]] as const).map(([x, y, z, k]): Shine => lamp(x, y, z, 0xe6efff, 62 * k)),
 ];
@@ -200,7 +202,8 @@ export const CROSSING: Area = {
     [[-44, -0.1, 12], [-14, LEVELS[3] - 0.28, 48]], [[-45, -6, -40], [41, -0.45, 24]], [[44, -0.1, CW], [62, PODIUM - 0.3, 30]],
   ],
   // Mirrors see the crossing as it is from its middle, under the ring.
-  mirror: () => ({ lo: [-AW, ROAD, -CW - 14], hi: [AW, 24, CW + 14], eye: [0, 2.6, 0] }),
+  // Up on the skywalk nobody sees the lamps under it.
+  mirror: (y) => ({ lo: [-AW, ROAD, -CW - 14], hi: [AW, 24, CW + 14], eye: [0, y > 6.4 ? 7.6 : 2.6, 0] }),
   wet: (y) => (y < -2 ? DEEP : ROAD),
   shade: { half: 86, x: 0, z: 0 },
   shines: SHINES, props: PROPS, vents: VENTS, mists: MISTS, lanes: LANES, farSigns: FAR_SIGNS, towers: TOWERS, middle: [0, 0],

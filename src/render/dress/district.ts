@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, SIGNALS, STILTS, STOOD, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, SIGNALS, STILTS, STOOD, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -39,6 +39,7 @@ export function district(s: Shape): void {
   square(s);
   mall(s);
   garage(s);
+  flights(s);
   skywalk(s);
   station(s);
   train(s);
@@ -109,7 +110,7 @@ function signals(s: Shape): void {
 function store(s: Shape, k: number, w: number): void {
   const r = s.rng;
   const warm = [0xffd9a0, 0xe6f2ff, 0xffc489, 0xfff3da, 0xd6ffe9][k % 5];
-  const pane = (x0: number, x1: number, y0: number, y1: number, z: number): void => s.grid(1, 1, (u, v) => [lerp(x0, x1, u), lerp(y0, y1, v), z], { mat: 'pane', color: warm, uv: (u, v) => [(u - 0.5) * 1.15 + 16 * (40 + k), (v - 0.5) * 1.9] }, () => [0, 0, -9]);
+  const pane = (x0: number, x1: number, y0: number, y1: number, z: number): void => s.grid(1, 1, (u, v) => [lerp(x0, x1, u), lerp(y0, y1, v), z], { mat: 'pane', color: warm, uv: (u, v) => [(u - 0.5) * (x1 - x0) + 16 * (40 + k), (v - 0.5) * (y1 - y0)] }, () => [0, 0, -9]);
   const door = k % 2 ? w / 2 - 1.05 : -w / 2 + 0.1;
   const [a, b] = k % 2 ? [-w / 2 + 0.1, w / 2 - 1.15] : [-w / 2 + 1.15, w / 2 - 0.1];
   pane(a, b, 0.55, 2.5, 0.03);
@@ -275,11 +276,13 @@ function screen(s: Shape, h: Shine): void {
 }
 
 /** A handrail up a flight of stairs: from its foot to its head, on posts. */
-function banister(s: Shape, a: V3, b: V3, paint: Paint = ZINC, glass = false): void {
+function banister(s: Shape, a: V3, b: V3, paint: Paint = ZINC): void {
+  // It starts on the first step, so that nobody at the foot stands in it.
+  a = [lerp(a[0], b[0], 0.05), lerp(a[1], b[1], 0.05), lerp(a[2], b[2], 0.05)];
   const up = (p: V3, y: number): V3 => [p[0], p[1] + y, p[2]];
   const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.5));
   s.tube([up(a, 0.95), up(b, 0.95)], 0.024, paint, 8);
-  if (!glass) for (const y of [0.35, 0.65]) s.tube([up(a, y), up(b, y)], 0.01, paint, 5);
+  for (const y of [0.35, 0.65]) s.tube([up(a, y), up(b, y)], 0.01, paint, 5);
   for (let i = 0; i <= n; i++) {
     const p: V3 = [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n), lerp(a[2], b[2], i / n)];
     s.tube([p, up(p, 0.95)], 0.016, paint, 6);
@@ -290,6 +293,28 @@ const both = (s: Shape, a: V3, b: V3, off: V3, paint?: Paint): void => {
   banister(s, [a[0] + off[0], a[1], a[2] + off[2]], [b[0] + off[0], b[1], b[2] + off[2]], paint);
 };
 
+/** Steel cheeks on both sides of every flight, a smooth underside, and a worn edge on every step. */
+function flights(s: Shape): void {
+  for (const [x0, z0, x1, z1, y0, y1, way, skin] of FLIGHTS) {
+    const alongX = way.endsWith('x'), back = way.startsWith('-');
+    const [from, to, p, q] = alongX ? [back ? x1 : x0, back ? x0 : x1, z0, z1] : [back ? z1 : z0, back ? z0 : z1, x0, x1];
+    const at = (t: number, y: number, v: number): V3 => (alongX ? [lerp(from, to, t), y, v] : [v, y, lerp(from, to, t)]);
+    const rise = y1 - y0, n = Math.ceil(rise / 0.21), low = Math.min(0.9, 0.52 / rise);
+    const paint: Paint = skin === 'wood' ? WOOD : skin === 'trim' ? { mat: 'concrete', color: 0x55575a } : DARK;
+    const under = (t: number): number => Math.max(y0 + 0.01, y0 + rise * t - 0.52);
+    s.grid(8, 1, (u, v) => at(lerp(low, 1, u), under(lerp(low, 1, u)), lerp(p, q, v)), paint);
+    for (const v of [p - 0.03, q + 0.03]) {
+      s.grid(12, 1, (u, w) => at(u, w > 0.5 ? y0 + rise * u + 0.24 : under(u), v), paint);
+      s.tube([at(0, y0 + 0.24, v), at(1, y1 + 0.24, v)], 0.022, paint, 5);
+      s.tube([at(low, y0 + 0.01, v), at(1, y1 - 0.52, v)], 0.022, paint, 5);
+    }
+    for (let i = 0; i < n; i++) {
+      const top = y0 + (rise * (i + 1)) / n, [a, b] = [at(i / n, top, p + 0.02), at(i / n, top, q - 0.02)];
+      s.box(Math.min(a[0], b[0]) - (alongX ? 0.012 : 0), top - 0.03, Math.min(a[2], b[2]) - (alongX ? 0 : 0.012), Math.max(a[0], b[0]) + (alongX ? 0.03 : 0), top + 0.004, Math.max(a[2], b[2]) + (alongX ? 0 : 0.03), i === 0 || i === n - 1 ? YELLOW : ZINC, 0.003);
+    }
+  }
+}
+
 // --- The Registry ---
 
 function registry(s: Shape): void {
@@ -298,7 +323,7 @@ function registry(s: Shape): void {
   // Black fins at every pier, two floors high, and a thin line of light where the floors meet.
   for (let i = 0; i <= 7; i++) s.box(-36 + i * 3.357 - 0.05, 0, -CW, -36 + i * 3.357 + 0.05, PODIUM + 0.9, -CW + 0.34, fin, 0.012);
   for (const x of [-45.9, -43.4, -40.8, -38.3]) s.box(x - 0.05, 0, -CW, x + 0.05, PODIUM + 0.9, -CW + 0.34, fin, 0.012);
-  for (let i = 0; i <= 7; i++) s.box(-AW, 0, -33.7 + i * 3.271 - 0.05, -AW + 0.34, PODIUM + 0.9, -33.7 + i * 3.271 + 0.05, fin, 0.012);
+  for (let i = 0; i <= 7; i++) s.box(-AW, 0, -33.7 + i * 3.271 - 0.05, -AW + 0.34, i === 3 ? PODIUM - 0.05 : PODIUM + 0.9, -33.7 + i * 3.271 + 0.05, fin, 0.012);
   for (const y of [PODIUM - 0.34]) {
     s.box(-46, y, -CW, -AW + 0.3, y + 0.05, -CW + 0.28, fin, 0.01);
     s.box(-45.9, y - 0.02, -CW + 0.2, -AW + 0.2, y, -CW + 0.235, light(COMPANY), 0.004);
@@ -341,7 +366,7 @@ function registry(s: Shape): void {
   // The machine room for memories, behind its lock.
   const [vx0, vz0, vx1] = VAULT;
   s.put([vx0 + 0.13, WALK + 0.4, (vz0 - 10.8) / 2], [0, 90, 0], 1, () => cells(s, 21, 18));
-  s.put([(vx0 + vx1) / 2 + 2.05, WALK, vz0 + 0.55], SAME, 1, () => rack(s, 1.5, 2, 0.8));
+  s.put([(vx0 + vx1) / 2 - 1.5, WALK, vz0 + 0.55], SAME, 1, () => rack(s, 1.5, 2, 0.8));
   s.put([-39.1, WALK, -13.6], SAME, 1, () => plinth(s));
   for (let k = 0; k < 6; k++) s.tube([[-39.5 + k * 0.05, WALK + 0.1, -14.1], [-39.8 + k * 0.05, WALK + 0.03, -14.6], [-41 + k * 0.05, WALK + 0.03, -15], [-41.7, WALK + 0.03, -14.6 + k * 0.05]], 0.014, CABLE, 6);
   // Racks upstairs, where the years are copied.
@@ -572,11 +597,14 @@ function garage(s: Shape): void {
   s.put([-53, 0, 12], [0, 180, 0], 1, () => {
     const fin: Paint = { mat: 'steel', color: 0x3a342c };
     for (let x = -9; x <= 9.01; x += 1.5) s.box(x - 0.05, 0, 0, x + 0.05, PODIUM + 0.6, 0.4, fin, 0.012);
-    for (let i = 0; i < 12; i++) for (const [y0, y1] of [[2.5, 5], [5.6, 9.9]]) {
-      if (y0 > 5 && Math.abs(i - 5.5) < 3.2 && y1 < 8) continue;
-      const color = (i * 7 + Math.round(y0)) % 5 < 3 ? 0xffd2a0 : 0x0a0806;
-      s.grid(1, 1, (u, v) => [-9 + i * 1.5 + 0.08 + u * 1.34, lerp(y0, y1, v), 0.02], { mat: 'pane', color, uv: (u, v) => [(u - 0.5) * 1.3 + 16 * (i + 3), (v - 0.5) * 2] }, () => [0, 0, -9]);
+    for (let i = 0; i < 12; i++) for (const [row, [y0, y1]] of [[0.3, 2.36], [2.56, 5.14], [5.4, 7.7], [7.84, 10.24]].entries()) {
+      if (row === 0 && Math.abs(i - 5.5) < 1.2) continue;
+      if (row === 2 && Math.abs(i - 5.5) < 3.2) continue;
+      const color = (i * 7 + row * 4) % 5 < 3 ? (row === 0 ? 0xffe2bd : 0xffd2a0) : 0x1a140e;
+      s.grid(1, 1, (u, v) => [-9 + i * 1.5 + 0.08 + u * 1.34, lerp(y0, y1, v), 0.02], { mat: 'pane', color, uv: (u, v) => [(u - 0.5) * 1.34 + 16 * (i + 3), (v - 0.5) * (y1 - y0)] }, () => [0, 0, -9]);
     }
+    for (const y of [0.2, 7.72]) s.box(-9, y, 0, y < 1 ? -1.5 : 9, y + 0.1, 0.1, fin, 0.01);
+    s.box(1.5, 0.2, 0, 9, 0.3, 0.1, fin, 0.01);
     for (const y of [2.4, 5.2, 10.3]) s.box(-9, y, 0, 9, y + 0.14, 0.45, fin, 0.015);
     s.box(-2.4, 2.9, 0, 2.4, 3.1, 1.9, fin, 0.03);
     s.box(-2.2, 2.885, 1.7, 2.2, 2.9, 1.76, light(0xffd9a0), 0.004);
@@ -656,7 +684,7 @@ function station(s: Shape): void {
     s.box(-0.72, -0.95, 0, 0.72, 0.95, 0.1, STEEL, 0.015);
     s.grid(1, 1, (u, v) => [lerp(-0.66, 0.66, u), lerp(-0.89, 0.89, v), 0.104], ART.at(`bill${k % 8}` as 'bill0', { mat: 'lightbox', color: 0xc8c8c8 }), () => [0, 0, -9]);
   });
-  for (let i = 0; i < 11; i++) if (![4, 5].includes(i)) ad([-1 + i * 3.7, y + 1.75, 5.99], 180, i * 3);
+  for (let i = 0; i < 11; i++) if (![4, 5, 6].includes(i)) ad([-1 + i * 3.7, y + 1.75, 5.99], 180, i * 3);
   for (let i = 0; i < 9; i++) ad([-1.6 + i * 4.8, y + 1.5, -9.99], 0, i * 5 + 2);
   for (const z of [-4, -1.6, 3.4]) ad([-23.99, y + 1.75, z], 90, Math.round(z + 9));
   for (const x of [-21.4, -19.2, -8.6]) ad([x, y + 1.75, -13.99], 0, Math.round(x + 30));

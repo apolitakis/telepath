@@ -1,11 +1,11 @@
-import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, Vector4, type MeshStandardMaterial, type Object3D, type ShaderMaterial } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Sphere, Vector3, Vector4, type Frustum, type MeshStandardMaterial, type Object3D, type ShaderMaterial } from 'three';
 import type { Prop } from '../content/night.ts';
 import type { Shape } from './dress/shape.ts';
 import { modelLoader } from './files.ts';
 import { skinOf } from './real.ts';
 
 type Part = { shape: BufferGeometry; material: ShaderMaterial };
-interface Batch { near: InstancedMesh[]; far: InstancedMesh[]; spots: { at: Vector3; turn: Matrix4 }[] }
+interface Batch { near: InstancedMesh[]; far: InstancedMesh[]; spots: { ball: Sphere; turn: Matrix4 }[] }
 
 /** What has a light file beside it, for the ones far away. */
 const LIGHT = new Set(['bags', 'bench', 'bollard', 'bottles', 'bowl', 'battery', 'dumpster', 'cables', 'cctv', 'chair', 'cooler', 'crate', 'dish', 'downpipe', 'fruit', 'gas', 'gun', 'hood', 'lightbox', 'meter', 'railing', 'scaffold', 'scooter', 'steamer', 'stool', 'tank', 'transformer', 'tv', 'vending']);
@@ -68,21 +68,24 @@ function unpacked(g: BufferGeometry, by: Matrix4): BufferGeometry {
 export class Props {
   readonly group = new Group();
   private batches: Batch[] = [];
-  private readonly last = new Vector3(1e9, 0, 0);
 
   /** Puts them where the map's list and its walls want them. */
   fill(props: readonly Prop[], things: Shape['things']): void {
     for (const { near, far } of this.batches) for (const m of [...near, ...far]) m.dispose();
     this.group.clear();
-    this.last.set(1e9, 0, 0);
     const spots = new Map<string, Matrix4[]>();
     const add = (file: string, m: Matrix4): void => void (spots.get(file)?.push(m) ?? spots.set(file, [m]));
     for (const p of props) add(p.file, new Matrix4().compose(new Vector3(...p.at), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (p.turn * Math.PI) / 180), new Vector3(1, 1, 1).multiplyScalar(p.size ?? 1)));
     for (const { file, at } of things) add(file, new Matrix4().fromArray([...at, 0, 0, 0, 1]).transpose());
-    this.batches = [...spots].map(([file, list]) => ({
-      near: this.meshes(file, list.length), far: LIGHT.has(file) ? this.meshes(`${file}-far`, list.length) : [],
-      spots: list.map((turn) => ({ at: new Vector3().setFromMatrixPosition(turn), turn })),
-    }));
+    this.batches = [...spots].map(([file, list]) => {
+      const box = new Box3();
+      for (const { shape } of thing(file)) box.union(new Box3().setFromBufferAttribute(shape.getAttribute('position') as BufferAttribute));
+      const ball = box.getBoundingSphere(new Sphere());
+      return {
+        near: this.meshes(file, list.length), far: LIGHT.has(file) ? this.meshes(`${file}-far`, list.length) : [],
+        spots: list.map((turn) => ({ ball: ball.clone().applyMatrix4(turn), turn })),
+      };
+    });
   }
 
   private meshes(file: string, many: number): InstancedMesh[] {
@@ -94,17 +97,27 @@ export class Props {
     });
   }
 
-  /** Sorts them by how far away they are, whenever you have gone a step. */
-  update(eye: Vector3): void {
-    if (eye.distanceTo(this.last) < 0.7) return;
-    this.last.copy(eye);
+  /** Draws what the camera can see: whole ones nearby, lighter ones farther off, and nothing smaller than a pixel. Without a camera's view, all of them. */
+  update(eye: Vector3, seen: Frustum | null): void {
     for (const { near, far, spots } of this.batches) {
-      const close = (s: Batch['spots'][number]): boolean => far.length === 0 || s.at.distanceTo(eye) < NEAR;
-      for (const [list, meshes] of [[spots.filter(close), near], [spots.filter((s) => !close(s)), far]] as const) for (const mesh of meshes) {
-        list.forEach((s, i) => mesh.setMatrixAt(i, s.turn));
-        mesh.count = list.length;
-        mesh.visible = list.length > 0;
-        mesh.instanceMatrix.needsUpdate = true;
+      let [a, b] = [0, 0];
+      for (const { ball, turn } of spots) {
+        const away = ball.center.distanceTo(eye) - ball.radius;
+        if (seen && (away * 0.0008 > ball.radius || !seen.intersectsSphere(ball))) continue;
+        if (far.length === 0 || away + ball.radius < NEAR) {
+          for (const m of near) m.setMatrixAt(a, turn);
+          a++;
+        } else {
+          for (const m of far) m.setMatrixAt(b, turn);
+          b++;
+        }
+      }
+      for (const [meshes, count] of [[near, a], [far, b]] as const) for (const m of meshes) {
+        m.visible = count > 0;
+        m.count = count;
+        m.instanceMatrix.clearUpdateRanges();
+        m.instanceMatrix.addUpdateRange(0, count * 16);
+        m.instanceMatrix.needsUpdate = count > 0;
       }
     }
   }

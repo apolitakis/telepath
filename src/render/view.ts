@@ -1,4 +1,4 @@
-import { Color, Group, Mesh, PerspectiveCamera, Scene, WebGLRenderer, Vector3, type Object3D } from 'three';
+import { Color, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Scene, WebGLRenderer, Vector3, type Object3D } from 'three';
 import type { Area } from '../content/area.ts';
 import { Sparks } from './sparks.ts';
 import type { Settings } from '../app/settings.ts';
@@ -95,6 +95,8 @@ export class View {
   coming: (much: number) => void = () => {};
   private stale = true;
   private warmed = false;
+  private readonly seen = new Frustum();
+  private readonly reach = new Matrix4();
   private open = 1;
   private eyes = 0.62;
   private seconds = -1;
@@ -333,14 +335,19 @@ export class View {
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(stage.doors.group);
     stage.city?.update(seconds);
-    if (this.night) stage.props.update(this.camera.position);
-    if (this.stale) {
+    const moved = standIn(stage.area, eyes.y, eyes.z);
+    if (this.stale || moved) {
+      if (this.night) stage.props.update(this.camera.position, null);
       const keep = [...stage.standing, this.day];
-      if (this.night) stage.city!.lookAround(this.renderer, this.scene, keep);
-      this.sun.lookAround(this.renderer, this.scene, keep);
+      if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep);
+      this.sun.lookAround(this.renderer, this.scene, keep, this.stale);
     }
     this.stale = false;
-    if (this.night) this.soak();
+    if (this.night) {
+      this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+      stage.props.update(this.camera.position, this.seen);
+      this.soak();
+    }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
   }
 }

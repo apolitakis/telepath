@@ -214,11 +214,11 @@ export function growSigns(renderer: WebGLRenderer, signs: readonly Sign[]): Sign
 }
 
 /** A face as large as a house, on a screen of real lamps. It looks around, blinks and speaks. */
-export function growScreen(renderer: WebGLRenderer, at: [number, number, number], wide: number, high: number, yaw: number): { object: Mesh; update(seconds: number): void; dispose(): void } {
+export function growScreen(renderer: WebGLRenderer, at: [number, number, number], wide: number, high: number, yaw: number, film = FACE): { object: Mesh; update(seconds: number): void; dispose(): void } {
   const rain = growRain(renderer, 256);
   const dots = [Math.round((wide / high) * 224), 224];
   const picture = new WebGLRenderTarget(dots[0], dots[1], { depthBuffer: false, type: 1016, generateMipmaps: true, minFilter: 1008 });
-  const show = Press.shader(FACE, { seconds: { value: 0 }, shape: { value: wide / high } });
+  const show = Press.shader(film, { seconds: { value: 0 }, shape: { value: wide / high } });
   const press = new Press(renderer);
   const g = new BufferGeometry();
   const [x, y] = [wide / 2, high / 2];

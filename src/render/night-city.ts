@@ -1,6 +1,7 @@
 import { BoxGeometry, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, PlaneGeometry, ShaderMaterial, WebGLCubeRenderTarget, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
+import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
@@ -22,9 +23,9 @@ export class NightCity {
     const own = area.shines.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
     const far = area.farSigns.map(([x, y, z, wide, high, yaw, color], i): Sign => ({ at: [x, y, z], wide, high, yaw, seed: 200 + i, kind: color === null ? 'box' : 'tubes', color: color ?? undefined, wall: 0.4, power: 0.8 }));
     const signs = growSigns(renderer, [...own, ...far]);
-    const screens = area.shines.filter((h) => h.kind === 'screen').map((h) => {
+    const screens = area.shines.filter((h) => h.kind === 'screen').map((h, i) => {
       const a = h.way === 'down' ? 0 : (h.way * Math.PI) / 180;
-      return growScreen(renderer, [h.at[0] + Math.sin(a) * 0.06, h.at[1], h.at[2] + Math.cos(a) * 0.06], h.size[0], h.size[1], h.way === 'down' ? 0 : h.way);
+      return growScreen(renderer, [h.at[0] + Math.sin(a) * 0.06, h.at[1], h.at[2] + Math.cos(a) * 0.06], h.size[0], h.size[1], h.way === 'down' ? 0 : h.way, [FACE, EYE, SEA][i % 3]);
     });
     for (const m of [...signs.object.children, ...screens.map((s) => s.object)]) m.frustumCulled = false;
     const life = new StreetLife(area);
@@ -32,8 +33,7 @@ export class NightCity {
       life.update(seconds);
       city.update(seconds);
       signs.update(seconds);
-      // Each shows another part of the same programme.
-      screens.forEach((s, i) => s.update(seconds + i * 41));
+      for (const s of screens) s.update(seconds);
     };
     this.group.add(city.object, signs.object, ...screens.map((s) => s.object), life.group);
     if (area.canal) this.group.add(this.water(area.canal), this.bank(area.canal));

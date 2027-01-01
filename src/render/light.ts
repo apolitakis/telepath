@@ -55,9 +55,12 @@ function depthMap(size: number): WebGLRenderTarget {
 
 /** The street around you as one big room, for mirrors. */
 const room = { lo: { value: new Vector3() }, hi: { value: new Vector3(1, 1, 1) }, eye: { value: new Vector3() } };
-export function standIn(area: Area, y: number, z: number): void {
+/** Says whether it's another room than before. */
+export function standIn(area: Area, y: number, z: number): boolean {
   const now = area.mirror(y, z);
+  if (now.eye.every((v, i) => v === room.eye.value.getComponent(i)) && now.lo.every((v, i) => v === room.lo.value.getComponent(i))) return false;
   for (const k of ['lo', 'hi', 'eye'] as const) room[k].value.set(...now[k]);
+  return true;
 }
 /** How many places with a roof over them a map can have. */
 const UNDER = 10;
@@ -198,7 +201,8 @@ export class Sun {
   private readonly moving = depthMap(MOVING);
   /** The map you are in, whose grids the light in the air is read from. */
   private area: Area | null = null;
-  private around: WebGLCubeRenderTarget | null = null;
+  private readonly around = new Map<string, WebGLCubeRenderTarget>();
+  private readonly fresh = new Set<string>();
   private nothing: WebGLCubeRenderTarget | null = null;
 
   constructor() {
@@ -296,8 +300,18 @@ export class Sun {
   }
 
   /** Takes the picture that shiny things mirror. Only what is in `keep` shows in it. */
-  lookAround(r: WebGLRenderer, scene: Scene, keep: readonly Object3D[]): void {
-    const target = this.around ??= new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+  lookAround(r: WebGLRenderer, scene: Scene, keep: readonly Object3D[], anew: boolean): void {
+    // Each room's picture is taken once.
+    const which = shared.roomEye.value.toArray().join();
+    const had = this.around.get(which);
+    if (anew) this.fresh.clear();
+    if (had && this.fresh.has(which)) {
+      shared.around.value = had.texture;
+      return;
+    }
+    const target = had ?? new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    this.around.set(which, target);
+    this.fresh.add(which);
     const nothing = this.nothing ??= new WebGLCubeRenderTarget(1);
     const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
     for (const o of hidden) o.visible = false;

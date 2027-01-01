@@ -1,4 +1,4 @@
-import { box, rim, stairs, wall, type Box, type DoorDef, type Extra, type Hole, type Skin } from './shape.ts';
+import { box, rim, stairs as steps, wall, type Box, type DoorDef, type Extra, type Hole, type Skin } from './shape.ts';
 
 /**
  * The crossing: two wide streets and a skyscraper on every corner, 136 by 112 meters. North is -z.
@@ -28,6 +28,13 @@ function piece(kind: PieceKind, x0: number, y0: number, z0: number, x1: number, 
   const b = box(x0, y0, z0, x1, y1, z1, 'metal', { own: true });
   PIECES.push({ kind, box: b });
   return b;
+}
+
+/** Every flight of stairs, so that the dress can give it sides, an underside and edges. */
+export const FLIGHTS: Parameters<typeof steps>[] = [];
+function stairs(...how: Parameters<typeof steps>): Box[] {
+  FLIGHTS.push(how);
+  return steps(...how);
 }
 
 type Rect = readonly [x0: number, z0: number, x1: number, z1: number];
@@ -474,7 +481,15 @@ const posts: Box[] = [
   ...STOOD.flatMap(stoodIn),
 ];
 
-export const DISTRICT: readonly Box[] = [...posts, ...lamps, ...ground, ...around, ...registry, ...houses, ...square, ...mall, ...garage, ...skywalk, ...station];
+/** Things that only the dress draws and that nobody should walk through: racks, old ticket machines, fences, ends of handrails. */
+const kept: Box[] = ([
+  [-41.3, WALK, VAULT[1] + 0.15, -39.8, WALK + 2, VAULT[1] + 0.95], [-35.2, WALK, -33.65, -31.8, WALK + 2.1, -33.05], [-21.7, WALK, -33.65, -18.3, WALK + 2.1, -33.05], [-37.8, 0, -33.65, -36.2, 2.1, -33.05],
+  [-20.55, DEEP, -14, -18.55, DEEP + 1.9, -13.64], [-14.62, 0, 25.08, -14.22, 1.27, 25.47],
+  ...[37.97, 40.03].flatMap((z) => [[27.15, 0, z - 0.05, 28, 1.05, z + 0.05], [37, WALK, z - 0.05, 37.75, WALK + 1.05, z + 0.05]]),
+  ...[-1, 1].flatMap((k) => [[-AW, ROAD, k * (EZ - 0.6) - 0.06, AW, 3.4, k * (EZ - 0.6) + 0.06], [k * (EX - 0.6) - 0.06, ROAD, -CW, k * (EX - 0.6) + 0.06, 3.4, CW]]),
+] as [number, number, number, number, number, number][]).map(([x0, y0, z0, x1, y1, z1]) => box(x0, y0, z0, x1, y1, z1, 'metal', { hidden: true, clear: true }));
+
+export const DISTRICT: readonly Box[] = [...posts, ...lamps, ...ground, ...around, ...registry, ...houses, ...square, ...mall, ...garage, ...skywalk, ...station, ...kept];
 
 const D = 0.05;
 const inX = (id: string, z: number, x0: number, x1: number, y: number, extra: Partial<DoorDef> = {}): DoorDef => ({ id, x0, x1, z0: z - D, z1: z + D, y0: y, y1: y + 2.2, ...extra });

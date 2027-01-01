@@ -19,15 +19,23 @@ const SIT: Key = {
   hips: [0.17, 0.1],
   turns: {
     hips: [0.3, 0, 0], spine: [-0.35, 0.1, 0], chest: [-0.35, 0.15, 0], head: [-0.25, 0, 0], armR: [-0.95, 0, 0.35], foreR: [0.15, 0, 0], armL: [0.75, 0, -0.1], foreL: [0.7, 0, 0],
-    thighR: [1.45, 0, 0.1], shinR: [-1.75, 0, 0], footR: [0.1, 0, 0], thighL: [1.1, 0, -0.16], shinL: [-1.1, 0, 0], footL: [-0.2, 0, 0],
+    thighR: [2, 0, 0.1], shinR: [-1.95, 0, 0], footR: [-0.3, 0, 0], thighL: [1.95, 0, -0.25], shinL: [-2.25, 0, 0], footL: [-0.1, 0, 0],
   },
 };
 /** From the belly: both hands on the ground, and the hips on their way up. */
 const PUSH: Key = {
-  hips: [0.46, 0.16],
+  hips: [0.48, 0.2],
   turns: {
-    hips: [-1.25, 0, 0], spine: [0.05, 0, 0], chest: [0.05, 0, 0], head: [0.45, 0, 0], armR: [1.35, 0, 0.2], foreR: [0.35, 0, 0], armL: [1.35, 0, -0.2], foreL: [0.35, 0, 0],
-    thighR: [1.3, 0, 0.05], shinR: [-1.55, 0, 0], footR: [-0.7, 0, 0], thighL: [1.15, 0, -0.05], shinL: [-1.45, 0, 0], footL: [-0.7, 0, 0],
+    hips: [-1.5, 0, 0], spine: [0.05, 0, 0], chest: [0.05, 0, 0], head: [0.5, 0, 0], armR: [1.5, 0, 0.15], foreR: [0.1, 0, 0], armL: [1.4, 0, -0.15], foreL: [0.15, 0, 0],
+    thighR: [1.6, 0, 0.05], shinR: [-1.6, 0, 0], footR: [-0.7, 0, 0], thighL: [1.45, 0, -0.05], shinL: [-1.5, 0, 0], footL: [-0.7, 0, 0],
+  },
+};
+/** The right foot comes through under them. */
+const STEP: Key = {
+  hips: [0.52, 0.14],
+  turns: {
+    hips: [-1, 0, 0], spine: [-0.1, 0, 0], chest: [-0.1, 0, 0], head: [0.4, 0, 0], armR: [1.2, 0, 0.1], foreR: [0.3, 0, 0], armL: [1.25, 0, -0.1], foreL: [0.2, 0, 0],
+    thighR: [2, 0, 0.1], shinR: [-2.35, 0, 0], footR: [0.1, 0, 0], thighL: [0.95, 0, -0.05], shinL: [-1.5, 0, 0], footL: [-0.6, 0, 0],
   },
 };
 /** One knee on the ground, a hand on the other. */
@@ -39,7 +47,13 @@ const KNEEL: Key = {
   },
 };
 /** Which poses on the way, and when each of them begins and is reached, as parts of the whole. */
-const WAYS = { back: [[SIT, 0, 0.36], [KNEEL, 0.26, 0.66]], front: [[PUSH, 0, 0.38], [KNEEL, 0.28, 0.66]], quick: [] } as const satisfies Record<string, readonly (readonly [Key, number, number])[]>;
+const WAYS = { back: [[SIT, 0, 0.36], [KNEEL, 0.28, 0.66]], front: [[PUSH, 0, 0.34], [STEP, 0.28, 0.5], [KNEEL, 0.44, 0.66]], quick: [] } as const satisfies Record<string, readonly (readonly [Key, number, number])[]>;
+
+/** What can carry somebody: places on the bones, and how thick they are there. */
+const CARRY = [
+  ...[B.footL, B.footR].flatMap((i) => [[i, 0, -0.05, 0.05, 0.035], [i, 0, -0.05, -0.13, 0.035]] as const), [B.shinL, 0, 0, 0, 0.055], [B.shinR, 0, 0, 0, 0.055],
+  [B.foreL, -0.04, -0.29, -0.04, 0.03], [B.foreR, 0.04, -0.29, -0.04, 0.03], [B.hips, 0, 0, 0.03, 0.1], [B.chest, 0, 0.05, 0, 0.12], [B.head, 0, 0.1, 0, 0.1],
+] as const;
 
 const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 const [q1, q2, q3] = [new Quaternion(), new Quaternion(), new Quaternion()];
@@ -120,11 +134,11 @@ export class Drape {
     }
     ON.forEach((_, i) => bones[i].quaternion.copy(local[i].slerp(bones[i].quaternion, last)));
     bones[B.hips].position.copy(hips.lerp(bones[B.hips].position, last));
-    // Nothing goes through the ground on the way.
+    // Something always carries the weight: a knee, a hand, a foot. And nothing goes through the ground.
     bones[B.hips].updateMatrixWorld(true);
-    let low = 0;
-    for (const [i, r] of [[B.shinL, 0.06], [B.shinR, 0.06], [B.footL, 0.085], [B.footR, 0.085], [B.hips, 0.12]] as const) low = Math.min(low, bones[i].getWorldPosition(a).y - r);
-    bones[B.hips].position.y -= low;
+    let low = Infinity;
+    for (const [i, x, y, z, r] of CARRY) low = Math.min(low, a.set(x, y, z).applyMatrix4(bones[i].matrixWorld).y - r);
+    bones[B.hips].position.y -= low < 0 ? low : quick ? 0 : low * smooth(t / 0.15) * (1 - smooth((t - 0.8) / 0.2));
   }
 
   /** Remembers what is drawn now. */

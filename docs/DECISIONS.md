@@ -166,3 +166,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 
+
+## Bodies that fall
+
+- **Fallen, thrown and held bodies are simulated,** each with joints, weight and muscles, because Alex asked for it on 1 January. Research, the trial of three libraries and how it works: `docs/RAGDOLL.md`. To go back: `git revert` of the commit that added `src/sim/doll.ts`
+- **Our own solver, no library.** It holds joints tighter than Jolt and Box3D did on the same body, one seed gives one fall, and nothing has to load. It takes about three times as long as Jolt, which is fine for the eight or so bodies of a fight
+- **The body decides where the person is.** From the fall until they get up, the rules follow the doll, so a shot at a leg hits the leg, and whoever slid down the stairs wakes up at the bottom
+- **Hold takes the part you point at,** and it lifts the fallen too. Undo in `seize` and `bodyAhead`, `src/sim/limp.ts`
+- **Anybody who falls more than about a floor goes limp,** pushed or not, and it hurts as if they were thrown. Undo with `TRIP`, `src/sim/people.ts`
+- **No setting for it.** It's part of the rules, and a body at rest costs nothing

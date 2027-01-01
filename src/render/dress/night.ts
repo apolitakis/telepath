@@ -261,7 +261,7 @@ export function little(s: Shape, which: number, w: number, h: number, color = 0x
 }
 
 /** Tarps, crates, tubs and things for sale, under one bulb each. */
-export function market(s: Shape, list: Parameters<typeof stalls>[2] = undefined, sellers: readonly string[] | undefined = list ? undefined : PLAZA): void {
+export function market(s: Shape, list: Parameters<typeof stalls>[2] = undefined, sellers: readonly string[] = PLAZA): void {
   const r = s.rng;
   stalls(s, (n, w, d, _, counter) => {
     const i = n % 6;
@@ -279,11 +279,10 @@ export function market(s: Shape, list: Parameters<typeof stalls>[2] = undefined,
     s.tube([[-w, 2.55, 0], [w, 2.55, 0]], 0.02, STEEL, 5);
     // The counter wears a sheet and a printed front.
     // A short stall is a block as deep as it is long, and two sellers stand back to back at it.
-    const deep = sellers && counter < 1 ? 0.95 : d * 0.55;
+    const deep = counter < 1 ? 0.95 : d * 0.55;
     s.box(-counter - 0.02, 0.9, -deep - 0.03, counter + 0.02, 0.945, deep + 0.03, { mat: 'steel', color: 0x7b7f81 }, 0.012);
     skirt(s, i, counter + 0.03, deep + 0.035);
-    if (sellers) goods(s, sellers[n], counter < 1);
-    else plain(s, i, counter, d * 0.5);
+    goods(s, sellers[n], counter < 1);
     // Tubs and crates around it.
     for (let k = 0; k < 3; k++) {
       const x = r.range(-w + 0.3, w - 0.3);
@@ -328,48 +327,15 @@ function skirt(s: Shape, i: number, w: number, d: number): void {
 
 /** Whose goods lie where, two sellers to a stall: side by side at a long one, back to back at a short one. Side by side, a minus turns a seller round. */
 const PLAZA = ['masks greens', 'skewers keys', '-parts -hands', 'hands catch', 'masks spices', '-keys -greens'];
+export const CROSSING_SELLERS = [
+  'catch greens', 'spices skewers', 'greens catch', 'keys spices', '-greens -catch', '-spices -greens', '-skewers -catch', '-catch -spices', 'spices -greens', 'skewers -keys',
+  'masks skewers', '-parts -keys', 'hands masks', 'parts masks', 'parts hands', '-skewers -masks',
+];
 
 function goods(s: Shape, sellers: string, backs: boolean): void {
   for (const [k, name] of sellers.split(' ').entries()) {
     const round = backs ? k === 1 : name.startsWith('-');
     s.put(backs ? [0, 0.945, 0.48 - k * 0.96] : [k * 1.68 - 0.84, 0.945, 0], [0, round ? 180 : 0, 0], 1, () => s.thing(name.replace('-', '')));
-  }
-}
-
-/** What the crossing's stalls show until its light is baked again. Goes away with CROSSING_SELLERS, which wait on the branch claude/project-thread-vjz36v. */
-function plain(s: Shape, i: number, w: number, d: number): void {
-  const r = s.rng;
-  const y = 0.945;
-  const lay = (file: string, x: number, z: number, turn: number, up = 0): void => s.put([x, y + up, z], [0, turn, 0], 1, () => s.thing(file));
-  if (i === 0 || i === 4) {
-    // Drink, by the crate and by the jar.
-    for (let x = -w + 0.26; x < w - 0.2; x += 0.5) lay('bottles', x, d - 0.24, r.range(-4, 4));
-    for (let x = -w + 0.12; x < w - 0.1; x += 0.14) for (let k = 0; k < 2; k++) {
-      if (r.next() < 0.18) continue;
-      const [h, thick] = [r.range(0.14, 0.32), r.range(0.03, 0.05)];
-      const color = [0x23382a, 0x4a2c14, 0x9fb1b4, 0x5a1712, 0x1e2f44][r.int(5)];
-      s.put([x + r.range(-0.02, 0.02), y, -d + 0.1 + k * 0.15], [0, 0, 0], 1, () => s.lathe([[0, 0], [thick, 0.004], [thick, h * 0.6], [thick * 0.35, h * 0.78], [thick * 0.35, h], [0, h]], { mat: 'lacquer', color }, { round: 10 }));
-    }
-  } else if (i === 5) {
-    // Dumplings, soup, and the pots they come from.
-    for (let x = -w + 0.22; x < w - 0.1; x += 0.38) lay('steamer', x, -d + 0.2, r.range(0, 360));
-    for (let x = -w + 0.2; x < w - 0.1; x += 0.3) if (r.next() < 0.75) lay('bowl', x + r.range(-0.04, 0.04), d - r.range(0.14, 0.24), r.range(0, 360));
-  } else if (i === 1 || i === 3) {
-    // Fruit in its slat crates, the back row propped up. The only bright things on the street that aren't lit.
-    for (let x = -w + 0.26, k = 0; x < w - 0.2; x += 0.46, k++) for (const back of [0, 1]) {
-      if (i === 3 && (k + back) % 3 === 1) lay('bottles', x, back ? -d + 0.22 : d - 0.22, r.range(-5, 5));
-      else s.put([x, y + back * 0.09, back ? -d + 0.2 : d - 0.2], [0, r.range(-3, 3), 0], 1, () => s.put([0, 0, 0], [back * 14, 0, 0], 1, () => s.thing('fruit')));
-    }
-  } else {
-    // Secondhand heads: helmets, old sets, coils of wire.
-    for (let x = -w + 0.24; x < w - 0.2; x += 0.44) {
-      lay('tv', x, -d + 0.2, r.range(-9, 9));
-      if (r.next() < 0.45) lay('tv', x + 0.03, -d + 0.2, r.range(-16, 16), 0.342);
-    }
-    for (let x = -w + 0.18, k = i; x < w - 0.1; x += 0.3, k++) s.put([x, y, d - 0.16], [0, r.range(-40, 40), 0], 1, () => {
-      if (k % 2 === 0) s.box(-0.1, 0, -0.06, 0.1, r.range(0.05, 0.12), 0.07, PLASTIC([0x1f2022, 0x4a4c48, 0x2c2521][k % 3]), 0.012);
-      else for (let q = 0; q < 4; q++) s.tube(Array.from({ length: 17 }, (_, n): V3 => [Math.cos((n / 16) * TAU) * 0.11, 0.015 + q * 0.026, Math.sin((n / 16) * TAU) * 0.11]), 0.013, CABLE, 5);
-    });
   }
 }
 

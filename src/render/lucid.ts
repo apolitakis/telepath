@@ -195,8 +195,8 @@ export class Lucid {
         casts.shake = 0.9;
         break;
       case 'lunge':
-        works.move('right', [POSES.cock, Math.max(0.05, e.how / 60 - 0.05), 900, 0.7], [POSES.punch, 0.16, 2600, 0.62], [POSES.ready, 0.2, 170, 0.66]);
-        works.move('left', [POSES.ready, 0.3, 500, 0.7]);
+        works.move('right', [POSES.cock, Math.max(0.05, e.how / 60 - 0.05), 2200, 0.8], [POSES.punch, 0.16, 2600, 0.62], [POSES.ready, 0.2, 170, 0.66]);
+        works.move('left', [POSES.low, 0.3, 500, 0.7]);
         break;
       case 'kick':
         works.move('right', [POSES.punch, 0.2, 3200, 0.6], [POSES.ready, 0.22, 170, 0.66]);
@@ -345,6 +345,7 @@ export class Lucid {
       if (p.borne === null) continue;
       const mid = crowd.headOf(p).clone();
       mid.y -= 0.65;
+      if (p.limp) mid.set(p.limp.doll.p[0], p.limp.doll.p[1], p.limp.doll.p[2]);
       if (p.borne === 'held') {
         warps.push({ at: mid, wide: 1.25, much: 0.35, ring: false });
         for (const k of [0, 1]) {

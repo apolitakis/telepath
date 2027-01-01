@@ -5,6 +5,8 @@ import { css, glyph, part, type Part, type Pen } from './art.ts';
 
 const FONT = '"Arial Narrow", "Helvetica Neue", "Liberation Sans Narrow", "Liberation Sans", Arial, sans-serif';
 
+const outline = (path: string): Path2D => new Path2D(path);
+
 /** One line of letters as wide as it may be. */
 function word(pen: Pen, text: string, x: number, y: number, wide: number, high: number, weight = 700): void {
   pen.save();
@@ -153,8 +155,7 @@ export function night(pen: Pen): void {
     const size = Math.min((w * 0.93) / CLAIM.wide, (h * 0.5) / 100);
     pen.translate((w - CLAIM.wide * size) / 2, h / 2 - 50 * size);
     pen.scale(size, size);
-    const letters = new Path2D(CLAIM.path);
-    pen.fill(letters, 'nonzero');
+    pen.fill(outline(CLAIM.path));
   });
   for (const k of [0, 1, 2, 3]) part(pen, `desk${k}` as Part, (w, h) => screen(pen, rng, w, h, k));
 }

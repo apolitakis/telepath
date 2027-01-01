@@ -333,7 +333,7 @@ export class View {
     this.wake.update(world, body?.shown ? palms : null, this.camera, passed, seconds, this.settings.rush);
     // With the basic powers the button slows time and reads nobody.
     this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
-    this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns);
+    this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns, seconds, [0.6, 1, 1.15][this.settings.bob]);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 }, part);

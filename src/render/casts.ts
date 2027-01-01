@@ -1,9 +1,10 @@
 import { Color, Group, Vector3, type PerspectiveCamera } from 'three';
 import type { Settings } from '../app/settings.ts';
 import { PLAIN_THOUGHT } from '../content/feelings.ts';
-import { PLAYER, sideOf } from '../sim/mind.ts';
 import { AIM } from '../sim/people.ts';
 import type { Happening, World } from '../sim/world.ts';
+import { BUTTON } from '../sim/input.ts';
+import { Arms, type Move } from './arms.ts';
 import type { Guns } from './guns.ts';
 import type { Hands } from './hands.ts';
 import { onEdge, POSES, tempo } from './hands.ts';
@@ -55,7 +56,7 @@ export class Casts {
   private busy = 0;
   /** The color of what was hit last. */
   private last = plain;
-  private alert = 0;
+  private readonly arms = new Arms();
   /** A moment of light over the whole picture, 0 to 1. */
   flash = 0;
   /** How hard the last hit rattled, for those who want the view to feel it. */
@@ -74,17 +75,20 @@ export class Casts {
     this.bits.length = this.flashes.length = 0;
     this.needle = null;
     this.busy = 0;
+    this.arms.reset();
   }
 
   /** Called every tick with what happened in it. */
   happen(w: World, events: readonly Happening[], hands: Hands, crowd: Crowd): void {
+    const { pressed } = w.player;
+    if (pressed & (BUTTON.spike | BUTTON.right)) hands.right.near();
+    if (pressed & BUTTON.left) hands.left.near();
     for (const e of events) {
       if (e.what === 'cast') {
         const s = w.spike;
         const target = w.people[s.to - 1];
         this.needle = { to: new Vector3(s.x, s.y, s.z), age: 0, color: target ? feelingColor(target.mind.feels.what) : plain, found: target !== undefined, deep: false, who: s.to };
         this.busy = 0.3;
-        this.alert = 5;
         hands.right.hold = 0;
         hands.right.go(POSES.jab, 2600, 0.85);
         hands.right.push(-1.2, 0.8, -7.5, 0, 0, -1.5);
@@ -119,10 +123,13 @@ export class Casts {
       } else if (e.what === 'impact') {
         for (let i = 0; i < 12; i++) this.bit(a.set(e.x, e.y, e.z), b.set(chance(-1, 1), chance(-0.2, 1.4), chance(-1, 1)).multiplyScalar(chance(0.8, 3)), chance(0.015, 0.05), 0.012, INK, 1, chance(0.2, 0.5), 3, 6);
       } else if (e.what === 'hurt') {
-        for (const hand of [hands.left, hands.right]) hand.push(0.15, 0.25, 1.4, 2.2, 0, chance(-2, 2));
+        for (const hand of [hands.left, hands.right]) {
+          hand.near();
+          hand.push(0.15, 0.25, 1.4, 2.2, 0, chance(-2, 2));
+        }
         hands.left.flick(9);
         this.shake = 1;
-        this.alert = 6;
+        this.arms.hurt();
       } else if (e.what === 'doubt') {
         // A lie falls to pieces.
         for (let i = 0; i < 22; i++) this.bit(a.set(e.x, e.y + 0.1, e.z), b.set(chance(-1, 1), chance(-0.3, 1), chance(-1, 1)).multiplyScalar(1.6), 0.05, 0.006, plain, 1.4, chance(0.3, 0.7), 4, 2);
@@ -132,8 +139,16 @@ export class Casts {
           const t = (i / 26) * Math.PI * 2;
           this.bit(a.set(x, y, z), b.set(Math.cos(t) * 9, 0, Math.sin(t) * 9), 0.13, 0.008, plain, 0.9, 0.5, 3.2);
         }
-      } else if (e.what === 'land' && e.how > 5) for (const hand of [hands.left, hands.right]) hand.push(0, -0.6, 0, -0.8);
-      else if (e.what === 'dash') for (const hand of [hands.left, hands.right]) hand.push(0.35, -0.1, 0.9, 0.6);
+      } else if (e.what === 'land' || e.what === 'slam') {
+        this.arms.land(e.how);
+        if (e.how > 5) for (const hand of [hands.left, hands.right]) hand.push(0, -0.6, 0, -0.8);
+      } else if (e.what === 'dash') {
+        this.arms.dash();
+        for (const hand of [hands.left, hands.right]) {
+          hand.near();
+          hand.push(0.35, -0.1, 0.9, 0.6);
+        }
+      }
     }
   }
 
@@ -169,30 +184,40 @@ export class Casts {
   }
 
   /** Poses the hands for what the body does, whenever no cast needs them. */
-  private pose(w: World, hands: Hands, listening: boolean, dt: number, works: Works, guns: Guns, camera: PerspectiveCamera): void {
+  private pose(w: World, hands: Hands, listening: boolean, dt: number, works: Works, guns: Guns, camera: PerspectiveCamera, seconds: number, swing: number): void {
     const p = w.player;
-    if (this.alert > 0) this.alert -= dt;
-    if (w.people.some((o) => !o.down && sideOf(o.mind, PLAYER) === 'foe' && (o.mind.sees.get(PLAYER) ?? 0) > 0.3)) this.alert = Math.max(this.alert, 1.5);
-    // Who bends time needs both hands for it, and keeps them where they can be seen.
-    const idle = listening && w.powers.slow > 0 ? POSES.ready : listening ? POSES.listen : p.running || p.dash > 0 ? POSES.run : this.alert > 0 ? POSES.ready : POSES.rest;
-    const stiff = listening ? 190 : 120;
+    const { arms } = this;
+    arms.pass(p, w.powers.ride !== null, dt);
+    const idle = (side: 'right' | 'left'): Move => {
+      // Who listens, or bends time, needs both hands for it.
+      if (listening) return { pose: w.powers.slow > 0 ? POSES.slow : POSES.listen, stiff: 190, damp: 0.75 };
+      return arms.pose(p, side, hands.stride, seconds, swing);
+    };
+    const go = (side: 'right' | 'left', power: Move | null, gun: Move | null): void => {
+      // After a power the hand stays up for a moment. A gun takes it down with it.
+      if (power && !gun) arms.used(side);
+      const { pose, stiff, damp } = gun ?? power ?? idle(side);
+      hands[side].go(pose, stiff, damp);
+    };
     if (this.busy > 0) {
+      arms.used('right');
       if (hands.right.hold <= 0) this.busy -= dt;
       if (this.busy <= 0.17 && w.spike.t > 3 && hands.right.hold <= 0) hands.right.go(POSES.ready, 210, 0.62);
     } else {
-      const own = works.pose(w, 'right') ?? guns.pose(w, 'right');
-      hands.right.go(own?.pose ?? idle, own?.stiff ?? stiff, own?.damp ?? 0.75);
+      const power = works.pose(w, 'right');
+      go('right', power, power ? null : guns.pose(w, 'right'));
     }
-    const own = (works.busy('left') ? null : guns.pose(w, 'left')) ?? works.pose(w, 'left');
-    hands.left.go(own?.pose ?? (this.busy > 0 && !listening ? POSES.ready : idle), own?.stiff ?? stiff, own?.damp ?? 0.75);
+    const gun = works.busy('left') ? null : guns.pose(w, 'left');
+    const own = gun ?? works.pose(w, 'left');
+    go('left', works.pose(w, 'left'), gun);
     if (!p.climb || w.powers.ride) return;
     // They reach for the edge, and then they stay on it while you go up.
     const firm = p.climb.t < 0.14 ? 900 : 3000;
     for (const [hand, side, free] of [[hands.right, 1, this.busy <= 0], [hands.left, -1, !own]] as const) if (free) hand.go(onEdge(p.climb, side, camera, hand.wider), firm, 1);
   }
 
-  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, listening: boolean, works: Works, guns: Guns): void {
-    this.pose(w, hands, listening, dt * tempo.hand, works, guns, camera);
+  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, listening: boolean, works: Works, guns: Guns, seconds: number, swing: number): void {
+    this.pose(w, hands, listening, dt * tempo.hand, works, guns, camera, seconds, swing);
     this.lines.begin(camera);
     this.shards.begin();
     this.flash *= Math.exp(-dt * 13);

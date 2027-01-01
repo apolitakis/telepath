@@ -268,3 +268,16 @@ What the script found: the guard in the Mirage lesson stood so close to the edge
 | **Only while somebody believes it** (the strange one) | You stay up for as long as one person looks at you and believes it. Their doubt is your fall, a crowd that stares is a strong wind | Waits. It's the version that belongs to this game alone, and it needs people who look up. First they have to, and today nobody does |
 
 **Verdict:** you don't fly, the city agrees that you do. That is also why the view leaves your head: you see what they see. What we have feels like speed in pictures, and whether it feels like freedom is for Alex to say. If it does, the strange one comes next, as a third way to refill the lift.
+
+## Round 18: who is in a body that falls?
+
+**Question:** every body went down with the same animation. Alex asked for ragdolls, for instance when you lift somebody. What should a body tell while nobody steers it?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **Limp** | Weight on joints and nothing else | Built first, and it stays for whoever is out. Alone it makes everybody dead, also those who scream |
+| **Muscles with a mood** | The same body, and what its muscles try is what the person wants: hold on to something, cover the head, get away from your hand | Built. You can tell from across the street who is still awake |
+| **By the part you look at** (the strange one) | The hand takes the chest, an arm or a leg. By the leg they hang upside down and double up to reach you | Built. It costs the player nothing to learn, and it's the one that makes you try again |
+| They hold on | Somebody lifted grabs a railing or a friend, and takes them along | Waits. It wants hands that know what is near them |
+
+**Verdict:** the moods do more than the physics. A body that braces a moment before the wall makes the wall hard. Whether holding somebody by the foot is funny, cruel or both is for Alex to say.

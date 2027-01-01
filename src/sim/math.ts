@@ -39,3 +39,20 @@ export function ln(x: number): number {
 export function length3(x: number, y: number, z: number): number {
   return Math.sqrt(x * x + y * y + z * z);
 }
+
+/** The angle of a place seen from the middle, -PI to PI, the same in every browser. Off by less than 2e-7. */
+export function atan2(y: number, x: number): number {
+  const [a, b] = [Math.abs(x), Math.abs(y)];
+  const big = Math.max(a, b);
+  if (big === 0) return 0;
+  let t = Math.min(a, b) / big;
+  // Two ranges, so that few terms are enough.
+  const far = t > 0.41421356;
+  if (far) t = (t - 1) / (t + 1);
+  const s = t * t;
+  let r = t * (1 - s * (1 / 3 - s * (1 / 5 - s * (1 / 7 - s * (1 / 9 - s * (1 / 11 - s / 13))))));
+  if (far) r += Math.PI / 4;
+  if (b > a) r = Math.PI / 2 - r;
+  if (x < 0) r = Math.PI - r;
+  return y < 0 ? -r : r;
+}

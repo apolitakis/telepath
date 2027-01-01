@@ -984,7 +984,8 @@ function frame(now: number): void {
     perf.textContent = `${times.length} fps`;
   } else if (settings.fps === 2) {
     const { render, memory } = view.renderer.info;
-    perf.textContent = `${times.length} fps\n${(performance.now() - now).toFixed(1)} ms script\n${render.calls} draws, ${Math.round(render.triangles / 1000)}k triangles\n${memory.geometries} meshes, ${memory.textures} textures\n${view.canvas.width} x ${view.canvas.height}`;
+    const { nodes, lost } = sound.health();
+    perf.textContent = `${times.length} fps\n${(performance.now() - now).toFixed(1)} ms script\n${render.calls} draws, ${Math.round(render.triangles / 1000)}k triangles\n${memory.geometries} meshes, ${memory.textures} textures\n${view.canvas.width} x ${view.canvas.height}\n${nodes} sound nodes, ${lost.toFixed(1)} s of sound lost`;
   }
 }
 

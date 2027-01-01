@@ -21,7 +21,7 @@ Alex asked for it on 1 January 2027: a default close to The Matrix and Star Wars
 | **Wall run** | Run along a wall in the air | Jump kicks you off it, toward the next one |
 | **Strike** | Dash into somebody | They fly, and they knock over whoever they hit |
 | **Bullet time** | Hold Listen | Time crawls for them, and less for you. Bullets leave rings in the air, so you can see where not to stand. Listening always meant paying attention, and this is all of it |
-| **Hold** | Hold the left hand | Lift a body and carry it where you look. Let go, and it keeps the speed you gave it. It takes helmets and drones too |
+| **Hold** | Hold the left hand | Lift a body by the part you point at, and carry it where you look. The fallen too. Let go, and it keeps the speed you gave it. It takes helmets and drones too |
 | **No** | The same hand, when somebody shoots | Bullets stop in front of your palm and wait |
 | **Send them back** | Right hand while they wait | Each one goes to whoever fired it |
 | **Take the gun** | Tap the left hand | It lands in yours. With no gun to take, the person comes to you |

@@ -58,6 +58,13 @@ export class Pages {
   }
 
   draw(message = ''): void {
+    // Whoever is typing goes on typing, also when the song changes meanwhile.
+    const typing = document.activeElement;
+    this.fill(message);
+    if (typing instanceof HTMLTextAreaElement && !typing.disabled && this.root.contains(typing)) typing.focus();
+  }
+
+  private fill(message: string): void {
     this.rows = [];
     if (this.open === 'clip' && this.film) {
       const { picture, words, main, rows, note } = this.film;

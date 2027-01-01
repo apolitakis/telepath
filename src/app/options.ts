@@ -10,6 +10,8 @@ export interface Options {
   system: string;
   /** Start with this lesson, or `none` to skip the first ones. */
   lesson: string;
+  /** Plays every power by itself: a system or the name of a scene in src/content/demo.ts to begin with, or 1. */
+  demo: string;
   /** What the hands start with, such as take,throw. */
   hands: string[];
   /** Start here instead: x, y, z, then yaw and pitch in degrees. */
@@ -40,6 +42,7 @@ export function readOptions(query: string): Options {
     situation: take('situation') ?? '',
     system: take('system') ?? '',
     lesson: take('lesson') ?? '',
+    demo: take('demo') ?? '',
     hands: take('hands')?.split(',') ?? [],
     at: take('at')?.split(',').map(Number) ?? null,
     manual: flag('manual'),

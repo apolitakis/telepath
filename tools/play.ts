@@ -10,6 +10,7 @@
  * press <button> [ticks after]                         hold <button...> <ticks>        wait <ticks>
  * until <event> [buttons...]                            goes on until the world tells of it: shot, stopped, slam, ... 15 seconds at most
  * feel <n> <fear anger calm grief or longing>           fills person n with it
+ * raise <meters>         lifts you straight up, to fall from there
  * safe                   nobody can knock you out from here on
  * want <0 to 5>          tells the police that much about you
  * face <patrol gunship or tank>   looks at the nearest of them      meet <tank>   goes on until one is at work
@@ -60,6 +61,7 @@ for (const line of script.split(/[,\n;]/).map((l) => l.trim()).filter(Boolean)) 
     pitch = (Number(rest[0]) * Math.PI) / 180;
     await step(2, { buttons: bits(rest.slice(1)) });
   } else if (what === 'safe') await page.evaluate(() => void (window.telepath!.world.mercy = true));
+  else if (what === 'raise') await page.evaluate((by) => void Object.assign(window.telepath!.world.player, { y: window.telepath!.world.player.y + by, grounded: false, vy: 0 }), Number(rest[0]));
   else if (what === 'want') await page.evaluate((n) => window.telepath!.want(n), Number(rest[0]));
   else if (what === 'face') {
     const [yaw, up] = await page.evaluate((kind) => {

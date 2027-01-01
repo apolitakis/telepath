@@ -221,7 +221,10 @@ export function stepLucid(w: World, input: InputFrame): void {
   if (s.grip) grasp(w, input);
   dodge(w);
   if (me.dash > 2) kick(w, input);
-  for (const e of w.happened) if (e.what === 'slam') slam(w, e.how);
+  for (const e of w.happened) {
+    if (e.what === 'slam') slam(w, e.how);
+    else if (e.what === 'crater' && !w.happened.some((o) => o.what === 'slam')) quake(w, e.how);
+  }
 }
 
 /** Listening so hard that time crawls. Once the store is empty it runs again until you let go and try anew. */
@@ -402,6 +405,21 @@ function slam(w: World, how: number): void {
     if (!o.down || o.limp) fling(w, o, (x / l) * (4 + near * 7), 3 + near * 3.4, (z / l) * (4 + near * 7));
   }
   awe(w, 1.2);
+}
+/** You fell a long way, and whoever stands on the ground you broke loses their feet. It costs nothing and hurts little, since you didn't mean it. */
+function quake(w: World, how: number): void {
+  if (how < 23) return;
+  const { player: me } = w;
+  const wide = Math.min(4.5, (how - 14) * 0.13);
+  for (const o of w.people) {
+    const [x, z] = [o.x - me.x, o.z - me.z];
+    const l = Math.max(0.2, length(x, z));
+    if (o.down || o.kind.flies || l > wide || Math.abs(o.y - me.y) > 1) continue;
+    const near = 1 - l / (wide + 1);
+    hit(w, o, { hurt: 8 * near, daze: 40, dx: x / l, dz: z / l, by: PLAYER });
+    fling(w, o, (x / l) * (2 + near * 4), 2 + near * 2.4, (z / l) * (2 + near * 4));
+  }
+  awe(w, 1);
 }
 /** How far it reaches, from how fast you came down. */
 export const slamWidth = (how: number): number => Math.min(7, 1.6 + how * 0.17);

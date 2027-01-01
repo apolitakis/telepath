@@ -345,6 +345,8 @@ function tick(from: InputFrame): void {
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
   const rise = eyes.to.y - eyes.from.y;
   if (world.player.grounded && !world.player.climb && !world.powers.ride && eyes.fly.left <= 0 && Math.abs(rise) > 0.08 && Math.abs(rise) < 0.4) eyes.dip -= rise;
+  // From high up you go down on one knee before you stand again.
+  for (const e of world.happened) if (e.what === 'crater') eyes.dipSpeed -= Math.min(7, Math.max(0, e.how - 17) * 0.3);
   for (const e of world.happened) if (e.what === 'land' || e.what === 'slam') eyes.dipSpeed -= Math.min(e.what === 'slam' ? 4.2 : 2.4, e.how * 0.16);
   eyes.dipSpeed += (-eyes.dip * 190 - eyes.dipSpeed * 20) * DT;
   eyes.dip += eyes.dipSpeed * DT;
@@ -382,6 +384,7 @@ function rumble(): void {
     else if (what === 'soar') pads.rumble(0.5, 0.35, 160, now);
     else if (what === 'dash' && world.player.flying) pads.rumble(0.25, 0.5, 120, now);
     else if (what === 'sink') pads.rumble(0.2, 0, 240, now);
+    else if (what === 'crater') pads.rumble(1, 0.8, 160 + Math.min(260, how * 5), now);
     else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
   }
 }

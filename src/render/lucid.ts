@@ -15,7 +15,7 @@ export const WOKE = new Color(0x35ff8a);
 /** Hot metal. */
 const LEAD = new Color(0xffb066);
 /** What a street gives off when somebody lands on it. */
-const GRIT = new Color(0xb9a890);
+export const GRIT = new Color(0xb9a890);
 teach(WOKE, { life: [0.5, 1.4], size: 0.006, speed: 2, drag: 4.5, fall: 2.4, stray: 0, flicker: 0.9, hot: 0.2, glow: 2.2 });
 teach(LEAD, { life: [0.2, 0.7], size: 0.007, speed: 4, drag: 2, fall: 9, stray: 0.01, flicker: 0.3, hot: 0.9, glow: 2.8 });
 teach(GRIT, { life: [0.4, 1.1], size: 0.01, speed: 4, drag: 2.4, fall: 8, stray: 0.02, flicker: 0, hot: 0, glow: 0.35 });

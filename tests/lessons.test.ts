@@ -131,8 +131,17 @@ describe('Lessons on the roof', () => {
       (t) => t.run(120, { buttons: BUTTON.listen }),
       (t) => catches(t),
       (t) => { t.run(60); catches(t); t.run(2, { buttons: BUTTON.left | BUTTON.right }); t.run(20); },
+      (t) => { t.run(60, face(t, 2)); t.press('right', 2); },
+      (t) => { for (let i = 0; i < 90 && !t.w.happened.some((e) => e.what === 'brim'); i++) t.run(1, { ...face(t, t.w.people.find((p) => !p.down)?.id ?? 1), buttons: BUTTON.right, moveY: 40 }); },
       (t) => { for (let i = 0; i < 200 && !t.w.happened.some((e) => e.what === 'kick'); i++) t.run(1, { ...face(t, 2), moveY: 127, buttons: i % 30 === 0 ? BUTTON.spike : 0 }); },
     ], true)).toBe(many('lucid', true));
+  });
+  it('teaches Vivid', () => {
+    expect(learn('vivid', [
+      (t) => t.press('right', 1),
+      (t) => { for (let i = 0; i < 90 && !t.w.happened.some((e) => e.what === 'brim'); i++) t.run(1, { ...face(t, 2), buttons: BUTTON.left }); },
+      (t) => { t.run(200); t.run(20, { buttons: BUTTON.jump }); t.run(3, { pitch: -1.3, buttons: BUTTON.right }); t.run(20); },
+    ])).toBe(many('vivid'));
   });
   it('teaches Borrow', () => {
     const turn = (t: Tutor, to: string): void => { for (let i = 0; i < 4 && t.w.powers.thing !== to; i++) t.press('next'); };

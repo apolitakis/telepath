@@ -49,6 +49,10 @@ export const SCENES: Record<string, Scene> = {
   x_sky_east: { query: 'map=crossing&at=21,102.8,-38,-75,0' },
   x_sky_board: { query: 'map=crossing&at=20.75,102.8,-27.2,165,-35' },
   x_sky_sign: { query: 'map=crossing&at=6,0,24,-16,42' },
+  // The square mile around it. To see many places at once, tools/eye.ts is quicker.
+  x_mile_street: { query: 'map=crossing&at=-10.5,0,-214,180,1' },
+  x_mile_junction: { query: 'map=crossing&at=0,0,-112,0,4' },
+  x_mile_park: { query: 'map=crossing&at=-180,0,-322,0,4' },
   x_train: { query: 'map=crossing&at=8,-4.5,-8.2,-90,0' },
   market: { query: 'at=-11.5,0,17,-35,2' },
   noodle: { query: 'at=-9,0,-3,70,2' },

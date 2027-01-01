@@ -6,10 +6,10 @@ import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
-import { each, onFront, type Front } from './common.ts';
+import { onFront, type Front } from './common.ts';
 import { bed } from './green.ts';
-import { column, cooler, doorCloth, front, little, market, posters, shine, shop, side } from './night.ts';
-import { cells, desk, monitor, plinth, rack, table } from './night-rooms.ts';
+import { CROSSING_SELLERS, column, cooler, doorCloth, front, little, market, posters, shine, shop, side } from './night.ts';
+import { cells, desk, monitor, plinth, post, rack, records, sorting } from './night-rooms.ts';
 import { skydeck } from './skydeck.ts';
 import { washing } from './washing.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
@@ -37,7 +37,7 @@ export function district(s: Shape): void {
   lampposts(s);
   houses(s);
   streets(s);
-  market(s, DISTRICT_STALLS);
+  market(s, DISTRICT_STALLS, CROSSING_SELLERS);
   registry(s);
   noodles(s);
   hall(s);
@@ -71,6 +71,8 @@ export function district(s: Shape): void {
     else if (file === 'ticket') s.box(-0.38, 0.05, 0.05, 0.38, 1.7, 0.4, dark, 0.03);
     else if (file === 'scooter') s.box(-0.1, 0.12, -0.4, 0.1, 0.2, 0.4, dark, 0.03);
     else if (file === 'vending') s.box(-0.44, 0.06, 0.05, 0.44, 1.7, 0.6, dark, 0.03);
+    else if (file === 'roofbar') { s.box(-1.5, 1.06, -0.35, 1.5, 1.09, 0.35, dark, 0); s.box(-1.48, 0.12, 0.27, 1.48, 1.04, 0.28, dark, 0); }
+    else if (file === 'beertable') s.box(-0.4, 0.7, -0.4, 0.4, 0.72, 0.4, dark, 0);
     else if (file === 'dumpster') s.box(-1.1, 0.2, 0.2, 1.1, 0.9, 1.1, dark, 0.05);
     else if (file === 'battery') s.box(-0.5, 0.1, 0.1, 0.5, 2, 0.5, dark, 0.05);
   });
@@ -124,7 +126,7 @@ function entry(s: Shape, k: number): void {
 }
 
 /** The ground floor of a house: shops that are open, shops that aren't, doors and bills. `open` is how many of ten are. */
-function ground(s: Shape, f: Front, seed: number, open = 4): void {
+export function ground(s: Shape, f: Front, seed: number, open = 4): void {
   const r = s.rng;
   onFront(s, f, () => {
     const n = Math.max(1, Math.floor(f.long / 3.5));
@@ -149,40 +151,25 @@ function ground(s: Shape, f: Front, seed: number, open = 4): void {
   });
 }
 
-/** Windows seen only from far down the street: panes, sills, and a cooler here and there. */
-function plain(s: Shape, f: Front): void {
-  const r = s.rng;
-  each(s, f, 3.3, 3, (i, j) => {
-    const color = r.next() < 0.4 ? [0xffb877, 0xffd9a8, 0xcfe6ff, 0xffa35e][r.int(4)] : 0x020203;
-    s.grid(1, 1, (u, v) => [lerp(-0.7, 0.7, u), lerp(-0.72, 0.72, v), 0.03], { mat: 'pane', color, uv: (u, v) => [(u - 0.5) * 1.4 + 16 * ((i * 5 + j * 3) % 50), (v - 0.5) * 1.45] }, () => [0, 0, -9]);
-    s.box(-0.82, -0.84, 0, 0.82, -0.72, 0.16, CONCRETE, 0.015);
-    if (r.next() < 0.3) s.put([1.3, -0.3, 0], SAME, 1, () => cooler(s, r.next()));
-  });
-}
-
 function houses(s: Shape): void {
   const [EX, EZ] = EDGE;
   const clip = (v: number, far: number): number => Math.max(-far, Math.min(far, v));
   AROUND.forEach(([x0, z0, x1, z1, top], i) => {
-    const near = Math.max(Math.abs(x0), Math.abs(x1)) <= EX + 6 && Math.max(Math.abs(z0), Math.abs(z1)) <= EZ + 6;
     const list: Front[] = [];
     const face = (turn: number, at: V3, long: number): void => void (long > 2 && list.push({ name: `house${'-'.repeat(i % 5)}`, at, turn, long, foot: 3.6, top }));
-    if (near) {
-      if (z1 === -EZ) face(0, [clip(x0, EX), 0, z1], clip(x1, EX) - clip(x0, EX));
-      else if (z0 === EZ) face(180, [clip(x1, EX), 0, z0], clip(x1, EX) - clip(x0, EX));
-      else if (x1 === -EX) face(90, [x1, 0, clip(z1, EZ)], clip(z1, EZ) - clip(z0, EZ));
-      else if (x0 === EX) face(-90, [x0, 0, clip(z0, EZ)], clip(z1, EZ) - clip(z0, EZ));
-      for (const f of list) {
-        front(s, f);
-        ground(s, f, i);
-      }
-      return;
+    if (z1 === -EZ) face(0, [clip(x0, EX), 0, z1], clip(x1, EX) - clip(x0, EX));
+    else if (z0 === EZ) face(180, [clip(x1, EX), 0, z0], clip(x1, EX) - clip(x0, EX));
+    else if (x1 === -EX) face(90, [x1, 0, clip(z1, EZ)], clip(z1, EZ) - clip(z0, EZ));
+    else if (x0 === EX) face(-90, [x0, 0, clip(z0, EZ)], clip(z1, EZ) - clip(z0, EZ));
+    // The ends at the two streets, which run on past them.
+    if (x0 === AW && (z1 === -EZ || z0 === EZ)) face(-90, [AW, 0, z0], z1 - z0);
+    else if (x1 === -AW && (z1 === -EZ || z0 === EZ)) face(90, [-AW, 0, z1], z1 - z0);
+    else if (z1 === -CW && (x1 === -EX || x0 === EX)) face(0, [x0, 0, z1], x1 - x0);
+    else if (z0 === CW && (x1 === -EX || x0 === EX)) face(180, [x1, 0, z0], x1 - x0);
+    for (const f of list) {
+      front(s, f);
+      ground(s, f, i);
     }
-    if (x1 === -AW) face(90, [x1, 0, z1], z1 - z0);
-    else if (x0 === AW) face(-90, [x0, 0, z0], z1 - z0);
-    else if (z1 === -CW) face(0, [x0, 0, z1], x1 - x0);
-    else if (z0 === CW) face(180, [x1, 0, z0], x1 - x0);
-    for (const f of list) plain(s, f);
   });
   // The houses of the block itself. Towers stand on two of them.
   const own: [Front, number, number][] = [
@@ -204,23 +191,8 @@ function houses(s: Shape): void {
   for (const [x, y, z, turn, n, k] of [[-46.02, 1.7, -30, -90, 3, 1], [29.02, 1.7, -19, 90, 2, 4], [31.98, 1.7, -24.4, -90, 2, 6], [-13.98, 1.5, 15, 90, 1, 2], [40, 1.7, -26.02, 180, 3, 3], [52, 1.7, -26.02, 180, 3, 7], [33, 1.7, 50.02, 0, 3, 5], [56.4, 1.7, 29.98, 180, 3, 0], [AW - 0.02, 1.7, -12, -90, 1, 2]] as const) posters(s, [x, y, z], turn, n, k);
 }
 
-/** Concrete across the ends of the streets, painted so that somebody stops, with a fence and lamps that blink no more. */
+/** What lies in the street: gullies, and grates over the vents. */
 function streets(s: Shape): void {
-  const [EX, EZ] = EDGE;
-  const gate = (at: V3, turn: number, half: number): void => s.put(at, [0, turn, 0], 1, () => {
-    for (let x = -half; x < half; x += 0.42) s.put([x, 0.34, 0.31], SAME, 1, () => s.grid(1, 1, (u, v) => [u * 0.2 + v * 0.3, v * 0.42, 0], YELLOW, () => [0, 0, -9]));
-    for (let x = -half; x <= half + 0.01; x += half / 5) {
-      s.box(x - 0.04, 0.95, -0.04, x + 0.04, 3.3, 0.04, STEEL, 0.008);
-      s.ball([x, 3.38, 0], 0.07, light(0xff3a1c), 8);
-    }
-    for (const y of [1.1, 2.1, 3.15]) s.tube([[-half, y, 0], [half, y, 0]], 0.018, STEEL, 5);
-    for (let x = -half + 0.2; x < half; x += 0.24) s.tube([[x, 1.1, 0], [x, 3.15, 0]], 0.008, STEEL, 3);
-    s.put([-half * 0.35, 2.4, 0.05], SAME, 1.3, () => posters(s, SAME, 0, 1, 6));
-  });
-  gate([0, 0, -EZ + 0.6], 0, AW - 0.4);
-  gate([0, 0, EZ - 0.6], 180, AW - 0.4);
-  gate([-EX + 0.6, 0, 0], 90, CW - 0.4);
-  gate([EX - 0.6, 0, 0], -90, CW - 0.4);
   // Gullies in the curb where the water goes.
   for (const k of [-1, 1]) {
     for (let z = -50; z <= 50; z += 12.5) if (Math.abs(z) > 14) grate(s, k * (AV - 0.28), ROAD, z, 0.44, 0.8);
@@ -314,8 +286,8 @@ function registry(s: Shape): void {
   s.box(-AW, 3.2, -24.5, -AW + 1.8, 3.4, -20.5, fin, 0.03);
   for (const x of [0.5, 1.2]) s.box(-AW + x - 0.03, 3.185, -24.2, -AW + x + 0.03, 3.202, -20.8, light(0xc9dcff), 0.004);
   // The wall of what they keep, around the lifts: every cell a year of somebody's.
-  s.put([-32, 0.5, LIFTS[3]], SAME, 1, () => cells(s, 31, 16));
-  s.put([-32, WALK + 0.5, LIFTS[3]], SAME, 1, () => cells(s, 31, 18));
+  s.put([-32, 0.5, LIFTS[3]], SAME, 1, () => cells(s, 10, 5));
+  s.put([-32, WALK + 0.5, LIFTS[3]], SAME, 1, () => cells(s, 10, 6));
   for (const y of [0, WALK]) [-25.6, -23.5, -21.4].forEach((z, i) => s.put([LIFTS[2], y + 0.02, z], [0, 90, 0], 1, () => {
     s.box(-0.78, 0, 0, 0.78, 2.5, 0.05, BLACK, 0.01);
     for (const k of [-1, 1]) s.box(Math.min(0.008 * k, 0.62 * k), 0.02, 0.03, Math.max(0.008 * k, 0.62 * k), 2.2, 0.065, { mat: 'steel', color: 0x777b7e }, 0.006);
@@ -342,13 +314,13 @@ function registry(s: Shape): void {
   });
   // The machine room for memories, behind its lock.
   const [vx0, vz0, vx1] = VAULT;
-  s.put([vx0 + 0.13, WALK + 0.4, (vz0 - 10.8) / 2], [0, 90, 0], 1, () => cells(s, 21, 18));
-  s.put([(vx0 + vx1) / 2 - 1.5, WALK, vz0 + 0.55], SAME, 1, () => rack(s, 1.5, 2, 0.8));
+  s.put([vx0 + 0.13, WALK + 0.4, (vz0 - 10.8) / 2], [0, 90, 0], 1, () => cells(s, 7, 6));
+  s.put([(vx0 + vx1) / 2 - 1.5, WALK, vz0 + 0.46], SAME, 1, () => rack(s, 1.5));
   s.put([-39.1, WALK, -13.6], SAME, 1, () => plinth(s));
   for (let k = 0; k < 6; k++) s.tube([[-39.5 + k * 0.05, WALK + 0.1, -14.1], [-39.8 + k * 0.05, WALK + 0.03, -14.6], [-41 + k * 0.05, WALK + 0.03, -15], [-41.7, WALK + 0.03, -14.6 + k * 0.05]], 0.014, CABLE, 6);
   // Racks upstairs, where the years are copied.
 
-  for (const [x, y, z, t, w] of [[-33.5, WALK, -33.35, 0, 3.4], [-20, WALK, -33.35, 0, 3.4], [-37, 0, -33.35, 0, 1.6]] as const) s.put([x, y, z], [0, t, 0], 1, () => rack(s, w, 2.1, 0.6));
+  for (const [x, y, z, t, w] of [[-33.5, WALK, -33.35, 0, 3.4], [-20, WALK, -33.35, 0, 3.4], [-37, 0, -33.35, 0, 1.6]] as const) s.put([x, y, z], [0, t, 0], 1, () => rack(s, w, x < -30 ? 1 : 0));
   // The roof garden: lights in the path, a rail.
   for (const [x, z] of [[-16.9, -25], [-16.9, -22.4], [-14.2, -28.4], [-14.2, -18], [-30, -12.9], [-20.6, -12.9], [-42, -12.2]]) s.put([x, PODIUM, z], SAME, 1, () => {
     s.lathe([[0.05, 0], [0.05, 0.5], [0.09, 0.52], [0.09, 0.6], [0, 0.62]], DARK, { round: 10 });
@@ -572,7 +544,14 @@ function mall(s: Shape): void {
     }
   });
   both(s, [15.06, WALK, 34], [15.06, PODIUM, 43], [1.88, 0, 0], STEEL);
-  // The roof, where people sit: bulbs on cords between poles in the beds, and a long bar nobody has opened yet.
+  // The roof: bulbs on cords between poles in the beds, a table where the builders eat, and stools for a bar that isn't done.
+  s.put([22, PODIUM, 38.6], SAME, 1, () => {
+    for (const [a, far] of [[10, 0.9], [95, 0.86], [200, 0.98], [285, 1.15]]) s.put([Math.sin(a * TAU / 360) * far, 0, Math.cos(a * TAU / 360) * far], [0, a * 3, 0], 1, () => s.thing('stool'));
+  });
+  for (let k = 0; k < 9; k++) s.put([18.1 + (k % 3) * 0.42, PODIUM, 45.9 - Math.floor(k / 3) * 0.43], [0, r.range(-12, 12), 0], 1, () => {
+    s.thing('stool');
+    if (k !== 7) s.put([0, 0.9, 0], [180, r.range(0, 90), 0], 1, () => s.thing('stool'));
+  });
   for (const [a, b] of [[[23, PODIUM + 3.1, 32.6], [39, PODIUM + 3.1, 47.2]], [[39, PODIUM + 3.1, 47.2], [23, PODIUM + 3.1, 47.2]], [[23, PODIUM + 3.1, 47.2], [23, PODIUM + 3.1, 32.6]]] as [V3, V3][]) {
     const line = hang(a, b, 0.55, 18);
     s.tube(line, 0.009, CABLE, 4);
@@ -803,7 +782,6 @@ const along = (call: (s: Shape, w: number, h: number, d: number) => void): Piece
   const long = x1 - x0 >= z1 - z0;
   s.put([mid(x0, x1), y0, mid(z0, z1)], [0, long ? 0 : 90, 0], 1, () => call(s, long ? x1 - x0 : z1 - z0, y1 - y0, long ? z1 - z0 : x1 - x0));
 };
-const mat = (s: Shape, w: number, d: number): void => s.box(-w / 2, 0.021, -d / 2, w / 2, 0.03, d / 2, { mat: 'rubber', color: 0x15161a }, 0.003);
 const PIECE: Record<PieceKind, Piece> = {
   'desk-stone': along((s, w, h, d) => {
     s.box(-w / 2 + 0.06, 0, -d / 2 + 0.06, w / 2 - 0.06, h - 0.08, d / 2 - 0.06, BLACK, 0.01);
@@ -811,7 +789,10 @@ const PIECE: Record<PieceKind, Piece> = {
     for (const k of [-1, 1]) for (let x = -w / 2 + 0.1; x < w / 2 - 0.05; x += 0.1) s.box(x - 0.022, 0.08, Math.min(k * (d / 2 - 0.06), k * (d / 2 - 0.02)), x + 0.022, h - 0.1, Math.max(k * (d / 2 - 0.06), k * (d / 2 - 0.02)), WOOD, 0.006);
     for (const k of [-1, 1]) s.box(-w / 2 + 0.03, h - 0.075, k * (d / 2 - 0.035) - 0.01, w / 2 - 0.03, h - 0.062, k * (d / 2 - 0.035) + 0.01, light(COMPANY), 0.003);
     // The lower one is the arcade's. Its screens stand close, so that the prizes fit beside them.
-    for (let k = 0; -w / 2 + 0.7 + k * 1.5 < w / 2 - 0.4; k++) s.put([-w / 2 + (h < 1.08 ? 0.45 + k * 0.95 : 0.7 + k * 1.5), h, 0.05], [0, 180, 0], 1, () => monitor(s, Math.round((-w / 2 + 0.7 + k * 1.5) * 3 + 20)));
+    // On the Registry's long one they make room for the bell, the lilies and the book.
+    const long = w > 4 && h >= 1.08;
+    for (let k = 0; -w / 2 + 0.7 + k * 1.5 < w / 2 - 0.4; k++) s.put([-w / 2 + (h < 1.08 ? 0.45 + k * 0.95 : 0.7 + k * 1.5), h, long ? -0.2 : 0.05], [0, 180, 0], 1, () => monitor(s, Math.round((-w / 2 + 0.7 + k * 1.5) * 3 + 20)));
+    if (long) s.put([0.65, h, 0.17], SAME, 1, () => s.thing('frontdesk'));
   }),
   gate: (s, x0, y0, z0, x1, _, z1) => {
     const alongX = x1 - x0 > z1 - z0;
@@ -828,30 +809,10 @@ const PIECE: Record<PieceKind, Piece> = {
     s.box(-w / 2 + 0.06, 0.28, -d / 2 + 0.06, w / 2 - 0.06, 0.34, d / 2 - 0.06, BLACK, 0.01);
     s.put(SAME, SAME, [w / 1.8, 1, Math.max(0.9, d / 0.52)], () => s.thing('bench'));
   }),
-  shelf: along((s, w, h) => {
-    const r = s.rng;
-    mat(s, w, 0.6);
-    for (let x = -w / 2; x <= w / 2 + 0.01; x += w / 4) for (const z of [-0.27, 0.27]) s.box(x - 0.02, 0, z - 0.02, x + 0.02, h, z + 0.02, STEEL, 0.003);
-    for (let k = 0; k < 5; k++) {
-      const y = 0.1 + k * 0.43;
-      s.box(-w / 2, y, -0.28, w / 2, y + 0.025, 0.28, STEEL, 0.004);
-      if (k < 4) for (let x = -w / 2 + 0.06; x < w / 2 - 0.12;) {
-        const b = r.range(0.07, 0.22);
-        if (r.next() > 0.16) {
-          s.box(x, y + 0.026, -r.range(0.18, 0.26), x + b - 0.008, y + r.range(0.22, 0.34), r.range(0.18, 0.26), { mat: 'steel', color: [0x1c1e21, 0x23262a, 0x2c2a27, 0x3a2c1c][r.int(4)] }, 0.005);
-          if (r.next() < 0.22) s.box(x + 0.02, y + 0.2, 0.262, x + 0.05, y + 0.21, 0.264, light(r.next() < 0.8 ? COMPANY : AMBER), 0.0005);
-        }
-        x += b;
-      }
-    }
-  }),
-  table: (s, x0, _, z0, x1, __, z1) => table(s, [x0, z0, x1, z1]),
-  units: along((s, w, h, d) => {
-    s.box(-w / 2, 0, -d / 2, w / 2, h - 0.04, d / 2 - 0.05, { mat: 'steel', color: 0x4b4f50 }, 0.006);
-    s.box(-w / 2, h - 0.04, -d / 2, w / 2, h, d / 2, ZINC, 0.01);
-    for (let x = -w / 2 + 0.03; x < w / 2 - 0.3; x += 0.55) s.box(x, 0.1, d / 2 - 0.05, x + 0.5, h - 0.1, d / 2 - 0.025, { mat: 'steel', color: 0x5d6362 }, 0.006);
-    [-w * 0.3, 0, w * 0.3].forEach((x, k) => s.box(x, h, -0.18, x + 0.4, h + [0.32, 0.44, 0.24][k], 0.12, k === 1 ? { mat: 'steel', color: 0x2f3234 } : BLACK, 0.015));
-  }),
+  shelf: along((s, w) => records(s, 5, w / 6.2)),
+  table: along((s) => sorting(s)),
+  // Its back is to the wall at x -36.
+  units: (s, x0, y0, z0, x1, _, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], [0, -90, 0], 1, () => post(s, 5)),
   desk: (s, x0, y0, z0, x1, _, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], [0, Math.round(x0) % 2 ? 180 : 0, 0], 1, () => desk(s, Math.abs(Math.round(x0 * 3)) % 4)),
   stool: (s, x0, y0, z0, x1, _, z1) => s.put([mid(x0, x1), y0 + 0.02, mid(z0, z1)], SAME, [0.95, 0.9, 0.95], () => {
     s.lathe([[0.2, 0.62], [0.215, 0.64], [0.21, 0.69], [0.15, 0.705], [0, 0.705]], { mat: 'lacquer', color: 0x7d1812 }, { round: 18 });

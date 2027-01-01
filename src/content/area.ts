@@ -52,5 +52,12 @@ export interface Area {
   towers: readonly Tower[];
   /** The middle of what is walked on. Towers near it are drawn in full. */
   middle: readonly [x: number, z: number];
+  /** The square mile of src/content/mile lies around it. */
+  mile?: boolean;
   canal?: { y: number; z0: number; z1: number; wide: number };
 }
+
+/** A room nobody is ever in, for shaders that ask about rooms on ground that has none. */
+export const NOWHERE: AreaRoom = {
+  id: 'nowhere', lo: [1e6, 1e6, 1e6], hi: [1e6, 1e6, 1e6], wall: { of: 'dirty_concrete', bright: 1 }, floor: { of: 'dirty_concrete', bright: 1 }, ceiling: { of: 'dirty_concrete', bright: 1 }, lamp: 0xffffff, power: 0,
+};

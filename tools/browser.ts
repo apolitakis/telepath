@@ -29,8 +29,8 @@ export function watchForProblems(page: Page): string[] {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => {
-    // Reading pixels back for a screenshot is slow in software rendering, and says so. That is expected.
-    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GPU stall')) problems.push(m.text());
+    // Reading pixels back for a screenshot is slow in software rendering, and says so, as it does when a large map loads. That is expected.
+    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message (OpenGL, Performance')) problems.push(m.text());
   });
   return problems;
 }

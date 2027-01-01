@@ -1,7 +1,7 @@
 import {
   Box3, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Sphere, SRGBColorSpace, Vector3, type Texture,
 } from 'three';
-import type { Area } from '../content/area.ts';
+import { NOWHERE, type Area } from '../content/area.ts';
 import { BLOCK } from '../content/block.ts';
 import type { Look } from '../content/looks.ts';
 import { ART_SIZE } from './dress/art.ts';
@@ -10,7 +10,7 @@ import { paintArt } from './dress/paint.ts';
 import type { Shape } from './dress/shape.ts';
 import { foliage, foliageShadow } from './foliage.ts';
 import { GRAIN } from './grain.ts';
-import { bakedFor, LIGHT_PARS, shared } from './light.ts';
+import { bakedFor, LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { nightDress } from './night-paint.ts';
 
 const art = { value: null as Texture | null };
@@ -103,6 +103,12 @@ function still(m: Mesh): Mesh {
   return m;
 }
 
+/** The same for shapes that come and go in the mile, lit by the light in the air. They share the pictures of the map's own dress. */
+export const shapeMesh = (s: Shape, paint: ShaderMaterial): Mesh => new Mesh(geometry(s, null), paint);
+export function milePaint(area: Area): ShaderMaterial {
+  return nightDress(VERTEX, art, { ...area, id: 'mile', rooms: [NOWHERE] });
+}
+
 function geometry(s: Shape, light: Float32Array | null): BufferGeometry {
   const n = s.mat.length;
   const color = new Uint8Array(n * 4);
@@ -121,8 +127,11 @@ function geometry(s: Shape, light: Float32Array | null): BufferGeometry {
 
 function pictureOf(id: string): Texture {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = ART_SIZE;
-  paintArt(id, canvas.getContext('2d')!);
+  // Twice as fine as the numbers in `ART` say: some of these signs are ten meters wide.
+  canvas.width = canvas.height = ART_SIZE * 2;
+  const pen = canvas.getContext('2d')!;
+  pen.scale(2, 2);
+  paintArt(id, pen);
   const t = new CanvasTexture(canvas);
   t.colorSpace = SRGBColorSpace;
   t.minFilter = LinearMipmapLinearFilter;
@@ -156,7 +165,7 @@ const VERTEX = /* glsl */ `
   }`;
 
 const material = new ShaderMaterial({
-  uniforms: { ...shared, art }, side: DoubleSide,
+  uniformsGroups: [sharedBlock], uniforms: { ...shared, art }, side: DoubleSide,
   vertexShader: VERTEX,
   fragmentShader: /* glsl */ `
     uniform sampler2D art;

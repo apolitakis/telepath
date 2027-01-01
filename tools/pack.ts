@@ -1,6 +1,7 @@
-/** Squeezes the models of a finished build. They keep their names and stay whole files, and `src/render/files.ts` unpacks them. */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+/** Squeezes the models and the light of a finished build. They keep their names, and `src/render/files.ts` and `src/render/light-file.ts` unpack them. */
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { deflateSync, gzipSync, inflateSync } from 'node:zlib';
+import { guessed, sealLight } from '../src/render/light-file.ts';
 
 const pad = (b: Buffer, to: number, by: string): Buffer => Buffer.concat([b, Buffer.alloc(-b.length & (to - 1), by)]);
 
@@ -108,10 +109,29 @@ export function wrap(model: Buffer): Buffer {
   return Buffer.concat([head, json, middle, bin]);
 }
 
+/** Models that no map shows. Take one off this list when a map gets it. */
+const IDLE = /^(?:desk|turnstile|umbrella)(?:-far)?\.glb$/;
+
+/** The same light, to the last bit, in whichever way of guessing packs best. */
+export function packLight(file: Buffer): Uint8Array {
+  const [format, , width, height, depth, , , , how] = Array.from({ length: 9 }, (_, i) => file.readUInt32LE(12 + i * 4));
+  if (how !== 3) return file;
+  const [at, long] = [Number(file.readBigUInt64LE(80)), Number(file.readBigUInt64LE(88))];
+  const raw = new Uint8Array(inflateSync(file.subarray(at, at + long))).buffer;
+  const kind = format === 97 ? 'half' : 'shared';
+  const ways = (kind === 'shared' ? [0, 1] : [0]).map((way) => ({ way, off: guessed(raw, kind, width, height, way) }));
+  // A quick look tells which one is better.
+  const { way, off } = ways.map((w) => ({ ...w, size: deflateSync(w.off, { level: 1 }).length })).reduce((a, b) => (b.size < a.size ? b : a));
+  const small = sealLight(deflateSync(off, { level: 9 }), raw.byteLength, kind, width, height, depth, way);
+  return small.length < file.length ? small : file;
+}
+
 export function packModels(dir: string): void {
   for (const f of readdirSync(dir, { recursive: true, withFileTypes: true })) {
-    if (!f.isFile() || !f.name.endsWith('.glb')) continue;
     const path = `${f.parentPath}/${f.name}`;
+    if (f.isFile() && f.name.endsWith('.ktx2')) writeFileSync(path, packLight(readFileSync(path)));
+    if (!f.isFile() || !f.name.endsWith('.glb')) continue;
+    if (IDLE.test(f.name)) { rmSync(path); continue; }
     const model = readFileSync(path);
     const small = wrap(model);
     if (small.length < model.length * 0.97) writeFileSync(path, small);

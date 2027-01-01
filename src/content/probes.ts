@@ -16,10 +16,8 @@ export function probeAt(grids: readonly Grid[], ix: number, iy: number, iz: numb
   return [g.x0 + (ix + 0.5) * g.cell, g.y0 + (iy + 0.5) * g.cell, g.z0 + (k + 0.5) * g.cell];
 }
 
-/** For shaders: where a place is in that box, and how far outside its own grid, 0 to 1 within. What they read is in render/light.ts. */
+/** For shaders: where a place is in that box, and how far outside its own grid, 0 to 1 within. What they read is in `everywhere`, in render/light.ts. */
 export const AIR_PARS = /* glsl */ `
-  uniform vec3 airFrom[2], airMany[2];
-  uniform float airCell, airBetween, airHigh, airLayers;
   int airOf(vec3 p) { return p.z > airBetween || p.y > airHigh ? 1 : 0; }
   vec3 airIn(vec3 p) {
     int i = airOf(p);

@@ -3,7 +3,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 
 /** Alex: don't worry about file size. This only catches a mistake. */
 const LIMIT_MB = 900;
-const KINDS = /\.(?:html|webp|jpg|glb|ktx2|wav)$/;
+/** What one version of the private page takes, all files together. A larger build still runs everywhere else, so it only gets a warning. */
+const PAGE_MB = 2 ** 28 / 1e6;
+const KINDS = /\.(?:html|webp|jpg|glb|ktx2|flac)$/;
 const problems: string[] = [];
 
 const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
@@ -22,4 +24,5 @@ for (const [tag] of html.matchAll(/<(?:script|link|img)\b[^>]*\b(?:src|href)="(?
 
 for (const p of problems) console.error(`Build: ${p}`);
 if (problems.length > 0) process.exit(1);
-console.log(`dist, ${files.length} files, ${mb.toFixed(1)} MB`);
+console.log(`dist, ${files.length} files, ${mb.toFixed(1)} MB. The private page has room for ${(PAGE_MB - mb).toFixed(1)} MB more`);
+if (mb > PAGE_MB) console.warn('Build: too large for the private page. See The private page in docs/PROGRESS.md');

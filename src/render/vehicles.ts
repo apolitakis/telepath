@@ -1,6 +1,6 @@
 import { AddEquation, CircleGeometry, Color, ConeGeometry, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type PerspectiveCamera } from 'three';
 import { thing } from './things.ts';
-import { shared } from './light.ts';
+import { everywhere, shared } from './light.ts';
 import { flat } from './block.ts';
 import type { Casts } from './casts.ts';
 import { GRAIN } from './grain.ts';
@@ -442,16 +442,16 @@ export class Vehicles {
   private light(siren: [Vector3, Color, number][] | null, from: Vector3 | null, to: Vector3 | null, power = 0): void {
     for (const i of [0, 1]) {
       const one = siren?.[i];
-      shared.thoughtAt.value[4 + i].set(one?.[0].x ?? 0, one?.[0].y ?? -99, one?.[0].z ?? 0, 17);
-      shared.thoughtColor.value[4 + i].copy(one?.[1] ?? RED).multiplyScalar(one?.[2] ?? 0);
+      everywhere.thoughtAt.value[4 + i].set(one?.[0].x ?? 0, one?.[0].y ?? -99, one?.[0].z ?? 0, 17);
+      everywhere.thoughtColor.value[4 + i].copy(one?.[1] ?? RED).multiplyScalar(one?.[2] ?? 0);
     }
-    shared.beamColor.value.copy(WHITE).multiplyScalar(from ? power : 0);
+    everywhere.beamColor.value.copy(WHITE).multiplyScalar(from ? power : 0);
     if (!from || !to) return;
     const way = b.copy(to).sub(from);
     const far = way.length();
     way.divideScalar(far || 1);
-    shared.beamAt.value.set(from.x, from.y, from.z, far + 3);
-    shared.beamWay.value.set(way.x, way.y, way.z, Math.cos(Math.atan(3.1 / Math.max(3, far))));
+    everywhere.beamAt.value.set(from.x, from.y, from.z, far + 3);
+    everywhere.beamWay.value.set(way.x, way.y, way.z, Math.cos(Math.atan(3.1 / Math.max(3, far))));
   }
 
   update(w: World, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, seconds: number): void {
@@ -503,8 +503,11 @@ export class Vehicles {
         if (alive && v.phase !== 'fall') {
           const from = rig.at(...CHIN);
           const to = new Vector3(v.lamp.x, v.lamp.y, v.lamp.z);
-          this.shine(this.beams[0], from, to, 3.1, 3.4);
-          this.glows.glare(from, 2.6, WHITE, 1.5 + 3 * Math.max(0, b.copy(to).sub(from).normalize().dot(c.copy(eye).sub(from).normalize())) ** 30);
+          // From within, all that air would only be a veil.
+          const along = b.copy(to).sub(from).normalize().dot(c.copy(eye).sub(from).normalize());
+          const inside = Math.min(1, Math.max(0, (along - Math.cos(Math.atan(3.1 / from.distanceTo(to)) * 1.6)) * 60));
+          this.shine(this.beams[0], from, to, 3.1, 3.4 - inside * 2.7);
+          this.glows.glare(from, 2.6, WHITE, 1.5 + 3 * Math.max(0, along) ** 30);
           lamp = { from, to, power: 1.9 };
         }
       } else if (v.kind === 'tank') {
@@ -527,8 +530,11 @@ export class Vehicles {
       }
       // What else shines up there isn't in the light of the block, so a dark hull gets a cool edge and a warm one.
       if (alive && v.kind !== 'patrol' && far < 90 && (!siren || far < siren.far) && v.phase !== 'come') {
-        const key = v.kind === 'tank' ? rig.at(1.6, 3.4, 5.2, a).clone() : b.copy(eye).sub(rig.root.position).setY(0).normalize().multiplyScalar(4.5).add(rig.root.position).setY(v.y + 3.2).clone();
-        siren = { far, lamps: [[key, WHITE, v.kind === 'tank' ? 34 : 46], [rig.at(-3.6, v.kind === 'tank' ? 3 : -1.6, -3, a).clone(), EDGE, 30]] };
+        const tank = v.kind === 'tank';
+        // Close to the ground it would paint the whole street.
+        const high = Math.max(0.12, Math.min(1, (v.y - w.space.floor(v.x, v.y, v.z, 0.5)) / 12));
+        const key = tank ? rig.at(0.8, 3.5, 2.2, a).clone() : b.copy(eye).sub(rig.root.position).setY(0).normalize().multiplyScalar(4.5).add(rig.root.position).setY(v.y + 3.2).clone();
+        siren = { far, lamps: [[key, WHITE, tank ? 6 : 46 * high], [rig.at(tank ? -1.2 : -3.6, tank ? 3.2 : -1.6, -3, a).clone(), EDGE, tank ? 4 : 30 * high]] };
       }
       this.crew(w, v, rig, crowd);
       // Hurt, it smokes. Broken, it burns.

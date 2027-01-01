@@ -1,10 +1,18 @@
 import { RING, SKY } from '../content/skydeck.ts';
 import { BETWEEN } from '../content/probes.ts';
+import { mile, type Street } from '../content/mile/index.ts';
 
 /**
  * What a map's ground knows about itself, as GLSL: where water stands and mirrors, how high dirt splashes, and what is painted on it.
  * Paint lies under the wet, and it is as worn as the wheels have left it.
  */
+/** Lines and bars as wide as they are, or as a pixel. */
+const BARS = /* glsl */ `
+    /** 1 between a and b, with edges as wide as a pixel. */
+    float band(float a, float b, float v) { float w = fwidth(v) + 1e-4; return smoothstep(a - w, a + w, v) * smoothstep(b + w, b - w, v); }
+    /** Bars that repeat: how long one is, and how far the next one starts. */
+    float bars(float v, float wide, float every) { float w = fwidth(v) + 1e-4, t = abs(fract(v / every) - 0.5) * every; return smoothstep(every * 0.5 - wide * 0.5 - w, every * 0.5 - wide * 0.5 + w, t) * smoothstep(every, every * 0.25, w); }`;
+
 const GROUND: Record<string, string> = {
   plaza: /* glsl */ `
     bool wetAt(vec3 p) { return abs(p.y - wetLevel) < 0.05 && (p.y < 0.05 || p.z > ${BETWEEN}.0); }
@@ -16,11 +24,7 @@ const GROUND: Record<string, string> = {
     bool lowAt(vec3 p) { return p.y < 0.05; }
     float splashed(float y) { return step(y, 1.4) + step(102.7, y) * step(y, 103.6) + step(5.35, y) * step(y, 6.2) + step(10.75, y) * step(y, 11.6); }
 
-    /** 1 between a and b, with edges as wide as a pixel. */
-    float band(float a, float b, float v) { float w = fwidth(v) + 1e-4; return smoothstep(a - w, a + w, v) * smoothstep(b + w, b - w, v); }
-    /** Bars that repeat: how long one is, and how far the next one starts. */
-    float bars(float v, float wide, float every) { float w = fwidth(v) + 1e-4, t = abs(fract(v / every) - 0.5) * every; return smoothstep(every * 0.5 - wide * 0.5 - w, every * 0.5 - wide * 0.5 + w, t) * smoothstep(every, every * 0.25, w); }
-
+    ${BARS}
     void painted(vec3 p, int skin, inout vec3 color, inout float rough, inout vec2 lean) {
       vec2 a = abs(p.xz);
       vec3 what = vec3(0.0);
@@ -82,4 +86,80 @@ const GROUND: Record<string, string> = {
     }`,
 };
 
-export const groundOf = (id: string): string => GROUND[id];
+const row = (name: string, list: readonly Street[]): string => `const vec3 ${name}[${list.length}] = vec3[${list.length}](${list.map((s) => `vec3(${s.at.toFixed(3)}, ${s.road.toFixed(2)}, ${s.line.toFixed(2)})`).join(', ')});`;
+
+/** The streets of the square mile: which two are close says what is painted there. */
+const streets = (): string => {
+  const { ns, ew } = mile();
+  return /* glsl */ `
+    bool wetAt(vec3 p) { return abs(p.y - wetLevel) < 0.2; }
+    bool lowAt(vec3 p) { return p.y < -0.1; }
+    float splashed(float y) { return 1.0; }
+    ${BARS}
+    ${row('NS', ns)}
+    ${row('EW', ew)}
+    /** Of one street: across from its middle, along to the nearest street that crosses it (from the edge of that one's road), and on which side of it. */
+    void lines(float across, float off, float way, float along, float road, inout float much, inout float yellow) {
+      float u = abs(across);
+      bool wide = road > 6.0;
+      yellow = (wide ? band(0.08, 0.2, u) : 0.0) * step(6.4, off);
+      if (!wide) much += band(-0.01, 0.07, u) * (road > 4.0 ? bars(along, 2.0, 5.0) : 0.0) * step(6.4, off);
+      if (wide) much += band(3.42, 3.56, u) * bars(along, 3.0, 9.0) * step(6.9, off);
+      if (road > 4.0) much += band(road - 0.45, road - 0.33, u) * step(6.0, off);
+      // Everybody walks over white bars, and cars wait before them. Who drives on the left looks at the line on their own side.
+      much += band(0.9, 4.7, off) * bars(across, 0.5, 1.0) * step(u, road - 0.1);
+      much += band(5.5, 5.95, off) * step(way, 0.0) * step(0.25, u) * step(u, road - 0.3);
+      if (wide) {
+        vec2 q = vec2(u - 5.1, 12.0 - off);
+        if (u > 3.6) much += step(way, 0.0) * (band(-0.09, 0.09, q.x) * band(-1.6, 0.6, q.y) + step(0.6, q.y) * step(q.y, 1.7) * smoothstep(0.02, 0.0, abs(q.x) - (1.7 - q.y) * 0.42));
+      }
+    }
+    void painted(vec3 p, int skin, inout vec3 color, inout float rough, inout vec2 lean) {
+      if (skin == 18) {
+        // Grass that gets by on lamplight, worn through where people cut corners.
+        float blades = cloudy(p.xz * vec2(38.0, 31.0)), bare = smoothstep(0.55, 0.72, cloudy(p.xz * 0.45 + 9.0) + 0.2 * blades);
+        color = mix(mix(vec3(0.018, 0.034, 0.012), vec3(0.05, 0.075, 0.022), blades), vec3(0.045, 0.034, 0.022) * (0.6 + 0.6 * blades), bare);
+        rough = 0.9;
+        lean = (vec2(blades, cloudy(p.xz * 29.0 + 4.0)) - 0.5) * 0.9;
+        return;
+      }
+      if (length(fwidth(p.xz)) > 1.5) return;
+      // How far from the road of the nearest street each way, and from the nearest road that crosses.
+      vec3 a = vec3(1e4), b = vec3(1e4);
+      float s, t;
+      for (int i = 0; i < ${ns.length}; i++) { float d = abs(p.x - NS[i].x) - NS[i].y; if (d < a.x) { a = vec3(d, p.x - NS[i].x, NS[i].y); s = NS[i].z; } }
+      for (int i = 0; i < ${ew.length}; i++) { float d = abs(p.z - EW[i].x) - EW[i].y; if (d < b.x) { b = vec3(d, p.z - EW[i].x, EW[i].y); t = EW[i].z; } }
+      float keep = smoothstep(0.34, 0.5, cloudy(p.xz * 0.9) * 0.55 + cloudy(p.xz * 6.0) * 0.55);
+      float much = 0.0, yellow = 0.0;
+      if (skin == 1 && p.y < -0.1) {
+        if (a.x < 0.0 && b.x < 0.0) {
+          if (a.z > 6.0 || b.z > 6.0) { vec2 q = abs(vec2(a.y, b.y)); yellow = max(bars(p.x + p.z, 0.16, 2.4), bars(p.x - p.z, 0.16, 2.4)) * band(0.0, a.z - 1.6, q.x) * band(0.0, b.z - 1.6, q.y); }
+        } else if (a.x < 0.0) lines(a.y, b.x, a.y * b.y, p.z, a.z, much, yellow);
+        else if (b.x < 0.0) lines(b.y, a.x, -a.y * b.y, p.x, b.z, much, yellow);
+        // Patches where somebody dug, and oil where cars wait.
+        float dug = step(0.86, hash1(floor(p.xz / vec2(2.3, 3.7)))) * step(length(fwidth(p.xz)), 0.3);
+        color *= 1.0 - 0.3 * dug;
+      } else if (skin == 0) {
+        // Yellow slabs with knobs where sidewalks meet a zebra, for feet that can't see.
+        bool mouth = (a.x > 0.05 && a.x < 0.65 && b.x > 0.9 && b.x < 4.7) || (b.x > 0.05 && b.x < 0.65 && a.x > 0.9 && a.x < 4.7);
+        if (mouth) {
+          vec2 k = fract(p.xz / 0.06) - 0.5;
+          float knob = smoothstep(0.34, 0.26, length(k)) * smoothstep(0.03, 0.008, fwidth(p.x) + fwidth(p.z));
+          color = mix(vec3(0.3, 0.2, 0.03) * (0.5 + 0.5 * cloudy(p.xz * 3.0)), color, 0.25) * (0.75 + 0.5 * knob);
+          lean += k * knob * 0.9;
+          rough = 0.5;
+          return;
+        }
+        // A curb of long stones.
+        float rim = min(max(a.x, 0.0), max(b.x, 0.0));
+        if (rim < 0.28) { color *= 1.5; color *= 1.0 - 0.6 * max(band(0.26, 0.28, rim), bars(a.x < b.x ? p.z : p.x, 0.015, 1.2)); }
+      }
+      much = clamp(much, 0.0, 1.0) * keep;
+      yellow = clamp(yellow, 0.0, 1.0) * keep;
+      color = mix(color, vec3(0.3, 0.3, 0.28), much * 0.85);
+      color = mix(color, vec3(0.3, 0.19, 0.03), yellow * 0.8);
+      rough = mix(rough, 0.45, max(much, yellow) * 0.6);
+    }`;
+};
+
+export const groundOf = (id: string): string => (id === 'mile' ? streets() : GROUND[id]);

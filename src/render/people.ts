@@ -1,4 +1,4 @@
-import { Bone, BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
+import { Bone, BoxGeometry, Color, Group, Sphere, type Frustum, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { FEELING } from '../content/feelings.ts';
 import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
 import { headOf, newPerson, type Person } from '../sim/people.ts';
@@ -7,13 +7,14 @@ import type { Zone } from '../sim/guns.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial } from './body.ts';
+import { Bones } from './bones.ts';
 import { sculpt, sculptParts } from './clay.ts';
 import { Drape } from './drape.ts';
 import { Drone } from './drone.ts';
 import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 import { Real, realOf, type Joints } from './real.ts';
 import type { Flier } from './flier.ts';
-import { shared } from './light.ts';
+import { everywhere, shared } from './light.ts';
 import { thing } from './things.ts';
 import type { Mark } from './wounds.ts';
 
@@ -170,7 +171,7 @@ class Body implements Shown {
     }
     for (const x of [0, -0.1, 0.1]) this.bones.push(bone(hips, new Vector3(x, 0.94, 0.02), v(at.hips)));
     hips.updateMatrixWorld(true);
-    const skeleton = new Skeleton(this.bones);
+    const skeleton = new Bones(this.bones);
     const clothes = [figure.paints, ...figure.others ?? []];
     this.material = bodyMaterial(this.real && figure.gear ? figure.gear.paints : clothes[p.id % clothes.length]);
     if (this.real) {
@@ -220,9 +221,11 @@ class Body implements Shown {
   mans?: 'gunship' | 'tank' | 'patrol';
   private phone: Group | null = null;
   private shot = false;
+  /** Shows what was done to it. */
+  marked = false;
 
   mark(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void {
-    this.shot = true;
+    this.shot = this.marked = true;
     this.real?.mark(place, way, zone, mark);
   }
 
@@ -562,6 +565,9 @@ export class Crowd {
   readonly group = new Group();
   readonly shade = new Group();
   readonly bodies = new Map<number, Shown>();
+  private readonly since = new Map<number, number>();
+  private readonly at = new Vector3();
+  private readonly ball = new Sphere();
   private world: World | null = null;
   /** Whose body is whose: a number can go to somebody new. */
   private readonly whose = new Map<number, Person>();
@@ -574,16 +580,20 @@ export class Crowd {
     this.empty = null;
   }
 
-  update(w: World, part: number, seconds: number, eye?: Vector3, flier?: Flier): void {
+  update(w: World, part: number, seconds: number, eye?: Vector3, flier?: Flier, seen?: Frustum): void {
     if (w !== this.world) {
       this.world = w;
       this.group.clear();
       this.shade.clear();
       this.bodies.clear();
+      this.since.clear();
     }
-    // Whoever is new, at the start or later.
-    for (const p of w.people) if (!this.bodies.has(p.id) || this.whose.get(p.id) !== p) {
+    // Whoever is new, at the start or later. Somebody else on the same way through the city needs no scars.
+    for (const p of w.people) if (!this.bodies.has(p.id) || this.whose.get(p.id) !== p || this.since.get(p.id) !== p.since) {
       const old = this.bodies.get(p.id);
+      const same = this.whose.get(p.id) === p;
+      this.since.set(p.id, p.since);
+      if (same && old instanceof Body && !old.marked) continue;
       if (old) {
         this.group.remove(old.group);
         this.shade.remove(old.shade);
@@ -598,8 +608,14 @@ export class Crowd {
     this.seconds = seconds;
     for (const p of w.people) {
       const body = this.bodies.get(p.id)!;
-      body.group.visible = body.shade.visible = !p.gone;
-      if (p.gone) continue;
+      // Nobody draws those at the other end of a large city, nor who walks far behind you.
+      const far = eye ? Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) : 0;
+      if (p.gone || far > 260 || (far > 30 && seen && !seen.intersectsSphere(this.ball.set(this.at.set(p.x, p.y + 1, p.z), 4)))) {
+        body.group.visible = body.shade.visible = false;
+        body.head.set(p.x, headOf(p), p.z);
+        continue;
+      }
+      body.group.visible = body.shade.visible = true;
       body.update(p, w.tick, part, dt, seconds, eye);
       // From behind their eyes, their own head would be in the way.
       body.group.visible = !p.ridden;
@@ -607,7 +623,7 @@ export class Crowd {
     if (eye) {
       // The closest few, and you, for the shade around their feet.
       const near = w.people.filter((p) => !p.kind.flies && !p.ridden && !p.gone && !p.aboard).map((p) => ({ p, far: Math.hypot(p.x - eye.x, p.z - eye.z) })).toSorted((a, b) => a.far - b.far);
-      const { standA, standB } = shared;
+      const { standA, standB } = everywhere;
       standA.value.forEach((a, i) => {
         const p = near[i - 1]?.p;
         const top = i === 0 ? null : p && this.bodies.get(p.id)?.head;

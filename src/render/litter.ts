@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, CylinderGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type Material } from 'three';
 import type { Space } from '../sim/solid.ts';
 import { GRAIN } from './grain.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 /** What guns leave behind: brass and splinters on the ground, smoke in the air, holes in walls. See src/sim/guns.ts. */
 
@@ -75,7 +75,7 @@ export class Litter {
 /** Plain metal or plastic in the city's light. */
 export function hard(color: number, rough: number, metal: number): ShaderMaterial {
   return new ShaderMaterial({
-    side: 2, uniforms: { ...shared, tint: { value: new Color(color) }, rough: { value: rough }, metal: { value: metal } },
+    side: 2, uniformsGroups: [sharedBlock], uniforms: { ...shared, tint: { value: new Color(color) }, rough: { value: rough }, metal: { value: metal } },
     vertexShader: /* glsl */ `
       varying vec3 vPlace, vNormal;
       void main() {
@@ -157,7 +157,7 @@ export class Holes {
     const g = new PlaneGeometry(1, 1);
     g.setAttribute('how', this.how);
     this.mesh = new InstancedMesh(g, new ShaderMaterial({
-      uniforms: { ...shared }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6,
+      uniformsGroups: [sharedBlock], uniforms: { ...shared }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6,
       blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
       vertexShader: /* glsl */ `
         attribute vec2 how;
@@ -265,7 +265,7 @@ export class Puffs {
     g.setAttribute('paint', this.paint);
     g.setAttribute('how', this.how);
     this.mesh = new InstancedMesh(g, new ShaderMaterial({
-      uniforms: { ...shared }, transparent: true, depthWrite: false, blending: NormalBlending, premultipliedAlpha: true,
+      uniformsGroups: [sharedBlock], uniforms: { ...shared }, transparent: true, depthWrite: false, blending: NormalBlending, premultipliedAlpha: true,
       vertexShader: /* glsl */ `
         attribute vec4 paint;
         attribute vec2 how;

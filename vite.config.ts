@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { named } from './tools/named.ts';
 import { packModels } from './tools/pack.ts';
 
 let build = 'source';
@@ -20,7 +21,7 @@ export default defineConfig({
     assetsInlineLimit: 100_000_000,
     chunkSizeWarningLimit: 20_000,
   },
-  plugins: [viteSingleFile({ removeViteModuleLoader: true }), { name: 'pack', apply: 'build', closeBundle: () => packModels('dist') }],
+  plugins: [named, viteSingleFile({ removeViteModuleLoader: true }), { name: 'pack', apply: 'build', closeBundle: () => packModels('dist') }],
   // The longest break-in takes 25 seconds alone, and more with the build beside it.
   test: { include: ['tests/**/*.test.ts'], testTimeout: 90_000 },
 });

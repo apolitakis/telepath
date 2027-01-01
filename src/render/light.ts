@@ -1,12 +1,13 @@
 import {
-  Color, CubeCamera, Data3DTexture, DataTexture, DataUtils, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, NearestFilter,
-  NoColorSpace, OrthographicCamera, RGBAFormat, RGBFormat, UnsignedInt5999Type, UnsignedIntType, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget,
+  Color, CubeCamera, Data3DTexture, DataTexture, DataUtils, DepthTexture, DynamicDrawUsage, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, NearestFilter,
+  NoColorSpace, OrthographicCamera, RGBAFormat, RGBFormat, Uniform, UniformsGroup, UnsignedInt5999Type, UnsignedIntType, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget,
   type Object3D, type Scene, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Area } from '../content/area.ts';
 import { LOOKS, sunWay, type Look } from '../content/looks.ts';
 import { AIR_PARS, layersOf } from '../content/probes.ts';
 import { openLight, outOfRows } from './light-file.ts';
+import { MILE_PARS, mileUniforms } from './mile-light.ts';
 
 /** Baked light lies beside the page, which may only hold 16 MB itself. */
 async function unpack(name: string): Promise<ArrayBuffer> {
@@ -45,75 +46,93 @@ function depthMap(size: number): WebGLRenderTarget {
   return new WebGLRenderTarget(size, size, { depthTexture, minFilter: NearestFilter, magFilter: NearestFilter });
 }
 
-/** The street around you as one big room, for mirrors. */
-const room = { lo: { value: new Vector3() }, hi: { value: new Vector3(1, 1, 1) }, eye: { value: new Vector3() } };
-/** Says whether it's another room than before. */
-export function standIn(area: Area, y: number, z: number): boolean {
-  const now = area.mirror(y, z);
-  if (now.eye.every((v, i) => v === room.eye.value.getComponent(i)) && now.lo.every((v, i) => v === room.lo.value.getComponent(i))) return false;
-  for (const k of ['lo', 'hi', 'eye'] as const) room[k].value.set(...now[k]);
-  return true;
-}
 /** How many places with a roof over them a map can have. */
 const UNDER = 10;
 
-/** Uniforms that every lit thing in the world shares. */
 /** How many people throw a soft shade at once, you among them. */
 export const STANDING = 9;
+/**
+ * What every lit thing needs to know and that is the same for all of them. It goes to the card once a frame as one block: sent with each of a few
+ * hundred materials instead, it was half of the processor's work on the crossing.
+ */
+export const everywhere = {
+  sunWay: new Uniform(new Vector3(0, 1, 0)),
+  sunColor: new Uniform(new Color()),
+  toSun: new Uniform(new Matrix4()),
+  airFrom: new Uniform([new Vector3(), new Vector3()]),
+  airMany: new Uniform([new Vector3(1, 1, 1), new Vector3(1, 1, 1)]),
+  underLo: new Uniform(Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6))),
+  underHi: new Uniform(Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6))),
+  roomLo: new Uniform(new Vector3()),
+  roomHi: new Uniform(new Vector3(1, 1, 1)),
+  roomEye: new Uniform(new Vector3()),
+  skyTop: new Uniform(new Color()),
+  skyRim: new Uniform(new Color()),
+  skyGlow: new Uniform(new Color()),
+  seaFar: new Uniform(new Color()),
+  haze: new Uniform(new Color()),
+  /** Who stands close: feet and how wide, then head. Their shade on the ground is worked out from these, soft as the lamps are large. */
+  standA: new Uniform(Array.from({ length: STANDING }, () => new Vector4(0, -99, 0, 0.2))),
+  standB: new Uniform(Array.from({ length: STANDING }, () => new Vector4(0, -98, 0, 0))),
+  /** Lights made by thoughts: place and reach, then color. */
+  thoughtAt: new Uniform(Array.from({ length: 6 }, () => new Vector4(0, -99, 0, 1))),
+  thoughtColor: new Uniform(Array.from({ length: 6 }, () => new Color(0, 0, 0))),
+  /** A lamp that points: from where and how far, which way and how narrow, and its color. */
+  beamAt: new Uniform(new Vector4(0, -99, 0, 1)),
+  beamWay: new Uniform(new Vector4(0, -1, 0, 0.99)),
+  beamColor: new Uniform(new Color(0, 0, 0)),
+  thick: new Uniform(0.0026),
+  airCell: new Uniform(1),
+  airBetween: new Uniform(1e9),
+  airHigh: new Uniform(1e9),
+  airLayers: new Uniform(1),
+};
+
+type Sent = number | Vector3 | Color | Vector4 | Matrix4;
+const typeOf = (v: Sent): string => (typeof v === 'number' ? 'float' : v instanceof Matrix4 ? 'mat4' : v instanceof Vector4 ? 'vec4' : 'vec3');
+const line = (name: string, v: Sent | Sent[]): string => (Array.isArray(v) ? `${typeOf(v[0])} ${name}[${v.length}];` : `${typeOf(v)} ${name};`);
+/** The same block for shaders. A material whose shader has it needs `uniformsGroups: [sharedBlock]`. */
+export const BLOCK_PARS = `layout(std140) uniform Everywhere { ${Object.entries(everywhere).map(([name, { value }]) => line(name, value)).join(' ')} };`;
+export const sharedBlock = new UniformsGroup();
+sharedBlock.setName('Everywhere');
+sharedBlock.setUsage(DynamicDrawUsage);
+for (const one of Object.values(everywhere)) sharedBlock.add(one);
+
+/** The rest of what lit things share: pictures, which can't be in a block, and what only some of them read. */
 export const shared = {
+  ...mileUniforms,
   time: { value: 0 },
-  sunWay: { value: new Vector3(0, 1, 0) },
-  sunColor: { value: new Color() },
-  toSun: { value: new Matrix4() },
   shadeStill: { value: null as DepthTexture | null },
   shadeMoving: { value: null as DepthTexture | null },
   lightMap: { value: null as DataTexture | null },
   airR: { value: null as Data3DTexture | null },
   airG: { value: null as Data3DTexture | null },
   airB: { value: null as Data3DTexture | null },
-  airFrom: { value: [new Vector3(), new Vector3()] },
-  airMany: { value: [new Vector3(1, 1, 1), new Vector3(1, 1, 1)] },
-  airCell: { value: 1 }, airBetween: { value: 1e9 }, airHigh: { value: 1e9 }, airLayers: { value: 1 },
-  underLo: { value: Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6)) },
-  underHi: { value: Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6)) },
-  roomLo: room.lo, roomHi: room.hi, roomEye: room.eye,
   /** The place you are in as seen from its middle, for everything that shines. */
   around: { value: null as Texture | null },
-  skyTop: { value: new Color() },
-  skyRim: { value: new Color() },
-  skyGlow: { value: new Color() },
   seaNear: { value: new Color() },
-  seaFar: { value: new Color() },
-  haze: { value: new Color() },
-  thick: { value: 0.0026 },
   /** 1 where clothes are dark and dull, so that only light has color. */
   muted: { value: 0 },
-  /** Who stands close: feet and how wide, then head. Their shade on the ground is worked out from these, soft as the lamps are large. */
-  standA: { value: Array.from({ length: STANDING }, () => new Vector4(0, -99, 0, 0.2)) },
-  standB: { value: Array.from({ length: STANDING }, () => new Vector4(0, -98, 0, 0)) },
-  /** Lights made by thoughts: place and reach, then color. */
-  thoughtAt: { value: Array.from({ length: 6 }, () => new Vector4(0, -99, 0, 1)) },
-  thoughtColor: { value: Array.from({ length: 6 }, () => new Color(0, 0, 0)) },
-  /** A lamp that points: from where and how far, which way and how narrow, and its color. */
-  beamAt: { value: new Vector4(0, -99, 0, 1) },
-  beamWay: { value: new Vector4(0, -1, 0, 0.99) },
-  beamColor: { value: new Color(0, 0, 0) },
 };
+
+/** The street around you as one big room, for mirrors. Says whether it's another room than before. */
+export function standIn(area: Area, y: number, z: number): boolean {
+  const now = area.mirror(y, z);
+  const { roomLo, roomHi, roomEye } = everywhere;
+  if (now.eye.every((v, i) => v === roomEye.value.getComponent(i)) && now.lo.every((v, i) => v === roomLo.value.getComponent(i))) return false;
+  roomLo.value.set(...now.lo);
+  roomHi.value.set(...now.hi);
+  roomEye.value.set(...now.eye);
+  return true;
+}
 
 export const LIGHT_PARS = /* glsl */ `
   precision highp sampler3D;
   precision highp sampler2DShadow;
-  uniform float thick;
-  uniform vec3 sunWay, sunColor, skyTop, skyRim, skyGlow, seaFar, haze;
-  uniform mat4 toSun;
   uniform sampler2DShadow shadeStill, shadeMoving;
   uniform sampler3D airR, airG, airB;
   uniform samplerCube around;
-  uniform vec3 roomLo, roomHi, roomEye;
-  uniform vec4 thoughtAt[6];
-  uniform vec3 thoughtColor[6];
-  uniform vec4 beamAt, beamWay;
-  uniform vec3 beamColor;
+  ${BLOCK_PARS}
 
   float spin(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) * 6.2831853; }
 
@@ -143,8 +162,9 @@ export const LIGHT_PARS = /* glsl */ `
   }
 
   ${AIR_PARS}
-  /** Bounced light at a place in the air, on something that faces n. */
-  vec3 air(vec3 place, vec3 n) {
+  ${MILE_PARS}
+  /** Bounced light at a place in the air, on something that faces n, as it was baked. */
+  vec3 airHere(vec3 place, vec3 n) {
     vec3 at = airAt(place);
     vec4 k = vec4(1.0, n);
     vec3 here = max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
@@ -156,6 +176,13 @@ export const LIGHT_PARS = /* glsl */ `
     vec3 there = max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
     return other == 1 ? mix(here, there, half_) : mix(there, here, half_);
   }
+  /** The same everywhere, also out in the mile, where nothing was baked. */
+  vec3 air(vec3 place, vec3 n) {
+    float out_ = mileOut(place.xz);
+    if (out_ >= 1.0) return mileAir(place, n);
+    vec3 here = airHere(place, n);
+    return out_ > 0.0 ? mix(here, mileAir(place, n), out_) : here;
+  }
 
   /** The sky without the sun, as src/content/looks.ts has it. */
   vec3 skyLight(vec3 d) {
@@ -165,7 +192,6 @@ export const LIGHT_PARS = /* glsl */ `
     return c + glow;
   }
 
-  uniform vec3 underLo[${UNDER}], underHi[${UNDER}];
   /** In a house, where nobody sees the street. */
   bool roofed(vec3 p) {
     for (int i = 0; i < ${UNDER}; i++) if (all(greaterThan(p, underLo[i])) && all(lessThan(p, underHi[i]))) return true;
@@ -177,8 +203,10 @@ export const LIGHT_PARS = /* glsl */ `
     vec3 from = clamp(place, roomLo + 0.05, roomHi - 0.05);
     vec3 far = max((roomLo - from) / way, (roomHi - from) / way);
     vec3 at = from + way * min(far.x, min(far.y, far.z)) - roomEye;
-    vec3 seen = textureLod(around, at, rough * 6.0).rgb;
-    float open = smoothstep(0.1, 0.45, dot(bounced, vec3(0.34)));
+    float out_ = mileOut(place.xz);
+    // Out in the mile every street looks a little like the one in the picture, and is as bright as its own lamps.
+    vec3 seen = textureLod(around, mix(at, way, out_), rough * 6.0).rgb;
+    float open = mix(smoothstep(0.1, 0.45, dot(bounced, vec3(0.34))), smoothstep(0.01, 0.25, dot(bounced, vec3(0.34))) * 0.8, out_);
     // Under a roof, lamps make a place just as bright, but nothing in there can see the plaza.
     if (roofed(place)) open = 0.0;
     return mix(air(place, way), seen, open);
@@ -219,7 +247,8 @@ export const LIGHT_PARS = /* glsl */ `
     return sum;
   }
 
-  vec3 hazed(vec3 c, float far) { return mix(c, haze, 1.0 - exp(-far * thick)); }
+  /** Far over the city the smog has the color that the towers' own shaders give it, so that streets and houses fade into one. */
+  vec3 hazed(vec3 c, float far) { return mix(c, mix(haze, vec3(0.0615, 0.0625, 0.068), mileOn * smoothstep(50.0, 320.0, far)), 1.0 - exp(-far * thick)); }
 `;
 
 export class Sun {
@@ -230,6 +259,8 @@ export class Sun {
   private area: Area | null = null;
   private readonly around = new Map<string, WebGLCubeRenderTarget>();
   private readonly fresh = new Set<string>();
+  /** How thick the haze is where you walk. */
+  thick = 0.0026;
   private nothing: WebGLCubeRenderTarget | null = null;
 
   constructor() {
@@ -247,15 +278,15 @@ export class Sun {
   private shine(look: Look, area: Area, rows: number, map: ArrayBuffer, airs: ArrayBuffer): void {
     this.area = area;
     const [x, y, z] = sunWay(look);
-    shared.sunWay.value.set(x, y, z);
-    shared.sunColor.value.setHex(look.sun.color).multiplyScalar(look.sun.power);
-    shared.skyTop.value.setHex(look.sky.top);
-    shared.skyRim.value.setHex(look.sky.rim);
-    shared.skyGlow.value.setHex(look.sky.glow);
+    everywhere.sunWay.value.set(x, y, z);
+    everywhere.sunColor.value.setHex(look.sun.color).multiplyScalar(look.sun.power);
+    everywhere.skyTop.value.setHex(look.sky.top);
+    everywhere.skyRim.value.setHex(look.sky.rim);
+    everywhere.skyGlow.value.setHex(look.sky.glow);
     shared.seaNear.value.setHex(look.sea.near);
-    shared.seaFar.value.setHex(look.sea.far);
-    shared.haze.value.setHex(look.haze);
-    shared.thick.value = look.thick ?? 0.0026;
+    everywhere.seaFar.value.setHex(look.sea.far);
+    everywhere.haze.value.setHex(look.haze);
+    everywhere.thick.value = this.thick = look.thick ?? 0.0026;
     shared.muted.value = look.style === 4 ? 1 : 0;
     const { half, x: mx, z: mz } = area.shade;
     Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half, far: 52 + half * 2 });
@@ -264,7 +295,7 @@ export class Sun {
     this.camera.lookAt(mx, 0, mz);
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
-    shared.toSun.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+    everywhere.toSun.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     // Looks from before the roof have no light for it, and never show it.
     const { width } = area.sheet;
     const texels = new Uint32Array(width * rows);
@@ -278,19 +309,21 @@ export class Sun {
     shared.lightMap.value = light;
     const all = new Uint16Array(airs);
     const { grids } = area;
-    const [{ nx, ny, cell }] = grids;
+    const [{ x0, z0, nx, ny, nz, cell }] = grids;
+    mileUniforms.mileOn.value = area.mile ? 1 : 0;
+    mileUniforms.mileIn.value.set(x0, z0, x0 + nx * cell, z0 + nz * cell);
     const layers = layersOf(grids);
-    shared.airCell.value = cell;
-    shared.airBetween.value = area.between;
-    shared.airHigh.value = area.high ?? 1e9;
-    shared.airLayers.value = layers;
+    everywhere.airCell.value = cell;
+    everywhere.airBetween.value = area.between;
+    everywhere.airHigh.value = area.high ?? 1e9;
+    everywhere.airLayers.value = layers;
     grids.forEach((g, i) => {
-      shared.airFrom.value[i].set(g.x0, g.y0, g.z0);
-      shared.airMany.value[i].set(g.nx, g.ny, g.nz);
+      everywhere.airFrom.value[i].set(g.x0, g.y0, g.z0);
+      everywhere.airMany.value[i].set(g.nx, g.ny, g.nz);
     });
     for (let i = 0; i < UNDER; i++) {
-      shared.underLo.value[i].set(...(area.under[i]?.[0] ?? ([1e6, 1e6, 1e6] as const)));
-      shared.underHi.value[i].set(...(area.under[i]?.[1] ?? ([1e6, 1e6, 1e6] as const)));
+      everywhere.underLo.value[i].set(...(area.under[i]?.[0] ?? ([1e6, 1e6, 1e6] as const)));
+      everywhere.underHi.value[i].set(...(area.under[i]?.[1] ?? ([1e6, 1e6, 1e6] as const)));
     }
     const n = nx * ny * layers;
     (['airR', 'airG', 'airB'] as const).forEach((name, k) => {
@@ -310,7 +343,9 @@ export class Sun {
   brightness(x: number, y: number, z: number): number {
     const g = shared.airG.value;
     if (!g || !this.area) return 1;
-    const { between, high: line = 1e9 } = this.area;
+    const { between, high: line = 1e9, grids: [a] } = this.area;
+    // Out in the mile the streets are as bright as each other, and high up it is dark.
+    if (this.area.mile && (x < a.x0 || z < a.z0 || x > a.x0 + a.nx * a.cell || z > a.z0 + a.nz * a.cell)) return 0.05 + 0.13 * Math.exp(-Math.max(0, y) / 30);
     const half = Math.max(0, Math.min(1, (y - line) / 40 + 0.5));
     if (half > 0 && half < 1) return this.in(x, y, z, 0) * (1 - half) + this.in(x, y, z, 1) * half;
     return this.in(x, y, z, z > between || half === 1 ? 1 : 0);
@@ -338,7 +373,7 @@ export class Sun {
   /** Takes the picture that shiny things mirror. Only what is in `keep` shows in it. */
   lookAround(r: WebGLRenderer, scene: Scene, keep: readonly Object3D[], anew: boolean): void {
     // Each room's picture is taken once.
-    const which = shared.roomEye.value.toArray().join();
+    const which = everywhere.roomEye.value.toArray().join();
     const had = this.around.get(which);
     if (anew) this.fresh.clear();
     if (had && this.fresh.has(which)) {
@@ -354,7 +389,7 @@ export class Sun {
     // It can't mirror the picture it is painting.
     shared.around.value = nothing.texture;
     const camera = new CubeCamera(0.1, 600, target);
-    camera.position.copy(shared.roomEye.value);
+    camera.position.copy(everywhere.roomEye.value);
     camera.update(r, scene);
     shared.around.value = target.texture;
     for (const o of hidden) o.visible = true;

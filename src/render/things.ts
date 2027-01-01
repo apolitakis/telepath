@@ -12,11 +12,11 @@ type Part = { shape: BufferGeometry; material: ShaderMaterial };
 interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4; room: number }[] }
 
 /** What has a light file beside it, for the ones far away. */
-const LIGHT = new Set(['arcade1', 'arcade2', 'arcade3', 'arcade4', 'bags', 'barrier', 'battery', 'beerfridge', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'cctv', 'chair', 'chiller', 'condiments', 'cone', 'cooler', 'coupe', 'crane', 'crate', 'dish', 'doorgun', 'downpipe', 'dumpster', 'extinguisher', 'fishtank', 'fruit', 'gas', 'gate', 'gun', 'gunship', 'hatwall', 'hood', 'hovertank', 'hydrant', 'keepshelf', 'kei', 'kioskwall', 'lampwall', 'lantern', 'larder', 'lift', 'lightbox', 'lockers', 'mangashelf', 'mealticket', 'menutags', 'meter', 'name1', 'name2', 'name3', 'name4', 'name5', 'name6', 'newsrack', 'noren', 'patrol', 'pendant', 'postbox', 'prep', 'prizecase', 'railing', 'range', 'records', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'snacks', 'steamer', 'stool', 'streetlamp', 'sweets', 'tank', 'tankgun', 'tankturret', 'taxi', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'tvwall', 'tyres', 'van', 'vending', 'wallfan', 'wallmap', 'wallpics', 'workbench', 'wreck']);
+const LIGHT = new Set(['arcade1', 'arcade2', 'arcade3', 'arcade4', 'archive1', 'archive2', 'bags', 'barrier', 'battery', 'beerfridge', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'catch', 'cctv', 'chair', 'chiller', 'clerk1', 'clerk2', 'condiments', 'cone', 'cooler', 'coupe', 'crane', 'crate', 'dish', 'doorgun', 'downpipe', 'dumpster', 'extinguisher', 'fishtank', 'frontdesk', 'fruit', 'gas', 'gate', 'greens', 'gun', 'gunship', 'hands', 'hatwall', 'hood', 'hovertank', 'hydrant', 'keepshelf', 'kei', 'keys', 'kioskwall', 'lampwall', 'lantern', 'larder', 'lift', 'lightbox', 'lockers', 'mangashelf', 'masks', 'mealticket', 'memory1', 'memory2', 'memory3', 'menutags', 'meter', 'name1', 'name2', 'name3', 'name4', 'name5', 'name6', 'newsrack', 'noren', 'parts', 'patrol', 'pendant', 'post1', 'post2', 'postbox', 'prep', 'prizecase', 'railing', 'range', 'rack1', 'rack2', 'reader', 'records', 'roofbar', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'skewers', 'snacks', 'sorting', 'spices', 'steamer', 'stool', 'streetlamp', 'sweets', 'tank', 'tankgun', 'tankturret', 'taxi', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'tvwall', 'tyres', 'van', 'vending', 'worksite', 'wallfan', 'wallmap', 'wallpics', 'workbench', 'wreck']);
 /** Every gun in its parts. What belongs together is in src/render/armory.ts. */
 export const ARMORY = ['pistol', 'pistol-slide', 'pistol-mag', 'revolver', 'revolver-drum', 'revolver-arm', 'revolver-rounds', 'revolver-loader', 'revolver-hammer', 'twin', 'twin-bolt', 'shotgun', 'shotgun-pump', 'shell', 'carbine', 'carbine-mag', 'carbine-bolt', 'rifle', 'rifle-bolt', 'rifle-mag', 'dart', 'dart-barrel', 'dart-needle'];
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
-const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'patrol', 'gunship', 'doorgun', 'hovertank', 'tankturret', 'tankgun', ...ARMORY];
+const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'patrol', 'gunship', 'doorgun', 'hovertank', 'tankturret', 'tankgun', 'catch', 'greens', 'hands', 'keys', 'masks', 'parts', 'skewers', 'spices', ...ARMORY, 'archive1', 'archive2', 'clerk1', 'clerk2', 'frontdesk', 'memory1', 'memory2', 'memory3', 'post1', 'post2', 'rack1', 'rack2', 'reader', 'sorting'];
 /** Meters from which on nobody can tell: the light ones, and the lightest. */
 const FROM = [8, 30];
 const parts = new Map<string, Part[]>();
@@ -61,6 +61,27 @@ function lighter(list: readonly Part[], share: number, off: number): Part[] {
     out.setIndex(new BufferAttribute(fewer, 1));
     return { shape: out, material };
   });
+}
+
+/** Meters from which on a thing in the mile is only a few hundred triangles, whatever they cost its shape. */
+const DOT = 75;
+/** As few triangles as still give its outline. Made when the first one is that far off. */
+function dotOf(file: string): Part[] {
+  const had = parts.get(`${file}-dot`);
+  if (had) return had;
+  const from = parts.get(`${file}-tiny`) ?? [];
+  const all = from.reduce((sum, { shape }) => sum + shape.index!.count / 3, 0);
+  const share = Math.min(1, (file === 'tree' ? 1100 : 700) / Math.max(1, all));
+  const made = share === 1 ? from : from.map(({ shape, material }) => {
+    const index = Uint32Array.from(shape.index!.array);
+    const [fewer] = MeshoptSimplifier.simplifySloppy(index, shape.getAttribute('position').array as Float32Array, 3, null, Math.max(4, Math.floor((index.length / 3) * share)) * 3, 1);
+    const out = new BufferGeometry();
+    for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
+    out.setIndex(new BufferAttribute(fewer, 1));
+    return { shape: out, material };
+  });
+  parts.set(`${file}-dot`, made);
+  return made;
 }
 
 function partsOf(scene: Object3D, only: RegExp | null, down: number): Part[] {
@@ -171,5 +192,91 @@ export class Props {
         m.instanceMatrix.needsUpdate = many[k] > 0;
       }));
     }
+  }
+}
+
+/** One place in a large map where things stand, and what stands there. */
+export interface Heap { x: number; z: number; r: number; spots: { file: string; ball: Sphere; turn: Matrix4 }[] }
+
+/**
+ * Things all over a map that is too large to look through for every picture: they lie in heaps, and only heaps close by are asked. Heaps can come
+ * and go while you walk.
+ */
+export class Scatter {
+  readonly group = new Group();
+  private readonly heaps = new Set<Heap>();
+  private readonly kinds = new Map<string, { ball: Sphere; levels: { meshes: InstancedMesh[]; room: number; many: number; from: Float32Array }[] }>();
+  private readonly under = new Sphere();
+
+  private kind(file: string): NonNullable<ReturnType<Scatter['kinds']['get']>> {
+    let k = this.kinds.get(file);
+    if (k) return k;
+    const box = new Box3();
+    for (const { shape } of thing(file)) box.union(new Box3().setFromBufferAttribute(shape.getAttribute('position') as BufferAttribute));
+    k = { ball: box.getBoundingSphere(new Sphere()), levels: [0, 1, 2, 3].map(() => ({ meshes: [], room: 0, many: 0, from: new Float32Array(0) })) };
+    this.kinds.set(file, k);
+    return k;
+  }
+
+  add(list: readonly { file: string; turn: Matrix4 }[]): Heap {
+    const spots = list.map(({ file, turn }) => ({ file, turn, ball: this.kind(file).ball.clone().applyMatrix4(turn) }));
+    const box = new Box3();
+    for (const { ball } of spots) box.union(ball.getBoundingBox(new Box3()));
+    const all = box.getBoundingSphere(new Sphere());
+    const heap = { x: all.center.x, z: all.center.z, r: all.radius, spots };
+    this.heaps.add(heap);
+    return heap;
+  }
+  remove(heap: Heap): void {
+    this.heaps.delete(heap);
+  }
+
+  /** As in Props, but nothing farther than `most` meters. */
+  update(eye: Vector3, seen: Frustum | null, wet: number, least: number, most: number): void {
+    for (const { levels } of this.kinds.values()) for (const l of levels) l.many = 0;
+    for (const { x, z, r, spots } of this.heaps) {
+      if (Math.hypot(x - eye.x, z - eye.z) - r > most) continue;
+      for (const { file, ball, turn } of spots) {
+        const away = ball.center.distanceTo(eye) - ball.radius;
+        if (away > most || away * least > ball.radius) continue;
+        if (seen && !seen.intersectsSphere(ball)) {
+          if (away * 0.006 > ball.radius) continue;
+          this.under.copy(ball).center.y = 2 * wet - ball.center.y;
+          if (!seen.intersectsSphere(this.under)) continue;
+        }
+        const l = this.kinds.get(file)!.levels[away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : away < DOT ? 2 : 3];
+        if (l.many >= l.room) {
+          l.room = Math.max(16, l.room * 2);
+          const wider = new Float32Array(l.room * 16);
+          wider.set(l.from);
+          l.from = wider;
+        }
+        turn.toArray(l.from, l.many++ * 16);
+      }
+    }
+    for (const [file, { levels }] of this.kinds) levels.forEach((l, i) => {
+      // More of them than ever before: new buffers.
+      if (l.many && (l.meshes[0]?.instanceMatrix.count ?? 0) < l.room) {
+        for (const m of l.meshes) {
+          this.group.remove(m);
+          m.dispose();
+        }
+        l.meshes = (i === 3 ? dotOf(file) : thing(file + ['', '-far', '-tiny'][i])).map(({ shape, material }) => {
+          const m = new InstancedMesh(shape, material, l.room);
+          m.instanceMatrix.array = l.from;
+          m.frustumCulled = false;
+          if (material.transparent) m.renderOrder = 20;
+          this.group.add(m);
+          return m;
+        });
+      }
+      for (const m of l.meshes) {
+        m.visible = l.many > 0;
+        m.count = l.many;
+        m.instanceMatrix.clearUpdateRanges();
+        m.instanceMatrix.addUpdateRange(0, l.many * 16);
+        m.instanceMatrix.needsUpdate = l.many > 0;
+      }
+    });
   }
 }

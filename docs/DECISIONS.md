@@ -2,6 +2,27 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Somebody is building a bar on the mall's roof,** 2027-01-01. The notes said a bar would open there one day, and the roof was empty. Half built says more than finished: tiles that stop, a lamp left on, one letter of the sign lit. To undo: `roofbar` and `worksite` in `STOOD` in `src/content/district.ts`
+- **The Registry looks like a place that keeps memories,** 2027-01-01. The building at the heart of the story was black boxes on steel. Now there are shelves with jars, files, film and somebody's bear, a wall of numbered jars where some are still awake, the vault machine, clerks with forms to keep or forget, a table where parcels are weighed (21.0 g) and sorted, and a guards' post with one dead camera. Same places and sizes as the boxes, so nothing plays differently. To undo: `records`, `cells`, `desk`, `sorting`, `post` and `plinth` in `src/render/dress/night-rooms.ts`
+- **Pictures in models are AVIF,** 2027-01-01. The private page holds 256 MiB. AVIF with full color came out 20 to 35% smaller than WebP and closer to the original, so models can go on getting more detail. A browser takes about 2.5 times as long to open one, once, at the start. To undo: `squeeze` in `tools/forge/glb.py`
+- **The game is called Hue and Cry,** 2027-01-01. Powers bring the color, and a hue and cry is the crowd that raises the alarm and gives chase. Alex: "hue and cry sounds cool i like it". Every place a player reads it takes it from `src/content/name.ts`. The repository, the page's address, the program's folder and saved settings stay `telepath`, so nothing gets lost. People in the city still say telepath, since that's what you are
+- **A whole round works with a controller alone,** 2027-01-01. Alex sometimes plays on a television. Notes are typed with letters on the screen, and the Windows program has Quit to Desktop on the title and the pause menu. `node tools/pad.ts` plays through it all with a pretend controller. Undo `src/ui/typing.ts` and `pages.out`
+- **With a controller, menus and prompts are 1.3 times as large,** 2027-01-01. A controller most likely means a couch, where the smallest text has to be about 26 pixels high on a full HD screen. Interface Scale still works on top of it. Undo `COUCH` in `src/ui/fit.ts`
+- **Pressing the right stick crouches, and pressing it again stands up,** 2027-01-01. Holding it down while steering with it wore out the thumb. Holding still works, and so does flying down with it. Undo `TAP` in `src/app/controls.ts`
+- **At the gun shelves the stick points straight at a gun,** 2027-01-01. Turning your eyes to one was slow, and let go too early it took the wrong gun. Your view goes back to where it was. Undo `browse` in `src/app/controls.ts`
+- **Vibration is a setting,** 2027-01-01. High at the start, and it can be lower or off. Undo `vibration` in `src/app/settings.ts`
+- **The particles are color that people gave away,** 2027-01-01. Alex asked for an inner logic and for powers that color a gray world. The Registry takes what is too much for people, it hangs in the air, and a telepath gives it back. `docs/VIVID.md`
+- **Burst and Stream are on from the start, both on the right hand,** 2027-01-01. Alex asked for a shotgun and a flame breath to try. A press bursts, holding on pours, and with bullets in the air the same button still sends them back. No new button, so the controller stays as it is. Undo the line with `burst` in `push` in `src/sim/lucid.ts`
+- **Whoever is full runs over,** 2027-01-01. Without it Stream would be a fireball in the sense of the house rule. Undo `overflow` in `src/sim/vivid.ts`
+- **Color stays where it landed until a restart, the newest 720 places,** 2027-01-01. Color Trails under Video makes it fewer or none. Undo `MANY` in `src/render/stains.ts`
+- **Petals, not sparks,** 2027-01-01. Light adds up to white, paint doesn't. Undo `petal` in `src/render/vivid.ts`
+- **The Windows program draws every pixel of the screen it is on,** 2027-01-01. Alex plays on a 3440 x 1440 screen and sometimes on a 4K television. Undo `force-device-scale-factor` and `follow` in `tools/desktop/main.mjs`
+- **A build stores light as the difference from a guess,** 2027-01-01. It makes room on the private page for 10 MB more of things, and every bit of the light comes back. The crossing takes about a second longer to open on the slow cloud machine. Undo `packLight` in `tools/pack.ts`
+- **The gun recordings are FLAC,** 2027-01-01. The private page holds 256 MiB at most and was full. FLAC keeps every sample and takes a third of the room, so nothing sounds different, and no detail had to go. Three models that no map shows stay out of the build. Undo with `git log -- tools/pack.ts public/sounds`
+- **The delivery van has real windows,** 2027-01-01. Next to the new cars its painted glass looked flat. Now there is a cab with a plaster gull, and shelves of parcels that are addressed to places in the city. Undo with `git log -- art/props/van.py`
+- **Every market stall belongs to somebody with a trade,** 2027-01-01. Six heaps of bottles and fruit said nothing about the city. Eight sellers now deal in second-hand hands, fish, skewers, spices, machine parts, masks, keys and greens, and every one of them has something that isn't quite goods. Undo with `PLAZA` in `src/render/dress/night.ts`
+- **Menus, prompts and tutorial text grow with the screen and keep to the middle 16:9,** 2027-01-01. Alex plays at 3440 by 1440, where everything was drawn as small as on a laptop and the menu sat at the far left edge. Above 900 pixels of height the interface grows by the same share, and Interface Scale under Accessibility makes it smaller or larger. Undo `fit` in `src/ui/fit.ts` and `zoom: var(--ui)` in `src/ui/theme.css`
+- **What all lit materials share goes to the card once a frame,** 2027-01-01. On the 5090 the crossing was held up by the processor, not the card. `everywhere` in `src/render/light.ts` is one block instead of a list sent with each material, and bones are worked out once for the mirror and the picture (`src/render/bones.ts`). Same pictures to the last pixel, half the processor's work. Undo by reverting the commit that added `tools/cost.ts`
 - **A wider screen than 16:9 shows more at the sides,** 2027-01-01. The field of view was the width of any screen, so Alex's 3440 x 1440 was zoomed in. It now names the width on a 16:9 screen. Undo `Math.min(16 / 9` in `src/render/view.ts`
 - **Menus and tutorials are written the way shipped games write them,** 2027-01-01. Alex asked for a conventional tone. Every line a player reads was reworded to the rules in `docs/WRITING.md`: the input and the action, standard names, Off to High. What people say and think in the world keeps its own voice. Undo by reverting the commit that added `docs/WRITING.md`
 - **Settings have five tabs, and the pause menu is short,** 2027-01-01. Twenty-five settings in one list under the pause was the least conventional part of the layout. Now: Resume, Restart, Settings, Controls, Debug Menu, with Gameplay, Controls, Video, Audio and Accessibility inside Settings, Back one level up, and the buttons at the foot of each page. City Theme moved to the debug menu only. Undo `group` in `src/app/settings.ts` and `fill` in `src/ui/pages.ts`
@@ -71,7 +92,6 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Steam and mist are volumes, not pictures of puffs,** 2027-01-01. Alex wanted far more detail in the smoke. Every pixel walks through them, and each side takes the color of the sign it faces. The Smoke setting turns them back into flat puffs, and puddles always mirror the flat ones. Undo `src/render/smoke.ts`
 - **The smog drifts in banks,** 2027-01-01. An even haze looked like a gray filter. Undo `bank` in `src/render/night-air.ts`
 - **P makes a GIF of the last five seconds, and the game waits meanwhile,** 2027-01-01. Alex asked for something small enough to send. A GIF plays in every chat, and the line below the picture says where it was and what was pressed. It holds 480 by 270 at 12.5 a second. Undo `src/app/clip.ts`
-- **Notes need a keyboard,** 2027-01-01. The cross down makes a clip now, and nobody types with a controller. Undo in `ACTIONS`
 - **When in doubt, more detail,** 2027-01-01. Alex's rule until Alex says otherwise. What might cost too much becomes a setting that can be turned down. It's in `docs/ALEX.md` and `CLAUDE.md`
 - **Five synth tracks replace the three sunny ones,** 2027-01-01. Alex asked for John Carpenter, synths and Mass Effect to match the night. Pulsing basses, sequencers, slow brass and machine drums, all our own tunes. Undo in `src/audio/songs` and `instruments.ts` before this date
 - **Tracks sit in D, G or A minor, not all in D,** 2027-01-01. Five in one key sound like one. Minds and powers use notes that all of them have. Undo in `src/audio/songs`
@@ -169,6 +189,21 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Windows on the towers mirror one picture of the city,** taken once from the middle of the map, so cars that fly past don't show in them. Undo in `mirrors`, `src/render/night-city.ts`
 - **Signs color the wall they hang on,** each part by its four nearest. They are plain lamps without shadows. Undo in `glows`, `src/render/night-city.ts`
 
+- **The face on the big screen is an android,** because Alex offered it and a mask of porcelain forgives what skin doesn't. The back of its head is a stack of white leaves with a light that reads through them, since its company keeps memories. Undo in `FACE`, `src/lab/art/grow/screen.ts`
+- **It is a film, not a model in the game.** Blender's light on porcelain can't be had live at 60 frames a second. It costs 4 MB to download and 190 MB on the graphics card, a quarter of that with Sharpness on Fast
+- **The big screens speak plain English,** in Bodoni and Jost, and the city's own script stays on the neon. Random blocks read as a fault. The picture no longer slips sideways either, for the same reason
+- **The company in the tower is called the Registry on its screen,** as the situations already call it
+- **Signs are painted twice as fine,** 4096 pixels for all of them. Undo in `pictureOf`, `src/render/dressing.ts`
+
+## The square mile
+
+- **The crossing is now the middle of a square mile.** Alex asked for it on 1 January, with room to fly up on top of the buildings. 15 by 15 streets, about 1,850 houses, 400 towers up to 325 m. The air goes to 400 m. Undo by leaving out `mile` in `src/content/area.ts`
+- **You can land on every roof,** because drawing and rules read the same plan. Towers over 200 m have a lower roof close by to rest on, since lift carries you a bit over 200 m in one go
+- **The barriers at the ends of the crossing's streets are gone,** and so are the painted towers behind them. You can walk out of it
+- **Light out there is worked out when the map opens,** not baked. A bake of this size would take hours and a file the private page can't hold. It is a little simpler: no shadows of houses, only of cars, trees and bins
+- **Four kinds of quarter,** so that you can tell where you are: glass and the tallest towers around the crossing and in two more places, homes, old streets full of signs in the north-east, and works with few lights in the south-west
+- **Details come as you come near,** and the settings Building Detail and Prop Draw Distance move how near. Crowd Density sets how many people there are. Nothing was left out for speed
+- **Ninety people walk the streets around you, wherever you go.** They are real minds, so powers and guns reach them. Whoever you leave behind, out of sight, becomes somebody else ahead of you, unless a power of yours holds them. Undo with `passers` in `src/content/district-people.ts`
 
 ## Guns
 
@@ -186,6 +221,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **No guns during lessons**
 - **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
 - **The guns are recordings, not synthesis.** Alex found the synthesized ones weak and left the method to Claude. Eight guns come from a free library, with several takes each and echoes from the walls that really stand there. The old sounds are beside the new ones on the listening page, and `src/listen/old-guns.ts` holds them in case Alex likes them better. 17 MB of WAV in `public/sounds`
+- **Big guns boom.** Alex: "bigger guns like revolver and marksman rifle need a lower boomier thump". The shotgun got it too, as the third big one. Undo or deepen with `boom` and `speed` in `tools/bang/recipe.py`
 - **No paid library.** They would add closer microphones and more takes, and the free one is enough to judge by
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 
@@ -207,6 +243,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **What you did decides who comes.** Fly, and a gunship comes a step early. Use powers on minds, and the officer wears a helmet
 - **Every vehicle has one person inside, and no other brain.** Scared gunners pull back, calm ones hold fire, sad ones land. Pull them out with Hold, or ride them and drive
 - **After 20 seconds without news the drawing fades,** about a step in 15 to 40 seconds
+- **They hunt anywhere in the square mile.** Squads and tanks more than 110 m behind go home and new ones land near you. The gunship follows a street for five seconds after losing sight, so a corner is what shakes it off. Tried in `tests/chase.test.ts`
 - **Off in lessons, in the demonstration and on the rooftop.** The setting Police turns it off everywhere. Wanted Level in the debug menu goes straight to a step, `?wanted=5` too
 - **Vehicles hover** because the plaza has stairs and canals, and no street a wheel could use. Six models of our own, with no real maker's marks: `art/props/patrol`, `gunship`, `doorgun`, `hovertank`, `tankturret`, `tankgun`
 - **To delete it:** `src/sim/alarm.ts` and `vehicles.ts`, `src/content/alarm.ts`, `src/render/vehicles.ts`, `src/audio/engines.ts` and `police.ts`, `src/ui/wanted.ts`, then what no longer compiles

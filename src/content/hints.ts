@@ -44,6 +44,7 @@ export function hintsOf(w: World, input: InputFrame): Hints {
     case 'whom': out.left = p ? (s.whom === p.id ? '' : `Select ${them}`) : s.whom > 0 ? 'Deselect' : ''; break;
     case 'dream': out.left = s.dream ? 'Release to place' : `Place a ${SHAPE[s.shape].name.toLowerCase()}`; break;
     case 'hold': out.left = s.grip ? '' : danger(w) ? 'Stop Bullets' : body ? `Lift the ${body.kind.name.toLowerCase()}` : ''; break;
+    case 'pour': out.left = p ? 'Hold to Stream' : ''; break;
     case 'join': out.left = p ? (sings(w, p) ? `Release ${them}` : `Gather ${them}`) : ''; break;
   }
 
@@ -67,8 +68,10 @@ export function hintsOf(w: World, input: InputFrame): Hints {
     case 'push':
       if (s.grip && s.grip.who > 0) out.right = `Throw the ${w.people[s.grip.who - 1].kind.name.toLowerCase()}`;
       else if (w.shots.some((o) => o.held)) out.right = 'Return bullets';
+      else if (s.basic) out.right = p ? 'Burst' : '';
       else out.right = body ? `Push the ${body.kind.name.toLowerCase()}` : '';
       break;
+    case 'burst': out.right = p ? 'Burst' : ''; break;
     case 'send': out.right = s.mirages.length > 0 ? `Move the ${SHAPE[s.mirages.at(-1)!.shape].name.toLowerCase()} there` : ''; break;
     case 'conduct':
       if (s.swell && s.swell.t >= TAP) out.right = s.swell.t < BREATH ? 'Release to Shout' : 'Release now';

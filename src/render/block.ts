@@ -1,10 +1,10 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, ShaderMaterial } from 'three';
-import type { Area } from '../content/area.ts';
+import { NOWHERE, type Area } from '../content/area.ts';
 import { facesOf, SPREAD } from '../content/faces.ts';
 import { linear, type Look } from '../content/looks.ts';
 import { FLOORS, ROOMS, WALLS } from '../content/rooms.ts';
 import { GRAIN } from './grain.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { nightBlock } from './night-paint.ts';
 import { SKINS } from './night-surfaces.ts';
 
@@ -70,10 +70,18 @@ export function blockMesh({ boxes, sheet: light }: Area): Mesh<BufferGeometry, S
   g.setAttribute('foot', new BufferAttribute(foot, 2));
   g.setAttribute('skin', new BufferAttribute(skin, 1));
   g.setIndex(new BufferAttribute(index, 1));
-  const mesh = new Mesh(g, new ShaderMaterial({ uniforms: { ...shared, paint, grain, lamps, style, extra }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
+  const mesh = new Mesh(g, new ShaderMaterial({ uniformsGroups: [sharedBlock], uniforms: { ...shared, paint, grain, lamps, style, extra }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   mesh.frustumCulled = false;
   const across = faces.findIndex((f) => boxes[f.box].z0 > light.between);
   Object.assign(mesh.userData, { near: across < 0 ? Infinity : across * 6, rows: height });
+  return mesh;
+}
+
+/** The ground of the square mile. Its light comes from the picture in mile-light.ts, so it needs no place in a light map. */
+export function mileGround(boxes: Area['boxes'], area: Area): Mesh<BufferGeometry, ShaderMaterial> {
+  const mesh = blockMesh({ ...area, boxes, sheet: { density: 0, width: 4096, most: 1, deep: false, between: 1e9 } });
+  mesh.material.dispose();
+  mesh.material = nightBlock(VERTEX, lamps, { ...area, id: 'mile', rooms: [NOWHERE] }, true);
   return mesh;
 }
 

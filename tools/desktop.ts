@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { NAME } from '../src/content/name.ts';
 
 const VERSION = '45.8.3';
 const SUMS: Record<string, string> = {
@@ -41,7 +42,7 @@ const inside = `${to}/resources/app`;
 cpSync('tools/desktop', inside, { recursive: true });
 cpSync('dist', `${inside}/game`, { recursive: true });
 writeFileSync(`${inside}/game/build.txt`, execFileSync('git', ['rev-parse', '--short', 'HEAD']));
-writeFileSync(`${inside}/package.json`, JSON.stringify({ name: 'telepath', productName: 'Telepath', version: '0.0.0', main: 'main.mjs', type: 'module' }));
+writeFileSync(`${inside}/package.json`, JSON.stringify({ name: 'telepath', productName: 'Telepath', version: '0.0.0', main: 'main.mjs', title: NAME, type: 'module' }));
 if (windows) {
   writeFileSync(`${to}/Measure.cmd`, '@start "" "%~dp0Telepath.exe" --bench\r\n');
   rmSync(`${to}.zip`, { force: true });

@@ -1,6 +1,6 @@
-# Telepath
+# Hue and Cry
 
-A first-person sandbox in the browser for trying out telepath powers in a dark cyberpunk city. "Telepath" is a placeholder name. The power system is an open question, and answering it is the project.
+A first-person sandbox in the browser for trying out telepath powers in a dark cyberpunk city. The repository keeps its first name, and the name players read is in `src/content/name.ts`. The power system is an open question, and answering it is the project.
 
 Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When they disagree: what Alex says in the project, then the MUSTs in `SPEC.md`, then `docs/ALEX.md`, then the rest of `SPEC.md`.
 
@@ -35,6 +35,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - `src/sim` holds the rules: 60 ticks a second, repeatable from a seed, no Three.js, no clock, no `Math.random`
 - Powers and people are data in `src/content`
 - The game starts with Lucid, the free body of The Matrix and Star Wars. What it does and what waits: `docs/LUCID.md`
+- Particles are color that people gave away, and powers leave it on the city: `docs/VIVID.md`
 - Anybody off their feet is a simulated body with muscles: `docs/RAGDOLL.md`
 - Copy what fits from the `virulent` repo into this one. Never change that repo
 
@@ -48,7 +49,9 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `npm run check` | Types, lint, tests, build and a short play in a real browser |
 | `npm run build` | The folder `dist`, which is what the private page holds |
 | `npm run shot -- plaza --strip 8` | Pictures of the places in `tools/scenes.ts`, into `out/shots` |
+| `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20` | Opens the map once and takes pictures from any places, into `out/eye` |
 | `node tools/play.ts "situation=three&hands=take,enter" "aim 1, press left 8, shot"` | Plays a list of moves and takes pictures, into `out/play` |
+| `node tools/pad.ts` | Plays a whole round with a pretend controller, five minutes, pictures into `out/pad` |
 | `npm run sounds` | Every sound and level of music as files, with loudness. See `docs/SOUND.md` |
 | `node tools/lab.ts shot scan street` | The night corner in rival techniques, into `out/lab-shots`. See `docs/NIGHT.md` |
 | `python3 tools/bang/bake.py <library> <effects>` | Cuts the gun recordings again. See Guns in `docs/SOUND.md` |

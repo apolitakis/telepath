@@ -51,6 +51,8 @@ export interface Alarm {
   news: number;
   /** Where they think you are. */
   at: Spot;
+  /** Which way you were going then, a second. */
+  drift: Spot;
   /** What they have been told you do, by kind. */
   file: Record<Deed, number>;
   /** Things that somebody has told already. */
@@ -74,6 +76,7 @@ const PHONE = 168;
 const BREATH = 80;
 /** Police don't pick up the radio for every single thing. */
 const SETTLED = 260;
+const STANDS: Spot = { x: 0, y: 0, z: 0 };
 /** Without news for this long, they begin to forget, this much a tick. */
 const QUIET = 1200;
 const FORGET = 1 / 200;
@@ -92,7 +95,7 @@ const MOST_TALES = 10;
 const MOST = 16;
 
 export function newAlarm(seed: string, old?: Alarm): Alarm {
-  return { response: old?.response ?? null, level: 0, points: 0, news: 0, at: { x: 0, y: 0, z: 0 }, file: { ...NO_FILE }, heard: new Set(), vehicles: [], squads: [], next: 0, waves: 0, tries: 0, made: 0, dice: new Rng(seed, 'police') };
+  return { response: old?.response ?? null, level: 0, points: 0, news: 0, at: { x: 0, y: 0, z: 0 }, drift: { ...STANDS }, file: { ...NO_FILE }, heard: new Set(), vehicles: [], squads: [], next: 0, waves: 0, tries: 0, made: 0, dice: new Rng(seed, 'police') };
 }
 
 // --- What people saw ---
@@ -227,7 +230,7 @@ function finish(w: World, p: Person, tale: Tale): void {
 function hear(w: World, at: Spot, much: number, steps: number): void {
   const { alarm } = w;
   const top = threat(alarm, alarm.level + steps + 1)?.from ?? Infinity;
-  Object.assign(alarm, { at, news: w.tick, points: Math.min(alarm.points + much, top - 0.01) });
+  Object.assign(alarm, { at, news: w.tick, drift: { ...STANDS }, points: Math.min(alarm.points + much, top - 0.01) });
   settleLevel(w);
 }
 
@@ -254,7 +257,7 @@ export function want(w: World, level: number): void {
   const { alarm } = w;
   if (!alarm.response) return;
   const { x, y, z } = w.player;
-  Object.assign(alarm, { points: threat(alarm, level)?.from ?? 0, at: { x, y, z }, news: w.tick });
+  Object.assign(alarm, { points: threat(alarm, level)?.from ?? 0, at: { x, y, z }, news: w.tick, drift: { ...STANDS } });
   settleLevel(w);
 }
 
@@ -277,6 +280,11 @@ export function spotNear(w: World, at: Spot, from: number, to: number): Spot | n
   for (const y of at.y > 1 ? [at.y, 0] : [at.y]) {
     const i = w.paths.node(x, y, z, 3);
     if (i >= 0) return { ...w.paths.nodes[i] };
+    // Out in the city nobody knows every step, so anywhere with room will do.
+    const reach = w.place.walks && w.place.reach;
+    if (!reach || (x > reach[0] && z > reach[1] && x < reach[2] && z < reach[3])) continue;
+    const top = w.space.floor(x, y + 0.5, z, 0.3);
+    if (top > y - 1 && w.space.fits(x, top + 0.05, z, 0.35, 1.7, false)) return { x, y: top, z };
   }
   return null;
 }
@@ -286,7 +294,7 @@ export function enlist(w: World, kind: string, at: Spot, yaw: number): Person | 
   const { alarm } = w;
   const k = alarm.response!.kinds[kind];
   const free = w.people.find((p) => p.gone);
-  if (!k || (!free && w.people.length >= 60)) return null;
+  if (!k || (!free && w.people.length >= 60 + (w.passers?.many ?? 0))) return null;
   const id = free?.id ?? w.people.length + 1;
   const p = newPerson(id, k, { kind, at: [at.x, at.y, at.z], yaw: (yaw * 180) / Math.PI, side: 'foe' });
   p.police = true;
@@ -317,12 +325,14 @@ function brief(w: World, p: Person): void {
 }
 
 const onDuty = (p: Person): boolean => p.police && !p.gone && !p.down;
+/** Too far from the last news to be of use. Others come down nearer. */
+export const behind = (w: World, at: { x: number; z: number }): boolean => length(at.x - w.alarm.at.x, at.z - w.alarm.at.z) > 110;
 
 function dispatch(w: World): void {
   const { alarm } = w;
   const now = threat(alarm, alarm.level);
   if (!now || w.tick < alarm.next || w.player.gone) return;
-  const feet = w.people.filter((p) => onDuty(p) && !p.aboard).length;
+  const feet = w.people.filter((p) => onDuty(p) && !p.aboard && !behind(w, p)).length;
   const coming = alarm.vehicles.reduce((sum, v) => sum + v.load.length, 0);
   const ships = alarm.vehicles.filter((v) => v.kind === 'gunship' && v.crew > 0).length;
   const tanks = alarm.vehicles.filter((v) => v.kind === 'tank' && v.crew > 0).length;
@@ -352,7 +362,7 @@ function radio(w: World): void {
   }
   if (!best) return;
   const { x, y, z, tick, lie } = best;
-  Object.assign(alarm, { at: { x, y, z }, news: w.tick });
+  Object.assign(alarm, { at: { x, y, z }, news: w.tick, drift: lie ? { ...STANDS } : { x: w.player.vx, y: w.player.vy, z: w.player.vz } });
   for (const p of w.people) if (onDuty(p) && !p.kind.ears && !known(p.mind, PLAYER, 0.5)) believe(p.mind, PLAYER, x, y, z, 0.7, tick, lie);
 }
 
@@ -363,6 +373,10 @@ function tidy(w: World): void {
     if (!p.police || p.gone || p.aboard) continue;
     if (p.down) {
       if (w.tick - p.knock.tick < 900 || w.powers.ride?.who === p.id) continue;
+    } else if (alarm.level > 0 && behind(w, p)) {
+      if (p.ridden || p.borne || inSight(w, p.x, p.y, p.z)) continue;
+      // Called back, which nobody takes for silence.
+      for (const s of alarm.squads) s.ids = s.ids.filter((id) => id !== p.id);
     } else {
       if (alarm.level > 0 || p.ridden || p.borne || p.mind.wants.do === 'fight') continue;
       if (p.route.length !== 1) {
@@ -390,7 +404,7 @@ function roll(w: World): void {
       tell(w, 'silence', 1, alarm.at.x, alarm.at.y, alarm.at.z);
     } else if (s.ids.every((id) => !onDuty(w.people[id - 1]))) s.told = w.tick + 600;
   }
-  alarm.squads = alarm.squads.filter((s) => s.told !== Infinity);
+  alarm.squads = alarm.squads.filter((s) => s.told !== Infinity && s.ids.length > 0);
 }
 
 export function stepAlarm(w: World): void {

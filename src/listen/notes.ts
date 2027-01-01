@@ -1,3 +1,5 @@
+import { NAME } from '../content/name.ts';
+
 /**
  * Alex's notes on the music and sounds. They live in the page's own database, where Claude reads and answers them. Until that is
  * reached, or without it, they wait in this browser.
@@ -131,7 +133,7 @@ export class Notes {
       if (!this.comments || (await this.comments.canSendToClaude()) !== 'available') return 'copy';
       const anchor = await this.comments.anchorFor(from);
       // A comment holds 4 KiB. The database has every note in full.
-      const text = `Notes on Telepath’s sound, also in this page's database under "notes":\n${asText(notes)}`;
+      const text = `Notes on the sound of ${NAME}, also in this page's database under "notes":\n${asText(notes)}`;
       await this.comments.sendToClaude({ anchor, text: text.length > 1300 ? `${text.slice(0, 1300)}\n(the rest is in the database)` : text });
     } catch {
       return 'copy';

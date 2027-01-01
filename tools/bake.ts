@@ -17,8 +17,11 @@ import type { Area } from '../src/content/area.ts';
 import { AREAS } from '../src/content/areas.ts';
 import { facesOf, SPREAD, type Face } from '../src/content/faces.ts';
 import { inRows, ROW, sealLight } from '../src/render/light-file.ts';
+import { farBoxes, frontsOf, mile, mileSigns, onSide } from '../src/content/mile/index.ts';
 import { linear, LOOKS, skyLight, sunWay } from '../src/content/looks.ts';
-import { worn as wornOf } from '../src/content/night.ts';
+import { placed } from '../src/content/district.ts';
+import type { Box } from '../src/content/shape.ts';
+import { worn as wornOf, type Shine } from '../src/content/night.ts';
 import { layersOf, probeAt } from '../src/content/probes.ts';
 import { FOLLOWS, roomAt, roomPaint } from '../src/content/rooms.ts';
 import { dressOf, leavesOf } from '../src/render/dress/index.ts';
@@ -35,6 +38,33 @@ const WINDOWS = [0.03, 0.027, 0.024] as const;
 
 interface Job { look: string; rays: number; every: number; light: SharedArrayBuffer; next: SharedArrayBuffer; probes: SharedArrayBuffer; dress: SharedArrayBuffer; dressNext: SharedArrayBuffer; turn: SharedArrayBuffer }
 
+/** How far past the middle of a map the mile around it still matters for its light. */
+const AROUND = 165;
+
+/** Houses and ground of the mile, as far as they shade a map or close it off. Only their windows count as light. */
+const shells = (): Box[] => farBoxes()
+  .filter((b) => b.x0 < AROUND && b.x1 > -AROUND && b.z0 < AROUND && b.z1 > -AROUND && (b.y1 <= 0.1 || b.y1 - b.y0 > 4)).map((b) => ({ ...b, hidden: true }));
+
+/** Lamps, shops and signs of the mile that reach into a map. src/render/mile-light.ts has the same ones for the streets outside. */
+function shinesAround(): Shine[] {
+  const near = (x: number, z: number): boolean => Math.abs(x) < 140 && Math.abs(z) < 140;
+  const out: Shine[] = [];
+  for (const { x, z, turn, color } of mile().lamps) if (near(x, z)) {
+    const [u, v] = placed(x, z, turn, 0, 1.99);
+    out.push({ at: [u, 6.87, v], size: [0.5, 0.5], way: 'down', color, power: 380, kind: 'lamp' });
+  }
+  for (const h of mile().houses) frontsOf(h).forEach((front, i) => {
+    if (h.sides[i] !== 'street' || !near(front[0], front[1])) return;
+    const n = Math.max(1, Math.round(front[3] / 7));
+    for (let k = 0; k < n; k++) {
+      const [x, z] = onSide(front, ((k + 0.5) / n) * front[3], 0.25);
+      out.push({ at: [x, 1.5, z], size: [(front[3] / n) * 0.9, 2.3], way: front[2], color: k % 2 ? 0xffd9a0 : 0xfff0d8, power: 0.35 + 0.5 * (Math.sin(h.seed * 12.9 + i * 78.2 + k * 37.7) * 0.5 + 0.5), kind: 'box' });
+    }
+  });
+  for (const { at, wide, high, yaw, kind, color, both } of mileSigns()) if (near(at[0], at[2]) && at[1] < 24) out.push({ at, size: [wide, high], way: yaw, color, power: kind === 'box' ? 2.4 : 1.8, both, kind: 'box' });
+  return out;
+}
+
 /** The map that goes by this name, and its look. */
 function mapOf(name: string): { area: Area; lookId: string } {
   const own = AREAS.slice(1).find((a) => a.id === name);
@@ -47,7 +77,7 @@ function setup(name: string) {
   const { faces, height } = facesOf(area.boxes, area.sheet);
   const large = area !== AREAS[0];
   // Leaves count here, so that trees give shade. So do towers that only the game draws.
-  const boxes = [...area.boxes, ...leavesOf(name)].filter((b) => (!b.hidden || (large && b.y1 > 20)) && !b.clear && !(b.own && lookId === 'night')).map((b) => ({ ...b, soft: false }));
+  const boxes = [...area.boxes, ...(area.mile ? shells() : []), ...leavesOf(name)].filter((b) => (!b.hidden || (large && b.y1 > 20)) && !b.clear && !(b.own && lookId === 'night')).map((b) => ({ ...b, soft: false }));
   const space = new Space(boxes, []);
   const at = new Map<string, Face>();
   for (const f of faces) {
@@ -157,7 +187,7 @@ function work(job: Job & { pass: number }): void {
     return own ? linear(own.lamp).map((c) => c * look.lamps * own.power) : paint.lamp.map((c) => c * look.lamps);
   });
   const lampsBy = new Reach(lamps.map((l, i) => ({ l, color: lampColors[i] })), ({ l }) => [(l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2, 14]);
-  const shines = (night ? area.shines : []).map((h) => {
+  const shines = (night ? [...area.shines, ...(area.mile ? shinesAround() : [])] : []).map((h) => {
     const a = h.way === 'down' ? 0 : (h.way * Math.PI) / 180;
     const area = h.size[0] * h.size[1];
     return { h, area, n: h.way === 'down' ? [0, -1, 0] : [Math.sin(a), 0, Math.cos(a)], u: h.way === 'down' ? [1, 0, 0] : [Math.cos(a), 0, -Math.sin(a)], v: h.way === 'down' ? [0, 0, 1] : [0, 1, 0], color: linear(h.color).map((c) => c * h.power), most: Math.max(...linear(h.color)) * h.power * area };

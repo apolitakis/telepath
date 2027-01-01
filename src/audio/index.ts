@@ -11,6 +11,8 @@ import { loadSamples } from './samples.ts';
 import { seenFrom, type Ears } from './space.ts';
 import { around, type Feeler } from './walls.ts';
 import { Gale } from './gale.ts';
+import { Pouring } from './vivid.ts';
+import type { Feeling } from '../sim/mind.ts';
 import { Wings, type Wing } from './wings.ts';
 
 export type { Mind } from './minds.ts';
@@ -43,7 +45,7 @@ export interface Heard {
 /** Shots hear the place they are fired in. */
 const LOUD = new Set(['fire', 'shot']);
 /** Your own hands and head, whoever they reach for. */
-const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent']);
+const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent', 'bloom']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
 const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'rack', 'feed', 'racks', 'choose', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crawl', 'resume']);
 
@@ -55,6 +57,9 @@ export interface Moment {
   ears: Ears;
   minds: readonly Mind[];
   listening: boolean;
+  /** How much runs out of your hand, 0 to 1, and the color of it. */
+  pour?: number;
+  hue?: Feeling | null;
   /** How far time has slowed down, 0 to 1. */
   slow?: number;
   /** Behind somebody else's eyes. The world is a little muffled then. */
@@ -80,6 +85,7 @@ export class Sound {
   private wings: Wings | null = null;
   private engines: Engines | null = null;
   private gale: Gale | null = null;
+  private pouring: Pouring | null = null;
   private readonly heat = new Heat();
   private readonly gate = new Gate();
   private ears: Ears = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -115,6 +121,7 @@ export class Sound {
       this.wings = new Wings(this.mixer);
       this.engines = new Engines(this.mixer);
       this.gale = new Gale(this.mixer);
+      this.pouring = new Pouring(this.mixer);
       const minds = (this.minds = new Minds(this.mixer));
       // One loop at a time, so nothing stutters.
       const prepare = (): void => void (minds.prepare() && setTimeout(prepare, 60));
@@ -148,7 +155,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], wind = 0 }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], wind = 0, pour = 0, hue = null }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
@@ -175,6 +182,7 @@ export class Sound {
     this.wings?.update(wings, ears, dt);
     this.engines?.update(engines, ears, dt);
     this.gale?.update(wind, dt);
+    this.pouring?.update(pour, hue, dt);
   }
 
   happen(events: readonly Heard[]): void {

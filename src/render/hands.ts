@@ -1,7 +1,8 @@
-import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
+import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import type { Settings } from '../app/settings.ts';
 import type { Climb } from '../sim/player.ts';
 import { bodyMaterial } from './body.ts';
+import { Bones } from './bones.ts';
 import { GUN } from './figures.ts';
 import { sculpt } from './clay.ts';
 import { armFor, GRIPS, holding, type Arm, type Hold } from './grips.ts';
@@ -119,6 +120,8 @@ export const POSES = {
   /** No. */
   halt: { at: [0.16, -0.1, -0.53], turn: [0.95, 0.14, -0.06], curl: [0.12, 0.02, 0.0, 0.02, 0.06], spread: 0.95, wrist: 0.65 },
   shove: { at: [0.06, -0.08, -0.62], turn: [1.0, 0.04, -0.02], curl: [0.05, 0.0, 0.0, 0.0, 0.03], spread: 1.1, wrist: 0.95 },
+  /** Low and to the side, so that you see what pours out of it. */
+  pour: { at: [0.23, -0.185, -0.54], turn: [0.72, 0.34, -0.3], curl: [0.1, 0.02, 0.0, 0.04, 0.1], spread: 1.15, wrist: 0.75 },
   /** Fingertips along a wall that is floor for the moment. */
   along: { at: [0.3, -0.06, -0.47], turn: [0.55, -0.5, 0.75], curl: [0.15, 0.08, 0.06, 0.08, 0.14], spread: 0.8, wrist: 0.35 },
   /** On its stand, waiting to be taken. */
@@ -203,7 +206,7 @@ export class Hand {
     this.bones.forEach((b, i) => i > 0 && this.bones[i === 1 ? 0 : (i - 2) % 3 === 0 ? 1 : i - 1].add(b));
     this.root.add(this.bones[0]);
     this.bones[0].updateMatrixWorld(true);
-    const skeleton = new Skeleton(this.bones);
+    const skeleton = new Bones(this.bones);
     const skins: [BufferGeometry, ShaderMaterial][] = [[plain ? shapes.plain : shapes.fine, skinMaterial(this.own)]];
     if (!plain) skins.push([shapes.sleeve, sleeveMaterial(this.own)]);
     for (const [g, material] of skins) {

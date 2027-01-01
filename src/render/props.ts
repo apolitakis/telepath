@@ -2,12 +2,12 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, Mesh, Shade
 import type { Look } from '../content/looks.ts';
 import type { Box, Skin } from '../content/shape.ts';
 import type { Door } from '../sim/solid.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 /** Paint for things that move: lit by the sun and by the light in the air around them. */
 export function movingMaterial(color: number, shine = 0.3): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...shared, color: { value: new Color(color) }, shine: { value: shine } },
+    uniformsGroups: [sharedBlock], uniforms: { ...shared, color: { value: new Color(color) }, shine: { value: shine } },
     vertexShader: /* glsl */ `
       varying vec3 vPlace, vNormal, vOwn;
       void main() {
@@ -58,7 +58,7 @@ export function glassMesh(boxes: readonly Box[]): Mesh {
   g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
   g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3));
   const mesh = new Mesh(g, new ShaderMaterial({
-    uniforms: { ...shared, tint: glassTint }, transparent: true, depthWrite: false, side: 2,
+    uniformsGroups: [sharedBlock], uniforms: { ...shared, tint: glassTint }, transparent: true, depthWrite: false, side: 2,
     vertexShader: /* glsl */ `
       varying vec3 vPlace, vNormal;
       void main() {

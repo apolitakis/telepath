@@ -1,4 +1,5 @@
 import { length } from './math.ts';
+import type { Rng } from './rng.ts';
 import type { Space } from './solid.ts';
 
 const CELL = 0.4;
@@ -83,6 +84,15 @@ export class Paths {
   on(space: Space): this {
     this.space = space;
     return this;
+  }
+
+  protected get ground(): Space {
+    return this.space;
+  }
+
+  /** Some place where somebody can stand. Whoever asks says near which place, which only a large city minds. */
+  some(dice: Rng, _at: Spot, _far: number): Spot {
+    return this.nodes[dice.int(this.nodes.length)];
   }
 
   private beside(cx: number, cz: number, y: number): number {

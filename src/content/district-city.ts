@@ -107,6 +107,11 @@ const SHINES: readonly Shine[] = [
   ...([[-41.9, 2.9, -34.3, 0xffb46a, 0.7], [-24, 4.4, -36.7, 0xe6efff, 0.9], [24.2, 3.6, -26.3, 0xffc890, 0.6], [29.3, 4.8, -23, 0xe6efff, 0.8], [30.6, 5.6, -31, 0xffc890, 0.8], [47.5, 5.4, -40, 0xe6efff, 0.9], [47.5, 5, -30.2, 0xffb46a, 0.7], [50.9, 3, 50.3, 0xffc890, 0.8], [25, 4.6, 50.3, 0xe6efff, 0.9], [-28.5, 3.2, 48.3, 0xffc890, 0.8], [-53, 4.4, 48.3, 0xe6efff, 0.9], [-62.3, 4.6, 32, 0xffc890, 0.9], [62.3, 4.6, 45, 0xe6efff, 0.9], [62.3, 4.4, -35, 0xffc890, 0.9], [-30, 4.4, -50.3, 0xe6efff, 0.9], [20, 4.6, -50.3, 0xffc890, 0.9], [39, 4.4, -50.3, 0xe6efff, 0.9]] as const).map(([x, y, z, c, k]): Shine => lamp(x, y, z, c, 90 * k)),
   // Under the strings of bulbs on the mall's roof.
   ...[[27, 36.2], [35, 43.6], [31, 47.1], [23.1, 40]].map(([x, z]): Shine => lamp(x, PODIUM + 2.3, z, 0xffb869, 42, 0.5, 0.5)),
+  // The builder's lamp on that roof, and the one letter of the bar's sign that is plugged in.
+  ...STOOD.filter((q) => q.file === 'worksite').flatMap(({ x, y, z, turn }): Shine[] => {
+    const [[u, v], [p, q]] = [placed(x, z, turn, -0.95, 0.12), placed(x, z, turn, 0.02, -0.3)];
+    return [{ at: [u, y + 1.49, v], size: [0.5, 0.16], way: turn + 28, color: 0xfff0d0, power: 26, kind: 'box', own: true }, { at: [p, y + 0.34, q], size: [0.6, 0.56], way: turn, color: 0x8affc0, power: 3, kind: 'box', own: true }];
+  }),
   // Noodles: a lamp over every table, lanterns in front, a fridge, a machine for tickets and a small TV.
   ...EATEN.map(([x, z]): Shine => ({ at: [x, 2.12, z], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 46, kind: 'lamp', own: true })),
   ...HUNG.map((z): Shine => ({ at: [AW - 0.45, 2.92, z], size: [0.28, 0.46], way: -90, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
@@ -137,8 +142,8 @@ const SHINES: readonly Shine[] = [
   ...SKY_SHINES,
 ];
 
-/** Towers on the four corners, rising from their podiums, and a canyon of others behind them. */
-const TOWERS: readonly Tower[] = ((): Tower[] => {
+/** Towers on the four corners, rising from their podiums, and those on the houses along the streets that go on. The rest of the city is src/content/mile. */
+export const TOWERS: readonly Tower[] = ((): Tower[] => {
   const near: Omit<Tower, 'seed'>[] = [
     { x: -29, z: -22, w: 24, d: 18, h: 268, y: PODIUM, plan: 'curtain' },
     { x: 20.75, z: -39.5, w: 16.1, d: 20.6, h: 91.9, y: PODIUM, plan: 'homes', bare: true }, { x: 55.5, z: -39.5, w: 12.6, d: 20.6, h: 124, y: PODIUM, plan: 'homes' },
@@ -147,31 +152,8 @@ const TOWERS: readonly Tower[] = ((): Tower[] => {
     // On the houses along the streets that go on.
     { x: -21.6, z: -90, w: 15, d: 38, h: 150, y: 17, plan: 'homes' }, { x: 21.6, z: -92, w: 15, d: 36, h: 196, y: 20, plan: 'stepped' }, { x: -21.6, z: 92, w: 15, d: 36, h: 122, y: 20, plan: 'stack' }, { x: 21.6, z: 90, w: 15, d: 38, h: 172, y: 17, plan: 'frame' },
     { x: -96, z: -19.5, w: 38, d: 15, h: 134, y: 20, plan: 'frame' }, { x: -98, z: 19.5, w: 36, d: 15, h: 178, y: 17, plan: 'homes' }, { x: 98, z: -19.5, w: 36, d: 15, h: 160, y: 17, plan: 'stack' }, { x: 96, z: 19.5, w: 38, d: 15, h: 118, y: 20, plan: 'homes' },
-    // Behind the houses of the way around.
-    { x: -52, z: -82, w: 30, d: 30, h: 222, plan: 'stepped' }, { x: 52, z: -84, w: 32, d: 32, h: 296, plan: 'curtain' }, { x: -54, z: 82, w: 30, d: 28, h: 166, plan: 'frame' }, { x: 54, z: 84, w: 30, d: 32, h: 248, plan: 'drum' },
-    { x: -94, z: -50, w: 28, d: 30, h: 188, plan: 'homes' }, { x: 94, z: -52, w: 28, d: 30, h: 146, plan: 'homes' }, { x: -94, z: 50, w: 28, d: 28, h: 142, plan: 'stack' }, { x: 94, z: 50, w: 28, d: 28, h: 204, plan: 'twins' },
-    // What closes each street, far away.
-    { x: 4, z: -168, w: 34, d: 34, h: 356, plan: 'spire' }, { x: -3, z: 166, w: 34, d: 34, h: 284, plan: 'drum' }, { x: -172, z: 2, w: 34, d: 34, h: 312, plan: 'stepped' }, { x: 170, z: -3, w: 34, d: 34, h: 262, plan: 'twins' },
   ];
-  const out: Tower[] = near.map((t, i) => ({ ...t, seed: 400 + i }));
-  let s = 4211;
-  const next = (): number => ((s = (s * 48271) % 2147483647) % 10007) / 10007;
-  for (let ring = 0; ring < 5; ring++) {
-    const r = 150 + ring * 78;
-    const n = Math.round((r * 6.283) / 50);
-    for (let i = 0; i < n; i++) {
-      const a = ((i + next() * 0.7) / n) * 6.283;
-      const [x, z] = [Math.sin(a) * r * (0.9 + 0.2 * next()), Math.cos(a) * r * (0.9 + 0.2 * next())];
-      const [w, d] = [24 + next() * 20, 24 + next() * 20];
-      const tall = next();
-      // The streets stay open until something closes them.
-      if (Math.abs(x) < 140 && Math.abs(z) < w / 2 + 30) continue;
-      if (Math.abs(z) < 140 && Math.abs(x) < w / 2 + 31) continue;
-      if (out.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 + 4 && Math.abs(t.z - z) < (t.d + d) / 2 + 4)) continue;
-      out.push({ x, z, w, d, h: 80 + 130 * next() + 200 * tall ** 4, seed: 500 + out.length });
-    }
-  }
-  return out;
+  return near.map((t, i) => ({ ...t, seed: 400 + i }));
 })();
 
 /** Props without a box: over heads, flat on walls, or too low to stop at. */
@@ -232,8 +214,6 @@ const FAR_SIGNS: Area['farSigns'] = [
   [-29, 96, -12.6, 5, 26, 0, 0x3df0ff], [-16.6, 70, -22, 9, 3, 90, 0xff2d3d], [44.1, 88, 30, 5, 28, -90, 0xff4fa0], [53, 66, 10.6, 9, 3, 180, 0xffa21f], [-44.2, 90, 38, 5, 24, 90, null], [20.8, 70, -28.9, 8, 2.6, 0, null], [55.5, 88, -28.9, 4, 20, 0, 0xff5a1f],
   [-13.9, 48, -84, 4, 20, 90, 0xff5a8a], [13.9, 62, -96, 5, 26, -90, 0xffd23f], [13.9, 34, -80, 9, 3, -90, 0x35e0c0], [-13.9, 52, 86, 9, 3, 90, 0xff2f8e], [13.9, 44, 92, 4, 20, -90, 0x6a8dff], [-13.9, 30, 104, 4, 12, 90, 0xffa21f],
   [-88, 40, -11.8, 9, 3, 0, 0xff1f3a], [-102, 56, 11.8, 4, 22, 180, 0x35ff8e], [90, 38, -11.8, 4, 18, 0, 0x20d4ff], [102, 46, 11.8, 9, 3, 180, 0xff8a1c],
-  [4, 120, -150.6, 8, 40, 0, 0xff3b52], [4, 60, -150.6, 18, 6, 0, null], [-3, 104, 148.6, 16, 5, 180, 0x3df0ff], [-154.6, 110, 2, 7, 36, 90, 0xffb21a], [152.6, 92, -3, 7, 34, -90, 0xa57bff],
-  [-52, 74, -66.6, 5, 22, 0, 0xffe14a], [52, 90, -67.6, 14, 4.4, 0, 0xff4fc4], [-54, 60, 67.6, 12, 4, 180, 0xff5a1f], [54, 84, 67.6, 5, 24, 180, 0x19e6c8],
 ];
 
 export const CROSSING: Area = {
@@ -251,5 +231,5 @@ export const CROSSING: Area = {
   mirror: (y) => y > 60 ? { lo: [-60, 20, -130], hi: [110, 220, 60], eye: [20.75, SKYDECK + 2.2, -33] } : ({ lo: [-AW, ROAD, -CW - 14], hi: [AW, 24, CW + 14], eye: [0, y > 6.4 ? 7.6 : 2.6, 0] }),
   wet: (y) => (y > 60 ? SKYDECK : y < -2 ? DEEP : ROAD),
   shade: { half: 86, x: 0, z: 0 },
-  shines: SHINES, props: PROPS, vents: VENTS, mists: MISTS, lanes: LANES, farSigns: FAR_SIGNS, towers: TOWERS, middle: [0, 0],
+  shines: SHINES, props: PROPS, vents: VENTS, mists: MISTS, lanes: LANES, farSigns: FAR_SIGNS, towers: TOWERS, middle: [0, 0], mile: true,
 };

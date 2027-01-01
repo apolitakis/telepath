@@ -40,6 +40,35 @@ The crossing keeps the light in its air in two grids, one for the street and a f
 
 Then `npx vitest run tests/district` and `npm run bake -- crossing`. With `--draft` the light takes about 5 minutes on four cores and is good enough to look at. Pictures: every scene in `tools/scenes.ts` that begins with `x_`.
 
+## The square mile
+
+Around the crossing lie 1,600 by 1,600 meters of streets, houses and towers, all from one seed and none of it baked. Every roof can be landed on.
+
+| What | Where |
+|---|---|
+| Streets, blocks, lots, houses, lamps, cars and trees | `src/content/mile/plan.ts`, laid out once in about 0.2 s |
+| What a tower is made of, its roofs, and what stands on them | `tower.ts` beside it. Drawing and rules both read it, so a roof is where it looks |
+| Signs | `signs.ts` beside it. 200 designs in one picture, 3,800 signs in one draw |
+| Light on the ground | `src/render/mile-light.ts` paints a picture of all streets from above when the map opens: each lamp, shop front and sign adds its patch. `air()` reads it, so walls, people and things out there are lit too |
+| Shops, doors and bills | `src/render/dress/mile.ts`, built when you come within 85 m, a few milliseconds a frame. The setting Prop Draw Distance moves that |
+| Cars, trees and small things | `src/render/mile-streets.ts` and `Scatter` in `things.ts`: only what is near is asked, and past 75 m each is under 1,100 triangles |
+| Markings | `streets()` in `src/render/markings.ts` works them out from the list of streets |
+| Towers and houses up close | `growCity` gives each its balconies, frames and roof things only when you come near |
+
+The rules know it as `far` boxes in a coarse grid (`Space` in `src/sim/solid.ts`). On the crossing people know every step (`Paths`). Out here they know the sidewalks and the zebras (`mileWalks`, `src/sim/ways.ts`), and a test walks all 1,700 of them, so nothing may stand in the middle of one. Ninety people walk around you wherever you go (`src/sim/passers.ts`).
+
+`node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0` opens the map once and takes as many pictures as you name places. `SUMS=1` lists what costs the most triangles.
+
+## The big screens
+
+Three films, one for each large screen, in `src/lab/art/grow/screen.ts`: an android for the Registry, an eye, an afternoon at the sea. A screen has 720 rows of lamps, 10 to 13 millimeters apart, as real ones have.
+
+- **The android** is filmed in Blender, 80 pictures of 14 seconds, packed into `public/screen`. Each picture also says how far every point moves until the next one, so the game slides points along instead of fading between pictures. That's what makes 5 pictures a second look smooth. Blinks have more, since a lid hides what is behind it
+- **To change it:** `tools/screen/android.py` is the head, its light and its camera, `times.py` what it does and when it blinks. `android.py <MakeHuman> <MPFB> try 0 30` takes pictures of single moments in half a minute, `film` takes all of them in about half an hour, and `pack.py` puts them into the game
+- **Words** come from `tools/screen/type.py` as one picture at the size of the lamps, so letters are never stretched. New lines go in `RUN` and the headlines below it
+- **To look at a screen without the city:** `node tools/screen/look.ts 2 9`, five seconds. Its picture is brighter in the game, where the finish lifts what is dark
+- The light a screen throws on the street is baked from `color` in `src/content`. Keep a film's average near it, or bake again
+
 ## Water
 
 Alex, 1 January 2027: the reflections "both have too much aliasing and are a little too in focus / don't sell any rippling". Puddles, wet ground and the canal now share one recipe, which is what large games do with their mirrors:
@@ -66,6 +95,8 @@ Virulent's loop (`docs/ART_GUIDE.md` there), changed for things that exist. Ever
 6. **Get a target.** Cycles renders the detailed one under the corner's own light, from the same eye as the game
 7. **Compare** target, game and photo side by side, at full size and at a 2x crop. Write the three worst differences, fix one cause at a time, look again. At least three rounds for whatever stands in the `street`, `bar` or `guard` view
 8. **A fresh judge** sees only pictures and says what gives it away. Then it ships, and its card says what is still wrong
+
+**Signs and labels mix Japanese and English.** Alex, 1 January 2027: “I like the japanese on signs and want you to mix japanese and english. in lore the two countries and cultures will have merged or something”. So both stand on one sign, as on the Registry's front desk, and neither is a translation in small print under the other.
 
 Props that make a street real, in rough order: wall coolers and brackets, downpipes and cable runs, shutters, sign brackets and transformers, drain covers, curb stones, bollards and railings, vending machine, scooter, taxi, crates and trash bags, stools, umbrellas, gas bottles, light boxes, CCTV, pole transformers, scaffolding of bamboo, satellite dishes, window grilles, balcony laundry, ventilation hoods with steam, tower mullions, floor slabs, masts, crown lights, window-cleaning cranes.
 
@@ -100,7 +131,7 @@ Skip nothing, but if time runs out, `street`, `up` and `guard` matter most.
 - Neon is colorful and the city is dark, but not purple and cyan everywhere. Every sign has its own hue, and there are warm windows, black gaps and one place where nothing glows
 - Faces have to be right or hidden. A visor, a mask or hair is better than a doll
 - Invented words and signs only. No real brands
-- Budget: 60 MB to download, WebP, JPEG or KTX2 for pictures, meshopt for shapes. No AVIF. 500 draws, 5 million triangles, 2 GB on the card. Alex's Mac isn't close to its limit and Alex wants it pushed, so spend it. Settings for slower machines come later. A full screen of heavy pixel shader is the usual way to lose 60 frames a second
+- Budget: 60 MB to download, WebP, JPEG or KTX2 for pictures, meshopt for shapes. AVIF only inside a model: beside the page it would block sharing. 500 draws, 5 million triangles, 2 GB on the card. Alex's Mac isn't close to its limit and Alex wants it pushed, so spend it. Settings for slower machines come later. A full screen of heavy pixel shader is the usual way to lose 60 frames a second
 - Only free licenses that allow a game to be sold (CC0, or CC BY and similar with the name in `docs/CREDITS.md`). No paid service. Note where each file came from
 - The body has to be able to move later: a normal skeleton and skin weights, about 60 joints at most
 - WebGL2, Three.js 0.188. The page may only load its own files, so nothing from another host at run time
@@ -130,7 +161,7 @@ Nothing is downloaded but code: 0.3 MB on top of Three.js. Every surface, shape,
 - Everything is a little too even up close: tiles, rust and stains come from noise, and nothing has a story, such as a sticker somebody tore off
 - Small shapes. Plants, crates, stools and the taxi are simple next to a scan
 - Glass and metal mirror one picture taken from the middle of the street. In the lobby and in the bar that picture is wrong, so it's blurred there
-- The face on the big screen is smooth as a mannequin
+- The face on the big screen is smooth as a mannequin. Since replaced, see The big screens
 
 **Numbers**, counted by the page over everything it draws in a frame, mirror and shadows included
 
@@ -219,6 +250,9 @@ The corner downloads 79 MB, over the 60 MB it was allowed: 34 MB for props, 13 M
 - **Thin things.** A sheet of leaves gets both its sides from one picture when the second is called `twin-<name>`, with the same triangles in the same order, turned over. `GAP` is how many pixels lie between islands, 1 or 2 when there are thousands. The edge mask takes a thin sheet, or a plate on a plate, for one big edge, so lower `s.edge` there or it rusts all over
 - **Every material in `build` has to be painted in `age`.** What nobody paints comes out white
 - `tools/forge/car.py`: cars. A car's own file gives curves for its skin, outlines for its windows and the parts on it. The builder cuts the windows, puts rubber around them, and has seats, a bench, a dashboard, a wheel and wheels. `panes(w)` in a prop gives bent glass, which the game draws as clear. `taxi.py`, `kei.py` and `coupe.py` show how
+- **Market stalls:** a seller's place is one prop, 1.62 m wide and 0.94 deep with its origin on the counter. `tools/forge/stall.py` has what they share: the rail with hooks, trays, heaps, and price cards written with a brush. Who stands where is `PLAZA` in `src/render/dress/night.ts`
+- **The Registry:** `tools/forge/keep.py` has the jars, files, film cans and boxes that memories are kept in, `wall.py` the squares of nine jars for the big walls, `clerk.py` what lies on desks, `post.py` the guards' cabinets and what their cameras see. `records`, `cells`, `desk`, `sorting`, `post` and `plinth` in `src/render/dress/night-rooms.ts` place them in both maps. Their glow in the baked light comes from thin panels inside the models, since models aren't in the bake
+- **Pictures in models are AVIF** with full color, from `glb.py`. `tools/forge/lighter.py <names>` stores those of older models the same way, from the originals in `out/forge/parts`
 - `tools/forge/brands.py` and `goods.py`: 45 invented brands as print, and the cans, bottles, bags and cups they go on. `kitchen.py`: pots, bowls, ladles, sieves, food in tins
 - `src/render/pane.ts`: a sheet named `pane` in a model becomes glass with the street in it, seen from both sides
 - A box of the block that has a model in it needs `hidden` or `own`, or the night draws the box as well and it hides what stands inside

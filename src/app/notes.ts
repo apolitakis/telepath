@@ -1,3 +1,4 @@
+import { NAME } from '../content/name.ts';
 import type { World } from '../sim/world.ts';
 
 const KEY = 'telepath.notes';
@@ -35,7 +36,7 @@ export function addNote(w: World, text: string, more: string, version: string): 
 }
 
 export function asText(notes: readonly Note[]): string {
-  return ['Notes on Telepath', ...notes.map((n) => `- "${n.text}" (at ${n.place}, ${n.more}, build ${n.version}, ${n.at.slice(0, 16).replace('T', ' ')} UTC)`)].join('\n');
+  return [`Notes on ${NAME}`, ...notes.map((n) => `- "${n.text}" (at ${n.place}, ${n.more}, build ${n.version}, ${n.at.slice(0, 16).replace('T', ' ')} UTC)`)].join('\n');
 }
 
 export function clearNotes(): void {

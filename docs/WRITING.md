@@ -41,13 +41,15 @@ A step has two lines, `say` and `why`, in `src/content/lessons.ts` and `demo.ts`
 
 ## Menus
 
-- The title has Play, Tutorial, Power Showcase, Settings and Controls. The pause menu has Resume, Restart, Settings, Controls and Debug Menu
+- The title has Play, Tutorial, Power Showcase, Settings and Controls. The pause menu has Resume, Restart, Settings, Controls and Debug Menu. In the Windows program both end with Quit to Desktop
 - Settings are in five tabs, in this order: Gameplay, Controls, Video, Audio, Accessibility. A new setting needs a `group` in `src/app/settings.ts`, or it shows only in the debug menu
 - Levels are Off, On, Low, Medium and High. A level gets a name of its own only when those don't describe it, as in Third Person
 - A setting's description is one sentence that says what changes on screen. Write none when the name says it all, as for Master Volume
 - Back goes up one level. Esc or B on the top level resumes the game
 - Every page shows the buttons that work it at its foot
 - Numbers get a bar, choices get arrows, and a row that opens a page gets an arrow at its end
+
+On a screen taller than 900 pixels the menus, prompts and tutorial text grow with it, and on one wider than 16:9 they keep to the middle 16:9 (`src/ui/fit.ts`). Check a new page at 1280 by 720 and at 3440 by 1440, which is Alex's screen: `WIDE=3440 HIGH=1440 node tools/menus.ts`.
 
 ## Names
 
@@ -81,4 +83,4 @@ These are the marks of a screen an LLM wrote. The first four come from published
 
 ## Checking
 
-`node tools/menus.ts` takes a picture of every menu page and of a lesson, into `out/menus`. Read them as a player would, and add `xbox` to see the controller's buttons.
+`node tools/menus.ts` takes a picture of every menu page and of a lesson, into `out/menus`. Read them as a player would, and add `xbox` to see the controller's buttons. `node tools/pad.ts` plays a round with a pretend controller, and needs a line for a new page or button.

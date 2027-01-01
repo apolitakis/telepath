@@ -64,7 +64,7 @@ export function createMixer(ctx: Ctx): Mixer {
   chain(hall, filter(ctx, 'highpass', 180, 0.5), far, filter(ctx, 'lowpass', 3600, 0.5), music);
   const minds = gain(ctx, 1);
   minds.connect(master);
-  const [street, room] = ([[wash(ctx, 2.8, 0.06, 3.4, 2.6), 90], [wash(ctx, 0.7, 0.006, 3, 5), 140]] as const).map(([air, low]) => {
+  const [street, room] = ([[wash(ctx, 2.8, 0.06, 3.4, 2.6), 50], [wash(ctx, 0.7, 0.006, 3, 5), 140]] as const).map(([air, low]) => {
     const input = gain(ctx, 1);
     const space = ctx.createConvolver();
     space.buffer = air;

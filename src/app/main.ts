@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
-import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
+import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileHulls, mileWalks, OFFERED, POST, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
 import { armed, GUN_IDS, gunNear, newArm, take, type GunId } from '../sim/guns.ts';
@@ -15,9 +15,11 @@ import { createWorld, doorAhead, eyesOf, postAhead, prizeAhead, shutTo, standAhe
 import { POSES, type Pose } from '../render/hands.ts';
 import { View, type Eyes } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
+import { fit, ui } from '../ui/fit.ts';
 import { Sound } from '../audio/index.ts';
 import { mindAhead } from '../sim/spike.ts';
 import { demoPanel } from '../ui/demo.ts';
+import { Typing } from '../ui/typing.ts';
 import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { prompt } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
@@ -68,7 +70,7 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: DISTRICT_AIR, hulls: DISTRICT_HULLS };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: MILE_AIR, get far() { return farBoxes(); }, get walks() { return mileWalks(); } };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
@@ -88,7 +90,8 @@ function fresh(old?: World): World {
   const { plan } = lesson;
   const scene = demo.on ? demo.scene : null;
   const situation = scene ? { id: `demo-${scene.id}`, name: scene.name, people: scene.people, start: scene.start } : plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high() ? { id: 'roof', name: 'Rooftop', people: ROOF_PEOPLE } : waiting()[waits];
-  const w = createWorld({ ...PLACES[where].place }, options.seed, start ? { ...situation, start } : situation, KINDS, old);
+  const passers = 'passers' in situation ? Math.round((situation.passers ?? 0) * [0.4, 1, 1.8][settings.crowd]) : 0;
+  const w = createWorld({ ...PLACES[where].place }, options.seed, { ...situation, passers, ...(start ? { start } : {}) }, KINDS, old);
   const [left, right] = options.hands as (HalfId | '')[];
   if (!old) [w.powers.left, w.powers.right] = SYSTEMS[system].hands;
   if (!old && left !== undefined) w.powers.left = left && left in HALVES ? left : null;
@@ -112,6 +115,10 @@ const view = new View(world, settings, PLACES[where].area);
 view.enter(world.place, world.player.y, world.player.z);
 const controls = new Controls(window, settings);
 const pages = new Pages(settings);
+const fits = (): void => fit(settings.size, controls.device);
+fits();
+controls.pads.force = settings.vibration / 2;
+addEventListener('resize', fits);
 const voices = new Voices();
 const wanted = new Wanted();
 const sound = new Sound(settings);
@@ -214,7 +221,7 @@ function police(): void {
   const on = settings.police > 0 && !lesson.plan && !demo.on && !high();
   if (on === (alarm.response !== null)) return;
   if (on) {
-    alarm.response = { ...RESPONSE, towers: PLACES[where].area.towers };
+    alarm.response = { ...RESPONSE, towers: where === 'crossing' ? mileHulls() : PLACES[where].area.towers };
     if (options.wanted > 0) want(world, options.wanted);
     options.wanted = 0;
     return;
@@ -228,15 +235,15 @@ function dispatched(): void {
   for (const e of world.happened) {
     if (e.what === 'report') first('report', 'Someone is calling the police. Stop the call', 3.4);
     else if (e.what === 'cutoff') first('cutoff', 'Call interrupted. They will try again', 2.8);
-    else if (e.what === 'nothing') say('Calm caller. The police stand down', 2.4);
+    else if (e.what === 'nothing') say('The caller is calm. Police are standing down', 2.4);
     else if (e.what === 'hungup') first('hungup', 'The caller forgot why they called', 2.6);
-    else if (e.what === 'silence') say('A squad stopped answering. More police are coming', 2.8);
+    else if (e.what === 'silence') say('A squad went silent. Reinforcements are on their way', 2.8);
     else if (e.what === 'wanted') first(`wanted ${e.how}`, COMES[e.how - 1], 3);
     else if (e.what === 'cooler' && e.how === 0) say('You are no longer wanted', 2.4);
     else if (e.what === 'deploy' && alarm.level === 2 && world.people[e.who - 1].kind.flies) first('drone', 'A police drone has spotted you', 2.6);
   }
 }
-const COMES = ['Two guards are on their way', 'Armed police and a drone are on their way', 'Officers with helmets are on their way', 'A gunship is on its way', 'A tank is on its way'];
+const COMES = ['Two guards are on their way', 'Armed police and a drone are on their way', 'Helmeted officers are on their way', 'A gunship is on its way', 'A tank is on its way'];
 /** How often you have fired, until you know who could help. */
 let fired = 0;
 
@@ -305,11 +312,13 @@ function tick(from: InputFrame): void {
     else if (e.what === 'leap') first('leap', 'Press Jump again in mid-air to Fly', 3);
     else if (e.what === 'crawl') first('crawl', 'Bullet Time drains Focus while active', 3);
     else if (e.what === 'stopped') first('stopped', 'Use your right hand to return the bullets', 3);
+    else if (e.what === 'bloom' && basic()) first('bloom', 'Hold the button to Stream', 2.6);
+    else if (e.what === 'brim') first('brim', 'Filled targets burst and color everyone nearby', 3);
     else if (e.what === 'snatch') first('snatch', 'Disarmed', 2.2);
     else if (e.what === 'close') first('close', 'Near miss. Focus restored', 3);
     else if (e.what === 'awe') first('awe', 'Witnesses are shaken. Repeated displays make them panic', 3.4);
     else if (e.what === 'spent') say('Out of Focus. Stand on solid ground to recharge', 1.6);
-    else if (e.what === 'draw') first('racks', 'Hold the same button to choose another weapon', 3.4);
+    else if (e.what === 'draw') first('racks', 'Hold the weapon button to switch weapons', 3.4);
     else if (e.what === 'fire' && ++fired === 2) first('draw', 'You are untrained. Expect your aim to drift', 3);
     else if (e.what === 'fire' && fired === 7 && !basic()) first('lend', 'Hold Listen on a guard while aiming to borrow their skill', 3.6);
     else if (e.what === 'ping') first('ping', 'Armor absorbs the first few hits', 2.4);
@@ -371,6 +380,9 @@ function rumble(): void {
     else if (what === 'rack' || what === 'choose') pads.rumble(0.15, 0.45, 50, now);
     else if (what === 'plate') pads.rumble(0.5, 0.4, 90, now);
     else if (what === 'slam' || what === 'kick' || what === 'push' || what === 'return' || what === 'burst') pads.rumble(1, 0.7, 170, now);
+    else if (what === 'bloom') pads.rumble(1, 0.9, 200, now);
+    else if (what === 'brim') pads.rumble(0.7, 0.8, 240, now);
+    else if (what === 'pour') pads.rumble(0.16, 0.5, 90, now);
     else if (what === 'leap' || what === 'recoil' || what === 'grip' || what === 'kickoff') pads.rumble(0.4, 0.5, 90, now);
     else if (what === 'stopped' || what === 'close') pads.rumble(0.1, 0.9, 50, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
@@ -638,6 +650,20 @@ async function dress(): Promise<void> {
 // --- Pages, the mouse and the notes ---
 
 let writing: HTMLTextAreaElement | null = null;
+/** The letters on the screen, for whoever writes with a controller. */
+let typing: Typing | null = null;
+function type(title: string, text: string, done: (text: string | null) => void): void {
+  if (controls.device === 'keys') return;
+  typing = new Typing(title, text, controls.device, (said) => {
+    typing?.root.remove();
+    typing = null;
+    done(said);
+  });
+  document.body.append(typing.root);
+}
+/** Only the program for a computer can be closed from within. */
+const program = location.protocol === 'game:';
+if (program) pages.out = { label: 'Quit to Desktop', press: () => window.close() };
 
 function play(): void {
   if (pages.base === 'title') begin();
@@ -688,7 +714,7 @@ pages.tools = (): Row[] => {
     { label: 'Tutorial', value: () => (done(SYSTEMS[system].id) ? 'Replay' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} Steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'Practice this power set step by step on the training rooftop.' },
     { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
     ...(basic() ? [] : [{ label: 'Flight', value: () => (world.powers.wings ? 'All Power Sets' : 'Lucid Only'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Which power sets can fly. Press Jump in mid-air to take off.' }]),
-    { head: 'Scenario', label: 'Map', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'Plaza, the training Rooftop, or the Crossing, a full city block.' },
+    { head: 'Scenario', label: 'Map', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'Plaza, the training Rooftop, or the Crossing, a square mile of city streets and towers.' },
     { label: 'Encounter', value: () => (high() ? 'Rooftop' : waiting()[waits].name), change: (by) => { quit(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Restarts with a different group of characters.' },
     startOver,
     { label: 'Spawn Character', value: () => KINDS[CROWD[adds]].name, change: (by) => void (adds = cycle(CROWD.length, adds, by)), press: () => add(CROWD[adds]), tip: 'Select to spawn one in front of you.' },
@@ -710,7 +736,7 @@ pages.tools = (): Row[] => {
     }, tip: 'In play, hold the weapon button to choose. Turn Firearms off under Settings, Gameplay.' }] : []),
     ...(settings.police > 0 ? [{ label: 'Wanted Level', value: () => (world.alarm.level > 0 ? RESPONSE.threats[world.alarm.level - 1].name : 'None'), change: (by: number) => { police(); want(world, cycle(6, world.alarm.level, by)); }, tip: 'Sets how many police come after you.' }] : []),
     { label: 'Save Clip', press: () => void film(), tip: 'Saves the last 5 seconds of play as a GIF.' },
-
+    { label: 'Add Feedback Note', press: () => { pages.show(null); write(); }, tip: 'Saves your words with the place you are in.' },
   ];
 };
 const speeds = [0, 0.35, 1];
@@ -780,28 +806,50 @@ pages.onGo = () => {
 };
 pages.onSet = () => {
   keepSettings(settings);
+  controls.pads.force = settings.vibration / 2;
+  fits();
   void dress();
 };
-pages.extra = () => {
-  if (notes.length === 0) return null;
-  const copy = h('button', { type: 'button' }, h('u', null, `Copy ${notes.length === 1 ? '1 Feedback Note' : `${notes.length} Feedback Notes`}`));
-  copy.addEventListener('click', () => {
-    navigator.clipboard.writeText(asText(notes)).then(() => (copy.textContent = 'Copied. Paste them into the chat'), () => copy.replaceWith(h('textarea', { value: asText(notes), rows: 6, style: 'width:100%' })));
-  });
-  const wipe = h('button', { type: 'button', onclick: () => { clearNotes(); notes = []; pages.draw(); } }, h('u', null, 'Delete All'));
-  return h('p.small', { style: 'display:flex;gap:18px' }, copy, wipe);
+pages.extra = () => (notes.length === 0 ? [] : [
+  { label: 'Copy Feedback Notes', value: () => String(notes.length), press: () => void copied(asText(notes)).then((ok) => pages.draw(ok ? 'Copied. Paste them into the chat.' : 'Your browser blocked copying. Save a clip with a note instead.')) },
+  { label: 'Delete Feedback Notes', press: () => { clearNotes(); notes = []; pages.draw(); } },
+]);
+async function copied(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // The old way, which some frames still allow.
+    const box = h('textarea', { value: text, style: 'position:fixed;opacity:0' }) as HTMLTextAreaElement;
+    document.body.append(box);
+    box.select();
+    const ok = document.execCommand('copy');
+    box.remove();
+    return ok;
+  }
+}
+const MADE = { xbox: 'Xbox', playstation: 'PlayStation', switch: 'Switch' } as const;
+const PLUG = {
+  ready: ['', ''],
+  none: ['Not Detected', 'Connect a controller, then press any of its buttons.'],
+  unknown: ['Unsupported', 'If it has a mode switch, set it to X (XInput).'],
+  blocked: ['Blocked', 'Your browser keeps controllers from this page. The Windows version supports them.'],
+} as const;
+pages.plugged = {
+  label: 'Controller', tip: () => PLUG[controls.pads.state][1],
+  value: () => (controls.pads.state === 'ready' ? MADE[controls.pads.device] : PLUG[controls.pads.state][0]),
 };
 
 /** When the last page opened. */
 let opened = 0;
-function pause(page: 'pause' | 'lab' | 'clip' = 'pause'): void {
+function pause(page: 'pause' | 'lab' | 'clip' = 'pause', message = ''): void {
   if (pages.open) return;
   opened = performance.now();
   controls.active = false;
   controls.release();
   view.canvas.style.cursor = '';
   if (document.pointerLockElement) document.exitPointerLock();
-  pages.show(page);
+  pages.show(page, message);
 }
 
 let caught = false;
@@ -817,17 +865,24 @@ document.addEventListener('visibilitychange', () => {
 function write(): void {
   controls.active = false;
   controls.release();
+  const keep = (text: string): void => {
+    notes = addNote(world, text, `look ${worn}`, __BUILD__);
+    say('Note saved. Copy notes from the pause menu');
+  };
+  if (controls.device !== 'keys') {
+    return type('Your note', '', (text) => {
+      if (text) keep(text);
+      pages.onGo();
+    });
+  }
   const box = h('textarea', { maxLength: 600, 'aria-label': 'Your note' }) as HTMLTextAreaElement;
   const panel = h('div.note', null, box, h('p', null, h('kbd', null, 'Enter'), 'Save', h('kbd', null, 'Esc'), 'Cancel'));
   writing = box;
-  const done = (keep: boolean): void => {
+  const done = (saves: boolean): void => {
     if (!writing) return;
     writing = null;
     panel.remove();
-    if (keep && box.value.trim()) {
-      notes = addNote(world, box.value.trim(), `look ${worn}`, __BUILD__);
-      say('Note saved. Copy notes from the pause menu');
-    }
+    if (saves && box.value.trim()) keep(box.value.trim());
     pages.onGo();
   };
   box.addEventListener('keydown', (e) => {
@@ -871,12 +926,13 @@ async function film(): Promise<void> {
   const resume = (): void => {
     if (demo.on) setTimeout(() => pages.open === 'clip' && pages.film === page && pages.onGo(), 1600);
   };
-  const page: Film = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), words: box, main: { label: 'Save', press: () => void keepIt() }, rows: demo.on ? [goOn, onward] : [goOn], note: `${(file.size / 1e6).toFixed(1)} MB. Attach it in the chat.` };
+  const words: Row = { label: 'Add Note', pad: true, press: () => type('Your note', box.value, (text) => { box.value = text ?? box.value; show(); }) };
+  const page: Film = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), words: box, main: { label: 'Save', press: () => void keepIt() }, rows: [words, ...(demo.on ? [goOn, onward] : [goOn])], note: `${(file.size / 1e6).toFixed(1)} MB. ${program ? 'Saves to the clips folder next to the game.' : 'Attach it in the chat.'}` };
   const show = (): void => {
     if (pages.open === 'clip' && pages.film === page) pages.draw();
   };
   const keepIt = async (): Promise<void> => {
-    page.note = await save(await noted(file, box.value), name).then(() => { resume(); return 'Saved. Attach it in the chat.'; }, () => 'Download blocked. Drag the image out instead.');
+    page.note = await save(await noted(file, box.value), name).then(() => { resume(); return program ? 'Saved in the clips folder next to the game.' : 'Saved. Attach it in the chat.'; }, () => 'Download blocked. Drag the image out instead.');
     show();
   };
   // While you type, no key does anything else.
@@ -910,7 +966,7 @@ async function film(): Promise<void> {
       show();
     };
     Object.assign(page, { main: { label: 'Send to Claude', press: () => void leave() }, note: '' });
-    page.rows.unshift({ label: 'Save as File', tip: `${(file.size / 1e6).toFixed(1)} MB, with your note embedded.`, press: () => void keepIt() });
+    page.rows.splice(1, 0, { label: 'Save as File', tip: `${(file.size / 1e6).toFixed(1)} MB, with your note embedded.`, press: () => void keepIt() });
   }
   if (pages.open !== 'clip') return;
   pages.film = page;
@@ -970,6 +1026,10 @@ function tool(what: Tool): void {
 controls.onTool = tool;
 controls.onDevice = () => {
   pages.device = controls.device;
+  document.documentElement.classList.toggle('pad', controls.device !== 'keys');
+  fits();
+  // Whoever takes the keyboard goes on writing there.
+  if (typing && controls.device === 'keys') typing.press('menu');
   lesson.draw(controls.device);
   panel.draw(controls.device);
   hinted = '';
@@ -1006,11 +1066,22 @@ function frame(now: number): void {
   before = now;
   // The press that opens a page must not also close it.
   const wasOpen = pages.open !== null;
+  controls.grounded = world.player.grounded;
+  controls.shelves = world.arm.shelves;
+  const { state } = controls.pads;
   controls.look(now, dt);
-  if (wasOpen && pages.open) {
+  if (controls.pads.lost && controls.active) pause('pause', 'Controller disconnected.');
+  else if (state !== controls.pads.state && pages.open === 'settings') pages.draw();
+  if (typing) {
+    const { step: way, pressed } = controls.pads;
+    if (way) typing.move(way[0], way[1]);
+    for (const button of pressed) typing?.press(button);
+    controls.release();
+  } else if (wasOpen && pages.open) {
     const { step: way, pressed } = controls.pads;
     if (way) pages.move(way[0], way[1]);
     if (pressed.includes('south')) pages.press();
+    else if (pages.open === 'title' && pressed.includes('menu')) pages.onGo();
     else if (pressed.includes('lb') || pressed.includes('rb')) pages.turn(pressed.includes('lb') ? -1 : 1);
     // The right button goes back one level. Menu and View close every page at once, except over the title.
     else if (pressed.includes('east') && pages.back()) opened = now;
@@ -1042,7 +1113,7 @@ function frame(now: number): void {
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? (world.arm.shelves ? 0.85 : world.powers.slow) : 0, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
-    wind: running ? windy() : 0,
+    wind: running ? windy() : 0, pour: running && (world.powers.flow?.t ?? 0) > 0 ? 1 : 0, hue: world.powers.hue,
     engines: running ? world.alarm.vehicles.filter((v) => v.phase !== 'wreck' && !(v.kind === 'tank' && v.phase === 'come' && v.t < 100)).map((v) => ({ id: v.id, kind: v.kind, x: v.x, y: v.y + 1, z: v.z, hard: Math.min(1, Math.hypot(v.vx, v.vy, v.vz) / 14), siren: v.kind === 'patrol' && v.phase === 'come' })) : [],
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
@@ -1130,7 +1201,8 @@ function show(part: number, paint = true): void {
   const gun = armed(world) && !world.powers.ride && world.arm.up > 0.5;
   dot.classList.toggle('gun', gun);
   dot.classList.toggle('steady', gun && world.arm.steady > 0.7);
-  const off = (angle: number): string => `${((Math.tan(angle) / Math.tan((view.camera.fov * Math.PI) / 360)) * innerHeight) / 2}px`;
+  // The dot is scaled with the rest of the interface, and so is any length given to it.
+  const off = (angle: number): string => `${((Math.tan(angle) / Math.tan((view.camera.fov * Math.PI) / 360)) * innerHeight) / 2 / ui}px`;
   dot.style.translate = gun ? `${off(-world.arm.yaw)} ${off(-world.arm.pitch)}` : '';
   dot.classList.toggle('mind', !gun && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
   focus.show(world, real, pages.open === null);

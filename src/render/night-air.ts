@@ -2,8 +2,10 @@ import { HalfFloatType, LinearFilter, Matrix4, NearestFilter, Vector3, WebGLRend
 import type { Area } from '../content/area.ts';
 import { AIR_PARS } from '../content/probes.ts';
 import { Press } from '../lab/art/grow/surfaces.ts';
-import { shared } from './light.ts';
+import { BLOCK_PARS, shared, sharedBlock } from './light.ts';
+import { MILE_PARS, mileUniforms } from './mile-light.ts';
 import { Smoke } from './smoke.ts';
+import { Stains } from './stains.ts';
 
 /** Between the bare picture and the lens: shadow where surfaces meet, and wet air that glows near every sign. Worked out at half size. */
 export class NightAir {
@@ -13,6 +15,7 @@ export class NightAir {
   /** Both in the size of the picture, with edges where the picture has them: the glow and the shadow, and the smoke. */
   private readonly full = new WebGLRenderTarget(8, 8, { count: 2, type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter });
   readonly smoke: Smoke;
+  readonly stains: Stains;
   private readonly press: Press;
   private readonly eye;
   private readonly look;
@@ -23,6 +26,7 @@ export class NightAir {
   constructor(renderer: WebGLRenderer, color: Texture, depth: Texture) {
     this.press = new Press(renderer);
     this.smoke = new Smoke(renderer, depth);
+    this.stains = new Stains(renderer, depth, this.smoke.grain);
     this.eye = { depth: { value: depth }, back: { value: new Matrix4() }, eye: { value: new Vector3() }, near: { value: 0.05 }, far: { value: 1500 }, tall: { value: 1 } };
     const place = /* glsl */ `
       uniform sampler2D depth; uniform mat4 back; uniform vec3 eye; uniform float near, far, tall;
@@ -30,7 +34,9 @@ export class NightAir {
       float deep(float d) { return near * far / (far - d * (far - near)); }`;
     this.look = Press.shader(/* glsl */ `out vec4 o; ${place}
       uniform highp sampler3D airR, airG, airB, grain; uniform float time;
+      ${BLOCK_PARS}
       ${AIR_PARS}
+      ${MILE_PARS}
       float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       void main() {
         float d = textureLod(depth, u, 0.0).r;
@@ -62,11 +68,15 @@ export class NightAir {
           float bank = textureLod(grain, w, 0.0).b * 0.7 + textureLod(grain, w * 2.7 + 0.4, 0.0).r * 0.5;
           float thick = 0.0085 * (0.25 + 2.0 * smoothstep(0.3, 0.85, bank));
           vec3 m = vec3(texture(airR, from).r, texture(airG, from).r, texture(airB, from).r) * inside.x * inside.y * inside.z;
+          // Out in the mile, every lamp stands in a cone of it.
+          float out_ = mileOut(at.xz);
+          if (out_ > 0.0 && at.y < 40.0) m += (mileAt(at.xz, 2.5) * 0.4 * (1.0 - smoothstep(5.0, 7.5, at.y)) + mileAt(at.xz, 5.0) * 0.5 * exp(-max(at.y, 0.0) / 11.0)) * out_;
           gone += thick * ds;
           glow += m * thick * ds * exp(-gone);
         }
         o = vec4(max(glow, vec3(0.0)), 1.0 - shut);
-      }`, { ...this.eye, airR: shared.airR, airG: shared.airG, airB: shared.airB, airFrom: shared.airFrom, airMany: shared.airMany, airCell: shared.airCell, airBetween: shared.airBetween, airHigh: shared.airHigh, airLayers: shared.airLayers, grain: this.smoke.grain, time: shared.time });
+      }`, { ...this.eye, ...mileUniforms, airR: shared.airR, airG: shared.airG, airB: shared.airB, grain: this.smoke.grain, time: shared.time });
+    this.look.uniformsGroups = [sharedBlock];
     this.blur = Press.shader(/* glsl */ `out vec4 o; ${place} uniform sampler2D from;
       void main() {
         vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, u, 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;
@@ -92,16 +102,22 @@ export class NightAir {
         return sum / all;
       }
       void main() { float z = deep(textureLod(depth, u, 0.0).r); o0 = near4(soft, z); o1 = near4(smoke, z); }`, { ...this.eye, soft: { value: this.soft.texture }, smoke: { value: this.smoke.target.texture } });
-    this.join = Press.shader(/* glsl */ `out vec4 o; uniform sampler2D from, soft, depth, smoke;
+    this.join = Press.shader(/* glsl */ `out vec4 o; uniform sampler2D from, soft, depth, smoke, stains;
       void main() {
         vec3 c = texture(from, u).rgb; vec4 s = texture(soft, u);
         if (!(dot(c, vec3(1.0)) < 1e4)) c = vec3(0.0);
         // Only your hands are left in the depth by now, and they are too close for any of this.
         if (texture(depth, u).r < 1.0) { o = vec4(c, 1.0); return; }
+        // Where a power was used the gray is gone: a surface takes on that color, its own comes out as well, and it glows a little.
+        vec4 k = texture(stains, u);
+        if (k.a > 0.003) {
+          vec3 hue = k.rgb / k.a; float lit = dot(c, vec3(0.3, 0.6, 0.1));
+          c = mix(c, hue * (lit * 1.9 + 0.035) + max(mix(vec3(lit), c, 1.9), vec3(0.0)) * 0.22, k.a);
+        }
         float bright = dot(c, vec3(0.3, 0.6, 0.1));
         vec4 m = texture(smoke, u);
         o = vec4((c * mix(s.a, 1.0, smoothstep(0.7, 2.5, bright))) * (1.0 - m.a) + m.rgb + s.rgb, 1.0);
-      }`, { from: { value: color }, soft: { value: this.full.textures[0] }, depth: { value: depth }, smoke: { value: this.full.textures[1] } });
+      }`, { from: { value: color }, soft: { value: this.full.textures[0] }, depth: { value: depth }, smoke: { value: this.full.textures[1] }, stains: { value: this.stains.target.texture } });
   }
 
   /** You are on another map, with other vents. */
@@ -113,6 +129,7 @@ export class NightAir {
     this.whole.setSize(width, height);
     this.full.setSize(width, height);
     this.smoke.resize(width, height);
+    this.stains.resize(width, height);
     for (const t of [this.half, this.soft]) t.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
   }
 
@@ -125,6 +142,7 @@ export class NightAir {
     press.run(this.look, this.half);
     press.run(this.blur, this.soft);
     this.smoke.draw(camera);
+    this.stains.draw(camera);
     press.run(this.rise, this.full);
   }
 

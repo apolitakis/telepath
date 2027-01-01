@@ -10,7 +10,7 @@ import type { Hands } from './hands.ts';
 import { onEdge, POSES, tempo } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import type { Crowd } from './people.ts';
-import { shared } from './light.ts';
+import { everywhere } from './light.ts';
 import type { Works } from './powers.ts';
 import { mannerOf, MANNERS, type Sparks } from './sparks.ts';
 import { feelingColor } from './thoughts.ts';
@@ -305,8 +305,8 @@ export class Casts {
       // The steady one takes the last place, unless something louder needs it.
       const held = i === 3 && !this.flashes[3] ? this.steady : null;
       const f = held ? { ...held, age: 0, life: 1 } : this.flashes[i];
-      shared.thoughtAt.value[i].set(f?.at.x ?? 0, f?.at.y ?? -99, f?.at.z ?? 0, f?.reach ?? 1);
-      shared.thoughtColor.value[i].copy(f?.color ?? INK).multiplyScalar(f ? f.power * (1 - f.age / f.life) ** 2 : 0);
+      everywhere.thoughtAt.value[i].set(f?.at.x ?? 0, f?.at.y ?? -99, f?.at.z ?? 0, f?.reach ?? 1);
+      everywhere.thoughtColor.value[i].copy(f?.color ?? INK).multiplyScalar(f ? f.power * (1 - f.age / f.life) ** 2 : 0);
     }
   }
 

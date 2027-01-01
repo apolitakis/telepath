@@ -15,8 +15,8 @@ let asked: Promise<void> | null = null;
 /** Reads both files, once. Needs no click, so it can begin with the page. Without them every sound has a plain stand-in. */
 export function loadSamples(from = new URL('sounds/', document.baseURI).href): Promise<void> {
   return (asked ??= Promise.all((Object.keys(TAKES) as Sheet[]).map(async (name) => {
-    const file = await fetch(`${from}${name}.wav`);
-    if (!file.ok) throw new Error(`${name}.wav: ${file.status}`);
+    const file = await fetch(`${from}${name}.flac`);
+    if (!file.ok) throw new Error(`${name}.flac: ${file.status}`);
     sheets.set(name, await new OfflineAudioContext(2, 1, 48_000).decodeAudioData(await file.arrayBuffer()));
   })).then(() => undefined, (e: unknown) => console.warn('The guns fall back to plain sounds.', e)));
 }

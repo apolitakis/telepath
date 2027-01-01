@@ -2,7 +2,7 @@ import { DoubleSide, Matrix4, ShaderMaterial, type Texture } from 'three';
 import type { Area, AreaRoom } from '../content/area.ts';
 import { linear } from '../content/looks.ts';
 import { GRAIN } from './grain.ts';
-import { LIGHT_PARS, shared, STANDING } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock, STANDING } from './light.ts';
 import { groundOf } from './markings.ts';
 import { MILE_SIDE } from './mile-light.ts';
 import { RIPPLES, rings } from './ripples.ts';
@@ -68,7 +68,6 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
     return mix(sum / all_, textureLod(wetPicture, q.xy / q.w, min(lod + 2.5, 7.0)).rgb, smoothstep(0.01, 0.08, lean_) * 0.22);
   }
 
-  uniform vec4 standA[${STANDING}], standB[${STANDING}];
   ${SHAPED}
   /** How much light people who stand close leave: less of all of it near their feet, and a soft shade away from the lamps. */
   float beside(vec3 place, vec3 n) {
@@ -132,7 +131,7 @@ const uniforms = { ...shared, ...surfaces, ...wet, ...rings };
 /** The block at night. Its corners come from render/block.ts, its surfaces from photographs. */
 export function nightBlock(vertexShader: string, lamps: { value: number }, area: Area, mile = false): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...uniforms, lamps }, defines: mile ? { OWN: 1, MILE: 1 } : { OWN: 1 }, vertexShader,
+    uniformsGroups: [sharedBlock], uniforms: { ...uniforms, lamps }, defines: mile ? { OWN: 1, MILE: 1 } : { OWN: 1 }, vertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D lightMap;
       uniform float lamps;
@@ -240,7 +239,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
 /** Everything that hangs and stands on the block at night, by what it's made of (the order is MATS in dress/shape.ts). */
 export function nightDress(vertexShader: string, art: { value: Texture | null }, area: Area): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...uniforms, art }, side: DoubleSide, vertexShader,
+    uniformsGroups: [sharedBlock], uniforms: { ...uniforms, art }, side: DoubleSide, vertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D art;
       varying vec3 vPlace, vNormal, vPaint, vLight;

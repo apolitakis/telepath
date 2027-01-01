@@ -1,5 +1,5 @@
 import { Color, FrontSide, ShaderMaterial, Vector4, type IUniform } from 'three';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 /** How one paint on a body looks: its color, and how it takes light. */
 export interface Paint {
@@ -50,7 +50,7 @@ export function bodyMaterial(paints: readonly Paint[], extra: Record<string, IUn
   return new ShaderMaterial({
     side: FrontSide,
     defines: { STEADY: 1 },
-    uniforms: {
+    uniformsGroups: [sharedBlock], uniforms: {
       ...shared, paints: { value: color }, kinds: { value: kind },
       /** Black ink from the hands upward: how far it has come, 0 to 1. */
       ink: { value: 0 },

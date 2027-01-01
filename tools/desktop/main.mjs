@@ -15,7 +15,7 @@ import { LOADS, page, SHORT } from './plan.mjs';
 
 const HERE = import.meta.dirname;
 const GAME = join(HERE, 'game');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.ktx2': 'application/octet-stream', '.wav': 'audio/wav' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.ktx2': 'application/octet-stream', '.flac': 'audio/flac' };
 const measuring = process.argv.includes('--bench');
 const short = process.argv.includes('--short');
 

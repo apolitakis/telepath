@@ -692,7 +692,7 @@ pages.tools = (): Row[] => {
     { label: 'Tutorial', value: () => (done(SYSTEMS[system].id) ? 'Replay' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} Steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'Practice this power set step by step on the training rooftop.' },
     { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
     ...(basic() ? [] : [{ label: 'Flight', value: () => (world.powers.wings ? 'All Power Sets' : 'Lucid Only'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Which power sets can fly. Press Jump in mid-air to take off.' }]),
-    { head: 'Scenario', label: 'Map', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'Plaza, the training Rooftop, or the Crossing, a full city block.' },
+    { head: 'Scenario', label: 'Map', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'Plaza, the training Rooftop, or the Crossing, a square mile of city streets and towers.' },
     { label: 'Encounter', value: () => (high() ? 'Rooftop' : waiting()[waits].name), change: (by) => { quit(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Restarts with a different group of characters.' },
     startOver,
     { label: 'Spawn Character', value: () => KINDS[CROWD[adds]].name, change: (by) => void (adds = cycle(CROWD.length, adds, by)), press: () => add(CROWD[adds]), tip: 'Select to spawn one in front of you.' },

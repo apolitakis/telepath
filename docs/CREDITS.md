@@ -23,7 +23,7 @@ Everything in the game that somebody else made, and where it came from. All of i
 | The android on the big screen, `public/screen/android.webp`: the shape of its mask, its lashes and brows | The same MakeHuman files. Everything else on it is our own, from `tools/screen` |
 | The bodies in `src/lab/art/forge/people` | MakeHuman's base mesh and shape targets, CC0 since 2020. Skeleton, weights, clothes and skin are our own, from `tools/forge` |
 | Every gunshot, and most of what hands do to a gun, in `public/sounds` | The Free Firearm Sound Library by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney (Still North Media, 2014), by way of `github.com/buddingmonkey/FreeFirearmsSFXLibrary`. Also at `opengameart.org/content/the-free-firearm-sound-library`. Which folder became which gun: `tools/bang/recipe.py` |
-| Stone, steel, dishes, cloth, straps and punches under the bullets, in `public/sounds/hands.wav` | Kenney, Impact Sounds and RPG Audio, by way of npm `game-sound-effects` 0.2.6 |
+| Stone, steel, dishes, cloth, straps and punches under the bullets, in `public/sounds/hands.flac` | Kenney, Impact Sounds and RPG Audio, by way of npm `game-sound-effects` 0.2.6 |
 | Brass cases on the ground, in the same file | Anthousai on Freesound, 337234, 337235 and one more, by way of the same package |
 
 ## Code

@@ -1,11 +1,11 @@
 import { BackSide, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry } from 'three';
 import { GRAIN } from './grain.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 /** The sky with its sun and slow clouds. */
 export function skyMesh(): Mesh {
   const mesh = new Mesh(new SphereGeometry(400, 48, 24), new ShaderMaterial({
-    uniforms: shared, side: BackSide, depthWrite: false,
+    uniformsGroups: [sharedBlock], uniforms: shared, side: BackSide, depthWrite: false,
     vertexShader: /* glsl */ `
       varying vec3 vWay;
       void main() {
@@ -47,7 +47,7 @@ export function seaMesh(): Mesh {
   g.rotateX(-Math.PI / 2);
   g.translate(0, -3.2, 243.4);
   const mesh = new Mesh(g, new ShaderMaterial({
-    uniforms: shared,
+    uniformsGroups: [sharedBlock], uniforms: shared,
     vertexShader: /* glsl */ `
       varying vec3 vPlace;
       void main() {

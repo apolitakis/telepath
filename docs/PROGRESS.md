@@ -30,6 +30,15 @@
 
 **The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, the guns in three places beside the old ones, minds and Spike in versions, see `docs/SOUND.md`.
 
+## The private page
+
+One version of it holds 256 MiB, all files together, and refuses a publish that goes over. Alex's rule is to add detail and not to worry about file size, so make room without taking detail away. `npm run build` says how much is left.
+
+- Publish files from `dist`, never from `public`: models there are squeezed to about half
+- The recordings are FLAC, a third of the WAV, sample for sample
+- `IDLE` in `tools/pack.ts` leaves out models that no map shows
+- Next, when it's full again: the 40 pictures in `night` and `screen` (24 MB) can go to the page's assets, which have 1 GB of their own. The game then needs a list of their addresses
+
 ## Not verified
 
 - **Frame rate on a real graphics card.** Every machine so far draws in software. `?perf` shows it

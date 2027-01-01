@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import SHEETS from '../src/assets/gun-sounds.json';
 import { around, type Feeler } from '../src/audio/walls.ts';
@@ -24,9 +24,9 @@ describe('the recordings', () => {
   });
 
   it('lists only what the files hold', () => {
-    // 48,000 samples of 16 bits a second, and the shots in stereo.
-    for (const [sheet, bytes] of [['shots', 192_000], ['hands', 96_000]] as const) {
-      const long = statSync(`public/sounds/${sheet}.wav`).size / bytes;
+    for (const sheet of ['shots', 'hands'] as const) {
+      // A FLAC file says at its start how many samples it has, 48,000 a second.
+      const long = Number(readFileSync(`public/sounds/${sheet}.flac`).readBigUInt64BE(18) & 0xf_ffff_ffffn) / 48_000;
       const takes = Object.values(SHEETS[sheet]).flatMap((parts) => Object.values(parts as Record<string, number[][]>).flat());
       for (const [at, seconds, loudest] of takes) {
         expect(at + seconds).toBeLessThanOrEqual(long);

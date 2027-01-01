@@ -192,12 +192,12 @@ export const ARMS: Record<GunId, Look> = {
   },
   dart: {
     files: ['dart', 'dart-barrel', 'dart-needle'], muzzle: [0, 0.062, -0.247], port: null, brass: 0, flame: 0, throws: 0.35,
-    up: pose('dart', [0.1, -0.108, -0.42]), load: pose('dart', [0.115, -0.085, -0.43], [0.25, 0.35, -0.16], DOWN),
+    up: pose('dart', [0.1, -0.108, -0.42]), load: pose('dart', [0.12, -0.12, -0.43], [0.84, 0.34, -0.2], DOWN),
     move({ parts }, now) {
       const t = now.load;
       const [barrel, needle] = [parts['dart-barrel'], parts['dart-needle']];
       const open = t < 0 ? 0 : ease(t, 0.03, 0.14) - ease(t, 0.76, 0.85);
-      around(barrel, [0, 0.032, -0.092], -0.84 * open);
+      around(barrel, [0, 0.032, -0.092], -0.5 * open);
       needle.visible = t > 0.16 && t < 0.62;
       const out = 0.16 * (1 - ease(t, 0.2, 0.5)) + 0.02 * (1 - ease(t, 0.5, 0.56));
       n.copy(barrel.matrix).multiply(m.makeTranslation(-out * 0.15, 0.062 + out * 0.25, -0.042 + out)).decompose(needle.position, needle.quaternion, needle.scale);

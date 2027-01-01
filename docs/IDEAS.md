@@ -326,7 +326,19 @@ Alex liked the particles behind you in flight, and asked what they are, what els
 
 Unproven until Alex plays: whether Burst has enough weight, and whether the city gets too colorful after ten minutes
 
-## Round 22: what does a city full of cars give somebody who flies?
+## Round 22: what does the ground know about how you landed?
+
+**Question:** Alex wants ground that breaks the way it does in The Matrix when somebody falls from high up: the building crumbles a bit, and a spiderweb of cracks runs through the concrete. How deep does the damage go?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| A picture of cracks | A flat decal that grows with the speed | Dropped. It reads as paint as soon as you walk around it, and these streets are seen from close up |
+| **Slabs that really break** | Every landing makes its own fracture: cracks that fork, rings, plates that lean and sink. They have depth, so you look down into the gaps, and they climb curbs and walls, and run down ledges. Chunks fly and stay | Built |
+| Nothing under the street (the strange one) | Through the cracks you see what the city rests on once nobody agrees on it: light, and no ground | A trace of it is built: a green glimmer deep in the gaps, gone within half a second. More of it took the weight out of the concrete |
+
+**Verdict:** the depth does it, and the chunks that stay. A full leap leaves a small web, a tower leaves a hole as wide as a lane, so the street shows how you got there. Whether it stays special when every second jump cracks something is for Alex to say. The speeds are `BREAKS` and `SLAMS` in `src/sim/world.ts`.
+
+## Round 23: what does a city full of cars give somebody who flies?
 
 **Question:** Alex wants more cars, better ones, and some that have landed. A thousand more of the same hull would be a screensaver. What makes them worth looking at twice, and worth something to a player?
 

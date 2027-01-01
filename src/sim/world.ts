@@ -43,6 +43,8 @@ export interface Happening {
     | 'join' | 'unjoin' | 'order' | 'breath' | 'shout'
     // Lucid: a leap, feet on a wall and off it, and the hard way down. Time crawls, and runs again. Somebody is gripped, pushed, lunged at, struck, or hits a wall.
     | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'crawl' | 'resume' | 'grip' | 'push' | 'recoil' | 'lunge' | 'kick' | 'thud' | 'boom' | 'burst'
+    // You came down so hard that the ground broke. How is the speed.
+    | 'crater'
     // A hand goes up against bullets, one stops, they fall, or go home, and one goes past. A gun leaves a hand. Nothing left, and somebody can't believe it.
     | 'palm' | 'stopped' | 'spill' | 'return' | 'close' | 'snatch' | 'spent' | 'awe'
     // Vivid: a burst, every few ticks of a stream, somebody who runs over, and a color that is let go.
@@ -256,6 +258,10 @@ const HANDS = BUTTON.spike | BUTTON.left | BUTTON.right | BUTTON.next | BUTTON.p
 /** How loud feet are, in meters of walking. */
 const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0, leap: 5, wall: 5, kickoff: 5, plunge: 0, slam: 26 } as const;
 
+/** Meters a second at which the ground gives way: a full leap, or less of a fall when you throw yourself down. */
+const BREAKS = 17;
+const SLAMS = 11;
+
 export function step(w: World, input: InputFrame): void {
   w.happened = [];
   const p = w.player;
@@ -284,6 +290,7 @@ export function step(w: World, input: InputFrame): void {
       // Creeping is nearly silent, and running isn't.
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
+      if (how > (what === 'slam' ? SLAMS : BREAKS) && (what === 'slam' || what === 'land')) tell(w, 'crater', what === 'slam' ? how * 1.2 : how, p.x, p.y, p.z, PLAYER, how);
     }, w.place.air);
     if (!armed(w)) strike(w, input);
     // Both hands hold the air.

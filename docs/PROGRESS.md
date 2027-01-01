@@ -2,7 +2,7 @@
 
 **Current milestone:** M6, Night city. Alex played M5 and asked for lifelike visuals, a dark neon city, power systems to switch between, tutorials and a debug menu
 
-**Just landed:** six kinds of flying cars, about 3,300 of them in the air over the square mile and 2,900 landed on curbs, lots and roofs, and 540 that come down and leave again. How they work: Cars in `docs/NIGHT.md`, Round 22 in `docs/IDEAS.md`
+**Just landed:** six kinds of flying cars, about 3,300 of them in the air over the square mile and 2,900 landed on curbs, lots and roofs, and 540 that come down and leave again. How they work: Cars in `docs/NIGHT.md`, Round 23 in `docs/IDEAS.md`
 
 **Before that:** the crossing is the middle of a square mile of streets and 400 towers, and every roof can be landed on. How it is built is in `docs/NIGHT.md`, The square mile. Ninety people walk the streets around you: `src/sim/passers.ts`, and their ways are `src/sim/ways.ts`
 
@@ -11,6 +11,8 @@
 **Also new:** flying, seen from behind: `src/sim/flight.ts` holds the rules, `src/app/behind.ts` the camera and how far you lean, `src/app/steer.ts` what left and right do, `src/render/flier.ts` how the body holds itself, `wake.ts` and `wind.ts` what the air does, `src/audio/gale.ts` the wind. Jump in the air takes off. One roof can be landed on, `src/content/skydeck.ts` and `src/render/dress/skydeck.ts`, with air light of its own (`high` in `src/content/area.ts`). Before it: a demonstration that plays every power of every system by itself, from the title, the page of powers or `?demo=mirage` (`src/content/demo.ts`, `src/app/demo.ts`). Before it: Alex's second round of notes: Esc closes the menu, a smooth crouch, hands that press on the edge in a climb, smooth edges before the haze (`src/render/finish.ts`, `night-air.ts`), plants in earth (`src/render/dress/green.ts`) and notes with clips (`src/app/clip.ts`). Before it: a second map, the crossing: 136 by 112 meters, a skyscraper on every corner, four levels that each join all corners (`src/content/district.ts`, and More than one map in `docs/NIGHT.md`). Before it: the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
 
 **Color:** what flies off your hands is what people gave away. Burst and Stream are on from the start, and powers leave color where they land. The idea, the code and six powers that could follow: `docs/VIVID.md`
+
+**Broken ground:** a hard landing cracks streets, roofs, curbs and walls, with depth, and chunks that stay. `src/render/fracture.ts` breaks the slab, `crater-paint.ts` draws it, `craters.ts` decides which surfaces it touches. Round 22 in `docs/IDEAS.md`. In `tools/play.ts`, `raise 60` lifts you for a fall
 
 **Police:** witnesses call them, and what gets through decides who comes, from two guards to a gunship and a tank. Rules in `src/sim/alarm.ts` and `vehicles.ts`, numbers in `src/content/alarm.ts`, drawn by `src/render/vehicles.ts` and `src/ui/wanted.ts`, Round 20 in `docs/IDEAS.md`. Wanted Level in the debug menu or `?wanted=5` goes straight there. Next for it: patrols and tanks that come down the streets of the larger city, and a Chorus that shares one picture of you
 

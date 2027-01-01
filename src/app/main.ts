@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
-import { ACT, AREAS, BLOCK, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_PEOPLE, ROOFTOP, SHAPE, SITUATIONS, STANDS, START, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
+import { ACT, AREAS, ARMOR, BLOCK, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_PEOPLE, ROOFTOP, SHAPE, SITUATIONS, STANDS, START, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
+import { armed, gunNear, newArm, take } from '../sim/guns.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
 import { FEELINGS, PLAYER, sideOf } from '../sim/mind.ts';
@@ -143,9 +144,20 @@ function say(text: string, forSeconds = 1.6): void {
 }
 let quiet = 0;
 
+/** Guns are an experiment, and one setting takes them out. */
+function holster(): void {
+  const { arm } = world;
+  const on = settings.guns > 0 && !lesson.plan;
+  if (on === (arm.kinds !== null)) return;
+  Object.assign(arm, newArm(on ? { ...arm, kinds: GUNS, armor: ARMOR } : undefined));
+}
+/** How often you have fired, until you know who could help. */
+let fired = 0;
+
 function tick(input: InputFrame): void {
+  holster();
   const held = world.powers.memory?.who;
-  listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone;
+  listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone && world.arm.deaf === 0;
   step(world, input);
   view.happen(world);
   sound.happen(world.happened);
@@ -196,6 +208,12 @@ function tick(input: InputFrame): void {
     else if (e.what === 'refuse') say(e.how < 1 ? 'Too set on you. Daze them with Spikes first' : world.people[e.who - 1].kind.flies ? 'Nobody in there. Follow the thread' : world.people[e.who - 1].shut ? 'The helmet shuts you out' : 'Not twice', 1.4);
     else if (e.what === 'hush' && e.who === PLAYER) say('Hushed. Nothing leaves your head for a while', 2.6);
     else if (e.what === 'thing') sayThing();
+    else if (e.what === 'draw') first('draw', 'Nobody ever taught you this. Watch it wander', 3);
+    else if (e.what === 'fire' && ++fired === 7) first('lend', 'Listen to a guard as you aim. They know how', 3.6);
+    else if (e.what === 'ping') first('ping', 'Armor. It holds for a few', 2.4);
+    else if (e.what === 'plate') first('plate', 'That plate is gone. Yellow is soft', 3);
+    else if (e.what === 'rob') first('rob', 'Theirs now. There’s no second magazine', 2.8);
+    else if (e.what === 'toss') first('toss', 'Empty, and still heavy', 2.4);
     else if (e.what === 'keys') first('keys', 'Their keys are yours');
     else if (e.what === 'cover') first('cover', 'The crowd covers it');
     else if (e.what === 'ring') first('ring', 'They heard that', 2);
@@ -209,6 +227,7 @@ function tick(input: InputFrame): void {
     else if (e.what === 'tie' && e.how < 1) say('Now somebody else', 1.4);
     else if (e.what === 'tie') first('tie', 'What one feels, the other feels');
   }
+  if (world.arm.from > 0 && world.arm.steady > 0.6) first('steady', 'Their training, in your hand. The bang breaks it', 3.4);
   if (listening && world.prize && world.prize.by < 0 && !world.prize.won) first('where', 'Up there. Every mind here knows a way in', 3.5);
   if (word.style.opacity === '0' && world.people.some((p) => {
     const b = p.mind.where.get(PLAYER);
@@ -236,6 +255,8 @@ function rumble(): void {
     else if (what === 'crack') pads.rumble(1, 0.8, 190, now);
     else if (what === 'take' || what === 'throw' || what === 'knot' || what === 'enter') pads.rumble(0.35, 0.7, 110, now);
     else if (what === 'tie' || what === 'lie' || what === 'trade' || what === 'forget' || what === 'twitch') pads.rumble(0.1, 0.6, 70, now);
+    else if (what === 'fire') pads.rumble(0.55, 0.9, 70, now);
+    else if (what === 'plate') pads.rumble(0.5, 0.4, 90, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
     else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
   }
@@ -460,6 +481,16 @@ pages.tools = (): Row[] => {
     } },
     { label: 'Time', value: () => ['Stands still', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'You always move. Stands still stops only the others.' },
     { label: 'Minds', value: () => (showMinds ? 'All five parts' : 'When you Listen'), change: () => void (showMinds = !showMinds), tip: 'What they see, believe, feel, want and remember.' },
+    ...(settings.guns > 0 ? [{ label: 'Gun', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Put away'), change: () => {
+      // Around in a circle: the pistol, a guard's, none.
+      holster();
+      const { arm } = world;
+      if (arm.out && arm.kind === 'taken') {
+        take(arm, 'pistol');
+        arm.out = false;
+      } else if (arm.out) take(arm, 'taken');
+      else arm.out = true;
+    }, tip: 'Weak on purpose. Turn guns off for good on the pause page.' }] : []),
     { label: 'Hits', value: () => (safe ? 'Can’t stop you' : 'Knock you out'), change: () => { safe = !safe; world.mercy = safe || high(); } },
     { label: 'City', value: () => (SETTINGS.city.levels as readonly string[])[settings.city], change: (by) => { settings.city = cycle(CITIES.length, settings.city, by); pages.onSet(); } },
     { label: 'Save a clip', press: () => void film(), tip: 'The last 5 seconds you played, as a small file.' },
@@ -648,6 +679,8 @@ function tool(what: Tool): void {
   } else if (what === 'minds') {
     showMinds = !showMinds;
   } else if (what === 'reset') {
+    // With a gun in your hand the same key loads it.
+    if (world.arm.out) return;
     restart();
     say('Start over');
   }
@@ -734,12 +767,13 @@ function offers(): void {
   const door = pages.open || stand ? null : doorAhead(world);
   const post = !pages.open && !stand && postAhead(world);
   const prize = !pages.open && prizeAhead(world);
-  const now = [stand?.kit, where, lesson.plan?.id, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : shutTo(world, door) ? 'locked' : 'open'), post && waits, prize, controls.device].join();
+  const gun = !pages.open && !stand && !door && !post && !prize && gunNear(world) !== null;
+  const now = [stand?.kit, where, lesson.plan?.id, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : shutTo(world, door) ? 'locked' : 'open'), post && waits, prize, gun, controls.device].join();
   if (now === offered) return;
   offered = now;
-  offer.hidden = !stand && !door && !post && !prize;
+  offer.hidden = !stand && !door && !post && !prize && !gun;
   offer.classList.toggle('stand', stand !== null);
-  const key = (action: 'use' | 'left' | 'right'): HTMLElement => prompt(action, controls.device);
+  const key = (action: 'use' | 'left' | 'right' | 'gun'): HTMLElement => prompt(action, controls.device);
   if (stand && high() && !lesson.plan) {
     const s = SYSTEMS.find((o) => o.id === taughtBy(stand.kit))!;
     offer.replaceChildren(h('h2', null, s.name), h('p.wide', null, s.line), h('p.learn', null, key('use'), h('b', null, finished().includes(s.id) ? 'Learn it again' : 'Learn it')));
@@ -748,6 +782,7 @@ function offers(): void {
     offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), stand.left === 'borrow' ? h('p', null, prompt('next', controls.device), h('b', null, 'Change'), h('span', null, 'Feeling, memory, legs or self')) : null, h('p.both', null, key('use'), h('b', null, 'Take both'))].filter((e) => e !== null));
   } else if (post) offer.replaceChildren(key('use'), high() ? 'Down to the city' : waiting()[afterThis()].name);
   else if (prize) offer.replaceChildren(key('use'), 'Take it');
+  else if (gun) offer.replaceChildren(key('gun'), 'Take their gun');
   else if (door) offer.replaceChildren(key('use'), shutTo(world, door) ? 'Locked' : door.wide ? 'Close' : 'Open');
 }
 
@@ -784,7 +819,12 @@ function show(part: number, paint = true): void {
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening, showMinds);
   voices.root.hidden = pages.open !== null;
   dot.hidden = pages.open !== null;
-  dot.classList.toggle('mind', mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
+  const gun = armed(world) && !world.powers.ride && world.arm.up > 0.5;
+  dot.classList.toggle('gun', gun);
+  dot.classList.toggle('steady', gun && world.arm.steady > 0.7);
+  const off = (angle: number): string => `${((Math.tan(angle) / Math.tan((view.camera.fov * Math.PI) / 360)) * innerHeight) / 2}px`;
+  dot.style.translate = gun ? `${off(-world.arm.yaw)} ${off(-world.arm.pitch)}` : '';
+  dot.classList.toggle('mind', !gun && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
   offers();
   hints();
 }

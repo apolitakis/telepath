@@ -36,7 +36,7 @@ interface Flight {
   high?: number;
 }
 /** What a hand does for a moment, before it goes back to what the body does. */
-interface Move {
+export interface Move {
   pose: Pose;
   stiff: number;
   damp: number;

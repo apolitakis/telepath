@@ -2,6 +2,7 @@ import { Bone, BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, Plan
 import { FEELING } from '../content/feelings.ts';
 import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
 import { headOf, newPerson, type Person } from '../sim/people.ts';
+import type { Zone } from '../sim/guns.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial } from './body.ts';
@@ -11,6 +12,7 @@ import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 import { Real, realOf, type Joints } from './real.ts';
 import { shared } from './light.ts';
 import { thing } from './things.ts';
+import type { Mark } from './wounds.ts';
 
 type Triple = readonly [number, number, number];
 const v = (t: Triple, side = 1): Vector3 => new Vector3(t[0] * side, t[1], t[2]);
@@ -79,6 +81,10 @@ export interface Shown {
   readonly head: Vector3;
   readonly muzzle: Vector3;
   update(p: Person, tick: number, part: number, frame: number, seconds: number, eye?: Vector3): void;
+  /** A bullet ended in them. */
+  mark?(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void;
+  /** Somebody took their gun. */
+  disarm?(): void;
 }
 
 /** One body: bones that answer to a Person of the rules. */
@@ -198,6 +204,16 @@ class Body implements Shown {
     this.from = this.to;
   }
   private phone: Group | null = null;
+  private shot = false;
+
+  mark(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void {
+    this.shot = true;
+    this.real?.mark(place, way, zone, mark);
+  }
+
+  disarm(): void {
+    if (this.gun && this.gunShade) this.gun.visible = this.gunShade.visible = false;
+  }
 
   private reach(p: Person): void {
     this.from = this.to;
@@ -256,7 +272,9 @@ class Body implements Shown {
       whip.vhz -= x * 21 * how;
       whip.vcx += z * 7 * how;
       whip.vcz -= x * 7 * how;
-      this.struck = how;
+      // A mind that was hit lights up in its color. A body that was hit doesn't.
+      this.struck = this.shot ? 0 : how;
+      this.shot = false;
       this.still = how > 1 ? 0.085 : 0.035;
       if (p.down) [this.fallX, this.fallZ] = [x, z];
     }

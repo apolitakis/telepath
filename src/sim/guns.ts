@@ -84,8 +84,8 @@ export interface Arm {
   plates: Map<number, Record<Zone, number>>;
   /** Fallen guards whose guns are gone. */
   robbed: number[];
-  /** The last bullet that found somebody, and where: for whoever draws the mark. */
-  struck: { who: number; x: number; y: number; z: number; dx: number; dy: number; dz: number } | null;
+  /** Where the last bullet ended, and in whom, or -1: for whoever draws the mark. */
+  struck: { who: number; zone: Zone; thrown: boolean; x: number; y: number; z: number; dx: number; dy: number; dz: number } | null;
 }
 
 const SPEED = 130;
@@ -194,7 +194,7 @@ function draw(w: World): void {
     arm.robbed.push(fallen.id);
     take(arm, 'taken');
     arm.out = true;
-    return tell(w, 'rob', 1, fallen.x, fallen.y + 0.4, fallen.z, PLAYER);
+    return tell(w, 'rob', 1, fallen.x, fallen.y + 0.4, fallen.z, fallen.id);
   }
   arm.out = !arm.out;
   arm.load = arm.want = 0;
@@ -327,6 +327,7 @@ function fly(w: World, b: Bullet): boolean {
   b.y += b.dy * t;
   b.z += b.dz * t;
   b.age++;
+  if (who || wall) w.arm.struck = { who: who?.id ?? -1, zone, thrown: b.thrown, x: b.x, y: b.y, z: b.z, dx: b.dx, dy: b.dy, dz: b.dz };
   if (who) struck(w, who, zone, b);
   else if (wall) tell(w, b.thrown ? 'clatter' : 'hole', 1, b.x, b.y, b.z, -1, b.thrown ? 14 : 0);
   return who !== null || wall !== null || b.age > 60;
@@ -379,7 +380,6 @@ const sees = (o: Person): boolean => (o.mind.sees.get(PLAYER) ?? 0) >= 1;
 
 function struck(w: World, o: Person, zone: Zone, b: Bullet): void {
   const how = { dx: b.dx * 1.6, dz: b.dz * 1.6, by: PLAYER };
-  w.arm.struck = { who: o.id, x: b.x, y: b.y, z: b.z, dx: b.dx, dy: b.dy, dz: b.dz };
   if (o.kind.flies) {
     tell(w, 'ping', 1, b.x, b.y, b.z, o.id);
     return hit(w, o, { hurt: b.hurt, daze: 12, ...how });

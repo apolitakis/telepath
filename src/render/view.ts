@@ -12,6 +12,7 @@ import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
 import { FLAT } from './street-life.ts';
 import { clouds } from './smoke.ts';
+import { Guns } from './guns.ts';
 import { loadHands } from './hand-skin.ts';
 import { loadPeople } from './real.ts';
 import { Hands } from './hands.ts';
@@ -76,6 +77,7 @@ export class View {
   readonly casts = new Casts(this.sparks);
   readonly thoughts = new Thoughts();
   readonly works = new Works(this.sparks);
+  readonly guns = new Guns(this.sparks);
   /** The stands of the place you are in. */
   stands: Stands;
   private readonly places = new Map<Place['boxes'], Stands>();
@@ -119,10 +121,11 @@ export class View {
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.sparks.mesh);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.sparks.mesh);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
+    this.hands.root.add(this.guns.held);
     this.handScene.add(this.hands.root);
     this.movingShade.add(this.crowd.shade);
   }
@@ -178,6 +181,7 @@ export class View {
       this.furnish(next);
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
+      this.guns.arm();
     }
     if (next.city) next.city.group.visible = night;
     this.day.visible = !night;
@@ -239,12 +243,14 @@ export class View {
   happen(world: World): void {
     this.casts.happen(world, world.happened, this.hands, this.crowd);
     this.works.happen(world, world.happened, this.hands, this.crowd, this.casts);
+    this.guns.happen(world, world.happened, this.hands, this.crowd, this.casts);
   }
 
   /** The world starts over. */
   reset(): void {
     this.casts.reset();
     this.works.reset();
+    this.guns.reset();
     this.sparks.reset();
     this.thoughts.reset();
   }
@@ -294,10 +300,11 @@ export class View {
     stage.doors.update(world.space.doors);
     this.crowd.update(world, part, seconds, this.camera.position);
     this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
-    this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works);
+    this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 });
+    this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'));
     this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];
     this.sparks.update(seconds, this.hands.left.palm(new Vector3()), this.hands.right.palm(new Vector3()));
     this.stands.update(world, this.camera, passed, seconds);

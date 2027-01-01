@@ -10,6 +10,8 @@
 
 **Color:** what flies off your hands is what people gave away. Burst and Stream are on from the start, and powers leave color where they land. The idea, the code and six powers that could follow: `docs/VIVID.md`
 
+**Broken ground:** a hard landing cracks streets, roofs, curbs and walls, with depth, and chunks that stay. `src/render/fracture.ts` breaks the slab, `crater-paint.ts` draws it, `craters.ts` decides which surfaces it touches. Round 22 in `docs/IDEAS.md`. In `tools/play.ts`, `raise 60` lifts you for a fall
+
 **Police:** witnesses call them, and what gets through decides who comes, from two guards to a gunship and a tank. Rules in `src/sim/alarm.ts` and `vehicles.ts`, numbers in `src/content/alarm.ts`, drawn by `src/render/vehicles.ts` and `src/ui/wanted.ts`, Round 20 in `docs/IDEAS.md`. Wanted Level in the debug menu or `?wanted=5` goes straight there. Next for it: patrols and tanks that come down the streets of the larger city, and a Chorus that shares one picture of you
 
 **Guns:** eight of them, each for one job, chosen from shelves that rush in while you hold the gun button. Rules in `src/sim/guns.ts`, parts and hands in `src/render/armory.ts`, Rounds 15 and 19 in `docs/IDEAS.md`. The setting Firearms takes them out. Their sounds are recordings (Guns in `docs/SOUND.md`)

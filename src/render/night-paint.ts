@@ -15,7 +15,8 @@ export const wet = { wetPicture: { value: null as Texture | null }, wetMatrix: {
 const v3 = (v: readonly number[]): string => `vec3(${v.map((c) => c.toFixed(4)).join(', ')})`;
 const inRooms = (rooms: readonly AreaRoom[], name: string, call: (r: AreaRoom) => readonly number[]): string => `const vec3 ${name}[${rooms.length}] = vec3[${rooms.length}](${rooms.map((r) => v3(call(r))).join(', ')});`;
 
-const common = ({ id, rooms }: Area): string => /* glsl */ `
+/** What every shader of the night's surfaces begins with. */
+export const nightCommon = ({ id, rooms }: Area): string => /* glsl */ `
   uniform sampler2D wetPicture;
   uniform mat4 wetMatrix;
   uniform float wetOn, wetLevel, time, waterSamples;
@@ -126,12 +127,12 @@ const common = ({ id, rooms }: Area): string => /* glsl */ `
   }
 `;
 
-const uniforms = { ...shared, ...surfaces, ...wet, ...rings };
+export const nightUniforms = { ...shared, ...surfaces, ...wet, ...rings };
 
 /** The block at night. Its corners come from render/block.ts, its surfaces from photographs. */
 export function nightBlock(vertexShader: string, lamps: { value: number }, area: Area, mile = false): ShaderMaterial {
   return new ShaderMaterial({
-    uniformsGroups: [sharedBlock], uniforms: { ...uniforms, lamps }, defines: mile ? { OWN: 1, MILE: 1 } : { OWN: 1 }, vertexShader,
+    uniformsGroups: [sharedBlock], uniforms: { ...nightUniforms, lamps }, defines: mile ? { OWN: 1, MILE: 1 } : { OWN: 1 }, vertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D lightMap;
       uniform float lamps;
@@ -139,7 +140,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
       varying vec2 vSheet, vFoot;
       varying vec4 vEdges;
       flat varying int vSkin, vTall;
-      ${common(area)}
+      ${nightCommon(area)}
       void main() {
         vec3 n0 = normalize(vNormal), a = abs(n0);
         vec3 right = a.x > 0.5 ? vec3(0.0, 0.0, -sign(n0.x)) : vec3(a.y > 0.5 ? 1.0 : sign(n0.z), 0.0, 0.0);
@@ -239,13 +240,13 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
 /** Everything that hangs and stands on the block at night, by what it's made of (the order is MATS in dress/shape.ts). */
 export function nightDress(vertexShader: string, art: { value: Texture | null }, area: Area): ShaderMaterial {
   return new ShaderMaterial({
-    uniformsGroups: [sharedBlock], uniforms: { ...uniforms, art }, side: DoubleSide, vertexShader,
+    uniformsGroups: [sharedBlock], uniforms: { ...nightUniforms, art }, side: DoubleSide, vertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D art;
       varying vec3 vPlace, vNormal, vPaint, vLight;
       varying vec2 vUv;
       flat varying int vKind;
-      ${common(area)}
+      ${nightCommon(area)}
 
       /** A room behind a pane, worked out from where you look in. */
       vec3 behind(vec2 p, vec3 d, float id) {
@@ -309,6 +310,10 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
           float id = floor((p.x + 8.0) / 16.0);
           vec2 q = vec2(p.x - id * 16.0, p.y);
           vec3 d = -look;
+          // Glass is flat, so its own right and up follow from the way it faces. Worked out from corner to corner of a pixel, they'd tremble.
+          vec3 level = normalize(cross(vec3(0.0, 1.0, 0.0), n0));
+          right = level * (dot(level, right) < 0.0 ? -1.0 : 1.0);
+          up = cross(n0, level);
           vec3 in_ = vec3(dot(d, right), dot(d, up), max(0.03, dot(d, -n0)));
           // The height of the pane's middle, the same all over it.
           float mid = floor((vPlace.y - p.y) * 4.0 + 0.37);

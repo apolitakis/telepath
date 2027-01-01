@@ -89,7 +89,9 @@ function lampposts(s: Shape): void {
 function store(s: Shape, k: number, w: number): void {
   const r = s.rng;
   const warm = [0xffd9a0, 0xe6f2ff, 0xffc489, 0xfff3da, 0xd6ffe9][k % 5];
-  const pane = (x0: number, x1: number, y0: number, y1: number, z: number): void => s.grid(1, 1, (u, v) => [lerp(x0, x1, u), lerp(y0, y1, v), z], { mat: 'pane', color: warm, uv: (u, v) => [(u - 0.5) * (x1 - x0) + 16 * (40 + k), (v - 0.5) * (y1 - y0)] }, () => [0, 0, -9]);
+  // Which room lies behind it. A high number here leaves the card too few digits for the millimeters, and the glass breaks into squares.
+  const room = 16 * (k % 60);
+  const pane = (x0: number, x1: number, y0: number, y1: number, z: number): void => s.grid(1, 1, (u, v) => [lerp(x0, x1, u), lerp(y0, y1, v), z], { mat: 'pane', color: warm, uv: (u, v) => [(u - 0.5) * (x1 - x0) + room, (v - 0.5) * (y1 - y0)] }, () => [0, 0, -9]);
   const door = k % 2 ? w / 2 - 1.05 : -w / 2 + 0.1;
   const [a, b] = k % 2 ? [-w / 2 + 0.1, w / 2 - 1.15] : [-w / 2 + 1.15, w / 2 - 0.1];
   pane(a, b, 0.55, 2.5, 0.03);

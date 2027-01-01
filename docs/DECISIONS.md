@@ -222,6 +222,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
 - **The guns are recordings, not synthesis.** Alex found the synthesized ones weak and left the method to Claude. Eight guns come from a free library, with several takes each and echoes from the walls that really stand there. The old sounds are beside the new ones on the listening page, and `src/listen/old-guns.ts` holds them in case Alex likes them better. 17 MB of WAV in `public/sounds`
 - **Big guns boom.** Alex: "bigger guns like revolver and marksman rifle need a lower boomier thump". The shotgun got it too, as the third big one. Undo or deepen with `boom` and `speed` in `tools/bang/recipe.py`
+- **Catching a bullet is a dull thump.** Alex asked for "a less colorful thump type sound for intercepting bullets", so the glassy ring is gone. It is beside the new one on the listening page. `stopped` in `src/audio/lucid.ts`
 - **No paid library.** They would add closer microphones and more takes, and the free one is enough to judge by
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 
@@ -247,3 +248,13 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Off in lessons, in the demonstration and on the rooftop.** The setting Police turns it off everywhere. Wanted Level in the debug menu goes straight to a step, `?wanted=5` too
 - **Vehicles hover** because the plaza has stairs and canals, and no street a wheel could use. Six models of our own, with no real maker's marks: `art/props/patrol`, `gunship`, `doorgun`, `hovertank`, `tankturret`, `tankgun`
 - **To delete it:** `src/sim/alarm.ts` and `vehicles.ts`, `src/content/alarm.ts`, `src/render/vehicles.ts`, `src/audio/engines.ts` and `police.ts`, `src/ui/wanted.ts`, then what no longer compiles
+
+## Ground that breaks
+
+- **Every landing above 17 m/s breaks the ground, in every power system,** 11 with Hammer. That is a full leap or about 8 meters of falling. The width goes from 1.2 to 7 meters with the speed. The event is `crater` in `src/sim/world.ts`
+- **It changes what you see, not what you stand on.** Nobody trips in a hole and no roof falls in, so no map can be broken by playing
+- **With Hold or Push, a landing above 23 m/s knocks over whoever stands close.** It hurts little. `quake` in `src/sim/lucid.ts`
+- **Hammer no longer brakes a fast fall.** From a tower you used to come down slower by throwing yourself down. Undo in `freeBody`, `src/sim/player.ts`
+- **The last 14 places stay broken until you leave the map.** Environment Damage in the video settings lowers that to 8 or 4, with fewer chunks and plainer cracks
+- **The camera doesn't shake for it.** The knees bend deeper and a controller rumbles
+- **To delete it:** `src/render/craters.ts`, `crater-paint.ts` and `fracture.ts`, then what no longer compiles

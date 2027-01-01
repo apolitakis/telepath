@@ -36,6 +36,8 @@ No way of making things won everything, so each does what it was best at.
 | People and situations | `src/content/district-people.ts` |
 | What everything looks like | `src/render/dress/district.ts` |
 
+The crossing keeps the light in its air in two grids, one for the street and a fine one for the roof at 103 meters (`high` in `src/content/area.ts`). Whoever flies between them gets a blend. A thing high up anywhere else would get the roof's light, so a second roof needs its own place in that grid.
+
 Then `npx vitest run tests/district` and `npm run bake -- crossing`. With `--draft` the light takes about 5 minutes on four cores and is good enough to look at. Pictures: every scene in `tools/scenes.ts` that begins with `x_`.
 
 ## Water

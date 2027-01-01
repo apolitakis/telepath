@@ -2,6 +2,8 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **From high up the city goes on past the map,** 2027-01-01. Where the built houses end, the pale sky showed under the horizon, which nobody saw before flying. Now roofs, streets and lamps lie there, painted in the sky's shader. Undo `beyond` in `src/lab/art/grow/air.ts`
+- **WAKE UP hangs down the front of the tower too,** 2027-01-01. From the street the roof's edge hid the sign over the lifts, so nothing said where to fly. Undo `FRONT` in `src/content/skydeck.ts`
 - **The arcade has four games that exist nowhere else,** 2027-01-01. Plain boxes with one glowing sheet stood there. Now you thread a line through strangers' thoughts, play a detective mole, drive the last bus or win by forgetting. Three claw machines are full of plush moles, and the prizes include other people's memories. Undo `GAMES` and `CRANES` in `src/content/district.ts`
 - **Small things inside a room vanish sooner when you look from far outside,** 2027-01-01. From 25 meters on, a window shows little of them, and the crossing was over its limit of triangles. Undo with the line about `room` in `src/render/things.ts`
 - **The noodle room looks lived in,** 2027-01-01. Lamps hang over the tables, the dishes hang as tablets, regulars keep their bottles and the photos show this street. The shop in the crossing gets the same things. Undo `dining` in `src/render/dress/night-bar.ts` and the props in `src/content/night.ts`

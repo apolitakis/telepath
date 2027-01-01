@@ -51,6 +51,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `node tools/play.ts "situation=three&hands=take,enter" "aim 1, press left 8, shot"` | Plays a list of moves and takes pictures, into `out/play` |
 | `npm run sounds` | Every sound and level of music as files, with loudness. See `docs/SOUND.md` |
 | `node tools/lab.ts shot scan street` | The night corner in rival techniques, into `out/lab-shots`. See `docs/NIGHT.md` |
+| `python3 tools/bang/bake.py <library> <effects>` | Cuts the gun recordings again. See Guns in `docs/SOUND.md` |
 | `npm run listen` | The page where Alex compares the music, in `out/listen` |
 | `npm run bake -- night --rays 40` | Light for a look, two minutes. Needed after moving a box, a sign or a lamp, changing paint or changing its dress in `src/render/dress` |
 | `python3 tools/forge/prop.py <name>` | Rebuilds a real thing from its card, in Blender's Python. The loop and how to bring it into the game are in `docs/NIGHT.md` |

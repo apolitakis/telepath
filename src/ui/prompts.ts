@@ -51,6 +51,14 @@ function drawing(name: string): SVGSVGElement {
   return svg;
 }
 
+/** A key by what is printed on it. */
+export const keycap = (name: string): HTMLElement => h('kbd', null, name);
+
+/** A controller's button, the way it looks on what the player holds. */
+export function padcap(pad: PadButton, device: Exclude<Device, 'keys'>): HTMLElement {
+  return h('kbd', null, NAMES[device][pad] ?? drawing((device === 'playstation' ? PLAYSTATION[pad] : undefined) ?? pad));
+}
+
 /** The key or button for an action, the way it looks on what the player holds. */
 export function prompt(action: Action, device: Device): HTMLElement {
   const [key, pad] = ACTIONS[action];
@@ -58,9 +66,8 @@ export function prompt(action: Action, device: Device): HTMLElement {
     const mouse = key.startsWith('Mouse') || key === 'Wheel';
     return h('kbd', null, mouse ? drawing(key.toLowerCase()) : KEY_NAMES[key] ?? key.replace(/^(Key|Digit)/, ''));
   }
-  if (pad === null) return h('kbd', null, KEY_NAMES[key] ?? key.replace(/^Key/, ''));
-  const name = NAMES[device][pad];
-  return h('kbd', null, name ?? drawing((device === 'playstation' ? PLAYSTATION[pad] : undefined) ?? pad));
+  if (pad === null) return keycap(KEY_NAMES[key] ?? key.replace(/^Key/, ''));
+  return padcap(pad, device);
 }
 
 /** Fills a sentence such as "{jump} climbs" with what is in the player's hands. */

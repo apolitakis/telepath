@@ -176,6 +176,18 @@ const registry: Box[] = [
 
 // --- North-east: old houses, and alleys between them ---
 
+/** The roof of the one tower that can be reached, by air. */
+export const SKYDECK = PODIUM + 92;
+/** A tower of flats: a broad foot of 16 meters, and over it a cross, as its plan `homes` is drawn. */
+function cross(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, skin: Skin): Box[] {
+  const [x, z, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, ((x1 - x0) / 2) * 0.45, ((z1 - z0) / 2) * 0.45];
+  const foot = PODIUM + 16;
+  return [
+    ...(y0 < foot ? [box(x0, y0, z0, x1, foot, z1, skin, { hidden: true })] : []),
+    box(x0, Math.max(y0, foot), z - d, x1, y1, z + d, skin, { hidden: true }), box(x - w, Math.max(y0, foot), z0, x + w, y1, z1, skin, { hidden: true }),
+  ];
+}
+
 const NOODLE: Rect = [AW, -26, 29, -CW];
 const UP_STAIRS: Rect = [26.6, -23.5, 28.5, -14.5];
 const ROOF_STAIRS: Rect = [24.5, -23.5, 26.3, -17.5];
@@ -239,9 +251,9 @@ const houses: Box[] = [
   // Steps and a plank from its roof to the arcade's.
   ...stairs(32.4, -20.6, 34.8, -19, HALL_ROOF, LOW_ROOF, '-x', 'metal'), box(28.7, LOW_ROOF - 0.12, -20.5, 32.4, LOW_ROOF, -19.1, 'wood'),
   // Three more houses. People live in the two towers on them.
-  box(AW, 0, -50, 29, PODIUM, -29, 'plaster'), box(AW + 0.2, PODIUM, -49.8, 28.8, 60, -29.2, 'plaster', { hidden: true }),
+  box(AW, 0, -50, 29, PODIUM, -29, 'plaster'), ...cross(AW + 0.2, -49.8, 28.8, -29.2, PODIUM, SKYDECK - 0.3, 'plaster'),
   box(32, 0, -50, 46, DECK_TOP, -29, 'plaster2'),
-  box(49, 0, -50, 62, PODIUM, -29, 'plaster3'), box(49.2, PODIUM, -49.8, 61.8, 60, -29.2, 'plaster3', { hidden: true }),
+  box(49, 0, -50, 62, PODIUM, -29, 'plaster3'), ...cross(49.2, -49.8, 61.8, -29.2, PODIUM, 60, 'plaster3'),
   ...rim(32, -50, 46, -29, DECK_TOP, 0.6, 'trim', { w: [[-48.6, -47, 0, 0.6]], s: [[35.6, 37.2, 0, 0.6]] }),
   // The fire escape up the alley, and a plank back to the market's roof.
   ...stairs(30.6, -47, 32, -33, 0, DECK_TOP, '-z', 'metal'), box(30.6, DECK_TOP - 0.15, -48.6, 32, DECK_TOP, -47, 'metal'),
@@ -544,6 +556,21 @@ export const DISTRICT_DOORS: readonly DoorDef[] = [
   inX('registry-back', RZ0 + 0.15, -42.6, -41.2, 0, { locked: true, room: [0, 1] }), inZ('guards', -36, -31.4, -30.2, 0), inZ('records', -36, -15.4, -14.2, 0), inX('records-back', -20, -41, -39.8, 0),
   inX('registry-vault', VAULT[1], -38.6, -37.4, WALK, { locked: true, room: [0, 1] }),
   inZ('noodle-alley', 28.85, -13.4, -12.2, 0), inX('noodle-back', -25.85, 23.6, 24.8, 0), inX('mall-back', SZ1 - 0.15, 50.2, 51.6, 0), inZ('mall-side', CX1 - 0.15, 32, 33.4, 0),
+];
+
+/** How far up one can fly: over the deck, and under every other roof. */
+export const DISTRICT_AIR = { x0: -EX, z0: -EZ, x1: EX, z1: EZ, top: SKYDECK + 16 } as const;
+/** The other towers from where their boxes end, for whoever flies into them. Nobody gets on top of these. */
+const over = (x0: number, z0: number, x1: number, z1: number): Box => box(x0, 60, z0, x1, 400, z1, 'plaster2', { hidden: true });
+export const DISTRICT_HULLS: readonly Box[] = [
+  over(-41, -31, -17, -13), over(-61.5, 12.5, -44.5, 47.5), ...cross(49.2, -49.8, 61.8, -29.2, 60, 400, 'plaster3'),
+  // The spire leans in as it rises.
+  ...Array.from({ length: 12 }, (_, i) => {
+    const y = 60 + i * 6;
+    const part = (y - PODIUM) / 214;
+    const k = part < 0.35 ? 1 - part * 0.2 : 0.93 - (part - 0.35) * 0.543;
+    return box(53.25 - 8.75 * k, y, 30 - 19 * k, 53.25 + 8.75 * k, y + 6, 30 + 19 * k, 'plaster2', { hidden: true });
+  }),
 ];
 
 export const DISTRICT_PRIZE = { x: -39.1, y: WALK + 1.15, z: -13.6 };

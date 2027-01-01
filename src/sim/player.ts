@@ -1,3 +1,4 @@
+import { fly, keepIn, mayFly, regain, takeOff, type Air } from './flight.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { clamp, cos, length, sin } from './math.ts';
 import { moveBody, pushOut, type Body, type Space } from './solid.ts';
@@ -43,6 +44,10 @@ export interface Player extends Body {
   wantJump: number;
   /** One dash until the next landing. */
   airDash: boolean;
+  /** In the air for good, until `lift` is used up, 1 to 0. For how many ticks. */
+  flying: boolean;
+  lift: number;
+  flown: number;
   running: boolean;
   /** What goes up to the hands: how far feet have walked, and how hard the last landing was. */
   strode: number;
@@ -62,16 +67,18 @@ export interface Gait {
   speed: number;
   jump: number;
   run: boolean;
+  /** Whether a jump in the air takes off. */
+  fly: boolean;
 }
 
-export const PLAIN: Gait = { speed: 1, jump: 1, run: true };
+export const PLAIN: Gait = { speed: 1, jump: 1, run: true, fly: true };
 
-export type MoveEvent = 'jump' | 'land' | 'dash' | 'climb' | 'step';
+export type MoveEvent = 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'soar' | 'sink';
 
 export function newPlayer(x: number, y: number, z: number, yaw: number): Player {
   return {
     x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: TALL, grounded: true, yaw, pitch: 0, low: 0, dash: 0, dashRest: 0, dashX: 0, dashZ: 0,
-    climb: null, offGround: 0, wantJump: 0, airDash: true, running: false, strode: 0, held: 0, pressed: 0,
+    climb: null, offGround: 0, wantJump: 0, airDash: true, flying: false, lift: 1, flown: 0, running: false, strode: 0, held: 0, pressed: 0,
     health: 100, hurtAt: -9999, hurtX: 0, hurtZ: 0, gone: false,
   };
 }
@@ -81,7 +88,7 @@ export function eyeHeight(p: Player): number {
 }
 
 /** One tick of moving. `tell` hears what the feet did. */
-export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gait, tell: (what: MoveEvent, how: number) => void): void {
+export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gait, tell: (what: MoveEvent, how: number) => void, air?: Air): void {
   p.pressed = input.buttons & ~p.held;
   p.held = input.buttons;
   p.yaw = input.yaw;
@@ -95,7 +102,7 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
   }
 
   // Getting up needs room overhead.
-  const down = (p.held & BUTTON.crouch) !== 0;
+  const down = !p.flying && (p.held & BUTTON.crouch) !== 0;
   const stand = clamp(p.low + (down ? 0.14 : -0.12), 0, 1);
   const h = TALL + (LOW - TALL) * stand;
   if (h <= p.h || space.ceiling(p.x, p.y + p.h - 0.02, p.z, p.r) >= p.y + h) {
@@ -110,6 +117,11 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     mx /= tilt;
     my /= tilt;
   }
+  if (p.flying && air) {
+    fly(space, p, input, mx, my, gait, air, tell);
+    return;
+  }
+  regain(p);
   const [s, c] = [sin(p.yaw), cos(p.yaw)];
   const wx = mx * c - my * s;
   const wz = -mx * s - my * c;
@@ -152,6 +164,10 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     p.wantJump = 0;
     tell('jump', 1);
   }
+  if (p.pressed & BUTTON.jump && p.wantJump > 0 && mayFly(space, p, gait, air)) {
+    takeOff(p, tell);
+    return;
+  }
   if (p.dash <= 2) p.vy -= GRAVITY * DT;
   // Pushing against a wall in the air catches its edge.
   if (!p.grounded && p.offGround > 6 && p.vy < 3 && length(wx, wz) > 0.5 && tryClimb(space, p, wx, wz, 1.75)) {
@@ -160,6 +176,7 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
   }
 
   const [ox, oz] = [p.x, p.z];
+  keepIn(p, air);
   const landed = moveBody(space, p, DT);
   if (p.grounded) {
     p.offGround = 0;

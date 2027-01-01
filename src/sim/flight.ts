@@ -1,0 +1,121 @@
+import { BUTTON, type InputFrame } from './input.ts';
+import { clamp, cos, length, length3, sin } from './math.ts';
+import { DT, type Gait, type MoveEvent, type Player } from './player.ts';
+import { moveBody, type Space } from './solid.ts';
+
+/**
+ * Flying. You hang in the air as long as you are sure that you do, and `lift` is how sure: climbing and speed use it up,
+ * hanging still uses less, and coming down costs nothing. Without any you fall, and standing somewhere brings it back.
+ */
+
+/** How far up and to the sides one can fly. Outside it there are houses without a way in. */
+export interface Air {
+  x0: number; z0: number; x1: number; z1: number;
+  top: number;
+}
+
+const CRUISE = 11;
+const FAST = 28;
+/** Straight up or down, by button. */
+const RISE = 8;
+const FAST_RISE = 20;
+const BURST = 15;
+const BURST_REST = 40;
+/** Lift used a second: always, for every meter climbed, and for going fast. */
+const HANG = 0.05;
+const CLIMB = 0.0032;
+const SPEED = 0.03;
+const BURST_COST = 0.05;
+/** And given back by standing. */
+const REST = 1 / 3;
+/** Less than this is too little to take off with. */
+export const LEAST = 0.15;
+
+/** A press in the air takes off, unless the ground is so close that the press was meant for the next jump. */
+export function mayFly(space: Space, p: Player, gait: Gait, air: Air | undefined): boolean {
+  if (!air || !gait.fly || p.grounded || p.lift < LEAST) return false;
+  return p.vy >= 0 || space.floor(p.x, p.y + 0.12, p.z, p.r) < p.y + p.vy * DT * 7;
+}
+
+export function takeOff(p: Player, tell: (what: MoveEvent, how: number) => void): void {
+  p.flying = true;
+  p.flown = 0;
+  p.wantJump = p.dash = 0;
+  p.running = false;
+  // High enough to hang clear of everybody.
+  p.vy = Math.max(p.vy, 7.5);
+  tell('soar', 1);
+}
+
+/** Nobody leaves the city by air either. */
+export function keepIn(p: Player, air: Air | undefined): void {
+  if (!air || p.grounded) return;
+  const [x, z] = [clamp(p.x, air.x0 + p.r, air.x1 - p.r), clamp(p.z, air.z0 + p.r, air.z1 - p.r)];
+  if (x !== p.x) p.vx = 0;
+  if (z !== p.z) p.vz = 0;
+  p.x = x;
+  p.z = z;
+  // The air gets thin over the last few meters, so nobody hits their head on nothing.
+  if (p.vy > 0) p.vy = Math.min(p.vy, Math.max(0, (air.top - p.y) * 2.5));
+}
+
+export function regain(p: Player): void {
+  if (p.grounded) p.lift = Math.min(1, p.lift + REST * DT);
+}
+
+/** One tick in the air. `mx` and `my` are where the stick leans, right and ahead. */
+export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: number, gait: Gait, air: Air, tell: (what: MoveEvent, how: number) => void): void {
+  p.flown++;
+  const held = (b: number): number => ((input.buttons & b) !== 0 ? 1 : 0);
+  const [s, c, flat, rise] = [sin(p.yaw), cos(p.yaw), cos(p.pitch), sin(p.pitch)];
+  const up = held(BUTTON.jump) - held(BUTTON.crouch);
+  const moves = length(mx, my);
+  const fast = gait.run && held(BUTTON.sprint) === 1 && moves + Math.abs(up) > 0.3;
+  // You go where you look, and sideways stays level.
+  const [dx, dy, dz] = [mx * c - my * s * flat, my * rise, -mx * s - my * c * flat];
+  const top = (fast ? FAST * (1 + (dy < 0 ? -0.5 : -0.2) * dy) : CRUISE) * gait.speed;
+  const wy = dy * top + up * (fast ? FAST_RISE : RISE) * (1 - 0.6 * Math.abs(dy));
+
+  if (p.pressed & BUTTON.dash && p.dashRest === 0) {
+    const l = length3(dx, dy, dz);
+    const [bx, by, bz] = l > 0.1 ? [dx / l, dy / l, dz / l] : up !== 0 ? [0, up, 0] : [-s * flat, rise, -c * flat];
+    p.vx += bx * BURST;
+    p.vy += by * BURST;
+    p.vz += bz * BURST;
+    p.dashRest = BURST_REST;
+    p.lift -= BURST_COST;
+    tell('dash', 1);
+  }
+
+  // Fast flight has weight: it swings around behind your eyes instead of turning with them.
+  const k = (fast ? 2.9 : moves + Math.abs(up) > 0.1 ? 4 : 2.6) * DT;
+  p.vx += (dx * top - p.vx) * k;
+  p.vz += (dz * top - p.vz) * k;
+  p.vy += (wy - p.vy) * k * 1.2;
+
+  // Close to the ground: at speed you skim over it, and left alone you come down.
+  const under = p.y - space.floor(p.x, p.y + 0.12, p.z, p.r);
+  const pace = length(p.vx, p.vz);
+  const landing = up < 0 || (pace < 5 && dy <= 0.1 && up === 0);
+  if (under < 1.4 && p.flown > 20) {
+    if (!landing) p.vy = Math.max(p.vy, (0.5 - under) * 9);
+    else if (up === 0) p.vy = Math.min(p.vy, -1.6);
+  }
+  keepIn(p, air);
+
+  const falls = moveBody(space, p, DT);
+  if (p.grounded && landing) {
+    p.flying = false;
+    p.offGround = 0;
+    p.airDash = true;
+    tell('land', Math.max(3, falls));
+    return;
+  }
+  p.grounded = false;
+  p.offGround = 99;
+  p.lift -= (p.vy < -2 ? 0 : HANG + Math.max(0, p.vy) * CLIMB + (fast ? SPEED : 0)) * DT;
+  if (p.lift > 0) return;
+  p.lift = 0;
+  p.flying = false;
+  tell('sink', 1);
+}

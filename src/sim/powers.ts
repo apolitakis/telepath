@@ -143,7 +143,7 @@ export function gaitOf(w: World, listening: boolean): Gait {
   const s = w.powers;
   // Everybody who sings along hangs on you a little.
   const slow = (s.draft || s.dream ? 0.55 : listening ? 0.62 : 1) * (1 - s.choir.length * 0.045);
-  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63 };
+  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: PLAIN.fly };
 }
 
 /** Everybody tied to this one, themselves first. The player is 0. */

@@ -1,0 +1,93 @@
+import { length } from './math.ts';
+import { NOBODY } from './mind.ts';
+import { newPerson, type Kind, type Person } from './people.ts';
+import type { Spot } from './paths.ts';
+import type { Rng } from './rng.ts';
+import type { Walks } from './ways.ts';
+import { eyesOf, type World } from './world.ts';
+
+/**
+ * People on their way through a city that is too large to fill. So many of them walk around you, each on a round of their
+ * own over the sidewalks. Whoever is left behind, and out of your sight, becomes somebody else ahead of you.
+ */
+
+/** They come into the world between these two, in meters from you, and leave it past the last. */
+const [CLOSE, WIDE, GONE] = [52, 125, 150];
+/** Out of sight they may come and go this close already. */
+const HIDDEN = 70;
+/** How many corners a round has. */
+const ROUND = 7;
+const MOODS = ['calm', 'calm', 'longing', 'grief', 'fear', 'anger'] as const;
+
+export function newPassers(kind: Kind, walks: Walks, many: number, first: number, about: Spot, rng: Rng): Person[] {
+  const out: Person[] = [];
+  for (let i = 0; i < many; i++) out.push(passer(first + i, kind, walks, about, rng, out) ?? newPerson(first + i, kind, { kind: kind.id, at: [walks.spots[i].x, walks.spots[i].y, walks.spots[i].z] }));
+  return out;
+}
+
+/** Somebody new on a sidewalk around a place, or null if no spot there was free. */
+function passer(id: number, kind: Kind, walks: Walks, about: Spot, rng: Rng, others: readonly Person[], seen?: (x: number, z: number) => boolean): Person | null {
+  const { spots, links } = walks;
+  const reach = WIDE + 50;
+  const near = links.filter(([a, b]) => Math.abs((spots[a].x + spots[b].x) / 2 - about.x) < reach && Math.abs((spots[a].z + spots[b].z) / 2 - about.z) < reach);
+  if (near.length === 0) return null;
+  for (let n = 0; n < 40; n++) {
+    const [a, b] = near[rng.int(near.length)], t = rng.range(0.08, 0.92);
+    const [x, z] = [spots[a].x + (spots[b].x - spots[a].x) * t, spots[a].z + (spots[b].z - spots[a].z) * t];
+    const far = length(x - about.x, z - about.z);
+    if (far < CLOSE || far > WIDE || others.some((o) => length(o.x - x, o.z - z) < 2) || (far < 100 && seen?.(x, z))) continue;
+    // Each keeps to a line of their own, a little left or right of the others'.
+    const side = rng.range(-0.25, 0.25);
+    const route = round(walks, a, b, rng).map((i): [number, number, number] => [spots[i].x + side, spots[i].y, spots[i].z + side]);
+    const p = newPerson(id, kind, { kind: kind.id, at: [x, spots[a].y, z], route, temper: { what: MOODS[rng.int(MOODS.length)], much: rng.range(0.4, 0.52) } });
+    p.yaw = Math.atan2(-(route[0][0] - x), -(route[0][2] - z));
+    p.rests = rng.int(3) === 0 ? 120 : 6;
+    return p;
+  }
+  return null;
+}
+
+/** A way from corner to corner that comes back to where it began, without turning on its heel. */
+function round({ links }: Walks, from: number, to: number, rng: Rng): number[] {
+  const way = [to];
+  let [last, here] = [from, to];
+  for (let i = 1; i < ROUND; i++) {
+    const on = links.flatMap(([a, b]) => (a === here && b !== last ? [b] : b === here && a !== last ? [a] : []));
+    if (on.length === 0) break;
+    [last, here] = [here, on[rng.int(on.length)]];
+    way.push(here);
+  }
+  // And back the same way, so that no stretch of it is one nobody knows.
+  return [...way, ...way.slice(0, -1).reverse(), from];
+}
+
+/** One of them a tick, by turns. */
+export function stepPassers(w: World): void {
+  const { passers, place, people, player } = w;
+  if (!passers || !place.walks || w.tick % 3 !== 0) return;
+  const p = people[passers.from + (w.tick / 3) % passers.many];
+  const far = length(p.x - player.x, p.z - player.z);
+  if (far < HIDDEN || held(w, p) || (far < GONE && !p.down && p.mind.wants.do !== 'post')) return;
+  const [ex, ey, ez] = eyesOf(w);
+  const seen = (x: number, z: number): boolean => w.space.clear(ex, ey, ez, x, 1.4, z);
+  if (far < GONE && (p.down || seen(p.x, p.z) || far < WIDE)) return;
+  const other = passer(p.id, p.kind, place.walks, player, w.dice, people, seen);
+  if (!other) return;
+  for (const o of people) if (o !== p) forgets(o, p.id);
+  Object.assign(p, other, { since: w.tick });
+}
+
+/** Whoever you have something to do with stays who they are. */
+function held(w: World, p: Person): boolean {
+  const { powers } = w;
+  return p.ridden || p.led > 0 || p.borne !== null || powers.wires.some((t) => t.a === p.id || t.b === p.id) || powers.loose === p.id || powers.draft?.who === p.id || powers.memory?.who === p.id
+    || powers.whom === p.id || powers.choir.includes(p.id);
+}
+
+function forgets({ mind }: Person, id: number): void {
+  mind.sees.delete(id);
+  mind.where.delete(id);
+  mind.sides.delete(id);
+  if (mind.feels.about === id) mind.feels.about = NOBODY;
+}
+

@@ -337,7 +337,7 @@ export class View {
     const { body } = eyes;
     if (body) this.flier.update(me, body, eyes.yaw, eyes.pitch, passed);
     else this.flier.rest();
-    this.crowd.update(world, part, seconds, this.camera.position, body?.shown ? this.flier : undefined);
+    this.crowd.update(world, part, seconds, this.camera.position, body?.shown ? this.flier : undefined, this.night ? this.seen : undefined);
     const { palms } = this.flier;
     [this.hands.left.afar, this.hands.right.afar] = body ? palms : [null, null];
     this.wake.update(world, body?.shown ? palms : null, this.camera, passed, seconds, this.settings.rush);

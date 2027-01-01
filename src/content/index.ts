@@ -11,4 +11,4 @@ export { SYSTEMS } from './systems.ts';
 export { KINDS } from './people.ts';
 export { OFFERED, SITUATIONS } from './situations.ts';
 export { DEMO, scenesFor } from './demo.ts';
-export { farBoxes, MILE_AIR } from './mile/index.ts';
+export { farBoxes, MILE_AIR, mileWalks } from './mile/index.ts';

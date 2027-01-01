@@ -179,6 +179,8 @@ function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Stree
   const hue = LIGHTS[seed % 4];
   const n = Math.max(1, Math.round(long / 27));
   const taken: number[] = [];
+  /** So narrow that people squeeze past whatever stands there. */
+  const narrow = s.line - s.road < 3;
   for (let i = 0; i < n; i++) {
     const along = from + ((i + (side < 0 ? 0.3 : 0.7)) / n) * long;
     const [x, z] = at(along, edge);
@@ -196,11 +198,17 @@ function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Stree
   for (let a = from + 5; a < to - 4; a += 5 + rnd() * 13) {
     const k = rnd();
     if (k < 0.5) {
-      const file = (['hydrant', 'bin', 'postbox', 'bin', 'booth'] as const)[Math.floor(rnd() * 5)];
+      const some = (['hydrant', 'bin', 'postbox', 'bin', 'booth'] as const)[Math.floor(rnd() * 5)];
+      const file = narrow && some === 'booth' ? 'postbox' : some;
       if (take(a, 0.7)) put(file, a, edge + (file === 'booth' ? 0.4 : 0.15), file === 'booth' ? road + 180 : road);
     } else if (k < 0.72) {
       const many = 2 + Math.floor(rnd() * 4);
-      if (take(a, many * 0.4)) for (let i = 0; i < many; i++) put(rnd() < 0.55 ? 'bicycle' : 'scooter', a + (i - many / 2) * 0.72, edge + 0.75, road + (rnd() - 0.5) * 12);
+      // Side by side with a wheel to the curb, or one behind the other along it.
+      if (take(a, many * 0.4)) for (let i = 0; i < many; i++) {
+        const [file, lean] = [rnd() < 0.55 ? 'bicycle' : 'scooter', (rnd() - 0.5) * 12];
+        if (!narrow) put(file, a + (i - many / 2) * 0.72, edge + 0.62, road + lean);
+        else if (i * 1.9 < many * 0.8 + 0.6) put(file, a + (i - 0.5) * 1.9, edge + 0.06, road + 90 + lean / 4);
+      }
     } else {
       const many = 1 + Math.floor(rnd() * 3);
       const file = (['vending', 'vending', 'capsules', 'newsrack', 'tub'] as const)[Math.floor(rnd() * 5)];
@@ -288,7 +296,7 @@ function lay(): Mile {
   // Signals where a wide street meets another.
   for (const a of ns) for (const b of ew) if (a.road > 6 && b.road > 4.5 && (a.at || b.at) && Math.abs(a.at) < HALF && Math.abs(b.at) < HALF) {
     const [u, v] = [a.road + 0.5, b.road + 4.4];
-    furniture.props.push({ file: 'signal', at: [a.at - u, 0, b.at + v], turn: 0 }, { file: 'signal', at: [a.at + u, 0, b.at - v], turn: 180 }, { file: 'signal', at: [a.at + a.road + 4.6, 0, b.at + b.road + 0.5], turn: 90 }, { file: 'signal', at: [a.at - a.road - 4.6, 0, b.at - b.road - 0.5], turn: -90 });
+    furniture.props.push({ file: 'signal', at: [a.at - u, 0, b.at + v], turn: 0 }, { file: 'signal', at: [a.at + u, 0, b.at - v], turn: 180 }, { file: 'signal', at: [a.at + a.line - 0.4, 0, b.at + b.road + 0.5], turn: 90 }, { file: 'signal', at: [a.at - a.line + 0.4, 0, b.at - b.road - 0.5], turn: -90 });
   }
   // Alleys collect what nobody wants to see from the street.
   for (const h of houses) {

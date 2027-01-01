@@ -44,3 +44,4 @@ export const mileLanes = (): Lane[] => [['ns', mile().ns], ['ew', mile().ew]].fl
     ? { at: [off, y, 0], way: side < 0 ? 180 : 0, long, speed: 18 + (i % 4) * 2, cars: s.road > 6 ? 26 : 13 }
     : { at: [0, y, off], way: side < 0 ? 90 : -90, long, speed: 19 + (i % 3) * 2, cars: s.road > 6 ? 26 : 13 };
 })));
+export { mileWalks } from './walks.ts';

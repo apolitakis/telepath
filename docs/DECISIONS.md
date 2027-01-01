@@ -226,6 +226,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **No guns during lessons**
 - **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
 - **The guns are recordings, not synthesis.** Alex found the synthesized ones weak and left the method to Claude. Eight guns come from a free library, with several takes each and echoes from the walls that really stand there. The old sounds are beside the new ones on the listening page, and `src/listen/old-guns.ts` holds them in case Alex likes them better. 17 MB of WAV in `public/sounds`
+- **Big guns boom.** Alex: "bigger guns like revolver and marksman rifle need a lower boomier thump". The shotgun got it too, as the third big one. Undo or deepen with `boom` and `speed` in `tools/bang/recipe.py`
 - **No paid library.** They would add closer microphones and more takes, and the free one is enough to judge by
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 

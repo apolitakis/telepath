@@ -28,6 +28,30 @@ export const rect = (w: number, d: number): P2[] => [[-w, d], [w, d], [w, -d], [
 export const chamfer = (w: number, d: number, c: number): P2[] => [[-w + c, d], [w - c, d], [w, d - c], [w, -d + c], [w - c, -d], [-w + c, -d], [-w, -d + c], [-w, d - c]];
 export const wings = (w: number, d: number, a: number): P2[] => [[-a * w, d], [a * w, d], [a * w, a * d], [w, a * d], [w, -a * d], [a * w, -a * d], [a * w, -d], [-a * w, -d], [-a * w, -a * d], [-w, -a * d], [-w, a * d], [-a * w, a * d]];
 
+/** How a front is made, and how far its posts, balconies and machines stand out. Whoever flies against it stops before the camera is in them. */
+export type Make = 'fine' | 'heavy' | 'black' | 'bands' | 'flats' | 'slabs';
+export const COAT: Readonly<Record<Make, number>> = { fine: 0, heavy: 0.5, black: 0.75, bands: 0.35, flats: 0.45, slabs: 0.85 };
+const STACKED: readonly Make[] = ['fine', 'heavy', 'slabs', 'black'];
+/** What the fronts of a tower are, from its seed. */
+export function makeOf(t: Tower, plan: string): Make {
+  const rnd = dice(t.seed * 101 + 7);
+  for (let i = t.plan ? 3 : 4; i > 0; i--) rnd();
+  const k = rnd();
+  if (plan === 'homes') return k > 0.5 ? 'flats' : 'slabs';
+  if (plan === 'stepped') return k > 0.4 ? 'heavy' : 'bands';
+  if (plan === 'drum') return k > 0.5 ? 'bands' : 'fine';
+  if (plan === 'twins') return k > 0.5 ? 'fine' : 'black';
+  if (plan === 'curtain') return (['fine', 'bands', 'heavy'] as const)[Math.floor(k * 3)];
+  return plan === 'frame' ? 'black' : 'fine';
+}
+export const makeOfBlock = (b: Block): Make => STACKED[b.style];
+/** The same for a house. */
+export const HOUSE_MAKES: Readonly<Record<string, readonly Make[]>> = { old: ['flats', 'slabs', 'flats'], homes: ['flats', 'slabs', 'bands', 'heavy'], money: ['fine', 'heavy', 'bands', 'black'], works: ['heavy', 'flats', 'bands'] };
+export function makeOfHouse(quarter: string, seed: number): Make {
+  const list = HOUSE_MAKES[quarter];
+  return list[Math.floor(dice(seed * 53 + 29)() * list.length)];
+}
+
 /** One box of a tower that somebody put together in a hurry: its middle, half its size, from where to where, and how it is built. */
 export interface Block { x: number; z: number; w: number; d: number; y0: number; y1: number; style: number }
 export function stackOf(t: Tower): Block[] {
@@ -130,16 +154,22 @@ export function built(t: Tower): Built {
     out.things.push(...furnish([free[0] + x, free[1] + z, free[2] + x, free[3] + z], y, t.seed * 7 + out.decks.length, what, taken, pole));
   };
   const square = (x: number, z: number, a: number, b: number, y0: number, y1: number): void => solid(x - a, y0, z - b, x + a, y1, z + b);
+  /** What stands out of a front, up to just under its roof. */
+  const coated = (x: number, z: number, a: number, b: number, y0: number, y1: number, out_: number): void => {
+    square(x, z, a, b, y0, y1);
+    if (out_ > 0) square(x, z, a + out_, b + out_, y0, y1 - 0.4);
+  };
   /** Walls that stand at an angle: the same outline that is drawn. */
   const shaped = (o: readonly P2[], y0: number, y1: number): void => {
     const [xs, zs] = [o.map((p) => p[0]), o.map((p) => p[1])];
     out.solids.push([Math.min(...xs), y0, Math.min(...zs), Math.max(...xs), y1, Math.max(...zs), o]);
   };
   const plan = t.plan ?? TOWER_PLANS[Math.floor(dice(t.seed * 101 + 7)() * TOWER_PLANS.length)];
+  const coat = COAT[makeOf(t, plan)];
   if (plan === 'homes') {
-    square(0, 0, w, d, ground, ground + 16);
-    square(0, 0, w, d * 0.45, ground + 16, top);
-    square(0, 0, w * 0.45, d, ground + 16, top);
+    coated(0, 0, w, d, ground, ground + 16, COAT.heavy);
+    coated(0, 0, w, d * 0.45, ground + 16, top, coat);
+    coated(0, 0, w * 0.45, d, ground + 16, top, coat);
     deck(0, 0, rect(w, d), [-w, -d, w, d], ground + 16, 'bare');
     if (t.bare) out.decks.push({ at: [0, 0], outline: wings(w, d, 0.45), free: [0, 0, 0, 0], y: top, rim: false });
     else {
@@ -151,6 +181,7 @@ export function built(t: Tower): Built {
     for (const [i, [a, b, k]] of cuts.entries()) {
       const c = Math.min(w, d) * 0.12;
       shaped(chamfer(w * k, d * k, c), at(a), at(b));
+      shaped(chamfer(w * k + coat, d * k + coat, c + coat * 0.586), at(a), at(b) - 0.4);
       const over = (cuts[i + 1]?.[2] ?? 0) * 1;
       const free: Rect = [-w * k + c * 0.4, -d * k + c * 0.4, w * k - c * 0.4, d * k - c * 0.4];
       deck(0, 0, chamfer(w * k, d * k, c), free, at(b), i === 3 ? (roof === 'pad' ? 'works' : roof) : i === 0 ? 'bare' : 'bare', i === 3 ? mast : 0, over ? [[-w * over, -d * over, w * over, d * over]] : []);
@@ -159,13 +190,14 @@ export function built(t: Tower): Built {
     const s = 0.8 * 0.7;
     const round = (k: number): P2[] => Array.from({ length: 24 }, (_, i): P2 => [Math.sin(((i + 0.5) / 24) * Math.PI * 2) * w * k, Math.cos(((i + 0.5) / 24) * Math.PI * 2) * d * k]);
     shaped(round(1), ground, top);
+    if (coat > 0) shaped(round(1 + coat / Math.min(w, d)), ground, top - 0.4);
     shaped(round(0.8), top, top + 9);
     out.decks.push({ at: [0, 0], outline: round(1), free: [0, 0, 0, 0], y: top, rim: true });
     deck(0, 0, round(0.8), [-w * s, -d * s, w * s, d * s], top + 9, roof, mast);
   } else if (plan === 'twins') {
     for (const [side, k] of [[-1, 1], [1, 0.9]] as const) {
       const x = side * w * 0.58;
-      square(x, 0, w * 0.42, d, ground, at(k));
+      coated(x, 0, w * 0.42, d, ground, at(k), coat);
       deck(x, 0, rect(w * 0.42, d), [-w * 0.42, -d, w * 0.42, d], at(k), side < 0 ? roof : 'works', side < 0 ? mast : 0);
     }
     square(0, 0, w * 0.17, d * 0.7, ground, at(0.86));
@@ -186,15 +218,18 @@ export function built(t: Tower): Built {
     out.blocks = stackOf(t);
     out.blocks.forEach((b, i) => {
       square(b.x, b.z, b.w * 0.8, b.d * 0.8, b.y0, b.y0 + 2.5);
-      square(b.x, b.z, b.w, b.d, b.y0 + 2.5, b.y1);
+      coated(b.x, b.z, b.w, b.d, b.y0 + 2.5, b.y1, COAT[makeOfBlock(b)]);
       const next = out.blocks[i + 1];
       // What the next one leaves free has its low edge and nothing else.
       deck(b.x, b.z, rect(b.w, b.d), [-b.w, -b.d, b.w, b.d], b.y1, next ? 'bare' : roof, next ? 0 : mast);
     });
   } else {
     const c = plan === 'frame' ? 0 : Math.min(w, d) * 0.18;
-    if (c) shaped(chamfer(w, d, c), ground, top);
-    else square(0, 0, w, d, ground, top);
+    if (c) {
+      shaped(chamfer(w, d, c), ground, top);
+      if (coat > 0) shaped(chamfer(w + coat, d + coat, c + coat * 0.586), ground, at(0.94) - 0.4);
+    // Crossed braces as thick as a person stand around it.
+    } else coated(0, 0, w, d, ground, top, 1.15);
     deck(0, 0, c ? chamfer(w, d, c) : rect(w, d), [-w + c * 0.5, -d + c * 0.5, w - c * 0.5, d - c * 0.5], top, roof, mast);
   }
   return out;

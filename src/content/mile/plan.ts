@@ -1,7 +1,7 @@
 import { ALONG, AW, CW, placed, ROAD } from '../district.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
-import { built, dice, furnish, thingBoxes, towerBoxes, type Built, type Thing } from './tower.ts';
+import { built, COAT, dice, furnish, makeOfHouse, thingBoxes, towerBoxes, type Built, type Thing } from './tower.ts';
 
 /**
  * The square mile around the crossing, from one seed. Streets come first, then blocks between them, lots in the blocks, and on each lot
@@ -344,8 +344,15 @@ function lay(): Mile {
     for (const [a, c] of [[x0 + 1.5, cx - 2.6], [cx + 2.6, x1 - 1.5]]) for (const [b, d] of [[z0 + 1.5, cz - 2.6], [cz + 2.6, z1 - 1.5]]) ground.push(box(a, 0, b, c, 0.1, d, 'leaf'));
   }
   const props: Prop[] = [...furniture.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
-  const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...rimOf(h), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
+  const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...coatOf(h), ...rimOf(h), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
   return { ns, ew, blocks, houses, open, lamps: furniture.lamps, props, ground, solids: [...ground, ...walls, ...props.flatMap(footOf)] };
+}
+/** What its fronts carry over the heads of whoever walks below: balconies, ribs and machines, but not where the next house leans on it. */
+function coatOf(h: House): Box[] {
+  const out = COAT[makeOfHouse(h.quarter, h.seed)];
+  if (out === 0 || h.top < 7) return [];
+  const [n, e, s, w] = h.sides.map((side) => (side === 'joined' ? 0 : out));
+  return [box(h.x0 - w, 4.6, h.z0 - n, h.x1 + e, h.top - 0.4, h.z1 + s, 'plaster', { hidden: true })];
 }
 /** A box's corners from a rectangle of ground. */
 function flat([x0, z0, x1, z1]: Rect): [number, number, number, number, number, number] { return [x0, -0.5, z0, x1, 0, z1]; }

@@ -199,6 +199,11 @@ The corner downloads 79 MB, over the 60 MB it was allowed: 34 MB for props, 13 M
 
 **What the others should copy**
 - `tools/forge/prop.py` with `bake.py` and `wear.py`. One script per object goes in, a file for any scene comes out, with a light copy for far away
+- **Things that are lit from inside** (drinks, snacks, capsule toys): a prop can have `inside(w)`, `paint(s, told)` and `shine(s, hidden)`. What stands behind the glass gets pictures of its own, and its light is a photo Blender takes from the eye of somebody a meter away, so bottles bend light and bags shine. Walls of such a box must face inward, or the photo is black. Each half is kept in `out/forge/parts`, so `prop.py vending 3072 inside` does one again and `again` only develops the light anew
+- `tools/forge/brands.py` and `goods.py`: 45 invented brands as print, and the cans, bottles, bags and cups they go on. `kitchen.py`: pots, bowls, ladles, sieves, food in tins
+- `src/render/pane.ts`: a sheet named `pane` in a model becomes glass with the street in it, seen from both sides
+- A box of the block that has a model in it needs `hidden` or `own`, or the night draws the box as well and it hides what stands inside
+- `tools/pack.ts` puts models into the build as differences between neighbors, byte by byte, before they are compressed. That made the props a quarter smaller without a decoder to load. `src/render/files.ts` opens them
 - `slim.py` takes triangles out of a finished prop, `peek.py` shows a shape in seconds before anybody waits for its paint
 - `denoise.py`: Blender's own denoiser on a light map. It turns a speckled three-minute bake into a smooth one
 - `glsl.ts`, `FILM`: the clear umbrella. `weather.ts`: rain that is brightest in front of a sign, steam that takes the color of the light it drifts through

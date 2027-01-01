@@ -22,8 +22,8 @@ def webp(image, quality):
     return b.getvalue()
 
 
-def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, glow=4.0):
-    """meshes: [(p, n, uv, f) or (p, n, uv, f, joints, weights)]. bones: (names, parents, head positions)."""
+def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, glow=4.0, more=()):
+    """more: further parts with pictures of their own, (name, meshes, pictures, glow). pictures None: a plain material for the game to fill in. meshes: [(p, n, uv, f) or (p, n, uv, f, joints, weights)]. bones: (names, parents, head positions)."""
     quality = {'color': 86, 'normal': 90, 'orm': 82, 'glow': 86} | (quality or {})
     blob, views, access = b'', [], []
 
@@ -42,8 +42,9 @@ def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, g
             views[i]['byteStride'] = stride
         access.append({'bufferView': i, 'componentType': ctype, 'count': k, 'type': kind} | ({'normalized': True} if norm else {}) | ({'min': a.min(0).tolist(), 'max': a.max(0).tolist()} if box else {}))
         return len(access) - 1
-    prims = []
-    for me in meshes:
+    prims, mats, images, textures = [], [], [], []
+    parts = [(name, meshes, pictures, glow), *more]
+    for part, me in ((i, me) for i, q in enumerate(parts) for me in q[1]):
         p, n, uv, f = me[:4]
         n4 = np.zeros((len(n), 4), np.int8)
         n4[:, :3] = n
@@ -51,18 +52,23 @@ def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, g
         if len(me) > 4:
             at |= {'JOINTS_0': acc(me[4].astype(np.uint8), 'VEC4', 5121, 34962), 'WEIGHTS_0': acc(me[5].astype(np.uint8), 'VEC4', 5121, 34962, norm=True)}
         idx = f.astype(np.uint16 if len(p) < 65536 else np.uint32).reshape(-1)
-        prims.append({'attributes': at, 'indices': acc(idx, 'SCALAR', 5123 if len(p) < 65536 else 5125, 34963), 'material': 0})
-    images, textures = [], []
-    for k in pictures:
-        images.append({'bufferView': view(webp(pictures[k], quality[k])), 'mimeType': 'image/webp', 'name': k})
-        textures.append({'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': len(images) - 1}}})
-    at = {k: {'index': i} for i, k in enumerate(pictures)}
-    mat = {'name': name, 'pbrMetallicRoughness': {'baseColorTexture': at['color'], 'metallicRoughnessTexture': at['orm']}, 'normalTexture': at['normal'], 'occlusionTexture': at['orm']}
-    if 'glow' in at:
-        mat |= {'emissiveTexture': at['glow'], 'emissiveFactor': [1, 1, 1], 'extensions': {'KHR_materials_emissive_strength': {'emissiveStrength': glow}}}
-    if sided:
-        mat['doubleSided'] = True
-    d = {'asset': {'version': '2.0', 'generator': 'telepath forge'}, 'extensionsUsed': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'extensionsRequired': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'scene': 0, 'materials': [mat], 'images': images, 'textures': textures, 'samplers': [{'magFilter': 9729, 'minFilter': 9987}], 'meshes': [{'name': name, 'primitives': prims}]}
+        prims.append({'attributes': at, 'indices': acc(idx, 'SCALAR', 5123 if len(p) < 65536 else 5125, 34963), 'material': part})
+    for called, _, pictures, glow in parts:
+        if pictures is None:
+            mats.append({'name': called})
+            continue
+        first = len(textures)
+        for k in pictures:
+            images.append({'bufferView': view(webp(pictures[k], quality[k])), 'mimeType': 'image/webp', 'name': f'{called}-{k}'})
+            textures.append({'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': len(images) - 1}}})
+        at = {k: {'index': first + i} for i, k in enumerate(pictures)}
+        mat = {'name': called, 'pbrMetallicRoughness': {'baseColorTexture': at['color'], 'metallicRoughnessTexture': at['orm']}, 'normalTexture': at['normal'], 'occlusionTexture': at['orm']}
+        if 'glow' in at:
+            mat |= {'emissiveTexture': at['glow'], 'emissiveFactor': [1, 1, 1], 'extensions': {'KHR_materials_emissive_strength': {'emissiveStrength': glow}}}
+        if sided:
+            mat['doubleSided'] = True
+        mats.append(mat)
+    d = {'asset': {'version': '2.0', 'generator': 'telepath forge'}, 'extensionsUsed': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'extensionsRequired': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'scene': 0, 'materials': mats, 'images': images, 'textures': textures, 'samplers': [{'magFilter': 9729, 'minFilter': 9987}], 'meshes': [{'name': name, 'primitives': prims}]}
     if bones is None:
         d['nodes'], d['scenes'] = [{'name': name, 'mesh': 0}], [{'nodes': [0]}]
     else:
@@ -78,7 +84,7 @@ def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, g
         d['nodes'] = nodes + [{'name': name, 'mesh': 0, 'skin': 0}]
         d['skins'] = [{'joints': list(range(k)), 'skeleton': parents.index(-1), 'inverseBindMatrices': acc(inv.reshape(k, 16), 'MAT4', 5126)}]
         d['scenes'] = [{'nodes': [parents.index(-1), k]}]
-    if 'glow' in at:
+    if any(q[2] and 'glow' in q[2] for q in parts):
         d['extensionsUsed'].append('KHR_materials_emissive_strength')
     blob += b'\0' * (-len(blob) % 4)
     d |= {'buffers': [{'byteLength': len(blob)}], 'bufferViews': views, 'accessors': access}

@@ -4,8 +4,8 @@ import glob
 import numpy as np
 
 
-def denoise(a):
-    """a: (height, width, 3) floats, with no gaps between the islands."""
+def denoise(a, albedo=None, normal=None):
+    """a: (height, width, 3) floats, with no gaps between the islands. albedo and normal tell it which edges are drawn and which are noise."""
     import bpy  # noqa: F401  (loads what it leans on)
     import os
     home = f'{os.path.dirname(os.path.dirname(os.path.abspath(np.__file__)))}/bpy/lib'
@@ -25,7 +25,8 @@ def denoise(a):
     out = np.empty_like(src)
     f = lib.oidnNewFilter(d, b'RT')
     h, w = src.shape[:2]
-    for name, x in ((b'color', src), (b'output', out)):
+    guides = [(n, np.ascontiguousarray(x, np.float32)) for n, x in ((b'albedo', albedo), (b'normal', normal)) if x is not None]
+    for name, x in ((b'color', src), (b'output', out), *guides):
         lib.oidnSetSharedFilterImage(f, name, x.ctypes.data, 3, w, h, 0, 0, 0)
     lib.oidnSetFilterBool(f, b'hdr', True)
     lib.oidnCommitFilter(f)

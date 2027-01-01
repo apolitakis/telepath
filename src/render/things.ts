@@ -3,6 +3,7 @@ import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.j
 import type { Prop } from '../content/night.ts';
 import type { Shape } from './dress/shape.ts';
 import { modelLoader } from './files.ts';
+import { paneOf } from './pane.ts';
 import { skinOf } from './real.ts';
 
 type Part = { shape: BufferGeometry; material: ShaderMaterial };
@@ -10,7 +11,7 @@ type Part = { shape: BufferGeometry; material: ShaderMaterial };
 interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4 }[] }
 
 /** What has a light file beside it, for the ones far away. */
-const LIGHT = new Set(['bags', 'bench', 'bollard', 'bottles', 'bowl', 'battery', 'dumpster', 'cables', 'cctv', 'chair', 'cooler', 'crate', 'dish', 'downpipe', 'fruit', 'gas', 'gun', 'hood', 'lightbox', 'meter', 'railing', 'scaffold', 'scooter', 'steamer', 'stool', 'tank', 'transformer', 'tv', 'vending']);
+const LIGHT = new Set(['bags', 'bench', 'bollard', 'bottles', 'bowl', 'battery', 'canbin', 'capsules', 'snacks', 'dumpster', 'cables', 'cctv', 'chair', 'cooler', 'crate', 'dish', 'downpipe', 'fruit', 'gas', 'gun', 'hood', 'lightbox', 'meter', 'railing', 'scaffold', 'scooter', 'steamer', 'stool', 'tank', 'transformer', 'tv', 'vending']);
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
 const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood'];
 /** Meters from which on nobody can tell: the light ones, and the lightest. */
@@ -63,7 +64,7 @@ function partsOf(scene: Object3D): Part[] {
     if (!(m instanceof Mesh)) return;
     const from = m.material as MeshStandardMaterial;
     const { r, g, b } = from.emissive;
-    if (!made.has(from)) made.set(from, skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));
+    if (!made.has(from)) made.set(from, from.name === 'pane' ? paneOf() : skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));
     out.push({ shape: unpacked(m.geometry as BufferGeometry, m.matrixWorld), material: made.get(from)! });
   });
   return out;
@@ -116,6 +117,7 @@ export class Props {
     return thing(file).map(({ shape, material }) => {
       const mesh = new InstancedMesh(shape, material, many);
       mesh.frustumCulled = false;
+      if (material.transparent) mesh.renderOrder = 20;
       this.group.add(mesh);
       return mesh;
     });

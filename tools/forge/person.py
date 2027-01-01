@@ -88,6 +88,6 @@ class Person:
         np.savez(f'out/forge/people/{name}.npz', v=p[used], n=n[used] / 127.0, f=h)  # its shadow, for the corner's light
         json.dump({'triangles': len(g), 'bytes': whole}, open(f'{TMP}/{name}.json', 'w'))
         for i, (eye, look, lens) in enumerate(eyes):
-            picture(f'out/forge/look/{name}-{i}.png', V, N, T, uv, pics, eye, look, lens, (900, 1000), 16)
+            picture(f'out/forge/look/{name}-{i}.png', [(V, N, T, uv, pics, 4.0)], eye, look, lens, (900, 1000), 16)
         print(f'done after {time.time() - t0:.0f} s')
         return s

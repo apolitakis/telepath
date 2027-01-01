@@ -30,4 +30,4 @@ Everything in the game that somebody else made, and where it came from. All of i
 
 ## Fonts (SIL Open Font License)
 
-The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Yuji Syuku, M PLUS Rounded 1c, Noto Sans JP and Noto Serif JP, by way of npm `@fontsource`. Only pictures and outlines of the letters are in the game, no font files.
+The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Yuji Syuku, M PLUS Rounded 1c, Noto Sans JP and Noto Serif JP, and the goods, posters and labels also from Anton, Bebas Neue, Kaisei Decol, Mochiy Pop One, Pacifico, Reggae One, Russo One, Shippori Mincho B1, Yuji Mai and Zen Antique, by way of npm `@fontsource`. Only pictures and outlines of the letters are in the game, no font files.

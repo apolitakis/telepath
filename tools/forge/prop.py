@@ -1,14 +1,16 @@
 """Takes one object through the bake and writes it for any scene.
 
-    python tools/forge/prop.py cooler [2048] [all]     public/props/cooler.glb and cooler-far.glb, and a picture of it in out/forge/look
+    python tools/forge/prop.py cooler [2048] [all] [shell | inside | again]     public/props/cooler.glb and cooler-far.glb, and a picture of it in out/forge/look
 """
 import importlib.util
 import json
 import os
 import subprocess
 import sys
+import pickle
 import time
 import numpy as np
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -41,38 +43,39 @@ def fewer(p, n, uv, f, share, error=0.02):
     return used, inv.reshape(-1, 3)
 
 
-def picture(path, v, nc, f, uv, pics, eye, at, lens=60, size=(1100, 800), samples=20):
-    """The low shape with its baked pictures, lit like a street at night."""
+def picture(path, parts, eye, at, lens=60, size=(1100, 800), samples=20):
+    """The low shape with its baked pictures, lit like a street at night. parts: (v, nc, f, uv, pics, glow)."""
     sc = bake.fresh()
-    o = bake.mesh('it', v, f, nc, uv)
-    ma = bpy.data.materials.new('m')
-    ma.use_nodes = True
-    t = ma.node_tree
-    b = t.nodes['Principled BSDF']
-    for k in ('color', 'normal', 'orm', 'glow'):
-        if k not in pics:
-            continue
-        pics[k].save(f'{TMP}/{os.getpid()}-{k}.png')
-        i = t.nodes.new('ShaderNodeTexImage')
-        i.image = bpy.data.images.load(os.path.abspath(f'{TMP}/{os.getpid()}-{k}.png'))
-        i.image.pack()
-        os.remove(f'{TMP}/{os.getpid()}-{k}.png')
-        i.image.colorspace_settings.name = 'sRGB' if k in ('color', 'glow') else 'Non-Color'
-        if k == 'color':
-            t.links.new(i.outputs[0], b.inputs['Base Color'])
-        elif k == 'glow':
-            t.links.new(i.outputs[0], b.inputs['Emission Color'])
-            b.inputs['Emission Strength'].default_value = 4
-        elif k == 'normal':
-            n = t.nodes.new('ShaderNodeNormalMap')
-            t.links.new(i.outputs[0], n.inputs['Color'])
-            t.links.new(n.outputs[0], b.inputs['Normal'])
-        else:
-            q = t.nodes.new('ShaderNodeSeparateColor')
-            t.links.new(i.outputs[0], q.inputs[0])
-            t.links.new(q.outputs[1], b.inputs['Roughness'])
-            t.links.new(q.outputs[2], b.inputs['Metallic'])
-    o.data.materials.append(ma)
+    for v, nc, f, uv, pics, glow in parts:
+        o = bake.mesh('it', v, f, nc, uv)
+        ma = bpy.data.materials.new('m')
+        ma.use_nodes = True
+        t = ma.node_tree
+        b = t.nodes['Principled BSDF']
+        for k in ('color', 'normal', 'orm', 'glow'):
+            if k not in pics:
+                continue
+            pics[k].save(f'{TMP}/{os.getpid()}-{k}.png')
+            i = t.nodes.new('ShaderNodeTexImage')
+            i.image = bpy.data.images.load(os.path.abspath(f'{TMP}/{os.getpid()}-{k}.png'))
+            i.image.pack()
+            os.remove(f'{TMP}/{os.getpid()}-{k}.png')
+            i.image.colorspace_settings.name = 'sRGB' if k in ('color', 'glow') else 'Non-Color'
+            if k == 'color':
+                t.links.new(i.outputs[0], b.inputs['Base Color'])
+            elif k == 'glow':
+                t.links.new(i.outputs[0], b.inputs['Emission Color'])
+                b.inputs['Emission Strength'].default_value = glow
+            elif k == 'normal':
+                n = t.nodes.new('ShaderNodeNormalMap')
+                t.links.new(i.outputs[0], n.inputs['Color'])
+                t.links.new(n.outputs[0], b.inputs['Normal'])
+            else:
+                q = t.nodes.new('ShaderNodeSeparateColor')
+                t.links.new(i.outputs[0], q.inputs[0])
+                t.links.new(q.outputs[1], b.inputs['Roughness'])
+                t.links.new(q.outputs[2], b.inputs['Metallic'])
+        o.data.materials.append(ma)
     lights(sc, eye, at, lens, size, samples)
     sc.render.filepath = os.path.abspath(path)
     bpy.ops.render.render(write_still=True)
@@ -102,33 +105,94 @@ def lights(sc, eye, at, lens, size, samples):
     sc.render.resolution_x, sc.render.resolution_y = size
 
 
+def make(m, size, build, paint, back=False, scale='SCALE'):
+    """One set of pictures: the shape from build, painted by paint. back: what faces away only throws shade and isn't kept."""
+    w = World(3)
+    told = build(w)
+    hidden = None
+    if back:
+        from goods import behind
+        hidden = behind(w)
+        # what stands inside something clear is only seen through it
+        for k in [k for k in w.parts if k.startswith(getattr(m, 'HIDE', ()))]:
+            hidden.parts.setdefault(k, []).extend(w.parts.pop(k))
+    v, nc, f, mat, names = bake.soup(w)
+    print('from', v.min(0).round(3), 'to', v.max(0).round(3))
+    table = getattr(m, scale, {})
+    big = np.array([next((table[k] for k in (q, q.rstrip('0123456789')) if k in table), 1.0) for q in (n.lstrip('-').split('#')[0] for n in names)])[mat]
+    uv = bake.unwrap(v, f, size, big=big if (big != 1).any() else None, split=getattr(m, 'SPLIT', None))
+    s = bake.Skin(v, nc, f, mat, names, uv, size, bevel=getattr(m, 'BEVEL', 0.0015), near=getattr(m, 'NEAR', 0.02), extra=getattr(m, 'BEHIND', None) if not back else None)
+    paint(s, told, hidden)
+    seen, own = getattr(s, 'seen', None), s.glow
+    if seen is not None:
+        s.glow = None
+    pics = s.pictures()
+    if seen is not None:
+        pics |= {'seen': s.spread(seen).astype(np.float16), 'own': s.spread(own if own is not None else np.zeros((len(s.P), 1))).astype(np.float16)}
+    return v, nc, f, uv, pics
+
+
+def film(pics, much):
+    """Light as a camera keeps it: bright things bend toward white late, and nothing is cut off."""
+    if 'seen' not in pics:
+        return pics
+    x = pics['seen'].astype(np.float32) * much
+    top = np.maximum(x.max(-1, keepdims=True), 1e-5)
+    x = np.clip(x * (1 - np.exp(-top)) / top + pics['own'], 0, 1)
+    x = np.where(x < 0.0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - 0.055)
+    return {k: q for k, q in pics.items() if k not in ('seen', 'own')} | {'glow': Image.fromarray((x * 255 + 0.5).astype(np.uint8))}
+
+
 def main():
+    """A prop can have a second set of pictures for what stands inside it, lit from in there: inside(w), paint(s, told) and shine(s, hidden). PANES are sheets of glass, corner by corner."""
     name = sys.argv[1]
     size = next((int(a) for a in sys.argv[2:] if a.isdigit()), 2048)
     t0 = time.time()
     m = load(name)
-    w = World(3)
-    m.build(w)
-    v, nc, f, mat, names = bake.soup(w)
-    print(name, 'from', v.min(0).round(3), 'to', v.max(0).round(3))
-    big = np.array([getattr(m, 'SCALE', {}).get(n.lstrip('-').split('#')[0], 1.0) for n in names])[mat]
-    uv = bake.unwrap(v, f, size, big=big if (big != 1).any() else None, split=getattr(m, 'SPLIT', None))
-    s = bake.Skin(v, nc, f, mat, names, uv, size, bevel=getattr(m, 'BEVEL', 0.0015), near=getattr(m, 'NEAR', 0.02), extra=getattr(m, 'BEHIND', None))
-    m.age(s)
-    pics = s.pictures()
-    p, n, u, g = glb.corners(v, nc, f, uv)
+    glow = getattr(m, 'GLOW', 4.0)
+    parts = []
+    if 'inside' not in sys.argv and 'again' not in sys.argv:
+        parts.append((name, *make(m, size, m.build, lambda s, told, hidden: m.age(s, told) if told else m.age(s)), glow))
+    if hasattr(m, 'inside') and 'shell' not in sys.argv and 'again' not in sys.argv:
+        def paint(s, told, hidden):
+            m.paint(s, told)
+            m.shine(s, hidden)
+        parts.append(('inside', *make(m, int(size * getattr(m, 'INSIDE', 1)), m.inside, paint, True, 'SCALE_IN'), getattr(m, 'GLOW_IN', 1.0)))
     os.makedirs('public/props', exist_ok=True)
     os.makedirs(TMP, exist_ok=True)
-    # The page that holds the game takes 60 MB in all, so what the eye forgives gets smaller.
-    pics['orm'] = pics['orm'].resize((size // 2, size // 2))
-    whole = glb.write(f'public/props/{name}.glb', name, [(p, n, u, g)], pics, {'color': 82, 'normal': 80, 'orm': 76})
-    used, h = fewer(p, n, u, g, getattr(m, 'FAR', 0.2))
-    small = {k: x.resize((size // 4, size // 4)) for k, x in pics.items()}
-    far = glb.write(f'public/props/{name}-far.glb', name, [(p[used], n[used], u[used], h)], small)
-    json.dump({'triangles': len(g), 'far': len(h), 'bytes': whole, 'farBytes': far, 'texels a meter': round(float(1 / np.median(s.step)))}, open(f'{TMP}/{name}.json', 'w'))
-    print(f'{len(g)} triangles, {whole / 1e6:.2f} MB; far {len(h)}, {far / 1e6:.2f} MB; {time.time() - t0:.0f} s', flush=True)
+    near, far = [], []
+    # Both halves are kept, so that either can be painted again on its own.
+    os.makedirs('out/forge/parts', exist_ok=True)
+    for p in parts:
+        with open(f"out/forge/parts/{name}-{'inside' if p[0] == 'inside' else 'shell'}.pkl", 'wb') as f:
+            pickle.dump(p[:-1], f)
+    for half, place, much in (('shell', 0, glow), ('inside', 1, getattr(m, 'GLOW_IN', 1.0))):
+        kept = f'out/forge/parts/{name}-{half}.pkl'
+        if (half == 'shell' or hasattr(m, 'inside')) and not any((p[0] == 'inside') == (half == 'inside') for p in parts) and os.path.exists(kept):
+            with open(kept, 'rb') as f:
+                parts.insert(place, (*pickle.load(f), much))
+    parts = [(*p[:-2], film(p[-2], getattr(m, 'EXPOSE', 0.55)), p[-1]) for p in parts]
+    for called, v, nc, f, uv, pics, much in parts:
+        # What the eye forgives gets smaller.
+        half = pics | {'orm': pics['orm'].resize([q // 2 for q in pics['orm'].size])}
+        if called == 'inside' or pics['normal'].size[0] > 2048:
+            half['normal'] = pics['normal'].resize([q // 2 for q in pics['normal'].size])
+        if called == 'inside':
+            half['color'] = pics['color'].resize([q // 4 for q in pics['color'].size])
+        p, n, u, g = glb.corners(v, nc, f, uv)
+        near.append((called, [(p, n, u, g)], half, much))
+        used, h = fewer(p, n, u, g, getattr(m, 'FAR', 0.2))
+        far.append((called, [(p[used], n[used], u[used], h)], {k: x.resize([q // (8 if k != 'glow' and called == 'inside' else 4) for q in pics['color'].size]) for k, x in pics.items()}, much))
+    for i, pane in enumerate(getattr(m, 'PANES', ())):
+        q = np.array(pane, np.float32)
+        n = np.round(np.cross(q[1] - q[0], q[3] - q[0]) / np.linalg.norm(np.cross(q[1] - q[0], q[3] - q[0])) * 127).astype(np.int8)
+        near.append(('pane', [(q, np.tile(n, (4, 1)), np.array([[0, 0], [1, 0], [1, 1], [0, 1]], np.float32), np.array([[0, 1, 2], [0, 2, 3]], np.uint32))], None, 0))
+    for end, list_, quality in (('', near, {'color': 82, 'normal': 80, 'orm': 76, 'glow': 84}), ('-far', far, None)):
+        called, meshes, pics, much = list_[0]
+        size_ = glb.write(f'public/props/{name}{end}.glb', called, meshes, pics, quality, glow=much, more=list_[1:])
+        print(f"{name}{end}: {sum(len(q[3]) for p in list_ for q in p[1])} triangles, {size_ / 1e6:.2f} MB; {time.time() - t0:.0f} s", flush=True)
     for i, (eye, at, lens) in enumerate(m.EYES if 'all' in sys.argv else m.EYES[:1]):
-        picture(f'out/forge/look/{name}-{i}.png', v, nc, f, uv, pics, eye, at, lens)
+        picture(f'out/forge/look/{name}-{i}.png', [(v, nc, f, uv, pics, much) for _, v, nc, f, uv, pics, much in parts], eye, at, lens)
     print(f'done after {time.time() - t0:.0f} s')
 
 

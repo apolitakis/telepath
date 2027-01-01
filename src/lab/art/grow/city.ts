@@ -1,5 +1,8 @@
-import { GLSL3, Group, Mesh, ShaderMaterial, type IUniform, type WebGLRenderer } from 'three';
+import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type WebGLRenderer } from 'three';
 import { cloudedSky } from './air.ts';
+import { Cells, MOST_GLOWS, type Glow, type Wall } from './cells.ts';
+import { fabric, glowUniforms, type Photos } from './fabric.ts';
+import { dressFront, PARTS, type Make } from './fronts.ts';
 import { base, windowGlass, Windows, type Front } from './glass.ts';
 import { dice, Kit } from './kit.ts';
 import { glyph } from './script.ts';
@@ -33,9 +36,10 @@ type P2 = [number, number];
 
 /** How a tower's outside is built. */
 interface Style {
+  make: Make;
   bay: number;
   floor: number;
-  kind: 0 | 1;
+  kind: 0 | 1 | 3;
   awake: number;
   wall: number;
   /** Posts that stand out from the glass: every how many bays, how far, how wide. */
@@ -44,12 +48,12 @@ interface Style {
   slab: [every: number, out: number, high: number];
   metal: number;
 }
-const FINE: Style = { bay: 1.5, floor: 4, kind: 0, awake: 0.42, wall: 0x2a3034, post: [1, 0.22, 0.07], slab: [1, 0.05, 0.22], metal: 0x5a5f64 };
-const HEAVY: Style = { bay: 3, floor: 3.9, kind: 0, awake: 0.34, wall: 0x1d2024, post: [1, 0.75, 0.55], slab: [1, 0.35, 0.8], metal: 0x77736b };
-const BLACK: Style = { bay: 1.5, floor: 4.1, kind: 0, awake: 0.26, wall: 0x14191d, post: [6, 1.1, 0.35], slab: [3, 0.25, 0.35], metal: 0x34383c };
-const BANDS: Style = { bay: 2, floor: 4.2, kind: 0, awake: 0.5, wall: 0x3a3530, post: [2, 0.4, 0.2], slab: [1, 0.6, 0.5], metal: 0x4b4640 };
-const FLATS: Style = { bay: 3.1, floor: 2.95, kind: 1, awake: 0.36, wall: 0x8d8778, post: [3, 0.5, 0.35], slab: [1, 0.06, 0.12], metal: 0x857f72 };
-const SLABS: Style = { bay: 2.6, floor: 3, kind: 1, awake: 0.4, wall: 0x6f7674, post: [2, 0.25, 0.25], slab: [1, 0.9, 0.18], metal: 0x8b8b86 };
+const FINE: Style = { make: 'fine', bay: 1.5, floor: 4, kind: 0, awake: 0.42, wall: 0x2a3034, post: [1, 0.22, 0.07], slab: [1, 0.05, 0.22], metal: 0x5a5f64 };
+const HEAVY: Style = { make: 'heavy', bay: 3, floor: 3.9, kind: 0, awake: 0.34, wall: 0x1d2024, post: [1, 0.75, 0.55], slab: [1, 0.35, 0.8], metal: 0x77736b };
+const BLACK: Style = { make: 'black', bay: 1.5, floor: 4.1, kind: 0, awake: 0.26, wall: 0x14191d, post: [6, 1.1, 0.35], slab: [3, 0.25, 0.35], metal: 0x34383c };
+const BANDS: Style = { make: 'bands', bay: 2, floor: 4.2, kind: 0, awake: 0.5, wall: 0x3a3530, post: [2, 0.4, 0.2], slab: [1, 0.6, 0.5], metal: 0x4b4640 };
+const FLATS: Style = { make: 'flats', bay: 3.1, floor: 2.95, kind: 1, awake: 0.36, wall: 0x8d8778, post: [3, 0.5, 0.35], slab: [1, 0.06, 0.12], metal: 0x857f72 };
+const SLABS: Style = { make: 'slabs', bay: 2.6, floor: 3, kind: 3, awake: 0.4, wall: 0x6f7674, post: [2, 0.25, 0.25], slab: [1, 0.9, 0.18], metal: 0x8b8b86 };
 
 /** Closed outlines, counterclockwise from above when x is right and z comes toward you. */
 const rect = (w: number, d: number): P2[] => [[-w, d], [w, d], [w, -d], [-w, -d]];
@@ -64,10 +68,14 @@ const HUES = [0xff2f4e, 0xffa21f, 0x23d8ff, 0x3dff9a, 0xff5ad0, 0x5f8cff, 0xffe1
 class Builder {
   readonly kit = new Kit();
   readonly windows = new Windows();
+  readonly cells: Cells;
+  constructor(cells: Cells) {
+    this.cells = cells;
+  }
 
   /** One stretch of tower between two outlines: windows, posts and floors. */
   shaft(low: P2[], high: P2[], y0: number, y1: number, s: Style, seed: number, detail: number): void {
-    const { kit, windows } = this;
+    const { windows } = this;
     const floors = Math.max(1, Math.round((y1 - y0) / s.floor));
     const floor = (y1 - y0) / floors;
     const lean = low !== high;
@@ -79,31 +87,57 @@ class Builder {
       if (long < 0.2) return;
       const bays = Math.max(1, Math.round(long / s.bay));
       const bay = long / bays;
-      const [every, out, wide] = s.post;
-      const [often, far, tall] = s.slab;
-      const drawn = detail < 2 || lean;
-      const front: Front = { bay, floor, kind: s.kind, seed: seed * 17 + (s.kind ? i : 0), awake: s.awake, far: 1, wall: s.wall, post: drawn && every === 1 ? wide / bay : 0, slab: drawn && often === 1 ? tall / floor : 0 };
-      windows.leaning([a[0], y0, a[1]], [b[0], y0, b[1]], [c[0], y1, c[1]], [d[0], y1, d[1]], front, u);
-      u += bays;
-      if (detail < 1 && !lean) return;
-      kit.use('concrete', s.metal, { rough: 0.8 });
-      if (lean) {
-        // Ribs run up the slope.
-        const many = Math.max(1, Math.round(bays / 4));
-        for (let k = 0; k <= many; k++) {
-          const t = k / many;
-          kit.tube([[a[0] + (b[0] - a[0]) * t, y0, a[1] + (b[1] - a[1]) * t], [d[0] + (c[0] - d[0]) * t, y1, d[1] + (c[1] - d[1]) * t]], 0.35, 4, 0, false);
-        }
-        return;
+      const [every, , wide] = s.post;
+      const [often, , tall] = s.slab;
+      // Seen from far off, the glass paints its own posts and floors. Nearby, copied parts stand in front of it.
+      const front: Front = { bay, floor, kind: s.kind, seed: seed * 17 + (s.kind ? i : 0), awake: s.awake, far: 1, wall: s.wall, post: every === 1 || detail < 1 ? wide / bay : 0, slab: often === 1 || detail < 1 ? tall / floor : 0 };
+      const rows = lean ? Math.ceil(floors / 4) : 1;
+      for (let k = 0; k < rows; k++) {
+        const at = (p: P2, q: P2, t: number): [number, number, number] => [p[0] + (q[0] - p[0]) * t, y0 + (y1 - y0) * t, p[1] + (q[1] - p[1]) * t];
+        const [t0, t1] = [k / rows, (k + 1) / rows];
+        windows.leaning(at(a, d, t0), at(b, c, t0), at(b, c, t1), at(a, d, t1), front, u, t0 * floors, bays, t0 * floors, t1 * floors);
       }
-      const turn = (Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * 180) / Math.PI;
-      kit.put(a[0], 0, a[1], turn, () => {
-        const step = detail > 1 ? every : Math.max(every, 4) === every ? every : 0;
-        if (step) for (let k = 0; k <= bays; k += step) this.slim(k * bay - wide / 2, y0, k * bay + wide / 2, y1 + 0.4, out);
-        const gap = detail > 1 ? often : often > 1 ? often : 0;
-        if (gap) for (let k = 0; k <= floors; k += gap) this.slim(-far * 0.4, y0 + k * floor - tall * 0.35, long + far * 0.4, y0 + k * floor + tall * 0.65, far);
-      });
+      if (detail > 0) {
+        const wall = this.wall(a, b, y0, y1, floors, bays, front, u);
+        if (lean) {
+          const top = this.wall(d, c, y1, y1 + 1, 1, bays, front, u);
+          wall.top = { o: top.o, x: top.x, floors };
+        }
+        dressFront(this.cells, wall, bays, floors, s.make, s.metal, s.wall, seed * 31 + i);
+        this.corner(low, i, y0, y1, floors, s, lean ? high : null);
+      }
+      u += bays;
     });
+  }
+
+  /** The same wall in the world, for the parts that hang on it. */
+  private wall(a: P2, b: P2, y0: number, y1: number, floors: number, bays: number, f: Front, u: number): Wall {
+    const { at } = this.kit;
+    const o = new Vector3(a[0], y0, a[1]).applyMatrix4(at);
+    return { o, x: new Vector3(b[0], y0, b[1]).applyMatrix4(at).sub(o).divideScalar(bays), y: new Vector3(0, (y1 - y0) / floors, 0), seed: f.seed, awake: f.awake, kind: f.kind, u };
+  }
+
+  /** A post where two fronts meet, if they meet at an angle. */
+  private corner(o: P2[], i: number, y0: number, y1: number, floors: number, s: Style, high: P2[] | null): void {
+    const [p, a, b] = [o[(i + o.length - 1) % o.length], o[i], o[(i + 1) % o.length]];
+    const [v, w] = [new Vector3(a[0] - p[0], 0, a[1] - p[1]).normalize(), new Vector3(b[0] - a[0], 0, b[1] - a[1]).normalize()];
+    const turn = v.x * w.z - v.z * w.x;
+    if (turn > -0.45) return;
+    const square = turn < -0.95;
+    const way = square ? w : v.clone().add(w).normalize();
+    const size = { fine: 0.36, heavy: 1.06, black: 0.5, bands: 1.12, flats: 0.6, slabs: 0.3 }[s.make] * (square ? 1 : 0.8);
+    const { at } = this.kit;
+    const step = (y1 - y0) / floors;
+    const x = way.clone().transformDirection(at).multiplyScalar(size);
+    for (let j = 0; j < floors; j++) {
+      const t = j / floors;
+      const q = high ? [a[0] + (high[i][0] - a[0]) * t, a[1] + (high[i][1] - a[1]) * t] : a;
+      const ledge = s.make === 'bands';
+      const from = new Vector3(q[0], y0 + j * step - (ledge ? 0.22 : 0), q[1]).applyMatrix4(at);
+      const up = new Vector3(0, ledge ? 0.52 : step, 0);
+      if (high) up.add(new Vector3(high[i][0] - a[0], 0, high[i][1] - a[1]).divideScalar(floors).transformDirection(at).multiplyScalar(Math.hypot(high[i][0] - a[0], high[i][1] - a[1]) / floors));
+      this.cells.add('corner', from, x, up, [i, j, 3, 0], s.make === 'flats' ? s.wall : s.metal, 2, [1, 1], size, true);
+    }
   }
 
   /** A box without a back or soft edges, for things nobody sees up close. */
@@ -117,6 +151,9 @@ class Builder {
     quad([[x0, y0, 0], [x1, y0, 0], [x1, y0, out], [x0, y0, out]], [0, -1, 0]);
   }
 
+  /** Whether roofs get a parapet, which only matters where you can see one. */
+  private edged = false;
+
   /** Closes an outline from above, or from below with `down`. */
   lid(outline: P2[], y: number, tint = 0x4c4b48, down = false): void {
     const { kit } = this;
@@ -124,6 +161,12 @@ class Builder {
     const n = down ? -1 : 1;
     const mid = kit.vertex(0, y, 0, 0, n, 0);
     const ids = outline.map(([a, b]) => kit.vertex(a, y, b, 0, n, 0));
+    if (!down && this.edged) outline.forEach((a, i) => {
+      const b = outline[(i + 1) % outline.length];
+      const many = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+      const wall: Wall = { ...this.wall(a, b, y, y + 1, 1, many, { bay: 1, floor: 1, kind: 2, seed: 1, awake: 0, far: 1, wall: 0 }, 0) };
+      for (let k = 0; k < many; k++) this.cells.hang('parapet', wall, k, 0, [1, 1], 0x6a6862);
+    });
     ids.forEach((id, i) => (down ? kit.face(mid, ids[(i + 1) % ids.length], id) : kit.face(mid, id, ids[(i + 1) % ids.length])));
   }
 
@@ -154,7 +197,33 @@ class Builder {
       kit.use('zinc', 0x8f9294);
       for (let i = 0; i < 8; i++) {
         const [a, b, s] = [(rnd() - 0.5) * w * 1.6, (rnd() - 0.5) * d * 1.6, 0.8 + rnd() * 2];
-        kit.box(a - s, y, b - s * 0.7, a + s, y + 1.4 + rnd() * 2, b + s * 0.7, 0);
+        const high = 1.4 + rnd() * 2;
+        kit.use(i % 3 ? 'zinc' : 'enamel', [0x8f9294, 0x6d7a78, 0xa39f92][i % 3]).box(a - s, y + 0.3, b - s * 0.7, a + s, y + 0.3 + high, b + s * 0.7, 0.03);
+        // Grilles on its long side, a fan on top, feet of steel.
+        kit.use('steel', 0x4c4f51);
+        for (let k = 0.3; k < high - 0.2; k += 0.22) kit.box(a - s * 0.85, y + 0.3 + k, b + s * 0.7, a + s * 0.85, y + 0.38 + k, b + s * 0.7 + 0.04, 0);
+        kit.box(a - s, y, b - 0.1, a - s + 0.2, y + 0.3, b + 0.1, 0).box(a + s - 0.2, y, b - 0.1, a + s, y + 0.3, b + 0.1, 0);
+        const r = s * 0.5;
+        kit.use('worn', 0x55595a).spin([[r, 0], [r * 1.06, 0.35], [r, 0.38], [r * 0.94, 0.05], [0, 0.05]], a, y + 0.3 + high, b, 14);
+        for (let k = 0; k < 4; k++) kit.put(a, y + 0.55 + high, b, k * 90 + i * 20, () => kit.box(0.05, 0, -0.09, r * 0.9, 0.03, 0.09, 0));
+      }
+      // Ducts cross the roof, pipes follow them, and a tank stands on legs.
+      const from = (rnd() - 0.5) * d;
+      kit.use('zinc', 0x9a9d9f).box(-w * 0.9, y + 0.6, from - 0.5, w * 0.7, y + 1.5, from + 0.5, 0.03).box(w * 0.7, y, from - 0.55, w * 0.7 + 1.1, y + 1.55, from + 0.55, 0.03);
+      for (let k = -0.8; k < 0.7; k += 0.16) kit.box(w * k - 0.05, y + 0.56, from - 0.55, w * k + 0.05, y + 1.54, from + 0.55, 0);
+      for (let k = 0; k < 3; k++) kit.use(k ? 'worn' : 'rust', 0x777a7a).tube([[-w * 0.9, y + 0.3, from + 0.9 + k * 0.3], [w * 0.8, y + 0.3, from + 0.9 + k * 0.3], [w * 0.8, y + 2.4, from + 0.9 + k * 0.3]], 0.09, 6, 0.3);
+      const [tx, tz, tr] = [w * 0.55 * (rnd() > 0.5 ? 1 : -1), -d * 0.55, 1.4 + rnd()];
+      kit.use('worn', 0x7d7465).spin([[0, 4.9], [tr, 4.3], [tr * 1.02, 4.25], [tr, 4.2], [tr, 1.9], [tr * 0.9, 1.8], [0, 1.8]], tx, y, tz, 20);
+      kit.use('rust');
+      for (const h of [2.4, 3.1, 3.8]) kit.spin([[tr, h], [tr + 0.05, h + 0.03], [tr + 0.05, h + 0.09], [tr, h + 0.12]], tx, y, tz, 20);
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) kit.tube([[tx + a * tr * 0.65, y, tz + b * tr * 0.65], [tx + a * tr * 0.6, y + 1.9, tz + b * tr * 0.6]], 0.09, 4, 0, false).tube([[tx + a * tr * 0.65, y, tz + b * tr * 0.65], [tx - b * tr * 0.6, y + 1.8, tz + a * tr * 0.6]], 0.03, 4, 0, false);
+      // Aerials on poles at the edge, where the street can see them.
+      for (let k = 0; k < 5; k++) {
+        const [s, t, high] = [k % 2 ? 1 : -1, (rnd() - 0.5) * 1.7, 3 + rnd() * 4];
+        const [a, b] = k < 3 ? [t * w, s * d * 0.97] : [s * w * 0.97, t * d];
+        kit.use('zinc', 0x8b8e90).tube([[a, y, b], [a, y + high, b]], 0.06, 6);
+        for (let q = 0; q < 3; q++) kit.put(a, y + high - 1.9, b, q * 120 + k * 31, () => kit.use('enamel', 0xb9b9b2).box(-0.15, 0, 0.16, 0.15, 1.6, 0.3, 0.02).use('steel', 0x6b6d6f).box(-0.03, 0.7, 0, 0.03, 0.8, 0.17, 0));
+        if (k % 2) kit.put(a, y + high * 0.45, b, rnd() * 360, () => kit.use('enamel', 0xc4c2b8).put(0, 0, 0.35, 0, () => kit.spin([[0, 0], [0.45, 0.07], [0.8, 0.25], [0.82, 0.25], [0.45, 0.03], [0, -0.03]], 0, 0, 0, 18), 70));
       }
       const side = rnd() > 0.5 ? 1 : -1;
       kit.use('worn', 0x9a8f7a);
@@ -181,11 +250,31 @@ class Builder {
     for (const [a, b] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) kit.box(a * w - 0.25, y + 1.3, b * d - 0.25, a * w + 0.25, y + 1.8, b * d + 0.25, 0);
   }
 
+  /** The cradle that window cleaners left hanging, with its work lamp on. */
+  cradle(x: number, top: number, drop: number, z: number): void {
+    const { kit } = this;
+    const y = top - drop;
+    kit.use('steel', 0x55585a);
+    for (const s of [-1.7, 1.7]) {
+      kit.tube([[x + s, y + 1.1, z + 0.35], [x + s, top + 1.6, z + 0.35]], 0.016, 4, 0, false);
+      kit.box(x + s - 0.06, top + 1.5, z - 2.2, x + s + 0.06, top + 1.7, z + 0.45, 0.01);
+    }
+    kit.use('worn', 0xb5862a).box(x - 2, y, z, x + 2, y + 0.06, z + 0.7, 0.01);
+    for (const [a, b] of [[z, z + 0.03], [z + 0.67, z + 0.7]]) {
+      kit.box(x - 2, y, a, x + 2, y + 0.2, b, 0.005).box(x - 2, y + 1.06, a, x + 2, y + 1.11, b + 0.02, 0.005).box(x - 2, y + 0.6, a, x + 2, y + 0.63, b, 0.005);
+      for (let k = 0; k <= 5; k++) kit.box(x - 2 + k * 0.79, y, a, x - 1.95 + k * 0.79, y + 1.1, b, 0.005);
+    }
+    kit.use('enamel', 0x8a8c8b).box(x - 1.95, y + 0.1, z + 0.12, x - 1.5, y + 0.75, z + 0.55, 0.03).box(x + 1.5, y + 0.1, z + 0.12, x + 1.95, y + 0.75, z + 0.55, 0.03);
+    kit.use('polymer', 0x6a3a2c).spin([[0.13, 0], [0.16, 0.32], [0.15, 0.32], [0.12, 0.05]], x - 0.4, y + 0.06, z + 0.35, 10);
+    kit.use('polymer', 0xffe2b0, { glow: 9 }).box(x + 0.5, y + 1.12, z + 0.1, x + 0.8, y + 1.3, z + 0.16, 0.01);
+  }
+
   build(t: Tower): void {
     const { kit } = this;
     const rnd = dice(t.seed * 101 + 7);
     const plan = t.plan ?? PLANS[Math.floor(rnd() * PLANS.length)];
     const detail = t.detail ?? 1;
+    this.edged = detail > 0;
     const [w, d, ground] = [t.wide / 2, t.deep / 2, t.y ?? 0];
     const top = ground + t.high;
     const at = (part: number): number => ground + t.high * part;
@@ -300,6 +389,7 @@ class Builder {
       if (loud > 0.45) this.name(id, 4, 0, top - 1.2, d + 0.9, t.high * 0.028 + 2.4, hue, 10, false);
       if (loud > 0.8) for (const [a, b] of o) kit.use('polymer', hue, { glow: 9 }).box(a * 1.01 - 0.14, at(0.3), b * 1.01 - 0.14, a * 1.01 + 0.14, at(0.93), b * 1.01 + 0.14, 0);
       this.machines(w * 0.8, d * 0.8, top, rnd, mast, detail);
+      if (detail > 0) for (const side of [0, 180]) kit.put(0, 0, 0, side, () => this.cradle((rnd() - 0.5) * w * 0.8, top, t.high * (0.25 + rnd() * 0.6), d + 1.35));
     }
   }
 
@@ -344,27 +434,72 @@ export interface City {
   object: Group;
   /** Lets lamps blink, televisions flicker and clouds drift. */
   update(seconds: number): void;
+  /** Brings out the edges of what is near `eye`. With `seen`, only of what is in view or lies in a wet ground at the height `mirror`. */
+  look(eye: Vector3, seen?: Frustum | null, mirror?: number): void;
+  /** Takes the picture that the windows mirror, from `from`. Hide first what shouldn't be in it. */
+  lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3): void;
+  /** How much is drawn: 0 plain, 1 usual, 2 everything. */
+  level(much: number): void;
+  /** What was copied onto the fronts, and how often. */
+  sums(): { part: string; copies: number; triangles: number }[];
   dispose(): void;
 }
+export interface More {
+  /** Real surfaces. Without them, everything is plain paint. */
+  photos?: Photos;
+  /** Signs and screens that throw their color on the walls. */
+  glows?: readonly Glow[];
+}
+/** How far every edge is drawn, and how far off posts, sills and balconies are real. In meters. */
+const REACH: readonly [near: number, mid: number][] = [[18, 70], [55, 190], [90, 320]];
 
 /** Builds the towers. The sky they stand in comes along unless `sky` is false. */
-export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true): City {
+export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {
   const rain = growRain(renderer);
-  const uniforms: Record<string, IUniform> = { rain: { value: rain.texture }, seconds: { value: 0 } };
-  const b = new Builder();
+  const glows = (more.glows ?? []).slice(0, MOST_GLOWS);
+  const uniforms: Record<string, IUniform> = { rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
+  const b = new Builder(new Cells(PARTS, glows));
   for (const t of towers) {
     b.windows.at = [t.x, t.z, t.turn ?? 0];
     b.kit.put(t.x, 0, t.z, t.turn ?? 0, () => b.build(t));
   }
   const object = new Group();
-  for (const [g, m] of [[b.windows.geometry(), windowGlass(uniforms, true)], [b.kit.geometry(), stuff(uniforms)]] as const) object.add(new Mesh(g, m));
+  for (const [g, m] of [[b.windows.geometry(), windowGlass(uniforms, true)], [b.kit.geometry(), fabric(uniforms, false, more.photos)]] as const) object.add(new Mesh(g, m));
   if (sky) object.add(cloudedSky(uniforms));
+  const copies = b.cells.finish(fabric(uniforms, true, more.photos));
+  object.add(copies.object);
+  let picture: WebGLCubeRenderTarget | null = null;
+  let now = -1;
+  const level = (much: number): void => {
+    if (much === now) return;
+    now = much;
+    copies.far(...REACH[much]);
+    uniforms.reach.value = REACH[much][1];
+  };
+  level(1);
+  copies.look(new Vector3(0, 2, 0));
   return {
-    object,
+    object, level,
+    lookAround: (by, scene, from) => {
+      const target = new WebGLCubeRenderTarget(1024, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+      const camera = new CubeCamera(1, 1500, target);
+      camera.position.copy(from);
+      uniforms.city.value = null;
+      uniforms.cityAt.value.set(0, 0, 0, 0);
+      picture?.dispose();
+      picture = target;
+      camera.update(by, scene);
+      uniforms.city.value = target.texture;
+      uniforms.cityAt.value.set(from.x, from.y, from.z, 1);
+    },
     update: (seconds) => void (uniforms.seconds.value = seconds),
+    look: (eye, seen, mirror) => copies.look(eye, seen, mirror),
+    sums: () => copies.sums,
     dispose: () => {
       rain.dispose();
-      for (const m of object.children as Mesh[]) m.geometry.dispose();
+      copies.dispose();
+      picture?.dispose();
+      for (const m of object.children) if (m instanceof Mesh) m.geometry.dispose();
     },
   };
 }

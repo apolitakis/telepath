@@ -1,9 +1,12 @@
 """Draws what's pressed, cut and printed on a plate: height in millimeters, paint, wear and rain, as one picture."""
+import threading
 import cv2
 import numpy as np
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 FONT = {}
+# Plates are drawn side by side, and a font that is read by two of them at once breaks.
+READING = threading.Lock()
 
 class Sheet:
     """A plate's own drawing. x and y run from 0 to 1, sizes are in millimeters."""
@@ -38,10 +41,12 @@ class Sheet:
     def write(self, words, font, x, y, tall, color, turn=0.):
         """Stencils a line, its middle at x and y."""
         for f in font:
-            if f not in FONT: t = TTFont(f); FONT[f] = t.getBestCmap(), t.getGlyphSet(), t['head'].unitsPerEm
+            with READING:
+                if f not in FONT: t = TTFont(f); FONT[f] = t.getBestCmap(), t.getGlyphSet(), t['head'].unitsPerEm
         at = 0; lines = []
         for ch in words:
-            cmap, glyphs, em = next(FONT[f] for f in font if ord(ch) in FONT[f][0]); scale = tall / em; g = glyphs[cmap[ord(ch)]]; pen = DecomposingRecordingPen(glyphs); g.draw(pen); cur = []
+            cmap, glyphs, em = next(FONT[f] for f in font if ord(ch) in FONT[f][0]); scale = tall / em; g = glyphs[cmap[ord(ch)]]; pen = DecomposingRecordingPen(glyphs); cur = []
+            with READING: g.draw(pen)
             for op, a in pen.value:
                 if op == 'moveTo': cur = [a[0]]
                 elif op == 'lineTo': cur.append(a[0])

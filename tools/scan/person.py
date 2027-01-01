@@ -131,7 +131,7 @@ def far(o, most=15000, px=1024):
 
 class Plates:
     """Plates share one atlas. Each has a drawing of its own, or another plate's."""
-    def __init__(self, person, material, grain, size=2048, thread=None, **age): self.thread = thread; self.o, self.m, self.grain, self.size, self.age, self.todo = person, material, grain, size, age, []
+    def __init__(self, person, material, grain, size=2048, thread=None, **age): self.thread, self.hard = thread, False; self.o, self.m, self.grain, self.size, self.age, self.todo = person, material, grain, size, age, []
     def put(self, p, name, draw=None, w=None, base=None, only=None, tint=(1, 1, 1), **age): self.todo.append((p, name, draw, w, base or {}, only, tint, {**age, 'mesh': self.o.mesh}))
     def tuck(self, p, f, gap=.004, reach=.045, skip=()):
         """Presses cloth down under the plates that lie on it."""
@@ -179,6 +179,9 @@ class Plates:
             for z, y, rad in age.get('hole', ()):
                 e = q[:, [2, 1]] - [z, y]; d = np.linalg.norm(e, axis=1); step = np.linalg.norm(np.diff(p[h // 2], axis=0), axis=1).max(); near = np.abs(d - rad) < step * .6; q = q.copy(); on = np.flatnonzero(near); q[on, 2], q[on, 1] = z + e[on, 0] / d[on] * rad, y + e[on, 1] / d[on] * rad
                 d = np.linalg.norm(q[t].mean(1)[:, [2, 1]] - [z, y], axis=1); t = t[d > rad * .995]
+            # A hard plate moves as one piece, with its bones' shares the same all over.
+            if callable(w): w = w(q)
+            elif w is None and self.hard: w = self.o.body.weights(q, only=only).mean(0)[None].repeat(len(q), 0)
             self.o.add(self.m, q, t if (fn[mid] * out).sum() > 0 else t[:, ::-1], uv, w, tint, only=only)
         self.o.mesh = self.o.name; self.o.material(self.m, color=srgb(color), normal=normal * .5 + .5, orm=orm, **({'glow': srgb(light * np.array(glow))} if light.any() else {}), **k); print(f'{self.m}: {px:.2f} pixels per millimeter, {len(first)} drawings on {len(self.todo)} plates')
 

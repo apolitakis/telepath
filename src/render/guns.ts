@@ -179,7 +179,7 @@ export class Guns {
     for (const e of events) {
       if (e.what === 'fire') {
         const loud = arm.kind === 'pistol' ? 1 : 0.78;
-        hands.right.push(chance(-0.25, 0.25), 0.5 * loud, 2.3 * loud, 4.2 * loud * (1 - arm.steady * 0.5), chance(-0.9, 0.7), chance(-1.6, 1.2));
+        hands.right.push(chance(-0.25, 0.25), 1 * loud, 3.4 * loud, 9 * loud * (1 - arm.steady * 0.5), chance(-0.9, 0.7), chance(-1.6, 1.2));
         hands.right.flick(-1.2);
         this.cycle = 0;
         this.heat = Math.min(1, this.heat + 0.16);
@@ -193,7 +193,7 @@ export class Guns {
           break;
         }
         casts.shake = Math.max(casts.shake, 0.4 * loud);
-        casts.light(tip.clone().addScaledVector(ahead, 0.9), HOT, 1.5 * loud, 9, 0.075);
+        casts.light(tip.clone().addScaledVector(ahead, 0.6), HOT, 0.55 * loud, 9, 0.075);
         for (let i = 0; i < 3; i++) this.puffs.add(a.copy(tip).addScaledVector(ahead, 0.03 + i * 0.05), b.copy(ahead).multiplyScalar(chance(0.8, 2.2)).add(c.set(chance(-0.3, 0.3), chance(0, 0.4), chance(-0.3, 0.3))), 0.02, chance(0.1, 0.2), chance(0.5, 1), 0.2, SMOKE);
         this.sparks.burst(tip, 9, BRASS, RICOCHET, w.player.y, { way: ahead, speed: 0.9, round: 0.01, size: 0.7 });
         // The case goes over your right shoulder.
@@ -290,7 +290,7 @@ export class Guns {
     const { arm } = w;
     this.seconds += dt;
     const own = arm.kinds !== null && !w.powers.ride && !w.powers.echo;
-    const wanted = own && arm.up > 0.3 && !casting;
+    const wanted = own && arm.up > 0.5 && !casting;
     if (this.was && !wanted && arm.out && casting) this.fall = 0;
     this.was = wanted;
     this.fall = Math.min(1, this.fall + dt / 0.22);

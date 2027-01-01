@@ -121,8 +121,11 @@ function geometry(s: Shape, light: Float32Array | null): BufferGeometry {
 
 function pictureOf(id: string): Texture {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = ART_SIZE;
-  paintArt(id, canvas.getContext('2d')!);
+  // Twice as fine as the numbers in `ART` say: some of these signs are ten meters wide.
+  canvas.width = canvas.height = ART_SIZE * 2;
+  const pen = canvas.getContext('2d')!;
+  pen.scale(2, 2);
+  paintArt(id, pen);
   const t = new CanvasTexture(canvas);
   t.colorSpace = SRGBColorSpace;
   t.minFilter = LinearMipmapLinearFilter;

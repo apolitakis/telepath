@@ -170,6 +170,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Windows on the towers mirror one picture of the city,** taken once from the middle of the map, so cars that fly past don't show in them. Undo in `mirrors`, `src/render/night-city.ts`
 - **Signs color the wall they hang on,** each part by its four nearest. They are plain lamps without shadows. Undo in `glows`, `src/render/night-city.ts`
 
+- **The face on the big screen is an android,** because Alex offered it and a mask of porcelain forgives what skin doesn't. The back of its head is a stack of white leaves with a light that reads through them, since its company keeps memories. Undo in `FACE`, `src/lab/art/grow/screen.ts`
+- **It is a film, not a model in the game.** Blender's light on porcelain can't be had live at 60 frames a second. It costs 4 MB to download and 190 MB on the graphics card, a quarter of that with Sharpness on Fast
+- **The big screens speak plain English,** in Bodoni and Jost, and the city's own script stays on the neon. Random blocks read as a fault. The picture no longer slips sideways either, for the same reason
+- **The company in the tower is called the Registry on its screen,** as the situations already call it
+- **Signs are painted twice as fine,** 4096 pixels for all of them. Undo in `pictureOf`, `src/render/dressing.ts`
 
 ## Guns
 

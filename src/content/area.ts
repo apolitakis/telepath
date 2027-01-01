@@ -52,5 +52,7 @@ export interface Area {
   towers: readonly Tower[];
   /** The middle of what is walked on. Towers near it are drawn in full. */
   middle: readonly [x: number, z: number];
+  /** The square mile of src/content/mile lies around it. */
+  mile?: boolean;
   canal?: { y: number; z0: number; z1: number; wide: number };
 }

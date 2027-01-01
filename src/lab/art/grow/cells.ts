@@ -1,4 +1,4 @@
-import { BufferGeometry, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Vector3, type Frustum, type ShaderMaterial } from 'three';
+import { Box3, DynamicDrawUsage, type BufferGeometry, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, type Frustum, type ShaderMaterial } from 'three';
 import { Kit } from './kit.ts';
 
 /** A light on a front: where it is, and how much of each color it sends out. */
@@ -25,6 +25,8 @@ const LEAST = 0.004;
 const linear = (c: number): number => ((c & 255) / 255) ** 2.2;
 
 interface Batch { part: string; from: number; many: number; mid: Vector3; round: number; way: Vector3; rows: number[]; near: readonly number[] }
+/** All copies on one house or tower, as rows by part, and a ball around them. */
+export interface CellSet { batches: readonly Batch[]; rows: ReadonlyMap<string, Float32Array>; mid: Vector3; round: number }
 
 /** A wall to hang parts on: its lower left corner, one bay to the right and one floor up. */
 export interface Wall { o: Vector3; x: Vector3; y: Vector3; seed: number; awake: number; kind: number; u: number;
@@ -39,9 +41,7 @@ export class Cells {
   private readonly open = new Map<string, Batch>();
   private readonly batches: Batch[] = [];
   private readonly glows: readonly Glow[];
-  private readonly parts: Record<string, Part>;
-  constructor(parts: Record<string, Part>, glows: readonly Glow[]) {
-    this.parts = parts;
+  constructor(glows: readonly Glow[]) {
     this.glows = glows.slice(0, MOST_GLOWS);
   }
 
@@ -95,24 +95,27 @@ export class Cells {
     return NONE.map((_, k) => sorted[k]?.[1] ?? -1);
   }
 
-  /** Done adding: makes the meshes. */
-  finish(material: ShaderMaterial): Copies {
-    const all = new Map<string, Float32Array>();
+  /** Done adding: packs what there is. */
+  pack(): CellSet {
+    const rows = new Map<string, Float32Array>();
     const many = new Map<string, number>();
     for (const b of this.batches) many.set(b.part, (many.get(b.part) ?? 0) + b.many);
-    for (const [part, n] of many) all.set(part, new Float32Array(n * STRIDE));
+    for (const [part, n] of many) rows.set(part, new Float32Array(n * STRIDE));
     const at = new Map<string, number>();
+    const box = new Box3();
     for (const b of this.batches) {
       b.from = at.get(b.part) ?? 0;
-      all.get(b.part)!.set(b.rows, b.from * STRIDE);
+      rows.get(b.part)!.set(b.rows, b.from * STRIDE);
       at.set(b.part, b.from + b.many);
       b.rows = [];
+      box.expandByPoint(b.mid.clone().addScalar(b.round)).expandByPoint(b.mid.clone().addScalar(-b.round));
     }
-    return new Copies(this.parts, this.batches, all, material);
+    const ball = box.getBoundingSphere(new Sphere());
+    return { batches: this.batches, rows, mid: ball.center, round: ball.radius };
   }
 }
 
-interface Level { geometry: InstancedBufferGeometry; buffer: InstancedInterleavedBuffer; mesh: Mesh; count: number; triangles: number }
+interface Level { shape: BufferGeometry; geometry: InstancedBufferGeometry; buffer: InstancedInterleavedBuffer; mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>; count: number; triangles: number }
 
 export class Copies {
   readonly object = new Group();
@@ -123,37 +126,65 @@ export class Copies {
   /** How far off every edge is drawn, and how far off outlines are. */
   private reach: [near: number, mid: number] = [60, 200];
 
-  private readonly batches: readonly Batch[];
-  private readonly all: ReadonlyMap<string, Float32Array>;
+  private readonly sets = new Set<CellSet>();
+  private readonly parts: Record<string, Part>;
+  private readonly material: ShaderMaterial;
 
-  constructor(parts: Record<string, Part>, batches: readonly Batch[], all: ReadonlyMap<string, Float32Array>, material: ShaderMaterial) {
-    [this.batches, this.all] = [batches, all];
-    for (const [name, rows] of all) {
-      const make = (near: boolean): Level => {
-        const kit = new Kit();
-        kit.pen.dirt = 0.5;
-        parts[name].draw(kit, near);
-        const shape: BufferGeometry = kit.geometry();
-        const geometry = new InstancedBufferGeometry();
-        for (const [k, a] of Object.entries(shape.attributes)) geometry.setAttribute(k, a);
-        geometry.setIndex(shape.index);
-        const buffer = new InstancedInterleavedBuffer(new Float32Array(rows.length), STRIDE, 1);
-        buffer.setUsage(DynamicDrawUsage);
-        let from = 0;
-        for (const [k, size] of [['iCorner', 3], ['iRight', 3], ['iUp', 3], ['iCell', 4], ['iPaint', 4], ['iLights', 4], ['iSize', 3]] as const) {
-          geometry.setAttribute(k, new InterleavedBufferAttribute(buffer, size, from));
-          from += size;
-        }
-        geometry.instanceCount = 0;
-        const mesh = new Mesh(geometry, material);
-        mesh.frustumCulled = false;
-        mesh.visible = false;
-        mesh.name = `${name} ${near ? 'near' : 'mid'}`;
-        this.object.add(mesh);
-        return { geometry, buffer, mesh, count: 0, triangles: shape.index!.count / 3 };
-      };
-      this.levels.set(name, [make(true), parts[name].small ? null : make(false)]);
+  constructor(parts: Record<string, Part>, material: ShaderMaterial) {
+    [this.parts, this.material] = [parts, material];
+  }
+
+  add(set: CellSet): void {
+    this.sets.add(set);
+    this.last.x = 1e9;
+  }
+
+  remove(set: CellSet): void {
+    this.sets.delete(set);
+    this.last.x = 1e9;
+  }
+
+  /** The two meshes of a part, drawn when it is first wanted. */
+  private levelsOf(name: string): [near: Level, mid: Level | null] {
+    let pair = this.levels.get(name);
+    if (!pair) this.levels.set(name, (pair = [this.make(name, true), this.parts[name].small ? null : this.make(name, false)]));
+    return pair;
+  }
+
+  private make(name: string, near: boolean): Level {
+    const kit = new Kit();
+    kit.pen.dirt = 0.5;
+    this.parts[name].draw(kit, near);
+    const shape = kit.geometry();
+    const mesh = new Mesh<InstancedBufferGeometry, ShaderMaterial>(new InstancedBufferGeometry(), this.material);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    mesh.name = `${name} ${near ? 'near' : 'mid'}`;
+    this.object.add(mesh);
+    const level: Level = { shape, geometry: mesh.geometry, buffer: null!, mesh, count: 0, triangles: shape.index!.count / 3 };
+    this.room(level, 256);
+    return level;
+  }
+
+  /** Makes room for that many copies and keeps the ones it has. */
+  private room(level: Level, many: number): void {
+    const old = level.buffer as InstancedInterleavedBuffer | null;
+    const buffer = new InstancedInterleavedBuffer(new Float32Array(many * STRIDE), STRIDE, 1);
+    if (old) buffer.array.set(old.array);
+    buffer.setUsage(DynamicDrawUsage);
+    // Attributes can't change under a geometry that was drawn, so it gets a new one. The corners are shared.
+    const geometry = new InstancedBufferGeometry();
+    for (const [k, a] of Object.entries(level.shape.attributes)) geometry.setAttribute(k, a);
+    geometry.setIndex(level.shape.index);
+    let from = 0;
+    for (const [k, size] of [['iCorner', 3], ['iRight', 3], ['iUp', 3], ['iCell', 4], ['iPaint', 4], ['iLights', 4], ['iSize', 3]] as const) {
+      geometry.setAttribute(k, new InterleavedBufferAttribute(buffer, size, from));
+      from += size;
     }
+    geometry.instanceCount = 0;
+    if (old) level.geometry.dispose();
+    level.mesh.geometry = geometry;
+    Object.assign(level, { geometry, buffer });
   }
 
   /** Sets how far the two levels go. */
@@ -180,17 +211,19 @@ export class Copies {
     const [close, far] = seen ? this.reach : [0, Math.min(this.reach[1], 80)];
     for (const pair of this.levels.values()) for (const l of pair) if (l) l.count = 0;
     const to = new Vector3();
-    for (const b of this.batches) {
+    for (const set of this.sets) if (to.copy(eye).sub(set.mid).length() - set.round < far && !(seen && misses(set.mid, set.round + 12 + to.length() * 0.18) && (mirror === undefined || misses(flat.set(set.mid.x, 2 * mirror - set.mid.y, set.mid.z), set.round + 12 + to.length() * 0.18)))) for (const b of set.batches) {
       to.copy(eye).sub(b.mid);
       if (to.dot(b.way) < -3) continue;
       const d = to.length() - b.round;
-      const level = this.levels.get(b.part)![d < close ? 0 : 1];
-      if (!level || d > far) continue;
+      if (d > far) continue;
+      const level = this.levelsOf(b.part)[d < close ? 0 : 1];
+      if (!level) continue;
       if (seen) {
         const round = b.round + 3 + Math.max(d, 0) * 0.18;
         if (misses(b.mid, round) && (mirror === undefined || misses(flat.set(b.mid.x, 2 * mirror - b.mid.y, b.mid.z), round))) continue;
       }
-      (level.buffer.array as Float32Array).set(this.all.get(b.part)!.subarray(b.from * STRIDE, (b.from + b.many) * STRIDE), level.count * STRIDE);
+      if ((level.count + b.many) * STRIDE > level.buffer.array.length) this.room(level, Math.max(level.count + b.many, Math.ceil(level.buffer.array.length / STRIDE) * 2));
+      (level.buffer.array as Float32Array).set(set.rows.get(b.part)!.subarray(b.from * STRIDE, (b.from + b.many) * STRIDE), level.count * STRIDE);
       level.count += b.many;
     }
     for (const pair of this.levels.values()) for (const l of pair) if (l) {

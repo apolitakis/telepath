@@ -224,5 +224,5 @@ export const CROSSING: Area = {
   mirror: (y) => y > 60 ? { lo: [-60, 20, -130], hi: [110, 220, 60], eye: [20.75, SKYDECK + 2.2, -33] } : ({ lo: [-AW, ROAD, -CW - 14], hi: [AW, 24, CW + 14], eye: [0, y > 6.4 ? 7.6 : 2.6, 0] }),
   wet: (y) => (y > 60 ? SKYDECK : y < -2 ? DEEP : ROAD),
   shade: { half: 86, x: 0, z: 0 },
-  shines: SHINES, props: PROPS, vents: VENTS, mists: MISTS, lanes: LANES, farSigns: FAR_SIGNS, towers: TOWERS, middle: [0, 0],
+  shines: SHINES, props: PROPS, vents: VENTS, mists: MISTS, lanes: LANES, farSigns: FAR_SIGNS, towers: TOWERS, middle: [0, 0], mile: true,
 };

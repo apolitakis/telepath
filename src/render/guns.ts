@@ -193,7 +193,7 @@ export class Guns {
           break;
         }
         casts.shake = Math.max(casts.shake, 0.4 * loud);
-        casts.light(tip.clone().addScaledVector(ahead, 0.9), HOT, 2.6 * loud, 9, 0.075);
+        casts.light(tip.clone().addScaledVector(ahead, 0.9), HOT, 1.5 * loud, 9, 0.075);
         for (let i = 0; i < 3; i++) this.puffs.add(a.copy(tip).addScaledVector(ahead, 0.03 + i * 0.05), b.copy(ahead).multiplyScalar(chance(0.8, 2.2)).add(c.set(chance(-0.3, 0.3), chance(0, 0.4), chance(-0.3, 0.3))), 0.02, chance(0.1, 0.2), chance(0.5, 1), 0.2, SMOKE);
         this.sparks.burst(tip, 9, BRASS, RICOCHET, w.player.y, { way: ahead, speed: 0.9, round: 0.01, size: 0.7 });
         // The case goes over your right shoulder.

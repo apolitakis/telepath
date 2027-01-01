@@ -3,6 +3,7 @@ import { NOBODY } from './mind.ts';
 import { newPerson, type Kind, type Person } from './people.ts';
 import type { Spot } from './paths.ts';
 import type { Rng } from './rng.ts';
+import { turnTo } from './walker.ts';
 import type { Walks } from './ways.ts';
 import { eyesOf, type World } from './world.ts';
 
@@ -44,7 +45,7 @@ function passer(id: number, kind: Kind, walks: Walks, about: Spot, rng: Rng, oth
     const side = rng.range(-0.25, 0.25);
     const route = round(walks, a, b, rng, away).map((i): [number, number, number] => [spots[i].x + side, spots[i].y, spots[i].z + side]);
     const p = newPerson(id, kind, { kind: kind.id, at: [x, spots[a].y, z], route, temper: { what: MOODS[rng.int(MOODS.length)], much: rng.range(0.4, 0.52) } });
-    p.yaw = Math.atan2(-(route[0][0] - x), -(route[0][2] - z));
+    p.yaw = turnTo(route[0][0] - x, route[0][2] - z);
     p.rests = rng.int(3) === 0 ? 120 : 6;
     return p;
   }

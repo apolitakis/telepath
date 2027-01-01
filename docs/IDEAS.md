@@ -309,3 +309,15 @@ What the script found: the guard in the Mirage lesson stood so close to the edge
 What they have of you is a drawing. Each report adds lines to it, and when nobody has news it fades. So it says two things at once: how much they know, and that somebody told them.
 
 **Verdict:** the good part is the moment after a power, when you look around for who saw it. Every vehicle has a person in it, and that made the tank more interesting than its gun: you can fight it, or make its gunner sad. Whether five steps come too fast or too slowly is for Alex to say. All the numbers are in `src/content/alarm.ts`.
+
+## Round 21: what does a city full of cars give somebody who flies?
+
+**Question:** Alex wants more cars, better ones, and some that have landed. A thousand more of the same hull would be a screensaver. What makes them worth looking at twice, and worth something to a player?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **Everybody drives something else** | Six kinds in sixteen paints, each with a job you can read from below: cabs with a lit sign, trucks with rust, a limousine with a bar inside | Built. One kind repeated looked like a pattern, six look like rush hour |
+| **They live here** | Cars park at curbs, on lots, on roofs and on the rings of towers, and about 540 come down, wait, and go again | Built. A cab that lands on the roof beside you makes the roof a place |
+| Ride on their roofs (the strange one) | The lanes are a railway for somebody who can jump: land on a truck, let it carry you, step off over your roof. Believing it's empty, the driver never looks up | Waits. Where every car is at any second is known to the rules already, so only the standing on them is missing |
+
+**Verdict:** the storeys of lights down a long street do the most, and they cost little. The landing is what makes you stop flying and watch. Whether cars you can ride are better than cars you can look at is for the next round.

@@ -34,6 +34,13 @@ class Rows {
   }
 }
 
+function put(list: InstancedBufferAttribute['array'], i: number, a: number, b: number, c: number, d: number): void {
+  list[i] = a;
+  list[i + 1] = b;
+  list[i + 2] = c;
+  list[i + 3] = d;
+}
+
 interface Level { turns: Rows; coats: Rows; meshes: InstancedMesh[] }
 interface Car { kind: FlyerId; coat: number; move: ((time: number, out: Pose) => Pose) | null; /** In the air for good, so a lower setting may leave it out. */ share: number; pose: Pose; turn: Matrix4; ball: Sphere; seed: number }
 
@@ -164,11 +171,11 @@ export class Traffic {
       c.turn.toArray(turns.data.array, turns.many++ * 16);
       const [r, g, b] = COATS[c.coat];
       const o = coats.many++ * 4, paint = coats.data.array;
-      paint[o] = r, paint[o + 1] = g, paint[o + 2] = b, paint[o + 3] = pose.lit;
+      put(paint, o, r, g, b, pose.lit);
       if (pose.lit > 0.3) {
         const i = this.lampAt.many++ * 4, [where, is] = [this.lampAt.data.array, this.lampIs.data.array];
-        where[i] = pose.x, where[i + 1] = pose.y, where[i + 2] = pose.z, where[i + 3] = pose.yaw;
-        is[i] = FLYERS.indexOf(kind), is[i + 1] = pose.lit, is[i + 2] = pose.pitch, is[i + 3] = c.seed;
+        put(where, i, pose.x, pose.y, pose.z, pose.yaw);
+        put(is, i, FLYERS.indexOf(kind), pose.lit, pose.pitch, c.seed);
         this.lampIs.many++;
       }
       if (away < CLOSE && pose.legs > 0.01) this.stand(c);
@@ -202,8 +209,8 @@ export class Traffic {
     if (pose.up > 2.5 || this.darkAt.many * 4 >= this.darkAt.data.array.length) return;
     const o = this.darkAt.many++ * 4, [where, what] = [this.darkAt.data.array, this.darkIs.data.array];
     this.darkIs.many++;
-    where[o] = pose.x, where[o + 1] = pose.y - pose.up, where[o + 2] = pose.z, where[o + 3] = pose.yaw;
-    what[o] = body[0], what[o + 1] = body[2], what[o + 2] = Math.max(body[3], cabin[3]), what[o + 3] = pose.up;
+    put(where, o, pose.x, pose.y - pose.up, pose.z, pose.yaw);
+    put(what, o, body[0], body[2], Math.max(body[3], cabin[3]), pose.up);
   }
 }
 

@@ -270,7 +270,7 @@ export function growScreen(renderer: WebGLRenderer, at: [number, number, number]
         vec3 lamp = vec3(length(vec2(p.x + 0.25, p.y)), length(p), length(vec2(p.x - 0.25, p.y))), s = smoothstep(0.17, 0.09, lamp) * 11.0;
         vec3 c = mix(one * s, far, smoothstep(0.18, 0.55, max(w.x, w.y))) * 2.6;
         // Tiles of half a meter, of which some have aged more than others.
-        vec2 tile = floor(vUv * DOTS / 48.0); c *= 0.97 + 0.06 * h2(ivec2(tile), 3).x;
+        vec2 tile = floor(vUv * DOTS / 48.0); c *= 0.985 + 0.03 * h2(ivec2(tile), 3).x;
         result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
       }`,
   }));

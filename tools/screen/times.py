@@ -7,7 +7,10 @@ def _times(n=64):
     ok = np.ones(len(free), bool)
     for b in BLINKS: ok &= (free < b - .16) | (free > b + .28)
     f = free[ok]; return np.sort(np.concatenate([close, f[(np.arange(rest) * len(f) / rest).astype(int)]]))
-TIMES = _times(); FRAMES = len(TIMES)
+# Between open and shut the lid covers the eye, and no point of the eye can slide there. So a blink gets four more.
+TIMES = np.sort(np.concatenate([_times(), *([b - .065, b - .035, b + .105, b + .15] for b in BLINKS)])); FRAMES = len(TIMES)
+def name(i): return f'f{round(TIMES[i % FRAMES] * 1000):05d}'
+def flow_name(i): return f'{name(i)}-{name(i + 1)}-{name(i - 1)}-flow.npy'
 def _soft(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def moment(i):
     """Turn, nod, tilt, where the eyes look, how shut they are, smile and lifted brows at picture i. The end meets the start."""

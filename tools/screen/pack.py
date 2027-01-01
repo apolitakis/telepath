@@ -3,15 +3,15 @@ import os
 import numpy as np
 from PIL import Image
 from scipy.ndimage import distance_transform_edt
-from times import FRAMES, LONG, TIMES
+from times import FRAMES, LONG, TIMES, flow_name, name
 ROOT = os.path.dirname(os.path.abspath(__file__)) + '/../..'; FROM = f'{ROOT}/out/screen'; ACROSS = 8; DOWN = -(-FRAMES // ACROSS)
-have = [i for i in range(FRAMES) if os.path.exists(f'{FROM}/f{i:02d}-flow.npy')]; near = lambda i: min(have, key=lambda k: abs(k - i)); print(len(have), 'of', FRAMES)
+have = [i for i in range(FRAMES) if os.path.exists(f'{FROM}/{flow_name(i)}')]; near = lambda i: min(have, key=lambda k: abs(k - i)); print(len(have), 'of', FRAMES)
 def spread(a, solid):
     """What lies outside takes the value of the nearest point inside, so that edges don't mix with black."""
     i = distance_transform_edt(~solid, return_distances=False, return_indices=True); return a[tuple(i)]
 pictures, flows = [], []
 for i in range(FRAMES):
-    a = np.asarray(Image.open(f'{FROM}/f{near(i):02d}.png').convert('RGBA')); pictures.append(np.dstack([spread(a[..., :3], a[..., 3] > 250), a[..., 3]])); f = np.load(f'{FROM}/f{near(i):02d}-flow.npy')
+    a = np.asarray(Image.open(f'{FROM}/{name(near(i))}.png').convert('RGBA')); pictures.append(np.dstack([spread(a[..., :3], a[..., 3] > 250), a[..., 3]])); f = np.load(f'{FROM}/{flow_name(near(i))}')
     if near(i) != i: f = f * 0
     # Rows run from the foot up in there, and from the top down in a picture.
     on = (np.abs(f) > 0).any((0, 3))[::-1]; flows.append([spread(x[::-1], on) if on.any() else x for x in f])

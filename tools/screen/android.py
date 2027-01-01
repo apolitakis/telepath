@@ -15,7 +15,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 import solids as S
 from human import Human, Source
-from times import FRAMES, moment
+from times import FRAMES, flow_name, moment, name
 ARA, MPFB, WHAT = sys.argv[1:4]; SIDE = int(os.environ.get('SIDE', 768)); SAMPLES = int(os.environ.get('SAMPLES', 72)); OUT = os.path.join(HERE, '../../out/screen'); os.makedirs(OUT, exist_ok=True)
 V = lambda *a: np.array(a, float); MM = .001; B = lambda p: np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1)
 def soft(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -240,7 +240,9 @@ def set_(i):
             z = (q['p'] - mid) @ back * 1000; a = np.arctan2(q['p'][:, 1] - mid[1], q['p'][:, 0]); ph = k['phase'] * 2 * np.pi; v = .30 + .8 * np.exp(-(((z - 40 - 46 * np.sin(ph)) / 13) ** 2)) + .35 * np.exp(-(((z - 45 + 40 * np.cos(2 * ph + .6)) / 7) ** 2)) * (np.sin(a * 5 + ph) > 0) if q['name'] == 'core' else np.full(len(q['p']), .28 + .12 * np.sin(ph * 3)); q['o'].data.attributes['read'].data.foreach_set('value', v.astype(np.float32))
     return p
 def film(i, path):
-    p = set_(i); r.image_settings.file_format = 'PNG'; r.image_settings.color_depth = '16'; r.filepath = path + '.png'; bpy.ops.render.render(write_still=True); return p
+    p = set_(i)
+    if WHAT == 'film' and os.path.exists(path + '.png'): return p
+    r.image_settings.file_format = 'PNG'; r.image_settings.color_depth = '16'; r.filepath = path + '.png'; bpy.ops.render.render(write_still=True); return p
 def flows(i, p, path):
     """How far each point goes until the next frame, and until the one before, in parts of the picture."""
     here = [seen(x) for x in p]; vl = scene.view_layers[0]; vl.material_override = FLOW; keep = (cy.samples, cy.use_denoising, r.resolution_x, scene.view_settings.view_transform, scene.view_settings.look); cy.samples = 8; cy.use_denoising = False; r.resolution_x = r.resolution_y = SIDE // 4; scene.view_settings.view_transform = 'Raw'; r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_depth = '32'; hide = [q['o'] for q in PARTS if q['name'] in ('dome', 'lash', 'brow')]; [setattr(o, 'hide_render', True) for o in hide]; out = []
@@ -248,11 +250,11 @@ def flows(i, p, path):
         there = [seen(x) for x in place(moment(i + to))]
         for q, a, b in zip(PARTS, here, there): d = np.zeros((len(a), 3), np.float32); d[:, :2] = b - a + .5; q['o'].data.attributes['flow'].data.foreach_set('vector', d.ravel()); q['o'].data.update()
         r.filepath = path + '.exr'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(r.filepath); im.colorspace_settings.name = 'Non-Color'; a = np.array(im.pixels[:], np.float32).reshape(SIDE // 4, SIDE // 4, 4); bpy.data.images.remove(im); w = np.maximum(a[..., 3:], 1e-4); out.append(np.where(a[..., 3:] > .02, a[..., :2] / w - .5, 0)); os.remove(r.filepath)
-    np.save(path + '-flow.npy', np.stack(out)); [setattr(o, 'hide_render', False) for o in hide]; vl.material_override = None; cy.samples, cy.use_denoising, r.resolution_x, scene.view_settings.view_transform, scene.view_settings.look = keep; r.resolution_y = r.resolution_x
+    np.save(f'{OUT}/{flow_name(i)}', np.stack(out)); [setattr(o, 'hide_render', False) for o in hide]; vl.material_override = None; cy.samples, cy.use_denoising, r.resolution_x, scene.view_settings.view_transform, scene.view_settings.look = keep; r.resolution_y = r.resolution_x
 
 if WHAT == 'try':
     for i in map(float, sys.argv[4:] or ['0']): t0 = time.time(); film(i, f'{OUT}/try-{i:g}'); print('frame', i, f'{time.time() - t0:.0f} s', flush=True)
 else:
     for i in range(FRAMES):
-        if os.path.exists(f'{OUT}/f{i:02d}-flow.npy'): continue
-        t0 = time.time(); p = film(i, f'{OUT}/f{i:02d}'); flows(i, p, f'{OUT}/f{i:02d}'); print('frame', i, f'{time.time() - t0:.0f} s', flush=True)
+        if os.path.exists(f'{OUT}/{flow_name(i)}'): continue
+        t0 = time.time(); p = film(i, f'{OUT}/{name(i)}'); flows(i, p, f'{OUT}/{name(i)}'); print('frame', i, f'{time.time() - t0:.0f} s', flush=True)

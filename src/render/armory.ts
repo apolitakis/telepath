@@ -127,7 +127,7 @@ export const ARMS: Record<GunId, Look> = {
       // The drum goes with its arm, and around itself.
       m.makeTranslation(0, 0.0485, -0.044);
       const middle = arm.matrix.clone().multiply(m);
-      for (const [part, back] of [[drum, 0], [rounds, t >= 0.15 && t < 0.2 ? ease(t, 0.15, 0.2) * 0.024 : far], [loader, far]] as const) {
+      for (const [part, back] of [[drum, 0], [rounds, t >= 0 && t < 0.2 ? ease(t, 0.15, 0.2) * 0.024 : far], [loader, far]] as const) {
         n.copy(middle).multiply(m.makeRotationZ(-on)).multiply(m.makeTranslation(0, 0, back)).decompose(part.position, part.quaternion, part.scale);
         part.updateMatrix();
       }
@@ -147,7 +147,7 @@ export const ARMS: Record<GunId, Look> = {
   },
   shotgun: {
     files: ['shotgun', 'shotgun-pump', 'shell'], muzzle: [0, 0.072, -0.492], port: [0.022, 0.066, -0.07], brass: 2.2, flame: 2.1, throws: 2.6,
-    up: pose('shotgun', [0.125, -0.178, -0.37], [0, 0.02, 0]), load: pose('shotgun', [0.13, -0.1, -0.36], [0.34, 0.3, 0.62], DOWN), work: pose('shotgun', [0.125, -0.165, -0.34], [0.1, 0.05, 0.05]),
+    up: pose('shotgun', [0.125, -0.178, -0.37], [0, 0.02, 0]), load: pose('shotgun', [0.13, -0.1, -0.36], [0.34, 0.3, -0.8], DOWN), work: pose('shotgun', [0.125, -0.165, -0.34], [0.1, 0.05, 0.05]),
     move({ parts }, now) {
       const k = now.rack;
       const back = k < 0 ? 0 : 0.084 * (ease(k, 0.04, 0.42) - ease(k, 0.52, 0.9));
@@ -158,8 +158,8 @@ export const ARMS: Record<GunId, Look> = {
       if (!shell.visible) return { left: t >= 0 ? null : touch('pump', 'shotgunHelp', parts['shotgun-pump'].matrix, 0, 0, 0) };
       // From below to the gate, nose first, and then forward into the tube.
       const [near, home] = [ease(t, 0.08, 0.42), ease(t, 0.46, 0.72)];
-      put(shell, -0.02 * (1 - near), -0.15 * (1 - near) + 0.012 * near + 0.026 * home, 0.02 * (1 - near) - 0.075 * near - 0.09 * home, 0.62 - 0.5 * home);
-      return { left: t < 0.7 ? touch('shell', 'loader', shell.matrix, 0, 0, -0.022) : null };
+      put(shell, -0.02 * (1 - near), -0.15 * (1 - near) + 0.012 * near + 0.026 * home, 0.02 * (1 - near) - 0.07 * near - 0.03 * home, 0.62 - 0.5 * home);
+      return { left: t < 0.58 ? touch('shell', 'loader', shell.matrix, 0, 0, -0.022) : null };
     },
   },
   carbine: {

@@ -74,6 +74,7 @@ def age(s):
     a.enamel(s, p, 2, 0.24)
     s.lay(s.of('dark'), (0.006, 0.006, 0.007), 0.9)
     s.lay(s.of('plinth'), np.array([0.19, 0.19, 0.18]) * (0.6 + 0.8 * s.noise(0.004, 4, 3))[:, None], 0.9)
+    s.lay(s.of('sheet'), a.tints(s), 0.7)
     wool = s.of('rubber')
     s.high += wool * 0.0009 * np.sin(x * 1500) * np.sin(z * 1200)
     s.rough = np.where(wool > 0, 0.95, s.rough)

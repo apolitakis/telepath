@@ -211,6 +211,7 @@ def age(s):
     a.enamel(s, metal + s.of('roof'), 2, 0.36)
     a.plastic(s, s.of('phone') + s.of('key'), 3, 0.34)
     s.lay(s.of('paper'), tint, 0.75)
+    s.lay(s.of('cord'), tint, 0.4)
     s.lay(s.of('floor'), np.array([0.13, 0.13, 0.125]) * (0.7 + 0.6 * s.noise(0.006, 4, 3))[:, None], 0.7)
     s.lay(s.of('coin'), (0.55, 0.45, 0.28), 0.3, 1.0)
     s.lay(s.of('screen') + s.of('head'), '#0a0c0b', 0.12)

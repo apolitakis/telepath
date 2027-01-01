@@ -96,7 +96,9 @@ def age(s):
     for q in (1, -1):
         s.stamp(a.label(1200, 130, lambda d, w, h: write(d, '新月地下鉄  東港七丁目', w / 2, 10, 90, '#22262a', weight=800, middle=True)), (q * 0.1305, 0.66, 0), (0, 0, -q), (0, 1, 0), 0.46, depth=0.004, rough=0.4)
     s.stamp(a.label(420, 160, lambda d, w, h: write(d, 'NO SIGNAL', w / 2, 26, 92, '#e8d23a', 'anton', 400, middle=True), '#141414', 12), (0.1305, 0.38, 0.55), (0, 0.1, -0.995), (0, 0.995, 0.1), 0.10, depth=0.004, rough=0.5, wear=step(0.28, 0.40, s.noise(0.012, 117)))
-    hole = a.chips(s, p, seed=711, much=0.14, size=0.009, thick=0.0002)
+    # a sheet screwed onto another counts as all edge, and it isn't
+    s.edge[(np.abs(x) > 0.1295) & (np.abs(s.G[:, 0]) > 0.9)] *= 0.1
+    hole = a.chips(s, p, seed=711, much=0.45, size=0.010, thick=0.0002)
     a.scratches(s, p + s.of('top'), 260, seed=712, long=0.10)
     a.scratches(s, s.of('flap'), 120, seed=713, long=0.06, color=(0.35, 0.16, 0.12))
     # bags and knees at the same height for twenty years

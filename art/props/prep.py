@@ -142,7 +142,7 @@ def age(s):
     for k in ('leek', 'sprout', 'shoot', 'chili', 'lard', 'string', 'crust', 'eggskin'):
         m = s.of(k)
         s.lay(m, t * (0.62 + 0.75 * s.noise(0.006, 18))[:, None], 0.35 if k != 'string' else 0.9)
-    s.lay(s.of('black') + s.of('seal'), (0.014, 0.014, 0.015), 0.4)
+    s.lay(s.of('black') + s.of('seal') + s.of('screen'), (0.014, 0.014, 0.015), 0.4)
     s.lay(s.of('nori'), np.array([0.012, 0.022, 0.012]) * (0.5 + s.noise(0.002, 19))[:, None], 0.35)
     s.lay(s.of('blade'), (0.55, 0.56, 0.57), 0.14, 1.0)
     s.lay(s.of('sauce'), (0.055, 0.022, 0.008), 0.05)

@@ -118,6 +118,7 @@ def age(s):
     s.lay(s.of('pipe') * step(0.49, 0.51, np.abs(((x + 0.02 * y) / 0.20 % 1) - 0.5) * 2), '#121214', 0.42)
     s.lay(s.of('rope'), (0.42, 0.40, 0.36), 0.7)
     cloth = s.of('sack')
+    s.lay(cloth + s.of('sheet'), tint, 0.85)
     s.high += cloth * 0.0005 * (np.sin(x * 2100) + np.sin(z * 2100 + y * 900))
     s.lay(cloth * s.noise(0.05, 5) * 0.7, (0.12, 0.105, 0.075), 0.85)
     s.rough = np.where(cloth > 0, 0.85, s.rough)

@@ -73,7 +73,7 @@ export const shared = {
   airB: { value: null as Data3DTexture | null },
   airFrom: { value: [new Vector3(), new Vector3()] },
   airMany: { value: [new Vector3(1, 1, 1), new Vector3(1, 1, 1)] },
-  airCell: { value: 1 }, airBetween: { value: 1e9 }, airLayers: { value: 1 },
+  airCell: { value: 1 }, airBetween: { value: 1e9 }, airHigh: { value: 1e9 }, airLayers: { value: 1 },
   underLo: { value: Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6)) },
   underHi: { value: Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6)) },
   roomLo: room.lo, roomHi: room.hi, roomEye: room.eye,
@@ -141,7 +141,14 @@ export const LIGHT_PARS = /* glsl */ `
   vec3 air(vec3 place, vec3 n) {
     vec3 at = airAt(place);
     vec4 k = vec4(1.0, n);
-    return max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
+    vec3 here = max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
+    // Between the street's light and the roof's there is a long way, and whoever flies it goes from one to the other.
+    float half_ = clamp((place.y - airHigh) / 40.0 + 0.5, 0.0, 1.0);
+    if (half_ <= 0.0 || half_ >= 1.0) return here;
+    int other = 1 - airOf(place);
+    at = airFor(place, other);
+    vec3 there = max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
+    return other == 1 ? mix(here, there, half_) : mix(there, here, half_);
   }
 
   /** The sky without the sun, as src/content/looks.ts has it. */
@@ -260,6 +267,7 @@ export class Sun {
     const layers = layersOf(grids);
     shared.airCell.value = cell;
     shared.airBetween.value = area.between;
+    shared.airHigh.value = area.high ?? 1e9;
     shared.airLayers.value = layers;
     grids.forEach((g, i) => {
       shared.airFrom.value[i].set(g.x0, g.y0, g.z0);
@@ -287,8 +295,16 @@ export class Sun {
   brightness(x: number, y: number, z: number): number {
     const g = shared.airG.value;
     if (!g || !this.area) return 1;
-    const { grids, between } = this.area;
-    const high = z > between;
+    const { between, high: line = 1e9 } = this.area;
+    const half = Math.max(0, Math.min(1, (y - line) / 40 + 0.5));
+    if (half > 0 && half < 1) return this.in(x, y, z, 0) * (1 - half) + this.in(x, y, z, 1) * half;
+    return this.in(x, y, z, z > between || half === 1 ? 1 : 0);
+  }
+
+  private in(x: number, y: number, z: number, which: 0 | 1): number {
+    const { grids } = this.area!;
+    const g = shared.airG.value!;
+    const high = which === 1;
     const from = grids[high ? 1 : 0];
     const at = (v: number, start: number, n: number): number => Math.max(0, Math.min(n - 1, Math.floor((v - start) / from.cell)));
     const layer = at(z, from.z0, from.nz) + (high ? grids[0].nz + 1 : 0);

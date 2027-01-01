@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK, BLOCK_AIR, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_SITUATIONS, DOORS, KINDS, START } from '../src/content/index.ts';
-import { SKYDECK } from '../src/content/district.ts';
+import { SKYDECK } from '../src/content/skydeck.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';

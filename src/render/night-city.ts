@@ -28,7 +28,7 @@ export class NightCity {
     // Signs color the towers they hang on. What shines in a shop or under the street doesn't get up there.
     const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power)), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5))];
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
-    const city = growCity(renderer, area.towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows });
+    const city = growCity(renderer, area.towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows });
     this.level = city.level;
     this.look = city.look;
     this.mirrors = (r, scene, side) => city.lookAround(r, scene, area.canal ? new Vector3(0, area.canal.y + 1, (area.canal.z0 + area.canal.z1) / 2) : new Vector3(area.middle[0], 16, area.middle[1]), side);

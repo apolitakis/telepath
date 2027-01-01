@@ -28,6 +28,8 @@ export interface Tower {
   plan?: Plan;
   /** 2 builds every post and floor, for towers within some 150 m. 1 builds the outline only. 0 leaves out the machines on the roof as well. */
   detail?: 0 | 1 | 2;
+  /** Its roof stays empty. */
+  bare?: boolean;
 }
 export const PLANS = ['curtain', 'stepped', 'drum', 'twins', 'homes', 'spire', 'stack', 'frame'] as const;
 export type Plan = (typeof PLANS)[number];
@@ -294,9 +296,10 @@ class Builder {
       const s = rnd() > 0.5 ? FLATS : SLABS;
       const o = wings(w, d, 0.45);
       whole(o, ground + 16, top, { ...s, wall: [0x8d8778, 0x7f8a86, 0x92806f, 0x76798a][Math.floor(rnd() * 4)] });
+      if (t.bare) this.edged = false;
       this.lid(o, top);
-      this.machines(w * 0.4, d * 0.4, top, rnd, mast * 0.5, detail);
-      if (loud > 0.6) this.name(id, 3, 0, top - 4, d + 0.6, 5, hue, 9, true);
+      if (!t.bare) this.machines(w * 0.4, d * 0.4, top, rnd, mast * 0.5, detail);
+      if (loud > 0.6 && !t.bare) this.name(id, 3, 0, top - 4, d + 0.6, 5, hue, 9, true);
     } else if (plan === 'stepped') {
       const s = rnd() > 0.4 ? HEAVY : BANDS;
       const cuts: [number, number, number][] = [[0, 0.42, 1], [0.42, 0.72, 0.82], [0.72, 0.9, 0.62], [0.9, 1, 0.4]];

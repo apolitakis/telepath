@@ -1,3 +1,4 @@
+import { RING, SKY } from '../content/skydeck.ts';
 import { BETWEEN } from '../content/probes.ts';
 
 /**
@@ -13,7 +14,7 @@ const GROUND: Record<string, string> = {
   crossing: /* glsl */ `
     bool wetAt(vec3 p) { return abs(p.y - wetLevel) < 0.2; }
     bool lowAt(vec3 p) { return p.y < 0.05; }
-    float splashed(float y) { return step(y, 1.4) + step(5.35, y) * step(y, 6.2) + step(10.75, y) * step(y, 11.6); }
+    float splashed(float y) { return step(y, 1.4) + step(102.7, y) * step(y, 103.6) + step(5.35, y) * step(y, 6.2) + step(10.75, y) * step(y, 11.6); }
 
     /** 1 between a and b, with edges as wide as a pixel. */
     float band(float a, float b, float v) { float w = fwidth(v) + 1e-4; return smoothstep(a - w, a + w, v) * smoothstep(b + w, b - w, v); }
@@ -25,7 +26,15 @@ const GROUND: Record<string, string> = {
       vec3 what = vec3(0.0);
       float much = 0.0, yellow = 0.0;
       float keep = smoothstep(0.34, 0.5, cloudy(p.xz * 0.9) * 0.55 + cloudy(p.xz * 6.0) * 0.55);
-      if (skin == 1 && p.y < -0.1 && p.y > -0.2) {
+      if (p.y > 60.0) {
+        // On the roof: a ring to come down in, worn by weather, and an arrow to the board.
+        vec2 q = p.xz - vec2(${RING.x.toFixed(2)}, ${RING.z.toFixed(2)});
+        float r = length(q), turn = atan(q.y, q.x) / 6.2831853;
+        yellow = band(${(RING.r - 0.16).toFixed(2)}, ${RING.r.toFixed(2)}, r);
+        much = band(${(RING.r - 0.44).toFixed(2)}, ${(RING.r - 0.34).toFixed(2)}, r) * step(0.5, fract(turn * 24.0));
+        much += band(-0.07, 0.07, q.x) * band(-0.9, 0.5, q.y) + step(0.5, q.y) * step(q.y, 1.3) * smoothstep(0.02, 0.0, abs(q.x) - (1.3 - q.y) * 0.5);
+        much *= step(${SKY.x0.toFixed(2)}, p.x) * step(p.x, ${SKY.x1.toFixed(2)});
+      } else if (skin == 1 && p.y < -0.1 && p.y > -0.2) {
         if (a.x < 7.0) {
           // The avenue: two lines in the middle, a broken one in each half, stop lines, and zebras.
           yellow = (band(0.08, 0.2, a.x)) * step(12.0, a.y);

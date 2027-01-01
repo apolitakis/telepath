@@ -330,7 +330,8 @@ export class View {
     const { palms } = this.flier;
     [this.hands.left.afar, this.hands.right.afar] = body ? palms : [null, null];
     this.wake.update(world, body?.shown ? palms : null, this.camera, passed, seconds, this.settings.rush);
-    this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
+    // With the basic powers the button slows time and reads nobody.
+    this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body;
     this.hands.gun.visible = this.gun && !this.works.busy('right');

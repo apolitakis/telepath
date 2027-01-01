@@ -1,4 +1,4 @@
-import { DEMO, type Aim, type Scene } from '../content/demo.ts';
+import { scenesFor, type Aim, type Scene } from '../content/demo.ts';
 import { SYSTEMS } from '../content/systems.ts';
 import { headOf } from '../sim/people.ts';
 import { BUTTON, STILL, type InputFrame } from '../sim/input.ts';
@@ -13,6 +13,8 @@ const DRAG = 2 * Math.sqrt(PULL);
 
 /** Plays the powers by itself, one scene after another, as an invisible player with calm hands. */
 export class Demo {
+  /** What it goes through. */
+  scenes: readonly Scene[] = scenesFor(false);
   /** The scene that plays, or -1. */
   at = -1;
   /** What is said now. */
@@ -37,15 +39,15 @@ export class Demo {
     return this.at >= 0;
   }
   get scene(): Scene {
-    return DEMO[this.at];
+    return this.scenes[this.at];
   }
 
   /** The people and the place are up to the game. */
   start(at: number): Scene {
-    this.at = (at + DEMO.length) % DEMO.length;
+    this.at = (at + this.scenes.length) % this.scenes.length;
     this.move = -1;
     const { system, moves } = this.scene;
-    const opens = DEMO.findIndex((s) => s.system === system) === this.at;
+    const opens = this.scenes.findIndex((s) => s.system === system) === this.at;
     const own = opens && SYSTEMS.find((s) => s.id === system);
     [this.say, this.why] = own ? [own.line, own.cost] : [moves[0].say ?? '', moves[0].why ?? ''];
     this.before = own ? 210 : 40;
@@ -66,7 +68,7 @@ export class Demo {
 
   /** The first scene of the next system. */
   after(): number {
-    const next = DEMO.findIndex((s, i) => i > this.at && s.system !== this.scene.system);
+    const next = this.scenes.findIndex((s, i) => i > this.at && s.system !== this.scene.system);
     return Math.max(0, next);
   }
 

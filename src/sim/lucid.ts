@@ -8,6 +8,8 @@
  *
  * All of it comes out of one store, `player.lift`. Standing still in the world fills it, and so does a bullet that only
  * just misses. And whoever sees you do it loses a little of their own hold on what is possible: that is fear.
+ *
+ * `powers.basic` leaves five of these: leap, fly, slow time, stop bullets and send them back, and a strike that lunges.
  */
 import { hurl, weight, type Doll } from './doll.ts';
 import { take as takeGun } from './guns.ts';
@@ -16,7 +18,7 @@ import { bodyAhead, getUp, giveWay, RISE, seize, stepLimp, type Limp } from './l
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { believe, feel, NOBODY, PLAYER, ruling, sideOf } from './mind.ts';
 import { blame, headOf, hit, landed, unhelm, type Person } from './people.ts';
-import { DT } from './player.ts';
+import { DASH_SPEED, DT } from './player.ts';
 import { nothing, tire, type Side } from './powers.ts';
 import { moveBody } from './solid.ts';
 import { mindAhead } from './spike.ts';
@@ -95,7 +97,7 @@ export function graspable(w: World, input: InputFrame): Person | null {
 
 export function hold(w: World, input: InputFrame, hand: Side): void {
   const s = w.powers;
-  const p = danger(w) ? null : graspable(w, input);
+  const p = s.basic || danger(w) ? null : graspable(w, input);
   if (w.player.lift < 0.04) {
     tellHand(w, 'spent', 1, w.player.x, w.player.y + 1.2, w.player.z, PLAYER, hand);
     return tire(w, hand, 14);
@@ -149,6 +151,7 @@ export function push(w: World, input: InputFrame, hand: Side): void {
   }
   const caught = w.shots.filter((o) => o.held);
   if (caught.length > 0) return giveBack(w, caught, hand);
+  if (s.basic) return nothing(w, input, hand);
   const p = graspable(w, input);
   const far = p ? length3(p.x - ex, p.y + 1 - ey, p.z - ez) : 0;
   const wall = p ? null : w.space.ray(ex, ey, ez, dx, dy, dz, 6);
@@ -333,18 +336,44 @@ function dodge(w: World): void {
   }
 }
 
+/** How far off a lunge finds somebody, and how long it takes to gather for the next one. */
+const LUNGE = 9;
+const LUNGE_REST = 32;
+/** With the basic powers the main button strikes. You lunge at whoever you look at, down from the air and out of flight too. */
+export function strike(w: World, input: InputFrame): void {
+  const { player: me } = w;
+  if (!w.powers.basic || !lucid(w) || me.gone || me.climb || me.dashRest > 0 || me.dash > 0 || !(me.held & BUTTON.spike)) return;
+  const p = mindAhead(w, { ...input, help: Math.max(0.08, input.help ?? 0) }, LUNGE, (o) => !o.borne);
+  // At nobody it's a short step, once for each press.
+  if (!p && (!(me.pressed & BUTTON.spike) || me.flying || !(me.grounded || me.airDash))) return;
+  const [dx, dy, dz] = p ? [p.x - me.x, p.y - me.y, p.z - me.z] : [0, 0, 0];
+  const l = length(dx, dz);
+  const ticks = p ? Math.ceil(clamp((Math.max(l - 0.7, Math.abs(dy)) * 60) / DASH_SPEED, 4, 36)) : 7;
+  // From high up there is less way to go than time to fall, so it's slower along the ground.
+  const far = p ? clamp(((l - 0.7) * 60) / DASH_SPEED / ticks, 0.1, 1) : 1;
+  Object.assign(me, {
+    dashX: (l > 0.05 ? dx / l : -sin(input.yaw)) * far, dashZ: (l > 0.05 ? dz / l : -cos(input.yaw)) * far, dashY: p && (!me.grounded || dy > 0.5) ? (dy * 60) / ticks : 0,
+    dash: ticks + 2, dashRest: LUNGE_REST, airDash: me.grounded, flying: false, rise: 0,
+  });
+  tell(w, 'dash', 1, me.x, me.y, me.z, PLAYER, 7);
+  tell(w, 'lunge', ticks, me.x, me.y + 1.2, me.z, p?.id ?? PLAYER);
+}
+
 /** A dash ends in whoever fights you, or whoever you look at. */
 function kick(w: World, input: InputFrame): void {
   const { player: me } = w;
   const meant = mindAhead(w, input, 3.2, (p) => !p.borne);
   const p = w.people.find((o) => !o.down && !o.borne && (o === meant || sideOf(o.mind, PLAYER) === 'foe') && Math.abs(o.y + 0.9 - me.y - 0.9) < 1.6
     && length(o.x - me.x, o.z - me.z) < 1.15 && (o.x - me.x) * me.dashX + (o.z - me.z) * me.dashZ > 0);
-  if (!p || !spend(w, COST.kick)) return;
-  hit(w, p, { hurt: 16, daze: 40, dx: me.dashX * 2, dz: me.dashZ * 2, by: PLAYER });
+  if (!p) return;
+  me.lift = Math.max(0, me.lift - COST.kick);
+  const l = length(me.dashX, me.dashZ);
+  const [dx, dz] = [me.dashX / l, me.dashZ / l];
+  hit(w, p, { hurt: 16, daze: 40, dx: dx * 2, dz: dz * 2, by: PLAYER });
   unhelm(w, p);
-  if (!p.down || p.limp) fling(w, p, me.dashX * 12, 4.2, me.dashZ * 12);
+  if (!p.down || p.limp) fling(w, p, dx * 12, 4.2, dz * 12);
   // You stop where they stood, and come off them a little.
-  me.dash = 0;
+  me.dash = me.dashY = 0;
   me.vx *= 0.25;
   me.vz *= 0.25;
   me.vy = 3.4;

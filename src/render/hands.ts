@@ -85,6 +85,9 @@ export const POSES = {
   raise: { at: [0.15, 0.02, -0.5], turn: [0.6, 0.2, -2.5], curl: [0.15, 0.12, 0.1, 0.14, 0.2], spread: 0.9, wrist: 0.2 },
   /** And down. */
   chop: { at: [0.09, -0.2, -0.55], turn: [0.1, 0.1, -0.5], curl: [0.6, 0.85, 0.88, 0.9, 0.92], spread: 0.1, wrist: -0.4 },
+  /** A fist beside the ribs, and then through whoever was there. */
+  cock: { at: [0.2, -0.15, -0.31], turn: [0.45, 0.3, -1.2], curl: [0.8, 0.95, 0.97, 0.98, 1], spread: 0, wrist: 0.1 },
+  punch: { at: [0.06, -0.08, -0.55], turn: [0.32, 0.1, -0.35], curl: [0.8, 0.95, 0.97, 0.98, 1], spread: 0, wrist: -0.12 },
   numb: { at: [0.21, -0.24, -0.4], turn: [-0.1, 0.35, -0.6], curl: [0.35, 0.45, 0.5, 0.55, 0.6], spread: 0.1, wrist: -0.9 },
   /** Around the grip of somebody else's gun. */
   grip: holding('taken', [0.13, -0.155, -0.47], [0, 0, 0], [0.2, -0.5, 0.84]),

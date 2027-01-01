@@ -1,5 +1,4 @@
 import type { Demo } from '../app/demo.ts';
-import { DEMO } from '../content/demo.ts';
 import { SYSTEMS } from '../content/systems.ts';
 import { h } from './dom.ts';
 import { prompt, sentence, type Device } from './prompts.ts';
@@ -11,7 +10,7 @@ export function demoPanel(demo: Demo): { root: HTMLElement; draw: (device: Devic
     root.hidden = !demo.on;
     if (!demo.on) return;
     const { system, name } = demo.scene;
-    const mine = DEMO.filter((s) => s.system === system);
+    const mine = demo.scenes.filter((s) => s.system === system);
     const now = mine.indexOf(demo.scene);
     const key = (action: 'jump' | 'system' | 'use', words: string): HTMLElement => h('span.skip', null, prompt(action, device), words);
     root.classList.toggle('pressed', demo.pressing);
@@ -19,7 +18,7 @@ export function demoPanel(demo: Demo): { root: HTMLElement; draw: (device: Devic
       h('p.top', null, h('b', null, SYSTEMS.find((s) => s.id === system)?.name ?? 'In every system'), h('span', null, name), h('span.dots', null, ...mine.map((_, i) => h(i < now ? 'i.was' : i === now ? 'i.now' : 'i')))),
       h('p.do', null, ...sentence(demo.say, device)),
       h('p.why', null, ...sentence(demo.why, device)),
-      h('p.top.ways', null, key('jump', 'Next'), key('system', 'Next system'), key('use', 'Try it yourself')),
+      h('p.top.ways', null, key('jump', 'Next'), ...(demo.scenes.some((s) => s.system !== system) ? [key('system', 'Next system')] : []), key('use', 'Try it yourself')),
     );
   };
   return { root, draw };

@@ -39,4 +39,4 @@ The same body with fourteen parts, in three scenes, each in its own solver. Gap 
 
 ## To look at it
 
-Lift and Push are in the full set of powers. In the demonstration, Lucid shows both. `tests/limp.test.ts` holds the promises: joints hold, nothing sinks, everybody comes to rest, and the same seed falls the same way.
+With the five powers of the start, strike somebody, shoot them or send their bullets back. Lifting and pushing need the setting Powers on All. `tests/limp.test.ts` holds the promises: joints hold, nothing sinks, everybody comes to rest, and the same seed falls the same way.

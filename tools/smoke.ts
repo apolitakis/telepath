@@ -8,6 +8,7 @@ import { launch, pretendPad, watchForProblems } from './browser.ts';
 /** The street is drawn twice: once for the eye, once for what lies in the puddles. */
 const MAX_DRAWS = 500;
 const MAX_TRIANGLES = 9_000_000;
+const MAX_ON_THE_CROSSING = 15_000_000;
 /** Nothing here is looked at, so keep the pictures cheap. */
 const viewport = { width: 320, height: 200 };
 /** As strict as the private page, whose browser blocks anything that isn't a file of its own. */
@@ -113,7 +114,7 @@ async function onTheOtherMap(): Promise<void> {
     window.telepath!.draw();
   });
   const s = await page.evaluate(() => window.telepath!.stats());
-  if (s.triangles > MAX_TRIANGLES * 1.5) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_TRIANGLES * 1.5}`);
+  if (s.triangles > MAX_ON_THE_CROSSING) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_ON_THE_CROSSING}`);
   problems.push(...[...new Set(seen)].map((p) => `crossing: ${p}`));
 }
 

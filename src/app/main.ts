@@ -545,6 +545,17 @@ function begin(): void {
 /** The second choice on the title. */
 let learn = false;
 
+/** From the top, with whatever is on: the scene, the lesson, or the people who wait here. */
+const startOver: Row = {
+  label: 'Start over', press: () => {
+    if (demo.on) watch(demo.at);
+    else if (lesson.plan) teach(lesson.plan.id);
+    else restart();
+    pages.onGo();
+  },
+};
+pages.again = startOver;
+
 /** Powers, and everything for trying things out. */
 const CROWD = ['guard', 'officer', 'bystander', 'listener', 'chorus'] as const;
 let adds = 0;
@@ -558,7 +569,7 @@ pages.tools = (): Row[] => {
     { label: 'Watch every power', press: () => { watch(demo.on ? 0 : Math.max(0, DEMO.findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Somebody else’s hands play all of them, one after another.' },
     { label: 'Who’s here', value: () => (high() ? 'The roof' : waiting()[waits].name), change: (by) => { quit(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Starts over with other people.' },
     { label: 'Place', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'The plaza, the roof where powers are taught, or a whole block with a skywalk and a station.' },
-    { label: 'Start over', press: () => { lesson.stop(); if (demo.on) watch(demo.at); else restart(); pages.onGo(); } },
+    startOver,
     { label: 'Add', value: () => KINDS[CROWD[adds]].name, change: (by) => void (adds = cycle(CROWD.length, adds, by)), press: () => add(CROWD[adds]), tip: 'Press to put one in front of you.' },
     { label: 'Everybody feels', value: () => (moods < 0 ? 'As they do' : FEELING[FEELINGS[moods]].name), change: (by) => {
       moods = cycle(FEELINGS.length, moods < 0 && by < 0 ? 0 : moods, by);
@@ -832,12 +843,6 @@ function tool(what: Tool): void {
     say(world.still ? 'Time stands still' : 'Time runs');
   } else if (what === 'minds') {
     showMinds = !showMinds;
-  } else if (what === 'reset') {
-    if (demo.on) return watch(demo.at);
-    // With a gun in your hand the same key loads it.
-    if (world.arm.out) return;
-    restart();
-    say('Start over');
   }
 }
 controls.onTool = tool;

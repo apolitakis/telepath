@@ -140,7 +140,7 @@ export class View {
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
-    this.hands.root.add(this.guns.held);
+    this.hands.root.add(this.guns.held, this.guns.second);
     this.handScene.add(this.hands.root);
     this.movingShade.add(this.crowd.shade);
   }

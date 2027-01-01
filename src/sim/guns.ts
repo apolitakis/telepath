@@ -217,6 +217,8 @@ export function stepGuns(w: World, input: InputFrame): void {
   const { arm, player: p, powers } = w;
   if (arm.strikes.length > 0) arm.strikes = [];
   if (!arm.kinds) return;
+  // Between the shelves you only choose.
+  if (arm.shelves) return reach(w, input);
   arm.time++;
   for (const k of ['rest', 'want', 'away', 'leftAway', 'deaf'] as const) if (arm[k] > 0) arm[k]--;
   if (p.pressed & BUTTON.gun) draw(w);
@@ -228,7 +230,7 @@ export function stepGuns(w: World, input: InputFrame): void {
   }
   // With a gun in each, the left one goes down for as long as that hand is busy.
   if (p.held & BUTTON.left) arm.leftAway = 26;
-  const ready = arm.out && !powers.ride && !powers.echo && arm.away === 0 && !p.climb && !arm.shelves;
+  const ready = arm.out && !powers.ride && !powers.echo && arm.away === 0 && !p.climb;
   arm.up = Math.max(0, Math.min(1, arm.up + (ready ? DRAW : -DRAW * 1.8)));
 
   lend(w, input);

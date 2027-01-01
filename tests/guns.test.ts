@@ -353,6 +353,9 @@ describe('the roster', () => {
   it('goes through a plate, and whoever stands behind it, with the rifle', () => {
     const { w, log, shoot } = with_('rifle', [guard, { ...guard, at: [0, 0, -2] }]);
     const [a, b] = w.people;
+    for (const p of [a, b]) p.daze = 20;
+    Object.assign(a, { x: 0, z: 0 });
+    Object.assign(b, { x: 0, z: -2 });
     shoot(a);
     expect(platesOf(w, a).chest).toBe(0);
     expect(100 - a.health).toBeGreaterThan(30);

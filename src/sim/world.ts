@@ -226,6 +226,13 @@ const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0,
 export function step(w: World, input: InputFrame): void {
   w.happened = [];
   const p = w.player;
+  // Nothing moves while you stand between shelves of guns.
+  if (w.arm.shelves && !p.gone) {
+    Object.assign(p, { pressed: input.buttons & ~p.held, held: input.buttons, yaw: input.yaw, pitch: input.pitch });
+    stepGuns(w, input);
+    w.tick++;
+    return;
+  }
   if (p.gone) {
     p.held = input.buttons;
     p.pressed = 0;
@@ -250,12 +257,6 @@ export function step(w: World, input: InputFrame): void {
       input = { ...input, buttons: input.buttons & ~HANDS };
       p.pressed &= ~HANDS;
       p.held &= ~HANDS;
-    }
-    // Between the shelves they only choose.
-    if (w.arm.shelves) {
-      const busy = HANDS & ~BUTTON.gun;
-      input = { ...input, buttons: input.buttons & ~busy };
-      p.pressed &= ~busy;
     }
     if (!pick(w, input)) stepPowers(w, input);
     stepGuns(w, input);

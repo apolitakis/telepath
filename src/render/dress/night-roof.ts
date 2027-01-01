@@ -4,6 +4,7 @@ import { bed } from './green.ts';
 import { BEDS, DUCTS, LIFT, ROOF, SEATS } from '../../content/roof.ts';
 import { ART } from './art.ts';
 import type { Front } from './common.ts';
+import { washing } from './washing.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
@@ -148,11 +149,7 @@ function deck(s: Shape, cooler: Tools['cooler'], posters: Tools['posters']): voi
   // Washing that nobody took in.
   const line = hang([-2.8, R + 2.5, 79.6], [6, R + 2.6, 87.3], 0.25, 14);
   s.tube(line, 0.008, CABLE, 4);
-  for (let k = 2; k < 11; k++) {
-    const [[ax, ay, az], [bx, by, bz]] = [line[k], line[k + 1]];
-    const long = r.range(0.5, 0.95);
-    if (k % 4 !== 1) s.grid(5, 6, (u, v) => [lerp(ax, bx, u * 0.85), lerp(ay, by, u * 0.85) - v * long, lerp(az, bz, u * 0.85) + Math.sin(u * 5 + v * 2 + k) * 0.03], { mat: 'cloth', color: [0x8d8d88, 0x7a2f2a, 0x24262a, 0x3b5068, 0x6d6a60][k % 5], sway: (_, v) => v * 0.12 });
-  }
+  washing(s, { from: [-2.8, R + 2.5, 79.6], to: [6, R + 2.6, 87.3], sag: 0.25, seed: 'roof', full: 0.8, room: 1.2 });
   // Pipes and dust along the tower's foot.
   for (const [y, t, p] of [[R + 0.25, 0.1, RUST], [R + 0.5, 0.07, ZINC], [R + 0.68, 0.045, STEEL]] as const) s.tube([[-2.8, y, 87.36], [18.6, y, 87.36]], t, p, 9);
   for (let x = -1.5; x < 18; x += 2.4) s.box(x - 0.03, R, 87.2, x + 0.03, R + 0.8, 87.5, STEEL, 0.01);

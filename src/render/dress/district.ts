@@ -8,8 +8,9 @@ import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { each, onFront, type Front } from './common.ts';
 import { bed } from './green.ts';
-import { column, cooler, front, little, market, posters, shine, shop, side } from './night.ts';
+import { column, cooler, doorCloth, front, little, market, posters, shine, shop, side } from './night.ts';
 import { cells, desk, monitor, plinth, rack, table } from './night-rooms.ts';
+import { washing } from './washing.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
@@ -93,7 +94,7 @@ function store(s: Shape, k: number, w: number): void {
   s.grid(1, 1, (u, v) => [lerp(-w / 2 + 0.05, w / 2 - 0.05, u), lerp(2.66, 3.12, v), 0.19], ART.at(`fascia${k % 4}` as 'fascia0', { mat: lit ? 'lightbox' : 'art', color: lit ? 0xffffff : 0x5f5b50 }), () => [0, 0, -9]);
   if (r.next() < 0.6) {
     const tone = [0x3b4a3e, 0x6d2a22, 0x2d3a48, 0x4b473c][r.int(4)];
-    s.grid(10, 4, (u, v) => [lerp(-w / 2, w / 2, u), 2.6 - v * 0.42 - (v > 0.9 ? 0.06 * Math.abs(Math.sin(u * 20)) : 0), 0.16 + v * 1.05], { mat: 'cloth', color: tone, sway: (_, v) => v * 0.02 });
+    s.grid(40, 8, (u, v) => [lerp(-w / 2, w / 2, u), 2.6 - v * 0.42 - (v > 0.9 ? 0.06 * Math.abs(Math.sin(u * 20)) : 0) - 0.02 * Math.abs(Math.sin(u * 20)) * Math.sin(v * Math.PI), 0.16 + v * 1.05], { mat: 'cloth', color: tone, sway: (_, v) => v * 0.02 });
     for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) s.tube([[x, 2.15, 0.1], [x, 2.2, 1.15]], 0.012, STEEL, 5);
   }
 }
@@ -356,7 +357,7 @@ function registry(s: Shape): void {
 function noodles(s: Shape): void {
   const r = s.rng;
   // A cloth over the opening in strips, lanterns, and a hood over the stove.
-  for (let k = 0; k < 8; k++) s.grid(5, 5, (u, v) => [AW + 0.02 + Math.sin(u * 4 + k) * 0.02, 3 - v * 0.6, -20.5 + (k + u * 0.94) * 0.8], { mat: 'cloth', color: 0x47150f, sway: (_, v) => v * 0.08 });
+  for (let k = 0; k < 8; k++) doorCloth(s, (x, y, z) => [AW + 0.02 + z, 3 - y, -20.5 + k * 0.8 + x], 0.752, 0.6, k);
   for (const z of [-21.1, -13.5, -23.6]) s.put([AW - 0.45, 2.75, z], SAME, 1, () => {
     s.lathe([[0.09, -0.34], [0.2, -0.26], [0.25, 0], [0.2, 0.26], [0.09, 0.34]], light(0xff8a4a), { round: 18, fine: 3 });
     for (const y of [-0.36, 0.34]) s.lathe([[0.1, y], [0.1, y + 0.04]], DARK, { round: 14 });
@@ -472,7 +473,7 @@ function mall(s: Shape): void {
     const x = 28.6 + i * 0.82;
     const tone = [0x6d1d18, 0x8a8478, 0x24384a, 0x6d1d18, 0x4a473f, 0x8a5a1c, 0x24384a][i];
     const [y0, z] = [r.range(6.6, 7.6), 37 + (i % 3) * 1.5];
-    s.grid(3, 10, (u, v) => [x + (u - 0.5) * 0.5, lerp(PODIUM - 0.2, y0, v), z + Math.sin(v * 5 + i) * 0.06], { mat: 'cloth', color: tone, sway: (_, v) => v * 0.06 });
+    s.grid(18, 20, (u, v) => [x + (u - 0.5) * (0.5 - 0.05 * Math.sin(v * Math.PI)), lerp(PODIUM - 0.2, y0, v), z + Math.sin(v * 5 + i) * 0.06 + (0.01 + 0.025 * v) * (Math.sin(u * 13 + i) * 0.6 + Math.sin(u * 27 - v * 3 + i) * 0.4)], { mat: 'cloth', color: tone, sway: (_, v) => v * 0.06 });
     s.tube([[x - 0.27, PODIUM - 0.18, z], [x + 0.27, PODIUM - 0.18, z]], 0.014, STEEL, 5);
   }
   for (let i = 0; i < 9; i++) {
@@ -857,12 +858,7 @@ function overhead(s: Shape): void {
   // Washing over the alleys.
   for (const [x0, x1, y, z] of [[29, 32, 5.6, -34.4], [46, 49, 5.2, -37], [46, 49, 6.6, -44.2], [29, 32, 6.6, -41.5]]) {
     s.tube(hang([x0, y, z], [x1, y, z], 0.08, 8), 0.006, CABLE, 4);
-    for (let x = x0 + 0.3; x < x1 - 0.6;) {
-      const [cw, ch] = [r.range(0.28, 0.6), r.range(0.4, 0.95)];
-      const at = x;
-      s.grid(4, 5, (u, v) => [at + u * cw, y - 0.07 - v * ch, z + Math.sin(u * 5 + v * 2) * 0.03], { mat: 'cloth', color: [0x8d8d88, 0x3b4048, 0x6d6a60, 0x24262a, 0x7a2f2a][r.int(5)], sway: (_, v) => v * 0.09 });
-      x += cw + r.range(0.06, 0.2);
-    }
+    washing(s, { from: [x0, y, z], to: [x1, y, z], sag: 0.08, seed: `alley ${x0} ${z}` });
   }
   // Pipes that cross from house to house.
   for (const [a, b, t] of [[[29, 4.9, -36], [32, 4.9, -36], 0.08], [[46, 4.4, -31], [49, 4.4, -31], 0.1], [[29, 5.4, -11.6], [32, 5.4, -11.6], 0.09], [[-32, 6.4, -34], [-32, 6.4, -37], 0.1]] as [V3, V3, number][]) s.tube([a, b], t, RUST, 8);

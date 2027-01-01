@@ -1,4 +1,4 @@
-import { BoxGeometry, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { BoxGeometry, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
@@ -14,7 +14,9 @@ export class NightCity {
   /** How much of the towers is built: 0 plain, 1 usual, 2 everything. */
   readonly level: (much: number) => void;
   private readonly mirrors: (renderer: WebGLRenderer, scene: Scene) => void;
-  private readonly step: (seconds: number, eye: Vector3) => void;
+  /** Brings out the edges of the towers around `eye`: only of what is `seen`, if that is known. */
+  readonly look: (eye: Vector3, seen?: Frustum | null, mirror?: number) => void;
+  private readonly step: (seconds: number) => void;
   private readonly picture = { value: null as Texture | null };
 
   private readonly canal: Area['canal'];
@@ -26,6 +28,7 @@ export class NightCity {
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
     const city = growCity(renderer, area.towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows });
     this.level = city.level;
+    this.look = city.look;
     this.mirrors = (r, scene) => city.lookAround(r, scene, new Vector3(area.middle[0], 16, area.middle[1]));
     for (const m of city.object.children) m.frustumCulled = false;
     const own = area.shines.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
@@ -37,9 +40,9 @@ export class NightCity {
     });
     for (const m of [...signs.object.children, ...screens.map((s) => s.object)]) m.frustumCulled = false;
     const life = new StreetLife(area);
-    this.step = (seconds, eye) => {
+    this.step = (seconds) => {
       life.update(seconds);
-      city.update(seconds, eye);
+      city.update(seconds);
       signs.update(seconds);
       for (const s of screens) s.update(seconds);
     };
@@ -47,8 +50,8 @@ export class NightCity {
     if (area.canal) this.group.add(this.water(area.canal), this.bank(area.canal));
   }
 
-  update(seconds: number, eye: Vector3): void {
-    this.step(seconds, eye);
+  update(seconds: number): void {
+    this.step(seconds);
   }
 
   /** Takes the pictures that windows and water mirror. */

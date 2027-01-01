@@ -335,10 +335,11 @@ export class View {
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(stage.doors.group);
     stage.city?.level(this.settings.towers);
-    stage.city?.update(seconds, this.camera.position);
+    stage.city?.update(seconds);
     const moved = standIn(stage.area, eyes.y, eyes.z);
     if (this.stale || moved) {
       if (this.night) stage.props.update(this.camera.position, null);
+      if (this.night) stage.city!.look(this.camera.position);
       const keep = [...stage.standing, this.day];
       if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep);
       this.sun.lookAround(this.renderer, this.scene, keep, this.stale);
@@ -347,6 +348,7 @@ export class View {
     if (this.night) {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
       stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
+      stage.city!.look(this.camera.position, this.seen, this.wet.y);
       this.soak();
     }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);

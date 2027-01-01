@@ -1,4 +1,4 @@
-import { BufferGeometry, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Vector3, type ShaderMaterial } from 'three';
+import { BufferGeometry, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Vector3, type Frustum, type ShaderMaterial } from 'three';
 import { Kit } from './kit.ts';
 
 /** A light on a front: where it is, and how much of each color it sends out. */
@@ -103,6 +103,8 @@ export class Copies {
   readonly object = new Group();
   private readonly levels = new Map<string, [near: Level, mid: Level | null]>();
   private readonly last = new Vector3(1e9, 0, 0);
+  private readonly way = new Vector3();
+  private wide = 0;
   /** How far off every edge is drawn, and how far off outlines are. */
   private reach: [near: number, mid: number] = [60, 200];
 
@@ -145,10 +147,20 @@ export class Copies {
     this.last.x = 1e9;
   }
 
-  /** Picks what is drawn from where you stand. Costs nothing until you've walked a few steps. */
-  look(eye: Vector3): void {
-    if (this.last.distanceToSquared(eye) < 9) return;
+  /**
+   * Picks what is drawn from where you stand: what `seen` holds, or everything around without it. `mirror` is the height of a wet ground that
+   * shows it too. It takes in ten degrees more than you see, so it costs nothing until you've walked a few steps or turned your head.
+   */
+  look(eye: Vector3, seen: Frustum | null = null, mirror?: number): void {
+    const way = seen ? seen.planes[4].normal : null;
+    if (this.last.distanceToSquared(eye) < 9 && (way ? this.way.dot(way) > 0.99 && Math.abs(this.wide - seen!.planes[0].normal.dot(way)) < 0.02 : this.way.lengthSq() === 0)) return;
     this.last.copy(eye);
+    if (way) {
+      this.way.copy(way);
+      this.wide = seen!.planes[0].normal.dot(way);
+    } else this.way.set(0, 0, 0);
+    const misses = (p: Vector3, round: number): boolean => seen!.planes.some((plane, i) => i < 4 && plane.distanceToPoint(p) < -round);
+    const flat = new Vector3();
     for (const pair of this.levels.values()) for (const l of pair) if (l) l.count = 0;
     const to = new Vector3();
     for (const b of this.batches) {
@@ -157,6 +169,10 @@ export class Copies {
       const d = to.length() - b.round;
       const level = this.levels.get(b.part)![d < this.reach[0] ? 0 : 1];
       if (!level || d > this.reach[1]) continue;
+      if (seen) {
+        const round = b.round + 3 + Math.max(d, 0) * 0.18;
+        if (misses(b.mid, round) && (mirror === undefined || misses(flat.set(b.mid.x, 2 * mirror - b.mid.y, b.mid.z), round))) continue;
+      }
       (level.buffer.array as Float32Array).set(this.all.get(b.part)!.subarray(b.from * STRIDE, (b.from + b.many) * STRIDE), level.count * STRIDE);
       level.count += b.many;
     }

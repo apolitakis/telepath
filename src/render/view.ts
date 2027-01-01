@@ -346,7 +346,7 @@ export class View {
       if (this.night) stage.props.update(this.camera.position, null);
       if (this.night) stage.city!.look(this.camera.position);
       const keep = [...stage.standing, this.day];
-      if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep, [256, 1024, 2048][this.settings.detail]);
+      if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep, [512, 1024, 2048][this.settings.detail]);
       this.sun.lookAround(this.renderer, this.scene, keep, this.stale);
     }
     this.stale = false;

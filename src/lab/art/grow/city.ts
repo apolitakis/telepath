@@ -1,4 +1,4 @@
-import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type WebGLRenderer } from 'three';
+import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { cloudedSky } from './air.ts';
 import { Cells, MOST_GLOWS, type Glow, type Wall } from './cells.ts';
 import { fabric, glowUniforms, type Photos } from './fabric.ts';
@@ -437,7 +437,7 @@ export interface City {
   /** Brings out the edges of what is near `eye`. With `seen`, only of what is in view or lies in a wet ground at the height `mirror`. */
   look(eye: Vector3, seen?: Frustum | null, mirror?: number): void;
   /** Takes the picture that the windows mirror, from `from`, `side` pixels wide. Hide first what shouldn't be in it. */
-  lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3, side: number): void;
+  lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3, side: number): Texture;
   /** How much is drawn: 0 plain, 1 usual, 2 everything. */
   level(much: number): void;
   /** What was copied onto the fronts, and how often. */
@@ -491,6 +491,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
       camera.update(by, scene);
       uniforms.city.value = target.texture;
       uniforms.cityAt.value.set(from.x, from.y, from.z, 1);
+      return target.texture;
     },
     update: (seconds) => void (uniforms.seconds.value = seconds),
     look: (eye, seen, mirror) => copies.look(eye, seen, mirror),

@@ -21,5 +21,6 @@ export default defineConfig({
     chunkSizeWarningLimit: 20_000,
   },
   plugins: [viteSingleFile({ removeViteModuleLoader: true }), { name: 'pack', apply: 'build', closeBundle: () => packModels('dist') }],
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
+  // The longest break-in takes 25 seconds alone, and more with the build beside it.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 90_000 },
 });

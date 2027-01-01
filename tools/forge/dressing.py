@@ -24,7 +24,7 @@ def build(w: World):
         w.prop('scooter', move(x, ground, z) @ rot_y(turn))
     # the one yellow thing in the street, waiting at the curb with its light on
     with w.push(move(3.72, 0.0, -9.6) @ rot_y(-2)):
-        w.prop('cab')
+        w.prop('taxi')
         for s in (0, 180):
             w.lamp(0, 1.56, -0.12 + (0.075 if s == 0 else -0.075), 0.3, 0.1, (1, 0.84, 0.58), 3, yaw=s)
     for z in (2.4, 0.2, -2.0, -4.2, -6.4, -8.6, -10.8):

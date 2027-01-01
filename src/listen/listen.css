@@ -43,6 +43,13 @@ main { padding: 24px var(--side) 40px; background: var(--night); color: var(--pa
 #notes-drawn { display: block; width: 100%; }
 #head { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; margin-left: -1px; background: var(--sun); pointer-events: none; }
 
+/* Teal, as the chords are painted, and dark enough to read on. */
+#guns { background: #0b6b61; color: var(--paper); padding: 40px var(--side) 40px; }
+#guns .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 48px; }
+#guns-all { display: grid; grid-template-columns: 170px minmax(0, 1fr); margin-top: 14px; }
+#guns-all > * { border-top: 1px solid color-mix(in srgb, var(--paper) 45%, transparent); padding: 4px 0; }
+#guns-all h3 { font: 700 17px/44px 'Schibsted Grotesk Variable', sans-serif; }
+
 #minds { background: #17191e; color: var(--paper); display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
 #minds .words { padding: 40px 0 40px var(--side); }
 #minds .words h2 { margin-bottom: 10px; }
@@ -79,9 +86,9 @@ textarea::placeholder { color: inherit; opacity: 0.6; }
   #score { grid-template-columns: 116px minmax(0, 1fr); }
   #names button { font-size: 13px; padding: 0 4px; margin-left: -4px; }
   #parts button { font-size: 13px; padding-left: 3px; overflow: hidden; }
-  #minds, #spike, #notes, #kits { grid-template-columns: minmax(0, 1fr); }
+  #minds, #spike, #notes, #kits, #guns-all { grid-template-columns: minmax(0, 1fr); }
   #minds .words { padding: 32px var(--side) 0; }
-  #kits > div { border-top: 0; padding-top: 0; }
+  #kits > div, #guns-all > div { border-top: 0; padding-top: 0; }
   #plaza { height: 380px; }
 }
 @media (max-width: 430px) { #levels button { font-size: 13px; padding: 0 2px; } #parts button { font-size: 0; } }

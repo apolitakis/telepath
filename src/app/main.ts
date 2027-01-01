@@ -115,6 +115,8 @@ const pages = new Pages(settings);
 const voices = new Voices();
 const wanted = new Wanted();
 const sound = new Sound(settings);
+sound.walls = (x, y, z, dx, dy, dz, far) => world.space.ray(x, y, z, dx, dy, dz, far, false)?.t ?? null;
+if (!options.mute) sound.load();
 controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
 

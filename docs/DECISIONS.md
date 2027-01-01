@@ -2,7 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
-- **The arcade has four games that exist nowhere else,** 2027-01-01. Plain boxes with one glowing sheet stood there. Now you thread a line through strangers' thoughts, play a detective mole, drive the last bus or win by forgetting. Three claw machines are full of plush moles. Undo `GAMES` and `CRANES` in `src/content/district.ts`
+- **The arcade has four games that exist nowhere else,** 2027-01-01. Plain boxes with one glowing sheet stood there. Now you thread a line through strangers' thoughts, play a detective mole, drive the last bus or win by forgetting. Three claw machines are full of plush moles, and the prizes include other people's memories. Undo `GAMES` and `CRANES` in `src/content/district.ts`
 - **The noodle room looks lived in,** 2027-01-01. Lamps hang over the tables, the dishes hang as tablets, regulars keep their bottles and the photos show this street. The shop in the crossing gets the same things. Undo `dining` in `src/render/dress/night-bar.ts` and the props in `src/content/night.ts`
 - **Leads keep within a fifth, and four tracks have none in a fight,** 2027-01-01. Alex liked the tracks less with full melodies, and they play behind action. Cut strings, a dirty wire, metal, a ride and a low horn fill Fight and Losing instead. The music takes a quarter more processor time there. Undo with the songs in `src/audio/songs` before this change
 - **The listening page can play any instruments alone,** 2027-01-01. Alex heard a lead that only played one note, and was right. Picking one that rests here skips to the next part that has it. Undo `solo` in `src/listen/main.ts`

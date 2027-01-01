@@ -1,6 +1,6 @@
 import { AddEquation, CircleGeometry, Color, ConeGeometry, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type PerspectiveCamera } from 'three';
 import { thing } from './things.ts';
-import { shared } from './light.ts';
+import { everywhere, shared } from './light.ts';
 import { flat } from './block.ts';
 import type { Casts } from './casts.ts';
 import { GRAIN } from './grain.ts';
@@ -442,16 +442,16 @@ export class Vehicles {
   private light(siren: [Vector3, Color, number][] | null, from: Vector3 | null, to: Vector3 | null, power = 0): void {
     for (const i of [0, 1]) {
       const one = siren?.[i];
-      shared.thoughtAt.value[4 + i].set(one?.[0].x ?? 0, one?.[0].y ?? -99, one?.[0].z ?? 0, 17);
-      shared.thoughtColor.value[4 + i].copy(one?.[1] ?? RED).multiplyScalar(one?.[2] ?? 0);
+      everywhere.thoughtAt.value[4 + i].set(one?.[0].x ?? 0, one?.[0].y ?? -99, one?.[0].z ?? 0, 17);
+      everywhere.thoughtColor.value[4 + i].copy(one?.[1] ?? RED).multiplyScalar(one?.[2] ?? 0);
     }
-    shared.beamColor.value.copy(WHITE).multiplyScalar(from ? power : 0);
+    everywhere.beamColor.value.copy(WHITE).multiplyScalar(from ? power : 0);
     if (!from || !to) return;
     const way = b.copy(to).sub(from);
     const far = way.length();
     way.divideScalar(far || 1);
-    shared.beamAt.value.set(from.x, from.y, from.z, far + 3);
-    shared.beamWay.value.set(way.x, way.y, way.z, Math.cos(Math.atan(3.1 / Math.max(3, far))));
+    everywhere.beamAt.value.set(from.x, from.y, from.z, far + 3);
+    everywhere.beamWay.value.set(way.x, way.y, way.z, Math.cos(Math.atan(3.1 / Math.max(3, far))));
   }
 
   update(w: World, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, seconds: number): void {

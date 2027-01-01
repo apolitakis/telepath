@@ -1,12 +1,12 @@
 import { ShaderMaterial } from 'three';
 import { GRAIN } from './grain.ts';
 import { COVERS } from './light-lines.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 /** Clear plastic or glass in front of something: what's behind stays as it is, and the street, fingers and dried rain lie on top. */
 export function paneOf(): ShaderMaterial {
   return new ShaderMaterial({
-    ...COVERS, uniforms: shared, side: 2,
+    ...COVERS, uniformsGroups: [sharedBlock], uniforms: shared, side: 2,
     vertexShader: /* glsl */ `
       varying vec3 vPlace, vNormal;
       varying vec2 vUv;

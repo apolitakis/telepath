@@ -7,6 +7,7 @@ import { STILL } from '../sim/input.ts';
 import { AIM } from '../sim/people.ts';
 import type { Place, World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
+import { Bones } from './bones.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
@@ -19,7 +20,7 @@ import { Guns } from './guns.ts';
 import { loadHands } from './hand-skin.ts';
 import { loadPeople } from './real.ts';
 import { Hands, tempo } from './hands.ts';
-import { lookOf, shared, standIn, Sun } from './light.ts';
+import { everywhere, lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
 import { NightCity } from './night-city.ts';
@@ -389,6 +390,7 @@ export class View {
     }
     if (!paint) return;
     this.renderer.info.reset();
+    Bones.moved();
     if (this.stale) this.sun.drawStill(this.renderer, this.stillShade);
     // Things can have one parent, so doors visit the shadow scene and come back.
     this.movingShade.add(stage.doors.group);
@@ -397,7 +399,7 @@ export class View {
     stage.city?.level(this.settings.towers);
     stage.city?.update(seconds);
     // Smog lies on the ground. Seen from above, less of it is in the way.
-    if (stage.area.mile) shared.thick.value = this.sun.thick * smog(eyes.y);
+    if (stage.area.mile) everywhere.thick.value = this.sun.thick * smog(eyes.y);
     const moved = standIn(stage.area, eyes.y, eyes.z);
     if (this.stale || moved) {
       if (this.night) stage.props.update(this.camera.position, null, 0, [0.012, 0.008, 0.004][this.settings.detail]);
@@ -407,6 +409,7 @@ export class View {
       this.sun.lookAround(this.renderer, this.scene, keep, this.stale);
     }
     this.stale = false;
+    Bones.moved();
     if (this.night) {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
       stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);

@@ -3,7 +3,7 @@ import {
   OneMinusSrcAlphaFactor, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Area } from '../content/area.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 /** One body of smoke: a column that rises from a vent, a sheet that creeps over the ground, or a ring that hangs around a place. */
 export interface Cloud {
@@ -60,7 +60,7 @@ export class Smoke {
     this.shape.setAttribute('position', box.getAttribute('position'));
     for (const [name, a] of [['from', this.from], ['how', this.how], ['glow', this.glow]] as const) this.shape.setAttribute(name, a);
     this.paint = new ShaderMaterial({
-      uniforms: { ...shared, depth: { value: depth }, grain: this.grain, near: { value: 0.05 }, far: { value: 1500 }, ahead: { value: new Vector3() }, shrink: { value: 1 } },
+      uniformsGroups: [sharedBlock], uniforms: { ...shared, depth: { value: depth }, grain: this.grain, near: { value: 0.05 }, far: { value: 1500 }, ahead: { value: new Vector3() }, shrink: { value: 1 } },
       defines: { STEPS: 30 },
       side: BackSide, transparent: true, depthTest: false, depthWrite: false,
       blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,

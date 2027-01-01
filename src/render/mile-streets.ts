@@ -4,7 +4,7 @@ import { frontsOf, mile, type House } from '../content/mile/index.ts';
 import { streetFront } from './dress/mile.ts';
 import { milePaint, shapeMesh } from './dressing.ts';
 import { Lawn } from './lawn.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { Scatter, type Heap } from './things.ts';
 
 /** How far off shops, doors and bills are real, by the setting for small things. Past it, the houses' own glass fronts do. */
@@ -102,7 +102,7 @@ function bulbs(lamps: ReturnType<typeof mile>['lamps']): Mesh {
   g.setAttribute('tint', new InstancedBufferAttribute(tint, 3));
   g.instanceCount = lamps.length;
   const mesh = new Mesh(g as InstancedBufferGeometry & { attributes: { position: BufferAttribute } }, new ShaderMaterial({
-    uniforms: shared,
+    uniformsGroups: [sharedBlock], uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec4 at;
       attribute vec3 tint;

@@ -1,4 +1,4 @@
-import { Bone, BoxGeometry, Color, Group, Sphere, type Frustum, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
+import { Bone, BoxGeometry, Color, Group, Sphere, type Frustum, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { FEELING } from '../content/feelings.ts';
 import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
 import { headOf, newPerson, type Person } from '../sim/people.ts';
@@ -7,13 +7,14 @@ import type { Zone } from '../sim/guns.ts';
 import type { World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial } from './body.ts';
+import { Bones } from './bones.ts';
 import { sculpt, sculptParts } from './clay.ts';
 import { Drape } from './drape.ts';
 import { Drone } from './drone.ts';
 import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 import { Real, realOf, type Joints } from './real.ts';
 import type { Flier } from './flier.ts';
-import { shared } from './light.ts';
+import { everywhere, shared } from './light.ts';
 import { thing } from './things.ts';
 import type { Mark } from './wounds.ts';
 
@@ -170,7 +171,7 @@ class Body implements Shown {
     }
     for (const x of [0, -0.1, 0.1]) this.bones.push(bone(hips, new Vector3(x, 0.94, 0.02), v(at.hips)));
     hips.updateMatrixWorld(true);
-    const skeleton = new Skeleton(this.bones);
+    const skeleton = new Bones(this.bones);
     const clothes = [figure.paints, ...figure.others ?? []];
     this.material = bodyMaterial(this.real && figure.gear ? figure.gear.paints : clothes[p.id % clothes.length]);
     if (this.real) {
@@ -622,7 +623,7 @@ export class Crowd {
     if (eye) {
       // The closest few, and you, for the shade around their feet.
       const near = w.people.filter((p) => !p.kind.flies && !p.ridden && !p.gone && !p.aboard).map((p) => ({ p, far: Math.hypot(p.x - eye.x, p.z - eye.z) })).toSorted((a, b) => a.far - b.far);
-      const { standA, standB } = shared;
+      const { standA, standB } = everywhere;
       standA.value.forEach((a, i) => {
         const p = near[i - 1]?.p;
         const top = i === 0 ? null : p && this.bodies.get(p.id)?.head;

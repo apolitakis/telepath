@@ -9,7 +9,7 @@ import { ART } from './art.ts';
 import { onFront, type Front } from './common.ts';
 import { bed } from './green.ts';
 import { CROSSING_SELLERS, column, cooler, doorCloth, front, little, market, posters, shine, shop, side } from './night.ts';
-import { cells, desk, monitor, plinth, rack, table } from './night-rooms.ts';
+import { cells, desk, monitor, plinth, post, rack, records, sorting } from './night-rooms.ts';
 import { skydeck } from './skydeck.ts';
 import { washing } from './washing.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
@@ -71,6 +71,8 @@ export function district(s: Shape): void {
     else if (file === 'ticket') s.box(-0.38, 0.05, 0.05, 0.38, 1.7, 0.4, dark, 0.03);
     else if (file === 'scooter') s.box(-0.1, 0.12, -0.4, 0.1, 0.2, 0.4, dark, 0.03);
     else if (file === 'vending') s.box(-0.44, 0.06, 0.05, 0.44, 1.7, 0.6, dark, 0.03);
+    else if (file === 'roofbar') { s.box(-1.5, 1.06, -0.35, 1.5, 1.09, 0.35, dark, 0); s.box(-1.48, 0.12, 0.27, 1.48, 1.04, 0.28, dark, 0); }
+    else if (file === 'beertable') s.box(-0.4, 0.7, -0.4, 0.4, 0.72, 0.4, dark, 0);
     else if (file === 'dumpster') s.box(-1.1, 0.2, 0.2, 1.1, 0.9, 1.1, dark, 0.05);
     else if (file === 'battery') s.box(-0.5, 0.1, 0.1, 0.5, 2, 0.5, dark, 0.05);
   });
@@ -284,8 +286,8 @@ function registry(s: Shape): void {
   s.box(-AW, 3.2, -24.5, -AW + 1.8, 3.4, -20.5, fin, 0.03);
   for (const x of [0.5, 1.2]) s.box(-AW + x - 0.03, 3.185, -24.2, -AW + x + 0.03, 3.202, -20.8, light(0xc9dcff), 0.004);
   // The wall of what they keep, around the lifts: every cell a year of somebody's.
-  s.put([-32, 0.5, LIFTS[3]], SAME, 1, () => cells(s, 31, 16));
-  s.put([-32, WALK + 0.5, LIFTS[3]], SAME, 1, () => cells(s, 31, 18));
+  s.put([-32, 0.5, LIFTS[3]], SAME, 1, () => cells(s, 10, 5));
+  s.put([-32, WALK + 0.5, LIFTS[3]], SAME, 1, () => cells(s, 10, 6));
   for (const y of [0, WALK]) [-25.6, -23.5, -21.4].forEach((z, i) => s.put([LIFTS[2], y + 0.02, z], [0, 90, 0], 1, () => {
     s.box(-0.78, 0, 0, 0.78, 2.5, 0.05, BLACK, 0.01);
     for (const k of [-1, 1]) s.box(Math.min(0.008 * k, 0.62 * k), 0.02, 0.03, Math.max(0.008 * k, 0.62 * k), 2.2, 0.065, { mat: 'steel', color: 0x777b7e }, 0.006);
@@ -312,13 +314,13 @@ function registry(s: Shape): void {
   });
   // The machine room for memories, behind its lock.
   const [vx0, vz0, vx1] = VAULT;
-  s.put([vx0 + 0.13, WALK + 0.4, (vz0 - 10.8) / 2], [0, 90, 0], 1, () => cells(s, 21, 18));
-  s.put([(vx0 + vx1) / 2 - 1.5, WALK, vz0 + 0.55], SAME, 1, () => rack(s, 1.5, 2, 0.8));
+  s.put([vx0 + 0.13, WALK + 0.4, (vz0 - 10.8) / 2], [0, 90, 0], 1, () => cells(s, 7, 6));
+  s.put([(vx0 + vx1) / 2 - 1.5, WALK, vz0 + 0.46], SAME, 1, () => rack(s, 1.5));
   s.put([-39.1, WALK, -13.6], SAME, 1, () => plinth(s));
   for (let k = 0; k < 6; k++) s.tube([[-39.5 + k * 0.05, WALK + 0.1, -14.1], [-39.8 + k * 0.05, WALK + 0.03, -14.6], [-41 + k * 0.05, WALK + 0.03, -15], [-41.7, WALK + 0.03, -14.6 + k * 0.05]], 0.014, CABLE, 6);
   // Racks upstairs, where the years are copied.
 
-  for (const [x, y, z, t, w] of [[-33.5, WALK, -33.35, 0, 3.4], [-20, WALK, -33.35, 0, 3.4], [-37, 0, -33.35, 0, 1.6]] as const) s.put([x, y, z], [0, t, 0], 1, () => rack(s, w, 2.1, 0.6));
+  for (const [x, y, z, t, w] of [[-33.5, WALK, -33.35, 0, 3.4], [-20, WALK, -33.35, 0, 3.4], [-37, 0, -33.35, 0, 1.6]] as const) s.put([x, y, z], [0, t, 0], 1, () => rack(s, w, x < -30 ? 1 : 0));
   // The roof garden: lights in the path, a rail.
   for (const [x, z] of [[-16.9, -25], [-16.9, -22.4], [-14.2, -28.4], [-14.2, -18], [-30, -12.9], [-20.6, -12.9], [-42, -12.2]]) s.put([x, PODIUM, z], SAME, 1, () => {
     s.lathe([[0.05, 0], [0.05, 0.5], [0.09, 0.52], [0.09, 0.6], [0, 0.62]], DARK, { round: 10 });
@@ -542,7 +544,14 @@ function mall(s: Shape): void {
     }
   });
   both(s, [15.06, WALK, 34], [15.06, PODIUM, 43], [1.88, 0, 0], STEEL);
-  // The roof, where people sit: bulbs on cords between poles in the beds, and a long bar nobody has opened yet.
+  // The roof: bulbs on cords between poles in the beds, a table where the builders eat, and stools for a bar that isn't done.
+  s.put([22, PODIUM, 38.6], SAME, 1, () => {
+    for (const [a, far] of [[10, 0.9], [95, 0.86], [200, 0.98], [285, 1.15]]) s.put([Math.sin(a * TAU / 360) * far, 0, Math.cos(a * TAU / 360) * far], [0, a * 3, 0], 1, () => s.thing('stool'));
+  });
+  for (let k = 0; k < 9; k++) s.put([18.1 + (k % 3) * 0.42, PODIUM, 45.9 - Math.floor(k / 3) * 0.43], [0, r.range(-12, 12), 0], 1, () => {
+    s.thing('stool');
+    if (k !== 7) s.put([0, 0.9, 0], [180, r.range(0, 90), 0], 1, () => s.thing('stool'));
+  });
   for (const [a, b] of [[[23, PODIUM + 3.1, 32.6], [39, PODIUM + 3.1, 47.2]], [[39, PODIUM + 3.1, 47.2], [23, PODIUM + 3.1, 47.2]], [[23, PODIUM + 3.1, 47.2], [23, PODIUM + 3.1, 32.6]]] as [V3, V3][]) {
     const line = hang(a, b, 0.55, 18);
     s.tube(line, 0.009, CABLE, 4);
@@ -773,7 +782,6 @@ const along = (call: (s: Shape, w: number, h: number, d: number) => void): Piece
   const long = x1 - x0 >= z1 - z0;
   s.put([mid(x0, x1), y0, mid(z0, z1)], [0, long ? 0 : 90, 0], 1, () => call(s, long ? x1 - x0 : z1 - z0, y1 - y0, long ? z1 - z0 : x1 - x0));
 };
-const mat = (s: Shape, w: number, d: number): void => s.box(-w / 2, 0.021, -d / 2, w / 2, 0.03, d / 2, { mat: 'rubber', color: 0x15161a }, 0.003);
 const PIECE: Record<PieceKind, Piece> = {
   'desk-stone': along((s, w, h, d) => {
     s.box(-w / 2 + 0.06, 0, -d / 2 + 0.06, w / 2 - 0.06, h - 0.08, d / 2 - 0.06, BLACK, 0.01);
@@ -798,30 +806,10 @@ const PIECE: Record<PieceKind, Piece> = {
     s.box(-w / 2 + 0.06, 0.28, -d / 2 + 0.06, w / 2 - 0.06, 0.34, d / 2 - 0.06, BLACK, 0.01);
     s.put(SAME, SAME, [w / 1.8, 1, Math.max(0.9, d / 0.52)], () => s.thing('bench'));
   }),
-  shelf: along((s, w, h) => {
-    const r = s.rng;
-    mat(s, w, 0.6);
-    for (let x = -w / 2; x <= w / 2 + 0.01; x += w / 4) for (const z of [-0.27, 0.27]) s.box(x - 0.02, 0, z - 0.02, x + 0.02, h, z + 0.02, STEEL, 0.003);
-    for (let k = 0; k < 5; k++) {
-      const y = 0.1 + k * 0.43;
-      s.box(-w / 2, y, -0.28, w / 2, y + 0.025, 0.28, STEEL, 0.004);
-      if (k < 4) for (let x = -w / 2 + 0.06; x < w / 2 - 0.12;) {
-        const b = r.range(0.07, 0.22);
-        if (r.next() > 0.16) {
-          s.box(x, y + 0.026, -r.range(0.18, 0.26), x + b - 0.008, y + r.range(0.22, 0.34), r.range(0.18, 0.26), { mat: 'steel', color: [0x1c1e21, 0x23262a, 0x2c2a27, 0x3a2c1c][r.int(4)] }, 0.005);
-          if (r.next() < 0.22) s.box(x + 0.02, y + 0.2, 0.262, x + 0.05, y + 0.21, 0.264, light(r.next() < 0.8 ? COMPANY : AMBER), 0.0005);
-        }
-        x += b;
-      }
-    }
-  }),
-  table: (s, x0, _, z0, x1, __, z1) => table(s, [x0, z0, x1, z1]),
-  units: along((s, w, h, d) => {
-    s.box(-w / 2, 0, -d / 2, w / 2, h - 0.04, d / 2 - 0.05, { mat: 'steel', color: 0x4b4f50 }, 0.006);
-    s.box(-w / 2, h - 0.04, -d / 2, w / 2, h, d / 2, ZINC, 0.01);
-    for (let x = -w / 2 + 0.03; x < w / 2 - 0.3; x += 0.55) s.box(x, 0.1, d / 2 - 0.05, x + 0.5, h - 0.1, d / 2 - 0.025, { mat: 'steel', color: 0x5d6362 }, 0.006);
-    [-w * 0.3, 0, w * 0.3].forEach((x, k) => s.box(x, h, -0.18, x + 0.4, h + [0.32, 0.44, 0.24][k], 0.12, k === 1 ? { mat: 'steel', color: 0x2f3234 } : BLACK, 0.015));
-  }),
+  shelf: along((s, w) => records(s, 5, w / 6.2)),
+  table: along((s) => sorting(s)),
+  // Its back is to the wall at x -36.
+  units: (s, x0, y0, z0, x1, _, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], [0, -90, 0], 1, () => post(s, 5)),
   desk: (s, x0, y0, z0, x1, _, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], [0, Math.round(x0) % 2 ? 180 : 0, 0], 1, () => desk(s, Math.abs(Math.round(x0 * 3)) % 4)),
   stool: (s, x0, y0, z0, x1, _, z1) => s.put([mid(x0, x1), y0 + 0.02, mid(z0, z1)], SAME, [0.95, 0.9, 0.95], () => {
     s.lathe([[0.2, 0.62], [0.215, 0.64], [0.21, 0.69], [0.15, 0.705], [0, 0.705]], { mat: 'lacquer', color: 0x7d1812 }, { round: 18 });

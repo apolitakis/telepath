@@ -1,7 +1,7 @@
 /** What stands in the company's rooms at night. Every piece fills the place of a box in src/content/block.ts that is marked `own`. */
 import { CHAIRS, DESKS, TABLES } from '../../content/block.ts';
 import { ART, type Part } from './art.ts';
-import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
+import { lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
 const BLACK: Paint = { mat: 'steel', color: 0x1d1f22 };
 const STEEL: Paint = { mat: 'steel', color: 0x85898c };
@@ -18,7 +18,7 @@ const UP = 4.2;
 export function rooms(s: Shape): void {
   lobby(s);
   kitchenette(s);
-  for (const z of [-23.2, -20.8]) s.put([10, 0, z], [0, 0, 0], 1, () => shelves(s));
+  for (const z of [-23.2, -20.8]) s.put([10, 0, z], [0, 0, 0], 1, () => records(s, 3, 1.07, 0.83));
   DESKS.forEach(([x, z, turn], i) => s.put([x, UP, z], [0, turn, 0], 1, () => desk(s, i)));
   vault(s);
   yard(s);
@@ -99,55 +99,48 @@ function kitchenette(s: Shape): void {
   s.box(-7.15, 1.2, -22.53, -7.143, 1.225, -22.32, light(AMBER), 0.001);
 }
 
-/** Four meters of what people paid to have kept: black cartridges, and a light on those somebody still pays for. */
-export function shelves(s: Shape): void {
-  const r = s.rng;
-  mat(s, -2, -0.25, 2, 0.25);
-  for (const x of [-1.98, -0.66, 0.66, 1.98]) for (const z of [-0.22, 0.22]) s.box(x - 0.02, 0, z - 0.02, x + 0.02, 2.2, z + 0.02, STEEL, 0.003);
-  for (let k = 0; k < 5; k++) {
-    const y = 0.1 + k * 0.43;
-    s.box(-2, y, -0.24, 2, y + 0.025, 0.24, STEEL, 0.004);
-    if (k === 4) continue;
-    for (let x = -1.92; x < 1.9;) {
-      const w = r.range(0.055, 0.075);
-      if (r.next() < 0.13 || Math.abs(Math.abs(x + w / 2) - 0.66) < 0.06) {
-        x += r.range(0.08, 0.3);
-        continue;
-      }
-      const deep = r.range(0.16, 0.2);
-      s.box(x, y + 0.026, -deep, x + w - 0.006, y + 0.31, deep, { mat: 'steel', color: [0x1c1e21, 0x23262a, 0x2c2a27][r.int(3)] }, 0.005);
-      if (r.next() < 0.3) for (const z of [-1, 1]) s.box(x + 0.014, y + 0.24, z * (deep + 0.001) - 0.001, x + w - 0.02, y + 0.25, z * (deep + 0.001) + 0.001, light(r.next() < 0.8 ? COMPANY : AMBER), 0.0005);
-      x += w;
-    }
-  }
+/** Shelves of what people paid to have kept, as many bays as asked. Jars, files, film and somebody's bear, and both sides can be read. */
+export function records(s: Shape, bays: number, wide = 1, deep = 1): void {
+  const w = bays * 1.24 * wide;
+  mat(s, -w / 2, -0.3 * deep, w / 2, 0.3 * deep);
+  for (let k = 0; k < bays; k++) s.put([(k - (bays - 1) / 2) * 1.24 * wide, 0, 0], [0, (k >> 1) % 2 ? 180 : 0, 0], [wide, 1, deep], () => s.thing(k % 2 ? 'archive2' : 'archive1'));
+  // Inside the decks: what throws the shade, and the glow of the jars that are awake.
+  for (let k = 0; k < 5; k++) s.box(-w / 2 + 0.02, 0.1226 + k * 0.43, -0.27 * deep, w / 2 - 0.02, 0.1244 + k * 0.43, 0.27 * deep, k === 2 ? light(0x2a1406) : BLACK, 0);
 }
 
 /** Somebody's desk. They sit on the side of z, and the screens face them. */
 export function desk(s: Shape, i: number): void {
-  const r = s.rng;
+  const tidy = i % 2 === 0;
   mat(s, -0.8, -0.45, 0.8, 0.45);
   s.put([CHAIRS[i][0], 0, CHAIRS[i][1]], [0, CHAIRS[i][2], 0], 1, () => s.thing('chair'));
-  s.box(-0.8, 0.722, -0.45, 0.8, 0.76, 0.45, TOP, 0.008);
-  s.box(-0.76, 0.35, -0.42, 0.76, 0.7, -0.4, BLACK, 0.004);
-  for (const x of [-0.74, 0.74]) {
-    s.box(x - 0.03, 0.02, -0.4, x + 0.03, 0.06, 0.4, BLACK, 0.006);
-    s.box(x - 0.03, 0.05, -0.06, x + 0.03, 0.72, 0.06, BLACK, 0.006);
-  }
-  s.box(0.28, 0.06, -0.3, 0.68, 0.6, 0.3, { mat: 'steel', color: 0x55595b }, 0.008);
-  for (const y of [0.09, 0.27, 0.44]) s.box(0.3, y, 0.3, 0.66, y + 0.145, 0.31, { mat: 'steel', color: 0x6a6e70 }, 0.004);
-  const two = i % 2 === 0;
-  s.put([two ? -0.3 : -0.05, 0.76, -0.2], [0, two ? 9 : 0, 0], 1, () => monitor(s, i));
-  if (two) s.put([0.31, 0.76, -0.2], [0, -12, 0], 1, () => monitor(s, i + 1));
-  s.box(-0.24, 0.762, 0.12, 0.2, 0.778, 0.26, BLACK, 0.004);
-  for (let k = 0; k < 4; k++) s.box(-0.23, 0.778, 0.13 + k * 0.032, 0.19, 0.783, 0.153 + k * 0.032, { mat: 'rubber', color: 0x2c2e31 }, 0.002);
-  s.put([0.6, 0.76, 0.1], [0, r.range(-20, 20), 0], 1, () => {
-    for (let k = 0; k < 4; k++) s.put([r.range(-0.01, 0.01), k * 0.012, 0], [0, r.range(-9, 9), 0], 1, () => s.box(-0.1, 0, -0.14, 0.1, 0.011, 0.14, k === 2 ? { mat: 'paper', color: 0x7c3a22 } : { mat: 'paper', color: 0x9d998c }, 0.002));
-  });
-  s.put([-0.62, 0.76, 0.16], [0, 40, 0], 1, () => s.lathe([[0, 0], [0.036, 0.002], [0.04, 0.095], [0.036, 0.095], [0.033, 0.012], [0, 0.012]], { mat: 'lacquer', color: [0x1d3a4a, 0xa09b8d, 0x5c1d16, 0x22262a][i] }));
-  s.tube(hang([-0.2, 0.75, -0.44], [0.5, 0.75, -0.44], 0.3, 12), 0.006, CABLE, 5);
+  s.put([0, 0, 0], [0, 0, 0], 1, () => s.thing(tidy ? 'clerk1' : 'clerk2'));
+  // Inside the wood and inside the screens, for the baked light.
+  s.box(-0.78, 0.74, -0.43, 0.78, 0.75, 0.43, BLACK, 0);
+  s.box(0.32, 0.08, -0.22, 0.68, 0.58, 0.28, BLACK, 0);
+  if (tidy) s.box(-0.46, 0.9, -0.24, -0.18, 1.06, -0.235, light(0xa8641c), 0);
+  else s.put([-0.33, 0.9, -0.22], [0, 14, 0], 1, () => s.box(-0.23, 0.02, -0.006, 0.23, 0.28, 0, light(0x3a6a90), 0));
 }
 
-/** The room everybody wants into: racks of kept lives, and the machine that holds one of them awake. */
+/** Where memories come in. Two people stand at it, under two lamps. */
+export function sorting(s: Shape): void {
+  mat(s, -0.9, -0.7, 0.9, 0.7);
+  s.thing('sorting');
+  s.box(-0.88, 0.71, -0.68, 0.88, 0.73, 0.68, BLACK, 0);
+  s.box(-0.8, 0.2, -0.56, 0.8, 0.208, 0.56, BLACK, 0);
+  for (const x of [-0.45, 0.42]) s.box(x - 0.1, 1.5, -0.1, x + 0.1, 1.502, 0.1, light(0xffd9a0), 0);
+}
+
+/** The guards' post along a wall, its back to -z: screens, then a corner for the coffee, and so on. */
+export function post(s: Shape, parts: number): void {
+  mat(s, -parts * 0.7, -0.33, parts * 0.7, 0.33);
+  for (let k = 0; k < parts; k++) s.put([(k - (parts - 1) / 2) * 1.4, 0, 0], [0, 0, 0], 1, () => {
+    s.thing(k % 2 ? 'post1' : 'post2');
+    s.box(-0.69, 0.09, -0.34, 0.69, 0.9, 0.31, BLACK, 0);
+    if (k % 2) s.box(-0.62, 1.05, -0.3, 0.62, 1.6, -0.296, light(0x3f6a5c), 0);
+    if (k % 2) s.put([0.1, 0, 0.78], [0, 200, 0], 1, () => s.thing('chair'));
+  });
+}
+
 /** A table in the noodle bar: a worn top on steel legs, with what the last guests left, and stools pushed under it. */
 export function table(s: Shape, [x0, z0, x1, z1]: readonly [number, number, number, number]): void {
   const r = s.rng;
@@ -218,30 +211,32 @@ function outside(s: Shape): void {
   s.put([-26.5, 5.2, -15.25], [0, 90, 0], [0.96, 1, 0.83], () => s.thing('chiller'));
 }
 
-/** Everything the company bought this year, in a wall of small cells. The ones still warm glow. */
+/** Everything the company bought this year, in a wall of small cells, as many squares of three by three as asked. The ones still awake glow. */
 export function cells(s: Shape, across: number, up: number): void {
-  const r = s.rng;
-  const [w, h] = [across * 0.24, up * 0.24];
-  s.box(-w / 2 - 0.04, -0.04, -0.01, w / 2 + 0.04, h + 0.04, 0.012, { mat: 'steel', color: 0x101113 }, 0.004);
-  for (let i = 0; i <= across; i++) s.box(-w / 2 + i * 0.24 - 0.012, -0.04, 0, -w / 2 + i * 0.24 + 0.012, h + 0.04, 0.2, BLACK, 0.004);
-  for (let j = 0; j <= up; j++) s.box(-w / 2 - 0.02, j * 0.24 - 0.01, 0, w / 2 + 0.02, j * 0.24 + 0.01, 0.196, BLACK, 0.004);
-  for (let i = 0; i < across; i++) for (let j = 0; j < up; j++) {
-    const k = r.next();
-    if (k < 0.16) continue;
-    s.put([-w / 2 + (i + 0.5) * 0.24, j * 0.24 + 0.01, 0.11], [0, 0, 0], 1, () => {
-      s.lathe([[0, 0], [0.05, 0], [0.054, 0.012], [0.054, 0.03], [0.04, 0.036], [0, 0.036]], STEEL, { round: 10 });
-      s.lathe([[0.04, 0.17], [0.054, 0.174], [0.054, 0.192], [0, 0.196]], STEEL, { round: 10 });
-      const fill = k < 0.52 ? light([0x6e3408, 0x7a4212, 0x5a2605][r.int(3)]) : { mat: 'lacquer', color: [0x2a1a10, 0x1a1d22, 0x33241a][r.int(3)] } as const;
-      s.lathe([[0.034, 0.036], [0.037, 0.06], [0.037, 0.15], [0.034, 0.172]], fill, { round: 10 });
+  const A = 0.72;
+  const [w, h] = [across * A, up * A];
+  s.box(-w / 2 - 0.03, -0.03, -0.01, w / 2 + 0.03, h + 0.03, 0.002, BLACK, 0.003);
+  for (const k of [-1, 1]) s.box(Math.min(k * w / 2, k * (w / 2 + 0.03)), -0.03, 0, Math.max(k * w / 2, k * (w / 2 + 0.03)), h + 0.03, 0.212, BLACK, 0.004);
+  for (const [y0, y1] of [[-0.03, 0], [h, h + 0.03]]) s.box(-w / 2, y0, 0, w / 2, y1, 0.212, BLACK, 0.004);
+  let last = 0;
+  for (let j = 0; j < up; j++) for (let i = 0; i < across; i++) {
+    // Never the same square twice in a row.
+    last = (last + 1 + s.rng.int(2)) % 3;
+    const which = last + 1;
+    s.put([-w / 2 + (i + 0.5) * A, j * A, 0], [0, 0, 0], 1, () => {
+      s.thing(`memory${which}`);
+      // The glow of its jars, inside the back.
+      s.box(-0.3, 0.06, 0.004, 0.3, 0.66, 0.008, light([0x4a2408, 0x3c1d06, 0x2a1404][which - 1]), 0);
     });
   }
 }
 
+/** The room everybody wants into: racks of kept lives, and the machine that holds one of them awake. */
 function vault(s: Shape): void {
-  s.put([9.35, UP + 0.45, -16.43], [0, 0, 0], 1, () => cells(s, 19, 9));
-  s.put([6.67, UP + 0.45, -10.35], [0, 90, 0], 1, () => cells(s, 13, 9));
-  s.put([8.2, UP, -8.65], [0, 180, 0], 1, () => rack(s, 2, 1.9, 0.5));
-  s.put([13.25, UP, -14.3], [0, -90, 0], 1, () => rack(s, 2.6, 1.6, 0.7));
+  s.put([9.35, UP + 0.45, -16.43], [0, 0, 0], 1, () => cells(s, 6, 3));
+  s.put([6.67, UP + 0.45, -10.35], [0, 90, 0], 1, () => cells(s, 4, 3));
+  s.put([8.2, UP, -8.65], [0, 180, 0], 1, () => rack(s, 2, 0, 0.85));
+  s.put([13.25, UP, -14.3], [0, -90, 0], 1, () => rack(s, 2.6, 1));
   s.put([10.2, UP, -12.6], [0, 0, 0], 1, () => {
     plinth(s);
     // Its cables go to the racks, flat on the floor.
@@ -255,44 +250,27 @@ function vault(s: Shape): void {
 /** What holds a memory awake. */
 export function plinth(s: Shape): void {
   mat(s, -0.6, -0.6, 0.6, 0.6);
-  // Eight sides of black steel, narrower at the waist, where the heat comes out.
-  s.lathe([[0, 0.02], [0.56, 0.02], [0.58, 0.05], [0.58, 0.2], [0.54, 0.24], [0.4, 0.27], [0.4, 0.62], [0.52, 0.68], [0.56, 0.7], [0.56, 0.82], [0.53, 0.85], [0.36, 0.85], [0.34, 0.8], [0, 0.8]], BLACK, { round: 8 });
-  for (let k = 0; k < 9; k++) s.lathe([[0.4, 0.29 + k * 0.036], [0.47, 0.295 + k * 0.036], [0.47, 0.305 + k * 0.036], [0.4, 0.31 + k * 0.036]], STEEL, { round: 32 });
+  s.thing('reader');
+  s.lathe([[0, 0.06], [0.5, 0.06], [0.5, 0.2], [0.34, 0.27], [0.34, 0.62], [0.48, 0.7], [0.48, 0.78], [0, 0.78]], BLACK, { round: 8 });
   ring(s, 0.35, 0.835, 0.012, light(AMBER), 40);
   ring(s, 0.585, 0.125, 0.006, light(AMBER), 8);
-  // Four fingers round the place where the memory hangs.
-  for (let k = 0; k < 4; k++) s.put([0, 0, 0], [0, 45 + k * 90, 0], 1, () => {
-    s.tube([[0.46, 0.84, 0], [0.5, 1.0, 0], [0.46, 1.18, 0], [0.34, 1.31, 0]], (v) => lerp(0.03, 0.012, v), STEEL, 8);
-    s.ball([0.34, 1.31, 0], 0.017, light(AMBER), 10);
-    s.box(0.41, 0.84, -0.05, 0.53, 0.9, 0.05, BLACK, 0.01);
-  });
+  // The tips of the four fingers around the place where the memory hangs.
+  for (let k = 0; k < 4; k++) s.put([0, 0, 0], [0, 45 + k * 90, 0], 1, () => s.ball([0.345, 1.305, 0], 0.012, light(AMBER), 10));
 }
 
 export function ring(s: Shape, r: number, y: number, thick: number, paint: Paint, n: number): void {
   s.tube(Array.from({ length: n + 1 }, (_, i): V3 => [Math.cos((i / n) * TAU) * r, y, Math.sin((i / n) * TAU) * r]), thick, paint, 6);
 }
 
-/** A cabinet of machines, its open front to z. */
-export function rack(s: Shape, w: number, h: number, d: number): void {
-  const r = s.rng;
-  const bays = Math.round(w / 0.62);
-  s.box(-w / 2, 0, -d / 2, w / 2, h, d / 2 - 0.09, { mat: 'steel', color: 0x0e0f11 }, 0.006);
-  s.box(-w / 2, h - 0.05, -d / 2, w / 2, h, d / 2, BLACK, 0.006);
-  s.box(-w / 2, 0, -d / 2, w / 2, 0.08, d / 2, BLACK, 0.006);
-  for (let i = 0; i <= bays; i++) s.box(lerp(-w / 2, w / 2 - 0.035, i / bays), 0, d / 2 - 0.1, lerp(-w / 2 + 0.035, w / 2, i / bays), h, d / 2, BLACK, 0.004);
-  for (let i = 0; i < bays; i++) {
-    const [a, b] = [lerp(-w / 2, w / 2, i / bays) + 0.045, lerp(-w / 2, w / 2, (i + 1) / bays) - 0.045];
-    for (let y = 0.1; y < h - 0.12;) {
-      const tall = [0.045, 0.045, 0.09][r.int(3)];
-      if (y + tall > h - 0.06) break;
-      if (r.next() < 0.9) {
-        s.box(a, y, d / 2 - 0.1, b, y + tall - 0.006, d / 2 - r.range(0.02, 0.035), { mat: 'steel', color: [0x24272b, 0x303438, 0x1a1c1f][r.int(3)] }, 0.003);
-        const n = 2 + r.int(5);
-        for (let k = 0; k < n; k++) s.box(b - 0.03 - k * 0.022, y + 0.014, d / 2 - 0.02, b - 0.018 - k * 0.022, y + 0.022, d / 2 - 0.016, light(r.next() < 0.75 ? AMBER : r.next() < 0.5 ? COMPANY : 0xff2a18), 0.0005);
-        if (r.next() < 0.25) s.box(a + 0.03, y + 0.012, d / 2 - 0.02, a + 0.2, y + 0.026, d / 2 - 0.016, light(0x8a3c10), 0.0005);
-      }
-      y += tall;
-    }
-    if (r.next() < 0.8) s.tube(hang([a + 0.05, h * r.range(0.6, 0.9), d / 2 - 0.015], [a + r.range(0.2, 0.4), h * r.range(0.2, 0.5), d / 2 - 0.015], r.range(0.05, 0.2), 10), 0.007, { mat: 'rubber', color: r.next() < 0.4 ? 0x6e2412 : 0x15171a }, 5);
-  }
+/** Cabinets of machines, their fronts to z: every second one copies onto tape, the others keep what sleeps in them awake. */
+export function rack(s: Shape, w: number, first: 0 | 1 = 0, deep = 1): void {
+  const bays = Math.max(1, Math.round(w / 0.62 - 0.1));
+  for (let i = 0; i < bays; i++) s.put([(i - (bays - 1) / 2) * 0.622, 0, 0], [0, 0, 0], [1, 1, deep], () => {
+    const tape = (i + first) % 2 === 0;
+    s.thing(tape ? 'rack1' : 'rack2');
+    // Inside the cabinet, for the shade it throws, and the glow of its lamps.
+    s.box(-0.29, 0.07, -0.28, 0.29, 2.04, 0.19, BLACK, 0);
+    if (tape) s.box(-0.25, 1.3, 0.2, 0.25, 1.78, 0.204, light(0x3a2410), 0);
+    else s.box(-0.25, 0.66, 0.2, 0.25, 1.95, 0.204, light(0x1a0d05), 0);
+  });
 }

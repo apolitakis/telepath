@@ -57,6 +57,8 @@ export interface GunKind {
   speed?: number;
   /** Where it hangs when the shelves come: to the left and up, as angles. */
   shelf?: readonly [left: number, up: number];
+  /** Only ever taken from somebody, so it hangs there in God Mode alone. */
+  found?: boolean;
   /** What it's good for, in a few words. */
   line: string;
 }
@@ -306,7 +308,7 @@ function reach(w: World, input: InputFrame): void {
   if (!shelves.pick && length(left, up) < 0.05) return;
   let least = Infinity;
   for (const kind of Object.values(arm.kinds!)) {
-    if (!kind.shelf) continue;
+    if (!kind.shelf || (kind.found && !w.god)) continue;
     // Long guns lie across, so up and down count for more.
     const off = length(left - kind.shelf[0], (up - kind.shelf[1]) * 1.6);
     if (off >= least) continue;
@@ -423,6 +425,7 @@ function fire(w: World, input: InputFrame): void {
     return load(w);
   }
   arm.rounds--;
+  if (w.god && arm.rounds === 0) arm.rounds = kind.rounds;
   arm.shots++;
   arm.burst--;
   const angry = w.powers.carry?.what === 'anger';

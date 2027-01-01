@@ -160,6 +160,8 @@ export interface World {
   still: boolean;
   /** Nothing knocks the player out. For lessons and trying things. */
   mercy: boolean;
+  /** Health and focus never run out, no gun does, and there is one of each. */
+  god: boolean;
   /** The last tick somebody looked for a way. */
   pathAt: number;
   /** What happened in the last tick. */
@@ -185,7 +187,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
-    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, still: false, mercy: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, still: false, mercy: false, god: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   return w;
@@ -213,14 +215,14 @@ export function eyesOf(w: World): [number, number, number] {
 function hurtPlayer(w: World, much: number, by: number, dx: number, dz: number): void {
   const p = w.player;
   if (p.gone) return;
-  p.health -= much;
+  if (!w.god) p.health -= much;
   if (w.mercy) p.health = Math.max(p.health, 30);
   p.hurtAt = w.tick;
   p.hurtX = dx;
   p.hurtZ = dz;
   tell(w, 'hurt', much / 20, p.x, p.y + 1.2, p.z, by);
   // A wound to the empty body calls you home. The host's wounds don't.
-  if (w.powers.ride && by !== PLAYER && by !== w.powers.ride.who) leave(w, true);
+  if (w.powers.ride && !w.god && by !== PLAYER && by !== w.powers.ride.who) leave(w, true);
   share(w, PLAYER, { hurt: much, daze: 18, dx, dz, by: PLAYER });
   if (p.health > 0) return;
   p.health = 0;
@@ -311,6 +313,8 @@ export function step(w: World, input: InputFrame): void {
     }
     use(w);
     stepPrize(w);
+    if (w.god) p.health = 100;
+    if (w.god) p.lift = 1;
     if (p.health < 100 && w.tick - p.hurtAt > REST) p.health = Math.min(100, p.health + 25 * DT);
   }
   for (const door of w.space.doors) moveDoor(w, door);

@@ -146,13 +146,16 @@ async function onTheOtherMap(): Promise<void> {
     window.telepath!.draw();
   });
   const s = await page.evaluate(() => window.telepath!.stats());
+  console.log(`The crossing: ${s.calls} draws, ${(s.triangles / 1e6).toFixed(1)} million triangles`);
   if (s.triangles > MAX_ON_THE_CROSSING) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_ON_THE_CROSSING}`);
   problems.push(...[...new Set(seen)].map((p) => `crossing: ${p}`));
 }
 
 // One at a time, since pages that draw in software at once slow each other to a crawl.
 for (const part of [withKeys, withAController, onTheOtherMap]) {
+  const since = Date.now();
   await part();
+  console.log(`${part.name}: ${((Date.now() - since) / 1000).toFixed(0)} s`);
   await Promise.all(browser.contexts().map((c) => c.close()));
 }
 await Promise.all([browser.close(), server.close()]);

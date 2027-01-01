@@ -1,13 +1,14 @@
-"""A small delivery van, parked by somebody who will be right back. 1.48 x 1.95 x 3.4 m. Glass is dark and wet. Front toward +z, wheels on y = 0, origin in the middle. See van.md."""
+"""A small delivery van, parked by somebody who will be right back. 1.48 x 1.95 x 3.4 m. A cab and a hold full of parcels behind real glass. Front toward +z, wheels on y = 0, origin in the middle. See van.md."""
 import numpy as np
-from kit import bend, circle, move, rot_x, rot_y, rot_z, rounded, smooth
+import car as c
+from kit import ball, bend, circle, move, rot_x, rot_y, rot_z, rounded, smooth
 
-EYES = [((2.9, 1.65, 4.1), (0.0, 0.85, 0.1), 42), ((-3.0, 1.8, -3.9), (0.0, 0.85, -0.1), 42), ((1.0, 1.45, 3.1), (0.1, 0.85, 1.5), 46)]
+EYES = [((2.9, 1.65, 4.1), (0.0, 0.85, 0.1), 42), ((-3.0, 1.8, -3.9), (0.0, 0.85, -0.1), 42), ((1.75, 1.62, -0.35), (0.0, 1.22, -0.45), 58), ((0.55, 1.75, 2.75), (-0.05, 1.10, 0.9), 44)]
 BEVEL = 0.003
 NEAR = 0.06
 GLOW = 2.0
 FAR = 0.12
-SCALE = {'under': 0.3, 'well': 0.3, 'roof': 0.5, 'plate': 1.8, 'lamp': 1.6, 'red': 1.5, 'amber': 1.3, 'screen': 2.0, 'shell': 1.0}
+SCALE = c.SCALE | {'roof': 0.5, 'plate': 1.8, 'lamp': 1.6, 'shell': 1.0, 'parcel': 0.8, 'tape': 0.5, 'label': 3.0, 'floor': 0.4, 'shelf': 0.5, 'note': 1.6, 'phone': 2.5, 'tarp': 0.6}
 AXLES, R, ARCH = (0.985, -1.115), 0.272, 0.330
 CY = R + 0.016
 TOP = 1.845
@@ -50,9 +51,53 @@ def ring(y, n):
     return np.stack([x, np.full(n + 1, y), z], 1)
 
 
-def body(w):
+SIDES = [([(0.52, 1.12), (1.20, 1.12), (1.20, 1.25), (0.91, 1.665), (0.52, 1.665)], 0.045), ([(-0.52, 1.12), (0.40, 1.12), (0.40, 1.665), (-0.52, 1.665)], 0.045), ([(-1.50, 1.12), (-0.64, 1.12), (-0.64, 1.665), (-1.50, 1.665)], 0.045)]
+SHIELD = ([(-0.661, 1.075), (0.661, 1.075), (0.569, 1.755), (-0.569, 1.755)], 0.07)
+HATCH = ([(-0.638, 1.13), (0.638, 1.13), (0.562, 1.665), (-0.562, 1.665)], 0.06)
+
+
+def skin(x, y, way=1):
+    """Where the front or the back is, for what sits on it."""
+    h = half(y)
+    r = 0.17 - 0.03 * np.clip((y - 1.0) / 0.3, 0, 1) if way > 0 else 0.075
+    q = np.clip(np.abs(x) - (h - r), 0, r)
+    e = np.clip(1 - (x / h) ** 2, 0, 1)
+    in_ = r - np.sqrt(np.maximum(r * r - q * q, 0))
+    return front(y) + 0.050 * e - in_ if way > 0 else rear(y) - 0.022 * e + in_
+
+
+def deep(p, n):
+    """How far inside a window each point of the skin lies, and which window: three at the sides, then front and back."""
+    out, which = np.full(len(p), -1.0), np.full(len(p), -1)
+    flank = np.abs(n[:, 0]) > 0.72
+    looks = [(flank, [2, 1], w) for w in SIDES] + [(n[:, 2] > 0.35, [0, 1], SHIELD), (n[:, 2] < -0.5, [0, 1], HATCH)]
+    for k, (on, ax, (o, r)) in enumerate(looks):
+        d = np.where(on, c.inside(p[:, ax], o, r), -1.0)
+        which = np.where(d > out, k, which)
+        out = np.maximum(out, d)
+    return out, which
+
+
+def cloth_of(w, v, way, cross, parts):
+    """A grid as triangles. cross: which cells are cut along the other diagonal. parts: for each material, which of the two triangles of each cell."""
+    from kit import smooth
+    m, k = v.shape[:2]
+    i, j = np.meshgrid(np.arange(m - 1), np.arange(k - 1), indexing='ij')
+    a = (i * k + j).ravel()
+    q = np.stack([a, a + k, a + k + 1, a + 1], 1)
+    x = cross.ravel()[:, None]
+    f = [np.where(x, q[:, [0, 1, 3]], q[:, [0, 1, 2]]), np.where(x, q[:, [1, 2, 3]], q[:, [0, 2, 3]])]
+    p = v.reshape(-1, 3)
+    n = smooth(p, np.concatenate(f))
+    if (n * way(p)).sum() < 0:
+        f, n = [g[:, ::-1] for g in f], -n
+    for mat, on in parts.items():
+        w.add(mat, p, n, np.zeros((len(p), 2)), np.concatenate([g[o.ravel()] for g, o in zip(f, on)]))
+
+
+def body(w, glass):
     n = 560
-    ys = np.concatenate([np.linspace(0.18, 0.70, 38), np.linspace(0.70, 1.80, 46)[1:], np.linspace(1.80, TOP, 7)[1:]])
+    ys = np.concatenate([np.linspace(0.18, 0.70, 38), np.linspace(0.70, 1.80, 72)[1:], np.linspace(1.80, TOP, 7)[1:]])
     v = np.stack([ring(y, n) for y in ys])
     for az in AXLES:
         d = np.stack([v[..., 2] - az, v[..., 1] - CY], -1)
@@ -61,34 +106,210 @@ def body(w):
         new = d / np.maximum(l, 1e-6)[..., None] * ARCH
         v[..., 2] = np.where(near, az + new[..., 0], v[..., 2])
         v[..., 1] = np.where(near, CY + new[..., 1], v[..., 1])
-    rows = [v]
-    last = v[-1]
-    mid = np.array([0, 0, (front(TOP) + rear(TOP)) / 2])
-    cap = []
+    # the points nearest to a window's edge move onto it
+    nn = np.cross(np.gradient(v, axis=0), np.gradient(v, axis=1))
+    nn /= np.linalg.norm(nn, axis=-1, keepdims=True)
+    nn *= np.sign((nn * (v - (0, 1.0, 0))).sum(-1, keepdims=True))
+    flat, nn = v.reshape(-1, 3), nn.reshape(-1, 3)
+    for _ in range(3):
+        d, k = deep(flat, nn)
+        side, e = (k < 3)[:, None], 0.0005
+        a = np.where(side, [0, 0, 1.0], [1.0, 0, 0])
+        ga, gy = (deep(flat + a * e, nn)[0] - d) / e, (deep(flat + np.array([0, e, 0]), nn)[0] - d) / e
+        near = np.abs(d) < 0.0095
+        q = flat + (-d * near)[:, None] * (np.clip(ga, -1, 1)[:, None] * a + np.clip(gy, -1, 1)[:, None] * np.array([0, 1.0, 0]))
+        x = np.where(side[:, 0], half(q[:, 1]) * np.sign(q[:, 0]), q[:, 0])
+        z = np.where(side[:, 0], q[:, 2], np.where(k == 3, skin(q[:, 0], q[:, 1]), skin(q[:, 0], q[:, 1], -1)))
+        flat = np.where(near[:, None], np.stack([x, q[:, 1], z], 1), flat)
+    v = flat.reshape(v.shape)
+    mid = (v[:-1, :-1] + v[1:, :-1] + v[1:, 1:] + v[:-1, 1:]) / 4
+    # a cell that the edge crosses from corner to corner is cut there, so that no edge has teeth
+    d = deep(flat, nn)[0].reshape(v.shape[:2])
+    zero = np.abs(d) < 0.0012
+    a, b, e, g = zero[:-1, :-1], zero[1:, :-1], zero[1:, 1:], zero[:-1, 1:]
+    cross = b & g & ~(a & e)
+    side = nn.reshape(v.shape)
+    def third(*ids):
+        sets = [v[:-1, :-1], v[1:, :-1], v[1:, 1:], v[:-1, 1:]]
+        return sum(sets[i] for i in ids) / 3
+    def inner(ids, other):
+        p = np.where(cross[..., None], third(*other), third(*ids))
+        return (deep(p.reshape(-1, 3), side[:-1, :-1].reshape(-1, 3))[0] > 0).reshape(cross.shape)
+    hole = [inner((0, 1, 2), (0, 1, 3)), inner((0, 2, 3), (1, 2, 3))]
+    rows, last = [v], v[-1]
+    m = np.array([0, 0, (front(TOP) + rear(TOP)) / 2])
     for q in np.linspace(0, 1, 18)[1:]:
-        k = max(1 - q ** 1.5, 1e-3)
-        p = mid + (last - mid) * [k, 0, k]
+        p = m + (last - m) * [1, 0, 1] * max(1 - q ** 1.5, 1e-3)
         p[:, 1] = TOP + 0.052 * np.sin(q * np.pi / 2) ** 0.85
-        cap.append(p)
-    v = np.concatenate([v, np.stack(cap)])
-    m, k = v.shape[:2]
-    i, j = np.meshgrid(np.arange(m - 1), np.arange(k - 1), indexing='ij')
-    a = (i * k + j).ravel()
-    q = np.stack([a, a + 1, a + k + 1, a + k], 1)
-    p = v.reshape(-1, 3)
-    keep = np.ones(len(q), bool)
+        rows.append(p[None])
+    v = np.concatenate(rows)
+    way = lambda p: p - (0, 1.0, 0)
+    mid = (v[:-1, :-1] + v[1:, :-1] + v[1:, 1:] + v[:-1, 1:]) / 4
+    keep = np.ones(mid.shape[:2], bool)
     for az in AXLES:
-        l = np.hypot(p[q][:, :, 2] - az, p[q][:, :, 1] - CY)
-        keep &= ~((l.max(1) < ARCH + 0.003) & (np.abs(p[q][:, :, 0]).min(1) > 0.5))
-    roof = p[q][:, :, 1].min(1) > 1.80
-    f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-    nrm = smooth(p, f)
-    nrm[::k] = nrm[k - 1::k] = (nrm[::k] + nrm[k - 1::k]) / np.linalg.norm(nrm[::k] + nrm[k - 1::k], axis=1)[:, None]
-    if ((p - (0, 1.0, 0)) * nrm).sum() < 0:
-        q, nrm = q[:, ::-1], -nrm
-    for mat, on in (('shell', keep & ~roof), ('roof', keep & roof)):
-        g = q[on]
-        w.add(mat, p, nrm, np.zeros((len(p), 2)), np.concatenate([g[:, [0, 1, 2]], g[:, [0, 2, 3]]]))
+        keep &= ~((np.hypot(mid[..., 2] - az, mid[..., 1] - CY) < ARCH) & (np.abs(mid[..., 0]) > 0.5))
+    roof = mid[..., 1] > 1.80
+    pad = lambda m: np.concatenate([m, np.zeros((len(mid) - len(m), n), bool)])
+    cross, hole = pad(cross), [pad(h) for h in hole]
+    cloth_of(w, v, way, cross, {'shell': [keep & ~roof & ~h for h in hole], 'roof': [keep & roof] * 2})
+    # the same skin from inside, a finger deeper
+    low = int(np.argmin(np.abs(ys - 1.03)))
+    top = len(ys)
+    inner = v - np.concatenate([side * [1, 0, 1], np.repeat(side[-1:] * [1, 0, 1], len(v) - top, 0)]) * 0.022 - np.array([0, 0.020, 0]) * np.clip((v[..., 1:2] - TOP + 0.05) / 0.05, 0, 1)
+    pick = [*range(low, top), *range(top + 1, len(v), 4)]
+    part = lambda m: np.concatenate([m[low:top - 1], np.zeros((len(pick) - top + low, n), bool)])
+    cloth_of(w, inner[pick], lambda p: -way(p), part(cross), {'lining': [~part(h) for h in hole]})
+    if glass is not None:
+        cloth_of(glass, v[:top] - side * 0.005, way, cross[:top - 1], {'pane': [h[:top - 1] for h in hole]})
+    for o, r in SIDES:
+        for s in (-1, 1):
+            w.tube('rubber#0b0b0c', [(s * (float(half(y)) + 0.001), y, z) for z, y in c.outline(o, r)], 0.0105, 8, closed=True)
+    for (o, r), e in ((SHIELD, 1), (HATCH, -1)):
+        w.tube('rubber#0b0b0c', [(x, y, float(skin(x, y, e)) + 0.001 * e) for x, y in c.outline(o, r)], 0.0115, 8, closed=True)
+
+
+PARCELS = []
+BROWN = ('#8a6238', '#9a7146', '#7c5730', '#a5804f', '#c9b79a', '#8f6a42')
+
+
+def parcel(w, x, y, z, a, h, b, turn=0.0, tone=BROWN[0], words=None):
+    """A box with tape over it. x, z: its middle, y: what it stands on. Its label looks along both of its x faces."""
+    with w.push(move(x, y, z) @ rot_y(turn)):
+        w.box(f'parcel{tone}', -a / 2, 0, -b / 2, a / 2, h, b / 2, 0.004)
+        w.box('tape#b08a50', -a / 2 - 0.0007, 0.004, -0.024, a / 2 + 0.0007, h + 0.0007, 0.024, 0.0005)
+        for e in (-1, 1):
+            wide = min(b * 0.42, h * 0.95, 0.17)
+            for zz, yy, ww, hh in ((-e * b * 0.26, h * 0.52, wide, wide * 260 / 440), *([(e * b * 0.26, h * 0.60, min(b * 0.44, 0.15), min(b * 0.44, 0.15) * 150 / 360)] if words else [])):
+                w.box('label', e * (a / 2 - 0.001), yy - hh / 2, zz - ww / 2, e * (a / 2 + 0.0006), yy + hh / 2, zz + ww / 2)
+        PARCELS.append((w.at.copy(), a, h, b, words))
+
+
+def hold(w):
+    """Shelves on both sides with an aisle between them, and what has to be somewhere by tonight."""
+    rng = np.random.default_rng(12)
+    PARCELS.clear()
+    Z0, Z1 = -1.54, 0.20
+    w.box('floor', -0.69, 0.624, -1.63, 0.69, 0.630, 0.30)
+    for s in (-1, 1):
+        for z in (Z0 - 0.02, -0.67, Z1 + 0.02):
+            w.box('shelf', *sorted((s * 0.285, s * 0.310))[:1], 0.63, z - 0.0125, sorted((s * 0.285, s * 0.310))[1], 1.775, z + 0.0125, 0.002)
+            for y in (0.985, 1.335):
+                w.box('shelf', min(s * 0.31, s * 0.655), y - 0.030, z - 0.010, max(s * 0.31, s * 0.655), y - 0.004, z + 0.010, 0.001)
+        for y in (0.985, 1.335):
+            w.box('shelf', min(s * 0.29, s * 0.665), y - 0.004, Z0 - 0.03, max(s * 0.29, s * 0.665), y, Z1 + 0.03, 0.001)
+            w.box('shelf', min(s * 0.285, s * 0.290), y - 0.022, Z0 - 0.03, max(s * 0.285, s * 0.290), y + 0.022, Z1 + 0.03, 0.001)
+            # a rubber cord so that nothing jumps in a bend
+            w.tube('strap#c8481c', [(s * (0.283 - 0.006 * np.sin(np.pi * q)), y + 0.085 - 0.018 * np.sin(np.pi * q), Z0 + (Z1 - Z0) * q) for q in np.linspace(0, 1, 24)], 0.0042, 6)
+        for level, (y, room) in enumerate(((0.630, 0.31), (0.985, 0.30), (1.335, 0.32))):
+            z = Z0
+            while z < Z1 - 0.10:
+                b = min(rng.uniform(0.15, 0.36), Z1 - z)
+                h = rng.uniform(0.45, 0.98) * room
+                back = float(half(y + h)) - 0.045
+                a = rng.uniform(0.62, 0.98) * (back - 0.30)
+                word = {(1, 1): '記憶', (-1, 2): '割れもの'}.get((s, level)) if z < -0.75 < z + 0.5 else None
+                x = back - a / 2
+                if rng.uniform() < 0.86 or word:
+                    t = rng.uniform(-3, 3)
+                    parcel(w, s * x, y, z + b / 2, a - 0.01, h, b - 0.022, t, BROWN[rng.integers(6)], word)
+                    left = room - h
+                    if left > 0.09 and rng.uniform() < 0.8:
+                        hh = rng.uniform(0.05, left - 0.015)
+                        parcel(w, s * (x - 0.01), y + h + 0.001, z + b / 2 + rng.uniform(-0.01, 0.01), a * 0.75, hh, b * 0.72, rng.uniform(-9, 9), BROWN[rng.integers(6)])
+                elif level:
+                    # not everything comes in a box
+                    with w.push(move(s * (back - 0.11), y, z + b / 2)):
+                        w.lathe('pot#9a4a2c', [(0.0, 0.002), (0.046, 0.002), (0.064, 0.100), (0.070, 0.100), (0.070, 0.116), (0.062, 0.116), (0.056, 0.100), (0, 0.098)], 30)
+                        for q in range(26):
+                            t, r = rng.uniform(0, 2 * np.pi), rng.uniform(0.03, 0.09)
+                            tip = np.array([r * np.cos(t), rng.uniform(0.16, 0.27), r * np.sin(t)])
+                            w.tube('leaf#2c5a24', [(0, 0.10, 0), tuple(tip * [0.4, 0.75, 0.4]), tuple(tip)], 0.009, 5, taper=[0.25, 1.0, 0.1])
+                z += b
+    # the aisle: a cart, a blanket, a tall tube that fits nowhere
+    parcel(w, 0.03, 0.631, -1.34, 0.42, 0.30, 0.34, 4, BROWN[1])
+    parcel(w, 0.0, 0.932, -1.33, 0.30, 0.17, 0.25, -11, BROWN[4], '急がない')
+    parcel(w, -0.02, 0.631, -0.86, 0.38, 0.24, 0.42, -3, BROWN[3])
+    w.tube('parcel#a98a5c', [(0.13, 0.64, -0.05), (0.20, 1.76, -0.28)], 0.042, 24)
+    for k in range(4):
+        w.box('fur#3c4a5c', -0.19 + 0.008 * k, 0.632 + 0.034 * k, -0.52 + 0.01 * k, 0.07 - 0.006 * k, 0.664 + 0.034 * k, -0.14, 0.014)
+    # a grid behind the seats, a lamp under the roof
+    for x in np.linspace(-0.60, 0.60, 13):
+        w.tube('shelf', [(x, 1.00, 0.265), (x * 0.97, 1.775, 0.265)], 0.0035, 6)
+    for y in np.linspace(1.00, 1.76, 9):
+        q = min(0.66, float(half(y)) - 0.03)
+        w.tube('shelf', [(-q, y, 0.265), (q, y, 0.265)], 0.0035, 6)
+    w.box('shelf', -0.685, 0.42, 0.270, 0.685, 1.00, 0.300, 0.004)
+    w.box('black', -0.055, 1.822, -1.12, 0.055, 1.852, -0.08, 0.006)
+    w.box('tube', -0.040, 1.806, -1.09, 0.040, 1.824, -0.11, 0.010)
+
+
+def cab(w):
+    w.box('floor', -0.445, 0.40, 0.29, 0.445, 0.42, 1.50)
+    for s in (-1, 1):
+        w.box('floor', min(s * 0.445, s * 0.69), 0.624, 0.30, max(s * 0.445, s * 0.69), 0.630, 1.45)
+        q = [(s * 0.445, 0.42, 0.30), (s * 0.445, 0.42, 1.45), (s * 0.445, 0.63, 1.45), (s * 0.445, 0.63, 0.30)]
+        w.quad('tub', *(q if s < 0 else q[::-1]))
+    w.quad('tub', (0.66, 0.42, 1.48), (-0.66, 0.42, 1.48), (-0.66, 1.03, 1.48), (0.66, 1.03, 1.48))
+    for s in (-1, 1):
+        q = [(s * 0.692, 0.625, -1.62), (s * 0.692, 0.625, 1.45), (s * 0.692, 1.06, 1.45), (s * 0.692, 1.06, -1.62)]
+        w.quad('tub', *(q if s < 0 else q[::-1]))
+        # the doors: a shelf to lean on, a winder, a pocket with papers
+        a, b = sorted((s * 0.692, s * 0.632))
+        w.box('dash', a, 0.860, 0.60, b, 0.905, 1.10, 0.012)
+        w.box('dash', a, 0.66, 0.62, b, 0.76, 1.05, 0.008)
+        w.box('paper', min(s * 0.680, s * 0.645), 0.68, 0.70, max(s * 0.680, s * 0.645), 0.81, 0.93, 0.002)
+        with w.push(move(s * 0.690, 0.96, 0.78) @ rot_z(s * 90)):
+            w.lathe('chrome', [(0.020, 0), (0.018, 0.014), (0, 0.016)], 20)
+            w.tube('chrome', [(0, 0.014, 0), (0, 0.020, 0.075)], 0.006, 8)
+            ball(w, 'black', 0.012, (0, 0.034, 0.075), 12)
+        c.seat(w, s * 0.345, 0.44, 0.42, wide=0.50, tall=0.60, lean=10)
+        # the belt, hanging from the pillar
+        w.box('chrome', *sorted((s * 0.640, s * 0.618))[:1], 1.50, 0.425, sorted((s * 0.640, s * 0.618))[1], 1.55, 0.465, 0.004)
+        for p, q in (((0.627, 1.51, 0.445), (0.640, 1.15, 0.450)), ((0.640, 1.15, 0.450), (0.655, 0.66, 0.440))):
+            w.beam('dash', (s * p[0], *p[1:]), (s * q[0], *q[1:]), 0.046, 0.003, 0.0005, up=(s, 0, 0))
+        w.box('chrome', *sorted((s * 0.650, s * 0.636))[:1], 0.98, 0.425, sorted((s * 0.650, s * 0.636))[1], 1.04, 0.475, 0.002)
+        with w.push(move(s * 0.35, 1.735, 1.005) @ rot_x(-62)):               # blinds, folded up
+            w.box('lining', -0.16, -0.065, -0.006, 0.16, 0.065, 0.006, 0.005)
+    w.quad('tub', (-0.69, 0.62, -1.628), (0.69, 0.62, -1.628), (0.69, 1.10, -1.628), (-0.69, 1.10, -1.628))
+    c.dashboard(w, 0.625, 1.035, 1.13, 0.30, -0.345)
+    xs = np.linspace(-0.625, 0.625, 31)
+    v = np.array([[(q, 1.030 + 0.016 * k, 1.40 + (float(skin(q, 1.046)) - 0.030 - 1.40) * k) for k in np.linspace(0, 1, 7)] for q in xs])
+    c.sheet(w, 'dash', v, lambda p: np.tile([0, 1.0, 0], (len(p), 1)))
+    c.steering(w, -0.345, 1.010, 0.990, 0.190, 42, (0, 180, 270))
+    w.tube('steel', [(-0.06, 0.94, 1.10), (-0.07, 1.01, 0.98)], 0.006, 8)
+    ball(w, 'black', 0.021, (-0.071, 1.022, 0.965), 14)
+    # a phone in a clamp that shows the next door, a can, a gull of plaster, gloves, a list on the other seat
+    with w.push(move(0.075, 1.055, 1.17) @ rot_y(180 + 10) @ rot_x(-12)):
+        w.tube('black', [(0, -0.03, -0.02), (0, 0.05, -0.008)], 0.007, 8)
+        w.box('black', -0.042, 0.010, -0.009, 0.042, 0.160, 0.0, 0.006)
+        w.box('phone', -0.037, 0.016, 0.0, 0.037, 0.154, 0.0009, 0.0003)
+    with w.push(move(0.20, 1.036, 1.24)):
+        w.lathe('tone#7a1a1c', [(0, 0), (0.024, 0), (0.0265, 0.006), (0.0265, 0.092), (0.023, 0.102), (0, 0.101)], 30)
+        w.lathe('chrome', [(0.024, 0.101), (0.0235, 0.104), (0.021, 0.1015), (0, 0.1012)], 30)
+    with w.push(move(0.40, 1.036, 1.30) @ rot_y(-20)):
+        w.lathe('tone#6a5038', [(0, 0), (0.035, 0), (0.032, 0.030), (0, 0.034)], 20)
+        ball(w, 'tone#e6e4dc', 0.040, (0, 0.075, 0), 22, (0.72, 0.78, 1.35))
+        ball(w, 'tone#e6e4dc', 0.023, (0, 0.118, 0.040), 18)
+        for s in (-1, 1):
+            ball(w, 'tone#70757c', 0.034, (s * 0.022, 0.080, -0.014), 16, (0.30, 0.55, 1.50))
+            ball(w, 'black', 0.0035, (s * 0.018, 0.124, 0.052), 8)
+            w.tube('tone#d8902c', [(s * 0.010, 0.030, 0.004), (s * 0.010, 0.056, 0.0)], 0.003, 6)
+        w.tube('tone#d8902c', [(0, 0.116, 0.058), (0, 0.110, 0.086)], 0.007, 8, taper=[1.0, 0.2])
+    for x, t in ((-0.52, 20), (-0.47, -14)):
+        with w.push(move(x + 0.02, 1.040, 1.34) @ rot_y(t)):
+            w.box('tone#c8c4b4', -0.040, 0, -0.055, 0.040, 0.014, 0.030, 0.007)
+            for k in range(4):
+                w.tube('tone#c8c4b4', [(-0.030 + 0.020 * k, 0.007, 0.02), (-0.032 + 0.021 * k, 0.008, 0.085 - 0.006 * abs(k - 1.5))], 0.0085, 8)
+    with w.push(move(0.345, 0.715, 0.72) @ rot_y(168) @ rot_x(4)):
+        w.box('tone#4c3420', -0.115, 0, -0.16, 0.115, 0.006, 0.16, 0.002)
+        w.box('paper', -0.105, 0.006, -0.150, 0.105, 0.010, 0.135, 0.0005)
+        w.box('chrome', -0.045, 0.008, 0.128, 0.045, 0.020, 0.152, 0.003)
+    with w.push(move(0.02, 1.665, 1.045) @ rot_y(180)):
+        w.extrude('black', rounded(0.23, 0.065, 0.02, 6), -0.014, 0.004, 0.005)
+        w.extrude('mirror', rounded(0.215, 0.052, 0.016, 6), 0.004, 0.0050, 0.0003)
+    w.tube('black', [(0.02, 1.68, 1.05), (0.02, 1.785, 1.01)], 0.006, 8)
+    with w.push(move(0.46, 1.185, float(skin(0.46, 1.185, -1)) + 0.016) @ rot_y(180)):
+        w.box('note', -0.085, -0.045, -0.0004, 0.085, 0.045, 0.0008, 0.0002)
 
 
 def wheel(w, x, z, s, turn=0.0):
@@ -106,10 +327,13 @@ def wheel(w, x, z, s, turn=0.0):
                 w.lathe('steel', [(0.0095, 0.0), (0.0095, 0.012), (0.006, 0.015), (0, 0.0155)], 6)
 
 
-def build(w):
-    body(w)
+def build(w, glass=None):
+    body(w, glass)
+    hold(w)
+    cab(w)
     w.box('under', -0.62, 0.17, -1.60, 0.62, 0.24, 1.55)
-    w.box('under', -0.45, 0.24, -1.55, 0.45, 0.60, 1.45)
+    w.box('under', -0.45, 0.24, -1.55, 0.45, 0.59, 0.28)
+    w.box('under', -0.45, 0.24, 0.28, 0.45, 0.395, 1.45)
     for i, z in enumerate(AXLES):
         for s in (-1, 1):
             wheel(w, s * 0.645, z, s, 9 if i == 0 else 0)
@@ -135,12 +359,12 @@ def build(w):
                 w.extrude(m, rounded(0.088, h, 0.012, 5, 0, y), 0.008, 0.020, 0.004)
         # mirrors on two arms
         for y in (1.10, 1.17):
-            w.tube('black', bend([(s * 0.70, y - 0.02, 1.28), (s * 0.78, y, 1.33), (s * 0.84, y + 0.03, 1.34)], 0.03, 4), 0.0085, 10)
+            w.tube('black', bend([(s * 0.722, y - 0.02, 1.28), (s * 0.78, y, 1.33), (s * 0.84, y + 0.03, 1.34)], 0.03, 4), 0.0085, 10)
         with w.push(move(s * 0.855, 1.185, 1.345) @ rot_y(180 - s * 14)):
             w.extrude('black', rounded(0.135, 0.235, 0.035, 8), -0.050, 0.0, 0.014)
             w.extrude('mirror', rounded(0.118, 0.215, 0.028, 8), -0.0005, 0.0012, 0.0003)
         # handles, the rail the side door runs on, flaps behind the wheels
-        for zz in (0.42, -0.02):
+        for zz in (0.53, 0.385):
             x = float(half(0.98))
             a, b = sorted((s * (x - 0.004), s * (x + 0.020)))
             w.box('black', a, 0.955, zz - 0.055, b, 0.985, zz + 0.055, 0.006)
@@ -212,13 +436,6 @@ def build(w):
     w.tube('steel', bend([(-0.40, 0.27, -1.3), (-0.40, 0.215, -1.6), (-0.40, 0.205, -1.74)], 0.04, 4), 0.020, 16)
 
 
-def skin(x, y):
-    """Where the front is, for what sits on it."""
-    h = float(half(y))
-    c = max(abs(x) - (h - 0.17), 0)
-    return float(front(y)) + 0.050 * max(1 - (x / h) ** 2, 0) - (0.17 - np.sqrt(max(0.17 ** 2 - c * c, 0)))
-
-
 def patch(w, mat, o, out, belly=0.0):
     """An outline laid on the front and pulled out of it, with a rim around."""
     o = np.asarray(o, float)
@@ -248,7 +465,83 @@ def round_off(o, r, k=5):
     return np.array(out)
 
 
+def panes(w):
+    from kit import Kit
+    build(Kit(), w)
+
+
 TEAL, CREAM, ORANGE = (0.010, 0.16, 0.17), (0.56, 0.53, 0.45), (0.72, 0.19, 0.02)
+
+
+INSIDE = ('label', 'lining', 'tub', 'cloth', 'dash', 'dial', 'dial2', 'parcel', 'tape', 'shelf', 'floor', 'note', 'phone', 'pot', 'leaf', 'fur', 'tone', 'paper', 'tube')
+
+
+def indoors(s, within):
+    """What lies behind the glass, and the lamp over it."""
+    import wear as a
+    from wear import step
+    from type import write
+    x, y, z = s.P.T
+    t = a.tints(s)
+    weave = 0.5 + 0.5 * np.sin(x * 2 * np.pi / 0.004) * np.sin((y + z) * 2 * np.pi / 0.004)
+    s.lay(s.of('cloth'), np.array([0.055, 0.060, 0.070]) * (0.75 + 0.35 * weave + 0.25 * (s.noise(0.08, 41) - 0.5))[:, None], 0.85)
+    s.high += s.of('cloth') * weave * 0.0002
+    s.lay(s.of('dash'), np.array([0.034, 0.034, 0.036]) * (0.85 + 0.3 * s.noise(0.002, 42, 2))[:, None], 0.55)
+    # the walls are the same cream sheet as outside, scratched by ten thousand boxes
+    s.lay(s.of('tub') + s.of('lining'), np.array([0.36, 0.345, 0.30]) * (0.80 + 0.35 * s.noise(0.06, 43, 3))[:, None], 0.6)
+    s.lay(s.of('tub') * step(0.62, 0.72, s.noise(0.02, 44, 3, stretch=(1, 1, 6))) * 0.7, (0.10, 0.09, 0.08), 0.6)
+    s.lay(s.of('floor'), np.array([0.13, 0.085, 0.05]) * (0.6 + 0.8 * s.noise(0.01, 45, 3, stretch=(1, 1, 8)))[:, None], 0.8)
+    s.lay(s.of('shelf'), np.array([0.30, 0.31, 0.32]) * (0.85 + 0.3 * s.noise(0.05, 46))[:, None], 0.45, 0.4)
+    board = s.of('parcel')
+    s.lay(s.of('label'), (0.8, 0.78, 0.7), 0.5)
+    s.lay(board, t * (0.86 + 0.28 * s.noise(0.05, 47))[:, None], 0.88)
+    s.color += (board * (s.noise(0.0012, 48, 2, stretch=(1, 6, 1)) - 0.5) * 0.05)[:, None]
+    s.high += board * np.sin((x + z) * 2 * np.pi / 0.007) * 0.00006
+    s.lay(s.of('tape'), np.array([0.34, 0.21, 0.085]) * (0.9 + 0.3 * s.noise(0.02, 49))[:, None], 0.22)
+    leaf = s.of('leaf')
+    s.lay(leaf + s.of('pot') + s.of('tone') + s.of('fur'), t * (0.85 + 0.3 * s.noise(0.02, 50))[:, None], 0.65)
+    s.lay(s.of('fur'), None, 0.95)
+    s.high += s.of('fur') * (s.noise(0.0025, 51, 2) - 0.5) * 0.0010
+    s.lay(s.of('paper'), (0.70, 0.68, 0.62), 0.85)
+    # every box says where it goes
+    rng = np.random.default_rng(31)
+    names = ('港区 三ノ十二 7F', '新月坂 41', '雨宿り横丁 8', '東塔 112階', '北橋 下 2', '夜市 奥 16', '水門町 9', '西駅前 30F')
+    for k, (m, pa, ph, pb, words) in enumerate(PARCELS):
+        code = rng.integers(0, 2, 44)
+        def draw(d, w, h, k=k, words=words, code=code):
+            d.rectangle((0, 0, w, h), '#efece2')
+            d.rectangle((0, 0, w, 54), '#0d6d70')
+            write(d, 'カモメ運送', 16, 4, 38, '#f0ead8', 'dela-gothic-one', 400)
+            write(d, names[k % 8], 18, 66, 46, '#1b1c20', weight=700)
+            write(d, ('さま' if k % 3 else '御中'), w - 100, 122, 40, '#1b1c20', weight=500)
+            for q, on in enumerate(code):
+                if on:
+                    d.rectangle((18 + q * 6, 132, 23 + q * 6, h - 20), '#15161a')
+        label = a.label(440, 260, draw)
+        wide = min(pb * 0.42, ph * 0.95, 0.17)
+        for e in (-1, 1):
+            at = m @ np.array([e * pa / 2, ph * 0.52, -e * pb * 0.26, 1])
+            r, u = m[:3, :3] @ np.array([0, 0, -e]), np.array([0, 1.0, 0])
+            s.stamp(label, at[:3], r, u, wide, depth=0.004, rough=0.45, wear=s.of('label'))
+            if words:
+                red = a.label(360, 150, lambda d, w, h: (d.rectangle((0, 0, w, h), '#b81c18'), write(d, words, w / 2, 24, min(92, int(330 / len(words))), '#fff6ea', 'dela-gothic-one', 400, middle=True)))
+                s.stamp(red, (m @ np.array([e * pa / 2, ph * 0.60, e * pb * 0.26, 1]))[:3], r, u, min(pb * 0.44, 0.15), depth=0.004, rough=0.4, wear=s.of('label'))
+    s.stamp(a.label(680, 360, lambda d, w, h: (d.rectangle((0, 0, w, h), '#f2c21a'), d.rectangle((14, 14, w - 15, h - 15), outline='#1a1a1c', width=8), write(d, '猫は', w / 2, 34, 130, '#1a1a1c', 'dela-gothic-one', 400, middle=True), write(d, '運びません', w / 2, 196, 112, '#1a1a1c', 'dela-gothic-one', 400, middle=True))),
+            (0.46, 1.185, float(skin(0.46, 1.185, -1)) + 0.0155), (-1, 0, 0), (0, 1, 0), 0.17, depth=0.02, rough=0.4, wear=s.of('note'))
+    # light from the tube under the roof: it lies on whatever faces it, and the boxes below get little
+    lz = np.clip(z, -1.05, -0.15)
+    to = np.stack([-x, 1.79 - y, lz - z], 1)
+    d = np.linalg.norm(to, axis=1)
+    face = np.clip((s.G * to).sum(1) / np.maximum(d, 1e-4), 0, 1)
+    fall = 0.085 / (d ** 2 + 0.06) * (0.14 + 0.86 * face)
+    fall = fall * np.where(z > 0.32, 0.30, 1.0) * (y > 0.45)
+    warm = np.array([1.0, 0.86, 0.62])
+    own = within * (1 - s.of('tube'))
+    g = np.clip(s.color, 0, 1) * (own * fall)[:, None] * warm + s.of('tube')[:, None] * warm
+    s.glow = g.astype(np.float32) if s.glow is None else np.maximum(s.glow, g).astype(np.float32)
+    s.stamp(a.label(300, 560, lambda d, w, h: (d.rectangle((0, 0, w, h), '#0e1a22'), d.rectangle((0, 90, w, 370), '#16323a'), d.line((40, 350, 130, 250, 120, 180, 250, 120), '#ff5a2a', 16), d.ellipse((232, 102, 268, 138), '#f4f0e4'), write(d, '次 7F', w / 2, 400, 100, '#f4f0e4', weight=800, middle=True))),
+            (0.075 - 0.003, 1.055 + 0.083, 1.17 - 0.02), (-1, 0, 0.17), (0, 1, 0), 0.075, depth=0.03, rough=0.1, glow=0.6, wear=s.of('phone'))
+    c.dials(s, -0.345, 1.035 - 0.055 + 0.016, 1.13 - 0.0255)
 
 
 def age(s):
@@ -257,6 +550,7 @@ def age(s):
     from type import write
     a.basics(s)
     x, y, z = s.P.T
+    within = sum(s.of(k) for k in INSIDE)
     paint = s.of('shell') + s.of('roof')
     s.lay(paint, np.array(CREAM) * (0.94 + 0.12 * s.noise(0.4, 1))[:, None], 0.24)
     s.high += paint * (s.noise(0.0020, 2, 2) - 0.5) * 0.00002
@@ -269,39 +563,9 @@ def age(s):
     side = np.where(fwd | back, 0.0, 1.0)
     s.lay(s.of('shell') * step(0.0015, -0.0015, y - climb), TEAL, 0.22)
     s.lay(s.of('shell') * step(0.0015, -0.0015, np.abs(y - climb - 0.032) - 0.016), ORANGE, 0.22)
-    # ---- windows
-    deep = np.full(len(y), -1.0)
-    h = half(np.clip(y, 0.2, 1.84))
-    deep = np.where(fwd & (y > 0.98), box(x, y, -(h - 0.065), h - 0.065, 1.075, 1.755, 0.07), deep)
-    deep = np.where(back, box(x, y, -(h - 0.085), h - 0.085, 1.13, 1.665, 0.06), deep)
-    slope = 1.245 + (1.50 - y) * 0.70
-    for lo, hi in ((0.52, None), (-0.52, 0.40), (-1.50, -0.64)):
-        top = np.minimum(1.20, slope - 0.22) if hi is None else hi
-        deep = np.where(flank, np.maximum(deep, box(z, y, lo, top, 1.12, 1.665, 0.045)), deep)
-    glass = s.of('shell') * step(-0.001, 0.001, deep)
-    seal = s.of('shell') * step(-0.022, -0.020, deep) * (1 - glass)
-    s.lay(seal, (0.012, 0.012, 0.012), 0.55)
-    s.high += seal * 0.0022
-    s.lay(glass, np.array([0.006, 0.0075, 0.008]) * (0.8 + 0.5 * s.noise(0.3, 3))[:, None], 0.035)
-    # what shows inside: two head rests, and parcels up to the roof behind them
-    seat = glass * flank * np.exp(-(((z - 0.72) / 0.08) ** 4 + ((y - 1.28) / 0.11) ** 4))
-    s.lay(seat * 0.6, (0.040, 0.040, 0.040))
-    rng = np.random.default_rng(6)
-    for lo, hi, on in ((-0.50, 0.30, flank), (-1.48, -0.66, flank)):
-        yy = 1.13
-        for r_ in range(3):
-            hh = rng.uniform(0.11, 0.19)
-            zz = lo
-            while zz < hi:
-                ww = rng.uniform(0.16, 0.34)
-                m = glass * on * step(0.0, 0.006, box(z, y, zz + 0.006, min(zz + ww, hi) - 0.006, yy + 0.004, yy + hh - 0.004, 0.006)) * (rng.uniform() < 0.82)
-                tone = rng.uniform(0.5, 1.1)
-                s.lay(m * 0.85, np.array((0.075, 0.047, 0.026)) * tone)
-                s.lay(m * 0.7 * (np.abs(y - yy - hh / 2) < 0.011), np.array((0.12, 0.085, 0.05)) * tone)
-                zz += ww
-            yy += hh
+    h, slope = half(np.clip(y, 0.2, 1.84)), 1.245 + (1.50 - y) * 0.70
     # ---- joints
-    shut = 1 - np.clip(glass + seal, 0, 1)
+    shut = s.of('shell')
     def gap(d, on):
         k = s.of('shell') * on * shut
         s.high -= k * np.exp(-(d / 0.0024) ** 2) * 0.0035
@@ -337,13 +601,10 @@ def age(s):
     for sx in (-1, 1):
         s.stamp(a.label(1320, 260, name), (sx * 0.735, 0.985, -0.06 if sx > 0 else -0.06), (0, 0, -sx), (0, 1, 0), 0.72, depth=0.07, rough=0.22, wear=shut)
         s.stamp(a.label(960, 240, small), (sx * 0.735, 0.545, -0.06), (0, 0, -sx), (0, 1, 0), 0.60, depth=0.07, rough=0.22)
-        s.stamp(a.label(300, 120, lambda d, w, h: write(d, '港 417', w / 2, 0, 100, '#20242c', weight=800, middle=True)), (sx * 0.735, 1.02, 0.62), (0, 0, -sx), (0, 1, 0), 0.14, depth=0.07, rough=0.3)
+        s.stamp(a.label(300, 120, lambda d, w, h: write(d, '港 417', w / 2, 0, 100, '#20242c', weight=800, middle=True)), (sx * 0.735, 1.02, 0.76), (0, 0, -sx), (0, 1, 0), 0.14, depth=0.07, rough=0.3)
     s.stamp(a.label(1320, 260, name), (0, 0.895, 1.66), (1, 0, 0), (0, 1, 0), 0.50, depth=0.12, rough=0.22)
     s.stamp(a.label(1320, 260, name), (0, 1.0, -1.70), (-1, 0, 0), (0, 1, 0), 0.62, depth=0.07, rough=0.22, wear=shut)
     s.stamp(a.label(620, 130, lambda d, w, h: write(d, '急いでいません', w / 2, 10, 84, '#ffffff', 'mochiy-pop-one', 400, middle=True), '#c3481c', 14), (0.36, 0.515, -1.70), (-1, 0, 0), (0, 1, 0), 0.24, depth=0.07, rough=0.4)
-    # somebody has written in the dirt of the back window
-    # a phone on the dashboard still shows the next address
-    s.stamp(a.label(150, 260, lambda d, w, h: (d.rounded_rectangle((0, 0, w - 1, h - 1), 16, '#d8f0ff'), d.rectangle((14, 30, w - 15, 150), '#7fb8a0'), d.line((30, 140, 70, 90, 120, 60), '#e0461c', 10), write(d, '次 7F', w / 2, 170, 52, '#16202a', weight=800, middle=True))), (0.20, 1.155, 1.55), (1, 0, 0), (0, 1, 0), 0.062, depth=0.12, rough=0.05, glow=0.35, wear=glass * fwd)
     # ---- parts
     s.lay(s.of('chrome'), (0.56, 0.565, 0.58), 0.12, 1.0)
     s.lay(s.of('disc'), (0.40, 0.40, 0.41), 0.34, 0.6)
@@ -353,13 +614,14 @@ def age(s):
     s.high += trim * (s.noise(0.0012, 8, 2) - 0.5) * 0.00008
     s.lay(s.of('mirror'), (0.62, 0.64, 0.66), 0.03, 1.0)
     s.lay(s.of('cart'), (0.45, 0.10, 0.02), 0.4)
-    s.lay(s.of('strap'), (0.55, 0.30, 0.02), 0.8)
+    s.lay(s.of('strap'), np.where((y < 1.9)[:, None], a.tints(s), (0.55, 0.30, 0.02)), 0.8)
     tarp = s.of('tarp')
     s.lay(tarp, a.tints(s), 0.55)
     s.high += tarp * (s.noise(0.05, 12, 3, stretch=(1, 1, 4)) - 0.5) * 0.010
     s.lay(s.of('plate'), (0.012, 0.012, 0.013), 0.32)
     for zz, way, yy in ((1.770, 1, 0.415), (float(rear(0.62)) - 0.028, -1, 0.66)):
         s.stamp(a.label(660, 330, lambda d, w, h: (write(d, '新月 480', w / 2, 14, 84, '#f2c21a', middle=True, weight=700), write(d, 'か 41-70', w / 2, 128, 138, '#f2c21a', middle=True, weight=800))), (0, yy, zz), (way, 0, 0), (0, 1, 0), 0.325, depth=0.01, rough=0.3)
+    indoors(s, np.clip(within, 0, 1))
     lamp = s.of('lamp')
     u, v = np.abs(x) - 0.515, y - 0.715
     bowl = np.hypot(u, v)
@@ -376,15 +638,13 @@ def age(s):
     arch = np.minimum(np.hypot(z - AXLES[0], y - CY), np.hypot(z - AXLES[1], y - CY))
     rot = step(0.60, 0.70, 0.5 * step(ARCH + 0.05, ARCH + 0.005, arch) + 0.35 * step(0.40, 0.24, y) + 0.6 * s.noise(0.03, 313)) * body_
     a.rust(s, rot, 314)
-    a.bleed(s, (hole + rot) * (1 - glass), 0.10, 0.6)
+    a.bleed(s, hole + rot, 0.10, 0.6)
     a.scratches(s, s.of('shell') * shut, 200, seed=305, long=0.30, depth=0.00003, color=np.array([0.5, 0.48, 0.44]), thin=0.6)
-    a.grime(s, 0.6 * (1 - 0.9 * np.clip(glass, 0, 1)))
+    a.grime(s, 0.6 * (1 - within))
     a.dust(s, 0.5)
     film = step(0.75, 0.20, y) * (0.35 + 0.65 * s.noise(0.09, 306)) + 0.8 * step(0.60, 0.34, arch) * step(0.33, 0.36, arch) + 0.55 * back * step(1.5, 0.5, y)
-    s.lay(np.clip(film, 0, 1) * (paint + s.of('rubber') + s.of('disc') + trim) * (1 - 0.6 * glass) * 0.60, (0.050, 0.043, 0.036), 0.62, 0.0)
-    wipe = glass * back
-    s.lay(wipe * 0.25 * s.noise(0.05, 320), (0.06, 0.052, 0.044), 0.6)
-    s.stamp(a.label(700, 220, lambda d, w, h: write(d, 'あらって', w / 2, 20, 150, '#08090a', 'yuji-mai', 400, middle=True)), (-0.22, 1.30, -1.66), (-0.99, 0.10, 0), (0.10, 0.99, 0), 0.34, depth=0.09, rough=0.08, wear=wipe * 0.9)
+    s.lay(np.clip(film, 0, 1) * (paint + s.of('rubber') + s.of('disc') + trim) * 0.60, (0.050, 0.043, 0.036), 0.62, 0.0)
+    s.stamp(a.label(700, 220, lambda d, w, h: write(d, 'あらって', w / 2, 20, 150, '#2a9a9c', 'yuji-mai', 400, middle=True)), (0.43, 0.70, -1.70), (-0.99, 0.10, 0), (0.10, 0.99, 0), 0.34, depth=0.09, rough=0.25, wear=paint * 0.9)
     cell = 0.0085
     q = s.P / cell
     i = np.floor(q)

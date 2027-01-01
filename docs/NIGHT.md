@@ -129,7 +129,7 @@ Skip nothing, but if time runs out, `street`, `up` and `guard` matter most.
 - Neon is colorful and the city is dark, but not purple and cyan everywhere. Every sign has its own hue, and there are warm windows, black gaps and one place where nothing glows
 - Faces have to be right or hidden. A visor, a mask or hair is better than a doll
 - Invented words and signs only. No real brands
-- Budget: 60 MB to download, WebP, JPEG or KTX2 for pictures, meshopt for shapes. No AVIF. 500 draws, 5 million triangles, 2 GB on the card. Alex's Mac isn't close to its limit and Alex wants it pushed, so spend it. Settings for slower machines come later. A full screen of heavy pixel shader is the usual way to lose 60 frames a second
+- Budget: 60 MB to download, WebP, JPEG or KTX2 for pictures, meshopt for shapes. AVIF only inside a model: beside the page it would block sharing. 500 draws, 5 million triangles, 2 GB on the card. Alex's Mac isn't close to its limit and Alex wants it pushed, so spend it. Settings for slower machines come later. A full screen of heavy pixel shader is the usual way to lose 60 frames a second
 - Only free licenses that allow a game to be sold (CC0, or CC BY and similar with the name in `docs/CREDITS.md`). No paid service. Note where each file came from
 - The body has to be able to move later: a normal skeleton and skin weights, about 60 joints at most
 - WebGL2, Three.js 0.188. The page may only load its own files, so nothing from another host at run time

@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **A build stores light as the difference from a guess,** 2027-01-01. It makes room on the private page for 10 MB more of things, and every bit of the light comes back. The crossing takes about a second longer to open on the slow cloud machine. Undo `packLight` in `tools/pack.ts`
 - **The gun recordings are FLAC,** 2027-01-01. The private page holds 256 MiB at most and was full. FLAC keeps every sample and takes a third of the room, so nothing sounds different, and no detail had to go. Three models that no map shows stay out of the build. Undo with `git log -- tools/pack.ts public/sounds`
 - **The delivery van has real windows,** 2027-01-01. Next to the new cars its painted glass looked flat. Now there is a cab with a plaster gull, and shelves of parcels that are addressed to places in the city. Undo with `git log -- art/props/van.py`
 - **Every market stall belongs to somebody with a trade,** 2027-01-01. Six heaps of bottles and fruit said nothing about the city. Eight sellers now deal in second-hand hands, fish, skewers, spices, machine parts, masks, keys and greens, and every one of them has something that isn't quite goods. Undo with `PLAZA` in `src/render/dress/night.ts`

@@ -118,8 +118,15 @@ def age(s):
     a.sun(s, 0.8)
     a.grime(s, 1.0)
     top = (s.G[:, 1] > 0.9) * p
-    s.lay(top * step(0.50, 0.56, s.noise(0.16, 134, 3)) * 0.5, (0.035, 0.034, 0.03), 0.10)
-    s.lay(top * step(0.765, 0.79, s.noise(0.022, 135, 1)) * 0.9, (0.62, 0.62, 0.58), 0.7)
+    s.lay(top * step(0.45, 0.70, s.noise(0.30, 134, 4)) * 0.45, (0.035, 0.034, 0.03), 0.10)
+    # pigeons sit on the fans
+    rng = np.random.default_rng(135)
+    birds = np.zeros(len(x), np.float32)
+    ragged = 0.7 + 0.6 * s.noise(0.006, 136, 3)
+    for _ in range(26):
+        d = np.hypot(x - rng.uniform(-1.2, 1.2), z - rng.uniform(-1.0, 1.0)) * ragged
+        birds = np.maximum(birds, step(1.15, 0.85, d / (0.004 + 0.011 * rng.random() ** 2)))
+    s.lay(top * birds * 0.85, (0.55, 0.55, 0.50), 0.7)
     a.dust(s, 1.0)
     led = s.of('led')
     s.glow = led[:, None] * np.where(y[:, None] > 0.885, np.array([0.1, 1.0, 0.3]), np.array([1.0, 0.25, 0.05])).astype(np.float32)

@@ -38,7 +38,7 @@ export function watchForProblems(page: Page): string[] {
 /** Opens the game with time under manual control and waits until it has drawn. */
 export async function openGame(page: Page, url: string, query: string): Promise<void> {
   await page.goto(`${url}?${query}${query ? '&' : ''}manual`);
-  await page.waitForFunction(() => window.telepath !== undefined, null, { timeout: 90_000 });
+  await page.waitForFunction(() => window.telepath !== undefined, null, { timeout: 240_000 });
 }
 
 declare global {

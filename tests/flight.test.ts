@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK, BLOCK_AIR, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_SITUATIONS, DOORS, KINDS, START } from '../src/content/index.ts';
+import { BLOCK, BLOCK_AIR, DISTRICT, DISTRICT_DOORS, DISTRICT_SITUATIONS, DOORS, farBoxes, KINDS, MILE_AIR, START } from '../src/content/index.ts';
 import { BOARD, SKY, SKYDECK } from '../src/content/skydeck.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
 
-const CITY: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: { x: 0, y: -0.15, z: -40, yaw: 0 }, air: DISTRICT_AIR, hulls: DISTRICT_HULLS, reach: [-68, -56, 68, 56, 12] };
+const CITY: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: { x: 0, y: -0.15, z: -40, yaw: 0 }, air: MILE_AIR, far: farBoxes(), reach: [-68, -56, 68, 56, 12] };
 const city = (at: Partial<Place['start']> = {}): World => createWorld({ ...CITY, start: { ...CITY.start, ...at } }, 'flight');
 const run = (w: World, ticks: number, input: Partial<InputFrame> = {}): string[] => {
   const heard: string[] = [];
@@ -125,7 +125,7 @@ describe('flying', () => {
 
   it.each(['crossing', 'plaza'])('never leaves %s or ends up inside a wall', (map) => {
     const plaza = map === 'plaza';
-    const air = plaza ? BLOCK_AIR : DISTRICT_AIR;
+    const air = plaza ? BLOCK_AIR : MILE_AIR;
     const w = plaza ? createWorld({ boxes: BLOCK, doors: DOORS, start: START, air }, 'a') : createWorld(CITY, 'a', DISTRICT_SITUATIONS[1], KINDS);
     w.mercy = true;
     const rng = new Rng(map, 'world');

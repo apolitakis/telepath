@@ -178,6 +178,16 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The company in the tower is called the Registry on its screen,** as the situations already call it
 - **Signs are painted twice as fine,** 4096 pixels for all of them. Undo in `pictureOf`, `src/render/dressing.ts`
 
+## The square mile
+
+- **The crossing is now the middle of a square mile.** Alex asked for it on 1 January, with room to fly up on top of the buildings. 15 by 15 streets, about 1,850 houses, 400 towers up to 325 m. The air goes to 400 m. Undo by leaving out `mile` in `src/content/area.ts`
+- **You can land on every roof,** because drawing and rules read the same plan. Towers over 200 m have a lower roof close by to rest on, since lift carries you a bit over 200 m in one go
+- **The barriers at the ends of the crossing's streets are gone,** and so are the painted towers behind them. You can walk out of it
+- **Light out there is worked out when the map opens,** not baked. A bake of this size would take hours and a file the private page can't hold. It is a little simpler: no shadows of houses, only of cars, trees and bins
+- **Four kinds of quarter,** so that you can tell where you are: glass and the tallest towers around the crossing and in two more places, homes, old streets full of signs in the north-east, and works with few lights in the south-west
+- **Details come as you come near,** and the settings Building Detail and Prop Draw Distance move how near. Crowd Density sets how many people there are. Nothing was left out for speed
+- **Ninety people walk the streets around you, wherever you go.** They are real minds, so powers and guns reach them. Whoever you leave behind, out of sight, becomes somebody else ahead of you, unless a power of yours holds them. Undo with `passers` in `src/content/district-people.ts`
+
 ## Guns
 
 - **The player can hold a gun, and has seven to choose from.** Alex asked to try one on 1 January and on the same day for a bigger roster, with powers still the better answer. The setting Firearms turns all of it off. The rules are in `src/sim/guns.ts`, the numbers in `src/content/guns.ts`, what each is made of and how it is held in `src/render/armory.ts`, the cards in `art/props`

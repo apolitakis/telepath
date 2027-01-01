@@ -87,8 +87,6 @@ const ground: Box[] = [
   // The four lots, and the way around them.
   ...([[-62, -50, -AW, -CW], [AW, -50, 62, -CW], [-62, CW, -AW, 50], [AW, CW, 62, 50]] as Rect[]).flatMap((r) => slab(r, -0.5, 0, 'paving', HOLES)),
   ...([[-EX, -EZ, -AW, -50], [AW, -EZ, EX, -50], [-EX, 50, -AW, EZ], [AW, 50, EX, EZ], [-EX, -50, -62, -CW], [62, -50, EX, -CW], [-EX, CW, -62, 50], [62, CW, EX, 50]] as Rect[]).flatMap((r) => slab(r, -0.5, 0, 'road')),
-  // Nobody leaves.
-  ...([[-EX - 1, -EZ - 1, EX + 1, -EZ], [-EX - 1, EZ, EX + 1, EZ + 1], [-EX - 1, -EZ, -EX, EZ], [EX, -EZ, EX + 1, EZ]] as Rect[]).map(([x0, z0, x1, z1]) => box(x0, -0.5, z0, x1, 60, z1, 'trim', { hidden: true, clear: true })),
 ];
 
 // --- The houses around it ---
@@ -101,16 +99,10 @@ export const AROUND: readonly (readonly [number, number, number, number, number,
   [AW, EZ, 30, EZ + 6, 23, 'plaster'], [30, EZ, 52, EZ + 6, 14, 'plaster3'], [52, EZ, EX, EZ + 6, 20, 'plaster2'],
   [-EX - 6, -EZ - 6, -EX, -34, 17, 'plaster2'], [-EX - 6, -34, -EX, -CW, 23, 'plaster3'], [-EX - 6, CW, -EX, 32, 20, 'plaster'], [-EX - 6, 32, -EX, EZ + 6, 14, 'plaster2'],
   [EX, -EZ - 6, EX + 6, -30, 23, 'plaster'], [EX, -30, EX + 6, -CW, 14, 'plaster2'], [EX, CW, EX + 6, 30, 17, 'plaster3'], [EX, 30, EX + 6, EZ + 6, 26, 'plaster'],
-  // Along the streets that go on.
-  [-30, -FAR, -AW, -EZ - 6, 17, 'plaster'], [AW, -FAR, 30, -EZ - 6, 20, 'plaster2'], [-30, EZ + 6, -AW, FAR, 20, 'plaster3'], [AW, EZ + 6, 30, FAR, 17, 'plaster'],
-  [-FAR, -28, -EX - 6, -CW, 20, 'plaster'], [-FAR, CW, -EX - 6, 28, 17, 'plaster2'], [EX + 6, -28, FAR, -CW, 17, 'plaster3'], [EX + 6, CW, FAR, 28, 20, 'plaster'],
 ];
-/** Across every street that leaves: blocks of concrete and a gate nobody opens. */
-const shut: Box[] = [
-  ...[-1, 1].flatMap((k) => [-9.6, -4.8, 0, 4.8, 9.6].map((x) => box(x - 2.1, x * x > 60 ? 0 : ROAD, k * (EZ - 0.6) - 0.3, x + 2.1, 1, k * (EZ - 0.6) + 0.3, 'trim'))),
-  ...[-1, 1].flatMap((k) => [-8, -4, 0, 4, 8].map((z) => box(k * (EX - 0.6) - 0.3, z * z > 60 ? 0 : ROAD, z - 1.75, k * (EX - 0.6) + 0.3, 1, z + 1.75, 'trim'))),
-];
-const around: Box[] = [...AROUND.map(([x0, z0, x1, z1, h, skin]) => box(x0, -0.5, z0, x1, h, z1, skin)), ...shut];
+/** Where the houses along the streets go on, out of the crossing. The mile in src/content/mile draws those. */
+export const ALONG = { x0: EX + 6, z0: EZ + 6, far: FAR } as const;
+const around: Box[] = AROUND.map(([x0, z0, x1, z1, h, skin]) => box(x0, -0.5, z0, x1, h, z1, skin));
 
 // --- North-west: the Registry, which keeps what people remember ---
 
@@ -585,7 +577,6 @@ const kept: Box[] = ([
   [-41.3, WALK, VAULT[1] + 0.15, -39.8, WALK + 2, VAULT[1] + 0.95], [-35.2, WALK, -33.65, -31.8, WALK + 2.1, -33.05], [-21.7, WALK, -33.65, -18.3, WALK + 2.1, -33.05], [-37.8, 0, -33.65, -36.2, 2.1, -33.05],
   [-14.62, 0, 25.08, -14.22, 1.27, 25.47],
   ...[37.97, 40.03].flatMap((z) => [[27.15, 0, z - 0.05, 28, 1.05, z + 0.05], [37, WALK, z - 0.05, 37.75, WALK + 1.05, z + 0.05]]),
-  ...[-1, 1].flatMap((k) => [[-AW, ROAD, k * (EZ - 0.6) - 0.06, AW, 3.4, k * (EZ - 0.6) + 0.06], [k * (EX - 0.6) - 0.06, ROAD, -CW, k * (EX - 0.6) + 0.06, 3.4, CW]]),
 ] as [number, number, number, number, number, number][]).map(([x0, y0, z0, x1, y1, z1]) => box(x0, y0, z0, x1, y1, z1, 'metal', { hidden: true, clear: true }));
 
 export const DISTRICT: readonly Box[] = [...posts, ...lamps, ...ground, ...around, ...registry, ...houses, ...square, ...mall, ...garage, ...skywalk, ...station, ...kept, ...SKY_BOXES];
@@ -597,21 +588,6 @@ export const DISTRICT_DOORS: readonly DoorDef[] = [
   inX('registry-back', RZ0 + 0.15, -42.6, -41.2, 0, { locked: true, room: [0, 1] }), inZ('guards', -36, -31.4, -30.2, 0), inZ('records', -36, -15.4, -14.2, 0), inX('records-back', -20, -41, -39.8, 0),
   inX('registry-vault', VAULT[1], -38.6, -37.4, WALK, { locked: true, room: [0, 1] }),
   inZ('noodle-alley', 28.85, -13.4, -12.2, 0), inX('noodle-back', -25.85, 23.6, 24.8, 0), inX('mall-back', SZ1 - 0.15, 50.2, 51.6, 0), inZ('mall-side', CX1 - 0.15, 32, 33.4, 0),
-];
-
-/** How far up one can fly: over the deck, and under every other roof. */
-export const DISTRICT_AIR = { x0: -EX, z0: -EZ, x1: EX, z1: EZ, top: SKYDECK + 16 } as const;
-/** The other towers from where their boxes end, for whoever flies into them. Nobody gets on top of these. */
-const over = (x0: number, z0: number, x1: number, z1: number): Box => box(x0, 60, z0, x1, 400, z1, 'plaster2', { hidden: true });
-export const DISTRICT_HULLS: readonly Box[] = [
-  over(-41, -31, -17, -13), over(-61.5, 12.5, -44.5, 47.5), ...cross(49.2, -49.8, 61.8, -29.2, 60, 400, 'plaster3'),
-  // The spire leans in as it rises.
-  ...Array.from({ length: 12 }, (_, i) => {
-    const y = 60 + i * 6;
-    const part = (y - PODIUM) / 214;
-    const k = part < 0.35 ? 1 - part * 0.2 : 0.93 - (part - 0.35) * 0.543;
-    return box(53.25 - 8.75 * k, y, 30 - 19 * k, 53.25 + 8.75 * k, y + 6, 30 + 19 * k, 'plaster2', { hidden: true });
-  }),
 ];
 
 export const DISTRICT_PRIZE = { x: -39.1, y: WALK + 1.15, z: -13.6 };

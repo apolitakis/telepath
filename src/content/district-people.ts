@@ -33,16 +33,19 @@ const CROWD: Situation['people'] = [
   { kind: 'bystander', ...SKY_GUEST, temper: longing },
 ];
 
+/** How many walk the streets around you, at the middle level of the setting. */
+const PASSERS = 90;
+
 export const DISTRICT_SITUATIONS: readonly Situation[] = [
   {
-    id: 'crossing', name: 'Street Crowd', people: [
+    id: 'crossing', name: 'Street Crowd', passers: PASSERS, people: [
       ...CROWD,
       { kind: 'guard', at: [-22, 0, -8.8], yaw: 180, knows: ['Lobby’s open. Upstairs isn’t.'] },
       { kind: 'guard', at: [-10.8, 0, -23], yaw: -90, route: [[-10.8, 0, -23], [-10.8, 0, -12.4]], temper: longing },
     ],
   },
   {
-    id: 'registry', name: 'Registry Break-In', goal: 'Objective: steal the memory from the Registry, one floor up, and bring it back here', prize: true, people: [
+    id: 'registry', name: 'Registry Break-In', passers: PASSERS, goal: 'Objective: steal the memory from the Registry, one floor up, and bring it back here', prize: true, people: [
       // The front door, the lobby, and behind the gates.
       { kind: 'guard', at: [-22, 0, -8.8], yaw: 180, knows: ['Nobody comes in the front.', 'There’s a ledge up there. Who’d walk on that?'] },
       { kind: 'guard', at: [-19.6, 0, -19.6], yaw: 180, temper: longing, knows: ['The kitchen alley. They never lock that roof.'] },
@@ -56,7 +59,7 @@ export const DISTRICT_SITUATIONS: readonly Situation[] = [
     ],
   },
   {
-    id: 'patrol', name: 'Checkpoint', people: [
+    id: 'patrol', name: 'Checkpoint', passers: PASSERS, people: [
       { kind: 'officer', at: [7.9, 0, 12.6], yaw: 40 }, { kind: 'guard', at: [-9.4, 0, 11.6], yaw: -40, route: [[-9.4, 0, 11.6], [9.4, 0, 8.4]] }, { kind: 'guard', at: [0, WALK, 8.5], yaw: 180, route: [[0, WALK, 8.5], [10, WALK, 8.5], [10, WALK, -8.5]], temper: fear },
       { kind: 'guard', at: [30, 0, 9], yaw: 0, temper: grief }, { kind: 'drone', at: [0, 9, 0], pilot: 1, route: [[0, 9, 0], [26, 8, 20], [6, 8, 30], [-6, 8, -24]] },
       ...CROWD.slice(0, 10),

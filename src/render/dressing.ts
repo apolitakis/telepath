@@ -1,7 +1,7 @@
 import {
   Box3, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Sphere, SRGBColorSpace, Vector3, type Texture,
 } from 'three';
-import type { Area } from '../content/area.ts';
+import { NOWHERE, type Area } from '../content/area.ts';
 import { BLOCK } from '../content/block.ts';
 import type { Look } from '../content/looks.ts';
 import { ART_SIZE } from './dress/art.ts';
@@ -101,6 +101,12 @@ function split(g: BufferGeometry): BufferGeometry[] {
 function still(m: Mesh): Mesh {
   m.frustumCulled = false;
   return m;
+}
+
+/** The same for shapes that come and go in the mile, lit by the light in the air. They share the pictures of the map's own dress. */
+export const shapeMesh = (s: Shape, paint: ShaderMaterial): Mesh => new Mesh(geometry(s, null), paint);
+export function milePaint(area: Area): ShaderMaterial {
+  return nightDress(VERTEX, art, { ...area, id: 'mile', rooms: [NOWHERE] });
 }
 
 function geometry(s: Shape, light: Float32Array | null): BufferGeometry {

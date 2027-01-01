@@ -216,6 +216,11 @@ export class Kit {
     return this;
   }
 
+  /** How many corners its triangles have by now. */
+  get size(): number {
+    return this.index.length;
+  }
+
   geometry(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(this.position.slice(0, this.count * 3), 3));

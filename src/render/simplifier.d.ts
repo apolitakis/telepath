@@ -3,5 +3,6 @@ declare module 'three/addons/libs/meshopt_simplifier.module.js' {
   export const MeshoptSimplifier: {
     ready: Promise<void>;
     simplify(index: Uint32Array, places: Float32Array, stride: number, target: number, off: number): [Uint32Array, number];
+    simplifySloppy(index: Uint32Array, places: Float32Array, stride: number, lock: Uint8Array | null, target: number, off: number): [Uint32Array, number];
   };
 }

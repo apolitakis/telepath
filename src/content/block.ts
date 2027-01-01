@@ -54,25 +54,25 @@ const noodle: Box[] = [
   // The kitchen behind the counter.
   ...wall('z', -22, -7.7, 9.7, 0, 4.1, 'tile', [[-7.2, -6, 0, 2.2], [-3, 4, 1.05, 2.5], [8, 9.2, 0, 2.2]], 0.12),
   box(-21.88, 0, -3.2, -20.9, 1.02, 4.2, 'counter'),
-  box(-26.6, 0, -4, -25.6, 0.92, 5, 'metal'),
-  box(-27.7, 0, -4, -27, 1.9, 1, 'metal'),
-  box(-25.2, 0, 7, -23, 2, 7.6, 'wood'),
+  box(-26.6, 0, -4, -25.6, 0.92, 5, 'metal', { own: true }),
+  box(-27.7, 0, -4, -27, 1.9, 1, 'metal', { own: true }),
+  box(-25.5, 0, 7, -23, 2, 7.7, 'wood', { own: true }),
   ...[-2.5, -1, 0.5, 2, 3.5].map((z) => box(-20.45, 0, z - 0.2, -20.05, 0.62, z + 0.2, 'metal', { own: true })),
   ...TABLES.map(([x0, z0, x1, z1]) => box(x0, 0, z0, x1, 0.74, z1, 'wood', { own: true })),
   // Awning over the opening. Strong enough to stand on.
   box(-14, 3.05, -5, -12.1, 3.2, 7, 'cloth', { hidden: true }),
   ...rim(NX0, -8, NX1, 10, NOODLE_ROOF, 0.55, 'trim', { n: [[-24.6, -23.4, 0, 0.55]], e: [[-3, 2, 0, 0.55]], s: [[-19, -16, 0, 0.55]] }),
-  box(-26, NOODLE_ROOF, -5, -23.4, 5.7, -2.6, 'metal'),
-  box(-19.6, NOODLE_ROOF, 4, -18.2, 5.3, 5.4, 'metal'),
+  box(-26, NOODLE_ROOF, -5, -23.4, 5.7, -2.6, 'metal', { own: true }),
+  box(-19.6, NOODLE_ROOF, 4, -18.2, 5.3, 5.4, 'metal', { own: true }),
 ];
 
 /** South of the noodle bar: a raised terrace, and the easy climb to its roof. */
 const terrace: Box[] = [
   box(-28, 0, 10.2, -15.4, 1.2, 22.6, 'paving'),
   ...stairs(-15.4, 13, -13.6, 17, 0, 1.2, '-x', 'trim'),
-  box(-18.6, 1.2, 10.3, -17, 2.9, 11.9, 'crate'),
-  box(-16.9, 1.2, 10.3, -15.7, 2.1, 11.6, 'crate'),
-  ...[[-24, 14.5], [-20.5, 18], [-25, 19.5]].map(([x, z]) => box(x - 0.6, 1.2, z - 0.6, x + 0.6, 1.94, z + 0.6, 'wood')),
+  box(-18.6, 1.2, 10.3, -17, 2.9, 11.9, 'crate', { own: true }),
+  box(-16.9, 1.2, 10.3, -15.7, 2.1, 11.6, 'crate', { own: true }),
+  ...[[-24, 14.5], [-20.5, 18], [-25, 19.5]].map(([x, z]) => box(x - 0.6, 1.2, z - 0.6, x + 0.6, 1.94, z + 0.6, 'wood', { own: true })),
   box(-27.9, 1.2, 12, -27, 1.8, 21, 'planter'),
   box(-27.95, 1.8, 11.9, -26.9, 2.7, 21.1, 'leaf', { soft: true }),
 ];
@@ -82,8 +82,8 @@ const SHUT_ROOF = 5.2;
 const shutters: Box[] = [
   box(-30, 0, -26, -14, SHUT_ROOF, -11, 'plaster3'),
   ...rim(-30, -26, -14, -11, SHUT_ROOF, 0.6, 'trim', { s: [[-24.6, -23.4, 0, 0.6]], e: [[-19, -17.6, 0, 0.6]] }),
-  box(-22, SHUT_ROOF, -23, -18.5, 7.4, -20, 'metal'),
-  box(-27.5, SHUT_ROOF, -16.5, -25.5, 6.5, -14, 'metal'),
+  box(-22, SHUT_ROOF, -23, -18.5, 7.4, -20, 'metal', { own: true }),
+  box(-27.5, SHUT_ROOF, -16.5, -25.5, 6.5, -14, 'metal', { own: true }),
   // A pipe bridge over the passage, and one over the west alley to the office windows.
   box(-24.4, 4.6, -11, -23.6, 4.95, -8, 'pipe'),
   box(-14, 5, -18.7, -8, 5.3, -17.9, 'pipe'),

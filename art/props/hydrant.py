@@ -41,7 +41,7 @@ def build(w):
         mouth(w, 0.064, 0.100, 0.172)
     for s in (-1, 1):
         a, b = np.array([s * 0.176, 0.580, 0.0]), np.array([s * 0.085, 0.545, 0.085])
-        n = 15
+        n = 24
         for k in range(n):
             t = (k + 0.5) / n
             p = a + (b - a) * t - np.array([0, 0.085 * 4 * t * (1 - t), 0]) + np.array([0, 0, 0.055 * np.sin(np.pi * t)])

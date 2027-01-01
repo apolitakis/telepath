@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMate
 import { facesOf, LIGHT_WIDTH, SPREAD } from '../content/faces.ts';
 import { linear, type Look } from '../content/looks.ts';
 import { FLOORS, ROOMS, WALLS } from '../content/rooms.ts';
+import { BETWEEN } from '../content/probes.ts';
 import type { Box } from '../content/shape.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
@@ -20,6 +21,8 @@ const extra = { value: [new Color(), new Color(), new Color()] };
 /** The paint of a look on the block. */
 export function paintBlock(look: Look, block: Mesh<BufferGeometry, ShaderMaterial>): void {
   block.userData.day ??= block.material;
+  // Only the night has the roof across the canal.
+  block.geometry.setDrawRange(0, look.style === 4 ? Infinity : block.userData.near);
   block.material = look.style === 4 ? (block.userData.night ??= nightBlock(VERTEX, lamps)) : block.userData.day;
   SKINS.forEach((s, i) => paint.value[i].setHex(look.skins[s]));
   lamps.value = look.lamps * (look.style === 4 ? 0.2 : 0.6);
@@ -70,6 +73,8 @@ export function blockMesh(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMat
   g.setIndex(new BufferAttribute(index, 1));
   const mesh = new Mesh(g, new ShaderMaterial({ uniforms: { ...shared, paint, grain, lamps, style, extra }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   mesh.frustumCulled = false;
+  const across = faces.findIndex((f) => boxes[f.box].z0 > BETWEEN);
+  Object.assign(mesh.userData, { near: across < 0 ? Infinity : across * 6, rows: height });
   return mesh;
 }
 

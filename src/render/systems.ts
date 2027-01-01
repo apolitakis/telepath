@@ -9,6 +9,7 @@ import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
 import { sculpt, type Lump } from './clay.ts';
 import { POSES, type Hands } from './hands.ts';
+import { clouds } from './smoke.ts';
 import { COVERS } from './light-lines.ts';
 import type { Crowd } from './people.ts';
 import type { Works } from './powers.ts';
@@ -358,6 +359,7 @@ export class Systems {
       own.mesh.position.set(m.x, m.y + step + (m.shape === 'veil' ? 1.25 : 0), m.z);
       own.mesh.rotation.y = m.yaw + (m.shape === 'beast' && key === 'draft' ? 0 : 0);
       own.mesh.scale.y = m.shape === 'wall' ? Math.min(1, 0.15 + own.show) : 1;
+      if (m.shape === 'veil') clouds.push({ at: [m.x, m.y, m.z], shape: 'ring', wide: VEIL, high: 3, much: 0.035 * own.show * (1 - worn), glow: [DREAMT.r * 0.4, DREAMT.g * 0.4, DREAMT.b * 0.4], seed: 5 });
       if (m.shape === 'veil') circle(m.x, m.y + 0.05, m.z, VEIL, DREAMT, 0.026, 1.3 * own.show, seconds * 0.4);
       else if (key === 'draft') circle(m.x, m.y + 0.05, m.z, 0.5, DREAMT, 0.02, 1.2, seconds);
       if (m.shape === 'beast' && key !== 'draft') for (const k of [-1, 1]) {

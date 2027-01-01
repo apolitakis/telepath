@@ -178,6 +178,7 @@ export class Finish {
   }
 
   use(settings: Settings): void {
+    this.air?.smoke.use(settings.smoke);
     this.mood.glows.value = [0.08, 0.16, 0.34][settings.glow] * this.much;
   }
 

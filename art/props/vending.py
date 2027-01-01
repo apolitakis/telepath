@@ -250,7 +250,7 @@ def shine(s, back):
 
 
 SAMPLES = 32
-GLOW, GLOW_IN = 1.5, 0.85
+GLOW, GLOW_IN = 1.15, 0.70
 PANES = [[(-X, FLOORS[r] + 0.002, 0.7165), (X, FLOORS[r] + 0.002, 0.7165), (X, top, 0.7165), (-X, top, 0.7165)] for r, top in ((0, FLOORS[1] - 0.045), (1, FLOORS[2] - 0.045), (2, Y1))]
 
 
@@ -286,11 +286,11 @@ def age(s):
         d.rectangle((0, 0, w, h), '#fbf6ea')
         d.rectangle((0, h - 34, w, h), '#c3161c')
         d.ellipse((60, -60, 340, 220), '#c3161c')
-        write(d, '日の出', 380, 12, 150, '#c3161c', 'dela-gothic-one', 400)
-        write(d, 'HINODE', 900, 2, 176, '#1a1a1c', 'anton', 400)
+        write(d, '日の出', 380, -14, 136, '#c3161c', 'dela-gothic-one', 400)
+        write(d, 'HINODE', 900, -14, 132, '#1a1a1c', 'anton', 400)
         write(d, '24時間 いつでも', 1480, 22, 62, '#c3161c', 'mochiy-pop-one', 400)
         write(d, 'つめた〜い・あったか〜い', 1480, 98, 46, '#1a1a1c', 'mochiy-pop-one', 400)
-        write(d, '新貨幣対応', 2150, 30, 90, '#1a1a1c', weight=800)
+        write(d, '新貨幣対応', 2110, 30, 90, '#1a1a1c', weight=800)
     tube = np.exp(-((y - 1.786) / 0.030) ** 2) * (0.45 + 0.55 * step(0.415, 0.30, x)) * (0.85 + 0.3 * s.noise(0.15, 31))
     lit(a.label(2600, 200, head), (0, 1.780, FACE + 0.0015), 0.830, 0.62, 0.35 + 0.75 * tube)
     lit(poster(), (-0.2425, 0.745, FACE + 0.002), 0.395, 0.50, 0.50 + 0.5 * np.exp(-((y - 0.80) / 0.13) ** 2 - ((x + 0.24) / 0.24) ** 2))

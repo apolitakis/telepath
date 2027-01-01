@@ -14,18 +14,15 @@ const PAUSE = 78;
 export class Lesson {
   readonly root = h('div.lesson', { hidden: true });
   plan: Plan | null = null;
-  /** The next one, for the very first visit. */
-  private follows: string | null = null;
   private at = 0;
   private memory: Learned = { t: 0, listened: 0, x: 0, z: 0 };
   private rest = 0;
   onStep: () => void = () => {};
-  onEnd: (id: string) => void = () => {};
+  onEnd: () => void = () => {};
 
   /** The people and hands it needs are up to the game. */
-  start(id: string, follows: string | null = null): Plan | null {
+  start(id: string): Plan | null {
     this.plan = LESSONS.find((l) => l.id === id) ?? null;
-    this.follows = follows;
     this.at = 0;
     this.rest = 0;
     return this.plan;
@@ -58,9 +55,8 @@ export class Lesson {
       this.at++;
       if (this.at < plan.steps.length) return this.begin(w, device);
       keep(plan.id);
-      const { follows } = this;
       this.stop();
-      this.onEnd(follows ?? '');
+      this.onEnd();
       return;
     }
     memory.t++;

@@ -11,7 +11,7 @@ export const FRONTS = [
   { name: 'east', at: [30, 0, -30], turn: -90, long: 26, foot: 7.8, top: 13 },
   { name: 'east-high', at: [30, 0, -4], turn: -90, long: 26.6, foot: 7.8, top: 19 },
 ] as const;
-export type Front = (typeof FRONTS)[number];
+export interface Front { name: string; at: V3 | readonly [number, number, number]; turn: number; long: number; foot: number; top: number }
 
 /** Draws with x along a front, y up and z out of it. */
 export function onFront(s: Shape, f: Front, call: () => void): void {

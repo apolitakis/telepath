@@ -55,6 +55,8 @@ export interface Place {
   /** Touch it for the next situation. */
   post?: Spot;
   prize?: Spot;
+  /** How far people can walk, and how high: x, z, x, z, y. */
+  reach?: readonly [number, number, number, number, number];
 }
 
 export interface Stand extends Spot {
@@ -126,7 +128,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     place, situation, space, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
-    paths: old ? old.paths.on(space) : new Paths(space, -30, -30, 30, 23),
+    paths: old?.place.boxes === place.boxes ? old.paths.on(space) : new Paths(space, ...(place.reach ?? [-30, -30, 30, 23, 12] as const)),
     keys: false, tick: 0, still: false, mercy: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };

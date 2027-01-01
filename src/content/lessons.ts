@@ -3,6 +3,7 @@ import { PLAYER, ruling } from '../sim/mind.ts';
 import { sings } from '../sim/choir.ts';
 import { hides, VEIL } from '../sim/mirage.ts';
 import type { Cast } from '../sim/people.ts';
+import { COURSE, DECK } from './roof.ts';
 import type { HalfId } from '../sim/powers.ts';
 import type { Happening, World } from '../sim/world.ts';
 
@@ -30,6 +31,8 @@ export interface Lesson {
   name: string;
   hands: readonly [HalfId, HalfId] | null;
   people: readonly Cast[];
+  /** Where it starts, when that isn't the deck. */
+  start?: typeof DECK;
   steps: readonly Step[];
 }
 
@@ -42,22 +45,29 @@ const hunts = (w: World, id: number): void => {
   p.mind.wants = { do: 'post' };
   p.post = { x: p.x, y: p.y, z: p.z, yaw: Math.PI * 0 };
 };
-const guard = (x: number, z: number, yaw = 180): Cast => ({ kind: 'guard', at: [x, 0, z], yaw, side: 'none' });
-const passerby = (x: number, z: number, yaw = 180, temper?: Cast['temper']): Cast => ({ kind: 'bystander', at: [x, 0, z], yaw, temper });
+/** Lessons take place on the roof across the canal. Here x is to the right of where you start and z how far away, both from 0. */
+const on = (x: number, z: number): [number, number, number] => [DECK.x + x, DECK.y, DECK.z - z];
+const guard = (x: number, z: number, yaw = 180): Cast => ({ kind: 'guard', at: on(x, z), yaw, side: 'none' });
+const passerby = (x: number, z: number, yaw = 180, temper?: Cast['temper']): Cast => ({ kind: 'bystander', at: on(x, z), yaw, temper });
+/** Somewhere on the course beside the deck. */
+const along = (z: number, y = 0) => () => ({ x: COURSE.x, y: COURSE.y + y, z });
 
 export const LESSONS: readonly Lesson[] = [
   {
-    id: 'basics', name: 'First steps', hands: null,
-    people: [passerby(-4, 11, 180, { what: 'grief', much: 0.5 }), guard(-2.4, 8.6, 180)],
+    id: 'basics', name: 'First steps', hands: null, start: COURSE,
+    people: [passerby(-8, 11.6, 90, { what: 'grief', much: 0.7 }), guard(-3.4, 14, 110)],
     steps: [
-      { say: 'Walk to the light', mark: () => ({ x: -1, y: 0, z: 14.5 }), done: (w) => length(w.player.x + 1, w.player.z - 14.5) < 1.6 },
-      { say: 'Hold {listen} to Listen', why: 'What they think and feel shows, even through walls', mark: 1, done: (_, m) => m.listened > 80 },
-      { say: 'Look at the guard and Spike him with {spike}', why: 'Three in a row go deep and break what he’s doing', mark: 2, done: (w) => did(w, 'crack') },
+      { say: 'Walk to the light', mark: along(80.6), done: (w) => w.player.z < 82 },
+      { say: 'Climb over with {jump}', why: 'Hold it in front of anything you could reach', mark: along(75.4), done: (w) => w.player.z < 76.5 },
+      { say: 'Crawl under with {crouch}', mark: along(71.6), done: (w) => w.player.z < 72.5 },
+      { say: 'Tap {dash} to dash', why: 'In the air too', mark: along(67.4), done: (w) => did(w, 'dash') },
+      { say: 'Somebody is behind that wall. Hold {listen}', why: 'What they think and feel shows, even through walls', mark: 1, done: (_, m) => m.listened > 80 },
+      { say: 'Go around, look at the guard and Spike him with {spike}', why: 'Three in a row go deep and break what he’s doing', mark: 2, done: (w) => did(w, 'crack') },
     ],
   },
   {
     id: 'borrow', name: 'Borrow', hands: ['borrow', 'give'],
-    people: [passerby(-4.2, 11.4, 180, { what: 'grief', much: 0.6 }), guard(-2.2, 9.4, 180), guard(-4.4, 5, 180)],
+    people: [passerby(-4.2, 9.6, 180, { what: 'grief', much: 0.6 }), guard(-2.2, 11.6, 180), guard(-4.4, 16, 180)],
     steps: [
       { say: 'Point at her and press {left}', why: 'You take what she feels. It weighs on you now', mark: 1, begin: (w) => void (w.powers.thing = 'feeling'), done: (w) => did(w, 'take') },
       { say: 'Point at the guard and press {right}', why: 'It’s his now. A grieving guard lowers his gun', mark: 2, done: (w) => did(w, 'throw') },
@@ -72,7 +82,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'suggest', name: 'Suggest', hands: ['whom', 'wish'],
-    people: [guard(-3.8, 11, 180), guard(-2, 7, 200), passerby(1.6, 13.6, 150)],
+    people: [guard(-3.8, 10, 180), guard(-2, 14, 200), passerby(1.6, 7.4, 150)],
     steps: [
       { say: 'Pick him with {left}', why: 'He stays picked until you pick somebody else', mark: 1, begin: (w) => void (w.powers.rough = false), done: (w) => w.powers.whom === 1 },
       { say: 'Point at the ground, away from him, and press {right}', why: 'He thinks it was his own idea', done: (w) => did(w, 'wish') && acts(w, 1, 'go') },
@@ -85,10 +95,10 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'mirage', name: 'Mirage', hands: ['dream', 'send'],
-    people: [{ kind: 'guard', at: [-3.2, 0, 5], yaw: 0 }, { kind: 'guard', at: [6.4, 0, 9], yaw: -60, side: 'none' }],
+    people: [{ kind: 'guard', at: on(-3.2, 10.5), yaw: 0 }, { kind: 'guard', at: on(6.4, 12), yaw: -60, side: 'none' }],
     steps: [
       { say: 'He hunts you. Hold {left}, look at the ground past him, and let go', why: 'He sees you there, and forgets you here', mark: 1, begin: (w) => { w.powers.shape = 'you'; hunts(w, 1); }, done: (w) => w.powers.mirages.some((m) => m.shape === 'you') },
-      { say: 'Look somewhere else and press {right}', why: 'It walks there, and he follows', done: (w) => did(w, 'send') },
+      { say: 'Look somewhere else and press {right}', why: 'It walks there, and he follows. If he touches it, set down another', done: (w) => did(w, 'send') },
       { say: 'Turn {next} to the wall. Set it down between you and him', why: 'He can’t see through it, and stops at it', begin: (w) => { w.powers.mirages = []; }, mark: 1, done: (w) => hides(w, w.people[0], w.player.x, w.player.y + 1.2, w.player.z) },
       { say: 'Turn {next} to the beast. Set it down where he can see it', why: 'He runs. Touching it would break it, and that hurts you', mark: 1, begin: (w) => { w.powers.mirages = []; }, done: (w) => ruling(w.people[0].mind) === 'fear' },
       { say: 'Turn {next} to the veil, and stand in it', why: 'From outside, nobody is in there', done: (w) => w.powers.mirages.some((m) => m.shape === 'veil' && length(m.x - w.player.x, m.z - w.player.z) < VEIL) },
@@ -96,7 +106,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'choir', name: 'Choir', hands: ['join', 'conduct'],
-    people: [passerby(-4.4, 12, 180), passerby(-3, 11, 180, { what: 'grief', much: 0.45 }), passerby(-1.7, 12.2, 180, { what: 'calm', much: 0.4 }), { kind: 'officer', at: [2.6, 0, 13.6], yaw: 180, side: 'none' }],
+    people: [passerby(-4.4, 9, 180), passerby(-3, 10, 180, { what: 'grief', much: 0.45 }), passerby(-1.7, 8.8, 180, { what: 'calm', much: 0.4 }), { kind: 'officer', at: on(2.6, 7.4), yaw: 180, side: 'none' }],
     steps: [
       { say: 'Gather her with {left}', why: 'She sings along with you, and follows', mark: 1, done: (w) => sings(w, w.people[0]) },
       { say: 'Gather the other two', why: 'Each one slows you a little, and what hurts them hurts you', mark: (w) => w.people.slice(1, 3).find((p) => !sings(w, p)) ?? null, done: (w) => w.powers.choir.length >= 3 },
@@ -107,9 +117,9 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'mix', name: 'Mixed hands', hands: ['take', 'throw'],
-    people: [passerby(-4, 11, 180, { what: 'grief', much: 0.6 }), guard(-2.4, 8.6, 180)],
+    people: [passerby(-4, 10, 180, { what: 'grief', much: 0.6 }), guard(-2.4, 12.4, 180)],
     steps: [
-      { say: 'Walk to a stand on the right', why: 'Each holds two halves, one for each hand', mark: () => ({ x: 5.6, y: 1.6, z: 19.6 }), done: (w) => length(w.player.x - 5.6, w.player.z - 20) < 2.2 },
+      { say: 'Walk to a stand on the right', why: 'Each holds two halves, one for each hand', mark: () => ({ x: 15.7, y: DECK.y + 1.6, z: 83.6 }), done: (w) => length(w.player.x - 15.7, w.player.z - 84) < 2.4 },
       { say: 'Take only its left half with {left}, or only its right one with {right}', why: 'Your other hand keeps what it had', done: (w) => did(w, 'pick') },
       { say: 'Try it on these two', why: 'Halves of different kits work together. {use} at a stand takes both', mark: 2, done: (w, m) => m.t > 60 && w.happened.some((e) => ['take', 'throw', 'tie', 'knot', 'lie', 'trade', 'forget', 'echo', 'enter', 'twitch', 'wish', 'join', 'dream'].includes(e.what)) },
     ],

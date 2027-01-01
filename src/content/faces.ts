@@ -1,3 +1,4 @@
+import { BETWEEN } from './probes.ts';
 import type { Box, Skin } from './shape.ts';
 
 /** One side of one box, as drawn and as lit. */
@@ -63,9 +64,10 @@ export function facesOf(boxes: readonly Box[]): { faces: Face[]; height: number 
       }
     }
   });
-  // Shelves, tallest first.
+  // Shelves, tallest first. What lies across the canal comes after, so the light of older looks still fits.
+  const across = (f: Face): number => Number(boxes[f.box].z0 > BETWEEN);
   let [x, y, tall] = [0, 0, 0];
-  for (const f of faces.toSorted((a, b) => b.lh - a.lh || b.lw - a.lw)) {
+  for (const f of faces.toSorted((a, b) => across(a) - across(b) || b.lh - a.lh || b.lw - a.lw)) {
     if (x + f.lw > LIGHT_WIDTH) {
       y += tall;
       x = tall = 0;

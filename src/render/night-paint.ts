@@ -8,7 +8,7 @@ import { SHAPED } from './shaped.ts';
 import { SURFACE_PARS, surfaces } from './night-surfaces.ts';
 
 /** The street seen from under the ground, for everything flat and wet. */
-export const wet = { wetPicture: { value: null as Texture | null }, wetMatrix: { value: new Matrix4() }, wetOn: { value: 0 } };
+export const wet = { wetPicture: { value: null as Texture | null }, wetMatrix: { value: new Matrix4() }, wetOn: { value: 0 }, wetLevel: { value: 0 } };
 
 const v3 = (v: readonly number[]): string => `vec3(${v.map((c) => c.toFixed(4)).join(', ')})`;
 const rooms = (name: string, call: (r: (typeof ROOMS)[number]) => readonly number[]): string => `const vec3 ${name}[${ROOMS.length}] = vec3[${ROOMS.length}](${ROOMS.map((r) => v3(call(r))).join(', ')});`;
@@ -16,7 +16,7 @@ const rooms = (name: string, call: (r: (typeof ROOMS)[number]) => readonly numbe
 const COMMON = /* glsl */ `
   uniform sampler2D wetPicture;
   uniform mat4 wetMatrix;
-  uniform float wetOn, time;
+  uniform float wetOn, wetLevel, time;
   ${LIGHT_PARS}
   ${GRAIN}
   ${SURFACE_PARS}
@@ -135,15 +135,15 @@ export function nightBlock(vertexShader: string, lamps: { value: number }): Shad
           // Rain runs down from every ledge and takes the dirt with it. Below, feet and spray.
           float streak = cloudy(vec2(p.x * 3.1, p.y * 0.18) + big);
           float under = outside ? smoothstep(2.6, 0.0, vFoot.y) * smoothstep(0.45, 0.7, streak) : 0.0;
-          float low = smoothstep(outside ? 0.9 : 0.25, 0.0, vFoot.x + 0.3 * fine - 0.15) * step(vPlace.y, 1.4);
+          float low = smoothstep(outside ? 0.9 : 0.25, 0.0, vFoot.x + 0.3 * fine - 0.15) * (step(vPlace.y, 1.4) + step(13.9, vPlace.y) * step(vPlace.y, 15.4));
           color *= 1.0 - 0.55 * under - 0.5 * low;
           if (outside) rough = mix(rough, 0.28, clamp(low * 0.8 + under * 0.35, 0.0, 1.0));
         } else if (n0.y > 0.5) {
-          bool ground = vPlace.y < 0.05;
+          bool ground = abs(vPlace.y - wetLevel) < 0.05 && (vPlace.y < 0.05 || vPlace.z > 45.0), low = vPlace.y < 0.05 || abs(vPlace.y - 14.0) < 0.01;
           if (outside) {
             // Water stands where the ground is low, and in the joints. Everything else is only damp.
             float deep = cloudy(p * 0.23 + 3.0) * 0.8 + 0.28 * soft(p * 0.9) + 0.1 * (1.0 - rough);
-            float pool = smoothstep(0.55, 0.64, deep + (vPlace.y > 0.05 ? -0.06 : 0.0));
+            float pool = smoothstep(0.55, 0.64, deep + (low ? 0.0 : -0.06));
             float damp = 0.55 + 0.45 * big;
             color *= mix(1.0, 0.5, damp);
             color = mix(color, color * 0.45, pool);

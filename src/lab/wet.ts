@@ -11,7 +11,8 @@ export class Wet {
   readonly target: WebGLRenderTarget;
   private readonly eye = new PerspectiveCamera();
   readonly toPicture = new Matrix4();
-  private readonly y: number;
+  /** How high the floor lies. */
+  y: number;
   private readonly hidden: Object3D[] = [];
   /** How large the mirrored picture is next to the real one. */
   scale = 0.5;
@@ -71,6 +72,7 @@ export class Wet {
     const flip = new Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * y, 0, 0, 1, 0, 0, 0, 0, 1);
     // A mirrored eye turns triangles inside out. Flipping the picture's height turns them back.
     eye.matrixAutoUpdate = false;
+    eye.layers.enable(1);
     eye.matrix.copy(flip).multiply(camera.matrixWorld).scale(new Vector3(1, -1, 1));
     eye.matrixWorld.copy(eye.matrix);
     eye.matrixWorldInverse.copy(eye.matrixWorld).invert();

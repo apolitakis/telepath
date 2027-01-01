@@ -33,6 +33,8 @@ export class Pages {
   onSet: () => void = () => {};
   /** What the game adds under the controls, such as notes that are waiting. */
   extra: () => Node | null = () => null;
+  /** What the title offers below its button. */
+  first: Row[] = [];
   /** What the page of powers and tools offers. */
   tools: () => Row[] = () => [];
   /** The song that plays, below how loud it is. */
@@ -72,7 +74,7 @@ export class Pages {
     const go = h('button.main', { onclick: () => this.onGo(), type: 'button' }, this.open === 'title' ? 'Start' : 'Go on');
     this.rows.push({ e: go });
     if (this.open === 'title') {
-      this.root.replaceChildren(h('section.strip.title', null, h('h1', null, 'Telepath'), go, message ? h('p.small', null, message) : null));
+      this.root.replaceChildren(h('section.strip.title', null, h('h1', null, 'Telepath'), go, message ? h('p.small', null, message) : null, h('div.rows', null, ...this.first.map((row) => this.row(row)))));
     } else {
       const from = this.open === 'lab' ? this.tools() : (Object.keys(SETTINGS) as SettingName[]).flatMap((name) => (name === 'music' && this.song ? [this.setting(name), this.song] : [this.setting(name)]));
       const list = h('div.rows', null, ...from.map((row) => this.row(row)));

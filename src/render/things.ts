@@ -9,9 +9,9 @@ type Part = { shape: BufferGeometry; material: ShaderMaterial };
 interface Batch { near: InstancedMesh[]; far: InstancedMesh[]; spots: { at: Vector3; turn: Matrix4 }[] }
 
 /** What has a light file beside it, for the ones far away. */
-const LIGHT = new Set(['bags', 'bench', 'bollard', 'bottles', 'bowl', 'battery', 'canbin', 'capsules', 'snacks', 'dumpster', 'cables', 'cctv', 'chair', 'cooler', 'crate', 'dish', 'downpipe', 'fruit', 'gas', 'gun', 'hood', 'lightbox', 'meter', 'railing', 'scaffold', 'scooter', 'steamer', 'stool', 'tank', 'transformer', 'tv', 'vending']);
+const LIGHT = new Set(['bags', 'battery', 'beertable', 'bench', 'bin', 'bollard', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'cctv', 'chair', 'chiller', 'condiments', 'cooler', 'crate', 'dish', 'downpipe', 'dumpster', 'fruit', 'gas', 'gate', 'gun', 'hood', 'hydrant', 'larder', 'lightbox', 'lockers', 'meter', 'newsrack', 'prep', 'railing', 'range', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'snacks', 'steamer', 'stool', 'streetlamp', 'tank', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'van', 'vending', 'wallmap']);
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
-const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold'];
+const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller'];
 /** From here on nobody can tell. */
 const NEAR = 8;
 const parts = new Map<string, Part[]>();

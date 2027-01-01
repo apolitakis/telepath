@@ -1,7 +1,7 @@
 import { Color, Group, Mesh, Vector3, type PerspectiveCamera } from 'three';
 import { HALVES, KITS } from '../content/kits.ts';
 import { THINGS } from '../sim/powers.ts';
-import type { World } from '../sim/world.ts';
+import type { Place, World } from '../sim/world.ts';
 import { flat } from './block.ts';
 import { bodyMaterial, type Paint } from './body.ts';
 import { sculpt, type Lump } from './clay.ts';
@@ -38,9 +38,9 @@ export class Stands {
   private readonly lines = new Ribbons();
   private readonly shards = new Shards();
 
-  constructor(w: World) {
+  constructor(place: Place) {
     const pot = sculpt(POT, 0.015);
-    for (const s of w.place.stands ?? []) {
+    for (const s of place.stands ?? []) {
       const kit = KITS.find((k) => k.id === s.kit)!;
       const paint = [STEEL, { color: kit.color, shine: 0.2, glow: 5 }];
       const base = new Mesh(pot, bodyMaterial(paint));
@@ -49,7 +49,7 @@ export class Stands {
       base2.position.copy(base.position);
       const root = new Group();
       root.position.set(s.x, s.y + 1.22, s.z);
-      root.rotation.y = Math.atan2(w.place.start.x - s.x, w.place.start.z - s.z) + Math.PI;
+      root.rotation.y = Math.atan2(place.start.x - s.x, place.start.z - s.z) + Math.PI;
       const hands = { left: new Hand(-1, true), right: new Hand(1, true) };
       for (const h of [hands.left, hands.right]) {
         h.paint(kit.color);
@@ -59,12 +59,12 @@ export class Stands {
       this.shade.add(base2);
       this.hands.push({ ...hands, at: root.position, kit, root });
     }
-    if (w.place.post) {
+    if (place.post) {
       const pole = sculpt(POLE, 0.018);
       const base = new Mesh(pole, bodyMaterial([STEEL, { color: 0xff5a36, shine: 0.2, glow: 5 }]));
       const base2 = new Mesh(pole, flat);
-      base.position.set(w.place.post.x, w.place.post.y, w.place.post.z);
-      base.rotation.y = Math.atan2(w.place.start.x - w.place.post.x, w.place.start.z - w.place.post.z);
+      base.position.set(place.post.x, place.post.y, place.post.z);
+      base.rotation.y = Math.atan2(place.start.x - place.post.x, place.start.z - place.post.z);
       base2.position.copy(base.position);
       base2.rotation.copy(base.rotation);
       this.group.add(base);

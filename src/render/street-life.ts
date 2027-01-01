@@ -3,6 +3,9 @@ import { LANES, VENTS } from '../content/night.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 
+/** The layer of flat smoke, which puddles mirror, and eyes see only when the Smoke setting is at its lowest. */
+export const FLAT = 1;
+
 /** What moves by itself: steam from grates and kitchens, and cars that fly between the towers. */
 export class StreetLife {
   readonly group = new Group();
@@ -189,5 +192,6 @@ function steam(): Mesh {
   }));
   mesh.frustumCulled = false;
   mesh.renderOrder = 20;
+  mesh.layers.set(FLAT);
   return mesh;
 }

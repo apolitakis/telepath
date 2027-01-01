@@ -36,7 +36,7 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
       /** The rest of the city from above, past the last house that is built: dark roofs, and streets that glow between them. */
       vec3 beyond(vec2 p) {
         vec2 block = p / vec2(58.0, 74.0), q = abs(fract(block) - 0.5) * vec2(58.0, 74.0), fine = fwidth(p);
-        float soft = 1.0 + max(fine.x, fine.y);
+        float soft = 0.5 + max(fine.x, fine.y);
         float street = max(smoothstep(23.0 - soft, 23.0 + soft, q.x), smoothstep(30.0 - soft, 30.0 + soft, q.y));
         float tone = chance(floor(block)), part = chance(floor(p / 9.5) + 7.0);
         vec3 roof = vec3(0.011, 0.012, 0.015) * (0.5 + tone + 0.7 * part);

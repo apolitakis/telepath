@@ -75,7 +75,7 @@ export const SKY_STOOD = [
 const lamp = (x: number, y: number, z: number, color: number, power: number, w = 0.5, d = 0.5): Shine => ({ at: [x, y, z], size: [w, d], way: 'down', color, power, kind: 'lamp', own: true });
 /** Two poles, and where the cords between them, the sign and the house hang. */
 export const POLES = [[W + 0.75, z0 + 0.7], [W + 0.75, z1 - 0.7], [x1 - 0.4, z1 + 0.5], [x0 + 0.4, z1 + 0.5]] as const;
-export const FRONT = [['WAKE', D - 4.4, 7.4], ['UP', D - 10, 3.9]] as const;
+export const FRONT = [['WAKE', D - 4.4, 7.4], ['UP', D - 10, 5.6]] as const;
 export const FRONT_Z = S + 1.15;
 export const SKY_SHINES: readonly Shine[] = [
   // Over the edge of the lid, so that it also lights the ring. Flying in, you see it behind where you land.

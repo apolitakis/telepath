@@ -7,7 +7,7 @@ import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
-import { armed, newArm, stepGuns, type Arm } from './guns.ts';
+import { armed, newArm, stepGuns, type Arm, type GunId } from './guns.ts';
 import { Rng } from './rng.ts';
 import { moveBody, Space, type Door } from './solid.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
@@ -39,17 +39,21 @@ export interface Happening {
     | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'crawl' | 'resume' | 'grip' | 'push' | 'recoil' | 'kick' | 'thud' | 'boom' | 'burst'
     // A hand goes up against bullets, one stops, they fall, or go home, and one goes past. A gun leaves a hand. Nothing left, and somebody can't believe it.
     | 'palm' | 'stopped' | 'spill' | 'return' | 'close' | 'snatch' | 'spent' | 'awe'
-    // The player's gun, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.
+    // The player's guns, in guns.ts: out of the holster and back, a shot, nothing left, loading, and taken from a guard. Thrown, and it lands.
     | 'draw' | 'stow' | 'fire' | 'dry' | 'load' | 'loaded' | 'rob' | 'toss' | 'clatter'
-    // Where the bullet ends: in a wall, on armor, in a plate that breaks, in somebody.
-    | 'hole' | 'ping' | 'plate' | 'flesh';
+    // One shell goes in, a pump or a bolt is worked, shelves of guns rush in, and one is taken from them.
+    | 'feed' | 'rack' | 'racks' | 'choose'
+    // Where the bullet ends: in a wall, on armor, in a plate that breaks, in somebody, and a dart.
+    | 'hole' | 'ping' | 'plate' | 'flesh' | 'prick';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
   /** Which feeling moves, when one does. */
   feeling?: Feeling;
-  /** Which hand did it, when a power did. */
+  /** Which hand did it, when a power did, or one of two guns. */
   hand?: 'left' | 'right';
+  /** Which gun, when it was one. */
+  gun?: GunId;
   /** Whose, or -1. The player is 0. */
   who: number;
 }
@@ -246,6 +250,12 @@ export function step(w: World, input: InputFrame): void {
       input = { ...input, buttons: input.buttons & ~HANDS };
       p.pressed &= ~HANDS;
       p.held &= ~HANDS;
+    }
+    // Between the shelves they only choose.
+    if (w.arm.shelves) {
+      const busy = HANDS & ~BUTTON.gun;
+      input = { ...input, buttons: input.buttons & ~busy };
+      p.pressed &= ~busy;
     }
     if (!pick(w, input)) stepPowers(w, input);
     stepGuns(w, input);

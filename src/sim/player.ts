@@ -13,7 +13,7 @@ const RUN = 7;
 const CREEP = 2.3;
 const GRAVITY = 19;
 const JUMP = 6.7;
-const DASH_SPEED = 16;
+export const DASH_SPEED = 16;
 const DASH_TICKS = 9;
 const DASH_REST = 48;
 /** Jumping still works this long after walking off an edge, and a press counts this long before landing. */
@@ -39,6 +39,8 @@ export interface Player extends Body {
   dashRest: number;
   dashX: number;
   dashZ: number;
+  /** How fast a lunge through the air goes up or down. 0 for a plain dash. */
+  dashY: number;
   climb: Climb | null;
   offGround: number;
   wantJump: number;
@@ -76,8 +78,10 @@ export interface Gait {
   run: boolean;
   /** Whether a jump in the air takes off. */
   fly: boolean;
-  /** Weight is a habit: leaps, walls to run on, and hard landings. */
+  /** Weight is a habit, so a held jump leaps. */
   free?: boolean;
+  /** And there are walls to run on, and hard landings. */
+  tricks?: boolean;
   /** Something else is drinking from the same store, so feet on the ground don't fill it. */
   busy?: boolean;
 }
@@ -88,7 +92,7 @@ export type MoveEvent = 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'soar' | '
 
 export function newPlayer(x: number, y: number, z: number, yaw: number): Player {
   return {
-    x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: TALL, grounded: true, yaw, pitch: 0, low: 0, dash: 0, dashRest: 0, dashX: 0, dashZ: 0,
+    x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: TALL, grounded: true, yaw, pitch: 0, low: 0, dash: 0, dashRest: 0, dashX: 0, dashZ: 0, dashY: 0,
     climb: null, offGround: 0, wantJump: 0, airDash: true, flying: false, lift: 1, flown: 0, running: false, rise: 0, wall: null, wallRest: 0, drop: false,
     strode: 0, held: 0, pressed: 0,
     health: 100, hurtAt: -9999, hurtX: 0, hurtZ: 0, gone: false,
@@ -146,12 +150,13 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     p.dashX = l > 0.1 ? wx / l : -s;
     p.dashZ = l > 0.1 ? wz / l : -c;
     p.dash = DASH_TICKS;
+    p.dashY = 0;
     p.dashRest = DASH_REST;
     if (!p.grounded) p.airDash = false;
     tell('dash', 1);
   }
 
-  if (gait.free && freeBody(space, p, wx, wz, my, tell)) return;
+  if (gait.tricks && freeBody(space, p, wx, wz, my, tell)) return;
 
   if (p.dash > 0) {
     p.dash--;
@@ -159,7 +164,8 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     const v = p.dash > 2 ? DASH_SPEED * gait.speed : top + 2;
     p.vx = p.dashX * v;
     p.vz = p.dashZ * v;
-    p.vy = Math.max(p.vy, p.grounded ? 0 : -1);
+    if (p.dashY !== 0 && p.dash > 2) p.vy = p.dashY * gait.speed;
+    else p.vy = Math.max(p.vy, p.grounded ? 0 : -1);
   } else {
     // Just off a wall, the push is still yours.
     const grip = p.grounded ? 14 : p.wallRest > 0 ? 0.6 : 3.2;

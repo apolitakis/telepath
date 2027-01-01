@@ -7,6 +7,9 @@ export const CONTROLS: [Action, string][] = [
   ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['gun', 'Gun'], ['load', 'Reload'], ['lab', 'Powers and tools'], ['teach', 'Teach me this'], ['clip', 'Clip the last 5 seconds'], ['skip', 'Next song'], ['note', 'Leave a note'], ['freeze', 'Stop time'], ['minds', 'Show minds'],
 ];
 
+/** What some of them do with the basic powers. Those with no words have nothing to do then. */
+const BASIC: Partial<Record<Action, string>> = { spike: 'Kick', listen: 'Bullet Time', left: 'Stop Bullets', right: 'Send bullets back', next: '', system: '', minds: '' };
+
 /** What the lines in the world mean. */
 const LEGEND = (): HTMLElement => h('p.legend', null, h('i.gaze'), 'Somebody’s eyes', h('i.gun'), 'A gun', h('i.wire'), 'Your wire');
 
@@ -87,7 +90,7 @@ export class Pages {
     } else {
       const from = this.open === 'lab' ? this.tools() : [...(this.again ? [this.again] : []), ...(Object.keys(SETTINGS) as SettingName[]).flatMap((name) => (name === 'music' && this.song ? [this.setting(name), this.song] : [this.setting(name)]))];
       const list = h('div.rows', null, ...from.map((row) => this.row(row)));
-      const keys = h('div.keys', null, ...CONTROLS.filter(([action]) => this.device === 'keys' || ACTIONS[action][1] !== null).flatMap(([action, words]) => [prompt(action, this.device), h('span', null, words)]));
+      const keys = h('div.keys', null, ...CONTROLS.map(([action, words]): [Action, string] => [action, this.settings.powers === 0 ? BASIC[action] ?? words : words]).filter(([action, words]) => words && ( this.device === 'keys' || ACTIONS[action][1] !== null)).flatMap(([action, words]) => [prompt(action, this.device), h('span', null, words)]));
       const note = message ? h('p.small', null, message) : null;
       this.root.replaceChildren(this.open === 'lab'
         ? h('section.strip.lab', null, h('h1', null, 'Powers'), go, note, list, this.tip)

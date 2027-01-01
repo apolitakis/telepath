@@ -50,6 +50,8 @@ export interface Scene {
   /** What the wheel is set to, and who is already picked. */
   set?: Partial<Pick<Powers, 'thing' | 'rough' | 'shape' | 'whom'>>;
   moves: readonly Move[];
+  /** Only with the basic powers, or only with all of them. */
+  only?: 'basic' | 'all';
 }
 
 /** On the roof, x is to the right of the middle and z how far off, both from 0. */
@@ -87,6 +89,9 @@ const NOBODY: Aim = [DECK.x, 90, DECK.z - 40];
 type Loose = Omit<Scene, 'where' | 'start' | 'system' | 'hands'> & Partial<Pick<Scene, 'where' | 'start' | 'hands'>>;
 const scenes = (system: string, list: readonly Loose[], kit = system): Scene[] => list.map((s) => ({ where: 'roof', start: { ...DECK, z: DECK.z - 1 }, system, hands: kit ? hands(kit) : null, ...s }));
 
+/** What the demonstration shows, in order, with the basic powers or with all of them. */
+export const scenesFor = (basic: boolean): readonly Scene[] => DEMO.filter((s) => (basic ? s.system === 'lucid' && s.only !== 'all' : s.only !== 'basic'));
+
 export const DEMO: readonly Scene[] = [
   ...scenes('', [
     {
@@ -108,52 +113,66 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'leap', name: 'Leap', people: [guard(-1.8, 7.5, 150), guard(1.6, 8.4, 200), passerby(0.2, 10.4, 180)],
       moves: [
-        { say: 'Hold {jump}, and you go on rising', why: 'Weight is a habit', at: on(0, 8), press: 'jump', hold: 40, walk: [0, 0.75], wait: 6, after: on(0, 9) },
-        { say: 'Press {crouch} up there', why: 'You come down like a hammer', at: on(0, 9.4), press: 'crouch', hold: 6, after: on(0, 12), wait: 130 },
+        { say: 'Hold {jump} to Leap', why: 'The longer you hold it, the higher you go', at: on(0, 8), press: 'jump', hold: 40, walk: [0, 0.75], wait: 130, after: on(0, 9) },
+      ],
+    },
+    {
+      id: 'slam', name: 'Slam', only: 'all', people: [guard(-1.8, 7.5, 150), guard(1.6, 8.4, 200), passerby(0.2, 10.4, 180)],
+      moves: [
+        { say: 'Leap first', why: 'The higher you are, the harder you land', at: on(0, 8), press: 'jump', hold: 40, walk: [0, 0.75], wait: 6, after: on(0, 9) },
+        { say: 'Press {crouch} in mid-air to Slam', why: 'The landing throws everybody around you', at: on(0, 9.4), press: 'crouch', hold: 6, after: on(0, 12), wait: 130 },
       ],
     },
     {
       id: 'fly', name: 'Fly', where: 'plaza', start: { x: 2, y: 0, z: 12, yaw: 0.1 }, people: [],
       moves: [
-        { say: 'Jump, then {jump} in the air', why: 'You fly where you look', at: [0, 10, -10], press: 'jump', hold: 16, wait: 0 },
+        { say: 'Press {jump} in mid-air to Fly', why: 'You fly where you look', at: [0, 10, -10], press: 'jump', hold: 16, wait: 0 },
         { at: [0, 12, -10], press: 'jump', wait: 110, walk: [0, 1] },
-        { say: 'Solid ground gives your focus back', why: 'Without any you fall', at: [4, 2, -12], walk: [0.5, 0.8], wait: 130, after: [-6, 3, -14] },
+        { say: 'Land to refill your focus', why: 'Without focus you fall', at: [4, 2, -12], walk: [0.5, 0.8], wait: 130, after: [-6, 3, -14] },
       ],
     },
     {
       id: 'crawl', name: 'Bullet time', people: [guard(0, 12)],
       moves: [
-        { first: shoots(1), say: 'He sees you', at: 1, after: 1, wait: 400, until: (w) => w.shots.length > 0 && length(w.shots[0].x - w.player.x, w.shots[0].z - w.player.z) < 9 },
-        { say: 'Hold {listen}, and time crawls', why: 'For them, more than for you', at: 1, also: 'listen', press: 'listen', hold: 46, walk: [1, 0], after: 1, wait: 90 },
+        { first: shoots(1), say: 'The guard sees you', at: 1, after: 1, wait: 400, until: (w) => w.shots.length > 0 && length(w.shots[0].x - w.player.x, w.shots[0].z - w.player.z) < 9 },
+        { say: 'Hold {listen} for Bullet Time', why: 'You stay faster than everybody else', at: 1, also: 'listen', press: 'listen', hold: 46, walk: [1, 0], after: 1, wait: 90 },
       ],
     },
     {
-      id: 'stop', name: 'No', people: [guard(0.4, 10)],
+      id: 'stop', name: 'Stop Bullets', people: [guard(0.4, 10)],
       moves: [
-        { first: shoots(1), say: 'He’s about to shoot', at: 1, after: 1, wait: 300, until: (w) => w.people[0].gun.phase === 'aim' && w.people[0].gun.t < 30 },
-        { say: 'Hold {left} against his bullets', why: 'They stop, and wait for you', at: 1, press: 'left', hold: 400, enough: (w) => w.shots.filter((s) => s.held).length > 2 && w.shots.every((s) => s.held), wait: 0 },
-        { say: 'Then press {right}', why: 'Each one goes home', at: 1, also: 'left', press: 'right', after: 1, wait: 130 },
+        { first: shoots(1), say: 'The guard is about to shoot', at: 1, after: 1, wait: 300, until: (w) => w.people[0].gun.phase === 'aim' && w.people[0].gun.t < 30 },
+        { say: 'Hold {left} to Stop Bullets', why: 'They hang in the air as long as you hold it', at: 1, press: 'left', hold: 400, enough: (w) => w.shots.filter((s) => s.held).length > 2 && w.shots.every((s) => s.held), wait: 0 },
+        { say: 'Press {right} to send them back', why: 'Each one hits whoever fired it', at: 1, also: 'left', press: 'right', after: 1, wait: 130 },
       ],
     },
     {
-      id: 'lift', name: 'Hold', people: [guard(-2.4, 6.6, 170), guard(3.4, 9, 200)],
+      id: 'kick', name: 'Kick', only: 'basic', people: [guard(-1.6, 7, 180), guard(1.8, 9, 200)],
       moves: [
-        { say: 'Hold {left} at somebody', why: 'A helmet is no help against it', at: 1, press: 'left', hold: 100, drag: [DECK.x - 1.6, DECK.y + 2.9, DECK.z - 5], wait: 0 },
-        { say: 'Press {right}, and he flies', at: 2, also: 'left', press: 'right', after: 2, wait: 170 },
+        { say: 'Press {spike} to Kick', why: 'You lunge at whoever you look at', at: 1, press: 'spike', after: 1, wait: 110 },
+        { say: 'It works from the air too', at: 2, press: 'jump', hold: 26, wait: 4 },
+        { at: 2, press: 'spike', after: 2, wait: 150 },
       ],
     },
     {
-      id: 'push', name: 'Push', people: [guard(-1, 6, 180), guard(0.8, 6.8, 190), officer(0, 8.4)],
+      id: 'lift', name: 'Hold', only: 'all', people: [guard(-2.4, 6.6, 170), guard(3.4, 9, 200)],
       moves: [
-        { say: 'Press {right} at whoever stands there', why: 'Everybody beside them gets some of it', at: 2, press: 'right', after: 2, wait: 120 },
-        { say: 'With nobody there, you push the world', why: 'It weighs more than you', at: feet, press: 'right', after: on(0, 12), wait: 75 },
+        { say: 'Hold {left} on somebody to lift them', why: 'Helmets don’t protect them from it', at: 1, press: 'left', hold: 100, drag: [DECK.x - 1.6, DECK.y + 2.9, DECK.z - 5], wait: 0 },
+        { say: 'Press {right} to throw them', at: 2, also: 'left', press: 'right', after: 2, wait: 170 },
       ],
     },
     {
-      id: 'snatch', name: 'Take the gun', people: [guard(-0.4, 5.6, 180)],
+      id: 'push', name: 'Push', only: 'all', people: [guard(-1, 6, 180), guard(0.8, 6.8, 190), officer(0, 8.4)],
       moves: [
-        { say: 'Tap {left}, and his gun is gone', at: 1, press: 'left', after: 1, wait: 70 },
-        { say: 'Then run at him, and {dash}', why: 'Whoever you dash into flies', at: 1, walk: [0, 1], after: 1, wait: 90, until: (w) => length(w.people[0].x - w.player.x, w.people[0].z - w.player.z) < 4 },
+        { say: 'Press {right} on somebody to Push them', why: 'It also hits whoever stands beside them', at: 2, press: 'right', after: 2, wait: 120 },
+        { say: 'Press {right} at the ground to launch yourself', at: feet, press: 'right', after: on(0, 12), wait: 75 },
+      ],
+    },
+    {
+      id: 'snatch', name: 'Take the gun', only: 'all', people: [guard(-0.4, 5.6, 180)],
+      moves: [
+        { say: 'Tap {left} on a guard to take his gun', at: 1, press: 'left', after: 1, wait: 70 },
+        { say: 'Press {dash} into him to Kick', why: 'It sends him flying', at: 1, walk: [0, 1], after: 1, wait: 90, until: (w) => length(w.people[0].x - w.player.x, w.people[0].z - w.player.z) < 4 },
         { at: 1, press: 'dash', walk: [0, 1], after: 1, wait: 140 },
       ],
     },

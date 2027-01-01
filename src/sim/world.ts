@@ -6,6 +6,7 @@ import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
+import { strike } from './lucid.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { armed, newArm, stepGuns, type Arm } from './guns.ts';
 import { Rng } from './rng.ts';
@@ -241,6 +242,7 @@ export function step(w: World, input: InputFrame): void {
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
     }, w.place.air);
+    if (!armed(w)) strike(w, input);
     // Both hands hold the air.
     if (p.flying) {
       input = { ...input, buttons: input.buttons & ~HANDS };
@@ -249,7 +251,7 @@ export function step(w: World, input: InputFrame): void {
     }
     if (!pick(w, input)) stepPowers(w, input);
     stepGuns(w, input);
-    if (idle(w) && !armed(w)) stepSpike(w, input);
+    if (idle(w) && !armed(w) && !w.powers.basic) stepSpike(w, input);
     if (!w.keys && !w.powers.ride) {
       const fallen = w.people.find((o) => o.down && o.kind.gun && length(o.x - p.x, o.z - p.z) < 1.3 && Math.abs(o.y - p.y) < 1);
       if (fallen) {

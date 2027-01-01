@@ -25,6 +25,8 @@ export interface Step {
   /** Gets things ready. */
   begin?: (w: World) => void;
   done: (w: World, m: Learned) => boolean;
+  /** Only with the basic powers, or only with all of them. */
+  only?: 'basic' | 'all';
 }
 export interface Lesson {
   id: string;
@@ -35,6 +37,9 @@ export interface Lesson {
   start?: typeof DECK;
   steps: readonly Step[];
 }
+
+/** What a lesson goes through, with the basic powers or with all of them. */
+export const stepsFor = (plan: Lesson, basic: boolean): readonly Step[] => plan.steps.filter((s) => s.only !== (basic ? 'all' : 'basic'));
 
 const did = (w: World, what: Happening['what'], who?: number): boolean => w.happened.some((e) => e.what === what && (who === undefined || e.who === who));
 /** Turns somebody around, so that they don't see you, and makes them somebody who hunts you. */
@@ -70,23 +75,24 @@ export const LESSONS: readonly Lesson[] = [
       { say: 'Climb over with {jump}', why: 'Hold it in front of anything you could reach', mark: along(75.4), done: (w) => w.player.z < 76.5 },
       { say: 'Crawl under with {crouch}', mark: along(71.6), done: (w) => w.player.z < 72.5 },
       { say: 'Tap {dash} to dash', why: 'In the air too', mark: along(67.4), done: (w) => did(w, 'dash') },
-      { say: 'Somebody is behind that wall. Hold {listen}', why: 'What they think and feel shows, even through walls', mark: 1, done: (_, m) => m.listened > 80 },
-      { say: 'Go around, look at the guard and Spike him with {spike}', why: 'Three in a row go deep and break what he’s doing', mark: 2, done: (w) => did(w, 'crack') },
+      { only: 'all', say: 'Somebody is behind that wall. Hold {listen}', why: 'What they think and feel shows, even through walls', mark: 1, done: (_, m) => m.listened > 80 },
+      { only: 'all', say: 'Go around, look at the guard and Spike him with {spike}', why: 'Three in a row go deep and break what he’s doing', mark: 2, done: (w) => did(w, 'crack') },
     ],
   },
   {
     id: 'lucid', name: 'Lucid', hands: ['hold', 'push'],
     people: [guard(-1.6, 13, 180), guard(3.6, 10, 190)],
     steps: [
-      { say: 'Hold {jump}', why: 'As long as you hold it, you go on rising', done: (w) => did(w, 'leap') },
-      { say: 'Jump, and press {jump} again in the air', why: 'You fly where you look. {sprint} makes it fast', done: (w) => did(w, 'soar') },
-      { say: 'Leap once more, and press {crouch} up there', why: 'You land like a hammer', begin: land, done: (w) => did(w, 'slam') },
-      { say: 'He’s going to shoot. Hold {listen}', why: 'Time crawls, and the thin ring is how long you can keep it up', mark: 1, begin: (w) => shoots(w, 1), done: (w, m) => w.powers.slow === 1 && m.listened > 50 },
-      { say: 'Look at him and hold {left} when he fires', why: 'Bullets stop where your hand says so', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'stopped') },
-      { say: 'Stop them again, and press {right} as well', why: 'They go home', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'return') },
-      { say: 'Hold {left} at the other one, swing him, let go', why: 'Or press {right}, and he flies straight', mark: 2, begin: calmDown, done: (w) => did(w, 'thud') },
-      { say: 'Tap {left} at his gun', why: 'A quick press takes it. Without one, they’re pulled to you', mark: (w) => w.people.find((p) => !p.down && !p.disarmed) ?? null, begin: calmDown, done: (w) => did(w, 'snatch') },
-      { say: 'Press {right} at the ground', why: 'You push the world, and it weighs more. At people, they fly', done: (w) => did(w, 'recoil') || did(w, 'push') },
+      { say: 'Hold {jump} to Leap', why: 'The longer you hold it, the higher you go', done: (w) => did(w, 'leap') },
+      { say: 'Press {jump} in mid-air to Fly', why: 'You fly where you look. Hold {sprint} to go faster, {crouch} to come down', done: (w) => did(w, 'soar') },
+      { only: 'all', say: 'Leap, then press {crouch} in mid-air to Slam', why: 'The landing throws everybody around you', begin: land, done: (w) => did(w, 'slam') },
+      { say: 'The guard is about to shoot. Hold {listen} for Bullet Time', why: 'The ring in the middle shows your focus. Everything you do uses it', mark: 1, begin: (w) => shoots(w, 1), done: (w, m) => w.powers.slow === 1 && m.listened > 50 },
+      { say: 'Face the guard and hold {left} to Stop Bullets', why: 'Keep holding until they hang in the air', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'stopped') },
+      { say: 'Stop them again, then press {right} to send them back', why: 'Keep {left} held while you press it', mark: 1, begin: (w) => shoots(w, 1), done: (w) => did(w, 'return') },
+      { only: 'basic', say: 'Look at a guard and press {spike} to Kick', why: 'You lunge from a few steps away. It works from the air too', mark: (w) => w.people.find((p) => !p.down) ?? null, begin: calmDown, done: (w) => did(w, 'kick') },
+      { only: 'all', say: 'Hold {left} on the other guard to lift him', why: 'Let go to drop him, or press {right} to throw him', mark: 2, begin: calmDown, done: (w) => did(w, 'thud') },
+      { only: 'all', say: 'Tap {left} on a guard to take his gun', why: 'People without a gun are pulled to you', mark: (w) => w.people.find((p) => !p.down && !p.disarmed) ?? null, begin: calmDown, done: (w) => did(w, 'snatch') },
+      { only: 'all', say: 'Press {right} at the ground to Push', why: 'It launches you. Aimed at people, it throws them', done: (w) => did(w, 'recoil') || did(w, 'push') },
     ],
   },
   {

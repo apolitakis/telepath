@@ -107,6 +107,8 @@ export interface Powers {
   spent: boolean;
   /** Whether you fly with any powers in your hands, and not with Lucid alone. */
   wings: boolean;
+  /** Lucid with only its five plain powers: leap, fly, slow time, stop bullets, kick. Nothing else is there. */
+  basic: boolean;
   /** The last mind each hand reached, for the eyes to follow. */
   last: Record<Side, number>;
 }
@@ -126,7 +128,7 @@ export function newPowers(old?: Powers): Powers {
   return {
     left: old?.left ?? null, right: old?.right ?? null, rest: { left: 0, right: 0 }, rested: { left: 1, right: 1 }, want: { left: 0, right: 0 },
     carry: null, wires: [], loose: -1, draft: null, ride: null, trail: [], echo: null, blank: 0, hushed: 0, turned: 0, last: { left: -1, right: -1 },
-    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, wings: old?.wings ?? true,
+    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, wings: old?.wings ?? true, basic: old?.basic ?? false,
   };
 }
 
@@ -153,7 +155,7 @@ export function gaitOf(w: World, listening: boolean): Gait {
   const free = lucid(w);
   // While time crawls you crawl less than everybody else.
   const slow = (s.draft || s.dream ? 0.55 : free ? 1 + s.slow * 0.9 : listening ? 0.62 : 1) * (1 - s.choir.length * 0.045);
-  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: free || s.wings, free, busy: s.slow > 0 || s.grip !== null };
+  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: free || s.wings, free, tricks: free && !s.basic, busy: s.slow > 0 || s.grip !== null };
 }
 
 /** Everybody tied to this one, themselves first. The player is 0. */

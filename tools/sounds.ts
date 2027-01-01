@@ -12,6 +12,7 @@ import { FEELINGS } from '../src/audio/feelings.ts';
 import { CASTS, HITS, SOUNDS } from '../src/audio/sfx.ts';
 import { LEVELS } from '../src/audio/song.ts';
 import { TRACKS, type SongName } from '../src/audio/songs/index.ts';
+import { FIRING, PLACES, type Place } from '../src/listen/firing.ts';
 import { launch, serve } from './browser.ts';
 
 const OUT = 'out/sounds';
@@ -20,6 +21,7 @@ const decibels = (x: number): number => 20 * Math.log10(Math.max(x, 1e-9));
 
 type Job =
   | { name: string; sound: string; how: number; feeling?: string }
+  | { name: string; gun: string; part: 'shots' | 'reload'; place: Place; old: boolean }
   | { name: string; feeling: string }
   | { name: string; dive: number }
   | { name: string; song: SongName; level: number; from: number; bars: number };
@@ -54,6 +56,10 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     const { Minds } = (await load('/src/audio/minds.ts')) as typeof import('../src/audio/minds.ts');
     const { Wings } = (await load('/src/audio/wings.ts')) as typeof import('../src/audio/wings.ts');
     const { setRandom } = (await load('/src/audio/synth.ts')) as typeof import('../src/audio/synth.ts');
+    const { loadSamples } = (await load('/src/audio/samples.ts')) as typeof import('../src/audio/samples.ts');
+    const { FIRING, PLACES } = (await load('/src/listen/firing.ts')) as typeof import('../src/listen/firing.ts');
+    const { OLD_GUNS } = (await load('/src/listen/old-guns.ts')) as typeof import('../src/listen/old-guns.ts');
+    await loadSamples('/sounds/');
     let s = 42;
     setRandom(() => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
     let seconds = 3;
@@ -61,6 +67,14 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     if ('sound' in job) {
       const all = { ...sfx.SOUNDS, ...sfx.CASTS, ...sfx.HITS } as Record<string, import('../src/audio/sfx.ts').Sound>;
       play = (m) => all[job.sound](m, 0.02, { how: job.how, who: job.sound === 'hush' ? 0 : 1, feeling: job.feeling });
+    } else if ('gun' in job) {
+      seconds = 7;
+      // The limiter holds back whatever comes in its first moments, so the first shot waits for it.
+      const start = 0.5;
+      const all = { ...sfx.SOUNDS, ...(job.old ? OLD_GUNS : {}) } as Record<string, import('../src/audio/sfx.ts').Sound>;
+      play = (m) => {
+        for (const b of FIRING[job.gun][job.part]) all[b.what](m, start + b.at, { gun: job.gun, how: b.how, lean: b.lean, around: PLACES[job.place].around });
+      };
     } else if ('feeling' in job) {
       seconds = 8;
       // Five meters off to the right, while you Listen.
@@ -137,6 +151,11 @@ const jobs: Job[] = [
   ...Object.keys(CASTS).map((sound) => ({ name: `cast-${sound}`, sound, how: 1 })),
   ...Object.keys(HITS).map((sound) => ({ name: `jab-${sound}`, sound, how: 0.5 })),
   ...FEELINGS.map((feeling) => ({ name: `take-${feeling}`, sound: 'take', how: 1, feeling })),
+  ...Object.keys(FIRING).flatMap((gun): Job[] => [
+    ...(Object.keys(PLACES) as Place[]).map((place): Job => ({ name: `gun-${gun}-${place}`, gun, part: 'shots', place, old: false })),
+    { name: `gun-${gun}-reload`, gun, part: 'reload', place: 'street', old: false },
+  ]),
+  { name: 'gun-pistol-old', gun: 'pistol', part: 'shots' as const, place: 'street' as const, old: true },
   ...FEELINGS.map((feeling) => ({ name: `mind-${feeling}`, feeling })),
   ...[0, 1].map((dive) => ({ name: dive ? 'wings-dive' : 'wings-cruise', dive })),
   ...Object.entries(TRACKS).flatMap(([song, track]) => LEVELS.map((label, level) => ({

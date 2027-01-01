@@ -23,9 +23,9 @@ interface Voice {
 }
 
 const VOICES: Record<string, Voice> = {
-  pistol: { loud: 0.72, echoes: 5, air: 0.5, brass: 0.46, dip: [0.45, 0.14] },
+  pistol: { loud: 0.84, echoes: 5, air: 0.5, brass: 0.46, dip: [0.45, 0.14] },
   taken: { loud: 0.74, echoes: 2, air: 0.34, brass: 0.5, dip: [0.45, 0.1] },
-  revolver: { loud: 0.98, echoes: 6, air: 0.7, brass: 0, dip: [0.65, 0.24] },
+  revolver: { loud: 1.04, echoes: 6, air: 0.7, brass: 0, dip: [0.65, 0.24] },
   twins: { loud: 0.56, echoes: 1, air: 0.26, brass: 0.44, dip: [0.4, 0.08] },
   shotgun: { loud: 1.08, echoes: 6, air: 0.75, brass: 0, dip: [0.75, 0.3] },
   carbine: { loud: 0.84, echoes: 3, air: 0.45, brass: 0.48, dip: [0.5, 0.12] },
@@ -88,7 +88,7 @@ function answer(m: Mixer, t: number, gun: string, from: AudioNode, place: Around
   const v = VOICES[gun];
   const { street, room } = airOf(m);
   if (place.roof > 0) chain(from, gain(ctx, v.air * 0.9 * place.roof), room);
-  const open = (1 - place.roof) * (0.35 + 0.65 * place.street);
+  const open = (1 - place.roof) * (0.1 + 1.3 * place.street);
   if (open > 0) chain(from, gain(ctx, v.air * 0.8 * open), street);
   for (const e of place.echoes.slice(0, v.echoes)) {
     const dull = filter(ctx, 'lowpass', 900 + 5200 / (1 + e.path / 30), 0.5);
@@ -116,7 +116,10 @@ function thing(m: Mixer, to: AudioNode, t: number, what: string, peak: number, h
   return sample(m.ctx, to, t, 'hands', 'things', what, { peak: peak * 2, loose: 0.08, ...how });
 }
 const cloth = (m: Mixer, to: AudioNode, t: number, peak: number): void => {
-  if (!thing(m, to, t, 'cloth', peak)) hiss(m, to, t, 'bandpass', 900, 2000, 1.2, 0.16, peak * 0.6, 0.05);
+  // Without the rumble that a microphone hears in a sleeve.
+  const thin = filter(m.ctx, 'highpass', 320, 0.6);
+  thin.connect(to);
+  if (!thing(m, thin, t, 'cloth', peak * 1.3)) hiss(m, to, t, 'bandpass', 900, 2000, 1.2, 0.16, peak * 0.6, 0.05);
 };
 
 // --- Shots ---

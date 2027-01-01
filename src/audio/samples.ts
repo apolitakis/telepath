@@ -1,4 +1,4 @@
-import SHEETS from '../assets/gun-sounds.json';
+import SHEETS from '../assets/gun-sounds.json' with { type: 'json' };
 import { gain, vary, type Ctx } from './synth.ts';
 
 /**

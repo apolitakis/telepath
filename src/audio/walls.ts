@@ -18,7 +18,7 @@ export interface Echo {
 export interface Around {
   /** 0 under the open sky, 1 under a roof. */
   roof: number;
-  /** 0 with nothing around, 1 in a canyon of towers. */
+  /** 0 with nothing around, and closer to 1 the closer the walls stand. */
   street: number;
   echoes: Echo[];
 }
@@ -47,7 +47,8 @@ export function around(feel: Feeler, at: Spot, ears: Ears): Around {
     const [dx, dy, dz] = [Math.sin(a) * 0.985, 0.17, Math.cos(a) * 0.985];
     const t = feel(at.x, at.y, at.z, dx, dy, dz, FAR);
     if (t === null) continue;
-    walls += 1 / WAYS;
+    // Walls far away leave the air between them empty.
+    walls += 25 / (25 + t) / WAYS;
     const [x, y, z] = [at.x + dx * t, at.y + dy * t, at.z + dz * t];
     const path = t + Math.hypot(x - ears.x, y - ears.y, z - ears.z);
     const late = (path - direct) / SOUND;

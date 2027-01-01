@@ -2,6 +2,7 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **On your wide screen, should the menu sit at the screen's edge or where a 16:9 screen would end?** Default: where 16:9 would end, with black to its left, as most games place menus on ultrawide
 - **Do the menus and tutorials read right now?** Default: the wording of shipped first-person games, by the rules in `docs/WRITING.md`. Menu names are in Title Case
 - **Should the strange names go too: Spike, Borrow, Knot, Dream, Choir?** Default: they stay. Only the words around them became plain
 - **Should your arms show when you walk, or only when you run?** Default: only when you run, climb, fall, get hit or use a power

@@ -6,6 +6,7 @@ import { PLAYER } from '../sim/mind.ts';
 import type { Bark, Person } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
 import { h } from './dom.ts';
+import { ui } from './fit.ts';
 
 const at = new Vector3();
 const ahead = new Vector3();
@@ -56,15 +57,15 @@ export class Voices {
       }
       tag.root.hidden = false;
       at.set(head.x, head.y + 0.5, head.z).project(camera);
-      const scale = Math.max(0.62, Math.min(1.15, 7 / far));
+      const scale = Math.max(0.62, Math.min(1.15, 7 / far)) * ui;
       const said = says ? sayingOf(p, says.text, says.tick) : '';
       // Words stay on the screen as long as the head does.
-      const room = Math.min(innerWidth / 2, said.length * 5 * scale + 22);
+      const room = Math.min(innerWidth / 2, said.length * 5 * scale + 22 * ui);
       const raw = (at.x * 0.5 + 0.5) * innerWidth;
       const x = said && raw > 0 && raw < innerWidth ? Math.max(room, Math.min(innerWidth - room, raw)) : raw;
       let y = (0.5 - at.y * 0.5) * innerHeight;
       // Two people close together: the later word moves up.
-      for (const t of taken) if (Math.abs(t.x - x) < 150 && Math.abs(t.y - y) < 30) y = t.y - 32;
+      for (const t of taken) if (Math.abs(t.x - x) < 150 * ui && Math.abs(t.y - y) < 30 * ui) y = t.y - 32 * ui;
       taken.push({ x, y });
       const { x: cx, y: cy, z: cz } = camera.position;
       tag.root.classList.toggle('unseen', !w.space.clear(cx, cy, cz, head.x, head.y + 0.1, head.z));

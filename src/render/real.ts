@@ -444,6 +444,13 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
         c += HAIRY * f1 * reflected(vPlace, way, rough, bounced) * mix(0.35, 1.0, open) * (vSoft < 0.2 ? 0.4 : 1.0);
         c += HAIRY * f * strong * min(glint(n, look, lamp.xyz, max(rough, 0.22)) * 3.1416, 9.0) * open;
         c += f1 * gleam(vPlace, way, rough) * (1.0 - rough) * 3.0;
+        #if defined(FLEET) && defined(MAP)
+          // Over the paint lies clear lacquer, smoother than what is under it and dull where there is dirt. From the sides and from below, a whole city shines on it.
+          float lacquer = t.a * (1.0 - smoothstep(0.35, 0.75, rough));
+          c *= 1.0 - 0.3 * lacquer;
+          c += (0.055 + 0.8 * edgeOn) * lacquer * (reflected(vPlace, way, 0.05, bounced) + gleam(vPlace, way, 0.1) * 2.0) * mix(0.5, 1.0, open);
+          c += color * (1.0 - metal) * open * vec3(0.085, 0.075, 0.08) * (1.0 - 0.7 * max(0.0, n.y)) * smoothstep(3.0, 14.0, vPlace.y);
+        #endif
         c += f * sunColor * shade * glint(n, look, sunWay, rough) * 3.1416;
         #ifdef HAIR
           // Each strand is a thin glass rod: a white line across all of them where the light meets their skin, and under it
@@ -464,7 +471,11 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
           c += sheen * open;
         #endif
         // Light from behind catches the edge of wet cloth.
-        c += (color * 0.5 + 0.05) * pow(1.0 - max(0.0, dot(n, look)), 3.0) * (air(vPlace, -look) * 1.5 + bounced * 0.5) * mix(0.4, 1.0, open);
+        float fuzzy = 1.0;
+        #if defined(FLEET) && defined(MAP)
+          fuzzy = 1.0 - t.a;
+        #endif
+        c += fuzzy * (color * 0.5 + 0.05) * pow(1.0 - max(0.0, dot(n, look)), 3.0) * (air(vPlace, -look) * 1.5 + bounced * 0.5) * mix(0.4, 1.0, open);
         #ifdef GLOWS
           vec3 lit = texture2D(glows, vUv).rgb;
           #ifdef FLEET

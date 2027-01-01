@@ -162,6 +162,10 @@ export const PROPS: readonly Prop[] = [
   { file: 'gas', at: [-14, 0, -17], turn: 90 }, { file: 'gas', at: [18, 0, -19.4], turn: -90 },
   // Out of the kitchen, over the gas.
   { file: 'hood', at: [-14, 2.9, -18.2], turn: 90 }, { file: 'hood', at: [-21, 3.1, 10], turn: 0 }, { file: 'hood', at: [18, 3, -20.6], turn: -90 },
+  // The noodle kitchen: where it's hot, where it's cold and where it's wet, shelves behind, and the small things on counter and tables.
+  { file: 'prep', at: [-26.6, 0, 3.5], turn: 90 }, { file: 'range', at: [-26.6, 0, 0.5], turn: 90 }, { file: 'sink', at: [-26.6, 0, -2.5], turn: 90 },
+  { file: 'larder', at: [-27.7, 0, -0.25], turn: 90 }, { file: 'larder', at: [-27.7, 0, -2.75], turn: 90 }, { file: 'larder', at: [-24.25, 0, 7.02], turn: 0 },
+  ...[-1.75, 1.25, 2.75].map((z, i): Prop => ({ file: 'condiments', at: [-21.46, 1.02, z], turn: 88 + i * 3 })),
   // Behind the kitchens, and where scooters get a full battery.
   { file: 'dumpster', at: [-13.8, 0, -23.8], turn: 90 }, { file: 'dumpster', at: [17.95, 0, -12.2], turn: -90 }, { file: 'battery', at: [-13.8, 0, -21.8], turn: 90 },
   // What nobody has come to fetch.

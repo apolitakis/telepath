@@ -13,7 +13,7 @@ interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix
 /** What has a light file beside it, for the ones far away. */
 const LIGHT = new Set(['bags', 'battery', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'cctv', 'chair', 'chiller', 'condiments', 'cooler', 'crate', 'dish', 'downpipe', 'dumpster', 'fruit', 'gas', 'gate', 'gun', 'hood', 'hydrant', 'larder', 'lightbox', 'lockers', 'meter', 'newsrack', 'prep', 'railing', 'range', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'snacks', 'steamer', 'stool', 'streetlamp', 'tank', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'van', 'vending', 'wallmap', 'wreck']);
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
-const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood'];
+const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller'];
 /** Meters from which on nobody can tell: the light ones, and the lightest. */
 const FROM = [8, 30];
 const parts = new Map<string, Part[]>();

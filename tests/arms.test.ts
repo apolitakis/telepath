@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Arms, type Move } from '../src/render/arms.ts';
+import { Arms, aside, type Move } from '../src/render/arms.ts';
 import { Hand, POSES } from '../src/render/hands.ts';
 import { newPlayer, type Player } from '../src/sim/player.ts';
 
@@ -61,5 +61,25 @@ describe('arms', () => {
     hand.go(POSES.jab, 2600, 0.85);
     hand.update(DT * 2, [0, 0, 0], [0, 0, 0]);
     expect(top(hand)).toBeGreaterThan(-1);
+  });
+
+  it('stay near the edges on a wide screen, and never show where the sleeve ends', () => {
+    for (const aspect of [4 / 3, 16 / 9, 43 / 18, 32 / 9]) {
+      const wide = new PerspectiveCamera(52, aspect, 0.01, 10);
+      wide.updateMatrixWorld();
+      for (const name of ['front', 'low', 'aloft', 'brace', 'flinch', 'slow', 'listen'] as const) {
+        const hand = new Hand(1);
+        hand.snap(aside(POSES[name], aspect));
+        hand.update(0, [0, 0, 0], [0, 0, 0]);
+        hand.root.updateMatrixWorld(true);
+        expect(hand.palm(new Vector3()).project(wide).x, `${name} at ${aspect}`).toBeGreaterThan(0.3);
+        // The sleeve is 47 cm long behind the wrist and 13 cm thick.
+        for (let i = 0; i < 12; i++) {
+          const end = hand.root.localToWorld(new Vector3(Math.cos(i * 0.524) * 0.067, Math.sin(i * 0.524) * 0.067 - 0.02, 0.466));
+          const shown = end.z < -0.01 && Math.max(...end.project(wide).toArray().slice(0, 2).map(Math.abs)) < 1;
+          expect(shown, `${name} at ${aspect}`).toBe(false);
+        }
+      }
+    }
   });
 });

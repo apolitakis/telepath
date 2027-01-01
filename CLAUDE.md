@@ -59,7 +59,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `python3 tools/forge/prop.py <name>` | Rebuilds a real thing from its card, in Blender's Python. The loop and how to bring it into the game are in `docs/NIGHT.md` |
 | `node tools/grip/run.ts solve` | Closes the hands around the guns again, after a change to either. Pictures in `out/grips` |
 
-Address options: `?map=crossing` `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?minds`. The full list is `src/app/options.ts`.
+Address options: `?map=crossing` `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?minds`. The full list is `src/app/options.ts`.
 
 ## Keeping this file useful
 

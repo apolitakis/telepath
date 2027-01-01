@@ -109,6 +109,8 @@ class Grid {
 /** Everything that stands still, plus the doors. All of it upright boxes, so every question has an exact answer. */
 export class Space {
   readonly doors: Door[];
+  /** What drives around, as boxes that change from tick to tick. Bodies bump into them, eyes and thoughts don't. */
+  readonly movers: Box[] = [];
   /** What is close together, and what lies far around it in squares eight times as wide. */
   private readonly grids: readonly Grid[];
   private readonly near: Box[] = [];
@@ -125,6 +127,7 @@ export class Space {
     out.length = 0;
     for (const g of this.grids) g.around(x0, z0, x1, z1, out);
     if (doors) for (const door of this.doors) if (door.swing < 0.6 && door.box.x1 > x0 && door.box.x0 < x1 && door.box.z1 > z0 && door.box.z0 < z1) out.push(door.box);
+    if (doors) for (const b of this.movers) if (b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1) out.push(b);
     return out;
   }
 
@@ -186,6 +189,7 @@ export class Space {
     const solid = (b: Box): void => { if (!(throughClear && b.clear)) test(b); };
     for (const g of this.grids) g.along(x, z, dx, dz, () => best, solid);
     for (const door of this.doors) if (door.swing < 0.6) test(door.box);
+    if (!throughClear) for (const b of this.movers) test(b);
     if (!found) return null;
     const side = (k: number, d: number): number => (axis === k ? -Math.sign(d) : 0);
     return { t: best, nx: side(0, dx), ny: side(1, dy), nz: side(2, dz), box: found };

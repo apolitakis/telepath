@@ -2,10 +2,12 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **A wider screen than 16:9 shows more at the sides,** 2027-01-01. The field of view was the width of any screen, so Alex's 3440 x 1440 was zoomed in. It now names the width on a 16:9 screen. Undo `Math.min(16 / 9` in `src/render/view.ts`
 - **Menus and tutorials are written the way shipped games write them,** 2027-01-01. Alex asked for a conventional tone. Every line a player reads was reworded to the rules in `docs/WRITING.md`: the input and the action, standard names, Off to High. What people say and think in the world keeps its own voice. Undo by reverting the commit that added `docs/WRITING.md`
 - **Settings have five tabs, and the pause menu is short,** 2027-01-01. Twenty-five settings in one list under the pause was the least conventional part of the layout. Now: Resume, Restart, Settings, Controls, Debug Menu, with Gameplay, Controls, Video, Audio and Accessibility inside Settings, Back one level up, and the buttons at the foot of each page. City Theme moved to the debug menu only. Undo `group` in `src/app/settings.ts` and `fill` in `src/ui/pages.ts`
 - **The title reads left to right, and its button says Play,** 2027-01-01. The word stood on its side and was cut off on a screen 720 pixels high. Undo `.strip.title h1` in `src/ui/theme.css`
 - **Power names stay, the words around them change,** 2027-01-01. Feeling is Emotion on screen, a system is a power set, a half is a power, Mixed hands is Custom. Renaming Spike or Borrow would be design, not tone. Undo in `src/content/kits.ts` and `systems.ts`
+- **On a wider screen the arms are farther out,** 2027-01-01. Alex plays at 3440 by 1440, where they stood halfway to the middle. Climbing hands stay on the real edge. Undo `aside` in `src/render/arms.ts`
 - **Cars are worth looking into, and somebody repairs them,** 2027-01-01. The garage held twelve of the same taxi with black glass. Now a tiny car from the sixties, a black wedge from the eighties and the taxi share one builder with seats, dashboards and clear glass. A mechanic has a corner on the first floor, with the wedge in the air. Undo `RACK` and `parked` in `src/content/district.ts`
 - **Your hands hang out of view until you use them,** 2027-01-01. Alex: nobody holds their hands up like that. Standing, walking and crouching show no hands. A sprint swings fists at the edges, a fall, a dash and a hard landing bring the arms out at the sides, and a climb plants them wider apart. Undo `src/render/arms.ts`, and `down` in `POSES`
 - **A hand stays up for a second after a power, then sinks,** 2027-01-01. Without it, powers in a row would make the hand go up and down each time. Undo `LINGER` in `src/render/arms.ts`
@@ -206,3 +208,15 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Hold takes the part you point at,** and it lifts the fallen too. Undo in `seize` and `bodyAhead`, `src/sim/limp.ts`
 - **Anybody who falls more than about a floor goes limp,** pushed or not, and it hurts as if they were thrown. Undo with `TRIP`, `src/sim/people.ts`
 - **No setting for it.** It's part of the rules, and a body at rest costs nothing
+
+## Police
+
+- **No stars. The police know what they are told.** A witness calls, and what gets through makes the threat grow: Disturbance, Dangerous person, Telepath, Threat to the city, Act of war. Nobody sees you, nobody comes. The rules are `src/sim/alarm.ts` and the numbers `src/content/alarm.ts`
+- **What a caller feels is how they tell it.** Fear counts 1.7 times and may skip a step, calm is a false alarm and takes one back, longing forgets why they called. So every kit has a way to stop a call
+- **Police who go silent are news too.** Knocking a squad out quietly buys time, and not for long
+- **What you did decides who comes.** Fly, and a gunship comes a step early. Use powers on minds, and the officer wears a helmet
+- **Every vehicle has one person inside, and no other brain.** Scared gunners pull back, calm ones hold fire, sad ones land. Pull them out with Hold, or ride them and drive
+- **After 20 seconds without news the drawing fades,** about a step in 15 to 40 seconds
+- **Off in lessons, in the demonstration and on the rooftop.** The setting Police turns it off everywhere. Wanted Level in the debug menu goes straight to a step, `?wanted=5` too
+- **Vehicles hover** because the plaza has stairs and canals, and no street a wheel could use. Six models of our own, with no real maker's marks: `art/props/patrol`, `gunship`, `doorgun`, `hovertank`, `tankturret`, `tankgun`
+- **To delete it:** `src/sim/alarm.ts` and `vehicles.ts`, `src/content/alarm.ts`, `src/render/vehicles.ts`, `src/audio/engines.ts` and `police.ts`, `src/ui/wanted.ts`, then what no longer compiles

@@ -43,6 +43,15 @@ export interface Memory {
   who: number;
   x: number; y: number; z: number;
 }
+/** What somebody saw you do that the police would want to hear of. */
+export type Deed = 'gun' | 'flight' | 'force' | 'mind' | 'hurt' | 'body' | 'war';
+export interface Tale {
+  deeds: { what: Deed; much: number; tick: number }[];
+  /** Where it was. */
+  x: number; y: number; z: number;
+  /** Not before this tick do they try to call. */
+  from: number;
+}
 /** Half a minute. */
 export const MEMORY = 1800;
 
@@ -77,6 +86,8 @@ export interface Mind {
   plans: Wish[];
   /** Remembers: the last half minute, oldest first. */
   remembers: Memory[];
+  /** What they would tell the police, until they have. */
+  tale: Tale | null;
   /** Lies that broke make it harder to fool, 0 to 1. */
   wary: number;
   /** Knows how to fight and whom to call. A mind takes that along into another body. */
@@ -84,7 +95,7 @@ export interface Mind {
 }
 
 export function newMind(temper: Feels, trained = false): Mind {
-  return { sees: new Map(), where: new Map(), sides: new Map(), feels: { ...temper }, temper: { ...temper }, wants: { do: 'post' }, next: null, plans: [], remembers: [], wary: 0, trained };
+  return { sees: new Map(), where: new Map(), sides: new Map(), feels: { ...temper }, temper: { ...temper }, wants: { do: 'post' }, next: null, plans: [], remembers: [], tale: null, wary: 0, trained };
 }
 
 /** The same mind once more, for a body that shares it. */
@@ -103,6 +114,7 @@ export function believe(m: Mind, who: number, x: number, y: number, z: number, s
 }
 
 export function remember(m: Mind, what: Memory['what'], tick: number, who: number, x: number, y: number, z: number): void {
+  if (what === 'blank') m.tale = null;
   // The same thing twice in a row is one memory that lasts longer. Every wound counts, though.
   const last = m.remembers.findLast((e) => e.what === what && e.who === who);
   if (last && what !== 'hurt' && tick - last.tick < 90) Object.assign(last, { tick, x, y, z });

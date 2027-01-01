@@ -17,6 +17,12 @@ export function farBoxes(): readonly Box[] {
   return (solids ??= [...mile().solids, ...TOWERS.filter((t) => !t.bare).flatMap((t) => towerBoxes(t, builtOf(t)))]);
 }
 
+/** Every house and tower as one upright block, for flyers to keep off. */
+export const mileHulls = (): { x: number; z: number; w: number; d: number; h: number }[] => [
+  ...[...TOWERS, ...mile().houses.flatMap((h) => h.tower ?? [])].map(({ x, z, w, d, h, y = 0 }) => ({ x, z, w, d, h: Math.max(0, y) + h })),
+  ...mile().houses.map(({ x0, z0, x1, z1, top }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: top })),
+];
+
 /** Where the mile ends, the city doesn't: three rows of towers on every side, for the skyline only. */
 export const BEYOND: readonly Tower[] = ((): Tower[] => {
   const rnd = dice(990);

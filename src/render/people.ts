@@ -63,6 +63,12 @@ const STANCES = {
   greet: { ...STAND, handR: [0.24, 0.84, -0.1], handL: [-0.34, 1.78, -0.16], lean: -0.04, nod: -0.06, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
   /** Whose are these? */
   hands: { ...STAND, handR: [0.13, 1.28, -0.34], handL: [-0.13, 1.3, -0.34], lean: 0.12, nod: 0.5, hunch: 0.2, sink: 0.03, gunDown: 1.45, gunSide: 0.5 },
+  /** On the phone with the police, and a radio at the shoulder. */
+  call: { ...STAND, handR: [0.13, 1.6, -0.1], handL: [-0.16, 1.18, -0.24], lean: 0.1, nod: 0.12, hunch: 0.5, gunDown: 1.2, gunSide: 0.4 },
+  radio: { ...STAND, handR: [0.2, 1.05, -0.24], handL: [-0.13, 1.45, -0.15], lean: 0.05, nod: 0.18, hunch: 0.2, gunDown: 0.9, gunSide: 0.5 },
+  /** Both hands on a gun that hangs in a door, and both on the rim of a hatch. */
+  door: { ...STAND, handR: [0.07, 1.16, -0.44], handL: [-0.07, 1.16, -0.44], lean: 0.16, nod: 0.02, hunch: 0.3, sink: 0.05, gunDown: 0, gunSide: 0 },
+  hatch: { ...STAND, handR: [0.3, 1.0, -0.26], handL: [-0.3, 1.0, -0.26], lean: 0.08, nod: 0.02, hunch: 0.15, gunDown: 0, gunSide: 0 },
   daze: { ...STAND, handR: [0.13, 1.66, -0.1], handL: [-0.13, 1.68, -0.1], lean: 0.12, nod: 0.25, hunch: 0.6, sink: 0.08, gunDown: 1.2, gunSide: 0.6 },
   crack: { ...STAND, handR: [0.3, 1.0, -0.22], handL: [-0.3, 1.06, -0.18], lean: 0.42, nod: 0.5, hunch: 0, sink: 0.36, gunDown: 1.3, gunSide: 0.6 },
 } as const satisfies Record<string, Stance>;
@@ -91,6 +97,8 @@ export interface Shown {
   mark?(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void;
   /** Somebody took their gun. */
   disarm?(): void;
+  /** What they stand in. */
+  mans?: 'gunship' | 'tank' | 'patrol';
   /** A dart stays where it went in. */
   stick?(place: Vector3, way: Vector3): void;
 }
@@ -209,6 +217,7 @@ class Body implements Shown {
     this.reach(p);
     this.from = this.to;
   }
+  mans?: 'gunship' | 'tank' | 'patrol';
   private phone: Group | null = null;
   private shot = false;
   /** Shows what was done to it. */
@@ -238,6 +247,8 @@ class Body implements Shown {
     if (p.says?.text === 'hands' && this.tick - p.says.tick < 100) return STANCES.hands;
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
     const rules = ruling(p.mind);
+    if (p.aboard && rules !== 'fear' && rules !== 'grief') return this.mans === 'tank' ? STANCES.hatch : STANCES.door;
+    if (p.report > 0) return this.gun ? STANCES.radio : STANCES.call;
     if (p.gun.phase === 'aim' || p.gun.phase === 'fire') return STANCES.aim;
     if (p.mind.wants.do === 'meet') return Math.hypot(p.vx, p.vz) > 0.5 ? STANCES.longing : STANCES.greet;
     if (rules === 'fear') return p.low > 0.5 ? STANCES.cower : STANCES.fear;
@@ -277,7 +288,7 @@ class Body implements Shown {
     /** A direction in the world, as right and back in the figure's own space. */
     const own = (x: number, z: number): [number, number] => [x * c - z * s, x * s + z * c];
 
-    if (p.disarmed !== this.bare) this.disarm(this.bare = p.disarmed);
+    if ((p.disarmed || p.aboard > 0) !== this.bare) this.disarm(this.bare = !this.bare);
     if (p.knock.tick !== this.knocked && p.knock.tick > 0) {
       this.knocked = p.knock.tick;
       const [x, z] = own(p.knock.x, p.knock.z);
@@ -412,7 +423,7 @@ class Body implements Shown {
       this.gunShade.position.copy(this.gun.position);
       this.gunShade.quaternion.copy(this.gun.quaternion);
     }
-    const reading = go('reading', stance === PHONE && !limp ? 1 : 0, 7);
+    const reading = go('reading', (stance === PHONE || stance === STANCES.call) && !limp ? 1 : 0, 7);
     const crossed = go('crossed', stance === IDLE[2] && !limp ? 1 : 0, limp ? 60 : 6);
     const along = new Vector3(-0.25, 0.75, -0.62).normalize();
     if (this.phone) {
@@ -557,6 +568,8 @@ export class Crowd {
   private readonly at = new Vector3();
   private readonly ball = new Sphere();
   private world: World | null = null;
+  /** Whose body is whose: a number can go to somebody new. */
+  private readonly whose = new Map<number, Person>();
   private seconds = 0;
   private empty: { p: Person; body: Body } | null = null;
 
@@ -575,14 +588,16 @@ export class Crowd {
       this.since.clear();
     }
     // Whoever is new, at the start or later. Somebody else on the same way through the city needs no scars.
-    for (const p of w.people) if (!this.bodies.has(p.id) || (this.since.get(p.id) ?? 0) !== p.since) {
+    for (const p of w.people) if (!this.bodies.has(p.id) || this.whose.get(p.id) !== p || this.since.get(p.id) !== p.since) {
       const old = this.bodies.get(p.id);
+      const same = this.whose.get(p.id) === p;
       this.since.set(p.id, p.since);
-      if (old instanceof Body && !old.marked) continue;
+      if (same && old instanceof Body && !old.marked) continue;
       if (old) {
         this.group.remove(old.group);
         this.shade.remove(old.shade);
       }
+      this.whose.set(p.id, p);
       const body: Shown = p.kind.flies ? new Drone(p) : new Body(p);
       this.bodies.set(p.id, body);
       this.group.add(body.group);
@@ -594,19 +609,19 @@ export class Crowd {
       const body = this.bodies.get(p.id)!;
       // Nobody draws those at the other end of a large city, nor who walks far behind you.
       const far = eye ? Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) : 0;
-      if (far > 260 || (far > 30 && seen && !seen.intersectsSphere(this.ball.set(this.at.set(p.x, p.y + 1, p.z), 4)))) {
+      if (p.gone || far > 260 || (far > 30 && seen && !seen.intersectsSphere(this.ball.set(this.at.set(p.x, p.y + 1, p.z), 4)))) {
         body.group.visible = body.shade.visible = false;
         body.head.set(p.x, headOf(p), p.z);
         continue;
       }
-      body.shade.visible = true;
+      body.group.visible = body.shade.visible = true;
       body.update(p, w.tick, part, dt, seconds, eye);
       // From behind their eyes, their own head would be in the way.
       body.group.visible = !p.ridden;
     }
     if (eye) {
       // The closest few, and you, for the shade around their feet.
-      const near = w.people.filter((p) => !p.kind.flies && !p.ridden).map((p) => ({ p, far: Math.hypot(p.x - eye.x, p.z - eye.z) })).toSorted((a, b) => a.far - b.far);
+      const near = w.people.filter((p) => !p.kind.flies && !p.ridden && !p.gone && !p.aboard).map((p) => ({ p, far: Math.hypot(p.x - eye.x, p.z - eye.z) })).toSorted((a, b) => a.far - b.far);
       const { standA, standB } = shared;
       standA.value.forEach((a, i) => {
         const p = near[i - 1]?.p;

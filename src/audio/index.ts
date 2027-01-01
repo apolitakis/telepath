@@ -3,6 +3,7 @@ import { Heat } from './heat.ts';
 import { Minds, type Mind } from './minds.ts';
 import { createMixer, type Mixer } from './mixer.ts';
 import { Player } from './player.ts';
+import { nodesAlive, note } from './release.ts';
 import { SOUNDS, type SoundName } from './sfx.ts';
 import { SONGS, TRACKS, type SongName } from './songs/index.ts';
 import { seenFrom, type Ears } from './space.ts';
@@ -74,6 +75,8 @@ export class Sound {
   private slow = 0;
   /** Seconds until your heart beats again, which you only hear in slow time. */
   private heart = 0;
+  private clock: { wall: number; sound: number } | null = null;
+  private lost = 0;
 
   constructor(settings: { volume: number; music: number }) {
     this.settings = settings;
@@ -126,6 +129,7 @@ export class Sound {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
+    this.measure(this.mixer.ctx);
     this.setVolumes(this.mixer);
     const before = this.heat.level;
     const level = this.heat.update(tension, this.mixer.ctx.currentTime);
@@ -161,9 +165,25 @@ export class Sound {
 
   /** One sound by name, in the middle unless it gets a place. */
   play(name: SoundName, options: Parameters<(typeof SOUNDS)[SoundName]>[2] = {}): void {
-    if (!this.mixer || this.mixer.ctx.state !== 'running') return;
-    const now = this.mixer.ctx.currentTime;
-    if (this.gate.ask(name, options.who ?? 0, now)) SOUNDS[name](this.mixer, now, options);
+    const { mixer } = this;
+    if (!mixer || mixer.ctx.state !== 'running') return;
+    const now = mixer.ctx.currentTime;
+    if (this.gate.ask(name, options.who ?? 0, now)) note(() => SOUNDS[name](mixer, now, options));
+  }
+
+  /** How the sound keeps up: the nodes at work, and the seconds it has lost since it began. More than a tenth in a minute is a crackle. */
+  health(): { nodes: number; lost: number } {
+    return { nodes: nodesAlive(), lost: this.lost };
+  }
+
+  /** The sound's own clock stands still whenever it can't keep up. */
+  private measure(ctx: BaseAudioContext): void {
+    const at = { wall: performance.now() / 1000, sound: ctx.currentTime };
+    const gone = this.clock ? at.wall - this.clock.wall : 0;
+    if (this.clock && gone < 1) return;
+    // A stretch with a hidden tab or a pause in it says nothing.
+    if (this.clock && gone < 1.5 && ctx.state === 'running' && at.sound > this.clock.sound) this.lost += Math.max(0, gone - (at.sound - this.clock.sound) - 0.03);
+    this.clock = at;
   }
 
   /** What the music is doing, for tools. */

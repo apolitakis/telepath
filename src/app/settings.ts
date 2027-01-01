@@ -19,6 +19,7 @@ export const SETTINGS = {
   help: { label: 'Aim help', levels: ['Off', 'Some', 'More'], start: 1, tip: 'How far off a mind you can aim and still catch it.' },
   volume: { label: 'Sound', levels: { min: 0, max: 10, step: 1 }, start: 8 },
   music: { label: 'Music', levels: { min: 0, max: 10, step: 1 }, start: 7 },
+  powers: { label: 'Powers', levels: ['Basic', 'All'], start: 0, tip: 'Basic is leap, fly, bullet time, stop bullets and strike. All adds telekinesis, mind reading and five more sets.' },
   hints: { label: 'Hand hints', levels: ['Off', 'On'], start: 1, tip: 'Says what each hand would do if you pressed now.' },
   bob: { label: 'Head bob', levels: ['Off', 'A little', 'Full'], start: 1, tip: 'The view moves with your steps.' },
   shake: { label: 'Shake', levels: ['Hands only', 'Hands and view', 'Violent'], start: 0, tip: 'What a hit rattles.' },

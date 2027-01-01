@@ -165,7 +165,9 @@ it.each(SITUATIONS.map((s) => [s.id, s] as const))('%s survives two minutes of m
       for (const p of w.people) {
         expect(Number.isFinite(p.x + p.y + p.z + p.yaw + p.look)).toBe(true);
         expect(p.y).toBeGreaterThan(-0.5);
-        if (!(p.kind.flies ? w.space.fits(p.x, p.y + 0.14, p.z, 0.2, 0.2, false) : w.space.fits(p.x, p.y + 0.35, p.z, 0.2, 1.2, false))) throw new Error(`${p.kind.id} ${p.id} is in a wall at ${p.x}, ${p.y}, ${p.z}`);
+        // Whoever lies there can lie closer to a wall than anybody stands.
+        if (p.limp) expect(w.space.fits(p.x, p.limp.doll.p[1], p.z, 0.03, 0.03, false)).toBe(true);
+        else if (!(p.kind.flies ? w.space.fits(p.x, p.y + 0.14, p.z, 0.2, 0.2, false) : w.space.fits(p.x, p.y + 0.35, p.z, 0.2, 1.2, false))) throw new Error(`${p.kind.id} ${p.id} is in a wall at ${p.x}, ${p.y}, ${p.z}`);
       }
     }
     return JSON.stringify([w.player, w.people.map((p) => [at(p), p.health, p.mind.feels, p.mind.wants])]);

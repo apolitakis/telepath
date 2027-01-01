@@ -3,7 +3,7 @@ import { BUTTON } from '../sim/input.ts';
 import { pace } from '../sim/lucid.ts';
 import type { World } from '../sim/world.ts';
 import { headAt } from '../content/hints.ts';
-import { LESSONS, type Learned, type Lesson as Plan } from '../content/lessons.ts';
+import { LESSONS, stepsFor, type Learned, type Lesson as Plan } from '../content/lessons.ts';
 import { h } from '../ui/dom.ts';
 import { prompt, sentence, type Device } from '../ui/prompts.ts';
 
@@ -22,8 +22,9 @@ export class Lesson {
   onEnd: () => void = () => {};
 
   /** The people and hands it needs are up to the game. */
-  start(id: string): Plan | null {
-    this.plan = LESSONS.find((l) => l.id === id) ?? null;
+  start(id: string, basic = false): Plan | null {
+    const plan = LESSONS.find((l) => l.id === id);
+    this.plan = plan ? { ...plan, steps: stepsFor(plan, basic) } : null;
     this.at = 0;
     this.rest = 0;
     return this.plan;

@@ -7,6 +7,7 @@
  *
  * Hold the gun's button, and shelves of them rush in from the dark. What you look at when you let go is in your hand.
  */
+import { goOut, knock, throughLimp } from './limp.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { believe, feel, PLAYER, remember, sideOf, type Feeling } from './mind.ts';
@@ -491,8 +492,8 @@ function fly(w: World, b: Bullet, shoved: Map<Person, Strike[]>): boolean {
   let who: Person | null = null;
   let zone: Zone = 'chest';
   for (const o of w.people) {
-    if (o.down || o.ridden || b.done.includes(o.id)) continue;
-    const found = o.kind.flies ? through(b, o.x, o.y + 0.2, o.z, 0.3, 0.3, t) : body(b, o, t);
+    if ((o.down && !o.limp) || o.ridden || b.done.includes(o.id)) continue;
+    const found = o.limp ? throughLimp(o.limp, b.x, b.y, b.z, b.dx, b.dy, b.dz, t, b.thrown ? 0.1 : 0.02) : o.kind.flies ? through(b, o.x, o.y + 0.2, o.z, 0.3, 0.3, t) : body(b, o, t);
     if (!found || found.t >= t) continue;
     t = found.t;
     who = o;
@@ -511,9 +512,20 @@ function fly(w: World, b: Bullet, shoved: Map<Person, Strike[]>): boolean {
     w.arm.strikes.push(s);
     return s;
   };
+  // It is past caring, and it still has weight.
+  const much = b.thrown ? 1 : kind.sleeps ? 0 : Math.min(3, kind.hurt / 24);
+  if (who?.down) {
+    const what = b.thrown ? 'clatter' : kind.sleeps ? 'prick' : platesOf(w, who)[zone] > 0 ? 'ping' : 'flesh';
+    strike(what);
+    knock(w, who, zone, b.x, b.y, b.z, b.dx, b.dy, b.dz, much);
+    if (!w.happened.some((e) => e.what === what && e.who === who.id)) tell(w, what, 0.7, b.x, b.y, b.z, who.id);
+    b.done.push(who.id);
+    return b.left-- <= 0;
+  }
   if (who) {
     const s = strike(struck(w, who, zone, b, kind));
     if (kind.pellets && !b.thrown && !who.kind.flies) shoved.set(who, [...(shoved.get(who) ?? []), s]);
+    knock(w, who, zone, b.x, b.y, b.z, b.dx, b.dy, b.dz, much);
     b.done.push(who.id);
     return b.left-- <= 0;
   }
@@ -575,6 +587,7 @@ function doze(w: World, o: Person, left: number): void {
   drowsy.delete(o.id);
   Object.assign(o, { down: true, health: 0, way: null, borne: null, says: null, knock: { x: 0, z: 0, how: 0, tick: w.tick } });
   o.gun.phase = 'down';
+  goOut(w, o, 0, 0, PLAYER);
   tell(w, 'fall', 0.5, o.x, o.y, o.z, o.id, 2);
 }
 

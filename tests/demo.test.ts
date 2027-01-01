@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK, BLOCK_AIR, DECK, DEMO, DOORS, HALVES, KINDS, ROOF_AIR, ROOFTOP, START, SYSTEMS } from '../src/content/index.ts';
+import { BLOCK, BLOCK_AIR, DECK, DEMO, DOORS, HALVES, KINDS, ROOF_AIR, ROOFTOP, scenesFor, START, SYSTEMS } from '../src/content/index.ts';
 import { Demo } from '../src/app/demo.ts';
 import { PLAYER, sideOf } from '../src/sim/mind.ts';
 import { newPowers } from '../src/sim/powers.ts';
@@ -12,12 +12,13 @@ const PLACES: Record<'roof' | 'plaza', Place> = {
 const spare = { roof: createWorld(PLACES.roof, 'spare'), plaza: createWorld(PLACES.plaza, 'spare') };
 
 /** Plays one scene as the game does, and calls `each` after every tick. */
-function play(id: string, each: (w: World) => void = () => {}): { w: World; log: Happening[]; ticks: number } {
+function play(id: string, each: (w: World) => void = () => {}, basic = DEMO.find((s) => s.id === id)?.only === 'basic'): { w: World; log: Happening[]; ticks: number } {
   const demo = new Demo();
-  const { name, people, start, hands, where } = demo.start(DEMO.findIndex((s) => s.id === id));
+  demo.scenes = scenesFor(basic);
+  const { name, people, start, hands, where } = demo.start(demo.scenes.findIndex((s) => s.id === id));
   const w = createWorld({ ...PLACES[where] }, 'first', { id, name, people, start }, KINDS, spare[where]);
   w.mercy = true;
-  Object.assign(w.powers, newPowers(), { left: hands?.[0] ?? null, right: hands?.[1] ?? null });
+  Object.assign(w.powers, newPowers(), { left: hands?.[0] ?? null, right: hands?.[1] ?? null, basic });
   const log: Happening[] = [];
   for (let ticks = 0; ticks < 3000; ticks++) {
     const input = demo.next(w);
@@ -33,7 +34,7 @@ function play(id: string, each: (w: World) => void = () => {}): { w: World; log:
 const SHOWS: Record<string, readonly Happening['what'][]> = {
   spike: ['jab', 'jab', 'crack'], feeling: ['take', 'throw'], memory: ['forget', 'lie'], legs: ['knot', 'given'], self: ['enter', 'trade'],
   go: ['whom', 'wish', 'wonder'], talk: ['wish'], follow: ['wish'], rest: ['wish'], hit: ['thing', 'wish', 'shot'], leave: ['wish'], door: ['wish', 'door', 'thing', 'wish', 'door'], plans: ['wish', 'wish', 'wish'],
-  leap: ['leap', 'plunge', 'slam', 'thud'], fly: ['leap', 'soar'], crawl: ['shot', 'crawl', 'resume'], stop: ['palm', 'shot', 'stopped', 'stopped', 'stopped', 'return'], lift: ['grip', 'push', 'thud'], push: ['push', 'thud', 'recoil'], snatch: ['grip', 'snatch', 'kick', 'thud'],
+  leap: ['leap'], slam: ['leap', 'plunge', 'slam', 'thud'], strike: ['lunge', 'kick', 'thud', 'leap', 'lunge', 'kick', 'thud'], fly: ['leap', 'soar'], crawl: ['shot', 'crawl', 'resume'], stop: ['palm', 'shot', 'stopped', 'stopped', 'stopped', 'return'], lift: ['grip', 'push', 'thud'], push: ['push', 'thud', 'recoil'], snatch: ['grip', 'snatch', 'kick', 'thud'],
   you: ['dream', 'send'], wall: ['dream'], beast: ['dream'], veil: ['dream'],
   gather: ['join', 'join', 'join', 'order', 'order'], shout: ['join', 'join', 'join', 'shout', 'helmet'],
   throw: ['take', 'throw', 'shot'], tie: ['tie', 'tie', 'share'], knot: ['knot'], place: ['draft', 'lie'], trade: ['trade'], forget: ['forget'], echo: ['echo', 'faded'], ride: ['enter', 'twitch', 'leave'],
@@ -54,6 +55,16 @@ describe('The demonstration', () => {
     for (const e of log) if (e.what === SHOWS[id]?.[at]) at++;
     expect((SHOWS[id] ?? []).slice(at)).toEqual([]);
     expect(ticks).toBeLessThan(1300);
+  });
+
+  it('shows five powers when only the basic ones are on', () => {
+    const scenes = scenesFor(true);
+    expect(scenes.map((s) => s.id)).toEqual(['leap', 'fly', 'crawl', 'stop', 'strike']);
+    for (const { id } of scenes) {
+      let at = 0;
+      for (const e of play(id, () => {}, true).log) if (e.what === SHOWS[id][at]) at++;
+      expect([id, ...SHOWS[id].slice(at)]).toEqual([id]);
+    }
   });
 
   it('asks for what it says', () => {

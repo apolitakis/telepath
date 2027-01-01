@@ -4,7 +4,7 @@ import { Minds, type Mind } from './minds.ts';
 import { createMixer, type Mixer } from './mixer.ts';
 import { Player } from './player.ts';
 import { SOUNDS, type SoundName } from './sfx.ts';
-import { TRACKS, type SongName } from './songs/index.ts';
+import { SONGS, TRACKS, type SongName } from './songs/index.ts';
 import { seenFrom, type Ears } from './space.ts';
 import { Wings, type Wing } from './wings.ts';
 
@@ -12,8 +12,10 @@ export type { Mind } from './minds.ts';
 export type { Ears } from './space.ts';
 export type { Wing } from './wings.ts';
 
-/** The song the game plays. Alex can hear the rivals on the listening page. */
-export const SONG: SongName = 'long-noon';
+/** A piece of music by its title, for the game to show. */
+export interface Title { id: SongName; title: string; mood: string }
+/** How often a track plays through before the next one begins. */
+const ROUNDS = 2;
 
 /** What happened, as `src/sim/world.ts` tells it. A `what` that has no sound in SOUNDS stays silent. */
 export interface Heard {
@@ -51,6 +53,9 @@ export interface Moment {
 export class Sound {
   /** 0 to 10 each. Read on every update, so a settings page can simply change them. */
   private readonly settings: { volume: number; music: number };
+  /** All the music, in the order it plays. */
+  readonly tracks: readonly Title[] = (Object.keys(SONGS) as SongName[]).map((id) => ({ id, title: SONGS[id].name, mood: SONGS[id].mood }));
+  private playing = 0;
   private mixer: Mixer | null = null;
   private player: Player | null = null;
   private minds: Minds | null = null;
@@ -72,7 +77,7 @@ export class Sound {
       this.mixer = createMixer(ctx);
       this.setVolumes(this.mixer);
       this.player = new Player(this.mixer);
-      this.player.play(TRACKS[SONG], this.heat.level, 0);
+      this.player.play(TRACKS[this.track.id], this.heat.level, 0);
       this.wings = new Wings(this.mixer);
       const minds = (this.minds = new Minds(this.mixer));
       // One loop at a time, so nothing stutters.
@@ -82,6 +87,28 @@ export class Sound {
     }
     const { ctx } = this.mixer;
     if (ctx instanceof AudioContext && ctx.state === 'suspended') void ctx.resume();
+  }
+
+  /** What plays now. It also changes by itself, so compare its id now and then. */
+  get track(): Title {
+    return this.tracks[this.playing];
+  }
+
+  /** 1 for the next track, -1 for the one before. */
+  skip(by: number): void {
+    this.turnTo(this.playing + by, 0.5);
+  }
+
+  /** A track by its id. Any other word does nothing. */
+  choose(id: string): void {
+    const at = this.tracks.findIndex((t) => t.id === id);
+    if (at >= 0 && at !== this.playing) this.turnTo(at, 0.5);
+  }
+
+  private turnTo(at: number, fade: number, from = 0): void {
+    const { length } = this.tracks;
+    this.playing = ((at % length) + length) % length;
+    this.player?.play(TRACKS[this.track.id], this.heat.level, fade, from);
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
@@ -94,7 +121,8 @@ export class Sound {
     // From peace straight into trouble gets a swell that lands on the bar line.
     if (level - before >= 2) this.player.swell(level);
     else this.player.setLevel(level);
-    this.player.update();
+    this.player.update(ROUNDS);
+    if (this.player.over !== null) this.turnTo(this.playing + 1, 3, this.player.over);
     if (listening !== this.listening || inside !== this.inside) {
       this.mixer.surround(listening ? 'listening' : inside ? 'inside' : 'open');
       if (listening !== this.listening) this.play(listening ? 'listen' : 'unlisten');

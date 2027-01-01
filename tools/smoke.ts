@@ -22,7 +22,7 @@ async function withKeys(): Promise<void> {
   // Without a graphics card and with other work going on, a click can take a while.
   page.setDefaultTimeout(75_000);
   const seen = watchForProblems(page);
-  const until = (what: string, done: () => boolean): Promise<void> =>
+  const until = (what: string, done: () => unknown): Promise<void> =>
     page.waitForFunction(done, null, { timeout: 30_000 }).then(() => {}, () => void problems.push(what));
   await page.goto(`${url}?set=detail:0`);
   await until('the title does not show', () => document.querySelector('.title') !== null);
@@ -38,6 +38,11 @@ async function withKeys(): Promise<void> {
   await page.mouse.move(260, 100);
   await until('the mouse does not turn the view', new Function(`return window.telepath.controls.yaw !== ${yaw}`) as () => boolean);
   if ((await page.screenshot({ path: 'out/smoke.png' })).length < 20_000) problems.push('the picture looks blank');
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyP');
+  await until('P makes no clip', () => (document.querySelector('img.film') as HTMLImageElement | null)?.naturalWidth === 480);
+  // Browsers refuse the mouse for a second after letting go of it.
+  await until('the clip does not let go', () => window.telepath!.controls.active || void window.telepath!.pages.onGo());
   await page.evaluate(() => document.exitPointerLock());
   await until('letting go of the mouse does not pause', () => document.querySelector('.rows') !== null);
   const s = await page.evaluate(() => window.telepath!.stats());

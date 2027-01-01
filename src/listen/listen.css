@@ -2,7 +2,7 @@
 @import '@fontsource/dela-gothic-one/latin-400.css';
 @import '@fontsource-variable/schibsted-grotesk/wght.css';
 
-:root { color-scheme: light; --sun: #ffc42e; --night: #221a5e; --paper: #fff6e2; --side: max(16px, 4vw); }
+:root { color-scheme: light; --sun: #ffd21a; --night: #0b0c0e; --paper: #efece3; --side: max(16px, 4vw); }
 * { box-sizing: border-box; margin: 0; min-width: 0; }
 body { background: var(--paper); color: var(--night); font: 500 17px/1.4 'Schibsted Grotesk Variable', sans-serif; font-variant-numeric: tabular-nums; overflow-x: clip; }
 h1, h2 { font: 400 34px/1.05 'Dela Gothic One', sans-serif; letter-spacing: -0.01em; }
@@ -26,22 +26,21 @@ header { background: var(--sun); padding: 26px var(--side) 24px; display: grid; 
 .solid { min-width: 132px; min-height: 58px; background: var(--night); color: var(--paper); font: 400 22px/1 'Dela Gothic One', sans-serif; text-align: center; }
 .solid:hover { text-decoration: none; outline: 4px solid var(--night); outline-offset: 4px; }
 
-main { padding: 24px var(--side) 40px; }
+main { padding: 24px var(--side) 40px; background: var(--night); color: var(--paper); }
 #about { max-width: 64ch; min-height: 1.4em; }
-#levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 16px 0 22px; border-bottom: 2px solid var(--night); }
+#levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 16px 0 22px; border-bottom: 2px solid currentColor; }
 #levels button { min-height: 56px; padding: 0 10px; font-size: 18px; }
-#levels button[aria-pressed='true'] { background: var(--night); color: var(--paper); }
+#levels button[aria-pressed='true'] { background: var(--paper); color: var(--night); }
 #score { display: grid; grid-template-columns: 138px minmax(0, 1fr); padding-top: 28px; }
 #names li { display: flex; align-items: center; font-size: 14px; line-height: 1; white-space: nowrap; }
-#names .off { opacity: 0.38; }
+#names .off { opacity: 0.5; }
 #paint { position: relative; cursor: pointer; }
 #parts { position: absolute; inset: -30px 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); pointer-events: none; }
-#parts button { pointer-events: auto; min-height: 28px; height: 28px; font-size: 14px; border-left: 2px solid var(--night); padding-left: 6px; white-space: nowrap; }
+#parts button { pointer-events: auto; min-height: 28px; height: 28px; font-size: 14px; border-left: 2px solid currentColor; padding-left: 6px; white-space: nowrap; }
 #notes-drawn { display: block; width: 100%; }
-#head { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; margin-left: -1px; background: var(--night); pointer-events: none; }
+#head { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; margin-left: -1px; background: var(--sun); pointer-events: none; }
 
-/* Only thoughts are light, so they get the dark. */
-#minds { background: var(--night); color: var(--paper); display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
+#minds { background: #17191e; color: var(--paper); display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
 #minds .words { padding: 40px 0 40px var(--side); }
 #minds .words h2 { margin-bottom: 10px; }
 #hearing { margin-top: 18px; }

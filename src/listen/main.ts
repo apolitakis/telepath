@@ -1,6 +1,5 @@
 import './listen.css';
 import { FEELINGS } from '../audio/feelings.ts';
-import { SONG } from '../audio/index.ts';
 import { Minds, REACH, type Mind } from '../audio/minds.ts';
 import { createMixer, type Mixer } from '../audio/mixer.ts';
 import { Player } from '../audio/player.ts';
@@ -16,14 +15,9 @@ import { asText, Notes, type Note } from './notes.ts';
 
 declare const __BUILD__: string;
 
-const ABOUT: Record<SongName, string> = {
-  'long-noon': 'Nylon strings, wood and hand drums in the midday heat',
-  'glass-arcade': 'Glass bells over a skipping two-step: the sunny end of a club',
-  'inner-voices': 'No instruments. Everything comes out of a mouth',
-};
 const MEANS = ['Nobody knows you are here', 'Somebody thinks they saw something', 'They are looking for you', 'It has come to blows', 'You are about to go down'];
 const TUNES: Record<string, string> = { a: 'First', b: 'Second', c: 'Third' };
-const PAINT: Record<Layer['kind'], string> = { tune: '#d81e6f', arp: '#e0651a', chord: '#0d9488', bass: '#221a5e', drum: '#e5432f' };
+const PAINT: Record<Layer['kind'], string> = { tune: '#ff3d8b', arp: '#ffb02e', chord: '#19c2ae', bass: '#9a86ff', drum: '#ff6a4d' };
 const CAST_NAMES: Record<CastName, string> = { word: 'A spat word', string: 'A slack string', snap: 'A finger snap' };
 const HIT_NAMES: Record<HitName, string> = { gasp: 'They gasp', knock: 'A knock on wood', tear: 'A thought tears' };
 const LOUD = { Fainter: 0.5, Normal: 1, Clearer: 2 };
@@ -46,6 +40,7 @@ const KITS: [string, [string, SoundName | 'wings', SoundOptions?][]][] = [
   ['Edit', [['Hold a belief', 'draft'], ['Plant a lie', 'lie', { who: 1 }], ['Two minds trade', 'trade', { who: 1 }]]],
   ['Ride', [['Enter a head', 'enter'], ['Return to yours', 'leave'], ['Move their hands', 'twitch', { who: 1 }]]],
   ['Memory', [['Make them forget', 'forget'], ['Your echo starts', 'echo'], ['Your echo ends', 'faded']]],
+  ['Choir', [['Everybody breathes in', 'breath'], ['One chord, every mouth', 'shout'], ['A stolen memory cries', 'cry', { who: 1 }]]],
   ['Listener', [['They hear your cast', 'ring', { who: 1 }], ['A crowd hums over it', 'cover', { who: 1 }], ['A hand on your forehead', 'hush']]],
   ['Drone', [['Flies past and dives', 'wings'], ['Rams you', 'ram', { who: 1 }]]],
   ['Any kit', [['A cast finds nobody', 'fizzle', { how: 0 }], ['A cast falls short', 'fizzle', { how: 1 }], ['A mind refuses', 'refuse', { who: 1 }], ['A helmet comes off', 'helmet', { who: 1 }]]],
@@ -56,7 +51,7 @@ const DRAFT = 'telepath.sound-draft';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
-let song: SongName = SONG;
+let song = Object.keys(SONGS)[0] as SongName;
 let level = 0;
 let playing = false;
 /** Where the song starts when Play is pressed. */
@@ -216,7 +211,7 @@ function drawScore(): void {
       g.fillRect(0, top, width, rows - 1);
     }
     g.globalAlpha = on ? 1 : 0.5;
-    g.fillStyle = on ? PAINT[layer.kind] : '#d9ccb0';
+    g.fillStyle = on ? PAINT[layer.kind] : '#5a5d66';
     const pitches = notes.flatMap((n) => n.midi);
     const [low, high] = [Math.min(...pitches), Math.max(...pitches)];
     for (const n of notes) {
@@ -230,7 +225,7 @@ function drawScore(): void {
     top += rows;
   });
   g.globalAlpha = 1;
-  g.fillStyle = '#221a5e';
+  g.fillStyle = '#efece3';
   for (let part = 0; part < bars / PHRASE; part++) g.fillRect(x(part * PHRASE * 16), 0, 1, height);
 }
 
@@ -303,16 +298,16 @@ function drawPlaza(ms: number): void {
   const m = spread(w);
   g.translate(w / 2, tallness / 2);
   // How far a mind carries without Listening.
-  g.fillStyle = hearing === 2 ? '#3a2f8f' : '#2c2374';
+  g.fillStyle = hearing === 2 ? '#30343d' : '#22252c';
   g.beginPath();
   g.arc(0, 0, hearing === 2 ? 2000 : REACH * m, 0, Math.PI * 2);
   g.fill();
   // You, from above, with your nose to the top.
-  g.fillStyle = '#ffc42e';
+  g.fillStyle = '#ffd21a';
   g.beginPath();
   g.ellipse(0, 4, 21, 9, 0, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = '#fff6e2';
+  g.fillStyle = '#efece3';
   g.beginPath();
   g.arc(0, 0, 11, 0, Math.PI * 2);
   g.moveTo(-5, -9);
@@ -330,7 +325,7 @@ function drawPlaza(ms: number): void {
     g.globalAlpha = 1;
     drawMind(g, mind.feeling as keyof typeof LIGHT, still ? 1.2 : ms / 1000 + mind.id);
     g.restore();
-    g.fillStyle = '#fff6e2';
+    g.fillStyle = '#efece3';
     g.fillText(mind.feeling![0].toUpperCase() + mind.feeling!.slice(1), 0, 46);
     g.restore();
   }
@@ -542,7 +537,7 @@ addEventListener('keyup', (e) => e.key === ' ' && e.target !== text && e.prevent
 function show(): void {
   for (const mark of choices) mark();
   [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === level)));
-  $('about').textContent = `${ABOUT[song]}. ${song === SONG ? 'It plays in the game.' : 'A rival, not in the game.'}`;
+  $('about').textContent = `${SONGS[song].mood}.`;
   $('play').textContent = playing ? 'Pause' : 'Play';
 }
 

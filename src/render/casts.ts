@@ -86,7 +86,7 @@ export class Casts {
         this.alert = 5;
         hands.right.hold = 0;
         hands.right.go(POSES.jab, 2600, 0.85);
-        hands.right.push(-1.2, 0.8, -7.5, 0, 0, 1.5);
+        hands.right.push(-1.2, 0.8, -7.5, 0, 0, -1.5);
       } else if (e.what === 'jab' || e.what === 'crack') {
         const deep = e.what === 'crack';
         const p = w.people[e.who - 1];

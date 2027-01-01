@@ -645,7 +645,7 @@ const ram: Sound = (m, t, options) => {
 const share: Sound = (m, t, options) => {
   const to = voice(m, options, 0.3);
   string(m, to, t, 57, 0.3, 1, 0.8, 1.12);
-  string(m, to, t + 0.02, 59, 0.2, 0.55, 0.8, 1.1);
+  string(m, to, t + 0.02, 58, 0.2, 0.55, 0.8, 1.1);
   tone(m, to, 'sine', t + 0.1, 150, 52, 0.15, 1, 0.002);
   const hz = height(options.who) * 1.7;
   utter(m, to, t + 0.11, { hz: [hz * 1.25, hz], vowels: ['e', 'a'], seconds: 0.2, peak: 0.5, attack: 0.01, air: 0.8 });
@@ -700,14 +700,25 @@ const prize: Sound = (m, t, options) => {
   rolled(m, to, t + 0.05, [57, 62, 69, 74, 76], 0.055, 0.65);
 };
 
-/** Out with it: the call from Long Noon, answered. */
+/** Out with it: the climb from Nobody Home Upstairs, and this time it arrives. */
 const win: Sound = (m, t, options) => {
-  const to = voice(m, options, 0.45);
-  for (const [late, chord] of [[0, [50, 57]], [0.84, [43, 55, 59]], [1.26, [50, 57, 62, 64]]] as const) rolled(m, to, t + late, chord, 0.02, 0.6);
-  for (const [late, midi] of [[0, 69], [0.21, 72], [0.42, 74], [0.84, 76], [0.98, 79], [1.26, 81]]) {
-    string(m, to, t + late, midi, 0.8, 0.8);
-    tone(m, to, 'sine', t + late, hertz(midi), hertz(midi), 0.45, 0.16, 0.003);
-  }
+  const { ctx } = m;
+  const to = voice(m, options, 0.5);
+  const brass = (late: number, notes: readonly number[], seconds: number, peak: number): void => {
+    const lp = filter(ctx, 'lowpass', 400, 1);
+    sweep(lp.frequency, t + late, 400, 3200, 0.12);
+    for (const midi of notes) {
+      for (const cents of [-8, 8]) {
+        const o = osc(ctx, 'sawtooth', hertz(midi), t + late, seconds + 0.4);
+        o.detune.value = cents;
+        o.connect(lp);
+      }
+    }
+    chain(lp, sustained(ctx, t + late, peak, 0.03, seconds, 0.4), to);
+  };
+  for (const [late, chord, seconds] of [[0, [38, 50, 57, 62], 0.7], [0.84, [34, 46, 58, 62], 0.35], [1.26, [38, 50, 57, 62, 64], 0.9]] as const) brass(late, chord, seconds, 0.07);
+  for (const [late, midi, seconds] of [[0, 74, 0.3], [0.42, 76, 0.08], [0.56, 77, 0.2], [0.84, 79, 0.3], [1.26, 81, 1]]) brass(late, [midi], seconds, 0.13);
+  for (const late of [0, 1.26]) tone(m, to, 'sine', t + late, 98, 36.7, 0.5, 0.7, 0.004);
 };
 
 /** Everybody fills their lungs. */
@@ -747,7 +758,7 @@ export const SOUNDS = {
   crack, miss: mixed(2.4, miss), doubt: mixed(0.8, doubt), tread: mixed(1.4, tread), say: mixed(0.6, say), call: mixed(0.75, call),
   aim, shot, impact: mixed(1.3, impact), fall: mixed(0.8, fall), shove, notice,
   take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, trade,
-  enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win: mixed(0.65, win),
+  enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win,
   forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft),
   whom: mixed(0.8, tie), wish: mixed(0.8, lie), wont: refuse, wonder: mixed(0.6, doubt), dream: draft, send: mixed(1.1, fling), shatter: mixed(1.2, doubt), unmade: mixed(0.7, faded), join: mixed(0.7, cover), unjoin: mixed(0.8, cut), order: mixed(0.6, tie), breath, shout, keys: mixed(0.7, helmet),
 } satisfies Record<string, Sound>;

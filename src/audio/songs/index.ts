@@ -1,9 +1,11 @@
 import { compose, type Track } from '../song.ts';
-import { glassArcade } from './glass-arcade.ts';
-import { innerVoices } from './inner-voices.ts';
-import { longNoon } from './long-noon.ts';
+import { curfew } from './curfew.ts';
+import { lastTrain } from './last-train.ts';
+import { longWayUp } from './long-way-up.ts';
+import { nobodyHome } from './nobody-home.ts';
+import { sodiumRain } from './sodium-rain.ts';
 
-/** Three rivals for the same job. The one the game plays is SONG in ../index.ts. */
-export const SONGS = { 'long-noon': longNoon, 'glass-arcade': glassArcade, 'inner-voices': innerVoices };
+/** All the music, in the order the game plays it. */
+export const SONGS = { 'nobody-home': nobodyHome, 'long-way-up': longWayUp, curfew, 'sodium-rain': sodiumRain, 'last-train': lastTrain };
 export type SongName = keyof typeof SONGS;
 export const TRACKS = Object.fromEntries(Object.entries(SONGS).map(([name, song]) => [name, compose(song)])) as Record<SongName, Track>;

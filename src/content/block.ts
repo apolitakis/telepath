@@ -226,7 +226,10 @@ const plaza: Box[] = [
 
 const alleys: Box[] = [
   // Drinks machines, and gas bottles for the kitchens.
-  box(17.4, 0, 8.15, 18, 1.75, 10.1, 'metal'), box(-14, 0, 12.15, -13.4, 1.75, 13.05, 'metal'),
+  box(17.35, 0, 8.15, 18, 1.75, 9.15, 'metal', { hidden: true }), box(17.2, 0, 9.2, 18, 1.75, 10.1, 'metal', { hidden: true }), box(-14, 0, 12.15, -13.4, 1.75, 13.05, 'metal', { hidden: true }),
+  // Full recycling boxes beside them, and machines that sell toys in capsules.
+  box(17.6, 0, 10.3, 18, 0.9, 10.98, 'metal', { hidden: true }), box(-14, 0, 11.28, -13.6, 0.9, 11.96, 'metal', { hidden: true }),
+  box(17.66, 0, 11.16, 18, 1.35, 12.12, 'metal', { hidden: true }), box(-14, 0, 6.62, -13.66, 1.35, 7.58, 'metal', { hidden: true }),
   box(-13.98, 0, -17.4, -13.65, 1.25, -16.6, 'metal'), box(17.65, 0, -19.8, 17.98, 1.25, -19, 'metal'),
   box(-13.7, 0, -25, -12.4, 1.2, -22.6, 'crate', { own: true }), box(-13.7, 0, -22.4, -12.6, 2.1, -21.2, 'crate', { own: true }),
   box(-9.4, 0, -13, -8.2, 1.3, -11.4, 'metal', { own: true }),

@@ -270,6 +270,7 @@ def shine(s, back):
 
 
 SAMPLES = 32
+GLOW, GLOW_IN = 1.5, 0.85
 PANES = [[(X0, Y0, GLASS), (X1, Y0, GLASS), (X1, Y1, GLASS), (X0, Y1, GLASS)]]
 
 

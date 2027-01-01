@@ -17,6 +17,7 @@ import { mindAhead } from '../sim/spike.ts';
 import { Pages, type Row } from '../ui/pages.ts';
 import { prompt } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
+import { Clip, save, shelf } from './clip.ts';
 import { Controls, type Tool } from './controls.ts';
 import { finished, keep, Lesson } from './lesson.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
@@ -84,8 +85,10 @@ const dot = h('div.dot');
 const offer = h('div.offer', { hidden: true });
 const word = h('div.word', { hidden: true });
 const hint = h('div.hints', { hidden: true });
-const perf = h('div.perf', { hidden: !options.perf });
-document.body.append(view.canvas, voices.root, dot, offer, hint, lesson.root, word, pages.root, perf);
+const perf = h('div.perf');
+const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
+if (options.perf) settings.fps = 2;
+document.body.append(view.canvas, voices.root, dot, offer, hint, lesson.root, word, playing, pages.root, perf);
 
 /** The eyes at the last tick and the one before, to draw between. */
 const eyes = { from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, dip: 0, dipSpeed: 0, bob: 0, fly: { x: 0, y: 0, z: 0, left: 0 } };
@@ -374,7 +377,7 @@ pages.tools = (): Row[] => {
     { label: 'Minds', value: () => (showMinds ? 'All five parts' : 'When you Listen'), change: () => void (showMinds = !showMinds), tip: 'What they see, believe, feel, want and remember.' },
     { label: 'Hits', value: () => (safe ? 'Can’t stop you' : 'Knock you out'), change: () => { safe = !safe; world.mercy = safe || lesson.plan !== null; } },
     { label: 'City', value: () => (SETTINGS.city.levels as readonly string[])[settings.city], change: (by) => { settings.city = cycle(CITIES.length, settings.city, by); pages.onSet(); } },
-    { label: 'Frame rate', value: () => (options.perf ? 'Shown' : 'Hidden'), change: () => { options.perf = !options.perf; perf.hidden = !options.perf; } },
+    { label: 'Save a clip', press: () => void film(), tip: 'The last 5 seconds you played, as a small file.' },
   ];
 };
 const speeds = [0, 0.35, 1];
@@ -430,7 +433,7 @@ pages.extra = () => {
   return h('p.small', { style: 'display:flex;gap:18px' }, copy, wipe);
 };
 
-function pause(page: 'pause' | 'lab' = 'pause'): void {
+function pause(page: 'pause' | 'lab' | 'clip' = 'pause'): void {
   if (pages.open) return;
   controls.active = false;
   controls.release();
@@ -474,12 +477,85 @@ function write(): void {
   setTimeout(() => box.focus());
 }
 
+// --- The last five seconds, as a file ---
+
+const clip = new Clip();
+const HANDS: [number, string][] = [[BUTTON.listen, 'Listen'], [BUTTON.spike, 'Spike'], [BUTTON.left, 'Left'], [BUTTON.right, 'Right'], [BUTTON.dash, 'Dash'], [BUTTON.jump, 'Jump']];
+/** What stands below the picture: enough to find the spot again. */
+const strip = (): string => {
+  const { x, y, z, held } = world.player;
+  return [`${times.length} fps`, SYSTEMS[system].name, lesson.plan ? `lesson ${lesson.plan.id}` : SITUATIONS[waits].id, [x, y, z, controls.yaw / radians].map((v) => v.toFixed(1)).join(' '), __BUILD__, ...HANDS.filter(([b]) => held & b).map(([, name]) => name.toUpperCase())].join('  ');
+};
+let filming = false;
+async function film(): Promise<void> {
+  if (filming) return;
+  if (clip.seconds < 0.5) return say('Play a little first', 1.6);
+  filming = true;
+  const bar = h('i');
+  pages.film = { picture: h('div.film', null, bar), main: { label: 'Go on', press: () => pages.onGo() }, rows: [], note: '' };
+  pause('clip');
+  pages.show('clip');
+  const file = await clip.file((done) => (bar.style.width = `${done * 100}%`));
+  filming = false;
+  const url = URL.createObjectURL(file);
+  const name = `telepath-${new Date().toISOString().slice(5, 19).replace(/[T:]/g, '-')}.gif`;
+  const page = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), main: { label: 'Save', press: () => void keepIt() } as Row, rows: [{ label: 'Go on', press: () => pages.onGo() }] as Row[], note: `${(file.size / 1e6).toFixed(1)} MB. Drop it into the chat.` };
+  const show = (): void => {
+    if (pages.open === 'clip' && pages.film === page) pages.draw();
+  };
+  const keepIt = async (): Promise<void> => {
+    page.note = await save(file, name).then(() => 'Saved. Drop it into the chat.', () => 'The browser kept it back. Drag the picture out instead.');
+    show();
+  };
+  const place = await Promise.race([shelf, new Promise<null>((go) => setTimeout(go, 1500, null))]);
+  if (place) page.rows.unshift({ label: 'Leave it here for Claude', tip: 'It stays on this private page. Tell Claude to look.', press: () => {
+    page.note = 'One moment';
+    show();
+    place.upload(file).then(() => (page.note = 'It’s here. Tell Claude to look at your clip.'), () => (page.note = 'That didn’t work. Save it instead.')).finally(show);
+  } });
+  if (pages.open !== 'clip') return;
+  pages.film = page;
+  pages.draw();
+}
+
+// --- The song that plays ---
+
+const SONG = 'telepath.song';
+let heard = '';
+/** Names the song when it changes, and remembers it for the next visit. */
+function song(): void {
+  if (pages.open === 'title') return;
+  const { id, title, mood } = sound.track;
+  if (id === heard) return;
+  const first = heard === '';
+  heard = id;
+  playing.lastElementChild!.textContent = title;
+  playing.title = mood;
+  if (pages.open) pages.draw();
+  if (!first) try {
+    localStorage.setItem(SONG, id);
+  } catch {
+    // No storage in this frame. The first song it is.
+  }
+  playing.classList.remove('on');
+  void playing.offsetWidth;
+  if (settings.music > 0 && settings.volume > 0) playing.classList.add('on');
+}
+try {
+  sound.choose(localStorage.getItem(SONG) ?? '');
+} catch {
+  // As above.
+}
+pages.song = { label: 'Song', value: () => sound.track.title, change: (by) => { sound.skip(by); heard ||= ' '; song(); }, tip: () => sound.track.mood };
+
 function tool(what: Tool): void {
   if (what === 'pause') pause();
   else if (what === 'note') write();
   else if (what === 'lab') pause('lab');
   else if (what === 'system') wield(system + 1);
   else if (what === 'teach') teachThis();
+  else if (what === 'clip') void film();
+  else if (what === 'skip') sound.skip(1);
   else if (what === 'freeze') {
     world.still = !world.still;
     speed = world.still ? 0 : 1;
@@ -512,6 +588,8 @@ window.addEventListener('keydown', (e) => {
 // --- The loop ---
 
 const times: number[] = [];
+/** When the small counter last changed. Four times a second is as fast as anybody reads. */
+let counted = 0;
 const pace = new Pace();
 let before = performance.now();
 
@@ -537,7 +615,8 @@ function frame(now: number): void {
     if (late > DT) late = 0;
   } else if (pages.open === 'title') seconds += dt;
   if (running && !dressing && pace.frame(dt)) view.scale = pace.scale;
-  show(running ? late / DT : 1);
+  // Behind the page where a clip is made the picture waits, which makes it quicker.
+  if (!filming) show(running ? late / DT : 1);
   // A stick gets heavier over a mind, which is most of what aim help should be.
   controls.drag = controls.device !== 'keys' && running && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: 0.035 }) ? settings.help / 2 : 0;
   const [ex, ey, ez] = eyesOf(world);
@@ -546,9 +625,15 @@ function frame(now: number): void {
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
-  if (options.perf) {
-    times.push(now);
-    while (times[0] < now - 1000) times.shift();
+  if (running && !options.manual) clip.keep(now, view.canvas, strip);
+  song();
+  times.push(now);
+  while (times[0] < now - 1000) times.shift();
+  perf.hidden = settings.fps === 0;
+  if (settings.fps === 1 && now > counted + 250) {
+    counted = now;
+    perf.textContent = `${times.length} fps`;
+  } else if (settings.fps === 2) {
     const { render, memory } = view.renderer.info;
     perf.textContent = `${times.length} fps\n${(performance.now() - now).toFixed(1)} ms script\n${render.calls} draws, ${Math.round(render.triangles / 1000)}k triangles\n${memory.geometries} meshes, ${memory.textures} textures\n${view.canvas.width} x ${view.canvas.height}`;
   }

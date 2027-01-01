@@ -144,7 +144,8 @@ export interface Prop { file: string; at: readonly [number, number, number]; tur
 
 export const PROPS: readonly Prop[] = [
   // Each stands around a box of the block that nobody walks through.
-  { file: 'vending', at: [18, 0, 8.6], turn: -90 }, { file: 'vending', at: [18, 0, 9.66], turn: -90 }, { file: 'vending', at: [-14, 0, 12.6], turn: 90 },
+  { file: 'vending', at: [18, 0, 8.6], turn: -90 }, { file: 'snacks', at: [18, 0, 9.66], turn: -90 }, { file: 'vending', at: [-14, 0, 12.6], turn: 90 },
+  { file: 'canbin', at: [18, 0, 10.64], turn: -90 }, { file: 'canbin', at: [-14, 0, 11.62], turn: 90 }, { file: 'capsules', at: [18, 0, 11.64], turn: -90 }, { file: 'capsules', at: [-13.99, 0, 7.1], turn: 90 },
   { file: 'gas', at: [-14, 0, -17], turn: 90 }, { file: 'gas', at: [18, 0, -19.4], turn: -90 },
   // Out of the kitchen, over the gas.
   { file: 'hood', at: [-14, 2.9, -18.2], turn: 90 }, { file: 'hood', at: [-21, 3.1, 10], turn: 0 }, { file: 'hood', at: [18, 3, -20.6], turn: -90 },

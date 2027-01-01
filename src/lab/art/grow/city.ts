@@ -1,5 +1,5 @@
 import { mileUniforms } from '../../../render/mile-light.ts';
-import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { cloudedSky } from './air.ts';
 import { Cells, Copies, MOST_GLOWS, type CellSet, type Glow, type Wall } from './cells.ts';
 import { fabric, glowUniforms, type Photos } from './fabric.ts';
@@ -464,17 +464,17 @@ export interface More {
 /** Something that gets its details when you are near: its ball, its outline in the large mesh, and what stands there instead of it. */
 interface Plot { x: number; y: number; z: number; r: number; make: () => void; from: number; many: number; now: { fine: Mesh | null; cells: CellSet } | null }
 /** Details come this much before they are seen, and go this much later, in meters. */
-const EARLY = 24, LATE = 90;
+const EARLY = 40, LATE = 90;
 /** How long one frame may build, in milliseconds. */
 const SPARE = 5;
 /** How far every edge is drawn, and how far off posts, sills and balconies are real. In meters. */
-const REACH: readonly [near: number, mid: number][] = [[16, 60], [40, 180], [90, 320]];
+const REACH: readonly [near: number, mid: number][] = [[20, 80], [60, 240], [120, 420]];
 
 /** Builds the towers. The sky they stand in comes along unless `sky` is false. */
 export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {
   const rain = growRain(renderer);
   const glows = (more.glows ?? []).slice(0, MOST_GLOWS);
-  const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
+  const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, reaches: { value: new Vector2() }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
   const b = new Builder(new Cells(glows));
   const copies = new Copies(PARTS, fabric(uniforms, true, more.photos));
   const plots: Plot[] = [];
@@ -555,6 +555,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
     now = much;
     copies.far(...REACH[much]);
     uniforms.reach.value = REACH[much][1];
+    uniforms.reaches.value.set(...REACH[much]);
     last.x = 1e9;
   };
   level(1);

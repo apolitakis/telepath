@@ -232,15 +232,15 @@ function dispatched(): void {
   for (const e of world.happened) {
     if (e.what === 'report') first('report', 'Someone is calling the police. Stop the call', 3.4);
     else if (e.what === 'cutoff') first('cutoff', 'Call interrupted. They will try again', 2.8);
-    else if (e.what === 'nothing') say('Calm caller. The police stand down', 2.4);
+    else if (e.what === 'nothing') say('The caller is calm. Police are standing down', 2.4);
     else if (e.what === 'hungup') first('hungup', 'The caller forgot why they called', 2.6);
-    else if (e.what === 'silence') say('A squad stopped answering. More police are coming', 2.8);
+    else if (e.what === 'silence') say('A squad went silent. Reinforcements are on their way', 2.8);
     else if (e.what === 'wanted') first(`wanted ${e.how}`, COMES[e.how - 1], 3);
     else if (e.what === 'cooler' && e.how === 0) say('You are no longer wanted', 2.4);
     else if (e.what === 'deploy' && alarm.level === 2 && world.people[e.who - 1].kind.flies) first('drone', 'A police drone has spotted you', 2.6);
   }
 }
-const COMES = ['Two guards are on their way', 'Armed police and a drone are on their way', 'Officers with helmets are on their way', 'A gunship is on its way', 'A tank is on its way'];
+const COMES = ['Two guards are on their way', 'Armed police and a drone are on their way', 'Helmeted officers are on their way', 'A gunship is on its way', 'A tank is on its way'];
 /** How often you have fired, until you know who could help. */
 let fired = 0;
 
@@ -313,7 +313,7 @@ function tick(from: InputFrame): void {
     else if (e.what === 'close') first('close', 'Near miss. Focus restored', 3);
     else if (e.what === 'awe') first('awe', 'Witnesses are shaken. Repeated displays make them panic', 3.4);
     else if (e.what === 'spent') say('Out of Focus. Stand on solid ground to recharge', 1.6);
-    else if (e.what === 'draw') first('racks', 'Hold the same button to choose another weapon', 3.4);
+    else if (e.what === 'draw') first('racks', 'Hold the weapon button to switch weapons', 3.4);
     else if (e.what === 'fire' && ++fired === 2) first('draw', 'You are untrained. Expect your aim to drift', 3);
     else if (e.what === 'fire' && fired === 7 && !basic()) first('lend', 'Hold Listen on a guard while aiming to borrow their skill', 3.6);
     else if (e.what === 'ping') first('ping', 'Armor absorbs the first few hits', 2.4);

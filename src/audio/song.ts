@@ -71,6 +71,9 @@ export const once = (steps: number, at = 0): string => `${'.'.repeat(at)}x`.padE
 /** A beat that is silent until its end. */
 export const fill = (steps: number, end: string): string => end.padStart(steps, '.');
 
+/** A bar of bass that stays silent. */
+export const REST = '. . . . | . . . . | . . . . | . . . .';
+
 const HARD: Record<string, number> = { X: 1.2, x: 1, '-': 0.5 };
 const OPEN = [0, 0.15, 0.4, 0.7, 1];
 

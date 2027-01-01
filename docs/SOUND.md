@@ -38,6 +38,8 @@ On Alex's page a click on an instrument plays it alone, and more clicks add othe
 
 Loudness can't show a wrong note: the lead once played an A for every note, and everything measured well. `tests/music.test.ts` holds every pitched instrument to its note, so add a new one to `pitched` there.
 
+**Leads stay small.** The music plays behind a fight, so a tune keeps within a fifth, with at most 13 notes in eight bars, and sits well under the bass. Deep Survey, Nobody Home Upstairs, Curfew and Last Train Down have none at Fight and Losing. What makes those levels fuller is rhythm: `wire`, `chop`, `clang`, `ride`, `braam` and sequencers of odd lengths. A test holds the range.
+
 `npm run sounds` renders it all to `out/sounds` with pictures and loudness. `-- jab curfew` renders only names with those words.
 
 ## Alex's notes

@@ -30,7 +30,7 @@ export interface Grip {
 }
 
 /** How far the hands reach, and how far off bullets stop: close enough to see them turn. */
-export const GRASP = 16;
+export const GRASP = 20;
 export const PALM = 3.4;
 /** A press shorter than this takes a gun, or pulls somebody close. */
 export const TAP = 11;

@@ -1,4 +1,4 @@
-import { Color, Vector3, type PerspectiveCamera } from 'three';
+import { Color, Group, Mesh, Vector3, type PerspectiveCamera } from 'three';
 import { TAP } from '../sim/lucid.ts';
 import { PLAYER } from '../sim/mind.ts';
 import type { World, Happening } from '../sim/world.ts';
@@ -8,6 +8,7 @@ import type { Crowd } from './people.ts';
 import type { Move, Works } from './powers.ts';
 import { clouds } from './smoke.ts';
 import { mannerOf, teach } from './sparks.ts';
+import { thing } from './things.ts';
 
 /** The green of an old screen. What you break comes off in grains that fall straight down, as if each had a place to be. */
 export const WOKE = new Color(0x35ff8a);
@@ -44,6 +45,9 @@ export class Lucid {
   /** Rings that bullets leave standing in slow air. */
   private readonly wakes: { at: Vector3; way: Vector3; age: number }[] = [];
   private readonly last = new Map<object, Vector3>();
+  /** A gun on its way out of somebody's hands, into yours or past you. */
+  readonly loot = new Group();
+  private snatched: { from: Vector3; side: 'left' | 'right'; age: number; kept: boolean } | null = null;
 
   constructor(works: Works) {
     this.works = works;
@@ -52,6 +56,8 @@ export class Lucid {
   reset(): void {
     this.shocks.length = this.puffs.length = this.wakes.length = 0;
     this.last.clear();
+    this.snatched = null;
+    this.loot.visible = false;
   }
 
   /** What a hand does as long as it holds something. */
@@ -222,6 +228,8 @@ export class Lucid {
       }
       case 'snatch': {
         works.move(w.powers.left === 'hold' ? 'left' : 'right', [POSES.grab, 0.07, 1500, 0.8], [POSES.pull, 0.3, 420, 0.55]);
+        if (this.loot.children.length === 0) for (const { shape, material } of thing('gun')) this.loot.add(new Mesh(shape, material));
+        this.snatched = { from: at.clone(), side: w.powers.left === 'hold' ? 'left' : 'right', age: 0, kept: w.arm.kinds !== null };
         sparks.burst(at, 120, LEAD, mannerOf(LEAD), me.y, { speed: 0.7 });
         sparks.stream((out) => void out.copy(at).add(b.set(chance(-0.1, 0.1), chance(-0.1, 0.1), chance(-0.1, 0.1))), 240, WOKE, mannerOf(WOKE), 'left', [0.16, 0.34], 0.1);
         break;
@@ -247,7 +255,7 @@ export class Lucid {
     }
   }
 
-  update(w: World, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, part: number): void {
+  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, part: number): void {
     const { lines, shards, sparks } = this.works;
     camera.getWorldDirection(camera0);
     const loop = (at: Vector3, u: Vector3, v: Vector3, r: number, color: Color, wide: number, much: number): void => {
@@ -264,6 +272,21 @@ export class Lucid {
       return [u, new Vector3().crossVectors(u, way)];
     };
     const slow = w.powers.slow;
+
+    // --- The gun you took: end over end into your hand, or past your ear ---
+    const { snatched: took } = this;
+    if (took) {
+      took.age += dt;
+      const t = took.age / 0.26;
+      const palm = hands[took.side].palm(new Vector3());
+      this.loot.visible = t < (took.kept ? 1 : 2.4);
+      if (!this.loot.visible) this.snatched = null;
+      // Past the hand it goes on the way it came.
+      this.loot.position.lerpVectors(took.from, palm, t < 1 ? t * t * (2 - t) : 1);
+      if (t < 1) this.loot.position.y += Math.sin(t * Math.PI) * 0.35;
+      else this.loot.position.addScaledVector(a.subVectors(palm, took.from).normalize(), (t - 1) * 1.6).y -= (t - 1) ** 2 * 0.5;
+      this.loot.rotation.set(t * 5, w.player.yaw + t * 2, t * 3);
+    }
 
     // --- Bullets: each drags a hole through slow air ---
     const now = new Set<object>(w.shots);

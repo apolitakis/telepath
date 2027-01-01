@@ -184,6 +184,19 @@ export const LIGHT_PARS = /* glsl */ `
     return sum;
   }
 
+  /** The same lights mirrored in something: only where \`way\` comes near them, wider the rougher it is. */
+  vec3 gleam(vec3 place, vec3 way, float rough) {
+    vec3 sum = vec3(0.0);
+    float sharp = mix(48.0, 3.0, sqrt(rough));
+    for (int i = 0; i < 4; i++) {
+      vec3 d = thoughtAt[i].xyz - place;
+      float l2 = dot(d, d), reach = thoughtAt[i].w;
+      float fall = max(0.0, 1.0 - l2 / (reach * reach));
+      sum += thoughtColor[i] * fall * fall / (0.3 + l2) * (0.04 + pow(max(0.0, dot(way, d) / sqrt(l2 + 1e-4)), sharp));
+    }
+    return sum;
+  }
+
   vec3 hazed(vec3 c, float far) { return mix(c, haze, 1.0 - exp(-far * thick)); }
 `;
 

@@ -128,7 +128,7 @@ export class Works {
 
   constructor(sparks: Sparks) {
     this.sparks = sparks;
-    this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh, this.systems.group);
+    this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh, this.systems.group, this.lucid.loot);
     this.ghost.mesh.visible = this.echo.mesh.visible = false;
     // This one isn't what somebody believes. It's you.
     this.echo.mesh.material.uniforms.color.value.copy(WIRE);
@@ -578,7 +578,7 @@ export class Works {
       }
     }
     this.systems.update(w, hands, crowd, camera, dt, seconds, input, this.mark);
-    this.lucid.update(w, crowd, camera, dt, seconds, part);
+    this.lucid.update(w, hands, crowd, camera, dt, seconds, part);
     lines.end();
     shards.end();
   }

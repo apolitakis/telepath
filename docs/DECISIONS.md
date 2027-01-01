@@ -2,6 +2,12 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The game starts with Lucid,** 2027-01-01. Alex asked for a default close to The Matrix and Star Wars, with the other systems kept. High leaps, flight, wall runs, bullet time, bodies and bullets held in the air. Undo by moving `lucid` down in `src/content/systems.ts`, the first one is the default. All ideas, also the dropped ones: `docs/LUCID.md`
+- **Everything in Lucid is paid from one store,** 2027-01-01. Flight came with one already, and one ring around the dot is easier to read than three. It fills on the ground, and when a bullet just misses you. Undo `COST` in `src/sim/lucid.ts`
+- **Lucid slows the clock, not the people,** 2027-01-01. Everything stays repeatable from a seed, since the rules never learn of it: the game just asks for fewer ticks. You move almost twice as fast as the rest. Undo `pace` in `src/sim/lucid.ts`
+- **Whoever sees it is afraid,** 2027-01-01. Without that it would be a superhero's kit in a telepath's city. Undo `awe` in `src/sim/lucid.ts`
+- **Flying works with every system,** 2027-01-01. Alex asked for it before this kit existed. A row in the page of tools leaves it to Lucid alone. Undo `wings` in `src/sim/powers.ts`
+- **Nobody says “Nobody” to your face,** 2027-01-01. Somebody who was stunned had to recognize you again from nothing, and lost track of you while you stood there. Undo `there` in `src/sim/people.ts`
 - **R reloads, and Start over has no key,** 2027-01-01. Alex saw both on R. Reload is what hands expect there, and starting over in the middle of a fight by accident costs the most. It's the first line on the pause page now, so Esc, down, Enter, also on a controller. `tests/controls.test.ts` fails when two things share a button. Undo in `ACTIONS`, `src/ui/prompts.ts`
 - **Leads keep within a fifth, and four tracks have none in a fight,** 2027-01-01. Alex liked the tracks less with full melodies, and they play behind action. Cut strings, a dirty wire, metal, a ride and a low horn fill Fight and Losing instead. The music takes a quarter more processor time there. Undo with the songs in `src/audio/songs` before this change
 - **The listening page can play any instruments alone,** 2027-01-01. Alex heard a lead that only played one note, and was right. Picking one that rests here skips to the next part that has it. Undo `solo` in `src/listen/main.ts`
@@ -137,7 +143,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Listen steadies it.** Only a trained mind within 18 m helps, a helmet doesn't stop it, a Listener who shuts you up does
 - **Four plates on a guard, each with its own count.** Under a broken one is yellow fiber, so you can see where to aim from across the plaza. A pistol needs about 8 hits in the chest for a guard and 3 for a bystander
 - **The gun and Spike share a button.** With the gun in your hand it fires, put away it's Spike. No sixth thing to hold in mind
-- **Keys:** `Z` or right on the cross takes the gun out, puts it away, and takes one from a fallen guard. `R` or X loads it. So `R` only starts over while your hand is empty, and Minds on a controller moved to the page of tools
+- **Keys:** `Z` or right on the cross takes the gun out, puts it away, and takes one from a fallen guard. `R` or X loads it. `R` does nothing else, and Minds on a controller moved to the page of tools
 - **No guns during lessons**
+- **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 

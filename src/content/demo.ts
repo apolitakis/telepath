@@ -115,7 +115,7 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'fly', name: 'Fly', where: 'plaza', start: { x: 2, y: 0, z: 12, yaw: 0.1 }, people: [],
       moves: [
-        { say: 'Jump, and press {jump} again in the air', why: 'You fly where you look', at: [0, 10, -10], press: 'jump', hold: 16, wait: 0 },
+        { say: 'Jump, then {jump} in the air', why: 'You fly where you look', at: [0, 10, -10], press: 'jump', hold: 16, wait: 0 },
         { at: [0, 12, -10], press: 'jump', wait: 110, walk: [0, 1] },
         { say: 'Solid ground gives your focus back', why: 'Without any you fall', at: [4, 2, -12], walk: [0.5, 0.8], wait: 130, after: [-6, 3, -14] },
       ],
@@ -150,7 +150,7 @@ export const DEMO: readonly Scene[] = [
       ],
     },
     {
-      id: 'snatch', name: 'Take the gun', people: [guard(-0.4, 8, 180)],
+      id: 'snatch', name: 'Take the gun', people: [guard(-0.4, 5.6, 180)],
       moves: [
         { say: 'Tap {left}, and his gun is gone', at: 1, press: 'left', after: 1, wait: 70 },
         { say: 'Then run at him, and {dash}', why: 'Whoever you dash into flies', at: 1, walk: [0, 1], after: 1, wait: 90, until: (w) => length(w.people[0].x - w.player.x, w.people[0].z - w.player.z) < 4 },

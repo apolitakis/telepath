@@ -4,6 +4,7 @@ import type { Climb } from '../sim/player.ts';
 import { bodyMaterial } from './body.ts';
 import { GUN } from './figures.ts';
 import { sculpt } from './clay.ts';
+import { armFor, GRIPS, holding, type Arm, type Hold } from './grips.ts';
 import { handUniforms, shapes, skinMaterial, sleeveMaterial } from './hand-skin.ts';
 import { shared } from './light.ts';
 import bonesOf from '../assets/hand-bones.json';
@@ -18,6 +19,8 @@ const { bones: BONES, tips: TIPS } = bonesOf as unknown as { bones: readonly Tri
 
 const at = new Vector3();
 const back = new Quaternion();
+const pull = new Quaternion();
+const RIGHT = new Vector3(1, 0, 0);
 
 /** How a hand is held, in the eyes' space: right, up and back are positive. Angles in radians. */
 export interface Pose {
@@ -84,11 +87,11 @@ export const POSES = {
   chop: { at: [0.09, -0.2, -0.55], turn: [0.1, 0.1, -0.5], curl: [0.6, 0.85, 0.88, 0.9, 0.92], spread: 0.1, wrist: -0.4 },
   numb: { at: [0.21, -0.24, -0.4], turn: [-0.1, 0.35, -0.6], curl: [0.35, 0.45, 0.5, 0.55, 0.6], spread: 0.1, wrist: -0.9 },
   /** Around the grip of somebody else's gun. */
-  grip: { at: [0.185, -0.195, -0.42], turn: [0.42, 0.12, -1.15], curl: [0.5, 0.42, 0.72, 0.76, 0.8], spread: 0, wrist: 0.12 },
+  grip: holding('taken', [0.13, -0.155, -0.47], [0, 0, 0], [0.2, -0.5, 0.84]),
   /** Around the pistol, one finger on the trigger. In guns.ts it moves with where the barrel points. */
-  pistol: { at: [0.147, -0.108, -0.36], turn: [0.3, 0.0, -1.5], curl: [0.4, 0.42, 0.79, 0.83, 0.87], spread: 0, wrist: 0, bend: 0.42 },
+  pistol: holding('pistol', [0.1, -0.1, -0.43], [0, 0, 0], [0.2, -0.45, 0.87]),
   /** Open to the left, so that the other hand finds the way in. */
-  reload: { at: [0.13, -0.085, -0.36], turn: [0.85, 0.3, -2.05], curl: [0.4, 0.12, 0.79, 0.83, 0.87], spread: 0, wrist: 0, bend: 0.42 },
+  reload: holding('pistol', [0.085, -0.035, -0.45], [0.5, 0.3, -0.5], [0.3, -0.6, 0.74]),
   /** Brings a full magazine from below. */
   feed: { at: [0.1, -0.24, -0.34], turn: [0.9, 0.5, -2.3], curl: [0.42, 0.5, 0.55, 0.6, 0.65], spread: 0, wrist: 0.1 },
   /** Fingers bent around a weight that hangs over there. */
@@ -144,6 +147,18 @@ export class Hand {
   private damp = 0.75;
   /** Seconds it still stands frozen. */
   hold = 0;
+  /** What the fingers are closed around, and how far they have come, 0 to 1. */
+  private around: Hold | null = null;
+  private closed = 0;
+  private readonly fingers = Array.from({ length: 15 }, () => new Quaternion());
+  /** The trigger finger, 0 to 1. */
+  squeeze = 0;
+  /** What the whole hand lies on, if anything, and how it got there. */
+  private on: string | null = null;
+  private way = 1;
+  private readonly here: Arm = { at: new Vector3(), turn: new Quaternion(), wrist: 0, bend: 0 };
+  private readonly left: Arm = { at: new Vector3(), turn: new Quaternion(), wrist: 0, bend: 0 };
+  private readonly goal: Arm = { at: new Vector3(), turn: new Quaternion(), wrist: 0, bend: 0 };
   private readonly tips: Vector3[] = Array.from({ length: 5 }, () => new Vector3());
 
   /** `plain` has fewer corners and no sleeve, for hands on a stand. */
@@ -218,6 +233,62 @@ export class Hand {
     for (let i = 6; i < 11; i++) this.speed[i] += much * (1 + (i % 3) * 0.3);
   }
 
+  /** Closes the fingers around something, or opens them. */
+  grasp(hold: Hold | null): void {
+    // A hand that was open starts out in the right shape. One that held something else changes its grip.
+    if (hold && hold !== this.around && this.closed < 0.1) GRIPS[hold].bones.forEach((q, i) => this.fingers[i].copy(q));
+    this.around = hold;
+  }
+
+  private close(dt: number): void {
+    this.closed += ((this.around ? 1 : 0) - this.closed) * (1 - Math.exp(-dt * 20));
+    this.squeeze *= Math.exp(-dt * 13);
+    if (this.closed < 0.004) return;
+    const ease = 1 - Math.exp(-dt * 18);
+    this.fingers.forEach((q, i) => {
+      if (this.around) q.slerp(GRIPS[this.around].bones[i], ease);
+      back.copy(q);
+      if (i === 4 || i === 5) back.multiply(pull.setFromAxisAngle(RIGHT, -0.24 * this.squeeze));
+      this.bones[i + 2].quaternion.slerp(back, this.closed);
+    });
+  }
+
+  /**
+   * Lays the hand on something that moves, or lets it go back to its pose. `on` names what: when that changes, the hand takes
+   * a moment to get there. After `update`, every frame. `thing` is in the eyes' space.
+   */
+  lay(on: string | null, hold: Hold, thing: Matrix4, elbow: Triple, dt: number): void {
+    const { root, here, left, goal } = this;
+    const palm = this.bones[1];
+    if (on !== this.on) {
+      this.on = on;
+      this.way = 0;
+      Object.assign(left, { at: here.at.clone(), turn: here.turn.clone(), wrist: here.wrist, bend: here.bend });
+    }
+    this.way = Math.min(1, this.way + dt / 0.17);
+    if (on) {
+      armFor(hold, thing, elbow, this.side < 0, goal);
+      if (this.side < 0) {
+        goal.at.x *= -1;
+        goal.turn.set(goal.turn.x, -goal.turn.y, -goal.turn.z, goal.turn.w);
+      }
+    } else {
+      goal.at.copy(root.position);
+      goal.turn.copy(root.quaternion);
+      [goal.wrist, goal.bend] = [palm.rotation.x, -palm.rotation.y];
+    }
+    const k = this.way * this.way * (3 - 2 * this.way);
+    here.at.lerpVectors(left.at, goal.at, k);
+    here.turn.slerpQuaternions(left.turn, goal.turn, k);
+    here.wrist = left.wrist + (goal.wrist - left.wrist) * k;
+    here.bend = left.bend + (goal.bend - left.bend) * k;
+    if (!on && k === 1) return;
+    root.position.copy(here.at);
+    root.quaternion.copy(here.turn);
+    palm.rotation.set(here.wrist, -here.bend, 0);
+    root.updateMatrixWorld(true);
+  }
+
   /** `sway` moves the whole hand a little: walking, breathing and turning. */
   update(dt: number, sway: Triple, tilt: Triple): void {
     if (this.hold > 0) this.hold -= dt;
@@ -249,6 +320,7 @@ export class Hand {
       b[6 + f * 3].rotation.set(-c * 1.75, 0, 0);
       b[7 + f * 3].rotation.set(-c * 1.15, 0, 0);
     });
+    this.close(dt);
   }
 
   /** Where a fingertip is in the world: 0 thumb to 4 little. */
@@ -286,6 +358,7 @@ export class Hand {
 }
 
 const turned = new Quaternion();
+const thrown = new Matrix4();
 const LENS = Math.tan((52 * Math.PI) / 360);
 
 /** Both hands, and everything that moves them besides a cast. */
@@ -304,7 +377,7 @@ export class Hands {
   private hurt = 0;
 
   constructor() {
-    this.gun.frustumCulled = this.gun.visible = false;
+    this.gun.frustumCulled = this.gun.visible = this.gun.matrixAutoUpdate = false;
     this.root.add(this.right.root, this.left.root, this.gun);
   }
 
@@ -335,7 +408,7 @@ export class Hands {
       hand.own.ink.value = this.hurt;
       hand.root.updateMatrixWorld(true);
     }
-    if (this.gun.visible) this.holdGun(dt);
+    this.holdGun(dt);
   }
 
   /** Swaps the gun for a better one. */
@@ -346,10 +419,9 @@ export class Hands {
 
   private holdGun(dt: number): void {
     this.kick *= Math.exp(-dt * 14);
-    const at = this.right.root.position;
-    this.gun.position.set(at.x - 0.028, at.y + 0.022 + this.kick * 0.012, at.z - 0.075 + this.kick * 0.05);
-    this.gun.rotation.set(0.05 + this.kick * 0.16, 0.05, 0);
-    this.gun.updateMatrixWorld(true);
+    // Their gun lies in their palm, and a shot throws it back into it.
+    this.gun.matrix.copy(this.root.matrixWorld).invert().multiply(this.right.held).multiply(GRIPS.taken.thing).multiply(thrown.makeRotationX(this.kick * 0.1).setPosition(0, this.kick * 0.008, this.kick * 0.03));
+    this.gun.matrixWorldNeedsUpdate = true;
   }
 
   glow(hand: Hand, color: Color, much: number): void {

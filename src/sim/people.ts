@@ -365,6 +365,9 @@ function checkBeliefs(w: World, p: Person, eye: number, fx: number, fz: number, 
     if (w.tick - b.tick < 35) continue;
     const [dx, dz] = [b.x - p.x, b.z - p.z];
     const away = length(dx, dz);
+    // Somebody is there, they just can't say who yet.
+    const there = !b.lie && (mind.sees.get(b.who) ?? 0) > 0 ? placeOf(w, b.who) : null;
+    if (there && length(there.x - b.x, there.z - b.z) < 2.5) continue;
     // A good lie holds from afar for a while, and up close it's only air.
     if (b.lie && away > 4.5 && w.tick - b.tick < 330) continue;
     // Those who only listen have to feel around for you.

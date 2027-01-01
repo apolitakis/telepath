@@ -214,9 +214,10 @@ class Body implements Shown {
     this.real?.mark(place, way, zone, mark);
   }
 
-  disarm(): void {
-    if (this.gun && this.gunShade) this.gun.visible = this.gunShade.visible = false;
+  disarm(bare = true): void {
+    if (this.gun && this.gunShade) this.gun.visible = this.gunShade.visible = !bare;
   }
+  private bare = false;
 
   private reach(p: Person): void {
     this.from = this.to;
@@ -268,6 +269,7 @@ class Body implements Shown {
     /** A direction in the world, as right and back in the figure's own space. */
     const own = (x: number, z: number): [number, number] => [x * c - z * s, x * s + z * c];
 
+    if (p.disarmed !== this.bare) this.disarm(this.bare = p.disarmed);
     if (p.knock.tick !== this.knocked && p.knock.tick > 0) {
       this.knocked = p.knock.tick;
       const [x, z] = own(p.knock.x, p.knock.z);
@@ -311,8 +313,8 @@ class Body implements Shown {
     this.kick = ease(this.kick, 0, 14, dt);
 
     // Whoever was thrown goes down flat, and gets up again.
-    const flat_ = p.flew > 0 && !p.borne && p.daze > 26;
-    this.fell = p.down ? Math.min(1, this.fell + dt / 0.72) : flat_ ? Math.min(1, Math.max(0.5, this.fell) + dt / 0.3) : Math.max(0, this.fell - dt / 0.5);
+    const flattened = p.flew > 0 && !p.borne && p.daze > 26;
+    this.fell = p.down ? Math.min(1, this.fell + dt / 0.72) : flattened ? Math.min(1, Math.max(0.5, this.fell) + dt / 0.3) : Math.max(0, this.fell - dt / 0.5);
     // In the air the body tips the way it flies, and the legs come after.
     const air = go('air', p.borne ? 1 : 0, 12);
     const fling = go('fling', p.borne === 'flung' ? Math.min(1.15, Math.hypot(p.vx, p.vy, p.vz) / 11) : p.borne ? 0.16 : 0, 9);

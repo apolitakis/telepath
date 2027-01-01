@@ -2,7 +2,7 @@
 
 **Current milestone:** M6, Night city. Alex played M5 and asked for lifelike visuals, a dark neon city, power systems to switch between, tutorials and a debug menu
 
-**Next:** hair as strands and better coats and shoes on people, more real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the five systems
+**Next:** sharper cloth on people, more real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the five systems
 
 | Milestone | Owner thread | Status | Commit |
 |---|---|---|---|

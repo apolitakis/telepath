@@ -533,6 +533,7 @@ function fly(w: World, b: Bullet, shoved: Map<Person, Strike[]>): boolean {
     return b.left-- <= 0;
   }
   if (hull) {
+    strike(b.thrown ? 'clatter' : 'ping');
     dent(w, hull.v, kind.hurt * 0.15, b.x, b.y, b.z);
     return true;
   }

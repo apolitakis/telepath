@@ -110,10 +110,10 @@ function bulbs(lamps: ReturnType<typeof mile>['lamps']): Mesh {
         vec3 mid = at.xyz + vec3(1.99 * s, 6.893, 1.99 * c);
         float far = distance(cameraPosition, mid);
         // Grows with the distance, and pales as much as it grew.
-        float grown = max(1.0, far * 0.0011 / 0.1);
-        vec3 p = position * vec3(0.2, 0.008, 0.42) * vec3(grown, max(1.0, far * 0.0011 / 0.008), max(1.0, grown * 0.5));
+        float grown = max(1.0, far * 0.0008 / 0.1);
+        vec3 p = position * vec3(0.2, 0.008, 0.42) * vec3(grown, max(1.0, far * 0.0008 / 0.008), max(1.0, grown * 0.5));
         vPlace = mid + vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
-        vGlow = tint * mix(24.0, 7.0, smoothstep(40.0, 400.0, far));
+        vGlow = tint * mix(24.0, 2.6, smoothstep(40.0, 260.0, far));
         gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
       }`,
     fragmentShader: /* glsl */ `

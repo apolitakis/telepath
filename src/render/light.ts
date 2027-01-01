@@ -216,7 +216,8 @@ export const LIGHT_PARS = /* glsl */ `
     return sum;
   }
 
-  vec3 hazed(vec3 c, float far) { return mix(c, haze, 1.0 - exp(-far * thick)); }
+  /** Far over the city the smog has the color that the towers' own shaders give it, so that streets and houses fade into one. */
+  vec3 hazed(vec3 c, float far) { return mix(c, mix(haze, vec3(0.0615, 0.0625, 0.068), mileOn * smoothstep(50.0, 320.0, far)), 1.0 - exp(-far * thick)); }
 `;
 
 export class Sun {

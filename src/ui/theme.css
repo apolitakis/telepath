@@ -85,6 +85,17 @@ kbd .full { fill: currentColor; }
 .lesson.done .dots .now { background: var(--paper); }
 .perf { position: fixed; right: 12px; top: 10px; font: 600 13px/1.35 ui-monospace, monospace; color: var(--paper); text-shadow: 0 1px 2px var(--ink), 0 0 4px var(--ink); white-space: pre; text-align: right; }
 
+.playing { position: fixed; left: 22px; top: 18px; color: var(--paper); opacity: 0; pointer-events: none; text-shadow: 0 1px 2px var(--ink), 0 0 8px var(--ink); }
+.playing small { display: block; font-size: 13px; font-weight: 600; }
+.playing b { font: 400 19px/1.2 'Dela Gothic One', sans-serif; }
+.playing.on { animation: playing 6s ease both; }
+@keyframes playing { 0% { opacity: 0; transform: translateX(-14px); } 8%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+.strip.clip { width: min(560px, 100vw); }
+.film { display: block; width: 100%; margin-bottom: 26px; background: #000; }
+div.film { height: 6px; }
+div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
+
 .note { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); width: min(560px, 92vw); background: var(--ink); padding: 20px 22px; }
 .note textarea { width: 100%; height: 84px; resize: none; border: 0; border-bottom: 2px solid var(--paper); background: none; font: inherit; font-size: 18px; color: inherit; outline: none; }
 .note p { margin-top: 10px; font-size: 14.5px; display: flex; gap: 8px; align-items: center; }

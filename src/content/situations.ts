@@ -2,9 +2,9 @@ import type { Situation } from '../sim/world.ts';
 
 /** What waits in the plaza. The post goes through these in order. */
 export const SITUATIONS: readonly Situation[] = [
-  { id: 'one', name: 'One guard', people: [{ kind: 'guard', at: [2.4, 0, -4.6], yaw: 170, route: [[2.4, 0, -4.6], [-5.6, 0, 0.5], [-5.6, 0, 11]] }] },
+  { id: 'one', name: 'One Guard', people: [{ kind: 'guard', at: [2.4, 0, -4.6], yaw: 170, route: [[2.4, 0, -4.6], [-5.6, 0, 0.5], [-5.6, 0, 11]] }] },
   {
-    id: 'break-in', name: 'Break-in', goal: 'Somebody’s memory is locked away upstairs. Bring it back here', prize: true, people: [
+    id: 'break-in', name: 'Break-In', goal: 'Objective: steal the memory from the locked room upstairs and bring it back here', prize: true, people: [
       { kind: 'guard', at: [2.6, 0, -6.4], yaw: 180, knows: ['Nobody comes in the front.', 'All this fuss over one memory.'] },
       { kind: 'guard', at: [2, 0, -11.5], yaw: 180, temper: { what: 'longing', much: 0.45 }, knows: ['The roof door doesn’t even shut.'] },
       { kind: 'guard', at: [-4, 0, -14.5], yaw: 200, route: [[-4, 0, -14.5], [2, 0, -15.6]], knows: ['Any of us could open that room.', 'My keys. Good, still here.'] },
@@ -15,14 +15,14 @@ export const SITUATIONS: readonly Situation[] = [
     ],
   },
   {
-    id: 'three', name: 'Three guards', people: [
+    id: 'three', name: 'Three Guards', people: [
       { kind: 'guard', at: [-0.4, 0, -4.4], yaw: 180, route: [[-0.4, 0, -4.4], [-6.6, 0, -1.6], [-11, 0, 6]] },
       { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'fear', much: 0.45 } },
       { kind: 'guard', at: [11.9, 0, 6], yaw: 90, route: [[11.9, 0, 6], [6.6, 0, -2], [12, 0, -4]], temper: { what: 'grief', much: 0.4 } },
     ],
   },
   {
-    id: 'mixed', name: 'Mixed company', people: [
+    id: 'mixed', name: 'Mixed Patrol', people: [
       { kind: 'officer', at: [1.5, 0, -2.2], yaw: 180 },
       { kind: 'guard', at: [-6.6, 0, -2.4], yaw: 200, route: [[-6.6, 0, -2.4], [-11, 0, 0], [-5.6, 0, 6]] },
       { kind: 'guard', at: [11.9, 0, 11], yaw: 90, route: [[11.9, 0, 11], [11.9, 0, -3], [6, 0, -1.5]], temper: { what: 'fear', much: 0.45 } },
@@ -32,7 +32,7 @@ export const SITUATIONS: readonly Situation[] = [
     ],
   },
   {
-    id: 'above', name: 'Eyes above', people: [
+    id: 'above', name: 'Drone Patrol', people: [
       { kind: 'guard', at: [-8.6, 0, 1.4], yaw: -100, temper: { what: 'fear', much: 0.45 } },
       { kind: 'drone', at: [0, 3.6, 4], pilot: 1, route: [[0, 3.6, 4], [-5, 3.6, 9], [5, 3.6, 9], [6, 3.6, -1]] },
       { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'longing', much: 0.4 } },
@@ -42,7 +42,7 @@ export const SITUATIONS: readonly Situation[] = [
     ],
   },
   {
-    id: 'quiet', name: 'Quiet, please', people: [
+    id: 'quiet', name: 'Listeners', people: [
       { kind: 'listener', at: [-7, 0, 3], yaw: -90, route: [[-7, 0, 3], [5.6, 0, -2]] },
       { kind: 'listener', at: [8, 0, 6], yaw: 90, route: [[8, 0, 6], [-4, 0, 11]] },
       { kind: 'guard', at: [1.4, 0, -5], yaw: 180 },
@@ -53,7 +53,7 @@ export const SITUATIONS: readonly Situation[] = [
     ],
   },
   {
-    id: 'chorus', name: 'Three as one', people: [
+    id: 'chorus', name: 'Chorus', people: [
       { kind: 'chorus', at: [-0.4, 0, -4.4], yaw: 180 },
       { kind: 'chorus', at: [-9, 0, 1], yaw: 200, route: [[-9, 0, 1], [-6.6, 0, -2.4]] },
       { kind: 'chorus', at: [10, 0, 2], yaw: 120, route: [[10, 0, 2], [6, 0, -2]] },
@@ -63,16 +63,16 @@ export const SITUATIONS: readonly Situation[] = [
   },
   // For tools.
   {
-    id: 'pair', name: 'Two guards', people: [
+    id: 'pair', name: 'Two Guards', people: [
       { kind: 'guard', at: [-0.4, 0, -4.4], yaw: 180, route: [[-0.4, 0, -4.4], [-6.6, 0, -1.6], [-11, 0, 6]] },
       { kind: 'guard', at: [4.6, 0, -6.6], yaw: 165, temper: { what: 'fear', much: 0.45 } },
     ],
   },
   {
-    id: 'line', name: 'Everybody in a row', people: ([['bystander', -6.6], ['bystander', -5.7], ['bystander', -4.8], ['bystander', -3.9], ['guard', -3], ['officer', -2.1], ['listener', -1.1], ['chorus', -0.1]] as const)
+    id: 'line', name: 'Lineup', people: ([['bystander', -6.6], ['bystander', -5.7], ['bystander', -4.8], ['bystander', -3.9], ['guard', -3], ['officer', -2.1], ['listener', -1.1], ['chorus', -0.1]] as const)
       .map(([kind, x]) => ({ kind, at: [x, 0, 12.4], yaw: 180, side: 'none' })),
   },
-  { id: 'empty', name: 'Nobody', people: [] },
+  { id: 'empty', name: 'Empty', people: [] },
 ];
 /** How many of them the post offers. */
 export const OFFERED = 7;

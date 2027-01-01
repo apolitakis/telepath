@@ -99,6 +99,8 @@ export interface Shown {
   disarm?(): void;
   /** What they stand in. */
   mans?: 'gunship' | 'tank' | 'patrol';
+  /** A dart stays where it went in. */
+  stick?(place: Vector3, way: Vector3): void;
 }
 
 /** One body: bones that answer to a Person of the rules. */
@@ -222,6 +224,10 @@ class Body implements Shown {
   mark(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void {
     this.shot = true;
     this.real?.mark(place, way, zone, mark);
+  }
+
+  stick(place: Vector3, way: Vector3): void {
+    this.real?.stick(place, way);
   }
 
   disarm(bare = true): void {

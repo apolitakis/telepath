@@ -38,6 +38,8 @@ export class Controls {
   onTool: ((tool: Tool) => void) | null = null;
   /** Slows the stick near something worth aiming at, 0 to 1. Set by the game every frame. */
   drag = 0;
+  /** How much slower the view turns through a long barrel, 0 to 1. Set by the game every frame. */
+  zoom = 0;
   private readonly settings: Settings;
   private readonly held = new Set<string>();
   /** Held at some time since the last tick, so that no quick tap is lost. */
@@ -101,8 +103,9 @@ export class Controls {
   }
 
   private turn(yaw: number, pitch: number): void {
-    this.yaw += yaw;
-    this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + (this.settings.invert ? -pitch : pitch)));
+    const k = 1 - this.zoom * 0.5;
+    this.yaw += yaw * k;
+    this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + (this.settings.invert ? -pitch : pitch) * k));
   }
 
   /** Call every frame. `dt` in seconds. */

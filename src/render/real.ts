@@ -1,4 +1,4 @@
-import { Bone, Box3, Color, DoubleSide, FrontSide, Group, Matrix4, Quaternion, ShaderMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type BufferAttribute, type MeshStandardMaterial, type Object3D } from 'three';
+import { Bone, Box3, Color, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type BufferAttribute, type MeshStandardMaterial, type Object3D } from 'three';
 import { flat } from './block.ts';
 import { B, type JOINTS } from './figures.ts';
 import { modelLoader } from './files.ts';
@@ -6,6 +6,7 @@ import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 import { SHAPED } from './shaped.ts';
 import { Tails } from './tails.ts';
+import { thing } from './things.ts';
 import type { Zone } from '../sim/guns.ts';
 import { Wounds, WOUNDS, WOUNDS_VERTEX, type Mark } from './wounds.ts';
 
@@ -206,6 +207,22 @@ export class Real {
   /** A bullet ended here. */
   mark(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void {
     this.wounds.add(place, way, zone, mark, this.bones, this.model.lay);
+  }
+
+  /** A dart ended here, and hangs on the nearest bone. */
+  stick(place: Vector3, way: Vector3): void {
+    let least = Infinity;
+    let near = this.bones[0];
+    for (const b of this.bones) {
+      const far = b.getWorldPosition(v1).distanceTo(place);
+      if (far < least) [least, near] = [far, b];
+    }
+    const dart = new Group();
+    for (const { shape, material } of thing('dart-needle')) dart.add(new Mesh(shape, material));
+    dart.position.copy(place).addScaledVector(way, -0.02);
+    dart.quaternion.setFromUnitVectors(v2.set(0, 0, -1), way);
+    this.group.add(dart);
+    near.attach(dart);
   }
 
   /** Closes a hand that far, and tells how it lies. */

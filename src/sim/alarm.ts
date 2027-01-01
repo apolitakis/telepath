@@ -103,7 +103,8 @@ function witness(w: World, p: Person, what: Deed, much: number, at: Spot, tick =
   const worth = much * response.worth[what];
   const tale: Tale = (mind.tale ??= { deeds: [], x: at.x, y: at.y, z: at.z, from: w.tick + (p.police ? SETTLED : mind.trained ? BREATH / 2 : BREATH) });
   Object.assign(tale, { x: at.x, y: at.y, z: at.z });
-  if (tale.deeds.some((d) => d.what === what && d.tick === tick)) return;
+  // A burst is one thing to tell, not thirty.
+  if (tale.deeds.some((d) => d.what === what && tick - d.tick < (what === 'gun' ? 50 : 1))) return;
   tale.deeds.push({ what, much: worth, tick });
   if (tale.deeds.length > MOST_TALES) tale.deeds.shift();
 }
@@ -128,7 +129,7 @@ function watch(w: World): void {
       if (!canTell(p) || p.id === e.who) continue;
       if ((p.mind.sees.get(PLAYER) ?? 0) >= 0.6) witness(w, p, deed[0], deed[1], w.player);
       // A shot is heard where it isn't seen, and only tells half of it.
-      else if (e.what === 'fire' && length(p.x - e.x, p.z - e.z) < 24 && Math.abs(p.y - e.y) < 6) witness(w, p, 'gun', 0.5, e);
+      else if (e.what === 'fire' && e.gun !== 'dart' && length(p.x - e.x, p.z - e.z) < 24 && Math.abs(p.y - e.y) < 6) witness(w, p, 'gun', 0.5, e);
     }
   }
   if (w.tick % 30 !== 0) return;

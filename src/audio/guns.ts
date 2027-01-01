@@ -150,7 +150,7 @@ const stow: Sound = (m, t, options) => {
 
 /** One movement while loading: when, as a part of the whole, which one, how loud, and how fast it plays. */
 type Step = readonly [when: number, what: string, peak: number, rate?: number];
-/** The same moments as the hands have in src/render/guns.ts. */
+/** The same moments as the hands have in src/render/armory.ts. */
 const MAGAZINE: Step[] = [[0.05, 'out', 0.42], [0.75, 'in', 0.6]];
 const LOADING: Record<string, Step[]> = {
   pistol: MAGAZINE,

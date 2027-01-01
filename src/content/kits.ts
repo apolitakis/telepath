@@ -3,49 +3,52 @@ import type { HalfId, Thing } from '../sim/powers.ts';
 import type { Act } from '../sim/wishes.ts';
 import type { Stand } from '../sim/world.ts';
 
-/** What each half is called and does, for the stands and the pause page. The rules are in src/sim/powers.ts. */
+/**
+ * What each half is called and does, for the stands and the hints. The rules are in src/sim/powers.ts.
+ * `line` says what it does in about six words, and `tip` gives the details and the cost. Wording: `docs/WRITING.md`.
+ */
 export const HALVES: Record<HalfId, { name: string; line: string; tip: string }> = {
-  take: { name: 'Take', line: 'Pull a feeling out of somebody', tip: 'The opposite is left behind. What you carry changes you' },
-  throw: { name: 'Throw', line: 'Put it into somebody else', tip: 'They feel it about whoever they look at. Empty-handed, you tear out your own' },
-  tie: { name: 'Tie', line: 'Tie two people together', tip: 'They go to each other. From then on, what one feels and suffers, both do. A shut door cuts it' },
-  knot: { name: 'Knot', line: 'They walk when you walk', tip: 'Stand still and they are free again. Your wounds are theirs, and some of theirs are yours. Again to untie' },
-  place: { name: 'Elsewhere', line: 'Hold and drag: you’re over there', tip: 'A quick press puts you behind them. Broken lies make people wary' },
-  trade: { name: 'Trade', line: 'Two minds change bodies', tip: 'With whoever is nearest, or hold and drag to pick. Skill and fear go with the mind, the gun stays with the body' },
-  forget: { name: 'Forget', line: 'Wipe you out of their mind', tip: 'They lose the last half minute. For five seconds you can’t read anybody' },
-  echo: { name: 'Echo', line: 'Your last five seconds, once more', tip: 'People take it for you, and its Spikes hit again. Your hands are gone until it ends' },
-  enter: { name: 'Enter', line: 'Look out of their eyes', tip: 'Again to jump on, or at nothing to go home. Your body stays behind' },
-  borrow: { name: 'Borrow', line: 'Take it out of one mind', tip: 'A feeling, the memory of you, legs or a whole self. Holding it has its price' },
-  give: { name: 'Give', line: 'Put it into another', tip: 'What it does depends on what you hold and who gets it' },
-  whom: { name: 'Pick', line: 'Pick who it’s for', tip: 'They stay picked until you pick somebody else, or press at nobody' },
-  wish: { name: 'Suggest', line: 'Point, and they want to do it', tip: 'A person, a door, a place, your own feet. Several in a row wait their turn. Then they look where the idea came from' },
-  dream: { name: 'Dream', line: 'Set down something that isn’t there', tip: 'You, a wall, a beast or a veil. It lasts until somebody touches it, and that hurts you' },
-  send: { name: 'Send', line: 'Move it to where you look', tip: 'The last one you made. Walls slide, beasts run' },
-  join: { name: 'Gather', line: 'They sing along with you', tip: 'Whoever fights you won’t, unless a Spike dazes them. Each one slows you, and what hurts them hurts you' },
-  conduct: { name: 'Conduct', line: 'Tap to lead, hold to shout', tip: 'Tap at a person, a door or a place. A shout grows with every voice: helmets at two, doors at three' },
-  hold: { name: 'Hold', line: 'Lifts a body, stops bullets', tip: 'Let go to drop them, or swing and let go to throw. A quick press takes a gun, or pulls somebody close. Helmets and drones are no help against it' },
-  push: { name: 'Push', line: 'Away with whoever you look at', tip: 'What you hold flies, and held bullets go home. With nobody there you push the wall, and it pushes you' },
-  twitch: { name: 'Twitch', line: 'Make their hands do their thing', tip: 'A gun fires, empty hands shove. Yours goes numb' },
+  take: { name: 'Take', line: 'Pull an emotion out of a target', tip: 'Leaves the opposite emotion behind. The emotion you carry affects you.' },
+  throw: { name: 'Throw', line: 'Give that emotion to another target', tip: 'They feel it toward whoever they are looking at. With nothing carried, you give your own.' },
+  tie: { name: 'Tie', line: 'Link two targets together', tip: 'Linked targets walk to each other and share emotions and damage. A closed door breaks the link.' },
+  knot: { name: 'Knot', line: 'Link a target to yourself', tip: 'They move when you move and are free when you stop. You share damage. Use again to unlink.' },
+  place: { name: 'Elsewhere', line: 'Hold and drag to fake your position', tip: 'Tap to appear behind the target. A lie that is exposed makes targets wary.' },
+  trade: { name: 'Trade', line: 'Swap the minds of two targets', tip: 'Swaps with the nearest person, or hold and drag to choose. Skill and fear move with the mind. Weapons stay with the body.' },
+  forget: { name: 'Forget', line: 'Erase yourself from a target’s memory', tip: 'The target loses the last 30 seconds. You cannot Listen for 5 seconds.' },
+  echo: { name: 'Echo', line: 'Replay your last 5 seconds', tip: 'Enemies mistake the replay for you, and its Spikes hit again. Your powers are disabled until it ends.' },
+  enter: { name: 'Enter', line: 'See through a target’s eyes', tip: 'Use again to jump to another target, or on empty space to return. Your body stays behind.' },
+  borrow: { name: 'Borrow', line: 'Take something from a target’s mind', tip: 'An emotion, their memory of you, their legs or their self. Holding each has a cost.' },
+  give: { name: 'Give', line: 'Give it to another target', tip: 'The effect depends on what you hold and who receives it.' },
+  whom: { name: 'Select', line: 'Select who receives commands', tip: 'The target stays selected until you select another, or use it on empty space.' },
+  wish: { name: 'Suggest', line: 'Aim to give the target a command', tip: 'Aim at a person, a door, a place or your own feet. Commands queue in order. Afterward the target looks for the source.' },
+  dream: { name: 'Dream', line: 'Place an illusion', tip: 'A Decoy, a Wall, a Beast or a Veil. It lasts until someone touches it, which damages you.' },
+  send: { name: 'Send', line: 'Move the illusion to where you aim', tip: 'Moves your most recent illusion. Walls slide and Beasts run.' },
+  join: { name: 'Gather', line: 'Add a target to your choir', tip: 'Hostile targets must be stunned with Spike first. Each member slows you, and you share their damage.' },
+  conduct: { name: 'Conduct', line: 'Tap to command, hold to Shout', tip: 'Tap at a person, a door or a place to command the choir. A Shout grows with each member: 2 knock off helmets, 3 break doors.' },
+  hold: { name: 'Hold', line: 'Lift a body or stop bullets', tip: 'Release to drop, or swing and release to throw. Tap to take a weapon or pull a target closer. Works through helmets and on drones.' },
+  push: { name: 'Push', line: 'Knock back whoever you aim at', tip: 'Throws a held body and returns held bullets. With no target, pushes off the surface and launches you back.' },
+  twitch: { name: 'Twitch', line: 'Trigger the target’s hands', tip: 'Armed targets fire, unarmed targets shove. Your own hand is numb briefly.' },
 };
 
-/** What Borrow takes, and what it means to hold each. */
+/** The modes of Borrow, and what it means to hold each. `line` shows the first time a mode is chosen. */
 export const THING: Record<Thing, { name: string; line: string }> = {
-  feeling: { name: 'A feeling', line: 'A feeling. You feel it while you hold it' },
-  memory: { name: 'A memory', line: 'Their memory of you. Give it to somebody, or lay it down' },
-  legs: { name: 'Legs', line: 'Legs. They walk when you walk, until you give them away' },
-  self: { name: 'A self', line: 'A self. You look out of them, or give them another body' },
+  feeling: { name: 'Emotion', line: 'Emotion: affects you while you carry it' },
+  memory: { name: 'Memory', line: 'Memory: their memory of you. Give it away or place it' },
+  legs: { name: 'Legs', line: 'Legs: they walk when you walk, until you give them away' },
+  self: { name: 'Self', line: 'Self: see through their eyes, or give them another body' },
 };
 
-/** The other things the wheel chooses between. */
+/** The other modes the wheel switches between. */
 export const SHAPE: Record<Shape, { name: string; line: string }> = {
-  you: { name: 'You', line: 'You. They chase it instead' },
-  wall: { name: 'Wall', line: 'A wall. Nobody sees or walks through it' },
-  beast: { name: 'Beast', line: 'A beast. Whoever sees it runs' },
-  veil: { name: 'Veil', line: 'A veil. Whoever stands in it isn’t there' },
+  you: { name: 'Decoy', line: 'Decoy: enemies chase it instead of you' },
+  wall: { name: 'Wall', line: 'Wall: blocks sight and movement' },
+  beast: { name: 'Beast', line: 'Beast: anyone who sees it flees' },
+  veil: { name: 'Veil', line: 'Veil: hides anyone standing inside it' },
 };
-export const TONE = [{ name: 'Kindly', line: 'Kindly: go, talk, open, come along' }, { name: 'Roughly', line: 'Roughly: watch, attack, lock, go away' }] as const;
-/** The verb that follows from what you point at. */
+export const TONE = [{ name: 'Friendly', line: 'Friendly commands: go, talk, open, follow' }, { name: 'Hostile', line: 'Hostile commands: watch, attack, lock, leave' }] as const;
+/** The command that follows from what you aim at. */
 export const ACT: Record<Act, string> = {
-  talk: 'Talk to them', hit: 'Attack them', open: 'Open it', shut: 'Lock it', fetch: 'Bring it to me', go: 'Go there', watch: 'Watch that spot', follow: 'Come with me', leave: 'Go away', rest: 'Sit down, eyes shut',
+  talk: 'Talk to them', hit: 'Attack them', open: 'Open it', shut: 'Lock it', fetch: 'Bring it to me', go: 'Go there', watch: 'Watch that spot', follow: 'Follow me', leave: 'Go away', rest: 'Sit and rest',
 };
 
 export interface Kit {
@@ -62,7 +65,7 @@ export const KITS: readonly Kit[] = [
   { id: 'suggest', name: 'Suggest', color: 0x2fa8ff, left: 'whom', right: 'wish' },
   { id: 'mirage', name: 'Mirage', color: 0xd9f4ff, left: 'dream', right: 'send' },
   { id: 'choir', name: 'Choir', color: 0xff8a2f, left: 'join', right: 'conduct' },
-  { id: 'throw', name: 'Take and throw', color: 0xff5a36, left: 'take', right: 'throw' },
+  { id: 'throw', name: 'Take and Throw', color: 0xff5a36, left: 'take', right: 'throw' },
   { id: 'wire', name: 'Wire', color: 0xffc21f, left: 'tie', right: 'knot' },
   { id: 'edit', name: 'Edit', color: 0x7a3cff, left: 'place', right: 'trade' },
   { id: 'memory', name: 'Memory', color: 0x18b7a0, left: 'forget', right: 'echo' },

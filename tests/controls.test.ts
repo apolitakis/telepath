@@ -19,11 +19,13 @@ describe('The controls', () => {
     expect([...KEYS.keys()].filter((key) => key in MOVES)).toEqual([]);
   });
 
-  it('do what the list on the pause page says', () => {
+  it('do what the controls page says, which lists every one of them', () => {
     for (const [action, [key, pad]] of Object.entries(ACTIONS)) {
       expect(KEYS.get(key), `${action} on ${key}`).toContain(action);
       if (pad) expect(PADS.get(pad), `${action} on ${pad}`).toContain(action);
     }
-    expect(Object.keys(ACTIONS).filter((a) => a !== 'pause' && !CONTROLS.some(([action]) => action === a))).toEqual([]);
+    const listed = CONTROLS.flatMap(([, actions]) => actions.map(([action]) => action));
+    expect(Object.keys(ACTIONS).filter((a) => !listed.includes(a as keyof typeof ACTIONS))).toEqual([]);
+    expect(listed.filter((a, i) => listed.indexOf(a) !== i)).toEqual([]);
   });
 });

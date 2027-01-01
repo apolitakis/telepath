@@ -353,8 +353,8 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
           float slub = soft(vec2(p.x * 420.0, p.y * 14.0)) + soft(vec2(p.x * 14.0, p.y * 420.0)) - 1.0;
           color *= 0.86 + 0.28 * big;
           color *= 1.0 + close * (0.16 * slub - 0.5 * dot(round_, round_) + 0.05);
-          color = mix(color, color * 0.5, smoothstep(0.55, 0.8, cloudy(p * 1.8 + 5.0)) * 0.45);
-          lean = vec2(cloudy(vec2(p.x * 7.0, p.y * 1.4)) - 0.5, cloudy(vec2(p.x * 2.1, p.y * 3.4) + 7.0) - 0.5) * 0.7 + (vec2(cloudy(p * 19.0), cloudy(p * 19.0 + 4.0)) - 0.5) * 0.22;
+          color = mix(color, color * 0.5, smoothstep(0.55, 0.8, cloudy(p * 1.8 + 5.0)) * 0.25);
+          lean = vec2(cloudy(vec2(p.x * 7.0, p.y * 1.4)) - 0.5, cloudy(vec2(p.x * 2.1, p.y * 3.4) + 7.0) - 0.5) * 0.45 + (vec2(soft(vec2(p.x * 26.0, p.y * 7.0)), soft(vec2(p.x * 9.0, p.y * 24.0) + 4.0)) - 0.5) * 0.07;
           lean += close * 0.5 * (over > 0.5 ? vec2(round_.x, 0.0) : vec2(0.0, round_.y));
           through = 0.5;
           rough = 1.0;

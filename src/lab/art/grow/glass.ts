@@ -83,6 +83,8 @@ vec3 warmth(float t) { // 2700 to 6500 kelvin
 }
 /** The window in its cell, as parts of a bay and a floor: left, bottom, right, top. */
 vec4 opening(int kind) { return kind == 0 ? vec4(0.018, 0.20, 0.982, 0.985) : kind == 1 ? vec4(0.18, 0.30, 0.82, 0.86) : vec4(0.07, 0.03, 0.93, 0.84); }
+/** Most rooms are plain. One in thirty is a bar, a studio or somebody with a lamp they like. */
+vec3 mood(float a, float b) { return a > 0.033 ? vec3(1.0) : b < 0.3 ? vec3(1.3, 0.25, 0.75) : b < 0.55 ? vec3(0.25, 0.8, 1.2) : b < 0.8 ? vec3(1.4, 0.3, 0.2) : vec3(0.4, 1.1, 0.6); }
 RoomLight roomLight(int kind, ivec2 i, int sd, float awake) {
   RoomLight r; vec3 pane = h3(ivec3(i, sd)), more = h3(ivec3(i, sd + 7)), level = h3(ivec3(i.y, 13, sd));
   if (kind == 0) {
@@ -108,13 +110,14 @@ export const base = (alone = false): string => `precision highp sampler3D;\nunif
 /** Glass with rooms behind it. The rooms aren't there: each pixel follows its own line of sight into a box. */
 export function windowGlass(uniforms: Record<string, IUniform> = shared, alone = false): ShaderMaterial {
   return new ShaderMaterial({
-    glslVersion: GLSL3, uniforms, side: FrontSide,
+    glslVersion: GLSL3, uniforms, side: FrontSide, defines: alone ? { ALONE: 1 } : {},
     vertexShader: /* glsl */ `in vec4 cell, room, wall; in vec3 deep; out vec3 vWorld; out vec2 vCell; flat out vec3 vN; flat out vec2 vSize; flat out vec4 vRoom, vWall; flat out vec3 vDeep;
       void main() { vCell = cell.xy; vSize = cell.zw; vRoom = room; vWall = wall; vDeep = deep; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `${base(alone)}
       in vec3 vWorld; in vec2 vCell; flat in vec3 vN; flat in vec2 vSize; flat in vec4 vRoom, vWall; flat in vec3 vDeep;
       ${ROOMS}
       uniform float reach;
+      ${alone ? 'uniform samplerCube city; uniform vec4 cityAt;' : ''}
       /** 1 inside lo to hi, soft over a pixel, and right on average when a pixel holds many. */
       float bar(float x, float lo, float hi, float w) { return clamp((min(x + w * 0.5, hi) - max(x - w * 0.5, lo)) / max(w, 1e-5), 0.0, 1.0); }
       /** A dark shape in a room, seen from the window: 0 desk with a screen, 1 somebody standing, 2 a plant, 3 a shelf, 4 a chair. p in meters from the middle of its place, on the floor. */
@@ -180,7 +183,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
             c = mix(c, dark, fine); break;
           }
         }
-        return c * lampTone;
+        return c * lampTone * mood(fract(rnd.x * 53.7 + rnd.z * 91.3), rnd.y);
       }
       void main() {
         vec3 n = vN, v = normalize(cameraPosition - vWorld), t = normalize(cross(vec3(0.0, 1.0, 0.0), n));
@@ -226,9 +229,12 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         vec3 r = reflect(-v, bent), from, mean, seen;
         if (near) seen = mirrored(vWorld, r, 0.03 + 0.12 * weather.g);
         else {
-          // Other towers' windows, as a pane far away would show them.
-          seen = skyGlow(r) * 1.3; vec2 g = vec2(atan(r.x, r.z) * 40.0, r.y * 70.0); vec3 k = h3(ivec3(floor(g), 5));
-          seen += warmth(k.y) * 0.22 * step(0.86, k.x) * smoothstep(0.75, 0.1, abs(r.y)) * step(0.25, fract(g.x)) * step(0.4, fract(g.y));
+          seen = skyGlow(r) * 1.3;
+        #ifdef ALONE
+          // The rest of the city, from a picture taken in the middle of it. What's in it stands about 90 meters away.
+          vec3 p = vWorld - cityAt.xyz; float b_ = dot(p, r), h_ = b_ * b_ - dot(p, p) + 8100.0;
+          if (cityAt.w > 0.0 && h_ > 0.0) seen = min(textureLod(city, p + r * (sqrt(h_) - b_), 0.6 + 2.0 * weather.g).rgb, vec3(14.0));
+        #endif
         }
         vec3 e = lit(vWorld + n * 0.4, n, from, mean);
         vec3 pane_ = room * vec3(0.86, 0.95, 0.93) * (1.0 - mirror) + seen * mirror * vec3(0.92, 1.0, 1.02) + e * 0.018 * (0.4 + weather.g + weather.r);

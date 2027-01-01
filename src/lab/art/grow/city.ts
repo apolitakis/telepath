@@ -1,4 +1,4 @@
-import { GLSL3, Group, Mesh, ShaderMaterial, Vector3, type IUniform, type WebGLRenderer } from 'three';
+import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type IUniform, type Scene, type WebGLRenderer } from 'three';
 import { cloudedSky } from './air.ts';
 import { Cells, MOST_GLOWS, type Glow, type Wall } from './cells.ts';
 import { fabric, glowUniforms, type Photos } from './fabric.ts';
@@ -197,7 +197,33 @@ class Builder {
       kit.use('zinc', 0x8f9294);
       for (let i = 0; i < 8; i++) {
         const [a, b, s] = [(rnd() - 0.5) * w * 1.6, (rnd() - 0.5) * d * 1.6, 0.8 + rnd() * 2];
-        kit.box(a - s, y, b - s * 0.7, a + s, y + 1.4 + rnd() * 2, b + s * 0.7, 0);
+        const high = 1.4 + rnd() * 2;
+        kit.use(i % 3 ? 'zinc' : 'enamel', [0x8f9294, 0x6d7a78, 0xa39f92][i % 3]).box(a - s, y + 0.3, b - s * 0.7, a + s, y + 0.3 + high, b + s * 0.7, 0.03);
+        // Grilles on its long side, a fan on top, feet of steel.
+        kit.use('steel', 0x4c4f51);
+        for (let k = 0.3; k < high - 0.2; k += 0.22) kit.box(a - s * 0.85, y + 0.3 + k, b + s * 0.7, a + s * 0.85, y + 0.38 + k, b + s * 0.7 + 0.04, 0);
+        kit.box(a - s, y, b - 0.1, a - s + 0.2, y + 0.3, b + 0.1, 0).box(a + s - 0.2, y, b - 0.1, a + s, y + 0.3, b + 0.1, 0);
+        const r = s * 0.5;
+        kit.use('worn', 0x55595a).spin([[r, 0], [r * 1.06, 0.35], [r, 0.38], [r * 0.94, 0.05], [0, 0.05]], a, y + 0.3 + high, b, 14);
+        for (let k = 0; k < 4; k++) kit.put(a, y + 0.55 + high, b, k * 90 + i * 20, () => kit.box(0.05, 0, -0.09, r * 0.9, 0.03, 0.09, 0));
+      }
+      // Ducts cross the roof, pipes follow them, and a tank stands on legs.
+      const from = (rnd() - 0.5) * d;
+      kit.use('zinc', 0x9a9d9f).box(-w * 0.9, y + 0.6, from - 0.5, w * 0.7, y + 1.5, from + 0.5, 0.03).box(w * 0.7, y, from - 0.55, w * 0.7 + 1.1, y + 1.55, from + 0.55, 0.03);
+      for (let k = -0.8; k < 0.7; k += 0.16) kit.box(w * k - 0.05, y + 0.56, from - 0.55, w * k + 0.05, y + 1.54, from + 0.55, 0);
+      for (let k = 0; k < 3; k++) kit.use(k ? 'worn' : 'rust', 0x777a7a).tube([[-w * 0.9, y + 0.3, from + 0.9 + k * 0.3], [w * 0.8, y + 0.3, from + 0.9 + k * 0.3], [w * 0.8, y + 2.4, from + 0.9 + k * 0.3]], 0.09, 6, 0.3);
+      const [tx, tz, tr] = [w * 0.55 * (rnd() > 0.5 ? 1 : -1), -d * 0.55, 1.4 + rnd()];
+      kit.use('worn', 0x7d7465).spin([[0, 4.9], [tr, 4.3], [tr * 1.02, 4.25], [tr, 4.2], [tr, 1.9], [tr * 0.9, 1.8], [0, 1.8]], tx, y, tz, 20);
+      kit.use('rust');
+      for (const h of [2.4, 3.1, 3.8]) kit.spin([[tr, h], [tr + 0.05, h + 0.03], [tr + 0.05, h + 0.09], [tr, h + 0.12]], tx, y, tz, 20);
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) kit.tube([[tx + a * tr * 0.65, y, tz + b * tr * 0.65], [tx + a * tr * 0.6, y + 1.9, tz + b * tr * 0.6]], 0.09, 4, 0, false).tube([[tx + a * tr * 0.65, y, tz + b * tr * 0.65], [tx - b * tr * 0.6, y + 1.8, tz + a * tr * 0.6]], 0.03, 4, 0, false);
+      // Aerials on poles at the edge, where the street can see them.
+      for (let k = 0; k < 5; k++) {
+        const [s, t, high] = [k % 2 ? 1 : -1, (rnd() - 0.5) * 1.7, 3 + rnd() * 4];
+        const [a, b] = k < 3 ? [t * w, s * d * 0.97] : [s * w * 0.97, t * d];
+        kit.use('zinc', 0x8b8e90).tube([[a, y, b], [a, y + high, b]], 0.06, 6);
+        for (let q = 0; q < 3; q++) kit.put(a, y + high - 1.9, b, q * 120 + k * 31, () => kit.use('enamel', 0xb9b9b2).box(-0.15, 0, 0.16, 0.15, 1.6, 0.3, 0.02).use('steel', 0x6b6d6f).box(-0.03, 0.7, 0, 0.03, 0.8, 0.17, 0));
+        if (k % 2) kit.put(a, y + high * 0.45, b, rnd() * 360, () => kit.use('enamel', 0xc4c2b8).put(0, 0, 0.35, 0, () => kit.spin([[0, 0], [0.45, 0.07], [0.8, 0.25], [0.82, 0.25], [0.45, 0.03], [0, -0.03]], 0, 0, 0, 18), 70));
       }
       const side = rnd() > 0.5 ? 1 : -1;
       kit.use('worn', 0x9a8f7a);
@@ -222,6 +248,25 @@ class Builder {
     kit.box(mx - 0.4, tip, -0.4, mx + 0.4, tip + 0.8, 0.4, 0);
     kit.use('polymer', 0xff2b1c, { glow: 22, dirt: 0 });
     for (const [a, b] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) kit.box(a * w - 0.25, y + 1.3, b * d - 0.25, a * w + 0.25, y + 1.8, b * d + 0.25, 0);
+  }
+
+  /** The cradle that window cleaners left hanging, with its work lamp on. */
+  cradle(x: number, top: number, drop: number, z: number): void {
+    const { kit } = this;
+    const y = top - drop;
+    kit.use('steel', 0x55585a);
+    for (const s of [-1.7, 1.7]) {
+      kit.tube([[x + s, y + 1.1, z + 0.35], [x + s, top + 1.6, z + 0.35]], 0.016, 4, 0, false);
+      kit.box(x + s - 0.06, top + 1.5, z - 2.2, x + s + 0.06, top + 1.7, z + 0.45, 0.01);
+    }
+    kit.use('worn', 0xb5862a).box(x - 2, y, z, x + 2, y + 0.06, z + 0.7, 0.01);
+    for (const [a, b] of [[z, z + 0.03], [z + 0.67, z + 0.7]]) {
+      kit.box(x - 2, y, a, x + 2, y + 0.2, b, 0.005).box(x - 2, y + 1.06, a, x + 2, y + 1.11, b + 0.02, 0.005).box(x - 2, y + 0.6, a, x + 2, y + 0.63, b, 0.005);
+      for (let k = 0; k <= 5; k++) kit.box(x - 2 + k * 0.79, y, a, x - 1.95 + k * 0.79, y + 1.1, b, 0.005);
+    }
+    kit.use('enamel', 0x8a8c8b).box(x - 1.95, y + 0.1, z + 0.12, x - 1.5, y + 0.75, z + 0.55, 0.03).box(x + 1.5, y + 0.1, z + 0.12, x + 1.95, y + 0.75, z + 0.55, 0.03);
+    kit.use('polymer', 0x6a3a2c).spin([[0.13, 0], [0.16, 0.32], [0.15, 0.32], [0.12, 0.05]], x - 0.4, y + 0.06, z + 0.35, 10);
+    kit.use('polymer', 0xffe2b0, { glow: 9 }).box(x + 0.5, y + 1.12, z + 0.1, x + 0.8, y + 1.3, z + 0.16, 0.01);
   }
 
   build(t: Tower): void {
@@ -344,6 +389,7 @@ class Builder {
       if (loud > 0.45) this.name(id, 4, 0, top - 1.2, d + 0.9, t.high * 0.028 + 2.4, hue, 10, false);
       if (loud > 0.8) for (const [a, b] of o) kit.use('polymer', hue, { glow: 9 }).box(a * 1.01 - 0.14, at(0.3), b * 1.01 - 0.14, a * 1.01 + 0.14, at(0.93), b * 1.01 + 0.14, 0);
       this.machines(w * 0.8, d * 0.8, top, rnd, mast, detail);
+      if (detail > 0) for (const side of [0, 180]) kit.put(0, 0, 0, side, () => this.cradle((rnd() - 0.5) * w * 0.8, top, t.high * (0.25 + rnd() * 0.6), d + 1.35));
     }
   }
 
@@ -388,6 +434,8 @@ export interface City {
   object: Group;
   /** Lets lamps blink, televisions flicker and clouds drift, and brings out the edges of what is near `eye`. */
   update(seconds: number, eye?: Vector3): void;
+  /** Takes the picture that the windows mirror, from `from`. Hide first what shouldn't be in it. */
+  lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3): void;
   /** How much is drawn: 0 plain, 1 usual, 2 everything. */
   level(much: number): void;
   /** What was copied onto the fronts, and how often. */
@@ -407,7 +455,7 @@ const REACH: readonly [near: number, mid: number][] = [[18, 70], [55, 190], [110
 export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {
   const rain = growRain(renderer);
   const glows = (more.glows ?? []).slice(0, MOST_GLOWS);
-  const uniforms: Record<string, IUniform> = { rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, ...glowUniforms(glows) };
+  const uniforms: Record<string, IUniform> = { rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
   const b = new Builder(new Cells(PARTS, glows));
   for (const t of towers) {
     b.windows.at = [t.x, t.z, t.turn ?? 0];
@@ -418,6 +466,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
   if (sky) object.add(cloudedSky(uniforms));
   const copies = b.cells.finish(fabric(uniforms, true, more.photos));
   object.add(copies.object);
+  let picture: WebGLCubeRenderTarget | null = null;
   let now = -1;
   const level = (much: number): void => {
     if (much === now) return;
@@ -427,9 +476,20 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
   };
   level(1);
   copies.look(new Vector3(0, 2, 0));
-  console.warn('SUMS', b.kit.geometry().index!.count / 3, JSON.stringify(copies.sums.map((s) => [s.part, s.copies, Math.round(s.triangles / 1000)]).toSorted((a, b) => Number(b[2]) - Number(a[2])))); // TEMP
   return {
     object, level,
+    lookAround: (by, scene, from) => {
+      const target = new WebGLCubeRenderTarget(1024, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+      const camera = new CubeCamera(1, 1500, target);
+      camera.position.copy(from);
+      uniforms.city.value = null;
+      uniforms.cityAt.value.set(0, 0, 0, 0);
+      picture?.dispose();
+      picture = target;
+      camera.update(by, scene);
+      uniforms.city.value = target.texture;
+      uniforms.cityAt.value.set(from.x, from.y, from.z, 1);
+    },
     update: (seconds, eye) => {
       uniforms.seconds.value = seconds;
       if (eye) copies.look(eye);
@@ -438,6 +498,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
     dispose: () => {
       rain.dispose();
       copies.dispose();
+      picture?.dispose();
       for (const m of object.children) if (m instanceof Mesh) m.geometry.dispose();
     },
   };

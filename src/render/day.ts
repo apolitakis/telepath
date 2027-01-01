@@ -77,7 +77,7 @@ export const DAY_PARS = /* glsl */ `
   vec3 dayFrom(vec4 s, vec3 n) {
     float open = clamp(s.x + dot(s.yzw, n), 0.0, 1.0);
     vec3 sky = mix(dayLow, dayTop, 0.3 + 0.3 * max(n.y, 0.0)) + dayGlow * 0.16 * max(0.0, dot(n, dayWay) + 0.35);
-    return sky * open + dayBack * (1.0 - open) * smoothstep(0.02, 0.3, s.x);
+    return sky * open + dayBack * (1.0 - open) * smoothstep(0.015, 0.22, s.x);
   }
 `;
 
@@ -108,9 +108,6 @@ export class Day {
 
   constructor() {
     this.scene.matrixWorldAutoUpdate = false;
-    const nothing = new DepthTexture(1, 1, UnsignedIntType);
-    nothing.compareFunction = LessEqualCompare;
-    dayPictures.dayShade.value = nothing;
     const dark = new Data3DTexture(new Uint8Array([0, 128, 128, 128]), 1, 1, 1);
     dark.needsUpdate = true;
     dayPictures.dayOpen.value = dark;
@@ -135,7 +132,7 @@ export class Day {
     dayLow.value.setRGB(...low);
     dayGlow.value.setRGB(...glow).multiplyScalar(0.6 + 0.4 * through);
     const high = Math.max(0.15, dayWay.value.y);
-    dayBack.value.setRGB(...[0, 1, 2].map((k) => 0.2 * (sun[k] * through * 0.34 * high + (top[k] + low[k]) * 0.3)) as [number, number, number]);
+    dayBack.value.setRGB(...[0, 1, 2].map((k) => 0.32 * (sun[k] * through * 0.34 * high + (top[k] + low[k]) * 0.3)) as [number, number, number]);
     const much = Math.min(1, (low[1] + top[1]) * 1.6 + sun[1]);
     dayHow.value.set(much, lamps, night, smog);
     return true;

@@ -142,7 +142,7 @@ export class Smoke {
           if (dayHow.x <= 0.0) return lamps;
           // By day it shines on the side of the sun, or from wherever the sky is open.
           if (daySun.r > 0.0) way = dayWay;
-          return daylit(lamps, p, n) + daySun * (0.4 + 0.6 * max(dot(n, dayWay), 0.0)) * dayShadow(p, vec3(0.0), 1.0);
+          return (daylit(lamps, p, n) + daySun * (0.2 + 0.5 * max(dot(n, dayWay), 0.0)) * dayShadow(p, vec3(0.0), 1.0)) * mix(1.0, 0.55, dayHow.x);
         }
 
         void main() {

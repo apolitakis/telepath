@@ -334,7 +334,8 @@ export class View {
     this.movingShade.add(stage.doors.group);
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(stage.doors.group);
-    stage.city?.update(seconds);
+    stage.city?.level(this.settings.towers);
+    stage.city?.update(seconds, this.camera.position);
     const moved = standIn(stage.area, eyes.y, eyes.z);
     if (this.stale || moved) {
       if (this.night) stage.props.update(this.camera.position, null);

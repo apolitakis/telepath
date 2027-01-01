@@ -1,5 +1,4 @@
 import { Gate } from './gate.ts';
-import { LOUD } from './guns.ts';
 import { Heat } from './heat.ts';
 import { Minds, type Mind } from './minds.ts';
 import { createMixer, type Mixer } from './mixer.ts';
@@ -37,6 +36,8 @@ export interface Heard {
   gun?: string;
 }
 
+/** Shots hear the place they are fired in. */
+const LOUD = new Set(['fire', 'shot']);
 /** Your own hands and head, whoever they reach for. */
 const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */

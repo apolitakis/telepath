@@ -352,5 +352,3 @@ const flesh: Sound = (m, t, options) => {
 const mixed = (level: number, sound: Sound): Sound => (m, t, options) => sound(m, t, { ...options, volume: (options.volume ?? 1) * level });
 
 export const GUNS = { fire, shot, dry, draw, stow, load, loaded, rack, feed, rob, toss, clatter, racks, choose, hole: mixed(0.9, hole), ping, plate: mixed(0.85, plate), flesh } satisfies Record<string, Sound>;
-/** Shots hear the place they are fired in. */
-export const LOUD = new Set(['fire', 'shot']);

@@ -6,7 +6,7 @@
 
 **Also new:** flying, seen from behind: `src/sim/flight.ts` holds the rules, `src/app/behind.ts` the camera and how far you lean, `src/app/steer.ts` what left and right do, `src/render/flier.ts` how the body holds itself, `wake.ts` and `wind.ts` what the air does, `src/audio/gale.ts` the wind. Jump in the air takes off. One roof can be landed on, `src/content/skydeck.ts` and `src/render/dress/skydeck.ts`, with air light of its own (`high` in `src/content/area.ts`). Before it: a demonstration that plays every power of every system by itself, from the title, the page of powers or `?demo=mirage` (`src/content/demo.ts`, `src/app/demo.ts`). Before it: Alex's second round of notes: Esc closes the menu, a smooth crouch, hands that press on the edge in a climb, smooth edges before the haze (`src/render/finish.ts`, `night-air.ts`), plants in earth (`src/render/dress/green.ts`) and notes with clips (`src/app/clip.ts`). Before it: a second map, the crossing: 136 by 112 meters, a skyscraper on every corner, four levels that each join all corners (`src/content/district.ts`, and More than one map in `docs/NIGHT.md`). Before it: the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
 
-**On trial:** a weak gun for the player, `src/sim/guns.ts` and Round 15 in `docs/IDEAS.md`. Alex asked for it and doubts it will stay. The setting Guns takes it out, and how to delete it is in `docs/DECISIONS.md`
+**On trial:** a weak gun for the player, `src/sim/guns.ts` and Round 15 in `docs/IDEAS.md`. Alex asked for it and doubts it will stay. The setting Guns takes it out, and how to delete it is in `docs/DECISIONS.md`. Its sounds are recordings since 1 January, ready for eight guns (Guns in `docs/SOUND.md`)
 
 **Next:** the crossing has no lesson and no mission written for it yet, only the Registry's vault to break into. Its street furniture is modeled: what stands where is `STOOD`, `TREES`, `BOOTHS`, `SHELTERS` and `SIGNALS` in `src/content/district.ts`. The plaza's terrace crates and roof boxes are still bare, the kitchen behind the noodle counter too. More real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the six systems, and the next power from `docs/LUCID.md`
 
@@ -24,7 +24,7 @@
 
 **The proposal:** https://claude.ai/artifact/KTwor1BGHwhL2iufMJ8CMt, private to Alex. It names Borrow as the system, sketches a first mission and picks Unreal 5.9 for the 5090.
 
-**The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, minds and Spike in versions, see `docs/SOUND.md`.
+**The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, the guns in three places beside the old ones, minds and Spike in versions, see `docs/SOUND.md`.
 
 ## Not verified
 

@@ -374,13 +374,13 @@ class Skin:
         """Darker or lighter: much per texel, 1 leaves it."""
         self.color *= (1 + (np.asarray(much, F) - 1) * mask)[..., None] if np.ndim(much) or np.ndim(mask) else 1 + (much - 1) * mask
 
-    def stamp(self, picture, at, right, up, wide, depth=0.03, rough=0.5, wear=None, color=None, glow=0.0):
+    def stamp(self, picture, at, right, up, wide, depth=0.03, rough=0.5, wear=None, color=None, glow=0.0, metal=0.0, steep=0.5):
         """A label. picture: RGBA in 0..1 (or a mask with a color), its middle at a point."""
         h, w = picture.shape[:2]
         r, u = unit(np.array(right, float)), unit(np.array(up, float))
         d = self.P - np.array(at, F)
         x, y = d @ r / wide + 0.5, 0.5 - d @ u / (wide * h / w)
-        on = (x > 0) & (x < 1) & (y > 0) & (y < 1) & (np.abs(d @ np.cross(r, u)) < depth) & (self.G @ np.cross(r, u) > 0.5)
+        on = (x > 0) & (x < 1) & (y > 0) & (y < 1) & (np.abs(d @ np.cross(r, u)) < depth) & (self.G @ np.cross(r, u) > steep)
         if not on.any():
             return
         fx, fy = x[on] * w - 0.5, y[on] * h - 0.5
@@ -397,11 +397,107 @@ class Skin:
             color = col
         if isinstance(color, str):
             color = np.array(linear(color.lstrip('#')), F)
-        self.lay(k, color, rough, 0.0)
+        self.lay(k, color, rough, metal)
         if glow:
             if self.glow is None:
                 self.glow = np.zeros((len(self.P), 3), F)
             self.glow += (np.broadcast_to(color, self.glow.shape) * glow - self.glow) * k[:, None]
+
+    def wrap(self, picture, m, y0, y1, mask, turn=0.0, rough=0.3, metal=0.0):
+        """A label around a thing that m has put in its place. In its own axes it stands upright, and the middle of the picture looks toward +z, turned by so many degrees."""
+        on = mask > 0.5
+        if not on.any():
+            return
+        h, w = picture.shape[:2]
+        d = ((self.P[on] - m[:3, 3]) @ np.linalg.inv(m[:3, :3]).T).astype(F)
+        u = (0.5 + (np.arctan2(d[:, 0], d[:, 2]) - math.radians(turn)) / (2 * math.pi)) % 1.0
+        t = np.clip((y1 - d[:, 1]) / (y1 - y0), 0, 1)
+        # A texel covers more than a pixel of the picture, so look at a copy that fits.
+        x, y = u * w - 0.5, t * h - 0.5
+        j, i = np.floor(x).astype(int), np.clip(np.floor(y).astype(int), 0, h - 2)
+        tx, ty = (x - j)[:, None], np.clip(y - i, 0, 1)[:, None]
+        c = (picture[i, j % w] * (1 - tx) + picture[i, (j + 1) % w] * tx) * (1 - ty) + (picture[i + 1, j % w] * (1 - tx) + picture[i + 1, (j + 1) % w] * tx) * ty
+        full = np.zeros((len(mask), 4), F)
+        full[on] = c
+        self.lay(full[:, 3], np.where(full[:, :3] < 0.04045, full[:, :3] / 12.92, ((full[:, :3] + 0.055) / 1.055) ** 2.4), rough, metal)
+
+    def shoot(self, eye, lamps, hidden=None, samples=32, world=(0.01, 0.011, 0.013), bounces=8, ior=1.38):
+        """What somebody at `eye` sees of every texel, with everything standing in its own light: shadows, mirrors, and drinks you can look through.
+        lamps: (at, aim, wide, deep, color, watts). hidden: a Kit that throws shade and lets light through but isn't painted."""
+        from denoise import denoise
+        t0 = time.time()
+        pics = {k: self.spread(x) for k, x in dict(color=self.color, normal=self.normals() * 0.5 + 0.5, rest=np.stack([np.clip(self.rough, 0.04, 1), np.clip(self.metal, 0, 1), getattr(self, 'clear', np.zeros(len(self.P), F))], 1)).items()}
+        sc = fresh()
+        o = mesh('it', self.v, self.f, self.nc, self.uv)
+        o.data.materials.clear()
+        ma = bpy.data.materials.new('it')
+        ma.use_nodes = True
+        t = ma.node_tree
+        b = t.nodes['Principled BSDF']
+        b.inputs['IOR'].default_value = ior
+        def image(k):
+            im = bpy.data.images.new(k, self.size, self.size, alpha=False, float_buffer=True)
+            im.colorspace_settings.name = 'Non-Color'
+            im.pixels.foreach_set(np.concatenate([pics[k][::-1], np.ones((self.size, self.size, 1), F)], -1).astype(F).ravel())
+            n = t.nodes.new('ShaderNodeTexImage')
+            n.image = im
+            return n.outputs[0]
+        t.links.new(image('color'), b.inputs['Base Color'])
+        q = t.nodes.new('ShaderNodeSeparateColor')
+        t.links.new(image('rest'), q.inputs[0])
+        for i, k in enumerate(('Roughness', 'Metallic', 'Transmission Weight')):
+            t.links.new(q.outputs[i], b.inputs[k])
+        n = t.nodes.new('ShaderNodeNormalMap')
+        t.links.new(image('normal'), n.inputs['Color'])
+        t.links.new(n.outputs[0], b.inputs['Normal'])
+        end = t.nodes.new('ShaderNodeTexImage')
+        im = end.image = bpy.data.images.new('shot', self.size, self.size, alpha=False, float_buffer=True)
+        im.colorspace_settings.name = 'Non-Color'
+        t.nodes.active = end
+        o.data.materials.append(ma)
+        for i, name in enumerate(hidden.parts if hidden else ()):
+            v, nn, _, f = hidden.arrays(name)
+            h = mesh(f'hidden{i}', v, f, nn[f])
+            mh = bpy.data.materials.new(name)
+            mh.use_nodes = True
+            bh = mh.node_tree.nodes['Principled BSDF']
+            _, base, tint, power = split(name)
+            bh.inputs['Base Color'].default_value = (*linear(tint), 1)
+            bh.inputs['Roughness'].default_value = 0.1 if base.startswith(('juice', 'milk', 'tin')) else 0.5
+            bh.inputs['Metallic'].default_value = float(base.startswith(('tin', 'steel', 'brushed')))
+            bh.inputs['Transmission Weight'].default_value = float(base.startswith('juice'))
+            bh.inputs['IOR'].default_value = 1.38
+            h.data.materials.append(mh)
+        from mathutils import Vector
+        for at, aim, wide, deep, col, watts in lamps:
+            l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA'))
+            l.data.shape, l.data.size, l.data.size_y, l.data.energy, l.data.color = 'RECTANGLE', wide, deep, watts, col
+            l.location = to_b(np.array(at, float)).tolist()
+            l.rotation_euler = Vector(to_b(np.array(aim, float)).tolist()).to_track_quat('-Z', 'Y').to_euler()
+            sc.collection.objects.link(l)
+        cam = bpy.data.objects.new('c', bpy.data.cameras.new('c'))
+        cam.location = to_b(np.array(eye, float)).tolist()
+        sc.collection.objects.link(cam)
+        sc.camera = cam
+        sc.world = bpy.data.worlds.new('w')
+        sc.world.use_nodes = True
+        sc.world.node_tree.nodes['Background'].inputs[0].default_value = (*world, 1)
+        c = sc.cycles
+        c.samples, c.max_bounces, c.transmission_bounces, c.diffuse_bounces, c.glossy_bounces = samples, bounces + 2, bounces, 3, 3
+        c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 4, False, True
+        sc.render.bake.view_from = 'ACTIVE_CAMERA'
+        sc.render.bake.margin = 0
+        bpy.ops.object.select_all(action='DESELECT')
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.bake(type='COMBINED', margin=0, use_clear=True)
+        px = np.empty(self.size * self.size * 4, F)
+        im.pixels.foreach_get(px)
+        got = px.reshape(self.size, self.size, 4)[self.where][:, :3]
+        flat = self.spread(got)
+        clean = denoise(flat, pics['color'].astype(F), (pics['normal'] * 2 - 1).astype(F))[::-1]
+        print(f'lit from inside after {time.time() - t0:.0f} s, middle {np.median(got.max(1)):.2f}, bright {np.percentile(got.max(1), 97):.2f}', flush=True)
+        return np.maximum(clean[self.where], 0)
 
     # writing it out
 

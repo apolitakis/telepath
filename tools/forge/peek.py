@@ -1,4 +1,4 @@
-"""A quick look at a prop's shape, before any baking: python tools/forge/peek.py scooter"""
+"""A quick look at a prop's shape, before any baking: python tools/forge/peek.py scooter [inside]"""
 import os
 import sys
 import numpy as np
@@ -12,7 +12,10 @@ from world import World  # noqa: E402
 name = sys.argv[1]
 m = load(name)
 w = World() if 'kit' not in sys.argv else Kit()
-m.build(w)
+if 'inside' not in sys.argv:
+    m.build(w)
+if hasattr(m, 'inside'):
+    m.inside(w)
 things = []
 for mat in list(w.parts):
     a = w.arrays(mat)

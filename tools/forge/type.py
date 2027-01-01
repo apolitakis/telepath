@@ -31,6 +31,9 @@ def _maps(family, weight):
 def font(ch, size, family='m-plus-rounded-1c', weight=700):
     from fontTools.ttLib import TTFont
     m, files = _maps(family, weight)
+    if ord(ch) not in m:
+        # A display face has no rare letters: the heavy round one has them.
+        m, files = _maps('m-plus-rounded-1c', 800)
     src = files[m[ord(ch)]]
     ttf = f'{HOME}/ttf/{os.path.basename(src)[:-6]}.ttf'
     if not os.path.exists(ttf):

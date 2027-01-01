@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, 
 import { PROPS } from '../content/night.ts';
 import type { Shape } from './dress/shape.ts';
 import { modelLoader } from './files.ts';
+import { paneOf } from './pane.ts';
 import { skinOf } from './real.ts';
 
 type Part = { shape: BufferGeometry; material: ShaderMaterial };
@@ -42,7 +43,7 @@ function partsOf(scene: Object3D): Part[] {
     if (!(m instanceof Mesh)) return;
     const from = m.material as MeshStandardMaterial;
     const { r, g, b } = from.emissive;
-    if (!made.has(from)) made.set(from, skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));
+    if (!made.has(from)) made.set(from, from.name === 'pane' ? paneOf() : skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));
     out.push({ shape: unpacked(m.geometry as BufferGeometry, m.matrixWorld), material: made.get(from)! });
   });
   return out;
@@ -88,6 +89,7 @@ export class Props {
     return thing(file).map(({ shape, material }) => {
       const mesh = new InstancedMesh(shape, material, many);
       mesh.frustumCulled = false;
+      if (material.transparent) mesh.renderOrder = 20;
       this.group.add(mesh);
       return mesh;
     });

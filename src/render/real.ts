@@ -127,6 +127,8 @@ export class Real {
   readonly struck = { value: new Color(0, 0, 0) };
   /** What the visor shows, or for a face without one, nothing. */
   readonly visor = { value: new Vector4(1, 0.55, 0.2, 1) };
+  /** The phone in their hand, and whether it's on. It lights whoever reads it. */
+  readonly screen = { value: new Vector4(0, 0, 0, 0) };
   private readonly bones: Bone[];
   private readonly turns: Quaternion[];
   private readonly model: Model;
@@ -153,7 +155,7 @@ export class Real {
     }
     const byName = new Map(this.bones.map((b) => [b.name, b]));
     const dress = (from: SkinnedMesh[], shadow: boolean): SkinnedMesh[] => from.map((m) => {
-      const mesh = new SkinnedMesh(m.geometry, shadow ? flat : skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat, m.userData.most as Color));
+      const mesh = new SkinnedMesh(m.geometry, shadow ? flat : skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat, m.userData.most as Color, this.screen));
       mesh.frustumCulled = false;
       mesh.bind(new Skeleton(m.skeleton.bones.map((b) => byName.get(b.name)!), m.skeleton.boneInverses), m.bindMatrix);
       mesh.userData.part = m.userData.part as string;
@@ -253,20 +255,20 @@ const VERTEX = /* glsl */ `
   }`;
 
 /** The scan's own pictures under the city's own light. */
-export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { value: Vector4 }, coat: number, most = new Color(1, 1, 1)): ShaderMaterial {
+export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { value: Vector4 }, coat: number, most = new Color(1, 1, 1), screen = { value: new Vector4(0, 0, 0, 0) }): ShaderMaterial {
   const has = (t: unknown, name: string): Record<string, number> => (t ? { [name]: 1 } : {});
   const cloth = m.name === 'coat' || m.name === 'cloth';
   return new ShaderMaterial({
     side: m.side === DoubleSide ? DoubleSide : FrontSide, alphaToCoverage: m.alphaTest > 0,
     defines: { STEADY: 1, ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
     uniforms: {
-      ...shared, struck, visor, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)).multiply(most) }, most: { value: most.g }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
+      ...shared, struck, visor, screen, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)).multiply(most) }, most: { value: most.g }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
     },
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
       uniform sampler2D map, bump, orm, glows;
       uniform vec3 tint, struck;
-      uniform vec4 visor;
+      uniform vec4 visor, screen;
       uniform float rough_, metal_, time;
       varying vec3 vPlace, vNormal;
       varying vec2 vUv;
@@ -289,7 +291,12 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
             if (a < 0.02) discard;
           #endif
         #endif
-        vec3 n0 = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+        #ifdef HAIR
+          // Strips are seen from both sides, and both of them face out of the head.
+          vec3 n0 = normalize(vNormal);
+        #else
+          vec3 n0 = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+        #endif
         vec3 eye = cameraPosition - vPlace;
         float far = length(eye);
         vec3 look = eye / far;
@@ -320,6 +327,11 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
         float facing = dot(n, sunWay);
         float shade = facing > -0.1 ? sunny(vPlace, n0) : 0.0;
         light = light * open + sunColor * shade * max(0.0, facing) + thoughts(vPlace, n) + vec3(0.010, 0.012, 0.016);
+        if (screen.w > 0.0) {
+          vec3 to = screen.xyz - vPlace;
+          float l2 = dot(to, to);
+          light += vec3(0.45, 0.7, 1.0) * 0.028 * max(0.0, (dot(ng, to) / sqrt(l2) + give.r * 0.5) / (1.0 + give.r * 0.5)) / (0.02 + l2) * smoothstep(0.7, 0.3, l2);
+        }
         vec3 way = reflect(-look, n);
         float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
         vec3 bounced = air(vPlace, n0);

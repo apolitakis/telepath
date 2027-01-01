@@ -1,4 +1,4 @@
-import { Bone, Color, Group, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
+import { Bone, BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { FEELING } from '../content/feelings.ts';
 import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
 import { headOf, newPerson, type Person } from '../sim/people.ts';
@@ -38,6 +38,10 @@ interface Stance {
   /** Where the gun points: down and sideways from ahead. */
   gunDown: number;
   gunSide: number;
+  /** How freely the arms swing along, if not at all a little. */
+  loose?: number;
+  /** Elbows back, for hands in pockets. */
+  back?: number;
 }
 const STAND: Stance = { handR: [0.2, 1.0, -0.2], handL: [-0.05, 0.98, -0.3], lean: 0.02, nod: 0, hunch: 0, sink: 0, gunDown: 0.7, gunSide: 0.75 };
 const STANCES = {
@@ -48,15 +52,25 @@ const STANCES = {
   fear: { ...STAND, handR: [0.14, 1.42, -0.27], handL: [-0.14, 1.46, -0.27], lean: 0.24, nod: -0.12, hunch: 1, sink: 0.07, gunDown: 1.2, gunSide: 0.2 },
   cower: { ...STAND, handR: [0.12, 1.66, -0.08], handL: [-0.12, 1.66, -0.08], lean: 0.5, nod: 0.45, hunch: 1, sink: 0.1, gunDown: 1.4, gunSide: 0 },
   anger: { ...STAND, handR: [0.19, 1.3, -0.24], handL: [-0.03, 1.28, -0.46], lean: 0.26, nod: -0.1, hunch: 0.7, sink: 0.04, gunDown: 0.05, gunSide: 0 },
-  calm: { ...STAND, handR: [0.27, 0.86, -0.05], handL: [-0.29, 0.86, 0.02], lean: -0.05, nod: 0.02, hunch: -0.3, gunDown: 1.45, gunSide: 0 },
-  grief: { ...STAND, handR: [0.22, 0.76, -0.16], handL: [-0.1, 1.5, -0.14], lean: 0.34, nod: 0.62, hunch: 0.2, sink: 0.05, gunDown: 1.45, gunSide: 0 },
-  longing: { ...STAND, handR: [0.26, 0.88, -0.06], handL: [-0.12, 1.24, -0.4], lean: 0.05, nod: -0.14, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
+  calm: { ...STAND, loose: 1, handR: [0.27, 0.86, -0.05], handL: [-0.29, 0.86, 0.02], lean: -0.05, nod: 0.02, hunch: -0.3, gunDown: 1.45, gunSide: 0 },
+  grief: { ...STAND, loose: 1, handR: [0.22, 0.76, -0.16], handL: [-0.1, 1.5, -0.14], lean: 0.34, nod: 0.62, hunch: 0.2, sink: 0.05, gunDown: 1.45, gunSide: 0 },
+  longing: { ...STAND, loose: 1, handR: [0.26, 0.88, -0.06], handL: [-0.12, 1.24, -0.4], lean: 0.05, nod: -0.14, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
   greet: { ...STAND, handR: [0.24, 0.84, -0.1], handL: [-0.34, 1.78, -0.16], lean: -0.04, nod: -0.06, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
   /** Whose are these? */
   hands: { ...STAND, handR: [0.13, 1.28, -0.34], handL: [-0.13, 1.3, -0.34], lean: 0.12, nod: 0.5, hunch: 0.2, sink: 0.03, gunDown: 1.45, gunSide: 0.5 },
   daze: { ...STAND, handR: [0.13, 1.66, -0.1], handL: [-0.13, 1.68, -0.1], lean: 0.12, nod: 0.25, hunch: 0.6, sink: 0.08, gunDown: 1.2, gunSide: 0.6 },
   crack: { ...STAND, handR: [0.3, 1.0, -0.22], handL: [-0.3, 1.06, -0.18], lean: 0.42, nod: 0.5, hunch: 0, sink: 0.36, gunDown: 1.3, gunSide: 0.6 },
 } as const satisfies Record<string, Stance>;
+/** What people without a gun do with their hands while nothing happens. */
+const IDLE: readonly Stance[] = [
+  { ...STAND, handR: [0.26, 0.84, -0.03], handL: [-0.26, 0.84, -0.05], loose: 1 },
+  { ...STAND, handR: [0.215, 0.9, -0.03], handL: [-0.215, 0.9, -0.03], hunch: 0.35, nod: 0.06, back: 1 },
+  { ...STAND, handR: [-0.16, 1.2, -0.2], handL: [0.16, 1.13, -0.215], lean: -0.03, hunch: 0.15 },
+];
+/** And this is most of what they do. */
+const PHONE: Stance = { ...STAND, handR: [0.085, 1.2, -0.27], handL: [-0.26, 0.84, -0.05], lean: 0.05, nod: 0.42, hunch: 0.3, loose: 0.6 };
+const STROLL = IDLE[0];
+const chance = (n: number): number => { const k = Math.sin(n * 127.1 + 11.7) * 43758.5453; return k - Math.floor(k); };
 
 /** Whatever stands or flies for somebody in the rules. */
 export interface Shown {
@@ -176,15 +190,21 @@ class Body implements Shown {
       this.group.add(this.gun);
       this.shade.add(this.gunShade);
     }
+    if (this.real && !figure.gun) {
+      this.phone = phone();
+      this.group.add(this.phone);
+    }
     this.reach(p);
     this.from = this.to;
   }
+  private phone: Group | null = null;
 
   private reach(p: Person): void {
     this.from = this.to;
     this.to = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, look: p.look };
   }
 
+  private seconds = 0;
   private stance(p: Person): Stance {
     if (p.says?.text === 'hands' && this.tick - p.says.tick < 100) return STANCES.hands;
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
@@ -197,11 +217,18 @@ class Body implements Shown {
     if (rules === 'calm') return STANCES.calm;
     if (rules === 'anger') return STANCES.anger;
     if (p.mind.wants.do === 'fight' || p.mind.wants.do === 'search' || p.mind.wants.do === 'look') return STANCES.ready;
-    return Math.hypot(p.vx, p.vz) > 0.5 ? STANCES.walk : STANCES.stand;
+    const walks = Math.hypot(p.vx, p.vz) > 0.5;
+    if (p.kind.gun || p.kind.flies) return walks ? STANCES.walk : STANCES.stand;
+    // Every now and then they think of something else to do with their hands.
+    const turn = Math.floor(this.seconds / 19 + p.id * 0.37);
+    const k = chance(turn * 7 + p.id * 31);
+    if (k < (walks ? 0.3 : 0.45) && !p.kind.ears) return PHONE;
+    return walks ? (k > 0.75 ? IDLE[1] : STROLL) : IDLE[Math.floor(chance(turn * 3 + p.id * 17) * IDLE.length)];
   }
 
   update(p: Person, tick: number, part: number, frame: number, seconds: number, eye?: Vector3): void {
     const J = this.joints;
+    this.seconds = seconds;
     for (const m of this.helmet) m.visible = p.shut;
     // A hit holds the body for a moment before it answers.
     const dt = this.still > 0 ? 0 : frame;
@@ -277,10 +304,19 @@ class Body implements Shown {
     hips.position.set(0, hipY, J.hips[2] + low * 0.08 + sink * 0.15);
     const lean = go('lean', stance.lean + speed * 0.035 + low * 0.35, quick);
     const swing = Math.sin(phase) * pace;
-    hips.rotation.set(-lean * 0.35, swing * 0.14, Math.cos(phase) * 0.03 * pace);
-    spine.rotation.set(-lean * 0.35 + whip.cx * 0.5, -swing * 0.12, whip.cz * 0.5);
+    // Nobody stands on both legs for long: the hip goes out over one, and the other knee gives.
+    const leg = go('leg', Math.sin(seconds / (5.5 + chance(p.id) * 5) + p.id * 2.1) > 0 ? 1 : -1, 2.2);
+    const rest = go('rest', p.down || p.daze > 0 || stance === STANCES.aim || stance === STANCES.cower || low > 0.1 || pace > 0.1 ? 0 : p.kind.gun ? 0.55 : 1, 3);
+    const hip = leg * rest;
+    hips.position.x = hip * 0.035;
+    hips.position.y -= rest * 0.012;
+    hips.rotation.set(-lean * 0.35, swing * 0.14 + hip * 0.05, Math.cos(phase) * 0.03 * pace + hip * 0.055);
+    spine.rotation.set(-lean * 0.35 + whip.cx * 0.5, -swing * 0.12 - hip * 0.03, whip.cz * 0.5 - hip * 0.075);
     chest.rotation.set(-lean * 0.3 + breath * 0.012 + whip.cx * 0.6 + (stance === STANCES.aim ? this.kick * 0.05 : 0), -swing * 0.16 + (stance === STANCES.aim ? -0.12 : 0), whip.cz * 0.6);
-    const look = mix(from.look, to.look);
+    // Eyes wander, and the head goes along a little.
+    const idle = IDLE.includes(stance) ? 1 : 0;
+    const glance = go('glance', idle * (chance(Math.floor(seconds / 2.7 + p.id * 0.61) + p.id * 13) - 0.5) * 0.7, 5);
+    const look = mix(from.look, to.look) + glance;
     head.rotation.set(lean * 0.75 - go('nod', stance.nod, quick) + p.pitch * 0.8 + whip.hx, look + (stance === STANCES.aim ? 0.12 : 0), whip.hz);
     head.position.set(0, J.head[1] - J.chest[1] - go('hunch', stance.hunch, quick) * 0.028, J.head[2] - J.chest[2]);
 
@@ -305,7 +341,7 @@ class Body implements Shown {
       const step = Math.sin(t) * stride;
       const lift = Math.max(0, Math.cos(t)) * (0.07 + speed * 0.022) * pace;
       const wide = J.ankle[0] + 0.005 + low * 0.03 + (stance === STANCES.aim ? 0.045 : 0);
-      const target = tmp[1].set(side * wide + wayX * step, J.ankle[1] + lift, J.ankle[2] + (pace > 0.05 ? wayZ * step : 0) + (1 - pace) * side * (stance === STANCES.aim ? 0.13 : 0.03) + low * side * 0.12);
+      const target = tmp[1].set(side * (wide + Math.max(0, -hip * side) * 0.045) + wayX * step, J.ankle[1] + lift, J.ankle[2] + (pace > 0.05 ? wayZ * step : 0) + (1 - pace) * side * (stance === STANCES.aim ? 0.13 : 0.03) - Math.max(0, -hip * side) * 0.09 + low * side * 0.12);
       if (lie > 0) {
         // Legs trail behind the hips.
         const l = Math.hypot(this.fallX, this.fallZ) || 1;
@@ -327,7 +363,7 @@ class Body implements Shown {
       // Hands are told for the clay figure's shoulders.
       out.y += J.shoulder[1] - JOINTS.shoulder[1] - J.chest[1];
       out.z += J.shoulder[2] - JOINTS.shoulder[2] - J.chest[2];
-      const loose = stance === STANCES.calm || stance === STANCES.longing || stance === STANCES.grief ? 1 : 0.25;
+      const loose = stance.loose ?? 0.25;
       out.z += side * Math.sin(phase) * 0.16 * pace * loose;
       out.y += breath * 0.004;
       if (stance === STANCES.greet && side < 0) out.x += Math.sin(seconds * 9) * 0.09;
@@ -335,14 +371,15 @@ class Body implements Shown {
       if (stance === STANCES.fear || stance === STANCES.cower) out.x += Math.sin(seconds * 31 + side) * 0.006;
       return chest.localToWorld(out);
     };
+    const elbow = 0.35 + go('back', stance.back ?? 0, 9) * 1.6;
     const right = carry(this.handR, 1, tmp[4]);
     const left = carry(this.handL, -1, tmp[5]);
     if (lie > 0) {
       right.y = Math.max(0.05, right.y * (1 - lie) + 0.06 * lie);
       left.y = Math.max(0.05, left.y * (1 - lie) + 0.06 * lie);
     }
-    this.limb(B.armR, B.foreR, right, tmp[3].set(0.75, -0.75, 0.35));
-    this.limb(B.armL, B.foreL, left, tmp[3].set(-0.75, -0.75, 0.35));
+    this.limb(B.armR, B.foreR, right, tmp[3].set(0.75, -0.75, elbow));
+    this.limb(B.armL, B.foreL, left, tmp[3].set(-0.75, -0.75, elbow));
     if (this.gun && this.gunShade) {
       const down = go('gunDown', stance.gunDown, quick) - p.pitch * (stance === STANCES.aim ? 1 : 0) - this.kick * 0.12;
       const side = go('gunSide', stance.gunSide, quick);
@@ -366,6 +403,20 @@ class Body implements Shown {
     this.bones[B.tailL].rotation.set(this.tails[0] * 0.6 + low * 0.3 + swing * 0.12, 0, this.tails[1] - 0.04 * pace);
     this.bones[B.tailR].rotation.set(this.tails[0] * 0.6 + low * 0.3 - swing * 0.12, 0, this.tails[1] + 0.04 * pace);
     hips.updateMatrixWorld(true);
+    const reading = go('reading', stance === PHONE ? 1 : 0, 7);
+    const along = new Vector3(-0.25, 0.75, -0.62).normalize();
+    if (this.phone) {
+      this.phone.visible = reading > 0.6;
+      this.real?.screen.value.set(0, 0, 0, reading > 0.6 ? 1 : 0);
+      const face = new Vector3(0.05, 0.62, 0.78).addScaledVector(along, -new Vector3(0.05, 0.62, 0.78).dot(along)).normalize();
+      this.phone.position.copy(right).addScaledVector(along, 0.105).addScaledVector(face, 0.03);
+      if (this.real) {
+        const { value } = this.real.screen;
+        const { x, y, z } = this.group.localToWorld(this.phone.position.clone());
+        value.set(x, y, z, value.w);
+      }
+      this.phone.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(along, face), along, face));
+    }
     if (this.real) {
       const ahead = this.gun ? new Vector3(0, 0, -1).applyQuaternion(this.gun.quaternion) : null;
       const above = this.gun ? new Vector3(0, 1, 0).applyQuaternion(this.gun.quaternion) : null;
@@ -374,7 +425,7 @@ class Body implements Shown {
       this.real.follow(this.bones, ahead && above && across ? [
         { side: 'r', fingers: ahead, thumb: above },
         ...(both ? [{ side: 'l' as const, fingers: ahead.clone().addScaledVector(across, 0.7), thumb: above.clone().multiplyScalar(0.5).addScaledVector(across, -0.6) }] : []),
-      ] : [], eye ? Math.hypot(eye.x - this.group.position.x, eye.y - this.group.position.y - 1.2, eye.z - this.group.position.z) : 0, p.shut);
+      ] : reading > 0.02 ? [{ side: 'r', fingers: along, thumb: new Vector3(0.9, 0.1, -0.45) }] : [], eye ? Math.hypot(eye.x - this.group.position.x, eye.y - this.group.position.y - 1.2, eye.z - this.group.position.z) : 0, p.shut);
     }
 
     this.group.updateMatrixWorld(true);
@@ -433,6 +484,16 @@ class Body implements Shown {
     b.quaternion.copy(q1.invert().multiply(q3));
     b.updateMatrixWorld(true);
   }
+}
+
+/** A sheet of glass with somebody's whole life on it, and the only light on their face. */
+function phone(): Group {
+  const g = new Group();
+  const back = new Mesh(new BoxGeometry(0.072, 0.15, 0.008), new MeshBasicMaterial({ color: new Color(0.006, 0.006, 0.008) }));
+  const glass = new Mesh(new PlaneGeometry(0.066, 0.142), new MeshBasicMaterial({ color: new Color(0.5, 0.75, 1).multiplyScalar(0.9), toneMapped: false }));
+  glass.position.z = 0.0045;
+  g.add(back, glass);
+  return g;
 }
 
 let gunMaterial: ShaderMaterial | null = null;

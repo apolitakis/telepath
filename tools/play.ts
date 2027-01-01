@@ -27,7 +27,7 @@ const out = process.env.OUT ?? 'out/play';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const [server, browser] = await Promise.all([serve(), launch()]);
-const page = await browser.newPage({ viewport: { width: Number(process.env.WIDE ?? 960), height: Number(process.env.WIDE ?? 960) * 9 / 16 } });
+const page = await browser.newPage({ viewport: { width: Number(process.env.WIDE ?? 960), height: Number(process.env.HIGH ?? (Number(process.env.WIDE ?? 960) * 9) / 16) } });
 page.setDefaultTimeout(90_000);
 const problems = watchForProblems(page);
 await openGame(page, server.url, query);

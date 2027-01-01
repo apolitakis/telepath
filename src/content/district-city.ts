@@ -199,10 +199,11 @@ const MISTS: Area['mists'] = [
 ];
 /** Cars in the air go along the streets, one way on each side, and over the roofs. */
 const LANES: readonly Lane[] = [
-  { at: [-4.5, 25, 0], way: 0, long: 430, speed: 20, cars: 13 }, { at: [4.5, 29, 0], way: 180, long: 430, speed: 22, cars: 13 },
-  { at: [0, 33, 3.6], way: 90, long: 430, speed: 21, cars: 12 }, { at: [0, 37, -3.6], way: -90, long: 430, speed: 23, cars: 12 },
-  { at: [0, 62, -62], way: 90, long: 520, speed: 30, cars: 13 }, { at: [0, 74, 63], way: -90, long: 520, speed: 28, cars: 12 }, { at: [75, 58, 0], way: 180, long: 520, speed: 30, cars: 12 }, { at: [-76, 70, 0], way: 0, long: 520, speed: 28, cars: 12 },
-  { at: [10, 108, 0], way: 40, long: 640, speed: 36, cars: 14 },
+  { at: [-4.5, 25, 0], way: 0, long: 430, speed: 20, cars: 22 }, { at: [4.5, 29, 0], way: 180, long: 430, speed: 22, cars: 22 },
+  { at: [0, 33, 3.6], way: 90, long: 430, speed: 21, cars: 20 }, { at: [0, 37, -3.6], way: -90, long: 430, speed: 23, cars: 20 },
+  // Between the storeys of the mile's own traffic. Around the corners, towers are in the way.
+  { at: [-4, 61, 0], way: 180, long: 900, speed: 29, cars: 40 }, { at: [4, 65.5, 0], way: 0, long: 900, speed: 31, cars: 40 }, { at: [0, 72, -4], way: 90, long: 900, speed: 30, cars: 38 }, { at: [0, 76, 4], way: -90, long: 900, speed: 28, cars: 38 },
+  { at: [-4, 104, 0], way: 180, long: 1200, speed: 38, cars: 36 }, { at: [0, 110, 4], way: -90, long: 1200, speed: 40, cars: 36 },
 ];
 
 const FAR_SIGNS: Area['farSigns'] = [

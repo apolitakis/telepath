@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
-import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileHulls, mileWalks, OFFERED, POST, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
+import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
 import { armed, GUN_IDS, gunNear, newArm, take, type GunId } from '../sim/guns.ts';
@@ -65,11 +65,11 @@ let system = Math.max(0, SYSTEMS.findIndex((s) => s.id === options.system));
 /** Which situation is on. */
 let waits = 0;
 
-const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y: 0, z: 21.8, yaw: Math.PI }, stands: STANDS, post: POST, prize: PRIZE, air: BLOCK_AIR };
+const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y: 0, z: 21.8, yaw: Math.PI }, stands: STANDS, post: POST, prize: PRIZE, air: BLOCK_AIR, hulls: PLAZA_HULLS, comes: plazaComes };
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: MILE_AIR, get far() { return farBoxes(); }, get walks() { return mileWalks(); } };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: MILE_AIR, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, comes: mileComes };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
@@ -1037,7 +1037,10 @@ function frame(now: number): void {
     if (slow < 0.9 && controls.fresh) late = Math.max(late, DT);
     for (let i = 0; late >= DT && i < 6; i++, late -= DT) tick(controls.read());
     if (late > DT) late = 0;
-  } else if (pages.open === 'title') real = seconds += dt;
+  } else if (pages.open === 'title') {
+    real = seconds += dt;
+    world.sky += dt;
+  }
   if (running && !dressing && pace.frame(dt)) view.scale = pace.scale;
   // Behind the page where a clip is made the picture waits, which makes it quicker.
   if (!filming) show(running ? late / DT : 1);

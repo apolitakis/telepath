@@ -1,4 +1,4 @@
-"""Writes binary glTF: one mesh, its pictures as WebP, and bones if it has any."""
+"""Writes binary glTF: one mesh, its pictures as AVIF or WebP, and bones if it has any."""
 import io
 import json
 import struct
@@ -16,15 +16,31 @@ def corners(v, nc, f, uv, extra=()):
     return (p[first].astype(F), n[first], uv.reshape(-1, 2)[first].astype(F), inv.reshape(-1, 3).astype(np.uint32)) + tuple(x[f].reshape(-1, *x.shape[1:])[first] for x in extra)
 
 
-def webp(image, quality):
+def shrink(image, size):
+    """Pillow makes whatever is see-through black when it resizes. Here the fourth channel is how much bare paint shows, so it goes alone."""
+    if image.mode != 'RGBA':
+        return image.resize(size)
+    color, mask = image.convert('RGB').resize(size), image.getchannel('A').resize(size)
+    color.putalpha(mask)
+    return color
+
+
+def squeeze(image, kind, quality):
+    """AVIF with full color for every texel: a third smaller than WebP, and reliefs and roughness come out far cleaner, since WebP halves the color. WebP where there is see-through, or where a caller asks for a quality of its own."""
     b = io.BytesIO()
-    image.save(b, 'WEBP', quality=quality, method=5, exact=True)
-    return b.getvalue()
+    if quality and kind in quality or image.mode == 'RGBA':
+        image.save(b, 'WEBP', quality=(WEBP | (quality or {}))[kind], method=5, exact=True)
+        return b.getvalue(), 'webp'
+    image.save(b, 'AVIF', quality=AVIF[kind], subsampling='4:4:4', speed=5)
+    return b.getvalue(), 'avif'
+
+
+WEBP = {'color': 86, 'normal': 90, 'orm': 82, 'glow': 86}
+AVIF = {'color': 60, 'normal': 52, 'orm': 44, 'glow': 60}
 
 
 def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, glow=4.0, more=()):
     """more: further parts with pictures of their own, (name, meshes, pictures, glow). pictures None: a plain material for the game to fill in. meshes: [(p, n, uv, f) or (p, n, uv, f, joints, weights)]. bones: (names, parents, head positions)."""
-    quality = {'color': 86, 'normal': 90, 'orm': 82, 'glow': 86} | (quality or {})
     blob, views, access = b'', [], []
 
     def view(data, target=None):
@@ -42,7 +58,7 @@ def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, g
             views[i]['byteStride'] = stride
         access.append({'bufferView': i, 'componentType': ctype, 'count': k, 'type': kind} | ({'normalized': True} if norm else {}) | ({'min': a.min(0).tolist(), 'max': a.max(0).tolist()} if box else {}))
         return len(access) - 1
-    prims, mats, images, textures = [], [], [], []
+    prims, mats, images, textures, forms = [], [], [], [], set()
     parts = [(name, meshes, pictures, glow), *more]
     for part, me in ((i, me) for i, q in enumerate(parts) for me in q[1]):
         p, n, uv, f = me[:4]
@@ -59,8 +75,10 @@ def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, g
             continue
         first = len(textures)
         for k in pictures:
-            images.append({'bufferView': view(webp(pictures[k], quality[k])), 'mimeType': 'image/webp', 'name': f'{called}-{k}'})
-            textures.append({'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': len(images) - 1}}})
+            data, form = squeeze(pictures[k], k, quality)
+            forms.add(f'EXT_texture_{form}')
+            images.append({'bufferView': view(data), 'mimeType': f'image/{form}', 'name': f'{called}-{k}'})
+            textures.append({'sampler': 0, 'extensions': {f'EXT_texture_{form}': {'source': len(images) - 1}}})
         at = {k: {'index': first + i} for i, k in enumerate(pictures)}
         mat = {'name': called, 'pbrMetallicRoughness': {'baseColorTexture': at['color'], 'metallicRoughnessTexture': at['orm']}, 'normalTexture': at['normal'], 'occlusionTexture': at['orm']}
         if 'glow' in at:
@@ -68,7 +86,7 @@ def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, g
         if sided:
             mat['doubleSided'] = True
         mats.append(mat)
-    d = {'asset': {'version': '2.0', 'generator': 'telepath forge'}, 'extensionsUsed': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'extensionsRequired': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'scene': 0, 'materials': mats, 'images': images, 'textures': textures, 'samplers': [{'magFilter': 9729, 'minFilter': 9987}], 'meshes': [{'name': name, 'primitives': prims}]}
+    d = {'asset': {'version': '2.0', 'generator': 'telepath forge'}, 'extensionsUsed': [*sorted(forms), 'KHR_mesh_quantization'], 'extensionsRequired': [*sorted(forms), 'KHR_mesh_quantization'], 'scene': 0, 'materials': mats, 'images': images, 'textures': textures, 'samplers': [{'magFilter': 9729, 'minFilter': 9987}], 'meshes': [{'name': name, 'primitives': prims}]}
     if bones is None:
         d['nodes'], d['scenes'] = [{'name': name, 'mesh': 0}], [{'nodes': [0]}]
     else:

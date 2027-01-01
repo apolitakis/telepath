@@ -82,6 +82,7 @@ def picture(path, parts, eye, at, lens=60, size=(1100, 800), samples=20):
             i.image = bpy.data.images.load(os.path.abspath(f'{TMP}/{os.getpid()}-{k}.png'))
             i.image.pack()
             os.remove(f'{TMP}/{os.getpid()}-{k}.png')
+            i.image.alpha_mode = 'CHANNEL_PACKED'
             i.image.colorspace_settings.name = 'sRGB' if k in ('color', 'glow') else 'Non-Color'
             if k == 'color':
                 t.links.new(i.outputs[0], b.inputs['Base Color'])
@@ -225,7 +226,7 @@ def main():
             h = np.concatenate([h, crown[3] + len(p)])
             p, n, u = (np.concatenate([a, b]) for a, b in zip((p, n, u), crown))
         print(f'{called}: {len(g)} triangles for the far one, {len(h)} after', flush=True)
-        far.append((called, [(p, n, u, h)], {k: x.resize([q // (8 if k != 'glow' and called == 'inside' else 4) for q in pics['color'].size]) for k, x in pics.items()}, much))
+        far.append((called, [(p, n, u, h)], {k: glb.shrink(x, [q // (8 if k != 'glow' and called == 'inside' else 4) for q in pics['color'].size]) for k, x in pics.items()}, much))
     for i, pane in enumerate(getattr(m, 'PANES', ())):
         q = np.array(pane, np.float32)
         n = np.round(np.cross(q[1] - q[0], q[3] - q[0]) / np.linalg.norm(np.cross(q[1] - q[0], q[3] - q[0])) * 127).astype(np.int8)
@@ -240,9 +241,9 @@ def main():
         for list_, share in ((near, 0.5), (far, 0.06)):
             used, h = fewer(p, n, u, g, share, 0.02)
             list_.append(('pane', [(p[used], n[used], u[used], h)], None, 0))
-    for end, list_, quality in (('', near, {'color': 82, 'normal': 80, 'orm': 76, 'glow': 84}), ('-far', far, None)):
+    for end, list_ in (('', near), ('-far', far)):
         called, meshes, pics, much = list_[0]
-        size_ = glb.write(f'public/props/{name}{end}.glb', called, meshes, pics, quality, glow=much, more=list_[1:])
+        size_ = glb.write(f'public/props/{name}{end}.glb', called, meshes, pics, glow=much, more=list_[1:])
         print(f"{name}{end}: {sum(len(q[3]) for p in list_ for q in p[1])} triangles, {size_ / 1e6:.2f} MB; {time.time() - t0:.0f} s", flush=True)
     for i, (eye, at, lens) in enumerate([] if 'blind' in sys.argv else m.EYES if 'all' in sys.argv else m.EYES[:1]):
         picture(f'out/forge/look/{name}-{i}.png', [(v, nc, f, uv, pics, much) for _, v, nc, f, uv, pics, much in parts], eye, at, lens)

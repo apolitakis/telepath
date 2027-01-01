@@ -10,7 +10,8 @@ import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { shineMile } from './mile-light.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
 import { RIPPLES, rings } from './ripples.ts';
-import { StreetLife } from './street-life.ts';
+import { steam } from './street-life.ts';
+import { Traffic } from './traffic.ts';
 
 /** Everything past the block: a black canal, its far bank, towers on every side and the lit smog over them. */
 export class NightCity {
@@ -21,6 +22,8 @@ export class NightCity {
   private readonly mirrors: (renderer: WebGLRenderer, scene: Scene, side: number) => Texture;
   /** Brings out the edges of the towers around `eye`: only of what is `seen`, if that is known. */
   readonly look: (eye: Vector3, seen?: Frustum | null, mirror?: number) => void;
+  /** Cars that fly, and those that have landed. */
+  readonly traffic: Traffic;
   private readonly step: (seconds: number) => void;
   private readonly picture = { value: null as Texture | null };
 
@@ -51,15 +54,14 @@ export class NightCity {
       this.group.add(mileGround(around.ground, area), many.object);
       shineMile(renderer, area, many.lamps, 4096);
     }
-    const life = new StreetLife(around ? { ...area, lanes: [...area.lanes, ...mileLanes()] } : area);
+    this.traffic = around ? new Traffic([...area.lanes, ...mileLanes()], around.landed, around.stops) : new Traffic(area.lanes, area.landed, area.stops);
     this.step = (seconds) => {
-      life.update(seconds);
       city.update(seconds);
       signs.update(seconds);
       many?.update(seconds);
       for (const s of screens) s.update(seconds);
     };
-    this.group.add(city.object, signs.object, ...screens.map((s) => s.object), life.group);
+    this.group.add(city.object, signs.object, ...screens.map((s) => s.object), steam(area.vents), this.traffic.group);
     if (area.canal) this.group.add(this.water(area.canal), this.bank(area.canal));
   }
 

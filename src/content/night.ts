@@ -225,10 +225,10 @@ export const MISTS: readonly (readonly [x: number, y: number, z: number, wide: n
 
 /** Lanes of flying cars: the middle, which way they go in degrees (0 is +z), how long, meters a second, and how many. */
 export const LANES: readonly { at: readonly [number, number, number]; way: number; long: number; speed: number; cars: number }[] = [
-  { at: [0, 23, 47], way: 90, long: 420, speed: 21, cars: 13 }, { at: [0, 30, 55], way: -90, long: 420, speed: 23, cars: 12 },
-  { at: [0, 31, -35], way: -90, long: 460, speed: 26, cars: 12 }, { at: [0, 38, -37], way: 90, long: 460, speed: 24, cars: 11 },
-  { at: [-36, 29, 0], way: 0, long: 460, speed: 22, cars: 11 }, { at: [36.5, 33, 0], way: 180, long: 460, speed: 24, cars: 11 },
-  { at: [20, 84, 0], way: 35, long: 620, speed: 34, cars: 14 },
+  { at: [0, 23, 47], way: 90, long: 420, speed: 21, cars: 22 }, { at: [0, 30, 55], way: -90, long: 420, speed: 23, cars: 20 },
+  { at: [0, 31, -35], way: -90, long: 460, speed: 26, cars: 20 }, { at: [0, 38, -37], way: 90, long: 460, speed: 24, cars: 19 },
+  { at: [-36, 29, 0], way: 0, long: 460, speed: 22, cars: 19 }, { at: [36.5, 33, 0], way: 180, long: 460, speed: 24, cars: 19 },
+  { at: [20, 84, 0], way: 35, long: 620, speed: 34, cars: 24 },
 ];
 
 /** Signs too far away to light anything here: across the water and on the towers. Place, width, height, where they look, and a color or a box of print. */

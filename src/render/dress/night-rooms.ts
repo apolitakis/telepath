@@ -29,7 +29,7 @@ export function rooms(s: Shape): void {
 const mat = (s: Shape, x0: number, z0: number, x1: number, z1: number): void => s.box(x0, 0.001, z0, x1, 0.012, z1, LEATHER, 0.004);
 
 /** A screen on a foot, facing z. */
-function monitor(s: Shape, which: number, w = 0.56): void {
+export function monitor(s: Shape, which: number, w = 0.56): void {
   const h = w * 0.6;
   s.box(-0.11, 0, -0.09, 0.11, 0.012, 0.09, BLACK, 0.004);
   s.tube([[0, 0.01, -0.03], [0, 0.26, -0.03]], 0.014, STEEL, 8);
@@ -99,7 +99,7 @@ function kitchenette(s: Shape): void {
 }
 
 /** Four meters of what people paid to have kept: black cartridges, and a light on those somebody still pays for. */
-function shelves(s: Shape): void {
+export function shelves(s: Shape): void {
   const r = s.rng;
   mat(s, -2, -0.25, 2, 0.25);
   for (const x of [-1.98, -0.66, 0.66, 1.98]) for (const z of [-0.22, 0.22]) s.box(x - 0.02, 0, z - 0.02, x + 0.02, 2.2, z + 0.02, STEEL, 0.003);
@@ -122,7 +122,7 @@ function shelves(s: Shape): void {
 }
 
 /** Somebody's desk. They sit on the side of z, and the screens face them. */
-function desk(s: Shape, i: number): void {
+export function desk(s: Shape, i: number): void {
   const r = s.rng;
   mat(s, -0.8, -0.45, 0.8, 0.45);
   s.put([CHAIRS[i][0], 0, CHAIRS[i][1]], [0, CHAIRS[i][2], 0], 1, () => s.thing('chair'));
@@ -148,7 +148,7 @@ function desk(s: Shape, i: number): void {
 
 /** The room everybody wants into: racks of kept lives, and the machine that holds one of them awake. */
 /** A table in the noodle bar: a worn top on steel legs, with what the last guests left, and stools pushed under it. */
-function table(s: Shape, [x0, z0, x1, z1]: readonly [number, number, number, number]): void {
+export function table(s: Shape, [x0, z0, x1, z1]: readonly [number, number, number, number]): void {
   const r = s.rng;
   const [w, d] = [x1 - x0, z1 - z0];
   s.put([(x0 + x1) / 2, 0, (z0 + z1) / 2], [0, 0, 0], 1, () => {
@@ -200,7 +200,7 @@ function yard(s: Shape): void {
 }
 
 /** Everything the company bought this year, in a wall of small cells. The ones still warm glow. */
-function cells(s: Shape, across: number, up: number): void {
+export function cells(s: Shape, across: number, up: number): void {
   const r = s.rng;
   const [w, h] = [across * 0.24, up * 0.24];
   s.box(-w / 2 - 0.04, -0.04, -0.01, w / 2 + 0.04, h + 0.04, 0.012, { mat: 'steel', color: 0x101113 }, 0.004);
@@ -224,18 +224,7 @@ function vault(s: Shape): void {
   s.put([8.2, UP, -8.65], [0, 180, 0], 1, () => rack(s, 2, 1.9, 0.5));
   s.put([13.25, UP, -14.3], [0, -90, 0], 1, () => rack(s, 2.6, 1.6, 0.7));
   s.put([10.2, UP, -12.6], [0, 0, 0], 1, () => {
-    mat(s, -0.6, -0.6, 0.6, 0.6);
-    // Eight sides of black steel, narrower at the waist, where the heat comes out.
-    s.lathe([[0, 0.02], [0.56, 0.02], [0.58, 0.05], [0.58, 0.2], [0.54, 0.24], [0.4, 0.27], [0.4, 0.62], [0.52, 0.68], [0.56, 0.7], [0.56, 0.82], [0.53, 0.85], [0.36, 0.85], [0.34, 0.8], [0, 0.8]], BLACK, { round: 8 });
-    for (let k = 0; k < 9; k++) s.lathe([[0.4, 0.29 + k * 0.036], [0.47, 0.295 + k * 0.036], [0.47, 0.305 + k * 0.036], [0.4, 0.31 + k * 0.036]], STEEL, { round: 32 });
-    ring(s, 0.35, 0.835, 0.012, light(AMBER), 40);
-    ring(s, 0.585, 0.125, 0.006, light(AMBER), 8);
-    // Four fingers round the place where the memory hangs.
-    for (let k = 0; k < 4; k++) s.put([0, 0, 0], [0, 45 + k * 90, 0], 1, () => {
-      s.tube([[0.46, 0.84, 0], [0.5, 1.0, 0], [0.46, 1.18, 0], [0.34, 1.31, 0]], (v) => lerp(0.03, 0.012, v), STEEL, 8);
-      s.ball([0.34, 1.31, 0], 0.017, light(AMBER), 10);
-      s.box(0.41, 0.84, -0.05, 0.53, 0.9, 0.05, BLACK, 0.01);
-    });
+    plinth(s);
     // Its cables go to the racks, flat on the floor.
     for (let k = 0; k < 5; k++) {
       s.tube([[-0.3 + k * 0.05, 0.1, 0.5], [-0.35 + k * 0.05, 0.025, 0.85], [-0.8 + k * 0.05, 0.02, 1.9], [-1.3 + k * 0.05, 0.02, 2.9], [-1.6 + k * 0.05, 0.03, 3.6]], 0.014, CABLE, 6);
@@ -244,12 +233,28 @@ function vault(s: Shape): void {
   });
 }
 
-function ring(s: Shape, r: number, y: number, thick: number, paint: Paint, n: number): void {
+/** What holds a memory awake. */
+export function plinth(s: Shape): void {
+  mat(s, -0.6, -0.6, 0.6, 0.6);
+  // Eight sides of black steel, narrower at the waist, where the heat comes out.
+  s.lathe([[0, 0.02], [0.56, 0.02], [0.58, 0.05], [0.58, 0.2], [0.54, 0.24], [0.4, 0.27], [0.4, 0.62], [0.52, 0.68], [0.56, 0.7], [0.56, 0.82], [0.53, 0.85], [0.36, 0.85], [0.34, 0.8], [0, 0.8]], BLACK, { round: 8 });
+  for (let k = 0; k < 9; k++) s.lathe([[0.4, 0.29 + k * 0.036], [0.47, 0.295 + k * 0.036], [0.47, 0.305 + k * 0.036], [0.4, 0.31 + k * 0.036]], STEEL, { round: 32 });
+  ring(s, 0.35, 0.835, 0.012, light(AMBER), 40);
+  ring(s, 0.585, 0.125, 0.006, light(AMBER), 8);
+  // Four fingers round the place where the memory hangs.
+  for (let k = 0; k < 4; k++) s.put([0, 0, 0], [0, 45 + k * 90, 0], 1, () => {
+    s.tube([[0.46, 0.84, 0], [0.5, 1.0, 0], [0.46, 1.18, 0], [0.34, 1.31, 0]], (v) => lerp(0.03, 0.012, v), STEEL, 8);
+    s.ball([0.34, 1.31, 0], 0.017, light(AMBER), 10);
+    s.box(0.41, 0.84, -0.05, 0.53, 0.9, 0.05, BLACK, 0.01);
+  });
+}
+
+export function ring(s: Shape, r: number, y: number, thick: number, paint: Paint, n: number): void {
   s.tube(Array.from({ length: n + 1 }, (_, i): V3 => [Math.cos((i / n) * TAU) * r, y, Math.sin((i / n) * TAU) * r]), thick, paint, 6);
 }
 
 /** A cabinet of machines, its open front to z. */
-function rack(s: Shape, w: number, h: number, d: number): void {
+export function rack(s: Shape, w: number, h: number, d: number): void {
   const r = s.rng;
   const bays = Math.round(w / 0.62);
   s.box(-w / 2, 0, -d / 2, w / 2, h, d / 2 - 0.09, { mat: 'steel', color: 0x0e0f11 }, 0.006);

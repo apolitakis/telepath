@@ -37,7 +37,7 @@ export function night(s: Shape): void {
 }
 
 /** Moves to a sign: x along it, y up, z out of its face. Lamps that look down keep x and z. */
-function shine(s: Shape, h: Shine): void {
+export function shine(s: Shape, h: Shine): void {
   const [w, t] = h.size;
   if (h.seed !== undefined) return;
   s.put(h.at, [0, h.way === 'down' ? 0 : h.way, 0], 1, () => {
@@ -127,7 +127,7 @@ function brackets(s: Shape, h: Shine): void {
   if (h.both) {
     // Which side the wall is on: the nearest front.
     const x = h.at[0];
-    const wall = x < -20 ? -1 : x > 20 ? 1 : x > 10 ? 1 : x < -12 ? -1 : -1;
+    const wall = h.wall !== undefined ? Math.sign(h.wall) : x < -20 ? -1 : x > 20 ? 1 : x > 10 ? 1 : x < -12 ? -1 : -1;
     const from = (wall * w) / 2;
     const out = h.way === 90 ? 0 : 1;
     for (const y of [-t * 0.36, t * 0.36]) {
@@ -149,7 +149,7 @@ export function cooler(s: Shape, tone = 0.5): void {
 }
 
 /** A window of a flat: steel frame, a pane with a room behind it, sometimes a grille, a cooler, a rag of a curtain. */
-function flat(s: Shape, w: number, h: number, rough: number): void {
+export function flat(s: Shape, w: number, h: number, rough: number): void {
   const r = s.rng;
   const lit = r.next() < 0.36;
   const warm = [0xffb877, 0xffd9a8, 0xcfe6ff, 0xfff0cf, 0xffa35e, 0xa9d4ff][r.int(6)];
@@ -204,7 +204,7 @@ function balcony(s: Shape, w: number): void {
   if (r.next() < 0.4) s.put([-w / 2 + 0.55, -0.88, 0.1], [0, 0, 0], 1, () => cooler(s, r.next()));
 }
 
-function front(s: Shape, f: Front): void {
+export function front(s: Shape, f: Front): void {
   const r = s.rng;
   const wide = f.name.startsWith('back') ? 3 : 3.25;
   each(s, f, wide, 3, (i, j) => {
@@ -252,16 +252,17 @@ function front(s: Shape, f: Front): void {
 }
 
 /** A small light box on an arm, its face to the left and the right. */
-function little(s: Shape, which: number, w: number, h: number): void {
+export function little(s: Shape, which: number, w: number, h: number): void {
   s.box(-w / 2, -h / 2, -0.09, w / 2, h / 2, 0.09, DARK, 0.02);
   for (const turn of [0, 180]) s.put([0, 0, 0], [0, turn, 0], 1, () => s.grid(1, 1, (u, v) => [lerp(-w / 2 + 0.03, w / 2 - 0.03, u), lerp(-h / 2 + 0.03, h / 2 - 0.03, v), 0.095], ART.at(`box${which}` as 'box0', { mat: 'lightbox', color: 0xffffff }), () => [0, 0, -9]));
   for (const y of [-h * 0.3, h * 0.3]) s.box(w / 2, y - 0.02, -0.02, w / 2 + 0.35, y + 0.02, 0.02, STEEL, 0.005);
 }
 
 /** Tarps, crates, tubs and things for sale, under one bulb each. */
-function market(s: Shape): void {
+export function market(s: Shape, list: Parameters<typeof stalls>[2] = undefined): void {
   const r = s.rng;
-  stalls(s, (i, w, d, _, counter) => {
+  stalls(s, (n, w, d, _, counter) => {
+    const i = n % 6;
     const tarp = [0x36444c, 0x5e5c55, 0x7a2018, 0x3b4a3e, 0x4a4a4d, 0x2e3b52][i];
     // A tarp that has held water before, tied down with cord.
     s.grid(18, 10, (u, v) => {
@@ -285,7 +286,7 @@ function market(s: Shape): void {
       if (r.next() < 0.5) s.put([x, 0, z], [0, r.range(0, 90), 0], 1, () => s.lathe([[0.13, 0], [0.17, 0.02], [0.2, 0.3], [0.215, 0.31], [0.2, 0.29], [0.165, 0.05], [0, 0.05]], PLASTIC([0x31566e, 0x70261c, 0x6c6f6c][r.int(3)]), { round: 16 }));
       else s.put([x, 0, z], [0, r.range(-20, 20), 0], 1, () => s.thing(r.next() < 0.7 ? 'crate' : 'stool'));
     }
-  });
+  }, list);
 }
 
 /** Oilcloth nailed round a counter, in strips, faded and splashed at the foot. */
@@ -383,7 +384,7 @@ function bar(s: Shape): void {
 }
 
 /** Bills pasted over older bills. */
-function posters(s: Shape, at: V3, turn: number, n: number, first: number): void {
+export function posters(s: Shape, at: V3, turn: number, n: number, first: number): void {
   const r = s.rng;
   s.put(at, [0, turn, 0], 1, () => {
     for (let k = 0; k < n; k++) for (let layer = 0; layer < 2; layer++) s.put([(k - (n - 1) / 2) * 0.72 + r.range(-0.08, 0.08), r.range(-0.12, 0.12), 0.012 + layer * 0.006 + k * 0.002], [0, 0, r.range(-5, 5)], 1, () => {
@@ -412,7 +413,7 @@ function office(s: Shape): void {
 }
 
 /** Ducts, pipes and coolers on a wall, from x = 0 on. High enough to walk under. */
-function side(s: Shape, long: number, top: number, kind: number): void {
+export function side(s: Shape, long: number, top: number, kind: number): void {
   const r = s.rng;
   s.box(0.6 + kind, 2.6, 0, 1.15 + kind, top - 0.6, 0.5, { mat: 'steel', color: 0x707370 }, 0.02);
   for (let y = 3.2; y < top - 0.8; y += 1.1) s.box(0.56 + kind, y, 0, 1.19 + kind, y + 0.05, 0.53, STEEL, 0.008);
@@ -433,7 +434,7 @@ function workshop(s: Shape): void {
   });
   s.put([-19, 0, -11], [0, 0, 0], 1, () => shop(s, 1));
 }
-function shop(s: Shape, k: number): void {
+export function shop(s: Shape, k: number): void {
   const r = s.rng;
   s.box(-1.4, 0.02, 0, 1.4, 2.5, 0.05, { mat: 'shutter', color: [0x6d7073, 0x4f5a5c, 0x75706a, 0x5a5550][k] }, 0.005);
   for (const x of [-1.48, 1.4]) s.box(x, 0, 0, x + 0.08, 2.55, 0.12, STEEL, 0.01);
@@ -446,7 +447,7 @@ function shop(s: Shape, k: number): void {
 }
 
 /** Where the fountain was: a four-sided screen on a steel foot, with a tangle at its feet. */
-function column(s: Shape): void {
+export function column(s: Shape): void {
   const [x, z, w] = [1.5, 7.9, 0.62];
   s.box(x - w - 0.06, 1.3, z - w - 0.06, x + w + 0.06, 1.62, z + w + 0.06, DARK, 0.03);
   s.box(x - w, 1.6, z - w, x + w, 6.1, z + w, { mat: 'rubber', color: 0x0a0a0b }, 0.02);

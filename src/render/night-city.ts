@@ -1,5 +1,5 @@
 import { BoxGeometry, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, PlaneGeometry, ShaderMaterial, WebGLCubeRenderTarget, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
-import { CANAL, FAR_SIGNS, SHINES, TOWERS } from '../content/night.ts';
+import type { Area } from '../content/area.ts';
 import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import { GRAIN } from './grain.ts';
@@ -12,24 +12,31 @@ export class NightCity {
   private readonly step: (seconds: number) => void;
   private readonly picture = { value: null as Texture | null };
 
-  constructor(renderer: WebGLRenderer) {
-    const away = (x: number, z: number): number => Math.hypot(x, z - 10);
-    const city = growCity(renderer, TOWERS.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 260 ? 1 : 0 })));
+  private readonly canal: Area['canal'];
+
+  constructor(renderer: WebGLRenderer, area: Area) {
+    this.canal = area.canal;
+    const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
+    const city = growCity(renderer, area.towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, detail: away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 260 ? 1 : 0 })));
     for (const m of city.object.children) m.frustumCulled = false;
-    const own = SHINES.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
-    const far = FAR_SIGNS.map(([x, y, z, wide, high, yaw, color], i): Sign => ({ at: [x, y, z], wide, high, yaw, seed: 200 + i, kind: color === null ? 'box' : 'tubes', color: color ?? undefined, wall: 0.4, power: 0.8 }));
+    const own = area.shines.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
+    const far = area.farSigns.map(([x, y, z, wide, high, yaw, color], i): Sign => ({ at: [x, y, z], wide, high, yaw, seed: 200 + i, kind: color === null ? 'box' : 'tubes', color: color ?? undefined, wall: 0.4, power: 0.8 }));
     const signs = growSigns(renderer, [...own, ...far]);
-    const board = SHINES.find((h) => h.kind === 'screen')!;
-    const screen = growScreen(renderer, [board.at[0], board.at[1], board.at[2] + 0.06], board.size[0], board.size[1], 0);
-    for (const m of [...signs.object.children, screen.object]) m.frustumCulled = false;
-    const life = new StreetLife();
+    const screens = area.shines.filter((h) => h.kind === 'screen').map((h) => {
+      const a = h.way === 'down' ? 0 : (h.way * Math.PI) / 180;
+      return growScreen(renderer, [h.at[0] + Math.sin(a) * 0.06, h.at[1], h.at[2] + Math.cos(a) * 0.06], h.size[0], h.size[1], h.way === 'down' ? 0 : h.way);
+    });
+    for (const m of [...signs.object.children, ...screens.map((s) => s.object)]) m.frustumCulled = false;
+    const life = new StreetLife(area);
     this.step = (seconds) => {
       life.update(seconds);
       city.update(seconds);
       signs.update(seconds);
-      screen.update(seconds);
+      // Each shows another part of the same programme.
+      screens.forEach((s, i) => s.update(seconds + i * 41));
     };
-    this.group.add(city.object, signs.object, screen.object, life.group, this.water(), this.bank());
+    this.group.add(city.object, signs.object, ...screens.map((s) => s.object), life.group);
+    if (area.canal) this.group.add(this.water(area.canal), this.bank(area.canal));
   }
 
   update(seconds: number): void {
@@ -38,6 +45,8 @@ export class NightCity {
 
   /** Takes the picture the water mirrors, from the middle of the canal. */
   lookAround(renderer: WebGLRenderer, scene: Scene, keep: readonly Object3D[]): void {
+    if (!this.canal) return;
+    const CANAL = this.canal;
     const target = new WebGLCubeRenderTarget(1024, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
     const nothing = new WebGLCubeRenderTarget(1);
     const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
@@ -50,7 +59,7 @@ export class NightCity {
     for (const o of hidden) o.visible = true;
   }
 
-  private water(): Mesh {
+  private water(CANAL: NonNullable<Area['canal']>): Mesh {
     const g = new PlaneGeometry(CANAL.wide * 2, CANAL.z1 - CANAL.z0);
     g.rotateX(-Math.PI / 2);
     g.translate(0, CANAL.y, (CANAL.z0 + CANAL.z1) / 2);
@@ -93,7 +102,7 @@ export class NightCity {
   }
 
   /** The other quay. */
-  private bank(): Mesh {
+  private bank(CANAL: NonNullable<Area['canal']>): Mesh {
     const g = new BoxGeometry(CANAL.wide * 2, 4.4, 34);
     g.translate(0, CANAL.y + 1.9, CANAL.z1 + 17);
     const mesh = new Mesh(g, new ShaderMaterial({

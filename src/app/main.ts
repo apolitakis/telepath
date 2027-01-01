@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
-import { ACT, BLOCK, DECK, DOORS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_PEOPLE, ROOFTOP, SHAPE, SITUATIONS, STANDS, START, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
+import { ACT, AREAS, BLOCK, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_PEOPLE, ROOFTOP, SHAPE, SITUATIONS, STANDS, START, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
@@ -49,26 +49,38 @@ function sayThing(): void {
 /** Which way of being a telepath is on, and what the stands put into its hands. */
 let system = Math.max(0, SYSTEMS.findIndex((s) => s.id === options.system));
 /** Which situation is on. */
-let waits = Math.max(0, SITUATIONS.findIndex((s) => s.id === options.situation));
-const afterThis = (): number => (waits + 1) % OFFERED;
+let waits = 0;
 
 const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y: 0, z: 21.8, yaw: Math.PI }, stands: STANDS, post: POST, prize: PRIZE };
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5] };
-/** Whether you are up there. */
-let high = (options.at?.[2] ?? 0) > 45;
+/** Two streets, four corners, and a way between them on three levels. */
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12] };
+type Where = 'plaza' | 'roof' | 'crossing';
+const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
+  plaza: { name: 'The plaza', place: CITY, area: AREAS[0] }, roof: { name: 'The roof', place: HIGH, area: AREAS[0] }, crossing: { name: 'The crossing', place: CROSS, area: AREAS[1] },
+};
+const WHERE = Object.keys(PLACES) as Where[];
+let where: Where = options.map === 'crossing' || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
+/** Whether you are on the roof, where the powers are taught. */
+const high = (): boolean => where === 'roof';
+/** Who can be waiting here, and how many of them the post offers. */
+const waiting = (): typeof SITUATIONS => (where === 'crossing' ? DISTRICT_SITUATIONS : SITUATIONS);
+const offeredHere = (): number => (where === 'crossing' ? DISTRICT_SITUATIONS.length - 1 : OFFERED);
+const afterThis = (): number => (waits + 1) % offeredHere();
+waits = Math.max(0, waiting().findIndex((s) => s.id === options.situation));
 
 function fresh(old?: World): World {
   const start = options.at && { x: options.at[0], y: options.at[1], z: options.at[2], yaw: (options.at[3] ?? 0) * radians };
   const { plan } = lesson;
-  const situation = plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high ? { id: 'roof', name: 'The roof', people: ROOF_PEOPLE } : SITUATIONS[waits];
-  const w = createWorld({ ...(high ? HIGH : CITY) }, options.seed, start ? { ...situation, start } : situation, KINDS, old);
+  const situation = plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high() ? { id: 'roof', name: 'The roof', people: ROOF_PEOPLE } : waiting()[waits];
+  const w = createWorld({ ...PLACES[where].place }, options.seed, start ? { ...situation, start } : situation, KINDS, old);
   const [left, right] = options.hands as (HalfId | '')[];
   if (!old) [w.powers.left, w.powers.right] = SYSTEMS[system].hands;
   if (!old && left !== undefined) w.powers.left = left && left in HALVES ? left : null;
   if (!old && right !== undefined) w.powers.right = right && right in HALVES ? right : null;
   if (plan?.hands) [w.powers.left, w.powers.right] = plan.hands;
-  w.mercy = safe || high;
+  w.mercy = safe || high();
   return w;
 }
 
@@ -78,8 +90,8 @@ let safe = false;
 let speed = 1;
 const lesson = new Lesson();
 let world = fresh();
-const view = new View(world, settings);
-if (high) view.enter(world.place, true);
+const view = new View(world, settings, PLACES[where].area);
+view.enter(world.place, world.player.y, world.player.z);
 const controls = new Controls(window, settings);
 const pages = new Pages(settings);
 const voices = new Voices();
@@ -146,14 +158,14 @@ function tick(input: InputFrame): void {
   }
   if (world.happened.some((e) => e.what === 'post')) {
     lesson.stop();
-    if (high) return go(false);
+    if (high()) return go(below);
     waits = afterThis();
     restart();
-    return say(SITUATIONS[waits].name, 2.2);
+    return say(waiting()[waits].name, 2.2);
   }
-  if (high && !lesson.plan && world.happened.some((e) => e.what === 'pick')) return teach(taughtBy(standAhead(world)?.kit));
-  const { goal } = SITUATIONS[waits];
-  if (goal && !high && world.tick === 70 && world.prize?.by === -1) say(goal, 5);
+  if (high() && !lesson.plan && world.happened.some((e) => e.what === 'pick')) return teach(taughtBy(standAhead(world)?.kit));
+  const { goal } = waiting()[waits];
+  if (goal && !high() && world.tick === 70 && world.prize?.by === -1) say(goal, 5);
   if (!known && world.people.some((p) => p.kind.gun && !p.down && !p.ridden && p.mind.sees.has(PLAYER) && sideOf(p.mind, PLAYER) === 'foe')) known = true;
   const was = { ...eyes.to };
   placeEyes();
@@ -253,7 +265,7 @@ function wield(to: number): void {
   Object.assign(s, newPowers(s), { left: hands[0], right: hands[1] });
   view.works.reset();
   if (lesson.plan) lesson.stop();
-  world.mercy = safe || high;
+  world.mercy = safe || high();
   say(name, 2.6);
   under.textContent = line;
 }
@@ -262,34 +274,40 @@ const under = h('small');
 
 /** Each system has a stand of its own up there. The other stands teach how to mix. */
 const taughtBy = (kit = 'borrow'): string => (SYSTEMS.some((s) => s.id === kit) ? kit : 'mix');
-/** The song from before you went up. */
-let below = '';
+/** The song from before you went up, and where you were. */
+let song0 = '';
+let below: Where = where === 'roof' ? 'plaza' : where;
 const CALM = 'sodium-rain';
 
-/** Up to the roof, or down to the city. */
-function go(up: boolean): void {
-  if (up !== high) {
-    high = up;
+/** To another place: the roof, the plaza, or the crossing. */
+function go(to: Where): void {
+  const moved = to !== where;
+  if (moved) {
+    if (high()) {
+      if (sound.track.id === CALM) sound.choose(song0);
+    } else below = where;
+    if (to === 'crossing' || where === 'crossing') waits = 0;
+    where = to;
     options.at = null;
-    if (up) {
-      below = sound.track.id;
+    if (high()) {
+      song0 = sound.track.id;
       sound.choose(CALM);
-    } else if (sound.track.id === CALM) sound.choose(below);
-    void dress();
+    }
     dark.classList.remove('on');
     void dark.offsetWidth;
     dark.classList.add('on');
   }
   restart();
-  view.enter(world.place, high);
-  if (!high) say(SITUATIONS[waits].name, 2.2);
+  view.enter(world.place, world.player.y, world.player.z);
+  if (moved) void dress();
+  if (!high()) say(waiting()[waits].name, 2.2);
 }
 
 function teach(id: string): void {
   if (!lesson.start(id)) return;
   const own = SYSTEMS.findIndex((s) => s.id === id);
   if (own >= 0) system = own;
-  go(true);
+  go('roof');
   lesson.begin(world, controls.device);
 }
 lesson.onStep = () => sound.play('pick');
@@ -308,7 +326,7 @@ lesson.onEnd = () => {
 };
 const untaught = (): (typeof TEACHERS)[number] | undefined => TEACHERS.find((s) => !finished().includes(taughtBy(s.kit)));
 const teachThis = (): void => {
-  if (!lesson.plan) return high ? go(false) : teach(SYSTEMS[system].id);
+  if (!lesson.plan) return high() ? go(below) : teach(SYSTEMS[system].id);
   // A skipped lesson stays skipped.
   keep(lesson.plan.id);
   lesson.stop();
@@ -318,7 +336,7 @@ const teachThis = (): void => {
 };
 const point = new Vector3();
 function marked(): Vector3 | null {
-  const next = high && !lesson.plan ? untaught() : undefined;
+  const next = high() && !lesson.plan ? untaught() : undefined;
   const at = lesson.mark(world) ?? (next && { x: next.x, y: next.y + 1.7, z: next.z });
   return at ? point.set(at.x, at.y, at.z) : null;
 }
@@ -366,18 +384,34 @@ function look(part: number): Eyes {
   };
 }
 
+/** Another map takes a moment to arrive, and the screen stays dark until it has. Nobody walks on in the meantime. */
+const trip = h('div.trip');
+document.body.append(trip);
+function travel(on: boolean): void {
+  trip.classList.toggle('on', on);
+  trip.textContent = PLACES[where].name;
+  controls.release();
+}
+
 /** Puts on the look from the settings. It takes a moment, and the last one asked for wins. */
 let worn = '';
+let wornAt = '';
 let dressing = false;
 async function dress(): Promise<void> {
-  const want = (): string => (worn === '' && options.look) || (high ? 'night' : CITIES[settings.city]);
+  const want = (): string => (worn === '' && options.look) || (where === 'plaza' ? CITIES[settings.city] : 'night');
   if (dressing) return;
   dressing = true;
-  while (worn !== want()) {
+  while (worn !== want() || wornAt !== PLACES[where].area.id) {
     const id = want();
-    await view.wear(id);
+    const { area } = PLACES[where];
+    const far = wornAt !== '' && wornAt !== area.id;
+    if (far) travel(true);
+    await view.wear(id, area);
+    view.enter(world.place, world.player.y, world.player.z);
     view.warm();
     worn = id;
+    wornAt = area.id;
+    if (far) travel(false);
     if (id === options.look) break;
   }
   dressing = false;
@@ -397,8 +431,8 @@ function play(): void {
 /** The first time, the roof comes before everything else. */
 function begin(): void {
   const known = finished();
-  if (learn) return known.includes('basics') ? go(true) : teach('basics');
-  if (options.lesson === 'none' || options.situation || options.at || options.hands.length > 0) return;
+  if (learn) return known.includes('basics') ? go('roof') : teach('basics');
+  if (options.lesson === 'none' || options.situation || options.map || options.at || options.hands.length > 0) return;
   if (options.lesson) teach(options.lesson);
   else if (!known.includes('basics')) teach('basics');
 }
@@ -416,8 +450,8 @@ pages.tools = (): Row[] => {
   return [
     { label: 'Power', value: () => SYSTEMS[system].name, change: (by) => wield(system + by), tip: () => `${SYSTEMS[system].line}. ${SYSTEMS[system].cost}.` },
     { label: 'Teach me', value: () => (done(SYSTEMS[system].id) ? 'Again' : `${LESSONS.find((l) => l.id === SYSTEMS[system].id)!.steps.length} steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'One step at a time, with people who don’t mind.' },
-    { label: 'Who’s here', value: () => (high ? 'The roof' : SITUATIONS[waits].name), change: (by) => { lesson.stop(); if (high) return go(false); waits = cycle(OFFERED, waits, by); restart(); }, tip: 'Starts over with other people.' },
-    { label: 'Place', value: () => (high ? 'The roof' : 'The city'), change: () => { lesson.stop(); go(!high); }, tip: 'The powers are taught on the roof across the canal.' },
+    { label: 'Who’s here', value: () => (high() ? 'The roof' : waiting()[waits].name), change: (by) => { lesson.stop(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Starts over with other people.' },
+    { label: 'Place', value: () => PLACES[where].name, change: (by) => { lesson.stop(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'The plaza, the roof where powers are taught, or a whole block with a skywalk and a station.' },
     { label: 'Start over', press: () => { lesson.stop(); restart(); pages.onGo(); } },
     { label: 'Add', value: () => KINDS[CROWD[adds]].name, change: (by) => void (adds = cycle(CROWD.length, adds, by)), press: () => add(CROWD[adds]), tip: 'Press to put one in front of you.' },
     { label: 'Everybody feels', value: () => (moods < 0 ? 'As they do' : FEELING[FEELINGS[moods]].name), change: (by) => {
@@ -426,7 +460,7 @@ pages.tools = (): Row[] => {
     } },
     { label: 'Time', value: () => ['Stands still', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'You always move. Stands still stops only the others.' },
     { label: 'Minds', value: () => (showMinds ? 'All five parts' : 'When you Listen'), change: () => void (showMinds = !showMinds), tip: 'What they see, believe, feel, want and remember.' },
-    { label: 'Hits', value: () => (safe ? 'Can’t stop you' : 'Knock you out'), change: () => { safe = !safe; world.mercy = safe || high; } },
+    { label: 'Hits', value: () => (safe ? 'Can’t stop you' : 'Knock you out'), change: () => { safe = !safe; world.mercy = safe || high(); } },
     { label: 'City', value: () => (SETTINGS.city.levels as readonly string[])[settings.city], change: (by) => { settings.city = cycle(CITIES.length, settings.city, by); pages.onSet(); } },
     { label: 'Save a clip', press: () => void film(), tip: 'The last 5 seconds you played, as a small file.' },
   ];
@@ -535,7 +569,7 @@ const HANDS: [number, string][] = [[BUTTON.listen, 'Listen'], [BUTTON.spike, 'Sp
 /** What stands below the picture: enough to find the spot again. */
 const strip = (): string => {
   const { x, y, z, held } = world.player;
-  return [`${times.length} fps`, SYSTEMS[system].name, lesson.plan ? `lesson ${lesson.plan.id}` : SITUATIONS[waits].id, [x, y, z, controls.yaw / radians].map((v) => v.toFixed(1)).join(' '), __BUILD__, ...HANDS.filter(([b]) => held & b).map(([, name]) => name.toUpperCase())].join('  ');
+  return [`${times.length} fps`, SYSTEMS[system].name, lesson.plan ? `lesson ${lesson.plan.id}` : waiting()[waits].id, [x, y, z, controls.yaw / radians].map((v) => v.toFixed(1)).join(' '), __BUILD__, ...HANDS.filter(([b]) => held & b).map(([, name]) => name.toUpperCase())].join('  ');
 };
 let filming = false;
 async function film(): Promise<void> {
@@ -658,7 +692,7 @@ function frame(now: number): void {
     else if (pages.open !== 'title' && (pressed.includes('menu') || pressed.includes('view') || pressed.includes('east'))) play();
     controls.release();
   }
-  const running = controls.active;
+  const running = controls.active && !trip.classList.contains('on');
   if (running) {
     late += dt * (speed || 1);
     seconds += dt;
@@ -696,23 +730,23 @@ function offers(): void {
   const { powers } = world;
   const near = pages.open ? null : standAhead(world);
   // A stand whose both halves you hold has nothing to say.
-  const stand = near && (powers.left !== near.left || powers.right !== near.right || (high && !lesson.plan)) ? near : null;
+  const stand = near && (powers.left !== near.left || powers.right !== near.right || (high() && !lesson.plan)) ? near : null;
   const door = pages.open || stand ? null : doorAhead(world);
   const post = !pages.open && !stand && postAhead(world);
   const prize = !pages.open && prizeAhead(world);
-  const now = [stand?.kit, high, lesson.plan?.id, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : shutTo(world, door) ? 'locked' : 'open'), post && waits, prize, controls.device].join();
+  const now = [stand?.kit, where, lesson.plan?.id, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : shutTo(world, door) ? 'locked' : 'open'), post && waits, prize, controls.device].join();
   if (now === offered) return;
   offered = now;
   offer.hidden = !stand && !door && !post && !prize;
   offer.classList.toggle('stand', stand !== null);
   const key = (action: 'use' | 'left' | 'right'): HTMLElement => prompt(action, controls.device);
-  if (stand && high && !lesson.plan) {
+  if (stand && high() && !lesson.plan) {
     const s = SYSTEMS.find((o) => o.id === taughtBy(stand.kit))!;
     offer.replaceChildren(h('h2', null, s.name), h('p.wide', null, s.line), h('p.learn', null, key('use'), h('b', null, finished().includes(s.id) ? 'Learn it again' : 'Learn it')));
   } else if (stand) {
     const half = (hand: 'left' | 'right'): HTMLElement => h('p', null, key(hand), h('b', null, HALVES[stand[hand]].name), h('span', null, HALVES[stand[hand]].line));
     offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), stand.left === 'borrow' ? h('p', null, prompt('next', controls.device), h('b', null, 'Change'), h('span', null, 'Feeling, memory, legs or self')) : null, h('p.both', null, key('use'), h('b', null, 'Take both'))].filter((e) => e !== null));
-  } else if (post) offer.replaceChildren(key('use'), high ? 'Down to the city' : SITUATIONS[afterThis()].name);
+  } else if (post) offer.replaceChildren(key('use'), high() ? 'Down to the city' : waiting()[afterThis()].name);
   else if (prize) offer.replaceChildren(key('use'), 'Take it');
   else if (door) offer.replaceChildren(key('use'), shutTo(world, door) ? 'Locked' : door.wide ? 'Close' : 'Open');
 }
@@ -737,12 +771,13 @@ function hints(): void {
 function show(part: number, paint = true): void {
   let at = look(part);
   // Behind the title the view drifts over the plaza.
-  if (pages.open === 'title') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
+  if (pages.open === 'title' && where !== 'crossing') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
+  else if (pages.open === 'title') at = { x: 3 + Math.sin(seconds * 0.05) * 4, y: 7.1, z: 8.5, yaw: 0.35 + Math.sin(seconds * 0.07) * 0.2, pitch: 0.02, roll: 0, rush: 0 };
   // One lesson at a time: the stands and the post are gone until it's over.
   const alone = lesson.plan !== null && lesson.plan.id !== 'mix';
   if (view.stands.off !== alone || (world.place.stands?.length === 0) !== alone) {
     view.stands.off = alone;
-    Object.assign(world.place, { stands: alone ? [] : high ? TEACHERS : STANDS, post: alone ? undefined : high ? LIFT : POST });
+    Object.assign(world.place, { stands: alone ? [] : PLACES[where].place.stands, post: alone ? undefined : PLACES[where].place.post });
   }
   lesson.root.classList.toggle('away', pages.open !== null);
   view.draw(world, at, seconds, part, listening, paint);

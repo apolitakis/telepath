@@ -1,4 +1,5 @@
 import { HalfFloatType, LinearFilter, Matrix4, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
+import type { Area } from '../content/area.ts';
 import { AIR_PARS } from '../content/probes.ts';
 import { Press } from '../lab/art/grow/surfaces.ts';
 import { shared } from './light.ts';
@@ -62,7 +63,7 @@ export class NightAir {
           glow += m * thick * ds * exp(-gone);
         }
         o = vec4(max(glow, vec3(0.0)), 1.0 - shut);
-      }`, { ...this.eye, airR: shared.airR, airG: shared.airG, airB: shared.airB, grain: this.smoke.grain, time: shared.time });
+      }`, { ...this.eye, airR: shared.airR, airG: shared.airG, airB: shared.airB, airFrom: shared.airFrom, airMany: shared.airMany, airCell: shared.airCell, airBetween: shared.airBetween, airLayers: shared.airLayers, grain: this.smoke.grain, time: shared.time });
     this.blur = Press.shader(/* glsl */ `out vec4 o; ${place} uniform sampler2D from;
       void main() {
         vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, u, 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;
@@ -84,6 +85,11 @@ export class NightAir {
         vec4 m = 0.25 * (texture(smoke, u + px) + texture(smoke, u - px) + texture(smoke, u + vec2(px.x, -px.y)) + texture(smoke, u + vec2(-px.x, px.y)));
         o = vec4((c * mix(s.a, 1.0, smoothstep(0.7, 2.5, bright))) * (1.0 - m.a) + m.rgb + s.rgb, 1.0);
       }`, { from: { value: color }, soft: { value: this.soft.texture }, depth: { value: depth }, smoke: { value: this.smoke.target.texture } });
+  }
+
+  /** You are on another map, with other vents. */
+  enter(area: Area): void {
+    this.smoke.enter(area);
   }
 
   resize(width: number, height: number): void {

@@ -21,6 +21,15 @@ export const ROAD = -0.15;
 /** The station's floor, the skywalk, and the tops of the podiums. */
 export const DEEP = -4.5, WALK = 5.4, PODIUM = 10.8, DECK_TOP = 8.1;
 
+/** What stands in the rooms. The dress draws each where its box is, by its kind. */
+export type PieceKind = 'desk-stone' | 'gate' | 'bench' | 'shelf' | 'table' | 'units' | 'desk' | 'stool' | 'game' | 'empties' | 'till' | 'goods' | 'kiosk' | 'seats';
+export const PIECES: { kind: PieceKind; box: Box }[] = [];
+function piece(kind: PieceKind, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box {
+  const b = box(x0, y0, z0, x1, y1, z1, 'metal', { own: true });
+  PIECES.push({ kind, box: b });
+  return b;
+}
+
 type Rect = readonly [x0: number, z0: number, x1: number, z1: number];
 
 /** A rectangle with holes, as a few smaller ones. */
@@ -132,15 +141,15 @@ const registry: Box[] = [
   ...wall('z', VAULT[0], VAULT[1] + 0.12, RZ1 - 0.3, WALK, TOP, 'plaster', [], 0.12), ...wall('z', -36.2, VAULT[1] + 0.12, RZ1 - 0.3, WALK, TOP, 'plaster', [], 0.1),
   box(-39.7, WALK, -14.2, -38.5, WALK + 0.95, -13, 'prize', { own: true }),
   // The lobby's desk and gates, benches, and columns two floors high.
-  box(-21.6, 0, -17.4, -17, 1.1, -16.5, 'counter', { own: true }), box(-21.6, 0, -16.5, -20.8, 1.1, -14.6, 'counter', { own: true }),
-  ...[-34.6, -33.4, -32.2, -31, -29.8, -28.6, -27.4].map((x) => box(x - 0.14, 0, -18.6, x + 0.14, 1.02, -17.3, 'metal', { own: true })),
+  piece('desk-stone', -21.6, 0, -17.4, -17, 1.1, -16.5), piece('desk-stone', -21.6, 0, -16.5, -20.8, 1.1, -14.6),
+  ...[-34.6, -33.4, -32.2, -31, -29.8, -28.6, -27.4].map((x) => piece('gate', x - 0.14, 0, -18.6, x + 0.14, 1.02, -17.3)),
   ...[[-18, -12.6], [-18, -20], [-18, -27], [-27, -12.6], [-35.4, -12.6]].map(([x, z]) => post(x, z, 0.02, TOP, 0.35)),
-  ...[-31.5, -14.6].map((x) => box(x - 0.9, 0, -13.2, x + 0.9, 0.45, -12.5, 'wood', { own: true })),
-  ...[-29.5, -26.4].map((z) => box(-14.1, 0, z - 0.9, -13.4, 0.45, z + 0.9, 'wood', { own: true })),
+  ...[-31.5, -14.6].map((x) => piece('bench', x - 0.9, 0, -13.2, x + 0.9, 0.45, -12.5)),
+  ...[-29.5, -26.4].map((z) => piece('bench', -14.1, 0, z - 0.9, -13.4, 0.45, z + 0.9)),
   // Shelves and desks.
-  ...[-44.2, -41.8, -39.4].map((x) => box(x - 0.3, 0, -18.6, x + 0.3, 2.2, -12.4, 'metal', { own: true })),
-  box(-40.6, 0, -24.8, -38.8, 0.74, -23.4, 'wood', { own: true }), box(-37, 0, -28, -36.3, 0.92, -21, 'counter', { own: true }),
-  ...[[-33, -30.6], [-28, -30.6], [-23, -30.6], [-40, -21], [-40, -27]].map(([x, z]) => box(x - 0.8, WALK, z - 0.45, x + 0.8, WALK + 0.76, z + 0.45, 'wood', { own: true })),
+  ...[-44.2, -41.8, -39.4].map((x) => piece('shelf', x - 0.3, 0, -18.6, x + 0.3, 2.2, -12.4)),
+  piece('table', -40.6, 0, -24.8, -38.8, 0.74, -23.4), piece('units', -37, 0, -28, -36.3, 0.92, -21),
+  ...[[-33, -30.6], [-28, -30.6], [-23, -30.6], [-40, -21], [-40, -27]].map(([x, z]) => piece('desk', x - 0.8, WALK, z - 0.45, x + 0.8, WALK + 0.76, z + 0.45)),
   // A ledge under the south windows, from the skywalk to the one that won't shut.
   box(-41, WALK - 0.2, RZ1, -18, WALK, RZ1 + 0.55, 'trim'),
   // The roof garden around the tower's foot.
@@ -191,8 +200,8 @@ const houses: Box[] = [
   ...wall('x', -25.85, AW + 0.3, 28.7, 0, 3.6, 'plaster', [[23.6, 24.8, 0, 2.2]]),
   ...wall('z', 22.6, -25.7, -10.8, 0, 3.6, 'tile', [[-24.6, -23.4, 0, 2.2], [-20, -15, 1.05, 2.5], [-12.6, -11.4, 0, 2.2]], 0.12),
   box(19.4, 0, -20.6, 20.4, 1.02, -14, 'counter'), box(24, 0, -20, 24.9, 0.92, -15, 'metal'),
-  ...[-20, -18.5, -17, -15.5].map((z) => box(18.5, 0, z - 0.2, 18.9, 0.62, z + 0.2, 'metal', { own: true })),
-  ...EATING.map(([x0, z0, x1, z1]) => box(x0, 0, z0, x1, 0.74, z1, 'wood', { own: true })),
+  ...[-20, -18.5, -17, -15.5].map((z) => piece('stool', 18.5, 0, z - 0.2, 18.9, 0.62, z + 0.2)),
+  ...EATING.map(([x0, z0, x1, z1]) => piece('table', x0, 0, z0, x1, 0.74, z1)),
   ...slab([AW, -26, 29, -CW], 3.6, WALK, 'roof', [UP_STAIRS]),
   ...stairs(UP_STAIRS[0], UP_STAIRS[1], UP_STAIRS[2], UP_STAIRS[3], 0.02, WALK, '-z', 'wood'),
   // The arcade over it, straight off the skywalk.
@@ -200,8 +209,8 @@ const houses: Box[] = [
   ...wall('x', -CW - 0.15, AW + 0.3, 29, WALK, LOW_ROOF - 0.3, 'plaster', [[14.4, 20, 0.9, 2.6, 'glass']]),
   ...wall('z', 29 - 0.15, -26, -CW - 0.3, WALK, LOW_ROOF - 0.3, 'plaster'), ...wall('x', -25.85, AW + 0.3, 28.7, WALK, LOW_ROOF - 0.3, 'plaster'),
   ...rail('z', UP_STAIRS[0] - 0.05, UP_STAIRS[1], UP_STAIRS[3], WALK), ...rail('x', UP_STAIRS[3] + 0.05, UP_STAIRS[0], 28.7, WALK),
-  ...MACHINES.map(([x, z]) => box(x - 0.45, WALK, z - 0.4, x + 0.45, WALK + 1.75, z + 0.4, 'metal', { own: true })),
-  box(13.4, WALK, -12.6, 18, WALK + 1.05, -11.9, 'counter', { own: true }),
+  ...MACHINES.map(([x, z]) => piece('game', x - 0.45, WALK, z - 0.4, x + 0.45, WALK + 1.75, z + 0.4)),
+  piece('desk-stone', 13.4, WALK, -12.6, 18, WALK + 1.05, -11.9),
   ...stairs(ROOF_STAIRS[0], ROOF_STAIRS[1], ROOF_STAIRS[2], ROOF_STAIRS[3], WALK, LOW_ROOF, '-z', 'metal'),
   ...slab([AW, -26, 29, -CW], LOW_ROOF - 0.3, LOW_ROOF, 'roof', [ROOF_STAIRS]),
   ...rim(AW, -26, 29, -CW, LOW_ROOF, 0.6, 'trim', { w: [[-24.6, -23, 0, 0.6]], e: [[-20.6, -19, 0, 0.6]] }),
@@ -232,7 +241,7 @@ const houses: Box[] = [
   box(35.7, DECK_TOP - 0.12, -29.1, 37.1, DECK_TOP, -26.6, 'wood'), box(35.6, HALL_ROOF, -26.7, 37.2, DECK_TOP - 0.15, -25.6, 'wood'),
   box(40, DECK_TOP, -46, 44, DECK_TOP + 2.4, -42, 'metal'), box(34, DECK_TOP, -42, 36, DECK_TOP + 1.5, -39, 'crate'),
   // What stands about in the alleys.
-  box(12.7, 0, -28.6, 15, 1.2, -27.4, 'crate', { own: true }), box(46.1, 0, -40, 47, 1.3, -37.6, 'crate', { own: true }), box(29.05, 0, -16.6, 29.5, 1.25, -15.4, 'metal', { own: true }),
+  piece('empties', 12.7, 0, -28.6, 15, 1.2, -27.4), piece('empties', 46.1, 0, -40, 47, 1.2, -37.6), piece('empties', 29.05, 0, -16.6, 29.5, 1.2, -15.4),
 ];
 
 // --- South-east: the station square, a tower on stilts, and the mall ---
@@ -272,8 +281,8 @@ const mall: Box[] = [
   ...[0.02, WALK].flatMap((y) => [
     ...wall('x', 45, SX0 + 0.3, 50, y, y + 5.08, 'plaster', [[15, 17.6, 0, 2.8], [18.4, 23.4, 0.5, 2.8, 'glass'], [25, 27.6, 0, 2.8], [28.4, 34.4, 0.5, 2.8, 'glass'], [36.4, 39, 0, 2.8], [40, 48.6, 0.5, 2.8, 'glass']], 0.1),
     ...[24.2, 35.4].flatMap((x) => wall('z', x, 45.1, SZ1 - 0.3, y, y + 5.08, 'plaster', [], 0.1)),
-    ...[[19, 46.8], [30.4, 46.8], [42.4, 46.8]].map(([x, z]) => box(x - 1.5, y, z - 0.35, x + 1.5, y + 1, z + 0.35, 'counter', { own: true })),
-    ...[[20.5, 49.2], [31, 49.2], [43, 49.2]].map(([x, z]) => box(x - 2.4, y, z - 0.3, x + 2.4, y + 2, z + 0.3, 'metal', { own: true })),
+    ...[[19, 46.8], [30.4, 46.8], [42.4, 46.8]].map(([x, z]) => piece('till', x - 1.5, y, z - 0.35, x + 1.5, y + 1, z + 0.35)),
+    ...[[20.5, 49.2], [31, 49.2], [43, 49.2]].map(([x, z]) => piece('goods', x - 2.4, y, z - 0.3, x + 2.4, y + 2, z + 0.3)),
   ]).map((b) => (b.y1 > TOP ? { ...b, y1: TOP } : b)),
   ...[[22, 33], [39.6, 33], [22, 43.6], [39.6, 43.6]].map(([x, z]) => post(x, z, 0.02, TOP, 0.3)),
   ...stairs(MALL_ROOF_STAIRS[0], MALL_ROOF_STAIRS[1], MALL_ROOF_STAIRS[2], MALL_ROOF_STAIRS[3], WALK, PODIUM, '+z', 'metal'),
@@ -364,11 +373,11 @@ const station: Box[] = [
   box(8.3, 0, -36.5, 8.5, 1, -28, 'trim'), box(10.7, 0, -36.5, 10.9, 1, -28, 'trim'), box(8.3, 0, -28, 10.9, 1, -27.8, 'trim'),
   box(-20.2, 0.02, 12.3, -20, 1, 20.5, 'trim'), box(-17.5, 0.02, 12.3, -17.3, 1, 20.5, 'trim'),
   // Gates, pillars, benches, a kiosk.
-  ...GATES.map((z) => box(-3.2, DEEP, z - 0.14, -1.6, DEEP + 1.02, z + 0.14, 'metal', { own: true })), box(-2.5, DEEP, -6.6, -2.3, DEEP + 1.1, -5.54, 'metal', { clear: true }),
+  ...GATES.map((z) => piece('gate', -3.2, DEEP, z - 0.14, -1.6, DEEP + 1.02, z + 0.14)), box(-2.5, DEEP, -6.6, -2.3, DEEP + 1.1, -5.54, 'metal', { clear: true }),
   box(-2.5, DEEP, 3.6, -2.3, DEEP + 1.1, 6, 'metal', { clear: true }),
   ...[3, 10, 17, 24, 31, 38].map((x) => post(x, -1.2, DEEP, CEIL, 0.3, 'tile')), ...[-18, -10].flatMap((x) => [-8, 1].map((z) => post(x, z, DEEP, CEIL, 0.35, 'tile'))),
-  ...[6.5, 27.5, 34.5].map((x) => box(x - 1.2, DEEP, -1.45, x + 1.2, DEEP + 0.45, -0.95, 'wood', { own: true })),
-  box(-15.6, DEEP, 4.4, -8.4, DEEP + 1.05, 5.3, 'counter', { own: true }), box(-15.6, DEEP, 7, -8.4, DEEP + 2.2, 7.9, 'metal', { own: true }),
+  ...[6.5, 27.5, 34.5].map((x) => piece('bench', x - 1.2, DEEP, -1.45, x + 1.2, DEEP + 0.45, -0.95)),
+  piece('kiosk', -15.6, DEEP, 4.4, -8.4, DEEP + 1.05, 5.3), piece('goods', -15.6, DEEP, 7.4, -8.4, DEEP + 2, 7.95),
   // The train. Its doors stand open.
   ...TRAIN.flatMap(([a, b]) => {
     const [n, s, y] = [-9.6, -6.8, DEEP];
@@ -378,7 +387,7 @@ const station: Box[] = [
       box(a, y - 0.35, n, b, y, s, 'metal'), box(a, y + 2.4, n, b, y + 2.62, s, 'metal'),
       ...wall('x', s - 0.05, a, b, y, y + 2.4, 'metal', [...doors, ...panes(0.9, 1.85)], 0.05), ...wall('x', n + 0.05, a, b, y, y + 2.4, 'metal', panes(0.9, 1.85), 0.05),
       ...wall('z', a + 0.05, n + 0.1, s - 0.1, y, y + 2.4, 'metal', a > 10 ? [[-8.7, -7.7, 0, 2]] : [[-9.2, -7.2, 0.9, 1.9, 'glass']], 0.05), ...wall('z', b - 0.05, n + 0.1, s - 0.1, y, y + 2.4, 'metal', a < 10 ? [[-8.7, -7.7, 0, 2]] : [], 0.05),
-      box(a + 0.6, y, n + 0.1, b - 0.6, y + 0.45, n + 0.55, 'cloth2', { own: true }),
+      piece('seats', a + 0.6, y, n + 0.1, b - 0.6, y + 0.45, n + 0.55),
       lamp((a + b) / 2, y + 2.4, (n + s) / 2, b - a - 2, 0.22),
     ];
   }),
@@ -410,7 +419,62 @@ const lamps: Box[] = [
   ...[-10.5, 10.5].flatMap((x) => [-4, 4].map((z) => lamp(x, D0, z, 0.25, 2.4))), ...[-4, 4].flatMap((x) => [-8.5, 8.5].map((z) => lamp(x, D0, z, 2.4, 0.25))), lamp(-15, D0, -9.6, 2.4, 0.25), lamp(20, D0, 8.6, 2.4, 0.25), lamp(34, D0, 8.6, 2.4, 0.25), lamp(11.4, D0, -14.4, 0.25, 2.4), lamp(-11.4, D0, 14.4, 0.25, 2.4),
 ];
 
-export const DISTRICT: readonly Box[] = [...lamps, ...ground, ...around, ...registry, ...houses, ...square, ...mall, ...garage, ...skywalk, ...station];
+// --- What stands in the street ---
+
+/** Street lamps: where the post is, which way its arm reaches in degrees (0 is +z), and the color of its light. They have a curb at their feet. */
+export const LAMPS: readonly (readonly [x: number, z: number, turn: number, color: number])[] = [
+  ...[-51, -39, -26, 28, 39, 50].flatMap((z, i) => [[-7.45, z, 90, i % 2 ? 0xffd2a0 : 0xffe6cc] as const, [7.45, z + 5.5 * Math.sign(z) * (Math.abs(z) > 48 ? 0 : 1), -90, i % 2 ? 0xffe6cc : 0xffd2a0] as const]),
+  ...[-60, -46, -31, 31, 46, 60].flatMap((x, i) => [[x, -5.95, 0, i % 2 ? 0xffe6cc : 0xffd2a0] as const, [x + 6 * -Math.sign(x), 5.95, 180, 0xffe6cc] as const]),
+  // The park and the square have white ones.
+  [-55.5, -15, 90, 0xdbe8ff], [-50.2, -32, -90, 0xdbe8ff], [27.6, 20.5, 90, 0xdbe8ff], [42.6, 14.4, -90, 0xdbe8ff],
+];
+/** Signals at the crossing: post, which way the arm points (0 is +x for it), and what it shows. */
+export const SIGNALS: readonly (readonly [x: number, z: number, turn: number])[] = [[7.5, 11.2, 180], [-7.5, -11.2, 0], [12.9, -6, 90], [-12.9, 6, -90]];
+
+/** A file from public/props with a box around it: x, y, z, its turn in quarters, and how large it is. */
+export interface Stood { file: string; x: number; y: number; z: number; turn: number; size?: number }
+/** Half as wide, how high, and from where to where it goes forward. */
+const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
+  vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 0.95, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], battery: [0.63, 2.16, 0, 1.16], gas: [0.5, 1.98, 0, 0.41],
+  bollard: [0.1, 0.95, -0.1, 0.1], bags: [0.5, 0.7, 0, 0.9], tank: [0.56, 2.1, -0.56, 0.56],
+};
+const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1])[]): Stood[] => list.map(([n, south]) => ({ file: 'taxi', x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
+export const STOOD: readonly Stood[] = [
+  // Cars at the curbs, and cars nobody has come back for.
+  { file: 'taxi', x: 5.5, y: ROAD, z: 35, turn: 0 }, { file: 'taxi', x: 5.5, y: ROAD, z: 41.5, turn: 0 }, { file: 'taxi', x: -5.5, y: ROAD, z: -31, turn: 180 }, { file: 'taxi', x: -29, y: ROAD, z: 4.2, turn: -90 }, { file: 'taxi', x: 47.5, y: ROAD, z: -4.2, turn: 90 },
+  { file: 'taxi', x: -66.4, y: 0, z: -40, turn: 0 }, { file: 'taxi', x: 64, y: 0, z: 42, turn: 180 },
+  ...parked(0.02, [[2, 1], [5, 1], [7, 0]]), ...parked(2.7, [[3, 0], [6, 1], [9, 0], [9, 1]]), ...parked(WALK, [[2, 1], [4, 0], [7, 1]]), ...parked(DECK_TOP, [[3, 0], [8, 0]]),
+  // Drinks, by twos and threes.
+  ...[-57.6, -56.5, -55.4].map((x): Stood => ({ file: 'vending', x, y: 0, z: 12, turn: 180 })), ...[2, 3.1, 30, 31.1].map((x): Stood => ({ file: 'vending', x, y: DEEP, z: 6, turn: 180 })), ...[-6.6, -5.5].map((x): Stood => ({ file: 'vending', x, y: DEEP, z: 8, turn: 180 })),
+  ...[-33.4, -32.3].map((z): Stood => ({ file: 'vending', x: 12.5, y: 0, z, turn: -90 })), { file: 'vending', x: 62, y: 0, z: 22.9, turn: -90 }, { file: 'vending', x: 51.4, y: 0, z: 30, turn: 180 }, { file: 'vending', x: 24.6, y: 0, z: 30, turn: 180 }, { file: 'vending', x: -46, y: 0, z: -14.2, turn: -90 },
+  // Scooters in rows.
+  ...[0, 1, 2, 3, 4].map((i): Stood => ({ file: 'scooter', x: 11.5, y: 0, z: -39.2 - i * 0.95, turn: -90 })), ...[0, 1, 2, 3].map((i): Stood => ({ file: 'scooter', x: 52.5 + i * 0.95, y: 0, z: 9.3, turn: 180 })), ...[0, 1, 2].map((i): Stood => ({ file: 'scooter', x: -47.6 - i, y: 0, z: 9.2, turn: 180 })), { file: 'scooter', x: 31.2, y: 0, z: -14, turn: 0 },
+  // Behind the houses.
+  { file: 'dumpster', x: -20, y: 0, z: -37, turn: 0 }, { file: 'dumpster', x: 29, y: 0, z: -21, turn: 90 }, { file: 'dumpster', x: 54, y: 0, z: 50, turn: 0 }, { file: 'dumpster', x: -36, y: 0, z: -50, turn: 180 }, { file: 'dumpster', x: 22, y: 0, z: -50, turn: 180 }, { file: 'dumpster', x: 49, y: 0, z: -44, turn: -90 }, { file: 'dumpster', x: -54, y: 0, z: 48, turn: 0 },
+  { file: 'bags', x: -24.6, y: 0, z: -37, turn: 0 }, { file: 'bags', x: 29, y: 0, z: -23.6, turn: 90 }, { file: 'bags', x: 57, y: 0, z: 50, turn: 0 }, { file: 'bags', x: 19.6, y: 0, z: -50, turn: 180 }, { file: 'bags', x: 46, y: 0, z: -34, turn: 90 }, { file: 'bags', x: 11.6, y: 0, z: -48, turn: 0 }, { file: 'bags', x: -33, y: 0, z: 48, turn: 0 },
+  { file: 'battery', x: -14, y: 0, z: 30.5, turn: 90 }, { file: 'battery', x: 33, y: 0, z: -29, turn: 0 }, { file: 'gas', x: 32, y: 0, z: -23, turn: -90 }, { file: 'gas', x: 32, y: 0, z: -14, turn: -90 }, { file: 'gas', x: 27, y: 0, z: -26, turn: 180 }, { file: 'gas', x: -30, y: 0, z: -37, turn: 0 },
+  // Water on the roofs.
+  { file: 'tank', x: 15, y: LOW_ROOF, z: -12.6, turn: 0 }, { file: 'tank', x: 43, y: DECK_TOP, z: -31, turn: 30 }, { file: 'tank', x: 59.6, y: HALL_ROOF, z: -23.6, turn: 90 }, { file: 'tank', x: 41.6, y: PODIUM, z: 41.6, turn: 200 },
+  // Corners of the crossing, so that nobody cuts them.
+  ...[-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, 1, 2].map((n): Stood => ({ file: 'bollard', x: i * (7.35 + n * 0.9), y: 0, z: k * (5.75 + [0.35, 0, 0.35][n]), turn: 0 })))).filter(({ x, z }) => !(x > 0 && z > 0 && x > 8.4)),
+];
+const stoodIn = ({ file, x, y, z, turn }: Stood): Box[] => {
+  const [w, h, back, front] = FOOT[file];
+  const a = (turn * Math.PI) / 180;
+  const [c, s] = [Math.round(Math.cos(a)), Math.round(Math.sin(a))];
+  const at = (u: number, v: number): [number, number] => [x + u * c + v * s, z - u * s + v * c];
+  const [[ax, az], [bx, bz]] = [at(-w, back), at(w, front)];
+  const body = box(Math.min(ax, bx), y, Math.min(az, bz), Math.max(ax, bx), y + h, Math.max(az, bz), 'metal', { hidden: true, clear: file === 'scooter' || file === 'bollard' });
+  if (file !== 'taxi') return [body];
+  const [[px, pz], [qx, qz]] = [at(-0.7, -1.5), at(0.7, 0.9)];
+  return [body, box(Math.min(px, qx), y + 0.95, Math.min(pz, qz), Math.max(px, qx), y + 1.5, Math.max(pz, qz), 'metal', { hidden: true, clear: true })];
+};
+const posts: Box[] = [
+  ...LAMPS.map(([x, z]) => box(x - 0.1, 0, z - 0.1, x + 0.1, 7, z + 0.1, 'metal', { hidden: true, clear: true })), ...SIGNALS.map(([x, z]) => box(x - 0.11, 0, z - 0.11, x + 0.11, 5.9, z + 0.11, 'metal', { hidden: true, clear: true })),
+  ...STOOD.flatMap(stoodIn),
+];
+
+export const DISTRICT: readonly Box[] = [...posts, ...lamps, ...ground, ...around, ...registry, ...houses, ...square, ...mall, ...garage, ...skywalk, ...station];
 
 const D = 0.05;
 const inX = (id: string, z: number, x0: number, x1: number, y: number, extra: Partial<DoorDef> = {}): DoorDef => ({ id, x0, x1, z0: z - D, z1: z + D, y0: y, y1: y + 2.2, ...extra });

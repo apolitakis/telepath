@@ -220,7 +220,7 @@ export const FAR_SIGNS: readonly (readonly [x: number, y: number, z: number, wid
 export const CANAL = { y: -3.2, z0: 23.4, z1: 60, wide: 190 } as const;
 
 /** A tower: the middle of its foot, how wide, deep and high it is. Its plan is one of those in src/lab/art/grow/city.ts. */
-export interface Tower { x: number; z: number; w: number; d: number; h: number; plan?: 'curtain' | 'stepped' | 'drum' | 'twins' | 'homes' | 'spire' | 'stack' | 'frame'; seed: number }
+export interface Tower { x: number; z: number; w: number; d: number; h: number; y?: number; plan?: 'curtain' | 'stepped' | 'drum' | 'twins' | 'homes' | 'spire' | 'stack' | 'frame'; seed: number }
 
 /** Towers in rings around the block. Close ones are placed by hand, far ones by numbers that never change. */
 export const TOWERS: readonly Tower[] = ((): Tower[] => {

@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, InstancedBufferGeometry, PlaneGeometry, ShaderMaterial } from 'three';
-import { LANES, VENTS } from '../content/night.ts';
+import type { Area, Lane } from '../content/area.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 
@@ -10,10 +10,10 @@ export const FLAT = 1;
 export class StreetLife {
   readonly group = new Group();
   private readonly cars: InstancedMesh;
-  private readonly rides: { lane: (typeof LANES)[number]; at: number; pace: number; off: [number, number] }[] = [];
+  private readonly rides: { lane: Lane; at: number; pace: number; off: [number, number] }[] = [];
 
-  constructor() {
-    LANES.forEach((lane, l) => {
+  constructor({ lanes, vents }: Area) {
+    lanes.forEach((lane, l) => {
       for (let i = 0; i < lane.cars; i++) {
         const k = (n: number): number => { const v = Math.sin((l * 31 + i * 7 + n) * 78.233) * 43758.5453; return v - Math.floor(v); };
         this.rides.push({ lane, at: (i + k(1) * 0.7) / lane.cars, pace: 1 + (k(2) - 0.5) * 0.06, off: [(k(3) - 0.5) * 2.2, (k(4) - 0.5) * 3.5] });
@@ -21,7 +21,7 @@ export class StreetLife {
     });
     this.cars = new InstancedMesh(carShape(), carPaint(), this.rides.length);
     this.cars.frustumCulled = false;
-    this.group.add(this.cars, steam());
+    this.group.add(this.cars, steam(vents));
   }
 
   update(seconds: number): void {
@@ -132,7 +132,7 @@ const carPaint = (): ShaderMaterial => new ShaderMaterial({
 });
 
 /** Every vent sends up a string of soft clouds. They take the light of the place they drift through. */
-function steam(): Mesh {
+function steam(vents: Area['vents']): Mesh {
   const PUFFS = 9;
   const base = new PlaneGeometry(1, 1);
   const g = new InstancedBufferGeometry();
@@ -141,7 +141,7 @@ function steam(): Mesh {
   g.setAttribute('uv', base.getAttribute('uv'));
   const from: number[] = [];
   const how: number[] = [];
-  VENTS.forEach(([x, y, z, wide, high, much], v) => {
+  vents.forEach(([x, y, z, wide, high, much], v) => {
     for (let i = 0; i < PUFFS; i++) {
       from.push(x, y, z, i / PUFFS);
       how.push(wide, high, much, v * 17 + i);

@@ -1,4 +1,4 @@
-import { BETWEEN } from './probes.ts';
+import type { Sheet } from './area.ts';
 import type { Box, Skin } from './shape.ts';
 
 /** One side of one box, as drawn and as lit. */
@@ -17,10 +17,6 @@ export interface Face {
   lx: number; ly: number; lw: number; lh: number;
 }
 
-/** Light map texels per meter. */
-const DENSITY = 4;
-export const LIGHT_WIDTH = 1024;
-
 const lo = (b: Box, k: number): number => (k === 0 ? b.x0 : k === 1 ? b.y0 : b.z0);
 const hi = (b: Box, k: number): number => (k === 0 ? b.x1 : k === 1 ? b.y1 : b.z1);
 
@@ -28,10 +24,18 @@ const hi = (b: Box, k: number): number => (k === 0 ? b.x1 : k === 1 ? b.y1 : b.z
 export const SPREAD = [[2, 1], [0, 2], [0, 1]] as const;
 
 /** Every side of the block that can be seen, each with its place in the light map. The game and the light baker share it. */
-export function facesOf(boxes: readonly Box[]): { faces: Face[]; height: number } {
+export function facesOf(boxes: readonly Box[], sheet: Sheet): { faces: Face[]; height: number } {
   const solid = boxes.filter((b) => !b.hidden && !b.soft && !b.clear);
+  // Only what stands over the same few meters of ground can cover a point.
+  const SPAN = 8;
+  const near = new Map<number, Box[]>();
+  const key = (x: number, z: number): number => Math.floor(x / SPAN) * 4096 + Math.floor(z / SPAN);
+  for (const b of solid) for (let x = Math.floor(b.x0 / SPAN); x <= Math.floor(b.x1 / SPAN); x++) for (let z = Math.floor(b.z0 / SPAN); z <= Math.floor(b.z1 / SPAN); z++) {
+    const k = x * 4096 + z;
+    near.get(k)?.push(b) ?? near.set(k, [b]);
+  }
   const inside = (p: number[], but: Box): boolean =>
-    solid.some((b) => b !== but && p[0] > b.x0 && p[0] < b.x1 && p[1] > b.y0 && p[1] < b.y1 && p[2] > b.z0 && p[2] < b.z1);
+    (near.get(key(p[0], p[2])) ?? []).some((b) => b !== but && p[0] > b.x0 && p[0] < b.x1 && p[1] > b.y0 && p[1] < b.y1 && p[2] > b.z0 && p[2] < b.z1);
   const faces: Face[] = [];
   boxes.forEach((b, i) => {
     if (b.hidden || b.soft || b.skin === 'glass') return;
@@ -53,22 +57,22 @@ export function facesOf(boxes: readonly Box[]): { faces: Face[]; height: number 
         for (let a = 0; a < nu && !seen; a++) for (let c = 0; c < nv && !seen; c++) {
           seen = !inside(point(u0 + ((u1 - u0) * (a + 0.5)) / nu, v0 + ((v1 - v0) * (c + 0.5)) / nv, 0.01), b);
         }
-        if (!seen || (axis === 1 && sign < 0 && b.y0 <= 0)) continue;
+        if (!seen || (axis === 1 && sign < 0 && b.y0 <= 0 && !sheet.deep)) continue;
         const [mu, mv] = [(u0 + u1) / 2, (v0 + v1) / 2];
         const free = (u: number, v: number): boolean => !inside(point(u, v, -0.02), b) && !inside(point(u, v, 0.02), b);
         faces.push({
           box: i, skin: b.skin, axis, sign, at, u0, v0, u1, v1,
           open: [free(u0 - 0.02, mv), free(u1 + 0.02, mv), free(mu, v0 - 0.02), free(mu, v1 + 0.02)],
-          lx: 0, ly: 0, lw: Math.min(192, Math.ceil((u1 - u0) * DENSITY) + 1), lh: Math.min(192, Math.ceil((v1 - v0) * DENSITY) + 1),
+          lx: 0, ly: 0, lw: Math.min(sheet.most, Math.ceil((u1 - u0) * sheet.density) + 1), lh: Math.min(sheet.most, Math.ceil((v1 - v0) * sheet.density) + 1),
         });
       }
     }
   });
   // Shelves, tallest first. What lies across the canal comes after, so the light of older looks still fits.
-  const across = (f: Face): number => Number(boxes[f.box].z0 > BETWEEN);
+  const across = (f: Face): number => Number(boxes[f.box].z0 > sheet.between);
   let [x, y, tall] = [0, 0, 0];
   for (const f of faces.toSorted((a, b) => across(a) - across(b) || b.lh - a.lh || b.lw - a.lw)) {
-    if (x + f.lw > LIGHT_WIDTH) {
+    if (x + f.lw > sheet.width) {
       y += tall;
       x = tall = 0;
     }

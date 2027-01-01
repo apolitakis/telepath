@@ -1,36 +1,38 @@
 import { DoubleSide, Matrix4, ShaderMaterial, type Texture } from 'three';
-import { ROOMS } from '../content/rooms.ts';
-import { INDOORS } from '../content/night.ts';
+import type { Area, AreaRoom } from '../content/area.ts';
 import { linear } from '../content/looks.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, STANDING } from './light.ts';
+import { groundOf } from './markings.ts';
 import { SHAPED } from './shaped.ts';
-import { SURFACE_PARS, surfaces } from './night-surfaces.ts';
+import { surfaceParts, surfaces } from './night-surfaces.ts';
 
 /** The street seen from under the ground, for everything flat and wet. */
 export const wet = { wetPicture: { value: null as Texture | null }, wetMatrix: { value: new Matrix4() }, wetOn: { value: 0 }, wetLevel: { value: 0 } };
 
 const v3 = (v: readonly number[]): string => `vec3(${v.map((c) => c.toFixed(4)).join(', ')})`;
-const rooms = (name: string, call: (r: (typeof ROOMS)[number]) => readonly number[]): string => `const vec3 ${name}[${ROOMS.length}] = vec3[${ROOMS.length}](${ROOMS.map((r) => v3(call(r))).join(', ')});`;
+const inRooms = (rooms: readonly AreaRoom[], name: string, call: (r: AreaRoom) => readonly number[]): string => `const vec3 ${name}[${rooms.length}] = vec3[${rooms.length}](${rooms.map((r) => v3(call(r))).join(', ')});`;
 
-const COMMON = /* glsl */ `
+const common = ({ id, rooms }: Area): string => /* glsl */ `
   uniform sampler2D wetPicture;
   uniform mat4 wetMatrix;
   uniform float wetOn, wetLevel, time;
   ${LIGHT_PARS}
   ${GRAIN}
-  ${SURFACE_PARS}
-  ${rooms('ROOM_LO', (r) => r.lo)}
-  ${rooms('ROOM_HI', (r) => r.hi)}
-  ${rooms('ROOM_LAMP', (r) => linear(INDOORS[r.id].lamp).map((c) => c * INDOORS[r.id].power))}
+  ${surfaceParts(rooms)}
+  ${groundOf(id)}
+  ${inRooms(rooms, 'ROOM_LO', (r) => r.lo)}
+  ${inRooms(rooms, 'ROOM_HI', (r) => r.hi)}
+  ${inRooms(rooms, 'ROOM_LAMP', (r) => linear(r.lamp).map((c) => c * r.power))}
   int roomOf(vec3 at) {
-    for (int i = 0; i < ${ROOMS.length}; i++) if (all(greaterThan(at, ROOM_LO[i])) && all(lessThan(at, ROOM_HI[i]))) return i;
+    for (int i = 0; i < ${rooms.length}; i++) if (all(greaterThan(at, ROOM_LO[i])) && all(lessThan(at, ROOM_HI[i]))) return i;
     return -1;
   }
 
   /** What lies in water at a place: sharp when calm, drawn out toward you when the ground is rough. */
-  vec3 mirrored(vec3 place, vec3 n, float rough) {
-    vec4 q = wetMatrix * vec4(place, 1.0);
+  vec3 mirrored(vec3 place, vec3 n, vec3 look, float rough) {
+    // A curb higher than the mirror, things a few steps away are still where they belong.
+    vec4 q = wetMatrix * vec4(place + reflect(-look, vec3(0.0, 1.0, 0.0)) * 2.5, 1.0);
     vec2 at = q.xy / q.w + (viewMatrix * vec4(n.x, 0.0, n.z, 0.0)).xy * vec2(0.16, 0.5);
     float lod = rough * 7.5;
     vec3 sum = vec3(0.0);
@@ -79,7 +81,7 @@ const COMMON = /* glsl */ `
     float edgeOn = pow(1.0 - max(0.0, dot(n, look)), 5.0);
     vec3 f = mix(vec3(0.04), color, metal);
     f += (max(vec3(1.0 - rough), f) - f) * edgeOn;
-    vec3 seen = mirror > 0.0 ? mirrored(place, n - flat_, rough) : reflected(place, way, rough, bounced);
+    vec3 seen = mirror > 0.0 ? mirrored(place, n - flat_, look, rough) : reflected(place, way, rough, bounced);
     // Cracks and folds don't mirror the open street.
     c += f * seen * (mirror > 0.0 ? mirror : 1.0);
     c += f * thoughts(place, way) * (1.0 - rough) * 3.0;
@@ -90,7 +92,7 @@ const COMMON = /* glsl */ `
 const uniforms = { ...shared, ...surfaces, ...wet };
 
 /** The block at night. Its corners come from render/block.ts, its surfaces from photographs. */
-export function nightBlock(vertexShader: string, lamps: { value: number }): ShaderMaterial {
+export function nightBlock(vertexShader: string, lamps: { value: number }, area: Area): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: { ...uniforms, lamps }, defines: { OWN: 1 }, vertexShader,
     fragmentShader: /* glsl */ `
@@ -100,7 +102,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }): Shad
       varying vec2 vSheet, vFoot;
       varying vec4 vEdges;
       flat varying int vSkin, vTall;
-      ${COMMON}
+      ${common(area)}
       void main() {
         vec3 n0 = normalize(vNormal), a = abs(n0);
         vec3 right = a.x > 0.5 ? vec3(0.0, 0.0, -sign(n0.x)) : vec3(a.y > 0.5 ? 1.0 : sign(n0.z), 0.0, 0.0);
@@ -112,7 +114,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }): Shad
         vec3 look = eye / far;
         int room = roomOf(vPlace + n0 * 0.1);
         int which = vSkin;
-        if (room >= 0 && ((vSkin >= 2 && vSkin <= 4) || vSkin == 6 || vSkin == 7 || vSkin == 12)) which = ${23} + room * 3 + (n0.y > 0.5 ? 1 : n0.y < -0.5 ? 2 : 0);
+        if (room >= 0 && ((vSkin >= 2 && vSkin <= 4) || vSkin == 6 || vSkin == 7 || vSkin == 12)) which = 23 + room * 3 + (n0.y > 0.5 ? 1 : n0.y < -0.5 ? 2 : 0);
         vec4 wa = WEAR_A[which], wb = WEAR_B[which];
 
         vec3 color;
@@ -135,11 +137,12 @@ export function nightBlock(vertexShader: string, lamps: { value: number }): Shad
           // Rain runs down from every ledge and takes the dirt with it. Below, feet and spray.
           float streak = cloudy(vec2(p.x * 3.1, p.y * 0.18) + big);
           float under = outside ? smoothstep(2.6, 0.0, vFoot.y) * smoothstep(0.45, 0.7, streak) : 0.0;
-          float low = smoothstep(outside ? 0.9 : 0.25, 0.0, vFoot.x + 0.3 * fine - 0.15) * (step(vPlace.y, 1.4) + step(13.9, vPlace.y) * step(vPlace.y, 15.4));
+          float low = smoothstep(outside ? 0.9 : 0.25, 0.0, vFoot.x + 0.3 * fine - 0.15) * splashed(vPlace.y);
           color *= 1.0 - 0.55 * under - 0.5 * low;
           if (outside) rough = mix(rough, 0.28, clamp(low * 0.8 + under * 0.35, 0.0, 1.0));
         } else if (n0.y > 0.5) {
-          bool ground = abs(vPlace.y - wetLevel) < 0.05 && (vPlace.y < 0.05 || vPlace.z > 45.0), low = vPlace.y < 0.05 || abs(vPlace.y - 14.0) < 0.01;
+          bool ground = wetAt(vPlace), low = lowAt(vPlace);
+          painted(vPlace, vSkin, color, rough, lean);
           if (outside) {
             // Water stands where the ground is low, and in the joints. Everything else is only damp.
             float deep = cloudy(p * 0.23 + 3.0) * 0.8 + 0.28 * soft(p * 0.9) + 0.1 * (1.0 - rough);
@@ -175,7 +178,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }): Shad
 }
 
 /** Everything that hangs and stands on the block at night, by what it's made of (the order is MATS in dress/shape.ts). */
-export function nightDress(vertexShader: string, art: { value: Texture | null }): ShaderMaterial {
+export function nightDress(vertexShader: string, art: { value: Texture | null }, area: Area): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: { ...uniforms, art }, side: DoubleSide, vertexShader,
     fragmentShader: /* glsl */ `
@@ -183,7 +186,7 @@ export function nightDress(vertexShader: string, art: { value: Texture | null })
       varying vec3 vPlace, vNormal, vPaint, vLight;
       varying vec2 vUv;
       flat varying int vKind;
-      ${COMMON}
+      ${common(area)}
 
       /** A room behind a pane, worked out from where you look in. */
       vec3 behind(vec2 p, vec3 d, float id) {

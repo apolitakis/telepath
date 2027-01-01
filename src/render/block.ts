@@ -1,9 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, ShaderMaterial } from 'three';
-import { facesOf, LIGHT_WIDTH, SPREAD } from '../content/faces.ts';
+import type { Area } from '../content/area.ts';
+import { facesOf, SPREAD } from '../content/faces.ts';
 import { linear, type Look } from '../content/looks.ts';
 import { FLOORS, ROOMS, WALLS } from '../content/rooms.ts';
-import { BETWEEN } from '../content/probes.ts';
-import type { Box } from '../content/shape.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 import { nightBlock } from './night-paint.ts';
@@ -19,11 +18,11 @@ const style = { value: 0 };
 const extra = { value: [new Color(), new Color(), new Color()] };
 
 /** The paint of a look on the block. */
-export function paintBlock(look: Look, block: Mesh<BufferGeometry, ShaderMaterial>): void {
+export function paintBlock(look: Look, area: Area, block: Mesh<BufferGeometry, ShaderMaterial>): void {
   block.userData.day ??= block.material;
   // Only the night has the roof across the canal.
   block.geometry.setDrawRange(0, look.style === 4 ? Infinity : block.userData.near);
-  block.material = look.style === 4 ? (block.userData.night ??= nightBlock(VERTEX, lamps)) : block.userData.day;
+  block.material = look.style === 4 ? (block.userData.night ??= nightBlock(VERTEX, lamps, area)) : block.userData.day;
   SKINS.forEach((s, i) => paint.value[i].setHex(look.skins[s]));
   lamps.value = look.lamps * (look.style === 4 ? 0.2 : 0.6);
   grain.value = look.style === 0 ? 0.25 : 1;
@@ -32,8 +31,8 @@ export function paintBlock(look: Look, block: Mesh<BufferGeometry, ShaderMateria
 }
 
 /** Everything that stands still as one mesh, drawn in one go. What each surface looks like is worked out in its shader, so it stays sharp up close. */
-export function blockMesh(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMaterial> {
-  const { faces, height } = facesOf(boxes);
+export function blockMesh({ boxes, sheet: light }: Area): Mesh<BufferGeometry, ShaderMaterial> {
+  const { faces, height } = facesOf(boxes, light);
   const n = faces.length;
   const position = new Float32Array(n * 12);
   const normal = new Int8Array(n * 12);
@@ -51,7 +50,7 @@ export function blockMesh(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMat
       position[o * 3 + ku] = u;
       position[o * 3 + kv] = v;
       normal[o * 3 + f.axis] = f.sign * 127;
-      sheet[o * 2] = (f.lx + 0.5 + (u === f.u0 ? 0 : f.lw - 1)) / LIGHT_WIDTH;
+      sheet[o * 2] = (f.lx + 0.5 + (u === f.u0 ? 0 : f.lw - 1)) / light.width;
       sheet[o * 2 + 1] = (f.ly + 0.5 + (v === f.v0 ? 0 : f.lh - 1)) / height;
       [u - f.u0, f.u1 - u, v - f.v0, f.v1 - v].forEach((d, e) => (edges[o * 4 + e] = f.open[e] ? d : 9));
       skin[o] = SKINS.indexOf(f.skin) + (f.v1 - f.v0 > f.u1 - f.u0 ? 64 : 0) + (b.own ? 128 : 0);
@@ -73,7 +72,7 @@ export function blockMesh(boxes: readonly Box[]): Mesh<BufferGeometry, ShaderMat
   g.setIndex(new BufferAttribute(index, 1));
   const mesh = new Mesh(g, new ShaderMaterial({ uniforms: { ...shared, paint, grain, lamps, style, extra }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   mesh.frustumCulled = false;
-  const across = faces.findIndex((f) => boxes[f.box].z0 > BETWEEN);
+  const across = faces.findIndex((f) => boxes[f.box].z0 > light.between);
   Object.assign(mesh.userData, { near: across < 0 ? Infinity : across * 6, rows: height });
   return mesh;
 }

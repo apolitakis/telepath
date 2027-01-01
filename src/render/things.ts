@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, Vector4, type MeshStandardMaterial, type Object3D, type ShaderMaterial } from 'three';
-import { PROPS } from '../content/night.ts';
+import type { Prop } from '../content/night.ts';
 import type { Shape } from './dress/shape.ts';
 import { modelLoader } from './files.ts';
 import { skinOf } from './real.ts';
@@ -14,22 +14,23 @@ const WALLS = ['cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stoo
 /** From here on nobody can tell. */
 const NEAR = 8;
 const parts = new Map<string, Part[]>();
-let coming: Promise<void> | null = null;
+const coming = new Map<string, Promise<void>>();
 
 /** Gets every file the night needs. What each is made of stays here for whoever holds one, like a gun. */
-export function loadThings(): Promise<void> {
-  return (coming ??= (async () => {
-    const loader = modelLoader();
-    const from = new URL('props/', document.baseURI).href;
-    const files = [...new Set([...PROPS.map((p) => p.file), ...WALLS])];
-    await Promise.all(files.flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f])).map(async (file) => {
+export async function loadThings(props: readonly Prop[]): Promise<void> {
+  const loader = modelLoader();
+  const from = new URL('props/', document.baseURI).href;
+  const files = [...new Set([...props.map((p) => p.file), ...WALLS])].flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f]));
+  await Promise.all(files.map((file) => {
+    if (!coming.has(file)) coming.set(file, (async () => {
       try {
         parts.set(file, partsOf((await loader.loadAsync(`${from}${file}.glb`)).scene));
       } catch (e) {
         console.warn(`The ${file} is missing.`, e);
       }
-    }));
-  })());
+    })());
+    return coming.get(file);
+  }));
 }
 
 export const thing = (file: string): readonly Part[] => parts.get(file) ?? [];
@@ -69,14 +70,14 @@ export class Props {
   private batches: Batch[] = [];
   private readonly last = new Vector3(1e9, 0, 0);
 
-  /** Puts them where the list in content/night.ts and the city's walls want them. */
-  fill(things: Shape['things']): void {
+  /** Puts them where the map's list and its walls want them. */
+  fill(props: readonly Prop[], things: Shape['things']): void {
     for (const { near, far } of this.batches) for (const m of [...near, ...far]) m.dispose();
     this.group.clear();
     this.last.set(1e9, 0, 0);
     const spots = new Map<string, Matrix4[]>();
     const add = (file: string, m: Matrix4): void => void (spots.get(file)?.push(m) ?? spots.set(file, [m]));
-    for (const p of PROPS) add(p.file, new Matrix4().compose(new Vector3(...p.at), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (p.turn * Math.PI) / 180), new Vector3(1, 1, 1).multiplyScalar(p.size ?? 1)));
+    for (const p of props) add(p.file, new Matrix4().compose(new Vector3(...p.at), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (p.turn * Math.PI) / 180), new Vector3(1, 1, 1).multiplyScalar(p.size ?? 1)));
     for (const { file, at } of things) add(file, new Matrix4().fromArray([...at, 0, 0, 0, 1]).transpose());
     this.batches = [...spots].map(([file, list]) => ({
       near: this.meshes(file, list.length), far: LIGHT.has(file) ? this.meshes(`${file}-far`, list.length) : [],

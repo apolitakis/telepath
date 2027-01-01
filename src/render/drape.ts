@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type Bone, type Group } from 'three';
+import { Matrix4, Quaternion, Vector3, type Bone, type Group, type Object3D } from 'three';
 import { PART, PARTS, spot, type Doll } from '../sim/doll.ts';
 import { RISE } from '../sim/limp.ts';
 import type { Person } from '../sim/people.ts';
@@ -44,6 +44,7 @@ const WAYS = { back: [[SIT, 0, 0.36], [KNEEL, 0.26, 0.66]], front: [[PUSH, 0, 0.
 const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 const [q1, q2, q3] = [new Quaternion(), new Quaternion(), new Quaternion()];
 const [a, b] = [new Vector3(), new Vector3()];
+const m = new Matrix4();
 /** The gun of the rules points down along the arm that holds it. The drawn one points ahead. */
 const AIMED = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
 const FIST = [0.303, 0.87, -0.045] as const;
@@ -75,7 +76,7 @@ export class Drape {
     if (mode !== this.mode) {
       this.mode = mode;
       // Whoever was never seen standing starts as they lie.
-      this.since = this.drawn ? 0 : BLEND;
+      this.since = this.drawn ? 0 : 1;
       this.from.forEach((q, i) => q.copy(this.shown[i]));
       this.fromHips.copy(this.hips);
     }
@@ -133,11 +134,44 @@ export class Drape {
     this.drawn = true;
   }
 
-  /** Where the gun is, in the space of the group: in the hand, or wherever it went. */
-  gun(d: Doll, group: Group, part: number, place: Vector3, turn: Quaternion): boolean {
-    if (d.n <= PARTS) return false;
-    placeOf(d, PART.gun, FIST, part, place).sub(group.position).divideScalar(group.scale.y);
-    turnOf(d, PART.gun, part, turn).multiply(AIMED);
-    return true;
+  /** How the gun lies in the lower arm, in the last pose of somebody standing. */
+  private readonly grip = new Matrix4();
+  private readonly gunAt = new Vector3();
+  private readonly gunTurn = new Quaternion();
+  private readonly gunFrom = new Vector3();
+  private readonly gunWas = new Quaternion();
+  private gunMode: 'up' | 'limp' | 'rise' = 'up';
+
+  /** Before `lay`, while the gun is where the pose wants it. Bones hang on nothing, so their world is the group. */
+  hold(gun: Object3D, arm: Bone, hips: Bone): void {
+    hips.updateMatrixWorld(true);
+    gun.updateMatrix();
+    this.grip.copy(arm.matrixWorld).invert().multiply(gun.matrix);
+  }
+
+  /** Puts the gun where it is: in the hand, or wherever it went. `palm` is from the wrist to the grip. */
+  gun(d: Doll | null, gun: Object3D, arm: Bone, group: Group, part: number, palm: Vector3): void {
+    if (this.gunMode !== this.mode) {
+      this.gunMode = this.mode;
+      this.gunFrom.copy(this.gunAt);
+      this.gunWas.copy(this.gunTurn);
+    }
+    if (d && d.n > PARTS) {
+      turnOf(d, PART.gun, part, q1).multiply(AIMED);
+      placeOf(d, PART.gun, FIST, part, a).add(b.copy(palm).multiplyScalar(group.scale.y).applyQuaternion(q1));
+    } else {
+      if (this.mode === 'rise') m.multiplyMatrices(arm.matrixWorld, this.grip).decompose(gun.position, gun.quaternion, b);
+      a.copy(gun.position).multiplyScalar(group.scale.y).applyQuaternion(group.quaternion).add(group.position);
+      q1.copy(group.quaternion).multiply(gun.quaternion);
+    }
+    if (this.mode !== 'up' && this.drawn) {
+      const k = smooth(this.since / (this.mode === 'rise' ? 0.3 : BLEND));
+      a.lerp(this.gunFrom, 1 - k);
+      q1.slerp(this.gunWas, 1 - k);
+      gun.position.copy(a).sub(group.position).applyQuaternion(q2.copy(group.quaternion).invert()).divideScalar(group.scale.y);
+      gun.quaternion.copy(q2).multiply(q1);
+    }
+    this.gunAt.copy(a);
+    this.gunTurn.copy(q1);
   }
 }

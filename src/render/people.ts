@@ -66,6 +66,9 @@ const STANCES = {
   daze: { ...STAND, handR: [0.13, 1.66, -0.1], handL: [-0.13, 1.68, -0.1], lean: 0.12, nod: 0.25, hunch: 0.6, sink: 0.08, gunDown: 1.2, gunSide: 0.6 },
   crack: { ...STAND, handR: [0.3, 1.0, -0.22], handL: [-0.3, 1.06, -0.18], lean: 0.42, nod: 0.5, hunch: 0, sink: 0.36, gunDown: 1.3, gunSide: 0.6 },
 } as const satisfies Record<string, Stance>;
+/** The wrist of a scanned person is behind the grip, and the grip is in the palm. */
+const PALM = new Vector3(-0.028, 0.035, -0.085);
+const NO_PALM = new Vector3();
 /** What people without a gun do with their hands while nothing happens. */
 const IDLE: readonly Stance[] = [
   { ...STAND, handR: [0.26, 0.84, -0.03], handL: [-0.26, 0.84, -0.05], loose: 1 },
@@ -383,12 +386,7 @@ class Body implements Shown {
       this.gun.position.copy(right).addScaledVector(UP, -0.0);
       this.gun.position.z += this.kick * 0.03;
       this.gun.rotation.set(-down, side, 0, 'YXZ');
-      if (this.real) {
-        // The wrist is behind the grip, and the grip is in the palm.
-        this.gun.position.add(tmp[0].set(-0.028, 0.035, -0.085).applyQuaternion(this.gun.quaternion));
-      }
-      this.gunShade.position.copy(this.gun.position);
-      this.gunShade.quaternion.copy(this.gun.quaternion);
+      if (this.real) this.gun.position.add(tmp[0].copy(PALM).applyQuaternion(this.gun.quaternion));
     }
 
     // --- Coat tails, dragged by how fast the hips move ---
@@ -398,10 +396,11 @@ class Body implements Shown {
     this.bones[B.tail].rotation.set(this.tails[0] + flap + low * 0.7 - lean * 0.2, 0, this.tails[1]);
     this.bones[B.tailL].rotation.set(this.tails[0] * 0.6 + low * 0.3 + swing * 0.12, 0, this.tails[1] - 0.04 * pace);
     this.bones[B.tailR].rotation.set(this.tails[0] * 0.6 + low * 0.3 - swing * 0.12, 0, this.tails[1] + 0.04 * pace);
+    if (this.gun) this.drape.hold(this.gun, this.bones[B.foreR], hips);
     const limp = this.drape.lay(p, this.bones, this.group, tick, part, frame);
     hips.updateMatrixWorld(true);
-    if (p.limp && this.gun && this.gunShade && this.drape.gun(p.limp.doll, this.group, part, this.gun.position, this.gun.quaternion)) {
-      if (this.real) this.gun.position.add(tmp[0].set(-0.028, 0.035, -0.085).applyQuaternion(this.gun.quaternion));
+    if (this.gun && this.gunShade) {
+      this.drape.gun(p.limp?.doll ?? null, this.gun, this.bones[B.foreR], this.group, part, this.real ? PALM : NO_PALM);
       this.gunShade.position.copy(this.gun.position);
       this.gunShade.quaternion.copy(this.gun.quaternion);
     }

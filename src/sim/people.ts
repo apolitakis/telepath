@@ -178,19 +178,22 @@ export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: 
   p.dazed = p.daze;
   p.call = 0;
   p.says = null;
-  p.gun.phase = 'down';
   p.health -= how.hurt;
   if (how.hurt > 0) share(w, p.id, how);
   if (how.hurt > 0 && w.powers.choir.includes(p.id)) w.hurtPlayer(how.hurt * 0.4, p.id, how.dx, how.dz);
   if (p.ridden && how.hurt > 0) w.hurtPlayer(how.hurt * 0.5, p.id, how.dx, how.dz);
   if (how.hurt > 0) remember(p.mind, 'hurt', w.tick, how.by, p.x, p.y, p.z);
-  if (p.health > 0) return;
+  if (p.health > 0) {
+    p.gun.phase = 'down';
+    return;
+  }
   p.health = 0;
   p.down = true;
   p.way = null;
   // Whoever is in the air stays there a little longer.
   if (p.kind.flies) p.borne = null;
   else goOut(w, p, how.dx, how.dz, how.by);
+  p.gun.phase = 'down';
   p.says = null;
   tell(w, 'fall', 1, p.x, p.y, p.z, p.id, 9);
 }

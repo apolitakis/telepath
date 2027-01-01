@@ -916,7 +916,8 @@ function move(d: Doll, i: number): void {
 /** Whoever lies still for a while costs nothing anymore. */
 function rest(d: Doll): void {
   let most = 0;
-  for (let i = 0; i < d.n * 3; i++) most = Math.max(most, Math.abs(d.v[i]), Math.abs(d.w[i]) * 0.12);
+  // A gun that rocks on the edge of a step keeps nobody awake.
+  for (let i = 0; i < d.n * 3; i++) most = Math.max(most, Math.max(Math.abs(d.v[i]), Math.abs(d.w[i]) * 0.12) * (i < PARTS * 3 ? 1 : 0.25));
   d.still = most < 0.14 && !d.hook && d.touches ? d.still + 1 : 0;
   // What is left of the rocking goes, as it would in flesh.
   if (d.floor > 0 && most < 0.3) for (let i = 0; i < d.n * 3; i++) {

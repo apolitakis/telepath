@@ -93,10 +93,12 @@ function stand(d: Doll, p: Person, step: number, lead: number): void {
   want(d, P.spine, -0.05 - low * 0.2, 0, 0);
   want(d, P.chest, -0.04 - low * 0.2, 0, 0);
   want(d, P.head, 0.05 + low * 0.3, p.look, 0);
-  want(d, P.armR, armed ? 0.7 : 0.1 - step, 0, armed ? -0.05 : 0);
-  want(d, P.foreR, armed ? 1.2 : 0.3, 0, 0);
-  want(d, P.armL, armed ? 0.95 : 0.1 + step, 0, armed ? 0.35 : 0);
-  want(d, P.foreL, armed ? 0.9 : 0.3, 0, 0);
+  // A gun is carried low until it is meant.
+  const aims = armed && p.gun.phase !== 'down';
+  want(d, P.armR, aims ? 0.9 : armed ? 0.2 : 0.1 - step, 0, armed ? -0.05 : 0);
+  want(d, P.foreR, aims ? 0.9 : armed ? 0.75 : 0.3, 0, 0);
+  want(d, P.armL, aims ? 1.1 : armed ? 0.5 : 0.1 + step, 0, armed ? 0.35 : 0);
+  want(d, P.foreL, aims ? 0.5 : armed ? 0.8 : 0.3, 0, 0);
   for (const [thigh, s, l] of [[P.thighL, -step, lead], [P.thighR, step, 1 - lead]] as const) {
     want(d, thigh, 0.1 + s + low * 1.5 + l * 0.1, 0, 0);
     want(d, thigh + 1, -0.14 - Math.max(0, -s) * 0.6 - low * 2 - l * 0.1, 0, 0);

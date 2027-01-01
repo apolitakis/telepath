@@ -20,6 +20,7 @@ Everything in the game that somebody else made, and where it came from. All of i
 | Props `metal_stool_03`, `hanging_industrial_lamp`, `potted_plant_01`, `potted_plant_02`, `planter_box_02` | Poly Haven, by way of npm `fitout-assets` 1.2.0 |
 | Rooms behind the windows: `hotel_room`, `childrens_hospital`, `lythwood_lounge`, `combination_room`, `st_fagans_interior`, `wooden_lounge`, `fireplace`, `anniversary_lounge`, `phone_shop`, `colorful_studio`, `hospital_room`, `reading_room`, `gym_01`, `comfy_cafe`, `vintage_measuring_lab`, `cinema_lobby` | Poly Haven, by way of the public `kubric-public` bucket, `assets/HDRI_haven` |
 | The human body: base shape, targets, skins, eyes, lashes, shoes and skeleton, in `public/people` | MakeHuman and MPFB (Data Collection AB, Joel Palmius, Jonas Hauquier), by way of npm `ara3d-data` 1.4.0 and PyPI `anny` 0.6.2 |
+| The android on the big screen, `public/screen/android.webp`: the shape of its mask, its lashes and brows | The same MakeHuman files. Everything else on it is our own, from `tools/screen` |
 | The bodies in `src/lab/art/forge/people` | MakeHuman's base mesh and shape targets, CC0 since 2020. Skeleton, weights, clothes and skin are our own, from `tools/forge` |
 
 ## Code
@@ -30,4 +31,4 @@ Everything in the game that somebody else made, and where it came from. All of i
 
 ## Fonts (SIL Open Font License)
 
-The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Yuji Syuku, M PLUS Rounded 1c, Noto Sans JP and Noto Serif JP, and the goods, posters and labels also from Anton, Bebas Neue, Kaisei Decol, Mochiy Pop One, Pacifico, Reggae One, Russo One, Shippori Mincho B1, Yuji Mai and Zen Antique, by way of npm `@fontsource`. Only pictures and outlines of the letters are in the game, no font files.
+The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Yuji Syuku, M PLUS Rounded 1c, Noto Sans JP and Noto Serif JP, the words on the big screens and the claim below them from Jost and Bodoni Moda, and the goods, posters and labels also from Anton, Bebas Neue, Kaisei Decol, Mochiy Pop One, Pacifico, Reggae One, Russo One, Shippori Mincho B1, Yuji Mai and Zen Antique, by way of npm `@fontsource`. Only pictures and outlines of the letters are in the game, no font files.

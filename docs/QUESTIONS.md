@@ -25,6 +25,7 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Is Lucid too physical for a telepath?** Default: no, as long as people fear what they see. The next step would be an enemy who jumps from body to body, see `docs/LUCID.md`
 - **Should only Lucid fly?** Default: every system does. A row in the page of tools changes it
 - **Which of the six power systems is the one?** Default: five powers of Lucid are on at the start. With Powers on All, `G` goes through the others
+- **What should the big screen promise?** Default: three lines in turn, “Keep every summer.”, “She said yes. Hear it again.” and “Lose nothing.”
 - **Which of the two maps should the game begin on?** Default: the rooftop and the plaza, as before. The crossing is one click away under Place
 - **Should it rain?** Default: no, only wet ground, steam and smog
 - **Does the night city run smoothly on the Mac?** Default: everything stays on. The first thing to turn down would be the mirrored street

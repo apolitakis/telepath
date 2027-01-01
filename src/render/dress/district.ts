@@ -28,7 +28,7 @@ const AMBER = 0xff7a24;
 const SAME: V3 = [0, 0, 0];
 
 /** The tall shelves in the mall. */
-const SELLING = new Set(['lampwall', 'sweets', 'hatwall', 'tvwall']);
+const SELLING = new Set(['lampwall', 'sweets', 'hatwall', 'tvwall', 'kioskwall']);
 
 export function district(s: Shape): void {
   for (const h of CROSSING.shines) if (!h.own) (h.kind === 'screen' ? screen : shine)(s, h);
@@ -875,26 +875,7 @@ const PIECE: Record<PieceKind, Piece> = {
     s.put([w * 0.16, h, -0.16], [0, 12, 0], 1, () => { s.box(-0.04, 0, -0.08, 0.04, 0.035, 0.08, BLACK, 0.008); s.box(-0.03, 0.035, -0.07, 0.03, 0.037, -0.01, light(line), 0.001); });
     for (let i = 0; i < 4; i++) s.put([-w * 0.42, h + i * 0.003, 0.05], [0, i * 23 - 30, 0], 1, () => s.box(-0.1, 0, -0.07, 0.1, 0.003, 0.07, { mat: 'paper', color: [0xe8e2d0, 0xd8c8a8, 0xf0ece0, 0xc8d4dc][i] }, 0.001));
   }),
-  goods: along((s, w, h) => {
-    const r = s.rng;
-    for (let x = -w / 2; x <= w / 2 + 0.01; x += w / 3) s.box(x - 0.025, 0, -0.28, x + 0.025, h, 0.28, WOOD, 0.006);
-    for (let k = 0; k < 5; k++) {
-      const y = 0.06 + k * 0.44;
-      s.box(-w / 2, y, -0.28, w / 2, y + 0.03, 0.28, WOOD, 0.004);
-      if (k === 4) continue;
-      s.box(-w / 2 + 0.04, y + 0.41, -0.27, w / 2 - 0.04, y + 0.42, -0.25, light(0xffd9a0), 0.002);
-      const tone = [0x6d2a22, 0x2d4a5c, 0x7a6a42, 0x34503c, 0x8a8478, 0x5a2f4a][r.int(6)];
-      for (let x = -w / 2 + 0.08; x < w / 2 - 0.2;) {
-        const b = r.range(0.1, 0.3);
-        if (r.next() > 0.12) for (const z of [-0.14, 0.1]) {
-          const t = r.range(0.1, 0.34);
-          if (r.next() < 0.3) s.put([x + b / 2, y + 0.03, z], SAME, 1, () => s.lathe([[0, 0], [b * 0.32, 0.004], [b * 0.36, t * 0.5], [b * 0.14, t * 0.8], [b * 0.14, t], [0, t]], { mat: 'lacquer', color: r.next() < 0.5 ? tone : 0x3a3a38 }, { round: 9 }));
-          else s.box(x, y + 0.03, z - 0.1, x + b - 0.02, y + 0.03 + t, z + 0.1, { mat: r.next() < 0.6 ? 'paper' : 'paint', color: r.next() < 0.6 ? tone : 0x77736a }, 0.01);
-        }
-        x += b;
-      }
-    }
-  }),
+
   kiosk: along((s, w, h, d) => {
     const r = s.rng;
     s.box(-w / 2, 0, -d / 2, w / 2, h - 0.05, d / 2, { mat: 'steel', color: 0x39443f }, 0.015);

@@ -126,6 +126,7 @@ const SHINES: readonly Shine[] = [
     return { at: [u, y + high, v], size: [wide, tall], way: turn, color, power, kind: 'box', own: true };
   }),
   ...[18.2, 19.8].map((x): Shine => ({ at: [x, 2.12, 46.8], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 40, kind: 'lamp', own: true })),
+  ...[-14.75, -13.1, -11.45, -9.8].map((x): Shine => ({ at: [x, DEEP + 1.15, 7.49], size: [1.5, 1.8], way: 180, color: 0xe8f4ff, power: 2.6, kind: 'box', own: true })),
   // The games are played in the dark, but not in that much of it.
   ...([[15.6, -24, 0xff4f9a, 1], [20.6, -24, 0x3fa8ff, 1], [14.6, -12.4, 0xffb06a, 0.9], [20, -12.2, 0xffa070, 0.9], [24.9, -17, 0xffb06a, 0.8], [17.6, -18, 0x3fc8ff, 0.8]] as const).map(([x, z, color, k]): Shine => lamp(x, 8.62, z, color, 62 * k)),
   // On the roofs, by the doors of the stairs.

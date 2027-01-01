@@ -22,7 +22,7 @@ export const ROAD = -0.15;
 export const DEEP = -4.5, WALK = 5.4, PODIUM = 10.8, DECK_TOP = 8.1;
 
 /** What stands in the rooms. The dress draws each where its box is, by its kind. */
-export type PieceKind = 'desk-stone' | 'gate' | 'bench' | 'shelf' | 'table' | 'units' | 'desk' | 'stool' | 'empties' | 'till' | 'goods' | 'kiosk' | 'seats';
+export type PieceKind = 'desk-stone' | 'gate' | 'bench' | 'shelf' | 'table' | 'units' | 'desk' | 'stool' | 'empties' | 'till' | 'kiosk' | 'seats';
 export const PIECES: { kind: PieceKind; box: Box }[] = [];
 function piece(kind: PieceKind, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box {
   const b = box(x0, y0, z0, x1, y1, z1, 'metal', { own: true });
@@ -404,7 +404,7 @@ const station: Box[] = [
   box(-2.5, DEEP, 3.6, -2.3, DEEP + 1.1, 6, 'metal', { clear: true }),
   ...[3, 10, 17, 24, 31, 38].map((x) => post(x, -1.2, DEEP, CEIL, 0.3, 'tile')), ...[-18, -10].flatMap((x) => [-8, 1].map((z) => post(x, z, DEEP, CEIL, 0.35, 'tile'))),
   ...[6.5, 27.5, 34.5].map((x) => piece('bench', x - 1.2, DEEP, -1.45, x + 1.2, DEEP + 0.45, -0.95)),
-  piece('kiosk', -15.6, DEEP, 4.4, -8.4, DEEP + 1.05, 5.3), piece('goods', -15.6, DEEP, 7.4, -8.4, DEEP + 2, 7.95),
+  piece('kiosk', -15.6, DEEP, 4.4, -8.4, DEEP + 1.05, 5.3),
   // The train. Its doors stand open.
   ...TRAIN.flatMap(([a, b]) => {
     const [n, s, y] = [-9.6, -6.8, DEEP];
@@ -476,7 +476,7 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   arcade1: [0.38, 1.72, -0.38, 0.39], arcade2: [0.38, 1.72, -0.38, 0.39], arcade3: [0.38, 1.72, -0.38, 0.39], arcade4: [0.38, 1.72, -0.38, 0.39], crane: [0.45, 2.02, -0.45, 0.45], capsules: [0.51, 1.44, 0, 0.5], stool: [0.17, 0.45, -0.17, 0.17],
   mealticket: [0.31, 1.62, 0, 0.38], beerfridge: [0.31, 1.95, 0, 0.62], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21],
   range: [1.5, 0.95, 0, 0.98], prep: [1.5, 0.95, 0, 0.95], sink: [1.5, 0.95, 0, 0.98], larder: [1.23, 1.9, 0, 0.63],
-  lampwall: [0.81, 2.34, 0, 0.44], sweets: [0.81, 2.34, 0, 0.44], hatwall: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], fishtank: [0.75, 1.53, 0, 0.56], records: [0.58, 0.98, 0, 0.74],
+  lampwall: [0.81, 2.34, 0, 0.44], sweets: [0.81, 2.34, 0, 0.44], hatwall: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], kioskwall: [0.81, 2.34, 0, 0.44], fishtank: [0.75, 1.53, 0, 0.56], records: [0.58, 0.98, 0, 0.74],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1])[]): Stood[] => list.map(([n, south]) => ({ file: 'taxi', x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
 const stand = (file: string, y: number, list: readonly (readonly [x: number, z: number, turn: number])[]): Stood[] => list.map(([x, z, turn]) => ({ file, x, y, z, turn }));
@@ -494,6 +494,8 @@ export const TRADES: readonly (readonly [file: string, y: number, x: number, z: 
 ];
 export const STOOD: readonly Stood[] = [
   ...TRADES.map(([file, y, x, z, turn]): Stood => ({ file, x, y, z, turn })),
+  // Behind the kiosk in the station.
+  ...stand('kioskwall', DEEP, [-14.75, -13.1, -11.45, -9.8].map((x) => [x, 7.97, 180])),
   // Between them: moles in capsules for children, comics for those who wait.
   ...stand('capsules', 0.02, [[25.3, 49.68, 180], [30.9, 49.68, 180]]), ...stand('mangashelf', WALK, [[33.9, 49.68, 180]]), ...stand('beerfridge', 0.02, [[46, 49.68, 180]]), ...stand('stool', WALK, [[40.4, 47.9, 30], [41.4, 48.1, 75], [19.8, 49.2, 10]]),
   // Cars at the curbs, and cars nobody has come back for.

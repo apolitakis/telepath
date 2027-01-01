@@ -21,7 +21,7 @@ export const DREAMT = new Color(0x7df9ff);
 export const SONG = new Color(0xff6a1f);
 const REFUSED = new Color(0xff2f4a);
 // An idea is exact, a mirage is glass dust that the light catches, and a song is embers over a fire.
-teach(IDEA, { life: [0.3, 0.8], size: 0.005, speed: 2.6, drag: 6, fall: 0, stray: 0.004, flicker: 0, hot: 0.6, glow: 3.0 });
+teach(IDEA, { life: [0.3, 0.8], size: 0.006, speed: 2.6, drag: 6, fall: 0, stray: 0.004, flicker: 0, hot: 0.1, glow: 2.4 });
 teach(DREAMT, { life: [0.8, 2.2], size: 0.006, speed: 1.1, drag: 2.4, fall: 0.35, stray: 0.1, flicker: 0.95, hot: 0.5, glow: 2.2 });
 teach(SONG, { life: [0.7, 1.8], size: 0.008, speed: 2, drag: 1.8, fall: -1.1, stray: 0.1, flicker: 0.3, hot: 0.6, glow: 2.5 });
 teach(REFUSED, { life: [0.2, 0.5], size: 0.007, speed: 3, drag: 3, fall: 7, stray: 0.01, flicker: 0.4, hot: 0.4, glow: 2.5 });
@@ -285,14 +285,15 @@ export class Systems {
       const p = w.people[who - 1];
       for (let n = sparks.rate(much, dt); n > 0; n--) {
         crowd.skinOf(p, a);
-        sparks.add(a, b.set(0, chance(0.25, 0.7), 0), chance(0.4, 1), IDEA, mannerOf(IDEA), p.y);
+        b.set(a.x - p.x, 0, a.z - p.z).normalize();
+        sparks.add(a.addScaledVector(b, 0.05), b.multiplyScalar(0.5).setY(chance(1.5, 4)), chance(0.5, 1.1), IDEA, mannerOf(IDEA), p.y, undefined, 0, 1.7);
       }
     };
 
     // --- Suggest: the sentence you're about to say, and the ones that are being done ---
     if (s.whom > 0 && s.right === 'wish') {
       const head = crowd.headOf(w.people[s.whom - 1]).clone();
-      hum(s.whom, 160);
+      hum(s.whom, 320);
       for (const k of [0, 1, 2]) circle(head.x, head.y + 0.02, head.z, 0.27, IDEA, 0.016, 1.8, seconds * 2.4 + k * 2.094, 0.22);
       const now = sentenceNow(w, input);
       if (now) {
@@ -307,7 +308,7 @@ export class Systems {
       const { wants, plans } = p.mind;
       if (p.down || wants.do !== 'wish' || !wants.from) continue;
       // The way it's going to go, step by step.
-      hum(p.id, 70);
+      hum(p.id, 130);
       let from = crowd.headOf(p).clone();
       for (const wish of [wants, ...plans] as Wish[]) {
         const to = wish.who > 0 ? crowd.headOf(w.people[wish.who - 1]).clone() : wish.who === PLAYER ? new Vector3(w.player.x, w.player.y + 0.5, w.player.z) : new Vector3(wish.x, wish.y + 0.08, wish.z);

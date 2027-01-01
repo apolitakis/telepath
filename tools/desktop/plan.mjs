@@ -47,7 +47,7 @@ const ms = (v) => (v === null ? '' : v.toFixed(1));
 
 /** The results as a plain page. */
 export function page({ build, when, computer: c, loads, tests, problems }) {
-  const rows = tests.map((t) => `<tr><td>${safe(t.map)}, ${safe(t.place)}<td>${safe(t.level)}<td>${t.size.join(' x ')}<td><b>${Math.round(t.fps)}</b><td>${Math.round(t.low)}<td>${ms(t.script)}<td>${ms(t.card)}<td>${t.busy === null ? '' : `${Math.round(t.busy)}%`}<td>${t.watts === null ? '' : Math.round(t.watts)}<td>${t.calls}<td>${(t.triangles / 1e6).toFixed(1)}`);
+  const rows = tests.map((t) => `<tr><td>${safe(t.map)}, ${safe(t.place)}<td>${safe(t.level)}<td>${t.size.join(' x ')}${t.size.join() === c.own?.join() ? ', this screen' : ''}<td><b>${Math.round(t.fps)}</b><td>${Math.round(t.low)}<td>${ms(t.script)}<td>${ms(t.card)}<td>${t.busy === null ? '' : `${Math.round(t.busy)}%`}<td>${t.watts === null ? '' : Math.round(t.watts)}<td>${t.calls}<td>${(t.triangles / 1e6).toFixed(1)}`);
   return `<!doctype html><meta charset="utf-8"><title>Telepath, measured</title>
 <style>body{background:#0b0d10;color:#dfe3e6;font:15px/1.5 "Segoe UI",sans-serif;margin:40px}table{border-collapse:collapse}td,th{padding:5px 18px 5px 0;border-bottom:1px solid #2a3036;text-align:left;font-variant-numeric:tabular-nums}th{color:#8d979f;font-weight:400}b{color:#fff}</style>
 <h1>Telepath, measured</h1>

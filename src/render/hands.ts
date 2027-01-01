@@ -28,11 +28,13 @@ export interface Pose {
   spread: number;
   /** How far the wrist bends back. */
   wrist?: number;
+  /** How far it bends sideways, toward the little finger. */
+  bend?: number;
 }
 
-const N = 13;
+const N = 14;
 function numbers(p: Pose): number[] {
-  return [...p.at, ...p.turn, ...p.curl, p.spread, p.wrist ?? 0];
+  return [...p.at, ...p.turn, ...p.curl, p.spread, p.wrist ?? 0, p.bend ?? 0];
 }
 
 /**
@@ -83,6 +85,12 @@ export const POSES = {
   numb: { at: [0.21, -0.24, -0.4], turn: [-0.1, 0.35, -0.6], curl: [0.35, 0.45, 0.5, 0.55, 0.6], spread: 0.1, wrist: -0.9 },
   /** Around the grip of somebody else's gun. */
   grip: { at: [0.185, -0.195, -0.42], turn: [0.42, 0.12, -1.15], curl: [0.5, 0.42, 0.72, 0.76, 0.8], spread: 0, wrist: 0.12 },
+  /** Around the pistol, one finger on the trigger. In guns.ts it moves with where the barrel points. */
+  pistol: { at: [0.147, -0.108, -0.36], turn: [0.3, 0.0, -1.5], curl: [0.4, 0.42, 0.79, 0.83, 0.87], spread: 0, wrist: 0, bend: 0.42 },
+  /** Open to the left, so that the other hand finds the way in. */
+  reload: { at: [0.13, -0.085, -0.36], turn: [0.85, 0.3, -2.05], curl: [0.4, 0.12, 0.79, 0.83, 0.87], spread: 0, wrist: 0, bend: 0.42 },
+  /** Brings a full magazine from below. */
+  feed: { at: [0.1, -0.24, -0.34], turn: [0.9, 0.5, -2.3], curl: [0.42, 0.5, 0.55, 0.6, 0.65], spread: 0, wrist: 0.1 },
   /** On its stand, waiting to be taken. */
   offer: { at: [0.15, -0.02, -0.42], turn: [0.7, 0.45, -0.6], curl: [0.2, 0.15, 0.18, 0.24, 0.3], spread: 0.6, wrist: 0.2 },
 } as const satisfies Record<string, Pose>;
@@ -192,11 +200,11 @@ export class Hand {
     const [x, y, z, pitch, yaw, roll] = this.now;
     // A finger bends one way only, however hard it is thrown.
     const [thumb, index, middle, ring, little] = this.now.slice(6, 11).map((v) => Math.max(-0.12, Math.min(1.08, v)));
-    const [spread, wrist] = this.now.slice(11);
+    const [spread, wrist, bend] = this.now.slice(11);
     this.root.position.set((x + sway[0] * this.side) * this.side, y + sway[1], z + sway[2]);
     this.root.rotation.set(pitch + tilt[0], (yaw * 1 + tilt[1] * this.side) * this.side, (roll + tilt[2] * this.side) * this.side, 'YXZ');
     const b = this.bones;
-    b[1].rotation.set(wrist, 0, 0);
+    b[1].rotation.set(wrist, -bend, 0);
     b[2].rotation.set(-thumb * 0.35, -0.25 - thumb * 0.5 + spread * 0.25, -thumb * 0.5);
     b[3].rotation.set(-thumb * 0.25, -thumb * 0.75, 0);
     b[4].rotation.set(-thumb * 0.2, -thumb * 0.95, 0);
@@ -215,12 +223,18 @@ export class Hand {
    */
   eye: PerspectiveCamera | null = null;
   wider = 1;
-  private seen(p: Vector3): Vector3 {
+  /** Where something in the hands' own lens is for everything else. */
+  seen(p: Vector3): Vector3 {
     if (!this.eye) return p;
     p.sub(this.eye.position).applyQuaternion(back.copy(this.eye.quaternion).invert());
     p.x *= this.wider;
     p.y *= this.wider;
     return p.applyQuaternion(this.eye.quaternion).add(this.eye.position);
+  }
+
+  /** The palm, for whatever lies in it. */
+  get held(): Matrix4 {
+    return this.bones[1].matrixWorld;
   }
 
   tip(finger: number): Vector3 {

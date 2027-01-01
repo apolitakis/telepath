@@ -31,9 +31,9 @@ export interface Heard {
 }
 
 /** Your own hands and head, whoever they reach for. */
-const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath']);
+const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
-const OWN = new Set(['jump', 'land', 'dash', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush']);
+const OWN = new Set(['jump', 'land', 'dash', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'toss']);
 
 export interface Moment {
   /** Seconds since the last call. */

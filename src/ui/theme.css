@@ -42,6 +42,9 @@ kbd .full { fill: currentColor; }
 .dot { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 70%, transparent); transition: opacity 0.15s, transform 0.12s; }
 /* A mind is in reach. */
 .dot.mind { transform: scale(2.6); background: transparent; box-shadow: inset 0 0 0 0.8px #fff, 0 0 0 0.6px var(--ink); }
+/* Where the barrel points, which isn't where you look. */
+.dot.gun { background: transparent; box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px color-mix(in srgb, var(--ink) 70%, transparent); width: 9px; height: 9px; margin: -4.5px; }
+.dot.gun.steady { background: #fff; transform: scale(0.6); }
 .legend { display: flex; align-items: center; gap: 9px; margin-top: 18px; font-size: 14.5px; }
 .legend i { width: 26px; height: 4px; background: #fff; }
 .legend i:not(:first-child) { margin-left: 14px; }

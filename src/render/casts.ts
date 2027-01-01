@@ -4,6 +4,7 @@ import { PLAIN_THOUGHT } from '../content/feelings.ts';
 import { PLAYER, sideOf } from '../sim/mind.ts';
 import { AIM } from '../sim/people.ts';
 import type { Happening, World } from '../sim/world.ts';
+import type { Guns } from './guns.ts';
 import type { Hands } from './hands.ts';
 import { POSES } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
@@ -168,7 +169,7 @@ export class Casts {
   }
 
   /** Poses the hands for what the body does, whenever no cast needs them. */
-  private pose(w: World, hands: Hands, listening: boolean, dt: number, works: Works): void {
+  private pose(w: World, hands: Hands, listening: boolean, dt: number, works: Works, guns: Guns): void {
     const p = w.player;
     if (this.alert > 0) this.alert -= dt;
     if (w.people.some((o) => !o.down && sideOf(o.mind, PLAYER) === 'foe' && (o.mind.sees.get(PLAYER) ?? 0) > 0.3)) this.alert = Math.max(this.alert, 1.5);
@@ -178,15 +179,15 @@ export class Casts {
       if (hands.right.hold <= 0) this.busy -= dt;
       if (this.busy <= 0.17 && w.spike.t > 3 && hands.right.hold <= 0) hands.right.go(POSES.ready, 210, 0.62);
     } else {
-      const own = works.pose(w, 'right');
+      const own = works.pose(w, 'right') ?? guns.pose(w, 'right');
       hands.right.go(own?.pose ?? idle, own?.stiff ?? stiff, own?.damp ?? 0.75);
     }
-    const own = works.pose(w, 'left');
+    const own = (works.busy('left') ? null : guns.pose(w, 'left')) ?? works.pose(w, 'left');
     hands.left.go(own?.pose ?? (this.busy > 0 && !listening ? POSES.ready : idle), own?.stiff ?? stiff, own?.damp ?? 0.75);
   }
 
-  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, listening: boolean, works: Works): void {
-    this.pose(w, hands, listening, dt, works);
+  update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, listening: boolean, works: Works, guns: Guns): void {
+    this.pose(w, hands, listening, dt, works, guns);
     this.lines.begin(camera);
     this.shards.begin();
     this.flash *= Math.exp(-dt * 13);

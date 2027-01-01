@@ -4,7 +4,7 @@ import { ACTIONS, prompt, type Action, type Device } from './prompts.ts';
 
 const CONTROLS: [Action, string][] = [
   ['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left hand'], ['right', 'Right hand'], ['next', 'Choose'], ['system', 'Next power'], ['jump', 'Jump, climb'], ['dash', 'Dash'],
-  ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['lab', 'Powers and tools'], ['teach', 'Teach me this'], ['clip', 'Clip the last 5 seconds'], ['skip', 'Next song'], ['note', 'Leave a note'], ['reset', 'Start over'],
+  ['sprint', 'Run'], ['crouch', 'Crouch'], ['use', 'Use'], ['gun', 'Gun'], ['load', 'Reload'], ['lab', 'Powers and tools'], ['teach', 'Teach me this'], ['clip', 'Clip the last 5 seconds'], ['skip', 'Next song'], ['note', 'Leave a note'], ['reset', 'Start over'],
 ];
 
 /** What the lines in the world mean. */
@@ -23,7 +23,7 @@ export interface Row {
 export type Page = 'title' | 'pause' | 'lab' | 'clip';
 
 /** What the page of a clip shows: the picture, the one thing to do with it, and the rest. */
-export interface Film { picture: Node; main: Row; rows: Row[]; note: string }
+export interface Film { picture: Node; words?: Node; main: Row; rows: Row[]; note: string }
 
 /** The strip on the left: the title, the pause with its settings, or the powers and tools. */
 export class Pages {
@@ -58,12 +58,19 @@ export class Pages {
   }
 
   draw(message = ''): void {
+    // Whoever is typing goes on typing, also when the song changes meanwhile.
+    const typing = document.activeElement;
+    this.fill(message);
+    if (typing instanceof HTMLTextAreaElement && !typing.disabled && this.root.contains(typing)) typing.focus();
+  }
+
+  private fill(message: string): void {
     this.rows = [];
     if (this.open === 'clip' && this.film) {
-      const { picture, main, rows, note } = this.film;
+      const { picture, words, main, rows, note } = this.film;
       const button = h('button.main', { onclick: () => main.press?.(), type: 'button' }, main.label);
       this.rows.push({ e: button, row: main });
-      this.root.replaceChildren(h('section.strip.clip', null, h('h1', null, 'Clip'), picture, button, h('p.small', null, note), h('div.rows', null, ...rows.map((row) => this.row(row))), this.tip));
+      this.root.replaceChildren(h('section.strip.clip', null, h('h1', null, 'Clip'), picture, words ?? null, button, h('p.small', null, note), h('div.rows', null, ...rows.map((row) => this.row(row))), this.tip));
       this.at = Math.min(this.at, this.rows.length - 1);
       return this.mark();
     }

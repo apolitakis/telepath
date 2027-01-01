@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
-import { ACT, AREAS, BLOCK, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_PEOPLE, ROOFTOP, SHAPE, SITUATIONS, STANDS, START, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
+import { ACT, AREAS, ARMOR, BLOCK, DECK, DEMO, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_PEOPLE, ROOFTOP, SHAPE, SITUATIONS, STANDS, START, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
+import { armed, gunNear, newArm, take } from '../sim/guns.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
 import { FEELINGS, PLAYER, sideOf } from '../sim/mind.ts';
@@ -14,11 +15,13 @@ import { View, type Eyes } from '../render/view.ts';
 import { h } from '../ui/dom.ts';
 import { Sound } from '../audio/index.ts';
 import { mindAhead } from '../sim/spike.ts';
-import { Pages, type Row } from '../ui/pages.ts';
+import { demoPanel } from '../ui/demo.ts';
+import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { prompt } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
-import { Clip, save, shelf } from './clip.ts';
+import { Clip, noted, save, shelf } from './clip.ts';
 import { Controls, type Tool } from './controls.ts';
+import { Demo } from './demo.ts';
 import { finished, keep, Lesson } from './lesson.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
 import { readOptions } from './options.ts';
@@ -34,7 +37,7 @@ const radians = Math.PI / 180;
 /** Some things get a word the first time, and never again. */
 const told = new Set<string>();
 function first(what: string, text: string, forSeconds = 2.4): void {
-  if (told.has(what)) return;
+  if (told.has(what) || demo.on) return;
   told.add(what);
   say(text, forSeconds);
 }
@@ -73,14 +76,16 @@ waits = Math.max(0, waiting().findIndex((s) => s.id === options.situation));
 function fresh(old?: World): World {
   const start = options.at && { x: options.at[0], y: options.at[1], z: options.at[2], yaw: (options.at[3] ?? 0) * radians };
   const { plan } = lesson;
-  const situation = plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high() ? { id: 'roof', name: 'The roof', people: ROOF_PEOPLE } : waiting()[waits];
+  const scene = demo.on ? demo.scene : null;
+  const situation = scene ? { id: `demo-${scene.id}`, name: scene.name, people: scene.people, start: scene.start } : plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high() ? { id: 'roof', name: 'The roof', people: ROOF_PEOPLE } : waiting()[waits];
   const w = createWorld({ ...PLACES[where].place }, options.seed, start ? { ...situation, start } : situation, KINDS, old);
   const [left, right] = options.hands as (HalfId | '')[];
   if (!old) [w.powers.left, w.powers.right] = SYSTEMS[system].hands;
   if (!old && left !== undefined) w.powers.left = left && left in HALVES ? left : null;
   if (!old && right !== undefined) w.powers.right = right && right in HALVES ? right : null;
+  if (scene) Object.assign(w.powers, newPowers(), { left: scene.hands?.[0] ?? null, right: scene.hands?.[1] ?? null });
   if (plan?.hands) [w.powers.left, w.powers.right] = plan.hands;
-  w.mercy = safe || high();
+  w.mercy = safe || high() || demo.on;
   return w;
 }
 
@@ -89,6 +94,8 @@ let safe = false;
 /** How fast time runs: 1, slowly, or not at all. */
 let speed = 1;
 const lesson = new Lesson();
+const demo = new Demo();
+const panel = demoPanel(demo);
 let world = fresh();
 const view = new View(world, settings, PLACES[where].area);
 view.enter(world.place, world.player.y, world.player.z);
@@ -107,20 +114,35 @@ const perf = h('div.perf');
 const dark = h('div.dark');
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
-document.body.append(view.canvas, voices.root, dot, offer, hint, lesson.root, word, playing, dark, pages.root, perf);
-pages.first = [{ label: 'Learn the powers', press: () => { learn = true; pages.onGo(); } }];
+document.body.append(view.canvas, voices.root, dot, offer, hint, lesson.root, panel.root, word, playing, dark, pages.root, perf);
+pages.first = [{ label: 'Learn the powers', press: () => { learn = true; pages.onGo(); } }, { label: 'Watch every power', press: () => { watch(0); pages.onGo(); } }];
 
 /** The eyes at the last tick and the one before, to draw between. */
-const eyes = { from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, dip: 0, dipSpeed: 0, bob: 0, fly: { x: 0, y: 0, z: 0, left: 0 } };
+const eyes = {
+  // `y` is where your feet are and `tall` how far the eyes are above them. In somebody else's head `y` is all of it.
+  from: { x: 0, y: 0, z: 0, tall: 0, dip: 0, strode: 0 }, to: { x: 0, y: 0, z: 0, tall: 0, dip: 0, strode: 0 },
+  dip: 0, dipSpeed: 0, bob: 0, nod: 0, tall: 0, low: 0, seen: 0, fly: { x: 0, y: 0, z: 0, left: 0 },
+};
 /** How long the way behind other eyes takes, in seconds. */
 const FLY = 0.24;
 function placeEyes(): void {
   const [x, y, z] = eyesOf(world);
+  const p = world.player;
+  const tall = world.powers.ride ? 0 : y - p.y;
+  // On the way over an edge the knees come up under you.
+  const tuck = p.climb && tall > 1 ? Math.min(0.62, (p.climb.to.y - p.climb.from.y) * 0.4) : 0;
   eyes.from = eyes.to;
-  eyes.to = { x, y, z };
+  eyes.to = { x, y: y - tall, z, tall: tall - tuck, dip: eyes.dip, strode: p.strode };
 }
-placeEyes();
-eyes.from = eyes.to;
+/** Is there, without a way from where it was. */
+function settle(): void {
+  placeEyes();
+  eyes.dip = eyes.dipSpeed = eyes.to.dip = 0;
+  eyes.from = eyes.to;
+  eyes.tall = eyes.to.tall;
+  eyes.low = world.player.low;
+}
+settle();
 
 let showMinds = options.minds;
 /** Somebody with a gun has seen you for what you are. */
@@ -134,6 +156,8 @@ let seconds = 0;
 let notes: Note[] = readNotes();
 
 function say(text: string, forSeconds = 1.6): void {
+  // The demonstration does its own talking.
+  if (demo.on) return;
   word.replaceChildren(text, under);
   under.textContent = '';
   word.hidden = false;
@@ -143,9 +167,21 @@ function say(text: string, forSeconds = 1.6): void {
 }
 let quiet = 0;
 
-function tick(input: InputFrame): void {
+/** Guns are an experiment, and one setting takes them out. */
+function holster(): void {
+  const { arm } = world;
+  const on = settings.guns > 0 && !lesson.plan && !demo.on;
+  if (on === (arm.kinds !== null)) return;
+  Object.assign(arm, newArm(on ? { ...arm, kinds: GUNS, armor: ARMOR } : undefined));
+}
+/** How often you have fired, until you know who could help. */
+let fired = 0;
+
+function tick(from: InputFrame): void {
+  holster();
+  const input = demo.on ? perform(from) : from;
   const held = world.powers.memory?.who;
-  listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone;
+  listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone && world.arm.deaf === 0;
   step(world, input);
   view.happen(world);
   sound.happen(world.happened);
@@ -163,16 +199,17 @@ function tick(input: InputFrame): void {
     restart();
     return say(waiting()[waits].name, 2.2);
   }
-  if (high() && !lesson.plan && world.happened.some((e) => e.what === 'pick')) return teach(taughtBy(standAhead(world)?.kit));
+  if (high() && !lesson.plan && !demo.on && world.happened.some((e) => e.what === 'pick')) return teach(taughtBy(standAhead(world)?.kit));
   const { goal } = waiting()[waits];
   if (goal && !high() && world.tick === 70 && world.prize?.by === -1) say(goal, 5);
   if (!known && world.people.some((p) => p.kind.gun && !p.down && !p.ridden && p.mind.sees.has(PLAYER) && sideOf(p.mind, PLAYER) === 'foe')) known = true;
-  const was = { ...eyes.to };
+  const was = { x: eyes.to.x, y: eyes.to.y + eyes.to.tall, z: eyes.to.z };
   placeEyes();
   for (const e of world.happened) {
     if (e.what === 'enter' || e.what === 'leave') {
       eyes.fly = { ...was, left: FLY };
       eyes.from = eyes.to;
+      eyes.tall = eyes.to.tall;
       if (e.what === 'enter') first('enter', 'Again, at nobody, takes you home');
       else if (e.how === 1 && !world.player.gone) first('torn', 'A hit pulls you back into your own body');
     } else if (e.what === 'prize') say(world.happened.some((o) => o.what === 'cry') ? 'It cries out! Get it home, to the gold ring' : 'It sleeps on. Get it home, to the gold ring', 4);
@@ -196,6 +233,12 @@ function tick(input: InputFrame): void {
     else if (e.what === 'refuse') say(e.how < 1 ? 'Too set on you. Daze them with Spikes first' : world.people[e.who - 1].kind.flies ? 'Nobody in there. Follow the thread' : world.people[e.who - 1].shut ? 'The helmet shuts you out' : 'Not twice', 1.4);
     else if (e.what === 'hush' && e.who === PLAYER) say('Hushed. Nothing leaves your head for a while', 2.6);
     else if (e.what === 'thing') sayThing();
+    else if (e.what === 'draw') first('draw', 'Nobody ever taught you this. Watch it wander', 3);
+    else if (e.what === 'fire' && ++fired === 7) first('lend', 'Listen to a guard as you aim. They know how', 3.6);
+    else if (e.what === 'ping') first('ping', 'Armor. It holds for a few', 2.4);
+    else if (e.what === 'plate') first('plate', 'That plate is gone. Yellow is soft', 3);
+    else if (e.what === 'rob') first('rob', 'Theirs now. There’s no second magazine', 2.8);
+    else if (e.what === 'toss') first('toss', 'Empty, and still heavy', 2.4);
     else if (e.what === 'keys') first('keys', 'Their keys are yours');
     else if (e.what === 'cover') first('cover', 'The crowd covers it');
     else if (e.what === 'ring') first('ring', 'They heard that', 2);
@@ -209,6 +252,7 @@ function tick(input: InputFrame): void {
     else if (e.what === 'tie' && e.how < 1) say('Now somebody else', 1.4);
     else if (e.what === 'tie') first('tie', 'What one feels, the other feels');
   }
+  if (world.arm.from > 0 && world.arm.steady > 0.6) first('steady', 'Their training, in your hand. The bang breaks it', 3.4);
   if (listening && world.prize && world.prize.by < 0 && !world.prize.won) first('where', 'Up there. Every mind here knows a way in', 3.5);
   if (word.style.opacity === '0' && world.people.some((p) => {
     const b = p.mind.where.get(PLAYER);
@@ -223,12 +267,13 @@ function tick(input: InputFrame): void {
   for (const e of world.happened) if (e.what === 'land') eyes.dipSpeed -= Math.min(2.4, e.how * 0.16);
   eyes.dipSpeed += (-eyes.dip * 190 - eyes.dipSpeed * 20) * DT;
   eyes.dip += eyes.dipSpeed * DT;
+  eyes.to.dip = eyes.dip;
 }
 
 /** What a hand on a controller feels. */
 function rumble(): void {
   const { pads, device } = controls;
-  if (device === 'keys') return;
+  if (device === 'keys' || demo.on) return;
   const now = performance.now();
   for (const { what, how } of world.happened) {
     if (what === 'cast') pads.rumble(0, 0.35, 40, now);
@@ -236,6 +281,8 @@ function rumble(): void {
     else if (what === 'crack') pads.rumble(1, 0.8, 190, now);
     else if (what === 'take' || what === 'throw' || what === 'knot' || what === 'enter') pads.rumble(0.35, 0.7, 110, now);
     else if (what === 'tie' || what === 'lie' || what === 'trade' || what === 'forget' || what === 'twitch') pads.rumble(0.1, 0.6, 70, now);
+    else if (what === 'fire') pads.rumble(0.55, 0.9, 70, now);
+    else if (what === 'plate') pads.rumble(0.5, 0.4, 90, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
     else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
   }
@@ -265,6 +312,7 @@ function wield(to: number): void {
   Object.assign(s, newPowers(s), { left: hands[0], right: hands[1] });
   view.works.reset();
   if (lesson.plan) lesson.stop();
+  demo.stop();
   world.mercy = safe || high();
   say(name, 2.6);
   under.textContent = line;
@@ -289,7 +337,7 @@ function go(to: Where): void {
     if (to === 'crossing' || where === 'crossing') waits = 0;
     where = to;
     options.at = null;
-    if (high()) {
+    if (high() && !demo.on) {
       song0 = sound.track.id;
       sound.choose(CALM);
     }
@@ -305,10 +353,49 @@ function go(to: Where): void {
 
 function teach(id: string): void {
   if (!lesson.start(id)) return;
+  demo.stop();
   const own = SYSTEMS.findIndex((s) => s.id === id);
   if (own >= 0) system = own;
   go('roof');
   lesson.begin(world, controls.device);
+}
+demo.onChange = () => panel.draw(controls.device);
+/** The demonstration, from this scene on. It goes round and round until somebody takes over. */
+function watch(at: number): void {
+  lesson.stop();
+  const { system: id, where: to } = demo.start(at);
+  system = Math.max(0, SYSTEMS.findIndex((s) => s.id === id));
+  [speed, last] = [1, ALL];
+  word.style.opacity = '0';
+  const moved = to !== where;
+  go(to);
+  if (moved) return;
+  dark.classList.remove('on');
+  void dark.offsetWidth;
+  dark.classList.add('on');
+}
+/** What was held a tick ago, so that one press is one step. */
+const ALL = -1;
+let last = ALL;
+/** The invisible player's turn. Yours are only the keys that move the demonstration on, or end it. */
+function perform(from: InputFrame): InputFrame {
+  const side = Math.sign(Math.trunc(from.moveX / 70));
+  const held = from.buttons & (BUTTON.jump | BUTTON.use) | (side > 0 ? 1 << 30 : side < 0 ? 1 << 29 : 0);
+  const pressed = held & ~last;
+  last = held;
+  if (pressed & BUTTON.use) {
+    demo.stop();
+    world.mercy = safe || high();
+    say('Your turn', 2);
+    nudge = performance.now() + 800;
+    return { ...STILL, yaw: controls.yaw, pitch: controls.pitch };
+  }
+  if (pressed & (BUTTON.jump | 1 << 30)) watch(demo.at + 1);
+  else if (pressed & 1 << 29) watch(demo.at - 1);
+  const does = demo.next(world);
+  if (does) return does;
+  watch(demo.at + 1);
+  return demo.next(world)!;
 }
 lesson.onStep = () => sound.play('pick');
 lesson.onEnd = () => {
@@ -318,8 +405,7 @@ lesson.onEnd = () => {
   restart();
   Object.assign(world.player, { x, y, z, yaw });
   Object.assign(controls, { yaw, pitch });
-  placeEyes();
-  eyes.from = eyes.to;
+  settle();
   const left = untaught();
   say(left ? (left.kit === 'borrow' ? 'Now pick a power' : 'That’s all of it. Pick the next one') : 'That was the last one', 4);
   under.textContent = 'Or take the lift down to the city';
@@ -336,7 +422,7 @@ const teachThis = (): void => {
 };
 const point = new Vector3();
 function marked(): Vector3 | null {
-  const next = high() && !lesson.plan ? untaught() : undefined;
+  const next = high() && !lesson.plan && !demo.on ? untaught() : undefined;
   const at = lesson.mark(world) ?? (next && { x: next.x, y: next.y + 1.7, z: next.z });
   return at ? point.set(at.x, at.y, at.z) : null;
 }
@@ -349,9 +435,7 @@ function restart(): void {
   controls.yaw = world.player.yaw;
   controls.pitch = 0;
   out = 0;
-  placeEyes();
-  eyes.from = eyes.to;
-  eyes.dip = eyes.dipSpeed = 0;
+  settle();
 }
 
 /** How tight things are, for the music: 0 nobody knows, 1 somebody wonders, 2 a search, 3 a fight, 4 it goes badly. */
@@ -366,21 +450,31 @@ function tension(): number {
 }
 
 function look(part: number): Eyes {
+  if (demo.on) Object.assign(controls, demo.eyes(part));
   const p = world.player;
   const { from, to } = eyes;
   const bob = [0, 0.4, 1][settings.bob];
   const pace = Math.min(1, Math.hypot(p.vx, p.vz) / 7) * (p.grounded ? 1 : 0);
-  eyes.bob += (pace - eyes.bob) * 0.15;
-  const stride = (p.strode / 1.9) * Math.PI;
+  const passed = Math.max(0, Math.min(0.1, seconds - eyes.seen));
+  eyes.seen = seconds;
+  // Everything here moves with the frame, not with the tick, or a fast screen shows steps.
+  const toward = (now: number, want: number, rate: number): number => now + (want - now) * (1 - Math.exp(-passed * rate));
+  const between = (a: number, b: number): number => a + (b - a) * part;
+  eyes.bob = toward(eyes.bob, pace, 9);
+  eyes.tall = toward(eyes.tall, between(from.tall, to.tall), 18);
+  eyes.low = toward(eyes.low, p.low, 14);
+  const stride = (between(from.strode, to.strode) / 1.9) * Math.PI;
+  const nod = p.climb ? Math.sin(Math.min(1, p.climb.t + (part * DT) / p.climb.time) * Math.PI) * 0.16 * bob : 0;
+  eyes.nod = toward(eyes.nod, nod, 20);
   // On the way behind other eyes: slowly off, and fast at the end.
   const k = Math.max(0, eyes.fly.left - part * DT) / FLY;
   const back = k * k * (3 - 2 * k);
-  const way = (a: number, b: number, far: number): number => (a + (b - a) * part) * (1 - back) + far * back;
+  const way = (a: number, b: number, far: number): number => between(a, b) * (1 - back) + far * back;
   return {
     x: way(from.x, to.x, eyes.fly.x),
-    y: way(from.y, to.y, eyes.fly.y) + eyes.dip + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
+    y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
-    yaw: controls.yaw, pitch: controls.pitch, roll: Math.cos(stride) * 0.004 * bob * eyes.bob,
+    yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob, stride, low: eyes.low,
   };
 }
 
@@ -391,6 +485,12 @@ function travel(on: boolean): void {
   trip.classList.toggle('on', on);
   trip.textContent = PLACES[where].name;
   controls.release();
+}
+
+/** Ends whatever was being taught or shown. */
+function quit(): void {
+  lesson.stop();
+  demo.stop();
 }
 
 /** Puts on the look from the settings. It takes a moment, and the last one asked for wins. */
@@ -423,13 +523,18 @@ let writing: HTMLTextAreaElement | null = null;
 
 function play(): void {
   if (pages.open === 'title') begin();
+  writing = null;
   pages.show(null);
   controls.active = true;
   controls.release();
+  view.canvas.style.cursor = 'none';
+  nudge = performance.now() + 2500;
 }
 
 /** The first time, the roof comes before everything else. */
 function begin(): void {
+  if (demo.on) return;
+  if (options.demo) return watch(Math.max(0, DEMO.findIndex((s) => s.id === options.demo || s.system === options.demo)));
   const known = finished();
   if (learn) return known.includes('basics') ? go('roof') : teach('basics');
   if (options.lesson === 'none' || options.situation || options.map || options.at || options.hands.length > 0) return;
@@ -450,9 +555,10 @@ pages.tools = (): Row[] => {
   return [
     { label: 'Power', value: () => SYSTEMS[system].name, change: (by) => wield(system + by), tip: () => `${SYSTEMS[system].line}. ${SYSTEMS[system].cost}.` },
     { label: 'Teach me', value: () => (done(SYSTEMS[system].id) ? 'Again' : `${LESSONS.find((l) => l.id === SYSTEMS[system].id)!.steps.length} steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'One step at a time, with people who don’t mind.' },
-    { label: 'Who’s here', value: () => (high() ? 'The roof' : waiting()[waits].name), change: (by) => { lesson.stop(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Starts over with other people.' },
-    { label: 'Place', value: () => PLACES[where].name, change: (by) => { lesson.stop(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'The plaza, the roof where powers are taught, or a whole block with a skywalk and a station.' },
-    { label: 'Start over', press: () => { lesson.stop(); restart(); pages.onGo(); } },
+    { label: 'Watch every power', press: () => { watch(demo.on ? 0 : Math.max(0, DEMO.findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Somebody else’s hands play all of them, one after another.' },
+    { label: 'Who’s here', value: () => (high() ? 'The roof' : waiting()[waits].name), change: (by) => { quit(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Starts over with other people.' },
+    { label: 'Place', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'The plaza, the roof where powers are taught, or a whole block with a skywalk and a station.' },
+    { label: 'Start over', press: () => { lesson.stop(); if (demo.on) watch(demo.at); else restart(); pages.onGo(); } },
     { label: 'Add', value: () => KINDS[CROWD[adds]].name, change: (by) => void (adds = cycle(CROWD.length, adds, by)), press: () => add(CROWD[adds]), tip: 'Press to put one in front of you.' },
     { label: 'Everybody feels', value: () => (moods < 0 ? 'As they do' : FEELING[FEELINGS[moods]].name), change: (by) => {
       moods = cycle(FEELINGS.length, moods < 0 && by < 0 ? 0 : moods, by);
@@ -460,6 +566,16 @@ pages.tools = (): Row[] => {
     } },
     { label: 'Time', value: () => ['Stands still', 'Slow', 'Normal'][speeds.indexOf(speed)], change: (by) => { speed = speeds[cycle(3, speeds.indexOf(speed), by)]; world.still = speed === 0; }, tip: 'You always move. Stands still stops only the others.' },
     { label: 'Minds', value: () => (showMinds ? 'All five parts' : 'When you Listen'), change: () => void (showMinds = !showMinds), tip: 'What they see, believe, feel, want and remember.' },
+    ...(settings.guns > 0 ? [{ label: 'Gun', value: () => (world.arm.out ? GUNS[world.arm.kind].name : 'Put away'), change: () => {
+      // Around in a circle: the pistol, a guard's, none.
+      holster();
+      const { arm } = world;
+      if (arm.out && arm.kind === 'taken') {
+        take(arm, 'pistol');
+        arm.out = false;
+      } else if (arm.out) take(arm, 'taken');
+      else arm.out = true;
+    }, tip: 'Weak on purpose. Turn guns off for good on the pause page.' }] : []),
     { label: 'Hits', value: () => (safe ? 'Can’t stop you' : 'Knock you out'), change: () => { safe = !safe; world.mercy = safe || high(); } },
     { label: 'City', value: () => (SETTINGS.city.levels as readonly string[])[settings.city], change: (by) => { settings.city = cycle(CITIES.length, settings.city, by); pages.onSet(); } },
     { label: 'Save a clip', press: () => void film(), tip: 'The last 5 seconds you played, as a small file.' },
@@ -481,7 +597,12 @@ function add(kind: string): void {
 }
 
 /** Browsers catch the mouse only after a click, and refuse for a second after Esc. */
-async function catchMouse(): Promise<boolean> {
+/** One try at a time. Two at once make the browser drop the mouse again. */
+let asking: Promise<boolean> | null = null;
+function catchMouse(): Promise<boolean> {
+  return (asking ??= tryMouse().finally(() => (asking = null)));
+}
+async function tryMouse(): Promise<boolean> {
   if (document.pointerLockElement) return true;
   for (const how of [{ unadjustedMovement: true }, undefined]) {
     try {
@@ -494,15 +615,36 @@ async function catchMouse(): Promise<boolean> {
   return false;
 }
 
+/** How often the browser kept the mouse since the game went on, and when to ask again. */
 let refused = 0;
+let again = 0;
+/** When to say that a click helps. */
+let nudge = Infinity;
+/**
+ * Esc gives no right to the mouse, and nothing does for a second after it. So the game goes on at once, the mouse
+ * turns the view uncaught, and it is caught as soon as the browser allows, mostly with the next key or click.
+ */
+function chase(now: number): void {
+  if (!controls.active || demo.on || controls.device !== 'keys' || document.pointerLockElement || options.manual) return;
+  if (now > nudge) {
+    nudge = Infinity;
+    say('Click to catch the mouse', 2.5);
+  }
+  if (now < again || refused > 20) return;
+  if (!(navigator.userActivation?.isActive ?? refused < 3)) return;
+  again = now + 250;
+  void catchMouse().then((ok) => {
+    if (!ok) refused++;
+    // Caught too late, when a page is open again, it has to be let go.
+    else if (pages.open && document.pointerLockElement) document.exitPointerLock();
+  });
+}
+window.addEventListener('mousedown', () => (refused = again = 0));
 pages.onGo = () => {
   if (!options.mute) sound.wake();
-  if (controls.device !== 'keys') return play();
-  void catchMouse().then((ok) => {
-    // Refused twice, it isn't coming, and playing without it beats not playing.
-    if (ok || ++refused > 1) play();
-    else pages.show(pages.open ?? 'pause', 'The browser kept the mouse. Click once more.');
-  });
+  if (controls.device !== 'keys' || demo.on) return play();
+  refused = 0;
+  void Promise.race([catchMouse(), new Promise((go) => setTimeout(go, 400))]).then(play);
 };
 pages.onSet = () => {
   keepSettings(settings);
@@ -518,16 +660,23 @@ pages.extra = () => {
   return h('p.small', { style: 'display:flex;gap:18px' }, copy, wipe);
 };
 
+/** When the last page opened. */
+let opened = 0;
 function pause(page: 'pause' | 'lab' | 'clip' = 'pause'): void {
   if (pages.open) return;
+  opened = performance.now();
   controls.active = false;
   controls.release();
+  view.canvas.style.cursor = '';
   if (document.pointerLockElement) document.exitPointerLock();
   pages.show(page);
 }
 
+let caught = false;
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && controls.device === 'keys' && !writing) pause();
+  const had = caught;
+  caught = document.pointerLockElement !== null;
+  if (had && !caught && controls.device === 'keys' && !writing) pause();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !options.manual) pause();
@@ -547,8 +696,7 @@ function write(): void {
       notes = addNote(world, box.value.trim(), `look ${worn}`, __BUILD__);
       say('Kept. Copy your notes from the pause page');
     }
-    if (controls.device === 'keys') void catchMouse().then((ok) => (ok ? play() : pause()));
-    else play();
+    pages.onGo();
   };
   box.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -569,7 +717,7 @@ const HANDS: [number, string][] = [[BUTTON.listen, 'Listen'], [BUTTON.spike, 'Sp
 /** What stands below the picture: enough to find the spot again. */
 const strip = (): string => {
   const { x, y, z, held } = world.player;
-  return [`${times.length} fps`, SYSTEMS[system].name, lesson.plan ? `lesson ${lesson.plan.id}` : waiting()[waits].id, [x, y, z, controls.yaw / radians].map((v) => v.toFixed(1)).join(' '), __BUILD__, ...HANDS.filter(([b]) => held & b).map(([, name]) => name.toUpperCase())].join('  ');
+  return [`${times.length} fps`, SYSTEMS[system].name, demo.on ? `demo ${demo.scene.id}` : lesson.plan ? `lesson ${lesson.plan.id}` : waiting()[waits].id, [x, y, z, controls.yaw / radians].map((v) => v.toFixed(1)).join(' '), __BUILD__, ...HANDS.filter(([b]) => held & b).map(([, name]) => name.toUpperCase())].join('  ');
 };
 let filming = false;
 async function film(): Promise<void> {
@@ -584,23 +732,58 @@ async function film(): Promise<void> {
   filming = false;
   const url = URL.createObjectURL(file);
   const name = `telepath-${new Date().toISOString().slice(5, 19).replace(/[T:]/g, '-')}.gif`;
-  const page = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), main: { label: 'Save', press: () => void keepIt() } as Row, rows: [{ label: 'Go on', press: () => pages.onGo() }] as Row[], note: `${(file.size / 1e6).toFixed(1)} MB. Drop it into the chat.` };
+  const box = h('textarea', { maxLength: 600, 'aria-label': 'Your note', placeholder: 'What is it about?' }) as HTMLTextAreaElement;
+  const goOn: Row = { label: 'Go on', press: () => pages.onGo() };
+  const onward: Row = { label: 'Next power', press: () => { watch(demo.at + 1); pages.onGo(); } };
+  /** The demonstration waits for the clip, and goes on by itself once that is dealt with. */
+  const resume = (): void => {
+    if (demo.on) setTimeout(() => pages.open === 'clip' && pages.film === page && pages.onGo(), 1600);
+  };
+  const page: Film = { picture: h('img.film', { src: url, alt: 'The last five seconds' }), words: box, main: { label: 'Save', press: () => void keepIt() }, rows: demo.on ? [goOn, onward] : [goOn], note: `${(file.size / 1e6).toFixed(1)} MB. Drop it into the chat.` };
   const show = (): void => {
     if (pages.open === 'clip' && pages.film === page) pages.draw();
   };
   const keepIt = async (): Promise<void> => {
-    page.note = await save(file, name).then(() => 'Saved. Drop it into the chat.', () => 'The browser kept it back. Drag the picture out instead.');
+    page.note = await save(await noted(file, box.value), name).then(() => { resume(); return 'Saved. Drop it into the chat.'; }, () => 'The browser kept it back. Drag the picture out instead.');
     show();
   };
+  // While you type, no key does anything else.
+  box.addEventListener('focus', () => (writing = box));
+  box.addEventListener('blur', () => (writing = null));
+  box.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      box.blur();
+      page.main.press?.();
+    } else if (e.key === 'Escape') {
+      box.blur();
+      if (!box.value) pages.onGo();
+    }
+  });
   const place = await Promise.race([shelf, new Promise<null>((go) => setTimeout(go, 1500, null))]);
-  if (place) page.rows.unshift({ label: 'Leave it here for Claude', tip: 'It stays on this private page. Tell Claude to look.', press: () => {
-    page.note = 'One moment';
-    show();
-    place.upload(file).then(() => (page.note = 'It’s here. Tell Claude to look at your clip.'), () => (page.note = 'That didn’t work. Save it instead.')).finally(show);
-  } });
+  if (place) {
+    const leave = async (): Promise<void> => {
+      page.note = 'One moment';
+      box.disabled = true;
+      show();
+      try {
+        await place.upload(await noted(file, box.value));
+        Object.assign(page, { note: box.value.trim() ? 'It’s here, with your note. Tell Claude to look.' : 'It’s here. Tell Claude to look.', main: goOn, rows: [], words: box.value.trim() ? box : undefined });
+        resume();
+      } catch {
+        page.note = 'That didn’t work. Save it instead.';
+        box.disabled = false;
+      }
+      show();
+    };
+    Object.assign(page, { main: { label: 'Leave it here for Claude', press: () => void leave() }, note: '' });
+    page.rows.unshift({ label: 'Save it as a file', tip: `${(file.size / 1e6).toFixed(1)} MB, with your note in it.`, press: () => void keepIt() });
+  }
   if (pages.open !== 'clip') return;
   pages.film = page;
   pages.draw();
+  if (controls.device === 'keys') box.focus();
 }
 
 // --- The song that plays ---
@@ -637,17 +820,22 @@ function tool(what: Tool): void {
   if (what === 'pause') pause();
   else if (what === 'note') write();
   else if (what === 'lab') pause('lab');
+  else if (what === 'system' && demo.on) watch(demo.after());
   else if (what === 'system') wield(system + 1);
+  else if (what === 'teach' && demo.on) teach(SYSTEMS[system].id);
   else if (what === 'teach') teachThis();
   else if (what === 'clip') void film();
   else if (what === 'skip') sound.skip(1);
-  else if (what === 'freeze') {
+  else if (what === 'freeze' && !demo.on) {
     world.still = !world.still;
     speed = world.still ? 0 : 1;
     say(world.still ? 'Time stands still' : 'Time runs');
   } else if (what === 'minds') {
     showMinds = !showMinds;
   } else if (what === 'reset') {
+    if (demo.on) return watch(demo.at);
+    // With a gun in your hand the same key loads it.
+    if (world.arm.out) return;
     restart();
     say('Start over');
   }
@@ -656,6 +844,7 @@ controls.onTool = tool;
 controls.onDevice = () => {
   pages.device = controls.device;
   lesson.draw(controls.device);
+  panel.draw(controls.device);
   hinted = '';
   if (pages.open) pages.draw();
 };
@@ -666,6 +855,8 @@ window.addEventListener('keydown', (e) => {
   if (go) pages.move(...go);
   else if (e.code === 'Enter' || e.code === 'Space') pages.press();
   else if (e.code === 'Tab' && pages.open !== 'title') pages.onGo();
+  // The press that lets go of the mouse opens a page, and some browsers report it only after that.
+  else if (e.code === 'Escape' && pages.open !== 'title' && !e.repeat && performance.now() - opened > 200) pages.onGo();
   else return;
   e.preventDefault();
 });
@@ -692,6 +883,7 @@ function frame(now: number): void {
     else if (pages.open !== 'title' && (pressed.includes('menu') || pressed.includes('view') || pressed.includes('east'))) play();
     controls.release();
   }
+  chase(now);
   const running = controls.active && !trip.classList.contains('on');
   if (running) {
     late += dt * (speed || 1);
@@ -734,12 +926,13 @@ function offers(): void {
   const door = pages.open || stand ? null : doorAhead(world);
   const post = !pages.open && !stand && postAhead(world);
   const prize = !pages.open && prizeAhead(world);
-  const now = [stand?.kit, where, lesson.plan?.id, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : shutTo(world, door) ? 'locked' : 'open'), post && waits, prize, controls.device].join();
+  const gun = !pages.open && !stand && !door && !post && !prize && gunNear(world) !== null;
+  const now = [stand?.kit, where, lesson.plan?.id, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : shutTo(world, door) ? 'locked' : 'open'), post && waits, prize, gun, controls.device].join();
   if (now === offered) return;
   offered = now;
-  offer.hidden = !stand && !door && !post && !prize;
+  offer.hidden = !stand && !door && !post && !prize && !gun;
   offer.classList.toggle('stand', stand !== null);
-  const key = (action: 'use' | 'left' | 'right'): HTMLElement => prompt(action, controls.device);
+  const key = (action: 'use' | 'left' | 'right' | 'gun'): HTMLElement => prompt(action, controls.device);
   if (stand && high() && !lesson.plan) {
     const s = SYSTEMS.find((o) => o.id === taughtBy(stand.kit))!;
     offer.replaceChildren(h('h2', null, s.name), h('p.wide', null, s.line), h('p.learn', null, key('use'), h('b', null, finished().includes(s.id) ? 'Learn it again' : 'Learn it')));
@@ -748,6 +941,7 @@ function offers(): void {
     offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), stand.left === 'borrow' ? h('p', null, prompt('next', controls.device), h('b', null, 'Change'), h('span', null, 'Feeling, memory, legs or self')) : null, h('p.both', null, key('use'), h('b', null, 'Take both'))].filter((e) => e !== null));
   } else if (post) offer.replaceChildren(key('use'), high() ? 'Down to the city' : waiting()[afterThis()].name);
   else if (prize) offer.replaceChildren(key('use'), 'Take it');
+  else if (gun) offer.replaceChildren(key('gun'), 'Take their gun');
   else if (door) offer.replaceChildren(key('use'), shutTo(world, door) ? 'Locked' : door.wide ? 'Close' : 'Open');
 }
 
@@ -774,17 +968,22 @@ function show(part: number, paint = true): void {
   if (pages.open === 'title' && where !== 'crossing') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
   else if (pages.open === 'title') at = { x: 3 + Math.sin(seconds * 0.05) * 4, y: 7.1, z: 8.5, yaw: 0.35 + Math.sin(seconds * 0.07) * 0.2, pitch: 0.02, roll: 0, rush: 0 };
   // One lesson at a time: the stands and the post are gone until it's over.
-  const alone = lesson.plan !== null && lesson.plan.id !== 'mix';
+  const alone = demo.on || (lesson.plan !== null && lesson.plan.id !== 'mix');
   if (view.stands.off !== alone || (world.place.stands?.length === 0) !== alone) {
     view.stands.off = alone;
     Object.assign(world.place, { stands: alone ? [] : PLACES[where].place.stands, post: alone ? undefined : PLACES[where].place.post });
   }
-  lesson.root.classList.toggle('away', pages.open !== null);
+  for (const { root } of [lesson, panel]) root.classList.toggle('away', pages.open !== null);
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening, showMinds);
   voices.root.hidden = pages.open !== null;
   dot.hidden = pages.open !== null;
-  dot.classList.toggle('mind', mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
+  const gun = armed(world) && !world.powers.ride && world.arm.up > 0.5;
+  dot.classList.toggle('gun', gun);
+  dot.classList.toggle('steady', gun && world.arm.steady > 0.7);
+  const off = (angle: number): string => `${((Math.tan(angle) / Math.tan((view.camera.fov * Math.PI) / 360)) * innerHeight) / 2}px`;
+  dot.style.translate = gun ? `${off(-world.arm.yaw)} ${off(-world.arm.pitch)}` : '';
+  dot.classList.toggle('mind', !gun && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
   offers();
   hints();
 }

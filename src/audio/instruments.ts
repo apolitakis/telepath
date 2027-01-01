@@ -6,6 +6,8 @@ export interface Stems {
   ctx: Ctx;
   dry: GainNode;
   pumped: GainNode;
+  /** What a kick pushes down: `pumped`, also when an instrument has a way out of its own. */
+  duck: GainNode;
   reverb: GainNode;
   /** Repeats in time with the music, left and right in turn. */
   echo: GainNode;
@@ -37,7 +39,21 @@ export function createStems(ctx: Ctx, out: AudioNode, hall: AudioNode, sd: numbe
   chain(echo, filter(ctx, 'highpass', 260, 0.5), first.delay);
   chain(first.dull, gain(ctx, 0.72), second.delay);
   chain(second.dull, again, first.delay);
-  return { ctx, dry, pumped, reverb: wet, echo, end: () => again.disconnect() };
+  return { ctx, dry, pumped, duck: pumped, reverb: wet, echo, end: () => again.disconnect() };
+}
+
+/** A way out for one instrument alone, through the same rooms. `level` opens and shuts it. */
+export function ownStems(s: Stems): { stems: Stems; level(to: number, seconds: number): void } {
+  const mine = [s.dry, s.pumped, s.reverb, s.echo].map((to) => {
+    const node = gain(s.ctx, 1);
+    node.connect(to);
+    return node;
+  });
+  const [dry, pumped, reverb, echo] = mine;
+  return {
+    stems: { ctx: s.ctx, dry, pumped, duck: s.duck, reverb, echo, end: () => {} },
+    level: (to, seconds) => mine.forEach((n) => n.gain.setTargetAtTime(to, s.ctx.currentTime, seconds)),
+  };
 }
 
 function leaning(ctx: Ctx, pan: number, to: AudioNode): StereoPannerNode {
@@ -51,8 +67,8 @@ function leaning(ctx: Ctx, pan: number, to: AudioNode): StereoPannerNode {
 const send = (ctx: Ctx, from: AudioNode, level: number, to: AudioNode): void => chain(from, gain(ctx, level), to);
 
 function pump(s: Stems, t: number, deep: number, seconds: number): void {
-  s.pumped.gain.setValueAtTime(1 - deep, t);
-  s.pumped.gain.linearRampToValueAtTime(1, t + seconds);
+  s.duck.gain.setValueAtTime(1 - deep, t);
+  s.duck.gain.linearRampToValueAtTime(1, t + seconds);
 }
 
 // --- Drums, as the machines of 1982 made them ---
@@ -99,6 +115,32 @@ export const openHat = hiss(0.17, 7600, 0.62);
 /** Grains in a tube: they take a moment to land. */
 export const shaker = hiss(0.075, 5600, 0.48, 0.02);
 
+/** Somebody hits a pipe with a wrench. Its tones are a fifth apart and bent, so it rings like metal and stays in every key. */
+export const clang: Instrument = ({ ctx, dry, reverb, echo }, t, { v }) => {
+  const env = percussive(ctx, t, 0.75 * v * vary(0.1), 0.001, 0.34);
+  const index = gain(ctx, 0);
+  index.gain.setValueAtTime(1400, t);
+  index.gain.exponentialRampToValueAtTime(30, t + 0.3);
+  chain(osc(ctx, 'sine', 587.3 * 1.414, t, 0.36), index);
+  for (const hz of [587.3, 880]) {
+    const o = osc(ctx, 'triangle', hz, t, 0.36);
+    index.connect(o.frequency);
+    chain(o, gain(ctx, 0.5), env);
+  }
+  chain(env, filter(ctx, 'highpass', 420, 0.7), leaning(ctx, 0.35, dry));
+  send(ctx, env, 0.4, reverb);
+  send(ctx, env, 0.2, echo);
+};
+
+/** The edge of a cymbal, thin enough to play all the way through. */
+export const ride: Instrument = ({ ctx, dry }, t, { v }) => {
+  const env = percussive(ctx, t, 0.55 * v * vary(0.12), 0.001, 0.3);
+  const thin = filter(ctx, 'highpass', 6800, 0.8);
+  for (const hz of [3140, 4410, 5630]) chain(osc(ctx, 'square', hz, t, 0.32), gain(ctx, 0.3), thin);
+  chain(noise(ctx, t, 0.3), gain(ctx, 0.35), thin);
+  chain(thin, env, leaning(ctx, -0.3, dry));
+};
+
 /** An electronic tom that bends down as it goes. */
 const tom = (hz: number, pan: number): Instrument => ({ ctx, dry, reverb }, t, { v }) => {
   const o = osc(ctx, 'sine', hz * 1.9, t, 0.42);
@@ -140,12 +182,13 @@ const analog = ({ cut, snap, level, dirt = 0, length = 0.9 }: Low): Instrument =
   const mix = gain(ctx, 1);
   for (const [type, times, cents, loud] of [['sawtooth', 1, -6, 0.5], ['sawtooth', 1, 7, 0.5], ['square', 0.5, 0, 0.3]] as const) {
     // An octave below the lowest notes there is nothing left to hear.
-    const o = osc(ctx, type, hertz(midi[0]) * (midi[0] < 34 && times < 1 ? 1 : times), t, long + 0.06);
+    const f = hertz(midi[0]) * (midi[0] < 34 && times < 1 ? 1 : times);
+    const o = osc(ctx, type, f, t, long + 0.06);
     o.detune.value = cents;
     if (slideTo !== undefined) {
       const ratio = hertz(slideTo) / hertz(midi[0]);
-      o.frequency.setValueAtTime(o.frequency.value, t + long * 0.6);
-      o.frequency.exponentialRampToValueAtTime(o.frequency.value * ratio, t + long);
+      o.frequency.setValueAtTime(f, t + long * 0.6);
+      o.frequency.exponentialRampToValueAtTime(f * ratio, t + long);
     }
     chain(o, gain(ctx, loud), mix);
   }
@@ -159,6 +202,31 @@ export const throb = analog({ cut: 620, snap: 0.14, level: 0.5, length: 0.72 });
 export const rubber = analog({ cut: 520, snap: 0.5, level: 0.34 });
 /** With teeth. */
 export const grit = analog({ cut: 1150, snap: 0.11, level: 0.25, dirt: 3, length: 0.8 });
+
+/** A loose cable: one saw through a filter that is close to whistling, and then through too much gain. */
+export const wire: Instrument = ({ ctx, pumped, echo }, t, { midi, seconds, v, open }) => {
+  const long = Math.max(0.09, seconds * 0.85);
+  const [lp, steeper] = [filter(ctx, 'lowpass', 300, 9), filter(ctx, 'lowpass', 300, 2)];
+  for (const f of [lp, steeper]) sweep(f.frequency, t, 380 + 2300 * open * Math.min(1.2, v), 240, 0.13);
+  const env = sustained(ctx, t, 0.16 * v, 0.003, Math.max(0.01, long - 0.05), 0.05);
+  const o = osc(ctx, 'sawtooth', hertz(midi[0]), t, long + 0.07);
+  chain(o, lp, steeper, distort(ctx, 2.2), filter(ctx, 'highpass', 90, 0.5), env, pumped);
+  send(ctx, env, 0.14, echo);
+};
+
+/** A horn as long as a ship. It opens once, and the floor shakes. */
+export const braam: Instrument = ({ ctx, pumped, reverb }, t, { midi, seconds, v, open }) => {
+  const low = midi[0] > 40 ? midi[0] - 12 : midi[0];
+  const lp = filter(ctx, 'lowpass', 120, 1.4);
+  lp.frequency.setValueAtTime(140, t);
+  lp.frequency.exponentialRampToValueAtTime(700 + 1500 * open, t + 0.22);
+  lp.frequency.exponentialRampToValueAtTime(150, t + seconds);
+  const notes = saws(ctx, [low, low + 12], t, seconds + 0.5, [-14, 1, 12], lp);
+  drift(ctx, t, seconds + 0.5, 0.8, 9, notes);
+  const env = sustained(ctx, t, 0.15 * v, 0.03, Math.max(seconds * 0.6, 0.05), seconds * 0.4);
+  chain(lp, gain(ctx, 0.5), distort(ctx, 2.6), env, pumped);
+  send(ctx, env, 0.5, reverb);
+};
 
 export const deep: Instrument = ({ ctx, pumped }, t, { midi, seconds, v }) => {
   const env = sustained(ctx, t, 0.27 * v, 0.03, Math.max(seconds - 0.14, 0.01), 0.12);
@@ -249,6 +317,18 @@ export const brass = horn({ level: 0.16, rise: 0.17, top: 2300, fall: 0.4 });
 export const section = horn({ level: 0.075, rise: 0.4, top: 1500, fall: 0.5 });
 /** Struck and let go. */
 export const stab = horn({ level: 0.1, rise: 0.02, top: 2600, fall: 0.14 });
+
+/** Strings cut to the grid: the whole chord, there and gone, now left and now right. */
+export const chop: Instrument = ({ ctx, pumped, reverb, echo }, t, { midi, seconds, v, open }) => {
+  side = -side;
+  const long = Math.max(0.07, seconds * 0.7);
+  const lp = filter(ctx, 'lowpass', 1100 + 3600 * open, 0.9);
+  saws(ctx, midi.map((n) => n + 12), t, long + 0.08, [side * 8], lp);
+  const env = sustained(ctx, t, 0.16 * v, 0.006, Math.max(0.01, long - 0.03), 0.06);
+  chain(lp, filter(ctx, 'highpass', 380, 0.6), env, leaning(ctx, side * 0.55, pumped));
+  send(ctx, env, 0.3, reverb);
+  send(ctx, env, 0.12, echo);
+};
 
 /** People holding a chord on one vowel, far off. */
 const choir = (vowel: Vowel, level: number, attack: number, fall: number): Instrument => ({ ctx, pumped, reverb }, t, { midi, seconds, v }) => {
@@ -351,12 +431,12 @@ export const solo: Instrument = ({ ctx, pumped, reverb, echo }, t, { midi, secon
   const f = hertz(midi[0]);
   const lp = filter(ctx, 'lowpass', 1500, 1.8);
   sweep(lp.frequency, t, 2100 + 2200 * open, 1500 + 900 * open, 0.25);
-  const notes = [...saws(ctx, midi, t, long + 0.12, [-7, 7], lp)];
+  const pair = saws(ctx, midi, t, long + 0.12, [-7, 7], lp);
   const under = osc(ctx, 'square', f / 2, t, long + 0.12);
   chain(under, gain(ctx, 0.35), lp);
-  notes.push(under);
+  const notes = [...pair, under];
   for (const o of notes) {
-    const to = o.frequency.value;
+    const to = o === under ? f / 2 : f;
     o.frequency.setValueAtTime(to * 0.97, t);
     o.frequency.exponentialRampToValueAtTime(to, t + 0.05);
   }

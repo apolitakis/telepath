@@ -5,6 +5,8 @@ import { modelLoader } from './files.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 import { SHAPED } from './shaped.ts';
+import type { Zone } from '../sim/guns.ts';
+import { Wounds, WOUNDS, WOUNDS_VERTEX, type Mark } from './wounds.ts';
 
 type Triple = [number, number, number];
 export type Joints = { [K in keyof typeof JOINTS]: Triple };
@@ -129,6 +131,8 @@ export class Real {
   readonly visor = { value: new Vector4(1, 0.55, 0.2, 1) };
   /** The phone in their hand, and whether it's on. It lights whoever reads it. */
   readonly screen = { value: new Vector4(0, 0, 0, 0) };
+  /** What bullets did to them. */
+  readonly wounds = new Wounds();
   private readonly bones: Bone[];
   private readonly turns: Quaternion[];
   private readonly model: Model;
@@ -155,7 +159,11 @@ export class Real {
     }
     const byName = new Map(this.bones.map((b) => [b.name, b]));
     const dress = (from: SkinnedMesh[], shadow: boolean): SkinnedMesh[] => from.map((m) => {
-      const mesh = new SkinnedMesh(m.geometry, shadow ? flat : skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat, m.userData.most as Color, this.screen));
+      // Each part of the file has numbers of its own. Through its bones they become places on the body at rest.
+      const lead = m.skeleton.bones.findIndex((b) => model.lay.has(b.name));
+      const { x, y, z } = model.lay.get(m.skeleton.bones[lead]?.name) ?? v1.set(0, 0, 0);
+      const toRest = new Matrix4().makeTranslation(x, y, z).multiply(m.skeleton.boneInverses[lead] ?? new Matrix4()).multiply(m.bindMatrix);
+      const mesh = new SkinnedMesh(m.geometry, shadow ? flat : skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat, m.userData.most as Color, this.screen, { by: this.wounds, toRest }));
       mesh.frustumCulled = false;
       mesh.bind(new Skeleton(m.skeleton.bones.map((b) => byName.get(b.name)!), m.skeleton.boneInverses), m.bindMatrix);
       mesh.userData.part = m.userData.part as string;
@@ -174,6 +182,11 @@ export class Real {
     const mesh = all.find((m) => (i -= m.geometry.attributes.position.count) < 0)!;
     mesh.getVertexPosition(i + mesh.geometry.attributes.position.count, out);
     return out.applyMatrix4(mesh.matrixWorld);
+  }
+
+  /** A bullet ended here. */
+  mark(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void {
+    this.wounds.add(place, way, zone, mark, this.bones, this.model.lay);
   }
 
   /** Closes a hand that far, and tells how it lies. */
@@ -219,6 +232,7 @@ export class Real {
     });
     const close = far < 7;
     const hidden = this.hood || (shut && this.meshes.near.some((m) => m.userData.part === 'helmet'));
+    if (!shut) this.wounds.unhelm();
     const worn = (m: SkinnedMesh): boolean => m.userData.part === 'helmet' ? shut : m.userData.part !== 'hair' || !hidden;
     for (const m of this.meshes.near) m.visible = close && worn(m);
     for (const m of this.meshes.far) m.visible = !close && worn(m);
@@ -231,6 +245,7 @@ const VERTEX = /* glsl */ `
   varying vec3 vPlace, vNormal;
   varying vec2 vUv;
   varying float vSoft;
+  ${WOUNDS_VERTEX}
   #ifdef SOFT
     attribute vec4 color;
     uniform float most;
@@ -248,6 +263,10 @@ const VERTEX = /* glsl */ `
     #endif
     vec4 p = modelMatrix * vec4(transformed, 1.0);
     vPlace = p.xyz;
+    #ifdef MARKED
+      vRest = (toRest * vec4(position, 1.0)).xyz;
+      vRestN = mat3(toRest) * normal;
+    #endif
     vUv = uv;
     vSoft = 1.0;
     #ifdef SOFT
@@ -258,14 +277,15 @@ const VERTEX = /* glsl */ `
   }`;
 
 /** The scan's own pictures under the city's own light. */
-export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { value: Vector4 }, coat: number, most = new Color(1, 1, 1), screen = { value: new Vector4(0, 0, 0, 0) }): ShaderMaterial {
+export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor: { value: Vector4 }, coat: number, most = new Color(1, 1, 1), screen = { value: new Vector4(0, 0, 0, 0) }, marks?: { by: Wounds; toRest: Matrix4 }): ShaderMaterial {
   const has = (t: unknown, name: string): Record<string, number> => (t ? { [name]: 1 } : {});
   const cloth = m.name === 'coat' || m.name === 'cloth';
   return new ShaderMaterial({
     side: m.side === DoubleSide ? DoubleSide : FrontSide, alphaToCoverage: m.alphaTest > 0,
-    defines: { STEADY: 1, ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
+    defines: { STEADY: 1, ...(marks && !m.name.startsWith('hair') ? { MARKED: 1 } : {}), ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
     uniforms: {
       ...shared, struck, visor, screen, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)).multiply(most) }, most: { value: most.g }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
+      ...(marks ? { marks: marks.by.at, markWays: marks.by.way, markMany: marks.by.many, toRest: { value: marks.toRest } } : {}),
     },
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
@@ -279,6 +299,7 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
       ${LIGHT_PARS}
       ${GRAIN}
       ${SHAPED}
+      ${WOUNDS}
       #ifdef HAIR
         const float HAIRY = 0.2;
       #else
@@ -316,6 +337,9 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
           rough *= o.g;
           metal *= o.b;
           open *= mix(1.0, o.r, 0.7);
+        #endif
+        #ifdef MARKED
+          if (markMany > 0) n = dented(n, marked(color, rough, metal));
         #endif
         rough = clamp(rough, 0.08, 1.0);
         vec3 give = vec3(0.0);

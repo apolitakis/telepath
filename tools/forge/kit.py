@@ -130,6 +130,16 @@ class Kit:
         f = np.concatenate([np.stack([i, i + 1, i + nu + 2], 1), np.stack([i, i + nu + 2, i + nu + 1], 1)])
         self.add(mat, p, smooth(p, f), uv, f)
 
+    def twin(self, mat, thick=0.0008):
+        """The other side of thin sheets, with the same picture."""
+        both = []
+        for v, n, uv, f in self.parts[mat]:
+            back, f = v - n * thick, np.asarray(f)
+            # slivers are dropped here on both sides, or the later cleaning could drop them on one
+            ok = np.min([np.linalg.norm(np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]), axis=1) for q in (v, back)], 0) > 1e-7
+            both.append(((v, n, uv, f[ok]), (back, -n, uv, f[ok][:, ::-1])))
+        self.parts[mat], self.parts['twin-' + mat] = [q for q, _ in both], [q for _, q in both]
+
     def poly(self, mat, points, normal, uv=None):
         """A flat convex outline."""
         p = np.asarray(points, float)

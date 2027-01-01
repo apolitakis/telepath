@@ -125,7 +125,7 @@ def age(s):
     bub = s.noise(0.004, 94, 2)
     s.lay(su, np.array([0.70, 0.70, 0.66]) * (0.55 + 0.6 * bub)[:, None], 0.15)
     s.high += su * bub * 0.003
-    s.lay(su * step(0.5, 0.62, s.noise(0.09, 95)), (0.16, 0.13, 0.09), 0.04)
+    s.lay(su * step(0.55, 0.85, 0.6 * s.noise(0.07, 95, 4) + 0.4 * bub) * 0.85, (0.20, 0.18, 0.15), 0.04)
     for cx, ground, ink, n1, n2, r, h in ((-1.30, '#1f6a8a', '#ffffff', '泡', '食器用', 0.085, 0.30), (-1.10, '#f4efdc', '#1a1a1c', '酢', '業務用', 0.080, 0.28), (-0.30, '#c3161c', '#ffffff', '油落とし', '強力', 0.11, 0.27)):
         s.stamp(a.label(400, 300, lambda d, w, hh: (d.rectangle((0, 0, w, hh), ground), write(d, n1, w / 2, 30, 130 if len(n1) < 3 else 84, ink, 'dela-gothic-one', 400, middle=True), write(d, n2, w / 2, 200, 60, ink, weight=800, middle=True))), (cx, 0.226 + h * 0.4, 0.60 + r), (1, 0, 0), (0, 1, 0), r * 1.5, depth=0.05, rough=0.4, wear=s.of('tag'))
     s.stamp(a.label(520, 480, lambda d, w, h: (write(d, '保温', 100, 40, 76, '#ffb020', weight=800), write(d, '炊飯', 100, 140, 76, '#e8e8e2', weight=800), d.ellipse((40, 70, 80, 110), '#ffb020'), d.ellipse((40, 170, 80, 210), '#3a2a20'), write(d, '50杯', w / 2 + 110, 40, 90, '#e8e8e2', 'bebas-neue', 400))), (1.05, H + 0.125, 0.654), (1, 0, 0), (0, 1, 0), 0.115, depth=0.004, rough=0.3)
@@ -133,11 +133,16 @@ def age(s):
     a.scratches(s, s.of('steel'), 360, seed=96, long=0.10)
     # what's left in the bowls nobody has washed
     dirty = (x < -0.70) * (y > H - 0.30) * (y < H) * (z > 0.17) * (z < 0.80)
-    s.lay(dirty * s.of('inner') * step(0.46, 0.62, s.noise(0.02, 97)) * 0.8, (0.16, 0.07, 0.02), 0.15)
-    wet = step(0.50, 0.58, s.noise(0.020, 98, 3)) * (y > H - 0.01) * (s.G[:, 1] > 0.9) * s.of('steel') * step(0.9, 0.5, np.abs(x + 0.2) / 1.2)
-    s.rough *= 1 - 0.8 * wet
-    s.high += wet * 0.0006
-    lime = step(0.55, 0.75, s.noise(0.015, 99, 4)) * s.of('steel') * (x < 0.1) * (y > 0.5)
-    s.lay(lime * 0.35, (0.55, 0.53, 0.48), 0.6, 0.2)
+    s.lay(dirty * s.of('inner') * step(0.42, 0.85, s.noise(0.016, 97, 5)) * 0.75, (0.20, 0.095, 0.030), 0.12)
+    # drops on the steel round the basins, and the gray film that dried ones leave
+    near = step(1.1, 0.4, np.abs(x + 0.6)) * s.of('steel')
+    up = (s.G[:, 1] > 0.9) * (y > H - 0.01)
+    drops = step(0.70, 0.78, s.noise(0.0045, 98, 2)) * step(0.35, 0.65, s.noise(0.08, 103, 3))
+    s.rough *= 1 - 0.6 * drops * up * near
+    s.high += drops * up * near * 0.0005
+    film = step(0.35, 0.95, s.noise(0.09, 99, 5)) * (y > 0.5) * near
+    s.lay(film * 0.16, (0.55, 0.53, 0.48), 0.5, 0.3)
+    run = step(0.55, 0.85, s.noise(0.010, 104, 3, stretch=(1, 16, 1))) * (s.G[:, 1] < 0.4) * (y > 0.5) * near
+    s.lay(run * 0.20, (0.58, 0.56, 0.50), 0.5, 0.3)
     k_.greasy(s, 0.5, 101)
     a.grime(s, 0.5)

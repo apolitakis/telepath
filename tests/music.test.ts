@@ -3,10 +3,11 @@ import { FEELINGS, loopOf } from '../src/audio/feelings.ts';
 import { Sound } from '../src/audio/index.ts';
 import { Gate } from '../src/audio/gate.ts';
 import { Heat } from '../src/audio/heat.ts';
+import * as instruments from '../src/audio/instruments.ts';
 import { carries, Minds, type Mind } from '../src/audio/minds.ts';
 import type { Mixer } from '../src/audio/mixer.ts';
 import { Player } from '../src/audio/player.ts';
-import { barsOf, notesOf, readBass, type Track } from '../src/audio/song.ts';
+import { barsOf, compose, loudAlone, notesOf, readBass, type Instrument, type Layer, type Track } from '../src/audio/song.ts';
 import { SONGS } from '../src/audio/songs/index.ts';
 import { onSphere, seenFrom } from '../src/audio/space.ts';
 import { flutter, Wings } from '../src/audio/wings.ts';
@@ -41,9 +42,24 @@ describe.each(Object.values(SONGS))('$name', (song) => {
     }
   });
 
+  it('keeps its tunes small, since they play behind a fight', () => {
+    for (const layer of song.layers) {
+      if (layer.kind !== 'tune') continue;
+      const notes = Object.values(layer.tune).flat();
+      const midi = notes.map((n) => n[2]);
+      expect(Math.max(...midi) - Math.min(...midi), layer.name).toBeLessThanOrEqual(7);
+      for (const tune of Object.values(layer.tune)) expect(tune.length, layer.name).toBeLessThanOrEqual(13);
+    }
+  });
+
   it('plays something at every level', () => {
     for (let level = 0; level < 5; level++) expect(song.layers.filter((l) => l.loud[level] > 0).length).toBeGreaterThanOrEqual(3);
   });
+});
+
+it('leaves some fights without any tune', () => {
+  const without = Object.values(SONGS).filter((song) => song.layers.every((l) => l.kind !== 'tune' || (l.loud[3] === 0 && l.loud[4] === 0)));
+  expect(without.length).toBeGreaterThanOrEqual(3);
 });
 
 /** Stands in for every node and method of Web Audio. */
@@ -54,6 +70,57 @@ const pretend = (): { ctx: Record<string, unknown>; mixer: Mixer } => {
 };
 
 const track = (step: (...at: Parameters<Track['step']>) => unknown): Track => ({ song: { ...SONGS.curfew, bpm: 150 }, bars: 8, step: (...at) => void step(...at) });
+
+/** Every pitch each tone of a note is sent to, in order. As in a browser, a pitch read back before the note begins says 440. */
+function pitches(name: string, midi: number, slideTo?: number): number[][] {
+  const { ctx } = pretend();
+  const tones: number[][] = [];
+  ctx.createOscillator = () => {
+    const went: number[] = [];
+    tones.push(went);
+    const to = (hz: number): void => void went.push(hz);
+    const frequency = { value: 440, setValueAtTime: to, exponentialRampToValueAtTime: to, linearRampToValueAtTime: to, setTargetAtTime: to };
+    return new Proxy({ frequency } as Record<string, unknown>, { get: (at, key) => at[key as string] ?? anything, set: () => true });
+  };
+  const s = { ctx, dry: anything, pumped: anything, duck: anything, reverb: anything, echo: anything, end: () => {} } as unknown as instruments.Stems;
+  (instruments as unknown as Record<string, Instrument>)[name](s, 1, { midi: [midi], seconds: 1, v: 1, open: 0.7, slideTo });
+  // Slower than 20 Hz is a wobble, not a tone.
+  return tones.filter((t) => t[0] > 20);
+}
+
+describe('the pitch that comes out', () => {
+  const pitched = ['throb', 'rubber', 'grit', 'deep', 'engine', 'wire', 'braam', 'chop', 'fog', 'machine', 'shimmer', 'brass', 'section', 'stab', 'voices', 'chant', 'sequence', 'beads', 'keys', 'glass', 'solo', 'glow', 'whistle'];
+  it.each(pitched)('%s follows the note it is given', (name) => {
+    const [low, high] = [pitches(name, 45), pitches(name, 52)];
+    expect(low.length).toBeGreaterThan(0);
+    low.forEach((tone, i) => tone.forEach((hz, k) => expect(high[i][k] / hz, `tone ${i}, step ${k}`).toBeCloseTo(2 ** (7 / 12), 2)));
+  });
+  it.each(['throb', 'rubber', 'grit'])('%s slides to the note it is given', (name) => {
+    for (const tone of pitches(name, 45, 52)) expect(tone.at(-1)! / tone[0]).toBeCloseTo(2 ** (7 / 12), 2);
+  });
+  it('ends the lead on its note, with an octave below', () => {
+    expect(pitches('solo', 69).map((tone) => Math.round(tone.at(-1)!))).toEqual([440, 440, 220]);
+  });
+});
+
+describe('an instrument alone', () => {
+  it('plays where its level leaves it out, as loud as at the nearest one that has it', () => {
+    const only = (...loud: number[]): Layer => ({ loud }) as unknown as Layer;
+    expect(loudAlone(only(0, 0, 0, 0.6, 0.9), 0)).toBe(0.6);
+    expect(loudAlone(only(0, 0.3, 0.5, 0.6, 0.9), 2)).toBe(0.5);
+    expect(loudAlone(only(0.4, 0, 0, 0, 0), 4)).toBe(0.4);
+  });
+
+  it('goes out its own way, and the others keep to their level', () => {
+    const heard: string[] = [];
+    const base = SONGS['long-way-up'].layers.find((l) => l.kind === 'tune')!;
+    const layer = (name: string, loud: number[]): Layer => ({ ...base, name, loud, only: undefined, play: (s: unknown) => heard.push(`${name} ${String(s)}`) }) as unknown as Layer;
+    const made = compose({ ...SONGS['long-way-up'], layers: [layer('calm', [1, 1, 1, 1, 1]), layer('lead', [0, 0, 0, 0, 1]), layer('resting', [0, 0, 0, 0, 1])] });
+    const stems = ['one', 'two', 'three'] as unknown as instruments.Stems[];
+    for (let bar = 0; bar < made.bars; bar++) for (let step = 0; step < 16; step++) made.step('all' as unknown as instruments.Stems, 0, bar, step, 0.1, 0, { stems, layers: new Set([1]) });
+    expect([...new Set(heard)].toSorted()).toEqual(['calm one', 'lead two']);
+  });
+});
 
 /** Plays for some seconds at 60 frames each, and hands back every step's time, place and level. A bar lasts 1.6 s. */
 const listen = (seconds: number, each: (player: Player, frame: number) => void) => {

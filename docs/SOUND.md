@@ -34,6 +34,12 @@ Everything is synthesized in `src/audio`, which came from Virulent. Nobody has j
 | `wings.ts` | The paper flutter of a drone, for as long as it flies |
 | `sfx.ts` | Everything else. Spike has three casts and three hits, and `TASTE` says which the game plays |
 
+On Alex's page a click on an instrument plays it alone, and more clicks add others. It rests at some levels: alone it then plays as loud as at the nearest level that has it. Only that page pays for it, with `new Player(mixer, true)`.
+
+Loudness can't show a wrong note: the lead once played an A for every note, and everything measured well. `tests/music.test.ts` holds every pitched instrument to its note, so add a new one to `pitched` there.
+
+**Leads stay small.** The music plays behind a fight, so a tune keeps within a fifth, with at most 13 notes in eight bars, and sits well under the bass. Deep Survey, Nobody Home Upstairs, Curfew and Last Train Down have none at Fight and Losing. What makes those levels fuller is rhythm: `wire`, `chop`, `clang`, `ride`, `braam` and sequencers of odd lengths. A test holds the range.
+
 `npm run sounds` renders it all to `out/sounds` with pictures and loudness. `-- jab curfew` renders only names with those words.
 
 ## Alex's notes

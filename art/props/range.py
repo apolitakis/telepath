@@ -100,7 +100,7 @@ def build(w):
             z = 0.995 + np.where(np.abs(a) < 0.06, 0.0, np.sign(a) * 0.0125) + 0.006 * np.sin(s * 15 + x) * np.abs(a) * np.sign(a)
             return np.stack([x + (s - 0.5) * 0.24 * (1 - 0.14 * np.abs(a)) + 0.004 * np.sin(a * 9), y + 0.006 * np.sin(s * 7), z], 1)
         w.grid('cloth' + c, (0, 0, 0), (0.24, 0, 0), (0, 0.5, 0), 20, 30, bend=drape)
-        w.grid('cloth' + c, (0.24, 0, 0), (0, 0, 0), (0.24, 0.5, 0), 20, 30, bend=lambda p, s, t, f=drape: f(p, 1 - s, t) - np.array([0, 0.0012, 0.0]))
+        w.twin('cloth' + c, 0.0012)
 
 
 def age(s):
@@ -114,7 +114,7 @@ def age(s):
     s.lay(s.of('knob'), t, 0.35)
     wt = s.of('water')
     s.lay(wt, np.array([0.30, 0.27, 0.20]) * (0.7 + 0.5 * s.noise(0.02, 3))[:, None], 0.05)
-    foam = step(0.55, 0.7, s.noise(0.006, 4, 2) * 0.7 + 0.3 * s.noise(0.08, 5))
+    foam = step(0.48, 0.74, s.noise(0.004, 4, 4) * 0.6 + 0.4 * s.noise(0.06, 5))
     s.lay(wt * foam, (0.60, 0.56, 0.46), 0.35)
     s.high += wt * foam * 0.0015
     s.lay(s.of('noodle') + s.of('bone'), t * (0.75 + 0.5 * s.noise(0.008, 6))[:, None], 0.25)

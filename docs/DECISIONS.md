@@ -2,9 +2,23 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Leads keep within a fifth, and four tracks have none in a fight,** 2027-01-01. Alex liked the tracks less with full melodies, and they play behind action. Cut strings, a dirty wire, metal, a ride and a low horn fill Fight and Losing instead. The music takes a quarter more processor time there. Undo with the songs in `src/audio/songs` before this change
+- **The listening page can play any instruments alone,** 2027-01-01. Alex heard a lead that only played one note, and was right. Picking one that rests here skips to the next part that has it. Undo `solo` in `src/listen/main.ts`
 - **Water ripples and blurs what lies in it,** 2027-01-01. Alex found the reflections jagged, too sharp and without any waves. Near things stay crisp, high ones blur, gusts cross the puddles, and every step leaves a ring. Water drips from cables here and there, but it doesn't rain. Undo `mirrored` in `src/render/night-paint.ts`, or calm it with `much` in `src/render/ripples.ts`
+- **The demonstration plays the real game with an invisible player,** 2027-01-01. Alex asked to see every power without touching anything. A film would be wrong after the next change, and this can't be: a test plays every scene and asks for what it should show. 28 scenes in `src/content/demo.ts`. Undo by taking `watch` out of `src/app/main.ts`
+- **In the demonstration the hands aren't yours until you ask,** 2027-01-01. Next, next system, and one key that hands you the same people and powers. It has no mouse capture, so it can run on a second screen. A clip or a note holds it, and it goes on by itself once the clip is left. Undo `perform` in `src/app/main.ts`
 - **Street things come as a set with a story each,** 2027-01-01. A lamp, traffic lights, a delivery van and a bus stop for the crossing, all with invented names. The bus stop sells your memories, and the van promises quick delivery and quick forgetting. Undo by deleting the cards and scripts in `art/props`
+- **The noodle bar has a kitchen that works,** 2027-01-01. A stove with soup that has been topped up for 41 years, a cold counter with toppings, shelves of stock and a sink with a mountain of bowls stand behind the counter, and a grill is still hot on a table outside. Undo in `PROPS`, `src/content/night.ts`
+- **The night corner gets street things of its own,** 2027-01-01. Phone box, post box, hydrant, road works, van, bicycles, newspapers, two street lamps and two trees. They stand along the edges and block the way as boxes, so the break-ins play as before. Undo in `STANDS`, `src/content/block.ts`
+- **A clip can carry a note, written into the file itself,** 2027-01-01. Alex asked for it. The words stand under the picture and in the GIF's bytes, so they can't get lost on the way to the page or the chat. Undo `noted` in `src/app/clip.ts`
+- **Esc closes the menu as well as opening it,** 2027-01-01. Alex asked for it. Browsers keep the mouse for about a second after Esc, so the game asks again until it gets it, and a click always does. Undo `chase` in `src/app/main.ts`
+- **Eyes and hands move with the frame, not with the tick,** 2027-01-01. At 240 pictures a second the 60 steps of a crouch showed, and the smoothing for stairs fought it: the view turned back 28 times in one crouch. Undo in `look`, `src/app/main.ts`
+- **In a climb the hands stay on the edge,** 2027-01-01. Alex saw them rise into the sky. They reach up, lie flat where the real edge is, and go down past your eyes as you come up. A climb takes about a third longer, so that it can be seen. Undo `onEdge` in `src/render/hands.ts`
+- **Edges are smoothed after the film curve, and haze follows them,** 2027-01-01. The haze was worked out at half size and laid over a sharp picture, so a dark board before it came out in steps. Edges is a setting, and its highest level draws the picture half again as large. Sharpness starts at the screen's own pixels now. Undo `rise` in `src/render/night-air.ts` and `edges` in `src/render/finish.ts`
+- **Thin round things shine softly,** 2027-01-01. A pipe three pixels wide showed its brightest side in every other pixel, as a row of dots. Undo `bends` in `src/render/night-paint.ts`
+- **Plants grow in earth, without their pots,** 2027-01-01. Pots stood sunk in solid planters. `bed` in `src/render/dress/green.ts` makes a rim, earth and plants for any planter. Undo there
 - **A second map, the crossing, beside the plaza,** 2027-01-01. Alex asked for a larger, connected map with several skyscrapers and sidewalks between them. Two streets cross, a tower stands on every corner, and the station, the street, the skywalk and the roofs each join all four. The plaza stays as it is. Pick it under Place, or with `?map=crossing`. Undo by taking `CROSSING` out of `src/content/areas.ts`
+- **Cars keep left in the crossing, and every light is red for them,** 2027-01-01. The traffic light is a model with one state painted in, so everybody on foot crosses at once, in any direction. Undo `SIGNALS` in `src/content/district.ts`
 - **Every corner of the crossing can be reached on four levels,** 2027-01-01. Towers in a row with empty sidewalks between them would only be longer. Now each way has a second one above or below it, and `tests/district.test.ts` walks them
 - **Each large screen shows something else,** 2027-01-01. A face, an eye that looks for somebody, and an afternoon at the sea that somebody sold. Undo in `src/render/night-city.ts`
 - **Baked light lies in files of its own beside the page,** 2027-01-01. The guide gives a page 16 MiB, and ours was at 16.2 and growing with every look. Now it is 1.6 MB and opens sooner, and a map's light is fetched on the way there. Undo `unpack` in `src/render/light.ts`
@@ -113,3 +127,16 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Towers are built from copied parts,** because Alex asked for more polygons and sharper surfaces on them. Six kinds of fronts, each with its own frames, sills, balconies, railings, cooling units and pipes, drawn whole within 40 meters and as outlines to 180. They wear the street's photographs. Undo with the setting Towers on Plain, or per part in `PARTS`, `src/lab/art/grow/fronts.ts`
 - **Windows on the towers mirror one picture of the city,** taken once from the middle of the map, so cars that fly past don't show in them. Undo in `mirrors`, `src/render/night-city.ts`
 - **Signs color the wall they hang on,** each part by its four nearest. They are plain lamps without shadows. Undo in `glows`, `src/render/night-city.ts`
+
+
+## Guns, on trial
+
+- **The player can hold a gun.** Alex asked to try it on 1 January and doubts that it stays, so this overrides the default in `SPEC.md`. The setting Guns turns all of it off. To delete it: `src/sim/guns.ts`, `src/content/guns.ts`, `src/audio/guns.ts`, `src/render/guns.ts`, `litter.ts` and `wounds.ts`, `tests/guns.test.ts`, `art/props/pistol*` and `public/props/pistol*`, then what no longer compiles
+- **The bullet goes where the barrel points, not where you look.** The dot shows it. Nothing is rolled behind your back: a miss is a hand that wandered
+- **Listen steadies it.** Only a trained mind within 18 m helps, a helmet doesn't stop it, a Listener who shuts you up does
+- **Four plates on a guard, each with its own count.** Under a broken one is yellow fiber, so you can see where to aim from across the plaza. A pistol needs about 8 hits in the chest for a guard and 3 for a bystander
+- **The gun and Spike share a button.** With the gun in your hand it fires, put away it's Spike. No sixth thing to hold in mind
+- **Keys:** `Z` or right on the cross takes the gun out, puts it away, and takes one from a fallen guard. `R` or X loads it. So `R` only starts over while your hand is empty, and Minds on a controller moved to the page of tools
+- **No guns during lessons**
+- **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
+

@@ -2,13 +2,14 @@
  * What stands and hangs in the night city. Real things in real sizes: wall coolers, downpipes, shutters, sign frames.
  * Nearly all of it is gray, rusty or black. Color comes from the signs in src/content/night.ts and from what people sell.
  */
-import { SCOOTERS, TAXI } from '../../content/block.ts';
+import { SCOOTERS, TAXI, UP } from '../../content/block.ts';
 import { SHINES, type Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { each, FRONTS, onFront, stalls, type Front } from './common.ts';
 import { tubesOf } from './letters.ts';
 import { rooms } from './night-rooms.ts';
 import { rooftop } from './night-roof.ts';
+import { bed } from './green.ts';
 import { blend, hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
@@ -33,6 +34,11 @@ export function night(s: Shape): void {
   overhead(s);
   roofs(s);
   rooftop(s, { front, cooler, posters });
+  // What somebody still waters, in what used to be hedges.
+  for (const [i, [x0, z0, x1, z1, top, rim]] of ([
+    [-12.6, 11.6, -10, 12.8, 0.85], [13, 13.4, 15.8, 14.6, 0.85], [-4.6, -4.4, -2, -3.4, 0.95], [6.6, -4.4, 9.2, -3.4, 0.95],
+    [19.6, 11.7, 22.4, 14.9, 0.55, 0.2], [26.5, 17.5, 29.2, 21.2, 0.55, 0.2], [12.6, -11, 13.5, -9, 0.6], [-27.9, 12, -27, 21, 1.8], [3.4, -9.6, 5.6, -9.1, UP + 1.2],
+  ] as const).entries()) bed(s, x0, z0, x1, z1, top, `bed ${i}`, rim);
   rooms(s);
 }
 
@@ -360,6 +366,15 @@ function bar(s: Shape): void {
     return [-26 + x * 0.9 * k, [2.1, 2.25, 3.1][Math.round(v * 2)], 0.4 + z * 3 * k];
   }, { mat: 'steel', color: 0x8a8c8b }, () => [-26, 2.4, 0.4]);
   s.box(-26.4, 3.05, -0.1, -25.6, 4.1, 0.9, { mat: 'steel', color: 0x8a8c8b }, 0.02);
+  // A gutter for the fat round its lip, folded seams up the front, grease filters inside and a collar where the duct begins.
+  for (const x of [-26.9, -25.1]) s.box(x - 0.035, 2.07, -2.64, x + 0.035, 2.125, 3.44, STEEL, 0.012);
+  for (const z of [-2.6, 3.4]) s.box(-26.9, 2.07, z - 0.035, -25.1, 2.125, z + 0.035, STEEL, 0.012);
+  for (const z of [-1.4, -0.2, 1, 2.2]) s.tube([[-25.09, 2.13, z], [-25.09, 2.25, z], [-25.675, 3.1, 0.4 + (z - 0.4) * 0.35]], 0.011, { mat: 'steel', color: 0x8a8c8b }, 6);
+  for (let i = 0; i < 6; i++) s.put([-26.3, 2.5, -2.05 + i * 0.98], [0, 0, 0], 1, () => {
+    for (let k = 0; k < 9; k++) s.box(-0.26 + k * 0.062, k * 0.034, -0.44, -0.222 + k * 0.062, k * 0.034 + 0.012, 0.44, STEEL, 0.003);
+    for (const z of [-0.455, 0.455]) s.tube([[-0.28, -0.01, z], [0.3, 0.31, z]], 0.012, DARK, 6);
+  });
+  s.box(-26.44, 3.07, -0.14, -25.56, 3.14, 0.94, STEEL, 0.01);
   for (const z of [-2.5, -1, 0.5, 2, 3.5]) s.put([-20.25, 0, z], [0, 0, 0], 1, () => {
     s.box(-0.215, 0.001, -0.215, 0.215, 0.012, 0.215, DARK, 0.004);
     s.lathe([[0.2, 0.62], [0.215, 0.64], [0.21, 0.69], [0.15, 0.705], [0, 0.705]], { mat: 'lacquer', color: 0x7d1812 }, { round: 18 });

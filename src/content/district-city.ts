@@ -1,5 +1,5 @@
 import type { Area, AreaRoom, Lane } from './area.ts';
-import { AW, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EDGE, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, ROAD, SHELTERS, SIGNALS, STOOD, WALK } from './district.ts';
+import { AW, BOOTHS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, ROAD, SHELTERS, SIGNALS, STOOD, TREES, WALK } from './district.ts';
 import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.ts';
 
 /** The crossing by night: what shines in it, what its rooms are made of, and the towers on it and around it. */
@@ -30,6 +30,8 @@ const board = ([x, y, z, w, h, way, color, power]: Row, i: number): Shine => ({ 
 const lamp = (x: number, y: number, z: number, color: number, power: number, w = 0.7, d = 0.35): Shine => ({ at: [x, y, z], size: [w, d], way: 'down', color, power, kind: 'lamp' });
 const [EX, EZ] = EDGE;
 
+/** Maps of the underground: the middle of their back. */
+const MAPS = [[-21.8, DEEP + 1.55, -14, 0], [-23.98, DEEP + 1.55, 5.6, 90], [1, DEEP + 1.6, 6, 180], [8.52, DEEP + 1.55, -20, 90]] as const;
 /** Every street has hues of its own, and every sign one that its neighbors don't have. */
 const SHINES: readonly Shine[] = [
   // The screens: on the Registry's tower, on the twins' podium, and over the mall.
@@ -91,6 +93,10 @@ const SHINES: readonly Shine[] = [
     const [[tx, tz], [px, pz]] = [placed(x, z, turn, 0, 0.7), placed(x, z, turn, 1.37, 0.27)];
     return [{ ...lamp(tx, 2.28, tz, 0xe6f2ff, 46, turn % 180 === 0 ? 3.3 : 0.1, turn % 180 === 0 ? 0.1 : 3.3), own: true }, { at: [px, 1.22, pz], size: [1.13, 1.71], way: turn, color: 0xd6dcff, power: 1.5, kind: 'box', own: true }];
   }),
+  // Phone boxes, maps of the underground, and the strings of bulbs in the trees.
+  ...BOOTHS.map(([x, y, z]): Shine => ({ ...lamp(x, y + 2.16, z, 0xfff0d6, 44, 0.5, 0.5), own: true })),
+  ...MAPS.map(([x, y, z, turn]): Shine => { const [u, v] = placed(x, z, turn, 0, 0.16); return { ...lamp(u, y + 0.64, v, 0xf0f4ff, 9, turn % 180 === 0 ? 1.4 : 0.08, turn % 180 === 0 ? 0.08 : 1.4), own: true }; }),
+  ...TREES.map(([x, z]): Shine => ({ ...lamp(x, 3.3, z, 0xffb869, 22, 1.2, 1.2), own: true })),
   // A bulb under the roof of every stall.
   ...DISTRICT_STALLS.map(([x, z], i): Shine => lamp(x, 2.35, z, i % 5 === 3 ? 0xe9fff4 : 0xffb46a, 30, 0.55, 0.55)),
   // Over back doors, and along the alleys.
@@ -142,10 +148,11 @@ const TOWERS: readonly Tower[] = ((): Tower[] => {
 
 /** Props without a box: over heads, flat on walls, or too low to stop at. */
 const hung = (file: string, list: readonly (readonly [x: number, y: number, z: number, turn: number])[], size?: number): Prop[] => list.map(([x, y, z, turn]) => ({ file, at: [x, y, z], turn, size }));
-const some = (n: number): number => { const v = Math.abs(Math.sin(n * 12.9898) * 43758.5453); return v - Math.floor(v); };
 const PROPS: readonly Prop[] = [
   ...STOOD.map(({ file, x, y, z, turn, size }): Prop => ({ file, at: [x, y, z], turn, size })),
   ...([['streetlamp', LAMPS], ['signal', SIGNALS], ['shelter', SHELTERS]] as const).flatMap(([file, list]) => list.map(([x, z, turn]): Prop => ({ file, at: [x, 0, z], turn }))),
+  ...BOOTHS.map(([x, y, z, turn]): Prop => ({ file: 'booth', at: [x, y, z], turn })), ...GATES.map((z): Prop => ({ file: 'gate', at: [-2.4, DEEP, z], turn: -90 })),
+  ...hung('wallmap', MAPS),
   ...hung('cctv', [[-17.4, 3.5, -10.35, 0], [-26.4, 3.5, -10.35, 0], [-12.35, 3.5, -19.6, 90], [-12.35, 3.5, -25.2, 90], [-40.6, 2.7, -34.15, 180], [12.35, 3.3, -13.4, -90], [25.2, 4, 29.85, 180], [45.2, 4, 29.85, 180], [-13.85, 2.9, 21.2, 90], [-38, 9.6, -16.7, 180], [-23.85, -1.4, -5, 90], [16.9, -1.5, 5.85, 180], [39.85, -1.4, 4.6, -90], [-4.5, -1.4, -13.3, 0], [33.2, 4.4, -10.3, 0]]),
   ...hung('transformer', [[28.95, 4.1, -25, 90], [31.95, 4.4, -12, -90], [46.1, 5, -42, 90], [-46.15, 5.4, -20, -90], [-62.1, 5, 16, -90]]),
   ...hung('hood', [[25.4, 3, -26.15, 180], [29.1, 3, -17.6, 90], [22.2, 3, -50.15, 180], [44, 3, -50.15, 180]]),
@@ -155,22 +162,6 @@ const PROPS: readonly Prop[] = [
     return { file: 'meter', at: [x + Math.cos(a) * along, y + (i % 2) * 0.42, z - Math.sin(a) * along], turn };
   })),
   ...hung('manhole', [[-3.4, ROAD, -22, 0], [3.2, ROAD, 27, 40], [1.4, ROAD, -44, 80], [-24, ROAD, 1.6, 10], [30, ROAD, -1.8, 60], [52, ROAD, 2, 30], [-46, ROAD, -2.4, 0], [30.4, 0, -28, 20], [47.6, 0, -36, 70], [-28, 0, -35.5, 0]].map(([x, y, z, t]) => [x, y + 0.012, z, t] as const)),
-  // Something green in every planter, and nobody knows who waters it.
-  ...DISTRICT.filter((b) => b.skin === 'planter').flatMap((b, k) => {
-    const alongX = b.x1 - b.x0 > b.z1 - b.z0;
-    const long = Math.max(b.x1 - b.x0, b.z1 - b.z0);
-    const [mx, mz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
-    const wide = Math.min(b.x1 - b.x0, b.z1 - b.z0);
-    const rows = wide > 1.8 ? 2 : 1;
-    const n = Math.max(2, Math.round(long / 0.78));
-    return Array.from({ length: n * rows }, (_, i): Prop => {
-      const r = (q: number): number => some(k * 31 + i * 7 + q);
-      const t = ((Math.floor(i / rows) + 0.5 + (r(1) - 0.5) * 0.4) / n - 0.5) * (long - 0.5);
-      const off = (rows === 2 ? (i % 2 ? 0.28 : -0.28) * wide : 0) + (r(2) - 0.5) * 0.2;
-      const low = r(5) < 0.58;
-      return { file: low ? 'plant-low' : 'plant-tall', at: [mx + (alongX ? t : off), b.y1 - (low ? 0.45 : 0.55), mz + (alongX ? off : t)], turn: r(3) * 360, size: low ? 1.2 + r(4) * 0.5 : 0.95 + r(4) * 0.45 };
-    });
-  }),
 ];
 
 const VENTS: Area['vents'] = [

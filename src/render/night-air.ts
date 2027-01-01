@@ -1,4 +1,4 @@
-import { HalfFloatType, LinearFilter, Matrix4, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
+import { HalfFloatType, LinearFilter, Matrix4, NearestFilter, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { AIR_PARS } from '../content/probes.ts';
 import { Press } from '../lab/art/grow/surfaces.ts';
@@ -10,11 +10,14 @@ export class NightAir {
   readonly whole = new WebGLRenderTarget(8, 8, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
   private readonly half = new WebGLRenderTarget(8, 8, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
   private readonly soft = new WebGLRenderTarget(8, 8, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+  /** Both in the size of the picture, with edges where the picture has them: the glow and the shadow, and the smoke. */
+  private readonly full = new WebGLRenderTarget(8, 8, { count: 2, type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter });
   readonly smoke: Smoke;
   private readonly press: Press;
   private readonly eye;
   private readonly look;
   private readonly blur;
+  private readonly rise;
   private readonly join;
 
   constructor(renderer: WebGLRenderer, color: Texture, depth: Texture) {
@@ -73,6 +76,22 @@ export class NightAir {
         }
         o = sum / all;
       }`, { ...this.eye, from: { value: this.half.texture } });
+    // Every pixel takes what its neighbors at half size say, but only from those at its own depth. Otherwise a dark edge before a bright haze comes out in steps.
+    this.rise = Press.shader(/* glsl */ `layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; ${place} uniform sampler2D soft, smoke;
+      vec4 near4(sampler2D from, float z) {
+        ivec2 size = textureSize(from, 0);
+        vec2 p = u * vec2(size) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p));
+        vec4 sum = vec4(0.0); float all = 0.0;
+        for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) {
+          ivec2 at = clamp(i + ivec2(x, y), ivec2(0), size - 1);
+          vec2 off = abs(vec2(x, y) - f);
+          float d = deep(textureLod(depth, (vec2(at) + 0.5) / vec2(size), 0.0).r);
+          float w = (max(0.0, 1.6 - off.x) * max(0.0, 1.6 - off.y) + 1e-3) * (exp(-abs(d - z) * 14.0 / min(z, 60.0)) + 1e-5);
+          sum += w * texelFetch(from, at, 0); all += w;
+        }
+        return sum / all;
+      }
+      void main() { float z = deep(textureLod(depth, u, 0.0).r); o0 = near4(soft, z); o1 = near4(smoke, z); }`, { ...this.eye, soft: { value: this.soft.texture }, smoke: { value: this.smoke.target.texture } });
     this.join = Press.shader(/* glsl */ `out vec4 o; uniform sampler2D from, soft, depth, smoke;
       void main() {
         vec3 c = texture(from, u).rgb; vec4 s = texture(soft, u);
@@ -80,11 +99,9 @@ export class NightAir {
         // Only your hands are left in the depth by now, and they are too close for any of this.
         if (texture(depth, u).r < 1.0) { o = vec4(c, 1.0); return; }
         float bright = dot(c, vec3(0.3, 0.6, 0.1));
-        // Half as sharp as the picture, it gets its edges back from four soft looks.
-        vec2 px = 0.5 / vec2(textureSize(smoke, 0));
-        vec4 m = 0.25 * (texture(smoke, u + px) + texture(smoke, u - px) + texture(smoke, u + vec2(px.x, -px.y)) + texture(smoke, u + vec2(-px.x, px.y)));
+        vec4 m = texture(smoke, u);
         o = vec4((c * mix(s.a, 1.0, smoothstep(0.7, 2.5, bright))) * (1.0 - m.a) + m.rgb + s.rgb, 1.0);
-      }`, { from: { value: color }, soft: { value: this.soft.texture }, depth: { value: depth }, smoke: { value: this.smoke.target.texture } });
+      }`, { from: { value: color }, soft: { value: this.full.textures[0] }, depth: { value: depth }, smoke: { value: this.full.textures[1] } });
   }
 
   /** You are on another map, with other vents. */
@@ -94,6 +111,7 @@ export class NightAir {
 
   resize(width: number, height: number): void {
     this.whole.setSize(width, height);
+    this.full.setSize(width, height);
     this.smoke.resize(width, height);
     for (const t of [this.half, this.soft]) t.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
   }
@@ -107,6 +125,7 @@ export class NightAir {
     press.run(this.look, this.half);
     press.run(this.blur, this.soft);
     this.smoke.draw(camera);
+    press.run(this.rise, this.full);
   }
 
   /** After the hands. */

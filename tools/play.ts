@@ -81,8 +81,8 @@ for (const line of script.split(/[,\n;]/).map((l) => l.trim()).filter(Boolean)) 
     }, rest);
   } else if (what === 'wait') await step(Number(rest[0]));
   else if (what === 'shot') await shoot(rest[0]);
-  else if (what === 'film') for (let i = 0; i < Number(rest[0]); i += 5) {
-    await step(5, { buttons: bits(rest.slice(1)) });
+  else if (what === 'film') for (let i = 0; i < Number(rest[0]); i += Number(process.env.EVERY ?? 5)) {
+    await step(Number(process.env.EVERY ?? 5), { buttons: bits(rest.slice(1)) });
     await shoot();
   } else throw new Error(`Don't know "${what}"`);
 }

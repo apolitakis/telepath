@@ -1,4 +1,4 @@
-import { boom, chant, engine, fog, glass, grit, hat, heart, highTom, keys, kick, lowTom, machine, midTom, openHat, shaker, snare, solo, stab, throb, whistle } from '../instruments.ts';
+import { boom, chant, chop, clang, engine, fog, glass, grit, hat, heart, highTom, keys, kick, lowTom, machine, midTom, openHat, sequence, shaker, snare, stab, throb, whistle, wire } from '../instruments.ts';
 import { fill, once, type Song, type Tune } from '../song.ts';
 
 const Dm9 = [50, 57, 62, 64, 65];
@@ -11,18 +11,16 @@ const BbOverD = [50, 58, 62, 65];
 const GmOverD = [50, 58, 62, 67];
 const DmLow = [50, 57, 60, 65];
 
-/** It climbs a little farther every time, looks around, and goes back in. */
+/** Three steps up, and back down. Then it listens whether anybody heard. */
 const a: Tune = [
-  [0, 0, 74, 6], [0, 6, 76, 2], [0, 8, 77, 8], [1, 0, 76, 4], [1, 4, 74, 4], [1, 8, 69, 8],
-  [2, 0, 74, 6], [2, 6, 76, 2], [2, 8, 77, 4], [2, 12, 81, 4], [3, 0, 79, 12],
-  [4, 0, 82, 6], [4, 6, 81, 2], [4, 8, 79, 4], [4, 12, 77, 4], [5, 0, 79, 4], [5, 4, 77, 4], [5, 8, 74, 8],
-  [6, 0, 76, 6], [6, 6, 77, 2], [6, 8, 76, 4], [6, 12, 74, 4], [7, 0, 76, 14],
+  [0, 0, 74, 6], [0, 6, 76, 2], [0, 8, 77, 8], [1, 0, 74, 14],
+  [4, 0, 74, 6], [4, 6, 76, 2], [4, 8, 77, 8], [5, 0, 74, 14],
+  [6, 0, 76, 30],
 ];
 const b: Tune = [
-  [0, 0, 81, 8], [0, 8, 79, 4], [0, 12, 77, 4], [1, 0, 72, 12],
-  [2, 0, 79, 8], [2, 8, 77, 4], [2, 12, 76, 4], [3, 0, 72, 4], [3, 4, 74, 10],
-  [4, 0, 77, 8], [4, 8, 76, 4], [4, 12, 74, 4], [5, 0, 81, 12],
-  [6, 0, 77, 6], [6, 6, 79, 2], [6, 8, 81, 4], [6, 12, 82, 4], [7, 0, 81, 14],
+  [0, 0, 72, 12], [0, 12, 74, 4], [1, 0, 72, 14],
+  [4, 0, 74, 6], [4, 6, 76, 2], [4, 8, 77, 8], [5, 0, 74, 14],
+  [6, 0, 74, 30],
 ];
 
 /** A bass that will not stop walking, one finger on a keyboard, and something whistling upstairs. */
@@ -39,15 +37,16 @@ export const nobodyHome: Song = {
     { name: 'Engine room', kind: 'bass', play: engine, loud: [0, 0.5, 0.8, 0, 0.7], line: ['0 - - - | - - - - | - - - - | - - - -'] },
     { name: 'Walking bass', kind: 'bass', play: throb, loud: [0.65, 0.85, 1, 0, 0], line: ['0 . 0 . | 0 . 0 . | 0 . 0 . | 0 . 0 .', '0 . 0 . | 0 . 0 . | 0 . 0 . | 7 . 10 .'] },
     { name: 'Running bass', kind: 'bass', play: grit, loud: [0, 0, 0, 1, 1.05], line: ['0^ 0 12 0 | 0 0 12 0 | 0^ 0 12 0 | 0 0 12 0', '0^ 0 12 0 | 0 0 12 0 | 0^ 0 12 0 | 7 7 10 10'] },
-    { name: 'One finger', kind: 'arp', play: keys, loud: [0.75, 0, 0.8, 0.6, 0.6], beat: 'x..x..x.x..x..x.', steps: [12, 19, 15, 24, 19, 15], long: 3 },
+    { name: 'One finger', kind: 'arp', play: keys, loud: [0.75, 0, 0.8, 0.9, 0.9], beat: 'x..x..x.x..x..x.', steps: [12, 19, 15, 24, 19, 15], long: 3 },
     { name: 'The same, unsure', kind: 'arp', play: keys, loud: [0, 0.85, 0, 0, 0], beat: 'x.....x.........', steps: [12, 15, 12, 10], long: 3 },
+    { name: 'The same, in wire', kind: 'arp', play: wire, loud: [0, 0, 0, 0.8, 1], beat: 'x..x..x.x..x..x.', steps: [12, 19, 15, 24, 19, 15], long: 2, up: -12, moves: 0.5 },
+    { name: 'Up the stairs', kind: 'arp', play: sequence, loud: [0, 0, 0, 0.55, 0.75], beat: 'x-x-x-x-x-x-x-x-', steps: [12, 15, 19, 24, 27, 24, 19], long: 1, moves: 0.6 },
     { name: 'Whistle', kind: 'tune', play: whistle, loud: [0.7, 0, 0, 0, 0], only: 'ab', tune: { a, b } },
-    { name: 'Lead', kind: 'tune', play: solo, loud: [0, 0, 0, 1, 1], tune: { a, b } },
-    { name: 'Lead above', kind: 'tune', play: solo, loud: [0, 0, 0, 0, 0.4], tune: { a, b }, up: 12 },
-    { name: 'Cold light', kind: 'arp', play: glass, loud: [0.4, 0.5, 0.6, 0, 0], beat: '............x.......x...........', steps: [24, 31, 27, 34], long: 4 },
+    { name: 'Cold light', kind: 'arp', play: glass, loud: [0.4, 0.5, 0.6, 0.4, 0.4], beat: '............x.......x...........', steps: [24, 31, 27, 34], long: 4 },
     { name: 'String machine', kind: 'chord', play: machine, loud: [0, 0, 0.45, 0.6, 0.9], beat: once(32), long: 32 },
     { name: 'Chant', kind: 'chord', play: chant, loud: [0, 0, 0, 0, 0.9], beat: 'x.........x.....', long: 5 },
     { name: 'Stabs', kind: 'chord', play: stab, loud: [0, 0, 0, 0.7, 0.85], beat: 'x.....x.........................', long: 2 },
+    { name: 'Cut strings', kind: 'chord', play: chop, loud: [0, 0, 0, 0.5, 0.8], beat: 'x.xx..x.x.xx..xx', long: 1, moves: 0.4 },
     { name: 'Pulse', kind: 'drum', play: heart, loud: [0, 0.8, 0.95, 0, 0], beat: 'x..-............' },
     { name: 'Ticks', kind: 'drum', play: hat, loud: [0, 0.4, 0.6, 0.8, 0.9], beat: 'x.-.x.-.x.-.x.-x' },
     { name: 'Grains', kind: 'drum', play: shaker, loud: [0.3, 0.3, 0.5, 0.6, 0.7], beat: '-.x.-.x.-.x.-.xx' },
@@ -58,6 +57,7 @@ export const nobodyHome: Song = {
     { name: 'Second kick', kind: 'drum', play: kick, loud: [0, 0, 0, 0, 0.8], beat: '....x.......x.x.' },
     { name: 'Snare', kind: 'drum', play: snare, loud: [0, 0, 0, 0.9, 1], beat: '....X.......X...' },
     { name: 'Open hat', kind: 'drum', play: openHat, loud: [0, 0, 0, 0.5, 0.8], beat: '..x...x...x...x.' },
+    { name: 'Pipes', kind: 'drum', play: clang, loud: [0, 0, 0, 0.5, 0.75], beat: '...x......x.............x.......' },
     { name: 'Far below', kind: 'drum', play: boom, loud: [0, 0, 0.7, 0.6, 0.9], beat: once(32) },
   ],
 };

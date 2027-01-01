@@ -17,6 +17,9 @@ class Bytes {
   short(n: number): void {
     this.put(n & 255, n >> 8);
   }
+  all(list: Uint8Array): void {
+    for (let i = 0; i < list.length; i += 4096) this.put(...list.subarray(i, i + 4096));
+  }
   text(s: string): void {
     for (const c of s) this.put(c.charCodeAt(0));
   }
@@ -183,4 +186,56 @@ export async function gif(pictures: readonly Uint8ClampedArray[], width: number,
   }
   out.put(0x3b);
   return out.done();
+}
+
+/** What comes before the first picture: the head, 256 colors, and the order to start over at the end. */
+const HEAD = 13 + 768 + 19;
+
+/**
+ * The same file with a strip of words under its pictures, and the words themselves in its bytes, where they can be read
+ * without looking. `strip` is red, green, blue and one more, as wide as the file. Nothing is packed again, so it takes no time.
+ */
+export function captioned(file: Uint8Array, strip: Uint8ClampedArray, tall: number, words: string): Uint8Array<ArrayBuffer> {
+  const width = file[6] | (file[7] << 8);
+  const height = file[8] | (file[9] << 8);
+  const colors = Array.from({ length: 255 }, (_, i) => file.subarray(13 + i * 3, 16 + i * 3));
+  const near = new Map<number, number>();
+  const index = new Uint8Array(width * tall);
+  for (let i = 0; i < index.length; i++) {
+    const [r, g, b] = [strip[i * 4], strip[i * 4 + 1], strip[i * 4 + 2]];
+    const key = cell(r, g, b);
+    let at = near.get(key);
+    if (at === undefined) {
+      const off = colors.map(([x, y, z]) => (x - r) ** 2 + (y - g) ** 2 + (z - b) ** 2);
+      near.set(key, (at = off.indexOf(Math.min(...off))));
+    }
+    index[i] = at;
+  }
+  const out = new Bytes();
+  out.all(file.subarray(0, HEAD));
+  out.put(0x21, 0xfe);
+  const text = new TextEncoder().encode(words);
+  for (let i = 0; i < text.length; i += 255) out.put(Math.min(255, text.length - i), ...text.subarray(i, i + 255));
+  out.put(0);
+  // The first picture, and then the words, which nothing paints over.
+  const end = afterPicture(file, HEAD);
+  out.all(file.subarray(HEAD, end));
+  out.put(0x21, 0xf9, 4, 0x04, 2, 0, 0, 0, 0x2c, 0, 0);
+  out.short(height);
+  out.short(width);
+  out.short(tall);
+  out.put(0);
+  pack(index, out);
+  out.all(file.subarray(end));
+  const done = out.done();
+  done[8] = (height + tall) & 255;
+  done[9] = (height + tall) >> 8;
+  return done;
+}
+
+/** Where a picture ends that starts at a place: what it says about time, where it goes, and its blocks. */
+function afterPicture(file: Uint8Array, from: number): number {
+  let at = from + 8 + 10 + 1;
+  while (file[at] !== 0) at += file[at] + 1;
+  return at + 1;
 }

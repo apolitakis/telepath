@@ -1,4 +1,5 @@
 import { voice, type Mixer } from './mixer.ts';
+import { sample } from './samples.ts';
 import { hiss, tone, type Sound } from './sfx.ts';
 import { chain, distort, filter, gain, noise, osc, percussive, sweep, vary } from './synth.ts';
 
@@ -169,13 +170,17 @@ const burst: Sound = (m, t, options) => {
   rubble(m, to, t + 0.1, 9, 0.7, 0.4);
 };
 
-/** A bullet stops, and rings as if the air were glass. */
+/** A bullet stops in the air, like a fist in a mattress. No note and no ring: Alex wanted it dull. */
 const stopped: Sound = (m, t, options) => {
-  const to = voice(m, options, 0.6);
-  const p = [1, 1.122, 1.335][Math.floor((vary(1) / 2) * 2.99)];
-  for (const [by, much] of [[1, 0.34], [2.76, 0.16], [5.4, 0.07]]) tone(m, to, 'sine', t, 1174.7 * p * by, 1174.7 * p * by * 0.996, 0.6 / by ** 0.4, much, 0.001);
-  tone(m, to, 'sine', t, 210, 90, 0.1, 0.6, 0.001);
-  hiss(m, to, t, 'bandpass', 5200, 900, 2, 0.16, 0.5, 0.001);
+  const to = voice(m, options, 0.12);
+  const p = vary(0.1);
+  weight(m, to, t, 112 * p, 43 * p, 0.17, 0.78);
+  hiss(m, to, t, 'lowpass', 1100, 170, 0.7, 0.08, 0.9, 0.0015);
+  const thick = filter(m.ctx, 'lowpass', 620, 0.6);
+  thick.connect(to);
+  sample(m.ctx, thick, t, 'hands', 'things', 'flesh', { rate: 0.62, peak: 1.3, loose: 0.08 });
+  // The air it was stopped by gives a little.
+  gust(m, to, t + 0.02, 120, 260, 0.05, 0.26, 0.45);
 };
 const spill: Sound = (m, t, options) => {
   const to = voice(m, options, 0.25);

@@ -172,7 +172,16 @@ const shot: Sound = (m, t, options) => {
 /** How loud each is against the rest. Your own shot stays under a guard's: it's the weaker gun. */
 const mixed = (level: number, sound: Sound): Sound => (m, t, options) => sound(m, t, { ...options, volume: (options.volume ?? 1) * level });
 
+/** A bullet stops, and rings as if the air were glass. */
+const stopped: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.6);
+  const p = [1, 1.122, 1.335][Math.floor((vary(1) / 2) * 2.99)];
+  for (const [by, much] of [[1, 0.34], [2.76, 0.16], [5.4, 0.07]]) tone(m, to, 'sine', t, 1174.7 * p * by, 1174.7 * p * by * 0.996, 0.6 / by ** 0.4, much, 0.001);
+  tone(m, to, 'sine', t, 210, 90, 0.1, 0.6, 0.001);
+  hiss(m, to, t, 'bandpass', 5200, 900, 2, 0.16, 0.5, 0.001);
+};
+
 export const OLD_GUNS = {
-  shot, fire: mixed(0.72, fire), dry, draw, stow, load: mixed(0.75, load), loaded: mixed(0.8, loaded), rob: mixed(0.75, rob), toss, clatter: mixed(0.8, clatter),
+  stopped, shot, fire: mixed(0.72, fire), dry, draw, stow, load: mixed(0.75, load), loaded: mixed(0.8, loaded), rob: mixed(0.75, rob), toss, clatter: mixed(0.8, clatter),
   hole: mixed(0.9, hole), ping, plate: mixed(0.85, plate), flesh,
 } satisfies Record<string, Sound>;

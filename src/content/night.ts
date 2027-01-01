@@ -202,12 +202,6 @@ export const PROPS: readonly Prop[] = [
   ...STANDS.map(([file, x, z, turn]): Prop => ({ file, at: [x, 0, z], turn })),
   ...SCOOTERS.map(([x, z, turn]): Prop => ({ file: 'scooter', at: [x, 0, z], turn })),
   ...BOLLARDS.map(([x, z], i): Prop => ({ file: 'bollard', at: [x, 0, z], turn: i * 90 })),
-  // Plants somebody still waters, in what used to be hedges.
-  ...([[-12.7, 11.5, -9.9, 12.9, 0.85], [12.9, 13.3, 15.9, 14.7, 0.85], [-4.7, -4.5, -1.9, -3.3, 0.95], [6.5, -4.5, 9.3, -3.3, 0.95], [19.6, 11.8, 22.4, 13.2, 0.55], [19.6, 13.4, 22.4, 14.8, 0.55], [26.6, 17.6, 29.2, 19.2, 0.55], [26.6, 19.4, 29.2, 21, 0.55]] as const).flatMap(([x0, z0, x1, z1, y], b) => [0, 1, 2, 3, 4].map((i): Prop => {
-    const k = (n: number): number => { const v = Math.abs(Math.sin((b * 7 + i * 3 + n) * 12.9898) * 43758.5453); return v - Math.floor(v); };
-    const low = i % 2 === 0;
-    return { file: low ? 'plant-low' : 'plant-tall', at: [x0 + 0.42 + ((i + (k(1) - 0.5) * 0.3) / 4) * (x1 - x0 - 0.84), y - (low ? 0.5 : 0.6), (z0 + z1) / 2 + (k(2) - 0.5) * 0.16], turn: k(3) * 360, size: low ? 1.15 + k(4) * 0.35 : 0.85 + k(4) * 0.2 };
-  })),
 ];
 
 /** Where steam comes up: place, how wide, how high it gets, how thick. */

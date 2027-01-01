@@ -1,4 +1,4 @@
-import { createStems, impact, riser, type Stems } from './instruments.ts';
+import { createStems, impact, ownStems, riser, type Stems } from './instruments.ts';
 import type { Mixer } from './mixer.ts';
 import type { Track } from './song.ts';
 
@@ -8,6 +8,9 @@ const AHEAD = 0.25;
 /** Plays one track, moving between its levels only on bar lines. */
 export class Player {
   private readonly mixer: Mixer;
+  private readonly split: boolean;
+  private own: ReturnType<typeof ownStems>[] = [];
+  private alone: ReadonlySet<number> = new Set();
   private track: Track | null = null;
   private stems: Stems | null = null;
   private out: GainNode | null = null;
@@ -24,8 +27,10 @@ export class Player {
   /** When each bar begins, from the one being heard to the last one scheduled. */
   private marks: { t: number; bar: number; level: number }[] = [];
 
-  constructor(mixer: Mixer) {
+  /** With `split`, every instrument gets a way out of its own, and `solo` works. The game does without. */
+  constructor(mixer: Mixer, split = false) {
     this.mixer = mixer;
+    this.split = split;
   }
 
   /** `from` is the time of its first note, if that should be later than now. */
@@ -36,6 +41,8 @@ export class Player {
     this.out = ctx.createGain();
     this.out.connect(this.mixer.music);
     this.stems = createStems(ctx, this.out, this.mixer.hall, 15 / track.song.bpm);
+    this.own = this.split ? track.song.layers.map(() => ownStems(this.stems!)) : [];
+    this.solo(new Set(), 0);
     this.next = Math.max(ctx.currentTime + 0.1, from);
     this.over = null;
     this.at = 0;
@@ -75,6 +82,12 @@ export class Player {
     this.track = this.stems = this.out = null;
   }
 
+  /** Only these instruments are heard, by their place in the song. None means all of them. */
+  solo(layers: ReadonlySet<number>, seconds = 0.012): void {
+    this.alone = layers;
+    if (seconds > 0) this.own.forEach((o, i) => o.level(layers.size === 0 || layers.has(i) ? 1 : 0, seconds));
+  }
+
   /** Takes effect at the next bar line. */
   setLevel(level: number): void {
     this.wanted = level;
@@ -110,7 +123,7 @@ export class Player {
         this.marks = this.marks.filter((_, i) => (this.marks[i + 1]?.t ?? Infinity) > now);
         this.marks.push({ t: this.next - step * sd, bar, level: this.level });
       }
-      track.step(stems, this.next, bar, step, sd, this.level);
+      track.step(stems, this.next, bar, step, sd, this.level, this.split ? { stems: this.own.map((o) => o.stems), layers: this.alone } : undefined);
       this.next += sd;
       this.at++;
     }

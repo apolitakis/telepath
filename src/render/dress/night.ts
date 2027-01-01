@@ -2,7 +2,7 @@
  * What stands and hangs in the night city. Real things in real sizes: wall coolers, downpipes, shutters, sign frames.
  * Nearly all of it is gray, rusty or black. Color comes from the signs in src/content/night.ts and from what people sell.
  */
-import { SCOOTERS, TAXI } from '../../content/block.ts';
+import { SCOOTERS, TAXI, UP } from '../../content/block.ts';
 import { SHINES, type Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
 import { each, FRONTS, onFront, stalls, type Front } from './common.ts';
@@ -10,6 +10,7 @@ import { tubesOf } from './letters.ts';
 import { dining } from './night-bar.ts';
 import { rooms } from './night-rooms.ts';
 import { rooftop } from './night-roof.ts';
+import { bed } from './green.ts';
 import { blend, hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
@@ -35,6 +36,11 @@ export function night(s: Shape): void {
   overhead(s);
   roofs(s);
   rooftop(s, { front, cooler, posters });
+  // What somebody still waters, in what used to be hedges.
+  for (const [i, [x0, z0, x1, z1, top, rim]] of ([
+    [-12.6, 11.6, -10, 12.8, 0.85], [13, 13.4, 15.8, 14.6, 0.85], [-4.6, -4.4, -2, -3.4, 0.95], [6.6, -4.4, 9.2, -3.4, 0.95],
+    [19.6, 11.7, 22.4, 14.9, 0.55, 0.2], [26.5, 17.5, 29.2, 21.2, 0.55, 0.2], [12.6, -11, 13.5, -9, 0.6], [-27.9, 12, -27, 21, 1.8], [3.4, -9.6, 5.6, -9.1, UP + 1.2],
+  ] as const).entries()) bed(s, x0, z0, x1, z1, top, `bed ${i}`, rim);
   rooms(s);
 }
 

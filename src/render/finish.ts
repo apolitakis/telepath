@@ -2,6 +2,7 @@ import {
   AdditiveBlending, Color, DepthTexture, HalfFloatType, LinearFilter, ShaderMaterial, Uniform, Vector2, Vector4, WebGLRenderTarget,
   type IUniform, type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Area } from '../content/area.ts';
 import type { Settings } from '../app/settings.ts';
@@ -52,6 +53,16 @@ export class Finish {
     open: new Uniform(1),
   };
   private much = 1;
+  /** The picture as the screen would show it, before its last steps are smoothed, and after. */
+  private readonly shown = [0, 1].map(() => new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }));
+  private readonly smooth = new SMAAPass();
+  private readonly shrink: FullScreenQuad;
+  /** 0 as it comes, 1 smoothed, 2 drawn larger and smoothed. */
+  private edges = 1;
+  /** How much larger than the screen it is drawn. */
+  get larger(): number {
+    return this.edges > 1 ? 1.5 : 1;
+  }
   private air: NightAir | null = null;
   private area: Area | null = null;
   private readonly down: FullScreenQuad;
@@ -160,10 +171,26 @@ export class Finish {
             c = mix(c, vec3(0.012, 0.01, 0.03), wet);
           }
           gl_FragColor = vec4(c, 1.0);
-          #include <colorspace_fragment>
+          gl_FragColor = sRGBTransferOETF(gl_FragColor);
           gl_FragColor.rgb += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
         }`,
     }));
+    // Nine soft looks at a larger picture, so that lines thinner than a pixel stay whole.
+    this.shrink = new FullScreenQuad(new ShaderMaterial({
+      uniforms: { from: new Uniform(this.shown[1].texture) }, vertexShader: CORNER, depthTest: false, depthWrite: false,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D from;
+        varying vec2 vUv;
+        void main() {
+          vec2 px = 0.75 / vec2(textureSize(from, 0));
+          vec3 c = texture2D(from, vUv).rgb * 4.0;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) if (x != 0 || y != 0) c += texture2D(from, vUv + vec2(x, y) * px).rgb * (x == 0 || y == 0 ? 2.0 : 1.0);
+          gl_FragColor = vec4(c / 16.0, 1.0);
+        }`,
+    }));
+    this.smooth.clear = true;
+    // Dark against a little less dark is most of this city, so it has to notice less than the usual contrast.
+    (Reflect.get(this.smooth, '_materialEdges') as ShaderMaterial).defines.SMAA_THRESHOLD = '0.035';
   }
 
   /** The look's own colors. */
@@ -189,12 +216,15 @@ export class Finish {
 
   use(settings: Settings): void {
     this.air?.smoke.use(settings.smoke);
+    this.edges = settings.edges;
     this.mood.glows.value = [0.08, 0.16, 0.34][settings.glow] * this.much;
   }
 
   resize(width: number, height: number): void {
     this.frame.setSize(width, height);
     this.air?.resize(width, height);
+    for (const t of this.shown) t.setSize(width, height);
+    this.smooth.setSize(width, height);
     this.steps.forEach((t, i) => t.setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1))));
   }
 
@@ -224,8 +254,16 @@ export class Finish {
       source = target;
     }
     for (let i = STEPS - 1; i > 0; i--) this.pass(this.up, this.steps[i], this.steps[i - 1]);
-    r.setRenderTarget(null);
+    r.setRenderTarget(this.edges > 0 ? this.shown[0] : null);
     this.last.render(r);
+    if (this.edges > 0) {
+      this.smooth.renderToScreen = this.edges === 1;
+      this.smooth.render(r, this.shown[1], this.shown[0], 0, false);
+    }
+    if (this.edges > 1) {
+      r.setRenderTarget(null);
+      this.shrink.render(r);
+    }
     r.autoClear = autoClear;
   }
 

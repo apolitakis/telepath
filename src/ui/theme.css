@@ -90,6 +90,12 @@ kbd .full { fill: currentColor; }
 .lesson .dots .now { background: var(--sign); }
 .lesson .do { margin-top: 11px; font: 400 22px/1.35 'Dela Gothic One', sans-serif; }
 .lesson .do kbd { font-size: 17px; vertical-align: 0.1em; margin: 0 3px; border-color: var(--sign); color: var(--sign); }
+.demo { left: 34px; transform: none; width: min(500px, 92vw); }
+.demo .do { min-height: 1.35em; }
+.demo .why { min-height: 1.4em; }
+.demo .ways { margin-top: 13px; gap: 22px; }
+.demo .ways .skip { margin: 0; }
+.demo.pressed .do kbd { background: var(--sign); color: var(--ink); }
 .lesson.away { visibility: hidden; }
 .lesson .why { margin-top: 6px; }
 .lesson .why kbd { margin: 0 3px; }
@@ -104,7 +110,11 @@ kbd .full { fill: currentColor; }
 @keyframes playing { 0% { opacity: 0; transform: translateX(-14px); } 8%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 .strip.clip { width: min(560px, 100vw); }
+.strip.clip > * { flex: none; }
+@media (max-height: 800px) { .strip.clip { padding-top: 24px; } .strip.clip h1 { font-size: 40px; margin-bottom: 16px; } }
 .film { display: block; width: 100%; margin-bottom: 26px; background: #000; }
+.strip.clip textarea { display: block; width: 100%; height: 62px; margin: -8px 0 20px; resize: none; border: 0; border-bottom: 2px solid var(--paper); background: none; font: inherit; font-size: 17px; color: inherit; outline: none; }
+.strip.clip textarea:disabled { opacity: 0.7; border-color: transparent; }
 div.film { height: 6px; }
 div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
 

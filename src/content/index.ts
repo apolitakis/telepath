@@ -10,3 +10,4 @@ export { ALL, COURSE, DECK, LIFT, ROOF_PEOPLE, ROOFTOP, TEACHERS } from './roof.
 export { SYSTEMS } from './systems.ts';
 export { KINDS } from './people.ts';
 export { OFFERED, SITUATIONS } from './situations.ts';
+export { DEMO } from './demo.ts';

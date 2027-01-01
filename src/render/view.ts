@@ -37,6 +37,9 @@ export interface Eyes {
   yaw: number; pitch: number; roll: number;
   /** 0 to 1 in the middle of a flight into somebody else's head. */
   rush?: number;
+  /** How far along a step is, and how low you crouch, smooth between two ticks. */
+  stride?: number;
+  low?: number;
 }
 
 /** One map as it is drawn: its walls, what hangs on them, its doors, and the city around it. Made when you first go there, and kept. */
@@ -231,11 +234,13 @@ export class View {
   private fit(): void {
     const [w, h] = [innerWidth, innerHeight];
     const ratio = Math.min(devicePixelRatio, [1, 1.5, 2][this.settings.detail]) * (this.settings.detail === 0 ? 0.8 : 1) * this.scale;
-    if (this.size[0] === w && this.size[1] === h && this.size[2] === ratio && this.size[3] === this.settings.water) return;
-    this.size = [w, h, ratio, this.settings.water];
+    const fine = ratio * this.finish.larger;
+    const size = [w, h, ratio, fine, this.settings.water];
+    if (size.every((v, i) => v === this.size[i])) return;
+    this.size = size;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h);
-    this.finish.resize(Math.round(w * ratio), Math.round(h * ratio));
+    this.finish.resize(Math.round(w * fine), Math.round(h * fine));
     this.wet.scale = [0.4, 0.6, 0.8][this.settings.detail] * [0.75, 1, 1.25][this.settings.water];
     this.wet.resize(Math.round(w * ratio), Math.round(h * ratio));
     this.camera.aspect = this.handCamera.aspect = w / h;
@@ -269,6 +274,7 @@ export class View {
 
   /** Without `paint` everything moves on and nothing is drawn, for tools that skip ahead. */
   draw(world: World, eyes: Eyes, seconds: number, part = 1, listening = false, paint = true): void {
+    this.finish.use(this.settings);
     this.fit();
     clouds.length = 0;
     shared.time.value = seconds;
@@ -276,7 +282,6 @@ export class View {
     for (const p of world.people) if (!p.kind.flies) tread(p, seconds, p.yaw);
     rings.waterSamples.value = [6, 14, 24][this.settings.water];
     this.finish.mood.time.value = seconds;
-    this.finish.use(this.settings);
     this.camera.layers[this.settings.smoke === 0 ? 'enable' : 'disable'](FLAT);
     // The setting names the width of the view, which is what players compare.
     const wide = (this.settings.fov * Math.PI) / 180;
@@ -297,7 +302,7 @@ export class View {
     const me = world.player;
     this.pace += (Math.min(1, Math.hypot(me.vx, me.vz) / 5) * (me.grounded ? 1 : 0) - this.pace) * Math.min(1, passed * 9);
     this.air += ((me.grounded ? 0 : Math.max(-1, Math.min(1, -me.vy / 8))) - this.air) * Math.min(1, passed * 9);
-    this.hands.update(passed, this.camera, eyes, { stride: (me.strode / 1.9) * Math.PI, pace: this.pace, air: this.air, low: me.low, health: me.health }, seconds, this.settings);
+    this.hands.update(passed, this.camera, eyes, { stride: eyes.stride ?? 0, pace: this.pace, air: this.air, low: eyes.low ?? me.low, health: me.health }, seconds, this.settings);
     this.handCamera.position.copy(this.camera.position);
     this.handCamera.quaternion.copy(this.camera.quaternion);
     this.finish.mood.open.value = this.open;

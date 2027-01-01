@@ -1,5 +1,6 @@
 /** The roof across the canal: what a house keeps up there, and what people brought up to stay a while. */
 import { BULBS } from '../../content/night.ts';
+import { bed } from './green.ts';
 import { BEDS, DUCTS, LIFT, ROOF, SEATS } from '../../content/roof.ts';
 import { ART } from './art.ts';
 import type { Front } from './common.ts';
@@ -108,11 +109,7 @@ function deck(s: Shape, cooler: Tools['cooler'], posters: Tools['posters']): voi
   for (let x = -12; x < 28; x += 2.02) s.put([x, R + 0.93, 64.68], [0, 0, 0], [1, 0.62, 1], () => s.thing('railing'));
   s.tube(Array.from({ length: 60 }, (_, i): V3 => [-12.9 + i * 0.7, R + 0.06 + 0.02 * Math.sin(i * 1.7), 64.98 + 0.04 * Math.sin(i * 0.9)]), 0.03, CABLE, 5);
   // What somebody waters.
-  BEDS.forEach(([x0, z0, x1, z1], b) => {
-    const long = z1 - z0;
-    for (let k = 0; k < long / 0.55; k++) s.put([(x0 + x1) / 2 + r.range(-0.12, 0.12), R + (k % 2 ? 0.3 : 0.2), z0 + 0.35 + k * 0.55], [0, r.range(0, 360), 0], 1 + 0.35 * r.next(), () => s.thing((k + b) % 3 === 0 ? 'plant-low' : 'plant-tall'));
-    s.box(x0 - 0.03, R + 0.68, z0 - 0.03, x1 + 0.03, R + 0.73, z1 + 0.03, DARK, 0.015);
-  });
+  BEDS.forEach(([x0, z0, x1, z1], b) => bed(s, x0, z0, x1, z1, R + 0.7, `roof ${b}`));
   // A skylight: somebody's ceiling.
   s.put([13.2, R + 0.5, 66.9], [0, 0, 0], 1, () => {
     for (let i = 0; i < 4; i++) {

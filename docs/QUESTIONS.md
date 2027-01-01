@@ -25,3 +25,4 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Does the night city run smoothly on the Mac?** Default: everything stays on. The first thing to turn down would be the mirrored street
 - **Does the gun stay?** Default: it's on until Alex has played with it. Claude would keep the borrowed aim and the fear, and could do without the rest
 - **Should the gun be something you find, not something you have?** Default: you have it from the start, so that it's quick to try
+- **Is a climb too slow now?** Default: a third longer than before, 0.4 seconds for a wall as high as your chest

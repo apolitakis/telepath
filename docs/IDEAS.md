@@ -310,7 +310,23 @@ What they have of you is a drawing. Each report adds lines to it, and when nobod
 
 **Verdict:** the good part is the moment after a power, when you look around for who saw it. Every vehicle has a person in it, and that made the tank more interesting than its gun: you can fight it, or make its gunner sad. Whether five steps come too fast or too slowly is for Alex to say. All the numbers are in `src/content/alarm.ts`.
 
-## Round 21: what does a city full of cars give somebody who flies?
+## Round 21: what flies off your hands?
+
+Alex liked the particles behind you in flight, and asked what they are, what else could be made of them, and for a shotgun and a flame breath as a start.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Color is what people gave away | Everybody hands the Registry what is too much for them. It hangs in the air, and you give it back | **Keep.** It explains the gray city, the screens, flying and the fallen in one sentence. All of it in `docs/VIVID.md` |
+| Burst | Press. Everybody in front of you gets a whole summer at once. An eighth of your Focus | **Keep.** It is the shotgun Alex asked for. At four meters a group of guards goes over |
+| Stream | Hold on. It fills people up, and who is full runs over onto the next | **Keep.** As plain damage over time it was a hose. Running over makes you look for whoever stands in the middle |
+| Stains that stay | Every power colors what it touches | **Keep, the best of the round.** After a fight the street shows what happened |
+| Sparks of light | | Dropped. All the color became white glare. Petals cover each other instead |
+| Burst only when you let go of the button | So that holding on could be a pure Stream | Dropped. The hand has to answer at once |
+| The color does what it is | The next round: stand in red and get angry. And the strange one: signs that wake up when color hits them | Waiting, in `docs/VIVID.md` |
+
+Unproven until Alex plays: whether Burst has enough weight, and whether the city gets too colorful after ten minutes
+
+## Round 22: what does a city full of cars give somebody who flies?
 
 **Question:** Alex wants more cars, better ones, and some that have landed. A thousand more of the same hull would be a screensaver. What makes them worth looking at twice, and worth something to a player?
 

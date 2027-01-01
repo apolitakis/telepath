@@ -14,11 +14,12 @@
  *   borrow and give are one gesture for four things: a feeling, the memory of you, somebody's legs, or a whole self.
  *          The left hand takes it out of a mind, holding it has its price, and the right hand puts it into another
  *
- * Four whole systems live in files of their own:
+ * Five whole systems live in files of their own:
  *   whom and wish     suggest.ts: you pick who and point at what, and they think it was their idea
  *   dream and send    mirage.ts:  you set down something that isn't there, and send it across the street
  *   join and conduct  choir.ts:   minds sing along with you, and you lead them all at once
  *   hold and push     lucid.ts:   the ones that change your own mind: weight, bullets and time are only habits
+ *   pour and burst    vivid.ts:   color, given back all at once
  *
  * One rule holds for all of them: minds that are tied count as one.
  */
@@ -33,9 +34,10 @@ import { DT, PLAIN, type Gait } from './player.ts';
 import { moveBody } from './solid.ts';
 import { mindAhead } from './spike.ts';
 import { whom, wish } from './suggest.ts';
+import { burst, pour, stepVivid, type Flow } from './vivid.ts';
 import { eyesOf, tell, tellHand, type World } from './world.ts';
 
-export type HalfId = 'take' | 'throw' | 'tie' | 'knot' | 'place' | 'trade' | 'forget' | 'echo' | 'enter' | 'twitch' | 'borrow' | 'give' | 'whom' | 'wish' | 'dream' | 'send' | 'join' | 'conduct' | 'hold' | 'push';
+export type HalfId = 'take' | 'throw' | 'tie' | 'knot' | 'place' | 'trade' | 'forget' | 'echo' | 'enter' | 'twitch' | 'borrow' | 'give' | 'whom' | 'wish' | 'dream' | 'send' | 'join' | 'conduct' | 'hold' | 'push' | 'pour' | 'burst';
 /** What Borrow takes, in the order of the keys. */
 export const THINGS = ['feeling', 'memory', 'legs', 'self'] as const;
 export type Thing = (typeof THINGS)[number];
@@ -105,9 +107,12 @@ export interface Powers {
   grip: Grip | null;
   slow: number;
   spent: boolean;
+  /** Vivid: a hand that pours, and whose color your hands have, or nobody's. */
+  flow: Flow | null;
+  hue: Feeling | null;
   /** Whether you fly with any powers in your hands, and not with Lucid alone. */
   wings: boolean;
-  /** Lucid with only its five plain powers: leap, fly, slow time, stop bullets, strike. Nothing else is there. */
+  /** Only the plain powers: leap, fly, slow time, stop bullets, strike, burst and stream. Nothing else is there. */
   basic: boolean;
   /** The last mind each hand reached, for the eyes to follow. */
   last: Record<Side, number>;
@@ -128,7 +133,7 @@ export function newPowers(old?: Powers): Powers {
   return {
     left: old?.left ?? null, right: old?.right ?? null, rest: { left: 0, right: 0 }, rested: { left: 1, right: 1 }, want: { left: 0, right: 0 },
     carry: null, wires: [], loose: -1, draft: null, ride: null, trail: [], echo: null, blank: 0, hushed: 0, turned: 0, last: { left: -1, right: -1 },
-    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, wings: old?.wings ?? true, basic: old?.basic ?? false,
+    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, flow: null, hue: old?.hue ?? null, wings: old?.wings ?? true, basic: old?.basic ?? false,
   };
 }
 
@@ -155,7 +160,7 @@ export function gaitOf(w: World, listening: boolean): Gait {
   const free = lucid(w);
   // While time crawls you crawl less than everybody else.
   const slow = (s.draft || s.dream ? 0.55 : free ? 1 + s.slow * 0.9 : listening ? 0.62 : 1) * (1 - s.choir.length * 0.045);
-  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: free || s.wings, free, tricks: free && !s.basic, busy: s.slow > 0 || s.grip !== null };
+  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: free || s.wings, free, tricks: free && !s.basic, busy: s.slow > 0 || s.grip !== null || (s.flow?.t ?? 0) > 0 };
 }
 
 /** Everybody tied to this one, themselves first. The player is 0. */
@@ -225,7 +230,7 @@ export function idle(w: World): boolean {
 }
 
 /** How far each half rings in a Listener's ears, in meters. */
-const LOUD: Record<HalfId, number> = { take: 14, throw: 18, tie: 9, knot: 10, place: 11, trade: 22, forget: 20, echo: 7, enter: 14, twitch: 14, borrow: 14, give: 14, whom: 5, wish: 11, dream: 10, send: 6, join: 12, conduct: 8, hold: 12, push: 20 };
+const LOUD: Record<HalfId, number> = { take: 14, throw: 18, tie: 9, knot: 10, place: 11, trade: 22, forget: 20, echo: 7, enter: 14, twitch: 14, borrow: 14, give: 14, whom: 5, wish: 11, dream: 10, send: 6, join: 12, conduct: 8, hold: 12, push: 20, pour: 16, burst: 20 };
 
 /** A cast is heard by those who listen for it, unless a crowd hums around whoever cast it. */
 export function ring(w: World, far: number): void {
@@ -260,7 +265,7 @@ export function hush(w: World, p: Person, who: number): boolean {
   } else {
     if (s.ride) leave(w, true);
     s.hushed = 270;
-    s.carry = s.draft = s.echo = s.memory = s.dream = s.swell = s.grip = null;
+    s.carry = s.draft = s.echo = s.memory = s.dream = s.swell = s.grip = s.flow = null;
     s.wires = [];
     s.mirages = [];
     s.choir = [];
@@ -301,7 +306,7 @@ export function stepPowers(w: World, input: InputFrame): void {
     if (s.want[hand] > 0) s.want[hand]--;
     if (w.player.pressed & BUTTON[hand]) s.want[hand] = 10;
     const half = s[hand];
-    if (!half || s.want[hand] === 0 || s.rest[hand] > 0 || s.draft || s.dream || s.swell || s.grip?.hand === hand) continue;
+    if (!half || s.want[hand] === 0 || s.rest[hand] > 0 || s.draft || s.dream || s.swell || s.grip?.hand === hand || (s.flow?.hand === hand && s.flow.t > 0)) continue;
     s.want[hand] = 0;
     if (s.echo && half === 'echo') endEcho(w);
     else if (!idle(w)) nothing(w, input, hand);
@@ -315,6 +320,7 @@ export function stepPowers(w: World, input: InputFrame): void {
   stepMirages(w, input);
   stepChoir(w, input);
   stepLucid(w, input);
+  stepVivid(w, input);
   stepWires(w);
   stepRide(w, input);
   stepKnots(w, input);
@@ -330,7 +336,7 @@ export function wheel(s: Powers): { list: readonly string[]; at: number; set(i: 
 }
 
 const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
-  whom, wish, dream, send, join, conduct, hold, push,
+  whom, wish, dream, send, join, conduct, hold, push, pour, burst,
   take(w, input, hand) {
     const p = aimed(w, input);
     tire(w, hand, p ? 26 : 14);

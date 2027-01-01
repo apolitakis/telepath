@@ -75,7 +75,7 @@ export class Lucid {
     this.puffs.push({ at: at.clone(), wide, high, much, age: 0, life, seed: Math.random() * 20, ring });
   }
 
-  private shock(at: Vector3, far: number, much: number, life: number, way: Vector3 | null = null): void {
+  shock(at: Vector3, far: number, much: number, life: number, way: Vector3 | null = null): void {
     this.shocks.push({ at: at.clone(), way, far, age: 0, life, much });
   }
 

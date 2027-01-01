@@ -16,6 +16,7 @@ Everything in the game that somebody else made, and where it came from. All of i
 | Surfaces `Bricks060`, `Concrete008`, `Concrete028`, `Concrete034`, `DiamondPlate001`, `Fabric019`, `Fabric031`, `Marble012`, `Metal009`, `Metal041A`, `PaintedPlaster004`, `PaintedWood009C`, `Plastic010`, `Rubber004`, `Tiles132A`, `Wood048` | ambientCG, by way of npm `com.mavrodiev.asset-library` 1.4.0 |
 | Surfaces `clean_asphalt`, `rock_face_03` | Poly Haven, by way of the same package |
 | Surfaces `concrete_pavement_02`, `large_floor_tiles_02`, `plaster_grey_04` in 2K, and `covered_car` | Poly Haven, `dl.polyhaven.org` |
+| Cloths `poly_wool_herringbone`, `rough_linen`, `denim_fabric_05`, `jogging_melange`, in gray, on the people | Poly Haven, `dl.polyhaven.org` |
 | Props `metal_stool_03`, `hanging_industrial_lamp`, `potted_plant_01`, `potted_plant_02`, `planter_box_02` | Poly Haven, by way of npm `fitout-assets` 1.2.0 |
 | Rooms behind the windows: `hotel_room`, `childrens_hospital`, `lythwood_lounge`, `combination_room`, `st_fagans_interior`, `wooden_lounge`, `fireplace`, `anniversary_lounge`, `phone_shop`, `colorful_studio`, `hospital_room`, `reading_room`, `gym_01`, `comfy_cafe`, `vintage_measuring_lab`, `cinema_lobby` | Poly Haven, by way of the public `kubric-public` bucket, `assets/HDRI_haven` |
 | The human body: base shape, targets, skins, eyes, lashes, shoes and skeleton, in `public/people` | MakeHuman and MPFB (Data Collection AB, Joel Palmius, Jonas Hauquier), by way of npm `ara3d-data` 1.4.0 and PyPI `anny` 0.6.2 |

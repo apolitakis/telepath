@@ -60,8 +60,8 @@ class Person:
             k = self.materials[name]; m = {'name': k.get('as', name), 'pbrMetallicRoughness': {'metallicFactor': k.get('metal', 1. if 'orm' in k else 0.), 'roughnessFactor': k.get('rough', 1.)}}; pbr = m['pbrMetallicRoughness']
             if 'color' in k: pbr['baseColorTexture'] = picture(k['color'], 80)
             if 'tint' in k: pbr['baseColorFactor'] = [*k['tint'], 1][:4]
-            if 'orm' in k: pbr['metallicRoughnessTexture'] = picture(k['orm'], 74); m['occlusionTexture'] = picture(k['orm'], 74)
-            if 'normal' in k: m['normalTexture'] = {**picture(k['normal'], 76), 'scale': k.get('bump', 1.)}
+            if 'orm' in k: pbr['metallicRoughnessTexture'] = picture(k['orm'], 68); m['occlusionTexture'] = picture(k['orm'], 68)
+            if 'normal' in k: m['normalTexture'] = {**picture(k['normal'], 70), 'scale': k.get('bump', 1.)}
             if 'glow' in k: m['emissiveTexture'] = picture(k['glow'], 80); m['emissiveFactor'] = [1, 1, 1]
             if k.get('cut'): m['alphaMode'] = 'MASK'; m['alphaCutoff'] = k['cut']
             if k.get('blend'): m['alphaMode'] = 'BLEND'
@@ -131,7 +131,7 @@ def far(o, most=15000, px=1024):
 
 class Plates:
     """Plates share one atlas. Each has a drawing of its own, or another plate's."""
-    def __init__(self, person, material, grain, size=2048, **age): self.o, self.m, self.grain, self.size, self.age, self.todo = person, material, grain, size, age, []
+    def __init__(self, person, material, grain, size=2048, thread=None, **age): self.thread = thread; self.o, self.m, self.grain, self.size, self.age, self.todo = person, material, grain, size, age, []
     def put(self, p, name, draw=None, w=None, base=None, only=None, tint=(1, 1, 1), **age): self.todo.append((p, name, draw, w, base or {}, only, tint, {**age, 'mesh': self.o.mesh}))
     def tuck(self, p, f, gap=.004, reach=.045, skip=()):
         """Presses cloth down under the plates that lie on it."""
@@ -153,6 +153,10 @@ class Plates:
             if w + 2 * g > n or y + h + 2 * g > n: return None
             out[k] = x + g, y + g, w, h; x += w + 2 * g; row = max(row, h + 2 * g)
         return out
+    def woven(self, f, px, mm=270):
+        """Lays a scanned cloth over a drawing, so that a pocket has the threads of the coat it's on."""
+        from relief import wrap
+        k = max(8, int(mm * px)); g, n = (cv2.resize(a, (k, k), interpolation=cv2.INTER_AREA) for a in self.thread); hw = f['color'].shape[:2]; f['color'] = np.clip(f['color'] * wrap(g, hw, (0, 0))[..., None], 0, 1); q = f['normal'] + wrap(n, hw, (0, 0)) * [1, 1, 0]; f['normal'] = q / np.linalg.norm(q, axis=-1, keepdims=True)
     def close(self, glow=(1, .45, .1), **k):
         from concurrent.futures import ThreadPoolExecutor
         size = self.size; wh = {}
@@ -163,7 +167,7 @@ class Plates:
         def draw(i, name):
             _, _, d, _, base, _, _, age = first[name]; shine = age.get('glow', (1, 1, 1)); age = {k: v for k, v in age.items() if k not in ('mesh', 'glow', 'hole', 'away')}; s = R.Sheet(*wh[name], px, **base); s.w, s.h = at[name][2:]; s.__init__(s.w / px / 1000 + 1e-7, s.h / px / 1000 + 1e-7, px, **base)
             if d: d(s)
-            f = R.finish(s, self.grain, seed=i + 1, **{**self.age, **age}); x, y, w0, h0 = at[name]; g = 5; pad = lambda a: cv2.copyMakeBorder(np.asarray(a, np.float32), g, g, g, g, cv2.BORDER_REPLICATE).reshape(s.h + 2 * g, s.w + 2 * g, -1); here = np.s_[y - g:y + s.h + g, x - g:x + s.w + g]; color[here], normal[here], orm[here], light[here] = (pad(f[k]) for k in ('color', 'normal', 'orm', 'glow')); light[here] *= np.array(shine)
+            f = R.finish(s, self.grain, seed=i + 1, **{**self.age, **age}); self.thread and self.woven(f, px); x, y, w0, h0 = at[name]; g = 5; pad = lambda a: cv2.copyMakeBorder(np.asarray(a, np.float32), g, g, g, g, cv2.BORDER_REPLICATE).reshape(s.h + 2 * g, s.w + 2 * g, -1); here = np.s_[y - g:y + s.h + g, x - g:x + s.w + g]; color[here], normal[here], orm[here], light[here] = (pad(f[k]) for k in ('color', 'normal', 'orm', 'glow')); light[here] *= np.array(shine)
         with ThreadPoolExecutor(4) as ex: list(ex.map(lambda a: draw(*a), enumerate(first)))
         for p, name, _, w, _, only, tint, age in self.todo:
             self.o.mesh = age['mesh']

@@ -212,7 +212,7 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
           // Rain lies in every dip. Where it's deepest the stone is gone and only the sky is left.
           vec4 wide = texture(rain, vWorld.xz / 23.0 + 0.13), mid = texture(rain, vWorld.xz / 7.1);
           float deep = smoothstep(0.50, 0.78, wide.g * 0.62 + mid.g * 0.38 + 0.18 * (1.0 - grey));
-          c *= mix(0.72, 0.34, deep); rough = mix(rough * 0.62, 0.045, deep); lean *= 1.0 - 0.92 * deep; dirt *= 1.0 - deep;
+          c *= mix(0.8, 0.45, deep); rough = mix(rough * 0.62, 0.045, deep); lean *= 1.0 - 0.92 * deep; dirt *= 1.0 - deep;
           vec2 w = waves(vWorld.xz * 2.1, seconds * 0.8) * 0.02 * deep / (1.0 + texel * 20.0); lean += w;
         }
         n = normalize(n0 + (T * lean.x + U * lean.y) * size);

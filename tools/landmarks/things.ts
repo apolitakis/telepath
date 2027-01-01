@@ -147,3 +147,58 @@ export function hasSpot(m: Mason, name: string, color: number, glow = 22, power 
     for (let i = 0; i < 12; i++) m.face(mid, rim[(i + 1) % 12], rim[i]);
   }, 'same');
 }
+
+/** A desk with two screens, papers and a lamp, for somebody who sits at -z and looks along +z. White paint takes the copy's color. */
+export function hasDesk(m: Mason, name: string, reach = 42): void {
+  m.part(name, reach, () => {
+    m.use('veneer', 0xb08858, { dirt: 0 }).box(-0.9, 0.7, -0.4, 0.9, 0.74, 0.4, 0.006);
+    m.use('paint', 0xd8d8d6, { dirt: 0 });
+    for (const x of [-0.84, 0.84]) m.box(x - 0.025, 0, -0.36, x + 0.025, 0.7, 0.36, 0.004);
+    m.box(-0.8, 0.25, 0.33, 0.8, 0.68, 0.35, 0.004).box(0.42, 0.05, -0.32, 0.8, 0.66, 0.3, 0.008);
+    m.use('painted', 0x141518, { dirt: 0 });
+    for (const [x, t] of [[-0.32, 8], [0.3, -8]]) m.put(x, 0.74, 0.12, t, () => {
+      m.box(-0.11, 0, -0.08, 0.11, 0.012, 0.08, 0.003).box(-0.02, 0.01, 0.01, 0.02, 0.24, 0.035, 0.004).box(-0.29, 0.16, -0.01, 0.29, 0.5, 0.012, 0.006);
+      m.light(t > 0 ? 0x9cc8ff : 0xc8e0f0, 1.3, 1).quad([0.28, 0.172, -0.0115], [-0.28, 0.172, -0.0115], [-0.28, 0.49, -0.0115], [0.28, 0.49, -0.0115]);
+      m.use('painted', 0x141518, { dirt: 0 });
+    });
+    m.box(-0.24, 0.742, -0.24, 0.2, 0.757, -0.1, 0.003).box(0.27, 0.742, -0.2, 0.33, 0.765, -0.1, 0.01);
+    m.use('paint', 0xe8e6e0, { dirt: 0 });
+    m.put(-0.66, 0.742, -0.12, 12, () => m.box(-0.1, 0, -0.14, 0.1, 0.02, 0.14, 0.001));
+    m.use('paint', 0xb03828, { dirt: 0, rough: 0.5 }).spin([[0.036, 0.09], [0.04, 0.09], [0.04, 0], [0.01, 0]].toReversed() as [number, number][], 0.62, 0.742, -0.1, 12);
+    chair(m, 0, -0.75, 0);
+  }, () => { m.use('veneer', 0xb08858).box(-0.9, 0.68, -0.4, 0.9, 0.74, 0.4, 0); m.use('paint', 0xd8d8d6).box(-0.84, 0, 0.3, 0.84, 0.68, 0.35, 0); m.use('painted', 0x141518).box(-0.6, 0.88, 0.1, 0.6, 1.24, 0.13, 0).box(-0.25, 0.3, -1, 0.25, 0.95, -0.6, 0.03); });
+}
+/** An office chair at x, z that looks along +z after `turn`. */
+export function chair(m: Mason, x: number, z: number, turn: number): void {
+  m.put(x, 0, z, turn, () => {
+    m.use('steel', 0x8a8c90, { dirt: 0 });
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283; m.beam([0, 0.07, 0], [Math.sin(a) * 0.3, 0.05, Math.cos(a) * 0.3], 0.03, 0.025, 0, 0).box(Math.sin(a) * 0.3 - 0.02, 0, Math.cos(a) * 0.3 - 0.02, Math.sin(a) * 0.3 + 0.02, 0.05, Math.cos(a) * 0.3 + 0.02, 0.006); }
+    m.tube([[0, 0.06, 0], [0, 0.44, 0]], 0.025, 8).tube([[0, 0.45, -0.2], [0, 0.6, -0.27]], 0.02, 6);
+    m.use('cloth', 0x2a2d33, { dirt: 0 }).box(-0.24, 0.44, -0.22, 0.24, 0.51, 0.24, 0.03).box(-0.22, 0.6, -0.3, 0.22, 1.06, -0.25, 0.022);
+    m.use('painted', 0x17181b).box(-0.29, 0.66, -0.16, -0.25, 0.69, 0.1, 0.008).box(0.25, 0.66, -0.16, 0.29, 0.69, 0.1, 0.008);
+  });
+}
+/** A plant with long leaves in a round pot. */
+export function hasPot(m: Mason, name: string, seed: number, high = 1.5, pot = 0x6a6c6e): void {
+  const grow = (n: number, k: number) => (): void => {
+    const rnd = dice(seed);
+    m.use('concrete', pot, { dirt: 0.05 }).spin([[0.17, 0], [0.22, 0.04], [0.26, 0.44], [0.235, 0.44], [0.22, 0.38], [0.01, 0.38]], 0, 0, 0, k > 1 ? 8 : 24);
+    m.use('soil', 0x3a2e24, { dirt: 0 }).plate(circle(0.22, 12), 0.385);
+    for (let i = 0; i < 5; i++) { const a = rnd() * 6.28; m.use('planks', 0x5a5038, { dirt: 0 }).tube([[Math.sin(a) * 0.05, 0.38, Math.cos(a) * 0.05], [Math.sin(a) * 0.16, 0.38 + high * 0.42, Math.cos(a) * 0.16]], 0.012, 5); }
+    m.use('paint', 0xffffff, { kind: 'leaf', dirt: 0 });
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * 6.28, from = 0.42 + rnd() * high * 0.5, long = high * (0.28 + rnd() * 0.3), up = 0.5 + rnd() * 1.1, w = 0.035 * k * (0.7 + rnd() * 0.6);
+      const [sx, sz] = [Math.sin(a), Math.cos(a)];
+      const ids = [0, 0.3, 0.62, 1].flatMap((t) => [-1, 1].map((s) => { const r = 0.08 + long * t, h = from + long * (up * t - 1.1 * t * t), wide = w * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.12)); return m.vertex(sx * r + sz * s * wide, h, sz * r - sx * s * wide, sx * (t - 0.3) * 0.7, 0.8, sz * (t - 0.3) * 0.7, s, t); }));
+      for (let j = 0; j < 6; j += 2) m.face(ids[j], ids[j + 1], ids[j + 3], ids[j + 2]);
+    }
+  };
+  m.part(name, 60, grow(74, 1), grow(18, 2.4));
+}
+/** A tube of light for a ceiling, `long` meters along x. Looks down from y 0. */
+export function hasTube(m: Mason, name: string, long: number, color: number, glow: number, power: number, wide = 0.12): void {
+  m.part(name, 400, () => {
+    m.use('painted', 0xc8cacb, { dirt: 0 }).box(-long / 2, -0.05, -wide / 2 - 0.02, long / 2, 0, wide / 2 + 0.02, 0.004, 'Yy');
+    m.light(color, glow, power).quad([-long / 2 + 0.01, -0.045, -wide / 2], [long / 2 - 0.01, -0.045, -wide / 2], [long / 2 - 0.01, -0.045, wide / 2], [-long / 2 + 0.01, -0.045, wide / 2]);
+  }, 'same');
+}

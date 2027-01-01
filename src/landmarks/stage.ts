@@ -4,7 +4,7 @@ import {
 } from 'three';
 import type { Area } from '../content/area.ts';
 import { TOWERS } from '../content/district-city.ts';
-import { BEYOND, HALF, mile, mileSigns, type House } from '../content/mile/index.ts';
+import { BEYOND, HALF, mileSigns, type House } from '../content/mile/index.ts';
 import { growMany } from '../lab/art/grow/boards.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import type { Photo, Photos } from '../lab/art/grow/fabric.ts';
@@ -13,6 +13,7 @@ import { windowGlass } from '../lab/art/grow/glass.ts';
 import { growRain, type Skin } from '../lab/art/grow/surfaces.ts';
 import { SKY } from '../lab/art/grow/light.ts';
 import { mileUniforms, shineMile } from '../render/mile-light.ts';
+import { allowed, neighbors, taken } from './around.ts';
 import type { Landmark } from './catalog.ts';
 import type { About } from './file.ts';
 import { LANDMARKS } from './landmarks.ts';
@@ -79,7 +80,7 @@ class Standing {
       const from = vec(lo).add(home);
       (uniforms.volumeLo.value as Vector4[])[i].set(from.x, from.y, from.z, cell[0]);
       (uniforms.volumeHi.value as Vector4[])[i].set(from.x + cell[0] * (n[0] - 1), from.y + cell[1] * (n[1] - 1), from.z + cell[2] * (n[2] - 1), 1);
-      (uniforms.volumeMany.value as Vector4[])[i].set(n[0], n[1], n[2], 1);
+      (uniforms.volumeMany.value as Vector4[])[i].set(n[0], n[1], n[2], i && of.rooms[i - 1].closed ? 1 : 0);
     });
     const [baked, copied] = [solid(uniforms, { baked: about.volumes.length > 0 }), solid(uniforms, { copied: true })];
     about.sections.forEach(({ name, reach, ball }, i) => {
@@ -214,16 +215,17 @@ function fillers(): House[] {
   }
   return out;
 }
-const taken = (x: number, z: number): boolean => LANDMARKS.some(({ at, half }) => Math.abs(x - at[0]) < half[0] + 1 && Math.abs(z - at[1]) < half[1] + 1);
 
 const AIR = /* glsl */ `
 precision highp sampler3D;
 ${SKY}
 ${FIELD}
 vec3 airAt(vec3 at) {
-  vec3 mean, way;
+  vec3 mean, way, q; float closed = 0.0;
+  ${[1, 2, 3].map((i) => `closed = max(closed, within(${i}, at, q) * volumeMany[${i}].w);`).join('\n  ')}
   if (!airLight(at, mean, way)) mean = at.y < 45.0 ? max(mileAir(at, vec3(0.0, 1.0, 0.0)) - mileSmog(at.y, 1.0), 0.0) * 0.5 : vec3(0.0);
-  return mean * 1.1;
+  // Rain and smoke stay outside.
+  return mean * 0.85 * (1.0 - 0.9 * closed);
 }`;
 
 /** The city with the landmarks in it, and everything that turns it into a picture. */
@@ -260,9 +262,8 @@ export class Stage {
     shared.rain.value = growRain(renderer).texture;
     await rest();
     step(0.55);
-    const m = mile();
-    const houses = [...m.houses.filter((h) => !taken((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2)), ...fillers()];
-    const towers = [...TOWERS, ...houses.flatMap((h) => h.tower ?? []), ...BEYOND];
+    const houses = [...neighbors(), ...fillers()];
+    const towers = [...TOWERS.map((t) => ({ ...t, h: allowed(t.x, t.z, t.h) })), ...houses.flatMap((h) => h.tower ?? []), ...BEYOND];
     mileUniforms.mileOn.value = 1;
     this.city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: Math.max(Math.abs(t.x), Math.abs(t.z)) < HALF ? 1 : 0 })), true, { photos, houses, grows: true });
     this.city.level(quality.city);

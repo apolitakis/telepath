@@ -17,7 +17,8 @@ export function build(m: Mason): void {
   hasBush(m, 'bush', 0.55, 1500, 12);
   hasBench(m, 'bench', 2.2);
   hasBench(m, 'street bench', 3);
-  hasSpot(m, 'up', 0xffd8b0, 18, 6, 0.09);
+  hasSpot(m, 'up', 0xffd8b0, 18, 70, 0.09);
+  hasMast(m);
   ground(m);
   for (const side of [-1, 1]) m.put(0, 0, 0, side > 0 ? 0 : 180, () => tower(m));
   platform(m);
@@ -67,6 +68,9 @@ function tower(m: Mason): void {
       }
     });
   });
+  // Floodlights climb the corners from the street, and come down again from under the garden.
+  for (const [x, z, dx, dz] of [[X0 + 4, Z + 7, 0.1, -1], [X1 - 4, Z + 7, -0.1, -1], [X0 + 4, -Z - 7, 0.1, 1], [X1 - 4, -Z - 7, -0.1, 1], [X1 + 7, 12, -1, 0], [X1 + 7, -12, -1, 0]]) m.section('ground', 900, 1.1, () => m.flood(x, 0.35, z, [dx * 0.35, 1, dz * 0.35], 0xcfe4ff, 600, 0.9));
+  for (const z of [-15, -5, 5, 15]) m.section('truss', 500, 3, () => { m.flood(X0 - 5, LOW - 0.6, z, [0.42, -1, 0], 0xbfdcff, 420, 0.9); });
   m.fine(4, () => {
     m.light(CYAN, 2.2, 1.2);
     for (const [x, z, dx, dz] of [[X0, Z, -1, 1], [X1, Z, 1, 1], [X1, -Z, 1, -1], [X0, -Z, -1, -1]]) m.box(x + dx * 0.3 - 0.05, 9, z + dz * 0.3 - 0.05, x + dx * 0.3 + 0.05, LOW - 1, z + dz * 0.3 + 0.05, 0);
@@ -77,12 +81,12 @@ function tower(m: Mason): void {
 /** The ground floor of the east tower, eight meters high, glass all around. */
 function lobby(m: Mason): void {
   m.section('lobby', 130, 0.7, () => {
-    m.use('granite', 0x4c4a48, { kind: 'polished', dirt: 0 }).plate(rect(X0, -Z, X1, Z), 0.02);
+    m.use('terrazzo', 0x8a857c, { kind: 'polished', dirt: 0, rough: 0.5 }).plate(rect(X0, -Z, X1, Z), 0.02);
     m.use('plaster', 0xa8a49c, { dirt: 0 });
     const slots: P2[][] = [];
     for (let z = -17; z <= 17; z += 3.4) for (const [a, b] of [[X0 + 1, X0 + 5.4], [X1 - 5.4, X1 - 1]]) slots.push([[a, z + 0.16], [b, z + 0.16], [b, z - 0.16], [a, z - 0.16]]);
     m.plate(rect(X0, -Z, X1, Z), 7.2, slots, false);
-    for (const s of slots) { m.use('paint', 0xe8e4dc, { dirt: 0 }).wall(s, 7.2, 7.5, true); m.light(0xffdcb0, 7, 1.4).quad([s[0][0], 7.5, s[2][1]], [s[1][0], 7.5, s[2][1]], [s[1][0], 7.5, s[0][1]], [s[0][0], 7.5, s[0][1]]); }
+    for (const s of slots) { m.use('paint', 0xe8e4dc, { dirt: 0 }).wall(s, 7.2, 7.5, true); m.light(0xffdcb0, 7, 2.8).quad([s[0][0], 7.5, s[2][1]], [s[1][0], 7.5, s[2][1]], [s[1][0], 7.5, s[0][1]], [s[0][0], 7.5, s[0][1]]); }
     m.use('steel', 0x5c646a, { dirt: 0.2 }).box(X0, 7.25, -Z, X1, 8.1, Z, 0.03, 'y');
     // The core: walnut, split into boards, with four lifts on each long side.
     const [a, b] = [X0 + 6.5, X1 - 6.5];
@@ -96,7 +100,7 @@ function lobby(m: Mason): void {
     // The name, over a wall of stone with a desk before it.
     m.use('marble', 0x8d8a86, { dirt: 0 }).box(a + 0.4, 0.02, 11.06, b - 0.4, 5.2, 11.2, 0.02, 'z');
     m.sign('halo-name', (a + b) / 2, 3.5, 11.28, 0, 5.2, 3);
-    m.light(0xffd8a8, 5, 1.5).box(a + 0.4, 5.2, 11.08, b - 0.4, 5.24, 11.16, 0);
+    m.light(0xffd8a8, 5, 8).box(a + 0.4, 5.2, 11.08, b - 0.4, 5.24, 11.16, 0);
     m.use('granite', 0x1b1c1f, { dirt: 0 }).box(a + 1, 0.02, 13, b - 1, 1.02, 13.5, 0.02);
     m.use('veneer', 0xa8703e, { dirt: 0 }).box(a + 0.9, 1.02, 12.9, b - 0.9, 1.08, 13.7, 0.01);
     m.light(0xffc078, 4, 2).box(a + 1, 0.06, 13.5, b - 1, 0.09, 13.52, 0);
@@ -147,7 +151,7 @@ function platform(m: Mason): void {
     m.use('steel', 0x8f989e, { dirt: 0.2 });
     for (let k = -42; k <= 42; k += 6) { const reach = Math.abs(k) < HOLE + 1 ? Math.sqrt((HOLE + 1) ** 2 - k * k) : 0; for (const s of reach ? [-1, 1] : [0]) { const [a, b] = reach ? [s * reach, s * z] : [-z, z]; m.box(k - 0.12, LOW - 0.35, Math.min(a, b), k + 0.12, LOW, Math.max(a, b), 0.02, 'Y'); } }
     for (let k = -24; k <= 24; k += 6) { const reach = Math.abs(k) < HOLE + 1 ? Math.sqrt((HOLE + 1) ** 2 - k * k) : 0; for (const s of reach ? [-1, 1] : [0]) { const [a, b] = reach ? [s * reach, s * x] : [-x, x]; m.box(Math.min(a, b), LOW - 0.35, k - 0.12, Math.max(a, b), LOW, k + 0.12, 0.02, 'Y'); } }
-    for (let i = -36; i <= 36; i += 6) for (let j = -18; j <= 18; j += 6) if (Math.hypot(i, j) > HOLE + 2.5 && (i / 6 + j / 6) % 2 === 0) { m.light(0xdff0ff, 5, 2.4); m.quad([i - 0.9, LOW - 0.02, j - 0.12], [i + 0.9, LOW - 0.02, j - 0.12], [i + 0.9, LOW - 0.02, j + 0.12], [i - 0.9, LOW - 0.02, j + 0.12]); }
+    for (let i = -36; i <= 36; i += 6) for (let j = -18; j <= 18; j += 6) if (Math.hypot(i, j) > HOLE + 2.5 && (i / 6 + j / 6) % 2 === 0) { m.light(0xdff0ff, 6, 14); m.quad([i - 0.9, LOW - 0.02, j - 0.12], [i + 0.9, LOW - 0.02, j - 0.12], [i + 0.9, LOW - 0.02, j + 0.12], [i - 0.9, LOW - 0.02, j + 0.12]); }
   });
   m.fine(1, () => {
     m.light(CYAN, 3, 2.2).spin([[HOLE + 0.7, LOW - 0.2], [HOLE + 0.7, LOW - 0.38], [HOLE + 0.3, LOW - 0.38]], 0, 0, 0, 96);
@@ -200,7 +204,7 @@ function platform(m: Mason): void {
   m.section('bridge', 600, 1.5, () => {
     for (const [y, bz] of [[96, 0], [56, -10]]) {
       m.use('steel', 0x8a9298, { dirt: 0.3 }).box(-X0, y - 0.7, bz - 2, X0, y, bz + 2, 0.05).box(-X0, y + 3.2, bz - 2, X0, y + 3.5, bz + 2, 0.05);
-      m.light(0xffe2b8, 4, 2);
+      m.light(0xffe2b8, 4, 10);
       for (let i = -15; i <= 15; i += 3) m.box(i - 0.6, y + 3.16, bz - 0.1, i + 0.6, y + 3.2, bz + 0.1, 0, 'Y');
       m.use('steel', 0x8a9298, { dirt: 0.3 });
       for (const s of [-2, 2]) for (let i = -X0; i < X0; i += 3) { m.pane([i, y, bz + s], [i + 3, y, bz + s], [i + 3, y + 3.2, bz + s], [i, y + 3.2, bz + s]); m.beam([i, y, bz + s], [i + 3, y + 3.2, bz + s], 0.09, 0.09).beam([i, y, bz + s], [i, y + 3.2, bz + s], 0.07, 0.07); }
@@ -256,7 +260,7 @@ function escalator(m: Mason): void {
       m.use('leather', 0x141416, { dirt: 0, rough: 0.7 }).tube([q(0, 0, 0.07), q(long, 0, 0.07)], 0.04, 8);
       m.light(CYAN, 3, 3).tube([q(0, 0, 0.02), q(long, 0, 0.02)], 0.014, 5);
     }
-    m.light(0xfff0dc, 4.5, 2.5);
+    m.light(0xfff0dc, 4.5, 14);
     for (let s = 0.95; s < long; s += 3.8) m.tube([p(s - 0.6, 0, R - 0.12), p(s + 0.6, 0, R - 0.12)], 0.035, 6);
   });
   m.part('step', 60, () => {
@@ -277,7 +281,7 @@ function garden(m: Mason): void {
   m.section('garden', 420, 0.45, () => {
     const [x, z] = [42, 24];
     // The deck, the rim of the hole, and the pool around it.
-    m.use('granite', 0x2b2d30, { kind: 'wet', dirt: 0.25 }).plate(rect(-x + 0.4, -z + 0.4, x - 0.4, z - 0.4), y, [circle(18.6, 72)]);
+    m.use('paving', 0xa9a8a6, { kind: 'wet', dirt: 0.2 }).plate(rect(-x + 0.4, -z + 0.4, x - 0.4, z - 0.4), y, [circle(18.6, 72)]);
     m.use('steel', 0xb8bec2, { dirt: 0.1 });
     m.spin([[HOLE - 0.05, -0.3], [HOLE - 0.05, 0.32], [HOLE + 0.02, 0.36], [HOLE + 0.5, 0.36], [HOLE + 0.55, 0.32], [HOLE + 0.55, 0]].toReversed() as [number, number][], 0, y, 0, 96);
     m.use('pebbles', 0x2a3034, { dirt: 0 });
@@ -285,7 +289,7 @@ function garden(m: Mason): void {
     m.use('granite', 0x3a3c40, { dirt: 0.1 }).spin([[18.2, -0.25], [18.2, 0.06], [18.24, 0.1], [18.6, 0.1], [18.64, 0.06], [18.64, 0]].toReversed() as [number, number][], 0, y, 0, 96);
     m.light(CYAN, 2.6, 2.5).spin([[18.19, -0.02], [18.19, 0.03]], 0, y, 0, 96).spin([[HOLE + 0.57, 0.03], [HOLE + 0.57, -0.02]], 0, y, 0, 96);
     // The path: dark stone, with pebbles in it that drank light all day.
-    m.use('terrazzo', 0x34383d, { dirt: 0.1 });
+    m.use('terrazzo', 0x757c82, { dirt: 0.1 });
     ring(m, 18.9, 22.6, y + 0.012, 0, 0, 96);
   });
   m.section('sparks', 120, 1, () => {
@@ -331,6 +335,7 @@ function garden(m: Mason): void {
     m.section('garden', 420, 0.6, () => machines(m));
   });
   tea(m);
+  for (const [px, pz, t] of [[-23, 20, 45], [23, 20, -45], [-23, -20, 135], [23, -20, -135], [-32.4, 6, 90], [32.4, 6, -90], [-32.4, -6, 90], [32.4, -6, -90], [9, 22.9, 180], [-9, 22.9, 180], [-15, -22.9, 0], [9, -22.9, 0], [-23.3, 0, 90], [23.3, 0, -90]]) m.copy('mast', px, y, pz, t);
   m.put(0, y, 23.2, 0, () => {
     m.sign('step', -3, 0.7, 0, 180, 0.9);
     m.use('steel', 0x9aa0a4).box(-3.5, 0.45, 0.01, -2.5, 0.95, 0.04, 0.005);
@@ -348,11 +353,20 @@ function machines(m: Mason): void {
   m.use('steel', 0x8c9297, { dirt: 0.1 }).box(33.36, 0, -1.3, 33.5, 2.6, 1.3, 0.01);
   m.use('steel', 0xc0c4c8).box(33.3, 0.05, -1.1, 33.4, 2.4, -0.02, 0.008).box(33.3, 0.05, 0.02, 33.4, 2.4, 1.1, 0.008);
   m.sign('lifts', 33.28, 2.95, 0, -90, 1.5);
-  m.light(0xffd8a8, 5, 3).box(33.1, 3.25, -1.3, 33.3, 3.29, 1.3, 0);
+  m.light(0xffd8a8, 5, 14).box(33.1, 3.25, -1.3, 33.3, 3.29, 1.3, 0);
   m.use('steel', 0x8e9499, { dirt: 0.35 });
   for (const z of [-9, -5]) { m.spin([[1.2, 0], [1.2, 2], [0.9, 2.3], [0.01, 2.4]], 37, 5.8, z, 20); m.tube([[37, 6.3, z + 1.1], [37, 6.3, z + 2.2], [37, 5.8, z + 2.2]], 0.12, 8, 0.2); }
   m.tube([[35, 5.8, 9], [35, 13.4, 9]], (t) => 0.13 - t * 0.09, 8).tube([[38.5, 5.8, 4], [38.5, 10.5, 4]], (t) => 0.1 - t * 0.07, 8);
   m.light(0xff2418, 6, 3, 'blink').spin([[0.01, 0.14], [0.14, 0], [0.01, -0.14]].toReversed() as [number, number][], 35, 13.5, 9, 10);
+}
+
+/** A slim lamp for the garden: a black post that leans over the path, its light turned down. */
+function hasMast(m: Mason): void {
+  m.part('mast', 220, () => {
+    m.use('painted', 0x1b1d20, { metal: 0.6, dirt: 0.1 }).tube([[0, 0, 0], [0, 3.5, 0], [0, 3.7, 0.9]], (t) => 0.05 - t * 0.02, 10, 0.5).spin([[0.09, 0.06], [0.09, 0]].toReversed() as [number, number][], 0, 0, 0, 14);
+    m.box(-0.07, 3.68, 0.35, 0.07, 3.73, 1.45, 0.01, 'y');
+    m.light(0xffdcb0, 10, 110).quad([-0.055, 3.675, 0.4], [0.055, 3.675, 0.4], [0.055, 3.675, 1.4], [-0.055, 3.675, 1.4]);
+  }, 'same');
 }
 
 /** A tea house by the water: a wooden floor, four posts, paper on two sides and a lantern. */
@@ -385,7 +399,7 @@ function tea(m: Mason): void {
     m.use('paint', 0xd8d0c0, { rough: 0.4, dirt: 0 });
     for (const [x, z] of [[-0.4, -0.25], [0.42, -0.4]]) m.spin([[0.025, 0], [0.045, 0.03], [0.045, 0.07], [0.041, 0.07], [0.038, 0.02], [0.001, 0.012]], x, 0.67, z, 16);
     m.use('veneer', 0x2a1a12).tube([[0, 3, -0.35], [0, 2.55, -0.35]], 0.008, 5);
-    m.light(0xffb060, 2.6, 3).spin([[0.1, 0], [0.24, 0.12], [0.27, 0.25], [0.24, 0.38], [0.1, 0.5]], 0, 2.05, -0.35, 24);
+    m.light(0xffb060, 2.6, 9).spin([[0.1, 0], [0.24, 0.12], [0.27, 0.25], [0.24, 0.38], [0.1, 0.5]], 0, 2.05, -0.35, 24);
     m.use('paint', 0x1a1210);
     for (let k = 1; k < 7; k++) { const t = (k / 7) * 2 - 1; m.spin([[0.275 * Math.sqrt(1 - t * t * 0.84) + 0.004, 0], [0.275 * Math.sqrt(1 - t * t * 0.84) + 0.004, 0.008]], 0, 2.3 + t * 0.24, -0.35, 24); }
     m.sign('tea', w - 0.35, 1.9, d + 0.1, 0, 0.42);

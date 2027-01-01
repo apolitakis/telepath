@@ -12,6 +12,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync,
 import { deflateSync } from 'node:zlib';
 import { Color, Matrix4, Vector3 } from 'three';
 import { mile, mileSigns } from '../../src/content/mile/index.ts';
+import { neighbors, taken } from '../../src/landmarks/around.ts';
 import type { Landmark } from '../../src/landmarks/catalog.ts';
 import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
 import { packed, sealed, type List } from '../../src/landmarks/pack.ts';
@@ -83,9 +84,8 @@ function around(scene: Scene, l: Landmark): void {
   const m = mile();
   const [cx, cz] = l.at;
   const near = (x0: number, z0: number, x1: number, z1: number, d: number): boolean => x1 - cx > -l.half[0] - d && x0 - cx < l.half[0] + d && z1 - cz > -l.half[1] - d && z0 - cz < l.half[1] + d;
-  const taken = (x: number, z: number): boolean => LANDMARKS.some((k) => Math.abs(x - k.at[0]) < k.half[0] + 1 && Math.abs(z - k.at[1]) < k.half[1] + 1);
-  for (const h of m.houses) {
-    if (!near(h.x0, h.z0, h.x1, h.z1, 130) || taken((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2)) continue;
+  for (const h of neighbors()) {
+    if (!near(h.x0, h.z0, h.x1, h.z1, 130)) continue;
     const grey = 0.1 + 0.1 * ((h.seed * 0.618) % 1);
     const b = [h.x0 - cx, h.z0 - cz, h.x1 - cx, h.z1 - cz];
     const warm = [0.045, 0.034, 0.022];
@@ -202,10 +202,10 @@ async function landmark(l: Landmark): Promise<void> {
   const points: number[] = [];
   for (const s of shapes) for (let i = 0; i < s.count; i++) points.push(s.position[i * 3], s.position[i * 3 + 1], s.position[i * 3 + 2], s.normal[i * 3], s.normal[i * 3 + 1], s.normal[i * 3 + 2]);
   const on = points.length / 6;
-  const volumes: Volume[] = [
+  const volumes = ([
     { lo: [-l.half[0] - 8, 0.4, -l.half[1] - 8], cell: [l.cell, l.cell, l.cell], n: [0, 0, 0] },
     ...l.rooms.map((r): Volume => ({ lo: r.lo, cell: [r.cell, r.cell, r.cell], n: [0, 0, 0] })),
-  ].map(({ lo, cell }, i): Volume => {
+  ] as Volume[]).map(({ lo, cell }, i): Volume => {
     const hi = i ? l.rooms[i - 1].hi : [l.half[0] + 8, l.high + 8, l.half[1] + 8];
     const n = [0, 1, 2].map((k) => Math.max(2, Math.ceil((hi[k] - lo[k]) / cell[k]) + 1));
     return { lo, n: n as [number, number, number], cell: [0, 1, 2].map((k) => (hi[k] - lo[k]) / (n[k] - 1)) as [number, number, number] };

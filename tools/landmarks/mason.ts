@@ -144,6 +144,19 @@ export class Mason {
     return this.use('paint', tint, { glow, power, does, dirt: 0 });
   }
 
+  /** A flood light: a steel box with a lens that looks along `way`. `flux` is its brightness times its size, and a street lamp has 80. */
+  flood(x: number, y: number, z: number, way: P3, tint: number, flux: number, size = 0.5): this {
+    const pen = this.pen, kind = this.kind;
+    const d = new Vector3(...way).normalize(), side = Math.abs(d.y) > 0.95 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0).cross(d).normalize(), up = d.clone().cross(side);
+    this.within(new Matrix4().makeBasis(side, up, d).setPosition(x, y, z), () => {
+      const s = size / 2;
+      this.use('painted', 0x191a1c, { metal: 0.5, dirt: 0.2 }).box(-s - 0.03, -s * 0.7 - 0.03, -0.14, s + 0.03, s * 0.7 + 0.03, 0.02, 0.015, 'Z');
+      this.light(tint, 16, flux / (16 * size * size * 0.7)).quad([-s, -s * 0.7, 0.015], [s, -s * 0.7, 0.015], [s, s * 0.7, 0.015], [-s, s * 0.7, 0.015]);
+    });
+    [this.pen, this.kind] = [pen, kind];
+    return this;
+  }
+
   /** Draws `what` moved and turned, in degrees: around y first, then tilted around x, then rolled around z. */
   put(x: number, y: number, z: number, turn: number, what: () => void, tilt = 0, roll = 0): void {
     const r = Math.PI / 180;

@@ -10,7 +10,7 @@ export interface View {
   around?: boolean;
 }
 /** A room with light of its own, known finely, and what shines in it. */
-export interface Room { lo: P3; hi: P3; cell: number; /** Where its reflections are taken from. */ eye: P3; /** Floors and water that mirror, as heights. */ floors: readonly number[] }
+export interface Room { lo: P3; hi: P3; cell: number; /** Where its reflections are taken from. */ eye: P3; /** Floors and water that mirror, as heights. */ floors: readonly number[]; /** Under a roof, so there's no drizzle in its air. */ closed?: boolean }
 export interface Landmark {
   id: string;
   name: string;

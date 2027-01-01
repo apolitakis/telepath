@@ -26,7 +26,7 @@ export const STUFF = {
   corrugated: s('corrugated_iron', 2, 0.2, 0.9, 0.7, 0.5),
   tread: s('rusty_metal_grid', 1.2, 0.1, 0.9, 0.7, 0.8),
   parquet: s('herringbone_parquet', 1.5, 0.95, 1, 0.55),
-  veneer: s('dark_paneled_wood', 1.8, 0.9, 0.9, 0.55),
+  veneer: s('walnut_veneer', 1.6, 0.9, 1, 0.6),
   planks: s('dark_wooden_planks', 2, 0.8, 1, 0.9),
   leather: s('brown_leather', 0.7, 0.3, 0.9, 0.8),
   cloth: s('rough_linen', 0.5, 0.1, 0.8, 1),

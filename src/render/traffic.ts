@@ -335,7 +335,7 @@ const beamPaint = (kinds: string): ShaderMaterial => new ShaderMaterial({
 
 /** The dark under a car. The higher it hovers, the softer and paler. */
 const darkness = (): ShaderMaterial => new ShaderMaterial({
-  uniformsGroups: [sharedBlock], uniforms: shared, transparent: true, depthWrite: false, blending: MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+  transparent: true, depthWrite: false, blending: MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
   vertexShader: /* glsl */ `
     attribute vec4 at, what;
     varying vec2 vOn;

@@ -22,10 +22,12 @@ const FAST_RISE = 20;
 const BURST = 15;
 const BURST_REST = 40;
 /** Lift used a second: always, for every meter climbed, and for going fast. */
-const HANG = 0.05;
-const CLIMB = 0.0032;
+const HANG = 0.035;
+const CLIMB = 0.0022;
 const SPEED = 0.03;
 const BURST_COST = 0.05;
+/** How wide a thing overhead one still slides out from under, in meters. */
+const SLIDE = 2.4;
 /** And given back by standing. */
 const REST = 1 / 3;
 /** Less than this is too little to take off with. */
@@ -61,6 +63,24 @@ export function keepIn(p: Player, air: Air | undefined): void {
 
 export function regain(p: Player): void {
   if (p.grounded) p.lift = Math.min(1, p.lift + REST * DT);
+}
+
+/** Whoever goes up against a ledge or a beam slides around its nearest edge. Under a real ceiling nothing happens. */
+function around(space: Space, p: Player): void {
+  for (const b of space.around(p.x - p.r, p.z - p.r, p.x + p.r, p.z + p.r)) {
+    const over = b.y0 - p.y - p.h;
+    if (over < -0.05 || over > 0.12 || b.x0 >= p.x + p.r || b.x1 <= p.x - p.r || b.z0 >= p.z + p.r || b.z1 <= p.z - p.r) continue;
+    const ways = [[p.x - b.x0, -1, 0], [b.x1 - p.x, 1, 0], [p.z - b.z0, 0, -1], [b.z1 - p.z, 0, 1]] as const;
+    let best: (typeof ways)[number] | null = null;
+    for (const way of ways) {
+      const far = way[0] + p.r;
+      if (far > SLIDE || (best && way[0] >= best[0])) continue;
+      if (space.fits(p.x + way[1] * far, p.y, p.z + way[2] * far, p.r, p.h)) best = way;
+    }
+    if (!best) continue;
+    if (best[1] !== 0) p.vx = best[1] * 5;
+    else p.vz = best[2] * 5;
+  }
 }
 
 /** One tick in the air. `mx` and `my` are where the stick leans, right and ahead. */
@@ -103,7 +123,9 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   }
   keepIn(p, air);
 
+  const rises = p.vy;
   const falls = moveBody(space, p, DT);
+  if (rises > 1 && p.vy < 0.5) around(space, p);
   if (p.grounded && landing) {
     p.flying = false;
     p.offGround = 0;

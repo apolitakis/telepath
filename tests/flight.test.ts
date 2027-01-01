@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK, BLOCK_AIR, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_SITUATIONS, DOORS, KINDS, START } from '../src/content/index.ts';
-import { SKYDECK } from '../src/content/skydeck.ts';
+import { BOARD, SKYDECK } from '../src/content/skydeck.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
@@ -52,10 +52,28 @@ describe('flying', () => {
     expect(w.player.lift).toBe(1);
   });
 
+  it('slides around the board when it comes up right under it', () => {
+    const w = city({ x: BOARD.x0 + 0.9, y: SKYDECK - 9, z: BOARD.out - 1.6 });
+    w.player.flying = true;
+    w.player.grounded = false;
+    let ticks = 0;
+    while (w.player.y < SKYDECK + 1.5 && ticks++ < 240) run(w, 1, { buttons: BUTTON.jump, moveY: 60, pitch: 0.6 });
+    expect(w.player.y).toBeGreaterThan(SKYDECK + 1);
+  });
+
+  it('gets to the roof without hurrying too', () => {
+    const w = city();
+    off(w);
+    let ticks = 0;
+    while (w.player.y < SKYDECK + 3 && ticks++ < 60 * 20) run(w, 1, { buttons: BUTTON.jump });
+    expect(w.player.y).toBeGreaterThan(SKYDECK + 2);
+    expect(w.player.lift).toBeGreaterThan(0.2);
+  });
+
   it('ends when nobody is sure anymore, and comes back by standing', () => {
     const w = city();
     off(w);
-    const heard = run(w, 60 * 21, { buttons: 0, moveX: 40 });
+    const heard = run(w, 60 * 30, { buttons: 0, moveX: 40 });
     expect(heard).toContain('sink');
     run(w, 400);
     expect(w.player.grounded).toBe(true);

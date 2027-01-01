@@ -1,5 +1,6 @@
 import { Box3, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Sphere, Vector3, Vector4, type Frustum, type MeshStandardMaterial, type Object3D, type ShaderMaterial } from 'three';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+import type { AreaRoom } from '../content/area.ts';
 import type { Prop } from '../content/night.ts';
 import type { Shape } from './dress/shape.ts';
 import { modelLoader } from './files.ts';
@@ -8,7 +9,7 @@ import { skinOf } from './real.ts';
 
 type Part = { shape: BufferGeometry; material: ShaderMaterial };
 /** The same thing three times: whole, light, and lighter still for the other end of the street. */
-interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4 }[] }
+interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4; room: number }[] }
 
 /** What has a light file beside it, for the ones far away. */
 const LIGHT = new Set(['arcade1', 'arcade2', 'arcade3', 'arcade4', 'bags', 'barrier', 'battery', 'beerfridge', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'cctv', 'chair', 'chiller', 'condiments', 'cone', 'cooler', 'crane', 'crate', 'dish', 'downpipe', 'dumpster', 'extinguisher', 'fruit', 'gas', 'gate', 'gun', 'hood', 'hydrant', 'keepshelf', 'lantern', 'larder', 'lightbox', 'lockers', 'mangashelf', 'mealticket', 'menutags', 'meter', 'newsrack', 'noren', 'pendant', 'postbox', 'prep', 'prizecase', 'railing', 'range', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'snacks', 'steamer', 'stool', 'streetlamp', 'tank', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'van', 'vending', 'wallfan', 'wallmap', 'wallpics', 'wreck']);
@@ -97,10 +98,12 @@ export class Props {
   private readonly under = new Sphere();
   /** This map has a storey under the street. */
   private cellar = false;
+  private rooms: readonly AreaRoom[] = [];
 
   /** Puts them where the map's list and its walls want them. */
-  fill(props: readonly Prop[], things: Shape['things'], cellar: boolean): void {
+  fill(props: readonly Prop[], things: Shape['things'], cellar: boolean, rooms: readonly AreaRoom[]): void {
     this.cellar = cellar;
+    this.rooms = rooms;
     for (const { levels } of this.batches) for (const m of levels.flat()) m.dispose();
     this.group.clear();
     const spots = new Map<string, Matrix4[]>();
@@ -113,9 +116,14 @@ export class Props {
       const ball = box.getBoundingSphere(new Sphere());
       return {
         levels: ['', '-far', '-tiny'].map((end) => this.meshes(file + end, list.length)),
-        spots: list.map((turn) => ({ ball: ball.clone().applyMatrix4(turn), turn })),
+        spots: list.map((turn) => { const at = ball.clone().applyMatrix4(turn); return { ball: at, turn, room: this.roomAt(at.center) }; }),
       };
     });
+  }
+
+  /** Which room a place is in, or -1. */
+  private roomAt({ x, y, z }: Vector3): number {
+    return this.rooms.findIndex(({ lo, hi }) => x > lo[0] && x < hi[0] && y > lo[1] && y < hi[1] && z > lo[2] && z < hi[2]);
   }
 
   private meshes(file: string, many: number): InstancedMesh[] {
@@ -130,16 +138,19 @@ export class Props {
 
   /**
    * Draws what the camera can see, or what the wet ground at `wet` mirrors: whole ones nearby, lighter ones farther off, and
-   * nothing that looks smaller than `least`. Without a camera's view, all of them.
+   * nothing that looks smaller than `least`, or six times that inside another room. Without a camera's view, all of them.
    */
   update(eye: Vector3, seen: Frustum | null, wet = 0, least = 0.0025): void {
     const below = eye.y < -1;
+    const mine = this.roomAt(eye);
     for (const { levels, spots } of this.batches) {
       const many = [0, 0, 0];
-      for (const { ball, turn } of spots) {
+      for (const { ball, turn, room } of spots) {
         const away = ball.center.distanceTo(eye) - ball.radius;
         if (seen) {
           if (away * least > ball.radius) continue;
+          // From far off a window or a door shows little of a room.
+          if (room >= 0 && room !== mine && away > 25 && away * least * 6 > ball.radius) continue;
           // Nobody sees far into the station from the street, nor out of it.
           if (this.cellar && away > 15 && ball.center.y < -1 !== below) continue;
           if (!seen.intersectsSphere(ball)) {

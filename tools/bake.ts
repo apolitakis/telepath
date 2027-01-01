@@ -1,5 +1,5 @@
 /**
- * Works out the sunlight that has bounced off walls, awnings and paving, for every look, and keeps it in src/assets/light.
+ * Works out the sunlight that has bounced off walls, awnings and paving, for every look, and keeps it in public/light.
  * It needs only the boxes of the block and the colors of the look, so it runs in Node, about a minute a look.
  * Larger maps are baked by their own name, in the night look, into public/light.
  *
@@ -12,11 +12,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { deflateSync, gzipSync } from 'node:zlib';
+import { deflateSync } from 'node:zlib';
 import type { Area } from '../src/content/area.ts';
 import { AREAS } from '../src/content/areas.ts';
 import { facesOf, SPREAD, type Face } from '../src/content/faces.ts';
-import { sealLight } from '../src/render/light-file.ts';
+import { inRows, ROW, sealLight } from '../src/render/light-file.ts';
 import { linear, LOOKS, skyLight, sunWay } from '../src/content/looks.ts';
 import { worn as wornOf } from '../src/content/night.ts';
 import { layersOf, probeAt } from '../src/content/probes.ts';
@@ -78,7 +78,6 @@ class Reach<T> {
 
 if (isMainThread) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { rays: { type: 'string' }, draft: { type: 'boolean', default: false } } });
-  mkdirSync('src/assets/light', { recursive: true });
   mkdirSync('public/light', { recursive: true });
   for (const name of positionals.length > 0 ? positionals : LOOKS.map((l) => l.id)) {
     const started = Date.now();
@@ -107,21 +106,13 @@ if (isMainThread) {
     const worn = new Float32Array(dress);
     const corner = Uint32Array.from({ length: corners }, (_, i) => rgb9e5(worn[i * 3], worn[i * 3 + 1], worn[i * 3 + 2]));
     const half = Uint16Array.from(new Float32Array(probes), toHalf);
-    if (large) {
-      const keep = (end: string, data: Uint32Array | Uint16Array, kind: 'shared' | 'half', w: number, h: number, d = 0): void =>
-        writeFileSync(`public/light/${name}${end}.ktx2`, sealLight(deflateSync(Buffer.from(data.buffer), { level: 9 }), data.byteLength, kind, w, h, d));
-      keep('', packed, 'shared', width, height);
-      // The list of corners lies in rows too, so that the file is a picture like the others.
-      const long = new Uint32Array(Math.ceil(corners / 1024) * 1024);
-      long.set(corner);
-      keep('-dress', long, 'shared', 1024, long.length / 1024);
-      const [g] = area.grids;
-      keep('-air', half, 'half', g.nx * 3, g.ny, layersOf(area.grids));
-    } else {
-      writeFileSync(`src/assets/light/${name}.bin`, gzipSync(Buffer.from(packed.buffer), { level: 9 }));
-      writeFileSync(`src/assets/light/${name}-dress.bin`, gzipSync(Buffer.from(corner.buffer), { level: 9 }));
-      writeFileSync(`src/assets/light/${name}-air.bin`, gzipSync(Buffer.from(half.buffer), { level: 9 }));
-    }
+    const keep = (end: string, data: Uint32Array | Uint16Array, kind: 'shared' | 'half', w: number, h: number, d = 0): void =>
+      writeFileSync(`public/light/${name}${end}.ktx2`, sealLight(deflateSync(Buffer.from(data.buffer), { level: 9 }), data.byteLength, kind, w, h, d));
+    keep('', packed, 'shared', width, height);
+    const rows = inRows(corner);
+    keep('-dress', rows, 'shared', ROW, rows.length / ROW);
+    const [g] = area.grids;
+    keep('-air', half, 'half', g.nx * 3, g.ny, layersOf(area.grids));
     console.log(`${name}: ${width} x ${height}, ${corners} corners, ${((Date.now() - started) / 1000).toFixed(0)} s`);
   }
 } else {

@@ -11,7 +11,6 @@ try {
 }
 
 export default defineConfig({
-  assetsInclude: ['**/*.bin'],
   // Notes say which build they are about.
   define: { __BUILD__: JSON.stringify(build) },
   optimizeDeps: { entries: ['index.html'] },

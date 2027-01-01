@@ -6,30 +6,21 @@ import {
 import type { Area } from '../content/area.ts';
 import { LOOKS, sunWay, type Look } from '../content/looks.ts';
 import { AIR_PARS, layersOf } from '../content/probes.ts';
-import { openLight } from './light-file.ts';
+import { openLight, outOfRows } from './light-file.ts';
 
-const files = import.meta.glob<string>('../assets/light/*.bin', { eager: true, import: 'default', query: '?inline' });
-
-/** The plaza's light is part of the page. That of larger maps lies beside it and is fetched on the way there. */
+/** Baked light lies beside the page, which may only hold 16 MB itself. */
 async function unpack(name: string): Promise<ArrayBuffer> {
-  const url = files[`../assets/light/${name}.bin`];
-  if (!url) {
-    const file = await fetch(new URL(`light/${name}.ktx2`, document.baseURI));
-    if (!file.ok) throw new Error(`No baked light called ${name}. Run npm run bake`);
-    return openLight(await file.arrayBuffer());
-  }
-  const text = atob(url.slice(url.indexOf(',') + 1));
-  const bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
-  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const file = await fetch(new URL(`light/${name}.ktx2`, document.baseURI));
+  if (!file.ok) throw new Error(`No baked light called ${name}. Run npm run bake`);
+  return openLight(await file.arrayBuffer());
 }
 
 /** The light on every corner of what dresses a look, or null when the bake is older than the dress. */
 export async function bakedFor(id: string, corners: number): Promise<Float32Array | null> {
   const file = await unpack(`${id}-dress`).catch(() => null);
   if (!file) return null;
-  const all = new Uint32Array(file), packed = all.subarray(0, corners);
-  // Large maps keep theirs in rows of 1024.
-  if (all.length !== corners && all.length !== Math.ceil(corners / 1024) * 1024) {
+  const packed = outOfRows(new Uint32Array(file));
+  if (packed.length !== corners) {
     console.info(`The light baked for ${id} is out of date: ${packed.length} corners, not ${corners}. Run npm run bake -- ${id}`);
     return null;
   }

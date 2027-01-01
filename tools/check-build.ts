@@ -13,6 +13,8 @@ if (mb > LIMIT_MB) problems.push(`it is ${mb.toFixed(1)} MB, over the ${LIMIT_MB
 if (files.length > 250) problems.push(`it is ${files.length} files, and the page takes 256`);
 
 const html = readFileSync('dist/index.html', 'utf8');
+const page = statSync('dist/index.html').size / 2 ** 20;
+if (page > 15) problems.push(`index.html is ${page.toFixed(1)} MiB, and the private page takes 16. Put what is large in public`);
 for (const [tag] of html.matchAll(/<(?:script|link|img)\b[^>]*\b(?:src|href)="(?!data:)[^"]*"[^>]*>/g)) {
   problems.push(`it loads something from outside: ${tag.slice(0, 120)}`);
 }

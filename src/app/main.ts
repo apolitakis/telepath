@@ -20,6 +20,7 @@ import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { prompt } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
+import { Behind } from './behind.ts';
 import { Controls, type Tool } from './controls.ts';
 import { Demo } from './demo.ts';
 import { finished, keep, Lesson } from './lesson.ts';
@@ -33,6 +34,7 @@ declare const __BUILD__: string;
 const options = readOptions(location.search);
 const settings = loadSettings(options.set);
 const radians = Math.PI / 180;
+const behind = new Behind();
 
 /** Some things get a word the first time, and never again. */
 const told = new Set<string>();
@@ -141,6 +143,7 @@ function settle(): void {
   eyes.from = eyes.to;
   eyes.tall = eyes.to.tall;
   eyes.low = world.player.low;
+  behind.reset();
 }
 settle();
 
@@ -470,12 +473,13 @@ function look(part: number): Eyes {
   const k = Math.max(0, eyes.fly.left - part * DT) / FLY;
   const back = k * k * (3 - 2 * k);
   const way = (a: number, b: number, far: number): number => between(a, b) * (1 - back) + far * back;
-  return {
+  const view: Eyes = {
     x: way(from.x, to.x, eyes.fly.x),
     y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
     yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob, stride, low: eyes.low,
   };
+  return behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, p, world.space, settings.flight, settings.rush, passed);
 }
 
 /** Another map takes a moment to arrive, and the screen stays dark until it has. Nobody walks on in the meantime. */

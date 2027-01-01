@@ -10,6 +10,7 @@ import { sculpt, sculptParts } from './clay.ts';
 import { Drone } from './drone.ts';
 import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 import { Real, realOf, type Joints } from './real.ts';
+import type { Flier } from './flier.ts';
 import { shared } from './light.ts';
 import { thing } from './things.ts';
 import type { Mark } from './wounds.ts';
@@ -477,6 +478,20 @@ class Body implements Shown {
     this.visor(p.down ? null : rules, dt);
   }
 
+  /** You, seen from outside: where you are, how you are turned and how you hold yourself all come from `as`. */
+  fly(as: Flier, eye: Vector3): void {
+    for (const g of [this.group, this.shade]) {
+      g.position.copy(as.place);
+      g.quaternion.copy(as.turn);
+    }
+    as.bend(this.bones, this.joints.hips);
+    this.bones[B.hips].updateMatrixWorld(true);
+    this.real?.follow(this.bones, [], eye.distanceTo(as.place), false);
+    this.group.updateMatrixWorld(true);
+    this.bones[B.head].localToWorld(this.head.set(0, 0.13, -0.01));
+    this.group.localToWorld(this.head);
+  }
+
   private glow = 0;
   private visor(rules: Feeling | null, dt: number): void {
     this.glow = ease(this.glow, rules ? 1 : 0, 5, dt);
@@ -541,7 +556,7 @@ export class Crowd {
     this.empty = null;
   }
 
-  update(w: World, part: number, seconds: number, eye?: Vector3): void {
+  update(w: World, part: number, seconds: number, eye?: Vector3, flier?: Flier): void {
     if (w !== this.world) {
       this.world = w;
       this.group.clear();
@@ -577,7 +592,7 @@ export class Crowd {
     }
     // While you're away, your body stands where you left it, with its head down.
     const away = w.powers.ride !== null;
-    if (away && !this.empty) {
+    if ((away || flier) && !this.empty) {
       const kind = { id: EMPTY, name: 'You', health: 100, stroll: 1, hurry: 1, temper: { what: 'grief', much: 1 }, player: 'none', gun: false, far: 0, quick: 0 } as const;
       const p = newPerson(PLAYER, kind, { kind: EMPTY, at: [0, 0, 0] });
       this.empty = { p, body: new Body(p) };
@@ -589,8 +604,12 @@ export class Crowd {
         if (!body.group.parent) this.group.add(body.group);
         if (!body.shade.parent) this.shade.add(body.shade);
         body.update(p, w.tick, part, dt, seconds);
+      } else if (flier && eye) {
+        if (!body.group.parent) this.group.add(body.group);
+        if (!body.shade.parent) this.shade.add(body.shade);
+        body.fly(flier, eye);
       }
-      body.group.visible = body.shade.visible = away;
+      body.group.visible = body.shade.visible = away || flier !== undefined;
     }
   }
 

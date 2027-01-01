@@ -10,6 +10,7 @@ import { blockMesh, flat, paintBlock } from './block.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
 import { Finish } from './finish.ts';
+import { Flier } from './flier.ts';
 import { FLAT } from './street-life.ts';
 import { clouds } from './smoke.ts';
 import { Guns } from './guns.ts';
@@ -28,6 +29,7 @@ import { Crowd } from './people.ts';
 import { Works } from './powers.ts';
 import { Stands } from './stands.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
+import { Wind } from './wind.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
 
@@ -40,6 +42,10 @@ export interface Eyes {
   /** How far along a step is, and how low you crouch, smooth between two ticks. */
   stride?: number;
   low?: number;
+  /** Degrees more than usual, for speed. */
+  wide?: number;
+  /** Where your feet are, while you look at yourself from outside. */
+  body?: { x: number; y: number; z: number; shown: boolean };
 }
 
 /** One map as it is drawn: its walls, what hangs on them, its doors, and the city around it. Made when you first go there, and kept. */
@@ -82,6 +88,8 @@ export class View {
   readonly thoughts = new Thoughts();
   readonly works = new Works(this.sparks);
   readonly guns = new Guns(this.sparks);
+  readonly flier = new Flier();
+  private readonly wind = new Wind();
   /** The stands of the place you are in. */
   stands: Stands;
   private readonly places = new Map<Place['boxes'], Stands>();
@@ -126,7 +134,7 @@ export class View {
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.sparks.mesh);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.sparks.mesh, this.wind.mesh);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
@@ -285,7 +293,7 @@ export class View {
     this.camera.layers[this.settings.smoke === 0 ? 'enable' : 'disable'](FLAT);
     // The setting names the width of the view, which is what players compare.
     const wide = (this.settings.fov * Math.PI) / 180;
-    this.camera.fov = (2 * Math.atan(Math.tan(wide / 2) / Math.max(1.2, this.camera.aspect)) * 180) / Math.PI + (eyes.rush ?? 0) * [6, 16, 26][this.settings.flash];
+    this.camera.fov = (2 * Math.atan(Math.tan(wide / 2) / Math.max(1.2, this.camera.aspect)) * 180) / Math.PI + (eyes.rush ?? 0) * [6, 16, 26][this.settings.flash] + (eyes.wide ?? 0);
     this.camera.position.set(eyes.x, eyes.y, eyes.z);
     const rattle = this.casts.mood(this.settings).shake * 0.012;
     this.camera.rotation.set(eyes.pitch + Math.sin(seconds * 71) * rattle, eyes.yaw + Math.sin(seconds * 83) * rattle, eyes.roll, 'YXZ');
@@ -308,10 +316,14 @@ export class View {
     this.finish.mood.open.value = this.open;
     const { stage } = this;
     stage.doors.update(world.space.doors);
-    this.crowd.update(world, part, seconds, this.camera.position);
+    const { body } = eyes;
+    if (body) this.flier.update(me, body, eyes.yaw, eyes.pitch, passed);
+    else this.flier.rest();
+    this.crowd.update(world, part, seconds, this.camera.position, body?.shown ? this.flier : undefined);
+    this.wind.update(this.camera.position, tmp.set(me.vx, me.vy, me.vz).multiplyScalar(me.flying || body ? 1 : 0), this.settings.rush);
     this.listen += ((listening ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns);
-    this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo;
+    this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 });
     this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'), !this.works.busy('left') && !this.works.pose(world, 'left'));
@@ -371,3 +383,4 @@ export class View {
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
   }
 }
+const tmp = new Vector3();

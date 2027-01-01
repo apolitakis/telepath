@@ -61,7 +61,11 @@ export function district(s: Shape): void {
     if (SELLING.has(file)) { s.box(-0.77, 0.05, 0.004, 0.77, 2.1, 0.014, dark, 0); s.box(-0.77, 0.05, 0.03, 0.77, 0.15, 0.38, dark, 0.01); }
     else if (file === 'fishtank') s.box(-0.7, 0.06, 0.08, 0.7, 0.09, 0.5, dark, 0);
     else if (file === 'records') s.box(-0.5, 0.1, 0.1, 0.5, 0.4, 0.6, dark, 0.02);
-    else if (file === 'taxi') s.box(-0.72, 0.18, -2.05, 0.72, 0.3, 2.05, dark, 0.05);
+    else if (file === 'taxi' || file === 'coupe') s.box(-0.72, 0.19, -1.9, 0.72, 0.24, 1.9, dark, 0.02);
+    else if (file === 'kei') s.box(-0.56, 0.18, -1.3, 0.56, 0.23, 1.3, dark, 0.02);
+    else if (file === 'workbench') { s.box(-0.9, 0.05, 0.002, 0.9, 1.95, 0.006, dark, 0); s.box(-0.86, 0.84, 0.05, 0.86, 0.87, 0.62, dark, 0); }
+    else if (file === 'tyres') for (const y of [0.3, 0.92, 1.54]) s.box(-1.08, y, 0.1, 0.4, y + 0.3, 0.45, dark, 0.02);
+    else if (file === 'lift') for (const i of [-1, 1]) s.box(i * 1.34 - 0.06, 0.05, -0.12, i * 1.34 + 0.06, 2.2, 0.12, dark, 0);
     else if (file === 'van') s.box(-0.62, 0.2, -1.6, 0.62, 0.34, 1.6, dark, 0.05);
     else if (file === 'lockers') s.box(-0.7, 0.05, 0.05, 0.7, 1.8, 0.45, dark, 0.03);
     else if (file === 'ticket') s.box(-0.38, 0.05, 0.05, 0.38, 1.7, 0.4, dark, 0.03);
@@ -566,7 +570,21 @@ function garage(s: Shape): void {
     const top = i < 3 ? LEVELS[i + 1] - 0.3 : 0;
     // Something to stop the wheels in every bay.
     for (let k = 0; k < 11; k++) for (const z of [13, 47]) if (!(i === 0 && ((k >= 6 && z === 13) || (k === 5 && z === 47))) && !(k < 1)) s.box(-44 + 2.72 * k + 0.5, y + 0.02, z - 0.09, -44 + 2.72 * k + 2.2, y + 0.13, z + 0.09, CONCRETE, 0.03);
+    // Lines between the bays, rubbed thin where wheels turn, and a number in each.
+    for (let k = 0; k <= 11; k++) for (const z of [15.1, 44.9]) {
+      if (z < 20 && k < 1) continue;
+      for (let q = 0; q < 6; q++) if (r.next() < 0.9) s.box(-44 + 2.72 * k - 0.05, y + 0.021, z - 2.4 + q * 0.8, -44 + 2.72 * k + 0.05, y + 0.0235, z - 1.62 + q * 0.8 - r.range(0, 0.12), { mat: 'paint', color: 0x8d8a80 }, 0);
+    }
     if (i === 3) continue;
+    // The long wall in the color of its floor up to the hip, and arrows on the ground that point around the ramp.
+    const tone: Paint = { mat: 'paint', color: [0x4c5157, 0x24405c, 0x5c2a1a][i] };
+    s.box(-43.998, y + 0.02, 12.2, -43.985, y + 1.12, 47.8, tone, 0);
+    s.box(-43.998, y + 1.16, 12.2, -43.984, y + 1.2, 47.8, tone, 0);
+    for (const [x, z, way] of [[-31, 21.6, 1], [-20, 38.4, -1]] as const) s.put([x, y + 0.0225, z], [0, way > 0 ? 0 : 180, 0], 1, () => {
+      const worn: Paint = { mat: 'paint', color: 0x8d8a80 };
+      s.box(-1.1, 0, -0.09, 0.5, 0.002, 0.09, worn, 0);
+      for (let k = 0; k < 9; k++) s.box(0.5 + k * 0.08, 0, -0.34 + k * 0.038, 0.58 + k * 0.08, 0.002, 0.34 - k * 0.038, worn, 0);
+    });
     // Posts with their corners painted, a number on each, pipes and a tray of cables overhead.
     for (const [a, x] of [-43.6, -34, -24.2, -14.4].entries()) for (const [b, z] of [12.4, 24, 36.4, 47.6].entries()) {
       for (let k = 0; k < 4; k++) s.box(x - 0.295, y + 0.1 + k * 0.24, z - 0.295, x + 0.295, y + 0.22 + k * 0.24, z + 0.295, k % 2 ? { mat: 'rubber', color: 0x131313 } : YELLOW, 0.01);

@@ -1,11 +1,14 @@
 import { Gate } from './gate.ts';
+import { LOUD } from './guns.ts';
 import { Heat } from './heat.ts';
 import { Minds, type Mind } from './minds.ts';
 import { createMixer, type Mixer } from './mixer.ts';
 import { Player } from './player.ts';
 import { SOUNDS, type SoundName } from './sfx.ts';
 import { SONGS, TRACKS, type SongName } from './songs/index.ts';
+import { loadSamples } from './samples.ts';
 import { seenFrom, type Ears } from './space.ts';
+import { around, type Feeler } from './walls.ts';
 import { Gale } from './gale.ts';
 import { Wings, type Wing } from './wings.ts';
 
@@ -29,12 +32,14 @@ export interface Heard {
   who?: number;
   /** For take, throw and soak: which feeling it is. */
   feeling?: string | null;
+  /** Which gun it was. */
+  gun?: string;
 }
 
 /** Your own hands and head, whoever they reach for. */
 const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
-const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crawl', 'resume']);
+const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'rack', 'feed', 'racks', 'choose', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crawl', 'resume']);
 
 export interface Moment {
   /** Seconds since the last call. */
@@ -75,12 +80,21 @@ export class Sound {
   /** Seconds until your heart beats again, which you only hear in slow time. */
   private heart = 0;
 
+  /** How far the walls are, for the echo of a shot. Until the game says so, every street is the same. */
+  walls: Feeler | null = null;
+
   constructor(settings: { volume: number; music: number }) {
     this.settings = settings;
   }
 
+  /** Reads the recordings ahead of the first click, so that the first shot has them. */
+  load(): void {
+    void loadSamples();
+  }
+
   /** Browsers only allow sound after a key or click, so call this from one. Calling it again does no harm. */
   wake(): void {
+    this.load();
     if (!this.mixer) {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
       this.mixer = createMixer(ctx);
@@ -154,8 +168,11 @@ export class Sound {
       if (!(e.what in SOUNDS)) continue;
       const who = e.who ?? 0;
       const own = HANDS.has(e.what) || (who === 0 && OWN.has(e.what));
-      const name = e.what === 'shot' && this.slow > 0.4 ? 'drawl' : e.what;
-      this.play(name as SoundName, { from: own ? undefined : seenFrom(this.ears, e.x, e.y, e.z), how: e.how, who, feeling: e.feeling });
+      const from = own ? undefined : seenFrom(this.ears, e.x, e.y, e.z);
+      // In slow time you also hear the powder burn.
+      if (e.what === 'shot' && this.slow > 0.4) this.play('drawl', { from, how: e.how, who, volume: 0.6 });
+      const place = this.walls && LOUD.has(e.what) ? around(this.walls, e, this.ears) : undefined;
+      this.play(e.what as SoundName, { from, how: e.how, who, feeling: e.feeling, gun: e.gun, slow: this.slow, around: place });
     }
   }
 

@@ -9,7 +9,7 @@ import { BUTTON, STILL } from '../sim/input.ts';
 import { lucid, pace as paceOf } from '../sim/lucid.ts';
 import { FEELINGS, PLAYER, sideOf } from '../sim/mind.ts';
 import { newPerson, type Cast } from '../sim/people.ts';
-import { DT } from '../sim/player.ts';
+import { DT, newPlayer } from '../sim/player.ts';
 import { newPowers, wheel, type HalfId } from '../sim/powers.ts';
 import { createWorld, doorAhead, eyesOf, postAhead, prizeAhead, shutTo, standAhead, step, type Place, type World } from '../sim/world.ts';
 import { POSES, type Pose } from '../render/hands.ts';
@@ -21,8 +21,11 @@ import { mindAhead } from '../sim/spike.ts';
 import { demoPanel } from '../ui/demo.ts';
 import { Loading, painted } from '../ui/loading.ts';
 import { Pages, type Film, type Row } from '../ui/pages.ts';
-import { prompt } from '../ui/prompts.ts';
+import { keycap, padcap, prompt, type PadButton } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
+import { CityMap } from '../ui/citymap.ts';
+import type { Found } from '../ui/chart.ts';
+import { Minimap, type Dot } from '../ui/minimap.ts';
 import { Wanted } from '../ui/wanted.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
 import { Behind } from './behind.ts';
@@ -143,7 +146,8 @@ const perf = h('div.perf');
 const dark = h('div.dark');
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
-document.body.append(view.canvas, voices.root, wanted.calls, wanted.root, dot, focus.root, offer, hint, lesson.root, panel.root, word, playing, dark, pages.root, perf);
+const { map, minimap, charts } = maps();
+document.body.append(view.canvas, minimap.root, voices.root, wanted.calls, wanted.root, dot, focus.root, offer, hint, lesson.root, panel.root, word, playing, map.root, dark, pages.root, perf);
 pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
@@ -628,6 +632,7 @@ async function dress(): Promise<void> {
     const id = want();
     const { area } = PLACES[where];
     const long = wornAt !== area.id || !view.has(id, area);
+    if (map.chart.here !== (where === 'crossing' ? 'crossing' : 'plaza')) charts(where === 'crossing' ? 'crossing' : 'plaza');
     if (long) {
       if (!loading.on) loading.open(cover(), PLACES[where].name);
       controls.release();
@@ -660,6 +665,7 @@ let writing: HTMLTextAreaElement | null = null;
 function play(): void {
   if (pages.base === 'title') begin();
   writing = null;
+  map.show(false);
   pages.show(null);
   controls.active = true;
   controls.release();
@@ -814,7 +820,7 @@ pages.extra = () => {
 
 /** When the last page opened. */
 let opened = 0;
-function pause(page: 'pause' | 'lab' | 'clip' = 'pause'): void {
+function pause(page: 'pause' | 'lab' | 'clip' | 'map' = 'pause'): void {
   if (pages.open) return;
   opened = performance.now();
   controls.active = false;
@@ -822,6 +828,7 @@ function pause(page: 'pause' | 'lab' | 'clip' = 'pause'): void {
   view.canvas.style.cursor = '';
   if (document.pointerLockElement) document.exitPointerLock();
   pages.show(page);
+  if (page === 'map') openMap();
 }
 
 let caught = false;
@@ -861,6 +868,84 @@ function write(): void {
   // The key that opened it would otherwise be typed.
   setTimeout(() => box.focus());
 }
+
+// --- The map ---
+
+/** The large map and the small one in the corner, both of the place you are in. The plan is laid out by then, so this takes no time. */
+function maps(): { map: CityMap; minimap: Minimap; charts: (here: 'crossing' | 'plaza') => void } {
+  const here = where === 'crossing' ? 'crossing' : 'plaza';
+  const large = new CityMap(here, mapKeys()), small = new Minimap(large.chart);
+  large.onTravel = travel;
+  return { map: large, minimap: small, charts: (to) => {
+    large.change(to);
+    small.chart = large.chart;
+  } };
+}
+/** Which buttons work the map, for its foot. */
+function mapKeys(): HTMLElement {
+  const { device } = controls;
+  const one = (words: string, ...caps: HTMLElement[]): HTMLElement => h('span', null, ...caps, words);
+  if (device === 'keys') return h('p.nav', null, one('Drag to move'), one('Scroll to zoom'), one('Close', keycap('M')));
+  const cap = (b: PadButton): HTMLElement => padcap(b, device);
+  return h('p.nav', null, one('Zoom', cap('lt'), cap('rt')), one('Filter', cap('up'), cap('down')), one('Select / Travel', cap('south')), one('Waypoint', cap('west')), one('Close', cap('east')));
+}
+function openMap(): void {
+  const { x, z } = world.player;
+  map.you = { x, z, yaw: controls.yaw };
+  map.show(true);
+}
+function closeMap(): void {
+  map.show(false);
+  play();
+}
+/** A controller on the map: sticks move it, triggers zoom, and the cross goes through the kinds of shops. */
+function steerMap(dt: number): void {
+  const { pads } = controls;
+  const { pressed, holding } = pads;
+  const [x, y] = [pads.move.x + pads.aim.x, pads.move.y + pads.aim.y];
+  map.steer(x, -y, (holding.includes('rt') ? 1 : 0) - (holding.includes('lt') ? 1 : 0), dt);
+  if (pressed.includes('down') || pressed.includes('up')) map.turn(pressed.includes('down') ? 1 : -1);
+  if (pressed.includes('south')) map.press();
+  else if (pressed.includes('west')) map.flag();
+  else if (['east', 'view', 'menu'].some((b) => pressed.includes(b as PadButton))) closeMap();
+}
+/** To a place on the map: the nearest free spot on the ground, or the roof. */
+function travel(to: Found, roof: boolean): void {
+  const { space } = world;
+  const { h: tall, r } = world.player;
+  const [mx, mz] = roof && to.house ? [(to.house.x0 + to.house.x1) / 2, (to.house.z0 + to.house.z1) / 2] : [to.x, to.z];
+  const tower = roof ? to.house?.tower : null;
+  const [cx, cz] = tower ? [tower.x, tower.z] : [mx, mz];
+  for (let far = 0; far < 30; far += 0.8) for (let i = 0; i < Math.max(1, far * 6); i++) {
+    const a = (i / Math.max(1, far * 6)) * Math.PI * 2;
+    const [x, z] = [cx + Math.sin(a) * far, cz + Math.cos(a) * far];
+    const y = space.floor(x, roof ? 1000 : 1.2, z, r);
+    if (!Number.isFinite(y) || (roof && y < (to.roof ?? 0) - 12) || !space.fits(x, y + 0.02, z, r, tall)) continue;
+    demo.stop();
+    if (lesson.plan) lesson.stop();
+    Object.assign(world.player, newPlayer(x, y + 0.02, z, controls.yaw), { health: world.player.health, lift: world.player.lift });
+    settle();
+    view.enter(world.place, y, z);
+    dark.classList.remove('on');
+    void dark.offsetWidth;
+    dark.classList.add('on');
+    closeMap();
+    return say(h('span', null, to.name.en, h('small', null, to.name.ja)), 2.6);
+  }
+  say('No free spot there');
+}
+const FOES = '#ff3b3b';
+/** The small map, and who is after you on it. */
+function corner(): void {
+  minimap.root.hidden = pages.open !== null || starting || settings.minimap === 0 || demo.on;
+  if (minimap.root.hidden) return;
+  const p = world.player;
+  const dots: Dot[] = world.alarm.vehicles.filter((v) => v.phase !== 'wreck').map((v) => ({ x: v.x, z: v.z, color: FOES }));
+  for (const o of world.people) if (!o.down && !o.gone && o.mind.sees.has(PLAYER) && sideOf(o.mind, PLAYER) === 'foe') dots.push({ x: o.x, z: o.z, color: FOES });
+  if (map.mark && Math.hypot(map.mark.x - p.x, map.mark.z - p.z) < 6) map.mark = null;
+  minimap.draw(p.x, p.z, controls.yaw, p.y, settings.minimap === 1, map.mark, dots, ui, 1 / 60);
+}
+pages.map = { label: 'Map', opens: true, press: () => { pages.show(null); pause('map'); } };
 
 // --- The last five seconds, as a file ---
 
@@ -979,6 +1064,7 @@ function tool(what: Tool): void {
   else if (what === 'teach') teachThis();
   else if (what === 'clip') void film();
   else if (what === 'skip') sound.skip(1);
+  else if (what === 'map') pause('map');
   else if (what === 'freeze' && !demo.on) {
     world.still = !world.still;
     speed = world.still ? 0 : 1;
@@ -990,6 +1076,7 @@ function tool(what: Tool): void {
 controls.onTool = tool;
 controls.onDevice = () => {
   pages.device = controls.device;
+  map.legend(mapKeys());
   lesson.draw(controls.device);
   panel.draw(controls.device);
   hinted = '';
@@ -997,6 +1084,10 @@ controls.onDevice = () => {
 };
 window.addEventListener('keydown', (e) => {
   if (!pages.open || writing) return;
+  if (pages.open === 'map') {
+    if ((e.code === 'KeyM' || e.code === 'Escape' || e.code === 'Tab') && !e.repeat && performance.now() - opened > 200) closeMap();
+    return e.code === 'Tab' ? e.preventDefault() : undefined;
+  }
   const way: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
   const go = way[e.code];
   if (go) pages.move(...go);
@@ -1029,7 +1120,8 @@ function frame(now: number): void {
   // The press that opens a page must not also close it.
   const wasOpen = pages.open !== null;
   controls.look(now, dt);
-  if (wasOpen && pages.open) {
+  if (wasOpen && pages.open === 'map') steerMap(dt);
+  if (wasOpen && pages.open && pages.open !== 'map') {
     const { step: way, pressed } = controls.pads;
     if (way) pages.move(way[0], way[1]);
     if (pressed.includes('south')) pages.press();
@@ -1057,7 +1149,9 @@ function frame(now: number): void {
   } else if (pages.open === 'title') real = seconds += dt;
   if (running && !dressing && pace.frame(dt)) view.scale = pace.scale;
   // Behind the page where a clip is made the picture waits, which makes it quicker.
-  if (!filming) show(running ? late / DT : 1);
+  // The map covers everything, so nothing is drawn behind it.
+  if (pages.open === 'map') map.draw(ui);
+  else if (!filming) show(running ? late / DT : 1);
   // A stick gets heavier over a mind, which is most of what aim help should be.
   controls.drag = controls.device !== 'keys' && running && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: 0.035 }) ? settings.help / 2 : 0;
   const [ex, ey, ez] = eyesOf(world);
@@ -1144,6 +1238,7 @@ function show(part: number, paint = true): void {
     Object.assign(world.place, { stands: none ? [] : PLACES[where].place.stands, post: alone ? undefined : PLACES[where].place.post });
   }
   for (const { root } of [lesson, panel]) root.classList.toggle('away', pages.open !== null);
+  corner();
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening && !basic(), showMinds);
   voices.root.hidden = pages.open !== null;

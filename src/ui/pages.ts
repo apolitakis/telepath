@@ -6,7 +6,7 @@ import { ACTIONS, keycap, padcap, prompt, type Action, type Device } from './pro
 export const CONTROLS: [string, [Action, string][]][] = [
   ['Movement', [['jump', 'Jump / Climb'], ['sprint', 'Sprint'], ['dash', 'Dash'], ['crouch', 'Crouch'], ['use', 'Interact']]],
   ['Powers', [['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left Hand Power'], ['right', 'Right Hand Power'], ['next', 'Switch Mode'], ['system', 'Next Power Set'], ['gun', 'Draw Weapon (Hold to Choose)'], ['load', 'Reload']]],
-  ['Menus', [['pause', 'Pause'], ['lab', 'Debug Menu'], ['teach', 'Start / Skip Tutorial'], ['skip', 'Next Music Track'], ['clip', 'Save Clip (Last 5 s)'], ['note', 'Add Feedback Note'], ['freeze', 'Freeze Time'], ['minds', 'Show Mind Details']]],
+  ['Menus', [['pause', 'Pause'], ['map', 'Map'], ['lab', 'Debug Menu'], ['teach', 'Start / Skip Tutorial'], ['skip', 'Next Music Track'], ['clip', 'Save Clip (Last 5 s)'], ['note', 'Add Feedback Note'], ['freeze', 'Freeze Time'], ['minds', 'Show Mind Details']]],
 ];
 
 /** What some of them do with the basic powers. Those with no words have nothing to do then. */
@@ -33,7 +33,7 @@ export interface Row {
   opens?: boolean;
 }
 /** The pages a player can be on. Settings and controls lie one level below the title and the pause. */
-export type Page = 'title' | 'pause' | 'settings' | 'controls' | 'lab' | 'clip';
+export type Page = 'title' | 'pause' | 'settings' | 'controls' | 'lab' | 'clip' | 'map';
 const BELOW: readonly Page[] = ['settings', 'controls'];
 
 /** What the page of a clip shows: the picture, the one thing to do with it, and the rest. */
@@ -55,6 +55,8 @@ export class Pages {
   song: Row | null = null;
   /** Restarts, first below the button to resume. No key does it, so nobody does it by accident. */
   again: Row | null = null;
+  /** Opens the map, from the pause menu. */
+  map: Row | null = null;
   film: Film | null = null;
   device: Device = 'keys';
   open: Page | null = null;
@@ -116,7 +118,8 @@ export class Pages {
   private fill(message: string): void {
     this.rows = [];
     const { open } = this;
-    if (!open) return this.root.replaceChildren();
+    // The map draws itself: src/ui/citymap.ts.
+    if (!open || open === 'map') return this.root.replaceChildren();
     const note = message ? h('p.small', null, message) : null;
     const list = (rows: Row[]): HTMLElement => h('div.rows', null, ...rows.flatMap((row) => (row.head ? [h('h2', null, row.head), this.row(row)] : [this.row(row)])));
     const main = (label: string, press: () => void): HTMLElement => {
@@ -131,7 +134,7 @@ export class Pages {
     } else if (open === 'title') {
       this.root.replaceChildren(h('section.strip.title', null, h('h1', null, 'Telepath'), main('Play', () => this.onGo()), note, list([...this.first, to('Settings', 'settings'), to('Controls', 'controls')]), this.foot()));
     } else if (open === 'pause') {
-      const rows = [...(this.again ? [this.again] : []), to('Settings', 'settings'), to('Controls', 'controls'), to('Debug Menu', 'lab')];
+      const rows = [...(this.map ? [this.map] : []), ...(this.again ? [this.again] : []), to('Settings', 'settings'), to('Controls', 'controls'), to('Debug Menu', 'lab')];
       this.root.replaceChildren(h('section.strip', null, h('h1', null, 'Paused'), main('Resume', () => this.onGo()), note, list(rows), this.extra(), this.foot()));
     } else if (open === 'lab') {
       this.root.replaceChildren(h('section.strip.lab', null, h('h1', null, 'Debug Menu'), main('Resume', () => this.onGo()), note, list(this.tools()), this.foot(true)));

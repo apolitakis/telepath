@@ -26,7 +26,7 @@ Everything is synthesized in `src/audio`, which came from Virulent. Nobody has j
 
 | File in `src/audio` | Holds |
 |---|---|
-| `songs/*.ts` | The five tracks, in the order of `songs/index.ts`. Each lists its instruments, what they play, and how loud at each level |
+| `songs/*.ts` | The ten tracks, in the order of `songs/index.ts`. Each lists its instruments, what they play, and how loud at each level |
 | `song.ts` | What a song is made of, and how it becomes notes |
 | `instruments.ts`, `synth.ts` | The synthesizers and drum machines, with an echo in time with the track |
 | `player.ts`, `heat.ts` | Bar lines, and which level tension calls for |

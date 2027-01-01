@@ -223,6 +223,9 @@ export const fog = wide({ level: 0.1, attack: 0.9, fall: 1.6, low: 620, high: 17
 /** A string machine with its chorus on. */
 export const machine = wide({ level: 0.075, attack: 0.5, fall: 1, low: 2200, high: 2600, thin: 420, hz: 4.9, cents: 7, up: 12 });
 
+/** Light on the underside of a cloud: high, slow, hardly there. */
+export const shimmer = wide({ level: 0.075, attack: 1.6, fall: 2, low: 1500, high: 2400, thin: 700, hz: 0.53, cents: 8, up: 12 });
+
 interface Horn { level: number; rise: number; top: number; fall: number }
 /** Synthetic brass: it takes a moment to open, and leans on long notes. */
 const horn = ({ level, rise, top, fall }: Horn): Instrument => ({ ctx, pumped, reverb, echo }, t, { midi, seconds, v, open }) => {
@@ -276,6 +279,33 @@ export const sequence: Instrument = ({ ctx, pumped, echo }, t, { midi, v, open }
   const env = percussive(ctx, t, 0.4 * v, 0.003, 0.24);
   chain(lp, env, leaning(ctx, side * 0.3, pumped));
   send(ctx, env, 0.34, echo);
+};
+
+/** A sequencer with round edges: every note a drop of glass that leaves rings. */
+export const beads: Instrument = ({ ctx, pumped, reverb, echo }, t, { midi, v, open }) => {
+  side = -side;
+  const f = hertz(midi[0]);
+  const body = osc(ctx, 'triangle', f, t, 0.5);
+  const index = gain(ctx, 0);
+  index.gain.setValueAtTime(f * (0.5 + 1.8 * open), t);
+  index.gain.exponentialRampToValueAtTime(1, t + 0.12 + 0.16 * open);
+  chain(osc(ctx, 'sine', f * 3, t, 0.5), index);
+  index.connect(body.frequency);
+  const env = percussive(ctx, t, 0.56 * v, 0.004, 0.3 + 0.16 * open);
+  chain(body, filter(ctx, 'lowpass', 1400 + 4200 * open, 0.7), env, leaning(ctx, side * 0.4, pumped));
+  send(ctx, env, 0.4, echo);
+  send(ctx, env, 0.3, reverb);
+};
+
+/** A drop of water on metal, somewhere near. */
+export const drip: Instrument = ({ ctx, dry, reverb, echo }, t, { v }) => {
+  const hz = 1174.7 * (vary(1) > 1 ? 1 : 0.749);
+  const o = osc(ctx, 'sine', hz * 0.7, t, 0.09);
+  sweep(o.frequency, t, hz * 0.7, hz * 1.12, 0.06);
+  const env = percussive(ctx, t, 0.6 * v, 0.002, 0.08);
+  chain(o, env, leaning(ctx, 0.5, dry));
+  send(ctx, env, 0.7, reverb);
+  send(ctx, env, 0.5, echo);
 };
 
 /** One finger on a cheap keyboard, in a room with nobody in it. */
@@ -335,6 +365,24 @@ export const solo: Instrument = ({ ctx, pumped, reverb, echo }, t, { midi, secon
   chain(lp, env, pumped);
   send(ctx, env, 0.3, reverb);
   send(ctx, env, 0.3, echo);
+};
+
+/** A warm lead that stays behind glass: it opens as it is held, and never gets sharp. */
+export const glow: Instrument = ({ ctx, pumped, reverb, echo }, t, { midi, seconds, v, open }) => {
+  const long = Math.max(0.16, seconds * 0.97);
+  const f = hertz(midi[0]);
+  const lp = filter(ctx, 'lowpass', f * 1.6, 0.9);
+  lp.frequency.setValueAtTime(f * 1.4, t);
+  lp.frequency.linearRampToValueAtTime(Math.min(5200, f * (2.6 + 2.4 * open)), t + Math.min(0.5, long * 0.6));
+  const notes = [...saws(ctx, midi, t, long + 0.35, [-8, 8], lp)];
+  const under = osc(ctx, 'triangle', f, t, long + 0.35);
+  chain(under, lp);
+  notes.push(under);
+  wobble(ctx, t, long, 12, notes);
+  const env = sustained(ctx, t, 0.1 * v, 0.06, Math.max(long - 0.07, 0.01), 0.3);
+  chain(lp, env, pumped);
+  send(ctx, env, 0.55, reverb);
+  send(ctx, env, 0.36, echo);
 };
 
 /** Nearly a person whistling, nearly a wire in the wind. */

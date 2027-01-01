@@ -142,6 +142,20 @@ Carpenter for the nerves, Mass Effect for the scale. Each track does one thing t
 | Sodium Rain | Slow brass calls with room between them | The calmest. The tutorial can start with it |
 | Last Train Down | Fast, low and close to a club | The fight that wants to go on |
 
+Alex on 1 January: The Long Way Up is the best so far.
+
+## Sound round 3: what else can that feeling be?
+
+Kept from it: sequencers of uneven length that turn against each other, wide chords under them, a tune made of long leaps. New: the sequencers' filters open and shut over eight bars, so no two bars are alike.
+
+| Track | Mood | Motif |
+|---|---|---|
+| Low Orbit | Weightless | Leaps a fifth, hangs there, comes down slowly. Rings of five notes |
+| Window Seat | Tender | Leans on a note and lets it go, a little lower each time. A second voice answers |
+| Deep Survey | Curious | The strange one: three notes that ask, and a different answer every time. Seven steps going round, and drips |
+| Every Window Lit | Wide awake | Two quick steps up, and it holds the top |
+| Hold the Line Open | Steady and proud | Jumps higher than it should and stands there. Brass over a march |
+
 ## Round 1: which city is worth being in?
 
 Three looks for the plaza corner, in light that bounces their own paint. Compare them with `npm run shot -- corner --with look=festival`, or `?look=`.

@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { BLOCK, BLOCK_AIR, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_SITUATIONS, DOORS, KINDS, START } from '../src/content/index.ts';
+import { SKYDECK } from '../src/content/district.ts';
+import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
+import { Rng } from '../src/sim/rng.ts';
+import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
+
+const CITY: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: { x: 0, y: -0.15, z: -40, yaw: 0 }, air: DISTRICT_AIR, hulls: DISTRICT_HULLS, reach: [-68, -56, 68, 56, 12] };
+const city = (at: Partial<Place['start']> = {}): World => createWorld({ ...CITY, start: { ...CITY.start, ...at } }, 'flight');
+const run = (w: World, ticks: number, input: Partial<InputFrame> = {}): string[] => {
+  const heard: string[] = [];
+  for (let i = 0; i < ticks; i++) {
+    step(w, { ...STILL, yaw: w.player.yaw, pitch: w.player.pitch, ...input });
+    heard.push(...w.happened.map((e) => e.what));
+  }
+  return heard;
+};
+const off = (w: World): void => {
+  run(w, 2, { buttons: BUTTON.jump });
+  run(w, 14);
+  run(w, 2, { buttons: BUTTON.jump });
+};
+
+describe('flying', () => {
+  it('starts with a second press of jump, and not with the one that waits for the ground', () => {
+    const w = city();
+    off(w);
+    expect(w.player.flying).toBe(true);
+    const late = city();
+    run(late, 2, { buttons: BUTTON.jump });
+    while (late.player.vy > -5.9) run(late, 1);
+    run(late, 1, { buttons: BUTTON.jump });
+    run(late, 6);
+    expect(late.player.flying).toBe(false);
+    expect(late.player.vy).toBeGreaterThan(0);
+  });
+
+  it('gets to the roof of the tower from the street, with lift to spare', () => {
+    const w = city();
+    off(w);
+    let ticks = 0;
+    while (w.player.y < SKYDECK + 3 && ticks++ < 60 * 9) run(w, 1, { buttons: BUTTON.sprint, moveY: 127, pitch: 1.45, yaw: -0.05 });
+    expect(w.player.y).toBeGreaterThan(SKYDECK + 2);
+    expect(w.player.lift).toBeGreaterThan(0.2);
+    for (let i = 0; i < 600 && !w.player.grounded; i++) {
+      const [dx, dz] = [20.75 - w.player.x, -32 - w.player.z];
+      run(w, 1, { yaw: Math.atan2(-dx, -dz), pitch: 0, moveY: Math.hypot(dx, dz) > 2 ? 127 : 0, buttons: Math.hypot(dx, dz) < 2 ? BUTTON.crouch : 0 });
+    }
+    expect(w.player.y).toBeGreaterThan(SKYDECK - 0.5);
+    expect(w.player.flying).toBe(false);
+    run(w, 200);
+    expect(w.player.lift).toBe(1);
+  });
+
+  it('ends when nobody is sure anymore, and comes back by standing', () => {
+    const w = city();
+    off(w);
+    const heard = run(w, 60 * 21, { buttons: 0, moveX: 40 });
+    expect(heard).toContain('sink');
+    run(w, 400);
+    expect(w.player.grounded).toBe(true);
+    expect(w.player.lift).toBe(1);
+  });
+
+  it('skims over the street at speed and lands when left alone', () => {
+    const w = city();
+    off(w);
+    run(w, 60, { buttons: BUTTON.sprint, moveY: 127, yaw: Math.PI, pitch: -0.3 });
+    expect(w.player.flying).toBe(true);
+    run(w, 200);
+    expect(w.player.grounded).toBe(true);
+  });
+
+  it('holds both hands', () => {
+    const w = city();
+    w.powers.left = 'take';
+    off(w);
+    const heard = run(w, 30, { buttons: BUTTON.spike | BUTTON.left });
+    expect(heard).not.toContain('cast');
+    expect(heard).not.toContain('fizzle');
+  });
+
+  it.each(['crossing', 'plaza'])('never leaves %s or ends up inside a wall', (map) => {
+    const plaza = map === 'plaza';
+    const air = plaza ? BLOCK_AIR : DISTRICT_AIR;
+    const w = plaza ? createWorld({ boxes: BLOCK, doors: DOORS, start: START, air }, 'a') : createWorld(CITY, 'a', DISTRICT_SITUATIONS[1], KINDS);
+    w.mercy = true;
+    const rng = new Rng(map, 'world');
+    let input = STILL;
+    let high = 0;
+    for (let i = 0; i < 60 * 150; i++) {
+      if (i % 24 === 0) input = { moveX: Math.round(rng.range(-127, 127)), moveY: Math.round(rng.range(20, 127)), yaw: rng.range(-3, 3), pitch: rng.range(-0.8, 1.2), buttons: [BUTTON.sprint, BUTTON.dash, BUTTON.jump, BUTTON.crouch].filter(() => rng.range(0, 1) < 0.35).reduce((a, b) => a | b, 0) };
+      w.player.lift = Math.max(w.player.lift, 0.5);
+      step(w, input);
+      const p = w.player;
+      high = Math.max(high, p.y);
+      if (p.x < air.x0 - 0.01 || p.x > air.x1 + 0.01 || p.z < air.z0 - 0.01 || p.z > air.z1 + 0.6 || p.y > air.top + 1 || p.y < -6) throw new Error(`Out at ${p.x}, ${p.y}, ${p.z}, tick ${i}`);
+      if (!p.climb && !w.space.fits(p.x, p.y + 0.35, p.z, p.r * 0.8, p.h - 0.4)) throw new Error(`Inside a wall at ${p.x}, ${p.y}, ${p.z}, tick ${i}`);
+    }
+    expect(high).toBeGreaterThan(20);
+  });
+});

@@ -1,5 +1,5 @@
 import type { Area, AreaRoom, Lane } from './area.ts';
-import { AW, BOOTHS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, ROAD, SHELTERS, SIGNALS, STOOD, TREES, WALK } from './district.ts';
+import { AW, BOOTHS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, ROAD, SHELTERS, SIGNALS, STOOD, TRADES, TREES, WALK } from './district.ts';
 import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.ts';
 
 /** The crossing by night: what shines in it, what its rooms are made of, and the towers on it and around it. */
@@ -118,6 +118,13 @@ const SHINES: readonly Shine[] = [
   }),
   ...STOOD.filter((t) => t.file === 'crane').map(({ x, y, z, turn }): Shine => { const [u, v] = placed(x, z, turn, 0, 0.47); return { at: [u, y + 1.35, v], size: [0.8, 0.8], way: turn, color: 0xfff0e4, power: 3.5, kind: 'box', own: true }; }),
   { at: [17.05, WALK + 1.28, -12.48], size: [1.4, 0.34], way: 180, color: 0xffe0c0, power: 2.4, kind: 'box', own: true },
+  // Six trades in the mall, each in its own light.
+  ...TRADES.map(([file, y, x, z, turn]): Shine => {
+    const [u, v] = placed(x, z, turn, 0, file === 'fishtank' ? 0.6 : 0.48);
+    const [high, tall, wide, color, power] = ({ lampwall: [1.15, 1.8, 1.5, 0xffc07a, 3.4], sweets: [1.15, 1.8, 1.5, 0xffe2d4, 2.6], hatwall: [1.15, 1.8, 1.5, 0xffecd2, 2.4], tvwall: [1.15, 1.8, 1.5, 0xa9c4ff, 2.6], fishtank: [1.12, 0.6, 1.4, 0x5fb8ff, 3.4], records: [0.9, 0.1, 1, 0xffc890, 0.6] } as Record<string, [number, number, number, number, number]>)[file];
+    return { at: [u, y + high, v], size: [wide, tall], way: turn, color, power, kind: 'box', own: true };
+  }),
+  ...[18.2, 19.8].map((x): Shine => ({ at: [x, 2.12, 46.8], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 40, kind: 'lamp', own: true })),
   // The games are played in the dark, but not in that much of it.
   ...([[15.6, -24, 0xff4f9a, 1], [20.6, -24, 0x3fa8ff, 1], [14.6, -12.4, 0xffb06a, 0.9], [20, -12.2, 0xffa070, 0.9], [24.9, -17, 0xffb06a, 0.8], [17.6, -18, 0x3fc8ff, 0.8]] as const).map(([x, z, color, k]): Shine => lamp(x, 8.62, z, color, 62 * k)),
   // On the roofs, by the doors of the stairs.
@@ -173,6 +180,9 @@ const PROPS: readonly Prop[] = [
   ...hung('condiments', [...EATEN.map(([x, z], i) => [x + 0.1, 0.74, z - 0.08, i * 50] as const), [19.66, 1.02, -19.05, -88], [19.66, 1.02, -16.3, -94]]),
   ...hung('menutags', [[22.47, 1.5, -21.7, -90]]), ...hung('keepshelf', [[22.477, 1.3, -13.8, -90]]), ...hung('noren', [[22.47, 2.2, -24, -90], [22.47, 2.2, -12, -90], [21.2, 2.4, -10.79, 180]]),
   ...hung('prizecase', [[17.05, WALK + 1.05, -12.27, 180]]),
+  // On the counters of the mall, and over them.
+  ...hung('prizecase', [[29.8, 1.02, 46.8, 180]]), ...hung('tv', [[20, 1.02, 46.8, 160], [43.4, WALK + 1, 46.75, 200]]), ...hung('bowl', [[41.6, 1.02, 46.75, 40], [29.4, WALK + 1, 46.7, 10]]), ...hung('condiments', [[18.2, WALK + 1, 46.8, 90]]),
+  ...hung('lantern', [[16, 3.9, 47.2, 0], [22.6, 3.9, 47.2, 30]]), ...hung('pendant', [[18.2, 3.6, 46.8, 0], [19.8, 3.6, 46.8, 90]]), ...hung('wallpics', [[29.6, WALK + 1.95, 49.69, 180]]),
   ...hung('wallfan', [[19.6, 2.62, -10.81, 180], [12.81, 7.9, -11.9, 90], [28.69, 7.9, -25, -90]]), ...hung('tv', [[13.3, 2.45, -25.2, 30]]),
   ...hung('cctv', [[-17.4, 3.5, -10.35, 0], [-26.4, 3.5, -10.35, 0], [-12.35, 3.5, -19.6, 90], [-12.35, 3.5, -25.2, 90], [-40.6, 2.7, -34.15, 180], [12.35, 3.3, -13.4, -90], [25.2, 4, 29.85, 180], [45.2, 4, 29.85, 180], [-13.85, 2.9, 21.2, 90], [-38, 9.6, -16.7, 180], [-23.85, -1.4, -5, 90], [16.9, -1.5, 5.85, 180], [39.85, -1.4, 4.6, -90], [-4.5, -1.4, -13.3, 0], [33.2, 4.4, -10.3, 0]]),
   ...hung('transformer', [[28.95, 4.1, -25, 90], [31.95, 4.4, -12, -90], [46.1, 5, -42, 90], [-46.15, 5.4, -20, -90], [-62.1, 5, 16, -90]]),

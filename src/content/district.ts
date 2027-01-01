@@ -176,6 +176,18 @@ const registry: Box[] = [
 
 // --- North-east: old houses, and alleys between them ---
 
+/** The roof of the one tower that can be reached, by air. */
+export const SKYDECK = PODIUM + 92;
+/** A tower of flats: a broad foot of 16 meters, and over it a cross, as its plan `homes` is drawn. */
+function cross(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, skin: Skin): Box[] {
+  const [x, z, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, ((x1 - x0) / 2) * 0.45, ((z1 - z0) / 2) * 0.45];
+  const foot = PODIUM + 16;
+  return [
+    ...(y0 < foot ? [box(x0, y0, z0, x1, foot, z1, skin, { hidden: true })] : []),
+    box(x0, Math.max(y0, foot), z - d, x1, y1, z + d, skin, { hidden: true }), box(x - w, Math.max(y0, foot), z0, x + w, y1, z1, skin, { hidden: true }),
+  ];
+}
+
 const NOODLE: Rect = [AW, -26, 29, -CW];
 const UP_STAIRS: Rect = [26.6, -23.5, 28.5, -14.5];
 const ROOF_STAIRS: Rect = [24.5, -23.5, 26.3, -17.5];
@@ -244,9 +256,9 @@ const houses: Box[] = [
   // Steps and a plank from its roof to the arcade's.
   ...stairs(32.4, -20.6, 34.8, -19, HALL_ROOF, LOW_ROOF, '-x', 'metal'), box(28.7, LOW_ROOF - 0.12, -20.5, 32.4, LOW_ROOF, -19.1, 'wood'),
   // Three more houses. People live in the two towers on them.
-  box(AW, 0, -50, 29, PODIUM, -29, 'plaster'), box(AW + 0.2, PODIUM, -49.8, 28.8, 60, -29.2, 'plaster', { hidden: true }),
+  box(AW, 0, -50, 29, PODIUM, -29, 'plaster'), ...cross(AW + 0.2, -49.8, 28.8, -29.2, PODIUM, SKYDECK - 0.3, 'plaster'),
   box(32, 0, -50, 46, DECK_TOP, -29, 'plaster2'),
-  box(49, 0, -50, 62, PODIUM, -29, 'plaster3'), box(49.2, PODIUM, -49.8, 61.8, 60, -29.2, 'plaster3', { hidden: true }),
+  box(49, 0, -50, 62, PODIUM, -29, 'plaster3'), ...cross(49.2, -49.8, 61.8, -29.2, PODIUM, 60, 'plaster3'),
   ...rim(32, -50, 46, -29, DECK_TOP, 0.6, 'trim', { w: [[-48.6, -47, 0, 0.6]], s: [[35.6, 37.2, 0, 0.6]] }),
   // The fire escape up the alley, and a plank back to the market's roof.
   ...stairs(30.6, -47, 32, -33, 0, DECK_TOP, '-z', 'metal'), box(30.6, DECK_TOP - 0.15, -48.6, 32, DECK_TOP, -47, 'metal'),
@@ -298,7 +310,6 @@ const mall: Box[] = [
     ...wall('x', 45, SX0 + 0.3, 50, y, y + 5.08, 'plaster', [[15, 17.6, 0, 2.8], [18.4, 23.4, 0.5, 2.8, 'glass'], [25, 27.6, 0, 2.8], [28.4, 34.4, 0.5, 2.8, 'glass'], [36.4, 39, 0, 2.8], [40, 48.6, 0.5, 2.8, 'glass']], 0.1),
     ...[24.2, 35.4].flatMap((x) => wall('z', x, 45.1, SZ1 - 0.3, y, y + 5.08, 'plaster', [], 0.1)),
     ...[[19, 46.8], [30.4, 46.8], [42.4, 46.8]].map(([x, z]) => piece('till', x - 1.5, y, z - 0.35, x + 1.5, y + 1, z + 0.35)),
-    ...[[20.5, 49.2], [31, 49.2], [43, 49.2]].map(([x, z]) => piece('goods', x - 2.4, y, z - 0.3, x + 2.4, y + 2, z + 0.3)),
   ]).map((b) => (b.y1 > TOP ? { ...b, y1: TOP } : b)),
   ...[[22, 33], [39.6, 33], [22, 43.6], [39.6, 43.6]].map(([x, z]) => post(x, z, 0.02, TOP, 0.3)),
   ...stairs(MALL_ROOF_STAIRS[0], MALL_ROOF_STAIRS[1], MALL_ROOF_STAIRS[2], MALL_ROOF_STAIRS[3], WALK, PODIUM, '+z', 'metal'),
@@ -465,6 +476,7 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   arcade1: [0.38, 1.72, -0.38, 0.39], arcade2: [0.38, 1.72, -0.38, 0.39], arcade3: [0.38, 1.72, -0.38, 0.39], arcade4: [0.38, 1.72, -0.38, 0.39], crane: [0.45, 2.02, -0.45, 0.45], capsules: [0.51, 1.44, 0, 0.5], stool: [0.17, 0.45, -0.17, 0.17],
   mealticket: [0.31, 1.62, 0, 0.38], beerfridge: [0.31, 1.95, 0, 0.62], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21],
   range: [1.5, 0.95, 0, 0.98], prep: [1.5, 0.95, 0, 0.95], sink: [1.5, 0.95, 0, 0.98], larder: [1.23, 1.9, 0, 0.63],
+  lampwall: [0.81, 2.34, 0, 0.44], sweets: [0.81, 2.34, 0, 0.44], hatwall: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], fishtank: [0.75, 1.53, 0, 0.56], records: [0.58, 0.98, 0, 0.74],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1])[]): Stood[] => list.map(([n, south]) => ({ file: 'taxi', x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
 const stand = (file: string, y: number, list: readonly (readonly [x: number, z: number, turn: number])[]): Stood[] => list.map(([x, z, turn]) => ({ file, x, y, z, turn }));
@@ -472,7 +484,19 @@ const stand = (file: string, y: number, list: readonly (readonly [x: number, z: 
 export const TREES = [[-8.2, -34], [-8.2, -43.5], [-8.2, 34.5], [-8.2, 44.5], [8.2, 29], [8.2, 39.5], [8.2, -46.5], [50.5, 6.6], [-22, 6.5], [-50, 6.5], [27, -6.6], [52, -6.6], [-50, -6.6], [43, 23.4], [35.9, 27.8]] as const;
 /** Lit boxes to telephone from, open toward their front. */
 export const BOOTHS: readonly (readonly [x: number, y: number, z: number, turn: number])[] = [[-11.7, 0, -24, 90], [22.3, 0, 9.7, 180], [-47.8, 0, 11.2, 180], [-28.4, DEEP, -9.1, 0]];
+/** What the six shops in the mall sell, along their back walls and one side: lamps, sweets and fish below, hats, records and televisions above. */
+export const TRADES: readonly (readonly [file: string, y: number, x: number, z: number, turn: number])[] = [
+  ['lampwall', 0.02, 17.5, 49.68, 180], ['lampwall', 0.02, 21.3, 49.68, 180], ['lampwall', 0.02, 14.32, 48, 90],
+  ['sweets', 0.02, 28.1, 49.68, 180], ['sweets', 0.02, 31.4, 49.68, 180], ['sweets', 0.02, 35.33, 48, -90],
+  ...[37.6, 39.2, 42.6, 44.2].map((x) => ['fishtank', 0.02, x, 49.68, 180] as const), ['fishtank', 0.02, 35.47, 47.6, 90],
+  ['hatwall', WALK, 17.5, 49.68, 180], ['hatwall', WALK, 21.3, 49.68, 180], ['hatwall', WALK, 14.32, 48, 90],
+  ...[27, 28.25, 29.5, 31.2, 32.45].map((x) => ['records', WALK, x, 49.68, 180] as const), ...[47, 48.25].map((z) => ['records', WALK, 35.33, z, -90] as const),
+  ['tvwall', WALK, 38.2, 49.68, 180], ['tvwall', WALK, 41.9, 49.68, 180], ['tvwall', WALK, 43.6, 49.68, 180], ['tvwall', WALK, 35.47, 47.8, 90],
+];
 export const STOOD: readonly Stood[] = [
+  ...TRADES.map(([file, y, x, z, turn]): Stood => ({ file, x, y, z, turn })),
+  // Between them: green for the lamps and the hats, moles in capsules for children, comics for those who wait.
+  ...stand('capsules', 0.02, [[25.1, 49.68, 180], [29.75, 49.68, 180]]), ...stand('mangashelf', WALK, [[33.9, 49.68, 180]]), ...stand('beerfridge', 0.02, [[46, 49.68, 180]]), ...stand('stool', WALK, [[40.1, 48.2, 30], [41.2, 47.9, 75], [19.4, 49.2, 10]]),
   // Cars at the curbs, and cars nobody has come back for.
   { file: 'taxi', x: 5.5, y: ROAD, z: 35, turn: 0 }, { file: 'taxi', x: 5.5, y: ROAD, z: 41.5, turn: 0 }, { file: 'taxi', x: -5.5, y: ROAD, z: -31, turn: 180 }, { file: 'taxi', x: -29, y: ROAD, z: 4.2, turn: -90 }, { file: 'taxi', x: 47.5, y: ROAD, z: -4.2, turn: 90 },
   { file: 'taxi', x: -66.4, y: 0, z: -40, turn: 0 }, { file: 'taxi', x: 64, y: 0, z: 42, turn: 180 },
@@ -560,6 +584,21 @@ export const DISTRICT_DOORS: readonly DoorDef[] = [
   inX('registry-back', RZ0 + 0.15, -42.6, -41.2, 0, { locked: true, room: [0, 1] }), inZ('guards', -36, -31.4, -30.2, 0), inZ('records', -36, -15.4, -14.2, 0), inX('records-back', -20, -41, -39.8, 0),
   inX('registry-vault', VAULT[1], -38.6, -37.4, WALK, { locked: true, room: [0, 1] }),
   inZ('noodle-alley', 28.85, -13.4, -12.2, 0), inX('noodle-back', -25.85, 23.6, 24.8, 0), inX('mall-back', SZ1 - 0.15, 50.2, 51.6, 0), inZ('mall-side', CX1 - 0.15, 32, 33.4, 0),
+];
+
+/** How far up one can fly: over the deck, and under every other roof. */
+export const DISTRICT_AIR = { x0: -EX, z0: -EZ, x1: EX, z1: EZ, top: SKYDECK + 16 } as const;
+/** The other towers from where their boxes end, for whoever flies into them. Nobody gets on top of these. */
+const over = (x0: number, z0: number, x1: number, z1: number): Box => box(x0, 60, z0, x1, 400, z1, 'plaster2', { hidden: true });
+export const DISTRICT_HULLS: readonly Box[] = [
+  over(-41, -31, -17, -13), over(-61.5, 12.5, -44.5, 47.5), ...cross(49.2, -49.8, 61.8, -29.2, 60, 400, 'plaster3'),
+  // The spire leans in as it rises.
+  ...Array.from({ length: 12 }, (_, i) => {
+    const y = 60 + i * 6;
+    const part = (y - PODIUM) / 214;
+    const k = part < 0.35 ? 1 - part * 0.2 : 0.93 - (part - 0.35) * 0.543;
+    return box(53.25 - 8.75 * k, y, 30 - 19 * k, 53.25 + 8.75 * k, y + 6, 30 + 19 * k, 'plaster2', { hidden: true });
+  }),
 ];
 
 export const DISTRICT_PRIZE = { x: -39.1, y: WALK + 1.15, z: -13.6 };

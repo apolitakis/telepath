@@ -47,7 +47,7 @@ function setup(name: string) {
   const { faces, height } = facesOf(area.boxes, area.sheet);
   const large = area !== AREAS[0];
   // Leaves count here, so that trees give shade. So do towers that only the game draws.
-  const boxes = [...area.boxes, ...leavesOf(name)].filter((b) => (!b.hidden || (large && b.y1 > 50)) && !b.clear && !(b.own && lookId === 'night')).map((b) => ({ ...b, soft: false }));
+  const boxes = [...area.boxes, ...leavesOf(name)].filter((b) => (!b.hidden || (large && b.y1 > 20)) && !b.clear && !(b.own && lookId === 'night')).map((b) => ({ ...b, soft: false }));
   const space = new Space(boxes, []);
   const at = new Map<string, Face>();
   for (const f of faces) {

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
-import { ACT, AREAS, ARMOR, BLOCK, DECK, DEMO, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_PEOPLE, ROOFTOP, SHAPE, SITUATIONS, STANDS, START, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
+import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DEMO, DISTRICT, DISTRICT_AIR, DISTRICT_DOORS, DISTRICT_HULLS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, OFFERED, POST, PRIZE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, SHAPE, SITUATIONS, STANDS, START, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { armed, gunNear, newArm, take } from '../sim/guns.ts';
 import type { InputFrame } from '../sim/input.ts';
@@ -20,6 +20,7 @@ import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { prompt } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
+import { Behind } from './behind.ts';
 import { Controls, type Tool } from './controls.ts';
 import { Demo } from './demo.ts';
 import { finished, keep, Lesson } from './lesson.ts';
@@ -33,6 +34,7 @@ declare const __BUILD__: string;
 const options = readOptions(location.search);
 const settings = loadSettings(options.set);
 const radians = Math.PI / 180;
+const behind = new Behind();
 
 /** Some things get a word the first time, and never again. */
 const told = new Set<string>();
@@ -54,11 +56,11 @@ let system = Math.max(0, SYSTEMS.findIndex((s) => s.id === options.system));
 /** Which situation is on. */
 let waits = 0;
 
-const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y: 0, z: 21.8, yaw: Math.PI }, stands: STANDS, post: POST, prize: PRIZE };
+const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y: 0, z: 21.8, yaw: Math.PI }, stands: STANDS, post: POST, prize: PRIZE, air: BLOCK_AIR };
 /** Where the powers are taught: the roof across the canal. */
-const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5] };
+const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12] };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: DISTRICT_AIR, hulls: DISTRICT_HULLS };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'The plaza', place: CITY, area: AREAS[0] }, roof: { name: 'The roof', place: HIGH, area: AREAS[0] }, crossing: { name: 'The crossing', place: CROSS, area: AREAS[1] },
@@ -141,6 +143,7 @@ function settle(): void {
   eyes.from = eyes.to;
   eyes.tall = eyes.to.tall;
   eyes.low = world.player.low;
+  behind.reset();
 }
 settle();
 
@@ -270,6 +273,14 @@ function tick(from: InputFrame): void {
   eyes.to.dip = eyes.dip;
 }
 
+/** How much air rushes past your ears: 0 not at all, 1 at full speed. Falling counts too. */
+function windy(): number {
+  const p = world.player;
+  if (p.grounded || p.climb) return 0;
+  const speed = Math.hypot(p.vx, p.vy, p.vz);
+  return Math.max(p.flying ? 0.1 : 0, Math.min(1, (speed - (p.flying ? 2 : 9)) / 24));
+}
+
 /** What a hand on a controller feels. */
 function rumble(): void {
   const { pads, device } = controls;
@@ -284,6 +295,9 @@ function rumble(): void {
     else if (what === 'fire') pads.rumble(0.55, 0.9, 70, now);
     else if (what === 'plate') pads.rumble(0.5, 0.4, 90, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
+    else if (what === 'soar') pads.rumble(0.5, 0.35, 160, now);
+    else if (what === 'dash' && world.player.flying) pads.rumble(0.25, 0.5, 120, now);
+    else if (what === 'sink') pads.rumble(0.2, 0, 240, now);
     else if (what === 'land' && how > 6) pads.rumble(0.3, 0, 70, now);
   }
 }
@@ -470,12 +484,13 @@ function look(part: number): Eyes {
   const k = Math.max(0, eyes.fly.left - part * DT) / FLY;
   const back = k * k * (3 - 2 * k);
   const way = (a: number, b: number, far: number): number => between(a, b) * (1 - back) + far * back;
-  return {
+  const view: Eyes = {
     x: way(from.x, to.x, eyes.fly.x),
     y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
     yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob, stride, low: eyes.low,
   };
+  return behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, p, world.space, settings.flight, settings.rush, passed);
 }
 
 /** Another map takes a moment to arrive, and the screen stays dark until it has. Nobody walks on in the meantime. */
@@ -905,6 +920,7 @@ function frame(now: number): void {
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
+    wind: running ? windy() : 0,
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
   if (running && !options.manual) clip.keep(now, view.canvas, strip);
@@ -953,7 +969,7 @@ function offers(): void {
 /** What each hand would do right now, beside the button that does it. */
 let hinted = '';
 function hints(): void {
-  const on = settings.hints > 0 && !pages.open;
+  const on = settings.hints > 0 && !pages.open && !world.player.flying;
   hint.hidden = !on;
   if (!on) return;
   const now = hintsOf(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help });

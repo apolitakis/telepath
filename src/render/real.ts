@@ -30,6 +30,8 @@ const CAST: Record<string, { files: string[]; coats: number[] }> = {
   guard: { files: ['guard'], coats: [0xffffff] },
   officer: { files: ['officer'], coats: [0xffffff] },
   bystander: { files: ['passer', 'clerk', 'courier', 'cook'], coats: [0xffffff, 0x8f9aa8, 0xb8a58c, 0x9c6f6a] },
+  /** Stands in until you have a body of your own. */
+  you: { files: ['courier'], coats: [0xffffff] },
   // Their heads are covered by what makes them who they are: see `gear` in figures.ts.
   listener: { files: ['clerk'], coats: [0x9fb4c4] },
   chorus: { files: ['passer'], coats: [0x7d7f8c] },
@@ -176,6 +178,12 @@ export class Real {
   }
 
   /** Any place on the skin or the coat, where it is right now. */
+  /** The middle of a palm, after `follow`. */
+  palm(side: 'l' | 'r', out: Vector3): Vector3 {
+    const at = this.model.bones.findIndex((b) => b.name === `middle_01_${side}`);
+    return at < 0 ? out.copy(this.group.position) : this.bones[at].getWorldPosition(out);
+  }
+
   point(out: Vector3): Vector3 {
     const all = this.meshes.far;
     let i = Math.floor(Math.random() * all.reduce((sum, m) => sum + m.geometry.attributes.position.count, 0));

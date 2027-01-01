@@ -48,6 +48,9 @@ async function withKeys(): Promise<void> {
   if (!(await page.evaluate(() => document.querySelector('textarea')?.value === 'wrong p, m and g' && window.telepath!.pages.open === 'clip'))) problems.push('typing under a clip does something else');
   // Browsers refuse the mouse for a second after letting go of it.
   await until('the clip does not let go', () => window.telepath!.controls.active || void window.telepath!.pages.onGo());
+  // It lends the mouse only for a few seconds after a key, and on a slow machine those are over by now.
+  await page.keyboard.press('KeyW');
+  await until('the mouse is not caught again after the clip', () => document.pointerLockElement !== null);
   await page.evaluate(() => document.exitPointerLock());
   await until('letting go of the mouse does not pause', () => document.querySelector('.rows') !== null);
   // Esc closes the menu too, also in a browser that keeps the mouse for a while after it.

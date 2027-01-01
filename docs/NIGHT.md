@@ -40,6 +40,25 @@ The crossing keeps the light in its air in two grids, one for the street and a f
 
 Then `npx vitest run tests/district` and `npm run bake -- crossing`. With `--draft` the light takes about 5 minutes on four cores and is good enough to look at. Pictures: every scene in `tools/scenes.ts` that begins with `x_`.
 
+## The square mile
+
+Around the crossing lie 1,600 by 1,600 meters of streets, houses and towers, all from one seed and none of it baked. Every roof can be landed on.
+
+| What | Where |
+|---|---|
+| Streets, blocks, lots, houses, lamps, cars and trees | `src/content/mile/plan.ts`, laid out once in about 0.2 s |
+| What a tower is made of, its roofs, and what stands on them | `tower.ts` beside it. Drawing and rules both read it, so a roof is where it looks |
+| Signs | `signs.ts` beside it. 200 designs in one picture, 3,800 signs in one draw |
+| Light on the ground | `src/render/mile-light.ts` paints a picture of all streets from above when the map opens: each lamp, shop front and sign adds its patch. `air()` reads it, so walls, people and things out there are lit too |
+| Shops, doors and bills | `src/render/dress/mile.ts`, built when you come within 85 m, a few milliseconds a frame. The setting Small things moves that distance |
+| Cars, trees and small things | `src/render/mile-streets.ts` and `Scatter` in `things.ts`: only what is near is asked, and past 75 m each is under 1,100 triangles |
+| Markings | `streets()` in `src/render/markings.ts` works them out from the list of streets |
+| Towers and houses up close | `growCity` gives each its balconies, frames and roof things only when you come near |
+
+The rules know it as `far` boxes in a coarse grid (`Space` in `src/sim/solid.ts`). People walk only on the crossing so far, since `Paths` covers only that.
+
+`node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0` opens the map once and takes as many pictures as you name places. `SUMS=1` lists what costs the most triangles.
+
 ## Water
 
 Alex, 1 January 2027: the reflections "both have too much aliasing and are a little too in focus / don't sell any rippling". Puddles, wet ground and the canal now share one recipe, which is what large games do with their mirrors:

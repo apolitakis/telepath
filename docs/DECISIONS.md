@@ -163,6 +163,16 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Signs color the wall they hang on,** each part by its four nearest. They are plain lamps without shadows. Undo in `glows`, `src/render/night-city.ts`
 
 
+## The square mile
+
+- **The crossing is now the middle of a square mile.** Alex asked for it on 1 January, with room to fly up on top of the buildings. 15 by 15 streets, about 1,850 houses, 400 towers up to 325 m. The air goes to 400 m. Undo by leaving out `mile` in `src/content/area.ts`
+- **You can land on every roof,** because drawing and rules read the same plan. Towers over 200 m have a lower roof close by to rest on, since lift carries you a bit over 200 m in one go
+- **The barriers at the ends of the crossing's streets are gone,** and so are the painted towers behind them. You can walk out of it
+- **Light out there is worked out when the map opens,** not baked. A bake of this size would take hours and a file the private page can't hold. It is a little simpler: no shadows of houses, only of cars, trees and bins
+- **Four kinds of quarter,** so that you can tell where you are: glass and the tallest towers around the crossing and in two more places, homes, old streets full of signs in the north-east, and works with few lights in the south-west
+- **Details come as you come near,** and the settings Towers and Small things move how near. Nothing was left out for speed
+- **Nobody walks outside the crossing yet.** That comes next
+
 ## Guns, on trial
 
 - **The player can hold a gun.** Alex asked to try it on 1 January and doubts that it stays, so this overrides the default in `SPEC.md`. The setting Guns turns all of it off. To delete it: `src/sim/guns.ts`, `src/content/guns.ts`, `src/audio/guns.ts`, `samples.ts` and `walls.ts`, `src/assets/gun-sounds.json`, `public/sounds`, `tools/bang`, `src/listen/firing.ts` and `old-guns.ts`, `tests/gun-sounds.test.ts`, `src/render/guns.ts`, `litter.ts` and `wounds.ts`, `tests/guns.test.ts`, `art/props/pistol*` and `public/props/pistol*`, then what no longer compiles

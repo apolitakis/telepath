@@ -30,6 +30,20 @@ for (const place of places) {
   }, at.split(',').map(Number));
   await page.screenshot({ path: `out/eye/${name}.png` });
   const s = await page.evaluate(() => { const r = window.telepath!.view.renderer.info.render; return { calls: r.calls, k: Math.round(r.triangles / 1000) }; });
+  if (process.env.SUMS) console.log(await page.evaluate(() => {
+    const out = new Map<string, number>();
+    window.telepath!.view.scene.traverseVisible((o) => {
+      const m = o as unknown as { isMesh?: boolean; isInstancedMesh?: boolean; count: number; geometry: { index: { count: number } | null; drawRange: { count: number }; instanceCount?: number; attributes: { position: { count: number } } }; parent: { constructor: { name: string } } };
+      if (!m.isMesh) return;
+      const g = m.geometry, n = Math.min(g.index?.count ?? g.attributes.position.count, g.drawRange.count) / 3;
+      const many = n * (m.isInstancedMesh ? m.count : g.instanceCount && g.instanceCount < 1e9 ? g.instanceCount : 1);
+      let top = o; const path: number[] = [];
+      while (top.parent && top.parent !== window.telepath!.view.scene) { path.unshift(top.parent.children.indexOf(top)); top = top.parent; }
+      const key = `${window.telepath!.view.scene.children.indexOf(top)}/${path.slice(0, 2).join('/')}`;
+      out.set(key, (out.get(key) ?? 0) + many);
+    });
+    return [...out].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k}: ${Math.round(v / 1000)}k`).join('  ');
+  }));
   console.log(`out/eye/${name}.png  ${s.calls} draws, ${s.k}k triangles, ${Date.now() - then} ms`);
 }
 for (const p of new Set(problems)) console.error(p.slice(0, 1500));

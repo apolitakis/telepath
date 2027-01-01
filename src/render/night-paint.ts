@@ -169,6 +169,8 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
         color *= 0.7 + 0.6 * big;
 
         vec4 e = 1.0 - smoothstep(vec4(0.0), vec4(0.03), vEdges);
+        // A road has no edge where one slab of it ends and the next begins.
+        if (vSkin == 1 && n0.y > 0.5) e = vec4(0.0);
         float worn = max(max(e.x, e.y), max(e.z, e.w));
         float mirror = 0.0, pool = 0.0, rest = 0.0;
         vec2 ripple = vec2(0.0);
@@ -183,7 +185,8 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
         } else if (n0.y > 0.5) {
           bool ground = wetAt(vPlace), low = lowAt(vPlace);
           painted(vPlace, vSkin, color, rough, lean);
-          if (outside) {
+          if (vSkin == 18) color *= 0.8;
+          else if (outside) {
             // Water stands where the ground is low, and in the joints. Everything else is only damp.
             float deep = cloudy(p * 0.23 + 3.0) * 0.8 + 0.28 * soft(p * 0.9) + 0.1 * (1.0 - rough);
             pool = smoothstep(0.55, 0.64, deep + (low ? 0.0 : -0.06));

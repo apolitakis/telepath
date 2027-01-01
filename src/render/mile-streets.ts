@@ -3,6 +3,7 @@ import type { Area } from '../content/area.ts';
 import { frontsOf, mile, type House } from '../content/mile/index.ts';
 import { streetFront } from './dress/mile.ts';
 import { milePaint, shapeMesh } from './dressing.ts';
+import { Lawn } from './lawn.ts';
 import { LIGHT_PARS, shared } from './light.ts';
 import { Scatter, type Heap } from './things.ts';
 
@@ -21,6 +22,7 @@ interface Strip { house: House; side: number; ball: Sphere; now: { mesh: Mesh; h
 export class MileStreets {
   readonly group = new Group();
   private readonly scatter = new Scatter();
+  private readonly lawn = new Lawn(mile().ground);
   private readonly strips: Strip[] = [];
   private readonly paint: ShaderMaterial;
   private readonly last = new Vector3(1e9, 0, 0);
@@ -45,12 +47,13 @@ export class MileStreets {
       const a = (turn * Math.PI) / 180;
       this.strips.push({ house, side, ball: new Sphere(new Vector3(x + (Math.cos(a) * long) / 2, 2.5, z - (Math.sin(a) * long) / 2), long / 2 + 3), now: null });
     });
-    this.group.add(this.scatter.group, bulbs(lamps));
+    this.group.add(this.scatter.group, this.lawn.mesh, bulbs(lamps));
   }
 
   /** Call it once a frame. Builds the nearest fronts, a few at a time, or all of them at once after a jump. */
   update(eye: Vector3, seen: Frustum, wet: number, level: number): void {
     this.tend(eye, level);
+    this.lawn.update(eye, level);
     this.scatter.update(eye, seen, wet, [0.006, 0.0025, 0.0012][level], SMALL[level]);
   }
 

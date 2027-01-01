@@ -308,10 +308,18 @@ const flesh: Sound = (m, t, options) => {
   tone(m, to, 'sine', t, 165 * vary(0.08), 62, 0.1, 0.9, 0.001);
 };
 
+/** A dart. A tap through cloth and the last of its air, and no more. */
+const prick: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.06);
+  hiss(m, to, t, 'bandpass', 3400 * vary(0.1), 1800, 2, 0.018, 0.9, 0.0006);
+  thing(m, to, t, 'flesh', 0.3, { rate: 1.7 });
+  hiss(m, to, t + 0.03, 'highpass', 5200, 3000, 0.8, 0.14, 0.16, 0.01);
+};
+
 /** Where somebody else's bullet ends. `how` 1 is a body, less is a wall. */
 const impact: Sound = (m, t, options) => ((options.how ?? 0) >= 1 ? flesh : hole)(m, t, options);
 
 /** How loud each is against the rest of the game. */
 const mixed = (level: number, sound: Sound): Sound => (m, t, options) => sound(m, t, { ...options, volume: (options.volume ?? 1) * level });
 
-export const GUNS = { fire, shot, dry, draw, stow, load, loaded, rack, feed, rob, toss, clatter, racks, choose, impact: mixed(0.8, impact), hole: mixed(0.9, hole), ping, plate: mixed(0.85, plate), flesh } satisfies Record<string, Sound>;
+export const GUNS = { fire, shot, dry, draw, stow, load, loaded, rack, feed, rob, toss, clatter, racks, choose, impact: mixed(0.8, impact), hole: mixed(0.9, hole), ping, plate: mixed(0.85, plate), flesh, prick } satisfies Record<string, Sound>;

@@ -194,6 +194,13 @@ const MOON: Figure['gear'] = {
 };
 
 export const FIGURES: Record<string, Figure> = {
+  crew: {
+    lumps: guard, size: 1.02, gun: true,
+    paints: [
+      { color: 0x6d7350, shine: 0.08, stuff: 1 }, { color: 0x2f3428, shine: 0.1, stuff: 1 }, { color: 0x3a3d2e, shine: 0.3 },
+      { color: 0x565c42, shine: 0.6 }, { color: 0xffb545, shine: 1, stuff: 3 }, { color: 0xff5a36, shine: 0.35 },
+    ],
+  },
   officer: {
     lumps: officer, size: 1.12, gun: true, helmet: bell,
     paints: [

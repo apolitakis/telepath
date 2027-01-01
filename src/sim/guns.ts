@@ -15,6 +15,7 @@ import { AIM, blame, HEAD, hit, known, unhelm, type Person } from './people.ts';
 import { fling } from './lucid.ts';
 import { DT } from './player.ts';
 import { share } from './powers.ts';
+import { dent, hullAhead } from './vehicles.ts';
 import type { Box } from './types.ts';
 import { doorAhead, eyesOf, postAhead, prizeAhead, standAhead, tell, type World } from './world.ts';
 
@@ -491,6 +492,8 @@ function fly(w: World, b: Bullet, shoved: Map<Person, Strike[]>): boolean {
   let t = wall?.t ?? far;
   let who: Person | null = null;
   let zone: Zone = 'chest';
+  const hull = hullAhead(w, b.x, b.y, b.z, b.dx, b.dy, b.dz, t);
+  if (hull) t = hull.t;
   for (const o of w.people) {
     if ((o.down && !o.limp) || o.ridden || b.done.includes(o.id)) continue;
     const found = o.limp ? throughLimp(o.limp, b.x, b.y, b.z, b.dx, b.dy, b.dz, t, b.thrown ? 0.1 : 0.02) : o.kind.flies ? through(b, o.x, o.y + 0.2, o.z, 0.3, 0.3, t) : body(b, o, t);
@@ -528,6 +531,11 @@ function fly(w: World, b: Bullet, shoved: Map<Person, Strike[]>): boolean {
     knock(w, who, zone, b.x, b.y, b.z, b.dx, b.dy, b.dz, much);
     b.done.push(who.id);
     return b.left-- <= 0;
+  }
+  if (hull) {
+    strike(b.thrown ? 'clatter' : 'ping');
+    dent(w, hull.v, kind.hurt * 0.15, b.x, b.y, b.z);
+    return true;
   }
   if (wall) {
     strike(b.thrown ? 'clatter' : 'hole');

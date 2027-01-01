@@ -146,7 +146,9 @@ export function onEdge(c: Climb, side: 1 | -1, camera: PerspectiveCamera, wider:
   const nearer = under < 0 ? between((high * wider) / under, 0.58, 1) : 1;
   const ahead = spot.set(between(((spot.x * side) / wider) * nearer, 0.1, 0.36), high, between(spot.z, -0.58, -0.36));
   // An elbow never comes up over its shoulder.
-  const arm = Math.max(between(0.5 + under * 2, -1.05, 1.05), Math.asin(between((ahead.y + 0.15) / 0.26, -1, 1)));
+  const lean = Math.max(between(0.5 + under * 2, -1.05, 1.05), Math.asin(between((ahead.y + 0.15) / 0.26, -1, 1)));
+  // And when they let go it sinks first. On a wide screen the end of the sleeve would come into view.
+  const arm = Math.max(lean, lean + (-0.35 - lean) * between((c.t - 0.62) / 0.2, 0, 1));
   const faces = Math.atan2(-dx, -dz) - Math.atan2(camera.matrixWorld.elements[8], camera.matrixWorld.elements[10]);
   const off = between(Math.atan2(Math.sin(faces), Math.cos(faces)), -0.5, 0.5);
   const hooked = between(under * 2.5, 0, 1);

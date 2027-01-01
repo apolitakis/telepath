@@ -28,6 +28,8 @@ export interface Hit {
 /** Everything that stands still, plus the doors. All of it upright boxes, so every question has an exact answer. */
 export class Space {
   readonly doors: Door[];
+  /** What drives around, as boxes that change from tick to tick. Bodies bump into them, eyes and thoughts don't. */
+  readonly movers: Box[] = [];
   private readonly boxes: Box[];
   private readonly cells: number[][];
   private readonly x0: number;
@@ -76,6 +78,7 @@ export class Space {
       }
     }
     if (doors) for (const door of this.doors) if (door.swing < 0.6 && door.box.x1 > x0 && door.box.x0 < x1 && door.box.z1 > z0 && door.box.z0 < z1) out.push(door.box);
+    if (doors) for (const b of this.movers) if (b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1) out.push(b);
     return out;
   }
 
@@ -163,6 +166,7 @@ export class Space {
       if (t === Infinity) break;
     }
     for (const door of this.doors) if (door.swing < 0.6) test(door.box);
+    if (!throughClear) for (const b of this.movers) test(b);
     if (!found) return null;
     const side = (k: number, d: number): number => (axis === k ? -Math.sign(d) : 0);
     return { t: best, nx: side(0, dx), ny: side(1, dy), nz: side(2, dz), box: found };

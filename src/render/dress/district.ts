@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -50,6 +50,8 @@ export function district(s: Shape): void {
     const dark: Paint = { mat: 'rubber', color: 0x050505 };
     if (file === 'taxi') s.box(-0.72, 0.18, -2.05, 0.72, 0.3, 2.05, dark, 0.05);
     else if (file === 'van') s.box(-0.62, 0.2, -1.6, 0.62, 0.34, 1.6, dark, 0.05);
+    else if (file === 'lockers') s.box(-0.7, 0.05, 0.05, 0.7, 1.8, 0.45, dark, 0.03);
+    else if (file === 'ticket') s.box(-0.38, 0.05, 0.05, 0.38, 1.7, 0.4, dark, 0.03);
     else if (file === 'scooter') s.box(-0.1, 0.12, -0.4, 0.1, 0.2, 0.4, dark, 0.03);
     else if (file === 'vending') s.box(-0.44, 0.06, 0.05, 0.44, 1.7, 0.6, dark, 0.03);
     else if (file === 'dumpster') s.box(-1.1, 0.2, 0.2, 1.1, 0.9, 1.1, dark, 0.05);
@@ -645,7 +647,7 @@ function station(s: Shape): void {
   for (let i = 0; i < 11; i++) if (![4, 5, 6].includes(i)) ad([-1 + i * 3.7, y + 1.75, 5.99], 180, i * 3);
   for (let i = 0; i < 9; i++) ad([-1.6 + i * 4.8, y + 1.5, -9.99], 0, i * 5 + 2);
   for (const z of [-4, -1.6, 3.4]) ad([-23.99, y + 1.75, z], 90, Math.round(z + 9));
-  for (const x of [-21.4, -19.2, -8.6]) ad([x, y + 1.75, -13.99], 0, Math.round(x + 30));
+  for (const x of [-12.4, -8.6]) ad([x, y + 1.75, -13.99], 0, Math.round(x + 30));
   for (const x of [-31, -27.6]) ad([x, y + 1.75, -9.69], 0, Math.round(-x));
   // Signs that hang: which way, how long still.
   for (const x of [5, 19.5, 33]) s.put([x, -1.5, 1.6], [0, 90, 0], 1, () => {
@@ -662,16 +664,8 @@ function station(s: Shape): void {
   ] as [V3, V3, V3][]) both(s, a, b, off);
   // A light strip where the corridors are long.
   for (const [a, b, z, x] of [[-27.8, -11.2, 0, 8.6], [-27.8, -11.2, 0, 10.6]]) s.box(x - 0.012, y + 0.12, a + z, x + 0.012, y + 0.14, b, light(0xa9d0ff), 0.003);
-  // A machine for tickets beside the gates, in the old style.
-  for (const x of [-12.9, -11.8]) s.put([x - 7.2, y, -13.95], SAME, 1, () => {
-    s.box(-0.45, 0.1, 0, 0.45, 1.9, 0.3, { mat: 'paint', color: 0x2c4a5a }, 0.03);
-    s.box(-0.3, 1.1, 0.3, 0.3, 1.55, 0.31, light(0x4a7fa0), 0.004);
-    s.box(-0.2, 0.7, 0.3, 0.2, 0.8, 0.32, BLACK, 0.006);
-    for (let k = 0; k < 6; k++) s.box(-0.3 + (k % 3) * 0.08, 0.92 + (k > 2 ? 0.07 : 0), 0.3, -0.25 + (k % 3) * 0.08, 0.96 + (k > 2 ? 0.07 : 0), 0.315, ZINC, 0.004);
-  });
   // Paper, cups and a lost glove along the wall.
   for (let k = 0; k < 40; k++) s.put([r.range(-3, 39), y + 0.004, r.next() < 0.6 ? r.range(4.6, 5.8) : r.range(-5.6, 5)], [0, r.range(0, 360), 0], 1, () => s.grid(2, 2, (u, v) => [u * 0.15, 0.012 * Math.sin(u * 5 + v * 4) + 0.012, v * 0.21], { mat: 'paper', color: [0x8a8678, 0x6d6a60, 0x9a7a52][k % 3] }));
-  for (const z of GATES) s.box(-3.15, y + 0.96, z - 0.1, -2.95, y + 0.965 + 0.01, z + 0.1, light(z < -1 ? 0x35ff8e : 0xff3a1c), 0.003);
 }
 
 function train(s: Shape): void {

@@ -384,7 +384,7 @@ const station: Box[] = [
   box(8.3, 0, -36.5, 8.5, 1, -28, 'trim'), box(10.7, 0, -36.5, 10.9, 1, -28, 'trim'), box(8.3, 0, -28, 10.9, 1, -27.8, 'trim'),
   box(-20.2, 0.02, 12.3, -20, 1, 20.5, 'trim'), box(-17.5, 0.02, 12.3, -17.3, 1, 20.5, 'trim'),
   // Gates, pillars, benches, a kiosk.
-  ...GATES.map((z) => piece('gate', -3.2, DEEP, z - 0.14, -1.6, DEEP + 1.02, z + 0.14)), box(-2.5, DEEP, -6.6, -2.3, DEEP + 1.1, -5.54, 'metal', { clear: true }),
+  ...GATES.map((z) => box(-3.25, DEEP, z - 0.13, -1.55, DEEP + 1.02, z + 0.13, 'metal', { hidden: true })), box(-2.5, DEEP, -6.6, -2.3, DEEP + 1.1, -5.54, 'metal', { clear: true }),
   box(-2.5, DEEP, 3.6, -2.3, DEEP + 1.1, 6, 'metal', { clear: true }),
   ...[3, 10, 17, 24, 31, 38].map((x) => post(x, -1.2, DEEP, CEIL, 0.3, 'tile')), ...[-18, -10].flatMap((x) => [-8, 1].map((z) => post(x, z, DEEP, CEIL, 0.35, 'tile'))),
   ...[6.5, 27.5, 34.5].map((x) => piece('bench', x - 1.2, DEEP, -1.45, x + 1.2, DEEP + 0.45, -0.95)),
@@ -455,8 +455,15 @@ export interface Stood { file: string; x: number; y: number; z: number; turn: nu
 const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
   vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 0.95, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], battery: [0.63, 2.16, 0, 1.16], gas: [0.5, 1.98, 0, 0.41],
   van: [0.76, 1.98, -1.72, 1.74], bollard: [0.1, 0.95, -0.1, 0.1], bags: [0.5, 0.7, 0, 0.9], tank: [0.56, 2.1, -0.56, 0.56],
+  ticket: [0.43, 1.9, 0, 0.6], lockers: [0.75, 1.85, 0, 0.55], newsrack: [0.45, 1.25, 0, 0.5], hydrant: [0.21, 0.86, -0.18, 0.18], bin: [0.25, 1, -0.25, 0.25], tub: [0.6, 0.55, -0.3, 0.3],
+  bicycle: [0.28, 1.06, -0.87, 0.87], wreck: [0.28, 1, -0.87, 0.87], barrier: [0.95, 1, -0.3, 0.3], cone: [0.18, 0.7, -0.18, 0.18], tree: [0.2, 4, -0.2, 0.2], postbox: [0.24, 1.37, -0.21, 0.24],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1])[]): Stood[] => list.map(([n, south]) => ({ file: 'taxi', x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
+const stand = (file: string, y: number, list: readonly (readonly [x: number, z: number, turn: number])[]): Stood[] => list.map(([x, z, turn]) => ({ file, x, y, z, turn }));
+/** Trees along the curbs, where no walkway runs over them, and on the square. */
+export const TREES = [[-8.2, -34], [-8.2, -43.5], [-8.2, 34.5], [-8.2, 44.5], [8.2, 29], [8.2, 39.5], [8.2, -46.5], [50.5, 6.6], [-22, 6.5], [-50, 6.5], [27, -6.6], [52, -6.6], [-50, -6.6], [43, 23.4], [35.9, 27.8]] as const;
+/** Lit boxes to telephone from, open toward their front. */
+export const BOOTHS: readonly (readonly [x: number, y: number, z: number, turn: number])[] = [[-11.7, 0, -24, 90], [22.3, 0, 9.7, 180], [-47.8, 0, 11.2, 180], [-28.4, DEEP, -9.1, 0]];
 export const STOOD: readonly Stood[] = [
   // Cars at the curbs, and cars nobody has come back for.
   { file: 'taxi', x: 5.5, y: ROAD, z: 35, turn: 0 }, { file: 'taxi', x: 5.5, y: ROAD, z: 41.5, turn: 0 }, { file: 'taxi', x: -5.5, y: ROAD, z: -31, turn: 180 }, { file: 'taxi', x: -29, y: ROAD, z: 4.2, turn: -90 }, { file: 'taxi', x: 47.5, y: ROAD, z: -4.2, turn: 90 },
@@ -473,18 +480,32 @@ export const STOOD: readonly Stood[] = [
   { file: 'dumpster', x: -20, y: 0, z: -37, turn: 0 }, { file: 'dumpster', x: 29, y: 0, z: -21, turn: 90 }, { file: 'dumpster', x: 54, y: 0, z: 50, turn: 0 }, { file: 'dumpster', x: -36, y: 0, z: -50, turn: 180 }, { file: 'dumpster', x: 22, y: 0, z: -50, turn: 180 }, { file: 'dumpster', x: 49, y: 0, z: -44, turn: -90 }, { file: 'dumpster', x: -54, y: 0, z: 48, turn: 0 },
   { file: 'bags', x: -24.6, y: 0, z: -37, turn: 0 }, { file: 'bags', x: 29, y: 0, z: -23.6, turn: 90 }, { file: 'bags', x: 57, y: 0, z: 50, turn: 0 }, { file: 'bags', x: 19.6, y: 0, z: -50, turn: 180 }, { file: 'bags', x: 46, y: 0, z: -34, turn: 90 }, { file: 'bags', x: 11.6, y: 0, z: -48, turn: 0 }, { file: 'bags', x: -33, y: 0, z: 48, turn: 0 },
   { file: 'battery', x: -14, y: 0, z: 30.5, turn: 90 }, { file: 'battery', x: 33, y: 0, z: -29, turn: 0 }, { file: 'gas', x: 32, y: 0, z: -23, turn: -90 }, { file: 'gas', x: 32, y: 0, z: -14, turn: -90 }, { file: 'gas', x: 27, y: 0, z: -26, turn: 180 }, { file: 'gas', x: -30, y: 0, z: -37, turn: 0 },
+  // What a sidewalk collects.
+  ...stand('hydrant', 0, [[-34.4, -5.95, 180], [7.5, -24, 90], [-7.5, 36.5, -90], [30.5, 5.95, 0]]), ...stand('newsrack', 0, [[-12.5, -26, 90], [12.4, -24.6, -90]]), ...stand('newsrack', DEEP, [[33, 6, 180]]),
+  ...stand('bin', 0, [[-7.6, -16.9, 90], [7.6, 25.6, -90], [43.2, 6.1, 180], [-41, -6.2, 0], [12, -27, -90], [25.2, 13.4, 0], [-20, 8.9, 0]]), ...stand('bin', DEEP, [[3.9, -1.2, 0], [24.9, -1.2, 0], [-9.2, -1, 0]]),
+  ...stand('tub', 0, [[-26, -9.9, 0], [-24.4, -9.9, 0], [-22.8, -9.9, 0], [29.8, 9.9, 180], [31.4, 9.9, 180], [-11.9, -33, 90], [-11.9, -35, 90], [-11.9, -37, 90], [47.4, 11.6, 0]]),
+  ...stand('bicycle', 0, [0, 1, 2, 3, 4, 5, 6].map((i) => [-11.6, 24 + i * 0.62, 86 + (i % 3) * 4])), ...stand('bicycle', 0, [0, 1, 2, 3].map((i) => [35.6 + i * 0.6, -9.5, 180 + (i % 2) * 6])),
+  ...stand('bicycle', 0, [0, 1, 2].map((i) => [26.6 + i * 0.62, 10, i * 8 - 6])), ...stand('bicycle', 0, [0, 1, 2, 3].map((i) => [-49.4 + i * 0.55, -9, (i % 3) * 5])), ...stand('wreck', 0, [[-11.6, 28.5, 92], [-42.9, -8.9, 12]]),
+  ...stand('postbox', 0, [[7.6, 13.4, -90], [-29, -6.2, 0], [38, 6.2, 180]]), ...stand('tree', 0, TREES.map(([x, z]) => [x, z, (x * 37 + z * 11) % 360])),
+  // Somebody dug up the avenue, and left.
+  ...stand('barrier', ROAD, [[-2.4, 46, 180], [-4.9, 46, 180], [-2.4, 50.5, 0], [-4.9, 50.5, 0]]), ...stand('cone', ROAD, [[-1.2, 46.4, 10], [-1.1, 47.8, 80], [-1.2, 49.2, 200], [-1.1, 50.2, 140], [18.1, -3.1, 30], [22, -3.3, 60]]),
+  // For those who take the train, or leave something behind.
+  ...stand('vending', DEEP, [[-15.2, -14, 0], [-14.1, -14, 0]]), ...stand('ticket', DEEP, [-20.1, -19.1, -18.1].map((x) => [x, -14, 0])), ...stand('lockers', DEEP, [[-16.6, -14, 0], [-24, -5.5, 90], [-31, -9.7, 0]]),
   // Water on the roofs.
   { file: 'tank', x: 15, y: LOW_ROOF, z: -12.6, turn: 0 }, { file: 'tank', x: 43, y: DECK_TOP, z: -31, turn: 30 }, { file: 'tank', x: 59.6, y: HALL_ROOF, z: -23.6, turn: 90 }, { file: 'tank', x: 41.6, y: PODIUM, z: 41.6, turn: 200 },
   // Corners of the crossing, so that nobody cuts them.
   ...[-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, 1, 2].map((n): Stood => ({ file: 'bollard', x: i * (7.35 + n * 0.9), y: 0, z: k * (5.75 + [0.35, 0, 0.35][n]), turn: 0 })))).filter(({ x, z }) => !(x > 0 && z > 0 && x > 8.4)),
 ];
+/** What light goes around. */
+const THIN = new Set(['scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant']);
 const stoodIn = ({ file, x, y, z, turn }: Stood): Box[] => {
   const [w, h, back, front] = FOOT[file];
-  const a = (turn * Math.PI) / 180;
+  // Boxes only turn by quarters.
+  const a = (Math.round(turn / 90) * Math.PI) / 2;
   const [c, s] = [Math.round(Math.cos(a)), Math.round(Math.sin(a))];
   const at = (u: number, v: number): [number, number] => [x + u * c + v * s, z - u * s + v * c];
   const [[ax, az], [bx, bz]] = [at(-w, back), at(w, front)];
-  const body = box(Math.min(ax, bx), y, Math.min(az, bz), Math.max(ax, bx), y + h, Math.max(az, bz), 'metal', { hidden: true, clear: file === 'scooter' || file === 'bollard' });
+  const body = box(Math.min(ax, bx), y, Math.min(az, bz), Math.max(ax, bx), y + h, Math.max(az, bz), 'metal', { hidden: true, clear: THIN.has(file) });
   if (file !== 'taxi') return [body];
   const [[px, pz], [qx, qz]] = [at(-0.7, -1.5), at(0.7, 0.9)];
   return [body, box(Math.min(px, qx), y + 0.95, Math.min(pz, qz), Math.max(px, qx), y + 1.5, Math.max(pz, qz), 'metal', { hidden: true, clear: true })];
@@ -498,14 +519,18 @@ const shelter = ([x, z, turn]: readonly [number, number, number]): Box[] => ([
 });
 const posts: Box[] = [
   ...SHELTERS.flatMap(shelter),
+  ...BOOTHS.flatMap(([x, y, z, turn]) => ([[-0.48, 0, -0.48, 0.48, 2.32, -0.42], [-0.48, 0, -0.42, -0.42, 2.32, 0.48], [0.42, 0, -0.42, 0.48, 2.32, 0.48], [-0.48, 2.2, -0.42, 0.48, 2.32, 0.48]] as const).map(([u0, y0, v0, u1, y1, v1], i) => {
+    const [[ax, az], [bx, bz]] = [placed(x, z, turn, u0, v0), placed(x, z, turn, u1, v1)];
+    return box(Math.min(ax, bx), y + y0, Math.min(az, bz), Math.max(ax, bx), y + y1, Math.max(az, bz), 'metal', { hidden: true, clear: i < 3 });
+  })),
   ...LAMPS.map(([x, z]) => box(x - 0.1, 0, z - 0.1, x + 0.1, 7, z + 0.1, 'metal', { hidden: true, clear: true })), ...SIGNALS.map(([x, z]) => box(x - 0.11, 0, z - 0.11, x + 0.11, 5.9, z + 0.11, 'metal', { hidden: true, clear: true })),
   ...STOOD.flatMap(stoodIn),
 ];
 
-/** Things that only the dress draws and that nobody should walk through: racks, old ticket machines, fences, ends of handrails. */
+/** Things that only the dress draws and that nobody should walk through: racks, fences, ends of handrails. */
 const kept: Box[] = ([
   [-41.3, WALK, VAULT[1] + 0.15, -39.8, WALK + 2, VAULT[1] + 0.95], [-35.2, WALK, -33.65, -31.8, WALK + 2.1, -33.05], [-21.7, WALK, -33.65, -18.3, WALK + 2.1, -33.05], [-37.8, 0, -33.65, -36.2, 2.1, -33.05],
-  [-20.55, DEEP, -14, -18.55, DEEP + 1.9, -13.64], [-14.62, 0, 25.08, -14.22, 1.27, 25.47],
+  [-14.62, 0, 25.08, -14.22, 1.27, 25.47],
   ...[37.97, 40.03].flatMap((z) => [[27.15, 0, z - 0.05, 28, 1.05, z + 0.05], [37, WALK, z - 0.05, 37.75, WALK + 1.05, z + 0.05]]),
   ...[-1, 1].flatMap((k) => [[-AW, ROAD, k * (EZ - 0.6) - 0.06, AW, 3.4, k * (EZ - 0.6) + 0.06], [k * (EX - 0.6) - 0.06, ROAD, -CW, k * (EX - 0.6) + 0.06, 3.4, CW]]),
 ] as [number, number, number, number, number, number][]).map(([x0, y0, z0, x1, y1, z1]) => box(x0, y0, z0, x1, y1, z1, 'metal', { hidden: true, clear: true }));

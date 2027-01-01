@@ -4,6 +4,8 @@
 
 **Just landed:** a second map, the crossing: 136 by 112 meters, a skyscraper on every corner, four levels that each join all corners (`src/content/district.ts`, and More than one map in `docs/NIGHT.md`). Before it: the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
 
+**On trial:** a weak gun for the player, `src/sim/guns.ts` and Round 15 in `docs/IDEAS.md`. Alex asked for it and doubts it will stay. The setting Guns takes it out, and how to delete it is in `docs/DECISIONS.md`
+
 **Next:** the crossing has no lesson and no mission written for it yet, only the Registry's vault to break into. Its street furniture is modeled: what stands where is `STOOD`, `TREES`, `BOOTHS`, `SHELTERS` and `SIGNALS` in `src/content/district.ts`. The plaza's terrace crates and roof boxes are still bare, the kitchen behind the noodle counter too. More real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the five systems
 
 | Milestone | Owner thread | Status | Commit |

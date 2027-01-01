@@ -114,3 +114,16 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Towers are built from copied parts,** because Alex asked for more polygons and sharper surfaces on them. Six kinds of fronts, each with its own frames, sills, balconies, railings, cooling units and pipes, drawn whole within 40 meters and as outlines to 180. They wear the street's photographs. Undo with the setting Towers on Plain, or per part in `PARTS`, `src/lab/art/grow/fronts.ts`
 - **Windows on the towers mirror one picture of the city,** taken once from the middle of the map, so cars that fly past don't show in them. Undo in `mirrors`, `src/render/night-city.ts`
 - **Signs color the wall they hang on,** each part by its four nearest. They are plain lamps without shadows. Undo in `glows`, `src/render/night-city.ts`
+
+
+## Guns, on trial
+
+- **The player can hold a gun.** Alex asked to try it on 1 January and doubts that it stays, so this overrides the default in `SPEC.md`. The setting Guns turns all of it off. To delete it: `src/sim/guns.ts`, `src/content/guns.ts`, `src/audio/guns.ts`, `src/render/guns.ts`, `litter.ts` and `wounds.ts`, `tests/guns.test.ts`, `art/props/pistol*` and `public/props/pistol*`, then what no longer compiles
+- **The bullet goes where the barrel points, not where you look.** The dot shows it. Nothing is rolled behind your back: a miss is a hand that wandered
+- **Listen steadies it.** Only a trained mind within 18 m helps, a helmet doesn't stop it, a Listener who shuts you up does
+- **Four plates on a guard, each with its own count.** Under a broken one is yellow fiber, so you can see where to aim from across the plaza. A pistol needs about 8 hits in the chest for a guard and 3 for a bystander
+- **The gun and Spike share a button.** With the gun in your hand it fires, put away it's Spike. No sixth thing to hold in mind
+- **Keys:** `Z` or right on the cross takes the gun out, puts it away, and takes one from a fallen guard. `R` or X loads it. So `R` only starts over while your hand is empty, and Minds on a controller moved to the page of tools
+- **No guns during lessons**
+- **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
+

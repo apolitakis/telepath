@@ -242,3 +242,5 @@ What the script found: the guard in the Mirage lesson stood so close to the edge
 | **A gun is a loud feeling** | Each shot fills heads with fear, and a guard who loses plates gets scared | Built. Fear is what Borrow carries around, so a shot in the air is ammunition |
 | Bullets that carry what you carry | Hold grief, and the bullet brings it | Dropped on paper. It's Throw with a longer arm, and it makes the gun the better power |
 | A gun that only knows its owner | You have to hold his self to fire it | Dropped on paper. A lock in front of the thing we want to feel |
+
+**Verdict:** the borrowed hand is the part that belongs in this game. It makes you do what a telepath does before you do what a shooter does, and the bang takes it away again each time. Fear as a by-product of every shot works with Borrow, and was nearly free. Plates are good to look at and teach where to aim, but they belong to any shooter. Whether any of it is fun is for Alex to say: bots and pictures can't.

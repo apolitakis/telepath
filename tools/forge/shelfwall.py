@@ -78,7 +78,7 @@ def age(s, ja, en, ground='#1c120c', ink='#ffc96a', second='#f4dcb0', wood=(0.20
     s.lay(s.of('head'), ground, 0.35)
     def name(d, w, h):
         d.rectangle((0, 0, w, h), ground)
-        write(d, ja, 90, 20, 190, ink, font, 400)
+        write(d, ja, 90, 8, 158, ink, font, 400)
         write(d, en, w - 90 - len(en) * 37, 84, 96, second, 'bebas-neue', 400)
     s.stamp(a.label(2200, 238, name), (0, 2.25, 0.395), (1, 0, 0), (0, 1, 0), 1.58, depth=0.004, rough=0.35, wear=s.of('head'), glow=0.8)
     glow, s.glow = s.glow, None

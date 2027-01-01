@@ -173,7 +173,7 @@ def labels(s):
             made[key] = a.label(1100, 480, twice(*kinds[key]))
         d = (s.P - m[:3, 3]) @ np.linalg.inv(m[:3, :3]).T
         here = s.of('tag') * (np.hypot(d[:, 0], d[:, 2]) < r + 0.003) * (d[:, 1] > 0) * (d[:, 1] < h)
-        s.wrap(made[key], m, h * 0.16, h * 0.52, here, rough=0.5)
+        s.wrap(made[key], m, h * 0.16, h * 0.52, here, turn=90, rough=0.5)
 
 
 def paint(s, seed=7):

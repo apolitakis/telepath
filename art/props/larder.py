@@ -148,11 +148,7 @@ def age(s):
             for o in (0, w // 2):
                 write(d, name, o + w / 4, 70, 130 if len(name) < 4 else 104, ink, 'dela-gothic-one', 400, middle=True)
                 write(d, what, o + w / 4, 245, 54, ink, weight=800, middle=True)
-        im = np.asarray(a.label(1400, 380, wrap).convert('RGB')).astype(np.float32) / 255
-        u = ((np.arctan2(q[:, 0], q[:, 2]) / (2 * np.pi) + 0.25) % 1 * 1399).astype(int)
-        v = (np.clip(1 - q[:, 1] / h, 0, 1) * 379).astype(int)
-        s.color = np.where(on[:, None] > 0, im[v, u] ** 2.2 * 0.9, s.color)
-        s.rough = np.where(on > 0, 0.4, s.rough)
+        s.wrap(a.label(1400, 380, wrap), m, 0, h, on, turn=90 + (k * 37) % 50 - 25, rough=0.4)
     # jars, each with a strip of handwriting
     for i, (n, q) in enumerate((('唐辛子', '泣く用'), ('花椒', 'しびれ'), ('胡麻', '白'), ('海苔', 'もみ'), ('生姜', '甘酢'), ('大蒜', '醤油漬'))):
         def strip(d, w, h, n=n, q=q):
@@ -163,7 +159,7 @@ def age(s):
         m = np.eye(4)
         m[:3, 3] = np.linspace(-1.08, -0.22, 6)[i], Y[2] + 0.006, 0.46 + 0.02 * (i % 2)
         d = s.P - m[:3, 3]
-        s.wrap(a.label(1100, 220, strip), m, 0.045, 0.115, s.of('tag') * (np.hypot(d[:, 0], d[:, 2]) < 0.068) * (d[:, 1] > 0.03) * (d[:, 1] < 0.13), rough=0.6)
+        s.wrap(a.label(1100, 220, strip), m, 0.045, 0.115, s.of('tag') * (np.hypot(d[:, 0], d[:, 2]) < 0.068) * (d[:, 1] > 0.03) * (d[:, 1] < 0.13), turn=90 + (i * 23) % 40 - 20, rough=0.6)
     sack = s.of('sack')
     s.lay(sack, np.array([0.62, 0.58, 0.48]) * (0.85 + 0.2 * s.noise(0.01, 57))[:, None], 0.85)
     s.high += sack * (s.noise(0.012, 58, 3) - 0.5) * 0.003

@@ -17,10 +17,10 @@ export function build(m: Mason): void {
   foot(m);
   lobby(m);
   crown(m);
-  for (let i = 0; i < 4; i++) m.copy('eagle', ...corner(i), 45 + i * 90);
+  for (let i = 0; i < 4; i++) m.copy('eagle', ...corner(i), 45 + i * 90, 0xffffff, [1.3, 1.3, 1.3]);
   club(m);
 }
-const corner = (i: number): [number, number, number] => { const a = ((45 + i * 90) * Math.PI) / 180; return [Math.sin(a) * 25.2, CLUB - 1.6, Math.cos(a) * 25.2]; };
+const corner = (i: number): [number, number, number] => { const a = ((45 + i * 90) * Math.PI) / 180; return [Math.sin(a) * 33, CLUB - 1.5, Math.cos(a) * 33]; };
 
 function parts(m: Mason): void {
   // Two bays and two floors of wall: piers of pale brick, dark panels with a zigzag, windows with cross bars.
@@ -107,18 +107,19 @@ function steps(m: Mason): void {
       });
     }
     m.section('steps', 1e9, 2.4, () => {
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.use('brick', tint, { dirt: 0.3 }).box(sx * s.x - 1.1, s.y0, sz * s.z - 1.1, sx * s.x + 1.1, y1 + 2.4, sz * s.z + 1.1, 0.06, 'y');
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.use('brick', tint, { dirt: 0.3 }).box(sx * s.x - 1.1, s.y0, sz * s.z - 1.1, sx * s.x + 1.1, k < 3 ? y1 + 2.4 : y1 - 1.5, sz * s.z + 1.1, 0.06, 'y');
+      if (k === 3) return;
       const P = 0.25;
       m.use('brick', tint, { dirt: 0.35 });
       const [a, b] = [s.x + P, s.z + P];
       m.box(-a, y1, b - 0.5, a, y1 + 1.3, b, 0.04).box(-a, y1, -b, a, y1 + 1.3, -b + 0.5, 0.04).box(a - 0.5, y1, -b, a, y1 + 1.3, b, 0.04).box(-a, y1, -b, -a + 0.5, y1 + 1.3, b, 0.04);
       m.use('granite', 0x35332f, { dirt: 0.3 }).box(-a - 0.1, y1 + 1.3, b - 0.6, a + 0.1, y1 + 1.48, b + 0.1, 0.03).box(-a - 0.1, y1 + 1.3, -b - 0.1, a + 0.1, y1 + 1.48, -b + 0.6, 0.03).box(a - 0.6, y1 + 1.3, -b - 0.1, a + 0.1, y1 + 1.48, b + 0.1, 0.03).box(-a - 0.1, y1 + 1.3, -b - 0.1, -a + 0.6, y1 + 1.48, b + 0.1, 0.03);
-      if (k < 3) m.use('paving', 0x6c6a66, { kind: 'wet', dirt: 0.4 }).plate(rect(-s.x, -s.z, s.x, s.z), y1 + 0.04);
+      m.use('paving', 0x6c6a66, { kind: 'wet', dirt: 0.4 }).plate(rect(-s.x, -s.z, s.x, s.z), y1 + 0.04);
     });
     // Lamps on the walk that light the wall above it.
     if (k < 3) for (let side = 0; side < 4; side++) {
       const next = STAGES[k + 1], [w, d] = side % 2 ? [next.z, next.x] : [next.x, next.z];
-      m.put(0, 0, 0, side * 90, () => { for (let x = -w + 3; x < w; x += 6) { m.copy('flood', x, y1 + 0.04, d + 1.9); m.flood(x, y1 + 0.4, d + 1.9, [0, 1, -0.32], WARM, k === 2 ? 330 : 200, 0.5); } });
+      m.put(0, 0, 0, side * 90, () => { for (let x = -w + 3; x < w; x += 6) { m.copy('flood', x, y1 + 0.04, d + 1.9); m.flood(x, y1 + 0.4, d + 1.9, [0, 1, -0.32], WARM, k === 2 ? 240 : 150, 0.5); } });
     }
   });
   // Caps of steel in the brick, where the last step begins.
@@ -160,18 +161,18 @@ function foot(m: Mason): void {
 function lobby(m: Mason): void {
   const [W, z0, z1, H] = [11.5, 21, 44.4, 10];
   m.section('lobby', 160, 0.5, () => {
-    m.use('marble', 0xc08a5c, { kind: 'polished', dirt: 0.02 }).plate(rect(-W, z0, W, z1), 0.03);
+    m.use('marble', 0xa8866a, { kind: 'polished', dirt: 0.02 }).plate(rect(-W, z0, W, z1), 0.03);
     m.use('granite', 0x1c1a1a, { kind: 'polished', dirt: 0 });
     for (let i = 0; i < 9; i++) { const z = z0 + 2.4 + i * 2.5; for (const s of [-1, 1]) { const a: P3 = [0, 0.036, z + 1.1], b: P3 = [s * 6, 0.036, z]; const q = (p: P3, k: number): P3 => [p[0], p[1], p[2] + k]; if (s > 0) m.quad(q(a, 0.35), q(b, 0.35), b, a); else m.quad(q(b, 0.35), q(a, 0.35), a, b); } }
-    m.use('marble', 0xa02c1c, { dirt: 0.02, rough: 0.8 }).box(-W - 0.2, 0, z0, -W, H, z1, 0, 'xzZyY').box(W, 0, z0, W + 0.2, H, z1, 0, 'XzZyY').box(-W, 0, z0 - 0.2, W, H, z0, 0, 'zxXyY').box(-W, 5.1, z1 - 0.1, -6.4, H, z1, 0, 'ZxXyY').box(6.4, 0, z1 - 0.1, W, H, z1, 0, 'ZxXyY').box(-W, 0, z1 - 0.1, -6.4, 5.1, z1, 0, 'ZxXyY');
+    m.use('marble', 0x86301f, { dirt: 0.02, rough: 0.8 }).box(-W - 0.2, 0, z0, -W, H, z1, 0, 'xzZyY').box(W, 0, z0, W + 0.2, H, z1, 0, 'XzZyY').box(-W, 0, z0 - 0.2, W, H, z0, 0, 'zxXyY').box(-W, 5.1, z1 - 0.1, -6.4, H, z1, 0, 'ZxXyY').box(6.4, 0, z1 - 0.1, W, H, z1, 0, 'ZxXyY').box(-W, 0, z1 - 0.1, -6.4, 5.1, z1, 0, 'ZxXyY');
     m.use('granite', 0x181616, { dirt: 0, rough: 0.9 });
     for (const s of [-1, 1]) m.box(s * W - 0.06, 0, z0, s * W + 0.06, 0.5, z1, 0.01);
     // A ceiling in three steps, with light in each.
-    for (let i = 0; i < 4; i++) { const k = i * 1.9; m.use('paint', i === 3 ? 0xc09048 : 0xd8c8a4, { dirt: 0.02, metal: i === 3 ? 0.7 : 0, rough: 0.8 }); const o = rect(-W + k, z0 + k, W - k, z1 - k), n = rect(-W + k + 1.9, z0 + k + 1.9, W - k - 1.9, z1 - k - 1.9); m.plate(o, H + i * 0.45, i < 3 ? [n] : [], false); if (i < 3) { m.wall(n, H + i * 0.45, H + i * 0.45 + 0.45, true); m.light(0xffc888, 3.4, 9).wall(rect(-W + k + 1.94, z0 + k + 1.94, W - k - 1.94, z1 - k - 1.94), H + i * 0.45 + 0.1, H + i * 0.45 + 0.3, true); } }
+    for (let i = 0; i < 4; i++) { const k = i * 1.9; m.use('paint', i === 3 ? 0xc09048 : 0xb8a888, { dirt: 0.02, metal: i === 3 ? 0.7 : 0, rough: 0.8 }); const o = rect(-W + k, z0 + k, W - k, z1 - k), n = rect(-W + k + 1.9, z0 + k + 1.9, W - k - 1.9, z1 - k - 1.9); m.plate(o, H + i * 0.45, i < 3 ? [n] : [], false); if (i < 3) { m.wall(n, H + i * 0.45, H + i * 0.45 + 0.45, true); m.light(0xffc888, 3, 3).wall(rect(-W + k + 1.94, z0 + k + 1.94, W - k - 1.94, z1 - k - 1.94), H + i * 0.45 + 0.1, H + i * 0.45 + 0.3, true); } }
     // Pillars, three-sided toward the middle, each with a ladder of amber glass.
     for (const s of [-1, 1]) for (const z of [26, 32, 38]) {
-      m.use('marble', 0x8a2418, { dirt: 0.02, rough: 0.7 }).wall([[s * 9.4 - 0.9, z + 0.5], [s * 9.4 - 0.4, z + 1], [s * 9.4 + 0.4, z + 1], [s * 9.4 + 0.9, z + 0.5], [s * 9.4 + 0.9, z - 0.5], [s * 9.4 + 0.4, z - 1], [s * 9.4 - 0.4, z - 1], [s * 9.4 - 0.9, z - 0.5]], 0, H);
-      for (let i = 0; i < 9; i++) { const w = 0.32 - Math.abs(i - 4) * 0.05, y = 3 + i * 0.52; m.light(0xffb054, 3, 20).box(s * 9.4 - s * 0.92 - 0.05, y, z - w, s * 9.4 - s * 0.92 + 0.05, y + 0.36, z + w, 0); m.use('paint', GOLD, { dirt: 0, metal: 0.9, rough: 0.4 }).box(s * 9.4 - s * 0.94 - 0.1, y - 0.1, z - w - 0.05, s * 9.4 - s * 0.94 + 0.1, y - 0.04, z + w + 0.05, 0.01); }
+      m.use('marble', 0x6e2618, { dirt: 0.02, rough: 0.7 }).wall([[s * 9.4 - 0.9, z + 0.5], [s * 9.4 - 0.4, z + 1], [s * 9.4 + 0.4, z + 1], [s * 9.4 + 0.9, z + 0.5], [s * 9.4 + 0.9, z - 0.5], [s * 9.4 + 0.4, z - 1], [s * 9.4 - 0.4, z - 1], [s * 9.4 - 0.9, z - 0.5]], 0, H);
+      for (let i = 0; i < 9; i++) { const w = 0.32 - Math.abs(i - 4) * 0.05, y = 3 + i * 0.52; m.light(0xffb054, 3, 7).box(s * 9.4 - s * 0.92 - 0.05, y, z - w, s * 9.4 - s * 0.92 + 0.05, y + 0.36, z + w, 0); m.use('paint', GOLD, { dirt: 0, metal: 0.9, rough: 0.4 }).box(s * 9.4 - s * 0.94 - 0.1, y - 0.1, z - w - 0.05, s * 9.4 - s * 0.94 + 0.1, y - 0.04, z + w + 0.05, 0.01); }
     }
     // Four lifts at the back.
     for (const x of [-7.6, -2.6, 2.6, 7.6]) m.put(x, 0, z0, 0, () => {
@@ -221,7 +222,7 @@ function crown(m: Mason): void {
         const L = high * (k ? 0.62 : 0.5), half = Math.min(1.15, L * 0.34) * (k > 4 ? 0.75 : 1), c: [number, number] = [x - up[0] * 0.4, (k ? low : top - high * 0.95) + high * 0.5];
         const at = (a: number, b: number, z: number): P3 => [c[0] + up[1] * a + up[0] * b, c[1] - up[0] * a + up[1] * b, w + z];
         const [A, B, C] = [[-half, -L / 2], [half, -L / 2], [0, L / 2]] as const;
-        m.light(0xffe9c4, 3.2, 26).quad(at(A[0], A[1], 0.06), at(B[0], B[1], 0.06), at(C[0] + 0.01, C[1], 0.06), at(C[0] - 0.01, C[1], 0.06));
+        m.light(0xffe9c4, 3.2, 7).quad(at(A[0], A[1], 0.06), at(B[0], B[1], 0.06), at(C[0] + 0.01, C[1], 0.06), at(C[0] - 0.01, C[1], 0.06));
         m.use('steel', 0xdfe4e7, { dirt: 0.06, rough: 0.4 });
         for (const [p, q] of [[A, B], [B, C], [C, A]]) m.beam(at(p[0] * 1.08, p[1] * 1.05, 0.1), at(q[0] * 1.08, q[1] * 1.05, 0.1), 0.16, 0.18, 0, 0);
         for (const r of [-0.33, 0.33]) m.beam(at(half * 2 * r, -L / 2, 0.09), at(half * r * 0.9, L * 0.05, 0.09), 0.05, 0.05, 0, 0);
@@ -230,7 +231,7 @@ function crown(m: Mason): void {
       for (let i = 1; i < ribs; i++) { const u = (i / ribs) * 2 - 1, x = Math.sin(u * 1.45) * w, top = arch(k, x), low = k ? arch(k - 1, x) : TOP; if (top - low < 0.8) continue; const lean = Math.atan2(x, top - foot(k) + 3); m.use('steel', 0xaab1b5, { dirt: 0.12 }).beam([x - Math.sin(lean) * (top - low) * 0.9, low + (top - low) * 0.08, w + 0.01], [x, top - 0.25, w + 0.01], 0.05, 0.09, 0, 0); }
     });
     // Skirt under the arches, and the needle with its rings.
-    m.use('steel', 0xb8bfc3, { dirt: 0.14 }).box(-IN - 0.15, TOP - 0.9, -IN - 0.15, IN + 0.15, TOP + 0.15, IN + 0.15, 0.05);
+    m.use('steel', 0xb8bfc3, { dirt: 0.14 }).wall(rect(-IN - 0.15, -IN - 0.15, IN + 0.15, IN + 0.15), TOP - 0.9, TOP + 0.15);
     const y = apex(N - 1) - 2;
     m.use('steel', 0xd4dadd, { dirt: 0.1, rough: 0.45 });
     for (let i = 0; i < 4; i++) m.put(0, 0, 0, i * 90 + 45, () => m.sheet(2, 22, (s, t) => { const r = 3 * (1 - t) ** 2.1 + 0.16; return [(s - 0.5) * 2 * r * 0.72, y + t * 36, r * 0.72]; }));
@@ -238,7 +239,7 @@ function crown(m: Mason): void {
     for (const [dy, r] of [[9, 1.5], [16, 0.95], [23, 0.6]]) { m.use('steel', 0xe2e7ea, { dirt: 0.05 }).spin([[r - 0.1, 0], [r, 0.06], [r, 0.26], [r - 0.1, 0.32]].toReversed() as [number, number][], 0, y + dy, 0, 24); m.light(0xfff0d0, 3, 6).spin([[r - 0.12, 0.34], [r - 0.12, 0.44]].toReversed() as [number, number][], 0, y + dy, 0, 24); }
     m.light(0xff2418, 7, 3, 'blink').spin([[0.01, 0.3], [0.24, 0], [0.01, -0.3]].toReversed() as [number, number][], 0, 329.4, 0, 12);
   });
-  for (let side = 0; side < 4; side++) m.put(0, 0, 0, side * 90, () => { for (const x of [-12, 0, 12]) { m.copy('flood', x, CLUB + 0.06, 20); m.flood(x, CLUB + 0.4, 20, [0, 1, -0.1], 0xfff0da, 620, 0.4); } });
+  for (let side = 0; side < 4; side++) m.put(0, 0, 0, side * 90, () => { for (const x of [-12, 0, 12]) { m.copy('flood', x, CLUB + 0.06, 20); m.flood(x, CLUB + 0.4, 20, [0, 1, -0.1], 0xfff0da, 60, 0.4); } });
 }
 
 /** The club: a room with windows on all sides, and doors to a ledge where the eagles sit. */
@@ -252,6 +253,7 @@ function club(m: Mason): void {
     for (let side = 0; side < 4; side++) m.put(0, 0, 0, side * 90, () => { for (let x = -15; x <= 15; x += 5) for (let i = 0; i < 4; i++) m.box(x - 0.4, CLUB - 2.4 - i * 1.1, 17.9, x + 0.4, CLUB - 1.4 - i * 1.1, 21.6 - i * 1, 0.04); m.light(0xffe0b0, 3, 7).box(-20, CLUB - 1.46, 21.9, 20, CLUB - 1.4, 22, 0); });
   });
   rail(m, rect(-21.9, -21.9, 21.9, 21.9), CLUB + 0.32, true, 0, 0.95);
+  for (let i = 0; i < 4; i++) { const a = ((45 + i * 90) * Math.PI) / 180; for (const s of [-1, 1]) m.flood(Math.sin(a) * 30 + Math.cos(a) * s * 5, CLUB - 1, Math.cos(a) * 30 - Math.sin(a) * s * 5, [Math.sin(a) * 0.8 - Math.cos(a) * s, 0.35, Math.cos(a) * 0.8 + Math.sin(a) * s], WARM, 60, 0.3); }
   m.section('club', 200, 0.45, () => {
     const y = CLUB + 0.03;
     m.use('marble', 0x8c8478, { kind: 'polished', dirt: 0 }).plate(rect(-I, -I, I, I), y);
@@ -264,6 +266,9 @@ function club(m: Mason): void {
     m.use('paint', 0x1c2a44, { dirt: 0, rough: 0.9 }).plate(rect(-I, -I, I, I), y + H, [circle(8.5, 72)], false);
     for (let i = 0; i < 3; i++) { const r = 8.5 - i * 2.2, h = y + H + i * 0.3; m.use('paint', GOLD, { dirt: 0, metal: 0.85, rough: 0.6 }).wall(circle(r, 72), h, h + 0.3, true, true, true); ring(m, i < 2 ? r - 2.2 : 0.02, r, h + 0.3, 0, 0, 72, false); m.light(0xffc27c, 3, 16).wall(circle(r - 0.04, 72), h + 0.06, h + 0.16, true, true, true); }
     for (let i = 0; i < 36; i++) { const a = (i / 36) * 6.283; m.use('paint', GOLD, { dirt: 0, metal: 0.85, rough: 0.5 }).beam([Math.sin(a) * 8.6, y + H - 0.02, Math.cos(a) * 8.6], [Math.sin(a) * (i % 3 ? 10.4 : 13), y + H - 0.02, Math.cos(a) * (i % 3 ? 10.4 : 13)], 0.08, 0.03, 0, 0); }
+  });
+  m.section('shell', 1e9, 0.5, () => {
+    const y = CLUB + 0.03;
     for (let side = 0; side < 4; side++) m.put(0, 0, 0, side * 90, () => {
       // Tall windows with a pointed head, between panels of wood.
       for (let i = 0; i < 6; i++) {
@@ -288,6 +293,9 @@ function club(m: Mason): void {
       }
       m.use('steel', 0xa4aaad, { dirt: 0.15 }).box(15.1, y - 0.05, IN - 0.1, IN, y + H, IN, 0.01, 'zyY'); m.use('veneer', 0x6e4426, { dirt: 0 }).box(15.1, y, IN - 0.5, IN, y + H, IN - 0.1, 0.01, 'ZyY');
     });
+  });
+  m.section('club', 200, 0.45, () => {
+    const y = CLUB + 0.03;
     // Four pillars with capitals like fountains.
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       m.use('marble', 0x1a1817, { dirt: 0, rough: 0.5 }).spin([[0.62, 0], [0.62, 0.3], [0.5, 0.36], [0.48, 5.6]].toReversed() as [number, number][], sx * 9.6, y, sz * 9.6, 40);

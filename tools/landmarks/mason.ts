@@ -284,34 +284,66 @@ export class Mason {
     const [out, ins] = [pts(outline), holes.map(pts)];
     if (ShapeUtils.area(out) < 0) out.reverse();
     for (const h of ins) if (ShapeUtils.area(h) > 0) h.reverse();
-    const all = [...out, ...ins.flat()];
+    const all = [...out, ...ins.flat()], G = this.grain;
     const ids = new Map<string, number>();
-    const id = (p: Vector2): number => {
-      const key = `${Math.round(p.x * 4096)} ${Math.round(p.y * 4096)}`;
+    const id = (x: number, z: number): number => {
+      const key = `${Math.round(x * 4096)} ${Math.round(z * 4096)}`;
       let i = ids.get(key);
-      if (i === undefined) ids.set(key, (i = this.vertex(p.x, y, p.y, 0, up ? 1 : -1, 0, p.x, p.y)));
+      if (i === undefined) ids.set(key, (i = this.vertex(x, y, z, 0, up ? 1 : -1, 0, x, z)));
       return i;
     };
-    const cut = (a: Vector2, b: Vector2, c: Vector2): void => {
-      const long = (p: Vector2, q: Vector2): Vector2 | null => (p.distanceTo(q) > this.grain * 1.45 ? p.clone().add(q).multiplyScalar(0.5) : null);
-      const [ab, bc, ca] = [long(a, b), long(b, c), long(c, a)];
-      if (ab && bc && ca) { cut(a, ab, ca); cut(ab, b, bc); cut(ca, bc, c); cut(ab, bc, ca); }
-      else if (ab && bc) { cut(ab, b, bc); cut(a, ab, bc); cut(a, bc, c); }
-      else if (bc && ca) { cut(bc, c, ca); cut(a, b, bc); cut(a, bc, ca); }
-      else if (ca && ab) { cut(a, ab, ca); cut(ab, b, c); cut(ab, c, ca); }
-      else if (ab) { cut(a, ab, c); cut(ab, b, c); }
-      else if (bc) { cut(a, b, bc); cut(a, bc, c); }
-      else if (ca) { cut(a, b, ca); cut(ca, b, c); }
-      else {
-        const t = [id(a), id(b), id(c)];
-        // z points down on paper, so what turns left there turns right from above.
-        this.face(...(up ? t.toReversed() : t));
-      }
+    // z points down on paper, so what turns left there turns right from above.
+    const fan = (ring: readonly P2[], from?: P2): void => {
+      const r = ring.map(([x, z]) => id(x, z)).filter((v, i, a) => v !== a[(i + 1) % a.length]);
+      if (r.length < 3) return;
+      const q = up ? r.toReversed() : r;
+      if (from) { const c = id(...from); for (let i = 0; i < q.length; i++) this.face(c, q[i], q[(i + 1) % q.length]); } else this.face(...q);
     };
+    // A square net over it. Squares that an edge runs through are cut along it, the others stay whole, so light is asked for evenly.
+    const at = (x: number, z: number): number => Math.floor(x / G + 1e-6) * 65536 + Math.floor(z / G + 1e-6);
+    const edge = new Set<number>();
+    for (const line of [out, ...ins]) line.forEach((a, i) => {
+      const b = line[(i + 1) % line.length], n = Math.ceil((a.distanceTo(b) / G) * 24) + 1;
+      for (let k = 0; k <= n; k++) { const [x, z] = [a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n]; for (const dx of [-1, 1]) for (const dz of [-1, 1]) edge.add(at(x + dx * G * 0.022, z + dz * G * 0.022)); }
+    });
+    const clip = (ring: P2[], axis: 0 | 1, v: number, more: boolean): P2[] => {
+      const into = (p: P2): number => (more ? p[axis] - v : v - p[axis]);
+      const res: P2[] = [];
+      for (let i = 0; i < ring.length; i++) {
+        const [p, q] = [ring[i], ring[(i + 1) % ring.length]], [a, b] = [into(p), into(q)];
+        if (a >= 0) res.push(p);
+        if ((a > 0 && b < 0) || (a < 0 && b > 0)) { const t = a / (a - b), w: [number, number] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; w[axis] = v; res.push(w); }
+      }
+      return res;
+    };
+    const near = new Map<number, P2[]>();
+    const whole = new Set<number>();
     for (const [a, b, c] of ShapeUtils.triangulateShape(out, ins)) {
       const t = [all[a], all[b], all[c]];
       if (ShapeUtils.area(t) < 0) t.reverse();
-      cut(t[0], t[1], t[2]);
+      const xs = t.map((p) => p.x), zs = t.map((p) => p.y);
+      const tri = t.map((p): P2 => [p.x, p.y]);
+      for (let i = Math.floor(Math.min(...xs) / G); i <= Math.floor(Math.max(...xs) / G); i++) {
+        const strip = clip(clip(tri, 0, i * G, true), 0, (i + 1) * G, false);
+        if (strip.length < 3) continue;
+        const sz = strip.map((p) => p[1]);
+        for (let j = Math.floor(Math.min(...sz) / G); j <= Math.floor(Math.max(...sz) / G); j++) {
+          const key = i * 65536 + j;
+          if (!edge.has(key)) { whole.add(key); continue; }
+          const bit = clip(clip(strip, 1, j * G, true), 1, (j + 1) * G, false);
+          if (bit.length < 3 || Math.abs(ShapeUtils.area(bit.map(([x, z]) => new Vector2(x, z)))) < 1e-8) continue;
+          fan(bit);
+          near.set(key, [...(near.get(key) ?? []), ...bit]);
+        }
+      }
+    }
+    for (const key of whole) {
+      const i = Math.round(key / 65536), j = key - i * 65536, [x0, x1, z0, z1] = [i * G, (i + 1) * G, j * G, (j + 1) * G];
+      // Corners that the cut squares beside it put on the shared side belong to both, or a crack would show.
+      const on = (k: number, axis: 0 | 1, v: number): P2[] => (near.get(k) ?? []).filter((p) => Math.abs(p[axis] - v) < 1e-9);
+      const ring: P2[] = [[x0, z0], ...on(key - 1, 1, z0).toSorted((p, q) => p[0] - q[0]), [x1, z0], ...on(key + 65536, 0, x1).toSorted((p, q) => p[1] - q[1]), [x1, z1], ...on(key + 1, 1, z1).toSorted((p, q) => q[0] - p[0]), [x0, z1], ...on(key - 65536, 0, x0).toSorted((p, q) => q[1] - p[1])];
+      const clean = ring.filter((p, k) => { const q = ring[(k + 1) % ring.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 2e-4; });
+      if (clean.length > 4) fan(clean, [(x0 + x1) / 2, (z0 + z1) / 2]); else fan((i + j) % 2 ? clean : [...clean.slice(1), clean[0]]);
     }
     return this;
   }

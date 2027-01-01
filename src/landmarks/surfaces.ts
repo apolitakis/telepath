@@ -21,7 +21,9 @@ export const STUFF = {
   brick: s('brick_wall_10', 2.2, 0.8, 1, 1),
   plaster: s('grey_plaster', 3, 0.4, 0.6, 1),
   metal: s('metal_plate_02', 2, 0.15, 0.55, 0.55, 0.85),
-  steel: s('metal_plate', 2.4, 0.1, 0.35, 0.5, 0.95),
+  steel: s('hangar_concrete_floor', 3, 0, 0.22, 0.5, 0.95),
+  /** Plate with a raised pattern, for steps and hatches. */
+  checker: s('metal_plate', 2.4, 0.1, 0.35, 0.5, 0.95),
   painted: s('rusty_painted_metal', 2, 0.15, 0.45, 0.8, 0.1),
   corrugated: s('corrugated_iron', 2, 0.2, 0.9, 0.7, 0.5),
   tread: s('rusty_metal_grid', 1.2, 0.1, 0.9, 0.7, 0.8),

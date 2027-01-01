@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, 
 import { Rng } from '../sim/rng.ts';
 import type { Box } from '../content/shape.ts';
 import { GRAIN } from './grain.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 /** How many tufts stand around you, by the setting for small things. */
 const TUFTS = [14_000, 42_000, 90_000];
@@ -37,7 +37,7 @@ export class Lawn {
     this.g.setAttribute('spot', new InstancedBufferAttribute(spot, 4));
     this.g.instanceCount = 0;
     this.mesh = new Mesh(this.g as BufferGeometry, new ShaderMaterial({
-      uniforms: { ...shared, lawns: { value: this.near }, middle: this.middle }, side: DoubleSide,
+      uniformsGroups: [sharedBlock], uniforms: { ...shared, lawns: { value: this.near }, middle: this.middle }, side: DoubleSide,
       vertexShader: /* glsl */ `
         attribute vec4 spot;
         uniform float time;

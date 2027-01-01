@@ -1,9 +1,10 @@
-import { Bone, Box3, Color, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type BufferAttribute, type MeshStandardMaterial, type Object3D } from 'three';
+import { Bone, Box3, Color, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, SkinnedMesh, Vector3, Vector4, type BufferAttribute, type MeshStandardMaterial, type Object3D, type Skeleton } from 'three';
 import { flat } from './block.ts';
+import { Bones } from './bones.ts';
 import { B, type JOINTS } from './figures.ts';
 import { modelLoader } from './files.ts';
 import { GRAIN } from './grain.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { SHAPED } from './shaped.ts';
 import { Tails } from './tails.ts';
 import { thing } from './things.ts';
@@ -172,6 +173,8 @@ export class Real {
       g.scale.setScalar(model.scale);
     }
     const { byName } = this;
+    // Parts of one body that hang on the same bones share them.
+    const hung = new Map<Skeleton, Bones>();
     const dress = (from: SkinnedMesh[], shadow: boolean): SkinnedMesh[] => from.map((m) => {
       // Each part of the file has numbers of its own. Through its bones they become places on the body at rest.
       const lead = m.skeleton.bones.findIndex((b) => model.lay.has(b.name));
@@ -179,7 +182,9 @@ export class Real {
       const toRest = new Matrix4().makeTranslation(x, y, z).multiply(m.skeleton.boneInverses[lead] ?? new Matrix4()).multiply(m.bindMatrix);
       const mesh = new SkinnedMesh(m.geometry, shadow ? flat : skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat, m.userData.most as Color, this.screen, { by: this.wounds, toRest }));
       mesh.frustumCulled = false;
-      mesh.bind(new Skeleton(m.skeleton.bones.map((b) => byName.get(b.name)!), m.skeleton.boneInverses), m.bindMatrix);
+      const bones = hung.get(m.skeleton) ?? new Bones(m.skeleton.bones.map((b) => byName.get(b.name)!), m.skeleton.boneInverses);
+      hung.set(m.skeleton, bones);
+      mesh.bind(bones, m.bindMatrix);
       mesh.userData.part = m.userData.part as string;
       (shadow ? this.shade : this.group).add(mesh);
       return mesh;
@@ -328,7 +333,7 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
   return new ShaderMaterial({
     side: m.side === DoubleSide ? DoubleSide : FrontSide, alphaToCoverage: m.alphaTest > 0,
     defines: { STEADY: 1, ...(marks && !m.name.startsWith('hair') ? { MARKED: 1 } : {}), ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
-    uniforms: {
+    uniformsGroups: [sharedBlock], uniforms: {
       ...shared, struck, visor, screen, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)).multiply(most) }, most: { value: most.g }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
       ...(marks ? { marks: marks.by.at, markWays: marks.by.way, markMany: marks.by.many, toRest: { value: marks.toRest } } : {}),
     },

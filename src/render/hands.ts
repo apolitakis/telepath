@@ -1,7 +1,8 @@
-import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
+import { Bone, Color, CustomBlending, Group, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import type { Settings } from '../app/settings.ts';
 import type { Climb } from '../sim/player.ts';
 import { bodyMaterial } from './body.ts';
+import { Bones } from './bones.ts';
 import { GUN } from './figures.ts';
 import { sculpt } from './clay.ts';
 import { armFor, GRIPS, holding, type Arm, type Hold } from './grips.ts';
@@ -203,7 +204,7 @@ export class Hand {
     this.bones.forEach((b, i) => i > 0 && this.bones[i === 1 ? 0 : (i - 2) % 3 === 0 ? 1 : i - 1].add(b));
     this.root.add(this.bones[0]);
     this.bones[0].updateMatrixWorld(true);
-    const skeleton = new Skeleton(this.bones);
+    const skeleton = new Bones(this.bones);
     const skins: [BufferGeometry, ShaderMaterial][] = [[plain ? shapes.plain : shapes.fine, skinMaterial(this.own)]];
     if (!plain) skins.push([shapes.sleeve, sleeveMaterial(this.own)]);
     for (const [g, material] of skins) {

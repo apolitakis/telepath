@@ -10,7 +10,7 @@ import { paintArt } from './dress/paint.ts';
 import type { Shape } from './dress/shape.ts';
 import { foliage, foliageShadow } from './foliage.ts';
 import { GRAIN } from './grain.ts';
-import { bakedFor, LIGHT_PARS, shared } from './light.ts';
+import { bakedFor, LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { nightDress } from './night-paint.ts';
 
 const art = { value: null as Texture | null };
@@ -165,7 +165,7 @@ const VERTEX = /* glsl */ `
   }`;
 
 const material = new ShaderMaterial({
-  uniforms: { ...shared, art }, side: DoubleSide,
+  uniformsGroups: [sharedBlock], uniforms: { ...shared, art }, side: DoubleSide,
   vertexShader: VERTEX,
   fragmentShader: /* glsl */ `
     uniform sampler2D art;

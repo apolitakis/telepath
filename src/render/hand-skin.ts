@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, LinearFilter, LinearMipmapLinearFilter, ShaderMaterial, SRGBColorSpace, Texture, ImageBitmapLoader, Vector4 } from 'three';
 import { unpacked } from './files.ts';
 import { GRAIN } from './grain.ts';
-import { LIGHT_PARS, shared } from './light.ts';
+import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { SHAPED } from './shaped.ts';
 
 /** What tools/hand.py made: the hand up close, the same with fewer corners, and the sleeve. Empty until they have come. */
@@ -93,7 +93,7 @@ const VERTEX = /* glsl */ `
 /** Skin: light goes in and comes out red a little further on, oil on top mirrors the street, and the tracks can light up. */
 export function skinMaterial(own: HandUniforms): ShaderMaterial {
   return new ShaderMaterial({
-    defines: { STEADY: 1 }, uniforms: { ...shared, ...pictures, ...own }, vertexShader: VERTEX,
+    defines: { STEADY: 1 }, uniformsGroups: [sharedBlock], uniforms: { ...shared, ...pictures, ...own }, vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
       uniform sampler2D skin, relief;
       uniform float ink, time;
@@ -187,7 +187,7 @@ export function skinMaterial(own: HandUniforms): ShaderMaterial {
 /** The sleeve: a waterproof shell with a fine rib in it, a rubber hem, and one thin line of light. */
 export function sleeveMaterial(own: HandUniforms): ShaderMaterial {
   return new ShaderMaterial({
-    defines: { STEADY: 1 }, uniforms: { ...shared, ...own }, vertexShader: VERTEX,
+    defines: { STEADY: 1 }, uniformsGroups: [sharedBlock], uniforms: { ...shared, ...own }, vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
       uniform vec3 shell, hem, inner;
       uniform float time;

@@ -56,6 +56,9 @@ export const ROOFTOP: readonly Box[] = [
 /** Everything that stands still, as it is drawn and lit. What comes after the block starts at z = 45. */
 export const ALL: readonly Box[] = [...BLOCK, ...ROOFTOP];
 
+/** Where one can fly up here. */
+export const ROOF_AIR = { x0: -12.9, z0: Z0 + 0.4, x1: 28, z1: Z1, top: R + 20 } as const;
+
 /** Where lessons start, and where the first one does. */
 export const DECK = { x: 9, y: R, z: 86, yaw: 0 };
 export const COURSE = { x: -8, y: R, z: 86, yaw: 0 };

@@ -64,6 +64,27 @@ const slam: Sound = (m, t, options) => {
   m.dip(t, 0.75, 0.3);
 };
 
+/** The ground gives way: a blow, slabs that snap one after the other on their way out, and then everything that went up comes down. `how` is the speed. */
+const crater: Sound = (m, t, options) => {
+  const hard = Math.min(1, Math.max(0.12, ((options.how ?? 30) - 15) / 32));
+  const to = voice(m, options, 0.35 + 0.4 * hard);
+  const blow = gain(m.ctx, 1);
+  chain(blow, distort(m.ctx, 2.2), gain(m.ctx, 0.7), to);
+  weight(m, blow, t, 95, 24, 0.35 + 0.6 * hard, 0.5 + 0.9 * hard);
+  hiss(m, blow, t, 'lowpass', 4200, 130, 0.8, 0.16 + 0.3 * hard, 0.5 + 0.7 * hard, 0.001);
+  // Stone snaps dry and high, closer together at first.
+  const snaps = Math.round(3 + 9 * hard);
+  for (let i = 0; i < snaps; i++) {
+    const late = 0.012 + (i / snaps) ** 1.7 * (0.16 + 0.55 * hard);
+    hiss(m, to, t + late * vary(0.25), 'bandpass', 1500 * vary(0.55), 500, 2.2, 0.035 + 0.03 * hard, (0.95 - (i / snaps) * 0.6) * (0.4 + 0.6 * hard), 0.001);
+    if (i % 3 === 0) tone(m, to, 'triangle', t + late, 190 * vary(0.4), 60, 0.07, 0.35 * hard, 0.001);
+  }
+  // The slabs grind against each other and come to rest.
+  hiss(m, to, t + 0.06, 'lowpass', 520, 90, 1.4, 0.5 + 0.9 * hard, 0.55 * hard, 0.05);
+  rubble(m, to, t + 0.25, Math.round(5 + 26 * hard), 0.6 + 1.5 * hard, 0.22 + 0.3 * hard);
+  if (hard > 0.3) m.dip(t, 0.7, 0.35);
+};
+
 /** Everything that hurried runs down, like a record under a thumb. */
 const crawl: Sound = (m, t, options) => {
   const to = voice(m, options, 0.45);
@@ -185,4 +206,4 @@ const spent: Sound = (m, t, options) => {
   hiss(m, to, t, 'bandpass', 700, 400, 1.5, 0.12, 0.3, 0.01);
 };
 
-export const LUCID = { leap, wall, kickoff, plunge, slam, crawl, resume, beat, drawl, grip, palm, push, recoil, kick, thud, burst, stopped, spill, return: giveBack, snatch, close, spent } as const;
+export const LUCID = { leap, wall, kickoff, plunge, slam, crater, crawl, resume, beat, drawl, grip, palm, push, recoil, kick, thud, burst, stopped, spill, return: giveBack, snatch, close, spent } as const;

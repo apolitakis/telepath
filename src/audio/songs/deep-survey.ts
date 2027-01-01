@@ -41,7 +41,7 @@ export const deepSurvey: Song = {
     { name: 'Digging bass', kind: 'bass', play: rubber, loud: [0, 0, 0.95, 0, 0], line: ['0 . . 0 | . . 0 . | 0 . . 0 | . . 7 .', '0 . . 0 | . . 0 . | 0 . . 10 | . . 7 .'] },
     { name: 'Running bass', kind: 'bass', play: grit, loud: [0, 0, 0, 1, 1.05], line: ['0^ 0 . 0 | 0 . 0^ 0 | . 0 0 . | 0^ . 10 12', '0^ 0 . 0 | 0 . 0^ 0 | . 0 0 . | 7^ . 10 7'] },
     { name: 'Live wire', kind: 'arp', play: wire, loud: [0, 0, 0, 0.75, 0.95], beat: 'X.xx.xX.xx.xX.xx', steps: [0, 0, 12, 0, 10, 0, 7], long: 1, up: -12, moves: 0.7 },
-    { name: 'Something turns over', kind: 'bass', play: braam, loud: [0, 0, 0, 0.7, 1], line: ['0 - - - | - - - - | - - - - | - - . .', REST, REST, REST] },
+    { name: 'Turning over', kind: 'bass', play: braam, loud: [0, 0, 0, 0.7, 1], line: ['0 - - - | - - - - | - - - - | - - . .', REST, REST, REST] },
     { name: 'Voices', kind: 'chord', play: voices, loud: [0, 0.75, 0.8, 0, 0.8], beat: once(32), long: 30 },
     { name: 'Section', kind: 'chord', play: section, loud: [0, 0, 0, 0.65, 0.85], beat: once(32, 16), long: 15 },
     { name: 'Stabs', kind: 'chord', play: stab, loud: [0, 0, 0, 0.6, 0.8], beat: '......x..x......', long: 2 },

@@ -97,7 +97,7 @@ export const islandTilesAll = (): [i: number, j: number][] => [...all().tiles.ke
 
 /** What stands there, by the file of its model. What has no model yet is left out. */
 const FILES: Record<string, string> = {
-  tree: 'tree', parktree: 'oldtree', lamp: 'nylamp', signal: 'nysignal', hydrant: 'hydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'bin', busstop: 'busstop', bollard: 'bollard',
+  tree: 'tree', parktree: 'oldtree', lamp: 'nylamp', signal: 'nysignal', hydrant: 'nyhydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'nybin', busstop: 'busstop', bollard: 'bollard',
   shelter: 'shelter', postbox: 'postbox', booth: 'booth', charger: 'charger', newsboxes: 'newsboxes', vending: 'vending',
 };
 export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr', 'nysubway'])];

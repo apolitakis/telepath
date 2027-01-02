@@ -4,7 +4,8 @@
  *   node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0
  *
  * A place is x, y and z of the eye, then yaw and pitch in degrees, and if you like the second that the flying cars' clock shows. @18.5 at its end
- * is the hour of the day, and MIRRORS=1 waits for the reflections of another hour. WIDE=1600 makes the pictures larger.
+ * is the hour of the day, and MIRRORS=1 waits for the reflections of another hour. TIMES=9 draws each place nine times, which is enough for the
+ * reflections inside a landmark. WIDE=1600 makes the pictures larger.
  */
 import { mkdirSync } from 'node:fs';
 import { launch, openGame, serve, watchForProblems } from './browser.ts';
@@ -37,7 +38,7 @@ for (const place of places) {
       if (i < 2) view.settle();
     }
     view.draw(world, eyes, 100 + times * 3);
-  }, { at: at.split(',').map(Number), hour: hour ? Number(hour) : null, times: process.env.MIRRORS ? 62 : 2 });
+  }, { at: at.split(',').map(Number), hour: hour ? Number(hour) : null, times: Number(process.env.TIMES ?? (process.env.MIRRORS ? 62 : 2)) });
   await page.screenshot({ path: `out/eye/${name}.png` });
   const s = await page.evaluate(() => { const r = window.telepath!.view.renderer.info.render; return { calls: r.calls, k: Math.round(r.triangles / 1000) }; });
   if (process.env.SUMS) console.log(await page.evaluate(() => {

@@ -1,4 +1,4 @@
-import { AdditiveBlending, DepthTexture, HalfFloatType, LinearFilter, Matrix4, NearestFilter, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type Mesh, type PerspectiveCamera, type Scene, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { AdditiveBlending, DepthTexture, HalfFloatType, LinearFilter, Matrix3, NearestFilter, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type Mesh, type PerspectiveCamera, type Scene, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { FIELD_READ } from './light.ts';
 import { KEY, shared } from './skin.ts';
 import { Press } from './surfaces.ts';
@@ -26,7 +26,7 @@ export class Finish {
   private readonly soft = new WebGLRenderTarget(8, 8, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
   private readonly whole = new WebGLRenderTarget(8, 8, { type: HalfFloatType, depthBuffer: false });
   private readonly steps = Array.from({ length: 7 }, () => new WebGLRenderTarget(8, 8, { type: HalfFloatType, depthBuffer: false }));
-  private readonly eye = { depth: { value: this.picture.depthTexture }, back: { value: new Matrix4() }, eye: { value: new Vector3() }, ahead: { value: new Vector3() }, seconds: { value: 0 }, near: { value: 0.05 }, far: { value: 1500 }, tall: { value: 1 } };
+  private readonly eye = { depth: { value: this.picture.depthTexture }, turned: { value: new Matrix3() }, lens: { value: new Vector2() }, eye: { value: new Vector3() }, seconds: { value: 0 }, near: { value: 0.05 }, far: { value: 1500 }, tall: { value: 1 } };
   private readonly look;
   private readonly blur;
   private readonly join;
@@ -39,26 +39,29 @@ export class Finish {
     this.press = new Press(renderer);
     this.picture.depthTexture!.minFilter = this.picture.depthTexture!.magFilter = NearestFilter;
     const place = /* glsl */ `
-      uniform sampler2D depth; uniform mat4 back; uniform vec3 eye, ahead; uniform float seconds, near, far, tall;
-      vec3 place(vec2 at, float d) { vec4 p = back * vec4(vec3(at, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
-      float deep(float d) { return near * far / (far - d * (far - near)); }`;
+      uniform sampler2D depth; uniform mat3 turned; uniform vec2 lens; uniform vec3 eye; uniform float seconds, near, far, tall;
+      float deep(float d) { return near * far / (far - d * (far - near)); }
+      /** Where a pixel lies, as seen from the eye. In places of the city, hundreds of meters out, the last decimals are missing and corners get striped shadows. */
+      vec3 place(vec2 at, float d) { return turned * (vec3((at * 2.0 - 1.0) * lens, -1.0) * deep(d)); }
+      /** The middle of a pixel of the depth, out of every second row and column. Half a picture's pixels lie right between two of them, and which one answers changes in bands over the screen. */
+      vec2 second(vec2 at) { vec2 many = vec2(textureSize(depth, 0)); return (floor(at * many * 0.5) * 2.0 + 0.5) / many; }`;
     this.look = Press.shader(/* glsl */ `out vec4 o; ${place} ${air.parts}
       float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       void main() {
-        float d = textureLod(depth, u, 0.0).r;
-        vec3 p = place(u, d);
+        vec2 s0 = second(u); float d = textureLod(depth, s0, 0.0).r;
+        vec3 p = place(s0, d);
         float z = deep(d), turn = noise(gl_FragCoord.xy);
         // Shadow where surfaces meet: how much of the half-sphere nearby is taken.
         float shut = 0.0;
         if (z < 120.0) {
           vec2 px = 1.0 / vec2(textureSize(depth, 0));
-          vec3 a = place(u + vec2(px.x, 0.0), textureLod(depth, u + vec2(px.x, 0.0), 0.0).r) - p, b = p - place(u - vec2(px.x, 0.0), textureLod(depth, u - vec2(px.x, 0.0), 0.0).r);
-          vec3 c = place(u + vec2(0.0, px.y), textureLod(depth, u + vec2(0.0, px.y), 0.0).r) - p, e = p - place(u - vec2(0.0, px.y), textureLod(depth, u - vec2(0.0, px.y), 0.0).r);
+          vec3 a = place(s0 + vec2(px.x, 0.0), textureLod(depth, s0 + vec2(px.x, 0.0), 0.0).r) - p, b = p - place(s0 - vec2(px.x, 0.0), textureLod(depth, s0 - vec2(px.x, 0.0), 0.0).r);
+          vec3 c = place(s0 + vec2(0.0, px.y), textureLod(depth, s0 + vec2(0.0, px.y), 0.0).r) - p, e = p - place(s0 - vec2(0.0, px.y), textureLod(depth, s0 - vec2(0.0, px.y), 0.0).r);
           vec3 n = normalize(cross(dot(a, a) < dot(b, b) ? a : b, dot(c, c) < dot(e, e) ? c : e));
           float reach = clamp(0.16 * z, 0.1, 1.2), size = min(reach * tall / z, 0.28);
           for (int i = 0; i < 14; i++) {
             float f = (float(i) + turn) / 14.0, g = 6.2831853 * (float(i) * 0.618034 + turn * 7.0);
-            vec2 at = u + vec2(cos(g), sin(g)) * f * size * vec2(px.x / px.y, 1.0);
+            vec2 at = second(u + vec2(cos(g), sin(g)) * f * size * vec2(px.x / px.y, 1.0));
             vec3 q = place(at, textureLod(depth, at, 0.0).r) - p;
             float l = length(q);
             shut += max(0.0, dot(q / max(l, 1e-4), n) - 0.08) * smoothstep(reach * 1.6, reach * 0.2, l);
@@ -66,7 +69,7 @@ export class Finish {
           shut = clamp(shut / 14.0 * 2.3, 0.0, 0.95) * smoothstep(120.0, 60.0, z);
         }
         // The air itself, thick with drizzle and kitchen steam, lit by whatever is near.
-        vec3 ray = p - eye; float len = min(length(ray), 78.0); ray = normalize(ray);
+        vec3 ray = p; float len = min(length(ray), 78.0); ray = normalize(ray);
         vec3 glow = vec3(0.0); float gone = 0.0, was = 0.0;
         for (int i = 0; i < 26; i++) {
           float t = (float(i) + turn) / 26.0, s = len * t * t, ds = s - was; was = s;
@@ -78,9 +81,9 @@ export class Finish {
       }`, { ...this.eye, ...air.uniforms });
     this.blur = Press.shader(/* glsl */ `out vec4 o; ${place} uniform sampler2D from;
       void main() {
-        vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, u, 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;
+        vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, second(u), 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;
         for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
-          vec2 at = u + vec2(x, y) * px; float w = exp(-abs(deep(textureLod(depth, at, 0.0).r) - z) * 9.0 / z) + 1e-4;
+          vec2 at = u + vec2(x, y) * px; float w = exp(-abs(deep(textureLod(depth, second(at), 0.0).r) - z) * 9.0 / z) + 1e-4;
           sum += w * textureLod(from, at, 0.0); all += w;
         }
         o = sum / all;
@@ -156,7 +159,8 @@ export class Finish {
     this.squeeze(scene, 1);
     renderer.render(scene, camera);
     this.squeeze(scene, 0);
-    eye.back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    eye.turned.value.setFromMatrix4(camera.matrixWorld);
+    eye.lens.value.set(camera.projectionMatrixInverse.elements[0], camera.projectionMatrixInverse.elements[5]);
     eye.eye.value.setFromMatrixPosition(camera.matrixWorld);
     [eye.near.value, eye.far.value, eye.tall.value, eye.seconds.value] = [camera.near, camera.far, camera.projectionMatrix.elements[5] / 2, seconds];
     press.run(this.look, this.half);

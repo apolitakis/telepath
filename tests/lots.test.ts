@@ -1,0 +1,60 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { DISTRICT, DISTRICT_DOORS, farBoxes } from '../src/content/index.ts';
+import { LOTS, mile } from '../src/content/mile/index.ts';
+import WORN from '../src/landmarks/worn.json' with { type: 'json' };
+import { Space } from '../src/sim/solid.ts';
+
+const space = new Space(DISTRICT, DISTRICT_DOORS, farBoxes());
+const [R, H] = [0.35, 1.75];
+/** Goes straight from one place to another and says where a body first gets stuck. */
+function way(id: string, from: readonly [number, number, number], to: readonly [number, number, number], walks: boolean): string | null {
+  const { at } = LOTS.find((l) => l.id === id)!;
+  const far = Math.hypot(...to.map((v, k) => v - from[k]));
+  let y = from[1];
+  for (let s = 0; s <= far; s += 0.1) {
+    const [x, h, z] = [0, 1, 2].map((k) => from[k] + ((to[k] - from[k]) * s) / far);
+    y = walks ? space.floor(at[0] + x, y + 0.32, at[1] + z, R) : h;
+    if (!space.fits(at[0] + x, y + 0.01, at[1] + z, R, H)) return `${x.toFixed(1)}, ${y.toFixed(2)}, ${z.toFixed(1)}`;
+  }
+  return walks && Math.abs(y - to[1]) > 0.1 ? `ends at ${y.toFixed(2)}` : null;
+}
+
+it('The Loop lets a flyer up through the open hole into its hall, and carries them there', () => {
+  expect(way('loop', [2.5, 0.1, -21.9], [2.5, 152.4, -21.9], false)).toBeNull();
+  expect(way('loop', [2.5, 152.4, -21.9], [-6, 152.4, -21.9], false)).toBeNull();
+  expect(way('loop', [-6, 150.05, -21.9], [-6, 150.05, -13], true)).toBeNull();
+  // The glass in the other two holds.
+  expect(way('loop', [12.6, 150.05, -21.9], [20, 150.05, -21.9], true)).toBeNull();
+});
+
+it('The Crown can be entered from the street and from its ledge', () => {
+  expect(way('crown', [1.05, 0, 51.5], [1.05, 0.05, 32], true)).toBeNull();
+  expect(way('crown', [-2.75, 222.05, 20], [-2.75, 222.05, 8], true)).toBeNull();
+});
+
+it('both can be landed on and keep everybody out of their walls', () => {
+  for (const { at, top, door, half, en } of LOTS) {
+    const y = space.floor(at[0] + top[0], 500, at[1] + top[1], R);
+    expect(Math.abs(y - top[2]), `the top of ${en} at ${y}`).toBeLessThan(12);
+    expect(space.fits(at[0] + top[0], y + 0.02, at[1] + top[1], R, H), en).toBe(true);
+    expect(space.fits(at[0] + door[0], 0.02, at[1] + door[1], R, H), en).toBe(true);
+    // Under no step is there a hole.
+    for (let x = -half[0]; x <= half[0]; x += 3.7) for (let z = -half[1]; z <= half[1]; z += 3.3) expect(space.floor(at[0] + x, 500, at[1] + z, R)).toBeGreaterThan(-0.01);
+  }
+});
+
+it('nothing of the city stands on their blocks', () => {
+  for (const { at, half, en } of LOTS) {
+    const on = (x: number, z: number): boolean => Math.abs(x - at[0]) < half[0] - 0.1 && Math.abs(z - at[1]) < half[1] - 0.1;
+    const { houses, open, props, landed, lamps } = mile();
+    expect(houses.filter((h) => on((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2)).length + open.filter((o) => on((o.at[0] + o.at[2]) / 2, (o.at[1] + o.at[3]) / 2)).length, en).toBe(0);
+    expect([...props, ...landed].filter((p) => on(p.at[0], p.at[2])), en).toEqual([]);
+    expect(lamps.filter((p) => on(p.x, p.z)), en).toEqual([]);
+  }
+});
+
+it('loads the towers that were built last, with every surface they wear', () => {
+  for (const { id } of LOTS) expect(readFileSync(`public/landmarks/${id}.ktx2`).equals(readFileSync(`art/landmarks/${id}.ktx2`)), `run node tools/landmarks/game.ts for ${id}`).toBe(true);
+  for (const f of WORN) for (const k of ['c', 'n']) expect(existsSync(`public/landmarks/surfaces/${f}-${k}.webp`), f).toBe(true);
+});

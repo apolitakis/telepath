@@ -313,3 +313,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Flying cars grow in and shrink away where their street ends,** at the edge of the mile, instead of flying into houses. Undo with `ENDS`, `src/content/mile/size.ts`
 - **Streets are as full as their district.** Up to 160 people around you in Kagura, 90 in Midtown, 17 in Ironworks, and in the fullest parts they gather on the streets you can look down. The numbers are in `THRONG`, `src/content/city/walks.ts`, and Crowd Density turns all of them up or down
 - **Travel to a street ends on its sidewalk,** looking down its longer side
+
+## Landmarks in the city
+
+- **The Loop and The Crown stand in the square mile,** before Alex has picked, since both change the skyline and both have a hall a mission could use. To take one out, delete its entry in `LOTS`, `src/content/mile/lots.ts`. The other four wait
+- **Each has a strange way in.** One of the three holes in The Loop's floor has no glass, so you fly up into the hall from below. The Crown's club has a door to the ledge with the eagles
+- **Towers around them are lower,** within 300 meters, so that they can be seen from the street and the air
+- **Skyline, the time trial, is 3 to 4 seconds shorter for each medal,** because lower neighbors make it faster
+- **No Off in their setting.** They would still be solid, and nobody should fly into a tower they can't see

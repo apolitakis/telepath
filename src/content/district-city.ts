@@ -114,7 +114,7 @@ const SHINES: readonly Shine[] = [
   }),
   // The skywalk: paper lanterns on cords, the fortune teller's own, the doors of the shrine, the box on the signpost.
   ...CORDS.flatMap((c) => c.lanterns).map(([x, y, z]): Shine => ({ at: [x, y - 0.4, z], size: [0.28, 0.46], way: Math.abs(z) > 6.7 ? 0 : 90, color: 0xff5a2c, power: 9, both: true, kind: 'lamp', own: true })),
-  { at: [-3.67, WALK + 1.53, 9.78], size: [0.24, 0.34], way: 180, color: 0xffb060, power: 16, both: true, kind: 'lamp', own: true }, { at: [-11.55, WALK + 0.9, 17.2], size: [0.44, 0.4], way: 180, color: 0xffb060, power: 9, kind: 'box', own: true },
+  { at: [-3.67, WALK + 1.53, 9.78], size: [0.24, 0.34], way: 180, color: 0xffb060, power: 16, both: true, kind: 'lamp', own: true }, { at: [-11.55, WALK + 0.84, 17.18], size: [0.44, 0.3], way: 180, color: 0xffb060, power: 4, kind: 'box', own: true },
   { ...lamp(11.55, WALK + 2.8, 9.55, 0xdfeaff, 16, 0.3, 0.3), own: true }, { at: [-9.6, WALK + 1.33, -9.96], size: [1, 0.3], way: 0, color: 0xbcd8ff, power: 2.5, kind: 'box', own: true },
   // Noodles: a lamp over every table, lanterns in front, a fridge, a machine for tickets and a small TV.
   ...EATEN.map(([x, z]): Shine => ({ at: [x, 2.12, z], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 46, kind: 'lamp', own: true })),

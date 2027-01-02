@@ -18,7 +18,7 @@ def fill(me, w):
     for k, (a, b, c) in enumerate((('冷', 'Cold', (('ソフト', 'Soft serve', '300'), ('クリームソーダ', 'Cream soda', '420'), ('パフェ', 'Parfait', '640'))),
                                    ('温', 'Warm', (('ホットケーキ', 'Pancakes', '560'), ('五段', 'Five high', '780'), ('ワッフル', 'Waffle', '380'))),
                                    ('懐', 'Dear', (('祖母の味', "Grandma's", '時価'), ('初雪', 'First snow', '時価'), ('夏休み', 'Summer, 1 week', '完売'))))):
-        me.sign(w, (-0.70 + k * 0.72, 2.36, -0.352), 0.69, 0.47, menu(a, b, c, ('#dcf0ec', '#fbe8d0', '#f6dce4')[k], '#4a2a30', '#b83a5a'), face='-z', glow=0.55, mat='plate#f4ead2', thick=0.008)
+        me.sign(w, (-0.70 + k * 0.72, 2.36, -0.352), 0.69, 0.47, menu(a, b, c, ('#dcf0ec', '#fbe8d0', '#f6dce4')[k], '#4a2a30', '#b83a5a'), face='-z', glow=0.20, mat='plate#f4ead2', thick=0.008)
     me.sign(w, (-1.28, 2.36, -0.352), 0.38, 0.47, words('#a83a54', [('甘', 0.06, 0.46, '#ffe8d0', 800), ('Sweet', 0.56, 0.17, '#ffe8d0', 700), ('memories', 0.74, 0.14, '#ffe8d0', 700)], line='#ffe8d0'), face='-z', glow=0.45, mat='plate#a83a54', thick=0.008)
     # tiles on the wall behind it all
     for i in range(24):

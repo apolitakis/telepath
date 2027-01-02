@@ -18,7 +18,7 @@ def fill(me, w):
               ('飯', 'Rice', (('カレー', 'Curry', '720'), ('大盛', 'Large curry', '820'), ('オムライス', 'Omelet', '780'), ('白い飯', 'Only rice', '200'))),
               ('洋', 'Western', (('洋麺', 'Spaghetti', '750'), ('ナポリ', 'Napoli', '750'), ('汁', 'Soup', '150'), ('水', 'Water', '0'))))
     for k, (a, b, c) in enumerate(boards):
-        me.sign(w, (-0.70 + k * 0.72, 2.36, -0.352), 0.69, 0.47, menu(a, b, c, '#f4ead2', '#2a1a14', '#a81a14'), face='-z', glow=0.55, mat='plate#f4ead2', thick=0.008)
+        me.sign(w, (-0.70 + k * 0.72, 2.36, -0.352), 0.69, 0.47, menu(a, b, c, '#f4ead2', '#2a1a14', '#a81a14'), face='-z', glow=0.20, mat='plate#f4ead2', thick=0.008)
     me.sign(w, (-1.28, 2.36, -0.352), 0.38, 0.47, words(RED, [('昨日軒', 0.16, 0.30, '#f4dca8', 800), ('Yesterday', 0.56, 0.16, '#f4dca8', 700), ('Kitchen', 0.73, 0.16, '#f4dca8', 700)], line='#f4dca8'), face='-z', glow=0.45, mat='plate' + RED, thick=0.008)
     # three wells of boiling water with baskets on their rims
     w.box('bright', -1.40, Y, -0.20, -0.55, Y + 0.10, 0.18, 0.006)

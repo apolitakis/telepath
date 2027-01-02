@@ -580,7 +580,10 @@ export class View {
       if (mirrors) this.soak();
       else wet.wetOn.value = 0;
       stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
+      // The second picture has just worked out where everything stands, and nothing has moved since.
+      this.scene.matrixWorldAutoUpdate = !mirrors;
     }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
+    this.scene.matrixWorldAutoUpdate = true;
   }
 }

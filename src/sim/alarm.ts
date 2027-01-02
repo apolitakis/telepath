@@ -293,7 +293,8 @@ export function spotNear(w: World, at: Spot, from: number, to: number): Spot | n
 export function enlist(w: World, kind: string, at: Spot, yaw: number): Person | null {
   const { alarm } = w;
   const k = alarm.response!.kinds[kind];
-  const free = w.people.find((p) => p.gone);
+  // Those who walk the streets keep their numbers, for when there are more of them again.
+  const free = w.people.find((p, i) => p.gone && !(w.passers && i >= w.passers.from && i < w.passers.from + w.passers.many));
   if (!k || (!free && w.people.length >= 60 + (w.passers?.many ?? 0))) return null;
   const id = free?.id ?? w.people.length + 1;
   const p = newPerson(id, k, { kind, at: [at.x, at.y, at.z], yaw: (yaw * 180) / Math.PI, side: 'foe' });

@@ -6,7 +6,7 @@ import { PLAYER, ruling, type Feeling } from './mind.ts';
 import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
-import { jumped, newPassers, stepPassers } from './passers.ts';
+import { jumped, newPassers, stepPassers, thin } from './passers.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { strike } from './lucid.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
@@ -103,6 +103,8 @@ export interface Place {
   walks?: Walks;
   /** The same where a map is too large to hold at once: the sidewalks around a place. */
   walksAt?: (x: number, z: number) => Walks;
+  /** How full those are, from 0 to 1 of all the people who can walk around you. */
+  throng?: (x: number, z: number) => number;
   /** Races that start from markers in it. */
   trials?: readonly Trial[];
 }
@@ -202,6 +204,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, still: false, mercy: false, god: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
+  thin(w);
   return w;
 }
 

@@ -6,7 +6,7 @@
 
 **Before that:** six kinds of flying cars, about 3,300 of them in the air over the square mile and 2,900 landed on curbs, lots and roofs, and 540 that come down and leave again. How they work: Cars in `docs/NIGHT.md`, Round 23 in `docs/IDEAS.md`
 
-**Earlier:** the crossing is the middle of a square mile of streets and 400 towers, and every roof can be landed on. How it is built is in `docs/NIGHT.md`, The square mile. Ninety people walk the streets around you: `src/sim/passers.ts`, and their ways are `src/sim/ways.ts`
+**Earlier:** the crossing is the middle of a square mile of streets and 400 towers, and every roof can be landed on. How it is built is in `docs/NIGHT.md`, The square mile. Ninety people walk the streets around you there, 160 in Kagura and hardly anybody in Ironworks (`cityThrong` in `src/content/city/walks.ts`): `src/sim/passers.ts`, and their ways are `src/sim/ways.ts`
 
 **And before:** the big screens have an android filmed in Blender, real words and lamps three times finer (The big screens in `docs/NIGHT.md`). Before it: every menu, tutorial, hint and message reworded the way shipped games word them, and the menus laid out to match: a short pause page, settings in five tabs, controls in groups, a debug menu. The rules are `docs/WRITING.md`, the sources `docs/RESEARCH.md`, Words on screen, and `node tools/menus.ts` takes pictures of every page. Before it: hands hang out of view until the body or a power needs them: `src/render/arms.ts` says what arms do by themselves, and powers and guns go first. Before it: bodies that fall, hang and fly by weight and muscles instead of one animation (`docs/RAGDOLL.md`). Before it: the game starts with five powers, and the setting Available Powers brings back the rest (`docs/LUCID.md`). Before it: Lucid, the sixth system and the one the game starts with: leaps, flight, wall runs, bullet time, held bodies and bullets (`docs/LUCID.md`). Before it: a demonstration that plays every power of every system by itself, from the title, the page of powers or `?demo=mirage` (`src/content/demo.ts`, `src/app/demo.ts`). Before it: Alex's second round of notes: Esc closes the menu, a smooth crouch, hands that press on the edge in a climb, smooth edges before the haze (`src/render/finish.ts`, `night-air.ts`), plants in earth (`src/render/dress/green.ts`) and notes with clips (`src/app/clip.ts`). Before it: a second map, the crossing: 136 by 112 meters, a skyscraper on every corner, four levels that each join all corners (`src/content/district.ts`, and More than one map in `docs/NIGHT.md`). Before it: the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
 
@@ -50,7 +50,7 @@
 
 **The page with the landmarks:** https://claude.ai/artifact/1oytYfJ23pCNrBVAzPUJsV, private to Alex. `node tools/landmarks/ship.ts` makes its files, and whoever works on the landmarks updates it.
 
-**The page with the map:** MAP_URL, private to Alex. `npm run map` makes `out/map/index.html`, and whoever changes the city updates it.
+**The page with the map:** https://claude.ai/artifact/CieGpWdQFAwNMm32moNtwp, private to Alex. `npm run map` makes `out/map/index.html`, and whoever changes the city updates it.
 
 **The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, the guns in three places beside the old ones, minds and Spike in versions, see `docs/SOUND.md`.
 

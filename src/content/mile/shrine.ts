@@ -162,8 +162,8 @@ export function shrine({ at, rnd, add, prop, lamp, string, lawn, free, trees }: 
 }
 
 /** Ties the ways of a place to the sidewalks around it: each door to the two corners it lies between. */
-export function joinWays(spots: { x: number; y: number; z: number }[], links: (readonly [number, number])[], [x0, z0, x1, z1]: Rect, { spots: own, links: ties, doors }: Ways): void {
-  const corners = spots.length, from = corners;
+export function joinWays(spots: { x: number; y: number; z: number }[], links: (readonly [number, number])[], [x0, z0, x1, z1]: Rect, { spots: own, links: ties, doors }: Ways, corners = spots.length): void {
+  const from = spots.length;
   for (const [x, z] of own) spots.push({ x, y: 0, z });
   for (const [a, b] of ties) links.push([a + from, b + from]);
   for (const k of doors) {

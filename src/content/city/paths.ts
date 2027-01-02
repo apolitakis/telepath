@@ -8,7 +8,7 @@ import { bridged, rectOf, streetsIn } from './streets.ts';
 const OFF = 1.24;
 interface Spot { x: number; y: number; z: number }
 /** The sidewalks of a tile, and which of its corners lie on the avenue on each side: north, east, south, west. */
-interface Part { spots: Spot[]; links: (readonly [number, number])[]; rims: readonly number[][]; /** Where its bridges on the avenues around it begin and end, by side as well. */ heads: readonly number[][]; /** The first of its links that has to do with water. */ wet: number }
+interface Part { spots: Spot[]; links: (readonly [number, number])[]; rims: readonly number[][]; /** Where its bridges on the avenues around it begin and end, by side as well. */ heads: readonly number[][]; /** The first of its links that has to do with water. */ wet: number; /** How many of its spots, the first ones, are corners of streets. */ corners: number }
 
 /** How far from its middle people walk along a street. Lanes have no cars, so there they take the road. */
 const off = (s: Street): number => (s.road < 4 ? s.road * 0.55 : s.line - OFF);
@@ -19,7 +19,7 @@ export function part(i: number, j: number): Part | null {
   if (land === 'sea' || land === 'mile') return null;
   const key = j * TILES + i, had = known.get(key);
   if (had) return had;
-  const out: Part = { spots: [], links: [], rims: [[], [], [], []], heads: [[], [], [], []], wet: 0 };
+  const out: Part = { spots: [], links: [], rims: [[], [], [], []], heads: [[], [], [], []], wet: 0, corners: 0 };
   // Nobody strolls where planes and cranes move.
   if (land === 'airport' || land === 'docks') { known.set(key, out); return out; }
   const at = rectOf(i, j), water = riverside(at, ...bridged(i, j)), ids = gridsOn(i, j);
@@ -63,6 +63,7 @@ export function part(i: number, j: number): Part | null {
       }
     }));
   }
+  out.corners = out.spots.length;
   if (water) {
     out.wet = out.links.length;
     riverWalks(out, water, at, along);

@@ -16,7 +16,7 @@ function strolled(i: number, j: number): NonNullable<ReturnType<typeof part>> {
   const key = j * TILES + i, had = strolls.get(key);
   if (had) return had;
   const bare = part(i, j)!, out = { ...bare, spots: [...bare.spots], links: [...bare.links] };
-  for (const o of tile(i, j)!.plan.open) { const ways = o.kind === 'parking' ? null : placeOf(o).ways; if (ways) joinWays(out.spots, out.links, o.at, ways); }
+  for (const o of tile(i, j)!.plan.open) { const ways = o.kind === 'parking' ? null : placeOf(o).ways; if (ways) joinWays(out.spots, out.links, o.at, ways, bare.corners); }
   strolls.set(key, out);
   return out;
 }

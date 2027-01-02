@@ -142,14 +142,17 @@ export class FarIsland {
             // The waves stretch every picture downward, so the line of sight is shaken up and down more than sideways.
             float shake = value(p / vec2(2.3, 2.9) + seconds * vec2(0.3, -0.2), ivec2(9999), 7);
             vec3 look_ = normalize(vec3(way.x, way.y * (0.55 + 0.9 * mix(0.5, shake, soft)), way.z));
-            float hit = seenInWater(p, look_, value(p / 1.7, ivec2(9999), 8));
+            // Two looks a little apart in height, so that a roofline blurs instead of ending in grain.
+            vec2 hits = vec2(seenInWater(p, look_, 0.35), seenInWater(p, vec3(look_.x, look_.y * 1.25 + 0.006, look_.z), 0.65));
+            float hit = max(hits.x, hits.y), held = (step(0.5, hits.x) + step(0.5, hits.y)) * 0.5;
             vec3 seen = skyGlow(way) * 0.82;
             if (hit > 0.0) {
-              // Walls across the water: dark by day, and at night their lamps and windows in long broken strokes.
-              vec2 at = p + normalize(look_.xz) * hit;
-              float lamp = parkHash(floor(at / 45.0)), row = value(vec2(atan(look_.z, look_.x) * 260.0, look_.y / max(length(look_.xz), 1e-3) * 90.0 - seconds * 0.6), ivec2(9999), 9);
-              seen = mix(seen * 0.35 + vec3(0.012, 0.013, 0.015) * dayHow.x, seen, smoothstep(900.0, 4500.0, hit));
-              seen += mix(vec3(1.0, 0.62, 0.3), vec3(0.62, 0.78, 1.0), step(0.68, lamp)) * smoothstep(0.52, 0.86, row) * (0.25 + lamp) * 0.75 * dayHow.y * exp(-hit / 3500.0);
+              // Walls across the water: dark by day, and at night their lamps and windows in long broken strokes, a column for every way one looks.
+              float az = atan(look_.z, look_.x) + lean.x * 0.08;
+              float column = value(vec2(az * 85.0, 0.5), ivec2(9999), 9), warm = value(vec2(az * 37.0, 7.5), ivec2(9999), 10);
+              float broken = mix(0.5, value(p / vec2(5.0, 5.0) + seconds * vec2(0.4, 0.25), ivec2(9999), 8), soft);
+              seen = mix(seen, seen * 0.4 + vec3(0.012, 0.013, 0.015) * dayHow.x, held * (1.0 - smoothstep(900.0, 4500.0, hit)));
+              seen += mix(vec3(1.0, 0.62, 0.3), vec3(0.62, 0.78, 1.0), smoothstep(0.55, 0.75, warm)) * smoothstep(0.45, 0.85, column) * (0.35 + 1.3 * broken) * 0.3 * held * dayHow.y * exp(-hit / 3500.0);
             }
             // The sun breaks into sparks on the waves.
             float glint = pow(max(dot(way, dayWay), 0.0), mix(120.0, 420.0, soft));

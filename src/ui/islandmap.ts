@@ -20,7 +20,7 @@ const COLORS = { district: '#ffd21a', landmark: '#f4f5f8', park: '#8fe0b0', wate
 const KINDS = { district: 'Neighborhood', landmark: 'Landmark', park: 'Park', water: 'Water' } as const;
 const name = (en: string): Name => ({ en, ja: '' });
 /** Across the water everything is quieter than on the island: nobody looks for an address there. */
-const ACROSS = { land: '#171a1f', park: '#122319', street: '#262930' } as const;
+const ACROSS = { land: INK.lot, park: '#16301f', street: INK.line } as const;
 /** Crosstown streets that everybody knows, which show before the others. */
 const MAIN = /^([EW] )?(14|23|34|42|57|72|79|86|96|110|125|145|155|181) St$|^([EW] )?(Houston|Canal|Chambers|Delancey) St$|^Wall St$|^Dyckman St$/;
 const AVENUE = /\bAv\b|^Broadway$|^Bowery$|^Central Park West$|^West St$|^Riverside Dr$|^FDR Dr$|Blvd$|^Henry Hudson Pkwy$|^West End Av$/;

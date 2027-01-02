@@ -60,3 +60,7 @@ A front is right when a New Yorker would place it, which comes from proportion f
 - Seen from the street at noon (`@12.5`), at night (`@22`) and from a roof
 - Code style as around it: short names, plain comments that say why, no `any`, `npx tsc -p tsconfig.json` and `npx oxlint` or the repository's lint clean
 - Commit on your own branch, never push, never touch `main`
+
+## Across the water
+
+`tools/manhattan/shores.py` (40 s, before `pack.ts`) makes Brooklyn, Queens, the Bronx, New Jersey and the harbor's islands into `~/ny/shores.json`: land as convex pieces in the tiles' cells, its edges as walls, parks, main streets, crowns, and 47,600 houses as one turned box each (all within 3 km of the island, only above 35 m out to 7 km, row houses of a block joined). New Jersey's strip west of -74.05 it fetches itself, and the ground's height comes from the Terrarium elevation tiles: the Palisades are shelves at 27, 48 and 78 m. The island file grew by 0.6 MB. `content/island/shores.ts` unpacks it and gives what is solid within 300 m, `render/island/shores.ts` draws it (about 22 draws and 0.7 million triangles more), and `render/island/skyline.ts` is a coarse chart of heights that the river's shader looks into for its reflections. Nobody walks or drives over there, and the map has no places there.

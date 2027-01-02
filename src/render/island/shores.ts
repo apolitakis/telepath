@@ -37,7 +37,7 @@ const groundFragment = (): string => /* glsl */ `${base(true)}
       vec3 tone = one < 0.34 ? vec3(0.085, 0.07, 0.062) : one < 0.6 ? vec3(0.12, 0.112, 0.1) : one < 0.8 ? vec3(0.055, 0.056, 0.06) : one < 0.88 ? vec3(0.2, 0.19, 0.17) : vec3(0.05, 0.075, 0.032);
       vec2 in_ = fract(q / vec2(17.0, 31.0));
       float lane = max(step(in_.x, 0.16), step(in_.y, 0.1));
-      c = mix(vec3(0.075, 0.07, 0.062), mix(tone * 0.8, vec3(0.062), lane), sharp) * (0.8 + 0.4 * parkNoise(p / 90.0));
+      c = mix(vec3(0.075, 0.07, 0.062), mix(tone * 0.8, vec3(0.062), lane), sharp * 0.55) * (0.8 + 0.4 * parkNoise(p / 90.0));
       // Lamps here and there, which far off add up to a warm floor.
       vec2 l = floor(p / 34.0), at = (l + 0.25 + 0.5 * vec2(parkHash(l + 7.0), parkHash(l + 19.0))) * 34.0;
       float lamp = smoothstep(2.6, 1.0, length(p - at)) * step(0.42, parkHash(l + 3.0));

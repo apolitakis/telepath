@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type BufferGeometry, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { BEYOND, HALF, mile, mileLanes, mileSigns } from '../content/mile/index.ts';
 import { growMany, growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
@@ -17,10 +17,12 @@ import { Traffic } from './traffic.ts';
 /** Everything past the block: a black canal, its far bank, towers on every side and the lit smog over them. */
 export class NightCity {
   readonly group = new Group();
+  /** What the towers and houses are made of, for the shadows they throw by day. */
+  readonly shapes: readonly BufferGeometry[];
   /** How much of the towers is built: 0 plain, 1 usual, 2 everything. */
   readonly level: (much: number) => void;
   private readonly nothing = new WebGLCubeRenderTarget(1).texture;
-  private readonly mirrors: (renderer: WebGLRenderer, scene: Scene, side: number) => Texture;
+  private readonly mirrors: (renderer: WebGLRenderer, scene: Scene, side: number, face?: number) => Texture;
   /** Brings out the edges of the towers around `eye`: only of what is `seen`, if that is known. */
   readonly look: (eye: Vector3, seen?: Frustum | null, mirror?: number) => void;
   /** Cars that fly, and those that have landed. */
@@ -41,8 +43,9 @@ export class NightCity {
     const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? []), ...BEYOND] : area.towers;
     const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? (Math.max(Math.abs(t.x), Math.abs(t.z)) < HALF ? 1 : 0) : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around });
     this.level = city.level;
+    this.shapes = city.object.children.slice(0, 3).map((m) => (m as Mesh).geometry);
     this.look = city.look;
-    this.mirrors = (r, scene, side) => city.lookAround(r, scene, area.canal ? new Vector3(0, area.canal.y + 1, (area.canal.z0 + area.canal.z1) / 2) : new Vector3(area.middle[0], 16, area.middle[1]), side);
+    this.mirrors = (r, scene, side, face) => city.lookAround(r, scene, area.canal ? new Vector3(0, area.canal.y + 1, (area.canal.z0 + area.canal.z1) / 2) : new Vector3(area.middle[0], 16, area.middle[1]), side, face);
     for (const m of city.object.children) m.frustumCulled = false;
     const own = area.shines.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
     const far = area.farSigns.map(([x, y, z, wide, high, yaw, color], i): Sign => ({ at: [x, y, z], wide, high, yaw, seed: 200 + i, kind: color === null ? 'box' : 'tubes', color: color ?? undefined, wall: 0.4, power: 0.8 }));
@@ -75,14 +78,14 @@ export class NightCity {
   }
 
   /** Takes the picture that windows and water mirror, `side` pixels wide. */
-  lookAround(renderer: WebGLRenderer, scene: Scene, keep: readonly Object3D[], side: number): void {
+  lookAround(renderer: WebGLRenderer, scene: Scene, keep: readonly Object3D[], side: number, face?: number): void {
     const hidden = scene.children.filter((o) => o.visible && !keep.includes(o));
     for (const o of hidden) o.visible = false;
     // Over the canal, one picture from its middle does for the water and for the windows.
     if (this.canal) this.picture.value = this.nothing;
     // On the lowest level, windows away from the canal mirror only the sky.
     if (this.canal || side > 512) {
-      const taken = this.mirrors(renderer, scene, side);
+      const taken = this.mirrors(renderer, scene, side, face);
       if (this.canal) this.picture.value = taken;
     }
     for (const o of hidden) o.visible = true;

@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3, type PerspectiveCamera } from 'three';
+import { BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3, type PerspectiveCamera } from 'three';
 import { KIND_COLOR } from '../content/growing.ts';
 import { DRAW, hidden, isRare, kindOf, restsAt, type KeepsakeKind } from '../sim/keepsakes.ts';
 import type { World } from '../sim/world.ts';
@@ -33,6 +33,9 @@ const LOOSE: Manner = { life: [0.7, 2.2], size: 0.011, speed: 1, drag: 1.8, fall
 const SHOT: Manner = { life: [0.4, 1.8], size: 0.010, speed: 1, drag: 3, fall: 0.6, stray: 0.2, flicker: 0.12, hot: 0, glow: 1, neon: true };
 const SPLINTER: Manner = { life: [0.4, 1.3], size: 0.007, speed: 1, drag: 0.6, fall: 9.8, stray: 0.01, flicker: 0.9, hot: 0.3, glow: 1.6 };
 const ICE = new Color(0xcfeaff);
+/** Half of the case of a rare glove, and its twelve edges: the middle of each, and which way it runs. */
+const [CASE, TALL, EDGE] = [0.39, 0.43, 0.011];
+const EDGES = [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [[i * CASE, 0, j * CASE, 1], [0, i * TALL, j * CASE, 0], [i * CASE, j * TALL, 0, 2]] as const));
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
 const [m, q, e, size] = [new Matrix4(), new Quaternion(), new Euler(), new Vector3()];
@@ -48,7 +51,12 @@ function awake(from: ShaderMaterial, tone: Tone): ShaderMaterial {
   const { side, alphaToCoverage, defines, uniformsGroups, uniforms, vertexShader, fragmentShader } = from;
   return new ShaderMaterial({
     side, alphaToCoverage, defines: { ...defines }, uniformsGroups, uniforms: { ...uniforms, struck: { value: tone.main.clone() } }, vertexShader,
-    fragmentShader: fragmentShader.replace(/c \+= struck \* \(.*\);/, 'c += color * 0.16 / (1.0 + dot(c, vec3(4.0))) / (0.5 + dot(color, vec3(0.9))) + struck * 0.22 * pow(1.0 - max(0.0, dot(n, look)), 3.0);'),
+    fragmentShader: fragmentShader.replace(/c \+= struck \* \(.*\);/, `{
+      // A lamp over your shoulder that only it knows, so that it has a shape in the dark.
+      vec3 own = normalize(look + vec3(0.35, 0.75, 0.2));
+      float soft = 0.25 + 0.75 * max(0.0, dot(n, own)), shine = 0.12 + 1.4 * pow(max(0.0, dot(reflect(-look, n), own)), 6.0);
+      c += color * mix(0.11 * soft, 0.13 * shine, metal) / (1.0 + dot(c, vec3(3.0))) + struck * 0.13 * pow(1.0 - max(0.0, dot(n, look)), 3.0);
+    }`),
   });
 }
 
@@ -56,6 +64,7 @@ export class Tokens {
   readonly group = new Group();
   private readonly meshes = new Map<KeepsakeKind, InstancedMesh[][]>();
   private readonly glass: InstancedMesh;
+  private readonly edges = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: new Color(0.5, 0.66, 0.74).multiplyScalar(0.42) }), MANY * 12);
   private readonly sparks: Sparks;
   private readonly trials: Trials;
   private shown: Shown[] = [];
@@ -67,12 +76,12 @@ export class Tokens {
     this.sparks = sparks;
     this.trials = trials;
     trials.more = (seconds) => this.shine(seconds);
-    this.glass = new InstancedMesh(new BoxGeometry(0.78, 0.86, 0.78), paneOf(), MANY);
+    this.glass = new InstancedMesh(new BoxGeometry(CASE * 2, TALL * 2, CASE * 2), paneOf(), MANY);
     this.glass.frustumCulled = false;
     this.glass.renderOrder = 21;
     this.glass.count = 0;
-    this.glass.visible = false;
-    this.group.add(this.glass);
+    this.glass.visible = this.edges.visible = this.edges.frustumCulled = false;
+    this.group.add(this.glass, this.edges);
   }
 
   /** Once their files are there. */
@@ -209,7 +218,12 @@ export class Tokens {
       for (const mesh of level) mesh.setMatrixAt(i, m);
       if (s.kind === 'force' && s.rare && s.drawn === 0 && boxes < MANY) {
         m.compose(a.set(s.x, s.y + bob, s.z), q.setFromEuler(e.set(0, own + seconds * 0.15, 0)), size.setScalar(1));
-        this.glass.setMatrixAt(boxes++, m);
+        this.glass.setMatrixAt(boxes, m);
+        EDGES.forEach(([x, y, z, along], k) => {
+          c.set(EDGE, EDGE, EDGE).setComponent(along, 2 * (along === 1 ? TALL : CASE) + EDGE);
+          this.edges.setMatrixAt(boxes * 12 + k, m.compose(a.set(x, y, z).applyQuaternion(q).add(b.set(s.x, s.y + bob, s.z)), q, c));
+        });
+        boxes++;
       }
     }
     for (const levels of this.meshes.values()) for (const level of levels) for (const mesh of level) {
@@ -218,8 +232,8 @@ export class Tokens {
       mesh.instanceMatrix.needsUpdate = mesh.visible;
     }
     this.glass.count = boxes;
-    this.glass.visible = boxes > 0;
-    this.glass.instanceMatrix.needsUpdate = boxes > 0;
+    this.edges.count = boxes * 12;
+    for (const mesh of [this.glass, this.edges]) mesh.visible = mesh.instanceMatrix.needsUpdate = boxes > 0;
   }
 
   /** Remembers where a kite was. At rest, the wind takes its tail. */

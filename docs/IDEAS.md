@@ -464,3 +464,27 @@ Unproven until Alex plays: whether 60 finds until Flight are a good first hour o
 ## The lightning
 
 It was in the list of dropped ideas for Lucid, because lightning from the hands could be called Fireball. This one doesn't come from the hands. It leaves whoever the burst filled and looks for the next person, and it takes the feeling along. So it asks a question about the crowd: who stands close to whom, and what do they feel.
+
+## Round 31: what does a whole city do at the same moment?
+
+Cars, pigeons and cradles each go their own way. Nothing yet happens to everybody at once.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Buses that stop and let people on and off | Get on with them, or send somebody home on the wrong line | Waiting. The train already does that, and doors on a moving car are a day of work |
+| A blackout, block by block | For a minute only windows with candles, and minds are easier to see than faces | Waiting. All light in the city is baked, so it needs a second set |
+| The evening chime | The strange one: speakers on poles play a children's tune, and everybody stops, looks up and thinks of home. Color rises from them, and the speakers drink it. For 17 seconds no guard really looks, and your Focus fills | **Keep.** It's how real towns in Japan end their day, and nothing says more about the Registry. Those 17 seconds are also a plan: wait for them, then walk in |
+
+Unproven until Alex plays: whether every 9 minutes is a gift or a nuisance
+
+## Round 32: who lives behind a hundred thousand windows?
+
+Every window shows a furnished room, and nobody was ever home. A city of empty rooms is a stage set.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| People in the rooms | They type, cook, dance alone, nap, play, sit in meetings, and walk up and down with the phone. Televisions flicker, and lamps go on and off all over the skyline | **Keep.** Four scanned people, sixteen things to do, one draw for each person's weight. Nothing to download |
+| Burglary: climb in through a window | Every flat holds one thing worth taking | Waiting. Rooms are only a picture, and nobody can stand in one |
+| You overhear them | The strange one: right outside a window you can't help hearing what they think. Hold Bullet Time or Listen, and the whole building thinks at once. Somebody at their window sees you hanging there, and waves | **Keep.** It's the only place where being a telepath and being able to fly are the same thing |
+
+Unproven until Alex plays: whether thoughts beside windows are company or clutter

@@ -29,6 +29,7 @@ type Job =
   | { name: string; train: 'platform' | 'inside' }
   | { name: string; street: 'corner' | 'road' }
   | { name: string; wall: 'cradle' | 'elevator' }
+  | { name: string; tune: 'corner' | 'between' }
   | { name: string; song: SongName; level: number; from: number; bars: number };
 
 function wav(channels: Float32Array[]): Buffer {
@@ -65,6 +66,8 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     const { Rails } = (await load('/src/audio/rails.ts')) as typeof import('../src/audio/rails.ts');
     const { Roads } = (await load('/src/audio/streets.ts')) as typeof import('../src/audio/streets.ts');
     const { HoistSounds } = (await load('/src/audio/hoists.ts')) as typeof import('../src/audio/hoists.ts');
+    const { Tunes } = (await load('/src/audio/tune.ts')) as typeof import('../src/audio/tune.ts');
+    const { polesNear } = (await load('/src/content/speakers.ts')) as typeof import('../src/content/speakers.ts');
     const { climbers, climbs } = (await load('/src/content/climbers.ts')) as typeof import('../src/content/climbers.ts');
     const { carsNear, speakersNear, walkAt } = (await load('/src/content/streets.ts')) as typeof import('../src/content/streets.ts');
     const { LEG, trainsNear } = (await load('/src/content/rail.ts')) as typeof import('../src/content/rail.ts');
@@ -124,6 +127,13 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
       play = (m) => {
         const walls = new HoistSounds(m);
         during = (time, dt) => walls.update([{ id: 1, x: 2, y: 1, z: -2.5, speed: speed(from + time), cradle: job.wall === 'cradle' }], { x: 0, y: 1.6, z: 0, yaw: 0 }, dt);
+      };
+    } else if ('tune' in job) {
+      const ears = job.tune === 'corner' ? { x: -2, y: 1.6, z: 18, yaw: 0 } : { x: 70, y: 1.6, z: 9, yaw: 0 }, poles = polesNear(ears.x, ears.z);
+      seconds = 19;
+      play = (m) => {
+        const tunes = new Tunes(m);
+        during = (time, dt) => tunes.update({ at: time < 17 ? time : -1, poles }, ears, dt);
       };
     } else if ('train' in job) {
       // From the platform: one comes in, stands and leaves. From inside: on through a corner.
@@ -213,6 +223,7 @@ const jobs: Job[] = [
   ...(['own', 'grief'] as const).map((pour) => ({ name: `pour-${pour}`, pour })),
   ...(['patrol', 'gunship', 'tank'] as const).map((engine) => ({ name: `engine-${engine}`, engine })),
   ...(['cradle', 'elevator'] as const).map((wall) => ({ name: `wall-${wall}`, wall })),
+  ...(['corner', 'between'] as const).map((tune) => ({ name: `tune-${tune}`, tune })),
   ...(['corner', 'road'] as const).map((street) => ({ name: `street-${street}`, street })),
   ...(['platform', 'inside'] as const).map((train) => ({ name: `train-${train}`, train })),
   ...Object.entries(TRACKS).flatMap(([song, track]) => LEVELS.map((label, level) => ({

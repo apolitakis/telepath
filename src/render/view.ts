@@ -28,7 +28,7 @@ import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
 import { BIRDS, Flocks } from './birds.ts';
 import { NightCity } from './night-city.ts';
-import { ROOM_PROPS } from './rooms/index.ts';
+import { ROOM_PROPS, type Neighbor } from './rooms/index.ts';
 import { farBoxes } from '../content/mile/index.ts';
 import { IN_PLACES } from '../content/mile/places.ts';
 import { ON_ROOFS } from '../content/mile/rooftops.ts';
@@ -490,6 +490,11 @@ export class View {
     for (const h of [this.hands.left, this.hands.right]) h.wear(paints?.[2].color, paints?.[0].color, paints?.[1].color);
   }
 
+  /** Who is home behind the windows close by, for those who hear them. */
+  neighbors(reach: number): Neighbor[] {
+    return this.night && this.settings.rooms > 0 ? this.stage?.city?.rooms.neighbors(this.camera.position, reach) ?? [] : [];
+  }
+
   /** Without `paint` everything moves on and nothing is drawn, for tools that skip ahead. */
   draw(world: World, eyes: Eyes, seconds: number, part = 1, listening = false, paint = true): void {
     this.finish.use(this.settings);
@@ -646,7 +651,7 @@ export class View {
       if (mirrors) this.soak();
       else wet.wetOn.value = 0;
       wardrobe.settle(ROOM[this.settings.pictures], first || this.still);
-      stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
+      stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height, seconds);
       // The second picture has just worked out where everything stands, and nothing has moved since.
       this.scene.matrixWorldAutoUpdate = !mirrors;
     }

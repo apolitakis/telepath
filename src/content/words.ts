@@ -54,6 +54,9 @@ const WANTS: Partial<Record<Mind['wants']['do'], readonly string[]>> = {
   fight: ['Hold still.', 'Got you.', 'Keep your head down.'],
 };
 
+/** What everybody thinks of while the evening tune plays. */
+export const HOME: readonly string[] = ['Mom is cooking. I can smell it.', 'We ran home when this played.', 'The light in our kitchen.', 'Grandpa hummed along.', 'Somebody is calling my name.', 'My street. My door.', 'I still know the words.', 'What was her name again?'];
+
 /** `turn` changes now and then, so that a mind moves on to another thought. */
 export function thoughtOf(m: Mind, turn: number): string {
   const rules = ruling(m);
@@ -61,3 +64,23 @@ export function thoughtOf(m: Mind, turn: number): string {
   const from = rules ? RULED[rules] : (m.wary > 0.3 && m.wants.do !== 'fight' ? ['Don’t trust your eyes.', 'It lied to me.'] : WANTS[m.wants.do] ?? IDLE[m.feels.what]);
   return from[turn % from.length];
 }
+
+/** What people think at home and at work, by what they are doing: see `CLIPS` in src/render/rooms/plan.ts. Each with the emotion that colors it. */
+export const INDOORS: Record<string, readonly [Feeling, readonly string[]]> = {
+  type: ['anger', ['Per my last email.', 'Who changed this cell?', 'Saved. Did I save?', 'Nobody will read page nine.', 'Almost done. Almost.', 'It was due yesterday.']],
+  think: ['longing', ['I could open a bakery.', 'What was the question?', 'If I quit in spring…', 'Is this what I do now?', 'Seven more years of this.']],
+  call: ['calm', ['Just say yes.', 'She’s going to ask about the rent.', 'Mm-hm. Mm-hm.', 'I already told them that.', 'Hang up first. No, you.']],
+  talk: ['calm', ['They aren’t listening.', 'Say it slower.', 'Good point. My point.', 'Don’t mention the budget.']],
+  present: ['fear', ['Next slide. Please work.', 'Why is the director smiling?', 'Breathe. Three more slides.', 'I forgot the number.']],
+  window: ['longing', ['It looks warmer over there.', 'That light is always on.', 'I should call my sister.', 'So many windows.', 'I used to know that street.']],
+  waves: ['calm', ['Somebody is out there. Flying!', 'Nobody will believe this.', 'Hello! Hello up there!', 'Is it always this high up?']],
+  scroll: ['longing', ['One more, then bed.', 'They’re in Kyoto again.', 'Seen at 9:14. No answer.', 'Why am I still awake?', 'I had that haircut.']],
+  watch: ['calm', ['It was the brother. It’s always the brother.', 'I’ve seen this one.', 'The remote is right there.', 'Who still lives like that?', 'Just until the break.']],
+  plays: ['anger', ['Jump. JUMP.', 'That hit me? That?', 'Last try.', 'One more level.', 'I can beat this.']],
+  cook: ['calm', ['More ginger.', 'It needs five minutes.', 'Grandma never measured.', 'Is that burning?', 'Enough for two. Habit.']],
+  eat: ['calm', ['Still hot.', 'Better than the place downstairs.', 'I eat too fast.', 'Save some for tomorrow.']],
+  kneel: ['calm', ['The tea is right today.', 'My foot is asleep.', 'It’s quiet up here.', 'Ask about the letter.']],
+  naps: ['calm', ['Stairs. Too many stairs.', 'I can fly. Of course I can.', 'The sea is in the kitchen.', 'Late for the exam again.']],
+  dance: ['longing', ['Nobody can see me.', 'This song! This song!', 'I’m really good at this.', 'The neighbors can knock.']],
+  paces: ['fear', ['Pick up. Pick up.', 'Just tell them the truth.', 'What if they say no?', 'I said that too loud.']],
+};

@@ -1,3 +1,4 @@
+import { FIRM_TURN, FLAT_TURN, TV_OWNERS } from '../../lab/art/grow/glass.ts';
 import { dice } from '../../lab/art/grow/kit.ts';
 
 /**
@@ -5,6 +6,12 @@ import { dice } from '../../lab/art/grow/kit.ts';
  * same numbers, so the real room has the same lamp, the same color on its walls and the same curtains, and then furnishes it.
  */
 type P3 = readonly [x: number, y: number, z: number];
+
+/** What people do in rooms. How each looks is in tenants.ts. */
+export const CLIPS = ['type', 'think', 'call', 'talk', 'present', 'window', 'waves', 'scroll', 'watch', 'plays', 'cook', 'eat', 'kneel', 'naps', 'dance', 'paces'] as const;
+export type Clip = (typeof CLIPS)[number];
+/** Somebody in a room: which of the four who were scanned, and what they are doing. */
+export interface Tenant { who: number; at: P3; turn: number; clip: Clip; /** Seconds they are ahead of the clock. */ from: number; coat: number }
 
 /** One thing in a room: what it is, where it stands (right, up, in from the window), its turn in degrees with 0 facing the window, its size and its paint. */
 export interface Piece { what: string; at: P3; turn: number; size: P3; tint: number; /** Which of the boxes is its own, so that it throws no shade on itself. */ box: number }
@@ -26,6 +33,9 @@ export interface Room {
   bulb: P3;
   pieces: Piece[];
   blocks: Block[];
+  tenants: Tenant[];
+  /** The television, if there is one and it's on: where its picture is, and how strong. */
+  tv: readonly [...P3, number] | null;
 }
 /** Blocks that fit into one row of the picture that the shaders read. */
 export const MOST_BLOCKS = 10;
@@ -55,21 +65,24 @@ const fract = (x: number): number => x - Math.floor(x);
 const warmth = (t: number): P3 => mix3(mix3([1, 0.6, 0.27], [1, 0.82, 0.62], smooth(0, 0.5, t)), [0.8, 0.92, 1], smooth(0.5, 1, t));
 const mood = (a: number, b: number): P3 => (a > 0.033 ? [1, 1, 1] : b < 0.3 ? [1.3, 0.25, 0.75] : b < 0.55 ? [0.25, 0.8, 1.2] : b < 0.8 ? [1.4, 0.3, 0.2] : [0.4, 1.1, 0.6]);
 
+/** Everybody thinks again about their lamp now and then, at a moment of their own. */
+const again = (was: number, moment: number, turn: number, seconds: number): number => fract(was + 0.618034 * Math.floor(seconds / turn + fract(moment * 7.31)));
+
 /** Which bays of a floor belong to one room, and its lamp. `kind` 0 is an office. The same as `roomLight` in glass.ts. */
-export function lampOf(kind: number, i: number, j: number, seed: number, awake: number): { first: number; span: number; lamp: number; tone: number; own: P3 } {
+export function lampOf(kind: number, i: number, j: number, seed: number, awake: number, seconds = 0): { first: number; span: number; lamp: number; tone: number; own: P3 } {
   const level = h3(j, 13, seed);
   if (kind === 0) {
     const span = 3 + Math.floor(level[0] * 6);
     const shift = Math.floor(level[1] * 40);
     const firm = Math.floor((i + shift) / span);
     const own = h3(firm, j, seed + 3);
-    const on = level[2] <= awake * 0.45 || own[0] <= awake * 0.75;
+    const on = level[2] <= awake * 0.45 || again(own[0], own[1], FIRM_TURN, seconds) <= awake * 0.75;
     const lamp = Math.max(on ? mix(0.35, 1, own[1]) : 0, own[2] >= 0.5 ? 0.018 : 0);
     return { first: firm * span - shift, span, lamp, tone: mix(0.72, own[2], 0.75), own };
   }
   const pane = h3(i, j, seed);
   const own = h3(i, j, seed + 7);
-  return { first: i, span: 1, lamp: kind !== 2 && pane[0] <= awake ? mix(0.18, 1, pane[1] * pane[1]) : 0, tone: pane[2] < 0.62 ? pane[2] * 0.62 : 0.55 + 0.45 * own[2], own };
+  return { first: i, span: 1, lamp: kind !== 2 && again(pane[0], pane[2], FLAT_TURN, seconds) <= awake ? mix(0.18, 1, pane[1] * pane[1]) : 0, tone: pane[2] < 0.62 ? pane[2] * 0.62 : 0.55 + 0.45 * own[2], own };
 }
 
 const FABRICS = [0x6f5a48, 0x3f4f5f, 0x7a3a34, 0x4d5b45, 0x8a7a5c, 0x36343c, 0x9a8f82, 0x5a4a66, 0xa06a3a, 0x2f5a5c];
@@ -272,24 +285,142 @@ function mats(f: Furnisher, w: number, d: number, hang: number): void {
   f.plant(w - 0.35, 0.45);
 }
 
+/** What they wear at home and at work, as colors. */
+const HOMELY = [0xb9ab94, 0x7a4438, 0x4c6a7a, 0x6f7a58, 0xc8c4ba, 0x9a7a3c, 0x574a66, 0x2f4a48, 0xb07a68, 0x39424f], SOBER = [0xc9ccd0, 0x9fb2c4, 0x3a4048, 0x2c2e33, 0x6a6e74, 0x5a4a3e, 0xb8a98e, 0x44584f];
+
+/**
+ * Who is in, and what they are up to, from what stands in the room. It rolls dice of its own, so a room keeps its furniture. Chairs and
+ * screens that are in use get turned and switched on.
+ */
+function moveIn(f: Furnisher, w: number, d: number, office: boolean, lit: boolean, tvOn: boolean, seed: number): { tenants: Tenant[]; tv: Room['tv'] } {
+  const roll = dice(seed);
+  const any = <T>(list: readonly T[]): T => list[Math.floor(roll() * list.length)];
+  const tenants: Tenant[] = [];
+  const last = { who: -1 };
+  const add = (clip: Clip, x: number, y: number, z: number, turn = 0): void => {
+    // Nobody sits beside their double. The apron stays at home.
+    const cast = (office ? [0, 1, 1, 2] : clip === 'cook' ? [3, 3, 1, 2] : [0, 1, 1, 2, 2, 3, 3]).filter((n) => n !== last.who);
+    last.who = any(cast);
+    tenants.push({ who: last.who, at: [x, y, z], turn, clip, from: roll() * 400, coat: any(office ? SOBER : HOMELY) });
+  };
+  const all = (what: string): Piece[] => f.pieces.filter((p) => p.what === what);
+  /** Puts somebody on a seat, `off` meters further forward than its middle. */
+  const sit = (p: Piece, clip: Clip, off = 0, aside = 0, up = 0): void => {
+    const a = (p.turn * Math.PI) / 180;
+    add(clip, p.at[0] + Math.sin(a) * off + Math.cos(a) * aside, up, p.at[2] - Math.cos(a) * off + Math.sin(a) * aside, p.turn);
+  };
+  const stand = (clip: Clip, x: number, z: number, turn: number): void => {
+    add(clip, x, 0, z, turn);
+    f.block([x, 0.8, z], [0.17, 0.8, 0.13]);
+  };
+  const pick = (...list: Clip[]): Clip => any(list);
+  let tv: Room['tv'] = null;
+  const set = f.pieces.find((p) => p.what === 'tv' || p.what === 'bigscreen');
+  if (office) {
+    const late = lit ? 0.4 : 0.03;
+    const table = all('longtable')[0];
+    if (table) {
+      if (roll() < late * 1.2) {
+        for (const c of all('chair')) if (roll() < 0.7) {
+          // They turn to the table, whichever side of it they sit on.
+          const side = table.turn ? (c.at[0] < w / 2 ? 90 : 270) : c.at[2] < table.at[2] ? 180 : 0;
+          Object.assign(c, { turn: side + (roll() - 0.5) * 30 });
+          sit(c, pick('talk', 'think', 'think', 'talk', 'type'), 0.02);
+        }
+        if (roll() < 0.7) stand('present', Math.max(0.7, w / 2 - 1.25), d - 0.75, 0);
+      }
+    } else if (all('frontdesk').length) {
+      for (const c of all('chair')) if (roll() < (lit ? 0.8 : 0.1)) sit(c, pick('type', 'call'));
+      for (const b of all('bench')) if (roll() < late) sit(b, pick('scroll', 'call', 'think'), 0.05, (roll() - 0.5) * 0.9);
+    } else {
+      for (const c of all('chair')) if (roll() < late) {
+        // Whoever works pulls their chair up to the desk.
+        const desk = f.pieces.find((p) => p.what.startsWith('clerk') && Math.abs(p.at[0] - c.at[0]) < 0.3 && Math.abs(p.at[2] - c.at[2]) < 1);
+        if (!desk) continue;
+        const a = (desk.turn * Math.PI) / 180;
+        Object.assign(c, { turn: desk.turn + 180, at: [desk.at[0], 0, desk.at[2] - Math.cos(a) * 0.72] });
+        sit(c, pick('type', 'type', 'type', 'think', 'call'));
+      }
+      // Between two rows of machines there's room to walk.
+      if (lit && w > 3.4 && all('cabletray').length && roll() < 0.3) add('paces', w * (0.35 + 0.3 * roll()), 0, d > 7 ? 2.6 : 2.3);
+    }
+    if (roll() < (lit ? 0.2 : 0.05)) stand('window', 0.5 + roll() * (w - 1), 0.5, (roll() - 0.5) * 50);
+    return { tenants, tv };
+  }
+  const home = roll() < (tvOn ? 0.92 : lit ? 0.72 : 0.1);
+  const [sofa, bed, stove] = [all('sofa')[0], all('bed')[0], all('counter')[0]];
+  if (set) {
+    const a = (set.turn * Math.PI) / 180;
+    const on = tvOn || (home && lit && roll() < 0.35);
+    // Red says how bright, and no green that it flickers.
+    Object.assign(set, { tint: on ? 0xff00ff : 0x0c00ff });
+    if (on) tv = [set.at[0] + Math.sin(a) * 0.25, set.at[1] + 0.15, set.at[2] - Math.cos(a) * 0.25, set.what === 'tv' ? 0.55 : 0.9];
+  }
+  if (!home) return { tenants, tv };
+  const two = roll() < 0.3;
+  if (sofa) {
+    const side = roll() < 0.5 ? -0.42 : 0.42;
+    sit(sofa, tv ? pick('watch', 'watch', 'plays') : pick('scroll', 'call', 'scroll'), 0.02, side);
+    if (two) sit(sofa, tv ? pick('watch', 'scroll') : pick('talk', 'scroll'), 0.02, -side);
+    else if (!tv && roll() < 0.25) {
+      tenants.length = 0;
+      stand('dance', w / 2, 0.95, roll() * 360);
+    }
+  } else if (bed) {
+    if (roll() < 0.55) sit(bed, 'naps', -0.16);
+    else add('scroll', bed.at[0] + (bed.at[0] < w / 2 ? 0.34 : -0.34), -0.02, bed.at[2] - 0.3, bed.at[0] < w / 2 ? 90 : 270);
+    if (two) stand(pick('window', 'dance'), w / 2, 0.62, (roll() - 0.5) * 60);
+  } else if (stove) {
+    const eats = all('stool').slice(0, 2).filter(() => roll() < 0.5);
+    for (const c of eats) {
+      const turn = (Math.atan2(w / 2 - c.at[0], c.at[2] - 2) * 180) / Math.PI;
+      Object.assign(c, { turn });
+      sit(c, pick('eat', 'eat', 'talk'));
+    }
+    if (!eats.length || two) stand('cook', w / 2 + (w > 2.8 && roll() < 0.5 ? 0.52 : -0.1), d - 0.98, 180);
+  } else if (all('cushion').length) {
+    for (const c of all('cushion').filter((_, i) => i < (two ? 2 : 1))) add('kneel', c.at[0], 0.03, c.at[2], c.at[0] < w / 2 ? 90 : 270);
+  } else for (const c of all('chair')) {
+    const desk = f.pieces.find((p) => p.what.startsWith('clerk'));
+    if (!desk) continue;
+    Object.assign(c, { turn: desk.turn + 180, at: [desk.at[0] + (desk.turn === 90 ? 0.72 : -0.72), 0, desk.at[2]] });
+    sit(c, pick('type', 'plays', 'think'));
+  }
+  // One in six comes to the window, and one in nine walks up and down with the phone.
+  const more = roll();
+  if (more < 0.17) {
+    tenants.length = 0;
+    stand('window', w / 2 + (roll() - 0.5) * 0.3, 0.46, (roll() - 0.5) * 40);
+  } else if (more < 0.28 && w > 2.5) {
+    tenants.length = 0;
+    add('paces', w / 2, 0, 0.72);
+  }
+  return { tenants, tv };
+}
+
 /** The pane in front of it, as parts of a bay and of a floor. The same as `opening` in glass.ts. */
 export const openingOf = (kind: number): readonly [x0: number, y0: number, x1: number, y1: number] => (kind === 0 ? [0.018, 0.2, 0.982, 0.985] : kind === 1 ? [0.18, 0.3, 0.82, 0.86] : kind === 4 ? [0.13, 0.17, 0.87, 0.88] : kind === 5 ? [0.24, 0.2, 0.76, 0.8] : kind === 6 ? [0.14, 0.3, 0.86, 0.78] : [0.07, 0.03, 0.93, 0.84]);
 
+/** A lamp's color, with the mood that one room in thirty has. */
+export function lightOf(lamp: number, tone: number, own: P3): P3 {
+  const hue = mood(fract(own[0] * 53.7 + own[2] * 91.3), own[1]);
+  const warm = warmth(tone);
+  return [warm[0] * hue[0] * lamp, warm[1] * hue[1] * lamp, warm[2] * hue[2] * lamp];
+}
+
 /** Furnishes the room behind bays `from` to `to` of floor `j`. `x0` is how far its left wall is from the first bay's left side, in meters. */
-export function roomOf(kind: number, i: number, j: number, seed: number, awake: number, bay: number, floor: number, deep: number, from: number, to: number, x0 = 0): Room {
-  const { lamp, tone, own } = lampOf(kind, i, j, seed, awake);
+export function roomOf(kind: number, i: number, j: number, seed: number, awake: number, bay: number, floor: number, deep: number, from: number, to: number, x0 = 0, seconds = 0): Room {
+  const { lamp, tone, own } = lampOf(kind, i, j, seed, awake, seconds);
   const office = kind === 0;
   const low = office ? 0.55 : 0.25;
   const [wide, high] = [(to - from) * bay - x0 * 2, floor - (office ? 0.75 : 0.3)];
   const f = new Furnisher(Math.floor(own[0] * 1e9) ^ Math.floor(own[2] * 1e6));
-  const hue = mood(fract(own[0] * 53.7 + own[2] * 91.3), own[1]);
-  const warm = warmth(tone);
-  const light: P3 = [warm[0] * hue[0] * lamp, warm[1] * hue[1] * lamp, warm[2] * hue[2] * lamp];
+  const light = lightOf(lamp, tone, own);
   const walls = mix3([0.62, 0.6, 0.56], office ? [0.4, 0.44, 0.5] : own[2] >= 0.6 ? [0.34, 0.45, 0.42] : [0.62, 0.44, 0.3], own[0]);
   let bulb: P3 = [wide * (0.2 + 0.6 * own[1]), high - 0.3, deep * (0.25 + 0.5 * own[2])];
   let [what, floorTint]: [number, P3] = [0, [0.1, 0.1, 0.105]];
   const ceiling = office ? Math.floor(own[0] * 97) % 4 : 4;
-  const r = f.rnd();
+  let r = f.rnd();
   if (office) {
     if (r < 0.5 || wide < 3.4) openPlan(f, wide, deep);
     else if (r < 0.7) meeting(f, wide, deep);
@@ -301,6 +432,8 @@ export function roomOf(kind: number, i: number, j: number, seed: number, awake: 
     if (ceiling === 3) for (let x = 0.75; x < wide - 0.4; x += 1.5) for (let z = 1; z < deep - 0.8; z += 2.1) f.put('tube', x, high - 0.35, z, 90, 0xffffff);
     if (ceiling === 3) for (let x = 0.4 + f.rnd(); x < wide - 0.3; x += 1.7) f.put('duct', x, high - 0.16, deep / 2, 0, f.pick([0x8a8d90, 0x6a6c6e, 0x9a5a3a]), [1, 1, deep]);
   } else {
+    // From afar the glass shows a television here, so there has to be one.
+    if (own[0] > TV_OWNERS) r = 0.1;
     [living, bedroom, kitchen, studio, mats][Math.min(4, Math.floor(r * 5))](f, wide, deep, high);
     const mid = f.pieces.findLast((p) => p.what === 'pendant' || p.what === 'ceilinglamp')!;
     bulb = [mid.at[0], mid.what === 'pendant' ? mid.at[1] - 1.66 : mid.at[1] - 0.22, mid.at[2]];
@@ -308,6 +441,7 @@ export function roomOf(kind: number, i: number, j: number, seed: number, awake: 
     floorTint = what === 1 ? f.pick<P3>([[0.24, 0.15, 0.085], [0.15, 0.09, 0.05], [0.32, 0.23, 0.14]]) : what === 4 ? [0.36, 0.33, 0.18] : [0.32, 0.3, 0.27];
   }
   f.put('door', office ? wide - 0.9 : wide * (r < 0.4 ? 0.5 : 0.85), 0, deep - 0.01, 0, f.pick([0x8a7a66, 0xb9b4a8, 0x4f4338, 0x5f6a6c]));
+  const { tenants, tv } = moveIn(f, wide, deep, office, lamp > 0.05, !office && own[0] > TV_OWNERS, Math.floor(own[1] * 1e9) ^ Math.floor(own[2] * 1e5));
   // What hangs at the window, bay by bay, as the glass draws it from afar.
   for (let k = from; k < to; k++) {
     const more = h3(k, j, seed + 7);
@@ -327,5 +461,5 @@ export function roomOf(kind: number, i: number, j: number, seed: number, awake: 
       f.put('rod', left + ((a + c) / 2) * bay, y1 + 0.02, 0.13, 0, 0x8a8478, [(c - a) * bay + 0.3, 1, 1]);
     }
   }
-  return { wide, high, deep, office, lamp, tone, light, own, walls, floor: what, floorTint, ceiling, bulb, pieces: f.pieces, blocks: f.blocks };
+  return { wide, high, deep, office, lamp, tone, light, own, walls, floor: what, floorTint, ceiling, bulb, pieces: f.pieces, blocks: f.blocks, tenants, tv };
 }

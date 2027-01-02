@@ -2,6 +2,7 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Does the third-person camera sit right: how far back, how far to the side?** Default: 2.3 meters back and half a meter to the right, closer with a gun up. Third Person (Far) is 3.7 meters
 - **Do the names fit: Mako for the friend, Hale for the government, Iris for the senior mage, Hato for the side content, hue for the magic and Afterglow for the group?** Default: yes
 - **Do the callers talk too much?** Default: everyday calls rest for one to four minutes each, and small talk waits until nothing has happened for a minute
 - **Should you be able to break a tower's window and land in the room behind it?** Default: no, the glass holds. The rooms are furnished now, so it's within reach

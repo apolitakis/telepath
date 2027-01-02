@@ -10,6 +10,18 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 
     Unproven until Alex plays: what nobody has felt yet
 
+## Round 34: how do you see yourself and still hit what you look at?
+
+Alex asked for a third-person camera as an option. A camera beside you looks along another line than your eyes do.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| The eyes follow the crosshair | The camera looks where you point, and your eyes turn to the spot it covers. Close to a corner your eyes may not see what the camera sees | **Keep.** All rules stay as they are, and the dot shows a cross when a corner is in the way |
+| The camera straight behind your head | One line for both, so nothing has to be worked out | Dropped for open places, since your head hides what you aim at. Kept for corridors, from above your head |
+| You are seen through a camera that is there (the strange one) | The view comes from drones and wall cameras around you, and changes as you pass them | Waiting. It fits the government that watches you, and would be one good mission. To play like that all the time nobody could aim |
+
+Unproven until Alex plays: whether the camera sits at the right distance, and whether fights are easier or harder than in first person
+
 ## Round 33: how does somebody you never meet tell you a story?
 
 Alex asked for remote voices with silhouettes in the corner who coach you, and a shadowy government.

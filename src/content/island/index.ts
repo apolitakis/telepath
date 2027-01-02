@@ -116,6 +116,12 @@ export function islandTile(i: number, j: number): IslandTile | null {
   return tile;
 }
 
+/** The same tile for a look from above, which mustn't push out of memory what the streets around you are built from. */
+export function islandTileAside(i: number, j: number): IslandTile | null {
+  const key = j * WIDE + i, t = i >= 0 && i < WIDE ? all().tiles.get(key) : undefined;
+  return t === undefined ? null : kept.get(key) ?? unpack(i, j, t);
+}
+
 function unpack(i: number, j: number, t: number): IslandTile {
   const { l, about, starts, said } = all();
   const from = (k: number): number => l.tiles[t * LONG_OF.tiles + k], next = (t + 1) * LONG_OF.tiles < l.tiles.length ? (k: number): number => l.tiles[(t + 1) * LONG_OF.tiles + k] : (k: number): number => [0, 0, l.skins.length, l.houses.length / LONG_OF.houses, l.things.length / LONG_OF.things][k];

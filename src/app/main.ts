@@ -32,7 +32,9 @@ import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { keycap, padcap, prompt, type PadButton } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
 import { CityMap } from '../ui/citymap.ts';
-import type { Found, Pin } from '../ui/chart.ts';
+import type { Found, Here, Pin, Sheet } from '../ui/chart.ts';
+import { IslandChart } from '../ui/islandmap.ts';
+import { arrival } from '../content/island/streets.ts';
 import { Minimap, type Dot } from '../ui/minimap.ts';
 import { RaceBoard, targets, clock as timed } from '../ui/race.ts';
 import { Wanted } from '../ui/wanted.ts';
@@ -736,7 +738,7 @@ async function dress(): Promise<void> {
     const id = want();
     const { area } = PLACES[where];
     const long = wornAt !== area.id || !view.has(id, area);
-    if (map.chart.here !== (where === 'crossing' ? 'crossing' : 'plaza')) charts(where === 'crossing' ? 'crossing' : 'plaza');
+    if (map.chart.here !== mapOf()) charts(mapOf());
     if (long) {
       if (!loading.on) loading.open(cover(), PLACES[where].name);
       controls.release();
@@ -1024,13 +1026,21 @@ function write(): void {
 
 // --- The map ---
 
+type MapOf = Here | 'manhattan';
+function mapOf(): MapOf {
+  return where === 'crossing' || where === 'manhattan' ? where : 'plaza';
+}
+/** The island's map is drawn from its own data, and the others from the plan of the city. */
+function sheet(of: MapOf): Here | Sheet {
+  return of === 'manhattan' ? new IslandChart() : of;
+}
+
 /** The large map and the small one in the corner, both of the place you are in. The plan is laid out by then, so this takes no time. */
-function maps(): { map: CityMap; minimap: Minimap; charts: (here: 'crossing' | 'plaza') => void } {
-  const here = where === 'crossing' ? 'crossing' : 'plaza';
-  const large = new CityMap(here, mapKeys()), small = new Minimap(large.chart);
+function maps(): { map: CityMap; minimap: Minimap; charts: (here: MapOf) => void } {
+  const large = new CityMap(sheet(mapOf()), mapKeys()), small = new Minimap(large.chart);
   large.onTravel = travel;
   return { map: large, minimap: small, charts: (to) => {
-    large.change(to);
+    large.change(sheet(to));
     small.chart = large.chart;
   } };
 }
@@ -1040,7 +1050,7 @@ function mapKeys(): HTMLElement {
   const one = (words: string, ...caps: HTMLElement[]): HTMLElement => h('span', null, ...caps, words);
   if (device === 'keys') return h('p.nav', null, one('Drag to move'), one('Scroll to zoom'), one('Close', keycap('M')));
   const cap = (b: PadButton): HTMLElement => padcap(b, device);
-  return h('p.nav', null, one('Zoom', cap('lt'), cap('rt')), one('Filter', cap('up'), cap('down')), one('Select / Travel', cap('south')), one('Waypoint', cap('west')), one('Close', cap('east')));
+  return h('p.nav', null, one('Zoom', cap('lt'), cap('rt')), ...(where === 'manhattan' ? [] : [one('Filter', cap('up'), cap('down'))]), one('Select / Travel', cap('south')), one('Waypoint', cap('west')), one('Close', cap('east')));
 }
 const hue = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 function openMap(): void {
@@ -1074,19 +1084,21 @@ function travel(to: Found, roof: boolean): void {
   const [mx, mz] = roof && to.house ? [(to.house.x0 + to.house.x1) / 2, (to.house.z0 + to.house.z1) / 2] : [to.x, to.z];
   const tower = roof ? to.house?.tower : null;
   const { x: wasX, z: wasZ } = world.player;
+  // On the island every place is reached by way of the sidewalk next to it.
+  const walk = where === 'manhattan' ? arrival(mx, mz) : null;
   // What stands there has to be known before one can stand on it.
-  space.move(mx, mz);
-  const curb = to.what === 'Street' && !to.pin && where === 'crossing' ? beside(mx, mz) : null;
+  space.move(walk?.x ?? mx, walk?.z ?? mz);
+  const curb = walk ?? (to.what === 'Street' && !to.pin && where === 'crossing' ? beside(mx, mz) : null);
   const [cx, cz] = tower ? [tower.x, tower.z] : roof && to.top ? to.top : curb ? [curb.x, curb.z] : [mx, mz];
   for (let far = 0; far < 30; far += 0.8) for (let i = 0; i < Math.max(1, far * 6); i++) {
     const a = (i / Math.max(1, far * 6)) * Math.PI * 2;
     const [x, z] = [cx + Math.sin(a) * far, cz + Math.cos(a) * far];
     const y = space.floor(x, roof ? 1000 : (to.pin?.y ?? 0) + 1.2, z, r);
-    if (!Number.isFinite(y) || (to.pin && Math.abs(y - to.pin.y) > 1) || (roof && y < (to.roof ?? 0) - 12) || !space.fits(x, y + 0.02, z, r, tall)) continue;
+    if (!Number.isFinite(y) || (walk && y < -1) || (to.pin && Math.abs(y - to.pin.y) > 1) || (roof && y < (to.roof ?? 0) - 12) || !space.fits(x, y + 0.02, z, r, tall)) continue;
     demo.stop();
     if (lesson.plan) lesson.stop();
     // A little to the side, so that the street is in view too.
-    if (!roof && to.facing !== undefined) controls.yaw = (to.facing + 28) * radians;
+    if (!roof && !walk && to.facing !== undefined) controls.yaw = (to.facing + 28) * radians;
     if (to.pin) controls.yaw = to.pin.yaw;
     if (curb) controls.yaw = curb.yaw;
     controls.pitch = 0;
@@ -1098,8 +1110,8 @@ function travel(to: Found, roof: boolean): void {
     dark.classList.add('on');
     closeMap();
     // A marker says its own name.
-    const greet = (): void => { if (!to.pin) say(h('span', null, to.name.en, h('small', null, to.name.ja)), 2.6); };
-    if (where === 'crossing' && !options.manual && Math.hypot(x - wasX, z - wasZ) > 150) void journey(x, y, z, to.district.en).then(greet);
+    const greet = (): void => { if (!to.pin) say(h('span', null, to.name.en, to.name.ja && h('small', null, to.name.ja)), 2.6); };
+    if ((where === 'crossing' || walk) && !options.manual && Math.hypot(x - wasX, z - wasZ) > 150) void journey(x, y, z, to.district.en || to.name.en).then(greet);
     else greet();
     return;
   }

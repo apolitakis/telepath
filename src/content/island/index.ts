@@ -6,6 +6,7 @@ import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STE
 import { bridgeSolids } from './bridges.ts';
 import { parkOf, pathEdges } from './parks.ts';
 import { PERCHES } from './landmarks.ts';
+import { shaftsOn } from './lifts.ts';
 import { shoreSolids, shoresFrom, type ShoreList } from './shores.ts';
 import { ENTRANCES } from './subway.ts';
 
@@ -268,7 +269,7 @@ export function solidsOf(i: number, j: number): readonly Box[] {
       out.push({ x0: x - r, z0: z - r, x1: x + r, z1: z + r, y0: -0.2, y1: Math.min(6, high * 0.35), skin: 'plaster', hidden: true });
     }
   }
-  out.push(...bridgeSolids(i, j));
+  out.push(...bridgeSolids(i, j), ...shaftsOn(i, j));
   solids.set(key, (s = out));
   if (solids.size > 60) solids.delete(solids.keys().next().value!);
   return s;

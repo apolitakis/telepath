@@ -230,11 +230,13 @@ export class Entrances {
   private readonly sites: Site[] = [];
   private later: Plan[];
   private readonly home: Home;
+  private readonly near: number;
   private readonly made = new Map<string, Light>();
   private readonly quad = new BufferGeometry();
 
-  constructor(entrances: readonly Entrance[], lifts: readonly Lift[], home: Home) {
-    this.home = home;
+  /** With `near`, each is built only once somebody is so close. */
+  constructor(entrances: readonly Entrance[], lifts: readonly Lift[], home: Home, near = Infinity) {
+    [this.home, this.near] = [home, near];
     this.later = sites(entrances, lifts);
     this.quad.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3));
     this.quad.setIndex([0, 1, 2, 0, 2, 3]);
@@ -242,8 +244,10 @@ export class Entrances {
   }
 
   /** Builds the doors of every landmark that has arrived. Those of the districts come one at a time, and their light with them. */
-  private come(): void {
+  private come(eye?: Vector3): void {
     this.later = this.later.filter((s) => {
+      const { x, y, z } = s.fronts[0] ?? s.doors[0];
+      if (this.near < Infinity && !(eye && Math.hypot(x - eye.x, y - eye.y, z - eye.z) < this.near)) return true;
       const key = s.lot ?? '', uniforms = this.made.has(key) ? undefined : this.home(s.lot);
       if (uniforms) this.made.set(key, { body: solid(uniforms, { copied: true }), glass: clear(uniforms), car: car(uniforms) });
       const light = this.made.get(key);
@@ -317,7 +321,7 @@ export class Entrances {
 
   /** Shows what is near, and moves what moves. `reach` is the setting for how far off small things are drawn. */
   update(world: World, eye: Vector3, reach: number, dt: number): void {
-    if (this.later.length) this.come();
+    if (this.later.length) this.come(eye);
     const doors = new Map<string, Door>(world.space.doors.map((d) => [d.def.id, d]));
     const comes = world.arrived && world.tick < world.arrived.until ? world.arrived.front : null;
     for (const s of this.sites) {

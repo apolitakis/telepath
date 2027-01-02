@@ -168,8 +168,15 @@ function modern({ kind: c, year, top, make, x, z, id }: IslandHouse): string {
   return 'strip';
 }
 
+/** Around the bow tie of Times Square nothing may stand out from the walls, where the screens hang. */
+const onSquare = (h: IslandHouse): boolean => h.x > -640 && h.x < -420 && h.z > -1200 && h.z < -680;
+
 /** What kind of front a house wears. Nothing on the island borrows the other city's fronts. */
 export function chosen(h: IslandHouse): string {
+  const name = wanted(h);
+  return name === 'condo' && onSquare(h) ? 'glasstower' : name;
+}
+function wanted(h: IslandHouse): string {
   const { kind: c, year, top, make } = h, old = year > 0 && year < 1940;
   if (make === 'brown' || ((c === 'A' || c === 'B') && old && top < 24)) return 'brownstone';
   if ((c === 'C' || c === 'S') && old && top < 28) return 'tenement';

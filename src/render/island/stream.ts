@@ -15,6 +15,7 @@ import { groundMesh, marksMesh } from './ground.ts';
 import { otherOf } from './house.ts';
 import { shopMeshes } from './lettering.ts';
 import { signsMesh } from './signs.ts';
+import { timesSquare } from './timessquare.ts';
 import { Trees } from './trees.ts';
 
 /** How far off a tile is built for real, by the setting for small things, in meters from its edge. It goes when you are this much farther. */
@@ -82,6 +83,9 @@ export class IslandStream {
     Object.assign(this.marks, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     this.group.add(this.far.group, this.trees.group, this.scatter.group);
     this.later = islandTilesAll();
+    const square = timesSquare();
+    this.group.add(square.mesh);
+    this.light.add({ lamps: [], houses: [], props: [], shops: square.lit }, []);
   }
 
   /** Nothing breaks the ground here yet. */

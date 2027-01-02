@@ -163,7 +163,9 @@ export function chosen(h: IslandHouse): string | null {
   if (make === 'apartment' || ((c === 'D' || c === 'R') && old)) return 'prewar';
   if ((c === 'D' || c === 'R' || c === 'H') && make === 'brick' && year >= 1940 && year < 1985) return 'whitebrick';
   if (make === 'deco' || (c === 'O' && old && top > 45)) return 'limestone';
-  if (make === 'iron' || make === 'mill' || ((c === 'L' || c === 'F' || c === 'O' || c === 'K') && old && top > 12)) return 'loft';
+  // Iron where the data says so, and on the stone-pale store houses from before 1890, which were mostly painted iron.
+  if (make === 'iron' || (make === 'stone' && year > 0 && year < 1890 && (c === 'L' || c === 'K' || c === 'O') && top > 12)) return 'castiron';
+  if (make === 'mill' || ((c === 'L' || c === 'F' || c === 'O' || c === 'K') && old && top > 12)) return 'loft';
   if (make === 'estate') return 'project';
   return null;
 }

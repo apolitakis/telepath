@@ -1,10 +1,16 @@
 import type { Part } from '../cells.ts';
 import { brownstone } from './brownstone.ts';
+import { castiron } from './castiron.ts';
+import { loft } from './loft.ts';
 import type { Manner } from './manner.ts';
+import { tenement } from './tenement.ts';
 
 /** The fronts of New York, by name. A new one gets a file of its own and a line here. Its place in this list is its number in the shaders, so add at the end. */
 export const NEW_YORK: Record<string, Manner> = {
   brownstone,
+  tenement,
+  loft,
+  castiron,
 };
 const list = Object.keys(NEW_YORK);
 /** Kinds of windows under this belong to the city. */

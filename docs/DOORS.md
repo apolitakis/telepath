@@ -26,7 +26,7 @@ A door is one line of numbers, and what blocks the way, what opens and how it is
 
 A list of floors from the street up, each with a name for the prompt and one front or more. `x, y, z` is the middle of the sill on the wall. You come out at the first front of the next floor, 1.15 m before it, so there has to be room.
 
-- On elevator doors that are part of the building: nothing more to write. The car shows as soon as they open
+- On elevator doors that are part of the building: nothing more to write, or `proud` if those doors stand out of the wall by more than 3 cm. The car shows as soon as they open
 - On a blank wall: `bare`, how far its frame stands out from the wall
 - In the open, such as on a roof: `house`, how deep its shaft is
 

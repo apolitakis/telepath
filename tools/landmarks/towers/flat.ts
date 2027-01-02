@@ -13,7 +13,7 @@ export function build(m: Mason): void {
   m.pen.dirt = 0.25;
   const rnd = dice(1207);
   m.section('shell', 1e9, 0.3, () => shell(m, rnd));
-  m.section('inside', 60, 0.17, () => {
+  m.section('inside', 45, 0.17, () => {
     walls(m, rnd);
     floor(m, rnd);
     ceiling(m, rnd);

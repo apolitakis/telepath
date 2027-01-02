@@ -316,5 +316,14 @@ export const FLAT: Landmark = {
   ],
   spills: [],
 };
+/** The same flat where nothing ever went off. Only a picture of it is in the game, see tools/landmarks/elsewhere.ts. */
+export const ELSEWHERE: Landmark = {
+  ...FLAT, id: 'elsewhere', name: 'Flat 1207, elsewhere',
+  rooms: [{ lo: [ROOM[0], FLOOR, ROOM[1]], hi: [ROOM[2], CEILING, ROOM[3]], cell: 0.34, eye: [-0.3, FLOOR + 1.35, 1], floors: [] }],
+  views: [
+    { name: 'Breakfast', at: [1.9, FLOOR + 1.6, -1.2], to: [-3, FLOOR + 0.9, 2.4], fov: 84 },
+    { name: 'Kitchen', at: [-2.4, FLOOR + 1.6, 0.6], to: [3.6, FLOOR + 1, -0.6], fov: 84 },
+  ],
+};
 /** All that is built like one. */
-export const BUILT: readonly Landmark[] = [...LANDMARKS, FLAT];
+export const BUILT: readonly Landmark[] = [...LANDMARKS, FLAT, ELSEWHERE];

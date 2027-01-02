@@ -309,7 +309,10 @@ function wake(): void {
   now.onCue = (id) => story.cue(id);
   now.onEvent = (what) => {
     if (what === 'breach') view.flat.breach(view.casts);
-    else if (what === 'loose') view.flat.loose(world, view.casts);
+    else if (what === 'loose') {
+      view.flat.loose(world, view.casts);
+      sound.play('shard');
+    }
     else if (what === 'title') name();
     else if (what === 'over') {
       keep('opening');

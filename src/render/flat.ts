@@ -1,5 +1,5 @@
-import { BoxGeometry, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3 } from 'three';
-import { AT, BLAST, EMBERS, FLOOR, ROOMS } from '../content/flat.ts';
+import { BoxGeometry, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, NoColorSpace, Quaternion, ShaderMaterial, TextureLoader, Vector3, type Texture } from 'three';
+import { AT, BLAST, CEILING, EMBERS, FLOOR, ROOM, ROOMS } from '../content/flat.ts';
 import { DOOR } from '../content/opening.ts';
 import type { World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
@@ -16,7 +16,7 @@ import { thing } from './things.ts';
 
 type V3 = [number, number, number];
 /** A piece: where it hangs, how it lies, which way it was going, and where it is once it's loose. */
-interface Piece { home: Vector3; at: Vector3; go: Vector3; turn: Quaternion; spin: Vector3; fast: number; big: number; half: number; phase: number; rests: boolean; inside: boolean }
+interface Piece { home: Vector3; at: Vector3; go: Vector3; turn: Quaternion; spin: Vector3; fast: number; big: number; half: number; phase: number; rests: boolean; inside: boolean; /** How it hangs, for those that should be seen from where you wake. */ hung?: Quaternion }
 interface Kind { mesh: InstancedMesh[]; list: Piece[] }
 
 const HANG: Manner = { life: [1.6, 4.2], size: 0.011, speed: 1, drag: 2.4, fall: -0.02, stray: 0.25, flicker: 0.25, hot: 0, glow: 1.15, neon: true };
@@ -88,6 +88,97 @@ function sheet(): BufferGeometry {
   return g;
 }
 
+/** Glass, and which way it looks: in the flat's meters, and how large. From where you wake, all of it faces you more or less. */
+const GLASS: readonly (readonly [x: number, y: number, z: number, size: number])[] = [
+  [-0.3, 1.72, 0.85, 0.3], [0.5, 1.2, 1.55, 0.24], [-1.25, 1.2, 0.3, 0.27], [-1.7, 2.02, 1.35, 0.42], [-2.5, 1.15, 1.85, 0.46],
+  [0.95, 2.05, 1.45, 0.17], [-3.3, 2.05, 0.7, 0.34], [-0.75, 0.72, 1.8, 0.27], [-2.2, 2.35, 3.1, 0.38], [-4.3, 1.5, 2.7, 0.5],
+];
+/** Where the picture in the glass was taken, see ELSEWHERE in src/landmarks/landmarks.ts. */
+const EYE: V3 = [AT[0] - 0.3, FLOOR + 1.35, AT[1] + 1];
+const through = {
+  picture: { value: null as Texture | null }, there: { value: 1 }, time: { value: 0 },
+  eye: { value: new Vector3(...EYE) }, lo: { value: new Vector3(AT[0] + ROOM[0], FLOOR, AT[1] + ROOM[1]) }, hi: { value: new Vector3(AT[0] + ROOM[2], CEILING, AT[1] + ROOM[3]) },
+};
+/** Glass that shows the same room somewhere else, where nothing went off and the sun is up. Nobody in the game says a word about it. */
+function glass(): ShaderMaterial {
+  return new ShaderMaterial({
+    uniformsGroups: [sharedBlock], uniforms: { ...shared, ...through }, side: DoubleSide, transparent: true,
+    vertexShader: /* glsl */ `
+      attribute float rim;
+      varying vec3 vPlace, vNormal;
+      varying float vRim;
+      void main() {
+        mat4 m = modelMatrix * instanceMatrix;
+        vPlace = (m * vec4(position, 1.0)).xyz;
+        vNormal = mat3(m) * normal;
+        vRim = rim;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D picture;
+      uniform vec3 eye, lo, hi;
+      uniform float there, time;
+      varying vec3 vPlace, vNormal;
+      varying float vRim;
+      ${LIGHT_PARS}
+      // Six sides in one picture, in the order and the way round that a cube has them.
+      vec3 side(vec3 d) {
+        vec3 a = abs(d);
+        vec3 f = a.x >= a.y && a.x >= a.z ? vec3(d.x > 0.0 ? -d.z : d.z, -d.y, d.x > 0.0 ? 0.0 : 1.0) / vec3(a.xx, 1.0)
+          : a.y >= a.z ? vec3(d.x, d.y > 0.0 ? d.z : -d.z, d.y > 0.0 ? 2.0 : 3.0) / vec3(a.yy, 1.0)
+          : vec3(d.z > 0.0 ? d.x : -d.x, -d.y, d.z > 0.0 ? 4.0 : 5.0) / vec3(a.zz, 1.0);
+        vec2 at = clamp(f.xy * 0.5 + 0.5, 0.001, 0.999);
+        vec3 c = texture2D(picture, (vec2(mod(f.z, 3.0), floor(f.z / 3.0)) + at) / vec2(3.0, 2.0)).rgb;
+        return c * c * 6.0;
+      }
+      vec3 beyond(vec3 from, vec3 d) {
+        vec3 wall = (mix(lo, hi, step(0.0, d)) - from) / d;
+        return side(from + d * min(wall.x, min(wall.y, wall.z)) - eye);
+      }
+      void main() {
+        vec3 look = vPlace - cameraPosition;
+        float far = length(look);
+        look /= far;
+        vec3 n = normalize(vNormal);
+        if (dot(n, look) > 0.0) n = -n;
+        float edge = smoothstep(0.55, 1.0, vRim), facing = -dot(n, look);
+        vec3 from = clamp(vPlace, lo + 0.01, hi - 0.01);
+        // It bends what is behind it, more toward the edge, and there the colors part. Now and then it slips.
+        float slip = pow(max(0.0, sin(time * 0.8 + vPlace.x * 3.0)), 60.0) * 0.06;
+        vec3 d = look - n * (0.05 + 0.25 * edge) + vec3(slip, 0.0, -slip), split = n * (0.012 + 0.07 * edge);
+        vec3 c = vec3(beyond(from, d + split).r, beyond(from, d).g, beyond(from, d - split).b);
+        vec3 shine = air(vPlace, reflect(look, n));
+        float mirror = 0.05 + 0.95 * pow(1.0 - facing, 5.0);
+        vec3 dull = shine * (0.5 + 2.5 * edge);
+        c = mix(dull, c * (1.0 + 0.9 * edge) + shine * mirror, there);
+        gl_FragColor = vec4(hazed(c, far), mix(0.1 + 0.5 * edge + 0.4 * mirror, 1.0, there));
+      }`,
+  });
+}
+/** A piece of a pane, with a thin edge that catches the light. */
+function shard(size: number): BufferGeometry {
+  const many = 5 + Math.floor(rnd() * 3), at: number[] = [], rim: number[] = [];
+  const line = Array.from({ length: many }, (_, i): [number, number] => {
+    const a = ((i + between(-0.33, 0.33)) / many) * Math.PI * 2, r = size * between(0.5, 1.15);
+    return [Math.sin(a) * r * 0.72, Math.cos(a) * r * 1.2];
+  });
+  const put = (x: number, y: number, z: number, how: number): void => void (at.push(x, y, z), rim.push(how));
+  for (let i = 0; i < many; i++) {
+    const [p, q] = [line[i], line[(i + 1) % many]];
+    const inner = ([x, y]: [number, number]): [number, number] => { const l = Math.hypot(x, y); return [x * (1 - 0.016 / l), y * (1 - 0.016 / l)]; };
+    const [pi, qi] = [inner(p), inner(q)];
+    for (const z of [0.004, -0.004]) {
+      put(0, 0, z, 0); put(...pi, z, 0.5); put(...qi, z, 0.5);
+      for (const [x, y, d, h] of [[...pi, z, 0.5], [...p, 0, 1], [...q, 0, 1], [...pi, z, 0.5], [...q, 0, 1], [...qi, z, 0.5]] as const) put(x, y, d, h);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(at, 3));
+  g.setAttribute('rim', new Float32BufferAttribute(rim, 1));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Plaster, concrete, brick, wood and glass dust, as paint. */
 const STUFF: readonly { make: () => BufferGeometry; many: number; big: readonly [number, number]; half: number; paints: readonly number[] }[] = [
   { make: () => lump([0.3, 0.07, 0.24], 0.16), many: 100, big: [0.2, 1], half: 0.03, paints: [0xb9b2a4, 0xa69f92, 0xc8c1b2] },
@@ -108,8 +199,8 @@ const OWNED: readonly { file: string; spots: readonly (readonly [x: number, y: n
 ];
 
 const [m, q, e, v] = [new Matrix4(), new Quaternion(), new Euler(), new Vector3()];
-/** Meters from which on nobody can see any of it. */
-const NEAR = 70;
+/** Meters from which on its pieces are only a few pixels wide. They are 170,000 triangles, and the crossing has none to spare. */
+const NEAR = 48;
 
 export class FlatRoom {
   readonly group = new Group();
@@ -143,6 +234,13 @@ export class FlatRoom {
     chip.setAttribute('paint', new InstancedBufferAttribute(new Float32Array(this.chips.flatMap(() => new Color(rnd() < 0.3 ? 0x31444a : 0xa58a62).multiplyScalar(between(0.7, 1.1)).toArray())), 3));
     this.add([new InstancedMesh(chip, paint, this.chips.length)], this.chips);
     this.group.add(this.dust.mesh);
+    const pane = glass(), wakes = new Vector3(AT[0] + 1.15, FLOOR + 1.6, AT[1] - 0.15);
+    for (const [x, y, z, size] of GLASS) {
+      const home = new Vector3(AT[0] + x, FLOOR + y, AT[1] + z), p = piece(home, home.clone().sub(v.set(...BLAST)).normalize().multiplyScalar(2), 1, 0.01, true);
+      const way = wakes.clone().sub(home).normalize().add(v.set(between(-0.5, 0.5), between(-0.35, 0.35), between(-0.5, 0.5))).normalize();
+      p.hung = new Quaternion().setFromUnitVectors(ax.set(0, 0, 1), way).multiply(q.setFromAxisAngle(ax, between(0, 6.28)));
+      this.add([new InstancedMesh(shard(size), pane, 1)], [p]);
+    }
     this.hang();
   }
 
@@ -175,6 +273,10 @@ export class FlatRoom {
   arm(): void {
     if (this.armed) return;
     this.armed = true;
+    void new TextureLoader().loadAsync(new URL('opening/elsewhere.webp', document.baseURI).href).then((t) => {
+      Object.assign(t, { colorSpace: NoColorSpace, flipY: false, generateMipmaps: false, minFilter: LinearFilter, needsUpdate: true });
+      through.picture.value = t;
+    });
     for (const { file, spots } of OWNED) {
       const parts = thing(file);
       if (parts.length === 0) continue;
@@ -261,6 +363,10 @@ export class FlatRoom {
     });
     if (this.fell >= 0 && this.fell < 9) this.fell += dt;
     this.dust.update(dt);
+    // When everything lets go, so does the other side.
+    through.time.value = this.clock;
+    if (this.state === 'loose') through.there.value = Math.max(0, through.there.value - dt * 2.2);
+    else through.there.value = this.state === 'hangs' && through.picture.value ? 1 : 0;
     this.swing();
     if (this.state === 'lies' && !this.stale) return;
     // Settled in one go, for whoever comes back.
@@ -275,7 +381,8 @@ export class FlatRoom {
         if (hangs) v.addScaledVector(p.spin, 0.022 * t).setY(v.y + 0.012 * Math.sin(this.clock * 0.6 + p.phase * 3));
         else if (p.rests) v.y = p.at.y;
         e.set(p.phase + p.fast * 0.05 * this.clock, p.phase * 2.3, p.phase * 1.7);
-        q.setFromEuler(e);
+        if (p.hung) q.setFromEuler(e.set(0.07 * Math.sin(this.clock * 0.31 + p.phase), 0.09 * Math.sin(this.clock * 0.23 + p.phase * 2), 0.05 * t)).multiply(p.hung);
+        else q.setFromEuler(e);
         if (hangs) p.turn.copy(q);
         for (const o of mesh) o.setMatrixAt(i, m.compose(v, p.turn, s.setScalar(chip && p.at.x === 0 ? 0 : p.big)));
       });

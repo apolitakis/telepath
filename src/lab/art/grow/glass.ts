@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, FrontSide, GLSL3, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type IUniform, type Texture } from 'three';
 import { HAZE } from './air.ts';
 import { FIELD_NONE, FIELD_READ, SKY } from './light.ts';
+import { MANNER_GLASS, MANNER_LIKE } from './newyork/index.ts';
 import { NOISE } from './noise.ts';
 import { SHINE, SHINE_CITY, shared } from './skin.ts';
 
@@ -10,8 +11,9 @@ export interface Front {
   floor: number;
   /**
    * 0 offices behind curtain wall, 1 flats with punched windows, 2 a plant floor behind louvers, 3 flats with glass doors to a balcony,
-   * 4 a loft with tall windows, 5 a brick house with sashes, 6 a wooden house, 7 a hall with a strip of glass under its eaves. */
-  kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+   * 4 a loft with tall windows, 5 a brick house with sashes, 6 a wooden house, 7 a hall with a strip of glass under its eaves.
+   * From 8 on they are the fronts of New York, in newyork/index.ts. */
+  kind: number;
   seed: number;
   /** Part of the rooms with light on. */
   awake: number;
@@ -85,13 +87,20 @@ vec3 warmth(float t) { // 2700 to 6500 kelvin
 }
 /** The window in its cell, as parts of a bay and a floor: left, bottom, right, top. */
 // 0 is a wall of glass, 1 a window of a flat, 2 none, 3 doors to a balcony. Then the tall windows of a loft, of a brick house, of a wooden one, and those under the eaves of a hall.
+/** Fronts of New York bring their own holes, and borrow one of the city's windows. */
+int like(int kind) {
+${MANNER_LIKE}
+  return kind;
+}
 vec4 opening(int kind) {
+${MANNER_GLASS}
   return kind == 0 ? vec4(0.018, 0.20, 0.982, 0.985) : kind == 1 ? vec4(0.18, 0.30, 0.82, 0.86) : kind == 4 ? vec4(0.13, 0.17, 0.87, 0.88)
     : kind == 5 ? vec4(0.24, 0.20, 0.76, 0.80) : kind == 6 ? vec4(0.14, 0.30, 0.86, 0.78) : kind == 7 ? vec4(0.06, 0.60, 0.94, 0.86) : vec4(0.07, 0.03, 0.93, 0.84);
 }
 /** Most rooms are plain. One in thirty is a bar, a studio or somebody with a lamp they like. */
 vec3 mood(float a, float b) { return a > 0.033 ? vec3(1.0) : b < 0.3 ? vec3(1.3, 0.25, 0.75) : b < 0.55 ? vec3(0.25, 0.8, 1.2) : b < 0.8 ? vec3(1.4, 0.3, 0.2) : vec3(0.4, 1.1, 0.6); }
 RoomLight roomLight(int kind, ivec2 i, int sd, float awake) {
+  kind = like(kind);
   RoomLight r; vec3 pane = h3(ivec3(i, sd)), more = h3(ivec3(i, sd + 7)), level = h3(ivec3(i.y, 13, sd));
   if (kind == 0) {
     // Offices. Firms take some bays of a floor, or all of it, and light them together.
@@ -205,7 +214,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         vec4 weather = texture(rain, vec2((vWorld.x + vWorld.z) / 9.0, vWorld.y / 9.0)); weather.rgb *= weather.rgb;
         float glass, frame = 0.0; vec3 room = vec3(0.0); float lamp = 0.0, tone;
         vec2 lo, hi;
-        RoomLight about = roomLight(kind, i, sd, vRoom.z); lamp = about.lamp; tone = about.tone; vec4 hole = opening(kind); lo = hole.xy; hi = hole.zw;
+        RoomLight about = roomLight(kind, i, sd, vRoom.z); lamp = about.lamp; tone = about.tone; vec4 hole = opening(kind); lo = hole.xy; hi = hole.zw; kind = like(kind);
         // Close by, somebody has furnished the room for real.
         float real = 0.0; vec3 there = vec3(0.0);
       #ifdef ALONE

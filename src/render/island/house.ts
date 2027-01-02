@@ -3,10 +3,27 @@ import type { IslandHouse, IslandMake, Tier } from '../../content/island/index.t
 import type { P2, Thing } from '../../content/mile/tower.ts';
 import { SHOPS, STYLES, type Builder, type Other, type Style } from '../../lab/art/grow/city.ts';
 import { HOUSE_SIZE } from '../../lab/art/grow/facades.ts';
+import { kindOfManner, NEW_YORK } from '../../lab/art/grow/newyork/index.ts';
+import type { About, Front } from '../../lab/art/grow/newyork/manner.ts';
 import type { Skin } from '../../lab/art/grow/surfaces.ts';
 
 /** How a house of the island is built: the style of its walls, how high its floors usually are, what its bare walls are made of, and its roof. */
 interface Way { style: Style; bare: Skin; lid: number; cornice: boolean }
+/** A house with a front of New York's own. */
+export const aboutOf = (h: IslandHouse): About => ({ seed: lotOf(h), top: h.top, year: h.year, kind: h.kind, shops: h.fronts.length > 0 });
+const own = (name: string, h: IslandHouse): Way => {
+  const m = NEW_YORK[name], seed = lotOf(h);
+  return { style: { make: 'brick', bay: m.size[0], floor: m.size[1], kind: kindOfManner(name), awake: m.awake, wall: h.wall, post: [1, 0.1, 0.1], slab: [1, 0.1, 0.1], metal: m.paints[seed % m.paints.length], manner: { name, about: aboutOf(h) } }, bare: m.bare, lid: 0x45443f, cornice: true };
+};
+/** Which front a house wears: its year, what the city calls its class and its height decide. */
+export function mannerOf(h: IslandHouse): string | null {
+  const name = chosen(h);
+  return name && name in NEW_YORK ? name : null;
+}
+export const wayOf = (h: IslandHouse): Way => {
+  const name = mannerOf(h);
+  return name ? own(name, h) : WAYS[h.make](h.wall, lotOf(h));
+};
 const local = (make: keyof typeof FACADES, wall: number, seed: number, more: Partial<Style> = {}): Way => {
   const how = FACADES[make], [bay, floor] = HOUSE_SIZE[make], frame = make === 'iron' || make === 'estate';
   const metal = make === 'stone' ? wall : how.paints[seed % how.paints.length];
@@ -70,7 +87,7 @@ export function floorOf(h: IslandHouse, style: Style): number {
 }
 
 function build(b: Builder, h: IslandHouse): void {
-  const seed = lotOf(h), way = WAYS[h.make](h.wall, seed), style: Style = { ...way.style, floor: floorOf(h, way.style) };
+  const seed = lotOf(h), way = wayOf(h), about = aboutOf(h), manner = way.style.manner ? NEW_YORK[way.style.manner.name] : null, style: Style = { ...way.style, floor: floorOf(h, way.style) };
   const bare = BARE[seed % BARE.length], shops = h.fronts.length > 0;
   let u = 0;
   for (const t of h.tiers) {
@@ -80,16 +97,21 @@ function build(b: Builder, h: IslandHouse): void {
       if (joined) b.blank(a, c, from, y1, bare, 'oldbrick');
       else {
         // Shops, or a tall ground floor, where the house meets the street.
-        const foot = t.y0 < 1 && street && y1 > SHOPS + 1.5 ? SHOPS : t.y0;
-        if (foot > t.y0) {
+        const low = t.y0 < 1 && street, plain = !shops && manner?.foot, high = plain ? plain.high(about) : SHOPS;
+        const foot = low && y1 > high + 1.5 ? t.y0 + high : t.y0;
+        const front = (y: number, to: number): Front => ({ a, b: c, y0: y, y1: to, floors: 1, bays: Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / style.bay)), seed: seed * 7 + i, paint: way.style.metal, skin: style.wall, street });
+        if (foot > t.y0 && plain) plain.draw(b, front(t.y0, foot), about);
+        else if (foot > t.y0) {
           if (shops) u += b.face(o, o, i, t.y0, foot, FOOT, seed * 7 + 3, 0, u);
           else u += b.face(o, o, i, t.y0, foot, { ...style, floor: foot, bay: style.bay * 1.15, street: true }, seed * 7 + 3, 1, u);
-          if (b.far && way.style.kind !== 0) b.ledge(a, c, foot - 0.12, 0.34, 0.3);
+          if (manner?.over && shops) manner.over(b, front(t.y0, foot), about);
+          else if (b.far && way.style.kind !== 0) b.ledge(a, c, foot - 0.12, 0.34, 0.3);
         }
         u += b.face(o, o, i, foot, y1, { ...style, street }, seed * 7, 1, u);
       }
       if (!edge || !b.near) continue;
-      if (way.cornice && street && Math.hypot(c[0] - a[0], c[1] - a[1]) > 2) b.crown(a, c, y1, way.style.metal);
+      if (manner?.crown && street) manner.crown(b, { a, b: c, y0: y1, y1, floors: 1, bays: Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / style.bay)), seed: seed * 7 + i, paint: way.style.metal, skin: style.wall, street }, about);
+      else if (way.cornice && street && Math.hypot(c[0] - a[0], c[1] - a[1]) > 2) b.crown(a, c, y1, way.style.metal);
       else parapet(b, a, c, y1);
     }
     roof(b, t, way.lid);
@@ -131,4 +153,17 @@ export function otherOf(h: IslandHouse): Other {
   let r = 0;
   for (const t of h.tiers) for (const q of t.rings) for (let k = 0; k < q.at.length; k += 2) r = Math.max(r, Math.hypot(q.at[k], q.at[k + 1]));
   return { x: h.x, y: h.top / 2, z: h.z, r: Math.hypot(r, h.top / 2), make: (b) => b.at(h.x, h.z, 0, () => build(b, h)) };
+}
+
+/** What kind of front a house would wear, whether or not it has been drawn yet. Until then it borrows one of the city's. */
+export function chosen(h: IslandHouse): string | null {
+  const { kind: c, year, top, make } = h, old = year > 0 && year < 1940;
+  if (make === 'brown' || ((c === 'A' || c === 'B') && old && top < 24)) return 'brownstone';
+  if ((c === 'C' || c === 'S') && old && top < 28) return 'tenement';
+  if (make === 'apartment' || ((c === 'D' || c === 'R') && old)) return 'prewar';
+  if ((c === 'D' || c === 'R' || c === 'H') && make === 'brick' && year >= 1940 && year < 1985) return 'whitebrick';
+  if (make === 'deco' || (c === 'O' && old && top > 45)) return 'limestone';
+  if (make === 'iron' || make === 'mill' || ((c === 'L' || c === 'F' || c === 'O' || c === 'K') && old && top > 12)) return 'loft';
+  if (make === 'estate') return 'project';
+  return null;
 }

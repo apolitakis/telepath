@@ -4,7 +4,7 @@ import { base, ROOMS } from '../../lab/art/grow/glass.ts';
 import type { Solid } from '../day.ts';
 import { mileUniforms } from '../mile-light.ts';
 import { rainOf } from '../signage.ts';
-import { floorOf, lotOf, sidesOf, WAYS } from './house.ts';
+import { floorOf, lotOf, sidesOf, wayOf } from './house.ts';
 
 /** So many tiles each way share one draw. */
 const BLOCK = 2;
@@ -72,7 +72,7 @@ export class FarIsland {
             c *= 0.86 + 0.28 * value(vec2(vCell.x * 0.6, vWorld.y / 6.0) + vHow.z, ivec2(9999), 3);
             if (kind != 2) {
               vec2 w = fwidth(vCell);
-              vec4 hole = opening(kind);
+              vec4 hole = opening(kind); kind = like(kind);
               vec2 in_ = fract(vCell);
               float open = inside(in_.x, hole.x, hole.z, min(w.x, 1.0)) * inside(in_.y, hole.y, hole.w, min(w.y, 1.0));
               // Rooms too small to tell apart add up to what a few around here give.
@@ -146,7 +146,7 @@ export class FarIsland {
   add({ i, j, houses }: IslandTile): void {
     const at: number[] = [], to: number[] = [], how: number[] = [], paint: number[] = [], solids: Solid[] = [];
     for (const h of houses) {
-      const seed = lotOf(h), { style, lid } = WAYS[h.make](h.wall, seed), floor = floorOf(h, style);
+      const seed = lotOf(h), { style, lid } = wayOf(h), floor = floorOf(h, style);
       const awake = Math.min(0.99, style.awake * (0.6 + 0.8 * (((seed * 31) % 101) / 101)));
       const wall = [lin(h.wall >> 16), lin(h.wall >> 8), lin(h.wall), 255], top = [lin(lid >> 16), lin(lid >> 8), lin(lid), 255];
       for (const t of h.tiers) {

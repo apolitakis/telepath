@@ -1,0 +1,19 @@
+import type { Part } from '../cells.ts';
+import { brownstone } from './brownstone.ts';
+import type { Manner } from './manner.ts';
+
+/** The fronts of New York, by name. A new one gets a file of its own and a line here. Its place in this list is its number in the shaders, so add at the end. */
+export const NEW_YORK: Record<string, Manner> = {
+  brownstone,
+};
+const list = Object.keys(NEW_YORK);
+/** Kinds of windows under this belong to the city. */
+const FIRST = 8;
+export const kindOfManner = (name: string): number => FIRST + list.indexOf(name);
+export const mannerOfKind = (kind: number): Manner | undefined => NEW_YORK[list[kind - FIRST]];
+/** The city's window that a kind is drawn and furnished like. */
+export const likeOf = (kind: number): number => mannerOfKind(kind)?.like ?? kind;
+export const MANNER_PARTS: Record<string, Part> = Object.assign({}, ...list.map((k) => NEW_YORK[k].parts));
+/** For the shaders: where the glass lies in each of them, and which of the city's windows it is drawn like. */
+export const MANNER_GLASS = list.map((k, i) => `if (kind == ${FIRST + i}) return vec4(${NEW_YORK[k].glass.map((v) => v.toFixed(4)).join(', ')});`).join('\n');
+export const MANNER_LIKE = list.map((k, i) => `if (kind == ${FIRST + i}) return ${NEW_YORK[k].like};`).join('\n');

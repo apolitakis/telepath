@@ -12,6 +12,8 @@ import { built, chamfer, makeOf, makeOfBlock, makeOfHouse, rect, stackOf, TOWER_
 import { facadeOf, type HouseMake } from '../../../content/city/facade.ts';
 import type { House } from '../../../content/mile/plan.ts';
 import { roofThing } from './roofs.ts';
+import { NEW_YORK } from './newyork/index.ts';
+import type { About } from './newyork/manner.ts';
 import { strokesOf, word } from './script.ts';
 import { growRain, type Skin } from './surfaces.ts';
 
@@ -56,6 +58,8 @@ export interface Style {
   metal: number;
   /** Whether people look at it. */
   street?: boolean;
+  /** A front of New York, by its name in newyork/index.ts, and the house behind it. */
+  manner?: { name: string; about: About };
 }
 const FINE: Style = { make: 'fine', bay: 1.5, floor: 4, kind: 0, awake: 0.42, wall: 0x2a3034, post: [1, 0.22, 0.07], slab: [1, 0.05, 0.22], metal: 0x5a5f64 };
 const HEAVY: Style = { make: 'heavy', bay: 3, floor: 3.9, kind: 0, awake: 0.34, wall: 0x1d2024, post: [1, 0.75, 0.55], slab: [1, 0.35, 0.8], metal: 0x77736b };
@@ -149,7 +153,8 @@ export class Builder {
         const top = this.wall(d, c, y1, y1 + 1, 1, bays, front, u);
         wall.top = { o: top.o, x: top.x, floors };
       }
-      if (s.make in HOUSE_SIZE) dressHouse(this.cells, wall, bays, floors, s.make as HouseMake, s.metal, s.wall, seed * 31 + i, s.street ?? true);
+      if (s.manner) NEW_YORK[s.manner.name].dress(this.cells, wall, { a, b, y0, y1, floors, bays, seed: seed * 31 + i, paint: s.metal, skin: s.wall, street: s.street ?? true }, s.manner.about);
+      else if (s.make in HOUSE_SIZE) dressHouse(this.cells, wall, bays, floors, s.make as HouseMake, s.metal, s.wall, seed * 31 + i, s.street ?? true);
       else dressFront(this.cells, wall, bays, floors, s.make as Make, s.metal, s.wall, seed * 31 + i);
       this.corner(low, i, y0, y1, floors, s, lean ? high : null);
     }
@@ -317,7 +322,7 @@ export class Builder {
     if (turn > -0.45) return;
     const square = turn < -0.95;
     const way = square ? w : v.clone().add(w).normalize();
-    const [part, thick] = s.make in CORNERS ? CORNERS[s.make as HouseMake] : ['corner', { fine: 0.36, heavy: 1.06, black: 0.5, bands: 1.12, flats: 0.6, slabs: 0.3 }[s.make as Make]] as const;
+    const [part, thick] = s.manner ? NEW_YORK[s.manner.name].corner : s.make in CORNERS ? CORNERS[s.make as HouseMake] : ['corner', { fine: 0.36, heavy: 1.06, black: 0.5, bands: 1.12, flats: 0.6, slabs: 0.3 }[s.make as Make]] as const;
     const size = thick * (square ? 1 : 0.8);
     const { at } = this.kit;
     const step = (y1 - y0) / floors;
@@ -329,7 +334,7 @@ export class Builder {
       const from = new Vector3(q[0], y0 + j * step - (ledge ? 0.22 : 0), q[1]).applyMatrix4(at);
       const up = new Vector3(0, ledge ? 0.52 : step, 0);
       if (high) up.add(new Vector3(high[i][0] - a[0], 0, high[i][1] - a[1]).divideScalar(floors).transformDirection(at).multiplyScalar(Math.hypot(high[i][0] - a[0], high[i][1] - a[1]) / floors));
-      this.cells.add(part, from, x, up, [i, j, 3, 0], s.make === 'flats' || (s.make in CORNERS && s.make !== 'iron') ? s.wall : s.metal, 2, [1, 1], size, true);
+      this.cells.add(part, from, x, up, [i, j, 3, 0], s.manner || s.make === 'flats' || (s.make in CORNERS && s.make !== 'iron') ? s.wall : s.metal, 2, [1, 1], size, true);
     }
   }
 

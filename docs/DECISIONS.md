@@ -532,6 +532,14 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Puddles on high roofs mirror the sky.** They showed a picture taken 16 m over the crossing, so towers stood in them that aren't there
 - **The red bridge spans the whole pond** and its ends stand on the path. Its legs stand in the water, and the middle is high enough to go under
 - **Where guards think you are isn't shown.** Alex: "more distracting than helpful right now I would remove for now". Last Known Position on the Gameplay tab brings it back, and `start: 1` at `known` in `src/app/settings.ts` does for everybody
+- **Flight tops out at 72 m/s instead of 55,** at Tempo 20, and level 10 stays at 34. Alex, 2 January 2027: "flying top speed could also stand to be a little higher (but scale with power that you build up over the course of the game)". Past 34 a turn grips better, the view widens and the wind gets louder
+- **A Platinum medal per time trial,** for upgraded flight. Gold is measured at level 10 and gets easy with more Tempo, which is the reward, so those who have grown need a goal too. Flying everyone at the same speed would have taken away what they earned
+
+**The color of powers,** 2027-01-02. Alex: "birthday cake / sprinkles color scheme and not as neon vibrant ink drenched colors", and "different lead colors". The whole of it in `docs/VIVID.md`, The colors
+
+- **One color leads in everything a power throws,** and no two leads are neighbors on the wheel. A power that grows into another stays near it: magenta runs through the silver of flight, and green goes cold when bullets stop
+- **The color of a feeling gives way to the color of the power.** Whoever a Stream fills runs over in ultraviolet, whatever they feel. Two codes at once were the reason for three hues. Undo `INK_OF` in `src/render/vivid.ts`
+- **Sparks do the work and ink is an accent,** after Alex saw it the other way around. Four of five sparks have the lead color and the fifth is another neon. Leap and Bullet Time got sparks of their own, since ink had carried them alone
 
 ## 2 January 2027: water around the city and through it
 

@@ -645,3 +645,11 @@ Alex's premise: you wake with amnesia in a flat blown up by color, the police br
 Unproven until Alex plays: whether 17 seconds before the door are a mood or a wait
 
 Unproven until Alex plays: whether a minute and a half in a cabin is a rest or a wait, for somebody who can fly
+
+## Round 37: what makes a color look like ink?
+
+- **Smoke in water.** Broad strands that come out as threads, open and fold in the same air. Dark where they are thick, bright where they thin out
+- **Threads.** Hundreds of hair-thin lines of light, like long exposures of a sparkler
+- **Liquid,** the strange one: drops and ropes with a wet edge, as if the air were a page
+
+**Verdict:** smoke in water, and only as an accent. Alex likes the sparks themselves and wanted other colors, not other things in the air. So they are back, four of five in the lead color and the rest in other neons, with a few strands of ink between them. Threads and Liquid are dropped

@@ -1,5 +1,6 @@
 import { Color, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, AddEquation, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, ZeroFactor, Vector3 } from 'three';
 import type { Feeling } from '../sim/mind.ts';
+import { drop, Ink, level, type Hue } from './ink.ts';
 import { feelingColor } from './thoughts.ts';
 
 /** As many as can be in the air at once. The card moves them, so this costs hardly anything while they live. */
@@ -52,19 +53,27 @@ export const teach = (color: Color, how: Manner): void => void byColor.set(color
 /** Where a spark that isn't free ends up. Hands move, so they are looked up while it flies. */
 export type Home = 'left' | 'right' | Vector3;
 
+const colorOf = (c: Color | Hue): Color => ('main' in c ? drop(c) : c);
+
 /**
  * Sparks that the graphics card moves. Each is written once, when it is born: where, which way, when and how. What it
  * does after that follows from the time alone.
  */
 export class Sparks {
   readonly mesh: Mesh;
+  /** What flies among them. */
+  readonly ink = new Ink();
   /** How many of them, from the settings. */
   much = 1;
+  /** How much ink goes with them, from the settings. */
+  inky = 0.4;
   private readonly parts: InstancedBufferAttribute[] = [];
   private readonly geometry = new InstancedBufferGeometry();
-  private readonly uniforms = { time: { value: 0 }, left: { value: new Vector3() }, right: { value: new Vector3() } };
+  private readonly uniforms = { time: { value: 0 }, left: { value: new Vector3() }, right: { value: new Vector3() }, level };
   private next = 0;
   private fresh = 0;
+  /** How many of them were needed since the air was clear. */
+  private used = 0;
   /** When the last one goes out. */
   private until = 0;
 
@@ -82,7 +91,7 @@ export class Sparks {
       vertexShader: /* glsl */ `
         // born: place, time. way: speed, life. paint: color, size, and below 0 it is neon. manner: drag, fall, stray, flicker and home. goal: where to, and a number of its own.
         attribute vec4 born, way, paint, manner, goal;
-        uniform float time;
+        uniform float time, level;
         uniform vec3 left, right;
         varying vec3 vPaint;
         varying vec2 vAt;
@@ -149,7 +158,7 @@ export class Sparks {
           light *= mix(1.0, 0.55, smoothstep(1.0, 12.0, much / size));
           vHot = 0.55 * goal.w * pow(1.0 - k, 4.0);
           vNeon = neon ? smoothstep(0.0, 0.03, k) * smoothstep(1.0, 0.6, k) * blink * min(1.0, real / least + 0.25) * smoothstep(0.15, 0.9, far) * mix(1.0, 0.7, smoothstep(4.0, 30.0, much / size)) : 0.0;
-          vPaint = neon ? paint.rgb * (1.0 + 0.7 * pow(1.0 - k, 5.0)) : paint.rgb * light;
+          vPaint = neon ? paint.rgb * level * (1.0 + 0.5 * pow(1.0 - k, 5.0)) : paint.rgb * light;
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vPaint;
@@ -161,7 +170,7 @@ export class Sparks {
             if (d > 1.0) discard;
             // The tube covers, and the glow around it only adds.
             float tube = smoothstep(0.2, 0.06, d) * vNeon, glow = (1.0 - d) * (1.0 - d) * vNeon * 0.16;
-            gl_FragColor = vec4(mix(vPaint, vPaint + vec3(0.15), smoothstep(0.05, 0.0, d)) * tube + vPaint * glow, tube * 0.92);
+            gl_FragColor = vec4(vPaint * tube + vPaint * glow, tube * 0.92);
             return;
           }
           float d = dot(vAt, vAt);
@@ -178,13 +187,17 @@ export class Sparks {
   }
 
   reset(): void {
+    this.ink.reset();
     this.until = 0;
   }
 
   /** One spark. `wait` is how long until it starts. */
   add(at: Vector3, go: Vector3, life: number, color: Color, how: Manner, floor: number, home?: Home, wait = 0, size = 1): void {
+    // With nothing in the air it begins at the front again, so that the card only looks at what was used.
+    if (this.uniforms.time.value >= this.until) this.next = this.used = this.fresh = 0;
     const i = this.next;
     this.next = (this.next + 1) % MOST;
+    this.used = Math.max(this.used, this.next || MOST);
     this.fresh = Math.min(MOST, this.fresh + 1);
     const born = this.uniforms.time.value + wait;
     this.until = Math.max(this.until, born + life);
@@ -199,7 +212,8 @@ export class Sparks {
     (this.parts[1].array as Float32Array).set([go.x, go.y, go.z, life], o);
     // Neon is a color with everything else taken out of it.
     const gray = Math.min(color.r, color.g, color.b) * 0.9;
-    const tint = (v: number): number => (how.neon ? ((v - gray) / (peak - gray)) ** 1.15 : v + (peak - v) * white) * glow;
+    const silver = gray > peak * 0.55;
+    const tint = (v: number): number => (how.neon ? silver ? v : ((v - gray) / (peak - gray)) ** 1.15 * Math.min(1.4, peak) : v + (peak - v) * white) * glow;
     (this.parts[2].array as Float32Array).set([tint(color.r), tint(color.g), tint(color.b), how.size * size * (how.neon ? -1 : 1)], o);
     (this.parts[3].array as Float32Array).set([how.drag, how.fall, how.stray, where], o);
     (this.parts[4].array as Float32Array).set([to?.x ?? 0, to?.y ?? floor, to?.z ?? 0, Math.random()], o);
@@ -211,31 +225,31 @@ export class Sparks {
   }
 
   /** From one point to all sides, or mostly along `way`. */
-  burst(at: Vector3, count: number, color: Color, how: Manner, floor: number, o: { speed?: number; way?: Vector3; round?: number; size?: number; wait?: number } = {}): void {
+  burst(at: Vector3, count: number, color: Color | Hue, how: Manner, floor: number, o: { speed?: number; way?: Vector3; round?: number; size?: number; wait?: number } = {}): void {
     for (let i = 0; i < count * this.much; i++) {
       n.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize();
       u.copy(at).addScaledVector(n, (o.round ?? 0.04) * Math.cbrt(Math.random()));
       n.multiplyScalar(how.speed * (o.speed ?? 1) * chance(0.15, 1) ** 1.5);
       if (o.way) n.multiplyScalar(0.55).addScaledVector(o.way, how.speed * (o.speed ?? 1) * chance(0.1, 1));
-      this.add(u, n, chance(...how.life), color, how, floor, undefined, o.wait ? Math.random() * o.wait : 0, o.size);
+      this.add(u, n, chance(...how.life), colorOf(color), how, floor, undefined, o.wait ? Math.random() * o.wait : 0, o.size);
     }
   }
 
   /** From many places to one: what leaves somebody and ends up in your hand. */
-  stream(from: (out: Vector3) => void, count: number, color: Color, how: Manner, home: Home, life: readonly [number, number], wait: number): void {
+  stream(from: (out: Vector3) => void, count: number, color: Color | Hue, how: Manner, home: Home, life: readonly [number, number], wait: number): void {
     for (let i = 0; i < count * this.much; i++) {
       from(u);
       v.set(chance(-1, 1), chance(-0.4, 1), chance(-1, 1)).multiplyScalar(0.5);
-      this.add(u, v, chance(...life), color, how, -99, home, Math.random() * wait);
+      this.add(u, v, chance(...life), colorOf(color), how, -99, home, Math.random() * wait);
     }
   }
 
   /** A ring that runs out over the floor. */
-  ring(at: Vector3, count: number, color: Color, how: Manner, floor: number, speed: number, tall = 0.1): void {
+  ring(at: Vector3, count: number, color: Color | Hue, how: Manner, floor: number, speed: number, tall = 0.1): void {
     for (let i = 0; i < count * this.much; i++) {
       const turn = Math.random() * Math.PI * 2;
       n.set(Math.cos(turn), chance(-tall, tall), Math.sin(turn)).multiplyScalar(speed * chance(0.75, 1.1));
-      this.add(at, n, chance(...how.life), color, how, floor);
+      this.add(at, n, chance(...how.life), colorOf(color), how, floor);
     }
   }
 
@@ -243,6 +257,8 @@ export class Sparks {
   update(seconds: number, left: Vector3, right: Vector3): void {
     // A game that starts over starts its clock over, too.
     if (seconds < this.uniforms.time.value - 1) this.until = 0;
+    this.ink.much = this.inky * Math.min(1.5, this.much);
+    this.ink.update(seconds);
     this.uniforms.time.value = seconds;
     this.uniforms.left.value.copy(left);
     this.uniforms.right.value.copy(right);
@@ -257,7 +273,7 @@ export class Sparks {
       }
       this.fresh = 0;
     }
-    this.geometry.instanceCount = MOST;
+    this.geometry.instanceCount = this.used;
     this.mesh.visible = seconds < this.until;
   }
 }

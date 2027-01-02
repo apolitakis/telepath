@@ -444,4 +444,4 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **A car hurts, and it doesn't wait for you.** It throws you out of its way at three quarters of what a train does. Cars that always stop would make the road a sidewalk
 - **Cars that used to land at the curb of those streets stay parked,** since they'd come down on those that drive. On all other streets they still come and go
 - **The police turn all lights red** while one of their vehicles is out, so tanks and patrols don't drive through moving cars
-
+- **Pigeons, and guards hear them take off.** A city without animals looks like a set. They also show you how loud you are. Undo `roosts` at `CROSS` in `src/app/main.ts`

@@ -88,6 +88,10 @@ Cars drive on the fourteen wide streets of the square mile. `src/content/streets
 - **Outside the square mile** nobody drives yet. Each tile only knows its half of an avenue, and a row of green lights there has to follow from the avenue's place in the world
 - **Off:** Street Traffic in the settings
 
+## Pigeons
+
+`src/content/roosts.ts` says where they feed, `src/sim/birds.ts` what they do, and `src/render/birds.ts` draws up to five flocks around you from two models, `pigeon` and `pigeonfly`. The graphics card beats the wings around x = 0.04 and nods the head, so a new model has to keep those places.
+
 ## Adding a district
 
 1. Measure a real one: `tools/geo`, then a row in `docs/CITY-DATA.md`

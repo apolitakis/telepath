@@ -60,7 +60,7 @@ test('people wait at the curb and then cross, and hardly anybody is hit', () => 
   w.street.time = TURN - 1;
   for (let i = 0; i < TURN * 60; i++) {
     step(w, NONE as never);
-    rams += w.happened.filter((h) => h.what === 'ram').length;
+    rams += w.happened.filter((h) => h.what === 'bump').length;
     w.happened.length = 0;
     if (i % 30) continue;
     const t = w.street.time % TURN, { go } = walkAt(w.street.time);

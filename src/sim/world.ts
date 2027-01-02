@@ -1,4 +1,5 @@
 import type { Box, DoorDef } from './types.ts';
+import { newBirds, stepBirds, type Birds, type Roost } from './birds.ts';
 import { newTraffic, stepStreets, type Streets, type Traffic } from './streets.ts';
 import { knock, throughLimp } from './limp.ts';
 import { shift } from './doll.ts';
@@ -35,6 +36,8 @@ export interface Happening {
     | 'fizzle' | 'share' | 'empty' | 'given' | 'cry'
     // A Listener hears a cast, a crowd covers one, a Listener shuts you up. A drone rams.
     | 'ring' | 'cover' | 'hush' | 'ram'
+    // Pigeons take off all at once, and how is how many. A car or a train hits somebody, and how is its speed.
+    | 'flock' | 'bump'
     // A helmet comes off. A kit leaves its stand. The post is touched. The prize is taken, dropped, and brought home.
     | 'helmet' | 'pick' | 'post' | 'prize' | 'drop' | 'win' | 'keys'
     // Borrow reaches for something else, or a mirage or a tone changes.
@@ -110,6 +113,8 @@ export interface Place {
   carried?: (ride: Ride, from: number, to: number, x: number, z: number) => { x: number; z: number; turn: number };
   /** Cars that drive, lights, and people who wait for them. */
   streets?: Streets;
+  /** Where pigeons feed. */
+  roosts?(): readonly Roost[];
   /** And where people sit and stand in it. */
   riding?: Riding;
   /** Whether one comes at somebody, and how fast, in meters a second along x and z. */
@@ -188,6 +193,8 @@ export interface World {
   sky: number;
   /** The cars and lights down in the streets, which have a clock of their own. */
   street: Traffic;
+  /** The pigeons around you. */
+  birds: Birds;
   /** The train the player is on, which takes them along. */
   aboard: Ride | null;
   /** Everybody but the player stands still. */
@@ -225,7 +232,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
-    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, street: newTraffic(old?.street.time ?? 0), still: false, mercy: false, god: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, street: newTraffic(old?.street.time ?? 0), birds: newBirds(seed), still: false, mercy: false, god: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   thin(w);
@@ -368,6 +375,7 @@ export function step(w: World, input: InputFrame): void {
     stepPassers(w);
     stepShots(w);
     stepAlarm(w);
+    stepBirds(w);
   }
   const { movers } = w.space;
   if (w.place.comes) {
@@ -419,7 +427,7 @@ function takeAlong(w: World): void {
   const speed = length(hit.vx, hit.vz);
   w.hurtPlayer(speed * 4, PLAYER, hit.vx / speed, hit.vz / speed);
   Object.assign(p, { vx: hit.vx * 1.2, vy: 6, vz: hit.vz * 1.2, grounded: false });
-  tell(w, 'ram', speed / 8, p.x, p.y + 1, p.z, PLAYER);
+  tell(w, 'bump', speed / 14, p.x, p.y + 1, p.z, PLAYER);
 }
 
 /** The stand within reach that the player looks at. */

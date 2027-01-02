@@ -64,7 +64,7 @@ export function stepStreets(w: World): void {
     const hit = streets.hits(now, o.x, o.y, o.z);
     if (!hit) continue;
     fling(w, o, hit.vx * 0.8, 2.4, hit.vz * 0.8);
-    tell(w, 'ram', length(hit.vx, hit.vz) / 10, o.x, o.y + 1, o.z, o.id);
+    tell(w, 'bump', length(hit.vx, hit.vz) / 14, o.x, o.y + 1, o.z, o.id);
   }
   if (street.on !== null || p.gone || w.tick - p.hurtAt < 40) return;
   const hit = streets.hits(now, p.x, p.y, p.z);
@@ -72,5 +72,5 @@ export function stepStreets(w: World): void {
   const speed = length(hit.vx, hit.vz);
   w.hurtPlayer(speed * 3, PLAYER, hit.vx / speed, hit.vz / speed);
   Object.assign(p, { vx: hit.vx * 1.1, vy: 4.5, vz: hit.vz * 1.1, grounded: false });
-  tell(w, 'ram', speed / 8, p.x, p.y + 1, p.z, PLAYER);
+  tell(w, 'bump', speed / 14, p.x, p.y + 1, p.z, PLAYER);
 }

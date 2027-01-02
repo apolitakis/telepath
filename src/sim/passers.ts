@@ -16,6 +16,8 @@ import { eyesOf, type World } from './world.ts';
 const [CLOSE, WIDE, GONE] = [40, 125, 145];
 /** Out of sight they may come and go this close already. */
 const HIDDEN = 55;
+/** How far to the side the sidewalks of your own street are, at most. */
+const ABREAST = 24;
 /** How many corners a round has. */
 const ROUND = 7;
 const MOODS = ['calm', 'calm', 'longing', 'grief', 'fear', 'anger'] as const;
@@ -27,13 +29,16 @@ export function newPassers(kind: Kind, walks: Walks, many: number, first: number
 }
 
 /** Somebody new on a sidewalk around a place, or null if no spot there was free. */
-function passer(id: number, kind: Kind, walks: Walks, about: Spot, rng: Rng, others: readonly Person[], seen?: (x: number, z: number) => boolean): Person | null {
+function passer(id: number, kind: Kind, walks: Walks, about: Spot, rng: Rng, others: readonly Person[], seen?: (x: number, z: number) => boolean, packed = 0): Person | null {
   const { spots, links } = walks;
   const reach = WIDE + 50;
   const near = links.filter(([a, b]) => Math.abs((spots[a].x + spots[b].x) / 2 - about.x) < reach && Math.abs((spots[a].z + spots[b].z) / 2 - about.z) < reach);
   if (near.length === 0) return null;
+  // Where it's fullest, more of them walk the streets you can look down.
+  const along = packed > 0 ? near.filter(([a, b]) => Math.abs((spots[a].x + spots[b].x) / 2 - about.x) < ABREAST || Math.abs((spots[a].z + spots[b].z) / 2 - about.z) < ABREAST) : [];
   for (let n = 0; n < 40; n++) {
-    let [a, b] = near[rng.int(near.length)];
+    const from = along.length > 0 && rng.next() < packed ? along : near;
+    let [a, b] = from[rng.int(from.length)];
     // Most come your way, so that the street you are in is the busy one.
     const away = (i: number): number => length(spots[i].x - about.x, spots[i].z - about.z);
     if (away(a) < away(b) === rng.next() < 0.75) [a, b] = [b, a];
@@ -73,6 +78,9 @@ export const jumped = ({ passers, player }: World): boolean => passers !== null 
 /** How many of them this part of the city has on its streets. */
 export const throngAt = (w: Pick<World, 'place' | 'passers'>, x: number, z: number): number => (w.passers ? Math.round(w.passers.many * (w.place.throng?.(x, z) ?? 1)) : 0);
 
+/** How many of them keep to the streets around you there, from 0 to 1. Only the fullest parts are packed. */
+const packedAt = (w: World): number => Math.max(0, (w.place.throng?.(w.player.x, w.player.z) ?? 0) - 0.8) * 3.5;
+
 /** Goes, and nobody comes in their place. */
 const leaves = { gone: true, down: true, y: -60, report: 0, call: 0, says: null, limp: null, rise: null, vx: 0, vy: 0, vz: 0 } as const;
 /** Where a part of the city has fewer people, the last of them stay away. */
@@ -87,7 +95,7 @@ export function stepPassers(w: World): void {
   if (!passers || !(paths instanceof Ways)) return;
   if (jumped(w)) {
     for (let i = passers.from; i < passers.from + passers.many; i++) {
-      const other = held(w, people[i]) ? null : passer(people[i].id, people[i].kind, paths.walks, player, w.dice, people);
+      const other = held(w, people[i]) ? null : passer(people[i].id, people[i].kind, paths.walks, player, w.dice, people, undefined, packedAt(w));
       if (other) become(w, people[i], other);
     }
     thin(w);
@@ -106,7 +114,7 @@ export function stepPassers(w: World): void {
   const seen = (x: number, z: number): boolean => w.space.clear(ex, ey, ez, x, 1.4, z);
   if (!p.gone && far < GONE && (p.down || seen(p.x, p.z) || far < WIDE)) return;
   if (spare > 0) return vanish(w, p);
-  const other = passer(p.id, p.kind, paths.walks, player, w.dice, people, seen);
+  const other = passer(p.id, p.kind, paths.walks, player, w.dice, people, seen, packedAt(w));
   if (other) become(w, p, other);
 }
 function vanish(w: World, p: Person): void {

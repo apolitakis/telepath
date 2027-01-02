@@ -40,7 +40,7 @@ def fill(me, w):
         w.box('lacquer#c8a020', end[0] - 0.20, TOP + top + 0.016, s * 1.03, end[0] - 0.12, TOP + top + 0.030, s * 1.116, 0.003)
         with w.push(move(end[0] - 0.16, TOP + top + 0.030, s * 1.073)):
             w.lathe('lacquer#a01008', [(0.022, 0), (0.022, 0.012), (0.014, 0.018), (0, 0.019)], 20, crease=50)
-        me.sign(w, (slab + 0.45, TOP + 0.15, s * 1.160), 0.56, 0.17, words('#d8d4c8', [('1階 お菓子・音楽・灯り', 0.12, 0.34, '#16171a', 700), ('1F Sweets, records, lamps', 0.56, 0.26, '#a81a14', 700)]), face='+z' if s > 0 else '-z')
+        me.sign(w, (slab + 0.45, TOP + 0.15, s * 1.160), 0.56, 0.17, words('#d8d4c8', [('1階 お菓子・金魚・灯り', 0.12, 0.34, '#16171a', 700), ('1F Sweets, goldfish, lamps', 0.56, 0.26, '#a81a14', 700)]), face='+z' if s > 0 else '-z')
     with w.push(move(slab + 1.10, TOP + 0.0105, 0) @ rot_y(90) @ rot_x(-90)):
         me.sign(w, (0, 0, 0), 0.94, 0.26, words('#c8a020', [('足もとに 気をつけて', 0.10, 0.44, '#16171a', 800), ('Mind your step', 0.62, 0.26, '#16171a', 700)], line='#16171a'), mat='plate#c8a020')
 

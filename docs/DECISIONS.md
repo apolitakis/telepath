@@ -515,3 +515,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Wood, steel and raw concrete, and one color per site:** the light strip on its crane. The rest of the color comes from what hangs on the hook
 - **The load never changes.** Swapping it would pop, and a crane that lifts the same tree forever is funnier
 - **Both ends of the load are open.** One can fall off, and that's the point of riding it
+**Faster on the 5090,** 2027-01-02. Alex: "see what we can scale back most productively", "we can very safely pare back how many there are". Numbers in `docs/SPEED.md`
+
+- **Traffic Density starts at Medium,** which is 55% of the flying cars. They are still seen from as far as 1,200 m, since rows of lights over the avenues make the skyline and a far car is now 30 triangles. Undo: `start` of `traffic` in `src/app/settings.ts`
+- **Ultra keeps everything.** It sets Traffic Density to High and Reflections to Full
+- **Reflections leave out far people and props.** Wet ground blurs them to nothing. Undo: Full
+- **The street's mirror fades out between 45 and 75 m up.** The same picture that windows use takes over, and side by side nobody could tell
+- **Headlights are light and no longer two cones.** The bright rings in Alex's clip came from a broken number at the cones' rims, and even unbroken the cones showed where they overlapped. New: light on the road in front of a car, which costs two triangles
+- **Whoever chose a level of Graphics Quality gets what it means today.** Otherwise Alex's saved High would have kept the old number of cars. Single options changed by hand stay as they are

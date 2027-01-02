@@ -61,7 +61,7 @@ export const SETTINGS = {
   air: { label: 'Volumetric Lighting', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Quality of light in haze and of shading in corners.' },
   shade: { label: 'Sun Shadows', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Sharpness of shadows by day, and how smoothly they move.' },
   smog: { label: 'Smog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Density of the haze over the city.' },
-  mirrors: { label: 'Reflections', group: 'Video', levels: ['Static', 'Real-Time'], start: 1, tip: 'Real-Time draws the city a second time for wet ground.' },
+  mirrors: { label: 'Reflections', group: 'Video', levels: ['Static', 'Real-Time', 'Full'], start: 1, tip: 'Real-Time draws the city a second time for wet ground. Full includes small and distant things.' },
   water: { label: 'Reflection Quality', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of reflections in puddles and water.' },
   sparks: { label: 'Particle Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of particles from powers.' },
   damage: { label: 'Environment Damage', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Detail of broken ground and debris, and how much of it stays.' },
@@ -72,7 +72,7 @@ export const SETTINGS = {
   landmarks: { label: 'Landmark Detail', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which parts of landmark towers are modeled, and reflections inside them.' },
   crowd: { label: 'Crowd Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of people on the streets. Applies after a restart.' },
   bodies: { label: 'Character Detail', group: 'Video', levels: ['Low', 'High'], start: 1, tip: 'Detail of people far from you and of their shadows.' },
-  traffic: { label: 'Traffic Density', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Number of flying cars and the distance at which they are detailed.' },
+  traffic: { label: 'Traffic Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of flying cars and the distance at which they are detailed.' },
   roads: { label: 'Street Traffic', group: 'Video', levels: OFF_ON, start: 1, tip: 'Cars drive on the wide streets and stop at red lights. Off leaves the roads empty.' },
   fps: { label: 'FPS Counter', group: 'Video', levels: ['Off', 'On', 'Detailed'], start: 1, tip: 'Shows the frame rate in the top right corner.' },
 
@@ -101,7 +101,7 @@ export const PRESETS: readonly Partial<Record<SettingName, number>>[] = [
   { detail: 1, msaa: 0, air: 1, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 1, landmarks: 0, bodies: 0 },
   { detail: 1 },
   {},
-  { edges: 2, water: 2, smoke: 2, things: 2, towers: 2, rooms: 2, pictures: 3, sparks: 2 },
+  { edges: 2, water: 2, smoke: 2, things: 2, towers: 2, rooms: 2, pictures: 3, sparks: 2, mirrors: 2, traffic: 2 },
 ];
 const PRESET_SETS = [...new Set(PRESETS.flatMap((p) => Object.keys(p)))] as SettingName[];
 
@@ -127,6 +127,8 @@ export function loadSettings(override: Record<string, number> = {}): Settings {
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
     for (const k of Object.keys(out) as SettingName[]) if (typeof kept[k] === 'number') out[k] = within(k, kept[k]);
+    // Whoever chose a level gets what it means today, not what it meant when they chose it.
+    if (out.quality < PRESETS.length) settle(out, 'quality');
   } catch {
     // No storage in this frame, so every visit starts fresh.
   }

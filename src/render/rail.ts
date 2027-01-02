@@ -43,7 +43,7 @@ function leaves(): { shape: BufferGeometry; material: ShaderMaterial; half: numb
 /** The trains of the Loop Line: where they are follows from the city's time, as src/content/rail.ts has it. */
 export class Rail {
   readonly group = new Group();
-  private readonly scatter = new Scatter();
+  readonly scatter = new Scatter();
   private readonly cars: { train: number; car: number; pieces: Matrix4[]; heap: Heap; own: Mesh; turn: Matrix4 }[] = [];
   private readonly doors: InstancedMesh[] = [];
   private readonly halves: { half: number; note: boolean }[] = [];

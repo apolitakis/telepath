@@ -9,6 +9,7 @@ import { DT } from '../sim/player.ts';
 import type { Place, World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
 import { Bones } from './bones.ts';
+import { onlyVisible } from './places.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
 import { Finish, sampled } from './finish.ts';
@@ -105,6 +106,8 @@ function texturesOf(scenes: readonly Scene[]): Set<Texture> {
 /** One map as it is drawn: its walls, what hangs on them, its doors, and the city around it. Made when you first go there, and kept. */
 /** How far from the crossing nothing of its own small things can be made out, in meters. */
 const FAR_OFF = 2000;
+/** Between these heights over the street its own mirror fades out. */
+const HIGH = [45, 75];
 class Stage {
   readonly block: ReturnType<typeof blockMesh>;
   readonly dressing = new Dressing();
@@ -169,6 +172,7 @@ export class View {
   private echo = 99;
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
+  private readonly ray = new Vector3();
   private readonly stages = new Map<string, Stage>();
   private stage: Stage;
   private readonly wet: Mirror;
@@ -216,6 +220,8 @@ export class View {
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
+    onlyVisible(this.scene);
+    onlyVisible(this.movingShade);
     this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group, this.tokens.group);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
@@ -248,19 +254,36 @@ export class View {
     this.seconds = -1;
   }
 
+  /**
+   * How much of the street's own mirror is to be seen, 0 to 1. It costs nearly as much as the picture itself, so it's left out where nothing shows it.
+   * Everything wet lies at `wet.y`. Another surface that reads the mirror, such as a river, belongs in here with its height and the way to its nearest place.
+   */
+  private needsMirror(): number {
+    if (this.settings.mirrors === 0) return 0;
+    const { camera } = this, high = camera.position.y - this.wet.y;
+    // The lowest line of sight, through one of the picture's lower corners. Ground that is farther away than this is haze.
+    const low = Math.min(...[-1, 1].map((x) => this.ray.set(x, -1, 0.5).unproject(camera).sub(camera.position).normalize().y));
+    if (high < 0 || low > -high / 300) return 0;
+    return Math.max(0, Math.min(1, (HIGH[1] - high) / (HIGH[1] - HIGH[0])));
+  }
+
   /** Draws the street once more from under the ground, for everything wet to mirror. */
-  private soak(): void {
+  private soak(much: number): void {
     const { wetOn, wetPicture, wetMatrix } = wet;
     wetOn.value = 0;
     wetPicture.value = null;
     this.craters.group.visible = false;
     this.stage.lots?.dry();
+    // It's small and blurred, so what is small and far off is left out of it, unless the setting asks for everything.
+    const few = this.settings.mirrors === 1, { props, city } = this.stage;
+    if (few) for (const o of [props, city!.stream, this.crowd]) o?.lighten(true);
     this.wet.draw(this.renderer, this.scene, this.camera);
+    if (few) for (const o of [props, city!.stream, this.crowd]) o?.lighten(false);
     this.craters.group.visible = true;
     wetPicture.value = this.wet.picture;
     wetMatrix.value.copy(this.wet.toPicture);
     this.stage.lots?.soak(this.wet.picture, this.wet.toPicture, this.wet.y, this.wet.target.width, this.wet.target.height);
-    wetOn.value = 1;
+    wetOn.value = much;
   }
 
   /** Puts on a look, and a map. Everything is fetched first and then changes at once, so it can be called while playing. */
@@ -661,7 +684,7 @@ export class View {
     if (this.night) {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
       // Without the second picture of the city, nothing is kept for it either: the ground it would be mirrored in lies far out of sight.
-      const mirrors = this.settings.mirrors > 0;
+      const mirrors = this.needsMirror();
       lighter.on = this.settings.bodies === 0;
       const under = mirrors ? this.wet.y : -1e9;
       stage.props.update(this.camera.position, this.seen, under, [0.006, 0.0025, 0.001][this.settings.things]);
@@ -674,8 +697,11 @@ export class View {
         stage.lots.enter(this.renderer, this.scene, [...stage.standing, this.day], this.camera.position, this.settings.landmarks, seconds);
         stage.lots.look(this.camera.position, this.seen, under, this.settings.landmarks, seconds);
       }
-      if (mirrors) this.soak();
-      else wet.wetOn.value = 0;
+      if (mirrors) this.soak(mirrors);
+      else {
+        wet.wetOn.value = 0;
+        stage.lots?.dry();
+      }
       wardrobe.settle(ROOM[this.settings.pictures], first || this.still);
       stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height, seconds);
       // The second picture has just worked out where everything stands, and nothing has moved since.

@@ -50,6 +50,9 @@ export class CityStream {
     for (let j = 0; j < TILES; j++) for (let i = 0; i < TILES; i++) if (!['sea', 'mile'].includes(landAt(i, j))) this.later.push([i, j]);
   }
 
+  /** See `Props`. */
+  lighten(on: boolean): void { this.parts.streets.lighten(on); }
+
   /** The streets around a place, for whatever breaks them. */
   readonly ground = (x: number, z: number): readonly Ground[] => {
     const out: Ground[] = Math.max(Math.abs(x), Math.abs(z)) < TILE * 2 + 10 ? [this.own] : [];

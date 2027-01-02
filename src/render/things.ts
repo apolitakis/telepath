@@ -123,6 +123,27 @@ export function smallOf(file: string): readonly Part[] {
   return made;
 }
 
+/** A thing in about so many triangles, however far its outline strays for that. */
+export function roughOf(file: string, want: number): readonly Part[] {
+  const key = `${file}-${want}`, had = parts.get(key);
+  if (had) return had;
+  const from = parts.get(`${file}-tiny`) ?? [];
+  const all = from.reduce((sum, { shape }) => sum + shape.index!.count / 3, 0);
+  const made = from.map(({ shape, material, name }) => {
+    const index = Uint32Array.from(shape.index!.array), places = shape.getAttribute('position').array as Float32Array;
+    const most = Math.max(4, Math.floor((index.length / 3) * Math.min(1, want / Math.max(1, all)))) * 3;
+    let [fewer] = (MeshoptSimplifier.simplify as Simplify)(index, places, 3, most, 0.03, ['Permissive', 'Prune']);
+    // What has too many loose pieces to keep them all is melted down instead.
+    if (fewer.length > most * 1.5) [fewer] = MeshoptSimplifier.simplifySloppy(index, places, 3, null, most, 1);
+    const out = new BufferGeometry();
+    for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
+    out.setIndex(new BufferAttribute(fewer, 1));
+    return { shape: out, material, name };
+  });
+  parts.set(key, made);
+  return made;
+}
+
 /** Meters from which on a thing in the mile is only a few hundred triangles, whatever they cost its shape. */
 const DOT = 75;
 /** As few triangles as still give its outline. Made when the first one is that far off. */
@@ -230,6 +251,11 @@ export class Props {
     });
   }
 
+  /** Leaves out what is far off while the street's mirror is drawn, which blurs it, and brings it back. */
+  lighten(on: boolean): void {
+    for (const { levels } of this.batches) for (const k of [2, 3]) for (const m of levels[k]) m.visible = !on && m.count > 0;
+  }
+
   /**
    * Draws what the camera can see, or what the wet ground at `wet` mirrors: whole ones nearby, lighter ones farther off, and
    * nothing that looks smaller than `least`, or six times that inside another room. Without a camera's view, in every direction.
@@ -316,6 +342,11 @@ export class Scatter {
   }
   remove(heap: Heap): void {
     this.heaps.delete(heap);
+  }
+
+  /** As in Props. */
+  lighten(on: boolean): void {
+    for (const { levels } of this.kinds.values()) for (const k of [2, 3]) for (const m of levels[k].meshes) m.visible = !on && m.count > 0;
   }
 
   /** As in Props, but nothing farther than `most` meters. */

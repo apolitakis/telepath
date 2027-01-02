@@ -106,9 +106,11 @@ export const nightCommon = ({ id, rooms }: Area): string => /* glsl */ `
     vec3 f = mix(vec3(0.04), color, metal);
     f += (max(vec3(1.0 - rough), f) - f) * edgeOn;
     // The light in the air is kept at points more than a meter apart. Asked from a step away, a floor doesn't shine with the lamps under it.
-    vec3 seen = mirror > 0.0 ? mirrored(place, n, look, rest) : reflected(place + flat_ * 0.45, way, rough, bounced);
+    // From higher up the street's own mirror makes way for the picture all surfaces share. See needsMirror in view.ts.
+    vec3 seen = mirror > 0.0 ? mirrored(place, n, look, rest) * mirror : vec3(0.0);
+    if (mirror <= 0.0 || wetOn < 1.0) seen = mix(reflected(place + flat_ * 0.45, way, rough, bounced), seen, mirror > 0.0 ? wetOn : 0.0);
     // Cracks and folds don't mirror the open street.
-    c += f * seen * (mirror > 0.0 ? mirror : 1.0);
+    c += f * seen;
     c += f * thoughts(place, way) * (1.0 - rough) * 3.0;
     return c;
   }
@@ -194,7 +196,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
             color = mix(color, color * 0.45, pool);
             rough = mix(mix(rough, rough * 0.42 + 0.06, damp), 0.025, pool);
             // Water is thin at its rim and can't wave there.
-            if (wetOn > 0.5 && pool > 0.0) ripple = waves(p, px, py, pool, time, rest) + (ground ? stirred(p, max(length(px), length(py)), time) * pool : vec2(0.0));
+            if (wetOn > 0.0 && pool > 0.0) ripple = waves(p, px, py, pool, time, rest) + (ground ? stirred(p, max(length(px), length(py)), time) * pool : vec2(0.0));
             lean *= 1.0 - pool;
             if (ground) mirror = 1.0;
           } else if (ground) mirror = 1.0;
@@ -223,7 +225,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
         // Bumps in light that comes from one side. The probes know which.
         vec3 flat_ = air(vPlace + n0 * 0.45, n0), bent = air(vPlace + n0 * 0.45, n);
         bounced *= clamp((bent + 0.004) / (flat_ + 0.004), 0.3, 2.2);
-        if (wetOn < 0.5) mirror = 0.0;
+        if (wetOn <= 0.0) mirror = 0.0;
         vec3 c = lit(vPlace, n0, n, look, color, rough, metal, bounced, mirror, rest);
 
         if (vSkin == 22) c = (room >= 0 ? ROOM_LAMP[room] : vec3(1.0)) * lamps;

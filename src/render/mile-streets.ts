@@ -150,6 +150,11 @@ export class MileStreets {
     this.scatter.update(eye, seen, wet, [0.006, 0.0025, 0.0012][level], SMALL[level]);
   }
 
+  /** See `Props`. */
+  lighten(on: boolean): void {
+    for (const s of [this.scatter, this.rail.scatter, this.climbers.scatter]) s.lighten(on);
+  }
+
   private tend(eye: Vector3, level: number): void {
     const moved = this.last.distanceToSquared(eye), jumped = moved > 3600;
     if (moved > 16 || level !== this.level || this.fresh) {

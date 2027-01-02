@@ -22,6 +22,12 @@ const MIDDLE: readonly Theme[] = ['bath', 'skate', 'clock', 'batting', 'market',
 const SMALL: readonly Theme[] = ['court', 'fox', 'plots', 'play', 'chess', 'stalls', 'fountain', 'court', 'play', 'figure'];
 /** What lies on the k-th piece of open land of its size. */
 export const themeOf = (w: number, d: number, k: number): Theme => (Math.min(w, d) > 60 ? LARGE : Math.min(w, d) > 35 ? MIDDLE : SMALL)[k % (Math.min(w, d) > 60 ? 6 : Math.min(w, d) > 35 ? 6 : 10)];
+/** The same for a part of the city with tastes of its own: the next of its places that there is room for. */
+export function themeIn(list: readonly Theme[], w: number, d: number, k: number): Theme {
+  const small = Math.min(w, d), size = small > 74 && Math.max(w, d) > 74 ? LARGE : small > 35 ? MIDDLE : SMALL;
+  const own = list.filter((t) => size.includes(t));
+  return (own.length ? own : size)[k % (own.length || size.length)];
+}
 /** For the map: what kind of place it is. */
 export const THEMES: Record<Theme, { en: string; ja: string; what: string }> = {
   garden: { en: 'Garden', ja: '庭園', what: 'Garden' }, shrine: { en: 'Shrine', ja: '神社', what: 'Shrine' }, fair: { en: 'Fairground', ja: '遊園地', what: 'Fairground' }, arch: { en: 'Park', ja: '公園', what: 'Park' }, pagoda: { en: 'Temple', ja: '寺', what: 'Temple' }, sports: { en: 'Sports Park', ja: '運動公園', what: 'Sports Park' },

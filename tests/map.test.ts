@@ -6,7 +6,7 @@ describe('the shops of the mile', () => {
   const all = [...shopsOf().values()].flat();
   it('fill the streets, the same way every time', () => {
     expect(all.length).toBeGreaterThan(8000);
-    expect([...fill(mile().houses).values()].flat()).toEqual(all);
+    expect([...fill(mile()).values()].flat()).toEqual(all);
   });
   it('stand inside their front', () => {
     const houses = new Map(mile().houses.map((h) => [h.seed, h]));

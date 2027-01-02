@@ -1,6 +1,7 @@
 import { beside, COMMON } from './affinity.ts';
 import { frontsOf, onSide } from './fronts.ts';
-import { mile, type House, type Quarter } from './plan.ts';
+import { CITY_DISTRICTS } from '../city/districts.ts';
+import { mile, type House, type Mile, type Quarter } from './plan.ts';
 import { dice } from './tower.ts';
 import { CALLED, TRADE_IDS, TRADES, type Trade } from './trades.ts';
 
@@ -41,6 +42,10 @@ const TASTE: Record<Quarter, Taste> = {
 /** How many of ten fronts are a shop that is open, and how many keep their shutters down. The rest are doors and bare walls. */
 const LIT: Record<Quarter, number> = { money: 0.5, homes: 0.6, old: 0.74, works: 0.3 };
 
+/** The same for a house anywhere in the city. */
+const tasteOf = (h: House): Taste => (h.district ? CITY_DISTRICTS[h.district].taste : TASTE[h.quarter]);
+const litOf = (h: House): number => (h.district ? CITY_DISTRICTS[h.district].shops : LIT[h.quarter]);
+
 const NEAR = 40;
 /** How far a street of one trade goes from its middle. At 300 meters, nothing is left of a cluster in either city. */
 const REACH = 52;
@@ -58,7 +63,7 @@ function nuclei(houses: readonly House[]): Map<string, { k: number; x: number; z
     const wanted = (COMMON[id] / 1000) * whole / 9;
     for (let n = 0, tries = 0; n < wanted && tries < wanted * 12; tries++) {
       const h = some[Math.floor(rnd() * some.length)];
-      if (rnd() * 3 > (TASTE[h.quarter][id] ?? 1) || rnd() > wanted - n) continue;
+      if (rnd() * 3 > (tasteOf(h)[id] ?? 1) || rnd() > wanted - n) continue;
       n++;
       const [x, z] = [(h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2];
       for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
@@ -75,15 +80,15 @@ function nuclei(houses: readonly House[]): Map<string, { k: number; x: number; z
  * Gives every front a shop, one after the other down each street. What stands within 40 meters already makes some kinds likelier, by as much
  * as it does in Manhattan and Tokyo, and so book shops find each other, and karaoke finds the bars.
  */
-export function fill(houses: readonly House[]): Map<number, Shop[]> {
+export function fill({ houses, props }: Pick<Mile, 'houses' | 'props'>): Map<number, Shop[]> {
   const out = new Map<number, Shop[]>();
   const grid = new Map<string, Shop[]>();
   const cell = (x: number, z: number): string => `${Math.floor(x / NEAR)} ${Math.floor(z / NEAR)}`;
   const streets = nuclei(houses);
-  const blocked = atWalls();
+  const blocked = atWalls(props);
   const chance = new Float32Array(TRADE_IDS.length);
   const pull = new Float32Array(TRADE_IDS.length);
-  const choose = (x: number, z: number, quarter: Quarter, floor: number, rnd: () => number): Trade => {
+  const choose = (x: number, z: number, taste: Taste, floor: number, rnd: () => number): Trade => {
     pull.fill(0);
     const near: { s: Shop; far: number }[] = [];
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of grid.get(cell(x + i * NEAR, z + j * NEAR)) ?? []) {
@@ -103,7 +108,7 @@ export function fill(houses: readonly House[]): Map<number, Shop[]> {
     let sum = 0;
     TRADE_IDS.forEach((id, k) => {
       const { up } = TRADES[id];
-      chance[k] = COMMON[id] ** 0.72 * (TASTE[quarter][id] ?? 1) * (floor > 0 ? up : 1 - up) * Math.exp(Math.min(4.6, pull[k]));
+      chance[k] = COMMON[id] ** 0.72 * (taste[id] ?? 1) * (floor > 0 ? up : 1 - up) * Math.exp(Math.min(4.6, pull[k]));
       sum += chance[k];
     });
     let at = rnd() * sum;
@@ -123,11 +128,11 @@ export function fill(houses: readonly House[]): Map<number, Shop[]> {
         const stairs = doors.includes(i);
         const floors = Math.min(5, Math.floor((h.top - 4.2) / 3));
         for (const floor of stairs ? Array.from({ length: floors }, (_, k) => k + 1) : [0]) {
-          if (rnd() > (floor ? 0.55 : LIT[h.quarter])) continue;
+          if (rnd() > (floor ? 0.55 : litOf(h))) continue;
           const along = (i + 0.5) * wide;
           const [x, z] = onSide(f, along, 0);
           if (floor === 0 && blocked(x, z)) continue;
-          const trade = choose(x, z, h.quarter, floor, rnd);
+          const trade = choose(x, z, tasteOf(h), floor, rnd);
           const card = TRADES[trade];
           const [en, ja] = CALLED[Math.floor(rnd() * CALLED.length)];
           const [a, b] = card.names[Math.floor(rnd() * card.names.length)];
@@ -145,9 +150,9 @@ export function fill(houses: readonly House[]): Map<number, Shop[]> {
 }
 
 /** What leans on the walls and came first: nobody opens a shop behind a row of vending machines. */
-function atWalls(): (x: number, z: number) => boolean {
+function atWalls(props: Mile['props']): (x: number, z: number) => boolean {
   const at = new Map<string, [number, number][]>();
-  for (const { file, at: [x, , z] } of mile().props) if (file === 'vending' || file === 'capsules' || file === 'newsrack' || file === 'tub') {
+  for (const { file, at: [x, , z] } of props) if (file === 'vending' || file === 'capsules' || file === 'newsrack' || file === 'tub') {
     const key = `${Math.floor(x / 4)} ${Math.floor(z / 4)}`;
     at.set(key, [...(at.get(key) ?? []), [x, z]]);
   }
@@ -157,6 +162,10 @@ function atWalls(): (x: number, z: number) => boolean {
 /** Three of five towers in the money quarter have a hall of glass instead of shops. */
 export const lobbyAt = (h: House): boolean => h.quarter === 'money' && h.seed % 5 < 3;
 
-let all: Map<number, Shop[]> | null = null;
-/** Every shop of the mile, by the seed of its house. */
-export const shopsOf = (): Map<number, Shop[]> => (all ??= fill(mile().houses));
+const all = new WeakMap<Mile, Map<number, Shop[]>>();
+/** Every shop of the mile, or of another tile, by the seed of its house. */
+export function shopsOf(plan: Mile = mile()): Map<number, Shop[]> {
+  let map = all.get(plan);
+  if (!map) all.set(plan, (map = fill(plan)));
+  return map;
+}

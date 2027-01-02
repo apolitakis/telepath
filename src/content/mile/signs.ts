@@ -1,9 +1,10 @@
+import { CITY_DISTRICTS } from '../city/districts.ts';
 import { frontsOf, onSide } from './fronts.ts';
 import { long, type Face } from './letters.ts';
 import { openName } from './names.ts';
 import { PHRASES } from './phrases.ts';
 import { placeOf } from './places.ts';
-import { mile, type House } from './plan.ts';
+import { mile, type House, type Mile } from './plan.ts';
 import { shopsOf, type Shop } from './shops.ts';
 import { dice } from './tower.ts';
 import { TRADES, type Group, type Trade } from './trades.ts';
@@ -127,8 +128,9 @@ const BOARDS = [[2.4, 0.7], [3.4, 0.9], [5, 1.1]] as const;
 const LARGE = [[2.6, 11], [3.2, 16], [7, 2.4], [9, 3]] as const;
 /** How many of ten shops hang a blade or a board over their front, besides the board on it. */
 const MANY: Record<House['quarter'], number> = { money: 3, homes: 4, old: 7, works: 2.5 };
+const manyOf = (h: House): number => (h.district ? CITY_DISTRICTS[h.district].signs : MANY[h.quarter]);
 
-function hang(): MileSign[] {
+function hang(plan: Mile): MileSign[] {
   const out: MileSign[] = [];
   let last = -1;
   const make = (s: Parameters<typeof write>[0], at: [number, number, number], [wide, high]: readonly [number, number], yaw: number, both: boolean, wall: number, rnd: () => number, power = 1, only?: SignKind): void => {
@@ -146,8 +148,8 @@ function hang(): MileSign[] {
     const rim = kind === 'tubes' ? (s.trade && TRADES[s.trade].group === 'night' && rnd() < 0.4 ? 2 : rnd() < 0.5 ? 1 : 0) : kind === 'box' && rnd() < 0.3 ? 1 : 0;
     out.push({ at, wide, high, yaw, kind, back, ink, both, wall, band: glows ? 0 : band, rim, lines: glows && band ? lines.map((l) => ({ ...l, back: false })) : lines, power });
   };
-  const shops = shopsOf();
-  for (const h of mile().houses) {
+  const shops = shopsOf(plan);
+  for (const h of plan.houses) {
     const rnd = dice(h.seed * 71 + 13);
     const fronts = frontsOf(h);
     /** What hangs over each side already: from where to where, and how high. */
@@ -171,7 +173,7 @@ function hang(): MileSign[] {
       const [x, z] = onSide(f, s.along, 0.215);
       make(s, [x, 2.89, z], [wide, 0.48], turn, false, 0, rnd, s.open ? 0.8 : 0.1, rnd() < 0.3 ? 'paint' : 'box');
       const lively = TRADES[s.trade].group === 'night' || TRADES[s.trade].group === 'drinks' ? 1.5 : 1;
-      if (rnd() * 10 > MANY[h.quarter] * lively) continue;
+      if (rnd() * 10 > manyOf(h) * lively) continue;
       const room = h.top - 4.6, k = Math.floor(rnd() * 3);
       const power = s.open ? 1 : 0.15;
       if (rnd() < 0.6) {
@@ -190,7 +192,7 @@ function hang(): MileSign[] {
     }
     // Now and then something that the whole street can read.
     fronts.forEach((f, side) => {
-      if (h.sides[side] !== 'street' || f[3] < 16 || rnd() > 0.022 * MANY[h.quarter] + 0.08) return;
+      if (h.sides[side] !== 'street' || f[3] < 16 || rnd() > 0.022 * manyOf(h) + 0.08) return;
       const k = Math.floor(rnd() * 4), size = LARGE[k];
       const room = h.top - 10 - size[1];
       if (room <= 0) return;
@@ -203,7 +205,7 @@ function hang(): MileSign[] {
     });
   }
   // What a place calls itself, where it faces the street.
-  for (const o of mile().open) {
+  for (const o of plan.open) {
     if (o.kind === 'parking') continue;
     const rnd = dice(o.seed * 19 + 3), name = openName(o.seed, o.kind, o.theme);
     for (const p of placeOf(o).pieces) {
@@ -222,5 +224,10 @@ function hang(): MileSign[] {
 }
 /** What the eight kinds of stalls sell, in the order of `wares` in src/render/dress/places.ts. */
 const STALLS: readonly (readonly [string, string])[] = [['Yakitori', '焼き鳥'], ['Goldfish', '金魚'], ['Masks', 'お面'], ['Fruit', '果物'], ['Cotton Candy', '綿菓子'], ['Dumplings', '餃子'], ['Skewers', '串焼き'], ['Pinwheels', '風車']];
-let all: MileSign[] | null = null;
-export const mileSigns = (): readonly MileSign[] => (all ??= hang());
+const all = new WeakMap<Mile, MileSign[]>();
+/** All signs of the square mile, or of another tile. */
+export function mileSigns(plan: Mile = mile()): readonly MileSign[] {
+  let list = all.get(plan);
+  if (!list) all.set(plan, (list = hang(plan)));
+  return list;
+}

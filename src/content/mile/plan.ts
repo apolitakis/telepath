@@ -1,3 +1,4 @@
+import type { DistrictId, Look } from '../city/districts.ts';
 import { ALONG, AW, CW, placed, ROAD } from '../district.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
@@ -17,7 +18,7 @@ export const INNER = 118;
 
 /** A street: where its middle is, half its road, and how far from the middle its houses start. */
 export interface Street { at: number; road: number; line: number }
-type Rect = readonly [x0: number, z0: number, x1: number, z1: number];
+export type Rect = readonly [x0: number, z0: number, x1: number, z1: number];
 
 export type Quarter = 'money' | 'homes' | 'old' | 'works';
 /** What a front of a house faces. */
@@ -33,6 +34,11 @@ export interface House {
   tower: Tower | null;
   /** What stands on the roof of the low part, in the world. */
   things: readonly Thing[];
+  /** Which part of the city it belongs to and what it is built of. Houses of the square mile have neither. */
+  district?: DistrictId;
+  look?: Look;
+  /** A roof that isn't flat: how much higher its ridge is, and which way that runs. */
+  ridge?: { kind: 'gable' | 'saw'; high: number; way: 'x' | 'z' };
 }
 /** A lot without a house. */
 export interface Open { at: Rect; kind: 'square' | 'park' | 'parking'; seed: number; /** What the city made of it, see places.ts. Nothing on a parking lot. */ theme: Theme }
@@ -147,6 +153,16 @@ function rimOf({ x0, z0, x1, z1, top }: House): Box[] {
   return ([[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]] as const).map(([a, b, c, e]) => box(a, top, b, c, top + h, e, 'trim', { hidden: true }));
 }
 
+/** A roof with a slope, as steps one can stand on. */
+function ridgeOf({ x0, z0, x1, z1, top, ridge }: House): Box[] {
+  const { kind, high, way } = ridge!;
+  const [a, b] = way === 'x' ? [z0, z1] : [x0, x1];
+  const on = (from: number, to: number, y: number): Box => (way === 'x' ? box(x0, top, from, x1, top + y, to, 'trim', { hidden: true }) : box(from, top, z0, to, top + y, z1, 'trim', { hidden: true }));
+  if (kind === 'gable') return [0.14, 0.38, 0.62, 0.86].map((k) => on(a + ((b - a) / 2) * k * 0.96, b - ((b - a) / 2) * k * 0.96, high * (k + 0.06)));
+  const n = Math.max(1, Math.round((b - a) / 9)), wide = (b - a) / n;
+  return Array.from({ length: n }, (_, i) => [0.1, 0.35, 0.6, 0.85].map((k) => on(a + (i + k) * wide, a + (i + 1) * wide, high * (k + 0.05)))).flat();
+}
+
 /** What a thing in the street keeps free, half as wide, how high, and from where to where it goes forward. */
 const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
   vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 1.4, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], van: [0.76, 1.98, -1.72, 1.74], bags: [0.5, 0.7, 0, 0.9], newsrack: [0.45, 1.25, 0, 0.5],
@@ -165,7 +181,7 @@ function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
 const LIGHTS = [0xffd2a0, 0xffe6cc, 0xffdab0, 0xdbe8ff];
 
 /** Everything along one side of a street, from one crossing to the next. `ax` goes along the street. */
-function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Street, side: -1 | 1, way: 'ns' | 'ew', from: number, to: number, seed: number): void {
+export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Street, side: -1 | 1, way: 'ns' | 'ew', from: number, to: number, seed: number, color = LIGHTS[seed % 4]): void {
   const at = (along: number, off: number): [number, number] => (way === 'ns' ? [s.at + side * off, along] : [along, s.at + side * off]);
   /** The turn of something that looks at the road. */
   const road = way === 'ns' ? (side < 0 ? 90 : -90) : side < 0 ? 0 : 180;
@@ -177,7 +193,6 @@ function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Stree
   if (long < 16) return;
   const edge = s.road + 0.5;
   const wall = s.line - 0.05;
-  const hue = LIGHTS[seed % 4];
   const n = Math.max(1, Math.round(long / 27));
   const taken: number[] = [];
   /** So narrow that people squeeze past whatever stands there. */
@@ -185,7 +200,7 @@ function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Stree
   for (let i = 0; i < n; i++) {
     const along = from + ((i + (side < 0 ? 0.3 : 0.7)) / n) * long;
     const [x, z] = at(along, edge);
-    out.lamps.push({ x, z, turn: road, color: hue });
+    out.lamps.push({ x, z, turn: road, color });
     taken.push(along);
   }
   const clear = (along: number, r: number): boolean => along > from + r + 3 && along < to - r - 3 && taken.every((t) => Math.abs(t - along) > r + 0.8);
@@ -305,6 +320,13 @@ function lay(): Mile {
     const [u, v] = [a.road + 0.5, b.road + 4.4];
     furniture.props.push({ file: 'signal', at: [a.at - u, 0, b.at + v], turn: 0 }, { file: 'signal', at: [a.at + u, 0, b.at - v], turn: 180 }, { file: 'signal', at: [a.at + a.line - 0.4, 0, b.at + b.road + 0.5], turn: 90 }, { file: 'signal', at: [a.at - a.line + 0.4, 0, b.at - b.road - 0.5], turn: -90 });
   }
+  return finish({ ns, ew, blocks, houses, open, ground, ...furniture });
+}
+
+/** What a plan has before anybody lives there. */
+export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[] }
+/** Fills alleys and empty lots, and puts up everything one can bump into. */
+export function finish({ ns, ew, blocks, houses, open, ground, ...furniture }: Draft): Mile {
   // Alleys collect what nobody wants to see from the street.
   for (const h of houses) {
     const r = dice(h.seed * 17 + 5);
@@ -343,7 +365,7 @@ function lay(): Mile {
     if (free.some((f, k) => f && h.sides[k] === 'joined')) houses[i] = { ...h, sides: h.sides.map((side, k) => (free[k] && side === 'joined' ? 'alley' : side)) as [Side, Side, Side, Side] };
   });
   const props: Prop[] = [...furniture.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
-  const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...rimOf(h), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
+  const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...(h.ridge ? ridgeOf(h) : rimOf(h)), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
   return { ns, ew, blocks, houses, open, lamps: furniture.lamps, props, ground, solids: [...ground, ...walls, ...pieces, ...props.flatMap(footOf)] };
 }
 /** A box's corners from a rectangle of ground. */

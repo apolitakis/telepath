@@ -1501,6 +1501,7 @@ export interface Handle {
   controls: Controls;
   clock: Clock;
   pages: Pages;
+  map: CityMap;
   poses: Record<string, Pose>;
   /** What the police know, 0 to 5. */
   want(level: number): void;
@@ -1535,6 +1536,7 @@ window.telepath = {
   controls,
   clock,
   pages,
+  map,
   poses: POSES,
   want: (level) => { police(); want(world, level); },
   race,

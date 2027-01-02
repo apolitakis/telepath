@@ -304,7 +304,9 @@ export class Pages {
   /** One step of a choice, from arrow keys or a stick. */
   move(dx: number, dy: number): void {
     if (!this.open || this.rows.length === 0) return;
-    if (dy !== 0) {
+    // A page with nothing to choose from scrolls instead.
+    if (dy !== 0 && this.rows.length === 1) this.root.querySelector('.strip')?.scrollBy({ top: dy * 120, behavior: 'smooth' });
+    else if (dy !== 0) {
       this.at = (this.at + dy + this.rows.length) % this.rows.length;
       this.mark();
     } else if (dx !== 0) this.rows[this.at].e.dispatchEvent(new CustomEvent('change-by', { detail: dx }));

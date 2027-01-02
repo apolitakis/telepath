@@ -22,8 +22,8 @@ The hue is what they gave away. The cry is how it sounds when it comes back: eve
 
 | Power | How | What it does |
 |---|---|---|
-| **Burst** | Basic: press the right hand. All: right hand of Vivid | A wide blast, 13 meters. Up close it throws everybody in front of you and takes helmets off, far off it only shakes them. It opens doors, and at the ground it lifts you |
-| **Stream** | Basic: keep holding the right hand. All: left hand of Vivid | 11 meters, for as long as Focus lasts, about four seconds. It fills people with color, and you see them light up. Somebody full runs over, and that fills whoever stands close by. A crowd goes off like a string of firecrackers |
+| **Burst** | Basic: **E**, and **RB** on a controller. All: right hand of Vivid | A wide blast, 13 meters. Up close it throws everybody in front of you and takes helmets off, far off it only shakes them. It opens doors, and at the ground it lifts you |
+| **Stream** | Basic: hold **F**, or **RB** on a controller. All: left hand of Vivid | 11 meters, for as long as Focus lasts, about four seconds. It fills people with color, and you see them light up. Somebody full runs over, and that fills whoever stands close by. A crowd goes off like a string of firecrackers |
 | **Chain Lightning** | What Burst becomes at level 10, see `docs/GROWTH.md` | From up to three people the burst hit, lightning runs to the next one near them and on, 5 to 14 times. It fills whoever it strikes with the feeling it carries |
 | **Ink and sparks** | By themselves | Every power of every set throws out strands of ink and neon sparks where it happens, in the color of the power. How many: `SPARKS` in `src/render/vivid.ts` |
 | **Restored color** | By itself | Where a power went off, things look as they would in a better city: their own colors, more light, less haze. It is a filter and never paint, has no edge, and goes after 24 to 40 seconds |

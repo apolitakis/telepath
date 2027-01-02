@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Controls } from '../src/app/controls.ts';
 import { loadSettings } from '../src/app/settings.ts';
-import { casts, CASTS, FREE, QUICK } from '../src/content/keys.ts';
+import { casts, CASTS, FREE, QUICK } from '../src/app/casts.ts';
 import { GUNS, KINDS } from '../src/content/index.ts';
 import { tally } from '../src/sim/growth.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';

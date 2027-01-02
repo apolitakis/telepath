@@ -97,8 +97,8 @@ async function withKeys(): Promise<void> {
   await until('after Esc the mouse does not turn the view', new Function(`return window.telepath.controls.yaw !== ${turned}`) as () => boolean);
   await page.keyboard.press('KeyW');
   await until('after Esc the mouse is not caught again', () => document.pointerLockElement !== null);
-  await page.keyboard.press('Tab');
-  await until('Tab does not open the powers', () => document.querySelector('.lab') !== null);
+  await page.keyboard.press('Backquote');
+  await until('the key under Esc does not open the debug menu', () => document.querySelector('.lab') !== null);
   const s = await page.evaluate(() => window.telepath!.stats());
   if (s.calls > MAX_DRAWS) problems.push(`${s.calls} draw calls, over ${MAX_DRAWS}`);
   if (s.triangles > MAX_TRIANGLES) problems.push(`${s.triangles} triangles, over ${MAX_TRIANGLES}`);

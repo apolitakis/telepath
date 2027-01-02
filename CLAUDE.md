@@ -27,7 +27,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - **Comfort:** strong effects have levels, and the default is what most people want. The camera doesn't shake by default
 - **Interface:** it must not look LLM-built. One frame deep, one solid button per screen, about eight words per description, tooltips for the rest
 - **Words:** menus, tutorials and messages read like a shipped game's, plain and conventional. Alex asked for it on 1 January. Every string follows `docs/WRITING.md`, and `node tools/menus.ts` takes pictures of all pages
-- **Controls:** mouse and keyboard and a controller both work from the first build
+- **Controls:** mouse and keyboard and a controller both work from the first build. Which key does what: `docs/CONTROLS.md`
 - **Speed:** a new option that costs frames gets an entry in `PRESETS` in `src/app/settings.ts`. What costs what, on which machine: `docs/SPEED.md`
 - **Testing:** look for bugs, not balance. Bots can't show that something is fun, so fun stays unproven until Alex has played
 

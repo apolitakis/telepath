@@ -1,4 +1,4 @@
-import type { Lit } from '../content/keys.ts';
+import type { Lit } from '../app/casts.ts';
 import { h } from './dom.ts';
 import { prompt, type Action, type Device } from './prompts.ts';
 

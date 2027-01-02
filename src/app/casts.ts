@@ -1,10 +1,10 @@
-import type { Quick } from '../app/controls.ts';
+import type { Quick } from './controls.ts';
 import { POWERS, type PowerId } from '../sim/growth.ts';
 import { grownTo, knows, type Known } from '../sim/known.ts';
 import type { World } from '../sim/world.ts';
 import type { Action } from '../ui/prompts.ts';
-import { EXTRA, POWER } from './growing.ts';
-import { INK, type InkId } from './inks.ts';
+import { EXTRA, POWER } from '../content/growing.ts';
+import { INK, type InkId } from '../content/inks.ts';
 
 /** Every power that has a key, in the order of the keyboard, and the color its key takes once you have it. */
 interface Cast { id: Known; action: Action; ink: InkId; grown?: InkId }

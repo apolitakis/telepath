@@ -1,4 +1,4 @@
-import { FREE, type Lit } from '../content/keys.ts';
+import { FREE, type Lit } from '../app/casts.ts';
 import { h } from './dom.ts';
 import { ACTIONS, keyName } from './prompts.ts';
 

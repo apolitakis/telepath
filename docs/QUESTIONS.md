@@ -2,6 +2,8 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Is C right for Black Hole, and F for Stream?** Default: yes, since both are held and the index finger is free while you run ahead. Z and X have what you use least. `ACTIONS` in `src/ui/prompts.ts`
+- **Should Stream and Black Hole wait for Keepsakes?** Default: yes, two and about six of them. `NEEDS` in `src/sim/known.ts`
 - **Do the names fit: Mako for the friend, Hale for the government, Iris for the senior mage, Hato for the side content, hue for the magic and Afterglow for the group?** Default: yes
 - **Do the callers talk too much?** Default: everyday calls rest for one to four minutes each, and small talk waits until nothing has happened for a minute
 - **Should you be able to break a tower's window and land in the room behind it?** Default: no, the glass holds. The rooms are furnished now, so it's within reach

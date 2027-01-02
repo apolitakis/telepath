@@ -38,7 +38,7 @@ import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { ACTIONS, keycap, padcap, prompt, sentence, type PadButton } from '../ui/prompts.ts';
 import { Keys } from '../ui/keys.ts';
 import { Ring } from '../ui/ring.ts';
-import { casts, lit, QUICK } from '../content/keys.ts';
+import { casts, lit, QUICK } from './casts.ts';
 import { knows, type Known } from '../sim/known.ts';
 import { Voices } from '../ui/voices.ts';
 import { CityMap } from '../ui/citymap.ts';
@@ -630,7 +630,7 @@ function tick(from: InputFrame): void {
     else if (e.what === 'leap' && lucid(world) && world.growth.moves.has('fly')) first('leap', 'Press Jump again in mid-air to Fly', 3);
     else if (e.what === 'crawl') first('crawl', 'Bullet Time drains Focus while active', 3);
     else if (e.what === 'stopped') first('stopped', h('span', null, ...sentence('Press {right} to return the bullets', controls.device)), 3);
-    else if (e.what === 'bloom' && basic()) knows(world, 'pour') && first('bloom', h('span', null, ...sentence('Hold {pour} to Stream', controls.device)), 2.6);
+    else if (e.what === 'bloom' && basic() && knows(world, 'pour')) first('bloom', h('span', null, ...sentence('Hold {pour} to Stream', controls.device)), 2.6);
     else if (e.what === 'orb' && e.how < 0.9) first('orb', 'Hold the button longer for a larger Black Hole', 2.8);
     else if (e.what === 'summon') first('summon', 'Meteors fall where you look for as long as you hold', 3);
     else if (e.what === 'gulp') first('gulp', 'Each bullet it swallows makes the blast stronger', 3);
@@ -1560,6 +1560,8 @@ function lights(): void {
   }
   [had, hadIn, hadAt] = [now, world.people, world.growth.strength];
   const on = controls.device === 'keys' && keyed() && !pages.open && !starting && !demo.on && (settings.keys === 2 || (settings.keys === 1 && real < glow.until));
+  // Gone at once behind a page or the wheel, and softly otherwise.
+  keyboard.root.hidden = pages.open !== null || ring.open;
   keyboard.root.classList.toggle('on', on);
   if (on) keyboard.draw(all, all.find((p) => p.id === quickId()), glow.keys);
 }

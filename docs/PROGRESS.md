@@ -76,12 +76,17 @@
 
 That thread looks at the document `play/last` in the page's database first. The game writes the time there every minute it is played. Less than ten minutes old means somebody is playing, so the update waits. After an update the game goes on at the same spot (`src/app/stay.ts`). `play/open` has the last time it was opened and how many seconds loading took; without the seconds, it never got to the title.
 
-**The same thread keeps the queue for pushes to `main`**, because several threads used to check at once and then had to join and check again. Write to it before your last join with `main`. When it says it's your turn: join, run `npm run check`, push, and tell it that you're in, or give the turn back. A turn is about 12 minutes. Small pushes that change only docs need no turn.
+**The same thread also joins all work into `main`.** Nobody else pushes there. Push finished work to your own branch, run types, lint and the tests of what you touched, look at your pictures, then write to that thread which branch is ready and what's in it. It joins several branches, runs `npm run check` once for all, pushes and updates the page, about every half hour. It leaves out what breaks the check and says so. Pushes that change only docs may go straight to `main`.
 
-One version of it holds 256 MiB, all files together, and refuses a publish that goes over. Alex's rule is to add detail and not to worry about file size, so make room without taking detail away. `npm run build` says how much is left.
+**Two builds.** `npm run build` is the full game, which the Windows program gets, and has no limit on size (Alex, 2 January: "an offline exe that has less stuff on the webpage to let you keep testing quickly"). `npm run page` makes the page's copy of it in `dist-page`:
 
-- **More room, ready to use once the page allows it:** the page has a store of its own with 1 GB. `node tools/store.ts` says which large models to upload there, and `node tools/store.ts move` takes them out of `dist` and tells the page where they are, after which 139 MB are free (2 January). Tried in a browser here with a pretend store. Only the real page can say whether it lets the game read from there, and the answer comes in `play/store`. Only the thread that updates the page does this, and nothing in the game changes for anybody else
-- Publish files from `dist`, never from `public`: models there are squeezed to about half
+- What only the program should have goes into `public/full`. The page leaves it out, so the game has to run without it
+- One version of the page holds 256 MiB. The page's own store holds 1 GB more, and the largest models come from there, by their content (`tools/store.json`, `tools/page.ts`). Nothing in the game knows about it. `play/open` lists what the store failed to give
+- The store takes `.webp`, `.glb`, `.jpg` and `.png`, and no `.avif`, `.ktx2` or `.flac`. Alex's page answered on 2 January that the game may read from it
+
+How the files are packed:
+
+- Files for the page come from `dist-page`, never from `public`: models there are squeezed to about half
 - The recordings are FLAC, a third of the WAV, sample for sample
 - The build packs the light in `light` by a third more, to the last bit the same. The files in `public` stay plain KTX2
 - `IDLE` in `tools/pack.ts` leaves out models that no map shows
@@ -91,7 +96,6 @@ One version of it holds 256 MiB, all files together, and refuses a publish that 
 - People's pictures stay WebP. As AVIF, at a quality where faces and cloth hold up, they saved only 1.1 of 22 MB, and each new writing loses a little
 - Nearly all pictures in models are AVIF. Cars, hydrants and loose parts of guns followed on 2 January, mask and all, which saved 2.9 MB. Three bought models (`umbrella`, `plant-low`, `plant-tall`) stay WebP, since `tools/forge/lighter.py` makes them no smaller. Walls and ground are AVIF too, two pictures in one model file without shapes (`tools/surfaces.py`), since the page refuses AVIF files of their own. That saved 8 MB
 - Corners in models go by steps of an eighth of a millimeter (`COARSE` in `tools/pack.ts`), except in hands and guns. Before that it was a sixteenth, which took 3 MB more
-- Next, when it's full again: the page's assets have 1 GB of their own. They take `.webp`, `.glb`, `.jpg` and `.png`, and no `.avif`, `.ktx2` or `.flac`. Nobody knows yet whether the game may read them there, so `src/app/probe.ts` asks once while Alex plays and leaves the answer in `play/store` in the page's database. Until then, count on the page's own files only
 
 ## Not verified
 

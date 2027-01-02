@@ -16,7 +16,7 @@ describe('the city around the mile', () => {
   it('makes a tile the same way every time', () => {
     for (const [i, j] of some) {
       const t = tile(i, j)!;
-      expect(lay(i, j, t.id)).toEqual(t.plan);
+      expect(lay(i, j)).toEqual(t.plan);
     }
   });
   it('gives every house in the city a number of its own, a place inside its tile, and no neighbor inside it', () => {

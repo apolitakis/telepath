@@ -10,6 +10,7 @@ import type { Mile } from '../content/mile/index.ts';
 import { streetPaint } from './markings.ts';
 import { nightBlock } from './night-paint.ts';
 import { SKINS } from './night-surfaces.ts';
+import { outlinedCorners } from './outlined.ts';
 
 
 const paint = { value: SKINS.map(() => new Color()) };
@@ -65,14 +66,21 @@ export function blockMesh({ boxes, sheet: light }: Area): Mesh<BufferGeometry, S
     const way = (f.axis === 2 ? 1 : -1) * f.sign > 0;
     index.set(way ? [q, q + 1, q + 2, q, q + 2, q + 3] : [q, q + 2, q + 1, q, q + 3, q + 2], i * 6);
   });
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(position, 3));
-  g.setAttribute('normal', new BufferAttribute(normal, 3, true));
-  g.setAttribute('sheet', new BufferAttribute(sheet, 2));
-  g.setAttribute('edges', new BufferAttribute(edges, 4));
-  g.setAttribute('foot', new BufferAttribute(foot, 2));
-  g.setAttribute('skin', new BufferAttribute(skin, 1));
-  g.setIndex(new BufferAttribute(index, 1));
+  const g = new BufferGeometry(), more = outlinedCorners(boxes, n * 4), most = more.skin.length;
+  const joined = <T extends Float32Array | Int8Array | Uint8Array | Uint32Array>(a: T, b: readonly number[]): T => {
+    if (!b.length) return a;
+    const all = new (a.constructor as new (length: number) => T)(a.length + b.length);
+    all.set(a);
+    all.set(b, a.length);
+    return all;
+  };
+  g.setAttribute('position', new BufferAttribute(joined(position, more.position), 3));
+  g.setAttribute('normal', new BufferAttribute(joined(normal, more.normal), 3, true));
+  g.setAttribute('sheet', new BufferAttribute(most ? joined(sheet, Array.from({ length: most * 2 }, () => 0)) : sheet, 2));
+  g.setAttribute('edges', new BufferAttribute(joined(edges, more.edges), 4));
+  g.setAttribute('foot', new BufferAttribute(joined(foot, more.foot), 2));
+  g.setAttribute('skin', new BufferAttribute(joined(skin, more.skin), 1));
+  g.setIndex(new BufferAttribute(joined(index, more.index), 1));
   const mesh = new Mesh(g, new ShaderMaterial({ uniformsGroups: [sharedBlock], uniforms: { ...shared, paint, grain, lamps, style, extra }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   mesh.frustumCulled = false;
   const across = faces.findIndex((f) => boxes[f.box].z0 > light.between);

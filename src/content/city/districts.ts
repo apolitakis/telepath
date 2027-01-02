@@ -3,13 +3,14 @@ import type { Quarter } from '../mile/plan.ts';
 import type { Theme } from '../mile/places.ts';
 import type { Trade } from '../mile/trades.ts';
 import type { Tower } from '../night.ts';
+import { crossing, shore } from './rivers.ts';
 
 /**
  * The parts of the city. Each is a set of rules for src/content/city/tile.ts: how wide its streets are, how its blocks are cut, how high and in
  * what it is built, and what people do there. The numbers come from docs/CITY-DATA.md, where Manhattan and Tokyo were measured, and
  * docs/WORLD.md says how to add one.
  */
-export type DistrictId = 'mid' | 'finance' | 'lofts' | 'garden' | 'shita' | 'neon' | 'works' | 'heights' | 'park';
+export type DistrictId = 'mid' | 'finance' | 'lofts' | 'garden' | 'shita' | 'neon' | 'works' | 'heights' | 'park' | 'airport' | 'docks';
 /** What a house is built of, which decides its walls, its windows and its roof. */
 export type Look = 'loft' | 'brick' | 'timber' | 'pencil' | 'stone' | 'shed' | 'slab' | 'mixed';
 type Span = readonly [from: number, to: number];
@@ -106,47 +107,89 @@ export const CITY_DISTRICTS: Record<DistrictId, District> = {
     block: [[180, 200], [180, 200]], narrow: [3, 2], wide: [3, 2], many: 0, lot: [[40, 50], 40], gap: [0, [0, 0]], empty: 100, looks: ['brick'], quarter: 'homes', floors: [1, 2], taste: {}, shops: 0, signs: 0,
     places: ['garden', 'shrine', 'sports', 'pagoda', 'arch', 'fair'], lamp: 0xffe6cc, ink: '#17352a',
   },
+  // These two have a plan of their own, see airport.ts and docks.ts. The rules for streets count for nothing there.
+  airport: {
+    id: 'airport', en: 'Tsubame Airport', ja: '燕空港', after: 'Haneda and LaGuardia: an island of concrete with a runway as long as it is',
+    block: [[180, 200], [180, 200]], narrow: [3, 2], wide: [3, 2], many: 0, lot: [[40, 50], 40], gap: [0, [0, 0]], empty: 100, looks: ['slab'], quarter: 'works', floors: [1, 2], taste: {}, shops: 0, signs: 0,
+    places: ['court'], lamp: 0xe8f0ff, ink: '#27313a',
+  },
+  docks: {
+    id: 'docks', en: 'East Docks', ja: '東埠頭', after: 'the container terminals of Oi and Newark',
+    block: [[180, 200], [180, 200]], narrow: [3, 2], wide: [3, 2], many: 0, lot: [[40, 50], 40], gap: [0, [0, 0]], empty: 100, looks: ['shed'], quarter: 'works', floors: [1, 2], taste: {}, shops: 0, signs: 0,
+    places: ['court'], lamp: 0xffb060, ink: '#3a3024',
+  },
 };
 
 /**
- * The city from above, one letter for every 400 meters, north on top. The sea is `~`, and `M` is the square mile with the crossing in its middle,
- * which has a plan of its own.
+ * The city from above, one letter for every 400 meters, north on top: `~` is the sea, `#` land, and `M` the square mile with the crossing in its
+ * middle, which has a plan of its own. `A` is the airport on its island, and `D` are the docks.
  */
 const CHART = `
-~hhhhhhhhsssssssssswww~~
-hhhhhhhhhsssssssssssww~~
-hhhhhhhhhsssssssssssww~~
-hhhhhhhhhhssssssssssww~~
-hhhhhhhhhhsssssssssswww~
-hhhhhPPhhmmkkksssssswww~
-~hhhhPPmmmmkkkksssswwww~
-~hhhcPPmmmmkkkkssswwwww~
-~cccccmmmmmkkkkssswwwwww
-~cccccmmmmmmkkkmsswwwwww
-~ccccccmmmMMMMmmmswwwwww
-~ccccccmmmMMMMmmmmwwwwww
-~~cccccmmmMMMMmmmlllwwww
-~~cccccccmMMMMmmllllwwww
-~~cccccccmmmmmmlllllwww~
-~~~cccclllmmmmlllllllww~
-~~~ccllllllmmlllllllwww~
-~~~~lllllllfffffllllww~~
-~~~~~lllllfffffffllll~~~
-~~~~~~lllffffffffflll~~~
-~~~~~~~llfffffffffll~~~~
-~~~~~~~~ffffffffffl~~~~~
-~~~~~~~~~ffffffff~~~~~~~
-~~~~~~~~~~fffff~~~~~~~~~`.trim().split('\n');
-const LETTERS: Record<string, DistrictId> = { h: 'heights', s: 'shita', w: 'works', m: 'mid', k: 'neon', c: 'garden', l: 'lofts', f: 'finance', P: 'park' };
+~#####################~~
+######################~~
+######################~~
+######################~~
+#######################~
+#######################~
+~######################~
+~######################~
+~#######################
+~#######################
+~#########MMMM##########
+~#########MMMM##########
+~~########MMMM##########
+~~########MMMM##########
+~~#####################~
+~~~###################DD
+~~~###################DD
+~~~~##################DD
+~~~~~################~~~
+AAAAA~###############~~~
+AAAAA~~~############~~~~
+AAAAA~~~###########~~~~~
+~~~~~~~~~########~~~~~~~
+~~~~~~~~~~#####~~~~~~~~~`.trim().split('\n');
 
 /** Tiles on each side, and how wide one is. */
 export const TILES = 24, TILE = 400;
 /** Half of a side of everything. */
 export const CITY_HALF = (TILES * TILE) / 2;
-/** What lies on a tile: a part of the city, the square mile, or the sea. */
+const letter = (i: number, j: number): string => CHART[j]?.[i] ?? '~';
+/** The Commons lie between the Heights, the Sumi River and the brook. */
+const COMMONS = { west: -2800, north: -2800 };
+/**
+ * The part of the city at a place on land, which the rivers decide: each of them is a border, and no part lies on both sides of one. The square
+ * mile counts as Midtown.
+ */
+export function districtAt(x: number, z: number): DistrictId {
+  const c = letter(Math.floor((x + CITY_HALF) / TILE), Math.floor((z + CITY_HALF) / TILE));
+  if (c === 'A') return 'airport';
+  if (c === 'D') return 'docks';
+  if (x < crossing('sumi', z)) {
+    if (z < crossing('brook', x)) return x > COMMONS.west && z > COMMONS.north ? 'park' : 'heights';
+    return z < crossing('cotton', x) ? 'garden' : 'lofts';
+  }
+  if (x > crossing('iron', z)) return 'works';
+  return z < crossing('willow', x) ? 'shita' : z < crossing('kagura', x) ? 'neon' : z < crossing('lantern', x) ? 'mid' : 'finance';
+}
+const shared = new Map<number, readonly DistrictId[]>();
+/** The parts of the city that have a share of a tile, the one with the largest first. Where a river runs through, there are two, and three where two rivers meet. */
+export function districtsOn(i: number, j: number): readonly DistrictId[] {
+  const key = j * TILES + i, had = shared.get(key);
+  if (had) return had;
+  const many = new Map<DistrictId, number>();
+  for (let a = 0.5; a < 20; a++) for (let b = 0.5; b < 20; b++) {
+    const [x, z] = [i * TILE - CITY_HALF + (a * TILE) / 20, j * TILE - CITY_HALF + (b * TILE) / 20], id = districtAt(x, z);
+    if (shore(x, z) > 12) many.set(id, (many.get(id) ?? 0) + 1);
+  }
+  const list = [...many].filter(([, n]) => n > 3).toSorted((a, b) => b[1] - a[1]).map(([id]) => id);
+  shared.set(key, list);
+  return list;
+}
+/** What lies on a tile: a part of the city, the one with the largest share if there are several, the square mile, or the sea. */
 export function landAt(i: number, j: number): DistrictId | 'mile' | 'sea' {
-  const c = CHART[j]?.[i] ?? '~';
-  return c === '~' ? 'sea' : c === 'M' ? 'mile' : LETTERS[c];
+  const c = letter(i, j);
+  return c === '~' ? 'sea' : c === 'M' ? 'mile' : districtsOn(i, j)[0];
 }
 /** How many square miles of it are land. */
 export const LAND = (CHART.join('').replaceAll('~', '').length * TILE * TILE) / 2_589_988;

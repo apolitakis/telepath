@@ -12,6 +12,7 @@ import { Lights } from './lights.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { CityLight, mileUniforms } from './mile-light.ts';
 import { CityStream } from './city-stream.ts';
+import { cityWater } from './water.ts';
 import { FarCity } from './far-city.ts';
 import { MileStreets } from './mile-streets.ts';
 import { growSignage } from './signage.ts';
@@ -91,7 +92,7 @@ export class NightCity {
       this.stream = new CityStream(renderer, area, { city, streets, traffic: this.traffic, light, far }, ground);
       this.ground = this.stream.ground;
       this.lights = new Lights();
-      this.group.add(ground, many.object, streets.group, this.stream.group, this.lights.object);
+      this.group.add(ground, many.object, streets.group, this.stream.group, this.lights.object, cityWater(area));
     }
     this.step = (seconds) => {
       city.update(seconds);

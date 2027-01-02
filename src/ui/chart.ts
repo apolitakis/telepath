@@ -84,7 +84,7 @@ export class Chart {
     const [i, j] = key.split(' ').map(Number);
     const id = landAt(i, j) as DistrictId;
     // The city around the player has been made already.
-    const plan = lately(i, j)?.plan ?? (make ? lay(i, j, id) : null);
+    const plan = lately(i, j)?.plan ?? (make ? lay(i, j) : null);
     if (!plan) return null;
     if (!s) this.sketches.set(key, (s = { ...sketch(plan), id, at: rectOf(i, j), streets: streetsOf(i, j), shops: null }));
     if (!shops) return s;

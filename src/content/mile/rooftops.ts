@@ -19,6 +19,8 @@ const ROOFS: Record<DistrictId, { some: number; of: Partial<Record<OnRoof, numbe
   works: { some: 3, of: { coolingtower: 3, mast: 3, pigeonloft: 1 } },
   heights: { some: 5, of: { laundry: 4, mast: 2, roofgarden: 2, coolingtower: 1, quiettent: 1 } },
   park: { some: 2, of: { roofgarden: 1, bench: 1 } },
+  airport: { some: 4, of: { coolingtower: 4, mast: 3 } },
+  docks: { some: 3, of: { coolingtower: 2, mast: 2 } },
 };
 const LIKE: Record<Quarter, DistrictId> = { money: 'finance', homes: 'mid', old: 'neon', works: 'works' };
 

@@ -6,7 +6,9 @@ import { newCars, parkAlong } from '../mile/cars.ts';
 import { curb, finish, mile, type House, type Lamp, type Mile, type Open, type Rect, type Side, type Street } from '../mile/plan.ts';
 import { dice, furnish } from '../mile/tower.ts';
 import type { Prop } from '../night.ts';
-import { CITY_DISTRICTS, CITY_HALF, landAt, TILE, TILES, type District, type DistrictId, type Look } from './districts.ts';
+import { banks, beside, cutGround, riverside, stretches, type Riverside } from './bridges.ts';
+import { CITY_DISTRICTS, CITY_HALF, districtAt, districtsOn, landAt, TILE, TILES, type District, type DistrictId, type Look } from './districts.ts';
+import { quayside } from './rivers.ts';
 
 /**
  * One square of the city, 400 meters wide, from its place and nothing else. It comes out the same whenever somebody asks, so a tile can be
@@ -159,30 +161,55 @@ export function streetsIn(i: number, j: number, id: DistrictId): { ns: Street[];
   return { ns: inner(d, ns[i], ns[i + 1], 0, 7001 + i * 97 + code + turn), ew: inner(d, ew[j], ew[j + 1], 1, 9001 + j * 89 + code + turn) };
 }
 
-export function lay(i: number, j: number, id: DistrictId): Mile {
+interface Part { id: DistrictId; ns: Street[]; ew: Street[]; ground: Box[] }
+interface Draft { blocks: Rect[]; houses: House[]; open: Open[]; lamps: Lamp[]; props: Prop[]; cars: ReturnType<typeof newCars> }
+/** What one part of the city builds on its share of a tile: the `n`th part there, as if all of it were its own, and then only what is on its side of the river. */
+function share(out: Draft, i: number, j: number, { id, ns, ew, ground }: Part, n: number, river: Riverside | null): void {
   const d = CITY_DISTRICTS[id];
   const own = seedOf(i, j);
   const [x0, z0, x1, z1] = rectOf(i, j);
-  const { ns, ew } = streetsIn(i, j, id);
-  const rnd = dice(own + 1);
-  const blocks: Rect[] = [], houses: House[] = [], open: Open[] = [], ground: Box[] = [], lamps: Lamp[] = [], props: Prop[] = [];
-  let seed = own;
+  const rnd = dice(own + 1 + n);
+  const { blocks, houses, open, lamps, props, cars } = out;
+  const mine = (x: number, z: number): boolean => districtAt(x, z) === id;
+  let seed = own + n * 1300;
   let claimed = Math.floor(rnd() * 20);
   const claim = (at: Rect, kind: Open['kind']): void => {
     const [w, l] = [at[2] - at[0], at[3] - at[1]];
     open.push({ at, kind, seed: seed++, theme: themeIn(d.places, w, l, claimed++) });
   };
-  ground.push(box(x0, -0.5, z0, x1, ROAD, z1, 'road'));
+  // A river cuts the ground, and what would stand in it or on its walks moves aside or goes.
+  const lie = (at: Rect, y0: number, y1: number, skin: Box['skin']): void => { ground.push(...(river ? cutGround(river, mine, at, y0, y1, skin) : [box(at[0], y0, at[1], at[2], y1, at[3], skin)])); };
+  /** A lot beside the water, and grass with trees where the rest of it was. */
+  const aside = (lot: Lot, least: number): Lot | null => {
+    if (!river) return lot;
+    const b = beside(lot.at, least, mine), [a0, b0, a1, b1] = lot.at;
+    if (b?.side === -1) return lot;
+    const left: Rect = !b ? lot.at : b.side === 0 ? [a0, b0, a1, b.at[1]] : b.side === 1 ? [b.at[2], b0, a1, b1] : b.side === 2 ? [a0, b.at[3], a1, b1] : [a0, b0, b.at[0], b1];
+    const [g0, h0, g1, h1]: Rect = [left[0] + 0.7, left[1] + 0.7, left[2] - 0.7, left[3] - 0.7];
+    if (id !== 'works' && g1 - g0 > 3 && h1 - h0 > 3) {
+      lie([g0, h0, g1, h1], 0, 0.1, 'leaf');
+      for (let k = 0; k < ((g1 - g0) * (h1 - h0)) / 70; k++) {
+        const [x, z] = [g0 + 1 + rnd() * (g1 - g0 - 2), h0 + 1 + rnd() * (h1 - h0 - 2)], turn = Math.floor(rnd() * 360), size = 0.8 + rnd() * 0.6;
+        if (quayside(x, z) > 1 && mine(x, z)) props.push({ file: 'tree', at: [x, 0.1, z], turn, size });
+      }
+    }
+    // Its new front looks at the water.
+    return b ? { at: b.at, sides: lot.sides.map((side, k) => (k === b.side ? 'street' : side)) as Lot['sides'] } : null;
+  };
+  lie([x0, z0, x1, z1], -0.5, ROAD, 'road');
   for (let a = 0; a + 1 < ns.length; a++) for (let b = 0; b + 1 < ew.length; b++) {
     const [n, e, s, w] = [ew[b], ns[a + 1], ew[b + 1], ns[a]];
     const at: Rect = [w.at + w.line, n.at + n.line, e.at - e.line, s.at - s.line];
-    blocks.push(at);
-    ground.push(box(w.at + w.road, -0.5, n.at + n.road, e.at - e.road, 0, s.at - s.road, 'paving'));
-    if (id === 'park') { claim(at, 'park'); continue; }
+    if (mine((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)) blocks.push(at);
+    lie([w.at + w.road, n.at + n.road, e.at - e.road, s.at - s.road], -0.5, 0, 'paving');
+    const all: Lot['sides'] = ['street', 'street', 'street', 'street'];
+    if (id === 'park') { const own = aside({ at, sides: all }, 40); if (own) claim(own.at, 'park'); continue; }
     // Now and then a whole block was never built on.
     const small = Math.min(at[2] - at[0], at[3] - at[1]);
-    if (small < 110 && rnd() < (id === 'finance' ? 0.03 : 0.035)) { claim(at, 'park'); continue; }
-    for (const lot of parcel(at, d, rnd)) {
+    if (small < 110 && rnd() < (id === 'finance' ? 0.03 : 0.035)) { const own = aside({ at, sides: all }, 20); if (own) claim(own.at, 'park'); continue; }
+    for (const cut of parcel(at, d, rnd)) {
+      const lot = aside(cut, id === 'heights' ? 30 : id === 'finance' || id === 'works' ? 14 : 6);
+      if (!lot) continue;
       const tight = Math.min(lot.at[2] - lot.at[0], lot.at[3] - lot.at[1]);
       if (tight > 11 && rnd() * 100 < d.empty * (tight < 17 ? 1 : 1.3)) claim(lot.at, tight > 17 && rnd() < 0.3 ? 'parking' : 'square');
       else if (id === 'heights') {
@@ -195,38 +222,64 @@ export function lay(i: number, j: number, id: DistrictId): Mile {
       } else houses.push(house(lot, d, seed++, rnd));
     }
   }
-  // Where the land ends: a wall down into the harbor, and a walk along it with trees and lamps.
-  const quay = (dx: number, dz: number): void => {
-    if (landAt(i + dx, j + dz) !== 'sea') return;
-    const long = dx ? z1 - z0 : x1 - x0;
-    const strip = (from: number, to: number, a = 0, b = long): Rect => (dx < 0 ? [x0 + from, z0 + a, x0 + to, z0 + b] : dx > 0 ? [x1 - to, z0 + a, x1 - from, z0 + b] : dz < 0 ? [x0 + a, z0 + from, x0 + b, z0 + to] : [x0 + a, z1 - to, x0 + b, z1 - from]);
-    const [w, s, e] = [strip(-0.6, 0), strip(0, QUAY), strip(0, 0.34)];
-    ground.push(box(w[0], -5, w[1], w[2], 0, w[3], 'plaster'), box(s[0], -0.5, s[1], s[2], 0, s[3], 'paving'), box(e[0], 0, e[1], e[2], 0.82, e[3], 'trim'));
-    const look = dx < 0 ? -90 : dx > 0 ? 90 : dz < 0 ? 180 : 0;
-    for (let a = 9; a < long - 6; a += 21) {
-      const at = (k: number, deep: number): [number, number] => strip(deep, deep, a + k, a + k).slice(0, 2) as [number, number];
-      const [lx, lz] = at(0, 0.9), [tx, tz] = at(7, 2.1), [bx, bz] = at(13, 1.5);
-      lamps.push({ x: lx, z: lz, turn: look + 180, color: d.lamp });
-      if (rnd() < 0.75) props.push({ file: 'tree', at: [tx, 0, tz], turn: Math.floor(rnd() * 360), size: 0.85 + rnd() * 0.4 });
-      if (rnd() < 0.6) props.push({ file: 'bench', at: [bx, 0, bz], turn: look });
-    }
-  };
-  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) quay(dx, dz);
   // Lamps, trees, cars and what stands on the sidewalks. Each tile has the near side of the avenues around it, and the square mile has its own.
-  const cars = newCars(true), parks = dice(i * 977 + j * 31 + 5);
+  const parks = dice(i * 977 + j * 31 + 5 + n * 7);
   const along = (list: readonly Street[], other: readonly Street[], way: 'ns' | 'ew'): void => list.forEach((s, k) => {
     for (const side of [-1, 1] as const) {
       if ((k === 0 && side < 0) || (k === list.length - 1 && side > 0)) continue;
       const edge = k === 0 || k === list.length - 1;
       if (edge && landAt(way === 'ns' ? i - side : i, way === 'ew' ? j - side : j) === 'mile') continue;
-      for (let m = 0; m + 1 < other.length; m++) curb({ lamps, props }, rnd, s, side, way, other[m].at + other[m].line, other[m + 1].at - other[m + 1].line, k * 3 + m + side + 1, d.id, d.lamp, true);
-      for (let m = 0; m + 1 < other.length; m++) parkAlong(cars, parks, s, side, way, other[m].at + other[m].line, other[m + 1].at - other[m + 1].line);
+      const dry = (m: number): readonly (readonly [number, number])[] => {
+        const ends = [other[m].at + other[m].line, other[m + 1].at - other[m + 1].line] as const;
+        return river ? stretches(...ends, (a) => (way === 'ns' ? [s.at + side * s.line, a] : [a, s.at + side * s.line]), false, true).filter(([a, b]) => { const v = (a + b) / 2, e = s.at + side * s.line; return way === 'ns' ? mine(e, v) : mine(v, e); }) : [ends];
+      };
+      for (let m = 0; m + 1 < other.length; m++) for (const [a, b] of dry(m)) curb({ lamps, props }, rnd, s, side, way, a, b, k * 3 + m + side + 1, d.id, d.lamp, true);
+      for (let m = 0; m + 1 < other.length; m++) for (const [a, b] of dry(m)) parkAlong(cars, parks, s, side, way, a, b);
     }
   });
   along(ns, ew, 'ns');
   along(ew, ns, 'ew');
-  return finish({ ns, ew, blocks, houses, open, ground, lamps, props, cars });
 }
+
+/** The whole plan of a tile. Each part of the city that has a share of it builds its own, and the water between them comes last. */
+export function lay(i: number, j: number): Mile {
+  const at = rectOf(i, j), [x0, z0, x1, z1] = at, own = seedOf(i, j), rnd = dice(own + 17);
+  const parts = districtsOn(i, j).map((id): Part => ({ id, ...streetsIn(i, j, id), ground: [] }));
+  const river = riverside(at, parts.length < 3 ? parts[0].ns : avenuesOf(parts[0].ns), parts.length < 3 ? parts[0].ew : avenuesOf(parts[0].ew));
+  const out: Draft = { blocks: [], houses: [], open: [], lamps: [], props: [], cars: newCars(true) };
+  parts.forEach((p, n) => share(out, i, j, p, n, river));
+  const { lamps, props } = out, { ns, ew, ground } = parts[0], spans: Box[] = [];
+  // Where the land ends: a wall down into the harbor, and a walk along it with trees and lamps.
+  const quay = (dx: number, dz: number): void => {
+    if (landAt(i + dx, j + dz) !== 'sea') return;
+    const long = dx ? z1 - z0 : x1 - x0;
+    const strip = (from: number, to: number, a = 0, b = long): Rect => (dx < 0 ? [x0 + from, z0 + a, x0 + to, z0 + b] : dx > 0 ? [x1 - to, z0 + a, x1 - from, z0 + b] : dz < 0 ? [x0 + a, z0 + from, x0 + b, z0 + to] : [x0 + a, z1 - to, x0 + b, z1 - from]);
+    const [s, e] = [strip(0, QUAY), strip(0, 0.34)];
+    ground.push(box(s[0], -0.5, s[1], s[2], 0, s[3], 'paving'), box(e[0], 0, e[1], e[2], 0.82, e[3], 'trim'));
+    // Where a river comes out, the wall is open under its bridge.
+    const mouths = river ? stretches(0, long, (a) => { const p = strip(0, 0, a, a); return [p[0], p[1]]; }, true) : [];
+    let from = 0;
+    for (const [a, b] of [...mouths, [long, long]]) {
+      const [p, q] = [strip(-0.6, 0, from, a), strip(-0.3, 0, a, b)];
+      if (a - from > 0.01) ground.push(box(p[0], -5, p[1], p[2], 0, p[3], 'plaster'));
+      if (b > a) ground.push(box(q[0], -1.1, q[1], q[2], 0, q[3], 'trim'));
+      from = b;
+    }
+    const look = dx < 0 ? -90 : dx > 0 ? 90 : dz < 0 ? 180 : 0;
+    for (let a = 9; a < long - 6; a += 21) {
+      const at = (k: number, deep: number): [number, number] => strip(deep, deep, a + k, a + k).slice(0, 2) as [number, number];
+      const [lx, lz] = at(0, 0.9), [tx, tz] = at(7, 2.1), [bx, bz] = at(13, 1.5);
+      lamps.push({ x: lx, z: lz, turn: look + 180, color: CITY_DISTRICTS[districtAt(lx, lz)].lamp });
+      if (rnd() < 0.75) props.push({ file: 'tree', at: [tx, 0, tz], turn: Math.floor(rnd() * 360), size: 0.85 + rnd() * 0.4 });
+      if (rnd() < 0.6) props.push({ file: 'bench', at: [bx, 0, bz], turn: look });
+    }
+  };
+  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) quay(dx, dz);
+  if (river) banks({ ground, spans, lamps, props }, river, at, dice(own + 3), districtAt);
+  const all = parts.length > 1 ? parts.flatMap((p) => p.ground) : ground;
+  return { ...finish({ ns, ew, ...out, ground: all, spans }), ...(parts.length > 1 ? { parts } : {}) };
+}
+const avenuesOf = (list: readonly Street[]): Street[] => [list[0], list[list.length - 1]];
 
 /** The latest ones. Making one takes some 15 ms, and the nine around you are asked for all the time. */
 const made = new Map<number, CityTile>();
@@ -240,7 +293,7 @@ export function tile(i: number, j: number): CityTile | null {
   const key = j * TILES + i;
   let t = made.get(key);
   if (t) made.delete(key);
-  else t = { i, j, id, at: rectOf(i, j), plan: lay(i, j, id) };
+  else t = { i, j, id, at: rectOf(i, j), plan: lay(i, j) };
   made.set(key, t);
   if (made.size > KEEP) made.delete(made.keys().next().value!);
   return t;

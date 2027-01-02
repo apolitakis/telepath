@@ -110,7 +110,7 @@ export function cityWalks(x: number, z: number): Walks {
 }
 
 /** How full the sidewalks of each part are at night. Kagura never empties, and nobody lives between the sheds. */
-const THRONG: Record<DistrictId, number> = { neon: 1, mid: 0.56, garden: 0.39, shita: 0.35, finance: 0.31, lofts: 0.28, heights: 0.21, park: 0.21, works: 0.11 };
+const THRONG: Record<DistrictId, number> = { neon: 1, mid: 0.56, garden: 0.39, shita: 0.35, finance: 0.31, lofts: 0.28, heights: 0.21, park: 0.21, works: 0.11, airport: 0.08, docks: 0.06 };
 /** How many of the people who can walk around you do so here, 0 to 1. */
 export function cityThrong(x: number, z: number): number {
   const id = landAt(...tileAt(x, z));

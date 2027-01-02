@@ -1,9 +1,10 @@
-import { BoxGeometry, DataTexture, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, Sphere, Vector3, type IUniform, type WebGLRenderer } from 'three';
+import { BoxGeometry, DataTexture, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, PlaneGeometry, RedFormat, ShaderMaterial, Sphere, Vector3, type IUniform, type WebGLRenderer } from 'three';
 import { CITY_HALF, landAt, TILE, TILES, type DistrictId } from '../content/city/index.ts';
 import type { Mile } from '../content/mile/index.ts';
 import { base, ROOMS } from '../lab/art/grow/glass.ts';
 import { rainOf } from './signage.ts';
 import { mileUniforms } from './mile-light.ts';
+import { SHORE, shoreChart, WATER } from './water.ts';
 
 /** So many tiles each way share one draw. */
 const BLOCK = 3;
@@ -25,6 +26,8 @@ const WALLS: Record<DistrictId | 'mile', { walls: readonly number[]; awake: numb
   works: { walls: [0x5a4a40, 0x4e5254, 0x5f5a50, 0x44484a], awake: 0.12, offices: 0, neon: 0.01 },
   heights: { walls: [0x8d8f88, 0x7f8a86, 0x92897a, 0x868a8c], awake: 0.4, offices: 0, neon: 0.01 },
   park: { walls: [0x4c463c], awake: 0.3, offices: 0, neon: 0 },
+  airport: { walls: [0x8a9096, 0x6c7378], awake: 0.5, offices: 1, neon: 0 },
+  docks: { walls: [0x5a4a40, 0x4e5254], awake: 0.1, offices: 0, neon: 0 },
 };
 
 interface Region { mesh: Mesh; g: InstancedBufferGeometry; room: number; many: number; at: Float32Array; high: Float32Array; paint: Float32Array; middle: Vector3 }
@@ -110,46 +113,29 @@ export class FarCity {
     this.group.add(this.floor(uniforms));
   }
 
-  /** The ground everywhere, low enough to stay under real streets, and the sea. Light lies on it as the picture from above has it. */
+  /** The ground everywhere, low enough to stay under real streets. Light lies on it as the picture from above has it. Where the water is, water.ts draws. */
   private floor(uniforms: Record<string, IUniform>): Mesh {
-    const land = new Uint8Array(TILES * TILES * 4);
-    for (let j = 0; j < TILES; j++) for (let i = 0; i < TILES; i++) {
-      const id = landAt(i, j);
-      land.set(id === 'sea' ? [0, 0, 0, 255] : id === 'park' ? [255, 255, 0, 255] : [255, 0, 0, 255], (j * TILES + i) * 4);
-    }
-    const chart = new DataTexture(land, TILES, TILES, RGBAFormat);
-    chart.minFilter = chart.magFilter = NearestFilter;
-    chart.needsUpdate = true;
-    const g = new PlaneGeometry(CITY_HALF * 2 + 6000, CITY_HALF * 2 + 6000, 24, 24);
+    const g = new PlaneGeometry(CITY_HALF * 2, CITY_HALF * 2, 24, 24);
     g.rotateX(-Math.PI / 2);
-    g.translate(0, -3.2, 0);
+    g.translate(0, WATER, 0);
+    const parks = new Uint8Array(TILES * TILES);
+    for (let j = 0; j < TILES; j++) for (let i = 0; i < TILES; i++) parks[j * TILES + i] = landAt(i, j) === 'park' ? 255 : 0;
+    const green = new DataTexture(parks, TILES, TILES, RedFormat);
+    green.minFilter = green.magFilter = NearestFilter;
+    green.unpackAlignment = 1;
+    green.needsUpdate = true;
     const mesh = new Mesh(g, new ShaderMaterial({
-      glslVersion: GLSL3, uniforms: { ...uniforms, chart: { value: chart } },
+      glslVersion: GLSL3, uniforms: { ...uniforms, shores: { value: shoreChart() }, green: { value: green } },
       vertexShader: 'out vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `${base(true)}
         in vec3 vWorld;
-        uniform sampler2D chart;
+        uniform sampler2D shores, green;
+        ${SHORE}
         void main() {
-          vec2 p = vWorld.xz, k = p / ${(CITY_HALF * 2).toFixed(1)} + 0.5;
-          vec4 what = k.x > 0.0 && k.y > 0.0 && k.x < 1.0 && k.y < 1.0 ? texture(chart, k) : vec4(0.0);
-          vec3 eye = cameraPosition - vWorld;
-          float far = length(eye);
-          vec3 look = eye / far, c;
-          if (what.r < 0.5) {
-            // The harbor: black water that breaks up what it mirrors, and the quays' lamps in it.
-            vec2 u = p * 0.11, v = p * 0.031 + 3.0;
-            float soft = clamp(1.0 - fwidth(p.x) * 0.25 - fwidth(p.y) * 0.25, 0.0, 1.0);
-            vec2 lean = (vec2(value(u + seconds * 0.16, ivec2(9999), 1), value(u.yx - seconds * 0.13, ivec2(9999), 2)) - 0.5) * 0.16 * soft + (vec2(value(v + seconds * 0.04, ivec2(9999), 3), value(v.yx - seconds * 0.05, ivec2(9999), 4)) - 0.5) * 0.1;
-            vec3 n = normalize(vec3(lean.x, 1.0, lean.y)), way = reflect(-look, n);
-            way.y = abs(way.y);
-            float edge = 0.02 + 0.98 * pow(1.0 - max(dot(n, look), 0.0), 5.0);
-            vec2 out_ = normalize(way.xz + 1e-4);
-            vec3 town = mileAt(p + out_ * 30.0, 4.0) * 0.9 + mileAt(p + out_ * 110.0, 5.5) * 1.4 + mileAt(p + out_ * 300.0, 6.5) * 1.6;
-            c = vec3(0.003, 0.0045, 0.006) + (skyGlow(way) + town) * edge + mileAt(p, 3.0) * 0.02;
-          } else {
-            float wet = value(p / 13.0, ivec2(9999), 3);
-            c = (what.g > 0.5 ? vec3(0.02, 0.03, 0.014) : vec3(0.03, 0.03, 0.03)) * (0.6 + 0.8 * wet) * (mileHere(p) + mileAt(p, 5.0) * 0.3 + mileSmog(0.0, 1.0) + sunOn(vec3(p.x, 0.0, p.y), vec3(0.0, 1.0, 0.0)) + (dayHow.x > 0.0 ? dayFrom(dayMile(vec3(p.x, 2.0, p.y)), vec3(0.0, 1.0, 0.0)) : vec3(0.0))) + mileAt(p, 2.0) * 0.07;
-          }
+          vec2 p = vWorld.xz;
+          if (shoreAt(shores, p) < 0.0) discard;
+          float wet = value(p / 13.0, ivec2(9999), 3);
+          vec3 c = (texture(green, p / ${(CITY_HALF * 2).toFixed(1)} + 0.5).r > 0.5 ? vec3(0.02, 0.03, 0.014) : vec3(0.03, 0.03, 0.03)) * (0.6 + 0.8 * wet) * (mileHere(p) + mileAt(p, 5.0) * 0.3 + mileSmog(0.0, 1.0) + sunOn(vec3(p.x, 0.0, p.y), vec3(0.0, 1.0, 0.0)) + (dayHow.x > 0.0 ? dayFrom(dayMile(vec3(p.x, 2.0, p.y)), vec3(0.0, 1.0, 0.0)) : vec3(0.0))) + mileAt(p, 2.0) * 0.07;
           result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
         }`,
     }));
@@ -160,7 +146,7 @@ export class FarCity {
   /** Puts a tile up. `id` says what its walls are like. */
   add(i: number, j: number, id: DistrictId | 'mile', plan: Mile): void {
     const key = Math.floor(j / BLOCK) * WIDE + Math.floor(i / BLOCK);
-    const boxes = plan.solids.filter((b) => b.x1 - b.x0 > LEAST && b.z1 - b.z0 > LEAST && b.y1 > 3.5 && b.y1 - b.y0 > 0.5);
+    const boxes = [...plan.solids.filter((b) => b.x1 - b.x0 > LEAST && b.z1 - b.z0 > LEAST && b.y1 > 3.5 && b.y1 - b.y0 > 0.5), ...plan.spans];
     let r = this.regions.get(key);
     if (!r) this.regions.set(key, (r = this.region(key)));
     if (r.many + boxes.length > r.room) this.grow(r, r.many + boxes.length);
@@ -169,9 +155,10 @@ export class FarCity {
       const seed = Math.abs(Math.round(b.x0 * 7 + b.z0 * 13)) % 997, pick = (seed * 31) % 101 / 101;
       const wall = walls[seed % walls.length], tall = b.y1 > 45;
       r.at.set([(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.x1 - b.x0, b.z1 - b.z0], (from + n) * 4);
-      r.high.set([b.y0 < 1 ? -3.2 : b.y0, b.y0 < 1 ? b.y1 + 3.2 : b.y1 - b.y0, seed, (tall ? pick < 0.75 : pick < offices * 0.5) ? 1 : 0], (from + n) * 4);
+      const bridge = b.y1 < 1, low = b.y0 < 1 && !bridge;
+      r.high.set([low ? WATER : b.y0, b.y1 - (low ? WATER : b.y0), seed, (tall ? pick < 0.75 : pick < offices * 0.5) ? 1 : 0], (from + n) * 4);
       const lin = (c: number): number => ((c & 255) / 255) ** 2.2;
-      r.paint.set([lin(wall >> 16), lin(wall >> 8), lin(wall), Math.round(neon * 100) + Math.min(0.99, awake * (0.6 + 0.8 * pick))], (from + n) * 4);
+      r.paint.set([lin(wall >> 16), lin(wall >> 8), lin(wall), bridge ? 0 : Math.round(neon * 100) + Math.min(0.99, awake * (0.6 + 0.8 * pick))], (from + n) * 4);
     });
     r.many += boxes.length;
     r.g.instanceCount = r.many;

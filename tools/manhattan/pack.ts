@@ -4,6 +4,9 @@ import { homedir } from 'node:os';
 import { deflateSync } from 'node:zlib';
 import { ShapeUtils, Vector2 } from 'three';
 import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, YOUNG, X0, Z0, type IslandAbout } from '../../src/content/island/form.ts';
+import { roadWide } from '../../src/content/island/cars.ts';
+import { islandFrom, type IslandLists } from '../../src/content/island/index.ts';
+import { stretches } from '../../src/content/island/streets.ts';
 import { packed, sealed, type List } from '../../src/landmarks/pack.ts';
 
 const DATA = process.argv[2] ?? process.env.MANHATTAN ?? `${homedir()}/ny`;
@@ -174,6 +177,9 @@ const lists: Record<string, readonly [List, number]> = {
   streets: [i32(street), LONG_OF.streets], lines: [i32(line), 2], crossings: [i32(ground.crossings.flat().map(step)), LONG_OF.crossings], chart: [chart, 1],
   groves: [i32(groves), LONG_OF.groves], treeAt: [i32(treeAt), LONG_OF.treeAt], treeSize: [u8(treeSize), LONG_OF.treeSize],
 };
+// The roads' widths take the whole ground, so the island is opened once without them.
+islandFrom(about, Object.fromEntries(Object.entries(lists).map(([name, [list]]) => [name, list])) as unknown as IslandLists);
+lists.roads = [u8(stretches().map((s) => Math.min(255, Math.round(roadWide(s) * 10)))), 1];
 for (const [name, [list, stride]] of Object.entries(lists)) {
   const one = deflateSync(packed({}, { [name]: [list, stride] }), { level: 9 });
   console.log(name.padEnd(10), String(list.length / stride).padStart(9), `${(one.length / 1e6).toFixed(2)} MB`);

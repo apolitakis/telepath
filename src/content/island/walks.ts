@@ -367,7 +367,7 @@ function patch(ci: number, cj: number): Part {
     }
   });
   patches.set(key, out);
-  if (patches.size > 40) patches.delete(patches.keys().next().value!);
+  if (patches.size > 120) patches.delete(patches.keys().next().value!);
   return out;
 }
 
@@ -375,6 +375,23 @@ function patch(ci: number, cj: number): Part {
 
 let zebras: Float64Array | null = null;
 const onRoad = (x: number, z: number): boolean => groundAt(x, z) === 'road';
+
+/** Works out a tile's sidewalks and paths ahead of time, in small steps, so that nobody waits for them on arrival. */
+export function* warmWalks(i: number, j: number): Generator<void, void> {
+  indexOf(i, j);
+  yield;
+  const [x, z] = [X0 + (i + 0.5) * TILE, Z0 + (j + 0.5) * TILE];
+  for (const s of streetsOnly(x, z, TILE / 2)) {
+    sidesOf(s);
+    yield;
+  }
+  for (let cj = Math.floor((z - TILE / 2) / PATCH); cj * PATCH < z + TILE / 2; cj++) for (let ci = Math.floor((x - TILE / 2) / PATCH); ci * PATCH < x + TILE / 2; ci++) {
+    patch(ci, cj);
+    yield;
+  }
+  shopsIn(i, j);
+  yield;
+}
 
 const made = new Map<string, Walks>();
 
@@ -471,7 +488,7 @@ export function islandWalks(x: number, z: number): Walks {
   for (let i = 0; i < spots.length; i++) if (size.get(root(i))! >= 12) number[i] = kept.push(spots[i]) - 1;
   walks = { spots: kept, links: links.filter(([a]) => number[a] >= 0).map(([a, b]) => [number[a], number[b]] as const), road: onRoad };
   made.set(key, walks);
-  if (made.size > 12) made.delete(made.keys().next().value!);
+  if (made.size > 24) made.delete(made.keys().next().value!);
   return walks;
 }
 

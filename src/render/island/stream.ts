@@ -1,8 +1,11 @@
 import { Color, Group, Matrix4, Quaternion, Vector3, type Frustum, type Mesh, type ShaderMaterial, type WebGLRenderer } from 'three';
 import type { Area } from '../../content/area.ts';
+import { warmCars } from '../../content/island/cars.ts';
+import { warmDriving } from '../../content/island/drive.ts';
 import { hasTile, islandTile, islandTilesAll, LONG, TILE, tileOf, WIDE, X0, Z0, type IslandTile } from '../../content/island/index.ts';
 import { marksOf } from '../../content/island/marks.ts';
 import { signsOf } from '../../content/island/signs.ts';
+import { warmWalks } from '../../content/island/walks.ts';
 import type { Lamp } from '../../content/mile/index.ts';
 import type { City } from '../../lab/art/grow/city.ts';
 import { piecePaint } from '../block.ts';
@@ -233,6 +236,11 @@ export class IslandStream {
       }
     });
     this.show(i, j, false);
+    // What the rules ask for once you are there: the cars at the curbs, how the others drive, and the sidewalks.
+    yield;
+    yield* warmCars(i, j);
+    yield* warmDriving(i, j);
+    yield* warmWalks(i, j);
   }
 
   /** Whether a tile shows from far off, or is built for real. */

@@ -1,5 +1,6 @@
 import type { Box } from '../shape.ts';
 import { boxesOf, dice, islandTilesWithCars, meets, NYCAR, ROAD, roadWide, someCoat, WHITE, YELLOW, type NyCar, type Parked } from './cars.ts';
+import { TILE, X0, Z0 } from './index.ts';
 import { near, stretches, type Stretch } from './streets.ts';
 
 /**
@@ -176,6 +177,18 @@ const AVENUES = 10, SIDES = 7;
 /** A car is this far behind the back of the one ahead. */
 const ROOM = 1.8, ACCEL = 2.2, BRAKE = 2.6;
 const VAN = 6, CAR = 4.8;
+
+/** Works out ahead of time how the cars of a tile drive, in small steps. */
+export function* warmDriving(i: number, j: number): Generator<void, void> {
+  allRuns();
+  yield;
+  for (let b = 0; b * CELL < TILE; b++) for (let a = 0; a * CELL < TILE; a++) for (const r of grid.get(keyAt(X0 + i * TILE + (a + 0.5) * CELL, Z0 + j * TILE + (b + 0.5) * CELL)) ?? []) {
+    for (let lane = 0; lane < r.lanes.length; lane++) if (!lanes.get(r)?.[lane]) {
+      slotsOf(r, lane);
+      yield;
+    }
+  }
+}
 
 const lanes = new Map<Run, Slot[][]>();
 /** What sets out on one lane. It is driven once, for a few cycles so that the queues settle, and the last is kept. */

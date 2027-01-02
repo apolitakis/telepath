@@ -1,5 +1,5 @@
 import type { Box } from '../shape.ts';
-import { islandCrossings, islandTile, islandTiles, tileOf, TILE, X0, Z0, type IslandTile } from './index.ts';
+import { islandCrossings, islandRoads, islandTile, islandTiles, solidsOf, tileOf, TILE, X0, Z0, type IslandTile } from './index.ts';
 import { near, stretches, type Stretch } from './streets.ts';
 
 /** The cars of New York: which there are, and where they stand at the curbs. Those that drive are in drive.ts. */
@@ -133,6 +133,9 @@ const widths = new Map<Stretch, number>();
 export function roadWide(s: Stretch): number {
   let w = widths.get(s);
   if (w !== undefined) return w;
+  // Measured when the island was packed, since it takes all of its ground.
+  const known = islandRoads();
+  if (known.length === stretches().length) return known[numberOf(s)] / 10;
   const [dx, dz] = [s.x1 - s.x0, s.z1 - s.z0], long = Math.hypot(dx, dz) || 1, [ux, uz] = [dx / long, dz / long], most = s.wide / 2 + 1;
   const found = [0.35, 0.5, 0.65].map((t) => 2 * Math.min(curbAt(s.x0 + dx * t, s.z0 + dz * t, -uz, ux, most), curbAt(s.x0 + dx * t, s.z0 + dz * t, uz, -ux, most))).toSorted((a, b) => a - b);
   widths.set(s, (w = found[1]));
@@ -249,7 +252,7 @@ export function* parkedSteps(i: number, j: number): Generator<void, readonly Par
     }
   }
   kept.set(key, out);
-  if (kept.size > 40) kept.delete(kept.keys().next().value!);
+  if (kept.size > 60) kept.delete(kept.keys().next().value!);
   return out;
 }
 export function parkedCars(i: number, j: number): readonly Parked[] {
@@ -270,6 +273,16 @@ export function boxesOf(car: Parked): Box[] {
   });
 }
 
+/** Works out a tile's parked cars ahead of time, in small steps. */
+export function* warmCars(i: number, j: number): Generator<void, void> {
+  const cars = yield* parkedSteps(i, j);
+  yield;
+  solid.set(keyOf(i, j), cars.flatMap(boxesOf));
+  yield;
+  solidsOf(i, j);
+  yield;
+}
+
 const solid = new Map<number, Box[]>();
 /** Everything solid around a place: the island's own, and the cars at its curbs. The same place always gives the same lists. */
 export function islandTilesWithCars(x: number, z: number): readonly (readonly Box[])[] {
@@ -279,7 +292,7 @@ export function islandTilesWithCars(x: number, z: number): readonly (readonly Bo
     const key = keyOf(i, j);
     let list = solid.get(key);
     if (!list) solid.set(key, (list = parkedCars(i, j).flatMap(boxesOf)));
-    if (solid.size > 40) solid.delete(solid.keys().next().value!);
+    if (solid.size > 60) solid.delete(solid.keys().next().value!);
     out.push(list);
   }
   return out;

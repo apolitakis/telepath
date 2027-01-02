@@ -11,7 +11,7 @@ export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type Is
 /** The real Manhattan. Its numbers come from one file, which has to be there before anything here is asked. How it is made: docs/MANHATTAN.md. */
 
 type Numbers = Int32Array | Uint16Array | Uint8Array | Int8Array;
-export type IslandLists = Record<'tiles' | 'skins' | 'tops' | 'sides' | 'corners' | 'houses' | 'tiers' | 'rings' | 'around' | 'walls' | 'looks' | 'cuts' | 'cut' | 'roofs' | 'things' | 'fronts' | 'shops' | 'said' | 'streets' | 'lines' | 'crossings' | 'chart' | 'groves' | 'treeAt' | 'treeSize', Numbers>;
+export type IslandLists = Record<'tiles' | 'skins' | 'tops' | 'sides' | 'corners' | 'houses' | 'tiers' | 'rings' | 'around' | 'walls' | 'looks' | 'cuts' | 'cut' | 'roofs' | 'things' | 'fronts' | 'shops' | 'said' | 'streets' | 'lines' | 'crossings' | 'chart' | 'groves' | 'treeAt' | 'treeSize' | 'roads', Numbers>;
 
 /** A flat piece of ground without dents. */
 export interface Piece { skin: (typeof SKIN_OF)[number]; y: number; at: number[] }
@@ -225,6 +225,8 @@ export function islandStreets(): readonly IslandStreet[] {
   return streets;
 }
 /** Where people cross: from one curb to the other. */
+/** How wide the road of every piece of street is, in steps of 10 cm, in the order of `stretches`. Empty in a file from before that. */
+export const islandRoads = (): Numbers => all().l.roads ?? [];
 export const islandCrossings = (): Float64Array => Float64Array.from(all().l.crossings, (v) => v * STEP);
 
 // What is solid.
@@ -240,7 +242,8 @@ function around(at: readonly number[], x = 0, z = 0): Pick<Box, 'x0' | 'z0' | 'x
   return { x0, z0, x1, z1, plan };
 }
 const solids = new Map<number, readonly Box[]>();
-function solidsOf(i: number, j: number): readonly Box[] {
+/** What is solid of a tile. The same list as long as it is kept. */
+export function solidsOf(i: number, j: number): readonly Box[] {
   const key = (j + 4) * 64 + i + 4;
   let s = solids.get(key);
   if (s) return s;
@@ -259,7 +262,7 @@ function solidsOf(i: number, j: number): readonly Box[] {
     }
   }
   solids.set(key, (s = out));
-  if (solids.size > 30) solids.delete(solids.keys().next().value!);
+  if (solids.size > 60) solids.delete(solids.keys().next().value!);
   return s;
 }
 /** Everything solid on the tiles around a place. The same place always gives the same lists. */

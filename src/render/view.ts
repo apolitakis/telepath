@@ -274,7 +274,7 @@ export class View {
     const night = look.style === 4;
     const next = this.stageOf(area);
     arriving.begin((much) => this.coming('files', much));
-    const [light, , , , , dress, , lots] = await Promise.all([
+    const [light, , , , , dress, , , lots] = await Promise.all([
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople(this.renderer) : null,

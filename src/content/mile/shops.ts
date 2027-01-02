@@ -80,7 +80,7 @@ function nuclei(houses: readonly House[]): Map<string, { k: number; x: number; z
  * Gives every front a shop, one after the other down each street. What stands within 40 meters already makes some kinds likelier, by as much
  * as it does in Manhattan and Tokyo, and so book shops find each other, and karaoke finds the bars.
  */
-export function fill({ houses, props }: Pick<Mile, 'houses' | 'props'>): Map<number, Shop[]> {
+export function* fill({ houses, props }: Pick<Mile, 'houses' | 'props'>): Generator<void, Map<number, Shop[]>> {
   const out = new Map<number, Shop[]>();
   const grid = new Map<string, Shop[]>();
   const cell = (x: number, z: number): string => `${Math.floor(x / NEAR)} ${Math.floor(z / NEAR)}`;
@@ -117,7 +117,9 @@ export function fill({ houses, props }: Pick<Mile, 'houses' | 'props'>): Map<num
   };
   // Down the streets, so that a cluster grows along one.
   const order = houses.toSorted((a, b) => Math.floor(a.x0 / 120) - Math.floor(b.x0 / 120) || a.z0 - b.z0);
+  let n = 0;
   for (const h of order) {
+    if (++n % 12 === 0) yield;
     const mine: Shop[] = [];
     const rnd = dice(h.seed * 53 + 29);
     frontsOf(h).forEach((f, side) => {
@@ -136,7 +138,7 @@ export function fill({ houses, props }: Pick<Mile, 'houses' | 'props'>): Map<num
           const card = TRADES[trade];
           const [en, ja] = CALLED[Math.floor(rnd() * CALLED.length)];
           const [a, b] = card.names[Math.floor(rnd() * card.names.length)];
-          const shop: Shop = { trade, en: a.replace('*', en), ja: b.replace('*', ja), house: h.seed, side, along, wide, x, z, turn: f[2], floor, open: rnd() < card.late * 0.75 + 0.25, seed: h.seed * 64 + side * 16 + i };
+          const shop: Shop = { trade, en: a.replace('*', en), ja: b.replace('*', ja), house: h.seed, side, along, wide, x, z, turn: f[2], floor, open: rnd() < card.late * 0.75 + (litOf(h) > 0.9 ? 0.6 : 0.25), seed: h.seed * 64 + side * 16 + i };
           mine.push(shop);
           const key = cell(x, z);
           if (!grid.has(key)) grid.set(key, []);
@@ -165,7 +167,18 @@ export const lobbyAt = (h: House): boolean => h.quarter === 'money' && h.seed % 
 const all = new WeakMap<Mile, Map<number, Shop[]>>();
 /** Every shop of the mile, or of another tile, by the seed of its house. */
 export function shopsOf(plan: Mile = mile()): Map<number, Shop[]> {
-  let map = all.get(plan);
-  if (!map) all.set(plan, (map = fill(plan)));
+  return all.get(plan) ?? whole(shopsIn(plan));
+}
+/** The same in small steps, for a city that is built while you move through it. */
+export function* shopsIn(plan: Mile): Generator<void, Map<number, Shop[]>> {
+  const map = all.get(plan) ?? (yield* fill(plan));
+  all.set(plan, map);
   return map;
+}
+/** Runs something that is made in steps to its end. */
+export function whole<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
 }

@@ -208,6 +208,8 @@ export const LIGHT_PARS = /* glsl */ `
     // Out in the mile every street looks a little like the one in the picture, and is as bright as its own lamps.
     vec3 seen = textureLod(around, mix(at, way, out_), max(rough, 0.5 * out_) * 6.0).rgb;
     float open = mix(smoothstep(0.1, 0.45, dot(bounced, vec3(0.34))), smoothstep(0.01, 0.25, dot(bounced, vec3(0.34))) * 0.8, out_);
+    // And nothing up between the towers stands among them.
+    open *= mix(1.0, exp(-max(place.y - 8.0, 0.0) / 14.0), out_);
     // Under a roof, lamps make a place just as bright, but nothing in there can see the plaza.
     if (roofed(place)) open = 0.0;
     return mix(air(place, way), seen, open);

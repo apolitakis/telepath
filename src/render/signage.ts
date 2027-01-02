@@ -1,5 +1,5 @@
 import { Box3, BoxGeometry, Color, DataTexture, FloatType, GLSL3, Group, ImageBitmapLoader, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, RedFormat, RGBAFormat, ShaderMaterial, Sphere, Texture, Vector3, type IUniform, type WebGLRenderer } from 'three';
-import { CELL, EM, long, PAD, SHEET_HIGH, SHEET_WIDE, spotOf, type MileSign } from '../content/mile/index.ts';
+import { CELL, EM, long, PAD, SHEET_HIGH, SHEET_WIDE, spotOf, whole, type MileSign } from '../content/mile/index.ts';
 import type { Glow, Signs } from '../lab/art/grow/boards.ts';
 import { base } from '../lab/art/grow/glass.ts';
 import { growRain } from '../lab/art/grow/surfaces.ts';
@@ -41,13 +41,16 @@ function ballOf(signs: readonly MileSign[]): Sphere {
  * Thousands of signs in one draw, each with its own words. A sign is a box that knows which letters lie on it, and its shader looks them up in
  * the picture of distances. So words stay sharp from close by, and from far away they fade to the color they add up to.
  */
-export function growSignage(renderer: WebGLRenderer, signs: readonly MileSign[]): Signs {
+export const growSignage = (renderer: WebGLRenderer, signs: readonly MileSign[]): Signs => whole(signageIn(renderer, signs));
+/** The same in small steps. */
+export function* signageIn(renderer: WebGLRenderer, signs: readonly MileSign[]): Generator<void, Signs> {
   void loadLetters();
   const list: number[] = [];
   const n = signs.length;
   const [at, size, how, back, ink] = [new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 4)];
   const lamps: Glow[] = [];
-  signs.forEach((s, i) => {
+  for (const [i, s] of signs.entries()) {
+    if (i % 400 === 399) yield;
     const first = list.length / 8;
     let covered = 0, least = 9;
     for (const line of s.lines) {
@@ -86,7 +89,7 @@ export function growSignage(renderer: WebGLRenderer, signs: readonly MileSign[])
     const shine = glows ? f.clone().multiplyScalar(1.5) : s.kind === 'box' ? b.clone().lerp(f, cover).multiplyScalar(1.5) : b.clone().lerp(f, cover).multiplyScalar(0.35);
     // The boards over the windows are small and many, and the windows light the street already.
     if (s.wide * s.high > 1.6 && s.power > 0.5) lamps.push({ at: new Vector3(...s.at), yaw: s.yaw, wide: s.wide, high: s.high, color: shine.multiplyScalar(s.power), both: s.both });
-  });
+  }
   const rows = Math.max(1, Math.ceil(list.length / 4 / ROW));
   const data = new Float32Array(ROW * rows * 4);
   data.set(list);

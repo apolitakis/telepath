@@ -5,7 +5,7 @@ import { openName } from './names.ts';
 import { PHRASES } from './phrases.ts';
 import { placeOf } from './places.ts';
 import { mile, type House, type Mile } from './plan.ts';
-import { shopsOf, type Shop } from './shops.ts';
+import { shopsOf, whole, type Shop } from './shops.ts';
 import { dice } from './tower.ts';
 import { TRADES, type Group, type Trade } from './trades.ts';
 
@@ -130,7 +130,11 @@ const LARGE = [[2.6, 11], [3.2, 16], [7, 2.4], [9, 3]] as const;
 const MANY: Record<House['quarter'], number> = { money: 3, homes: 4, old: 7, works: 2.5 };
 const manyOf = (h: House): number => (h.district ? CITY_DISTRICTS[h.district].signs : MANY[h.quarter]);
 
-function hang(plan: Mile): MileSign[] {
+/** From this many on, signs cover whole fronts. */
+const LOUD = 8;
+type Taken = [side: number, from: number, to: number, y0: number, y1: number];
+
+function* hang(plan: Mile): Generator<void, MileSign[]> {
   const out: MileSign[] = [];
   let last = -1;
   const make = (s: Parameters<typeof write>[0], at: [number, number, number], [wide, high]: readonly [number, number], yaw: number, both: boolean, wall: number, rnd: () => number, power = 1, only?: SignKind): void => {
@@ -149,11 +153,15 @@ function hang(plan: Mile): MileSign[] {
     out.push({ at, wide, high, yaw, kind, back, ink, both, wall, band: glows ? 0 : band, rim, lines: glows && band ? lines.map((l) => ({ ...l, back: false })) : lines, power });
   };
   const shops = shopsOf(plan);
+  const over = new Map<number, Taken[]>();
+  let n = 0;
   for (const h of plan.houses) {
+    if (++n % 24 === 0) yield;
     const rnd = dice(h.seed * 71 + 13);
     const fronts = frontsOf(h);
     /** What hangs over each side already: from where to where, and how high. */
-    const taken: [side: number, from: number, to: number, y0: number, y1: number][] = [];
+    const taken: Taken[] = [];
+    over.set(h.seed, taken);
     const free = (side: number, from: number, to: number, y0: number, y1: number): boolean => taken.every(([s, a, b, c, d]) => s !== side || from > b || to < a || y0 > d || y1 < c) && !!taken.push([side, from, to, y0, y1]);
     for (const s of shops.get(h.seed) ?? []) {
       const f = fronts[s.side];
@@ -204,6 +212,27 @@ function hang(plan: Mile): MileSign[] {
       make(own && rnd() < 0.55 ? own : { en, ja }, [x, y + size[1] / 2, z], size, f[2], false, 0.2, rnd, 1, rnd() < 0.7 ? 'tubes' : 'box');
     });
   }
+  // Where the night is the business, signs climb over each other up the whole front: a bar on every floor, and nobody wants to be overlooked.
+  for (const h of plan.houses) {
+    if (manyOf(h) < LOUD) continue;
+    if (++n % 12 === 0) yield;
+    const rnd = dice(h.seed * 101 + 7), mine = (shops.get(h.seed) ?? []).filter((s) => s.open), taken = over.get(h.seed)!;
+    frontsOf(h).forEach((f, side) => {
+      if (h.sides[side] !== 'street' || f[3] < 5) return;
+      const many = Math.round((f[3] * Math.min(h.top - 7, 26)) / (19 + rnd() * 14));
+      for (let n = 0; n < many; n++) {
+        const blade = rnd() < 0.5, size = blade ? BLADES[Math.floor(rnd() * 3)] : [...BOARDS, LARGE[2]][Math.floor(rnd() * 4)];
+        if (size[0] > f[3] - 1 || size[1] > h.top - 9) continue;
+        // Low ones are read from the sidewalk, so there are more of them.
+        const y = 5.6 + rnd() ** 1.5 * (h.top - 7 - size[1]), along = blade ? 0.6 + rnd() * (f[3] - 1.2) : 0.4 + size[0] / 2 + rnd() * (f[3] - 0.8 - size[0]), half = blade ? 0.45 : size[0] / 2 + 0.1;
+        if (taken.some(([s, a, b, c, d]) => s === side && along + half > a && along - half < b && y < d + 0.15 && y + size[1] > c - 0.15)) continue;
+        taken.push([side, along - half, along + half, y, y + size[1]]);
+        const [en, ja] = PHRASES[Math.floor(rnd() * 32)], who = mine.length && rnd() < 0.8 ? { ...mine[Math.floor(rnd() * mine.length)], floor: 0 } : { en, ja };
+        const [x, z] = onSide(f, along, blade ? 0.35 + size[0] / 2 : 0.3);
+        make(who, [x, y + size[1] / 2, z], size, blade ? f[2] + 90 : f[2], blade, blade ? 0.35 : 0.12, rnd, 1, rnd() < 0.55 ? 'tubes' : rnd() < 0.15 ? 'lamps' : undefined);
+      }
+    });
+  }
   // What a place calls itself, where it faces the street.
   for (const o of plan.open) {
     if (o.kind === 'parking') continue;
@@ -227,7 +256,11 @@ const STALLS: readonly (readonly [string, string])[] = [['Yakitori', '焼き鳥'
 const all = new WeakMap<Mile, MileSign[]>();
 /** All signs of the square mile, or of another tile. */
 export function mileSigns(plan: Mile = mile()): readonly MileSign[] {
-  let list = all.get(plan);
-  if (!list) all.set(plan, (list = hang(plan)));
+  return all.get(plan) ?? whole(signsIn(plan));
+}
+/** The same in small steps. */
+export function* signsIn(plan: Mile): Generator<void, readonly MileSign[]> {
+  const list = all.get(plan) ?? (yield* hang(plan));
+  all.set(plan, list);
   return list;
 }

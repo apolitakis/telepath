@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { address, frontsOf, kanji, mile, shopsOf, streetName } from '../src/content/mile/index.ts';
-import { fill } from '../src/content/mile/shops.ts';
+import { fill, whole } from '../src/content/mile/shops.ts';
 
 describe('the shops of the mile', () => {
   const all = [...shopsOf().values()].flat();
   it('fill the streets, the same way every time', () => {
     expect(all.length).toBeGreaterThan(8000);
-    expect([...fill(mile()).values()].flat()).toEqual(all);
+    expect([...whole(fill(mile())).values()].flat()).toEqual(all);
   });
   it('stand inside their front', () => {
     const houses = new Map(mile().houses.map((h) => [h.seed, h]));

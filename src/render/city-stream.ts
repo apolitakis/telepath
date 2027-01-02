@@ -1,14 +1,14 @@
 import { Group, Mesh, type Frustum, type ShaderMaterial, type Vector3, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { landAt, rectOf, tile, TILE, tileAt, TILES } from '../content/city/index.ts';
-import { mileSigns, shopsOf, type Mile } from '../content/mile/index.ts';
+import { shopsIn, signsIn, type Mile } from '../content/mile/index.ts';
 import type { City, Tower } from '../lab/art/grow/city.ts';
 import { mileGround } from './block.ts';
 import type { Ground } from './craters.ts';
 import type { FarCity } from './far-city.ts';
 import type { CityLight } from './mile-light.ts';
 import type { MileStreets } from './mile-streets.ts';
-import { growSignage } from './signage.ts';
+import { signageIn } from './signage.ts';
 import type { Traffic } from './traffic.ts';
 
 /** How far off a tile is built for real, by the setting for small things, in meters from its edge. It goes when you are this much farther. */
@@ -136,11 +136,10 @@ export class CityStream {
     const { i, j, undo } = near;
     const { plan } = tile(i, j)!;
     yield;
-    shopsOf(plan);
+    yield* shopsIn(plan);
+    const signs = yield* signsIn(plan);
     yield;
-    const signs = mileSigns(plan);
-    yield;
-    const many = growSignage(this.renderer, signs);
+    const many = yield* signageIn(this.renderer, signs);
     yield;
     const ground = mileGround(plan, this.area);
     yield;

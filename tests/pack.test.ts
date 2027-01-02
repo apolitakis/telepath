@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { unpacked } from '../src/render/files.ts';
-import { wrap } from '../tools/pack.ts';
+import { bare, wrap } from '../tools/pack.ts';
 
 const bytes = (b: Buffer): ArrayBuffer => new Uint8Array(b).buffer;
 
@@ -51,4 +51,20 @@ test('every triangle of a squeezed model is where it was, to a tenth of a hair',
     expect(after.out.length).toBe(before.out.length);
     expect(after.out.filter((t, i) => t !== before.out[i]).length).toBe(0);
   }
+});
+
+test('a light thing wears the pictures of the whole one, and the build leaves its own out', () => {
+  const read = (b: Buffer): { materials: { name: string }[]; images?: unknown } => JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
+  // Everything but the number of each picture.
+  const like = (m: { name: string }): string => JSON.stringify(m, (k, v: unknown) => (k === 'index' ? undefined : v));
+  for (const far of readdirSync('public/props').filter((f) => f.endsWith('-far.glb'))) {
+    const [light, whole] = [far, far.replace('-far', '')].map((f) => readFileSync(`public/props/${f}`));
+    const all = read(whole).materials;
+    for (const m of read(light).materials) expect(all.filter((a) => a.name === m.name).map(like), far).toContain(like(m));
+  }
+  const far = readFileSync('public/props/vending-far.glb');
+  const plain = bare(far, readFileSync('public/props/vending.glb'));
+  expect(read(plain).images).toBeUndefined();
+  expect(triangles(bytes(plain)).out).toEqual(triangles(bytes(far)).out);
+  expect(bare(far, readFileSync('public/props/bowl.glb'))).toBe(far);
 });

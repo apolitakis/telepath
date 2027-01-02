@@ -1,5 +1,5 @@
 /** Squeezes the models and the light of a finished build. They keep their names, and `src/render/files.ts` and `src/render/light-file.ts` unpack them. */
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync, gzipSync, inflateSync } from 'node:zlib';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { guessed, sealLight } from '../src/render/light-file.ts';
@@ -14,8 +14,10 @@ interface Json {
   bufferViews?: { byteOffset?: number; byteLength: number; byteStride?: number; extensions?: object }[];
   accessors?: Access[];
   meshes?: { primitives: { attributes: Record<string, number>; indices?: number; targets?: unknown; material?: number }[] }[];
-  materials?: { alphaMode?: string }[];
+  materials?: { name?: string; alphaMode?: string }[];
 }
+
+interface Looks { images?: { bufferView: number }[]; textures?: object[]; samplers?: object[]; buffers?: { byteLength: number }[]; extensionsUsed?: string[]; extensionsRequired?: string[] }
 
 /** A tenth of the width of a hair, and a sixteenth of a texel. */
 const STEP = 2 ** -14;
@@ -89,13 +91,44 @@ function lean(model: Buffer): { model: Buffer; sorted: Sorted[] } {
 export function wrap(model: Buffer): Buffer {
   const { model: ready, sorted } = lean(model);
   const small = gzipSync(ready, { level: 9 });
-  const json = pad(Buffer.from(JSON.stringify({ asset: { version: '2.0' }, buffers: [{ byteLength: small.length }], extras: { packed: small.length, sorted } })), 4, ' ');
-  const bin = pad(small, 4, '\0');
+  return glb({ asset: { version: '2.0' }, buffers: [{ byteLength: small.length }], extras: { packed: small.length, sorted } }, small);
+}
+
+function glb(what: object, numbers: Buffer): Buffer {
+  const json = pad(Buffer.from(JSON.stringify(what)), 4, ' ');
+  const bin = pad(numbers, 4, '\0');
   const head = Buffer.alloc(20);
   [0x46546c67, 2, 28 + json.length + bin.length, json.length, 0x4e4f534a].forEach((n, i) => head.writeUInt32LE(n, i * 4));
   const middle = Buffer.alloc(8);
   [bin.length, 0x004e4942].forEach((n, i) => middle.writeUInt32LE(n, i * 4));
   return Buffer.concat([head, json, middle, bin]);
+}
+
+/** A light model without its pictures, for which it wears those of the whole one. Both have the same places on them, and the same names. See `partsOf` in src/render/things.ts. */
+export function bare(far: Buffer, whole: Buffer): Buffer {
+  const read = (b: Buffer): { json: Json & Looks; at: number } => { const long = b.readUInt32LE(12); return { json: JSON.parse(b.subarray(20, 20 + long).toString()), at: 28 + long }; };
+  const { json, at } = read(far);
+  const names = new Set(read(whole).json.materials?.map((m) => m.name));
+  if (!json.images || !json.bufferViews || !json.materials?.every((m) => names.has(m.name))) return far;
+  const pictures = new Set(json.images.map((i) => i.bufferView));
+  const place = new Map<number, number>();
+  const kept: Buffer[] = [];
+  let long = 0;
+  json.bufferViews = json.bufferViews.filter((v, i) => {
+    if (pictures.has(i)) return false;
+    place.set(i, place.size);
+    const part = pad(far.subarray(at + (v.byteOffset ?? 0), at + (v.byteOffset ?? 0) + v.byteLength), 4, '\0');
+    v.byteOffset = long;
+    kept.push(part);
+    long += part.length;
+    return true;
+  });
+  for (const a of json.accessors ?? []) a.bufferView = place.get(a.bufferView)!;
+  json.materials = json.materials.map(({ name, alphaMode }) => ({ name, ...(alphaMode ? { alphaMode } : {}) }));
+  json.buffers = [{ byteLength: long }];
+  for (const k of ['images', 'textures', 'samplers'] as const) delete json[k];
+  for (const k of ['extensionsUsed', 'extensionsRequired'] as const) json[k] = json[k]?.filter((e) => e === 'KHR_mesh_quantization');
+  return glb(json, Buffer.concat(kept));
 }
 
 /** Models that no map shows. Take one off this list when a map gets it. */
@@ -116,7 +149,13 @@ export function packLight(file: Buffer): Uint8Array {
 }
 
 export function packModels(dir: string): void {
-  for (const f of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+  const all = readdirSync(dir, { recursive: true, withFileTypes: true });
+  // Before anything is squeezed: the light things of the city let go of their pictures. People keep theirs.
+  for (const f of all) {
+    const path = `${f.parentPath}/${f.name}`, whole = path.replace(/-far\.glb$/, '.glb');
+    if (/props$/.test(f.parentPath) && whole !== path && existsSync(whole)) writeFileSync(path, bare(readFileSync(path), readFileSync(whole)));
+  }
+  for (const f of all) {
     const path = `${f.parentPath}/${f.name}`;
     if (f.isFile() && f.name.endsWith('.ktx2')) writeFileSync(path, packLight(readFileSync(path)));
     if (!f.isFile() || !f.name.endsWith('.glb')) continue;

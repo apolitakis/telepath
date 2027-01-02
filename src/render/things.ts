@@ -8,7 +8,7 @@ import { arriving, modelLoader } from './files.ts';
 import { paneOf } from './pane.ts';
 import { skinOf } from './real.ts';
 
-type Part = { shape: BufferGeometry; material: ShaderMaterial };
+type Part = { shape: BufferGeometry; material: ShaderMaterial; name?: string };
 /** The same thing four times: whole, light, lighter still, and lightest for the other end of the street. */
 interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4; room: number }[] }
 
@@ -42,11 +42,12 @@ export async function loadThings(props: readonly Prop[], more: readonly string[]
     if (!coming.has(file)) coming.set(file, (async () => {
       try {
         const [whence, only, down] = BARE[file] ?? [file, null, 0];
-        const [scene] = await Promise.all([loader.loadAsync(`${from}${whence}.glb`).then((f) => f.scene), MeshoptSimplifier.ready]);
-        parts.set(file, partsOf(scene, only, down, FLEET.has(whence.replace(/-far$/, ''))));
+        // A light file is the same thing with fewer triangles, so it wears the whole one's pictures. A build leaves its own out.
+        const whole = file.replace(/-far$/, '');
+        const [scene] = await Promise.all([loader.loadAsync(`${from}${whence}.glb`).then((f) => f.scene), whole === file ? null : coming.get(whole), MeshoptSimplifier.ready]);
+        parts.set(file, partsOf(scene, only, down, FLEET.has(whence.replace(/-far$/, '')), whole === file ? [] : parts.get(whole)));
         // What came without a light file gets one made here, and everything gets a third.
         if (LIGHT.has(file)) return;
-        const whole = file.replace(/-far$/, '');
         if (whole === file) parts.set(`${whole}-far`, lighter(parts.get(file)!, 0.3, 0.002));
         parts.set(`${whole}-tiny`, lighter(parts.get(file)!, whole === file ? 0.08 : 0.25, 0.012));
       } catch (e) {
@@ -114,7 +115,7 @@ export function dotOf(file: string): Part[] {
   return made;
 }
 
-function partsOf(scene: Object3D, only: RegExp | null, down: number, fleet: boolean): Part[] {
+function partsOf(scene: Object3D, only: RegExp | null, down: number, fleet: boolean, whole: readonly Part[] = []): Part[] {
   scene.position.y -= down;
   scene.updateMatrixWorld(true);
   const made = new Map<MeshStandardMaterial, ShaderMaterial>();
@@ -124,8 +125,9 @@ function partsOf(scene: Object3D, only: RegExp | null, down: number, fleet: bool
     const from = m.material as MeshStandardMaterial;
     const { r, g, b } = from.emissive;
     from.userData.fleet = fleet;
-    if (!made.has(from)) made.set(from, from.name === 'pane' ? paneOf() : skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));
-    out.push({ shape: unpacked(m.geometry as BufferGeometry, m.matrixWorld), material: made.get(from)! });
+    const worn = whole.find((p) => p.name === from.name)?.material;
+    if (!made.has(from)) made.set(from, worn ?? (from.name === 'pane' ? paneOf() : skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff)));
+    out.push({ shape: unpacked(m.geometry as BufferGeometry, m.matrixWorld), material: made.get(from)!, name: from.name });
   });
   return out;
 }

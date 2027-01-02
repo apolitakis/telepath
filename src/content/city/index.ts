@@ -1,5 +1,5 @@
 export { CITY_DISTRICTS, CITY_HALF, districtAt, districtsOn, gridAt, LAND, landAt, TILE, TILES, type District, type DistrictId, type Look } from './districts.ts';
-export { CITY_AIR, cityTiles } from './solid.ts';
+export { CITY_AIR, cityTiles, cityWaters } from './solid.ts';
 export { cityLanes } from './lanes.ts';
 export { cityThrong, cityWalks } from './walks.ts';
 export { cityAddress, cityStreet, HARBOR, partAt, PARTS, streetsOf, type Called } from './names.ts';

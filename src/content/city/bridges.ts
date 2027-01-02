@@ -159,6 +159,21 @@ export function railing(ground: Box[], ax: number, az: number, bx: number, bz: n
   ground.push(slab(ax, az, bx, bz, -0.05, 0.05, y, y + RAIL, 'metal', { hidden: true, clear: true }));
 }
 
+/** Rungs down a quay into the water, for whoever fell in. `x` and `z` are on the face of the wall, `nx` and `nz` point toward land, and `top` is what one climbs over. */
+export function ladder(ground: Box[], x: number, z: number, nx: number, nz: number, top: number): void {
+  const [ux, uz] = [-nz, nx], bar = (along: number, out: number, wide: number, deep: number, y0: number, y1: number): void => {
+    const [cx, cz] = [x + ux * along - nx * out, z + uz * along - nz * out];
+    ground.push(slab(cx - ux * wide, cz - uz * wide, cx + ux * wide, cz + uz * wide, -deep, deep, y0, y1, 'metal', { soft: true }));
+  };
+  for (const side of [-1, 1]) {
+    bar(side * 0.25, 0.17, 0.028, 0.014, -4.6, top + 0.06);
+    // What holds it to the wall, and a handle over the top.
+    for (const y of [-2.9, -1.4, -0.16]) bar(side * 0.25, 0.085, 0.014, 0.085, y, y + 0.05);
+    bar(side * 0.25, 0.02, 0.022, 0.17, top + 0.02, top + 0.06);
+  }
+  for (let y = -4.3; y < top - 0.1; y += 0.3) bar(0, 0.17, 0.25, 0.016, y, y + 0.032);
+}
+
 /** Everything of a tile that belongs to its water: the walks along it, its walls and rails, lamps and trees, and the bridges. */
 export function banks(out: Draft, r: Riverside, at: Rect, rnd: () => number, districtOf: (x: number, z: number) => DistrictId): void {
   const [x0, z0, x1, z1] = at, { ground, spans, lamps, props } = out, { water, crossings } = r;
@@ -199,7 +214,7 @@ export function banks(out: Draft, r: Riverside, at: Rect, rnd: () => number, dis
         const [cx, cz] = put(walk / 2);
         if (within(cx, cz, kept, 3.5) || cx < x0 || cx > x1 || cz < z0 || cz > z1 || shore(...put(1.2)) < 0.8) continue;
         const look = Math.round((Math.atan2(-nx, -nz) * 180) / Math.PI), what = Math.round(next / 7) % 3, plain = districtOf(cx, cz) === 'works';
-        if (what === 0) { const [lx, lz] = put(0.62); lamps.push({ x: lx, z: lz, turn: look + 180, color: river.lamp }); }
+        if (what === 0) { const [lx, lz] = put(0.62); lamps.push({ x: lx, z: lz, turn: look + 180, color: river.lamp }); const [rx, rz] = put(-0.58); ladder(ground, rx - nz * 1.3, rz + nx * 1.3, nx, nz, 1.21); }
         else if (what === 1 && !plain && rnd() < 0.85) { const [tx, tz] = put(walk - 1); props.push({ file: 'tree', at: [tx, 0, tz], turn: Math.floor(rnd() * 360), size: 0.85 + rnd() * 0.5 }); }
         else if (what === 2 && rnd() < 0.55) { const [sx, sz] = put(plain ? 0.6 : walk - 0.6); props.push({ file: plain ? 'bollard' : 'bench', at: [sx, 0, sz], turn: look }); }
       }

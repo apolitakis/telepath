@@ -57,7 +57,7 @@ const LOUD = new Set(['fire', 'shot']);
 /** Your own hands and head, whoever they reach for. */
 const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent', 'bloom', 'count', 'off', 'gate', 'finish', 'late', 'keepsake', 'unready', 'refund']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
-const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'rack', 'feed', 'racks', 'choose', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crater', 'crawl', 'resume']);
+const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'splash', 'stroke', 'haul', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'rack', 'feed', 'racks', 'choose', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crater', 'crawl', 'resume']);
 
 export interface Moment {
   /** Seconds since the last call. */

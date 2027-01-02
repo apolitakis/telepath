@@ -7,7 +7,7 @@ import { BUTTON } from '../sim/input.ts';
 import { Arms, aside, type Move } from './arms.ts';
 import type { Guns } from './guns.ts';
 import type { Hands } from './hands.ts';
-import { onEdge, POSES, tempo } from './hands.ts';
+import { onEdge, onRungs, POSES, tempo } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import type { Crowd } from './people.ts';
 import { everywhere } from './light.ts';
@@ -213,7 +213,7 @@ export class Casts {
     if (!p.climb || w.powers.ride) return;
     // They reach for the edge, and then they stay on it while you go up.
     const firm = p.climb.t < 0.14 ? 900 : 3000;
-    for (const [hand, side, free] of [[hands.right, 1, this.busy <= 0], [hands.left, -1, !own]] as const) if (free) hand.go(onEdge(p.climb, side, camera, hand.wider), firm, 1);
+    for (const [hand, side, free] of [[hands.right, 1, this.busy <= 0], [hands.left, -1, !own]] as const) if (free) hand.go((p.climb.over === undefined ? onEdge : onRungs)(p.climb, side, camera, hand.wider), p.climb.over === undefined ? firm : 1100, 1);
   }
 
   update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, listening: boolean, works: Works, guns: Guns, seconds: number, swing: number): void {

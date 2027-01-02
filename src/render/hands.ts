@@ -161,6 +161,13 @@ export function onEdge(c: Climb, side: 1 | -1, camera: PerspectiveCamera, wider:
   };
 }
 
+/** Hand over hand up a wall: each holds on until it is at your chest, and then reaches over the other one. At the top both press on the edge. */
+export function onRungs(c: Climb, side: 1 | -1, camera: PerspectiveCamera, wider: number): Pose {
+  const top = c.over ?? c.to.y, late = side > 0 ? 0 : 0.5;
+  const rung = Math.min(top, Math.floor(camera.position.y + 0.42 - late) + late);
+  return onEdge({ ...c, to: { ...c.to, y: rung }, t: rung < top ? 0.3 : Math.max(0.3, c.t - 0.15) }, side, camera, wider);
+}
+
 /** One hand: a skin on bones, and a spring on every number of its pose. */
 export class Hand {
   readonly root = new Group();

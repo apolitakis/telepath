@@ -1,4 +1,4 @@
-import { ClampToEdgeWrapping, DataTexture, LinearFilter, Mesh, PlaneGeometry, RedFormat, ShaderMaterial, UnsignedByteType, type Texture } from 'three';
+import { ClampToEdgeWrapping, DataTexture, LinearFilter, Mesh, PlaneGeometry, RedFormat, ShaderMaterial, UnsignedByteType, Vector4, type Texture } from 'three';
 import type { Area } from '../content/area.ts';
 import { CITY_HALF, landAt, rectOf, shore, TILE, TILES } from '../content/city/index.ts';
 import { sharedBlock } from './light.ts';
@@ -8,6 +8,15 @@ import { nightCommon, nightUniforms } from './night-paint.ts';
 export const WATER = -3.2;
 /** Points of the chart each way, and how many meters off the shore it still knows how far that is. */
 const SIDE = 1200, REACH = 64;
+
+/** Rings on the harbor and the rivers where somebody fell in or swims: where, when it began by the clock of the shaders, and how hard. */
+const SWELLS = 10;
+const swells = { value: Array.from({ length: SWELLS }, () => new Vector4(0, 0, -1e6, 0)) };
+let next = 0;
+export function ripple(x: number, z: number, much: number): void {
+  swells.value[next].set(x, z, nightUniforms.time.value, much);
+  next = (next + 1) % SWELLS;
+}
 
 let chart: DataTexture | null = null;
 /** How far every place of the map is from the shore: 0 far out on the water, 1 far inland, and the shore in between. Shared by all who draw the water or the ground under the city. */
@@ -50,10 +59,11 @@ export function cityWater(area: Area): Mesh {
   g.rotateX(-Math.PI / 2);
   g.translate(0, WATER, 0);
   const mesh = new Mesh(g, new ShaderMaterial({
-    uniformsGroups: [sharedBlock], uniforms: { ...nightUniforms, shores: { value: shoreChart() } }, defines: { MILE: 1 },
+    uniformsGroups: [sharedBlock], uniforms: { ...nightUniforms, shores: { value: shoreChart() }, swells }, defines: { MILE: 1, SWELLS },
     vertexShader: 'varying vec3 vPlace; void main() { vPlace = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0); }',
     fragmentShader: /* glsl */ `
       uniform sampler2D shores;
+      uniform vec4 swells[SWELLS];
       varying vec3 vPlace;
       ${nightCommon({ ...area, id: 'mile' })}
       ${SHORE}
@@ -70,6 +80,17 @@ export function cityWater(area: Area): Mesh {
         float open = smoothstep(8.0, 60.0, -off);
         float fine, middle, wide;
         vec2 lean = waves(p, px, py, 1.5, time, fine) + waves(p / 3.7 + 20.0, px / 3.7, py / 3.7, 2.6 + 1.2 * open, time * 0.52, middle) + waves(p.yx / 14.0 + 7.0, px.yx / 14.0, py.yx / 14.0, 1.0 + 3.2 * open, time * 0.27, wide).yx;
+        // Rings run off from whoever swims, each a little wider and weaker, and leave froth behind.
+        float froth = 0.0;
+        if (far < 90.0) for (int k = 0; k < SWELLS; k++) {
+          float age = time - swells[k].z;
+          if (age < 0.0 || age > 6.0) continue;
+          vec2 to = p - swells[k].xy;
+          float d = length(to), front = 0.25 + age * 1.5, wide_ = 0.22 + 0.2 * age, off_ = (d - front) / wide_;
+          float much = swells[k].w * exp(-off_ * off_ - age * 0.85);
+          lean += to / max(d, 0.05) * sin((d - front) * 8.0 / (1.0 + 0.5 * age)) * much * 0.55;
+          froth += swells[k].w * smoothstep(0.55 + 0.35 * age, 0.1, d) * exp(-age * 1.1) + 0.3 * much * exp(-age);
+        }
         float rest = fine + middle + wide + 1.6e-4;
         // Seen from far off, each pixel holds many waves that lean every way.
         vec3 n = normalize(vec3(lean.x, 1.0, lean.y));
@@ -89,6 +110,7 @@ export function cityWater(area: Area): Mesh {
         // Scum and froth where it laps at the walls.
         float lap = smoothstep(-1.5, -0.2, off + 0.5 * soft(p * 1.3 + time * 0.1)) * smoothstep(0.42, 0.62, cloudy(p * 2.1 + vec2(time * 0.05, 0.0))) * smoothstep(60.0, 15.0, far);
         c = mix(c, c * 0.6 + vec3(0.05, 0.05, 0.042) * from_, lap * 0.5);
+        c = mix(c, c * 0.7 + vec3(0.16, 0.17, 0.165) * from_, clamp(froth, 0.0, 1.0) * smoothstep(0.3, 0.7, soft(p * 7.0 + time * 0.4) * 0.6 + soft(p * 17.0 - time * 0.3) * 0.5));
         gl_FragColor = vec4(hazed(c, far), 1.0);
       }`,
   }));

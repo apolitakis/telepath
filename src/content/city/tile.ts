@@ -6,10 +6,10 @@ import { newCars, parkAlong } from '../mile/cars.ts';
 import { curb, finish, type House, type Lamp, type Mile, type Open, type Rect, type Side, type Street } from '../mile/plan.ts';
 import { dice, furnish } from '../mile/tower.ts';
 import type { Prop } from '../night.ts';
-import { banks, beside, cutGround, riverside, stretches, type Riverside } from './bridges.ts';
+import { banks, beside, cutGround, ladder, riverside, stretches, type Riverside } from './bridges.ts';
 import { CITY_DISTRICTS, districtAt, gridAt, gridsOn, landAt, TILES, type District, type DistrictId, type Look } from './districts.ts';
 import { clear, shuts } from './paths.ts';
-import { quayside } from './rivers.ts';
+import { quayside, shore } from './rivers.ts';
 import { between, bridged, rectOf, seedOf, streetsIn } from './streets.ts';
 import { yard } from './yards.ts';
 
@@ -193,6 +193,10 @@ const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
 /** A bare wall down into the harbor, where no one strolls. */
 function wall(ground: Box[], [x0, z0, x1, z1]: Rect, dx: number, dz: number): void {
   ground.push(dx ? box(dx < 0 ? x0 - 0.6 : x1, -5, z0, dx < 0 ? x0 : x1 + 0.6, 0.3, z1, 'plaster') : box(x0, -5, dz < 0 ? z0 - 0.6 : z1, x1, 0.3, dz < 0 ? z0 : z1 + 0.6, 'plaster'));
+  for (let a = 15; a < (dx ? z1 - z0 : x1 - x0); a += 34) {
+    if (dx) ladder(ground, dx < 0 ? x0 - 0.6 : x1 + 0.6, z0 + a, -dx, 0, 0.3);
+    else ladder(ground, x0 + a, dz < 0 ? z0 - 0.6 : z1 + 0.6, 0, -dz, 0.3);
+  }
 }
 
 /** The whole plan of a tile. Each part of the city that has a share of it builds its own, and the water between them comes last. */
@@ -225,6 +229,8 @@ export function lay(i: number, j: number): Mile {
       const at = (k: number, deep: number): [number, number] => strip(deep, deep, a + k, a + k).slice(0, 2) as [number, number];
       const [lx, lz] = at(0, 0.9), [tx, tz] = at(7, 2.1), [bx, bz] = at(13, 1.5);
       lamps.push({ x: lx, z: lz, turn: look + 180, color: CITY_DISTRICTS[districtAt(lx, lz)].lamp });
+      // Beside every lamp there are rungs, unless a river comes out there.
+      if (!river || shore(lx, lz) > 2) ladder(ground, lx + dx * 1.5 + dz * 1.3, lz + dz * 1.5 + dx * 1.3, -dx, -dz, 0.82);
       if (rnd() < 0.75) props.push({ file: 'tree', at: [tx, 0, tz], turn: Math.floor(rnd() * 360), size: 0.85 + rnd() * 0.4 });
       if (rnd() < 0.6) props.push({ file: 'bench', at: [bx, 0, bz], turn: look });
     }

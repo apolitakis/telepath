@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
-import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, roosts, speaker, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
+import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, roosts, speaker, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, cityWaters, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
@@ -107,7 +107,7 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, waters: cityWaters, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
@@ -283,7 +283,7 @@ pages.first = [
 const eyes = {
   // `y` is where your feet are and `tall` how far the eyes are above them. In somebody else's head `y` is all of it.
   from: { x: 0, y: 0, z: 0, tall: 0, dip: 0, strode: 0 }, to: { x: 0, y: 0, z: 0, tall: 0, dip: 0, strode: 0 },
-  dip: 0, dipSpeed: 0, bob: 0, nod: 0, lean: 0, tall: 0, low: 0, seen: 0, fly: { x: 0, y: 0, z: 0, left: 0 },
+  dip: 0, dipSpeed: 0, bob: 0, nod: 0, lean: 0, tall: 0, low: 0, seen: 0, swim: 0, fly: { x: 0, y: 0, z: 0, left: 0 },
 };
 /** How long the way behind other eyes takes, in seconds. */
 const FLY = 0.24;
@@ -292,7 +292,7 @@ function placeEyes(): void {
   const p = world.player;
   const tall = world.powers.ride ? 0 : y - p.y;
   // On the way over an edge the knees come up under you.
-  const tuck = p.climb && tall > 1 ? Math.min(0.62, (p.climb.to.y - p.climb.from.y) * 0.4) : 0;
+  const tuck = p.climb?.over === undefined && p.climb && tall > 1 ? Math.min(0.62, (p.climb.to.y - p.climb.from.y) * 0.4) : 0;
   eyes.from = eyes.to;
   eyes.to = { x, y: y - tall, z, tall: tall - tuck, dip: eyes.dip, strode: p.strode };
 }
@@ -510,13 +510,14 @@ function tick(from: InputFrame): void {
   })) first('ghost', 'The outline shows where they think you are', 3);
   const { left, right } = world.powers;
   if (((world.player.pressed & BUTTON.left && !left) || (world.player.pressed & BUTTON.right && !right)) && !world.powers.ride && !standAhead(world)) say(left || right ? 'No power in that hand' : 'No powers equipped. Pick one up at a stand', 1.4);
+  if (world.player.swims) first('swim', 'Swim to a wall or ladder and hold forward to climb out', 4);
   if (eyes.fly.left > 0) eyes.fly.left -= DT;
   // Steps up a stair are smoothed over a few frames, and a landing bends the knees.
   const rise = eyes.to.y - eyes.from.y;
   if (world.player.grounded && !world.player.climb && !world.powers.ride && eyes.fly.left <= 0 && Math.abs(rise) > 0.08 && Math.abs(rise) < 0.4) eyes.dip -= rise;
   // From high up you go down on one knee before you stand again.
   for (const e of world.happened) if (e.what === 'crater') eyes.dipSpeed -= Math.min(7, Math.max(0, e.how - 17) * 0.3);
-  for (const e of world.happened) if (e.what === 'land' || e.what === 'slam') eyes.dipSpeed -= Math.min(e.what === 'slam' ? 4.2 : 2.4, e.how * 0.16);
+  for (const e of world.happened) if (e.what === 'land' || e.what === 'slam' || e.what === 'splash') eyes.dipSpeed -= Math.min(e.what === 'slam' ? 4.2 : 2.4, e.how * 0.16);
   eyes.dipSpeed += (-eyes.dip * 190 - eyes.dipSpeed * 20) * DT;
   eyes.dip += eyes.dipSpeed * DT;
   eyes.to.dip = eyes.dip;
@@ -810,13 +811,16 @@ function look(part: number): Eyes {
   const stride = (between(from.strode, to.strode) / 1.9) * Math.PI;
   const nod = p.climb ? Math.sin(Math.min(1, p.climb.t + (part * DT) / p.climb.time) * Math.PI) * 0.16 * bob : 0;
   eyes.nod = toward(eyes.nod, nod, 20);
+  // A swimmer's head rides a little over the water and goes up and down with it.
+  eyes.swim = toward(eyes.swim, p.swims ? 1 : 0, 6);
+  const float = eyes.swim * (Math.sin(real * 1.9) * 0.05 * bob - 0.16);
   // On the way behind other eyes: slowly off, and fast at the end.
   const k = Math.max(0, eyes.fly.left - part * DT) / FLY;
   const back = k * k * (3 - 2 * k);
   const way = (a: number, b: number, far: number): number => between(a, b) * (1 - back) + far * back;
   const view: Eyes = {
     x: way(from.x, to.x, eyes.fly.x),
-    y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob,
+    y: way(from.y + eyes.tall, to.y + eyes.tall, eyes.fly.y) + between(from.dip, to.dip) + Math.abs(Math.sin(stride)) * 0.05 * bob * eyes.bob + float,
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
     yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob + eyes.lean, stride, low: eyes.low, wide: -27 * controls.zoom,
   };

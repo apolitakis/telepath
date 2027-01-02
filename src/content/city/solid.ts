@@ -2,7 +2,10 @@ import type { Box } from '../shape.ts';
 import { box } from '../shape.ts';
 import { CITY_HALF, landAt, TILE, TILES } from './districts.ts';
 import { rectOf, tileAt } from './streets.ts';
+import type { Waters } from '../../sim/player.ts';
+import { shore } from './rivers.ts';
 import { shoreSolids } from './shore/index.ts';
+import { SEA as SEA_LEVEL } from './shore/models.ts';
 import { tile } from './tile.ts';
 
 /** How far past the last quay one can fly. Behind that there is only smog. */
@@ -39,3 +42,21 @@ export function cityTiles(x: number, z: number): readonly (readonly Box[])[] {
   }
   return out;
 }
+
+/** The water of the city, for whoever swims in it. Off the sea's shore it also says which way land is, and in a river any way is right. */
+export const cityWaters: Waters = {
+  level: SEA_LEVEL,
+  at(x, z) {
+    const [i, j] = [Math.floor((x + CITY_HALF) / TILE), Math.floor((z + CITY_HALF) / TILE)];
+    const inside = Math.abs(x) < CITY_HALF && Math.abs(z) < CITY_HALF;
+    if (inside && landAt(...tileAt(x, z)) !== 'sea') { const off = shore(x, z); return off < 0 ? { far: -off, dx: 0, dz: 0 } : null; }
+    let far = Infinity, [dx, dz] = [-x, -z];
+    for (let b = Math.max(0, j - 4); b <= Math.min(TILES - 1, j + 4); b++) for (let a = Math.max(0, i - 4); a <= Math.min(TILES - 1, i + 4); a++) {
+      if (landAt(a, b) === 'sea') continue;
+      const [x0, z0, x1, z1] = rectOf(a, b), [ox, oz] = [Math.max(x0, Math.min(x1, x)) - x, Math.max(z0, Math.min(z1, z)) - z], l = Math.hypot(ox, oz);
+      if (l < far) [far, dx, dz] = [l, ox, oz];
+    }
+    const l = Math.hypot(dx, dz) || 1;
+    return { far: Math.min(far, 2000), dx: dx / l, dz: dz / l };
+  },
+};

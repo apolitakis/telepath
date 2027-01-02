@@ -48,12 +48,12 @@ def fill(me, w):
                 me.sign(w, (x, 0, 0.0112 if f == '+z' else -0.0112), 0.57, 0.120, words(NIGHT, [(jp, 0.08, 0.50, tone, 800, 0.03), (en, 0.64, 0.27, tone, 600, 0.03), (far, 0.20, 0.36, tone, 700, 0.77)]), face=f, mat='plate' + NIGHT, rough=0.3)
     # the map, slanted toward whoever reads
     with w.push(move(0, 1.30, -0.145) @ rot_x(14)):
-        w.box('black', -0.245, -0.315, -0.012, 0.245, 0.315, 0.012, 0.004); me.sign(w, (0, 0, -0.012), 0.47, 0.61, plan, face='-z', rough=0.14, mat='plate#e8e2d0', thick=0.002)
+        w.box('black', -0.245, -0.315, -0.012, 0.245, 0.315, 0.012, 0.004); me.sign(w, (0, 0, -0.012), 0.47, 0.61, plan, face='-z', rough=0.5, mat='plate#e8e2d0', thick=0.002)
         for x in (-0.225, 0.225):
             for y in (-0.295, 0.295):
                 ball(w, 'bright', 0.007, (x, y, -0.015), 10, (1, 1, 0.5))
-    for y in (1.12, 1.46):
-        w.box('black', -0.05, y, -0.14, 0.05, y + 0.03, -0.03, 0.003)
+    for y, z in ((1.12, -0.175), (1.46, -0.095)):
+        w.box('black', -0.05, y, z, 0.05, y + 0.03, -0.03, 0.003)
     # what others have left on it
     for k, (t, g, i) in enumerate((('猫?', '#f2d84a', '#16171a'), ('B面', '#1c5aa8', '#ffffff'), ('もぐら', '#e86a88', '#ffffff'), ('WHO?', '#16171a', '#e8e2d0'))):
         with w.push(rot_y((20, -35, 160, 100)[k]) @ move(0, 0.88 + 0.07 * k, -0.0505) @ rot_z((6, -9, 4, -5)[k])):

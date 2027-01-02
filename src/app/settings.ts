@@ -29,6 +29,7 @@ export const SETTINGS = {
 
   powers: { label: 'Available Powers', group: 'Gameplay', levels: ['Basic', 'All'], start: 0, tip: 'Basic: Leap, Bullet Time, Strike, Burst, Stream and what they grow into. All adds every other power and six more power sets.' },
   growth: { label: 'Power Growth', group: 'Gameplay', levels: ['Keepsakes', 'Standard', 'Maximum'], start: 0, tip: 'Keepsakes: powers start weak and grow with each Keepsake you find. Standard and Maximum set their strength directly.' },
+  calls: { label: 'Story Calls', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Characters call you and react to what you do.' },
   hints: { label: 'Action Prompts', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows what each hand will do to your current target.' },
   minimap: { label: 'Minimap', group: 'Gameplay', levels: ['Off', 'Rotating', 'North Up'], start: 1, tip: 'Shows the streets around you in the corner of the screen.' },
   finds: { label: 'Keepsake Markers', group: 'Gameplay', levels: ['Off', 'Near', 'Far'], start: 1, tip: 'Distance at which the minimap shows Keepsakes.' },
@@ -75,7 +76,10 @@ export const SETTINGS = {
 
   volume: { label: 'Master Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 8 },
   music: { label: 'Music Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 7 },
+  voices: { label: 'Voice Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 8 },
+  line: { label: 'Voice Effects', group: 'Audio', levels: OFF_HIGH, start: 2, tip: 'Telephone, radio and loudspeaker sound of callers. Lower it if voices are hard to understand.' },
 
+  subtitles: { label: 'Subtitles', group: 'Accessibility', levels: OFF_ON, start: 1, tip: 'Shows what callers say.' },
   size: { label: 'Interface Scale', group: 'Accessibility', levels: ['Small', 'Medium', 'Large'], start: 1, tip: 'Size of menus, prompts and tutorial text. They are larger while you use a controller.' },
   shake: { label: 'Camera Shake', group: 'Accessibility', levels: OFF_HIGH, start: 0, tip: 'Shakes the camera on impacts. Your hands always react.' },
   bob: { label: 'Head Bob', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Camera movement while walking and running.' },

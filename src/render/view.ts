@@ -334,6 +334,7 @@ export class View {
     this.camera.position.set(x, y, z);
     const all = stream.arrive(this.camera.position, this.settings.things, 0);
     for (let left = all; left > 0; left = stream.arrive(this.camera.position, this.settings.things, 50)) await says(1 - left / all);
+    await this.stage.lots?.come(this.camera.position, 900);
     if (this.hours.follow(this.camera.position, stream.full, 1e6)) this.turned = true;
   }
 

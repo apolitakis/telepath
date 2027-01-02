@@ -1,6 +1,6 @@
 import { BoxGeometry, DataTexture, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, Sphere, Vector3, type IUniform, type WebGLRenderer } from 'three';
 import { CITY_HALF, landAt, TILE, TILES, type DistrictId } from '../content/city/index.ts';
-import type { Mile } from '../content/mile/index.ts';
+import { lotAt, type Mile } from '../content/mile/index.ts';
 import { base, ROOMS } from '../lab/art/grow/glass.ts';
 import { rainOf } from './signage.ts';
 import { mileUniforms } from './mile-light.ts';
@@ -160,7 +160,7 @@ export class FarCity {
   /** Puts a tile up. `id` says what its walls are like. */
   add(i: number, j: number, id: DistrictId | 'mile', plan: Mile): void {
     const key = Math.floor(j / BLOCK) * WIDE + Math.floor(i / BLOCK);
-    const boxes = plan.solids.filter((b) => b.x1 - b.x0 > LEAST && b.z1 - b.z0 > LEAST && b.y1 > 3.5 && b.y1 - b.y0 > 0.5);
+    const boxes = plan.solids.filter((b) => b.x1 - b.x0 > LEAST && b.z1 - b.z0 > LEAST && b.y1 > 3.5 && b.y1 - b.y0 > 0.5 && !lotAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2));
     let r = this.regions.get(key);
     if (!r) this.regions.set(key, (r = this.region(key)));
     if (r.many + boxes.length > r.room) this.grow(r, r.many + boxes.length);

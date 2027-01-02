@@ -1,10 +1,11 @@
 import type { Landmark, View } from './catalog.ts';
+import { DISTRICT_LANDMARKS } from './landmarks.ts';
 
 const draft = (id: string, name: string, own: string, from: string, line: string, at: readonly [number, number], half: readonly [number, number], high: number, views: readonly View[], cell = 4, rooms: Landmark['rooms'] = []): Landmark => ({ id, name, own, from, line, at, half, high, cell, views, rooms, spills: [] });
 
 /** Structures for the districts, as sketches that one can stand in front of: docs/LANDMARKS.md. Not in the game and not on the page yet. */
 export const DRAFTS: readonly Landmark[] = [
-  draft('vault', 'The Vault', '記憶庫', '33 Thomas Street, New York', 'The Registry keeps its memories behind walls without a window.', [1250, 2990], [38, 33], 190, [{ name: 'Whole', at: [-62, 150, 96], to: [0, 118, 0], fov: 75 }, { name: 'Street', at: [-30, 1.7, 52], to: [4, 60, 0], fov: 80 }, { name: 'Shaft', at: [-7, 26, 5.5], to: [4, 62, -5], fov: 95 }]),
+  ...DISTRICT_LANDMARKS,
   draft('sluice', 'Water Palace', '水殿', 'G-Cans flood tunnel near Tokyo, and the floodgates on the Arakawa', 'A gate keeps the harbor out. Behind it the rain collects between fifty pillars.', [-2465, 2856], [62, 56], 74, [{ name: 'Whole', at: [-70, 15, 104], to: [0, 30, 10], fov: 62 }, { name: 'Hall', at: [-34, 3.2, -6], to: [20, 9, -34], fov: 78 }]),
   draft('tulips', 'Flower Pier', '花桟橋', 'Little Island, New York', 'A park on concrete flowers, out in the water.', [-4490, -1400], [70, 62], 34, [{ name: 'Whole', at: [-84, 13, 66], to: [4, 9, 0], fov: 55 }, { name: 'Below', at: [-20, 1.2, 58], to: [0, 7, 0], fov: 85 }]),
   draft('bath', 'House of a Thousand Baths', '千湯', 'Dogo Onsen, Matsuyama, and Kanaguya, Nagano', 'Five floors of wood, lamps and steam, grown for three hundred years.', [96, -3642], [27, 30], 40, [{ name: 'Whole', at: [30, 18, 56], to: [-1, 13, 0], fov: 62 }, { name: 'Street', at: [-14, 1.7, 46], to: [2, 14, 0], fov: 80 }], 3),

@@ -2,6 +2,10 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The Vault stands in the Old Battery, and the story goes there,** 2027-01-02. Alex's new story has a government that takes people with magic away and studies them. Of the ten structures for the districts this one was made for that. Its rooms are kind and its doors have no handle inside, because the agent who believes in it shouldn't be lying. Alex hasn't picked among the ten yet. Undo: take `vault` out of `OUTER` in `src/content/mile/lots.ts`, and the four houses are back
+- **Your own color is the only magenta one among 1,900 drawers,** 2027-01-02. So one sees it from the foot of the shaft and needs no marker. Undo `OWN` in `tools/landmarks/towers/vault.ts`
+- **Landmarks outside of the square mile load on the way there and then stay,** 2027-01-02. Each is a megabyte, and the smog hides them for the first 400 meters. Undo `come` in `src/render/lots.ts`
+- **Light in the landmarks' files is a fifth smaller and a hair less exact in hue,** 2027-01-02, never in brightness. It makes room for ten more. Undo `LAZY` in `src/landmarks/thin.ts`
 - **Flight instruments beside the minimap, in knots and feet,** 2027-01-02. Alex asked for very light aviation readouts. Speed, altitude, climb, heading, pull in G and a horizon, only while you fly. Fighter sims use knots and feet, so these do. Undo with the setting Flight Instruments, or `src/ui/gauges.ts`
 - **PULL UP shows a second before a crash that hurts,** 2027-01-02. It follows your way as it bends toward where you look, so turning away in time keeps it off, and landing with Crouch and time trials never show it. Undo `danger` in `src/ui/gauges.ts`
 - **Rooms behind windows are real near you,** 2027-01-02. Alex flew up to a window and asked for interiors in higher fidelity close by, lazy elsewhere. They are drawn into their own picture, and the glass shows it, so nothing can stick out or clip. The setting Building Interiors has Low (flat as before), Medium (24 m, where it starts) and High (42 m). To undo: set `start` of `rooms` in `src/app/settings.ts` to 0

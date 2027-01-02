@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, Data3DTexture, DepthTexture, DoubleSide, GLSL3, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter, OrthographicCamera, RGBAFormat, Scene, ShaderMaterial, Uniform, UnsignedByteType, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { hourAt, toSun } from '../content/hours.ts';
-import { lotAt } from '../content/mile/lots.ts';
+import { lotAt, LOTS } from '../content/mile/lots.ts';
 import { whole } from '../content/mile/steps.ts';
 
 /**
@@ -184,7 +184,7 @@ export class Day {
     yield;
     const all = [...this.solids.filter((s) => s.y1 > 2.5), ...more];
     // Landmarks bring shapes of their own, with glass that lets the sun in.
-    const boxes = this.around ? still(blocksOf(all.filter((s) => !lotAt((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2)))) : null;
+    const boxes = this.around ? still(blocksOf(all.filter((s) => !LOTS.includes(lotAt((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2)!)))) : null;
     yield;
     const commit = yield* this.measure(this.area!, all, this.baked, x, z);
     yield;

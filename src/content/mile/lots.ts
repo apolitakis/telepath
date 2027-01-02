@@ -15,6 +15,7 @@ import SHIP from './lots/ship.json' with { type: 'json' };
 import STACK from './lots/stack.json' with { type: 'json' };
 import TOLL from './lots/toll.json' with { type: 'json' };
 import TWIST from './lots/twist.json' with { type: 'json' };
+import VAULT from './lots/vault.json' with { type: 'json' };
 import WILLOW from './lots/willow.json' with { type: 'json' };
 
 /**
@@ -22,7 +23,7 @@ import WILLOW from './lots/willow.json' with { type: 'json' };
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'cocoon' | 'crown' | 'eight' | 'forest' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'willow';
+  id: 'cocoon' | 'crown' | 'eight' | 'forest' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'vault' | 'willow';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -115,8 +116,18 @@ export const LOTS: readonly Lot[] = [
   },
 ];
 
+/** Those in the districts around the square mile. Each has a whole block of its tile, or a part of one. */
+export const OUTER: readonly Lot[] = [
+  {
+    id: 'vault', en: 'The Vault', ja: '平穏塔', kind: 'Office of Public Calm', at: [1250, 2990], half: [38, 33], high: 190, door: [0, 30, 0], top: [0, 12, 177],
+    crowd: 1.6,
+    hulls: [[-26, -20, 26, 20, 177]],
+  },
+];
+const EVERY = [...LOTS, ...OUTER];
+
 /** The lot that something belongs to, if it lies on one. `more` is how far around it counts as well. */
-export const lotAt = (x: number, z: number, more = 0): Lot | undefined => LOTS.find(({ at, half }) => Math.abs(x - at[0]) < half[0] + more && Math.abs(z - at[1]) < half[1] + more);
+export const lotAt = (x: number, z: number, more = 0): Lot | undefined => EVERY.find(({ at, half }) => Math.abs(x - at[0]) < half[0] + more && Math.abs(z - at[1]) < half[1] + more);
 
 /** How high a tower may stand at a place: low across the street from a landmark, and higher the further off it is, so that each can be seen. */
 export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>[], x: number, z: number, high: number): number {
@@ -128,7 +139,7 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>
   }, high);
 }
 
-const FILES: Record<Lot['id'], string> = { cocoon: COCOON.boxes, crown: CROWN.boxes, eight: EIGHT.boxes, forest: FOREST.boxes, halo: HALO.boxes, hung: HUNG.boxes, loop: LOOP.boxes, moon: MOON.boxes, pair: PAIR.boxes, rooms: ROOMS.boxes, sail: SAIL.boxes, ship: SHIP.boxes, stack: STACK.boxes, toll: TOLL.boxes, twist: TWIST.boxes, willow: WILLOW.boxes };
+const FILES: Record<Lot['id'], string> = { cocoon: COCOON.boxes, crown: CROWN.boxes, eight: EIGHT.boxes, forest: FOREST.boxes, halo: HALO.boxes, hung: HUNG.boxes, loop: LOOP.boxes, moon: MOON.boxes, pair: PAIR.boxes, rooms: ROOMS.boxes, sail: SAIL.boxes, ship: SHIP.boxes, stack: STACK.boxes, toll: TOLL.boxes, twist: TWIST.boxes, vault: VAULT.boxes, willow: WILLOW.boxes };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function bytes(text: string): Uint8Array {
   const code = new Uint8Array(128);
@@ -144,6 +155,8 @@ function bytes(text: string): Uint8Array {
 }
 /** Six numbers a box, in centimeters: its low corner as the step from the box before, and its size. tools/landmarks/boxes.ts packs them, number by number and low bytes first. */
 function corners(text: string): Int32Array {
+  // One that is being built for the first time has none yet.
+  if (!text) return new Int32Array(0);
   const raw = unzlibSync(bytes(text)), many = raw.length / 12;
   const out = new Int32Array(many * 6);
   for (let i = 0; i < many; i++) for (let k = 0; k < 6; k++) {

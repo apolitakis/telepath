@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import type { About } from '../../src/landmarks/file.ts';
-import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
+import { DISTRICT_LANDMARKS, LANDMARKS } from '../../src/landmarks/landmarks.ts';
 import { opened } from '../../src/landmarks/pack.ts';
 
 /**
@@ -34,7 +34,7 @@ const SOFT = /grass|tuft|leaf|wash|lantern|car|bush|flood|spot|tube|palm|reed|gr
 const SKIN = new Set(['net', 'glazing', 'pool', 'basin', 'wires']);
 
 for (const id of process.argv.slice(2)) {
-  const l = LANDMARKS.find((q) => q.id === id)!;
+  const l = [...LANDMARKS, ...DISTRICT_LANDMARKS].find((q) => q.id === id)!;
   const { about, lists } = await opened<About>(new Uint8Array(readFileSync(`art/landmarks/${id}.ktx2`)).buffer);
   const [ex, ez] = [l.half[0] + (REACH[id] ?? 2), l.half[1] + 2];
   const [nx, ny, nz] = [Math.ceil((ex * 2) / C), Math.ceil((l.high + 6) / C), Math.ceil((ez * 2) / C)];

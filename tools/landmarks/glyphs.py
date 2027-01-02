@@ -3,7 +3,7 @@ Fonts from Google Fonts, all under the Open Font License. Writes tools/landmarks
 import json, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import DecomposingRecordingPen
-TEXT = {'DelaGothicOne-Regular': '記憶登記所水殿花桟橋千湯終夜九号炉井戸千鳥居連合中央駅両岸観音年無休質買男女ゆ酒薬安電本食一二三四五六七八0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'ZenAntique-Regular': '千湯男女ゆ奉納千鳥居両岸観音井戸連合中央駅花桟橋水殿ABCDEFGHIJKLMNOPQRSTUVWXYZ'}
+TEXT = {'DelaGothicOne-Regular': '記憶登記所水殿花桟橋千湯終夜九号炉井戸千鳥居連合中央駅両岸観音年無休質買男女ゆ酒薬安電本食平穏庁塔一二三四五六七八0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'ZenAntique-Regular': '千湯男女ゆ奉納千鳥居両岸観音井戸連合中央駅花桟橋水殿ABCDEFGHIJKLMNOPQRSTUVWXYZ'}
 out = {}
 for name, text in TEXT.items():
     f = TTFont(f'{sys.argv[1]}/{name}.ttf'); glyphs, cmap, em = f.getGlyphSet(), f.getBestCmap(), f['head'].unitsPerEm

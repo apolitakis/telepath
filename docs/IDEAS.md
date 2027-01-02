@@ -520,4 +520,6 @@ The sixteen towers are all in the square mile. Outside of it, a district is its 
 
 Dropped before drawing: a cherry-tree version of the Vessel (stairs for their own sake), a round fort with a landing pad (the airport is coming), a pagoda (the bathhouse does the same and has people in it).
 
-Verdict: all ten are sketches in their real places, `src/landmarks/drafts.ts`. Alex picks. Unproven: everything, since nobody has moved through one.
+Verdict: all ten are sketches in their real places, `src/landmarks/drafts.ts`. Alex picks. Until then they get built one by one, and The Vault came first because the story needs it.
+
+Verdict on The Vault, once one could walk in: the hall is cold and the shaft is the place. Looking up from its floor says what the Office does without a word. Granite outside read as wood and became concrete. Unproven: whether the climb is fun, since no person has done it.

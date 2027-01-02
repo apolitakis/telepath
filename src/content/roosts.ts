@@ -7,7 +7,7 @@ import { mile } from './mile/plan.ts';
 let known: readonly Roost[] | null = null;
 export function roosts(): readonly Roost[] {
   if (known) return known;
-  const out: Roost[] = [[14.6, -12.4, 13], [-15.5, 13.2, 11], [-27.5, -24.5, 16], [26.5, 12.6, 9]].map(([x, z, many]) => ({ x, y: 0, z, many }));
+  const out: Roost[] = [[16, -18, 13], [-12, 20, 11], [-13.5, -22.5, 16], [25, 20, 12], [-33, 30, 12], [13, 38, 9]].map(([x, z, many]) => ({ x, y: 0, z, many }));
   const { open, props } = mile();
   for (const { at: [x0, z0, x1, z1], kind, seed } of open) if (kind !== 'parking') out.push({ x: (x0 + x1) / 2, y: 0, z: (z0 + z1) / 2, many: 9 + (seed % 12) });
   let n = 0;

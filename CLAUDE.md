@@ -65,7 +65,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `npm run listen` | The page where Alex compares the music, in `out/listen` |
 | `npm run bake -- night --rays 40` | Light for a look, two minutes. Needed after moving a box, a sign or a lamp, changing paint or changing its dress in `src/render/dress` |
 | `python3 tools/forge/prop.py <name>` | Rebuilds a real thing from its card, in Blender's Python. The loop and how to bring it into the game are in `docs/NIGHT.md` |
-| `node tools/landmarks/build.ts crown` | One of the six landmark towers and its light. All stand on a page of their own, `/landmarks.html`, and four in the city. See `docs/LANDMARKS.md` |
+| `node tools/landmarks/build.ts crown` | One of the landmark towers and its light. All stand on a page of their own, `/landmarks.html`, and six in the city. See `docs/LANDMARKS.md` |
 | `node tools/grip/run.ts solve` | Closes the hands around the guns again, after a change to either. Pictures in `out/grips` |
 
 Address options: `?map=plaza` (the crossing is the default) `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?race=loop` `?minds` `?god` `?hour=18.5`. The full list is `src/app/options.ts`.

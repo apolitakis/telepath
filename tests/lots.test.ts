@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { DataUtils } from 'three';
 import { expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, farBoxes } from '../src/content/index.ts';
@@ -53,6 +53,26 @@ it('The Twist can be walked into, and flown through up to the sky beside its bri
   for (let y = 4; y < 200; y += 14) expect(way('twist', beside(y), beside(y + 14), false), `from ${y} m`).toBeNull();
 });
 
+it('Hung House is open underneath, and its escalators lead through the glass into the hall', () => {
+  expect(way('hung', [0, 0, 37], [0, 0, -37], true)).toBeNull();
+  for (const s of [-1, 1]) {
+    // Up over the steps, and then up the hall.
+    const z = s < 0 ? 5.6 : -12.9;
+    expect(way('hung', [s * 19.6, 1.1, z], [s * 7.1, 16.9, z], false), `the escalator on side ${s}`).toBeNull();
+    expect(way('hung', [s * 7.1, 16.9, z], [s * 4, 18.3, z], false)).toBeNull();
+    expect(way('hung', [s * 4, 18.3, z], [s * 4, 18.3, 0], false)).toBeNull();
+  }
+  expect(way('hung', [4, 18.3, 0], [4, 58, 0], false)).toBeNull();
+  // Onto a gallery, over its rail.
+  expect(way('hung', [4, 33.6, 0], [12, 33.6, 0], false)).toBeNull();
+});
+
+it('Ten Thousand Rooms has alleys between its shafts, and a front desk to walk up to', () => {
+  expect(way('rooms', [0.4, 0, 42], [0.4, 0, -42], true)).toBeNull();
+  expect(way('rooms', [0.4, 3, 0], [0.4, 150, 0], false)).toBeNull();
+  expect(way('rooms', [-13.1, 0, 30], [-13.1, 0, 23.5], true)).toBeNull();
+});
+
 it('all can be landed on and keep everybody out of their walls', () => {
   for (const { at, top, door, half, en } of LOTS) {
     const y = space.floor(at[0] + top[0], 500, at[1] + top[1], R);
@@ -91,9 +111,9 @@ it('loads the towers that were built last, with every surface they wear', async 
       else if (/^section\d+ w$/.test(name)) for (let i = 0; i < list.length; i++) worst = Math.max(worst, Math.abs(got[i] - list[i]) / 127);
       else if (name.startsWith('volume')) for (let i = 0; i < list.length; i++) { const [a, b] = [DataUtils.fromHalfFloat(got[i]), DataUtils.fromHalfFloat(list[i])]; worst = Math.max(worst, Math.abs(a - b) / Math.max(1, Math.abs(b))); }
       else for (let i = 0; i < list.length; i++) if (got[i] !== list[i]) throw new Error(`${name} at ${i}`);
-      expect(worst, `${id}, ${name}`).toBeLessThan(0.04);
+      expect(worst, `${id}, ${name}`).toBeLessThan(0.06);
     }
   }
   const { lists } = await opened(new Uint8Array(readFileSync('public/landmarks/surfaces.ktx2')).buffer);
-  expect(Object.keys(lists)).toEqual(WORN.flatMap((f) => [`${f}-c`, `${f}-n`]));
+  expect(Object.keys(lists)).toEqual(WORN.filter((f) => !existsSync(`public/night/${f}.glb`)).flatMap((f) => [`${f}-c`, `${f}-n`]).concat('signs'));
 });

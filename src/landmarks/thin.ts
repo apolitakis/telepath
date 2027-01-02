@@ -4,11 +4,11 @@ import type { List } from './pack.ts';
 
 /**
  * The light of a landmark in coarser steps, for the game's page, where room is short. Most of a tower's file is light, and its last digits are
- * noise from the bake. Brightness goes in steps of 2 percent, color of 3 percent and directions of 3 hundredths, which nobody can see, and that
- * packs to less than half. `tools/landmarks/game.ts` makes it thin, and `whole` turns it back while the game loads.
+ * noise from the bake. Brightness goes in steps of 3.5 percent, color of 4 percent and directions of 7 hundredths, so nothing is off by
+ * more than half of that, which nobody can see, and it packs to a third. `tools/landmarks/game.ts` makes it thin, and `whole` turns it back while the game loads.
  */
 type Lists = Record<string, List>;
-const [BRIGHT, HUE, TURN, AIM] = [32, 24, 4, 64];
+const [BRIGHT, HUE, TURN, AIM] = [20, 16, 9, 36];
 /** Added to all light, so that the dark has a step of its own. */
 const DARK = 1 / 4096;
 const WORTH = Float64Array.from({ length: 32 }, (_, e) => 2 ** (e - 24));

@@ -15,6 +15,8 @@ Alex, 2 January 2027: "a dynamic power scaling system which I think will work be
 
 A stat has 20 levels. The first takes one Keepsake, level 10 is reached with 30 and level 20 with 230. About 340 of each are out there, so nobody has to find them all.
 
+Flight with Sprint goes from 34 m/s at level 10 to 72 at level 20, and from there a turn grips a little better, the view widens and the wind gets louder. It was 55 until Alex asked for "a little higher (but scale with power that you build up over the course of the game)". The streets load fast enough for it: at 75 m/s the nearest unfinished tile was 320 m ahead.
+
 ## Five powers, each with a step change
 
 A power's level is the mean of its two stats. Level 10 is how strong the powers were before all this.
@@ -39,7 +41,7 @@ Ten abilities are learned whole, from a lantern in each landmark tower: Wall Run
 | nothing | The plaza and the small rooms, lessons, the demo | Level 10, as the powers were first built |
 | `'full'` | Manhattan, a sandbox | Everything at level 20, and nothing to collect |
 
-The setting **Power Growth** on the Gameplay tab goes over it: Keepsakes, Standard or Maximum. A time trial lends you Flight and at least level 10, so that each can be won from the start.
+The setting **Power Growth** on the Gameplay tab goes over it: Keepsakes, Standard or Maximum. A time trial lends you Flight and at least level 10, so that each can be won from the start. Platinum medals are for those who have grown past that.
 
 ## Finding them
 

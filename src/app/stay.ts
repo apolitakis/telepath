@@ -33,7 +33,6 @@ export function lastSpot(build: string, now = Date.now()): Spot | null {
 
 let looked = 0;
 let said = 0;
-let asked = false;
 /** Called on every frame that is played. */
 export function stay(build: string, w: World, where: () => Omit<Spot, 'at' | 'god'> & { pitch: number }): void {
   const now = Date.now();
@@ -48,10 +47,18 @@ export function stay(build: string, w: World, where: () => Omit<Spot, 'at' | 'go
       // No storage in this frame, so an update starts at the title.
     }
   }
+}
+
+/** Tells the database that somebody plays. Called on every frame that is played, tutorials included. */
+export function tell(build: string): void {
+  const now = Date.now();
   if (now - said < TELL || !db) return;
   said = now;
   void db.then((d) => d?.doc('play/last').set({ at: now, build })).catch(() => {});
-  if (asked) return;
-  asked = true;
-  void db.then(async (d) => d?.doc('play/store').set({ at: now, build, agent: navigator.userAgent, ...(await probe()) })).catch(() => {});
+}
+
+/** Tells the database that the game is loading, and once the title shows, after how many seconds. A loading that never ends stays there without them. */
+export function opening(build: string, seconds: number | null = null): void {
+  void db?.then((d) => d?.doc('play/open').set({ at: Date.now(), build, seconds, agent: navigator.userAgent })).catch(() => {});
+  if (seconds !== null) void db?.then(async (d) => d?.doc('play/store').set({ at: Date.now(), build, agent: navigator.userAgent, ...(await probe()) })).catch(() => {});
 }

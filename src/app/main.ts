@@ -35,7 +35,7 @@ import { RaceBoard, targets, clock as timed } from '../ui/race.ts';
 import { Wanted } from '../ui/wanted.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
 import { Behind } from './behind.ts';
-import { lastSpot, stay } from './stay.ts';
+import { lastSpot, opening, stay, tell } from './stay.ts';
 import { steer } from './steer.ts';
 import { Controls, type Tool } from './controls.ts';
 import { Clock } from './clock.ts';
@@ -1445,6 +1445,7 @@ function frame(now: number): void {
   chase(now);
   const running = controls.active;
   if (running) {
+    tell(__BUILD__);
     if (!demo.on && !lesson.plan) stay(__BUILD__, world, () => ({ map: where, situation: waiting()[waits].id, system: SYSTEMS[system].id, hands: [world.powers.left ?? '', world.powers.right ?? ''], pitch: controls.pitch }));
     const slow = paceOf(world);
     // Choosing a gun happens in your own time.
@@ -1653,8 +1654,10 @@ declare global {
   }
 }
 
+opening(__BUILD__);
 await dress();
 await document.fonts.ready;
+opening(__BUILD__, Math.round(performance.now() / 1000));
 if (options.play || options.manual) {
   begin();
   play();

@@ -22,6 +22,8 @@
 
 **Rooms behind windows:** near you they are furnished for real, `src/render/rooms` and Rooms behind windows in `docs/NIGHT.md`. Every wall, post and balcony of every tower is as solid as it looks (`tests/tower-walls.test.ts`)
 
+**Speed:** Graphics Quality on the Video tab has six levels, from Lowest to Ultra, and High is the game as it was. People past 7 m are one draw each, in the picture, the reflection and the shadow. `node tools/measure.ts` measures a machine. All of it, and what is left to do: `docs/SPEED.md`
+
 **For settings by machine:** `rooms`, shown as Building Interiors, has three levels. Low (0) costs nothing, the glass draws rooms flat as it always did. Medium (1, where it starts) makes them real within 24 m, with at most about 0.7 million triangles and 45 draws more, and one picture of the screen's size with four samples. High (2) reaches 42 m, with at most about 1.6 million triangles and 75 draws. It only costs anything close to a tower. Slow machines such as the MacBook should get Low, and it should be one of the first things to go
 
 **Police:** witnesses call them, and what gets through decides who comes, from two guards to a gunship and a tank. Rules in `src/sim/alarm.ts` and `vehicles.ts`, numbers in `src/content/alarm.ts`, drawn by `src/render/vehicles.ts` and `src/ui/wanted.ts`, Round 20 in `docs/IDEAS.md`. Wanted Level in the debug menu or `?wanted=5` goes straight there. Next for it: patrols and tanks that come down the streets of the larger city, and a Chorus that shares one picture of you
@@ -67,7 +69,7 @@ One version of it holds 256 MiB, all files together, and refuses a publish that 
 
 ## Not verified
 
-- **Frame rate on a real graphics card.** Every machine so far draws in software. `?perf` shows it
+- **Frame rate on machines other than two.** Measured on Alex's MacBook Pro (M5 Pro) and the 5090: `docs/SPEED.md`, `docs/OFFLINE.md`. What the levels of Graphics Quality do on a MacBook Air or on built-in graphics is a guess
 - **Mouse capture on the private page.** It works in the built file. The page's rules allow it after a click, and only Alex can open the page to see
 - **A real controller.** Only a pretend one has been plugged in, for a whole round (`node tools/pad.ts`). Vibration, and whether claude.ai lets the private page read a controller, need a real one. Settings, Controls says which one the game sees
 - **Whether any kit is fun.** Fresh Claudes played 14 runs of M2, 19 of M3 and about 70 of M4, and found bugs and dull spots. Only Alex can say the rest

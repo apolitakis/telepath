@@ -11,7 +11,7 @@ import { blockMesh, flat, paintBlock } from './block.ts';
 import { Bones } from './bones.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
-import { Finish } from './finish.ts';
+import { Finish, sampled } from './finish.ts';
 import { Flier } from './flier.ts';
 import { FLAT } from './street-life.ts';
 import { clouds } from './smoke.ts';
@@ -391,6 +391,7 @@ export class View {
 
   /** How much of the light map's work is still to do. Called once a frame before drawing. */
   private fit(): void {
+    sampled(this.wet.target, this.settings.msaa);
     const [w, h] = [innerWidth, innerHeight];
     const ratio = Math.min(devicePixelRatio, [1, 1.5, 2][this.settings.detail]) * (this.settings.detail === 0 ? 0.8 : 1) * this.scale;
     const fine = ratio * this.finish.larger;
@@ -569,11 +570,15 @@ export class View {
     Bones.moved();
     if (this.night) {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
-      stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
-      stage.city!.look(this.camera.position, this.seen, this.wet.y);
-      stage.city!.traffic.update(now, this.camera.position, this.seen, this.wet.y, this.settings.traffic);
-      stage.streets?.update(this.camera.position, this.seen, this.wet.y, this.settings.things);
-      this.soak();
+      // Without the second picture of the city, nothing is kept for it either: the ground it would be mirrored in lies far out of sight.
+      const mirrors = this.settings.mirrors > 0;
+      const under = mirrors ? this.wet.y : -1e9;
+      stage.props.update(this.camera.position, this.seen, under, [0.006, 0.0025, 0.001][this.settings.things]);
+      stage.city!.look(this.camera.position, this.seen, under);
+      stage.city!.traffic.update(now, this.camera.position, this.seen, under, this.settings.traffic);
+      stage.streets?.update(this.camera.position, this.seen, under, this.settings.things);
+      if (mirrors) this.soak();
+      else wet.wetOn.value = 0;
       stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
     }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);

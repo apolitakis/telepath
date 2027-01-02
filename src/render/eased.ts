@@ -85,7 +85,7 @@ export function eased(cloth: Cloth, arm: (bone: number) => boolean): { bones: Ui
       for (let k = i * 4; k < i * 4 + 4; k++) [out.bones[k], out.pulls[k]] = [bones[k], pulls[k]];
       continue;
     }
-    const four = [...pull[spot[i]]].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const four = [...pull[spot[i]]].toSorted((a, b) => b[1] - a[1]).slice(0, 4);
     const sum = four.reduce((s, [, much]) => s + much, 0);
     four.forEach(([bone, much], k) => [out.bones[i * 4 + k], out.pulls[i * 4 + k]] = [bone, much / sum]);
   }

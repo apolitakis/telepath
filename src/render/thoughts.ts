@@ -138,6 +138,9 @@ export class Thoughts {
     this.shardsThrough.end();
   }
 
+  /** Where you stand, while the camera is out of your head. */
+  me: Vector3 | null = null;
+
   /** A line of light that reaches for you as somebody notices you, and a figure where they think you are. */
   private attention(w: World, p: Person, head: Vector3, camera: PerspectiveCamera, dt: number, seconds: number, listening: number, known: boolean): void {
     const { mind } = p;
@@ -150,7 +153,7 @@ export class Thoughts {
     const from = a.copy(head);
     if (now > 0.03) {
       // It ends at your chest, low in the view, so that every line from every head runs together there.
-      const to = w.powers.ride ? b.set(w.player.x, w.player.y + 1.2, w.player.z) : b.set(0, -0.36, -0.62).applyQuaternion(camera.quaternion).add(camera.position);
+      const to = w.powers.ride ? b.set(w.player.x, w.player.y + 1.2, w.player.z) : this.me ? b.copy(this.me).setY(this.me.y + 1.2) : b.set(0, -0.36, -0.62).applyQuaternion(camera.quaternion).add(camera.position);
       const [fx, fy, fz, tx, ty, tz] = [from.x, from.y, from.z, to.x, to.y, to.z];
       const far = from.distanceTo(to);
       const loose = (1 - now) * 0.35 + 0.02;

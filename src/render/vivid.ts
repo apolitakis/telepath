@@ -1,4 +1,4 @@
-import { Vector3, type PerspectiveCamera } from 'three';
+import { type Color, Vector3, type PerspectiveCamera } from 'three';
 import type { InkId } from '../content/inks.ts';
 import { CHIME, chime, dreams } from '../sim/chime.ts';
 import { headOf } from '../sim/people.ts';
@@ -49,6 +49,9 @@ const [a, b, c, side, over] = [new Vector3(), new Vector3(), new Vector3(), new 
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 const UP = new Vector3(0, 1, 0);
 
+/** A line that turns as it flies out. */
+interface Curl { from: Vector3; way: Vector3; far: number; turn: number; wide: number; age: number; life: number; color: Color }
+
 /** A bolt from one to the next. Its strands and its forks are corners with straight pieces between them. */
 interface Bolt { from: Vector3; to: Vector3; age: number; turn: number; color: Hue; forks: Vector3[][] }
 const BENDS = 11;
@@ -57,10 +60,8 @@ const BOLT = 0.42;
 /** What Vivid looks like. Everything here is color that somebody once let go of. */
 export class Vivid {
   private readonly works: Works;
+  private readonly curls: Curl[] = [];
   private readonly bolts: Bolt[] = [];
-  /** The first strand of the last burst. Holding on makes it a stream, and its ink turns with it. */
-  private burst = 0;
-  private turning = 0;
   /** Where the stream goes, a little behind the eyes, so that it bends when you turn. */
   private readonly ways: Vector3[] = [];
   private flowing = 0;
@@ -73,7 +74,7 @@ export class Vivid {
   }
 
   reset(): void {
-    this.bolts.length = this.ways.length = 0;
+    this.curls.length = this.bolts.length = this.ways.length = 0;
     this.flowing = 0;
     dim();
   }
@@ -87,14 +88,18 @@ export class Vivid {
   private explode(at: Vector3, many: number, h: Hue, floor: number, way?: Vector3, strands = true): void {
     const { sparks } = this.works;
     const fast = 3.5 + Math.sqrt(many) * 0.24;
-    if (strands) sparks.ink.splash(at, 4 + many / 45, fast * 0.8, h, { way, size: 0.7 + many / 2200 });
-    for (let i = 0; i < many * sparks.ink.style.sparks * sparks.much; i++) {
+    if (strands) sparks.ink.splash(at, 4 + many / 45, fast * 0.8, h, { way, size: 0.6 + many / 2600, life: 0.7 });
+    for (let i = 0; i < many * sparks.much; i++) {
       b.set(chance(-1, 1), chance(-0.8, 1), chance(-1, 1)).normalize();
       a.copy(at).addScaledVector(b, chance(0, 0.25));
       b.multiplyScalar(fast * chance(0.1, 1) ** 1.4);
       if (way) b.multiplyScalar(0.6).addScaledVector(way, fast * chance(0.1, 1.1));
       const late = i % 5 === 0;
       sparks.add(a, b, chance(...(late ? LOOSE : SHOT).life), drop(h), late ? LOOSE : SHOT, floor, undefined, 0, 0.5 + 0.9 * Math.random() ** 2);
+    }
+    for (let i = 0; i < Math.min(9, many / 120); i++) {
+      const t = i * 2.4 + Math.random();
+      this.curls.push({ from: at.clone(), way: new Vector3(Math.cos(t), chance(-0.2, 0.8), Math.sin(t)).addScaledVector(way ?? UP, way ? 1 : 0).normalize(), far: fast * chance(0.12, 0.3), turn: t, wide: chance(0.1, 0.4), age: 0, life: chance(0.3, 0.6), color: drop(h) });
     }
   }
 
@@ -142,7 +147,6 @@ export class Vivid {
       if (self) at.set(me.x, me.y + (e.what === 'leap' || e.what === 'kickoff' || e.what === 'wall' ? 0.1 : 1.1), me.z);
       // What you do to yourself flies off in front of you, where you can see it.
       const way = self && fast > 3 ? c.set(me.vx, me.vy, me.vz).divideScalar(fast).clone() : self ? c.set(-Math.sin(me.yaw), 0.1, -Math.cos(me.yaw)).clone() : undefined;
-      if (e.what === 'bloom') this.burst = sparks.ink.mark;
       this.explode(at, many, own, w.space.floor(at.x, at.y + 0.1, at.z, 0.3), way, e.what !== 'leap');
       if (many >= 400 && !self) casts.light(at.clone(), own.main, 0.7 + many / 1500, 5 + many / 400, 0.35);
       relight(at, 0.16 * Math.sqrt(many));
@@ -160,7 +164,7 @@ export class Vivid {
       // A weak one is a handful, and a strong one fills the street.
       const { burst, bang } = w.growth.now;
       const big = Math.sqrt(burst / PLAINLY.burst) * bang, quick = burst / PLAINLY.burst;
-      for (let i = 0; i < 2400 * big * sparks.ink.style.sparks * sparks.much; i++) {
+      for (let i = 0; i < 2400 * big * sparks.much; i++) {
         // Thick in the middle, and some of it far out.
         const r = 0.36 * Math.random() ** 0.8;
         const t = Math.random() * 6.283;
@@ -174,7 +178,12 @@ export class Vivid {
         b.copy(way).addScaledVector(side, Math.cos(t) * r).addScaledVector(over, Math.sin(t) * r).multiplyScalar(chance(16, 42));
         casts.bit(from, b, chance(0.08, 0.2), chance(0.006, 0.013), drop(h), 1.6, chance(0.12, 0.3), 4);
       }
-      sparks.ink.splash(from, 46 * big, 30 * quick, h, { way, wide: 0.33, size: 1.15 });
+      for (let i = 0; i < Math.round(9 * big); i++) {
+        const t = (i / (9 * big)) * 6.283 + Math.random();
+        const r = chance(0.05, 0.3);
+        this.curls.push({ from: from.clone(), way: b.copy(way).addScaledVector(side, Math.cos(t) * r).addScaledVector(over, Math.sin(t) * r).normalize().clone(), far: chance(5, burst), turn: t, wide: chance(0.15, 0.5), age: 0, life: chance(0.35, 0.7), color: drop(h) });
+      }
+      sparks.ink.splash(from, 46 * big, 30 * quick, h, { way, wide: 0.33, size: 0.9, life: 0.55 });
       works.lucid.shock(from, 9, 0.2, 0.22, way.clone());
       casts.light(a.copy(from).addScaledVector(way, 1.5).clone(), h.main, 0.9, 9, 0.4);
       casts.flash = 0.03;
@@ -200,7 +209,7 @@ export class Vivid {
       this.bolts.push(bolt);
       // Ink fills the way it took, and stays a little when the light is gone. Each piece runs into the next.
       const way = bolt.forks[0];
-      for (let j = 0; j + 1 < way.length; j++) for (let n = 0; n < 3 * sparks.ink.style.many * sparks.much; n++) {
+      for (let j = 0; j + 1 < way.length; j++) for (let n = 0; n < 5 * sparks.ink.much; n++) {
         b.subVectors(way[j + 1], way[j]);
         sparks.ink.strand(a.copy(way[j]).addScaledVector(b, -0.3).add(c.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(0.05)), b.multiplyScalar(1.6 * 24), own, { life: 0.5, drag: 24, tail: 0, size: 1.5, fold: 0.5 });
       }
@@ -216,10 +225,14 @@ export class Vivid {
       // Every third time is enough, since it stays.
       if (e.how > 0 && ++this.poured % 3 === 0) relight(at, 2.8, 0.1);
     } else if (e.what === 'brim') {
-      const own = this.filled, few = sparks.ink.style.sparks;
-      sparks.ring(at, 900 * few, own.main, SHOT, at.y - 1.1, 11, 0.25);
+      const own = this.filled;
+      sparks.ring(at, 900, own, SHOT, at.y - 1.1, 11, 0.25);
       sparks.ink.splash(at, 44, 11, own, { size: 1.2 });
-      for (const [color, n] of [[own.main, 1500 * few], [own.near, 300 * few], [own.far, 50 * few]] as const) sparks.burst(at, n, color, { ...SHOT, speed: 11 }, at.y - 1.1, { round: 0.3 });
+      for (let i = 0; i < 12; i++) {
+        const t = (i / 12) * 6.283;
+        this.curls.push({ from: at.clone(), way: new Vector3(Math.cos(t), chance(-0.1, 0.5), Math.sin(t)).normalize(), far: chance(1.5, SPILL + 0.6), turn: t, wide: chance(0.1, 0.35), age: 0, life: chance(0.4, 0.8), color: drop(own) });
+      }
+      sparks.burst(at, 1850, own, { ...SHOT, speed: 11 }, at.y - 1.1, { round: 0.3 });
       relight(at, SPILL + 1);
       works.lucid.shock(at, 5, 1.1, 0.45);
       casts.light(at, own.main, 3, 9, 0.6);
@@ -229,7 +242,7 @@ export class Vivid {
       // What they held back goes to your hands.
       const own = this.filled;
       const p = w.people[e.who - 1];
-      for (const [color, n] of [[own.main, 620], [own.near, 120]] as const) sparks.stream((out) => void crowd.skinOf(p, out), n, color, LOOSE, 'right', [0.5, 1.1], 0.5);
+      sparks.stream((out) => void crowd.skinOf(p, out), 880, own, LOOSE, 'right', [0.5, 1.1], 0.5);
       for (let i = 0; i < 500 * sparks.much; i++) {
         crowd.skinOf(p, a);
         sparks.add(a, b.set(chance(-0.5, 0.5), chance(0.2, 1.6), chance(-0.5, 0.5)), chance(...LOOSE.life), drop(own), LOOSE, p.y, undefined, chance(0, 0.5));
@@ -306,17 +319,35 @@ export class Vivid {
       }
     }
 
+    // --- What curls through a burst ---
+    for (let i = this.curls.length - 1; i >= 0; i--) {
+      const o = this.curls[i];
+      o.age += dt;
+      const k = o.age / o.life;
+      if (k >= 1) {
+        this.curls.splice(i, 1);
+        continue;
+      }
+      this.across(o.way);
+      const [u, v] = [side.clone(), over.clone()];
+      const head = 1 - (1 - k) ** 2.6;
+      const tail = Math.max(0, head - 0.45 * (1 - k * 0.6));
+      lines.add((t, out) => {
+        const q = tail + (head - tail) * t;
+        const r = o.wide * q * (1 + k);
+        const turn = o.turn + q * 7 + k * 2;
+        out.copy(o.from).addScaledVector(o.way, q * o.far).addScaledVector(u, Math.cos(turn) * r).addScaledVector(v, Math.sin(turn) * r);
+      }, o.color, (t) => 0.005 + 0.016 * Math.sin(t * Math.PI), (t) => 1.5 * level.value * (1 - k) ** 1.4 * Math.sin(t * Math.PI), 0.6);
+    }
+
     // --- The stream ---
     const { flow } = s;
     const on = flow !== null && flow.t > 0;
     this.flowing += ((on ? 1 : 0) - this.flowing) * (1 - Math.exp(-dt * (on ? 16 : 7)));
     if (!on) {
       if (this.flowing < 0.02) this.ways.length = 0;
-      this.turning = 0;
       return;
     }
-    this.turning += dt;
-    if (this.turning < 0.6) sparks.ink.dye(this.burst, h, 1 - Math.exp(-dt * 11));
     const from = hands[flow.hand].palm(new Vector3());
     const [ex, ey, ez] = [camera.position.x, camera.position.y, camera.position.z];
     camera.getWorldDirection(b);
@@ -330,15 +361,26 @@ export class Vivid {
     this.across(way);
     const [u, v] = [side.clone(), over.clone()];
     hands[flow.hand].push(chance(-0.12, 0.12), chance(-0.12, 0.12), chance(-0.5, 0.1));
-    for (let n = sparks.rate(5600 * sparks.ink.style.sparks * this.flowing * (0.4 + 0.6 * strong), dt); n > 0; n--) {
+    for (let n = sparks.rate(5600 * this.flowing * (0.4 + 0.6 * strong), dt); n > 0; n--) {
       const t = Math.random() * 6.283;
       const r = 0.34 * Math.random() ** 0.7;
       b.copy(way).addScaledVector(u, Math.cos(t) * r).addScaledVector(v, Math.sin(t) * r).normalize().multiplyScalar(chance(9, 20) * far);
       const late = Math.random() * dt;
       sparks.add(a.copy(from).addScaledVector(b, late).addScaledVector(u, Math.cos(t) * 0.03).addScaledVector(v, Math.sin(t) * 0.03), b, chance(...FLOW.life), drop(h), FLOW, w.player.y, undefined, 0, 0.35 + 1.1 * Math.random() ** 2);
     }
+    for (let i = 0; i < 7; i++) {
+      const wide = 0.1 + 0.1 * (i % 3);
+      lines.add((t, out) => {
+        // The far end is where you looked a moment ago.
+        const q = t ** 1.25;
+        out.copy(way).lerp(last, t).normalize().multiplyScalar(q * reach * (0.75 + 0.25 * ((i * 0.37) % 1))).add(from);
+        const r = wide * (0.15 + q * 2.6);
+        const turn = i * 0.9 + q * (4 + i * 0.6) - seconds * (9 + i);
+        out.addScaledVector(u, Math.cos(turn) * r).addScaledVector(v, Math.sin(turn) * r);
+      }, i === 3 ? h.far : i % 3 === 1 ? h.near : h.main, (t) => 0.004 + 0.022 * Math.sin(Math.min(1, t * 1.15) * Math.PI), (t) => 1.1 * level.value * this.flowing * (1 - t) ** 0.7 * Math.min(1, t * 8), 0.5);
+    }
     // Ropes of ink in it. The air stops them where the stream ends.
-    for (let n = sparks.rate(64 * sparks.ink.style.many * this.flowing, dt); n > 0; n--) {
+    for (let n = sparks.rate(64 * sparks.ink.much * this.flowing, dt); n > 0; n--) {
       const t = Math.random() * 6.283, r = 0.2 * Math.random();
       b.copy(way).addScaledVector(u, Math.cos(t) * r).addScaledVector(v, Math.sin(t) * r).normalize().multiplyScalar(chance(12, 22) * far);
       sparks.ink.strand(a.copy(from).addScaledVector(b, Math.random() * dt), b, h, { life: 0.75, drag: 1.9, fall: -0.5, size: 0.85 });

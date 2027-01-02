@@ -586,7 +586,7 @@ export class View {
     this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];
     const film = this.finish.mood.film.value;
     level.value = film > 0 ? Math.min(2, 1.2 / (film * this.open)) : 1;
-    this.sparks.ink.use(this.settings.ink);
+    this.sparks.inky = [0, 0.4, 0.9][this.settings.ink];
     this.sparks.update(seconds, this.hands.left.palm(new Vector3()), this.hands.right.palm(new Vector3()));
     this.stands.update(world, this.camera, passed, seconds);
     this.skin(world);

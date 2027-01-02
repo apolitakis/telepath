@@ -105,7 +105,7 @@ export class Tokens {
   private burst(at: Vector3, many: number, fast: number, t: Hue, floor: number): void {
     const { ink } = this.sparks;
     ink.splash(at, 4 + many / 40, fast, t, { size: 0.7 + many / 2600 });
-    for (let i = 0; i < many * ink.style.sparks * this.sparks.much; i++) {
+    for (let i = 0; i < many * this.sparks.much; i++) {
       b.set(chance(-1, 1), chance(-0.7, 1.2), chance(-1, 1)).normalize().multiplyScalar(fast * chance(0.1, 1) ** 1.3);
       const late = i % 3 === 0;
       this.sparks.add(at, b, chance(...(late ? LOOSE : SHOT).life), drop(t), late ? LOOSE : SHOT, floor, undefined, 0, 0.5 + Math.random() ** 2);
@@ -144,7 +144,7 @@ export class Tokens {
         const from = new Vector3(p.x, p.y + 1, p.z);
         // Out of your hands and around you, in a ring.
         this.burst(from, grand ? 2600 : o.how === 1 ? 1100 : 420, grand ? 15 : 8, t, p.y);
-        this.sparks.ring(from, grand ? 1600 : 320, t.near, LOOSE, p.y, grand ? 13 : 6, 0.25);
+        this.sparks.ring(from, grand ? 1600 : 320, t, LOOSE, p.y, grand ? 13 : 6, 0.25);
         if (grand) for (let i = 0; i < 500 * this.sparks.much; i++) {
           // And a pillar of it that goes up.
           const turn = Math.random() * 6.283, r = chance(0.4, 1.6);

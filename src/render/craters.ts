@@ -127,7 +127,7 @@ export class Craters {
     // --- The air over it ---
     const hard = Math.min(1, wide / 6);
     this.sparks.ring(b.copy(at).setY(at.y + 0.05).clone(), 200 + 900 * hard, GRIT, mannerOf(GRIT), at.y, 4 + 7 * hard);
-    this.sparks.ring(b.clone(), 60 + 260 * hard, LANDED, mannerOf(LANDED), at.y, 2 + 5 * hard);
+    this.sparks.ring(b.clone(), 60 + 260 * hard, INKS.leap, mannerOf(LANDED), at.y, 2 + 5 * hard);
     casts.shake = Math.max(casts.shake, 0.8 + 1.6 * hard);
     casts.light(b.copy(at).setY(at.y + 0.5).clone(), LANDED, 0.12 + 0.2 * hard, 2 + wide, 0.25);
     if (wide > 2) this.drops.push({ at: at.clone(), left: 2.2, wide });

@@ -1,6 +1,6 @@
 import { Color, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, AddEquation, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, ZeroFactor, Vector3 } from 'three';
 import type { Feeling } from '../sim/mind.ts';
-import { FOLD, Ink, level } from './ink.ts';
+import { drop, Ink, level, type Hue } from './ink.ts';
 import { feelingColor } from './thoughts.ts';
 
 /** As many as can be in the air at once. The card moves them, so this costs hardly anything while they live. */
@@ -53,16 +53,20 @@ export const teach = (color: Color, how: Manner): void => void byColor.set(color
 /** Where a spark that isn't free ends up. Hands move, so they are looked up while it flies. */
 export type Home = 'left' | 'right' | Vector3;
 
+const colorOf = (c: Color | Hue): Color => ('main' in c ? drop(c) : c);
+
 /**
  * Sparks that the graphics card moves. Each is written once, when it is born: where, which way, when and how. What it
  * does after that follows from the time alone.
  */
 export class Sparks {
   readonly mesh: Mesh;
-  /** What flies with them, and folds in the same air. */
+  /** What flies among them. */
   readonly ink = new Ink();
   /** How many of them, from the settings. */
   much = 1;
+  /** How much ink goes with them, from the settings. */
+  inky = 0.4;
   private readonly parts: InstancedBufferAttribute[] = [];
   private readonly geometry = new InstancedBufferGeometry();
   private readonly uniforms = { time: { value: 0 }, left: { value: new Vector3() }, right: { value: new Vector3() }, level };
@@ -93,7 +97,6 @@ export class Sparks {
         varying vec2 vAt;
         varying float vHot, vNeon;
 
-        ${FOLD}
         vec3 wander(float seed, float t) {
           vec3 k = vec3(seed * 91.7, seed * 47.3, seed * 73.1);
           return vec3(sin(t * 2.3 + k.x) + sin(t * 5.1 + k.y) * 0.5, sin(t * 2.9 + k.y) + sin(t * 4.3 + k.z) * 0.5, sin(t * 2.6 + k.z) + sin(t * 5.7 + k.x) * 0.5);
@@ -106,8 +109,6 @@ export class Sparks {
           float when = mix(age, floor(age * 26.0) / 26.0, step(0.95, shake));
           vec3 off = wander(goal.w, when * (1.0 + 5.0 * step(0.95, shake))) * manner.z * min(1.0, age * 4.0);
           vec3 free = born.xyz + way.xyz * (1.0 - exp(-manner.x * age)) / manner.x;
-          // Ink gathers: whatever is close together is carried the same way.
-          if (paint.w < 0.0) off = fold(free, age) * (manner.z * 1.9 + 0.05 * goal.w) * (1.0 - exp(-age * 2.6));
           if (home < 0.5) {
             free.y -= 0.5 * manner.y * age * age;
             free += off;
@@ -132,21 +133,19 @@ export class Sparks {
           float k = age / way.w;
           if (age < 0.0 || k >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
           vec3 p = place(age);
-          bool neon = paint.w < 0.0;
-          // Neon draws a longer stroke, so that hardly any is a dot.
-          vec3 go = (p - place(max(0.0, age - (neon ? 0.045 : 0.02)))) * 1.1;
+          vec3 go = (p - place(max(0.0, age - 0.02))) * 1.1;
           vec3 eye = cameraPosition - p;
           float far = length(eye);
           float much = length(go);
-          // A few large ones among a lot of fine ones.
-          float size = abs(paint.w) * (neon ? 0.3 + 2.0 * pow(fract(goal.w * 13.7), 5.0) : 0.6 + 0.8 * fract(goal.w * 13.7)) * (1.0 - k * k);
+          float size = abs(paint.w) * (0.6 + 0.8 * fract(goal.w * 13.7)) * (1.0 - k * k);
           // Smaller than a pixel would flicker. It stays as large as one and gets dimmer.
           float least = far * 0.0010;
           float real = size;
+          bool neon = paint.w < 0.0;
           size = clamp(size, least, far * (neon ? 0.005 : 0.0042));
           vec3 ahead = much > size ? go / much : normalize(cross(eye, vec3(0.3, 1.0, 0.2)));
           vec3 side = normalize(cross(ahead, eye)) * size;
-          vec3 half_ = ahead * max(size * (neon ? 3.0 : 1.0), min(much, far * 0.25) * 0.5 + size * 0.5);
+          vec3 half_ = ahead * max(size, min(much, far * 0.25) * 0.5 + size * 0.5);
           // Room for the glow.
           if (neon) { side *= 2.6; half_ += ahead * size * 1.6; }
           p += side * position.x + half_ * position.y - (much > size ? go * 0.5 : vec3(0.0));
@@ -226,31 +225,31 @@ export class Sparks {
   }
 
   /** From one point to all sides, or mostly along `way`. */
-  burst(at: Vector3, count: number, color: Color, how: Manner, floor: number, o: { speed?: number; way?: Vector3; round?: number; size?: number; wait?: number } = {}): void {
+  burst(at: Vector3, count: number, color: Color | Hue, how: Manner, floor: number, o: { speed?: number; way?: Vector3; round?: number; size?: number; wait?: number } = {}): void {
     for (let i = 0; i < count * this.much; i++) {
       n.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).normalize();
       u.copy(at).addScaledVector(n, (o.round ?? 0.04) * Math.cbrt(Math.random()));
       n.multiplyScalar(how.speed * (o.speed ?? 1) * chance(0.15, 1) ** 1.5);
       if (o.way) n.multiplyScalar(0.55).addScaledVector(o.way, how.speed * (o.speed ?? 1) * chance(0.1, 1));
-      this.add(u, n, chance(...how.life), color, how, floor, undefined, o.wait ? Math.random() * o.wait : 0, o.size);
+      this.add(u, n, chance(...how.life), colorOf(color), how, floor, undefined, o.wait ? Math.random() * o.wait : 0, o.size);
     }
   }
 
   /** From many places to one: what leaves somebody and ends up in your hand. */
-  stream(from: (out: Vector3) => void, count: number, color: Color, how: Manner, home: Home, life: readonly [number, number], wait: number): void {
+  stream(from: (out: Vector3) => void, count: number, color: Color | Hue, how: Manner, home: Home, life: readonly [number, number], wait: number): void {
     for (let i = 0; i < count * this.much; i++) {
       from(u);
       v.set(chance(-1, 1), chance(-0.4, 1), chance(-1, 1)).multiplyScalar(0.5);
-      this.add(u, v, chance(...life), color, how, -99, home, Math.random() * wait);
+      this.add(u, v, chance(...life), colorOf(color), how, -99, home, Math.random() * wait);
     }
   }
 
   /** A ring that runs out over the floor. */
-  ring(at: Vector3, count: number, color: Color, how: Manner, floor: number, speed: number, tall = 0.1): void {
+  ring(at: Vector3, count: number, color: Color | Hue, how: Manner, floor: number, speed: number, tall = 0.1): void {
     for (let i = 0; i < count * this.much; i++) {
       const turn = Math.random() * Math.PI * 2;
       n.set(Math.cos(turn), chance(-tall, tall), Math.sin(turn)).multiplyScalar(speed * chance(0.75, 1.1));
-      this.add(at, n, chance(...how.life), color, how, floor);
+      this.add(at, n, chance(...how.life), colorOf(color), how, floor);
     }
   }
 
@@ -258,7 +257,7 @@ export class Sparks {
   update(seconds: number, left: Vector3, right: Vector3): void {
     // A game that starts over starts its clock over, too.
     if (seconds < this.uniforms.time.value - 1) this.until = 0;
-    this.ink.much = Math.min(1.5, this.much);
+    this.ink.much = this.inky * Math.min(1.5, this.much);
     this.ink.update(seconds);
     this.uniforms.time.value = seconds;
     this.uniforms.left.value.copy(left);

@@ -567,4 +567,4 @@ Unproven until Alex plays: whether anybody waits 15 seconds for a load when they
 - **Threads.** Hundreds of hair-thin lines of light, like long exposures of a sparkler
 - **Liquid,** the strange one: drops and ropes with a wet edge, as if the air were a page
 
-**Verdict:** smoke in water. It is the only one with dark in it, and the dark is what makes the neon next to it look drenched. Threads are the prettiest in flight and hide the least. Liquid is close to the paint that Alex didn't want. All three wait in the settings for Alex
+**Verdict:** smoke in water, and only as an accent. Alex likes the sparks themselves and wanted other colors, not other things in the air. So they are back, four of five in the lead color and the rest in other neons, with a few strands of ink between them. Threads and Liquid are dropped

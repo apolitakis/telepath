@@ -1,27 +1,31 @@
 /** Squeezes the models and the light of a finished build. They keep their names, and `src/render/files.ts` and `src/render/light-file.ts` unpack them. */
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync, gzipSync, inflateSync } from 'node:zlib';
+import { MeshoptEncoder } from 'meshoptimizer';
 import { guessed, sealLight } from '../src/render/light-file.ts';
+import { beside, sort, type Sorted } from '../src/render/packing.ts';
+
+await MeshoptEncoder.ready;
 
 const pad = (b: Buffer, to: number, by: string): Buffer => Buffer.concat([b, Buffer.alloc(-b.length & (to - 1), by)]);
-
-/** Numbers that were sorted for gzip: where they belong, how many, how many to a corner, how many bytes each, and the step of a fraction that was stored as a whole number. */
-export interface Sorted { at: number; count: number; wide: number; bytes: 1 | 2 | 4; step?: number }
 
 interface Access { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }
 interface Json {
   bufferViews?: { byteOffset?: number; byteLength: number; byteStride?: number; extensions?: object }[];
   accessors?: Access[];
-  meshes?: { primitives: { attributes: Record<string, number>; indices?: number; targets?: unknown }[] }[];
+  meshes?: { primitives: { attributes: Record<string, number>; indices?: number; targets?: unknown; material?: number }[] }[];
+  materials?: { alphaMode?: string }[];
 }
 
 /** A tenth of the width of a hair, and a sixteenth of a texel. */
 const STEP = 2 ** -14;
+const NONE = 0xffffffff;
 const BYTES: Record<number, 1 | 2 | 4> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const WIDE: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
-/** Corners in the order in which triangles ask for them, so that neighbors lie next to each other. */
-function reorder(bin: Buffer, json: Json): void {
+/** Triangles in strips, and corners in the order in which triangles ask for them, so that neighbors lie next to each other. Gives the lists of triangles it did. */
+function reorder(bin: Buffer, json: Json): Set<number> {
+  const done = new Set<number>();
   const users = new Map<number, number>();
   const all = (json.meshes ?? []).flatMap((m) => m.primitives);
   for (const p of all) for (const a of [...Object.values(p.attributes), p.indices ?? -1]) users.set(a, (users.get(a) ?? 0) + 1);
@@ -34,41 +38,21 @@ function reorder(bin: Buffer, json: Json): void {
     const index = json.accessors![p.indices];
     const { from, each } = view(index);
     const many = json.accessors![p.attributes.POSITION].count;
-    const place = new Int32Array(many).fill(-1);
+    const corners = Uint32Array.from({ length: index.count }, (_, i) => (each === 4 ? bin.readUInt32LE(from + i * 4) : bin.readUInt16LE(from + i * 2)));
+    // Glass keeps its order, since what is drawn first shows through what comes later.
+    const glass = json.materials?.[p.material ?? -1]?.alphaMode === 'BLEND';
+    const [place] = MeshoptEncoder.reorderMesh(corners, !glass && index.count % 3 === 0, true);
     let next = 0;
-    for (let i = 0; i < index.count; i++) {
-      const old = each === 4 ? bin.readUInt32LE(from + i * 4) : bin.readUInt16LE(from + i * 2);
-      if (place[old] < 0) place[old] = next++;
-      if (each === 4) bin.writeUInt32LE(place[old], from + i * 4);
-      else bin.writeUInt16LE(place[old], from + i * 2);
-    }
-    for (let i = 0; i < many; i++) if (place[i] < 0) place[i] = next++;
+    corners.forEach((c, i) => { next = Math.max(next, c + 1); if (each === 4) bin.writeUInt32LE(c, from + i * 4); else bin.writeUInt16LE(c, from + i * 2); });
+    const to = Uint32Array.from({ length: many }, (_, i) => (place[i] ?? NONE) === NONE ? next++ : place[i]);
+    done.add(p.indices);
     for (const k of Object.values(p.attributes)) {
       const a = view(json.accessors![k]);
       const was = Buffer.from(bin.subarray(a.from, a.from + many * a.each));
-      for (let i = 0; i < many; i++) was.copy(bin, a.from + place[i] * a.each, i * a.each, (i + 1) * a.each);
+      for (let i = 0; i < many; i++) was.copy(bin, a.from + to[i] * a.each, i * a.each, (i + 1) * a.each);
     }
   }
-}
-
-/** Replaces numbers by how far each is from the one before, first all low bytes, then all high ones. Undone by `restore`. */
-function sort(bin: Buffer, s: Sorted): void {
-  const n = s.count * s.wide;
-  const data = new DataView(bin.buffer, bin.byteOffset + s.at, n * s.bytes);
-  const out = Buffer.alloc(n * s.bytes);
-  const read = (i: number): number => (s.step ? Math.round(data.getFloat32(i * 4, true) / s.step) : s.bytes === 4 ? data.getInt32(i * 4, true) : s.bytes === 2 ? data.getInt16(i * 2, true) : data.getInt8(i));
-  const spare = 32 - s.bytes * 8;
-  for (let w = 0; w < s.wide; w++) {
-    let last = 0;
-    for (let i = 0; i < s.count; i++) {
-      const now = read(i * s.wide + w);
-      const d = ((now - last) << spare) >> spare;
-      const z = (d << 1) ^ (d >> 31);
-      for (let b = 0; b < s.bytes; b++) out[(b * s.wide + w) * s.count + i] = (z >>> (b * 8)) & 255;
-      last = now;
-    }
-  }
-  out.copy(bin, s.at);
+  return done;
 }
 
 /** Gets a model ready for gzip: everything in its place, but the numbers in an order that squeezes to a third. */
@@ -80,19 +64,24 @@ function lean(model: Buffer): { model: Buffer; sorted: Sorted[] } {
   const copy = Buffer.from(model);
   const start = 28 + long;
   const bin = copy.subarray(start);
-  reorder(bin, json);
+  const rising = reorder(bin, json);
   const fractions = new Set((json.meshes ?? []).flatMap((m) => m.primitives).flatMap((p) => [p.attributes.POSITION, p.attributes.TEXCOORD_0]));
   const full = new Map<number, number>();
   for (const a of json.accessors) full.set(a.bufferView, (full.get(a.bufferView) ?? 0) + 1);
-  json.accessors.forEach((a, i) => {
-    const bytes = BYTES[a.componentType];
-    const v = json.bufferViews![a.bufferView];
+  // Triangles first: the corners are guessed from them.
+  const by = new Map((json.meshes ?? []).flatMap((m) => m.primitives).filter((p) => rising.has(p.indices ?? -1)).flatMap((p) => Object.values(p.attributes).map((a) => [a, p.indices!])));
+  const near = new Map<number, { at: number; index: Int32Array; of?: Int32Array }>();
+  for (const i of [...json.accessors.keys()].toSorted((a, b) => +rising.has(b) - +rising.has(a) || a - b)) {
+    const a = json.accessors[i], bytes = BYTES[a.componentType], v = json.bufferViews![a.bufferView];
     const wide = (v.byteStride ?? (WIDE[a.type] ?? 0) * bytes) / bytes;
-    if (!wide || full.get(a.bufferView)! > 1 || a.byteOffset || (a.componentType === 5126 && !fractions.has(i))) return;
-    const s: Sorted = { at: start + (v.byteOffset ?? 0), count: a.count, wide, bytes, ...(a.componentType === 5126 ? { step: STEP } : {}) };
-    sort(copy, s);
+    if (!wide || full.get(a.bufferView)! > 1 || a.byteOffset || (a.componentType === 5126 && !fractions.has(i))) continue;
+    const from = near.get(by.get(i) ?? -1);
+    const s: Sorted = { at: start + (v.byteOffset ?? 0), count: a.count, wide, bytes, ...(a.componentType === 5126 ? { step: STEP } : {}), ...(rising.has(i) ? { rise: true as const } : {}), ...(from ? { by: from.at } : {}) };
+    if (from) from.of ??= beside(from.index, a.count);
+    const numbers = sort(copy, s, from?.of);
+    if (s.rise) near.set(i, { at: s.at, index: numbers });
     sorted.push(s);
-  });
+  }
   return { model: copy, sorted };
 }
 

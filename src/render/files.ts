@@ -1,29 +1,7 @@
 import { TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-
-/** Numbers that `tools/pack.ts` sorted for gzip: where they belong, how many, how many to a corner, how many bytes each, and the step of a fraction. */
-interface Sorted { at: number; count: number; wide: number; bytes: number; step?: number }
-
-/** Adds up what was stored as differences, and puts the bytes back together. */
-function restore(raw: ArrayBuffer, { at, count, wide, bytes, step }: Sorted): void {
-  const n = count * wide;
-  const was = new Uint8Array(raw, at, n * bytes).slice();
-  const view = new DataView(raw, at, n * bytes);
-  for (let w = 0; w < wide; w++) {
-    let now = 0;
-    for (let i = 0; i < count; i++) {
-      let z = 0;
-      for (let b = 0; b < bytes; b++) z |= was[(b * wide + w) * count + i] << (b * 8);
-      now = (now + ((z >>> 1) ^ -(z & 1))) | 0;
-      const k = i * wide + w;
-      if (step) view.setFloat32(k * 4, now * step, true);
-      else if (bytes === 4) view.setInt32(k * 4, now, true);
-      else if (bytes === 2) view.setInt16(k * 2, now, true);
-      else view.setInt8(k, now);
-    }
-  }
-}
+import { restoreAll, type Sorted } from './packing.ts';
 
 /** A build squeezes its models, see `tools/pack.ts`. This gives back the real one, and leaves others alone. */
 export async function unpacked(raw: ArrayBuffer): Promise<ArrayBuffer> {
@@ -31,7 +9,7 @@ export async function unpacked(raw: ArrayBuffer): Promise<ArrayBuffer> {
   const { extras } = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 20, long))) as { extras?: { packed?: number; sorted?: Sorted[] } };
   if (!extras?.packed) return raw;
   const whole = await new Response(new Blob([new Uint8Array(raw, 28 + long, extras.packed)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  for (const s of extras.sorted ?? []) restore(whole, s);
+  restoreAll(whole, extras.sorted ?? []);
   return whole;
 }
 

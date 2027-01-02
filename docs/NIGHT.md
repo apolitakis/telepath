@@ -311,7 +311,7 @@ The corner downloads 79 MB, over the 60 MB it was allowed: 34 MB for props, 13 M
 - `tools/forge/brands.py` and `goods.py`: 45 invented brands as print, and the cans, bottles, bags and cups they go on. `kitchen.py`: pots, bowls, ladles, sieves, food in tins
 - `src/render/pane.ts`: a sheet named `pane` in a model becomes glass with the street in it, seen from both sides
 - A box of the block that has a model in it needs `hidden` or `own`, or the night draws the box as well and it hides what stands inside
-- `tools/pack.ts` puts models into the build as differences between neighbors, byte by byte, before they are compressed. That made the props a quarter smaller without a decoder to load. `src/render/files.ts` opens them
+- `tools/pack.ts` puts models into the build as differences before they are compressed: triangles in strips, and each corner as how far it is from where the triangle next to it would put it (`src/render/packing.ts`). That made the props a quarter smaller without a decoder to load. `src/render/files.ts` opens them
 - `slim.py` takes triangles out of a finished prop, `peek.py` shows a shape in seconds before anybody waits for its paint
 - `denoise.py`: Blender's own denoiser on a light map. It turns a speckled three-minute bake into a smooth one
 - `glsl.ts`, `FILM`: the clear umbrella. `weather.ts`: rain that is brightest in front of a sign, steam that takes the color of the light it drifts through

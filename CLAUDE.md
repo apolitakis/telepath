@@ -36,7 +36,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - `src/sim` holds the rules: 60 ticks a second, repeatable from a seed, no Three.js, no clock, no `Math.random`
 - Powers and people are data in `src/content`
 - The game starts with Lucid, the free body of The Matrix and Star Wars. What it does and what waits: `docs/LUCID.md`
-- Particles are color that people gave away, and powers leave it on the city: `docs/VIVID.md`
+- Particles are color that people gave away. Every power throws out neon sparks, and what it hits shows its own colors for a while, as a filter and never as paint: `docs/VIVID.md`
 - Anybody off their feet is a simulated body with muscles: `docs/RAGDOLL.md`
 - Copy what fits from the `virulent` repo into this one. Never change that repo
 

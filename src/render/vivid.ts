@@ -1,5 +1,5 @@
 import { Color, Vector3, type PerspectiveCamera } from 'three';
-import type { Feeling } from '../sim/mind.ts';
+import { PLAYER, type Feeling } from '../sim/mind.ts';
 import { BURST_FAR, POUR_FAR, SPILL } from '../sim/vivid.ts';
 import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
@@ -8,7 +8,7 @@ import type { Crowd } from './people.ts';
 import type { Move, Works } from './powers.ts';
 import { clouds } from './smoke.ts';
 import type { Manner } from './sparks.ts';
-import { coats, stain, wash } from './stains.ts';
+import { bodies, dim, relight } from './relit.ts';
 import { feelingColor } from './thoughts.ts';
 
 /** Your own color, before you have taken on anybody's. It is what flying tears off you, too. */
@@ -32,16 +32,20 @@ export function hueOf(what: Feeling | null): Hue {
 export const mine = (w: World): Hue => hueOf(w.powers.carry?.what ?? w.powers.hue);
 
 /** Out of the hand like shot, and then it hangs and turns as if it had all the time in the world. */
-const SHOT: Manner = { life: [0.5, 2.2], size: 0.019, speed: 1, drag: 3.4, fall: 0.5, stray: 0.2, flicker: 0, hot: 0, glow: 0.62, petal: true };
-const FLOW: Manner = { life: [0.5, 1.3], size: 0.026, speed: 1, drag: 1.9, fall: -0.5, stray: 0.3, flicker: 0, hot: 0, glow: 0.6, petal: true };
+const SHOT: Manner = { life: [0.4, 1.9], size: 0.0085, speed: 1, drag: 3.2, fall: 0.5, stray: 0.2, flicker: 0.12, hot: 0, glow: 0.95, neon: true };
+const FLOW: Manner = { life: [0.5, 1.3], size: 0.0095, speed: 1, drag: 1.9, fall: -0.5, stray: 0.3, flicker: 0.12, hot: 0, glow: 0.85, neon: true };
 /** What is let go of, and rises. */
-const LOOSE: Manner = { life: [1.2, 3.4], size: 0.014, speed: 1, drag: 1.6, fall: -0.25, stray: 0.3, flicker: 0, hot: 0, glow: 0.75, petal: true };
+const LOOSE: Manner = { life: [0.9, 2.6], size: 0.0065, speed: 1, drag: 1.6, fall: -0.25, stray: 0.3, flicker: 0.3, hot: 0, glow: 1.05, neon: true };
 
-/** What other powers leave behind, in meters, when they happen. */
-const LEFT: Partial<Record<Happening['what'], number>> = {
-  leap: 1.5, soar: 1.9, kickoff: 0.8, slam: 2.6, kick: 1.3, grip: 1.1, push: 1.4, recoil: 1.4, crack: 1, take: 0.9, throw: 1.1, soak: 1, tie: 0.7, knot: 0.7, trade: 0.9, forget: 1, echo: 0.9, enter: 0.9,
-  wish: 0.7, dream: 1, send: 0.8, join: 0.9, shout: 2, return: 1, lie: 0.9,
+/** How many sparks each power throws out where it happens. Burst, Stream and whoever runs over have their own. */
+const SPARKS: Partial<Record<Happening['what'], number>> = {
+  leap: 650, soar: 900, dash: 320, wall: 130, kickoff: 320, plunge: 260, slam: 1900, lunge: 300, kick: 1100, crawl: 800, resume: 420,
+  grip: 420, push: 1100, recoil: 1000, burst: 1000, palm: 180, stopped: 160, return: 900, snatch: 420,
+  jab: 380, crack: 1300, take: 600, throw: 650, soak: 500, tie: 480, knot: 480, lie: 560, trade: 800, forget: 800, echo: 800, faded: 420, enter: 800, leave: 480, twitch: 420, given: 480, share: 420,
+  whom: 260, wish: 480, dream: 850, send: 480, shatter: 1000, unmade: 480, join: 560, order: 260, shout: 1500,
 };
+/** These happen to you, and the rest to somebody or some place. */
+const YOURS = new Set<Happening['what']>(['leap', 'soar', 'dash', 'wall', 'kickoff', 'plunge', 'lunge', 'crawl', 'resume', 'echo', 'faded', 'leave']);
 
 const [a, b, c, side, over] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
@@ -56,6 +60,7 @@ export class Vivid {
   /** Where the stream goes, a little behind the eyes, so that it bends when you turn. */
   private readonly ways: Vector3[] = [];
   private flowing = 0;
+  private poured = 0;
 
   constructor(works: Works) {
     this.works = works;
@@ -64,7 +69,7 @@ export class Vivid {
   reset(): void {
     this.curls.length = this.ways.length = 0;
     this.flowing = 0;
-    wash();
+    dim();
   }
 
   pose(w: World, hand: 'left' | 'right'): Move | null {
@@ -78,8 +83,22 @@ export class Vivid {
     return r < 0.6 ? h.main : r < 0.87 ? h.near : h.far;
   }
 
-  private land(at: Vector3, wide: number, h: Hue, wait = 0): void {
-    stain({ at, wide, color: h.main, vein: Math.random() < 0.7 ? h.near : h.far, wait });
+  /** An explosion of color, to all sides or around a `way`. */
+  private explode(at: Vector3, many: number, h: Hue, floor: number, way?: Vector3): void {
+    const { sparks } = this.works;
+    const fast = 3.5 + Math.sqrt(many) * 0.24;
+    for (let i = 0; i < many * sparks.much; i++) {
+      b.set(chance(-1, 1), chance(-0.8, 1), chance(-1, 1)).normalize();
+      a.copy(at).addScaledVector(b, chance(0, 0.25));
+      b.multiplyScalar(fast * chance(0.1, 1) ** 1.4);
+      if (way) b.multiplyScalar(0.6).addScaledVector(way, fast * chance(0.1, 1.1));
+      const late = i % 5 === 0;
+      sparks.add(a, b, chance(...(late ? LOOSE : SHOT).life), this.pick(h), late ? LOOSE : SHOT, floor, undefined, 0, 0.5 + 0.9 * Math.random() ** 2);
+    }
+    for (let i = 0; i < Math.min(9, many / 120); i++) {
+      const t = i * 2.4 + Math.random();
+      this.curls.push({ from: at.clone(), way: new Vector3(Math.cos(t), chance(-0.2, 0.8), Math.sin(t)).addScaledVector(way ?? UP, way ? 1 : 0).normalize(), far: fast * chance(0.12, 0.3), turn: t, wide: chance(0.1, 0.4), age: 0, life: chance(0.3, 0.6), color: this.pick(h) });
+    }
   }
 
   /** Runs out to all sides of a way, and back into `side` and `over`. */
@@ -94,17 +113,17 @@ export class Vivid {
     // A burst has the color that the hand had before it hit anybody.
     const h = e.what === 'bloom' ? hueOf(e.feeling ?? null) : mine(w);
     const at = new Vector3(e.x, e.y, e.z);
-    const left = LEFT[e.what];
-    if (left && (e.what !== 'soar' || me.y - w.space.floor(me.x, me.y + 0.1, me.z, 0.3) < 4)) {
-      const floor = w.space.floor(e.x, e.y + 0.1, e.z, 0.3);
-      if (e.y - floor < 4) {
-        const own = e.feeling ? hueOf(e.feeling) : h;
-        this.land(c.set(e.x, floor, e.z), left, own, 0.05);
-        if (e.what === 'slam') for (let i = 0; i < 9; i++) {
-          const t = (i + Math.random() * 0.6) * 0.7;
-          this.land(c.set(e.x + Math.cos(t) * chance(2, 4.5), floor, e.z + Math.sin(t) * chance(2, 4.5)), chance(0.6, 1.5), own, chance(0.05, 0.2));
-        }
-      }
+    const many = SPARKS[e.what];
+    const self = YOURS.has(e.what);
+    if (many && !(self && e.who !== PLAYER)) {
+      const own = e.feeling ? hueOf(e.feeling) : h;
+      const fast = Math.hypot(me.vx, me.vy, me.vz);
+      if (self) at.set(me.x, me.y + (e.what === 'leap' || e.what === 'kickoff' || e.what === 'wall' ? 0.1 : 1.1), me.z);
+      // What you do to yourself flies off in front of you, where you can see it.
+      const way = self && fast > 3 ? c.set(me.vx, me.vy, me.vz).divideScalar(fast).clone() : self ? c.set(-Math.sin(me.yaw), 0.1, -Math.cos(me.yaw)).clone() : undefined;
+      this.explode(at, many, own, w.space.floor(at.x, at.y + 0.1, at.z, 0.3), way);
+      if (many >= 400 && !self) casts.light(at.clone(), own.main, 0.7 + many / 1500, 5 + many / 400, 0.35);
+      relight(at, 0.16 * Math.sqrt(many));
     }
     if (e.what === 'bloom') {
       const hand = hands[e.hand ?? 'right'];
@@ -139,7 +158,7 @@ export class Vivid {
       casts.light(a.copy(from).addScaledVector(way, 1.5).clone(), h.main, 0.9, 9, 0.4);
       casts.flash = 0.03;
       casts.shake = 0.8;
-      // Where it goes past everybody, the city keeps it.
+      // What it hits answers with sparks of its own, and has its colors back.
       for (let i = 0; i < 20; i++) {
         const r = 0.34 * Math.sqrt(i / 20);
         const t = i * 2.4 + Math.random();
@@ -148,20 +167,14 @@ export class Vivid {
         if (!hit) continue;
         const wait = hit.t / 30;
         a.set(ex, ey, ez).addScaledVector(b, hit.t - 0.02);
-        this.land(a, chance(0.45, 1.25) * (1.15 - hit.t / 32), i % 4 ? h : { ...h, main: h.near, near: h.main }, wait);
-        // It splashes.
+        if (i % 5 === 0) relight(a, 2.8 + hit.t * 0.2, wait);
         const back = b.clone().multiplyScalar(-1.6);
-        for (let n = 0; n < 16 * sparks.much; n++) sparks.add(a, c.set(chance(-1, 1), chance(-0.6, 1.4), chance(-1, 1)).multiplyScalar(2.2).add(back), chance(0.5, 1.4), this.pick(h), LOOSE, floor, undefined, wait, 0.8);
+        for (let n = 0; n < 22 * sparks.much; n++) sparks.add(a, c.set(chance(-1, 1), chance(-0.6, 1.4), chance(-1, 1)).multiplyScalar(2.6).add(back), chance(0.5, 1.4), this.pick(h), LOOSE, floor, undefined, wait, 0.9);
       }
     } else if (e.what === 'pour') {
-      if (e.how > 0) {
-        this.land(at, chance(0.35, 0.95), h, 0.12);
-        for (let n = 0; n < 40 * sparks.much; n++) sparks.add(at, b.set(chance(-1, 1), chance(-0.4, 1.3), chance(-1, 1)).multiplyScalar(2.6), chance(0.4, 1.2), this.pick(h), LOOSE, me.y, undefined, chance(0.05, 0.2), 0.8);
-      } else {
-        // Nothing stopped it, so it comes down.
-        const floor = w.space.floor(e.x, e.y + 0.1, e.z, 0.3);
-        if (e.y - floor < 6) this.land(c.set(e.x + chance(-1, 1), floor, e.z + chance(-1, 1)), chance(0.3, 0.7), h, 0.5);
-      }
+      if (e.how > 0) for (let n = 0; n < 60 * sparks.much; n++) sparks.add(at, b.set(chance(-1, 1), chance(-0.4, 1.3), chance(-1, 1)).multiplyScalar(3), chance(0.4, 1.2), this.pick(h), LOOSE, me.y, undefined, chance(0.05, 0.2), 0.9);
+      // Every third time is enough, since it stays.
+      if (e.how > 0 && ++this.poured % 3 === 0) relight(at, 2.8, 0.1);
     } else if (e.what === 'brim') {
       const own = hueOf(e.feeling ?? null);
       sparks.ring(at, 900, own.main, SHOT, at.y - 1.1, 11, 0.25);
@@ -169,15 +182,14 @@ export class Vivid {
       for (let i = 0; i < 12; i++) {
         const t = (i / 12) * 6.283;
         this.curls.push({ from: at.clone(), way: new Vector3(Math.cos(t), chance(-0.1, 0.5), Math.sin(t)).normalize(), far: chance(1.5, SPILL + 0.6), turn: t, wide: chance(0.1, 0.35), age: 0, life: chance(0.4, 0.8), color: this.pick(own) });
-        const hit = w.space.ray(at.x, at.y, at.z, Math.cos(t), -0.45, Math.sin(t), SPILL + 1);
-        if (hit) this.land(a.set(at.x + Math.cos(t) * hit.t, at.y - 0.45 * hit.t, at.z + Math.sin(t) * hit.t), chance(0.5, 1.2), own, hit.t / 14);
       }
+      relight(at, SPILL + 1);
       works.lucid.shock(at, 5, 1.1, 0.45);
       casts.light(at, own.main, 3, 9, 0.6);
       casts.flash = 0.08;
       casts.shake = 0.7;
     } else if (e.what === 'release') {
-      // What they held back goes to your hands, and the rest lies under them.
+      // What they held back goes to your hands.
       const own = hueOf(e.feeling ?? null);
       const p = w.people[e.who - 1];
       for (const [color, n] of [[own.main, 620], [own.near, 260]] as const) sparks.stream((out) => void crowd.skinOf(p, out), n, color, LOOSE, 'right', [0.5, 1.1], 0.5);
@@ -185,7 +197,7 @@ export class Vivid {
         crowd.skinOf(p, a);
         sparks.add(a, b.set(chance(-0.5, 0.5), chance(0.2, 1.6), chance(-0.5, 0.5)), chance(...LOOSE.life), this.pick(own), LOOSE, p.y, undefined, chance(0, 0.5));
       }
-      this.land(a.set(p.x, w.space.floor(p.x, p.y + 0.2, p.z, 0.3), p.z), 1.7, own, 0.2);
+      relight(a.set(p.x, p.y + 0.3, p.z), 2);
     }
   }
 
@@ -194,15 +206,15 @@ export class Vivid {
     const s = w.powers;
     const h = mine(w);
 
-    // --- Who wears it ---
-    coats.length = 0;
+    // --- Who was hit ---
+    bodies.length = 0;
     const near = w.people.filter((p) => p.soak > 0.02 && !p.gone && Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < 70);
     for (const p of near) {
       const own = p.down ? hueOf(p.mind.feels.what) : h;
       const at = p.limp ? new Vector3(p.limp.doll.p[0], p.limp.doll.p[1], p.limp.doll.p[2]) : new Vector3(p.x, p.y + (p.kind.flies ? 0 : p.down ? 0.15 : 1.05), p.z);
       const lies = p.limp !== null || p.down;
-      coats.push({ at, tall: p.kind.flies ? 0.4 : lies ? 0.75 : 1.15, wide: p.kind.flies ? 0.5 : lies ? 1.15 : 0.62, color: own.main, vein: own.near, much: p.soak, seed: p.id * 0.37 });
-      // And it drips off whoever still stands.
+      bodies.push({ at, tall: p.kind.flies ? 0.5 : lies ? 0.9 : 1.35, wide: p.kind.flies ? 0.6 : lies ? 1.3 : 0.8, much: Math.min(1, p.soak * 1.3) });
+      // And it comes off whoever still stands.
       if (!p.down) for (let n = sparks.rate(130 * p.soak, dt); n > 0; n--) {
         const t = Math.random() * 6.283;
         sparks.add(a.set(p.x + Math.cos(t) * 0.25, p.y + chance(0.5, 1.6), p.z + Math.sin(t) * 0.25), b.set(Math.cos(t) * 0.4, chance(0, 0.7), Math.sin(t) * 0.4), chance(0.6, 1.5), this.pick(own), LOOSE, p.y);
@@ -276,7 +288,7 @@ export class Vivid {
       const k = 0.5 * this.flowing;
       clouds.push({ at: [a.x, a.y - r * 0.8, a.z], shape: 'column', wide: r * 0.7, high: r * 1.9, much: 0.2 * this.flowing * Math.sin(q * Math.PI), glow: [h.main.r * k, h.main.g * k, h.main.b * k], seed: i * 3.1 });
     }
-    casts.steady = { at: a.copy(from).addScaledVector(way, Math.min(3, reach * 0.6)).clone(), color: h.main, power: (1.5 + 0.25 * Math.sin(seconds * 31)) * this.flowing, reach: 8 };
+    casts.steady = { at: a.copy(from).addScaledVector(way, Math.min(3, reach * 0.6)).clone(), color: h.main, power: (0.45 + 0.1 * Math.sin(seconds * 31)) * this.flowing, reach: 8 };
   }
 }
 

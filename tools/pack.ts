@@ -237,6 +237,11 @@ export function packModels(dir: string): void {
     rmSync(`${dir}/landmarks`, { recursive: true, force: true });
     for (const f of readdirSync(`${dir}/light`)) if (f.startsWith('crossing')) rmSync(`${dir}/light/${f}`);
   }
+  // The game's own page is nearly full, so Manhattan stays off it. PAGE=all keeps both, for the copy on a computer.
+  if (!process.env.PAGE) {
+    rmSync(`${dir}/manhattan`, { recursive: true, force: true });
+    for (const f of readdirSync(`${dir}/props`)) if (/^(ny[a-z]+|oak|elm|cherry)(-far)?\.glb$/.test(f)) rmSync(`${dir}/props/${f}`);
+  }
   const all = readdirSync(dir, { recursive: true, withFileTypes: true });
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`, whole = path.replace(/-far\.glb$/, '.glb');

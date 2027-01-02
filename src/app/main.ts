@@ -114,7 +114,7 @@ const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[n
 const older = options.map !== '' || options.at !== null || options.demo !== '' || [options.look, options.situation, options.lesson].some((id) => id !== '' && id !== 'none');
 let where: Where = (options.map || PAGE_MAP) === 'manhattan' ? 'manhattan' : options.map === 'crossing' || options.race !== '' || !older || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
 /** What the menu offers. The island takes a file of its own, so only whoever starts there can come back to it. */
-const WHERE = (Object.keys(PLACES) as Where[]).filter((w) => (PAGE_MAP ? w === 'manhattan' : w !== 'manhattan' || where === 'manhattan'));
+const WHERE = (Object.keys(PLACES) as Where[]).filter((w) => (PAGE_MAP === 'manhattan' ? w === 'manhattan' : w !== 'manhattan' || PAGE_MAP === 'all' || where === 'manhattan'));
 /** Whether you are on the roof, where the powers are taught. */
 const high = (): boolean => where === 'roof';
 /** Who can be waiting here, and how many of them the post offers. */

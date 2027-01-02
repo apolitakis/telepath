@@ -14,6 +14,7 @@ import { meaning, STATS, tally, type Move, type Stat } from './growth.ts';
 import type { InputFrame } from './input.ts';
 import { cos, length3, sin } from './math.ts';
 import { PLAYER } from './mind.ts';
+import { wellOf } from './orb.ts';
 import { DT } from './player.ts';
 import { onWay, racing, type Point } from './race.ts';
 import { eyesOf, tell, type Ride, type World } from './world.ts';
@@ -160,7 +161,7 @@ function smashed(w: World, input: InputFrame, n: Near, away: number, bloom: bool
   const { player: me } = w;
   const fast = length3(me.vx, me.vy, me.vz);
   const hits = (away < 2.1 && (me.dash > 2 || fast > CRASH)) || (bloom && reaches(w, input, n, w.growth.now.burst, 0.9))
-    || w.happened.some((e) => (e.what === 'slam' || e.what === 'crater') && length3(e.x - n.x, e.y - n.y, e.z - n.z) < 4.5);
+    || w.happened.some((e) => ['slam', 'crater', 'nova', 'meteorite'].includes(e.what) && length3(e.x - n.x, e.y - n.y, e.z - n.z) < 4.5);
   if (!hits && w.happened.some((e) => e.what === 'fire') && reaches(w, input, n, 60, 0.9985)) {
     n.cracks++;
     if (n.cracks < SHOTS) tell(w, 'ping', 1, n.x, n.y, n.z, -1);
@@ -176,6 +177,8 @@ const at = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
 function flies(w: World, input: InputFrame, n: Near, away: number, bloom: boolean): boolean {
   const { way } = n.keepsake, { now } = w.growth;
   n.held = (w.powers.flow?.t ?? 0) > 0 && reaches(w, input, n, now.pour, 0.94) ? n.held + 1 : Math.max(0, n.held - 1);
+  // A black hole that passes close has it.
+  if (w.powers.orb.out.some((h) => length3(h.x - n.x, h.y - n.y, h.z - n.z) < wellOf(w, h) * 0.7)) return true;
   if (away < 2.4 || n.held > 24 || (bloom && reaches(w, input, n, now.burst, 0.9))) return true;
   if (!way) return false;
   if (n.phase === 'rest') {

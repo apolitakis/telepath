@@ -5,6 +5,10 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The opening is the tutorial,** 2027-01-02. It plays at the first press of Play instead of the offer to start the tutorial, and each power is asked for when the room needs it, with full Focus. The long tutorial stays on the title. Undo: take the line with `prologue()` out of `begin` in `src/app/main.ts`
 - **The flat is a real place on the crossing,** 2027-01-02. Third floor of the tower northeast of it, so the first thing you see is the best view in the city, and you can fly back to it later. A map of its own would have needed a second loading bar right after the first
 - **Nobody fails the opening,** 2027-01-02. You take hits but can't be knocked out until you have landed, and whoever jumps out at once has escaped too. Undo `mercy` in `src/app/opening.ts`
+- **The fireball is a black hole that pulls before it blows up,** 2027-01-02. Alex asked for "basically a fireball" that looks like distorted space, which goes before the house rule against fireballs. The pull fits the look, and it gives you something to aim at besides people: the place between them. To undo: `docs/ORB.md`
+- **It has a button of its own, R and Y,** 2027-01-02. Both hands are taken by Stop Bullets and Burst, and holding Burst is Stream already
+- **Meteors come from holding on, not from a second button,** 2027-01-02. Alex: the upgraded version channels meteors "at a target instead of casting from you". Let go early and the upgraded power still throws, so nothing you learned is lost
+- **Black Hole is molten orange,** 2027-01-02. Red, gold, green, violet, silver and cyan were taken, and blue belongs to Mako. To undo: `orb` in `src/content/inks.ts`
 - **The Vault stands in the Old Battery, and the story goes there,** 2027-01-02. Alex's new story has a government that takes people with magic away and studies them. Of the ten structures for the districts this one was made for that. Its rooms are kind and its doors have no handle inside, because the agent who believes in it shouldn't be lying. Alex hasn't picked among the ten yet. Undo: take `vault` out of `OUTER` in `src/content/mile/lots.ts`, and the four houses are back
 - **Your own color is the only magenta one among 1,900 drawers,** 2027-01-02. So one sees it from the foot of the shaft and needs no marker. Undo `OWN` in `tools/landmarks/towers/vault.ts`
 - **Your drawer speaks whenever you find it,** also before anybody told you of the Vault, 2027-01-02. Coming within reach is enough, no button. Mako tries to keep you out, which is the best reason to go. Undo `tower`, `hall`, `drawer` and `dead-line` in `src/content/story.ts`
@@ -503,6 +507,14 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Puddles on high roofs mirror the sky.** They showed a picture taken 16 m over the crossing, so towers stood in them that aren't there
 - **The red bridge spans the whole pond** and its ends stand on the path. Its legs stand in the water, and the middle is high enough to go under
 - **Where guards think you are isn't shown.** Alex: "more distracting than helpful right now I would remove for now". Last Known Position on the Gameplay tab brings it back, and `start: 1` at `known` in `src/app/settings.ts` does for everybody
+- **Flight tops out at 72 m/s instead of 55,** at Tempo 20, and level 10 stays at 34. Alex, 2 January 2027: "flying top speed could also stand to be a little higher (but scale with power that you build up over the course of the game)". Past 34 a turn grips better, the view widens and the wind gets louder
+- **A Platinum medal per time trial,** for upgraded flight. Gold is measured at level 10 and gets easy with more Tempo, which is the reward, so those who have grown need a goal too. Flying everyone at the same speed would have taken away what they earned
+
+**The color of powers,** 2027-01-02. Alex: "birthday cake / sprinkles color scheme and not as neon vibrant ink drenched colors", and "different lead colors". The whole of it in `docs/VIVID.md`, The colors
+
+- **One color leads in everything a power throws,** and no two leads are neighbors on the wheel. A power that grows into another stays near it: magenta runs through the silver of flight, and green goes cold when bullets stop
+- **The color of a feeling gives way to the color of the power.** Whoever a Stream fills runs over in ultraviolet, whatever they feel. Two codes at once were the reason for three hues. Undo `INK_OF` in `src/render/vivid.ts`
+- **Strands do most of the work and sparks the rest,** about a third as many as before. Measured alone in software drawing, a burst costs the card about what it did (20 to 33 ms, before 24 to 27), a long stream up to half more, Threads and Liquid less, and the processor a third less
 
 **Neon that wakes up with progress,** 2027-01-02. Alex: "start neon on the buildings desaturated and randomly re-saturate them as progress grows". How it works: The neon wakes up in `docs/GROWTH.md`
 

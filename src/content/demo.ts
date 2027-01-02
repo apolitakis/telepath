@@ -159,6 +159,13 @@ export const DEMO: readonly Scene[] = [
       ],
     },
     {
+      id: 'orb', name: 'Black Hole', only: 'basic', people: [guard(-1.7, 11.5, 180), guard(1.5, 12.5, 190), passerby(0.2, 15)],
+      moves: [
+        { say: 'Hold {orb} to form a Black Hole', why: 'The longer you hold it, the larger it gets', at: on(0, 12), press: 'orb', hold: 46, after: on(0, 12), wait: 20 },
+        { say: 'Release to throw it', why: 'It pulls everyone nearby into the blast', at: on(0, 12), wait: 150 },
+      ],
+    },
+    {
       id: 'strike', name: 'Strike', only: 'basic', people: [guard(-1.6, 7, 180), guard(1.8, 9, 200)],
       moves: [
         { say: 'Press {spike} to Strike', why: 'You lunge at the target you aim at', at: 1, press: 'spike', after: 1, wait: 110 },

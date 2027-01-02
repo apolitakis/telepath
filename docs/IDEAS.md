@@ -572,3 +572,25 @@ Alex's premise: you wake with amnesia in a flat blown up by color, the police br
 | Backward | You begin by dying, and time runs back to the kitchen table | Dropped. It gives Mako away, and a film is the last thing to begin a sandbox with |
 
 Unproven until Alex plays: whether 17 seconds before the door are a mood or a wait
+
+## Round 38: what makes a color look like ink?
+
+- **Smoke in water.** Broad strands that come out as threads, open and fold in the same air. Dark where they are thick, bright where they thin out
+- **Threads.** Hundreds of hair-thin lines of light, like long exposures of a sparkler
+- **Liquid,** the strange one: drops and ropes with a wet edge, as if the air were a page
+
+**Verdict:** smoke in water. It is the only one with dark in it, and the dark is what makes the neon next to it look drenched. Threads are the prettiest in flight and hide the least. Liquid is close to the paint that Alex didn't want. All three wait in the settings for Alex
+
+## Round 39: what does a black hole do that a fireball doesn't?
+
+Alex asked for a ranged power, "basically a fireball" that looks like a black hole in the hand, and for meteors on a target once it's upgraded.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| It pulls, then it blows up | Hold to let it grow, let go to throw. Where it stops it draws in people, bullets and loose things for a moment, and then all of it goes outward | **Keep.** One button, works when thrown badly, and throwing it between people beats throwing it at one |
+| It stays where you put it | A hole hangs in the street for ten seconds and eats what comes by, and you push people into it | Waiting. Good with Burst, but it is a trap and not what was asked for |
+| You are the one who falls in | The strange one: step into your own hole, and come out where you throw the next | Waiting. It is The Way Back in `docs/VIVID.md` with a better picture |
+
+Meteors: one large one, a shower, or the whole sky. **The shower.** It follows your aim, so there is something to do while it falls, and it ends when you let go or your Focus does.
+
+Unproven until Alex plays: whether you wait for it to grow, or throw small ones all the time

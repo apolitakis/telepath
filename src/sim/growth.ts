@@ -26,6 +26,7 @@ export const POWERS = {
   strike: { of: ['reach', 'tempo'], step: 'chain' },
   burst: { of: ['force', 'reach'], step: 'arc' },
   pour: { of: ['focus', 'reach'], step: 'flood' },
+  orb: { of: ['force', 'focus'], step: 'meteors' },
 } as const satisfies Record<string, { of: readonly [Stat, Stat]; step: string }>;
 export type PowerId = keyof typeof POWERS;
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];
@@ -47,6 +48,8 @@ export interface Grown {
   lunge: number; burst: number; pour: number; palm: number;
   /** Lightning from a burst: how far it jumps from one to the next, and how often. */
   jump: number; jumps: number;
+  /** How far a black hole pulls, how many ticks it takes to gather, and how many from one meteor to the next. */
+  well: number; conjure: number; hail: number;
   /** Flying, plainly and with Sprint. */
   cruise: number; fast: number;
   /** What slow time costs, how much faster than everybody else you are in it, and the ticks between two strikes. */
@@ -59,6 +62,7 @@ const STEPS: { [K in keyof Grown]: readonly [Stat, start: number, half: number, 
   leap: ['force', 10.2, 14.6, 29], rise: ['force', 17, 21, 31], bang: ['force', 0.65, 1, 1.9],
   lunge: ['reach', 5, 9, 20], burst: ['reach', 8, 13, 24], pour: ['reach', 7, 11, 20], palm: ['reach', 2.5, 3.4, 8],
   jump: ['reach', 6, 8, 16], jumps: ['force', 3, 5, 14],
+  well: ['force', 3.4, 4.8, 9], conjure: ['focus', 42, 30, 13], hail: ['focus', 20, 15, 7],
   cruise: ['tempo', 14, 19, 36], fast: ['tempo', 22, 34, 72],
   crawl: ['tempo', 1.35, 1, 0.6], own: ['tempo', 1.6, 1.9, 2.7], again: ['tempo', 44, 32, 16], blow: ['tempo', 0.7, 1, 1.9],
 };
@@ -75,7 +79,7 @@ export function grownAt(level: Levels): Grown {
   return Object.fromEntries(Object.entries(STEPS).map(([k, step]) => [k, at(step, level[step[0]])])) as unknown as Grown;
 }
 /** What is left of a power without any focus behind it, as a share. */
-const FAINT: Partial<Grown> = { leap: 0.72, rise: 0.8, blow: 0.5, bang: 0.5, fill: 0.5, lunge: 0.7, burst: 0.7, pour: 0.7, palm: 0.65, jumps: 0.5, cruise: 0.6, fast: 0.6 };
+const FAINT: Partial<Grown> = { leap: 0.72, rise: 0.8, blow: 0.5, bang: 0.5, fill: 0.5, lunge: 0.7, burst: 0.7, pour: 0.7, well: 0.75, palm: 0.65, jumps: 0.5, cruise: 0.6, fast: 0.6 };
 const faint = new WeakMap<Grown, Grown>();
 export function weaker(g: Grown): Grown {
   let less = faint.get(g);
@@ -167,7 +171,7 @@ export function progress(g: Growth): number {
 }
 
 /** What the wider set of powers has anyway, whatever was found. */
-const OURS: readonly Move[] = [...ONCE, 'walls', 'hammer', 'hold'];
+const OURS: readonly Move[] = [...ONCE, 'walls', 'hammer', 'hold', 'meteors'];
 /** Whether you can do something. `basic` is the short set of powers, which is the one that grows. */
 export const can = (g: Growth, basic: boolean, m: Move): boolean => g.moves.has(m) || (!basic && OURS.includes(m));
 

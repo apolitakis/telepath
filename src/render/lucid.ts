@@ -4,6 +4,7 @@ import { PLAYER } from '../sim/mind.ts';
 import type { World, Happening } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
 import { POSES, type Hands } from './hands.ts';
+import { INKS } from './ink.ts';
 import type { Crowd } from './people.ts';
 import type { Move, Works } from './powers.ts';
 import { clouds } from './smoke.ts';
@@ -17,6 +18,8 @@ const LEAD = new Color(0xffb066);
 /** What a street gives off when somebody lands on it. */
 export const GRIT = new Color(0xb9a890);
 teach(WOKE, { life: [0.5, 1.4], size: 0.006, speed: 2, drag: 4.5, fall: 2.4, stray: 0, flicker: 0.9, hot: 0.2, glow: 2.2 });
+const [LEAPT, GOLD, GREEN, CYAN, PINK] = [INKS.leap.main, INKS.strike.main, INKS.slow.main, INKS.stop.main, INKS.lift.main];
+for (const ink of [LEAPT, GOLD, CYAN, PINK]) teach(ink, { life: [0.5, 1.4], size: 0.008, speed: 2, drag: 4.5, fall: 2.4, stray: 0.1, flicker: 0.3, hot: 0, glow: 1, neon: true });
 teach(LEAD, { life: [0.2, 0.7], size: 0.007, speed: 4, drag: 2, fall: 9, stray: 0.01, flicker: 0.3, hot: 0.9, glow: 2.8 });
 teach(GRIT, { life: [0.4, 1.1], size: 0.01, speed: 4, drag: 2.4, fall: 8, stray: 0.02, flicker: 0, hot: 0, glow: 0.35 });
 
@@ -99,7 +102,12 @@ export class Lucid {
         this.shock(a, 2.4, 0.5, 0.4);
         this.dust(a, 1.7, 1.5, 0.16, 1.4);
         sparks.ring(a.clone(), 260, GRIT, mannerOf(GRIT), a.y - 0.05, 4);
-        sparks.ring(a.clone(), 160, WOKE, mannerOf(WOKE), a.y - 0.05, 2.6);
+        sparks.ring(a.clone(), 160, LEAPT, mannerOf(LEAPT), a.y - 0.05, 2.6);
+        // It goes up around you as water does around a stone.
+        for (let n = 75 * sparks.ink.style.many * sparks.much; n > 0; n--) {
+          const t = Math.random() * 6.283, r = chance(1, 4.5);
+          sparks.ink.strand(new Vector3(at.x + Math.cos(t) * r, me.y + 0.05, at.z + Math.sin(t) * r), new Vector3(Math.cos(t) * 1.5 + me.vx, chance(7, 17), Math.sin(t) * 1.5 + me.vz), INKS.leap, { life: 0.8, drag: 1.8, fall: 3, tail: 0.35, size: 1.5 });
+        }
         break;
       case 'kickoff':
         for (const h of both) h.push(0, -1, 1, -1.5);
@@ -120,12 +128,22 @@ export class Lucid {
         // It runs outward, so that you still see whom it threw.
         for (const k of [0, 1, 2]) this.dust(a, 3 + k * 1.5 + hard, 1.5 - k * 0.25, 0.2 * hard, 1.1 + k * 0.35, true);
         ring(a.clone(), GRIT, 40, 11 * hard, 0.5, at.y);
-        ring(a.clone(), WOKE, 34, 8 * hard, 0.45, at.y);
+        ring(a.clone(), LEAPT, 34, 8 * hard, 0.45, at.y);
         sparks.burst(a.clone(), 700, GRIT, mannerOf(GRIT), at.y, { speed: 1.5, round: 0.4, way: b.set(0, 0.9, 0).clone() });
-        casts.light(a.clone().setY(at.y + 0.8), WOKE, 1, 7, 0.3);
+        casts.light(a.clone().setY(at.y + 0.8), LEAPT, 1, 7, 0.3);
         break;
       }
       case 'crawl':
+        // Time stops in a ring that turns around you, slower and slower.
+        for (let n = 90 * sparks.ink.style.many * sparks.much; n > 0; n--) {
+          const t = Math.random() * 6.283, r = chance(1.5, 4.5), fast = chance(4, 14);
+          a.set(me.x + Math.cos(t) * r, me.y + chance(0.6, 3.2), me.z + Math.sin(t) * r);
+          sparks.ink.strand(a, b.set(-Math.sin(t) * fast + Math.cos(t) * 2.4, 0, Math.cos(t) * fast + Math.sin(t) * 2.4), INKS.slow, { life: 1.2, drag: 2.4, tail: 0.25 });
+        }
+        for (let n = 500 * sparks.much; n > 0; n--) {
+          const t = Math.random() * 6.283, r = chance(1.2, 4.5);
+          sparks.add(a.set(me.x + Math.cos(t) * r, me.y + chance(0.5, 3.2), me.z + Math.sin(t) * r), b.set(-Math.sin(t) * 5, 0, Math.cos(t) * 5), chance(0.5, 1.6), GREEN, mannerOf(CYAN), me.y);
+        }
         this.shock(at, 9, 0.55, 0.14);
         casts.flash = 0.05;
         for (const h of both) h.flick(3);
@@ -148,7 +166,7 @@ export class Lucid {
         for (let i = 0; i < 260 * sparks.much; i++) {
           const t = Math.random() * 6.283;
           const r = chance(0.2, 0.9);
-          sparks.add(a.set(p.x + Math.cos(t) * r, p.y + 0.03, p.z + Math.sin(t) * r), b.set(0, chance(1, 3.4), 0), chance(0.5, 1.5), i % 3 ? GRIT : WOKE, { ...mannerOf(GRIT), fall: 1.4, glow: i % 3 ? 0.5 : 2 }, p.y);
+          sparks.add(a.set(p.x + Math.cos(t) * r, p.y + 0.03, p.z + Math.sin(t) * r), b.set(0, chance(1, 3.4), 0), chance(0.5, 1.5), i % 3 ? GRIT : PINK, { ...mannerOf(i % 3 ? GRIT : PINK), fall: 1.4 }, p.y);
         }
         break;
       }
@@ -166,12 +184,12 @@ export class Lucid {
         for (let i = 0; i < 420 * sparks.much; i++) {
           const k = Math.random();
           a.copy(from).addScaledVector(way, k * far).add(b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(0.12 + k * 0.5));
-          sparks.add(a, b.copy(way).multiplyScalar(chance(5, 14)), chance(0.2, 0.7), i % 4 ? GRIT : WOKE, { ...mannerOf(WOKE), drag: 3, fall: 2, glow: i % 4 ? 0.5 : 2 }, me.y);
+          sparks.add(a, b.copy(way).multiplyScalar(chance(5, 14)), chance(0.2, 0.7), i % 4 ? GRIT : PINK, { ...mannerOf(i % 4 ? GRIT : PINK), drag: 3, fall: 2 }, me.y);
         }
         this.dust(b.copy(from).addScaledVector(way, Math.min(3, far * 0.5)).setY(me.y + 0.05), 1.3, 0.8, 0.07, 0.9);
         casts.flash = 0.06;
         casts.shake = 0.5;
-        casts.light(at, WOKE, 1.2, 5, 0.25);
+        casts.light(at, PINK, 1.2, 5, 0.25);
         break;
       }
       case 'recoil': {
@@ -206,7 +224,7 @@ export class Lucid {
         casts.flash = 0.08;
         casts.shake = 1;
         sparks.burst(at, 340, GRIT, mannerOf(GRIT), at.y - 1.1, { speed: 1.4, round: 0.15 });
-        sparks.burst(at, 200, WOKE, mannerOf(WOKE), at.y - 1.1, { speed: 1.4, round: 0.15 });
+        sparks.burst(at, 200, GOLD, mannerOf(GOLD), at.y - 1.1, { speed: 1.4, round: 0.15 });
         break;
       case 'thud': {
         const hard = Math.min(1.5, e.how);
@@ -237,7 +255,7 @@ export class Lucid {
         if (this.loot.children.length === 0) for (const { shape, material } of thing('gun')) this.loot.add(new Mesh(shape, material));
         this.snatched = { from: at.clone(), side: w.powers.left === 'hold' ? 'left' : 'right', age: 0, kept: w.arm.kinds !== null };
         sparks.burst(at, 120, LEAD, mannerOf(LEAD), me.y, { speed: 0.7 });
-        sparks.stream((out) => void out.copy(at).add(b.set(chance(-0.1, 0.1), chance(-0.1, 0.1), chance(-0.1, 0.1))), 240, WOKE, mannerOf(WOKE), 'left', [0.16, 0.34], 0.1);
+        sparks.stream((out) => void out.copy(at).add(b.set(chance(-0.1, 0.1), chance(-0.1, 0.1), chance(-0.1, 0.1))), 240, PINK, mannerOf(PINK), 'left', [0.16, 0.34], 0.1);
         break;
       }
       case 'spent':
@@ -310,7 +328,7 @@ export class Lucid {
         // It presses on, and the air holds.
         const [u, v] = across(way);
         const beat = (seconds * 1.1 + s.x * 7.3) % 1;
-        for (const k of [beat, (beat + 0.5) % 1]) loop(at.clone().addScaledVector(way, 0.05), u, v, 0.03 + k * 0.17, WOKE, 0.0045, 0.9 * (1 - k));
+        for (const k of [beat, (beat + 0.5) % 1]) loop(at.clone().addScaledVector(way, 0.05), u, v, 0.03 + k * 0.17, CYAN, 0.0045, 0.9 * (1 - k));
         warps.push({ at, wide: 0.3, much: 0.5, ring: false });
         this.last.delete(s);
         continue;
@@ -335,7 +353,7 @@ export class Lucid {
       }
       const [u, v] = across(o.way);
       const r = 0.025 + 0.13 * Math.sqrt(k);
-      loop(o.at, u, v, r, AIR, 0.004 + 0.004 * (1 - k), 0.5 * (1 - k) ** 2);
+      loop(o.at, u, v, r, GREEN, 0.004 + 0.004 * (1 - k), 0.5 * (1 - k) ** 2);
       if (i % 3 === 0) warps.push({ at: o.at, wide: r * 2, much: 0.55 * (1 - k), ring: false });
     }
 
@@ -352,12 +370,12 @@ export class Lucid {
           const rise = (seconds * 0.5 + k / 2) % 1;
           const r = 0.62 - 0.25 * Math.abs(rise - 0.5);
           const c = mid.clone().setY(mid.y - 1 + rise * 1.9);
-          loop(c, a.set(1, 0.12 * Math.sin(seconds + k), 0).clone(), b.set(0, 0.12 * Math.cos(seconds * 1.3 + k), 1).clone(), r, WOKE, 0.0045, 0.5 * Math.sin(rise * Math.PI));
+          loop(c, a.set(1, 0.12 * Math.sin(seconds + k), 0).clone(), b.set(0, 0.12 * Math.cos(seconds * 1.3 + k), 1).clone(), r, PINK, 0.0045, 0.5 * Math.sin(rise * Math.PI));
         }
         // Small things that gave up their weight as well.
         for (let n = sparks.rate(80, dt); n > 0; n--) {
           const t = Math.random() * 6.283;
-          sparks.add(a.set(mid.x + Math.cos(t) * 0.5, mid.y - chance(0.6, 1.1), mid.z + Math.sin(t) * 0.5), b.set(Math.cos(t + 1.6) * 0.4, chance(0.4, 1.3), Math.sin(t + 1.6) * 0.4), chance(0.6, 1.3), Math.random() < 0.5 ? WOKE : GRIT, { ...mannerOf(WOKE), fall: -0.4 }, -99);
+          sparks.add(a.set(mid.x + Math.cos(t) * 0.5, mid.y - chance(0.6, 1.1), mid.z + Math.sin(t) * 0.5), b.set(Math.cos(t + 1.6) * 0.4, chance(0.4, 1.3), Math.sin(t + 1.6) * 0.4), chance(0.6, 1.3), Math.random() < 0.5 ? PINK : GRIT, { ...mannerOf(PINK), fall: -0.4, glow: 0.7 }, -99);
         }
       } else if (Math.hypot(p.vx, p.vy, p.vz) > 5) {
         warps.push({ at: mid, wide: 1.1, much: 0.6, ring: false });
@@ -374,13 +392,18 @@ export class Lucid {
     const fast = Math.hypot(me.vx, me.vy, me.vz);
     if (me.wall) {
       const foot = a.set(me.x - me.wall.nx * 0.28, me.y + 0.15, me.z - me.wall.nz * 0.28);
-      for (let n = sparks.rate(220, dt); n > 0; n--) sparks.add(foot.clone().add(b.set(chance(-0.2, 0.2), chance(-0.1, 0.3), chance(-0.2, 0.2))), b.set(me.wall.nx * chance(0.3, 1.6) + me.vx * 0.15, chance(0.2, 1.6), me.wall.nz * chance(0.3, 1.6) + me.vz * 0.15), chance(0.3, 0.8), Math.random() < 0.7 ? GRIT : WOKE, mannerOf(GRIT), me.y - 6);
+      for (let n = sparks.rate(220, dt); n > 0; n--) sparks.add(foot.clone().add(b.set(chance(-0.2, 0.2), chance(-0.1, 0.3), chance(-0.2, 0.2))), b.set(me.wall.nx * chance(0.3, 1.6) + me.vx * 0.15, chance(0.2, 1.6), me.wall.nz * chance(0.3, 1.6) + me.vz * 0.15), chance(0.3, 0.8), Math.random() < 0.7 ? GRIT : LEAPT, mannerOf(GRIT), me.y - 6);
     }
     if (me.drop || (me.rise > 0 && me.vy > 8)) {
       // The air goes by in threads.
       for (let n = sparks.rate(me.drop ? 420 : 160, dt); n > 0; n--) {
         const t = Math.random() * 6.283;
-        sparks.add(a.set(camera.position.x + Math.cos(t) * chance(0.5, 1.4), camera.position.y + Math.sign(me.vy) * chance(0.5, 3), camera.position.z + Math.sin(t) * chance(0.5, 1.4)), b.set(0, -me.vy * 0.2, 0), chance(0.1, 0.25), AIR, { ...mannerOf(GRIT), fall: 0, glow: 0.7 }, -99);
+        sparks.add(a.set(camera.position.x + Math.cos(t) * chance(0.5, 1.4), camera.position.y + Math.sign(me.vy) * chance(0.5, 3), camera.position.z + Math.sin(t) * chance(0.5, 1.4)), b.set(0, -me.vy * 0.2, 0), chance(0.1, 0.25), LEAPT, { ...mannerOf(LEAPT), fall: 0 }, -99);
+      }
+      // And ink hangs where you were, so that you see yourself leave it.
+      for (let n = sparks.rate(55 * sparks.ink.style.many, dt); n > 0; n--) {
+        const t = Math.random() * 6.283, r = chance(0.9, 2.2);
+        sparks.ink.strand(a.set(camera.position.x + Math.cos(t) * r, camera.position.y + Math.sign(me.vy) * chance(-0.5, 1.5), camera.position.z + Math.sin(t) * r), b.set(me.vx * 0.9, me.vy * 0.75, me.vz * 0.9), INKS.leap, { life: 0.6, drag: 1.2, tail: 0.45, size: 0.8, fold: 0.6 });
       }
     }
     if (me.drop && fast > 10) warps.push({ at: camera.position.clone().addScaledVector(camera0, 1.5), wide: 1.3, much: 0.3, ring: false });

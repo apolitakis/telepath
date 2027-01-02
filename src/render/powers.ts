@@ -12,6 +12,7 @@ import type { Crowd } from './people.ts';
 import { mannerOf, MANNERS, teach, type Sparks } from './sparks.ts';
 import { Systems } from './systems.ts';
 import { feelingColor, Ghost } from './thoughts.ts';
+import { Orb } from './orb.ts';
 import { Vivid } from './vivid.ts';
 
 const plain = new Color(PLAIN_THOUGHT);
@@ -114,6 +115,7 @@ export class Works {
   private readonly systems = new Systems(this);
   readonly lucid = new Lucid(this);
   private readonly vivid = new Vivid(this);
+  private readonly orb = new Orb(this);
   /** Where a lesson wants the eyes to go. */
   mark: Vector3 | null = null;
   private readonly moves: Record<Side, Move | null> = { left: null, right: null };
@@ -130,7 +132,7 @@ export class Works {
 
   constructor(sparks: Sparks) {
     this.sparks = sparks;
-    this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh, this.systems.group, this.lucid.loot);
+    this.group.add(this.lines.mesh, this.shards.mesh, this.ghost.mesh, this.echo.mesh, this.systems.group, this.lucid.loot, this.orb.group);
     this.ghost.mesh.visible = this.echo.mesh.visible = false;
     // This one isn't what somebody believes. It's you.
     this.echo.mesh.material.uniforms.color.value.copy(WIRE);
@@ -143,6 +145,7 @@ export class Works {
     this.systems.reset();
     this.lucid.reset();
     this.vivid.reset();
+    this.orb.reset();
     this.mark = null;
   }
 
@@ -167,7 +170,7 @@ export class Works {
     const m = this.moves[side];
     if (m) return m;
     if (s.hushed > 0) return { pose: POSES.numb, stiff: 40, damp: 0.9, left: 0 };
-    const own = this.vivid.pose(w, side) ?? this.lucid.pose(w, side);
+    const own = this.orb.pose(w, side) ?? this.vivid.pose(w, side) ?? this.lucid.pose(w, side);
     if (own) return own;
     if (s.draft?.hand === side) return { pose: s.draft.half === 'place' ? POSES.drag : POSES.turn, stiff: 260, damp: 0.7, left: 0 };
     if (side === 'right' && s.ride && w.people[s.ride.who - 1].kind.gun) return { pose: POSES.grip, stiff: 220, damp: 0.8, left: 0 };
@@ -195,6 +198,7 @@ export class Works {
       this.systems.happen(w, e, hands, crowd, casts);
       this.lucid.happen(w, e, hands, crowd, casts);
       this.vivid.happen(w, e, hands, crowd, casts);
+      this.orb.happen(w, e, hands, casts);
       const hand: Side = e.what === 'take' || e.what === 'enter' || e.what === 'lie' || e.what === 'forget' ? 'left' : 'right';
       const color = e.feeling ? feelingColor(e.feeling) : plain;
       if (e.what === 'shot' && s.ride?.who === e.who) hands.kick = 1;
@@ -584,6 +588,7 @@ export class Works {
     this.systems.update(w, hands, crowd, camera, dt, seconds, input, this.mark);
     this.lucid.update(w, hands, crowd, camera, dt, seconds, part);
     this.vivid.update(w, hands, crowd, casts, camera, dt, seconds);
+    this.orb.update(w, hands, casts, camera, dt, seconds, part);
     lines.end();
     shards.end();
   }

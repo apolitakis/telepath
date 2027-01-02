@@ -9,8 +9,8 @@ import { keepsakes, partOf, taughtIn } from './keepsakes.ts';
 export const KIND_COLOR: Readonly<Record<KeepsakeKind, number>> = { focus: 0x8f6bff, force: 0xff3f4f, reach: 0x2fe6a6, tempo: 0xffb52e, extra: 0xff7ae0 };
 
 export const STAT: Readonly<Record<Stat, { name: string; from: string; does: string }>> = {
-  focus: { name: 'Focus', from: 'Music boxes', does: 'More Focus, faster recharge and a stronger Stream' },
-  force: { name: 'Force', from: 'Boxing gloves', does: 'Higher Leap, harder Burst and more lightning jumps' },
+  focus: { name: 'Focus', from: 'Music boxes', does: 'More Focus, faster recharge, stronger Stream and quicker Black Hole' },
+  force: { name: 'Force', from: 'Boxing gloves', does: 'Higher Leap, harder Burst and Black Hole, and more lightning jumps' },
   reach: { name: 'Reach', from: 'Kites', does: 'Longer range for Strike, Burst, Stream and Stop Bullets' },
   tempo: { name: 'Tempo', from: 'Pocket watches', does: 'Faster Flight and Strike, and cheaper Bullet Time' },
 };
@@ -21,6 +21,7 @@ export const POWER: Readonly<Record<PowerId, { name: string; grown: string; how:
   strike: { name: 'Strike', grown: 'Chain Strike', how: 'Press Strike again after a hit to reach the next target for free', tip: 'Each hit carries you to the next target for free' },
   burst: { name: 'Burst', grown: 'Chain Lightning', how: 'Burst now sends lightning from target to target', tip: 'Lightning jumps from target to target and spreads their emotion' },
   pour: { name: 'Stream', grown: 'Overflow', how: 'Filled targets now burst and fill everyone nearby', tip: 'Filled targets burst and fill everyone nearby' },
+  orb: { name: 'Black Hole', grown: 'Meteor Shower', how: 'Keep holding Black Hole to call down meteors on a target', tip: 'Keep holding it to call down meteors on a target' },
 };
 export const EXTRA: Readonly<Record<Extra, { name: string; does: string; how: string }>> = {
   walls: { name: 'Wall Run', does: 'Run along walls and jump off them', how: 'Jump at a wall while sprinting' },

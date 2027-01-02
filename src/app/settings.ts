@@ -28,7 +28,7 @@ const OFF_HIGH = ['Off', 'Low', 'High'] as const;
 export const SETTINGS = {
   city: { label: 'City Theme', levels: ['Night', 'Festival', 'Coral', 'Hothouse'], start: 0, tip: 'Changes the look of the whole city. Takes a moment to load.' },
 
-  powers: { label: 'Available Powers', group: 'Gameplay', levels: ['Basic', 'All'], start: 0, tip: 'Basic: Leap, Bullet Time, Strike, Burst, Stream and what they grow into. All adds every other power and six more power sets.' },
+  powers: { label: 'Available Powers', group: 'Gameplay', levels: ['Basic', 'All'], start: 0, tip: 'Basic: Leap, Bullet Time, Strike, Burst, Stream, Black Hole and what they grow into. All adds every other power and six more power sets.' },
   growth: { label: 'Power Growth', group: 'Gameplay', levels: ['Keepsakes', 'Standard', 'Maximum'], start: 0, tip: 'Keepsakes: powers start weak and grow with each Keepsake you find. Standard and Maximum set their strength directly.' },
   calls: { label: 'Story Calls', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Characters call you and react to what you do.' },
   hints: { label: 'Action Prompts', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows what each hand will do to your current target.' },
@@ -63,7 +63,8 @@ export const SETTINGS = {
   smog: { label: 'Smog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Density of the haze over the city.' },
   mirrors: { label: 'Reflections', group: 'Video', levels: ['Static', 'Real-Time'], start: 1, tip: 'Real-Time draws the city a second time for wet ground.' },
   water: { label: 'Reflection Quality', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of reflections in puddles and water.' },
-  sparks: { label: 'Particle Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of particles from powers.' },
+  sparks: { label: 'Particle Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of particles from powers. Low also draws the Black Hole with less detail.' },
+  ink: { label: 'Power Effects', group: 'Video', levels: ['Ink', 'Threads', 'Liquid'], start: 0, tip: 'Look of the color your powers throw into the air.' },
   damage: { label: 'Environment Damage', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Detail of broken ground and debris, and how much of it stays.' },
   color: { label: 'Restored Color', group: 'Video', levels: OFF_HIGH, start: 2, tip: 'How much color and light returns to places your powers hit.' },
   things: { label: 'Prop Draw Distance', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which small props appear.' },
@@ -84,7 +85,7 @@ export const SETTINGS = {
   shake: { label: 'Camera Shake', group: 'Accessibility', levels: OFF_HIGH, start: 0, tip: 'Shakes the camera on impacts. Your hands always react.' },
   bob: { label: 'Head Bob', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Camera movement while walking and running.' },
   flash: { label: 'Flash Intensity', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Brightness of muzzle flashes and power bursts.' },
-  bend: { label: 'Screen Distortion', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Warping from strong emotions and glitches when you are badly hurt.' },
+  bend: { label: 'Screen Distortion', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Warping from strong emotions and around a Black Hole, and glitches when you are badly hurt.' },
   rush: { label: 'Speed Effects', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Field-of-view change, camera roll and wind streaks during fast flight.' },
 } as const satisfies Record<string, Setting>;
 

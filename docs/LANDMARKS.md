@@ -30,7 +30,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 ## In the districts
 
-Ten more, one for each district and one for the harbor. What each is for: Round 34 in `docs/IDEAS.md`. Two kinds:
+Ten more, one for each district and one for the harbor. What each is for: Round 35 in `docs/IDEAS.md`. Two kinds:
 
 - **Built:** `DISTRICT_LANDMARKS` in `src/landmarks/landmarks.ts`, and its lot in `OUTER` in `src/content/mile/lots.ts`. So far The Vault, at 1250, 2990
 - **Sketches:** the rest of `src/landmarks/drafts.ts`. They stand in their real tile with the right houses around them (`src/landmarks/outer.ts`), but aren't in the game or on the page

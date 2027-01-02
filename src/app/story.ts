@@ -33,7 +33,7 @@ const CUT = 9;
 const AROUND = 45;
 /** The call that everything begins with. */
 const FIRST = 'hello';
-const POWERS = new Set(['leap', 'soar', 'slam', 'kickoff', 'grip', 'burst', 'bloom', 'return', 'snatch', 'jab', 'crack']);
+const POWERS = new Set(['leap', 'soar', 'slam', 'kickoff', 'grip', 'burst', 'bloom', 'return', 'snatch', 'jab', 'crack', 'nova', 'summon']);
 
 /** The Vault: where you stand to touch your drawer, and its hall, from the middle of the tower. docs/LANDMARKS.md */
 const [VX, VZ] = OUTER.find((l) => l.id === 'vault')!.at;

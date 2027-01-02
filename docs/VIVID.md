@@ -25,12 +25,39 @@ The hue is what they gave away. The cry is how it sounds when it comes back: eve
 | **Burst** | Basic: press the right hand. All: right hand of Vivid | A wide blast, 13 meters. Up close it throws everybody in front of you and takes helmets off, far off it only shakes them. It opens doors, and at the ground it lifts you |
 | **Stream** | Basic: keep holding the right hand. All: left hand of Vivid | 11 meters, for as long as Focus lasts, about four seconds. It fills people with color, and you see them light up. Somebody full runs over, and that fills whoever stands close by. A crowd goes off like a string of firecrackers |
 | **Chain Lightning** | What Burst becomes at level 10, see `docs/GROWTH.md` | From up to three people the burst hit, lightning runs to the next one near them and on, 5 to 14 times. It fills whoever it strikes with the feeling it carries |
-| **Sparks** | By themselves | Every power of every set throws out neon sparks where it happens, in the color of the feeling it moves, or in yours. How many: `SPARKS` in `src/render/vivid.ts` |
+| **Ink and sparks** | By themselves | Every power of every set throws out strands of ink and neon sparks where it happens, in the color of the power. How many: `SPARKS` in `src/render/vivid.ts` |
 | **Restored color** | By itself | Where a power went off, things look as they would in a better city: their own colors, more light, less haze. It is a filter and never paint, has no edge, and goes after 24 to 40 seconds |
 
 **The cost** is Focus, the ring around the dot, like for everything in `docs/LUCID.md`.
 
 **The setting** Restored Color goes from Off to High. Off leaves the city gray. It shows in the Night look only, since the daylight looks have no pass for it. The sparks follow the setting for particles.
+
+## The colors
+
+On 2 January 2027 Alex wrote that the colors read as "birthday cake / sprinkles" and not as "neon vibrant ink drenched colors", and then asked for a lead color for each power: flying "more white / silver", the burst "more red", bullet time green. Claude picked the others. They are in `src/content/inks.ts`, and the bars on the powers page have them too.
+
+| Power | Lead | Becomes | Lead |
+|---|---|---|---|
+| Leap | Magenta | Flight | Silver, with a magenta thread in it |
+| Bullet Time | Green | Stop Bullets | Cyan |
+| Burst | Red | Chain Lightning | Red, with a hot pink edge |
+| Strike | Gold | | |
+| Stream | Ultraviolet | | |
+| Black Hole | Molten orange around a black middle | Meteor Shower | The same |
+| Lift and throw | Magenta, as the other power that undoes weight | | |
+
+**Blue stays free.** It is the color of Mako, who has the same powers, in the fight at the end of act one. One strand or a splash of ink from anywhere, in any color: `sparks.ink.splash()` and `sparks.ink.strand()` with `inkOf(0x1f5bff)`
+
+Powers that move a feeling keep the color of that feeling.
+
+**Why it looked like sprinkles,** so that it doesn't come back:
+
+- **Three hues in equal shares.** Now 80% is the lead, 17% the same ink where it is thick, and 3% a glint. `drop()` in `src/render/ink.ts`
+- **Pale hearts.** Every spark had white added in its middle. And the film curve turns any bright pure color pale: red to salmon, green to cream. So ink gives less light the wider the eyes are open (`level`), and each hue gets as much as it can take (`even`)
+- **Dots of one size, spread evenly.** Now a few are large and most are fine, hardly any is round, and what is close together is carried the same way (`FOLD`), so it gathers into wisps with dark between them
+- **The street's haze lay over it,** since ink had no depth of its own, and made it pink in front of anything far away. Now it has one
+
+**Three looks** are in the game until Alex has picked one, under Power Effects on the Video tab: Ink (smoke in water, with dark hearts and bright veins), Threads (hair-thin lines of light) and Liquid (sharp edges and drops). Take the other two out of `src/render/ink.ts` then.
 
 ## What could come next
 
@@ -55,12 +82,13 @@ In the order Claude would build them. Each makes the color do something that a f
 | Paint that stays where a power went off | Built, and Alex didn't want it: it looked like Splatoon, too pastel, and it stayed. The explosion was good, the paint wasn't. Hence the filter |
 | Petals | Went with the paint. They were pretty and soft, and Alex asked for vibrant neon |
 | A meter of paint to refill | Focus is enough. One ring, one thing to watch |
+| Three colors in every burst | It was meant to keep a color from being flat, and Alex saw birthday cake |
 | Burst as plain sparks of light | Light adds up to white. A thousand of them close to your eyes were one glare with no color in it. Now each has a core that covers what is behind it, and only a faint glow adds |
 
 ## Where it is
 
 - Rules: `src/sim/vivid.ts`. `soak` on a person says how full they are, `powers.hue` whose color your hands have, `powers.flow` the hand that pours
-- What flies: `src/render/vivid.ts`, with `neon` in `src/render/sparks.ts` for sparks that keep their color
+- What flies: strands in `src/render/ink.ts`, all else in `src/render/vivid.ts`, with `neon` in `src/render/sparks.ts` for sparks that keep their color
 - What wakes up: `src/render/relit.ts` says how far the gray is gone at each pixel, and the last shader in `src/render/night-air.ts` grades the picture by it
 - Flying: `src/render/wake.ts`
 - Sounds: `src/audio/vivid.ts`

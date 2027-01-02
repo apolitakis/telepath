@@ -50,7 +50,7 @@ describe('Levels', () => {
   it('make every number better, and leave it as it was first built halfway', () => {
     const [low, top] = [grownAt(levels(0)), grownAt(levels(TOP))];
     for (const k of Object.keys(PLAINLY) as (keyof typeof PLAINLY)[]) {
-      const less = k === 'crawl' || k === 'again';
+      const less = ['crawl', 'again', 'conjure', 'hail'].includes(k);
       expect(less ? low[k] > PLAINLY[k] && PLAINLY[k] > top[k] : low[k] < PLAINLY[k] && PLAINLY[k] < top[k], k).toBe(true);
     }
   });

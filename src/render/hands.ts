@@ -79,6 +79,10 @@ export const POSES = {
   pull: { at: [0.16, -0.15, -0.33], turn: [0.6, 0.35, -1.15], curl: [0.75, 0.8, 0.85, 0.85, 0.85], spread: 0.2, wrist: -0.25 },
   /** Palm up, with something in it. */
   carry: { at: [0.17, -0.165, -0.42], turn: [0.35, 0.5, -2.45], curl: [0.35, 0.3, 0.3, 0.34, 0.4], spread: 0.8, wrist: -0.2 },
+  /** Under something that floats and must not be touched. */
+  conjure: { at: [0.15, -0.165, -0.45], turn: [0.5, 0.42, -2.55], curl: [0.3, 0.26, 0.2, 0.24, 0.34], spread: 1.25, wrist: 0.02 },
+  /** Up at the sky, and whatever is there obeys. */
+  command: { at: [0.17, -0.01, -0.52], turn: [0.95, 0.25, -2.2], curl: [0.3, 0.1, 0.3, 0.42, 0.5], spread: 1.1, wrist: 0.25 },
   fling: { at: [0.06, -0.08, -0.56], turn: [0.25, 0.15, -0.15], curl: [0.1, 0.0, 0.0, 0.02, 0.06], spread: 1.1, wrist: -0.35 },
   /** Thumb and finger hold a thread. */
   pinch: { at: [0.13, -0.12, -0.46], turn: [0.5, 0.35, -0.75], curl: [0.55, 0.42, 0.25, 0.3, 0.38], spread: 0.6, wrist: 0.1 },
@@ -392,6 +396,11 @@ export class Hand {
     const bone = 4 + finger * 3;
     out.fromArray(TIPS[finger]).sub(at.fromArray(BONES[bone]));
     return this.seen(this.bones[bone].localToWorld(out));
+  }
+
+  /** The same in the hands' own lens, for what is drawn with them. */
+  bare(out: Vector3): Vector3 {
+    return this.bones[1].localToWorld(out.set(0, -0.035, -0.06));
   }
 
   /** The middle of the palm, a little under the skin. */

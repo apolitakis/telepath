@@ -37,7 +37,7 @@ export const newBirds = (seed: string): Birds => ({ flocks: [], dice: new Rng(se
 const REACH = 95, GONE = 120, FLOCKS = 5, NEW = 26;
 /** Somebody faster than this scares them from so far away. Whoever walks slowly only has to keep a step away. */
 const QUICK = 3.2, SCARE = 7.5, STEP = 1.5;
-const BANGS = new Set<string>(['shot', 'fire', 'boom', 'burst', 'slam', 'crater', 'bump', 'land', 'cannon', 'blast', 'wreck']);
+const BANGS = new Set<string>(['shot', 'fire', 'boom', 'burst', 'slam', 'crater', 'bump', 'land', 'cannon', 'blast', 'wreck', 'nova', 'meteorite']);
 /** How long they stay up, in ticks, how high, and how far around. */
 const ROUND = 60 * 14, HIGH = 15, WIDE = 8.5;
 /** Meters from which a guard hears the wings. */

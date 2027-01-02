@@ -8,6 +8,8 @@
 
 **Opening:** the first press of Play wakes you in the flat that color blew open. The police break the door, you find out what you can do, and leave through the hole in the wall. It plays once, L skips it, and Prologue in the debug menu or `?prologue` brings it back: `docs/OPENING.md`. Waiting for Alex's hands: whether it's fun, and the 17 seconds before the door
 
+**Black Hole:** the sixth power, on R and Y. Hold it and it gathers in the hand, let go and it flies, pulls people in and blows up. From level 10 on, holding longer opens the sky and brings meteors down where you aim. `docs/ORB.md`. Waiting for Alex's hands: whether the pull or the blast is the fun part
+
 **Story:** act one by Alex's premise, as calls on screen with a silhouette in the corner. Mako, Hale and Hato react to witnesses, wanted levels, Keepsakes, markers, flight and being knocked out. Hato tells you of The Vault, and your drawer there holds one sentence of that night. Nobody guards the shaft yet. The apartment and the fight have their words and wait for their places. Cast, outline and how to add a call: `docs/STORY.md`
 
 **Neon:** the city's signs start out a dingy white and get their colors back one by one as you level up. It is a surprise, so nothing a player reads may mention it. The neon wakes up in `docs/GROWTH.md`

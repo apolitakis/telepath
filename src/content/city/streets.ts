@@ -1,7 +1,7 @@
 import { AW, CW } from '../district.ts';
 import { mile, type Rect, type Street } from '../mile/plan.ts';
 import { dice } from '../mile/tower.ts';
-import { CITY_DISTRICTS, CITY_HALF, districtsOn, TILE, TILES, type District, type DistrictId } from './districts.ts';
+import { CITY_DISTRICTS, CITY_HALF, gridsOn, TILE, TILES, type District, type DistrictId } from './districts.ts';
 
 /** The grid of the city: its avenues, its tiles between them, and the streets of each tile. */
 const WIDE: Street = { at: 0, road: 7, line: 12 };
@@ -68,7 +68,7 @@ export function streetsIn(i: number, j: number, id: DistrictId): { ns: Street[];
 
 /** The streets of a tile that may cross its water: those of its largest part, and only the avenues where two rivers meet. */
 export function bridged(i: number, j: number): [ns: Street[], ew: Street[]] {
-  const ids = districtsOn(i, j), { ns, ew } = streetsIn(i, j, ids[0]);
+  const ids = gridsOn(i, j), { ns, ew } = streetsIn(i, j, ids[0]);
   return ids.length < 3 ? [ns, ew] : [[ns[0], ns[ns.length - 1]], [ew[0], ew[ew.length - 1]]];
 }
 

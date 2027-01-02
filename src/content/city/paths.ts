@@ -1,6 +1,6 @@
 import type { Street, Rect } from '../mile/plan.ts';
 import { riverside, type Riverside } from './bridges.ts';
-import { districtAt, districtsOn, landAt, TILES } from './districts.ts';
+import { gridAt, gridsOn, landAt, TILES } from './districts.ts';
 import { quayside, shore, walkOf } from './rivers.ts';
 import { bridged, rectOf, streetsIn } from './streets.ts';
 
@@ -20,7 +20,7 @@ export function part(i: number, j: number): Part | null {
   const key = j * TILES + i, had = known.get(key);
   if (had) return had;
   const out: Part = { spots: [], links: [], rims: [[], [], [], []], heads: [[], [], [], []], wet: 0 };
-  const at = rectOf(i, j), water = riverside(at, ...bridged(i, j)), ids = districtsOn(i, j);
+  const at = rectOf(i, j), water = riverside(at, ...bridged(i, j)), ids = gridsOn(i, j);
   const add = (x: number, z: number): number => out.spots.push({ x, y: 0, z }) - 1;
   const join = (a: number | null, b: number | null): void => { if (a !== null && b !== null && a !== b) out.links.push([a, b]); };
   /** What lies along the near sidewalk of each avenue: corners, and the heads of bridges. */
@@ -35,7 +35,7 @@ export function part(i: number, j: number): Part | null {
       const x = ns[a].at + sx * off(ns[a]), z = ew[b].at + sz * off(ew[b]), edges = [b === 0, a === ns.length - 1, b === ew.length - 1, a === 0];
       // Where the avenues themselves meet, all parts of a tile share the corner.
       const outer = edges.filter(Boolean).length > 1;
-      if (water && ((ids.length > 1 && districtAt(x, z) !== id) || (!outer && quayside(x, z) < 0.3))) return null;
+      if (water && ((ids.length > 1 && gridAt(x, z) !== id) || (!outer && quayside(x, z) < 0.3))) return null;
       const n = add(x, z);
       names.set(name, n);
       edges.forEach((on, side) => {

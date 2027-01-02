@@ -1,13 +1,13 @@
 import type { Name } from '../mile/names.ts';
 
 /**
- * The rivers and canals of the city. Each is a line through points, smoothed, with half its width at each of them. Two rivers run from north to
- * south, and canals between them from west to east, and these are the borders of the districts: none lies on both sides of one. Alex asked for that
- * on 2 January 2027. They run past the middles of tiles and never along an avenue, so that every crossing is a bridge. docs/WORLD.md, Water, says
- * what to mind before moving one.
+ * The rivers of the city. Each is a line through points, smoothed, with half its width at each of them. Two run from north to south, a brook and a
+ * canal come in from the west, and these are borders of districts: none lies on both sides of one. Alex asked for that on 2 January 2027, and for no
+ * canals between the two large rivers. They run past the middles of tiles and never along an avenue, so that every crossing is a bridge.
+ * docs/WORLD.md, Water, says what to mind before moving one.
  */
 export interface River extends Name {
-  id: 'sumi' | 'iron' | 'brook' | 'cotton' | 'willow' | 'kagura' | 'lantern' | 'anchor';
+  id: 'sumi' | 'iron' | 'brook' | 'cotton';
   points: readonly (readonly [x: number, z: number, half: number])[];
   /** The color of the lamps on its bridges. */
   lamp: number;
@@ -33,16 +33,10 @@ export const RIVERS: readonly River[] = [
   // West of the Sumi: a brook with a lake under the Commons, and a canal where the cotton went in.
   { id: 'brook', en: 'Garden Brook', ja: '庭川', lamp: 0xffc98a, points: [[-5000, -1800, 40], [-4400, -1800, 16], [-4000, -1830, 9], [-3600, -1770, 9], [-3200, -1810, 9], [-2800, -1830, 9], [-2690, -1820, 18], [-2590, -1800, 40], [-2480, -1790, 18], [-2400, -1800, 9], [-2000, -1820, 9], [-1785, -1800, 9]] },
   { id: 'cotton', en: 'Cotton Canal', ja: '綿堀', lamp: 0xffd2a0, points: [[-4600, 1000, 40], [-4000, 1000, 15], [-3600, 1030, 12], [-3200, 980, 12], [-2800, 1020, 12], [-2400, 990, 12], [-2165, 1010, 12]] },
-  // Between the two rivers.
-  { id: 'willow', en: 'Willow Stream', ja: '柳川', lamp: 0xffb870, points: [[-1420, -2590, 7.5], [-1000, -2620, 7.5], [-600, -2580, 7.5], [-200, -2630, 7.5], [200, -2610, 7.5], [600, -2570, 7.5], [1000, -2590, 7.5], [1400, -2640, 7.5], [1800, -2610, 7.5], [2200, -2580, 7.5], [2570, -2600, 7.5]] },
-  { id: 'kagura', en: 'Kagura Canal', ja: '神楽堀', lamp: 0xff6fb5, points: [[-1835, -1390, 11], [-1400, -1420, 11], [-1000, -1380, 11], [-600, -1410, 11], [-200, -1380, 11], [200, -1430, 11], [600, -1400, 11], [1000, -1370, 11], [1400, -1420, 11], [1800, -1390, 11], [2180, -1400, 11]] },
-  { id: 'lantern', en: 'Lantern Canal', ja: '灯堀', lamp: 0xffcf96, points: [[-1815, 1800, 12], [-1400, 1780, 12], [-1000, 1820, 12], [-600, 1790, 12], [-200, 1770, 12], [200, 1810, 12], [600, 1830, 12], [1000, 1800, 12], [1400, 1780, 12], [1800, 1820, 12], [2200, 1790, 12], [2630, 1800, 12]] },
-  // Inside Canalside, which got its name from it.
-  { id: 'anchor', en: 'Anchor Canal', ja: '錨堀', lamp: 0xffd2a0, points: [[-2590, 1000, 10], [-2610, 1400, 10], [-2580, 1800, 10], [-2615, 2200, 10], [-2500, 2560, 11], [-2465, 2800, 16], [-2465, 3300, 40]] },
 ];
 /** Where the middle of a river is on its way: how far east at a place between north and south, or how far south for one that runs east. */
 export function crossing(id: River['id'], at: number): number {
-  const line = course(RIVERS.find((r) => r.id === id)!), v: 'x' | 'z' = id === 'sumi' || id === 'iron' || id === 'anchor' ? 'z' : 'x', u = v === 'z' ? 'x' : 'z';
+  const line = course(RIVERS.find((r) => r.id === id)!), v: 'x' | 'z' = id === 'sumi' || id === 'iron' ? 'z' : 'x', u = v === 'z' ? 'x' : 'z';
   let [lo, hi] = [0, line.length - 1];
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (line[m][v] <= at) lo = m; else hi = m; }
   const [a, b] = [line[lo], line[hi]], t = Math.max(0, Math.min(1, (at - a[v]) / (b[v] - a[v])));
@@ -139,7 +133,7 @@ export function outline(r: River, out = 0): number[] {
 }
 
 /** How wide the walk along its water is. */
-export const walkOf = (r: River): number => (r.id === 'sumi' || r.id === 'iron' ? 7.5 : r.id === 'willow' ? 3.6 : 4.6);
+export const walkOf = (r: River): number => (r.id === 'sumi' || r.id === 'iron' ? 7.5 : 4.6);
 /** How far it is to the nearest walk along the water, in meters: less than 0 on the walk and in the water, and never more than 50. */
 export function quayside(x: number, z: number): number {
   let best = 50;

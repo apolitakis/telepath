@@ -3,7 +3,7 @@ import { districtAt as quarterAt, kanji, streetAt, streetName, type Name } from 
 import { mile, type House, type Street } from '../mile/plan.ts';
 import { dice } from '../mile/tower.ts';
 import { CALLED } from '../mile/trades.ts';
-import { CITY_DISTRICTS, CITY_HALF, districtAt, districtsOn, landAt, TILE, TILES, type DistrictId } from './districts.ts';
+import { CITY_DISTRICTS, CITY_HALF, districtAt, gridAt, gridsOn, landAt, TILE, TILES, type DistrictId } from './districts.ts';
 import { riverAt } from './rivers.ts';
 import { avenues, streetsIn, tileAt } from './streets.ts';
 
@@ -73,7 +73,7 @@ export function streetsOf(i: number, j: number): readonly Called[] {
   if (land === 'sea' || land === 'mile') return [];
   const key = j * TILES + i, had = known.get(key);
   if (had) return had;
-  const all = districtsOn(i, j), taken = new Set<string>();
+  const all = gridsOn(i, j), taken = new Set<string>();
   const list = all.flatMap((id, n) => {
     const { ns, ew } = streetsIn(i, j, id);
     return ([['ns', ns], ['ew', ew]] as const).flatMap(([way, list]) => list.flatMap((street, k): Called[] => {
@@ -94,7 +94,7 @@ export function streetsOf(i: number, j: number): readonly Called[] {
 export function cityStreet(x: number, z: number): { way: Way; street: Street; name: Name } {
   const [i, j] = tileAt(x, z);
   if (Math.max(Math.abs(x), Math.abs(z)) > CITY_HALF + 12) return { way: 'ns', street: avenues()[0][i], name: HARBOR };
-  const own = streetsOf(i, j), side = own.length ? districtAt(x, z) : null, list = own.filter((s) => !s.of || s.of === side);
+  const own = streetsOf(i, j), side = own.length ? gridAt(x, z) : null, list = own.filter((s) => !s.of || s.of === side);
   if (!list.length) {
     if (landAt(i, j) === 'sea') return { way: 'ns', street: avenues()[0][i], name: HARBOR };
     const { way, street } = streetAt(x, z);

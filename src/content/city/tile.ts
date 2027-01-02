@@ -7,7 +7,7 @@ import { curb, finish, type House, type Lamp, type Mile, type Open, type Rect, t
 import { dice, furnish } from '../mile/tower.ts';
 import type { Prop } from '../night.ts';
 import { banks, beside, cutGround, riverside, stretches, type Riverside } from './bridges.ts';
-import { CITY_DISTRICTS, districtAt, districtsOn, landAt, TILES, type District, type DistrictId, type Look } from './districts.ts';
+import { CITY_DISTRICTS, districtAt, gridAt, gridsOn, landAt, TILES, type District, type DistrictId, type Look } from './districts.ts';
 import { clear, shuts } from './paths.ts';
 import { quayside } from './rivers.ts';
 import { between, bridged, rectOf, seedOf, streetsIn } from './streets.ts';
@@ -105,12 +105,13 @@ interface Part { id: DistrictId; ns: Street[]; ew: Street[]; ground: Box[] }
 interface Draft { blocks: Rect[]; houses: House[]; open: Open[]; lamps: Lamp[]; props: Prop[]; cars: ReturnType<typeof newCars> }
 /** What one part of the city builds on its share of a tile: the `n`th part there, as if all of it were its own, and then only what is on its side of the river. */
 function share(out: Draft, i: number, j: number, { id, ns, ew, ground }: Part, n: number, river: Riverside | null): void {
-  const d = CITY_DISTRICTS[id];
   const own = seedOf(i, j);
   const [x0, z0, x1, z1] = rectOf(i, j);
   const rnd = dice(own + 1 + n);
   const { blocks, houses, open, lamps, props, cars } = out;
-  const mine = (x: number, z: number): boolean => districtAt(x, z) === id;
+  const mine = (x: number, z: number): boolean => gridAt(x, z) === id;
+  /** Whose block it is that is being built. Parts that meet without water share their streets. */
+  let d = CITY_DISTRICTS[id];
   let seed = own + n * 1300;
   let claimed = Math.floor(rnd() * 20);
   const claim = (at: Rect, kind: Open['kind']): void => {
@@ -144,12 +145,14 @@ function share(out: Draft, i: number, j: number, { id, ns, ew, ground }: Part, n
     if (mine((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)) blocks.push(at);
     lie([w.at + w.road, n.at + n.road, e.at - e.road, s.at - s.road], -0.5, 0, 'paving');
     const all: Lot['sides'] = ['street', 'street', 'street', 'street'];
+    const middle = [(at[0] + at[2]) / 2, (at[1] + at[3]) / 2] as const;
+    d = CITY_DISTRICTS[mine(...middle) ? districtAt(...middle) : id];
     if (id === 'park') { const own = aside({ at, sides: all }, 40); if (own) claim(own.at, 'park'); continue; }
     // Now and then a whole block was never built on.
     const small = Math.min(at[2] - at[0], at[3] - at[1]);
-    if (small < 110 && rnd() < (id === 'finance' ? 0.03 : 0.035)) { const own = aside({ at, sides: all }, 20); if (own) claim(own.at, 'park'); continue; }
+    if (small < 110 && rnd() < (d.id === 'finance' ? 0.03 : 0.035)) { const own = aside({ at, sides: all }, 20); if (own) claim(own.at, 'park'); continue; }
     for (const cut of parcel(at, d, rnd)) {
-      const lot = aside(cut, id === 'heights' ? 30 : id === 'finance' || id === 'works' ? 14 : 6);
+      const lot = aside(cut, id === 'heights' ? 30 : d.id === 'finance' || id === 'works' ? 14 : 6);
       if (!lot) continue;
       const tight = Math.min(lot.at[2] - lot.at[0], lot.at[3] - lot.at[1]);
       if (tight > 11 && rnd() * 100 < d.empty * (tight < 17 ? 1 : 1.3)) claim(lot.at, tight > 17 && rnd() < 0.3 ? 'parking' : 'square');
@@ -174,9 +177,10 @@ function share(out: Draft, i: number, j: number, { id, ns, ew, ground }: Part, n
         const ends = [other[m].at + other[m].line, other[m + 1].at - other[m + 1].line] as const;
         return river ? stretches(...ends, (a) => (way === 'ns' ? [s.at + side * s.line, a] : [a, s.at + side * s.line]), false, true).filter(([a, b]) => { const v = (a + b) / 2, e = s.at + side * s.line; return way === 'ns' ? mine(e, v) : mine(v, e); }) : [ends];
       };
+      const here = (a: number, b: number): District => { const e = s.at + side * s.line; return CITY_DISTRICTS[way === 'ns' ? districtAt(e, (a + b) / 2) : districtAt((a + b) / 2, e)]; };
       // Where a street ends at the water, its last meters stay free, since people cross there.
       const free = (m: number, [a, b]: readonly [number, number], room: number): [number, number] => [a > other[m].at + other[m].line + 0.1 ? a + room : a, b < other[m + 1].at - other[m + 1].line - 0.1 ? b - room : b];
-      for (let m = 0; m + 1 < other.length; m++) for (const ends of dry(m)) { const [a, b] = free(m, ends, 3); if (b - a > 4) curb({ lamps, props }, rnd, s, side, way, a, b, k * 3 + m + side + 1, d.id, d.lamp, true); }
+      for (let m = 0; m + 1 < other.length; m++) for (const ends of dry(m)) { const [a, b] = free(m, ends, 3); if (b - a > 4) curb({ lamps, props }, rnd, s, side, way, a, b, k * 3 + m + side + 1, here(a, b).id, here(a, b).lamp, true); }
       for (let m = 0; m + 1 < other.length; m++) for (const ends of dry(m)) { const [a, b] = free(m, ends, 5); if (b - a > 6) parkAlong(cars, parks, s, side, way, a, b); }
     }
   });
@@ -187,7 +191,7 @@ function share(out: Draft, i: number, j: number, { id, ns, ew, ground }: Part, n
 /** The whole plan of a tile. Each part of the city that has a share of it builds its own, and the water between them comes last. */
 export function lay(i: number, j: number): Mile {
   const at = rectOf(i, j), [x0, z0, x1, z1] = at, own = seedOf(i, j), rnd = dice(own + 17);
-  const parts = districtsOn(i, j).map((id): Part => ({ id, ...streetsIn(i, j, id), ground: [] }));
+  const parts = gridsOn(i, j).map((id): Part => ({ id, ...streetsIn(i, j, id), ground: [] }));
   const river = riverside(at, ...bridged(i, j));
   const out: Draft = { blocks: [], houses: [], open: [], lamps: [], props: [], cars: newCars(true) };
   parts.forEach((p, n) => share(out, i, j, p, n, river));

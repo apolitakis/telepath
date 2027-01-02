@@ -150,9 +150,9 @@ export class FarCity {
     let r = this.regions.get(key);
     if (!r) this.regions.set(key, (r = this.region(key)));
     if (r.many + boxes.length > r.room) this.grow(r, r.many + boxes.length);
-    const from = r.many, several = id !== 'mile' && plan.parts;
+    const from = r.many;
     boxes.forEach((b, n) => {
-      const { walls, awake, offices, neon } = WALLS[several ? districtAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) : id];
+      const { walls, awake, offices, neon } = WALLS[id !== 'mile' ? districtAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) : id];
       const seed = Math.abs(Math.round(b.x0 * 7 + b.z0 * 13)) % 997, pick = (seed * 31) % 101 / 101;
       const wall = walls[seed % walls.length], tall = b.y1 > 45;
       r.at.set([(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.x1 - b.x0, b.z1 - b.z0], (from + n) * 4);

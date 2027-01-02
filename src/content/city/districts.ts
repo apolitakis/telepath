@@ -1,9 +1,11 @@
+import { dice } from '../mile/tower.ts';
 import type { Name } from '../mile/names.ts';
 import type { Quarter } from '../mile/plan.ts';
 import type { Theme } from '../mile/places.ts';
 import type { Trade } from '../mile/trades.ts';
 import type { Tower } from '../night.ts';
 import { crossing, shore } from './rivers.ts';
+import { streetsIn } from './streets.ts';
 
 /**
  * The parts of the city. Each is a set of rules for src/content/city/tile.ts: how wide its streets are, how its blocks are cut, how high and in
@@ -155,35 +157,98 @@ export const TILES = 24, TILE = 400;
 /** Half of a side of everything. */
 export const CITY_HALF = (TILES * TILE) / 2;
 const letter = (i: number, j: number): string => CHART[j]?.[i] ?? '~';
-/** The Commons lie between the Heights, the Sumi River and the brook. */
-const COMMONS = { west: -2800, north: -2800 };
-/**
- * The part of the city at a place on land, which the rivers decide: each of them is a border, and no part lies on both sides of one. The square
- * mile counts as Midtown.
- */
-export function districtAt(x: number, z: number): DistrictId {
-  const c = letter(Math.floor((x + CITY_HALF) / TILE), Math.floor((z + CITY_HALF) / TILE));
+/** Where the Commons begin in the west, by rows of tiles from `north` on. In the south and the east lie the brook and the Sumi River. */
+const COMMONS = { north: 5, west: [-2400, -3200, -2800, -2800] };
+/** The parts between the two rivers, from north to south. No water parts them: they meet along a border that jumps from block to block. */
+const INNER: readonly DistrictId[] = ['shita', 'neon', 'mid', 'finance'];
+/** Roughly how far south each of them goes, as a line from the Sumi River in the west to the Iron River in the east. */
+const BORDERS: readonly (readonly (readonly [x: number, z: number])[])[] = [
+  [[-1500, -2200], [-1150, -2650], [-700, -3000], [-250, -2600], [200, -2800], [700, -2350], [1250, -2450], [1700, -3050], [2200, -2850], [2700, -2500]],
+  [[-1850, -1000], [-1450, -1250], [-1050, -1650], [-500, -1300], [-50, -1150], [500, -1450], [1050, -1800], [1600, -1300], [2000, -1150], [2400, -1600]],
+  [[-2100, 2250], [-1500, 1950], [-950, 1450], [-350, 1750], [200, 2150], [700, 1750], [1200, 1300], [1700, 1600], [2150, 2250], [2700, 1950]],
+];
+/** Where such a line runs, moved by up to `jump` meters. */
+function borderAt(n: number, x: number): number {
+  const p = BORDERS[n], k = Math.max(0, Math.min(p.length - 2, p.findIndex(([a]) => a > x) - 1)), [a, b] = [p[k], p[k + 1]];
+  return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0])));
+}
+const innerAt = (x: number, z: number, jump = 0): DistrictId => INNER[BORDERS.findLastIndex((_, n) => z >= borderAt(n, x) + jump) + 1];
+
+/** The part of the city at a place, as the rivers and the rough borders have it. */
+function roughly(x: number, z: number): DistrictId {
+  const [i, j] = [Math.floor((x + CITY_HALF) / TILE), Math.floor((z + CITY_HALF) / TILE)], c = letter(i, j);
   if (c === 'A') return 'airport';
   if (c === 'D') return 'docks';
   if (x < crossing('sumi', z)) {
-    if (z < crossing('brook', x)) return x > COMMONS.west && z > COMMONS.north ? 'park' : 'heights';
+    if (z < crossing('brook', x)) return j >= COMMONS.north && x > (COMMONS.west[j - COMMONS.north] ?? -2800) ? 'park' : 'heights';
     return z < crossing('cotton', x) ? 'garden' : 'lofts';
   }
-  if (x > crossing('iron', z)) return 'works';
-  return z < crossing('willow', x) ? 'shita' : z < crossing('kagura', x) ? 'neon' : z < crossing('lantern', x) ? 'mid' : 'finance';
+  return x > crossing('iron', z) ? 'works' : innerAt(x, z);
 }
-const shared = new Map<number, readonly DistrictId[]>();
-/** The parts of the city that have a share of a tile, the one with the largest first. Where a river runs through, there are two, and three where two rivers meet. */
-export function districtsOn(i: number, j: number): readonly DistrictId[] {
-  const key = j * TILES + i, had = shared.get(key);
-  if (had) return had;
+
+/** A tile on such a border: its streets, and who has each block. */
+interface Mixed { grid: DistrictId; ns: readonly number[]; ew: readonly number[]; own: readonly DistrictId[] }
+const mixed = new Map<number, Mixed | null>();
+const count = (of: (x: number, z: number) => DistrictId, i: number, j: number): DistrictId[] => {
   const many = new Map<DistrictId, number>();
   for (let a = 0.5; a < 20; a++) for (let b = 0.5; b < 20; b++) {
-    const [x, z] = [i * TILE - CITY_HALF + (a * TILE) / 20, j * TILE - CITY_HALF + (b * TILE) / 20], id = districtAt(x, z);
+    const [x, z] = [i * TILE - CITY_HALF + (a * TILE) / 20, j * TILE - CITY_HALF + (b * TILE) / 20], id = of(x, z);
     if (shore(x, z) > 12) many.set(id, (many.get(id) ?? 0) + 1);
   }
-  const list = [...many].filter(([, n]) => n > 3).toSorted((a, b) => b[1] - a[1]).map(([id]) => id);
-  shared.set(key, list);
+  return [...many].filter(([, n]) => n > 3).toSorted((a, b) => b[1] - a[1]).map(([id]) => id);
+};
+function mixedOn(i: number, j: number): Mixed | null {
+  const key = j * TILES + i, had = mixed.get(key);
+  if (had !== undefined) return had;
+  const c = letter(i, j), inner = c === '#' ? count(roughly, i, j).filter((id) => INNER.includes(id)) : [];
+  // Every column of blocks may jump across the border by itself, so a tile close to it can have a share of both.
+  const close = inner.length > 0 && [0, 1, 2, 3, 4].some((a) => BORDERS.some((_, n) => Math.abs(borderAt(n, i * TILE - CITY_HALF + a * 100) - (j + 0.5) * TILE + CITY_HALF) < TILE / 2 + JUMP));
+  let out: Mixed | null = null;
+  if (close) {
+    const [grid] = inner, { ns, ew } = streetsIn(i, j, grid), own: DistrictId[] = [];
+    for (let b = 0; b + 1 < ew.length; b++) for (let a = 0; a + 1 < ns.length; a++) {
+      const rnd = dice(i * 7919 + a * 104_729 + 3)();
+      own.push(innerAt((ns[a].at + ns[a + 1].at) / 2, (ew[b].at + ew[b + 1].at) / 2, (rnd - 0.5) * 2 * JUMP));
+    }
+    out = { grid, ns: ns.map((s) => s.at), ew: ew.map((s) => s.at), own };
+  }
+  mixed.set(key, out);
+  return out;
+}
+/** How far north or south of its line a border may jump. */
+const JUMP = 85;
+
+/**
+ * The part of the city at a place on land. Rivers are borders, and no part lies on both sides of one. Between the two large rivers the border runs
+ * along streets, block by block. The square mile counts as Midtown.
+ */
+export function districtAt(x: number, z: number): DistrictId {
+  const id = roughly(x, z);
+  if (!INNER.includes(id)) return id;
+  const m = mixedOn(...tileOf(x, z));
+  if (!m) return id;
+  const at = (list: readonly number[], v: number): number => { let k = 0; while (k + 2 < list.length && v >= list[k + 1]) k++; return k; };
+  return m.own[at(m.ew, z) * (m.ns.length - 1) + at(m.ns, x)];
+}
+const tileOf = (x: number, z: number): [i: number, j: number] => [x, z].map((v) => Math.max(0, Math.min(TILES - 1, Math.floor((v + CITY_HALF) / TILE)))) as [number, number];
+/** Whose streets run at a place. On each side of a river a tile has one grid, and where parts meet without water they share it. */
+export function gridAt(x: number, z: number): DistrictId {
+  const id = roughly(x, z);
+  return INNER.includes(id) ? mixedOn(...tileOf(x, z))?.grid ?? id : id;
+}
+const [shared, grids] = [new Map<number, readonly DistrictId[]>(), new Map<number, readonly DistrictId[]>()];
+/** The parts of the city that have a share of a tile, the one with the largest first. */
+export function districtsOn(i: number, j: number): readonly DistrictId[] {
+  const key = j * TILES + i;
+  let list = shared.get(key);
+  if (!list) shared.set(key, (list = count(districtAt, i, j)));
+  return list;
+}
+/** The grids of streets on a tile, the largest first: more than one only where a river runs through. */
+export function gridsOn(i: number, j: number): readonly DistrictId[] {
+  const key = j * TILES + i;
+  let list = grids.get(key);
+  if (!list) grids.set(key, (list = count(gridAt, i, j)));
   return list;
 }
 /** What lies on a tile: a part of the city, the one with the largest share if there are several, the square mile, or the sea. */

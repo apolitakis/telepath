@@ -1,6 +1,6 @@
 import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
-import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, course, districtAt, districtsOn, landAt, lately, lay, outline, partAt, PARTS, rectOf, RIVERS, riversIn, shore, streetsOf, tileAt, type Called, type DistrictId, type River } from '../content/city/index.ts';
+import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, course, districtAt, districtsOn, gridAt, landAt, lately, lay, outline, partAt, PARTS, rectOf, RIVERS, riversIn, shore, streetsOf, tileAt, type Called, type DistrictId, type River } from '../content/city/index.ts';
 import { DISTRICTS, frontsOf, INNER, LANDMARKS, lotAt, LOTS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
 import { BEND, ON, PLATFORM, RING, STATIONS, STEPS } from '../content/rail.ts';
 import type { Box } from '../sim/types.ts';
@@ -231,7 +231,7 @@ export class Chart {
     c.beginPath();
     c.rect(at[0], at[1], at[2] - at[0], at[3] - at[1]);
     c.clip();
-    const wet = id !== MILE && riversIn(at).length > 0;
+    const wet = id !== MILE && riversIn(at).length > 0, several = id !== MILE && districtsOn(...tileAt((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)).length > 1;
     rect(...at, INK.road);
     if (wet) {
       c.fillStyle = INK.sea;
@@ -239,7 +239,7 @@ export class Chart {
       // The bridges over it.
       for (const g of ground) if (g.skin === 'road' && hit(g.x0, g.z0, g.x1, g.z1)) rect(g.x0, g.z0, g.x1, g.z1, INK.road);
     }
-    const inkAt = (x: number, z: number): string => (id === MILE ? INK.walk : CITY_DISTRICTS[wet ? districtAt(x, z) : id].ink);
+    const inkAt = (x: number, z: number): string => (id === MILE ? INK.walk : CITY_DISTRICTS[several ? districtAt(x, z) : id].ink);
     for (const g of ground) if (g.skin !== 'road' && hit(g.x0, g.z0, g.x1, g.z1)) {
       const color = g.skin === 'leaf' ? INK.park : inkAt((g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2), { plan } = g;
       if (!plan) { rect(g.x0, g.z0, g.x1, g.z1, color); continue; }
@@ -258,7 +258,7 @@ export class Chart {
         const over = streets.filter((o) => o.way !== way);
         for (const { way: own, street: { at: mid, road }, of } of streets) if (own === way && road > 4 && mid + 1 > a0 && mid - 1 < a1) for (let v = Math.floor(b0 / 8) * 8; v < b1; v += 8) {
           if (v < from || v > to || over.some((o) => Math.abs(o.street.at - v - 2) <= o.street.line)) continue;
-          if (of && (shore(...spotOn(way, mid, v)) < 0 || districtAt(...spotOn(way, mid, v)) !== of)) continue;
+          if (of && (shore(...spotOn(way, mid, v)) < 0 || gridAt(...spotOn(way, mid, v)) !== of)) continue;
           if (way === 'ns') c.fillRect(mid - 0.12, v, 0.24, 4);
           else c.fillRect(v, mid - 0.12, 4, 0.24);
         }
@@ -423,7 +423,7 @@ export class Chart {
           const every = edge || mine ? step : Math.min(step, 400);
           for (let a = Math.ceil((from - every * 0.31) / every) * every + every * 0.31; a < to; a += every) {
             const px = size * (s.road > 6 ? 0.86 : 0.76), spot = `${way} ${s.at.toFixed(0)} ${a.toFixed(0)}`;
-            if (had.has(spot) || (of && districtAt(...spotOn(way, s.at, a)) !== of)) continue;
+            if (had.has(spot) || (of && gridAt(...spotOn(way, s.at, a)) !== of)) continue;
             had.add(spot);
             if (way === 'ns') put(`${en}  ${ja}`, '', s.at, a, px, '#efece3', -Math.PI / 2, '600');
             else put(`${en}  ${ja}`, '', a, s.at, px, '#efece3', 0, '600');

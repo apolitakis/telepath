@@ -135,7 +135,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms: alone ? { ...uniforms, ...roomPicture } : uniforms, side: FrontSide, defines: alone ? { ALONE: 1 } : {},
     vertexShader: /* glsl */ `in vec4 cell, room, wall; in vec3 deep; out vec3 vWorld; out vec2 vCell; flat out vec3 vN; flat out vec2 vSize; flat out vec4 vRoom, vWall; flat out vec3 vDeep;
-      void main() { vCell = cell.xy; vSize = cell.zw; vRoom = room; vWall = wall; vDeep = deep; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      void main() { vCell = cell.xy; vSize = cell.zw; vRoom = room; vWall = wall; vDeep = deep; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }`,
     fragmentShader: /* glsl */ `${base(alone)}
       in vec3 vWorld; in vec2 vCell; flat in vec3 vN; flat in vec2 vSize; flat in vec4 vRoom, vWall; flat in vec3 vDeep;
       ${ROOMS}
@@ -313,7 +313,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
 export function clearGlass(): ShaderMaterial {
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms: shared, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-    vertexShader: 'out vec3 vWorld, vN; void main() { vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'out vec3 vWorld, vN; void main() { vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
     fragmentShader: /* glsl */ `${base()} in vec3 vWorld, vN;
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld); if (dot(n, v) < 0.0) n = -n;
@@ -332,7 +332,7 @@ export function clearGlass(): ShaderMaterial {
 export function panel(map: Texture, glow: number, dots?: [number, number]): ShaderMaterial {
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms: { ...shared, map: { value: map }, glow: { value: glow } }, blending: NormalBlending, defines: dots ? { DOTS: `vec2(${dots[0].toFixed(1)}, ${dots[1].toFixed(1)})` } : {},
-    vertexShader: 'out vec3 vWorld, vN; out vec2 vUv; void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'out vec3 vWorld, vN; out vec2 vUv; void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
     fragmentShader: /* glsl */ `${base()} in vec3 vWorld, vN; in vec2 vUv; uniform sampler2D map; uniform float glow;
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld); vec2 at = vec2(vWorld.x + vWorld.z, vWorld.y);

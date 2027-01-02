@@ -85,14 +85,14 @@ vec3 shade(vec3 p, vec3 flatN, vec3 n, vec3 v, vec3 color, float rough, float me
   vec3 l = from / max(way, 1e-6), hv = normalize(l + v);
   float a = max(rough * rough, 0.05 + 0.5 * (1.0 - k)), nh = max(dot(n, hv), 0.0), nl = max(dot(n, l), 0.0), q = nh * nh * (a * a - 1.0) + 1.0;
   float vis = 0.5 / (nl * (nv * (1.0 - a) + a) + nv * (nl * (1.0 - a) + a) + 1e-4);
-  vec3 fr = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, hv), 0.0), 5.0);
+  vec3 fr = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, hv), 0.0, 1.0), 5.0);
   c += fr * a * a / (3.14159 * q * q) * vis * nl * mean * 12.566 * k * open * (1.0 - smoothstep(0.65, 0.2, rough) * aroundOn);
   // And the lamp overhead, with its shadows.
   vec3 kl, ke = keyLight(p, flatN, kl); float kn = max(dot(n, kl), 0.0);
   if (kn > 0.0 && ke.r > 0.0) {
     vec3 kh = normalize(kl + v); float ka = max(rough * rough, 0.012), kd = max(dot(n, kh), 0.0); kd = kd * kd * (ka * ka - 1.0) + 1.0;
     float kv = 0.5 / (kn * (nv * (1.0 - ka) + ka) + nv * (kn * (1.0 - ka) + ka) + 1e-4);
-    c += ke * kn * (color * (1.0 - metal) + 3.14159 * min(ka * ka / (3.14159 * kd * kd), 60.0) * kv * (f0 + (1.0 - f0) * pow(1.0 - max(dot(v, kh), 0.0), 5.0)));
+    c += ke * kn * (color * (1.0 - metal) + 3.14159 * min(ka * ka / (3.14159 * kd * kd), 60.0) * kv * (f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, kh), 0.0, 1.0), 5.0)));
   }
   vec3 r = reflect(-v, n);
   // A tilted normal can look into its own surface.
@@ -140,7 +140,7 @@ void main() {
   vec4 w = place * vec4(transformed, 1.0);
   vWorld = w.xyz;
   vWorldN = mat3(place) * objectNormal;
-  gl_Position = projectionMatrix * viewMatrix * w;
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0);
 }`;
 
 const fragment = /* glsl */ `

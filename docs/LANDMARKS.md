@@ -76,6 +76,7 @@ The Office of Public Calm keeps people who can do magic here, and what it took f
 - A new tower's block can hold a place that the game needs. Hung House took the only open batting center, and `plan.ts` now moves such a place to another yard. `npx vitest run tests/places` finds it
 - `signs.py` puts later signs under the earlier ones. A sign that changes its place in the picture makes every finished tower wrong, since each keeps the corners it was built with
 - Things drawn in the same plane flicker. A ceiling needs 3 cm of air under the floor above
+- **Floors in one plane:** `node tools/landmarks/flicker.ts sail crown` lists every place where two surfaces lie in one plane, largest first. Run it after laying a carpet or a terrace. Two or three names take a minute, all sixteen take five
 - A shader may use 16 textures at most, or Chrome on a Mac draws nothing with it. The towers' material has 14. `watchForProblems` in `tools/browser.ts` counts them in everything that gets drawn
 
 ## In the game
@@ -88,6 +89,7 @@ The Office of Public Calm keeps people who can do magic here, and what it took f
 4. `npx vitest run tests/lots tests/trials tests/traffic tests/mile`. A tower in the way of a flying course fails there by name
 
 - **Rules:** `boxes.ts` cuts the tower into cells of 25 cm, fills them from outside with somebody's body, and keeps the boxes around what that body can reach. So every room with a way in can be entered, and closed ones cost nothing. A tower of open steelwork makes too many boxes, 64,000 for Hung House at first. `FILLED`, `PLAIN` and `COARSE` there bring that down, and most have about 25,000, White Sail 36,000. A tower's own file can help: `solid` says where its closed floors are, and `ramps` gives the height of stairs and escalators, so that somebody can walk them
+- **Slopes:** where a roof or a ramp leans evenly, its boxes get a leaning top (`tilt` on a box, `topAt` in `src/sim/solid.ts`), so nobody climbs stairs that aren't drawn. Low narrow things, such as the rim of a pool, keep their real height. `tests/slopes.test.ts` walks over both
 - **Plan:** houses on the lot go after the whole city is laid out, so nothing else moves. Towers around it are lower (`under`), so that one sees it. `crowd` lets them stand higher, or sixteen landmarks would leave the middle of the city flat
 - **Picture:** `src/render/lots.ts`. Their light was measured at night. By day `lit()` in `src/landmarks/material.ts` turns the street's lamps down and adds the sky, and rooms keep their lamps
 - **From afar:** the large shapes get a lighter version while loading, for 70 meters on (`lighter` in `src/landmarks/standing.ts`). From 350 meters on a tower is three draws and 10,000 to 30,000 triangles: its large shapes as one, the copies of its parts as one, and its windows (`src/landmarks/far.ts`). Shapes may stray 0.7 m there, and keep their corners where the light changes, or the walls get blotches. Lamps stay, however small

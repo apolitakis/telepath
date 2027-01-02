@@ -174,13 +174,16 @@ const DRAW: Record<PieceKind, (s: Shape, p: Piece) => void> = {
     for (let i = 0; i < 12; i++) { const p = at(i * 2.4, 0.25 + 0.055 * i); s.put([p[0], 0.05, p[2]], [0, i * 37, 0], 1, () => { s.box(-0.15, 0, -0.15, 0.15, 0.03, 0.15, WOOD, 0.01); s.box(-0.12, 0.03, -0.12, 0.12, 0.34, 0.12, glow(PAPER), 0.01); }); }
   },
   bridge(s, { w, d, h }) {
-    const a = w / 2, y = (t: number): number => h * (1 - t * t);
-    for (let i = 0; i < 44; i++) { const t = (i / 43) * 2 - 1; s.put([t * a, y(t), 0], [0, 0, (-Math.atan((2 * h * t) / a) * 180) / Math.PI], 1, () => s.box(-w / 92, -0.08, -d / 2, w / 92, 0, d / 2, LIGHTWOOD, 0.01)); }
+    const a = w / 2, y = (t: number): number => h * (1 - t * t), n = Math.round(w / 0.42);
+    for (let i = 0; i < n; i++) { const t = ((i + 0.5) / n) * 2 - 1; s.put([t * a, y(t), 0], [0, 0, (-Math.atan((2 * h * t) / a) * 180) / Math.PI], 1, () => s.box(-w / n / 2 + 0.006, -0.08, -d / 2, w / n / 2 - 0.006, 0, d / 2, LIGHTWOOD, 0.01)); }
+    const posts = 2 * Math.round(w / 5), run = Math.round(w / 1.2);
     for (const k of [-1, 1]) {
-      for (const [up, r] of [[-0.22, 0.14], [0.55, 0.05], [0.95, 0.075]] as const) s.tube(Array.from({ length: 21 }, (_, i): V3 => { const t = i / 10 - 1; return [t * a, y(t) + up, k * (d / 2 - 0.06)]; }), r, RED, 8);
-      for (let i = 0; i <= 8; i++) { const t = i / 4 - 1; s.tube([[t * a, y(t) - 0.3, k * (d / 2 - 0.06)], [t * a, y(t) + 1.1, k * (d / 2 - 0.06)]], 0.08, RED, 10); s.ball([t * a, y(t) + 1.16, k * (d / 2 - 0.06)], 0.1, { mat: 'metal', color: 0xb08a3a }, 10); }
-      for (const t of [-0.4, 0.4]) s.tube([[t * a, 0, k * d * 0.4], [t * a, y(t), k * d * 0.4]], 0.16, RED, 10);
+      for (const [up, r] of [[-0.22, 0.14], [0.55, 0.05], [0.95, 0.075]] as const) s.tube(Array.from({ length: run + 1 }, (_, i): V3 => { const t = (i / run) * 2 - 1; return [t * a, y(t) + up, k * (d / 2 - 0.06)]; }), r, RED, 8);
+      for (let i = 0; i <= posts; i++) { const t = (i / posts) * 2 - 1; s.tube([[t * a, y(t) - 0.3, k * (d / 2 - 0.06)], [t * a, y(t) + 1.1, k * (d / 2 - 0.06)]], 0.08, RED, 10); s.ball([t * a, y(t) + 1.16, k * (d / 2 - 0.06)], 0.1, { mat: 'metal', color: 0xb08a3a }, 10); }
+      // Legs in the water, tied across.
+      for (const t of [-0.66, -0.24, 0.24, 0.66]) s.tube([[t * a, 0, k * d * 0.4], [t * a, y(t) - 0.05, k * d * 0.4]], 0.15, RED, 10);
     }
+    for (const t of [-0.66, -0.24, 0.24, 0.66]) s.tube([[t * a, y(t) - 0.5, -d * 0.48], [t * a, y(t) - 0.5, d * 0.48]], 0.1, RED, 8);
   },
   rock(s, { w, d, h, seed }) {
     s.grid(14, 9, (u, v) => { const [a, b] = [u * TAU, v * Math.PI]; const k = 1 + 0.16 * Math.sin(a * 2 + seed) * Math.sin(b * 2) + 0.1 * Math.sin(a * 3 + b * 4 + seed * 2); return [Math.cos(a) * Math.sin(b) * (w / 2) * k, Math.max(-0.05, Math.cos(b) * h * k * 0.95), Math.sin(a) * Math.sin(b) * (d / 2) * k]; }, { mat: 'concrete', color: [0x56585a, 0x67645e, 0x4c5250][seed % 3] }, () => [0, 0.1, 0]);

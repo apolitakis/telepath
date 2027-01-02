@@ -4,7 +4,7 @@ Alex, 2 January 2027: "let's add a ranged power which is basically a fireball bu
 
 ## How it plays
 
-**R** on a keyboard and **Y** on a controller, with the Basic powers and with either half of Lucid. It takes the right hand, and no gun may be in it.
+**R** on a keyboard and **Y** on a controller, with the Basic powers and with either half of Lucid. It takes the right hand, and no gun may be in it. While you fly it rests, like everything hands do.
 
 1. **Press, and it gathers in your hand.** Hold and it grows, for half a second at level 10. A short press throws a small one
 2. **Let go, and it flies** to what you look at, at 27 m/s and up to about 58 m. It tugs at whoever it passes, swallows bullets, and each of them makes it heavier. It catches kites

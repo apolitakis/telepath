@@ -57,6 +57,8 @@ export class Opening {
     w.dark = new Set(FIRST);
     for (const p of this.squad(w).slice(2)) Object.assign(p, { gone: true, down: true });
     w.space.movers.push({ ...DOOR });
+    // The guards down in the street haven't heard of you yet. They would shoot at whoever has just landed.
+    for (const p of w.people.slice(0, first)) p.mind.sides.delete(PLAYER);
   }
 
   squad(w: World): Person[] {

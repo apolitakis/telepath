@@ -47,6 +47,7 @@ export const SETTINGS = {
 
   fov: { label: 'Field of View', group: 'Video', levels: { min: 70, max: 110, step: 5, unit: '°' }, start: 90 },
   detail: { label: 'Resolution Scale', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Lower this first if the frame rate drops.' },
+  pictures: { label: 'Texture Quality', group: 'Video', levels: ['Low', 'Medium', 'High', 'Ultra'], start: 2, tip: 'Sharpness of props near you. Each level uses more video memory.' },
   edges: { label: 'Anti-Aliasing', group: 'Video', levels: ['Off', 'On', 'Supersampled'], start: 1, tip: 'Smooths jagged edges. Supersampled renders above screen resolution.' },
   glow: { label: 'Bloom', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Glow around neon and bright lights.' },
   smoke: { label: 'Volumetric Fog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of steam, smoke and mist.' },
@@ -59,6 +60,7 @@ export const SETTINGS = {
   things: { label: 'Prop Draw Distance', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which small props appear.' },
   towers: { label: 'Building Detail', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which balconies, frames and pipes are modeled.' },
   rooms: { label: 'Building Interiors', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which rooms behind windows are modeled. Low keeps them flat.' },
+  landmarks: { label: 'Landmark Detail', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which parts of landmark towers are modeled, and reflections inside them.' },
   crowd: { label: 'Crowd Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of people on the streets. Applies after a restart.' },
   traffic: { label: 'Traffic Density', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Number of flying cars and the distance at which they are detailed.' },
   fps: { label: 'FPS Counter', group: 'Video', levels: ['Off', 'On', 'Detailed'], start: 1, tip: 'Shows the frame rate in the top right corner.' },

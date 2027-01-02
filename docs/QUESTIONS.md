@@ -47,6 +47,6 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **How deep should the big guns go?** Default: the middle one of three. Before, Fire and Even deeper are side by side on the listening page
 - **Are the other guns too loud?** Default: a shot sits about level with a full fight in the music and ducks it for a moment. The pistol measures a little quieter than the old one, with a longer tail. Old and new are side by side on the listening page
 - **Should a leap already crack the ground, or only a long fall?** Default: a full leap leaves a small web of cracks, and it gets deep from about three floors up. `BREAKS` in `src/sim/world.ts` is the speed
-- **Which landmark towers go into the city, and which first?** Default: none until Alex has seen the viewer page. Claude would begin with the Loop and the Crown, since both change the skyline and both have a hall that a mission could use
+- **Which other landmark towers go into the city?** Default: The Loop and The Crown are in, since both change the skyline and both have a hall that a mission could use. The other four stay on the viewer page until Alex picks
 - **What is the merged country called?** Default: the Pacific Union 太平洋連合. It stands on no sign yet, so it can still change for nothing
 - **Which three districts should become the finest ones?** Default: none is baked yet. Claude would begin with a corner of Kagura, a lane in Lower Town and the foot of a tower in Old Battery, about a day of work and 30 MB each

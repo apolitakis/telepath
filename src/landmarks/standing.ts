@@ -1,0 +1,238 @@
+import {
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Data3DTexture, DynamicDrawUsage, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
+  Matrix4, Mesh, Sphere, Vector3, type Frustum, type IUniform, type Vector4,
+} from 'three';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+import { windowGlass } from '../lab/art/grow/glass.ts';
+import type { Landmark } from './catalog.ts';
+import type { About } from './file.ts';
+import { clear, field, solid, VOLUMES, type Field } from './material.ts';
+import type { List } from './pack.ts';
+import { bring, type Person } from './people.ts';
+import { Ground } from './walk.ts';
+
+export const vec = (v: readonly number[]): Vector3 => new Vector3(v[0], v[1], v[2]);
+
+/**
+ * From so many meters on, a landmark's large shapes are drawn with fewer triangles: how far those may stray in meters, and how many of these meters one
+ * step of the light and a turned surface count for. That is less than a pixel there.
+ */
+const LIGHTER = [{ from: 70, off: 0.1, light: 0.1, turn: 0.05 }, { from: 350, off: 0.4, light: 0.16, turn: 0.1 }] as const;
+/** The same corners with fewer triangles between them. Where the light changes, corners stay as well, since it is kept in them. */
+function lighter(from: BufferGeometry, shine: Uint32Array, { off, light, turn }: (typeof LIGHTER)[number]): BufferGeometry {
+  const more = new Float32Array(shine.length * 6), n = from.getAttribute('norm').array;
+  shine.forEach((v, i) => {
+    for (let c = 0; c < 3; c++) {
+      more[i * 6 + c] = Math.log2(((v >>> (9 * c)) & 511) * 2 ** ((v >>> 27) - 24) + 0.01);
+      more[i * 6 + 3 + c] = n[i * 4 + c] / 127;
+    }
+  });
+  const [fewer] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(from.index!.array), from.getAttribute('position').array as Float32Array, 3, more, 6, [light, light, light, turn, turn, turn], null, 0, off, ['ErrorAbsolute', 'Permissive']);
+  const out = new BufferGeometry();
+  for (const [name, a] of Object.entries(from.attributes)) out.setAttribute(name, a);
+  out.setIndex(new BufferAttribute(fewer, 1));
+  return out;
+}
+
+/** A landmark as it stands in the city: its file, its light, and what of it is shown from where the eye is. */
+export class Standing {
+  readonly group = new Group();
+  readonly of: Landmark;
+  readonly about: About;
+  readonly lists: Record<string, List>;
+  private readonly field: Field = field();
+  private readonly sections: { meshes: Mesh[]; ball: Sphere; reach: number; name: string }[] = [];
+  private readonly parts: { near: Mesh; far: Mesh | null; from: number; many: number; reach: number; end: number; at: Float32Array; size: number }[] = [];
+  private readonly movers: { mesh: Mesh; path: Vector3[]; long: number; seconds: number; phase: number; turn: number }[] = [];
+  private readonly textures: Data3DTexture[] = [];
+  readonly uniforms: Record<string, IUniform>;
+  private readonly last = new Vector3(1e9, 0, 0);
+
+  /** `own` is what its materials need to know besides its light, where that isn't the same for every landmark. */
+  constructor(of: Landmark, about: About, lists: Record<string, List>, windows: Record<string, IUniform>, own: Record<string, IUniform> = {}) {
+    [this.of, this.about, this.lists] = [of, about, lists];
+    const uniforms = Object.assign(this.field.uniforms, own);
+    this.uniforms = uniforms;
+    const home = new Vector3(of.at[0], 0, of.at[1]);
+    this.group.position.copy(home);
+    about.volumes.slice(0, VOLUMES).forEach(({ lo, cell, n }, i) => {
+      for (const k of ['a', 'b']) {
+        const t = new Data3DTexture(lists[`volume${i} ${k}`] as Uint16Array<ArrayBuffer>, n[0], n[1], n[2]);
+        t.type = HalfFloatType;
+        t.minFilter = t.magFilter = LinearFilter;
+        t.wrapS = t.wrapT = t.wrapR = ClampToEdgeWrapping;
+        t.needsUpdate = true;
+        this.textures.push(t);
+        uniforms[`light${k.toUpperCase()}${i}`].value = t;
+      }
+      const from = vec(lo).add(home);
+      (uniforms.volumeLo.value as Vector4[])[i].set(from.x, from.y, from.z, cell[0]);
+      (uniforms.volumeHi.value as Vector4[])[i].set(from.x + cell[0] * (n[0] - 1), from.y + cell[1] * (n[1] - 1), from.z + cell[2] * (n[2] - 1), 1);
+      (uniforms.volumeMany.value as Vector4[])[i].set(n[0], n[1], n[2], i && of.rooms[i - 1].closed ? 1 : 0);
+    });
+    const [baked, copied] = [solid(uniforms, { baked: about.volumes.length > 0 }), solid(uniforms, { copied: true })];
+    about.sections.forEach(({ name, reach, ball }, i) => {
+      if (!(lists[`section${i} i`] as List).length) return;
+      const mesh = new Mesh(shape(lists, `section${i}`), baked);
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      const meshes = [mesh];
+      if (reach >= 800 && mesh.geometry.index!.count > 9000) for (const how of LIGHTER) {
+        const light = new Mesh(lighter(mesh.geometry, lists[`section${i} e`] as Uint32Array, how), baked);
+        light.frustumCulled = false;
+        this.group.add(light);
+        meshes.push(light);
+      }
+      this.sections.push({ meshes, name, reach, ball: new Sphere(vec(ball).add(home), ball[3]) });
+    });
+    const rows = rowsOf(lists.where as Float32Array);
+    const [row, tint] = [rows, lists.tint as Uint8Array];
+    let from = 0;
+    about.parts.forEach(({ reach, many, far, size, name }, i) => {
+      const make = (g: BufferGeometry, count: number): Mesh => {
+        const q = new InstancedBufferGeometry();
+        q.index = g.index;
+        for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a as BufferAttribute);
+        for (let r = 0; r < 3; r++) q.setAttribute(`row${r}`, new InstancedBufferAttribute(new Float32Array(Math.max(1, count) * 4), 4).setUsage(DynamicDrawUsage));
+        q.setAttribute('paint', new InstancedBufferAttribute(new Uint8Array(Math.max(1, count) * 4).fill(255), 4, true).setUsage(DynamicDrawUsage));
+        q.instanceCount = 0;
+        const mesh = new Mesh(q, copied);
+        mesh.frustumCulled = false;
+        this.group.add(mesh);
+        return mesh;
+      };
+      const g = shape(lists, `part${i}`);
+      // What closes a wall stays at any distance. Trees and such go once they are a few pixels high.
+      const heavy = far === 'own' && (lists[`part${i} far i`] as List).length > 900;
+      const end = far === 'none' ? reach : heavy ? size * 130 : size > 1.4 ? 1e9 : reach * 4;
+      const at = new Float32Array(many * 4);
+      for (let k = 0; k < many; k++) at.set([row[0][(from + k) * 4 + 3] + home.x, row[1][(from + k) * 4 + 3], row[2][(from + k) * 4 + 3] + home.z], k * 4);
+      if (many) this.parts.push({ near: make(g, many), far: far === 'own' ? make(shape(lists, `part${i} far`), many) : null, from, many, reach: far === 'same' ? 1e9 : reach, end: far === 'same' ? 1e9 : end, at, size });
+      for (const q of about.movers.filter((v) => v.part === name)) {
+        const mesh = make(g, 1);
+        (mesh.geometry as InstancedBufferGeometry).instanceCount = 1;
+        const path = q.path.map(vec);
+        this.movers.push({ mesh, path, long: path.slice(1).reduce((n, p, k) => n + p.distanceTo(path[k]), 0), seconds: q.seconds, phase: q.phase, turn: q.turn });
+      }
+      from += many;
+    });
+    [this.rows, this.tint] = [row, tint];
+    if (lists['panes i']) {
+      const mesh = new Mesh(shape(lists, 'panes'), clear(uniforms));
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 5;
+      this.group.add(mesh);
+    }
+    if (lists['windows index']) {
+      const g = new BufferGeometry();
+      for (const [k, n] of [['position', 3], ['normal', 3], ['cell', 4], ['room', 4], ['deep', 3], ['wall', 4]] as const) g.setAttribute(k, new BufferAttribute(lists[`windows ${k}`], n, k === 'wall'));
+      g.setIndex(new BufferAttribute(new Uint32Array((lists['windows index'] as Int32Array).buffer), 1));
+      const mesh = new Mesh(g, windowGlass(windows, true));
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+    }
+  }
+  private readonly rows: Float32Array[];
+  private readonly tint: Uint8Array;
+
+  /** Shows what can be seen from `eye`, and moves what moves. */
+  look(eye: Vector3, seen: Frustum | null, reach: number, seconds: number): void {
+    for (const { meshes, ball, reach: end } of this.sections) {
+      const away = ball.center.distanceTo(eye) - ball.radius;
+      const shown = away < end * reach && (!seen || end > 1e8 || seen.intersectsSphere(ball));
+      const level = Math.min(meshes.length - 1, LIGHTER.filter((l) => away > l.from * reach).length);
+      meshes.forEach((m, k) => (m.visible = shown && k === level));
+    }
+    // From far off, a step changes less.
+    if (this.last.distanceToSquared(eye) > 2.2 + (Math.max(0, this.group.position.distanceTo(eye) - 200) / 12) ** 2) {
+      this.last.copy(eye);
+      for (const p of this.parts) {
+        const [near, far] = [p.near.geometry as InstancedBufferGeometry, p.far?.geometry as InstancedBufferGeometry | undefined];
+        let [a, b] = [0, 0];
+        const [r, e] = [(p.reach * reach) ** 2, (p.end * reach) ** 2];
+        for (let k = 0; k < p.many; k++) {
+          const d = (p.at[k * 4] - eye.x) ** 2 + (p.at[k * 4 + 1] - eye.y) ** 2 + (p.at[k * 4 + 2] - eye.z) ** 2;
+          if (d < r) this.put(near, a++, p.from + k);
+          else if (far && d < e) this.put(far, b++, p.from + k);
+        }
+        for (const [g, n, mesh] of [[near, a, p.near], [far, b, p.far]] as const) {
+          if (!g || !mesh) continue;
+          g.instanceCount = n;
+          mesh.visible = n > 0;
+          for (const name of ['row0', 'row1', 'row2', 'paint']) (g.attributes[name] as InstancedBufferAttribute).needsUpdate = true;
+        }
+      }
+    }
+    const near = this.group.position.distanceTo(eye) < 260 * reach;
+    for (const p of this.people) if ((p.group.visible = near)) p.look(eye, seconds);
+    const q = new Matrix4();
+    for (const m of this.movers) {
+      // There, a wait, and back.
+      const t = ((((seconds / m.seconds + m.phase) % 1) + 1) % 1) * 2, k = t < 1 ? t : 2 - t, soft = Math.min(1, Math.max(0, (k - 0.08) / 0.84));
+      let left = soft * soft * (3 - 2 * soft) * m.long;
+      let i = 0;
+      while (i < m.path.length - 2 && left > m.path[i].distanceTo(m.path[i + 1])) left -= m.path[i].distanceTo(m.path[++i - 1]);
+      const at = m.path[i].clone().lerp(m.path[i + 1], Math.min(1, left / m.path[i].distanceTo(m.path[i + 1])));
+      const e = q.makeRotationY((m.turn * Math.PI) / 180).setPosition(at).elements;
+      for (let r = 0; r < 3; r++) { const a = m.mesh.geometry.attributes[`row${r}`] as InstancedBufferAttribute; a.setXYZW(0, e[r], e[4 + r], e[8 + r], e[12 + r]); a.needsUpdate = true; }
+    }
+  }
+  private put(g: InstancedBufferGeometry, to: number, from: number): void {
+    for (let r = 0; r < 3; r++) { const a = g.attributes[`row${r}`].array as Float32Array; for (let c = 0; c < 4; c++) a[to * 4 + c] = this.rows[r][from * 4 + c]; }
+    const a = g.attributes.paint.array as Uint8Array;
+    for (let c = 0; c < 4; c++) a[to * 4 + c] = this.tint[from * 4 + c];
+  }
+  again(): void { this.last.x = 1e9; }
+  /** Its large shapes where they stand in the city, for shadows. */
+  shapes(reach = 400): BufferGeometry[] {
+    const { x, z } = this.group.position;
+    return this.sections.filter((s) => s.reach >= reach).map(({ meshes }) => {
+      const { geometry } = meshes[Math.min(1, meshes.length - 1)];
+      const g = new BufferGeometry();
+      g.setAttribute('position', geometry.attributes.position.clone().applyMatrix4(new Matrix4().makeTranslation(x, 0, z)));
+      g.setIndex(geometry.index);
+      return g;
+    });
+  }
+  private people: Person[] = [];
+  private asked = false;
+  /** Lets its people in. They come after the building, one by one. */
+  async fill(): Promise<void> {
+    if (this.asked) return;
+    this.asked = true;
+    for (const p of this.about.people) {
+      const who = await bring(p.who, this.uniforms, vec(p.at).add(this.group.position), p.turn, this.people.length).catch((e: unknown) => { console.warn(`Nobody came for ${p.who}`, e); return null; });
+      if (!who) continue;
+      this.people.push(who);
+      this.group.parent?.add(who.group);
+    }
+  }
+  private floor: Ground | null = null;
+  /** What one can stand on and bump into. */
+  get ground(): Ground { return (this.floor ??= new Ground(this.about, this.lists, this.of)); }
+}
+
+/** Copies as the three rows of their matrices. */
+function rowsOf(where: Float32Array): Float32Array[] {
+  const n = where.length / 12;
+  return [0, 1, 2].map((r) => {
+    const out = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) out[i * 4 + c] = where[i * 12 + c * 3 + r];
+    return out;
+  });
+}
+function shape(lists: Record<string, List>, name: string): BufferGeometry {
+  const g = new BufferGeometry();
+  const float = (l: List, k: number): Float32Array<ArrayBuffer> => { const out = new Float32Array(l.length); for (let i = 0; i < l.length; i++) out[i] = l[i] * k; return out; };
+  g.setAttribute('position', new BufferAttribute(float(lists[`${name} p`], 1 / 2048), 3));
+  g.setAttribute('uv', new BufferAttribute(float(lists[`${name} uv`], 1 / 1024), 2));
+  g.setAttribute('norm', new BufferAttribute(lists[`${name} n`], 4, true));
+  g.setAttribute('pen', new BufferAttribute(lists[`${name} pen`], 4, true));
+  g.setAttribute('tint', new BufferAttribute(lists[`${name} tint`], 4, true));
+  if (lists[`${name} e`]) {
+    g.setAttribute('shine', new BufferAttribute(lists[`${name} e`], 1));
+    g.setAttribute('way', new BufferAttribute(lists[`${name} w`], 4, true));
+  }
+  g.setIndex(new BufferAttribute(new Uint32Array((lists[`${name} i`] as Int32Array).buffer), 1));
+  return g;
+}

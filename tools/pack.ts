@@ -207,7 +207,8 @@ export function packModels(dir: string): void {
   }
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`;
-    if (f.isFile() && f.name.endsWith('.ktx2')) writeFileSync(path, packLight(readFileSync(path)));
+    // Landmarks come packed in their own way, in a file that only looks like light.
+    if (f.isFile() && f.name.endsWith('.ktx2') && !f.parentPath.endsWith('landmarks')) writeFileSync(path, packLight(readFileSync(path)));
     if (!f.isFile() || !f.name.endsWith('.glb')) continue;
     if (IDLE.test(f.name)) { rmSync(path); continue; }
     if (!existsSync(path)) continue;

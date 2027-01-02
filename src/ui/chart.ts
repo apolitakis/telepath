@@ -1,7 +1,7 @@
 import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
 import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, landAt, lately, lay, partAt, PARTS, rectOf, streetsOf, tileAt, type Called, type DistrictId } from '../content/city/index.ts';
-import { DISTRICTS, frontsOf, INNER, LANDMARKS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
+import { DISTRICTS, frontsOf, INNER, LANDMARKS, lotAt, LOTS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
 import type { Box } from '../sim/types.ts';
 
 /**
@@ -16,7 +16,7 @@ export const KINDS: Record<Group, { name: string; color: string }> = {
 };
 export const GROUP_IDS = Object.keys(KINDS) as Group[];
 /** What the map can point at. */
-export interface Found { name: Name; what: string; where: Name; district: Name; x: number; z: number; shop?: Shop; house?: House; roof?: number; /** Which way to stand to have it in front of you, in degrees. */ facing?: number; /** The marker of a time trial, and how high it stands. */ pin?: Pin }
+export interface Found { name: Name; what: string; where: Name; district: Name; x: number; z: number; shop?: Shop; house?: House; roof?: number; /** Where up there, if it isn't the middle. */ top?: readonly [number, number]; /** Which way to stand to have it in front of you, in degrees. */ facing?: number; /** The marker of a time trial, and how high it stands. */ pin?: Pin }
 /** The marker of a time trial: a stopwatch in its color. */
 export interface Pin { x: number; y: number; z: number; /** The way to its first gate, in radians. */ yaw: number; color: string; name: string; line: string; /** The best time, for the card. */ best: string }
 
@@ -265,7 +265,8 @@ export class Chart {
       c.restore();
     }
     const towers = [...houses.flatMap((h) => h.tower ?? []), ...(id === MILE ? AREAS[1].towers.filter((t) => hit(t.x - t.w, t.z - t.d, t.x + t.w, t.z + t.d)) : [])].toSorted((a, b) => (a.y ?? 0) + a.h - (b.y ?? 0) - b.h);
-    for (const t of towers) {
+    const hulls = (id === MILE ? LOTS : []).flatMap(({ at: [x, z], hulls: list }) => list.map(([a, b, d, e, top]) => ({ x: x + (a + d) / 2, z: z + (b + e) / 2, w: d - a, d: e - b, y: 0, h: top }))).filter((t) => hit(t.x - t.w, t.z - t.d, t.x + t.w, t.z + t.d)).toSorted((a, b) => a.h - b.h);
+    for (const t of [...towers, ...hulls]) {
       const [a, b, d, e] = [t.x - t.w / 2, t.z - t.d / 2, t.x + t.w / 2, t.z + t.d / 2];
       shade(a, b, d, e, t.h);
       rect(a, b, d, e, INK.edge);
@@ -366,6 +367,7 @@ export class Chart {
         }
       }
     }
+    if (scale > 0.55) for (const { en, ja, at } of LOTS) put(en, ja, at[0], at[1], size, '#ffd21a');
     if (scale > 1) for (const l of LANDMARKS) put(l.en, l.ja, l.x, l.z, size * 0.95, '#ffd21a');
     if (scale > 0.7) {
       const view: Rect = [x - rx, z - rz, x + rx, z + rz];
@@ -407,6 +409,11 @@ export class Chart {
     if (Math.abs(x) < INNER && Math.abs(z) < INNER) {
       const l = LANDMARKS.toSorted((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
       if (Math.hypot(l.x - x, l.z - z) < 16) return { name: l, what: l.kind, where: this.street(0, 0), district, x: Math.sign(l.x) * 10, z: Math.sign(l.z) * 20 };
+    }
+    const lot = lotAt(x, z);
+    if (lot) {
+      const [cx, cz] = lot.at;
+      return { name: lot, what: `${lot.kind}, ${lot.high} m`, where: this.street(x, z), district, x: cx + lot.door[0], z: cz + lot.door[1], roof: lot.top[2], top: [cx + lot.top[0], cz + lot.top[1]], facing: lot.door[2] };
     }
     for (const h of near.houses) if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) {
       const side = h.sides.indexOf('street');

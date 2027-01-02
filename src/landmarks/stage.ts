@@ -1,6 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, CubeCamera, Data3DTexture, DynamicDrawUsage, Frustum, Group, HalfFloatType, ImageBitmapLoader, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Plane,
-  Scene, Sphere, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget, type DataArrayTexture, type IUniform, type WebGLRenderer,
+  Color, CubeCamera, Frustum, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, PerspectiveCamera, Plane, Scene, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget, type DataArrayTexture, type IUniform, type WebGLRenderer,
 } from 'three';
 import type { Area } from '../content/area.ts';
 import { TOWERS } from '../content/district-city.ts';
@@ -9,7 +8,6 @@ import { HALF, mile, mileSigns, type House } from '../content/mile/index.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import type { Photo, Photos } from '../lab/art/grow/fabric.ts';
 import { Finish } from '../lab/art/grow/finish.ts';
-import { windowGlass } from '../lab/art/grow/glass.ts';
 import { growRain, type Skin } from '../lab/art/grow/surfaces.ts';
 import { SKY } from '../lab/art/grow/light.ts';
 import { FarCity } from '../render/far-city.ts';
@@ -17,13 +15,11 @@ import { CityLight, mileUniforms } from '../render/mile-light.ts';
 import { growSignage } from '../render/signage.ts';
 import { allowed, neighbors, taken } from './around.ts';
 import type { Landmark } from './catalog.ts';
-import type { About } from './file.ts';
+import { fetchSigns, fetchSurfaces, readLandmark } from './fetch.ts';
 import { LANDMARKS } from './landmarks.ts';
-import { clear, field, FIELD, pictures, shared, solid, VOLUMES, type Field } from './material.ts';
-import { opened, type List } from './pack.ts';
-import { bring, type Person } from './people.ts';
+import { field, FIELD, shared } from './material.ts';
+import { Standing, vec } from './standing.ts';
 import { FILES, STUFF, type Surface } from './surfaces.ts';
-import { Ground } from './walk.ts';
 
 /** Where the files lie: in the repository while working, beside the page once it's built. */
 const DATA = new URL(import.meta.env.DEV ? '/art/landmarks/' : 'data/', document.baseURI).href;
@@ -48,183 +44,6 @@ const photos: Photos = {
     return { layer: FILES.indexOf(s.file), wide: s.wide, mean: s.mean, hue: s.hue, rough: s.rough, metal: s.metal, much: s.much };
   },
 };
-
-const vec = (v: readonly number[]): Vector3 => new Vector3(v[0], v[1], v[2]);
-
-/** A landmark as it stands in the city: its file, its light, and what of it is shown from where the eye is. */
-export class Standing {
-  readonly group = new Group();
-  readonly of: Landmark;
-  readonly about: About;
-  readonly lists: Record<string, List>;
-  private readonly field: Field = field();
-  private readonly sections: { mesh: Mesh; ball: Sphere; reach: number; name: string }[] = [];
-  private readonly parts: { near: Mesh; far: Mesh | null; from: number; many: number; reach: number; end: number; at: Float32Array; size: number }[] = [];
-  private readonly movers: { mesh: Mesh; path: Vector3[]; long: number; seconds: number; phase: number; turn: number }[] = [];
-  private readonly textures: Data3DTexture[] = [];
-  readonly uniforms: Record<string, IUniform>;
-  private readonly last = new Vector3(1e9, 0, 0);
-
-  constructor(of: Landmark, about: About, lists: Record<string, List>, windows: Record<string, IUniform>) {
-    [this.of, this.about, this.lists] = [of, about, lists];
-    const { uniforms } = this.field;
-    this.uniforms = uniforms;
-    const home = new Vector3(of.at[0], 0, of.at[1]);
-    this.group.position.copy(home);
-    about.volumes.slice(0, VOLUMES).forEach(({ lo, cell, n }, i) => {
-      for (const k of ['a', 'b']) {
-        const t = new Data3DTexture(lists[`volume${i} ${k}`] as Uint16Array<ArrayBuffer>, n[0], n[1], n[2]);
-        t.type = HalfFloatType;
-        t.minFilter = t.magFilter = LinearFilter;
-        t.wrapS = t.wrapT = t.wrapR = ClampToEdgeWrapping;
-        t.needsUpdate = true;
-        this.textures.push(t);
-        uniforms[`light${k.toUpperCase()}${i}`].value = t;
-      }
-      const from = vec(lo).add(home);
-      (uniforms.volumeLo.value as Vector4[])[i].set(from.x, from.y, from.z, cell[0]);
-      (uniforms.volumeHi.value as Vector4[])[i].set(from.x + cell[0] * (n[0] - 1), from.y + cell[1] * (n[1] - 1), from.z + cell[2] * (n[2] - 1), 1);
-      (uniforms.volumeMany.value as Vector4[])[i].set(n[0], n[1], n[2], i && of.rooms[i - 1].closed ? 1 : 0);
-    });
-    const [baked, copied] = [solid(uniforms, { baked: about.volumes.length > 0 }), solid(uniforms, { copied: true })];
-    about.sections.forEach(({ name, reach, ball }, i) => {
-      if (!(lists[`section${i} i`] as List).length) return;
-      const mesh = new Mesh(shape(lists, `section${i}`), baked);
-      mesh.frustumCulled = false;
-      this.group.add(mesh);
-      this.sections.push({ mesh, name, reach, ball: new Sphere(vec(ball).add(home), ball[3]) });
-    });
-    const rows = rowsOf(lists.where as Float32Array);
-    const [row, tint] = [rows, lists.tint as Uint8Array];
-    let from = 0;
-    about.parts.forEach(({ reach, many, far, size, name }, i) => {
-      const make = (g: BufferGeometry, count: number): Mesh => {
-        const q = new InstancedBufferGeometry();
-        q.index = g.index;
-        for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a as BufferAttribute);
-        for (let r = 0; r < 3; r++) q.setAttribute(`row${r}`, new InstancedBufferAttribute(new Float32Array(Math.max(1, count) * 4), 4).setUsage(DynamicDrawUsage));
-        q.setAttribute('paint', new InstancedBufferAttribute(new Uint8Array(Math.max(1, count) * 4).fill(255), 4, true).setUsage(DynamicDrawUsage));
-        q.instanceCount = 0;
-        const mesh = new Mesh(q, copied);
-        mesh.frustumCulled = false;
-        this.group.add(mesh);
-        return mesh;
-      };
-      const g = shape(lists, `part${i}`);
-      const end = far === 'none' ? reach : size > 1.4 ? 1e9 : reach * 4;
-      const at = new Float32Array(many * 4);
-      for (let k = 0; k < many; k++) at.set([row[0][(from + k) * 4 + 3] + home.x, row[1][(from + k) * 4 + 3], row[2][(from + k) * 4 + 3] + home.z], k * 4);
-      if (many) this.parts.push({ near: make(g, many), far: far === 'own' ? make(shape(lists, `part${i} far`), many) : null, from, many, reach: far === 'same' ? 1e9 : reach, end: far === 'same' ? 1e9 : end, at, size });
-      for (const q of about.movers.filter((v) => v.part === name)) {
-        const mesh = make(g, 1);
-        (mesh.geometry as InstancedBufferGeometry).instanceCount = 1;
-        const path = q.path.map(vec);
-        this.movers.push({ mesh, path, long: path.slice(1).reduce((n, p, k) => n + p.distanceTo(path[k]), 0), seconds: q.seconds, phase: q.phase, turn: q.turn });
-      }
-      from += many;
-    });
-    [this.rows, this.tint] = [row, tint];
-    if (lists['panes i']) {
-      const mesh = new Mesh(shape(lists, 'panes'), clear(uniforms));
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 5;
-      this.group.add(mesh);
-    }
-    if (lists['windows index']) {
-      const g = new BufferGeometry();
-      for (const [k, n] of [['position', 3], ['normal', 3], ['cell', 4], ['room', 4], ['deep', 3], ['wall', 4]] as const) g.setAttribute(k, new BufferAttribute(lists[`windows ${k}`], n, k === 'wall'));
-      g.setIndex(new BufferAttribute(new Uint32Array((lists['windows index'] as Int32Array).buffer), 1));
-      const mesh = new Mesh(g, windowGlass(windows, true));
-      mesh.frustumCulled = false;
-      this.group.add(mesh);
-    }
-  }
-  private readonly rows: Float32Array[];
-  private readonly tint: Uint8Array;
-
-  /** Shows what can be seen from `eye`, and moves what moves. */
-  look(eye: Vector3, seen: Frustum | null, reach: number, seconds: number): void {
-    for (const s of this.sections) s.mesh.visible = s.ball.center.distanceTo(eye) - s.ball.radius < s.reach * reach && (!seen || s.reach > 1e8 || seen.intersectsSphere(s.ball));
-    if (this.last.distanceToSquared(eye) > 2.2) {
-      this.last.copy(eye);
-      for (const p of this.parts) {
-        const [near, far] = [p.near.geometry as InstancedBufferGeometry, p.far?.geometry as InstancedBufferGeometry | undefined];
-        let [a, b] = [0, 0];
-        const [r, e] = [(p.reach * reach) ** 2, (p.end * reach) ** 2];
-        for (let k = 0; k < p.many; k++) {
-          const d = (p.at[k * 4] - eye.x) ** 2 + (p.at[k * 4 + 1] - eye.y) ** 2 + (p.at[k * 4 + 2] - eye.z) ** 2;
-          if (d < r) this.put(near, a++, p.from + k);
-          else if (far && d < e) this.put(far, b++, p.from + k);
-        }
-        for (const [g, n, mesh] of [[near, a, p.near], [far, b, p.far]] as const) {
-          if (!g || !mesh) continue;
-          g.instanceCount = n;
-          mesh.visible = n > 0;
-          for (const name of ['row0', 'row1', 'row2', 'paint']) (g.attributes[name] as InstancedBufferAttribute).needsUpdate = true;
-        }
-      }
-    }
-    for (const p of this.people) p.look(eye, seconds);
-    const q = new Matrix4();
-    for (const m of this.movers) {
-      // There, a wait, and back.
-      const t = ((((seconds / m.seconds + m.phase) % 1) + 1) % 1) * 2, k = t < 1 ? t : 2 - t, soft = Math.min(1, Math.max(0, (k - 0.08) / 0.84));
-      let left = soft * soft * (3 - 2 * soft) * m.long;
-      let i = 0;
-      while (i < m.path.length - 2 && left > m.path[i].distanceTo(m.path[i + 1])) left -= m.path[i].distanceTo(m.path[++i - 1]);
-      const at = m.path[i].clone().lerp(m.path[i + 1], Math.min(1, left / m.path[i].distanceTo(m.path[i + 1])));
-      const e = q.makeRotationY((m.turn * Math.PI) / 180).setPosition(at).elements;
-      for (let r = 0; r < 3; r++) { const a = m.mesh.geometry.attributes[`row${r}`] as InstancedBufferAttribute; a.setXYZW(0, e[r], e[4 + r], e[8 + r], e[12 + r]); a.needsUpdate = true; }
-    }
-  }
-  private put(g: InstancedBufferGeometry, to: number, from: number): void {
-    for (let r = 0; r < 3; r++) { const a = g.attributes[`row${r}`].array as Float32Array; for (let c = 0; c < 4; c++) a[to * 4 + c] = this.rows[r][from * 4 + c]; }
-    const a = g.attributes.paint.array as Uint8Array;
-    for (let c = 0; c < 4; c++) a[to * 4 + c] = this.tint[from * 4 + c];
-  }
-  again(): void { this.last.x = 1e9; }
-  private people: Person[] = [];
-  private asked = false;
-  /** Lets its people in. They come after the building, one by one. */
-  async fill(): Promise<void> {
-    if (this.asked) return;
-    this.asked = true;
-    for (const p of this.about.people) {
-      const who = await bring(p.who, this.uniforms, vec(p.at).add(this.group.position), p.turn, this.people.length).catch((e: unknown) => { console.warn(`Nobody came for ${p.who}`, e); return null; });
-      if (!who) continue;
-      this.people.push(who);
-      this.group.parent?.add(who.group);
-    }
-  }
-  private floor: Ground | null = null;
-  /** What one can stand on and bump into. */
-  get ground(): Ground { return (this.floor ??= new Ground(this.about, this.lists, this.of)); }
-}
-
-/** Copies as the three rows of their matrices. */
-function rowsOf(where: Float32Array): Float32Array[] {
-  const n = where.length / 12;
-  return [0, 1, 2].map((r) => {
-    const out = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) out[i * 4 + c] = where[i * 12 + c * 3 + r];
-    return out;
-  });
-}
-function shape(lists: Record<string, List>, name: string): BufferGeometry {
-  const g = new BufferGeometry();
-  const float = (l: List, k: number): Float32Array<ArrayBuffer> => { const out = new Float32Array(l.length); for (let i = 0; i < l.length; i++) out[i] = l[i] * k; return out; };
-  g.setAttribute('position', new BufferAttribute(float(lists[`${name} p`], 1 / 2048), 3));
-  g.setAttribute('uv', new BufferAttribute(float(lists[`${name} uv`], 1 / 1024), 2));
-  g.setAttribute('norm', new BufferAttribute(lists[`${name} n`], 4, true));
-  g.setAttribute('pen', new BufferAttribute(lists[`${name} pen`], 4, true));
-  g.setAttribute('tint', new BufferAttribute(lists[`${name} tint`], 4, true));
-  if (lists[`${name} e`]) {
-    g.setAttribute('shine', new BufferAttribute(lists[`${name} e`], 1));
-    g.setAttribute('way', new BufferAttribute(lists[`${name} w`], 4, true));
-  }
-  g.setIndex(new BufferAttribute(new Uint32Array((lists[`${name} i`] as Int32Array).buffer), 1));
-  return g;
-}
 
 /** The crossing in the middle of the city has its houses in the game's own files. Plain ones stand in for them here. */
 function fillers(): House[] {
@@ -333,49 +152,13 @@ export class Stage {
   }
 
   private async surfaces(side: number, step: (much: number) => void): Promise<void> {
-    const loader = new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: side, resizeHeight: side, resizeQuality: 'high' });
-    const both: [DataArrayTexture, DataArrayTexture] = [pictures(side, true), pictures(side, false)];
-    for (const t of both) { t.source.dataReady = false; t.needsUpdate = true; this.renderer.initTexture(t); }
-    let left = FILES.length;
-    await Promise.all(FILES.map(async (file, layer) => {
-      const pair = await Promise.all(['c', 'n'].map((k) => loader.loadAsync(`${DATA}surfaces/${file}-${k}.webp`)));
-      left--;
-      pair.forEach((image, k) => {
-        const source = new Texture(image as unknown as HTMLImageElement);
-        source.colorSpace = k ? '' : SRGBColorSpace;
-        both[k].generateMipmaps = left === 0;
-        this.renderer.copyTextureToTexture(source, both[k], null, new Vector3(0, 0, layer));
-        source.dispose();
-        image.close();
-      });
-      step(1 - left / FILES.length);
-    }));
-    [shared.surfColor.value, shared.surfNormal.value] = both;
+    [shared.surfColor.value, shared.surfNormal.value] = await fetchSurfaces(this.renderer, DATA, side, step);
   }
   private async letters(): Promise<void> {
-    const image = await new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(`${DATA}signs.webp`);
-    const t = new Texture(image as unknown as HTMLImageElement);
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 16;
-    t.minFilter = LinearMipmapLinearFilter;
-    t.needsUpdate = true;
-    shared.signs.value = t;
+    shared.signs.value = await fetchSigns(DATA);
   }
   private async read(l: Landmark, step: (much: number) => void = () => {}): Promise<Standing> {
-    const answer = await fetch(`${DATA}${l.id}.ktx2`);
-    if (!answer.ok) throw new Error(`${l.name} is missing`);
-    const long = Number(answer.headers.get('content-length') ?? 0);
-    const parts: Uint8Array<ArrayBuffer>[] = [];
-    let got = 0;
-    const reader = answer.body!.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value);
-      got += value.length;
-      if (long) step(Math.min(1, got / long));
-    }
-    const { about, lists } = await opened<About>(await new Blob(parts).arrayBuffer());
+    const { about, lists } = await readLandmark(l.id, DATA, step);
     return new Standing(l, about, lists, this.windows);
   }
   private load(l: Landmark, step: (much: number) => void): Promise<Standing> {

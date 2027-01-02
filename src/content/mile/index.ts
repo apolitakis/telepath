@@ -2,11 +2,13 @@ import { TOWERS } from '../district-city.ts';
 import type { Lane } from '../area.ts';
 import type { Box } from '../shape.ts';
 import { standing } from '../traffic.ts';
+import { LOTS } from './lots.ts';
 import { builtOf, HALF, mile, type Mile } from './plan.ts';
 import { ENDS } from './size.ts';
 import { towerBoxes } from './tower.ts';
 
 export { builtOf, HALF, INNER, mile, type House, type Lamp, type Mile, type Open, type Quarter, type Rect, type Side, type Street } from './plan.ts';
+export { lotAt, LOTS, under, type Lot } from './lots.ts';
 export { built, dice, RIM, type Block, type Built, type Deck, type P2, type Thing, type ThingKind } from './tower.ts';
 
 /** How far and how high one can fly. Past the last street the city goes on, but only to look at. */
@@ -21,6 +23,7 @@ export function farBoxes(): readonly Box[] {
 /** Every house and tower as one upright block, for flyers to keep off. */
 export const mileHulls = (): { x: number; z: number; w: number; d: number; h: number }[] => [
   ...[...TOWERS, ...mile().houses.flatMap((h) => h.tower ?? [])].map(({ x, z, w, d, h, y = 0 }) => ({ x, z, w, d, h: Math.max(0, y) + h })),
+  ...LOTS.flatMap(({ at: [x, z], hulls }) => hulls.map(([x0, z0, x1, z1, top]) => ({ x: x + (x0 + x1) / 2, z: z + (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: top }))),
   ...mile().houses.map(({ x0, z0, x1, z1, top }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: top })),
 ];
 

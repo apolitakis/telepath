@@ -1,6 +1,7 @@
 import { Box3, BufferAttribute, HalfFloatType, FloatType, DataTexture, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, NearestFilter, RGBAFormat, Scene, Sphere, Vector3, WebGLRenderTarget, BufferGeometry, Color, Frustum, Matrix4, type IUniform, type PerspectiveCamera, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { roomPicture } from '../../lab/art/grow/glass.ts';
 import { smallOf, thing } from '../things.ts';
+import { wardrobe } from '../wardrobe.ts';
 import { BLOCKS_AT, FACTS, kitPaint, propPaint, shellPaint } from './paint.ts';
 import { KIT_PIECES, pieceOf } from './pieces.ts';
 import { lampOf, roomOf, type Room } from './plan.ts';
@@ -273,6 +274,7 @@ export class Rooms {
       const may = this.dense / (far * far);
       const k = cost.findIndex((c) => c <= may);
       tone.setHex(p.tint);
+      if (k === 0) wardrobe.ask(names[0], far - r);
       this.copy(names[k < 0 ? names.length - 1 : k], ...p.at, (p.turn * Math.PI) / 180, ...p.size, (p.at[0] * 7.3 + p.at[2] * 3.1) % 1, tone.r, tone.g, tone.b, p.box, row);
     }
   }

@@ -322,6 +322,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **What people keep up there, not only machines:** homing pigeons, vegetables in fish boxes, washing, a tent of foil for somebody who wants to dream unheard
 - **Real cooling towers replace three boxes with slits.** Two lattice masts have cupboards that say Now listening
 
+## 2 January 2027: a limit for video memory
+
+- **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near
+- **Nothing is made smaller for everybody.** Ultra has no limit. High, where it starts, holds 2 GB, about sixteen of the largest things at once
+- **Pictures are opened beside the game,** one thing at a time, so that walking up to something no longer holds up a frame. They sharpen a moment after you arrive
+
 ## The city of 25 square miles
 
 - **Rules instead of files.** A tile of 400 meters is worked out from its place when you come near. That costs 6 MB instead of 95 GB, and the whole city fits on the page. Undo means baking, place by place
@@ -333,3 +339,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Streets without a number in crooked parts,** numbers everywhere else, and South Streets below 1st
 - **The map counts the shops in view,** since counting all of the city would take ten seconds. Undo with `tally` in `src/ui/citymap.ts`
 - **Flying cars grow in and shrink away where their street ends,** at the edge of the mile, instead of flying into houses. Undo with `ENDS`, `src/content/mile/size.ts`
+
+## Landmarks in the city
+
+- **The Loop and The Crown stand in the square mile,** before Alex has picked, since both change the skyline and both have a hall a mission could use. To take one out, delete its entry in `LOTS`, `src/content/mile/lots.ts`. The other four wait
+- **Each has a strange way in.** One of the three holes in The Loop's floor has no glass, so you fly up into the hall from below. The Crown's club has a door to the ledge with the eagles
+- **Towers around them are lower,** within 300 meters, so that they can be seen from the street and the air
+- **Skyline, the time trial, is 3 to 4 seconds shorter for each medal,** because lower neighbors make it faster
+- **No Off in their setting.** They would still be solid, and nobody should fly into a tower they can't see

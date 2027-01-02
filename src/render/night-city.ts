@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type BufferGeometry, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type BufferGeometry, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { cityLanes } from '../content/city/index.ts';
 import { mile, mileLanes, mileSigns } from '../content/mile/index.ts';
@@ -14,6 +14,7 @@ import { CityStream } from './city-stream.ts';
 import { FarCity } from './far-city.ts';
 import { MileStreets } from './mile-streets.ts';
 import { growSignage } from './signage.ts';
+import { spills } from './lots.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
 import { RIPPLES, rings } from './ripples.ts';
 import { Rooms } from './rooms/index.ts';
@@ -37,6 +38,9 @@ export class NightCity {
   readonly traffic: Traffic;
   private readonly step: (seconds: number) => void;
   private readonly picture = { value: null as Texture | null };
+  /** The picture that windows mirror, and where it was taken from, for others with windows. */
+  readonly around = { value: null as Texture | null };
+  readonly aroundAt = { value: new Vector4() };
 
   /** The streets around a place, on a map that has any. */
   ground: ((x: number, z: number) => readonly Ground[]) | null = null;
@@ -56,7 +60,15 @@ export class NightCity {
     this.level = city.level;
     this.shapes = city.object.children.slice(0, 3).map((m) => (m as Mesh).geometry);
     this.look = city.look;
-    this.mirrors = (r, scene, side, face) => city.lookAround(r, scene, area.canal ? new Vector3(0, area.canal.y + 1, (area.canal.z0 + area.canal.z1) / 2) : new Vector3(area.middle[0], 16, area.middle[1]), side, face);
+    const mid = area.canal ? new Vector3(0, area.canal.y + 1, (area.canal.z0 + area.canal.z1) / 2) : new Vector3(area.middle[0], 16, area.middle[1]);
+    this.mirrors = (r, scene, side, face) => {
+      this.around.value = null;
+      this.aroundAt.value.set(0, 0, 0, 0);
+      const taken = city.lookAround(r, scene, mid, side, face);
+      this.around.value = taken;
+      this.aroundAt.value.set(mid.x, mid.y, mid.z, 1);
+      return taken;
+    };
     for (const m of city.object.children) m.frustumCulled = false;
     const own = area.shines.flatMap((h): Sign[] => (h.seed === undefined || h.way === 'down' ? [] : [{ at: [...h.at], wide: h.size[0], high: h.size[1], yaw: h.way, seed: h.seed, kind: 'tubes', color: h.color, both: h.both, wall: h.wall ?? 0.1 }]));
     const far = area.farSigns.map(([x, y, z, wide, high, yaw, color], i): Sign => ({ at: [x, y, z], wide, high, yaw, seed: 200 + i, kind: color === null ? 'box' : 'tubes', color: color ?? undefined, wall: 0.4, power: 0.8 }));
@@ -71,7 +83,7 @@ export class NightCity {
     if (around && many) {
       const ground = mileGround(around, area), streets = new MileStreets(area), light = new CityLight(renderer, 4096), far = new FarCity(renderer);
       for (const steps = streets.add(around); !steps.next().done;);
-      light.add(around, many.lamps, area);
+      light.add(around, [...many.lamps, ...spills()], area);
       light.widen([around]);
       this.stream = new CityStream(renderer, area, { city, streets, traffic: this.traffic, light, far }, ground);
       this.ground = this.stream.ground;

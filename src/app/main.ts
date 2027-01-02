@@ -160,6 +160,7 @@ loading.open(cover(), PLACES[where].name);
 if (!options.manual) await painted();
 const view = new View(world, settings, PLACES[where].area);
 view.coming = (step, much) => loading.at(step, much);
+view.still = options.manual;
 view.holding = (step) => (options.manual ? Promise.resolve() : loading.hold(step));
 view.enter(world.place, world.player.y, world.player.z);
 const controls = new Controls(window, settings);
@@ -1067,7 +1068,7 @@ function travel(to: Found, roof: boolean): void {
   // What stands there has to be known before one can stand on it.
   space.move(mx, mz);
   const curb = to.what === 'Street' && !to.pin && where === 'crossing' ? beside(mx, mz) : null;
-  const [cx, cz] = tower ? [tower.x, tower.z] : curb ? [curb.x, curb.z] : [mx, mz];
+  const [cx, cz] = tower ? [tower.x, tower.z] : roof && to.top ? to.top : curb ? [curb.x, curb.z] : [mx, mz];
   for (let far = 0; far < 30; far += 0.8) for (let i = 0; i < Math.max(1, far * 6); i++) {
     const a = (i / Math.max(1, far * 6)) * Math.PI * 2;
     const [x, z] = [cx + Math.sin(a) * far, cz + Math.cos(a) * far];

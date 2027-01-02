@@ -70,8 +70,8 @@ export function parkLot(out: Cars, { at: [x0, z0, x1, z1], seed }: Open): void {
 
 type Hull = readonly [x0: number, z0: number, x1: number, z1: number, top: number];
 /** Cars on roofs: on the flat ones between what stands there, and on the landing rings, where some come and go if nothing is in their way. */
-export function parkRoofs(out: Cars, houses: readonly House[], builtOf: (t: Tower) => Built): void {
-  const hulls: Hull[] = houses.flatMap((h): Hull[] => [[h.x0, h.z0, h.x1, h.z1, h.top], ...(h.tower ? [[h.tower.x - h.tower.w / 2, h.tower.z - h.tower.d / 2, h.tower.x + h.tower.w / 2, h.tower.z + h.tower.d / 2, (h.tower.y ?? 0) + h.tower.h] as const] : [])]);
+export function parkRoofs(out: Cars, houses: readonly House[], builtOf: (t: Tower) => Built, others: readonly Hull[] = []): void {
+  const hulls: Hull[] = [...others, ...houses.flatMap((h): Hull[] => [[h.x0, h.z0, h.x1, h.z1, h.top], ...(h.tower ? [[h.tower.x - h.tower.w / 2, h.tower.z - h.tower.d / 2, h.tower.x + h.tower.w / 2, h.tower.z + h.tower.d / 2, (h.tower.y ?? 0) + h.tower.h] as const] : [])])];
   for (const h of houses) {
     const r = dice(h.seed * 41 + 9);
     if (!h.tower) {

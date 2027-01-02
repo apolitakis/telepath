@@ -114,7 +114,25 @@ function inside(m: Mason): void {
       for (let q = 0; q < 5; q++) for (const s of [-1, 1]) m.light(YELLOW, 1.3, 0.4).box(x + s * 0.5 - 0.006, 0.15 + q * 0.5, z - 3.9, x + s * 0.5 + 0.006, 0.21 + q * 0.5, z + 3.9, 0);
     }
     // Tills, five in a row, each with a belt and a lamp that says it is open.
-    for (let k = 0; k < 5; k++) { const x = -2 + k * 4.4; m.use('paint', YELLOW, { dirt: 0.1 }).box(x - 0.45, 0.06, 12, x + 0.45, 0.9, 15.4, 0.03, 'y'); m.use('painted', 0x202224).box(x - 0.36, 0.9, 12.1, x + 0.36, 0.93, 14.2, 0.005); m.use('painted', 0x2c3034).box(x - 0.2, 0.9, 14.5, x + 0.2, 1.35, 14.9, 0.02); m.light(BLUE, 2.2, 1).box(x - 0.16, 1, 14.9, x + 0.16, 1.3, 14.92, 0); m.use('steel', 0x9aa0a6).tube([[x + 0.3, 0.9, 15.2], [x + 0.3, 2.2, 15.2]], 0.02, 6); m.light(k % 3 === 1 ? RED : GREEN, 3, 0.3).box(x + 0.16, 2.2, 15.06, x + 0.44, 2.5, 15.34, 0.03); }
+    for (let k = 0; k < 5; k++) {
+      const x = -2 + k * 4.4, loud = [YELLOW, RED, 0xffffff];
+      m.use('painted', 0x1c1e20).box(x - 0.4, 0.06, 12.05, x + 0.4, 0.18, 15.35, 0.01);
+      m.use('paint', YELLOW, { dirt: 0.15 }).box(x - 0.45, 0.18, 12, x + 0.45, 0.82, 15.4, 0.03, 'y');
+      m.use('paint', RED, { dirt: 0.1 }).box(x - 0.46, 0.44, 11.99, x + 0.46, 0.56, 15.41, 0.004);
+      m.use('steel', 0xa4a8ac, { dirt: 0.2 }).box(x - 0.48, 0.82, 11.97, x + 0.48, 0.9, 15.43, 0.015);
+      m.use('painted', 0x202224).box(x - 0.34, 0.9, 12.1, x + 0.3, 0.925, 14.2, 0.005);
+      // What somebody is buying.
+      for (let q = 0; q < 7; q++) { const z = 12.3 + q * 0.27, w = 0.06 + rnd() * 0.07, h = 0.1 + rnd() * 0.2, at = x - 0.16 + rnd() * 0.3; if (rnd() < 0.3) continue; m.use(rnd() < 0.5 ? 'paint' : 'painted', tints[Math.floor(rnd() * 6)], { dirt: 0.1 }).box(at - w, 0.925, z - 0.07, at + w, 0.925 + h, z + 0.07, 0.008); }
+      // The screen on its neck, the keys, the drawer and the slip that nobody takes.
+      m.use('steel', 0x6c7074).tube([[x - 0.05, 0.9, 14.72], [x - 0.05, 1.16, 14.72]], 0.025, 8); m.use('painted', 0x2c3034).box(x - 0.26, 1.14, 14.68, x + 0.16, 1.44, 14.73, 0.012).box(x - 0.24, 0.9, 14.44, x + 0.14, 0.97, 14.66, 0.01);
+      m.light(BLUE, 1.8, 1).box(x - 0.24, 1.16, 14.73, x + 0.14, 1.42, 14.735, 0).box(x - 0.24, 1.16, 14.675, x + 0.14, 1.42, 14.68, 0); m.use('painted', 0xf4f0e8).box(x + 0.2, 0.9, 14.5, x + 0.3, 0.98, 14.62, 0.01);
+      for (let q = 0; q < 12; q++) m.use('painted', q % 4 === 3 ? 0xc83028 : 0xd8d8d4).box(x - 0.2 + (q % 4) * 0.08, 0.97, 14.47 + Math.floor(q / 4) * 0.06, x - 0.14 + (q % 4) * 0.08, 0.985, 14.515 + Math.floor(q / 4) * 0.06, 0.004);
+      m.use('steel', 0x9aa0a6).tube([[x + 0.38, 0.9, 15.2], [x + 0.38, 2.2, 15.2]], 0.02, 6); m.light(k % 3 === 1 ? RED : GREEN, 3, 0.3).box(x + 0.24, 2.2, 15.06, x + 0.52, 2.5, 15.34, 0.03); m.use('painted', 0x1c1e20).box(x + 0.22, 2.5, 15.04, x + 0.54, 2.53, 15.36, 0.006).box(x + 0.22, 2.17, 15.04, x + 0.54, 2.2, 15.36, 0.006);
+      letters(m, String(k + 1), 0.22, x + 0.38, 2.35, 15.35, 0, { color: 0x101010, glow: 0.2, deep: 0.01, power: 0 });
+      // Sweets at the height of a child's hand, on the side where one waits.
+      m.use('steel', 0xb0b4b8).box(x - 0.66, 0.1, 12.3, x - 0.64, 1.25, 12.33, 0).box(x - 0.66, 0.1, 14.07, x - 0.64, 1.25, 14.1, 0);
+      for (let r = 0; r < 4; r++) { m.use('steel', 0xb0b4b8).box(x - 0.66, 0.2 + r * 0.27, 12.3, x - 0.46, 0.215 + r * 0.27, 14.1, 0); m.light(loud[(r + k) % 3], 0.9, 0.2).box(x - 0.668, 0.19 + r * 0.27, 12.3, x - 0.66, 0.235 + r * 0.27, 14.1, 0); for (let q = 0; q < 15; q++) { const z = 12.36 + q * 0.116; m.use('painted', tints[Math.floor(rnd() * 6)], { dirt: 0 }).box(x - 0.64, 0.216 + r * 0.27, z, x - 0.49, 0.3 + r * 0.27 + rnd() * 0.08, z + 0.1, 0.006); } }
+    }
     // Bins of bargains at the front.
     for (let k = 0; k < 6; k++) { const x = -14 + k * 5.2; m.use('steel', 0xb0b4b8).box(x - 0.9, 0.06, 20, x + 0.9, 0.8, 21.4, 0.02, 'y'); for (let j = 0; j < 16; j++) m.use('paint', tints[Math.floor(rnd() * 6)], { dirt: 0 }).put(x - 0.7 + rnd() * 1.4, 0.72 + rnd() * 0.2, 20.15 + rnd() * 1.1, rnd() * 360, () => m.box(-0.16, 0, -0.1, 0.16, 0.14, 0.1, 0.01)); }
     m.use('painted', 0x2c3034, { dirt: 0.2 }).box(-2.6, 0.06, Z0 + 0.4, 2.6, 3.7, Z0 + 1, 0.02, 'y');

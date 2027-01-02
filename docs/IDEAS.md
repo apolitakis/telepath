@@ -551,6 +551,8 @@ Verdict on The Vault, once one could walk in: the hall is cold and the shaft is 
 
 Verdict on Union Central and the bathhouse: the insides beat the outsides. The red floor of the Oyster Bar and the wet tiles under the painted mountain are the two best rooms so far, because one material fills each and the lamps do the rest.
 
+Verdict on the next four: the fire inside Furnace Nine and the gates are the strongest pictures of all ten, since each is one color and nothing else. The Well is best from its bridges and dull from the street, which suits it. The store under the wheel wants something to do in it.
+
 ## Round 36: what does a city look like while it's being built?
 
 Every tower here is finished. Real cities always have a few that aren't, and their cranes are the first thing one sees of a skyline.

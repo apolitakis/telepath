@@ -401,7 +401,7 @@ export const DISTRICT_LANDMARKS: readonly Landmark[] = [
   {
     id: 'gates', name: 'Thousand Gates', own: '千鳥居', from: 'Fushimi Inari, Kyoto, and the gate at Itsukushima', high: 46,
     line: 'A path of red gates climbs out of the lake.',
-    at: [-2696, -2296], half: [90, 90], cell: 5, rooms: [],
+    at: [-2696, -2296], half: [90, 90], cell: 5, rooms: [], awake: true,
     views: [
       { name: 'Whole Hill', at: [-44, 15, 96], to: [2, 13, 10], fov: 62, around: true },
       { name: 'First Gate', at: [-27.7, 3.4, 28], to: [-51.6, 4.9, 13.6], fov: 78 },

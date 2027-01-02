@@ -32,7 +32,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 Ten more, one for each district and one for the harbor. What each is for: Round 34 in `docs/IDEAS.md`. Two kinds:
 
-- **Built:** `DISTRICT_LANDMARKS` in `src/landmarks/landmarks.ts`, and its lot in `OUTER` in `src/content/mile/lots.ts`. The Vault at 1250, 2990, Union Central at -1288, 314 and the House of a Thousand Baths at 96, -3642
+- **Built:** `DISTRICT_LANDMARKS` in `src/landmarks/landmarks.ts`, and its lot in `OUTER` in `src/content/mile/lots.ts`. The Vault at 1250, 2990, Union Central at -1288, 314, the House of a Thousand Baths at 96, -3642, the All Night Wheel at 209, -2061, Furnace Nine at 3471, 1112, The Well at -3100, -3312 and Thousand Gates at -2696, -2296
 - **Sketches:** the rest of `src/landmarks/drafts.ts`. They stand in their real tile with the right houses around them (`src/landmarks/outer.ts`), but aren't in the game or on the page
 
 `node tools/landmarks/build.ts vault` builds one with the ground around it, and `node tools/landmarks/shot.ts vault 0 1` takes its pictures. Letters on them are shapes, not pictures: new characters go into `tools/landmarks/glyphs.py`.
@@ -50,6 +50,13 @@ The Office of Public Calm keeps people who can do magic here, and what it took f
 ### Union Central and the House of a Thousand Baths
 
 Both are open from the street. **The station** has six doors into its hall, two stairs up to the wings with the Oyster Bar in the east and Lost Property in the west, and platforms behind it. **The bathhouse** has one cloth for men and one for women, and both lead into the same lobby. Behind it is the great bath with the mountain on its wall, and up the stairs a resting room with balconies on three sides. Nobody in either house is for or against you yet
+
+### The Wheel, the Furnace, the Well and the Gates
+
+- **All Night Wheel:** the ground floor is open along the whole street, with 30 aisles, five tills and a noodle bar on the roof. Its 28 cars go round in 260 seconds and stay upright (`still` on a mover). Nobody can ride them yet
+- **Furnace Nine:** six flights lead from the yard to the platform 56 m up. The fire inside is open at the tap hole in front, and up through the furnace's mouth for whoever flies
+- **The Well:** one walks in between the legs, and the hole goes up 177 m. Three gardens at 57, 100 and 140 m, each with a bridge across the hole to a door that opens only from inside. The elevator's house stands between two legs
+- **Thousand Gates:** one path from the lake up to the shrine, in two and a half turns. `awake` in its entry keeps its paint and lanterns in color while the city's neon sleeps, since neither is neon
 
 ## Make one again
 

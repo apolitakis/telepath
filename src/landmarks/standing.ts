@@ -91,7 +91,7 @@ export class Standing {
       const from = vec(lo).add(home);
       (uniforms.volumeLo.value as Vector4[])[i].set(from.x, from.y, from.z, cell[0]);
       (uniforms.volumeHi.value as Vector4[])[i].set(from.x + cell[0] * (n[0] - 1), from.y + cell[1] * (n[1] - 1), from.z + cell[2] * (n[2] - 1), 1);
-      (uniforms.volumeMany.value as Vector4[])[i].set(n[0], n[1], n[2], i && of.rooms[i - 1].closed ? 1 : 0);
+      (uniforms.volumeMany.value as Vector4[])[i].set(n[0], n[1], n[2], (i ? of.rooms[i - 1].closed : of.awake) ? 1 : 0);
     });
     const [baked, copied] = [solid(uniforms, { baked: about.volumes.length > 0 }), solid(uniforms, { copied: true })];
     about.sections.forEach(({ name, reach, ball }, i) => {

@@ -122,6 +122,17 @@ describe('an agent', () => {
     s.run(120, {}, () => s.w.player.grounded);
     expect(s.w.player.grounded).toBe(true);
   });
+  it('hears a power from far away, and not somebody who only walks', () => {
+    for (const leaps of [true, false]) {
+      const s = scene([agent(60, -60, 0)]), a = s.w.people[0];
+      [s.w.powers.left, s.w.powers.right, s.w.powers.basic] = ['hold', 'push', true];
+      s.w.alarm.response = RESPONSE;
+      a.yaw = -Math.PI / 4;
+      s.run(30, { buttons: leaps ? BUTTON.jump : 0 });
+      s.run(90);
+      expect(a.mind.where.has(PLAYER)).toBe(leaps);
+    }
+  });
   it('follows you onto a roof', () => {
     const s = scene([agent(0, 5)]), a = s.w.people[0];
     Object.assign(s.w.player, { x: 0, y: 9, z: -27, vy: 0 });
@@ -140,7 +151,7 @@ describe('an agent', () => {
     a.agent!.does = 'rests';
     a.agent!.lasts = 400;
     for (let i = 0; i < 300 && !s.did('freed'); i++) {
-      s.w.powers.focus = 100;
+      s.w.player.lift = 1;
       s.run(1, { ...s.look(a), buttons: BUTTON.left });
     }
     expect(s.did('freed')).toBe(1);

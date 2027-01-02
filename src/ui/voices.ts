@@ -2,7 +2,7 @@ import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
 import { CRANES } from '../content/cranes.ts';
 import { FEELING } from '../content/feelings.ts';
-import { BARKS, HOME, INDOORS, thoughtOf } from '../content/words.ts';
+import { AGENT_BARKS, agentThought, BARKS, HOME, INDOORS, thoughtOf } from '../content/words.ts';
 import { dreams } from '../sim/chime.ts';
 import { PLAYER } from '../sim/mind.ts';
 import type { Bark, Person } from '../sim/people.ts';
@@ -82,7 +82,7 @@ export class Voices {
       tag.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
       set(tag.said, said);
       tag.said.style.opacity = String(Math.min(1, (110 - age) / 25));
-      set(tag.thought, thinks && !says ? dreams(w, p) ? HOME[(p.id * 5) % HOME.length] : thoughtOf(p.mind, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');
+      set(tag.thought, thinks && !says ? dreams(w, p) ? HOME[(p.id * 5) % HOME.length] : p.agent ? agentThought(p.agent.does === 'free', p.id + Math.floor((w.tick + p.id * 50) / 260)) : thoughtOf(p.mind, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');
       tag.thought.style.setProperty('--feels', `#${FEELING[p.mind.feels.what].color.toString(16).padStart(6, '0')}`);
       set(tag.parts, minds ? five(w, p) : '');
     }
@@ -132,7 +132,8 @@ export class Voices {
 
 /** Everybody has their own words. Those who share a mind say the same ones at once. */
 function sayingOf(p: Person, text: Bark, tick: number): string {
-  const from = BARKS[text];
+  const from = p.agent ? AGENT_BARKS[text] : BARKS[text];
+  if (!from) return '';
   return from[((p.kind.choir ? 0 : p.id) + Math.floor(tick / 60)) % from.length];
 }
 

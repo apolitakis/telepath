@@ -5,7 +5,7 @@ import { Story, type Speech } from '../src/app/story.ts';
 import { CALLERS, CALLS, script, type Facts } from '../src/content/story.ts';
 import type { Happening } from '../src/sim/world.ts';
 
-const calm: Facts = { time: 0, safe: 0, quiet: 0, now: () => undefined, level: 0, fled: 0, found: 0, grows: true, near: Infinity, flies: false, learned: 0, clean: 0, health: 100, high: 0, tune: -1, course: Infinity, drawer: Infinity, hall: false, returned: false };
+const calm: Facts = { time: 0, safe: 0, quiet: 0, now: () => undefined, level: 0, fled: 0, found: 0, grows: true, near: Infinity, flies: false, learned: 0, clean: 0, health: 100, high: 0, tune: -1, course: Infinity, drawer: Infinity, hall: false, returned: false, beat: false };
 const happens = (...what: Happening['what'][]): Pick<Facts, 'now'> => ({ now: (w) => (what.includes(w) ? ({ what: w } as Happening) : undefined) });
 
 /** A story whose clock is moved by hand, and what was said in it. */

@@ -31,6 +31,21 @@ export const BARKS: Record<Bark, readonly string[]> = {
   miss: ['The water is right there.', 'I should call home.'],
 };
 
+/** Agents hardly speak, and never loudly. What is missing here they keep to themselves. */
+export const AGENT_BARKS: Partial<Record<Bark, readonly string[]>> = {
+  there: ['There you are.', 'I heard you.', 'Please stop that.'],
+  nobody: ['You went quiet. Good.', 'I can wait.'],
+  gone: ['They’ll use it again.', 'They always use it again.'],
+  watch: ['Out of the way, please.'],
+  sigh: ['Oh. It’s so loud.', 'I had forgotten.'],
+  miss: ['There was a yellow door.', 'I know the way from here.'],
+};
+/** And what an agent thinks, before and after the glasses come off. */
+const HELD: readonly string[] = ['Still. Hold still.', 'Nothing moves. Nothing moves.', 'Breathe in for four.', 'I came here on my own. I did.', 'They don’t know how loud they are.', 'It was green. What was green?'];
+const FREED: readonly string[] = ['The signs! Look at the signs!', 'I used to dance.', 'Is that what my hands look like?', 'Somebody is still waiting for me. Maybe.'];
+/** `turn` changes now and then, as in `thoughtOf`. */
+export const agentThought = (free: boolean, turn: number): string => (free ? FREED[turn % FREED.length] : HELD[turn % HELD.length]);
+
 /** What goes through their heads, for those who Listen. */
 const IDLE: Record<Feeling, readonly string[]> = {
   calm: ['Two more hours.', 'Noodles after this.', 'Nobody looks up here.', 'Left foot, right foot.'],

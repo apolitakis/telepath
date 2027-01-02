@@ -72,7 +72,7 @@ export interface Alarm {
   /** Goes up by one for every vehicle, for its number. */
   made: number;
   /** Agents: when the next may come, whether by a caller's place, and who is being taken from it right now. How many came, fell, and went home. */
-  agents: { next: number; swap: number; taking: { who: number; since: number } | null; came: number; fell: number; freed: number };
+  agents: { next: number; swap: number; taking: { who: number; since: number } | null; came: number; fell: number; freed: number; /** What was left of your focus a moment ago, and where you last used a power. */ left: number; heard: { x: number; y: number; z: number; tick: number } };
   dice: Rng;
 }
 
@@ -102,7 +102,7 @@ const MOST_TALES = 10;
 const MOST = 16;
 
 export function newAlarm(seed: string, old?: Alarm): Alarm {
-  return { response: old?.response ?? null, level: 0, points: 0, news: 0, at: { x: 0, y: 0, z: 0 }, drift: { ...STANDS }, file: { ...NO_FILE }, heard: new Set(), vehicles: [], squads: [], next: 0, waves: 0, tries: 0, made: 0, agents: { next: 0, swap: 0, taking: null, came: 0, fell: 0, freed: 0 }, dice: new Rng(seed, 'police') };
+  return { response: old?.response ?? null, level: 0, points: 0, news: 0, at: { x: 0, y: 0, z: 0 }, drift: { ...STANDS }, file: { ...NO_FILE }, heard: new Set(), vehicles: [], squads: [], next: 0, waves: 0, tries: 0, made: 0, agents: { next: 0, swap: 0, taking: null, came: 0, fell: 0, freed: 0, left: 0, heard: { x: 0, y: 0, z: 0, tick: -9999 } }, dice: new Rng(seed, 'police') };
 }
 
 // --- What people saw ---
@@ -411,6 +411,9 @@ function stepAgents(w: World): void {
     agents[free ? 'freed' : 'fell']++;
     agents.next = w.tick + (free ? AFTER_FREE : AFTER_FALL);
   }
+  // Sparks call to sparks: every power you use tells them where you are.
+  if (me.lift < agents.left - 1e-6 || me.flying || w.happened.some((e) => e.what === 'cast' && e.who === PLAYER)) Object.assign(agents.heard, { x: me.x, y: me.y, z: me.z, tick: w.tick });
+  agents.left = me.lift;
   const { taking } = agents;
   if (taking) {
     const p = w.people[taking.who - 1];

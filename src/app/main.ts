@@ -445,6 +445,11 @@ function dispatched(): void {
     else if (e.what === 'silence') say('A squad went silent. Reinforcements are on their way', 2.8);
     else if (e.what === 'wanted') first(`wanted ${e.how}`, COMES[e.how - 1], 3);
     else if (e.what === 'cooler' && e.how === 0) say('You are no longer wanted', 2.4);
+    else if (e.what === 'taken') first('taken', 'An agent is taking the caller’s place. Hit the caller to stop it', 3);
+    else if (e.what === 'untaken') first('untaken', 'You stopped the agent', 2.4);
+    else if (e.what === 'arrives') first('agent', 'An agent is here. They hear every power you use', 3.4);
+    else if (e.what === 'sway' && e.how < 0.25) first('breath', 'The agent is out of breath. Attack now', 2.6);
+    else if (e.what === 'freed') say('The agent is free and no longer hunts you', 3);
     else if (e.what === 'deploy' && alarm.level === 2 && world.people[e.who - 1].kind.flies) first('drone', 'A police drone has spotted you', 2.6);
   }
 }
@@ -1021,7 +1026,7 @@ const startOver: Row = {
 pages.again = startOver;
 
 /** Powers, and everything for trying things out. */
-const CROWD = ['guard', 'officer', 'bystander', 'listener', 'chorus'] as const;
+const CROWD = ['guard', 'officer', 'agent', 'bystander', 'listener', 'chorus'] as const;
 let course = 0;
 let rung = 0;
 let worldOf = 0;

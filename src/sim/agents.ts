@@ -65,6 +65,8 @@ const BLOW = 9;
 const TOUCH = 1.55;
 const SHOTS = 3;
 const BETWEEN = 15;
+/** Meters from which they hear a power. */
+const HEARS = 170;
 /** An agent with nothing better to do than you. */
 export const onCase = (p: Person): boolean => p.agent !== null && p.agent.does !== 'free' && !p.gone && !p.down;
 
@@ -210,9 +212,11 @@ export function stepAgent(w: World, p: Person): boolean {
     move(w, p);
     return true;
   }
-  // Whatever the Office hears, they hear.
-  const { at, news } = w.alarm;
-  if (w.tick % 30 === p.id % 30 && w.tick - news < 900 && !known(p.mind, PLAYER, 0.5) && length(at.x - p.x, at.z - p.z) > 12) believe(p.mind, PLAYER, at.x, at.y, at.z, 0.56, w.tick);
+  // They hear every power you use, like a word said in an empty room. Whoever only runs, or hides, is silent.
+  const { at, news, agents: { heard } } = w.alarm;
+  if ((w.tick + p.id) % 10 === 0 && w.tick - heard.tick < 10 && length(heard.x - p.x, heard.z - p.z) < HEARS && (p.mind.sees.get(PLAYER) ?? 0) < 0.6) believe(p.mind, PLAYER, heard.x, heard.y, heard.z, 0.8, w.tick);
+  // And whatever the Office hears.
+  if (w.alarm.level > 0 && w.tick % 30 === p.id % 30 && w.tick - news < 900 && !known(p.mind, PLAYER, 0.5) && length(at.x - p.x, at.z - p.z) > 12) believe(p.mind, PLAYER, at.x, at.y, at.z, 0.56, w.tick);
   // Time crawls for everybody, and for them less.
   once(w, p, a);
   if (w.powers.slow > 0.5 && w.tick % 2 === 0 && !p.down) once(w, p, a);

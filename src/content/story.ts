@@ -46,6 +46,8 @@ export interface Facts {
   /** In The Vault: how far your drawer is, in meters, and whether you stand in the hall. */
   drawer: number;
   hall: boolean;
+  /** An agent was knocked out in this tick. */
+  beat: boolean;
   /** You were knocked out a moment ago, and are here again. */
   returned: boolean;
 }
@@ -233,6 +235,25 @@ export const CALLS: readonly Call[] = [
     id: 'fled', after: ['hello'], when: (f) => f.now('cooler') !== undefined && f.level === 0, keep: 15, takes: [[
       ['mako', 'They’ve lost you. See? Stick with me.', 'warm'],
       ['mako', 'No witness, no call. That’s all there is to hiding.', 'teaching'],
+    ]],
+  },
+  // --- Agents, from the third threat on ---
+  {
+    id: 'agent', after: ['hello'], urgent: true, when: (f) => f.now('arrives') !== undefined, keep: 12, takes: [[
+      ['mako', 'No helmet. No gun. Get out of sight, now.', 'suddenly not playing anymore'],
+      ['hale', 'A colleague of mine. They knocked on our door themselves. Ask them why.', 'cutting in on the line, gentle'],
+    ]],
+  },
+  {
+    id: 'agent-beaten', after: ['agent'], when: (f) => f.beat, keep: 25, takes: [[
+      ['mako', 'You put one down. Nobody puts one down.', 'impressed, and not glad about it'],
+      ['hale', 'They’ll wake up with us. They always do. So could you.', 'an offer, not a threat'],
+    ]],
+  },
+  {
+    id: 'agent-freed', after: ['agent'], when: (f) => f.now('freed') !== undefined, keep: 40, takes: [[
+      ['hale', 'They took their glasses off and walked. In four years nobody has walked.', 'shaken, and honest about it'],
+      ['mako', 'You gave them their color back. Don’t tell anyone you can do that. Promise me.', 'low and quick, afraid'],
     ]],
   },
   {

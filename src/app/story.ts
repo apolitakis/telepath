@@ -110,6 +110,7 @@ export class Story {
       level: alarm.level, fled: this.fled, found: g.found.size, grows, near, flies: g.moves.has('fly'), learned: grows ? g.moves.size : 0, clean: this.clean,
       health: p.health, high: p.y, tune: chime(w), course,
       drawer: Math.hypot(atDrawer.x - p.x, atDrawer.y - p.y, atDrawer.z - p.z), hall: inHall(p.x, p.y, p.z), returned: this.clock - this.cameBack < 12,
+      beat: w.happened.some((e) => e.what === 'fall' && w.people[e.who - 1]?.agent),
     };
   }
 

@@ -1,5 +1,6 @@
 import { fly, keepIn, mayFly, regain, takeOff, type Air } from './flight.ts';
-import { PLAINLY, type Grown } from './growth.ts';
+import { PLAINLY, weaker, type Grown } from './growth.ts';
+import type { Cause } from './health.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { clamp, cos, length, sin } from './math.ts';
 import { moveBody, pushOut, type Body, type Space } from './solid.ts';
@@ -71,6 +72,15 @@ export interface Player extends Body {
   hurtAt: number;
   hurtX: number;
   hurtZ: number;
+  /** What hurt you last, and how high the fall was in meters or how fast the crash. */
+  cause: Cause;
+  fell: number;
+  /** What the body ran into in this tick, for health.ts: how fast, and which way it was going. */
+  blow: { what: 'fall' | 'crash'; speed: number; x: number; z: number } | null;
+  /** This leap or flight began without focus, so it is weaker and the body pays. What it owes in this tick, in rings, and when it last paid. */
+  strains: boolean;
+  owes: number;
+  strainedAt: number;
   /** Knocked out. */
   gone: boolean;
 }
@@ -89,6 +99,8 @@ export interface Gait {
   drops?: boolean;
   /** A held jump lets you down slowly. */
   glides?: boolean;
+  /** Walls hit back. In a race they don't. */
+  frail?: boolean;
   /** Something else is drinking from the same store, so feet on the ground don't fill it. */
   busy?: boolean;
   /** How strong the powers are. */
@@ -104,7 +116,7 @@ export function newPlayer(x: number, y: number, z: number, yaw: number): Player 
     x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: TALL, grounded: true, yaw, pitch: 0, low: 0, dash: 0, dashRest: 0, dashX: 0, dashZ: 0, dashY: 0,
     climb: null, offGround: 0, wantJump: 0, airDash: true, flying: false, lift: 1, flown: 0, running: false, rise: 0, wall: null, wallRest: 0, drop: false,
     strode: 0, held: 0, pressed: 0,
-    health: 100, hurtAt: -9999, hurtX: 0, hurtZ: 0, gone: false,
+    health: 100, hurtAt: -9999, hurtX: 0, hurtZ: 0, cause: 'hit', fell: 0, blow: null, strains: false, owes: 0, strainedAt: -9999, gone: false,
   };
 }
 
@@ -192,7 +204,8 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     p.grounded = false;
     p.offGround = GRACE;
     p.wantJump = 0;
-    p.rise = gait.free ? Math.round(gait.grown.rise) : 0;
+    p.strains = p.lift < EMPTY;
+    p.rise = gait.free ? Math.round(strength(p, gait).rise) : 0;
     tell('jump', 1);
   }
   if (p.pressed & BUTTON.jump && p.wantJump > 0 && mayFly(space, p, gait, air)) {
@@ -200,7 +213,7 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     takeOff(p, tell);
     return;
   }
-  if (p.rise > 0) rise(p, wx * top, wz * top, gait.grown, tell);
+  if (p.rise > 0) rise(p, wx * top, wz * top, strength(p, gait), tell);
   if (p.dash <= 2) p.vy -= GRAVITY * DT * (gait.free && p.held & BUTTON.jump && Math.abs(p.vy) < 3.5 ? 0.5 : 1);
   if (gait.glides && !p.drop && p.held & BUTTON.jump && p.vy < -SAIL && p.rise === 0) {
     // The air carries you, and takes you along faster than feet could.
@@ -227,11 +240,17 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     if (Math.floor(p.strode / 1.9) !== before && p.dash === 0) tell('step', p.running ? 1 : p.low > 0.5 ? 0.2 : 0.55);
   } else p.offGround++;
   if (landed > 2) tell(p.drop ? 'slam' : 'land', landed);
+  // Whoever comes down on purpose has the focus to do it.
+  if (landed > 2 && !p.drop) p.blow = { what: 'fall', speed: landed, x: 0, z: 0 };
   if (p.grounded) p.drop = false;
 }
 
 // --- A body that weighs what it wants ---
 
+/** Less focus than this is none. */
+const EMPTY = 0.01;
+/** What the powers can do on this leap or flight. */
+export const strength = (p: Player, gait: Gait): Grown => (p.strains ? weaker(gait.grown) : gait.grown);
 /** What a whole leap costs. How long it rises and how fast it gets is in growth.ts: nine meters, all in all, at the plain level. */
 const LEAP_COST = 0.0884;
 /** Along a wall: how fast, and for how long. */
@@ -243,13 +262,15 @@ const PLUNGE = 26;
 function rise(p: Player, wx: number, wz: number, grown: Grown, tell: (what: MoveEvent, how: number) => void): void {
   const t = Math.round(grown.rise) - p.rise--;
   // Tapped, it's a jump like anybody's.
-  if (!(p.held & BUTTON.jump) || p.lift <= 0 || p.vy <= 0) {
+  if (!(p.held & BUTTON.jump) || (p.lift <= 0 && !p.strains) || p.vy <= 0) {
     p.rise = 0;
     return;
   }
   if (t < 4) return;
   if (t === 4) tell('leap', 1);
-  p.lift = Math.max(0, p.lift - LEAP_COST / (Math.round(grown.rise) - 4) / grown.store);
+  const cost = LEAP_COST / (Math.round(grown.rise) - 4) / grown.store;
+  if (p.strains) p.owes += Math.max(0, cost - p.lift);
+  p.lift = Math.max(0, p.lift - cost);
   p.vy += (grown.leap - p.vy) * 0.24;
   // And forward, if that's where you were going.
   const l = length(wx, wz);
@@ -296,7 +317,8 @@ function freeBody(space: Space, p: Player, wx: number, wz: number, my: number, g
   const still = wallBeside(space, p, ax, az, wall);
   if (p.wantJump > 0) {
     // Off it, and up again.
-    Object.assign(p, { wall: null, wallRest: 16, wantJump: 0, rise: Math.round(gait.grown.rise) - 4, airDash: true });
+    p.strains = p.lift < EMPTY;
+    Object.assign(p, { wall: null, wallRest: 16, wantJump: 0, rise: Math.round(strength(p, gait).rise) - 4, airDash: true });
     p.vx = ax * ALONG * 0.85 + wall.nx * 5.5;
     p.vz = az * ALONG * 0.85 + wall.nz * 5.5;
     p.vy = JUMP * 1.15;

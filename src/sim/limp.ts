@@ -85,6 +85,29 @@ export function goOut(w: World, p: Person, dx: number, dz: number, by: number): 
   hurl(doll, dx * 0.35, 0, dz * 0.35);
 }
 
+/** Turns a body that stands so that its head points along x, y and z, as somebody lies who flies. */
+export function lieAlong(d: Doll, x: number, y: number, z: number): void {
+  // The shortest turn from straight up to there.
+  const k = Math.sqrt(Math.max(0.02, 2 + 2 * y));
+  const [qx, qz, qw] = [z / k, -x / k, k / 2];
+  const l = Math.sqrt(qx * qx + qz * qz + qw * qw);
+  const [a, c, w] = [qx / l, qz / l, qw / l];
+  const [mx, my, mz] = [d.p[0], d.p[1], d.p[2]];
+  for (const [p, q] of [[d.p, d.q], [d.p0, d.q0]] as const) for (let i = 0; i < d.n; i++) {
+    const [ox, oy, oz] = [p[i * 3] - mx, p[i * 3 + 1] - my, p[i * 3 + 2] - mz];
+    // v + 2w(u x v) + 2u x (u x v), and u has no y.
+    const [tx, ty, tz] = [-2 * c * oy, 2 * (c * ox - a * oz), 2 * a * oy];
+    p[i * 3] = mx + ox + w * tx - c * ty;
+    p[i * 3 + 1] = my + oy + w * ty + c * tx - a * tz;
+    p[i * 3 + 2] = mz + oz + w * tz + a * ty;
+    const [bx, by, bz, bw] = [q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]];
+    q[i * 4] = w * bx + a * bw - c * by;
+    q[i * 4 + 1] = w * by + c * bx - a * bz;
+    q[i * 4 + 2] = w * bz + c * bw + a * by;
+    q[i * 4 + 3] = w * bw - a * bx - c * bz;
+  }
+}
+
 // --- What muscles want ---
 
 function stand(d: Doll, p: Person, step: number, lead: number): void {

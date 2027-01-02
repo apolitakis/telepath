@@ -11,6 +11,7 @@
  * until <event> [buttons...]                            goes on until the world tells of it: shot, stopped, slam, ... 15 seconds at most
  * feel <n> <fear anger calm grief or longing>           fills person n with it
  * raise <meters>         lifts you straight up, to fall from there
+ * health <0 to 100>      what you have left, and 0 knocks you out        focus <0 to 100>
  * safe                   nobody can knock you out from here on
  * want <0 to 5>          tells the police that much about you
  * face <patrol gunship or tank>   looks at the nearest of them      meet <tank>   goes on until one is at work
@@ -64,6 +65,12 @@ for (const line of script.split(/[,\n;]/).map((l) => l.trim()).filter(Boolean)) 
     pitch = (Number(rest[0]) * Math.PI) / 180;
     await step(2, { buttons: bits(rest.slice(1)) });
   } else if (what === 'safe') await page.evaluate(() => void (window.telepath!.world.mercy = true));
+  else if (what === 'focus') await page.evaluate((n) => void (window.telepath!.world.player.lift = n / 100), Number(rest[0]));
+  else if (what === 'health') await page.evaluate((n) => {
+    const { world: w } = window.telepath!;
+    if (n > 0) Object.assign(w.player, { health: n, hurtAt: w.tick });
+    else w.hurtPlayer(999, 0, Math.sin(w.player.yaw), Math.cos(w.player.yaw), 'shot');
+  }, Number(rest[0]));
   else if (what === 'raise') await page.evaluate((by) => void Object.assign(window.telepath!.world.player, { y: window.telepath!.world.player.y + by, grounded: false, vy: 0 }), Number(rest[0]));
   else if (what === 'want') await page.evaluate((n) => window.telepath!.want(n), Number(rest[0]));
   else if (what === 'at') await page.evaluate(([x, y, z, yaw]) => {

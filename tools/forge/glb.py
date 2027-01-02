@@ -48,7 +48,7 @@ WEBP = {'color': 86, 'normal': 90, 'orm': 82, 'glow': 86}
 AVIF = {'color': 55, 'normal': 38, 'orm': 40, 'glow': 55}
 
 
-def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, glow=4.0, more=()):
+def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, glow=4.0, more=(), cut=0.0):
     """more: further parts with pictures of their own, (name, meshes, pictures, glow). pictures None: a plain material for the game to fill in. meshes: [(p, n, uv, f) or (p, n, uv, f, joints, weights)]. bones: (names, parents, head positions)."""
     blob, views, access = b'', [], []
 
@@ -94,6 +94,8 @@ def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, g
             mat |= {'emissiveTexture': at['glow'], 'emissiveFactor': [1, 1, 1], 'extensions': {'KHR_materials_emissive_strength': {'emissiveStrength': glow}}}
         if sided:
             mat['doubleSided'] = True
+        if cut:
+            mat |= {'alphaMode': 'MASK', 'alphaCutoff': cut}
         mats.append(mat)
     d = {'asset': {'version': '2.0', 'generator': 'telepath forge'}, 'extensionsUsed': [*sorted(forms), 'KHR_mesh_quantization'], 'extensionsRequired': [*sorted(forms), 'KHR_mesh_quantization'], 'scene': 0, 'materials': mats, 'images': images, 'textures': textures, 'samplers': [{'magFilter': 9729, 'minFilter': 9987}], 'meshes': [{'name': name, 'primitives': prims}]}
     if bones is None:

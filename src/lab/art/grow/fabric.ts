@@ -3,6 +3,7 @@ import { MOST_GLOWS, type Glow } from './cells.ts';
 import { base, ROOMS } from './glass.ts';
 import { NOISE } from './noise.ts';
 import { LAYER, type Skin } from './surfaces.ts';
+import { WAKE_PARS } from '../../../render/waking.ts';
 
 /** One photographed surface for a skin: its place in the pictures, meters across, its average color, and how it takes light. */
 export interface Photo { layer: number; wide: number; mean: readonly [number, number, number]; /** How much of its own hue stays. */ hue: number; /** Times its own roughness. */ rough: number; metal?: number; /** How strongly it shows. */ much?: number }
@@ -11,7 +12,7 @@ export interface Photos { uniforms: { surfColor: IUniform; surfNormal: IUniform 
 
 /** Passes the lights on the fronts to the shader. */
 export function glowUniforms(glows: readonly Glow[]): Record<string, IUniform> {
-  const pad = (pick: (g: Glow) => readonly number[]): Vector4[] => Array.from({ length: MOST_GLOWS }, (_, i) => (i < glows.length ? new Vector4(...(pick(glows[i]) as [number, number, number]), 0) : new Vector4()));
+  const pad = (pick: (g: Glow) => readonly number[]): Vector4[] => Array.from({ length: MOST_GLOWS }, (_, i) => (i < glows.length ? new Vector4(...(pick(glows[i]) as [number, number, number]), glows[i].own ?? -1) : new Vector4()));
   return { glowAt: { value: pad((g) => g.at) }, glowColor: { value: pad((g) => g.color) } };
 }
 
@@ -33,6 +34,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
       uniform vec4 glowAt[${MOST_GLOWS}], glowColor[${MOST_GLOWS}];
       ${NOISE}
       ${ROOMS}
+      ${WAKE_PARS}
       #endif
       out vec3 vWorld, vN, vT, vB, vLight; out vec2 vAt; out vec4 vPen, vTint; out float vDeep; flat out float vPiece;
       void main() {
@@ -65,7 +67,8 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
           int i = int(iLights[k]); if (i < 0) break;
           vec3 l = glowAt[i].xyz - w; float r2 = dot(l, l); l /= sqrt(r2);
           // A sign is wide, so it reaches around corners a little.
-          vLight += glowColor[i].rgb * max(0.0, dot(vN, l) * 0.8 + 0.2) / (3.0 + r2) * 0.32;
+          vec4 glow = glowColor[i];
+          vLight += (glow.w < 0.0 ? faded(glow.rgb) : wakeLight(glow.rgb, glow.w)) * max(0.0, dot(vN, l) * 0.8 + 0.2) / (3.0 + r2) * 0.32;
         }
       #else
         vec3 w = (modelMatrix * vec4(position, 1.0)).xyz; vN = mat3(modelMatrix) * normal;
@@ -82,7 +85,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         vWorld = w; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${base(true)}
-      precision highp sampler2DArray;
+      precision highp sampler2DArray; uniform float tidy;
       in vec3 vWorld, vN, vT, vB, vLight; in vec2 vAt; in vec4 vPen, vTint; in float vDeep; flat in float vPiece;
       #ifdef PHOTOS
       uniform sampler2DArray surfColor, surfNormal;
@@ -96,6 +99,10 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
           if (vPen.z < -1.5) blink = value(vec2(seconds * 13.0 + dot(floor(vWorld.xz), vec2(3.7, 9.1)), 0.5), ivec2(9999), 5) > 0.24 ? 1.0 : 0.12;
           // Where a line has grown, its edges are soft.
           if (vPen.z > 1.0) blink = mix(0.25 + 1.1 * abs(dot(n0, v)), 1.0, vDeep);
+          // Red lamps on masts blink in red, whoever sleeps below.
+        #ifndef COPIED
+          if (vPen.z > -0.5 || vPen.z < -1.5) tone = wakeLoud(tone, vTint.a);
+        #endif
           result = vec4(hazed(tone * vPen.w * blink, vWorld, cameraPosition), 1.0); return;
         }
         vec3 c = tone;
@@ -105,7 +112,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         vec2 uv = (vAt + floor(vPiece * 97.0) * vec2(0.37, 0.61)) / A.y;
         vec4 map = texture(surfColor, vec3(uv, A.x)), relief = texture(surfNormal, vec3(uv, A.x));
         vec3 own = map.rgb / max(B.rgb, 0.01), gray = vec3(dot(map.rgb, vec3(0.25, 0.6, 0.15)) / dot(B.rgb, vec3(0.25, 0.6, 0.15)));
-        c *= mix(vec3(1.0), min(mix(gray, own, A.z), 2.6), much);
+        c *= mix(vec3(1.0), min(mix(gray, own, A.z), 2.6), much * (1.0 - 0.67 * tidy));
         vec2 lean = (relief.xy * 2.0 - 1.0) * much;
         n = normalize(n0 + vT * lean.x + vB * lean.y); rough = clamp(relief.z * A.w * vPen.y, 0.05, 1.0); metal = max(metal, B.w);
       #endif
@@ -113,7 +120,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         float side = 1.0 - abs(n0.y);
         vec4 weather = texture(rain, vAt / 9.0), close = texture(rain, vAt / 2.3 + 0.37); weather.rgb *= weather.rgb; close.rgb *= close.rgb;
         // Dirt runs down the fronts and lies on what points up.
-        float dirt = clamp(max(vPen.z, 0.0) * (0.7 * weather.r + 0.3 * weather.g + 0.45 * close.r * side + 0.15 * close.g), 0.0, 0.75);
+        float dirt = clamp(max(vPen.z, 0.0) * (0.7 * weather.r + 0.3 * weather.g + 0.45 * close.r * side + 0.15 * close.g), 0.0, 0.75) * (1.0 - 0.67 * tidy);
         dirt = max(dirt, 0.35 * smoothstep(0.5, 1.0, n0.y));
         c = mix(c, vec3(0.030, 0.026, 0.021), dirt); rough = mix(rough, 0.8, dirt * 0.7); metal *= 1.0 - dirt;
         rough = mix(rough, 0.25, 0.5 * weather.b * side);

@@ -1,13 +1,14 @@
 import { Group, Mesh, type Frustum, type ShaderMaterial, type Vector3, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { landAt, rectOf, tile, TILE, tileAt, TILES } from '../content/city/index.ts';
-import { shopsIn, signsIn, type Mile } from '../content/mile/index.ts';
+import { OUTER, shopsIn, signsIn, type Mile } from '../content/mile/index.ts';
 import type { City, Tower } from '../lab/art/grow/city.ts';
 import { mileGround } from './block.ts';
 import type { Ground } from './craters.ts';
 import type { FarCity } from './far-city.ts';
 import type { CityLight } from './mile-light.ts';
 import type { MileStreets } from './mile-streets.ts';
+import { spills } from './lots.ts';
 import { signageIn } from './signage.ts';
 import type { Traffic } from './traffic.ts';
 
@@ -72,7 +73,10 @@ export class CityStream {
   get full(): boolean {
     return !this.later.length;
   }
-  readonly around: FarCity['around'] = (x, z, reach) => this.parts.far.around(x, z, reach);
+  readonly around: FarCity['around'] = (x, z, reach) => [
+    ...this.parts.far.around(x, z, reach),
+    ...OUTER.filter(({ at }) => Math.max(Math.abs(at[0] - x), Math.abs(at[1] - z)) < reach).flatMap(({ at, hulls }) => hulls.map(([x0, z0, x1, z1, y1, y0 = 0]) => ({ x0: at[0] + x0, z0: at[1] + z0, x1: at[0] + x1, z1: at[1] + z1, y0, y1 }))),
+  ];
 
   /** Builds everything that is wanted right now, near and far. For pictures, and behind a loading bar. */
   finish(eye: Vector3, level: number): void {
@@ -164,7 +168,7 @@ export class CityStream {
     undo.push(yield* streets.add(plan), this.parts.traffic.add(plan.landed));
     this.group.add(ground, many.object);
     this.signs.add(many.update);
-    undo.push(light.add(plan, many.lamps), () => {
+    undo.push(light.add(plan, [...many.lamps, ...spills(tile(i, j)!.at)]), () => {
       this.group.remove(ground, many.object);
       ground.geometry.dispose();
       (ground.material as ShaderMaterial).dispose();

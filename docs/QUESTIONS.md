@@ -50,3 +50,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Which of the ten new landmark towers go into the city?** Alex said "all great; put them in the game" of the first six on 2 January 2027, and those are in. Default: the ten that follow are designed on the viewer page first, each on a block of its own, and go in one by one once the game's page has room
 - **What is the merged country called?** Default: the Pacific Union 太平洋連合. It stands on no sign yet, so it can still change for nothing
 - **Which three districts should become the finest ones?** Default: none is baked yet. Claude would begin with a corner of Kagura, a lane in Lower Town and the foot of a tower in Old Battery, about a day of work and 30 MB each
+- **Which level of Graphics Quality should a new player start on?** Default: High, as before, on every machine. On the MacBook, Performance is both sharper and faster than what the automatic softening arrives at. Claude would pick the level from the graphics chip's name at the first start
+- **Should the automatic softening shrink reflections and haze light before it shrinks the picture?** Default: no, it shrinks the picture as before

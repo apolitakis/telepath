@@ -63,10 +63,29 @@ function lighter(list: readonly Part[], share: number, off: number): Part[] {
   });
 }
 
+/** Its types don't know the last argument yet. */
+type Simplify = (index: Uint32Array, places: Float32Array, stride: number, want: number, off: number, how: readonly string[]) => [Uint32Array, number];
+/** Lighter than the lightest, for rooms that hold dozens of the same shelf. Its pictures still sit right. */
+export function smallOf(file: string): readonly Part[] {
+  const had = parts.get(`${file}-small`);
+  if (had) return had;
+  // It may let go of small loose pieces, and of seams where nobody can see them any more.
+  const made = (parts.get(`${file}-tiny`) ?? []).map(({ shape, material }) => {
+    const index = Uint32Array.from(shape.index!.array);
+    const [fewer] = (MeshoptSimplifier.simplify as Simplify)(index, shape.getAttribute('position').array as Float32Array, 3, Math.min(index.length, index.length > 30000 ? 4800 : 1800), 0.03, ['Permissive', 'Prune']);
+    const out = new BufferGeometry();
+    for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
+    out.setIndex(new BufferAttribute(fewer, 1));
+    return { shape: out, material };
+  });
+  parts.set(`${file}-small`, made);
+  return made;
+}
+
 /** Meters from which on a thing in the mile is only a few hundred triangles, whatever they cost its shape. */
 const DOT = 75;
 /** As few triangles as still give its outline. Made when the first one is that far off. */
-export function dotOf(file: string): readonly Part[] {
+function dotOf(file: string): Part[] {
   const had = parts.get(`${file}-dot`);
   if (had) return had;
   const from = parts.get(`${file}-tiny`) ?? [];

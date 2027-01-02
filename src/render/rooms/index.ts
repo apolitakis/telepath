@@ -1,6 +1,6 @@
 import { BufferAttribute, HalfFloatType, FloatType, DataTexture, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, NearestFilter, RGBAFormat, Scene, Sphere, Vector3, WebGLRenderTarget, BufferGeometry, Color, Frustum, Matrix4, type IUniform, type PerspectiveCamera, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { roomPicture } from '../../lab/art/grow/glass.ts';
-import { dotOf, thing } from '../things.ts';
+import { smallOf, thing } from '../things.ts';
 import { BLOCKS_AT, FACTS, kitPaint, propPaint, shellPaint } from './paint.ts';
 import { KIT_PIECES, pieceOf } from './pieces.ts';
 import { lampOf, roomOf, type Room } from './plan.ts';
@@ -11,7 +11,9 @@ export const ROOM_PROPS = ['clerk1', 'clerk2', 'chair', 'archive1', 'archive2', 
 /** How far rooms are real, in meters, by level. At 0 the glass draws all of them, as it does for the rest of the city. */
 const REACH = [0, 24, 42] as const;
 /** Triangles that a thing may have one meter away, by level. Twice as far off it gets a quarter of them. */
-const DENSE = [0, 400_000, 900_000] as const;
+const DENSE = [0, 260_000, 700_000] as const;
+/** More triangles than this in all rooms together, and each thing gets fewer. */
+const MOST_TRIANGLES = [0, 700_000, 1_600_000] as const;
 /** Rooms at once, and how long a frame may furnish, in milliseconds. */
 const MOST = 384, SPARE = 1.5;
 /** Smaller than this many meters for each meter away, nothing is drawn. */
@@ -45,6 +47,7 @@ export class Rooms {
   private readonly last = new Vector3(1e9, 0, 0);
   private much = 1;
   private drawn = '';
+  private dense = 0;
   private readonly from = new Vector3(1e9, 0, 0);
   private readonly seen = new Frustum();
 
@@ -72,6 +75,7 @@ export class Rooms {
   level(much: number): void {
     if (much === this.much) return;
     this.much = much;
+    this.drawn = '';
     this.last.x = 1e9;
     if (!much) for (const key of this.real.keys()) this.leave(key);
   }
@@ -168,7 +172,7 @@ export class Rooms {
     let b = this.batches.get(name);
     if (b) return b;
     const parts: { shape: BufferGeometry; paint: ShaderMaterial }[] = name === 'shell' ? [{ shape: shellShape(), paint: this.shell }] : name in KIT_PIECES ? [{ shape: pieceOf(name), paint: this.kit }]
-      : (name.endsWith('-dot') ? dotOf(name.slice(0, -4)) : thing(name)).filter((p) => 'map' in p.material.uniforms).map(({ shape, material }) => {
+      : shapesOf(name).filter((p) => 'map' in p.material.uniforms).map(({ shape, material }) => {
         let paint = this.paints.get(material);
         if (!paint) this.paints.set(material, (paint = propPaint(this.factsAt, this.city, material)));
         return { shape, paint };
@@ -206,8 +210,8 @@ export class Rooms {
   private levelsOf(what: string): Levels {
     let l = this.levels.get(what);
     if (l) return l;
-    const names = what in KIT_PIECES ? [what] : ['', '-far', '-tiny', '-dot'].map((end) => what + end);
-    const shapes = names.map((n) => (n in KIT_PIECES ? [pieceOf(n)] : (n.endsWith('-dot') ? dotOf(what) : thing(n)).map((p) => p.shape)));
+    const names = what in KIT_PIECES ? [what] : ['', '-far', '-tiny', '-small'].map((end) => what + end);
+    const shapes = names.map((n) => (n in KIT_PIECES ? [pieceOf(n)] : shapesOf(n).map((p) => p.shape)));
     let round = 0;
     for (const g of shapes[0]) {
       g.computeBoundingSphere();
@@ -240,7 +244,7 @@ export class Rooms {
       const t = -ez / (Math.max(p.at[2], 0) - ez);
       const [x, y] = [ex + (p.at[0] - ex) * t, dy + (p.at[1] - dy) * t];
       if (x < at(4, 0) - r || x > at(4, 1) + r || y < at(4, 2) - r || y > at(4, 3) + r) continue;
-      const may = DENSE[this.much] / (far * far);
+      const may = this.dense / (far * far);
       const k = cost.findIndex((c) => c <= may);
       tone.setHex(p.tint);
       this.copy(names[k < 0 ? names.length - 1 : k], ...p.at, (p.turn * Math.PI) / 180, ...p.size, (p.at[0] * 7.3 + p.at[2] * 3.1) % 1, tone.r, tone.g, tone.b, p.box, row);
@@ -254,7 +258,7 @@ export class Rooms {
     const eye = camera.position;
     let reach: number = REACH[this.much];
     const moved = this.last.distanceToSquared(eye);
-    if (moved > 1) {
+    if (moved > 4) {
       // Whoever arrives from far away sees everything in place.
       const jumped = moved > 1600;
       this.last.copy(eye);
@@ -279,8 +283,14 @@ export class Rooms {
     if (now !== this.drawn || this.from.distanceToSquared(eye) > 0.25) {
       this.drawn = now;
       this.from.copy(eye);
-      for (const b of this.batches.values()) b.count = 0;
-      for (const r of list) this.show(r, eye);
+      this.dense = DENSE[this.much];
+      for (let round = 0; round < 3; round++) {
+        for (const b of this.batches.values()) b.count = 0;
+        for (const r of list) this.show(r, eye);
+        const { triangles } = this.sums;
+        if (triangles < MOST_TRIANGLES[this.much]) break;
+        this.dense *= 0.8 * (MOST_TRIANGLES[this.much] / triangles);
+      }
       for (const b of this.batches.values()) {
         for (const m of b.meshes) {
           m.geometry.instanceCount = b.count;
@@ -312,6 +322,8 @@ export class Rooms {
   }
 }
 const [v1, v2, v3, m1, tone] = [new Vector3(), new Vector3(), new Vector3(), new Matrix4(), new Color()];
+
+const shapesOf = (name: string): ReturnType<typeof thing> => (name.endsWith('-small') ? smallOf(name.slice(0, -6)) : thing(name));
 
 /** A box seen from inside, one meter each way, without the side where the window is. A strip over the window hides what is above the ceiling. */
 function shellShape(): BufferGeometry {

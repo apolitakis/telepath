@@ -18,14 +18,14 @@ const MADE: Partial<Record<Skin, readonly [of: SurfaceId, hue: number, rough: nu
 const layer = (id: SurfaceId): number => SURFACES.findIndex((s) => s.id === id);
 const row = (v: readonly number[]): string => `vec4(${v.map((x) => x.toFixed(4)).join(', ')})`;
 const table = (name: string, rows: readonly string[]): string => `const vec4 ${name}[${rows.length}] = vec4[${rows.length}](${rows.join(', ')});`;
-const look = ([of, hue, rough, metal = 0, much = 1]: readonly [SurfaceId, number, number, number?, number?]): [string, string, string] => {
+const look = ([of, hue, rough, metal = 0, much = 1, size = 1]: readonly [SurfaceId, number, number, number?, number?, number?]): [string, string, string] => {
   const s = SURFACES[layer(of)];
-  return [row([layer(of), s.wide, hue, rough]), row([...s.mean, metal]), row([much, 0, 0, 0])];
+  return [row([layer(of), s.wide * size, hue, rough]), row([...s.mean, metal]), row([much, 0, 0, 0])];
 };
 const tables = (names: readonly [string, string, string], list: readonly (readonly [string, string, string])[]): string => names.map((n, i) => table(n, list.map((l) => l[i]))).join('\n');
 const skins = Object.entries(LAYER).toSorted((a, b) => a[1] - b[1]).map(([s]) => look(MADE[s as Skin] ?? ['hangar_concrete_floor', 0.1, 0.7, 0, 0.3]));
-/** Carpet, boards, concrete, tiles, straw mats, and then plaster for walls and ceilings. */
-const ground = ([['dirty_carpet', 0.1, 1, 0, 1], ['dark_wooden_planks', 0.35, 0.6, 0, 0.9], ['hangar_concrete_floor', 0.1, 0.45, 0, 0.7], ['long_white_tiles', 0.15, 0.3, 0, 1], ['dirty_carpet', 0.1, 1, 0, 0.5], ['worn_plaster_wall', 0.05, 1, 0, 0.22]] as const).map(look);
+/** Carpet, boards, concrete, tiles, straw mats, and then plaster for walls and ceilings. The last number makes the picture larger. */
+const ground = ([['dirty_carpet', 0.1, 1, 0, 1], ['dark_wooden_planks', 0.35, 0.6, 0, 0.9], ['hangar_concrete_floor', 0.1, 0.45, 0, 0.7], ['long_white_tiles', 0.15, 0.35, 0, 0.7, 4], ['dirty_carpet', 0.1, 1, 0, 0.5], ['worn_plaster_wall', 0.05, 1, 0, 0.22]] as const).map(look);
 
 const VERTEX = /* glsl */ `
 precision highp sampler2D;
@@ -135,6 +135,8 @@ vec3 windowLight(vec3 q, vec3 n) {
   return fOut * area * (max(dot(n, to) / d, 0.0) * 0.85 + 0.12) * (0.1 + max(q.z, 0.0) / d) / (3.14159 * d2 + area);
 }
 vec3 paintRoom(vec3 color, vec3 q, vec3 n, float rough, float metal, float worn) {
+  // A relief too fine for the picture glitters, so it goes into the roughness.
+  vec3 nx = dFdx(n), ny = dFdy(n); rough = sqrt(min(rough * rough + min(dot(nx, nx) + dot(ny, ny), 0.35), 1.0));
   float open, shade; vec3 v = normalize(turned(cameraPosition - vWorld));
   vec3 e = lampLight(q, n, open, shade), w = windowLight(q, n); open *= worn;
   vec3 c = color * (1.0 - metal) * (e + w) * open, f0 = mix(vec3(0.04), color, metal), dims = vec3(fO.w, fX.w, fZ.w);
@@ -187,7 +189,7 @@ export function shellPaint(facts: IUniform, city: Record<string, IUniform>): Sha
           photo(GROUND_A[kind], GROUND_B[kind], GROUND_C[kind].x, at, t, b, c, n, rough, metal);
           if (kind == 1) rough *= 0.8;
         } else if (n.y < -0.5) {
-          c = office ? vec3(0.40) : vec3(0.52, 0.51, 0.48); photo(GROUND_A[5], GROUND_B[5], GROUND_C[5].x, q.xz, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), c, n, rough, metal);
+          c = office ? vec3(0.40) : vec3(0.52, 0.51, 0.48); photo(GROUND_A[5], GROUND_B[5], office ? 0.05 : 0.2, q.xz, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), c, n, rough, metal);
           if (type == 3) c *= 0.35;
           else if (office) { vec2 g = (abs(fract(q.xz / 0.6) - 0.5) - 0.5) * 0.6; float rail = max(inSpan(-g.x, -0.012, 0.012, w), inSpan(-g.y, -0.012, 0.012, w)); c *= 1.0 - 0.45 * rail; c *= 0.94 + 0.1 * h3(ivec3(floor(q.xz / 0.6), 9)).x; }
           float on = type == 3 ? 0.0 : lamps(q.xz, w);
@@ -197,7 +199,8 @@ export function shellPaint(facts: IUniform, city: Record<string, IUniform>): Sha
         } else {
           bool back = abs(n.z) > 0.5; vec2 at = back ? q.xy : q.zy; vec3 t = back ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
           c = fWalls * 0.9; if (office && back && fOwn.z > 0.55) c = mix(vec3(0.16, 0.20, 0.24), vec3(0.34, 0.20, 0.13), step(0.78, fOwn.z));
-          photo(GROUND_A[5], GROUND_B[5], GROUND_C[5].x, at + fOwn.xz * 9.0, t, vec3(0.0, 1.0, 0.0), c, n, rough, metal);
+          // Offices get a new coat every few years, flats don't.
+          photo(GROUND_A[5], GROUND_B[5], office ? 0.07 : 0.26, at + fOwn.xz * 9.0, t, vec3(0.0, 1.0, 0.0), c, n, rough, metal);
           float skirt = inSpan(q.y, 0.0, 0.09, w); c = mix(c, office ? vec3(0.06) : vec3(0.45, 0.42, 0.37), skirt); c *= 1.0 - 0.6 * inSpan(q.y, 0.088, 0.1, w);
           // A socket here and there.
           float cell = floor(at.x / 2.3); vec2 s = vec2(at.x - (cell + 0.5) * 2.3, q.y - 0.3); c = mix(c, vec3(0.62, 0.60, 0.55) * (1.0 - 0.7 * inSpan(length(s * vec2(1.0, 1.0)), 0.014, 0.024, w)), inSpan(s.x, -0.04, 0.04, w) * inSpan(s.y, -0.04, 0.04, w));

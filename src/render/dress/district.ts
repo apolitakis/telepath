@@ -14,8 +14,8 @@ import { skydeck } from './skydeck.ts';
 import { washing } from './washing.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
-/** The counters of the mall's shops, the lower floor first. */
-const TILLS = ['tilllamps', 'tillsweets', 'tillfish', 'tillhats', 'tillrecords', 'tilltv'];
+/** The counters of the mall's shops, the lower floor first, and the color of the light under their edge. */
+const TILLS: readonly (readonly [file: string, line: number])[] = [['tilllamps', 0xffc07a], ['tillsweets', 0xffd0d8], ['tillfish', 0x7fe0ff], ['tillhats', 0x8dff9a], ['tillrecords', 0xffb04a], ['tilltv', 0x9fe8ff]];
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
 const DARK: Paint = { mat: 'steel', color: 0x2b2d30 };
@@ -536,6 +536,12 @@ function mall(s: Shape): void {
       s.tube([at(1.5, -0.5, z0 + side * 1.172), at(25.4, -0.5, z0 + side * 1.172)], 0.011, light(0x8fd0ff), 6);
     }
   }
+  // The food court's own light: under the boards with the menus, in the cases with food of wax, along the counters.
+  for (const [z, tone] of [[36.65, 0xffc890], [40.55, 0xffd8dc]] as const) {
+    s.box(51.49, WALK + 2.06, z - 1.38, 51.515, WALK + 2.078, z + 1.38, light(tone), 0.004);
+    s.box(49.985, WALK + 1.45, z + 0.04, 50.005, WALK + 1.465, z + 1.4, light(0xfff0dc), 0.004);
+    s.box(49.93, WALK + 0.943, z - 1.48, 49.94, WALK + 0.955, z + 1.48, light(tone), 0.002);
+  }
   // Under the hole in the roof: cloth in long strips, and lamps that hang between them.
   for (let i = 0; i < 7; i++) {
     const x = 28.6 + i * 0.82;
@@ -850,7 +856,11 @@ const PIECE: Record<PieceKind, Piece> = {
   }),
   /** A counter in the colors of its shop: lamps, sweets and fish below, hats, records and televisions above. */
   // Each shop has its own: lamps, sweets and fish, and over them hats, records and televisions. See art/props/till.md.
-  till: (s, x0, y0, z0, x1, _y1, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], SAME, 1, () => s.thing(TILLS[(x0 < 24 ? 0 : x0 < 35 ? 1 : 2) + (y0 > 3 ? 3 : 0)])),
+  till: (s, x0, y0, z0, x1, _y1, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], SAME, 1, () => {
+    const [file, line] = TILLS[(x0 < 24 ? 0 : x0 < 35 ? 1 : 2) + (y0 > 3 ? 3 : 0)];
+    s.thing(file);
+    s.box(-1.48, 0.943, -0.352, 1.48, 0.955, -0.342, light(line), 0.002);
+  }),
 
   kiosk: along((s, w, h, d) => {
     s.box(-w / 2 + 0.01, 0.02, -d / 2 + 0.13, w / 2 - 0.01, h - 0.06, d / 2 - 0.02, BLACK, 0);

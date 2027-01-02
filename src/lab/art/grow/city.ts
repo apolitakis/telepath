@@ -1,5 +1,5 @@
 import { mileUniforms } from '../../../render/mile-light.ts';
-import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { CubeCamera, type BufferGeometry, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { cloudedSky } from './air.ts';
 import { Cells, Copies, MOST_GLOWS, type CellSet, type Glow, type Wall } from './cells.ts';
 import { fabric, glowUniforms, type Photos } from './fabric.ts';
@@ -449,6 +449,8 @@ export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
 
 export interface City {
   object: Group;
+  /** All walls of windows, for whoever furnishes rooms behind them. */
+  windows: BufferGeometry;
   /** Lets lamps blink, televisions flicker and clouds drift. */
   update(seconds: number): void;
   /** Brings out the edges of what is near `eye`. With `seen`, only of what is in view or lies in a wet ground at the height `mirror`. */
@@ -510,7 +512,8 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
   const object = new Group();
   const plain = fabric(uniforms, false, more.photos);
   const outlines = new Mesh(b.rough.geometry(), plain);
-  object.add(new Mesh(b.windows.geometry(), windowGlass(uniforms, true)), new Mesh(b.kit.geometry(), plain), outlines);
+  const windows = b.windows.geometry();
+  object.add(new Mesh(windows, windowGlass(uniforms, true)), new Mesh(b.kit.geometry(), plain), outlines);
   if (b.fine.count) object.add(new Mesh(b.fine.geometry(), plain));
   if (sky) object.add(cloudedSky(uniforms));
   copies.add(b.cells.pack());
@@ -570,7 +573,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
   level(1);
   if (!more.grows) copies.look(new Vector3(0, 2, 0));
   return {
-    object, level,
+    object, windows, level,
     lookAround: (by, scene, from, side) => {
       const target = new WebGLCubeRenderTarget(side, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
       const camera = new CubeCamera(1, 1500, target);

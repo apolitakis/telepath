@@ -23,10 +23,10 @@ const parts = new Map<string, Part[]>();
 const coming = new Map<string, Promise<void>>();
 
 /** Gets every file the night needs. What each is made of stays here for whoever holds one, like a gun. */
-export async function loadThings(props: readonly Prop[]): Promise<void> {
+export async function loadThings(props: readonly Prop[], more: readonly string[] = []): Promise<void> {
   const loader = modelLoader();
   const from = new URL('props/', document.baseURI).href;
-  const files = [...new Set([...props.map((p) => p.file), ...WALLS])].flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f]));
+  const files = [...new Set([...props.map((p) => p.file), ...WALLS, ...more])].flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f]));
   await Promise.all(files.map((file) => {
     if (!coming.has(file)) coming.set(file, (async () => {
       try {
@@ -66,7 +66,7 @@ function lighter(list: readonly Part[], share: number, off: number): Part[] {
 /** Meters from which on a thing in the mile is only a few hundred triangles, whatever they cost its shape. */
 const DOT = 75;
 /** As few triangles as still give its outline. Made when the first one is that far off. */
-function dotOf(file: string): Part[] {
+export function dotOf(file: string): readonly Part[] {
   const had = parts.get(`${file}-dot`);
   if (had) return had;
   const from = parts.get(`${file}-tiny`) ?? [];

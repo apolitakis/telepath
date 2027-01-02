@@ -32,7 +32,7 @@ def fill(me, w):
     # a face: a dark pane with two eyes and how it feels
     with w.push(move(0, 0.585, -0.462) @ rot_x(-16)):
         w.box('black', -0.185, -0.075, -0.016, 0.185, 0.075, 0.03, 0.014)
-        me.sign(w, (0, 0, -0.016), 0.33, 0.125, words('#061012', [('◕  ‿  ◕', 0.06, 0.58, '#8ff6ff', 800), ('今日もぴかぴか Nice floor', 0.72, 0.17, '#8ff6ff', 600)]), face='-z', glow=1.1, mat='plate#061012', thick=0.002)
+        me.sign(w, (0, 0, -0.016), 0.33, 0.125, words('#061012', [('● ‿ ●', 0.06, 0.58, '#8ff6ff', 800), ('今日もぴかぴか Nice floor', 0.72, 0.17, '#8ff6ff', 600)]), face='-z', glow=1.1, mat='plate#061012', thick=0.002)
     # lamps, a laser's turret, a stalk with an orange lamp and a flag
     for s in (-1, 1):
         with w.push(move(s * 0.245, 0.43, -0.478) @ rot_x(-90) @ rot_z(s * 6)):

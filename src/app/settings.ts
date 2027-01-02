@@ -68,6 +68,7 @@ export const SETTINGS = {
   crowd: { label: 'Crowd Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of people on the streets. Applies after a restart.' },
   bodies: { label: 'Character Detail', group: 'Video', levels: ['Low', 'High'], start: 1, tip: 'Detail of people far from you and of their shadows.' },
   traffic: { label: 'Traffic Density', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Number of flying cars and the distance at which they are detailed.' },
+  roads: { label: 'Street Traffic', group: 'Video', levels: OFF_ON, start: 1, tip: 'Cars drive on the wide streets and stop at red lights. Off leaves the roads empty.' },
   fps: { label: 'FPS Counter', group: 'Video', levels: ['Off', 'On', 'Detailed'], start: 1, tip: 'Shows the frame rate in the top right corner.' },
 
   volume: { label: 'Master Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 8 },
@@ -89,7 +90,7 @@ export type Settings = Record<SettingName, number>;
  * which is how the game starts, names none. A new option that costs frames gets a line here. The measurements behind them are in `docs/SPEED.md`.
  */
 export const PRESETS: readonly Partial<Record<SettingName, number>>[] = [
-  { detail: 0, edges: 0, msaa: 0, mirrors: 0, air: 0, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 0, landmarks: 0, bodies: 0, sparks: 0, traffic: 0, damage: 0 },
+  { detail: 0, edges: 0, msaa: 0, mirrors: 0, air: 0, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 0, landmarks: 0, bodies: 0, sparks: 0, traffic: 0, roads: 0, damage: 0 },
   { detail: 0, msaa: 0, mirrors: 0, air: 0, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 0, landmarks: 0, bodies: 0, sparks: 0, traffic: 1, damage: 1 },
   { detail: 1, msaa: 0, air: 1, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 1, landmarks: 0, bodies: 0 },
   { detail: 1 },

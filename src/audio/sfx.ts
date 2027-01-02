@@ -651,6 +651,26 @@ const ram: Sound = (m, t, options) => {
   string(m, to, t + 0.01, 45, 0.08, 1, 1.2, 0.8);
 };
 
+/** Sheet metal against a body: the body low, the metal after it, and something loose inside. */
+const bump: Sound = (m, t, options) => {
+  const how = Math.min(1, options.how ?? 0.7), to = voice(m, { ...options, volume: (options.volume ?? 1) * (0.5 + 0.5 * how) }, 0.25);
+  tone(m, to, 'sine', t, 118, 38, 0.24, 1.5, 0.002);
+  hiss(m, to, t, 'lowpass', 900, 220, 0.8, 0.09, 1.4, 0.001);
+  for (const [hz, long, peak] of [[212, 0.22, 0.34], [347, 0.16, 0.22], [561, 0.1, 0.14]] as const) tone(m, to, 'triangle', t + 0.004, hz * vary(0.05), hz * 0.96, long, peak, 0.001);
+  for (const late of [0.07, 0.13, 0.21]) hiss(m, to, t + late * vary(0.2), 'bandpass', 2600 * vary(0.2), 1700, 2.2, 0.03, 0.32, 0.001);
+};
+
+/** A flock takes off: claps of wings that overlap, close together at first, and then only air. */
+const flock: Sound = (m, t, options) => {
+  const how = Math.min(1, options.how ?? 0.7), to = voice(m, options, 0.3), many = Math.round(4 + how * 7);
+  for (let i = 0; i < many; i++) {
+    const from = t + (i / many) ** 1.3 * 0.55 * vary(0.2), beat = 0.088 * vary(0.14);
+    for (let k = 0; k < 7; k++) hiss(m, to, from + k * beat * (1 + k * 0.03), 'bandpass', 1500 * vary(0.25), 620, 0.9, 0.055, (0.5 / (1 + k * 0.3)) * (0.5 + 0.5 * how), 0.004);
+  }
+  // Here and there one coos.
+  for (const late of [0.12, 0.5]) tone(m, to, 'sine', t + late * vary(0.3), 420 * vary(0.1), 330, 0.12, 0.05, 0.02);
+};
+
 /** The wire carries it: a string bends under the load, and whoever is on the end feels it. */
 const share: Sound = (m, t, options) => {
   const to = voice(m, options, 0.3);
@@ -769,7 +789,7 @@ export const SOUNDS = {
   aim, fall: mixed(0.8, fall), shove, notice,
   take, throw: mixed(1.3, fling), soak, tie: mixed(0.75, tie), knot: mixed(0.65, knot), cut: mixed(0.9, cut), draft, lie, trade,
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win,
-  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft),
+  forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, bump, flock: mixed(0.7, flock), share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft),
   whom: mixed(0.8, tie), wish: mixed(0.8, lie), wont: refuse, wonder: mixed(0.6, doubt), dream: draft, send: mixed(1.1, fling), shatter: mixed(1.2, doubt), unmade: mixed(0.7, faded), join: mixed(0.7, cover), unjoin: mixed(0.8, cut), order: mixed(0.6, tie), breath, shout, keys: mixed(0.7, helmet),
   ...GUNS, ...LUCID, ...VIVID, ...POLICE, ...RACE,
 } satisfies Record<string, Sound>;

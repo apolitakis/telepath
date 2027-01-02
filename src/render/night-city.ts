@@ -8,6 +8,7 @@ import { growCity } from '../lab/art/grow/city.ts';
 import type { Ground } from './craters.ts';
 import { GRAIN } from './grain.ts';
 import { mileGround } from './block.ts';
+import { Lights } from './lights.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { CityLight, ISLAND_LIGHT, mileUniforms } from './mile-light.ts';
 import { CityStream } from './city-stream.ts';
@@ -35,6 +36,8 @@ export class NightCity {
   private readonly mirrors: (renderer: WebGLRenderer, scene: Scene, side: number, face?: number) => Texture;
   /** Brings out the edges of the towers around `eye`: only of what is `seen`, if that is known. */
   readonly look: (eye: Vector3, seen?: Frustum | null, mirror?: number) => void;
+  /** What the traffic lights show. */
+  lights: Lights | null = null;
   /** Cars that fly, and those that have landed. */
   readonly traffic: Traffic;
   private readonly step: (seconds: number) => void;
@@ -81,7 +84,7 @@ export class NightCity {
       return growScreen(renderer, [h.at[0] + Math.sin(a) * 0.06, h.at[1], h.at[2] + Math.cos(a) * 0.06], h.size[0], h.size[1], h.way === 'down' ? 0 : h.way, [FACE, EYE, SEA][i % 3]);
     });
     for (const m of [...signs.object.children, ...screens.map((s) => s.object)]) m.frustumCulled = false;
-    this.traffic = around ? new Traffic([...area.lanes, ...mileLanes(), ...cityLanes()], around.landed, around.stops) : new Traffic(area.lanes, area.landed, area.stops);
+    this.traffic = around ? new Traffic([...area.lanes, ...mileLanes(), ...cityLanes()], around.landed, around.stops, true) : new Traffic(area.lanes, area.landed, area.stops);
     const many = around ? growSignage(renderer, mileSigns()) : null;
     if (around && many) {
       const ground = mileGround(around, area), streets = new MileStreets(area), light = (this.light = new CityLight(renderer, 4096)), far = new FarCity(renderer);
@@ -90,7 +93,8 @@ export class NightCity {
       light.widen([around]);
       this.stream = new CityStream(renderer, area, { city, streets, traffic: this.traffic, light, far }, ground);
       this.ground = this.stream.ground;
-      this.group.add(ground, many.object, streets.group, this.stream.group);
+      this.lights = new Lights();
+      this.group.add(ground, many.object, streets.group, this.stream.group, this.lights.object);
     }
     if (area.island) {
       this.light = new CityLight(renderer, 4096, ISLAND_LIGHT);
@@ -106,6 +110,12 @@ export class NightCity {
     };
     this.group.add(city.object, signs.object, ...screens.map((s) => s.object), steam(area.vents), this.traffic.group);
     if (area.canal) this.group.add(this.water(area.canal), this.bank(area.canal));
+  }
+
+  /** The clock of the streets, for cars on the road and the lights they stop for. */
+  streets(time: number, cars: boolean): void {
+    this.traffic.street = cars ? time : null;
+    this.lights?.update(time);
   }
 
   update(seconds: number): void {

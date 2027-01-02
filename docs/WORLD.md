@@ -71,8 +71,26 @@ Two trains go around the crossing, one block out on every side, 8.5 meters over 
 - **Solid only near somebody.** `aboard` gives the walls of the cars around one person, `carried` how the floor under their feet moved, `struck` whether a train hit them. The simulation knows them as `Place.aboard`, `carried` and `struck`
 - **Riding:** you move with the floor and your view turns with the car. Whoever jumps off keeps the train's speed. The roof and the gangway between cars carry you as well
 - **Stations:** North Station 北駅 and South Station 南駅, each with stairs on both ends. A train waits 19 seconds there, and a round takes two and a half minutes
+- **Passengers:** about thirty in whichever train is nearer to you, and eight on the platform near you, in `src/sim/riders.ts`. They keep their places until they have a reason to get up. Then they are like anybody on the street, and the floor still takes them along. Crowd Density sets how many. Seats are `RIDING` in `src/content/rail.ts`
 - **A new station** is a line in `STATIONS`. What stood where its stairs or legs come down goes away by itself (`railTakes`)
 - **How it looks:** the cars are the ten `train*` props. The track, its legs and the platforms are `src/render/dress/rail.ts`. Lamps in the cars light the houses they pass (`railCars` in `src/render/mile-light.ts`)
+
+## Cars, lights and people at the curb
+
+Cars drive on the fourteen wide streets of the square mile. `src/content/streets.ts` holds all of it, and `src/sim/streets.ts` what it does to people.
+
+- **One turn of the lights takes a minute.** First cars go north and south, then east and west, and then every car stands and everybody on foot crosses (`TURN`, `WALK`)
+- **A place on the clock, as with the trains.** Each block has a group of up to four cars at its line, and at green all groups move on by one light. `driverAt` says where a car is. Nothing is stored
+- **The streets have a clock of their own,** `world.street.time`. While the police are in the street with a vehicle, it stops at red for everybody, and goes on afterwards
+- **Lights stand where a street with cars meets one that is no lane** (`lit`). People wait at every driven street, with lights or without, and begin to cross only in the first seconds. Whoever flees doesn't wait and can be hit
+- **The masts are props with painted lamps.** What lights up lies on top of them, in `src/render/lights.ts`, so a change to the head in `art/props/signal.py` needs its numbers changed there
+- **Something new in the road** fails `tests/streets.test.ts` with its place. Cars drive around the roadworks at the crossing with `DUG`
+- **Outside the square mile** nobody drives yet. Each tile only knows its half of an avenue, and a row of green lights there has to follow from the avenue's place in the world
+- **Off:** Street Traffic in the settings
+
+## Pigeons
+
+`src/content/roosts.ts` says where they feed, `src/sim/birds.ts` what they do, and `src/render/birds.ts` draws up to five flocks around you from two models, `pigeon` and `pigeonfly`. The graphics card beats the wings around x = 0.04 and nods the head, so a new model has to keep those places.
 
 ## Adding a district
 

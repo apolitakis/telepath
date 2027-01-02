@@ -965,6 +965,14 @@ export function hurl(d: Doll, vx: number, vy: number, vz: number): void {
   }
 }
 
+/** Takes the whole body along, as the floor of a train does. */
+export function shift(d: Doll, x: number, z: number): void {
+  for (let i = 0; i < d.n; i++) for (const at of [d.p, d.p0]) {
+    at[i * 3] += x;
+    at[i * 3 + 2] += z;
+  }
+}
+
 /** Where the weight of the body is and how fast it goes: x, y, z, and the same for speed. The gun doesn't count. */
 export function weight(d: Doll, out: number[] = []): number[] {
   out.length = 6;

@@ -43,7 +43,7 @@ export class Standing {
   private readonly field: Field = field();
   private readonly sections: { meshes: Mesh[]; ball: Sphere; reach: number; name: string }[] = [];
   private readonly parts: { near: Mesh; far: Mesh | null; from: number; many: number; reach: number; end: number; at: Float32Array; size: number }[] = [];
-  private readonly movers: { mesh: Mesh; path: Vector3[]; long: number; seconds: number; phase: number; turn: number }[] = [];
+  private readonly movers: { mesh: Mesh; path: Vector3[]; long: number; seconds: number; phase: number; turn: number; round: boolean }[] = [];
   private readonly textures: Data3DTexture[] = [];
   readonly uniforms: Record<string, IUniform>;
   private readonly last = new Vector3(1e9, 0, 0);
@@ -117,7 +117,9 @@ export class Standing {
         const mesh = make(g, 1);
         (mesh.geometry as InstancedBufferGeometry).instanceCount = 1;
         const path = q.path.map(vec);
-        this.movers.push({ mesh, path, long: path.slice(1).reduce((n, p, k) => n + p.distanceTo(path[k]), 0), seconds: q.seconds, phase: q.phase, turn: q.turn });
+        if (q.round) path.push(path[0]);
+        if (q.tint !== undefined) ((mesh.geometry as InstancedBufferGeometry).attributes.paint as InstancedBufferAttribute).setXYZ(0, ((q.tint >> 16) & 255) / 255, ((q.tint >> 8) & 255) / 255, (q.tint & 255) / 255);
+        this.movers.push({ mesh, path, long: path.slice(1).reduce((n, p, k) => n + p.distanceTo(path[k]), 0), seconds: q.seconds, phase: q.phase, turn: q.turn, round: q.round === true });
       }
       from += many;
     });
@@ -174,11 +176,19 @@ export class Standing {
     for (const m of this.movers) {
       // There, a wait, and back.
       const t = ((((seconds / m.seconds + m.phase) % 1) + 1) % 1) * 2, k = t < 1 ? t : 2 - t, soft = Math.min(1, Math.max(0, (k - 0.08) / 0.84));
-      let left = soft * soft * (3 - 2 * soft) * m.long;
+      let left = (m.round ? t / 2 : soft * soft * (3 - 2 * soft)) * m.long;
       let i = 0;
-      while (i < m.path.length - 2 && left > m.path[i].distanceTo(m.path[i + 1])) left -= m.path[i].distanceTo(m.path[++i - 1]);
+      while (i < m.path.length - 2 && left > m.path[i].distanceTo(m.path[i + 1])) { left -= m.path[i].distanceTo(m.path[i + 1]); i++; }
       const at = m.path[i].clone().lerp(m.path[i + 1], Math.min(1, left / m.path[i].distanceTo(m.path[i + 1])));
-      const e = q.makeRotationY((m.turn * Math.PI) / 180).setPosition(at).elements;
+      let turn = (m.turn * Math.PI) / 180;
+      if (m.round) {
+        // Looks from the middle of one piece to the middle of the next, so that it turns without jerks.
+        const n = m.path.length - 1, way = (k: number): Vector3 => m.path[(((k % n) + n) % n) + 1].clone().sub(m.path[((k % n) + n) % n]).normalize();
+        const part = Math.min(1, left / m.path[i].distanceTo(m.path[i + 1])), w = way(i).lerp(way(part < 0.5 ? i - 1 : i + 1), Math.abs(part - 0.5)).normalize();
+        turn += Math.atan2(w.x, w.z);
+        q.makeRotationY(turn).multiply(new Matrix4().makeRotationX(-Math.asin(w.y)));
+      } else q.makeRotationY(turn);
+      const e = q.setPosition(at).elements;
       for (let r = 0; r < 3; r++) { const a = m.mesh.geometry.attributes[`row${r}`] as InstancedBufferAttribute; a.setXYZW(0, e[r], e[4 + r], e[8 + r], e[12 + r]); a.needsUpdate = true; }
     }
   }

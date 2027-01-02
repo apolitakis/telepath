@@ -4,6 +4,10 @@
 
 **Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`
 
+**Streets:** cars drive in the square mile and stop at red, and everybody on foot crosses at once. How it works: Cars, lights and people at the curb in `docs/WORLD.md`
+
+**Pigeons:** flocks feed on sidewalks, in squares and on roofs, and take off all at once if you run or fire. Guards hear it. How it works: Pigeons in `docs/WORLD.md`
+
 **Just landed:** the city of 25 square miles. Nine districts lie around the square mile, 88,000 houses and 307,000 shops, built around you as you go. The rules, the space it takes and how to add a district: `docs/WORLD.md`. What gathers with what in Manhattan and Tokyo: `docs/CITY-DATA.md`. The map (M, or View on a controller) shows all of it, and `npm run map` builds the same map as a page of its own. People walk there and police come. Still to come: houses one can enter
 
 **Before that:** six kinds of flying cars, about 3,300 of them in the air over the square mile and 2,900 landed on curbs, lots and roofs, and 540 that come down and leave again. How they work: Cars in `docs/NIGHT.md`, Round 23 in `docs/IDEAS.md`
@@ -14,7 +18,7 @@
 
 **Also new:** flying, seen from behind: `src/sim/flight.ts` holds the rules, `src/app/behind.ts` the camera and how far you lean, `src/app/steer.ts` what left and right do, `src/render/flier.ts` how the body holds itself, `wake.ts` and `wind.ts` what the air does, `src/audio/gale.ts` the wind. Jump in the air takes off. One roof can be landed on, `src/content/skydeck.ts` and `src/render/dress/skydeck.ts`, with air light of its own (`high` in `src/content/area.ts`). Before it: a demonstration that plays every power of every system by itself, from the title, the page of powers or `?demo=mirage` (`src/content/demo.ts`, `src/app/demo.ts`). Before it: Alex's second round of notes: Esc closes the menu, a smooth crouch, hands that press on the edge in a climb, smooth edges before the haze (`src/render/finish.ts`, `night-air.ts`), plants in earth (`src/render/dress/green.ts`) and notes with clips (`src/app/clip.ts`). Before it: a second map, the crossing: 136 by 112 meters, a skyscraper on every corner, four levels that each join all corners (`src/content/district.ts`, and More than one map in `docs/NIGHT.md`). Before it: the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
 
-**Landmarks:** six towers drawn from real ones stand in the city, and you can enter all of them: The Loop, The Crown, Floating Garden, The Twist, Hung House and Ten Thousand Rooms. Alex liked all six and asked for ten more, which are being designed on a viewer page of their own. How they're made and how to put one in or take one out: `docs/LANDMARKS.md`
+**Landmarks:** ten towers drawn from real ones stand in the city, and you can enter all of them: The Loop, The Crown, Floating Garden, The Twist, Hung House, Ten Thousand Rooms, Night Ship, Moon Cage, Tollgate and White Sail. Alex liked the first six and asked for ten more, so six more follow. All sixteen are on the viewer page. How they're made and how to put one in or take one out: `docs/LANDMARKS.md`
 
 **Day and night:** a hazy sun goes over the city, `[` and `]` change the time of day. Day in `docs/NIGHT.md`
 

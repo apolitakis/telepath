@@ -13,7 +13,7 @@ try {
 
 export default defineConfig({
   // Notes say which build they are about.
-  define: { __BUILD__: JSON.stringify(build) },
+  define: { __BUILD__: JSON.stringify(build), __PAGE__: JSON.stringify(process.env.PAGE ?? '') },
   optimizeDeps: { entries: ['index.html'] },
   build: {
     target: 'es2023',

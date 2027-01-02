@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
-import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
+import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, roosts, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDING, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
 import { MANHATTAN } from '../content/island/area.ts';
 import { ISLAND_AIR, ISLAND_START, islandTiles } from '../content/island/index.ts';
 import { ISLAND_SITUATIONS } from '../content/island/people.ts';
@@ -53,6 +53,8 @@ import { TimeTrials } from './trials.ts';
 import { CITIES, keepSettings, loadSettings, SETTINGS } from './settings.ts';
 
 declare const __BUILD__: string;
+/** The map that a page of its own was built for, such as `manhattan`. Empty in the game itself. */
+declare const __PAGE__: string;
 
 const options = readOptions(location.search);
 /** The page got a newer game while you played, and you go on from here. */
@@ -100,7 +102,7 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDING, streets: STREETS, roosts };
 /** The real Manhattan, one tile after another out of its own file. */
 const ISLAND: Place = { boxes: MANHATTAN.boxes, doors: [], start: ISLAND_START, reach: [-570, -1130, -440, -900, 12], air: ISLAND_AIR, tiles: islandTiles };
 type Where = 'plaza' | 'roof' | 'crossing' | 'manhattan';
@@ -110,9 +112,9 @@ const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[n
 
 /** The game starts on the crossing, as Alex asked on 1 January. An address that names something from the plaza, which was first, still leads there. */
 const older = options.map !== '' || options.at !== null || options.demo !== '' || [options.look, options.situation, options.lesson].some((id) => id !== '' && id !== 'none');
-let where: Where = options.map === 'manhattan' ? 'manhattan' : options.map === 'crossing' || options.race !== '' || !older || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
+let where: Where = (options.map || __PAGE__) === 'manhattan' ? 'manhattan' : options.map === 'crossing' || options.race !== '' || !older || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
 /** What the menu offers. The island takes a file of its own, so only whoever starts there can come back to it. */
-const WHERE = (Object.keys(PLACES) as Where[]).filter((w) => w !== 'manhattan' || where === 'manhattan');
+const WHERE = (Object.keys(PLACES) as Where[]).filter((w) => (__PAGE__ ? w === 'manhattan' : w !== 'manhattan' || where === 'manhattan'));
 /** Whether you are on the roof, where the powers are taught. */
 const high = (): boolean => where === 'roof';
 /** Who can be waiting here, and how many of them the post offers. */
@@ -283,6 +285,7 @@ function holster(): void {
 function police(): void {
   const { alarm } = world;
   // And nobody chases you through a race.
+  CROSS.streets = settings.roads > 0 ? STREETS : undefined;
   const on = settings.police > 0 && !lesson.plan && !demo.on && !high() && !racing(world);
   if (on === (alarm.response !== null)) return;
   if (on) {
@@ -1403,6 +1406,8 @@ function frame(now: number): void {
     wind: running ? windy() : 0, pour: running && (world.powers.flow?.t ?? 0) > 0 ? 1 : 0, hue: world.powers.hue,
     engines: running ? world.alarm.vehicles.filter((v) => v.phase !== 'wreck' && !(v.kind === 'tank' && v.phase === 'come' && v.t < 100)).map((v) => ({ id: v.id, kind: v.kind, x: v.x, y: v.y + 1, z: v.z, hard: Math.min(1, Math.hypot(v.vx, v.vy, v.vz) / 14), siren: v.kind === 'patrol' && v.phase === 'come' })) : [],
     trains: running && where === 'crossing' ? trainsNear(world.sky + world.tick * DT, ex, ez, world.aboard) : [],
+    cars: running && world.place.streets ? carsNear(world.street.time, ex, world.player.y, ez) : [],
+    crossing: running && world.place.streets ? { time: world.street.time, ...walkAt(world.street.time), speakers: speakersNear(ex, ez) } : null,
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
   if (running && !options.manual) clip.keep(now, view.canvas, strip);

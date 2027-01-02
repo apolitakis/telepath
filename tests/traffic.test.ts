@@ -27,7 +27,8 @@ describe('flying cars', () => {
   it('are many: in the air, at the curb, and some that come and go', () => {
     expect(rides.length).toBeGreaterThan(2500);
     expect(m.landed.length + m.props.filter((p) => ['taxi', 'kei', 'van', 'coupe'].includes(p.file)).length).toBeGreaterThan(4500);
-    expect(m.stops.length).toBeGreaterThan(400);
+    // On the wide streets cars drive, and nobody comes down there.
+    expect(m.stops.length).toBeGreaterThan(200);
     expect(m.landed.filter((l) => l.at[1] > 3).length).toBeGreaterThan(400);
   });
 

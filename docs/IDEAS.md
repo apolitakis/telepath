@@ -371,6 +371,26 @@ Unproven until Alex plays: whether Burst has enough weight, and whether the filt
 
 Unproven until Alex walks there: whether the insides are worth the climb
 
+## Round 25: what do ten more towers add that the first six don't?
+
+**Question:** the first six already have a hole, a belly, boxes, a crown, a twist and an overhang. Alex wants ten more. What can each do that no other does?
+
+| Idea | What is new in it | Verdict |
+|---|---|---|
+| Night Ship, from Marina Bay Sands | A pool along a rail 190 meters up, boats in the hall below | Built, after all. As a ship with a bow, a bell and a wheel it isn't a second garden |
+| Tollgate, from the Gate Tower Building | A street goes through a house. You could drive a chase in on one side and out on the other | Built |
+| Willow, from Canton Tower | A tower that is mostly air, with a stair around nothing | Built. Threading the net is a flight of its own |
+| The Cocoon, from Mode Gakuen | Cloth. Silk hangs under the tip, a fashion show runs in the egg | Built |
+| The Pair, from Petronas | Two of everything, red and blue, for a story with two sides | Built |
+| Eightfold, from Taipei 101 | The golden weight against the wind hangs where you can walk around it | Built |
+| White Sail, from Burj Al Arab | A hall 180 meters high behind cloth, and a disc to land on | Built. The best look up so far |
+| Standing Forest, from Bosco Verticale | The only green thing in the skyline, with a shrine and a hot spring on top | Built. The quiet one |
+| The Stack, from 56 Leonard | Terraces as steps for big jumps, and somebody's home | Built |
+| Moon Cage, from Fuji TV (the strange one) | A radio station caught the moon, and there's a bar in it | Built |
+| Torre David | People moved into an unfinished tower | Still waiting |
+
+**Verdict:** the ones with something soft, alive or silly in them (silk, trees, a moon) stand out more between hard towers than any new outline does. Unproven until Alex walks there
+
 ## Round 25: what is flying good at, when nobody shoots at you?
 
 Alex likes the flying and asked for time trials that start at markers in the city, the way Grand Theft Auto does it.
@@ -382,3 +402,37 @@ Alex likes the flying and asked for time trials that start at markers in the cit
 | Deliveries | Carry somebody's feeling across the city before it fades | Waiting. Better for a mission than for the sandbox, and it can use the same gates and clock |
 
 Unproven until Alex plays: whether the medal times are right. They come from a pilot that turns as fast as a hand and never hesitates: gold is 15% slower than that, silver 40%, and the limit 85%.
+
+## Round 26: what does a telepath find in a train?
+
+Alex likes the trains and asked for more real city things like them. An empty train is a ride. A full one is a small closed room of strangers that nobody can leave until the next stop.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Passengers with minds | Thirty people sit, sleep, read or hold on to a strap. Listen to them, calm them, or scare one and see the car clear around you. They can't get away before the doors open, and neither can you | **Keep.** They are the same people as on the street, so every power already works on them |
+| Somebody asleep dreams | The strange one: a sleeper's mind is open. What you put in there, they wake up believing at their stop | Waiting for more content. The sleepers are there already |
+| Boarding at each stop | Those who wait step in, and some get off | Later. It needs a way through the doors that holds at every moment, and from the platform nobody sees what it adds before they have ridden twice |
+
+Unproven until Alex rides: whether thirty are enough to feel like a crowd
+
+## Round 27: what makes a street feel like one you have stood in?
+
+Alex asked for more real city things after the trains. The crossing is called a crossing, and nobody ever crossed it together: cars only flew or stood parked, every light was red, and people walked over the road whenever they got there.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Everybody walks at once | Cars drive and stop at red, and for 14 seconds a minute the street belongs to whoever is on foot. Crowds gather at the curb and go together. That gives you a hiding place that fills and empties on a clock, and a road that is dangerous in between | **Keep.** It changes what you can do at a corner every twenty seconds, and nobody has to explain it |
+| Ride on top | A car carries whoever stands on its roof, and hits whoever stands in its way | **Keep.** It came free with the rules of the trains |
+| The drivers hear you | The strange one: every car has somebody in it. Listen to them as they pass, and put a place into one's head, and it pulls out of its lane and takes you there | Later. Cars follow from the clock alone today, and one that has a will of its own has to leave that |
+
+Unproven until Alex plays: whether waiting at the curb looks alive or only looks like a queue
+
+## Round 28: who lives in a street besides people?
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Pigeons | Flocks feed at trash bags, in squares and on roofs. Walk, and they step aside. Run, drop from the sky or fire, and all of them go up at once, and a guard within 13 meters hears it | **Keep.** It's the one thing in the street that tells you how loud you are before anybody shoots. It also works for you: a stone's throw of fear, and the guard looks the other way |
+| A flock has one mind | The strange one: a mind split over twelve small heads. Listen and you see the street from above in twelve pieces | Waiting. It needs a target that isn't a person, and the powers only know people |
+| Window washers on a gondola | Two people on a rope, 80 meters up, who see everything | Later |
+
+Unproven until Alex plays: whether they're a joy or only in the way when you sneak

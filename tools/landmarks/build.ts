@@ -8,7 +8,7 @@
  * Needs g++. Files go to art/landmarks.
  */
 import { execFileSync } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync, existsSync, statSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync, existsSync, statSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { Color, Matrix4, Vector3 } from 'three';
 import { mile, mileSigns } from '../../src/content/mile/index.ts';
@@ -156,13 +156,25 @@ function mend(s: Shape, light: Float32Array): void {
   let left = 0;
   for (let i = 0; i < n; i++) if (light[i * 8 + 6] > 0.35) { bad[i] = 1; left++; }
   const alike = (a: number, b: number): number => s.normal[a * 3] * s.normal[b * 3] + s.normal[a * 3 + 1] * s.normal[b * 3 + 1] + s.normal[a * 3 + 2] * s.normal[b * 3 + 2];
+  // Corners of separate pieces that lie in one place and face one way count as one, or a wall made of many panes shows each of them.
+  const one = new Uint32Array(n), here = new Map<string, number[]>();
+  for (let i = 0; i < n; i++) {
+    const key = `${Math.round(s.position[i * 3] * 100)},${Math.round(s.position[i * 3 + 1] * 100)},${Math.round(s.position[i * 3 + 2] * 100)}`, was = here.get(key);
+    const same = was?.find((k) => alike(k, i) > 0.9);
+    one[i] = same ?? i;
+    if (same === undefined) { if (was) was.push(i); else here.set(key, [i]); }
+  }
+  const many = new Uint16Array(n), mean = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) if (!bad[i]) { many[one[i]]++; for (let c = 0; c < 6; c++) mean[one[i] * 6 + c] += light[i * 8 + c]; }
+  for (let i = 0; i < n; i++) if (one[i] === i && many[i]) { if (bad[i]) { bad[i] = 0; left--; } for (let c = 0; c < 6; c++) light[i * 8 + c] = mean[i * 6 + c] / many[i]; }
+  for (let i = 0; i < n; i++) if (one[i] !== i && bad[i]) { bad[i] = 0; left--; }
   const sum = new Float32Array(n * 7);
   for (let pass = 0; pass < 10; pass++) {
     const filling = pass < 8 && left > 0;
     if (pass < 8 && !filling) continue;
     sum.fill(0);
     for (let t = 0; t < s.index.length; t += 3) for (let k = 0; k < 3; k++) {
-      const [a, b] = [s.index[t + k], s.index[t + ((k + 1) % 3)]];
+      const [a, b] = [one[s.index[t + k]], one[s.index[t + ((k + 1) % 3)]]];
       for (const [to, from] of [[a, b], [b, a]]) {
         if (bad[from] || (filling && !bad[to])) continue;
         const w = filling ? 1 : alike(a, b) > 0.95 ? 1 : 0;
@@ -178,6 +190,7 @@ function mend(s: Shape, light: Float32Array): void {
       if (filling) { bad[i] = 0; left--; }
     }
   }
+  for (let i = 0; i < n; i++) if (one[i] !== i) for (let c = 0; c < 6; c++) light[i * 8 + c] = light[one[i] * 8 + c];
 }
 
 async function landmark(l: Landmark): Promise<void> {
@@ -206,15 +219,16 @@ async function landmark(l: Landmark): Promise<void> {
   });
   for (const { lo, cell, n } of volumes) for (let z = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0; x < n[0]; x++) points.push(lo[0] + x * cell[0], lo[1] + y * cell[1], lo[2] + z * cell[2], 0, 0, 0);
   const all = points.length / 6;
-  const fd = openSync('out/landmarks/in.bin', 'w');
+  const fd = openSync(`out/landmarks/${l.id}-in.bin`, 'w');
   writeSync(fd, new Uint8Array(new Uint32Array([scene.many, all]).buffer));
   scene.write(fd);
   writeSync(fd, new Uint8Array(Float32Array.from(points).buffer));
   closeSync(fd);
   const t1 = performance.now();
-  execFileSync(BAKE, ['out/landmarks/in.bin', 'out/landmarks/out.bin', ...(quick ? ['8', '12'] : [`${RAYS[l.id] ?? 40}`, `${(RAYS[l.id] ?? 40) * 1.6}`])], { stdio: 'inherit' });
+  execFileSync(BAKE, [`out/landmarks/${l.id}-in.bin`, `out/landmarks/${l.id}-out.bin`, ...(quick ? ['8', '12'] : [`${RAYS[l.id] ?? 40}`, `${(RAYS[l.id] ?? 40) * 1.6}`])], { stdio: 'inherit' });
   const t2 = performance.now();
-  const raw = readFileSync('out/landmarks/out.bin');
+  const raw = readFileSync(`out/landmarks/${l.id}-out.bin`);
+  for (const end of ['in', 'out']) rmSync(`out/landmarks/${l.id}-${end}.bin`);
   const light = new Float32Array(raw.buffer, raw.byteOffset, all * 8);
   const lists: Record<string, readonly [List, number]> = {};
   let at = 0;

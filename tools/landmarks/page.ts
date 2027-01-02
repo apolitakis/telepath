@@ -29,7 +29,7 @@ type Eye = { at: [number, number, number]; yaw: number; pitch: number; mode: str
 const wide = process.env.WIDE ? Number(process.env.WIDE) : 1280, high = process.env.HIGH ? Number(process.env.HIGH) : 720;
 {
   const page = await browser.newPage({ viewport: { width: wide, height: high } });
-  page.setDefaultTimeout(240_000);
+  page.setDefaultTimeout(60_000);
   const problems = watchForProblems(page);
   const eye = (): Promise<Eye> => page.evaluate(() => (window as unknown as { stage: { eye(): Eye } }).stage.eye());
   await page.goto(`${server.url}?quality=low#crown`);
@@ -37,6 +37,10 @@ const wide = process.env.WIDE ? Number(process.env.WIDE) : 1280, high = process.
   await page.waitForTimeout(1500);
   check((await eye()).tower === 'crown', 'the address opens its tower');
   await page.screenshot({ path: `${out}/open.png` });
+  // Nothing may lie over a button, in a low window either.
+  const covered = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.page button')].filter((b) => b.offsetParent).filter((b) => { const r = b.getBoundingClientRect(), on = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b.contains(on); }).map((b) => b.textContent!.trim()));
+  for (const h of [high, 640, 1080]) { await page.setViewportSize({ width: h === 1080 ? 1920 : wide, height: h }); await page.waitForTimeout(300); const under = await covered(); check(!under.length, `every button is free at ${h} high${under.length ? `: ${under.join(', ')}` : ''}`); }
+  await page.setViewportSize({ width: wide, height: high });
   await page.getByRole('button', { name: 'Club' }).click();
   await page.waitForFunction(() => (window as unknown as { stage: { eye(): Eye } }).stage.eye().at[1] > 200);
   await page.waitForTimeout(2500);
@@ -66,7 +70,7 @@ const wide = process.env.WIDE ? Number(process.env.WIDE) : 1280, high = process.
 }
 if (!process.env.WIDE) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
-  page.setDefaultTimeout(240_000);
+  page.setDefaultTimeout(60_000);
   const problems = watchForProblems(page);
   await page.goto(`${server.url}?quality=low#rooms-5`);
   await page.waitForFunction(() => 'stage' in window);

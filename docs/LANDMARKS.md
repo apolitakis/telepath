@@ -1,6 +1,6 @@
 # Landmarks
 
-Towers to visit, each drawn from a real one, on a viewer page of their own. The first six also stand in the game's city, since Alex liked all of them on 2 January 2027 and asked for ten more.
+Towers to visit, each drawn from a real one, on a viewer page of their own. Alex liked the first six on 2 January 2027 and asked for ten more. All sixteen are on the viewer page. The first six, Night Ship, Moon Cage, Tollgate and White Sail also stand in the game's city. The other six follow in groups, as the game's page has room, 1 to 2 MB each.
 
 | Tower | Drawn from | Kept from the real one | Where you can go |
 |---|---|---|---|
@@ -10,6 +10,21 @@ Towers to visit, each drawn from a real one, on a viewer page of their own. The 
 | The Crown 王冠 | Chrysler Building, New York | Brick in steps, steel arches with triangle lamps, eagles | Street, lobby, club behind the arches, ledge with the eagles |
 | The Twist 捻塔 | Leeza SOHO, Beijing, and Shanghai Tower | Two halves that turn around a gap as high as the house | Street, atrium, bridge, pool |
 | The Loop 環 | CCTV Headquarters, Beijing | Two leaning towers that meet in an overhang, braces as dense as the load | Under the overhang, hall with glass in the floor, studio, plaza |
+
+The ten that came after:
+
+| Tower | Drawn from | Kept from the real one | Where you can go |
+|---|---|---|---|
+| Night Ship 夜船 | Marina Bay Sands, Singapore | Three towers that carry a ship | Canal hall with boats, pool at the edge, bow with bell and wheel, bar |
+| Tollgate 関所 | Gate Tower Building, Osaka | A motorway runs through the house | The ramps, a toll hall on the seventh floor, under the spiral, roof |
+| Willow 柳 | Canton Tower, Guangzhou | A net of pipes that turns and narrows to a waist | Hall, a stair around the empty waist, roof garden, crown |
+| The Cocoon 繭 | Mode Gakuen Cocoon Tower, Tokyo | A white web around an egg of glass, a school inside | Hall, silk room under the top, a fashion show in the small egg |
+| The Pair 二人 | Petronas Towers, Kuala Lumpur | Two towers from stars, a bridge with two legs | Hall, bridge, both halves |
+| Eightfold 八重 | Taipei 101, Taipei | Eight cups of glass, clouds of metal, the weight against wind | Hall, two floors around the golden weight |
+| White Sail 白帆 | Burj Al Arab, Dubai | A sail of cloth between two wings, a disc to land on | Hall 180 meters high, landing place, dining room |
+| Standing Forest 立森 | Bosco Verticale, Milan | Trees on every balcony | Wood, halls, net bridges, a roof with nine gates, a shrine and a hot spring |
+| The Stack 積木 | 56 Leonard Street, New York | Glass houses piled up out of line, a mirror drop at the foot | Hall, terraces to climb by jumps, somebody's home |
+| Moon Cage 月籠 | Fuji TV Building, Tokyo | Two houses, corridors between them, a ball | Glass tube up from the square, corridors and stairs, a bar in the moon |
 
 The names, signs and insides are our own. Signs mix Japanese and English.
 
@@ -29,7 +44,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 ## How it works
 
-- `tools/landmarks/towers/*.ts` say what a tower is made of, with the `Mason` in `mason.ts` and the furniture in `things.ts`. Nothing is modeled by hand
+- `tools/landmarks/towers/*.ts` say what a tower is made of, with the `Mason` in `mason.ts` and the furniture in `things.ts` and `more.ts`. Nothing is modeled by hand
 - `bake.cpp` follows light through the finished tower. Every corner keeps what reaches it, and each room has a small grid of light for people and reflections
 - `src/landmarks/landmarks.ts` lists the towers, their places and where they stand. `src/landmarks` is the page. The game shares its materials, its `Standing` (one tower with its light) and its files
 - Visitors walk on the real triangles (`walk.ts`), so what looks solid is solid
@@ -38,7 +53,10 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 - A floor cut into long thin triangles shows streaks, since light is kept at the corners. `plate()` lays an even net
 - A lamp inside a room should add up to about half its floor in brightness times area. More of it fogs the room
-- The towers stand on lots of today's `mile()` plan. When the plan moves, `at` and `half` move with it, then `tools/landmarks/streets.ts` and all six builds
+- The towers stand on lots of today's `mile()` plan. When the plan moves, `at` and `half` move with it, then `node tools/landmarks/build.ts streets` and the towers that moved
+- A new tower's block can hold a place that the game needs. Hung House took the only open batting center, and `plan.ts` now moves such a place to another yard. `npx vitest run tests/places` finds it
+- `signs.py` puts later signs under the earlier ones. A sign that changes its place in the picture makes every finished tower wrong, since each keeps the corners it was built with
+- Things drawn in the same plane flicker. A ceiling needs 3 cm of air under the floor above
 - A shader may use 16 textures at most, or Chrome on a Mac draws nothing with it. The towers' material has 14. `watchForProblems` in `tools/browser.ts` counts them in everything that gets drawn
 
 ## In the game
@@ -47,10 +65,11 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 1. Write its entry in `LOTS`: the same `at` and `half` as in `landmarks.ts`, a door, a place on top, and the tower as a few large blocks for the map, for flying cars and for the far view
 2. `node tools/landmarks/boxes.ts <id>`, then `node tools/landmarks/game.ts`
-3. `npx vitest run tests/lots tests/trials tests/traffic tests/mile`. A tower in the way of a flying course fails there by name
+3. Every place of the tower's list should be open to a body: `tests/lots.test.ts` tries them, and the ways between them belong there too. Doors that look open can have a wall behind them that one only sees from inside
+4. `npx vitest run tests/lots tests/trials tests/traffic tests/mile`. A tower in the way of a flying course fails there by name
 
-- **Rules:** `boxes.ts` cuts the tower into cells of 25 cm, fills them from outside with somebody's body, and keeps the boxes around what that body can reach. So every room with a way in can be entered, and closed ones cost nothing. A tower of open steelwork makes too many boxes, 64,000 for Hung House at first. `FILLED`, `PLAIN` and `COARSE` there bring that down, and about 25,000 is the most so far
-- **Plan:** houses on the lot go after the whole city is laid out, so nothing else moves. Towers around it are lower (`under`), so that one sees it
+- **Rules:** `boxes.ts` cuts the tower into cells of 25 cm, fills them from outside with somebody's body, and keeps the boxes around what that body can reach. So every room with a way in can be entered, and closed ones cost nothing. A tower of open steelwork makes too many boxes, 64,000 for Hung House at first. `FILLED`, `PLAIN` and `COARSE` there bring that down, and most have about 25,000, White Sail 36,000. A tower's own file can help: `solid` says where its closed floors are, and `ramps` gives the height of stairs and escalators, so that somebody can walk them
+- **Plan:** houses on the lot go after the whole city is laid out, so nothing else moves. Towers around it are lower (`under`), so that one sees it. `crowd` lets them stand higher, or sixteen landmarks would leave the middle of the city flat
 - **Picture:** `src/render/lots.ts`. Their light was measured at night. By day `lit()` in `src/landmarks/material.ts` turns the street's lamps down and adds the sky, and rooms keep their lamps
 - **From afar:** the large shapes get two lighter versions while loading, from 70 and from 350 meters on (`lighter` in `src/landmarks/standing.ts`). They keep their corners where the light changes, or the walls get blotches
 - **Setting:** Landmark Detail, for how far off small parts are shown, and for reflections inside. The big shapes are always drawn, since one has to see them from across the city. Texture Quality on Low halves the surfaces they wear, from the next start on (21 surfaces at 1024 pixels are 235 MB on the graphics card)

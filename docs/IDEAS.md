@@ -546,3 +546,15 @@ The sixteen towers are all in the square mile. Outside of it, a district is its 
 Dropped before drawing: a cherry-tree version of the Vessel (stairs for their own sake), a round fort with a landing pad (the airport is coming), a pagoda (the bathhouse does the same and has people in it).
 
 Verdict: all ten are sketches in their real places, `src/landmarks/drafts.ts`. Alex picks. Unproven: everything, since nobody has moved through one.
+
+## Round 36: what does a city look like while it's being built?
+
+Every tower here is finished. Real cities always have a few that aren't, and their cranes are the first thing one sees of a skyline.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Building sites with a crane that works | Seven empty lots get a frame of 13 to 30 floors with lamps, cloth, stairs and mess. The crane lifts one thing from the yard to the top and back, and carries you too. One can also walk out on its arm | **Keep.** It's a slow and grand way up for somebody whose Leap is still weak, and the frame is a climbing wall with no wrong way |
+| Take the crane driver | Whoever holds the driver's mind swings the load where they look | Waiting. It needs a crane that obeys, and the driver sits 100 meters up |
+| The load that nobody wants | The strange one: each crane lifts the same odd thing forever, a vending machine or an old tree, because nobody can decide where it goes. Its driver has thoughts about that | **Keep.** It costs nothing, answers why the load never changes, and is the joke one tells about the place |
+
+Unproven until Alex plays: whether anybody waits 15 seconds for a load when they could fly

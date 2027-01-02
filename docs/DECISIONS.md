@@ -497,3 +497,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Each sign wakes whole.** Half a color on all of them would be a slider. One red sign in a white street is a find
 - **The big screens stay in color from the start.** The Registry bought everybody's, and its screens are where it went. Undo: `wake` in `growScreen` in `src/lab/art/grow/boards.ts`
 - **Nobody is told,** as Alex wants. Only the debug menu has a switch, City Neon
+
+## 2 January 2027: building sites
+
+- **Seven, on lots that were only parking,** so no house had to go and every street keeps its front
+- **Drawn by code alone.** The private page has 1.7 MB of room left, and a crane is straight lines anyway
+- **Wood, steel and raw concrete, and one color per site:** the light strip on its crane. The rest of the color comes from what hangs on the hook
+- **The load never changes.** Swapping it would pop, and a crane that lifts the same tree forever is funnier
+- **Both ends of the load are open.** One can fall off, and that's the point of riding it

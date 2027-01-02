@@ -18,6 +18,8 @@
 
 **Evening chime:** 2:20 into a game and then every 9 minutes, speakers on the traffic lights play a tune, and the street stops for 17 seconds. How it works: The evening chime in `docs/WORLD.md`
 
+**Building sites:** seven towers are going up in the square mile, and their cranes carry you from the street to the top floor. How it works: Building sites in `docs/WORLD.md`
+
 **Behind the windows:** somebody is home. They type, cook, dance, nap and watch television, lamps go on and off over the whole skyline, and right outside a window you overhear what they think. How it works: Rooms behind windows in `docs/NIGHT.md`
 
 **On the walls:** window washers in cradles and glass elevators go up and down the towers, and carry you. How it works: Cradles and glass elevators in `docs/WORLD.md`

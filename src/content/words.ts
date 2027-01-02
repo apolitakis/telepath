@@ -65,12 +65,6 @@ export function thoughtOf(m: Mind, turn: number): string {
   return from[turn % from.length];
 }
 
-/** What the crew of a building site thinks: whoever sits in the crane, and whoever welds on the top floor. */
-export const CREW: Readonly<Record<string, readonly string[]>> = {
-  sit: ['Up. Down. Nobody knows where they want it.', 'A hundred meters up and no toilet.', 'Left a bit. No, my left.', 'I can see my house. The lights are off.', 'Nobody ever waves at the crane.', 'The load got heavier. How did it get heavier?'],
-  wash: ['Don’t look at the light.', 'Two more, then soup.', 'This one holds. This one has to hold.', 'Who builds thirty floors with four people?', 'Somebody will live right here.'],
-};
-
 /** What people think at home and at work, by what they are doing: see `CLIPS` in src/render/rooms/plan.ts. Each with the emotion that colors it. */
 export const INDOORS: Record<string, readonly [Feeling, readonly string[]]> = {
   type: ['anger', ['Per my last email.', 'Who changed this cell?', 'Saved. Did I save?', 'Nobody will read page nine.', 'Almost done. Almost.', 'It was due yesterday.']],
@@ -78,6 +72,9 @@ export const INDOORS: Record<string, readonly [Feeling, readonly string[]]> = {
   call: ['calm', ['Just say yes.', 'She’s going to ask about the rent.', 'Mm-hm. Mm-hm.', 'I already told them that.', 'Hang up first. No, you.']],
   talk: ['calm', ['They aren’t listening.', 'Say it slower.', 'Good point. My point.', 'Don’t mention the budget.']],
   present: ['fear', ['Next slide. Please work.', 'Why is the director smiling?', 'Breathe. Three more slides.', 'I forgot the number.']],
+  // On a building site: whoever sits in the crane, and whoever welds on the top floor.
+  sit: ['longing', ['Up. Down. Nobody knows where they want it.', 'A hundred meters up and no toilet.', 'Left a bit. No, my left.', 'I can see my house. The lights are off.', 'Nobody ever waves at the crane.', 'It got heavier. How did it get heavier?']],
+  wash: ['calm', ['Don’t look at the light.', 'Two more, then soup.', 'This one holds. This one has to hold.', 'Who builds thirty floors with four people?', 'Somebody will live right here.']],
   window: ['longing', ['It looks warmer over there.', 'That light is always on.', 'I should call my sister.', 'So many windows.', 'I used to know that street.']],
   waves: ['calm', ['Somebody is out there. Flying!', 'Nobody will believe this.', 'Hello! Hello up there!', 'Is it always this high up?']],
   scroll: ['longing', ['One more, then bed.', 'They’re in Kyoto again.', 'Seen at 9:14. No answer.', 'Why am I still awake?', 'I had that haircut.']],

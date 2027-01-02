@@ -334,7 +334,7 @@ export function craneArm(s: Site): Shape {
   out.box(-1.35, 0, -0.75, 1.35, high, 0.75, paint, 0.03);
   // One walks along its top.
   for (const [a, b] of [[1.35, long], [-back, -1.35]]) { out.box(a, high + 0.03, -0.3, b, high + 0.055, 0.3, STEEL, 0); }
-  for (const k of [-1, 1]) out.box(1.4, -0.075, k * half - 0.03, long - 0.1, -0.045, k * half + 0.03, glow(strip), 0);
+  for (const k of [-1, 1]) out.box(1.9, -0.07, k * half - 0.02, long - 0.1, -0.045, k * half + 0.02, glow(blend(strip, 0, 0.4)), 0);
   out.box(long - 0.06, -0.1, -half - 0.05, long + 0.06, high + 0.1, half + 0.05, YELLOW, 0.01);
   // Weights of concrete at the back, and the winch.
   for (let i = 0; i < 4; i++) out.box(-back + 0.1 + i * 0.62, -1.7, -0.95, -back + 0.66 + i * 0.62, high - 0.25, 0.95, { mat: 'concrete', color: i % 2 ? 0x8a8880 : 0x7c7a72 }, 0.03);
@@ -392,7 +392,8 @@ export function craneLoad(s: Site): Shape {
     for (const x of [-w + 0.05, w - 0.05]) out.tube([[x, 2.5, -d + 0.05], [x, 2.5, d - 0.05]], 0.026, YELLOW, 6);
     for (const x of [-0.4, 1.3]) out.box(x - 0.3, 2.42, -0.05, x + 0.3, 2.47, 0.05, glow(0xffdcae), 0.01);
     // What it brings, tied down.
-    for (const q of [-1, 1]) out.tube(curve([[CARGO_AT + q * g.w * 0.5, 0, -d + 0.1], [CARGO_AT + q * g.w * 0.5, g.h * 0.72, -g.d - 0.03], [CARGO_AT + q * g.w * 0.5, g.h * 0.72, g.d + 0.03], [CARGO_AT + q * g.w * 0.5, 0, d - 0.1]], 2), 0.014, { mat: 'paint', color: 0xb8481c }, 4);
+    const over = g.board ? g.h + 0.03 : 0.7;
+    for (const u of g.board ? [-0.55, -0.05] : [-0.35, 0.35]) out.tube([[CARGO_AT + u * g.w, 0, -d + 0.1], [CARGO_AT + u * g.w, over, -g.d - 0.03], [CARGO_AT + u * g.w, over, g.d + 0.03], [CARGO_AT + u * g.w, 0, d - 0.1]], 0.014, { mat: 'paint', color: 0xb8481c }, 4);
     if (g.board) {
       const u = CARGO_AT - g.w - 0.03, h = g.h + 0.06, arrow: Paint = { mat: 'paint', color: 0x1c1c1e };
       out.box(u - 0.02, 0, -g.d - 0.04, u, h, g.d + 0.04, PLY, 0);

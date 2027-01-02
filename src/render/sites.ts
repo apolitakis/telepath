@@ -47,7 +47,7 @@ export class Sites {
     g.setAttribute('at', this.at);
     g.setAttribute('arm', new InstancedBufferAttribute(new Float32Array(all.flatMap(({ crane: c }) => [c.long, c.seed % 97])), 2));
     g.setAttribute('moon', new InstancedBufferAttribute(new Float32Array(all.flatMap((s) => into(s, ...moonOf(s)))), 3));
-    g.setAttribute('weld', new InstancedBufferAttribute(new Float32Array(all.flatMap((s) => { const [x, z] = weldOn(s); return into(s, x + s.side * 0.33, s.top + 1.25, z); })), 3));
+    g.setAttribute('weld', new InstancedBufferAttribute(new Float32Array(all.flatMap((s) => { const [x, z] = weldOn(s); return into(s, x + s.side * 0.33, s.top + 1.08, z); })), 3));
     g.setAttribute('edge', new InstancedBufferAttribute(new Float32Array(all.flatMap((s) => { const a = (s.turn * Math.PI) / 180; return [Math.sin(a), Math.cos(a), s.top]; })), 3));
     g.instanceCount = all.length;
     const lights = new Mesh(g, shine(this.seconds));

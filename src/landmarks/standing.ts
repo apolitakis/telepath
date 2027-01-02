@@ -56,15 +56,20 @@ export class Standing {
     const home = new Vector3(of.at[0], 0, of.at[1]);
     this.group.position.copy(home);
     about.volumes.slice(0, VOLUMES).forEach(({ lo, cell, n }, i) => {
-      for (const k of ['a', 'b']) {
-        const t = new Data3DTexture(lists[`volume${i} ${k}`] as Uint16Array<ArrayBuffer>, n[0], n[1], n[2]);
-        t.type = HalfFloatType;
-        t.minFilter = t.magFilter = LinearFilter;
-        t.wrapS = t.wrapT = t.wrapR = ClampToEdgeWrapping;
-        t.needsUpdate = true;
-        this.textures.push(t);
-        uniforms[`light${k.toUpperCase()}${i}`].value = t;
+      // Both halves of a box's light lie side by side in one texture. Each as its own was 18 textures in a shader, and a Mac allows 16.
+      const [a, b] = ['a', 'b'].map((k) => lists[`volume${i} ${k}`] as Uint16Array<ArrayBuffer>);
+      const row = n[0] * 4, both = new Uint16Array(a.length * 2);
+      for (let from = 0; from < a.length; from += row) {
+        both.set(a.subarray(from, from + row), from * 2);
+        both.set(b.subarray(from, from + row), from * 2 + row);
       }
+      const t = new Data3DTexture(both, n[0] * 2, n[1], n[2]);
+      t.type = HalfFloatType;
+      t.minFilter = t.magFilter = LinearFilter;
+      t.wrapS = t.wrapT = t.wrapR = ClampToEdgeWrapping;
+      t.needsUpdate = true;
+      this.textures.push(t);
+      uniforms[`light${i}`].value = t;
       const from = vec(lo).add(home);
       (uniforms.volumeLo.value as Vector4[])[i].set(from.x, from.y, from.z, cell[0]);
       (uniforms.volumeHi.value as Vector4[])[i].set(from.x + cell[0] * (n[0] - 1), from.y + cell[1] * (n[1] - 1), from.z + cell[2] * (n[2] - 1), 1);

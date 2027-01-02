@@ -140,6 +140,34 @@ const climb: Sound = (m, t, options) => {
   hiss(m, out, t + 0.16, 'bandpass', 900, 2100, 1, 0.2, 0.2, 0.09);
 };
 
+/** Into the water: a slap, a deep gulp, and what was thrown up comes down again. `how` is the speed of the fall. */
+const splash: Sound = (m, t, options) => {
+  const hard = Math.min(1, 0.3 + (options.how ?? 5) / 20), out = voice(m, options, 0.2 + 0.15 * hard);
+  hiss(m, out, t, 'lowpass', 5200, 500, 0.7, 0.3 + 0.35 * hard, 0.5 + 0.5 * hard, 0.004);
+  tone(m, out, 'sine', t + 0.02, 120, 38, 0.24, 0.5 * hard);
+  hiss(m, out, t + 0.12, 'bandpass', 480, 1500, 2, 0.5, 0.35 * hard, 0.12);
+  for (let i = 0; i < 9; i++) {
+    const late = t + 0.3 + Math.random() * 0.75 * (0.5 + hard), hz = 500 + Math.random() * 1100;
+    tone(m, out, 'sine', late, hz, hz * 1.7, 0.035, 0.05 + 0.05 * hard);
+    hiss(m, out, late, 'bandpass', 3400, 1800, 1.5, 0.05, 0.1);
+  }
+};
+/** One arm through the water, left and right by turns. */
+const stroke: Sound = (m, t, options) => {
+  foot = -foot;
+  const how = options.how ?? 0.5, out = voice(m, { ...options, lean: foot * 0.3, volume: (options.volume ?? 1) * (0.45 + 0.55 * how) }, 0.1);
+  hiss(m, out, t, 'bandpass', 620 * vary(0.1), 1500, 1.1, 0.34, 0.42, 0.07);
+  hiss(m, out, t + 0.16, 'lowpass', 2600, 500, 0.8, 0.22, 0.24, 0.03);
+  for (let i = 0; i < 3; i++) { const hz = (420 + Math.random() * 700) * vary(0.1); tone(m, out, 'sine', t + 0.2 + Math.random() * 0.25, hz, hz * 1.6, 0.04, 0.07); }
+};
+/** Out of it, hand over hand, and dripping. */
+const haul: Sound = (m, t, options) => {
+  const out = voice(m, options, 0.14);
+  hiss(m, out, t, 'bandpass', 900, 2600, 0.8, 0.5, 0.45, 0.08);
+  for (let i = 0; i < 5; i++) { tone(m, out, 'sine', t + 0.1 + i * 0.3, 210 * vary(0.06), 95, 0.06, 0.28); hiss(m, out, t + 0.1 + i * 0.3, 'bandpass', 1700 * vary(0.1), 800, 1.3, 0.05, 0.3); }
+  for (let i = 0; i < 14; i++) { const late = Math.random() ** 1.5 * 2.2, hz = 700 + Math.random() * 1300; tone(m, out, 'sine', t + 0.3 + late, hz, hz * 1.5, 0.03, 0.06); }
+};
+
 /** Someone hits you: a dull blow, and your own ears close for a moment. */
 const hurt: Sound = (m, t, options) => {
   const { ctx } = m;
@@ -831,7 +859,7 @@ export type HitName = keyof typeof HITS;
 export const TASTE: { cast: CastName; hit: HitName } = { cast: 'word', hit: 'gasp' };
 
 export const SOUNDS = {
-  step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, soar, sink, climb: mixed(1.3, climb), hurt: mixed(1.2, hurt), out, crash, strain, back: mixed(0.8, back),
+  step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, soar, sink, climb: mixed(1.3, climb), splash: mixed(1.3, splash), stroke: mixed(1.1, stroke), haul, hurt: mixed(1.2, hurt), out, crash, strain, back: mixed(0.8, back),
   listen, unlisten: mixed(2.2, unlisten), door: mixed(1.4, door), locked, ding: mixed(0.8, ding), lift,
   cast: (m, t, options) => CASTS[TASTE.cast](m, t, options),
   jab: (m, t, options) => HITS[TASTE.hit](m, t, options),

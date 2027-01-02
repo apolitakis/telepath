@@ -62,7 +62,9 @@ export class MileStreets {
   /** Brings a tile, in small steps. What comes back takes it away again. */
   *add(plan: Mile): Generator<void, () => void> {
     const { props, lamps, houses, ns, ew } = plan;
-    const own: Streets = { strips: [], turning: [], x0: ns[0].at, x1: ns[ns.length - 1].at, z0: ew[0].at, z1: ew[ew.length - 1].at };
+    // The airport has no streets, so its ground says how far it goes.
+    const edge = (side: 'x0' | 'x1' | 'z0' | 'z1'): number => plan.ground.reduce((far, b) => (side.endsWith('0') ? Math.min(far, b[side]) : Math.max(far, b[side])), side.endsWith('0') ? 1e9 : -1e9);
+    const own: Streets = { strips: [], turning: [], x0: ns[0]?.at ?? edge('x0'), x1: ns.at(-1)?.at ?? edge('x1'), z0: ew[0]?.at ?? edge('z0'), z1: ew.at(-1)?.at ?? edge('z1') };
     const heaps: Heap[] = [], group = new Group();
     const cells = new Map<string, { file: string; turn: Matrix4 }[]>();
     const up = new Vector3(0, 1, 0);

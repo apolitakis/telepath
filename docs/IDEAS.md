@@ -576,3 +576,13 @@ Alex asked for doors wherever a player is meant to go inside, and for elevators 
 | Elevators that stop on a floor that isn't there | The strange one: once in a while the doors open on a hallway that somebody in the building remembers | Waiting. It wants a story first. The place for it is `takeLift` in `src/sim/lifts.ts` |
 
 Unproven until Alex plays: whether 7 seconds is the right time for a door to stay open, and whether going one floor up is what one expects
+
+## Round 37: what is the sea for, when you can fly?
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| A shore worth a trip | Lighthouses, a wheel, a gate in the water, docks and an airport. Each can be seen from the next one and landed on | **Keep.** It gives the edge of the map a reason, and every flight out there has a goal |
+| Ride along | Stand on a plane's back as it takes off, or on a container under a crane | Waiting. The trains show that it works, and planes already go by the same kind of clock. It needs wind that throws you off |
+| The lighthouses turn minds, not ships | The strange one: whoever the beam touches forgets the last few seconds. At night it sweeps over the quays, and guards who saw you lose you every eleven seconds | Waiting. It's the best reason yet to fight near the water, and it needs streets with guards out there |
+
+Unproven until Alex plays: whether anybody flies out to the sea without being sent there

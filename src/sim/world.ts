@@ -13,7 +13,7 @@ import { newRiders, PAIR, stepHoists, stepRiders, takeOthers, type Hoists, type 
 import { newPosts, stepPosts, type Posts, type Watch } from './posts.ts';
 import { jumped, newPassers, stepPassers, thin } from './passers.ts';
 import { stepChime } from './chime.ts';
-import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
+import { DT, eyeHeight, movePlayer, newPlayer, type Player, type Waters } from './player.ts';
 import { strike } from './lucid.ts';
 import { hurtPlayer, stepDown, stepHealth, type Cause } from './health.ts';
 import { stepLifts, takeLift, type Call } from './lifts.ts';
@@ -31,7 +31,7 @@ import { newSpike, stepSpike, type Spike } from './spike.ts';
 
 /** Something that just happened, for eyes, ears and hands. */
 export interface Happening {
-  what: 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'soar' | 'sink' | 'door' | 'locked' | 'back'
+  what: 'jump' | 'land' | 'dash' | 'climb' | 'splash' | 'stroke' | 'haul' | 'step' | 'soar' | 'sink' | 'door' | 'locked' | 'back'
     // An elevator opens to you, and lets you out somewhere else. How is the way you look then.
     | 'ding' | 'lift'
     // People: a footstep, words, a call to friends, taking aim, a shot, a bullet that lands, a fall, a shove, a lie that breaks.
@@ -123,6 +123,8 @@ export interface Place {
   hulls?: readonly Box[];
   /** The rest of a large map: its ground, its houses and all that stands there. People walk only where `reach` says. */
   far?: readonly Box[];
+  /** Where there is water to swim in. */
+  waters?: Waters;
   /** And what comes and goes with the player, where a map is too large to hold at once. */
   tiles?: Tiles;
   /** What stands near a place at a moment and is gone at another: cars that land and take off. Time is in seconds. */
@@ -336,7 +338,7 @@ export function doorAhead(w: World): Door | null {
 const HANDS = BUTTON.spike | BUTTON.left | BUTTON.right | BUTTON.next | BUTTON.prev | BUTTON.one | BUTTON.two | BUTTON.three | BUTTON.four | BUTTON.gun | BUTTON.load;
 
 /** How loud feet are, in meters of walking. */
-const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0, leap: 5, wall: 5, kickoff: 5, plunge: 0, slam: 26 } as const;
+const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0, leap: 5, wall: 5, kickoff: 5, plunge: 0, slam: 26, splash: 9, stroke: 4, haul: 3 } as const;
 
 /** Meters a second at which the ground gives way: a full leap, or less of a fall when you throw yourself down. */
 const BREAKS = 17;
@@ -368,7 +370,7 @@ export function step(w: World, input: InputFrame): void {
       p.pressed = input.buttons & ~p.held;
       p.held = input.buttons;
       p.vx = p.vz = 0;
-    } else movePlayer(w.space, p, input, racing(w) ? { ...gaitOf(w, (input.buttons & BUTTON.listen) !== 0), fly: true, frail: false, grown: atLeastPlain(w.growth) } : gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
+    } else movePlayer(w.space, p, input, { ...gaitOf(w, (input.buttons & BUTTON.listen) !== 0), waters: w.place.waters, ...(racing(w) ? { fly: true, frail: false, grown: atLeastPlain(w.growth) } : {}) }, (what, how) => {
       // Creeping is nearly silent, and running isn't.
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));

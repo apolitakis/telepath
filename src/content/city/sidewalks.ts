@@ -39,6 +39,8 @@ const CURB: Record<DistrictId, Often> = {
   works: { hydrant: 3, bin: 1, cone: 5, barrier: 5, bollard: 3, reel: 3 },
   heights: { hydrant: 2, bin: 4, postbox: 3, busstop: 5, booth: 2, parkmeter: 1, charger: 2 },
   park: { bin: 3, hydrant: 1, busstop: 1, toro: 1 },
+  airport: { bin: 3, bollard: 4, cone: 3, barrier: 2 },
+  docks: { cone: 4, barrier: 4, bollard: 2, hydrant: 1 },
 };
 /** With their backs to a wall. */
 const WALL: Record<DistrictId, Often> = {
@@ -51,6 +53,8 @@ const WALL: Record<DistrictId, Often> = {
   works: { dumpster: 4, tyres: 3, reel: 4, gas: 3, vending: 2, battery: 1, extinguisher: 2, larder: 2, fridge: 1, stool: 1 },
   heights: { vending: 3, bench: 3, tub: 3, canbin: 3, newsrack: 1, gas: 1, lockers: 1, waiting: 2, mangashelf: 1, fridge: 1, moleride: 1, extinguisher: 1 },
   park: { bench: 4, vending: 1, jizo: 1 },
+  airport: { bench: 2, vending: 3, waiting: 2 },
+  docks: { tyres: 3, reel: 3, dumpster: 2 },
 };
 /** In alleys between houses, where nobody looks. */
 const ALLEY: Record<DistrictId, Often> = {
@@ -63,6 +67,8 @@ const ALLEY: Record<DistrictId, Often> = {
   works: { reel: 4, tyres: 4, dumpster: 4, gas: 3, battery: 2, barrier: 2, crate: 2, pallet: 3, larder: 1, quiettent: 1 },
   heights: { dumpster: 4, bags: 4, gas: 2, canbin: 2, battery: 2, tub: 2, fridge: 1, moleride: 1, massage: 1, pallet: 1, quiettent: 1 },
   park: { dumpster: 1, bags: 1 },
+  airport: { dumpster: 1, battery: 2 },
+  docks: { pallet: 3, reel: 2, tyres: 2, dumpster: 1 },
 };
 
 const list = (of: Often): readonly (readonly [ItemId, number])[] => {

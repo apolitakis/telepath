@@ -25,7 +25,7 @@ export const SPREAD = [[2, 1], [0, 2], [0, 1]] as const;
 
 /** Every side of the block that can be seen, each with its place in the light map. The game and the light baker share it. */
 export function facesOf(boxes: readonly Box[], sheet: Sheet): { faces: Face[]; height: number } {
-  const solid = boxes.filter((b) => !b.hidden && !b.soft && !b.clear);
+  const solid = boxes.filter((b) => !b.hidden && !b.soft && !b.clear && !b.plan);
   // Only what stands over the same few meters of ground can cover a point.
   const SPAN = 8;
   const near = new Map<number, Box[]>();
@@ -40,7 +40,8 @@ export function facesOf(boxes: readonly Box[], sheet: Sheet): { faces: Face[]; h
     (near.get(key(p[0], p[2])) ?? []).some((b) => b !== but && p[0] > b.x0 && p[0] < b.x1 && p[1] > b.y0 && p[1] < b.y1 && p[2] > b.z0 && p[2] < b.z1);
   const faces: Face[] = [];
   boxes.forEach((b, i) => {
-    if (b.hidden || b.soft || b.skin === 'glass') return;
+    // What has an outline of its own is drawn by itself, see src/render/outlined.ts.
+    if (b.hidden || b.soft || b.plan || b.skin === 'glass') return;
     for (const axis of [0, 1, 2] as const) {
       const [ku, kv] = SPREAD[axis];
       const [u0, u1, v0, v1] = [lo(b, ku), hi(b, ku), lo(b, kv), hi(b, kv)];

@@ -1,7 +1,8 @@
 import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, Vector4, WebGLCubeRenderTarget, type BufferGeometry, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { cityLanes } from '../content/city/index.ts';
-import { mile, mileLanes, mileSigns } from '../content/mile/index.ts';
+import { SHINES } from '../content/city/shore/index.ts';
+import { mile, mileLanes, mileSigns, type Mile } from '../content/mile/index.ts';
 import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
 import { growCity } from '../lab/art/grow/city.ts';
@@ -12,9 +13,11 @@ import { Lights } from './lights.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { CityLight, ISLAND_LIGHT, mileUniforms } from './mile-light.ts';
 import { CityStream } from './city-stream.ts';
+import { cityWater } from './water.ts';
 import { FarCity } from './far-city.ts';
 import { IslandStream } from './island/stream.ts';
 import { MileStreets } from './mile-streets.ts';
+import { Shore } from './shore.ts';
 import { growSignage } from './signage.ts';
 import { spills } from './lots.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
@@ -93,11 +96,14 @@ export class NightCity {
       const ground = mileGround(around, area), streets = new MileStreets(area), light = (this.light = new CityLight(renderer, 4096)), far = new FarCity(renderer);
       for (const steps = streets.add(around); !steps.next().done;);
       light.add(around, [...many.lamps, ...spills()], area);
-      light.widen([around]);
-      this.stream = new CityStream(renderer, area, { city, streets, traffic: this.traffic, light, far }, ground);
+      const shore = new Shore(renderer), lit = { lamps: [], houses: [], props: [], floods: SHINES, solids: [] } as unknown as Mile;
+      light.add(lit, []);
+      light.widen([around, lit]);
+      shore.lanterns([around], false);
+      this.stream = new CityStream(renderer, area, { city, streets, traffic: this.traffic, light, far, shore }, ground);
       this.ground = this.stream.ground;
       this.lights = new Lights();
-      this.group.add(ground, many.object, streets.group, this.stream.group, this.lights.object);
+      this.group.add(ground, many.object, streets.group, this.stream.group, this.lights.object, cityWater(area));
     }
     if (area.island) {
       this.light = new CityLight(renderer, 4096, ISLAND_LIGHT);

@@ -1,4 +1,5 @@
 import type { Space } from '../sim/solid.ts';
+import { PLAIN_TOP } from '../sim/flight.ts';
 import type { Player } from '../sim/player.ts';
 import type { Eyes } from '../render/view.ts';
 
@@ -72,9 +73,11 @@ export class Behind {
     this.lean(eyes.yaw, p, dt);
     const speed = Math.hypot(p.vx, p.vy, p.vz);
     const quick = this.aloft ? Math.max(0, Math.min(1, (speed - 15) / 17)) : 0;
+    // What upgrades add to the top speed has to be seen too.
+    const more = this.aloft ? Math.max(0, Math.min(1, (speed - PLAIN_TOP) / PLAIN_TOP)) : 0;
     const lies = this.aloft ? Math.max(0, Math.min(1, (speed - 5) / 10)) : 0;
     const tilt = -this.bank * TILT[rush];
-    this.wide = toward(this.wide, quick * [0, 11, 22][rush], 4, dt);
+    this.wide = toward(this.wide, quick * [0, 11, 22][rush] + more * [0, 7, 12][rush], 4, dt);
     const view = { ...eyes, wide: this.wide, roll: eyes.roll + tilt };
     if (this.out === 0) {
       this.clear = 99;
@@ -85,7 +88,7 @@ export class Behind {
     for (const [axis, v] of [['x', p.vx], ['y', p.vy], ['z', p.vz]] as const) this.lag[axis] = toward(this.lag[axis], this.aloft ? v * 0.034 : 0, 3.2, dt);
     this.high = toward(this.high, lies * ABOVE, 3, dt);
     const over = OVER + this.high;
-    this.far = toward(this.far, Math.max(1, FAR[level]) * (1 + quick * 0.22), 3, dt);
+    this.far = toward(this.far, Math.max(1, FAR[level]) * (1 + quick * 0.22 + more * 0.16), 3, dt);
     const [s, c, flat, rise] = [Math.sin(eyes.yaw), Math.cos(eyes.yaw), Math.cos(eyes.pitch), Math.sin(eyes.pitch)];
     const from = { x: feet.x, y: feet.y + 1.25, z: feet.z };
     const to = {

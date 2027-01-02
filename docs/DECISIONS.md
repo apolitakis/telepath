@@ -464,3 +464,5 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Finding changes a street for good,** as a filter over its own colors. Alex ruled out paint that stays
 - **Lightning goes from person to person,** never from the hand, and carries the feeling along
 - **Saved twice,** in the browser and on the private page, since Alex plays on two computers
+- **Flight tops out at 72 m/s instead of 55,** at Tempo 20, and level 10 stays at 34. Alex, 2 January 2027: "flying top speed could also stand to be a little higher (but scale with power that you build up over the course of the game)". Past 34 a turn grips better, the view widens and the wind gets louder
+- **A Platinum medal per time trial,** for upgraded flight. Gold is measured at level 10 and gets easy with more Tempo, which is the reward, so those who have grown need a goal too. Flying everyone at the same speed would have taken away what they earned

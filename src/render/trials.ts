@@ -22,7 +22,7 @@ export interface Guide {
   ghost: Track | null;
 }
 
-const MEDALS = [0x8a8f98, 0xe08a4c, 0xdfe9f5, 0xffc531].map((c) => new Color(c));
+const MEDALS = [0x8a8f98, 0xe08a4c, 0xdfe9f5, 0xffc531, 0x7fe9ff].map((c) => new Color(c));
 const LOOSE: Manner = { life: [0.7, 2.2], size: 0.014, speed: 1, drag: 1.5, fall: -0.2, stray: 0.5, flicker: 0.2, hot: 0, glow: 1.05, neon: true };
 const SPARK: Manner = { life: [0.3, 1.1], size: 0.014, speed: 1, drag: 1.3, fall: 3, stray: 0.05, flicker: 0.4, hot: 0.7, glow: 3.2 };
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);

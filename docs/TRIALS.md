@@ -25,6 +25,6 @@ Races through the air, from markers in the Crossing and the streets around it. `
 
 1. Add it to `COURSES` with any medal times
 2. `node tools/fly.ts <id>` says how long the pilot takes, where it gets stuck and how low Focus runs
-3. Gold is the pilot's time and 15% more, silver 40%, the limit 85%
+3. Gold is the pilot's time and 15% more, silver 40%, the limit 85%. Platinum is the time of `LEVEL=15 node tools/fly.ts <id>` and about 15% more, so it asks for a Tempo of about 15, where flight is half again as fast
 4. `npx vitest run tests/trials.test.ts` checks that it can be flown, that its gates have room and that its marker stands free
 5. Look at it: `node tools/play.ts "map=crossing" "race <id>, fly 300, shot"`. `fly` lets the pilot steer

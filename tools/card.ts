@@ -49,11 +49,12 @@ function count(): void {
 
 const asked = process.argv.slice(2).map(Number);
 const [server, browser] = await Promise.all([serve(), launch()]);
+// The surfaces of walls are kept as large as the level says that the game starts with.
 // What the screen itself takes is left out by keeping it small.
 const page = await browser.newPage({ viewport: { width: 480, height: 270 } });
 page.setDefaultTimeout(240_000);
 await page.addInitScript(count);
-await openGame(page, server.url, 'map=crossing&lesson=none&set=pictures:0');
+await openGame(page, server.url, `map=crossing&lesson=none&set=pictures:${asked[0] ?? 2}`);
 for (const level of asked.length ? asked : [0, 1, 2, 3]) {
   const seen: string[] = [];
   for (const at of WALK) {

@@ -142,12 +142,12 @@ def make(m, size, build, paint, back=False, scale='SCALE'):
         for k in [k for k in w.parts if k.startswith(getattr(m, 'HIDE', ()))]:
             hidden.parts.setdefault(k, []).extend(w.parts.pop(k))
     v, nc, f, mat, names = bake.soup(w)
-    # the other side of a thin sheet, like a leaf, is named `twin-` and shares its picture
+    # the other side of a thin sheet, like a leaf, is named `twin-` and shares its picture. What got the same material after `twin` comes later in the list, and has one side
     far_side = np.array([n.startswith('twin-') for n in names])[mat]
     twins = None
     if far_side.any():
         of = np.array([next((j for j, q in enumerate(names) if n == 'twin-' + q), -1) for n in names])
-        twins = (nc[far_side], f[far_side], np.concatenate([np.nonzero(mat == of[k])[0] for k in np.nonzero(of >= 0)[0]]))
+        twins = (nc[far_side], f[far_side], np.concatenate([np.nonzero(mat == of[k])[0][:np.sum(mat == k)] for k in np.nonzero(of >= 0)[0]]))
         new = np.cumsum(~far_side) - 1
         twins = (*twins[:2], new[twins[2]])
         nc, f, mat = nc[~far_side], f[~far_side], mat[~far_side]

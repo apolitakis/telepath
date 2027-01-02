@@ -316,6 +316,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Twenty-eight red paper lanterns hang around the hole over the crossing,** so that the ring is seen from the street and from the air. They are the one strong color up there
 - **Light models wear the whole one's pictures.** Theirs were the same pictures, smaller, which the graphics card makes by itself. 17 MB less on the page, and about 700 pictures fewer to open
 
+## 2 January 2027: the roofs of the crossing
+
+- **Roofs come next,** since players fly and a count of props found the podiums, the garage's top deck and two low roofs almost bare
+- **What people keep up there, not only machines:** homing pigeons, vegetables in fish boxes, washing, a tent of foil for somebody who wants to dream unheard
+- **Real cooling towers replace three boxes with slits.** Two lattice masts have cupboards that say Now listening
+
 ## The city of 25 square miles
 
 - **Rules instead of files.** A tile of 400 meters is worked out from its place when you come near. That costs 6 MB instead of 95 GB, and the whole city fits on the page. Undo means baking, place by place

@@ -19,11 +19,13 @@ const HALLWAY = ['escfoot', 'escrun', 'eschead', 'photobooth1', 'photobooth2', '
   'foodstall1', 'foodstall2', 'foodback1', 'foodback2', 'foodtable1', 'foodtable2', 'traypoint', 'moleride'];
 /** On the skywalk over it. */
 const SKYWALK = ['fortune', 'busker', 'viewer', 'walkpost', 'umbrellarack', 'shrine'];
+/** What people keep on roofs. */
+const ROOFS = ['pigeonloft', 'roofgarden', 'quiettent', 'laundry', 'coolingtower', 'mast'];
 /** What has a light file beside it, for the ones far away. */
 const LIGHT = new Set(['arcade1', 'arcade2', 'arcade3', 'arcade4', 'archive1', 'archive2', 'bags', 'barrier', 'battery', 'beerfridge', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'catch', 'cctv', 'chair', 'chiller', 'clerk1', 'clerk2', 'condiments', 'cone', 'cooler', 'coupe', 'crane', 'crate', 'dish', 'doorgun', 'downpipe', 'dumpster', 'extinguisher', 'fishtank', 'frontdesk', 'fruit', 'gas', 'gate', 'greens', 'gun', 'gunship', 'hands', 'hatwall', 'hood', 'hovertank', 'hydrant', 'keepshelf', 'kei', 'keys', 'kioskwall', 'lampwall', 'lantern', 'larder', 'lift', 'lightbox', 'lockers', 'mangashelf', 'masks', 'mealticket', 'memory1', 'memory2', 'memory3', 'menutags', 'meter', 'name1', 'name2', 'name3', 'name4', 'name5', 'name6', 'newsrack', 'noren', 'parts', 'patrol', 'pendant', 'post1', 'post2', 'postbox', 'prep', 'prizecase', 'railing', 'range', 'rack1', 'rack2', 'reader', 'records', 'roofbar', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'skewers', 'snacks', 'sorting', 'spices', 'steamer', 'stool', 'streetlamp', 'sweets', 'tank', 'tankgun', 'tankturret', 'taxi', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'tvwall', 'tyres', 'van', 'vending', 'worksite', 'wallfan', 'wallmap', 'wallpics', 'workbench', 'wreck']);
 /** Cars that fly. Each has a paint of its own: see src/render/traffic.ts. */
 const FLEET = new Set<string>(FLYERS);
-for (const f of [...FLEET, ...STATION, ...HALLWAY, ...SKYWALK]) LIGHT.add(f);
+for (const f of [...FLEET, ...STATION, ...HALLWAY, ...SKYWALK, ...ROOFS]) LIGHT.add(f);
 /** Every gun in its parts. What belongs together is in src/render/armory.ts. */
 export const ARMORY = ['pistol', 'pistol-slide', 'pistol-mag', 'revolver', 'revolver-drum', 'revolver-arm', 'revolver-rounds', 'revolver-loader', 'revolver-hammer', 'twin', 'twin-bolt', 'shotgun', 'shotgun-pump', 'shell', 'carbine', 'carbine-mag', 'carbine-bolt', 'rifle', 'rifle-bolt', 'rifle-mag', 'dart', 'dart-barrel', 'dart-needle'];
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */

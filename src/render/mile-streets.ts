@@ -1,6 +1,6 @@
 import { Box3, BoxGeometry, BufferAttribute, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, Sphere, Vector3, type Frustum } from 'three';
 import type { Area } from '../content/area.ts';
-import { frontsOf, mile, placeOf, type Piece } from '../content/mile/index.ts';
+import { frontsOf, placeOf, type Mile, type Piece } from '../content/mile/index.ts';
 import { streetFront } from './dress/mile.ts';
 import { placeShape, wheel } from './dress/places.ts';
 import type { Shape } from './dress/shape.ts';
@@ -22,21 +22,32 @@ const CELL = 50;
 
 interface Strip { shape: () => Shape; reach: readonly number[]; ball: Sphere; now: { mesh: Mesh; heap: Heap | null } | null }
 
-/** What stands in the streets of the square mile: lamps, cars, trees and small things from their files, and the shops, which are built as you come near. */
+/** One tile's worth, and where it lies. */
+interface Streets { strips: Strip[]; turning: ((seconds: number) => void)[]; x0: number; z0: number; x1: number; z1: number }
+
+/** What stands in the streets of the city: lamps, cars, trees and small things from their files, and the shops, which are built as you come near. */
 export class MileStreets {
   readonly group = new Group();
   private readonly scatter = new Scatter();
-  private readonly lawn = new Lawn(mile().ground);
-  private readonly strips: Strip[] = [];
+  private readonly lawn = new Lawn();
+  private readonly tiles = new Set<Streets>();
   private readonly paint: ShaderMaterial;
   private readonly last = new Vector3(1e9, 0, 0);
   private wanted: Strip[] = [];
-  private readonly turning: ((seconds: number) => void)[] = [];
   private level = 1;
+  /** A tile came since the nearest fronts were last picked. */
+  private fresh = false;
 
   constructor(area: Area) {
     this.paint = milePaint(area);
-    const { props, lamps, houses } = mile();
+    this.group.add(this.scatter.group, this.lawn.mesh);
+  }
+
+  /** Brings a tile, in small steps. What comes back takes it away again. */
+  *add(plan: Mile): Generator<void, () => void> {
+    const { props, lamps, houses, ns, ew } = plan;
+    const own: Streets = { strips: [], turning: [], x0: ns[0].at, x1: ns[ns.length - 1].at, z0: ew[0].at, z1: ew[ew.length - 1].at };
+    const heaps: Heap[] = [], group = new Group();
     const cells = new Map<string, { file: string; turn: Matrix4 }[]>();
     const up = new Vector3(0, 1, 0);
     for (const p of props) {
@@ -46,13 +57,18 @@ export class MileStreets {
       if (list) list.push({ file: p.file, turn });
       else cells.set(key, [{ file: p.file, turn }]);
     }
-    for (const list of cells.values()) this.scatter.add(list);
+    yield;
+    for (const list of cells.values()) {
+      heaps.push(this.scatter.add(list));
+      yield;
+    }
     for (const house of houses) frontsOf(house).forEach(([x, z, turn, long], side) => {
       if (house.sides[side] === 'joined') return;
       const a = (turn * Math.PI) / 180;
-      this.strips.push({ shape: () => streetFront(house, side), reach: NEAR, ball: new Sphere(new Vector3(x + (Math.cos(a) * long) / 2, 2.5, z - (Math.sin(a) * long) / 2), long / 2 + 3), now: null });
+      own.strips.push({ shape: () => streetFront(house, side, plan), reach: NEAR, ball: new Sphere(new Vector3(x + (Math.cos(a) * long) / 2, 2.5, z - (Math.sin(a) * long) / 2), long / 2 + 3), now: null });
     });
-    for (const o of mile().open) {
+    yield;
+    for (const o of plan.open) {
       if (o.kind === 'parking') continue;
       const place = placeOf(o);
       // A few pieces at a time, so that no frame has to wait for a whole market.
@@ -62,22 +78,37 @@ export class MileStreets {
           const wide = Math.hypot(p.w, p.d) / 2 + 2;
           around.expandByPoint(new Vector3(p.x - wide, 0, p.z - wide)).expandByPoint(new Vector3(p.x + wide * (p.kind === 'string' ? 2 : 1), p.h * 1.3 + 3, p.z + wide * (p.kind === 'string' ? 2 : 1)));
         }
-        this.strips.push({ shape: () => placeShape(place, some), reach: FAR, ball: around.getBoundingSphere(new Sphere()), now: null });
+        own.strips.push({ shape: () => placeShape(place, some), reach: FAR, ball: around.getBoundingSphere(new Sphere()), now: null });
       }
-      for (const p of place.pieces) if (p.kind === 'wheel') this.turning.push(this.turn(p));
+      for (const p of place.pieces) if (p.kind === 'wheel') own.turning.push(this.turn(p, group));
+      yield;
     }
-    this.group.add(this.scatter.group, this.lawn.mesh, bulbs(lamps));
+    group.add(bulbs(lamps));
+    const cut = this.lawn.add(plan.ground);
+    this.group.add(group);
+    this.tiles.add(own);
+    this.fresh = true;
+    return () => {
+      this.tiles.delete(own);
+      for (const s of own.strips) if (s.now) this.drop(s);
+      const gone = new Set(own.strips);
+      this.wanted = this.wanted.filter((s) => !gone.has(s));
+      for (const h of heaps) this.scatter.remove(h);
+      cut();
+      this.group.remove(group);
+      group.traverse((m) => m instanceof Mesh && m.geometry.dispose());
+    };
   }
 
   /** A big wheel and its cabins, which stay upright. */
-  private turn(p: Piece): (seconds: number) => void {
+  private turn(p: Piece, group: Group): (seconds: number) => void {
     const { rim, cabin, r, many } = wheel(p);
     const around = shapeMesh(rim, this.paint), first = shapeMesh(cabin, this.paint), hub = new Group();
     const cabins = Array.from({ length: many }, () => new Mesh(first.geometry, this.paint));
     hub.position.set(p.x, p.h * 0.5, p.z);
     hub.rotation.y = (p.turn * Math.PI) / 180;
     hub.add(around, ...cabins);
-    this.group.add(hub);
+    group.add(hub);
     return (seconds) => {
       const now = seconds * 0.045;
       around.rotation.z = now;
@@ -91,7 +122,7 @@ export class MileStreets {
 
   /** Call it once a frame. Builds the nearest fronts, a few at a time, or all of them at once after a jump. */
   update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number): void {
-    for (const turn of this.turning) turn(seconds);
+    for (const t of this.tiles) for (const turn of t.turning) turn(seconds);
     this.tend(eye, level);
     this.lawn.update(eye, level);
     this.scatter.update(eye, seen, wet, [0.006, 0.0025, 0.0012][level], SMALL[level]);
@@ -99,12 +130,20 @@ export class MileStreets {
 
   private tend(eye: Vector3, level: number): void {
     const moved = this.last.distanceToSquared(eye), jumped = moved > 3600;
-    if (moved > 16 || level !== this.level) {
+    if (moved > 16 || level !== this.level || this.fresh) {
+      this.fresh = false;
       this.level = level;
       this.last.copy(eye);
       const away = ({ ball }: Strip): number => ball.center.distanceTo(eye) - ball.radius;
-      for (const s of this.strips) if (s.now && away(s) > s.reach[level] + 30) this.drop(s);
-      this.wanted = this.strips.filter((s) => !s.now && away(s) < s.reach[level] + 10).toSorted((a, b) => away(b) - away(a));
+      this.wanted = [];
+      for (const t of this.tiles) {
+        // Most tiles have nothing within reach, and a few hundred meters more than the reach to drop what they had.
+        if (Math.hypot(Math.max(t.x0 - eye.x, 0, eye.x - t.x1), Math.max(t.z0 - eye.z, 0, eye.z - t.z1)) > FAR[level] + 300) continue;
+        for (const s of t.strips) {
+          if (!s.now) { if (away(s) < s.reach[level] + 10) this.wanted.push(s); } else if (away(s) > s.reach[level] + 30) this.drop(s);
+        }
+      }
+      this.wanted.sort((a, b) => away(b) - away(a));
     }
     const until = performance.now() + (jumped ? 1e5 : SPARE);
     while (this.wanted.length && performance.now() < until) this.build(this.wanted.pop()!);
@@ -127,8 +166,9 @@ export class MileStreets {
   }
 }
 
+let bulb: ShaderMaterial | null = null;
 /** What burns in every street lamp. It is never smaller than a pixel or so, so that whole streets show as strings of light from far away. */
-function bulbs(lamps: ReturnType<typeof mile>['lamps']): Mesh {
+function bulbs(lamps: Mile['lamps']): Mesh {
   const unit = new BoxGeometry(1, 1, 1);
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', unit.getAttribute('position'));
@@ -141,7 +181,7 @@ function bulbs(lamps: ReturnType<typeof mile>['lamps']): Mesh {
   g.setAttribute('at', new InstancedBufferAttribute(at, 4));
   g.setAttribute('tint', new InstancedBufferAttribute(tint, 3));
   g.instanceCount = lamps.length;
-  const mesh = new Mesh(g as InstancedBufferGeometry & { attributes: { position: BufferAttribute } }, new ShaderMaterial({
+  const mesh = new Mesh(g as InstancedBufferGeometry & { attributes: { position: BufferAttribute } }, (bulb ??= new ShaderMaterial({
     uniformsGroups: [sharedBlock], uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec4 at;
@@ -164,7 +204,10 @@ function bulbs(lamps: ReturnType<typeof mile>['lamps']): Mesh {
       flat varying vec3 vGlow;
       ${LIGHT_PARS}
       void main() { gl_FragColor = vec4(hazed(vGlow, distance(cameraPosition, vPlace)), 1.0); }`,
-  }));
-  mesh.frustumCulled = false;
+  })));
+  const all = new Box3();
+  for (const { x, z } of lamps) all.expandByPoint(new Vector3(x, 7, z));
+  g.boundingSphere = all.getBoundingSphere(new Sphere());
+  g.boundingSphere.radius += 3;
   return mesh;
 }

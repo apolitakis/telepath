@@ -1,3 +1,4 @@
+import { streetPaint, type StreetPaint } from './markings.ts';
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Group, IcosahedronGeometry, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, TubeGeometry, Vector3, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { NOWHERE, type Area } from '../content/area.ts';
 import { SPREAD, type Face } from '../content/faces.ts';
@@ -28,7 +29,7 @@ const CURB = 0.35;
 const THIN = 1.2;
 
 /** What a map's own walls and floors look like: every side of every box, with its skin and its place in the light. */
-export interface Ground { faces: readonly Face[]; boxes: readonly Box[]; width: number; rows: number }
+export interface Ground { faces: readonly Face[]; boxes: readonly Box[]; width: number; rows: number; /** The streets on it, out in the city. */ paint?: StreetPaint }
 
 interface Crater { sheets: { mesh: Mesh<PlaneGeometry, ShaderMaterial>; spot: Spot }[]; picture: WebGLRenderTarget; age: number; wide: number; at: Vector3; runs: { x: number; z: number; far: number; sent: number }[] }
 
@@ -57,7 +58,7 @@ export class Craters {
   private level: (typeof LEVELS)[number] = LEVELS[2];
   private area: Area | null = null;
   private ground: Ground | null = null;
-  private mile: Ground | null = null;
+  private mile: ((x: number, z: number) => readonly Ground[]) | null = null;
 
   constructor(renderer: WebGLRenderer, sparks: Sparks) {
     this.press = new FracturePress(renderer);
@@ -73,14 +74,14 @@ export class Craters {
     this.level = LEVELS[level];
   }
 
-  /** Another map, with other walls. `mile` are the streets around it. */
-  enter(area: Area, ground: Ground, mile: Ground | null): void {
+  /** Another map, with other walls. `mile` knows the streets around a place out in the city. */
+  enter(area: Area, ground: Ground, mile: ((x: number, z: number) => readonly Ground[]) | null): void {
     if (this.area !== area) this.reset();
     [this.area, this.ground, this.mile] = [area, ground, mile];
     // One of each kind waits unseen, so that the first blow finds its shader ready.
     if (this.group.children.some((m) => m.userData.area === area.id)) return;
     for (const far of mile ? [false, true] : [false]) {
-      const idle = new Mesh(this.sheet, craterPaint(far ? streetsOf(area) : area, newSpot(), far));
+      const idle = new Mesh(this.sheet, craterPaint(far ? streetsOf(area) : area, newSpot(), far ? NO_STREETS : null));
       idle.visible = false;
       idle.userData = { area: area.id, idle: true };
       this.group.add(idle);
@@ -143,15 +144,15 @@ export class Craters {
   private sheetsAround(space: Space, at: Vector3, wide: number, under: Box): Sheet[] {
     const out: Sheet[] = [];
     const c = [at.x, at.y, at.z];
-    for (const [ground, light] of [[this.ground, 0], [this.mile, 1]] as const) {
-      for (const f of ground?.faces ?? []) {
-        const box = ground!.boxes[f.box];
+    for (const [ground, light] of [[this.ground, 0] as const, ...(this.mile?.(at.x, at.z) ?? []).map((g) => [g, 1] as const)]) {
+      if (ground) for (const f of ground.faces) {
+        const box = ground.boxes[f.box];
         if (box.own || box.hidden || box.clear || !STONE.has(f.skin)) continue;
         const [ku, kv] = SPREAD[f.axis];
         const lo = [Math.max(f.u0, c[ku] - wide), Math.max(f.v0, c[kv] - wide)];
         const hi = [Math.min(f.u1, c[ku] + wide), Math.min(f.v1, c[kv] + wide)];
         if (hi[0] - lo[0] < 0.02 || hi[1] - lo[1] < 0.02) continue;
-        const sheet: Sheet = { axis: f.axis, sign: f.sign, at: f.at, lo, hi, skin: skinNumber(f.skin), light, face: f, width: ground!.width, rows: ground!.rows, far: 0 };
+        const sheet: Sheet = { axis: f.axis, sign: f.sign, at: f.at, lo, hi, skin: skinNumber(f.skin), light, face: f, width: ground.width, rows: ground.rows, paint: ground.paint, far: 0 };
         if (f.axis === 1) {
           // Through a thin floor the cracks show on the ceiling under it as well.
           const beneath = f.sign < 0 && box === under && at.y - f.at < THIN;
@@ -217,7 +218,7 @@ export class Craters {
     spot.light.value = s.light;
     spot.steps.value = this.level.steps;
     spot.spark.value.copy(WOKE).multiplyScalar(0.07);
-    const mile = s.light > 0 && this.mile !== null;
+    const mile = s.light > 0 && this.mile ? s.paint ?? NO_STREETS : null;
     const mesh = new Mesh(this.sheet, craterPaint(mile ? streetsOf(this.area!) : this.area!, spot, mile));
     mesh.frustumCulled = false;
     // After everything solid, newer ones over older.
@@ -305,7 +306,7 @@ export class Craters {
   }
 }
 
-interface Sheet { axis: 0 | 1 | 2; sign: 1 | -1; at: number; lo: number[]; hi: number[]; skin: number; light: 0 | 1 | 2; face: Face | null; width: number; rows: number; far: number }
+interface Sheet { axis: 0 | 1 | 2; sign: 1 | -1; at: number; lo: number[]; hi: number[]; skin: number; light: 0 | 1 | 2; face: Face | null; width: number; rows: number; paint?: StreetPaint; far: number }
 
 /** What breaks like stone. */
 const STONE: ReadonlySet<string> = new Set(['paving', 'road', 'plaster', 'plaster2', 'plaster3', 'trim', 'tile', 'floor', 'roof', 'planter']);
@@ -319,6 +320,7 @@ function beforeWall(f: Face, c: number[]): [number, number, number] {
   return p;
 }
 
+const NO_STREETS = streetPaint({ ns: [], ew: [] });
 const miles = new Map<string, Area>();
 /** The streets of the mile have markings of their own and no rooms. As in mileGround. */
 function streetsOf(area: Area): Area {

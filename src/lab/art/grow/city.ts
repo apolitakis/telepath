@@ -448,6 +448,8 @@ export interface City {
   lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3, side: number): Texture;
   /** How much is drawn: 0 plain, 1 usual, 2 everything. */
   level(much: number): void;
+  /** Builds another part of the city, one house for every step, and shows it once it's whole. What comes back takes it away again. */
+  add(towers: readonly Tower[], houses: readonly House[]): Generator<void, () => void>;
   /** What was copied onto the fronts, and how often. */
   sums(): { part: string; copies: number; triangles: number }[];
   dispose(): void;
@@ -471,52 +473,78 @@ const SPARE = 5;
 /** How far every edge is drawn, and how far off posts, sills and balconies are real. In meters. */
 const REACH: readonly [near: number, mid: number][] = [[16, 60], [40, 180], [120, 420]];
 
+/** Towers and houses that come and go together. */
+interface Quarter { plots: Plot[]; meshes: Mesh[]; cells: CellSet; show: (p: Plot, on: boolean) => void; b: Builder }
+
 /** Builds the towers. The sky they stand in comes along unless `sky` is false. */
 export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {
   const rain = growRain(renderer);
   const glows = (more.glows ?? []).slice(0, MOST_GLOWS);
   const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, reaches: { value: new Vector2() }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
-  const b = new Builder(new Cells(glows));
   const copies = new Copies(PARTS, fabric(uniforms, true, more.photos));
-  const plots: Plot[] = [];
-  const grow = (x: number, z: number, r: number, y: number, close: boolean, make: () => void): void => {
-    [b.far, b.near] = [true, close && !more.grows];
-    // Whoever gets everything now needs no outline of it.
-    const rough = b.rough;
-    if (b.near) b.rough = new Kit();
-    const from = b.rough.size;
-    make();
-    if (close && more.grows) plots.push({ x, y, z, r, make, from, many: b.rough.size - from, now: null });
-    b.rough = rough;
-  };
-  for (const t of towers) grow(t.x, t.z, Math.hypot(t.wide, t.deep, t.high) / 2, (t.y ?? 0) + t.high / 2, (t.detail ?? 1) > 0, () => b.at(t.x, t.z, t.turn ?? 0, () => b.build(t)));
-  for (const h of more.houses ?? []) {
-    const [x, z] = [(h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2];
-    grow(x, z, Math.hypot(h.x1 - h.x0, h.z1 - h.z0, h.top) / 2, h.top / 2, true, () => {
-      b.at(x, z, 0, () => b.house(h));
-      // Their roofs are measured from the map's own middle.
-      b.at(0, 0, 0, () => b.things(h.things));
-    });
-  }
-  const object = new Group();
   const plain = fabric(uniforms, false, more.photos);
-  const outlines = new Mesh(b.rough.geometry(), plain);
-  object.add(new Mesh(b.windows.geometry(), windowGlass(uniforms, true)), new Mesh(b.kit.geometry(), plain), outlines);
-  if (b.fine.count) object.add(new Mesh(b.fine.geometry(), plain));
-  if (sky) object.add(cloudedSky(uniforms));
-  copies.add(b.cells.pack());
-  object.add(copies.object);
-  const index = outlines.geometry.index!;
-  const whole = more.grows ? index.array.slice() : null;
-  const show = ({ from, many }: Plot, on: boolean): void => {
-    if (!many) return;
-    if (on) index.array.set(whole!.subarray(from, from + many), from);
-    else index.array.fill(0, from, from + many);
-    index.addUpdateRange(from, many);
-    index.needsUpdate = true;
+  const glass = windowGlass(uniforms, true);
+  const object = new Group();
+  const quarters = new Set<Quarter>();
+  /** Builds a part of the city in small steps, one house or tower each. */
+  function* raise(some: readonly Tower[], houses: readonly House[], grows: boolean): Generator<void, Quarter> {
+    const b = new Builder(new Cells(glows));
+    const plots: Plot[] = [];
+    const grow = (x: number, z: number, r: number, y: number, close: boolean, make: () => void): void => {
+      [b.far, b.near] = [true, close && !grows];
+      // Whoever gets everything now needs no outline of it.
+      const rough = b.rough;
+      if (b.near) b.rough = new Kit();
+      const from = b.rough.size;
+      make();
+      if (close && grows) plots.push({ x, y, z, r, make, from, many: b.rough.size - from, now: null });
+      b.rough = rough;
+    };
+    for (const t of some) {
+      grow(t.x, t.z, Math.hypot(t.wide, t.deep, t.high) / 2, (t.y ?? 0) + t.high / 2, (t.detail ?? 1) > 0, () => b.at(t.x, t.z, t.turn ?? 0, () => b.build(t)));
+      yield;
+    }
+    for (const h of houses) {
+      const [x, z] = [(h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2];
+      grow(x, z, Math.hypot(h.x1 - h.x0, h.z1 - h.z0, h.top) / 2, h.top / 2, true, () => {
+        b.at(x, z, 0, () => b.house(h));
+        // Their roofs are measured from the map's own middle.
+        b.at(0, 0, 0, () => b.things(h.things));
+      });
+      yield;
+    }
+    const meshes = [new Mesh(b.windows.geometry(), glass)];
+    yield;
+    meshes.push(new Mesh(b.kit.geometry(), plain));
+    yield;
+    const outlines = new Mesh(b.rough.geometry(), plain);
+    meshes.push(outlines);
+    if (b.fine.count) meshes.push(new Mesh(b.fine.geometry(), plain));
+    const index = outlines.geometry.index!;
+    const whole = grows ? index.array.slice() : null;
+    const show = ({ from, many }: Plot, on: boolean): void => {
+      if (!many) return;
+      if (on) index.array.set(whole!.subarray(from, from + many), from);
+      else index.array.fill(0, from, from + many);
+      index.addUpdateRange(from, many);
+      index.needsUpdate = true;
+    };
+    // What was collected is in the meshes now.
+    const cells = b.cells.pack();
+    [b.windows, b.kit, b.rough] = [new Windows(), new Kit(), new Kit()];
+    return { plots, meshes, cells, show, b };
+  }
+  const settle = (q: Quarter): void => {
+    quarters.add(q);
+    if (q.meshes.length) object.add(...q.meshes);
+    copies.add(q.cells);
   };
+  const raised = raise(towers, more.houses ?? [], !!more.grows);
+  for (let step = raised.next(); ; step = raised.next()) if (step.done) { settle(step.value); break; }
+  if (sky) object.add(cloudedSky(uniforms));
+  object.add(copies.object);
   const away = (p: Plot, eye: Vector3): number => Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) - p.r;
-  const begin = (p: Plot): void => {
+  const begin = (p: Plot, { b, show }: Quarter): void => {
     [b.far, b.near, b.cells, b.fine] = [false, true, new Cells(glows), new Kit()];
     p.make();
     const fine = b.fine.count ? new Mesh(b.fine.geometry(), plain) : null;
@@ -525,7 +553,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
     copies.add(p.now.cells);
     show(p, false);
   };
-  const end = (p: Plot): void => {
+  const end = (p: Plot, { show }: Quarter): void => {
     copies.remove(p.now!.cells);
     if (p.now!.fine) {
       object.remove(p.now!.fine);
@@ -535,19 +563,25 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
     show(p, true);
   };
   const last = new Vector3(1e9, 0, 0);
-  let wanted: Plot[] = [];
+  let wanted: [p: Plot, q: Quarter][] = [];
+  /** Something was built since the nearest houses were last picked. */
+  let fresh = false;
   /** Brings the nearest houses their details, a little every frame. The first time it does all of them at once. */
   const tend = (eye: Vector3): void => {
-    if (!plots.length) return;
+    if (!more.grows) return;
     const jumped = last.distanceToSquared(eye) > 3600;
-    if (jumped || last.distanceToSquared(eye) > 36) {
+    if (jumped || fresh || last.distanceToSquared(eye) > 36) {
+      fresh = false;
       last.copy(eye);
       const reach = uniforms.reach.value as number;
-      for (const p of plots) if (p.now && away(p, eye) > reach + LATE) end(p);
-      wanted = plots.filter((p) => !p.now && away(p, eye) < reach + EARLY).toSorted((p, q) => away(q, eye) - away(p, eye));
+      wanted = [];
+      for (const q of quarters) for (const p of q.plots) {
+        if (!p.now) { if (away(p, eye) < reach + EARLY) wanted.push([p, q]); } else if (away(p, eye) > reach + LATE) end(p, q);
+      }
+      wanted.sort(([p], [q]) => away(q, eye) - away(p, eye));
     }
     const until = performance.now() + (jumped ? 1e5 : SPARE);
-    while (wanted.length && performance.now() < until) begin(wanted.pop()!);
+    while (wanted.length && performance.now() < until) begin(...wanted.pop()!);
   };
   let picture: WebGLCubeRenderTarget | null = null;
   let now = -1;
@@ -582,6 +616,21 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
       copies.look(eye, seen, mirror);
     },
     sums: () => copies.sums,
+    *add(some, houses) {
+      const q = yield* raise(some, houses, true);
+      settle(q);
+      fresh = true;
+      return () => {
+        quarters.delete(q);
+        for (const p of q.plots) if (p.now) end(p, q);
+        wanted = wanted.filter(([, o]) => o !== q);
+        copies.remove(q.cells);
+        for (const m of q.meshes) {
+          object.remove(m);
+          m.geometry.dispose();
+        }
+      };
+    },
     dispose: () => {
       rain.dispose();
       copies.dispose();

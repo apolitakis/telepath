@@ -1,4 +1,4 @@
-import { frontsOf, shopsOf, stairsOf, units, type House } from '../../content/mile/index.ts';
+import { frontsOf, shopsOf, stairsOf, units, type House, type Mile } from '../../content/mile/index.ts';
 import { onFront, type Front } from './common.ts';
 import { entry } from './district.ts';
 import { cooler, posters, side } from './night.ts';
@@ -14,7 +14,7 @@ const WALL: Record<House['quarter'], readonly number[]> = { money: [0x5a5c60], h
 const HIGH = 4.1;
 
 /** What one front of a house has at street level. The same house always has the same. */
-export function streetFront(h: House, i: number): Shape {
+export function streetFront(h: House, i: number, plan?: Mile): Shape {
   const s = new Shape(`mile ${h.seed} ${i}`);
   const r = s.rng;
   const [x, z, turn, long] = frontsOf(h)[i];
@@ -38,7 +38,7 @@ export function streetFront(h: House, i: number): Shape {
     const tone = WALL[h.quarter];
     s.box(0, 0, 0, long, HIGH, 0.03, { mat: 'concrete', color: tone[(h.seed + i) % tone.length] }, 0);
   });
-  const shops = (shopsOf().get(h.seed) ?? []).filter((k) => k.side === i && k.floor === 0);
+  const shops = (shopsOf(plan).get(h.seed) ?? []).filter((k) => k.side === i && k.floor === 0);
   const stairs = new Set(stairsOf(h, long));
   onFront(s, f, () => {
     const n = units(long), w = long / n;

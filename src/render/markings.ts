@@ -1,6 +1,7 @@
 import { RING, SKY } from '../content/skydeck.ts';
 import { BETWEEN } from '../content/probes.ts';
-import { mile, type Street } from '../content/mile/index.ts';
+import { Vector3, type IUniform } from 'three';
+import type { Mile, Street } from '../content/mile/index.ts';
 
 /**
  * What a map's ground knows about itself, as GLSL: where water stands and mirrors, how high dirt splashes, and what is painted on it.
@@ -86,18 +87,20 @@ const GROUND: Record<string, string> = {
     }`,
 };
 
-const row = (name: string, list: readonly Street[]): string => `const vec3 ${name}[${list.length}] = vec3[${list.length}](${list.map((s) => `vec3(${s.at.toFixed(3)}, ${s.road.toFixed(2)}, ${s.line.toFixed(2)})`).join(', ')});`;
+/** So many streets run each way through one tile at most. */
+const MOST = 16;
+const row = (list: readonly Street[]): Vector3[] => Array.from({ length: MOST }, (_, i) => (list[i] ? new Vector3(list[i].at, list[i].road, list[i].line) : new Vector3(1e6, 1, 1)));
+/** The streets of one tile for whatever is painted with GROUND `mile`: where their middles are, half a road, and how far the houses are. */
+export interface StreetPaint { streetsNS: { value: Vector3[] }; streetsEW: { value: Vector3[] }; [name: string]: IUniform }
+export const streetPaint = ({ ns, ew }: Pick<Mile, 'ns' | 'ew'>): StreetPaint => ({ streetsNS: { value: row(ns) }, streetsEW: { value: row(ew) } });
 
-/** The streets of the square mile: which two are close says what is painted there. */
-const streets = (): string => {
-  const { ns, ew } = mile();
-  return /* glsl */ `
+/** The streets of a tile: which two are close says what is painted there. */
+const streets = (): string => /* glsl */ `
     bool wetAt(vec3 p) { return abs(p.y - wetLevel) < 0.2; }
     bool lowAt(vec3 p) { return p.y < -0.1; }
     float splashed(float y) { return 1.0; }
     ${BARS}
-    ${row('NS', ns)}
-    ${row('EW', ew)}
+    uniform vec3 streetsNS[${MOST}], streetsEW[${MOST}];
     /** Of one street: across from its middle, along to the nearest street that crosses it (from the edge of that one's road), and on which side of it. */
     void lines(float across, float off, float way, float along, float road, inout float much, inout float yellow) {
       float u = abs(across);
@@ -127,8 +130,8 @@ const streets = (): string => {
       // How far from the road of the nearest street each way, and from the nearest road that crosses.
       vec3 a = vec3(1e4), b = vec3(1e4);
       float s, t;
-      for (int i = 0; i < ${ns.length}; i++) { float d = abs(p.x - NS[i].x) - NS[i].y; if (d < a.x) { a = vec3(d, p.x - NS[i].x, NS[i].y); s = NS[i].z; } }
-      for (int i = 0; i < ${ew.length}; i++) { float d = abs(p.z - EW[i].x) - EW[i].y; if (d < b.x) { b = vec3(d, p.z - EW[i].x, EW[i].y); t = EW[i].z; } }
+      for (int i = 0; i < ${MOST}; i++) { vec3 k = streetsNS[i]; float d = abs(p.x - k.x) - k.y; if (d < a.x) { a = vec3(d, p.x - k.x, k.y); s = k.z; } }
+      for (int i = 0; i < ${MOST}; i++) { vec3 k = streetsEW[i]; float d = abs(p.z - k.x) - k.y; if (d < b.x) { b = vec3(d, p.z - k.x, k.y); t = k.z; } }
       float keep = smoothstep(0.34, 0.5, cloudy(p.xz * 0.9) * 0.55 + cloudy(p.xz * 6.0) * 0.55);
       float much = 0.0, yellow = 0.0;
       if (skin == 1 && p.y < -0.1) {
@@ -160,6 +163,5 @@ const streets = (): string => {
       color = mix(color, vec3(0.3, 0.19, 0.03), yellow * 0.8);
       rough = mix(rough, 0.45, max(much, yellow) * 0.6);
     }`;
-};
 
 export const groundOf = (id: string): string => (id === 'mile' ? streets() : GROUND[id]);

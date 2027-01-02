@@ -12,4 +12,5 @@ export { SYSTEMS } from './systems.ts';
 export { KINDS } from './people.ts';
 export { OFFERED, SITUATIONS } from './situations.ts';
 export { DEMO, scenesFor } from './demo.ts';
+export { CITY_AIR, cityTiles } from './city/index.ts';
 export { farBoxes, MILE_AIR, mileHulls, mileWalks } from './mile/index.ts';

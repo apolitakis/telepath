@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, DataTexture, FloatType, GLSL3, Group, ImageBitmapLoader, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, RedFormat, RGBAFormat, ShaderMaterial, Texture, Vector3, type IUniform, type WebGLRenderer } from 'three';
+import { Box3, BoxGeometry, Color, DataTexture, FloatType, GLSL3, Group, ImageBitmapLoader, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, RedFormat, RGBAFormat, ShaderMaterial, Sphere, Texture, Vector3, type IUniform, type WebGLRenderer } from 'three';
 import { CELL, EM, long, PAD, SHEET_HIGH, SHEET_WIDE, spotOf, type MileSign } from '../content/mile/index.ts';
 import type { Glow, Signs } from '../lab/art/grow/boards.ts';
 import { base } from '../lab/art/grow/glass.ts';
@@ -21,10 +21,21 @@ export const loadLetters = (): Promise<void> => (asked ??= arriving.of(new Image
   letters.value = t;
 }));
 
+let weather: Texture | null = null;
+/** Streaks of rain that every sign and far wall shares. */
+export const rainOf = (renderer: WebGLRenderer): Texture => (weather ??= growRain(renderer, 512).texture);
+
 const KIND = { tubes: 0, box: 1, paint: 2, lamps: 3 } as const;
 /** Characters that lie down when a line runs down. */
 const TURNS = new Set('ー〜－');
 const ROW = 1024;
+
+/** A ball around all of them. */
+function ballOf(signs: readonly MileSign[]): Sphere {
+  const box = new Box3(), p = new Vector3();
+  for (const { at, wide, high } of signs) box.expandByPoint(p.set(at[0] - wide, at[1] - high, at[2] - wide)).expandByPoint(p.set(at[0] + wide, at[1] + high, at[2] + wide));
+  return box.getBoundingSphere(new Sphere());
+}
 
 /**
  * Thousands of signs in one draw, each with its own words. A sign is a box that knows which letters lie on it, and its shader looks them up in
@@ -32,7 +43,6 @@ const ROW = 1024;
  */
 export function growSignage(renderer: WebGLRenderer, signs: readonly MileSign[]): Signs {
   void loadLetters();
-  const rain = growRain(renderer, 512);
   const list: number[] = [];
   const n = signs.length;
   const [at, size, how, back, ink] = [new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 4)];
@@ -89,7 +99,7 @@ export function growSignage(renderer: WebGLRenderer, signs: readonly MileSign[])
   g.setIndex(unit.index);
   for (const [name, values] of [['at', at], ['size', size], ['how', how], ['back', back], ['ink', ink]] as const) g.setAttribute(name, new InstancedBufferAttribute(values, 4));
   g.instanceCount = n;
-  const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rain.texture }, seconds: { value: 0 }, squeeze: { value: 0 }, letters, glyphs: { value: glyphs } };
+  const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rainOf(renderer) }, seconds: { value: 0 }, squeeze: { value: 0 }, letters, glyphs: { value: glyphs } };
   const mesh = new Mesh(g, new ShaderMaterial({
     glslVersion: GLSL3, uniforms,
     vertexShader: /* glsl */ `
@@ -200,14 +210,13 @@ export function growSignage(renderer: WebGLRenderer, signs: readonly MileSign[])
         result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
       }`,
   }));
-  mesh.frustumCulled = false;
+  g.boundingSphere = ballOf(signs);
   const object = new Group();
   object.add(mesh);
   return {
     object, lamps,
     update: (seconds) => void (uniforms.seconds.value = seconds),
     dispose: () => {
-      rain.dispose();
       glyphs.dispose();
       g.dispose();
       mesh.material.dispose();

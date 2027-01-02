@@ -14,7 +14,7 @@ import { newAlarm, stepAlarm, type Alarm } from './alarm.ts';
 import { blast, dent, hullAhead } from './vehicles.ts';
 import { armed, newArm, stepGuns, type Arm, type GunId } from './guns.ts';
 import { Rng } from './rng.ts';
-import { moveBody, Space, type Door } from './solid.ts';
+import { moveBody, Space, type Door, type Tiles } from './solid.ts';
 import { Ways, type Walks } from './ways.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
 
@@ -92,6 +92,8 @@ export interface Place {
   hulls?: readonly Box[];
   /** The rest of a large map: its ground, its houses and all that stands there. People walk only where `reach` says. */
   far?: readonly Box[];
+  /** And what comes and goes with the player, where a map is too large to hold at once. */
+  tiles?: Tiles;
   /** Its sidewalks out there, which take people on from where `reach` ends. */
   walks?: Walks;
 }
@@ -171,8 +173,9 @@ export const SHELL_SPEED = 26;
 const REST = 240;
 
 export function createWorld(place: Place, seed: string, situation: Situation = { id: 'empty', name: 'Nobody', people: [] }, kinds: Record<string, Kind> = {}, old?: World): World {
-  const space = new Space(place.hulls ? [...place.boxes, ...place.hulls] : place.boxes, place.doors, place.far);
+  const space = new Space(place.hulls ? [...place.boxes, ...place.hulls] : place.boxes, place.doors, place.far, place.tiles);
   const { x, y, z, yaw } = situation.start ?? place.start;
+  space.move(x, z);
   const people = situation.people.map((cast, i) => newPerson(i + 1, kinds[cast.kind], cast));
   // People who start together know each other.
   for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
@@ -261,6 +264,7 @@ const BREAKS = 17;
 const SLAMS = 11;
 
 export function step(w: World, input: InputFrame): void {
+  w.space.move(w.player.x, w.player.z);
   w.happened = [];
   const p = w.player;
   // Nothing moves while you stand between shelves of guns.

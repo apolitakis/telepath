@@ -56,7 +56,7 @@ class Grid {
   }
 
   around(x0: number, z0: number, x1: number, z1: number, out: Box[]): void {
-    if (!this.w) return;
+    if (!this.w || x1 < this.x0 || z1 < this.z0 || x0 > this.x0 + this.w * this.cell || z0 > this.z0 + this.d * this.cell) return;
     const mark = ++this.look;
     const [ax, az, bx, bz] = [this.at(x0, this.x0, this.w), this.at(z0, this.z0, this.d), this.at(x1, this.x0, this.w), this.at(z1, this.z0, this.d)];
     for (let cz = az; cz <= bz; cz++) {
@@ -106,19 +106,33 @@ class Grid {
   }
 }
 
+/** What stands on the ground around a place, one list for every tile. The same place always gives the same lists. */
+export type Tiles = (x: number, z: number) => readonly (readonly Box[])[];
+
 /** Everything that stands still, plus the doors. All of it upright boxes, so every question has an exact answer. */
 export class Space {
   readonly doors: Door[];
   /** What drives around, as boxes that change from tick to tick. Bodies bump into them, eyes and thoughts don't. */
   readonly movers: Box[] = [];
   /** What is close together, and what lies far around it in squares eight times as wide. */
-  private readonly grids: readonly Grid[];
+  private grids: readonly Grid[];
+  private readonly fixed: readonly Grid[];
+  private readonly tiles: Tiles | null;
+  private readonly stood = { x: 1e9, z: 1e9 };
   private readonly near: Box[] = [];
 
   /** `far` is the rest of a large map. A grid once made for it can be handed on, since none of it ever moves. */
-  constructor(boxes: readonly Box[], doors: readonly DoorDef[], far: readonly Box[] = []) {
-    this.grids = [new Grid(boxes.filter((b) => !b.soft), CELL), ...(far.length ? [gridOf(far)] : [])];
+  constructor(boxes: readonly Box[], doors: readonly DoorDef[], far: readonly Box[] = [], tiles: Tiles | null = null) {
+    this.tiles = tiles;
+    this.fixed = this.grids = [new Grid(boxes.filter((b) => !b.soft), CELL), ...(far.length ? [gridOf(far)] : [])];
     this.doors = doors.map((def) => ({ def, box: { ...def, skin: 'wood' }, swing: 0, wide: false, shutAt: 0, locked: def.locked ?? false }));
+  }
+
+  /** Takes in the tiles of a city around a place, and lets go of those behind. Call it once a tick with where the player is. */
+  move(x: number, z: number): void {
+    if (!this.tiles || (Math.abs(x - this.stood.x) < 12 && Math.abs(z - this.stood.z) < 12)) return;
+    [this.stood.x, this.stood.z] = [x, z];
+    this.grids = [...this.fixed, ...this.tiles(x, z).map(gridOf)];
   }
 
   /** What may touch this area. The list is reused by the next call. */

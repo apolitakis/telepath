@@ -4,7 +4,6 @@ import { linear } from '../content/looks.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, sharedBlock, STANDING } from './light.ts';
 import { groundOf } from './markings.ts';
-import { MILE_SIDE } from './mile-light.ts';
 import { RIPPLES, rings } from './ripples.ts';
 import { SHAPED } from './shaped.ts';
 import { surfaceParts, surfaces } from './night-surfaces.ts';
@@ -216,7 +215,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
 
         #ifdef MILE
           // The picture from above has the lamps themselves. What the houses send back comes on top, and less of it close to their walls.
-          vec3 bounced = n0.y > 0.5 ? texture2D(mileLight, vPlace.xz / ${MILE_SIDE} + 0.5).rgb + mileAt(vPlace.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0) : air(vPlace + n0 * 0.1, n0);
+          vec3 bounced = n0.y > 0.5 ? mileHere(vPlace.xz) + mileAt(vPlace.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0) : air(vPlace + n0 * 0.1, n0);
         #else
           vec3 bounced = texture2D(lightMap, vSheet).rgb;
         #endif

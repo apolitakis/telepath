@@ -13,6 +13,8 @@ import { CITY_DISTRICTS, CITY_HALF, landAt, TILE, TILES, type District, type Dis
  */
 export interface CityTile { i: number; j: number; id: DistrictId; at: Rect; plan: Mile }
 
+/** How wide the walk along the water is. */
+const QUAY = 3.4;
 const WIDE: Street = { at: 0, road: 7, line: 12 };
 let lines: readonly [ns: readonly Street[], ew: readonly Street[]] | null = null;
 /** The avenues that run through the whole city, one every 400 meters. Those at the square mile are its own outermost streets and its two middle ones. */
@@ -148,7 +150,7 @@ function inCourt({ at: [x0, z0, x1, z1], sides }: Lot, rnd: () => number): { lot
   return { lot: { at, sides: [0, 1, 2, 3].map((k): Side => (k === front && sides[k] === 'street' ? 'street' : 'alley')) as Lot['sides'] }, green };
 }
 
-function lay(i: number, j: number, id: DistrictId): Mile {
+export function lay(i: number, j: number, id: DistrictId): Mile {
   const d = CITY_DISTRICTS[id];
   const own = 1_000_000 + (j * TILES + i) * 4000;
   const [x0, z0, x1, z1] = rectOf(i, j);
@@ -187,6 +189,23 @@ function lay(i: number, j: number, id: DistrictId): Mile {
       } else houses.push(house(lot, d, seed++, rnd));
     }
   }
+  // Where the land ends: a wall down into the harbor, and a walk along it with trees and lamps.
+  const quay = (dx: number, dz: number): void => {
+    if (landAt(i + dx, j + dz) !== 'sea') return;
+    const long = dx ? z1 - z0 : x1 - x0;
+    const strip = (from: number, to: number, a = 0, b = long): Rect => (dx < 0 ? [x0 + from, z0 + a, x0 + to, z0 + b] : dx > 0 ? [x1 - to, z0 + a, x1 - from, z0 + b] : dz < 0 ? [x0 + a, z0 + from, x0 + b, z0 + to] : [x0 + a, z1 - to, x0 + b, z1 - from]);
+    const [w, s, e] = [strip(-0.6, 0), strip(0, QUAY), strip(0, 0.34)];
+    ground.push(box(w[0], -5, w[1], w[2], 0, w[3], 'plaster'), box(s[0], -0.5, s[1], s[2], 0, s[3], 'paving'), box(e[0], 0, e[1], e[2], 0.82, e[3], 'trim'));
+    const look = dx < 0 ? -90 : dx > 0 ? 90 : dz < 0 ? 180 : 0;
+    for (let a = 9; a < long - 6; a += 21) {
+      const at = (k: number, deep: number): [number, number] => strip(deep, deep, a + k, a + k).slice(0, 2) as [number, number];
+      const [lx, lz] = at(0, 0.9), [tx, tz] = at(7, 2.1), [bx, bz] = at(13, 1.5);
+      lamps.push({ x: lx, z: lz, turn: look + 180, color: d.lamp });
+      if (rnd() < 0.75) props.push({ file: 'tree', at: [tx, 0, tz], turn: Math.floor(rnd() * 360), size: 0.85 + rnd() * 0.4 });
+      if (rnd() < 0.6) props.push({ file: 'bench', at: [bx, 0, bz], turn: look });
+    }
+  };
+  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) quay(dx, dz);
   // Lamps, trees, cars and what stands on the sidewalks. Each tile has the near side of the avenues around it, and the square mile has its own.
   const along = (list: readonly Street[], other: readonly Street[], way: 'ns' | 'ew'): void => list.forEach((s, k) => {
     for (const side of [-1, 1] as const) {

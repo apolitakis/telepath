@@ -285,8 +285,8 @@ function lay(): Mile {
     [ax, -28, far, -CW, 17, ['alley', 'street', 'street', 'joined']], [ax, CW, far, 28, 20, ['street', 'street', 'alley', 'joined']],
   ] as const) houses.push({ x0, z0, x1, z1, top, seed: seed++, quarter: 'old', sides, tower: null, things: [] });
   // The road is one sheet with a hole in the middle, the blocks lie on it a curb higher.
-  const out = HALF + 30;
-  for (const [x0, z0, x1, z1] of [[-out, -out, out, -INNER], [-out, INNER, out, out], [-out, -INNER, -INNER, INNER], [INNER, -INNER, out, INNER]] as Rect[]) ground.push(box(x0, -0.5, z0, x1, ROAD, z1, 'road'));
+  const [w, e, n, s] = [ns[0].at, ns[ns.length - 1].at, ew[0].at, ew[ew.length - 1].at];
+  for (const [x0, z0, x1, z1] of [[w, n, e, -INNER], [w, INNER, e, s], [w, -INNER, -INNER, INNER], [INNER, -INNER, e, INNER]] as Rect[]) ground.push(box(x0, -0.5, z0, x1, ROAD, z1, 'road'));
   const widened = (list: readonly Street[], a: number, b: number): [number, number] => {
     const [p, q] = [list.find((s) => s.at + s.line === a), list.find((s) => s.at - s.line === b)];
     return [p ? p.at + p.road : a, q ? q.at - q.road : b];

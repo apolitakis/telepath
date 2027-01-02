@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS } from '../src/content/index.ts';
-import { BEYOND, builtOf, farBoxes, HALF, INNER, mile } from '../src/content/mile/index.ts';
+import { builtOf, farBoxes, HALF, INNER, mile } from '../src/content/mile/index.ts';
 import { Space } from '../src/sim/solid.ts';
 
 const space = new Space(DISTRICT, DISTRICT_DOORS, farBoxes());
@@ -15,7 +15,7 @@ describe('the square mile', () => {
   });
 
   it('has a floor under every step: no holes between the crossing, its corners and the blocks', () => {
-    for (let x = -HALF + 7; x < HALF; x += 13.7) for (let z = -HALF + 5; z < HALF; z += 11.9) {
+    for (let x = m.ns[0].at + 7; x < m.ns.at(-1)!.at; x += 13.7) for (let z = m.ew[0].at + 5; z < m.ew.at(-1)!.at; z += 11.9) {
       // Inside a house there is its roof.
       const y = space.fits(x, 0.02, z, 0.2, 1.7) ? space.floor(x, 0.2, z, 0.2) : space.floor(x, 500, z, 0.2);
       expect(y, `at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeGreaterThan(Math.abs(x) < 70 && Math.abs(z) < 58 ? -6 : -0.2);
@@ -51,9 +51,5 @@ describe('the square mile', () => {
       const inside = (at: number, list: typeof m.ns): boolean => list.some((s) => Math.abs(at - s.at) < s.road);
       expect(inside(p.at[0], m.ns) && inside(p.at[2], m.ew)).toBe(false);
     }
-  });
-
-  it('ends in more city', () => {
-    for (const t of BEYOND) expect(Math.max(Math.abs(t.x), Math.abs(t.z))).toBeGreaterThan(HALF);
   });
 });

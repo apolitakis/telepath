@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
-import { BEYOND, HALF, mile, mileLanes, mileSigns } from '../content/mile/index.ts';
+import { mile, mileLanes, mileSigns } from '../content/mile/index.ts';
 import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
 import { growCity } from '../lab/art/grow/city.ts';
@@ -8,7 +8,10 @@ import type { Ground } from './craters.ts';
 import { GRAIN } from './grain.ts';
 import { mileGround } from './block.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
-import { shineMile } from './mile-light.ts';
+import { CityLight } from './mile-light.ts';
+import { CityStream } from './city-stream.ts';
+import { FarCity } from './far-city.ts';
+import { MileStreets } from './mile-streets.ts';
 import { growSignage } from './signage.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
 import { RIPPLES, rings } from './ripples.ts';
@@ -26,8 +29,10 @@ export class NightCity {
   private readonly step: (seconds: number) => void;
   private readonly picture = { value: null as Texture | null };
 
-  /** The streets around a map, if there are any. */
-  ground: Ground | null = null;
+  /** The streets around a place, on a map that has any. */
+  ground: ((x: number, z: number) => readonly Ground[]) | null = null;
+  /** Everything around the crossing, which comes and goes with you. */
+  stream: CityStream | null = null;
   private readonly canal: Area['canal'];
 
   constructor(renderer: WebGLRenderer, area: Area) {
@@ -36,8 +41,8 @@ export class NightCity {
     const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power)), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5))];
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
     const around = area.mile ? mile() : null;
-    const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? []), ...BEYOND] : area.towers;
-    const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? (Math.max(Math.abs(t.x), Math.abs(t.z)) < HALF ? 1 : 0) : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around });
+    const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? [])] : area.towers;
+    const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? 1 : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around });
     this.level = city.level;
     this.look = city.look;
     this.mirrors = (r, scene, side) => city.lookAround(r, scene, area.canal ? new Vector3(0, area.canal.y + 1, (area.canal.z0 + area.canal.z1) / 2) : new Vector3(area.middle[0], 16, area.middle[1]), side);
@@ -52,10 +57,13 @@ export class NightCity {
     for (const m of [...signs.object.children, ...screens.map((s) => s.object)]) m.frustumCulled = false;
     const many = around ? growSignage(renderer, mileSigns()) : null;
     if (around && many) {
-      const streets = mileGround(around.ground, area);
-      this.ground = streets.userData.ground as Ground;
-      this.group.add(streets, many.object);
-      shineMile(renderer, area, many.lamps, 4096);
+      const ground = mileGround(around, area), streets = new MileStreets(area), light = new CityLight(renderer, 4096), far = new FarCity(renderer);
+      for (const steps = streets.add(around); !steps.next().done;);
+      light.add(around, many.lamps, area);
+      light.widen([around]);
+      this.stream = new CityStream(renderer, area, { city, streets, light, far }, ground);
+      this.ground = this.stream.ground;
+      this.group.add(ground, many.object, streets.group, this.stream.group);
     }
     const life = new StreetLife(around ? { ...area, lanes: [...area.lanes, ...mileLanes()] } : area);
     this.step = (seconds) => {

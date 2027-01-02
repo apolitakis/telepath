@@ -14,13 +14,12 @@ const BLADES = 6;
 /** Grass you can see from your knees, on whatever lawns are near. The same blades wrap around you, each on a spot of its own in the world. */
 export class Lawn {
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
-  private readonly lawns: readonly Box[];
+  private readonly lawns = new Set<readonly Box[]>();
   private readonly near = Array.from({ length: LAWNS }, () => new Vector4(1, 1, 0, 0));
   private readonly middle = { value: new Vector3() };
   private readonly g = new InstancedBufferGeometry();
 
-  constructor(ground: readonly Box[]) {
-    this.lawns = ground.filter((b) => b.skin === 'leaf');
+  constructor() {
     const rng = new Rng('grass', 'looks');
     // A tuft: blades that lean away from one root, each a bent sliver of three triangles. The third number is how far up the blade.
     const at: number[] = [], index: number[] = [];
@@ -79,10 +78,17 @@ export class Lawn {
     this.mesh.frustumCulled = false;
   }
 
+  /** Lawns of one tile. What comes back takes them away. */
+  add(ground: readonly Box[]): () => void {
+    const own = ground.filter((b) => b.skin === 'leaf');
+    this.lawns.add(own);
+    return () => void this.lawns.delete(own);
+  }
+
   /** Call it once a frame with where you are. */
   update(eye: Vector3, level: number): void {
     const away = (b: Box): number => Math.max(b.x0 - eye.x, eye.x - b.x1, b.z0 - eye.z, eye.z - b.z1);
-    const near = eye.y > 30 ? [] : this.lawns.filter((b) => away(b) < WIDE / 2).slice(0, LAWNS);
+    const near = eye.y > 30 ? [] : [...this.lawns].flatMap((list) => list.filter((b) => away(b) < WIDE / 2)).slice(0, LAWNS);
     this.near.forEach((v, i) => (near[i] ? v.set(near[i].x0, near[i].z0, near[i].x1, near[i].z1) : v.set(1, 1, 0, 0)));
     this.middle.value.copy(eye);
     this.g.instanceCount = near.length ? TUFTS[level] : 0;

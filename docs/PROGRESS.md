@@ -6,7 +6,7 @@
 
 **Growth:** in the main city powers start weak and grow with 1,331 Keepsakes, and each changes in kind at level 10: `docs/GROWTH.md`. Waiting for Alex's hands: the pace until Flight
 
-**Story:** act one by Alex's premise, as calls on screen with a silhouette in the corner. Mako, Hale and Hato react to witnesses, wanted levels, Keepsakes, markers, flight and being knocked out. It runs up to Mako's promise. The apartment, The Vault and the fight have their words and wait for their places. Cast, outline and how to add a call: `docs/STORY.md`
+**Story:** act one by Alex's premise, as calls on screen with a silhouette in the corner. Mako, Hale and Hato react to witnesses, wanted levels, Keepsakes, markers, flight and being knocked out. Hato tells you of The Vault, and your drawer there holds one sentence of that night. Nobody guards the shaft yet. The apartment and the fight have their words and wait for their places. Cast, outline and how to add a call: `docs/STORY.md`
 
 **Neon:** the city's signs start out a dingy white and get their colors back one by one as you level up. It is a surprise, so nothing a player reads may mention it. The neon wakes up in `docs/GROWTH.md`
 

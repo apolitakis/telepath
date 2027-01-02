@@ -32,6 +32,7 @@ type Job =
   | { name: string; street: 'corner' | 'road' }
   | { name: string; wall: 'cradle' | 'elevator' }
   | { name: string; site: 'yard' | 'top' }
+  | { name: string; rope: 'mast' | 'station' }
   | { name: string; garden: 'spout' | 'bamboo' }
   | { name: string; tune: 'corner' | 'between' }
   | { name: string; call: string; who: Caller; opens: boolean; much: number }
@@ -146,6 +147,16 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
         const sounds = new HoistSounds(m);
         during = (time, dt) => sounds.update(cranesNear(from + time, ears.x, ears.y, ears.z), ears, dt);
       };
+    } else if ('rope' in job) {
+      // In a cabin of the ropeway as it goes over the first mast, or on the platform while they come and go.
+      const { cabAt, ROUND, CABINS, MASTS, WEST } = (await load('/src/content/ropeway.ts')) as typeof import('../src/content/ropeway.ts');
+      let from = 0;
+      while (cabAt(0, from).back || cabAt(0, from).s < MASTS[0].s - 50) from += 0.5;
+      seconds = job.rope === 'mast' ? 14 : ROUND / CABINS + 6;
+      play = (m) => {
+        const sounds = new HoistSounds(m);
+        during = (time, dt) => { const c = cabAt(0, from + time), ears = job.rope === 'mast' ? { x: c.x, y: c.y + 1.6, z: c.z, yaw: 0 } : { x: WEST.x, y: WEST.floor + 1.6, z: WEST.z + 5, yaw: 0 }; sounds.update(cranesNear(from + time, ears.x, ears.y, ears.z), ears, dt); };
+      };
     } else if ('garden' in job) {
       // Three meters from the cane as it fills and tips, or on the path through the bamboo.
       seconds = 24;
@@ -256,6 +267,7 @@ const jobs: Job[] = [
   ...(['spout', 'bamboo'] as const).map((garden) => ({ name: `garden-${garden}`, garden })),
   ...(['cradle', 'elevator'] as const).map((wall) => ({ name: `wall-${wall}`, wall })),
   ...(['yard', 'top'] as const).map((site) => ({ name: `site-${site}`, site })),
+  ...(['mast', 'station'] as const).map((rope) => ({ name: `rope-${rope}`, rope })),
   ...(['corner', 'between'] as const).map((tune) => ({ name: `tune-${tune}`, tune })),
   ...(['corner', 'road'] as const).map((street) => ({ name: `street-${street}`, street })),
   ...(['platform', 'inside'] as const).map((train) => ({ name: `train-${train}`, train })),

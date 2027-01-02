@@ -8,6 +8,9 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The opening is the tutorial,** 2027-01-02. It plays at the first press of Play instead of the offer to start the tutorial, and each power is asked for when the room needs it, with full Focus. The long tutorial stays on the title. Undo: take the line with `prologue()` out of `begin` in `src/app/main.ts`
 - **The flat is a real place on the crossing,** 2027-01-02. Third floor of the tower northeast of it, so the first thing you see is the best view in the city, and you can fly back to it later. A map of its own would have needed a second loading bar right after the first
 - **Nobody fails the opening,** 2027-01-02. You take hits but can't be knocked out until you have landed, and whoever jumps out at once has escaped too. Undo `mercy` in `src/app/opening.ts`
+- **A ropeway runs over the roofs, 620 meters long,** 2027-01-02. Alex liked the train and asked for more real city things. Its 19 cabins never stop, so nobody waits for more than 13 seconds, and the door is a bar that one can jump over. Undo: `...ropewayBoxes()` in `src/content/mile/index.ts`, the cabins in `HOISTS`, and `Ropeway` in `src/render/mile-streets.ts`
+- **The large shrine has five places in it,** 2027-01-02. Alex liked the park in a clip and asked for more detail on its theme. All large shrines got it, one of them 500 meters east of the crossing. Undo `src/content/mile/shrine.ts` and `src/render/dress/shrine.ts`
+- **Lanterns in parks give light,** 2027-01-02. Only street lamps did, so lawns were black next to burning lanterns. `glowsOf` in `src/content/mile/places.ts` says what shines and how strong
 - **The Vault stands in the Old Battery, and the story goes there,** 2027-01-02. Alex's new story has a government that takes people with magic away and studies them. Of the ten structures for the districts this one was made for that. Its rooms are kind and its doors have no handle inside, because the agent who believes in it shouldn't be lying. Alex hasn't picked among the ten yet. Undo: take `vault` out of `OUTER` in `src/content/mile/lots.ts`, and the four houses are back
 - **Your own color is the only magenta one among 1,900 drawers,** 2027-01-02. So one sees it from the foot of the shaft and needs no marker. Undo `OWN` in `tools/landmarks/towers/vault.ts`
 - **Your drawer speaks whenever you find it,** also before anybody told you of the Vault, 2027-01-02. Coming within reach is enough, no button. Mako tries to keep you out, which is the best reason to go. Undo `tower`, `hall`, `drawer` and `dead-line` in `src/content/story.ts`
@@ -16,6 +19,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Light in the landmarks' files is a fifth smaller and a hair less exact in hue,** 2027-01-02, never in brightness. It makes room for ten more. Undo `LAZY` in `src/landmarks/thin.ts`
 - **The large shrine has five places in it,** 2027-01-02. Alex liked the park in a clip and asked for more detail on its theme. All large shrines got it, one of them 500 meters east of the crossing. Undo `src/content/mile/shrine.ts` and `src/render/dress/shrine.ts`
 - **Lanterns in parks give light,** 2027-01-02. Only street lamps did, so lawns were black next to burning lanterns. `glowsOf` in `src/content/mile/places.ts` says what shines and how strong
+
 - **The story only reacts,** 2027-01-02. Callers comment on wanted levels, powers and Keepsakes, and change none of them, so the sandbox plays the same with Story Calls off. Undo with that setting, or `start: 0` in `src/app/settings.ts`
 - **Hale never lies, and Mako's lies are true in a second way,** 2027-01-02. So the reveal at the end of act one is fair, and the one who hunts you turns out to be the honest one. `docs/STORY.md`
 - **When you are knocked out you wake in the world next door,** 2027-01-02. It explains the restart, and it is the secret of the sparks in plain sight. Nobody in the game understands it yet
@@ -504,6 +508,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Wood, steel and raw concrete, and one color per site:** the light strip on its crane. The rest of the color comes from what hangs on the hook
 - **The load never changes.** Swapping it would pop, and a crane that lifts the same tree forever is funnier
 - **Both ends of the load are open.** One can fall off, and that's the point of riding it
+
 **Notes from playing offline,** 2027-01-02. Alex left clips from the PC with the 5090. The headlights went to the performance pass, these are the other glitches
 
 - **Roofs and ramps are slopes now.** The rules knew only upright boxes, so a leaning roof was stairs of 25 cm. A box can have a leaning top now. That also makes the spiral ramp in Tollgate walkable
@@ -570,3 +575,4 @@ Undo one place: take its line out of `REGIONS` in `src/content/city/shore/index.
 
 - **Panes of the other world hang in the wrecked room.** They show the same flat whole, by day, with trees where the crossing is. Alex's twist is that magic reaches other dimensions, and here it's in plain sight before anybody has said a word. Undo: empty `GLASS` in `src/render/flat.ts`
 - **The health bar stays away in the opening** until the first hit, since nothing can hurt you before
+

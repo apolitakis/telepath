@@ -14,6 +14,7 @@ import { Lawn } from './lawn.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { Rail } from './rail.ts';
 import { Sites, siteStrips } from './sites.ts';
+import { Ropeway, ropewayStrips } from './ropeway.ts';
 import { shoal } from './shoal.ts';
 import { Scatter, type Heap } from './things.ts';
 
@@ -51,6 +52,7 @@ export class MileStreets {
   private readonly rail: Rail;
   private readonly climbers = new Climbers();
   private readonly sites: Sites;
+  private readonly ropeway: Ropeway;
   private readonly last = new Vector3(1e9, 0, 0);
   private wanted: Strip[] = [];
   private level = 1;
@@ -61,7 +63,8 @@ export class MileStreets {
     this.paint = milePaint(area);
     this.rail = new Rail(this.paint);
     this.sites = new Sites(this.paint);
-    this.group.add(this.scatter.group, this.lawn.mesh, this.rail.group, this.climbers.group, this.sites.group);
+    this.ropeway = new Ropeway(this.paint);
+    this.group.add(this.scatter.group, this.lawn.mesh, this.rail.group, this.climbers.group, this.sites.group, this.ropeway.group);
   }
 
   /** Brings a tile, in small steps. What comes back takes it away again. */
@@ -91,7 +94,7 @@ export class MileStreets {
       own.strips.push({ shape: () => streetFront(house, side, plan), reach: NEAR, ball: new Sphere(new Vector3(x + (Math.cos(a) * long) / 2, 2.5, z - (Math.sin(a) * long) / 2), long / 2 + 3), now: null });
     });
     if (plan === mile()) for (const { at, r, shape } of climberLines()) own.strips.push({ shape, reach: HANGS, ball: new Sphere(new Vector3(...at), r), now: null });
-    if (plan === mile()) for (const { at, r, ...rest } of siteStrips()) own.strips.push({ ...rest, ball: new Sphere(new Vector3(...at), r), now: null });
+    if (plan === mile()) for (const { at, r, ...rest } of [...siteStrips(), ...ropewayStrips()]) own.strips.push({ ...rest, ball: new Sphere(new Vector3(...at), r), now: null });
     if (plan === mile()) for (const { at: [x, z], r, shape } of railStretches()) own.strips.push({ shape, reach: LINE, ball: new Sphere(new Vector3(x, 6, z), r), now: null });
     yield;
     for (const o of plan.open) {
@@ -170,6 +173,7 @@ export class MileStreets {
     this.rail.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], LINE[level]);
     this.climbers.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], LINE[level]);
     this.sites.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], level);
+    this.ropeway.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], level);
     for (const t of this.tiles) for (const turn of t.turning) turn(seconds, time, eye);
     this.tend(eye, level);
     this.lawn.update(eye, level);

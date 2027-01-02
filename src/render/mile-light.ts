@@ -7,6 +7,7 @@ import { CITY_DISTRICTS, CITY_HALF } from '../content/city/index.ts';
 import { frontsOf, HALF, type Mile } from '../content/mile/index.ts';
 import { placed } from '../content/district.ts';
 import { CANOPY, CAR, FLOOR, PLATFORM, RING } from '../content/rail.ts';
+import { CABIN } from '../content/ropeway.ts';
 import { DAY_PARS, dayPictures, dayPlain, tidy } from './day.ts';
 import { dull, ownOf, WAKE_PARS } from './waking.ts';
 
@@ -27,6 +28,9 @@ export const mileUniforms = {
   mileIn: { value: new Vector4() },
   /** The cars of the railway, whose lamps light whoever is in them: x, z, and which way each is turned. */
   railCars: { value: [0, 1, 2, 3].map(() => new Vector4(0, 0, 1, 0)) },
+  /** The two nearest cabins of the ropeway: where, which way each is turned, and the color of its lamp. */
+  cabins: { value: [0, 1].map(() => new Vector4(0, -999, 0, 0)) },
+  cabinGlow: { value: [0, 1].map(() => new Color(0, 0, 0)) },
   dull,
   ...dayPlain,
   ...dayPictures,
@@ -91,6 +95,21 @@ export const MILE_PARS = /* glsl */ `
     }
     return c * (0.45 + 0.55 * dayHow.y);
   }
+  uniform vec4 cabins[2];
+  uniform vec3 cabinGlow[2];
+  /** The same for whoever rides in a cabin of the ropeway. */
+  vec3 cabinLight(vec3 p, vec3 n) {
+    for (int i = 0; i < 2; i++) {
+      vec3 d = p - cabins[i].xyz;
+      if (dot(d, d) > 9.0) continue;
+      float c = cos(cabins[i].w), s = sin(cabins[i].w);
+      if (abs(d.x * c - d.z * s) > ${(CABIN.long + 0.02).toFixed(2)} || abs(d.x * s + d.z * c) > ${(CABIN.wide + 0.02).toFixed(2)} || d.y < -0.02 || d.y > ${CABIN.high.toFixed(2)}) continue;
+      vec3 to = vec3(0.0, 2.0, 0.0) - d;
+      float l = length(to) + 0.3;
+      return cabinGlow[i] * (1.1 * max(0.0, dot(n, to) + 0.15) / (l * l) + 0.14) * (0.45 + 0.55 * dayHow.y);
+    }
+    return vec3(0.0);
+  }
   /** Light in the air out there, on something that faces n. */
   vec3 mileAir(vec3 p, vec3 n) {
     float y = max(p.y, 0.0);
@@ -98,7 +117,7 @@ export const MILE_PARS = /* glsl */ `
     // Lamps hang at seven meters and shine down. What comes back up from the ground fades slowly.
     float under = 1.0 - smoothstep(5.0, 8.5, y);
     vec3 close = mileAt(p.xz + n.xz * 1.8, 1.0), wide = mileAt(p.xz + n.xz * 5.0, 5.0);
-    return close * under * (up + 0.42 * side) + wide * exp(-y / 8.0) * (0.25 * up + 0.34 * side + 0.3 * down) + mileSmog(y, n.y) + railLight(p, n);
+    return close * under * (up + 0.42 * side) + wide * exp(-y / 8.0) * (0.25 * up + 0.34 * side + 0.3 * down) + mileSmog(y, n.y) + railLight(p, n) + cabinLight(p, n);
   }
 `;
 

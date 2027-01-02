@@ -556,6 +556,8 @@ Verdict on the next four: the fire inside Furnace Nine and the gates are the str
 
 ## Round 35: what does a city look like while it's being built?
 
+
+
 Every tower here is finished. Real cities always have a few that aren't, and their cranes are the first thing one sees of a skyline.
 
 | Idea | What you do and what it costs | Verdict |
@@ -567,7 +569,9 @@ Every tower here is finished. Real cities always have a few that aren't, and the
 Unproven until Alex plays: whether anybody waits 15 seconds for a load when they could fly
 
 
-## Round 36: what would make somebody stay in a park?
+
+
+## Round 37: what would make somebody stay in a park?
 
 Alex's clip from the shrine south of the crossing: "this park is really cool - flesh it out with more detail on theme with what you've already built". Away from its gates it was dark, empty lawn.
 
@@ -580,15 +584,17 @@ Alex's clip from the shrine south of the crossing: "this park is really cool - f
 
 Unproven until Alex plays: whether the light fish belong to the shrine or fight with it
 
-## Round 33: what does a pilot want to read?
+## Round 38: what else does a real city move people with?
 
-Alex asked for very light aviation readouts beside the minimap, a small version of what fighter sims show.
+Alex on the train: "i think the train idea is really good; feel free to do more real city stuff like that and we can always pare back as needed".
 
 | Idea | What you do and what it costs | Verdict |
 |---|---|---|
-| Three numbers in a column | Speed, altitude and heading as text | Dropped. It reads like a debug screen, and says nothing at a glance |
-| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap, and you see it move without reading it |
-| The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
+| A ropeway over the roofs, like New York's to Roosevelt Island | Cabins on a cable from a roof in the east, over the large shrine, down to the sports field. Step in as one creeps by, ride on its roof, jump out of the open door in the air | **Keep.** It's the only ride with a view, it starts on a roof and ends on the ground, and one sees its lights from everywhere |
+| Buses that stop | People get on and off, and you can ride on top | Waiting. Cars would have to give way to them, which touches all traffic |
+| Delivery robots on the sidewalks | Small, many, and always in the way | Waiting. Good for a laugh, but nobody remembers a street for it |
+| Ferries | They need the rivers, which aren't in yet | Waiting for those |
+| Cabins that somebody moved into | The strange one: six of the nineteen are furnished. A garden with a pine on its roof, a tea room with a hearth, an arcade machine, a fish tank, a library, karaoke. Nobody explains them | **Keep.** It makes one wait for the next cabin and look who it is |
 
 Verdict on Union Central and the bathhouse: the insides beat the outsides. The red floor of the Oyster Bar and the wet tiles under the painted mountain are the two best rooms so far, because one material fills each and the lamps do the rest.
 
@@ -626,4 +632,4 @@ Alex's premise: you wake with amnesia in a flat blown up by color, the police br
 
 Unproven until Alex plays: whether 17 seconds before the door are a mood or a wait
 
-
+Unproven until Alex plays: whether a minute and a half in a cabin is a rest or a wait, for somebody who can fly

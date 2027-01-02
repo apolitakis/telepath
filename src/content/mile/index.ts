@@ -5,6 +5,7 @@ import type { Lift } from '../entrances.ts';
 import type { Lane } from '../area.ts';
 import type { Box, DoorDef } from '../shape.ts';
 import { railBoxes, railComes } from '../rail.ts';
+import { ropewayBoxes } from '../ropeway.ts';
 import { standing } from '../traffic.ts';
 import { LOT_DOORS, LOT_LIFTS, LOTS } from './lots.ts';
 import { builtOf, HALF, mile, type Mile } from './plan.ts';
@@ -22,7 +23,7 @@ export const MILE_AIR = { x0: -HALF, z0: -HALF, x1: HALF, z1: HALF, top: 400 } a
 let solids: Box[] | null = null;
 /** Everything solid that the crossing's own boxes don't have: the mile, and the towers over the crossing. The one with the landing roof has boxes of its own. */
 export function farBoxes(): readonly Box[] {
-  return (solids ??= [...mile().solids, ...DISTRICT_PANES, ...railBoxes(), ...TOWERS.filter((t) => !t.bare).flatMap((t) => towerBoxes(t, builtOf(t)))]);
+  return (solids ??= [...mile().solids, ...DISTRICT_PANES, ...railBoxes(), ...ropewayBoxes(), ...TOWERS.filter((t) => !t.bare).flatMap((t) => towerBoxes(t, builtOf(t)))]);
 }
 
 /** Every door of the city that opens, and every elevator. */

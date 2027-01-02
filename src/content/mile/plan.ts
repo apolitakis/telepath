@@ -12,6 +12,7 @@ import { lotAt, lotBoxes, LOTS, under, type Lot } from './lots.ts';
 import { onRoofs } from './rooftops.ts';
 import { HALF, INNER } from './size.ts';
 import { railLamps, railOver, railTakes } from '../rail.ts';
+import { ropewayTakes } from '../ropeway.ts';
 import { built, COAT, dice, furnish, makeOfHouse, thingBoxes, towerBoxes, type Built, type Thing } from './tower.ts';
 
 /**
@@ -390,10 +391,10 @@ function lay(): Mile {
   }
   parkCrossing(cars);
   // Over the streets around the crossing goes a railway. Nothing stands in its legs, and no car comes down through it: those stay where they are.
-  furniture.props = furniture.props.filter(({ file, at }) => !railTakes(at[0], at[2], file === 'tree' ? 0.9 : Math.max(0.3, (FOOT[file]?.[0] ?? 0.4) * 0.9)));
+  furniture.props = furniture.props.filter(({ file, at }) => { const r = file === 'tree' ? 0.9 : Math.max(0.3, (FOOT[file]?.[0] ?? 0.4) * 0.9); return !railTakes(at[0], at[2], r) && !ropewayTakes(at[0], at[2], r); });
   // One light at each crossing carries the speakers for the evening tune.
   furniture.props.push(...furniture.props.filter(({ file, turn }) => file === 'signal' && turn === 0).map(({ at }): Prop => ({ file: 'chimepole', at, turn: (Math.round(at[0] * 7 + at[2] * 3) % 4) * 90 })));
-  furniture.lamps = furniture.lamps.filter(({ x, z }) => !railTakes(x, z, 0.3));
+  furniture.lamps = furniture.lamps.filter(({ x, z }) => !railTakes(x, z, 0.3) && !ropewayTakes(x, z, 0.3));
   // Nor where others drive: there they have parked, and buses go by on the road.
   const drives = (x: number, z: number): boolean => ns.some((s) => s.road > 5 && Math.abs(x - s.at) < s.road) || ew.some((s) => s.road > 5 && Math.abs(z - s.at) < s.road);
   const over = ({ at, steep }: Stop): boolean => !steep && (railOver(at[0], at[2]) || drives(at[0], at[2]));

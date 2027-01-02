@@ -6,6 +6,7 @@ import { openName } from './names.ts';
 import { PHRASES } from './phrases.ts';
 import { placeOf } from './places.ts';
 import { CANOPY, FLOOR, ON, PLATFORM, STATIONS, STEPS } from '../rail.ts';
+import { STAND, STATIONS as ROPEWAY, TURN, WAY, WEST } from '../ropeway.ts';
 import { mile, type House, type Mile } from './plan.ts';
 import { isSite, siteOf } from './sites.ts';
 import { shopsOf, type Shop } from './shops.ts';
@@ -247,6 +248,15 @@ function* hang(plan: Mile): Generator<void, MileSign[]> {
       put({ en: 'LOOP LINE', ja: '電車のりば' }, k * (STEPS.to + 0.45), (STEPS.near + STEPS.far) / 2, 3.15, [2.3, 0.66], k * 90, 'box');
       put(who, k * 9, PLATFORM.far - 0.02, FLOOR + 1.72, [2.5, 0.5], 0, 'box');
     }
+  }
+  // The ropeway: over the front of both roofs, and beside the stairs.
+  if (plan === mile()) for (const { at, flip } of ROPEWAY) {
+    const rnd = dice(4300 + flip), [ux, uz] = [WAY[0] * flip, WAY[1] * flip], yaw = (TURN * 180) / Math.PI + (flip > 0 ? 0 : 180), name = { en: 'SKYLINE ROPEWAY', ja: 'ロープウェイ' };
+    const put = (s: { en: string; ja: string }, a: number, b: number, y: number, size: readonly [number, number], turn: number, kind: SignKind): void => make(s, [at.x + ux * a - uz * b, at.floor + y, at.z + uz * a + ux * b], size, yaw + turn, false, 0.06, rnd, 1, kind);
+    put(name, STAND.to + 1.0, 0, STAND.roof + 2.2, [8.4, 1.5], 90, 'tubes');
+    put(name, STAND.from - 0.3, 0, STAND.roof + 1.6, [8.4, 1.5], -90, 'tubes');
+    put({ en: 'ROPEWAY', ja: 'のりば' }, STAND.from - 0.25, (STAND.stair[0] + STAND.stair[1]) / 2, 2.75, [2.0, 0.62], -90, 'box');
+    for (const k of [-1, 1]) put(at === WEST ? { en: 'MIDTOWN EAST', ja: '東口' } : { en: 'SPORTS PARK', ja: '運動公園' }, -1, k * (STAND.wide - 0.9), 3.1, [3.0, 0.62], k > 0 ? 180 : 0, 'box');
   }
   // Building sites: what will stand there, on the cloth, and a warning over the offices.
   if (plan === mile()) for (const o of plan.open) {

@@ -2,13 +2,14 @@ import { box, type Box } from '../shape.ts';
 import CROWN from './lots/crown.json' with { type: 'json' };
 import HALO from './lots/halo.json' with { type: 'json' };
 import LOOP from './lots/loop.json' with { type: 'json' };
+import TWIST from './lots/twist.json' with { type: 'json' };
 
 /**
  * Blocks that belong to a landmark: docs/LANDMARKS.md. The city builds nothing of its own there and stays lower around them. Take one out of the
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'crown' | 'halo' | 'loop';
+  id: 'crown' | 'halo' | 'loop' | 'twist';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -35,6 +36,10 @@ export const LOTS: readonly Lot[] = [
     id: 'halo', en: 'Floating Garden', ja: '浮庭', kind: 'Offices and Rooftop Garden', at: [65.5, -181.5], half: [52, 39], high: 182, door: [3, 36, 0], top: [0, 20.8, 168],
     hulls: [[-40, -20, -18, 20, 173], [18, -20, 40, 20, 173], [-42, -24, -13, 24, 169, 145], [13, -24, 42, 24, 169, 145], [-13, 13, 13, 24, 169, 145], [-13, -24, 13, -13, 169, 145]],
   },
+  {
+    id: 'twist', en: 'The Twist', ja: '捻塔', kind: 'Office Tower', at: [188, 64.5], half: [46, 53.5], high: 204, door: [-25, 49, -27], top: [12, -18, 191],
+    hulls: [[-27, -29, 27, 29, 192]],
+  },
 ];
 
 /** The lot that something belongs to, if it lies on one. `more` is how far around it counts as well. */
@@ -50,7 +55,7 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high'>[], x: num
   }, high);
 }
 
-const FILES: Record<Lot['id'], string> = { crown: CROWN.boxes, halo: HALO.boxes, loop: LOOP.boxes };
+const FILES: Record<Lot['id'], string> = { crown: CROWN.boxes, halo: HALO.boxes, loop: LOOP.boxes, twist: TWIST.boxes };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function numbers(text: string): Uint16Array {
   const code = new Uint8Array(128);

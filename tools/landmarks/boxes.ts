@@ -11,14 +11,14 @@ import { opened } from '../../src/landmarks/pack.ts';
 const C = 0.25;
 /** A body, in cubes: one to each side of its middle, and seven high. */
 const TALL = 7;
-/** Steps of what isn't level. */
-const STEPS = 0.5;
+/** Steps of what isn't level. A tower that turns has a wall of its own at every height, so its steps are larger: 1 m there is 20 cm to the side. */
+const STEPS: Record<string, number> = { twist: 1 };
 /** How far walls stand out from their glass, so that one meets the steel and the brick and not the pane behind them. */
-const OUT: Record<string, number> = { loop: 0.62, crown: 0.45, halo: 0.45 };
+const OUT: Record<string, number> = { loop: 0.62, crown: 0.45, halo: 0.45, twist: 0.3 };
 /** Parts that give way, and those that are only a stem for whoever walks into them. */
 const SOFT = /grass|tuft|leaf|wash|lantern|car|bush|flood|spot|tube|palm|reed|^up$/, STEM = /tree|maple|pine/;
 /** Steel in front of glass, which the wall already reaches, and water. */
-const SKIN = new Set(['net', 'glazing', 'pool', 'basin']);
+const SKIN = new Set(['net', 'glazing', 'pool', 'basin', 'wires']);
 
 for (const id of process.argv.slice(2)) {
   const l = LANDMARKS.find((q) => q.id === id)!;
@@ -50,7 +50,7 @@ for (const id of process.argv.slice(2)) {
     const at = (k: number): V => [p[ix[k] * 3] / 2048, p[ix[k] * 3 + 1] / 2048, p[ix[k] * 3 + 2] / 2048];
     for (let k = 0; k < ix.length; k += 3) each(at(k), at(k + 1), at(k + 2), [n[ix[k] * 4] / 127, n[ix[k] * 4 + 1] / 127, n[ix[k] * 4 + 2] / 127]);
   };
-  const out = OUT[id] ?? 0;
+  const out = OUT[id] ?? 0, steps = STEPS[id] ?? 0.5;
   about.sections.forEach(({ name }, i) => { if (!(out && SKIN.has(name))) mesh(`section${i}`, (p, q, r) => tri(p, q, r)); });
   // Tall panes are walls of glass, and stand behind the same steel.
   mesh('panes', (p, q, r, n) => tri(p, q, r, id === 'loop' && Math.max(p[1], q[1], r[1]) - Math.min(p[1], q[1], r[1]) > 4.2 ? out : 0, n));
@@ -126,7 +126,7 @@ for (const id of process.argv.slice(2)) {
       while (t > b - 8 && air[of + t]) t--;
       top = Math.max(top, t + 1);
     }
-    return Math.ceil((top * C) / STEPS) * STEPS * 100;
+    return Math.ceil((top * C) / steps) * steps * 100;
   };
   for (let c = 0; c < nz; c++) for (let a = 0; a < nx; a++) {
     const list: string[] = [], of = row(a, c);
@@ -134,9 +134,23 @@ for (const id of process.argv.slice(2)) {
       if (air[of + b]) continue;
       const y0 = b;
       while (b < ny && !air[of + b]) b++;
-list.push(`${Math.round(y0 * C * 100)} ${height(a, c, b - 1)}`);
+      // Where a wall leans out, it begins in steps too.
+      const low = steps > 0.5 && (b - y0) * C > 3 ? Math.floor((y0 * C) / steps) * steps : y0 * C;
+      list.push(`${Math.round(low * 100)} ${height(a, c, b - 1)}`);
     }
     columns.push(list);
+  }
+  // Walls that turn are as fine as half a meter: four columns that stand together get the same pieces.
+  if (steps > 0.5) for (let c = 0; c + 1 < nz; c += 2) for (let a = 0; a + 1 < nx; a += 2) {
+    const four = [a + nx * c, a + 1 + nx * c, a + nx * (c + 1), a + 1 + nx * (c + 1)].map((k) => columns[k]);
+    const walls = four.map((l) => l.filter((s) => { const [y0, y1] = s.split(' ').map(Number); return y1 - y0 > 300; }));
+    if (walls.some((w) => w.length !== walls[0].length)) continue;
+    for (let i = 0; i < walls[0].length; i++) {
+      const ends = walls.map((w) => w[i].split(' ').map(Number)), [y0, y1] = [Math.min(...ends.map((e) => e[0])), Math.max(...ends.map((e) => e[1]))];
+      // Only if they are pieces of one wall.
+      if (Math.max(...ends.map((e) => e[0])) >= Math.min(...ends.map((e) => e[1]))) continue;
+      four.forEach((l, k) => { l[l.indexOf(walls[k][i])] = `${y0} ${y1}`; });
+    }
   }
   const boxes: number[][] = [];
   const has = (a: number, c: number, s: string): boolean => columns[a + nx * c].includes(s);

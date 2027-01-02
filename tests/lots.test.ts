@@ -46,6 +46,13 @@ it('Floating Garden has a hole to fly up through, paths to land on and two lobbi
   for (const s of [-1, 1]) expect(way('halo', [s * 31.9, 0, 27], [s * 31.9, 0.05, 15.5], true), `the lobby on side ${s}`).toBeNull();
 });
 
+it('The Twist can be walked into, and flown through up to the sky beside its bridges', () => {
+  for (const s of [-1, 1]) expect(way('twist', [0.6, 0, s * 33], [0.6, 0.05, s * 20], true), `the door on side ${s}`).toBeNull();
+  // The gap turns on its way up, and so does the flyer.
+  const beside = (y: number): [number, number, number] => { const t = -0.32 + (y / 190.4) * 1.25; return [Math.sin(t) * 9, y, Math.cos(t) * 9]; };
+  for (let y = 4; y < 200; y += 14) expect(way('twist', beside(y), beside(y + 14), false), `from ${y} m`).toBeNull();
+});
+
 it('all can be landed on and keep everybody out of their walls', () => {
   for (const { at, top, door, half, en } of LOTS) {
     const y = space.floor(at[0] + top[0], 500, at[1] + top[1], R);

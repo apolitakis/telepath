@@ -25,7 +25,8 @@ describe('the shops of the mile', () => {
       const around = from.reduce((n, s) => n + all.filter((o) => o !== s && Math.hypot(o.x - s.x, o.z - s.z) < 40).length, 0);
       return many / around / (to.length / all.length);
     };
-    expect(near('karaoke', 'karaoke')).toBeGreaterThan(2);
+    // By chance it would be 1. There are only 100 to 140 of them, so one block more or less in the city moves this between 2 and 6.7.
+    expect(near('karaoke', 'karaoke')).toBeGreaterThan(1.5);
     expect(near('books', 'books')).toBeGreaterThan(2);
     expect(near('cafe', 'cafe')).toBeLessThan(1.6);
   });

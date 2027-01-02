@@ -1,6 +1,6 @@
 # Landmarks
 
-Six towers to visit, each drawn from a real one, on a viewer page of their own. The Loop, The Crown and Floating Garden also stand in the game's city. The other three are on the viewer page only, and their blocks are kept free. Alex hasn't picked any yet, and a pick from Alex goes first.
+Six towers to visit, each drawn from a real one, on a viewer page of their own. The Loop, The Crown, Floating Garden and The Twist also stand in the game's city. The other two are on the viewer page only, and their blocks are kept free. Alex hasn't picked any yet, and a pick from Alex goes first.
 
 | Tower | Drawn from | Kept from the real one | Where you can go |
 |---|---|---|---|
@@ -21,8 +21,8 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 | `node tools/landmarks/shot.ts crown 4` | A picture of one of its places, into `out/landmarks/shots`. Or `x,y,z,tx,ty,tz,fov` for any place |
 | `node tools/landmarks/page.ts` | Tries the page like a visitor: keys, controller and phone. `npx vitest run tests/landmarks` walks in four directions from every place. `npm run check` never opens this page, so run it after a change to `src/landmarks` |
 | `node tools/landmarks/ship.ts` | The page as a folder, `out/landmarks/site` |
-| `node tools/landmarks/boxes.ts loop crown halo` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
-| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`, with all surfaces in one of them as AVIF. After that, too |
+| `node tools/landmarks/boxes.ts loop crown halo twist` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
+| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`, with all surfaces in one of them as AVIF and the light of each tower in coarser steps (`src/landmarks/thin.ts`), which takes 4 MB off three towers and can't be seen. After that, too |
 | `python3 tools/landmarks/signs.py`, `surfaces.py` | The signs and the scanned surfaces again |
 
 `npm run dev`, then `/landmarks.html#crown-5`, opens the fifth place of a tower.

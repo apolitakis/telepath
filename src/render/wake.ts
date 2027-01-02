@@ -4,7 +4,6 @@ import type { Casts } from './casts.ts';
 import { Ribbons } from './light-lines.ts';
 import { clouds, type Cloud } from './smoke.ts';
 import { MANNERS, type Manner, type Sparks } from './sparks.ts';
-import { stain } from './stains.ts';
 import { mine, type Hue } from './vivid.ts';
 import { Wind } from './wind.ts';
 
@@ -17,9 +16,6 @@ const LONG = [1.7, 2.7] as const;
 /** What a boost tears out of the air around you. */
 const TORN: Manner = { life: [0.2, 0.55], size: 0.0085, speed: 1, drag: 0.5, fall: 0, stray: 0.07, flicker: 0.5, hot: 0.6, glow: 3 };
 
-/** Meters between two places that take color from you, and how far it gets. */
-const EVERY = 2.4;
-const NEAR = 15;
 /** Mostly its own color, and some of what goes with it. */
 const some = (h: Hue): Color => (Math.random() < 0.72 ? h.main : Math.random() < 0.7 ? h.near : h.far);
 
@@ -35,8 +31,6 @@ export class Wake {
   private glow = 0;
   private boost = 0;
   private was = false;
-  /** Meters since color last settled somewhere. */
-  private flown = 0;
 
   constructor(sparks: Sparks) {
     this.sparks = sparks;
@@ -90,24 +84,6 @@ export class Wake {
     this.was = p.flying || (this.was && !p.grounded);
   }
 
-  /** What comes off you settles on whatever you fly past: the street under you, and the fronts to both sides. */
-  private brush(w: World, by: number): void {
-    const p = w.player;
-    this.flown += by;
-    if (this.flown < EVERY) return;
-    this.flown = 0;
-    const hue = mine(w);
-    const fast = Math.hypot(p.vx, p.vz) || 1;
-    for (const [x, y, z] of [[0, -1, 0], [p.vz / fast, -0.25, -p.vx / fast], [-p.vz / fast, -0.25, p.vx / fast]]) {
-      const l = Math.hypot(x, y, z);
-      const hit = w.space.ray(p.x, p.y + 1, p.z, x / l, y / l, z / l, NEAR);
-      if (!hit || Math.random() < hit.t / NEAR - 0.35) continue;
-      at.set(p.x, p.y + 1, p.z).addScaledVector(out.set(x / l, y / l, z / l), hit.t - 0.02);
-      const swap = Math.random() < 0.25;
-      stain({ at, wide: (0.5 + 1.1 * this.boost) * chance(0.7, 1.5), color: swap ? hue.near : hue.main, vein: swap ? hue.main : hue.near, wait: hit.t / 26 });
-    }
-  }
-
   /** `hands` are your palms while you see yourself from outside. Smoke goes to whoever draws it, so this comes before that. */
   update(w: World, hands: readonly Vector3[] | null, camera: PerspectiveCamera, dt: number, seconds: number, level: number): void {
     const p = w.player;
@@ -127,7 +103,6 @@ export class Wake {
     this.lines.begin(camera);
     const hue = mine(w);
     const color = hue.main;
-    if (p.flying) this.brush(w, speed * dt);
     this.tails.forEach((tail, i) => {
       const hand = hands?.[i];
       if (hand && this.glow > 0.02) tail.push([hand.clone(), seconds]);

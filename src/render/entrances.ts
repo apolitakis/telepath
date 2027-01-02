@@ -68,9 +68,9 @@ function glassLeaf(m: Mason, wide: number, high: number, metal: number): void {
 }
 /** A leaf of a back door: folded steel or wood, with a lever, a lock and a plate where people kick it. */
 function plainLeaf(m: Mason, wide: number, high: number, tint: number, metal: number, locked: boolean): void {
-  m.use('painted', tint, { dirt: 0.35 }).box(0.01, 0.012, -0.025, wide - 0.008, high - 0.01, 0.025, 0.004);
+  m.use('paint', tint, { dirt: 0.35, rough: 1.1 }).box(0.01, 0.012, -0.025, wide - 0.008, high - 0.01, 0.025, 0.004);
   for (const z of [-1, 1]) {
-    for (const [y0, y1] of [[0.42, 1.0], [1.14, high - 0.16]]) m.use('painted', tint, { dirt: 0.5 }).box(0.13, y0, z * 0.025, wide - 0.13, y1, z * 0.032, 0.006);
+    for (const [y0, y1] of [[0.42, 1.0], [1.14, high - 0.16]]) m.use('paint', tint, { dirt: 0.5, rough: 1.1 }).box(0.13, y0, z * 0.025, wide - 0.13, y1, z * 0.032, 0.006);
     m.use('steel', 0x8c9094, { dirt: 0.25 }).box(0.05, 0.05, z * 0.025, wide - 0.05, 0.3, z * 0.0285, 0.001);
     const x = wide - 0.085;
     m.use('steel', metal, { dirt: 0.08 }).box(x - 0.028, 0.93, z * 0.025, x + 0.028, 1.17, z * 0.034, 0.003);
@@ -104,7 +104,7 @@ function frame(m: Mason, e: Entrance): void {
     if (over) { m.box(-w, tall, -d * 0.9, w, tall + 0.06, d * 0.9, 0.005); pane(-w, w, tall + 0.06, tall + 0.06 + over); }
     if (e.solid === undefined) {
       m.use('steel', 0x6a6d70, { dirt: 0.3 }).box(-w, 0, -d, w, 0.012, d, 0.003);
-      for (const s of [-1, 1]) m.use('carpet', 0x2a2c2e, { dirt: 0.2 }).box(-half + 0.05, 0, s * 0.12, half - 0.05, 0.014, s * (s > 0 ? 1.15 : 1.5), 0.004);
+      for (const s of [-1, 1]) m.use('carpet', 0x2a2c2e, { dirt: 0.2 }).box(-half + 0.05, 0, s * 0.12, half - 0.05, 0.014, s * (s > 0 ? 0.95 : 1.3), 0.004);
       // The machine that shuts it, over each leaf.
       m.use('painted', DARK, { dirt: 0.05 }).box(-half + 0.06, tall - 0.005, -d - 0.05, half - 0.06, tall + 0.075, -d * 0.6, 0.01);
     }
@@ -112,13 +112,13 @@ function frame(m: Mason, e: Entrance): void {
     const y = e.high + 0.015;
     m.use('painted', DARK, { dirt: 0.1 }).box(-w - 0.06, y, 0, w + 0.06, y + 0.075, d + 0.1, 0.008);
     m.light(e.light, 5, 4).box(-w, y + 0.014, d + 0.1, w, y + 0.06, d + 0.108, 0, 'z').box(-w, y - 0.006, d + 0.03, w, y, d + 0.085, 0, 'Y');
-    if (e.solid === undefined) for (const s of [-1, 1]) m.light(e.light, 3, 2).box(s * (w + 0.061), 0.05, d - 0.02, s * (w + 0.067), e.high, d - 0.005, 0);
+    if (e.solid === undefined) for (const s of [-1, 1]) m.light(e.light, 3, 2).box(s * (w + 0.022), 0.05, d, s * (w + 0.036), e.high - 0.03, d + 0.004, 0, 'z');
   });
 }
 
 /** How far before the wall an elevator's leaves are drawn. */
-const outOf = (f: Front): number => (f.bare ?? (f.house ? 0.1 : 0)) + 0.036;
-/** Around an elevator's doors: a lamp that says it's there, the button, and where a tower has none of its own also the frame and the shaft. */
+const outOf = (f: Front): number => (f.bare ?? (f.house ? 0.1 : f.proud ?? 0)) + 0.036;
+/** Around an elevator's doors: the button, and where a tower has none of its own also the frame, the shaft and a lamp that says it's there. */
 function shaft(m: Mason, f: Front): void {
   const { wide, high } = f, h = wide / 2, out = outOf(f), own = f.bare !== undefined || f.house !== undefined, j = 0.16;
   m.put(f.x, f.y, f.z, f.turn, () => {
@@ -135,9 +135,12 @@ function shaft(m: Mason, f: Front): void {
       m.box(-h, high, 0, h, high + j, out + 0.03, 0.006);
       m.use('steel', 0x606468, { dirt: 0.3 }).box(-h, 0, 0, h, 0.012, out + 0.05, 0.002);
     }
-    const y = high + (own ? j + 0.05 : 0.3), x = h + (own ? j + 0.14 : 0.47), z = 0;
-    m.use('painted', DARK, { dirt: 0.05 }).box(-0.3, y, 0, 0.3, y + 0.12, out + 0.03, 0.01);
-    m.light(f.light, 5, 3).box(-0.26, y + 0.035, out + 0.03, 0.26, y + 0.085, out + 0.036, 0, 'z');
+    if (own) {
+      const y = high + j + 0.05;
+      m.use('painted', DARK, { dirt: 0.05 }).box(-0.3, y, 0, 0.3, y + 0.12, out + 0.03, 0.01);
+      m.light(f.light, 5, 3).box(-0.26, y + 0.035, out + 0.03, 0.26, y + 0.085, out + 0.036, 0, 'z');
+    }
+    const x = h + (own ? j + 0.14 : 0.47), z = 0;
     m.use('steel', 0x8c9094, { dirt: 0.08 }).box(x - 0.065, 0.92, z, x + 0.065, 1.3, z + 0.03, 0.006);
     m.light(0xffffff, 4, 2).put(x, 1.13, z + 0.031, 0, () => m.plate(ring(0.034), 0, [ring(0.024).toReversed()]), 90);
     m.light(f.light, 2.4, 2).box(x - 0.03, 1.22, z + 0.03, x + 0.03, 1.25, z + 0.032, 0, 'z');
@@ -183,19 +186,20 @@ function car(uniforms: Record<string, IUniform>): ShaderMaterial {
         float up = clamp(q.y / hi.y, 0.0, 1.0), lamps = mix(0.22, 1.0, up * up * 0.6 + 0.25), corner = smoothstep(0.0, 0.22, min(hi.x - abs(q.x) + (t == t3.x ? 1.0 : 0.0), q.z - lo.z + (t == t3.z ? 1.0 : 0.0)));
         vec3 warm = vec3(1.0, 0.84, 0.64);
         if (t == t3.y && d.y > 0.0) { float panel = smoothstep(0.37, 0.35, max(tile.x, tile.y)); c = mix(vec3(0.16), warm * 4.2, panel); }
-        else if (t == t3.y) { float w = seam(tile.x, 0.5, 0.02) + seam(tile.y, 0.5, 0.02); c = vec3(0.045, 0.043, 0.042) * (1.0 - 0.5 * w) + warm * 0.16 * smoothstep(0.42, 0.3, max(tile.x, tile.y)); c *= 1.5 * corner; }
+        else if (t == t3.y) { float w = seam(tile.x, 0.5, 0.02) + seam(tile.y, 0.5, 0.02); c = vec3(0.045, 0.043, 0.042) * (1.0 - 0.5 * w) + warm * 0.07 * smoothstep(0.42, 0.3, max(tile.x, tile.y)); c *= 1.4 * corner; }
         else {
           vec2 a = t == t3.z ? vec2(q.x, q.y) : vec2(q.z, q.y);
           float rail = smoothstep(0.03, 0.018, abs(a.y - 0.95)), joint = max(seam(fract(a.x / 0.58 + 0.5), 0.5, 0.012), seam(a.y, 1.12, 0.008)), line = brushed(a);
           vec3 wood = vec3(0.20, 0.105, 0.05) * (0.7 + 0.6 * value(vec2(a.x * 34.0, a.y * 2.0), ivec2(4096), 5)), steel = vec3(0.42, 0.43, 0.45) * (0.75 + 0.4 * line);
           c = a.y < 1.12 ? wood : steel;
           // The back wall is a mirror from the rail up: it shows the ceiling's lamps once more.
-          if (t == t3.z && a.y > 1.12) { vec3 r = vec3(d.xy, -d.z); vec3 s3 = max((lo - q) / r, (hi - q) / r); float s = min(s3.x, s3.y); vec3 k = q + r * s; vec2 tt = abs(fract(vec2(k.x / hi.x + 0.5, k.z / 0.875)) - 0.5); c = s3.y < s3.x && r.y > 0.0 ? warm * 3.0 * smoothstep(0.37, 0.35, max(tt.x, tt.y)) + 0.1 : vec3(0.30, 0.31, 0.33) * (0.6 + 0.4 * line); }
+          if (t == t3.z && a.y > 1.12) { vec3 r = vec3(d.xy, -d.z); vec3 s3 = max((lo - q) / r, (hi - q) / r); float s = min(min(s3.x, s3.y), s3.z); vec3 k = q + r * s; vec2 tt = abs(fract(vec2(k.x / hi.x + 0.5, k.z / 0.875)) - 0.5); c = s == s3.z ? vec3(0.05, 0.05, 0.055) : s == s3.y && r.y > 0.0 ? warm * 3.0 * smoothstep(0.37, 0.35, max(tt.x, tt.y)) + 0.1 : vec3(0.30, 0.31, 0.33) * (0.6 + 0.4 * line); }
           c = c * lamps * warm * 1.5 * mix(0.45, 1.0, corner) * (1.0 - 0.7 * joint);
           c = mix(c, vec3(0.75, 0.70, 0.62) * lamps * 1.6, rail);
           // Buttons, on the right wall behind the door.
           if (t == t3.x && q.x > 0.0) { vec2 b = vec2(-q.z - 0.34, a.y - 1.0); if (abs(b.x) < 0.1 && b.y > -0.14 && b.y < 0.56) { vec2 k = abs(fract(b / 0.08) - 0.5); c = vec3(0.05); if (max(k.x, k.y) < 0.24 && b.y > 0.0) c = (floor(b.y / 0.08) == 3.0 ? vec3(1.0, 0.45, 0.12) * 3.0 : vec3(0.8, 0.85, 0.9) * 0.7); } }
         }
+        c *= 0.62;
         // The jambs, in their own shadow.
         c *= mix(0.35, 1.0, smoothstep(0.0, 0.05, gap - x));
         result = vec4(hazed(c, vWorld, cameraPosition), 1.0);

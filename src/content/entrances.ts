@@ -31,6 +31,8 @@ export interface Front extends LiftFront {
   lot?: string;
   metal: number;
   light: number;
+  /** How far the leaves that the tower already has stand out of its wall, if they do. */
+  proud?: number;
   /** Nothing is there yet: it brings its own frame and leaves, and lies this far in front of the wall. */
   bare?: number;
   /** Nor is there a wall. The shaft stands in the open and is this deep. */

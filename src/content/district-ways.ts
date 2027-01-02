@@ -37,9 +37,9 @@ export const DISTRICT_LIFTS: readonly Lift[] = [
   // Upstairs they open onto the gallery, since there is only air over the hall.
   { id: 'registry', stops: [{ name: 'Ground Floor', fronts: [-23.5, -25.6].map((z) => front(LIFTS[2], FLOOR, z, 90)) }, { name: 'Second Floor', fronts: [front(-31, WALK, LIFTS[1], 180)] }] },
   { id: 'mall', stops: [
-    { name: 'Ground Floor', fronts: [front(52, FLOOR, 43.6, -90, { light: WARM })] },
-    { name: 'Food Court', fronts: [front(52, WALK, 43.6, -90, { light: WARM })] },
-    { name: 'Roof', fronts: [front(44.5, PODIUM, 43.6, -90, { light: WARM })] },
+    { name: 'Ground Floor', fronts: [43, 41].map((z) => front(52, FLOOR, z, -90, { light: WARM })) },
+    { name: 'Food Court', fronts: [43, 41].map((z) => front(52, WALK, z, -90, { light: WARM })) },
+    { name: 'Roof', fronts: [front(43.3, PODIUM, 43.6, -90, { light: WARM, bare: undefined, house: 1.15 })] },
   ] },
   { id: 'skydeck', stops: [
     { name: 'Street', fronts: [front(AW, 0, -45.4, -90, { light: 0xff5a36, bare: 0.3, wide: 1.8 })] },

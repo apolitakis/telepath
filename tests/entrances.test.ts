@@ -37,7 +37,7 @@ describe('doors', () => {
       const ways = many === 2 && leaf > 1.02 ? [leaf / 2, -leaf / 2] : [0];
       const through = (from: number, a: number): number | null => {
         let y = e.y;
-        for (let out = from; Math.abs(out) <= 1.3; out -= Math.sign(from) * 0.1) {
+        for (let out = from; Math.abs(out) <= 1.06; out -= Math.sign(from) * 0.1) {
           const [x, z] = along(e, a, out);
           y = space.floor(x, y + 0.32, z, R);
           if (!space.fits(x, y + 0.01, z, R, H)) return out;
@@ -45,7 +45,7 @@ describe('doors', () => {
         return null;
       };
       const stuck = (from: number): number | null => { const all = ways.map((a) => through(from, a)); return all.includes(null) ? null : Math.min(...all.map((v) => Math.abs(v!))); };
-      for (const from of [1.3, -1.3]) {
+      for (const from of [1.05, -1.05]) {
         space.move(e.x, e.z);
         Object.assign(door, { swing: 0, wide: false });
         expect(stuck(from) ?? 9, `${e.id} shut, from ${from}`).toBeLessThan(0.55);

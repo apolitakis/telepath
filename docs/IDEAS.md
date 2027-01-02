@@ -488,3 +488,15 @@ Every window shows a furnished room, and nobody was ever home. A city of empty r
 | You overhear them | The strange one: right outside a window you can't help hearing what they think. Hold Bullet Time or Listen, and the whole building thinks at once. Somebody at their window sees you hanging there, and waves | **Keep.** It's the only place where being a telepath and being able to fly are the same thing |
 
 Unproven until Alex plays: whether thoughts beside windows are company or clutter
+
+## Round 33: how do you know that you can go in?
+
+Alex asked for doors wherever a player is meant to go inside, and for elevators that skip the ride. Until now an interior began with a hole in the wall, and looked like a shop window.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| A door with one sign that always means the same | A lit strip over every door that opens, and none over the others. Use opens it, somebody in a hurry bursts it | **Keep.** The sign reads from across the street, and a flyer never has to stop |
+| Elevators with a list of floors | A small menu of floors at the doors | Waiting. No elevator has more than three stops yet, so the next one up is always one press |
+| Elevators that stop on a floor that isn't there | The strange one: once in a while the doors open on a hallway that somebody in the building remembers | Waiting. It wants a story first. The place for it is `takeLift` in `src/sim/lifts.ts` |
+
+Unproven until Alex plays: whether 7 seconds is the right time for a door to stay open, and whether going one floor up is what one expects

@@ -4,6 +4,8 @@
 
 **Growth:** in the main city powers start weak and grow with 1,331 Keepsakes, and each changes in kind at level 10: `docs/GROWTH.md`. Waiting for Alex's hands: the pace until Flight
 
+**Doors and elevators:** glass doors stand at every interior, a lit strip over a door means you can go in, and elevators take you straight to another floor. All sixteen landmarks, the Registry, the mall, the noodle shop, the arcade and the Sky Deck. How to add one: `docs/DOORS.md`
+
 **Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`
 
 **Streets:** cars drive in the square mile and stop at red, and everybody on foot crosses at once. How it works: Cars, lights and people at the curb in `docs/WORLD.md`

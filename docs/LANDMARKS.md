@@ -66,7 +66,8 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 1. Write its entry in `LOTS`: the same `at` and `half` as in `landmarks.ts`, a door, a place on top, and the tower as a few large blocks for the map, for flying cars and for the far view
 2. `node tools/landmarks/boxes.ts <id>`, then `node tools/landmarks/game.ts`
 3. Every place of the tower's list should be open to a body: `tests/lots.test.ts` tries them, and the ways between them belong there too. Doors that look open can have a wall behind them that one only sees from inside
-4. `npx vitest run tests/lots tests/trials tests/traffic tests/mile`. A tower in the way of a flying course fails there by name
+4. Its doors and elevators go into `src/content/mile/ways-in.ts`: `docs/DOORS.md`. Without an entry there it doesn't build
+5. `npx vitest run tests/lots tests/trials tests/traffic tests/mile`. A tower in the way of a flying course fails there by name
 
 - **Rules:** `boxes.ts` cuts the tower into cells of 25 cm, fills them from outside with somebody's body, and keeps the boxes around what that body can reach. So every room with a way in can be entered, and closed ones cost nothing. A tower of open steelwork makes too many boxes, 64,000 for Hung House at first. `FILLED`, `PLAIN` and `COARSE` there bring that down, and most have about 25,000, White Sail 36,000. A tower's own file can help: `solid` says where its closed floors are, and `ramps` gives the height of stairs and escalators, so that somebody can walk them
 - **Plan:** houses on the lot go after the whole city is laid out, so nothing else moves. Towers around it are lower (`under`), so that one sees it. `crowd` lets them stand higher, or sixteen landmarks would leave the middle of the city flat

@@ -91,6 +91,21 @@ export function mileGround({ ground, ns, ew }: Mile, area: Area): Mesh<BufferGeo
   return mesh;
 }
 
+/** The ground of a place whose pieces stand at any angle: what they have at every corner, drawn with the paint of the streets. */
+export function pieceGround(parts: { position: Float32Array; normal: Int8Array; foot: Float32Array; skin: Uint8Array; index: Uint32Array; sheet?: Float32Array }, paint: ShaderMaterial): Mesh<BufferGeometry, ShaderMaterial> {
+  const g = new BufferGeometry(), n = parts.skin.length;
+  g.setAttribute('position', new BufferAttribute(parts.position, 3));
+  g.setAttribute('normal', new BufferAttribute(parts.normal, 3, true));
+  g.setAttribute('sheet', new BufferAttribute(parts.sheet ?? new Float32Array(n * 2), 2));
+  g.setAttribute('edges', new BufferAttribute(new Float32Array(n * 4).fill(9), 4));
+  g.setAttribute('foot', new BufferAttribute(parts.foot, 2));
+  g.setAttribute('skin', new BufferAttribute(parts.skin, 1));
+  g.setIndex(new BufferAttribute(parts.index, 1));
+  return new Mesh(g, paint);
+}
+/** The paint for it. */
+export const piecePaint = (area: Area): ShaderMaterial => nightBlock(VERTEX, lamps, { ...area, id: 'island', rooms: [NOWHERE] }, true);
+
 export const flat = new MeshBasicMaterial({ side: DoubleSide });
 
 const list = (type: string, name: string, of: readonly string[]): string => `const ${type} ${name}[${of.length}] = ${type}[${of.length}](${of.join(', ')});`;

@@ -1,0 +1,134 @@
+import { FACADES } from '../../content/city/facade.ts';
+import type { IslandHouse, IslandMake, Tier } from '../../content/island/index.ts';
+import type { P2, Thing } from '../../content/mile/tower.ts';
+import { SHOPS, STYLES, type Builder, type Other, type Style } from '../../lab/art/grow/city.ts';
+import { HOUSE_SIZE } from '../../lab/art/grow/facades.ts';
+import type { Skin } from '../../lab/art/grow/surfaces.ts';
+
+/** How a house of the island is built: the style of its walls, how high its floors usually are, what its bare walls are made of, and its roof. */
+interface Way { style: Style; bare: Skin; lid: number; cornice: boolean }
+const local = (make: keyof typeof FACADES, wall: number, seed: number, more: Partial<Style> = {}): Way => {
+  const how = FACADES[make], [bay, floor] = HOUSE_SIZE[make], frame = make === 'iron' || make === 'estate';
+  const metal = make === 'stone' ? wall : how.paints[seed % how.paints.length];
+  return { style: { make, bay, floor, kind: how.kind, awake: how.awake, wall, post: [1, 0.1, frame ? 0.3 : 0.12], slab: [1, 0.1, frame ? 0.3 : 0.1], metal, ...more }, bare: how.bare, lid: how.lid, cornice: how.cornice };
+};
+const tower = (make: keyof typeof STYLES, wall: number): Way => ({ style: { ...STYLES[make], wall }, bare: 'concrete', lid: 0x45443f, cornice: false });
+/** Until the island has parts of its own, its makes borrow those of the city. */
+export const WAYS: Record<IslandMake, (wall: number, seed: number) => Way> = {
+  brick: (w, s) => local('brick', w, s), brown: (w, s) => local('brick', w, s, { bay: 2.1, floor: 3.5, metal: w }), apartment: (w, s) => local('brick', w, s, { bay: 2.3, floor: 3.1 }),
+  stone: (w, s) => local('stone', w, s), deco: (w, s) => local('stone', w, s, { bay: 1.9, floor: 3.7 }), iron: (w, s) => local('iron', w, s, { metal: w }), mill: (w, s) => local('mill', w, s),
+  shed: (w, s) => ({ ...local('mill', w, s), cornice: false }), estate: (w, s) => local('brick', w, s, { bay: 2.6, floor: 2.8 }),
+  flats: (w) => tower('flats', w), slabs: (w) => tower('slabs', w), fine: (w) => tower('fine', w), bands: (w) => tower('bands', w), heavy: (w) => tower('heavy', w), black: (w) => tower('black', w),
+};
+export const lotOf = (h: IslandHouse): number => h.id % 8191;
+const FOOT: Style = { ...STYLES.heavy, bay: 3.5, floor: SHOPS, awake: 0.7, wall: 0x2a2724 };
+/** A wall without windows over a neighbor's roof. */
+const BARE = [0x7a6a5e, 0x6b6660, 0x86705f, 0x7c5a4c];
+/** Blank walls under this are left away: two roofs are never quite as high as each other. */
+const LEAST = 0.4;
+
+export const pairs = (at: readonly number[]): P2[] => Array.from({ length: at.length / 2 }, (_, k): P2 => [at[k * 2], at[k * 2 + 1]]);
+
+/** Whether a point lies in an outline made of parts without dents. */
+function holds(t: Tier, x: number, z: number): boolean {
+  return t.parts.some((q) => {
+    for (let k = 0; k < q.length; k += 2) {
+      const m = (k + 2) % q.length;
+      if ((q[m] - q[k]) * (z - q[k + 1]) - (q[m + 1] - q[k + 1]) * (x - q[k]) < 0) return false;
+    }
+    return true;
+  });
+}
+
+/** One wall of a house, and what it shows from where to where. */
+export interface Side { ring: number; i: number; a: P2; b: P2; /** 0 a street, 1 a yard. */ toward: 0 | 1; /** From here down a neighbor covers it. */ from: number; y0: number; y1: number; /** The top of the wall is free, so a roof ends there. */ edge: boolean; joined: boolean }
+/** All walls of a storey that anybody can see. */
+export function sidesOf(h: IslandHouse, t: Tier): Side[] {
+  const out: Side[] = [];
+  const over = h.tiers.filter((o) => o !== t && o.y1 > t.y1 + 0.5 && o.y0 <= t.y1 + 0.6);
+  t.rings.forEach(({ at, looks }, ring) => {
+    const o = pairs(at);
+    o.forEach((a, i) => {
+      const b = o[(i + 1) % o.length], look = looks[i], joined = look > 0;
+      const from = Math.max(t.y0, joined ? look : t.y0);
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 0.05) return;
+      // A little inside of the middle of the wall: if something higher stands there, this wall just goes on.
+      const [x, z] = [(a[0] + b[0]) / 2 + ((b[1] - a[1]) / l) * 0.35, (a[1] + b[1]) / 2 - ((b[0] - a[0]) / l) * 0.35];
+      const edge = !over.some((q) => holds(q, x, z));
+      if (t.y1 - from < (joined ? LEAST : 0.05)) return;
+      out.push({ ring, i, a, b, toward: look === 0 ? 0 : 1, from, y0: t.y0, y1: t.y1, edge, joined });
+    });
+  });
+  return out;
+}
+
+/** How high one floor is: what the city counted, where that can be. */
+export function floorOf(h: IslandHouse, style: Style): number {
+  const own = h.floors > 0 ? h.top / h.floors : 0;
+  return own > style.floor * 0.82 && own < style.floor * 1.35 ? own : style.floor;
+}
+
+function build(b: Builder, h: IslandHouse): void {
+  const seed = lotOf(h), way = WAYS[h.make](h.wall, seed), style: Style = { ...way.style, floor: floorOf(h, way.style) };
+  const bare = BARE[seed % BARE.length], shops = h.fronts.length > 0;
+  let u = 0;
+  for (const t of h.tiers) {
+    const sides = sidesOf(h, t), rings = t.rings.map((r) => pairs(r.at));
+    for (const { ring, i, a, b: c, toward, from, y1, edge, joined } of sides) {
+      const o = rings[ring], street = toward === 0;
+      if (joined) b.blank(a, c, from, y1, bare, 'oldbrick');
+      else {
+        // Shops, or a tall ground floor, where the house meets the street.
+        const foot = t.y0 < 1 && street && y1 > SHOPS + 1.5 ? SHOPS : t.y0;
+        if (foot > t.y0) {
+          if (shops) u += b.face(o, o, i, t.y0, foot, FOOT, seed * 7 + 3, 0, u);
+          else u += b.face(o, o, i, t.y0, foot, { ...style, floor: foot, bay: style.bay * 1.15, street: true }, seed * 7 + 3, 1, u);
+          if (b.far && way.style.kind !== 0) b.ledge(a, c, foot - 0.12, 0.34, 0.3);
+        }
+        u += b.face(o, o, i, foot, y1, { ...style, street }, seed * 7, 1, u);
+      }
+      if (!edge || !b.near) continue;
+      if (way.cornice && street && Math.hypot(c[0] - a[0], c[1] - a[1]) > 2) b.crown(a, c, y1, way.style.metal);
+      else parapet(b, a, c, y1);
+    }
+    roof(b, t, way.lid);
+  }
+  b.things(roofed(h, seed));
+}
+function parapet(b: Builder, a: P2, c: P2, y: number): void {
+  const many = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / 2));
+  const wall = b.wall(a, c, y, y + 1, 1, many, { bay: 1, floor: 1, kind: 2, seed: 1, awake: 0, far: 1, wall: 0 }, 0);
+  for (let k = 0; k < many; k++) b.cells.hang('parapet', wall, k, 0, [1, 1], 0x6a6862);
+}
+function roof(b: Builder, t: Tier, tint: number): void {
+  if (!b.far) return;
+  const { kit } = b;
+  kit.use('concrete', tint);
+  if (t.up > 0) {
+    // A slope from every wall to the middle.
+    const o = pairs(t.rings[0].at), n = o.length, mx = o.reduce((s, [x]) => s + x, 0) / n, mz = o.reduce((s, [, z]) => s + z, 0) / n;
+    o.forEach(([x, z], i) => {
+      const [x1, z1] = o[(i + 1) % n], l = Math.hypot(x1 - x, z1 - z) || 1, [nx, nz] = [-(z1 - z) / l, (x1 - x) / l];
+      const out = Math.max(0.5, (x - mx) * nx + (z - mz) * nz), k = Math.hypot(out, t.up), [sx, sy, sz] = [(nx * t.up) / k, out / k, (nz * t.up) / k];
+      kit.face(kit.vertex(x, t.y1, z, sx, sy, sz), kit.vertex(x1, t.y1, z1, sx, sy, sz), kit.vertex(mx, t.y1 + t.up, mz, sx, sy, sz));
+    });
+    return;
+  }
+  for (const q of t.parts) {
+    const ids = pairs(q).map(([x, z]) => kit.vertex(x, t.y1, z, 0, 1, 0));
+    // The parts run the other way round than walls do.
+    for (let k = 2; k < ids.length; k++) kit.face(ids[0], ids[k], ids[k - 1]);
+  }
+}
+/** Stair heads, tanks and machines as the scan has them, standing square to the house. */
+function roofed(h: IslandHouse, seed: number): Thing[] {
+  return h.roofs.map(({ kind, x, z, w, d, y, h: high }, i): Thing => ({ kind, x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, h: high, turn: 0, seed: seed * 13 + i }));
+}
+
+/** A house for the city's builder. */
+export function otherOf(h: IslandHouse): Other {
+  let r = 0;
+  for (const t of h.tiers) for (const q of t.rings) for (let k = 0; k < q.at.length; k += 2) r = Math.max(r, Math.hypot(q.at[k], q.at[k + 1]));
+  return { x: h.x, y: h.top / 2, z: h.z, r: Math.hypot(r, h.top / 2), make: (b) => b.at(h.x, h.z, 0, () => build(b, h)) };
+}

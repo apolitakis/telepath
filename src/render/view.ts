@@ -33,6 +33,7 @@ import { IN_PLACES } from '../content/mile/places.ts';
 import { ON_ROOFS } from '../content/mile/rooftops.ts';
 import { ON_SIDEWALKS } from '../content/city/sidewalks.ts';
 import { mile } from '../content/mile/index.ts';
+import { ISLAND_PROPS } from '../content/island/index.ts';
 import { loadLots, Lots } from './lots.ts';
 import { BANK, loadThings, Props, thing } from './things.ts';
 import { Mirror } from './mirror.ts';
@@ -259,18 +260,18 @@ export class View {
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople(this.renderer) : null,
-      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
+      night ? Promise.all([loadThings(area.mile && !area.island ? [...area.props, ...mile().props] : area.props, area.island ? [...ROOM_PROPS, ...ISLAND_PROPS, ...ON_ROOFS] : area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
-      area.mile ? loadLetters() : null,
-      night && area.mile ? loadLots(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 512 : 1024) : null,
+      area.mile && !area.island ? loadLetters() : null,
+      night && area.mile && !area.island ? loadLots(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 512 : 1024) : null,
     ]);
     await this.holding('city');
     light();
     dress();
     if (next !== this.stage) this.change(next);
     // Over the whole city one sees as far as the smog lets one.
-    this.camera.far = area.mile ? 5200 : 1500;
+    this.camera.far = area.island ? 9000 : area.mile ? 5200 : 1500;
     this.camera.updateProjectionMatrix();
     paintBlock(look, area, next.block);
     this.finish.wear(look.grade);
@@ -278,13 +279,14 @@ export class View {
     this.night = night;
     if (night) {
       this.furnish(next);
+      next.city!.light?.enter();
       if (lots && !next.lots) {
         next.lots = new Lots(lots, { around: next.city!.around, aroundAt: next.city!.aroundAt });
         next.standing.push(next.lots.group);
         this.scene.add(next.lots.group);
       }
       const towers = [...area.towers.map((t) => ({ x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y1: (t.y ?? 0) + t.h })), ...area.boxes.filter((b) => !b.hidden && !b.clear)];
-      this.hours.enter(area, [...next.city!.shapes, ...(next.lots?.shapes ?? []), next.block.geometry], area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky, next.city!.stream?.around);
+      this.hours.enter(area, [...next.city!.shapes, ...(next.lots?.shapes ?? []), next.block.geometry], area.island ? [] : area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky, next.city!.stream?.around);
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
       this.guns.arm();
@@ -639,7 +641,7 @@ export class View {
       this.scene.matrixWorldAutoUpdate = !mirrors;
     }
     // From a few districts away the crossing is its towers, which are drawn with the city's. What mirrors it still needs the rest.
-    const away = !!stage.area.mile && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
+    const away = !!stage.area.mile && !stage.area.island && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
     if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = false;
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
     this.scene.matrixWorldAutoUpdate = true;

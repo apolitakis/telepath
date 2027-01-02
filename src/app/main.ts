@@ -2,6 +2,10 @@ import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
 import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
+import { MANHATTAN } from '../content/island/area.ts';
+import { ISLAND_AIR, ISLAND_START, islandTiles } from '../content/island/index.ts';
+import { ISLAND_SITUATIONS } from '../content/island/people.ts';
+import { loadIsland } from '../render/island/file.ts';
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
@@ -95,19 +99,23 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
 const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck };
-type Where = 'plaza' | 'roof' | 'crossing';
+/** The real Manhattan, one tile after another out of its own file. */
+const ISLAND: Place = { boxes: MANHATTAN.boxes, doors: [], start: ISLAND_START, reach: [-4200, -16400, 3800, 8000, 2], air: ISLAND_AIR, tiles: islandTiles };
+type Where = 'plaza' | 'roof' | 'crossing' | 'manhattan';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
-  plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
+  plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] }, manhattan: { name: 'Manhattan', place: ISLAND, area: MANHATTAN },
 };
-const WHERE = Object.keys(PLACES) as Where[];
+
 /** The game starts on the crossing, as Alex asked on 1 January. An address that names something from the plaza, which was first, still leads there. */
 const older = options.map !== '' || options.at !== null || options.demo !== '' || [options.look, options.situation, options.lesson].some((id) => id !== '' && id !== 'none');
-let where: Where = options.map === 'crossing' || options.race !== '' || !older || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
+let where: Where = options.map === 'manhattan' ? 'manhattan' : options.map === 'crossing' || options.race !== '' || !older || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
+/** What the menu offers. The island takes a file of its own, so only whoever starts there can come back to it. */
+const WHERE = (Object.keys(PLACES) as Where[]).filter((w) => w !== 'manhattan' || where === 'manhattan');
 /** Whether you are on the roof, where the powers are taught. */
 const high = (): boolean => where === 'roof';
 /** Who can be waiting here, and how many of them the post offers. */
-const waiting = (): typeof SITUATIONS => (where === 'crossing' ? DISTRICT_SITUATIONS : SITUATIONS);
-const offeredHere = (): number => (where === 'crossing' ? DISTRICT_SITUATIONS.length - 1 : OFFERED);
+const waiting = (): typeof SITUATIONS => (where === 'manhattan' ? ISLAND_SITUATIONS : where === 'crossing' ? DISTRICT_SITUATIONS : SITUATIONS);
+const offeredHere = (): number => (where === 'manhattan' ? 1 : where === 'crossing' ? DISTRICT_SITUATIONS.length - 1 : OFFERED);
 const afterThis = (): number => (waits + 1) % offeredHere();
 waits = Math.max(0, waiting().findIndex((s) => s.id === options.situation));
 
@@ -152,10 +160,11 @@ let speed = 1;
 const lesson = new Lesson();
 const demo = new Demo();
 const panel = demoPanel(demo);
+if (where === 'manhattan') await loadIsland();
 let world = fresh();
 const loading = new Loading();
 /** What the loading screen shows. The roof is on the plaza's map. */
-const cover = (): string => (where === 'crossing' ? 'crossing' : 'plaza');
+const cover = (): string => (where === 'crossing' || where === 'manhattan' ? 'crossing' : 'plaza');
 loading.open(cover(), PLACES[where].name);
 if (!options.manual) await painted();
 const view = new View(world, settings, PLACES[where].area);
@@ -1466,7 +1475,7 @@ function show(part: number, paint = true): void {
   let at = look(part);
   // Behind the title the view drifts over the plaza.
   const title = pages.open === 'title' || starting;
-  if (title && where !== 'crossing') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
+  if (title && where !== 'crossing' && where !== 'manhattan') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
   else if (title) at = { x: 3 + Math.sin(seconds * 0.05) * 4, y: 7.1, z: 8.5, yaw: 0.35 + Math.sin(seconds * 0.07) * 0.2, pitch: 0.02, roll: 0, rush: 0 };
   // One lesson at a time: the stands and the post are gone until it's over.
   const alone = demo.on || (lesson.plan !== null && lesson.plan.id !== 'mix');

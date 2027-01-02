@@ -1,0 +1,203 @@
+import { Color, Group, Matrix4, Quaternion, Vector3, type Frustum, type Mesh, type ShaderMaterial, type WebGLRenderer } from 'three';
+import type { Area } from '../../content/area.ts';
+import { hasTile, islandTile, islandTilesAll, LONG, TILE, tileOf, WIDE, X0, Z0, type IslandTile } from '../../content/island/index.ts';
+import { marksOf } from '../../content/island/marks.ts';
+import type { Lamp } from '../../content/mile/index.ts';
+import type { City } from '../../lab/art/grow/city.ts';
+import { piecePaint } from '../block.ts';
+import type { Ground } from '../craters.ts';
+import { bulbs } from '../mile-streets.ts';
+import type { CityLight, Lit, Patch } from '../mile-light.ts';
+import { Scatter } from '../things.ts';
+import { FarIsland } from './far.ts';
+import { groundMesh, marksMesh } from './ground.ts';
+import { otherOf } from './house.ts';
+
+/** How far off a tile is built for real, by the setting for small things, in meters from its edge. It goes when you are this much farther. */
+const NEAR = [220, 360, 700], LATE = 180;
+/** Milliseconds that one frame may spend on tiles. */
+const SPARE = 5;
+/** Right after a jump to another place, tiles this close are built before you see it. */
+const AT_ONCE = 120;
+/** So many far tiles are put into the picture of the light together. */
+const BATCH = 20;
+/** How far off one sees trees, lamps and hydrants, and how small they may get. */
+const SMALL = [220, 380, 1100], LEAST = [0.006, 0.0025, 0.0012];
+/** Heaps of things cover this many meters. */
+const CELL = 50;
+
+/** What shines out of a shop, by how late it's open and what it sells. */
+const WARM = [0xffd9a0, 0xe6f2ff, 0xffc489, 0xfff3da, 0xffe2b4, 0xd6ffe9];
+const DARK = new Set(['vacant', 'school', 'church', 'office', 'garage', 'bank', 'lawyer', 'clinic']);
+
+interface Near { i: number; j: number; undo: (() => void)[] }
+
+/** What a tile's shops, lobbies and lamps give to the picture of the light. */
+function litBy(t: IslandTile): Lit {
+  const shops: Patch[] = [];
+  for (const h of t.houses) for (const { x0, z0, x1, z1, shops: list } of h.fronts) {
+    const l = Math.hypot(x1 - x0, z1 - z0) || 1, [ux, uz] = [(x1 - x0) / l, (z1 - z0) / l];
+    list.forEach((s, k) => {
+      const seed = (h.id + k * 7) % 997, bright = (DARK.has(s.trade) ? 0.12 : s.open ? 0.9 : 0.25) * (0.5 + (seed % 10) / 10);
+      const [a, b] = [Math.max(0, s.along), Math.min(l, s.along + s.wide)];
+      shops.push({ line: [x0 + ux * a, z0 + uz * a, x0 + ux * b, z0 + uz * b], color: new Color(WARM[seed % WARM.length]).multiplyScalar(bright), high: 2.6, reach: 11, kind: 1, way: [uz, -ux] });
+    });
+  }
+  return { lamps: t.lamps, houses: [], props: t.props, shops };
+}
+
+/** The island comes and goes with you, as the city does in city-stream.ts: tiles around you as they are, and the rest as plain walls with lit windows. */
+export class IslandStream {
+  readonly group = new Group();
+  private readonly city: City;
+  private readonly light: CityLight;
+  private readonly far: FarIsland;
+  private readonly scatter = new Scatter();
+  private readonly paint: ShaderMaterial;
+  private readonly marks: ShaderMaterial;
+  private readonly near = new Map<number, Near>();
+  private readonly middle = { x: 1e9, z: 1e9 };
+  private level = -1;
+  private later: [i: number, j: number][];
+  private batch: Lit[] = [];
+  private job: { near: Near; steps: Generator<void, void> } | null = null;
+  private wanted: [i: number, j: number][] = [];
+
+  constructor(renderer: WebGLRenderer, area: Area, city: City, light: CityLight) {
+    [this.city, this.light] = [city, light];
+    this.far = new FarIsland(renderer);
+    this.paint = piecePaint(area);
+    this.marks = piecePaint(area);
+    Object.assign(this.marks, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    this.group.add(this.far.group, this.scatter.group);
+    this.later = islandTilesAll();
+  }
+
+  /** Nothing breaks the ground here yet. */
+  readonly ground = (): readonly Ground[] => [];
+
+  /** Call it once a frame. */
+  update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number): void {
+    this.tend(eye, level);
+    this.light.update(eye);
+    this.far.update(eye, seconds);
+    this.scatter.update(eye, seen, wet, LEAST[level], SMALL[level]);
+  }
+
+  /** Every tile is there, at least as walls. */
+  get full(): boolean {
+    return !this.later.length;
+  }
+  readonly around: FarIsland['around'] = (x, z, reach) => this.far.around(x, z, reach);
+
+  /** Builds everything that is wanted right now, near and far. For pictures, and behind a loading bar. */
+  finish(eye: Vector3, level: number): void {
+    this.tend(eye, level, 1e6);
+  }
+
+  /** Builds on what stands around a place for some milliseconds, for a journey there behind a loading bar. Says how many tiles are left. */
+  arrive(eye: Vector3, level: number, spare: number): number {
+    this.tend(eye, level, spare, false);
+    return this.wanted.length + (this.job ? 1 : 0);
+  }
+
+  private tend(eye: Vector3, level: number, spare = SPARE, whole = true): void {
+    const away = (i: number, j: number): number => {
+      const [x0, z0] = [X0 + i * TILE, Z0 + j * TILE];
+      return Math.hypot(Math.max(x0 - eye.x, 0, eye.x - x0 - TILE), Math.max(z0 - eye.z, 0, eye.z - z0 - TILE));
+    };
+    const moved = Math.hypot(eye.x - this.middle.x, eye.z - this.middle.z), jumped = whole && moved > 150;
+    if (moved > 25 || level !== this.level) {
+      [this.middle.x, this.middle.z, this.level] = [eye.x, eye.z, level];
+      for (const [key, n] of this.near) if (away(n.i, n.j) > NEAR[level] + LATE) this.leave(key, n);
+      this.wanted = [];
+      const [ci, cj] = tileOf(eye.x, eye.z), reach = Math.ceil(NEAR[level] / TILE) + 1;
+      for (let j = Math.max(0, cj - reach); j <= Math.min(LONG - 1, cj + reach); j++) for (let i = Math.max(0, ci - reach); i <= Math.min(WIDE - 1, ci + reach); i++) {
+        if (hasTile(i, j) && !this.near.has(j * WIDE + i) && away(i, j) < NEAR[level]) this.wanted.push([i, j]);
+      }
+      this.wanted.sort(([a, b], [c, d]) => away(c, d) - away(a, b));
+      this.later.sort(([a, b], [c, d]) => away(c, d) - away(a, b));
+    }
+    const until = performance.now() + spare;
+    // What was begun where you came from must not hold up what stands right here.
+    const here = (): boolean => jumped && [this.job && ([this.job.near.i, this.job.near.j] as const), this.wanted.at(-1)].some((t) => t && away(t[0], t[1]) < AT_ONCE);
+    for (;;) {
+      if (!this.job) {
+        const next = this.wanted.pop();
+        if (next) {
+          const near: Near = { i: next[0], j: next[1], undo: [] };
+          this.near.set(next[1] * WIDE + next[0], near);
+          this.job = { near, steps: this.build(near) };
+        }
+      }
+      const { job } = this;
+      // Nothing left to build here, so the rest of the island gets its walls.
+      if (!job) {
+        if (!whole || performance.now() > until || !this.widen()) return;
+        continue;
+      }
+      if (performance.now() > until && !here()) return;
+      if (job.steps.next().done) this.job = null;
+    }
+  }
+
+  /** The next tile for the far view. False when all are there. */
+  private widen(): boolean {
+    const next = this.later.pop();
+    if (next) {
+      const t = islandTile(...next)!;
+      this.far.add(t);
+      if (this.near.has(next[1] * WIDE + next[0])) this.far.show(...next, false);
+      this.batch.push(litBy(t));
+    }
+    if (this.batch.length >= BATCH || (!next && this.batch.length)) {
+      this.light.widen(this.batch);
+      // Whole avenues show as strings of light from the air.
+      const lamps: Lamp[] = this.batch.flatMap((b) => b.lamps);
+      if (lamps.length) this.group.add(bulbs(lamps));
+      this.batch = [];
+    }
+    return next !== undefined;
+  }
+
+  /** Builds one tile in small steps. Everything of it appears in the same frame. */
+  private *build({ i, j, undo }: Near): Generator<void, void> {
+    const t = islandTile(i, j)!;
+    yield;
+    const meshes: Mesh[] = [groundMesh(t.pieces, this.paint)];
+    yield;
+    meshes.push(marksMesh(marksOf(i, j), this.marks));
+    yield;
+    const cells = new Map<string, { file: string; turn: Matrix4 }[]>(), up = new Vector3(0, 1, 0);
+    for (const p of t.props) {
+      const key = `${Math.floor(p.at[0] / CELL)} ${Math.floor(p.at[2] / CELL)}`;
+      const one = { file: p.file, turn: new Matrix4().compose(new Vector3(...p.at), new Quaternion().setFromAxisAngle(up, (p.turn * Math.PI) / 180), new Vector3(1, 1, 1).multiplyScalar(p.size ?? 1)) };
+      const list = cells.get(key);
+      if (list) list.push(one);
+      else cells.set(key, [one]);
+    }
+    yield;
+    const walls = yield* this.city.add([], [], t.houses.map(otherOf));
+    const heaps = [...cells.values()].map((list) => this.scatter.add(list));
+    this.group.add(...meshes);
+    undo.push(walls, this.light.add(litBy(t), []), () => {
+      for (const h of heaps) this.scatter.remove(h);
+      for (const m of meshes) {
+        this.group.remove(m);
+        m.geometry.dispose();
+      }
+    });
+    this.far.show(i, j, false);
+  }
+
+  private leave(key: number, n: Near): void {
+    if (this.job?.near === n) {
+      // Half built: finish it first, since its parts only know how to go as a whole.
+      while (!this.job.steps.next().done);
+      this.job = null;
+    }
+    for (const gone of n.undo) gone();
+    this.near.delete(key);
+    this.far.show(n.i, n.j, true);
+  }
+}

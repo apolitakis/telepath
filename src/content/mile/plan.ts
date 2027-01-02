@@ -180,7 +180,7 @@ function ridgeOf({ x0, z0, x1, z1, top, ridge }: House): Box[] {
 }
 
 /** What a thing in the street keeps free, half as wide, how high, and from where to where it goes forward. */
-const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
+export const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
   vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 1.4, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], van: [0.76, 1.98, -1.72, 1.74], kei: [0.7, 1.5, -1.64, 1.66], coupe: [0.87, 1.2, -2.2, 2.2], bags: [0.5, 0.7, 0, 0.9], newsrack: [0.45, 1.25, 0, 0.5],
   hydrant: [0.21, 0.86, -0.18, 0.18], bin: [0.25, 1, -0.25, 0.25], bicycle: [0.28, 1.06, -0.87, 0.87], tree: [0.2, 4, -0.2, 0.2], postbox: [0.24, 1.37, -0.21, 0.24], gas: [0.5, 1.98, 0, 0.41], battery: [0.63, 2.16, 0, 1.16],
   newsboxes: [0.62, 1.15, -0.24, 0.2], parkmeter: [0.2, 1.45, -0.1, 0.1], busstop: [0.6, 2.35, -0.26, 0.34], steamstack: [0.62, 2.36, -0.62, 0.43], charger: [0.42, 1.66, -0.26, 0.26], lockers: [0.75, 1.85, 0, 0.98],
@@ -192,7 +192,7 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   photobooth1: [0.95, 2.1, -0.72, 0.75], photobooth2: [0.75, 2, -0.4, 0.45], massage: [0.42, 1.1, -0.5, 0.5], lottery: [0.97, 0.8, -0.4, 0.4], crepes: [1, 2, -0.5, 0.46], fortune: [0.72, 0.75, -0.35, 0.7], busker: [0.9, 0.9, -0.4, 0.5], amps: [1.25, 0.85, -0.25, 0.3], foodtable1: [0.55, 0.72, -0.55, 0.55], foodtable2: [0.55, 0.72, -0.55, 0.55],
   streetlamp: [0.1, 7, -0.1, 0.1], signal: [0.11, 5.9, -0.11, 0.11], barrier: [0.95, 1, -0.3, 0.3], cone: [0.18, 0.7, -0.18, 0.18], capsules: [0.51, 1.44, 0, 0.5], bench: [0.9, 0.48, -0.3, 0.3], booth: [0.48, 2.32, -0.48, 0.48], tub: [0.6, 0.55, -0.3, 0.3], crate: [0.3, 0.3, -0.2, 0.2],
 };
-function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
+export function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
   const f = FOOT[file];
   if (!f) return [];
   const [w, h, back, front] = f;

@@ -176,7 +176,7 @@ export class MileStreets {
 
 let bulb: ShaderMaterial | null = null;
 /** What burns in every street lamp. It is never smaller than a pixel or so, so that whole streets show as strings of light from far away. */
-function bulbs(lamps: Mile['lamps']): Mesh {
+export function bulbs(lamps: Mile['lamps']): Mesh {
   const unit = new BoxGeometry(1, 1, 1);
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', unit.getAttribute('position'));

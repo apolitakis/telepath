@@ -87,6 +87,41 @@ const GROUND: Record<string, string> = {
     }`,
 };
 
+const OUT = /* glsl */ `
+    bool wetAt(vec3 p) { return abs(p.y - wetLevel) < 0.2; }
+    bool lowAt(vec3 p) { return p.y < -0.1; }
+    float splashed(float y) { return 1.0; }`;
+/** The island. Nothing is painted on what was baked, since there is none. */
+GROUND.manhattan = `${OUT}
+    void painted(vec3 p, int skin, inout vec3 color, inout float rough, inout vec2 lean) {}`;
+/** And its streets, where paint lies on strips of their own that say what color they are. */
+GROUND.island = `${OUT}
+    ${BARS}
+    void painted(vec3 p, int skin, inout vec3 color, inout float rough, inout vec2 lean) {
+      if (skin == 18) {
+        float blades = cloudy(p.xz * vec2(38.0, 31.0)), bare = smoothstep(0.55, 0.72, cloudy(p.xz * 0.45 + 9.0) + 0.2 * blades);
+        color = mix(mix(vec3(0.018, 0.034, 0.012), vec3(0.05, 0.075, 0.022), blades), vec3(0.045, 0.034, 0.022) * (0.6 + 0.6 * blades), bare);
+        rough = 0.9;
+        lean = (vec2(blades, cloudy(p.xz * 29.0 + 4.0)) - 0.5) * 0.9;
+        return;
+      }
+      if (length(fwidth(p.xz)) > 1.5 && vSheet.x < 0.5) return;
+      if (skin == 1) {
+        float dug = step(0.86, hash1(floor(p.xz / vec2(2.3, 3.7)))) * step(length(fwidth(p.xz)), 0.3);
+        color *= 1.0 - 0.3 * dug;
+        if (vSheet.x > 0.5) {
+          float keep = smoothstep(0.34, 0.5, cloudy(p.xz * 0.9) * 0.55 + cloudy(p.xz * 6.0) * 0.55);
+          color = mix(color, vSheet.x > 1.5 ? vec3(0.3, 0.17, 0.02) : vec3(0.3, 0.3, 0.28), keep * 0.85);
+          rough = mix(rough, 0.45, keep * 0.6);
+        }
+      } else if (skin == 0) {
+        // Flags of concrete five feet wide.
+        vec2 slab = abs(fract(p.xz / 1.52) - 0.5) * 1.52;
+        float joint = max(slab.x, slab.y), w = fwidth(joint) + 1e-4;
+        color *= (1.0 - 0.45 * smoothstep(0.752 - w, 0.752 + w, joint) * smoothstep(0.4, 0.05, w)) * (0.86 + 0.28 * hash1(floor(p.xz / 1.52)));
+      }
+    }`;
+
 /** So many streets run each way through one tile at most. */
 const MOST = 16;
 const row = (list: readonly Street[]): Vector3[] => Array.from({ length: MOST }, (_, i) => (list[i] ? new Vector3(list[i].at, list[i].road, list[i].line) : new Vector3(1e6, 1, 1)));

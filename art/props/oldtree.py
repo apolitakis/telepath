@@ -63,7 +63,7 @@ def fill(me, w):
         long = 0.9 + 0.95 * much; n = 16; a = at + np.cumsum(rng.normal(0, 0.055, n)); d = np.linspace(0.50, long, n)
         y = np.interp(np.linspace(0, 1, n), [0, 0.15, 0.4, 0.8, 1], [0.24 * much + 0.05, 0.12, 0.055, 0.035, -0.03]) + 0.018 * np.sin(np.arange(n) * 1.1 + at)
         path = flow([(r * np.cos(q), h, r * np.sin(q)) for r, q, h in zip(d, a, y)], 44); k = np.linspace(1, 0.20, len(path)) * (1 + 0.05 * np.sin(np.arange(len(path)) * 0.42 + at))
-        w.tube('bark#4c3a2c', path, 0.125 * (0.55 + 0.5 * much), 16, taper=list(k), caps=False)
+        w.tube('bark#4c3a2c', path, 0.125 * (0.55 + 0.5 * much), 13, taper=list(k), caps=False)
         for s in (-1, 1):
             i = int(len(path) * (0.45 + 0.12 * s)); p = np.array(path[i]); q = a[-1] + s * 0.75
             side = flow([p, p + (0.20 * np.cos(q), -0.005, 0.20 * np.sin(q)), p + (0.42 * np.cos(q + 0.2), -0.035 - p[1] * 0.4, 0.42 * np.sin(q + 0.2)), p + (0.55 * np.cos(q + 0.1), -p[1] - 0.03, 0.55 * np.sin(q + 0.1))], 14)
@@ -73,13 +73,13 @@ def fill(me, w):
     for k, (a, lift, size, r) in enumerate(((0.35, 0.44, 2.9, 0.215), (1.72, 0.62, 2.6, 0.19), (2.95, 0.40, 3.1, 0.225), (4.15, 0.66, 2.5, 0.185), (5.30, 0.52, 2.8, 0.20), (2.2, 1.9, 2.5, 0.20))):
         d = np.array((np.cos(a), lift, np.sin(a))); p0 = np.array((0.14 * np.cos(a), 2.72 + 0.10 * (k % 3), 0.14 * np.sin(a)))
         b = crook(p0, d, 15, size / 15, rng, 0.10, 0.012); low.append(b); w.tube('bark#4c3a2c', flow(b, 46), r, 20, taper=list(np.interp(np.linspace(0, 1, len(flow(b, 46))), [0, 0.18, 1], [1.35, 0.95, 0.30])), caps=False)
-        for j in range(6):
-            i = 5 + int(j * 1.7); ahead = unit(b[i + 1] - b[i]) if i + 1 < len(b) else unit(b[i] - b[i - 1]); side = unit(np.cross(ahead, rng.normal(size=3))); side[1] = abs(side[1]) * 0.6
+        for j in range(5):
+            i = 5 + int(j * 2.1); ahead = unit(b[i + 1] - b[i]) if i + 1 < len(b) else unit(b[i] - b[i - 1]); side = unit(np.cross(ahead, rng.normal(size=3))); side[1] = abs(side[1]) * 0.6
             c = crook(b[i], ahead * 0.7 + side, 9, 0.125, rng, 0.17, 0.05); f = flow(c, 22); w.tube('bark#57443a', f, r * 0.30, 9, taper=list(np.linspace(1, 0.28, len(f))), caps=False)
-            for m in range(3):
-                e = crook(c[3 + 2 * m], unit(c[4 + 2 * m] - c[3 + 2 * m]) + rng.normal(0, 0.7, 3), 6, 0.10, rng, 0.25, 0.03); w.tube('bark#57443a', e, r * 0.105, 4, taper=list(np.linspace(1, 0.3, len(e))), caps=False)
+            for m in range(2):
+                e = crook(c[4 + 3 * m], unit(c[5 + 3 * m] - c[4 + 3 * m]) + rng.normal(0, 0.7, 3), 6, 0.10, rng, 0.25, 0.03); w.tube('bark#57443a', e, r * 0.105, 4, taper=list(np.linspace(1, 0.3, len(e))), caps=False)
     # crutches with straw where they touch, tied as gardeners tie them
-    for b, i, spread in ((low[0], 10, 0.35), (low[2], 11, -0.3), (low[4], 10, 0.3)):
+    for b, i, spread in ((low[0], 10, 0.35), (low[2], 11, -0.3)):
         p = b[i]; foot = np.array((p[0] + 0.10, 0, p[2] + 0.06)); top = np.array((p[0], p[1] - 0.14, p[2])); ahead = unit((b[i + 1] - b[i]) * (1, 0, 1)); side = np.array((ahead[2], 0, -ahead[0]))
         for s in (-1, 1):
             w.tube('wood#7a6248', [foot + side * s * 0.42, top + side * s * 0.10 + (0, 0.16, 0)], 0.042, 14)
@@ -90,10 +90,14 @@ def fill(me, w):
         t = np.linspace(-0.17, 0.17, 7); near = [b[i] + ahead * x for x in t]; w.tube('straw', near, 0.125, 18, taper=[0.92, 1.0, 1.03, 1.0, 1.03, 1.0, 0.92])
         for x in (-0.11, 0.0, 0.11):
             w.tube('rope#a8884a', [b[i] + ahead * x + side * 0.131 * np.cos(q) + np.array((0, 0.131, 0)) * np.sin(q) for q in np.linspace(0, 6.28, 26, endpoint=False)], 0.006, 6, closed=True)
+    # cords for three paper lanterns, which the game hangs there
+    for k, i, drop in ((3, 8, 0.62), (1, 9, 0.85), (4, 7, 0.32)):
+        p = low[k][i]; w.tube('rope#3a2c20', [p, p - (0, drop, 0)], 0.005, 6)
+        w.tube('rope#3a2c20', [p + np.array((0.06 * np.cos(q), 0.09 * np.sin(q), 0.02 * np.cos(q))) for q in np.linspace(0, 6.28, 16, endpoint=False)], 0.006, 5, closed=True)
     # the rope that says: this one is somebody
-    q = np.linspace(0, 2 * np.pi, 150); y = 2.06 + 0.030 * np.sin(q - 0.6)
+    q = np.linspace(0, 2 * np.pi, 120); y = 2.06 + 0.030 * np.sin(q - 0.6)
     ring = np.stack([(trunk(q, y) + 0.055) * np.cos(q) + 0.05 * np.sin(y * 0.9), y, (trunk(q, y) + 0.055) * np.sin(q) + 0.07 * np.sin(y * 0.8 + 0.4) - 0.027], 1)
-    rope(w, 'straw', ring, 0.062, 3, 9.0, 10)
+    rope(w, 'straw', ring, 0.062, 3, 9.0, 8)
     for a in (3.45, 4.10, 4.72, 5.34, 5.95, 0.9, 2.2):
         y0 = 2.02; r = float(trunk(np.array([a]), np.array([y0]))[0]) + 0.118; c = np.array((r * np.cos(a) + 0.05, y0, r * np.sin(a) + 0.04))
         with w.push(move(*c) @ rot_y(-np.degrees(a) - 90)):

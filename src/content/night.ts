@@ -114,6 +114,8 @@ export const BULBS: readonly (readonly [number, number, number])[] = [70.5, 76, 
 /** Lamps over the tables of the noodle bar, x and z, and red lanterns along its awning, z. */
 const DINERS = TABLES.map(([x0, z0, x1, z1]) => [(x0 + x1) / 2, (z0 + z1) / 2] as const);
 const LANTERNS = [-4.4, -1.7, 1, 3.7, 6.4] as const;
+/** More of them in the old tree, where the cords of art/props/oldtree.py end. */
+const HANGING = [[23.996, 3.602, 15.125], [24.597, 3.58, 17.276], [25.139, 3.436, 14.739]] as const;
 
 /** Every sign has its own hue, and most of the city has none. */
 export const SHINES: readonly Shine[] = [
@@ -155,6 +157,7 @@ export const SHINES: readonly Shine[] = [
   ...DINERS.map(([x, z]): Shine => ({ at: [x, 2.62, z], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 46, kind: 'lamp', own: true })),
   // In the garden: two stone lanterns, and the memory that somebody left in the tree.
   ...[[23.1, 11.9], [23.5, 20.6]].map(([x, z]): Shine => ({ at: [x, 1.94, z - 0.19], size: [0.17, 0.2], way: 180, color: 0xffb060, power: 34, both: true, kind: 'lamp', own: true })),
+  ...HANGING.map(([x, y, z]): Shine => ({ at: [x, y - 0.4, z], size: [0.28, 0.46], way: 180, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
   { at: [24.62, 1.9, 15.5], size: [0.14, 0.24], way: 180, color: 0xffa040, power: 40, kind: 'lamp', own: true },
   ...LANTERNS.map((z): Shine => ({ at: [-12.32, 2.64, z], size: [0.28, 0.46], way: 90, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
   { at: [-18.35, 0.95, 9.08], size: [0.5, 1.25], way: 180, color: 0xd6ecff, power: 2.6, kind: 'box', own: true },
@@ -197,6 +200,7 @@ export const PROPS: readonly Prop[] = [
   { file: 'mealticket', at: [-14.315, 0, -4.9], turn: -90 }, { file: 'beerfridge', at: [-18.35, 0, 9.68], turn: 180 }, { file: 'mangashelf', at: [-17.3, 0, 9.675], turn: 180 }, { file: 'extinguisher', at: [-16.55, 0, 9.69], turn: 180 },
   { file: 'wallfan', at: [-14.3, 2.62, 7.45], turn: -90 }, { file: 'tv', at: [-20.8, 2.55, -7.4], turn: 12 },
   ...DINERS.map(([x, z], i): Prop => ({ file: 'pendant', at: [x, 4.1, z], turn: i * 70 })),
+  ...HANGING.map(([x, y, z], i): Prop => ({ file: 'lantern', at: [x, y, z], turn: 40 * i })),
   ...LANTERNS.map((z, i): Prop => ({ file: 'lantern', at: [-12.32, 3.04, z], turn: 90 + [4, -7, 2, 9, -3][i] })),
   // A curtain in every doorway.
   { file: 'noren', at: [-21.87, 2.2, -6.6], turn: 90 }, { file: 'noren', at: [-21.87, 2.2, 8.6], turn: 90 }, { file: 'noren', at: [-19.4, 2.2, 9.63], turn: 180 },

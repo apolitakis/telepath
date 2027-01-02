@@ -350,6 +350,13 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Only the monument glows hard.** The hall is 20 meters deep, and the eye needs one place to go
 - **Listening desks, an index of cards, number machines** tell what the city does with memories, without a line of story. Undo in `REGISTRY`, `src/content/district.ts`
 
+## 2 January 2027: a garden on the plaza
+
+- **The garden was a slab with a square post for a tree.** Now a camphor tree stands there that is older than the city, with a rope of straw, and somebody left a memory in its hollow so that it isn't alone
+- **Here people ask for things back.** The plaques at other shrines wish for luck. These say "My first kiss" and "Where I put the keys"
+- **One light in the tree, two lanterns, three paper ones,** and the rest stays dark. It's the quiet corner between the market and the street
+- **The robot rakes the gravel at night.** You can walk over it. A day when its rows really get disturbed would be nice, and would need gravel that remembers feet. Undo in `STANDS`, `src/content/block.ts`
+
 ## 2 January 2027: a limit for video memory
 
 - **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near

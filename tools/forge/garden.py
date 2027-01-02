@@ -19,30 +19,30 @@ class Garden(Court):
         up = np.clip(s.G[:, 1], 0, 1)
         q = s.of('bark')
         if q.any():
-            crack = s.noise(0.030, seed, 4, stretch=(1, 0.16, 1)); fine = s.noise(0.007, seed + 1, 3, stretch=(1, 0.3, 1))
+            crack = s.noise(0.030, seed, 4, stretch=(1, 5, 1)); fine = s.noise(0.007, seed + 1, 3, stretch=(1, 3, 1))
             deep = step(0.36, 0.56, crack)
             s.lay(q, t * (0.30 + 0.75 * deep + 0.35 * fine)[:, None], 0.90)
             s.high += q * (deep * 0.010 + fine * 0.0025)
-            s.lay(q * step(0.52, 0.68, s.noise(0.16, seed + 2, 4)) * step(0.35, 0.60, fine) * 0.75, (0.19, 0.21, 0.17), 0.95)
+            s.lay(q * step(0.60, 0.74, s.noise(0.055, seed + 2, 4)) * step(0.35, 0.60, fine) * 0.55, (0.15, 0.17, 0.13), 0.95)
             wet = q * step(0.50, 0.72, s.noise(0.22, seed + 3, 3) + 0.30 * up + 0.10 * np.clip(0.8 - s.P[:, 1], 0, 1))
             s.lay(wet * 0.85, np.array([0.050, 0.085, 0.022]) * (0.55 + 0.9 * s.noise(0.010, seed + 4, 3))[:, None], 0.97); s.high += wet * s.noise(0.006, seed + 5, 3) * 0.004
         q = s.of('moss')
         if q.any():
             pile = s.noise(0.006, seed + 6, 3); tone = s.noise(0.18, seed + 7, 3)
-            s.lay(q, (np.array([0.046, 0.088, 0.020])[None] * (1 - tone)[:, None] + np.array([0.105, 0.135, 0.030])[None] * tone[:, None]) * (0.45 + 1.0 * pile)[:, None], 0.97)
+            s.lay(q, (np.array([0.038, 0.060, 0.019])[None] * (1 - tone)[:, None] + np.array([0.082, 0.094, 0.030])[None] * tone[:, None]) * (0.45 + 1.0 * pile)[:, None], 0.97)
             s.high += q * (pile * 0.006 + s.noise(0.05, seed + 8, 3) * 0.006)
         q = s.of('mossy')
         if q.any():
             speck = s.noise(0.004, seed + 9, 2); cloud = s.noise(0.14, seed + 10, 4)
-            s.lay(q, t * (0.62 + 0.45 * cloud + 0.25 * speck)[:, None], 0.88); s.high += q * (s.noise(0.020, seed + 11, 4) * 0.0030 + speck * 0.0006)
+            s.lay(q, t * (0.62 + 0.45 * cloud + 0.25 * speck)[:, None], 0.88); s.high += q * (s.noise(0.045, seed + 11, 3) * 0.0022 + speck * 0.00012)
             s.lay(q * step(0.60, 0.70, s.noise(0.035, seed + 12, 3)) * 0.6, (0.33, 0.34, 0.29), 0.95)
             green = q * step(0.66, 0.86, 0.62 * s.noise(0.09, seed + 13, 4) + 0.42 * up + 0.25 * np.clip(s.hollow, 0, 1))
-            s.lay(green, np.array([0.060, 0.100, 0.026]) * (0.5 + 0.9 * s.noise(0.007, seed + 14, 3))[:, None], 0.97); s.high += green * s.noise(0.005, seed + 15, 3) * 0.0035
+            s.lay(green, np.array([0.060, 0.100, 0.026]) * (0.5 + 0.9 * s.noise(0.007, seed + 14, 3))[:, None], 0.97); s.high += green * s.noise(0.008, seed + 15, 2) * 0.0024
             run = q * step(0.58, 0.80, s.noise(0.03, seed + 16, 3, stretch=(1, 14, 1))) * (1 - up) * 0.45
             s.lay(run, (0.035, 0.036, 0.030), 0.85)
         q = s.of('bamboo')
-        s.lay(q, t * (0.72 + 0.5 * s.noise(0.004, seed + 17, 2, stretch=(1, 0.04, 1)))[:, None], 0.42); s.lay(q * step(0.60, 0.75, s.noise(0.05, seed + 18, 3)) * 0.5, t * 0.45, 0.6)
-        q = s.of('straw'); s.lay(q, np.array([0.40, 0.29, 0.13]) * (0.45 + 0.9 * s.noise(0.005, seed + 19, 2, stretch=(1, 0.1, 1)))[:, None], 0.85); s.high += q * s.noise(0.004, seed + 20, 2) * 0.002
+        s.lay(q, t * (0.72 + 0.5 * s.noise(0.004, seed + 17, 2, stretch=(1, 20, 1)))[:, None], 0.42); s.lay(q * step(0.60, 0.75, s.noise(0.05, seed + 18, 3)) * 0.5, t * 0.45, 0.6)
+        q = s.of('straw'); s.lay(q, np.array([0.40, 0.29, 0.13]) * (0.45 + 0.9 * s.noise(0.005, seed + 19, 2, stretch=(1, 4, 1)))[:, None], 0.85); s.high += q * s.noise(0.004, seed + 20, 2) * 0.002
         q = s.of('rope'); s.lay(q, t * (0.55 + 0.7 * s.noise(0.0025, seed + 21, 2))[:, None], 0.92)
         self.last(s, seed)
 

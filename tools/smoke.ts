@@ -73,6 +73,8 @@ async function withKeys(): Promise<void> {
   await until('Enter does not open the settings', () => document.querySelector('.tabs') !== null);
   await page.keyboard.press('KeyE');
   await until('E does not change the tab', () => window.telepath!.pages.tab === 'Controls');
+  // A menu ignores Esc for a fifth of a second after it opens, and a quick machine gets here sooner than that.
+  await page.waitForTimeout(250);
   await page.keyboard.press('Escape');
   await until('Esc does not lead back to the pause menu', () => window.telepath!.pages.open === 'pause' && !window.telepath!.controls.active);
   // Esc closes the menu too, also in a browser that keeps the mouse for a while after it.
@@ -126,7 +128,13 @@ async function withAController(): Promise<void> {
   await until('the menu button does not pause', () => document.querySelector('.rows') !== null);
   await tap(13);
   await until('the cross does not choose', () => document.querySelector('.row.on') !== null);
-  for (let i = 0; i < 9 && !(await page.evaluate(() => document.querySelector('.row.on')?.textContent?.startsWith('Settings'))); i++) await tap(13);
+  // Each step down waits until the menu has taken it, or a quick machine asks again before the first one counts and ends up a row too far.
+  for (let i = 0; i < 9; i++) {
+    const on = await page.evaluate(() => document.querySelector('.row.on')?.textContent ?? '');
+    if (on.startsWith('Settings')) break;
+    await tap(13);
+    await page.waitForFunction((was) => document.querySelector('.row.on')?.textContent !== was, on, { timeout: PATIENCE }).catch(() => {});
+  }
   await tap(0);
   await until('the lowest button does not open the settings', () => window.telepath!.pages.open === 'settings');
   await tap(5);

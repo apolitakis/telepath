@@ -4,14 +4,17 @@ import { chromium, type Browser, type Page } from 'playwright';
 import type { Handle } from '../src/app/main.ts';
 import { createServer } from 'vite';
 
-/** Draws WebGL in software when there is no graphics card. */
-const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+/** Draws WebGL in software when there is no graphics card. A Mac always has one, and its Chrome plays far too slowly without it. */
+const ARGS = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 /** Cloud containers may hold a browser for another Playwright version here. */
 const PREINSTALLED = '/opt/pw-browsers/chromium';
 
 export async function launch(): Promise<Browser> {
   if (existsSync(chromium.executablePath())) return chromium.launch({ args: ARGS });
   if (existsSync(PREINSTALLED)) return chromium.launch({ args: ARGS, executablePath: PREINSTALLED });
+  // A computer with Chrome on it needs no second browser.
+  const own = await chromium.launch({ args: ARGS, channel: 'chrome' }).catch(() => null);
+  if (own) return own;
   console.log('Installing the browser used for screenshots');
   execFileSync('npx', ['playwright', 'install', 'chromium'], { stdio: 'inherit' });
   return chromium.launch({ args: ARGS });

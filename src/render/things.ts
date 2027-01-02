@@ -186,7 +186,8 @@ export class Props {
           if (!seen.intersectsSphere(this.under)) continue;
         }
         const k = away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : 2;
-        for (const m of levels[k]) m.setMatrixAt(many[k], turn);
+        const at = grown(turn, away, ball.radius / least);
+        for (const m of levels[k]) m.setMatrixAt(many[k], at);
         many[k]++;
       }
       levels.forEach((meshes, k) => meshes.forEach((m) => {
@@ -199,6 +200,15 @@ export class Props {
     }
   }
 }
+
+const small = new Matrix4();
+/** Nothing pops in: over the last fifth of the way to where it stops being drawn, at `end`, a thing grows up from its foot. */
+function grown(turn: Matrix4, away: number, end: number): Matrix4 {
+  const size = (end - away) / (end * 0.2);
+  if (size >= 1) return turn;
+  return small.copy(turn).scale(by.setScalar(Math.max(0.01, size)));
+}
+const by = new Vector3();
 
 /** One place in a large map where things stand, and what stands there. */
 export interface Heap { x: number; z: number; r: number; spots: { file: string; ball: Sphere; turn: Matrix4 }[] }
@@ -256,7 +266,7 @@ export class Scatter {
           wider.set(l.from);
           l.from = wider;
         }
-        turn.toArray(l.from, l.many++ * 16);
+        grown(turn, away, Math.min(most, ball.radius / least)).toArray(l.from, l.many++ * 16);
       }
     }
     for (const [file, { levels }] of this.kinds) levels.forEach((l, i) => {

@@ -320,8 +320,8 @@ export class View {
     const quick = 1 / pace(world);
     tempo.hand = world.arm.shelves ? quick : Math.min(3, quick);
     shared.time.value = seconds;
-    tread(world.player, seconds, eyes.yaw);
-    for (const p of world.people) if (!p.kind.flies) tread(p, seconds, p.yaw);
+    tread(world.player, Math.floor(world.player.strode / 0.95), seconds, eyes.yaw);
+    for (const p of world.people) if (!p.kind.flies) tread(p, Math.floor(p.steps), seconds, p.yaw);
     rings.waterSamples.value = [6, 14, 24][this.settings.water];
     this.finish.mood.time.value = seconds;
     this.camera.layers[this.settings.smoke === 0 ? 'enable' : 'disable'](FLAT);

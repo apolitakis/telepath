@@ -6,7 +6,7 @@ EYES = [((-1.75, 1.15, 1.35), (0.0, 0.50, 0.02), 45), ((1.3, 0.9, -1.5), (0.0, 0
 BEVEL = 0.0015
 NEAR = 0.03
 GAP = 2
-SCALE = {'paint': 1.2, 'steel': 0.9, 'spoke': 0.35, 'wire': 0.5, 'rubber': 0.8, 'black': 0.5, 'seat': 1.1, 'can': 1.4, 'sticker': 1.6}
+SCALE = {'paint': 1.15, 'steel': 1.25, 'spoke': 0.5, 'wire': 0.8, 'rubber': 0.8, 'black': 0.5, 'seat': 1.1, 'can': 1.4, 'sticker': 1.6}
 BODY = 'paint#8f9a9c'
 FRONT, BACK, R = 0.585, -0.520, 0.335
 BB = np.array([0.0, 0.285, -0.075])
@@ -314,12 +314,24 @@ def age(s):
         s.stamp(a.label(700, 120, lambda d, w, h: write(d, 'Tsukimi 26', w / 2, 8, 90, '#22282c', 'bebas-neue', 400, middle=True)), (sx * 0.068, 0.312, -0.30), (0, -0.10 * -sx, -sx * 0.995), (0, 0.995, -0.10), 0.20, depth=0.006, rough=0.3, wear=step(0.2, 0.35, s.noise(0.008, 5)))
     hole = a.chips(s, paint, seed=301, much=0.10 if not WRECK else 0.40, size=0.008, thick=0.00012)
     a.scratches(s, paint, 120, seed=305, long=0.08, depth=0.00005, color=np.array([0.50, 0.52, 0.52]), thin=0.6)
-    # chrome dies in freckles that grow together, never in patches
     bare = s.of('steel') + s.of('spoke') + s.of('wire')
-    where, dot = s.noise(0.06, 306, 3), s.noise(0.0032, 307, 2)
-    at = (0.50 if WRECK else 0.80) - 0.42 * where - 0.25 * s.hollow
-    a.rust(s, bare * np.clip(step(at, at + 0.10, dot) + WRECK * step(0.52, 0.70, where) * 0.85, 0, 1), 308, 0.0001)
-    s.lay(bare * step(0.35, 0.75, where) * (0.55 if WRECK else 0.20), (0.11, 0.065, 0.040), 0.6, 0.6)
+    where = s.noise(0.06, 306, 3)
+    if WRECK:
+        # chrome dies in freckles that grow together, never in patches
+        at = 0.50 - 0.42 * where - 0.25 * s.hollow
+        a.rust(s, bare * np.clip(step(at, at + 0.10, s.noise(0.0032, 307, 2)) + step(0.52, 0.70, where) * 0.85, 0, 1), 308, 0.0001)
+        s.lay(bare * step(0.35, 0.75, where) * 0.55, (0.11, 0.065, 0.040), 0.6, 0.6)
+    else:
+        # It is ridden every day, so the chrome is whole. Water stays in the joints, under the tubes and low down by the wheels, and only there
+        # it gets a brown film, then pits as fine as a pin.
+        under, low = step(0.1, 0.9, -s.G[:, 1]), step(0.60, 0.10, y)
+        wet = np.clip(0.75 * step(0.30, 0.85, s.hollow) + 0.22 * under + 0.20 * low + 0.55 * (where - 0.5), 0, 1)
+        fine = s.noise(0.0016, 307, 2)
+        s.lay(bare * step(0.30, 0.85, wet) * (0.35 + 0.5 * s.noise(0.006, 312, 3)), (0.13, 0.075, 0.042), 0.5, 0.55)
+        pits = step(0.84 - 0.50 * wet, 0.94 - 0.50 * wet, fine) * step(0.22, 0.45, wet)
+        a.rust(s, bare * pits * 0.85, 308, 0.00004)
+        # Rain left its rings on the rest, and hands a dull shine.
+        s.rough += bare * (0.10 * s.noise(0.02, 313, 3) + 0.05 * s.noise(0.003, 314, 2) - 0.06)
     a.rust(s, paint * step(0.58, 0.63, s.noise(0.006, 309, 3) * 0.6 + where * 0.4) * (1.0 if WRECK else 0.0), 310)
     tread = s.of('rubber') * step(0.322, 0.334, np.minimum(np.hypot(y - R, z - FRONT), np.hypot(y - R, z - BACK))) * (y < 0.70)
     s.high += tread * 0.0006 * np.sign(np.sin(np.arctan2(y - R, np.where(z > 0, z - FRONT, z - BACK)) * 220 + np.abs(x) * 900))

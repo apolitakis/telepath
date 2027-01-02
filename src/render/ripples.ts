@@ -10,12 +10,11 @@ let next = 0;
 const strides = new WeakMap<object, number>();
 
 /** Somebody who walks leaves a ring with every step. Call it each frame for everybody. */
-export function tread(who: { x: number; z: number; strode: number }, seconds: number, yaw: number): void {
-  const step = Math.floor(who.strode / 0.95);
+export function tread(who: { x: number; z: number }, step: number, seconds: number, yaw: number): void {
   const before = strides.get(who);
   strides.set(who, step);
   if (before === undefined || before === step) return;
-  const side = step % 2 ? 0.11 : -0.11;
+  const side = step % 2 ? -0.11 : 0.11;
   rings.rings.value[next].set(who.x + Math.cos(yaw) * side, -(who.z - Math.sin(yaw) * side), seconds, 1);
   next = (next + 1) % RINGS;
 }

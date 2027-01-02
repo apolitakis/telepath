@@ -36,6 +36,8 @@
 
 **The proposal:** https://claude.ai/artifact/KTwor1BGHwhL2iufMJ8CMt, private to Alex. It names Borrow as the system, sketches a first mission and picks Unreal 5.9 for the 5090.
 
+**The page with the landmarks:** https://claude.ai/artifact/1oytYfJ23pCNrBVAzPUJsV, private to Alex. `node tools/landmarks/ship.ts` makes its files, and whoever works on the landmarks updates it.
+
 **The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, the guns in three places beside the old ones, minds and Spike in versions, see `docs/SOUND.md`.
 
 ## The private page

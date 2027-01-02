@@ -14,6 +14,16 @@ const BARS = /* glsl */ `
     /** Bars that repeat: how long one is, and how far the next one starts. */
     float bars(float v, float wide, float every) { float w = fwidth(v) + 1e-4, t = abs(fract(v / every) - 0.5) * every; return smoothstep(every * 0.5 - wide * 0.5 - w, every * 0.5 - wide * 0.5 + w, t) * smoothstep(every, every * 0.25, w); }`;
 
+/** A park's green as it is from a few meters off: mown lawns, and the darker floor of its woods. The far ground of the island uses the same, so that nothing changes where one takes over. */
+export const PARK = /* glsl */ `
+    float parkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float parkNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(parkHash(i), parkHash(i + vec2(1.0, 0.0)), f.x), mix(parkHash(i + vec2(0.0, 1.0)), parkHash(i + 1.0), f.x), f.y); }
+    vec3 parkGreen(vec2 p) {
+      float woods = smoothstep(0.42, 0.62, parkNoise(p / 47.0) * 0.68 + parkNoise(p / 13.0) * 0.32);
+      vec3 lawn = vec3(0.064, 0.105, 0.028) * (0.86 + 0.28 * parkNoise(p / 6.0));
+      return mix(lawn, vec3(0.034, 0.05, 0.02) * (0.7 + 0.6 * parkNoise(p / 2.3)), woods);
+    }`;
+
 const GROUND: Record<string, string> = {
   plaza: /* glsl */ `
     bool wetAt(vec3 p) { return abs(p.y - wetLevel) < 0.05 && (p.y < 0.05 || p.z > ${BETWEEN}.0); }
@@ -97,12 +107,16 @@ GROUND.manhattan = `${OUT}
 /** And its streets, where paint lies on strips of their own that say what color they are. */
 GROUND.island = `${OUT}
     ${BARS}
+    ${PARK}
     void painted(vec3 p, int skin, inout vec3 color, inout float rough, inout vec2 lean) {
       if (skin == 18) {
-        float blades = cloudy(p.xz * vec2(38.0, 31.0)), bare = smoothstep(0.55, 0.72, cloudy(p.xz * 0.45 + 9.0) + 0.2 * blades);
-        color = mix(mix(vec3(0.018, 0.034, 0.012), vec3(0.05, 0.075, 0.022), blades), vec3(0.045, 0.034, 0.022) * (0.6 + 0.6 * blades), bare);
+        float blades = cloudy(p.xz * vec2(19.0, 17.0)), bare = smoothstep(0.55, 0.72, cloudy(p.xz * 0.45 + 9.0) + 0.2 * blades);
+        // Blades where a pixel can tell them, over lawns and woods.
+        float near_ = 1.0 - smoothstep(0.008, 0.045, length(fwidth(p.xz)));
+        color = parkGreen(p.xz) * mix(1.0, 0.55 + 0.9 * blades, near_);
+        color = mix(color, vec3(0.045, 0.034, 0.022) * (0.6 + 0.6 * blades), bare * near_ * 0.8);
         rough = 0.9;
-        lean = (vec2(blades, cloudy(p.xz * 29.0 + 4.0)) - 0.5) * 0.9;
+        lean = (vec2(blades, cloudy(p.xz * 13.0 + 4.0)) - 0.5) * 0.9 * near_;
         return;
       }
       if (length(fwidth(p.xz)) > 1.5 && vSheet.x < 0.5) return;

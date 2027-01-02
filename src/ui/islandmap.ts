@@ -48,7 +48,7 @@ function sketch(t: IslandTile): Sketch {
       });
       return { x: h.x, z: h.z, top: h.top, low: tiers[0][0], tiers };
     }),
-    trees: t.props.filter((p) => p.file === 'tree' || p.file === 'oldtree').map((p) => [p.at[0], p.at[2]] as [number, number]),
+    trees: [...t.props.filter((p) => p.file === 'tree').map((p) => [p.at[0], p.at[2]] as [number, number]), ...t.trees.map((q) => [q.x, q.z] as [number, number])],
   };
 }
 

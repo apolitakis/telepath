@@ -9,7 +9,7 @@ The real island as a third map, `?map=manhattan`, beside the city of Hue and Cry
 | Step | Where | What |
 |---|---|---|
 | Fetch | `tools/manhattan/pull.py`, `city.py` | Overture, NYC Open Data, NOAA laser scan, into `~/ny` (not in git, 2 GB) |
-| Work out | `houses.py`, `scan.py`, `ground.py`, `things.py`, `shops.py` | Houses in tiers, pieces of ground, street things, shops, as JSON |
+| Work out | `houses.py`, `scan.py`, `ground.py`, `things.py`, `trees.py`, `shops.py` | Houses in tiers, pieces of ground, street things, shops, as JSON |
 | Pack | `node tools/manhattan/pack.ts` | `public/manhattan/island.ktx2`, 9 MB, corners in steps of 5 cm |
 | Read | `src/content/island` | `islandTile(i, j)` gives one tile of 400 m, `form.ts` is the format |
 | Draw | `src/render/island` | `stream.ts` builds tiles near you, `far.ts` all others as plain walls, `house.ts` turns a house into walls |
@@ -26,6 +26,10 @@ The real island as a third map, `?map=manhattan`, beside the city of Hue and Cry
 - The ground is flat at 0 and the shaders count on it. Hills come later. `h.g` in the JSON has the real height of every house
 - A house is built twice: the far half (`b.far`) is always drawn and goes into `b.kit`, the near half (`b.near`) comes when you are within 180 m and may only hang parts with `b.cells.hang` or draw into `b.fine`. What the near half draws into `b.kit` is thrown away
 - Fronts look flat without parts when `grows` is off in `growCity`
+
+## Trees
+
+`trees.py` finds them in the laser scan (parks, yards, banks) and reads the heights of the street trees there too: run it after `things.py`, before `pack.ts`. The grown models are elm, oak and cherry from `tools/forge/grove.py` (no bake, needs only numpy and Pillow). `src/render/island/trees.ts` draws them: models near you, a low crown for each of all the others.
 
 ## Fronts
 

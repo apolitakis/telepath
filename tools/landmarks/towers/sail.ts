@@ -75,7 +75,7 @@ function sail(m: Mason): void {
     m.use('steel', 0xd8dcdc, { dirt: 0.05 }); for (const s of [-1, 1]) for (let i = 0; i < 8; i++) m.tube(Array.from({ length: 7 }, (_, k): P3 => { const t = k / 6, p = cloth(0.5 + s * (t - 0.5) * 0.96, bows[i] + (bows[i + 1] - bows[i]) * t); return [p[0], p[1], p[2] + 0.5]; }), 0.07, 5, 0, false);
   });
   // Big lamps on the ground.
-  m.section('bows', 1e9, 2.4, () => { for (const [x, c] of [[-18, 0x3c80ff], [-9, 0x30c8e8], [0, 0x58a0ff], [9, 0x30c8e8], [18, 0x3c80ff]]) m.flood(x, 0.7, 33, [0, 1, -0.16], c, 900, 1.1); });
+  m.section('bows', 1e9, 2.4, () => { for (const [x, c] of [[-18, 0x3c80ff], [-9, 0x30c8e8], [0, 0x58a0ff], [9, 0x30c8e8], [18, 0x3c80ff]]) m.flood(x, 0.7, 33, [0, 1, -0.16], c, 380, 0.9); });
 }
 
 /** The bones outside: two bows along the wings' front edges, crosses on the wings, and the mast. */
@@ -149,8 +149,8 @@ function sky(m: Mason): void {
   m.section('dining', 1e9, 1, () => {
     m.use('paint', 0xf0f2f2, { dirt: 0.06 }); m.sheet(48, 8, (s, t) => { const a = -s * 6.283, b = (t * Math.PI) / 2; return [Math.sin(a) * 19.4 * Math.cos(b * 0.98), Y - 0.1 - 2.8 * Math.sin(b), Zc + Math.cos(a) * 7.8 * Math.cos(b * 0.98)]; }, true); m.slab(oval(1.03), Y + 4.2, Y + 4.8, [], true); m.sheet(48, 6, (s, t) => { const a = s * 6.283, b = (t * Math.PI) / 2; return [Math.sin(a) * 19.4 * Math.cos(b * 0.98), Y + 4.8 + 1.5 * Math.sin(b), Zc + Math.cos(a) * 7.6 * Math.cos(b * 0.98)]; }, true);
     m.light(GOLD, 3.4, 6).wall(oval(1.035), Y + 4.3, Y + 4.42, false, true, true); m.light(SKY, 3.4, 5).wall(oval(1.025), Y - 0.1, Y + 0.02, false, true, true);
-    m.use('carpet', 0x1c3c68, { dirt: 0 }).plate(oval(0.99), Y + 0.03); m.use('veneer', 0xa87c50, { dirt: 0 }).plate(oval(1), Y + 4.18, [], false);
-    for (let i = 0; i < 26; i++) { const a = i * 0.2417, k = i % 2 ? 0.8 : 0.5; m.light(GOLD, 7, 9).plate(circle(0.13, 10, Math.sin(a) * 19 * k, Zc + Math.cos(a) * 7.4 * k), Y + 4.17, [], false); }
+    m.use('carpet', 0x8c4038, { dirt: 0 }).plate(oval(0.99), Y + 0.03); m.use('veneer', 0xa87c50, { dirt: 0 }).plate(oval(1), Y + 4.18, [], false);
+    for (let i = 0; i < 26; i++) { const a = i * 0.2417, k = i % 2 ? 0.8 : 0.5; m.light(GOLD, 7, 24).plate(circle(0.15, 10, Math.sin(a) * 19 * k, Zc + Math.cos(a) * 7.4 * k), Y + 4.17, [], false); }
     m.use('paint', 0xd8a850, { metal: 0.9, rough: 0.45, dirt: 0 }); for (let i = 0; i < 24; i++) { const p = oval(1.005)[i * 2]; m.box(p[0] - 0.05, Y, p[1] - 0.05, p[0] + 0.05, Y + 4.2, p[1] + 0.05, 0); }
     m.use('veneer', 0x8a5c34, { dirt: 0 }).lathe([[3, 0], [3, 4.15]], 0, Y, BACK - 2, 40); m.light(GOLD, 3, 5).lathe([[3.03, 2.6], [3.03, 2.68]], 0, Y, BACK - 2, 40);
   });

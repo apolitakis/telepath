@@ -14,7 +14,7 @@ const PLAN: readonly (readonly Cell[])[] = (() => {
   const rnd = dice(56), out: Cell[][] = [], now: Cell[] = SIGN.map(() => [12, 12]), left = [0, 0, 0, 0];
   for (let f = 0; f < N; f++) {
     // Calm in the middle, wild at the foot and under the roof.
-    const wild = f < 7 ? 0.75 : f > 38 ? 1 : 0.32 + 0.2 * Math.sin(f * 0.7), stay = f < 7 ? 2 : f > 38 ? 2 : 4;
+    const wild = f < 7 ? 0.8 : f > 36 ? 1 : 0.5 + 0.24 * Math.sin(f * 0.7), stay = f < 7 ? 2 : f > 36 ? 2 : 4;
     for (let q = 0; q < 4; q++) {
       if (f === HOME + 1) continue;
       if (left[q]-- <= 0) { left[q] = Math.floor(rnd() * stay); now[q] = [12 + (rnd() * 2 - 0.75) * 4.2 * wild, 12 + (rnd() * 2 - 0.75) * 4.2 * wild]; }
@@ -57,12 +57,17 @@ function stack(m: Mason): void {
     const below = f ? PLAN[f - 1] : plan;
     m.section('slabs', 1e9, 2.6, () => {
       for (let q = 0; q < 4; q++) {
+        if (f === HOME + 1) break;
         const reach: Cell = [Math.max(plan[q][0], below[q][0]) + 0.45, Math.max(plan[q][1], below[q][1]) + 0.45], [x0, z0, x1, z1] = cellRect(q, reach);
         m.use('paint', 0xdcdad4, { dirt: 0.16 }).box(x0, y - 0.02, z0, x1, y + 0.42, z1, 0.03);
         // A house that reaches out over the one below has light under its floor.
         const [gx, gz] = [plan[q][0] - below[q][0], plan[q][1] - below[q][1]], [sx, sz] = SIGN[q];
-        if (f && gx > 1.4) m.light(rnd() < 0.7 ? SUN : 0xff9050, 3, 3.5).box(sx * (below[q][0] + 0.5), y - 0.05, sz * 1, sx * (plan[q][0] + 0.2), y - 0.02, sz * (plan[q][1] - 0.6), 0, 'Y');
-        else if (f && gz > 1.4) m.light(rnd() < 0.7 ? SUN : 0xff9050, 3, 3.5).box(sx * 1, y - 0.05, sz * (below[q][1] + 0.5), sx * (plan[q][0] - 0.6), y - 0.02, sz * (plan[q][1] + 0.2), 0, 'Y');
+        const lines = (x0: number, z0: number, x1: number, z1: number, along: boolean): void => {
+          const wide = along ? z1 - z0 : x1 - x0, n = Math.max(1, Math.round(wide / 1.5)); m.light([SUN, SUN, 0xff9a58, 0xffe4b8][Math.floor(rnd() * 4)], 2.6, 5);
+          for (let k = 0; k < n; k++) { const t = ((k + 0.5) * wide) / n; if (along) m.box(sx * x0, y - 0.05, sz * (z0 + t - 0.05), sx * x1, y - 0.02, sz * (z0 + t + 0.05), 0, 'Y'); else m.box(sx * (x0 + t - 0.05), y - 0.05, sz * z0, sx * (x0 + t + 0.05), y - 0.02, sz * z1, 0, 'Y'); }
+        };
+        if (f && gx > 1.4) lines(below[q][0] + 0.4, 0.8, plan[q][0] + 0.1, plan[q][1] - 0.5, false);
+        else if (f && gz > 1.4) lines(0.8, below[q][1] + 0.4, plan[q][0] - 0.5, plan[q][1] + 0.1, true);
       }
       if (f % 2 === 0 && !open) for (let q = 0; q < 4; q++) { const [sx, sz] = SIGN[q], [x, z] = plan[q]; m.use('paint', 0xc8c6c0, { dirt: 0.16 }).box(sx * (x - 0.28), y + 0.42, sz * (z - 0.28), sx * (x + 0.05), y + FLOOR, sz * (z + 0.05), 0, 'yY'); }
     });
@@ -81,7 +86,7 @@ function stack(m: Mason): void {
 
 /** Somebody's home on the forty-fifth floor: a room two storys high with a fire, books to the ceiling, a piano, and a kitchen of green stone. */
 function home(m: Mason): void {
-  const y = LOBBY + HOME * FLOOR + 0.42, H = 2 * FLOOR - 0.44, rnd = dice(12);
+  const y = LOBBY + HOME * FLOOR + 0.42, H = 2 * FLOOR - 0.5, rnd = dice(12);
   m.section('home', 500, 0.7, () => {
     for (let q = 0; q < 4; q++) { const [x0, z0, x1, z1] = cellRect(q, PLAN[HOME][q], -0.02); m.use('parquet', 0xb08c60, { dirt: 0.02 }).plate(rect(x0, z0, x1, z1), y + 0.01); m.use('paint', 0xe4e0d8, { dirt: 0.02 }).plate(rect(x0, z0, x1, z1), y + H, [], false); }
     // The gallery upstairs runs along the core and over the kitchen. The floor between it and the glass is left out.

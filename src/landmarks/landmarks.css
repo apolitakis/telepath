@@ -43,11 +43,11 @@ kbd { font: 700 0.86em/1 'Schibsted Grotesk Variable', sans-serif; display: inli
 .main { margin: 22px 0 0 !important; background: var(--sign) !important; color: var(--ink) !important; font: 400 21px/1 'Dela Gothic One', sans-serif !important; padding: 16px 24px 17px !important; width: auto !important; border: 0 !important; }
 .main:hover { outline: 3px solid var(--paper); outline-offset: 3px; }
 
-.towers { left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 6px; }
-.towers button { width: 122px; padding: 8px 4px 9px; text-align: center; font-size: 13.5px; font-weight: 700; opacity: 0.62; border-bottom: 3px solid transparent; transition: opacity 0.15s; }
+.towers { left: calc(28px + var(--edge)); right: calc(28px + var(--edge)); bottom: 14px; display: flex; align-items: flex-start; gap: 2px; }
+.towers button { flex: 1; min-width: 0; min-height: 138px; padding: 8px 2px 6px; text-align: center; font-size: 12.5px; line-height: 1.2; font-weight: 700; opacity: 0.62; border-bottom: 3px solid transparent; transition: opacity 0.15s; }
 .towers button:hover { opacity: 1; }
 .towers .on { opacity: 1; border-color: var(--sign); }
-.towers svg { display: block; height: 92px; margin: 0 auto 7px; fill: currentColor; overflow: visible; }
+.towers svg { display: block; max-width: 100%; height: 84px; margin: 0 auto 7px; fill: currentColor; overflow: visible; }
 .towers .on svg { fill: var(--sign); }
 
 .picks { right: calc(40px + var(--edge)); top: 40px; display: grid; gap: 4px; justify-items: end; font-size: 14.5px; font-weight: 700; text-shadow: 0 0 8px #000, 0 1px 2px #000; }
@@ -90,12 +90,13 @@ kbd { font: 700 0.86em/1 'Schibsted Grotesk Variable', sans-serif; display: inli
   .places { left: 0; right: 0; top: auto; bottom: 118px; width: auto; display: flex; gap: 6px; overflow-x: auto; padding: 0 18px 6px; pointer-events: auto; scrollbar-width: none; }
   .places button { flex: none; width: auto; margin: 0; min-height: 44px; padding: 0 14px; border: 0; background: rgb(11 12 14 / 0.72); }
   .main { order: -1; margin: 0 !important; padding: 0 18px !important; font-size: 17px !important; }
-  .towers { left: 0; right: 0; bottom: 8px; transform: none; gap: 0; justify-content: space-between; padding: 0 8px; }
-  .towers button { flex: 1; width: auto; min-width: 0; font-size: 0; padding: 6px 0; }
+  .towers { left: 0; right: 0; bottom: 8px; gap: 0; overflow-x: auto; padding: 0 12px; pointer-events: auto; scrollbar-width: none; }
+  .towers button { flex: none; width: 58px; min-height: 0; font-size: 0; padding: 6px 0; }
   .towers svg { height: 74px; max-width: 100%; margin-bottom: 4px; }
 }
 @media (max-height: 700px) and (min-width: 861px) {
   .places { top: 286px; }
   .places button { min-height: 32px; }
   .towers svg { height: 62px; }
+  .towers button { min-height: 112px; }
 }

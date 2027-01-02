@@ -1,6 +1,6 @@
 # Landmarks
 
-Towers to visit, each drawn from a real one, on a viewer page of their own. The first six also stand in the game's city, since Alex liked all of them on 2 January 2027 and asked for ten more.
+Towers to visit, each drawn from a real one, on a viewer page of their own. Alex liked the first six on 2 January 2027 and asked for ten more. So the first six also stand in the game's city, and the ten wait on the viewer page until the game's page has room for them, about 2 MB each.
 
 | Tower | Drawn from | Kept from the real one | Where you can go |
 |---|---|---|---|
@@ -10,6 +10,21 @@ Towers to visit, each drawn from a real one, on a viewer page of their own. The 
 | The Crown 王冠 | Chrysler Building, New York | Brick in steps, steel arches with triangle lamps, eagles | Street, lobby, club behind the arches, ledge with the eagles |
 | The Twist 捻塔 | Leeza SOHO, Beijing, and Shanghai Tower | Two halves that turn around a gap as high as the house | Street, atrium, bridge, pool |
 | The Loop 環 | CCTV Headquarters, Beijing | Two leaning towers that meet in an overhang, braces as dense as the load | Under the overhang, hall with glass in the floor, studio, plaza |
+
+The ten that wait:
+
+| Tower | Drawn from | Kept from the real one | Where you can go |
+|---|---|---|---|
+| Night Ship 夜船 | Marina Bay Sands, Singapore | Three towers that carry a ship | Canal hall with boats, pool at the edge, bow with bell and wheel, bar |
+| Tollgate 関所 | Gate Tower Building, Osaka | A motorway runs through the house | The ramps, a toll hall on the seventh floor, under the spiral, roof |
+| Willow 柳 | Canton Tower, Guangzhou | A net of pipes that turns and narrows to a waist | Hall, a stair around the empty waist, roof garden, crown |
+| The Cocoon 繭 | Mode Gakuen Cocoon Tower, Tokyo | A white web around an egg of glass, a school inside | Hall, silk room under the top, a fashion show in the small egg |
+| The Pair 二人 | Petronas Towers, Kuala Lumpur | Two towers from stars, a bridge with two legs | Hall, bridge, both halves |
+| Eightfold 八重 | Taipei 101, Taipei | Eight cups of glass, clouds of metal, the weight against wind | Hall, two floors around the golden weight |
+| White Sail 白帆 | Burj Al Arab, Dubai | A sail of cloth between two wings, a disc to land on | Hall 180 meters high, landing place, dining room |
+| Standing Forest 立森 | Bosco Verticale, Milan | Trees on every balcony | Wood, halls, net bridges, a roof with nine gates, a shrine and a hot spring |
+| The Stack 積木 | 56 Leonard Street, New York | Glass houses piled up out of line, a mirror drop at the foot | Hall, terraces to climb by jumps, somebody's home |
+| Moon Cage 月籠 | Fuji TV Building, Tokyo | Two houses, corridors between them, a ball | Glass tube up from the square, corridors and stairs, a bar in the moon |
 
 The names, signs and insides are our own. Signs mix Japanese and English.
 
@@ -29,7 +44,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 ## How it works
 
-- `tools/landmarks/towers/*.ts` say what a tower is made of, with the `Mason` in `mason.ts` and the furniture in `things.ts`. Nothing is modeled by hand
+- `tools/landmarks/towers/*.ts` say what a tower is made of, with the `Mason` in `mason.ts` and the furniture in `things.ts` and `more.ts`. Nothing is modeled by hand
 - `bake.cpp` follows light through the finished tower. Every corner keeps what reaches it, and each room has a small grid of light for people and reflections
 - `src/landmarks/landmarks.ts` lists the towers, their places and where they stand. `src/landmarks` is the page. The game shares its materials, its `Standing` (one tower with its light) and its files
 - Visitors walk on the real triangles (`walk.ts`), so what looks solid is solid
@@ -38,7 +53,10 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 - A floor cut into long thin triangles shows streaks, since light is kept at the corners. `plate()` lays an even net
 - A lamp inside a room should add up to about half its floor in brightness times area. More of it fogs the room
-- The towers stand on lots of today's `mile()` plan. When the plan moves, `at` and `half` move with it, then `tools/landmarks/streets.ts` and all six builds
+- The towers stand on lots of today's `mile()` plan. When the plan moves, `at` and `half` move with it, then `node tools/landmarks/build.ts streets` and the towers that moved
+- A new tower's block can hold a place that the game needs. Hung House took the only open batting center, and `plan.ts` now moves such a place to another yard. `npx vitest run tests/places` finds it
+- `signs.py` puts later signs under the earlier ones. A sign that changes its place in the picture makes every finished tower wrong, since each keeps the corners it was built with
+- Things drawn in the same plane flicker. A ceiling needs 3 cm of air under the floor above
 - A shader may use 16 textures at most, or Chrome on a Mac draws nothing with it. The towers' material has 14. `watchForProblems` in `tools/browser.ts` counts them in everything that gets drawn
 
 ## In the game

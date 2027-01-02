@@ -7,7 +7,7 @@ const FLOOR = 3.6, WARM = 0xffc890, MOSS = 0x8cf0a0;
 interface House { x: number; z: number; w: number; d: number; floors: number; seed: number }
 const A: House = { x: -23, z: -3, w: 14, d: 13, floors: 42, seed: 5 }, B: House = { x: 25, z: 4, w: 12.5, d: 11.5, floors: 29, seed: 9 };
 const ROOF = A.floors * FLOOR, LOW = B.floors * FLOOR;
-const LEAVES = [0x4a6a34, 0x5c7438, 0x3e5e3a, 0x6a7c3c, 0x46704a, 0x8a7a30, 0xa8622c, 0x9a4028] as const;
+const LEAVES = [0x6a9a48, 0x84a84c, 0x5a8a50, 0x9ab450, 0x62a068, 0xc4ac3c, 0xe08434, 0xd0502c] as const;
 
 export function build(m: Mason): void {
   m.pen.dirt = 0.15;
@@ -27,8 +27,10 @@ export function build(m: Mason): void {
 
 function parts(m: Mason): void {
   m.part('glow', 300, () => m.light(0xd8ff80, 7, 2, 'blink').lathe([[0.005, -0.03], [0.03, 0], [0.005, 0.03]], 0, 0, 0, 6), 'same');
-  m.part('lantern', 300, () => { m.use('granite', 0x8a8a80, { dirt: 0.4 }).lathe([[0.32, 0], [0.32, 0.14], [0.13, 0.24], [0.11, 0.95], [0.26, 1.08], [0.26, 1.14]], 0, 0, 0, 12).lathe([[0.24, 1.5], [0.44, 1.56], [0.1, 1.84], [0.05, 1.98], [0.01, 2]], 0, 0, 0, 12); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.box(x * 0.19 - 0.035, 1.14, z * 0.19 - 0.035, x * 0.19 + 0.035, 1.5, z * 0.19 + 0.035, 0.005); m.light(0xffb060, 4, 12).box(-0.13, 1.16, -0.13, 0.13, 1.48, 0.13, 0.02); }, 'same');
+  m.part('lantern', 300, () => { m.use('granite', 0x8a8a80, { dirt: 0.4 }).lathe([[0.32, 0], [0.32, 0.14], [0.13, 0.24], [0.11, 0.95], [0.26, 1.08], [0.26, 1.14]], 0, 0, 0, 12).lathe([[0.24, 1.5], [0.44, 1.56], [0.1, 1.84], [0.05, 1.98], [0.01, 2]], 0, 0, 0, 12); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.box(x * 0.19 - 0.035, 1.14, z * 0.19 - 0.035, x * 0.19 + 0.035, 1.5, z * 0.19 + 0.035, 0.005); m.light(0xffb060, 4, 30).box(-0.13, 1.16, -0.13, 0.13, 1.48, 0.13, 0.02); }, 'same');
   m.part('torii', 500, () => { m.use('paint', 0xc43018, { dirt: 0.1, rough: 0.7 }); for (const x of [-1.25, 1.25]) m.tube([[x * 1.05, 0, 0], [x, 3, 0]], 0.13, 14); m.box(-1.6, 2.4, -0.07, 1.6, 2.6, 0.07, 0.01).box(-0.12, 2.6, -0.06, 0.12, 2.95, 0.06, 0.01); m.sheet(12, 1, (s, t) => { const u = s * 2 - 1; return [u * 2, 3.06 + 0.16 * u * u, (t - 0.5) * 0.3]; }, true, 0.18); m.use('paint', 0x181414, { dirt: 0.1 }).sheet(12, 1, (s, t) => { const u = s * 2 - 1; return [u * 2.1, 3.2 + 0.17 * u * u, (t - 0.5) * 0.36]; }, true, 0.07); for (const x of [-1.3, 1.3]) m.lathe([[0.18, 0], [0.18, 0.3]], x, 0, 0, 14); }, 'same');
+  // A lamp in the moss that looks up into a tree.
+  m.part('uplight', 200, () => { m.use('painted', 0x181a1a).lathe([[0.13, 0], [0.13, 0.16], [0.1, 0.16]], 0, 0, 0, 12); m.light(0xd8ffb0, 6, 42).plate(circle(0.1, 12), 0.15); }, 'same');
   // A fox of stone with a red bib. It sits and looks along +z.
   m.part('fox', 120, () => {
     m.use('granite', 0xb8b6ac, { dirt: 0.25 });
@@ -62,7 +64,7 @@ function house(m: Mason, { x, z, w, d, floors, seed }: House): void {
         m.section('balconies', 1e9, 2.6, () => {
           m.use('paint', 0xe8e6e0, { dirt: 0.14 }).box(a, -0.3, out, b, 0.1, e, 0.02, 'z').box(a, 0.1, e - 0.14, b, 1.16, e, 0.01, 'y').box(a, 0.1, out, a + 0.14, 1.16, e - 0.14, 0.01, 'yz').box(b - 0.14, 0.1, out, b, 1.16, e - 0.14, 0.01, 'yz');
           m.use('paint', 0xb8b4ac, { dirt: 0.14 }).box(a + 0.14, 0.1, e - 1.05, b - 0.14, 0.9, e - 0.95, 0, 'y'); m.use('soil', 0x4a3a2c).plate(rect(a + 0.14, e - 0.96, b - 0.14, e - 0.14), 0.84);
-          if (rnd() < 0.5) m.light(rnd() < 0.8 ? WARM : 0xa8f0c0, 3, 6).box((a + b) / 2 - 0.5, FLOOR - 0.4, out + 0.3, (a + b) / 2 + 0.5, FLOOR - 0.36, out + 0.4, 0, 'Y');
+          if (rnd() < 0.8) m.light(rnd() < 0.55 ? WARM : 0xb0ffb8, 3, 12).box((a + b) / 2 - 0.5, FLOOR - 0.4, out + 0.3, (a + b) / 2 + 0.5, FLOOR - 0.36, out + 0.4, 0, 'Y');
         });
         for (let q = a + 1 + rnd(); q < b - 0.6; q += 2.4 + rnd() * 2) { const s = 0.8 + rnd() * 0.45; m.copy(['birch', 'maple', 'maple', 'pine'][Math.floor(rnd() * 4)], q, 0.8, e - 0.55, rnd() * 360, LEAVES[Math.floor(rnd() ** 1.5 * 8)], [s * 0.85, s, s * 0.85]); }
         for (let q = a + 0.6; q < b - 0.3; q += 0.9 + rnd()) { const s = 0.7 + rnd() * 0.5; m.copy('hedge', q, 0.78, e - 0.5, rnd() * 360, LEAVES[Math.floor(rnd() * 5)], [s, s * (0.7 + rnd() * 0.6), s * 0.8]); }
@@ -91,7 +93,7 @@ function grove(m: Mason): void {
     m.use('grass', 0x5a7034, { dirt: 0.1 }).plate(rect(x - w, z - d, x + w, z + d), y + 0.3, [pool]);
     m.use('paint', 0xe8e6e0, { dirt: 0.14 }); for (const [a, b, c, e] of [[x - w - 0.3, z - d - 0.3, x + w + 0.3, z - d], [x - w - 0.3, z + d, x + w + 0.3, z + d + 0.3], [x - w - 0.3, z - d, x - w, z + d], [x + w, z - d, x + w + 0.3, z + d]]) m.box(a, y - 0.3, b, c, y + 0.55, e, 0.02, 'y');
     // The spring: dark stones around warm water.
-    m.use('granite', 0x4a4c4a, { dirt: 0.2 }).wall(pool, y - 0.5, y + 0.3, true, true, true); m.use('concrete', 0x4c8c88, { kind: 'water', dirt: 0 }).plate(pool, y + 0.14); m.light(WARM, 2.6, 9).wall(pool.map(([a, b]): P2 => [x + 7 + (a - x - 7) * 0.995, z + 5.4 + (b - z - 5.4) * 0.995]), y + 0.17, y + 0.22, true, true, true);
+    m.use('granite', 0x4a4c4a, { dirt: 0.2 }).wall(pool, y - 0.5, y + 0.3, true, true, true); m.use('concrete', 0x4c8c88, { kind: 'water', dirt: 0 }).plate(pool, y + 0.14); m.light(0x9ff0e0, 2.6, 30).wall(pool.map(([a, b]): P2 => [x + 7 + (a - x - 7) * 0.995, z + 5.4 + (b - z - 5.4) * 0.995]), y + 0.17, y + 0.22, true, true, true);
     for (let i = 0; i < 40; i += 1) { const [a, b] = pool[i], s = 0.3 + rnd() * 0.3; m.use('granite', [0x6a6c68, 0x54565a, 0x7c7a70][i % 3], { dirt: 0.35 }).put(a, y + 0.24, b, rnd() * 360, () => m.sheet(10, 6, (u, t) => { const q = u * 6.283, v = t * 1.571; return [Math.sin(q) * Math.cos(v) * s * 1.3, Math.sin(v) * s * 0.75, Math.cos(q) * Math.cos(v) * s]; }, true)); }
     for (let i = 0; i < 13; i++) { const t = i / 12, px = x - 9.2 + 1.1 * Math.sin(t * 5), pz = z + 11.4 - t * 15.4; m.use('granite', 0x8c8a82, { kind: 'wet', dirt: 0.2 }).put(px, 0, pz, rnd() * 360, () => m.slab(circle(0.55, 9), y + 0.28, y + 0.36)); }
     // The shrine: a small house with a bent roof, a rope, and a bell.
@@ -111,7 +113,7 @@ function grove(m: Mason): void {
   for (let i = 0; i < 9; i++) { const t = (i + 0.5) / 9.6; m.copy('torii', x - 9.2 + 1.1 * Math.sin(t * 5), y + 0.3, z + 11.4 - t * 15.4, 8 * Math.cos(t * 5)); }
   for (const s of [-1, 1]) { m.copy('fox', x - 8.6 + s * 1.9, y + 0.3, z - 5.1, s * -8); m.copy('lantern', x - 8.6 + s * 3.2, y + 0.3, z - 4.4, 0); }
   m.copy('fox', x - 6.6, y + 0.3, z + 11.6, 30); m.copy('lantern', x + 1, y + 0.3, z + 8, 0); m.copy('lantern', x + 12.6, y + 0.3, z + 1, 0); m.copy('lantern', x - 12.6, y + 0.3, z + 4, 0);
-  for (const [a, b, k] of [[-12.4, 8.5, 0], [-12.6, -1.4, 1], [-4.6, 3, 1], [-1, -1, 0], [-12.6, -11, 0], [-3.4, -10.6, 1], [1.4, 11.6, 0], [12.8, 11.4, 1], [13, -2.6, 0], [3, -2.4, 1]]) m.copy(k ? 'red' : 'tree', x + a, y + 0.2, z + b, rnd() * 360, k ? [0xb83c20, 0xc86428, 0xa83038][Math.floor(rnd() * 3)] : LEAVES[Math.floor(rnd() * 5)], [0.85, 0.8 + rnd() * 0.25, 0.85]);
+  for (const [a, b, k] of [[-5.4, 10.6, 1], [-5.8, 0.4, 0], [8, -5.6, 1], [12.6, 4.4, 0], [3.4, 12, 1], [-12.9, 3.2, 1], [-12.4, 8.5, 0], [-12.6, -1.4, 1], [-4.6, 3, 1], [-1, -1, 0], [-12.6, -11, 0], [-3.4, -10.6, 1], [1.4, 11.6, 0], [12.8, 11.4, 1], [13, -2.6, 0], [3, -2.4, 1]]) m.copy(k ? 'red' : 'tree', x + a, y + 0.2, z + b, rnd() * 360, k ? [0xb83c20, 0xc86428, 0xa83038][Math.floor(rnd() * 3)] : LEAVES[Math.floor(rnd() * 5)], [0.85, 0.8 + rnd() * 0.25, 0.85]), m.copy('uplight', x + a * 0.93, y + 0.28, z + b * 0.9);
   for (let i = 0; i < 260; i++) { const a = rnd() * 2 - 1, b = rnd() * 2 - 1, [px, pz] = [x + a * (w - 0.5), z + b * (d - 0.5)]; if (Math.hypot((px - x - 7) / 5.6, (pz - z - 5.4) / 5) < 1 || (px < x - 7 && px > x - 11.4 && pz > z - 6) || (Math.abs(px - x + 8.6) < 3 && pz < z - 5) || (px > x + 2.6 && pz < z - d + 6.8)) continue; m.copy(rnd() < 0.6 ? 'fern' : 'bush', px, y + 0.28, pz, rnd() * 360, LEAVES[Math.floor(rnd() * 5)], [0.8, 0.7 + rnd() * 0.5, 0.8]); }
   for (let i = 0; i < 90; i++) m.copy('glow', x + (rnd() * 2 - 1) * w, y + 0.6 + rnd() * 3.4, z + (rnd() * 2 - 1) * d);
   m.section('rails', 400, 1.4, () => rail(m, [[x - w, z + d], [x + w, z + d], [x + w, z - d], [x - w, z - d]], y + 0.56, true, 0, 0.9));
@@ -161,7 +163,7 @@ function ground(m: Mason): void {
   });
   m.section('ground', 900, 0.8, () => m.use('concrete', 0x3c5a50, { kind: 'water', dirt: 0 }).plate(river, -0.16));
   const clear = (x: number, z: number): boolean => ![A, B].some((h) => Math.abs(x - h.x) < h.w + 1 && Math.abs(z - h.z) < h.d + 1) && !(z > 20.4 && z < 25) && Math.abs(x - A.x) > 3.6 + (z < A.z ? -9 : 0) && Math.abs(x - B.x) > 3.6 + (z < B.z ? -9 : 0) && Math.abs(x - mid((z + 34) / 68)[0]) > 2.6;
-  for (let i = 0; i < 74; i++) { const [x, z] = [(rnd() * 2 - 1) * 51, (rnd() * 2 - 1) * 36]; if (clear(x, z)) { const s = 0.75 + rnd() * 0.5; m.copy(rnd() < 0.3 ? 'red' : 'tree', x, 0, z, rnd() * 360, LEAVES[Math.floor(rnd() * 8)], [s, s, s]); } }
+  for (let i = 0; i < 74; i++) { const [x, z] = [(rnd() * 2 - 1) * 51, (rnd() * 2 - 1) * 36]; if (clear(x, z)) { const s = 0.75 + rnd() * 0.5; m.copy(rnd() < 0.3 ? 'red' : 'tree', x, 0, z, rnd() * 360, LEAVES[Math.floor(rnd() * 8)], [s, s, s]); if (i % 3 === 0) m.copy('uplight', x + 0.8, 0, z + 0.5); } }
   for (let i = 0; i < 700; i++) { const [x, z] = [(rnd() * 2 - 1) * 52, (rnd() * 2 - 1) * 37]; if (clear(x, z)) m.copy(['fern', 'bush', 'reed'][Math.floor(rnd() * 3)], x, 0, z, rnd() * 360, LEAVES[Math.floor(rnd() * 5)], [1, 0.8 + rnd() * 0.5, 1]); }
   for (let i = 0; i < 80; i++) { const [x, z] = [(rnd() * 2 - 1) * 52, (rnd() * 2 - 1) * 37]; if (clear(x, z)) m.copy('glow', x, 0.5 + rnd() * 2.6, z); }
   for (let i = 0; i < 10; i++) m.copy('bollard', -46 + i * 10, 0.05, i % 2 ? 20.6 : 24.8);

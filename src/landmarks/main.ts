@@ -122,6 +122,9 @@ function words(): void {
   facts.replaceChildren(el('dt', '', 'Height'), el('dd', '', `${t.high} m`), el('dt', '', 'Inspired by'), el('dd', '', t.from));
   places.replaceChildren(...t.views.map((v, i) => { const b = el('button', i === view ? 'on' : '', v.name); b.addEventListener('click', () => void go(at, i)); return b; }), walk);
   [...towers.children].forEach((b, i) => b.classList.toggle('on', i === at));
+  // On a phone the row is wider than the screen.
+  const mine = towers.children[at] as HTMLElement;
+  towers.scrollTo({ left: mine.offsetLeft - (towers.clientWidth - mine.clientWidth) / 2, behavior: 'smooth' });
   document.title = `${t.name} · Hue and Cry landmarks`;
 }
 towers.append(...LANDMARKS.map((t, i) => {

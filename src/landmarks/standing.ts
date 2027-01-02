@@ -178,7 +178,7 @@ export class Standing {
       const t = ((((seconds / m.seconds + m.phase) % 1) + 1) % 1) * 2, k = t < 1 ? t : 2 - t, soft = Math.min(1, Math.max(0, (k - 0.08) / 0.84));
       let left = (m.round ? t / 2 : soft * soft * (3 - 2 * soft)) * m.long;
       let i = 0;
-      while (i < m.path.length - 2 && left > m.path[i].distanceTo(m.path[i + 1])) left -= m.path[i].distanceTo(m.path[++i - 1]);
+      while (i < m.path.length - 2 && left > m.path[i].distanceTo(m.path[i + 1])) { left -= m.path[i].distanceTo(m.path[i + 1]); i++; }
       const at = m.path[i].clone().lerp(m.path[i + 1], Math.min(1, left / m.path[i].distanceTo(m.path[i + 1])));
       let turn = (m.turn * Math.PI) / 180;
       if (m.round) {

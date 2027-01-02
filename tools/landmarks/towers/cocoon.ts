@@ -118,11 +118,11 @@ function hall(m: Mason): void {
   for (let i = 0; i < SEGMENTS; i++) { const j = (i + 1) % SEGMENTS, door = i < 3 || i > 68, foot = door ? 3.35 : 0.06; m.pane(at(low[i], foot), at(low[j], foot), at(up[j], BASE - 0.5), at(up[i], BASE - 0.5)); if (i % 2 === 0) m.section('hall', 500, 1.4, () => m.use('steel', 0xc8c8d0, { dirt: 0.05 }).beam(at(low[i], 0), at(up[i], BASE - 0.4), 0.05, 0.22, 0, 0)); }
   for (const x of [-1.7, 1.7]) m.copy('drum', x, 0.03, low[0][1] - 0.05);
   m.section('hall', 300, 0.7, () => {
-    m.use('terrazzo', 0xd0ccd0, { kind: 'polished', dirt: 0.02 }).plate(low, 0.03);
-    m.use('paint', 0xe8e6ea, { dirt: 0.02 }).plate(line(BASE, 0.4), BASE - 0.5, [], false);
+    m.use('terrazzo', 0xa49ea8, { kind: 'polished', dirt: 0.02 }).plate(low, 0.03);
+    m.use('paint', 0xcac6ce, { dirt: 0.02 }).plate(line(BASE, 0.4), BASE - 0.53, [], false);
     m.use('veneer', 0xc8a478, { dirt: 0 }).wall(circle(5.4, 40), 0, BASE - 0.5, false, true, true); for (let i = 0; i < 90; i++) { const a = (i / 90) * 6.283; if (Math.abs(Math.sin(a * 2)) > 0.4) m.put(Math.sin(a) * 5.4, 0, Math.cos(a) * 5.4, (a * 180) / Math.PI, () => m.box(-0.06, 0.1, 0, 0.06, BASE - 0.6, 0.16, 0, 'zyY')); }
-    m.light(VIOLET, 3, 7).wall(circle(5.44, 40), 0.04, 0.09, false, true, true); m.light(WARM, 3.4, 4).wall(circle(5.5, 40), BASE - 0.7, BASE - 0.58, false, true, true);
-    for (let i = 0; i < 36; i++) { const a = i * 0.1745, r = i % 2 ? 9.4 : 13; m.light(0xfff0e0, 8, 8).plate(circle(0.16, 10, Math.sin(a) * r, Math.cos(a) * r), BASE - 0.505, [], false); }
+    m.light(VIOLET, 3, 7).wall(circle(5.44, 40), 0.04, 0.09, false, true, true); m.light(WARM, 3.4, 1.6).wall(circle(5.5, 40), BASE - 0.7, BASE - 0.58, false, true, true);
+    for (let i = 0; i < 36; i++) { const a = i * 0.1745, r = i % 2 ? 9.4 : 13; m.light(0xfff0e0, 7, 4).plate(circle(0.16, 10, Math.sin(a) * r, Math.cos(a) * r), BASE - 0.535, [], false); }
   });
   for (let i = 0; i < 4; i++) { const a = i * 1.571; m.copy('lift2', Math.sin(a) * 5.42, 0.03, Math.cos(a) * 5.42, i * 90); }
   // Work by students in glass cases.

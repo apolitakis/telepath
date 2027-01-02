@@ -447,3 +447,15 @@ The city is busiest at the curb, and Alex likes to fly. Between the third floor 
 | Glass elevators | They climb the outside of towers with people who look at the city. Ride one on its roof up to 130 meters, or jump off at the top with its speed | **Keep.** The quiet way up for whoever is out of breath for flying |
 | Somebody on a ledge | The strange one: a person outside a window who won't come in, and only you can hear why | Not now. It's a story that deserves its own evening, and a sandbox would make a toy of it |
 
+
+## Round 30: what does a whole city do at the same moment?
+
+Cars, pigeons and cradles each go their own way. Nothing yet happens to everybody at once.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Buses that stop and let people on and off | Get on with them, or send somebody home on the wrong line | Waiting. The train already does that, and doors on a moving car are a day of work |
+| A blackout, block by block | For a minute only windows with candles, and minds are easier to see than faces | Waiting. All light in the city is baked, so it needs a second set |
+| The evening chime | The strange one: speakers on poles play a children's tune, and everybody stops, looks up and thinks of home. Color rises from them, and the speakers drink it. For 17 seconds no guard really looks, and your Focus fills | **Keep.** It's how real towns in Japan end their day, and nothing says more about the Registry. Those 17 seconds are also a plan: wait for them, then walk in |
+
+Unproven until Alex plays: whether every 9 minutes is a gift or a nuisance

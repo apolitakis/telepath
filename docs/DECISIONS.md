@@ -446,3 +446,4 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The police turn all lights red** while one of their vehicles is out, so tanks and patrols don't drive through moving cars
 - **Pigeons, and guards hear them take off.** A city without animals looks like a set. They also show you how loud you are. Undo `roosts` at `CROSS` in `src/app/main.ts`
 - **Window washers and glass elevators on the walls.** Alex likes real city things and likes to fly, and nothing lived between the awnings and the roofs. Undo `hoists` at `CROSS` in `src/app/main.ts` and `climbers` in `src/render/mile-streets.ts`
+- **An evening chime that stops the street.** It costs the page next to nothing, it says who owns this city without a word, and it's the one moment in which a telepath can walk past everybody. The melody is our own, not the song that towns in Japan use. Undo `speaker` at `CROSS` in `src/app/main.ts`

@@ -15,6 +15,7 @@ import { postmodern } from './postmodern.ts';
 import { glasstower } from './glasstower.ts';
 import { condo } from './condo.ts';
 import { hotel } from './hotel.ts';
+import { pavilion } from './pavilion.ts';
 
 /** The fronts of New York, by name. A new one gets a file of its own and a line here. Its place in this list is its number in the shaders, so add at the end. */
 export const NEW_YORK: Record<string, Manner> = {
@@ -33,6 +34,7 @@ export const NEW_YORK: Record<string, Manner> = {
   glasstower,
   condo,
   hotel,
+  pavilion,
 };
 const list = Object.keys(NEW_YORK);
 /** Kinds of windows under this belong to the city. */

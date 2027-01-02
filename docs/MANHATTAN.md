@@ -74,6 +74,10 @@ A front is right when a New Yorker would place it, which comes from proportion f
 
 Not built yet: Radio City's marquee, Lipstick, Hearst, One Vanderbilt, Central Park Tower, 111 West 57th, the Guggenheim, the Met, St Patrick's, the Public Library, the United Nations, Madison Square Garden, the Vessel, the Dakota and Washington Square Arch.
 
+## Looking for broken houses
+
+`node tools/manhattan/walls.ts` takes 8 seconds and draws nothing. For every wall it asks what stands half a meter before it, and counts what has free air there and isn't drawn. Run it after `pack.ts`. About 100 houses stay on its list: most are two records of the same building, one inside the other.
+
 ## Elevators
 
 `src/content/island/lifts.ts` is written by `node tools/manhattan/lifts.ts` (a minute, again after every `pack.ts`): it takes the famous houses and the tallest one of every 260 meters, looks for room before a wall on the street and for the highest flat roof, and writes both ends. They stand before the wall as small houses, since pillars and shop windows are drawn in front of what is solid. `FAMOUS` in the tool has names and heights for some. `tests/island-lifts.test.ts` tries all of them. The map shows them as arrows. How elevators work is in `docs/DOORS.md`.

@@ -6,6 +6,7 @@ import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STE
 import { bridgeSolids } from './bridges.ts';
 import { parkOf, pathEdges } from './parks.ts';
 import { PERCHES } from './landmarks.ts';
+import { stepsOf } from './lean.ts';
 import { shaftsOn } from './lifts.ts';
 import { shoreSolids, shoresFrom, type ShoreList } from './shores.ts';
 import { ENTRANCES } from './subway.ts';
@@ -24,6 +25,8 @@ export interface Tier {
   y0: number; y1: number;
   /** How much higher a slope goes on over it. */
   up: number;
+  /** The way it falls, if it's one slope: an angle from +x to +z. Otherwise every wall slopes to the middle. */
+  lean?: number;
   /** The outline, and holes in it, with what each side looks at: 0 a street, -1 a yard, and above that how high the neighbor there stands. */
   rings: { at: number[]; looks: number[] }[];
   /** The same as parts without dents. */
@@ -193,7 +196,8 @@ function unpack(i: number, j: number, t: number): IslandTile {
       }
       const parts: number[][] = [];
       for (let c = starts.cut[n]; c < starts.cut[n + 1]; c += l.cut[c] + 1) parts.push(Array.from(l.cut.subarray(c + 1, c + 1 + l.cut[c])).flatMap((k) => [corners[k * 2], corners[k * 2 + 1]]));
-      tiers.push({ y0: l.tiers[n * 3] / 100, y1: l.tiers[n * 3 + 1] / 100, up: l.tiers[n * 3 + 2] / 100, rings, parts });
+      const [from, to, up, lean] = l.tiers.subarray(n * LONG_OF.tiers, (n + 1) * LONG_OF.tiers);
+      tiers.push({ y0: from / 100, y1: to / 100, up: up / 100, ...(lean >= 0 && { lean: (lean * Math.PI) / 1800 }), rings, parts });
     }
     const roofs: IslandHouse['roofs'] = [];
     for (let r = starts.roof[h]; r < starts.roof[h + 1]; r++) {
@@ -260,6 +264,7 @@ export function solidsOf(i: number, j: number): readonly Box[] {
       // What is all slope is left to the eye.
       const perch = PERCHES.get(h.id), cut = perch?.cut ?? 1e9;
       for (const q of h.tiers) if (Math.min(cut, q.y1) - q.y0 > 0.2) for (const p of q.parts) out.push({ ...around(p, h.x, h.z), y0: q.y0 < 1 ? -1 : q.y0, y1: Math.min(cut, q.y1), skin: 'plaster', hidden: true });
+      if (!perch) for (const q of h.tiers) if (q.lean !== undefined && q.up > 3) for (const s of stepsOf(q, 14)) for (const p of s.parts) out.push({ ...around(p, h.x, h.z), y0: s.y0, y1: s.y1, skin: 'plaster', hidden: true });
       for (const [x0, x1, z0, z1, y0, y1] of perch?.boxes ?? []) out.push({ ...around([x0, z0, x1, z0, x1, z1, x0, z1], h.x, h.z), y0, y1, skin: 'plaster', hidden: true });
     }
     for (const p of t.props) out.push(...footOf(p));

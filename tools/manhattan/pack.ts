@@ -6,14 +6,16 @@ import { ShapeUtils, Vector2 } from 'three';
 import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SHORE_STEP, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, YOUNG, X0, Z0, type IslandAbout } from '../../src/content/island/form.ts';
 import { roadWide } from '../../src/content/island/cars.ts';
 import { islandFrom, type IslandLists } from '../../src/content/island/index.ts';
+import { PERCHES } from '../../src/content/island/landmarks.ts';
 import type { ShoreList } from '../../src/content/island/shores.ts';
 import { stretches } from '../../src/content/island/streets.ts';
+import { along, Solid, type Storey } from './solid.ts';
 import { packed, sealed, type List } from '../../src/landmarks/pack.ts';
 
 const DATA = process.argv[2] ?? process.env.MANHATTAN ?? `${homedir()}/ny`;
 const read = <T>(name: string): T => JSON.parse(readFileSync(`${DATA}/${name}.json`, 'utf8')) as T;
-interface Tier { r: number[][]; y: [number, number]; s: number[]; up?: number }
-interface House { id: number; at: [number, number]; g: number; make: string; wall: number; turn: number; year: number; class: string; floors: number; tiers: Tier[]; roof: [string, number, number, number, number, number, number][] }
+interface Tier { r: number[][]; y: [number, number]; s: number[]; up?: number; lean?: number }
+interface House { id: number; at: [number, number]; g: number; src: string; make: string; wall: number; turn: number; year: number; class: string; floors: number; tiers: Tier[]; roof: [string, number, number, number, number, number, number][] }
 const houses = read<House[]>('houses');
 const ground = read<{ tiles: Record<string, { pieces: [string, number, number[]][] }>; streets: { name: string; width: number; way: string; lanes: number; kind: number; level?: number[]; line: number[] }[]; crossings: [number, number, number, number][] }>('ground');
 const things = read<{ tiles: Record<string, [string, number, number, number, number][]> }>('things').tiles;
@@ -88,6 +90,33 @@ const paint = (q: number[], what: number): void => {
   }
 };
 
+/**
+ * What stands before each wall, from the storeys as they are built. The city's own number for a neighbor is its highest roof, and a wall that leaves
+ * away everything below that is a hole wherever the neighbor steps back. `walls.ts` looks for what is left.
+ */
+const solid = new Solid(houses.flatMap((h) => (PERCHES.get(h.id)?.cut === 0 ? [] : h.tiers.map((t): Storey => ({ id: h.id, y0: t.y[0], y1: t.y[1], rings: t.r })))));
+let [mended, lowered] = [0, 0];
+for (const h of houses) {
+  if (PERCHES.has(h.id)) continue;
+  for (const t of h.tiers) {
+    let at = 0, least = t.y[0];
+    for (const r of t.r) for (let n = 0; n < r.length; n += 2, at++) {
+      const m = (n + 2) % r.length, [ax, az, bx, bz] = [r[n], r[n + 1], r[m], r[m + 1]];
+      if (Math.hypot(bx - ax, bz - az) < 0.05) continue;
+      if (t.s[at] > 0) {
+        const high = Math.min(...along(ax, az, bx, bz, 0.5).map(([x, z]) => solid.high(x, z, (id) => id !== h.id)));
+        if (high < t.s[at] - 0.3) mended++;
+        // Where nothing covers it, it's a wall like any other, with windows.
+        t.s[at] = high > Math.max(2, t.y[0] + 0.3) ? Math.min(high, t.s[at]) : -1;
+      }
+      if (t.y[0] > 0.5) for (const [x, z] of along(ax, az, bx, bz, -0.5)) least = Math.min(least, Math.max(0, ...solid.at(x, z).filter((q) => q.id === h.id && q.y0 < t.y[0] - 0.1).map((q) => q.y1)));
+    }
+    // A step that the scan put a little over the one below it goes down to it. What hangs far out does so in truth.
+    if (least < t.y[0] - 0.05 && (h.src === 'scan' || t.y[0] - least < 6)) { t.y[0] = least; lowered++; }
+  }
+}
+console.log(`${mended} walls reach lower than the city's numbers say, ${lowered} storeys go down to the one below`);
+
 const homes = new Map<string, House[]>();
 for (const h of houses) { const k = key(...h.at); homes.set(k, [...(homes.get(k) ?? []), h]); }
 let [pieces, stood, put, lost] = [0, 0, 0, 0];
@@ -118,7 +147,7 @@ for (let j = 0; j < LONG; j++) for (let i = 0; i < WIDE; i++) {
   }
   for (const h of own) {
     const from = tiers.length, top = roofs.length;
-    for (const { r, y, s, up } of h.tiers) {
+    for (const { r, y, s, up, lean } of h.tiers) {
       // Corners that fall on the same step are one, and the side between them is gone.
       let at = 0;
       const now: P[][] = [], how: number[][] = [];
@@ -135,7 +164,7 @@ for (let j = 0; j < LONG; j++) for (let i = 0; i < WIDE; i++) {
       if (!now.length) continue;
       const cutted = parts(now);
       if (!cutted.length) { lost++; continue; }
-      tiers.push(Math.round(y[0] * 100), Math.round(y[1] * 100), Math.round((up ?? 0) * 100));
+      tiers.push(Math.round(y[0] * 100), Math.round(y[1] * 100), Math.round((up ?? 0) * 100), up && lean !== undefined ? Math.round(lean * 10) % 3600 : -1);
       rings.push(now.length);
       for (const p of now) { around.push(p.length); walls.push(...p.flat()); }
       looks.push(...how.flat());
@@ -144,7 +173,7 @@ for (let j = 0; j < LONG; j++) for (let i = 0; i < WIDE; i++) {
     }
     if (tiers.length === from) { lost++; continue; }
     for (const [kind, ...v] of h.roof) roofs.push(ROOFS.indexOf(kind as (typeof ROOFS)[number]), ...v.map(step));
-    house.push(step(h.at[0]), step(h.at[1]), Math.round(h.g * 100), Math.round(h.turn * 10), MAKES.indexOf(h.make as (typeof MAKES)[number]), h.wall, h.year, Math.round(h.floors), about.classes.indexOf((h.class || 'Z')[0]), (tiers.length - from) / 3, (roofs.length - top) / 7, h.id);
+    house.push(step(h.at[0]), step(h.at[1]), Math.round(h.g * 100), Math.round(h.turn * 10), MAKES.indexOf(h.make as (typeof MAKES)[number]), h.wall, h.year, Math.round(h.floors), about.classes.indexOf((h.class || 'Z')[0]), (tiers.length - from) / LONG_OF.tiers, (roofs.length - top) / 7, h.id);
     for (const f of shops[h.id]?.fronts ?? []) {
       if (!f.shops.length) continue;
       fronts.push(stood, ...f.wall.map(step), f.shops.length);

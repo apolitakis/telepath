@@ -25,8 +25,8 @@ export const LONG_OF = {
   tiles: 6,
   /** x, z, height of the ground in cm, turn in tenths, make, color, year, floors, class, tiers, things on the roof, bin. */
   houses: 12,
-  /** From and to in cm, and how high a slope goes on over it. */
-  tiers: 3,
+  /** From and to in cm, how high a slope goes on over it, and the way one slope falls in tenths of a degree, or -1. */
+  tiers: 4,
   /** kind, x, z, w, d, y, h, all in steps. */
   roofs: 7,
   /** kind, x, z, turn, size in hundredths. */

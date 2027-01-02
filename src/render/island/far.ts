@@ -1,5 +1,6 @@
 import { DataTexture, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, PlaneGeometry, BufferAttribute, RedFormat, ShaderMaterial, Sphere, Vector3, type IUniform, type WebGLRenderer } from 'three';
 import { CELL, islandChart, LONG, TILE, WIDE, X0, Z0, type IslandTile } from '../../content/island/index.ts';
+import { stepsOf } from '../../content/island/lean.ts';
 import { base, ROOMS } from '../../lab/art/grow/glass.ts';
 import type { Solid } from '../day.ts';
 import { mileUniforms } from '../mile-light.ts';
@@ -219,6 +220,18 @@ export class FarIsland {
         }
         if (t.y1 > 2.5) for (const q of t.parts) solids.push(solidOf(q, h.x, h.z, t.y0, t.y1));
         this.skyline.add(h.x, h.z, t.y1);
+        if (t.lean === undefined || t.up < 8) continue;
+        for (const s of stepsOf(t, 18)) for (const q of s.parts) {
+          for (let k = 0; k < q.length; k += 2) {
+            const m = (k + 2) % q.length, long = Math.hypot(q[m] - q[k], q[m + 1] - q[k + 1]);
+            if (long < 0.3) continue;
+            at.push(h.x + q[m], h.z + q[m + 1], h.x + q[k], h.z + q[k + 1]);
+            to.push(s.y0, s.y1, Math.max(1, Math.round(long / style.bay)), floor);
+            how.push(0, style.kind * 100 + awake, seed, s.y0);
+            paint.push(...wall);
+          }
+          solids.push(solidOf(q, h.x, h.z, s.y0, s.y1));
+        }
       }
     }
     this.skyline.done();

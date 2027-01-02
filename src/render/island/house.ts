@@ -6,6 +6,7 @@ import type { About, Front } from '../../lab/art/grow/newyork/manner.ts';
 import type { Skin } from '../../lab/art/grow/surfaces.ts';
 import { isStone } from '../../lab/art/grow/newyork/pieces.ts';
 import { LANDMARKS } from './landmarks/index.ts';
+import { leaning } from './leaning.ts';
 import { storefronts } from './shopfront.ts';
 import { keyOf, storesOf } from './storeplan.ts';
 
@@ -25,6 +26,8 @@ export const lotOf = (h: IslandHouse): number => h.id % 8191;
 const BARE = [0x7a6a5e, 0x6b6660, 0x86705f, 0x7c5a4c];
 /** Blank walls under this are left away: two roofs are never quite as high as each other. */
 const LEAST = 0.4;
+/** The sloped roofs of the parks. */
+const SLATE = 0x4c584f;
 
 export const pairs = (at: readonly number[]): P2[] => Array.from({ length: at.length / 2 }, (_, k): P2 => [at[k * 2], at[k * 2 + 1]]);
 
@@ -97,13 +100,31 @@ function build(b: Builder, h: IslandHouse): void {
         else if (y1 - foot > 0.05) b.blank(a, c, foot, y1, style.wall, way.bare);
       }
       if (!edge || !b.near) continue;
-      if (manner?.crown && street) manner.crown(b, { a, b: c, y0: y1, y1, floors: 1, bays: Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / style.bay)), seed: seed * 7 + i, paint: way.style.metal, skin: style.wall, street }, about);
+      if (manner?.crown && (street || about.kind === 'Q')) manner.crown(b, { a, b: c, y0: y1, y1, floors: 1, bays: Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / style.bay)), seed: seed * 7 + i, paint: way.style.metal, skin: style.wall, street }, about);
       else if (way.cornice && street && Math.hypot(c[0] - a[0], c[1] - a[1]) > 2) b.crown(a, c, y1, way.style.metal);
       else parapet(b, a, c, y1);
     }
-    roof(b, t, way.lid);
+    if (t.lean === undefined || t.up <= 0) roof(b, t, t.up > 0 && h.kind === 'Q' ? SLATE : way.lid);
+    else if (b.far) leaning(b, t, style.wall, way.bare, way.lid, Math.max(3.4, style.floor));
   }
+  if (b.far) for (const t of h.tiers) if (t.y0 > 2.5 && hangs(h, t)) under(b, t, way.lid);
   b.things(roofed(h, seed));
+}
+/** Whether a part stands out over nothing. */
+function hangs(h: IslandHouse, t: Tier): boolean {
+  const on = h.tiers.filter((o) => o !== t && o.y0 < t.y0 - 0.1 && o.y1 + o.up > t.y0 - 0.6), at = t.rings[0].at, n = at.length / 2;
+  return pairs(at).some(([x, z], i) => {
+    const [x1, z1] = [at[((i + 1) % n) * 2], at[((i + 1) % n) * 2 + 1]], l = Math.hypot(x1 - x, z1 - z);
+    return l > 1 && !on.some((o) => holds(o, (x + x1) / 2 + ((z1 - z) / l) * 0.5, (z + z1) / 2 - ((x1 - x) / l) * 0.5));
+  });
+}
+/** Its underside. */
+function under(b: Builder, t: Tier, tint: number): void {
+  b.kit.use('concrete', tint);
+  for (const q of t.parts) {
+    const ids = pairs(q).map(([x, z]) => b.kit.vertex(x, t.y0, z, 0, -1, 0));
+    for (let k = 2; k < ids.length; k++) b.kit.face(ids[0], ids[k - 1], ids[k]);
+  }
 }
 function parapet(b: Builder, a: P2, c: P2, y: number): void {
   const many = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / 2));
@@ -181,6 +202,8 @@ export function chosen(h: IslandHouse): string {
 }
 function wanted(h: IslandHouse): string {
   const { kind: c, year, top, make } = h, old = year > 0 && year < 1940;
+  // What stands in a park.
+  if (c === 'Q' && top < 13) return 'pavilion';
   if (make === 'brown' || ((c === 'A' || c === 'B') && old && top < 24)) return 'brownstone';
   if ((c === 'C' || c === 'S') && old && top < 28) return 'tenement';
   if (make === 'estate') return 'project';

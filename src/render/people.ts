@@ -103,6 +103,11 @@ function washes(id: number, seconds: number): Stance {
 }
 /** How high the hips are on a seat, in meters. */
 const SEAT = 0.555;
+/** While the evening tune plays: arms down, or a hand on the heart. */
+const HEARS: readonly Stance[] = [
+  { ...STAND, handR: [0.25, 0.84, -0.04], handL: [-0.25, 0.84, -0.04], lean: -0.03, nod: -0.05, hunch: -0.2, gunDown: 1.45, gunSide: 0 },
+  { ...STAND, handR: [-0.05, 1.31, -0.2], handL: [-0.26, 0.84, -0.05], lean: -0.02, nod: -0.05, hunch: -0.15, gunDown: 1.45, gunSide: 0 },
+];
 const chance = (n: number): number => { const k = Math.sin(n * 127.1 + 11.7) * 43758.5453; return k - Math.floor(k); };
 
 /** Whatever stands or flies for somebody in the rules. */
@@ -286,6 +291,8 @@ class Body implements Shown {
     if (rules === 'calm') return STANCES.calm;
     if (rules === 'anger') return STANCES.anger;
     if (p.mind.wants.do === 'fight' || p.mind.wants.do === 'search' || p.mind.wants.do === 'look') return STANCES.ready;
+    // Only the evening tune makes somebody look up who wants nothing.
+    if (p.pitch > 0.06 && p.mind.wants.do === 'post') return HEARS[!p.kind.gun && chance(p.id * 3) < 0.4 ? 1 : 0];
     const walks = Math.hypot(p.vx, p.vz) > 0.5;
     if (p.kind.gun || p.kind.flies) return walks ? STANCES.walk : STANCES.stand;
     // Every now and then they think of something else to do with their hands.

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
-import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, roosts, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
+import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, roosts, speaker, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
@@ -13,6 +13,7 @@ import { FEELINGS, PLAYER, sideOf } from '../sim/mind.ts';
 import { newPerson, type Cast } from '../sim/people.ts';
 import { DT, newPlayer } from '../sim/player.ts';
 import { newPowers, wheel, type HalfId } from '../sim/powers.ts';
+import { chime } from '../sim/chime.ts';
 import { createWorld, doorAhead, eyesOf, postAhead, prizeAhead, shutTo, standAhead, step, type Place, type World } from '../sim/world.ts';
 import { beginRace, blips, markerNear, medal, racing, type Trial } from '../sim/race.ts';
 import { POSES, type Pose } from '../render/hands.ts';
@@ -100,7 +101,7 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
@@ -467,6 +468,7 @@ function tick(from: InputFrame): void {
     else if (e.what === 'tie' && e.how < 1) say('Select a second target', 1.4);
     else if (e.what === 'tie') first('tie', 'Linked. They share emotions and damage');
   }
+  if (chime(world) > 2.2) first('chime', 'Evening chime. Guards barely look, and Focus recharges', 4);
   if (world.arm.from > 0 && world.arm.steady > 0.6) first('steady', 'Aim steadied with borrowed skill. Firing ends it', 3.4);
   if (listening && !basic() && world.prize && world.prize.by < 0 && !world.prize.won) first('where', 'The vault is upstairs. Listen to minds to find a way in', 3.5);
   if (word.style.opacity === '0' && world.people.some((p) => {
@@ -1475,6 +1477,7 @@ function frame(now: number): void {
     engines: running ? world.alarm.vehicles.filter((v) => v.phase !== 'wreck' && !(v.kind === 'tank' && v.phase === 'come' && v.t < 100)).map((v) => ({ id: v.id, kind: v.kind, x: v.x, y: v.y + 1, z: v.z, hard: Math.min(1, Math.hypot(v.vx, v.vy, v.vz) / 14), siren: v.kind === 'patrol' && v.phase === 'come' })) : [],
     trains: running && where === 'crossing' ? trainsNear(world.sky + world.tick * DT, ex, ez, world.aboard) : [],
     hoists: running && world.place.hoists ? hoistsNear(world.sky + world.tick * DT, ex, world.player.y, ez) : [],
+    tune: running && world.place.speaker ? { at: chime(world), poles: polesNear(ex, ez) } : null,
     cars: running && world.place.streets ? carsNear(world.street.time, ex, world.player.y, ez) : [],
     crossing: running && world.place.streets ? { time: world.street.time, ...walkAt(world.street.time), speakers: speakersNear(ex, ez) } : null,
     relics: running && !racing(world) ? keepsakesNear(world, 26) : [],
@@ -1577,6 +1580,11 @@ function show(part: number, paint = true): void {
   view.hours.hour = clock.hour;
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening && !basic(), showMinds);
+  if (pages.open === null) {
+    // Right outside somebody's window you can't help hearing them, unless you are only passing. A power that opens your mind reaches further.
+    const { vx, vy, vz } = world.player;
+    voices.indoors(world, listening ? view.neighbors(24) : Math.hypot(vx, vy, vz) < 5 ? view.neighbors(12) : [], view.camera, listening);
+  }
   voices.root.hidden = pages.open !== null;
   wanted.update(world, (p) => view.crowd.headOf(p), view.camera, Math.min(0.1, Math.max(0, seconds - sketched)), pages.open === null);
   sketched = seconds;

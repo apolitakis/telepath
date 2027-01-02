@@ -58,7 +58,7 @@ function bySkeleton(far: readonly SkinnedMesh[]): SkinnedMesh[][][] {
 }
 
 /** As many parts as one piece of a body may have. */
-const PARTS = 12;
+export const PARTS = 12;
 /** How wide the pictures in a stack are. Finer ones go into a stack of twice that, whose layers count from 64. */
 const SIDE = 512;
 /** Meters from which on a body is drawn lighter, and lighter still. Each step strays less than a pixel from the one before, on a screen 4,000 pixels wide. */
@@ -68,14 +68,14 @@ export const lighter = { on: false };
 /** What share of its triangles each weight keeps at most, and how far it may stray, as a share of the body's size. */
 const WEIGHTS = [[1, 0], [0.3, 0.004], [0.1, 0.012]];
 
-interface Stacks { maps: DataArrayTexture; reliefs: DataArrayTexture; mapsBig: DataArrayTexture; reliefsBig: DataArrayTexture; reliefsOdd: DataArrayTexture }
+export interface Stacks { maps: DataArrayTexture; reliefs: DataArrayTexture; mapsBig: DataArrayTexture; reliefsBig: DataArrayTexture; reliefsOdd: DataArrayTexture }
 /** What a layer's number says besides its place in a stack: the fine stack, the stack of another size, or a picture of half the side laid four times. */
 const [FINE, ODD, HALF] = [64, 128, 192];
 /**
  * A far body in one piece: ten parts were ten draws, three times a frame, and a street has ninety people. Every corner says which part it belongs
  * to, and the shader looks up what that part is made of. The triangles are there in three weights, each with hair, body and helmet in that order.
  */
-interface Whole {
+export interface Whole {
   shape: BufferGeometry;
   from: SkinnedMesh;
   runs: Worn[];

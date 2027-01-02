@@ -32,7 +32,7 @@ export class Ropeway {
   constructor(paint: ShaderMaterial) {
     const gate = shapeMesh(gateShape(), paint).geometry;
     this.cabins = Array.from({ length: CABINS }, (_, i) => {
-      const home = homeOf(i), shape = cabinShape(home, [0, 0, 1, 0, 2, 0, 3, 0, 4][i % 9], i + 1), body = shapeMesh(shape, paint, placeLight(cabinGlows(home), shape)), own = new Mesh(gate, paint), t = homeThing(home);
+      const home = homeOf(i), shape = cabinShape(home, [0, 0, 1, 0, 2, 0, 3, 0, 4][i % 9], i + 1), body = shapeMesh(shape, paint, placeLight(cabinGlows(home), shape).map((v) => v * 0.7)), own = new Mesh(gate, paint), t = homeThing(home);
       body.frustumCulled = own.frustumCulled = false;
       this.group.add(body, own);
       const base = t ? new Matrix4().makeRotationAxis(up, (t.turn * Math.PI) / 180).setPosition(...t.at) : new Matrix4();

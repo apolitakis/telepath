@@ -237,6 +237,7 @@ export function stationShape(k: number, near: boolean): Shape {
     for (const v of [0, 1]) { out.grid(20, 1, (u, t) => [lerp(a0, a1, u), lift(u, v) - 0.14 + t * 0.3, lerp(-b1, b1, v)], WHITE, () => [0, roof, 0]); out.tube(Array.from({ length: 21 }, (_, i): V3 => [lerp(a0, a1, i / 20), lift(i / 20, v), lerp(-b1, b1, v) + (v * 2 - 1) * 0.03]), 0.045, glow(LINE), 5); }
     for (const u of [0, 1]) { out.grid(20, 1, (v, t) => [lerp(a0, a1, u), lift(u, v) - 0.14 + t * 0.3, lerp(-b1, b1, v)], WHITE, () => [0, roof, 0]); out.tube(Array.from({ length: 21 }, (_, i): V3 => [lerp(a0, a1, u) + (u * 2 - 1) * 0.03, lift(u, i / 20), lerp(-b1, b1, i / 20)]), 0.045, glow(LINE), 5); }
     for (const a of [-6.5, -2.2, 2.2, 6.5]) for (const b of [-4.5, 0, 4.5]) { const y = lift((a - a0) / (a1 - a0), (b + b1) / (2 * b1)) - 0.17; out.box(a - 1.1, y - 0.03, b - 0.06, a + 1.1, y, b + 0.06, glow(0xfff0dc), 0); }
+    for (const [a, y] of [[to + 0.86, roof + 2.2], [from - 0.16, roof + 1.6]]) for (const b of [-3, 3]) { out.tube([[a, roof + 0.2, b], [a, y + 0.5, b]], 0.05, DARK, 6); out.tube([[a + (a > 0 ? -1.3 : 1.3), roof + 0.4, b], [a, y + 0.3, b]], 0.035, DARK, 5); }
     const n = stairsIn(at);
     for (const b of [s0 - 0.03, s1 + 0.03]) out.tube([[from, -0.2, b], [from - n * TREAD, base + 0.1, b]], 0.13, STEEL, 6);
     for (let i = 1; i < n; i++) { out.box(from - i * TREAD - 0.03, -i * RISE - 0.06, s0, from - (i - 1) * TREAD, -i * RISE, s1, { mat: 'steel', color: 0x54585c }, 0.01); out.box(from - i * TREAD - 0.035, -i * RISE - 0.03, s0, from - i * TREAD - 0.02, -i * RISE + 0.002, s1, YELLOW, 0); }
@@ -258,7 +259,9 @@ export function stationShape(k: number, near: boolean): Shape {
     // What turns the wheel: a motor over it, in the east only.
     if (k) { out.box(-0.9, y + 0.95, -0.55, 0.9, y + 1.75, 0.55, { mat: 'machine', color: 0x3c5a60 }, 0.05); for (let i = 0; i < 9; i++) out.box(-0.8 + i * 0.18, y + 0.9, -0.6, -0.75 + i * 0.18, y + 1.7, 0.6, DARK, 0.01); }
     out.tube([[0, y - 0.1, 0], [0, roof + 0.35, 0]], 0.14, BRIGHT, 10);
-    // Rails of glass and steel, and the pairs along the stairs.
+    // Rods for the signs that hang, and legs for those that stand on the roof.
+    for (const b of [-1, 1]) for (const a of [-2.2, 0.2]) out.tube([[a, 3.38, b * (w - 0.9)], [a, roof + 0.3, b * (w - 0.9)]], 0.018, DARK, 5);
+    // Rails of steel, and the pairs along the stairs.
     for (const [a0, b0, a1, b1] of railsOf()) { const l = Math.hypot(a1 - a0, b1 - b0), m = Math.max(1, Math.round(l / 1.5)); out.tube([[a0, 1.05, b0], [a1, 1.05, b1]], 0.03, BRIGHT, 7); for (const h of [0.15, 0.37, 0.6, 0.82]) out.tube([[a0, h, b0], [a1, h, b1]], 0.011, BRIGHT, 4); for (let i = 0; i <= m; i++) { const t = i / m; out.tube([[lerp(a0, a1, t), 0, lerp(b0, b1, t)], [lerp(a0, a1, t), 1.05, lerp(b0, b1, t)]], 0.024, DARK, 6); } }
     const n = stairsIn(at), foot = from - (n - 1) * TREAD;
     for (const b of [s0 + 0.04, s1 - 0.04]) { out.tube([[from, 1.02, b], [foot, -(n - 1) * RISE + 1.02, b], [foot - 0.25, -(n - 1) * RISE + 1.02, b]], 0.025, BRIGHT, 6); for (let i = 1; i < n; i += 3) out.tube([[from - (i - 0.5) * TREAD, -i * RISE, b], [from - (i - 0.5) * TREAD, -(i - 0.5) * RISE + 1.02, b]], 0.018, DARK, 5); }

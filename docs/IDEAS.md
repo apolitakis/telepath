@@ -488,3 +488,27 @@ Every window shows a furnished room, and nobody was ever home. A city of empty r
 | You overhear them | The strange one: right outside a window you can't help hearing what they think. Hold Bullet Time or Listen, and the whole building thinks at once. Somebody at their window sees you hanging there, and waves | **Keep.** It's the only place where being a telepath and being able to fly are the same thing |
 
 Unproven until Alex plays: whether thoughts beside windows are company or clutter
+
+## Round 33: what does a pilot want to read?
+
+Alex asked for very light aviation readouts beside the minimap, a small version of what fighter sims show.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Three numbers in a column | Speed, altitude and heading as text | Dropped. It reads like a debug screen, and says nothing at a glance |
+| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap, and you see it move without reading it |
+| The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
+
+With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment
+
+## Round 34: what does running out feel like?
+
+Alex asked for health, for powers that go on without Focus, and for an end that loses the connection.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| The body pays | Press again with an empty ring, and the power is weaker and takes health | **Keep.** It's what Alex asked for, and it turns the last meter of every flight into a choice |
+| The color pays | Without Focus your powers take the color out of the street around you, and it stays gray for a while | Waiting. It fits the story, but it costs the city and not you |
+| The line pays | The strange one: every blow and every strain breaks up the picture a little, so you learn what the end looks like before it comes | **Keep,** small. Half a second after a hard blow, and every few seconds when you are nearly gone |
+
+Unproven until Alex plays: whether health without Focus is a temptation or only a mistake one makes

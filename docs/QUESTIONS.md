@@ -2,6 +2,7 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Knots and feet, or miles an hour?** Default: knots and feet, as in a cockpit
 - **Should you be able to break a tower's window and land in the room behind it?** Default: no, the glass holds. The rooms are furnished now, so it's within reach
 - **Does the day belong in the game, or should it always be night?** Default: a day of 24 minutes that starts at night. Night with Day/Night Cycle off keeps it dark
 - **Are the medal times of the time trials fair, and which trial do you like best?** Default: gold is 15% slower than a pilot who makes no mistakes, and all eight stay
@@ -54,3 +55,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Should the automatic softening shrink reflections and haze light before it shrinks the picture?** Default: no, it shrinks the picture as before
 - **Is Flight far enough away, or too far?** Default: 30 gloves and 30 watches, about one in four of those in the middle square mile, and rare ones count for five. `COSTS` in `src/sim/growth.ts`
 - **Should Keepsakes show on the minimap from the start?** Default: yes, within 130 meters. Keepsake Markers turns it off or makes it reach further
+- **Where should Reconnect put you?** Default: back at the start of the map, as Restart does. Claude could put you at the nearest train station instead, which costs less of a walk
+- **Is health without Focus too cheap or too dear?** Default: a full ring of Focus is worth 60 health. `STRAIN` in `src/sim/health.ts`

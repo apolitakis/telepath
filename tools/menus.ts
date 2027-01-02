@@ -34,7 +34,8 @@ const show = (name: string): Promise<void> => page.evaluate((p) => {
   window.telepath!.draw();
 }, name);
 
-for (const name of ['title', 'pause', 'powers', 'settings', 'controls', 'lab']) {
+await page.evaluate(() => void (window.telepath!.pages.cause = 'You fell 84 m'));
+for (const name of ['title', 'pause', 'powers', 'settings', 'controls', 'lab', 'over']) {
   await show(name);
   await shoot(name);
   const tabs = { powers: 3, settings: 5 }[name];

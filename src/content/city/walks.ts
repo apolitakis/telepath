@@ -1,8 +1,10 @@
 import type { Walks } from '../../sim/ways.ts';
 import type { Street } from '../mile/plan.ts';
+import { placeOf } from '../mile/places.ts';
+import { joinWays } from '../mile/shrine.ts';
 import { mileWalks } from '../mile/walks.ts';
 import { landAt, TILES, type DistrictId } from './districts.ts';
-import { rectOf, streetsIn, tileAt } from './tile.ts';
+import { rectOf, streetsIn, tile, tileAt } from './tile.ts';
 
 /** From the wall, clear of machines on one side and of trees and bicycles on the other. */
 const OFF = 1.24;
@@ -47,6 +49,8 @@ function part(i: number, j: number): Part | null {
       join(corner(a, b, s, 1), corner(a, b + 1, s, -1));
     }
   }));
+  // Parks that people walk through.
+  for (const o of tile(i, j)!.plan.open) { const ways = o.kind === 'parking' ? null : placeOf(o).ways; if (ways) joinWays(out.spots, out.links, o.at, ways); }
   known.set(key, out);
   return out;
 }

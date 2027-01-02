@@ -4,7 +4,7 @@ import { frontsOf, mile, placeOf, type Mile, type Piece } from '../content/mile/
 import { Climbers } from './climbers.ts';
 import { climberLines } from './dress/climbers.ts';
 import { streetFront } from './dress/mile.ts';
-import { placeShape, wheel } from './dress/places.ts';
+import { placeLight, placeShape, wheel } from './dress/places.ts';
 import { railStretches } from './dress/rail.ts';
 import type { Shape } from './dress/shape.ts';
 import { milePaint, shapeMesh } from './dressing.ts';
@@ -12,6 +12,7 @@ import { Lawn } from './lawn.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { Rail } from './rail.ts';
 import { Sites, siteStrips } from './sites.ts';
+import { shoal } from './shoal.ts';
 import { Scatter, type Heap } from './things.ts';
 
 /** How far off shops, doors and bills are real, by the setting for small things. Past it, the houses' own glass fronts do. */
@@ -20,6 +21,8 @@ const NEAR = [45, 85, 200];
 const SMALL = [180, 300, 900];
 /** How far off one sees what stands in the parks. The big wheel shows from anywhere. */
 const FAR = [160, 260, 420];
+/** What takes so long to draw that only this many come at once. */
+const LARGE: Partial<Record<Piece['kind'], number>> = { bamboo: 2, stage: 1, teahouse: 1, mere: 1, sacred: 1, lanterns: 1, barrels: 1, maple: 2, azalea: 2, nobori: 3 };
 /** The railway, which is longer than a place and plainer. */
 const LINE = [260, 420, 900];
 /** Ropes and rails on the walls. */
@@ -91,15 +94,16 @@ export class MileStreets {
       if (o.kind === 'parking') continue;
       const place = placeOf(o);
       // A few pieces at a time, so that no frame has to wait for a whole market.
-      for (let i = 0; i < place.pieces.length; i += 5) {
-        const some = place.pieces.slice(i, i + 5), around = new Box3();
+      for (let i = 0, n = 0; i < place.pieces.length; i += n) {
+        n = Math.min(LARGE[place.pieces[i].kind] ?? 5, place.pieces.length - i);
+        const some = place.pieces.slice(i, i + n), around = new Box3();
         for (const p of some) {
           const wide = Math.hypot(p.w, p.d) / 2 + 2;
           around.expandByPoint(new Vector3(p.x - wide, 0, p.z - wide)).expandByPoint(new Vector3(p.x + wide * (p.kind === 'string' ? 2 : 1), p.h * 1.3 + 3, p.z + wide * (p.kind === 'string' ? 2 : 1)));
         }
-        own.strips.push({ shape: () => placeShape(place, some), reach: FAR, ball: around.getBoundingSphere(new Sphere()), now: null });
+        own.strips.push({ shape: () => placeShape(place, some), lamps: (shape) => placeLight(place.glows, shape), reach: FAR, ball: around.getBoundingSphere(new Sphere()), now: null });
       }
-      for (const p of place.pieces) if (p.kind === 'wheel') own.turning.push(this.turn(p, group));
+      for (const p of place.pieces) if (p.kind === 'wheel') own.turning.push(this.turn(p, group)); else if (p.kind === 'mere') group.add(...shoal(p));
       yield;
     }
     group.add(bulbs(lamps));

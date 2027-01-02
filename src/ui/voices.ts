@@ -1,5 +1,6 @@
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
+import { racksNear } from '../content/city/index.ts';
 import { CRANES } from '../content/cranes.ts';
 import { FEELING } from '../content/feelings.ts';
 import { BARKS, HOME, INDOORS, thoughtOf } from '../content/words.ts';
@@ -95,6 +96,10 @@ export class Voices {
       if (passing || p.gone || !p.rides || p.rides.car < CRANES || p.mind.wants.do !== 'post') continue;
       const head = headOf(p);
       if (head.distanceTo(camera.position) < (held ? 40 : 14)) who.push({ id: `crew ${p.id}`, head, pane: head, clip: p.rides.how, own: p.id, noticed: false });
+    }
+    // Wishes that hang at shrines still have something of their writers in them.
+    if (!passing) for (const { x, z, own } of racksNear(cx, cz, held ? 24 : 6)) {
+      for (let i = held ? -1 : 0; i <= (held ? 1 : 0); i++) { const head = new Vector3(x + i * 0.7, 1.5 + i * 0.22, z); who.push({ id: `wish ${x} ${z} ${i}`, head, pane: new Vector3(x + i * 0.7, 2.2, z + 0.5), clip: 'wish', own: own + i * 5 + 5, noticed: false }); }
     }
     camera.getWorldDirection(ahead);
     const heard = who.map((n) => ({ n, far: n.head.distanceTo(camera.position), off: at.copy(n.head).sub(camera.position).normalize().dot(ahead) }))

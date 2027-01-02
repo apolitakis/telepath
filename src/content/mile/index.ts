@@ -54,4 +54,4 @@ export const mileLanes = (): Lane[] => [['ns', mile().ns], ['ew', mile().ew]].fl
 export const mileComes = (time: number, x: number, y: number, z: number): Box[] => [...standing(mile().stops, time, x, y, z, 24), ...railComes(time, x, y, z)];
 export { mileWalks } from './walks.ts';
 export { isSite } from './sites.ts';
-export { placeOf, THEMES, type Piece, type PieceKind, type Place, type Theme } from './places.ts';
+export { placeOf, THEMES, type Glow, type Piece, type PieceKind, type Place, type Theme } from './places.ts';

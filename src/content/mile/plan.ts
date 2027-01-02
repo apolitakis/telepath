@@ -5,7 +5,7 @@ import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { itemOf, type ItemId, stands } from '../city/sidewalks.ts';
 import { builds, hullOf, isSite } from './sites.ts';
-import { placeOf, solidsOf, themeOf, THEMES, type Theme } from './places.ts';
+import { placeOf, solidsOf, themeOf, THEMES, type Glow, type Theme } from './places.ts';
 import type { Landed, Stop } from '../traffic.ts';
 import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
 import { lotAt, lotBoxes, LOTS, under } from './lots.ts';
@@ -57,6 +57,8 @@ export interface Mile {
   houses: readonly House[];
   open: readonly Open[];
   lamps: readonly Lamp[];
+  /** What gives light without a post: lanterns and lit paper in the parks. */
+  glows: readonly Glow[];
   props: readonly Prop[];
   /** Flying cars that stand somewhere, and those that come and go. */
   landed: readonly Landed[];
@@ -411,7 +413,7 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
     });
   }
   // Lots without a house: what places.ts makes of them, or cars that wait.
-  const pieces: Box[] = [];
+  const pieces: Box[] = [], glows: Glow[] = [];
   for (const o of open) {
     const { at: [x0, z0, x1, z1], kind } = o;
     // Some lots are being built on.
@@ -433,6 +435,7 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
     const place = placeOf(o);
     furniture.props.push(...place.props);
     furniture.lamps.push(...place.lamps);
+    glows.push(...place.glows);
     pieces.push(...place.pieces.flatMap(solidsOf));
     for (const [a, b, c, d] of place.lawns) ground.push(box(a, 0, b, c, 0.1, d, 'leaf'));
   }
@@ -448,7 +451,7 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
   // Vending machines stand with their backs to a wall, and a landmark has none there.
   const props: Prop[] = [...furniture.props.filter((p) => !lotAt(p.at[0], p.at[2], 0.2)), ...cars.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
   const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...coatOf(h), ...(h.ridge ? ridgeOf(h) : rimOf(h)), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
-  return { ns, ew, blocks, houses, open, lamps: furniture.lamps, props, landed: cars.landed, stops: cars.stops, ground, solids: [...ground, ...walls, ...pieces, ...props.flatMap(footOf), ...solidOf(cars), ...walled] };
+  return { ns, ew, blocks, houses, open, lamps: furniture.lamps, glows, props, landed: cars.landed, stops: cars.stops, ground, solids: [...ground, ...walls, ...pieces, ...props.flatMap(footOf), ...solidOf(cars), ...walled] };
 }
 /** How far the fronts of the districts stand out: cast iron columns, air conditioners, balconies. Flat ones have nothing. */
 const LOOK_COAT: Record<Exclude<Look, 'mixed'>, number> = { loft: 0.35, brick: 0, timber: 0, pencil: 0.5, stone: 0.3, shed: 0, slab: 0.85 };

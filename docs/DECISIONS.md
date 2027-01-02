@@ -2,6 +2,8 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The large shrine has five places in it,** 2027-01-02. Alex liked the park in a clip and asked for more detail on its theme. All large shrines got it, one of them 500 meters east of the crossing. Undo `src/content/mile/shrine.ts` and `src/render/dress/shrine.ts`
+- **Lanterns in parks give light,** 2027-01-02. Only street lamps did, so lawns were black next to burning lanterns. `glowsOf` in `src/content/mile/places.ts` says what shines and how strong
 - **Rooms behind windows are real near you,** 2027-01-02. Alex flew up to a window and asked for interiors in higher fidelity close by, lazy elsewhere. They are drawn into their own picture, and the glass shows it, so nothing can stick out or clip. The setting Building Interiors has Low (flat as before), Medium (24 m, where it starts) and High (42 m). To undo: set `start` of `rooms` in `src/app/settings.ts` to 0
 - **You can't go into the rooms,** 2027-01-02. The glass is solid and stays whole. Breaking a window and landing in an office would be a fine next step, but then rooms need floors and walls in the rules too
 - **A real train waits in the crossing's station,** 2027-01-01. It was gray walls with holes in them. Now it has steel sides, doors, plush seats, racks with forgotten things, straps, a ceiling with a fan and adverts, and a driver's wall whose driver has been back in a minute since March. Its sign says it goes to Yesterday. The platform got a board with the next trains, name signs, stop buttons and a real kiosk. What one sees comes from files, and the train's boxes in `src/content/district.ts` only stop people and rays. To undo: `train` in `src/render/dress/district.ts`

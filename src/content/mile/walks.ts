@@ -1,6 +1,8 @@
 import type { Walks } from '../../sim/ways.ts';
 import { onRoad } from '../streets.ts';
+import { placeOf } from './places.ts';
 import { mile } from './plan.ts';
+import { joinWays } from './shrine.ts';
 
 /** How far from the walls people walk, clear of machines on one side and of trees and bicycles on the other. */
 const OFF = 1.24;
@@ -45,5 +47,6 @@ export function mileWalks(): Walks {
     join(own(s, -1), spot(`n ${s}`, 0, 0));
     join(own(s, 1), spot(`s ${s}`, 0, 0));
   }
+  for (const o of mile().open) { const ways = o.kind === 'parking' ? null : placeOf(o).ways; if (ways) joinWays(spots, links, o.at, ways); }
   return (known = { spots, links, road: onRoad });
 }

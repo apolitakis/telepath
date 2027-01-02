@@ -103,6 +103,10 @@ Seven parking lots of the square mile are towers that aren't finished. `LOTS` in
 - **Its lamps** are its own light: `siteLight` works out how much falls on each corner, and the shader adds it to the light in the air. A shape's `light` under -1 means that
 - **The arc** of whoever welds burns at the same moments in `arcAt` and in the shader of `src/render/sites.ts`. Change both
 
+## The large shrine
+
+Thirteen blocks carry one, and one of them stands in the square mile at (499, -64). `src/content/mile/shrine.ts` lays it out from the size of the block alone, `src/render/dress/shrine.ts` draws it, and `src/render/shoal.ts` has the koi. `waysOf` are the ways people walk there, tied to the sidewalks by `joinWays`, so a stone or a stall on one of them stops the crowd. Anything new that shines goes into `glowsOf` in `places.ts`: it then lights the ground, the grass, people, and the things around it. The thoughts at the wooden tablets are `wish` in `src/content/words.ts`.
+
 ## Pigeons
 
 `src/content/roosts.ts` says where they feed, `src/sim/birds.ts` what they do, and `src/render/birds.ts` draws up to five flocks around you from two models, `pigeon` and `pigeonfly`. The graphics card beats the wings around x = 0.04 and nods the head, so a new model has to keep those places.

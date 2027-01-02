@@ -40,7 +40,7 @@ export function packed(about: object, lists: Record<string, readonly [list: List
 /** The file around it: a picture of light, as far as anybody else can tell. */
 export const sealed = (raw: Uint8Array, deflate: (b: Uint8Array) => Uint8Array): Uint8Array => sealLight(deflate(raw), raw.length, 'shared', 1024, Math.ceil(raw.length / 4096));
 
-export async function opened<T>(file: ArrayBuffer): Promise<{ about: T; lists: Record<string, List> }> {
+export async function opened<T>(file: ArrayBuffer): Promise<{ about: T; lists: Record<string, List>; strides: Record<string, number> }> {
   const all = await openLight(file);
   const long = new DataView(all).getUint32(0, true);
   const { about, entries } = JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, long))) as { about: T; entries: Entry[] };
@@ -58,5 +58,5 @@ export async function opened<T>(file: ArrayBuffer): Promise<{ about: T; lists: R
     lists[name] = list;
     at += n * size;
   }
-  return { about, lists };
+  return { about, lists, strides: Object.fromEntries(entries.map((e) => [e.name, e.stride])) };
 }

@@ -4,6 +4,7 @@ import type { About } from './file.ts';
 import { pictures } from './material.ts';
 import { opened, type List } from './pack.ts';
 import { layers } from './surfaces.ts';
+import { whole } from './thin.ts';
 
 const LOOSE = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
 const loader = (more = {}): ImageBitmapLoader => new ImageBitmapLoader().setOptions({ ...LOOSE, ...more });
@@ -60,5 +61,6 @@ export async function readLandmark(id: string, data: string, step: (much: number
   }
   // Whoever puts it up makes light shapes of it for the distance.
   await MeshoptSimplifier.ready;
-  return opened<About>(await new Blob(parts).arrayBuffer());
+  const { about, lists } = await opened<About>(await new Blob(parts).arrayBuffer());
+  return { about, lists: about.thin ? whole(about, lists) : lists };
 }

@@ -193,7 +193,7 @@ function top(m: Mason): void {
     m.light(COOL, 3, 6).tube(edge.map((a) => at(skin(a, TOP), TOP + 6 + 3 * Math.sin(a - 0.4))), 0.13, 6);
     m.light(0xff2418, 6, 3, 'blink'); for (const a of [0.9, 4]) m.lathe([[0.01, 0.2], [0.2, 0], [0.01, -0.2]], skin(a, TOP)[0], TOP + 6.5 + 3 * Math.sin(a - 0.4), skin(a, TOP)[1], 10);
   });
-  m.section('signs', 1e9, 3, () => { const p = skin(0.0, 24); m.sign('twist-name', p[0], HALL + 4, p[1] + 2.2, 0, 9, 3); m.use('steel', 0x6c757b).box(-4.4, HALL + 3.9, p[1] + 1.2, -4.2, HALL + 4.1, p[1] + 2.1, 0).box(4.2, HALL + 3.9, p[1] + 1.2, 4.4, HALL + 4.1, p[1] + 2.1, 0); });
+  m.section('signs', 1e9, 3, () => { const p = skin(0.0, 24); m.sign('twist-name', p[0], HALL + 4, p[1] + 2.2, 0, 9, 1); m.use('steel', 0x6c757b).box(-4.4, HALL + 3.9, p[1] + 1.2, -4.2, HALL + 4.1, p[1] + 2.1, 0).box(4.2, HALL + 3.9, p[1] + 1.2, 4.4, HALL + 4.1, p[1] + 2.1, 0); });
 }
 
 function plaza(m: Mason): void {

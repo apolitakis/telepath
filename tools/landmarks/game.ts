@@ -1,8 +1,9 @@
 /**
  * Puts the landmarks that stand in the game's city into the game's own files: node tools/landmarks/game.ts
- * Run it after a tower was built again, or after `LOTS` has changed. It copies each tower and the signs to public/landmarks, with the surfaces they wear at 1024 pixels.
+ * Run it after a tower was built again, or after `LOTS` has changed. It puts each tower, with its light in coarser steps, and the signs into public/landmarks, with the surfaces they wear at 1024 pixels.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { deflateSync } from 'node:zlib';
@@ -10,6 +11,7 @@ import { LOTS } from '../../src/content/mile/lots.ts';
 import type { About } from '../../src/landmarks/file.ts';
 import { opened, packed, sealed } from '../../src/landmarks/pack.ts';
 import { STUFF, SURFACE_NAMES } from '../../src/landmarks/surfaces.ts';
+import { thin } from '../../src/landmarks/thin.ts';
 
 const [from, to] = ['art/landmarks', 'public/landmarks'];
 rmSync(to, { recursive: true, force: true });
@@ -17,14 +19,15 @@ mkdirSync(to, { recursive: true });
 const worn = new Set<string>();
 for (const { id } of LOTS) {
   const file = readFileSync(`${from}/${id}.ktx2`);
-  const { lists } = await opened<About>(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+  const { about, lists, strides } = await opened<About>(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
   for (const [name, list] of Object.entries(lists)) {
     const byte = (i: number): number => list[i] & 255;
     if (name.endsWith(' pen')) for (let i = 0; i < list.length; i += 4) worn.add(STUFF[SURFACE_NAMES[byte(i)]].file);
     // Water shows what lies under it.
     if (name.endsWith(' n')) for (let i = 3; i < list.length; i += 4) if (list[i] === 4) worn.add(STUFF.pebbles.file);
   }
-  copyFileSync(`${from}/${id}.ktx2`, `${to}/${id}.ktx2`);
+  const mark = createHash('sha256').update(file).digest('hex').slice(0, 16);
+  writeFileSync(`${to}/${id}.ktx2`, sealed(packed({ ...about, thin: mark }, thin(about, lists, (name) => strides[name])), (b) => deflateSync(b, { level: 9 })));
 }
 copyFileSync(`${from}/signs.webp`, `${to}/signs.webp`);
 const files = [...worn].toSorted();

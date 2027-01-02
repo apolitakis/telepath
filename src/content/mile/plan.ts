@@ -4,6 +4,7 @@ import { TOWERS } from '../district-city.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { itemOf, type ItemId, stands } from '../city/sidewalks.ts';
+import { builds, hullOf, isSite } from './sites.ts';
 import { placeOf, solidsOf, themeOf, THEMES, type Theme } from './places.ts';
 import type { Landed, Stop } from '../traffic.ts';
 import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
@@ -413,6 +414,15 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
   const pieces: Box[] = [];
   for (const o of open) {
     const { at: [x0, z0, x1, z1], kind } = o;
+    // Some lots are being built on.
+    if (kind === 'parking' && isSite(o.seed)) {
+      const s = builds(o);
+      furniture.props.push(...s.props);
+      furniture.lamps.push(...s.lamps);
+      ground.push(...s.ground);
+      pieces.push(...s.solids);
+      continue;
+    }
     if (kind === 'parking') {
       parkLot(cars, o);
       const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
@@ -433,7 +443,7 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
     const free = [overX && near(h.z0, z1), overZ && near(h.x1, x0), overX && near(h.z1, z0), overZ && near(h.x0, x1)];
     if (free.some((f, k) => f && h.sides[k] === 'joined')) houses[i] = { ...h, sides: h.sides.map((side, k) => (free[k] && side === 'joined' ? 'alley' : side)) as [Side, Side, Side, Side] };
   });
-  parkRoofs(cars, houses, builtOf, hulls);
+  parkRoofs(cars, houses, builtOf, [...hulls, ...open.filter((o) => isSite(o.seed)).map(hullOf)]);
   furniture.props.push(...onRoofs(houses, cars.landed));
   // Vending machines stand with their backs to a wall, and a landmark has none there.
   const props: Prop[] = [...furniture.props.filter((p) => !lotAt(p.at[0], p.at[2], 0.2)), ...cars.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];

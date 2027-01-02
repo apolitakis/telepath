@@ -92,6 +92,17 @@ Cars drive on the fourteen wide streets of the square mile. `src/content/streets
 
 `src/content/climbers.ts` finds flat walls toward a street with nothing in their way and hangs something on about 180 of them: a cradle with two window washers, or a glass elevator. Where one is follows from the city's time. They carry whoever stands on them (`HOISTS`), and the two nearest of each kind have people in them (`hire` in `src/sim/riders.ts`). Ropes, arms and rails are in `src/render/dress/climbers.ts`, the moving parts are the files `cradle` and `glasslift`, and their light on the wall is in `src/render/climbers.ts`.
 
+## Building sites
+
+Seven parking lots of the square mile are towers that aren't finished. `LOTS` in `src/content/mile/sites.ts` says which, how many floors, and which way the yard looks. Everything else follows from the lot.
+
+- **The crane** is in `src/content/cranes.ts`. Where its arm and its load are follows from the city's time (`hookAt`). Both carry whoever stands on them, through the same `HOISTS` as the cradles and elevators, where numbers from 1000 on are cranes
+- **A new site** needs enough floors that its crane's arm clears every roof within reach. `tests/sites.test.ts` turns every crane once around and names what gets in the way
+- **What it lifts** is `CARGO`, one file from `public/props` for each crane
+- **How it looks:** `src/render/dress/sites.ts` draws all of it by code, so a site takes no room on the page. The frame shows from 900 meters, the small things on a floor from 160
+- **Its lamps** are its own light: `siteLight` works out how much falls on each corner, and the shader adds it to the light in the air. A shape's `light` under -1 means that
+- **The arc** of whoever welds burns at the same moments in `arcAt` and in the shader of `src/render/sites.ts`. Change both
+
 ## Pigeons
 
 `src/content/roosts.ts` says where they feed, `src/sim/birds.ts` what they do, and `src/render/birds.ts` draws up to five flocks around you from two models, `pigeon` and `pigeonfly`. The graphics card beats the wings around x = 0.04 and nods the head, so a new model has to keep those places.

@@ -464,3 +464,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Finding changes a street for good,** as a filter over its own colors. Alex ruled out paint that stays
 - **Lightning goes from person to person,** never from the hand, and carries the feeling along
 - **Saved twice,** in the browser and on the private page, since Alex plays on two computers
+
+## 2 January 2027: building sites
+
+- **Seven, on lots that were only parking,** so no house had to go and every street keeps its front
+- **Drawn by code alone.** The private page has 1.7 MB of room left, and a crane is straight lines anyway
+- **Wood, steel and raw concrete, and one color per site:** the light strip on its crane. The rest of the color comes from what hangs on the hook
+- **The load never changes.** Swapping it would pop, and a crane that lifts the same tree forever is funnier
+- **Both ends of the load are open.** One can fall off, and that's the point of riding it

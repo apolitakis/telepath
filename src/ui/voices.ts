@@ -1,7 +1,8 @@
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
+import { CRANES } from '../content/cranes.ts';
 import { FEELING } from '../content/feelings.ts';
-import { BARKS, HOME, INDOORS, thoughtOf } from '../content/words.ts';
+import { BARKS, CREW, HOME, INDOORS, thoughtOf } from '../content/words.ts';
 import { dreams } from '../sim/chime.ts';
 import { PLAYER } from '../sim/mind.ts';
 import type { Bark, Person } from '../sim/people.ts';
@@ -81,7 +82,7 @@ export class Voices {
       tag.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
       set(tag.said, said);
       tag.said.style.opacity = String(Math.min(1, (110 - age) / 25));
-      set(tag.thought, thinks && !says ? dreams(w, p) ? HOME[(p.id * 5) % HOME.length] : thoughtOf(p.mind, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');
+      set(tag.thought, thinks && !says ? dreams(w, p) ? HOME[(p.id * 5) % HOME.length] : ownThought(p, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');
       tag.thought.style.setProperty('--feels', `#${FEELING[p.mind.feels.what].color.toString(16).padStart(6, '0')}`);
       set(tag.parts, minds ? five(w, p) : '');
     }
@@ -123,6 +124,12 @@ export class Voices {
     }
   }
 }
+
+/** Whoever works at a crane thinks of that, as long as nothing worries them. */
+const ownThought = (p: Person, turn: number): string => {
+  const own = p.rides && p.rides.car >= CRANES && p.mind.wants.do === 'post' ? CREW[p.rides.how] : null;
+  return own ? own[turn % own.length] : thoughtOf(p.mind, turn);
+};
 
 /** Everybody has their own words. Those who share a mind say the same ones at once. */
 function sayingOf(p: Person, text: Bark, tick: number): string {

@@ -386,7 +386,8 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
         }
         lean *= smoothstep(22.0, 5.0, far) * 0.9 + 0.1;
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);
-        vec3 bounced = vLight.x < 0.0 ? air(vPlace, n) : daylit(vLight, vPlace + n0 * 0.2, n0);
+        // Below zero is the light in the air, and what lamps of its own add to it: how far it lies under -1.
+        vec3 bounced = vLight.x < 0.0 ? air(vPlace, n) + max(-vLight - 1.0, 0.0) : daylit(vLight, vPlace + n0 * 0.2, n0);
         if (vLight.x >= 0.0 && (layer >= 0 || through > 0.0)) bounced *= clamp((air(vPlace + n0 * 0.2, n) + 0.004) / (air(vPlace + n0 * 0.2, n0) + 0.004), 0.3, 2.2);
         vec3 c = through > 0.0 ? woven(vPlace, n0, n, look, color, bounced, through) : lit(vPlace, n0, n, look, color, rough, metal, bounced, 0.0, 0.0);
         c += glow;

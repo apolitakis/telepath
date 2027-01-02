@@ -65,6 +65,12 @@ export function thoughtOf(m: Mind, turn: number): string {
   return from[turn % from.length];
 }
 
+/** What the crew of a building site thinks: whoever sits in the crane, and whoever welds on the top floor. */
+export const CREW: Readonly<Record<string, readonly string[]>> = {
+  sit: ['Up. Down. Nobody knows where they want it.', 'A hundred meters up and no toilet.', 'Left a bit. No, my left.', 'I can see my house. The lights are off.', 'Nobody ever waves at the crane.', 'The load got heavier. How did it get heavier?'],
+  wash: ['Don’t look at the light.', 'Two more, then soup.', 'This one holds. This one has to hold.', 'Who builds thirty floors with four people?', 'Somebody will live right here.'],
+};
+
 /** What people think at home and at work, by what they are doing: see `CLIPS` in src/render/rooms/plan.ts. Each with the emotion that colors it. */
 export const INDOORS: Record<string, readonly [Feeling, readonly string[]]> = {
   type: ['anger', ['Per my last email.', 'Who changed this cell?', 'Saved. Did I save?', 'Nobody will read page nine.', 'Almost done. Almost.', 'It was due yesterday.']],

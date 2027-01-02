@@ -4,9 +4,8 @@ import { builtOf, HALF, mile, type Rect, type Side } from './mile/plan.ts';
 import { mileSigns } from './mile/signs.ts';
 import { dice } from './mile/tower.ts';
 import type { Tower } from './night.ts';
-import { RIDING } from './rail.ts';
 import { box, type Box } from './shape.ts';
-import { ON_A_WALL, type Hoists, type Riding, type Seat } from '../sim/riders.ts';
+import { ON_A_WALL, type Hoists, type Seat } from '../sim/riders.ts';
 
 /**
  * What goes up and down the walls of towers: cradles on ropes with two people who wash windows, and glass elevators with a light in them. Where one is
@@ -137,7 +136,8 @@ const AT: Readonly<Record<ClimberKind, readonly Place[]>> = {
 };
 const into = (c: Climber, x: number, z: number): [u: number, v: number] => [(x - c.x) * Math.cos(c.turn) - (z - c.z) * Math.sin(c.turn), (x - c.x) * Math.sin(c.turn) + (z - c.z) * Math.cos(c.turn)];
 
-export const HOISTS: Hoists = {
+/** The rest that carries people is in cranes.ts. */
+export const WALLS: Hoists = {
   comes: (time, x, y, z) => climbers().filter((c) => Math.abs(c.x - x) < 7 && Math.abs(c.z - z) < 7).flatMap((c) => {
     if (Math.abs(climbs(c, time) - y) > 9) return [];
     // Whoever it comes down on isn't walled in.
@@ -153,21 +153,11 @@ export const HOISTS: Hoists = {
     }
     return null;
   },
-  moved: (i, from, to) => climbs(climbers()[i], to) - climbs(climbers()[i], from),
+  moved: (i, from, to) => [0, climbs(climbers()[i], to) - climbs(climbers()[i], from), 0],
   seats: (i) => AT[climbers()[i].kind].map((s) => ({ ...s, train: ON_A_WALL, car: i })),
   near(time, x, y, z, second) {
     const far = climbers().map((c, i) => ({ i, far: (c.kind === 'glasslift') === second ? Math.hypot(c.x - x, climbs(c, time) - y, c.z - z) : 1e9 }));
     return far.toSorted((a, b) => a.far - b.far).slice(0, 2);
-  },
-};
-
-/** Everybody who is taken along: in the trains, on their platforms, and on the walls. */
-export const RIDERS: Riding = {
-  ...RIDING,
-  at(seat, time) {
-    if (seat.train !== ON_A_WALL) return RIDING.at(seat, time);
-    const c = climbers()[seat.car], [x, z] = climberAt(c, seat.u, seat.v);
-    return { x, y: climbs(c, time), z, yaw: c.turn + seat.yaw };
   },
 };
 

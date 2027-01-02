@@ -105,7 +105,8 @@ function still(m: Mesh): Mesh {
 }
 
 /** The same for shapes that come and go in the mile, lit by the light in the air. They share the pictures of the map's own dress. */
-export const shapeMesh = (s: Shape, paint: ShaderMaterial): Mesh => new Mesh(geometry(s, null), paint);
+/** `lamps` is light of its own for every corner, on top of that. */
+export const shapeMesh = (s: Shape, paint: ShaderMaterial, lamps?: Float32Array): Mesh => new Mesh(geometry(s, lamps ? lamps.map((v) => -1 - v) : null), paint);
 export function milePaint(area: Area): ShaderMaterial {
   return nightDress(VERTEX, art, { ...area, id: 'mile', rooms: [NOWHERE] });
 }

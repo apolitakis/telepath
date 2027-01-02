@@ -488,3 +488,15 @@ Every window shows a furnished room, and nobody was ever home. A city of empty r
 | You overhear them | The strange one: right outside a window you can't help hearing what they think. Hold Bullet Time or Listen, and the whole building thinks at once. Somebody at their window sees you hanging there, and waves | **Keep.** It's the only place where being a telepath and being able to fly are the same thing |
 
 Unproven until Alex plays: whether thoughts beside windows are company or clutter
+
+## Round 33: what does a city look like while it's being built?
+
+Every tower here is finished. Real cities always have a few that aren't, and their cranes are the first thing one sees of a skyline.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Building sites with a crane that works | Seven empty lots get a frame of 13 to 30 floors with lamps, cloth, stairs and mess. The crane lifts one thing from the yard to the top and back, and carries you too. One can also walk out on its arm | **Keep.** It's a slow and grand way up for somebody whose Leap is still weak, and the frame is a climbing wall with no wrong way |
+| Take the crane driver | Whoever holds the driver's mind swings the load where they look | Waiting. It needs a crane that obeys, and the driver sits 100 meters up |
+| The load that nobody wants | The strange one: each crane lifts the same odd thing forever, a vending machine or an old tree, because nobody can decide where it goes. Its driver has thoughts about that | **Keep.** It costs nothing, answers why the load never changes, and is the joke one tells about the place |
+
+Unproven until Alex plays: whether anybody waits 15 seconds for a load when they could fly

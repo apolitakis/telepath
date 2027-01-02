@@ -1,7 +1,7 @@
 import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
 import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, landAt, lately, lay, partAt, PARTS, rectOf, streetsOf, tileAt, type Called, type DistrictId } from '../content/city/index.ts';
-import { DISTRICTS, frontsOf, INNER, LANDMARKS, lotAt, LOTS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
+import { DISTRICTS, frontsOf, INNER, isSite, LANDMARKS, lotAt, LOTS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
 import { BEND, ON, PLATFORM, RING, STATIONS, STEPS } from '../content/rail.ts';
 import type { Box } from '../sim/types.ts';
 
@@ -453,7 +453,7 @@ export class Chart {
       const n = towerName(h.seed, h.quarter);
       return { name: t ? n : cityAddress(h, Math.max(0, side), f[3] / 2), what: `${Math.round(high / 3.3)} floors, ${high} m`, where: t ? cityAddress(h, Math.max(0, side), f[3] / 2) : n, district, x: ox, z: oz, house: h, roof: high, facing: f[2] };
     }
-    for (const { at: [a, b, d, e], kind, seed, theme } of near.open) if (x > a && x < d && z > b && z < e) return { name: openName(seed, kind, theme), what: kind === 'parking' ? 'Parking' : THEMES[theme].what, where: this.street(x, z), district, x: (a + d) / 2, z: (b + e) / 2 };
+    for (const { at: [a, b, d, e], kind, seed, theme } of near.open) if (x > a && x < d && z > b && z < e) return { name: openName(seed, kind, theme), what: isSite(seed) ? 'Building Site' : kind === 'parking' ? 'Parking' : THEMES[theme].what, where: this.street(x, z), district, x: (a + d) / 2, z: (b + e) / 2 };
     const name = this.street(x, z);
     return { name, what: 'Street', where: district, district, x, z };
   }

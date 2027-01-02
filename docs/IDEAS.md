@@ -509,7 +509,54 @@ Alex asked for very light aviation readouts beside the minimap, a small version 
 | Idea | What you do and what it costs | Verdict |
 |---|---|---|
 | Three numbers in a column | Speed, altitude and heading as text | Dropped. It reads like a debug screen, and says nothing at a glance |
-| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap, and you see it move without reading it |
+| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap. Alex wants it as an easter egg, so it shows only when you fly fast, and nothing mentions it |
 | The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
 
-With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment
+A PULL UP warning before a crash came with it. Alex found it cute and had it removed. Unproven until Alex plays: whether finding them is a small surprise
+
+## Round 34: what does running out feel like?
+
+Alex asked for health, for powers that go on without Focus, and for an end that loses the connection.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| The body pays | Press again with an empty ring, and the power is weaker and takes health | **Keep.** It's what Alex asked for, and it turns the last meter of every flight into a choice |
+| The color pays | Without Focus your powers take the color out of the street around you, and it stays gray for a while | Waiting. It fits the story, but it costs the city and not you |
+| The line pays | The strange one: every blow and every strain breaks up the picture a little, so you learn what the end looks like before it comes | **Keep,** small. Half a second after a hard blow, and every few seconds when you are nearly gone |
+
+Unproven until Alex plays: whether health without Focus is a temptation or only a mistake one makes
+
+## Round 35: what stands in a district that stands nowhere else?
+
+The sixteen towers are all in the square mile. Outside of it, a district is its houses, and nothing tells you from afar which one you are flying to. Alex: "propose some more distinct structures to go along with the different structures".
+
+| Where | Idea, and the real thing behind it | What you do there |
+|---|---|---|
+| Old Battery | The Vault 記憶庫. 33 Thomas Street, New York: a tower without a window | In by the one guarded door or through the vents, up a shaft of drawers. The story's first chapter can end here |
+| Canalside | Water Palace 水殿. The flood tunnel near Tokyo and the red gate on the Arakawa | Fly low between fifty pillars over black water, and out under the hanging gate |
+| High Garden | Flower Pier 花桟橋. Little Island, New York | Slip between the stems at water level, or sit in the theater on top |
+| Lower Town | House of a Thousand Baths 千湯. Dogo Onsen and Kanaguya | Climb five roofs. Everybody in there is calm, so their minds are open |
+| Kagura | All Night Wheel 終夜. The Ebisu Tower, Osaka | Ride or run up the wheel, and hide in the busiest crowd of the city |
+| Ironworks | Furnace Nine 九号炉. Higashida and Zollverein | Run up the ore bridge, leap from stove to stove. Nobody is there to see powers |
+| Hikari Heights | The Well 井戸. Ponte City, Johannesburg | Rise up a hole with a thousand windows around it, and every one of them can see you |
+| Commons | Thousand Gates 千鳥居. Fushimi Inari and Itsukushima | Four hundred gates in a row are a race course by themselves |
+| Midtown | Union Central 連合中央駅. Grand Central and Tokyo Station | A hall where everybody meets, and trains once a line runs there |
+| Harbor | The strange one: Lady of Two Shores 両岸観音. The Statue of Liberty and the Kannon of Sendai in one figure | Land on her crown or in her lantern. She says at one look that two countries became one |
+
+Dropped before drawing: a cherry-tree version of the Vessel (stairs for their own sake), a round fort with a landing pad (the airport is coming), a pagoda (the bathhouse does the same and has people in it).
+
+Verdict: all ten are sketches in their real places, `src/landmarks/drafts.ts`. Alex picks. Until then they get built one by one, and The Vault came first because the story needs it.
+
+Verdict on The Vault, once one could walk in: the hall is cold and the shaft is the place. Looking up from its floor says what the Office does without a word. Granite outside read as wood and became concrete. Unproven: whether the climb is fun, since no person has done it.
+
+## Round 36: what does a city look like while it's being built?
+
+Every tower here is finished. Real cities always have a few that aren't, and their cranes are the first thing one sees of a skyline.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Building sites with a crane that works | Seven empty lots get a frame of 13 to 30 floors with lamps, cloth, stairs and mess. The crane lifts one thing from the yard to the top and back, and carries you too. One can also walk out on its arm | **Keep.** It's a slow and grand way up for somebody whose Leap is still weak, and the frame is a climbing wall with no wrong way |
+| Take the crane driver | Whoever holds the driver's mind swings the load where they look | Waiting. It needs a crane that obeys, and the driver sits 100 meters up |
+| The load that nobody wants | The strange one: each crane lifts the same odd thing forever, a vending machine or an old tree, because nobody can decide where it goes. Its driver has thoughts about that | **Keep.** It costs nothing, answers why the load never changes, and is the joke one tells about the place |
+
+Unproven until Alex plays: whether anybody waits 15 seconds for a load when they could fly

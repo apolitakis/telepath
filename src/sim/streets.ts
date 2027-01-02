@@ -70,7 +70,7 @@ export function stepStreets(w: World): void {
   const hit = streets.hits(now, p.x, p.y, p.z);
   if (!hit) return;
   const speed = length(hit.vx, hit.vz);
-  w.hurtPlayer(speed * 3, PLAYER, hit.vx / speed, hit.vz / speed);
+  w.hurtPlayer(speed * 3, PLAYER, hit.vx / speed, hit.vz / speed, 'car');
   Object.assign(p, { vx: hit.vx * 1.1, vy: 4.5, vz: hit.vz * 1.1, grounded: false });
   tell(w, 'bump', speed / 14, p.x, p.y + 1, p.z, PLAYER);
 }

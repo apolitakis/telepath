@@ -74,6 +74,14 @@ function at([, start, half, top]: readonly [Stat, number, number, number], level
 export function grownAt(level: Levels): Grown {
   return Object.fromEntries(Object.entries(STEPS).map(([k, step]) => [k, at(step, level[step[0]])])) as unknown as Grown;
 }
+/** What is left of a power without any focus behind it, as a share. */
+const FAINT: Partial<Grown> = { leap: 0.72, rise: 0.8, blow: 0.5, bang: 0.5, fill: 0.5, lunge: 0.7, burst: 0.7, pour: 0.7, palm: 0.65, jumps: 0.5, cruise: 0.6, fast: 0.6 };
+const faint = new WeakMap<Grown, Grown>();
+export function weaker(g: Grown): Grown {
+  let less = faint.get(g);
+  if (!less) faint.set(g, (less = Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v * (FAINT[k as keyof Grown] ?? 1)])) as unknown as Grown));
+  return less;
+}
 /** How strong the powers were first built. */
 export const PLAINLY: Grown = grownAt(levels(HALFWAY));
 
@@ -141,6 +149,21 @@ export function tally(g: Growth): void {
   }
   g.moves = strength === 'full' ? new Set([...POWER_IDS.map((p) => POWERS[p].step), ...EXTRAS]) : strength === 'found' ? moves : new Set(ONCE);
   g.now = grownAt(g.level);
+}
+
+/**
+ * How far somebody is in the whole game, from 0 to 1: the part of all levels and abilities they have, where part of a level counts too.
+ * 1 wherever nothing has to be found.
+ */
+export function progress(g: Growth): number {
+  if (g.strength !== 'found') return 1;
+  let has = 0;
+  for (const s of STATS) {
+    const next = toNext(g.points[s]);
+    has += g.level[s] + (g.level[s] < TOP ? next.has / next.of : 0);
+  }
+  for (const x of EXTRAS) if (g.moves.has(x)) has++;
+  return has / (STATS.length * TOP + EXTRAS.length);
 }
 
 /** What the wider set of powers has anyway, whatever was found. */

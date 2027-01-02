@@ -1,7 +1,7 @@
 import type { Name } from '../content/mile/index.ts';
 import { partAt } from '../content/city/index.ts';
 import type { Group } from '../content/mile/index.ts';
-import { Chart, GROUP_IDS, KINDS, type Found, type Here, type Pin } from './chart.ts';
+import { Chart, GROUP_IDS, KINDS, type Found, type Here, type Pin, type Sheet } from './chart.ts';
 import { h } from './dom.ts';
 
 const [NEAR, WIDE] = [14, 0.085];
@@ -17,7 +17,7 @@ export interface You { x: number; z: number; yaw: number }
 /** The large map: drag and zoom, names, shops by kind, and a card for what one picks. The game and the page that stands alone both show it. */
 export class CityMap {
   readonly root = h('div.citymap', { hidden: true });
-  chart: Chart;
+  chart: Sheet;
   you: You | null = null;
   /** Where the player wants to go. */
   mark: { x: number; z: number } | null = null;
@@ -47,8 +47,8 @@ export class CityMap {
   /** With a controller, a cross in the middle picks. */
   private cross = false;
 
-  constructor(here: Here, foot: HTMLElement) {
-    this.chart = new Chart(here);
+  constructor(from: Here | Sheet, foot: HTMLElement) {
+    this.chart = typeof from === 'string' ? new Chart(from) : from;
     this.foot = h('footer', null, foot);
     this.side.append(h('h1', null, 'Map'), this.card, this.kinds, this.foot);
     this.root.append(this.canvas, this.side, this.tag);
@@ -86,10 +86,10 @@ export class CityMap {
   }
 
   /** Shows another place. */
-  change(here: Here): void {
-    this.chart = new Chart(here);
+  change(from: Here | Sheet): void {
+    this.chart = typeof from === 'string' ? new Chart(from) : from;
     this.mark = this.picked = null;
-    this.scale = (here === 'plaza' ? 5 : 0.9) * this.ui;
+    this.scale = (from === 'plaza' ? 5 : 0.9) * this.ui;
     this.list();
     this.tell();
   }
@@ -151,7 +151,8 @@ export class CityMap {
   }
   private zoom(by: number, [u, v]: readonly [number, number]): void {
     // All of the city fits, on a small window too.
-    const all = Math.min(this.canvas.width, this.canvas.height) / (this.chart.half * 2.12);
+    const [x0, z0, x1, z1] = this.chart.bounds;
+    const all = Math.min(this.canvas.width / (x1 - x0), this.canvas.height / (z1 - z0)) / 1.06;
     const next = Math.min(NEAR * this.ui, Math.max(Math.min(WIDE * this.ui, all), this.scale * by));
     const [a, b] = [u - this.canvas.width / 2, v - this.canvas.height / 2];
     this.x += a / this.scale - a / next;
@@ -160,15 +161,15 @@ export class CityMap {
     this.stale = true;
   }
   private point(cx: number, cy: number): void {
-    const { half } = this.chart;
-    this.x = Math.min(half, Math.max(-half, this.x));
-    this.z = Math.min(half, Math.max(-half, this.z));
+    const [x0, z0, x1, z1] = this.chart.bounds;
+    this.x = Math.min(x1, Math.max(x0, this.x));
+    this.z = Math.min(z1, Math.max(z0, this.z));
     this.stale = true;
     this.over = this.cross ? this.found([this.canvas.width / 2, this.canvas.height / 2]) : this.mouse && !(this.held && this.held.far > 6) ? this.found(this.mouse) : null;
     this.canvas.style.cursor = this.held ? 'grabbing' : this.over?.pin || this.over?.shop || this.over?.house ? 'pointer' : 'grab';
     this.tag.hidden = !this.over;
     if (!this.over) return;
-    this.tag.replaceChildren(h('b', null, this.over.name.en), ` ${this.over.name.ja}`, h('small', null, this.over.what));
+    this.tag.replaceChildren(h('b', null, this.over.name.en), this.over.name.ja && ` ${this.over.name.ja}`, h('small', null, this.over.what));
     const r = this.canvas.getBoundingClientRect();
     const [x, y] = this.cross ? [r.left + r.width / 2, r.top + r.height / 2] : [cx, cy];
     this.tag.style.transform = `translate(${x + 18 > innerWidth - 260 * this.ui ? x - 18 - this.tag.offsetWidth * this.ui : x + 18}px, ${y + 16}px) scale(${this.ui})`;
@@ -190,11 +191,11 @@ export class CityMap {
   /** The card of what is picked. */
   private tell(): void {
     const f = this.picked;
-    const both = (n: Name): string => `${n.en}  ${n.ja}`;
+    const both = (n: Name): string => (n.ja ? `${n.en}  ${n.ja}` : n.en);
     if (!f) return this.card.replaceChildren(h('p', null, this.chart.here === 'plaza' ? 'The plaza and the rooftop.' : 'Select a place to see details.'));
     const marked = this.mark && Math.hypot(this.mark.x - f.x, this.mark.z - f.z) < 1;
     this.card.replaceChildren(
-      h('h2', null, f.name.en), h('b', null, f.name.ja), h('p', null, f.what), f.pin ? h('p', null, f.pin.best) : '', h('p', null, f.where === f.district ? '' : both(f.where)), h('p', null, both(f.district)),
+      h('h2', null, f.name.en), f.name.ja && h('b', null, f.name.ja), h('p', null, f.what), f.pin ? h('p', null, f.pin.best) : '', h('p', null, f.where === f.district ? '' : both(f.where)), h('p', null, both(f.district)),
       h('div.do', null,
         this.onTravel && h('button.main', { onclick: () => this.onTravel!(f, false) }, 'Travel Here'),
         this.onTravel && f.roof !== undefined && h('button', { onclick: () => this.onTravel!(f, true) }, 'Travel to Roof'),
@@ -204,7 +205,7 @@ export class CityMap {
 
   /** The kinds of shops, each with its color and how many there are. */
   private list(): void {
-    if (this.chart.here === 'plaza') return this.kinds.replaceChildren();
+    if (!this.chart.sorts) return this.kinds.replaceChildren();
     const row = (id: Kind, { name, color }: { name: string; color: string }, on: boolean, count?: number): HTMLElement => {
       const dot = h(`i.kind${id === 'trials' ? '.round' : ''}`);
       dot.style.background = on ? color : 'transparent';
@@ -238,6 +239,7 @@ export class CityMap {
   }
   /** The next kind alone, from a controller's cross. */
   turn(by: number): void {
+    if (!this.chart.sorts) return;
     const { alone } = this;
     const all: Kind[] = this.pins.length ? ['trials', ...GROUP_IDS] : GROUP_IDS;
     const next = (alone ? all.indexOf(alone) : by > 0 ? -1 : all.length) + by;

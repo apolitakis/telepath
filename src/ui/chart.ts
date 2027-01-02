@@ -1,7 +1,7 @@
 import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
 import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, landAt, lately, lay, partAt, PARTS, rectOf, streetsOf, tileAt, type Called, type DistrictId } from '../content/city/index.ts';
-import { DISTRICTS, frontsOf, INNER, LANDMARKS, lotAt, LOTS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
+import { DISTRICTS, frontsOf, INNER, isSite, LANDMARKS, lotAt, LOTS, mile, onSide, openName, OUTER, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
 import { BEND, ON, PLATFORM, RING, STATIONS, STEPS } from '../content/rail.ts';
 import type { Box } from '../sim/types.ts';
 
@@ -10,6 +10,26 @@ import type { Box } from '../sim/types.ts';
  * on the screen and the map that stands alone all use it. Tiles are drawn once for each scale and kept.
  */
 export type Here = 'crossing' | 'plaza';
+
+/** What the large map and the small one draw from: a place that can show its ground and its names, and say what is where. */
+export interface Sheet {
+  readonly here: Here | 'manhattan';
+  /** Which shops are colored, on a map that sorts them. */
+  shown: Set<Group>;
+  readonly sorts: boolean;
+  /** The edges of what can be looked at, in meters. */
+  readonly bounds: Rect;
+  /** The way to north, x and z. Up on the map needn't be it. */
+  readonly north: readonly [number, number];
+  ground(c: CanvasRenderingContext2D, x: number, z: number, scale: number, turn: number, wide: number, high: number, most?: number, make?: boolean): boolean;
+  names(c: CanvasRenderingContext2D, x: number, z: number, scale: number, wide: number, high: number, size: number, pins?: readonly Pin[]): void;
+  at(x: number, z: number, scale: number): Found | null;
+  street(x: number, z: number): Name;
+  /** What stands under the small map, if anything. */
+  caption(x: number, z: number): Name | null;
+  count(x: number, z: number, scale: number, wide: number, high: number): Map<Group, number> | null;
+  clear(): void;
+}
 /** Groups of shops, what the map calls them, and their colors. */
 export const KINDS: Record<Group, { name: string; color: string }> = {
   food: { name: 'Food and Coffee', color: '#ff9a3c' }, drinks: { name: 'Bars', color: '#ff4f6d' }, night: { name: 'Nightlife', color: '#c46bff' }, shops: { name: 'Shops', color: '#35c8ff' },
@@ -28,9 +48,9 @@ const SCALES = [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16];
 const RAILWAY = '#ff8a3a';
 /** From this scale on, shops are drawn. */
 const SHOPS = 0.25;
-const INK = { void: '#08090b', sea: '#0b161e', road: '#1a1c21', line: '#3a3d45', walk: '#2a2d33', lot: '#22252b', park: '#17352a', tree: '#2f6b4c', square: '#33363d', parking: '#1e2025', edge: '#0a0b0d' };
+export const INK = { void: '#08090b', sea: '#0b161e', road: '#1a1c21', line: '#3a3d45', walk: '#2a2d33', lot: '#22252b', park: '#17352a', tree: '#2f6b4c', square: '#33363d', parking: '#1e2025', edge: '#0a0b0d' };
 /** How bright a roof is, by its height in meters. Towers stand out from their houses. */
-function roof(y: number): string {
+export function roof(y: number): string {
   const t = Math.min(1, Math.sqrt(Math.max(0, y) / 300));
   const [r, g, b] = [52 + 150 * t, 56 + 152 * t, 66 + 158 * t];
   return `rgb(${r.toFixed(0)},${g.toFixed(0)},${b.toFixed(0)})`;
@@ -53,12 +73,15 @@ const MILE = 'mile';
 type Hit = (a: number, b: number, d: number, e: number) => boolean;
 const meets = ([a, b, d, e]: Rect, x0: number, z0: number, x1: number, z1: number): boolean => a < x1 && d > x0 && b < z1 && e > z0;
 
-export class Chart {
+export class Chart implements Sheet {
   readonly here: Here;
+  readonly sorts: boolean;
+  readonly bounds: Rect;
+  readonly north = [0, -1] as const;
   /** Which shops are colored. */
   shown = new Set<Group>(GROUP_IDS);
   /** How far the map goes from the middle. */
-  readonly half: number;
+  private readonly half: number;
   private readonly tiles = new Map<string, Tile>();
   private readonly sketches = new Map<string, Sketch>();
   private readonly boxes: readonly Box[];
@@ -68,6 +91,8 @@ export class Chart {
   constructor(here: Here) {
     this.here = here;
     this.half = here === 'crossing' ? CITY_HALF : 90;
+    this.bounds = [-this.half, -this.half, this.half, this.half];
+    this.sorts = here === 'crossing';
     const all = AREAS[here === 'crossing' ? 1 : 0].boxes;
     this.boxes = all.filter((b) => !b.hidden && !b.soft && !b.clear && (b.y1 > -0.5 || here === 'plaza')).toSorted((a, b) => a.y1 - b.y1);
     if (here === 'plaza') return;
@@ -268,7 +293,7 @@ export class Chart {
       c.restore();
     }
     const towers = [...houses.flatMap((h) => h.tower ?? []), ...(id === MILE ? AREAS[1].towers.filter((t) => hit(t.x - t.w, t.z - t.d, t.x + t.w, t.z + t.d)) : [])].toSorted((a, b) => (a.y ?? 0) + a.h - (b.y ?? 0) - b.h);
-    const hulls = (id === MILE ? LOTS : []).flatMap(({ at: [x, z], hulls: list }) => list.map(([a, b, d, e, top]) => ({ x: x + (a + d) / 2, z: z + (b + e) / 2, w: d - a, d: e - b, y: 0, h: top }))).filter((t) => hit(t.x - t.w, t.z - t.d, t.x + t.w, t.z + t.d)).toSorted((a, b) => a.h - b.h);
+    const hulls = (id === MILE ? LOTS : OUTER).flatMap(({ at: [x, z], hulls: list }) => list.map(([a, b, d, e, top]) => ({ x: x + (a + d) / 2, z: z + (b + e) / 2, w: d - a, d: e - b, y: 0, h: top }))).filter((t) => hit(t.x - t.w, t.z - t.d, t.x + t.w, t.z + t.d)).toSorted((a, b) => a.h - b.h);
     for (const t of [...towers, ...hulls]) {
       const [a, b, d, e] = [t.x - t.w / 2, t.z - t.d / 2, t.x + t.w / 2, t.z + t.d / 2];
       shade(a, b, d, e, t.h);
@@ -322,35 +347,7 @@ export class Chart {
   /** Names over the ground, upright and never on top of each other. */
   names(c: CanvasRenderingContext2D, x: number, z: number, scale: number, wide: number, high: number, size: number, pins: readonly Pin[] = []): void {
     if (this.here === 'plaza') return;
-    const taken: [number, number, number, number][] = [];
-    const put = (text: string, small: string, wx: number, wz: number, px: number, color: string, turn = 0, face = '700'): boolean => {
-      const [u, v] = [(wx - x) * scale + wide / 2, (wz - z) * scale + high / 2];
-      c.font = `${face} ${px}px ${face === '400' ? "'Dela Gothic One'" : "'Schibsted Grotesk Variable'"}, 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Noto Sans JP', sans-serif`;
-      const long = Math.max(c.measureText(text).width, small ? c.measureText(small).width * 0.82 : 0) + 10, tall = px * (small ? 2.1 : 1.25);
-      const [hw, hh] = turn ? [tall / 2, long / 2] : [long / 2, tall / 2];
-      if (u + hw < 0 || v + hh < 0 || u - hw > wide || v - hh > high) return false;
-      if (taken.some(([a, b, d, e]) => u - hw < d && u + hw > a && v - hh < e && v + hh > b)) return false;
-      taken.push([u - hw, v - hh, u + hw, v + hh]);
-      c.save();
-      c.translate(u, v);
-      c.rotate(turn);
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.lineJoin = 'round';
-      c.lineWidth = px * 0.3;
-      c.strokeStyle = '#08090bd9';
-      c.fillStyle = color;
-      const y = small ? -px * 0.42 : 0;
-      c.strokeText(text, 0, y);
-      c.fillText(text, 0, y);
-      if (small) {
-        c.font = c.font.replace(`${px}px`, `${px * 0.82}px`);
-        c.strokeText(small, 0, px * 0.6);
-        c.fillText(small, 0, px * 0.6);
-      }
-      c.restore();
-      return true;
-    };
+    const { put, taken } = labeller(c, x, z, scale, wide, high);
     const [rx, rz] = [wide / 2 / scale, high / 2 / scale];
     // No name lies over a marker, and one that has no room under its marker stands over it.
     for (const p of pins) {
@@ -391,7 +388,7 @@ export class Chart {
         }
       }
     }
-    if (scale > 0.55) for (const { en, ja, at } of LOTS) put(en, ja, at[0], at[1], size, '#ffd21a');
+    if (scale > 0.55) for (const { en, ja, at } of [...LOTS, ...OUTER]) put(en, ja, at[0], at[1], size, '#ffd21a');
     if (scale > 1) for (const l of LANDMARKS) put(l.en, l.ja, l.x, l.z, size * 0.95, '#ffd21a');
     if (scale > 0.7) {
       const view: Rect = [x - rx, z - rz, x + rx, z + rz];
@@ -453,7 +450,7 @@ export class Chart {
       const n = towerName(h.seed, h.quarter);
       return { name: t ? n : cityAddress(h, Math.max(0, side), f[3] / 2), what: `${Math.round(high / 3.3)} floors, ${high} m`, where: t ? cityAddress(h, Math.max(0, side), f[3] / 2) : n, district, x: ox, z: oz, house: h, roof: high, facing: f[2] };
     }
-    for (const { at: [a, b, d, e], kind, seed, theme } of near.open) if (x > a && x < d && z > b && z < e) return { name: openName(seed, kind, theme), what: kind === 'parking' ? 'Parking' : THEMES[theme].what, where: this.street(x, z), district, x: (a + d) / 2, z: (b + e) / 2 };
+    for (const { at: [a, b, d, e], kind, seed, theme } of near.open) if (x > a && x < d && z > b && z < e) return { name: openName(seed, kind, theme), what: isSite(seed) ? 'Building Site' : kind === 'parking' ? 'Parking' : THEMES[theme].what, where: this.street(x, z), district, x: (a + d) / 2, z: (b + e) / 2 };
     const name = this.street(x, z);
     return { name, what: 'Street', where: district, district, x, z };
   }
@@ -462,6 +459,46 @@ export class Chart {
   street(x: number, z: number): Name {
     return cityStreet(x, z).name;
   }
+  /** The plaza has one street, so it says nothing. */
+  caption(x: number, z: number): Name | null {
+    return this.here === 'crossing' ? this.street(x, z) : null;
+  }
+}
+
+/** Puts names over a map, upright and never on top of each other. `taken` is what is covered already. */
+export function labeller(c: CanvasRenderingContext2D, x: number, z: number, scale: number, wide: number, high: number): { put: (text: string, small: string, wx: number, wz: number, px: number, color: string, turn?: number, face?: string) => boolean; taken: [number, number, number, number][] } {
+  const taken: [number, number, number, number][] = [];
+  const put = (text: string, small: string, wx: number, wz: number, px: number, color: string, turn = 0, face = '700'): boolean => {
+    const [u, v] = [(wx - x) * scale + wide / 2, (wz - z) * scale + high / 2];
+    c.font = `${face} ${px}px ${face === '400' ? "'Dela Gothic One'" : "'Schibsted Grotesk Variable'"}, 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Noto Sans JP', sans-serif`;
+    const long = Math.max(c.measureText(text).width, small ? c.measureText(small).width * 0.82 : 0) + 10, tall = px * (small ? 2.1 : 1.25);
+    // The room that a turned name takes up.
+    const [cos, sin] = [Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))];
+    const [hw, hh] = [(cos * long + sin * tall) / 2, (sin * long + cos * tall) / 2];
+    if (u + hw < 0 || v + hh < 0 || u - hw > wide || v - hh > high) return false;
+    if (taken.some(([a, b, d, e]) => u - hw < d && u + hw > a && v - hh < e && v + hh > b)) return false;
+    taken.push([u - hw, v - hh, u + hw, v + hh]);
+    c.save();
+    c.translate(u, v);
+    c.rotate(turn);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    c.lineWidth = px * 0.3;
+    c.strokeStyle = '#08090bd9';
+    c.fillStyle = color;
+    const y = small ? -px * 0.42 : 0;
+    c.strokeText(text, 0, y);
+    c.fillText(text, 0, y);
+    if (small) {
+      c.font = c.font.replace(`${px}px`, `${px * 0.82}px`);
+      c.strokeText(small, 0, px * 0.6);
+      c.fillText(small, 0, px * 0.6);
+    }
+    c.restore();
+    return true;
+  };
+  return { put, taken };
 }
 /** What the map draws of a plan. */
 function sketch({ ground, houses, open, props }: Mile): Pick<Sketch, 'ground' | 'houses' | 'open' | 'trees'> {

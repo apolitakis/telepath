@@ -11,6 +11,8 @@ import { Shape } from './shape.ts';
 const DRESS: Record<string, { hang: (s: Shape) => void; leaves: Box[] }> = {
   night: { hang: night, leaves: [] },
   crossing: { hang: district, leaves: [] },
+  // The island has nothing that was baked.
+  manhattan: { hang: () => {}, leaves: [] },
   gray: { hang: gray, leaves: [] },
   coral: { hang: coral, leaves: [] },
   hothouse: { hang: hothouse, leaves: hothouseLeaves },

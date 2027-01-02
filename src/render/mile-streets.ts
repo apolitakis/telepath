@@ -11,6 +11,7 @@ import { milePaint, shapeMesh } from './dressing.ts';
 import { Lawn } from './lawn.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { Rail } from './rail.ts';
+import { Sites, siteStrips } from './sites.ts';
 import { Scatter, type Heap } from './things.ts';
 
 /** How far off shops, doors and bills are real, by the setting for small things. Past it, the houses' own glass fronts do. */
@@ -23,12 +24,14 @@ const FAR = [160, 260, 420];
 const LINE = [260, 420, 900];
 /** Ropes and rails on the walls. */
 const HANGS = [140, 240, 420];
+/** As far as anything here shows: the frames of building sites. */
+const REACH = [500, 900, 1600];
 /** Milliseconds a frame may spend on new fronts. */
 const SPARE = 4;
 /** Heaps of things cover this many meters. */
 const CELL = 50;
 
-interface Strip { shape: () => Shape; reach: readonly number[]; ball: Sphere; now: { mesh: Mesh; heap: Heap | null } | null }
+interface Strip { shape: () => Shape; /** Light of its own on top of what is in the air. */ lamps?: (s: Shape) => Float32Array; reach: readonly number[]; ball: Sphere; now: { mesh: Mesh; heap: Heap | null } | null }
 
 /** One tile's worth, and where it lies. */
 interface Streets { strips: Strip[]; turning: ((seconds: number) => void)[]; x0: number; z0: number; x1: number; z1: number }
@@ -42,6 +45,7 @@ export class MileStreets {
   private readonly paint: ShaderMaterial;
   private readonly rail: Rail;
   private readonly climbers = new Climbers();
+  private readonly sites: Sites;
   private readonly last = new Vector3(1e9, 0, 0);
   private wanted: Strip[] = [];
   private level = 1;
@@ -51,7 +55,8 @@ export class MileStreets {
   constructor(area: Area) {
     this.paint = milePaint(area);
     this.rail = new Rail(this.paint);
-    this.group.add(this.scatter.group, this.lawn.mesh, this.rail.group, this.climbers.group);
+    this.sites = new Sites(this.paint);
+    this.group.add(this.scatter.group, this.lawn.mesh, this.rail.group, this.climbers.group, this.sites.group);
   }
 
   /** Brings a tile, in small steps. What comes back takes it away again. */
@@ -79,6 +84,7 @@ export class MileStreets {
       own.strips.push({ shape: () => streetFront(house, side, plan), reach: NEAR, ball: new Sphere(new Vector3(x + (Math.cos(a) * long) / 2, 2.5, z - (Math.sin(a) * long) / 2), long / 2 + 3), now: null });
     });
     if (plan === mile()) for (const { at, r, shape } of climberLines()) own.strips.push({ shape, reach: HANGS, ball: new Sphere(new Vector3(...at), r), now: null });
+    if (plan === mile()) for (const { at, r, ...rest } of siteStrips()) own.strips.push({ ...rest, ball: new Sphere(new Vector3(...at), r), now: null });
     if (plan === mile()) for (const { at: [x, z], r, shape } of railStretches()) own.strips.push({ shape, reach: LINE, ball: new Sphere(new Vector3(x, 6, z), r), now: null });
     yield;
     for (const o of plan.open) {
@@ -137,6 +143,7 @@ export class MileStreets {
   update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number, time: number): void {
     this.rail.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], LINE[level]);
     this.climbers.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], LINE[level]);
+    this.sites.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], level);
     for (const t of this.tiles) for (const turn of t.turning) turn(seconds);
     this.tend(eye, level);
     this.lawn.update(eye, level);
@@ -158,7 +165,7 @@ export class MileStreets {
       this.wanted = [];
       for (const t of this.tiles) {
         // Most tiles have nothing within reach, and a few hundred meters more than the reach to drop what they had.
-        if (Math.hypot(Math.max(t.x0 - eye.x, 0, eye.x - t.x1), Math.max(t.z0 - eye.z, 0, eye.z - t.z1)) > LINE[level] + 300) continue;
+        if (Math.hypot(Math.max(t.x0 - eye.x, 0, eye.x - t.x1), Math.max(t.z0 - eye.z, 0, eye.z - t.z1)) > REACH[level] + 300) continue;
         for (const s of t.strips) {
           if (!s.now) { if (away(s) < s.reach[level] + 10) this.wanted.push(s); } else if (away(s) > s.reach[level] + 30) this.drop(s);
         }
@@ -171,7 +178,7 @@ export class MileStreets {
 
   private build(s: Strip): void {
     const shape = s.shape();
-    const mesh = shapeMesh(shape, this.paint);
+    const mesh = shapeMesh(shape, this.paint, s.lamps?.(shape));
     mesh.geometry.boundingSphere = s.ball;
     const heap = shape.things.length ? this.scatter.add(shape.things.map(({ file, at }) => ({ file, turn: new Matrix4().fromArray([...at, 0, 0, 0, 1]).transpose() }))) : null;
     this.group.add(mesh);
@@ -188,35 +195,39 @@ export class MileStreets {
 
 let bulb: ShaderMaterial | null = null;
 /** What burns in every street lamp. It is never smaller than a pixel or so, so that whole streets show as strings of light from far away. */
-function bulbs(lamps: Mile['lamps']): Mesh {
+export function bulbs(lamps: Mile['lamps']): Mesh {
   const unit = new BoxGeometry(1, 1, 1);
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', unit.getAttribute('position'));
   g.setIndex(unit.index);
   const [at, tint] = [new Float32Array(lamps.length * 4), new Float32Array(lamps.length * 3)];
-  lamps.forEach(({ x, z, turn, color }, i) => {
+  const head = new Float32Array(lamps.length * 2);
+  lamps.forEach(({ x, z, turn, color, head: own }, i) => {
+    head.set(own ?? [1.99, 6.893], i * 2);
     at.set([x, 0, z, (turn * Math.PI) / 180], i * 4);
     new Color(color).toArray(tint, i * 3);
   });
   g.setAttribute('at', new InstancedBufferAttribute(at, 4));
   g.setAttribute('tint', new InstancedBufferAttribute(tint, 3));
+  g.setAttribute('head', new InstancedBufferAttribute(head, 2));
   g.instanceCount = lamps.length;
   const mesh = new Mesh(g as InstancedBufferGeometry & { attributes: { position: BufferAttribute } }, (bulb ??= new ShaderMaterial({
     uniformsGroups: [sharedBlock], uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec4 at;
       attribute vec3 tint;
+      attribute vec2 head;
       varying vec3 vPlace;
       flat varying vec3 vGlow;
       void main() {
         float s = sin(at.w), c = cos(at.w);
-        vec3 mid = at.xyz + vec3(1.99 * s, 6.893, 1.99 * c);
+        vec3 mid = at.xyz + vec3(head.x * s, head.y, head.x * c);
         float far = distance(cameraPosition, mid);
         // Grows with the distance, and pales as much as it grew.
         float grown = max(1.0, far * 0.0008 / 0.1);
         vec3 p = position * vec3(0.2, 0.008, 0.42) * vec3(grown, max(1.0, far * 0.0008 / 0.008), max(1.0, grown * 0.5));
         vPlace = mid + vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
-        vGlow = tint * mix(24.0, 2.6, smoothstep(40.0, 260.0, far));
+        vGlow = tint * mix(24.0, 2.6, smoothstep(40.0, 260.0, far)) / (1.0 + pow(max(far - 1800.0, 0.0) / 1500.0, 2.0));
         gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `

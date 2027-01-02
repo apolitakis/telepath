@@ -1,6 +1,7 @@
 import { TIMES } from '../content/hours.ts';
 
 /** What the player can set. Strong effects come in levels, and the first number is what most people want. */
+declare const PAGE_MAP: string;
 export interface Setting {
   label: string;
   /** The tab of the settings page it is on. Without one it is only in the debug menu. */
@@ -33,7 +34,6 @@ export const SETTINGS = {
   hints: { label: 'Action Prompts', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows what each hand will do to your current target.' },
   minimap: { label: 'Minimap', group: 'Gameplay', levels: ['Off', 'Rotating', 'North Up'], start: 1, tip: 'Shows the streets around you in the corner of the screen.' },
   finds: { label: 'Keepsake Markers', group: 'Gameplay', levels: ['Off', 'Near', 'Far'], start: 1, tip: 'Distance at which the minimap shows Keepsakes.' },
-  gauges: { label: 'Flight Instruments', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows speed, altitude and heading beside the minimap while you fly.' },
   flight: { label: 'Flight Camera', group: 'Gameplay', levels: ['Third Person', 'Third Person (Far)', 'First Person'], start: 0, tip: 'Camera position while flying.' },
   guns: { label: 'Firearms', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Lets you carry and fire seven weapons.' },
   police: { label: 'Police', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Witnesses report you, and each report brings a stronger response.' },
@@ -84,7 +84,7 @@ export const SETTINGS = {
   shake: { label: 'Camera Shake', group: 'Accessibility', levels: OFF_HIGH, start: 0, tip: 'Shakes the camera on impacts. Your hands always react.' },
   bob: { label: 'Head Bob', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Camera movement while walking and running.' },
   flash: { label: 'Flash Intensity', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Brightness of muzzle flashes and power bursts.' },
-  bend: { label: 'Screen Distortion', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Warping at the screen edges from strong emotions.' },
+  bend: { label: 'Screen Distortion', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Warping from strong emotions and glitches when you are badly hurt.' },
   rush: { label: 'Speed Effects', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Field-of-view change, camera roll and wind streaks during fast flight.' },
 } as const satisfies Record<string, Setting>;
 
@@ -122,6 +122,8 @@ const KEY = 'telepath.settings';
 
 export function loadSettings(override: Record<string, number> = {}): Settings {
   const out = Object.fromEntries(Object.entries(SETTINGS).map(([k, s]) => [k, s.start])) as Settings;
+  // Manhattan's own page is a sandbox: all powers, and daylight to look around in.
+  if (PAGE_MAP === 'manhattan') Object.assign(out, { powers: 1, time: TIMES.findIndex((t) => t.name === 'Afternoon') });
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
     for (const k of Object.keys(out) as SettingName[]) if (typeof kept[k] === 'number') out[k] = within(k, kept[k]);

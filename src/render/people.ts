@@ -1,3 +1,4 @@
+import { YOU } from '../sim/health.ts';
 import { Bone, BoxGeometry, Color, Group, Sphere, type Frustum, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { FEELING } from '../content/feelings.ts';
 import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
@@ -732,14 +733,23 @@ export class Crowd {
     }
     // While you're away, your body stands where you left it, with its head down.
     const away = w.powers.ride !== null;
-    if ((away || flier) && !this.empty) {
-      const kind = { id: EMPTY, name: 'You', health: 100, stroll: 1, hurry: 1, temper: { what: 'grief', much: 1 }, player: 'none', gun: false, far: 0, quick: 0 } as const;
-      const p = newPerson(PLAYER, kind, { kind: EMPTY, at: [0, 0, 0] });
+    const { fallen } = w;
+    if ((away || flier || fallen) && !this.empty) {
+      const p = newPerson(PLAYER, YOU, { kind: EMPTY, at: [0, 0, 0] });
       this.empty = { p, body: new Body(p) };
     }
     if (this.empty) {
       const { p, body } = this.empty;
       Object.assign(p, { x: w.player.x, y: w.player.y, z: w.player.z, yaw: w.player.yaw, low: w.player.low * 0.8 });
+      if (fallen) {
+        if (!body.group.parent) this.group.add(body.group);
+        if (!body.shade.parent) this.shade.add(body.shade);
+        body.update(fallen, w.tick, part, dt, seconds, eye);
+        // While your eyes are still in it, your head would be in the way.
+        body.group.visible = !eye || eye.distanceTo(body.head) > 0.75;
+        body.shade.visible = true;
+        return;
+      }
       if (away) {
         if (!body.group.parent) this.group.add(body.group);
         if (!body.shade.parent) this.shade.add(body.shade);

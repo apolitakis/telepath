@@ -1,5 +1,5 @@
 import { arrow, flag, watch } from './citymap.ts';
-import type { Chart } from './chart.ts';
+import type { Sheet } from './chart.ts';
 import { h } from './dom.ts';
 
 const SIZE = 190;
@@ -9,14 +9,14 @@ export interface Dot { x: number; z: number; color: string; as?: 'trial' | 'gate
 /** The small map in the corner: a round window in the large one, with the way you look up, or north up. */
 export class Minimap {
   readonly root = h('div.minimap', { hidden: true });
-  chart: Chart;
+  chart: Sheet;
   private readonly canvas = h('canvas') as HTMLCanvasElement;
   private readonly en = h('b');
   private readonly ja = h('span');
   private scale = 1;
   private last = '';
 
-  constructor(chart: Chart) {
+  constructor(chart: Sheet) {
     this.chart = chart;
     this.root.append(this.canvas, h('p', null, this.en, this.ja));
   }
@@ -71,7 +71,8 @@ export class Minimap {
       c.stroke();
     }
     if (mark) flag(c, at(mark.x, mark.z, 11 * k), 6 * k);
-    const [u, v] = at(x, z - 1e5, 10 * k);
+    const [nx, nz] = this.chart.north;
+    const [u, v] = at(x + nx * 1e5, z + nz * 1e5, 10 * k);
     c.font = `800 ${13 * k}px 'Schibsted Grotesk Variable', sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -81,8 +82,9 @@ export class Minimap {
     c.strokeText('N', u, v);
     c.fillText('N', u, v);
     arrow(c, [px / 2, px / 2], turns ? 0 : -yaw, 7.5 * k);
-    if (this.chart.here !== 'crossing') return;
-    const { en, ja } = this.chart.street(x, z);
-    if (this.en.textContent !== en) [this.en.textContent, this.ja.textContent] = [en, ja];
+    const said = this.chart.caption(x, z);
+    if (!said) return;
+    const { en, ja } = said;
+    if (this.en.textContent !== en || this.ja.textContent !== ja) [this.en.textContent, this.ja.textContent] = [en, ja];
   }
 }

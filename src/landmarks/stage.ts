@@ -272,9 +272,9 @@ export class Stage {
     this.city.update(seconds);
     this.signs.update(seconds);
     this.streets.look(eye, null, this.quality.reach, seconds);
-    for (const l of this.all) void this.standing.get(l.id)?.then((s) => s.look(eye, null, this.quality.reach, seconds), () => {});
+    for (const l of this.all) void this.standing.get(l.id)?.then((s) => s.look(eye, s === this.now ? seen : null, this.quality.reach, seconds, level), () => {});
     if (level > -100) this.reflect(level);
-    for (const l of this.shown()) l.look(eye, l === now ? seen : null, this.quality.reach, seconds);
+    for (const l of this.shown()) l.look(eye, l === now ? seen : null, this.quality.reach, seconds, level);
     this.finish.draw(scene, camera, seconds);
     void renderer;
   }

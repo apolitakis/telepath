@@ -361,6 +361,7 @@ export class View {
     this.rest = 0;
     const keep = [...stage.standing, this.day];
     const face = this.echo % 6;
+    if (this.echo < 6) stage.lots?.look(this.camera.position, null, 0, this.settings.landmarks, shared.time.value);
     if (this.echo < 6) stage.city!.lookAround(this.renderer, this.scene, keep, [512, 1024, 2048][this.settings.detail], face);
     else this.sun.lookAround(this.renderer, this.scene, keep, false, face);
     this.echo++;

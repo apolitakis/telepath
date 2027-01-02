@@ -132,4 +132,18 @@ def panes(w):
 
 
 D = Car(fill, 517)
-build, age = D.build, D.age
+build = D.build
+
+
+def age(s):
+    D.age(s)
+    # Its lamps light it from inside, day and night: everything within that looks at the middle of the ceiling.
+    lamp = np.array([0.0, TOP + 0.02, -0.05])
+    way = lamp - s.P
+    far = np.linalg.norm(way, axis=1)
+    facing = np.clip(np.einsum('ij,ij->i', way / far[:, None], s.N), 0, 1)
+    within = (np.abs(s.P[:, 0]) < X - 0.02) & (s.P[:, 2] < B - 0.012) & (s.P[:, 2] > F + 0.02) & (s.P[:, 1] > -0.005) & (s.P[:, 1] < TOP)
+    much = within * (0.10 + 0.90 * facing) / (0.55 + 0.45 * far ** 2)
+    ceiling = within * 0 + ((s.P[:, 1] > TOP + 0.05) & (s.P[:, 1] < TOP + 0.1) & (s.N[:, 1] < -0.5)) * 0.35
+    lit = s.color * np.array([1.0, 0.80, 0.56]) * (0.30 * much + ceiling)[:, None]
+    s.glow = np.maximum(s.glow, lit.astype(np.float32))

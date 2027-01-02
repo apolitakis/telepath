@@ -8,7 +8,7 @@ import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 const [m, q, s, a, n] = [new Matrix4(), new Quaternion(), new Vector3(), new Vector3(), new Vector3()];
 
-interface Loose { at: Vector3; go: Vector3; turn: Quaternion; axis: Vector3; spin: number; size: number; still: boolean }
+interface Loose { at: Vector3; go: Vector3; turn: Quaternion; axis: Vector3; spin: number; size: number; still: boolean; fresh?: boolean }
 
 /** Small hard things of one kind that fall, bounce and stay where they end up. */
 export class Litter {
@@ -16,16 +16,19 @@ export class Litter {
   private readonly most: number;
   /** Half of how thick it is when it lies. */
   private readonly flat: number;
+  /** Whether that grows with its size, as it does for stones and not for cases. */
+  private readonly grows: boolean;
   private readonly all: Loose[] = [];
   private next = 0;
 
-  constructor(shape: BufferGeometry, material: Material, most: number, flat: number) {
+  constructor(shape: BufferGeometry, material: Material, most: number, flat: number, grows = false) {
     this.mesh = new InstancedMesh(shape, material, most);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.most = most;
     this.flat = flat;
+    this.grows = grows;
   }
 
   clear(): void {
@@ -38,18 +41,30 @@ export class Litter {
     this.next = (this.next + 1) % this.most;
   }
 
+  /** One that is stuck where it is, and never falls. */
+  plant(at: Vector3, turn: Quaternion, size = 1): void {
+    this.all[this.next] = { at: at.clone(), go: new Vector3(), turn: turn.clone(), axis: new Vector3(0, 1, 0), spin: 0, size, still: true, fresh: true };
+    this.next = (this.next + 1) % this.most;
+  }
+
   update(space: Space, dt: number): void {
     let moved = false;
     this.all.forEach((o, i) => {
+      if (o.fresh) {
+        o.fresh = false;
+        moved = true;
+        this.mesh.setMatrixAt(i, m.compose(o.at, o.turn, s.setScalar(o.size)));
+      }
       if (o.still) return;
       moved = true;
+      const flat = this.grows ? this.flat * o.size : this.flat;
       o.go.y -= 9.8 * dt;
       const far = o.go.length() * dt;
       a.copy(o.go).normalize();
-      const hit = far > 1e-5 ? space.ray(o.at.x, o.at.y, o.at.z, a.x, a.y, a.z, far + this.flat, false) : null;
+      const hit = far > 1e-5 ? space.ray(o.at.x, o.at.y, o.at.z, a.x, a.y, a.z, far + flat, false) : null;
       if (hit) {
         n.set(hit.nx, hit.ny, hit.nz);
-        o.at.addScaledVector(a, Math.max(0, hit.t - this.flat));
+        o.at.addScaledVector(a, Math.max(0, hit.t - flat));
         const into = o.go.dot(n);
         // Most of the way back goes into noise, and a little into another tumble.
         o.go.addScaledVector(n, -into * 1.36).multiplyScalar(0.62);

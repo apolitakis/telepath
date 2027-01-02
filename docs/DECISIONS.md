@@ -2,6 +2,10 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **God Mode is on H,** 2027-01-01. Alex asked for a shortcut that gives all weapons and endless health and focus. Ammo never runs out either, since two of the guns can't be reloaded, and the guard's weapon gets a shelf above the others. Hits are still felt. It stays on through restarts, and replaces Invulnerability in the debug menu, where a controller finds it. Undo `god` in `src/sim/world.ts` and `deify` in `src/app/main.ts`
+- **One thread updates the private page, and only when nobody plays,** 2027-01-01. About ten threads pushed builds, and the page reloaded while Alex was playing. Undo `src/app/stay.ts`
+- **No paint. Where a power went off, things have their own colors and better light for a while,** 2027-01-01. Alex saw the paint that stayed: "the effect should be more like a filter and less like paint". It has no edge and goes after 24 to 40 seconds. Restored Color under Video turns it down or off. Undo `relight` in `src/render/vivid.ts`
+- **Every power throws out neon sparks,** 2027-01-01. Alex: "always good to include". They keep their color however many there are. Numbers: `SPARKS` in `src/render/vivid.ts`
 - **Somebody is building a bar on the mall's roof,** 2027-01-01. The notes said a bar would open there one day, and the roof was empty. Half built says more than finished: tiles that stop, a lamp left on, one letter of the sign lit. To undo: `roofbar` and `worksite` in `STOOD` in `src/content/district.ts`
 - **The Registry looks like a place that keeps memories,** 2027-01-01. The building at the heart of the story was black boxes on steel. Now there are shelves with jars, files, film and somebody's bear, a wall of numbered jars where some are still awake, the vault machine, clerks with forms to keep or forget, a table where parcels are weighed (21.0 g) and sorted, and a guards' post with one dead camera. Same places and sizes as the boxes, so nothing plays differently. To undo: `records`, `cells`, `desk`, `sorting`, `post` and `plinth` in `src/render/dress/night-rooms.ts`
 - **Pictures in models are AVIF,** 2027-01-01. The private page holds 256 MiB. AVIF with full color came out 20 to 35% smaller than WebP and closer to the original, so models can go on getting more detail. A browser takes about 2.5 times as long to open one, once, at the start. To undo: `squeeze` in `tools/forge/glb.py`
@@ -14,8 +18,6 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The particles are color that people gave away,** 2027-01-01. Alex asked for an inner logic and for powers that color a gray world. The Registry takes what is too much for people, it hangs in the air, and a telepath gives it back. `docs/VIVID.md`
 - **Burst and Stream are on from the start, both on the right hand,** 2027-01-01. Alex asked for a shotgun and a flame breath to try. A press bursts, holding on pours, and with bullets in the air the same button still sends them back. No new button, so the controller stays as it is. Undo the line with `burst` in `push` in `src/sim/lucid.ts`
 - **Whoever is full runs over,** 2027-01-01. Without it Stream would be a fireball in the sense of the house rule. Undo `overflow` in `src/sim/vivid.ts`
-- **Color stays where it landed until a restart, the newest 720 places,** 2027-01-01. Color Trails under Video makes it fewer or none. Undo `MANY` in `src/render/stains.ts`
-- **Petals, not sparks,** 2027-01-01. Light adds up to white, paint doesn't. Undo `petal` in `src/render/vivid.ts`
 - **The Windows program draws every pixel of the screen it is on,** 2027-01-01. Alex plays on a 3440 x 1440 screen and sometimes on a 4K television. Undo `force-device-scale-factor` and `follow` in `tools/desktop/main.mjs`
 - **A build stores light as the difference from a guess,** 2027-01-01. It makes room on the private page for 10 MB more of things, and every bit of the light comes back. The crossing takes about a second longer to open on the slow cloud machine. Undo `packLight` in `tools/pack.ts`
 - **The gun recordings are FLAC,** 2027-01-01. The private page holds 256 MiB at most and was full. FLAC keeps every sample and takes a third of the room, so nothing sounds different, and no detail had to go. Three models that no map shows stay out of the build. Undo with `git log -- tools/pack.ts public/sounds`
@@ -158,7 +160,6 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - On a controller the cross holds next power (up), lesson (left), note (down) and minds (right). Freezing and starting over moved to the page of tools
 - Pages are dark now, with one lit yellow button. The saffron belonged to the sunny city
 
-
 ## The scanned corner
 
 - **People come from one measured body and one set of tools,** not from bought or scanned characters. Free scans of whole people with a license for a sold game didn't turn up, and one skeleton for all six keeps the animation simple
@@ -223,9 +224,9 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
 - **The guns are recordings, not synthesis.** Alex found the synthesized ones weak and left the method to Claude. Eight guns come from a free library, with several takes each and echoes from the walls that really stand there. The old sounds are beside the new ones on the listening page, and `src/listen/old-guns.ts` holds them in case Alex likes them better. 17 MB of WAV in `public/sounds`
 - **Big guns boom.** Alex: "bigger guns like revolver and marksman rifle need a lower boomier thump". The shotgun got it too, as the third big one. Undo or deepen with `boom` and `speed` in `tools/bang/recipe.py`
+- **Catching a bullet is a dull thump.** Alex asked for "a less colorful thump type sound for intercepting bullets", so the glassy ring is gone. It is beside the new one on the listening page. `stopped` in `src/audio/lucid.ts`
 - **No paid library.** They would add closer microphones and more takes, and the free one is enough to judge by
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
-
 
 ## Bodies that fall
 
@@ -248,3 +249,22 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Off in lessons, in the demonstration and on the rooftop.** The setting Police turns it off everywhere. Wanted Level in the debug menu goes straight to a step, `?wanted=5` too
 - **Vehicles hover** because the plaza has stairs and canals, and no street a wheel could use. Six models of our own, with no real maker's marks: `art/props/patrol`, `gunship`, `doorgun`, `hovertank`, `tankturret`, `tankgun`
 - **To delete it:** `src/sim/alarm.ts` and `vehicles.ts`, `src/content/alarm.ts`, `src/render/vehicles.ts`, `src/audio/engines.ts` and `police.ts`, `src/ui/wanted.ts`, then what no longer compiles
+
+## Ground that breaks
+
+- **Every landing above 17 m/s breaks the ground, in every power system,** 11 with Hammer. That is a full leap or about 8 meters of falling. The width goes from 1.2 to 7 meters with the speed. The event is `crater` in `src/sim/world.ts`
+- **It changes what you see, not what you stand on.** Nobody trips in a hole and no roof falls in, so no map can be broken by playing
+- **With Hold or Push, a landing above 23 m/s knocks over whoever stands close.** It hurts little. `quake` in `src/sim/lucid.ts`
+- **Hammer no longer brakes a fast fall.** From a tower you used to come down slower by throwing yourself down. Undo in `freeBody`, `src/sim/player.ts`
+- **The last 14 places stay broken until you leave the map.** Environment Damage in the video settings lowers that to 8 or 4, with fewer chunks and plainer cracks
+- **The camera doesn't shake for it.** The knees bend deeper and a controller rumbles
+- **To delete it:** `src/render/craters.ts`, `crater-paint.ts` and `fracture.ts`, then what no longer compiles
+
+## Walking, and what pops in
+
+- **A foot stays where it lands.** The rules count steps, not meters, and a step is 0.62 m times the root of the speed: 0.7 m in a stroll, 1.3 m in a run. `src/render/gait.ts` moves a carrying foot back exactly as fast as the body goes ahead and holds it to its spot in turns. Before, feet went 0.6 m while the body went 1.6. `node tools/steps.ts` draws eight moments of a walk and measures how far flat feet slide
+- **Sideways steps are half as long,** because legs that cross would turn a coat inside out
+- **The wall around a roof was missing for whoever stood on it,** and came up only 3 m in front of them: parts are left out when seen from behind, and a parapet is seen from both sides. That was most of the popping on roofs
+- **Nothing pops in, it grows.** Posts, sills and balconies grow out of their wall over the last sixth of the way while the glass stops painting them, parapets grow up from the roof, and cars, trees and hydrants from their foot. How far it all reaches stays as it was, since a MacBook has trouble with the crossing. On High, parts now reach 420 m instead of 320 and small things 900 m instead of 520. The settings are Building Detail and Prop Draw Distance. `node tools/pop.ts` measures how much of a picture changes at once
+- **Whatever is hung up has something behind it.** `tests/looks.test.ts` checks it for air conditioners and street lamps
+- **A bicycle that is ridden has whole chrome.** Rust sits in joints, under tubes and down by the wheels. Only the wreck rusts all over

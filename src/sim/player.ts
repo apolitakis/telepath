@@ -259,7 +259,8 @@ function freeBody(space: Space, p: Player, wx: number, wz: number, my: number, t
   }
   if (p.drop) {
     // A moment in which the air holds its breath, and then down.
-    p.vy = Math.max(-PLUNGE, p.vy > -2 ? p.vy * 0.5 - 2.6 : p.vy * 1.25);
+    // From high up you are faster than that already, and stay so.
+    if (p.vy > -PLUNGE) p.vy = Math.max(-PLUNGE, p.vy > -2 ? p.vy * 0.5 - 2.6 : p.vy * 1.25);
     p.vx *= 0.94;
     p.vz *= 0.94;
     return false;

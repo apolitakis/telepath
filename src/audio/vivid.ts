@@ -6,7 +6,7 @@ import { chain, distort, filter, gain, noise, osc, percussive, vary } from './sy
 
 /**
  * Vivid: what people wouldn't let themselves feel, let out at once. So there are always voices in it, far too many to
- * make out one, and what flies out rustles like petals. It shares its low D with Lucid.
+ * make out one, and what flies out rustles like leaves. It shares its low D with Lucid.
  */
 
 /** Where a throat makes an "ah", in hertz. */
@@ -33,7 +33,7 @@ function choir(m: Mixer, to: AudioNode, t: number, what: string | null | undefin
   chain(body, to);
 }
 /** Thousands of small dry things in the air: noise in grains, thinner and thinner. */
-function petals(m: Mixer, to: AudioNode, t: number, many: number, seconds: number, peak: number): void {
+function rustle(m: Mixer, to: AudioNode, t: number, many: number, seconds: number, peak: number): void {
   for (let i = 0; i < many; i++) {
     const late = (vary(1) / 2) ** 1.7 * seconds;
     hiss(m, to, t + late, 'bandpass', 5200 * vary(0.45), 3400, 2.5, 0.045, peak * (1 - (late / seconds) * 0.8), 0.006);
@@ -54,7 +54,7 @@ const bloom: Sound = (m, t, options) => {
   f.frequency.exponentialRampToValueAtTime(420, t + 0.6);
   chain(noise(ctx, t, 0.7), f, percussive(ctx, t, 0.9, 0.012, 0.65), to);
   choir(m, to, t, options.feeling, 0.03, 1.2, 2.6, 293.7);
-  petals(m, to, t + 0.04, 24, 1, 0.34);
+  rustle(m, to, t + 0.04, 24, 1, 0.34);
   m.dip(t, 0.6, 0.2);
 };
 /** Somebody is full, and it all comes out. */
@@ -68,7 +68,7 @@ const brim: Sound = (m, t, options) => {
   hiss(m, crack, t + 0.1, 'lowpass', 5200, 300, 0.8, 0.3, 1, 0.002);
   choir(m, to, t + 0.1, options.feeling, 0.06, 1.9, 2.8, 293.7);
   chordOf(options.feeling).forEach((steps, k) => tone(m, to, 'sine', t + 0.12 + k * 0.05, hertz(steps, 1174.7), hertz(steps, 1174.7), 0.8, 0.11, 0.003));
-  petals(m, to, t + 0.15, 22, 1.3, 0.32);
+  rustle(m, to, t + 0.15, 22, 1.3, 0.32);
   m.dip(t, 0.5, 0.3);
 };
 /** What somebody held on to goes to your hands: one sigh. */
@@ -80,7 +80,7 @@ const release: Sound = (m, t, options) => {
 
 export const VIVID = { bloom, brim, release } as const;
 
-/** The stream, for as long as it runs: breath, voices and petals. */
+/** The stream, for as long as it runs: breath, voices and a rustle. */
 export class Pouring {
   private readonly mixer: Mixer;
   private parts: { level: GainNode; air: BiquadFilterNode; throats: OscillatorNode[] } | null = null;

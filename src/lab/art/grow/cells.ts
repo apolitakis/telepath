@@ -1,4 +1,4 @@
-import { Box3, DynamicDrawUsage, type BufferGeometry, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, type Frustum, type ShaderMaterial } from 'three';
+import { Box3, BufferAttribute, DynamicDrawUsage, type BufferGeometry, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, type Frustum, type ShaderMaterial } from 'three';
 import { Kit } from './kit.ts';
 
 /** A light on a front: where it is, and how much of each color it sends out. */
@@ -14,6 +14,8 @@ export interface Part {
   draw(kit: Kit, near: boolean): void;
   /** Seen only from nearby, for things too small to matter further off. */
   small?: boolean;
+  /** Seen from behind too, as the wall around a roof is by whoever stands on it. */
+  both?: boolean;
 }
 
 /** What one copy carries: corner, right, up, cell with seed and part awake, paint and kind of room, its four strongest lights, the bay and floor in meters, and how deep it is. */
@@ -156,6 +158,8 @@ export class Copies {
     kit.pen.dirt = 0.5;
     this.parts[name].draw(kit, near);
     const shape = kit.geometry();
+    // Small parts end where the near ones do, and the shader lets each fade where it ends.
+    shape.setAttribute('small', new BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(this.parts[name].small ? 1 : 0), 1));
     const mesh = new Mesh<InstancedBufferGeometry, ShaderMaterial>(new InstancedBufferGeometry(), this.material);
     mesh.frustumCulled = false;
     mesh.visible = false;
@@ -213,7 +217,7 @@ export class Copies {
     const to = new Vector3();
     for (const set of this.sets) if (to.copy(eye).sub(set.mid).length() - set.round < far && !(seen && misses(set.mid, set.round + 12 + to.length() * 0.18) && (mirror === undefined || misses(flat.set(set.mid.x, 2 * mirror - set.mid.y, set.mid.z), set.round + 12 + to.length() * 0.18)))) for (const b of set.batches) {
       to.copy(eye).sub(b.mid);
-      if (to.dot(b.way) < -3) continue;
+      if (to.dot(b.way) < -3 && !this.parts[b.part].both) continue;
       const d = to.length() - b.round;
       if (d > far) continue;
       const level = this.levelsOf(b.part)[d < close ? 0 : 1];

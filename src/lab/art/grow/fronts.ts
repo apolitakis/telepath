@@ -351,13 +351,20 @@ export const PARTS: Record<string, Part> = {
   },
   /** A parapet with its cap, and the rail behind it. */
   parapet: {
+    both: true,
     draw(kit, near) {
       const box = plain(kit, near);
       kit.use('concrete', OWN);
       box(0, -0.05, -0.28, 1, 0.9, 0.12, 0.015);
       kit.use('zinc', 0x6f7375);
       box(0, 0.9, -0.33, 1, 0.96, 0.19, 0.008);
-      if (!near) return;
+      // Its rail stands against the sky, so it is there from afar too, with fewer sides.
+      if (!near) {
+        kit.use('steel', 0x7b7d7e);
+        box(0, 1.48, -0.32, 1, 1.52, -0.28, 0);
+        box(0.48, 0.95, -0.32, 0.52, 1.48, -0.28, 0);
+        return;
+      }
       box(0, 0.8, 0.18, 1, 0.9, 0.19, 0);
       kit.use('steel', 0x7b7d7e).tube([[0, 1.5, -0.3], [1, 1.5, -0.3]], 0.022, 5, 0, false).tube([[0.5, 0.95, -0.3], [0.5, 1.5, -0.3]], 0.018, 5, 0, false);
     },

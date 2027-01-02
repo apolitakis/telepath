@@ -2,6 +2,7 @@ import { TOWERS } from '../district-city.ts';
 import type { Lane } from '../area.ts';
 import type { Tower } from '../night.ts';
 import type { Box } from '../shape.ts';
+import { standing } from '../traffic.ts';
 import { builtOf, HALF, mile, type Mile } from './plan.ts';
 import { dice, towerBoxes } from './tower.ts';
 
@@ -46,12 +47,15 @@ export { address, districtAt, DISTRICTS, LANDMARKS, kanji, openName, streetAt, s
 export { shopsOf, type Shop } from './shops.ts';
 export { TRADES, type Group, type Trade } from './trades.ts';
 
-/** Cars in the air go along the wide streets, one way on each side, in two storeys. The crossing's own streets have theirs. */
-export const mileLanes = (): Lane[] => [['ns', mile().ns], ['ew', mile().ew]].flatMap(([way, list]) => (list as Mile['ns']).filter((s) => s.road > 4 && s.at !== 0).flatMap((s, i): Lane[] => [-1, 1].map((side): Lane => {
-  const y = (way === 'ns' ? 27 : 36) + (i % 3) * 5 + (side < 0 ? 0 : 3.5), off = s.at + side * 3.8;
-  const long = HALF * 2 + 300;
-  return way === 'ns'
-    ? { at: [off, y, 0], way: side < 0 ? 180 : 0, long, speed: 18 + (i % 4) * 2, cars: s.road > 6 ? 26 : 13 }
-    : { at: [0, y, off], way: side < 0 ? 90 : -90, long, speed: 19 + (i % 3) * 2, cars: s.road > 6 ? 26 : 13 };
-})));
+/**
+ * Cars in the air go along the wide streets, one way on each side, in storeys: most of them low, fewer and faster ones over the roofs. Those that
+ * run north and south have storeys of their own, so that nobody meets at a corner. The crossing's own streets have their own low ones.
+ */
+export const mileLanes = (): Lane[] => [['ns', mile().ns], ['ew', mile().ew]].flatMap(([way, list]) => (list as Mile['ns']).filter((s) => s.road > 4).flatMap((s, i): Lane[] => [0, 1, 2].filter((storey) => storey < (s.road > 5 ? 3 : 1) && !(s.at === 0 && storey === 0)).flatMap((storey) => [-1, 1].map((side): Lane => {
+  const y = (way === 'ns' ? [26, 47, 74] : [37.5, 59, 88])[storey] + (side < 0 ? 0 : 3.6) + (storey ? (i % 3) * 1.2 : 0), off = s.at + side * 3.8;
+  const long = HALF * 2 + 300, speed = [18, 26, 36][storey] + (i % 4) * 2, cars = [s.road > 5 ? 44 : 30, 30, 20][storey];
+  return way === 'ns' ? { at: [off, y, 0], way: side < 0 ? 180 : 0, long, speed, cars } : { at: [0, y, off], way: side < 0 ? 90 : -90, long, speed, cars };
+}))));
+/** Cars that have landed near a place for now. */
+export const mileComes = (time: number, x: number, y: number, z: number): Box[] => standing(mile().stops, time, x, y, z, 24);
 export { mileWalks } from './walks.ts';

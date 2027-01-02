@@ -107,7 +107,7 @@ function quads(many: number): InstancedBufferGeometry {
 
 /** What keeps the light off the ground under it: half as wide, from back to front, and how much gets through. */
 const DARK: Record<string, readonly [half: number, back: number, front: number, through: number]> = {
-  taxi: [0.95, -2.4, 2.4, 0.16], van: [0.9, -1.85, 1.85, 0.16], dumpster: [1.3, 0, 1.4, 0.2], vending: [0.55, 0, 0.85, 0.3], battery: [0.65, 0, 1.2, 0.2], gas: [0.5, 0, 0.5, 0.3], tree: [1.6, -1.6, 1.6, 0.62],
+  taxi: [0.95, -2.4, 2.4, 0.16], van: [0.9, -1.85, 1.85, 0.16], kei: [0.78, -1.7, 1.7, 0.16], coupe: [0.95, -2.25, 2.25, 0.16], dumpster: [1.3, 0, 1.4, 0.2], vending: [0.55, 0, 0.85, 0.3], battery: [0.65, 0, 1.2, 0.2], gas: [0.5, 0, 0.5, 0.3], tree: [1.6, -1.6, 1.6, 0.62],
   scooter: [0.4, -0.8, 0.8, 0.5], booth: [0.5, -0.5, 0.5, 0.4], bench: [0.9, -0.35, 0.35, 0.45], bags: [0.6, 0, 0.9, 0.3], crate: [0.5, -0.4, 0.5, 0.4],
 };
 /** The soft dark under cars, trees and bins, laid over the light. */

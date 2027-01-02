@@ -303,6 +303,10 @@ const VERTEX = /* glsl */ `
     attribute vec4 color;
     uniform float most;
   #endif
+  #ifdef FLEET
+    attribute vec4 coat;
+    flat varying vec4 vCoat;
+  #endif
   #include <skinning_pars_vertex>
   void main() {
     #include <skinbase_vertex>
@@ -326,6 +330,9 @@ const VERTEX = /* glsl */ `
       vSoft = min(1.0, color.g / most);
     #endif
     vNormal = mat3(modelMatrix) * objectNormal;
+    #ifdef FLEET
+      vCoat = coat;
+    #endif
     gl_Position = projectionMatrix * viewMatrix * p;
   }`;
 
@@ -335,7 +342,7 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
   const cloth = m.name === 'coat' || m.name === 'cloth';
   return new ShaderMaterial({
     side: m.side === DoubleSide ? DoubleSide : FrontSide, alphaToCoverage: m.alphaTest > 0,
-    defines: { STEADY: 1, ...(marks && !m.name.startsWith('hair') ? { MARKED: 1 } : {}), ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
+    defines: { STEADY: 1, ...(m.userData.fleet ? { FLEET: 1 } : {}), ...(marks && !m.name.startsWith('hair') ? { MARKED: 1 } : {}), ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
     uniformsGroups: [sharedBlock], uniforms: {
       ...shared, struck, visor, screen, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)).multiply(most) }, most: { value: most.g }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
       ...(marks ? { marks: marks.by.at, markWays: marks.by.way, markMany: marks.by.many, toRest: { value: marks.toRest } } : {}),
@@ -349,6 +356,10 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
       varying vec3 vPlace, vNormal;
       varying vec2 vUv;
       varying float vSoft;
+      #ifdef FLEET
+        // The paint of this one car, and how bright its lamps are.
+        flat varying vec4 vCoat;
+      #endif
       ${LIGHT_PARS}
       ${GRAIN}
       ${SHAPED}
@@ -363,6 +374,10 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
         #ifdef MAP
           vec4 t = texture2D(map, vUv);
           color *= t.rgb;
+          #ifdef FLEET
+            // The picture says how much of a texel is bare paint, which the forge left at half gray.
+            color *= mix(vec3(1.0), vCoat.rgb * 2.0, t.a);
+          #endif
           #ifdef CUT
             float a = (t.a - CUT) / max(fwidth(t.a), 1e-3) + 0.5;
             if (a < 0.02) discard;
@@ -432,6 +447,13 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
         c += HAIRY * f1 * reflected(vPlace, way, rough, bounced) * mix(0.35, 1.0, open) * (vSoft < 0.2 ? 0.4 : 1.0);
         c += HAIRY * f * strong * min(glint(n, look, lamp.xyz, max(rough, 0.22)) * 3.1416, 9.0) * open;
         c += f1 * gleam(vPlace, way, rough) * (1.0 - rough) * 3.0;
+        #if defined(FLEET) && defined(MAP)
+          // Over the paint lies clear lacquer, smoother than what is under it and dull where there is dirt. From the sides and from below, a whole city shines on it.
+          float lacquer = t.a * (1.0 - smoothstep(0.35, 0.75, rough));
+          c *= 1.0 - 0.3 * lacquer;
+          c += (0.055 + 0.8 * edgeOn) * lacquer * (reflected(vPlace, way, 0.05, bounced) + gleam(vPlace, way, 0.1) * 2.0) * mix(0.5, 1.0, open);
+          c += color * (1.0 - metal) * open * vec3(0.085, 0.075, 0.08) * (1.0 - 0.7 * max(0.0, n.y)) * smoothstep(3.0, 14.0, vPlace.y);
+        #endif
         c += f * sunColor * shade * glint(n, look, sunWay, rough) * 3.1416;
         #ifdef HAIR
           // Each strand is a thin glass rod: a white line across all of them where the light meets their skin, and under it
@@ -452,9 +474,16 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
           c += sheen * open;
         #endif
         // Light from behind catches the edge of wet cloth.
-        c += (color * 0.5 + 0.05) * pow(1.0 - max(0.0, dot(n, look)), 3.0) * (air(vPlace, -look) * 1.5 + bounced * 0.5) * mix(0.4, 1.0, open);
+        float fuzzy = 1.0;
+        #if defined(FLEET) && defined(MAP)
+          fuzzy = 1.0 - t.a;
+        #endif
+        c += fuzzy * (color * 0.5 + 0.05) * pow(1.0 - max(0.0, dot(n, look)), 3.0) * (air(vPlace, -look) * 1.5 + bounced * 0.5) * mix(0.4, 1.0, open);
         #ifdef GLOWS
           vec3 lit = texture2D(glows, vUv).rgb;
+          #ifdef FLEET
+            lit *= vCoat.a;
+          #endif
           // A thing glows in its own colors, a visor in its owner's.
           c += visor.w > 0.0 ? visor.rgb * visor.w * dot(lit, vec3(0.34)) * 9.0 : lit * visor.rgb;
         #endif

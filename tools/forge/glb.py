@@ -16,6 +16,15 @@ def corners(v, nc, f, uv, extra=()):
     return (p[first].astype(F), n[first], uv.reshape(-1, 2)[first].astype(F), inv.reshape(-1, 3).astype(np.uint32)) + tuple(x[f].reshape(-1, *x.shape[1:])[first] for x in extra)
 
 
+def shrink(image, size):
+    """Pillow makes whatever is see-through black when it resizes. Here the fourth channel is how much bare paint shows, so it goes alone."""
+    if image.mode != 'RGBA':
+        return image.resize(size)
+    color, mask = image.convert('RGB').resize(size), image.getchannel('A').resize(size)
+    color.putalpha(mask)
+    return color
+
+
 def squeeze(image, kind, quality):
     """AVIF with full color for every texel: a third smaller than WebP, and reliefs and roughness come out far cleaner, since WebP halves the color. WebP where there is see-through, or where a caller asks for a quality of its own."""
     b = io.BytesIO()

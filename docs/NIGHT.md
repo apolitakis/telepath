@@ -51,7 +51,7 @@ Around the crossing lie 1,600 by 1,600 meters of streets, houses and towers, all
 | Signs | `signs.ts` beside it. 200 designs in one picture, 3,800 signs in one draw |
 | Light on the ground | `src/render/mile-light.ts` paints a picture of all streets from above when the map opens: each lamp, shop front and sign adds its patch. `air()` reads it, so walls, people and things out there are lit too |
 | Shops, doors and bills | `src/render/dress/mile.ts`, built when you come within 85 m, a few milliseconds a frame. The setting Prop Draw Distance moves that |
-| Cars, trees and small things | `src/render/mile-streets.ts` and `Scatter` in `things.ts`: only what is near is asked, and past 75 m each is under 1,100 triangles |
+| Cars with wheels, trees and small things | `src/render/mile-streets.ts` and `Scatter` in `things.ts`: only what is near is asked, and past 75 m each is under 1,100 triangles |
 | Markings | `streets()` in `src/render/markings.ts` works them out from the list of streets |
 | Towers and houses up close | `growCity` gives each its balconies, frames and roof things only when you come near |
 | Rooms behind the windows near you | `src/render/rooms`, see Rooms behind windows below |
@@ -72,6 +72,23 @@ Every window in the city shows a room. From afar the glass draws it by itself, f
 - Nothing runs over the whole city. `Rooms.add` takes in the windows of one piece of it, so a tile can hand over its own
 
 The setting is Building Interiors. Still missing: people in the rooms. The flat drawings have some, dark against the light.
+
+## Cars, in the air and landed
+
+Six kinds fly, all from the sixties to the eighties with turbines where the wheels were: `swan` (saloon), `hailer` (cab), `wedge` (sports car with two jets), `barge` (limousine with a bar inside), `mule` (truck with a container) and `tram` (bus). Each has sixteen paints to choose from, and worn, dusty and rusty places stay what they are in every one.
+
+| What | Where |
+|---|---|
+| The models | `art/props/<name>.py`, built with `tools/forge/flyer.py` on top of `car.py`. The fourth channel of their color picture says how much bare paint a texel has, and that part is painted half gray |
+| Kinds, paints, and where each car is at any second | `src/content/traffic.ts`. Everything follows from the clock `world.sky` plus the ticks, so the picture and the rules agree without telling each other |
+| Lanes | `mileLanes()` in `src/content/mile/index.ts`, `LANES` in `district-city.ts` and `night.ts` |
+| Who stands where | `src/content/mile/cars.ts`: curbs, lots, flat roofs, landing rings. `src/content/plaza-cars.ts` for the plaza |
+| Drawing | `src/render/traffic.ts`: four levels of detail for each kind, legs, soft dark on the ground, lamps that never get smaller than a pixel, and beams in the smog |
+| Paint and lacquer | `FLEET` in `src/render/real.ts` |
+
+A car that lands comes along its street, brakes, hovers, slides in under the street lamps, puts out its legs and turns its lights off. It's solid while it stands and never closes around somebody who is in its place. `tests/traffic.test.ts` flies every lane and every landing through the rules' own boxes, so a new tower in a lane fails there. The setting is Traffic Density.
+
+`node tools/eye.ts "" cab=-16.6,7.2,-8.6,42,-8,11.5` looks at a cab that is about to land: the sixth number is the cars' clock.
 
 ## The big screens
 

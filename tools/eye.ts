@@ -3,7 +3,7 @@
  *
  *   node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0
  *
- * A place is x, y and z of the eye, then yaw and pitch in degrees. WIDE=1600 makes the pictures larger.
+ * A place is x, y and z of the eye, then yaw and pitch in degrees, and if you like the second that the flying cars' clock shows. WIDE=1600 makes the pictures larger.
  */
 import { mkdirSync } from 'node:fs';
 import { launch, openGame, serve, watchForProblems } from './browser.ts';
@@ -21,8 +21,9 @@ console.log(`open after ${Math.round((Date.now() - began) / 1000)} s`);
 for (const place of places) {
   const [name, at] = place.split('=');
   const then = Date.now();
-  await page.evaluate(([x, y, z, yaw, pitch]) => {
+  await page.evaluate(([x, y, z, yaw, pitch, sky]) => {
     const { view, world } = window.telepath!;
+    if (sky !== undefined) world.sky = sky;
     document.querySelectorAll<HTMLElement>('body > :not(canvas)').forEach((e) => (e.style.visibility = 'hidden'));
     const eyes = { x, y, z, yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1];
     // Twice: the first one fetches what is near this place.

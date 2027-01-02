@@ -188,6 +188,8 @@ export function shellPaint(facts: IUniform, city: Record<string, IUniform>): Sha
           }
           photo(GROUND_A[kind], GROUND_B[kind], GROUND_C[kind].x, at, t, b, c, n, rough, metal);
           if (kind == 1) rough *= 0.8;
+          // Tiles are laid flat, and what is left of their relief only bends the lamps in them a little.
+          if (kind == 3) n = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.2));
         } else if (n.y < -0.5) {
           c = office ? vec3(0.40) : vec3(0.52, 0.51, 0.48); photo(GROUND_A[5], GROUND_B[5], office ? 0.05 : 0.2, q.xz, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), c, n, rough, metal);
           if (type == 3) c *= 0.35;

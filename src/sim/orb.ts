@@ -309,20 +309,22 @@ function seek(w: World, input: InputFrame, k: Sky): void {
   k.z += (to[2] - k.z) * soft;
   if (k.found && soft < 1 && k.t % 8 !== 0) return;
   const open = (x: number, y: number, z: number): boolean => w.space.clear(x, y, z, k.x, k.y + 0.7, k.z);
-  if (k.found && soft < 1 && length(k.from.x - k.x, k.from.z - k.z) < 20 && open(k.from.x, k.from.y, k.from.z)) return;
+  if (k.found && soft < 1 && length(k.from.x - k.x, k.from.z - k.z) < 32 && open(k.from.x, k.from.y, k.from.z)) return;
   // From behind them where that goes, so that you see it come. Under a roof it opens under the roof.
   const l = Math.max(1, length(k.x - ex, k.z - ez)), [ax, az] = [(k.x - ex) / l, (k.z - ez) / l];
+  // Far enough back and low enough that it stands in the upper part of the view while you aim below it.
+  const back = Math.min(24, 12 + l * 0.2), high = clamp(0.44 * (l + back) + ey - k.y, 12, 34);
   k.found = false;
-  for (const [out, side, up] of SPOTS) {
+  for (const [out, side, up] of [[back, 0, high], [back * 0.85, back * 0.5, high], [back * 0.85, -back * 0.5, high], ...SPOTS] as const) {
     const [x, y, z] = [k.x + ax * out - az * side, k.y + up, k.z + az * out + ax * side];
     if (!open(x, y, z)) continue;
     Object.assign(k, { found: true, from: { x, y, z } });
     return;
   }
 }
-/** Beyond, aside and above, in meters. */
+/** Beyond, aside and above, in meters, for where that is built over. */
 const SPOTS: readonly (readonly [number, number, number])[] = [
-  [11, 0, 22], [9, 9, 22], [9, -9, 22], [0, 13, 22], [0, -13, 22], [-9, 0, 22], [0, 0, 22],
+  [9, 9, 22], [9, -9, 22], [0, 13, 22], [0, -13, 22], [-9, 0, 22], [0, 0, 22],
   [6, 0, 13], [0, 7, 13], [0, -7, 13], [-5, 0, 13], [0, 0, 13], [3, 0, 6], [-3, 0, 6], [0, 0, 6], [1, 0, 2.6], [-1, 0, 2.6], [0, 0, 2.6],
 ];
 

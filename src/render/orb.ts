@@ -30,7 +30,7 @@ const middle = (p: Person, out: Vector3): Vector3 => (p.limp ? out.set(p.limp.do
 /** The black part in your hand, and out there, in meters. What one sees of it is nearly three times as large. */
 const HELD = 0.0135;
 const THROWN = 0.26;
-const OPEN = 1.25;
+const OPEN = 1.7;
 const ROCKS = 24;
 const ROCK = 0.42;
 
@@ -268,7 +268,7 @@ export class Orb {
       // It glides over to where it's needed, and jumps when that is far.
       if (b.distanceTo(this.sky.at) > 25) this.sky.at.copy(b);
       else this.sky.at.lerp(b, 1 - Math.exp(-dt * 9));
-      this.sky.size = OPEN * Math.min(1, Math.max(0.16, (sky.from.y - sky.y) / 20));
+      this.sky.size = OPEN * Math.min(1, Math.max(0.16, (sky.from.y - sky.y) / 12));
     } else if (this.sky) this.sky.on = false;
     if (this.sky) {
       const o = this.sky;

@@ -514,6 +514,24 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The red bridge spans the whole pond** and its ends stand on the path. Its legs stand in the water, and the middle is high enough to go under
 - **Where guards think you are isn't shown.** Alex: "more distracting than helpful right now I would remove for now". Last Known Position on the Gameplay tab brings it back, and `start: 1` at `known` in `src/app/settings.ts` does for everybody
 
+## 2 January 2027: water around the city and through it
+
+Alex: "add water bodies to the edge of the map with a few features (e.g., lighthouses, an airport, a harbor) and think about where it would make sense to have rivers flowing through the city for more variety"
+
+- **Rivers separate districts.** The first plan cut through them, and Alex wanted them "cleanly separated across the rivers". So the districts moved, not the rivers
+- **No canals between the rivers.** They were in for an hour. Alex: "it doesnt make a ton of sense to have them from a city design point of view". Borders there follow streets now and zigzag by whole blocks
+- **Five lighthouses, each another kind,** so one knows which shore one sees. Their light turns at different speeds, as real ones do
+- **The airport lies on an island** and not on land, so its runway doesn't need a hole in the city. Planes come over the sea
+- **Everything is built by code.** It costs the page a few kilobytes, and boxes and picture can't differ
+- **Lamps have streaks in the water.** The mirrored picture holds only what is large, and a river at night is known by its lamps
+- **Swimming, and no drowning.** The game starts without flight, and the weak Leap doesn't promise a way over a quay. So you swim with your head over the water, Sprint is faster, and nothing in the water hurts. A fall, a dive or a crash into it is always a splash and never costs health
+- **Out at any wall.** Swim against a quay and hold forward, or jump, and you climb hand over hand over the railing. It needs no power and no focus. Ladders hang beside the lamps and show that it works, but nobody has to find one
+- **The tide brings you back.** More than 50 meters from land, swimming toward it gets faster, so the farthest way back takes about a minute. Nobody gets set back on a shore by a black screen
+- **Open: other people in the water.** Whoever you throw in lies on the bed under the surface. They should float, and be fished out
+
+Undo one place: take its line out of `REGIONS` in `src/content/city/shore/index.ts`
+
+
 **Neon that wakes up with progress,** 2027-01-02. Alex: "start neon on the buildings desaturated and randomly re-saturate them as progress grows". How it works: The neon wakes up in `docs/GROWTH.md`
 
 - **Progress counts levels, not Keepsakes.** By number of Keepsakes, Flight would come at a tenth of the way and the city would still be gray. By levels every find shows at the start, and the last color comes with the last level. Undo in `progress` in `src/sim/growth.ts`

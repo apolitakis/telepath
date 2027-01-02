@@ -6,9 +6,9 @@ The house rules for the city, asked for by Alex on 1 January 2027. They come fro
 
 | | |
 |---|---|
-| Size | 9.6 km on a side, 28.4 square miles of land, 24 by 24 tiles |
+| Size | 9.6 km on a side, and the sea around it, 28.4 square miles of land, 24 by 24 tiles |
 | Built | 88,000 houses and 307,000 shops with a name in two languages, 120,000 of them on the street |
-| Parts | The square mile in the middle and nine districts |
+| Parts | The square mile in the middle, nine districts, an airport and docks |
 | Lore | The Pacific Union 太平洋連合: two countries that became one city, so everything is written in both languages |
 
 ## The nine districts
@@ -63,6 +63,20 @@ The house rules for the city, asked for by Alex on 1 January 2027. They come fro
 7. **Detail first, then a setting.** When something is too slow, Small Things and Traffic turn it down. It isn't left out
 8. **Test what a bot can see:** nothing overlaps, every road has its face, every shop has a door, every car has air. Look at the rest in pictures: from the street, from 14 meters and from the air, at night and at noon
 9. **Shaders count from the eye.** Write `projectionMatrix * vec4(mat3(viewMatrix) * (place - cameraPosition), 1.0)`, never `projectionMatrix * viewMatrix * place`. Kilometers from the middle the second one is off by half a millimeter, another bit in every frame, and thin things flicker. `tests/far-out.test.ts` looks for it
+
+## Water
+
+Alex asked for a sea with features and for rivers on 2 January 2027, then for districts that end at the rivers, and for no canals between them.
+
+- **Two rivers, and they are borders.** The Sumi 墨川 and the Iron 鉄川 run from north to south, and no district lies on both sides of one. Garden Brook and Cotton Canal are the only other water inside. Courses and widths: `src/content/city/rivers.ts`
+- **Between the rivers districts meet along streets.** A rough line (`BORDERS` in `districts.ts`) says where, and every block belongs to one side, so the border zigzags from block to block. `districtAt(x, z)` and `gridAt(x, z)` know it. A tile can have several districts, so never ask for the district of a tile
+- **Streets end at the quay,** avenues cross on flat bridges. People walk every quay. What a bridge carries above the street is `shore/spans.ts`. Ask `wetAt(x, z)` before putting something somewhere
+- **The shore is built by rules too,** without files: `src/content/city/shore`. `kit.ts` makes shapes and the boxes one bumps into from the same numbers, `models.ts` has every lighthouse, crane, ship and plane, `airport.ts` and `docks.ts` say where things stand, `index.ts` lists the places. `src/render/shore.ts` draws each place in one draw, and copies of what moves
+- **Planes and ships go by the clock,** like the trains: `planeAt(n, seconds)` and `shipAt(n, seconds)` in `shore/traffic.ts`. Nothing is stored. Four planes land, roll to a gate, and leave again. They stay above 160 m over the statue in the harbor
+- **The airport and the docks have no streets,** only ground (`yards.ts`), so nobody walks there and no car comes. Masts with floodlights are `floods` in a plan
+- **The water is one sheet** (`src/render/water.ts`) 3.2 m under the streets. It mirrors what wet streets mirror, smeared by three sizes of waves. Each lamp of the city also has a trembling streak in it, worked out from where the lamp and the eye are
+- **A new thing in the water** is a function in `models.ts` and a line in `REGIONS`, with a light in `SHINES` and a name in `SIGHTS`. The map follows by itself. `tests/water.test.ts` finds ships that run into it
+- **Falling in:** `cityWaters` in `src/content/city/solid.ts` says where water is and which way land lies, and the part called Water in `src/sim/player.ts` swims and climbs out. `tests/swim.test.ts` swims out of every river and along every shore without any power, and names the place where a new wall or roof shuts somebody in. Each quay gets its rungs from `ladder` in `bridges.ts`
 
 ## The Loop Line
 

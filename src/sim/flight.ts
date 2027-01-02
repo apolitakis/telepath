@@ -2,7 +2,7 @@ import { weaker, type Grown } from './growth.ts';
 import { CRASH } from './health.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
-import { DT, type Gait, type MoveEvent, type Player } from './player.ts';
+import { DIPS, DT, type Gait, type MoveEvent, type Player } from './player.ts';
 import { moveBody, type Space } from './solid.ts';
 
 /**
@@ -141,17 +141,21 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   p.vy += (wy - p.vy) * k * 1.2;
 
   // Close to the ground: at speed you skim over it, and left alone you come down.
-  const under = p.y - space.floor(p.x, p.y + 0.12, p.z, p.r);
+  // Over water it's the surface that you skim.
+  const level = gait.waters?.level ?? 0, wet = gait.waters !== undefined && p.y < level + 3 && gait.waters.at(p.x, p.z) !== null;
+  const floor = space.floor(p.x, p.y + 0.12, p.z, p.r), under = p.y - (wet ? Math.max(floor, level) : floor);
   const pace = length(p.vx, p.vz);
   const landing = up < 0 || (pace < 5 && dy <= 0.1 && up === 0);
   if (under < 1.4 && p.flown > 20) {
     const skims = (0.5 - under) * 9;
     // Too steep to skim over it.
-    if (gait.frail && !landing && skims - p.vy > CRASH) {
+    const steep = gait.frail && !landing && skims - p.vy > CRASH;
+    // Water takes even a dive, so there you go on down.
+    if (steep && !wet) {
       p.blow = { what: 'crash', speed: skims - p.vy, x: 0, z: 0 };
       p.vy = (skims - p.vy) * BOUNCE;
-    } else if (!landing) p.vy = Math.max(p.vy, skims);
-    else if (up === 0) p.vy = Math.min(p.vy, -1.6);
+    } else if (!landing && !steep) p.vy = Math.max(p.vy, skims);
+    else if (landing && up === 0) p.vy = Math.min(p.vy, -1.6);
   }
   keepIn(p, air);
 
@@ -159,6 +163,11 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   const [ox, oz, pushes] = [p.x, p.z, length(dx, dz)];
   const [vx, vy, vz] = [p.vx, p.vy, p.vz];
   const falls = moveBody(space, p, DT);
+  if (wet && p.flown > 20 && vy <= 0 && p.y < level - DIPS) {
+    Object.assign(p, { flying: false, running: false, offGround: 0, airDash: true, swims: true, vx: vx * 0.25, vy: 0, vz: vz * 0.25 });
+    tell('splash', Math.max(3, -vy, length(vx, vz) * 0.5));
+    return;
+  }
   let low = false;
   // Flying against something no higher than your chest lifts you over it.
   if (pushes > 0.4 && up >= 0 && length(p.x - ox, p.z - oz) < pushes * top * DT * 0.5) {

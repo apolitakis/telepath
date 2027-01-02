@@ -109,8 +109,8 @@ export interface Patch {
   /** How high it hangs, and how far its light is kept. */
   high: number;
   reach: number;
-  /** A lamp that looks down, a window or sign that looks one way, or a blade that looks both ways. */
-  kind: 0 | 1 | 2 | 3;
+  /** A lamp that looks down, a window or sign that looks one way, a blade that looks both ways, or floodlights aimed all around. */
+  kind: 0 | 1 | 2 | 3 | 4;
   way: readonly [x: number, z: number];
   /** For a sign, where it stands in the order in which they wake, see waking.ts. */
   own?: number;
@@ -126,8 +126,8 @@ const WARM = [0xffd9a0, 0xe6f2ff, 0xffc489, 0xfff3da, 0xffe2b4, 0xd6ffe9];
 
 /** What shines on the ground of one tile. Signs are only known where somebody is near, so without them the busiest parts get some color of their own. */
 /** What a tile has to have to shine: the parts of a mile, or patches that were worked out elsewhere. */
-export type Lit = Pick<Mile, 'lamps' | 'houses' | 'props'> & { glows?: Mile['glows']; shops?: readonly Patch[] };
-function patches({ lamps, houses, props, glows = [], shops = [] }: Lit, signs: readonly Shining[] | null, area: Area | null): Patch[] {
+export type Lit = Pick<Mile, 'lamps' | 'houses' | 'props'> & { glows?: Mile['glows']; floods?: Mile['floods']; shops?: readonly Patch[] };
+function patches({ lamps, houses, props, glows = [], floods = [], shops = [] }: Lit, signs: readonly Shining[] | null, area: Area | null): Patch[] {
   const out: Patch[] = [...shops];
   for (const { x, z, turn, color, head, power = 1 } of lamps) {
     const [u, v] = placed(x, z, turn, 0, head?.[0] ?? 1.99);
@@ -139,6 +139,7 @@ function patches({ lamps, houses, props, glows = [], shops = [] }: Lit, signs: r
     const [p, q] = placed(x, z, turn, 0, -0.66);
     out.push({ line: [p, q, p, q], color: new Color(0xffdcae).multiplyScalar((34 * 0.0576) / Math.PI), high: 4.38, reach: 8, kind: 0, way: [0, 0] });
   }
+  for (const { x, z, color, power, high, reach } of floods ?? []) out.push({ line: [x, z, x, z], color: new Color(color).multiplyScalar(power), high, reach, kind: 4, way: [0, 0] });
   // Strings of small bulbs around the trees.
   for (const { file, at, size = 1 } of props) if (file === 'tree') out.push({ line: [at[0], at[2], at[0], at[2]], color: new Color(0xffb45e).multiplyScalar(4.5 * size), high: 2.4, reach: 9, kind: 0, way: [0, 0] });
   // Lanterns and lit paper in the parks.
@@ -267,6 +268,7 @@ function glows(list: readonly Patch[]): Mesh {
         float e;
         if (vHow.z < 0.5) e = h * h / (d2 * d2);
         else if (vHow.z < 1.5) { float r = max(face, 0.0); e = 0.5 * (r / sqrt(r * r + 0.2) - r / sqrt(r * r + 9.0)) * step(0.0, face) * k; }
+        else if (vHow.z > 3.5) e = 1.0 / (h * h + 0.35 * r2);
         else e = h * (vHow.z < 2.5 ? max(face, 0.0) : abs(face)) / (d2 * d2);
         gl_FragColor = vec4(vTint * e * k * k, 1.0);
       }`,

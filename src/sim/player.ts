@@ -33,6 +33,15 @@ export interface Climb {
   to: { x: number; y: number; z: number };
   /** Where the edge is that the hands press on, and which way it lies. */
   edge: { x: number; z: number; dx: number; dz: number };
+  /** Out of the water: hand over hand, and over a railing that is so high. */
+  over?: number;
+}
+
+/** Where a map has water, and where land is from there. */
+export interface Waters {
+  level: number;
+  /** Null on land. Else how far off land is, and the way there. */
+  at: (x: number, z: number) => { far: number; dx: number; dz: number } | null;
 }
 
 export interface Player extends Body {
@@ -83,6 +92,9 @@ export interface Player extends Body {
   strainedAt: number;
   /** Knocked out. */
   gone: boolean;
+  /** In the water, and for how many ticks a swimmer has pushed against a wall. */
+  swims: boolean;
+  pushed: number;
 }
 
 /** How a carried feeling or a grip changes the way you move. */
@@ -103,20 +115,21 @@ export interface Gait {
   frail?: boolean;
   /** Something else is drinking from the same store, so feet on the ground don't fill it. */
   busy?: boolean;
+  waters?: Waters;
   /** How strong the powers are. */
   grown: Grown;
 }
 
 export const PLAIN: Gait = { speed: 1, jump: 1, run: true, fly: true, grown: PLAINLY };
 
-export type MoveEvent = 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'soar' | 'sink' | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam';
+export type MoveEvent = 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'soar' | 'sink' | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam' | 'splash' | 'stroke' | 'haul';
 
 export function newPlayer(x: number, y: number, z: number, yaw: number): Player {
   return {
     x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: TALL, grounded: true, yaw, pitch: 0, low: 0, dash: 0, dashRest: 0, dashX: 0, dashZ: 0, dashY: 0,
     climb: null, offGround: 0, wantJump: 0, airDash: true, flying: false, lift: 1, flown: 0, running: false, rise: 0, wall: null, wallRest: 0, drop: false,
     strode: 0, held: 0, pressed: 0,
-    health: 100, hurtAt: -9999, hurtX: 0, hurtZ: 0, cause: 'hit', fell: 0, blow: null, strains: false, owes: 0, strainedAt: -9999, gone: false,
+    health: 100, hurtAt: -9999, hurtX: 0, hurtZ: 0, cause: 'hit', fell: 0, blow: null, strains: false, owes: 0, strainedAt: -9999, gone: false, swims: false, pushed: 0,
   };
 }
 
@@ -138,8 +151,16 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     return;
   }
 
+  const sea = gait.waters && !p.flying && p.y < gait.waters.level - DIPS ? gait.waters.at(p.x, p.z) : null;
+  if (sea && !p.swims) {
+    // Water takes a fall, however long it was.
+    tell('splash', Math.max(1, -p.vy));
+    Object.assign(p, { vx: p.vx * 0.4, vz: p.vz * 0.4, vy: Math.max(p.vy, -2), drop: false, dash: 0, wall: null });
+  }
+  p.swims = sea !== null;
+
   // Getting up needs room overhead.
-  const down = !p.flying && (p.held & BUTTON.crouch) !== 0;
+  const down = !p.flying && !sea && (p.held & BUTTON.crouch) !== 0;
   const stand = clamp(p.low + (down ? 0.14 : -0.12), 0, 1);
   const h = TALL + (LOW - TALL) * stand;
   if (h <= p.h || space.ceiling(p.x, p.y + p.h - 0.02, p.z, p.r) >= p.y + h) {
@@ -164,7 +185,12 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
   const wz = -mx * s - my * c;
 
   p.running = gait.run && (p.held & BUTTON.sprint) !== 0 && my > 0.3 && p.low < 0.3;
-  const top = (p.low > 0.5 ? CREEP : p.running ? RUN : WALK) * gait.speed;
+  let top = (p.low > 0.5 ? CREEP : p.running ? RUN : WALK) * gait.speed;
+  if (sea) {
+    top = (p.running ? CRAWL : SWIM) * gait.speed;
+    // Far out the tide helps whoever swims for land, so that nobody has to swim for minutes.
+    if (sea.far > TIDE && wx * sea.dx + wz * sea.dz > 0.3) top += Math.min(26, (sea.far - TIDE) * 0.1);
+  }
 
   if (p.pressed & BUTTON.dash && p.dashRest === 0 && p.dash === 0 && (p.grounded || p.airDash)) {
     const l = length(wx, wz);
@@ -189,12 +215,16 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     else p.vy = Math.max(p.vy, p.grounded ? 0 : -1);
   } else {
     // Just off a wall, the push is still yours.
-    const grip = p.grounded ? 14 : p.wallRest > 0 ? 0.6 : 3.2;
+    const grip = sea ? 2.8 : p.grounded ? 14 : p.wallRest > 0 ? 0.6 : 3.2;
     const k = Math.min(1, grip * DT);
     p.vx += (wx * top - p.vx) * k;
     p.vz += (wz * top - p.vz) * k;
   }
 
+  if (sea && (p.wantJump > 0 || p.pushed > PUSHES) && haulOut(space, p, wx, wz, gait.waters!.level)) {
+    tell('haul', p.climb!.to.y - p.y);
+    return;
+  }
   if (p.wantJump > 0 && tryClimb(space, p, wx, wz)) {
     tell('climb', p.climb!.to.y - p.y);
     return;
@@ -230,18 +260,29 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
   const [ox, oz] = [p.x, p.z];
   keepIn(p, air);
   const landed = moveBody(space, p, DT);
+  const want = length(wx, wz);
+  p.pushed = sea && want > 0.5 && (p.x - ox) * wx + (p.z - oz) * wz < 0.6 * DT * want ? p.pushed + 1 : 0;
   if (p.grounded) {
     p.offGround = 0;
     p.airDash = true;
     p.wall = null;
     p.rise = 0;
     const before = Math.floor(p.strode / 1.9);
-    p.strode += length(p.x - ox, p.z - oz);
-    if (Math.floor(p.strode / 1.9) !== before && p.dash === 0) tell('step', p.running ? 1 : p.low > 0.5 ? 0.2 : 0.55);
+    // One stroke takes you as far as one step, whatever the tide does.
+    p.strode += Math.min(length(p.x - ox, p.z - oz), sea ? CRAWL * DT : Infinity);
+    if (sea) {
+      if (Math.floor(p.strode / 1.9) !== before) tell('stroke', p.running ? 1 : 0.5);
+    } else if (Math.floor(p.strode / 1.9) !== before && p.dash === 0) tell('step', p.running ? 1 : p.low > 0.5 ? 0.2 : 0.55);
   } else p.offGround++;
-  if (landed > 2) tell(p.drop ? 'slam' : 'land', landed);
-  // Whoever comes down on purpose has the focus to do it.
-  if (landed > 2 && !p.drop) p.blow = { what: 'fall', speed: landed, x: 0, z: 0 };
+  // A long fall goes through the water and to its bed in one tick.
+  if (landed > 2 && !sea && gait.waters && p.y < gait.waters.level - DIPS && gait.waters.at(p.x, p.z)) {
+    tell('splash', landed);
+    Object.assign(p, { vx: p.vx * 0.4, vz: p.vz * 0.4, drop: false, dash: 0, swims: true });
+    return;
+  }
+  if (landed > 2 && !sea) tell(p.drop ? 'slam' : 'land', landed);
+  // Whoever comes down on purpose has the focus to do it, and water takes any fall.
+  if (landed > 2 && !p.drop && !sea) p.blow = { what: 'fall', speed: landed, x: 0, z: 0 };
   if (p.grounded) p.drop = false;
 }
 
@@ -361,6 +402,43 @@ function wallBeside(space: Space, p: Player, ax: number, az: number, on?: { nx: 
 }
 
 
+// --- Water ---
+
+/** So far under the surface feet have to be for a swim. The head stays over it. */
+export const DIPS = 0.75;
+const SWIM = 2.9, CRAWL = 4.8;
+/** From so many meters off land on, the tide helps. */
+const TIDE = 50;
+/** Who swims against a wall for so many ticks wants to get out. */
+const PUSHES = 20;
+/** The highest railing above the water that a swimmer gets over. */
+const HAUL = 6.4;
+
+/** Finds the way up the nearest wall, hand over hand, over the railing and onto what lies behind it. Any wall by the water has enough to hold on to. */
+function haulOut(space: Space, p: Player, wx: number, wz: number, level: number): boolean {
+  const l = length(wx, wz), [ax, az] = l > 0.3 ? [wx / l, wz / l] : [-sin(p.yaw), -cos(p.yaw)];
+  // Ahead first, then more and more to the sides.
+  for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
+    const [s, c] = [sin(turn), cos(turn)], [dx, dz] = [ax * c - az * s, ax * s + az * c];
+    const hit = space.ray(p.x, level + 0.1, p.z, dx, 0, dz, 1.15, false);
+    if (!hit) continue;
+    let top = -Infinity;
+    for (let far = hit.t; far < hit.t + 2.4; far += 0.15) {
+      const [x, z] = [p.x + dx * far, p.z + dz * far], floor = space.floor(x, level + HAUL, z, 0.2);
+      top = Math.max(top, floor);
+      if (floor < level + 0.25 || far < hit.t + 0.2) continue;
+      if (!space.fits(x, floor + 0.01, z, p.r, TALL) || Math.abs(space.floor(x + dx * 0.25, floor + 0.3, z + dz * 0.25, 0.05) - floor) > 0.3) continue;
+      // Room on the way up, and over the railing. The lip of a quay is no roof: you lean back around it.
+      if (space.ceiling(p.x, p.y + p.h - 0.02, p.z, 0.1) < top + LOW || !space.fits((p.x + x) / 2, top + 0.02, (p.z + z) / 2, 0.2, LOW)) break;
+      const up = top - p.y;
+      p.climb = { t: 0, time: 0.5 + up * 0.25, from: { x: p.x, y: p.y, z: p.z }, to: { x, y: floor, z }, edge: { x: p.x + dx * (hit.t - 0.06), z: p.z + dz * (hit.t - 0.06), dx, dz }, over: top };
+      Object.assign(p, { vx: 0, vy: 0, vz: 0, dash: 0, wantJump: 0, pushed: 0, swims: false });
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Looks for an edge ahead that hands can reach and a body can stand on. */
 function tryClimb(space: Space, p: Player, wx: number, wz: number, reach = REACH): boolean {
   const l = length(wx, wz);
@@ -396,10 +474,17 @@ function climbOn(space: Space, p: Player): void {
   const c = p.climb!;
   c.t = Math.min(1, c.t + DT / c.time);
   const up = clamp((c.t - 0.1) / 0.68, 0, 1);
-  const on = clamp((c.t - 0.48) / 0.52, 0, 1);
+  let on = clamp((c.t - 0.48) / 0.52, 0, 1);
   const soft = up * up * (3 - 2 * up);
-  const over = on * (0.4 + 0.6 * on);
   p.y = c.from.y + (c.to.y - c.from.y) * soft;
+  if (c.over !== undefined) {
+    // Rung by rung, over the top, and down behind it.
+    const climbed = clamp(c.t / 0.8, 0, 1), pull = (c.over - c.from.y) * climbed;
+    p.y = c.from.y + pull + sin(pull * 2 * Math.PI) * 0.06 * (1 - climbed);
+    on = clamp((c.t - 0.78) / 0.22, 0, 1);
+    p.y += (c.to.y - c.over) * clamp((on - 0.5) * 2, 0, 1);
+  }
+  const over = on * (0.4 + 0.6 * on);
   p.x = c.from.x + (c.to.x - c.from.x) * over;
   p.z = c.from.z + (c.to.z - c.from.z) * over;
   if (c.t < 1) return;

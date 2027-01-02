@@ -55,6 +55,8 @@ export interface Lamp {
   /** More light than its height alone would call for, as where nothing else shines. */
   power?: number;
 }
+/** Light from a high mast, whose post stands in a plan of its own. */
+export interface Flood { x: number; z: number; color: number; power: number; high: number; reach: number }
 export interface Mile {
   /** Streets that run north and south, and those that run east and west. */
   ns: readonly Street[];
@@ -65,6 +67,7 @@ export interface Mile {
   lamps: readonly Lamp[];
   /** What gives light without a post: lanterns and lit paper in the parks. */
   glows: readonly Glow[];
+  floods?: readonly Flood[];
   props: readonly Prop[];
   /** Flying cars that stand somewhere, and those that come and go. */
   landed: readonly Landed[];
@@ -73,6 +76,10 @@ export interface Mile {
   ground: readonly Box[];
   /** For the rules: the ground, the houses, the towers and their roofs, and what stands in the street. */
   solids: readonly Box[];
+  /** The bridges over its rivers, one box each, for whoever sees them from far off. */
+  spans: readonly Box[];
+  /** Where two parts of the city share a tile, each with its own streets and its own ground. */
+  parts?: readonly Pick<Mile, 'ns' | 'ew' | 'ground'>[];
 }
 
 const AVENUE: Street = { at: 0, road: 7, line: AW }, CROSS: Street = { at: 0, road: 5.5, line: CW };
@@ -215,7 +222,7 @@ export function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
 const LIKE: Record<Quarter, DistrictId> = { money: 'finance', homes: 'mid', old: 'neon', works: 'works' };
 /** How far from the walls people walk, as in walks.ts, and what stands there instead of something they would run into. */
 const WAY = 1.24;
-const SHALLOW: Record<DistrictId, ItemId> = { mid: 'tub', finance: 'tub', lofts: 'ashcans', garden: 'ashcans', shita: 'jizo', neon: 'menuboard', works: 'tyres', heights: 'vending', park: 'bench' };
+const SHALLOW: Record<DistrictId, ItemId> = { mid: 'tub', finance: 'tub', lofts: 'ashcans', garden: 'ashcans', shita: 'jizo', neon: 'menuboard', works: 'tyres', heights: 'vending', park: 'bench', airport: 'bench', docks: 'tyres' };
 const LIGHTS = [0xffd2a0, 0xffe6cc, 0xffdab0, 0xdbe8ff];
 
 /** Everything along one side of a street, from one crossing to the next. `ax` goes along the street. */
@@ -403,9 +410,9 @@ function lay(): Mile {
 }
 
 /** What a plan has before anybody lives there. */
-export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[]; cars: Cars; /** What else stands there, for cars to keep off, and its walls. */ hulls?: readonly (readonly [x0: number, z0: number, x1: number, z1: number, top: number])[]; walled?: readonly Box[] }
+export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[]; cars: Cars; /** What else stands there, for cars to keep off, and its walls. */ hulls?: readonly (readonly [x0: number, z0: number, x1: number, z1: number, top: number])[]; walled?: readonly Box[]; spans?: readonly Box[]; /** Whether a place leaves room for a way that has to stay open. */ free?: (x: number, z: number, room: number) => boolean; floods?: readonly Flood[] }
 /** Fills alleys and empty lots, and puts up everything one can bump into. */
-export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [], walled = [], ...furniture }: Draft): Mile {
+export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [], walled = [], spans = [], free, floods, ...furniture }: Draft): Mile {
   // Alleys collect what nobody wants to see from the street.
   for (const h of houses) {
     const r = dice(h.seed * 17 + 5);
@@ -415,7 +422,8 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
       for (let a = 4 + r() * 8; a < long - 3; a += 7 + r() * 16) {
         const file = stands(h.district ?? LIKE[h.quarter], 'alley', r()), { house, turned } = itemOf(file);
         const [ox, oz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][i].map((k) => k * house);
-        furniture.props.push({ file, at: i % 2 ? [x + ox, 0, z + a] : [x + a, 0, z + oz], turn: turned ? turn + 180 : turn });
+        const at: Prop['at'] = i % 2 ? [x + ox, 0, z + a] : [x + a, 0, z + oz];
+        if (!free || free(at[0], at[2], 1)) furniture.props.push({ file, at, turn: turned ? turn + 180 : turn });
       }
     });
   }
@@ -458,7 +466,7 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
   // Vending machines stand with their backs to a wall, and a landmark has none there.
   const props: Prop[] = [...furniture.props.filter((p) => !lotAt(p.at[0], p.at[2], 0.2)), ...cars.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
   const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...coatOf(h), ...(h.ridge ? ridgeOf(h) : rimOf(h)), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
-  return { ns, ew, blocks, houses, open, lamps: furniture.lamps, glows, props, landed: cars.landed, stops: cars.stops, ground, solids: [...ground, ...walls, ...pieces, ...props.flatMap(footOf), ...solidOf(cars), ...walled] };
+  return { ns, ew, blocks, houses, open, ...(floods ? { floods } : {}), lamps: furniture.lamps, glows, props, landed: cars.landed, stops: cars.stops, ground, spans, solids: [...ground.filter((b) => !b.soft), ...walls, ...pieces, ...props.flatMap(footOf), ...solidOf(cars), ...walled] };
 }
 /** How far the fronts of the districts stand out: cast iron columns, air conditioners, balconies. Flat ones have nothing. */
 const LOOK_COAT: Record<Exclude<Look, 'mixed'>, number> = { loft: 0.35, brick: 0, timber: 0, pencil: 0.5, stone: 0.3, shed: 0, slab: 0.85 };

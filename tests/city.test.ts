@@ -8,15 +8,15 @@ import { Space } from '../src/sim/solid.ts';
 const some = [[5, 1], [13, 1], [20, 9], [12, 6], [4, 12], [6, 17], [11, 20], [10, 9], [5, 6]] as const;
 
 describe('the city around the mile', () => {
-  it('has 25 square miles of land and nine parts', () => {
+  it('has 25 square miles of land and eleven parts', () => {
     expect(LAND).toBeGreaterThan(25);
     const parts = new Set(Array.from({ length: TILES * TILES }, (_, k) => landAt(k % TILES, Math.floor(k / TILES))));
-    expect(parts.size).toBe(11);
+    expect(parts.size).toBe(13);
   });
   it('makes a tile the same way every time', () => {
     for (const [i, j] of some) {
       const t = tile(i, j)!;
-      expect(lay(i, j, t.id)).toEqual(t.plan);
+      expect(lay(i, j)).toEqual(t.plan);
     }
   });
   it('gives every house in the city a number of its own, a place inside its tile, and no neighbor inside it', () => {
@@ -42,6 +42,7 @@ describe('the city around the mile', () => {
   it('draws the road of every tile, also where its blocks leave little of it open', () => {
     const missing: string[] = [];
     for (let i = 0; i < TILES; i++) for (let j = i % 3; j < TILES; j += 3) {
+      if (['airport', 'docks'].includes(landAt(i, j))) continue;
       const ground = tile(i, j)?.plan.ground;
       if (ground && !facesOf(ground, { density: 0, width: 4096, most: 1, deep: false, between: 1e9 }).faces.some((f) => ground[f.box].skin === 'road' && ground[f.box].y1 < 0 && f.axis === 1 && f.sign > 0)) missing.push(`${i} ${j}`);
     }

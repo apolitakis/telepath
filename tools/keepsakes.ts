@@ -6,7 +6,7 @@
  *   node tools/keepsakes.ts fresh    looks for all of them again
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { cityTiles, landAt, rectOf, tileAt, TILES, type DistrictId } from '../src/content/city/index.ts';
+import { cityTiles, districtAt, districtsOn, landAt, rectOf, tileAt, TILES, wetAt, type DistrictId } from '../src/content/city/index.ts';
 import { DISTRICT, DISTRICT_DOORS, DISTRICT_START } from '../src/content/district.ts';
 import { avenues } from '../src/content/city/index.ts';
 import { dice, farBoxes, lotAt, mile, type Street } from '../src/content/mile/index.ts';
@@ -90,8 +90,9 @@ function likes(s: Stat, p: Spot): number {
 /** Where a part of the city has its land. */
 const lands: Record<string, [number, number, number, number][]> = {};
 for (let j = 0; j < TILES; j++) for (let i = 0; i < TILES; i++) {
-  const id = landAt(i, j);
-  if (id !== 'sea') (lands[id] ??= []).push([...rectOf(i, j)] as [number, number, number, number]);
+  const land = landAt(i, j);
+  // A river parts some tiles between two or three of them.
+  if (land !== 'sea') for (const id of land === 'mile' ? [land] : districtsOn(i, j)) (lands[id] ??= []).push([...rectOf(i, j)] as [number, number, number, number]);
 }
 const parts = Object.keys(WANTED);
 
@@ -107,6 +108,7 @@ function spotsIn(part: string, many: number): Spot[] {
     const tries = Math.ceil(many / rects.length);
     for (let n = 0; n < tries; n++) {
       const [x, z] = [between(x0, x1), between(z0, z1)];
+      if (part !== 'mile' && (districtAt(x, z) !== part || wetAt(x, z))) continue;
       space.move(x, z);
       const floors = floorsAt(x, z).filter((f) => !f.road);
       // Any of them, so that high places aren't rare.

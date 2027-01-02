@@ -1,6 +1,7 @@
 import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
-import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, landAt, lately, lay, partAt, PARTS, rectOf, streetsOf, tileAt, type Called, type DistrictId } from '../content/city/index.ts';
+import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, course, districtAt, districtsOn, gridAt, HARBOR, landAt, lately, lay, outline, partAt, PARTS, rectOf, RIVERS, riversIn, shore, streetsOf, tileAt, type Called, type DistrictId, type River } from '../content/city/index.ts';
+import { BEACONS, regionOf, REGIONS, RUNWAY, SIGHTS, TAXI, type Region } from '../content/city/shore/index.ts';
 import { DISTRICTS, frontsOf, INNER, isSite, LANDMARKS, lotAt, LOTS, mile, onSide, openName, OUTER, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
 import { BEND, ON, PLATFORM, RING, STATIONS, STEPS } from '../content/rail.ts';
 import type { Box } from '../sim/types.ts';
@@ -48,7 +49,7 @@ const SCALES = [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16];
 const RAILWAY = '#ff8a3a';
 /** From this scale on, shops are drawn. */
 const SHOPS = 0.25;
-export const INK = { void: '#08090b', sea: '#0b161e', road: '#1a1c21', line: '#3a3d45', walk: '#2a2d33', lot: '#22252b', park: '#17352a', tree: '#2f6b4c', square: '#33363d', parking: '#1e2025', edge: '#0a0b0d' };
+export const INK = { void: '#08090b', sea: '#0e2431', wave: '#8fb8cf', road: '#1a1c21', line: '#3a3d45', walk: '#2a2d33', lot: '#22252b', park: '#17352a', tree: '#2f6b4c', square: '#33363d', parking: '#1e2025', edge: '#0a0b0d' };
 /** How bright a roof is, by its height in meters. Towers stand out from their houses. */
 export function roof(y: number): string {
   const t = Math.min(1, Math.sqrt(Math.max(0, y) / 300));
@@ -109,7 +110,7 @@ export class Chart implements Sheet {
     const [i, j] = key.split(' ').map(Number);
     const id = landAt(i, j) as DistrictId;
     // The city around the player has been made already.
-    const plan = lately(i, j)?.plan ?? (make ? lay(i, j, id) : null);
+    const plan = lately(i, j)?.plan ?? (make ? lay(i, j) : null);
     if (!plan) return null;
     if (!s) this.sketches.set(key, (s = { ...sketch(plan), id, at: rectOf(i, j), streets: streetsOf(i, j), shops: null }));
     if (!shops) return s;
@@ -221,6 +222,7 @@ export class Chart implements Sheet {
       this.raw(c, x0, z0, x1, z1);
       return t;
     }
+    this.shore(c, level, x0, z0, x1, z1);
     t.left = this.parts(x0, z0, x1, z1);
     for (const part of t.left) {
       if (part === MILE) continue;
@@ -228,8 +230,22 @@ export class Chart implements Sheet {
       const [p, q, r, o] = rectOf(a, b);
       c.fillStyle = INK.road;
       c.fillRect(p, q, r - p, o - q);
-      c.fillStyle = CITY_DISTRICTS[landAt(a, b) as DistrictId].ink;
-      c.fillRect(p + 12, q + 12, r - p - 24, o - q - 24);
+      // Where a river is the border, each side has its own color.
+      const many = districtsOn(a, b).length > 1 ? 16 : 1, [w, l] = [(r - p - 24) / many, (o - q - 24) / many];
+      for (let u = 0; u < many; u++) for (let v = 0; v < many; v++) {
+        const [x, z] = [p + 12 + u * w, q + 12 + v * l];
+        c.fillStyle = CITY_DISTRICTS[many > 1 ? districtAt(x + w / 2, z + l / 2) : landAt(a, b) as DistrictId].ink;
+        c.fillRect(x, z, w + 0.5, l + 0.5);
+      }
+      if (riversIn([p, q, r, o]).length) {
+        c.save();
+        c.beginPath();
+        c.rect(p + 12, q + 12, r - p - 24, o - q - 24);
+        c.clip();
+        c.fillStyle = INK.sea;
+        for (const river of RIVERS) c.fill(banksOf(river));
+        c.restore();
+      }
     }
     return t;
   }
@@ -242,9 +258,23 @@ export class Chart implements Sheet {
     c.beginPath();
     c.rect(at[0], at[1], at[2] - at[0], at[3] - at[1]);
     c.clip();
+    const wet = id !== MILE && riversIn(at).length > 0, several = id !== MILE && districtsOn(...tileAt((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)).length > 1;
     rect(...at, INK.road);
-    const walk = id === MILE ? INK.walk : CITY_DISTRICTS[id].ink;
-    for (const g of ground) if (hit(g.x0, g.z0, g.x1, g.z1)) rect(g.x0, g.z0, g.x1, g.z1, g.skin === 'leaf' ? INK.park : walk);
+    if (wet) {
+      c.fillStyle = INK.sea;
+      for (const river of RIVERS) c.fill(banksOf(river));
+      // The bridges over it.
+      for (const g of ground) if (g.skin === 'road' && hit(g.x0, g.z0, g.x1, g.z1)) rect(g.x0, g.z0, g.x1, g.z1, INK.road);
+    }
+    const inkAt = (x: number, z: number): string => (id === MILE ? INK.walk : CITY_DISTRICTS[several ? districtAt(x, z) : id].ink);
+    for (const g of ground) if (g.skin !== 'road' && hit(g.x0, g.z0, g.x1, g.z1)) {
+      const color = g.skin === 'leaf' ? INK.park : inkAt((g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2), { plan } = g;
+      if (!plan) { rect(g.x0, g.z0, g.x1, g.z1, color); continue; }
+      c.fillStyle = color;
+      c.beginPath();
+      for (let k = 0; k < plan.length; k += 2) c.lineTo(plan[k], plan[k + 1]);
+      c.fill();
+    }
     for (const { at: [a, b, d, e], kind } of open) if (kind !== 'park' && hit(a, b, d, e)) rect(a + 0.3, b + 0.3, d - 0.3, e - 0.3, INK[kind]);
     for (const { at: o, kind } of open) if (kind === 'park' && id === 'park' && hit(...o)) rect(...o, INK.park);
     // The line in the middle of a road.
@@ -253,8 +283,9 @@ export class Chart implements Sheet {
       for (const way of ['ns', 'ew'] as const) {
         const [a0, a1, b0, b1] = way === 'ns' ? [x0, x1, z0, z1] : [z0, z1, x0, x1], [from, to] = way === 'ns' ? [at[1], at[3]] : [at[0], at[2]];
         const over = streets.filter((o) => o.way !== way);
-        for (const { way: own, street: { at: mid, road } } of streets) if (own === way && road > 4 && mid + 1 > a0 && mid - 1 < a1) for (let v = Math.floor(b0 / 8) * 8; v < b1; v += 8) {
+        for (const { way: own, street: { at: mid, road }, of } of streets) if (own === way && road > 4 && mid + 1 > a0 && mid - 1 < a1) for (let v = Math.floor(b0 / 8) * 8; v < b1; v += 8) {
           if (v < from || v > to || over.some((o) => Math.abs(o.street.at - v - 2) <= o.street.line)) continue;
+          if (of && (shore(...spotOn(way, mid, v)) < 0 || gridAt(...spotOn(way, mid, v)) !== of)) continue;
           if (way === 'ns') c.fillRect(mid - 0.12, v, 0.24, 4);
           else c.fillRect(v, mid - 0.12, 4, 0.24);
         }
@@ -312,8 +343,32 @@ export class Chart implements Sheet {
       c.fill();
       c.globalAlpha = 1;
     }
+    if (id !== MILE) this.shore(c, s, x0, z0, x1, z1);
     if (id === MILE && hit(-RING - 12, -RING - 12, RING + 12, RING + 12)) this.railway(c, s);
     c.restore();
+  }
+
+  /** What stands along the sea and lies in the rivers: halls, cranes, containers, ships and lighthouses. */
+  private shore(c: CanvasRenderingContext2D, s: number, x0: number, z0: number, x1: number, z1: number): void {
+    const hit: Hit = (a, b, d, e) => a < x1 && d > x0 && b < z1 && e > z0;
+    if (hit(RUNWAY.x0, TAXI.z - 20, RUNWAY.x1, RUNWAY.z + 30)) {
+      c.fillStyle = '#c9ccd2';
+      for (let x = RUNWAY.x0 + 100; x < RUNWAY.x1 - 100; x += 60) c.fillRect(x, RUNWAY.z - 1.5, 36, Math.max(3, 1 / s));
+    }
+    for (const r of REGIONS) if (!r.flat && hit(r.at[0] - 40, r.at[1] - 40, r.at[2] + 40, r.at[3] + 40)) for (const { from, color, path } of outlines(r)) if (s >= from) { c.fillStyle = color; c.fill(path); }
+    for (const b of BEACONS) if (hit(b.x - 60, b.z - 60, b.x + 60, b.z + 60)) {
+      // Two arms of light around a dot.
+      const long = Math.max(38, 9 / s);
+      c.fillStyle = '#ffe9b0';
+      c.beginPath();
+      for (const way of [1, -1]) { c.moveTo(b.x, b.z); c.lineTo(b.x + way * long, b.z - long * 0.42); c.lineTo(b.x + way * long, b.z + long * 0.1); }
+      c.globalAlpha = 0.6;
+      c.fill();
+      c.globalAlpha = 1;
+      c.beginPath();
+      c.arc(b.x, b.z, Math.max(5, 3 / s), 0, 7);
+      c.fill();
+    }
   }
 
   /** The Loop Line, as every map draws a railway: black with white ties, and a bar for each platform. */
@@ -362,8 +417,20 @@ export class Chart implements Sheet {
       for (const key of this.parts(x - rx, z - rz, x + rx, z + rz)) {
         const [i, j] = key.split(' ').map(Number);
         if (key === MILE || (i + (j % 4) * 2) % 4 || j % 2) continue;
-        const { at: [a, b, d, e] } = { at: rectOf(i, j) }, { en, ja } = CITY_DISTRICTS[landAt(i, j) as DistrictId];
+        const [a, b, d, e] = rectOf(i, j), { en, ja } = CITY_DISTRICTS[districtAt((a + d) / 2, (b + e) / 2)];
         put(en, ja, (a + d) / 2, (b + e) / 2, size * 1.5, '#ffd21a', 0, '400');
+      }
+    }
+    if (scale > 0.07) for (const l of SIGHTS) put(l.en, l.ja, l.x, l.z + size * 1.4 / scale, size * 0.85, '#ffe9b0');
+    // Rivers, along their course.
+    if (scale > 0.05) for (const r of RIVERS) {
+      const line = course(r), wide = r.id === 'sumi' || r.id === 'iron';
+      if (scale < (wide ? 0.05 : 0.12)) continue;
+      const step = Math.max(10, Math.round((wide ? 620 : 480) / scale / 15));
+      for (let k = Math.round(step * 0.4) % line.length; k < line.length; k += step) {
+        const { x: u, z: v, dx, dz } = line[k];
+        if (Math.abs(u) > CITY_HALF || Math.abs(v) > CITY_HALF) continue;
+        put(`${r.en}  ${r.ja}`, '', u, v, size * 0.9, INK.wave, Math.abs(dz) > Math.abs(dx) ? -Math.PI / 2 : 0, '600');
       }
     }
     if (scale > 0.6) for (const { name, kanji, side } of STATIONS) { const [u, v] = ON[side](0, 12); put(name, kanji, u, v, size, RAILWAY); }
@@ -373,14 +440,14 @@ export class Chart implements Sheet {
       const had = new Set<string>();
       for (const key of this.parts(x - rx, z - rz, x + rx, z + rz)) {
         const [i, j] = key.split(' ').map(Number), mine = key === MILE, [x0, z0, x1, z1] = mine ? this.mile : rectOf(i, j);
-        for (const { way, street: s, name: { en, ja }, edge } of mine ? this.sketches.get(MILE)!.streets : streetsOf(i, j)) {
+        for (const { way, street: s, name: { en, ja }, edge, of } of mine ? this.sketches.get(MILE)!.streets : streetsOf(i, j)) {
           if (scale < (edge || s.at === 0 ? 0 : s.road < 4 ? 1 : s.road < 6 ? 0.8 : 0.45)) continue;
           const [from, to] = way === 'ns' ? [Math.max(z - rz, z0), Math.min(z + rz, z1)] : [Math.max(x - rx, x0), Math.min(x + rx, x1)];
           // Inside a tile a street may be shorter than that.
           const every = edge || mine ? step : Math.min(step, 400);
           for (let a = Math.ceil((from - every * 0.31) / every) * every + every * 0.31; a < to; a += every) {
             const px = size * (s.road > 6 ? 0.86 : 0.76), spot = `${way} ${s.at.toFixed(0)} ${a.toFixed(0)}`;
-            if (had.has(spot)) continue;
+            if (had.has(spot) || (of && gridAt(...spotOn(way, s.at, a)) !== of)) continue;
             had.add(spot);
             if (way === 'ns') put(`${en}  ${ja}`, '', s.at, a, px, '#efece3', -Math.PI / 2, '600');
             else put(`${en}  ${ja}`, '', a, s.at, px, '#efece3', 0, '600');
@@ -410,6 +477,8 @@ export class Chart implements Sheet {
 
   /** What is at a place, most exactly first: a shop, a landmark, a house, a park, or the street. */
   at(x: number, z: number, scale: number): Found | null {
+    const sight = this.here === 'plaza' ? null : SIGHTS.find((l) => Math.hypot(l.x - x, l.z - z) < Math.max(40, 12 / scale));
+    if (sight) return { name: sight, what: sight.what, where: HARBOR, district: HARBOR, x: sight.x, z: sight.z };
     const [part] = this.here === 'plaza' ? [] : this.parts(x, z, x, z);
     if (!part) return null;
     const near = this.sketches.get(part) ?? { houses: [], open: [], shops: null };
@@ -500,13 +569,44 @@ export function labeller(c: CanvasRenderingContext2D, x: number, z: number, scal
   };
   return { put, taken };
 }
+/** What is solid in a place by the sea, as shapes to fill: what is large from everywhere, and what is small only from close by. */
+const drawn = new Map<Region, { from: number; color: string; path: Path2D }[]>();
+function outlines(r: Region): { from: number; color: string; path: Path2D }[] {
+  let list = drawn.get(r);
+  if (!list) {
+    const by = new Map<string, { from: number; color: string; path: Path2D; top: number }>();
+    for (const b of regionOf(r).solids) {
+      const wide = Math.min(b.x1 - b.x0, b.z1 - b.z0), from = wide > 9 ? 0 : wide > 2 ? 0.2 : 1, top = Math.round(Math.max(0, b.y1) / 12) * 12, key = `${from} ${top}`;
+      let one = by.get(key);
+      if (!one) by.set(key, (one = { from, top, color: roof(8 + top * 1.5), path: new Path2D() }));
+      if (b.plan) { b.plan.forEach((_, k) => { if (k % 2 === 0) one.path[k ? 'lineTo' : 'moveTo'](b.plan![k], b.plan![k + 1]); }); one.path.closePath(); }
+      else one.path.rect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
+    }
+    drawn.set(r, (list = [...by.values()].toSorted((a, b) => a.top - b.top)));
+  }
+  return list;
+}
 /** What the map draws of a plan. */
-function sketch({ ground, houses, open, props }: Mile): Pick<Sketch, 'ground' | 'houses' | 'open' | 'trees'> {
+function sketch({ ground, houses, open, props, spans }: Mile): Pick<Sketch, 'ground' | 'houses' | 'open' | 'trees'> {
   return {
-    ground: ground.filter((g) => g.skin !== 'road' && g.skin !== 'plaster' && g.skin !== 'trim'), open,
+    // Of the roads only bridges, which are boxes over the water.
+    ground: ground.filter((g) => !g.hidden && g.y1 > -0.2 && (g.skin === 'leaf' || g.skin === 'paving' || (g.skin === 'road' && !g.plan && spans.length > 0 && g.y0 > -0.6 && (g.x1 - g.x0 < 130 || g.z1 - g.z0 < 130)))), open,
     houses: houses.map((h) => ({ ...h, things: [] })),
     trees: props.filter((p) => p.file === 'tree').map((p) => [p.at[0], p.at[2]] as const),
   };
+}
+const spotOn = (way: 'ns' | 'ew', at: number, along: number): [x: number, z: number] => (way === 'ns' ? [at, along] : [along, at]);
+/** The water of a river as a shape to fill. */
+const shapes = new Map<River, Path2D>();
+function banksOf(r: River): Path2D {
+  let p = shapes.get(r);
+  if (!p) {
+    shapes.set(r, (p = new Path2D()));
+    const o = outline(r);
+    for (let k = 0; k < o.length; k += 2) p.lineTo(o[k], o[k + 1]);
+    p.closePath();
+  }
+  return p;
 }
 /** The shops that one sees from the street. */
 const atStreet = (plan: Mile): Shop[] => [...shopsOf(plan).values()].flatMap((list) => list.filter((s) => s.floor === 0));

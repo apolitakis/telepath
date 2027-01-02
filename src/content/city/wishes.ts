@@ -1,7 +1,8 @@
 import { mile, placeOf } from '../mile/index.ts';
 import type { Mile } from '../mile/plan.ts';
 import { landAt, TILES } from './districts.ts';
-import { lately, tileAt } from './tile.ts';
+import { tileAt } from './streets.ts';
+import { lately } from './tile.ts';
 
 /** The plans of the tiles around a place. Only tiles that are there already are asked, since this runs on every frame. */
 function plansNear(x: number, z: number, r: number): Mile[] {

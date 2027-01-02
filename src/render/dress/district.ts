@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, CORDS, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, ESCALATOR, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, BULB_CORDS, CORDS, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, ESCALATOR, FARM, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -917,6 +917,21 @@ function roofs(s: Shape): void {
   }
   // A lamp on a pole for the top deck.
   s.tube([[-24, DECK_TOP, 47.86], [-24, 11.1, 47.86], [-24, 11.32, 47.7]], 0.04, DARK, 8);
+  // Cords with bulbs, and freight that somebody carried up five flights.
+  for (const { at, bulbs } of BULB_CORDS) {
+    s.tube(Array.from({ length: 31 }, (_, i): V3 => [...at(i / 30)]), 0.011, DARK, 5);
+    for (const { at: [x, y, z], red, main } of bulbs) {
+      s.tube([[x, y, z], [x, y - 0.09, z]], 0.018, DARK, 6);
+      if (!red) s.ball([x, y - 0.13, z], 0.042, { mat: 'neon', color: main ? 0xffb46a : 0xff8f48 }, 9);
+    }
+  }
+  for (const z of [-41.25, -39.75]) s.put([35, DECK_TOP, z], [0, z < -40 ? 0 : 180, 0], [1.14, 0.93, 0.89], () => s.thing('cargo'));
+  for (const [x, y, z] of FARM) {
+    s.tube([[x, y, z - 0.3], [x, y + 2.42, z - 0.3], [x, y + 2.42, z]], 0.022, STEEL, 8);
+    s.box(x - 0.09, y, z - 0.39, x + 0.09, y + 0.015, z - 0.21, STEEL, 0.004);
+    s.box(x - 0.25, y + 2.33, z - 0.15, x + 0.25, y + 2.4, z + 0.15, DARK, 0.02);
+    s.box(x - 0.22, y + 2.31, z - 0.12, x + 0.22, y + 2.335, z + 0.12, { mat: 'neon', color: 0xe4f0ff }, 0.004);
+  }
   // Coolers as large as a car, with a fan on top.
   for (const [x, y, z, w, h, d] of [[20.5, 9, -13.5, 3, 1.9, 2.2], [37.5, HALL_ROOF, -13, 3, 1.4, 2]]) s.put([x, y, z], SAME, 1, () => {
     for (let i = 0; i < 12; i++) for (const k of [-1, 1]) s.box(-w / 2 + 0.1, 0.2 + (i * (h - 0.4)) / 12, k * (d / 2 + 0.01) - 0.02, w / 2 - 0.1, 0.24 + (i * (h - 0.4)) / 12, k * (d / 2 + 0.01) + 0.02, STEEL, 0.006);

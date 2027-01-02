@@ -350,6 +350,13 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Only the monument glows hard.** The hall is 20 meters deep, and the eye needs one place to go
 - **Listening desks, an index of cards, number machines** tell what the city does with memories, without a line of story. Undo in `REGISTRY`, `src/content/district.ts`
 
+## 2 January 2027: what people do with the crossing's empty corners
+
+- **Under the tower on stilts it never rains, so people sell there.** The square beside the start was bare stone. Now lamps, televisions, hats and records stand on shelves back to back, as if they fell off the mall, with bulbs and red lanterns over them
+- **Somebody lives on the old house.** Three tents, a fridge, two massage chairs that look at the city, and a mole from the arcade that got away. It's a good place to land, and the cords hang high enough to fly under
+- **Tomatoes on the market's roof,** for the stalls below, under two lamps on poles
+- All of it is made from things that existed, since the private page is nearly full. Undo in `STOOD` and `BULB_CORDS`, `src/content/district.ts`
+
 ## 2 January 2027: a garden on the plaza
 
 - **The garden was a slab with a square post for a tree.** Now a camphor tree stands there that is older than the city, with a rope of straw, and somebody left a memory in its hollow so that it isn't alone

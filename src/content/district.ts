@@ -254,7 +254,7 @@ const houses: Box[] = [
   // The fire escape up the alley, and a plank back to the market's roof.
   ...stairs(30.6, -47, 32, -33, 0, DECK_TOP, '-z', 'metal'), box(30.6, DECK_TOP - 0.15, -48.6, 32, DECK_TOP, -47, 'metal'),
   box(35.7, DECK_TOP - 0.12, -29.1, 37.1, DECK_TOP, -26.6, 'wood'), box(35.6, HALL_ROOF, -26.7, 37.2, DECK_TOP - 0.15, -25.6, 'wood'),
-  box(34, DECK_TOP, -42, 36, DECK_TOP + 1.5, -39, 'crate'),
+  box(34, DECK_TOP, -42, 36, DECK_TOP + 1.5, -39, 'crate', { own: true }),
   // What stands about in the alleys.
   piece('empties', 12.7, 0, -28.6, 15, 1.2, -27.4), piece('empties', 46.1, 0, -40, 47, 1.2, -37.6), piece('empties', 29.05, 0, -16.6, 29.5, 1.2, -15.4),
 ];
@@ -516,6 +516,15 @@ export const CORDS = ([[-8.72, -6.72, 8.72, -6.72, 8], [8.72, -6.72, 8.72, 6.72,
   const at = (t: number): readonly [x: number, y: number, z: number] => [x0 + (x1 - x0) * t, WALK + 3.1 - 2 * t * (1 - t), z0 + (z1 - z0) * t];
   return { at, lanterns: Array.from({ length: n }, (_, i) => at((i + 0.5) / n)) };
 });
+/** Bulbs on cords: over the dry square under the tower, and over the roof where people camp. Every fourth one throws light, and every fourth place has a red lantern. */
+export const BULB_CORDS = ([
+  [53.2, 5, 12.3, 60.3, 5, 20.1, 9], [60.3, 5, 20.7, 53.2, 5, 28.5, 9], [28.8, 11.2, -37.4, 49.2, 11.4, -35.6, 15], [28.8, 11.3, -44.6, 49.2, 11.1, -42.6, 15],
+] as const).map(([x0, y0, z0, x1, y1, z1, n], k) => {
+  const at = (t: number): readonly [x: number, y: number, z: number] => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - (k < 2 ? 0.3 : 0.55) * 4 * t * (1 - t), z0 + (z1 - z0) * t];
+  return { at, bulbs: Array.from({ length: n }, (_, i) => ({ at: at((i + 0.7) / (n + 0.4)), red: (i + k) % 4 === 2, main: (i + k) % 4 === 0 })) };
+});
+/** Lamps on poles among the vegetables on the market's roof. */
+export const FARM = [[46.1, HALL_ROOF, -14.7], [55, HALL_ROOF, -20.7]] as const;
 /** What the six shops in the mall sell, along their back walls and one side: lamps, sweets and fish below, hats, records and televisions above. */
 export const TRADES: readonly (readonly [file: string, y: number, x: number, z: number, turn: number])[] = [
   ...[16.7, 18.35, 21.2].flatMap((x) => [['lampwall', 0.02, x, 49.68, 180], ['hatwall', WALK, x, 49.68, 180]] as const), ['lampwall', 0.02, 24.08, 48, -90], ['hatwall', WALK, 24.08, 48, -90],
@@ -593,6 +602,19 @@ export const STOOD: readonly Stood[] = [
   ...stand('coolingtower', PODIUM, [[39.5, 36, 90]]), ...stand('coolingtower', DECK_TOP, [[42, -44, 90]]), ...stand('coolingtower', HALL_ROOF, [[57, -15, 180], [41.5, -23.9, 180]]),
   ...stand('mast', HALL_ROOF, [[53.4, -23.9, 0]]), ...stand('mast', DECK_TOP, [[-42.4, 45.6, -90]]), ...stand('pigeonloft', DECK_TOP, [[-16.2, 36.5, 90]]), ...stand('quiettent', DECK_TOP, [[43.3, -39, 90]]),
   ...stand('roofgarden', DECK_TOP, [[-15.4, 31.5, 90]]), ...stand('roofgarden', LOW_ROOF, [[26, -12.4, 0]]), ...stand('laundry', LOW_ROOF, [[20.4, -21.4, 0]]), ...stand('laundry', DECK_TOP, [[-22.5, 46.9, 0]]),
+  // Under the tower it never rains. So people sell here what fell off the mall: lamps, televisions, hats, records, comics. Somebody mends it, somebody waits.
+  ...([['lampwall', 54.85, 16.6, 0], ['tvwall', 56.5, 16.6, 0], ['hatwall', 54.85, 16.6, 180], ['lampwall', 56.5, 16.6, 180], ['tvwall', 55.1, 24.6, 0], ['hatwall', 56.75, 24.6, 0], ['lampwall', 55.1, 24.6, 180], ['tvwall', 56.75, 24.6, 180]] as const)
+    .map(([file, x, z, turn]): Stood => ({ file, x, y: 0, z, turn })),
+  ...stand('records', 0, [[58.1, 16.6, 0], [58.1, 16.6, 180], [58.35, 24.6, 0]]), ...stand('mangashelf', 0, [[58.35, 24.6, 180]]), ...stand('workbench', 0, [[61.98, 14.6, -90]]), ...stand('stool', 0, [[60.7, 14.3, 30], [56.2, 18, 10], [55.2, 22.9, 65]]),
+  ...stand('waiting', 0, [[57.8, 20.4, 0], [57.8, 21.06, 180]]), ...stand('capsules', 0, [[61.98, 17.6, -90], [61.98, 18.7, -90]]), ...stand('photobooth2', 0, [[61.5, 26.6, -90]]), ...stand('umbrellarack', 0, [[51, 11, 0], [49.5, 11, 0]]),
+  ...stand('foodtable1', 0, [[50.3, 15.4, 12], [50.5, 24.9, -25]]), ...stand('foodtable2', 0, [[50.2, 19.4, 70]]), ...stand('busker', 0, [[52.9, 18.6, 180]]), ...stand('pallet', 0, [[59.4, 29, 90]]), ...stand('bicycle', 0, [0, 1, 2].map((i) => [57.2 + i * 0.6, 11.4, i * 7 - 5])),
+  // Somebody lives on the old house: two more tents, a fridge that hums on the city's power, comics, a mole that got away, and shirts.
+  ...stand('quiettent', DECK_TOP, [[37.6, -45.2, 0], [34, -33.6, 90]]), ...stand('beertable', DECK_TOP, [[39.6, -34.4, 15]]), ...stand('stool', DECK_TOP, [[40.5, -34.6, 0], [39.3, -33.5, 40], [38.7, -34.7, 70], [39.9, -35.3, 20]]), ...stand('fridge', DECK_TOP, [[35.4, -38.65, 0]]),
+  ...stand('mangashelf', DECK_TOP, [[36.02, -40.6, 90]]), ...stand('massage', DECK_TOP, [[39.2, -39.3, 180], [40.4, -39.2, 180]]), ...stand('moleride', DECK_TOP, [[38, -36, 110]]), ...stand('laundry', DECK_TOP, [[39.4, -48.4, 0]]), ...stand('roofgarden', DECK_TOP, [[45, -33.6, 90]]),
+  // And somebody grows tomatoes on the market's roof, for the stalls under it.
+  ...stand('roofgarden', HALL_ROOF, [[44.8, -13, 0], [47.6, -13, 0], [50.4, -13, 0], [53.2, -18.6, 0], [56, -18.6, 0]]), ...stand('pigeonloft', HALL_ROOF, [[60.9, -19.2, -90]]), ...stand('tub', HALL_ROOF, [[42.6, -13, 90]]), ...stand('laundry', HALL_ROOF, [[39.6, -17.4, 90]]), ...stand('stool', HALL_ROOF, [[46.9, -15.2, 25]]),
+  // What came with the van behind the mall.
+  ...stand('pallet', 0.02, [[60.9, 46.4, 0]]), ...stand('larder', 0.02, [[60.2, 49.68, 180]]), ...stand('lockers', 0.02, [[53.4, 45.02, 0], [55, 45.02, 0]]),
   // Water on the roofs.
   { file: 'tank', x: 15, y: LOW_ROOF, z: -12.6, turn: 0 }, { file: 'tank', x: 43, y: DECK_TOP, z: -31, turn: 30 }, { file: 'tank', x: 59.6, y: HALL_ROOF, z: -23.6, turn: 90 }, { file: 'tank', x: 41.6, y: PODIUM, z: 41.6, turn: 200 },
   ...SKY_STOOD, ...REGISTRY,

@@ -101,7 +101,8 @@ export function cityStreet(x: number, z: number): { way: Way; street: Street; na
     return { way, street, name: streetName(way, street) };
   }
   const far = (s: (typeof list)[number]): number => Math.abs(s.street.at - (s.way === 'ns' ? x : z)) - s.street.line;
-  return list.reduce((a, b) => (far(b) < far(a) ? b : a));
+  const near = list.reduce((a, b) => (far(b) < far(a) ? b : a)), river = far(near) > 0 ? riverAt(x, z) : null;
+  return river ? { ...near, name: river } : near;
 }
 export const HARBOR: Name = { en: 'The Harbor', ja: '港' };
 
@@ -120,12 +121,12 @@ export function cityAddress(h: House, side: number, along: number): Name {
   return { en: `${n} ${name.en}`, ja: `${name.ja}${n}番` };
 }
 
-/** Where the name of each part stands on a map of everything: its tile nearest to the middle of them all. */
+/** Where the name of each part stands on a map of everything: near its middle, where most of it is around. */
 export const PARTS: readonly (Name & { x: number; z: number; id: DistrictId })[] = Object.values(CITY_DISTRICTS).map(({ id, en, ja }) => {
-  const own = Array.from({ length: TILES * TILES }, (_, n) => [n % TILES, Math.floor(n / TILES)]).filter(([i, j]) => landAt(i, j) === id);
-  const mid = [0, 1].map((k) => own.reduce((n, t) => n + t[k], 0) / own.length);
-  const [i, j] = own.reduce((a, b) => (Math.hypot(b[0] - mid[0], b[1] - mid[1]) < Math.hypot(a[0] - mid[0], a[1] - mid[1]) ? b : a));
-  // Midtown's name goes over the square mile, which is its middle too. Otherwise it covers Kagura's.
+  // Midtown's name goes over the square mile, which is its middle too.
   if (id === 'mid') return { id, en, ja, x: 0, z: 0 };
-  return { id, en, ja, x: (i + 0.5) * TILE - CITY_HALF, z: (j + 0.5) * TILE - CITY_HALF };
+  const own = Array.from({ length: TILES * TILES }, (_, n) => [(n % TILES + 0.5) * TILE - CITY_HALF, (Math.floor(n / TILES) + 0.5) * TILE - CITY_HALF]).filter(([x, z]) => { const land = landAt(...tileAt(x, z)); return land !== 'sea' && land !== 'mile' && districtAt(x, z) === id; });
+  const mid = [0, 1].map((k) => own.reduce((n, t) => n + t[k], 0) / own.length);
+  const [x, z] = own.reduce((a, b) => (Math.hypot(b[0] - mid[0], b[1] - mid[1]) < Math.hypot(a[0] - mid[0], a[1] - mid[1]) ? b : a));
+  return { id, en, ja, x, z };
 });

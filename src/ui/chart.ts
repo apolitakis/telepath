@@ -1,6 +1,6 @@
 import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
-import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, landAt, lately, lay, partAt, PARTS, rectOf, streetsOf, tileAt, type Called, type DistrictId } from '../content/city/index.ts';
+import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, course, districtAt, districtsOn, landAt, lately, lay, outline, partAt, PARTS, rectOf, RIVERS, riversIn, shore, streetsOf, tileAt, type Called, type DistrictId, type River } from '../content/city/index.ts';
 import { DISTRICTS, frontsOf, INNER, LANDMARKS, lotAt, LOTS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
 import { BEND, ON, PLATFORM, RING, STATIONS, STEPS } from '../content/rail.ts';
 import type { Box } from '../sim/types.ts';
@@ -28,7 +28,7 @@ const SCALES = [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16];
 const RAILWAY = '#ff8a3a';
 /** From this scale on, shops are drawn. */
 const SHOPS = 0.25;
-const INK = { void: '#08090b', sea: '#0b161e', road: '#1a1c21', line: '#3a3d45', walk: '#2a2d33', lot: '#22252b', park: '#17352a', tree: '#2f6b4c', square: '#33363d', parking: '#1e2025', edge: '#0a0b0d' };
+const INK = { void: '#08090b', sea: '#0e2431', wave: '#8fb8cf', road: '#1a1c21', line: '#3a3d45', walk: '#2a2d33', lot: '#22252b', park: '#17352a', tree: '#2f6b4c', square: '#33363d', parking: '#1e2025', edge: '#0a0b0d' };
 /** How bright a roof is, by its height in meters. Towers stand out from their houses. */
 function roof(y: number): string {
   const t = Math.min(1, Math.sqrt(Math.max(0, y) / 300));
@@ -203,8 +203,22 @@ export class Chart {
       const [p, q, r, o] = rectOf(a, b);
       c.fillStyle = INK.road;
       c.fillRect(p, q, r - p, o - q);
-      c.fillStyle = CITY_DISTRICTS[landAt(a, b) as DistrictId].ink;
-      c.fillRect(p + 12, q + 12, r - p - 24, o - q - 24);
+      // Where a river is the border, each side has its own color.
+      const many = districtsOn(a, b).length > 1 ? 16 : 1, [w, l] = [(r - p - 24) / many, (o - q - 24) / many];
+      for (let u = 0; u < many; u++) for (let v = 0; v < many; v++) {
+        const [x, z] = [p + 12 + u * w, q + 12 + v * l];
+        c.fillStyle = CITY_DISTRICTS[many > 1 ? districtAt(x + w / 2, z + l / 2) : landAt(a, b) as DistrictId].ink;
+        c.fillRect(x, z, w + 0.5, l + 0.5);
+      }
+      if (riversIn([p, q, r, o]).length) {
+        c.save();
+        c.beginPath();
+        c.rect(p + 12, q + 12, r - p - 24, o - q - 24);
+        c.clip();
+        c.fillStyle = INK.sea;
+        for (const river of RIVERS) c.fill(banksOf(river));
+        c.restore();
+      }
     }
     return t;
   }
@@ -217,9 +231,23 @@ export class Chart {
     c.beginPath();
     c.rect(at[0], at[1], at[2] - at[0], at[3] - at[1]);
     c.clip();
+    const wet = id !== MILE && riversIn(at).length > 0;
     rect(...at, INK.road);
-    const walk = id === MILE ? INK.walk : CITY_DISTRICTS[id].ink;
-    for (const g of ground) if (hit(g.x0, g.z0, g.x1, g.z1)) rect(g.x0, g.z0, g.x1, g.z1, g.skin === 'leaf' ? INK.park : walk);
+    if (wet) {
+      c.fillStyle = INK.sea;
+      for (const river of RIVERS) c.fill(banksOf(river));
+      // The bridges over it.
+      for (const g of ground) if (g.skin === 'road' && hit(g.x0, g.z0, g.x1, g.z1)) rect(g.x0, g.z0, g.x1, g.z1, INK.road);
+    }
+    const inkAt = (x: number, z: number): string => (id === MILE ? INK.walk : CITY_DISTRICTS[wet ? districtAt(x, z) : id].ink);
+    for (const g of ground) if (g.skin !== 'road' && hit(g.x0, g.z0, g.x1, g.z1)) {
+      const color = g.skin === 'leaf' ? INK.park : inkAt((g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2), { plan } = g;
+      if (!plan) { rect(g.x0, g.z0, g.x1, g.z1, color); continue; }
+      c.fillStyle = color;
+      c.beginPath();
+      for (let k = 0; k < plan.length; k += 2) c.lineTo(plan[k], plan[k + 1]);
+      c.fill();
+    }
     for (const { at: [a, b, d, e], kind } of open) if (kind !== 'park' && hit(a, b, d, e)) rect(a + 0.3, b + 0.3, d - 0.3, e - 0.3, INK[kind]);
     for (const { at: o, kind } of open) if (kind === 'park' && id === 'park' && hit(...o)) rect(...o, INK.park);
     // The line in the middle of a road.
@@ -228,8 +256,9 @@ export class Chart {
       for (const way of ['ns', 'ew'] as const) {
         const [a0, a1, b0, b1] = way === 'ns' ? [x0, x1, z0, z1] : [z0, z1, x0, x1], [from, to] = way === 'ns' ? [at[1], at[3]] : [at[0], at[2]];
         const over = streets.filter((o) => o.way !== way);
-        for (const { way: own, street: { at: mid, road } } of streets) if (own === way && road > 4 && mid + 1 > a0 && mid - 1 < a1) for (let v = Math.floor(b0 / 8) * 8; v < b1; v += 8) {
+        for (const { way: own, street: { at: mid, road }, of } of streets) if (own === way && road > 4 && mid + 1 > a0 && mid - 1 < a1) for (let v = Math.floor(b0 / 8) * 8; v < b1; v += 8) {
           if (v < from || v > to || over.some((o) => Math.abs(o.street.at - v - 2) <= o.street.line)) continue;
+          if (of && (shore(...spotOn(way, mid, v)) < 0 || districtAt(...spotOn(way, mid, v)) !== of)) continue;
           if (way === 'ns') c.fillRect(mid - 0.12, v, 0.24, 4);
           else c.fillRect(v, mid - 0.12, 4, 0.24);
         }
@@ -365,8 +394,19 @@ export class Chart {
       for (const key of this.parts(x - rx, z - rz, x + rx, z + rz)) {
         const [i, j] = key.split(' ').map(Number);
         if (key === MILE || (i + (j % 4) * 2) % 4 || j % 2) continue;
-        const { at: [a, b, d, e] } = { at: rectOf(i, j) }, { en, ja } = CITY_DISTRICTS[landAt(i, j) as DistrictId];
+        const [a, b, d, e] = rectOf(i, j), { en, ja } = CITY_DISTRICTS[districtAt((a + d) / 2, (b + e) / 2)];
         put(en, ja, (a + d) / 2, (b + e) / 2, size * 1.5, '#ffd21a', 0, '400');
+      }
+    }
+    // Rivers, along their course.
+    if (scale > 0.05) for (const r of RIVERS) {
+      const line = course(r), wide = r.id === 'sumi' || r.id === 'iron';
+      if (scale < (wide ? 0.05 : 0.12)) continue;
+      const step = Math.max(10, Math.round((wide ? 620 : 480) / scale / 15));
+      for (let k = Math.round(step * 0.4) % line.length; k < line.length; k += step) {
+        const { x: u, z: v, dx, dz } = line[k];
+        if (Math.abs(u) > CITY_HALF || Math.abs(v) > CITY_HALF) continue;
+        put(`${r.en}  ${r.ja}`, '', u, v, size * 0.9, INK.wave, Math.abs(dz) > Math.abs(dx) ? -Math.PI / 2 : 0, '600');
       }
     }
     if (scale > 0.6) for (const { name, kanji, side } of STATIONS) { const [u, v] = ON[side](0, 12); put(name, kanji, u, v, size, RAILWAY); }
@@ -376,14 +416,14 @@ export class Chart {
       const had = new Set<string>();
       for (const key of this.parts(x - rx, z - rz, x + rx, z + rz)) {
         const [i, j] = key.split(' ').map(Number), mine = key === MILE, [x0, z0, x1, z1] = mine ? this.mile : rectOf(i, j);
-        for (const { way, street: s, name: { en, ja }, edge } of mine ? this.sketches.get(MILE)!.streets : streetsOf(i, j)) {
+        for (const { way, street: s, name: { en, ja }, edge, of } of mine ? this.sketches.get(MILE)!.streets : streetsOf(i, j)) {
           if (scale < (edge || s.at === 0 ? 0 : s.road < 4 ? 1 : s.road < 6 ? 0.8 : 0.45)) continue;
           const [from, to] = way === 'ns' ? [Math.max(z - rz, z0), Math.min(z + rz, z1)] : [Math.max(x - rx, x0), Math.min(x + rx, x1)];
           // Inside a tile a street may be shorter than that.
           const every = edge || mine ? step : Math.min(step, 400);
           for (let a = Math.ceil((from - every * 0.31) / every) * every + every * 0.31; a < to; a += every) {
             const px = size * (s.road > 6 ? 0.86 : 0.76), spot = `${way} ${s.at.toFixed(0)} ${a.toFixed(0)}`;
-            if (had.has(spot)) continue;
+            if (had.has(spot) || (of && districtAt(...spotOn(way, s.at, a)) !== of)) continue;
             had.add(spot);
             if (way === 'ns') put(`${en}  ${ja}`, '', s.at, a, px, '#efece3', -Math.PI / 2, '600');
             else put(`${en}  ${ja}`, '', a, s.at, px, '#efece3', 0, '600');
@@ -464,12 +504,26 @@ export class Chart {
   }
 }
 /** What the map draws of a plan. */
-function sketch({ ground, houses, open, props }: Mile): Pick<Sketch, 'ground' | 'houses' | 'open' | 'trees'> {
+function sketch({ ground, houses, open, props, spans }: Mile): Pick<Sketch, 'ground' | 'houses' | 'open' | 'trees'> {
   return {
-    ground: ground.filter((g) => g.skin !== 'road' && g.skin !== 'plaster' && g.skin !== 'trim'), open,
+    // Of the roads only bridges, which are boxes over the water.
+    ground: ground.filter((g) => !g.hidden && g.y1 > -0.2 && (g.skin === 'leaf' || g.skin === 'paving' || (g.skin === 'road' && !g.plan && spans.length > 0 && g.y0 > -0.6 && (g.x1 - g.x0 < 130 || g.z1 - g.z0 < 130)))), open,
     houses: houses.map((h) => ({ ...h, things: [] })),
     trees: props.filter((p) => p.file === 'tree').map((p) => [p.at[0], p.at[2]] as const),
   };
+}
+const spotOn = (way: 'ns' | 'ew', at: number, along: number): [x: number, z: number] => (way === 'ns' ? [at, along] : [along, at]);
+/** The water of a river as a shape to fill. */
+const shapes = new Map<River, Path2D>();
+function banksOf(r: River): Path2D {
+  let p = shapes.get(r);
+  if (!p) {
+    shapes.set(r, (p = new Path2D()));
+    const o = outline(r);
+    for (let k = 0; k < o.length; k += 2) p.lineTo(o[k], o[k + 1]);
+    p.closePath();
+  }
+  return p;
 }
 /** The shops that one sees from the street. */
 const atStreet = (plan: Mile): Shop[] => [...shopsOf(plan).values()].flatMap((list) => list.filter((s) => s.floor === 0));

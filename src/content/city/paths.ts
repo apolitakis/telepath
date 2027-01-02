@@ -180,7 +180,7 @@ export function clear(i: number, j: number): (x: number, z: number, room: number
   const { spots, links, wet, heads } = part(i, j)!, ways = links.slice(wet).map(([a, b]) => [spots[a], spots[b]] as const);
   // At the ends of a bridge people also cross the avenue, toward the next tile.
   const ends = heads.flat().map((n) => spots[n]);
-  return (x, z, room) => quayside(x, z) > 46 || !ends.some((p) => Math.hypot(p.x - x, p.z - z) < room + (room > 2 ? 4 : 1.8)) && !ways.some(([p, q]) => {
+  return (x, z, room) => quayside(x, z) > 46 || !ends.some((p) => Math.hypot(p.x - x, p.z - z) < 6.6) && !ways.some(([p, q]) => {
     const [dx, dz] = [q.x - p.x, q.z - p.z], t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz || 1)));
     return Math.hypot(p.x + dx * t - x, p.z + dz * t - z) < room;
   });

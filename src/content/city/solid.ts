@@ -1,11 +1,12 @@
 import type { Box } from '../shape.ts';
 import { box } from '../shape.ts';
-import { CITY_HALF, landAt, TILES } from './districts.ts';
+import { CITY_HALF, landAt, TILE, TILES } from './districts.ts';
 import { rectOf, tileAt } from './streets.ts';
 import { tile } from './tile.ts';
 
-/** How far and how high one can fly. Past the harbor there is only smog. */
-export const CITY_AIR = { x0: -CITY_HALF - 300, z0: -CITY_HALF - 300, x1: CITY_HALF + 300, z1: CITY_HALF + 300, top: 400 } as const;
+/** How far past the last quay one can fly. Behind that there is only smog. */
+const SEA = 1200, OUT = SEA / TILE + 1;
+export const CITY_AIR = { x0: -CITY_HALF - SEA, z0: -CITY_HALF - SEA, x1: CITY_HALF + SEA, z1: CITY_HALF + SEA, top: 400 } as const;
 
 /** Around a place, tiles up to this far off are solid. Farther than any bullet, and than the last of the people who walk around you. */
 const NEAR = 180;
@@ -13,7 +14,7 @@ const NEAR = 180;
 const DEEP = -4.3;
 const seas = new Map<number, readonly Box[]>();
 const sea = (i: number, j: number): readonly Box[] => {
-  const key = (j + 2) * (TILES + 4) + i + 2;
+  const key = (j + OUT) * (TILES + OUT * 2) + i + OUT;
   let s = seas.get(key);
   if (!s) {
     const [x0, z0, x1, z1] = i >= 0 && j >= 0 && i < TILES && j < TILES ? rectOf(i, j) : [i * 400 - CITY_HALF, j * 400 - CITY_HALF, (i + 1) * 400 - CITY_HALF, (j + 1) * 400 - CITY_HALF];
@@ -24,9 +25,11 @@ const sea = (i: number, j: number): readonly Box[] => {
 
 /** Everything solid on the tiles around a place, except on the square mile, which is always there. */
 export function cityTiles(x: number, z: number): readonly (readonly Box[])[] {
+  // Out over the sea the tiles count on.
+  const at = (v: number, k: number): number => (Math.abs(v) < CITY_HALF ? k : Math.max(-OUT, Math.min(TILES - 1 + OUT, Math.floor((v + CITY_HALF) / TILE))));
   const [a, b] = tileAt(x - NEAR, z - NEAR), [c, d] = tileAt(x + NEAR, z + NEAR);
   const out: (readonly Box[])[] = [];
-  for (let j = z - NEAR < -CITY_HALF ? -1 : b; j <= (z + NEAR > CITY_HALF ? TILES : d); j++) for (let i = x - NEAR < -CITY_HALF ? -1 : a; i <= (x + NEAR > CITY_HALF ? TILES : c); i++) {
+  for (let j = at(z - NEAR, b); j <= at(z + NEAR, d); j++) for (let i = at(x - NEAR, a); i <= at(x + NEAR, c); i++) {
     const land = landAt(i, j);
     if (land === 'sea') out.push(sea(i, j));
     else if (land !== 'mile') out.push(tile(i, j)!.plan.solids);

@@ -6,4 +6,4 @@ export { cityAddress, cityStreet, HARBOR, partAt, PARTS, streetsOf, type Called 
 export { avenues, rectOf, tileAt } from './streets.ts';
 export { lately, lay, tile, type CityTile } from './tile.ts';
 export { facadeOf, type Facade, type HouseMake } from './facade.ts';
-export { course, outline, quayside, riverAt, RIVERS, riversIn, shore, wetAt, type River } from './rivers.ts';
+export { course, outline, quayside, riverAt, RIVERS, riversIn, shore, walkOf, wetAt, type River } from './rivers.ts';

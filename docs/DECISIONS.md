@@ -511,7 +511,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 
 - **One color leads in everything a power throws,** and no two leads are neighbors on the wheel. A power that grows into another stays near it: magenta runs through the silver of flight, and green goes cold when bullets stop
 - **The color of a feeling gives way to the color of the power.** Whoever a Stream fills runs over in ultraviolet, whatever they feel. Two codes at once were the reason for three hues. Undo `INK_OF` in `src/render/vivid.ts`
-- **Strands do most of the work and sparks the rest,** about a third as many as before. Measured alone in software drawing, a burst costs the card about what it did (20 to 33 ms, before 24 to 27), a long stream up to half more, Threads and Liquid less, and the processor a third less
+- **Sparks do the work and ink is an accent,** after Alex saw it the other way around. Four of five sparks have the lead color and the fifth is another neon. Leap and Bullet Time got sparks of their own, since ink had carried them alone
 
 **Neon that wakes up with progress,** 2027-01-02. Alex: "start neon on the buildings desaturated and randomly re-saturate them as progress grows". How it works: The neon wakes up in `docs/GROWTH.md`
 

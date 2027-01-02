@@ -25,7 +25,7 @@ The hue is what they gave away. The cry is how it sounds when it comes back: eve
 | **Burst** | Basic: press the right hand. All: right hand of Vivid | A wide blast, 13 meters. Up close it throws everybody in front of you and takes helmets off, far off it only shakes them. It opens doors, and at the ground it lifts you |
 | **Stream** | Basic: keep holding the right hand. All: left hand of Vivid | 11 meters, for as long as Focus lasts, about four seconds. It fills people with color, and you see them light up. Somebody full runs over, and that fills whoever stands close by. A crowd goes off like a string of firecrackers |
 | **Chain Lightning** | What Burst becomes at level 10, see `docs/GROWTH.md` | From up to three people the burst hit, lightning runs to the next one near them and on, 5 to 14 times. It fills whoever it strikes with the feeling it carries |
-| **Ink and sparks** | By themselves | Every power of every set throws out strands of ink and neon sparks where it happens, in the color of the power. How many: `SPARKS` in `src/render/vivid.ts` |
+| **Sparks and ink** | By themselves | Every power of every set throws out neon sparks where it happens, mostly in the color of the power, and a few strands of ink among them. How many: `SPARKS` in `src/render/vivid.ts` |
 | **Restored color** | By itself | Where a power went off, things look as they would in a better city: their own colors, more light, less haze. It is a filter and never paint, has no edge, and goes after 24 to 40 seconds |
 
 **The cost** is Focus, the ring around the dot, like for everything in `docs/LUCID.md`.
@@ -46,18 +46,17 @@ On 2 January 2027 Alex wrote that the colors read as "birthday cake / sprinkles"
 | Black Hole | Molten orange around a black middle | Meteor Shower | The same |
 | Lift and throw | Magenta, as the other power that undoes weight | | |
 
-**Blue stays free.** It is the color of Mako, who has the same powers, in the fight at the end of act one. One strand or a splash of ink from anywhere, in any color: `sparks.ink.splash()` and `sparks.ink.strand()` with `inkOf(0x1f5bff)`
+**Blue stays free.** It is the color of Mako, who has the same powers, in the fight at the end of act one. For the mix, call `drop(hue)`, or give `sparks.burst()`, `ring()` and `stream()` a hue in place of a color. One strand or a splash of ink from anywhere, in any color: `sparks.ink.splash()` and `sparks.ink.strand()` with `inkOf(0x1f5bff)`
 
 Powers that move a feeling keep the color of that feeling.
 
 **Why it looked like sprinkles,** so that it doesn't come back:
 
-- **Three hues in equal shares.** Now 80% is the lead, 17% the same ink where it is thick, and 3% a glint. `drop()` in `src/render/ink.ts`
+- **Three hues in equal shares.** Alex, later that day: "a mix of color but with one dominant color that is what the attack reads as", such as "80% red and 20% random other colors". So four of five sparks have the lead, and the fifth is one of the other neons (`NEONS`), more often a neighbor of the lead. `drop()` in `src/render/ink.ts`
 - **Pale hearts.** Every spark had white added in its middle. And the film curve turns any bright pure color pale: red to salmon, green to cream. So ink gives less light the wider the eyes are open (`level`), and each hue gets as much as it can take (`even`)
-- **Dots of one size, spread evenly.** Now a few are large and most are fine, hardly any is round, and what is close together is carried the same way (`FOLD`), so it gathers into wisps with dark between them
 - **The street's haze lay over it,** since ink had no depth of its own, and made it pink in front of anything far away. Now it has one
 
-**Three looks** are in the game until Alex has picked one, under Power Effects on the Video tab: Ink (smoke in water, with dark hearts and bright veins), Threads (hair-thin lines of light) and Liquid (sharp edges and drops). Take the other two out of `src/render/ink.ts` then.
+**The sparks themselves stay as they were.** For half a day strands of ink had taken the place of most of them. Alex: "the spark effect is actually very cool and that's not what I want to change", and ink only as an accent. Ink Effects on the Video tab has Off, Low (the start) and High. Two more kinds of ink, threads of light and liquid drops, were tried and dropped
 
 ## What could come next
 

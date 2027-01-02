@@ -126,7 +126,7 @@ export class Wake {
       this.sparks.add(at, go, chance(...TORN.life), drop(hue), TORN, -99);
     }
     // And ink that is drawn out behind you.
-    for (const hand of hands) for (let i = this.sparks.rate(26 * this.sparks.ink.style.many * this.boost, dt); i > 0; i--) {
+    for (const hand of hands) for (let i = this.sparks.rate(26 * this.sparks.ink.much * this.boost, dt); i > 0; i--) {
       at.copy(hand).addScaledVector(way, -Math.random() * speed * dt);
       go.copy(way).multiplyScalar(speed * 0.9).add(out.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(0.7));
       this.sparks.ink.strand(at, go, hue, { life: 0.5, drag: 0.5, tail: 0.72, size: 0.55, fold: 0.5 });

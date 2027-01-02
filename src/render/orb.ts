@@ -91,7 +91,7 @@ export class Orb {
   /** Everything out of one point. */
   private explode(at: Vector3, many: number, fast: number, floor: number, way?: Vector3): void {
     const { sparks } = this.works;
-    for (let i = 0; i < many * sparks.ink.style.sparks * sparks.much; i++) {
+    for (let i = 0; i < many * sparks.much; i++) {
       round(b);
       a.copy(at).addScaledVector(b, chance(0, 0.3));
       b.multiplyScalar(fast * chance(0.12, 1) ** 1.3);
@@ -119,9 +119,9 @@ export class Orb {
       hand.push(-0.9, 1.3, -9.5, -3);
       hand.flick(7);
       const from = palm(), way = new Vector3(0, 0, -1).applyQuaternion(hand.eye!.quaternion);
-      this.explode(from, 320, 7, me.y, way);
+      this.explode(from, 260, 7, me.y, way);
       // Threads that it drags out of the hand with it.
-      for (let i = 0; i < 12 * sparks.much; i++) sparks.ink.strand(from, round(b).multiplyScalar(2.2).addScaledVector(way, chance(9, 24)), H, { life: 0.5, drag: 3, size: 0.2, tail: 0.1, fold: 0.5 });
+      for (let i = 0; i < 24 * sparks.ink.much * sparks.much; i++) sparks.ink.strand(from, round(b).multiplyScalar(2.2).addScaledVector(way, chance(9, 24)), H, { life: 0.5, drag: 3, size: 0.2, tail: 0.1, fold: 0.5 });
       works.lucid.shock(from, 5, 0.5, 0.25, way.clone());
       casts.light(from, H.main, 0.8, 6, 0.25);
       casts.shake = 0.35;
@@ -136,9 +136,9 @@ export class Orb {
       casts.light(at.clone(), H.main, 1.4, 9, 0.4);
     } else if (e.what === 'nova') {
       const big = 0.55 + 0.45 * Math.min(1.6, e.how), well = w.growth.now.well / PLAINLY.well, floor = w.space.floor(at.x, at.y + 0.1, at.z, 0.3);
-      this.explode(at, 5600 * big, 15 * Math.sqrt(well), floor);
+      this.explode(at, 2800 * big, 15 * Math.sqrt(well), floor);
       sparks.ink.splash(at, 30 * big, 17 * Math.sqrt(well), H, { size: 1.4 });
-      sparks.ring(at, 900 * sparks.ink.style.sparks, H.main, OUT, floor, 19 * Math.sqrt(well), 0.06);
+      sparks.ring(at, 600, H, OUT, floor, 19 * Math.sqrt(well), 0.06);
       for (let i = 0; i < 70; i++) casts.bit(at, round(b).multiplyScalar(chance(14, 40)), chance(0.12, 0.35), chance(0.01, 0.024), drop(H), 1.7, chance(0.14, 0.34), 5);
       works.lucid.shock(at, 9 * Math.sqrt(well), 1.5, 0.5);
       works.lucid.shock(at, 5 * Math.sqrt(well), 1.1, 0.3);
@@ -155,7 +155,7 @@ export class Orb {
       hand.push(0, 3.4, -1, 3);
       // It leaves the hand and goes up there.
       for (let i = 0; i < 700 * sparks.much; i++) sparks.add(from, round(b).multiplyScalar(chance(0.5, 4)).addScaledVector(UP, 4), chance(0.3, 0.7), drop(H), IN, me.y, at, chance(0, 0.2));
-      for (let i = 0; i < 7; i++) sparks.ink.strand(from, round(b).multiplyScalar(3).addScaledVector(c.copy(at).sub(from).normalize(), chance(18, 42)), H, { life: 0.8, drag: 1.4, tail: 0.5 });
+      for (let i = 0; i < 16 * sparks.ink.much; i++) sparks.ink.strand(from, round(b).multiplyScalar(3).addScaledVector(c.copy(at).sub(from).normalize(), chance(18, 42)), H, { life: 0.8, drag: 1.4, tail: 0.5 });
       casts.light(from, H.main, 0.8, 6, 0.3);
     } else if (e.what === 'seal') {
       if (this.sky) {
@@ -172,9 +172,9 @@ export class Orb {
       works.lucid.shock(at, 4, 0.7, 0.25);
     } else if (e.what === 'meteorite') {
       const big = Math.sqrt(0.4 + 0.6 * e.how), floor = w.space.floor(at.x, at.y + 0.1, at.z, 0.2);
-      this.explode(at, 1900 * big, 12, floor, a.set(0, 0.45, 0).clone());
+      this.explode(at, 620 * big, 12, floor, a.set(0, 0.45, 0).clone());
       sparks.ink.splash(at, 13 * big, 13, H, { way: UP, wide: 0.9, size: 1.3 });
-      sparks.ring(at, 320 * sparks.ink.style.sparks, H.main, OUT, floor, 12, 0.05);
+      sparks.ring(at, 160, H, OUT, floor, 12, 0.05);
       for (let i = 0; i < 26; i++) casts.bit(at, round(b).setY(Math.abs(b.y) * 1.2).multiplyScalar(chance(8, 26)), chance(0.1, 0.3), chance(0.012, 0.026), drop(H), 1.6, chance(0.14, 0.34), 4.5, 6);
       works.lucid.shock(at, 5.5, 1.1, 0.35);
       casts.light(at.clone().setY(at.y + 0.6), H.main, 3.4 * big, 12, 0.4);
@@ -198,7 +198,7 @@ export class Orb {
   update(w: World, hands: Hands, casts: Casts, camera: PerspectiveCamera, dt: number, seconds: number, part: number): void {
     const { works: { sparks, lines } } = this;
     const { orb } = w.powers, me = w.player;
-    const ink = sparks.ink.style.many * sparks.much;
+    const ink = sparks.ink.much * sparks.much;
     holes.length = 0;
     this.turn += dt * (1 + (orb.held?.full ?? 0) * 0.5);
 

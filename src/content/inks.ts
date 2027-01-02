@@ -1,7 +1,7 @@
 /**
- * The color of each power. One leads and is nearly all you see. The second is the same ink where it lies thick, and the
- * third is a rare glint. No two leads are neighbors, so that you know a power by its color alone. Blue is missing on
- * purpose: it belongs to Mako, who has the same powers as you.
+ * The color of each power. The first is what it reads as, and four of five sparks have it. The second is the same color
+ * where ink lies thick, and the third goes with them in light and lines. No two leads are neighbors, so that you know a
+ * power by its color alone. No lead is blue, which belongs to Mako, who has the same powers as you.
  */
 export const INK = {
   /** Silver that the color of leaping runs along, since a leap turns into flight. */
@@ -21,3 +21,6 @@ export const INK = {
   lift: [0xff0c98, 0x94007c, 0xff6a2a],
 } as const satisfies Record<string, readonly [lead: number, deep: number, glint: number]>;
 export type InkId = keyof typeof INK;
+
+/** Every fifth spark takes any of these, except what is too close to the lead. All are full neon, and none is pale. */
+export const NEONS = [0xff0a26, 0xff5a00, 0xff0c98, 0xc814ff, 0x8408ff, 0x1c34ff, 0x00d4ff, 0x08ff4c, 0xa8ff0a] as const;

@@ -77,8 +77,10 @@ export class Standing {
       mesh.frustumCulled = false;
       this.group.add(mesh);
       const meshes = [mesh];
-      if (reach >= 800 && mesh.geometry.index!.count > 9000) for (const how of LIGHTER) {
-        const light = new Mesh(lighter(mesh.geometry, lists[`section${i} e`] as Uint32Array, how), baked);
+      // The streets around the towers on the viewer page have no light of their own, and are flat.
+      const glow = lists[`section${i} e`] as Uint32Array | undefined;
+      if (glow && reach >= 800 && mesh.geometry.index!.count > 9000) for (const how of LIGHTER) {
+        const light = new Mesh(lighter(mesh.geometry, glow, how), baked);
         light.frustumCulled = false;
         this.group.add(light);
         meshes.push(light);

@@ -5,6 +5,7 @@ import {
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { flat } from './block.ts';
 import { Bones } from './bones.ts';
+import { eased, peeking } from './eased.ts';
 import { B, type JOINTS } from './figures.ts';
 import { arriving, modelLoader } from './files.ts';
 import { GRAIN } from './grain.ts';
@@ -293,6 +294,38 @@ export function loadPeople(renderer: WebGLRenderer): Promise<void> {
   })().catch((e: unknown) => console.warn('Some models are missing, so simpler ones stand in.', e)));
 }
 
+const numbers = (g: BufferGeometry, name: string, n: number): Float32Array => {
+  const a = g.getAttribute(name);
+  return Float32Array.from({ length: a.count * n }, (_, i) => a.getComponent(Math.floor(i / n), i % n));
+};
+
+/** Lets a sleeve pull at the coat over a hand's width instead of at one row of stitches. */
+function ease(m: SkinnedMesh): void {
+  const g = m.geometry;
+  if (!g.index) return;
+  const cloth = eased({ place: numbers(g, 'position', 3), index: g.index.array, bones: numbers(g, 'skinIndex', 4), pulls: numbers(g, 'skinWeight', 4) }, (bone) => /arm_|hand_/.test(m.skeleton.bones[bone].name));
+  if (!cloth) return;
+  g.setAttribute('skinIndex', new BufferAttribute(cloth.bones, 4));
+  g.setAttribute('skinWeight', new BufferAttribute(cloth.pulls, 4));
+}
+
+/** Takes the shirt out from under the coat. */
+function bare(parts: SkinnedMesh[]): void {
+  const of = (name: string): SkinnedMesh | undefined => parts.find((m) => (m.material as MeshStandardMaterial).name === name);
+  const [coat, shirt] = [of('coat'), of('knit')];
+  if (!coat?.geometry.index || !shirt?.geometry.index) return;
+  // Each part is packed into a box of its own. Its first bone says where that was.
+  const placed = (m: SkinnedMesh): Float32Array => {
+    const list = numbers(m.geometry, 'position', 3);
+    const turn = m.skeleton.boneInverses[0].clone().multiply(m.bindMatrix);
+    const p = new Vector3();
+    for (let i = 0; i < list.length; i += 3) p.fromArray(list, i).applyMatrix4(turn).toArray(list, i);
+    return list;
+  };
+  const left = peeking({ place: placed(shirt), face: numbers(shirt.geometry, 'normal', 3), index: shirt.geometry.index.array }, { place: placed(coat), index: coat.geometry.index.array });
+  shirt.geometry.setIndex(left);
+}
+
 function modelOf(near: Object3D, far: Object3D): Model {
   const meshes = (o: Object3D): SkinnedMesh[] => {
     const out: SkinnedMesh[] = [];
@@ -306,8 +339,10 @@ function modelOf(near: Object3D, far: Object3D): Model {
       if (c) for (let i = 0; i < c.count; i++) for (let k = 0; k < 3; k++) most[k] = Math.max(most[k], c.getComponent(i, k));
       m.userData.most = c ? new Color(...most as Triple) : new Color(1, 1, 1);
       m.userData.eyes = (m.material as MeshStandardMaterial).name === 'eyes';
+      if (/^(coat|cloth)$/.test((m.material as MeshStandardMaterial).name)) ease(m);
       out.push(m);
     });
+    bare(out);
     return out;
   };
   const bones: Model['bones'] = [];
@@ -771,6 +806,12 @@ const FRAGMENT = /* glsl */ `
         vec3 eye = cameraPosition - vPlace;
         float far = length(eye);
         vec3 look = eye / far;
+        #ifdef CLOTH
+          // Cloth that is pulled tight or folded over no longer faces where it did when it was sewn. Which way it faces now, the triangle itself knows.
+          vec3 flatly = cross(dFdx(vPlace), dFdy(vPlace));
+          flatly *= (dot(flatly, look) < 0.0 ? -1.0 : 1.0) / max(length(flatly), 1e-12);
+          n0 = normalize(n0 + flatly * 3.0 * (1.0 - smoothstep(0.55, 0.92, dot(n0, flatly))));
+        #endif
         vec3 n = n0;
         #ifdef BUMP
           ONLY(lay.y >= 0.0) {
@@ -911,7 +952,7 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
   const cloth = m.name === 'coat' || m.name === 'cloth';
   return new ShaderMaterial({
     side: m.side === DoubleSide ? DoubleSide : FrontSide, alphaToCoverage: m.alphaTest > 0,
-    defines: { STEADY: 1, ...(m.userData.fleet ? { FLEET: 1 } : {}), ...(marks && !m.name.startsWith('hair') ? { MARKED: 1 } : {}), ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
+    defines: { STEADY: 1, ...(m.userData.fleet ? { FLEET: 1 } : {}), ...(marks && !m.name.startsWith('hair') ? { MARKED: 1 } : {}), ...has(m.map, 'MAP'), ...has(m.normalMap, 'BUMP'), ...has(m.roughnessMap, 'ORM'), ...has(m.emissiveMap, 'GLOWS'), ...has(m.vertexColors, 'SOFT'), ...(m.alphaTest > 0 ? { CUT: m.alphaTest.toFixed(2) } : {}), ...(m.name === 'skin' ? { FLESH: 1 } : {}), ...(cloth ? { CLOTH: 1 } : {}), ...(m.name.startsWith('hair') ? { HAIR: 1 } : {}), ...(m.name.includes('leaves') ? { LEAF: 1 } : {}) },
     uniformsGroups: [sharedBlock], uniforms: {
       ...shared, struck, visor, screen, map: { value: m.map }, bump: { value: m.normalMap }, orm: { value: m.roughnessMap }, glows: { value: m.emissiveMap }, tint: { value: m.color.clone().multiply(new Color(cloth ? coat : 0xffffff)).multiply(most) }, most: { value: most.g }, rough_: { value: m.roughness }, metal_: { value: m.metalness },
       ...(marks ? { marks: marks.by.at, markWays: marks.by.way, markMany: marks.by.many, toRest: { value: marks.toRest } } : {}),

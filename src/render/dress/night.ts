@@ -219,7 +219,9 @@ export function front(s: Shape, f: Front): void {
     // Rain comes down in iron pipes, gas and water go up beside it.
     for (let x = wide; x < f.long - 1; x += wide * (1 + r.int(2))) {
       const paint = r.next() < 0.5 ? RUST : { mat: 'steel', color: 0x57564f } as const;
-      const at = x + 0.1;
+      const door = f.doors?.find(([from, to]) => x + 0.45 > from && x - 0.1 < to);
+      // A pipe that would run down a door runs down beside it, as many corners as before, since the baked light counts them.
+      const at = !door ? x + 0.1 : x + 0.1 < (door[0] + door[1]) / 2 ? door[0] - 0.4 : door[1] + 0.25;
       const rows = Math.floor((f.top - 0.2) / 3);
       for (let k = 0; k < rows; k++) s.put([at, k * 3, 0], [0, 0, 0], 1, () => s.thing('downpipe'));
       s.tube([[at, rows * 3, 0.1], [at, f.top - 0.2, 0.1]], 0.05, paint, 10);

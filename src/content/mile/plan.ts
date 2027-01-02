@@ -8,6 +8,7 @@ import { placeOf, solidsOf, themeOf, type Theme } from './places.ts';
 import type { Landed, Stop } from '../traffic.ts';
 import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
 import { lotAt, lotBoxes, LOTS, under } from './lots.ts';
+import { onRoofs } from './rooftops.ts';
 import { HALF, INNER } from './size.ts';
 import { built, COAT, dice, furnish, makeOfHouse, thingBoxes, towerBoxes, type Built, type Thing } from './tower.ts';
 
@@ -184,6 +185,7 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   newsboxes: [0.62, 1.15, -0.24, 0.2], parkmeter: [0.2, 1.45, -0.1, 0.1], busstop: [0.6, 2.35, -0.26, 0.34], steamstack: [0.62, 2.36, -0.62, 0.43], charger: [0.42, 1.66, -0.26, 0.26], lockers: [0.75, 1.85, 0, 0.98],
   canbin: [0.37, 1.12, 0, 0.62], tyres: [1.15, 2.07, 0, 0.6], umbrellarack: [0.64, 1.5, -0.26, 0.18], menuboard: [0.45, 1.2, -0.3, 0.28], jizo: [0.36, 0.95, -0.28, 0.28], ashcans: [0.75, 0.72, -0.3, 0.25],
   reel: [0.85, 0.95, -0.45, 0.5], shrine: [0.55, 1.71, -0.48, 0.45], bollard: [0.12, 0.88, -0.12, 0.12],
+  pigeonloft: [1.1, 2.1, -0.75, 0.75], roofgarden: [1.3, 0.8, -0.5, 0.5], quiettent: [1.1, 1.4, -0.9, 1], laundry: [1.6, 2, -0.3, 0.3], coolingtower: [1.5, 2.2, -1.2, 1.1], mast: [0.75, 1.1, -0.75, 0.75], beertable: [0.35, 0.94, -0.35, 0.35],
   streetlamp: [0.1, 7, -0.1, 0.1], signal: [0.11, 5.9, -0.11, 0.11], barrier: [0.95, 1, -0.3, 0.3], cone: [0.18, 0.7, -0.18, 0.18], capsules: [0.51, 1.44, 0, 0.5], bench: [0.9, 0.48, -0.3, 0.3], booth: [0.48, 2.32, -0.48, 0.48], tub: [0.6, 0.55, -0.3, 0.3], crate: [0.3, 0.3, -0.2, 0.2],
 };
 function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
@@ -378,8 +380,9 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
       if (side !== 'alley') return;
       const [x, z, turn, long] = ([[h.x0, h.z0, 180, h.x1 - h.x0], [h.x1, h.z0, 90, h.z1 - h.z0], [h.x0, h.z1, 0, h.x1 - h.x0], [h.x0, h.z0, -90, h.z1 - h.z0]] as const)[i];
       for (let a = 4 + r() * 8; a < long - 3; a += 7 + r() * 16) {
-        const file = (['dumpster', 'bags', 'bags', 'gas', 'battery', 'vending', 'crate'] as const)[Math.floor(r() * 7)];
-        furniture.props.push({ file, at: i % 2 ? [x, 0, z + a] : [x + a, 0, z], turn });
+        const file = stands(h.district ?? LIKE[h.quarter], 'alley', r()), { house, turned } = itemOf(file);
+        const [ox, oz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][i].map((k) => k * house);
+        furniture.props.push({ file, at: i % 2 ? [x + ox, 0, z + a] : [x + a, 0, z + oz], turn: turned ? turn + 180 : turn });
       }
     });
   }
@@ -408,6 +411,7 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
     if (free.some((f, k) => f && h.sides[k] === 'joined')) houses[i] = { ...h, sides: h.sides.map((side, k) => (free[k] && side === 'joined' ? 'alley' : side)) as [Side, Side, Side, Side] };
   });
   parkRoofs(cars, houses, builtOf, hulls);
+  furniture.props.push(...onRoofs(houses, cars.landed));
   // Vending machines stand with their backs to a wall, and a landmark has none there.
   const props: Prop[] = [...furniture.props.filter((p) => !lotAt(p.at[0], p.at[2], 0.2)), ...cars.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
   const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...coatOf(h), ...(h.ridge ? ridgeOf(h) : rimOf(h)), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);

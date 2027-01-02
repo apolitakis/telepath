@@ -10,7 +10,7 @@ const ITEMS = {
   hydrant: { wide: 0.5, house: 0.18, road: 0.18 }, bin: { wide: 0.5, house: 0.25, road: 0.25 }, postbox: { wide: 0.5, house: 0.24, road: 0.24 }, booth: { wide: 1, house: 0.5, road: 0.5, turned: true },
   cone: { wide: 0.45, house: 0.19, road: 0.19, most: 3 }, bollard: { wide: 0.3, house: 0.12, road: 0.12, most: 3 }, barrier: { wide: 2, house: 0.3, road: 0.3 },
   newsboxes: { wide: 1.3, house: 0.24, road: 0.26, turned: true }, parkmeter: { wide: 0.4, house: 0.12, road: 0.12, turned: true }, busstop: { wide: 1.3, house: 0.34, road: 0.26, turned: true },
-  steamstack: { wide: 1.3, house: 0.43, road: 0.65, turned: true }, charger: { wide: 0.9, house: 0.26, road: 0.34, turned: true },
+  steamstack: { wide: 1.3, house: 0.43, road: 0.65, turned: true }, crate: { wide: 0.7, house: 0.2, road: 0.2 }, charger: { wide: 0.9, house: 0.26, road: 0.34, turned: true },
   vending: { wide: 1.06, house: 0, road: 0.75, most: 3 }, capsules: { wide: 1.06, house: 0, road: 0.5, most: 3 }, newsrack: { wide: 1.06, house: 0, road: 0.5, most: 2 }, tub: { wide: 1.3, house: 0.3, road: 0.3, most: 3 },
   bags: { wide: 1.15, house: 0, road: 0.93, most: 2 }, dumpster: { wide: 2.7, house: 0, road: 1.37 }, gas: { wide: 1.05, house: 0, road: 0.41, most: 2 }, battery: { wide: 1.35, house: 0, road: 1.16 },
   lockers: { wide: 1.6, house: 0, road: 0.98 }, canbin: { wide: 0.8, house: 0, road: 0.62, most: 2 }, tyres: { wide: 2.4, house: 0, road: 0.63 }, umbrellarack: { wide: 1.4, house: 0.18, road: 0.26, turned: true },
@@ -47,6 +47,18 @@ const WALL: Record<DistrictId, Often> = {
   heights: { vending: 3, bench: 3, tub: 3, canbin: 3, newsrack: 1, gas: 1, lockers: 1 },
   park: { bench: 4, vending: 1, jizo: 1 },
 };
+/** In alleys between houses, where nobody looks. */
+const ALLEY: Record<DistrictId, Often> = {
+  mid: { dumpster: 3, bags: 5, gas: 2, battery: 2, crate: 2, vending: 1, ashcans: 2, canbin: 1 },
+  finance: { dumpster: 4, bags: 4, battery: 4, gas: 2, crate: 1, barrier: 1 },
+  lofts: { dumpster: 4, bags: 3, ashcans: 4, crate: 3, gas: 1, reel: 1, tyres: 1 },
+  garden: { ashcans: 6, bags: 4, dumpster: 2, crate: 2, gas: 1, tub: 2, bench: 1 },
+  shita: { gas: 5, bags: 3, crate: 4, jizo: 2, tub: 3, vending: 1, battery: 1, canbin: 1 },
+  neon: { bags: 7, dumpster: 3, crate: 4, gas: 4, vending: 2, battery: 1, menuboard: 1, umbrellarack: 1 },
+  works: { reel: 4, tyres: 4, dumpster: 4, gas: 3, battery: 2, barrier: 2, crate: 2 },
+  heights: { dumpster: 4, bags: 4, gas: 2, canbin: 2, battery: 2, tub: 2 },
+  park: { dumpster: 1, bags: 1 },
+};
 
 const list = (of: Often): readonly (readonly [ItemId, number])[] => {
   const all = Object.entries(of) as [ItemId, number][];
@@ -54,8 +66,8 @@ const list = (of: Often): readonly (readonly [ItemId, number])[] => {
   let sum = 0;
   return all.map(([id, n]) => [id, (sum += n) / whole] as const);
 };
-const TABLES = new Map((Object.keys(CURB) as DistrictId[]).map((d) => [d, { curb: list(CURB[d]), wall: list(WALL[d]) }]));
+const TABLES = new Map((Object.keys(CURB) as DistrictId[]).map((d) => [d, { curb: list(CURB[d]), wall: list(WALL[d]), alley: list(ALLEY[d]) }]));
 /** Picks by a number from 0 to 1. */
-export const stands = (district: DistrictId, where: 'curb' | 'wall', k: number): ItemId => TABLES.get(district)![where].find(([, to]) => k < to)![0];
+export const stands = (district: DistrictId, where: 'curb' | 'wall' | 'alley', k: number): ItemId => TABLES.get(district)![where].find(([, to]) => k < to)![0];
 /** Everything that ever stands at a wall, and how far from its middle no shop may have its own. */
 export const LEANING: ReadonlyMap<string, number> = new Map(Object.values(WALL).flatMap((w) => Object.keys(w) as ItemId[]).map((id) => [id, itemOf(id).wide / 2 + 1.37]));

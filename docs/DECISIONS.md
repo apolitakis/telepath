@@ -328,6 +328,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **A band rehearses in two parking bays,** with towels on the drums and a pillow in the kick, so that nobody hears. Its name is The Quiet Loud. It's the strange one of the six, and the reason to walk up to level 1
 - **Screens say what they are for in both languages,** and light what stands before them, since the garage is the darkest place of the crossing
 
+## 2 January 2027: sidewalks of the whole city
+
+- **Each district has its own sidewalks.** Ten kinds of things stood in all nine, in the same mix. Now there are 28, and a table says how often each comes: newspaper boxes and steam chimneys in Old Battery, trash cans of zinc in High Garden, Jizo statues in Lower Town, cable reels and tires in the Ironworks
+- **Most of the 28 were there already,** in the crossing. Only eight are new, since each costs about 0.4 MB on the page. Alex asked for more detailed props wherever possible, and a walk through the city passes thousands of these
+- **People need to get past.** Whatever is too deep for a sidewalk gives way to something flat, `SHALLOW` in `plan.ts`. `tests/walks.test.ts` walks every street
+
 ## 2 January 2027: a limit for video memory
 
 - **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near

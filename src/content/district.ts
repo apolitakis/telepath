@@ -468,6 +468,7 @@ export const placed = (x: number, z: number, turn: number, u: number, v: number)
 export interface Stood { file: string; x: number; y: number; z: number; turn: number; size?: number }
 /** Half as wide, how high, and from where to where it goes forward. */
 const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
+  newsboxes: [0.62, 1.15, -0.24, 0.2], parkmeter: [0.2, 1.45, -0.1, 0.1], busstop: [0.6, 2.35, -0.26, 0.34], steamstack: [0.62, 2.36, -0.62, 0.43],
   photobooth1: [0.95, 2.1, -0.72, 0.75], photobooth2: [0.75, 2, -0.4, 0.45], mallmap: [0.52, 2.1, -0.085, 0.085], massage: [0.42, 1.1, -0.5, 0.5], kadomatsu: [0.26, 1.5, -0.26, 0.26], lottery: [0.97, 0.8, -0.4, 0.4], crepes: [1, 2, -0.5, 0.46],
   foodstall1: [1.5, 1.5, -0.35, 0.35], foodstall2: [1.5, 1.52, -0.35, 0.35], foodback1: [1.5, 2.62, -0.25, 0.25], foodback2: [1.5, 2.62, -0.25, 0.25], foodtable1: [0.55, 0.72, -0.55, 0.55], foodtable2: [0.55, 0.72, -0.55, 0.55], traypoint: [1.2, 1.02, -0.28, 0.32], moleride: [0.38, 1, -0.64, 0.6],
   fortune: [0.72, 0.75, -0.35, 0.7], busker: [0.9, 0.9, -0.4, 0.5], viewer: [0.2, 1.5, -0.2, 0.25], walkpost: [0.25, 2, -0.2, 0.2], umbrellarack: [0.65, 1.5, -0.23, 0.18], shrine: [0.55, 1.5, -0.47, 0.42],
@@ -520,6 +521,9 @@ export const STOOD: readonly Stood[] = [
   // What else a garage collects: cabinets that swap batteries, drinks, lockers, a red bottle at every other post.
   ...stand('battery', 0.02, [[-43.95, 38.4, 90], [-43.95, 39.8, 90]]), ...stand('vending', 0.02, [[-43.95, 41.2, 90]]), ...stand('lockers', WALK, [[-43.95, 38, 90], [-43.95, 39.6, 90]]), ...stand('vending', WALK, [[-43.95, 41.3, 90], [-43.95, 42.4, 90]]),
   ...[0.02, 2.7, WALK].flatMap((y) => stand('extinguisher', y, [[-33.72, 24, 90], [-24.48, 36.4, -90]])), ...stand('wreck', WALK, [[-43.5, 21.5, 4], [-42.9, 22.2, -8]]), ...stand('cone', WALK, [[-26.4, 27.2, 10], [-26.3, 32.8, 50]]), ...stand('scooter', 0.02, [0, 1, 2, 3].map((i) => [-31.6 - i * 0.95, 40.6, 180])),
+  // What New York and Tokyo have at a curb.
+  ...stand('newsboxes', 0, [[18, -6.15, 180], [-30, 6.15, 0], [7.75, -19, 90]]), ...stand('parkmeter', 0, [[35, -5.85, 180], [41, -5.85, 180], [-34.5, 5.85, 0], [-44, 5.85, 0], [7.4, -35, 90], [7.4, -41, 90], [-7.4, 31.5, -90]]),
+  ...stand('busstop', 0, [[21, 6.2, 0], [-7.8, -22, -90]]), ...stand('steamstack', 0, [[-7.85, -30.5, -90], [46.3, 6.3, 0]]),
   // A band rehearses in two bays, as quietly as it can. Posts where cars drink, a machine that wants money, a robot that washes the floor, and two cars nobody has come back for.
   ...stand('drumkit', 2.7, [[-26.5, 14.7, 180]]), ...stand('amps', 2.7, [[-29.4, 14.3, 180]]), ...stand('charger', 0.02, [[-22.24, 12.8, 180]]), ...stand('charger', 2.7, [[-16.8, 47.2, 0]]), ...stand('paystation', 0.02, [[-15.3, 33.2, 90]]),
   ...stand('scrubber', WALK, [[-20.5, 21.5, 35]]), ...stand('covercar', WALK, [[-29.04, 45, 180]]), ...stand('covercar', 0.02, [[-34.48, 15, 0]]),
@@ -577,7 +581,7 @@ export const STOOD: readonly Stood[] = [
   ...[-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, 1, 2].map((n): Stood => ({ file: 'bollard', x: i * (7.35 + n * 0.9), y: 0, z: k * (5.75 + [0.35, 0, 0.35][n]), turn: 0 })))).filter(({ x, z }) => !(x > 0 && z > 0 && x > 8.4)),
 ];
 /** What light goes around. */
-const THIN = new Set(['scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher', 'foodtable1', 'foodtable2', 'moleride', 'laundry', 'mast', 'quiettent', 'viewer', 'walkpost', 'fortune', 'busker']);
+const THIN = new Set(['newsboxes', 'parkmeter', 'busstop', 'steamstack', 'scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher', 'foodtable1', 'foodtable2', 'moleride', 'laundry', 'mast', 'quiettent', 'viewer', 'walkpost', 'fortune', 'busker']);
 /** The cabin on top of each car: half as wide, from where to where, and how high above the ground it ends. */
 const CABIN: Record<string, readonly [half: number, back: number, front: number, high: number]> = { taxi: [0.7, -1.5, 0.9, 1.5], kei: [0.6, -1.5, 0.75, 1.52], coupe: [0.62, -1.6, 0.8, 1.22], covercar: [0.62, -1.5, 0.75, 1.55] };
 const stoodIn = ({ file, x, y, z, turn }: Stood): Box[] => {

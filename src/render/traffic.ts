@@ -3,6 +3,7 @@ import { COATS, FLYERS, KINDS_OF_FLYER, newPose, rideAt, ridesOf, stopAt, type F
 import type { Lane } from '../content/area.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { dotOf, thing } from './things.ts';
+import { wardrobe } from './wardrobe.ts';
 
 /**
  * Every flying car of the city, in the air and on the ground: its body in four levels of detail, its legs, the dark under it, its lamps, which are
@@ -191,6 +192,7 @@ export class Traffic {
       const levels = this.levels.get(kind)!;
       let k = away < near ? 0 : away < far ? 1 : away < tiny ? 2 : 3;
       while (k < 2 && levels[k].turns.many * 16 >= levels[k].turns.data.array.length) k++;
+      if (k === 0) wardrobe.ask(kind, away);
       const { turns, coats } = levels[k];
       if (turns.many * 16 >= turns.data.array.length) continue;
       // Nobody pops in: over the last fifth of the way they grow.

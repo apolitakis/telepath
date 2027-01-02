@@ -47,6 +47,7 @@ import { Wake } from './wake.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
 import { Trials } from './trials.ts';
+import { ROOM, wardrobe } from './wardrobe.ts';
 
 /** Where the eyes are this frame, between two ticks. */
 export interface Eyes {
@@ -163,6 +164,8 @@ export class View {
   /** Called while a look arrives: the step it is at, and how much of that is done, 0 to 1. */
   coming: (step: 'files' | 'shaders' | 'textures', much: number) => void = () => {};
   /** Called before a step that holds up the page. Waits until that can be seen. */
+  /** Somebody draws one picture at a time and looks at each, so each has to be finished. */
+  still = false;
   holding: (step: 'city' | 'first') => Promise<void> = () => Promise.resolve();
   private stale = true;
   /** The hour has changed since the last picture, and the sun's shadows have moved. */
@@ -251,7 +254,7 @@ export class View {
     arriving.begin((much) => this.coming('files', much));
     const [light, , , , , dress, , lots] = await Promise.all([
       this.sun.load(look, area, next.block.userData.rows as number),
-      night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048) : null,
+      night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople() : null,
       night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, ROOM_PROPS), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
@@ -594,6 +597,9 @@ export class View {
     // Smog lies on the ground. Seen from above, less of it is in the way.
     if (stage.area.mile) everywhere.thick.value = this.sun.thick * smog(eyes.y);
     const moved = standIn(stage.area, eyes.y, eyes.z);
+    // Mirrors are far smaller than the screen, so what stands in them wears small pictures.
+    const first = this.stale;
+    wardrobe.plain();
     if (this.stale || moved) {
       if (this.night) stage.props.update(this.camera.position, null, 0, [0.012, 0.008, 0.004][this.settings.detail]);
       if (this.night) stage.city!.look(this.camera.position);
@@ -617,6 +623,7 @@ export class View {
         stage.lots.look(this.camera.position, this.seen, this.wet.y, this.settings.landmarks, seconds);
       }
       this.soak();
+      wardrobe.settle(ROOM[this.settings.pictures], first || this.still);
       stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
     }
     // From a few districts away the crossing is its towers, which are drawn with the city's. What mirrors it still needs the rest.

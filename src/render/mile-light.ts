@@ -126,8 +126,8 @@ const WARM = [0xffd9a0, 0xe6f2ff, 0xffc489, 0xfff3da, 0xffe2b4, 0xd6ffe9];
 
 /** What shines on the ground of one tile. Signs are only known where somebody is near, so without them the busiest parts get some color of their own. */
 /** What a tile has to have to shine: the parts of a mile, or patches that were worked out elsewhere. */
-export type Lit = Pick<Mile, 'lamps' | 'houses' | 'props'> & { shops?: readonly Patch[] };
-function patches({ lamps, houses, props, shops = [] }: Lit, signs: readonly Shining[] | null, area: Area | null): Patch[] {
+export type Lit = Pick<Mile, 'lamps' | 'houses' | 'props'> & { glows?: Mile['glows']; shops?: readonly Patch[] };
+function patches({ lamps, houses, props, glows = [], shops = [] }: Lit, signs: readonly Shining[] | null, area: Area | null): Patch[] {
   const out: Patch[] = [...shops];
   for (const { x, z, turn, color, head, power = 1 } of lamps) {
     const [u, v] = placed(x, z, turn, 0, head?.[0] ?? 1.99);
@@ -141,6 +141,8 @@ function patches({ lamps, houses, props, shops = [] }: Lit, signs: readonly Shin
   }
   // Strings of small bulbs around the trees.
   for (const { file, at, size = 1 } of props) if (file === 'tree') out.push({ line: [at[0], at[2], at[0], at[2]], color: new Color(0xffb45e).multiplyScalar(4.5 * size), high: 2.4, reach: 9, kind: 0, way: [0, 0] });
+  // Lanterns and lit paper in the parks.
+  for (const { x, y, z, color, power } of glows) out.push({ line: [x, z, x, z], color: new Color(color).multiplyScalar(power * 1.3), high: Math.max(0.9, y), reach: 11, kind: 0, way: [0, 0] });
   // Shops on the ground floor: one long window along every street front.
   for (const h of houses) frontsOf(h).forEach(([x, z, turn, long], i) => {
     if (h.sides[i] !== 'street') return;

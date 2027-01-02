@@ -1,3 +1,4 @@
+import { GardenSounds, type Rustle } from './garden.ts';
 import { Calls, loadCalls, type Said } from './calls.ts';
 import { HoistSounds, type Hoist } from './hoists.ts';
 import { Tunes, type Tune } from './tune.ts';
@@ -84,6 +85,8 @@ export interface Moment {
   cars?: readonly Motor[];
   /** Cradles and elevators on the walls next to you. */
   hoists?: readonly Hoist[];
+  /** What moves in the parks next to you. */
+  garden?: readonly Rustle[];
   /** What the speakers on the poles play, where there are any. */
   tune?: Tune | null;
   crossing?: Crossing | null;
@@ -113,6 +116,7 @@ export class Sound {
   private rails: Rails | null = null;
   private roads: Roads | null = null;
   private hoists: HoistSounds | null = null;
+  private garden: GardenSounds | null = null;
   private tunes: Tunes | null = null;
   private calls: Calls | null = null;
   private gale: Gale | null = null;
@@ -156,6 +160,7 @@ export class Sound {
       this.rails = new Rails(this.mixer);
       this.roads = new Roads(this.mixer);
       this.hoists = new HoistSounds(this.mixer);
+      this.garden = new GardenSounds(this.mixer);
       this.tunes = new Tunes(this.mixer);
       this.calls = new Calls(this.mixer);
       this.gale = new Gale(this.mixer);
@@ -194,7 +199,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], tune = null, crossing = null, relics = [], wind = 0, pour = 0, hue = null, broken = 0 }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], garden = [], tune = null, crossing = null, relics = [], wind = 0, pour = 0, hue = null, broken = 0 }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
@@ -225,6 +230,7 @@ export class Sound {
     this.roads?.update(cars, crossing, ears, dt);
     this.relics?.update(relics, ears);
     this.hoists?.update(hoists, ears, dt);
+    this.garden?.update(garden, ears, dt);
     this.tunes?.update(tune, ears, dt);
     this.gale?.update(wind, dt);
     this.pouring?.update(pour, hue, dt);

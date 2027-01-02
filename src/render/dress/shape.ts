@@ -13,7 +13,9 @@ export const MATS = ['paint', 'metal', 'glass', 'cloth', 'lacquer', 'paper', 'co
   // For the night: gas in glass tubes, panes with a room behind, printed light boxes, a moving screen, raw steel, rubber.
   'neon', 'pane', 'lightbox', 'screen', 'steel', 'rubber', 'shutter', 'plaster', 'rust',
   // For the districts: walls of brick, of boards and of sheet metal, and roofs of tile.
-  'brick', 'boards', 'sheet', 'kawara'] as const;
+  'brick', 'boards', 'sheet', 'kawara',
+  // Loose stones, as they lie in the court of a shrine.
+  'gravel'] as const;
 /** Things that give light. The baker counts them on their own. */
 export const GLOWING: ReadonlySet<Mat> = new Set<Mat>(['neon', 'lightbox', 'screen']);
 export type Mat = (typeof MATS)[number];

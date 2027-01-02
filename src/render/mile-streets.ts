@@ -1,10 +1,12 @@
 import { Box3, BoxGeometry, BufferAttribute, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, Sphere, Vector3, type Frustum } from 'three';
 import type { Area } from '../content/area.ts';
+import { spoutAt, spoutId } from '../content/city/index.ts';
 import { frontsOf, mile, placeOf, type Mile, type Piece } from '../content/mile/index.ts';
 import { Climbers } from './climbers.ts';
 import { climberLines } from './dress/climbers.ts';
 import { streetFront } from './dress/mile.ts';
-import { placeShape, wheel } from './dress/places.ts';
+import { CANE, cane, gush } from './dress/shrine.ts';
+import { placeLight, placeShape, wheel } from './dress/places.ts';
 import { railStretches } from './dress/rail.ts';
 import type { Shape } from './dress/shape.ts';
 import { milePaint, shapeMesh } from './dressing.ts';
@@ -12,6 +14,7 @@ import { Lawn } from './lawn.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { Rail } from './rail.ts';
 import { Sites, siteStrips } from './sites.ts';
+import { shoal } from './shoal.ts';
 import { Scatter, type Heap } from './things.ts';
 
 /** How far off shops, doors and bills are real, by the setting for small things. Past it, the houses' own glass fronts do. */
@@ -20,6 +23,8 @@ const NEAR = [45, 85, 200];
 const SMALL = [180, 300, 900];
 /** How far off one sees what stands in the parks. The big wheel shows from anywhere. */
 const FAR = [160, 260, 420];
+/** What takes so long to draw that only this many come at once. */
+const LARGE: Partial<Record<Piece['kind'], number>> = { bamboo: 2, stage: 1, teahouse: 1, mere: 1, sacred: 1, lanterns: 1, barrels: 1, maple: 1, azalea: 2, nobori: 3, raked: 1, gravel: 1, string: 1, cherry: 1 };
 /** The railway, which is longer than a place and plainer. */
 const LINE = [260, 420, 900];
 /** Ropes and rails on the walls. */
@@ -34,7 +39,7 @@ const CELL = 50;
 interface Strip { shape: () => Shape; /** Light of its own on top of what is in the air. */ lamps?: (s: Shape) => Float32Array; reach: readonly number[]; ball: Sphere; now: { mesh: Mesh; heap: Heap | null } | null }
 
 /** One tile's worth, and where it lies. */
-interface Streets { strips: Strip[]; turning: ((seconds: number) => void)[]; x0: number; z0: number; x1: number; z1: number }
+interface Streets { strips: Strip[]; turning: ((seconds: number, time: number, eye: Vector3) => void)[]; x0: number; z0: number; x1: number; z1: number }
 
 /** What stands in the streets of the city: lamps, cars, trees and small things from their files, and the shops, which are built as you come near. */
 export class MileStreets {
@@ -91,15 +96,16 @@ export class MileStreets {
       if (o.kind === 'parking') continue;
       const place = placeOf(o);
       // A few pieces at a time, so that no frame has to wait for a whole market.
-      for (let i = 0; i < place.pieces.length; i += 5) {
-        const some = place.pieces.slice(i, i + 5), around = new Box3();
+      for (let i = 0, n = 0; i < place.pieces.length; i += n) {
+        n = Math.min(LARGE[place.pieces[i].kind] ?? 5, place.pieces.length - i);
+        const some = place.pieces.slice(i, i + n), around = new Box3();
         for (const p of some) {
           const wide = Math.hypot(p.w, p.d) / 2 + 2;
           around.expandByPoint(new Vector3(p.x - wide, 0, p.z - wide)).expandByPoint(new Vector3(p.x + wide * (p.kind === 'string' ? 2 : 1), p.h * 1.3 + 3, p.z + wide * (p.kind === 'string' ? 2 : 1)));
         }
-        own.strips.push({ shape: () => placeShape(place, some), reach: FAR, ball: around.getBoundingSphere(new Sphere()), now: null });
+        own.strips.push({ shape: () => placeShape(place, some), lamps: (shape) => placeLight(place.glows, shape), reach: FAR, ball: around.getBoundingSphere(new Sphere()), now: null });
       }
-      for (const p of place.pieces) if (p.kind === 'wheel') own.turning.push(this.turn(p, group));
+      for (const p of place.pieces) if (p.kind === 'wheel') own.turning.push(this.turn(p, group)); else if (p.kind === 'mere') group.add(...shoal(p)); else if (p.kind === 'spout') own.turning.push(this.spout(p, group));
       yield;
     }
     group.add(bulbs(lamps));
@@ -139,12 +145,30 @@ export class MileStreets {
     };
   }
 
+  /** The cane that fills, tips and knocks, in step with what one hears of it in src/audio/garden.ts. */
+  private spout(p: Piece, group: Group): (seconds: number, time: number, eye: Vector3) => void {
+    const still = new Group(), arm = shapeMesh(cane(), this.paint), water = shapeMesh(gush(), this.paint), id = spoutId(p.x, p.z);
+    still.position.set(p.x, CANE.y, p.z);
+    still.rotation.y = (p.turn * Math.PI) / 180;
+    arm.position.z = CANE.z;
+    still.add(arm, water);
+    group.add(still);
+    return (_, time, eye) => {
+      still.visible = Math.hypot(eye.x - p.x, eye.z - p.z) < 90;
+      if (!still.visible) return;
+      const { tip, pours } = spoutAt(id, time), a = -0.42 + tip * 0.95;
+      arm.rotation.x = a;
+      water.visible = pours > 0;
+      water.position.set(0, -Math.sin(a) * 0.48, CANE.z + Math.cos(a) * 0.48);
+    };
+  }
+
   /** Call it once a frame. Builds the nearest fronts, a few at a time, or all of them at once after a jump. */
   update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number, time: number): void {
     this.rail.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], LINE[level]);
     this.climbers.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], LINE[level]);
     this.sites.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], level);
-    for (const t of this.tiles) for (const turn of t.turning) turn(seconds);
+    for (const t of this.tiles) for (const turn of t.turning) turn(seconds, time, eye);
     this.tend(eye, level);
     this.lawn.update(eye, level);
     this.scatter.update(eye, seen, wet, [0.006, 0.0025, 0.0012][level], SMALL[level]);

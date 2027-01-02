@@ -8,6 +8,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The Office of Public Calm is 平穏庁 everywhere,** 2027-01-02. 公安局 is what real police offices in China are called, and names here are invented
 - **Landmarks outside of the square mile load on the way there and then stay,** 2027-01-02. Each is a megabyte, and the smog hides them for the first 400 meters. Undo `come` in `src/render/lots.ts`
 - **Light in the landmarks' files is a fifth smaller and a hair less exact in hue,** 2027-01-02, never in brightness. It makes room for ten more. Undo `LAZY` in `src/landmarks/thin.ts`
+- **The large shrine has five places in it,** 2027-01-02. Alex liked the park in a clip and asked for more detail on its theme. All large shrines got it, one of them 500 meters east of the crossing. Undo `src/content/mile/shrine.ts` and `src/render/dress/shrine.ts`
+- **Lanterns in parks give light,** 2027-01-02. Only street lamps did, so lawns were black next to burning lanterns. `glowsOf` in `src/content/mile/places.ts` says what shines and how strong
 - **The story only reacts,** 2027-01-02. Callers comment on wanted levels, powers and Keepsakes, and change none of them, so the sandbox plays the same with Story Calls off. Undo with that setting, or `start: 0` in `src/app/settings.ts`
 - **Hale never lies, and Mako's lies are true in a second way,** 2027-01-02. So the reveal at the end of act one is fair, and the one who hunts you turns out to be the honest one. `docs/STORY.md`
 - **When you are knocked out you wake in the world next door,** 2027-01-02. It explains the restart, and it is the secret of the sparks in plain sight. Nobody in the game understands it yet
@@ -487,6 +489,15 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Flight tops out at 72 m/s instead of 55,** at Tempo 20, and level 10 stays at 34. Alex, 2 January 2027: "flying top speed could also stand to be a little higher (but scale with power that you build up over the course of the game)". Past 34 a turn grips better, the view widens and the wind gets louder
 - **A Platinum medal per time trial,** for upgraded flight. Gold is measured at level 10 and gets easy with more Tempo, which is the reward, so those who have grown need a goal too. Flying everyone at the same speed would have taken away what they earned
 
+
+
+## 2 January 2027: building sites
+
+- **Seven, on lots that were only parking,** so no house had to go and every street keeps its front
+- **Drawn by code alone.** The private page has 1.7 MB of room left, and a crane is straight lines anyway
+- **Wood, steel and raw concrete, and one color per site:** the light strip on its crane. The rest of the color comes from what hangs on the hook
+- **The load never changes.** Swapping it would pop, and a crane that lifts the same tree forever is funnier
+- **Both ends of the load are open.** One can fall off, and that's the point of riding it
 **Notes from playing offline,** 2027-01-02. Alex left clips from the PC with the 5090. The headlights went to the performance pass, these are the other glitches
 
 - **Roofs and ramps are slopes now.** The rules knew only upright boxes, so a leaning roof was stairs of 25 cm. A box can have a leaning top now. That also makes the spiral ramp in Tollgate walkable
@@ -523,3 +534,4 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The street's mirror fades out between 45 and 75 m up.** The same picture that windows use takes over, and side by side nobody could tell
 - **Headlights are light and no longer two cones.** The bright rings in Alex's clip came from a broken number at the cones' rims, and even unbroken the cones showed where they overlapped. New: light on the road in front of a car, which costs two triangles
 - **Whoever chose a level of Graphics Quality gets what it means today.** Otherwise Alex's saved High would have kept the old number of cars. Single options changed by hand stay as they are
+

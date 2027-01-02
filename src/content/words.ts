@@ -75,6 +75,8 @@ export const INDOORS: Record<string, readonly [Feeling, readonly string[]]> = {
   // On a building site: whoever sits in the crane, and whoever welds on the top floor.
   sit: ['longing', ['Up. Down. Nobody knows where they want it.', 'A hundred meters up and no toilet.', 'Left a bit. No, my left.', 'I can see my house. The lights are off.', 'Nobody ever waves at the crane.', 'It got heavier. How did it get heavier?']],
   wash: ['calm', ['Don’t look at the light.', 'Two more, then soup.', 'This one holds. This one has to hold.', 'Who builds thirty floors with four people?', 'Somebody will live right here.']],
+  // On tablets at a shrine, in the hand of whoever hung them there.
+  wish: ['longing', ['Let her pass the entrance exam.', 'Please let him call first.', 'One year without the hospital.', 'That the crane never drops anything.', 'World peace. Also a bigger flat.', 'Make my brother come home.', 'Let the cat live to twenty.', 'I want to hear one thought of hers.', 'A promotion, or the courage to quit.', 'Let nobody find out.', 'May the last train always wait.', 'That Dad remembers my name on Sunday.']],
   window: ['longing', ['It looks warmer over there.', 'That light is always on.', 'I should call my sister.', 'So many windows.', 'I used to know that street.']],
   waves: ['calm', ['Somebody is out there. Flying!', 'Nobody will believe this.', 'Hello! Hello up there!', 'Is it always this high up?']],
   scroll: ['longing', ['One more, then bed.', 'They’re in Kyoto again.', 'Seen at 9:14. No answer.', 'Why am I still awake?', 'I had that haircut.']],

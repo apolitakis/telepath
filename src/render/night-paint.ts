@@ -358,6 +358,20 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
           glow = pic * mix(vec3(1.0), lamp, sharp) * 1.7;
           color = vec3(0.01);
           rough = 0.35;
+        } else if (vKind == 27) {
+          // Pebbles as long as a thumb, each with its own gray. Too far off to tell them apart, only the patches stay.
+          vec2 id, under;
+          float wide = max(fwidth(p.x), fwidth(p.y)), close = smoothstep(0.5, 0.1, wide * 21.0);
+          // Stones on top, and between them smaller ones that lie deeper.
+          vec2 bent = p + 0.012 * (vec2(soft(p * 31.0), soft(p * 31.0 + 9.0)) - 0.5);
+          float gap = cracks(bent * 21.0, id), low = cracks(bent * 47.0 + 3.0, under), one = hash1(id), up = smoothstep(0.1, 0.3, gap) * step(0.3, one);
+          float top = (0.72 + 0.62 * hash1(id + 3.0)) * (0.8 + 0.2 * smoothstep(0.1, 0.5, gap)), deep = (0.3 + 0.5 * hash1(under)) * (0.4 + 0.6 * smoothstep(0.0, 0.2, low));
+          // From afar: where feet went it is thinner and darker, and nothing is even.
+          float grain = mix(1.0, 0.72 + 0.56 * cloudy(p * 11.0), smoothstep(0.12, 0.02, wide)), worn = smoothstep(0.42, 0.68, cloudy(p * 0.34 + 5.0));
+          color *= mix(0.72 * grain, mix(deep, top, up), close) * (0.72 + 0.56 * cloudy(p * 1.3)) * (1.0 - 0.3 * worn);
+          color = mix(color, color * vec3(1.06, 0.98, 0.86), hash1(id + 5.0) * close);
+          lean = (vec2(one, hash1(id + 7.0)) - 0.5) * 0.9 * close * up;
+          rough = 0.6 + 0.25 * one * close;
         } else if (vKind == 19) {
           color *= 0.8 + 0.4 * fine;
           rough = 0.45 + 0.3 * big;
@@ -386,6 +400,15 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
           color = t.rgb * t.rgb * 0.5 * (0.7 + 0.5 * cloudy(vPlace.xy * 4.0 + vPlace.zz));
           lean = (vec2(cloudy(vPlace.xy * 9.0 + vPlace.zz), cloudy(vPlace.xy * 9.0 + 4.0 + vPlace.zz)) - 0.5) * 0.25;
           rough = 0.55;
+        } else if (vKind == 7 && p.x < -5.0) {
+          // Leaves cut out of a square: a maple's, or a cherry's blossom. From farther off than one can see that, the square stays whole.
+          bool rose = p.x < -15.0;
+          vec2 q = p + vec2(rose ? 20.0 : 10.0, 0.0);
+          float a = atan(q.x, q.y), r = length(q), wide = rose ? 0.5 + 0.5 * cos(a * 5.0) : 0.5 + 0.5 * cos(a * 3.5);
+          float edge = rose ? 0.5 + 0.46 * sqrt(wide) - 0.16 * smoothstep(0.9, 1.0, wide) : (0.3 + 0.7 * wide * sqrt(wide)) * (1.05 - 0.16 * abs(a));
+          float seen = fwidth(r);
+          if (r > edge + seen * 0.8 && !(abs(q.x) < 0.045 && q.y < 0.0) && seen < 0.7) discard;
+          color *= rose ? mix(vec3(0.95, 0.4, 0.5), vec3(1.05), smoothstep(0.08, 0.5, r)) : vec3(0.75 + 0.35 * r) * (1.0 - 0.25 * smoothstep(0.96, 1.0, wide) * step(r, edge));
         } else {
           color *= 0.85 + 0.3 * fine;
         }

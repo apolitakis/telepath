@@ -32,6 +32,7 @@ type Job =
   | { name: string; street: 'corner' | 'road' }
   | { name: string; wall: 'cradle' | 'elevator' }
   | { name: string; site: 'yard' | 'top' }
+  | { name: string; garden: 'spout' | 'bamboo' }
   | { name: string; tune: 'corner' | 'between' }
   | { name: string; call: string; who: Caller; opens: boolean; much: number }
   | { name: string; song: SongName; level: number; from: number; bars: number };
@@ -69,6 +70,8 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     const { Engines } = (await load('/src/audio/engines.ts')) as typeof import('../src/audio/engines.ts');
     const { Rails } = (await load('/src/audio/rails.ts')) as typeof import('../src/audio/rails.ts');
     const { Roads } = (await load('/src/audio/streets.ts')) as typeof import('../src/audio/streets.ts');
+    const { GardenSounds } = (await load('/src/audio/garden.ts')) as typeof import('../src/audio/garden.ts');
+    const { spoutAt } = (await load('/src/content/city/index.ts')) as typeof import('../src/content/city/index.ts');
     const { HoistSounds } = (await load('/src/audio/hoists.ts')) as typeof import('../src/audio/hoists.ts');
     const { Tunes } = (await load('/src/audio/tune.ts')) as typeof import('../src/audio/tune.ts');
     const { Calls } = (await load('/src/audio/calls.ts')) as typeof import('../src/audio/calls.ts');
@@ -142,6 +145,13 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
       play = (m) => {
         const sounds = new HoistSounds(m);
         during = (time, dt) => sounds.update(cranesNear(from + time, ears.x, ears.y, ears.z), ears, dt);
+      };
+    } else if ('garden' in job) {
+      // Three meters from the cane as it fills and tips, or on the path through the bamboo.
+      seconds = 24;
+      play = (m) => {
+        const sounds = new GardenSounds(m);
+        during = (time, dt) => sounds.update([job.garden === 'spout' ? { id: 1, x: 2, y: 0.4, z: -2.5, kind: 'spout', ...spoutAt(1, time + 2) } : { id: 1, x: 0, y: 6.5, z: 0, kind: 'bamboo' }], { x: 0, y: 1.6, z: 0, yaw: 0 }, dt);
       };
     } else if ('tune' in job) {
       const ears = job.tune === 'corner' ? { x: -2, y: 1.6, z: 18, yaw: 0 } : { x: 70, y: 1.6, z: 9, yaw: 0 }, poles = polesNear(ears.x, ears.z);
@@ -243,6 +253,7 @@ const jobs: Job[] = [
   ...[0, 1].map((dive) => ({ name: dive ? 'wings-dive' : 'wings-cruise', dive })),
   ...(['own', 'grief'] as const).map((pour) => ({ name: `pour-${pour}`, pour })),
   ...(['patrol', 'gunship', 'tank'] as const).map((engine) => ({ name: `engine-${engine}`, engine })),
+  ...(['spout', 'bamboo'] as const).map((garden) => ({ name: `garden-${garden}`, garden })),
   ...(['cradle', 'elevator'] as const).map((wall) => ({ name: `wall-${wall}`, wall })),
   ...(['yard', 'top'] as const).map((site) => ({ name: `site-${site}`, site })),
   ...(['corner', 'between'] as const).map((tune) => ({ name: `tune-${tune}`, tune })),

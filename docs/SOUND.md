@@ -67,6 +67,8 @@ Loudness can't show a wrong note: the lead once played an A for every note, and 
 
 `src/audio/hoists.ts` makes window washers' cradles and glass elevators near you: a winch, rubber on wet glass, a hum that climbs with the speed, and two bells when the elevator stops. `npm run sounds -- wall`
 
+`src/audio/garden.ts` makes what one hears in the shrines: wind in the bamboo, water, and a cane that fills, tips and knocks on a stone every 14 seconds. `spoutAt` in `src/content/city/wishes.ts` says where the cane is, for the sound and for the picture. `npm run sounds -- garden`
+
 ## The evening chime
 
 `src/audio/tune.ts` plays an own melody of five tones through the four nearest speakers on poles. Each is as late as sound needs from there, which makes the echo over the roofs that such speakers have. The music steps back meanwhile, since the two are in different keys. `npm run sounds -- tune`

@@ -551,6 +551,8 @@ Verdict on The Vault, once one could walk in: the hall is cold and the shaft is 
 
 ## Round 36: what does a city look like while it's being built?
 
+## Round 35: what does a city look like while it's being built?
+
 Every tower here is finished. Real cities always have a few that aren't, and their cranes are the first thing one sees of a skyline.
 
 | Idea | What you do and what it costs | Verdict |
@@ -560,3 +562,27 @@ Every tower here is finished. Real cities always have a few that aren't, and the
 | The load that nobody wants | The strange one: each crane lifts the same odd thing forever, a vending machine or an old tree, because nobody can decide where it goes. Its driver has thoughts about that | **Keep.** It costs nothing, answers why the load never changes, and is the joke one tells about the place |
 
 Unproven until Alex plays: whether anybody waits 15 seconds for a load when they could fly
+
+
+## Round 36: what would make somebody stay in a park?
+
+Alex's clip from the shrine south of the crossing: "this park is really cool - flesh it out with more detail on theme with what you've already built". Away from its gates it was dark, empty lawn.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Places inside the place | Bamboo with a lit path through it, a pond with a gate in the water, a tea house, a stage, an old tree with a rope. People walk through on all of its ways | **Keep.** Each can be seen from the last one, so one goes on |
+| Read the wishes | The wooden tablets at a shrine are thoughts that somebody hung up. Stand before them and you hear one. Hold Bullet Time or Listen, and the whole rack speaks | **Keep.** A telepath's reason to visit a shrine, and it costs nothing |
+| Koi made of light | The strange one: real koi swim in the pond, and over it five as long as a car, made of light. Nobody explains them | **Keep** as the one loud thing in a quiet place, and the landmark one steers by from the air |
+| A festival night with a dance on the stage | Drums and a crowd once an hour | Waiting. It needs dancers, and the crowd costs frames |
+
+Unproven until Alex plays: whether the light fish belong to the shrine or fight with it
+
+## Round 33: what does a pilot want to read?
+
+Alex asked for very light aviation readouts beside the minimap, a small version of what fighter sims show.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Three numbers in a column | Speed, altitude and heading as text | Dropped. It reads like a debug screen, and says nothing at a glance |
+| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap, and you see it move without reading it |
+| The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |

@@ -270,11 +270,20 @@ function* hang(plan: Mile): Generator<void, MileSign[]> {
       else if (p.kind === 'carousel') put({ en: 'CAROUSEL', ja: '回転木馬' }, p.w / 2 + 0.3, 5.6, [5, 0.9], 'tubes');
       else if (p.kind === 'shed' && p.h > 1) put(name, p.d / 2 + 0.12, 1.95, [2.4, 0.5], 'paint');
       else if (p.kind === 'stall') { const [en, ja] = STALLS[p.seed % 8]; put({ en, ja }, p.d / 2 + 0.5, 2.62, [Math.min(2.6, p.w * 0.82), 0.42], 'box'); }
+      else if (p.kind === 'nobori') {
+        // Cloth on a pole, read from both ends of the way. Its colors are those of `nobori` in src/render/dress/shrine.ts.
+        const text = PRAYERS[p.seed % PRAYERS.length], [back, ink] = NOBORI[p.seed % 5], wide = p.w - 0.16, high = p.h * 0.5, size = Math.min(wide * 0.84, (high * 0.94) / text.length);
+        for (const k of [-1, 1]) out.push({ at: [p.x + p.w / 2 + 0.01, p.h * 0.57, p.z + k * 0.04], wide, high, yaw: k > 0 ? 0 : 180, kind: 'paint', back, ink, both: false, wall: 0, band: 0, rim: 0, power: 1, lines: Array.from(text, (c, i) => ({ text: c, face: 'brush', x: 0, y: ((text.length - 1) / 2 - i) * (high * 0.94) / text.length, size, way: 'across' })) });
+      }
       else if (p.kind === 'clock' && p.h > 10) put(name, 0.5, 3.2, [3.6, 0.8], 'paint');
     }
   }
   return out;
 }
+/** What people ask for, on the banners of a shrine: the fox god's name, luck, fortune, and what there is to drink. */
+const PRAYERS = ['稲荷大明神', '開運', '福', '稲荷大明神', '甘酒', '神楽', '夢', '稲荷大明神', '夜市'];
+/** Cloth and ink. */
+export const NOBORI: readonly (readonly [cloth: number, ink: number])[] = [[0xb02418, 0xe8e2d2], [0xe2dccb, 0xa8281c], [0x24407a, 0xe8e2d2], [0xb02418, 0xe8e2d2], [0x2c5a44, 0xe8e2d2]];
 /** What the eight kinds of stalls sell, in the order of `wares` in src/render/dress/places.ts. */
 const STALLS: readonly (readonly [string, string])[] = [['Yakitori', '焼き鳥'], ['Goldfish', '金魚'], ['Masks', 'お面'], ['Fruit', '果物'], ['Cotton Candy', '綿菓子'], ['Dumplings', '餃子'], ['Skewers', '串焼き'], ['Pinwheels', '風車']];
 const all = new WeakMap<Mile, MileSign[]>();

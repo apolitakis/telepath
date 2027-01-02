@@ -12,6 +12,7 @@ import { Scatter } from '../things.ts';
 import { FarIsland } from './far.ts';
 import { groundMesh, marksMesh } from './ground.ts';
 import { otherOf } from './house.ts';
+import { Trees } from './trees.ts';
 
 /** How far off a tile is built for real, by the setting for small things, in meters from its edge. It goes when you are this much farther. */
 const NEAR = [220, 360, 700], LATE = 180;
@@ -54,6 +55,7 @@ export class IslandStream {
   private readonly city: City;
   private readonly light: CityLight;
   private readonly far: FarIsland;
+  private readonly trees: Trees;
   private readonly scatter = new Scatter();
   private readonly paint: ShaderMaterial;
   private readonly marks: ShaderMaterial;
@@ -71,10 +73,11 @@ export class IslandStream {
   constructor(renderer: WebGLRenderer, area: Area, city: City, light: CityLight) {
     [this.city, this.light] = [city, light];
     this.far = new FarIsland(renderer);
+    this.trees = new Trees(renderer);
     this.paint = piecePaint(area);
     this.marks = piecePaint(area);
     Object.assign(this.marks, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    this.group.add(this.far.group, this.scatter.group);
+    this.group.add(this.far.group, this.trees.group, this.scatter.group);
     this.later = islandTilesAll();
   }
 
@@ -86,6 +89,7 @@ export class IslandStream {
     this.tend(eye, level);
     this.light.update(eye);
     this.far.update(eye, seconds);
+    this.trees.update(eye, seen, level);
     this.scatter.update(eye, seen, wet, LEAST[level], SMALL[level]);
   }
 
@@ -163,7 +167,8 @@ export class IslandStream {
     if (next) {
       const t = islandTile(...next)!;
       this.far.add(t);
-      if (this.near.has(next[1] * WIDE + next[0])) this.far.show(...next, false);
+      this.trees.add(t);
+      if (this.near.has(next[1] * WIDE + next[0])) this.show(...next, false);
       this.batch.push(litBy(t));
     }
     if (this.batch.length >= BATCH || (!next && this.batch.length)) {
@@ -203,7 +208,13 @@ export class IslandStream {
         m.geometry.dispose();
       }
     });
-    this.far.show(i, j, false);
+    this.show(i, j, false);
+  }
+
+  /** Whether a tile shows from far off, or is built for real. */
+  private show(i: number, j: number, far: boolean): void {
+    this.far.show(i, j, far);
+    this.trees.show(i, j, far);
   }
 
   private leave(key: number, n: Near): void {
@@ -214,6 +225,6 @@ export class IslandStream {
     }
     for (const gone of n.undo) gone();
     this.near.delete(key);
-    this.far.show(n.i, n.j, true);
+    this.show(n.i, n.j, true);
   }
 }

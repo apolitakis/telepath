@@ -2,14 +2,14 @@ import type { Prop } from '../night.ts';
 import type { Box } from '../shape.ts';
 import type { Lamp } from '../mile/plan.ts';
 import { footOf } from '../mile/plan.ts';
-import { CELL, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, WIDE, X0, Z0, type IslandAbout, type IslandMake } from './form.ts';
+import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, X0, YOUNG, Z0, type IslandAbout, type IslandMake } from './form.ts';
 
 export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type IslandMake } from './form.ts';
 
 /** The real Manhattan. Its numbers come from one file, which has to be there before anything here is asked. How it is made: docs/MANHATTAN.md. */
 
 type Numbers = Int32Array | Uint16Array | Uint8Array | Int8Array;
-export type IslandLists = Record<'tiles' | 'skins' | 'tops' | 'sides' | 'corners' | 'houses' | 'tiers' | 'rings' | 'around' | 'walls' | 'looks' | 'cuts' | 'cut' | 'roofs' | 'things' | 'fronts' | 'shops' | 'said' | 'streets' | 'lines' | 'crossings' | 'chart', Numbers>;
+export type IslandLists = Record<'tiles' | 'skins' | 'tops' | 'sides' | 'corners' | 'houses' | 'tiers' | 'rings' | 'around' | 'walls' | 'looks' | 'cuts' | 'cut' | 'roofs' | 'things' | 'fronts' | 'shops' | 'said' | 'streets' | 'lines' | 'crossings' | 'chart' | 'groves' | 'treeAt' | 'treeSize', Numbers>;
 
 /** A flat piece of ground without dents. */
 export interface Piece { skin: (typeof SKIN_OF)[number]; y: number; at: number[] }
@@ -37,6 +37,8 @@ export interface IslandHouse {
   top: number;
   fronts: Front[];
 }
+/** A grown tree: where, how high and wide, and 0 a plane or an oak, 1 an elm, 2 a cherry or crabapple. */
+export interface IslandTree { x: number; z: number; high: number; wide: number; kind: 0 | 1 | 2 }
 export interface IslandTile {
   i: number; j: number;
   x0: number; z0: number; x1: number; z1: number;
@@ -44,10 +46,11 @@ export interface IslandTile {
   houses: IslandHouse[];
   props: Prop[];
   lamps: Lamp[];
+  trees: IslandTree[];
 }
 export interface IslandStreet { name: string; wide: number; way: 0 | 1 | 2; lanes: number; kind: number; level: number; line: number[] }
 
-interface Held { about: IslandAbout; l: IslandLists; tiles: Map<number, number>; starts: Record<'corner' | 'tier' | 'ring' | 'wall' | 'cuts' | 'cut' | 'roof' | 'front' | 'shop', Int32Array>; said: string[] }
+interface Held { about: IslandAbout; l: IslandLists; tiles: Map<number, number>; starts: Record<'corner' | 'tier' | 'ring' | 'wall' | 'cuts' | 'cut' | 'roof' | 'front' | 'shop' | 'tree', Int32Array>; said: string[] }
 let held: Held | null = null;
 export const islandHere = (): boolean => held !== null;
 const all = (): Held => {
@@ -86,7 +89,7 @@ export function islandFrom(about: IslandAbout, l: IslandLists): void {
     for (let k = 0; k < more; k++) code = (code << 6) | (l.said[++i] & 63);
     word += String.fromCodePoint(code);
   }
-  held = { about, l, tiles, said, starts: { corner: sums(l.sides), tier, ring, wall: sums(l.around), cuts, cut, roof: sums(l.houses, LONG_OF.houses, 10), front, shop: sums(l.fronts, LONG_OF.fronts, 5) } };
+  held = { about, l, tiles, said, starts: { corner: sums(l.sides), tier, ring, wall: sums(l.around), cuts, cut, roof: sums(l.houses, LONG_OF.houses, 10), front, shop: sums(l.fronts, LONG_OF.fronts, 5), tree: sums(l.groves ?? []) } };
 }
 
 export const tileOf = (x: number, z: number): [i: number, j: number] => [Math.floor((x - X0) / TILE), Math.floor((z - Z0) / TILE)];
@@ -96,10 +99,12 @@ export const islandTilesAll = (): [i: number, j: number][] => [...all().tiles.ke
 
 /** What stands there, by the file of its model. What has no model yet is left out. */
 const FILES: Record<string, string> = {
-  tree: 'tree', parktree: 'oldtree', lamp: 'streetlamp', signal: 'signal', hydrant: 'hydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'bin', busstop: 'busstop', bollard: 'bollard',
+  tree: 'tree', lamp: 'streetlamp', signal: 'signal', hydrant: 'hydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'bin', busstop: 'busstop', bollard: 'bollard',
   shelter: 'shelter', postbox: 'postbox', booth: 'booth', charger: 'charger', newsboxes: 'newsboxes', vending: 'vending',
 };
-export const ISLAND_PROPS = [...new Set(Object.values(FILES))];
+/** The grown trees by their kind, and their light models. See tools/forge/grove.py. */
+export const GROVE = ['oak', 'elm', 'cherry'] as const;
+export const ISLAND_PROPS = [...new Set(Object.values(FILES)), ...GROVE];
 const LAMP = 0xffc98a;
 
 const kept = new Map<number, IslandTile>();
@@ -125,15 +130,23 @@ export function islandTileAside(i: number, j: number): IslandTile | null {
 function unpack(i: number, j: number, t: number): IslandTile {
   const { l, about, starts, said } = all();
   const from = (k: number): number => l.tiles[t * LONG_OF.tiles + k], next = (t + 1) * LONG_OF.tiles < l.tiles.length ? (k: number): number => l.tiles[(t + 1) * LONG_OF.tiles + k] : (k: number): number => [0, 0, l.skins.length, l.houses.length / LONG_OF.houses, l.things.length / LONG_OF.things][k];
-  const pieces: Piece[] = [], houses: IslandHouse[] = [], props: Prop[] = [], lamps: Lamp[] = [];
+  const pieces: Piece[] = [], houses: IslandHouse[] = [], props: Prop[] = [], lamps: Lamp[] = [], trees: IslandTree[] = [];
+  // A file from before the trees has none of these lists.
+  for (let n = starts.tree[t] ?? 0; n < (starts.tree[t + 1] ?? 0); n++) {
+    trees.push({ x: X0 + i * TILE + l.treeAt[n * 2] * TREE_STEP, z: Z0 + j * TILE + l.treeAt[n * 2 + 1] * TREE_STEP, high: l.treeSize[n * 3] * TREE_STEP, wide: l.treeSize[n * 3 + 1] * TREE_STEP, kind: l.treeSize[n * 3 + 2] as 0 | 1 | 2 });
+  }
   for (let p = from(2); p < next(2); p++) pieces.push({ skin: SKIN_OF[l.skins[p]], y: l.tops[p] / 100, at: Array.from(l.corners.subarray(starts.corner[p] * 2, starts.corner[p + 1] * 2), (v) => v * STEP) });
   for (let h = from(3); h < next(3); h++) houses.push(houseAt(h));
   for (let q = from(4); q < next(4); q++) {
     const [kind, x, z, turn, size] = l.things.subarray(q * LONG_OF.things, (q + 1) * LONG_OF.things), what = about.things[kind], file = FILES[what];
     if (what === 'lamp') lamps.push({ x: x * STEP, z: z * STEP, turn, color: LAMP });
-    if (file) props.push({ file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
+    // A street tree that has grown up is a plane, now and then an elm, with its crown as wide as such trees are.
+    if (what === 'tree' && size >= GROWN) {
+      const high = (size / 100) * YOUNG;
+      trees.push({ x: x * STEP, z: z * STEP, high, wide: Math.min(14, high * 0.62), kind: (x * 7 + z * 13) % 11 === 0 ? 1 : 0 });
+    } else if (file) props.push({ file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
   }
-  return { i, j, x0: X0 + i * TILE, z0: Z0 + j * TILE, x1: X0 + (i + 1) * TILE, z1: Z0 + (j + 1) * TILE, pieces, houses, props, lamps };
+  return { i, j, x0: X0 + i * TILE, z0: Z0 + j * TILE, x1: X0 + (i + 1) * TILE, z1: Z0 + (j + 1) * TILE, pieces, houses, props, lamps, trees };
 
   function houseAt(h: number): IslandHouse {
     const [ax, az, , turn, make, wall, year, floors, kind, , , id] = l.houses.subarray(h * LONG_OF.houses, (h + 1) * LONG_OF.houses);
@@ -212,6 +225,11 @@ function solidsOf(i: number, j: number): readonly Box[] {
       for (const q of h.tiers) if (q.y1 - q.y0 > 0.2) for (const p of q.parts) out.push({ ...around(p, h.x, h.z), y0: q.y0 < 1 ? -1 : q.y0, y1: q.y1, skin: 'plaster', hidden: true });
     }
     for (const p of t.props) out.push(...footOf(p));
+    // Trunks. A crown is no wall: one flies and climbs through it.
+    for (const { x, z, high } of t.trees) {
+      const r = Math.max(0.12, Math.min(0.55, high * 0.018));
+      out.push({ x0: x - r, z0: z - r, x1: x + r, z1: z + r, y0: -0.2, y1: Math.min(6, high * 0.35), skin: 'plaster', hidden: true });
+    }
   }
   solids.set(key, (s = out));
   if (solids.size > 30) solids.delete(solids.keys().next().value!);

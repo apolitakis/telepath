@@ -1,8 +1,9 @@
-import { DataTexture, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, NearestFilter, PlaneGeometry, BufferAttribute, RedFormat, ShaderMaterial, Sphere, Vector3, type IUniform, type WebGLRenderer } from 'three';
+import { DataTexture, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, PlaneGeometry, BufferAttribute, RedFormat, ShaderMaterial, Sphere, Vector3, type IUniform, type WebGLRenderer } from 'three';
 import { CELL, islandChart, LONG, TILE, WIDE, X0, Z0, type IslandTile } from '../../content/island/index.ts';
 import { base, ROOMS } from '../../lab/art/grow/glass.ts';
 import type { Solid } from '../day.ts';
 import { mileUniforms } from '../mile-light.ts';
+import { PARK } from '../markings.ts';
 import { rainOf } from '../signage.ts';
 import { floorOf, lotOf, sidesOf, wayOf } from './house.ts';
 
@@ -95,26 +96,30 @@ export class FarIsland {
   /** The ground everywhere, low enough to stay under real streets, and the rivers. Light lies on it as the picture from above has it. */
   private floor(uniforms: Record<string, IUniform>): Mesh {
     const { cells, wide, long } = islandChart();
-    const chart = new DataTexture(cells as Uint8Array<ArrayBuffer>, wide, long, RedFormat);
-    chart.minFilter = chart.magFilter = NearestFilter;
-    chart.needsUpdate = true;
-    // Once more as land alone, which fades at the shore instead of ending in stairs.
+    // The land alone, which fades at the shore instead of ending in stairs.
     const shore = new DataTexture(Uint8Array.from(cells, (v) => (v ? 255 : 0)), wide, long, RedFormat);
     shore.minFilter = shore.magFilter = LinearFilter;
     shore.needsUpdate = true;
+    // Where it is green and where it is road, each on its own, so that their edges run smoothly too.
+    const soft = (what: number): DataTexture => {
+      const t = new DataTexture(Uint8Array.from(cells, (v) => (v === what ? 255 : 0)), wide, long, RedFormat);
+      t.minFilter = t.magFilter = LinearFilter;
+      t.needsUpdate = true;
+      return t;
+    };
     const g = new PlaneGeometry(WIDE * TILE + 24000, LONG * TILE + 24000, 24, 48);
     g.rotateX(-Math.PI / 2);
     g.translate(X0 + (WIDE * TILE) / 2, -3.2, Z0 + (LONG * TILE) / 2);
     const mesh = new Mesh(g, new ShaderMaterial({
-      glslVersion: GLSL3, uniforms: { ...uniforms, chart: { value: chart }, shore: { value: shore } },
+      glslVersion: GLSL3, uniforms: { ...uniforms, shore: { value: shore }, green: { value: soft(3) }, asphalt: { value: soft(2) } },
       vertexShader: 'out vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `${base(true)}
         in vec3 vWorld;
-        uniform sampler2D chart, shore;
+        uniform sampler2D shore, green, asphalt;
+        ${PARK}
         void main() {
           vec2 p = vWorld.xz, k = (p - vec2(${X0.toFixed(1)}, ${Z0.toFixed(1)})) / vec2(${(wide * CELL).toFixed(1)}, ${(long * CELL).toFixed(1)});
           bool on = k.x > 0.0 && k.y > 0.0 && k.x < 1.0 && k.y < 1.0;
-          float what = on ? texture(chart, k).r * 255.0 : 0.0;
           vec3 eye = cameraPosition - vWorld;
           float far = length(eye);
           vec3 look = eye / far, c;
@@ -131,7 +136,11 @@ export class FarIsland {
             c = vec3(0.003, 0.0045, 0.006) + (skyGlow(way) + town) * edge + mileAt(p, 3.0) * 0.02;
           } else {
             float wet = value(p / 13.0, ivec2(9999), 3);
-            vec3 stone = what > 2.5 ? vec3(0.02, 0.03, 0.014) : what > 1.5 ? vec3(0.07) : vec3(0.1, 0.096, 0.09);
+            // The chart's cells are 10 m: its edges are pushed about so that no squares show.
+            vec2 push = vec2(parkNoise(p / 11.0), parkNoise(p / 11.0 + 31.0)) - 0.5;
+            vec2 at = k + push * 9.0 / vec2(${(wide * CELL).toFixed(1)}, ${(long * CELL).toFixed(1)});
+            float road = smoothstep(0.4, 0.6, texture(asphalt, at).r), park = smoothstep(0.38, 0.58, texture(green, at).r);
+            vec3 stone = mix(mix(vec3(0.1, 0.096, 0.09), vec3(0.07), road), parkGreen(p), park);
             vec3 day = dayHow.x > 0.0 ? dayFrom(dayMile(vec3(p.x, 3.0, p.y)), vec3(0.0, 1.0, 0.0)) : vec3(0.0);
             c = stone * (0.6 + 0.8 * wet) * (mileHere(p) + mileAt(p, 5.0) * 0.3 + mileSmog(0.0, 1.0) + sunOn(vec3(p.x, 0.0, p.y), vec3(0.0, 1.0, 0.0)) + day);
           }

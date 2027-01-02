@@ -30,6 +30,19 @@ describe.skipIf(!existsSync(FILE))('the island', () => {
     }
     expect(many).toBeGreaterThan(45_000);
   });
+  it('has about the trees of Central Park, and trunks in the way', () => {
+    let many = 0;
+    for (const [i, j] of islandTilesAll()) for (const t of islandTile(i, j)!.trees) {
+      // The park's outline, roughly, in the game's frame.
+      if (t.x > -760 && t.x < 70 && t.z > -6180 && t.z < -2080) many++;
+      expect(t.high).toBeGreaterThanOrEqual(3);
+      expect(t.high).toBeLessThanOrEqual(45);
+    }
+    expect(many).toBeGreaterThan(14_000);
+    expect(many).toBeLessThan(24_000);
+    const [i, j] = tileOf(-200, -2700), tree = islandTile(i, j)!.trees[0];
+    expect(islandTiles(tree.x, tree.z).some((l) => l.some((b) => b.x0 < tree.x && b.x1 > tree.x && b.z0 < tree.z && b.z1 > tree.z && b.y1 > 1))).toBe(true);
+  });
   it('gives the same lists for the same place', () => {
     expect(islandTiles(10, 10)[0]).toBe(islandTiles(12, 10)[0]);
   });

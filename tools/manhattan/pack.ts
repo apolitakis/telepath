@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { deflateSync } from 'node:zlib';
 import { ShapeUtils, Vector2 } from 'three';
-import { CELL, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, WIDE, X0, Z0, type IslandAbout } from '../../src/content/island/form.ts';
+import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, YOUNG, X0, Z0, type IslandAbout } from '../../src/content/island/form.ts';
 import { packed, sealed, type List } from '../../src/landmarks/pack.ts';
 
 const DATA = process.argv[2] ?? process.env.MANHATTAN ?? `${homedir()}/ny`;
@@ -13,6 +13,9 @@ interface House { id: number; at: [number, number]; g: number; make: string; wal
 const houses = read<House[]>('houses');
 const ground = read<{ tiles: Record<string, { pieces: [string, number, number[]][] }>; streets: { name: string; width: number; way: string; lanes: number; kind: number; level?: number[]; line: number[] }[]; crossings: [number, number, number, number][] }>('ground');
 const things = read<{ tiles: Record<string, [string, number, number, number, number][]> }>('things').tiles;
+const trees = read<{ tiles: Record<string, [number, number, number, number, number][]>; street: [number, number, number][] }>('trees');
+/** What the scan read of the street trees' heights, by where they stand. */
+const heights = new Map(trees.street.map(([x, z, h]) => [`${x.toFixed(2)} ${z.toFixed(2)}`, h]));
 const shops = read<Record<string, { fronts: { wall: [number, number, number, number]; shops: [number, number, string, string, boolean][] }[] }>>('shops');
 
 const step = (v: number): number => Math.round(v / STEP);
@@ -57,13 +60,14 @@ const names = (all: Iterable<string>): string[] => {
   return [...many].toSorted((a, b) => b[1] - a[1]).map(([a]) => a);
 };
 const about: IslandAbout = {
-  things: names(Object.values(things).flatMap((t) => t.map((q) => q[0]))), trades: names(Object.values(shops).flatMap((s) => s.fronts.flatMap((f) => f.shops.map((q) => q[2])))),
+  things: names(Object.values(things).flatMap((t) => t.map((q) => q[0]).filter((k) => k !== 'parktree'))), trades: names(Object.values(shops).flatMap((s) => s.fronts.flatMap((f) => f.shops.map((q) => q[2])))),
   streets: names(ground.streets.map((s) => s.name)), classes: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', chart: [(WIDE * TILE) / CELL, (LONG * TILE) / CELL],
   from: ['New York City Open Data', 'NOAA 2017 NYC topobathy lidar', 'Overture Maps, OpenStreetMap contributors'],
 };
 
 const tiles: number[] = [], skins: number[] = [], tops: number[] = [], many: number[] = [], sides: number[] = [], corners: number[] = [];
 const house: number[] = [], tiers: number[] = [], rings: number[] = [], around: number[] = [], walls: number[] = [], looks: number[] = [], cuts: number[] = [], cut: number[] = [], roofs: number[] = [];
+const groves: number[] = [], treeAt: number[] = [], treeSize: number[] = [];
 const thing: number[] = [], fronts: number[] = [], shop: number[] = [], said: string[] = [];
 const chart = new Uint8Array(about.chart[0] * about.chart[1]);
 /** Paints a part into the chart, by the middle of every cell. */
@@ -84,8 +88,16 @@ const homes = new Map<string, House[]>();
 for (const h of houses) { const k = key(...h.at); homes.set(k, [...(homes.get(k) ?? []), h]); }
 let [pieces, stood, put, lost] = [0, 0, 0, 0];
 for (let j = 0; j < LONG; j++) for (let i = 0; i < WIDE; i++) {
-  const k = `${i},${j}`, own = homes.get(k) ?? [], g = ground.tiles[k]?.pieces ?? [], t = things[k] ?? [];
-  if (!own.length && !g.length) continue;
+  const k = `${i},${j}`, own = homes.get(k) ?? [], g = ground.tiles[k]?.pieces ?? [], t = (things[k] ?? []).filter((q) => q[0] !== 'parktree');
+  // In rows ten meters wide, there and back, so that each tree is a short step from the one before.
+  const row = (q: [number, ...number[]]): number => Math.floor((q[0] - X0) / 10);
+  const grove = (trees.tiles[k] ?? []).toSorted((a, b) => row(a) - row(b) || (row(a) % 2 ? b[1] - a[1] : a[1] - b[1]));
+  if (!own.length && !g.length && !grove.length) continue;
+  groves.push(grove.length);
+  for (const [x, z, high, wide, kind] of grove) {
+    treeAt.push(Math.round((x - X0 - i * TILE) / TREE_STEP), Math.round((z - Z0 - j * TILE) / TREE_STEP));
+    treeSize.push(Math.round(high / TREE_STEP), Math.round(wide / TREE_STEP), kind);
+  }
   tiles.push(i, j, pieces, stood, put, 0);
   for (const [skin, top, q] of g) {
     const what = SKIN_OF.indexOf(skin as (typeof SKIN_OF)[number]);
@@ -136,7 +148,13 @@ for (let j = 0; j < LONG; j++) for (let i = 0; i < WIDE; i++) {
     }
     stood++;
   }
-  for (const [kind, x, z, way, size] of t) { thing.push(about.things.indexOf(kind), step(x), step(z), Math.round(way), Math.round(size * 100)); put++; }
+  for (const [kind, x, z, way, size] of t) {
+    // Street trees are as high as the scan saw them. Where it saw nothing they stay young.
+    const high = kind === 'tree' ? heights.get(`${x.toFixed(2)} ${z.toFixed(2)}`) : undefined;
+    const now = kind !== 'tree' ? Math.round(size * 100) : high ? Math.round(Math.max(0.6, Math.min(5, high / YOUNG)) * 100) : Math.min(GROWN - 20, Math.round(size * 100));
+    thing.push(about.things.indexOf(kind), step(x), step(z), Math.round(way), now);
+    put++;
+  }
 }
 many.push(0);
 const line: number[] = [], street: number[] = [];
@@ -154,6 +172,7 @@ const lists: Record<string, readonly [List, number]> = {
   cuts: [Uint16Array.from(cuts), 1], cut: [Uint16Array.from(cut), 1], roofs: [i32(roofs), LONG_OF.roofs], things: [i32(thing), LONG_OF.things],
   fronts: [i32(fronts), LONG_OF.fronts], shops: [i32(shop), LONG_OF.shops], said: [new Uint8Array(new TextEncoder().encode(said.join('\n'))), 1],
   streets: [i32(street), LONG_OF.streets], lines: [i32(line), 2], crossings: [i32(ground.crossings.flat().map(step)), LONG_OF.crossings], chart: [chart, 1],
+  groves: [i32(groves), LONG_OF.groves], treeAt: [i32(treeAt), LONG_OF.treeAt], treeSize: [u8(treeSize), LONG_OF.treeSize],
 };
 for (const [name, [list, stride]] of Object.entries(lists)) {
   const one = deflateSync(packed({}, { [name]: [list, stride] }), { level: 9 });
@@ -162,4 +181,4 @@ for (const [name, [list, stride]] of Object.entries(lists)) {
 const file = sealed(packed(about, lists), (b) => deflateSync(b, { level: 9 }));
 mkdirSync('public/manhattan', { recursive: true });
 writeFileSync('public/manhattan/island.ktx2', file);
-console.log(`${stood} houses, ${pieces} pieces of ground, ${put} things, ${said.length} shops, ${lost} lost, ${(file.length / 1e6).toFixed(2)} MB`);
+console.log(`${stood} houses, ${pieces} pieces of ground, ${put} things, ${said.length} shops, ${treeSize.length / 3} trees, ${lost} lost, ${(file.length / 1e6).toFixed(2)} MB`);

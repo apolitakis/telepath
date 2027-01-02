@@ -7,6 +7,11 @@ export const TILE = 400, X0 = -4200, Z0 = -16400, WIDE = 20, LONG = 61;
 /** One cell of the chart, in meters. */
 export const CELL = 10;
 
+/** Trees stand on whole steps of 20 cm, and their sizes are kept in them too. 0 is a plane or an oak, 1 an elm, 2 a cherry or crabapple. */
+export const TREE_STEP = 0.2;
+/** A street tree is `thing` size times this high. From GROWN on it is drawn and read as a grown tree, not as a young one on its stakes. */
+export const YOUNG = 6, GROWN = 150;
+
 export const MAKES = ['brick', 'apartment', 'stone', 'brown', 'flats', 'fine', 'slabs', 'deco', 'shed', 'estate', 'bands', 'iron', 'mill', 'heavy', 'black'] as const;
 export type IslandMake = (typeof MAKES)[number];
 export const SKIN_OF = ['road', 'paving', 'leaf', 'path', 'water', 'floor'] as const;
@@ -33,6 +38,10 @@ export const LONG_OF = {
   /** name, width in cm, way, lanes, kind, corners. */
   streets: 6,
   crossings: 4,
+  /** How many trees each tile has, in the order of the tiles. Then each tree: x and z from the tile's corner, and height, crown width, kind. */
+  groves: 1,
+  treeAt: 2,
+  treeSize: 3,
 } as const;
 
 export interface IslandAbout {

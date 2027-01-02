@@ -41,7 +41,7 @@ export interface Area {
   /** The street as one big room, for mirrors: its corners, and from where it is seen. */
   mirror: (y: number, z: number) => { lo: V3; hi: V3; eye: V3 };
   /** How high the wet ground lies for somebody who stands here. */
-  wet: (y: number, z: number) => number;
+  wet: (y: number, z: number, x: number) => number;
   /** Half the square of ground that shadow maps cover, and its middle. */
   shade: { half: number; x: number; z: number };
   shines: readonly Shine[];

@@ -1,6 +1,6 @@
 import type { Area, AreaRoom, Lane } from './area.ts';
 import { AW, BOOTHS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, RACK, ROAD, SHELTERS, SIGNALS, STOOD, TRADES, TREES, WALK } from './district.ts';
-import { SKY_SHINES, SKY_VENTS, SKYDECK } from './skydeck.ts';
+import { SKY, SKY_SHINES, SKY_VENTS, SKYDECK } from './skydeck.ts';
 import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.ts';
 
 /** The crossing by night: what shines in it, what its rooms are made of, and the towers on it and around it. */
@@ -230,7 +230,7 @@ export const CROSSING: Area = {
   // Up on the skywalk nobody sees the lamps under it.
   // And up on the roof, everything is far away.
   mirror: (y) => y > 60 ? { lo: [-60, 20, -130], hi: [110, 220, 60], eye: [20.75, SKYDECK + 2.2, -33] } : ({ lo: [-AW, ROAD, -CW - 14], hi: [AW, 24, CW + 14], eye: [0, y > 6.4 ? 7.6 : 2.6, 0] }),
-  wet: (y) => (y > 60 ? SKYDECK : y < -2 ? DEEP : ROAD),
+  wet: (y, z, x) => (y > SKYDECK - 3 && Math.hypot(x - SKY.x, z - SKY.z) < 45 ? SKYDECK : y < -2 ? DEEP : ROAD),
   shade: { half: 86, x: 0, z: 0 },
   shines: SHINES, props: PROPS, vents: VENTS, mists: MISTS, lanes: LANES, farSigns: FAR_SIGNS, towers: TOWERS, middle: [0, 0], mile: true,
 };

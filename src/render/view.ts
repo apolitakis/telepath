@@ -420,7 +420,7 @@ export class View {
     this.camera.rotation.set(eyes.pitch + Math.sin(seconds * 71) * rattle, eyes.yaw + Math.sin(seconds * 83) * rattle, eyes.roll, 'YXZ');
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
-    this.wet.y = wet.wetLevel.value = this.stage.area.wet(eyes.y, eyes.z);
+    this.wet.y = wet.wetLevel.value = this.stage.area.wet(eyes.y, eyes.z, eyes.x);
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
     const dim = this.sun.brightness(eyes.x, eyes.y, eyes.z);

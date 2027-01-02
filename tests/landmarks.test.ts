@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { mile } from '../src/content/mile/index.ts';
@@ -11,6 +11,7 @@ it.each(LANDMARKS)('$name has a floor under every place', async (l) => {
   const file = readFileSync(`art/landmarks/${l.id}.ktx2`);
   const { about, lists } = await opened<About>(new Uint8Array(file).buffer);
   const ground = new Ground(about, lists, l);
+  for (const { who } of about.people) expect(existsSync(`public/people/${who}.glb`), `${who} exists`).toBe(true);
   for (const v of l.views) {
     if (v.around || v.name === 'The Arches') continue;
     const walker = new Walker(), eye = new Vector3(...(v.feet ?? v.at)).add(new Vector3(l.at[0], 0, l.at[1]));

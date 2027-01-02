@@ -15,6 +15,9 @@ const hue = (t: number): number => { const c = [[0x28, 0x70, 0xff], [0x30, 0xc8,
 /** The cloth between the two front edges: s across, y up. It bellies out between its bows. */
 const cloth = (s: number, y: number): P3 => { const [x, z] = inner(y, 1), u = s * 2 - 1, w = x + 0.4; return [u * w, y, z + (1 - u * u) * (2.2 + w * 0.3) + 0.5 * Math.abs(Math.sin(((y - BASE) / (FLOOR * 6)) * Math.PI)) * (1 - u ** 4)]; };
 
+/** The rooms in both wings, which nobody can enter: tools/landmarks/boxes.ts. */
+export const solid = (y: number): P2[][] => y < BASE || y > TOP ? [] : [-1, 1].flatMap((s): P2[][] => { const i = inner(y, s); return [[outer(y, s), [0, BACK], [0, INNER - 0.8], ...(i[1] > INNER + 0.5 ? [[i[0] + s * 1.1, i[1] - 0.8] as P2] : [])]]; });
+
 export function build(m: Mason): void {
   m.pen.dirt = 0.08;
   hasPalm(m, 'palm', 7, 6); hasPalm(m, 'palm2', 5.4, 21); hasBush(m, 'bush', 0.55, 240, 4, 0.08); hasTuft(m, 'reed', 0.9, 0.5, 80, 5);
@@ -151,10 +154,13 @@ function sky(m: Mason): void {
     m.light(GOLD, 3.4, 6).wall(oval(1.035), Y + 4.3, Y + 4.42, false, true, true); m.light(SKY, 3.4, 5).wall(oval(1.025), Y - 0.1, Y + 0.02, false, true, true);
     m.use('carpet', 0x8c4038, { dirt: 0 }).plate(oval(0.99), Y + 0.03); m.use('veneer', 0xa87c50, { dirt: 0 }).plate(oval(1), Y + 4.18, [], false);
     for (let i = 0; i < 26; i++) { const a = i * 0.2417, k = i % 2 ? 0.8 : 0.5; m.light(GOLD, 7, 24).plate(circle(0.15, 10, Math.sin(a) * 19 * k, Zc + Math.cos(a) * 7.4 * k), Y + 4.17, [], false); }
-    m.use('paint', 0xd8a850, { metal: 0.9, rough: 0.45, dirt: 0 }); for (let i = 0; i < 24; i++) { const p = oval(1.005)[i * 2]; m.box(p[0] - 0.05, Y, p[1] - 0.05, p[0] + 0.05, Y + 4.2, p[1] + 0.05, 0); }
+    m.use('paint', 0xd8a850, { metal: 0.9, rough: 0.45, dirt: 0 }); for (let i = 0; i < 24; i++) { if (i === 6) continue; const p = oval(1.005)[i * 2]; m.box(p[0] - 0.05, Y, p[1] - 0.05, p[0] + 0.05, Y + 4.2, p[1] + 0.05, 0); }
     m.use('veneer', 0x8a5c34, { dirt: 0 }).lathe([[3, 0], [3, 4.15]], 0, Y, BACK - 2, 40); m.light(GOLD, 3, 5).lathe([[3.03, 2.6], [3.03, 2.68]], 0, Y, BACK - 2, 40);
   });
-  const o = oval(1); for (let i = 0; i < 48; i++) m.pane(at(o[i], Y + 0.05), at(o[(i + 1) % 48], Y + 0.05), at(o[(i + 1) % 48], Y + 4.2), at(o[i], Y + 4.2));
+  // At its east end the glass is open, and a small terrace lets people land.
+  m.section('dining', 1e9, 1, () => { m.use('planks', 0xa08060, { dirt: 0.08 }).box(18, Y - 0.25, Zc - 2.5, 24, Y + 0.03, Zc + 2.5, 0.02); m.light(SKY, 3.4, 5).box(24, Y - 0.2, Zc - 2.4, 24.03, Y - 0.1, Zc + 2.4, 0, 'x'); m.use('paint', 0xf0f2f2, { dirt: 0.06 }); for (const s of [-1, 1]) m.tube([[23.4, Y - 0.25, Zc + s * 2], [15.5, Y - 2.1, Zc + s * 1.2]], 0.12, 8); });
+  m.section('rails', 500, 1.4, () => { rail(m, [[19.2, Zc - 2.4], [23.9, Zc - 2.4], [23.9, Zc + 2.4], [19.2, Zc + 2.4]], Y + 0.03, false, SKY); });
+  const o = oval(1); for (let i = 0; i < 48; i++) if (i < 10 || i > 13) m.pane(at(o[i], Y + 0.05), at(o[(i + 1) % 48], Y + 0.05), at(o[(i + 1) % 48], Y + 4.2), at(o[i], Y + 4.2));
   for (let i = 0; i < 12; i++) { const a = i * 0.5236 + 0.26, [u, w] = [Math.sin(a) * 15.6, Zc + Math.cos(a) * 5.4]; if (Math.hypot(u, w - BACK + 2) > 4) m.copy('table', u, Y + 0.04, w, (i * 47) % 360); }
   for (const [who, u, w, d] of [['clerk', -5, Zc + 3, 60], ['passer', 12, Zc - 1, 200], ['cook', 4.4, Zc + 1.6, -40]] as const) m.place(who, u, Y + 0.04, w, d);
 }

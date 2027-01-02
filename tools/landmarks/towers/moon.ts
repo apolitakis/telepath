@@ -10,6 +10,21 @@ const PALE = 0xe8f0ff, BLUE = 0x58a0ff, WARM = 0xffcf90, PINK = 0xff5c98;
 /** The columns of the cage, each a bundle of four. */
 const POSTS: readonly P2[] = [[-17, -8], [-17, 8], [21, -8], [21, 8]];
 
+/** Where the escalators begin and end, the deck they lead to, and the stairs from there to the moon: where, from, to, and which way they climb. */
+const RIDE: readonly [P3, P3] = [[23.5, 0.4, 32], [-11, HALLS[0] + 0.1, 15]];
+const LANDING: P2[] = [[-19, 18.5], [-11.85, 18.5], [-11.85, 16.75], [-10.2, 13.2], [-8, 13.2], [-8, 10.7], [-19, 10.7]];
+/** Half the length of a flight on the ground. */
+const RUN = 4.1;
+const FLIGHTS = [[-22.6, 44, 51, -1], [-19.5, 51, 58, 1], [-22.6, 58, 64, -1], [-19.5, 64, 70, 1]] as const;
+/** Slopes that people climb, each as its height at a place: tools/landmarks/boxes.ts. */
+export const ramps: readonly ((x: number, z: number) => number | null)[] = [
+  (x, z) => {
+    const [a, b] = RIDE, [dx, dz] = [b[0] - a[0], b[2] - a[2]], long = Math.hypot(dx, dz), t = ((x - a[0]) * dx + (z - a[2]) * dz) / long ** 2, s = ((x - a[0]) * -dz + (z - a[2]) * dx) / long;
+    return t < -0.012 || t > 1.02 || Math.abs(s) > 1.5 ? null : Math.min(HALLS[0], Math.max(0.08, a[1] + (b[1] - a[1]) * t));
+  },
+  ...FLIGHTS.map(([x0, y0, y1, way]) => (x: number, z: number): number | null => Math.abs(x - x0) > 1.15 || Math.abs(z) > RUN + 0.3 ? null : y0 + Math.min(1, Math.max(0, (z * way + RUN) / (2 * RUN))) * (y1 - y0)),
+];
+
 export function build(m: Mason): void {
   m.pen.dirt = 0.12;
   hasTree(m, 'tree', 6.4, 91, 0.15, 2400, 90); hasBush(m, 'bush', 0.5, 220, 4, 0.08); hasTuft(m, 'reed', 0.9, 0.5, 80, 5);
@@ -41,19 +56,19 @@ function house(m: Mason, { x, w, d, floors }: typeof L, n: number): void {
 }
 
 /** A corridor: a long box of glass with a floor one can walk and frames every four meters. */
-function corridor(m: Mason, y: number, z: number, x0: number, x1: number): void {
+function corridor(m: Mason, y: number, z: number, x0: number, x1: number, open: readonly string[] = []): void {
   const H = 3.4, n = Math.round((x1 - x0) / 4);
-  for (let i = 0; i < n; i++) { const [a, b] = [x0 + ((x1 - x0) * i) / n, x0 + ((x1 - x0) * (i + 1)) / n]; for (const s of [-1, 1]) { const q = z + s * TUBE; if (s > 0) m.pane([a, y + 0.05, q], [b, y + 0.05, q], [b, y + H, q], [a, y + H, q]); else m.pane([b, y + 0.05, q], [a, y + 0.05, q], [a, y + H, q], [b, y + H, q]); } }
+  for (let i = 0; i < n; i++) { const [a, b] = [x0 + ((x1 - x0) * i) / n, x0 + ((x1 - x0) * (i + 1)) / n]; for (const s of [-1, 1]) { if (open.includes(`${s} ${i}`)) continue; const q = z + s * TUBE; if (s > 0) m.pane([a, y + 0.05, q], [b, y + 0.05, q], [b, y + H, q], [a, y + H, q]); else m.pane([b, y + 0.05, q], [a, y + 0.05, q], [a, y + H, q], [b, y + H, q]); } }
   m.section('cage', 1e9, 1.5, () => {
     m.use('steel', 0xd4dae0, { dirt: 0.1, rough: 0.6 }).box(x0, y - 0.7, z - TUBE - 0.15, x1, y - 0.04, z + TUBE + 0.15, 0.02, 'xX').box(x0, y + H, z - TUBE - 0.15, x1, y + H + 0.4, z + TUBE + 0.15, 0.02, 'xX');
-    for (let i = 0; i <= n; i++) { const a = x0 + ((x1 - x0) * i) / n; for (const s of [-1, 1]) { m.box(a - 0.09, y, z + s * (TUBE + 0.06) - 0.09, a + 0.09, y + H, z + s * (TUBE + 0.06) + 0.09, 0, 'yY'); if (i < n && i % 2 === (s > 0 ? 0 : 1)) m.tube([[a, y, z + s * (TUBE + 0.14)], [a + (x1 - x0) / n, y + H, z + s * (TUBE + 0.14)]], 0.05, 7, 0, false); } }
+    for (let i = 0; i <= n; i++) { const a = x0 + ((x1 - x0) * i) / n; for (const s of [-1, 1]) { m.box(a - 0.09, y, z + s * (TUBE + 0.06) - 0.09, a + 0.09, y + H, z + s * (TUBE + 0.06) + 0.09, 0, 'yY'); if (i < n && i % 2 === (s > 0 ? 0 : 1) && !open.includes(`${s} ${i}`)) m.tube([[a, y, z + s * (TUBE + 0.14)], [a + (x1 - x0) / n, y + H, z + s * (TUBE + 0.14)]], 0.05, 7, 0, false); } }
     m.light(BLUE, 3.4, 5).box(x0, y - 0.74, z - 0.12, x1, y - 0.7, z + 0.12, 0, 'Yx');
   });
   m.section('way', 300, 1.5, () => { m.use('carpet', 0x3c4450, { dirt: 0.05 }).plate(rect(x0, z - TUBE, x1, z + TUBE), y); for (let i = 0; i < n; i++) m.light(PALE, 5, 6).box(x0 + ((i + 0.3) * (x1 - x0)) / n, y + H - 0.05, z - 0.07, x0 + ((i + 0.7) * (x1 - x0)) / n, y + H - 0.01, z + 0.07, 0, 'Y'); });
 }
 
 function cage(m: Mason): void {
-  for (const y of HALLS) for (const z of [-8, 8]) corridor(m, y, z, IN, OUT);
+  for (const y of HALLS) for (const z of [-8, 8]) corridor(m, y, z, IN, OUT, z < 0 ? [] : y === HALLS[0] ? ['1 3', '-1 0'] : y === HALLS[1] ? ['-1 0', '-1 1'] : []); // Doors to the deck of the escalators and to the stairs.
   m.section('cage', 1e9, 2.4, () => {
     for (const [x, z] of POSTS) {
       for (const [a, b] of [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]]) m.use('steel', 0xd4dae0, { dirt: 0.12, rough: 0.6 }).tube([[x + a, 0, z + (z > 0 ? 3.9 : -3.9) + b], [x + a, 96, z + (z > 0 ? 3.9 : -3.9) + b]], 0.28, 12);
@@ -98,9 +113,11 @@ function bar(m: Mason): void {
     m.use('terrazzo', 0x4c5874, { kind: 'polished', dirt: 0 }).plate(circle(r + 1.2, 72, MX, 0), y);
     // The dome. Its lower edge glows, as the sky does an hour after the sun is down.
     m.use('plaster', 0x3450a0, { dirt: 0 }); m.sheet(64, 18, (s, t) => { const a = -s * 6.283, h = BAR + 5.7 - MY + t * (inner - (BAR + 5.7 - MY)), q = Math.sqrt(Math.max(0, inner * inner - h * h)); return [MX + Math.sin(a) * q, MY + h, Math.cos(a) * q]; });
-    m.use('veneer', 0x8a6444, { dirt: 0 }).sheet(72, 4, (s, t) => { const a = -(0.69 + s * (6.283 - 1.38)), h = BAR - MY + t * 5.7, q = Math.sqrt(inner * inner - h * h); return [MX + Math.sin(a) * q, MY + h, Math.cos(a) * q]; });
+    // A wall of wood all around but for the window, with a door at both sides where the corridors come in.
+    m.use('veneer', 0x8a6444, { dirt: 0 });
+    for (const [a0, a1, low] of [[0.69, 1.41, 0], [1.41, 1.732, 3.3], [1.732, 4.551, 0], [4.551, 4.873, 3.3], [4.873, 5.593, 0]]) m.sheet(Math.ceil((a1 - a0) * 15), 4, (s, t) => { const a = -(a0 + s * (a1 - a0)), h = BAR + low - MY + t * (5.7 - low), q = Math.sqrt(inner * inner - h * h); return [MX + Math.sin(a) * q, MY + h, Math.cos(a) * q]; });
     const cove = (h: number, a: number, q = inner - 0.25): P3 => { const k = Math.sqrt(q * q - (h - MY) ** 2); return [MX + Math.sin(a) * k, h, Math.cos(a) * k]; };
-    m.light(0x6c8cff, 3, 14); m.tube(Array.from({ length: 73 }, (_, i) => cove(BAR + 5.75, (i / 72) * 6.283)), 0.05, 6, 0, false); m.light(WARM, 3, 12).tube(Array.from({ length: 49 }, (_, i) => cove(BAR + 0.12, 0.72 + (i / 48) * 4.84)), 0.03, 6, 0, false);
+    m.light(0x6c8cff, 3, 14); m.tube(Array.from({ length: 73 }, (_, i) => cove(BAR + 5.75, (i / 72) * 6.283)), 0.05, 6, 0, false); m.light(WARM, 3, 12); for (const [a0, a1] of [[0.72, 1.41], [1.732, 4.551], [4.873, 5.56]]) m.tube(Array.from({ length: 25 }, (_, i) => cove(BAR + 0.12, a0 + (i / 24) * (a1 - a0))), 0.03, 6, 0, false);
     // Stars: many small, some large, and a band of them for the Milky Way.
     for (let i = 0; i < 620; i++) { let a = rnd() * 6.283, u = rnd() ** 0.8; if (i % 2) { const t = rnd() * 2 - 1; a = t > 0 ? 0.8 : 3.94; u = 1 - Math.abs(t) * 0.9; a += (rnd() - 0.5) * 0.5 / Math.max(0.25, Math.sqrt(1 - u * u)); } const h = BAR + 6.1 - MY + u * (inner - 0.15 - (BAR + 6.1 - MY)), q = Math.sqrt(Math.max(0, (inner - 0.1) ** 2 - h * h)), s = 0.014 + 0.05 * rnd() ** 5, [px, py, pz] = [MX + Math.sin(a) * q, MY + h, Math.cos(a) * q]; m.light([PALE, 0xfff0d0, 0xb8d0ff, 0xffd0a0][Math.floor(rnd() * 4)], 5, 2, rnd() < 0.1 ? 'blink' : 'burn').box(px - s, py - s, pz - s, px + s, py + s, pz + s, 0, 'Y'); }
     // The ring bar, with the earth over it.
@@ -116,25 +133,25 @@ function bar(m: Mason): void {
   });
   for (let i = 0; i < 13; i++) { const a = 0.55 + (i / 12) * 5.18; m.copy('stool', MX + Math.sin(a) * 3.85, y, -2.5 + Math.cos(a) * 3.85); }
   for (const s of [-1, 1]) { for (const a of [0.95, 1.95, 2.3]) m.copy('table', MX + Math.sin(a) * s * (r - 2.4), y, Math.cos(a) * (r - 2.4), rnd() * 360); m.copy('table', MX + s * 3.4, y, 7.4, rnd() * 360); }
-  m.place('cook', MX + 0.9, y, -0.9, 20); m.place('passer', MX - 4.4, y, 0.4, 130); m.place('passer', MX + 1.8, y, 9.4, 15); m.place('hacker', MX + 4.2, y, -4.8, 300);
+  m.place('cook', MX + 0.9, y, -0.9, 20); m.place('passer', MX - 4.4, y, 0.4, 130); m.place('passer', MX + 1.8, y, 9.4, 15); m.place('courier', MX + 4.2, y, -4.8, 300);
   // Arms to both houses at the height of its floor. On the left, stairs in the cage lead there from the lowest corridor.
   corridor(m, y, 0, -16.2, MX - r - 0.5); corridor(m, y, 0, MX + r + 0.5, OUT);
   const flight = (x: number, y0: number, y1: number, way: number): void => {
-    const n = Math.round((y1 - y0) / 0.19), L = 4.6;
+    const n = Math.round((y1 - y0) / 0.19);
     m.section('cage', 1e9, 1.4, () => {
-      m.use('checker', 0xa8b0b8, { dirt: 0.1 }); for (let i = 0; i < n; i++) { const z = way * (-L + ((i + 0.5) / n) * 2 * L), h = y0 + ((i + 1) / n) * (y1 - y0); m.box(x - 1.2, h - 0.06, z - 0.17, x + 1.2, h, z + 0.17, 0.004); }
-      for (const s of [-1, 1]) { m.use('steel', 0xd4dae0, { dirt: 0.1, rough: 0.6 }).beam([x + s * 1.26, y0 - 0.1, -way * L], [x + s * 1.26, y1 - 0.1, way * L], 0.1, 0.36, 0, 0); for (const u of [0.55, 1.05]) m.tube([[x + s * 1.26, y0 + u, -way * L], [x + s * 1.26, y1 + u, way * L]], 0.03, 7, 0, false); m.light(BLUE, 3, 4).beam([x + s * 1.19, y0 - 0.2, -way * L], [x + s * 1.19, y1 - 0.2, way * L], 0.03, 0.05, 0, 0); }
+      m.use('checker', 0xa8b0b8, { dirt: 0.1 }); for (let i = 0; i < n; i++) { const z = way * (-RUN + ((i + 0.5) / n) * 2 * RUN), h = y0 + ((i + 1) / n) * (y1 - y0); m.box(x - 1.2, h - 0.06, z - 0.17, x + 1.2, h, z + 0.17, 0.004); }
+      for (const s of [-1, 1]) { m.use('steel', 0xd4dae0, { dirt: 0.1, rough: 0.6 }).beam([x + s * 1.26, y0 - 0.1, -way * (RUN - 0.25)], [x + s * 1.26, y1 - 0.1, way * (RUN - 0.25)], 0.1, 0.36, 0, 0); for (const u of [0.55, 1.05]) m.tube([[x + s * 1.26, y0 + u, -way * (RUN - 0.25)], [x + s * 1.26, y1 + u, way * (RUN - 0.25)]], 0.03, 7, 0, false); m.light(BLUE, 3, 4).beam([x + s * 1.19, y0 - 0.2, -way * (RUN - 0.25)], [x + s * 1.19, y1 - 0.2, way * (RUN - 0.25)], 0.03, 0.05, 0, 0); }
     });
   };
   const deck = (x0: number, z0: number, x1: number, z1: number, h: number): void => m.section('cage', 1e9, 1.4, () => m.use('checker', 0xa8b0b8, { dirt: 0.1 }).box(x0, h - 0.24, z0, x1, h, z1, 0.02));
-  flight(-22.6, 44, 51, 1); flight(-19.5, 51, 58, -1); flight(-22.6, 58, 64, 1); flight(-19.5, 64, 70, -1);
-  for (const h of [44, 58]) deck(-23.9, -5.5, -18.2, -4.6, h); for (const h of [51, 64]) deck(-23.9, 4.6, -18.2, 6.4, h); deck(-20.8, -6.2, -16.2, -4.6, y); deck(-18.1, -4.6, -16.2, 2.6, y);
-  m.section('rails', 320, 1.4, () => { for (const h of [51, 64]) rail(m, [[-23.9, 4.7], [-23.9, 6.35], [-18.2, 6.35], [-18.2, 4.7]], h, false, 0, 1.1); rail(m, [[-20.8, -4.8], [-20.8, -6.15], [-16.25, -6.15], [-16.25, -2.7]], y, false, 0, 1.1); rail(m, [[-16.25, 2.55], [-18.05, 2.55], [-18.05, -4.4]], y, false, 0, 1.1); });
+  for (const [x, y0, y1, way] of FLIGHTS) flight(x, y0, y1, way);
+  for (const h of [44, 58]) deck(-23.9, RUN, -18.2, 5.5, h); for (const h of [51, 64]) deck(-23.9, -6.4, -18.2, -RUN, h); deck(-20.8, RUN, -16.2, 6.2, y); deck(-18.1, -2.6, -16.2, RUN, y);
+  m.section('rails', 320, 1.4, () => { for (const h of [51, 64]) rail(m, [[-23.9, -RUN], [-23.9, -6.35], [-18.2, -6.35], [-18.2, -RUN]], h, false, 0, 1.1); rail(m, [[-20.8, RUN + 0.1], [-20.8, 6.15], [-16.25, 6.15], [-16.25, 2.7]], y, false, 0, 1.1); rail(m, [[-16.25, -2.55], [-18.05, -2.55], [-18.05, RUN - 0.1]], y, false, 0, 1.1); });
 }
 
 /** A tube with two escalators goes from the square up to the lowest corridor. Inside it is striped with light. */
 function stairs(m: Mason): void {
-  const a: P3 = [23.5, 0.4, 32], b: P3 = [-11, HALLS[0] + 0.1, 15], n = 24, long = Math.hypot(b[0] - a[0], b[2] - a[2]), d: P2 = [(b[0] - a[0]) / long, (b[2] - a[2]) / long], side: P2 = [-d[1], d[0]];
+  const [a, b] = RIDE, n = 24, long = Math.hypot(b[0] - a[0], b[2] - a[2]), d: P2 = [(b[0] - a[0]) / long, (b[2] - a[2]) / long], side: P2 = [-d[1], d[0]];
   const p = (t: number, s: number, up: number): P3 => [a[0] + (b[0] - a[0]) * t + side[0] * s, a[1] + (b[1] - a[1]) * t + up, a[2] + (b[2] - a[2]) * t + side[1] * s];
   const ring = (t: number, q: number, r = 2.15): P3 => { const g = -2.3 + q * 4.6; return p(t, Math.sin(g) * r, 1.45 + Math.cos(g) * r * 1.15); };
   for (let i = 1; i < n; i++) for (let k = 0; k < 6; k++) { const [t0, t1, q0, q1] = [i / n, (i + 1) / n, k / 6, (k + 1) / 6]; m.pane(ring(t0, q0), ring(t1, q0), ring(t1, q1), ring(t0, q1)); }
@@ -142,15 +159,18 @@ function stairs(m: Mason): void {
     for (let i = 1; i <= n; i++) { m.use('steel', 0xd4dae0, { dirt: 0.08, rough: 0.6 }).tube(Array.from({ length: 19 }, (_, k) => ring(i / n, k / 18, 2.24)), 0.11, 7, 0, false); m.light([BLUE, 0x8c70ff, PINK][Math.floor((i / (n + 1)) * 3)], 4, 1.3).tube(Array.from({ length: 19 }, (_, k) => ring(i / n, k / 18, 2.06)), 0.035, 5, 0, false); }
     m.use('steel', 0xb8bec4, { dirt: 0.08 }); strip(m, Array.from({ length: n + 1 }, (_, i) => p(i / n, -1.75, -0.35)), Array.from({ length: n + 1 }, (_, i) => p(i / n, 1.75, -0.35)));
     const steps = 220; for (const s of [-0.75, 0.75]) { m.use('corrugated', 0x5c6268, { dirt: 0.05 }); for (let i = 0; i < steps; i++) { const [q, w] = [p((i + 0.5) / steps, s, 0), p((i + 1) / steps, s, 0)]; m.put(q[0], w[1] - 0.1, q[2], (Math.atan2(d[0], d[1]) * 180) / Math.PI, () => m.box(-0.5, 0, -0.1, 0.5, 0.1, 0.12, 0, 'y')); } }
+  });
+  // The belts to hold on to.
+  m.section('belts', 1e9, 1.6, () => {
     for (const s of [-1.35, -0.15, 0.15, 1.35]) { m.use('leather', 0x141416, { dirt: 0 }).tube([p(0.002, s, 0.95), p(0.998, s, 0.95)], 0.05, 8); m.use('steel', 0x8c9298, { dirt: 0.05 }); strip(m, [p(0.002, s, 0), p(0.998, s, 0)], [p(0.002, s, 0.9), p(0.998, s, 0.9)]); }
   });
   // It stands on three legs and ends on a deck in front of the cage.
   m.section('cage', 1e9, 2, () => {
     for (const t of [0.35, 0.62, 0.85]) { const q = p(t, 0, -0.5); m.use('steel', 0xd4dae0, { dirt: 0.12, rough: 0.6 }); for (const s of [-1, 1]) m.tube([[q[0] + s * 1.9, 0, q[2]], [q[0] + s * 0.5, q[1], q[2]]], 0.26, 12); }
-    m.use('steel', 0xd4dae0, { dirt: 0.1, rough: 0.6 }).box(-19, HALLS[0] - 0.55, 10.7, -8, HALLS[0] - 0.01, 18.5, 0.03); m.use('carpet', 0x3c4450, { dirt: 0.05 }).plate(rect(-18.8, 10.8, -8.2, 18.3), HALLS[0]); m.light(BLUE, 3, 4).box(-18.6, HALLS[0] - 0.6, 14, -8.4, HALLS[0] - 0.55, 14.2, 0, 'Y');
-    m.use('steel', 0xd4dae0).tube([[-18, 0, 17.6], [-18, HALLS[0] - 0.5, 17.6]], 0.35, 14).tube([[-9, 0, 17.6], [-9, HALLS[0] - 0.5, 17.6]], 0.35, 14);
+    m.use('steel', 0xd4dae0, { dirt: 0.1, rough: 0.6 }).slab(LANDING, HALLS[0] - 0.55, HALLS[0] - 0.01); m.use('carpet', 0x3c4450, { dirt: 0.05 }).plate(LANDING, HALLS[0]); m.light(BLUE, 3, 4).box(-18.6, HALLS[0] - 0.6, 14, -12.4, HALLS[0] - 0.55, 14.2, 0, 'Y');
+    m.use('steel', 0xd4dae0).tube([[-18, 0, 17.6], [-18, HALLS[0] - 0.5, 17.6]], 0.35, 14).tube([[-12.7, 0, 17.6], [-12.7, HALLS[0] - 0.5, 17.6]], 0.35, 14);
   });
-  m.section('rails', 320, 1.4, () => rail(m, [[-18.9, 10.8], [-18.9, 18.4], [-14.2, 18.4]], HALLS[0], false, 0, 1.1));
+  m.section('rails', 320, 1.4, () => { rail(m, [[-18.9, 10.8], [-18.9, 18.4], [-11.95, 18.4], [-11.95, 16.9]], HALLS[0], false, 0, 1.1); rail(m, [[-10.1, 13.1], [-8.1, 13.1], [-8.1, 10.8]], HALLS[0], false, 0, 1.1); });
 }
 
 function lobby(m: Mason): void {
@@ -167,7 +187,7 @@ function lobby(m: Mason): void {
     });
     for (const s of [-2.4, 0, 2.4]) m.copy('lift', h.x + s, 0.03, 3.02); for (const s of [-1, 1]) m.copy('pot', h.x + s * (h.w - 1.6), 0.03, n || s < 0 ? h.d - 1.8 : -h.d + 1.8, rnd() * 360, 0x4c7a40, [1.2, 1.3, 1.2]); m.copy('table', h.x - h.w + 2.6, 0.03, 6, 20); m.place('clerk', h.x + 0.4, 0.03, 5.8, 0);
   }
-  m.place('passer', L.x + 7.6, 0.05, 7.6, 0); m.place('hacker', L.x + 9.3, 0.05, 10, 260);
+  m.place('passer', L.x + 7.6, 0.05, 7.6, 0); m.place('courier', L.x + 9.3, 0.05, 10, 260);
 }
 
 function roofs(m: Mason): void {
@@ -193,5 +213,5 @@ function ground(m: Mason): void {
   for (const [a, b, c, d] of [[-50, -40, -28, -30], [-22, -40, -4, -30], [12, -40, 30, -30], [-50, 27, -32, 36], [34, 27, 50, 36]]) { fill(m, ['bush', 'reed'], a, b, c, d, 0.44, 1.8, a * 3 + b + 900); for (let x = a + 3; x < c - 1; x += 6) m.copy('tree', x, 0.44, (b + d) / 2, rnd() * 360, GREENS[Math.floor(rnd() * 5)]); }
   for (let i = 0; i < 10; i++) m.copy('bollard', -48 + i * 10.6, 0, 40.4); for (const [x, z, t] of [[-10, 8, 125], [18, 8, 235], [-10, -8, 55], [18, -8, 305]]) m.copy('bench', x, 0, z, t);
   m.section('ground', 900, 1, () => { m.use('steel', 0xa8b0b8, { dirt: 0.1 }).box(-3, 0, 21.4, 9, 0.5, 22, 0.03); m.sign('moon-name', 3, 1.5, 21.9, 0, 9); });
-  for (const [who, x, z, d] of [['passer', -7, 13, 150], ['courier', 15, 26, 60], ['passer', 9, 15.6, 200], ['guard', 30, 15.8, 0], ['passer', -22, 20, 100], ['hacker', 18, 30, 320]] as const) m.place(who, x, 0, z, d);
+  for (const [who, x, z, d] of [['passer', -7, 13, 150], ['courier', 15, 26, 60], ['passer', 9, 15.6, 200], ['guard', 30, 15.8, 0], ['passer', -22, 20, 100], ['courier', 18, 30, 320]] as const) m.place(who, x, 0, z, d);
 }

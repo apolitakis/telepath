@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, farBoxes } from '../src/content/index.ts';
 import { LOTS, mile } from '../src/content/mile/index.ts';
 import type { About } from '../src/landmarks/file.ts';
+import { LANDMARKS } from '../src/landmarks/landmarks.ts';
 import { opened } from '../src/landmarks/pack.ts';
 import { whole } from '../src/landmarks/thin.ts';
 import WORN from '../src/landmarks/worn.json' with { type: 'json' };
@@ -71,6 +72,26 @@ it('Ten Thousand Rooms has alleys between its shafts, and a front desk to walk u
   expect(way('rooms', [0.4, 0, 42], [0.4, 0, -42], true)).toBeNull();
   expect(way('rooms', [0.4, 3, 0], [0.4, 150, 0], false)).toBeNull();
   expect(way('rooms', [-13.1, 0, 30], [-13.1, 0, 23.5], true)).toBeNull();
+});
+
+it('The newer towers let somebody stand and walk at every place that their page shows', () => {
+  for (const { id, at, en } of LOTS.slice(6)) for (const v of LANDMARKS.find((l) => l.id === id)!.views) {
+    if (v.around) continue;
+    const [x, y, z] = v.feet ?? v.at, floor = space.floor(at[0] + x, y - 0.7, at[1] + z, R);
+    expect(y - floor, `${en}, ${v.name}: eyes over the floor`).toBeLessThan(3.3);
+    // A bench or a trunk may stand at the very spot, so a step to any side counts too.
+    const near = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [x + Math.cos(k * 0.785) * 0.8, z + Math.sin(k * 0.785) * 0.8]).filter(([a, b]) => space.fits(at[0] + a, floor + 0.3, at[1] + b, R, 1.5));
+    expect(near.length, `${en}, ${v.name}: ways to go`).toBeGreaterThan(2);
+  }
+});
+
+it('The Moon Bar, the toll hall and the dining room of White Sail have a way in', () => {
+  for (const s of [-1, 1]) expect(way('moon', [5 + s * 15, 70.05, 0.6], [5 + s * 10.5, 70.05, 0.6], true), `the door on side ${s}`).toBeNull();
+  // From the square up the escalators, and by the stairs in the cage to the bar.
+  const up: [number, number, number][] = [[25.5, 0, 33], [-11, 44, 15], [-12, 44, 12], [-12, 44, 8], [-22.7, 44, 8], [-22.7, 44, 5], [-22.7, 51, -5.3], [-19.5, 51, -5.3], [-19.5, 58, 7], [-22.7, 58, 7], [-22.7, 58, 4.7], [-22.7, 64, -5.4], [-19.5, 64, -5.4], [-19.5, 70, 5.3], [-17.1, 70, 5.3], [-17.1, 70, 0.6], [-4, 70, 0.6]];
+  for (let i = 1; i < up.length; i++) expect(way('moon', up[i - 1], up[i], true), `the way to ${up[i].join(', ')}`).toBeNull();
+  expect(way('toll', [33, 25.3, 1.2], [-11.5, 25.3, 5.2], true)).toBeNull();
+  expect(way('sail', [22.5, 190.1, -31], [16, 190.1, -31], true)).toBeNull();
 });
 
 it('all can be landed on and keep everybody out of their walls', () => {

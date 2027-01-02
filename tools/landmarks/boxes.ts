@@ -13,7 +13,9 @@ const C = 0.25;
 /** A body, in cubes: one to each side of its middle, and seven high. */
 const TALL = 7;
 /** Steps of what isn't level. A tower that turns has a wall of its own at every height, so its steps are larger: 1 m there is 20 cm to the side. */
-const STEPS: Record<string, number> = { twist: 1 };
+const STEPS: Record<string, number> = { twist: 1, ship: 1, sail: 2 };
+/** How far a tower leans out over the streets beside its block. */
+const REACH: Record<string, number> = { ship: 26 };
 /** How far walls stand out from their glass, so that one meets the steel and the brick and not the pane behind them. */
 const OUT: Record<string, number> = { loop: 0.62, crown: 0.45, halo: 0.45, twist: 0.3, hung: 0.85, rooms: 0.01 };
 /** Panes at least this high are walls too, and stand behind the same steel. Those of an escalator aren't. */
@@ -23,18 +25,18 @@ const FILLED: Record<string, readonly (readonly number[])[]> = {
   hung: [[-18, 144], [0, 176], [18, 112]].flatMap(([mid, top]) => [[27.6, 3.8, mid - 7.4, 32.8, top, mid + 7.6], [-32.8, 3.8, mid - 7.6, -27.6, top, mid + 7.4]]),
 };
 /** Where a tower is open steelwork: between these heights, walls are as fine as half a meter. */
-const COARSE: Record<string, readonly (readonly [from: number, to: number])[]> = { hung: [[62, 190]] };
+const COARSE: Record<string, readonly (readonly [from: number, to: number])[]> = { hung: [[62, 190]], ship: [[14, 183]], sail: [[12, 174]], forest: [[6, 144]], toll: [[2, 24]] };
 /** Things of many small pieces, as a few blocks. */
 const PLAIN: Record<string, readonly (readonly number[])[]> = { crane: [[-1.4, 0, -1.4, 1.4, 1.6, 1.4], [-0.9, 1.6, -0.6, 0.9, 4.6, 2.1]], desk: [[-0.9, 0, -0.4, 0.9, 0.78, 0.4]] };
 /** Parts that give way, and those that are only a stem for whoever walks into them. */
-const SOFT = /grass|tuft|leaf|wash|lantern|car|bush|flood|spot|tube|palm|reed|^up$/, STEM = /tree|maple|pine/;
-/** Steel in front of glass, which the wall already reaches, and water. */
+const SOFT = /grass|tuft|leaf|wash|lantern|car|bush|flood|spot|tube|palm|reed|green|fern|hedge|glow|rod|^up$/, STEM = /tree|maple|pine|birch|^red$/;
+/** Steel in front of glass, which the wall already reaches, and water. The belts of an escalator are left out everywhere, or nobody fits between them. */
 const SKIN = new Set(['net', 'glazing', 'pool', 'basin', 'wires']);
 
 for (const id of process.argv.slice(2)) {
   const l = LANDMARKS.find((q) => q.id === id)!;
   const { about, lists } = await opened<About>(new Uint8Array(readFileSync(`art/landmarks/${id}.ktx2`)).buffer);
-  const [ex, ez] = [l.half[0] + 2, l.half[1] + 2];
+  const [ex, ez] = [l.half[0] + (REACH[id] ?? 2), l.half[1] + 2];
   const [nx, ny, nz] = [Math.ceil((ex * 2) / C), Math.ceil((l.high + 6) / C), Math.ceil((ez * 2) / C)];
   /** 0 is free. Anything else is solid, and says how high in this cube its highest surface is. */
   const full = new Uint8Array(nx * ny * nz);
@@ -66,7 +68,9 @@ for (const id of process.argv.slice(2)) {
     for (let k = 0; k < ix.length; k += 3) each(at(k), at(k + 1), at(k + 2), [n[ix[k] * 4] / 127, n[ix[k] * 4 + 1] / 127, n[ix[k] * 4 + 2] / 127]);
   };
   const out = OUT[id] ?? 0, steps = STEPS[id] ?? 0.5;
-  about.sections.forEach(({ name }, i) => { if (!(out && SKIN.has(name))) mesh(`section${i}`, (p, q, r) => tri(p, q, r)); });
+  /** Where people walk, steps stay small. */
+  const stepAt = (y: number): number => COARSE[id]?.every(([y0, y1]) => y < y0 || y > y1) ? 0.5 : steps;
+  about.sections.forEach(({ name }, i) => { if (!(out && SKIN.has(name)) && name !== 'belts') mesh(`section${i}`, (p, q, r) => tri(p, q, r)); });
   mesh('panes', (p, q, r, n) => tri(p, q, r, Math.max(p[1], q[1], r[1]) - Math.min(p[1], q[1], r[1]) > (PANES[id] ?? 1e9) && (id !== 'hung' || Math.max(Math.abs(p[0]), Math.abs(p[2])) > 24) ? out : 0, n));
   const [wp, wn, wi] = [lists['windows position'], lists['windows normal'], lists['windows index']];
   if (wi) for (let k = 0; k < wi.length; k += 3) {
@@ -74,6 +78,15 @@ for (const id of process.argv.slice(2)) {
     tri(at(k), at(k + 1), at(k + 2), out, [wn[wi[k] * 3], wn[wi[k] * 3 + 1], wn[wi[k] * 3 + 2]]);
   }
   for (const [x0, y0, z0, x1, y1, z1] of FILLED[id] ?? []) for (let x = x0 + C / 2; x < x1; x += C) for (let z = z0 + C / 2; z < z1; z += C) for (let y = y0 + C / 2; y < y1; y += C) dot(x, y - 1e-3 + C / 2, z);
+  // Floors with no way in, as the tower itself draws them at every height.
+  const { solid, ramps = [] } = (await import(`./towers/${id}.ts`)) as { solid?: (y: number) => (readonly (readonly [number, number])[])[]; ramps?: readonly ((x: number, z: number) => number | null)[] };
+  if (solid) for (let y = C / 2; y < l.high; y += C) for (const ring of solid(y)) {
+    const [low, high] = [Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))];
+    for (let z = (Math.ceil((low + ez) / C) + 0.5) * C - ez; z < high; z += C) {
+      const cuts = ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length]; return p[1] > z === q[1] > z ? [] : [p[0] + ((z - p[1]) / (q[1] - p[1])) * (q[0] - p[0])]; }).toSorted((u, v) => u - v);
+      for (let i = 0; i + 1 < cuts.length; i += 2) for (let x = (Math.ceil((cuts[i] + ex) / C) + 0.5) * C - ex; x < cuts[i + 1]; x += C) dot(x, y - 1e-3 + C / 2, z);
+    }
+  }
   let from = 0;
   about.parts.forEach(({ name, many, far }, i) => {
     const stem = STEM.test(name);
@@ -86,6 +99,17 @@ for (const id of process.argv.slice(2)) {
     }
     from += many;
   });
+
+  // Stairs and escalators are slopes with room over them. Each column keeps its own height there, so that every step is small enough to walk.
+  const slope = new Map<number, number>();
+  for (const ramp of ramps) for (let c = 0; c < nz; c++) for (let a = 0; a < nx; a++) {
+    const y = ramp((a + 0.5) * C - ex, (c + 0.5) * C - ez);
+    if (y === null) continue;
+    const of = ny * (a + nx * c), b = Math.max(0, Math.ceil(y / C) - 1);
+    for (let k = Math.max(0, b - 1); k < Math.min(ny, b + 11); k++) full[of + k] = k > b ? 0 : 251;
+    full[of + b] = 1 + Math.round((y / C - b) * 250);
+    slope.set(of + b, Math.round(y * 100));
+  }
 
   // Where the middle of a body can't be: too close to anything on any side, or with something at the height of its head.
   const row = (a: number, c: number): number => ny * (a + nx * c);
@@ -134,12 +158,16 @@ for (const id of process.argv.slice(2)) {
   const columns: string[][] = [];
   /** Level ground keeps its height. Whatever leans or bulges comes in steps, or every column would be a box of its own. */
   const height = (a: number, c: number, b: number): number => {
+    const own = slope.get(row(a, c) + b);
+    if (own !== undefined) return own;
     const h = full[row(a, c) + b], exact = b * C + ((h - 1) / 250) * C;
     if (!h) return (b + 1) * C * 100;
     // Level means that a meter to two of its sides it's as high, give or take a carpet.
     const same = (da: number, dc: number): boolean => a + da >= 0 && a + da < nx && c + dc >= 0 && c + dc < nz && !air[row(a + da, c + dc) + b] && full[row(a + da, c + dc) + b] > 0 && Math.abs(full[row(a + da, c + dc) + b] - h) < 22;
     const like = [[4, 0], [-4, 0], [0, 4], [0, -4]].filter(([da, dc]) => same(da, dc)).length;
-    if (like > 1) return Math.round(exact * 50) * 2;
+    // A narrow landing is level too, if three of the four columns beside it are.
+    const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([da, dc]) => same(da, dc)).length;
+    if (like > 1 || (near > 2 && ramps.length)) return Math.round(exact * 50) * 2;
     // Two by two columns go together.
     let top = 0;
     for (let c1 = c & ~1; c1 < Math.min(nz, (c & ~1) + 2); c1++) for (let a1 = a & ~1; a1 < Math.min(nx, (a & ~1) + 2); a1++) {
@@ -150,7 +178,8 @@ for (const id of process.argv.slice(2)) {
       while (t > b - 8 && air[of + t]) t--;
       top = Math.max(top, t + 1);
     }
-    return Math.ceil((top * C) / steps) * steps * 100;
+    const step = stepAt(top * C);
+    return Math.ceil((top * C) / step) * step * 100;
   };
   for (let c = 0; c < nz; c++) for (let a = 0; a < nx; a++) {
     const list: string[] = [], of = row(a, c);
@@ -159,7 +188,7 @@ for (const id of process.argv.slice(2)) {
       const y0 = b;
       while (b < ny && !air[of + b]) b++;
       // Where a wall leans out, it begins in steps too.
-      const low = steps > 0.5 && (b - y0) * C > 3 ? Math.floor((y0 * C) / steps) * steps : y0 * C;
+      const low = stepAt(y0 * C) > 0.5 && (b - y0) * C > 3 ? Math.floor((y0 * C) / steps) * steps : y0 * C;
       list.push(`${Math.round(low * 100)} ${height(a, c, b - 1)}`);
     }
     columns.push(list);

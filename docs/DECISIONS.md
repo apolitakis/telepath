@@ -397,6 +397,10 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The Twist is the fourth,** east of the crossing. The gap between its halves turns as it rises, so flying up through it from the lobby to the sky is a way of its own, past five bridges and a cloud of glass leaves
 - **All six are in,** since Alex said so on 2 January. Hung House is open underneath, and its escalators lead flyers through the glass belly into a hall of twelve floors. Ten Thousand Rooms has alleys with lanterns between its shafts. Its open room can only be seen through the window so far
 - **Room for them came from the landmarks' own files:** surfaces that the night city already has aren't sent twice, light goes in steps of 3.5 percent, and the boxes for the rules are packed to a quarter
+- **Ten more are drawn,** 2 January. Alex: "put them in the game and design 10 more". Each has a block of its own in the square mile, so nothing has to move later. Night Ship, Moon Cage, Tollgate and White Sail go first, since each does something no house in the city did: a pool in the sky, a walk up to the moon, a road through a house, and colors one sees from everywhere
+- **Houses around the newer towers may be 1.6 times as high** as around the first six. By the old rule, a third of the middle would have stayed under 60 meters
+- **Moon Cage is a radio station that caught the moon,** and the moon glows by itself. Lit by lamps from outside it was a gray ball that nobody would have seen from the next street
+- **A place the game needs moves to another yard when a landmark takes its block,** as the batting center did for Hung House. Undo in `src/content/mile/plan.ts`
 - **Each has a strange way in.** One of the three holes in The Loop's floor has no glass, so you fly up into the hall from below. The Crown's club has a door to the ledge with the eagles
 - **Towers around them are lower,** within 300 meters, so that they can be seen from the street and the air
 - **Skyline, the time trial, is 3 to 4 seconds shorter for each medal,** because lower neighbors make it faster

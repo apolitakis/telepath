@@ -371,6 +371,26 @@ Unproven until Alex plays: whether Burst has enough weight, and whether the filt
 
 Unproven until Alex walks there: whether the insides are worth the climb
 
+## Round 25: what do ten more towers add that the first six don't?
+
+**Question:** the first six already have a hole, a belly, boxes, a crown, a twist and an overhang. Alex wants ten more. What can each do that no other does?
+
+| Idea | What is new in it | Verdict |
+|---|---|---|
+| Night Ship, from Marina Bay Sands | A pool along a rail 190 meters up, boats in the hall below | Built, after all. As a ship with a bow, a bell and a wheel it isn't a second garden |
+| Tollgate, from the Gate Tower Building | A street goes through a house. You could drive a chase in on one side and out on the other | Built |
+| Willow, from Canton Tower | A tower that is mostly air, with a stair around nothing | Built. Threading the net is a flight of its own |
+| The Cocoon, from Mode Gakuen | Cloth. Silk hangs under the tip, a fashion show runs in the egg | Built |
+| The Pair, from Petronas | Two of everything, red and blue, for a story with two sides | Built |
+| Eightfold, from Taipei 101 | The golden weight against the wind hangs where you can walk around it | Built |
+| White Sail, from Burj Al Arab | A hall 180 meters high behind cloth, and a disc to land on | Built. The best look up so far |
+| Standing Forest, from Bosco Verticale | The only green thing in the skyline, with a shrine and a hot spring on top | Built. The quiet one |
+| The Stack, from 56 Leonard | Terraces as steps for big jumps, and somebody's home | Built |
+| Moon Cage, from Fuji TV (the strange one) | A radio station caught the moon, and there's a bar in it | Built |
+| Torre David | People moved into an unfinished tower | Still waiting |
+
+**Verdict:** the ones with something soft, alive or silly in them (silk, trees, a moon) stand out more between hard towers than any new outline does. Unproven until Alex walks there
+
 ## Round 25: what is flying good at, when nobody shoots at you?
 
 Alex likes the flying and asked for time trials that start at markers in the city, the way Grand Theft Auto does it.

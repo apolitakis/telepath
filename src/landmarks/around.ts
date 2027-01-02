@@ -4,7 +4,7 @@ import { LANDMARKS } from './landmarks.ts';
 /** Whether a place belongs to a landmark. */
 export const taken = (x: number, z: number): boolean => LANDMARKS.some(({ at, half }) => Math.abs(x - at[0]) < half[0] + 1 && Math.abs(z - at[1]) < half[1] + 1);
 
-/** How high a tower may stand at a place, with all six of them in the city. */
+/** How high a tower may stand at a place, with all of them in the city. */
 export const allowed = (x: number, z: number, high: number): number => under(LANDMARKS, x, z, high);
 
 let all: House[] | null = null;

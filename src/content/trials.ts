@@ -30,51 +30,51 @@ const top = (x: number, z: number, from: number): Ask => (c) => c.flat(x, z, fro
 
 /** One that runs away from you along the way. */
 interface Runaway { speed: number; ahead: number; r: number }
-export interface Course { id: string; name: string; line: string; color: number; start: Ask; gates: readonly (Ask | Runaway)[]; /** A round along which they run. */ way?: readonly Ask[]; gold: number; silver: number; limit: number }
+export interface Course { id: string; name: string; line: string; color: number; start: Ask; gates: readonly (Ask | Runaway)[]; /** A round along which they run. */ way?: readonly Ask[]; /** In seconds. Platinum wants upgraded flight. */ platinum: number; gold: number; silver: number; limit: number }
 
 export const COURSES: readonly Course[] = [
   {
-    id: 'loop', name: 'Crossing Loop', line: 'Once around the block', color: 0x35c8ff, gold: 28, silver: 34, limit: 45,
+    id: 'loop', name: 'Crossing Loop', line: 'Once around the block', color: 0x35c8ff, platinum: 19, gold: 28, silver: 34, limit: 45,
     start: walk(10, 15),
     // First over the footbridge.
     gates: [ns(0, 46, 18, 6), corner(0, 130, 18, 7), ew(62, 130, 20, 7), corner(130, 130, 22, 7), ns(130, 50, 20, 7), ns(130, -60, 22, 7), corner(130, -130, 26, 7), ew(65, -130, 26, 7), corner(0, -130, 24, 7), ns(0, -78, 20, 7), ns(0, -28, 16, 7), ns(0, 18, 14, 7)],
   },
   {
-    id: 'street', name: 'Street Level', line: 'Low and narrow, through the back streets', color: 0xff8a1f, gold: 34, silver: 41, limit: 54,
+    id: 'street', name: 'Street Level', line: 'Low and narrow, through the back streets', color: 0xff8a1f, platinum: 29, gold: 34, silver: 41, limit: 54,
     start: walk(-118, 20),
     // Under the railway, whose legs leave six meters.
     gates: [ns(-130, -30, 3.3, 3), ns(-130, -90, 3.3, 3), corner(-130, -130, 4, 4), ew(-182, -130, 5, 4.5), corner(-234, -130, 6, 4.5), ns(-234, -180, 5, 4), corner(-234, -229, 6, 4.5), ew(-290, -229, 5, 4), corner(-344, -229, 6, 4.5), ns(-344, -175, 5, 4), corner(-344, -130, 6, 4.5), ns(-344, -60, 5, 4), corner(-344, 0, 6, 4.5), ew(-290, 0, 5, 4), corner(-234, 0, 6, 4.5), ew(-180, 0, 5, 4.5), corner(-130, 0, 3.3, 3)],
   },
   {
-    id: 'skyline', name: 'Skyline', line: 'From roof to roof over the Crossing', color: 0xff4fc4, gold: 35, silver: 43, limit: 57,
+    id: 'skyline', name: 'Skyline', line: 'From roof to roof over the Crossing', color: 0xff4fc4, platinum: 25, gold: 35, silver: 43, limit: 57,
     start: top(20.75, -35.6, 100),
     gates: [over(55.5, -39.5, 8), over(98, -19.5, 9), over(96, 19.5, 9), over(21.6, 90, 9), over(-21.6, 92, 9), over(-98, 19.5, 9), over(-98, -19.5, 9), over(-95, -87, 9), over(-58, -96, 9), over(-21.6, -90, 9), over(21.6, -92, 13), over(20.75, -39.5, 8)],
   },
   {
-    id: 'fall', name: 'Free Fall', line: 'Down the tallest tower and out over the avenue', color: 0xff3b30, gold: 16, silver: 20, limit: 26,
+    id: 'fall', name: 'Free Fall', line: 'Down the tallest tower and out over the avenue', color: 0xff3b30, platinum: 11, gold: 16, silver: 20, limit: 26,
     start: top(-29, -22, 260),
     gates: [sky(0, 255, -14, 7), sky(0, 205, -4, 7), sky(0, 150, 4, 7), sky(0, 95, 14, 7), sky(0, 48, 30, 7), ns(0, 62, 16, 6), ns(0, 110, 17, 6), corner(0, 130, 19, 6), ns(0, 190, 14, 6), corner(0, 244, 20, 6)],
   },
   {
-    id: 'climb', name: 'Corkscrew', line: 'Around and around to the top of the city', color: 0x4dff9a, gold: 32, silver: 38, limit: 51,
+    id: 'climb', name: 'Corkscrew', line: 'Around and around to the top of the city', color: 0x4dff9a, platinum: 22, gold: 32, silver: 38, limit: 51,
     start: walk(-11, 40),
     // Around the tower at the Crossing: along the avenue, behind it, between it and its neighbor, over the street.
     gates: [...Array.from({ length: 16 }, (_, i) => sky([1, -27, -59, -29][i % 4], 30 + i * 15.5, [-22, -50, -22, 3][i % 4], 7)), over(-29, -22, 9, 7)],
   },
   {
-    id: 'land', name: 'Touch and Go', line: 'Land on every roof', color: 0xffe14a, gold: 42, silver: 51, limit: 68,
+    id: 'land', name: 'Touch and Go', line: 'Land on every roof', color: 0xffe14a, platinum: 35, gold: 42, silver: 51, limit: 68,
     start: walk(12, -118),
     gates: [pad(22, -114, 12), ns(0, -92, 27), pad(22, -68, 12), pad(-22, -66, 12), pad(-29, -43, 12), ns(0, -8, 24), pad(-27, 32, 7), pad(-22, 67, 12), pad(22, 66, 12), pad(20.75, -35.6, 100)],
   },
   {
-    id: 'chase', name: 'Runaway', line: 'These gates do not wait for you', color: 0xa57bff, gold: 29, silver: 35, limit: 46,
+    id: 'chase', name: 'Runaway', line: 'These gates do not wait for you', color: 0xa57bff, platinum: 12, gold: 29, silver: 35, limit: 46,
     start: walk(12, 120),
     // Up the avenue, around the blocks east of the Crossing and back, for as long as it takes.
     way: [ns(0, 70, 17), ns(0, 30, 22), ns(0, -60, 22), corner(0, -130, 24), ew(70, -130, 26), corner(130, -130, 26), ew(190, -130, 24), corner(242, -130, 24), ns(242, -60, 22), corner(242, 0, 20), ew(190, 0, 19), corner(130, 0, 19), ns(130, 70, 18), corner(130, 130, 18), ew(60, 130, 17), corner(0, 130, 16)],
     gates: [19, 21, 22, 24, 25, 26].map((speed, i) => ({ speed, ahead: i === 0 ? 12 : 42, r: 5 })),
   },
   {
-    id: 'tour', name: 'Grand Tour', line: 'Every corner of the city in one flight', color: 0xb4afa2, gold: 111, silver: 135, limit: 178,
+    id: 'tour', name: 'Grand Tour', line: 'Every corner of the city in one flight', color: 0xb4afa2, platinum: 72, gold: 111, silver: 135, limit: 178,
     start: walk(-11, -152),
     gates: [ns(0, -190, 20, 7), corner(0, -229, 24, 7), ew(-120, -229, 26, 7), corner(-234, -229, 30, 7), ns(-234, -330, 40, 7), corner(-234, -417, 60, 7), ew(-340, -417, 100, 7), corner(-440, -417, 130, 7), corner(-440, -319, 110, 7), ns(-440, -220, 70, 7), corner(-440, -130, 36, 7), ns(-440, 0, 20, 7), corner(-440, 130, 18, 7), ns(-440, 250, 14, 7), corner(-440, 346, 14, 7), ew(-340, 346, 14, 7), corner(-234, 346, 20, 7), corner(-130, 346, 24, 7), ew(-60, 346, 22, 7), corner(0, 346, 22, 7), corner(130, 346, 24, 7), corner(242, 346, 28, 7), corner(354, 346, 44, 7), corner(449, 346, 70, 7), corner(449, 244, 110, 7), ns(449, 130, 80, 7), corner(449, 0, 44, 7), ew(354, 0, 34, 7), ew(242, 0, 24, 7), corner(130, 0, 20, 7), ew(60, 0, 15, 7), corner(0, 0, 15, 7)],
   },

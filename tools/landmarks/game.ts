@@ -5,10 +5,11 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { constants, deflateSync, zstdCompress } from 'node:zlib';
 import { LOTS } from '../../src/content/mile/lots.ts';
 import type { About } from '../../src/landmarks/file.ts';
-import { opened, packed, sealed } from '../../src/landmarks/pack.ts';
+import { around, opened, packed, sealed } from '../../src/landmarks/pack.ts';
 import { STUFF, SURFACE_NAMES } from '../../src/landmarks/surfaces.ts';
 import { thin } from '../../src/landmarks/thin.ts';
 
@@ -16,7 +17,8 @@ const [from, to] = ['art/landmarks', 'public/landmarks'];
 rmSync(to, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
 const worn = new Set<string>();
-for (const { id } of LOTS) {
+const smaller = promisify(zstdCompress);
+await Promise.all(LOTS.map(async ({ id }) => {
   const file = readFileSync(`${from}/${id}.ktx2`);
   const { about, lists, strides } = await opened<About>(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
   for (const [name, list] of Object.entries(lists)) {
@@ -26,8 +28,9 @@ for (const { id } of LOTS) {
     if (name.endsWith(' n')) for (let i = 3; i < list.length; i += 4) if (list[i] === 4) worn.add(STUFF.pebbles.file);
   }
   const mark = createHash('sha256').update(file).digest('hex').slice(0, 16);
-  writeFileSync(`${to}/${id}.ktx2`, sealed(packed({ ...about, thin: mark }, thin(about, lists, (name) => strides[name])), (b) => deflateSync(b, { level: 9 })));
-}
+  const raw = packed({ ...about, thin: mark }, thin(about, lists, (name) => strides[name]));
+  writeFileSync(`${to}/${id}.ktx2`, around(raw, await smaller(raw, { params: { [constants.ZSTD_c_compressionLevel]: 22 } }), 'zstd'));
+}));
 const files = [...worn].toSorted();
 // The night city wears some of them too, as the same pictures, so those aren't sent twice.
 const own = files.filter((f) => !existsSync(`public/night/${f}.glb`));
@@ -39,8 +42,8 @@ execFileSync('python3', ['-c', `
 import os, sys
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
-# Earth under plants and the relief of pebbles under water.
-HALF = {'brown_mud_leaves_01-c': 512, 'brown_mud_leaves_01-n': 512, 'clean_pebbles-n': 512}
+# Earth and grass under plants and the relief of pebbles under water.
+HALF = {'brown_mud_leaves_01-c': 512, 'brown_mud_leaves_01-n': 512, 'clean_pebbles-n': 512, 'leafy_grass-n': 512, 'leafy_grass-c': 768}
 def one(job):
     name, to, side, quality = job
     out = '${small}/' + to + '.avif'

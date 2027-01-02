@@ -68,17 +68,19 @@ function tower(m: Mason, color: number, s: number): void {
 /** Two floors of bridge, fifty meters long with its ends inside the towers, and the legs that stand in the towers' sides. */
 function bridge(m: Mason): void {
   const y = BRIDGE, X = AT - 16.1, W = 2.6, rnd = dice(3);
+  /** In the middle, the lower floor is open on both sides, so one can fly in or straight through. */
+  const gate = (i: number): boolean => i === 4 || i === 5;
   m.section('bridge', 1e9, 0.9, () => {
     m.use('steel', 0xc8ced2, { dirt: 0.06 });
     for (const [h, t] of [[0, 0.5], [4.2, 0.4], [8.3, 0.5]]) m.box(-X - 2, y + h - t, -W - 0.3, X + 2, y + h, W + 0.3, 0.06);
-    for (const z of [-W - 0.15, W + 0.15]) for (let i = 0; i <= 10; i++) { const x = -X + (i * 2 * X) / 10; m.box(x - 0.1, y, z - 0.1, x + 0.1, y + 8.2, z + 0.1, 0.02); if (i < 10) m.beam([x, y + (i % 2 ? 4 : 0.1), z], [x + (2 * X) / 10, y + (i % 2 ? 0.1 : 4), z], 0.1, 0.1, 0, 0).beam([x, y + (i % 2 ? 8 : 4.3), z], [x + (2 * X) / 10, y + (i % 2 ? 4.3 : 8), z], 0.08, 0.08, 0, 0); }
+    for (const z of [-W - 0.15, W + 0.15]) for (let i = 0; i <= 10; i++) { const x = -X + (i * 2 * X) / 10; m.box(x - 0.1, i === 5 ? y + 3.8 : y, z - 0.1, x + 0.1, y + 8.2, z + 0.1, 0.02); if (i < 10 && !gate(i)) m.beam([x, y + (i % 2 ? 4 : 0.1), z], [x + (2 * X) / 10, y + (i % 2 ? 0.1 : 4), z], 0.1, 0.1, 0, 0); if (i < 10) m.beam([x, y + (i % 2 ? 8 : 4.3), z], [x + (2 * X) / 10, y + (i % 2 ? 4.3 : 8), z], 0.08, 0.08, 0, 0); }
     m.use('terrazzo', 0x9a9088, { kind: 'polished', dirt: 0.02 }).plate(rect(-X - 2, -W, X + 2, W), y + 0.02).plate(rect(-X - 2, -W, X + 2, W), y + 4.22);
     for (const h of [3.78, 7.78]) { m.use('veneer', 0xa87c50, { dirt: 0 }).plate(rect(-X - 2, -W, X + 2, W), y + h, [], false); m.light(GOLD, 4, 7); for (let x = -X; x < X; x += 1.8) m.box(x, y + h - 0.02, -0.9, x + 0.08, y + h, 0.9, 0, 'Y'); }
     // The floor changes from red to blue halfway across.
     for (let i = 0; i < 24; i++) { const x = -X + 0.4 + (i * (2 * X - 0.8)) / 23, t = i / 23; m.light(t < 0.4 ? RED : t < 0.6 ? 0xd070d8 : BLUE, 2.6, 4); for (const z of [-W + 0.1, W - 0.1]) m.box(x - 0.3, y + 0.02, z - 0.03, x + 0.3, y + 0.05, z + 0.03, 0, 'y'); }
     m.light(0xffffff, 3, 5).box(-X, y - 0.56, -W - 0.2, X, y - 0.5, -W, 0, 'Y').box(-X, y - 0.56, W, X, y - 0.5, W + 0.2, 0, 'Y');
   });
-  for (const z of [-W - 0.2, W + 0.2]) for (let i = 0; i < 10; i++) for (const h of [0, 4.2]) { const [a, b] = [-X + (i * 2 * X) / 10 + 0.1, -X + ((i + 1) * 2 * X) / 10 - 0.1]; m.pane([a, y + h + 0.1, z], [b, y + h + 0.1, z], [b, y + h + 3.7, z], [a, y + h + 3.7, z]); }
+  for (const z of [-W - 0.2, W + 0.2]) for (let i = 0; i < 10; i++) for (const h of [0, 4.2]) { if (!h && gate(i)) continue; const [a, b] = [-X + (i * 2 * X) / 10 + 0.1, -X + ((i + 1) * 2 * X) / 10 - 0.1]; m.pane([a, y + h + 0.1, z], [b, y + h + 0.1, z], [b, y + h + 3.7, z], [a, y + h + 3.7, z]); }
   m.section('bridge', 1e9, 2, () => {
     m.use('steel', 0xd4dade, { dirt: 0.08 });
     for (const s of [-1, 1]) for (const z of [-1.5, 1.5]) m.tube([[s * 0.9, y - 0.6, z], [s * (AT - 15.2), y - 52, z * 1.3]], 0.62, 16);
@@ -86,7 +88,7 @@ function bridge(m: Mason): void {
     for (const s of [-1, 1]) { m.light(s < 0 ? RED : BLUE, 3.4, 6); m.tube([[s * 0.95, y - 1.3, 0], [s * (AT - 15.4), y - 52, 0]], 0.1, 6); }
   });
   // Something to sit at, where the two lights mix.
-  for (const [x, z] of [[-6.4, 1.85], [-2, -1.85], [3, 1.85], [7, -1.85]]) m.copy('table', x, y + 0.03, z, rnd() * 360);
+  for (const [x, z] of [[-6.4, 1.85], [-3.4, -1.85], [3.6, 1.85], [7, -1.85]]) m.copy('table', x, y + 0.03, z, rnd() * 360);
   for (const x of [-4.4, 5]) m.copy('bench', x, y + 4.23, 1.9, 180);
   m.section('bridge', 1e9, 1, () => { for (const s of [-1, 1]) m.put(s * (X + 1.6), y, 0, -s * 90, () => { m.use('veneer', 0x8a6240, { dirt: 0 }); m.box(-W, 0, -0.3, -1.1, 3.78, 0, 0.02).box(1.1, 0, -0.3, W, 3.78, 0, 0.02).box(-1.1, 2.6, -0.3, 1.1, 3.78, 0, 0.02); m.sign(s < 0 ? 'pair-east' : 'pair-west', 0, 3.15, 0.02, 0, 2); m.copy('lift', 0, 0.02, -0.18); }); });
   for (const [who, x, z, d] of [['passer', 0.6, 1.2, 180], ['clerk', -5.2, -1.2, 40], ['guard', 8.6, 0.9, -90]] as const) m.place(who, x, y + 0.03, z, d);

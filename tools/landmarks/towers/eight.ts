@@ -60,7 +60,8 @@ function cups(m: Mason): void {
     const at = (y: number): number => 15.2 + ((y - y0) / CUP) * 3.1;
     for (let f = 0; f < CUP / FLOOR; f++) {
       const y = y0 + f * FLOOR, [a, b] = [notched(at(y)), notched(at(y + FLOOR))];
-      if (open) { for (let i = 0; i < 20; i++) { const j = (i + 1) % 20; m.pane([a[i][0], y, a[i][1]], [a[j][0], y, a[j][1]], [b[j][0], y + FLOOR, b[j][1]], [b[i][0], y + FLOOR, b[i][1]]); } }
+      // On the ledge between the two highest cups the glass is left out on all four sides, so people who land there can walk in.
+      if (open) { for (let i = 0; i < 20; i++) if (c < CUPS - 1 || f || i % 5) { const j = (i + 1) % 20; m.pane([a[i][0], y, a[i][1]], [a[j][0], y, a[j][1]], [b[j][0], y + FLOOR, b[j][1]], [b[i][0], y + FLOOR, b[i][1]]); } }
       else walls(m, a, b, y + 0.8, y + FLOOR, { bay: 1.5, floor: FLOOR - 0.8, kind: 0, seed: 50 + c, awake: 0.52, far: 1, wall: 0x2c4a40, post: 0.045, slab: 0.03, deep: 7 }, f);
     }
     m.section('cups', 1e9, 2.6, () => {
@@ -68,7 +69,7 @@ function cups(m: Mason): void {
       for (let i = 0; i < 4; i++) m.put(0, 0, 0, i * 90, () => { for (let k = -5; k <= 5; k++) m.use('steel', 0x9ab0a4, { dirt: 0.1 }).beam([k * 1.9 * 0.97, y0, at(y0) + 0.28], [k * 1.9 * 1.1, y0 + CUP, at(y0 + CUP) + 0.28], 0.14, 0.4, 0, 0); });
       // The lip: a roof that sticks out, with a band of light under it.
       const r = at(y0 + CUP);
-      m.use('painted', 0x4a8068, { metal: 0.5, dirt: 0.12 }).slab(notched(r + 0.9), y0 + CUP - 0.5, y0 + CUP + 0.5, c === CUPS - 1 || !open ? [] : [notched(r - 1)]);
+      m.use('painted', 0x4a8068, { metal: 0.5, dirt: 0.12 }).slab(notched(r + 0.9), y0 + CUP - 0.5, y0 + CUP + 0.5, c === CUPS - 1 || !open ? [] : [notched(IN + 0.9)]);
       m.light(JADE, 3.4, 5).slab(notched(r + 0.94), y0 + CUP + 0.1, y0 + CUP + 0.24, [notched(r + 0.85)]);
       m.light(GOLD, 3, 5).slab(notched(r + 0.5), y0 + CUP - 0.62, y0 + CUP - 0.5, [notched(r + 0.2)]);
       for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const a = i * 1.5708, q = 15.2 * 0.62, [x, z] = [s * q, 15.3]; m.flood(x * Math.cos(a) + z * Math.sin(a) * 1.07, y0 + 0.9, -x * Math.sin(a) + z * Math.cos(a) * 1.07, [Math.sin(a) * 0.35, 1, Math.cos(a) * 0.35], 0xa0ffd0, 130, 0.5); }

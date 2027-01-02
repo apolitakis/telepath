@@ -74,8 +74,12 @@ function house(m: Mason, { x, z, w, d, floors, seed }: House): void {
 }
 
 /** Two nets of rope between the houses, the kind children are told not to jump on. */
+/** The two bridges: on which floor, and how far they hang. */
+const NETS = [[15, 2.2], [25, 1.6]] as const;
+/** What somebody walks on there: tools/landmarks/boxes.ts. */
+export const ramps = NETS.map(([f, sag]) => (x: number, z: number): number | null => { const t = (x - A.x - A.w) / (B.x - B.w - A.x - A.w); return t < 0 || t > 1 || Math.abs(z - 1) > 0.85 ? null : f * FLOOR + 0.46 - sag * Math.sin(t * Math.PI); });
 function nets(m: Mason): void {
-  for (const [f, sag] of [[15, 2.2], [25, 1.6]]) {
+  for (const [f, sag] of NETS) {
     const y = f * FLOOR + 0.4, [x0, x1] = [A.x + A.w, B.x - B.w], line = (z: number, up = 0): P3[] => Array.from({ length: 15 }, (_, i): P3 => { const t = i / 14; return [x0 + (x1 - x0) * t, y - sag * Math.sin(t * Math.PI) + up, z + 1 + (z > 0 ? -1 : 1) * 0.3 * Math.sin(t * Math.PI)]; });
     m.section('nets', 900, 2, () => {
       m.use('planks', 0x8a6c48, { dirt: 0.2 }); for (let i = 0; i < 46; i++) { const t = (i + 0.5) / 46, h = y - sag * Math.sin(t * Math.PI); m.box(x0 + (x1 - x0) * t - 0.13, h, -0.1, x0 + (x1 - x0) * t + 0.13, h + 0.06, 2.1, 0.01); }

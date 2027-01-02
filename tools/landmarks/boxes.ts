@@ -13,7 +13,7 @@ const C = 0.25;
 /** A body, in cubes: one to each side of its middle, and seven high. */
 const TALL = 7;
 /** Steps of what isn't level. A tower that turns has a wall of its own at every height, so its steps are larger: 1 m there is 20 cm to the side. */
-const STEPS: Record<string, number> = { twist: 1, ship: 1, sail: 2 };
+const STEPS: Record<string, number> = { twist: 1, ship: 1, sail: 2, willow: 1 };
 /** How far a tower leans out over the streets beside its block. */
 const REACH: Record<string, number> = { ship: 26 };
 /** How far walls stand out from their glass, so that one meets the steel and the brick and not the pane behind them. */
@@ -25,11 +25,11 @@ const FILLED: Record<string, readonly (readonly number[])[]> = {
   hung: [[-18, 144], [0, 176], [18, 112]].flatMap(([mid, top]) => [[27.6, 3.8, mid - 7.4, 32.8, top, mid + 7.6], [-32.8, 3.8, mid - 7.6, -27.6, top, mid + 7.4]]),
 };
 /** Where a tower is open steelwork: between these heights, walls are as fine as half a meter. */
-const COARSE: Record<string, readonly (readonly [from: number, to: number])[]> = { hung: [[62, 190]], ship: [[14, 183]], sail: [[12, 174]], forest: [[6, 144]], toll: [[2, 24]] };
+const COARSE: Record<string, readonly (readonly [from: number, to: number])[]> = { hung: [[62, 190]], ship: [[14, 183]], sail: [[12, 174]], forest: [[6, 51], [58, 87], [95, 144]], toll: [[2, 24]], pair: [[14, 98], [116, 282]], willow: [[12, 104], [152, 238], [256, 346]] };
 /** Things of many small pieces, as a few blocks. */
 const PLAIN: Record<string, readonly (readonly number[])[]> = { crane: [[-1.4, 0, -1.4, 1.4, 1.6, 1.4], [-0.9, 1.6, -0.6, 0.9, 4.6, 2.1]], desk: [[-0.9, 0, -0.4, 0.9, 0.78, 0.4]] };
-/** Parts that give way, and those that are only a stem for whoever walks into them. */
-const SOFT = /grass|tuft|leaf|wash|lantern|car|bush|flood|spot|tube|palm|reed|green|fern|hedge|glow|rod|^up$/, STEM = /tree|maple|pine|birch|^red$/;
+/** Parts that give way, revolving doors among them, and those that are only a stem for whoever walks into them. */
+const SOFT = /grass|tuft|leaf|wash|lantern|car|bush|flood|spot|tube|palm|reed|green|fern|hedge|glow|rod|drum|^up$/, STEM = /tree|willow|maple|pine|birch|^red$/;
 /** Steel in front of glass, which the wall already reaches, and water. The belts of an escalator are left out everywhere, or nobody fits between them. */
 const SKIN = new Set(['net', 'glazing', 'pool', 'basin', 'wires']);
 
@@ -70,7 +70,7 @@ for (const id of process.argv.slice(2)) {
   const out = OUT[id] ?? 0, steps = STEPS[id] ?? 0.5;
   /** Where people walk, steps stay small. */
   const stepAt = (y: number): number => COARSE[id]?.every(([y0, y1]) => y < y0 || y > y1) ? 0.5 : steps;
-  about.sections.forEach(({ name }, i) => { if (!(out && SKIN.has(name)) && name !== 'belts') mesh(`section${i}`, (p, q, r) => tri(p, q, r)); });
+  about.sections.forEach(({ name }, i) => { if (!(out && SKIN.has(name)) && !/belts|strand/.test(name)) mesh(`section${i}`, (p, q, r) => tri(p, q, r)); });
   mesh('panes', (p, q, r, n) => tri(p, q, r, Math.max(p[1], q[1], r[1]) - Math.min(p[1], q[1], r[1]) > (PANES[id] ?? 1e9) && (id !== 'hung' || Math.max(Math.abs(p[0]), Math.abs(p[2])) > 24) ? out : 0, n));
   const [wp, wn, wi] = [lists['windows position'], lists['windows normal'], lists['windows index']];
   if (wi) for (let k = 0; k < wi.length; k += 3) {

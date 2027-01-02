@@ -1,7 +1,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, ShaderMaterial, Sphere, Vector3, type Frustum } from 'three';
 import { hookAt, sites, weldOn } from '../content/cranes.ts';
 import { FLOOR, type Site } from '../content/mile/sites.ts';
-import { craneArm, craneCat, craneLoad, moonOf, ROPES, siteFloors, siteFrame, siteLight, siteScaffold, siteYard } from './dress/sites.ts';
+import { craneArm, craneCat, craneLoad, moonOf, ROPES, siteFence, siteFloors, siteFrame, siteLight, siteScaffold, siteYard } from './dress/sites.ts';
 import type { Shape } from './dress/shape.ts';
 import { shapeMesh } from './dressing.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
@@ -9,15 +9,18 @@ import { Scatter, type Heap } from './things.ts';
 
 /** How far off one sees a frame and its crane, by the setting for small things, and how far off what lies on its floors. */
 const FRAME = [500, 900, 1600], FLOORS = [90, 160, 300];
-const PER = 3;
+/** From one floor to another in steps, as pairs. */
+const pieces = (from: number, to: number, step: number): [from: number, to: number][] => Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => [from + i * step, Math.min(to, from + (i + 1) * step)]);
 
 /** A shape of a site that comes when you are near: how far, and light of its own. */
 export interface SiteStrip { shape: () => Shape; lamps: (s: Shape) => Float32Array; reach: readonly number[]; at: readonly [number, number, number]; r: number }
 export const siteStrips = (): SiteStrip[] => sites().flatMap((s) => {
   const wide = Math.hypot(s.w, s.d) + 2, strip = (shape: () => Shape, reach: readonly number[], y0: number, y1: number): SiteStrip => ({ shape, lamps: (o) => siteLight(s, o), reach, at: [s.x, (y0 + y1) / 2, s.z], r: Math.hypot(wide, (y1 - y0) / 2) });
   return [
-    strip(() => siteFrame(s), FRAME, 0, s.crane.y), strip(() => siteYard(s), [130, 240, 420], 0, 6), strip(() => siteScaffold(s), [110, 200, 400], 0, s.wrap + 1),
-    ...Array.from({ length: Math.ceil((s.floors + 1) / PER) }, (_, i) => strip(() => siteFloors(s, i * PER, Math.min(s.floors + 1, (i + 1) * PER)), FLOORS, i * PER * FLOOR, (i + 1) * PER * FLOOR + 2)),
+    ...pieces(0, s.floors, 5).map(([a, b]) => strip(() => siteFrame(s, a, b), FRAME, a * FLOOR, b === s.floors ? s.crane.y : b * FLOOR)),
+    strip(() => siteFence(s), [130, 240, 420], 0, 4), strip(() => siteYard(s), [130, 240, 420], 0, 6), strip(() => siteScaffold(s), [110, 200, 400], 0, s.wrap + 1),
+    // The youngest floors stand full of props, so each comes alone.
+    ...[...pieces(0, s.floors - 3, 3), ...pieces(s.floors - 3, s.floors + 1, 1)].map(([a, b]) => strip(() => siteFloors(s, a, b), FLOORS, a * FLOOR, b * FLOOR + 2)),
   ];
 });
 

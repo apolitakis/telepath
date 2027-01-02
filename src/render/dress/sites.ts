@@ -99,34 +99,37 @@ function lattice(s: Shape, y0: number, y1: number, half: number, step: number, l
   }
 }
 
-/** What one sees from streets away: slabs, columns, the core, the cloth and the mast. */
-export function siteFrame(s: Site): Shape {
-  const out = new Shape(`site ${s.seed}`), [x0, z0, x1, z1] = s.frame, [cx, cz] = s.core, { w: cw, d: cd } = CORE, [ha, hb, hc, hd] = [cx - cw, cz - cd, cx + cw, cz + cd - 1.4];
-  const rnd = dice(s.seed * 5 + 1), cloth = CLOTHS[Math.floor(rnd() * 4)], { paint } = coatOf(s);
+/** What one sees from streets away: slabs, columns, the core, the cloth and the mast, some floors at a time, so that no frame has to wait for a whole tower. */
+export function siteFrame(s: Site, from: number, to: number): Shape {
+  const first = from === 0, last = to >= s.floors, foot = from * FLOOR, head = last ? 1e3 : to * FLOOR;
+  const out = new Shape(`site ${s.seed} frame ${from}`), [x0, z0, x1, z1] = s.frame, [cx, cz] = s.core, { w: cw, d: cd } = CORE, [ha, hb, hc, hd] = [cx - cw, cz - cd, cx + cw, cz + cd - 1.4];
+  const rnd = dice(s.seed * 5 + 1 + from), cloth = CLOTHS[s.seed % 4], { paint } = coatOf(s);
   out.put([s.x, 0, s.z], [0, s.turn, 0], 1, () => {
-    for (let k = 1; k <= s.floors; k++) {
+    for (let k = from + 1; k <= to; k++) {
       const y = k * FLOOR, tone: Paint = { mat: 'concrete', color: blend(0x85847e, 0x9a9890, rnd()) };
       for (const r of [[x0, hd, x1, z1], [x0, z0, x1, hb], [x0, hb, ha, hd], [hc, hb, x1, hd]] as const) { sheet(out, ...r, y, true, tone); sheet(out, ...r, y - 0.28, false, RAW); }
       for (const [a, b, c, d] of [[x0, z0, x1, z0 + 0.02], [x0, z1 - 0.02, x1, z1], [x0, z0, x0 + 0.02, z1], [x1 - 0.02, z0, x1, z1]] as const) out.box(a, y - 0.28, b, c, y, d, tone, 0);
     }
-    sheet(out, x0 - 0.6, z0 - 0.6, x1 + 0.6, z1 + 0.6, 0.06, true, { mat: 'concrete', color: 0x6c6a64 });
+    if (first) sheet(out, x0 - 0.6, z0 - 0.6, x1 + 0.6, z1 + 0.6, 0.06, true, { mat: 'concrete', color: 0x6c6a64 });
     for (const [x, z] of s.columns) {
-      const top = s.floors + (holds(s, x) ? 1 : 0);
-      for (let k = 0; k < top; k++) out.box(x - 0.31, k * FLOOR, z - 0.31, x + 0.31, (k + 1) * FLOOR - 0.28, z + 0.31, SMOOTH, 0);
+      const top = last ? s.floors + (holds(s, x) ? 1 : 0) : to;
+      for (let k = from; k < top; k++) out.box(x - 0.31, k * FLOOR, z - 0.31, x + 0.31, (k + 1) * FLOOR - 0.28, z + 0.31, SMOOTH, 0);
     }
     // The core, poured floor by floor: one sees where each pour ended.
-    for (let y = 0; y < s.top + FLOOR + 1.9; y += FLOOR / 2) {
+    for (let y = foot; y < Math.min(head, s.top + FLOOR + 1.9) - 0.01; y += FLOOR / 2) {
       const b = Math.min(y + FLOOR / 2 - 0.02, s.top + FLOOR + 1.9);
       out.box(ha - 0.26, y, hb - 0.26, ha, b, cz + cd, RAW, 0); out.box(hc, y, hb - 0.26, hc + 0.26, b, cz + cd, RAW, 0); out.box(ha, y, hb - 0.26, hc, b, hb, RAW, 0);
     }
     // Plywood for the next floor.
     const [fa, fb] = formsOf(s), y = s.top + FLOOR;
-    for (const r of [[fa, hd, fb, z1], [fa, z0, fb, hb], ...(s.side > 0 ? [[fa, hb, ha - 0.26, hd]] : [[hc + 0.26, hb, fb, hd]])] as const) if (r[2] - r[0] > 0.3) { sheet(out, r[0], r[1], r[2], r[3], y, true, PLY); sheet(out, r[0], r[1], r[2], r[3], y - 0.3, false, PLY); out.box(r[0], y - 0.3, r[1], r[2], y - 0.01, r[3], TIMBER, 0); }
+    if (last) for (const r of [[fa, hd, fb, z1], [fa, z0, fb, hb], ...(s.side > 0 ? [[fa, hb, ha - 0.26, hd]] : [[hc + 0.26, hb, fb, hd]])] as const) if (r[2] - r[0] > 0.3) { sheet(out, r[0], r[1], r[2], r[3], y, true, PLY); sheet(out, r[0], r[1], r[2], r[3], y - 0.3, false, PLY); out.box(r[0], y - 0.3, r[1], r[2], y - 0.01, r[3], TIMBER, 0); }
     // Cloth, a sheet for each bay of the scaffold, and each hangs a little in the wind.
     const o = 0.95, low = FLOOR - 0.2;
     for (const [ax, az, bx, bz] of [[x0 - o, z1 + o, x1 + o, z1 + o], [x1 + o, z1 + o, x1 + o, z0 - o], [x1 + o, z0 - o, x0 - o, z0 - o], [x0 - o, z0 - o, x0 - o, z1 + o]]) {
       const long = Math.hypot(bx - ax, bz - az), n = Math.round(long / 3.6), [ux, uz] = [(bx - ax) / long, (bz - az) / long], [nx, nz] = [-uz, ux], high = Math.round((s.wrap - low) / 5.4);
       for (let i = 0; i < n; i++) for (let j = 0; j < high; j++) {
+        const mid = lerp(low, s.wrap, (j + 0.5) / high);
+        if (mid < foot || mid >= head) continue;
         const [a, b, c, d] = [(i * long) / n + 0.03, ((i + 1) * long) / n - 0.03, lerp(low, s.wrap, j / high) + 0.03, lerp(low, s.wrap, (j + 1) / high) - 0.02], puff = 0.1 + rnd() * 0.16, shade = blend(cloth, 0x2c3236, rnd() * 0.22);
         out.grid(4, 4, (u, v) => {
           const t = lerp(a, b, u), k = puff * Math.sin(u * Math.PI) * Math.sin(v * Math.PI) + 0.03 * Math.sin(u * 19 + j);
@@ -136,13 +139,14 @@ export function siteFrame(s: Site): Shape {
     }
     const [mx, mz] = [-s.side * (s.w - 4.2), z1 + 2.3];
     out.put([mx, 0, mz], SAME, 1, () => {
-      out.box(-1.9, 0, -1.9, 1.9, 0.5, 1.9, RAW, 0.03);
-      lattice(out, 0.5, s.crane.y - 1.9, 0.88, 1.9, 0.07, 0.032, paint);
+      if (first) out.box(-1.9, 0, -1.9, 1.9, 0.5, 1.9, RAW, 0.03);
+      lattice(out, Math.max(0.5, foot), Math.min(head, s.crane.y - 1.9), 0.88, 1.9, 0.07, 0.032, paint);
+      if (!last) return;
       // The ring it turns on.
       out.lathe([[0, 0], [1.05, 0], [1.25, 0.35], [1.25, 0.95], [1.05, 1.1], [1.05, 1.9]].map(([r, h]): V2 => [r, s.crane.y - 1.9 + h]), DARK, { round: 20 });
     });
     // Arms that hold the mast to the frame every few floors.
-    for (let k = 5; k < s.floors; k += 6) for (const q of [-1, 1]) out.tube([[mx + q * 0.9, k * FLOOR - 0.14, mz - 0.9], [mx + q * 2.4, k * FLOOR - 0.14, z1]], 0.07, paint, 6);
+    for (let k = 5; k < s.floors; k += 6) if (k > from && k <= to) for (const q of [-1, 1]) out.tube([[mx + q * 0.9, k * FLOOR - 0.14, mz - 0.9], [mx + q * 2.4, k * FLOOR - 0.14, z1]], 0.07, paint, 6);
   });
   return out;
 }
@@ -178,7 +182,7 @@ export function siteFloors(s: Site, from: number, to: number): Shape {
       if (k >= s.floors - 3 && k < s.floors + 1) {
         const all = k === s.floors, [fa, fb] = all ? formsOf(s) : [x0, x1], step = all ? 1.5 : 2.3, high = FLOOR - 0.3;
         for (let x = fa + 0.7; x < fb - 0.3; x += step) {
-          for (let z = z0 + 0.7; z < z1 - 0.3; z += step) if (free(x, z, 0.1)) { out.tube([[x, y, z], [x, y + 1.7, z]], 0.034, BRIGHT, 6); out.tube([[x, y + 1.7, z], [x, y + high - 0.12, z]], 0.025, BRIGHT, 6); out.box(x - 0.08, y, z - 0.08, x + 0.08, y + 0.01, z + 0.08, DARK, 0); out.collar(x, y + 1.62, z, 0.05, 0.1, { mat: 'paint', color: 0xa8321e }); }
+          for (let z = z0 + 0.7; z < z1 - 0.3; z += step) if (free(x, z, 0.1)) { out.tube([[x, y, z], [x, y + 1.7, z]], 0.034, BRIGHT, 5); out.tube([[x, y + 1.7, z], [x, y + high - 0.12, z]], 0.025, BRIGHT, 5); out.box(x - 0.08, y, z - 0.08, x + 0.08, y + 0.01, z + 0.08, DARK, 0); out.box(x - 0.05, y + 1.62, z - 0.05, x + 0.05, y + 1.72, z + 0.05, { mat: 'paint', color: 0xa8321e }, 0); }
           if (all) out.box(x - 0.05, y + high - 0.14, z0, x + 0.05, y + high, z1, TIMBER, 0);
         }
       }
@@ -248,16 +252,16 @@ function beast(s: Shape, kind: number): void {
   });
 }
 
-/** The yard: its fence and gate, two offices on top of each other, steel that waits, and a lamp like a small moon. */
-export function siteYard(s: Site): Shape {
-  const out = new Shape(`yard ${s.seed}`), { w, d, side } = s, z1 = s.frame[3], rnd = dice(s.seed * 3 + 11), { strip } = coatOf(s);
+/** The fence around a site, its gate, and animals along the sidewalk. */
+export function siteFence(s: Site): Shape {
+  const out = new Shape(`fence ${s.seed}`), { w, d, side } = s, rnd = dice(s.seed * 3 + 11);
   out.put([s.x, 0, s.z], [0, s.turn, 0], 1, () => {
     for (const [a, b] of fenceOf(s)) {
       const long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(long / 1), turn = a[0] === b[0] ? 90 : 0;
       for (let i = 0; i < n; i++) out.put([lerp(a[0], b[0], (i + 0.5) / n), 0, lerp(a[1], b[1], (i + 0.5) / n)], [0, turn, 0], 1, () => {
         // White sheets of folded steel, each a little different from years of use.
         const wide = long / n, tone: Paint = { mat: 'sheet', color: blend(0xb9bab4, 0x8f918c, rnd() * 0.6) };
-        out.box(-wide / 2 + 0.004, 0.06, -0.02, wide / 2 - 0.004, 2.88, 0.02, tone, 0.006);
+        out.box(-wide / 2 + 0.004, 0.06, -0.02, wide / 2 - 0.004, 2.88, 0.02, tone, 0);
         out.box(-wide / 2 + 0.004, 2.5, -0.024, wide / 2 - 0.004, 2.62, 0.024, { mat: 'paint', color: 0x2c6a8a }, 0);
         if (i % 2) out.tube([[0, 0.05, -0.05], [0, 2.9, -0.05]], 0.024, BRIGHT, 6);
       });
@@ -265,8 +269,6 @@ export function siteYard(s: Site): Shape {
     // The gate, folded back.
     const gate = side * (w - 7.6);
     for (let i = 0; i < 9; i++) out.put([gate - side * (0.1 + i * 0.05), 0, d - 0.35 - (i % 2) * 0.06], [0, (i % 2 ? 1 : -1) * 72, 0], 1, () => { for (const x of [-0.3, 0.3]) out.tube([[x, 0.06, 0], [x, 2.2, 0]], 0.016, { mat: 'paint', color: 0xa8321e }, 5); out.tube([[-0.3, 0.2, 0], [0.3, 2.1, 0]], 0.011, { mat: 'paint', color: 0xa8321e }, 4); out.tube([[-0.3, 2.1, 0], [0.3, 0.2, 0]], 0.011, { mat: 'paint', color: 0xa8321e }, 4); });
-    // Steel plates where trucks drive in.
-    for (let i = 0; i < 2; i++) out.box(side * (w - 4.6) - 2.9, 0.02, d - 2.6 - i * 2.3, side * (w - 4.6) + 2.9, 0.05, d - 0.4 - i * 2.3, { mat: 'rust', color: 0x54483e }, 0.01);
     // Animals along the sidewalk, two to a pipe.
     const kind = Math.floor(rnd() * 3);
     for (let i = 0; i < 4; i++) {
@@ -275,6 +277,15 @@ export function siteYard(s: Site): Shape {
       out.put([x, 0, d + 0.45], SAME, 1, () => beast(out, (kind + (i % 2 ? 1 : 0)) % 3));
       if (((x + side * 2.5) - gate) * side < -1.2 && i < 3) for (const h of [0.34, 0.6]) out.tube([[x, h, d + 0.4], [x + side * 2.5, h, d + 0.4]], 0.024, i % 2 ? { mat: 'paint', color: 0xc8a020 } : WHITE, 8);
     }
+  });
+  return out;
+}
+/** The yard: two offices on top of each other, steel that waits, and a lamp like a small moon. */
+export function siteYard(s: Site): Shape {
+  const out = new Shape(`yard ${s.seed}`), { w, d, side } = s, z1 = s.frame[3], { strip } = coatOf(s);
+  out.put([s.x, 0, s.z], [0, s.turn, 0], 1, () => {
+    // Steel plates where trucks drive in.
+    for (let i = 0; i < 2; i++) out.box(side * (w - 4.6) - 2.9, 0.02, d - 2.6 - i * 2.3, side * (w - 4.6) + 2.9, 0.05, d - 0.4 - i * 2.3, { mat: 'rust', color: 0x54483e }, 0.01);
     // Two offices, one on the other, with a stair outside.
     const [ox, oz] = officeOf(s);
     out.put([ox, 0, oz], [0, 180, 0], 1, () => {

@@ -23,10 +23,10 @@ def horn(w, long=0.40, wide=0.205):
     bell = [(0.052 + (wide - 0.052) * k ** 2.1, long * k) for k in t]
     w.lathe('horn' + CREAM, bell + [(wide + 0.010, long + 0.002), (wide + 0.012, long + 0.010), (wide + 0.004, long + 0.014)], 44, crease=35)
     w.lathe('horn' + CREAM, [(wide + 0.004, long + 0.014)] + [(r - 0.004, y + 0.003) for r, y in reversed(bell)] + [(0.0, 0.004)], 44, crease=35)
-    w.lathe('horn' + CREAM, [(0.060, long * 0.30), (0.082, long * 0.48), (0.086, long * 0.62), (0.070, long * 0.72), (0.030, long * 0.78), (0, long * 0.79)], 32, crease=50)
+    w.lathe('horn' + CREAM, [(0.040, long * 0.30), (0.056, long * 0.48), (0.066, long * 0.62), (0.058, long * 0.72), (0.028, long * 0.78), (0, long * 0.79)], 32, crease=50)
     for a in (30, 150, 270):
         with w.push(rot_y(a)):
-            w.box('bright', 0.060, long * 0.50, -0.003, 0.128, long * 0.54, 0.003)
+            w.box('bright', 0.050, long * 0.50, -0.003, 0.086, long * 0.54, 0.003)
     # the driver, with ribs, and a cap of rubber where the cable goes in
     w.lathe('paint#3a3e40', [(0.0, -0.165), (0.050, -0.165), (0.062, -0.155), (0.062, -0.030), (0.054, -0.015), (0.054, 0.02)], 32, crease=40)
     for k in range(5):
@@ -103,4 +103,4 @@ def age(s):
     a.chips(s, q, seed=615, much=0.22, size=0.010, thick=0.0001, bare=(0.34, 0.34, 0.34))
     # soot and rain under each horn's lip
     run = step(0.55, 0.82, s.noise(0.05, 31, stretch=(1, 0.08, 1)))
-    s.lay(s.of('horn') * (0.25 + 0.5 * run), (0.10, 0.095, 0.085), 0.8)
+    s.lay(s.of('horn') * (0.10 + 0.32 * run), (0.10, 0.095, 0.085), 0.8)

@@ -46,7 +46,7 @@ export class Tunes {
   private aim(h: Horn, ears: Ears, now: number, soft: number): void {
     const at = seenFrom(ears, h.from.x, h.from.y, h.from.z), far = Math.hypot(at.x, at.y, at.z), to = onSphere(at);
     [h.place.positionX.value, h.place.positionY.value, h.place.positionZ.value] = [to.x, to.y, to.z];
-    h.level.gain.setTargetAtTime(0.62 / (1 + (far / REACH) ** 1.7), now, soft);
+    h.level.gain.setTargetAtTime(0.3 / (1 + (far / REACH) ** 1.7), now, soft);
     h.air.frequency.setTargetAtTime(Math.max(900, 5200 - far * 24), now, soft);
     h.late.delayTime.setTargetAtTime(Math.min(1.4, far / SPEED + 0.02), now, 0.3);
   }
@@ -68,7 +68,7 @@ export class Tunes {
     music.gain.setTargetAtTime(UNDER, now, 0.5);
     // The horns are switched on a moment before: a click, and the hum of an old amplifier.
     if (at < 0.5) chain(noise(ctx, now, 0.05), filter(ctx, 'bandpass', 1500, 1), percussive(ctx, now, 0.5, 0.001, 0.04), bus);
-    for (const [hz, much] of [[100, 0.05], [200, 0.03], [300, 0.02]]) chain(osc(ctx, 'sawtooth', hz, now, 17), sustained(ctx, now, much, 0.1, 14.6, 1.2), bus);
+    for (const [hz, much] of [[100, 0.02], [200, 0.006], [300, 0.004]]) chain(osc(ctx, 'triangle', hz, now, 17), sustained(ctx, now, much, 0.1, 14.6, 1.2), bus);
     const start = now + 0.45 - at;
     for (const [beat, midi] of NOTES) this.bell(bus, hertz(midi), start + beat * BEAT, 0.26, 2.5);
     for (const [beat, midi] of LOW) {

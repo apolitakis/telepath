@@ -1,5 +1,5 @@
 import { Color, Vector3, type PerspectiveCamera } from 'three';
-import { chime, dreams } from '../sim/chime.ts';
+import { CHIME, chime, dreams } from '../sim/chime.ts';
 import { headOf } from '../sim/people.ts';
 import { PLAYER, type Feeling } from '../sim/mind.ts';
 import { BURST_FAR, POUR_FAR, SPILL } from '../sim/vivid.ts';
@@ -228,15 +228,24 @@ export class Vivid {
 
     // --- What the evening tune takes: it rises from whoever thinks of home, and the speakers drink it ---
     const plays = chime(w);
-    if (plays >= 0) for (const p of w.people) {
-      const from = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
-      if (from > 60 || p.gone || !dreams(w, p, plays)) continue;
-      const to = w.place.speaker!(p.x, p.z);
-      if (!to) continue;
-      const own = hueOf(p.mind.feels.what), home = new Vector3(to.x, to.y, to.z), long = 2.6 + Math.min(3, Math.hypot(to.x - p.x, to.z - p.z) * 0.06);
-      for (let n = sparks.rate(from < 30 ? 34 : 16, dt); n > 0; n--) {
-        const t = Math.random() * 6.283, r = chance(0.05, 0.2);
-        sparks.add(a.set(p.x + Math.cos(t) * r, headOf(p) + chance(-0.35, 0.18), p.z + Math.sin(t) * r), b.set(Math.cos(t) * 0.25, chance(0.5, 1.1), Math.sin(t) * 0.25), chance(0.8, 1.15) * long, this.pick(own), RISES, p.y, home, 0, chance(0.7, 1.3));
+    if (plays >= 0) {
+      const { x: ex, z: ez } = camera.position, away = (p: { x: number; z: number }): number => Math.hypot(p.x - ex, p.z - ez);
+      const all = w.people.filter((p) => !p.gone && away(p) < 60 && dreams(w, p, plays)).toSorted((p, q) => away(p) - away(q));
+      const swell = Math.min(1, Math.max(0, plays - 1.5) / 2, Math.max(0, CHIME.long - plays) / 2);
+      for (const [i, p] of all.entries()) {
+        const to = w.place.speaker!(p.x, p.z), y = headOf(p), own = hueOf(p.mind.feels.what);
+        // Under a roof it only rises and is lost.
+        const free = to && w.space.clear(p.x, y + 0.3, p.z, to.x, to.y + 0.6, to.z), home = free ? new Vector3(to.x, to.y, to.z) : undefined, far = to ? Math.hypot(to.x - p.x, to.z - p.z) : 0;
+        for (let n = sparks.rate(away(p) < 30 ? 46 : 20, dt); n > 0; n--) {
+          const t = Math.random() * 6.283, r = chance(0.05, 0.2);
+          sparks.add(a.set(p.x + Math.cos(t) * r, y + chance(-0.35, 0.18), p.z + Math.sin(t) * r), b.set(Math.cos(t) * 0.25, chance(0.5, 1.1), Math.sin(t) * 0.25), free ? chance(0.8, 1.15) * (2.6 + Math.min(3, far * 0.06)) : chance(0.9, 2), this.pick(own), RISES, p.y, home, 0, chance(0.7, 1.3));
+        }
+        // And a thread of it, two strands around each other, for those close by.
+        if (!free || i >= 24 || swell <= 0) continue;
+        for (const [color, turn] of [[own.main, 0], [own.near, Math.PI]] as const) lines.add((t, out) => {
+          const u = 1 - t, lift = 2 * u * t * Math.min(3, 1 + far * 0.12), k = t * (5 + far * 0.5) + turn - seconds * 1.3 + p.id, r = 0.09 * Math.sin(t * Math.PI);
+          out.set(p.x + (to.x - p.x) * t * t * (3 - 2 * t) + Math.cos(k) * r, y + 0.16 + (to.y - y - 0.16) * t + lift, p.z + (to.z - p.z) * t * t * (3 - 2 * t) + Math.sin(k) * r);
+        }, color, (t) => 0.004 + 0.006 * Math.sin(t * Math.PI), (t) => swell * 0.7 * Math.min(1, t * 8, (1 - t) * 8), 0.2, 0.5, -seconds * 2.2);
       }
     }
 

@@ -7,3 +7,16 @@ out/
 .env
 .env.*
 __pycache__/
+
+# Sketches of structures are built again in seconds: node tools/landmarks/build.ts vault
+art/landmarks/streets-*.ktx2
+art/landmarks/vault.ktx2
+art/landmarks/sluice.ktx2
+art/landmarks/tulips.ktx2
+art/landmarks/bath.ktx2
+art/landmarks/wheel.ktx2
+art/landmarks/furnace.ktx2
+art/landmarks/well.ktx2
+art/landmarks/gates.ktx2
+art/landmarks/central.ktx2
+art/landmarks/lady.ktx2

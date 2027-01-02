@@ -3,11 +3,12 @@
  * A number is one of its views. Goes to out/landmarks/shots. WIDE and HIGH set the size, QUALITY the level.
  */
 import { mkdirSync } from 'node:fs';
+import { DRAFTS } from '../../src/landmarks/drafts.ts';
 import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
 import { launch, serve, watchForProblems } from '../browser.ts';
 
 const [id = 'halo', ...wanted] = process.argv.slice(2);
-const l = LANDMARKS.find((q) => q.id === id)!;
+const l = [...LANDMARKS, ...DRAFTS].find((q) => q.id === id)!;
 const out = 'out/landmarks/shots';
 mkdirSync(out, { recursive: true });
 const width = Number(process.env.WIDE ?? 1280), height = Number(process.env.HIGH ?? Math.round((width * 9) / 16));
@@ -16,7 +17,7 @@ const [server, browser] = await Promise.all([serve(), launch()]);
 const page = await browser.newPage({ viewport: { width, height } });
 page.setDefaultTimeout(500_000);
 const problems = watchForProblems(page);
-await page.goto(`${server.url}landmarks.html?still&quality=${process.env.QUALITY ?? 'low'}`);
+await page.goto(`${server.url}landmarks.html?still&draft=${DRAFTS.includes(l) ? id : ''}&quality=${process.env.QUALITY ?? 'low'}`);
 await page.waitForFunction(() => 'stage' in window || document.querySelector('vite-error-overlay'), null, { timeout: 200_000 }).catch(() => problems.push('The page never got ready'));
 console.log(`ready after ${Math.round((performance.now() - t0) / 1000)} s`);
 if (!problems.length || process.env.ANYWAY) for (const w of wanted.length ? wanted : l.views.map((_, i) => String(i))) {

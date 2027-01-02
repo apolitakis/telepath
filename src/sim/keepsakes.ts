@@ -235,11 +235,11 @@ function have(w: World, n: Near): void {
 }
 
 /** What the small map shows: whatever is hidden within so many meters, and where it is right now. */
-export function keepsakesNear(w: World, far: number): { kind: KeepsakeKind; rare: boolean; x: number; y: number; z: number }[] {
+export function keepsakesNear(w: World, far: number): { kind: KeepsakeKind; id: string; rare: boolean; x: number; y: number; z: number }[] {
   const { player: me, growth: g, meeting: m } = w;
   return hidden(w).flatMap((k) => {
     if (g.found.has(k.id) || (!k.on && Math.abs(k.x - me.x) > far + 60)) return [];
     const n = m.near.find((o) => o.keepsake === k) ?? restsAt(w, k);
-    return length3(n.x - me.x, 0, n.z - me.z) < far ? [{ kind: kindOf(k.id), rare: isRare(k.id), x: n.x, y: n.y, z: n.z }] : [];
+    return length3(n.x - me.x, 0, n.z - me.z) < far ? [{ kind: kindOf(k.id), id: k.id, rare: isRare(k.id), x: n.x, y: n.y, z: n.z }] : [];
   });
 }

@@ -151,7 +151,9 @@ function sky(m: Mason): void {
   const Y = 190, Zc = BACK - 4, oval = (k: number): P2[] => circle(1, 48).map(([u, w]): P2 => [u * 19 * k, Zc + w * 7.4 * k]);
   m.section('dining', 1e9, 1, () => {
     m.use('paint', 0xf0f2f2, { dirt: 0.06 }); m.sheet(48, 8, (s, t) => { const a = -s * 6.283, b = (t * Math.PI) / 2; return [Math.sin(a) * 19.4 * Math.cos(b * 0.98), Y - 0.1 - 2.8 * Math.sin(b), Zc + Math.cos(a) * 7.8 * Math.cos(b * 0.98)]; }, true); m.slab(oval(1.03), Y + 4.2, Y + 4.8, [], true); m.sheet(48, 6, (s, t) => { const a = s * 6.283, b = (t * Math.PI) / 2; return [Math.sin(a) * 19.4 * Math.cos(b * 0.98), Y + 4.8 + 1.5 * Math.sin(b), Zc + Math.cos(a) * 7.6 * Math.cos(b * 0.98)]; }, true);
-    m.light(GOLD, 3.4, 6).wall(oval(1.035), Y + 4.3, Y + 4.42, false, true, true); m.light(SKY, 3.4, 5).wall(oval(1.025), Y - 0.1, Y + 0.02, false, true, true);
+    m.light(GOLD, 3.4, 6).wall(oval(1.035), Y + 4.3, Y + 4.42, false, true, true); // The line of light below the glass ends at the terrace. Under its boards it shone through the joints.
+    const line = oval(1.025), end = (side: number): P2 => [19 * 1.025 * Math.sqrt(1 - (2.46 / (7.4 * 1.025)) ** 2), Zc + Math.sign(line[side][1] - Zc) * 2.46];
+    m.light(SKY, 3.4, 5).wall([end(15), ...line.slice(15), ...line.slice(0, 10), end(9)], Y - 0.1, Y + 0.02, false, false, true);
     m.use('carpet', 0x8c4038, { dirt: 0 }).plate(oval(0.99), Y + 0.03); m.use('veneer', 0xa87c50, { dirt: 0 }).plate(oval(1), Y + 4.18, [], false);
     for (let i = 0; i < 26; i++) { const a = i * 0.2417, k = i % 2 ? 0.8 : 0.5; m.light(GOLD, 7, 24).plate(circle(0.15, 10, Math.sin(a) * 19 * k, Zc + Math.cos(a) * 7.4 * k), Y + 4.17, [], false); }
     m.use('paint', 0xd8a850, { metal: 0.9, rough: 0.45, dirt: 0 }); for (let i = 0; i < 24; i++) { if (i === 6) continue; const p = oval(1.005)[i * 2]; m.box(p[0] - 0.05, Y, p[1] - 0.05, p[0] + 0.05, Y + 4.2, p[1] + 0.05, 0); }

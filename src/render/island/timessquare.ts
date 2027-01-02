@@ -231,7 +231,7 @@ const VERTEX = /* glsl */ `
   flat varying vec4 vWhat;
   void main() {
     vPlace = position; vNormal = normal; vUv = uv; vWhat = what;
-    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0);
   }`;
 
 const FRAGMENT = /* glsl */ `

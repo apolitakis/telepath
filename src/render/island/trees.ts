@@ -56,7 +56,7 @@ const VERTEX = /* glsl */ `
     vSeed = seed; vKind = kind; vWood = wood;
     // Close by, a model stands here.
     bool gone = distance(cameraPosition, vec3(at.x, high * ${MIDDLE.toFixed(1)}, at.y)) < grown;
-    gl_Position = gone ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    gl_Position = gone ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
   }`;
 
 const fragment = (): string => /* glsl */ `${base(true)}
@@ -103,7 +103,7 @@ const SHADE_VERTEX = /* glsl */ `
     vAt = position.xz;
     vec3 p = vec3(tree.x + position.x * tree.w * 0.68, more.y + 0.035, tree.y + position.z * tree.w * 0.68);
     vFar = distance(cameraPosition, p);
-    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - cameraPosition), 1.0);
   }`;
 const SHADE_FRAGMENT = /* glsl */ `
   in vec2 vAt;

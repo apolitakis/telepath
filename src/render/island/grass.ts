@@ -36,7 +36,7 @@ const VERTEX = /* glsl */ `
     vUp = up;
     vSeed = at.w;
     vWorld = p + vec3(at.x, 0.002, at.y);
-    gl_Position = high < 0.05 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    gl_Position = high < 0.05 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
   }`;
 
 const LIGHT = /* glsl */ `
@@ -81,7 +81,7 @@ const PATCH_VERTEX = /* glsl */ `
     vSeed = fract(at.w);
     vAt = position.xz;
     vWorld = vec3(at.x + position.x * at.z, 0.003 + 0.002 * vBare, at.y + position.z * at.z);
-    gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
   }`;
 
 const patches = (): string => /* glsl */ `${base(true)}

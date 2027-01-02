@@ -130,8 +130,12 @@ const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[n
 /** The game starts on the crossing, as Alex asked on 1 January. An address that names something from the plaza, which was first, still leads there. */
 const older = options.map !== '' || options.at !== null || options.demo !== '' || [options.look, options.situation, options.lesson].some((id) => id !== '' && id !== 'none');
 let where: Where = (options.map || PAGE_MAP) === 'manhattan' ? 'manhattan' : options.map === 'crossing' || options.race !== '' || !older || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
-/** What the menu offers. */
-const WHERE = (Object.keys(PLACES) as Where[]).filter((w) => (PAGE_MAP === 'manhattan' ? w === 'manhattan' : w !== 'manhattan' || PAGE_MAP !== 'game'));
+/** What the menu offers. Only whoever starts on the island can come back to it. */
+const WHERE = (Object.keys(PLACES) as Where[]).filter((w) => (PAGE_MAP === 'manhattan' ? w === 'manhattan' : w !== 'manhattan' || where === 'manhattan'));
+/** The way to the island and back. It takes a file of its own and other settings, so the game opens again there. */
+const ferry = (): Row[] => (PAGE_MAP ? [] : where === 'manhattan'
+  ? [{ label: 'Leave Manhattan', press: () => void (location.search = ''), tip: 'Takes you back to the Crossing.' }]
+  : [{ label: 'Manhattan', press: () => void (location.search = '?map=manhattan'), tip: 'A sandbox in the real city, with every power at full strength.' }]);
 /** Whether you are on the roof, where the powers are taught. */
 const high = (): boolean => where === 'roof';
 /** Who can be waiting here, and how many of them the post offers. */
@@ -301,6 +305,7 @@ document.body.append(view.canvas, minimap.root, health.root, voices.root, wanted
 pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
+  ...ferry(),
 ];
 
 /** The eyes at the last tick and the one before, to draw between. */
@@ -995,6 +1000,7 @@ pages.tools = (): Row[] => {
     { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
     ...(basic() ? [] : [{ label: 'Flight', value: () => (world.powers.wings ? 'All Power Sets' : 'Lucid Only'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Which power sets can fly. Press Jump in mid-air to take off.' }]),
     { head: 'Scenario', label: 'Map', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'Plaza, the training Rooftop, or the Crossing, a city of nine districts.' },
+    ...ferry(),
     { label: 'Encounter', value: () => (high() ? 'Rooftop' : waiting()[waits].name), change: (by) => { quit(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Restarts with a different group of characters.' },
     startOver,
     { label: 'Time Trial', value: () => COURSES[course].name, change: (by) => void (course = cycle(COURSES.length, course, by)), press: () => { if (where !== 'crossing') { quit(); go('crossing'); } race(courses![course]); pages.onGo(); }, tip: () => `${COURSES[course].line}. Select to start.` },

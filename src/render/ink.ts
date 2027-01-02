@@ -14,7 +14,7 @@ function othersOf(lead: Color): Color[] {
   const at = hueAt(lead), off = (c: Color): number => Math.abs(((hueAt(c) - at + 1.5) % 1) - 0.5);
   const silver = Math.min(lead.r, lead.g, lead.b) > 0.4;
   // Beside silver they need more light to be seen.
-  return NEONS.map((n) => new Color(n)).filter((n) => silver || off(n) > 0.045).sort((a, b) => off(a) - off(b)).map((n) => even(n).multiplyScalar(silver ? 1.7 : 1));
+  return NEONS.map((n) => new Color(n)).filter((n) => silver || off(n) > 0.045).toSorted((a, b) => off(a) - off(b)).map((n) => even(n).multiplyScalar(silver ? 1.7 : 1));
 }
 export const INKS = Object.fromEntries<Hue>(Object.entries(INK).map(([k, [main, near, far]]) => [k, { main: even(new Color(main)), near: even(new Color(near)), far: even(new Color(far)), others: othersOf(new Color(main)) }])) as Record<InkId, Hue>;
 
@@ -37,7 +37,7 @@ export function drop(h: Hue): Color {
 
 
 /** Everything that floats is carried by the same air, so what lies side by side stays side by side and folds as one. */
-export const FOLD = /* glsl */ `
+const FOLD = /* glsl */ `
   vec3 fold(vec3 p, float t) {
     vec3 q = p * 1.25 + vec3(0.0, -t * 0.5, t * 0.3);
     q += 0.8 * sin(q.yzx * 1.6 + vec3(1.3, 4.1, 2.2));

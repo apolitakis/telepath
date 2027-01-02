@@ -163,7 +163,7 @@ const VERTEX = /* glsl */ `
     vLight = light;
     vUv = uv;
     vKind = int(kind + 0.5);
-    gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
   }`;
 
 const material = new ShaderMaterial({
@@ -318,7 +318,7 @@ const shadow = new ShaderMaterial({
     void main() {
       vUv = uv;
       vKind = int(kind + 0.5);
-      gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0);
     }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D art;

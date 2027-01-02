@@ -97,7 +97,10 @@ export class Finish {
         uniform float first;
         varying vec2 vUv;
         vec3 take(vec2 at) {
-          vec3 c = min(texture2D(from, vUv + at * texel).rgb, vec3(24.0));
+          vec3 c = texture2D(from, vUv + at * texel).rgb;
+          // A pixel that is no number would glow as the brightest lamp there is, over half the picture.
+          if (!(dot(c, c) < 1e12)) return vec3(0.0);
+          c = min(c, vec3(24.0));
           float light = max(c.r, max(c.g, c.b));
           float over = clamp(light - 1.0, 0.0, 0.6);
           return mix(c, c * max(over * over, light - 1.3) / max(light, 1e-4), first);
@@ -175,6 +178,7 @@ export class Finish {
           if (min(texture2D(hands, vUv).r, texture2D(hands, at).r) < 1.0) at = vUv;
           vec2 texel = 1.0 / vec2(textureSize(from, 0));
           vec3 c = texture2D(from, at).rgb;
+          if (!(dot(c, c) < 1e12)) c = vec3(0.0);
           // In slow time the colors of light come in one after another at the rim.
           float split = slow * 0.0065 * dot(round_, round_);
           if (split > 0.0) c = vec3(texture2D(from, at - off * split * 2.0).r, c.g, texture2D(from, at + off * split * 2.0).b);

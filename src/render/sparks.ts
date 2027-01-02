@@ -140,7 +140,7 @@ export class Sparks {
           // Room for the glow.
           if (neon) { side *= 2.6; half_ += ahead * size * 1.6; }
           p += side * position.x + half_ * position.y - (much > size ? go * 0.5 : vec3(0.0));
-          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - cameraPosition), 1.0);
           vAt = position.xy;
           float shake = min(1.0, fract(manner.w) * 2.0);
           float blink = 1.0 - shake * 0.85 * step(0.45, fract(sin(floor(time * 30.0) + goal.w * 917.0) * 437.5));

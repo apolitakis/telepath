@@ -144,7 +144,7 @@ function sky(m: Mason): void {
     for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.5; m.flood(x + Math.sin(a) * (R + 0.1), y + 0.6, z + Math.cos(a) * (R + 0.1), [-Math.sin(a), -0.3, -Math.cos(a)], 0xe8f4ff, 110, 0.35); }
     // Arms from both wings, and a walk back to the hall's top.
     m.use('paint', 0xf0f2f2, { dirt: 0.06, rough: 0.6 }); for (const s of [-1, 1]) { const [i, o] = [inner(158, s), outer(174, s)]; m.tube([[s * 8, y - 0.8, z + 5], at([i[0] + s * 2, i[1]], 158)], 0.45, 12).tube([[s * 7, y - 0.8, z - 8], at(o, 174)], 0.4, 12).tube([[s * 2, y - 0.8, z + 9], at([i[0] + s * 1, i[1]], 158)], 0.3, 10); }
-    m.use('checker', 0xa8b0b4, { dirt: 0.1 }).box(-1.4, y - 0.3, edge(y) - 1, 1.4, y, z - R + 0.6, 0.02);
+    m.use('checker', 0xa8b0b4, { dirt: 0.1 }).box(-1.4, y - 0.3, edge(y) - 1, 1.4, y - 0.015, z - R + 0.6, 0.02);
   });
   m.section('rails', 500, 1.4, () => { for (const s of [-1, 1]) rail(m, [[s * 1.35, edge(y) - 0.8], [s * 1.35, z - R + 0.4]], y, false, SKY); });
   // The dining room: a long flat egg of glass that hangs on the mast, 190 meters up.
@@ -158,7 +158,9 @@ function sky(m: Mason): void {
     m.use('veneer', 0x8a5c34, { dirt: 0 }).lathe([[3, 0], [3, 4.15]], 0, Y, BACK - 2, 40); m.light(GOLD, 3, 5).lathe([[3.03, 2.6], [3.03, 2.68]], 0, Y, BACK - 2, 40);
   });
   // At its east end the glass is open, and a small terrace lets people land.
-  m.section('dining', 1e9, 1, () => { m.use('planks', 0xa08060, { dirt: 0.08 }).box(18, Y - 0.25, Zc - 2.5, 24, Y + 0.03, Zc + 2.5, 0.02); m.light(SKY, 3.4, 5).box(24, Y - 0.2, Zc - 2.4, 24.03, Y - 0.1, Zc + 2.4, 0, 'x'); m.use('paint', 0xf0f2f2, { dirt: 0.06 }); for (const s of [-1, 1]) m.tube([[23.4, Y - 0.25, Zc + s * 2], [15.5, Y - 2.1, Zc + s * 1.2]], 0.12, 8); });
+  // Its boards begin where the round floor ends, under a strip of brass.
+  const rim = (k: number): P2[] => Array.from({ length: 9 }, (_, i): P2 => { const w = -2.5 + (i / 8) * 5; return [19 * k * Math.sqrt(1 - (w / (7.4 * k)) ** 2), Zc + w]; });
+  m.section('dining', 1e9, 1, () => { m.use('planks', 0xa08060, { dirt: 0.08 }).slab([...rim(0.99), [24, Zc + 2.5], [24, Zc - 2.5]], Y - 0.25, Y + 0.03); m.use('paint', 0xd8a850, { metal: 0.9, rough: 0.45, dirt: 0 }).slab([...rim(0.986), ...rim(0.994).toReversed()], Y, Y + 0.04); m.light(SKY, 3.4, 5).box(24, Y - 0.2, Zc - 2.4, 24.03, Y - 0.1, Zc + 2.4, 0, 'x'); m.use('paint', 0xf0f2f2, { dirt: 0.06 }); for (const s of [-1, 1]) m.tube([[23.4, Y - 0.25, Zc + s * 2], [15.5, Y - 2.1, Zc + s * 1.2]], 0.12, 8); });
   m.section('rails', 500, 1.4, () => { rail(m, [[19.2, Zc - 2.4], [23.9, Zc - 2.4], [23.9, Zc + 2.4], [19.2, Zc + 2.4]], Y + 0.03, false, SKY); });
   const o = oval(1); for (let i = 0; i < 48; i++) if (i < 10 || i > 13) m.pane(at(o[i], Y + 0.05), at(o[(i + 1) % 48], Y + 0.05), at(o[(i + 1) % 48], Y + 4.2), at(o[i], Y + 4.2));
   for (let i = 0; i < 12; i++) { const a = i * 0.5236 + 0.26, [u, w] = [Math.sin(a) * 15.6, Zc + Math.cos(a) * 5.4]; if (Math.hypot(u, w - BACK + 2) > 4) m.copy('table', u, Y + 0.04, w, (i * 47) % 360); }

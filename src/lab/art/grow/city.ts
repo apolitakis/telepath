@@ -358,9 +358,8 @@ export class Builder {
   /** A line of light along an outline. */
   halo(outline: readonly P2[], y: number, tint: number, glow: number, thick = 0.22): void {
     if (!this.far) return;
-    this.kit.use('polymer', tint, { glow });
     const pts = [...outline, outline[0]].map(([a, b]): [number, number, number] => [a * 1.015, y, b * 1.015]);
-    this.kit.tube(pts, thick, 4, 0, false);
+    this.kit.line(pts, thick, tint, glow);
   }
 
   /** A name in Japanese on a wall that faces +z, one character under the other or side by side. */
@@ -539,7 +538,7 @@ export class Builder {
 export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms,
-    vertexShader: 'in vec4 pen, tint; out vec3 vWorld, vN; out vec4 vPen, vTint; void main() { vPen = pen; vTint = tint; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'in vec4 pen, tint; out vec3 vWorld, vN; out vec4 vPen, vTint; void main() { vPen = pen; vTint = tint; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
     fragmentShader: /* glsl */ `${base(true)} in vec3 vWorld, vN; in vec4 vPen, vTint;
       void main() {
         vec3 n = normalize(vN), tone = pow(vTint.rgb, vec3(2.2)), from, mean;

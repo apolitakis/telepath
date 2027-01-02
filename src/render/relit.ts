@@ -76,7 +76,7 @@ export class Relit {
           vSize = vec3(spot.w, how.x, spot.w) * grown;
           vMuch = how.y * (worn ? 1.0 : smoothstep(${(STAYS + GOES).toFixed(1)}, ${STAYS.toFixed(1)}, age));
           if (vMuch <= 0.0 || (!worn && age < 0.0) || spot.w / distance(spot.xyz, cameraPosition) < 0.004) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-          gl_Position = projectionMatrix * viewMatrix * vec4(spot.xyz + position * vSize, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (spot.xyz + position * vSize - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D depth;

@@ -15,7 +15,7 @@ export function movingMaterial(color: number, shine = 0.3): ShaderMaterial {
         vPlace = p.xyz;
         vOwn = position;
         vNormal = mat3(modelMatrix) * normal;
-        gl_Position = projectionMatrix * viewMatrix * p;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p.xyz - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 color;
@@ -64,7 +64,7 @@ export function glassMesh(boxes: readonly Box[]): Mesh {
       void main() {
         vPlace = position;
         vNormal = normal;
-        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 tint;

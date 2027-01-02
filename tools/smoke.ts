@@ -166,6 +166,8 @@ async function onTheOtherMap(): Promise<void> {
   // A list moved by one once took all of them out, and types, tests and this check were content.
   if (!(await page.evaluate(() => (window.telepath!.view as unknown as { stage: { lots: object | null } }).stage.lots !== null))) problems.push('crossing: the landmark towers are missing');
   if (s.triangles > MAX_ON_THE_CROSSING) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_ON_THE_CROSSING}`);
+  // Towers that one can't see and still runs into, as on 2 January 2027 for an hour.
+  if (!(await page.evaluate(() => Boolean((window.telepath!.view as unknown as { stage: { lots: unknown } }).stage.lots)))) problems.push('the crossing has no landmarks');
   // From the start nothing of a landmark is in view. Up in Floating Garden everything that landmarks are made of is drawn, and its textures are counted.
   await page.evaluate(() => {
     const { view, world } = window.telepath!;

@@ -3,6 +3,7 @@ import type { Box } from '../shape.ts';
 import type { Lamp } from '../mile/plan.ts';
 import { footOf } from '../mile/plan.ts';
 import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, X0, YOUNG, Z0, type IslandAbout, type IslandMake } from './form.ts';
+import { parkOf, pathEdges } from './parks.ts';
 import { ENTRANCES } from './subway.ts';
 
 export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type IslandMake } from './form.ts';
@@ -103,9 +104,11 @@ const FILES: Record<string, string> = {
   tree: 'tree', lamp: 'nylamp', signal: 'nysignal', hydrant: 'nyhydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'nybin', busstop: 'busstop', bollard: 'bollard',
   shelter: 'shelter', postbox: 'postbox', booth: 'booth', charger: 'charger', newsboxes: 'newsboxes', vending: 'vending',
 };
+/** The post along the paths of parks, whose light is this high, and how far from the next one and from a street lamp it stands. */
+const PARK_HEAD = [0, 3.95] as const, PARK_APART = 24, PARK_LAMP = 0xffc07a;
 /** The grown trees by their kind, and their light models. See tools/forge/grove.py. */
 export const GROVE = ['oak', 'elm', 'cherry'] as const;
-export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr', 'nysubway', ...GROVE])];
+export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr', 'nysubway', 'nybench', 'nyparklamp', ...GROVE])];
 /** A signal whose arm reaches along the avenues' way stands over a side street, and shows red while the avenue has green. */
 const signalOf = (turn: number): string => (Math.abs(Math.sin((turn * Math.PI) / 180)) > 0.7 ? 'nysignalr' : 'nysignal');
 const LAMP = 0xffc98a;
@@ -140,8 +143,13 @@ function unpack(i: number, j: number, t: number): IslandTile {
   for (let n = starts.tree[t] ?? 0; n < (starts.tree[t + 1] ?? 0); n++) {
     trees.push({ x: X0 + i * TILE + l.treeAt[n * 2] * TREE_STEP, z: Z0 + j * TILE + l.treeAt[n * 2 + 1] * TREE_STEP, high: l.treeSize[n * 3] * TREE_STEP, wide: l.treeSize[n * 3 + 1] * TREE_STEP, kind: l.treeSize[n * 3 + 2] as 0 | 1 | 2 });
   }
-  for (let p = from(2); p < next(2); p++) pieces.push({ skin: SKIN_OF[l.skins[p]], y: l.tops[p] / 100, at: Array.from(l.corners.subarray(starts.corner[p] * 2, starts.corner[p + 1] * 2), (v) => v * STEP) });
+  for (let p = from(2); p < next(2); p++) {
+    const skin = SKIN_OF[l.skins[p]], at = Array.from(l.corners.subarray(starts.corner[p] * 2, starts.corner[p + 1] * 2), (v) => v * STEP);
+    // What the data calls a square is, inside Central Park, its paths and walks, as are the blocks of stone around it.
+    pieces.push({ skin: skin === 'paving' && at[0] > -790 && at[0] < -5 && at[1] > -6225 && at[1] < -2070 ? 'path' : skin, y: l.tops[p] / 100, at });
+  }
   for (let h = from(3); h < next(3); h++) houses.push(houseAt(h));
+  const park = parkOf(pieces);
   for (let q = from(4); q < next(4); q++) {
     const [kind, x, z, turn, size] = l.things.subarray(q * LONG_OF.things, (q + 1) * LONG_OF.things), what = about.things[kind], file = FILES[what];
     if (what === 'lamp') lamps.push({ x: x * STEP, z: z * STEP, turn, color: LAMP, head: LAMP_HEAD });
@@ -149,7 +157,20 @@ function unpack(i: number, j: number, t: number): IslandTile {
     if (what === 'tree' && size >= GROWN) {
       const high = (size / 100) * YOUNG;
       trees.push({ x: x * STEP, z: z * STEP, high, wide: Math.min(14, high * 0.62), kind: (x * 7 + z * 13) % 11 === 0 ? 1 : 0 });
-    } else if (file) props.push({ file: what === 'signal' ? signalOf(turn) : file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
+    } else if (file) {
+      // In and beside parks the benches are the wooden ones.
+      const green = what === 'bench' && [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].some(([a, b]) => park(x * STEP + a, z * STEP + b));
+      props.push({ file: what === 'signal' ? signalOf(turn) : green ? 'nybench' : file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
+    }
+  }
+  // Lamps stand along the paths of parks, on whichever side there is room for the next.
+  const lit: [number, number][] = lamps.map((p) => [p.x, p.z]);
+  for (const e of pathEdges(pieces, park)) {
+    const x = (e.ax + e.bx) / 2 + e.nx * 0.45, z = (e.az + e.bz) / 2 + e.nz * 0.45;
+    if (lit.some(([a, b]) => Math.abs(a - x) < PARK_APART && Math.abs(b - z) < PARK_APART && Math.hypot(a - x, b - z) < PARK_APART) || !park(x, z, ['leaf'])) continue;
+    lit.push([x, z]);
+    lamps.push({ x, z, turn: 0, color: PARK_LAMP, head: PARK_HEAD });
+    props.push({ file: 'nyparklamp', at: [x, 0, z], turn: 0 });
   }
   for (const [x, z, turn] of ENTRANCES) if (tileOf(x, z)[0] === i && tileOf(x, z)[1] === j) props.push({ file: 'nysubway', at: [x, 0, z], turn });
   return { i, j, x0: X0 + i * TILE, z0: Z0 + j * TILE, x1: X0 + (i + 1) * TILE, z1: Z0 + (j + 1) * TILE, pieces, houses, props, lamps, trees };

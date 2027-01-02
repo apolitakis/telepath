@@ -16,7 +16,8 @@ const BARS = /* glsl */ `
 
 /** A park's green as it is from a few meters off: mown lawns, and the darker floor of its woods. The far ground of the island uses the same, so that nothing changes where one takes over. */
 export const PARK = /* glsl */ `
-    float parkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    // Without a sine, which loses its way at the large numbers that places on the island are.
+    float parkHash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     float parkNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(parkHash(i), parkHash(i + vec2(1.0, 0.0)), f.x), mix(parkHash(i + vec2(0.0, 1.0)), parkHash(i + 1.0), f.x), f.y); }
     vec3 parkGreen(vec2 p) {
       float woods = smoothstep(0.42, 0.62, parkNoise(p / 47.0) * 0.68 + parkNoise(p / 13.0) * 0.32);
@@ -110,13 +111,54 @@ GROUND.island = `${OUT}
     ${PARK}
     void painted(vec3 p, int skin, inout vec3 color, inout float rough, inout vec2 lean) {
       if (skin == 18) {
-        float blades = cloudy(p.xz * vec2(19.0, 17.0)), bare = smoothstep(0.55, 0.72, cloudy(p.xz * 0.45 + 9.0) + 0.2 * blades);
-        // Blades where a pixel can tell them, over lawns and woods.
-        float near_ = 1.0 - smoothstep(0.008, 0.045, length(fwidth(p.xz)));
-        color = parkGreen(p.xz) * mix(1.0, 0.55 + 0.9 * blades, near_);
-        color = mix(color, vec3(0.045, 0.034, 0.022) * (0.6 + 0.6 * blades), bare * near_ * 0.8);
-        rough = 0.9;
-        lean = (vec2(blades, cloudy(p.xz * 13.0 + 4.0)) - 0.5) * 0.9 * near_;
+        float px = length(fwidth(p.xz));
+        // Blades where a pixel can tell them, clumps farther off, and dry patches farther still.
+        float blades = parkNoise(p.xz * 24.0), tufts = parkNoise(p.xz * 6.5 + 3.0), patchy = parkNoise(p.xz * 0.8 + 11.0);
+        float near_ = 1.0 - smoothstep(0.01, 0.06, px), mid = 1.0 - smoothstep(0.06, 0.4, px);
+        color = parkGreen(p.xz) * mix(1.0, 0.5 + 1.0 * blades, near_) * mix(1.0, 0.65 + 0.7 * tufts, mid);
+        color = mix(color, color * vec3(1.6, 1.25, 0.75), smoothstep(0.55, 0.85, patchy) * 0.7);
+        float bare = smoothstep(0.66, 0.82, parkNoise(p.xz * 0.45 + 9.0) * 0.8 + 0.3 * tufts);
+        color = mix(color, vec3(0.05, 0.037, 0.023) * (0.6 + 0.8 * blades), bare * mid * 0.75);
+        rough = 0.95;
+        lean = (vec2(parkNoise(p.xz * 17.0), parkNoise(p.xz * 17.0 + 7.0)) - 0.5) * 0.7 * near_;
+        return;
+      }
+      if (vSheet.x > 4.5) {
+        // Bethesda Terrace: brick laid in a herringbone, between bands of granite.
+        float px = length(fwidth(p.xz)), seen = 1.0 - smoothstep(0.01, 0.07, px);
+        vec2 q = p.xz / 0.1, cell = floor(q);
+        float turn = mod(floor((cell.x + cell.y) / 2.0), 2.0);
+        vec2 brick = turn < 0.5 ? vec2(floor(q.x / 2.0 + cell.y), cell.y) : vec2(cell.x, floor(q.y / 2.0 + cell.x));
+        float joint = turn < 0.5 ? abs(fract(q.y) - 0.5) : abs(fract(q.x) - 0.5);
+        color = mix(vec3(0.2, 0.075, 0.045), vec3(0.3, 0.14, 0.08), mix(0.5, parkHash(brick), seen)) * (1.0 - 0.4 * smoothstep(0.38, 0.48, joint) * seen);
+        vec2 band = abs(fract(p.xz / 4.8) - 0.5) * 4.8;
+        float stone = max(step(2.2, band.x), step(2.2, band.y));
+        color = mix(color, vec3(0.22, 0.21, 0.19) * (0.8 + 0.4 * parkNoise(p.xz * 30.0)), stone);
+        rough = 0.75;
+        lean *= 0.2;
+        return;
+      }
+      if (vSheet.x > 2.5) {
+        float px = length(fwidth(p.xz)), fine = 1.0 - smoothstep(0.004, 0.04, px);
+        float grit = mix(0.5, parkNoise(p.xz * 70.0), fine), stain = parkNoise(p.xz * 0.7 + 2.0) * 0.6 + parkNoise(p.xz * 3.0) * 0.4;
+        lean *= 0.25;
+        if (vSheet.x > 3.5) {
+          // The low edge of gray granite.
+          color = vec3(0.17, 0.165, 0.15) * (0.7 + 0.6 * grit) * (1.0 - 0.35 * smoothstep(0.93, 0.98, fract((p.x + p.z) / 0.9)));
+          rough = 0.8;
+          return;
+        }
+        // Dark asphalt, worn smooth, with the fine stones showing.
+        color = vec3(0.036, 0.035, 0.036) * (0.75 + 0.5 * stain) * (0.8 + 0.4 * grit);
+        rough = 0.72;
+        // Six-sided blocks of it in Central Park, about a foot across.
+        if (p.x > -800.0 && p.x < 80.0 && p.z < -2060.0) {
+          vec2 q = p.xz / 0.21, k = vec2(1.0, 1.7320508);
+          vec2 m1 = mod(q, k) - k * 0.5, m2 = mod(q - k * 0.5, k) - k * 0.5, h = dot(m1, m1) < dot(m2, m2) ? m1 : m2;
+          float edge = max(abs(h.x), dot(abs(h), k * 0.5)), seen = 1.0 - smoothstep(0.012, 0.05, px);
+          color *= (1.0 - 0.5 * smoothstep(0.43, 0.48, edge) * seen) * mix(1.0, 0.85 + 0.3 * parkHash(floor((q - h) * 2.0 + 0.5)), seen);
+          lean = h * smoothstep(0.38, 0.5, edge) * seen * 0.35;
+        }
         return;
       }
       if (length(fwidth(p.xz)) > 1.5 && vSheet.x < 0.5) return;

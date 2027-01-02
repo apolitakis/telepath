@@ -15,6 +15,7 @@ Everything in the game that somebody else made, and where it came from. All of i
 |---|---|
 | Surfaces `brick_wall_10`, `castle_brick_07`, `grey_roof_tiles`, `corrugated_iron_02`, `weathered_brown_planks`, on the houses of the districts | Poly Haven, `dl.polyhaven.org` |
 | Surfaces `Bricks060`, `Concrete008`, `Concrete028`, `Concrete034`, `DiamondPlate001`, `Fabric019`, `Fabric031`, `Marble012`, `Metal009`, `Metal041A`, `PaintedPlaster004`, `PaintedWood009C`, `Plastic010`, `Rubber004`, `Tiles132A`, `Wood048` | ambientCG, by way of npm `com.mavrodiev.asset-library` 1.4.0 |
+| Bark `bark_brown_02`, `bark_platanus`, `sakura_bark`, on the grown trees of Manhattan, in `art/bark` | Poly Haven, `dl.polyhaven.org` |
 | Surfaces `clean_asphalt`, `rock_face_03` | Poly Haven, by way of the same package |
 | Surfaces `concrete_pavement_02`, `large_floor_tiles_02`, `plaster_grey_04` in 2K, and `covered_car` | Poly Haven, `dl.polyhaven.org` |
 | Cloths `poly_wool_herringbone`, `rough_linen`, `denim_fabric_05`, `jogging_melange`, in gray, on the people | Poly Haven, `dl.polyhaven.org` |

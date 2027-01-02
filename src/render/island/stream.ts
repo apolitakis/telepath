@@ -11,6 +11,7 @@ import { bulbs } from '../mile-streets.ts';
 import type { CityLight, Lit, Patch } from '../mile-light.ts';
 import { Scatter } from '../things.ts';
 import { FarIsland } from './far.ts';
+import { Grass } from './grass.ts';
 import { groundMesh, marksMesh } from './ground.ts';
 import { otherOf } from './house.ts';
 import { shopMeshes } from './lettering.ts';
@@ -59,6 +60,7 @@ export class IslandStream {
   private readonly light: CityLight;
   private readonly far: FarIsland;
   private readonly trees: Trees;
+  private readonly grass: Grass;
   private readonly scatter = new Scatter();
   private readonly paint: ShaderMaterial;
   private readonly marks: ShaderMaterial;
@@ -77,10 +79,11 @@ export class IslandStream {
     [this.city, this.light] = [city, light];
     this.far = new FarIsland(renderer);
     this.trees = new Trees(renderer);
+    this.grass = new Grass(renderer);
     this.paint = piecePaint(area);
     this.marks = piecePaint(area);
     Object.assign(this.marks, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    this.group.add(this.far.group, this.trees.group, this.scatter.group);
+    this.group.add(this.far.group, this.trees.group, this.grass.group, this.scatter.group);
     this.later = islandTilesAll();
   }
 
@@ -93,6 +96,7 @@ export class IslandStream {
     this.light.update(eye);
     this.far.update(eye, seconds);
     this.trees.update(eye, seen, level);
+    this.grass.update(eye, level);
     this.scatter.update(eye, seen, wet, LEAST[level], SMALL[level]);
   }
 

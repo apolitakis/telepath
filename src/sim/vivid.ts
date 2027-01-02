@@ -17,6 +17,7 @@ import { clamp, cos, length, length3, sin } from './math.ts';
 import { believe, feel, NOBODY, PLAYER, sideOf, type Feeling } from './mind.ts';
 import { headOf, hit, unhelm, type Person } from './people.ts';
 import { DT } from './player.ts';
+import { setFree } from './agents.ts';
 import { drained, isRival } from './rival.ts';
 import { tire, type Side } from './powers.ts';
 import { eyesOf, tell, tellHand, type World } from './world.ts';
@@ -35,6 +36,8 @@ const GAP = 15;
 const FILL = 0.016;
 /** How far somebody full runs over. */
 export const SPILL = 3.2;
+/** An agent holds it off for a long time, and a third of it gets in. */
+const takes = (p: Person): number => (p.agent ? 0.34 : 1);
 /** How fast it fades out of somebody awake. Who lies there keeps it. */
 const FADE = 0.0016;
 
@@ -98,7 +101,7 @@ export function burst(w: World, input: InputFrame, hand: Side): void {
     const was = p.down;
     if (!was) hit(w, p, { hurt: 115 * much * bang, daze: 30 + 30 * much, dx: x, dz: z, by: PLAYER });
     // Almost full. It takes a drop more until they run over.
-    p.soak = Math.min(0.92, p.soak + 0.35 + much * 0.65);
+    p.soak = Math.min(0.92, p.soak + (0.35 + much * 0.65) * takes(p));
     if (much > 0.45) unhelm(w, p);
     if (!p.kind.flies && (much > 0.6 || was)) fling(w, p, x * (3 + 10 * much) * bang, (1.8 + 2.6 * much) * (0.5 + 0.5 * bang) + Math.max(0, y) * 5, z * (3 + 10 * much) * bang);
     if (p.down && !was) released(w, p);
@@ -153,7 +156,7 @@ function stepArcs(w: World): void {
       tell(w, 'arc', arc.much, next.x, chest(next), next.z, p.id, 10, arc.what);
       feel(next.mind, arc.what, 0.8, PLAYER);
       hit(w, next, { hurt: 75 * bang * arc.much, daze: 50, dx, dz, by: PLAYER });
-      next.soak = Math.min(0.92, next.soak + 0.5 * arc.much);
+      next.soak = Math.min(0.92, next.soak + 0.5 * arc.much * takes(next));
       if (next.down) {
         if (!next.kind.flies) fling(w, next, dx * 3.5 * arc.much, 3, dz * 3.5 * arc.much);
         released(w, next);
@@ -174,6 +177,13 @@ function overflow(w: World, p: Person): void {
     tell(w, 'brim', 1, p.x, p.y + 1.1, p.z, p.id, 12, p.mind.feels.what);
     return drained(w, p);
   }
+  // What was held still for years begins to move, and whoever it was before is back.
+  if (p.agent) {
+    setFree(w, p);
+    released(w, p);
+    p.soak = 0.95;
+    return;
+  }
   const floods = can(w.growth, w.powers.basic, 'flood');
   tell(w, 'brim', floods ? 1 : 0.4, p.x, p.y + 1.1, p.z, p.id, floods ? 12 : 6, p.mind.feels.what);
   // Before that is learned it stays with whoever it filled.
@@ -184,7 +194,7 @@ function overflow(w: World, p: Person): void {
     if (l > SPILL || !w.space.clear(p.x, p.y + 1.2, p.z, o.x, o.y + 1.2, o.z)) continue;
     const much = 1 - l / (SPILL + 1);
     hit(w, o, { hurt: 22 * much, daze: 46, dx: x / l, dz: z / l, by: PLAYER });
-    o.soak = Math.min(1.2, o.soak + 0.75 * much);
+    o.soak = Math.min(1.2, o.soak + 0.75 * much * takes(o));
     told(w, o);
   }
   const from = length(p.x - w.player.x, p.z - w.player.z) || 1;
@@ -229,7 +239,7 @@ function stream(w: World, input: InputFrame, flow: Flow): void {
       continue;
     }
     const much = 0.5 + 0.5 * near;
-    p.soak = Math.min(1, p.soak + FILL * fill * much * (p.kind.flies ? 2 : 1));
+    p.soak = Math.min(1, p.soak + FILL * fill * much * (p.kind.flies ? 2 : takes(p)));
     // They can hardly stand in it, let alone aim.
     if (flow.t % 6 === 0) hit(w, p, { hurt: 2 * much, daze: 16, dx: x * 0.5, dz: z * 0.5, by: PLAYER });
     if (flow.t % 30 === 1) told(w, p);

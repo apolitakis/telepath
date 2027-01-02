@@ -130,7 +130,13 @@ export class NightAir {
         // Only your hands are left in the depth by now, and they are too close for any of this.
         if (texture(depth, u).r < 1.0) { o = vec4(c, 1.0); return; }
         // Where a power went off the gray is gone: what is there has its own color back, more light, and less of the haze.
-        float k = texture(relit, u).r;
+        vec2 tone = texture(relit, u).rg;
+        float k = tone.r;
+        // Around an agent there is none of it left.
+        if (tone.g > 0.003) {
+          c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.95, 0.98, 1.0), min(1.0, tone.g * 1.15));
+          s.rgb = mix(s.rgb, vec3(dot(s.rgb, vec3(0.3, 0.6, 0.1))), tone.g);
+        }
         if (k > 0.003) {
           float lit = dot(c, vec3(0.3, 0.6, 0.1));
           // What is full of color already, like a street in a red light, would turn into paint.

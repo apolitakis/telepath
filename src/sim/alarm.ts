@@ -15,6 +15,9 @@ import { headOf, known, newPerson, say, type Kind, type Person } from './people.
 import type { Spot } from './paths.ts';
 import { Rng } from './rng.ts';
 import { tell, type World } from './world.ts';
+import { newAgent } from './agents.ts';
+import { vanish } from './passers.ts';
+import { turnTo } from './walker.ts';
 import { stepVehicles, summon, type Vehicle } from './vehicles.ts';
 
 /** One step up, and whom it brings. */
@@ -29,6 +32,8 @@ export interface Threat {
   /** How many of these are around at once. */
   gunships: number;
   tanks: number;
+  /** And how many agents, who come on their own. See agents.ts. */
+  agents: number;
 }
 export interface Response {
   /** The first is what comes at 1. */
@@ -66,6 +71,8 @@ export interface Alarm {
   tries: number;
   /** Goes up by one for every vehicle, for its number. */
   made: number;
+  /** Agents: when the next may come, whether by a caller's place, and who is being taken from it right now. How many came, fell, and went home. */
+  agents: { next: number; swap: number; taking: { who: number; since: number } | null; came: number; fell: number; freed: number };
   dice: Rng;
 }
 
@@ -95,7 +102,7 @@ const MOST_TALES = 10;
 const MOST = 16;
 
 export function newAlarm(seed: string, old?: Alarm): Alarm {
-  return { response: old?.response ?? null, level: 0, points: 0, news: 0, at: { x: 0, y: 0, z: 0 }, drift: { ...STANDS }, file: { ...NO_FILE }, heard: new Set(), vehicles: [], squads: [], next: 0, waves: 0, tries: 0, made: 0, dice: new Rng(seed, 'police') };
+  return { response: old?.response ?? null, level: 0, points: 0, news: 0, at: { x: 0, y: 0, z: 0 }, drift: { ...STANDS }, file: { ...NO_FILE }, heard: new Set(), vehicles: [], squads: [], next: 0, waves: 0, tries: 0, made: 0, agents: { next: 0, swap: 0, taking: null, came: 0, fell: 0, freed: 0 }, dice: new Rng(seed, 'police') };
 }
 
 // --- What people saw ---
@@ -112,7 +119,7 @@ function witness(w: World, p: Person, what: Deed, much: number, at: Spot, tick =
   if (tale.deeds.length > MOST_TALES) tale.deeds.shift();
 }
 
-const canTell = (p: Person): boolean => !p.down && !p.gone && !p.kind.flies && !p.kind.ears && !p.ridden && p.borne === null && sideOf(p.mind, PLAYER) !== 'friend';
+const canTell = (p: Person): boolean => p.agent?.does !== 'free' && !p.down && !p.gone && !p.kind.flies && !p.kind.ears && !p.ridden && p.borne === null && sideOf(p.mind, PLAYER) !== 'friend';
 
 function watch(w: World): void {
   for (const e of w.happened) {
@@ -224,6 +231,12 @@ function finish(w: World, p: Person, tale: Tale): void {
   const where = known(mind, PLAYER, 0.2) ?? tale;
   hear(w, { x: where.x, y: where.y, z: where.z }, much, feels === 'fear' ? 2 : 1);
   tell(w, 'reported', much, p.x, headOf(p), p.z, p.id);
+  // Sometimes the Office doesn't just pick up.
+  if (answers(w, p)) {
+    alarm.agents.taking = { who: p.id, since: w.tick };
+    p.led = 0;
+    tell(w, 'taken', 1, p.x, headOf(p), p.z, p.id);
+  }
 }
 
 /** News. One call never changes their mind by more than `steps`. */
@@ -245,6 +258,7 @@ function settleLevel(w: World): void {
   const up = level > alarm.level;
   alarm.level = level;
   if (up) alarm.next = Math.min(alarm.next, w.tick + 90);
+  if (up && (threats[level - 1].agents > (threats[level - 2]?.agents ?? 0))) alarm.agents.next = Math.max(alarm.agents.next, w.tick);
   if (level === 0) {
     alarm.heard.clear();
     alarm.file = { ...NO_FILE };
@@ -325,7 +339,7 @@ function brief(w: World, p: Person): void {
   p.leg = 0;
 }
 
-const onDuty = (p: Person): boolean => p.police && !p.gone && !p.down;
+const onDuty = (p: Person): boolean => p.police && !p.gone && !p.down && p.agent?.does !== 'free';
 /** Too far from the last news to be of use. Others come down nearer. */
 export const behind = (w: World, at: { x: number; z: number }): boolean => length(at.x - w.alarm.at.x, at.z - w.alarm.at.z) > 110;
 
@@ -333,7 +347,7 @@ function dispatch(w: World): void {
   const { alarm } = w;
   const now = threat(alarm, alarm.level);
   if (!now || w.tick < alarm.next || w.player.gone) return;
-  const feet = w.people.filter((p) => onDuty(p) && !p.aboard && !behind(w, p)).length;
+  const feet = w.people.filter((p) => onDuty(p) && !p.agent && !p.aboard && !behind(w, p)).length;
   const coming = alarm.vehicles.reduce((sum, v) => sum + v.load.length, 0);
   const ships = alarm.vehicles.filter((v) => v.kind === 'gunship' && v.crew > 0).length;
   const tanks = alarm.vehicles.filter((v) => v.kind === 'tank' && v.crew > 0).length;
@@ -350,6 +364,89 @@ function dispatch(w: World): void {
     if (sent) alarm.waves++;
   }
   alarm.next = w.tick + (sent ? 300 : 45);
+}
+
+// --- Agents ---
+
+/** Ticks in which a caller stands there stiffly, before somebody else does. Whoever hits them in time cuts the line. */
+export const TAKING = 54;
+/** And until the next caller may be taken, a new agent comes after one fell, and after one went home. */
+const AGAIN = 420;
+const AFTER_FALL = 1500;
+const AFTER_FREE = 2700;
+/** With nobody on the phone, one comes on foot, this much later. */
+const ON_FOOT = 720;
+
+const agentsOn = (w: World): Person[] => w.people.filter((p) => p.agent && onDuty(p));
+/** The one who is furthest from you and does nothing about you, if that is far enough to send them around. */
+function idleAgent(w: World): Person | null {
+  const far = (p: Person): number => length(p.x - w.player.x, p.z - w.player.z);
+  const best = agentsOn(w).filter((p) => far(p) > 34 && (p.agent!.does === 'hunts' || p.agent!.does === 'leaps') && !p.limp && !p.borne).toSorted((a, b) => far(b) - far(a))[0];
+  return best ?? null;
+}
+const shortOf = (w: World): boolean => agentsOn(w).length < (threat(w.alarm, w.alarm.level)?.agents ?? 0) && w.tick >= w.alarm.agents.next;
+
+/** Whether an agent takes this call, in person. */
+function answers(w: World, p: Person): boolean {
+  const { agents } = w.alarm, { player: me } = w;
+  if (agents.taking || w.tick < agents.swap || p.mind.trained || p.rides || p.borne || p.limp || length(p.x - me.x, p.z - me.z) > 75 || Math.abs(p.y - me.y) > 60) return false;
+  return shortOf(w) || (idleAgent(w) !== null && (threat(w.alarm, w.alarm.level)?.agents ?? 0) > 0);
+}
+
+function stepAgents(w: World): void {
+  const { alarm, player: me } = w, { agents } = alarm;
+  for (const e of w.happened) if ((e.what === 'fall' || e.what === 'freed') && w.people[e.who - 1]?.agent) {
+    const free = e.what === 'freed';
+    if (!free && w.people[e.who - 1].agent!.does === 'free') continue;
+    agents[free ? 'freed' : 'fell']++;
+    agents.next = w.tick + (free ? AFTER_FREE : AFTER_FALL);
+  }
+  const { taking } = agents;
+  if (taking) {
+    const p = w.people[taking.who - 1];
+    const hurt = p.down || p.gone || p.limp || p.borne || p.ridden || (p.knock.tick >= taking.since && p.daze > 0);
+    if (hurt || alarm.level < 3) {
+      Object.assign(agents, { taking: null, swap: w.tick + AGAIN });
+      return tell(w, 'untaken', 1, p.x, headOf(p), p.z, p.id);
+    }
+    p.vx = p.vz = 0;
+    if (w.tick - taking.since >= TAKING) trade(w, p);
+    return;
+  }
+  // Nobody phones, so somebody walks.
+  if (w.tick % 30 !== 0 || me.gone || !shortOf(w) || w.tick < agents.next + ON_FOOT || w.tick - alarm.news > QUIET) return;
+  const at = spotNear(w, alarm.at, 26, 60);
+  if (!at || inSight(w, at.x, at.y, at.z)) return;
+  const agent = enlist(w, 'agent', at, turnTo(me.x - at.x, me.z - at.z));
+  if (agent) arrives(w, agent, 0.4);
+}
+
+/** The caller is where the agent was, and the agent is here. */
+function trade(w: World, p: Person): void {
+  const { agents } = w.alarm, { player: me } = w;
+  Object.assign(agents, { taking: null, swap: w.tick + AGAIN });
+  const { x, y, z } = p, yaw = turnTo(me.x - x, me.z - z);
+  const far = shortOf(w) ? null : idleAgent(w);
+  const from = far ? { x: far.x, y: far.y, z: far.z } : spotNear(w, p, 45, 80);
+  const agent = far ?? enlist(w, 'agent', p, yaw);
+  if (!agent) return;
+  if (far) Object.assign(far, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true, way: null, since: w.tick, agent: { ...newAgent(), breath: far.agent!.breath } });
+  believe(agent.mind, PLAYER, me.x, me.y, me.z, 0.9, w.tick);
+  // They find themselves somewhere else, and have no idea why.
+  if (from) Object.assign(p, { ...from, way: null, since: w.tick, vx: 0, vz: 0 });
+  else if (w.passers) vanish(w, p);
+  p.mind.where.delete(PLAYER);
+  p.mind.sees.delete(PLAYER);
+  p.mind.wants = { do: 'post' };
+  arrives(w, agent, 1);
+}
+
+function arrives(w: World, p: Person, how: number): void {
+  const { agents } = w.alarm;
+  p.since = w.tick;
+  agents.came++;
+  agents.next = Math.max(agents.next, w.tick + 240);
+  tell(w, 'arrives', how, p.x, p.y + 1.2, p.z, p.id);
 }
 
 /** One of them sees you, and all of them know. What is handed on may be a lie. */
@@ -374,6 +471,9 @@ function tidy(w: World): void {
     if (!p.police || p.gone || p.aboard) continue;
     if (p.down) {
       if (w.tick - p.knock.tick < 900 || w.powers.ride?.who === p.id) continue;
+    } else if (p.agent?.does === 'free') {
+      // Home, wherever that is now.
+      if (length(p.x - w.player.x, p.z - w.player.z) < 45) continue;
     } else if (alarm.level > 0 && behind(w, p)) {
       if (p.ridden || p.borne || inSight(w, p.x, p.y, p.z)) continue;
       // Called back, which nobody takes for silence.
@@ -428,5 +528,6 @@ export function stepAlarm(w: World): void {
     settleLevel(w);
   }
   dispatch(w);
+  stepAgents(w);
   stepVehicles(w);
 }

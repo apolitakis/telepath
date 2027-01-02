@@ -23,13 +23,15 @@ const fresh: Place[] = [];
 export const bodies: Body[] = [];
 /** Places that have their colors back for good, the nearest of them. Filled anew for every moment, too. */
 export const stays: Body[] = [];
+/** And where nothing has any color at all, for as long as somebody stands there. Filled anew for every moment, and no setting turns it off. */
+export const grays: Body[] = [];
 let over = false;
 
 /** `wide` in meters, `wait` in seconds. */
 export const relight = (at: Vector3, wide: number, wait = 0): void => void fresh.push({ at: at.clone(), wide, wait });
 /** The world starts over, and it is gray again. */
 export function dim(): void {
-  fresh.length = bodies.length = 0;
+  fresh.length = bodies.length = grays.length = 0;
   over = true;
 }
 
@@ -63,12 +65,13 @@ export class Relit {
       uniforms: { depth: { value: depth }, time: shared.time, back: { value: new Matrix4() } },
       side: BackSide, transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
       vertexShader: /* glsl */ `
-        // spot: place and size. how: how tall it is, how much, and when it came, or below 0 for somebody who was hit.
+        // spot: place and size. how: how tall it is, how much, when it came, or below 0 for somebody who was hit, and 1 where it takes the color instead.
         attribute vec4 spot, how;
         uniform float time;
         flat varying vec3 vSpot, vSize;
-        flat varying float vMuch;
+        flat varying float vMuch, vTakes;
         void main() {
+          vTakes = how.w;
           float age = time - how.z;
           bool worn = how.z < 0.0;
           float grown = worn ? 1.0 : 1.0 - 0.7 * exp(-age * 7.0);
@@ -82,7 +85,7 @@ export class Relit {
         uniform sampler2D depth;
         uniform mat4 back;
         flat varying vec3 vSpot, vSize;
-        flat varying float vMuch;
+        flat varying float vMuch, vTakes;
         void main() {
           vec2 u = gl_FragCoord.xy / vec2(textureSize(depth, 0));
           float d = texture2D(depth, u).r;
@@ -92,7 +95,7 @@ export class Relit {
           // No edge anywhere, or it would look like paint.
           float a = smoothstep(1.0, 0.15, l) * vMuch;
           if (a < 0.004) discard;
-          gl_FragColor = vec4(a);
+          gl_FragColor = vec4(a * (1.0 - vTakes), a * vTakes, 0.0, a);
         }`,
     });
     const mesh = new Mesh(this.shape, this.mask);
@@ -123,14 +126,15 @@ export class Relit {
     const came = fresh.length > 0;
     fresh.length = 0;
     // People come right behind the places, and are written anew each time.
-    const all = [...bodies.slice(0, 32), ...stays], worn = Math.min(ON, all.length);
+    const all = [...grays.slice(0, 4), ...bodies.slice(0, 32), ...stays], worn = Math.min(ON, all.length);
     for (let n = 0; n < worn; n++) {
       const o = all[n];
       spot.setXYZW(this.count + n, o.at.x, o.at.y, o.at.z, o.wide);
-      how.setXYZW(this.count + n, o.tall, o.much * this.much, -1, 0);
+      const takes = grays.includes(o);
+      how.setXYZW(this.count + n, o.tall, o.much * (takes ? 1 : this.much), -1, takes ? 1 : 0);
     }
     if (came || worn > 0) for (const p of this.parts) p.needsUpdate = true;
-    this.shape.instanceCount = this.much > 0 ? this.count + worn : 0;
+    this.shape.instanceCount = this.much > 0 || grays.length > 0 ? this.count + worn : 0;
     (this.mask.uniforms.back.value as Matrix4).multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     const r = this.renderer;
     r.setRenderTarget(this.target);

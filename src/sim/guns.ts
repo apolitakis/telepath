@@ -11,6 +11,7 @@ import { goOut, knock, throughLimp } from './limp.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { believe, feel, PLAYER, remember, sideOf, type Feeling } from './mind.ts';
+import { dodge } from './agents.ts';
 import { isRival, parries } from './rival.ts';
 import { AIM, blame, HEAD, hit, known, unhelm, type Person } from './people.ts';
 import { fling } from './lucid.ts';
@@ -502,6 +503,10 @@ function fly(w: World, b: Bullet, shoved: Map<Person, Strike[]>): boolean {
     if ((o.down && !o.limp) || o.ridden || b.done.includes(o.id)) continue;
     const found = o.limp ? throughLimp(o.limp, b.x, b.y, b.z, b.dx, b.dy, b.dz, t, b.thrown ? 0.1 : 0.02) : o.kind.flies ? through(b, o.x, o.y + 0.2, o.z, 0.3, 0.3, t) : body(b, o, t);
     if (!found || found.t >= t) continue;
+    if (o.agent && !b.thrown && !kind.pellets && dodge(w, o, b.x - b.dx * 9, b.z - b.dz * 9)) {
+      b.done.push(o.id);
+      continue;
+    }
     t = found.t;
     who = o;
     zone = found.zone;

@@ -25,7 +25,7 @@ class Person:
     def shade(self, rays=20, far=.35, seed=1, deep=.85):
         """How much sky each corner sees past the rest of the person. Kept in the corners' colors."""
         # What comes off casts no shade.
-        out = lambda q: q['m'].startswith(('hair', 'lash', 'eyes')) or q['mesh'] == 'helmet'
+        out = lambda q: q['m'].startswith(('hair', 'lash', 'eyes')) or q['mesh'] in ('helmet', 'glasses')
         P = np.concatenate([q['p'] for q in self.parts if not out(q)]); k = 0; T = []
         for q in self.parts:
             if not out(q): T.append(q['t'] + k); k += len(q['p'])

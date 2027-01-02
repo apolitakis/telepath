@@ -107,6 +107,7 @@ CUTS = {
     'passer': (H.bob, H.FRONT(.062, .052), dict(shades=[((.012, .010, .011), 5), ((.022, .017, .016), 2)]), .30),
     'courier': (lambda s, r, few: H.bob(s, r, few, part=.030, low=-.085, fringe=-.030, sweep=-1.5), H.FRONT(.060, .050), dict(shades=[((.66, .55, .40), 5), ((.80, .72, .58), 3), ((.46, .35, .22), 2)], roots=((.035, .024, .016), .16)), .36),
     'clerk': (H.coiled, H.FRONT(.056, .050), dict(shades=[((.010, .008, .008), 4), ((.020, .016, .014), 1)], coil=.07), .45),
+    'agent': (H.swept, H.FRONT(.060, .050, .030), dict(shades=[((.014, .013, .013), 5), ((.030, .028, .027), 2)]), .26),
     'you': (H.ruffled, H.FRONT(.060, .046), dict(shades=[((.012, .010, .010), 5), ((.024, .019, .017), 2)]), .36),
     'cook': (H.cropped, H.FRONT(.066, .040), dict(shades=[((.24, .24, .24), 5), ((.40, .40, .40), 3), ((.03, .03, .03), 3)]), .45)}
 def hair(o, h, who, brow):
@@ -403,8 +404,13 @@ def cook(S):
 
 def clerk(S):
     """An office worker on the way home: suit, tie, wet shoulders, glasses."""
-    h = Human(S, gender=1, age=39, muscle=.45, weight=.44, height=.60, race={'african': .85, 'caucasian': .15}, seed=33); o = Person(h, 'clerk'); b = o.body; J = b.bone; e = h.wear('eyes_high-poly')['p']; e0 = e.mean(0)
-    skin(o, 'young_african_male', tone=(.80, .78, .80), rough=.38); head(o, h, J('neck_01')[0][1] - .09); features(o, h, 'darkbrown', 'eyebrow009', 'eyelashes01'); o.material('frame', tint=(.02, .02, .022), rough=.3, metal=.6); cloth(o, 'cloth', 'poly_wool_herringbone', .27, (1., 0.), (1, 1, 1), 1.); foot, lasts = shoes(o, h, '04', 1.3, .24, .7)
+    return suited(S, 'clerk', dict(age=39, muscle=.45, weight=.44, height=.60, race={'african': .85, 'caucasian': .15}, seed=33), ('young_african_male', (.80, .78, .80), .38), 'eyebrow009', (.040, .043, .055), (.16, .012, .022), (.25, .20, .12), True)
+def agent(S):
+    """A man of the Office of Public Calm. Nothing on him has a color: black wool, a tie like ash, glass where his eyes should be, and a wire that runs from his ear into his collar."""
+    return suited(S, 'agent', dict(age=47, muscle=.66, weight=.42, height=.66, race={'caucasian': .6, 'asian': .4}, seed=58, shape={'cheek/l-cheek-bones-incr': .5, 'cheek/r-cheek-bones-incr': .5, 'chin/chin-width-incr': .35}), ('middleage_caucasian_male', (.80, .84, .90), .42), 'eyebrow011', (.0105, .0105, .0115), (.27, .275, .285), None, False)
+def suited(S, name, shape, looks, brow, color, tie, stripes, pane):
+    h = Human(S, gender=1, **shape); o = Person(h, name); b = o.body; J = b.bone; e = h.wear('eyes_high-poly')['p']; e0 = e.mean(0)
+    skin(o, looks[0], tone=looks[1], rough=looks[2]); head(o, h, J('neck_01')[0][1] - .09); features(o, h, 'darkbrown', brow, 'eyelashes01'); o.material('frame', tint=(.02, .02, .022), rough=.3, metal=.6); cloth(o, 'cloth', 'poly_wool_herringbone', .27, (1., 0.), (1, 1, 1), 1.); foot, lasts = shoes(o, h, '04', 1.3, .24, .7)
     p, f, top = coat(o, .13, .006, .016, .05, .035, hem=.03, collar=(.002, 0), cuff=.97, seed=8, neck=(-.004, -.50)); t0 = trunk(b, -.13); r = np.random.default_rng(41); y0, y1 = J('pelvis')[0][1], J('neck_01')[0][1]; m = y0 + .20; cut = y1 - m + .03
     # The button holds the front together, so the cloth pulls toward it from both sides.
     drawn = [(cut + .004 * i, k * 6, cut + .030 * i, k * (52 + 6 * abs(i)), .0035, .0075, .004 * i) for k in (1, -1) for i in (-2, -1, 1, 2)]
@@ -413,8 +419,8 @@ def clerk(S):
     whole = p, f; chest = surface(p, f)
     f = without(p, f, J('neck_01')[0], lambda q: (q[:, 1] > -.12) & (np.abs(q[:, 0]) < .050 + .25 * np.clip(q[:, 1] + .04, 0, 1)) & (q[:, 2] > 0)); p2, f2 = p, f
     for l in W.rims(f): p2, f2 = W.hem(p2, f2, l, .015, .003)
-    wool, white = dict(color=like(o, 'cloth', (.040, .043, .055)), rough=.85), dict(color=(.50, .50, .52), rough=.7); thread = T.stitched(rows=(), ridge=.25)
-    o.materials['cloth']['both'] = True; p, f = thin(p2, f2, 15000); near = surface(p, f); cl = parts(o, p, f); lay(o, 'cloth', p, f, (.040, .043, .055), fine=(p2, f2)); hangs(o); below = pants(o, 'cloth', (.040, .043, .055), 9000, along=.05, round_=.04, over=whole, front=True)
+    wool, white = dict(color=like(o, 'cloth', color), rough=.85), dict(color=(.50, .50, .52), rough=.7); thread = T.stitched(rows=(), ridge=.25)
+    o.materials['cloth']['both'] = True; p, f = thin(p2, f2, 15000); near = surface(p, f); cl = parts(o, p, f); lay(o, 'cloth', p, f, color, fine=(p2, f2)); hangs(o); below = pants(o, 'cloth', color, 9000, along=.05, round_=.04, over=whole, front=True)
     Q = Plates(o, 'wool trim', read(f'{ART}/weave_s.webp')[..., 1], 1536, threads('poly_wool_herringbone'), rain=0, wear=0., under=(.1, .1, .1)); P = Plates(o, 'trim', read(f'{ART}/weave_s.webp')[..., 1], 768, rain=0, wear=0., under=(.1, .1, .1))
     for k in (1, -1): T.sew(Q, cl['trunk'], t0, [(.17, 84 * k), (end - .034, 84 * k)], wool, .008, draw=thread)
     T.sew(Q, cl['trunk'], t0, [(.03, 180), (hem(180.) - .15, 180)], wool, .008, draw=thread); P0 = T.strip(cl['trunk'], t0, [(hem(180.) - .15, 180), (hem(180.) - .010, 181)], .016, 20, .0016); Q.put(P0, 'vent', lambda d: d.groove([(.55, 0), (.55, 1)], 2.2, 2.2), base=wool, away=t0.a + t0.d * .3)
@@ -433,14 +439,26 @@ def clerk(S):
         for i in np.ndindex(z.shape): hit = chest.ray_cast(W.Vector(W.B(V(*q[i], .6))), W.Vector(W.B(V(0, 0, -1))), 1.); z[i] = Y1(hit[0])[2] if hit[0] is not None else 0
         z = W.gaussian_filter(np.where(z == 0, np.median(z[z > 0]), z), 1.2, mode='nearest') + off; (Q if base is wool else P).put(W.rim(np.dstack([q, z]), np.array([0, 0, 1.]), .003), name, draw, base=base)
     m = low_y; on([[(-.052, top_y - .004), (-.045, (top_y + m) / 2), (-.004, m)], [(.052, top_y - .004), (.045, (top_y + m) / 2), (.004, m)]], 'shirt', lambda d: d.groove([(.44, 0), (.44, 1)], .8, .5).groove([(.56, 0), (.56, 1)], .8, .5), white, .003)
-    on([[(-.016, top_y - .012), (-.020, top_y - .035), (-.030, m + .06), (-.012, m)], [(.016, top_y - .012), (.020, top_y - .035), (.030, m + .06), (.012, m)]], 'tie', lambda d: [d.paint([(0, t), (1, t + .05), (1, t + .062), (0, t + .012)], (.25, .20, .12)) for t in np.linspace(0, .95, 14)] and d.groove([(0, .085), (1, .085)], 2., 1.5), dict(color=(.16, .012, .022), rough=.5), .009, (8, 24))
-    for k in (1, -1): on([[(k * .050, top_y), (k * .046, top_y - .10), (k * .004, m - .01)][::1], [(k * .085, top_y - .01), (k * .118, top_y - .12), (k * .008, m - .012)]][::k], f'lapel {k}', lambda d: d.groove([(.0, .30), (1., .36)], 1.6, 1.6).groove([(.06, 0), (.06, 1)], .7, .5), wool, .010)
+    on([[(-.016, top_y - .012), (-.020, top_y - .035), (-.030, m + .06), (-.012, m)], [(.016, top_y - .012), (.020, top_y - .035), (.030, m + .06), (.012, m)]], 'tie', lambda d: [d.paint([(0, t), (1, t + .05), (1, t + .062), (0, t + .012)], stripes) for t in np.linspace(0, .95, 14) if stripes] and None or d.groove([(0, .085), (1, .085)], 2., 1.5), dict(color=tie, rough=.5), .009, (8, 24))
+    for k in (1, -1): on([[(k * .050, top_y), (k * .046, top_y - .10), (k * .004, m - .01)][::1], [(k * .085, top_y - .01), (k * .118, top_y - .12), (k * .008, m - .012)]][::k], f'lapel {k}', lambda d, k=k: (d.groove([(.0, .30), (1., .36)], 1.6, 1.6).groove([(.06, 0), (.06, 1)], .7, .5), pane or k < 0 or d.lift(d.ring(.52, .46, 5.5), 2.2, .4, (.62, .63, .65), .22, 1.)), wool, .010)
     P.put(W.plate(b, ['neck_01', 'head', 'spine_03'], V(0, y1 + .043, J('neck_01')[0][2] + .010), V(0, y1 - .020, J('neck_01')[0][2] + .004), (0, 0, 1), (178, 178), (0, 1), .007, .003, (40, 6), 0., 1.6, least=.055), 'neckband', lambda d: d.groove([(0, .8), (1, .8)], .8, .6), base=white, w='neck_01')
     c = J('neck_01')[0][2]; q = W.plate(b, ['neck_01', 'head', 'spine_03'], V(0, y1 + .050, c - .004), V(0, y1 - .030, c - .010), (0, 0, -1), (150, 150), (0, 1), .016, .004, (52, 10), 0., 1.6, least=.062)
     v = np.linspace(0, 1, q.shape[0])[:, None, None]; q = q + unit((q - V(0, 0, c - .008)) * [1, 0, 1]) * .034 * v ** 1.6; Q.put(q, 'collar', lambda d: d.groove([(0, .90), (1, .90)], .7, .5), base=wool, w='spine_03')
-    glasses(o, h, (.02, .02, .022))
+    glasses(o, h, (.02, .02, .022)) if pane else shades(o, h, P)
     for i in range(2): T.button(o, cl['trunk'], t0, y1 - m + .030 + i * .10, 4, 'frame', .0095, .0035)
     F.laces(o, P, lasts, foot, (.64, .605, .57, .535), .012, .0012, (.012, .011, .011)); P.close(); Q.close(); o.materials['wool trim']['as'] = 'cloth'; return o
+def shades(o, h, P):
+    """One dark pane across both eyes, with a line of light along its upper edge, and the wire behind the ear."""
+    b = o.body; J = b.bone; q = h.wear('eyes_high-poly')['p']; e = q.mean(0); o.material('frame', tint=(.02, .02, .022), rough=.3, metal=.6); face = b.hull(['head', 'neck_01'])
+    def pane(d): d.light([(.03, .085), (.97, .085), (.97, .15), (.03, .15)]); d.groove([(.012, .05), (.988, .05), (.988, .95), (.012, .95)], .7, .6, True)
+    m = W.plate(b, ['head'], V(0, e[1] + .0165, e[2] - .050), V(0, e[1] - .0205, e[2] - .050), (0, 0, 1), (66, 66), (.0, 1.), .0035, .0022, (40, 10), .10, 1.2, near=face, taper=(1., .90)); o.mesh = 'glasses'; P.put(m, 'pane', pane, base=dict(color=(.0035, .0035, .004), rough=.045), w='head', rain=.4)
+    for s in (1, -1):
+        edge = m.reshape(-1, 3); x = edge[np.argmax(edge[:, 0] * s)]; ear = V(s * (abs(x[0]) + .002), e[1] + .006, J('head')[0][2] + .004); p, t, uv = W.rod(V(x[0], e[1] + .008, x[2] + .004), ear, .0019, 6); o.add('frame', p, t, uv, 'head'); p, t, uv = W.rod(ear, ear + V(0, -.018, -.012), .0019, 6, r2=.0012); o.add('frame', p, t, uv, 'head')
+    # The rest stays on when they come off: a coil of wire from the ear into the collar.
+    o.mesh = o.name
+    s = -1; x0 = V(s * (abs(m[..., 0]).max() + .000), e[1] - .018, J('head')[0][2] + .006); n0 = J('neck_01')[0]; x1 = V(s * .060, n0[1] + .010, n0[2] - .030); t = np.linspace(0, 1, 90); line = x0 + (x1 - x0) * t[:, None] + V(0, 0, -.014) * np.sin(t * np.pi)[:, None]; r = .0032 * np.minimum(1, t * 8)[:, None]; line = line + r * (np.cos(t * 2 * np.pi * 13)[:, None] * V(1, 0, 0) + np.sin(t * 2 * np.pi * 13)[:, None] * V(0, 0, 1))
+    for u, v in zip(line, line[1:]): p, k, uv = W.rod(u - (v - u) * .2, v + (v - u) * .2, .0011, 5); o.add('frame', p, k, uv, only=['head', 'neck_01'])
+    p, k, uv = W.rod(x0 + V(s * .004, .002, .002), x0 + V(-s * .010, .002, .004), .0062, 10, r2=.004); o.add('frame', p, k, uv, 'head')
 Y1 = lambda v: V(v[0], v[2], -v[1])
 def glasses(o, h, color, r=.021, tall=.8):
     """Thin frames in front of the eyes."""
@@ -595,7 +613,7 @@ def umbrella(S):
     for a0, b0 in zip(bend, bend[1:]): rod('handle', a0 - (b0 - a0) * .4, b0 + (b0 - a0) * .4, .0118, 12)
     o.rigid = True; return o
 
-KINDS = {'you': you, 'umbrella': umbrella, 'cook': cook, 'clerk': clerk, 'courier': courier, 'officer': officer, 'guard': guard, 'passer': passer}
+KINDS = {'you': you, 'agent': agent, 'umbrella': umbrella, 'cook': cook, 'clerk': clerk, 'courier': courier, 'officer': officer, 'guard': guard, 'passer': passer}
 LEAN = {'armor': .5, 'rubber': .6, 'trim': .7, 'wool trim': .75, 'shirt trim': .75, 'shell': .9, 'frame': .6}
 if __name__ == '__main__':
     t0 = time.time(); S = Source(ARA, MPFB); os.makedirs(OUT, exist_ok=True)

@@ -17,6 +17,7 @@ import { dolls, giveWay, goOut, type Limp } from './limp.ts';
 import { stepBorne, stepFallen } from './lucid.ts';
 import { hurl } from './doll.ts';
 import { hitRival, isRival, stepRival } from './rival.ts';
+import { braced, breathe, newAgent, stepAgent, type Agent } from './agents.ts';
 import { stays, type Seat } from './riders.ts';
 import { believeMirages, hides, stopsAt } from './mirage.ts';
 import { doWish, holdsWish } from './wishes.ts';
@@ -47,6 +48,8 @@ export interface Kind {
   choir?: boolean;
   /** Has no mind. It flies, and does what its pilot feels. */
   flies?: boolean;
+  /** Runs, leaps and dodges like nobody should. See agents.ts. */
+  agent?: boolean;
 }
 
 /** One person at the start of a situation. */
@@ -146,6 +149,8 @@ export interface Person extends Body {
   police: boolean;
   /** How full of color they are, 0 to 1. At 1 they run over. */
   soak: number;
+  /** What an agent is up to, for those who are one. */
+  agent: Agent | null;
   /** Left the map. Another may take the number. */
   gone: boolean;
   /** Ticks left of telling the police, and how long it takes in all. */
@@ -182,7 +187,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     rests: 150, leg: 0, since: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
-    call: 0, called: -9999, says: null, steps: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, rides: null, police: false, soak: 0, gone: false, report: 0, reports: 1,
+    call: 0, called: -9999, says: null, steps: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, rides: null, police: false, soak: 0, agent: kind.agent ? newAgent() : null, gone: false, report: 0, reports: 1,
   };
 }
 
@@ -199,6 +204,10 @@ export function focused(p: Person): boolean {
 export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: number; dz: number; by: number }): void {
   if (p.down) return;
   if (isRival(w, p)) return hitRival(w, p, how);
+  if (p.agent) {
+    const [hurt, daze] = braced(p, how.hurt, how.daze);
+    how = { ...how, hurt, daze };
+  }
   if (p.limp && length(how.dx, how.dz) > 0.5) hurl(p.limp.doll, how.dx * 0.4, 0, how.dz * 0.4);
   p.knock = { x: how.dx, z: how.dz, how: how.daze, tick: w.tick };
   p.daze = Math.max(p.daze, how.daze);
@@ -239,8 +248,9 @@ export function stepPeople(w: World): void {
     if (p.gone) continue;
     if (isRival(w, p) && stepRival(w, p)) continue;
     if (p.aboard && (p.down || p.borne)) offBoard(w, p);
-    // Nobody lands a long fall on their feet.
-    if (!p.limp && !p.down && !p.borne && !p.kind.flies && !p.ridden && p.vy < TRIP) Object.assign(p, { borne: 'flung', flew: 0, limp: giveWay(w, p, NOBODY) });
+    if (p.agent) breathe(p);
+    // Nobody lands a long fall on their feet, except those who were taught to.
+    if ((!p.agent || p.daze > 0) && !p.limp && !p.down && !p.borne && !p.kind.flies && !p.ridden && p.vy < TRIP) Object.assign(p, { borne: 'flung', flew: 0, limp: giveWay(w, p, NOBODY) });
     if (p.limp) {
       stepFallen(w, p, p.limp, bodies);
       continue;
@@ -265,8 +275,14 @@ export function stepPeople(w: World): void {
     if ((w.tick + p.id) % 9 === 0) believeMirages(w, p);
     if (p.blind > 0) p.blind--;
     if (p.led > 0) p.led--;
+    // Somebody else is about to stand here.
+    if (w.alarm.agents.taking?.who === p.id) {
+      p.vx = p.vz = 0;
+      moveBody(w.space, fall(p), DT);
+      continue;
+    }
     stepTwitch(w, p);
-    if (p.kind.shut) helmet(w, p);
+    if (p.kind.shut && !p.agent) helmet(w, p);
     if (p.ridden || p.led > 0) {
       if (p.daze > 0) p.daze--;
       if (p.aboard) continue;
@@ -286,6 +302,7 @@ export function stepPeople(w: World): void {
     decide(w, p);
     // Whoever sits in a vehicle wants things like anybody else, and the vehicle does them.
     if (p.rides && stays(p)) { glance(w, p); continue; }
+    if (p.agent && stepAgent(w, p)) continue;
     if (!p.aboard) act(w, p);
   }
 }
@@ -305,7 +322,8 @@ function helmet(w: World, p: Person): void {
 
 /** Something heavy knocks it off, for good. */
 export function unhelm(w: World, p: Person): void {
-  if (!p.kind.shut || (!p.shut && p.bare === 0)) return;
+  // Glasses stay on until whoever wears them wants them off.
+  if (!p.kind.shut || p.agent || (!p.shut && p.bare === 0)) return;
   p.shut = false;
   p.bare = 0;
   tell(w, 'helmet', 1, p.x, headOf(p), p.z, p.id);

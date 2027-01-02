@@ -5,7 +5,7 @@ import { knock, throughLimp } from './limp.ts';
 import { shift } from './doll.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
-import { PLAYER, ruling, type Feeling } from './mind.ts';
+import { PLAYER, ruling, sideOf, type Feeling } from './mind.ts';
 import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
@@ -85,7 +85,10 @@ export interface Happening {
     | 'arc'
     // Somebody with powers like yours, in rival.ts: it begins, the hands light up and `of` says for what, it goes off. A blow that hardly goes in, one that
     // breaks off a move, two that meet. Bullets that stop, and go home. A leap, the ground under a dive, no focus left. The next world, with its number, and the same after a fall. You left.
-    | 'rival' | 'winds' | 'strikes' | 'parry' | 'broken' | 'clash' | 'halted' | 'returns' | 'rises' | 'quakes' | 'spentout' | 'slip' | 'caught' | 'left';
+    | 'rival' | 'winds' | 'strikes' | 'parry' | 'broken' | 'clash' | 'halted' | 'returns' | 'rises' | 'quakes' | 'spentout' | 'slip' | 'caught' | 'left'
+    // Agents, in agents.ts and alarm.ts: a caller goes stiff, an agent stands where they stood, or the line is cut. A dodge, a leap and its end, a blow on its
+    // way with `of` saying which, the blow, and a hand that has you. Somebody who takes the glasses off.
+    | 'taken' | 'arrives' | 'untaken' | 'sway' | 'vault' | 'lands' | 'squares' | 'lunges' | 'grabs' | 'collide' | 'freed';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
@@ -186,6 +189,8 @@ export interface Shot {
   past?: boolean;
   /** From a cannon: slower, and it takes everybody nearby along. */
   shell?: boolean;
+  /** How much it hurts you, if not as much as any other. */
+  hurts?: number;
 }
 
 export interface World {
@@ -582,7 +587,10 @@ function stepShots(w: World): void {
     if (!w.player.gone) test(PLAYER, w.player.x, w.player.y, w.player.z, w.player.h, 0.3);
     const hull = hullAhead(w, s.x, s.y, s.z, s.dx, s.dy, s.dz, t, s.by);
     if (hull) t = hull.t;
-    for (const o of w.people) if (o.limp) {
+    for (const o of w.people) if (o.agent && s.by > 0 && sideOf(w.people[s.by - 1].mind, o.id) !== 'foe') {
+      // An agent knows where their own people shoot.
+      continue;
+    } else if (o.limp) {
       const found = o.id === s.by ? null : throughLimp(o.limp, s.x, s.y, s.z, s.dx, s.dy, s.dz, t, 0.04);
       if (found) [t, who] = [found.t, o.id];
     } else if (!o.down) test(o.id, o.x, o.y, o.z, o.kind.flies ? 0.5 : HEAD + 0.15 - o.low * 0.6, 0.32);
@@ -602,7 +610,7 @@ function stepShots(w: World): void {
       continue;
     }
     tell(w, 'impact', who === -1 ? 0.4 : 1, s.x, s.y, s.z, who);
-    if (who === PLAYER) hurtPlayer(w, 9, s.by, s.dx, s.dz, 'shot');
+    if (who === PLAYER) hurtPlayer(w, s.hurts ?? 9, s.by, s.dx, s.dz, 'shot');
     else if (who > 0) {
       const o = w.people[who - 1];
       unhelm(w, o);

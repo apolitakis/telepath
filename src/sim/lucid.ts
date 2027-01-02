@@ -23,6 +23,7 @@ import { believe, feel, NOBODY, PLAYER, ruling, sideOf } from './mind.ts';
 import { blame, headOf, hit, landed, unhelm, type Person } from './people.ts';
 import { DASH_SPEED, DT } from './player.ts';
 import { nothing, tire, type Side } from './powers.ts';
+import { sidestep } from './agents.ts';
 import { isRival, openTo } from './rival.ts';
 import { moveBody, type Door } from './solid.ts';
 import { glassAhead } from './keepsakes.ts';
@@ -98,7 +99,7 @@ const ahead = (input: InputFrame): [number, number, number] => {
 /** Whoever sees the impossible believes a little less in everything else. */
 export function awe(w: World, much: number, but = NOBODY): void {
   for (const p of w.people) {
-    if (p.down || p.id === but || p.kind.flies || p.kind.ears || ruling(p.mind) === 'calm' || (p.mind.sees.get(PLAYER) ?? 0) < 0.6) continue;
+    if (p.down || p.id === but || p.kind.flies || p.kind.ears || p.agent || ruling(p.mind) === 'calm' || (p.mind.sees.get(PLAYER) ?? 0) < 0.6) continue;
     feel(p.mind, 'fear', (p.mind.trained ? 0.26 : 0.5) * much, PLAYER);
     if (p.gun.phase === 'aim') p.gun.t += 8;
     tell(w, 'awe', much, p.x, headOf(p), p.z, p.id);
@@ -434,14 +435,14 @@ function kick(w: World, input: InputFrame): void {
   const meant = mindAhead(w, input, 3.2, (p) => !p.borne);
   const p = w.people.find((o) => !o.down && !o.borne && (o === meant || sideOf(o.mind, PLAYER) === 'foe') && Math.abs(o.y + 0.9 - me.y - 0.9) < 1.6
     && length(o.x - me.x, o.z - me.z) < 1.15 && (o.x - me.x) * me.dashX + (o.z - me.z) * me.dashZ > 0);
-  if (!p) return;
+  if (!p || (p.agent && sidestep(w, p))) return;
   const chains = w.growth.moves.has('chain');
   const left = chains ? 1 : spend(w, COST.kick);
   const l = length(me.dashX, me.dashZ);
   const [dx, dz] = [me.dashX / l, me.dashZ / l];
   const blow = w.growth.now.blow * left;
   hit(w, p, { hurt: 16 * blow, daze: 40, dx: dx * 2, dz: dz * 2, by: PLAYER });
-  p.soak = Math.min(0.9, p.soak + 0.3);
+  p.soak = Math.min(0.9, p.soak + (p.agent ? 0.1 : 0.3));
   unhelm(w, p);
   if (!p.down || p.limp) fling(w, p, dx * 12 * blow, 4.2 * (0.6 + 0.4 * blow), dz * 12 * blow);
   // You stop where they stood, and come off them a little.

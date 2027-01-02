@@ -56,6 +56,7 @@ import { dull, Waking } from './waking.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
 import { Tokens, TOKENS } from './keepsakes.ts';
+import { Agents } from './agents.ts';
 import { Rival } from './rival.ts';
 import { Trials } from './trials.ts';
 import { ROOM, wardrobe } from './wardrobe.ts';
@@ -153,6 +154,7 @@ export class View {
   readonly craters: Craters;
   readonly flier = new Flier();
   readonly trials = new Trials(this.sparks);
+  readonly agents = new Agents(this.sparks, (at, far, much, life, way) => this.works.lucid.shock(at, far, much, life, way));
   readonly rival = new Rival(this.sparks, (at, far, much, life, way) => this.works.lucid.shock(at, far, much, life, way));
   private readonly tokens = new Tokens(this.sparks, this.trials);
   private readonly wake = new Wake(this.sparks);
@@ -478,6 +480,7 @@ export class View {
     this.wake.happen(world, this.casts);
     this.trials.happen(world, this.casts);
     this.rival.happen(world, this.crowd, this.casts);
+    this.agents.happen(world, this.crowd, this.casts);
     this.tokens.happen(world, this.casts);
     this.guns.happen(world, world.happened, this.hands, this.crowd, this.casts);
     this.vehicles.happen(world, this.crowd, this.casts);
@@ -495,6 +498,7 @@ export class View {
     this.wake.reset();
     this.trials.reset();
     this.rival.reset();
+    this.agents.reset();
     this.tokens.reset();
     this.thoughts.reset();
   }
@@ -580,6 +584,7 @@ export class View {
     // With the basic powers the button slows time and reads nobody.
     this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
     this.rival.update(world, this.crowd, this.casts, this.camera, passed, seconds);
+    this.agents.update(world, this.crowd, this.casts, this.camera.position, passed);
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns, seconds, [0.6, 1, 1.15][this.settings.bob]);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body && !me.gone;
     this.hands.gun.visible = this.gun && !this.works.busy('right');

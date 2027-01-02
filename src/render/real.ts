@@ -34,6 +34,8 @@ interface Model {
   joints: Joints;
   /** How high and far ahead the eyes are, in the game's own space. */
   eyes: Vector3;
+  /** What comes off are glasses, and no hair hides under them. */
+  glasses: boolean;
 }
 
 /** Everything of a body that hangs on one skeleton, as one shape: the hair first, then the body, then the helmet, so that any of the ways it is worn is one run of triangles. */
@@ -41,7 +43,7 @@ interface Outline { shape: BufferGeometry; from: SkinnedMesh; runs: Run[] }
 /** Where a weight's triangles start in a shape, and how many of them are hair, body and helmet. */
 interface Run { start: number; hair: number; body: number; helmet: number }
 /** Where a whole body's triangles lie for each way it is worn: with its hair, with neither hair nor helmet, and with its helmet. */
-interface Worn { hairy: Span; bare: Span; hatted: Span }
+interface Worn { hairy: Span; bare: Span; hatted: Span; /** Hair and what comes off, for glasses. */ both: Span }
 interface Span { start: number; count: number }
 /** Meters up to which a body's shadow has all its triangles. Up close it falls on the body itself, where a missing fold would show. */
 const WHOLE_SHADE = 12;
@@ -118,7 +120,7 @@ async function stackOf(renderer: WebGLRenderer, pictures: readonly Texture[], si
   return stack;
 }
 
-async function wholesOf(renderer: WebGLRenderer, far: readonly SkinnedMesh[], lay: ReadonlyMap<string, Vector3>): Promise<Model['wholes']> {
+async function wholesOf(renderer: WebGLRenderer, far: readonly SkinnedMesh[], lay: ReadonlyMap<string, Vector3>, glasses: boolean): Promise<Model['wholes']> {
   const lists = { maps: [] as Texture[], reliefs: [] as Texture[], mapsBig: [] as Texture[], reliefsBig: [] as Texture[], reliefsOdd: [] as Texture[] };
   // The first size that is neither the stack's nor half of it gets a stack of its own. Only reliefs come in one, and the shader has room for one more stack.
   let odd = 0;
@@ -186,7 +188,7 @@ async function wholesOf(renderer: WebGLRenderer, far: readonly SkinnedMesh[], la
     };
     const hatted = without('hair');
     const bare = full[2].length ? without('hair', 'helmet') : hatted;
-    const whole: Worn = { bare, hairy: full[0].length ? without('helmet') : bare, hatted };
+    const whole: Worn = { bare, hairy: full[0].length ? without('helmet') : bare, hatted, both: glasses ? without() : hatted };
     const runs = WEIGHTS.map(([share, off]): Worn => {
       if (share === 1) return whole;
       const start = index.length;
@@ -195,7 +197,7 @@ async function wholesOf(renderer: WebGLRenderer, far: readonly SkinnedMesh[], la
         for (const i of kept) index.push(i);
         return kept.length;
       });
-      return { hairy: { start, count: hair + body }, bare: { start: start + hair, count: body }, hatted: { start: start + hair, count: body + helmet } };
+      return { hairy: { start, count: hair + body }, bare: { start: start + hair, count: body }, hatted: { start: start + hair, count: body + helmet }, both: { start, count: hair + body + helmet } };
     });
     const shape = new BufferGeometry();
     for (const [name, list, n] of [['position', places, 3], ['normal', normals, 3], ['uv', uvs, 2], ['skinIndex', joints, 4], ['skinWeight', weights, 4], ['soft', softs, 1], ['part', whose, 1]] as const) shape.setAttribute(name, new BufferAttribute(list, n));
@@ -265,6 +267,7 @@ function outlinesOf(far: readonly SkinnedMesh[]): Outline[] {
 const CAST: Record<string, { files: string[]; coats: number[] }> = {
   guard: { files: ['guard'], coats: [0xffffff] },
   officer: { files: ['officer'], coats: [0xffffff] },
+  agent: { files: ['agent'], coats: [0xffffff] },
   // The same armor in the olive of their vehicles.
   crew: { files: ['guard'], coats: [0x8f9678] },
   // The player, as seen from outside. The coat's tails hang on bones of their own: tail_fl_01 and on.
@@ -286,7 +289,7 @@ export function loadPeople(renderer: WebGLRenderer): Promise<void> {
     await Promise.all([...new Set(Object.values(CAST).flatMap((c) => c.files))].map(async (file) => {
       const [near, far] = await arriving.of(Promise.all([loader.loadAsync(`${from}${file}.glb`), loader.loadAsync(`${from}${file}-far.glb`), MeshoptSimplifier.ready]), 3);
       const model = modelOf(near.scene, far.scene);
-      model.wholes = await wholesOf(renderer, model.far, model.lay).catch((e: unknown) => {
+      model.wholes = await wholesOf(renderer, model.far, model.lay, model.glasses).catch((e: unknown) => {
         console.warn(`The far ${file} stays in its parts.`, e);
         return null;
       });
@@ -301,7 +304,9 @@ function modelOf(near: Object3D, far: Object3D): Model {
     o.traverse((m) => {
       if (!(m instanceof SkinnedMesh)) return;
       // What can be taken off is its own part of the file.
-      m.userData.part = [m.name, m.parent?.name ?? ''].map((n) => /^(helmet|hair)/.exec(n)?.[1]).find(Boolean) ?? ((m.material as MeshStandardMaterial).name === 'hair' ? 'hair' : 'body');
+      const named = [m.name, m.parent?.name ?? ''].map((n) => /^(helmet|hair|glasses)/.exec(n)?.[1]).find(Boolean);
+      m.userData.glasses = named === 'glasses';
+      m.userData.part = (named === 'glasses' ? 'helmet' : named) ?? ((m.material as MeshStandardMaterial).name === 'hair' ? 'hair' : 'body');
       // Corners hold how open they lie, times the paint of the cloth.
       const c = m.geometry.getAttribute('color');
       const most = [1e-4, 1e-4, 1e-4];
@@ -345,7 +350,7 @@ function modelOf(near: Object3D, far: Object3D): Model {
     const box = new Box3().setFromBufferAttribute(pair.geometry.getAttribute('position') as BufferAttribute).applyMatrix4(new Matrix4().makeTranslation(head.x, head.y, head.z).multiply(boneInverses[i]));
     eyes.set(0, ((box.min.y + box.max.y) / 2) * scale, -box.max.z * scale);
   }
-  return { near: meshes(near), far: light, outlines: outlinesOf(light), wholes: null, bones, lay, scale, joints, eyes };
+  return { glasses: light.some((m) => m.userData.glasses), near: meshes(near), far: light, outlines: outlinesOf(light), wholes: null, bones, lay, scale, joints, eyes };
 }
 
 export function realOf(kind: string, id: number): { model: Model; coat: number } | null {
@@ -577,7 +582,7 @@ export class Real {
       bones[i].quaternion.copy(parent < 0 ? q2.identity() : q2.copy(turns[parent]).invert()).multiply(q1);
     });
     const close = far < 7;
-    const hidden = this.hood || (shut && this.meshes.near.some((m) => m.userData.part === 'helmet'));
+    const hidden = this.hood || (shut && !model.glasses && this.meshes.near.some((m) => m.userData.part === 'helmet'));
     if (!shut) this.wounds.unhelm();
     const worn = (m: SkinnedMesh): boolean => m.userData.part === 'helmet' ? shut : m.userData.part !== 'hair' || !hidden;
     for (const m of this.meshes.near) m.visible = close && worn(m);
@@ -592,7 +597,7 @@ export class Real {
     const weight = !lighter.on || far < LIGHTER[0] ? 0 : far < LIGHTER[1] ? 1 : 2;
     for (const { mesh, of } of this.wholes) {
       // A helmet that is shut hides the hair, so no body wears both.
-      const { start, count } = of.runs[weight][!hidden ? 'hairy' : shut ? 'hatted' : 'bare'];
+      const { start, count } = of.runs[weight][!hidden ? (shut && model.glasses ? 'both' : 'hairy') : shut ? 'hatted' : 'bare'];
       mesh.geometry.setDrawRange(start, count);
       mesh.visible = count > 0 && !close && !apart;
     }

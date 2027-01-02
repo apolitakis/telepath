@@ -57,6 +57,10 @@ export interface Stance {
   feet?: readonly [Triple, Triple];
   /** How fast all of it gets there, instead of the usual pace. */
   haste?: number;
+  /** Bends to the side, right above 0. */
+  tilt?: number;
+  /** The gun in their hand is put away. */
+  stowed?: boolean;
 }
 export const STAND: Stance = { handR: [0.2, 1.0, -0.2], handL: [-0.05, 0.98, -0.3], lean: 0.02, nod: 0, hunch: 0, sink: 0, gunDown: 0.7, gunSide: 0.75 };
 const STANCES = {
@@ -241,7 +245,7 @@ class Body implements Shown {
     }
     if (figure.gun) {
       gunShape ??= sculpt(GUN.lumps, 0.0075);
-      const real = scan && thing('gun')[0];
+      const real = scan && thing(figure.sidearm ? 'pistol' : 'gun')[0];
       this.gun = real ? new Mesh(real.shape, real.material) : new Mesh(gunShape, gunPaint());
       this.gunShade = new Mesh(gunShape, flat);
       this.gun.frustumCulled = this.gunShade.frustumCulled = false;
@@ -337,7 +341,8 @@ class Body implements Shown {
     /** A direction in the world, as right and back in the figure's own space. */
     const own = (x: number, z: number): [number, number] => [x * c - z * s, x * s + z * c];
 
-    if ((p.disarmed || p.aboard > 0) !== this.bare) this.disarm(this.bare = !this.bare);
+    const stowed = (p.agent !== null && ACTS.get(p.id)?.stowed) ?? false;
+    if ((p.disarmed || p.aboard > 0 || stowed) !== this.bare) this.disarm(this.bare = !this.bare);
     if (p.knock.tick !== this.knocked && p.knock.tick > 0) {
       this.knocked = p.knock.tick;
       const [x, z] = own(p.knock.x, p.knock.z);
@@ -443,8 +448,9 @@ class Body implements Shown {
     const soft = -Math.log(reach + Math.exp(-HOLD * hips.position.y)) / HOLD;
     hips.position.y = blend(hips.position.y, soft, going) + run * 0.04 * Math.cos(Math.PI * 2 * (steps - carries(speed, length) - 0.5));
     hips.rotation.set(-lean * 0.35, swing * 0.14 + hip * 0.05, Math.cos(phase) * 0.03 * pace + hip * 0.055);
-    spine.rotation.set(-lean * 0.35 + whip.cx * 0.5, -swing * 0.12 - hip * 0.03, whip.cz * 0.5 - hip * 0.075);
-    chest.rotation.set(-lean * 0.3 + breath * 0.012 + whip.cx * 0.6 + (stance === STANCES.aim ? this.kick * 0.05 : 0), -swing * 0.16 + (stance === STANCES.aim ? -0.12 : 0), whip.cz * 0.6);
+    const tilt = go('tilt', stance.tilt ?? 0, quick);
+    spine.rotation.set(-lean * 0.35 + whip.cx * 0.5, -swing * 0.12 - hip * 0.03, whip.cz * 0.5 - hip * 0.075 - tilt * 0.55);
+    chest.rotation.set(-lean * 0.3 + breath * 0.012 + whip.cx * 0.6 + (stance === STANCES.aim ? this.kick * 0.05 : 0), -swing * 0.16 + (stance === STANCES.aim ? -0.12 : 0), whip.cz * 0.6 - tilt * 0.45);
     // Eyes wander, and the head goes along a little.
     const idle = IDLE.includes(stance) ? 1 : 0;
     const glance = go('glance', idle * (chance(Math.floor(seconds / 2.7 + p.id * 0.61) + p.id * 13) - 0.5) * 0.7, 5);
@@ -566,9 +572,11 @@ class Body implements Shown {
       this.real.struck.value.copy(tint);
       const want = tmp[0].set(1, 0.42, 0.1);
       if (rules && !p.down) want.setFromColor(new Color(FEELING[rules].color));
+      // An agent's line of light has no color, and goes out with them.
+      if (p.agent) want.set(0.95, 0.98, 1);
       const { value } = this.real.visor;
       const k = 1 - Math.exp(-6 * dt);
-      value.set(value.x + (want.x - value.x) * k, value.y + (want.y - value.y) * k, value.z + (want.z - value.z) * k, value.w + ((p.down ? 0 : rules ? 1.8 : 0.8) - value.w) * k);
+      value.set(value.x + (want.x - value.x) * k, value.y + (want.y - value.y) * k, value.z + (want.z - value.z) * k, value.w + ((p.down ? 0 : p.agent ? (p.agent.does === 'winds' ? 0.7 : 0.1) : rules ? 1.8 : 0.8) - value.w) * k);
     }
     if (this.real?.tails) {
       // You, left standing. Your own light stays yours, and the coat hangs.

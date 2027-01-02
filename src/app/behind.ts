@@ -28,8 +28,8 @@ export class Behind {
   private clear = 99;
   private high = 0;
   private wide = 0;
-  /** How far you lean now, how fast that changes, and what pulls you to the side. */
-  private bank = 0;
+  /** How far you lean now, right positive, how fast that changes, and what pulls you to the side. */
+  bank = 0;
   private rolls = 0;
   private pull = 0;
   private before: { x: number; z: number; yaw: number } | null = null;

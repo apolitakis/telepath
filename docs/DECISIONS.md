@@ -2,6 +2,8 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **Flight instruments beside the minimap, in knots and feet,** 2027-01-02. Alex asked for very light aviation readouts. Speed, altitude, climb, heading, pull in G and a horizon, only while you fly. Fighter sims use knots and feet, so these do. Undo with the setting Flight Instruments, or `src/ui/gauges.ts`
+- **PULL UP shows a second before a crash that hurts,** 2027-01-02. It follows your way as it bends toward where you look, so turning away in time keeps it off, and landing with Crouch and time trials never show it. Undo `danger` in `src/ui/gauges.ts`
 - **Manhattan is a sandbox,** 2027-01-02. Alex: "manhattan should be a sandbox for fun mode for now". All powers at the top, endless health and Focus, every weapon, a clear afternoon at the start. Undo `strength` on `ISLAND` and `god` in `src/app/main.ts`
 - **Manhattan has a private page and a build of its own,** 2027-01-02. The game's page is nearly full, and the island takes 9 MB and its models 12. `PAGE=manhattan npx vite build` builds it, `PAGE=all npm run build` keeps every map for the copy on a computer, and the plain build leaves the island out
 - **Shops in Manhattan keep their real names, as plain letters and without logos,** 2027-01-02. They come from open map data, and the page is private. Look at it again before anybody else can see it. Undo `name` in `src/render/island/lettering.ts`

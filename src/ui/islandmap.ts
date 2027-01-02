@@ -211,6 +211,11 @@ export class IslandChart implements Sheet {
       if (p.kind === 'park' && p.name !== 'Central Park') show(p, 0.18, size * 0.9, '700');
     }
     this.streetNames(put, c, x, z, scale, wide, high, size);
+    // OpenStreetMap asks for its name on every map made from it.
+    c.save();
+    Object.assign(c, { globalAlpha: 0.45, fillStyle: '#f4f5f8', textAlign: 'right', textBaseline: 'bottom', font: `400 ${Math.round(size * 0.7)}px 'Schibsted Grotesk Variable', sans-serif` });
+    c.fillText('NYC Open Data, Overture Maps, © OpenStreetMap contributors', wide - size, high - size * 0.6);
+    c.restore();
     c.globalAlpha = 1;
   }
 

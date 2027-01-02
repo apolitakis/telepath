@@ -37,7 +37,11 @@ interface Model {
 }
 
 /** Everything of a body that hangs on one skeleton, as one shape: the hair first, then the body, then the helmet, so that any of the ways it is worn is one run of triangles. */
-interface Outline { shape: BufferGeometry; from: SkinnedMesh; hair: number; body: number; helmet: number }
+interface Outline { shape: BufferGeometry; from: SkinnedMesh; runs: Run[] }
+/** Where a weight's triangles start in a shape, and how many of them are hair, body and helmet. */
+interface Run { start: number; hair: number; body: number; helmet: number }
+/** Meters up to which a body's shadow has all its triangles. Up close it falls on the body itself, where a missing fold would show. */
+const WHOLE_SHADE = 12;
 
 /** The parts of a file by the skeleton they hang on, and in each of those the hair, the body and the helmet. */
 function bySkeleton(far: readonly SkinnedMesh[]): SkinnedMesh[][][] {
@@ -67,7 +71,7 @@ interface Stacks { maps: DataArrayTexture; reliefs: DataArrayTexture; mapsBig: D
 interface Whole {
   shape: BufferGeometry;
   from: SkinnedMesh;
-  runs: { start: number; hair: number; body: number; helmet: number }[];
+  runs: Run[];
   parts: { paint: MeshStandardMaterial; most: Color }[];
   /** For each part: roughness, metal, where its picture is cut away, and 1 for skin, 2 for hair, 4 for what a bullet marks, 8 for one side only. */
   looks: Vector4[];
@@ -182,8 +186,7 @@ function outlinesOf(far: readonly SkinnedMesh[]): Outline[] {
     const corners = set.reduce((sum, m) => sum + m.geometry.getAttribute('position').count, 0);
     const [places, bones, weights] = [new Float32Array(corners * 3), new Uint16Array(corners * 4), new Float32Array(corners * 4)];
     let at = 0;
-    // A shadow is a few centimeters to the pixel, so each part keeps a sixth of its triangles, none of them more than a hundredth of the body's size from where it was.
-    const parts = order.map((list) => {
+    const full = order.map((list) => {
       const index: number[] = [];
       for (const m of list) {
         const g = m.geometry;
@@ -199,14 +202,16 @@ function outlinesOf(far: readonly SkinnedMesh[]): Outline[] {
         at += p.count;
       }
       return index;
-    }).map((index) => (index.length ? [...MeshoptSimplifier.simplify(Uint32Array.from(index), places, 3, Math.max(3, Math.floor(index.length / 18) * 3), 0.01)[0]] : index));
+    });
+    // A shadow is a few centimeters to the pixel. Past the nearest bodies, each part keeps a sixth of its triangles, none of them more than a hundredth of the body's size from where it was.
+    const light = full.map((index) => (index.length ? [...MeshoptSimplifier.simplify(Uint32Array.from(index), places, 3, Math.max(3, Math.floor(index.length / 18) * 3), 0.01)[0]] : index));
+    const runs = [full, light].map((parts, i): Run => ({ start: i === 0 ? 0 : full.flat().length, hair: parts[0].length, body: parts[1].length, helmet: parts[2].length }));
     const shape = new BufferGeometry();
     shape.setAttribute('position', new BufferAttribute(places, 3));
     shape.setAttribute('skinIndex', new BufferAttribute(bones, 4));
     shape.setAttribute('skinWeight', new BufferAttribute(weights, 4));
-    shape.setIndex(parts.flat());
-    const [hair, body, helmet] = parts.map((index) => index.length);
-    return { shape, from: set[0], hair, body, helmet };
+    shape.setIndex([...full.flat(), ...light.flat()]);
+    return { shape, from: set[0], runs };
   });
 }
 
@@ -496,18 +501,14 @@ export class Real {
     const worn = (m: SkinnedMesh): boolean => m.userData.part === 'helmet' ? shut : m.userData.part !== 'hair' || !hidden;
     for (const m of this.meshes.near) m.visible = close && worn(m);
     for (const m of this.meshes.far) m.visible = !close && worn(m);
+    const run = (mesh: SkinnedMesh, { start, hair, body, helmet }: Run): number => {
+      const [some, hat] = [hidden ? 0 : hair, shut ? helmet : 0];
+      mesh.geometry.setDrawRange(start + hair - some, some + body + hat);
+      return some + body + hat;
+    };
     const weight = far < LIGHTER[0] ? 0 : far < LIGHTER[1] ? 1 : 2;
-    for (const { mesh, of } of this.wholes) {
-      const run = of.runs[weight];
-      const [hair, helmet] = [hidden ? 0 : run.hair, shut ? run.helmet : 0];
-      mesh.geometry.setDrawRange(run.start + run.hair - hair, hair + run.body + helmet);
-      mesh.visible = !close && hair + run.body + helmet > 0;
-    }
-    for (const { mesh, of } of this.shades) {
-      const [hair, helmet] = [hidden ? 0 : of.hair, shut ? of.helmet : 0];
-      mesh.geometry.setDrawRange(of.hair - hair, hair + of.body + helmet);
-      mesh.visible = hair + of.body + helmet > 0;
-    }
+    for (const { mesh, of } of this.wholes) mesh.visible = run(mesh, of.runs[weight]) > 0 && !close;
+    for (const { mesh, of } of this.shades) mesh.visible = run(mesh, of.runs[far < WHOLE_SHADE ? 0 : 1]) > 0;
   }
 }
 const [v1, v2] = [new Vector3(), new Vector3()];

@@ -157,7 +157,8 @@ export class Traffic {
         ball.radius = 6;
       }
       const away = Math.max(0, ball.center.distanceTo(eye) - ball.radius);
-      if (away > SEEN[much] || (!c.move && away > SEEN[much] * 0.5)) continue;
+      const end = SEEN[much] * (c.move ? 1 : 0.5);
+      if (away > end) continue;
       if (seen && !seen.intersectsSphere(ball)) {
         if (away > 140) continue;
         under.copy(ball).center.y = 2 * wet - ball.center.y;
@@ -168,7 +169,8 @@ export class Traffic {
       let k = away < near ? 0 : away < far ? 1 : away < tiny ? 2 : 3;
       while (k < 2 && levels[k].turns.many * 16 >= levels[k].turns.data.array.length) k++;
       const { turns, coats } = levels[k];
-      c.turn.toArray(turns.data.array, turns.many++ * 16);
+      // Nobody pops in: over the last fifth of the way they grow.
+      (away > end * 0.8 ? leg.copy(c.turn).scale(at.setScalar(Math.max(0.01, (end - away) / (end * 0.2)))) : c.turn).toArray(turns.data.array, turns.many++ * 16);
       const [r, g, b] = COATS[c.coat];
       const o = coats.many++ * 4, paint = coats.data.array;
       put(paint, o, r, g, b, pose.lit);

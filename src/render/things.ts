@@ -7,10 +7,11 @@ import type { Shape } from './dress/shape.ts';
 import { arriving, modelLoader } from './files.ts';
 import { paneOf } from './pane.ts';
 import { skinOf } from './real.ts';
+import { wardrobe } from './wardrobe.ts';
 
-type Part = { shape: BufferGeometry; material: ShaderMaterial };
+type Part = { shape: BufferGeometry; material: ShaderMaterial; name: string };
 /** The same thing three times: whole, light, and lighter still for the other end of the street. */
-interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4; room: number }[] }
+interface Batch { file: string; levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4; room: number }[] }
 
 /** The train under the crossing, and what its platform has. */
 const STATION = ['traincab', 'traindoor1', 'traindoor2', 'trainend', 'trainnose', 'trainroof', 'trainseat1', 'trainseat2', 'trainside1', 'trainside2', 'kiosk1', 'kiosk2', 'nextboard', 'stationname', 'stationpost'];
@@ -27,6 +28,10 @@ const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun
 const FROM = [8, 30];
 const parts = new Map<string, Part[]>();
 const coming = new Map<string, Promise<void>>();
+/** What somebody holds in a hand right before your eyes. It keeps its large pictures. */
+const HELD = new Set(['gun']);
+/** What has been given to the wardrobe, which decides who wears large pictures. */
+const clothed = new Set<string>();
 
 /** Gets every file the night needs. What each is made of stays here for whoever holds one, like a gun. */
 export async function loadThings(props: readonly Prop[], more: readonly string[] = []): Promise<void> {
@@ -50,6 +55,10 @@ export async function loadThings(props: readonly Prop[], more: readonly string[]
     })());
     return arriving.of(coming.get(file)!, file.endsWith('-far') ? 0.3 : 1);
   }));
+  for (const file of LIGHT) if (!HELD.has(file) && !clothed.has(file) && parts.has(file) && parts.has(`${file}-far`)) {
+    clothed.add(file);
+    wardrobe.keep(file, thing(file), thing(`${file}-far`));
+  }
 }
 
 /** Plants without their pots, moved down until the pot's earth would be level with the ground: which file, which parts of it, and how far down. */
@@ -59,13 +68,13 @@ export const thing = (file: string): readonly Part[] => parts.get(file) ?? [];
 
 /** The same corners with fewer triangles between them. `off` is how far it may stray, as a share of its size. */
 function lighter(list: readonly Part[], share: number, off: number): Part[] {
-  return list.map(({ shape, material }) => {
+  return list.map(({ shape, material, name }) => {
     const index = Uint32Array.from(shape.index!.array);
     const [fewer] = MeshoptSimplifier.simplify(index, shape.getAttribute('position').array as Float32Array, 3, Math.max(3, Math.floor((index.length / 3) * share)) * 3, off);
     const out = new BufferGeometry();
     for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
     out.setIndex(new BufferAttribute(fewer, 1));
-    return { shape: out, material };
+    return { shape: out, material, name };
   });
 }
 
@@ -76,13 +85,13 @@ export function smallOf(file: string): readonly Part[] {
   const had = parts.get(`${file}-small`);
   if (had) return had;
   // It may let go of small loose pieces, and of seams where nobody can see them any more.
-  const made = (parts.get(`${file}-tiny`) ?? []).map(({ shape, material }) => {
+  const made = (parts.get(`${file}-tiny`) ?? []).map(({ shape, material, name }) => {
     const index = Uint32Array.from(shape.index!.array);
     const [fewer] = (MeshoptSimplifier.simplify as Simplify)(index, shape.getAttribute('position').array as Float32Array, 3, Math.min(index.length, index.length > 30000 ? 4800 : 1800), 0.03, ['Permissive', 'Prune']);
     const out = new BufferGeometry();
     for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
     out.setIndex(new BufferAttribute(fewer, 1));
-    return { shape: out, material };
+    return { shape: out, material, name };
   });
   parts.set(`${file}-small`, made);
   return made;
@@ -97,13 +106,13 @@ export function dotOf(file: string): Part[] {
   const from = parts.get(`${file}-tiny`) ?? [];
   const all = from.reduce((sum, { shape }) => sum + shape.index!.count / 3, 0);
   const share = Math.min(1, (file === 'tree' ? 1100 : 700) / Math.max(1, all));
-  const made = share === 1 ? from : from.map(({ shape, material }) => {
+  const made = share === 1 ? from : from.map(({ shape, material, name }) => {
     const index = Uint32Array.from(shape.index!.array);
     const [fewer] = MeshoptSimplifier.simplifySloppy(index, shape.getAttribute('position').array as Float32Array, 3, null, Math.max(4, Math.floor((index.length / 3) * share)) * 3, 1);
     const out = new BufferGeometry();
     for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
     out.setIndex(new BufferAttribute(fewer, 1));
-    return { shape: out, material };
+    return { shape: out, material, name };
   });
   parts.set(`${file}-dot`, made);
   return made;
@@ -120,7 +129,7 @@ function partsOf(scene: Object3D, only: RegExp | null, down: number, fleet: bool
     const { r, g, b } = from.emissive;
     from.userData.fleet = fleet;
     if (!made.has(from)) made.set(from, from.name === 'pane' ? paneOf() : skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));
-    out.push({ shape: unpacked(m.geometry as BufferGeometry, m.matrixWorld), material: made.get(from)! });
+    out.push({ shape: unpacked(m.geometry as BufferGeometry, m.matrixWorld), material: made.get(from)!, name: from.name });
   });
   return out;
 }
@@ -164,6 +173,7 @@ export class Props {
       for (const { shape } of thing(file)) box.union(new Box3().setFromBufferAttribute(shape.getAttribute('position') as BufferAttribute));
       const ball = box.getBoundingSphere(new Sphere());
       return {
+        file,
         levels: ['', '-far', '-tiny'].map((end) => this.meshes(file + end, list.length)),
         spots: list.map((turn) => { const at = ball.clone().applyMatrix4(turn); return { ball: at, turn, room: this.roomAt(at.center) }; }),
       };
@@ -192,7 +202,7 @@ export class Props {
   update(eye: Vector3, seen: Frustum | null, wet = 0, least = 0.0025): void {
     const below = eye.y < -1;
     const mine = this.roomAt(eye);
-    for (const { levels, spots } of this.batches) {
+    for (const { file, levels, spots } of this.batches) {
       const many = [0, 0, 0];
       for (const { ball, turn, room } of spots) {
         const away = ball.center.distanceTo(eye) - ball.radius;
@@ -207,6 +217,7 @@ export class Props {
           if (!seen.intersectsSphere(this.under)) continue;
         }
         const k = away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : 2;
+        if (k === 0) wardrobe.ask(file, away);
         const at = grown(turn, away, ball.radius / least);
         for (const m of levels[k]) m.setMatrixAt(many[k], at);
         many[k]++;
@@ -281,6 +292,7 @@ export class Scatter {
           if (!seen.intersectsSphere(this.under)) continue;
         }
         const l = this.kinds.get(file)!.levels[away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : away < DOT ? 2 : 3];
+        if (away + ball.radius < FROM[0]) wardrobe.ask(file, away);
         if (l.many >= l.room) {
           l.room = Math.max(16, l.room * 2);
           const wider = new Float32Array(l.room * 16);

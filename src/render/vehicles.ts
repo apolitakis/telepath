@@ -1,5 +1,6 @@
 import { AddEquation, CircleGeometry, Color, ConeGeometry, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type PerspectiveCamera } from 'three';
 import { thing } from './things.ts';
+import { wardrobe } from './wardrobe.ts';
 import { everywhere, shared } from './light.ts';
 import { flat } from './block.ts';
 import type { Casts } from './casts.ts';
@@ -60,6 +61,7 @@ class Rig {
   readonly gun = new Group();
   private readonly near: Mesh[] = [];
   private readonly far: Mesh[] = [];
+  private readonly files: string[] = [];
   readonly fans: { mesh: Mesh; material: ShaderMaterial }[] = [];
   readonly kind: Ride;
   from: State;
@@ -100,6 +102,7 @@ class Rig {
   }
 
   private dress(to: Group, shade: Group | null, file: string): void {
+    this.files.push(file);
     for (const [name, list] of [[file, this.near], [`${file}-far`, this.far]] as const) for (const { shape, material } of thing(name)) {
       const mesh = new Mesh(shape, material);
       to.add(mesh);
@@ -149,6 +152,7 @@ class Rig {
     this.gun.position.z = (v.kind === 'tank' ? PIVOT.gun[2] : 0) - (v.kind === 'tank' ? v.knock * 0.35 : 0);
     const light = eye.distanceTo(root.position) > FAR;
     for (const mesh of this.near) mesh.visible = !light || this.far.length === 0;
+    if (!light) for (const file of this.files) wardrobe.ask(file, eye.distanceTo(root.position) - 3);
     for (const mesh of this.far) mesh.visible = light;
     root.updateMatrixWorld(true);
     this.shade.position.copy(root.position);

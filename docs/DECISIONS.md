@@ -300,6 +300,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **You always race somebody.** Your best run flies along as a ghost, and before there is one, a sample run does. Two settings under Gameplay: Racing Line and Ghost
 - **Courses name streets and roofs, not coordinates,** so they move along when the city is rebuilt, and `tests/trials.test.ts` flies each of them
 
+## 2 January 2027: a limit for video memory
+
+- **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near
+- **Nothing is made smaller for everybody.** Ultra has no limit. High, where it starts, holds 2 GB, about sixteen of the largest things at once
+- **Pictures are opened beside the game,** one thing at a time, so that walking up to something no longer holds up a frame. They sharpen a moment after you arrive
+
 ## The city of 25 square miles
 
 - **Rules instead of files.** A tile of 400 meters is worked out from its place when you come near. That costs 6 MB instead of 95 GB, and the whole city fits on the page. Undo means baking, place by place

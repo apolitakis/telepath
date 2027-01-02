@@ -58,6 +58,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `npm run map` | The city's map as a page of its own, into `out/map` |
 | `python tools/letters/bake.py <fonts>` | The letters on signs again, after new characters in names or phrases |
 | `npm run sounds` | Every sound and level of music as files, with loudness. See `docs/SOUND.md` |
+| `node tools/card.ts` | What the crossing fills in video memory at each level of Texture Quality, ten minutes |
 | `node tools/lab.ts shot scan street` | The night corner in rival techniques, into `out/lab-shots`. See `docs/NIGHT.md` |
 | `python3 tools/bang/bake.py <library> <effects>` | Cuts the gun recordings again. See Guns in `docs/SOUND.md` |
 | `npm run desktop` | The built game as a Windows program, into `out/desktop`. It measures itself on a real card. See `docs/OFFLINE.md` |

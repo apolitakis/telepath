@@ -160,6 +160,7 @@ loading.open(cover(), PLACES[where].name);
 if (!options.manual) await painted();
 const view = new View(world, settings, PLACES[where].area);
 view.coming = (step, much) => loading.at(step, much);
+view.still = options.manual;
 view.holding = (step) => (options.manual ? Promise.resolve() : loading.hold(step));
 view.enter(world.place, world.player.y, world.player.z);
 const controls = new Controls(window, settings);

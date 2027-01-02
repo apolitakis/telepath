@@ -83,22 +83,22 @@ export const LOTS: readonly Lot[] = [
   },
   {
     id: 'stack', en: 'The Stack', ja: '積木', kind: 'Apartments', at: [399.8, 294.9], half: [36.9, 42.6], high: 229, door: [-20, 36, -35], top: [8, 8, 198],
-    crowd: 3,
+    crowd: 2.2,
     hulls: [[-17, -17, 17, 17, 190], [-13, -13, 15, 13, 213]],
   },
   {
     id: 'forest', en: 'Standing Forest', ja: '立森', kind: 'Apartments and Hot Spring', at: [-65.3, -275.1], half: [52.8, 37.7], high: 155, door: [6, 35, 27], top: [-31.4, 9.4, 152],
-    crowd: 3,
+    crowd: 2.2,
     hulls: [[-41, -20, -5, 14, 158], [9, -11, 41, 19, 110]],
   },
   {
     id: 'eight', en: 'Eightfold', ja: '八重', kind: 'Exchange', at: [-288, 189], half: [47.6, 46.6], high: 287, door: [-7, 45, -7], top: [13, 13, 225],
-    crowd: 3,
+    crowd: 2.2,
     hulls: [[-25, -25, 25, 25, 41], [-20, -20, 20, 20, 225], [-7, -7, 7, 7, 247]],
   },
   {
     id: 'cocoon', en: 'The Cocoon', ja: '繭', kind: 'School of Fashion', at: [-185, 295], half: [43, 42.4], high: 204, door: [-9, 41, -18], top: [0, 0, 171],
-    crowd: 3,
+    crowd: 2.2,
     hulls: [[-22, -20, 22, 22, 150], [-13, -12, 13, 13, 190]],
   },
 ];

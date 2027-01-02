@@ -26,9 +26,9 @@ describe('doors', () => {
   it('stand at every landmark that has a front, and each has elevators', () => {
     for (const { id } of [...LOTS, ...OUTER]) {
       // These are climbed by stairs or a path.
-      if (!['bath', 'central', 'furnace', 'gates'].includes(id)) expect(WAYS[id].lifts.length, `an elevator in ${id}`).toBeGreaterThan(0);
-      // These are open to the street, or hang a cloth in the way.
-      if (!['bath', 'central', 'furnace', 'gates', 'hung', 'loop', 'well', 'wheel'].includes(id)) expect(WAYS[id].doors.filter((d) => !d.fixed).length, `a door in ${id}`).toBeGreaterThan(0);
+      if (!['bath', 'furnace', 'gates'].includes(id)) expect(WAYS[id].lifts.length, `an elevator in ${id}`).toBeGreaterThan(0);
+      // These are open to the street.
+      if (!['furnace', 'gates', 'hung', 'loop', 'well', 'wheel'].includes(id)) expect(WAYS[id].doors.filter((d) => !d.fixed).length, `a door in ${id}`).toBeGreaterThan(0);
     }
     expect(new Set(CITY_DOORS.map((d) => d.id)).size).toBe(CITY_DOORS.length);
   });

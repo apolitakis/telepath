@@ -49,7 +49,7 @@ The Office of Public Calm keeps people who can do magic here, and what it took f
 
 ### Union Central and the House of a Thousand Baths
 
-Both are open from the street. **The station** has six doors into its hall, two stairs up to the wings with the Oyster Bar in the east and Lost Property in the west, and platforms behind it. **The bathhouse** has one cloth for men and one for women, and both lead into the same lobby. Behind it is the great bath with the mountain on its wall, and up the stairs a resting room with balconies on three sides. Nobody in either house is for or against you yet
+Both are open from the street. **The station** has six glass doors into its hall, six more to the trains, an elevator from the hall's east wall to the roof beside the dome, two stairs up to the wings with the Oyster Bar in the east and Lost Property in the west, and platforms behind it. **The bathhouse** has one cloth for men and one for women, and both lead into the same lobby. Glass doors stand between it and the water, never behind the cloths. Behind it is the great bath with the mountain on its wall, and up the stairs a resting room with balconies on three sides. Nobody in either house is for or against you yet
 
 ### The Wheel, the Furnace, the Well and the Gates
 

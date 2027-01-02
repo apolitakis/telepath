@@ -23,6 +23,7 @@ import { believe, feel, NOBODY, PLAYER, ruling, sideOf } from './mind.ts';
 import { blame, headOf, hit, landed, unhelm, type Person } from './people.ts';
 import { DASH_SPEED, DT } from './player.ts';
 import { nothing, tire, type Side } from './powers.ts';
+import { isRival, openTo } from './rival.ts';
 import { moveBody, type Door } from './solid.ts';
 import { glassAhead } from './keepsakes.ts';
 import { mindAhead } from './spike.ts';
@@ -120,7 +121,7 @@ export const danger = (w: World): boolean => w.shots.some((o) => incoming(w, o))
 export function graspable(w: World, input: InputFrame): Person | null {
   const help = Math.max(0.04, input.help ?? 0);
   // Somebody awake goes before somebody who lies there.
-  return mindAhead(w, { ...input, help }, GRASP, (p) => !p.borne) ?? bodyAhead(w, ...eyesOf(w), ...ahead(input), GRASP, help);
+  return mindAhead(w, { ...input, help }, GRASP, (p) => !p.borne && !isRival(w, p)) ?? bodyAhead(w, ...eyesOf(w), ...ahead(input), GRASP, help);
 }
 
 // --- The hands ---
@@ -159,6 +160,8 @@ function lift(w: World, p: Person, by = PLAYER): void {
 
 /** Sends a body through the air. It lands by itself. */
 export function fling(w: World, p: Person, vx: number, vy: number, vz: number, by = PLAYER): void {
+  // Whoever has focus left keeps their feet.
+  if (isRival(w, p) && !(openTo(w.rival!) || p.limp)) return;
   lift(w, p, by);
   Object.assign(p, { borne: 'flung', flew: 0, vx, vy, vz });
   if (p.limp) toss(p.limp, vx, vy, vz);

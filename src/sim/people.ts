@@ -16,6 +16,7 @@ import { fireAboard, offBoard } from './vehicles.ts';
 import { dolls, giveWay, goOut, type Limp } from './limp.ts';
 import { stepBorne, stepFallen } from './lucid.ts';
 import { hurl } from './doll.ts';
+import { hitRival, isRival, stepRival } from './rival.ts';
 import { stays, type Seat } from './riders.ts';
 import { believeMirages, hides, stopsAt } from './mirage.ts';
 import { doWish, holdsWish } from './wishes.ts';
@@ -197,6 +198,7 @@ export function focused(p: Person): boolean {
 /** Hurts somebody, or just startles them. `from` is where it came from, `by` who did it. */
 export function hit(w: World, p: Person, how: { hurt: number; daze: number; dx: number; dz: number; by: number }): void {
   if (p.down) return;
+  if (isRival(w, p)) return hitRival(w, p, how);
   if (p.limp && length(how.dx, how.dz) > 0.5) hurl(p.limp.doll, how.dx * 0.4, 0, how.dz * 0.4);
   p.knock = { x: how.dx, z: how.dz, how: how.daze, tick: w.tick };
   p.daze = Math.max(p.daze, how.daze);
@@ -235,6 +237,7 @@ export function stepPeople(w: World): void {
   const bodies = dolls(w);
   for (const p of w.people) {
     if (p.gone) continue;
+    if (isRival(w, p) && stepRival(w, p)) continue;
     if (p.aboard && (p.down || p.borne)) offBoard(w, p);
     // Nobody lands a long fall on their feet.
     if (!p.limp && !p.down && !p.borne && !p.kind.flies && !p.ridden && p.vy < TRIP) Object.assign(p, { borne: 'flung', flew: 0, limp: giveWay(w, p, NOBODY) });

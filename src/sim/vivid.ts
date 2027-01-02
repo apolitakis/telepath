@@ -17,6 +17,7 @@ import { clamp, cos, length, length3, sin } from './math.ts';
 import { believe, feel, NOBODY, PLAYER, sideOf, type Feeling } from './mind.ts';
 import { headOf, hit, unhelm, type Person } from './people.ts';
 import { DT } from './player.ts';
+import { drained, isRival } from './rival.ts';
 import { tire, type Side } from './powers.ts';
 import { eyesOf, tell, tellHand, type World } from './world.ts';
 
@@ -169,6 +170,10 @@ export function pour(w: World, _input: InputFrame, hand: Side): void {
 
 /** Full, and then some. It goes over onto whoever stands close, and from them onto the next. */
 function overflow(w: World, p: Person): void {
+  if (isRival(w, p)) {
+    tell(w, 'brim', 1, p.x, p.y + 1.1, p.z, p.id, 12, p.mind.feels.what);
+    return drained(w, p);
+  }
   const floods = can(w.growth, w.powers.basic, 'flood');
   tell(w, 'brim', floods ? 1 : 0.4, p.x, p.y + 1.1, p.z, p.id, floods ? 12 : 6, p.mind.feels.what);
   // Before that is learned it stays with whoever it filled.

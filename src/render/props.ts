@@ -124,7 +124,8 @@ export class Doors {
 
   update(doors: readonly Door[]): void {
     this.hinges.forEach((h, i) => {
-      const { swing } = doors[i];
+      // On the roof the plaza is still drawn, and its doors aren't anybody's.
+      const swing = doors[i]?.swing ?? 0;
       h.rotation.y = swing * swing * (3 - 2 * swing) * 1.75;
     });
   }

@@ -136,6 +136,21 @@ await hold('r3', true);
 await until('the right stick comes down', '!window.telepath.world.player.flying', 90_000);
 await hold('r3', false);
 
+await tap('view');
+await until('View opens the map', 'document.querySelector(".citymap:not([hidden])")');
+await move(0.6, 0.6);
+await hold('rt', true);
+await frames(6);
+await move(0, 0);
+await hold('rt', false);
+await frames(4);
+await tap('south');
+await until('the lowest button picks a place', 'document.querySelector(".place h2")');
+await tap('west');
+await shot('map');
+await tap('east');
+await until('the right button closes the map', 'window.telepath.controls.active && !document.querySelector(".citymap:not([hidden])")');
+
 await tap('down');
 await until('the cross makes a clip', 'document.querySelector("img.film")', 90_000);
 await to('Add Note');

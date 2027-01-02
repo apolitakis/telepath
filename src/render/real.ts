@@ -2,7 +2,7 @@ import { Bone, Box3, Color, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quatern
 import { flat } from './block.ts';
 import { Bones } from './bones.ts';
 import { B, type JOINTS } from './figures.ts';
-import { modelLoader } from './files.ts';
+import { arriving, modelLoader } from './files.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { SHAPED } from './shaped.ts';
@@ -49,7 +49,7 @@ export function loadPeople(): Promise<void> {
     const loader = modelLoader();
     const from = new URL('people/', document.baseURI).href;
     await Promise.all([...new Set(Object.values(CAST).flatMap((c) => c.files))].map(async (file) => {
-      const [near, far] = await Promise.all([loader.loadAsync(`${from}${file}.glb`), loader.loadAsync(`${from}${file}-far.glb`)]);
+      const [near, far] = await arriving.of(Promise.all([loader.loadAsync(`${from}${file}.glb`), loader.loadAsync(`${from}${file}-far.glb`)]), 3);
       models.set(file, modelOf(near.scene, far.scene));
     }));
   })().catch((e: unknown) => console.warn('Some models are missing, so simpler ones stand in.', e)));

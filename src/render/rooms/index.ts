@@ -228,6 +228,18 @@ export class Rooms {
     (b.buffer.array as Float32Array).set(v, b.count++ * STRIDE);
   }
 
+  /** Gets every thing and its shaders ready, so that the first window you fly up to doesn't hold up the game. Gives what there is to draw. */
+  warm(renderer: WebGLRenderer, camera: PerspectiveCamera): Scene[] {
+    if (!this.walls.length) return [];
+    this.batch('shell');
+    for (const what of [...Object.keys(KIT_PIECES), ...ROOM_PROPS]) for (const name of this.levelsOf(what).names) this.batch(name);
+    for (const b of this.batches.values()) for (const m of b.meshes) m.visible = true;
+    renderer.setRenderTarget(this.picture);
+    renderer.compile(this.scene, camera);
+    this.drawn = '';
+    return [this.scene];
+  }
+
   /** Lists everything in a room that can be seen through its window, each with as many edges as its distance deserves. */
   private show({ row, room }: Real, eye: Vector3): void {
     this.copy('shell', 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, -1, row);

@@ -40,7 +40,11 @@ export const BEYOND: readonly Tower[] = ((): Tower[] => {
   }
   return out;
 })();
-export { frontsOf, mileSigns, NEON, onSide, type MileSign } from './signs.ts';
+export { frontsOf, onSide } from './fronts.ts';
+export { mileSigns, NEON, type MileSign } from './signs.ts';
+export { address, districtAt, DISTRICTS, LANDMARKS, kanji, openName, streetAt, streetName, towerName, type Name } from './names.ts';
+export { shopsOf, type Shop } from './shops.ts';
+export { TRADES, type Group, type Trade } from './trades.ts';
 
 /** Cars in the air go along the wide streets, one way on each side, in two storeys. The crossing's own streets have theirs. */
 export const mileLanes = (): Lane[] => [['ns', mile().ns], ['ew', mile().ew]].flatMap(([way, list]) => (list as Mile['ns']).filter((s) => s.road > 4 && s.at !== 0).flatMap((s, i): Lane[] => [-1, 1].map((side): Lane => {

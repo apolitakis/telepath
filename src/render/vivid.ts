@@ -288,7 +288,7 @@ export class Vivid {
       const k = 0.5 * this.flowing;
       clouds.push({ at: [a.x, a.y - r * 0.8, a.z], shape: 'column', wide: r * 0.7, high: r * 1.9, much: 0.2 * this.flowing * Math.sin(q * Math.PI), glow: [h.main.r * k, h.main.g * k, h.main.b * k], seed: i * 3.1 });
     }
-    casts.steady = { at: a.copy(from).addScaledVector(way, Math.min(3, reach * 0.6)).clone(), color: h.main, power: (0.8 + 0.15 * Math.sin(seconds * 31)) * this.flowing, reach: 8 };
+    casts.steady = { at: a.copy(from).addScaledVector(way, Math.min(3, reach * 0.6)).clone(), color: h.main, power: (0.45 + 0.1 * Math.sin(seconds * 31)) * this.flowing, reach: 8 };
   }
 }
 

@@ -2,17 +2,18 @@ import { DataArrayTexture, ImageBitmapLoader, LinearFilter, LinearMipmapLinearFi
 import type { AreaRoom } from '../content/area.ts';
 import { layerOf, LUMA, SURFACES, WEAR, type Wear } from '../content/night.ts';
 import type { Skin } from '../content/shape.ts';
+import { arriving } from './files.ts';
 
 /** The photographed surfaces, one picture deep each: color, and normal with roughness. */
 export const surfaces = { surfColor: { value: null as DataArrayTexture | null }, surfNormal: { value: null as DataArrayTexture | null } };
 let coming: Promise<void> | null = null;
 
 /** Fetches them once. `size` is how many pixels wide each one is kept. */
-export function loadSurfaces(renderer: WebGLRenderer, size: number, step: (much: number) => void = () => {}): Promise<void> {
-  return (coming ??= fetchAll(renderer, size, step));
+export function loadSurfaces(renderer: WebGLRenderer, size: number): Promise<void> {
+  return (coming ??= fetchAll(renderer, size));
 }
 
-async function fetchAll(renderer: WebGLRenderer, size: number, step: (much: number) => void): Promise<void> {
+async function fetchAll(renderer: WebGLRenderer, size: number): Promise<void> {
   const loader = new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
   const make = (srgb: boolean): DataArrayTexture => {
     const t = new DataArrayTexture(null, size, size, SURFACES.length);
@@ -34,9 +35,8 @@ async function fetchAll(renderer: WebGLRenderer, size: number, step: (much: numb
   const from = new URL('night/', document.baseURI).href;
   let left = SURFACES.length as number;
   await Promise.all(SURFACES.map(async ({ id }, layer) => {
-    const pair = await Promise.all([loader.loadAsync(`${from}${id}-c.webp`), loader.loadAsync(`${from}${id}-n.jpg`)]);
+    const pair = await arriving.of(Promise.all([loader.loadAsync(`${from}${id}-c.webp`), loader.loadAsync(`${from}${id}-n.jpg`)]), 1.3);
     left--;
-    step(1 - left / SURFACES.length);
     pair.forEach((image, k) => {
       const source = new Texture(image as unknown as HTMLImageElement);
       source.colorSpace = k === 0 ? SRGBColorSpace : '';

@@ -109,7 +109,7 @@ void main() {
   // The city's own light at this window, which is all that a dark room has, and whether the sun gets to it.
   vec3 from, mean, mid = fO.xyz + fX.xyz * (fClip.x + fClip.y) * 0.5 + vec3(0.0, (fClip.z + fClip.w) * 0.5, 0.0);
   fOut = vec4(lit(mid + fPlane.xyz * 0.4, fPlane.xyz, from, mean) * 2.4, daySun.r > 0.0 && dot(dayWay, fPlane.xyz) > 0.0 ? dayShadow(mid, fPlane.xyz, 1.0) : 0.0);
-  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
 }`;
 
 const ROOM = /* glsl */ `

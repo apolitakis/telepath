@@ -10,6 +10,19 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 
     Unproven until Alex plays: what nobody has felt yet
 
+## Round 33: how does somebody you never meet tell you a story?
+
+Alex asked for remote voices with silhouettes in the corner who coach you, and a shadowy government.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| People on the line | They see what you do and call at the moment it happens: a witness with a phone, a first Leap, the helmets. It costs you nothing but attention | **Keep.** A line that answers what you just did is the whole effect. Built: `docs/STORY.md` |
+| One caller the others can't hear | Somebody rings on the same line and knows too much | Changed. Alex's friend who wants you dead is stronger, and what is left of it is one dropped call |
+| You have to answer the phone | Calls ring, and you pick up, or don't | Dropped. In a chase nobody has a hand free, and the one who doesn't answer hears no story |
+| The callers are in the city (the strange one) | You hear them over somebody's shoulder: a stranger in the crowd stops and says Mako's line in Mako's words | Waiting. A scare for act two |
+
+Unproven until Alex plays: whether they talk too much, and whether anybody reads while being shot at
+
 ## Round 10: why would anybody need a power on the way out?
 
 The second fresh player ran from the locked room to the gold ring in 11 seconds and used nothing.
@@ -489,7 +502,19 @@ Every window shows a furnished room, and nobody was ever home. A city of empty r
 
 Unproven until Alex plays: whether thoughts beside windows are company or clutter
 
-## Round 33: how do you know that you can go in?
+## Round 33: what does a pilot want to read?
+
+Alex asked for very light aviation readouts beside the minimap, a small version of what fighter sims show.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Three numbers in a column | Speed, altitude and heading as text | Dropped. It reads like a debug screen, and says nothing at a glance |
+| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap, and you see it move without reading it |
+| The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
+
+With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment
+
+## Round 34: how do you know that you can go in?
 
 Alex asked for doors wherever a player is meant to go inside, and for elevators that skip the ride. Until now an interior began with a hole in the wall, and looked like a shop window.
 

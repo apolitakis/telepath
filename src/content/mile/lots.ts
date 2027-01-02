@@ -130,7 +130,7 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>
   }, high);
 }
 
-const FILES: Record<Lot['id'], string> = { cocoon: COCOON.boxes, crown: CROWN.boxes, eight: EIGHT.boxes, forest: FOREST.boxes, halo: HALO.boxes, hung: HUNG.boxes, loop: LOOP.boxes, moon: MOON.boxes, pair: PAIR.boxes, rooms: ROOMS.boxes, sail: SAIL.boxes, ship: SHIP.boxes, stack: STACK.boxes, toll: TOLL.boxes, twist: TWIST.boxes, willow: WILLOW.boxes };
+const FILES: Record<Lot['id'], { from: number[]; boxes: string[]; slopes: string[] }> = { cocoon: COCOON, crown: CROWN, eight: EIGHT, forest: FOREST, halo: HALO, hung: HUNG, loop: LOOP, moon: MOON, pair: PAIR, rooms: ROOMS, sail: SAIL, ship: SHIP, stack: STACK, toll: TOLL, twist: TWIST, willow: WILLOW };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function bytes(text: string): Uint8Array {
   const code = new Uint8Array(128);
@@ -144,25 +144,31 @@ function bytes(text: string): Uint8Array {
   }
   return out;
 }
-/** Six numbers a box, in centimeters: its low corner as the step from the box before, and its size. tools/landmarks/boxes.ts packs them, number by number and low bytes first. */
-function corners(text: string): Int32Array {
-  const raw = unzlibSync(bytes(text)), many = raw.length / 12;
-  const out = new Int32Array(many * 6);
-  for (let i = 0; i < many; i++) for (let k = 0; k < 6; k++) {
-    const u = raw[2 * k * many + i] | (raw[(2 * k + 1) * many + i] << 8), v = (u >>> 1) ^ -(u & 1);
-    out[i * 6 + k] = k > 2 ? out[i * 6 + k - 3] + v : i ? out[i * 6 + k - 6] + v : v;
+/**
+ * Six numbers a box: its low corner as the step from the box before, and its size, in squares of 25 cm across and centimeters up. They come out in
+ * centimeters. A box with a leaning top has two more, how much it climbs along x and z in ten thousandths. tools/landmarks/lot-file.ts packs them,
+ * each number in two rows of bytes, the low ones first.
+ */
+function corners(rows: readonly string[], from: readonly number[]): Int32Array {
+  const raw = rows.map((r) => unzlibSync(bytes(r))), each = rows.length / 2, many = raw[0]?.length ?? 0;
+  const out = new Int32Array(many * each);
+  for (let k = 0; k < each; k++) for (let i = 0; i < many; i++) {
+    const u = raw[2 * k][i] | (raw[2 * k + 1][i] << 8), v = (u >>> 1) ^ -(u & 1);
+    out[i * each + k] = k > 5 ? v : k > 2 ? out[i * each + k - 3] + v : i ? out[i * each + k - each] + v : v;
   }
+  for (let i = 0; i < out.length; i += each) for (const k of [0, 2, 3, 5]) out[i + k] = out[i + k] * 25 + from[k % 3 ? 1 : 0];
   return out;
 }
-/** Everything solid on a lot, from tools/landmarks/boxes.ts: walls, floors and roofs as upright boxes, and the ground under them. */
+/** Everything solid on a lot, from tools/landmarks/boxes.ts: walls, floors and roofs as upright boxes, some with a leaning top, and the ground under them. */
 export function lotBoxes({ id, at: [x, z], half: [w, d] }: Lot): Box[] {
-  const n = corners(FILES[id]);
+  const { from, boxes, slopes } = FILES[id], n = corners(boxes, from), q = corners(slopes, from);
   const out: Box[] = [box(x - w, -0.5, z - d, x + w, 0, z + d, 'paving', { hidden: true })];
   for (let i = 0; i < n.length; i += 6) {
     const [x0, y0, z0, x1, y1, z1] = [0, 1, 2, 3, 4, 5].map((k) => n[i + k] / 100);
     const low = WAYS[id].free && y0 < 0.1 && inFront(id, (x0 + x1) / 2, (z0 + z1) / 2) ? 2.7 : y0;
     if (y1 > low) out.push(box(x + x0, low, z + z0, x + x1, y1, z + z1, 'plaster2', { hidden: true }));
   }
+  for (let i = 0; i < q.length; i += 8) out.push(box(x + q[i] / 100, q[i + 1] / 100, z + q[i + 2] / 100, x + q[i + 3] / 100, q[i + 4] / 100, z + q[i + 5] / 100, 'plaster2', { hidden: true, tilt: [q[i + 6] / 1e4, q[i + 7] / 1e4] }));
   out.push(...panesOf(WAYS[id].doors.map((e) => moved(e, [x, z]))), ...shaftsOf(WAYS[id].lifts.map((l) => at(l, [x, z]))));
   return out;
 }

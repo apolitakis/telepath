@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 const LIMIT_MB = 900;
 /** What one version of the private page takes, all files together. A larger build still runs everywhere else, so it only gets a warning. */
 const PAGE_MB = 2 ** 28 / 1e6;
-const KINDS = /\.(?:html|webp|jpg|glb|ktx2|flac)$/;
+const KINDS = /\.(?:html|webp|jpg|glb|ktx2|flac|mp3)$/;
 const problems: string[] = [];
 
 const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);

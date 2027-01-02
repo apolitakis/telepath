@@ -7,7 +7,7 @@
  * and soft constraints that are relaxed after each step. The reasons for having our own are in docs/RAGDOLL.md.
  */
 import { atan2, cos, sin } from './math.ts';
-import { edge, rim, type Space } from './solid.ts';
+import { edge, rim, topAt, type Space } from './solid.ts';
 import type { Box } from './types.ts';
 
 type Triple = readonly [number, number, number];
@@ -591,18 +591,19 @@ const found = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, gap: 0 };
 /** A ball against a box: the closest place on it, which way is out, and how far apart they are. */
 function ball(b: Box, x: number, y: number, z: number, r: number): number {
   const within = b.plan ? rim(b.plan, x, z) : false;
-  const [cx, cy, cz] = [!b.plan ? clamp(x, b.x0, b.x1) : within ? x : edge.x, clamp(y, b.y0, b.y1), !b.plan ? clamp(z, b.z0, b.z1) : within ? z : edge.z];
+  const high = topAt(b, x, z);
+  const [cx, cy, cz] = [!b.plan ? clamp(x, b.x0, b.x1) : within ? x : edge.x, clamp(y, b.y0, high), !b.plan ? clamp(z, b.z0, b.z1) : within ? z : edge.z];
   const [dx, dy, dz] = [x - cx, y - cy, z - cz];
   const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (within && l <= 1e-5) {
     const [ex, ez] = [edge.x - x, edge.z - z];
     const side = Math.sqrt(ex * ex + ez * ez) + 1e-9;
-    const up = b.y1 - y;
+    const up = high - y;
     return Object.assign(found, up < side ? { x, y, z, nx: 0, ny: 1, nz: 0, gap: -up - r } : { x, y, z, nx: ex / side, ny: 0, nz: ez / side, gap: -side - r }).gap;
   }
   if (l > 1e-5) return Object.assign(found, { x: cx, y: cy, z: cz, nx: dx / l, ny: dy / l, nz: dz / l, gap: l - r }).gap;
   // The middle is inside, so it leaves by the nearest side, and rather up than down.
-  const out = [x - b.x0, b.x1 - x, y - b.y0 + 0.4, b.y1 - y, z - b.z0, b.z1 - z];
+  const out = [x - b.x0, b.x1 - x, y - b.y0 + 0.4, high - y, z - b.z0, b.z1 - z];
   let k = 0;
   for (let n = 1; n < 6; n++) if (out[n] < out[k]) k = n;
   const s = k % 2 === 0 ? -1 : 1;
@@ -646,7 +647,7 @@ function touchWorld(d: Doll, old: Contact[], space: Space): void {
         if (ball(b, x, y, z, r) > margin) return;
         const { x: cx, y: cy, z: cz, nx, ny, nz, gap } = found;
         // Where two boxes meet flush there is no edge to trip over.
-        if (Math.max(Math.abs(nx), Math.abs(ny), Math.abs(nz)) < 0.9999 && near.some((o) => o !== b && cx > o.x0 - 1e-3 && cx < o.x1 + 1e-3 && cy > o.y0 - 1e-3 && cy < o.y1 + 1e-3 && cz > o.z0 - 1e-3 && cz < o.z1 + 1e-3)) return;
+        if (Math.max(Math.abs(nx), Math.abs(ny), Math.abs(nz)) < 0.9999 && near.some((o) => o !== b && cx > o.x0 - 1e-3 && cx < o.x1 + 1e-3 && cy > o.y0 - 1e-3 && cy < topAt(o, cx, cz) + 1e-3 && cz > o.z0 - 1e-3 && cz < o.z1 + 1e-3)) return;
         touch(d, old, i, -1, x - nx * r, y - ny * r, z - nz * r, nx, ny, nz, gap, 0.75, i * 4096 + k * 1024 + (n % 1000));
       });
     }
@@ -654,7 +655,7 @@ function touchWorld(d: Doll, old: Contact[], space: Space): void {
 }
 function far2(b: Box, e: number, t: number): number {
   const [x, y, z] = [ends[e] + (ends[e + 3] - ends[e]) * t, ends[e + 1] + (ends[e + 4] - ends[e + 1]) * t, ends[e + 2] + (ends[e + 5] - ends[e + 2]) * t];
-  const dy = y - clamp(y, b.y0, b.y1);
+  const dy = y - clamp(y, b.y0, topAt(b, x, z));
   if (b.plan) return dy * dy + (rim(b.plan, x, z) ? 0 : (x - edge.x) * (x - edge.x) + (z - edge.z) * (z - edge.z));
   const [dx, dz] = [x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)];
   return dx * dx + dy * dy + dz * dz;

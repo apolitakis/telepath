@@ -77,7 +77,7 @@ export class Smoke {
           vLow = from.xyz + vec3(-half_, 0.0, -half_);
           vHigh = from.xyz + vec3(half_ + lean, how.y, half_);
           vPlace = mix(vLow, vHigh, position + 0.5);
-          gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         uniform highp sampler3D grain;

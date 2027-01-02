@@ -5,6 +5,7 @@
  *
  * `npm run sounds -- jab curfew` renders only names that contain one of the words. `--full` renders whole songs.
  */
+import TAPE from '../src/assets/calls.json' with { type: 'json' };
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from 'playwright';
@@ -12,6 +13,7 @@ import { FEELINGS } from '../src/audio/feelings.ts';
 import { CASTS, HITS, SOUNDS } from '../src/audio/sfx.ts';
 import { LEVELS } from '../src/audio/song.ts';
 import { TRACKS, type SongName } from '../src/audio/songs/index.ts';
+import { script, type Caller } from '../src/content/story.ts';
 import { FIRING, PLACES, type Place } from '../src/listen/firing.ts';
 import { launch, serve } from './browser.ts';
 
@@ -30,6 +32,7 @@ type Job =
   | { name: string; street: 'corner' | 'road' }
   | { name: string; wall: 'cradle' | 'elevator' }
   | { name: string; tune: 'corner' | 'between' }
+  | { name: string; call: string; who: Caller; opens: boolean; much: number }
   | { name: string; song: SongName; level: number; from: number; bars: number };
 
 function wav(channels: Float32Array[]): Buffer {
@@ -67,6 +70,7 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     const { Roads } = (await load('/src/audio/streets.ts')) as typeof import('../src/audio/streets.ts');
     const { HoistSounds } = (await load('/src/audio/hoists.ts')) as typeof import('../src/audio/hoists.ts');
     const { Tunes } = (await load('/src/audio/tune.ts')) as typeof import('../src/audio/tune.ts');
+    const { Calls } = (await load('/src/audio/calls.ts')) as typeof import('../src/audio/calls.ts');
     const { polesNear } = (await load('/src/content/speakers.ts')) as typeof import('../src/content/speakers.ts');
     const { climbers, climbs } = (await load('/src/content/climbers.ts')) as typeof import('../src/content/climbers.ts');
     const { carsNear, speakersNear, walkAt } = (await load('/src/content/streets.ts')) as typeof import('../src/content/streets.ts');
@@ -135,6 +139,12 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
         const tunes = new Tunes(m);
         during = (time, dt) => tunes.update({ at: time < 17 ? time : -1, poles }, ears, dt);
       };
+    } else if ('call' in job) {
+      // At the corner of the crossing, where there are speakers on the poles.
+      const ears = { x: -2, y: 1.6, z: 18, yaw: 0 }, TAPE = (await (await fetch('/src/assets/calls.json')).json()) as Record<string, [number, number, number]>, [at, bytes] = TAPE[job.call];
+      const tape = await (await fetch('/calls/calls.mp3')).arrayBuffer(), line = await new OfflineAudioContext(1, 1, rate).decodeAudioData(tape.slice(at, at + bytes));
+      seconds = line.duration + 4;
+      play = (m) => new Calls(m).begin({ id: job.call, who: job.who, opens: job.opens }, line, job.much, { poles: polesNear(ears.x, ears.z), ears }, 0.02);
     } else if ('train' in job) {
       // From the platform: one comes in, stands and leaves. From inside: on through a corner.
       const from = job.train === 'platform' ? LEG * 2 - 8 : 17, ears = { x: 0, y: 10.1, z: -132.5, yaw: 0 };
@@ -226,6 +236,8 @@ const jobs: Job[] = [
   ...(['corner', 'between'] as const).map((tune) => ({ name: `tune-${tune}`, tune })),
   ...(['corner', 'road'] as const).map((street) => ({ name: `street-${street}`, street })),
   ...(['platform', 'inside'] as const).map((train) => ({ name: `train-${train}`, train })),
+  // Every caller's first line, as the game plays it and dry. All of them: -- call- --full
+  ...script().filter((l, i, all) => full || all.findIndex((o) => o.who === l.who) === i).filter((l) => l.id in TAPE).flatMap((l): Job[] => (full ? [1] : [1, 0]).map((much) => ({ name: `call-${l.who}-${l.id}${much ? '' : '-dry'}`, call: l.id, who: l.who, opens: l.id.endsWith('.1'), much }))),
   ...Object.entries(TRACKS).flatMap(([song, track]) => LEVELS.map((label, level) => ({
     name: `${song}-${level}-${label.toLowerCase()}`, song: song as SongName, level, ...(full ? { from: 0, bars: track.bars } : { from: 12, bars: 4 }),
   }))),

@@ -1,6 +1,6 @@
 import { length } from './math.ts';
 import type { Rng } from './rng.ts';
-import type { Space } from './solid.ts';
+import { topAt, type Space } from './solid.ts';
 
 const CELL = 0.4;
 const R = 0.3;
@@ -51,7 +51,7 @@ export class Paths {
       for (let cx = 0; cx < this.w; cx++) {
         const x = x0 + (cx + 0.5) * CELL;
         const z = z0 + (cz + 0.5) * CELL;
-        const tops = [...new Set(space.around(x - 0.01, z - 0.01, x + 0.01, z + 0.01, false).map((b) => b.y1))].toSorted((a, b) => a - b);
+        const tops = [...new Set(space.around(x - 0.01, z - 0.01, x + 0.01, z + 0.01, false).map((b) => topAt(b, x, z)))].toSorted((a, b) => a - b);
         for (const y of tops) {
           // A foot may stand partly on the next step, so the body starts a step higher.
           if (y > top || !space.fits(x, y + RISE, z, R * 0.8, TALL - RISE, false) || !space.fits(x, y, z, core, TALL, false)) continue;

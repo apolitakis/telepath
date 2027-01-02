@@ -4,7 +4,7 @@ import { layerOf, type Surface } from '../../src/landmarks/surfaces.ts';
 import signs from '../../src/landmarks/signs.json' with { type: 'json' };
 
 /**
- * Builds a landmark out of solid things, in meters. It runs on the computer that makes the files, never in the page: what it draws is lit by
+ * Builds a landmark out of solid things, in meters. It runs on the computer that makes the files, also in the page, where src/render/entrances.ts builds doors with it: what it draws is lit by
  * tools/landmarks/bake.cpp, corner by corner, so large faces are cut into pieces as small as `grain` for the light to have something to hold on to.
  */
 export type P3 = readonly [x: number, y: number, z: number];

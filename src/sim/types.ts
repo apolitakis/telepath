@@ -19,6 +19,8 @@ export interface Box {
   own?: boolean;
   /** Its shape from above, where its sides aren't square to the map: corners x, z, x, z and so on, round an outline without dents. The corners above hold all of it. */
   plan?: readonly number[];
+  /** Its top leans: how much it climbs for each meter along x and along z. y1 is its highest corner. */
+  tilt?: readonly [x: number, z: number];
 }
 
 /** A door swings around one of its posts. It blocks bodies, eyes and wires while it is shut. */

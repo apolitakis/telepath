@@ -6,6 +6,7 @@ import { clock } from '../src/ui/race.ts';
 import { newAlarm, want } from '../src/sim/alarm.ts';
 import { RESPONSE } from '../src/content/index.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
+import { grownAt, levels } from '../src/sim/growth.ts';
 import { newPilot, pilot, steer, trackAt } from '../src/sim/pilot.ts';
 import { AFTER, AGAIN, beginRace, blips, COUNT, gateNow, markerNear, medal, racing, type Trial } from '../src/sim/race.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
@@ -57,6 +58,13 @@ describe('the courses', () => {
     // And gold is not for free.
     expect(q.run.clock).toBeGreaterThan(t.gold * 0.75);
     expect(least).toBeGreaterThan(0.3);
+    // Platinum is for those who have found enough to fly faster.
+    expect(q.run.clock).toBeGreaterThan(t.platinum);
+    const fast = newPilot({ ...t, limit: 400 });
+    pilot(plain.space, MILE_AIR, fast, 60 * 250, grownAt(levels(15)));
+    expect(fast.run.phase).toBe('done');
+    expect(fast.run.clock).toBeLessThan(t.platinum);
+    expect(t.platinum).toBeLessThan(t.gold);
     expect(t.gold).toBeLessThan(t.silver);
     expect(t.silver).toBeLessThan(t.limit);
   });

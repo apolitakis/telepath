@@ -29,14 +29,17 @@ export const SETTINGS = {
 
   powers: { label: 'Available Powers', group: 'Gameplay', levels: ['Basic', 'All'], start: 0, tip: 'Basic: Leap, Bullet Time, Strike, Burst, Stream and what they grow into. All adds every other power and six more power sets.' },
   growth: { label: 'Power Growth', group: 'Gameplay', levels: ['Keepsakes', 'Standard', 'Maximum'], start: 0, tip: 'Keepsakes: powers start weak and grow with each Keepsake you find. Standard and Maximum set their strength directly.' },
+  calls: { label: 'Story Calls', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Characters call you and react to what you do.' },
   hints: { label: 'Action Prompts', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows what each hand will do to your current target.' },
   minimap: { label: 'Minimap', group: 'Gameplay', levels: ['Off', 'Rotating', 'North Up'], start: 1, tip: 'Shows the streets around you in the corner of the screen.' },
   finds: { label: 'Keepsake Markers', group: 'Gameplay', levels: ['Off', 'Near', 'Far'], start: 1, tip: 'Distance at which the minimap shows Keepsakes.' },
+  gauges: { label: 'Flight Instruments', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows speed, altitude and heading beside the minimap while you fly.' },
   flight: { label: 'Flight Camera', group: 'Gameplay', levels: ['Third Person', 'Third Person (Far)', 'First Person'], start: 0, tip: 'Camera position while flying.' },
   guns: { label: 'Firearms', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Lets you carry and fire seven weapons.' },
   police: { label: 'Police', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Witnesses report you, and each report brings a stronger response.' },
   guide: { label: 'Racing Line', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows the way to the next gate in time trials.' },
   ghost: { label: 'Ghost', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Your best run flies along in time trials. Before you set a time, a sample run does.' },
+  known: { label: 'Last Known Position', group: 'Gameplay', levels: OFF_ON, start: 0, tip: 'Shows an outline where each guard thinks you are.' },
 
   cycle: { label: 'Day/Night Cycle', group: 'Gameplay', levels: ['Off', 'Slow', 'Normal', 'Fast'], start: 2, tip: 'Speed at which time passes. Off keeps the current time of day.' },
   time: { label: 'Time of Day', group: 'Gameplay', levels: TIMES.map((t) => t.name), start: TIMES.length - 1, tip: 'Moves the sun to this time.' },
@@ -76,6 +79,7 @@ export const SETTINGS = {
   volume: { label: 'Master Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 8 },
   music: { label: 'Music Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 7 },
 
+  subtitles: { label: 'Subtitles', group: 'Accessibility', levels: OFF_ON, start: 1, tip: 'Shows what callers say.' },
   size: { label: 'Interface Scale', group: 'Accessibility', levels: ['Small', 'Medium', 'Large'], start: 1, tip: 'Size of menus, prompts and tutorial text. They are larger while you use a controller.' },
   shake: { label: 'Camera Shake', group: 'Accessibility', levels: OFF_HIGH, start: 0, tip: 'Shakes the camera on impacts. Your hands always react.' },
   bob: { label: 'Head Bob', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Camera movement while walking and running.' },

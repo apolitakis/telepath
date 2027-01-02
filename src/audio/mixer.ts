@@ -16,6 +16,10 @@ export interface Mixer {
   /** The air that a loud bang fills: a canyon of towers, and a room. They cost little while nobody shoots. */
   street: GainNode;
   room: GainNode;
+  /** Whoever calls. Nothing that muffles the world muffles them. */
+  speech: GainNode;
+  /** The music and the street make room for a voice. 1 and 1 is back again. */
+  aside(music: number, street: number): void;
   /** How the world and the music reach you. */
   surround(how: keyof typeof SURROUND): void;
   /** A hole in the music for a blow to land in. `deep` 0 to 1. */
@@ -25,6 +29,7 @@ export interface Mixer {
   /** Both are 1 for the mix as it was made. The first turns down everything, after the limiter. */
   setVolume(volume: number): void;
   setMusic(volume: number): void;
+  setSpeech(volume: number): void;
 }
 
 const MUSIC = 0.4;
@@ -53,17 +58,20 @@ export function createMixer(ctx: Ctx): Mixer {
   const sfx = gain(ctx, 1);
   const outside = filter(ctx, 'lowpass', 20_000, 0.5);
   const hushed = gain(ctx, 1);
-  chain(sfx, hushed);
+  const [quieter, behind] = [gain(ctx, 1), gain(ctx, 1)];
+  chain(sfx, behind, hushed);
   const music = gain(ctx, 1);
   const dipped = gain(ctx, 1);
   const volume = gain(ctx, MUSIC);
-  chain(music, volume, dipped, hushed, outside, master);
+  chain(music, volume, dipped, quieter, hushed, outside, master);
   const hall = gain(ctx, 0.5);
   const far = ctx.createConvolver();
   far.buffer = roomEcho(ctx, 4.2, 4.5);
   chain(hall, filter(ctx, 'highpass', 180, 0.5), far, filter(ctx, 'lowpass', 3600, 0.5), music);
   const minds = gain(ctx, 1);
   minds.connect(master);
+  const speech = gain(ctx, 1);
+  speech.connect(master);
   const [street, room] = ([[wash(ctx, 2.8, 0.06, 3.4, 2.6), 50], [wash(ctx, 0.7, 0.006, 3, 5), 140]] as const).map(([air, low]) => {
     const input = gain(ctx, 1);
     const space = ctx.createConvolver();
@@ -73,7 +81,10 @@ export function createMixer(ctx: Ctx): Mixer {
   });
 
   return {
-    ctx, master, sfx, music, minds, reverb, hall, street, room,
+    ctx, master, sfx, music, minds, reverb, hall, street, room, speech,
+    aside(much, world) {
+      for (const [g, to] of [[quieter, much], [behind, world]] as const) g.gain.setTargetAtTime(to, ctx.currentTime, to < 1 ? 0.12 : 0.5);
+    },
     surround(how) {
       const t = ctx.currentTime;
       const [hertz, loud] = SURROUND[how];
@@ -94,6 +105,9 @@ export function createMixer(ctx: Ctx): Mixer {
     },
     setVolume(level) {
       loud.gain.setTargetAtTime(level, ctx.currentTime, 0.03);
+    },
+    setSpeech(level) {
+      speech.gain.setTargetAtTime(level, ctx.currentTime, 0.05);
     },
     setMusic(level) {
       volume.gain.setTargetAtTime(MUSIC * level, ctx.currentTime, 0.05);

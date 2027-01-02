@@ -46,18 +46,24 @@ The automatic softening (`src/app/pace.ts`) shrinks the picture until frames com
 
 ## Graphics Quality
 
-Six levels on the Video tab, and Custom. What each sets is `PRESETS` in `src/app/settings.ts`, and an option it doesn't name is as the game starts. **A new option that costs frames gets an entry there.** High is the game as it starts, so nothing changed for anybody who doesn't choose. Measured on the M5 Pro on 2 January 2027, frames a second:
+Six levels on the Video tab, and Custom. What each sets is `PRESETS` in `src/app/settings.ts`, and an option it doesn't name is as the game starts. **A new option that costs frames gets an entry there.** High is the game as it starts, so nothing changed for anybody who doesn't choose. Measured on the M5 Pro on 2 January 2027 at `eeb60c3`, with the city of 25 square miles around the crossing, frames a second:
 
 | Level | What it sets | Crossing | Plaza | Made for |
 |---|---|---|---|---|
-| Ultra | Everything High, drawn 1.5x larger than the screen | 8 to 12 | 16 | Desktop cards like the RTX 5080 and 5090 |
-| High | As the game starts: every pixel of the screen, 4x MSAA | 20 to 25 | 30 to 34 | Desktop cards from about an RTX 4070 |
-| Balanced | 1.5x pixels on a dense screen, the rest as High | 30 to 34 | 46 to 56 | M4 Max, M5 Max, RTX 5060 to 5070 laptops |
-| Performance | 1.5x pixels, no MSAA, reflections, fog, props, buildings and interiors Low, haze light at quarter size | 48 to 55 | 74 to 79 | M4 Pro, M5 Pro, RTX 4060 laptops |
-| Low | 0.8x pixels, still reflections, haze light at quarter size with half the steps, less traffic and damage | 134 to 153 | 206 to 237 | MacBook Air, built-in graphics of the last years |
-| Lowest | Low without smoothing, least traffic and damage | 140 to 157 | 213 to 245 | Older laptops |
+| Ultra | Everything High, drawn 1.5x larger than the screen | 8 to 12 | 10 to 13 | Desktop cards like the RTX 5080 and 5090 |
+| High | As the game starts: every pixel of the screen, 4x MSAA | 18 to 28 | 27 to 30 | Desktop cards from about an RTX 4070 |
+| Balanced | 1.5x pixels on a dense screen, the rest as High | 26 to 43 | 43 to 50 | M4 Max, M5 Max, RTX 5060 to 5070 laptops |
+| Performance | 1.5x pixels, no MSAA, reflections, fog, props, buildings, interiors and landmarks Low, textures Medium, haze light at quarter size | 41 to 63 | 66 to 72 | M4 Pro, M5 Pro, RTX 4060 laptops |
+| Low | 0.8x pixels, still reflections, textures Low, haze light at quarter size with half the steps, less traffic and damage | 107 to 178 | 197 to 230 | MacBook Air, built-in graphics of the last years |
+| Lowest | Low without smoothing, least traffic and damage | 115 to 189 | 197 to 237 | Older laptops |
 
 Only the M5 Pro and the 5090 have been measured. The other machines are scaled from published benchmarks and are guesses.
+
+The day before, without the city around it, the slowest place of each level on the crossing was a tenth to a quarter faster.
+
+**Texture Quality and Crowd Density gave no frames on this Mac.** Both on Low and set before the map loaded: 20.9 frames a second at the street corner against 20.3. It has 48 GB that the chip shares, so memory isn't what holds it. They are in the lower levels for machines with 8 or 16 GB, which nobody has measured.
+
+**A Mac allows 16 textures in one shader,** and so do phones. Software drawing in the cloud allows more and doesn't notice. The landmark towers asked for 18 and weren't drawn on any Mac for a day. The check now counts them (`watchForProblems` in `tools/browser.ts`), and on a Mac it fails by itself when a shader doesn't link. On 2 January all three towers were seen on the M5 Pro at `743021b`, with 14 textures
 
 The options that came with it:
 
@@ -71,7 +77,6 @@ The options that came with it:
 |---|---|---|
 | A person's shadow is one draw, with a sixth of the triangles past 12 m, and nobody outside the sun's picture is drawn into it | `outlinesOf` in `src/render/real.ts`, `inSunPicture` in `light.ts` | Shadow pass at the street corner: 359 draws to 40 |
 | A far person is one draw in the picture and the reflection, in three weights by distance | `wholesOf` and `ONE` in `src/render/real.ts` | A street of the mile: 1,889 draws to 961. On the M5 Pro 6% more frames at full size, 24% at a small picture |
-
 | The scene is walked once a frame when the reflection has just walked it | `draw` in `src/render/view.ts` | Script on a street of the mile: 5.7 ms to 5.1. With the crowd's draws it was 8.5 ms the day before |
 
 ## What is left, by what it would give

@@ -5,9 +5,12 @@
 import { preview } from 'vite';
 import { launch, pretendPad, watchForProblems } from './browser.ts';
 
-/** The street is drawn twice: once for the eye, once for what lies in the puddles. */
-const MAX_DRAWS = 500;
-const MAX_TRIANGLES = 9_000_000;
+/**
+ * The street is drawn twice: once for the eye, once for what lies in the puddles. With its garden, terrace and furnished bank the plaza
+ * stands at 512 draws and 9.02 million triangles where a quick machine stops walking, and a slow one walks on to where it shows less.
+ */
+const MAX_DRAWS = 560;
+const MAX_TRIANGLES = 9_500_000;
 /** Most of it is the crossing itself. The streets around it stand at 9 to 14 million. */
 const MAX_ON_THE_CROSSING = 21_000_000;
 /** Nothing here is looked at, so keep the pictures cheap. */

@@ -62,6 +62,8 @@ export class Ring {
   /** Where the mouse points, from -1 to 1. True when that is another slice than before. */
   point(x: number, y: number): boolean {
     const l = Math.hypot(x, y), many = this.slices.length;
+    // At rest it would stand in the middle of the words.
+    this.needle.hidden = l < DEAD;
     this.needle.style.transform = `translate(${x * IN * 0.86}px, ${y * IN * 0.86}px)`;
     const to = l < DEAD ? this.start : (Math.round((Math.atan2(y, x) + Math.PI / 2) / ((Math.PI * 2) / many)) + many) % many;
     if (to === this.at) return false;

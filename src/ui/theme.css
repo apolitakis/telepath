@@ -396,4 +396,5 @@ body > .board.on { opacity: 1; }
 .ring .hub { position: absolute; inset: 146px; display: grid; place-content: center; justify-items: center; gap: 9px; text-align: center; border-radius: 50%; background: color-mix(in srgb, var(--ink) 86%, transparent); }
 .ring .hub b { font: 400 21px/1.05 'Dela Gothic One', sans-serif; max-width: 150px; }
 .ring .hub p { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; }
+.ring .needle[hidden] { display: none; }
 .ring .needle { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; }

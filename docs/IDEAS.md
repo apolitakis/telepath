@@ -459,3 +459,15 @@ Cars, pigeons and cradles each go their own way. Nothing yet happens to everybod
 | The evening chime | The strange one: speakers on poles play a children's tune, and everybody stops, looks up and thinks of home. Color rises from them, and the speakers drink it. For 17 seconds no guard really looks, and your Focus fills | **Keep.** It's how real towns in Japan end their day, and nothing says more about the Registry. Those 17 seconds are also a plan: wait for them, then walk in |
 
 Unproven until Alex plays: whether every 9 minutes is a gift or a nuisance
+
+## Round 31: who lives behind a hundred thousand windows?
+
+Every window shows a furnished room, and nobody was ever home. A city of empty rooms is a stage set.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| People in the rooms | They type, cook, dance alone, nap, play, sit in meetings, and walk up and down with the phone. Televisions flicker, and lamps go on and off all over the skyline | **Keep.** Four scanned people, sixteen things to do, one draw for each person's weight. Nothing to download |
+| Burglary: climb in through a window | Every flat holds one thing worth taking | Waiting. Rooms are only a picture, and nobody can stand in one |
+| You overhear them | The strange one: right outside a window you can't help hearing what they think. Hold Bullet Time or Listen, and the whole building thinks at once. Somebody at their window sees you hanging there, and waves | **Keep.** It's the only place where being a telepath and being able to fly are the same thing |
+
+Unproven until Alex plays: whether thoughts beside windows are company or clutter

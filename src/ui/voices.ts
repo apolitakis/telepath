@@ -1,7 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
 import { FEELING } from '../content/feelings.ts';
-import { BARKS, HOME, thoughtOf } from '../content/words.ts';
+import { BARKS, HOME, INDOORS, thoughtOf } from '../content/words.ts';
 import { dreams } from '../sim/chime.ts';
 import { PLAYER } from '../sim/mind.ts';
 import type { Bark, Person } from '../sim/people.ts';
@@ -11,6 +11,11 @@ import { ui } from './fit.ts';
 
 const at = new Vector3();
 const ahead = new Vector3();
+
+/** Somebody behind a window, as src/render/rooms/index.ts finds them. */
+interface Neighbor { id: string; head: Vector3; pane: Vector3; clip: string; own: number; noticed: boolean }
+/** How many of them are heard at once: with a power held, and just by being there. */
+const HEARD = [1, 7];
 
 interface Tag {
   root: HTMLElement;
@@ -24,9 +29,12 @@ export class Voices {
   readonly root = h('div.voices');
   private readonly tags = new Map<number, Tag>();
 
+  private readonly homes = new Map<string, { root: HTMLElement; thought: HTMLElement; shown: number }>();
+
   reset(): void {
     this.root.replaceChildren();
     this.tags.clear();
+    this.homes.clear();
   }
 
   update(w: World, headOf: (p: Person) => Vector3, camera: PerspectiveCamera, listening: boolean, minds: boolean): void {
@@ -76,6 +84,37 @@ export class Voices {
       set(tag.thought, thinks && !says ? dreams(w, p) ? HOME[(p.id * 5) % HOME.length] : thoughtOf(p.mind, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');
       tag.thought.style.setProperty('--feels', `#${FEELING[p.mind.feels.what].color.toString(16).padStart(6, '0')}`);
       set(tag.parts, minds ? five(w, p) : '');
+    }
+  }
+
+  /** Thoughts of people behind the windows, the ones nearest to where you look. */
+  indoors(w: World, who: readonly Neighbor[], camera: PerspectiveCamera, held: boolean): void {
+    const { x: cx, y: cy, z: cz } = camera.position;
+    camera.getWorldDirection(ahead);
+    const heard = who.map((n) => ({ n, far: n.head.distanceTo(camera.position), off: at.copy(n.head).sub(camera.position).normalize().dot(ahead) }))
+      .filter(({ n, off }) => off > 0.75 && w.space.clear(cx, cy, cz, n.pane.x, n.pane.y, n.pane.z)).toSorted((a, b) => b.off - b.far * 0.01 - a.off + a.far * 0.01).slice(0, HEARD[held ? 1 : 0]);
+    const taken: { x: number; y: number }[] = [];
+    for (const { n, far } of heard) {
+      let tag = this.homes.get(n.id);
+      if (!tag) {
+        const thought = h('div.thought');
+        this.homes.set(n.id, (tag = { root: h('div.voice', null, thought), thought, shown: 0 }));
+        this.root.append(tag.root);
+      }
+      tag.shown = w.tick;
+      const [feels, words] = INDOORS[n.noticed ? 'waves' : n.clip];
+      set(tag.thought, words[(n.own + Math.floor((w.tick + n.own * 53) / 330)) % words.length]);
+      tag.thought.style.setProperty('--feels', `#${FEELING[feels].color.toString(16).padStart(6, '0')}`);
+      at.set(n.head.x, n.head.y + 0.35, n.head.z).project(camera);
+      const x = (at.x * 0.5 + 0.5) * innerWidth;
+      let y = (0.5 - at.y * 0.5) * innerHeight;
+      for (const t of taken) if (Math.abs(t.x - x) < 170 * ui && Math.abs(t.y - y) < 30 * ui) y = t.y - 32 * ui;
+      taken.push({ x, y });
+      tag.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${(Math.max(0.62, Math.min(1.1, 7 / far)) * ui).toFixed(3)})`;
+    }
+    for (const [id, tag] of this.homes) if (tag.shown !== w.tick) {
+      tag.root.remove();
+      this.homes.delete(id);
     }
   }
 }

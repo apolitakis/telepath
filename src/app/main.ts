@@ -1488,6 +1488,11 @@ function show(part: number, paint = true): void {
   view.hours.hour = clock.hour;
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening && !basic(), showMinds);
+  if (pages.open === null) {
+    // Right outside somebody's window you can't help hearing them, unless you are only passing. A power that opens your mind reaches further.
+    const { vx, vy, vz } = world.player;
+    voices.indoors(world, listening ? view.neighbors(24) : Math.hypot(vx, vy, vz) < 5 ? view.neighbors(8) : [], view.camera, listening);
+  }
   voices.root.hidden = pages.open !== null;
   wanted.update(world, (p) => view.crowd.headOf(p), view.camera, Math.min(0.1, Math.max(0, seconds - sketched)), pages.open === null);
   sketched = seconds;

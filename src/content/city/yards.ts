@@ -3,7 +3,7 @@ import { box, type Box } from '../shape.ts';
 import { newCars } from '../mile/cars.ts';
 import { finish, type Flood, type Lamp, type Mile, type Open, type Rect } from '../mile/plan.ts';
 import { landAt } from './districts.ts';
-import { ASPHALT, CARPARKS, FIELD_MASTS, GRASS, ISLAND, LANES, YARD_MASTS } from './shore/index.ts';
+import { ASPHALT, CARPARKS, CRANE_X, CRANES, FIELD_MASTS, GRASS, ISLAND, LANES, RUNWAY, YARD_MASTS } from './shore/index.ts';
 import { avenues, rectOf, seedOf } from './streets.ts';
 
 /**
@@ -37,11 +37,16 @@ export function yard(i: number, j: number, id: 'airport' | 'docks', quay: (groun
   const flood = (x: number, z: number, high: number, reach: number, power: number): void => { if (x >= x0 && x < x1 && z >= z0 && z < z1) floods.push({ x, z, high, reach, power, color: 0xffe2b8 }); };
   if (id === 'airport') {
     for (const r of CARPARKS) { const m = meet(r); if (m && m[2] - m[0] > 12 && m[3] - m[1] > 12) open.push({ at: m, kind: 'parking', seed: seed++, theme: 'court' }); }
-    for (const [x, z] of FIELD_MASTS) flood(x, z, 27, 95, 900);
+    for (const [x, z] of FIELD_MASTS) flood(x, z, 27, 130, 1100);
+    // The lamps along the runway.
+    for (let x = RUNWAY.x0; x <= RUNWAY.x1; x += 60) for (const s of [-1, 1]) flood(x, RUNWAY.z + s * (RUNWAY.half + 1.5), 0.9, 12, 0.7);
     // The hall lights what lies in front of it.
     for (let x = ISLAND[0] + 460; x < -3200; x += 46) { flood(x, 3190, 9, 42, 75); flood(x, 3102, 9, 34, 60); }
     for (let x = ISLAND[0] + 420; x < -3160; x += 34) if (x >= x0 && x < x1 && z0 < 3084 && z1 > 3084) lamps.push({ x, z: 3084.5, turn: 0, color: 0xffd2a0 });
-  } else for (const [x, z] of YARD_MASTS) flood(x, z, 32, 105, 1000);
+  } else {
+    for (const { z } of CRANES) for (const x of [CRANE_X - 4, CRANE_X + 16]) flood(x, z, 26, 70, 1100);
+    for (const [x, z] of YARD_MASTS) flood(x, z, 32, 140, 1500);
+  }
   quay(ground);
   const blocks = id === 'docks' ? [inner] : [];
   return finish({ ns: line.ns, ew: line.ew, blocks, houses: [], open, lamps, props: [], cars: newCars(true), ground, floods });

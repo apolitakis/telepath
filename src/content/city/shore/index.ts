@@ -1,13 +1,13 @@
 import type { Box } from '../../shape.ts';
 import type { Name } from '../../mile/names.ts';
-import type { Rect } from '../../mile/plan.ts';
+import type { Flood, Rect } from '../../mile/plan.ts';
 import { dice } from '../../mile/tower.ts';
 import { CITY_HALF, TILE } from '../districts.ts';
 import { ASPHALT, BUSY, CARPARKS, CAUSEWAY, causeway, field, GATE, gateX, GRASS, hall, ISLAND, markings } from './airport.ts';
 import { docks, LANES, WALLS, YARD } from './docks.ts';
 import { Kit } from './kit.ts';
 import { barge, houseboat, HUB, lighthouse, LIGHTS, SEA, seaGate, wheelFeet, windmill, type Light, airliner } from './models.ts';
-import { spansOver } from './spans.ts';
+import { bridgeFloods, spansOver } from './spans.ts';
 import { RIVERS, course, walkOf } from '../rivers.ts';
 
 /** What stands along the sea and in the rivers, piece by piece. docs/WORLD.md, Water, says what it is for. */
@@ -117,6 +117,13 @@ export function shoreSolids(i: number, j: number): readonly Box[] {
   return out;
 }
 
+/** Light that what stands in the water throws on itself: lamps at the feet of the gate, the wheel and the lighthouses, and along the large bridges. */
+export const SHINES: readonly Flood[] = [
+  ...[-7, 7].map((d): Flood => ({ x: GATE_AT.x, z: GATE_AT.z + d, color: 0xff8a48, power: 55, high: 5, reach: 34 })),
+  ...BEACONS.map(({ x, z }): Flood => ({ x, z, color: 0xffd6a0, power: 90, high: 9, reach: 46 })),
+  ...[-24, 24].map((d): Flood => ({ x: WHEEL_AT.x + d, z: WHEEL_AT.z, color: d < 0 ? 0xff5aa0 : 0x58b8ff, power: 110, high: 9, reach: 60 })),
+  ...bridgeFloods(),
+];
 /** What the map names along the shore. */
 export const SIGHTS: readonly Place[] = [
   ...BEACONS.map(({ en, ja, x, z, kind }) => ({ en, ja, x, z, what: `Lighthouse, ${LIGHTS[kind] + 4} m` })),
@@ -126,7 +133,7 @@ export const SIGHTS: readonly Place[] = [
   { en: 'Harbor Wall', ja: '防波堤', x: WALLS[1][0][0], z: 2250, what: 'Breakwater' },
 ];
 export { Kit, STUFF, type Glow, type V3 } from './kit.ts';
-export { ASPHALT, CARPARKS, GRASS, ISLAND, RADAR, MASTS as FIELD_MASTS } from './airport.ts';
+export { ASPHALT, CARPARKS, GRASS, ISLAND, RADAR, RUNWAY, MASTS as FIELD_MASTS } from './airport.ts';
 export { CRANE_X, CRANES, LANES, MASTS as YARD_MASTS, YARD } from './docks.ts';
 export { airliner, blades, buoy, containerShip, ferry, HUB, LIGHTS, SEA, trolley, tug, WHEEL, wheelCabin, wheelRim } from './models.ts';
 export { BUOYS, planeAt, PLANES, shipAt, SHIPS, type Pose } from './traffic.ts';

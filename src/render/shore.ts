@@ -3,10 +3,14 @@ import {
   airliner, BEACONS, blades, buoy, BUOYS, containerShip, CRANE_X, CRANES, ferry, HUB, Kit, LIGHTS, MILLS, planeAt, PLANES, RADAR, REGIONS, regionOf, shipAt, SHIPS, STUFF, trolley, tug, WHEEL, WHEEL_AT, wheelCabin, wheelRim,
   type Glow, type Pose, type Region,
 } from '../content/city/shore/index.ts';
+import { landAt, shore, tileAt } from '../content/city/index.ts';
+import { placed } from '../content/district.ts';
+import type { Mile } from '../content/mile/index.ts';
 import { base, ROOMS } from '../lab/art/grow/glass.ts';
 import { mileUniforms } from './mile-light.ts';
 import { rainOf } from './signage.ts';
-import { WATER } from './water.ts';
+import { nightUniforms } from './night-paint.ts';
+import { SHORE, shoreChart, WATER } from './water.ts';
 
 /** How far off it still shows through the smog, by the setting for small things, in meters. Lamps show a little farther. */
 const FAR = [2200, 3000, 3800];
@@ -24,6 +28,7 @@ export class Shore {
   private readonly paint: ShaderMaterial;
   private readonly flat: ShaderMaterial;
   private readonly lamps: ShaderMaterial;
+  private readonly mirrored: ShaderMaterial;
   private readonly beams: InstancedMesh;
   private readonly places = new Map<Region, { all: Group; middle: Vector3 }>();
   private movers: Mover[] | null = null;
@@ -34,6 +39,7 @@ export class Shore {
     this.paint = surface(this.uniforms, false);
     this.flat = surface(this.uniforms, true);
     this.lamps = glowing(this.uniforms);
+    this.mirrored = streaks(this.uniforms);
     this.beams = beams(this.uniforms);
     this.group.add(this.beams);
   }
@@ -61,9 +67,24 @@ export class Shore {
     m.drop();
     if (r.flat) mesh.renderOrder = 1;
     all.add(mesh);
-    if (m.glows.length) all.add(new Points(lampsOf(m.glows), this.lamps));
+    if (m.glows.length) all.add(...this.shining(m.glows));
     this.group.add(all);
     return all;
+  }
+
+  /** Lamps and their streaks in the water. */
+  private shining(glows: readonly Glow[]): Points[] {
+    const g = lampsOf(glows), [lamp, streak] = [new Points(g, this.lamps), new Points(g, this.mirrored)];
+    // A streak is never where its lamp is.
+    streak.frustumCulled = false;
+    return [lamp, streak];
+  }
+  /** The street lamps of some tiles as one sees them from far off, for good. */
+  lanterns(plans: readonly Mile[]): void {
+    const glows = plans.flatMap((p) => p.lamps).map(({ x, z, turn, color }): Glow => { const [u, v] = placed(x, z, turn, 0, 1.99); return { at: [u, 6.9, v], color, size: 1.25, every: -1 }; });
+    const wet = glows.filter(({ at: [x, , z] }) => { const [i, j] = tileAt(x, z); return shore(x, z) < 45 || ([[-45, 0], [45, 0], [0, -45], [0, 45]] as const).some(([a, b]) => { const t = tileAt(x + a, z + b); return (t[0] !== i || t[1] !== j) && landAt(...t) === 'sea'; }); });
+    if (glows.length) this.group.add(new Points(lampsOf(glows), this.lamps));
+    if (wet.length) { const streak = new Points(lampsOf(wet), this.mirrored); streak.frustumCulled = false; this.group.add(streak); }
   }
 
   private begin(): void {
@@ -102,12 +123,13 @@ export class Shore {
       const own = BUOYS.filter((b) => b.red === red);
       add(made((m) => buoy(m, red ? 0xa8281c : 0x1c7a48)), own.length, 0, (n, s, out) => { const { x, z } = own[n]; return posed({ x, y: WATER + 0.14 * Math.sin(s * 1.1 + n), z, yaw: n, pitch: 0.06 * Math.sin(s * 0.9 + n * 2), roll: 0.07 * Math.sin(s * 0.7 + n * 3) }, out); });
     }
-    const many = list.reduce((sum, { glows, many: n }) => sum + glows.length * n, 0);
     const g = lampsOf(list.flatMap(({ glows, many: n }) => Array.from({ length: n }, () => glows).flat()));
     (g.getAttribute('position') as BufferAttribute).setUsage(DynamicDrawUsage);
     this.sparks = new Points(g, this.lamps);
     this.sparks.frustumCulled = false;
-    if (many) this.group.add(this.sparks);
+    const streak = new Points(g, this.mirrored);
+    streak.frustumCulled = false;
+    this.group.add(this.sparks, streak);
     this.movers = list;
   }
 
@@ -257,10 +279,12 @@ function glowing(uniforms: Record<string, IUniform>): ShaderMaterial {
         // A step toward the eye, so a lamp isn't cut in half by what it hangs on.
         float far = length(at.xyz);
         gl_Position = projectionMatrix * vec4(at.xyz * (1.0 - min(0.6 / far, 0.3)), 1.0);
-        float pixels = projectionMatrix[1][1] * 540.0, size = how.x * (1.0 + far / 900.0) * pixels / max(far, 1.0);
-        gl_PointSize = clamp(size, 2.5, 90.0);
-        vFaint = min(1.0, size / 2.5) * (how.x > 90.0 ? 0.0 : 1.0) * smoothstep(0.0, 4.0, far);
-        if (how.y > 0.0) vFaint *= exp(-9.0 * fract(seconds / how.y + how.z)) * 1.5 + 0.02;
+        float pixels = projectionMatrix[1][1] * 540.0, size = how.x * (1.0 + far / 420.0) * pixels / max(far, 1.0);
+        gl_PointSize = clamp(size, 3.0, 110.0);
+        vFaint = min(1.0, size / 2.0) * (how.x > 90.0 ? 0.0 : 1.0) * smoothstep(0.0, 4.0, far);
+        if (how.y > 0.0) vFaint *= exp(-7.0 * fract(seconds / how.y + how.z)) * 1.6 + 0.04;
+        // Street lamps stand there as they are when you come close.
+        if (how.y < 0.0) vFaint *= smoothstep(70.0, 190.0, far);
         vHue = hue.rgb * hue.rgb;
       }`,
     fragmentShader: /* glsl */ `${base(true)}
@@ -269,8 +293,48 @@ function glowing(uniforms: Record<string, IUniform>): ShaderMaterial {
         float r = length(gl_PointCoord - 0.5) * 2.0, cloud;
         if (r > 1.0) discard;
         float thick = hazeBetween(cameraPosition, vWorld, cloud) * mix(1.0, dayHow.w, step(0.001, dayHow.x));
-        float core = smoothstep(0.24, 0.1, r) * 2.6, ring = (1.0 - r) * (1.0 - r) * 0.34;
-        result = vec4(squeezed((vHue * (core + ring) + core * 0.35 * vHue.g) * vFaint * exp(-thick * 0.62) * mix(1.0, 0.25, dayHow.x)), 1.0);
+        float core = smoothstep(0.24, 0.1, r) * 4.2, ring = (1.0 - r) * (1.0 - r) * 0.34;
+        result = vec4(squeezed((vHue * (core + ring) + core * 0.35 * vHue.g) * vFaint * exp(-thick * 0.5) * mix(1.0, 0.25, dayHow.x)), 1.0);
+      }`,
+  });
+}
+
+/**
+ * The same lamps in the water: a long trembling streak below each, where the line from the lamp to the eye touches it. Lamps whose streak would
+ * lie on land have none. The picture that water mirrors close by holds only what is large, so this also works there, but weaker.
+ */
+function streaks(uniforms: Record<string, IUniform>): ShaderMaterial {
+  return new ShaderMaterial({
+    glslVersion: GLSL3, uniforms: { ...uniforms, wetOn: nightUniforms.wetOn, shores: { value: shoreChart() } }, transparent: true, depthWrite: false, blending: AdditiveBlending,
+    vertexShader: /* glsl */ `
+      in vec4 hue; in vec3 how;
+      uniform float seconds, wetOn; uniform sampler2D shores;
+      out vec3 vWorld; flat out vec4 vHue; flat out float vSeed;
+      ${SHORE}
+      void main() {
+        float up = cameraPosition.y - (${WATER.toFixed(2)}), high = position.y - (${WATER.toFixed(2)});
+        vec3 hit = mix(cameraPosition, vec3(position.x, ${(WATER * 2).toFixed(2)} - position.y, position.z), up / max(up + high, 0.01));
+        vWorld = hit;
+        vec3 to = hit - cameraPosition;
+        float far = length(to), all_ = far * (1.0 + high / max(up, 0.1)), pixels = projectionMatrix[1][1] * 540.0;
+        bool dry = up < 0.2 || high < 0.2 || shoreAt(shores, hit.xz) > -0.4;
+        // Waves lean by a few degrees, so a lamp smears over a part of the view that hardly depends on how far it is.
+        gl_PointSize = clamp(pixels * (0.045 + 0.10 * up / far) + how.x * pixels / max(all_, 1.0), 6.0, 150.0);
+        gl_Position = dry ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * vec4((viewMatrix * vec4(hit, 1.0)).xyz * (1.0 - min(0.4 / far, 0.2)), 1.0);
+        float mirror = 0.04 + 0.96 * pow(1.0 - clamp(up / far, 0.0, 1.0), 5.0), much = min(1.6, how.x * 340.0 / max(all_, 40.0));
+        if (how.y > 0.0) much *= exp(-7.0 * fract(seconds / how.y + how.z)) * 1.6 + 0.04;
+        vHue = vec4(hue.rgb * hue.rgb, much * mirror * mix(1.0, 0.4, wetOn));
+        vSeed = how.z * 97.0;
+      }`,
+    fragmentShader: /* glsl */ `${base(true)}
+      in vec3 vWorld; flat in vec4 vHue; flat in float vSeed;
+      void main() {
+        vec2 p = gl_PointCoord - 0.5;
+        float row = gl_PointCoord.y * 17.0, a = value(vec2(row + seconds * 1.7, vSeed), ivec2(9999), 3), b = value(vec2(row * 2.3 - seconds * 2.3, vSeed + 9.0), ivec2(9999), 5), cloud;
+        float x = (p.x + (a - 0.5) * 0.16 + (b - 0.5) * 0.07) / (0.045 + 0.05 * gl_PointCoord.y), y = p.y / 0.24;
+        float c = exp(-x * x) * exp(-y * y) * smoothstep(0.25, 0.75, 0.5 * (a + b) + 0.12) * smoothstep(0.5, 0.35, max(abs(p.x), abs(p.y)));
+        float thick = hazeBetween(cameraPosition, vWorld, cloud);
+        result = vec4(squeezed(vHue.rgb * vHue.a * c * 1.5 * exp(-thick * 0.6) * mix(1.0, 0.2, dayHow.x)), 1.0);
       }`,
   });
 }
@@ -291,7 +355,7 @@ function beams(uniforms: Record<string, IUniform>): InstancedMesh {
       void main() {
         vec3 look = normalize(cameraPosition - vWorld); float cloud;
         float edge = abs(dot(normalize(vN), look)), thick = hazeBetween(cameraPosition, vWorld, cloud);
-        float much = edge * edge * pow(1.0 - vFar, 2.2) / (0.25 + 3.0 * vFar) * (0.7 + 0.6 * value(vWorld.xz / 17.0 + vWorld.y / 9.0, ivec2(9999), 3));
+        float much = edge * edge * edge * pow(1.0 - vFar, 2.4) / (0.25 + 3.0 * vFar) * (0.7 + 0.6 * value(vWorld.xz / 17.0 + vWorld.y / 9.0, ivec2(9999), 3));
         result = vec4(squeezed(vec3(1.0, 0.93, 0.78) * much * 0.34 * exp(-thick * 0.8) * (1.0 - 0.93 * dayHow.x)), 1.0);
       }`,
   }), BEACONS.length);

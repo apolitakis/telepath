@@ -1,5 +1,6 @@
 import { CITY_HALF, TILE, TILES } from '../districts.ts';
-import { crossing, shore, type River } from '../rivers.ts';
+import type { Flood } from '../../mile/plan.ts';
+import { crossing, RIVERS, shore, type River } from '../rivers.ts';
 import type { Kit, V3 } from './kit.ts';
 
 /**
@@ -7,20 +8,32 @@ import type { Kit, V3 } from './kit.ts';
  * 400 meters, and no two bridges next to each other are alike. Some stay bare. What one may fly through is open.
  */
 const LINE = 12.75;
-export function spansOver(m: Kit, r: River): void {
+type Kind = 'arch' | 'frame' | 'stays';
+function each(r: River, make: (n: number, z: number, x: number, kind: Kind) => void): void {
   for (let n = 1; n < TILES; n++) {
     const z = n * TILE - CITY_HALF, x = crossing(r.id, z);
     if (Math.abs(x) > CITY_HALF || (r.id === 'sumi' && z > 3000) || (r.id === 'iron' && z > 3700)) continue;
-    // From bank to bank on each side of the street.
-    const ends = [-1, 1].map((s) => { let [a, b] = [x, x]; while (shore(a, z + s * LINE) < 0.2 && x - a < 140) a--; while (shore(b, z + s * LINE) < 0.2 && b - x < 140) b++; return [a, b] as const; });
     // Where the river runs along the street, its quay begins in the middle of the bridge, and people walk off it there.
     if ((r.id === 'sumi' && (z === -3600 || z === -2400)) || (r.id === 'iron' && z === -3200)) continue;
     const kind = (r.id === 'sumi' ? ['arch', 'bare', 'stays', 'frame', 'arch', 'stays'] : ['frame', 'bare', 'frame', 'arch'])[n % (r.id === 'sumi' ? 6 : 4)];
+    if (kind !== 'bare') make(n, z, x, kind as Kind);
+  }
+}
+export function spansOver(m: Kit, r: River): void {
+  each(r, (n, z, x, kind) => {
+    // From bank to bank on each side of the street.
+    const ends = [-1, 1].map((s) => { let [a, b] = [x, x]; while (shore(a, z + s * LINE) < 0.2 && x - a < 140) a--; while (shore(b, z + s * LINE) < 0.2 && b - x < 140) b++; return [a, b] as const; });
     const color = r.id === 'iron' ? [0x6e3a28, 0x4a5458, 0x5c5a50][n % 3] : [0x8f9a9e, 0x5a7a80, 0x9a4a34, 0xa4a6a0][n % 4];
     if (kind === 'arch') arches(m, z, ends, color);
     else if (kind === 'frame') frames(m, z, ends, color);
-    else if (kind === 'stays') stays(m, z, ends, color, n);
-  }
+    else stays(m, z, ends, color, n);
+  });
+}
+/** Lamps on the bridges that light what they carry. */
+export function bridgeFloods(): Flood[] {
+  const out: Flood[] = [];
+  for (const r of RIVERS) if (r.id === 'sumi' || r.id === 'iron') each(r, (n, z, x, kind) => { for (const u of kind === 'stays' ? [-34, 34] : [-26, 0, 26]) for (const s of [-1, 1]) out.push({ x: x + u, z: z + s * 11, color: kind === 'frame' ? 0xffb070 : n % 2 ? 0xbfe0ff : 0xffe0b0, power: 26, high: 4, reach: 30 }); });
+  return out;
 }
 type Ends = readonly (readonly [a: number, b: number])[];
 const range = (n: number): number[] => Array.from({ length: n }, (_, k) => k);

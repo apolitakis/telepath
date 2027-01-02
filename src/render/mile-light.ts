@@ -99,8 +99,8 @@ interface Patch {
   /** How high it hangs, and how far its light is kept. */
   high: number;
   reach: number;
-  /** A lamp that looks down, a window or sign that looks one way, or a blade that looks both ways. */
-  kind: 0 | 1 | 2 | 3;
+  /** A lamp that looks down, a window or sign that looks one way, a blade that looks both ways, or floodlights aimed all around. */
+  kind: 0 | 1 | 2 | 3 | 4;
   way: readonly [x: number, z: number];
 }
 
@@ -121,7 +121,7 @@ function patches({ lamps, houses, props, floods }: Mile, signs: readonly Shining
     const [p, q] = placed(x, z, turn, 0, -0.66);
     out.push({ line: [p, q, p, q], color: new Color(0xffdcae).multiplyScalar((34 * 0.0576) / Math.PI), high: 4.38, reach: 8, kind: 0, way: [0, 0] });
   }
-  for (const { x, z, color, power, high, reach } of floods ?? []) out.push({ line: [x, z, x, z], color: new Color(color).multiplyScalar(power), high, reach, kind: 0, way: [0, 0] });
+  for (const { x, z, color, power, high, reach } of floods ?? []) out.push({ line: [x, z, x, z], color: new Color(color).multiplyScalar(power), high, reach, kind: 4, way: [0, 0] });
   // Strings of small bulbs around the trees.
   for (const { file, at, size = 1 } of props) if (file === 'tree') out.push({ line: [at[0], at[2], at[0], at[2]], color: new Color(0xffb45e).multiplyScalar(4.5 * size), high: 2.4, reach: 9, kind: 0, way: [0, 0] });
   // Shops on the ground floor: one long window along every street front.
@@ -245,6 +245,7 @@ function glows(list: readonly Patch[]): Mesh {
         float e;
         if (vHow.z < 0.5) e = h * h / (d2 * d2);
         else if (vHow.z < 1.5) { float r = max(face, 0.0); e = 0.5 * (r / sqrt(r * r + 0.2) - r / sqrt(r * r + 9.0)) * step(0.0, face) * k; }
+        else if (vHow.z > 3.5) e = 1.0 / (h * h + 0.35 * r2);
         else e = h * (vHow.z < 2.5 ? max(face, 0.0) : abs(face)) / (d2 * d2);
         gl_FragColor = vec4(vTint * e * k * k, 1.0);
       }`,

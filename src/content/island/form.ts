@@ -42,7 +42,22 @@ export const LONG_OF = {
   groves: 1,
   treeAt: 2,
   treeSize: 3,
+  /** Across the water (tools/manhattan/shores.py). Pieces of flat ground: corners, kind (0 land, 1 park), height in m. Then their corners. */
+  shorePiece: 3,
+  /** Outlines that drop to the water or down a cliff: corners, foot and top in m. Then their corners. */
+  shoreRing: 3,
+  /** Main streets: corners, width in m. Then their corners. */
+  shoreRoadOf: 2,
+  /** A house as one box: x, z in steps of SHORE_STEP; width, depth in m, turn in degrees, kind; height in dm and the ground under it in m. */
+  shoreBox: 2,
+  shoreShape: 4,
+  shoreHigh: 2,
+  /** A crown in a park: x, z in SHORE_STEP; height and the ground under it in m. */
+  shoreTree: 2,
+  shoreCrown: 2,
 } as const;
+/** Boxes and trees across the water stand on whole half meters. */
+export const SHORE_STEP = 0.5;
 
 export interface IslandAbout {
   /** Kinds of things, trades and streets by number. */

@@ -4,6 +4,7 @@ import type { Lamp } from '../mile/plan.ts';
 import { footOf } from '../mile/plan.ts';
 import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, X0, YOUNG, Z0, type IslandAbout, type IslandMake } from './form.ts';
 import { parkOf, pathEdges } from './parks.ts';
+import { shoreSolids, shoresFrom, type ShoreList } from './shores.ts';
 import { ENTRANCES } from './subway.ts';
 
 export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type IslandMake } from './form.ts';
@@ -11,7 +12,7 @@ export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type Is
 /** The real Manhattan. Its numbers come from one file, which has to be there before anything here is asked. How it is made: docs/MANHATTAN.md. */
 
 type Numbers = Int32Array | Uint16Array | Uint8Array | Int8Array;
-export type IslandLists = Record<'tiles' | 'skins' | 'tops' | 'sides' | 'corners' | 'houses' | 'tiers' | 'rings' | 'around' | 'walls' | 'looks' | 'cuts' | 'cut' | 'roofs' | 'things' | 'fronts' | 'shops' | 'said' | 'streets' | 'lines' | 'crossings' | 'chart' | 'groves' | 'treeAt' | 'treeSize' | 'roads', Numbers>;
+export type IslandLists = Record<'tiles' | 'skins' | 'tops' | 'sides' | 'corners' | 'houses' | 'tiers' | 'rings' | 'around' | 'walls' | 'looks' | 'cuts' | 'cut' | 'roofs' | 'things' | 'fronts' | 'shops' | 'said' | 'streets' | 'lines' | 'crossings' | 'chart' | 'groves' | 'treeAt' | 'treeSize' | 'roads' | ShoreList, Numbers>;
 
 /** A flat piece of ground without dents. */
 export interface Piece { skin: (typeof SKIN_OF)[number]; y: number; at: number[] }
@@ -92,6 +93,7 @@ export function islandFrom(about: IslandAbout, l: IslandLists): void {
     word += String.fromCodePoint(code);
   }
   held = { about, l, tiles, said, starts: { corner: sums(l.sides), tier, ring, wall: sums(l.around), cuts, cut, roof: sums(l.houses, LONG_OF.houses, 10), front, shop: sums(l.fronts, LONG_OF.fronts, 5), tree: sums(l.groves ?? []) } };
+  shoresFrom(l);
 }
 
 export const tileOf = (x: number, z: number): [i: number, j: number] => [Math.floor((x - X0) / TILE), Math.floor((z - Z0) / TILE)];
@@ -244,7 +246,8 @@ function around(at: readonly number[], x = 0, z = 0): Pick<Box, 'x0' | 'z0' | 'x
 const solids = new Map<number, readonly Box[]>();
 /** What is solid of a tile. The same list as long as it is kept. */
 export function solidsOf(i: number, j: number): readonly Box[] {
-  const key = (j + 4) * 64 + i + 4;
+  // Also asked for tiles far outside the island's own, across the water.
+  const key = (j + 200) * 512 + i + 200;
   let s = solids.get(key);
   if (s) return s;
   const t = islandTile(i, j), out: Box[] = [{ x0: X0 + i * TILE, z0: Z0 + j * TILE, x1: X0 + (i + 1) * TILE, z1: Z0 + (j + 1) * TILE, y0: DEEP - 1, y1: DEEP, skin: 'road', hidden: true }];
@@ -269,9 +272,10 @@ export function solidsOf(i: number, j: number): readonly Box[] {
 export function islandTiles(x: number, z: number): readonly (readonly Box[])[] {
   const [a, b] = tileOf(x - NEAR, z - NEAR), [c, d] = tileOf(x + NEAR, z + NEAR), out: (readonly Box[])[] = [];
   for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) out.push(solidsOf(i, j));
+  out.push(...shoreSolids(x, z));
   return out;
 }
-/** How far and how high one can fly: over the whole island, and half again as high as its tallest tower. */
-export const ISLAND_AIR = { x0: X0, z0: Z0, x1: X0 + WIDE * TILE, z1: Z0 + LONG * TILE, top: 800 } as const;
+/** How far and how high one can fly: over the island and what stands across its rivers, and half again as high as its tallest tower. */
+export const ISLAND_AIR = { x0: -6500, z0: -17000, x1: 9500, z1: 9500, top: 800 } as const;
 /** On the red steps' side of Times Square, looking downtown. */
 export const ISLAND_START = { x: -503, y: 0, z: -1060, yaw: Math.PI } as const;

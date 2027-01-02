@@ -19,6 +19,7 @@ import { Grass } from './grass.ts';
 import { groundMesh, marksMesh } from './ground.ts';
 import { otherOf } from './house.ts';
 import { shopMeshes } from './lettering.ts';
+import { shoreGroup } from './shores.ts';
 import { signsMesh } from './signs.ts';
 import { timesSquare } from './timessquare.ts';
 import { Trees } from './trees.ts';
@@ -89,7 +90,7 @@ export class IslandStream {
     this.paint = piecePaint(area);
     this.marks = piecePaint(area);
     Object.assign(this.marks, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    this.group.add(this.far.group, this.trees.group, this.grass.group, this.scatter.group, this.cars.group);
+    this.group.add(this.far.group, this.trees.group, this.grass.group, this.scatter.group, this.cars.group, shoreGroup(renderer));
     this.later = islandTilesAll();
     const square = timesSquare();
     this.group.add(square.mesh);

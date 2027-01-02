@@ -3,9 +3,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { deflateSync } from 'node:zlib';
 import { ShapeUtils, Vector2 } from 'three';
-import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, YOUNG, X0, Z0, type IslandAbout } from '../../src/content/island/form.ts';
+import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SHORE_STEP, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, YOUNG, X0, Z0, type IslandAbout } from '../../src/content/island/form.ts';
 import { roadWide } from '../../src/content/island/cars.ts';
 import { islandFrom, type IslandLists } from '../../src/content/island/index.ts';
+import type { ShoreList } from '../../src/content/island/shores.ts';
 import { stretches } from '../../src/content/island/streets.ts';
 import { packed, sealed, type List } from '../../src/landmarks/pack.ts';
 
@@ -177,6 +178,18 @@ const lists: Record<string, readonly [List, number]> = {
   streets: [i32(street), LONG_OF.streets], lines: [i32(line), 2], crossings: [i32(ground.crossings.flat().map(step)), LONG_OF.crossings], chart: [chart, 1],
   groves: [i32(groves), LONG_OF.groves], treeAt: [i32(treeAt), LONG_OF.treeAt], treeSize: [u8(treeSize), LONG_OF.treeSize],
 };
+// Across the water, from shores.py.
+const shores = read<{ pieces: [number, number, number[]][]; walls: [number, number, number[]][]; streets: [number, number[]][]; trees: [number, number, number, number][]; boxes: number[][] }>('shores');
+const half = (v: number): number => Math.round(v / SHORE_STEP);
+Object.assign(lists, {
+  shorePiece: [u8(shores.pieces.flatMap(([kind, high, q]) => [q.length / 2, kind, high])), LONG_OF.shorePiece], shoreAt: [i32(shores.pieces.flatMap((p) => p[2].map(step))), 2],
+  shoreRing: [i32(shores.walls.flatMap(([from, to, q]) => [q.length / 2, from, to])), LONG_OF.shoreRing], shoreWall: [i32(shores.walls.flatMap((w) => w[2].map(half))), 2],
+  shoreRoadOf: [i32(shores.streets.flatMap(([wide, q]) => [q.length / 2, wide])), LONG_OF.shoreRoadOf], shoreRoad: [i32(shores.streets.flatMap((s) => s[1].map(half))), 2],
+  shoreBox: [i32(shores.boxes.flatMap((b) => [half(b[0]), half(b[1])])), LONG_OF.shoreBox],
+  shoreShape: [u8(shores.boxes.flatMap((b) => [Math.max(1, Math.round(b[2])), Math.max(1, Math.round(b[3])), Math.round(b[4]) % 180, b[7]])), LONG_OF.shoreShape],
+  shoreHigh: [Uint16Array.from(shores.boxes.flatMap((b) => [Math.round(b[6] * 10), Math.round(b[5])])), LONG_OF.shoreHigh],
+  shoreTree: [i32(shores.trees.flatMap((t) => [half(t[0]), half(t[1])])), LONG_OF.shoreTree], shoreCrown: [u8(shores.trees.flatMap((t) => [Math.round(t[2]), Math.round(t[3])])), LONG_OF.shoreCrown],
+} satisfies Record<ShoreList, [List, number]>);
 // The roads' widths take the whole ground, so the island is opened once without them.
 islandFrom(about, Object.fromEntries(Object.entries(lists).map(([name, [list]]) => [name, list])) as unknown as IslandLists);
 lists.roads = [u8(stretches().map((s) => Math.min(255, Math.round(roadWide(s) * 10)))), 1];

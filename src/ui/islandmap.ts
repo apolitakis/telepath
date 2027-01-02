@@ -1,4 +1,5 @@
 import { CELL, ISLAND_AIR, islandChart, islandTileAside, TILE, X0, Z0, type IslandTile } from '../content/island/index.ts';
+import { shores } from '../content/island/shores.ts';
 import { districtAt, ISLAND_PLACES, type IslandPlace } from '../content/island/places.ts';
 import { cornerAt, stretches, type Stretch } from '../content/island/streets.ts';
 import type { Group, Name, Rect } from '../content/mile/index.ts';
@@ -18,6 +19,8 @@ const SKINS = { water: INK.sea, road: INK.road, paving: INK.walk, floor: INK.lot
 const COLORS = { district: '#ffd21a', landmark: '#f4f5f8', park: '#8fe0b0', water: '#6f93ad' } as const;
 const KINDS = { district: 'Neighborhood', landmark: 'Landmark', park: 'Park', water: 'Water' } as const;
 const name = (en: string): Name => ({ en, ja: '' });
+/** Across the water everything is quieter than on the island: nobody looks for an address there. */
+const ACROSS = { land: '#171a1f', park: '#122319', street: '#262930' } as const;
 /** Crosstown streets that everybody knows, which show before the others. */
 const MAIN = /^([EW] )?(14|23|34|42|57|72|79|86|96|110|125|145|155|181) St$|^([EW] )?(Houston|Canal|Chambers|Delancey) St$|^Wall St$|^Dyckman St$/;
 const AVENUE = /\bAv\b|^Broadway$|^Bowery$|^Central Park West$|^West St$|^Riverside Dr$|^FDR Dr$|Blvd$|^Henry Hudson Pkwy$|^West End Av$/;
@@ -56,10 +59,11 @@ export class IslandChart implements Sheet {
   readonly here = 'manhattan';
   readonly sorts = false;
   shown = new Set<Group>();
-  readonly bounds: Rect = [ISLAND_AIR.x0 + 900, ISLAND_AIR.z0, ISLAND_AIR.x1 - 900, ISLAND_AIR.z1 - 2000];
+  readonly bounds: Rect = [ISLAND_AIR.x0 + 1500, ISLAND_AIR.z0 + 600, ISLAND_AIR.x1 - 3000, ISLAND_AIR.z1 - 500];
   /** The grid leans 29 degrees, so north is up and to the left. */
   readonly north = [-0.475, -0.88] as const;
   private cells: HTMLCanvasElement | null = null;
+  private across: Record<keyof typeof ACROSS, Path2D> | null = null;
   private readonly sketches = new Map<string, Sketch | null>();
   private readonly tiles = new Map<string, HTMLCanvasElement>();
   private said: { x: number; z: number; name: Name } | null = null;
@@ -72,10 +76,38 @@ export class IslandChart implements Sheet {
     [picture.width, picture.height] = [wide, long];
     const c = picture.getContext('2d')!;
     const inks = [INK.sea, INK.walk, INK.road, INK.park].map((ink) => [1, 3, 5].map((k) => parseInt(ink.slice(k, k + 2), 16)));
+    // Water lets the shores behind it through.
     const data = c.createImageData(wide, long);
-    cells.forEach((what, i) => data.data.set([...inks[what], 255], i * 4));
+    cells.forEach((what, i) => data.data.set([...inks[what], what ? 255 : 0], i * 4));
     c.putImageData(data, 0, 0);
     return (this.cells = picture);
+  }
+
+  /** The land across the water, under the island's own picture. */
+  private shores(c: CanvasRenderingContext2D, x: number, z: number, scale: number): void {
+    if (!this.across) {
+      const { pieces, streets } = shores();
+      this.across = { land: new Path2D(), park: new Path2D(), street: new Path2D() };
+      for (const p of pieces) outline(p.park ? this.across.park : this.across.land, p.at);
+      for (const { at } of streets) {
+        this.across.street.moveTo(at[0], at[1]);
+        for (let k = 2; k < at.length; k += 2) this.across.street.lineTo(at[k], at[k + 1]);
+      }
+    }
+    c.save();
+    c.scale(scale, scale);
+    c.translate(-x, -z);
+    for (const what of ['land', 'park'] as const) {
+      c.fillStyle = c.strokeStyle = ACROSS[what];
+      // Neighbors touch, and a thin line in their own color closes the seam.
+      c.lineWidth = 0.6 / scale;
+      c.fill(this.across[what]);
+      c.stroke(this.across[what]);
+    }
+    c.strokeStyle = ACROSS.street;
+    c.lineWidth = Math.max(0.7 / scale, 14);
+    c.stroke(this.across.street);
+    c.restore();
   }
 
   private known(i: number, j: number): Sketch | null | undefined {
@@ -88,6 +120,7 @@ export class IslandChart implements Sheet {
     c.fillRect(0, 0, wide, high);
     c.translate(wide / 2, high / 2);
     c.rotate(turn);
+    this.shores(c, x, z, scale);
     const far = this.far();
     c.drawImage(far, (X0 - x) * scale, (Z0 - z) * scale, far.width * CELL * scale, far.height * CELL * scale);
     const reach = (turn ? Math.hypot(wide, high) : 0) / 2;

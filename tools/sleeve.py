@@ -22,7 +22,7 @@ def cloud(q, seed, layers=4): return sum(lump(q * 2.03 ** k, seed + k) * 0.5 ** 
 def sleeve(around=200, along=250):
     a, l = np.meshgrid(np.arange(around + 1) / around * 2 * np.pi, np.linspace(0, 1, along))
     z = 0.066 + l * 0.4
-    wide = 0.0365 + 0.03 * smooth(0, 0.75, l) + 0.0035 * smooth(0.12, 0.0, l)
+    wide = 0.0375 + 0.029 * smooth(0, 0.75, l) + 0.0035 * smooth(0.12, 0.0, l)
     ring = np.stack([np.cos(a) * 30, np.sin(a) * 30, z * 1000], -1)
     # Folds, with round crests, or the corners of the net would show as teeth: where cloth is pushed together it buckles in crescents, tight at the hem and long toward the elbow.
     bent = cloud(ring * [0.022, 0.022, 0.03], 201, 2) - 0.5

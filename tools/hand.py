@@ -2,15 +2,16 @@
 
     python3 tools/hand.py            makes public/hand/hand.glb, skin.webp and relief.webp, two minutes. --side 1024 for a quick look
 
-The shape is the right hand of MakeHuman's base body (CC0), which the wheel of `anny` on PyPI carries. Everything on the skin is
-made here: folds over the joints, lines in the palm, fingerprints, sinews, veins, nails. Needs numpy, pillow and scipy.
+The shape is the right hand of MakeHuman's base body (CC0), which the wheel of `anny` on PyPI carries. Its fingers and its wrist are
+far thinner than anybody's, so every part is brought to the size it has on real people. Everything on the skin is made here: folds over the joints, lines in the palm, fingerprints, sinews, veins, nails. Needs numpy, pillow and scipy.
 """
 import gzip, json, subprocess, sys, zipfile
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage
-from scipy.spatial import cKDTree
+from scipy.interpolate import PchipInterpolator
+from scipy.spatial import ConvexHull, cKDTree
 from sleeve import cloud, lump, sleeve
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,7 +42,7 @@ for line in read('3dobjs/base.obj').decode().splitlines():
         elif group.startswith('joint-r'): joints.setdefault(group[8:], set()).update(i[0] for i in q)
 V, UV, quads = np.array(V), np.array(UV), np.array(quads)
 for name, much in {'macrodetails/universal-male-young-averagemuscle-averageweight': 0.45, 'macrodetails/universal-female-young-averagemuscle-averageweight': 0.3,
-                   'macrodetails/universal-male-young-maxmuscle-minweight': 0.25, 'hands/r-hand-fingers-length-incr': 0.25, 'hands/r-hand-fingers-diameter-decr': 0.2}.items():
+                   'macrodetails/universal-male-young-maxmuscle-minweight': 0.25}.items():
     for line in gzip.decompress(read(f'targets/{name}.target.gz')).decode().splitlines():
         t = line.split()
         if len(t) == 4 and t[0].isdigit(): V[int(t[0])] += much * np.array([float(x) for x in t[1:]])
@@ -145,6 +146,67 @@ def tidy(P, T, q, t):
     return P[pair[:, 0]], unit(normal)[pair[:, 0]], T[pair[:, 1]], tri
 
 P, T, q, t = np.concatenate([V, W], 1), np.concatenate([place_uv, UV], 1), quads[:, :, 0], quads[:, :, 1]
+
+# ---- To the size of a real hand, 187 mm long: a lean man's, a little under the average of Greiner 1992 (soldiers' hands), which
+# has 23 mm across the first joint of the index finger and 68 around it. Lengths of the bones as Buryanov and Kotiuk 2010 measured them
+LONG = {1: [0.030, 0.036, 0.028], 2: [0.039, 0.0225, 0.0195], 3: [0.043, 0.026, 0.0205], 4: [0.040, 0.0245, 0.0205], 5: [0.032, 0.0185, 0.0185]}
+# Across and through, in mm: the middle of the first bone, first joint, middle of the second bone, last joint, and under the nail.
+THICK = {2: [(20.6, 20.5), (21.4, 19.4), (19.7, 17.6), (18.5, 15.6), (16.8, 13.2)], 3: [(20.8, 21.0), (21.6, 20.0), (19.9, 18.1), (18.7, 16.0), (17.0, 13.6)],
+         4: [(19.3, 19.4), (20.2, 18.6), (18.6, 16.9), (17.5, 15.0), (16.0, 12.8)], 5: [(16.8, 17.0), (17.4, 16.2), (16.1, 14.8), (15.3, 13.2), (14.0, 11.4)]}
+# The thumb doesn't lie square to the rest, so it has its girth: first bone, joint, under the nail.
+GIRTH = [66, 67, 59]
+# The same for the palm without the thumb, the wrist and the arm, by how far from the wrist.
+BROAD = np.array([(-0.088, 86, 29), (-0.075, 86, 32), (-0.06, 87, 37.5), (-0.04, 82, 40), (-0.022, 73, 40), (-0.008, 62, 39), (0.006, 58, 39), (0.03, 59, 42), (0.055, 61, 45), (0.07, 60, 46)])
+
+def slab(S, f, o, d, mine):
+    """The slice through o, across d: its middle, how far it goes across and through, and its girth."""
+    s, got = (S[:, :3] - o) @ d, []
+    for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+        i, j = f[:, a], f[:, b]
+        on = (s[i] * s[j] < 0) & mine[i] & mine[j]
+        k = (s[i[on]] / (s[i[on]] - s[j[on]]))[:, None]
+        got.append(S[i[on], :3] * (1 - k) + S[j[on], :3] * k)
+    x = unit(np.cross([0, 1, 0], d)); flat = (np.concatenate(got) - o) @ np.stack([x, np.cross(d, x)], 1)
+    lo, hi = flat.min(0), flat.max(0)
+    return (lo + hi) / 2, (hi - lo) * 1000, ConvexHull(flat).area * 1000
+
+def grow(P):
+    """One step toward those sizes. Skin moves with the bones it hangs on, so nothing tears."""
+    S, f = (lambda r: (r[0], r[2]))(finer(*finer(P, T, q, t)))
+    bones, V, W = S[:, 3:].argmax(1), P[:, :3], P[:, 3:]
+    z, across, through = BROAD.T
+    found = [slab(S, f, np.array([0, 0, k]), np.array([0, 0, -1.0]), ~np.isin(bones, chain[1])) for k in z]
+    turn = np.argsort(z)
+    look = lambda values, at: np.interp(at, z[turn], ndimage.gaussian_filter1d(np.array(values, float)[turn], 0.5, mode='nearest'))
+    def body(p):
+        mid = look([m[0] for m, _, _ in found], p[:, 2]), look([m[1] for m, _, _ in found], p[:, 2])
+        out = p.copy()
+        out[:, 0] = mid[0] + (p[:, 0] - mid[0]) * look([a / size[0] for a, (_, size, _) in zip(across, found)], p[:, 2])
+        out[:, 1] = mid[1] + (p[:, 1] - mid[1]) * look([a / size[1] for a, (_, size, _) in zip(through, found)], p[:, 2])
+        return out
+    new = body(V) * W[:, :2].sum(1)[:, None]
+    for n, own in chain.items():
+        at, mine = np.array(rest[n]), np.isin(bones, own if n > 1 else own[1:])
+        way = [unit(b - a) for a, b in zip(at, at[1:])]
+        to = [body(at[:1])[0]]
+        for k in range(3): to.append(to[-1] + way[k] * LONG[n][k])
+        if n > 1: spots = [((at[0] + at[1]) / 2, way[0]), (at[1], unit(way[0] + way[1])), ((at[1] + at[2]) / 2, way[1]), (at[2], unit(way[1] + way[2])), ((at[2] + at[3]) / 2, way[2])]
+        else: spots = [((at[1] + at[2]) / 2, way[1]), (at[2], unit(way[1] + way[2])), ((at[2] + at[3]) / 2, way[2])]
+        cuts = [slab(S, f, o, d, mine) for o, d in spots]
+        much = np.array([np.array(w) / c[1] for w, c in zip(THICK[n], cuts)] if n > 1 else [[w / c[2]] * 2 for w, c in zip(GIRTH, cuts)])
+        line = np.array([(o - at[0]) @ way[1] for o, _ in spots])
+        # And rounder toward the tip.
+        line, much = np.append(line, (at[3] - at[0]) @ way[1]), np.concatenate([much, much[-1:] * 0.86])
+        ease = PchipInterpolator(line, much)
+        s = np.clip((V - at[0]) @ way[1], line[0], line[-1])
+        for k, bone in enumerate(own):
+            x = unit(np.cross([0, 1, 0], way[k])); y = np.cross(way[k], x)
+            off = V - at[k]
+            side, up = ease(s).T
+            new += W[:, bone, None] * (to[k] + np.outer(off @ way[k] * LONG[n][k] / np.linalg.norm(at[k + 1] - at[k]), way[k]) + np.outer(off @ x * side, x) + np.outer(off @ y * up, y))
+        rest[n] = to
+    return np.concatenate([new, W], 1)
+for _ in range(2): P = grow(P)
 coarse = tidy(*finer(P, T, q, t))
 fine = tidy(*finer(*finer(P, T, q, t)))
 print('corners', len(coarse[0]), len(fine[0]), 'triangles', len(coarse[3]), len(fine[3]))

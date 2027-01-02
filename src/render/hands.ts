@@ -353,12 +353,15 @@ export class Hand {
     this.root.rotation.set(pitch + tilt[0], (yaw * 1 + tilt[1] * this.side) * this.side, (roll + tilt[2] * this.side) * this.side, 'YXZ');
     const b = this.bones;
     b[1].rotation.set(wrist, -bend, 0);
-    b[2].rotation.set(-thumb * 0.35, -0.25 - thumb * 0.5 + spread * 0.25, -thumb * 0.5);
-    b[3].rotation.set(-thumb * 0.25, -thumb * 0.75, 0);
-    b[4].rotation.set(-thumb * 0.2, -thumb * 0.95, 0);
+    // In a fist the thumb lies across the outside of two fingers, and isn't caught under them.
+    const fist = step(0.7, 0.95, Math.min(index, middle)) * step(0.5, 0.75, thumb);
+    const mix = (open: number, shut: number): number => open + (shut - open) * fist;
+    b[2].rotation.set(mix(-thumb * 0.35, -0.53), mix(-0.25 - thumb * 0.5 + spread * 0.25, -0.61), mix(-thumb * 0.5, -0.06));
+    b[3].rotation.set(mix(-thumb * 0.25, -0.25), mix(-thumb * 0.75, 0.1), 0);
+    b[4].rotation.set(mix(-thumb * 0.2, 0.07), mix(-thumb * 0.95, -1.09), 0);
     [index, middle, ring, little].forEach((c, f) => {
       const open = (1.5 - f) * 0.13 * spread;
-      b[5 + f * 3].rotation.set(-c * 1.5, open, 0);
+      b[5 + f * 3].rotation.set(-c * 1.5, open - SPLAY[f] * 1.15 * c, 0);
       b[6 + f * 3].rotation.set(-c * 1.75, 0, 0);
       b[7 + f * 3].rotation.set(-c * 1.15, 0, 0);
     });
@@ -403,6 +406,9 @@ export class Hand {
 
 const turned = new Quaternion();
 const thrown = new Matrix4();
+/** How far the fingers stand apart when they are straight (SPLAY in tools/hand.py). Closed ones come together. */
+const SPLAY = [0.075, 0.01, -0.055, -0.13];
+const step = (a: number, b: number, v: number): number => between((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * between((v - a) / (b - a), 0, 1));
 const LENS = Math.tan((52 * Math.PI) / 360);
 
 /** Both hands, and everything that moves them besides a cast. */

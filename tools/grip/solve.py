@@ -7,6 +7,7 @@ that is like it, or from a palm laid next to it, and takes a few more. The left 
 together. Left hands are worked out in a mirrored world.
 
     python3 tools/grip/solve.py [grip ...]     only those, and a left hand needs its right one first
+    python3 tools/grip/solve.py --afresh ...   loosens them first and closes them in steps. For a hand that changed a lot
 """
 import json, sys, numpy as np
 from scipy import ndimage
@@ -114,7 +115,7 @@ def solve(sol,x0,extra,contact,allow=.0016,verbose=0,n=40,free=None,rest=None,wr
         for a,b in ((0,1),(1,2),(2,3)):
             A=np.array(pts[a]); C=np.array(pts[b]); 
             As=np.concatenate([A[:-1]*(1-t)+A[1:]*t for t in (0,.5)]+[A[-1:]]); Cs=np.concatenate([C[:-1]*(1-t)+C[1:]*t for t in (0,.25,.5,.75)]+[C[-1:]])
-            m=np.linalg.norm(As[:,None]-Cs[None],axis=2).min(1); r.append(3*np.minimum(0,m-(.0168 if b<3 else .0155)))
+            m=np.linalg.norm(As[:,None]-Cs[None],axis=2).min(1); r.append(3*np.minimum(0,m-(.0200 if b<3 else .0182)))
         return np.concatenate([np.ravel(q) for q in r])
     s=least_squares(res,x0[free],bounds=(LO[free],HI[free]),x_scale=np.where(np.arange(len(x0))<3,.01,.2)[free],max_nfev=n,diff_step=1e-4)
     x=full(s.x); M=fk(unpackE(x),T_of(x)); d=sol(skin(M,np.arange(len(P))))
@@ -123,7 +124,8 @@ def solve(sol,x0,extra,contact,allow=.0016,verbose=0,n=40,free=None,rest=None,wr
 
 FILE = 'src/assets/grips.json'
 OLD = json.load(open(FILE)); NEW = {}
-ONLY = sys.argv[1:]
+AFRESH = '--afresh' in sys.argv
+ONLY = [a for a in sys.argv[1:] if a != '--afresh']
 PALM = np.where((DOM == 1) & PALMAR & (P[:, 2] < -.015))[0]
 CREASE = np.where(((DOM == 1) | (DOM == 2) | (DOM == 3)) & (N[:, 2] < -.3) & (P[:, 0] < -.02) & (P[:, 2] > -.085) & (P[:, 2] < -.035))[0]
 STAGES = ((.0040, .008, 20), (.0025, .005, 30), (.0016, .004, 30))
@@ -171,7 +173,7 @@ def laid(turn, bone, place, thumb):
 def work(name, s, extra, contact, start=None):
     """Start is a list of numbers for a grip that isn't there yet, or the name of one that is like it."""
     x = np.array(OLD[name]['solved']) if name in OLD else start() if callable(start) else np.array((NEW.get(start) if start in NEW else OLD[start]['solved']))
-    stages = ((.0016, .004, 30),) if name in OLD else STAGES
+    stages = ((.0016, .004, 30),) if name in OLD and not AFRESH else STAGES
     print(name)
     x = np.clip(x, LO + 1e-4, HI - 1e-4); rest = x.copy()
     for allow, wrest, n in stages: x = solve(s, x, extra, contact, allow=allow, verbose=1, n=n, rest=rest, wrest=wrest)

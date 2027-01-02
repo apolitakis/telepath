@@ -146,7 +146,8 @@ function fresh(old?: World): World {
 }
 
 /** Every gun, and health and focus without end. Stays through restarts and maps. */
-let god = options.god;
+// Manhattan is a place to have fun in, as Alex asked on 2 January: everything works from the start, and nothing runs out.
+let god = options.god || where === 'manhattan';
 function deify(): void {
   god = !god;
   world.god = god && !demo.on;
@@ -1492,7 +1493,8 @@ function show(part: number, paint = true): void {
   let at = look(part);
   // Behind the title the view drifts over the plaza.
   const title = pages.open === 'title' || starting;
-  if (title && where !== 'crossing' && where !== 'manhattan') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
+  if (title && where === 'manhattan') at = { x: -500 + Math.sin(seconds * 0.05) * 9, y: 34, z: -1128, yaw: Math.PI + Math.sin(seconds * 0.07) * 0.14, pitch: 0.06, roll: 0, rush: 0 };
+  else if (title && where !== 'crossing') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
   else if (title) at = { x: 3 + Math.sin(seconds * 0.05) * 4, y: 7.1, z: 8.5, yaw: 0.35 + Math.sin(seconds * 0.07) * 0.2, pitch: 0.02, roll: 0, rush: 0 };
   // One lesson at a time: the stands and the post are gone until it's over.
   const alone = demo.on || (lesson.plan !== null && lesson.plan.id !== 'mix');

@@ -1,6 +1,7 @@
 import { TIMES } from '../content/hours.ts';
 
 /** What the player can set. Strong effects come in levels, and the first number is what most people want. */
+declare const __PAGE__: string;
 export interface Setting {
   label: string;
   /** The tab of the settings page it is on. Without one it is only in the debug menu. */
@@ -116,6 +117,8 @@ const KEY = 'telepath.settings';
 
 export function loadSettings(override: Record<string, number> = {}): Settings {
   const out = Object.fromEntries(Object.entries(SETTINGS).map(([k, s]) => [k, s.start])) as Settings;
+  // Manhattan's own page is a sandbox: all powers, and daylight to look around in.
+  if (__PAGE__ === 'manhattan') Object.assign(out, { powers: 1, time: TIMES.findIndex((t) => t.name === 'Afternoon') });
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
     for (const k of Object.keys(out) as SettingName[]) if (typeof kept[k] === 'number') out[k] = within(k, kept[k]);

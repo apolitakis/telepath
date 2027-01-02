@@ -232,6 +232,11 @@ export function share(models: ReadonlyMap<string, Buffer>, file: string): { file
 }
 
 export function packModels(dir: string): void {
+  // Manhattan's page leaves out what only the other city has. Its lessons still take place on the rooftop and the plaza.
+  if (process.env.PAGE === 'manhattan') {
+    rmSync(`${dir}/landmarks`, { recursive: true, force: true });
+    for (const f of readdirSync(`${dir}/light`)) if (f.startsWith('crossing')) rmSync(`${dir}/light/${f}`);
+  }
   const all = readdirSync(dir, { recursive: true, withFileTypes: true });
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`, whole = path.replace(/-far\.glb$/, '.glb');
@@ -244,7 +249,7 @@ export function packModels(dir: string): void {
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`;
     // Landmarks come packed in their own way, in a file that only looks like light.
-    if (f.isFile() && f.name.endsWith('.ktx2') && !f.parentPath.endsWith('landmarks')) writeFileSync(path, packLight(readFileSync(path)));
+    if (f.isFile() && f.name.endsWith('.ktx2') && !/landmarks$|manhattan$/.test(f.parentPath)) writeFileSync(path, packLight(readFileSync(path)));
     if (!f.isFile() || !f.name.endsWith('.glb')) continue;
     if (IDLE.test(f.name)) { rmSync(path); continue; }
     if (!existsSync(path)) continue;

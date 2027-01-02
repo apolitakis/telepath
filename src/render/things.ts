@@ -10,22 +10,27 @@ import { skinOf } from './real.ts';
 import { wardrobe } from './wardrobe.ts';
 
 type Part = { shape: BufferGeometry; material: ShaderMaterial; name: string };
-/** The same thing three times: whole, light, and lighter still for the other end of the street. */
+/** The same thing four times: whole, light, lighter still, and lightest for the other end of the street. */
 interface Batch { file: string; levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4; room: number }[] }
 
 /** The train under the crossing, and what its platform has. */
 const STATION = ['traincab', 'traindoor1', 'traindoor2', 'trainend', 'trainnose', 'trainroof', 'trainseat1', 'trainseat2', 'trainside1', 'trainside2', 'kiosk1', 'kiosk2', 'nextboard', 'stationname', 'stationpost'];
+/** The hall of the crossing's mall. */
+const HALLWAY = ['escfoot', 'escrun', 'eschead', 'photobooth1', 'photobooth2', 'mallmap', 'massage', 'kadomatsu', 'lottery', 'crepes', 'tilllamps', 'tillsweets', 'tillfish', 'tillhats', 'tillrecords', 'tilltv',
+  'foodstall1', 'foodstall2', 'foodback1', 'foodback2', 'foodtable1', 'foodtable2', 'traypoint', 'moleride'];
+/** On the skywalk over it. */
+const SKYWALK = ['fortune', 'busker', 'viewer', 'walkpost', 'umbrellarack', 'shrine'];
 /** What has a light file beside it, for the ones far away. */
 const LIGHT = new Set(['arcade1', 'arcade2', 'arcade3', 'arcade4', 'archive1', 'archive2', 'bags', 'barrier', 'battery', 'beerfridge', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'catch', 'cctv', 'chair', 'chiller', 'clerk1', 'clerk2', 'condiments', 'cone', 'cooler', 'coupe', 'crane', 'crate', 'dish', 'doorgun', 'downpipe', 'dumpster', 'extinguisher', 'fishtank', 'frontdesk', 'fruit', 'gas', 'gate', 'greens', 'gun', 'gunship', 'hands', 'hatwall', 'hood', 'hovertank', 'hydrant', 'keepshelf', 'kei', 'keys', 'kioskwall', 'lampwall', 'lantern', 'larder', 'lift', 'lightbox', 'lockers', 'mangashelf', 'masks', 'mealticket', 'memory1', 'memory2', 'memory3', 'menutags', 'meter', 'name1', 'name2', 'name3', 'name4', 'name5', 'name6', 'newsrack', 'noren', 'parts', 'patrol', 'pendant', 'post1', 'post2', 'postbox', 'prep', 'prizecase', 'railing', 'range', 'rack1', 'rack2', 'reader', 'records', 'roofbar', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'skewers', 'snacks', 'sorting', 'spices', 'steamer', 'stool', 'streetlamp', 'sweets', 'tank', 'tankgun', 'tankturret', 'taxi', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'tvwall', 'tyres', 'van', 'vending', 'worksite', 'wallfan', 'wallmap', 'wallpics', 'workbench', 'wreck']);
 /** Cars that fly. Each has a paint of its own: see src/render/traffic.ts. */
 const FLEET = new Set<string>(FLYERS);
-for (const f of [...FLEET, ...STATION]) LIGHT.add(f);
+for (const f of [...FLEET, ...STATION, ...HALLWAY, ...SKYWALK]) LIGHT.add(f);
 /** Every gun in its parts. What belongs together is in src/render/armory.ts. */
 export const ARMORY = ['pistol', 'pistol-slide', 'pistol-mag', 'revolver', 'revolver-drum', 'revolver-arm', 'revolver-rounds', 'revolver-loader', 'revolver-hammer', 'twin', 'twin-bolt', 'shotgun', 'shotgun-pump', 'shell', 'carbine', 'carbine-mag', 'carbine-bolt', 'rifle', 'rifle-bolt', 'rifle-mag', 'dart', 'dart-barrel', 'dart-needle'];
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
-const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'patrol', 'gunship', 'doorgun', 'hovertank', 'tankturret', 'tankgun', 'catch', 'greens', 'hands', 'keys', 'masks', 'parts', 'skewers', 'spices', 'carleg', ...FLYERS, ...STATION, ...ARMORY, 'archive1', 'archive2', 'clerk1', 'clerk2', 'frontdesk', 'memory1', 'memory2', 'memory3', 'post1', 'post2', 'rack1', 'rack2', 'reader', 'sorting'];
-/** Meters from which on nobody can tell: the light ones, and the lightest. */
-const FROM = [8, 30];
+const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'patrol', 'gunship', 'doorgun', 'hovertank', 'tankturret', 'tankgun', 'catch', 'greens', 'hands', 'keys', 'masks', 'parts', 'skewers', 'spices', 'carleg', ...FLYERS, ...STATION, ...HALLWAY, ...ARMORY, 'archive1', 'archive2', 'clerk1', 'clerk2', 'frontdesk', 'memory1', 'memory2', 'memory3', 'post1', 'post2', 'rack1', 'rack2', 'reader', 'sorting'];
+/** Meters from which on nobody can tell: the light ones, the lightest, and what is left of those for the far side of the crossing. */
+const FROM = [8, 30, 45];
 const parts = new Map<string, Part[]>();
 const coming = new Map<string, Promise<void>>();
 /** What somebody holds in a hand right before your eyes. It keeps its large pictures. */
@@ -42,11 +47,18 @@ export async function loadThings(props: readonly Prop[], more: readonly string[]
     if (!coming.has(file)) coming.set(file, (async () => {
       try {
         const [whence, only, down] = BARE[file] ?? [file, null, 0];
-        const [scene] = await Promise.all([loader.loadAsync(`${from}${whence}.glb`).then((f) => f.scene), MeshoptSimplifier.ready]);
-        parts.set(file, partsOf(scene, only, down, FLEET.has(whence.replace(/-far$/, ''))));
+        const whole = file.replace(/-far$/, ''), fleet = FLEET.has(whence.replace(/-far$/, ''));
+        // A build keeps the light one inside the whole one's file, since they share their corners. See `join` in tools/pack.ts.
+        if (whole !== file) await coming.get(whole);
+        if (!parts.has(file)) {
+          const [{ scene }] = await Promise.all([loader.loadAsync(`${from}${whence}.glb`), MeshoptSimplifier.ready]);
+          const light = scene.getObjectByName('far');
+          light?.removeFromParent();
+          parts.set(file, partsOf(scene, only, down, fleet));
+          if (light) parts.set(`${file}-far`, partsOf(light, null, 0, fleet));
+        }
         // What came without a light file gets one made here, and everything gets a third.
         if (LIGHT.has(file)) return;
-        const whole = file.replace(/-far$/, '');
         if (whole === file) parts.set(`${whole}-far`, lighter(parts.get(file)!, 0.3, 0.002));
         parts.set(`${whole}-tiny`, lighter(parts.get(file)!, whole === file ? 0.08 : 0.25, 0.012));
       } catch (e) {
@@ -134,9 +146,17 @@ function partsOf(scene: Object3D, only: RegExp | null, down: number, fleet: bool
   return out;
 }
 
+/** Corners in a file, and what came of them. The whole and the light one can share theirs. */
+const corners = new WeakMap<object, BufferGeometry>();
 /** Files keep places as small whole numbers. This gives them back in meters, already moved to where the file has them. */
 function unpacked(g: BufferGeometry, by: Matrix4): BufferGeometry {
   const out = new BufferGeometry();
+  const had = corners.get(g.getAttribute('position'));
+  if (had) {
+    for (const [name, a] of Object.entries(had.attributes)) out.setAttribute(name, a);
+    return out.setIndex(g.index);
+  }
+  corners.set(g.getAttribute('position'), out);
   for (const name of ['position', 'normal', 'uv', 'color']) {
     const a = g.getAttribute(name);
     if (!a) continue;
@@ -174,7 +194,7 @@ export class Props {
       const ball = box.getBoundingSphere(new Sphere());
       return {
         file,
-        levels: ['', '-far', '-tiny'].map((end) => this.meshes(file + end, list.length)),
+        levels: [thing(file), thing(`${file}-far`), thing(`${file}-tiny`), smallOf(file)].map((of, i) => this.meshes(`${file} ${i}`, of, list.length)),
         spots: list.map((turn) => { const at = ball.clone().applyMatrix4(turn); return { ball: at, turn, room: this.roomAt(at.center) }; }),
       };
     });
@@ -185,9 +205,10 @@ export class Props {
     return this.rooms.findIndex(({ lo, hi }) => x > lo[0] && x < hi[0] && y > lo[1] && y < hi[1] && z > lo[2] && z < hi[2]);
   }
 
-  private meshes(file: string, many: number): InstancedMesh[] {
-    return thing(file).map(({ shape, material }) => {
+  private meshes(name: string, of: readonly Part[], many: number): InstancedMesh[] {
+    return of.map(({ shape, material }) => {
       const mesh = new InstancedMesh(shape, material, many);
+      mesh.name = name;
       mesh.frustumCulled = false;
       if (material.transparent) mesh.renderOrder = 20;
       this.group.add(mesh);
@@ -203,7 +224,7 @@ export class Props {
     const below = eye.y < -1;
     const mine = this.roomAt(eye);
     for (const { file, levels, spots } of this.batches) {
-      const many = [0, 0, 0];
+      const many = [0, 0, 0, 0];
       for (const { ball, turn, room } of spots) {
         const away = ball.center.distanceTo(eye) - ball.radius;
         if (away * least > ball.radius) continue;
@@ -216,7 +237,7 @@ export class Props {
           this.under.copy(ball).center.y = 2 * wet - ball.center.y;
           if (!seen.intersectsSphere(this.under)) continue;
         }
-        const k = away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : 2;
+        const k = away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : away < FROM[2] ? 2 : 3;
         if (k === 0) wardrobe.ask(file, away);
         const at = grown(turn, away, ball.radius / least);
         for (const m of levels[k]) m.setMatrixAt(many[k], at);

@@ -300,6 +300,22 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **You always race somebody.** Your best run flies along as a ghost, and before there is one, a sample run does. Two settings under Gameplay: Racing Line and Ghost
 - **Courses name streets and roofs, not coordinates,** so they move along when the city is rebuilt, and `tests/trials.test.ts` flies each of them
 
+## 2 January 2027: the crossing's mall
+
+- **The mall is next after the station.** It was two floors of bare tiles with boxes for counters, and the skywalk leads straight into it
+- **The escalator stands still.** A moving one would carry the player and everybody else, which is a rule and no prop. It says so on a red sign. To make it run, the steps would need a place in `src/sim`
+- **Each shop has its own counter with its trade on it,** half done: a lamp in repair, a hat on its block, a television with its back off
+- **The upper floor is a food court.** Hats, records and televisions don't fill a floor. Two counters with wax food, tables with seats on arms, a station for trays and two moles to ride on
+- **The mall keeps the joke of yesterday.** "See you yesterday", the Yesterday Kitchen, the last train to Yesterday: people here sell memories, so the past is where things are. Signs are in Japanese and English, as Alex asked
+
+## 2 January 2027: the skywalk over the crossing
+
+- **The skywalk goes onto main with the mall.** A count of props per 8 m found none on it, and one new light and one check serve both
+- **Things people leave there, no shops:** a fortune teller's table, a guitar without its player, binoculars, umbrellas to rent, a signpost whose last arm points to Yesterday
+- **The strange one is a shrine for whoever digs below the city,** at the end of the west arm. Two stone moles in red bibs guard it. It costs nothing and explains nothing
+- **Twenty-eight red paper lanterns hang around the hole over the crossing,** so that the ring is seen from the street and from the air. They are the one strong color up there
+- **Light models share the corners of the whole ones** in a build, 12 MB less on the page. Sharing the pictures too would have saved 17 MB more, but then everything in sight would lie on the graphics card at full size
+
 ## 2 January 2027: a limit for video memory
 
 - **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near

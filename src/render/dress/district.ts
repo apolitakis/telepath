@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, CORDS, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, ESCALATOR, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -13,6 +13,9 @@ import { cells, desk, monitor, plinth, post, rack, records, sorting } from './ni
 import { skydeck } from './skydeck.ts';
 import { washing } from './washing.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
+
+/** The counters of the mall's shops, the lower floor first, and the color of the light under their edge. */
+const TILLS: readonly (readonly [file: string, line: number])[] = [['tilllamps', 0xffc07a], ['tillsweets', 0xffd0d8], ['tillfish', 0x7fe0ff], ['tillhats', 0x8dff9a], ['tillrecords', 0xffb04a], ['tilltv', 0x9fe8ff]];
 
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
 const DARK: Paint = { mat: 'steel', color: 0x2b2d30 };
@@ -509,13 +512,35 @@ function mall(s: Shape): void {
   }
   s.box(12.3, 3.2, 35.6, 14, 3.4, 39.4, fin, 0.03);
   for (const x of [12.8, 13.4]) s.box(x - 0.03, 3.185, 35.9, x + 0.03, 3.202, 39.1, light(0xffe6c4), 0.004);
-  // Stairs that used to move: glass on both sides, and a belt of rubber to hold.
-  for (const z of [37.97, 40.03]) {
-    s.grid(1, 1, (u, v) => [lerp(28, 37, u), lerp(0.1, WALK + 0.1, u) + v * 0.8, z], { mat: 'glass', color: 0x1c2a30 });
-    s.tube([[27.3, 0.3, z], [27.2, 0.7, z], [27.5, 0.96, z], [28, 1.0, z], [37, WALK + 0.98, z], [37.5, WALK + 0.98, z], [37.7, WALK + 0.7, z], [37.6, WALK + 0.3, z]], 0.04, { mat: 'rubber', color: 0x0d0e10 }, 8);
-    s.box(28, 0.02, z - 0.06, 28.02, 0.1, z + 0.06, STEEL, 0.004);
-    s.tube([[28, 0.16, z], [37, WALK + 0.16, z]], 0.014, light(0x8fd0ff), 6);
-    s.tube([[28, -0.02, z], [37, WALK - 0.02, z]], 0.07, ZINC, 8);
+  // Stairs that used to move. Steel, steps and belts come from files. Here is the glass between them, and the line of light along each side.
+  {
+    const [x0, z0] = ESCALATOR, [deep, high] = [1 / 3, 5.38 / 27], slope = Math.hypot(deep, high);
+    const [nx, ny] = [-high / slope, deep / slope];
+    s.put([x0, 0.02, z0], SAME, 1, () => s.thing('escfoot'));
+    for (const k of [5, 11, 17]) s.put([x0 + k * deep, 0.02 + k * high, z0], SAME, 1, () => s.thing('escrun'));
+    s.put([x0 + 23 * deep, 0.02 + 23 * high, z0], SAME, 1, () => s.thing('eschead'));
+    /** A point over the front edge of the steps, `k` steps from the lower end, `off` away from the line. */
+    const at = (k: number, off: number, z: number): V3 => [x0 + k * deep + nx * off, 0.02 + (k + 1) * high + ny * off, z];
+    // Dark inside, so that nothing shines through.
+    for (const off of [-0.2, -0.5]) s.grid(1, 1, (u, v) => at(lerp(0.4, 25.6, u), off, lerp(off < -0.3 ? z0 - 1 : z0 + 1, off < -0.3 ? z0 + 1 : z0 - 1, v)), BLACK);
+    const glass: Paint = { mat: 'glass', color: 0x1c2a30 };
+    for (const side of [-1, 1]) {
+      const z = z0 + side * 1.073;
+      s.grid(9, 1, (u, v) => at(lerp(0, 25, u), lerp(0.3, 0.92, v), z), glass);
+      for (const [x, y, way] of [[x0, 0.02, -1], [x0 + 26 * deep, WALK, 1]] as const) {
+        const [near, far] = way < 0 ? [at(0, 0.3, z), at(0, 0.92, z)] : [at(25, 0.3, z), at(25, 0.92, z)];
+        const end = way < 0 ? x - 0.88 : x + deep + 0.85;
+        s.grid(4, 1, (u, v) => { const p = v ? far : near; return [lerp(p[0], end, u), lerp(p[1], y + (v ? 0.92 : 0.3), Math.min(1, u * 1.6)), z]; }, glass);
+        s.grid(8, 1, (u, v) => [end + way * 0.29 * v * Math.sin(u * Math.PI), y + 0.63 + 0.29 * v * Math.cos(u * Math.PI), z], glass);
+      }
+      s.tube([at(1.5, -0.5, z0 + side * 1.172), at(25.4, -0.5, z0 + side * 1.172)], 0.011, light(0x8fd0ff), 6);
+    }
+  }
+  // The food court's own light: under the boards with the menus, in the cases with food of wax, along the counters.
+  for (const [z, tone] of [[36.65, 0xffc890], [40.55, 0xffd8dc]] as const) {
+    s.box(51.49, WALK + 2.06, z - 1.38, 51.515, WALK + 2.078, z + 1.38, light(tone), 0.004);
+    s.box(49.985, WALK + 1.45, z + 0.04, 50.005, WALK + 1.465, z + 1.4, light(0xfff0dc), 0.004);
+    s.box(49.93, WALK + 0.943, z - 1.48, 49.94, WALK + 0.955, z + 1.48, light(tone), 0.002);
   }
   // Under the hole in the roof: cloth in long strips, and lamps that hang between them.
   for (let i = 0; i < 7; i++) {
@@ -668,6 +693,14 @@ function skywalk(s: Shape): void {
     });
     for (const px of [-1.42, 1.42]) s.tube([[px, -2.75, 0], [px, 0.5, 0], [0, 0.72, 0]], 0.028, STEEL, 7);
   });
+  // Four cords with paper lanterns around the hole, tied to a post at every corner.
+  for (const { at, lanterns } of CORDS) {
+    const [x, , z] = at(0);
+    s.tube([[x, WALK, z], [x, WALK + 3.22, z]], 0.028, STEEL, 9);
+    s.box(x - 0.09, WALK, z - 0.09, x + 0.09, WALK + 0.012, z + 0.09, STEEL, 0.004);
+    s.tube(Array.from({ length: 25 }, (_, i) => { const [u, v, w] = at(i / 24); return [u, v + 0.04, w] as V3; }), 0.007, CABLE, 5);
+    for (const [u, v, w] of lanterns) s.ball([u, v + 0.035, w], 0.02, BLACK, 7);
+  }
   // Litter bins and a bill or two on the legs.
   for (const [x, z, k] of [[-11.9, -9.6, 0], [11.9, 10.2, 3], [20, 10.2, 5]] as const) posters(s, [x, 1.7, z + 0.01], 0, 1, k);
 }
@@ -830,38 +863,11 @@ const PIECE: Record<PieceKind, Piece> = {
     for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) for (let j = 0; j < 4 - (r.next() < 0.4 ? 1 : 0); j++) s.put([(i - (n - 1) / 2) * 0.465, 0.01 + j * 0.3, (k - (m - 1) / 2) * 0.39], [0, r.range(-2.5, 2.5), 0], 1, () => s.thing('crate'));
   }),
   /** A counter in the colors of its shop: lamps, sweets and fish below, hats, records and televisions above. */
-  till: (s, x0, y0, z0, x1, y1, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], SAME, 1, () => {
-    const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
-    const shop = (x0 < 24 ? 0 : x0 < 35 ? 1 : 2) + (y0 > 3 ? 3 : 0);
-    const [body, trim, line, top] = ([
-      [{ mat: 'wood', color: 0x3a2418 }, { mat: 'steel', color: 0xa8803c }, 0xffc07a, WOOD], [{ mat: 'paint', color: 0xe9dcd2 }, { mat: 'paint', color: 0xb8203a }, 0xffd0d8, STONE], [{ mat: 'paint', color: 0x123a4c }, { mat: 'paint', color: 0x2f8fa8 }, 0x7fe0ff, STONE],
-      [{ mat: 'wood', color: 0x1c3028 }, { mat: 'steel', color: 0x8a7a4a }, 0x8dff9a, WOOD], [{ mat: 'wood', color: 0x6a3a1a }, BLACK, 0xffb04a, WOOD], [DARK, ZINC, 0x9fe8ff, { mat: 'steel', color: 0x3c4446 }],
-    ] as [Paint, Paint, number, Paint][])[shop];
-    const f = -d / 2;
-    s.box(-w / 2, 0.1, f, w / 2, h - 0.05, d / 2, body, 0.012);
-    s.box(-w / 2 + 0.05, 0, f + 0.06, w / 2 - 0.05, 0.1, d / 2, BLACK, 0.004);
-    s.box(-w / 2 - 0.04, h - 0.05, f - 0.06, w / 2 + 0.04, h, d / 2 + 0.03, top, 0.012);
-    s.box(-w / 2 + 0.04, h - 0.062, f - 0.05, w / 2 - 0.04, h - 0.05, f - 0.03, light(line), 0.002);
-    const n = [6, 15, 20, 5, 9, 12][shop], step = (w - 0.12) / n;
-    for (let i = 0; i < n; i++) {
-      const [a, b] = [-w / 2 + 0.06 + i * step, -w / 2 + 0.06 + (i + 1) * step];
-      // Panels in frames, stripes, tiles, or slots, as the trade likes it.
-      if (shop === 0 || shop === 3) for (const [q0, q1, r0, r1] of [[a + 0.02, b - 0.02, 0.16, 0.2], [a + 0.02, b - 0.02, 0.76, 0.8], [a + 0.02, a + 0.06, 0.2, 0.76], [b - 0.06, b - 0.02, 0.2, 0.76]]) s.box(q0, r0, f - 0.022, q1, r1, f, body, 0.006);
-      else if (shop === 1) { if (i % 2 === 0) s.box(a, 0.12, f - 0.014, b, h - 0.08, f, trim, 0.005); }
-      else if (shop === 2) for (let k = 0; k < 5; k++) s.box(a + 0.004, 0.12 + k * 0.16, f - 0.01, b - 0.004, 0.272 + k * 0.16, f, (i * 7 + k * 5) % 6 === 0 ? trim : body, 0.004);
-      else if (shop === 4) for (let k = 0; k < 2; k++) s.box(a + 0.03, 0.2 + k * 0.34, f - 0.016, b - 0.03, 0.48 + k * 0.34, f, k === i % 2 ? trim : { mat: 'wood', color: 0x8a5228 }, 0.01);
-      else s.box(a + step / 2 - 0.012, 0.12, f - 0.03, a + step / 2 + 0.012, h - 0.08, f, trim, 0.006);
-    }
-    if (shop === 0 || shop === 3 || shop === 4) {
-      // A rail for the feet.
-      s.tube([[-w / 2 + 0.08, 0.16, f - 0.12], [w / 2 - 0.08, 0.16, f - 0.12]], 0.018, trim, 10);
-      for (const x of [-w / 2 + 0.2, 0, w / 2 - 0.2]) s.tube([[x, 0.16, f - 0.12], [x, 0.16, f]], 0.01, trim, 6);
-    }
-    s.put([w * 0.36, h, 0.02], SAME, 1, () => monitor(s, Math.round(w * 7) + shop * 5, 0.4));
-    // A bell, a pad for the card, and paper that somebody will sort tomorrow.
-    s.lathe([[0, h + 0.05], [0.006, h + 0.049], [0.03, h + 0.04], [0.042, h + 0.016], [0.046, h + 0.012], [0.046, h], [0, h]], trim, { round: 20 });
-    s.put([w * 0.16, h, -0.16], [0, 12, 0], 1, () => { s.box(-0.04, 0, -0.08, 0.04, 0.035, 0.08, BLACK, 0.008); s.box(-0.03, 0.035, -0.07, 0.03, 0.037, -0.01, light(line), 0.001); });
-    for (let i = 0; i < 4; i++) s.put([-w * 0.42, h + i * 0.003, 0.05], [0, i * 23 - 30, 0], 1, () => s.box(-0.1, 0, -0.07, 0.1, 0.003, 0.07, { mat: 'paper', color: [0xe8e2d0, 0xd8c8a8, 0xf0ece0, 0xc8d4dc][i] }, 0.001));
+  // Each shop has its own: lamps, sweets and fish, and over them hats, records and televisions. See art/props/till.md.
+  till: (s, x0, y0, z0, x1, _y1, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], SAME, 1, () => {
+    const [file, line] = TILLS[(x0 < 24 ? 0 : x0 < 35 ? 1 : 2) + (y0 > 3 ? 3 : 0)];
+    s.thing(file);
+    s.box(-1.48, 0.943, -0.352, 1.48, 0.955, -0.342, light(line), 0.002);
   }),
 
   kiosk: along((s, w, h, d) => {

@@ -84,7 +84,7 @@ export class Finish {
   get larger(): number {
     return this.edges > 1 ? 1.5 : 1;
   }
-  private readonly holes = new Holes(this.frame.depthTexture!);
+  readonly holes = new Holes(this.frame.depthTexture!);
   private bends = 1;
   private air: NightAir | null = null;
   private area: Area | null = null;

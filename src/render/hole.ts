@@ -51,8 +51,9 @@ export class Holes {
   private readonly depth: Uniform<Texture>;
   private readonly range = new Uniform(new Vector2(0.05, 1500));
   private readonly far = new Uniform(new Vector4());
+  private readonly soft = new Uniform(new Vector4());
   private readonly own = {
-    middle: new Uniform(new Vector3()), axis: new Uniform(new Vector3(0, 1, 0)), view: new Uniform(new Vector2()), size: new Uniform(1), bright: new Uniform(1), disk: new Uniform(1),
+    middle: new Uniform(new Vector3()), axis: new Uniform(new Vector3(0, 1, 0)), view: new Uniform(new Vector2()), size: new Uniform(1), bright: new Uniform(1), disk: new Uniform(1), stride: new Uniform(1),
     turn: new Uniform(0), seed: new Uniform(0), hand: new Uniform(0), which: new Uniform(new Vector4()), bends: new Uniform(1), level,
     lead: new Uniform(INKS.orb.main), thick: new Uniform(INKS.orb.near), glint: new Uniform(INKS.orb.far), hot: new Uniform(new Color(1, 0.5, 0.16)), screen: new Uniform(new Vector2()),
   };
@@ -62,18 +63,23 @@ export class Holes {
   private readonly scene = new Scene();
   private readonly many: InstancedBufferGeometry;
 
+  /** How long the steps are that light takes. Longer ones cost less, and the rim gets a little rough. */
+  stride(to: number): void {
+    this.own.stride.value = to;
+  }
+
   constructor(depth: Texture) {
     this.depth = new Uniform(depth);
     const plain = { vertexShader: CORNER, depthTest: false, depthWrite: false };
     this.copy = new FullScreenQuad(new ShaderMaterial({ ...plain, uniforms: { from: this.from }, fragmentShader: 'uniform sampler2D from; varying vec2 vUv; void main() { gl_FragColor = texture2D(from, vUv); }' }));
     this.look = new FullScreenQuad(new ShaderMaterial({
-      ...plain, uniforms: { depth: this.depth, range: this.range, far: this.far },
+      ...plain, uniforms: { depth: this.depth, range: this.range, far: this.far, soft: this.soft },
       fragmentShader: /* glsl */ `
         uniform sampler2D depth;
-        uniform vec4 far;
+        uniform vec4 far, soft;
         varying vec2 vUv;
         ${DEEP}
-        void main() { gl_FragColor = step(vec4(deep(texture2D(depth, vUv).r)), far); }`,
+        void main() { vec4 d = vec4(deep(texture2D(depth, vUv).r)); gl_FragColor = 1.0 - smoothstep(far - soft, far, d); }`,
     }));
     // Whether something is in front of it at this pixel. Your hands are for everything but what lies in them.
     const COVERED = /* glsl */ `
@@ -95,7 +101,7 @@ export class Holes {
         uniform sampler2D from;
         uniform vec3 middle, axis, lead, thick, glint, hot;
         uniform vec2 view;
-        uniform float size, bright, disk, turn, seed, bends, level;
+        uniform float size, bright, disk, turn, seed, bends, level, stride;
         varying vec2 vUv;
         ${COVERED}
         float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -133,7 +139,8 @@ export class Holes {
           vec2 to = (vUv * 2.0 - 1.0) * view;
           vec3 way = normalize(vec3(to, -1.0));
           vec4 was = texture2D(from, vUv);
-          if (covered(-middle.z) > 0.5) { gl_FragColor = was; return; }
+          float cover = covered(-middle.z);
+          if (cover > 0.99) { gl_FragColor = was; return; }
           // In here it is 1 large, and in the middle.
           vec3 p = -middle / size;
           float b = dot(p, way), c = dot(p, p) - ${FIELD.toFixed(1)} * ${FIELD.toFixed(1)}, root = b * b - c;
@@ -146,11 +153,12 @@ export class Holes {
           float h2 = dot(h, h), least = 99.0, gone = 0.0;
           vec4 sum = vec4(0.0);
           for (int i = 0; i < 56; i++) {
+            if (float(i) * stride > 56.0) break;
             float r = length(p);
             least = min(least, r);
             if (r < 1.0) { gone = 1.0; break; }
             if (r > ${FIELD.toFixed(1)} && dot(p, v) > 0.0) break;
-            float dt = clamp(r * 0.14, 0.08, 0.9);
+            float dt = clamp(r * 0.14, 0.08, 0.9) * stride;
             // Softly nothing at the edge of the field, or one would see where it ends.
             float pull = smoothstep(${FIELD.toFixed(1)}, ${(FIELD * 0.35).toFixed(1)}, r);
             v += -1.5 * h2 * p / (r * r * r * r * r) * dt * pull;
@@ -178,7 +186,7 @@ export class Holes {
           // And a breath of its color in the air around it.
           back += lead * bright * level * 0.16 * exp(-off * 7.0) * (0.4 + 0.6 * disk);
           vec3 color = sum.rgb + (1.0 - sum.a) * back * (1.0 - gone);
-          gl_FragColor = vec4(color, 1.0);
+          gl_FragColor = vec4(mix(color, was.rgb, cover), 1.0);
         }`,
     }));
     // Sparks that fall around it, closer and faster, until they are gone.
@@ -252,6 +260,8 @@ export class Holes {
     if (!list.some((h) => !h.hand)) return;
     this.range.value.set(camera.near, camera.far);
     this.far.value.fromArray([0, 1, 2, 3].map((i) => (list[i] && !list[i].hand ? -at.copy(list[i].at).applyMatrix4(camera.matrixWorldInverse).z : 0)));
+    // The street in front of it goes under softly, or its edge would be one straight line across the picture.
+    this.soft.value.fromArray([0, 1, 2, 3].map((i) => Math.max(0.05, (list[i]?.size ?? 0) * 2.2)));
     r.setRenderTarget(this.front);
     this.look.render(r);
   }

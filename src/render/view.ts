@@ -584,6 +584,7 @@ export class View {
     this.craters.use(this.settings.damage);
     this.craters.update(world.space, passed);
     this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];
+    this.finish.holes.stride([1.8, 1, 1][this.settings.sparks]);
     const film = this.finish.mood.film.value;
     level.value = film > 0 ? Math.min(2, 1.2 / (film * this.open)) : 1;
     this.sparks.ink.use(this.settings.ink);

@@ -1,4 +1,4 @@
-import { AddEquation, CustomBlending, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type PerspectiveCamera } from 'three';
+import { AddEquation, CustomBlending, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, type PerspectiveCamera } from 'three';
 import { PLAINLY } from '../sim/growth.ts';
 import { SHUTS, wellOf, type Hole as Thrown, type Meteor } from '../sim/orb.ts';
 import type { Person } from '../sim/people.ts';
@@ -48,18 +48,23 @@ export class Orb {
   private sky: { at: Vector3; open: number; size: number; on: boolean } | null = null;
   private readonly was = new Map<Meteor, Vector3>();
   private readonly rocks: InstancedMesh<IcosahedronGeometry, ShaderMaterial>;
+  private readonly fire: InstancedMesh<LatheGeometry, ShaderMaterial>;
   private readonly mark: Mesh<PlaneGeometry, ShaderMaterial>;
   private marked = 0;
 
   constructor(works: Works) {
     this.works = works;
     this.rocks = new InstancedMesh(new IcosahedronGeometry(1, 4), rockPaint(), ROCKS);
-    this.rocks.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.rocks.frustumCulled = false;
+    // Around the rock and up behind it, along y.
+    this.fire = new InstancedMesh(new LatheGeometry([[0.55, -0.95], [0.98, -0.5], [1.16, 0.2], [1.08, 1.2], [0.86, 2.6], [0.6, 4.2], [0.34, 6], [0.05, 8]].map(([x, y]) => new Vector2(x, y)), 20), firePaint(), ROCKS);
+    for (const m of [this.rocks, this.fire]) {
+      m.instanceMatrix.setUsage(DynamicDrawUsage);
+      m.frustumCulled = false;
+    }
     this.mark = new Mesh(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), markPaint());
     this.mark.renderOrder = 39;
-    this.rocks.visible = this.mark.visible = false;
-    this.group.add(this.rocks, this.mark);
+    this.rocks.visible = this.fire.visible = this.mark.visible = false;
+    this.group.add(this.rocks, this.fire, this.mark);
   }
 
   reset(): void {
@@ -67,7 +72,7 @@ export class Orb {
     this.was.clear();
     this.sky = null;
     this.grown = this.grows = this.marked = 0;
-    this.rocks.visible = this.mark.visible = false;
+    this.rocks.visible = this.fire.visible = this.mark.visible = false;
   }
 
   pose(w: World, hand: 'left' | 'right'): Move | null {
@@ -157,7 +162,7 @@ export class Orb {
       works.move('right', [POSES.chop, 0.14, 900, 0.7], [POSES.ready, 0.2, 170, 0.66]);
     } else if (e.what === 'meteor') {
       hand.push(chance(-0.3, 0.3), -2, -1.4, -1.6);
-      sparks.ink.splash(at, 12, 9, H, { size: 1.6, life: 0.7 });
+      sparks.ink.splash(at, 5, 9, H, { size: 1.6, life: 0.5 });
       works.lucid.shock(at, 4, 0.7, 0.25);
     } else if (e.what === 'meteorite') {
       const big = Math.sqrt(0.4 + 0.6 * e.how), floor = w.space.floor(at.x, at.y + 0.1, at.z, 0.2);
@@ -268,7 +273,8 @@ export class Orb {
       // It glides over to where it's needed, and jumps when that is far.
       if (b.distanceTo(this.sky.at) > 25) this.sky.at.copy(b);
       else this.sky.at.lerp(b, 1 - Math.exp(-dt * 9));
-      this.sky.size = OPEN * Math.min(1, Math.max(0.16, (sky.from.y - sky.y) / 12));
+      // Far off it is larger, so that it always fills as much of the view. Under a low roof it is small.
+      this.sky.size = Math.min(7, Math.max(OPEN, b.distanceTo(camera.position) * 0.062)) * Math.min(1, Math.max(0.1, (sky.from.y - sky.y) / 12));
     } else if (this.sky) this.sky.on = false;
     if (this.sky) {
       const o = this.sky;
@@ -280,7 +286,7 @@ export class Orb {
         holes.push({ at: o.at.clone(), size: o.size * k, hand: false, bright: 1.15, disk: k, sparks: 1, axis, turn: this.turn * 0.55, seed: 0.7 });
         for (let n = sparks.rate(900 * k, dt); n > 0; n--) {
           a.copy(o.at).addScaledVector(round(b), o.size * chance(5, 11));
-          sparks.add(a, c.crossVectors(b, axis).multiplyScalar(6), chance(0.3, 0.8), drop(H), IN, -99, o.at.clone(), 0, 2.4);
+          sparks.add(a, c.crossVectors(b, axis).multiplyScalar(3.5 * o.size), chance(0.3, 0.8), drop(H), IN, -99, o.at.clone(), 0, 1.4 * o.size);
         }
         casts.steady = { at: o.at.clone().addScaledVector(UP, -2), color: H.main, power: 2.2 * k, reach: 26 };
       }
@@ -300,33 +306,38 @@ export class Orb {
     // --- Rocks ---
     for (const m of this.was.keys()) if (!orb.rocks.includes(m)) this.was.delete(m);
     const shown = orb.rocks.slice(0, ROCKS);
-    this.rocks.count = shown.length;
-    this.rocks.visible = shown.length > 0;
+    this.rocks.count = this.fire.count = shown.length;
+    this.rocks.visible = this.fire.visible = shown.length > 0;
     if (this.rocks.visible) {
       const spin = new Quaternion(), put = new Matrix4();
       shown.forEach((m, i) => {
         const at = new Vector3(m.x, m.y, m.z).addScaledVector(c.set(m.dx, m.dy, m.dz), (part - 1) * (38 / 60)), way = c.clone();
-        const luck = (m.id * 0.618) % 1, size = ROCK * (0.65 + 0.7 * luck) * soft((m.t + part) / 5);
+        const luck = (m.id * 0.618) % 1, far = at.distanceTo(camera.position), size = Math.min(3, Math.max(ROCK, far * 0.036)) * (0.7 + 0.5 * luck) * soft((m.t + part) / 5), large = Math.sqrt(size / ROCK);
         spin.setFromAxisAngle(a.set(luck - 0.5, 0.6, 0.5 - luck).normalize(), seconds * (4 + 5 * luck) + m.id);
         this.rocks.setMatrixAt(i, put.compose(at, spin, b.set(size * (0.8 + 0.4 * luck), size, size * (1.2 - 0.3 * luck))));
-        const far = at.distanceTo(camera.position), last = this.was.get(m) ?? at.clone();
+        const last = this.was.get(m) ?? at.clone();
+        // Far off it is drawn larger than it is, like the hole it came from, or one would see a dot.
+        const tail = Math.min(1, (m.t + part) * 0.63 / (8 * Math.max(0.1, size)));
+        this.fire.setMatrixAt(i, put.compose(at, spin.setFromUnitVectors(UP, c.copy(way).negate()), b.set(size, size * (0.25 + 0.75 * tail), size)));
         // Fire that lags behind it, in ropes.
         for (const [n, thick, long] of [[0, 0.34, 3], [1, 0.2, 5.2], [2, 0.11, 7.5]] as const) lines.add((t, out) => {
-          const k = 1 - t, l = k * Math.min(long, (m.t + part) * 0.62);
+          const k = 1 - t, l = k * Math.min(long * large, (m.t + part) * 0.62);
           out.copy(at).addScaledVector(way, -l);
           out.x += Math.sin(l * 1.9 + seconds * 31 + n * 2 + luck * 9) * 0.11 * k;
           out.y += Math.cos(l * 2.3 + seconds * 27 + n * 3) * 0.09 * k;
           out.z += Math.sin(l * 2.1 + seconds * 29 + n * 4) * 0.11 * k;
-        }, n === 1 ? H.far : n === 2 ? H.near : H.main, (t) => thick * (0.1 + 0.9 * t) * (size / ROCK), (t) => level.value * (n === 0 ? 1.7 : 1.3) * t, 0.55);
+        }, n === 1 ? H.far : n === 2 ? H.near : H.main, (t) => thick * (0.1 + 0.9 * t) * large, (t) => level.value * (n === 0 ? 1.7 : 1.3) * t, 0.55);
         for (let n = sparks.rate(far < 45 ? 900 : 450, dt); n > 0; n--) {
           a.lerpVectors(last, at, Math.random()).addScaledVector(round(b), size * 0.8);
-          sparks.add(a, b.multiplyScalar(1.4).addScaledVector(way, chance(2, 12)), chance(...EMBER.life), drop(H), EMBER, -99, undefined, 0, chance(0.7, 1.8));
+          sparks.add(a, b.multiplyScalar(1.4).addScaledVector(way, chance(2, 12)), chance(...EMBER.life), drop(H), EMBER, -99, undefined, 0, chance(0.7, 1.8) * large);
         }
         for (let n = sparks.rate(60 * ink, dt); n > 0; n--) sparks.ink.strand(a.lerpVectors(last, at, Math.random()), round(b).multiplyScalar(1.5).addScaledVector(way, chance(9, 20)), H, { life: 0.7, drag: 2.4, size: 2.2 });
         this.was.set(m, at);
       });
-      this.rocks.instanceMatrix.needsUpdate = true;
-      this.rocks.material.uniforms.time.value = seconds;
+      for (const o of [this.rocks, this.fire]) {
+        o.instanceMatrix.needsUpdate = true;
+        o.material.uniforms.time.value = seconds;
+      }
     }
     for (let i = this.smoke.length - 1; i >= 0; i--) {
       const o = this.smoke[i], k = (o.age += dt) / o.life;
@@ -367,6 +378,38 @@ function rockPaint(): ShaderMaterial {
         // The side that goes first burns.
         c += (lead * 1.6 + vec3(0.9, 0.4, 0.1)) * pow(max(0.0, -vN.y), 1.6) * level;
         gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+}
+
+/** The fire around it: tongues that run up behind, thinner the farther they are. It has depth, so that the hole it came out of stays behind it. */
+function firePaint(): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { time: { value: 0 }, level, lead: { value: H.main }, deep: { value: H.near } }, side: DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec3 vLocal;
+      varying float vLuck;
+      void main() {
+        vLocal = position;
+        vLuck = float(gl_InstanceID) * 1.7;
+        vec4 at = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (at.xyz - cameraPosition), 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float time, level;
+      uniform vec3 lead, deep;
+      varying vec3 vLocal;
+      varying float vLuck;
+      void main() {
+        float k = clamp((vLocal.y + 0.9) / 8.9, 0.0, 1.0), a = atan(vLocal.z, vLocal.x), y = vLocal.y;
+        float n = 0.5 + 0.22 * sin(a * 3.0 + y * 1.3 - time * 19.0 + vLuck) + 0.18 * sin(a * 5.0 - y * 2.1 - time * 27.0 + vLuck * 2.0) + 0.14 * sin(a * 9.0 + y * 3.9 - time * 41.0);
+        // Open in front, where one sees the rock, and then more and more gaps.
+        float least = 0.16 + 0.72 * k + 0.5 * smoothstep(0.1, 0.0, k);
+        if (n < least) discard;
+        float body = smoothstep(least, least + 0.3, n);
+        vec3 c = mix(lead * 1.7 + vec3(0.9, 0.42, 0.1), lead * 1.7, smoothstep(0.04, 0.3, k));
+        c = mix(c, deep * 1.1, smoothstep(0.35, 0.95, k));
+        gl_FragColor = vec4(c * (0.4 + 0.9 * body) * level, 1.0);
       }`,
   });
 }

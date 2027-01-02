@@ -131,6 +131,13 @@ describe('Meteor Shower', () => {
     run(120);
     expect([did('meteor'), did('orb'), w.powers.orb.rocks.length]).toEqual([many, 0, 0]);
   });
+  it('lands on the street in front of you, and not on somebody far behind it', () => {
+    const { w, run } = scene([guard(0, -40)], true);
+    const from = w.player.z;
+    run(50, { yaw: 0, pitch: -0.11, ...orb });
+    expect(w.powers.orb.sky?.who).toBe(-1);
+    expect(from - w.powers.orb.sky!.z).toBeLessThan(18);
+  });
   it('still throws the orb after a short press', () => {
     const { run, did } = scene([], true);
     run(8, orb);

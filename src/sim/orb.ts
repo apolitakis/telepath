@@ -291,12 +291,13 @@ function seek(w: World, input: InputFrame, k: Sky): void {
     if (p.gone || p.down || l > FAR || (x * dx + y * dy + z * dz) / l < 0.985 - 0.5 / l) p = null;
   }
   p ??= mindAhead(w, { ...input, help: Math.max(0.08, input.help ?? 0) }, FAR);
+  const hull = hullAhead(w, ex, ey, ez, dx, dy, dz, FAR), t = Math.min(w.space.ray(ex, ey, ez, dx, dy, dz, FAR)?.t ?? FAR, hull?.t ?? FAR);
+  // Looking at the street in front of you means the street, and not somebody small far behind it.
+  if (p && t < length3(p.x - ex, p.y - ey, p.z - ez) * 0.55) p = null;
   k.who = p?.id ?? NOBODY;
   let to: [number, number, number];
   if (p) to = [p.x, p.kind.flies ? p.y : Math.max(p.y - 3, w.space.floor(p.x, p.y + 0.3, p.z, 0.2)), p.z];
   else {
-    const hull = hullAhead(w, ex, ey, ez, dx, dy, dz, FAR);
-    const t = Math.min(w.space.ray(ex, ey, ez, dx, dy, dz, FAR)?.t ?? FAR, hull?.t ?? FAR);
     const [x, y, z] = [ex + dx * (t - 0.3), ey + dy * (t - 0.3), ez + dz * (t - 0.3)];
     // Into the sky or at a wall it is whatever lies below.
     const floor = hull ? -Infinity : w.space.floor(x, y + 0.2, z, 0.2);

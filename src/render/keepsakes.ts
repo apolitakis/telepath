@@ -21,9 +21,9 @@ export const TOKENS: readonly string[] = Object.values(FILE).filter((f) => f !==
 const LIFTED: Partial<Record<KeepsakeKind, number>> = { extra: 0.36 };
 /** As many of one kind as are drawn at once, and how far off they are still objects. Farther away only their light is left. */
 const MANY = 24;
-const SEEN = 130;
+const SEEN = 65;
 const SHINES = 260;
-const WHOLE = 12;
+const WHOLE = 7;
 /** A found place: how wide, how high, and how many of the nearest. */
 const WIDE = 26;
 const HIGH = 17;

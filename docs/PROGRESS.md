@@ -68,8 +68,7 @@ One version of it holds 256 MiB, all files together, and refuses a publish that 
 - The recordings are FLAC, a third of the WAV, sample for sample
 - The build packs the light in `light` by a third more, to the last bit the same. The files in `public` stay plain KTX2
 - `IDLE` in `tools/pack.ts` leaves out models that no map shows
-- Light models (`-far`) go into the file of the whole one and share its corners, `join` in `tools/pack.ts`. That was 12 MB. Their small pictures stay, because they save video memory: see Texture Quality in `docs/NIGHT.md`
-- Nearly all pictures in models are AVIF. The cars that fly and the trees still have WebP, for about 2 MB
+- Nearly all pictures in models are AVIF. The cars that fly and the trees still have WebP, for about 2 MB. Walls and ground are AVIF too, two pictures in one model file without shapes (`tools/surfaces.py`), since the page refuses AVIF files of their own. That saved 8 MB
 - Next, when it's full again: the page's assets have 1 GB of their own and take pictures. Nobody has seen yet whether the game may read them into a texture there, so keep small copies as a fallback
 
 ## Not verified

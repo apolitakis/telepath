@@ -40,7 +40,8 @@ def fill(me, w):
     def curl(p, u, t):
         return p + np.stack([0 * u, 0 * u, -0.016 * (1 - t) ** 2 - 0.9 * (u - 0.5) ** 2 * 0.05], 1)
     w.grid('paper#e0dac8', (0.055, 0.50, -0.036), (-0.055, 0.50, -0.036), (0.055, 0.655, -0.036), 10, 10, bend=curl); w.twin('paper#e0dac8', 0.0006)
-    me.sign(w, (0, 0.600, -0.0375), 0.094, 0.090, words('#e0dac8', [('迷い猫', 0.05, 0.30, '#16171a', 800), ('LOST CAT', 0.40, 0.22, '#c81c14', 800), ('He knows who you are', 0.72, 0.13, '#16171a', 600)]), face='-z', rough=0.9, mat='plate#e0dac8', thick=0.0004)
+    with w.push(move(0, 0.600, -0.0490) @ rot_x(4.5)):
+        me.sign(w, (0, 0, 0), 0.094, 0.090, words('#e0dac8', [('迷い猫', 0.05, 0.30, '#16171a', 800), ('LOST CAT', 0.40, 0.22, '#c81c14', 800), ('He knows who you are', 0.72, 0.13, '#16171a', 600)]), face='-z', rough=0.9, mat='plate#e0dac8', thick=0.0004)
     # the yoke, and two heads that look a little apart
     w.lathe('lacquer' + SKIN, m_.soft([(0.034, 0.97), (0.042, 0.985), (0.042, 1.03), (0.030, 1.045), (0, 1.046)], 1), 30)
     w.tube('lacquer' + SKIN, bend([(-0.115, 1.115, 0), (-0.115, 1.03, 0), (0.115, 1.03, 0), (0.115, 1.115, 0)], 0.05, 7), 0.024, 18)

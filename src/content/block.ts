@@ -100,6 +100,8 @@ const OX0 = -8;
 const OX1 = 14;
 const OZ0 = -26;
 const OZ1 = -8;
+/** Screens of felt between the desks upstairs, along z. */
+export const SCREENS: readonly (readonly [x: number, z: number])[] = [[-4.3, -12.2], [-0.5, -12.6]];
 const office: Box[] = [
   box(OX0, 0, OZ0, OX1, 0.02, OZ1, 'floor'),
   // Ground floor, outside walls.
@@ -154,6 +156,8 @@ const office: Box[] = [
   // Desks upstairs.
   ...[[-6, -13], [-6, -22], [-2.6, -11.4], [1.6, -13.4]].map(([x, z]) => box(x - 0.8, UP, z - 0.45, x + 0.8, UP + 0.76, z + 0.45, 'wood', { own: true })),
   box(3.4, UP, -9.6, 5.6, UP + 1.2, -9.1, 'planter'),
+  // Screens of felt between the desks.
+  ...SCREENS.map(([x, z]) => box(x - 0.04, UP, z - 1, x + 0.04, UP + 1.4, z + 1, 'trim', { own: true })),
   // Roof, with a skylight over the locked room.
   box(OX0, 8.1, OZ0, 8.8, OFFICE_ROOF, OZ1, 'roof'),
   box(8.8, 8.1, OZ0, 11.6, OFFICE_ROOF, -14.2, 'roof'),
@@ -273,8 +277,10 @@ export const STANDS: readonly (readonly [file: string, x: number, z: number, tur
   ['fridge', -7.34, -24.36, -90], ['watercooler', -1.32, -17.1, 90], ['lockers', -3.4, -25.66, 0], ['lockers', -1.9, -25.66, 0], ['mangashelf', -1.08, -18.6, -90], ['extinguisher', -2.9, -16.09, 180], ['jarcart', 6.75, -17.1, 74],
   // Upstairs: two chairs where memories are taken, what an office needs, and what has left people already.
   ['recliner', -2.35, -19.3, 90, UP], ['recliner', -2.35, -22.9, 90, UP], ['jarcart', -1.75, -21.15, 84, UP], ['whiteboard', 6.1, -15.1, 90, UP], ['copier', -7.3, -15.5, -90, UP], ['watercooler', -7.42, -10.2, -90, UP], ['plant-tall', -7.2, -25.1, 20, UP], ['plant-low', 6.05, -8.75, 0, UP], ['plant-tall', 13.2, -25.1, 50, UP],
+  // Where they sit afterwards, until somebody tells them which train is theirs.
+  ['massage', 8, -22.6, 180, UP], ['massage', 9.6, -22.6, 180, UP], ['vending', 13.68, -23.6, -90, UP], ['records', 11.9, -25.68, 0, UP], ['plant-low', 6.3, -25.3, 70, UP],
   // On the roofs: somebody's quiet, somebody's pigeons, the cook's herbs and the cook's aprons.
-  ['quiettent', 9.6, -20.6, 0, OFFICE_ROOF], ['mast', -6.5, -9.9, 0, OFFICE_ROOF], ['beertable', 5.4, -10.4, 12, OFFICE_ROOF], ['pigeonloft', 22.6, -5.6, 90, SHOP_ROOF], ['roofgarden', 29.05, -1, 90, SHOP_ROOF], ['roofgarden', -26.9, 3.2, -90, NOODLE_ROOF], ['laundry', -16.7, -25.1, 180, SHUT_ROOF],
+  ['quiettent', 9.6, -20.6, 0, OFFICE_ROOF], ['mast', -6.5, -9.9, 0, OFFICE_ROOF], ['beertable', 5.4, -10.4, 12, OFFICE_ROOF], ['pigeonloft', 20.6, -8.6, 90, SHOP_ROOF], ['roofgarden', 29.05, -1, 90, SHOP_ROOF], ['roofgarden', -26.9, 3.2, -90, NOODLE_ROOF], ['laundry', -16.7, -25.1, 180, SHUT_ROOF],
   // Papers beside the machines, bicycles along the garden, and one that nobody will fetch.
   ['newsrack', 17.95, 12.72, -90], ['bicycle', 17.85, 16.6, -86], ['bicycle', 17.95, 17.25, -93], ['bicycle', 17.8, 17.9, -88], ['wreck', 17.95, 18.6, -97],
   // By the water: lamps, bins that were full last week, and two trees with bulbs in them.
@@ -286,7 +292,7 @@ const ROOM: Record<string, readonly [half: number, high: number, back: number, f
   newsrack: [0.45, 1.27, 0, 0.47], bicycle: [0.28, 1.05, -0.88, 0.92], wreck: [0.28, 0.95, -0.88, 0.62], streetlamp: [0.1, 7, -0.1, 0.1], bin: [0.24, 1, -0.24, 0.24], tree: [0.14, 4, -0.14, 0.14],
   steamstack: [0.62, 2.36, -0.62, 0.43], menuboard: [0.34, 1.1, -0.3, 0.3], newsboxes: [0.62, 1.15, -0.24, 0.2], jizo: [0.24, 0.8, -0.24, 0.2], ashcans: [0.72, 0.8, -0.28, 0.28], reel: [0.95, 1.05, -0.6, 0.55], kadomatsu: [0.26, 1.5, -0.26, 0.26],
   teller: [0.47, 1.96, -0.36, 0.43], recliner: [0.5, 0.75, -0.96, 0.7], jarcart: [0.42, 0.98, -0.21, 0.21], copier: [0.48, 1.05, -0.36, 0.36], watercooler: [0.22, 1.4, -0.24, 0.17], whiteboard: [0.96, 1.84, -0.28, 0.28], fridge: [0.31, 1.64, -0.33, 0.33],
-  fishtank: [0.75, 1.53, 0, 0.56], umbrellarack: [0.65, 1.5, -0.23, 0.18], lockers: [0.75, 1.85, 0, 0.55], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21], 'plant-tall': [0.2, 1.5, -0.2, 0.2], 'plant-low': [0.2, 0.8, -0.2, 0.2],
+  fishtank: [0.75, 1.53, 0, 0.56], massage: [0.42, 1.1, -0.5, 0.5], vending: [0.5, 1.83, 0, 0.75], records: [0.58, 0.98, 0, 0.74], umbrellarack: [0.65, 1.5, -0.23, 0.18], lockers: [0.75, 1.85, 0, 0.55], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21], 'plant-tall': [0.2, 1.5, -0.2, 0.2], 'plant-low': [0.2, 0.8, -0.2, 0.2],
   quiettent: [1.1, 1.4, -0.9, 1], mast: [0.75, 1.1, -0.75, 0.75], beertable: [0.55, 0.73, -0.55, 0.55], pigeonloft: [1.1, 2.1, -0.75, 0.75], roofgarden: [1.3, 0.8, -0.5, 0.5], laundry: [1.6, 2, -0.3, 0.3],
 };
 /** What somebody can see over or past, though nobody walks through it. */

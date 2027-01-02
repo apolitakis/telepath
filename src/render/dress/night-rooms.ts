@@ -1,5 +1,5 @@
 /** What stands in the company's rooms at night. Every piece fills the place of a box in src/content/block.ts that is marked `own`. */
-import { CHAIRS, DESKS, TABLES } from '../../content/block.ts';
+import { CHAIRS, DESKS, SCREENS, TABLES } from '../../content/block.ts';
 import { ART, type Part } from './art.ts';
 import { lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
@@ -25,6 +25,7 @@ export function rooms(s: Shape): void {
   // What was taken upstairs stays there until somebody carries it down, and the machines that remember who it belonged to.
   s.put([-4.35, UP, -25.34], [0, 0, 0], 1, () => records(s, 4));
   s.put([9.1, UP, -16.9], [0, 180, 0], 1, () => rack(s, 4, 1));
+  upstairs(s);
   vault(s);
   yard(s);
   outside(s);
@@ -81,6 +82,47 @@ function lobby(s: Shape): void {
   // What keeps the building going runs under its ceiling.
   for (const [z, r] of [[-9.1, 0.05], [-9.25, 0.05], [-9.45, 0.08]]) s.tube([[-7.7, 3.72, z], [13.7, 3.72, z]], r, STEEL, 9);
   for (let x = -7; x < 13.5; x += 2.2) s.box(x, 3.6, -9.6, x + 0.05, 3.88, -8.95, BLACK, 0.006);
+}
+
+function upstairs(s: Shape): void {
+  // Felt in steel frames between the desks, on flat feet, with what people pin to it.
+  const r = s.rng;
+  for (const [x, z] of SCREENS) s.put([x, UP, z], [0, 90, 0], 1, () => {
+    s.box(-0.98, 0.1, -0.02, 0.98, 1.38, 0.02, { mat: 'cloth', color: 0x3c4450 }, 0.006);
+    s.box(-1, 1.376, -0.026, 1, 1.4, 0.026, STEEL, 0.006);
+    for (const a of [-1, 0, 1]) s.box(a * 0.985 - 0.015, 0, -0.026, a * 0.985 + 0.015, 1.39, 0.026, STEEL, 0.005);
+    for (const a of [-0.985, 0.985]) s.box(a - 0.03, 0, -0.24, a + 0.03, 0.022, 0.24, STEEL, 0.006);
+    for (const side of [0, 180]) s.put([0, 0, 0], [0, side, 0], 1, () => {
+      for (let k = 0; k < 7; k++) {
+        const [w, h] = r.next() < 0.5 ? [0.074, 0.074] : [0.148, 0.21];
+        s.put([-0.8 + k * 0.25 + r.range(-0.05, 0.05), r.range(0.85, 1.15), 0.0215], [0, 0, r.range(-5, 5)], 1, () => s.box(-w / 2, 0, 0, w / 2, h, 0.0012, { mat: 'paper', color: w < 0.1 ? 0xa8945a : 0x9a9a94 }, 0));
+      }
+    });
+  });
+  // Under the ceiling: a duct with its grilles, trays of cable, and red pipe for the sprinklers.
+  s.box(-7.68, 7.42, -15.2, 6.5, 7.84, -14.6, { mat: 'steel', color: 0x6a6e70 }, 0.012);
+  for (let x = -7; x < 6.4; x += 1.25) s.box(x, 7.405, -15.215, x + 0.04, 7.855, -14.585, STEEL, 0.004);
+  for (const x of [-6, -2.2, 1.6, 5]) {
+    s.box(x - 0.3, 7.39, -15.08, x + 0.3, 7.425, -14.72, BLACK, 0.005);
+    for (let k = 0; k < 6; k++) s.box(x - 0.28, 7.38, -15.05 + k * 0.058, x + 0.28, 7.392, -15.03 + k * 0.058, STEEL, 0);
+  }
+  for (const z of [-16.3, -9.2]) {
+    s.box(-7.66, 7.66, z - 0.15, 6.5, 7.67, z + 0.15, STEEL, 0);
+    for (const e of [-0.15, 0.15]) s.box(-7.66, 7.66, z + e - 0.005, 6.5, 7.72, z + e + 0.005, STEEL, 0);
+    for (let k = 0; k < 5; k++) s.tube([[-7.66, 7.69, z - 0.1 + k * 0.048], [6.5, 7.69, z - 0.11 + k * 0.05]], 0.016, k % 3 ? CABLE : PALE, 6);
+    for (let x = -7; x < 6.4; x += 1.7) for (const e of [-0.15, 0.15]) s.tube([[x, 7.66, z + e], [x, 8.1, z + e]], 0.005, STEEL, 4);
+  }
+  const red: Paint = { mat: 'steel', color: 0x6a1a14 };
+  s.tube([[-7.68, 7.86, -11.7], [6.5, 7.86, -11.7]], 0.03, red, 9);
+  s.tube([[-4.4, 7.86, -11.7], [-4.4, 7.86, -25.7]], 0.03, red, 9);
+  for (const [x, z] of [[-6, -11.7], [-2.8, -11.7], [0.4, -11.7], [3.6, -11.7], [-4.4, -18.4], [-4.4, -22]]) {
+    s.tube([[x, 7.86, z], [x, 7.7, z]], 0.012, red, 6);
+    s.collar(x, 7.69, z, 0.034, 0.024, STEEL);
+  }
+  // Landscapes from customers who no longer need them, and a skirting.
+  for (const [x, z, turn] of [[-5.2, -13, 90], [6.535, -10.6, -90]] as const) s.put([x < 0 ? -7.69 : x, UP + 1.6, z], [0, turn, 0], 1, () => s.thing('wallpics'));
+  s.box(-7.7, UP, -25.7, -7.68, UP + 0.12, -8.3, BLACK, 0.004);
+  s.box(6.515, UP, -12, 6.54, UP + 0.12, -8.3, BLACK, 0.004);
 }
 
 function kitchenette(s: Shape): void {

@@ -34,7 +34,7 @@ const CROWD: Situation['people'] = [
 ];
 
 /** How many walk the streets around you where they are fullest, at the middle level of the setting. Each part of the city has its share of them. */
-const PASSERS = 112;
+const PASSERS = 160;
 
 export const DISTRICT_SITUATIONS: readonly Situation[] = [
   {

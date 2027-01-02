@@ -331,6 +331,9 @@ function see(w: World, p: Person, ticks: number): void {
   const [fx, fz] = [-sin(p.yaw + p.look), -cos(p.yaw + p.look)];
   for (let who = 0; who <= w.people.length; who++) {
     if (who === p.id) continue;
+    // Most of a crowd is too far off to matter, and that should cost nothing.
+    const o = who === PLAYER ? w.player : w.people[who - 1];
+    if ((Math.abs(o.x - p.x) >= p.kind.far || Math.abs(o.z - p.z) >= p.kind.far) && !mind.sees.has(who)) continue;
     if (who === PLAYER && (w.player.gone || p.blind > 0 || safe(w, p))) continue;
     const at = placeOf(w, who)!;
     const [dx, dz] = [at.x - p.x, at.z - p.z];
@@ -839,7 +842,7 @@ function avoid(w: World, p: Person): void {
     p.vx += (dx / l) * k - (dz / l) * k * 0.6;
     p.vz += (dz / l) * k + (dx / l) * k * 0.6;
   };
-  for (const o of w.people) if (o !== p && !o.aboard) push(o.x, o.y, o.z, o.down ? 0.5 : 0.85);
+  for (const o of w.people) if (Math.abs(o.x - p.x) < 0.85 && Math.abs(o.z - p.z) < 0.85 && o !== p && !o.aboard) push(o.x, o.y, o.z, o.down ? 0.5 : 0.85);
   if (!w.player.gone) push(w.player.x, w.player.y, w.player.z, 0.8);
 }
 

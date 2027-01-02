@@ -1,8 +1,12 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { DataUtils } from 'three';
 import { expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, farBoxes } from '../src/content/index.ts';
 import { LOTS, mile } from '../src/content/mile/index.ts';
+import type { About } from '../src/landmarks/file.ts';
 import { opened } from '../src/landmarks/pack.ts';
+import { whole } from '../src/landmarks/thin.ts';
 import WORN from '../src/landmarks/worn.json' with { type: 'json' };
 import { Space } from '../src/sim/solid.ts';
 
@@ -64,7 +68,25 @@ it('nothing of the city stands on their blocks', () => {
 });
 
 it('loads the towers that were built last, with every surface they wear', async () => {
-  for (const { id } of LOTS) expect(readFileSync(`public/landmarks/${id}.ktx2`).equals(readFileSync(`art/landmarks/${id}.ktx2`)), `run node tools/landmarks/game.ts for ${id}`).toBe(true);
+  for (const { id } of LOTS) {
+    const file = readFileSync(`art/landmarks/${id}.ktx2`);
+    const [real, game] = await Promise.all([file, readFileSync(`public/landmarks/${id}.ktx2`)].map((f) => opened<About>(new Uint8Array(f).buffer)));
+    expect(game.about.thin, `run node tools/landmarks/game.ts for ${id}`).toBe(createHash('sha256').update(file).digest('hex').slice(0, 16));
+    // Its light comes back as it was, but for a few percent.
+    const back = whole(game.about, game.lists);
+    expect(Object.keys(back)).toEqual(Object.keys(real.lists));
+    const glow = (e: number): number[] => [0, 9, 18].map((k) => ((e >>> k) & 511) * 2 ** ((e >>> 27) - 24));
+    for (const [name, list] of Object.entries(real.lists)) {
+      const got = back[name];
+      let worst = 0;
+      if (got.length !== list.length) throw new Error(name);
+      if (/^section\d+ e$/.test(name)) for (let i = 0; i < list.length; i++) { const [a, b] = [glow(got[i]), glow(list[i])]; worst = Math.max(worst, ...a.map((v, c) => Math.abs(v - b[c]) / (Math.max(...b) + 0.001))); }
+      else if (/^section\d+ w$/.test(name)) for (let i = 0; i < list.length; i++) worst = Math.max(worst, Math.abs(got[i] - list[i]) / 127);
+      else if (name.startsWith('volume')) for (let i = 0; i < list.length; i++) { const [a, b] = [DataUtils.fromHalfFloat(got[i]), DataUtils.fromHalfFloat(list[i])]; worst = Math.max(worst, Math.abs(a - b) / Math.max(1, Math.abs(b))); }
+      else for (let i = 0; i < list.length; i++) if (got[i] !== list[i]) throw new Error(`${name} at ${i}`);
+      expect(worst, `${id}, ${name}`).toBeLessThan(0.04);
+    }
+  }
   const { lists } = await opened(new Uint8Array(readFileSync('public/landmarks/surfaces.ktx2')).buffer);
   expect(Object.keys(lists)).toEqual(WORN.flatMap((f) => [`${f}-c`, `${f}-n`]));
 });

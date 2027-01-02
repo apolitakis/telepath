@@ -16,6 +16,7 @@ import { neighbors, taken } from '../../src/landmarks/around.ts';
 import type { Landmark } from '../../src/landmarks/catalog.ts';
 import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
 import { packed, sealed, type List } from '../../src/landmarks/pack.ts';
+import { shared } from '../../src/landmarks/thin.ts';
 import type { About, Volume } from '../../src/landmarks/file.ts';
 import { KIND, Mason, type Shape } from './mason.ts';
 import { streets } from './streets.ts';
@@ -118,15 +119,6 @@ function around(scene: Scene, l: Landmark): void {
   }
 }
 
-/** Light as three numbers of nine bits and one exponent. */
-function shared(r: number, g: number, b: number): number {
-  const top = Math.max(r, g, b);
-  if (!(top > 2 ** -24)) return 0;
-  const e = Math.max(0, Math.min(31, Math.floor(Math.log2(top)) + 16));
-  const k = 2 ** (24 - e);
-  const q = (c: number): number => Math.min(511, Math.max(0, Math.round(c * k)));
-  return ((e << 27) | (q(b) << 18) | (q(g) << 9) | q(r)) >>> 0;
-}
 const half = (() => {
   const f = new Float32Array(1), u = new Uint32Array(f.buffer);
   return (x: number): number => {

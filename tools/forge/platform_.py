@@ -39,10 +39,10 @@ def station(d, w, h):
     """The name of the place, and what comes before and after."""
     from type import write
     d.rectangle((0, 0, w, h), '#ece8dc'); d.rectangle((0, h * 0.66, w, h * 0.80), ORANGE)
-    write(d, '交差点', w / 2, h * 0.05, int(h * 0.36), '#16171a', weight=800, middle=True); write(d, 'The Crossing', w / 2, h * 0.45, int(h * 0.17), '#16171a', weight=700, middle=True)
+    write(d, '交差点', w / 2, h * 0.05, int(h * 0.36), '#16171a', weight=800, middle=True); write(d, 'The Crossing', w / 2, h * 0.435, int(h * 0.15), '#16171a', weight=700, middle=True)
     d.rectangle((w * 0.46, h * 0.655, w * 0.54, h * 0.805), '#ece8dc'); d.rectangle((w * 0.472, h * 0.675, w * 0.528, h * 0.785), '#a81a14')
     write(d, '記憶登記所 Registry', w * 0.03, h * 0.83, int(h * 0.125), '#16171a', weight=600)
-    write(d, '市場 Market', w * 0.80, h * 0.83, int(h * 0.125), '#16171a', weight=600)
+    write(d, '市場 Market', w * 0.775, h * 0.83, int(h * 0.125), '#16171a', weight=600)
 
 
 def tall_name(d, w, h):
@@ -97,7 +97,7 @@ class Counter(Car):
         k = seed
         for r in range(rows):
             y = 0.135 + r * 0.285
-            z = -0.425 + r * 0.030
+            z = -0.425 + r * 0.014
             w.box('bright', x0, y - 0.012, z - 0.012, x1, y, z + 0.060, 0.002)
             w.tube('pipe', [(x0, y + 0.065, z - 0.014), (x1, y + 0.065, z - 0.014)], 0.003, 8)
             for i in range(n):

@@ -208,7 +208,7 @@ class Car(Post):
         x, y, z = s.P.T
         q = s.of('inox')
         grain = s.noise(0.0015, seed, 2, stretch=(60, 1, 1))
-        s.lay(q, np.array([0.40, 0.405, 0.41]) * (0.84 + 0.14 * grain + 0.14 * s.noise(0.5, seed + 1, 2))[:, None], 0.30, 1.0)
+        s.lay(q, np.array([0.50, 0.505, 0.51]) * (0.84 + 0.14 * grain + 0.14 * s.noise(0.5, seed + 1, 2))[:, None], 0.30, 1.0)
         s.rough += q * (0.16 * (s.noise(0.12, seed + 2) - 0.5) + 0.06 * (grain - 0.5))
         s.high += q * (s.noise(0.22, seed + 3, 2) - 0.5) * 0.0012
         q = s.of('liner')
@@ -303,15 +303,16 @@ STOPS = [('記憶登記所', 'Registry'), ('交差点', 'The Crossing'), ('市�
 def line_map(here=1):
     def draw(d, w, h):
         from type import write
+        u = min(h, w * 0.155)   # letters keep clear of the next stop's on a short strip
         d.rectangle((0, 0, w, h), '#ece8dc'); d.rectangle((0, 0, w * 0.13, h), ORANGE)
-        write(d, '環状線', w * 0.065, h * 0.14, int(h * 0.26), '#ffffff', weight=800, middle=True); write(d, 'Loop Line', w * 0.065, h * 0.52, int(h * 0.17), '#ffffff', weight=700, middle=True)
+        write(d, '環状線', w * 0.065, h * 0.5 - u * 0.36, int(u * 0.24), '#ffffff', weight=800, middle=True); write(d, 'Loop Line', w * 0.065, h * 0.5 + u * 0.02, int(u * 0.155), '#ffffff', weight=700, middle=True)
         y = h * 0.50
-        d.line((w * 0.17, y, w * 0.97, y), ORANGE, int(h * 0.10))
+        d.line((w * 0.17, y, w * 0.97, y), ORANGE, int(u * 0.10))
         for k, (jp, en) in enumerate(STOPS):
             x = w * (0.215 + k * 0.142)
-            r = h * (0.13 if k == here else 0.085)
-            d.ellipse((x - r, y - r, x + r, y + r), '#d01c14' if k == here else '#ffffff', outline='#1a1a1c', width=max(2, int(h * 0.025)))
-            write(d, jp, x, h * 0.07, int(h * 0.20), '#1a1a1c', weight=700, middle=True); write(d, en, x, h * 0.72, int(h * 0.155), '#1a1a1c', weight=600, middle=True)
+            r = u * (0.13 if k == here else 0.085)
+            d.ellipse((x - r, y - r, x + r, y + r), '#d01c14' if k == here else '#ffffff', outline='#1a1a1c', width=max(2, int(u * 0.025)))
+            write(d, jp, x, y - u * 0.43, int(u * 0.20), '#1a1a1c', weight=700, middle=True); write(d, en, x, y + u * 0.22, int(u * 0.155), '#1a1a1c', weight=600, middle=True)
     return draw
 
 
@@ -330,9 +331,13 @@ def news(d, w, h):
 def poster(k):
     """Advertising for a country that thinks in two languages."""
     def draw(d, w, h):
-        from type import write
+        from type import font, write
         def big(text, x, y, size, tone, weight=800, **more):
-            write(d, text, w * x, h * y, int(h * size), tone, weight=weight, **more)
+            # beside the picture, never over it
+            px = int(h * size)
+            long = sum(font(c, px, weight=weight).getlength(c) if c != ' ' else px * 0.3 for c in text)
+            room = w * (0.95 - x if k == 4 or y > 0.79 and k == 1 else 0.57)
+            write(d, text, w * x, h * y, int(px * min(1, room / long)), tone, weight=weight, **more)
         if k == 0:
             d.rectangle((0, 0, w, h), '#12203a'); d.ellipse((w * 0.66, h * 0.12, w * 0.94, h * 0.12 + w * 0.28), '#e8dcb0'); d.ellipse((w * 0.72, h * 0.08, w * 1.00, h * 0.08 + w * 0.28), '#12203a')
             big('眠', 0.05, 0.10, 0.44, '#e8dcb0'); big('Sleep by the hour', 0.05, 0.62, 0.13, '#e8dcb0', 700); big('一時間 ¥90 から', 0.05, 0.78, 0.11, '#8ca0c0', 600)

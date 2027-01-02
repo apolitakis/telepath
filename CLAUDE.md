@@ -37,7 +37,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - `src/sim` holds the rules: 60 ticks a second, repeatable from a seed, no Three.js, no clock, no `Math.random`
 - Powers and people are data in `src/content`
 - The game starts with Lucid, the free body of The Matrix and Star Wars. What it does and what waits: `docs/LUCID.md`
-- Particles are color that people gave away. Every power throws out neon sparks, and what it hits shows its own colors for a while, as a filter and never as paint: `docs/VIVID.md`
+- Particles are color that people gave away. Every power has one lead color (`src/content/inks.ts`) and throws out ink and neon sparks in it, and what it hits shows its own colors for a while, as a filter and never as paint: `docs/VIVID.md`
 - Anybody off their feet is a simulated body with muscles: `docs/RAGDOLL.md`. Health, falls, crashes and the game over: `docs/HEALTH.md`
 - Powers start weak and grow with 1,331 Keepsakes hidden in the city, and change halfway up. Which place has which strength, and how to add a number that grows: `docs/GROWTH.md`
 - The city: 28 square miles in nine districts, worked out from rules as you move. House rules for building it, its names and its size on disk: `docs/WORLD.md`

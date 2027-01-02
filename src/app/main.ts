@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
+import { INK } from '../content/inks.ts';
 import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, roosts, speaker, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
@@ -1003,12 +1004,16 @@ pages.tools = (): Row[] => {
 };
 const speeds = [0, 0.35, 1];
 
+/** The bar of a power has the color that it has in the street. */
+const YOUNG_INK = { leap: 'leap', slow: 'slow', strike: 'strike', burst: 'burst', pour: 'stream' } as const;
+const GROWN_INK = { ...YOUNG_INK, leap: 'flight', slow: 'stop' } as const;
+
 /** How far the powers have grown. */
 pages.growth = { tabs: ['Upgrades', 'Abilities', 'Keepsakes'], rows: (tab) => {
   const { growth: g } = world;
   if (tab === 0) return [
     ...STATS.map((s, i): Row => ({ ...(i === 0 ? { head: 'Stats' } : {}), label: STAT[s].name, color: KIND_COLOR[s], fill: () => { const { has, of } = toNext(g.points[s]); return g.strength === 'found' ? has / of : 1; }, value: () => (g.level[s] >= TOP ? 'Max' : `Level ${g.level[s]}`), tip: () => statTip(g, s) })),
-    ...POWER_IDS.map((p, i): Row => ({ ...(i === 0 ? { head: 'Powers' } : {}), label: powerName(g, p), fill: () => powerLevel(g.level, p) / TOP, notch: HALFWAY / TOP, value: () => (powerLevel(g.level, p) >= TOP ? 'Max' : `Level ${Math.floor(powerLevel(g.level, p))}`), tip: () => powerTip(g, p) })),
+    ...POWER_IDS.map((p, i): Row => ({ ...(i === 0 ? { head: 'Powers' } : {}), label: powerName(g, p), color: INK[g.moves.has(POWERS[p].step) ? GROWN_INK[p] : YOUNG_INK[p]][0], fill: () => powerLevel(g.level, p) / TOP, notch: HALFWAY / TOP, value: () => (powerLevel(g.level, p) >= TOP ? 'Max' : `Level ${Math.floor(powerLevel(g.level, p))}`), tip: () => powerTip(g, p) })),
   ];
   if (tab === 1) return EXTRAS.map((e): Row => ({ label: EXTRA[e].name, value: () => (g.moves.has(e) ? 'Learned' : 'Not Found'), faint: !g.moves.has(e), tip: () => extraTip(g, e) }));
   return foundIn(g.found).map(({ name, has, of }): Row => ({ label: name, fill: () => has / of, value: () => `${has} / ${of}` }));

@@ -525,3 +525,11 @@ Alex asked for health, for powers that go on without Focus, and for an end that 
 | The line pays | The strange one: every blow and every strain breaks up the picture a little, so you learn what the end looks like before it comes | **Keep,** small. Half a second after a hard blow, and every few seconds when you are nearly gone |
 
 Unproven until Alex plays: whether health without Focus is a temptation or only a mistake one makes
+
+## Round 35: what makes a color look like ink?
+
+- **Smoke in water.** Broad strands that come out as threads, open and fold in the same air. Dark where they are thick, bright where they thin out
+- **Threads.** Hundreds of hair-thin lines of light, like long exposures of a sparkler
+- **Liquid,** the strange one: drops and ropes with a wet edge, as if the air were a page
+
+**Verdict:** smoke in water. It is the only one with dark in it, and the dark is what makes the neon next to it look drenched. Threads are the prettiest in flight and hide the least. Liquid is close to the paint that Alex didn't want. All three wait in the settings for Alex

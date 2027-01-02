@@ -532,4 +532,4 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Every blow has a note and a light before it comes,** 25 to 34 ticks. All their sounds bend one tone, the 400 hertz of a Japanese telephone line
 - **Whoever has just taken a caller's place stands there for 48 ticks** and looks at you. You should see who it is before it begins
 - **Police don't shoot their own agents.** One was knocked out by a gunship in the first trial
-- **A freed agent never comes back,** and the Office takes 45 seconds to send another. One who was knocked out is replaced after 25
+- **A freed agent bursts in one color of their own,** four parts in five, and never comes back, and the Office takes 45 seconds to send another. One who was knocked out is replaced after 25

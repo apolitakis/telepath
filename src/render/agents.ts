@@ -109,9 +109,11 @@ export class Agents {
       } else if (e.what === 'freed') {
         // All of it comes back, and not only to them.
         this.gray.delete(p.id);
-        this.shed(crowd, p, 2600, 0, 1.3, 0, 2.6, LOOSE, () => NEON[Math.floor(Math.random() * NEON.length)]);
+        // One color is theirs, and the rest only comes along.
+        const own = NEON[p.id % NEON.length];
+        this.shed(crowd, p, 2600, 0, 1.3, 0, 2.6, LOOSE, () => (Math.random() < 0.82 ? own : NEON[Math.floor(Math.random() * NEON.length)]));
         this.shock(at, 6, 1, 0.5);
-        casts.light(at, NEON[1], 3, 12, 0.9);
+        casts.light(at, own, 3, 12, 0.9);
       }
     }
   }

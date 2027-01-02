@@ -1456,7 +1456,7 @@ function corner(): void {
   minimap.root.hidden = pages.open !== null || starting || settings.minimap === 0 || demo.on || (waking !== null && waking.beat !== 'landed');
   const p = world.player;
   const passed = Math.min(0.1, Math.max(0, seconds - sketched));
-  gauges.update(p, controls.yaw, controls.pitch, behind.bank, !minimap.root.hidden, ui, passed);
+  gauges.update(p, controls.yaw, controls.pitch, !minimap.root.hidden, passed);
   if (minimap.root.hidden) return;
   const dots: Dot[] = world.alarm.vehicles.filter((v) => v.phase !== 'wreck').map((v) => ({ x: v.x, z: v.z, color: FOES }));
   for (const o of world.people) if (!o.down && !o.gone && o.mind.sees.has(PLAYER) && sideOf(o.mind, PLAYER) === 'foe') dots.push({ x: o.x, z: o.z, color: FOES });

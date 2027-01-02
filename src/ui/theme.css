@@ -276,8 +276,10 @@ div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
 .minimap p { margin-top: 12px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.25; }
 .minimap p span { display: block; font-size: 12.5px; font-weight: 600; opacity: 0.85; }
 /* What a pilot reads, beside it while you fly fast. */
-.gauges { position: absolute; left: 208px; top: 0; width: 210px; height: 190px; }
-.minimap .gauges canvas { width: 210px; height: 190px; border-radius: 0; box-shadow: none; opacity: 1; }
+.gauges { position: absolute; left: 220px; bottom: 14px; font-size: 15px; line-height: 1.5; text-shadow: 0 1px 0 var(--ink), 0 0 6px var(--ink), 0 0 2px var(--ink); }
+.minimap .gauges p { display: flex; margin: 0; font-size: inherit; line-height: inherit; text-align: left; white-space: nowrap; }
+.minimap .gauges span { width: 66px; font-size: inherit; opacity: 0.75; }
+.minimap .gauges b { font-weight: 700; font-variant-numeric: tabular-nums; }
 /* A time trial: what is left of the time, with the medals it still buys, and then how it went. */
 .race { zoom: var(--ui); position: fixed; inset: 0; pointer-events: none; --gold: #ffc531; --silver: #dfe6ee; --bronze: #d98a52; --platinum: #7fe9ff; }
 .race .board { position: absolute; left: 50%; top: 26px; width: 300px; margin-left: -150px; text-align: center; text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 2px var(--ink); }

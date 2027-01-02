@@ -20,7 +20,7 @@ export const GUNS = {
   /** Silent, and nobody dies. It needs bare skin, or the neck of somebody who doesn't know you are there. */
   dart: { id: 'dart', name: 'Dart Gun', line: 'Silent. Puts unarmored targets to sleep', rounds: 1, hurt: 0, rest: 18, auto: 1, kick: 0.018, stray: 0.7, loud: 0, feed: 'hinge', load: 72, sleeps: true, speed: 60, shelf: [-0.345, -0.25] },
   /** A guard's own, out of his hands. There is no second magazine, and an empty one can still be thrown. */
-  taken: { id: 'taken', name: 'Guard’s Weapon', line: 'Full magazine, no spare', rounds: 30, hurt: 17, rest: 5, auto: Infinity, kick: 0.026, stray: 1, loud: 1, feed: 'none', load: 0 },
+  taken: { id: 'taken', name: 'Guard’s Weapon', line: 'Full magazine, no spare', rounds: 30, hurt: 17, rest: 5, auto: Infinity, kick: 0.026, stray: 1, loud: 1, feed: 'none', load: 0, shelf: [0, 0.33], found: true },
 } as const satisfies { [K in GunId]: GunKind & { id: K } };
 
 /** How much each plate takes before it breaks. Who isn't here wears none. */

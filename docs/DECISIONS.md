@@ -4,6 +4,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 
 - **A real train waits in the crossing's station,** 2027-01-01. It was gray walls with holes in them. Now it has steel sides, doors, plush seats, racks with forgotten things, straps, a ceiling with a fan and adverts, and a driver's wall whose driver has been back in a minute since March. Its sign says it goes to Yesterday. The platform got a board with the next trains, name signs, stop buttons and a real kiosk. What one sees comes from files, and the train's boxes in `src/content/district.ts` only stop people and rays. To undo: `train` in `src/render/dress/district.ts`
 - **Every new sign is in Japanese and in English,** 2027-01-01, as Alex asked. In this city the two countries have become one. `words` in `tools/forge/carriage.py` makes a sign's text smaller until it fits
+- **God Mode is on H,** 2027-01-01. Alex asked for a shortcut that gives all weapons and endless health and focus. Ammo never runs out either, since two of the guns can't be reloaded, and the guard's weapon gets a shelf above the others. Hits are still felt. It stays on through restarts, and replaces Invulnerability in the debug menu, where a controller finds it. Undo `god` in `src/sim/world.ts` and `deify` in `src/app/main.ts`
+- **One thread updates the private page, and only when nobody plays,** 2027-01-01. About ten threads pushed builds, and the page reloaded while Alex was playing. Undo `src/app/stay.ts`
 - **Somebody is building a bar on the mall's roof,** 2027-01-01. The notes said a bar would open there one day, and the roof was empty. Half built says more than finished: tiles that stop, a lamp left on, one letter of the sign lit. To undo: `roofbar` and `worksite` in `STOOD` in `src/content/district.ts`
 - **The Registry looks like a place that keeps memories,** 2027-01-01. The building at the heart of the story was black boxes on steel. Now there are shelves with jars, files, film and somebody's bear, a wall of numbered jars where some are still awake, the vault machine, clerks with forms to keep or forget, a table where parcels are weighed (21.0 g) and sorted, and a guards' post with one dead camera. Same places and sizes as the boxes, so nothing plays differently. To undo: `records`, `cells`, `desk`, `sorting`, `post` and `plinth` in `src/render/dress/night-rooms.ts`
 - **Pictures in models are AVIF,** 2027-01-01. The private page holds 256 MiB. AVIF with full color came out 20 to 35% smaller than WebP and closer to the original, so models can go on getting more detail. A browser takes about 2.5 times as long to open one, once, at the start. To undo: `squeeze` in `tools/forge/glb.py`
@@ -224,6 +226,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Two hands on the gun, worked out by contact.** Alex's clip of 1 January showed a hand stuck to the side of the pistol. Poses with one number per finger can't hold a thing, so `tools/grip/solve.py` lays the palm on and bends each joint until it touches, for both guns and the magazine, into `src/assets/grips.json`. The left hand helps while it has nothing to do and lets go to cast, carry or load. It changes nothing in the aim. Delete `tools/grip`, `src/render/grips.ts` and `src/assets/grips.json` with the guns, but riding a guard uses them too
 - **The guns are recordings, not synthesis.** Alex found the synthesized ones weak and left the method to Claude. Eight guns come from a free library, with several takes each and echoes from the walls that really stand there. The old sounds are beside the new ones on the listening page, and `src/listen/old-guns.ts` holds them in case Alex likes them better. 17 MB of WAV in `public/sounds`
 - **Big guns boom.** Alex: "bigger guns like revolver and marksman rifle need a lower boomier thump". The shotgun got it too, as the third big one. Undo or deepen with `boom` and `speed` in `tools/bang/recipe.py`
+- **Catching a bullet is a dull thump.** Alex asked for "a less colorful thump type sound for intercepting bullets", so the glassy ring is gone. It is beside the new one on the listening page. `stopped` in `src/audio/lucid.ts`
 - **No paid library.** They would add closer microphones and more takes, and the free one is enough to judge by
 - **Hits are dark and dry, not a fountain.** Sparks and splinters from armor, a small stain on cloth
 
@@ -249,3 +252,13 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Off in lessons, in the demonstration and on the rooftop.** The setting Police turns it off everywhere. Wanted Level in the debug menu goes straight to a step, `?wanted=5` too
 - **Vehicles hover** because the plaza has stairs and canals, and no street a wheel could use. Six models of our own, with no real maker's marks: `art/props/patrol`, `gunship`, `doorgun`, `hovertank`, `tankturret`, `tankgun`
 - **To delete it:** `src/sim/alarm.ts` and `vehicles.ts`, `src/content/alarm.ts`, `src/render/vehicles.ts`, `src/audio/engines.ts` and `police.ts`, `src/ui/wanted.ts`, then what no longer compiles
+
+## Ground that breaks
+
+- **Every landing above 17 m/s breaks the ground, in every power system,** 11 with Hammer. That is a full leap or about 8 meters of falling. The width goes from 1.2 to 7 meters with the speed. The event is `crater` in `src/sim/world.ts`
+- **It changes what you see, not what you stand on.** Nobody trips in a hole and no roof falls in, so no map can be broken by playing
+- **With Hold or Push, a landing above 23 m/s knocks over whoever stands close.** It hurts little. `quake` in `src/sim/lucid.ts`
+- **Hammer no longer brakes a fast fall.** From a tower you used to come down slower by throwing yourself down. Undo in `freeBody`, `src/sim/player.ts`
+- **The last 14 places stay broken until you leave the map.** Environment Damage in the video settings lowers that to 8 or 4, with fewer chunks and plainer cracks
+- **The camera doesn't shake for it.** The knees bend deeper and a controller rumbles
+- **To delete it:** `src/render/craters.ts`, `crater-paint.ts` and `fracture.ts`, then what no longer compiles

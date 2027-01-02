@@ -10,6 +10,8 @@
 
 **Color:** what flies off your hands is what people gave away. Burst and Stream are on from the start, and powers leave color where they land. The idea, the code and six powers that could follow: `docs/VIVID.md`
 
+**Broken ground:** a hard landing cracks streets, roofs, curbs and walls, with depth, and chunks that stay. `src/render/fracture.ts` breaks the slab, `crater-paint.ts` draws it, `craters.ts` decides which surfaces it touches. Round 22 in `docs/IDEAS.md`. In `tools/play.ts`, `raise 60` lifts you for a fall
+
 **Police:** witnesses call them, and what gets through decides who comes, from two guards to a gunship and a tank. Rules in `src/sim/alarm.ts` and `vehicles.ts`, numbers in `src/content/alarm.ts`, drawn by `src/render/vehicles.ts` and `src/ui/wanted.ts`, Round 20 in `docs/IDEAS.md`. Wanted Level in the debug menu or `?wanted=5` goes straight there. Next for it: patrols and tanks that come down the streets of the larger city, and a Chorus that shares one picture of you
 
 **Guns:** eight of them, each for one job, chosen from shelves that rush in while you hold the gun button. Rules in `src/sim/guns.ts`, parts and hands in `src/render/armory.ts`, Rounds 15 and 19 in `docs/IDEAS.md`. The setting Firearms takes them out. Their sounds are recordings (Guns in `docs/SOUND.md`)
@@ -33,6 +35,10 @@
 **The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, the guns in three places beside the old ones, minds and Spike in versions, see `docs/SOUND.md`.
 
 ## The private page
+
+**Only the thread "Build Telepath through the milestones" updates it.** A new version reloads the page by itself, even while Alex plays. Push to `main`, then send that thread one line: what is new and which files of `dist` changed.
+
+That thread looks at the document `play/last` in the page's database first. The game writes the time there every minute it is played. Less than ten minutes old means somebody is playing, so the update waits. After an update the game goes on at the same spot (`src/app/stay.ts`).
 
 One version of it holds 256 MiB, all files together, and refuses a publish that goes over. Alex's rule is to add detail and not to worry about file size, so make room without taking detail away. `npm run build` says how much is left.
 

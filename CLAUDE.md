@@ -13,7 +13,8 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - Push unfinished work to a branch every 30 to 45 minutes
 - Design in rounds: name the question, write three ideas in `docs/IDEAS.md` with one of them strange, build the ugliest version that can be felt, write a verdict. Drop most ideas, and leave nothing of them in the code
 - After any visible change, take a screenshot and look at it. After any change to hands, casts or movement, take a strip of frames
-- At each milestone, update the one private page with the build, and add 3 to 5 screenshots and at most ten lines. Then go on without waiting. M2 is the build Alex is asked to play
+- **Only one thread updates the private page,** since each update reloads it under Alex. See The private page in `docs/PROGRESS.md`. The others push and say so there
+- At each milestone, that page gets the build, with 3 to 5 screenshots and at most ten lines. Then go on without waiting. M2 is the build Alex is asked to play
 
 ## House rules
 
@@ -61,7 +62,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `python3 tools/forge/prop.py <name>` | Rebuilds a real thing from its card, in Blender's Python. The loop and how to bring it into the game are in `docs/NIGHT.md` |
 | `node tools/grip/run.ts solve` | Closes the hands around the guns again, after a change to either. Pictures in `out/grips` |
 
-Address options: `?map=crossing` `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?minds`. The full list is `src/app/options.ts`.
+Address options: `?map=crossing` `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?minds` `?god`. The full list is `src/app/options.ts`.
 
 ## Keeping this file useful
 

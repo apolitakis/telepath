@@ -20,7 +20,7 @@ const LAMPS = [[-0.9, 0.75, 0.75, 0.4], [0.9, 0.75, 0.75, 0.4], [0, -0.7, 0.55, 
 const WHITE = new Color(0.86, 0.95, 1);
 
 interface Hung { id: GunId; gear: Gear; hook: Group; near: number; row: number }
-interface Row { root: Group; up: number; from: 1 | -1 }
+interface Row { root: Group; up: number; from: 1 | -1; /** Only there in God Mode. */ found: boolean }
 
 export class Shelves {
   /** Hangs in front of the eyes, like the hands. */
@@ -69,7 +69,7 @@ export class Shelves {
       mesh.frustumCulled = false;
       to.add(mesh);
     };
-    for (const [i, up] of [0.16, -0.02, -0.25].entries()) {
+    for (const [i, up] of [0.16, -0.02, -0.25, 0.33].entries()) {
       const root = new Group();
       root.position.set(0, Math.tan(up) * AWAY, -AWAY);
       const wide = 1.5;
@@ -79,7 +79,7 @@ export class Shelves {
       bar(root, strip, wide, 0.0025, 0.0025, 0, low + 0.0105, 0.006);
       for (let k = 0; k < 4; k++) bar(root, steel, 0.022, 0.24, 0.022, -wide / 2 + 0.05 + (k * (wide - 0.1)) / 3, low + 0.12, -0.075);
       this.group.add(root);
-      this.rows.push({ root, up, from: i % 2 === 0 ? -1 : 1 });
+      this.rows.push({ root, up, from: i % 2 === 0 ? -1 : 1, found: i === 3 });
     }
   }
   private strip: MeshBasicMaterial | null = null;
@@ -121,6 +121,7 @@ export class Shelves {
     // They stand still in the world while your eyes move over them.
     this.group.quaternion.copy(camera.quaternion).invert().multiply(this.turn.setFromEuler(new Euler(this.pitch, this.yaw, 0, 'YXZ')));
     this.rows.forEach((r, i) => {
+      r.root.visible = !r.found || w.god;
       // One after the other, fast at first, and a hard stop.
       const k = shelves ? 1 - (1 - Math.min(1, this.here * 1.5 - i * 0.22)) ** 3 : ease(this.here, 0, 1);
       r.root.position.x = r.from * SIDE * (1 - Math.max(0, Math.min(1, k)));

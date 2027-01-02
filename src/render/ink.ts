@@ -129,7 +129,7 @@ export class Ink {
           // Room for the glow.
           vWide = max(wide, least);
           p += side * position.x * vWide * (style == 1 ? 3.0 : 1.35);
-          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - cameraPosition), 1.0);
           vLead = lead.rgb;
           vDeep = deep.rgb;
           // Times its width, or the card would bend everything drawn on a piece that gets narrower.
@@ -211,10 +211,34 @@ export class Ink {
     this.until = 0;
   }
 
+  /** With nothing in the air it begins at the front again, so that the card only looks at what was used. */
+  private front(): void {
+    if (this.uniforms.time.value >= this.until) this.next = this.used = this.fresh = 0;
+  }
+
+  /** Where the next strand goes, for `dye`. */
+  get mark(): number {
+    this.front();
+    return this.next;
+  }
+
+  /** Everything thrown since `mark` takes on another color, by `much` of the way. */
+  dye(mark: number, h: Hue, much: number): void {
+    for (let n = mark; n !== this.next; n = (n + 1) % MOST) {
+      for (const [part, to] of [[this.parts[2], h.main], [this.parts[3], h.near]] as const) {
+        const all = part.array as Float32Array, i = n * 4;
+        all[i] += (to.r - all[i]) * much;
+        all[i + 1] += (to.g - all[i + 1]) * much;
+        all[i + 2] += (to.b - all[i + 2]) * much;
+        part.addUpdateRange(i, 4);
+        part.needsUpdate = true;
+      }
+    }
+  }
+
   /** One strand. `tail` is how fast its end follows, and without it that's up to the style. */
   strand(at: Vector3, go: Vector3, h: Hue, o: { life?: number; size?: number; drag?: number; fall?: number; tail?: number; fold?: number; wait?: number } = {}): void {
-    // With nothing in the air it begins at the front again, so that the card only looks at what was used.
-    if (this.uniforms.time.value >= this.until) this.next = this.used = this.fresh = 0;
+    this.front();
     const s = this.style, i = this.next * 4, life = s.life * (o.life ?? 1) * chance(0.6, 1.2);
     this.next = (this.next + 1) % MOST;
     this.used = Math.max(this.used, this.next || MOST);

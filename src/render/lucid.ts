@@ -104,9 +104,9 @@ export class Lucid {
         sparks.ring(a.clone(), 260, GRIT, mannerOf(GRIT), a.y - 0.05, 4);
         sparks.ring(a.clone(), 160, LEAPT, mannerOf(LEAPT), a.y - 0.05, 2.6);
         // It goes up around you as water does around a stone.
-        for (let n = 75 * sparks.ink.style.many * sparks.much; n > 0; n--) {
-          const t = Math.random() * 6.283, r = chance(1, 4.5);
-          sparks.ink.strand(new Vector3(at.x + Math.cos(t) * r, me.y + 0.05, at.z + Math.sin(t) * r), new Vector3(Math.cos(t) * 1.5 + me.vx, chance(7, 17), Math.sin(t) * 1.5 + me.vz), INKS.leap, { life: 0.8, drag: 1.8, fall: 3, tail: 0.35, size: 1.5 });
+        for (let n = 100 * sparks.ink.style.many * sparks.much; n > 0; n--) {
+          const t = Math.random() * 6.283, r = chance(1.8, 5);
+          sparks.ink.strand(new Vector3(at.x + Math.cos(t) * r, me.y + 0.05, at.z + Math.sin(t) * r), new Vector3(Math.cos(t) * 1.5 + me.vx, chance(9, 24), Math.sin(t) * 1.5 + me.vz), INKS.leap, { life: 0.8, drag: 1.8, fall: 3, tail: 0.35, size: 1.5 });
         }
         break;
       case 'kickoff':
@@ -401,9 +401,9 @@ export class Lucid {
         sparks.add(a.set(camera.position.x + Math.cos(t) * chance(0.5, 1.4), camera.position.y + Math.sign(me.vy) * chance(0.5, 3), camera.position.z + Math.sin(t) * chance(0.5, 1.4)), b.set(0, -me.vy * 0.2, 0), chance(0.1, 0.25), LEAPT, { ...mannerOf(LEAPT), fall: 0 }, -99);
       }
       // And ink hangs where you were, so that you see yourself leave it.
-      for (let n = sparks.rate(55 * sparks.ink.style.many, dt); n > 0; n--) {
-        const t = Math.random() * 6.283, r = chance(0.9, 2.2);
-        sparks.ink.strand(a.set(camera.position.x + Math.cos(t) * r, camera.position.y + Math.sign(me.vy) * chance(-0.5, 1.5), camera.position.z + Math.sin(t) * r), b.set(me.vx * 0.9, me.vy * 0.75, me.vz * 0.9), INKS.leap, { life: 0.6, drag: 1.2, tail: 0.45, size: 0.8, fold: 0.6 });
+      for (let n = sparks.rate(85 * sparks.ink.style.many, dt); n > 0; n--) {
+        const t = Math.random() * 6.283, r = chance(1.6, 3.6);
+        sparks.ink.strand(a.set(camera.position.x + Math.cos(t) * r, camera.position.y + Math.sign(me.vy) * chance(-0.5, 2.2), camera.position.z + Math.sin(t) * r), b.set(me.vx * 0.9, me.vy * 0.75, me.vz * 0.9), INKS.leap, { life: 0.6, drag: 1.2, tail: 0.45, size: 0.8, fold: 0.6 });
       }
     }
     if (me.drop && fast > 10) warps.push({ at: camera.position.clone().addScaledVector(camera0, 1.5), wide: 1.3, much: 0.3, ring: false });

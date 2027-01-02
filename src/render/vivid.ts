@@ -58,6 +58,9 @@ const BOLT = 0.42;
 export class Vivid {
   private readonly works: Works;
   private readonly bolts: Bolt[] = [];
+  /** The first strand of the last burst. Holding on makes it a stream, and its ink turns with it. */
+  private burst = 0;
+  private turning = 0;
   /** Where the stream goes, a little behind the eyes, so that it bends when you turn. */
   private readonly ways: Vector3[] = [];
   private flowing = 0;
@@ -139,6 +142,7 @@ export class Vivid {
       if (self) at.set(me.x, me.y + (e.what === 'leap' || e.what === 'kickoff' || e.what === 'wall' ? 0.1 : 1.1), me.z);
       // What you do to yourself flies off in front of you, where you can see it.
       const way = self && fast > 3 ? c.set(me.vx, me.vy, me.vz).divideScalar(fast).clone() : self ? c.set(-Math.sin(me.yaw), 0.1, -Math.cos(me.yaw)).clone() : undefined;
+      if (e.what === 'bloom') this.burst = sparks.ink.mark;
       this.explode(at, many, own, w.space.floor(at.x, at.y + 0.1, at.z, 0.3), way, e.what !== 'leap');
       if (many >= 400 && !self) casts.light(at.clone(), own.main, 0.7 + many / 1500, 5 + many / 400, 0.35);
       relight(at, 0.16 * Math.sqrt(many));
@@ -302,8 +306,11 @@ export class Vivid {
     this.flowing += ((on ? 1 : 0) - this.flowing) * (1 - Math.exp(-dt * (on ? 16 : 7)));
     if (!on) {
       if (this.flowing < 0.02) this.ways.length = 0;
+      this.turning = 0;
       return;
     }
+    this.turning += dt;
+    if (this.turning < 0.6) sparks.ink.dye(this.burst, h, 1 - Math.exp(-dt * 11));
     const from = hands[flow.hand].palm(new Vector3());
     const [ex, ey, ez] = [camera.position.x, camera.position.y, camera.position.z];
     camera.getWorldDirection(b);

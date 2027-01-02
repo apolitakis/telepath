@@ -470,7 +470,6 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Finding changes a street for good,** as a filter over its own colors. Alex ruled out paint that stays
 - **Lightning goes from person to person,** never from the hand, and carries the feeling along
 - **Saved twice,** in the browser and on the private page, since Alex plays on two computers
-<<<<<<< HEAD
 
 **Notes from playing offline,** 2027-01-02. Alex left clips from the PC with the 5090. The headlights went to the performance pass, these are the other glitches
 
@@ -485,7 +484,5 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Puddles on high roofs mirror the sky.** They showed a picture taken 16 m over the crossing, so towers stood in them that aren't there
 - **The red bridge spans the whole pond** and its ends stand on the path. Its legs stand in the water, and the middle is high enough to go under
 - **Where guards think you are isn't shown.** Alex: "more distracting than helpful right now I would remove for now". Last Known Position on the Gameplay tab brings it back, and `start: 1` at `known` in `src/app/settings.ts` does for everybody
-=======
 - **Flight tops out at 72 m/s instead of 55,** at Tempo 20, and level 10 stays at 34. Alex, 2 January 2027: "flying top speed could also stand to be a little higher (but scale with power that you build up over the course of the game)". Past 34 a turn grips better, the view widens and the wind gets louder
 - **A Platinum medal per time trial,** for upgraded flight. Gold is measured at level 10 and gets easy with more Tempo, which is the reward, so those who have grown need a goal too. Flying everyone at the same speed would have taken away what they earned
->>>>>>> origin/main

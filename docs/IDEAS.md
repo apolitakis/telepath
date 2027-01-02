@@ -549,6 +549,9 @@ Verdict: all ten are sketches in their real places, `src/landmarks/drafts.ts`. A
 
 Verdict on The Vault, once one could walk in: the hall is cold and the shaft is the place. Looking up from its floor says what the Office does without a word. Granite outside read as wood and became concrete. Unproven: whether the climb is fun, since no person has done it.
 
+
+
+Verdict on the next four: the fire inside Furnace Nine and the gates are the strongest pictures of all ten, since each is one color and nothing else. The Well is best from its bridges and dull from the street, which suits it. The store under the wheel wants something to do in it.
 ## Round 36: what does a city look like while it's being built?
 
 ## Round 35: what does a city look like while it's being built?
@@ -622,3 +625,5 @@ Alex's premise: you wake with amnesia in a flat blown up by color, the police br
 | Backward | You begin by dying, and time runs back to the kitchen table | Dropped. It gives Mako away, and a film is the last thing to begin a sandbox with |
 
 Unproven until Alex plays: whether 17 seconds before the door are a mood or a wait
+
+

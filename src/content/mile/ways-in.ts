@@ -34,6 +34,9 @@ const TWIST = -0.228, twist = (s: 1 | -1, a: number, out: number): readonly [num
 };
 const twistLifts = (s: 1 | -1): Row[] => [-6, -2, 2, 6].map((a) => [...twist(s, a, 4.15), (TWIST * 180) / Math.PI - s * 90, { wide: 1.6 }]);
 
+/** Which way the elevator of The Well stands from its middle. */
+const [WELL, WELL_Z] = [Math.sin(0.589), Math.cos(0.589)];
+
 export const WAYS: Record<Lot['id'], Ways> = {
   // Built with doorways that stand open. Doors and elevators are still to come.
   bath: ways('bath', 0x6a4a30, WARM, []),
@@ -114,4 +117,26 @@ export const WAYS: Record<Lot['id'], Ways> = {
     ['Roof Garden', [0, 108.14, 5.47, 0, { bare: 0.06 }]],
     ['Crown', [0, 242.56, 5.47, 0, { bare: 0.06 }]],
   ]]),
+  // Trains leave from the doors on the far side. The elevator stands in the hall's east wall, beside the stairs, and ends beside the dome.
+  central: ways('central', 0xa8824c, WARM, both([-24, -16, -4, 4, 16, 24].map((x): Hole => [x - 1.5, 25.4, x + 1.5, 25.4, 3.15, { y: 0.1 }])), [[
+    ['Main Hall', [33, 0.1, 12, -90, { bare: 0.1 }]],
+    ['Roof', [39.5, 20.2, 15, 0, { house: 1.6 }]],
+  ]]),
+  // Cloths hang in the doors to the street, and nothing stands behind those. The glass is between the lobby and the baths, and up on the balcony.
+  bath: ways('bath', 0x5a3826, WARM, [
+    [-12.4, 5.7, -9.8, 5.7, 3, { y: 0.8 }], [-3.6, 5.7, -1, 5.7, 3, { y: 0.8 }],
+    ...([[-2, 7.95, 0, 7.95], [13.25, -2.5, 13.25, -4.5], [0, -15, -2, -15], [-15.25, -4.5, -15.25, -2.5]] as const).map(([a, b, c, d]): Hole => [a, b, c, d, 2.6, { y: 6.6 }]),
+  ]),
+  // From the back of the store up to the noodles.
+  wheel: ways('wheel', 0x9aa0a6, COOL, [], [[
+    ['Store', [0, 0.06, -41, 0, { bare: 0.06 }]],
+    ['Roof', [6, 46.6, -6, 0, { bare: 0.06 }]],
+  ]]),
+  // Stairs only: half of an ironworks is its climb.
+  furnace: ways('furnace', 0x6c6a66, WARM, []),
+  well: ways('well', 0x8a8c8e, WARM, [], [[
+    ['Foot', [WELL * 27, 0.06, WELL_Z * 27, 33.75, { bare: 0.06 }]],
+    ...([['First Garden', 56.6, 2], ['Second Garden', 100, 22], ['Third Garden', 140.3, 38]] as const).map(([name, y, i]) => [name, [Math.sin((i * Math.PI) / 24) * 24.5, y, Math.cos((i * Math.PI) / 24) * 24.5, i * 7.5 + 90, { bare: 0.1 }]] as const),
+  ]]),
+  gates: ways('gates', 0x6c6a66, WARM, []),
 };

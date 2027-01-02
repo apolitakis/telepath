@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The gates of the shrine are red from the start,** 2027-01-02. The city's neon begins gray and wakes as you grow, but paint and paper lanterns aren't neon, and one red hill in a gray city is a place to go to. Undo `awake` at `gates` in `src/landmarks/landmarks.ts`
 - **Guards in far houses come with you and go with you,** 2027-01-02. So a city of 28 square miles can have guarded houses without paying for anybody you can't see. A new shift replaces those you knocked out once you have been away. Undo `watches` at `CROSS` in `src/app/main.ts`
 - **Union Central and the bathhouse are open to everybody,** 2027-01-02. No door, no guard and no goal. Quiet rooms make the loud streets louder, and a place without a purpose is where the next idea can go. Undo by closing `DOORS` in their files in `tools/landmarks/towers`
 - **The opening is the tutorial,** 2027-01-02. It plays at the first press of Play instead of the offer to start the tutorial, and each power is asked for when the room needs it, with full Focus. The long tutorial stays on the title. Undo: take the line with `prologue()` out of `begin` in `src/app/main.ts`

@@ -11,6 +11,8 @@ import { opened } from '../src/landmarks/pack.ts';
 import { whole } from '../src/landmarks/thin.ts';
 import WORN from '../src/landmarks/worn.json' with { type: 'json' };
 import { Space } from '../src/sim/solid.ts';
+import { PATH } from '../tools/landmarks/towers/gates.ts';
+import { GARDENS } from '../tools/landmarks/towers/well.ts';
 
 const middle = new Space(DISTRICT, DISTRICT_DOORS, farBoxes()), space = middle;
 /** The tile of a landmark in one of the districts. */
@@ -161,6 +163,42 @@ it('The House of a Thousand Baths lets one in by both cloths, to the baths, up t
   goes(true, [-3, 0.8, 8.9], [-2.3, 0.8, 8.4], [-2.3, 0.8, 3.6], [0, 0.8, 3.6], [0, 0.8, -4.2]);
   goes(true, [-3, 0.8, 8.9], [13.4, 0.8, 8.9], [13.4, 0.8, 6.7], [1.6, 6.6, 6.7], [-1, 6.6, 6.7], [-1, 6.5, 8.9], [12, 6.5, 8.9]);
   goes(true, [-1, 6.6, 6.7], [-1, 6.6, -3.5], [13, 6.6, -3.5]);
+});
+
+it('The All Night Wheel has open aisles, and a bar on its roof', () => {
+  const goes = tour('wheel');
+  goes(true, [-6.2, 0, 40], [-6.2, 0.06, 17], [-6, 0.06, 10], [-6, 0.06, -39], [0, 0.06, -39.5]);
+  for (const s of [-1, 1]) goes(true, [s * 10, 0, 40], [s * 12, 0.06, 26], [s * 12, 0.06, 22.6]);
+  goes(true, [6, 46.6, -5], [10, 46.6, 8.6], [14.2, 46.6, 9.6], [18, 46.7, 8.2], [24, 46.7, 8.2]);
+});
+
+it('Furnace Nine can be climbed by its stairs, and entered where the iron ran out', () => {
+  const goes = tour('furnace');
+  goes(true, [2, 0, 24], [2, 0.05, 2], [2, 0.05, -3.4]);
+  const levels = [0, 13, 21, 29, 38, 47, 56];
+  for (let k = 1; k < levels.length; k++) {
+    const [y0, y1] = [levels[k - 1], levels[k]];
+    goes(true, [16.64, y0, -17], [16.64, y1, 4.1], [16.64, y1, 5]);
+    goes(true, [16.64, y1, 5], [14.3, y1, 4], [14.3, y1, -17], ...(k < 6 ? [[16.64, y1, -17] as [number, number, number]] : []));
+  }
+});
+
+it('The Well lets everybody through between its legs, and over each bridge', () => {
+  const goes = tour('well'), at = (a: number, r: number, y: number): [number, number, number] => [Math.sin(a) * r, y, Math.cos(a) * r];
+  goes(true, at(0.95, 42, 0.02), at(0.95, 17.4, 0.02));
+  goes(true, at(0.589, 31, 0.02), at(0.589, 28.6, 0.06));
+  for (const { y, mid, from, to } of GARDENS) {
+    for (const a of [from, to]) goes(true, at(a + (a === from ? 0.055 : -0.055), 22.1, y), at(mid, 22.1, y));
+    goes(true, at(mid, 22.1, y), at(mid, 17, y), at(mid + Math.PI, 16.8, y));
+    goes(false, at(mid - 0.065, 24.5, y + 3.7), at(mid - 0.065, 40, y + 3.7));
+  }
+});
+
+it('Thousand Gates has one path from the lake to the shrine', () => {
+  const goes = tour('gates'), on: [number, number, number][] = [];
+  for (let k = 0; k < PATH.length; k += 20) { const [x, y, z] = PATH[k]; on.push([x, Math.hypot(x + 6, z + 24) > 8.8 ? y + 0.12 : 34.4, z]); }
+  goes(true, ...on);
+  goes(true, [-6, 34.4, -17], [-6, 35, -20.9]);
 });
 
 it('the landmarks of the districts have their place to themselves, and land to stand on', () => {

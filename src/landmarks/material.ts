@@ -171,8 +171,10 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
       in vec4 row0, row1, row2, paint;
       #endif
       out vec3 vWorld, vNear, vN, vLight, vWay; out vec2 vAt; out vec4 vTint; out vec3 vPen; flat out ivec2 vKind; flat out float vSeed, vOwn;
+      // The last number of the first box says whether lamps and paint are never asleep here.
+      uniform vec4 volumeMany[${VOLUMES}];
       void main() {
-        vec3 n = norm.xyz; vec4 p = vec4(position, 1.0); vSeed = 0.5; vOwn = fract(sin(dot(modelMatrix[3].xz, vec2(0.129898, 0.78233))) * 43758.5453); vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a);
+        vec3 n = norm.xyz; vec4 p = vec4(position, 1.0); vSeed = 0.5; vOwn = volumeMany[0].w > 0.5 ? 2.0 : fract(sin(dot(modelMatrix[3].xz, vec2(0.129898, 0.78233))) * 43758.5453); vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a);
       #ifdef COPIED
         p = vec4(dot(row0, p), dot(row1, p), dot(row2, p), 1.0); n = vec3(dot(row0.xyz, n), dot(row1.xyz, n), dot(row2.xyz, n));
         if (dot(tint.rgb, vec3(1.0)) > 2.99) vTint.rgb = pow(paint.rgb, vec3(2.2));

@@ -136,10 +136,12 @@ export class Opening {
         else if (inside && me.grounded) this.go('edge');
         break;
       case 'landed':
+        this.letGo(w);
         if (this.t === s(0.9)) this.onEvent('title');
         if (this.t === s(3.4)) this.onCue('hale-gone');
         if (this.t === s(8)) {
           w.mercy = false;
+          for (const p of this.squad(w)) if (!p.down) Object.assign(p, { gone: true, down: true });
           this.go('over');
           this.onEvent('over');
         }
@@ -191,6 +193,18 @@ export class Opening {
       p.mind.sides.set(PLAYER, 'foe');
       believe(p.mind, PLAYER, w.player.x, w.player.y, w.player.z, 0.9, w.tick);
     }
+  }
+
+  /** Once you are on the ground they hold their fire and go back out of the door. Otherwise they shoot from the hole at somebody who listens to the first call. */
+  private letGo(w: World): void {
+    this.squad(w).forEach((p, i) => {
+      if (p.gone || p.down) return;
+      const [x, y, z] = SQUAD[i].at;
+      for (const list of [p.mind.sees, p.mind.where, p.mind.sides]) list.delete(PLAYER);
+      if (this.t > 1) return;
+      Object.assign(p.mind, { wants: { do: 'post' }, next: null, plans: [], remembers: [], tale: null });
+      p.post = { x, y, z, yaw: 0 };
+    });
   }
 
   /** Never more than two of them on their feet, and the next powers while they last. */

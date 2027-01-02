@@ -78,6 +78,23 @@ test('nobody gets up before the eyes are open, and a jump out at once is an esca
   expect(w.player.y).toBeLessThan(FLOOR - 2);
 });
 
+test('whoever lands hurt and listens to the first call is left in peace', () => {
+  // Waits until they shoot, and then goes out with the two still on their feet.
+  const { o, w } = run(110, (o, w) => {
+    if (o.prompt === 'up') return { buttons: BUTTON.jump };
+    if (w.player.health > 40 && o.beat !== 'out' && o.beat !== 'landed') return {};
+    return { yaw: toward(w, 4, -22), moveY: w.player.x > 4.3 ? 127 : 0, buttons: w.player.x < 15 && w.player.x > 12 ? BUTTON.jump : 0 };
+  });
+  expect(o.beat).toBe('over');
+  let hurt = 0;
+  for (let i = 0; i < 20 * 60; i++) {
+    step(w, { ...STILL, yaw: w.player.yaw });
+    if (w.happened.some((e) => e.what === 'hurt')) hurt++;
+  }
+  expect(hurt, JSON.stringify([w.player.x, w.player.y, w.player.z])).toBe(0);
+  expect(w.player.health).toBe(100);
+});
+
 test('the two at the door find their way in', () => {
   const { o, w } = run(40, (o) => (o.prompt === 'up' ? { buttons: BUTTON.jump } : {}), 'fight');
   for (const p of o.squad(w).slice(0, 2)) expect(p.z, `${p.x} ${p.z}`).toBeGreaterThan(-36);

@@ -1,11 +1,10 @@
 /**
  * Puts the landmarks that stand in the game's city into the game's own files: node tools/landmarks/game.ts
- * Run it after a tower was built again, or after `LOTS` has changed. It puts each tower, with its light in coarser steps, and the signs into public/landmarks, with the surfaces they wear at 1024 pixels.
+ * Run it after a tower was built again, or after `LOTS` has changed. It puts each tower, with its light in coarser steps, into public/landmarks, and the signs and the surfaces they wear at 1024 pixels in one file.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { LOTS } from '../../src/content/mile/lots.ts';
 import type { About } from '../../src/landmarks/file.ts';
@@ -29,22 +28,29 @@ for (const { id } of LOTS) {
   const mark = createHash('sha256').update(file).digest('hex').slice(0, 16);
   writeFileSync(`${to}/${id}.ktx2`, sealed(packed({ ...about, thin: mark }, thin(about, lists, (name) => strides[name])), (b) => deflateSync(b, { level: 9 })));
 }
-copyFileSync(`${from}/signs.webp`, `${to}/signs.webp`);
 const files = [...worn].toSorted();
+// The night city wears some of them too, as the same pictures, so those aren't sent twice.
+const own = files.filter((f) => !existsSync(`public/night/${f}.glb`));
 // AVIF with full color for every texel: a fifth smaller than WebP, and reliefs come out as clean. All of them go up as one file, as numbers like the towers'.
-const small = mkdtempSync(`${tmpdir()}/surfaces-`);
+// They are kept in out/, since making them takes a minute.
+const small = 'out/landmarks/avif';
+mkdirSync(small, { recursive: true });
 execFileSync('python3', ['-c', `
-import sys
+import os, sys
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
-def one(f):
-    for k in 'cn':
-        Image.open('${from}/surfaces/' + f + '-' + k + '.webp').convert('RGB').resize((1024, 1024), Image.LANCZOS).save('${small}/' + f + '-' + k + '.avif', quality=60, subsampling='4:4:4', speed=4)
-with ThreadPoolExecutor(4) as pool: list(pool.map(one, sys.argv[1:]))
-`, ...files]);
-const pictures = files.flatMap((f) => ['c', 'n'].map((k) => [`${f}-${k}`, [new Uint8Array(readFileSync(`${small}/${f}-${k}.avif`)), 1]] as const));
-writeFileSync(`${to}/surfaces.ktx2`, sealed(packed({}, Object.fromEntries(pictures)), (b) => deflateSync(b, { level: 9 })));
-rmSync(small, { recursive: true });
+# Earth under plants and the relief of pebbles under water.
+HALF = {'brown_mud_leaves_01-c': 512, 'brown_mud_leaves_01-n': 512, 'clean_pebbles-n': 512}
+def one(job):
+    name, to, side, quality = job
+    out = '${small}/' + to + '.avif'
+    if os.path.exists(out) and os.path.getmtime(out) > os.path.getmtime('${from}/' + name + '.webp'): return
+    p = Image.open('${from}/' + name + '.webp').convert('RGB')
+    (p if p.width == side else p.resize((side, side), Image.LANCZOS)).save(out, quality=quality, subsampling='4:4:4', speed=4)
+with ThreadPoolExecutor(4) as pool: list(pool.map(one, [('signs', 'signs', 4096, 70)] + [('surfaces/' + f + '-' + k, f + '-' + k, HALF.get(f + '-' + k, 1024), 60) for f in sys.argv[1:] for k in 'cn']))
+`, ...own]);
+const pictures = own.flatMap((f) => ['c', 'n'].map((k) => [`${f}-${k}`, [new Uint8Array(readFileSync(`${small}/${f}-${k}.avif`)), 1]] as const));
+writeFileSync(`${to}/surfaces.ktx2`, sealed(packed({}, { ...Object.fromEntries(pictures), signs: [new Uint8Array(readFileSync(`${small}/signs.avif`)), 1] }), (b) => deflateSync(b, { level: 9 })));
 writeFileSync('src/landmarks/worn.json', `${JSON.stringify(files, null, 2)}\n`);
 const all = readdirSync(to, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => statSync(`${f.parentPath}/${f.name}`).size);
-console.log(`${to}: ${LOTS.length} towers, ${files.length} surfaces, ${all.length} files, ${(all.reduce((a, b) => a + b, 0) / 1e6).toFixed(1)} MB`);
+console.log(`${to}: ${LOTS.length} towers, ${own.length} of ${files.length} surfaces, ${all.length} files, ${(all.reduce((a, b) => a + b, 0) / 1e6).toFixed(1)} MB`);

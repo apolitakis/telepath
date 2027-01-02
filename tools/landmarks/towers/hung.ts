@@ -195,12 +195,13 @@ function hall(m: Mason): void {
     const sag = (u: number, v: number): P3 => [-10.5 + 21 * u, HALL - 0.6 - 3.4 * Math.sin(u * Math.PI) ** 0.9 * (0.55 + 0.45 * Math.sin(v * Math.PI)), -19 + 38 * v];
     const [nu, nv] = [12, 18];
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-      const hole = (i < 3 && j > 10 && j < 15) || (i > 8 && j > 2 && j < 7);
+      const open = (a: number, b: number): boolean => (a >= 0 && a < 3 && b > 10 && b < 15) || (a > 8 && a < nu && b > 1 && b < 6);
+      const hole = open(i, j);
       const q = [sag(i / nu, j / nv), sag((i + 1) / nu, j / nv), sag((i + 1) / nu, (j + 1) / nv), sag(i / nu, (j + 1) / nv)];
       if (!hole) m.pane(q[0], q[1], q[2], q[3]);
       m.use('steel', 0xa2abb0, { dirt: 0.12 });
-      if (i < nu) m.beam(q[0], q[1], 0.07, 0.14, 0, 0);
-      m.beam(q[0], q[3], 0.05, 0.1, 0, 0);
+      if (!hole || !open(i, j - 1)) m.beam(q[0], q[1], 0.07, 0.14, 0, 0);
+      if (!hole || !open(i - 1, j)) m.beam(q[0], q[3], 0.05, 0.1, 0, 0);
     }
     // The underside of the floor around it, for those who stand in the square.
     m.use('metal', 0x9aa3a8, { dirt: 0.15 }).plate(rect(-EDGE, zs, EDGE, ze), HALL - 0.6, [well], false);
@@ -212,8 +213,8 @@ function hall(m: Mason): void {
     m.use('steel', 0x8e979c, { dirt: 0.2 }).wall(rect(-EDGE, zs, EDGE, ze), HALL - 0.6, HALL + 0.05);
     m.light(RED, 2.6, 2).wall(rect(-EDGE - 0.02, zs - 0.02, EDGE + 0.02, ze + 0.02), HALL - 0.35, HALL - 0.22);
   });
-  // Two escalators through the belly, at a slant, as the spirits of the place asked.
-  for (const [s, z] of [[-1, 7.5], [1, -9]]) m.put(0, 0, z, 0, () => moving(m, s));
+  // Two escalators through the belly, past the masts, at a slant, as the spirits of the place asked.
+  for (const [s, z] of [[-1, 5.6], [1, -12.9]]) m.put(0, 0, z, 0, () => moving(m, s));
 }
 /** An escalator from the square up to the hall, 16 meters at once. */
 function moving(m: Mason, s: number): void {

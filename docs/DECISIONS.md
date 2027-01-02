@@ -395,6 +395,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The Loop and The Crown stand in the square mile,** before Alex has picked, since both change the skyline and both have a hall a mission could use. To take one out, delete its entry in `LOTS`, `src/content/mile/lots.ts`
 - **Floating Garden is the third,** north of the crossing. Flying is what Alex likes best so far, and its garden has a hole of 26 meters to fly up through
 - **The Twist is the fourth,** east of the crossing. The gap between its halves turns as it rises, so flying up through it from the lobby to the sky is a way of its own, past five bridges and a cloud of glass leaves
+- **All six are in,** since Alex said so on 2 January. Hung House is open underneath, and its escalators lead flyers through the glass belly into a hall of twelve floors. Ten Thousand Rooms has alleys with lanterns between its shafts. Its open room can only be seen through the window so far
+- **Room for them came from the landmarks' own files:** surfaces that the night city already has aren't sent twice, light goes in steps of 3.5 percent, and the boxes for the rules are packed to a quarter
 - **Each has a strange way in.** One of the three holes in The Loop's floor has no glass, so you fly up into the hall from below. The Crown's club has a door to the ledge with the eagles
 - **Towers around them are lower,** within 300 meters, so that they can be seen from the street and the air
 - **Skyline, the time trial, is 3 to 4 seconds shorter for each medal,** because lower neighbors make it faster
@@ -406,6 +408,18 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Parks, shrines, markets and playgrounds got theirs too,** in `src/content/mile/places.ts`: wishing walls where three wire fences stood for them, rows of stone men, moles to ride, fortune tellers at the gates, a whole row of machines at the fairground
 - **Tents only where an alley is wider than three meters.** Kagura's and Lower Town's are one meter wide
 - Undo in the tables of `src/content/city/sidewalks.ts` and in `places.ts`
+
+## Speed
+
+- **Nothing was taken out of the picture.** Graphics Quality has six levels, and High is the game exactly as it started before, so only who chooses another level sees a change. Alex asked for the lists first, and the coordinator said to go ahead with defaults left alone
+- **A level sets fifteen options and leaves the others.** Crowd Density stays out, because it only applies after a restart. Texture Quality is in, and its Low saves a little more after a restart
+- **Low and Lowest keep the light in the haze and a still reflection.** Without them the street was dark and flat, which is another game and not a lower setting
+- **No setting for shadows of what moves.** Switching them off gave under 1 ms, and that was before the crowd's shadows became one draw each
+- **A far person is about three draws, not ten, and looks exactly as before.** Alex allowed the push on 2 January if nothing looks different without choosing a faster setting. One draw for a whole body moved a few dozen pixels a picture, on hair and where layers meet. So its parts are drawn in runs in the file's order with the hair between them, and the pictures match main's to within what main differs from itself. The numbers are in `docs/SPEED.md`
+- **Lighter far people are a setting, Character Detail,** and not the default. Low draws each in one piece, with a third of its triangles from 20 m and a tenth from 45 m, and a sixth in its shadow. Performance, Low and Lowest choose it. Undo with `bodies` in `src/app/settings.ts`
+- **Shadows of the nearest bodies keep every triangle.** By day a lighter outline left a patch of light on a guard's hip
+- **The check draws with the Mac's own chip on a Mac.** In software its browser part never finished there
+- **What it was measured with, and what is left:** `docs/SPEED.md`
 
 ## 2 January 2027: a railway you can ride
 

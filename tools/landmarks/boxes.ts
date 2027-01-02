@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import type { About } from '../../src/landmarks/file.ts';
 import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
 import { opened } from '../../src/landmarks/pack.ts';
@@ -14,7 +15,17 @@ const TALL = 7;
 /** Steps of what isn't level. A tower that turns has a wall of its own at every height, so its steps are larger: 1 m there is 20 cm to the side. */
 const STEPS: Record<string, number> = { twist: 1 };
 /** How far walls stand out from their glass, so that one meets the steel and the brick and not the pane behind them. */
-const OUT: Record<string, number> = { loop: 0.62, crown: 0.45, halo: 0.45, twist: 0.3 };
+const OUT: Record<string, number> = { loop: 0.62, crown: 0.45, halo: 0.45, twist: 0.3, hung: 0.85, rooms: 0.01 };
+/** Panes at least this high are walls too, and stand behind the same steel. Those of an escalator aren't. */
+const PANES: Record<string, number> = { loop: 4.2, hung: 3.5 };
+/** Stairs in cages and lifts in lattice, which nobody can enter above the ground, as the blocks they fill. */
+const FILLED: Record<string, readonly (readonly number[])[]> = {
+  hung: [[-18, 144], [0, 176], [18, 112]].flatMap(([mid, top]) => [[27.6, 3.8, mid - 7.4, 32.8, top, mid + 7.6], [-32.8, 3.8, mid - 7.6, -27.6, top, mid + 7.4]]),
+};
+/** Where a tower is open steelwork: between these heights, walls are as fine as half a meter. */
+const COARSE: Record<string, readonly (readonly [from: number, to: number])[]> = { hung: [[62, 190]] };
+/** Things of many small pieces, as a few blocks. */
+const PLAIN: Record<string, readonly (readonly number[])[]> = { crane: [[-1.4, 0, -1.4, 1.4, 1.6, 1.4], [-0.9, 1.6, -0.6, 0.9, 4.6, 2.1]], desk: [[-0.9, 0, -0.4, 0.9, 0.78, 0.4]] };
 /** Parts that give way, and those that are only a stem for whoever walks into them. */
 const SOFT = /grass|tuft|leaf|wash|lantern|car|bush|flood|spot|tube|palm|reed|^up$/, STEM = /tree|maple|pine/;
 /** Steel in front of glass, which the wall already reaches, and water. */
@@ -44,6 +55,10 @@ for (const id of process.argv.slice(2)) {
       for (let o = 0; o <= out; o += 0.155) dot(x + n[0] * o, y + n[1] * o, z + n[2] * o);
     }
   };
+  /** The five sides of a block that one can touch. */
+  const block = ([x0, y0, z0, x1, y1, z1]: readonly number[], each: (p: V, q: V, r: V) => void): void => {
+    for (const [a, b, c, d] of [[[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]]] as [V, V, V, V][]) { each(a, b, c); each(a, c, d); }
+  };
   const mesh = (name: string, each: (p: V, q: V, r: V, n: V) => void): void => {
     const [p, ix, n] = [lists[`${name} p`], lists[`${name} i`], lists[`${name} n`]];
     if (!ix) return;
@@ -52,18 +67,19 @@ for (const id of process.argv.slice(2)) {
   };
   const out = OUT[id] ?? 0, steps = STEPS[id] ?? 0.5;
   about.sections.forEach(({ name }, i) => { if (!(out && SKIN.has(name))) mesh(`section${i}`, (p, q, r) => tri(p, q, r)); });
-  // Tall panes are walls of glass, and stand behind the same steel.
-  mesh('panes', (p, q, r, n) => tri(p, q, r, id === 'loop' && Math.max(p[1], q[1], r[1]) - Math.min(p[1], q[1], r[1]) > 4.2 ? out : 0, n));
+  mesh('panes', (p, q, r, n) => tri(p, q, r, Math.max(p[1], q[1], r[1]) - Math.min(p[1], q[1], r[1]) > (PANES[id] ?? 1e9) && (id !== 'hung' || Math.max(Math.abs(p[0]), Math.abs(p[2])) > 24) ? out : 0, n));
   const [wp, wn, wi] = [lists['windows position'], lists['windows normal'], lists['windows index']];
   if (wi) for (let k = 0; k < wi.length; k += 3) {
     const at = (j: number): V => [wp[wi[j] * 3], wp[wi[j] * 3 + 1], wp[wi[j] * 3 + 2]];
     tri(at(k), at(k + 1), at(k + 2), out, [wn[wi[k] * 3], wn[wi[k] * 3 + 1], wn[wi[k] * 3 + 2]]);
   }
+  for (const [x0, y0, z0, x1, y1, z1] of FILLED[id] ?? []) for (let x = x0 + C / 2; x < x1; x += C) for (let z = z0 + C / 2; z < z1; z += C) for (let y = y0 + C / 2; y < y1; y += C) dot(x, y - 1e-3 + C / 2, z);
   let from = 0;
   about.parts.forEach(({ name, many, far }, i) => {
     const stem = STEM.test(name);
-    if (!SOFT.test(name)) for (let k = from; k < from + many; k++) {
+    if (!SOFT.test(name) && !(id === 'hung' && name === 'frame')) for (let k = from; k < from + many; k++) {
       const w = lists.where, to = ([x, y, z]: V): V => [0, 1, 2].map((r) => w[k * 12 + r] * x + w[k * 12 + 3 + r] * y + w[k * 12 + 6 + r] * z + w[k * 12 + 9 + r]) as unknown as V;
+      if (PLAIN[name]) { for (const b of PLAIN[name]) block(b, (p, q, r) => tri(to(p), to(q), to(r))); continue; }
       if (stem) { const a: V[] = [[-0.15, 0, 0], [0.15, 0, 0], [0.15, 4, 0], [-0.15, 4, 0]]; tri(to(a[0]), to(a[1]), to(a[2])); tri(to(a[0]), to(a[2]), to(a[3])); continue; }
       const heavy = lists[`part${i} i`].length > 6000 && far === 'own';
       mesh(`part${i}${heavy ? ' far' : ''}`, (p, q, r) => tri(to(p), to(q), to(r)));
@@ -100,6 +116,14 @@ for (const id of process.argv.slice(2)) {
     const [of, to] = [row(a + da, c + dc), row(a, c)];
     let last = -1e9;
     for (let b = 0; b < ny; b++) { if (shut[of + b] === 2) last = b; if (b - last < TALL) air[to + b] = 1; }
+  }
+  for (const [y0, y1] of COARSE[id] ?? []) for (let c = 0; c + 1 < nz; c += 2) for (let a = 0; a + 1 < nx; a += 2) {
+    const four = [row(a, c), row(a + 1, c), row(a, c + 1), row(a + 1, c + 1)];
+    for (let b = Math.round(y0 / C); b < Math.min(ny, Math.round(y1 / C)); b++) {
+      if (four.every((of) => air[of + b])) continue;
+      const top = Math.max(...four.map((of) => full[of + b]));
+      for (const of of four) { air[of + b] = 0; full[of + b] = top; }
+    }
   }
   if (process.env.SLICE) { // SLICE=y,x0,z0,x1,z1 draws a layer as letters
     const [y, x0, z0, x1, z1] = process.env.SLICE.split(',').map(Number);
@@ -162,9 +186,15 @@ for (const id of process.argv.slice(2)) {
     const [y0, y1] = s.split(' ').map(Number);
     if (y1 > y0) boxes.push([Math.round((a * C - ex) * 100), y0, Math.round((c * C - ez) * 100), Math.round(((a + w) * C - ex) * 100), y1, Math.round(((c + d) * C - ez) * 100)]);
   }
-  // Corner by corner as whole centimeters from the middle of the lot, 100 m added so that none is below zero.
-  const words = Uint16Array.from(boxes.toSorted((p, q) => p[1] - q[1]).flatMap((b) => b.map((v, k) => (k % 3 === 1 ? v : v + 10000))));
+  // Each number in a row of its own, as small steps, which packs to a sixth. `corners` in src/content/mile/lots.ts reads it.
+  const rows = new Uint8Array(boxes.length * 12);
+  const all = boxes.toSorted((p, q) => p[1] - q[1] || p[4] - q[4] || p[2] - q[2] || p[0] - q[0]);
+  all.forEach((b, i) => b.forEach((v, k) => {
+    const d = k > 2 ? v - b[k - 3] : i ? v - all[i - 1][k] : v, u = (d << 1) ^ (d >> 31);
+    if (u > 65535) throw new Error(`${id}: a box too large to pack`);
+    rows[2 * k * boxes.length + i] = u & 255; rows[(2 * k + 1) * boxes.length + i] = u >> 8;
+  }));
   mkdirSync('src/content/mile/lots', { recursive: true });
-  writeFileSync(`src/content/mile/lots/${id}.json`, `{ "boxes": "${Buffer.from(words.buffer).toString('base64')}" }\n`);
+  writeFileSync(`src/content/mile/lots/${id}.json`, `{ "boxes": "${deflateSync(rows, { level: 9 }).toString('base64')}" }\n`);
   console.log(`${id}: ${boxes.length} boxes`);
 }

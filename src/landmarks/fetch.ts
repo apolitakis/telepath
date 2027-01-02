@@ -1,5 +1,6 @@
 import { ImageBitmapLoader, LinearMipmapLinearFilter, SRGBColorSpace, Texture, Vector3, type DataArrayTexture, type WebGLRenderer } from 'three';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+import { picturesIn, unpacked } from '../render/files.ts';
 import type { About } from './file.ts';
 import { pictures } from './material.ts';
 import { opened, type List } from './pack.ts';
@@ -9,17 +10,27 @@ import { whole } from './thin.ts';
 const LOOSE = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
 const loader = (more = {}): ImageBitmapLoader => new ImageBitmapLoader().setOptions({ ...LOOSE, ...more });
 
+let sheet: Promise<Record<string, List>> | undefined;
+/** The game's one file of pictures: surfaces and signs. */
+const inOne = (data: string): Promise<Record<string, List>> => (sheet ??= fetch(`${data}surfaces.ktx2`).then((r) => r.arrayBuffer()).then((b) => opened<object>(b)).then((o) => o.lists));
+const avif = (list: List): Blob => new Blob([list as Uint8Array<ArrayBuffer>], { type: 'image/avif' });
+
 /** The photographs that landmarks wear, out of the folder `data`, `side` pixels wide: color, and normal with roughness. The game has them in one file. */
 export async function fetchSurfaces(renderer: WebGLRenderer, data: string, side: number, step: (much: number) => void = () => {}): Promise<[DataArrayTexture, DataArrayTexture]> {
   const size = { resizeWidth: side, resizeHeight: side, resizeQuality: 'high' } as const;
   const from = loader(size);
-  const pack = layers.packed ? (await opened<object>(await (await fetch(`${data}surfaces.ktx2`)).arrayBuffer())).lists : null;
-  const open = (name: string): Promise<ImageBitmap> => (pack ? createImageBitmap(new Blob([pack[name] as Uint8Array<ArrayBuffer>], { type: 'image/avif' }), { ...LOOSE, ...size }) : from.loadAsync(`${data}surfaces/${name}.webp`));
+  const pack = layers.packed ? await inOne(data) : null;
+  const open = async (file: string): Promise<ImageBitmap[]> => {
+    if (!pack) return Promise.all(['c', 'n'].map((k) => from.loadAsync(`${data}surfaces/${file}-${k}.webp`)));
+    // What the night city wears as well lies with its surfaces.
+    const two = pack[`${file}-c`] ? ['c', 'n'].map((k) => avif(pack[`${file}-${k}`])) : picturesIn(await unpacked(await (await fetch(`${data}../night/${file}.glb`)).arrayBuffer()));
+    return Promise.all(two.map((b) => createImageBitmap(b, { ...LOOSE, ...size })));
+  };
   const both: [DataArrayTexture, DataArrayTexture] = [pictures(side, true), pictures(side, false)];
   for (const t of both) { t.source.dataReady = false; t.needsUpdate = true; renderer.initTexture(t); }
   let left = layers.files.length;
   await Promise.all(layers.files.map(async (file, layer) => {
-    const pair = await Promise.all(['c', 'n'].map((k) => open(`${file}-${k}`)));
+    const pair = await open(file);
     left--;
     pair.forEach((image, k) => {
       const source = new Texture(image as unknown as HTMLImageElement);
@@ -36,7 +47,7 @@ export async function fetchSurfaces(renderer: WebGLRenderer, data: string, side:
 
 /** Every sign of the landmarks on one sheet. */
 export async function fetchSigns(data: string): Promise<Texture> {
-  const t = new Texture((await loader().loadAsync(`${data}signs.webp`)) as unknown as HTMLImageElement);
+  const t = new Texture((layers.packed ? await createImageBitmap(avif((await inOne(data)).signs), LOOSE) : await loader().loadAsync(`${data}signs.webp`)) as unknown as HTMLImageElement);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 16;
   t.minFilter = LinearMipmapLinearFilter;

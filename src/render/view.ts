@@ -11,7 +11,7 @@ import { blockMesh, flat, paintBlock } from './block.ts';
 import { Bones } from './bones.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
-import { Finish } from './finish.ts';
+import { Finish, sampled } from './finish.ts';
 import { Flier } from './flier.ts';
 import { FLAT } from './street-life.ts';
 import { clouds } from './smoke.ts';
@@ -19,7 +19,7 @@ import { warps } from './lucid.ts';
 import { pace } from '../sim/lucid.ts';
 import { Guns } from './guns.ts';
 import { loadHands } from './hand-skin.ts';
-import { loadPeople } from './real.ts';
+import { lighter, loadPeople } from './real.ts';
 import { Hands, tempo } from './hands.ts';
 import { arriving } from './files.ts';
 import { loadLetters } from './signage.ts';
@@ -258,7 +258,7 @@ export class View {
     const [light, , , , , dress, , lots] = await Promise.all([
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
-      arriving.of(loadHands(), 5), night ? loadPeople() : null,
+      arriving.of(loadHands(), 5), night ? loadPeople(this.renderer) : null,
       night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
@@ -432,6 +432,7 @@ export class View {
 
   /** How much of the light map's work is still to do. Called once a frame before drawing. */
   private fit(): void {
+    sampled(this.wet.target, this.settings.msaa);
     const [w, h] = [innerWidth, innerHeight];
     const ratio = Math.min(devicePixelRatio, [1, 1.5, 2][this.settings.detail]) * (this.settings.detail === 0 ? 0.8 : 1) * this.scale;
     const fine = ratio * this.finish.larger;
@@ -618,22 +619,30 @@ export class View {
     Bones.moved();
     if (this.night) {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
-      stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
-      stage.city!.look(this.camera.position, this.seen, this.wet.y);
-      stage.city!.traffic.update(now, this.camera.position, this.seen, this.wet.y, this.settings.traffic);
-      stage.city!.stream?.update(this.camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value, now - 2 * DT);
+      // Without the second picture of the city, nothing is kept for it either: the ground it would be mirrored in lies far out of sight.
+      const mirrors = this.settings.mirrors > 0;
+      lighter.on = this.settings.bodies === 0;
+      const under = mirrors ? this.wet.y : -1e9;
+      stage.props.update(this.camera.position, this.seen, under, [0.006, 0.0025, 0.001][this.settings.things]);
+      stage.city!.look(this.camera.position, this.seen, under);
+      stage.city!.traffic.update(now, this.camera.position, this.seen, under, this.settings.traffic);
+      stage.city!.stream?.update(this.camera.position, this.seen, under, this.settings.things, shared.time.value, now - 2 * DT);
       if (stage.lots) {
         stage.lots.enter(this.renderer, this.scene, [...stage.standing, this.day], this.camera.position, this.settings.landmarks, seconds);
-        stage.lots.look(this.camera.position, this.seen, this.wet.y, this.settings.landmarks, seconds);
+        stage.lots.look(this.camera.position, this.seen, under, this.settings.landmarks, seconds);
       }
-      this.soak();
+      if (mirrors) this.soak();
+      else wet.wetOn.value = 0;
       wardrobe.settle(ROOM[this.settings.pictures], first || this.still);
       stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
+      // The second picture has just worked out where everything stands, and nothing has moved since.
+      this.scene.matrixWorldAutoUpdate = !mirrors;
     }
     // From a few districts away the crossing is its towers, which are drawn with the city's. What mirrors it still needs the rest.
     const away = !!stage.area.mile && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
     if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = false;
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
+    this.scene.matrixWorldAutoUpdate = true;
     if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = true;
   }
 }

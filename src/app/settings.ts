@@ -45,14 +45,18 @@ export const SETTINGS = {
   invert: { label: 'Invert Y-Axis', group: 'Controls', levels: OFF_ON, start: 0 },
   help: { label: 'Aim Assist', group: 'Controls', levels: OFF_HIGH, start: 1, tip: 'Snaps your aim to targets near the crosshair.' },
 
+  quality: { label: 'Graphics Quality', group: 'Video', levels: ['Lowest', 'Low', 'Performance', 'Balanced', 'High', 'Ultra', 'Custom'], start: 4, tip: 'Sets the options below to suit slower or faster hardware.' },
   fov: { label: 'Field of View', group: 'Video', levels: { min: 70, max: 110, step: 5, unit: '°' }, start: 90 },
   detail: { label: 'Resolution Scale', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Lower this first if the frame rate drops.' },
   pictures: { label: 'Texture Quality', group: 'Video', levels: ['Low', 'Medium', 'High', 'Ultra'], start: 2, tip: 'Sharpness of props near you. Each level uses more video memory. Low saves more after a restart.' },
   edges: { label: 'Anti-Aliasing', group: 'Video', levels: ['Off', 'On', 'Supersampled'], start: 1, tip: 'Smooths jagged edges. Supersampled renders above screen resolution.' },
+  msaa: { label: 'MSAA', group: 'Video', levels: ['Off', '2x', '4x'], start: 2, tip: 'Smooths edges as they are drawn. Costs most at a high resolution.' },
   glow: { label: 'Bloom', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Glow around neon and bright lights.' },
   smoke: { label: 'Volumetric Fog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of steam, smoke and mist.' },
+  air: { label: 'Volumetric Lighting', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Quality of light in haze and of shading in corners.' },
   shade: { label: 'Sun Shadows', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Sharpness of shadows by day, and how smoothly they move.' },
   smog: { label: 'Smog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Density of the haze over the city.' },
+  mirrors: { label: 'Reflections', group: 'Video', levels: ['Static', 'Real-Time'], start: 1, tip: 'Real-Time draws the city a second time for wet ground.' },
   water: { label: 'Reflection Quality', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of reflections in puddles and water.' },
   sparks: { label: 'Particle Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of particles from powers.' },
   damage: { label: 'Environment Damage', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Detail of broken ground and debris, and how much of it stays.' },
@@ -62,6 +66,7 @@ export const SETTINGS = {
   rooms: { label: 'Building Interiors', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which rooms behind windows are modeled. Low keeps them flat.' },
   landmarks: { label: 'Landmark Detail', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which parts of landmark towers are modeled, and reflections inside them.' },
   crowd: { label: 'Crowd Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of people on the streets. Applies after a restart.' },
+  bodies: { label: 'Character Detail', group: 'Video', levels: ['Low', 'High'], start: 1, tip: 'Detail of people far from you and of their shadows.' },
   traffic: { label: 'Traffic Density', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Number of flying cars and the distance at which they are detailed.' },
   fps: { label: 'FPS Counter', group: 'Video', levels: ['Off', 'On', 'Detailed'], start: 1, tip: 'Shows the frame rate in the top right corner.' },
 
@@ -79,6 +84,33 @@ export const SETTINGS = {
 export type SettingName = keyof typeof SETTINGS;
 export type Settings = Record<SettingName, number>;
 
+/**
+ * What each level of Graphics Quality sets, in the order of its names. An option a level doesn't name is as the game starts with it, so High,
+ * which is how the game starts, names none. A new option that costs frames gets a line here. The measurements behind them are in `docs/SPEED.md`.
+ */
+export const PRESETS: readonly Partial<Record<SettingName, number>>[] = [
+  { detail: 0, edges: 0, msaa: 0, mirrors: 0, air: 0, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 0, landmarks: 0, bodies: 0, sparks: 0, traffic: 0, damage: 0 },
+  { detail: 0, msaa: 0, mirrors: 0, air: 0, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 0, landmarks: 0, bodies: 0, sparks: 0, traffic: 1, damage: 1 },
+  { detail: 1, msaa: 0, air: 1, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 1, landmarks: 0, bodies: 0 },
+  { detail: 1 },
+  {},
+  { edges: 2, water: 2, smoke: 2, things: 2, towers: 2, rooms: 2, pictures: 3, sparks: 2 },
+];
+const PRESET_SETS = [...new Set(PRESETS.flatMap((p) => Object.keys(p)))] as SettingName[];
+
+/** Which level of Graphics Quality these options are, or Custom. */
+function qualityOf(settings: Settings): number {
+  const at = PRESETS.findIndex((p) => PRESET_SETS.every((k) => settings[k] === (p[k] ?? SETTINGS[k].start)));
+  return at < 0 ? PRESETS.length : at;
+}
+
+/** Call after an option has changed: a level of Graphics Quality sets its options, and any of those names the level again. */
+export function settle(settings: Settings, changed: SettingName): void {
+  const level = PRESETS[changed === 'quality' ? settings.quality : -1];
+  if (level) for (const k of PRESET_SETS) settings[k] = level[k] ?? SETTINGS[k].start;
+  settings.quality = qualityOf(settings);
+}
+
 const KEY = 'telepath.settings';
 
 export function loadSettings(override: Record<string, number> = {}): Settings {
@@ -89,7 +121,13 @@ export function loadSettings(override: Record<string, number> = {}): Settings {
   } catch {
     // No storage in this frame, so every visit starts fresh.
   }
-  for (const [k, v] of Object.entries(override)) if (k in out) out[k as SettingName] = within(k as SettingName, v);
+  // An address can name a level, and then change single options of it.
+  if ('quality' in override) {
+    out.quality = within('quality', override.quality);
+    settle(out, 'quality');
+  }
+  for (const [k, v] of Object.entries(override)) if (k in out && k !== 'quality') out[k as SettingName] = within(k as SettingName, v);
+  out.quality = qualityOf(out);
   return out;
 }
 

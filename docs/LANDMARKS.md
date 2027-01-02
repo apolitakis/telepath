@@ -1,6 +1,6 @@
 # Landmarks
 
-Six towers to visit, each drawn from a real one, on a viewer page of their own. The Loop, The Crown, Floating Garden and The Twist also stand in the game's city. The other two are on the viewer page only, and their blocks are kept free. Alex hasn't picked any yet, and a pick from Alex goes first.
+Towers to visit, each drawn from a real one, on a viewer page of their own. The first six also stand in the game's city, since Alex liked all of them on 2 January 2027 and asked for ten more.
 
 | Tower | Drawn from | Kept from the real one | Where you can go |
 |---|---|---|---|
@@ -21,8 +21,8 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 | `node tools/landmarks/shot.ts crown 4` | A picture of one of its places, into `out/landmarks/shots`. Or `x,y,z,tx,ty,tz,fov` for any place |
 | `node tools/landmarks/page.ts` | Tries the page like a visitor: keys, controller and phone. `npx vitest run tests/landmarks` walks in four directions from every place. `npm run check` never opens this page, so run it after a change to `src/landmarks` |
 | `node tools/landmarks/ship.ts` | The page as a folder, `out/landmarks/site` |
-| `node tools/landmarks/boxes.ts loop crown halo twist` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
-| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`, with all surfaces in one of them as AVIF and the light of each tower in coarser steps (`src/landmarks/thin.ts`), which takes 4 MB off three towers and can't be seen. After that, too |
+| `node tools/landmarks/boxes.ts loop crown halo twist hung rooms` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
+| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`, with all surfaces in one of them as AVIF and the light of each tower in coarser steps (`src/landmarks/thin.ts`), which halves the file and can't be seen. Surfaces that the night city wears too come from `public/night`, and the signs lie with the rest. After that, too |
 | `python3 tools/landmarks/signs.py`, `surfaces.py` | The signs and the scanned surfaces again |
 
 `npm run dev`, then `/landmarks.html#crown-5`, opens the fifth place of a tower.
@@ -49,7 +49,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 2. `node tools/landmarks/boxes.ts <id>`, then `node tools/landmarks/game.ts`
 3. `npx vitest run tests/lots tests/trials tests/traffic tests/mile`. A tower in the way of a flying course fails there by name
 
-- **Rules:** `boxes.ts` cuts the tower into cells of 25 cm, fills them from outside with somebody's body, and keeps the boxes around what that body can reach. So every room with a way in can be entered, and closed ones cost nothing
+- **Rules:** `boxes.ts` cuts the tower into cells of 25 cm, fills them from outside with somebody's body, and keeps the boxes around what that body can reach. So every room with a way in can be entered, and closed ones cost nothing. A tower of open steelwork makes too many boxes, 64,000 for Hung House at first. `FILLED`, `PLAIN` and `COARSE` there bring that down, and about 25,000 is the most so far
 - **Plan:** houses on the lot go after the whole city is laid out, so nothing else moves. Towers around it are lower (`under`), so that one sees it
 - **Picture:** `src/render/lots.ts`. Their light was measured at night. By day `lit()` in `src/landmarks/material.ts` turns the street's lamps down and adds the sky, and rooms keep their lamps
 - **From afar:** the large shapes get two lighter versions while loading, from 70 and from 350 meters on (`lighter` in `src/landmarks/standing.ts`). They keep their corners where the light changes, or the walls get blotches

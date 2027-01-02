@@ -1,7 +1,10 @@
+import { unzlibSync } from 'three/addons/libs/fflate.module.js';
 import { box, type Box } from '../shape.ts';
 import CROWN from './lots/crown.json' with { type: 'json' };
 import HALO from './lots/halo.json' with { type: 'json' };
+import HUNG from './lots/hung.json' with { type: 'json' };
 import LOOP from './lots/loop.json' with { type: 'json' };
+import ROOMS from './lots/rooms.json' with { type: 'json' };
 import TWIST from './lots/twist.json' with { type: 'json' };
 
 /**
@@ -9,7 +12,7 @@ import TWIST from './lots/twist.json' with { type: 'json' };
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'crown' | 'halo' | 'loop' | 'twist';
+  id: 'crown' | 'halo' | 'hung' | 'loop' | 'rooms' | 'twist';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -40,6 +43,14 @@ export const LOTS: readonly Lot[] = [
     id: 'twist', en: 'The Twist', ja: '捻塔', kind: 'Office Tower', at: [188, 64.5], half: [46, 53.5], high: 204, door: [-25, 49, -27], top: [12, -18, 191],
     hulls: [[-27, -29, 27, 29, 192]],
   },
+  {
+    id: 'hung', en: 'Hung House', ja: '吊楼', kind: 'Bank', at: [-185, -64.5], half: [43, 53.5], high: 192, door: [20, 45, 24], top: [12, 6.5, 177.7],
+    hulls: [[-28, -30, 28, -9, 148, 12], [-28, -9, 28, 9, 180, 12], [-28, 9, 28, 30, 116, 12]],
+  },
+  {
+    id: 'rooms', en: 'Ten Thousand Rooms', ja: '満室', kind: 'Capsule Hotel', at: [298.5, -64.5], half: [47.5, 53.5], high: 165, door: [0, 42, 0], top: [-13, -13.5, 153],
+    hulls: [[-26, -26.5, -7, -7.5, 148], [6, -25, 25, -6, 117], [-24, 5.5, -5, 24.5, 104], [7.5, 8, 26.5, 27, 135]],
+  },
 ];
 
 /** The lot that something belongs to, if it lies on one. `more` is how far around it counts as well. */
@@ -55,26 +66,34 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high'>[], x: num
   }, high);
 }
 
-const FILES: Record<Lot['id'], string> = { crown: CROWN.boxes, halo: HALO.boxes, loop: LOOP.boxes, twist: TWIST.boxes };
+const FILES: Record<Lot['id'], string> = { crown: CROWN.boxes, halo: HALO.boxes, hung: HUNG.boxes, loop: LOOP.boxes, rooms: ROOMS.boxes, twist: TWIST.boxes };
 /** Reads base64 without the browser's help, since the rules run without one. */
-function numbers(text: string): Uint16Array {
+function bytes(text: string): Uint8Array {
   const code = new Uint8Array(128);
   [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, i) => (code[c.charCodeAt(0)] = i));
-  const long = Math.floor((text.replace(/=+$/, '').length * 3) / 4);
-  const bytes = new Uint8Array(long + (long % 2));
-  for (let i = 0, k = 0; k < long; i += 4) {
+  const out = new Uint8Array(Math.floor((text.replace(/=+$/, '').length * 3) / 4));
+  for (let i = 0, k = 0; k < out.length; i += 4) {
     const four = (code[text.charCodeAt(i)] << 18) | (code[text.charCodeAt(i + 1)] << 12) | (code[text.charCodeAt(i + 2) & 127] << 6) | code[text.charCodeAt(i + 3) & 127];
-    bytes[k++] = four >> 16;
-    if (k < long) bytes[k++] = (four >> 8) & 255;
-    if (k < long) bytes[k++] = four & 255;
+    out[k++] = four >> 16;
+    if (k < out.length) out[k++] = (four >> 8) & 255;
+    if (k < out.length) out[k++] = four & 255;
   }
-  return new Uint16Array(bytes.buffer);
+  return out;
+}
+/** Six numbers a box, in centimeters: its low corner as the step from the box before, and its size. tools/landmarks/boxes.ts packs them, number by number and low bytes first. */
+function corners(text: string): Int32Array {
+  const raw = unzlibSync(bytes(text)), many = raw.length / 12;
+  const out = new Int32Array(many * 6);
+  for (let i = 0; i < many; i++) for (let k = 0; k < 6; k++) {
+    const u = raw[2 * k * many + i] | (raw[(2 * k + 1) * many + i] << 8), v = (u >>> 1) ^ -(u & 1);
+    out[i * 6 + k] = k > 2 ? out[i * 6 + k - 3] + v : i ? out[i * 6 + k - 6] + v : v;
+  }
+  return out;
 }
 /** Everything solid on a lot, from tools/landmarks/boxes.ts: walls, floors and roofs as upright boxes, and the ground under them. */
 export function lotBoxes({ id, at: [x, z], half: [w, d] }: Lot): Box[] {
-  const n = numbers(FILES[id]);
+  const n = corners(FILES[id]);
   const out: Box[] = [box(x - w, -0.5, z - d, x + w, 0, z + d, 'paving', { hidden: true })];
-  const [ox, oz] = [x - 100, z - 100];
-  for (let i = 0; i < n.length; i += 6) out.push(box(ox + n[i] / 100, n[i + 1] / 100, oz + n[i + 2] / 100, ox + n[i + 3] / 100, n[i + 4] / 100, oz + n[i + 5] / 100, 'plaster2', { hidden: true }));
+  for (let i = 0; i < n.length; i += 6) out.push(box(x + n[i] / 100, n[i + 1] / 100, z + n[i + 2] / 100, x + n[i + 3] / 100, n[i + 4] / 100, z + n[i + 5] / 100, 'plaster2', { hidden: true }));
   return out;
 }

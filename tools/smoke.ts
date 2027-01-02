@@ -5,9 +5,12 @@
 import { preview } from 'vite';
 import { launch, pretendPad, watchForProblems } from './browser.ts';
 
-/** The street is drawn twice: once for the eye, once for what lies in the puddles. */
-const MAX_DRAWS = 500;
-const MAX_TRIANGLES = 9_000_000;
+/**
+ * The street is drawn twice: once for the eye, once for what lies in the puddles. With its garden, terrace and furnished bank the plaza
+ * stands at 512 draws and 9.02 million triangles where a quick machine stops walking, and a slow one walks on to where it shows less.
+ */
+const MAX_DRAWS = 560;
+const MAX_TRIANGLES = 9_500_000;
 /** Most of it is the crossing itself. The streets around it stand at 9 to 14 million. */
 const MAX_ON_THE_CROSSING = 21_000_000;
 /** Nothing here is looked at, so keep the pictures cheap. */
@@ -73,6 +76,8 @@ async function withKeys(): Promise<void> {
   await until('Enter does not open the settings', () => document.querySelector('.tabs') !== null);
   await page.keyboard.press('KeyE');
   await until('E does not change the tab', () => window.telepath!.pages.tab === 'Controls');
+  // A menu ignores Esc for a fifth of a second after it opens, and a quick machine gets here sooner than that.
+  await page.waitForTimeout(250);
   await page.keyboard.press('Escape');
   await until('Esc does not lead back to the pause menu', () => window.telepath!.pages.open === 'pause' && !window.telepath!.controls.active);
   // Esc closes the menu too, also in a browser that keeps the mouse for a while after it.
@@ -148,7 +153,8 @@ async function withAController(): Promise<void> {
 async function onTheOtherMap(): Promise<void> {
   const page = await browser.newPage({ viewport });
   const seen = watchForProblems(page);
-  await page.goto(`${url}?map=crossing&set=detail:0,smoke:0&lesson=none&manual`);
+  // As a player opens it: with `manual` the game skips what it does behind the loading screen, and an error there once kept everybody out for hours.
+  await page.goto(`${url}?map=crossing&set=detail:0,smoke:0&lesson=none`);
   await page.waitForFunction(() => window.telepath !== undefined, null, { timeout: PATIENCE }).catch(() => void problems.push('the crossing does not open'));
   await page.evaluate(() => {
     window.telepath!.step(4);

@@ -4,7 +4,7 @@ import { TOWERS } from '../district-city.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { itemOf, type ItemId, stands } from '../city/sidewalks.ts';
-import { placeOf, solidsOf, themeOf, type Theme } from './places.ts';
+import { placeOf, solidsOf, themeOf, THEMES, type Theme } from './places.ts';
 import type { Landed, Stop } from '../traffic.ts';
 import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
 import { lotAt, lotBoxes, LOTS, under } from './lots.ts';
@@ -319,6 +319,13 @@ function lay(): Mile {
   const free = <T,>(list: T[], at: (one: T) => readonly [number, number, number, number]): T[] => list.filter((one) => { const [x0, z0, x1, z1] = at(one); return !lotAt((x0 + x1) / 2, (z0 + z1) / 2); });
   houses.splice(0, houses.length, ...free(houses, (h) => [h.x0, h.z0, h.x1, h.z1]).map(humble));
   open.splice(0, open.length, ...free(open, (o) => o.at));
+  // A kind of place that lost its only block to a landmark moves to the largest court, since there are many of those.
+  for (const theme of Object.keys(THEMES) as Theme[]) {
+    if (open.some((o) => o.theme === theme)) continue;
+    const room = ({ at: [x0, z0, x1, z1] }: Open): number => (x1 - x0) * (z1 - z0);
+    const court = open.filter((o) => o.kind !== 'parking' && o.theme === 'court').toSorted((a, b) => room(b) - room(a))[0];
+    if (court) court.theme = theme;
+  }
   // The road is one sheet with a hole in the middle, the blocks lie on it a curb higher.
   const [w, e, n, s] = [ns[0].at, ns[ns.length - 1].at, ew[0].at, ew[ew.length - 1].at];
   for (const [x0, z0, x1, z1] of [[w, n, e, -INNER], [w, INNER, e, s], [w, -INNER, -INNER, INNER], [INNER, -INNER, e, INNER]] as Rect[]) ground.push(box(x0, -0.5, z0, x1, ROAD, z1, 'road'));

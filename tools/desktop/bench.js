@@ -8,9 +8,10 @@
   // The game asks the window how large it is, so the window can say anything.
   let size = [innerWidth, innerHeight];
   const say = (name, value) => Object.defineProperty(window, name, { configurable: true, get: value });
-  const resize = (to) => {
-    size = to;
-    say('devicePixelRatio', () => 1);
+  // `dense` is how many of the screen's pixels the window counts as one, as on a laptop, so that Resolution Scale has what to scale.
+  const resize = (to, dense = 1) => {
+    size = to.map((v) => v / dense);
+    say('devicePixelRatio', () => dense);
     say('innerWidth', () => size[0]);
     say('innerHeight', () => size[1]);
   };
@@ -88,7 +89,7 @@
     };
 
     for (const to of load.sizes) {
-      resize(to);
+      resize(to, load.dense);
       for (const level of load.levels) {
         Object.assign(game.view.settings, level.set);
         for (const { name, at } of load.places) {

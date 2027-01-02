@@ -1,4 +1,4 @@
-import { GROUPS, SETTINGS, within, type Group, type Setting, type SettingName, type Settings } from '../app/settings.ts';
+import { GROUPS, SETTINGS, settle, within, type Group, type Setting, type SettingName, type Settings } from '../app/settings.ts';
 import { NAME } from '../content/name.ts';
 import { h } from './dom.ts';
 import { ACTIONS, keycap, padcap, prompt, type Action, type Device } from './prompts.ts';
@@ -217,6 +217,7 @@ export class Pages {
       fill: 'min' in levels ? () => (this.settings[name] - levels.min) / (levels.max - levels.min) : undefined,
       change: (by) => {
         this.settings[name] = within(name, this.settings[name] + by * ('min' in levels ? levels.step : 1));
+        settle(this.settings, name);
         this.onSet();
       },
     };
@@ -224,6 +225,7 @@ export class Pages {
 
   private reset(names: SettingName[]): void {
     for (const name of names) this.settings[name] = SETTINGS[name].start;
+    settle(this.settings, names[0]);
     this.onSet();
     this.draw();
   }

@@ -343,3 +343,15 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Towers around them are lower,** within 300 meters, so that they can be seen from the street and the air
 - **Skyline, the time trial, is 3 to 4 seconds shorter for each medal,** because lower neighbors make it faster
 - **No Off in their setting.** They would still be solid, and nobody should fly into a tower they can't see
+
+## Speed
+
+- **Nothing was taken out of the picture.** Graphics Quality has six levels, and High is the game exactly as it started before, so only who chooses another level sees a change. Alex asked for the lists first, and the coordinator said to go ahead with defaults left alone
+- **A level sets twelve options and leaves the others.** Crowd Density stays out, because it only applies after a restart
+- **Low and Lowest keep the light in the haze and a still reflection.** Without them the street was dark and flat, which is another game and not a lower setting
+- **No setting for shadows of what moves.** Switching them off gave under 1 ms, and that was before the crowd's shadows became one draw each
+- **A far person is one piece, not ten.** The shader is the same one with `ONE` defined, and without it compiles to what it was, so props and near bodies are the same to the last pixel. Pictures of far people differ in under 0.1% of their pixels, where a picture of 256 or 384 pixels was brought to 512 for its stack
+- **Shadows of the nearest bodies keep every triangle.** By day a lighter outline left a patch of light on a guard's hip
+- **The check draws with the Mac's own chip on a Mac.** In software its browser part never finished there
+- **What it was measured with, and what is left:** `docs/SPEED.md`
+

@@ -1,5 +1,4 @@
 import { BUTTON } from '../sim/input.ts';
-import { CRASH } from '../sim/health.ts';
 import type { Player } from '../sim/player.ts';
 import type { Space } from '../sim/solid.ts';
 import { h } from './dom.ts';
@@ -11,6 +10,8 @@ import { h } from './dom.ts';
 const WIDE = 206, HIGH = 190;
 const DEG = 180 / Math.PI;
 const KNOTS = 1.9438, FEET = 3.2808;
+/** Losing more speed than this at once hurts, in meters a second. */
+const CRASH = 15;
 /** How long before it the warning comes, in seconds. */
 const SOON = 1.05;
 const LIGHT = '#eef2f5', DARK = 'rgb(8 9 11 / 0.72)';

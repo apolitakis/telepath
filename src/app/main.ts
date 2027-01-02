@@ -1063,10 +1063,11 @@ function travel(to: Found, roof: boolean): void {
   const { h: tall, r } = world.player;
   const [mx, mz] = roof && to.house ? [(to.house.x0 + to.house.x1) / 2, (to.house.z0 + to.house.z1) / 2] : [to.x, to.z];
   const tower = roof ? to.house?.tower : null;
-  const [cx, cz] = tower ? [tower.x, tower.z] : [mx, mz];
   const { x: wasX, z: wasZ } = world.player;
   // What stands there has to be known before one can stand on it.
-  space.move(cx, cz);
+  space.move(mx, mz);
+  const curb = to.what === 'Street' && !to.pin && where === 'crossing' ? beside(mx, mz) : null;
+  const [cx, cz] = tower ? [tower.x, tower.z] : curb ? [curb.x, curb.z] : [mx, mz];
   for (let far = 0; far < 30; far += 0.8) for (let i = 0; i < Math.max(1, far * 6); i++) {
     const a = (i / Math.max(1, far * 6)) * Math.PI * 2;
     const [x, z] = [cx + Math.sin(a) * far, cz + Math.cos(a) * far];
@@ -1077,6 +1078,7 @@ function travel(to: Found, roof: boolean): void {
     // A little to the side, so that the street is in view too.
     if (!roof && to.facing !== undefined) controls.yaw = (to.facing + 28) * radians;
     if (to.pin) controls.yaw = to.pin.yaw;
+    if (curb) controls.yaw = curb.yaw;
     controls.pitch = 0;
     Object.assign(world.player, newPlayer(x, y + 0.02, z, controls.yaw), { health: world.player.health, lift: world.player.lift });
     settle();
@@ -1093,6 +1095,23 @@ function travel(to: Found, roof: boolean): void {
   }
   space.move(wasX, wasZ);
   say('No free spot there');
+}
+/** The sidewalk next to a place on the street, looking down its longer side. Nobody wants to arrive between the cars. */
+function beside(x: number, z: number): { x: number; z: number; yaw: number } | null {
+  const { spots, links } = cityWalks(x, z);
+  let best: { x: number; z: number; yaw: number } | null = null, near = 16;
+  for (const [i, j] of links) {
+    const [a, b] = [spots[i], spots[j]];
+    const [dx, dz] = [b.x - a.x, b.z - a.z], long = Math.hypot(dx, dz);
+    if (long < 2) continue;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (long * long)));
+    const at = { x: a.x + dx * t, z: a.z + dz * t }, d = Math.hypot(at.x - x, at.z - z);
+    // Crossings lie lower, at the height of the road.
+    if (d >= near || world.space.floor(at.x, 1.2, at.z, world.player.r) < -0.05) continue;
+    const way = t > 0.5 ? -1 : 1;
+    [best, near] = [{ ...at, yaw: Math.atan2(-dx * way, -dz * way) }, d];
+  }
+  return best;
 }
 /** Far off, the houses have to be built first. Around here they stand already, and then nothing shows. */
 async function journey(x: number, y: number, z: number, name: string): Promise<void> {

@@ -12,6 +12,7 @@ import { Scatter } from '../things.ts';
 import { FarIsland } from './far.ts';
 import { groundMesh, marksMesh } from './ground.ts';
 import { otherOf } from './house.ts';
+import { shopMeshes } from './lettering.ts';
 
 /** How far off a tile is built for real, by the setting for small things, in meters from its edge. It goes when you are this much farther. */
 const NEAR = [220, 360, 700], LATE = 180;
@@ -181,6 +182,9 @@ export class IslandStream {
     const t = islandTile(i, j)!;
     yield;
     const meshes: Mesh[] = [groundMesh(t.pieces, this.paint)];
+    yield;
+    const shops = shopMeshes(t.houses);
+    meshes.push(...shops);
     yield;
     meshes.push(marksMesh(marksOf(i, j), this.marks));
     yield;

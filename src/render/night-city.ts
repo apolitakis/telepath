@@ -53,9 +53,11 @@ export class NightCity {
   /** The picture of the light on its streets. */
   light: CityLight | null = null;
   private readonly canal: Area['canal'];
+  private readonly island: boolean;
 
   constructor(renderer: WebGLRenderer, area: Area) {
     this.canal = area.canal;
+    this.island = !!area.island;
     // Signs color the towers they hang on. What shines in a shop or under the street doesn't get up there.
     const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power)), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5))];
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
@@ -129,7 +131,8 @@ export class NightCity {
     // Over the canal, one picture from its middle does for the water and for the windows.
     if (this.canal) this.picture.value = this.nothing;
     // On the lowest level, windows away from the canal mirror only the sky.
-    if (this.canal || side > 512) {
+    // Not on the island: one picture from its middle is no use miles away, and shows in far panes as a round dark spot.
+    if (!this.island && (this.canal || side > 512)) {
       const taken = this.mirrors(renderer, scene, side, face);
       if (this.canal) this.picture.value = taken;
     }

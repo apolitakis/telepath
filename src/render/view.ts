@@ -23,6 +23,7 @@ import { lighter, loadPeople } from './real.ts';
 import { Hands, tempo } from './hands.ts';
 import { arriving } from './files.ts';
 import { loadLetters } from './signage.ts';
+import { loadShopLetters } from './island/lettering.ts';
 import { everywhere, lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
@@ -268,6 +269,7 @@ export class View {
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
       area.mile && !area.island ? loadLetters() : null,
+      area.island ? loadShopLetters() : null,
       night && area.mile && !area.island ? loadLots(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 512 : 1024) : null,
     ]);
     await this.holding('city');

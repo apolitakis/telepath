@@ -6,6 +6,9 @@ import { HOUSE_SIZE } from '../../lab/art/grow/facades.ts';
 import { kindOfManner, NEW_YORK } from '../../lab/art/grow/newyork/index.ts';
 import type { About, Front } from '../../lab/art/grow/newyork/manner.ts';
 import type { Skin } from '../../lab/art/grow/surfaces.ts';
+import { isStone } from '../../lab/art/grow/newyork/pieces.ts';
+import { storefronts } from './shopfront.ts';
+import { keyOf, storesOf } from './storeplan.ts';
 
 /** How a house of the island is built: the style of its walls, how high its floors usually are, what its bare walls are made of, and its roof. */
 interface Way { style: Style; bare: Skin; lid: number; cornice: boolean }
@@ -38,7 +41,6 @@ export const WAYS: Record<IslandMake, (wall: number, seed: number) => Way> = {
   flats: (w) => tower('flats', w), slabs: (w) => tower('slabs', w), fine: (w) => tower('fine', w), bands: (w) => tower('bands', w), heavy: (w) => tower('heavy', w), black: (w) => tower('black', w),
 };
 export const lotOf = (h: IslandHouse): number => h.id % 8191;
-const FOOT: Style = { ...STYLES.heavy, bay: 3.5, floor: SHOPS, awake: 0.7, wall: 0x2a2724 };
 /** A wall without windows over a neighbor's roof. */
 const BARE = [0x7a6a5e, 0x6b6660, 0x86705f, 0x7c5a4c];
 /** Blank walls under this are left away: two roofs are never quite as high as each other. */
@@ -88,7 +90,7 @@ export function floorOf(h: IslandHouse, style: Style): number {
 
 function build(b: Builder, h: IslandHouse): void {
   const seed = lotOf(h), way = wayOf(h), about = aboutOf(h), manner = way.style.manner ? NEW_YORK[way.style.manner.name] : null, style: Style = { ...way.style, floor: floorOf(h, way.style) };
-  const bare = BARE[seed % BARE.length], shops = h.fronts.length > 0;
+  const bare = BARE[seed % BARE.length], stores = storesOf(h);
   let u = 0;
   for (const t of h.tiers) {
     const sides = sidesOf(h, t), rings = t.rings.map((r) => pairs(r.at));
@@ -97,17 +99,20 @@ function build(b: Builder, h: IslandHouse): void {
       if (joined) b.blank(a, c, from, y1, bare, 'oldbrick');
       else {
         // Shops, or a tall ground floor, where the house meets the street.
-        const low = t.y0 < 1 && street, plain = !shops && manner?.foot, high = plain ? plain.high(about) : SHOPS;
-        const foot = low && y1 > high + 1.5 ? t.y0 + high : t.y0;
+        const low = t.y0 < 1 && street, shop = stores.get(keyOf(h.tiers.indexOf(t), ring, i)), plain = shop ? undefined : manner?.foot, high = shop ? shop.high : plain ? plain.high(about) : SHOPS;
+        const foot = shop ? t.y0 + high : low && y1 > high + 1.5 ? t.y0 + high : t.y0;
         const front = (y: number, to: number): Front => ({ a, b: c, y0: y, y1: to, floors: 1, bays: Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / style.bay)), seed: seed * 7 + i, paint: way.style.metal, skin: style.wall, street });
-        if (foot > t.y0 && plain) plain.draw(b, front(t.y0, foot), about);
+        if (shop) {
+          storefronts(b, h, shop, t.y0, high, isStone(style.wall) ? 'concrete' : 'brick', style.wall);
+          if (manner?.over) manner.over(b, front(t.y0, foot), about);
+        } else if (foot > t.y0 && plain) plain.draw(b, front(t.y0, foot), { ...about, shops: false });
         else if (foot > t.y0) {
-          if (shops) u += b.face(o, o, i, t.y0, foot, FOOT, seed * 7 + 3, 0, u);
-          else u += b.face(o, o, i, t.y0, foot, { ...style, floor: foot, bay: style.bay * 1.15, street: true }, seed * 7 + 3, 1, u);
-          if (manner?.over && shops) manner.over(b, front(t.y0, foot), about);
-          else if (b.far && way.style.kind !== 0) b.ledge(a, c, foot - 0.12, 0.34, 0.3);
+          u += b.face(o, o, i, t.y0, foot, { ...style, floor: foot, bay: style.bay * 1.15, street: true }, seed * 7 + 3, 1, u);
+          if (b.far && way.style.kind !== 0) b.ledge(a, c, foot - 0.12, 0.34, 0.3);
         }
-        u += b.face(o, o, i, foot, y1, { ...style, street }, seed * 7, 1, u);
+        // What is too low for windows over the shops is bare.
+        if (y1 - foot > 1.5 || foot === t.y0) u += b.face(o, o, i, foot, y1, { ...style, street }, seed * 7, 1, u);
+        else if (y1 - foot > 0.05) b.blank(a, c, foot, y1, style.wall, way.bare);
       }
       if (!edge || !b.near) continue;
       if (manner?.crown && street) manner.crown(b, { a, b: c, y0: y1, y1, floors: 1, bays: Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / style.bay)), seed: seed * 7 + i, paint: way.style.metal, skin: style.wall, street }, about);

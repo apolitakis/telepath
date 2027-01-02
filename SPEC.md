@@ -21,7 +21,7 @@ Claude designs and builds a first-person sandbox for trying out telepath powers 
 - MUST: it starts as a sketch sandbox to move around in and try ideas. The power system is an open question, and answering it is the project
 - MUST: Virulent’s working norms and autonomy, with playable builds at sensible milestones
 
-**Not now:** story, quests, dialogue trees, leveling, inventory, saves, or a finished level. Each would lock in a power system nobody has felt yet.
+**Not now:** story, quests, dialogue trees, leveling, inventory, saves, or a finished level. Each would lock in a power system nobody has felt yet. Since then Alex has asked for Keepsakes and, on 2 January 2027, for a barebones story: `docs/STORY.md`.
 
 | Reference | Take | Leave |
 | --- | --- | --- |

@@ -38,7 +38,7 @@ export class Ghost {
           vPlace = p.xyz;
           vOwn = position;
           vNormal = mat3(modelMatrix) * normal;
-          gl_Position = projectionMatrix * viewMatrix * p;
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p.xyz - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 color;
@@ -53,7 +53,7 @@ export class Ghost {
                      mix(mix(hash(i + e.xxy), hash(i + e.yxy), f.x), mix(hash(i + e.xyy), hash(i + e.yyy), f.x), f.y), f.z);
         }
         void main() {
-          float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(cameraPosition - vPlace))), 1.7);
+          float rim = pow(max(1.0 - abs(dot(normalize(vNormal), normalize(cameraPosition - vPlace))), 0.0), 1.7);
           float smoke = grain(vOwn * vec3(11.0, 5.0, 11.0) - vec3(0.0, time * 0.7, 0.0)) * 0.65 + grain(vOwn * 27.0 - vec3(0.0, time * 1.6, 0.0)) * 0.35;
           float solid = smoothstep(0.72 - sure * 0.75, 0.95 - sure * 0.65, smoke + rim * 0.25);
           // It stands on its own dusk, fades at the feet, and has threads running up through it.
@@ -104,7 +104,8 @@ export class Thoughts {
     this.whole.clear();
   }
 
-  update(w: World, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, listening: number): void {
+  /** `known` shows where somebody thinks you are. Off since Alex found it more distracting than helpful. */
+  update(w: World, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, listening: number, known: boolean): void {
     const all = [this.lines, this.linesThrough];
     this.view.setFromProjectionMatrix(this.reach.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const l of all) l.begin(camera);
@@ -123,7 +124,7 @@ export class Thoughts {
         continue;
       }
       if (p.kind.choir && !p.down) this.shared(w, p, head, crowd, seconds, listening);
-      this.attention(w, p, head, camera, dt, seconds, listening);
+      this.attention(w, p, head, camera, dt, seconds, listening, known);
       if (p.down) continue;
       // Around a head out of sight there is nothing to see.
       this.near.center.copy(head);
@@ -145,7 +146,7 @@ export class Thoughts {
   }
 
   /** A line of light that reaches for you as somebody notices you, and a figure where they think you are. */
-  private attention(w: World, p: Person, head: Vector3, camera: PerspectiveCamera, dt: number, seconds: number, listening: number): void {
+  private attention(w: World, p: Person, head: Vector3, camera: PerspectiveCamera, dt: number, seconds: number, listening: number, known: boolean): void {
     const { mind } = p;
     const cares = sideOf(mind, PLAYER) === 'foe' && !p.down && !p.ridden;
     const sees = cares ? mind.sees.get(PLAYER) ?? 0 : 0;
@@ -172,7 +173,7 @@ export class Thoughts {
       this.lines.add(point, color, (t) => 0.013 + 0.005 * taut - (0.0105 + 0.004 * taut) * t * now, (t) => (0.4 + 0.5 * t) * (1 - Math.max(0, t * now - 0.94) / 0.06), 1.15, taut ? 0.9 : 0, -seconds * 6);
     }
 
-    const belief = cares ? mind.where.get(PLAYER) : undefined;
+    const belief = cares && known ? mind.where.get(PLAYER) : undefined;
     let ghost = this.ghosts.get(p.id);
     const apart = belief ? Math.hypot(belief.x - w.player.x, belief.z - w.player.z) : 0;
     const want = belief && sees < 1 && apart > 1.1 ? Math.min(1, 0.35 + belief.sure * 0.75) : 0;

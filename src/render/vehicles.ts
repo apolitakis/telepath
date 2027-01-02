@@ -199,7 +199,7 @@ function beam(): Mesh<ConeGeometry, ShaderMaterial> {
         vPlace = (modelMatrix * vec4(position, 1.0)).xyz;
         vec3 axis = (modelMatrix * vec4(0.0, position.y, 0.0, 1.0)).xyz;
         vSide = vPlace - axis;
-        gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 color;
@@ -248,7 +248,7 @@ class Glows {
           if (paint.w >= 0.0) vPaint.z *= mix(0.16, 1.0, smoothstep(0.6, 4.0, distance(cameraPosition, at.xyz) / at.w));
           // A glare comes a little way out of its lamp, or the lamp would cut it in half.
           vec3 p = at.xyz + eye * min(at.w * 0.5, 0.35) + (right * position.x + up * position.y) * at.w;
-          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         varying vec2 vAt;

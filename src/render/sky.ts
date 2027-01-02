@@ -52,7 +52,7 @@ export function seaMesh(): Mesh {
       varying vec3 vPlace;
       void main() {
         vPlace = position;
-        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform float time;

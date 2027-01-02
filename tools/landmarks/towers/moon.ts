@@ -75,7 +75,7 @@ function cage(m: Mason): void {
       for (let y = 4; y < 95; y += 4) { const c = z + (z > 0 ? 3.9 : -3.9); m.box(x - 0.95, y - 0.08, c - 0.95, x + 0.95, y + 0.08, c + 0.95, 0); m.tube([[x - 0.9, y, c + 0.9], [x + 0.9, y + 4, c + 0.9]], 0.05, 6, 0, false).tube([[x - 0.9, y, c - 0.9], [x + 0.9, y + 4, c - 0.9]], 0.05, 6, 0, false); }
     }
     // Ties across, and the four arms that hold the moon.
-    for (const y of HALLS) for (const x of [-17, 21]) m.use('steel', 0xd4dae0, { dirt: 0.12, rough: 0.6 }).beam([x, y - 0.35, -11], [x, y - 0.35, 11], 0.4, 0.7);
+    for (const y of HALLS) for (const x of [-17, 21]) m.use('steel', 0xd4dae0, { dirt: 0.12, rough: 0.6 }).beam([x, y - 0.4, -11], [x, y - 0.4, 11], 0.4, 0.7);
     for (const [s, t] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) for (const h of [62.4, 88.8]) m.tube([[s < 0 ? -17 : 21, h, t * 5.2], [MX + s * 7, h + (h < 74 ? 1.8 : -1.8), t * 4]], 0.34, 12);
   });
 }
@@ -110,7 +110,7 @@ function moon(m: Mason): void {
 function bar(m: Mason): void {
   const rnd = dice(20), y = BAR, r = REACH, inner = MR - 1;
   m.section('bar', 400, 0.7, () => {
-    m.use('terrazzo', 0x4c5874, { kind: 'polished', dirt: 0 }).plate(circle(r + 1.2, 72, MX, 0), y);
+    m.use('terrazzo', 0x4c5874, { kind: 'polished', dirt: 0 }).plate(circle(r + 1.2, 72, MX, 0), y + 0.015);
     // The dome. Its lower edge glows, as the sky does an hour after the sun is down.
     m.use('plaster', 0x3450a0, { dirt: 0 }); m.sheet(64, 18, (s, t) => { const a = -s * 6.283, h = BAR + 5.7 - MY + t * (inner - (BAR + 5.7 - MY)), q = Math.sqrt(Math.max(0, inner * inner - h * h)); return [MX + Math.sin(a) * q, MY + h, Math.cos(a) * q]; });
     // A wall of wood all around but for the window, with a door at both sides where the corridors come in.

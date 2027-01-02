@@ -56,7 +56,7 @@ function panel(veil: boolean): ShaderMaterial {
         vec4 p = modelMatrix * vec4(position, 1.0);
         vPlace = p.xyz;
         vNormal = mat3(modelMatrix) * normal;
-        gl_Position = projectionMatrix * viewMatrix * p;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p.xyz - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 color;
@@ -69,7 +69,7 @@ function panel(veil: boolean): ShaderMaterial {
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
       }
       void main() {
-        float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(cameraPosition - vPlace))), 2.0);
+        float rim = pow(max(1.0 - abs(dot(normalize(vNormal), normalize(cameraPosition - vPlace))), 0.0), 2.0);
         ${veil ? /* glsl */ `
         float turn = atan(vOwn.x, vOwn.z);
         float thread = pow(0.5 + 0.5 * sin(turn * 46.0 + grain(vec2(turn * 5.0, vOwn.y * 0.7 - time * 0.5)) * 5.0), 9.0);

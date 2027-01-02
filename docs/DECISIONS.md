@@ -206,6 +206,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Details come as you come near,** and the settings Building Detail and Prop Draw Distance move how near. Crowd Density sets how many people there are. Nothing was left out for speed
 - **Ninety people walk the streets around you, wherever you go.** They are real minds, so powers and guns reach them. Whoever you leave behind, out of sight, becomes somebody else ahead of you, unless a power of yours holds them. Undo with `passers` in `src/content/district-people.ts`
 
+- **Most cars fly, and a good third of the parked ones still have wheels.** The old taxi, van, coupe and tiny car stay, so the street has a past. Undo in `parkAlong`, `src/content/mile/cars.ts`
+- **Traffic starts on High,** since Alex asked for more cars and has the computer for it. Medium and Low leave out cars in the air and detail sooner. Those that have landed always stay, because they are solid
+- **Cars follow a clock, not rules of their own.** They don't swerve for a flying player, and you pass through those in the air as before. What stands on the ground is solid
+- **Five lanes around the crossing are gone,** because they went through the towers of the square mile. Six higher ones over its two streets replace them
+
 ## Guns
 
 - **The player can hold a gun, and has seven to choose from.** Alex asked to try one on 1 January and on the same day for a bigger roster, with powers still the better answer. The setting Firearms turns all of it off. The rules are in `src/sim/guns.ts`, the numbers in `src/content/guns.ts`, what each is made of and how it is held in `src/render/armory.ts`, the cards in `art/props`

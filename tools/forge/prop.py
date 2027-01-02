@@ -82,6 +82,7 @@ def picture(path, parts, eye, at, lens=60, size=(1100, 800), samples=20):
             i.image = bpy.data.images.load(os.path.abspath(f'{TMP}/{os.getpid()}-{k}.png'))
             i.image.pack()
             os.remove(f'{TMP}/{os.getpid()}-{k}.png')
+            i.image.alpha_mode = 'CHANNEL_PACKED'
             i.image.colorspace_settings.name = 'sRGB' if k in ('color', 'glow') else 'Non-Color'
             if k == 'color':
                 t.links.new(i.outputs[0], b.inputs['Base Color'])
@@ -225,7 +226,7 @@ def main():
             h = np.concatenate([h, crown[3] + len(p)])
             p, n, u = (np.concatenate([a, b]) for a, b in zip((p, n, u), crown))
         print(f'{called}: {len(g)} triangles for the far one, {len(h)} after', flush=True)
-        far.append((called, [(p, n, u, h)], {k: x.resize([q // (8 if k != 'glow' and called == 'inside' else 4) for q in pics['color'].size]) for k, x in pics.items()}, much))
+        far.append((called, [(p, n, u, h)], {k: glb.shrink(x, [q // (8 if k != 'glow' and called == 'inside' else 4) for q in pics['color'].size]) for k, x in pics.items()}, much))
     for i, pane in enumerate(getattr(m, 'PANES', ())):
         q = np.array(pane, np.float32)
         n = np.round(np.cross(q[1] - q[0], q[3] - q[0]) / np.linalg.norm(np.cross(q[1] - q[0], q[3] - q[0])) * 127).astype(np.int8)

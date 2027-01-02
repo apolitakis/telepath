@@ -94,6 +94,8 @@ export interface Place {
   far?: readonly Box[];
   /** And what comes and goes with the player, where a map is too large to hold at once. */
   tiles?: Tiles;
+  /** What stands near a place at a moment and is gone at another: cars that land and take off. Time is in seconds. */
+  comes?: (time: number, x: number, y: number, z: number) => readonly Box[];
   /** Its sidewalks out there, which take people on from where `reach` ends. */
   walks?: Walks;
 }
@@ -154,6 +156,8 @@ export interface World {
   /** Taken off a guard who fell. They open every lock. */
   keys: boolean;
   tick: number;
+  /** How many seconds the city's traffic had been going when this began. */
+  sky: number;
   /** Everybody but the player stands still. */
   still: boolean;
   /** Nothing knocks the player out. For lessons and trying things. */
@@ -186,7 +190,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
-    keys: false, tick: 0, still: false, mercy: false, god: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, still: false, mercy: false, god: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   return w;
@@ -323,6 +327,11 @@ export function step(w: World, input: InputFrame): void {
     stepPassers(w);
     stepShots(w);
     stepAlarm(w);
+  }
+  const { movers } = w.space;
+  if (w.place.comes) {
+    if (!w.alarm.response) movers.length = 0;
+    movers.push(...w.place.comes(w.sky + w.tick * DT, p.x, p.y, p.z));
   }
   losesHost(w);
 

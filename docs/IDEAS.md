@@ -338,3 +338,15 @@ Unproven until Alex plays: whether Burst has enough weight, and whether the filt
 | Nothing under the street (the strange one) | Through the cracks you see what the city rests on once nobody agrees on it: light, and no ground | A trace of it is built: a green glimmer deep in the gaps, gone within half a second. More of it took the weight out of the concrete |
 
 **Verdict:** the depth does it, and the chunks that stay. A full leap leaves a small web, a tower leaves a hole as wide as a lane, so the street shows how you got there. Whether it stays special when every second jump cracks something is for Alex to say. The speeds are `BREAKS` and `SLAMS` in `src/sim/world.ts`.
+
+## Round 23: what does a city full of cars give somebody who flies?
+
+**Question:** Alex wants more cars, better ones, and some that have landed. A thousand more of the same hull would be a screensaver. What makes them worth looking at twice, and worth something to a player?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| **Everybody drives something else** | Six kinds in sixteen paints, each with a job you can read from below: cabs with a lit sign, trucks with rust, a limousine with a bar inside | Built. One kind repeated looked like a pattern, six look like rush hour |
+| **They live here** | Cars park at curbs, on lots, on roofs and on the rings of towers, and about 540 come down, wait, and go again | Built. A cab that lands on the roof beside you makes the roof a place |
+| Ride on their roofs (the strange one) | The lanes are a railway for somebody who can jump: land on a truck, let it carry you, step off over your roof. Believing it's empty, the driver never looks up | Waits. Where every car is at any second is known to the rules already, so only the standing on them is missing |
+
+**Verdict:** the storeys of lights down a long street do the most, and they cost little. The landing is what makes you stop flying and watch. Whether cars you can ride are better than cars you can look at is for the next round.

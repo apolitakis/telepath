@@ -1,6 +1,7 @@
 /** What a map is. The game holds several and draws one: the plaza with the roof across its canal, and the crossing. */
 import type { Box, DoorDef } from './shape.ts';
 import type { Prop, Shine, Tower, Wear } from './night.ts';
+import type { Landed, Stop } from './traffic.ts';
 
 type V3 = readonly [number, number, number];
 
@@ -21,7 +22,7 @@ export interface Grid { x0: number; y0: number; z0: number; cell: number; nx: nu
 /** A room, what covers it, and the color of its lamps. */
 export interface AreaRoom { id: string; lo: V3; hi: V3; wall: Wear; floor: Wear; ceiling: Wear; lamp: number; power: number }
 
-export interface Lane { at: V3; way: number; long: number; speed: number; cars: number }
+export interface Lane { at: V3; way: number; long: number; speed: number; cars: number; /** It has no end: its cars are always those around you. Says how large they are at a place along it, 0 to 1. */ open?: (along: number) => number }
 
 export interface Area {
   id: string;
@@ -48,6 +49,9 @@ export interface Area {
   vents: readonly (readonly [x: number, y: number, z: number, wide: number, high: number, much: number])[];
   mists: readonly (readonly [x: number, y: number, z: number, wide: number, high: number, much: number])[];
   lanes: readonly Lane[];
+  /** Cars that have landed, and those that come and go. The square mile has its own. */
+  landed?: readonly Landed[];
+  stops?: readonly Stop[];
   farSigns: readonly (readonly [x: number, y: number, z: number, wide: number, high: number, yaw: number, color: number | null])[];
   towers: readonly Tower[];
   /** The middle of what is walked on. Towers near it are drawn in full. */

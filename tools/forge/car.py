@@ -96,6 +96,7 @@ class Car:
     square, bow = (6.5, 6.5), (0.045, 0.032)
     sides, shield, hatch = (), None, None  # outlines: sides in (z, y), shield and hatch in (x, y), each with a radius
     strip = 'rubber#0b0b0c'
+    fine = (400, 46)                       # how many faces the cabin has, around and up
 
     def __init__(self, **more):
         self.__dict__.update(more)
@@ -141,7 +142,7 @@ class Car:
         return out, which
 
     def cabin(self, w, glass):
-        nu, nt = 400, 46
+        nu, nt = self.fine
         # evenly spaced around, since the powers crowd the points at the corners
         fine = np.linspace(0, 1, 20001)
         ring = self.at(fine, np.full(len(fine), 0.5))
@@ -218,6 +219,8 @@ class Car:
     def lower(self, w):
         f0, f1 = self.ends
         z = np.unique(np.concatenate([np.linspace(f0, f1, 250), [f0 + 0.004, f0 + 0.012, f1 - 0.004, f1 - 0.012]]))
+        if f1 - f0 > 7:  # a long one needs more of them where its openings are
+            z = np.unique(np.concatenate([z, *(np.linspace(a - self.arch - 0.05, a + self.arch + 0.05, 72) for a in self.axles)]))
         rows = []
         for zz, h, t, b, c in zip(z, self.half(z), self.top(z), self.low(z), self.crease(z)):
             side = [(h - 0.055, b), (h - 0.020, b + 0.012), (h - 0.008, b + 0.045)]

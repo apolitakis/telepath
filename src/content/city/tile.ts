@@ -2,6 +2,7 @@ import { AW, CW, ROAD } from '../district.ts';
 import type { Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { themeIn } from '../mile/places.ts';
+import { newCars, parkAlong } from '../mile/cars.ts';
 import { curb, finish, mile, type House, type Lamp, type Mile, type Open, type Rect, type Side, type Street } from '../mile/plan.ts';
 import { dice, furnish } from '../mile/tower.ts';
 import type { Prop } from '../night.ts';
@@ -207,17 +208,19 @@ export function lay(i: number, j: number, id: DistrictId): Mile {
   };
   for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) quay(dx, dz);
   // Lamps, trees, cars and what stands on the sidewalks. Each tile has the near side of the avenues around it, and the square mile has its own.
+  const cars = newCars(true), parks = dice(i * 977 + j * 31 + 5);
   const along = (list: readonly Street[], other: readonly Street[], way: 'ns' | 'ew'): void => list.forEach((s, k) => {
     for (const side of [-1, 1] as const) {
       if ((k === 0 && side < 0) || (k === list.length - 1 && side > 0)) continue;
       const edge = k === 0 || k === list.length - 1;
       if (edge && landAt(way === 'ns' ? i - side : i, way === 'ew' ? j - side : j) === 'mile') continue;
       for (let m = 0; m + 1 < other.length; m++) curb({ lamps, props }, rnd, s, side, way, other[m].at + other[m].line, other[m + 1].at - other[m + 1].line, k * 3 + m + side + 1, d.lamp);
+      for (let m = 0; m + 1 < other.length; m++) parkAlong(cars, parks, s, side, way, other[m].at + other[m].line, other[m + 1].at - other[m + 1].line);
     }
   });
   along(ns, ew, 'ns');
   along(ew, ns, 'ew');
-  return finish({ ns, ew, blocks, houses, open, ground, lamps, props });
+  return finish({ ns, ew, blocks, houses, open, ground, lamps, props, cars });
 }
 
 /** The latest ones. Making one takes some 15 ms, and the nine around you are asked for all the time. */

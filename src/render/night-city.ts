@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, WebGLCubeRenderTarget, type Frustum, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
+import { cityLanes } from '../content/city/index.ts';
 import { mile, mileLanes, mileSigns } from '../content/mile/index.ts';
 import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
@@ -15,7 +16,8 @@ import { MileStreets } from './mile-streets.ts';
 import { growSignage } from './signage.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
 import { RIPPLES, rings } from './ripples.ts';
-import { StreetLife } from './street-life.ts';
+import { steam } from './street-life.ts';
+import { Traffic } from './traffic.ts';
 
 /** Everything past the block: a black canal, its far bank, towers on every side and the lit smog over them. */
 export class NightCity {
@@ -26,6 +28,8 @@ export class NightCity {
   private readonly mirrors: (renderer: WebGLRenderer, scene: Scene, side: number) => Texture;
   /** Brings out the edges of the towers around `eye`: only of what is `seen`, if that is known. */
   readonly look: (eye: Vector3, seen?: Frustum | null, mirror?: number) => void;
+  /** Cars that fly, and those that have landed. */
+  readonly traffic: Traffic;
   private readonly step: (seconds: number) => void;
   private readonly picture = { value: null as Texture | null };
 
@@ -55,25 +59,24 @@ export class NightCity {
       return growScreen(renderer, [h.at[0] + Math.sin(a) * 0.06, h.at[1], h.at[2] + Math.cos(a) * 0.06], h.size[0], h.size[1], h.way === 'down' ? 0 : h.way, [FACE, EYE, SEA][i % 3]);
     });
     for (const m of [...signs.object.children, ...screens.map((s) => s.object)]) m.frustumCulled = false;
+    this.traffic = around ? new Traffic([...area.lanes, ...mileLanes(), ...cityLanes()], around.landed, around.stops) : new Traffic(area.lanes, area.landed, area.stops);
     const many = around ? growSignage(renderer, mileSigns()) : null;
     if (around && many) {
       const ground = mileGround(around, area), streets = new MileStreets(area), light = new CityLight(renderer, 4096), far = new FarCity(renderer);
       for (const steps = streets.add(around); !steps.next().done;);
       light.add(around, many.lamps, area);
       light.widen([around]);
-      this.stream = new CityStream(renderer, area, { city, streets, light, far }, ground);
+      this.stream = new CityStream(renderer, area, { city, streets, traffic: this.traffic, light, far }, ground);
       this.ground = this.stream.ground;
       this.group.add(ground, many.object, streets.group, this.stream.group);
     }
-    const life = new StreetLife(around ? { ...area, lanes: [...area.lanes, ...mileLanes()] } : area);
     this.step = (seconds) => {
-      life.update(seconds);
       city.update(seconds);
       signs.update(seconds);
       many?.update(seconds);
       for (const s of screens) s.update(seconds);
     };
-    this.group.add(city.object, signs.object, ...screens.map((s) => s.object), life.group);
+    this.group.add(city.object, signs.object, ...screens.map((s) => s.object), steam(area.vents), this.traffic.group);
     if (area.canal) this.group.add(this.water(area.canal), this.bank(area.canal));
   }
 

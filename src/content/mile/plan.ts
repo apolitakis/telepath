@@ -3,6 +3,9 @@ import { ALONG, AW, CW, placed, ROAD } from '../district.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { placeOf, solidsOf, themeOf, type Theme } from './places.ts';
+import type { Landed, Stop } from '../traffic.ts';
+import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
+import { HALF, INNER } from './size.ts';
 import { built, dice, furnish, thingBoxes, towerBoxes, type Built, type Thing } from './tower.ts';
 
 /**
@@ -11,10 +14,7 @@ import { built, dice, furnish, thingBoxes, towerBoxes, type Built, type Thing } 
  * North is -z. Nothing in here draws anything: src/render/mile.ts does, and the rules get boxes.
  */
 
-/** Half of a side. 800 meters each way is a square mile. */
-export const HALF = 800;
-/** The crossing's own ground reaches this far, with its streets. */
-export const INNER = 118;
+export { HALF, INNER };
 
 /** A street: where its middle is, half its road, and how far from the middle its houses start. */
 export interface Street { at: number; road: number; line: number }
@@ -52,6 +52,9 @@ export interface Mile {
   open: readonly Open[];
   lamps: readonly Lamp[];
   props: readonly Prop[];
+  /** Flying cars that stand somewhere, and those that come and go. */
+  landed: readonly Landed[];
+  stops: readonly Stop[];
   /** What is drawn of the ground. */
   ground: readonly Box[];
   /** For the rules: the ground, the houses, the towers and their roofs, and what stands in the street. */
@@ -165,7 +168,7 @@ function ridgeOf({ x0, z0, x1, z1, top, ridge }: House): Box[] {
 
 /** What a thing in the street keeps free, half as wide, how high, and from where to where it goes forward. */
 const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
-  vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 1.4, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], van: [0.76, 1.98, -1.72, 1.74], bags: [0.5, 0.7, 0, 0.9], newsrack: [0.45, 1.25, 0, 0.5],
+  vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 1.4, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], van: [0.76, 1.98, -1.72, 1.74], kei: [0.7, 1.5, -1.64, 1.66], coupe: [0.87, 1.2, -2.2, 2.2], bags: [0.5, 0.7, 0, 0.9], newsrack: [0.45, 1.25, 0, 0.5],
   hydrant: [0.21, 0.86, -0.18, 0.18], bin: [0.25, 1, -0.25, 0.25], bicycle: [0.28, 1.06, -0.87, 0.87], tree: [0.2, 4, -0.2, 0.2], postbox: [0.24, 1.37, -0.21, 0.24], gas: [0.5, 1.98, 0, 0.41], battery: [0.63, 2.16, 0, 1.16],
   streetlamp: [0.1, 7, -0.1, 0.1], signal: [0.11, 5.9, -0.11, 0.11], barrier: [0.95, 1, -0.3, 0.3], cone: [0.18, 0.7, -0.18, 0.18], capsules: [0.51, 1.44, 0, 0.5], bench: [0.9, 0.48, -0.3, 0.3], booth: [0.48, 2.32, -0.48, 0.48], tub: [0.6, 0.55, -0.3, 0.3], crate: [0.3, 0.3, -0.2, 0.2],
 };
@@ -185,9 +188,9 @@ export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s
   const at = (along: number, off: number): [number, number] => (way === 'ns' ? [s.at + side * off, along] : [along, s.at + side * off]);
   /** The turn of something that looks at the road. */
   const road = way === 'ns' ? (side < 0 ? 90 : -90) : side < 0 ? 0 : 180;
-  const put = (file: string, along: number, off: number, turn: number, y = 0): void => {
+  const put = (file: string, along: number, off: number, turn: number): void => {
     const [x, z] = at(along, off);
-    out.props.push({ file, at: [x, y, z], turn });
+    out.props.push({ file, at: [x, 0, z], turn });
   };
   const long = to - from;
   if (long < 16) return;
@@ -207,9 +210,6 @@ export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s
   const take = (along: number, r: number): boolean => clear(along, r) && !!taken.push(along);
   // Trees in the wide streets.
   if (s.road > 6) for (let a = from + 9; a < to - 6; a += 11 + rnd() * 5) if (take(a, 0.9)) put('tree', a, edge + 0.3, Math.floor(rnd() * 360));
-  // Cars at the curb. They keep left.
-  const drive = way === 'ns' ? (side < 0 ? 180 : 0) : side < 0 ? 90 : -90;
-  for (let a = from + 8 + rnd() * 12; a < to - 8; a += 6.4 + rnd() * 26) if (s.road > 4) put(rnd() < 0.72 ? 'taxi' : 'van', a, s.road - 1.35, drive, ROAD);
   // Small things on the sidewalk: along the curb, and with their backs to the wall.
   for (let a = from + 5; a < to - 4; a += 5 + rnd() * 13) {
     const k = rnd();
@@ -304,13 +304,18 @@ function lay(): Mile {
     [wx, -INNER, -INNER, -CROSS.road], [wx, CROSS.road, -INNER, INNER], [INNER, -INNER, ex, -CROSS.road], [INNER, CROSS.road, ex, INNER],
   ] as Rect[]) ground.push(box(x0, -0.5, z0, x1, 0, z1, 'paving'));
 
+  const cars = newCars();
+  const parks = dice(77001);
   // Along every street, from crossing to crossing. The crossing's own streets have theirs already, up to where its houses go on without it.
   const along = (list: readonly Street[], other: readonly Street[], way: 'ns' | 'ew'): void => list.forEach((s, i) => {
     for (let k = 0; k + 1 < other.length; k++) {
       let [from, to] = [other[k].at + other[k].line, other[k + 1].at - other[k + 1].line];
       const inner = s.at === 0 && Math.abs(from + to) < INNER * 2;
       if (inner) { if (from > 0) from = way === 'ns' ? 62 : 74; else to = way === 'ns' ? -62 : -74; }
-      for (const side of [-1, 1] as const) curb(furniture, rnd, s, side, way, from, to, i * 3 + k + side);
+      for (const side of [-1, 1] as const) {
+        curb(furniture, rnd, s, side, way, from, to, i * 3 + k + side);
+        parkAlong(cars, parks, s, side, way, from, to);
+      }
     }
   });
   along(ns, ew, 'ns');
@@ -320,13 +325,14 @@ function lay(): Mile {
     const [u, v] = [a.road + 0.5, b.road + 4.4];
     furniture.props.push({ file: 'signal', at: [a.at - u, 0, b.at + v], turn: 0 }, { file: 'signal', at: [a.at + u, 0, b.at - v], turn: 180 }, { file: 'signal', at: [a.at + a.line - 0.4, 0, b.at + b.road + 0.5], turn: 90 }, { file: 'signal', at: [a.at - a.line + 0.4, 0, b.at - b.road - 0.5], turn: -90 });
   }
-  return finish({ ns, ew, blocks, houses, open, ground, ...furniture });
+  parkCrossing(cars);
+  return finish({ ns, ew, blocks, houses, open, ground, ...furniture, cars });
 }
 
 /** What a plan has before anybody lives there. */
-export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[] }
+export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[]; cars: Cars }
 /** Fills alleys and empty lots, and puts up everything one can bump into. */
-export function finish({ ns, ew, blocks, houses, open, ground, ...furniture }: Draft): Mile {
+export function finish({ ns, ew, blocks, houses, open, ground, cars, ...furniture }: Draft): Mile {
   // Alleys collect what nobody wants to see from the street.
   for (const h of houses) {
     const r = dice(h.seed * 17 + 5);
@@ -342,10 +348,9 @@ export function finish({ ns, ew, blocks, houses, open, ground, ...furniture }: D
   // Lots without a house: what places.ts makes of them, or cars that wait.
   const pieces: Box[] = [];
   for (const o of open) {
-    const { at: [x0, z0, x1, z1], kind, seed: s } = o;
+    const { at: [x0, z0, x1, z1], kind } = o;
     if (kind === 'parking') {
-      const r = dice(s * 23 + 1);
-      for (let x = x0 + 3; x < x1 - 2; x += 2.8) for (const [z, turn] of [[z0 + 3.4, 0], [z1 - 3.4, 180]] as const) if (r() < 0.55) furniture.props.push({ file: r() < 0.8 ? 'taxi' : 'van', at: [x, 0, z], turn });
+      parkLot(cars, o);
       const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
       for (const [lx, lz, turn] of [[x0 + 3, cz + 2.6, 180], [x1 - 3, cz - 2.6, 0], [cx - 2.6, z0 + 3, 90], [cx + 2.6, z1 - 3, -90]] as const) furniture.lamps.push({ x: lx, z: lz, turn, color: 0xdbe8ff });
       ground.push(box(x0 + 0.3, 0, z0 + 0.3, x1 - 0.3, 0.02, z1 - 0.3, 'road'));
@@ -364,9 +369,10 @@ export function finish({ ns, ew, blocks, houses, open, ground, ...furniture }: D
     const free = [overX && near(h.z0, z1), overZ && near(h.x1, x0), overX && near(h.z1, z0), overZ && near(h.x0, x1)];
     if (free.some((f, k) => f && h.sides[k] === 'joined')) houses[i] = { ...h, sides: h.sides.map((side, k) => (free[k] && side === 'joined' ? 'alley' : side)) as [Side, Side, Side, Side] };
   });
-  const props: Prop[] = [...furniture.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
+  parkRoofs(cars, houses, builtOf);
+  const props: Prop[] = [...furniture.props, ...cars.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
   const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...(h.ridge ? ridgeOf(h) : rimOf(h)), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
-  return { ns, ew, blocks, houses, open, lamps: furniture.lamps, props, ground, solids: [...ground, ...walls, ...pieces, ...props.flatMap(footOf)] };
+  return { ns, ew, blocks, houses, open, lamps: furniture.lamps, props, landed: cars.landed, stops: cars.stops, ground, solids: [...ground, ...walls, ...pieces, ...props.flatMap(footOf), ...solidOf(cars)] };
 }
 /** A box's corners from a rectangle of ground. */
 function flat([x0, z0, x1, z1]: Rect): [number, number, number, number, number, number] { return [x0, -0.5, z0, x1, 0, z1]; }

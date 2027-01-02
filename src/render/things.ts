@@ -2,6 +2,7 @@ import { Box3, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Mat
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import type { AreaRoom } from '../content/area.ts';
 import type { Prop } from '../content/night.ts';
+import { FLYERS } from '../content/traffic.ts';
 import type { Shape } from './dress/shape.ts';
 import { arriving, modelLoader } from './files.ts';
 import { paneOf } from './pane.ts';
@@ -13,10 +14,13 @@ interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix
 
 /** What has a light file beside it, for the ones far away. */
 const LIGHT = new Set(['arcade1', 'arcade2', 'arcade3', 'arcade4', 'archive1', 'archive2', 'bags', 'barrier', 'battery', 'beerfridge', 'beertable', 'bench', 'bicycle', 'bin', 'bollard', 'booth', 'bottles', 'bowl', 'cables', 'canbin', 'capsules', 'cargo', 'catch', 'cctv', 'chair', 'chiller', 'clerk1', 'clerk2', 'condiments', 'cone', 'cooler', 'coupe', 'crane', 'crate', 'dish', 'doorgun', 'downpipe', 'dumpster', 'extinguisher', 'fishtank', 'frontdesk', 'fruit', 'gas', 'gate', 'greens', 'gun', 'gunship', 'hands', 'hatwall', 'hood', 'hovertank', 'hydrant', 'keepshelf', 'kei', 'keys', 'kioskwall', 'lampwall', 'lantern', 'larder', 'lift', 'lightbox', 'lockers', 'mangashelf', 'masks', 'mealticket', 'memory1', 'memory2', 'memory3', 'menutags', 'meter', 'name1', 'name2', 'name3', 'name4', 'name5', 'name6', 'newsrack', 'noren', 'parts', 'patrol', 'pendant', 'post1', 'post2', 'postbox', 'prep', 'prizecase', 'railing', 'range', 'rack1', 'rack2', 'reader', 'records', 'roofbar', 'scaffold', 'scooter', 'shelter', 'signal', 'sink', 'skewers', 'snacks', 'sorting', 'spices', 'steamer', 'stool', 'streetlamp', 'sweets', 'tank', 'tankgun', 'tankturret', 'taxi', 'ticket', 'transformer', 'tree', 'tub', 'tv', 'tvwall', 'tyres', 'van', 'vending', 'worksite', 'wallfan', 'wallmap', 'wallpics', 'workbench', 'wreck']);
+/** Cars that fly. Each has a paint of its own: see src/render/traffic.ts. */
+const FLEET = new Set<string>(FLYERS);
+for (const f of FLEET) LIGHT.add(f);
 /** Every gun in its parts. What belongs together is in src/render/armory.ts. */
 export const ARMORY = ['pistol', 'pistol-slide', 'pistol-mag', 'revolver', 'revolver-drum', 'revolver-arm', 'revolver-rounds', 'revolver-loader', 'revolver-hammer', 'twin', 'twin-bolt', 'shotgun', 'shotgun-pump', 'shell', 'carbine', 'carbine-mag', 'carbine-bolt', 'rifle', 'rifle-bolt', 'rifle-mag', 'dart', 'dart-barrel', 'dart-needle'];
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
-const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'patrol', 'gunship', 'doorgun', 'hovertank', 'tankturret', 'tankgun', 'catch', 'greens', 'hands', 'keys', 'masks', 'parts', 'skewers', 'spices', ...ARMORY, 'archive1', 'archive2', 'clerk1', 'clerk2', 'frontdesk', 'memory1', 'memory2', 'memory3', 'post1', 'post2', 'rack1', 'rack2', 'reader', 'sorting'];
+const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'patrol', 'gunship', 'doorgun', 'hovertank', 'tankturret', 'tankgun', 'catch', 'greens', 'hands', 'keys', 'masks', 'parts', 'skewers', 'spices', 'carleg', ...FLYERS, ...ARMORY, 'archive1', 'archive2', 'clerk1', 'clerk2', 'frontdesk', 'memory1', 'memory2', 'memory3', 'post1', 'post2', 'rack1', 'rack2', 'reader', 'sorting'];
 /** Meters from which on nobody can tell: the light ones, and the lightest. */
 const FROM = [8, 30];
 const parts = new Map<string, Part[]>();
@@ -32,7 +36,7 @@ export async function loadThings(props: readonly Prop[]): Promise<void> {
       try {
         const [whence, only, down] = BARE[file] ?? [file, null, 0];
         const [scene] = await Promise.all([loader.loadAsync(`${from}${whence}.glb`).then((f) => f.scene), MeshoptSimplifier.ready]);
-        parts.set(file, partsOf(scene, only, down));
+        parts.set(file, partsOf(scene, only, down, FLEET.has(whence.replace(/-far$/, ''))));
         // What came without a light file gets one made here, and everything gets a third.
         if (LIGHT.has(file)) return;
         const whole = file.replace(/-far$/, '');
@@ -66,7 +70,7 @@ function lighter(list: readonly Part[], share: number, off: number): Part[] {
 /** Meters from which on a thing in the mile is only a few hundred triangles, whatever they cost its shape. */
 const DOT = 75;
 /** As few triangles as still give its outline. Made when the first one is that far off. */
-function dotOf(file: string): Part[] {
+export function dotOf(file: string): Part[] {
   const had = parts.get(`${file}-dot`);
   if (had) return had;
   const from = parts.get(`${file}-tiny`) ?? [];
@@ -84,7 +88,7 @@ function dotOf(file: string): Part[] {
   return made;
 }
 
-function partsOf(scene: Object3D, only: RegExp | null, down: number): Part[] {
+function partsOf(scene: Object3D, only: RegExp | null, down: number, fleet: boolean): Part[] {
   scene.position.y -= down;
   scene.updateMatrixWorld(true);
   const made = new Map<MeshStandardMaterial, ShaderMaterial>();
@@ -93,6 +97,7 @@ function partsOf(scene: Object3D, only: RegExp | null, down: number): Part[] {
     if (!(m instanceof Mesh) || (only && !only.test(m.name) && !only.test(m.parent?.name ?? ''))) return;
     const from = m.material as MeshStandardMaterial;
     const { r, g, b } = from.emissive;
+    from.userData.fleet = fleet;
     if (!made.has(from)) made.set(from, from.name === 'pane' ? paneOf() : skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));
     out.push({ shape: unpacked(m.geometry as BufferGeometry, m.matrixWorld), material: made.get(from)! });
   });

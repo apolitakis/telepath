@@ -9,6 +9,7 @@ import type { FarCity } from './far-city.ts';
 import type { CityLight } from './mile-light.ts';
 import type { MileStreets } from './mile-streets.ts';
 import { growSignage } from './signage.ts';
+import type { Traffic } from './traffic.ts';
 
 /** How far off a tile is built for real, by the setting for small things, in meters from its edge. It goes when you are this much farther. */
 const NEAR = [260, 420, 800], LATE = 180;
@@ -29,7 +30,7 @@ export class CityStream {
   readonly group = new Group();
   private readonly renderer: WebGLRenderer;
   private readonly area: Area;
-  private readonly parts: { city: City; streets: MileStreets; light: CityLight; far: FarCity };
+  private readonly parts: { city: City; streets: MileStreets; traffic: Traffic; light: CityLight; far: FarCity };
   private readonly near = new Map<number, Near>();
   private readonly signs = new Set<(seconds: number) => void>();
   private readonly own: Ground;
@@ -146,7 +147,7 @@ export class CityStream {
     const towers = plan.houses.flatMap((h): Tower[] => (h.tower ? [{ x: h.tower.x, z: h.tower.z, wide: h.tower.w, deep: h.tower.d, high: h.tower.h, seed: h.tower.seed, y: h.tower.y, plan: h.tower.plan, detail: 1 }] : []));
     const walls = yield* city.add(towers, plan.houses);
     undo.push(walls);
-    undo.push(yield* streets.add(plan));
+    undo.push(yield* streets.add(plan), this.parts.traffic.add(plan.landed));
     this.group.add(ground, many.object);
     this.signs.add(many.update);
     undo.push(light.add(plan, many.lamps), () => {

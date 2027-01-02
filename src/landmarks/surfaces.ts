@@ -44,3 +44,5 @@ export const SURFACE_NAMES = Object.keys(STUFF) as Surface[];
 export const layerOf = (s: Surface): number => SURFACE_NAMES.indexOf(s);
 /** Files, each once. Several surfaces may share one. */
 export const FILES = [...new Set(SURFACE_NAMES.map((n) => STUFF[n].file))];
+/** Which of them are loaded, in the order of their layers. The game keeps only those that its towers wear, and says so before anything is made. */
+export const layers = { files: FILES as readonly string[] };

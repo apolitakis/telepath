@@ -1,6 +1,8 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, farBoxes } from '../src/content/index.ts';
 import { LOTS, mile } from '../src/content/mile/index.ts';
+import WORN from '../src/landmarks/worn.json' with { type: 'json' };
 import { Space } from '../src/sim/solid.ts';
 
 const space = new Space(DISTRICT, DISTRICT_DOORS, farBoxes());
@@ -50,4 +52,9 @@ it('nothing of the city stands on their blocks', () => {
     expect([...props, ...landed].filter((p) => on(p.at[0], p.at[2])), en).toEqual([]);
     expect(lamps.filter((p) => on(p.x, p.z)), en).toEqual([]);
   }
+});
+
+it('loads the towers that were built last, with every surface they wear', () => {
+  for (const { id } of LOTS) expect(readFileSync(`public/landmarks/${id}.ktx2`).equals(readFileSync(`art/landmarks/${id}.ktx2`)), `run node tools/landmarks/game.ts for ${id}`).toBe(true);
+  for (const f of WORN) for (const k of ['c', 'n']) expect(existsSync(`public/landmarks/surfaces/${f}-${k}.webp`), f).toBe(true);
 });

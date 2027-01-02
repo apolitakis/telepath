@@ -46,10 +46,23 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high'>[], x: num
 }
 
 const FILES: Record<Lot['id'], string> = { crown: CROWN.boxes, loop: LOOP.boxes };
+/** Reads base64 without the browser's help, since the rules run without one. */
+function numbers(text: string): Uint16Array {
+  const code = new Uint8Array(128);
+  [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, i) => (code[c.charCodeAt(0)] = i));
+  const long = Math.floor((text.replace(/=+$/, '').length * 3) / 4);
+  const bytes = new Uint8Array(long + (long % 2));
+  for (let i = 0, k = 0; k < long; i += 4) {
+    const four = (code[text.charCodeAt(i)] << 18) | (code[text.charCodeAt(i + 1)] << 12) | (code[text.charCodeAt(i + 2) & 127] << 6) | code[text.charCodeAt(i + 3) & 127];
+    bytes[k++] = four >> 16;
+    if (k < long) bytes[k++] = (four >> 8) & 255;
+    if (k < long) bytes[k++] = four & 255;
+  }
+  return new Uint16Array(bytes.buffer);
+}
 /** Everything solid on a lot, from tools/landmarks/boxes.ts: walls, floors and roofs as upright boxes, and the ground under them. */
 export function lotBoxes({ id, at: [x, z], half: [w, d] }: Lot): Box[] {
-  const bytes = Uint8Array.from(atob(FILES[id]), (c) => c.charCodeAt(0));
-  const n = new Uint16Array(bytes.buffer);
+  const n = numbers(FILES[id]);
   const out: Box[] = [box(x - w, -0.5, z - d, x + w, 0, z + d, 'paving', { hidden: true })];
   const [ox, oz] = [x - 100, z - 100];
   for (let i = 0; i < n.length; i += 6) out.push(box(ox + n[i] / 100, n[i + 1] / 100, oz + n[i + 2] / 100, ox + n[i + 3] / 100, n[i + 4] / 100, oz + n[i + 5] / 100, 'plaster2', { hidden: true }));

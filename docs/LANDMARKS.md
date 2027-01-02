@@ -1,6 +1,6 @@
 # Landmarks
 
-Six towers to visit, each drawn from a real one, on a viewer page of their own. They stand in the real square mile at real coordinates, but only the viewer shows them. Alex picks which of them go into the game.
+Six towers to visit, each drawn from a real one, on a viewer page of their own. The Loop and The Crown also stand in the game's city. The other four wait for Alex's pick, and only the viewer shows them.
 
 | Tower | Drawn from | Kept from the real one | Where you can go |
 |---|---|---|---|
@@ -21,6 +21,8 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 | `node tools/landmarks/shot.ts crown 4` | A picture of one of its places, into `out/landmarks/shots`. Or `x,y,z,tx,ty,tz,fov` for any place |
 | `node tools/landmarks/page.ts` | Tries the page like a visitor: keys, controller and phone. `npx vitest run tests/landmarks` walks in four directions from every place |
 | `node tools/landmarks/ship.ts` | The page as a folder, `out/landmarks/site` |
+| `node tools/landmarks/boxes.ts loop crown` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
+| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`. After that, too |
 | `python3 tools/landmarks/signs.py`, `surfaces.py` | The signs and the scanned surfaces again |
 
 `npm run dev`, then `/landmarks.html#crown-5`, opens the fifth place of a tower.
@@ -29,7 +31,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 - `tools/landmarks/towers/*.ts` say what a tower is made of, with the `Mason` in `mason.ts` and the furniture in `things.ts`. Nothing is modeled by hand
 - `bake.cpp` follows light through the finished tower. Every corner keeps what reaches it, and each room has a small grid of light for people and reflections
-- `src/landmarks/landmarks.ts` lists the towers, their places and where they stand. `src/landmarks` is the page, and nothing in the game imports it
+- `src/landmarks/landmarks.ts` lists the towers, their places and where they stand. `src/landmarks` is the page. The game shares its materials, its `Standing` (one tower with its light) and its files
 - Visitors walk on the real triangles (`walk.ts`), so what looks solid is solid
 
 ## Traps
@@ -38,6 +40,17 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 - A lamp inside a room should add up to about half its floor in brightness times area. More of it fogs the room
 - The towers stand on lots of today's `mile()` plan. When the plan moves, `at` and `half` move with it, then `tools/landmarks/streets.ts` and all six builds
 
-## Bringing one into the game
+## In the game
 
-The rules need boxes for it (`Space` in `src/sim/solid.ts`), from the same builder. Drawing it means loading its file when you come near, and letting the city leave out the lot, as `around.ts` does for the viewer.
+`LOTS` in `src/content/mile/lots.ts` says which towers stand in the city. Take one out of the list, and its block is a block of houses again. To put another in:
+
+1. Write its entry in `LOTS`: the same `at` and `half` as in `landmarks.ts`, a door, a place on top, and the tower as a few large blocks for the map, for flying cars and for the far view
+2. `node tools/landmarks/boxes.ts <id>`, then `node tools/landmarks/game.ts`
+3. `npx vitest run tests/lots tests/trials tests/traffic tests/mile`. A tower in the way of a flying course fails there by name
+
+- **Rules:** `boxes.ts` cuts the tower into cells of 25 cm, fills them from outside with somebody's body, and keeps the boxes around what that body can reach. So every room with a way in can be entered, and closed ones cost nothing
+- **Plan:** houses on the lot go after the whole city is laid out, so nothing else moves. Towers around it are lower (`under`), so that one sees it
+- **Picture:** `src/render/lots.ts`. Their light was measured at night. By day `lit()` in `src/landmarks/material.ts` turns the street's lamps down and adds the sky, and rooms keep their lamps
+- **Setting:** Landmark Detail, for how far off small parts are shown, and for reflections inside. The big shapes are always drawn, since one has to see them from across the city
+
+The people inside are scenery so far. Powers don't reach them, and they aren't solid.

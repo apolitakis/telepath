@@ -79,7 +79,7 @@ export class NightAir {
         }
         if (daySun.r > 0.0) {
           // Sun in the smog: the gaps between towers stand out as long soft beams.
-          float long_ = min(length(p - eye), 620.0), last = 0.0, near_ = max(dot(ray, dayWay), 0.0), dim = 0.0, beams = 0.0;
+          float long_ = min(length(p), 620.0), last = 0.0, near_ = max(dot(ray, dayWay), 0.0), dim = 0.0, beams = 0.0;
           for (int i = 0; i < 22; i++) {
             float t = (float(i) + turn) / 22.0, s = long_ * t * t, ds = s - last; last = s;
             vec3 at = eye + ray * s;

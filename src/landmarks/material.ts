@@ -4,7 +4,7 @@ import { FIELD_NONE, SKY } from '../lab/art/grow/light.ts';
 import { NOISE } from '../lab/art/grow/noise.ts';
 import { SHINE_CITY } from '../lab/art/grow/skin.ts';
 import { mileUniforms } from '../render/mile-light.ts';
-import { FILES, STUFF, SURFACE_NAMES } from './surfaces.ts';
+import { layers, STUFF, SURFACE_NAMES } from './surfaces.ts';
 
 /** Up to this many boxes of light readings at once: a wide one and a fine one for each room. */
 export const VOLUMES = 4;
@@ -62,8 +62,11 @@ bool airLight(vec3 p, out vec3 mean, out vec3 way) {
   mean = max(mean, 1e-5);
   return true;
 }
+/** How far inside a room under a roof, 0 to 1. */
+float indoors(vec3 p) { vec3 q; float c = 0.0; ${[1, 2, 3].map((i) => `c = max(c, within(${i}, p, q) * volumeMany[${i}].w);`).join(' ')} return smoothstep(0.0, 0.5, c); }
 vec3 bakedLight, bakedWay, bakedFlat; float baked = 0.0;
-vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
+/** The light as it was measured, which was at night. */
+vec3 litByNight(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
   vec3 way;
   if (baked > 0.5) {
     float k = min(length(bakedWay), 0.95); vec3 l = bakedWay / max(length(bakedWay), 1e-4);
@@ -75,6 +78,18 @@ vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
   if (!airLight(p, mean, way)) return cityLit(p, n, from, mean);
   from = way * dot(mean, vec3(0.25, 0.6, 0.15));
   return fall(mean, way * mean.r, way * mean.g, way * mean.b, n);
+}
+/** By day the street's lamps go out and the sky comes in. Rooms keep their lamps, and get a little of the sky through the glass. */
+vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
+  if (baked < 0.5) { vec3 q; if (max(max(within(0, p, q), within(1, p, q)), max(within(2, p, q), within(3, p, q))) <= 0.0) return cityLit(p, n, from, mean); }
+  vec3 sum = litByNight(p, n, from, mean);
+  if (dayHow.x <= 0.0 && dayHow.y >= 1.0) return sum;
+  float room = indoors(p), lamps = mix(dayHow.y, 1.0, room);
+  vec4 open = dayMile(p + n * 3.0);
+  vec3 day = mix(dayFrom(open, n), mix(dayLow, dayTop, 0.4) * 0.1, room);
+  from = from * lamps + open.yzw * dot(day, vec3(0.3, 0.55, 0.15)) * 1.2 * (1.0 - room);
+  mean = mean * lamps + day;
+  return sum * lamps + day;
 }
 `;
 const MIRRORED = /* glsl */ `
@@ -109,8 +124,8 @@ export const BASE = `precision highp sampler3D;\nprecision highp sampler2DArray;
 const four = (v: number[]): string => `vec4(${v.map((x) => x.toFixed(4)).join(', ')})`;
 const list = (name: string, rows: number[][]): string => `const vec4 ${name}[${rows.length}] = vec4[${rows.length}](${rows.map(four).join(', ')});`;
 const stuff = SURFACE_NAMES.map((n) => STUFF[n]);
-const TABLES = [
-  list('STUFF_A', stuff.map((s) => [FILES.indexOf(s.file), s.wide, s.hue, s.rough])),
+const tables = (): string => [
+  list('STUFF_A', stuff.map((s) => [Math.max(0, layers.files.indexOf(s.file)), s.wide, s.hue, s.rough])),
   list('STUFF_B', stuff.map((s) => [...s.mean, s.metal])),
   list('STUFF_C', stuff.map((s) => [s.much, 0, 0, 0])),
 ].join('\n');
@@ -154,7 +169,7 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
     fragmentShader: /* glsl */ `${BASE}
       in vec3 vWorld, vN, vLight, vWay; in vec2 vAt; in vec4 vTint; in vec3 vPen; flat in ivec2 vKind; flat in float vSeed;
       uniform sampler2DArray surfColor, surfNormal; uniform sampler2D signs;
-      ${TABLES}
+      ${tables()}
       ${DOES}
       /** Waves for water: how the surface leans. */
       vec2 waves(vec2 p, float t) {
@@ -178,7 +193,7 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
           vec3 n = dot(n0, v) < 0.0 ? -n0 : n0, e = lit(vWorld, n0, from, mean) * 0.7 + lit(vWorld, -n0, from, mean) * 0.45;
           float one = fract(vSeed * 7.0 + dot(floor(vWorld * 9.0), vec3(0.37, 0.71, 0.19)));
           vec3 c = tone * (0.55 + 0.7 * one) * mix(vec3(1.0), vec3(1.25, 1.05, 0.6), 0.5 * fract(one * 5.0)) * e;
-          c += mean * 0.05 * pow(1.0 - abs(dot(n, v)), 3.0);
+          c += mean * 0.05 * pow(1.0 - abs(dot(n, v)), 3.0) + tone * (sunOn(vWorld, n0) * 0.8 + sunOn(vWorld, -n0) * 0.45);
           result = vec4(hazed(c, vWorld, cameraPosition), 1.0); return;
         }
         vec4 A = STUFF_A[vKind.x], B = STUFF_B[vKind.x]; float much = STUFF_C[vKind.x].x;
@@ -222,7 +237,7 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
         c = mix(c, vec3(0.030, 0.026, 0.021), dirt); rough = mix(rough, 0.8, dirt * 0.7); metal *= 1.0 - dirt;
         if (kind == 7 || kind == 5) {
           // Floors that mirror: their own picture from below, as far as the camera has one of this height.
-          vec3 e = lit(vWorld + n0 * 0.3, n, from, mean);
+          vec3 e = lit(vWorld + n0 * 0.3, n, from, mean) + sunOn(vWorld, n);
           float nv = max(dot(n, v), 0.02), edge = kind == 5 ? 0.045 + 0.9 * pow(1.0 - nv, 5.0) : 0.028 + 0.95 * pow(1.0 - nv, 5.0);
           edge *= mix(1.0, 0.35, smoothstep(0.15, 0.75, rough));
           vec3 seen;
@@ -296,7 +311,7 @@ export function somebody(uniforms: Record<string, IUniform>, of: { map: IUniform
 
 /** Surfaces to draw with, empty, `side` pixels wide. */
 export function pictures(side: number, srgb: boolean): DataArrayTexture {
-  const t = new DataArrayTexture(null, side, side, FILES.length);
+  const t = new DataArrayTexture(null, side, side, layers.files.length);
   if (srgb) t.colorSpace = 'srgb';
   t.wrapS = t.wrapT = 1000;
   t.magFilter = LinearFilter;

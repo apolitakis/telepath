@@ -124,7 +124,7 @@ class Car(Post):
                 e, f = np.sqrt(1 - (1 - e) ** 2), np.sqrt(1 - (1 - f) ** 2)
                 dip = np.exp(-(((s - 0.5) / 0.30) ** 2 + ((t - 0.45) / 0.34) ** 2))
                 return p + np.stack([0 * s, 0.070 * e * f - 0.022 * dip, 0 * s], 1)
-            w.grid(mat, (c - wide / 2 + 0.003, 0.375, -0.075), (c - wide / 2 + 0.003, 0.375, -0.535), (c + wide / 2 - 0.003, 0.375, -0.075), 26, 26, bend=lambda p, s, t: cushion(p, t, s))
+            w.grid(mat, (c - wide / 2 + 0.003, 0.375, -0.075), (c + wide / 2 - 0.003, 0.375, -0.075), (c - wide / 2 + 0.003, 0.375, -0.535), 26, 26, bend=cushion)
             def back(p, s, t):
                 e = np.clip(np.minimum(s, 1 - s) * wide / 0.05, 0, 1)
                 f = np.clip(np.minimum(t, 1 - t) * 0.42 / 0.05, 0, 1)

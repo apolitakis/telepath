@@ -65,7 +65,7 @@ def sparse(v, nc, f, uv, tris, share, grow):
     return [(big, nc[t & q], f[t & q], uv[t & q]) for q in (crown, ~crown)]
 
 
-def picture(path, parts, eye, at, lens=60, size=(1100, 800), samples=20):
+def picture(path, parts, eye, at, lens=60, size=(1100, 800), samples=20, sided=False):
     """The low shape with its baked pictures, lit like a street at night. parts: (v, nc, f, uv, pics, glow)."""
     sc = bake.fresh()
     for v, nc, f, uv, pics, glow in parts:
@@ -97,6 +97,8 @@ def picture(path, parts, eye, at, lens=60, size=(1100, 800), samples=20):
                 t.links.new(i.outputs[0], q.inputs[0])
                 t.links.new(q.outputs[1], b.inputs['Roughness'])
                 t.links.new(q.outputs[2], b.inputs['Metallic'])
+        if not sided:
+            bake.one_sided(ma)
         o.data.materials.append(ma)
     lights(sc, eye, at, lens, size, samples)
     sc.render.filepath = os.path.abspath(path)

@@ -23,7 +23,7 @@ export class CityMap {
   private readonly canvas = h('canvas') as HTMLCanvasElement;
   private readonly side = h('div.strip');
   private readonly card = h('div.place');
-  private readonly kinds = h('div.rows');
+  private readonly kinds = h('div.kinds');
   private readonly tag = h('div.tag', { hidden: true });
   private readonly foot: HTMLElement;
   private x = 0;

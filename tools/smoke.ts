@@ -157,6 +157,11 @@ async function onTheOtherMap(): Promise<void> {
   const s = await page.evaluate(() => window.telepath!.stats());
   console.log(`The crossing: ${s.calls} draws, ${(s.triangles / 1e6).toFixed(1)} million triangles`);
   if (s.triangles > MAX_ON_THE_CROSSING) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_ON_THE_CROSSING}`);
+  // From the start nothing of a landmark is in view. Up in Floating Garden everything that landmarks are made of is drawn, and its textures are counted.
+  await page.evaluate(() => {
+    const { view, world } = window.telepath!;
+    view.draw(world, { x: 68.5, y: 170, z: -159, yaw: 0.35, pitch: -0.09, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1], 100);
+  });
   problems.push(...[...new Set(seen)].map((p) => `crossing: ${p}`));
 }
 

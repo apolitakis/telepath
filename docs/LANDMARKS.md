@@ -39,6 +39,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 - A floor cut into long thin triangles shows streaks, since light is kept at the corners. `plate()` lays an even net
 - A lamp inside a room should add up to about half its floor in brightness times area. More of it fogs the room
 - The towers stand on lots of today's `mile()` plan. When the plan moves, `at` and `half` move with it, then `tools/landmarks/streets.ts` and all six builds
+- A shader may use 16 textures at most, or Chrome on a Mac draws nothing with it. The towers' material has 14. `watchForProblems` in `tools/browser.ts` counts them in everything that gets drawn
 
 ## In the game
 

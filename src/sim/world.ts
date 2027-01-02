@@ -6,7 +6,7 @@ import { PLAYER, ruling, type Feeling } from './mind.ts';
 import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
-import { newPassers, stepPassers } from './passers.ts';
+import { jumped, newPassers, stepPassers } from './passers.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { strike } from './lucid.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
@@ -101,6 +101,8 @@ export interface Place {
   comes?: (time: number, x: number, y: number, z: number) => readonly Box[];
   /** Its sidewalks out there, which take people on from where `reach` ends. */
   walks?: Walks;
+  /** The same where a map is too large to hold at once: the sidewalks around a place. */
+  walksAt?: (x: number, z: number) => Walks;
   /** Races that start from markers in it. */
   trials?: readonly Trial[];
 }
@@ -147,7 +149,7 @@ export interface World {
   readonly player: Player;
   readonly people: Person[];
   /** Which of them are only passing through: from there on, so many. */
-  readonly passers: { from: number; many: number } | null;
+  readonly passers: { from: number; many: number; /** Where you were when one of them was last looked at. */ x: number; z: number } | null;
   readonly shots: Shot[];
   readonly spike: Spike;
   readonly powers: Powers;
@@ -191,9 +193,9 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   // People who start together know each other.
   for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
   const many = place.walks ? situation.passers ?? 0 : 0;
-  if (many) people.push(...newPassers(kinds.bystander, place.walks!, many, people.length + 1, { x, y, z }, new Rng(seed, 'looks')));
+  if (many) people.push(...newPassers(kinds.bystander, place.walksAt?.(x, z) ?? place.walks!, many, people.length + 1, { x, y, z }, new Rng(seed, 'looks')));
   const w: World = {
-    place, situation, space, passers: many ? { from: people.length - many, many } : null, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), alarm: newAlarm(seed, old?.alarm), race: { run: null }, sharing: false,
+    place, situation, space, passers: many ? { from: people.length - many, many, x, z } : null, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), alarm: newAlarm(seed, old?.alarm), race: { run: null }, sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
@@ -276,6 +278,7 @@ const SLAMS = 11;
 
 export function step(w: World, input: InputFrame): void {
   w.space.move(w.player.x, w.player.z);
+  if (w.place.walksAt && (w.tick % 30 === 0 || jumped(w)) && w.paths instanceof Ways) w.paths.roam(w.place.walksAt(w.player.x, w.player.z));
   w.happened = [];
   const p = w.player;
   // Nothing moves while you stand between shelves of guns.

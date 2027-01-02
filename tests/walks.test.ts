@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, DISTRICT_SITUATIONS, DISTRICT_START, farBoxes, KINDS, MILE_AIR, mileWalks } from '../src/content/index.ts';
+import { CITY_AIR, cityTiles, cityWalks, landAt, rectOf, TILES } from '../src/content/city/index.ts';
 import { mile } from '../src/content/mile/index.ts';
-import type { Ways } from '../src/sim/ways.ts';
+import { Space } from '../src/sim/solid.ts';
+import { Ways } from '../src/sim/ways.ts';
 import { createWorld, step, type Place } from '../src/sim/world.ts';
 
 const place: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, reach: [-68, -56, 68, 56, 12], air: MILE_AIR, far: farBoxes(), walks: mileWalks() };
@@ -43,4 +45,41 @@ test('wherever you are, people walk the streets around you', () => {
   expect(near()).toBeGreaterThan(many * 0.9);
   // They stand on sidewalks or cross a street, not in a wall or on a car.
   for (const p of crowd) expect(Math.abs(p.y)).toBeLessThan(0.3);
+});
+
+const everywhere: Place = { ...place, air: CITY_AIR, tiles: cityTiles, walksAt: cityWalks };
+test('the sidewalks of every part of the city can be walked too, and hang together', () => {
+  const space = new Space(DISTRICT, DISTRICT_DOORS, farBoxes(), cityTiles);
+  const out = new Ways(space, -1, -1, 1, 1, 0.02, 0.01, { spots: [], links: [] });
+  for (let j = 0; j < TILES; j++) for (let i = j % 4; i < TILES; i += 4) {
+    if (landAt(i, j) === 'sea' || landAt(i, j) === 'mile') continue;
+    const [x0, z0, x1, z1] = rectOf(i, j), name = `${landAt(i, j)} ${i} ${j}`;
+    const { spots, links } = cityWalks((x0 + x1) / 2, (z0 + z1) / 2);
+    space.move((x0 + x1) / 2, (z0 + z1) / 2);
+    const shut = links.filter(([a, b]) => {
+      const [p, q] = [spots[a], spots[b]], [mx, mz] = [(p.x + q.x) / 2, (p.z + q.z) / 2];
+      if (mx < x0 - 15 || mx > x1 + 15 || mz < z0 - 15 || mz > z1 + 15) return false;
+      const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 40);
+      const at = (k: number): typeof p => ({ x: p.x + ((q.x - p.x) * k) / n, y: 0, z: p.z + ((q.z - p.z) * k) / n });
+      return Array.from({ length: n }, (_, k) => out.open(at(k), at(k + 1))).includes(false);
+    }).map(([a, b]) => `${spots[a].x.toFixed(1)},${spots[a].z.toFixed(1)} to ${spots[b].x.toFixed(1)},${spots[b].z.toFixed(1)}`);
+    expect(shut, name).toEqual([]);
+    const next = spots.map((): number[] => []), met = new Set([0]), open = [0];
+    for (const [a, b] of links) { next[a].push(b); next[b].push(a); }
+    while (open.length) for (const k of next[open.pop()!]) if (!met.has(k)) { met.add(k); open.push(k); }
+    expect(met.size, name).toBe(spots.length);
+  }
+});
+
+test('people walk around you far outside the mile, and on the ground', () => {
+  const far = createWorld(everywhere, 'walks', DISTRICT_SITUATIONS[0], KINDS);
+  const { from, many } = far.passers!;
+  for (const [i, j] of [[12, 7], [14, 3], [12, 19]]) {
+    const { spots } = cityWalks(...(rectOf(i, j).slice(0, 2) as [number, number]));
+    Object.assign(far.player, { x: spots[0].x, y: 0, z: spots[0].z, vx: 0, vy: 0, vz: 0 });
+    for (let t = 0; t < 600; t++) step(far, NONE as never);
+    const crowd = far.people.slice(from, from + many);
+    expect(crowd.filter((p) => Math.hypot(p.x - far.player.x, p.z - far.player.z) < 160).length, `${landAt(i, j)}`).toBeGreaterThan(many * 0.9);
+    expect(crowd.filter((p) => Math.abs(p.y) > 0.3).length, `${landAt(i, j)}`).toBe(0);
+  }
 });

@@ -14,12 +14,18 @@ const NEAR = 70;
 
 /** Every step of the middle of a city, as Paths knows it, and its sidewalks beyond. Ways go from one into the other. */
 export class Ways extends Paths {
-  private readonly walks: Walks;
-  private readonly next: number[][];
+  walks: Walks = { spots: [], links: [] };
+  private next: number[][] = [];
   private heard: { x: number; y: number; z: number; far: number } | null = null;
 
   constructor(space: Space, x0: number, z0: number, x1: number, z1: number, top: number, core: number, walks: Walks) {
     super(space, x0, z0, x1, z1, top, core);
+    this.roam(walks);
+  }
+
+  /** Takes other sidewalks, where a city is so large that only those around the player are known. */
+  roam(walks: Walks): void {
+    if (walks === this.walks) return;
     this.walks = walks;
     this.next = walks.spots.map(() => []);
     for (const [a, b] of walks.links) {

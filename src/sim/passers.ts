@@ -4,7 +4,7 @@ import { newPerson, type Kind, type Person } from './people.ts';
 import type { Spot } from './paths.ts';
 import type { Rng } from './rng.ts';
 import { turnTo } from './walker.ts';
-import type { Walks } from './ways.ts';
+import { Ways, type Walks } from './ways.ts';
 import { eyesOf, type World } from './world.ts';
 
 /**
@@ -67,19 +67,33 @@ function round({ links }: Walks, from: number, to: number, rng: Rng, away: (i: n
   return [...way, ...way.slice(0, -1).toReversed(), from];
 }
 
+/** Whether you have come to another part of the city at once, so that nobody around you is from there. */
+export const jumped = ({ passers, player }: World): boolean => passers !== null && length(passers.x - player.x, passers.z - player.z) > GONE;
+
 /** One of them a tick, by turns. */
 export function stepPassers(w: World): void {
-  const { passers, place, people, player } = w;
-  if (!passers || !place.walks || w.tick % 3 !== 0) return;
+  const { passers, paths, people, player } = w;
+  if (!passers || !(paths instanceof Ways)) return;
+  if (jumped(w)) {
+    for (let i = passers.from; i < passers.from + passers.many; i++) {
+      const other = held(w, people[i]) ? null : passer(people[i].id, people[i].kind, paths.walks, player, w.dice, people);
+      if (other) become(w, people[i], other);
+    }
+    Object.assign(passers, { x: player.x, z: player.z });
+  }
+  if (w.tick % 3 !== 0) return;
+  Object.assign(passers, { x: player.x, z: player.z });
   const p = people[passers.from + (w.tick / 3) % passers.many];
   const far = length(p.x - player.x, p.z - player.z);
   if (far < HIDDEN || held(w, p) || (far < GONE && !p.down && p.mind.wants.do !== 'post')) return;
   const [ex, ey, ez] = eyesOf(w);
   const seen = (x: number, z: number): boolean => w.space.clear(ex, ey, ez, x, 1.4, z);
   if (far < GONE && (p.down || seen(p.x, p.z) || far < WIDE)) return;
-  const other = passer(p.id, p.kind, place.walks, player, w.dice, people, seen);
-  if (!other) return;
-  for (const o of people) if (o !== p) forgets(o, p.id);
+  const other = passer(p.id, p.kind, paths.walks, player, w.dice, people, seen);
+  if (other) become(w, p, other);
+}
+function become(w: World, p: Person, other: Person): void {
+  for (const o of w.people) if (o !== p) forgets(o, p.id);
   Object.assign(p, other, { since: w.tick });
 }
 

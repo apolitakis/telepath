@@ -106,9 +106,12 @@ describe('crashing', () => {
     }
   });
   it('costs nothing at a walk or in a race, and starts at CRASH', () => {
-    expect(crashHurts(CRASH - 0.1)).toBe(0);
-    expect(crashHurts(CRASH)).toBeGreaterThan(3);
-    expect(crashHurts(500)).toBe(70);
+    expect(crashHurts(CRASH - 0.1, PLAINLY)).toBe(0);
+    expect(crashHurts(CRASH, PLAINLY)).toBeGreaterThan(3);
+    expect(crashHurts(500, PLAINLY)).toBe(70);
+    // Whoever has grown faster isn't more fragile for it.
+    const top = grownAt(levels(TOP));
+    expect(crashHurts(top.fast, top)).toBeCloseTo(crashHurts(PLAINLY.fast, PLAINLY));
     const { w, run, fly } = scene();
     const trial: Trial = { id: 't', name: 't', line: '', color: 0, start: { x: 0, y: 0, z: 8, yaw: 0 }, gates: [{ x: 50, y: 200, z: 50, dx: 0, dy: 0, dz: 1, r: 2 }, { x: -50, y: 200, z: 50, dx: 0, dy: 0, dz: 1, r: 2 }] as Trial['gates'], limit: 90, silver: 60, gold: 30 };
     beginRace(w, trial);

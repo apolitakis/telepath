@@ -9,6 +9,7 @@ import type { Settings } from '../app/settings.ts';
 import type { Look } from '../content/looks.ts';
 import { warps } from './lucid.ts';
 import { NightAir } from './night-air.ts';
+import { Breaking } from './signal.ts';
 
 const STEPS = 6;
 /** As many places can bend the air at once. */
@@ -69,6 +70,9 @@ export class Finish {
     open: new Uniform(1),
   };
   private much = 1;
+  /** How badly the picture breaks up, 0 to 1. At 0 it costs nothing. */
+  broken = 0;
+  private breaking: Breaking | null = null;
   /** The picture as the screen would show it, before its last steps are smoothed, and after. */
   private readonly shown = [0, 1].map(() => new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }));
   private readonly smooth = new SMAAPass();
@@ -310,13 +314,17 @@ export class Finish {
       source = target;
     }
     for (let i = STEPS - 1; i > 0; i--) this.pass(this.up, this.steps[i], this.steps[i - 1]);
-    r.setRenderTarget(this.edges > 0 ? this.shown[0] : null);
+    const breaks = this.broken > 0;
+    r.setRenderTarget(this.edges > 0 || breaks ? this.shown[0] : null);
     this.last.render(r);
     if (this.edges > 0) {
-      this.smooth.renderToScreen = this.edges === 1;
+      this.smooth.renderToScreen = this.edges === 1 && !breaks;
       this.smooth.render(r, this.shown[1], this.shown[0], 0, false);
     }
-    if (this.edges > 1) {
+    if (breaks) {
+      const { width, height } = this.shown[0], k = 1 / this.larger;
+      (this.breaking ??= new Breaking()).draw(r, this.shown[this.edges > 0 ? 1 : 0].texture, this.broken, this.mood.time.value, Math.round(width * k), Math.round(height * k));
+    } else if (this.edges > 1) {
       r.setRenderTarget(null);
       this.shrink.render(r);
     }

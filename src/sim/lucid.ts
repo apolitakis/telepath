@@ -284,7 +284,8 @@ function slow(w: World, wants: boolean): void {
   if (on) {
     w.player.lift -= slows * s.slow;
     if (w.player.lift < 0) {
-      w.player.owes -= w.player.lift;
+      // It lasts, so it has to be cheaper than the rest.
+      w.player.owes -= w.player.lift * 0.5;
       w.player.lift = 0;
     }
     if (s.slow === 0) tell(w, 'crawl', 1, w.player.x, w.player.y + 1.5, w.player.z, PLAYER);

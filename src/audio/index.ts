@@ -56,7 +56,7 @@ const LOUD = new Set(['fire', 'shot']);
 /** Your own hands and head, whoever they reach for. */
 const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent', 'bloom', 'count', 'off', 'gate', 'finish', 'late', 'keepsake', 'unready', 'refund']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
-const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'rack', 'feed', 'racks', 'choose', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crater', 'crawl', 'resume']);
+const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'crash', 'strain', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'rack', 'feed', 'racks', 'choose', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crater', 'crawl', 'resume']);
 
 export interface Moment {
   /** Seconds since the last call. */
@@ -90,6 +90,8 @@ export interface Moment {
   relics?: readonly Relic[];
   /** How hard the air rushes past you, 0 to 1. */
   wind?: number;
+  /** How badly the line to you breaks up, 0 to 1. At 1 everything is silent. */
+  broken?: number;
 }
 
 /** Everything the game sounds like. Every call is safe before `wake`, and then does nothing. */
@@ -185,12 +187,13 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], tune = null, crossing = null, relics = [], wind = 0, pour = 0, hue = null }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], tune = null, crossing = null, relics = [], wind = 0, pour = 0, hue = null, broken = 0 }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
     this.measure(this.mixer.ctx);
     this.setVolumes(this.mixer);
+    this.mixer.lose(broken);
     const before = this.heat.level;
     const level = this.heat.update(tension, this.mixer.ctx.currentTime);
     // From peace straight into trouble gets a swell that lands on the bar line.

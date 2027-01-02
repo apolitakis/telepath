@@ -24,6 +24,8 @@ export type Cause = 'hit' | 'shot' | 'fall' | 'crash' | 'strain' | 'train' | 'ca
 
 /** Meters a second that a wall or the ground has to take from you in flight before it hurts. */
 export const CRASH = 15;
+/** Whoever flies slower than this at their fastest hits no harder for it. */
+const QUICK = 34;
 /** What a whole ring of focus costs when your body pays for it. */
 const STRAIN = 60;
 /** Without a scratch or a strain for so many ticks, whoever stands still gets well fast, and everybody else slowly. */
@@ -62,8 +64,8 @@ export function fallHurts(speed: number, g: Grown): number {
   const over = dropOf(speed) - safeDrop(g);
   return over <= 0 ? 0 : Math.min(60, 4 + over * 0.8);
 }
-/** And what running into something in flight costs. */
-export const crashHurts = (lost: number): number => (lost < CRASH ? 0 : Math.min(70, 5 + (lost - CRASH) * 1.7));
+/** And what running into something in flight costs: about 37 at full speed, however fast you have become. Only a dive costs more. */
+export const crashHurts = (lost: number, g: Grown): number => (lost < CRASH ? 0 : Math.min(70, 5 + ((lost - CRASH) * 32) / (Math.max(QUICK, g.fast) - CRASH)));
 
 /** Whether anything can hurt you at all. */
 export const endless = (w: World): boolean => w.god || w.place.strength === 'full';
@@ -92,7 +94,7 @@ export function stepHealth(w: World): void {
   p.owes = 0;
   if (blow && !racing(w)) {
     const { speed } = blow;
-    const hurt = blow.what === 'fall' ? fallHurts(speed, w.growth.now) : crashHurts(speed);
+    const hurt = blow.what === 'fall' ? fallHurts(speed, w.growth.now) : crashHurts(speed, w.growth.now);
     if (blow.what === 'crash' && hurt > 0) tell(w, 'crash', speed, p.x, p.y + 1, p.z, PLAYER, 14);
     if (hurt > 0) {
       p.fell = blow.what === 'fall' ? dropOf(speed) : speed;
@@ -101,7 +103,8 @@ export function stepHealth(w: World): void {
   }
   if (p.gone) return;
   if (owes > 0 && !racing(w)) {
-    if (!endless(w)) p.health -= owes * STRAIN;
+    // A larger store makes focus last longer. Your body stays the same.
+    if (!endless(w)) p.health -= owes * STRAIN * w.growth.now.store;
     if (w.mercy) p.health = Math.max(p.health, MERCY);
     // Once at the start of it, and then twice a second.
     if (w.tick - p.strainedAt > 30 || w.tick % 30 === 0) tell(w, 'strain', Math.min(1, owes * 8), p.x, p.y + 1.4, p.z, PLAYER);
@@ -121,7 +124,7 @@ export function stepHealth(w: World): void {
 }
 
 /** You, as others see you when there is nobody in there. */
-export const YOU: Kind = { id: 'empty', name: 'You', health: 100, stroll: 1, hurry: 1, temper: { what: 'grief', much: 1 }, player: 'none', gun: false, far: 0, quick: 0 };
+export const YOU: Kind = { id: 'you', name: 'You', health: 100, stroll: 1, hurry: 1, temper: { what: 'grief', much: 1 }, player: 'none', gun: false, far: 0, quick: 0 };
 
 /** The body does the rest by itself. */
 function goDown(w: World, by: number): void {

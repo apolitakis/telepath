@@ -497,6 +497,9 @@ Alex: "add water bodies to the edge of the map with a few features (e.g., lighth
 - **The airport lies on an island** and not on land, so its runway doesn't need a hole in the city. Planes come over the sea
 - **Everything is built by code.** It costs the page a few kilobytes, and boxes and picture can't differ
 - **Lamps have streaks in the water.** The mirrored picture holds only what is large, and a river at night is known by its lamps
-- **No drowning, no swimming yet.** One walks on the bed and flies out again. Undo nothing, this is open
+- **Swimming, and no drowning.** The game starts without flight, and the weak Leap doesn't promise a way over a quay. So you swim with your head over the water, Sprint is faster, and nothing in the water hurts. A fall into it is always a splash and never a landing
+- **Out at any wall.** Swim against a quay and hold forward, or jump, and you climb hand over hand over the railing. It needs no power and no focus. Ladders hang beside the lamps and show that it works, but nobody has to find one
+- **The tide brings you back.** More than 50 meters from land, swimming toward it gets faster, so the farthest way back takes about a minute. Nobody gets set back on a shore by a black screen
+- **Open: other people in the water.** Whoever you throw in lies on the bed under the surface. They should float, and be fished out
 
 Undo one place: take its line out of `REGIONS` in `src/content/city/shore/index.ts`

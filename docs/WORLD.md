@@ -76,6 +76,7 @@ Alex asked for a sea with features and for rivers on 2 January 2027, then for di
 - **The airport and the docks have no streets,** only ground (`yards.ts`), so nobody walks there and no car comes. Masts with floodlights are `floods` in a plan
 - **The water is one sheet** (`src/render/water.ts`) 3.2 m under the streets. It mirrors what wet streets mirror, smeared by three sizes of waves. Each lamp of the city also has a trembling streak in it, worked out from where the lamp and the eye are
 - **A new thing in the water** is a function in `models.ts` and a line in `REGIONS`, with a light in `SHINES` and a name in `SIGHTS`. The map follows by itself. `tests/water.test.ts` finds ships that run into it
+- **Falling in:** `cityWaters` in `src/content/city/solid.ts` says where water is and which way land lies, and the part called Water in `src/sim/player.ts` swims and climbs out. `tests/swim.test.ts` swims out of every river and along every shore without any power, and names the place where a new wall or roof shuts somebody in. Each quay gets its rungs from `ladder` in `bridges.ts`
 
 ## The Loop Line
 

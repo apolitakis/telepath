@@ -350,6 +350,16 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Only the monument glows hard.** The hall is 20 meters deep, and the eye needs one place to go
 - **Listening desks, an index of cards, number machines** tell what the city does with memories, without a line of story. Undo in `REGISTRY`, `src/content/district.ts`
 
+## 2 January 2027: a garden on the plaza
+
+- **The garden was a slab with a square post for a tree.** Now a camphor tree stands there that is older than the city, with a rope of straw, and somebody left a memory in its hollow so that it isn't alone
+- **Here people ask for things back.** The plaques at other shrines wish for luck. These say "My first kiss" and "Where I put the keys"
+- **One light in the tree, two lanterns, three paper ones,** and the rest stays dark. It's the quiet corner between the market and the street
+- **The robot rakes the gravel at night.** You can walk over it. A day when its rows really get disturbed would be nice, and would need gravel that remembers feet. Undo in `STANDS`, `src/content/block.ts`
+- **The terrace beside the noodle bar is where the evening goes on.** Three tables stood in the dark there. Now it has a bar, a drum kit with amplifiers, a street musician's things, and bulbs and red lanterns on three cords. All of it was already made for the crossing, so it cost the private page nothing. The window to the kitchen stays free, since it's a way in
+- **The noodle kitchen has things on its walls:** orders over the window, bottles, two fans, and a fridge, another shelf and vegetables below
+- **Models are packed in steps of an eighth of a millimeter, not a sixteenth.** The garden put the page 2.4 MB over its limit, and this made room without taking anything away. Hands and guns keep the fine steps, since they're held up close
+
 ## 2 January 2027: a limit for video memory
 
 - **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near

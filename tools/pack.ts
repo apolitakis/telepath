@@ -22,6 +22,8 @@ interface Looks { nodes?: object[]; scenes?: { nodes: number[] }[]; images?: { b
 
 /** A tenth of the width of a hair, and a sixteenth of a texel. */
 const STEP = 2 ** -14;
+/** An eighth of a millimeter and of a texel, for things that nobody holds up to their eyes. */
+const COARSE = 2 ** -13;
 const NONE = 0xffffffff;
 const BYTES: Record<number, 1 | 2 | 4> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const WIDE: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -62,7 +64,7 @@ function reorder(bin: Buffer, json: Json): Set<number> {
 }
 
 /** Gets a model ready for gzip: everything in its place, but the numbers in an order that squeezes to a third. */
-function lean(model: Buffer): { model: Buffer; sorted: Sorted[] } {
+function lean(model: Buffer, step = STEP): { model: Buffer; sorted: Sorted[] } {
   const long = model.readUInt32LE(12);
   const json = JSON.parse(model.subarray(20, 20 + long).toString()) as Json;
   const sorted: Sorted[] = [];
@@ -83,7 +85,7 @@ function lean(model: Buffer): { model: Buffer; sorted: Sorted[] } {
     const wide = (v.byteStride ?? (WIDE[a.type] ?? 0) * bytes) / bytes;
     if (!wide || full.get(a.bufferView)! > 1 || a.byteOffset || (a.componentType === 5126 && !fractions.has(i))) continue;
     const from = near.get(by.get(i) ?? -1);
-    const s: Sorted = { at: start + (v.byteOffset ?? 0), count: a.count, wide, bytes, ...(a.componentType === 5126 ? { step: STEP } : {}), ...(rising.has(i) ? { rise: true as const } : {}), ...(from ? { by: from.at } : {}) };
+    const s: Sorted = { at: start + (v.byteOffset ?? 0), count: a.count, wide, bytes, ...(a.componentType === 5126 ? { step } : {}), ...(rising.has(i) ? { rise: true as const } : {}), ...(from ? { by: from.at } : {}) };
     if (from) from.of ??= beside(from.index, a.count);
     const numbers = sort(copy, s, from?.of);
     if (s.rise) near.set(i, { at: s.at, index: numbers });
@@ -93,8 +95,8 @@ function lean(model: Buffer): { model: Buffer; sorted: Sorted[] } {
 }
 
 /** A model file that holds nothing but another one, squeezed. */
-export function wrap(model: Buffer): Buffer {
-  const { model: ready, sorted } = lean(model);
+export function wrap(model: Buffer, step = STEP): Buffer {
+  const { model: ready, sorted } = lean(model, step);
   const small = gzipSync(ready, { level: 9 });
   return glb({ asset: { version: '2.0' }, buffers: [{ byteLength: small.length }], extras: { packed: small.length, sorted } }, small);
 }
@@ -185,6 +187,9 @@ function cornersOf(bin: Buffer, json: Json, p: Primitive, keys: readonly string[
 /** Models that no map shows. Take one off this list when a map gets it. */
 const IDLE = /^(?:turnstile|umbrella)(?:-far)?\.glb$/;
 
+/** Hands and what they hold. */
+const HELD = /^(?:hands|carbine|dart|pistol|revolver|rifle|shotgun|twin)\b/;
+
 /** The same light, to the last bit, in whichever way of guessing packs best. */
 export function packLight(file: Buffer): Uint8Array {
   const [format, , width, height, depth, , , , how] = Array.from({ length: 9 }, (_, i) => file.readUInt32LE(12 + i * 4));
@@ -213,7 +218,7 @@ export function packModels(dir: string): void {
     if (IDLE.test(f.name)) { rmSync(path); continue; }
     if (!existsSync(path)) continue;
     const model = readFileSync(path);
-    const small = wrap(model);
+    const small = wrap(model, f.parentPath.endsWith('/props') && !HELD.test(f.name) ? COARSE : STEP);
     if (small.length < model.length * 0.97) writeFileSync(path, small);
   }
 }

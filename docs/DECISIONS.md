@@ -316,6 +316,24 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Twenty-eight red paper lanterns hang around the hole over the crossing,** so that the ring is seen from the street and from the air. They are the one strong color up there
 - **Light models share the corners of the whole ones** in a build, 12 MB less on the page. Sharing the pictures too would have saved 17 MB more, but then everything in sight would lie on the graphics card at full size
 
+## 2 January 2027: the roofs of the crossing
+
+- **Roofs come next,** since players fly and a count of props found the podiums, the garage's top deck and two low roofs almost bare
+- **What people keep up there, not only machines:** homing pigeons, vegetables in fish boxes, washing, a tent of foil for somebody who wants to dream unheard
+- **Real cooling towers replace three boxes with slits.** Two lattice masts have cupboards that say Now listening
+
+## 2 January 2027: the parking house
+
+- **The garage comes after the roofs,** since it had cars and little else. Six things: a drum kit and its amplifiers, a charging post, a machine that takes money, a car under a cloth and a robot that washes the floor
+- **A band rehearses in two parking bays,** with towels on the drums and a pillow in the kick, so that nobody hears. Its name is The Quiet Loud. It's the strange one of the six, and the reason to walk up to level 1
+- **Screens say what they are for in both languages,** and light what stands before them, since the garage is the darkest place of the crossing
+
+## 2 January 2027: sidewalks of the whole city
+
+- **Each district has its own sidewalks.** Ten kinds of things stood in all nine, in the same mix. Now there are 28, and a table says how often each comes: newspaper boxes and steam chimneys in Old Battery, trash cans of zinc in High Garden, Jizo statues in Lower Town, cable reels and tires in the Ironworks
+- **Most of the 28 were there already,** in the crossing. Only eight are new, since each costs about 0.4 MB on the page. Alex asked for more detailed props wherever possible, and a walk through the city passes thousands of these
+- **People need to get past.** Whatever is too deep for a sidewalk gives way to something flat, `SHALLOW` in `plan.ts`. `tests/walks.test.ts` walks every street
+
 ## 2 January 2027: a limit for video memory
 
 - **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near

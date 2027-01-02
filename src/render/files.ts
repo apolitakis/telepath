@@ -13,6 +13,13 @@ export async function unpacked(raw: ArrayBuffer): Promise<ArrayBuffer> {
   return whole;
 }
 
+/** The pictures in a model that has nothing else, in their order. */
+export function picturesIn(raw: ArrayBuffer): Blob[] {
+  const long = new Uint32Array(raw, 12, 1)[0];
+  const { images, bufferViews } = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 20, long))) as { images: { bufferView: number; mimeType: string }[]; bufferViews: { byteOffset: number; byteLength: number }[] };
+  return images.map(({ bufferView, mimeType }) => new Blob([new Uint8Array(raw, 28 + long + bufferViews[bufferView].byteOffset, bufferViews[bufferView].byteLength)], { type: mimeType }));
+}
+
 class Models extends GLTFLoader {
   override parse(...[data, path, done, failed]: Parameters<GLTFLoader['parse']>): void {
     if (!(data instanceof ArrayBuffer)) return super.parse(data, path, done, failed);

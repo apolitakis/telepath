@@ -33,6 +33,7 @@ The house rules for the city, asked for by Alex on 1 January 2027. They come fro
 4. **Every district has one thing that is highest,** and it isn't at its edge. Towers fall off toward the water, so the skyline has peaks and a harbor view
 5. **Tall means empty at the feet, low means busy.** Shops per front: Kagura nine of ten, Ironworks one or two
 6. **One lamp color each,** the cheapest way to know where you are at night. Houses stay gray, brown and wet. Color belongs to signs, and each sign has a hue of its own
+7. **Sidewalks belong to a district too.** What stands along curbs and walls, and how often, is a table in `src/content/city/sidewalks.ts`. Nothing may be so deep that people can't get past: `tests/walks.test.ts` tries every street
 
 ## Rules for shops and places
 

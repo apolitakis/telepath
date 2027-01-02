@@ -54,11 +54,14 @@ def lighten(path, first):
     for i, image in enumerate(d.get('images', [])):
         now = Image.open(io.BytesIO(data[image['bufferView']]))
         kind = image.get('name', '-').split('-')[-1]
-        if image['mimeType'] == 'image/webp' and now.mode == 'RGB' and kind in glb.AVIF:
+        if image['mimeType'] in ('image/webp', 'image/avif') and now.mode == 'RGB' and kind in glb.AVIF:
             best = first.get(image['name'])
             best = best.convert('RGB').resize(now.size) if best is not None else None
             # A model that was changed after its last painting keeps what it has.
             own = best is not None and near(best, now) > 30
+            # Packing what has been packed this way before would only add faults.
+            if not own and image['mimeType'] == 'image/avif':
+                continue
             small, form = glb.squeeze(best if own else now, kind, None)
             if len(small) < len(data[image['bufferView']]) * 0.9:
                 data[image['bufferView']] = small

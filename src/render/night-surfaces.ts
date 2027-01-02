@@ -1,8 +1,8 @@
-import { DataArrayTexture, ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, Vector3, type WebGLRenderer } from 'three';
+import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, Vector3, type WebGLRenderer } from 'three';
 import type { AreaRoom } from '../content/area.ts';
 import { layerOf, LUMA, SURFACES, WEAR, type Wear } from '../content/night.ts';
 import type { Skin } from '../content/shape.ts';
-import { arriving } from './files.ts';
+import { arriving, picturesIn, unpacked } from './files.ts';
 
 /** The photographed surfaces, one picture deep each: color, and normal with roughness. */
 export const surfaces = { surfColor: { value: null as DataArrayTexture | null }, surfNormal: { value: null as DataArrayTexture | null } };
@@ -14,7 +14,7 @@ export function loadSurfaces(renderer: WebGLRenderer, size: number): Promise<voi
 }
 
 async function fetchAll(renderer: WebGLRenderer, size: number): Promise<void> {
-  const loader = new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
+  const open = (b: Blob): Promise<ImageBitmap> => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
   const make = (srgb: boolean): DataArrayTexture => {
     const t = new DataArrayTexture(null, size, size, SURFACES.length);
     t.format = RGBAFormat;
@@ -35,7 +35,7 @@ async function fetchAll(renderer: WebGLRenderer, size: number): Promise<void> {
   const from = new URL('night/', document.baseURI).href;
   let left = SURFACES.length as number;
   await Promise.all(SURFACES.map(async ({ id }, layer) => {
-    const pair = await arriving.of(Promise.all([loader.loadAsync(`${from}${id}-c.webp`), loader.loadAsync(`${from}${id}-n.jpg`)]), 1.3);
+    const pair = await arriving.of(fetch(`${from}${id}.glb`).then((r) => r.arrayBuffer()).then(unpacked).then((b) => Promise.all(picturesIn(b).map(open))), 0.7);
     left--;
     pair.forEach((image, k) => {
       const source = new Texture(image as unknown as HTMLImageElement);

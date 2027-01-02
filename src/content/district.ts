@@ -242,7 +242,7 @@ const houses: Box[] = [
   ...[38.8, 45.6, 48.6, 57.2].flatMap((x) => [-21, -16].map((z) => post(x, z, 0.02, HALL_ROOF - 0.3, 0.22, 'metal'))),
   ...slab([32, -26, 62, -CW], HALL_ROOF - 0.3, HALL_ROOF, 'roof', [[43, -19.6, 51, -17]]), ...rim(43, -19.6, 51, -17, HALL_ROOF, 0.4, 'trim').slice(0),
   ...rim(32, -26, 62, -CW, HALL_ROOF, 0.6, 'trim', { w: [[-20.6, -19, 0, 0.6]], n: [[35.6, 37.2, 0, 0.6]] }),
-  box(55, HALL_ROOF, -17, 59, HALL_ROOF + 2.1, -13, 'metal'), box(36, HALL_ROOF, -14, 39, HALL_ROOF + 1.4, -12, 'metal'),
+  box(36, HALL_ROOF, -14, 39, HALL_ROOF + 1.4, -12, 'metal'),
   ...DISTRICT_STALLS.slice(0, 10).flatMap(stall),
   // Steps and a plank from its roof to the arcade's.
   ...stairs(32.4, -20.6, 34.8, -19, HALL_ROOF, LOW_ROOF, '-x', 'metal'), box(28.7, LOW_ROOF - 0.12, -20.5, 32.4, LOW_ROOF, -19.1, 'wood'),
@@ -254,7 +254,7 @@ const houses: Box[] = [
   // The fire escape up the alley, and a plank back to the market's roof.
   ...stairs(30.6, -47, 32, -33, 0, DECK_TOP, '-z', 'metal'), box(30.6, DECK_TOP - 0.15, -48.6, 32, DECK_TOP, -47, 'metal'),
   box(35.7, DECK_TOP - 0.12, -29.1, 37.1, DECK_TOP, -26.6, 'wood'), box(35.6, HALL_ROOF, -26.7, 37.2, DECK_TOP - 0.15, -25.6, 'wood'),
-  box(40, DECK_TOP, -46, 44, DECK_TOP + 2.4, -42, 'metal'), box(34, DECK_TOP, -42, 36, DECK_TOP + 1.5, -39, 'crate'),
+  box(34, DECK_TOP, -42, 36, DECK_TOP + 1.5, -39, 'crate'),
   // What stands about in the alleys.
   piece('empties', 12.7, 0, -28.6, 15, 1.2, -27.4), piece('empties', 46.1, 0, -40, 47, 1.2, -37.6), piece('empties', 29.05, 0, -16.6, 29.5, 1.2, -15.4),
 ];
@@ -312,7 +312,6 @@ const mall: Box[] = [
   ...rim(SX0, SZ0, CX0 + 0.5, SZ1, PODIUM, 1.05, 'trim', { w: [[45, 46.6, 0, 1.05]] }), ...rim(28, 36.5, 34, 41.5, PODIUM, 0.5, 'trim'),
   box(17, PODIUM, 34, 17.12, PODIUM + 2.5, 43, 'metal'), box(14.88, PODIUM, 34, 15, PODIUM + 2.5, 43, 'metal'), box(14.8, PODIUM + 2.5, 33.8, 17.2, PODIUM + 2.62, 43.4, 'metal'), box(15, PODIUM, 33.88, 17, PODIUM + 2.5, 34, 'metal'),
   ...[[20, 32, 26, 33.2], [36, 46.6, 42, 47.8], [20, 46.6, 26, 47.8]].map(([x0, z0, x1, z1]) => box(x0, PODIUM, z0, x1, PODIUM + 0.6, z1, 'planter')),
-  box(37.5, PODIUM, 34, 41.5, PODIUM + 2, 38, 'metal'),
 ];
 
 // --- South-west: the parking house, and the twins behind it ---
@@ -469,6 +468,7 @@ export const placed = (x: number, z: number, turn: number, u: number, v: number)
 export interface Stood { file: string; x: number; y: number; z: number; turn: number; size?: number }
 /** Half as wide, how high, and from where to where it goes forward. */
 const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
+  newsboxes: [0.62, 1.15, -0.24, 0.2], parkmeter: [0.2, 1.45, -0.1, 0.1], busstop: [0.6, 2.35, -0.26, 0.34], steamstack: [0.62, 2.36, -0.62, 0.43],
   photobooth1: [0.95, 2.1, -0.72, 0.75], photobooth2: [0.75, 2, -0.4, 0.45], mallmap: [0.52, 2.1, -0.085, 0.085], massage: [0.42, 1.1, -0.5, 0.5], kadomatsu: [0.26, 1.5, -0.26, 0.26], lottery: [0.97, 0.8, -0.4, 0.4], crepes: [1, 2, -0.5, 0.46],
   foodstall1: [1.5, 1.5, -0.35, 0.35], foodstall2: [1.5, 1.52, -0.35, 0.35], foodback1: [1.5, 2.62, -0.25, 0.25], foodback2: [1.5, 2.62, -0.25, 0.25], foodtable1: [0.55, 0.72, -0.55, 0.55], foodtable2: [0.55, 0.72, -0.55, 0.55], traypoint: [1.2, 1.02, -0.28, 0.32], moleride: [0.38, 1, -0.64, 0.6],
   fortune: [0.72, 0.75, -0.35, 0.7], busker: [0.9, 0.9, -0.4, 0.5], viewer: [0.2, 1.5, -0.2, 0.25], walkpost: [0.25, 2, -0.2, 0.2], umbrellarack: [0.65, 1.5, -0.23, 0.18], shrine: [0.55, 1.5, -0.47, 0.42],
@@ -481,6 +481,8 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   range: [1.5, 0.95, 0, 0.98], prep: [1.5, 0.95, 0, 0.95], sink: [1.5, 0.95, 0, 0.98], larder: [1.23, 1.9, 0, 0.63],
   lampwall: [0.81, 2.34, 0, 0.44], sweets: [0.81, 2.34, 0, 0.44], hatwall: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], kioskwall: [0.81, 2.34, 0, 0.44], fishtank: [0.75, 1.53, 0, 0.56], records: [0.58, 0.98, 0, 0.74],
   roofbar: [1.53, 1.1, -0.37, 0.44], worksite: [1.25, 0.6, -0.62, 0.62], beertable: [0.55, 0.73, -0.55, 0.55],
+  pigeonloft: [1.1, 2.1, -0.75, 0.75], roofgarden: [1.3, 0.8, -0.5, 0.5], quiettent: [1.1, 1.4, -0.9, 1], laundry: [1.6, 2, -0.3, 0.3], coolingtower: [1.5, 2.2, -1.2, 1.1], mast: [0.75, 1.1, -0.75, 0.75],
+  drumkit: [0.75, 1, -0.6, 0.35], amps: [1.25, 0.85, -0.25, 0.3], charger: [0.42, 1.66, -0.26, 0.26], paystation: [0.5, 1.84, -0.35, 0.3], scrubber: [0.36, 0.8, -0.55, 0.55], covercar: [0.8, 1, -1.7, 1.7],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1, file?: string])[]): Stood[] => list.map(([n, south, file = 'taxi']) => ({ file, x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
 /** The mechanic's corner on the garage's first floor: two posts that hold a car in the air, and how high its wheels hang. */
@@ -519,6 +521,12 @@ export const STOOD: readonly Stood[] = [
   // What else a garage collects: cabinets that swap batteries, drinks, lockers, a red bottle at every other post.
   ...stand('battery', 0.02, [[-43.95, 38.4, 90], [-43.95, 39.8, 90]]), ...stand('vending', 0.02, [[-43.95, 41.2, 90]]), ...stand('lockers', WALK, [[-43.95, 38, 90], [-43.95, 39.6, 90]]), ...stand('vending', WALK, [[-43.95, 41.3, 90], [-43.95, 42.4, 90]]),
   ...[0.02, 2.7, WALK].flatMap((y) => stand('extinguisher', y, [[-33.72, 24, 90], [-24.48, 36.4, -90]])), ...stand('wreck', WALK, [[-43.5, 21.5, 4], [-42.9, 22.2, -8]]), ...stand('cone', WALK, [[-26.4, 27.2, 10], [-26.3, 32.8, 50]]), ...stand('scooter', 0.02, [0, 1, 2, 3].map((i) => [-31.6 - i * 0.95, 40.6, 180])),
+  // What New York and Tokyo have at a curb.
+  ...stand('newsboxes', 0, [[18, -6.15, 180], [-30, 6.15, 0], [7.75, -19, 90]]), ...stand('parkmeter', 0, [[35, -5.85, 180], [41, -5.85, 180], [-34.5, 5.85, 0], [-44, 5.85, 0], [7.4, -35, 90], [7.4, -41, 90], [-7.4, 31.5, -90]]),
+  ...stand('busstop', 0, [[21, 6.2, 0], [-7.8, -22, -90]]), ...stand('steamstack', 0, [[-7.85, -30.5, -90], [46.3, 6.3, 0]]),
+  // A band rehearses in two bays, as quietly as it can. Posts where cars drink, a machine that wants money, a robot that washes the floor, and two cars nobody has come back for.
+  ...stand('drumkit', 2.7, [[-26.5, 14.7, 180]]), ...stand('amps', 2.7, [[-29.4, 14.3, 180]]), ...stand('charger', 0.02, [[-22.24, 12.8, 180]]), ...stand('charger', 2.7, [[-16.8, 47.2, 0]]), ...stand('paystation', 0.02, [[-15.3, 33.2, 90]]),
+  ...stand('scrubber', WALK, [[-20.5, 21.5, 35]]), ...stand('covercar', WALK, [[-29.04, 45, 180]]), ...stand('covercar', 0.02, [[-34.48, 15, 0]]),
   // Vans whose drivers will be right back.
   { file: 'van', x: 20, y: ROAD, z: -4.3, turn: 90 }, { file: 'van', x: -52, y: ROAD, z: -4.3, turn: 90 }, { file: 'van', x: 5.6, y: ROAD, z: -29.5, turn: 0 }, { file: 'van', x: -5.6, y: ROAD, z: 31, turn: 180 }, { file: 'van', x: 64, y: 0, z: -30, turn: 180 }, { file: 'van', x: -15, y: 0, z: -36, turn: 90 }, { file: 'van', x: 56, y: 0, z: 48, turn: 90 }, { file: 'van', x: -18.16, y: 0.02, z: 45, turn: 180 },
   // Drinks, by twos and threes.
@@ -562,6 +570,10 @@ export const STOOD: readonly Stood[] = [
   ...stand('capsules', WALK, [[6.2, -10.35, 0]]), ...stand('newsrack', WALK, [[-6.9, -10.35, 0]]), ...stand('stool', WALK, [[18.7, 9.3, 20], [18.1, 8.8, 70]]), ...stand('bin', WALK, [[5.5, 10.05, 0], [1.6, -10.1, 0]]), ...stand('lockers', WALK, [[35.4, 10.3, 180], [36.95, 10.3, 180]]),
   // On the mall's roof somebody is building a bar, and went home with the lamp on.
   ...stand('roofbar', PODIUM, [[24.8, 44.4, 180]]), ...stand('worksite', PODIUM, [[28.7, 44.8, 180]]), ...stand('beertable', PODIUM, [[22, 38.6, 24]]),
+  // What cools the houses, two masts that listen, and what people keep up here: pigeons, leeks, shirts, and a tent of foil to dream in unheard.
+  ...stand('coolingtower', PODIUM, [[39.5, 36, 90]]), ...stand('coolingtower', DECK_TOP, [[42, -44, 90]]), ...stand('coolingtower', HALL_ROOF, [[57, -15, 180], [41.5, -23.9, 180]]),
+  ...stand('mast', HALL_ROOF, [[53.4, -23.9, 0]]), ...stand('mast', DECK_TOP, [[-42.4, 45.6, -90]]), ...stand('pigeonloft', DECK_TOP, [[-16.2, 36.5, 90]]), ...stand('quiettent', DECK_TOP, [[43.3, -39, 90]]),
+  ...stand('roofgarden', DECK_TOP, [[-15.4, 31.5, 90]]), ...stand('roofgarden', LOW_ROOF, [[26, -12.4, 0]]), ...stand('laundry', LOW_ROOF, [[20.4, -21.4, 0]]), ...stand('laundry', DECK_TOP, [[-22.5, 46.9, 0]]),
   // Water on the roofs.
   { file: 'tank', x: 15, y: LOW_ROOF, z: -12.6, turn: 0 }, { file: 'tank', x: 43, y: DECK_TOP, z: -31, turn: 30 }, { file: 'tank', x: 59.6, y: HALL_ROOF, z: -23.6, turn: 90 }, { file: 'tank', x: 41.6, y: PODIUM, z: 41.6, turn: 200 },
   ...SKY_STOOD,
@@ -569,9 +581,9 @@ export const STOOD: readonly Stood[] = [
   ...[-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, 1, 2].map((n): Stood => ({ file: 'bollard', x: i * (7.35 + n * 0.9), y: 0, z: k * (5.75 + [0.35, 0, 0.35][n]), turn: 0 })))).filter(({ x, z }) => !(x > 0 && z > 0 && x > 8.4)),
 ];
 /** What light goes around. */
-const THIN = new Set(['scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher', 'foodtable1', 'foodtable2', 'moleride', 'viewer', 'walkpost', 'fortune', 'busker']);
+const THIN = new Set(['newsboxes', 'parkmeter', 'busstop', 'steamstack', 'scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher', 'foodtable1', 'foodtable2', 'moleride', 'laundry', 'mast', 'quiettent', 'viewer', 'walkpost', 'fortune', 'busker']);
 /** The cabin on top of each car: half as wide, from where to where, and how high above the ground it ends. */
-const CABIN: Record<string, readonly [half: number, back: number, front: number, high: number]> = { taxi: [0.7, -1.5, 0.9, 1.5], kei: [0.6, -1.5, 0.75, 1.52], coupe: [0.62, -1.6, 0.8, 1.22] };
+const CABIN: Record<string, readonly [half: number, back: number, front: number, high: number]> = { taxi: [0.7, -1.5, 0.9, 1.5], kei: [0.6, -1.5, 0.75, 1.52], coupe: [0.62, -1.6, 0.8, 1.22], covercar: [0.62, -1.5, 0.75, 1.55] };
 const stoodIn = ({ file, x, y, z, turn }: Stood): Box[] => {
   if (file === 'lift') return [-1, 1].map((i) => box(x + i * 1.345 - 0.125, y, z - 0.15, x + i * 1.345 + 0.125, y + 2.32, z + 0.15, 'metal', { hidden: true }));
   const [w, h, back, front] = FOOT[file];

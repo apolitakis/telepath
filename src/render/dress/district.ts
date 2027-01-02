@@ -918,7 +918,7 @@ function roofs(s: Shape): void {
   // A lamp on a pole for the top deck.
   s.tube([[-24, DECK_TOP, 47.86], [-24, 11.1, 47.86], [-24, 11.32, 47.7]], 0.04, DARK, 8);
   // Coolers as large as a car, with a fan on top.
-  for (const [x, y, z, w, h, d] of [[20.5, 9, -13.5, 3, 1.9, 2.2], [57, HALL_ROOF, -15, 4, 2.1, 4], [37.5, HALL_ROOF, -13, 3, 1.4, 2], [42, DECK_TOP, -44, 4, 2.4, 4], [39.5, PODIUM, 36, 4, 2, 4]]) s.put([x, y, z], SAME, 1, () => {
+  for (const [x, y, z, w, h, d] of [[20.5, 9, -13.5, 3, 1.9, 2.2], [37.5, HALL_ROOF, -13, 3, 1.4, 2]]) s.put([x, y, z], SAME, 1, () => {
     for (let i = 0; i < 12; i++) for (const k of [-1, 1]) s.box(-w / 2 + 0.1, 0.2 + (i * (h - 0.4)) / 12, k * (d / 2 + 0.01) - 0.02, w / 2 - 0.1, 0.24 + (i * (h - 0.4)) / 12, k * (d / 2 + 0.01) + 0.02, STEEL, 0.006);
     const q = Math.min(w, d) * 0.36;
     s.lathe([[q, h], [q, h + 0.22], [q - 0.05, h + 0.22], [q - 0.07, h + 0.02]], DARK, { round: 24 });

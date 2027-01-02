@@ -4,7 +4,7 @@ How fast the game draws, on which machines, and what to do about it. Alex, 1 Jan
 
 ## Measuring
 
-`npm run build`, then `node tools/measure.ts`. It opens the built game in the Chrome that is installed, with the machine's own graphics card, and walks through every level of Graphics Quality at seven places on the crossing and three on the plaza, at the size of the screen it is on. Three minutes, and a window is open all that time. `node tools/measure.ts 2560x1440` measures as on another screen, `--level 4` one level, `--dist` another build.
+`npm run build`, then `node tools/measure.ts`. It opens the built game in the Chrome that is installed, with the machine's own graphics card, and walks through every level of Graphics Quality at eight places in the city and two on the plaza, at the size of the screen it is on. About four minutes, and a window is open all that time. `node tools/measure.ts 2560x1440` measures as on another screen, `--level 4` one level, `--dist` another build.
 
 - Frames come as fast as they can be drawn, so 100 frames a second means 10 ms a frame, not a screen that shows 100
 - A hidden (headless) Chrome was 40% slower on the same chip, so the window is real

@@ -1,45 +1,53 @@
 /** What `--bench` looks at, and how it shows what it found. */
 
-/** The settings a new player gets, and every one that costs time at its highest. */
-const LEVELS = [
-  { name: 'as it comes', set: { edges: 1, water: 1, smoke: 1, sparks: 1, things: 1, towers: 1, glow: 1 } },
-  { name: 'everything up', set: { edges: 2, water: 2, smoke: 2, sparks: 2, things: 2, towers: 2, glow: 1 } },
+/**
+ * The level of Graphics Quality the game starts with, and the highest one. `tests/quality.test.ts` holds both against `PRESETS`.
+ * A level, a place or a flight that says `once` is measured on the computer's own screen only.
+ */
+export const LEVELS = [
+  { name: 'High', hour: 0, set: { edges: 1, water: 1, smoke: 1, things: 1, towers: 1, rooms: 1, pictures: 2, sparks: 1 } },
+  { name: 'Ultra', hour: 0, set: { edges: 2, water: 2, smoke: 2, things: 2, towers: 2, rooms: 2, pictures: 3, sparks: 2 } },
 ];
+const NOON = { ...LEVELS[0], name: 'High, at noon', hour: 12.5, once: true };
 /** The first is so small that the card has next to nothing to paint. What is left is what the processor and the driver need, which no picture can beat. */
-const SIZES = [[480, 270], [1920, 1080], [2560, 1440], [3840, 2160]];
+const SIZES = [[480, 270], [2560, 1440], [3840, 2160]];
 const ALWAYS = 'manual&mute&lesson=none&set=detail:2,fps:0';
 
 /** Places are x, y, z, yaw and pitch as in the address, taken from tools/scenes.ts. */
 export const LOADS = [
   {
-    map: 'crossing', query: `map=crossing&at=10,0,9.6,42,10&${ALWAYS}`, levels: LEVELS, sizes: SIZES,
+    map: 'crossing', query: `map=crossing&at=10,0,9.6,42,10&${ALWAYS}`, levels: [...LEVELS, NOON], sizes: SIZES,
     places: [
       { name: 'street corner', at: [10, 0, 9.6, 42, 10] },
       { name: 'down the south street', at: [-10, 0, 44, -14, 6] },
-      { name: 'on the skywalk', at: [10, 5.4, 8, 48, -4] },
       { name: 'arcade', at: [14, 5.4, -12, -45, -2] },
       { name: 'on the roof, 103 m up', at: [15, 102.8, -36, 115, -12] },
       { name: 'a street in the square mile', at: [0, 0, -180, 178, 3] },
       { name: 'over the square mile', at: [-130, 140, -250, 160, -20] },
+      { name: 'a street in Kagura', at: [580.4, 0, -1740, 0, 10] },
+      { name: 'over the city, 260 m up', at: [300, 260, 1500, 20, -14] },
     ],
-    /** A flight from the street up past the towers and back down, in ten seconds. */
-    flight: [[10, 2, 30, 20, 10], [0, 20, 10, 60, 5], [-20, 60, -5, 140, -10], [0, 115, 0, 220, -35], [20, 60, 20, 300, -20], [10, 3, 20, 380, 5]],
+    flights: [
+      // From the street up past the towers and back down.
+      { name: 'flying up and back', seconds: 10, path: [[10, 2, 30, 20, 10], [0, 20, 10, 60, 5], [-20, 60, -5, 140, -10], [0, 115, 0, 220, -35], [20, 60, 20, 300, -20], [10, 3, 20, 380, 5]] },
+      // Three districts, as fast as somebody flies there. The city is built on the way, so here the slowest frames tell the most.
+      { name: 'flying across the city', seconds: 36, once: true, path: [[100, 90, -600, 0, -8], [580, 70, -1740, 0, -8]] },
+    ],
   },
   {
     map: 'plaza', query: `at=6,0,20,18,-2&${ALWAYS}`, levels: LEVELS, sizes: SIZES,
     places: [
       { name: 'plaza', at: [6, 0, 20, 18, -2] },
       { name: 'market', at: [-11.5, 0, 17, -35, 2] },
-      { name: 'noodle bar', at: [-16.6, 0, 0.6, 90, 6] },
     ],
-    flight: [],
+    flights: [],
   },
 ];
 
 /** One small picture at the lowest settings, which even a computer without a graphics card gets through. */
 export const SHORT = {
   map: 'plaza', query: 'at=6,0,20,18,-2&manual&mute&lesson=none&set=detail:0,smoke:0,towers:0,water:0,fps:0', sizes: [[320, 200]],
-  levels: [{ name: 'lowest', set: {} }], places: [LOADS[1].places[0]], flight: [LOADS[1].places[0].at, LOADS[1].places[1].at],
+  levels: [{ name: 'lowest', set: {} }], places: [LOADS[1].places[0]], flights: [{ name: 'flying', seconds: 10, path: [LOADS[1].places[0].at, LOADS[1].places[1].at] }],
 };
 
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);

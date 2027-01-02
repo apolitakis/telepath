@@ -88,23 +88,33 @@
       });
     };
 
-    for (const to of load.sizes) {
+    for (const [nth, to] of load.sizes.entries()) {
       resize(to, load.dense);
-      for (const level of load.levels) {
+      const now = ({ once }) => !once || nth === 0;
+      for (const level of load.levels.filter(now)) {
         Object.assign(game.view.settings, level.set);
-        for (const { name, at } of load.places) {
+        if (level.hour !== undefined) game.clock.hour = level.hour;
+        for (const { name, at } of load.places.filter(now)) {
           stand(at);
           game.step(2);
+          game.draw();
+          // What stands here is there at once, as after a journey behind the loading bar.
+          game.view.settle();
           await run(1);
           await test(name, level, to, 2.5);
         }
-        if (load.flight.length) {
+        for (const { name, seconds, path } of load.flights.filter(now)) {
+          stand(path[0]);
+          game.step(2);
+          game.draw();
+          game.view.settle();
+          await run(1);
           const fly = (t) => {
-            const k = Math.min(t, 0.9999) * (load.flight.length - 1);
-            const [a, b] = [load.flight[Math.floor(k)], load.flight[Math.floor(k) + 1]];
+            const k = Math.min(t, 0.9999) * (path.length - 1);
+            const [a, b] = [path[Math.floor(k)], path[Math.floor(k) + 1]];
             stand(a.map((v, i) => v + (b[i] - v) * (k % 1)));
           };
-          await test('flying up and back', level, to, 10, fly);
+          await test(name, level, to, seconds, fly);
         }
       }
     }

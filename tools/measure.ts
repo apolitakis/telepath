@@ -6,7 +6,7 @@
  *   node tools/measure.ts --level 2       one level only, counted from Lowest as 0
  *   node tools/measure.ts --dist out/old  another build, to compare two of them
  *
- * A window opens for two or three minutes: a hidden Chrome was 40% slower on the same chip. Frames come as fast as they can be drawn, not
+ * A window opens for about four minutes: a hidden Chrome was 40% slower on the same chip. Frames come as fast as they can be drawn, not
  * as fast as the screen shows them. Results go to `out/measure`. What they were on which machine is in `docs/SPEED.md`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -52,7 +52,7 @@ try {
     });
     const size = asked ?? computer.screen;
     // The card's own clock is wrong in Chrome on a Mac, so only whole frames are counted.
-    const found = await page.evaluate((l) => window.bench(l), { ...load, levels, sizes: [size], dense: asked ? 1 : computer.dense, flight: [], timer: false });
+    const found = await page.evaluate((l) => window.bench(l), { ...load, levels, sizes: [size], dense: asked ? 1 : computer.dense, flights: [], timer: false });
     for (const t of found) {
       tests.push({ ...t, seconds });
       console.log([t.map, t.place, t.level, t.drawn.join(' x '), `${t.fps.toFixed(0)} fps`, `slowest 1% ${t.low.toFixed(0)}`, `${t.calls} draws`, `${(t.triangles / 1e6).toFixed(1)} million triangles`].join(' | '));

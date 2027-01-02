@@ -9,10 +9,26 @@ export interface Pose { x: number; y: number; z: number; /** Turned to the left,
 class Line {
   private readonly p: V3[] = [];
   private readonly far: number[] = [0];
-  constructor(points: readonly V3[], closed = false) {
+  constructor(points: readonly V3[], closed = false, round = 0) {
+    if (round) { this.turnings(points, round); return; }
     const n = points.length, at = (k: number): V3 => (closed ? points[((k % n) + n) % n] : points[Math.max(0, Math.min(n - 1, k))]);
     for (let k = 0; k < (closed ? n : n - 1); k++) for (let s = 0; s < 16; s++) this.p.push(mix(at(k - 1), at(k), at(k + 1), at(k + 2), s / 16));
     this.p.push(closed ? points[0] : points[n - 1]);
+    this.measure();
+  }
+  /** Straight roads, with a bend of so many meters wherever two meet. */
+  private turnings(points: readonly V3[], round: number): void {
+    const toward = (a: V3, b: V3, d: number): V3 => { const t = d / Math.hypot(b[0] - a[0], b[2] - a[2]); return [a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t]; };
+    const long = (a: V3, b: V3): number => Math.hypot(b[0] - a[0], b[2] - a[2]);
+    points.forEach((o, k) => {
+      const [a, b] = [points[k - 1], points[k + 1]];
+      if (!a || !b) { this.p.push(o); return; }
+      const [q, r] = [toward(o, a, Math.min(round, long(o, a) / 2)), toward(o, b, Math.min(round, long(o, b) / 2))];
+      for (let n = 0; n <= 20; n++) { const t = n / 20, [u, v, w] = [(1 - t) ** 2, 2 * t * (1 - t), t * t]; this.p.push([q[0] * u + o[0] * v + r[0] * w, 0, q[2] * u + o[2] * v + r[2] * w]); }
+    });
+    this.measure();
+  }
+  private measure(): void {
     for (let k = 1; k < this.p.length; k++) this.far.push(this.far[k - 1] + Math.hypot(...[0, 1, 2].map((q) => this.p[k][q] - this.p[k - 1][q])));
   }
   get long(): number { return this.far[this.far.length - 1]; }
@@ -42,14 +58,14 @@ const COME: readonly V3[] = [[2600, 420, 6500], [200, 370, 6900], [-2600, 320, 6
 /** Off to the east, and round over the harbor before the towers. */
 const GO: readonly V3[] = [[x0 + 1250, 0, RZ], [x0 + 1500, 14, RZ + 2], [x0 + 1900, 62, RZ + 30], [-2250, 150, 3900], [-1500, 250, 4500], [-600, 350, 5400], [900, 470, 6300], [3400, 640, 6900], [7400, 820, 7200]];
 const come = new Line(COME), go = new Line(GO);
-const ROUND = 640, EVERY = ROUND / BUSY.length;
+const ROUND = 800, EVERY = ROUND / BUSY.length;
 const [LAND, ROLL] = [come.long / 78, 27];
 const ground = BUSY.map((g) => {
   const x = gateX(g);
   return {
-    inward: new Line([[x1 - 260, 0, RZ], [x1 - 60, 0, RZ], [x1 - 12, 0, RZ - 40], [x1 - 16, 0, TAXI.z + 34], [x1 - 60, 0, TAXI.z], [x + 90, 0, TAXI.z], [x + 22, 0, TAXI.z - 6], [x, 0, TAXI.z - 46], [x, 0, GATE.z + 120], [x, 0, GATE.z]]),
-    back: new Line([[x, 0, GATE.z], [x, 0, GATE.z + 170], [x, 0, TAXI.z - 70], [x + 10, 0, TAXI.z - 20], [x + 62, 0, TAXI.z]]),
-    outward: new Line([[x + 62, 0, TAXI.z], [x, 0, TAXI.z], [x0 + 70, 0, TAXI.z], [x0 + 14, 0, TAXI.z + 30], [x0 + 10, 0, RZ - 50], [x0 + 46, 0, RZ], [x0 + 110, 0, RZ]]),
+    inward: new Line([[x1 - 260, 0, RZ], [x1 - 12, 0, RZ], [x1 - 12, 0, TAXI.z], [x, 0, TAXI.z], [x, 0, GATE.z]], false, 42),
+    back: new Line([[x, 0, GATE.z], [x, 0, TAXI.z], [x + 90, 0, TAXI.z]], false, 42),
+    outward: new Line([[x + 90, 0, TAXI.z], [x0 + 12, 0, TAXI.z], [x0 + 12, 0, RZ], [x0 + 110, 0, RZ]], false, 42),
   };
 });
 /** How many planes come and go. */
@@ -73,7 +89,7 @@ export function planeAt(n: number, seconds: number): Pose | null {
   // Slower and slower up to the gate.
   if (t < inward) { const s = t / inward; return flat(path.inward.pose(path.inward.long * (s < 0.86 ? s * 1.075 : 0.9245 + 0.0755 * (1 - ((1 - s) / 0.14) ** 2)), 0, 9)); }
   t -= inward;
-  const [back, out] = [34, path.outward.long / 11], leave = ROUND - LAND - ROLL - inward - back - out - 92;
+  const [back, out] = [34, path.outward.long / 11], leave = ROUND - LAND - ROLL - inward - back - out - 168;
   if (t < leave) return { x: gateX(BUSY[n]), y: 0, z: GATE.z, yaw: 0, pitch: 0, roll: 0 };
   t -= leave;
   if (t < back) { const s = t / back, e = s * s * (3 - 2 * s), p = path.back.pose(path.back.long * e, 0, 9); return { ...flat(p), yaw: p.yaw + Math.PI }; }
@@ -95,7 +111,7 @@ export type ShipKind = 'ferry' | 'tug' | 'freighter';
 export const SHIPS: readonly { kind: ShipKind; line: Line; speed: number; from: number }[] = [
   ...[0, 0.5].map((from) => ({ kind: 'ferry' as const, speed: 7, from, line: new Line([[-2000, SEA, 4200], [-1200, SEA, 4560], [-300, SEA, 5000], [900, SEA, 5020], [1900, SEA, 4520], [2560, SEA, 4260], [2100, SEA, 4640], [1000, SEA, 5300], [-500, SEA, 5320], [-1500, SEA, 4760], [-2400, SEA, 4380], [-2500, SEA, 4180]], true) })),
   { kind: 'ferry', speed: 7, from: 0.2, line: new Line([[4300, SEA, 2700], [4560, SEA, 2820], [5000, SEA, 3300], [4300, SEA, 4000], [3400, SEA, 4300], [3000, SEA, 4260], [3500, SEA, 3800], [4000, SEA, 3150]], true) },
-  { kind: 'tug', speed: 4, from: 0, line: new Line([[4900, SEA, 1300], [4960, SEA, 1700], [4940, SEA, 2200], [5000, SEA, 2500], [5200, SEA, 2100], [5300, SEA, 1800], [4990, SEA, 1810], [4900, SEA, 1600]], true) },
+  { kind: 'tug', speed: 4, from: 0, line: new Line([[4900, SEA, 1300], [4960, SEA, 1700], [4940, SEA, 2200], [4960, SEA, 2560], [5060, SEA, 2760], [5190, SEA, 2600], [5240, SEA, 2150], [5220, SEA, 1860], [5060, SEA, 1810], [4930, SEA, 1740], [4900, SEA, 1560]], true) },
   { kind: 'tug', speed: 5, from: 0.4, line: new Line([[-2300, SEA, 3500], [-2100, SEA, 4100], [-2500, SEA, 4500], [-3300, SEA, 4400], [-4300, SEA, 4320], [-4300, SEA, 4700], [-2900, SEA, 4760], [-2050, SEA, 4460], [-1990, SEA, 3800]], true) },
   { kind: 'freighter', speed: 5, from: 0.1, line: new Line([[5900, SEA, -5400], [5820, SEA, -2400], [5700, SEA, 200], [5640, SEA, 2000], [5400, SEA, 4200], [3800, SEA, 5900], [600, SEA, 6300], [-2800, SEA, 6200], [-5600, SEA, 5900], [-6900, SEA, 6900], [1500, SEA, 7600], [6900, SEA, 6400], [7100, SEA, 0]], true) },
   { kind: 'freighter', speed: 4.4, from: 0.62, line: new Line([[5900, SEA, -5400], [5820, SEA, -2400], [5700, SEA, 200], [5640, SEA, 2000], [5400, SEA, 4200], [3800, SEA, 5900], [600, SEA, 6300], [-2800, SEA, 6200], [-5600, SEA, 5900], [-6900, SEA, 6900], [1500, SEA, 7600], [6900, SEA, 6400], [7100, SEA, 0]], true) },

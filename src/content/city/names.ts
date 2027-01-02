@@ -81,7 +81,7 @@ export function streetsOf(i: number, j: number): readonly Called[] {
       if (edge && n > 0) return [];
       let name = called(i, j, id, way, k, list);
       // On the other side of the river some other street may have that name already.
-      for (let t = 1; taken.has(name.en) && !edge; t++) name = another(name, t);
+      if (!edge) for (let t = 1; taken.has(name.en); t++) name = another(name, t);
       taken.add(name.en);
       return [{ way, street, name, edge, ...(all.length > 1 && !edge ? { of: id } : {}) }];
     }));

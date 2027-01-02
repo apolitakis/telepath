@@ -1,4 +1,5 @@
-import { CITY_HALF, TILE, TILES } from '../districts.ts';
+import { CITY_HALF, TILES } from '../districts.ts';
+import { avenues } from '../streets.ts';
 import type { Flood } from '../../mile/plan.ts';
 import { crossing, RIVERS, shore, type River } from '../rivers.ts';
 import type { Kit, V3 } from './kit.ts';
@@ -11,7 +12,7 @@ const LINE = 12.75;
 type Kind = 'arch' | 'frame' | 'stays';
 function each(r: River, make: (n: number, z: number, x: number, kind: Kind) => void): void {
   for (let n = 1; n < TILES; n++) {
-    const z = n * TILE - CITY_HALF, x = crossing(r.id, z);
+    const z = avenues()[1][n].at, x = crossing(r.id, z);
     if (Math.abs(x) > CITY_HALF || (r.id === 'sumi' && z > 3000) || (r.id === 'iron' && z > 3700)) continue;
     // Where the river runs along the street, its quay begins in the middle of the bridge, and people walk off it there.
     if ((r.id === 'sumi' && (z === -3600 || z === -2400)) || (r.id === 'iron' && z === -3200)) continue;

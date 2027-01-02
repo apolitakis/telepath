@@ -9,6 +9,7 @@ import { Kit } from './kit.ts';
 import { barge, houseboat, HUB, lighthouse, LIGHTS, SEA, seaGate, wheelFeet, windmill, type Light, airliner } from './models.ts';
 import { bridgeFloods, spansOver } from './spans.ts';
 import { RIVERS, course, walkOf } from '../rivers.ts';
+import { avenues } from '../streets.ts';
 
 /** What stands along the sea and in the rivers, piece by piece. docs/WORLD.md, Water, says what it is for. */
 export interface Region {
@@ -43,7 +44,7 @@ function moored(m: Kit, id: string, seed: number): void {
     gone -= 15;
     const edge = Math.max(Math.abs(s.x), Math.abs(s.z)) > CITY_HALF - 40, iron = id === 'iron';
     // Not under a bridge, and not where a street ends at the water.
-    const near = (v: number): number => Math.abs(v - Math.round(v / TILE) * TILE), street = Math.abs(s.dz) > Math.abs(s.dx) ? near(s.z) : near(s.x);
+    const along = Math.abs(s.dz) > Math.abs(s.dx), street = Math.min(...avenues()[along ? 1 : 0].map((a) => Math.abs(a.at - (along ? s.z : s.x))));
     if (gone > 0 || edge || street < 42 || (id === 'sumi' && s.z > 2750)) return;
     const side = rnd() < 0.5 ? -1 : 1, off = s.half - (iron ? 6.2 : 3.1), turn = (Math.atan2(-s.dx, -s.dz) * 180) / Math.PI;
     m.at(s.x - s.dz * side * off, SEA, s.z + s.dx * side * off, turn, () => (iron ? barge(m, k) : houseboat(m, k + seed)));
@@ -58,7 +59,7 @@ const all: Region[] = [
   // Seen from afar the ground isn't built yet, and this lies there instead. It is a little lower than the real one.
   { id: 'sheet', at: ISLAND, build: (m) => {
     const lay = ([x0, z0, x1, z1]: Rect, y: number): unknown => m.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]);
-    for (const r of [ISLAND, YARD]) for (let x = r[0]; x < r[2]; x += TILE) for (let z = r[1]; z < r[3]; z += TILE) m.use('concrete', 0x5c5c57) && lay([x, z, x + TILE, z + TILE], -0.4);
+    for (const r of [ISLAND, YARD]) for (let x = r[0]; x < r[2]; x += TILE) for (let z = r[1]; z < r[3]; z += TILE) { m.use('concrete', 0x5c5c57); lay([x, z, x + TILE, z + TILE], -0.4); }
     m.use('paint', 0x232425);
     for (const r of [...ASPHALT, ...LANES, ...CARPARKS]) lay(r, -0.3);
     m.use('rock', 0x2a3018);

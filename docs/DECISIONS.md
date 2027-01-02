@@ -314,6 +314,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Things people leave there, no shops:** a fortune teller's table, a guitar without its player, binoculars, umbrellas to rent, a signpost whose last arm points to Yesterday
 - **The strange one is a shrine for whoever digs below the city,** at the end of the west arm. Two stone moles in red bibs guard it. It costs nothing and explains nothing
 - **Twenty-eight red paper lanterns hang around the hole over the crossing,** so that the ring is seen from the street and from the air. They are the one strong color up there
+- **Light models wear the whole one's pictures.** Theirs were the same pictures, smaller, which the graphics card makes by itself. 17 MB less on the page, and about 700 pictures fewer to open
+
 ## The city of 25 square miles
 
 - **Rules instead of files.** A tile of 400 meters is worked out from its place when you come near. That costs 6 MB instead of 95 GB, and the whole city fits on the page. Undo means baking, place by place

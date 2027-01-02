@@ -1,4 +1,4 @@
-import { BufferGeometry, DynamicDrawUsage, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Sphere, Vector3, type Frustum, type ShaderMaterial } from 'three';
+import { BufferGeometry, DynamicDrawUsage, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MultiplyBlending, PlaneGeometry, Quaternion, ShaderMaterial, Sphere, Vector3, type Frustum } from 'three';
 import type { Bird, Birds } from '../sim/birds.ts';
 import { thing } from './things.ts';
 
@@ -9,7 +9,7 @@ import { thing } from './things.ts';
 export const BIRDS = ['pigeon', 'pigeonfly'] as const;
 const ROOM = 96;
 /** Meters up to which one sees feathers, and up to which one sees them at all. */
-const NEAR = 9, FAR = 130;
+const NEAR = 9, FAR = 130, DARK = 30;
 
 const PARS = /* glsl */ `
   attribute vec4 act;
@@ -59,6 +59,8 @@ interface Level { at: InstancedBufferAttribute; act: InstancedBufferAttribute; m
 export class Flocks {
   readonly group = new Group();
   private readonly levels: Record<(typeof BIRDS)[number], Level[]>;
+  /** The dark under those that stand. */
+  private readonly shade = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), darkness(), ROOM);
 
   constructor() {
     const made = (kind: (typeof BIRDS)[number]): Level[] => ['', '-far'].map((end) => {
@@ -75,13 +77,19 @@ export class Flocks {
       });
       return { at, act, meshes, many: 0 };
     });
+    this.shade.frustumCulled = false;
+    this.shade.count = 0;
+    this.group.add(this.shade);
     this.levels = { pigeon: made('pigeon'), pigeonfly: made('pigeonfly') };
   }
 
   /** `late` is how long ago the rules last moved them, in seconds: less than nothing, since a picture is a little behind. */
   update({ flocks }: Birds, eye: Vector3, seen: Frustum, late: number): void {
     for (const list of Object.values(this.levels)) for (const l of list) l.many = 0;
+    this.shade.count = 0;
     for (const f of flocks) for (const b of f.birds) this.put(b, eye, seen, late);
+    this.shade.visible = this.shade.count > 0;
+    this.shade.instanceMatrix.needsUpdate = this.shade.visible;
     for (const list of Object.values(this.levels)) for (const { at, act, meshes, many } of list) {
       for (const m of meshes) {
         m.visible = many > 0;
@@ -103,11 +111,27 @@ export class Flocks {
     const up = b.flies ? Math.max(-0.35, Math.min(0.9, Math.atan2(b.vy, walks + 1.5) + b.works * 0.18)) : 0;
     turn.setFromEuler(way.set(up, b.yaw, b.flies ? b.roll : 0));
     place.compose(ball.center.set(x, y, z), turn, scale.setScalar(size)).toArray(level.at.array, level.many * 16);
+    if (!b.flies && far < DARK && this.shade.count < ROOM) this.shade.setMatrixAt(this.shade.count++, place.compose(ball.center.set(x, y + 0.006, z), turn, scale.set(0.20 * size, 1, 0.36 * size)));
     level.act.set([b.beat, b.flies ? b.works : Math.min(1, walks * 3), b.pecks, b.look], level.many++ * 4);
   }
 }
 
 const ball = new Sphere(new Vector3(), 0.4), place = new Matrix4(), turn = new Quaternion(), way = new Euler(0, 0, 0, 'YXZ'), scale = new Vector3();
+
+const darkness = (): ShaderMaterial => new ShaderMaterial({
+  transparent: true, depthWrite: false, blending: MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+  vertexShader: /* glsl */ `
+    varying vec2 vOn;
+    void main() {
+      vOn = position.xz * 2.0;
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    varying vec2 vOn;
+    void main() {
+      gl_FragColor = vec4(vec3(1.0 - 0.72 * smoothstep(1.0, 0.1, length(vOn))), 1.0);
+    }`,
+});
 
 function painted(from: ShaderMaterial, kind: (typeof BIRDS)[number]): ShaderMaterial {
   const m = from.clone();

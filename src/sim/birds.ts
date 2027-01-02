@@ -46,7 +46,7 @@ const LOUD = 13;
 function land(w: World, roost: Roost, dice: Rng): Flock | null {
   const birds: Bird[] = [];
   for (let i = 0; i < roost.many * 3 && birds.length < roost.many; i++) {
-    const a = dice.range(0, Math.PI * 2), r = Math.sqrt(dice.next()) * 3.4, [x, z] = [roost.x + cos(a) * r, roost.z + sin(a) * r];
+    const a = dice.range(0, Math.PI * 2), r = Math.sqrt(dice.next()) * 2.8, [x, z] = [roost.x + cos(a) * r, roost.z + sin(a) * r];
     const y = w.space.floor(x, roost.y + 0.6, z, 0.05);
     if (Math.abs(y - roost.y) > 0.4 || !w.space.fits(x, y + 0.03, z, 0.14, 0.3) || birds.some((b) => length(b.x - x, b.z - z) < 0.3)) continue;
     birds.push({ x, y, z, vx: 0, vy: 0, vz: 0, yaw: dice.range(0, Math.PI * 2), roll: 0, flies: false, beat: dice.next(), works: 0, pecks: 0, rest: dice.int(120), to: { x, z }, look: dice.next(), late: 0 });
@@ -93,7 +93,7 @@ function feed(w: World, f: Flock, b: Bird): void {
   if (!push && --b.rest < 0) {
     // Mostly pecks, and now and then a few steps to where it might be better.
     b.rest = 18 + dice.int(70);
-    const walks = dice.next() < 0.45, a = dice.range(0, Math.PI * 2), r = Math.sqrt(dice.next()) * 3.2;
+    const walks = dice.next() < 0.45, a = dice.range(0, Math.PI * 2), r = Math.sqrt(dice.next()) * 2.6;
     if (walks) b.to = { x: f.roost.x + cos(a) * r, z: f.roost.z + sin(a) * r };
   }
   const walks = l > 0.06, speed = push ? 1.15 : 0.32;
@@ -132,7 +132,8 @@ function fly(w: World, f: Flock, b: Bird, i: number): void {
     b.vz += (roost.z - b.z) * 0.16 - b.vz * 0.12;
     b.vy += home ? 0 : 0.25;
   }
-  const free = (x: number, y: number, z: number): boolean => w.space.fits(x, y, z, 0.1, 0.2);
+  // Whoever got caught under something may leave it any way.
+  const caught = !w.space.fits(b.x, b.y, b.z, 0.1, 0.2), free = (x: number, y: number, z: number): boolean => caught || w.space.fits(x, y, z, 0.1, 0.2);
   const [x, y, z] = [b.x + b.vx * DT, b.y + b.vy * DT, b.z + b.vz * DT];
   if (free(x, b.y, b.z)) b.x = x;
   else b.vx *= -0.5;
@@ -149,7 +150,7 @@ function fly(w: World, f: Flock, b: Bird, i: number): void {
   b.pecks = 0;
   const floor = w.space.floor(b.x, b.y + 0.3, b.z, 0.05);
   if (home && b.y < floor + 0.16 && b.vy <= 0) Object.assign(b, { flies: false, y: floor, vx: 0, vy: 0, vz: 0, roll: 0, works: 0, rest: 20 + i * 3, to: { x: b.x, z: b.z } });
-  else if (b.y < floor + 0.1) b.y = floor + 0.1;
+  else if (b.y < floor + 0.1 && free(b.x, floor + 0.1, b.z)) b.y = floor + 0.1;
 }
 
 export function stepBirds(w: World): void {
@@ -166,7 +167,7 @@ export function stepBirds(w: World): void {
       if (f.up === Math.round(ROUND * 0.72)) {
         if (fright(w, f) || length(p.x - f.roost.x, p.z - f.roost.z) < 5) f.up = Math.round(ROUND * 0.3);
         else for (const b of f.birds) {
-          const a = dice.range(0, Math.PI * 2), r = Math.sqrt(dice.next()) * 3;
+          const a = dice.range(0, Math.PI * 2), r = Math.sqrt(dice.next()) * 2.6;
           b.to = { x: f.roost.x + cos(a) * r, z: f.roost.z + sin(a) * r };
         }
       }

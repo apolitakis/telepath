@@ -22,17 +22,22 @@ test('there are flocks near you wherever you go in the square mile', () => {
 
 test('they let you walk up, and all take off if you run, stay out of walls, and come back', () => {
   let [tried, walls, back, high] = [0, 0, 0, 0];
-  for (const i of [0, 2, 9, 40, 90]) {
+  for (const i of [0, 2, 4, 9, 40, 90]) {
     const w = at(i), f = w.birds.flocks.find((o) => Math.hypot(o.roost.x - w.player.x, o.roost.z - w.player.z) < 40);
     if (!f) continue;
-    tried++;
     const { x, y, z } = f.roost;
+    // From a side where there's room to run.
+    const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => [4, 3.5, 3].every((d) => w.space.fits(x + a * d, y + 0.1, z + b * d, 0.4, 1.8)));
+    if (!side) continue;
+    const [sx, sz] = side;
+    tried++;
     for (let n = 0; n < 200; n++) run(w, 1, () => Object.assign(w.player, { x: x + 9 - n * 0.02, y: y + 0.1, z, vx: -1.2, vy: 0, vz: 0 }));
     expect(f.up).toBe(0);
     let told = 0;
     run(w, 1, () => undefined);
-    Object.assign(w.player, { x: x + 4, y: y + 0.1, z, vx: -6, vz: 0 });
-    for (let n = 0; n < 5; n++) { step(w, NONE as never); told += w.happened.filter((h) => h.what === 'flock').length; w.happened.length = 0; Object.assign(w.player, { x: x + 4, z, vx: -6 }); }
+    const runs = { x: x + sx * 4, y: y + 0.1, z: z + sz * 4, vx: -6 * sx, vz: -6 * sz };
+    Object.assign(w.player, runs);
+    for (let n = 0; n < 5; n++) { step(w, NONE as never); told += w.happened.filter((h) => h.what === 'flock').length; w.happened.length = 0; Object.assign(w.player, runs); }
     expect([f.up > 0, told]).toEqual([true, 1]);
     run(w, 60 * 22, () => {
       Object.assign(w.player, { x: x + 20, y: y + 0.1, z, vx: 0, vy: 0, vz: 0 });

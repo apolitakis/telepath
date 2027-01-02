@@ -99,7 +99,7 @@ function ropeShape(): BufferGeometry {
 }
 const ropePaint = new ShaderMaterial({
   uniformsGroups: [sharedBlock], uniforms: shared, side: DoubleSide,
-  vertexShader: /* glsl */ `varying vec3 vPlace; void main() { vPlace = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0); }`,
+  vertexShader: /* glsl */ `varying vec3 vPlace; void main() { vPlace = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0); }`,
   fragmentShader: /* glsl */ `varying vec3 vPlace; ${LIGHT_PARS} void main() { gl_FragColor = vec4(hazed(vec3(0.04) * air(vPlace, vec3(0.0, 1.0, 0.0)) + 0.002, distance(cameraPosition, vPlace)), 1.0); }`,
 });
 
@@ -162,7 +162,7 @@ const shine = (seconds: { value: number }): ShaderMaterial => new ShaderMaterial
         vGlow.rgb = mix(vec3(1.0, 0.25, 0.04), vec3(1.0, 0.72, 0.36), left) * 7.0 * left * burns(born) / max(1.0, far * 0.0011 / 0.05);
         vGlow.a = 0.0;
       }
-      gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
       if (dot(vGlow.rgb, vec3(1.0)) < 1e-4) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     }`,
   fragmentShader: /* glsl */ `

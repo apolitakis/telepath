@@ -64,7 +64,7 @@ const SWIM = /* glsl */ `
     vNormal = normalize(up * position.y + side * position.z + ahead * 0.0001);
     vTint = tint;
     vOn = vec3(fin, own.x);
-    gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
   }`;
 
 const body = fish();

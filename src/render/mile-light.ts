@@ -113,7 +113,7 @@ const NEON = [0xff3f6a, 0x35c8ff, 0xffb13a, 0xff57d0, 0x5f8cff, 0x3dff9a];
 const WARM = [0xffd9a0, 0xe6f2ff, 0xffc489, 0xfff3da, 0xffe2b4, 0xd6ffe9];
 
 /** What shines on the ground of one tile. Signs are only known where somebody is near, so without them the busiest parts get some color of their own. */
-function patches({ lamps, houses, props }: Mile, signs: readonly Shining[] | null, area: Area | null): Patch[] {
+function patches({ lamps, houses, props, floods }: Mile, signs: readonly Shining[] | null, area: Area | null): Patch[] {
   const out: Patch[] = [];
   for (const { x, z, turn, color } of lamps) {
     const [u, v] = placed(x, z, turn, 0, 1.99);
@@ -121,6 +121,7 @@ function patches({ lamps, houses, props }: Mile, signs: readonly Shining[] | nul
     const [p, q] = placed(x, z, turn, 0, -0.66);
     out.push({ line: [p, q, p, q], color: new Color(0xffdcae).multiplyScalar((34 * 0.0576) / Math.PI), high: 4.38, reach: 8, kind: 0, way: [0, 0] });
   }
+  for (const { x, z, color, power, high, reach } of floods ?? []) out.push({ line: [x, z, x, z], color: new Color(color).multiplyScalar(power), high, reach, kind: 0, way: [0, 0] });
   // Strings of small bulbs around the trees.
   for (const { file, at, size = 1 } of props) if (file === 'tree') out.push({ line: [at[0], at[2], at[0], at[2]], color: new Color(0xffb45e).multiplyScalar(4.5 * size), high: 2.4, reach: 9, kind: 0, way: [0, 0] });
   // Shops on the ground floor: one long window along every street front.

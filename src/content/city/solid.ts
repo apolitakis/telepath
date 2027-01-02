@@ -2,6 +2,7 @@ import type { Box } from '../shape.ts';
 import { box } from '../shape.ts';
 import { CITY_HALF, landAt, TILE, TILES } from './districts.ts';
 import { rectOf, tileAt } from './streets.ts';
+import { shoreSolids } from './shore/index.ts';
 import { tile } from './tile.ts';
 
 /** How far past the last quay one can fly. Behind that there is only smog. */
@@ -33,6 +34,8 @@ export function cityTiles(x: number, z: number): readonly (readonly Box[])[] {
     const land = landAt(i, j);
     if (land === 'sea') out.push(sea(i, j));
     else if (land !== 'mile') out.push(tile(i, j)!.plan.solids);
+    const more = shoreSolids(i, j);
+    if (more.length) out.push(more);
   }
   return out;
 }

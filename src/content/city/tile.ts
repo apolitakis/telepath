@@ -11,6 +11,7 @@ import { CITY_DISTRICTS, districtAt, gridAt, gridsOn, landAt, TILES, type Distri
 import { clear, shuts } from './paths.ts';
 import { quayside } from './rivers.ts';
 import { between, bridged, rectOf, seedOf, streetsIn } from './streets.ts';
+import { yard } from './yards.ts';
 
 /**
  * One square of the city, 400 meters wide, from its place and nothing else. It comes out the same whenever somebody asks, so a tile can be
@@ -188,9 +189,16 @@ function share(out: Draft, i: number, j: number, { id, ns, ew, ground }: Part, n
   along(ew, ns, 'ew');
 }
 
+const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
+/** A bare wall down into the harbor, where no one strolls. */
+function wall(ground: Box[], [x0, z0, x1, z1]: Rect, dx: number, dz: number): void {
+  ground.push(dx ? box(dx < 0 ? x0 - 0.6 : x1, -5, z0, dx < 0 ? x0 : x1 + 0.6, 0.3, z1, 'plaster') : box(x0, -5, dz < 0 ? z0 - 0.6 : z1, x1, 0.3, dz < 0 ? z0 : z1 + 0.6, 'plaster'));
+}
+
 /** The whole plan of a tile. Each part of the city that has a share of it builds its own, and the water between them comes last. */
 export function lay(i: number, j: number): Mile {
-  const at = rectOf(i, j), [x0, z0, x1, z1] = at, own = seedOf(i, j), rnd = dice(own + 17);
+  const at = rectOf(i, j), [x0, z0, x1, z1] = at, own = seedOf(i, j), rnd = dice(own + 17), land = landAt(i, j);
+  if (land === 'airport' || land === 'docks') return yard(i, j, land, (ground) => { for (const [dx, dz] of SIDES) if (landAt(i + dx, j + dz) === 'sea') wall(ground, at, dx, dz); });
   const parts = gridsOn(i, j).map((id): Part => ({ id, ...streetsIn(i, j, id), ground: [] }));
   const river = riverside(at, ...bridged(i, j));
   const out: Draft = { blocks: [], houses: [], open: [], lamps: [], props: [], cars: newCars(true) };
@@ -221,7 +229,7 @@ export function lay(i: number, j: number): Mile {
       if (rnd() < 0.6) props.push({ file: 'bench', at: [bx, 0, bz], turn: look });
     }
   };
-  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) quay(dx, dz);
+  for (const [dx, dz] of SIDES) quay(dx, dz);
   if (river) {
     banks({ ground, spans, lamps, props }, river, at, dice(own + 3), districtAt);
     // Nothing stands where people come onto a bridge or down to the water.

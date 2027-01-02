@@ -8,7 +8,7 @@ const STRETCH = 1500;
 /** Whether the city goes on, on either side of an avenue, along one tile. The square mile has lanes of its own. */
 const goesOn = (way: 'ns' | 'ew', k: number, along: number): boolean => {
   if (along < 0 || along >= TILES) return false;
-  const sides = [k - 1, k].map((n) => (n < 0 || n >= TILES ? 'sea' : way === 'ns' ? landAt(n, along) : landAt(along, n)));
+  const sides = [k - 1, k].map((n) => (n < 0 || n >= TILES ? 'sea' : way === 'ns' ? landAt(n, along) : landAt(along, n))).map((s) => (s === 'airport' || s === 'docks' ? 'sea' : s));
   return !sides.includes('mile') && sides.some((s) => s !== 'sea');
 };
 

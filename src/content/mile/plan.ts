@@ -48,6 +48,8 @@ export interface House {
 /** A lot without a house. */
 export interface Open { at: Rect; kind: 'square' | 'park' | 'parking'; seed: number; /** What the city made of it, see places.ts. Nothing on a parking lot. */ theme: Theme }
 export interface Lamp { x: number; z: number; turn: number; color: number }
+/** Light from a high mast, whose post stands in a plan of its own. */
+export interface Flood { x: number; z: number; color: number; power: number; high: number; reach: number }
 export interface Mile {
   /** Streets that run north and south, and those that run east and west. */
   ns: readonly Street[];
@@ -56,6 +58,7 @@ export interface Mile {
   houses: readonly House[];
   open: readonly Open[];
   lamps: readonly Lamp[];
+  floods?: readonly Flood[];
   props: readonly Prop[];
   /** Flying cars that stand somewhere, and those that come and go. */
   landed: readonly Landed[];
@@ -397,9 +400,9 @@ function lay(): Mile {
 }
 
 /** What a plan has before anybody lives there. */
-export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[]; cars: Cars; /** What else stands there, for cars to keep off, and its walls. */ hulls?: readonly (readonly [x0: number, z0: number, x1: number, z1: number, top: number])[]; walled?: readonly Box[]; spans?: readonly Box[]; /** Whether a place leaves room for a way that has to stay open. */ free?: (x: number, z: number, room: number) => boolean }
+export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[]; cars: Cars; /** What else stands there, for cars to keep off, and its walls. */ hulls?: readonly (readonly [x0: number, z0: number, x1: number, z1: number, top: number])[]; walled?: readonly Box[]; spans?: readonly Box[]; /** Whether a place leaves room for a way that has to stay open. */ free?: (x: number, z: number, room: number) => boolean; floods?: readonly Flood[] }
 /** Fills alleys and empty lots, and puts up everything one can bump into. */
-export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [], walled = [], spans = [], free, ...furniture }: Draft): Mile {
+export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [], walled = [], spans = [], free, floods, ...furniture }: Draft): Mile {
   // Alleys collect what nobody wants to see from the street.
   for (const h of houses) {
     const r = dice(h.seed * 17 + 5);
@@ -443,7 +446,7 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
   // Vending machines stand with their backs to a wall, and a landmark has none there.
   const props: Prop[] = [...furniture.props.filter((p) => !lotAt(p.at[0], p.at[2], 0.2)), ...cars.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
   const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...coatOf(h), ...(h.ridge ? ridgeOf(h) : rimOf(h)), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
-  return { ns, ew, blocks, houses, open, lamps: furniture.lamps, props, landed: cars.landed, stops: cars.stops, ground, spans, solids: [...ground.filter((b) => !b.soft), ...walls, ...pieces, ...props.flatMap(footOf), ...solidOf(cars), ...walled] };
+  return { ns, ew, blocks, houses, open, ...(floods ? { floods } : {}), lamps: furniture.lamps, props, landed: cars.landed, stops: cars.stops, ground, spans, solids: [...ground.filter((b) => !b.soft), ...walls, ...pieces, ...props.flatMap(footOf), ...solidOf(cars), ...walled] };
 }
 /** How far the fronts of the districts stand out: cast iron columns, air conditioners, balconies. Flat ones have nothing. */
 const LOOK_COAT: Record<Exclude<Look, 'mixed'>, number> = { loft: 0.35, brick: 0, timber: 0, pencil: 0.5, stone: 0.3, shed: 0, slab: 0.85 };

@@ -20,6 +20,8 @@ export function part(i: number, j: number): Part | null {
   const key = j * TILES + i, had = known.get(key);
   if (had) return had;
   const out: Part = { spots: [], links: [], rims: [[], [], [], []], heads: [[], [], [], []], wet: 0 };
+  // Nobody strolls where planes and cranes move.
+  if (land === 'airport' || land === 'docks') { known.set(key, out); return out; }
   const at = rectOf(i, j), water = riverside(at, ...bridged(i, j)), ids = gridsOn(i, j);
   const add = (x: number, z: number): number => out.spots.push({ x, y: 0, z }) - 1;
   const join = (a: number | null, b: number | null): void => { if (a !== null && b !== null && a !== b) out.links.push([a, b]); };

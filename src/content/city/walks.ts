@@ -17,7 +17,7 @@ export function cityWalks(x: number, z: number): Walks {
     const land = landAt(i, j);
     if (land === 'sea' || !near(rectOf(i, j))) continue;
     if (land === 'mile') mile = true;
-    else keys.push([i, j]);
+    else if (land !== 'airport' && land !== 'docks') keys.push([i, j]);
   }
   // Far out over the water the last ones will do, since nobody walks there.
   if (!mile && !keys.length) return mileWalks();

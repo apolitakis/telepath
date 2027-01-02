@@ -1,6 +1,8 @@
 import { unzlibSync } from 'three/addons/libs/fflate.module.js';
 import { box, type Box } from '../shape.ts';
 import COCOON from './lots/cocoon.json' with { type: 'json' };
+import BATH from './lots/bath.json' with { type: 'json' };
+import CENTRAL from './lots/central.json' with { type: 'json' };
 import CROWN from './lots/crown.json' with { type: 'json' };
 import EIGHT from './lots/eight.json' with { type: 'json' };
 import FOREST from './lots/forest.json' with { type: 'json' };
@@ -23,7 +25,7 @@ import WILLOW from './lots/willow.json' with { type: 'json' };
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'cocoon' | 'crown' | 'eight' | 'forest' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'vault' | 'willow';
+  id: 'bath' | 'central' | 'cocoon' | 'crown' | 'eight' | 'forest' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'vault' | 'willow';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -123,6 +125,16 @@ export const OUTER: readonly Lot[] = [
     crowd: 1.6,
     hulls: [[-26, -20, 26, 20, 177]],
   },
+  {
+    id: 'central', en: 'Union Central', ja: '連合中央駅', kind: 'Main Station', at: [-1288, 314], half: [75, 73], high: 62, door: [-4, 34, 0], top: [0, 0, 44],
+    crowd: 4,
+    hulls: [[-62, -27, 62, 27, 30], [-34, -27, 34, 27, 44], [-50, -70, 50, -27, 22]],
+  },
+  {
+    id: 'bath', en: 'House of a Thousand Baths', ja: '千湯', kind: 'Bathhouse', at: [96, -3642], half: [27, 30], high: 40, door: [2.6, 24, 0], top: [0, 0, 32],
+    crowd: 4,
+    hulls: [[-20, -18, 20, 14, 7], [-14, -15, 14, 8, 17], [-7, -11, 7, 2, 31], [8, -27, 11, -24, 37]],
+  },
 ];
 const EVERY = [...LOTS, ...OUTER];
 
@@ -139,7 +151,7 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>
   }, high);
 }
 
-const FILES: Record<Lot['id'], { from: number[]; boxes: string[]; slopes: string[] }> = { cocoon: COCOON, crown: CROWN, eight: EIGHT, forest: FOREST, halo: HALO, hung: HUNG, loop: LOOP, moon: MOON, pair: PAIR, rooms: ROOMS, sail: SAIL, ship: SHIP, stack: STACK, toll: TOLL, twist: TWIST, vault: VAULT, willow: WILLOW };
+const FILES: Record<Lot['id'], { from: number[]; boxes: string[]; slopes: string[] }> = { bath: BATH, central: CENTRAL, cocoon: COCOON, crown: CROWN, eight: EIGHT, forest: FOREST, halo: HALO, hung: HUNG, loop: LOOP, moon: MOON, pair: PAIR, rooms: ROOMS, sail: SAIL, ship: SHIP, stack: STACK, toll: TOLL, twist: TWIST, vault: VAULT, willow: WILLOW };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function bytes(text: string): Uint8Array {
   const code = new Uint8Array(128);

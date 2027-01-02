@@ -140,6 +140,29 @@ it('The Vault can be walked into from the street, up to the drawer and through t
   goes(false, [0, F + 0.3, 0], [6.5, F + 0.3, -4], [6.5, 170, -4]);
 });
 
+/** Walks or flies through a list of places in a landmark of the districts. */
+const tour = (id: string): ((walks: boolean, ...points: [number, number, number][]) => void) => {
+  const here = new Space(planOf(id).solids, []);
+  return (walks, ...points) => { for (let i = 1; i < points.length; i++) expect(way(id, points[i - 1], points[i], walks, here), `${id} from ${points[i - 1]} to ${points[i]}`).toBeNull(); };
+};
+
+it('Union Central leads from the square through its hall up to the oysters, to what was lost, and out to the trains', () => {
+  const goes = tour('central');
+  for (const s of [-1, 1]) for (const x of [4, 16, 24]) goes(true, [s * x, 0, 33], [s * x, 0.1, 20]);
+  for (const s of [-1, 1]) goes(true, [s * 4, 0.1, 20], [s * 4, 0.1, 10], [s * 20, 0.1, 5], [s * 23, 0.1, 0], [s * 32, 4.86, 0], [s * 37, 4.86, 0]);
+  goes(true, [37, 4.86, 0], [38, 4.86, 4.3], [55, 4.86, 4.3]);
+  goes(true, [-37, 4.86, 0], [-37, 4.86, 14.3], [-41.7, 4.86, 14.3], [-41.7, 4.86, -14]);
+  goes(true, [4, 0.1, -20], [4, 0.15, -26.5], [4, 1.1, -30], [4, 1.1, -68]);
+});
+
+it('The House of a Thousand Baths lets one in by both cloths, to the baths, up the stairs and out over the roofs', () => {
+  const goes = tour('bath');
+  for (const x of [-3, 2.7]) goes(true, [x, 0, 24], [x, 0.8, 12], [x, 0.8, 8.9]);
+  goes(true, [-3, 0.8, 8.9], [-2.3, 0.8, 8.4], [-2.3, 0.8, 3.6], [0, 0.8, 3.6], [0, 0.8, -4.2]);
+  goes(true, [-3, 0.8, 8.9], [13.4, 0.8, 8.9], [13.4, 0.8, 6.7], [1.6, 6.6, 6.7], [-1, 6.6, 6.7], [-1, 6.5, 8.9], [12, 6.5, 8.9]);
+  goes(true, [-1, 6.6, 6.7], [-1, 6.6, -3.5], [13, 6.6, -3.5]);
+});
+
 it('the landmarks of the districts have their place to themselves, and land to stand on', () => {
   for (const { id, at, half, top, door, en } of OUTER) {
     const plan = planOf(id), here = new Space(plan.solids, []);

@@ -169,8 +169,8 @@ export function hasDesk(m: Mason, name: string, reach = 42): void {
   }, () => { m.use('veneer', 0xb08858).box(-0.9, 0.68, -0.4, 0.9, 0.74, 0.4, 0); m.use('paint', 0xd8d8d6).box(-0.84, 0, 0.3, 0.84, 0.68, 0.35, 0); m.use('painted', 0x141518).box(-0.6, 0.88, 0.1, 0.6, 1.24, 0.13, 0).box(-0.25, 0.3, -1, 0.25, 0.95, -0.6, 0.03); });
 }
 /** An office chair at x, z that looks along +z after `turn`. */
-export function chair(m: Mason, x: number, z: number, turn: number): void {
-  m.put(x, 0, z, turn, () => {
+export function chair(m: Mason, x: number, z: number, turn: number, y = 0): void {
+  m.put(x, y, z, turn, () => {
     m.use('steel', 0x8a8c90, { dirt: 0 });
     for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283; m.beam([0, 0.07, 0], [Math.sin(a) * 0.3, 0.05, Math.cos(a) * 0.3], 0.03, 0.025, 0, 0).box(Math.sin(a) * 0.3 - 0.02, 0, Math.cos(a) * 0.3 - 0.02, Math.sin(a) * 0.3 + 0.02, 0.05, Math.cos(a) * 0.3 + 0.02, 0.006); }
     m.tube([[0, 0.06, 0], [0, 0.44, 0]], 0.025, 8).tube([[0, 0.45, -0.2], [0, 0.6, -0.27]], 0.02, 6);

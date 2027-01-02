@@ -536,3 +536,5 @@ Dropped before drawing: a cherry-tree version of the Vessel (stairs for their ow
 Verdict: all ten are sketches in their real places, `src/landmarks/drafts.ts`. Alex picks. Until then they get built one by one, and The Vault came first because the story needs it.
 
 Verdict on The Vault, once one could walk in: the hall is cold and the shaft is the place. Looking up from its floor says what the Office does without a word. Granite outside read as wood and became concrete. Unproven: whether the climb is fun, since no person has done it.
+
+Verdict on Union Central and the bathhouse: the insides beat the outsides. The red floor of the Oyster Bar and the wet tiles under the painted mountain are the two best rooms so far, because one material fills each and the lamps do the rest.

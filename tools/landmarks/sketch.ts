@@ -71,3 +71,38 @@ export function hasLantern(m: Mason, name: string, color: number, high = 0.9): v
 export const deck = (m: Mason, x0: number, z0: number, x1: number, z1: number, y: number, thick = 0.3): void => { m.slab(rect(x0, z0, x1, z1), y - thick, y); };
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const smooth = (t: number): number => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+
+export type Hole = readonly [from: number, to: number, low: number, high: number];
+/** An upright wall that is seen from one side, with openings given as they lie in the building: on z it looks along +z or -z, on x likewise. */
+export function wall(m: Mason, axis: 'x' | 'z', at: number, way: 1 | -1, a: number, b: number, y0: number, y1: number, holes: readonly Hole[] = []): void {
+  const turn = axis === 'z' ? (way > 0 ? 0 : 180) : way > 0 ? 90 : -90, flip = axis === 'z' ? way : -way;
+  const cut = ([p, q, l, h]: Hole): P2[] => door(Math.min(p * flip, q * flip), l, Math.max(p * flip, q * flip), h);
+  m.put(axis === 'x' ? at : 0, 0, axis === 'z' ? at : 0, turn, () => m.plate(cut([a, b, y0, y1]), 0, holes.map(cut)), 90);
+}
+/** A room from inside: walls with openings to -z, +x, +z and -x. */
+export function room(m: Mason, [x0, z0, x1, z1]: readonly number[], y0: number, y1: number, { n, e, s, w }: Partial<Record<'n' | 'e' | 's' | 'w', readonly Hole[]>>): void {
+  wall(m, 'z', z0, 1, x0, x1, y0, y1, n);
+  wall(m, 'x', x1, -1, z0, z1, y0, y1, e);
+  wall(m, 'z', z1, -1, x0, x1, y0, y1, s);
+  wall(m, 'x', x0, 1, z0, z1, y0, y1, w);
+}
+/** The way through a wall from one side to the other, along `axis`. */
+export function through(m: Mason, axis: 'x' | 'z', [x0, z0, x1, z1]: readonly number[], y0: number, y1: number): void {
+  if (axis === 'z') { wall(m, 'x', x0, 1, z0, z1, y0, y1); wall(m, 'x', x1, -1, z0, z1, y0, y1); }
+  else { wall(m, 'z', z0, 1, x0, x1, y0, y1); wall(m, 'z', z1, -1, x0, x1, y0, y1); }
+  m.plate(rect(x0, z0, x1, z1), y0).plate(rect(x0, z0, x1, z1), y1, [], false);
+}
+
+/** Steps of solid blocks from one height to another, along x or z. `a` is where they begin, `b` where they end. Whoever walks them needs `slope` as a ramp. */
+export function steps(m: Mason, axis: 'x' | 'z', a: number, b: number, from: number, to: number, y0: number, y1: number): void {
+  const n = Math.round((y1 - y0) / 0.19), d = (b - a) / n, h = (y1 - y0) / n;
+  for (let k = 0; k < n; k++) {
+    const [p, q] = [a + k * d, a + (k + 1) * d].toSorted((x, y) => x - y), low = Math.max(y0, y0 + (k - 2) * h), top = y0 + (k + 1) * h;
+    if (axis === 'x') m.box(p, low, from, q, top, to, 0.01); else m.box(from, low, p, to, top, q, 0.01);
+  }
+}
+/** The same steps for `boxes.ts`. */
+export const slope = (axis: 'x' | 'z', a: number, b: number, from: number, to: number, y0: number, y1: number) => (x: number, z: number): number | null => {
+  const [u, w] = axis === 'x' ? [x, z] : [z, x], t = (u - a) / (b - a);
+  return w > from && w < to && t > -0.02 && t < 1.02 ? y0 + Math.min(1, Math.max(0, t)) * (y1 - y0) : null;
+};

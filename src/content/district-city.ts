@@ -1,5 +1,5 @@
 import type { Area, AreaRoom, Lane } from './area.ts';
-import { AW, BOOTHS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, RACK, ROAD, SHELTERS, SIGNALS, STOOD, TRADES, TREES, WALK } from './district.ts';
+import { AW, BOOTHS, CORDS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, RACK, ROAD, SHELTERS, SIGNALS, STOOD, TRADES, TREES, WALK } from './district.ts';
 import { SKY_SHINES, SKY_VENTS, SKYDECK } from './skydeck.ts';
 import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.ts';
 
@@ -112,6 +112,10 @@ const SHINES: readonly Shine[] = [
     const [[u, v], [p, q]] = [placed(x, z, turn, -0.95, 0.12), placed(x, z, turn, 0.02, -0.3)];
     return [{ at: [u, y + 1.49, v], size: [0.5, 0.16], way: turn + 28, color: 0xfff0d0, power: 26, kind: 'box', own: true }, { at: [p, y + 0.34, q], size: [0.6, 0.56], way: turn, color: 0x8affc0, power: 3, kind: 'box', own: true }];
   }),
+  // The skywalk: paper lanterns on cords, the fortune teller's own, the doors of the shrine, the box on the signpost.
+  ...CORDS.flatMap((c) => c.lanterns).map(([x, y, z]): Shine => ({ at: [x, y - 0.4, z], size: [0.28, 0.46], way: Math.abs(z) > 6.7 ? 0 : 90, color: 0xff5a2c, power: 9, both: true, kind: 'lamp', own: true })),
+  { at: [-3.67, WALK + 1.53, 9.78], size: [0.24, 0.34], way: 180, color: 0xffb060, power: 16, both: true, kind: 'lamp', own: true }, { at: [-11.55, WALK + 0.9, 17.2], size: [0.44, 0.4], way: 180, color: 0xffb060, power: 9, kind: 'box', own: true },
+  { ...lamp(11.55, WALK + 2.8, 9.55, 0xdfeaff, 16, 0.3, 0.3), own: true }, { at: [-9.6, WALK + 1.33, -9.96], size: [1, 0.3], way: 0, color: 0xbcd8ff, power: 2.5, kind: 'box', own: true },
   // Noodles: a lamp over every table, lanterns in front, a fridge, a machine for tickets and a small TV.
   ...EATEN.map(([x, z]): Shine => ({ at: [x, 2.12, z], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 46, kind: 'lamp', own: true })),
   ...HUNG.map((z): Shine => ({ at: [AW - 0.45, 2.92, z], size: [0.28, 0.46], way: -90, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
@@ -164,7 +168,7 @@ const PROPS: readonly Prop[] = [
   ...BOOTHS.map(([x, y, z, turn]): Prop => ({ file: 'booth', at: [x, y, z], turn })), ...GATES.map((z): Prop => ({ file: 'gate', at: [-2.4, DEEP, z], turn: -90 })),
   ...hung('wallmap', MAPS),
   // The noodle shop: lamps over its tables, lanterns in front, its dishes on the wall, the regulars' bottles.
-  ...hung('pendant', EATEN.map(([x, z], i) => [x, 3.6, z, i * 70])), ...hung('lantern', HUNG.map((z, i) => [AW - 0.45, 3.32, z, [-96, -84, -90][i]])),
+  ...hung('pendant', EATEN.map(([x, z], i) => [x, 3.6, z, i * 70])), ...hung('lantern', CORDS.flatMap((c, k) => c.lanterns.map(([x, y, z], i) => [x, y, z, k * 90 + i * 23] as const))), ...hung('lantern', HUNG.map((z, i) => [AW - 0.45, 3.32, z, [-96, -84, -90][i]])),
   ...hung('condiments', [...EATEN.map(([x, z], i) => [x + 0.1, 0.74, z - 0.08, i * 50] as const), [19.66, 1.02, -19.05, -88], [19.66, 1.02, -16.3, -94]]),
   ...hung('menutags', [[22.47, 1.5, -21.7, -90]]), ...hung('keepshelf', [[22.477, 1.3, -13.8, -90]]), ...hung('noren', [[22.47, 2.2, -24, -90], [22.47, 2.2, -12, -90], [21.2, 2.4, -10.79, 180]]),
   ...hung('prizecase', [[17.05, WALK + 1.05, -12.27, 180]]),

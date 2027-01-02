@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, ESCALATOR, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, CORDS, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, ESCALATOR, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -693,6 +693,14 @@ function skywalk(s: Shape): void {
     });
     for (const px of [-1.42, 1.42]) s.tube([[px, -2.75, 0], [px, 0.5, 0], [0, 0.72, 0]], 0.028, STEEL, 7);
   });
+  // Four cords with paper lanterns around the hole, tied to a post at every corner.
+  for (const { at, lanterns } of CORDS) {
+    const [x, , z] = at(0);
+    s.tube([[x, WALK, z], [x, WALK + 3.22, z]], 0.028, STEEL, 9);
+    s.box(x - 0.09, WALK, z - 0.09, x + 0.09, WALK + 0.012, z + 0.09, STEEL, 0.004);
+    s.tube(Array.from({ length: 25 }, (_, i) => { const [u, v, w] = at(i / 24); return [u, v + 0.04, w] as V3; }), 0.007, CABLE, 5);
+    for (const [u, v, w] of lanterns) s.ball([u, v + 0.035, w], 0.02, BLACK, 7);
+  }
   // Litter bins and a bill or two on the legs.
   for (const [x, z, k] of [[-11.9, -9.6, 0], [11.9, 10.2, 3], [20, 10.2, 5]] as const) posters(s, [x, 1.7, z + 0.01], 0, 1, k);
 }

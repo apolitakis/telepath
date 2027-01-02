@@ -304,3 +304,10 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Each shop has its own counter with its trade on it,** half done: a lamp in repair, a hat on its block, a television with its back off
 - **The upper floor is a food court.** Hats, records and televisions don't fill a floor. Two counters with wax food, tables with seats on arms, a station for trays and two moles to ride on
 - **The mall keeps the joke of yesterday.** "See you yesterday", the Yesterday Kitchen, the last train to Yesterday: people here sell memories, so the past is where things are. Signs are in Japanese and English, as Alex asked
+
+## 2 January 2027: the skywalk over the crossing
+
+- **The skywalk goes onto main with the mall.** A count of props per 8 m found none on it, and one new light and one check serve both
+- **Things people leave there, no shops:** a fortune teller's table, a guitar without its player, binoculars, umbrellas to rent, a signpost whose last arm points to Yesterday
+- **The strange one is a shrine for whoever digs below the city,** at the end of the west arm. Two stone moles in red bibs guard it. It costs nothing and explains nothing
+- **Twenty-eight red paper lanterns hang around the hole over the crossing,** so that the ring is seen from the street and from the air. They are the one strong color up there

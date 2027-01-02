@@ -219,7 +219,7 @@ export function lay(i: number, j: number, id: DistrictId): Mile {
       if ((k === 0 && side < 0) || (k === list.length - 1 && side > 0)) continue;
       const edge = k === 0 || k === list.length - 1;
       if (edge && landAt(way === 'ns' ? i - side : i, way === 'ew' ? j - side : j) === 'mile') continue;
-      for (let m = 0; m + 1 < other.length; m++) curb({ lamps, props }, rnd, s, side, way, other[m].at + other[m].line, other[m + 1].at - other[m + 1].line, k * 3 + m + side + 1, d.id, d.lamp);
+      for (let m = 0; m + 1 < other.length; m++) curb({ lamps, props }, rnd, s, side, way, other[m].at + other[m].line, other[m + 1].at - other[m + 1].line, k * 3 + m + side + 1, d.id, d.lamp, true);
       for (let m = 0; m + 1 < other.length; m++) parkAlong(cars, parks, s, side, way, other[m].at + other[m].line, other[m + 1].at - other[m + 1].line);
     }
   });

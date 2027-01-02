@@ -3,7 +3,7 @@ import { ALONG, AW, CW, placed, ROAD } from '../district.ts';
 import { TOWERS } from '../district-city.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
-import { itemOf, stands } from '../city/sidewalks.ts';
+import { itemOf, type ItemId, stands } from '../city/sidewalks.ts';
 import { placeOf, solidsOf, themeOf, type Theme } from './places.ts';
 import type { Landed, Stop } from '../traffic.ts';
 import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
@@ -197,10 +197,13 @@ function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
 
 /** Which district's sidewalks the quarters of the mile have. */
 const LIKE: Record<Quarter, DistrictId> = { money: 'finance', homes: 'mid', old: 'neon', works: 'works' };
+/** How far from the walls people walk, as in walks.ts, and what stands there instead of something they would run into. */
+const WAY = 1.24;
+const SHALLOW: Record<DistrictId, ItemId> = { mid: 'tub', finance: 'tub', lofts: 'ashcans', garden: 'ashcans', shita: 'jizo', neon: 'menuboard', works: 'tyres', heights: 'vending', park: 'bench' };
 const LIGHTS = [0xffd2a0, 0xffe6cc, 0xffdab0, 0xdbe8ff];
 
 /** Everything along one side of a street, from one crossing to the next. `ax` goes along the street. */
-export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Street, side: -1 | 1, way: 'ns' | 'ew', from: number, to: number, seed: number, kind: DistrictId, color = LIGHTS[seed % 4]): void {
+export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Street, side: -1 | 1, way: 'ns' | 'ew', from: number, to: number, seed: number, kind: DistrictId, color = LIGHTS[seed % 4], lanes = false): void {
   const at = (along: number, off: number): [number, number] => (way === 'ns' ? [s.at + side * off, along] : [along, s.at + side * off]);
   /** The turn of something that looks at the road. */
   const road = way === 'ns' ? (side < 0 ? 90 : -90) : side < 0 ? 0 : 180;
@@ -231,7 +234,7 @@ export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s
     const k = rnd();
     if (k < 0.5) {
       let file = stands(kind, 'curb', rnd());
-      if (narrow && itemOf(file).house + itemOf(file).road > 0.5) file = 'postbox';
+      if (itemOf(file).house + itemOf(file).road > s.line - WAY - 0.42 - (s.road + 0.4)) file = itemOf(file).wide > 1 ? 'bollard' : 'postbox';
       const { wide, road: front, turned, most = 1 } = itemOf(file);
       // Bollards and cones come in rows, and the place says how many.
       const many = Math.min(most, 1 + (Math.floor(a * 7) % 3));
@@ -247,7 +250,8 @@ export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s
     } else {
       const three = 1 + Math.floor(rnd() * 3);
       let file = stands(kind, 'wall', rnd());
-      if (narrow && itemOf(file).house + itemOf(file).road > 0.8) file = 'tub';
+      // Lanes outside the mile have room, since people walk on their road.
+      if (!(lanes && s.road < 4) && itemOf(file).house + itemOf(file).road > WAY - 0.46) file = SHALLOW[kind];
       const { wide, house, turned, most = 1 } = itemOf(file);
       for (let i = 0; i < Math.min(three, most); i++) put(file, a + i * wide, wall - house, turned ? road + 180 : road);
     }

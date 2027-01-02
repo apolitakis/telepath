@@ -1,6 +1,6 @@
 import { ACROSS, BRINK, DOOR, PROMPTS, SQUAD, WAKE, type PromptId } from '../content/opening.ts';
 import { AT, BLAST, FLOOR, ROOMS } from '../content/flat.ts';
-import { BUTTON, type InputFrame } from '../sim/input.ts';
+import { ASKS, BUTTON, type InputFrame } from '../sim/input.ts';
 import { believe, PLAYER } from '../sim/mind.ts';
 import type { Person } from '../sim/people.ts';
 import { DT } from '../sim/player.ts';
@@ -80,7 +80,7 @@ export class Opening {
   before(pressed: InputFrame): void {
     if (this.up >= 0 || this.t < DARK) return;
     this.prompt = 'up';
-    if (pressed.buttons & (BUTTON.jump | BUTTON.use | BUTTON.spike | BUTTON.right) || Math.hypot(pressed.moveX, pressed.moveY) > 40) {
+    if (pressed.buttons & (BUTTON.jump | BUTTON.use | BUTTON.spike | ASKS.right) || Math.hypot(pressed.moveX, pressed.moveY) > 40) {
       this.up = 0;
       this.prompt = null;
       this.onEvent('up');

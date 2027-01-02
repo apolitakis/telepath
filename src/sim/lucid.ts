@@ -21,6 +21,7 @@ import { bodyAhead, getUp, giveWay, RISE, seize, stepLimp, type Limp } from './l
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { believe, feel, NOBODY, PLAYER, ruling, sideOf } from './mind.ts';
 import { blame, headOf, hit, landed, unhelm, type Person } from './people.ts';
+import { knows, lacks } from './known.ts';
 import { DASH_SPEED, DT } from './player.ts';
 import { nothing, tire, type Side } from './powers.ts';
 import { moveBody, type Door } from './solid.ts';
@@ -38,6 +39,8 @@ export interface Grip {
   t: number;
   /** It began without focus, so the body pays. */
   strains: boolean;
+  /** The button that has to stay down. */
+  by: number;
 }
 
 /** How far the left hand reaches for a body. How far off bullets stop is in growth.ts, and close enough to see them turn. */
@@ -127,13 +130,16 @@ export function graspable(w: World, input: InputFrame): Person | null {
 
 export function hold(w: World, input: InputFrame, hand: Side): void {
   const s = w.powers;
-  const p = !can(w.growth, s.basic, 'hold') || danger(w) ? null : graspable(w, input);
+  const by = s.by[hand], lifts = can(w.growth, s.basic, 'hold');
+  // A controller has one button for both, and bullets go first.
+  const p = by === BUTTON.stop || !lifts || (by !== BUTTON.lift && danger(w)) ? null : graspable(w, input);
   // Slow time has to grow before it stops anything.
-  if (!p && !can(w.growth, s.basic, 'stop')) {
-    tell(w, 'unready', 1, w.player.x, w.player.y + 1.4, w.player.z, PLAYER);
+  if (by === BUTTON.lift ? !lifts : !p && !can(w.growth, s.basic, 'stop')) {
+    lacks(w, by === BUTTON.lift ? 'hold' : 'stop');
     return tire(w, hand, 24);
   }
-  s.grip = { hand, who: p?.id ?? NOBODY, far: p ? clamp(length3(p.x - w.player.x, p.y - w.player.y, p.z - w.player.z), 2.4, GRASP) : 0, t: 0, strains: w.player.lift < 0.04 };
+  if (!p && by === BUTTON.lift) return nothing(w, input, hand);
+  s.grip = { by, hand, who: p?.id ?? NOBODY, far: p ? clamp(length3(p.x - w.player.x, p.y - w.player.y, p.z - w.player.z), 2.4, GRASP) : 0, t: 0, strains: w.player.lift < 0.04 };
   if (!p) return tellHand(w, 'palm', 1, w.player.x, w.player.y + 1.4, w.player.z, PLAYER, hand);
   s.last[hand] = p.id;
   lift(w, p);
@@ -183,6 +189,10 @@ export function push(w: World, input: InputFrame, hand: Side): void {
   }
   const caught = w.shots.filter((o) => o.held);
   if (caught.length > 0) return giveBack(w, caught, hand);
+  if (s.basic && !knows(w, 'burst')) {
+    lacks(w, 'burst');
+    return tire(w, hand, 24);
+  }
   if (s.basic) return burst(w, input, hand);
   const p = graspable(w, input);
   const far = p ? length3(p.x - ex, p.y + 1 - ey, p.z - ez) : 0;
@@ -255,7 +265,8 @@ export function stepLucid(w: World, input: InputFrame): void {
   const s = w.powers;
   const { player: me } = w;
   const free = lucid(w);
-  slow(w, free && (input.buttons & BUTTON.listen) !== 0 && s.blank === 0);
+  if (me.pressed & BUTTON.listen && free && !knows(w, 'slow')) lacks(w, 'slow');
+  slow(w, free && (input.buttons & BUTTON.listen) !== 0 && s.blank === 0 && knows(w, 'slow'));
   if (!free) {
     if (s.grip) letGo(w);
     return;
@@ -300,7 +311,7 @@ function grasp(w: World, input: InputFrame): void {
   const { player: me } = w;
   g.t++;
   const p = g.who > 0 ? w.people[g.who - 1] : null;
-  if (!(me.held & BUTTON[g.hand]) || (me.lift <= 0 && !g.strains) || me.gone || (p?.down && !p.limp)) return letGo(w);
+  if (!(me.held & g.by) || (me.lift <= 0 && !g.strains) || me.gone || (p?.down && !p.limp)) return letGo(w);
   drain(w, COST.hold * (p ? 1 : 0.6), g.strains);
   if (!p) {
     const many = w.shots.filter((o) => o.held).length;
@@ -404,6 +415,7 @@ const CHAIN = 55;
 export function strike(w: World, input: InputFrame): void {
   const { player: me } = w;
   if (!w.powers.basic || !lucid(w) || me.gone || me.climb || me.dashRest > 0 || me.dash > 0 || !(me.held & BUTTON.spike)) return;
+  if (!knows(w, 'strike')) return void (me.pressed & BUTTON.spike && lacks(w, 'strike'));
   const { lunge, again } = w.growth.now;
   const p = mindAhead(w, { ...input, help: w.powers.chain > 0 ? 0.6 : Math.max(0.08, input.help ?? 0) }, lunge, (o) => !o.borne);
   // Glass that holds a keepsake can be struck like a jaw.

@@ -12,16 +12,17 @@
 import { can, weaker } from './growth.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { hurl } from './doll.ts';
-import { awe, breach, drain, fling, refund, spend } from './lucid.ts';
+import { knows, lacks } from './known.ts';
+import { awe, breach, drain, fling, lucid, refund, spend } from './lucid.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { believe, feel, NOBODY, PLAYER, sideOf, type Feeling } from './mind.ts';
 import { headOf, hit, unhelm, type Person } from './people.ts';
 import { DT } from './player.ts';
-import { tire, type Side } from './powers.ts';
+import { idle, tire, type Side } from './powers.ts';
 import { eyesOf, tell, tellHand, type World } from './world.ts';
 
 /** A hand that pours, or is about to: ticks below 0 are the moment between the burst and the stream. `strains` when it began without focus. */
-export interface Flow { hand: Side; t: number; strains: boolean }
+export interface Flow { hand: Side; t: number; strains: boolean; by: number }
 
 /** How wide each is, as the cosine of the angle. How far they reach is in growth.ts: 13 and 11 meters at the plain level. */
 const BURST_WIDE = 0.925;
@@ -83,7 +84,8 @@ export function burst(w: World, input: InputFrame, hand: Side): void {
   const { player: me, powers: s } = w;
   const left = spend(w, COST.burst);
   tire(w, hand, BURST_REST);
-  if (s.left !== 'pour') s.flow = { hand, t: -GAP, strains: left < 1 };
+  // Held, it goes on as a stream, unless the stream has a button of its own.
+  if (s.left !== 'pour' && s.by[hand] === BUTTON[hand] && knows(w, 'pour')) s.flow = { hand, t: -GAP, strains: left < 1, by: BUTTON[hand] };
   const [dx, dy, dz] = ahead(input);
   const [ex, ey, ez] = eyesOf(w);
   const { burst: far, bang } = left < 1 ? weaker(w.growth.now) : w.growth.now;
@@ -190,13 +192,25 @@ function overflow(w: World, p: Person): void {
   if (w.growth.moves.has('siphon')) refund(w, 0.24, p.x, p.y + 1.2, p.z);
 }
 
+/** The stream by its own button. It waits for the hand to be done with what it does. */
+function ask(w: World): void {
+  const { powers: s, player: me } = w;
+  if (me.pressed & BUTTON.pour) s.pours = true;
+  if (!(me.held & BUTTON.pour)) s.pours = false;
+  if (!s.pours || s.flow || s.rest.right > 0 || s.grip || s.draft || s.dream || s.swell || gathers(w) || !idle(w) || !lucid(w) || me.gone || me.climb) return;
+  s.pours = false;
+  if (!knows(w, 'pour')) return lacks(w, 'pour');
+  s.flow = { hand: 'right', t: 0, strains: me.lift < 0.04, by: BUTTON.pour };
+}
+
 export function stepVivid(w: World, input: InputFrame): void {
   const { powers: s, player: me } = w;
+  ask(w);
   const { flow } = s;
   if (s.arcs.length > 0) stepArcs(w);
   if (flow) {
     flow.t++;
-    if (!(me.held & BUTTON[flow.hand]) || me.gone || s.hushed > 0 || s.ride || me.climb) s.flow = null;
+    if (!(me.held & flow.by) || me.gone || s.hushed > 0 || s.ride || me.climb) s.flow = null;
     else if (flow.t > 0) stream(w, input, flow);
   }
   for (const p of w.people) {

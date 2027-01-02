@@ -8,7 +8,7 @@
  * Hold the gun's button, and shelves of them rush in from the dark. What you look at when you let go is in your hand.
  */
 import { goOut, knock, throughLimp } from './limp.ts';
-import { BUTTON, type InputFrame } from './input.ts';
+import { ASKS, BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { believe, feel, PLAYER, remember, sideOf, type Feeling } from './mind.ts';
 import { AIM, blame, HEAD, hit, known, unhelm, type Person } from './people.ts';
@@ -230,12 +230,13 @@ export function stepGuns(w: World, input: InputFrame): void {
   if (p.pressed & BUTTON.gun) draw(w);
   reach(w, input);
   // The right hand can cast at any time. The gun goes down for it, and comes back by itself.
-  if (p.pressed & BUTTON.right && arm.out && !powers.ride) {
+  if (p.pressed & (ASKS.right | BUTTON.pour | BUTTON.orb) && arm.out && !powers.ride) {
     arm.away = 34;
     arm.load = 0;
   }
+  if (arm.out && (powers.flow || gathers(w))) arm.away = Math.max(arm.away, 14);
   // With a gun in each, the left one goes down for as long as that hand is busy.
-  if (p.held & BUTTON.left) arm.leftAway = 26;
+  if (p.held & ASKS.left) arm.leftAway = 26;
   const ready = arm.out && !powers.ride && !powers.echo && arm.away === 0 && !p.climb;
   arm.up = Math.max(0, Math.min(1, arm.up + (ready ? DRAW : -DRAW * 1.8)));
 

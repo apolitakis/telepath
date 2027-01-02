@@ -16,6 +16,7 @@ import { armed } from './guns.ts';
 import { can, weaker, type Grown } from './growth.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { hurl } from './doll.ts';
+import { knows, lacks } from './known.ts';
 import { awe, breach, drain, fling, lucid, spend } from './lucid.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { believe, feel, NOBODY, PLAYER, sideOf } from './mind.ts';
@@ -96,7 +97,7 @@ export function stepOrb(w: World, input: InputFrame): void {
   const o = s.orb;
   if (o.want > 0) o.want--;
   const free = lucid(w) && !me.gone && !me.climb && !w.race.run && !s.echo;
-  if (me.pressed & BUTTON.orb && !armed(w) && !wheel(s)) o.want = 10;
+  if (me.pressed & BUTTON.orb && !wheel(s)) o.want = 10;
   if (!free) {
     // Whatever takes your hands away takes it along.
     if (o.held) tell(w, 'seal', 1, me.x, me.y + 1.3, me.z, PLAYER);
@@ -107,6 +108,7 @@ export function stepOrb(w: World, input: InputFrame): void {
   }
   if (o.want > 0 && !o.held && !o.sky && s.rest.right === 0 && !s.draft && !s.dream && !s.swell && s.grip?.hand !== 'right' && !s.flow) {
     o.want = 0;
+    if (!knows(w, 'orb')) return lacks(w, 'orb');
     o.held = { t: 0, full: 0, much: spend(w, COST.orb), let: false };
     tellHand(w, 'conjure', o.held.much, me.x, me.y + 1.4, me.z, PLAYER, 'right');
     awe(w, 0.6);

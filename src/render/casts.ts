@@ -3,7 +3,7 @@ import type { Settings } from '../app/settings.ts';
 import { PLAIN_THOUGHT } from '../content/feelings.ts';
 import { AIM } from '../sim/people.ts';
 import type { Happening, World } from '../sim/world.ts';
-import { BUTTON } from '../sim/input.ts';
+import { ASKS, BUTTON } from '../sim/input.ts';
 import { Arms, aside, type Move } from './arms.ts';
 import type { Guns } from './guns.ts';
 import type { Hands } from './hands.ts';
@@ -81,8 +81,8 @@ export class Casts {
   /** Called every tick with what happened in it. */
   happen(w: World, events: readonly Happening[], hands: Hands, crowd: Crowd): void {
     const { pressed } = w.player;
-    if (pressed & (BUTTON.spike | BUTTON.right | BUTTON.orb)) hands.right.near();
-    if (pressed & BUTTON.left) hands.left.near();
+    if (pressed & (BUTTON.spike | ASKS.right | BUTTON.orb | BUTTON.pour)) hands.right.near();
+    if (pressed & ASKS.left) hands.left.near();
     for (const e of events) {
       if (e.what === 'cast') {
         const s = w.spike;

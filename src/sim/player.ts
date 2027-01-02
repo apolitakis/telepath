@@ -287,7 +287,7 @@ function freeBody(space: Space, p: Player, wx: number, wz: number, my: number, g
     p.wall = null;
     return false;
   }
-  if (gait.drops && !p.drop && p.pressed & BUTTON.crouch && p.y - space.floor(p.x, p.y + 0.1, p.z, p.r) > 2) {
+  if (gait.drops && !p.drop && p.pressed & BUTTON.slam && p.y - space.floor(p.x, p.y + 0.1, p.z, p.r) > 2) {
     Object.assign(p, { drop: true, wall: null, rise: 0, dash: 0 });
     tell('plunge', 1);
   }

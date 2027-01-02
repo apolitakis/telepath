@@ -78,7 +78,7 @@ export interface Happening {
     // Keepsakes, in keepsakes.ts: a glass cracks, a kite takes off, a watch hops away, one comes to you, and you have it. How is 1 for a new level, 2 for an extra, 3 when a power turns into something more.
     | 'shard' | 'kite' | 'hop' | 'drawn' | 'keepsake'
     // Knocked over in passing, focus that comes back, and a power that hasn't grown far enough.
-    | 'plow' | 'refund' | 'unready'
+    | 'plow' | 'refund' | 'unready' | 'learned'
     // You run into something in flight, how is the speed it took. A power that your body pays for.
     | 'crash' | 'strain'
     // Lightning jumps from `who` to this place, a fist on a front door, and the door flies in.
@@ -96,6 +96,8 @@ export interface Happening {
   hand?: 'left' | 'right';
   /** Which gun, when it was one. */
   gun?: GunId;
+  /** Which power was learned, or isn't there yet. */
+  power?: PowerId | Move;
   /** Whose, or -1. The player is 0. */
   who: number;
 }
@@ -233,6 +235,8 @@ export interface World {
   hoist: number | null;
   /** Everybody but the player stands still. */
   still: boolean;
+  /** Powers you haven't learned. Only the opening puts any in here: see known.ts. */
+  dark: Set<PowerId>;
   /** Nothing knocks the player out. For lessons and trying things. */
   mercy: boolean;
   /** Health and focus never run out, no gun does, and there is one of each. */
@@ -267,7 +271,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? (place.upstairs ?? []).reduce((ways, floor) => ways.floor(floor), new Ways(space, ...place.reach, 0.02, place.walks)) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
-    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, hoist: null, street: newTraffic(old?.street.time ?? 0), birds: newBirds(seed), still: false, mercy: false, god: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, hoist: null, street: newTraffic(old?.street.time ?? 0), birds: newBirds(seed), still: false, dark: new Set(), mercy: false, god: false, pathAt: -1, happened: [],
     fallen: null,
     hurtPlayer: (much, by, dx, dz, cause) => hurtPlayer(w, much, by, dx, dz, cause),
   };
@@ -317,7 +321,7 @@ export function doorAhead(w: World): Door | null {
 }
 
 /** What hands do, and so can't while you fly. */
-const HANDS = BUTTON.spike | BUTTON.left | BUTTON.right | BUTTON.next | BUTTON.prev | BUTTON.one | BUTTON.two | BUTTON.three | BUTTON.four | BUTTON.gun | BUTTON.load | BUTTON.orb;
+const HANDS = BUTTON.spike | BUTTON.left | BUTTON.right | BUTTON.next | BUTTON.prev | BUTTON.one | BUTTON.two | BUTTON.three | BUTTON.four | BUTTON.gun | BUTTON.load | BUTTON.orb | BUTTON.pour | BUTTON.burst | BUTTON.stop | BUTTON.lift;
 
 /** How loud feet are, in meters of walking. */
 const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0, leap: 5, wall: 5, kickoff: 5, plunge: 0, slam: 26 } as const;

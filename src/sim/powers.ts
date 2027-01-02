@@ -26,7 +26,8 @@
  * One rule holds for all of them: minds that are tied count as one.
  */
 import { can } from './growth.ts';
-import { BUTTON, type InputFrame } from './input.ts';
+import { ASKS, BUTTON, type InputFrame } from './input.ts';
+import { knows } from './known.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { believe, copyMind, NOBODY, OPPOSITE, PLAYER, remember, ruling, sideOf, STRONG, type Feeling } from './mind.ts';
 import { headOf, hit, HEAD, landed, say, shoot, shove, stride, type Person } from './people.ts';
@@ -78,6 +79,8 @@ export interface Powers {
   rested: Record<Side, number>;
   /** A press waits a few ticks for a hand that is nearly ready. */
   want: Record<Side, number>;
+  /** Which button asked each hand last. Some of them mean only one of the things it can do. */
+  by: Record<Side, number>;
   carry: { what: Feeling; much: number } | null;
   wires: Wire[];
   /** The first of two minds that Tie has hold of, or -1. */
@@ -120,6 +123,8 @@ export interface Powers {
   arcs: Arc[];
   /** Vivid: a hand that pours, and whose color your hands have, or nobody's. */
   flow: Flow | null;
+  /** Its own button is down, and it hasn't begun. */
+  pours: boolean;
   hue: Feeling | null;
   /** Black Hole: in the hand, out there, and in the sky. */
   orb: Orb;
@@ -144,9 +149,9 @@ const FADE = 1 / 900;
 
 export function newPowers(old?: Powers): Powers {
   return {
-    left: old?.left ?? null, right: old?.right ?? null, rest: { left: 0, right: 0 }, rested: { left: 1, right: 1 }, want: { left: 0, right: 0 },
+    left: old?.left ?? null, right: old?.right ?? null, rest: { left: 0, right: 0 }, rested: { left: 1, right: 1 }, want: { left: 0, right: 0 }, by: { left: BUTTON.left, right: BUTTON.right },
     carry: null, wires: [], loose: -1, draft: null, ride: null, trail: [], echo: null, blank: 0, hushed: 0, turned: 0, last: { left: -1, right: -1 },
-    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, crawls: false, strains: false, chain: 0, arcs: [], flow: null, orb: newOrb(), hue: old?.hue ?? null, wings: old?.wings ?? true, basic: old?.basic ?? false,
+    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, crawls: false, strains: false, chain: 0, arcs: [], flow: null, pours: false, orb: newOrb(), hue: old?.hue ?? null, wings: old?.wings ?? true, basic: old?.basic ?? false,
   };
 }
 
@@ -173,7 +178,7 @@ export function gaitOf(w: World, listening: boolean): Gait {
   const free = lucid(w);
   // While time crawls you crawl less than everybody else.
   const slow = (s.draft || s.dream ? 0.55 : free ? 1 + s.slow * (w.growth.now.own - 1) : listening ? 0.62 : 1) * (1 - s.choir.length * 0.045);
-  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: (free || s.wings) && can(w.growth, s.basic, 'fly'), free, walls: free && can(w.growth, s.basic, 'walls'), drops: free && can(w.growth, s.basic, 'hammer'), glides: free && w.growth.moves.has('glide'), grown: w.growth.now, frail: true, busy: s.slow > 0 || s.grip !== null || (s.flow?.t ?? 0) > 0 || gathers(w) };
+  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: (free || s.wings) && can(w.growth, s.basic, 'fly'), free: free && knows(w, 'leap'), walls: free && can(w.growth, s.basic, 'walls'), drops: free && can(w.growth, s.basic, 'hammer'), glides: free && w.growth.moves.has('glide'), grown: w.growth.now, frail: true, busy: s.slow > 0 || s.grip !== null || (s.flow?.t ?? 0) > 0 || gathers(w) };
 }
 
 /** Everybody tied to this one, themselves first. The player is 0. */
@@ -318,8 +323,9 @@ export function stepPowers(w: World, input: InputFrame): void {
   for (const hand of ['left', 'right'] as const) {
     if (s.rest[hand] > 0) s.rest[hand]--;
     // A press that came too early counts for a moment, and for as long as it's held.
-    if (s.want[hand] > 0 && !(s.rest[hand] > 0 && w.player.held & BUTTON[hand])) s.want[hand]--;
-    if (w.player.pressed & BUTTON[hand]) s.want[hand] = 10;
+    if (s.want[hand] > 0 && !(s.rest[hand] > 0 && w.player.held & ASKS[hand])) s.want[hand]--;
+    const by = w.player.pressed & ASKS[hand];
+    if (by) [s.want[hand], s.by[hand]] = [10, by & -by];
     const half = s[hand];
     if (!half || s.want[hand] === 0 || s.rest[hand] > 0 || s.draft || s.dream || s.swell || s.grip?.hand === hand || (s.flow?.hand === hand && s.flow.t > 0) || (hand === 'right' && gathers(w))) continue;
     s.want[hand] = 0;

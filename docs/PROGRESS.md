@@ -2,6 +2,8 @@
 
 **Current milestone:** M6, Night city. Alex played M5 and asked for lifelike visuals, a dark neon city, power systems to switch between, tutorials and a debug menu
 
+**Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`
+
 **Just landed:** the city of 25 square miles. Nine districts lie around the square mile, 88,000 houses and 307,000 shops, built around you as you go. The rules, the space it takes and how to add a district: `docs/WORLD.md`. What gathers with what in Manhattan and Tokyo: `docs/CITY-DATA.md`. The map (M, or View on a controller) shows all of it, and `npm run map` builds the same map as a page of its own. People walk there and police come. Still to come: houses one can enter
 
 **Before that:** six kinds of flying cars, about 3,300 of them in the air over the square mile and 2,900 landed on curbs, lots and roofs, and 540 that come down and leave again. How they work: Cars in `docs/NIGHT.md`, Round 23 in `docs/IDEAS.md`
@@ -68,6 +70,10 @@ One version of it holds 256 MiB, all files together, and refuses a publish that 
 - The recordings are FLAC, a third of the WAV, sample for sample
 - The build packs the light in `light` by a third more, to the last bit the same. The files in `public` stay plain KTX2
 - `IDLE` in `tools/pack.ts` leaves out models that no map shows
+- What fills it is pictures, not shapes: a model with half the triangles takes as much room as before
+- Reliefs on props are packed without their third channel, since shaders work it out from the other two. Same pixels and same depth, 17% smaller (`squeeze` in `tools/forge/glb.py`)
+- What several people have, such as the skin of hands, lies once in `people/same.glb`. The build takes it out of each of them (`share` in `tools/pack.ts`), which saved 1.9 MB and not a bit of the pictures
+- People's pictures stay WebP. As AVIF, at a quality where faces and cloth hold up, they saved only 1.1 of 22 MB, and each new writing loses a little
 - Nearly all pictures in models are AVIF. The cars that fly and the trees still have WebP, for about 2 MB. Walls and ground are AVIF too, two pictures in one model file without shapes (`tools/surfaces.py`), since the page refuses AVIF files of their own. That saved 8 MB
 - Corners in models go by steps of an eighth of a millimeter (`COARSE` in `tools/pack.ts`), except in hands and guns. Before that it was a sixteenth, which took 3 MB more
 - Next, when it's full again: the page's assets have 1 GB of their own. They take `.webp`, `.glb`, `.jpg` and `.png`, and no `.avif`, `.ktx2` or `.flac`. Nobody knows yet whether the game may read them there, so `src/app/probe.ts` asks once while Alex plays and leaves the answer in `play/store` in the page's database. Until then, count on the page's own files only

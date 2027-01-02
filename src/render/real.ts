@@ -396,8 +396,9 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
         #ifdef BUMP
           vec3 right, up;
           axes(vPlace, vUv, n0, right, up);
-          vec3 b = texture2D(bump, vUv).xyz * 2.0 - 1.0;
-          n = normalize(right * b.x + up * b.y + n0 * max(b.z, 0.05));
+          // How far it looks out follows from its two slopes. The pictures don't say it: see squeeze in tools/forge/glb.py.
+          vec2 b = texture2D(bump, vUv).xy * 2.0 - 1.0;
+          n = normalize(right * b.x + up * b.y + n0 * sqrt(max(1.0 - dot(b, b), 0.0025)));
         #endif
         float rough = rough_, metal = metal_, open = clamp(vSoft * 1.1, 0.0, 1.0);
         #ifdef ORM

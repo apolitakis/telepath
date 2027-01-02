@@ -1,6 +1,7 @@
 import { TOWERS } from '../district-city.ts';
 import type { Lane } from '../area.ts';
 import type { Box } from '../shape.ts';
+import { railBoxes, railComes } from '../rail.ts';
 import { standing } from '../traffic.ts';
 import { LOTS } from './lots.ts';
 import { builtOf, HALF, mile, type Mile } from './plan.ts';
@@ -17,7 +18,7 @@ export const MILE_AIR = { x0: -HALF, z0: -HALF, x1: HALF, z1: HALF, top: 400 } a
 let solids: Box[] | null = null;
 /** Everything solid that the crossing's own boxes don't have: the mile, and the towers over the crossing. The one with the landing roof has boxes of its own. */
 export function farBoxes(): readonly Box[] {
-  return (solids ??= [...mile().solids, ...TOWERS.filter((t) => !t.bare).flatMap((t) => towerBoxes(t, builtOf(t)))]);
+  return (solids ??= [...mile().solids, ...railBoxes(), ...TOWERS.filter((t) => !t.bare).flatMap((t) => towerBoxes(t, builtOf(t)))]);
 }
 
 /** Every house and tower as one upright block, for flyers to keep off. */
@@ -47,7 +48,7 @@ export const mileLanes = (): Lane[] => [['ns', mile().ns], ['ew', mile().ew]].fl
   const long = HALF * 2 + 300, speed = [18, 26, 36][storey] + (i % 4) * 2, cars = [s.road > 5 ? 44 : 30, 30, 20][storey];
   return way === 'ns' ? { at: [off, y, 0], way: side < 0 ? 180 : 0, long, speed, cars, ends } : { at: [0, y, off], way: side < 0 ? 90 : -90, long, speed, cars, ends };
 }))));
-/** Cars that have landed near a place for now. */
-export const mileComes = (time: number, x: number, y: number, z: number): Box[] => standing(mile().stops, time, x, y, z, 24);
+/** Cars that have landed near a place for now, and trains that go by. */
+export const mileComes = (time: number, x: number, y: number, z: number): Box[] => [...standing(mile().stops, time, x, y, z, 24), ...railComes(time, x, y, z)];
 export { mileWalks } from './walks.ts';
 export { placeOf, THEMES, type Piece, type PieceKind, type Place, type Theme } from './places.ts';

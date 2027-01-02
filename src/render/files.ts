@@ -1,15 +1,24 @@
 import { TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { restoreAll, type Sorted } from './packing.ts';
+import { restoreAll, type Same, type Sorted } from './packing.ts';
 
-/** A build squeezes its models, see `tools/pack.ts`. This gives back the real one, and leaves others alone. */
-export async function unpacked(raw: ArrayBuffer): Promise<ArrayBuffer> {
+const beside = new Map<string, Promise<ArrayBuffer>>();
+/** Puts back the pictures that several models share. */
+async function rejoin(whole: ArrayBuffer, { file, pieces }: Same, path: string): Promise<void> {
+  if (!beside.has(path + file)) beside.set(path + file, fetch(path + file).then((r) => r.arrayBuffer()));
+  const from = await beside.get(path + file)!, start = 28 + new Uint32Array(from, 12, 1)[0];
+  for (const [at, piece, long] of pieces) new Uint8Array(whole, at, long).set(new Uint8Array(from, start + piece, long));
+}
+
+/** A build squeezes its models, see `tools/pack.ts`. This gives back the real one, and leaves others alone. `path` is the folder it came from. */
+export async function unpacked(raw: ArrayBuffer, path = ''): Promise<ArrayBuffer> {
   const long = new Uint32Array(raw, 12, 1)[0];
-  const { extras } = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 20, long))) as { extras?: { packed?: number; sorted?: Sorted[] } };
+  const { extras } = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 20, long))) as { extras?: { packed?: number; sorted?: Sorted[]; same?: Same } };
   if (!extras?.packed) return raw;
   const whole = await new Response(new Blob([new Uint8Array(raw, 28 + long, extras.packed)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   restoreAll(whole, extras.sorted ?? []);
+  if (extras.same) await rejoin(whole, extras.same, path);
   return whole;
 }
 
@@ -23,7 +32,7 @@ export function picturesIn(raw: ArrayBuffer): Blob[] {
 class Models extends GLTFLoader {
   override parse(...[data, path, done, failed]: Parameters<GLTFLoader['parse']>): void {
     if (!(data instanceof ArrayBuffer)) return super.parse(data, path, done, failed);
-    unpacked(data).then((whole) => super.parse(whole, path, done, failed)).catch((e: unknown) => failed?.(e as ErrorEvent));
+    unpacked(data, path).then((whole) => super.parse(whole, path, done, failed)).catch((e: unknown) => failed?.(e as ErrorEvent));
   }
 }
 

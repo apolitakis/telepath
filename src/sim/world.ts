@@ -77,6 +77,9 @@ export interface Happening {
   who: number;
 }
 
+/** One car of one train. */
+export interface Ride { train: number; car: number }
+
 export interface Place {
   boxes: readonly Box[];
   doors: readonly DoorDef[];
@@ -99,6 +102,11 @@ export interface Place {
   tiles?: Tiles;
   /** What stands near a place at a moment and is gone at another: cars that land and take off. Time is in seconds. */
   comes?: (time: number, x: number, y: number, z: number) => readonly Box[];
+  /** What takes along whoever stands in it or on it, such as a train, and where it takes a place between two moments, with how far it turns it in radians. */
+  aboard?: (time: number, x: number, y: number, z: number, stands: boolean) => Ride | null;
+  carried?: (ride: Ride, from: number, to: number, x: number, z: number) => { x: number; z: number; turn: number };
+  /** Whether one comes at somebody, and how fast, in meters a second along x and z. */
+  struck?: (time: number, x: number, y: number, z: number) => { vx: number; vz: number } | null;
   /** Its sidewalks out there, which take people on from where `reach` ends. */
   walks?: Walks;
   /** The same where a map is too large to hold at once: the sidewalks around a place. */
@@ -169,6 +177,8 @@ export interface World {
   tick: number;
   /** How many seconds the city's traffic had been going when this began. */
   sky: number;
+  /** The train the player is on, which takes them along. */
+  aboard: Ride | null;
   /** Everybody but the player stands still. */
   still: boolean;
   /** Nothing knocks the player out. For lessons and trying things. */
@@ -201,7 +211,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
-    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, still: false, mercy: false, god: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, still: false, mercy: false, god: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   thin(w);
@@ -348,6 +358,8 @@ export function step(w: World, input: InputFrame): void {
   const { movers } = w.space;
   if (w.place.comes) {
     if (!w.alarm.response) movers.length = 0;
+    // First whoever stands in a train goes along with it, and then its walls are where they belong.
+    takeAlong(w);
     movers.push(...w.place.comes(w.sky + w.tick * DT, p.x, p.y, p.z));
   }
   losesHost(w);
@@ -359,6 +371,32 @@ export function step(w: World, input: InputFrame): void {
     tell(w, 'back', 1, x, y, z, PLAYER);
   }
   w.tick++;
+}
+
+/** What a train does to somebody: it carries whoever is in it or on its roof, and throws whoever stands in its way. */
+function takeAlong(w: World): void {
+  const { aboard, carried, struck } = w.place, p = w.player;
+  if (!aboard || !carried) return;
+  const now = w.sky + w.tick * DT, before = now - DT, was = w.aboard;
+  const next = aboard(before, p.x, p.y, p.z, p.grounded || (was !== null && !p.flying));
+  // Whoever jumps off keeps its speed.
+  if (was && !next) {
+    const at = carried(was, before, now, p.x, p.z);
+    p.vx += (at.x - p.x) / DT;
+    p.vz += (at.z - p.z) / DT;
+  }
+  w.aboard = next;
+  if (next) {
+    const at = carried(next, before, now, p.x, p.z);
+    [p.x, p.z] = [at.x, at.z];
+    return;
+  }
+  const hit = p.gone ? null : struck?.(now, p.x, p.y, p.z);
+  if (!hit || w.tick - p.hurtAt < 40) return;
+  const speed = length(hit.vx, hit.vz);
+  w.hurtPlayer(speed * 4, PLAYER, hit.vx / speed, hit.vz / speed);
+  Object.assign(p, { vx: hit.vx * 1.2, vy: 6, vz: hit.vz * 1.2, grounded: false });
+  tell(w, 'ram', speed / 8, p.x, p.y + 1, p.z, PLAYER);
 }
 
 /** The stand within reach that the player looks at. */

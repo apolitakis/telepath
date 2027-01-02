@@ -1,5 +1,8 @@
 /** How a build stores the numbers of a model so that gzip squeezes them: each as how far it is from a guess. `tools/pack.ts` packs, `files.ts` unpacks. */
 
+/** Pieces of a model that lie in another file, since other models have them too: where they go, where they are and how long each is. */
+export interface Same { file: string; pieces: [at: number, from: number, long: number][] }
+
 /**
  * One list of numbers in a model file: where it is, how many, how many to a corner, how many bytes each, and the step of a fraction that was stored as a whole number.
  * `rise`: these are the triangles' corners, and each says how far below the next new one it is. `by`: guessed from the triangles of the list that starts there.

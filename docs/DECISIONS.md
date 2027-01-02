@@ -406,3 +406,14 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Parks, shrines, markets and playgrounds got theirs too,** in `src/content/mile/places.ts`: wishing walls where three wire fences stood for them, rows of stone men, moles to ride, fortune tellers at the gates, a whole row of machines at the fairground
 - **Tents only where an alley is wider than three meters.** Kagura's and Lower Town's are one meter wide
 - Undo in the tables of `src/content/city/sidewalks.ts` and in `places.ts`
+
+## 2 January 2027: a railway you can ride
+
+- **The Loop Line, over the streets around the crossing.** Alex liked the train that waits in the station and asked for more real city things. That one never leaves. This one runs, on steel legs over four streets, 130 meters out from the middle
+- **The same cars, and doors that open.** No new model was needed, so it adds nothing to the page but code
+- **You can do with it what you'd want to:** ride on the roof, walk from car to car, jump off at full speed and keep it, fly alongside. Being hit by one costs four points of health for each meter a second and throws you off the track
+- **No ticket and no gate.** A barrier between a player and a train is no fun
+- **The view turns with the car in a corner,** by the same angle and no more. Without it you'd look out of another window after each corner
+- **Two time trials moved a little** so that nobody has to fly through a beam: Street Level goes under the track, Free Fall ends over it
+- **Buses gave way** on those four streets, and the flying cars that used to stop there stay parked
+- To take it out, empty `TRAINS` in `src/content/rail.ts` for the trains alone, or revert its commit for all of it

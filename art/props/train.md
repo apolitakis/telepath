@@ -9,4 +9,5 @@ Ten pieces that make two cars of a metro train: `trainside1`, `trainside2` (stee
 - **Left behind:** a briefcase, a bundle, umbrellas, a hat, an evening paper, a cup. It is the last train, and its sign says it goes to Yesterday
 - **Words:** everything in Japanese and in English. The line is the Loop Line, its stops are on a map over each door
 - **Photos:** none could be opened from the cloud machine, so sizes and wear are from memory of the real thing
-- **Still wrong:** the doors can't move, and the driver has been back in a minute since the second of March
+- **Moving:** the same pieces run on the Loop Line over the streets. There the leaves of `traindoor2` are cut loose and slide
+- **Still wrong:** in the crossing's station the doors can't move, and the driver has been back in a minute since the second of March

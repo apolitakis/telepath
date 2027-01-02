@@ -42,7 +42,8 @@ export const COURSES: readonly Course[] = [
   {
     id: 'street', name: 'Street Level', line: 'Low and narrow, through the back streets', color: 0xff8a1f, gold: 34, silver: 41, limit: 54,
     start: walk(-118, 20),
-    gates: [ns(-130, -30, 5, 4.5), ns(-130, -90, 5, 4.5), corner(-130, -130, 6, 5), ew(-182, -130, 5, 4.5), corner(-234, -130, 6, 4.5), ns(-234, -180, 5, 4), corner(-234, -229, 6, 4.5), ew(-290, -229, 5, 4), corner(-344, -229, 6, 4.5), ns(-344, -175, 5, 4), corner(-344, -130, 6, 4.5), ns(-344, -60, 5, 4), corner(-344, 0, 6, 4.5), ew(-290, 0, 5, 4), corner(-234, 0, 6, 4.5), ew(-180, 0, 5, 4.5), corner(-130, 0, 6, 5)],
+    // Under the railway, whose legs leave six meters.
+    gates: [ns(-130, -30, 3.3, 3), ns(-130, -90, 3.3, 3), corner(-130, -130, 4, 4), ew(-182, -130, 5, 4.5), corner(-234, -130, 6, 4.5), ns(-234, -180, 5, 4), corner(-234, -229, 6, 4.5), ew(-290, -229, 5, 4), corner(-344, -229, 6, 4.5), ns(-344, -175, 5, 4), corner(-344, -130, 6, 4.5), ns(-344, -60, 5, 4), corner(-344, 0, 6, 4.5), ew(-290, 0, 5, 4), corner(-234, 0, 6, 4.5), ew(-180, 0, 5, 4.5), corner(-130, 0, 3.3, 3)],
   },
   {
     id: 'skyline', name: 'Skyline', line: 'From roof to roof over the Crossing', color: 0xff4fc4, gold: 35, silver: 43, limit: 57,
@@ -52,7 +53,7 @@ export const COURSES: readonly Course[] = [
   {
     id: 'fall', name: 'Free Fall', line: 'Down the tallest tower and out over the avenue', color: 0xff3b30, gold: 16, silver: 20, limit: 26,
     start: top(-29, -22, 260),
-    gates: [sky(0, 255, -14, 7), sky(0, 205, -4, 7), sky(0, 150, 4, 7), sky(0, 95, 14, 7), sky(0, 48, 30, 7), ns(0, 62, 16, 6), ns(0, 110, 9, 6), corner(0, 130, 10, 6), ns(0, 190, 14, 6), corner(0, 244, 20, 6)],
+    gates: [sky(0, 255, -14, 7), sky(0, 205, -4, 7), sky(0, 150, 4, 7), sky(0, 95, 14, 7), sky(0, 48, 30, 7), ns(0, 62, 16, 6), ns(0, 110, 17, 6), corner(0, 130, 19, 6), ns(0, 190, 14, 6), corner(0, 244, 20, 6)],
   },
   {
     id: 'climb', name: 'Corkscrew', line: 'Around and around to the top of the city', color: 0x4dff9a, gold: 32, silver: 38, limit: 51,

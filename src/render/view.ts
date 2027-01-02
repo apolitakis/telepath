@@ -279,7 +279,7 @@ export class View {
     if (night) {
       this.furnish(next);
       if (lots && !next.lots) {
-        next.lots = new Lots(lots, next.city!);
+        next.lots = new Lots(lots, { around: next.city!.around, aroundAt: next.city!.aroundAt });
         next.standing.push(next.lots.group);
         this.scene.add(next.lots.group);
       }
@@ -397,7 +397,7 @@ export class View {
       stage.props.update(camera.position, null, 0, 0.004);
       stage.city!.look(camera.position);
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      stage.city!.stream?.update(camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value);
+      stage.city!.stream?.update(camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value, 0);
       stage.lots?.look(camera.position, null, this.wet.y, this.settings.landmarks, 0);
     }
     renderer.setRenderTarget(this.finish.frame);
@@ -593,6 +593,7 @@ export class View {
     this.scene.add(stage.doors.group);
     // Cars come and go by the rules' own clock, since those that have landed are solid.
     const now = world.sky + (world.tick + part) * DT;
+    // A train's walls are where the rules had them when they last moved whoever is in it, and that's between two and one ticks ago.
     stage.city?.level(this.settings.towers);
     stage.city?.rooms.level(this.settings.rooms);
     stage.city?.rooms.off();
@@ -620,7 +621,7 @@ export class View {
       stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
       stage.city!.look(this.camera.position, this.seen, this.wet.y);
       stage.city!.traffic.update(now, this.camera.position, this.seen, this.wet.y, this.settings.traffic);
-      stage.city!.stream?.update(this.camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value);
+      stage.city!.stream?.update(this.camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value, now - 2 * DT);
       if (stage.lots) {
         stage.lots.enter(this.renderer, this.scene, [...stage.standing, this.day], this.camera.position, this.settings.landmarks, seconds);
         stage.lots.look(this.camera.position, this.seen, this.wet.y, this.settings.landmarks, seconds);

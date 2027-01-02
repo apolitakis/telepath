@@ -311,6 +311,8 @@ export class Shape {
     }
     // Faces keep their own straight normals. Only the narrow strips between them bend.
     const n = this.smooth(first, from);
+    // Sharp edges have none.
+    if (r <= 0) return this.settle(first, from, n, false);
     for (const a of [0, 1]) for (const b of [0, 1]) {
       for (const [p, q, t, w] of [
         [id(0, a, b, 0), id(0, a, b, 1), id(1, a, b, 1), id(1, a, b, 0)], [id(0, a, 0, b), id(0, a, 1, b), id(2, a, 1, b), id(2, a, 0, b)], [id(1, 0, a, b), id(1, 1, a, b), id(2, 1, a, b), id(2, 0, a, b)],

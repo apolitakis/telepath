@@ -5,7 +5,7 @@ Races through the air, from markers in the Crossing and the streets around it. `
 | Trial | Where it starts | What it asks |
 |---|---|---|
 | Crossing Loop | the corner where the game begins | a fast lap with four wide corners |
-| Street Level | a block to the west | low and narrow, seventeen gates |
+| Street Level | a block to the west | low and narrow, seventeen gates, and under the railway at the corner |
 | Skyline | on the roof north of the crossing | over the roofs, up and down |
 | Free Fall | on the tallest tower there | straight down, then out along the avenue |
 | Corkscrew | the corner south of the crossing | round and round the tower to its top |

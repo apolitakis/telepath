@@ -3,6 +3,7 @@ import io
 import json
 import struct
 import numpy as np
+from PIL import Image
 
 F = np.float32
 
@@ -31,13 +32,20 @@ def squeeze(image, kind, quality):
     if quality and kind in quality or image.mode == 'RGBA':
         image.save(b, 'WEBP', quality=(WEBP | (quality or {}))[kind], method=5, exact=True)
         return b.getvalue(), 'webp'
-    image.save(b, 'AVIF', quality=AVIF[kind], subsampling='4:4:4', speed=3)
+    if kind == 'normal':
+        # How far a relief looks out follows from its two slopes, so the third channel says nothing new: the shaders work it out. Filled with the middle of
+        # the two it costs nothing. And what counts here is the angle, which this way of weighing keeps better than the one for photographs.
+        a = np.asarray(image.convert('RGB')).copy()
+        a[..., 2] = (a[..., 0].astype(int) + a[..., 1] + 1) // 2
+        Image.fromarray(a).save(b, 'AVIF', quality=AVIF[kind], subsampling='4:4:4', speed=3, advanced={'tune': 'ssim'})
+    else:
+        image.save(b, 'AVIF', quality=AVIF[kind], subsampling='4:4:4', speed=3)
     return b.getvalue(), 'avif'
 
 
 WEBP = {'color': 86, 'normal': 90, 'orm': 82, 'glow': 86}
 # At speed 3 the encoder needs three times as long as at 5. With these numbers it gives files a quarter smaller, half a decibel below 60, 52 and 44 at speed 5.
-AVIF = {'color': 55, 'normal': 46, 'orm': 40, 'glow': 55}
+AVIF = {'color': 55, 'normal': 38, 'orm': 40, 'glow': 55}
 
 
 def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, glow=4.0, more=()):

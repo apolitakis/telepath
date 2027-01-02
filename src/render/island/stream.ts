@@ -13,6 +13,7 @@ import type { Ground } from '../craters.ts';
 import { bulbs } from '../mile-streets.ts';
 import type { CityLight, Lit, Patch } from '../mile-light.ts';
 import { Scatter } from '../things.ts';
+import { IslandBridges } from './bridges.ts';
 import { IslandCars } from './cars.ts';
 import { FarIsland } from './far.ts';
 import { Grass } from './grass.ts';
@@ -69,6 +70,7 @@ export class IslandStream {
   private readonly grass: Grass;
   private readonly scatter = new Scatter();
   private readonly cars = new IslandCars();
+  private readonly bridges: IslandBridges;
   private readonly paint: ShaderMaterial;
   private readonly marks: ShaderMaterial;
   private readonly near = new Map<number, Near>();
@@ -92,6 +94,8 @@ export class IslandStream {
     Object.assign(this.marks, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     this.group.add(this.far.group, this.trees.group, this.grass.group, this.scatter.group, this.cars.group);
     this.later = islandTilesAll();
+    this.bridges = new IslandBridges(city.stuff);
+    this.group.add(this.bridges.group);
     const square = timesSquare();
     this.group.add(square.mesh);
     this.light.add({ lamps: [], houses: [], props: [], shops: square.lit }, []);
@@ -105,6 +109,7 @@ export class IslandStream {
     // The cars go by the rules' own clock, two ticks ahead of what the view hands on for trains.
     this.cars.update(eye, seen, wet, now + 2 / 60);
     this.tend(eye, level);
+    this.bridges.update(eye);
     this.light.update(eye);
     this.far.update(eye, seconds);
     this.trees.update(eye, seen, level);
@@ -121,6 +126,7 @@ export class IslandStream {
   /** Builds everything that is wanted right now, near and far. For pictures, and behind a loading bar. */
   finish(eye: Vector3, level: number): void {
     this.tend(eye, level, 1e6);
+    this.bridges.update(eye, 1e6);
     this.city.rush();
   }
 

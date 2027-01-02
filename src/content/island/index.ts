@@ -3,6 +3,7 @@ import type { Box } from '../shape.ts';
 import type { Lamp } from '../mile/plan.ts';
 import { footOf } from '../mile/plan.ts';
 import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, X0, YOUNG, Z0, type IslandAbout, type IslandMake } from './form.ts';
+import { bridgeSolids } from './bridges.ts';
 import { parkOf, pathEdges } from './parks.ts';
 import { PERCHES } from './landmarks.ts';
 import { ENTRANCES } from './subway.ts';
@@ -264,6 +265,7 @@ export function solidsOf(i: number, j: number): readonly Box[] {
       out.push({ x0: x - r, z0: z - r, x1: x + r, z1: z + r, y0: -0.2, y1: Math.min(6, high * 0.35), skin: 'plaster', hidden: true });
     }
   }
+  out.push(...bridgeSolids(i, j));
   solids.set(key, (s = out));
   if (solids.size > 60) solids.delete(solids.keys().next().value!);
   return s;
@@ -275,6 +277,6 @@ export function islandTiles(x: number, z: number): readonly (readonly Box[])[] {
   return out;
 }
 /** How far and how high one can fly: over the whole island, and half again as high as its tallest tower. */
-export const ISLAND_AIR = { x0: X0, z0: Z0, x1: X0 + WIDE * TILE, z1: Z0 + LONG * TILE, top: 800 } as const;
+export const ISLAND_AIR = { x0: X0, z0: Z0, x1: X0 + WIDE * TILE, z1: Z0 + LONG * TILE + 600, top: 800 } as const;
 /** On the red steps' side of Times Square, looking downtown. */
 export const ISLAND_START = { x: -503, y: 0, z: -1060, yaw: Math.PI } as const;

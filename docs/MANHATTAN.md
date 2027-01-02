@@ -73,3 +73,7 @@ A front is right when a New Yorker would place it, which comes from proportion f
 `tools/hold.ts` didn't always pick up a new file while a map was open. Close the map and open it again.
 
 Not built yet: Radio City's marquee, Lipstick, Hearst, One Vanderbilt, Central Park Tower, 111 West 57th, the Guggenheim, the Met, St Patrick's, the Public Library, the United Nations, Madison Square Garden, the Vessel, the Dakota and Washington Square Arch.
+
+## Bridges, piers and the statue
+
+`src/content/island/bridges.ts` has their lines (from the bridge lines and supports of the map data), dimensions, deck heights and what is solid; `render/island/bridges.ts` draws them with the city's kit and material. Each bridge has a plain shape that is always there and parts of 36 m that are built within 400 m of you. Heights are given over the water, which lies at -3.2. Pen dirt below zero, unused by the city, means two things in their material: on a lamp (-0.3) it only burns at night, elsewhere it is floodlight. One can walk and land on decks, the Brooklyn promenade and tower tops (`tests/island-bridges.test.ts` walks the promenade). The piers are cut into convex pieces by `tools/manhattan/piers.py`; the buildings on them come with the houses. Brooklyn, Manhattan, Williamsburg, Queensboro, George Washington, Triborough (its span to Queens only) and Hell Gate stand; the Harlem River bridges share one simple form. Cars don't drive on the decks yet.

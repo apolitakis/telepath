@@ -205,9 +205,9 @@ export const PROPS: readonly Prop[] = [
   { file: 'prep', at: [-26.6, 0, 3.5], turn: 90 }, { file: 'range', at: [-26.6, 0, 0.5], turn: 90 }, { file: 'sink', at: [-26.6, 0, -2.5], turn: 90 },
   { file: 'larder', at: [-27.7, 0, -0.25], turn: 90 }, { file: 'larder', at: [-27.7, 0, -2.75], turn: 90 }, { file: 'larder', at: [-24.25, 0, 7.02], turn: 0 },
   ...[-1.75, 1.25, 2.75].map((z, i): Prop => ({ file: 'condiments', at: [-21.46, 1.02, z], turn: 88 + i * 3 })),
-  // On its walls: orders over the window, bottles, a fan, who works when. Cloth in both doors.
+  // On its walls: orders over the window, bottles, two fans. Cloth in both doors.
   { file: 'menutags', at: [-22.125, 2.62, 0.5], turn: -90 }, { file: 'keepshelf', at: [-27.695, 1.35, 2.7], turn: 90 }, { file: 'wallfan', at: [-27.7, 2.75, 4.6], turn: 90 }, { file: 'wallfan', at: [-22.125, 2.75, -5.3], turn: -90 },
-  { file: 'corkboard', at: [-26.4, 1.65, 9.645], turn: 180 }, ...[-6.6, 8.6].map((z): Prop => ({ file: 'noren', at: [-22, 2.16, z], turn: 90 })),
+  ...[-6.6, 8.6].map((z): Prop => ({ file: 'noren', at: [-22, 2.16, z], turn: 90 })),
   // Where people eat. What's on the menu, whose bottle is whose, who has been here, and something to read.
   { file: 'menutags', at: [-21.875, 1.5, 6.1], turn: 90 }, { file: 'keepshelf', at: [-21.877, 1.3, -4.6], turn: 90 }, { file: 'wallpics', at: [-17.5, 2.02, -7.695], turn: 0 },
   { file: 'mealticket', at: [-14.315, 0, -4.9], turn: -90 }, { file: 'beerfridge', at: [-18.35, 0, 9.68], turn: 180 }, { file: 'mangashelf', at: [-17.3, 0, 9.675], turn: 180 }, { file: 'extinguisher', at: [-16.55, 0, 9.69], turn: 180 },

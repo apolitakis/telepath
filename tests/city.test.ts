@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { avenues, cityTiles, LAND, landAt, tile, tileAt, TILES } from '../src/content/city/index.ts';
 import { mile, mileSigns, shopsOf } from '../src/content/mile/index.ts';
 import { lay } from '../src/content/city/tile.ts';
+import { facesOf } from '../src/content/faces.ts';
 import { Space } from '../src/sim/solid.ts';
 
 const some = [[5, 1], [13, 1], [20, 9], [12, 6], [4, 12], [6, 17], [11, 20], [10, 9], [5, 6]] as const;
@@ -38,6 +39,15 @@ describe('the city around the mile', () => {
       if (t) expect(Math.max(t.plan.ns.length, t.plan.ew.length)).toBeLessThanOrEqual(16);
     }
   });
+  it('draws the road of every tile, also where its blocks leave little of it open', () => {
+    const missing = cityTiles().filter(([i, j], n) => {
+      if (n % 3) return false;
+      const { ground } = tile(i, j)!.plan;
+      return !facesOf(ground, { density: 0, width: 4096, most: 1, deep: false, between: 1e9 }).faces.some((f) => ground[f.box].skin === 'road' && ground[f.box].y1 < 0 && f.axis === 1 && f.sign > 0);
+    });
+    expect(missing).toEqual([]);
+  });
+
   it('has shops and signs in every part where people live', () => {
     for (const [i, j] of some) if (landAt(i, j) !== 'park') {
       const { plan } = tile(i, j)!;

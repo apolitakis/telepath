@@ -124,12 +124,12 @@ export class Calls {
       end(0.1);
     } else if (who === 'dispatch') {
       // A police radio: it opens, it grinds, it shuts.
-      chain(s, cut('highpass', 480), cut('highpass', 420), gain(ctx, 1 + much), dirt(3.4), nose(1900, 6), cut('lowpass', 2700), cut('lowpass', 2900), gain(ctx, 0.95 - 0.3 * much), out);
+      chain(s, cut('highpass', 480), cut('highpass', 420), gain(ctx, 1 + much), dirt(3.4), nose(1900, 6), cut('lowpass', 2700), cut('lowpass', 2900), gain(ctx, 0.95 - 0.44 * much), out);
       if (much > 0) {
         chain(noise(ctx, now, lead + long), filter(ctx, 'bandpass', 1900, 0.7), sustained(ctx, now, 0.022 * much, 0.01, lead + long - 0.02, 0.01), out);
         const squelch = (t: number, seconds: number, loud: number): void => chain(noise(ctx, t, seconds), filter(ctx, 'bandpass', 2100, 0.8), sustained(ctx, t, loud * much, 0.002, seconds, 0.012), out);
-        if (opens) squelch(now, 0.07, 0.3);
-        squelch(start + long + 0.03, 0.09, 0.26);
+        if (opens) squelch(now, 0.07, 0.2);
+        squelch(start + long + 0.03, 0.09, 0.18);
         chain(osc(ctx, 'sine', 1150, now, 0.05), percussive(ctx, now, opens ? 0.1 * much : 0, 0.002, 0.045), out);
       }
       end(0.2);

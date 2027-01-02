@@ -83,9 +83,9 @@ export const CALLS: readonly Call[] = [
   {
     // The moment you are knocked out. The picture breaks up around it, and it is cut off with everything else.
     id: 'lost', urgent: true, when: (f) => f.now('out') !== undefined, again: 20, keep: 1, takes: [
-      [['sunday', 'Twelve? Twelve, stay on the line. Stay on the—', 'frightened, and cut off in the middle']],
-      [['dispatch', 'I’m losing the signal. I’m losing it. Twelve?', 'fast, for once not calm']],
-      [['hato', 'No, no, no. Don’t hang up. Don’t hang—', 'close to tears']],
+      [['sunday', 'Twelve? Twelve, stay on the—', 'frightened, and cut off in the middle']],
+      [['dispatch', 'I’m losing the signal. Twelve?', 'fast, for once not calm']],
+      [['hato', 'No, no, no. Don’t hang—', 'close to tears']],
     ],
   },
   {

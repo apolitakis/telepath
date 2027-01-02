@@ -226,7 +226,12 @@ export class Story {
   reset(out = false): void {
     if (out) this.cameBack = this.clock;
     this.waiting = this.waiting.filter((o) => !o.call.urgent);
-    if (this.on?.call.urgent) this.end();
+    const now = this.on?.call;
+    if (now?.urgent) {
+      // Cut off by the black screen, which is how it was meant.
+      this.end();
+      this.finish(now);
+    }
     this.clean = this.highest = 0;
   }
 }

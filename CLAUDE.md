@@ -41,8 +41,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - Anybody off their feet is a simulated body with muscles: `docs/RAGDOLL.md`
 - Powers start weak and grow with 1,331 Keepsakes hidden in the city, and change halfway up. Which place has which strength, and how to add a number that grows: `docs/GROWTH.md`
 - The city: 28 square miles in nine districts, worked out from rules as you move. House rules for building it, its names and its size on disk: `docs/WORLD.md`
-- People who call you, what they say when, and the secret: `docs/STORY.md`
-- Time trials, their markers and how to add one: `docs/TRIALS.md`
+- People who call you, what they say when, and their secret: `docs/STORY.md`. Time trials, their markers and how to add one: `docs/TRIALS.md`
 - Copy what fits from the `virulent` repo into this one. Never change that repo
 
 ## Commands

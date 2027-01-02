@@ -4,6 +4,8 @@
 
 **Growth:** in the main city powers start weak and grow with 1,331 Keepsakes, and each changes in kind at level 10: `docs/GROWTH.md`. Waiting for Alex's hands: the pace until Flight
 
+**Story:** four people and a loudspeaker call you over bad lines, with a silhouette in the corner, and react to witnesses, wanted levels, Keepsakes, flight and the evening chime. Chapter one ends in the Registry's vault. Cast, secret and how to add a call: `docs/STORY.md`. Waiting for Alex's ears: the voices, and whether they talk too much
+
 **Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`
 
 **Streets:** cars drive in the square mile and stop at red, and everybody on foot crosses at once. How it works: Cars, lights and people at the curb in `docs/WORLD.md`

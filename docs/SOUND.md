@@ -47,6 +47,10 @@ Loudness can't show a wrong note: the lead once played an A for every note, and 
 
 `npm run sounds` renders it all to `out/sounds` with pictures and loudness. `-- jab curfew` renders only names with those words.
 
+## Voices
+
+`src/audio/calls.ts` plays whoever calls you. The lines are recorded dry and lie in `public/calls/calls.mp3`, each a whole MP3, and `src/assets/calls.json` says where. The telephone, the radio, the phone in the wind, the speakers in the street and the voice without a line are all made there, as strong as Voice Effects says. Voices have a bus of their own, so Listen and Bullet Time don't muffle them, and the music and the street step back for each. `npm run sounds -- call-` renders each caller with effects and dry, and `-- call- --full` every line. To record them: `docs/STORY.md`.
+
 ## Trains
 
 `src/audio/rails.ts` makes the two nearest trains of the Loop Line out of oscillators and noise: wheels over the joints in the rails, a motor whose pitch climbs in steps, a cry in tight corners, air in the doors and a chime. Each station has a melody of its own for when a train leaves, as in Tokyo, where every platform has one. Nobody has listened yet.

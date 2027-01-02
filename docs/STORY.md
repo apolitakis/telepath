@@ -35,8 +35,16 @@ You woke up with powers. A woman called. She and two others help you, for reason
 
 ## To add a call
 
+No caller mentions how the city itself looks or changes as the player grows. That is for the player to notice.
+
 Write it in `CALLS` at the place of its importance. `when` reads `Facts`, and what it can't say yet is one line in `facts()`. Give an everyday call `again` and at least two takes. Callers never name a button, never explain a rule that a prompt explains, and say a line in under five seconds where somebody may be shooting. Then record it, or it only shows as words.
 
 ## The portraits
 
 `tools/story/portraits.py` lights five people from behind in Blender and writes `public/calls/*.webp`. They are bodies the game already has, with a bun, a headset, headphones and one of the city's pigeons. Withheld is the player's own body, which nobody is told.
+
+## The voices
+
+Record each line as `<id>.wav`, dry and mono, into one folder. `script()` in `src/content/story.ts` lists the ids, who speaks and how. Then `node tools/story/pack.ts <folder>` trims them, gives them one loudness and writes both files of the game. It names lines without a voice, which then play as words only.
+
+**Now:** stand-ins from Kokoro-82M (Apache 2.0), rendered without a graphics card on 2 January 2027. Each voice is a mix of two of its styles. It can't act, so the directions in the script are for the next recording.

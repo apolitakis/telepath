@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import TAPE from '../src/assets/calls.json' with { type: 'json' };
 import { Story, type Speech } from '../src/app/story.ts';
 import { CALLERS, CALLS, script, type Facts } from '../src/content/story.ts';
 import type { Happening } from '../src/sim/world.ts';
@@ -26,6 +27,13 @@ describe('the script', () => {
     expect(new Set(lines.map((l) => l.id)).size).toBe(lines.length);
     for (const l of lines) expect(Object.keys(CALLERS)).toContain(l.who);
     for (const who of Object.keys(CALLERS)) expect(existsSync(`public/calls/${who}.webp`)).toBe(true);
+  });
+
+  it('has a voice for every line, all in one file', () => {
+    const tape = TAPE as unknown as Record<string, [number, number, number]>;
+    // After new words: tools/story, and docs/STORY.md says how.
+    expect(Object.keys(tape).toSorted()).toEqual(script().map((l) => l.id).toSorted());
+    expect(Math.max(...Object.values(tape).map(([at, bytes]) => at + bytes))).toBe(statSync('public/calls/calls.mp3').size);
   });
 
   it('waits only for calls that can come', () => {
@@ -91,6 +99,18 @@ describe('a call', () => {
     (t.story as unknown as { clock: number }).clock += 10;
     t.pass(5);
     expect(t.said).toHaveLength(0);
+  });
+
+  it('speaks of it after you were knocked out, also if the last call never ended', () => {
+    const t = listen(['open']);
+    t.tell(happens('out'));
+    t.pass(2);
+    t.pass(3, false);
+    t.story.reset(true);
+    expect(t.ids).toContain('lost');
+    t.tell({ returned: true, safe: 3 });
+    t.pass(5);
+    expect(t.said.map((l) => l.call)).toEqual(['lost', 'back']);
   });
 
   it('never uses the same words twice in a row', () => {

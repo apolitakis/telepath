@@ -14,6 +14,8 @@ import type { Manner } from './sparks.ts';
 
 /** Out of it like shot, and it hangs. */
 const OUT: Manner = { life: [0.5, 1.9], size: 0.0095, speed: 1, drag: 3, fall: 0.6, stray: 0.2, flicker: 0.12, hot: 0, glow: 1, neon: true };
+/** Out of a blast. */
+const STREAK: Manner = { life: [0.13, 0.42], size: 0.013, speed: 1, drag: 1.7, fall: 5, stray: 0, flicker: 0, hot: 0, glow: 1, neon: true };
 /** On its way in. */
 const IN: Manner = { life: [0.25, 0.7], size: 0.007, speed: 1, drag: 2.4, fall: 0, stray: 0.14, flicker: 0.2, hot: 0, glow: 1.1, neon: true };
 /** Embers that a rock leaves behind. */
@@ -100,6 +102,17 @@ export class Orb {
     }
   }
 
+  /** The same as streaks that are gone before they slow down. Once they hang in the air as dots, it is confetti. */
+  private blast(at: Vector3, many: number, fast: number, floor: number, up = 0): void {
+    const { sparks } = this.works;
+    for (let i = 0; i < many * sparks.much; i++) {
+      round(b);
+      b.y = b.y * (1 - up * 0.5) + up;
+      a.copy(at).addScaledVector(b, chance(0, 0.3));
+      sparks.add(a, b.multiplyScalar(fast * chance(0.3, 1.1)), chance(...STREAK.life) * (i % 6 === 0 ? 1.6 : 1), drop(H), STREAK, floor, undefined, 0, chance(1.4, 3.6));
+    }
+  }
+
   happen(w: World, e: Happening, hands: Hands, casts: Casts): void {
     const { works, works: { sparks } } = this;
     const me = w.player, at = new Vector3(e.x, e.y, e.z), hand = hands.right;
@@ -136,7 +149,8 @@ export class Orb {
       casts.light(at.clone(), H.main, 1.4, 9, 0.4);
     } else if (e.what === 'nova') {
       const big = 0.55 + 0.45 * Math.min(1.6, e.how), well = w.growth.now.well / PLAINLY.well, floor = w.space.floor(at.x, at.y + 0.1, at.z, 0.3);
-      this.explode(at, 2800 * big, 15 * Math.sqrt(well), floor);
+      this.blast(at, 2600 * big, 36 * Math.sqrt(well), floor);
+      this.explode(at, 320 * big, 14 * Math.sqrt(well), floor);
       sparks.ink.splash(at, 30 * big, 17 * Math.sqrt(well), H, { size: 1.4 });
       sparks.ring(at, 600, H, OUT, floor, 19 * Math.sqrt(well), 0.06);
       for (let i = 0; i < 70; i++) casts.bit(at, round(b).multiplyScalar(chance(14, 40)), chance(0.12, 0.35), chance(0.01, 0.024), drop(H), 1.7, chance(0.14, 0.34), 5);
@@ -147,7 +161,7 @@ export class Orb {
       const near = Math.max(0, 1 - at.distanceTo(a.set(me.x, me.y + 1, me.z)) / 22);
       casts.flash = 0.05 + 0.1 * near;
       casts.shake = 0.3 + near;
-      for (let i = 0; i < 5; i++) this.smoke.push({ at: at.clone().add(round(b).multiplyScalar(0.8)).setY(Math.max(floor, at.y - 1)), wide: chance(1.2, 2.2) * big, age: 0, life: chance(1.2, 2.2), much: 0.3 });
+      for (let i = 0; i < 4; i++) this.smoke.push({ at: at.clone().add(round(b).multiplyScalar(0.8)).setY(Math.max(floor, at.y - 1)), wide: chance(1.2, 2.2) * big, age: 0, life: chance(1.2, 2.2), much: 0.16 });
     } else if (e.what === 'summon') {
       const from = palm();
       this.sky = { at: at.clone(), open: 0, size: 1, on: true };
@@ -172,7 +186,8 @@ export class Orb {
       works.lucid.shock(at, 4, 0.7, 0.25);
     } else if (e.what === 'meteorite') {
       const big = Math.sqrt(0.4 + 0.6 * e.how), floor = w.space.floor(at.x, at.y + 0.1, at.z, 0.2);
-      this.explode(at, 620 * big, 12, floor, a.set(0, 0.45, 0).clone());
+      this.blast(at, 520 * big, 26, floor, 0.5);
+      this.explode(at, 90 * big, 10, floor, a.set(0, 0.45, 0).clone());
       sparks.ink.splash(at, 13 * big, 13, H, { way: UP, wide: 0.9, size: 1.3 });
       sparks.ring(at, 160, H, OUT, floor, 12, 0.05);
       for (let i = 0; i < 26; i++) casts.bit(at, round(b).setY(Math.abs(b.y) * 1.2).multiplyScalar(chance(8, 26)), chance(0.1, 0.3), chance(0.012, 0.026), drop(H), 1.6, chance(0.14, 0.34), 4.5, 6);
@@ -182,7 +197,7 @@ export class Orb {
       const near = Math.max(0, 1 - at.distanceTo(a.set(me.x, me.y + 1, me.z)) / 30);
       casts.shake = Math.max(casts.shake, 0.2 + near);
       casts.flash = Math.max(casts.flash, 0.06 * near);
-      for (let i = 0; i < 2; i++) this.smoke.push({ at: at.clone().setY(floor), wide: chance(1.3, 2.3) * big, age: 0, life: chance(1.4, 2.6), much: 0.34 });
+      for (let i = 0; i < 2; i++) this.smoke.push({ at: at.clone().setY(floor), wide: chance(1.3, 2.3) * big, age: 0, life: chance(1.4, 2.6), much: 0.22 });
     }
   }
   /** Smoke with the glow still in it. */
@@ -445,8 +460,8 @@ function markPaint(): ShaderMaterial {
         float outer = smoothstep(0.022, 0.006, abs(r - 0.95)) * smoothstep(-0.1, 0.05, sin(a * 4.0 + time * 1.7));
         float inner = smoothstep(0.016, 0.004, abs(r - 0.86 + 0.02 * sin(time * 5.0)));
         float arms = smoothstep(0.55, 1.0, sin(a * 5.0 - log(r + 0.04) * 7.0 + time * 6.0)) * smoothstep(0.84, 0.35, r) * smoothstep(0.02, 0.3, r);
-        float dark = smoothstep(0.95, 0.1, r) * 0.55;
-        vec3 c = lead * (outer * 1.5 + inner * 0.9 + arms * 0.5) + deep * arms * 0.3;
+        float dark = smoothstep(0.95, 0.1, r) * 0.4;
+        vec3 c = lead * (outer * 1.5 + inner * 0.9 + arms * 0.2) + deep * arms * 0.1;
         float cover = max(dark, max(outer, inner) * 0.9);
         gl_FragColor = vec4(c * level, cover) * much;
       }`,

@@ -36,7 +36,9 @@ An orb costs a fifth of all Focus, a meteor about a seventeenth. With an empty r
 - It only draws inside the square around each hole, with up to 56 steps of light per pixel. What that costs on a real card isn't measured yet. Particle Density Low takes steps nearly twice as long
 - The hole in the sky and the meteors are drawn larger the farther away they are. At their true size they were dots from 70 m. Where a meteor hits and how hard has nothing to do with it
 
-The color is molten orange around black, `orb` in `src/content/inks.ts`.
+The color is molten orange around black, `orb` in `src/content/inks.ts`. Its sparks are mixed by `drop()` like everybody's: four of five are orange, the rest other neons.
+
+**Sparks out of a blast are streaks,** `STREAK` in `src/render/orb.ts`. They start at 36 m/s and are gone within half a second. With a longer life they slow down, turn into round dots and hang there, and that is the confetti Alex turned down. When you look at them in a tool, step two ticks or more at a time: single ticks leave effects standing still
 
 ## Where it is
 

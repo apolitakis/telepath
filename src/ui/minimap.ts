@@ -4,7 +4,7 @@ import { h } from './dom.ts';
 
 const SIZE = 190;
 /** Somebody or something to show: police that come, for one, the marker of a time trial while it's in view, or the gates of a race. */
-export interface Dot { x: number; z: number; color: string; as?: 'trial' | 'gate' | 'next' }
+export interface Dot { x: number; z: number; color: string; as?: 'trial' | 'gate' | 'next' | 'keepsake' | 'rare'; /** How far over or under you it is, for an arrow beside it. */ up?: number }
 
 /** The small map in the corner: a round window in the large one, with the way you look up, or north up. */
 export class Minimap {
@@ -26,7 +26,7 @@ export class Minimap {
     const px = Math.round(SIZE * ui * Math.min(2, devicePixelRatio));
     const want = 1.25 / (1 + Math.max(0, height - 6) / 55);
     this.scale += (want - this.scale) * Math.min(1, seconds * 2.5);
-    const now = [x.toFixed(1), z.toFixed(1), turns ? yaw.toFixed(3) : 0, yaw.toFixed(2), this.scale.toFixed(3), mark?.x, mark?.z, px, dots.map((d) => `${d.x.toFixed(0)} ${d.z.toFixed(0)}`)].join();
+    const now = [x.toFixed(1), z.toFixed(1), turns ? yaw.toFixed(3) : 0, yaw.toFixed(2), this.scale.toFixed(3), mark?.x, mark?.z, px, dots.map((d) => `${d.x.toFixed(0)} ${d.z.toFixed(0)} ${Math.sign(Math.trunc((d.up ?? 0) / 3.5))}`)].join();
     if (now === this.last) return;
     const { canvas } = this;
     if (canvas.width !== px) canvas.width = canvas.height = px;
@@ -44,6 +44,21 @@ export class Minimap {
     for (const d of dots) {
       if (d.as === 'trial') {
         if (Math.hypot(d.x - x, d.z - z) * scale < px / 2 - 9 * k) watch(c, at(d.x, d.z, 9 * k), 6 * k, d.color);
+        continue;
+      }
+      if (d.as === 'keepsake' || d.as === 'rare') {
+        if (Math.hypot(d.x - x, d.z - z) * scale > px / 2 - 7 * k) continue;
+        const [u, v] = at(d.x, d.z, 7 * k), r = (d.as === 'rare' ? 6.5 : 4.4) * k;
+        c.beginPath();
+        // A square on its corner, or an arrow where it's a good way up or down.
+        const up = (d.up ?? 0) > 3.5 ? 1 : (d.up ?? 0) < -3.5 ? -1 : 0;
+        for (const [a, b] of up ? [[0, -up], [1, up * 0.8], [-1, up * 0.8]] : [[0, -1], [1, 0], [0, 1], [-1, 0]]) c.lineTo(u + a * r, v + b * r);
+        c.closePath();
+        c.fillStyle = d.color;
+        c.strokeStyle = '#08090b';
+        c.lineWidth = 2 * k;
+        c.stroke();
+        c.fill();
         continue;
       }
       const [u, v] = at(d.x, d.z, 8 * k);

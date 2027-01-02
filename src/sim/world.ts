@@ -11,8 +11,11 @@ import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { newRiders, PAIR, stepHoists, stepRiders, takeOthers, type Hoists, type Riders, type Riding } from './riders.ts';
 import { jumped, newPassers, stepPassers, thin } from './passers.ts';
+import { stepChime } from './chime.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { strike } from './lucid.ts';
+import { atLeastPlain, newGrowth, type Growth, type Strength } from './growth.ts';
+import { meetKeepsakes, newMeeting, type Keepsake, type Meeting } from './keepsakes.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { newAlarm, stepAlarm, type Alarm } from './alarm.ts';
 import { blast, dent, hullAhead } from './vehicles.ts';
@@ -69,10 +72,18 @@ export interface Happening {
     // Vehicles: one is on its way, sets down, lets somebody out, leaves. A cannon, what it hits, a dent, and the end of one.
     | 'inbound' | 'touchdown' | 'deploy' | 'cannon' | 'blast' | 'clang' | 'wreck'
     // Time trials, in race.ts: three counts and off, a gate, the last one with its medal, and too late.
-    | 'count' | 'off' | 'gate' | 'finish' | 'late';
+    | 'count' | 'off' | 'gate' | 'finish' | 'late'
+    // Keepsakes, in keepsakes.ts: a glass cracks, a kite takes off, a watch hops away, one comes to you, and you have it. How is 1 for a new level, 2 for an extra, 3 when a power turns into something more.
+    | 'shard' | 'kite' | 'hop' | 'drawn' | 'keepsake'
+    // Knocked over in passing, focus that comes back, and a power that hasn't grown far enough.
+    | 'plow' | 'refund' | 'unready'
+    // Lightning jumps from `who` to this place.
+    | 'arc';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
+  /** Which kind of keepsake. */
+  of?: string;
   /** Which feeling moves, when one does. */
   feeling?: Feeling;
   /** Which hand did it, when a power did, or one of two guns. */
@@ -125,8 +136,16 @@ export interface Place {
   walks?: Walks;
   /** The same where a map is too large to hold at once: the sidewalks around a place. */
   walksAt?: (x: number, z: number) => Walks;
+  /** The nearest pole with speakers that plays the tune of the hour, where there is one. */
+  speaker?: (x: number, z: number) => Spot | null;
   /** How full those are, from 0 to 1 of all the people who can walk around you. */
   throng?: (x: number, z: number) => number;
+  /** How strong the powers are here: as strong as what you found makes them, at their strongest, or if it doesn't say, as they were first built. */
+  strength?: Strength;
+  /** What people hid here. */
+  keepsakes?: readonly Keepsake[];
+  /** Where something is that rides along on a train, at a moment. */
+  rides?: (ride: Ride, time: number) => { x: number; z: number; turn: number };
   /** Races that start from markers in it. */
   trials?: readonly Trial[];
 }
@@ -180,6 +199,9 @@ export interface World {
   readonly spike: Spike;
   readonly powers: Powers;
   readonly arm: Arm;
+  /** How strong the powers are, and the keepsakes near you that are on the move. */
+  readonly growth: Growth;
+  readonly meeting: Meeting;
   /** What the police know, and whom they send. */
   readonly alarm: Alarm;
   /** The time trial that is on, if one is. */
@@ -233,7 +255,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   if (riders) people.push(...newRiders(kinds.bystander, riders.many, people.length + 1));
   if (many) people.push(...newPassers(kinds.bystander, place.walksAt?.(x, z) ?? place.walks!, many, people.length + 1, { x, y, z }, new Rng(seed, 'looks')));
   const w: World = {
-    place, situation, space, passers: many ? { from: people.length - many, many, x, z } : null, riders, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), alarm: newAlarm(seed, old?.alarm), race: { run: null }, sharing: false,
+    place, situation, space, passers: many ? { from: people.length - many, many, x, z } : null, riders, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), growth: newGrowth(old?.growth.found, place.strength), meeting: newMeeting(), alarm: newAlarm(seed, old?.alarm), race: { run: null }, sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
@@ -344,7 +366,7 @@ export function step(w: World, input: InputFrame): void {
       p.pressed = input.buttons & ~p.held;
       p.held = input.buttons;
       p.vx = p.vz = 0;
-    } else movePlayer(w.space, p, input, racing(w) ? { ...gaitOf(w, (input.buttons & BUTTON.listen) !== 0), fly: true } : gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
+    } else movePlayer(w.space, p, input, racing(w) ? { ...gaitOf(w, (input.buttons & BUTTON.listen) !== 0), fly: true, grown: atLeastPlain(w.growth) } : gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
       // Creeping is nearly silent, and running isn't.
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
@@ -360,6 +382,7 @@ export function step(w: World, input: InputFrame): void {
     }
     if (!pick(w, input)) stepPowers(w, input);
     stepGuns(w, input);
+    meetKeepsakes(w, input);
     if (idle(w) && !armed(w) && !w.powers.basic) stepSpike(w, input);
     if (!w.keys && !w.powers.ride) {
       const fallen = w.people.find((o) => o.down && o.kind.gun && length(o.x - p.x, o.z - p.z) < 1.3 && Math.abs(o.y - p.y) < 1);
@@ -381,6 +404,7 @@ export function step(w: World, input: InputFrame): void {
     stepShots(w);
     stepAlarm(w);
     stepBirds(w);
+    stepChime(w);
   }
   const { movers } = w.space;
   if (w.place.comes) {

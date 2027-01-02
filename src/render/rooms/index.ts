@@ -3,9 +3,10 @@ import { Box3, BufferAttribute, HalfFloatType, FloatType, DataTexture, DynamicDr
 import { roomPicture } from '../../lab/art/grow/glass.ts';
 import { smallOf, thing } from '../things.ts';
 import { wardrobe } from '../wardrobe.ts';
-import { BLOCKS_AT, FACTS, kitPaint, propPaint, shellPaint } from './paint.ts';
+import { BLOCKS_AT, FACTS, kitPaint, propPaint, shellPaint, TV_AT } from './paint.ts';
 import { KIT_PIECES, pieceOf } from './pieces.ts';
-import { lampOf, roomOf, type Room } from './plan.ts';
+import { CLIPS, lampOf, lightOf, roomOf, type Clip, type Room } from './plan.ts';
+import { tenants } from './tenants.ts';
 
 /** Files from public/props that stand in rooms. The map that has towers loads them along with its own. */
 export const ROOM_PROPS = ['clerk1', 'clerk2', 'chair', 'archive1', 'archive2', 'sorting', 'rack1', 'rack2', 'desk', 'frontdesk', 'bench', 'wallpics', 'mangashelf', 'keepshelf', 'records', 'fishtank', 'tv', 'stool', 'bottles', 'bowl', 'beerfridge', 'pendant', 'plant-low', 'plant-tall'];
@@ -21,14 +22,21 @@ const MOST = 384, SPARE = 1.5;
 /** Smaller than this many meters for each meter away, nothing is drawn. */
 const TINY = 0.006;
 const STRIDE = 13;
+/** People are what one looks at, so they keep this many times the triangles. */
+const DEAR = 4;
+/** Meters at which somebody at their window sees you outside. */
+const NOTICED = 9;
 
 /** One wall of windows, as the glass has it: corners, its cells, and what kind of rooms. */
 interface Wall { id: number; a: Vector3; b: Vector3; c: Vector3; d: Vector3; n: Vector3; mid: Vector3; round: number; u: readonly [number, number]; v: readonly [number, number]; kind: number; seed: number; awake: number; deep: number; floor: number }
 /** A room that stands: its row in the picture of facts, its window, and its things. */
-interface Real { row: number; room: Room; window: Sphere; left: Vector3; right: Vector3; top: number; n: Vector3; far: number }
+interface Real { row: number; wall: Wall; i: number; j: number; room: Room; /** How far whoever is at the window has noticed you, 0 to 1. */ sees: number; window: Sphere; left: Vector3; right: Vector3; top: number; n: Vector3; far: number }
 interface Wish { key: string; wall: Wall; i: number; j: number; from: number; to: number; box: readonly [number, number]; far: number }
 interface Levels { names: string[]; cost: number[]; round: number }
 interface Batch { shapes: BufferGeometry[]; meshes: Mesh<InstancedBufferGeometry, ShaderMaterial>[]; buffer: InstancedInterleavedBuffer; count: number }
+
+/** Somebody at home, for those who listen. */
+export interface Neighbor { id: string; head: Vector3; pane: Vector3; clip: Clip; own: number; noticed: boolean }
 
 /** The rooms behind the windows near you, drawn for themselves into a picture that the glass then shows instead of its own drawing. */
 export class Rooms {
@@ -57,7 +65,11 @@ export class Rooms {
   private readonly from = new Vector3(1e9, 0, 0);
   private readonly seen = new Frustum();
 
-  constructor(city: Record<string, IUniform>) {
+  private readonly clock: IUniform = { value: 0 };
+  private looked = 0;
+
+  constructor(streets: Record<string, IUniform>) {
+    const city = { ...streets, seconds: this.clock };
     this.city = city;
     this.shell = shellPaint(this.factsAt, city);
     this.kit = kitPaint(this.factsAt, city);
@@ -146,7 +158,7 @@ export class Rooms {
     };
     const [o, end] = [at(box[0], j), at(box[1], j)];
     const bay = o.distanceTo(end) / (box[1] - box[0]);
-    const room = roomOf(w.kind, i, j, w.seed, w.awake, bay, w.floor, w.deep, box[0], box[1]);
+    const room = roomOf(w.kind, i, j, w.seed, w.awake, bay, w.floor, w.deep, box[0], box[1], 0, this.clock.value as number);
     const x = end.clone().sub(o).normalize();
     const z = new Vector3(-w.n.x, 0, -w.n.z).normalize();
     const low = w.kind === 0 ? 0.55 : 0.25;
@@ -166,6 +178,7 @@ export class Rooms {
     put(7, ...room.bulb, room.blocks.length);
     put(8, ...room.walls, 0);
     put(9, ...room.floorTint, 0);
+    put(TV_AT, ...(room.tv ?? [0, 0, 0, 0]));
     room.blocks.forEach((b, k) => {
       put(BLOCKS_AT + k * 2, ...b.mid, 0);
       put(BLOCKS_AT + 1 + k * 2, ...b.half, 0);
@@ -173,7 +186,38 @@ export class Rooms {
     this.facts.needsUpdate = true;
     const [left, right] = [at(from, j + 0.5), at(to, j + 0.5)];
     const middle = left.clone().lerp(right, 0.5);
-    this.real.set(key, { row, room, window: new Sphere(middle, Math.hypot(left.distanceTo(right), w.floor) / 2), left, right, top: w.floor / 2, n: w.n, far: 0 });
+    this.real.set(key, { row, wall: w, i, j, sees: 0, room, window: new Sphere(middle, Math.hypot(left.distanceTo(right), w.floor) / 2), left, right, top: w.floor / 2, n: w.n, far: 0 });
+  }
+
+  /** Somebody may have switched it on or off. */
+  private lamp({ row, room, wall, i, j }: Real, seconds: number): void {
+    const { lamp, tone: warm, own } = lampOf(wall.kind, i, j, wall.seed, wall.awake, seconds);
+    if (lamp === room.lamp) return;
+    room.lamp = lamp;
+    room.light = lightOf(lamp, warm, own);
+    (this.facts.image.data as Float32Array).set(room.light, (row * FACTS + 5) * 4);
+    this.facts.needsUpdate = true;
+  }
+
+  /** Who is home within `reach` meters of `eye` and behind a window on this side: the glass in front of them, and what they are doing. */
+  neighbors(eye: Vector3, reach: number): Neighbor[] {
+    const out: Neighbor[] = [];
+    for (const [key, r] of this.real) {
+      if (!r.room.tenants.length || v1.copy(eye).sub(r.left).dot(r.n) < 0.1 || this.away(r, eye) > reach) continue;
+      const f = this.facts.image.data as Float32Array;
+      const at = (k: number, n: number): number => f[(r.row * FACTS + k) * 4 + n];
+      r.room.tenants.forEach((t, n) => {
+        const high = t.clip === 'naps' ? 0.8 : t.clip === 'kneel' ? 1.05 : ['window', 'paces', 'cook', 'dance', 'present'].includes(t.clip) ? 1.75 : 1.4;
+        const head = new Vector3(at(0, 0) + at(1, 0) * t.at[0] + at(2, 0) * t.at[2], at(0, 1) + t.at[1] + high, at(0, 2) + at(1, 2) * t.at[0] + at(2, 2) * t.at[2]);
+        // Where the line to their head goes through the glass.
+        const [near, deep] = [v2.copy(eye).sub(r.left).dot(r.n), -v3.copy(head).sub(r.left).dot(r.n)];
+        const pane = new Vector3().copy(eye).lerp(head, near / Math.max(near + deep, 0.01));
+        const long = v2.copy(r.right).sub(r.left);
+        const u = v3.copy(pane).sub(r.left).dot(long) / long.lengthSq();
+        if (u > 0 && u < 1 && Math.abs(pane.y - r.left.y) < r.top) out.push({ id: `${key} ${n}`, head, pane: pane.addScaledVector(r.n, 0.25), clip: t.clip, own: Math.floor(t.from * 97), noticed: t.clip === 'window' && r.sees > 0.5 });
+      });
+    }
+    return out;
   }
 
   /** How far the nearest place of its window is. */
@@ -187,7 +231,9 @@ export class Rooms {
   private batch(name: string): Batch {
     let b = this.batches.get(name);
     if (b) return b;
-    const parts: { shape: BufferGeometry; paint: ShaderMaterial }[] = name === 'shell' ? [{ shape: shellShape(), paint: this.shell }] : name in KIT_PIECES ? [{ shape: pieceOf(name), paint: this.kit }]
+    const someone = /^tenant(\d)-(\d)$/.exec(name);
+    const body = someone && tenants(this.factsAt, this.city)[Number(someone[1])];
+    const parts: { shape: BufferGeometry; paint: ShaderMaterial }[] = body ? [{ shape: body.shapes[Number(someone[2])], paint: body.paint }] : name === 'shell' ? [{ shape: shellShape(), paint: this.shell }] : name in KIT_PIECES ? [{ shape: pieceOf(name), paint: this.kit }]
       : shapesOf(name).filter((p) => 'map' in p.material.uniforms).map(({ shape, material }) => {
         let paint = this.paints.get(material);
         if (!paint) this.paints.set(material, (paint = propPaint(this.factsAt, this.city, material)));
@@ -249,6 +295,7 @@ export class Rooms {
     if (!this.walls.size) return [];
     this.batch('shell');
     for (const what of [...Object.keys(KIT_PIECES), ...ROOM_PROPS]) for (const name of this.levelsOf(what).names) this.batch(name);
+    for (const [n, { shapes }] of tenants(this.factsAt, this.city).entries()) for (const k of shapes.keys()) this.batch(`tenant${n}-${k}`);
     for (const b of this.batches.values()) for (const m of b.meshes) m.visible = true;
     renderer.setRenderTarget(this.picture);
     renderer.compile(this.scene, camera);
@@ -257,12 +304,21 @@ export class Rooms {
   }
 
   /** Lists everything in a room that can be seen through its window, each with as many edges as its distance deserves. */
-  private show({ row, room }: Real, eye: Vector3): void {
+  private show({ row, room, sees }: Real, eye: Vector3): void {
     this.copy('shell', 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, -1, row);
     const f = this.facts.image.data as Float32Array;
     const at = (k: number, i: number): number => f[(row * FACTS + k) * 4 + i];
     const [dx, dy, dz] = [eye.x - at(0, 0), eye.y - at(0, 1), eye.z - at(0, 2)];
     const [ex, ez] = [dx * at(1, 0) + dz * at(1, 2), Math.min(dx * at(2, 0) + dz * at(2, 2), -0.05)];
+    const all = tenants(this.factsAt, this.city);
+    for (const t of room.tenants) {
+      const { cost } = all[t.who] ?? { cost: [] };
+      if (!cost.length) break;
+      const far = Math.max(0.5, Math.hypot(t.at[0] - ex, t.at[1] + 1 - dy, t.at[2] - ez));
+      const k = cost.findIndex((c) => c <= (this.dense * DEAR) / (far * far));
+      tone.setHex(t.coat);
+      this.copy(`tenant${t.who}-${k < 0 ? cost.length - 1 : k}`, ...t.at, (t.turn * Math.PI) / 180, CLIPS.indexOf(t.clip), t.from, CLIPS.indexOf('waves'), t.clip === 'window' ? sees : 0, tone.r, tone.g, tone.b, -1, row);
+    }
     for (const p of room.pieces) {
       const { names, cost, round } = this.levelsOf(p.what);
       const r = round * Math.max(...p.size);
@@ -281,7 +337,9 @@ export class Rooms {
   }
 
   /** Furnishes what came near, a little every frame, and draws all rooms in view. Call it right before the city itself is drawn, at the same size. */
-  draw(renderer: WebGLRenderer, camera: PerspectiveCamera, width: number, height: number): void {
+  draw(renderer: WebGLRenderer, camera: PerspectiveCamera, width: number, height: number, seconds: number): void {
+    const passed = Math.min(0.1, Math.max(0, seconds - (this.clock.value as number)));
+    this.clock.value = seconds;
     roomPicture.roomsFar.value = 0;
     if (!this.much || !this.walls.size) return;
     const eye = camera.position;
@@ -310,6 +368,17 @@ export class Rooms {
       now += `${r.row},`;
     }
     if (!list.length) return;
+    for (const r of list) {
+      if (!r.room.tenants.some((t) => t.clip === 'window')) continue;
+      const want = this.away(r, eye) < NOTICED ? 1 : 0;
+      if (r.sees === want) continue;
+      r.sees = want ? Math.min(1, r.sees + passed * 1.6) : Math.max(0, r.sees - passed * 0.9);
+      this.drawn = '';
+    }
+    if (Math.abs(seconds - this.looked) > 0.5) {
+      this.looked = seconds;
+      for (const r of this.real.values()) this.lamp(r, seconds);
+    }
     if (now !== this.drawn || this.from.distanceToSquared(eye) > 0.25) {
       this.drawn = now;
       this.from.copy(eye);

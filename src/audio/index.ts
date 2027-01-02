@@ -1,4 +1,5 @@
 import { HoistSounds, type Hoist } from './hoists.ts';
+import { Tunes, type Tune } from './tune.ts';
 import { Engines, type Engine } from './engines.ts';
 import { Gate } from './gate.ts';
 import { Heat } from './heat.ts';
@@ -11,6 +12,7 @@ import { SONGS, TRACKS, type SongName } from './songs/index.ts';
 import { loadSamples } from './samples.ts';
 import { seenFrom, type Ears } from './space.ts';
 import { around, type Feeler } from './walls.ts';
+import { Relics, type Relic } from './finds.ts';
 import { Gale } from './gale.ts';
 import { Pouring } from './vivid.ts';
 import type { Feeling } from '../sim/mind.ts';
@@ -41,6 +43,8 @@ export interface Heard {
   who?: number;
   /** For take, throw and soak: which feeling it is. */
   feeling?: string | null;
+  /** Which kind of keepsake it was. */
+  of?: string;
   /** Which gun it was. */
   gun?: string;
   /** Which of your hands did it. Only a gun in each is heard from its side. */
@@ -50,7 +54,7 @@ export interface Heard {
 /** Shots hear the place they are fired in. */
 const LOUD = new Set(['fire', 'shot']);
 /** Your own hands and head, whoever they reach for. */
-const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent', 'bloom', 'count', 'off', 'gate', 'finish', 'late']);
+const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent', 'bloom', 'count', 'off', 'gate', 'finish', 'late', 'keepsake', 'unready', 'refund']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
 const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'rack', 'feed', 'racks', 'choose', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crater', 'crawl', 'resume']);
 
@@ -79,7 +83,11 @@ export interface Moment {
   cars?: readonly Motor[];
   /** Cradles and elevators on the walls next to you. */
   hoists?: readonly Hoist[];
+  /** What the speakers on the poles play, where there are any. */
+  tune?: Tune | null;
   crossing?: Crossing | null;
+  /** The keepsakes near you that nobody has found. */
+  relics?: readonly Relic[];
   /** How hard the air rushes past you, 0 to 1. */
   wind?: number;
 }
@@ -99,8 +107,10 @@ export class Sound {
   private rails: Rails | null = null;
   private roads: Roads | null = null;
   private hoists: HoistSounds | null = null;
+  private tunes: Tunes | null = null;
   private gale: Gale | null = null;
   private pouring: Pouring | null = null;
+  private relics: Relics | null = null;
   private readonly heat = new Heat();
   private readonly gate = new Gate();
   private ears: Ears = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -138,8 +148,10 @@ export class Sound {
       this.rails = new Rails(this.mixer);
       this.roads = new Roads(this.mixer);
       this.hoists = new HoistSounds(this.mixer);
+      this.tunes = new Tunes(this.mixer);
       this.gale = new Gale(this.mixer);
       this.pouring = new Pouring(this.mixer);
+      this.relics = new Relics(this.mixer);
       const minds = (this.minds = new Minds(this.mixer));
       // One loop at a time, so nothing stutters.
       const prepare = (): void => void (minds.prepare() && setTimeout(prepare, 60));
@@ -173,7 +185,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], crossing = null, wind = 0, pour = 0, hue = null }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], tune = null, crossing = null, relics = [], wind = 0, pour = 0, hue = null }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
@@ -201,7 +213,9 @@ export class Sound {
     this.engines?.update(engines, ears, dt);
     this.rails?.update(trains, ears, dt);
     this.roads?.update(cars, crossing, ears, dt);
+    this.relics?.update(relics, ears);
     this.hoists?.update(hoists, ears, dt);
+    this.tunes?.update(tune, ears, dt);
     this.gale?.update(wind, dt);
     this.pouring?.update(pour, hue, dt);
   }
@@ -215,7 +229,7 @@ export class Sound {
       // In slow time you also hear the powder burn.
       if (e.what === 'shot' && this.slow > 0.4) this.play('drawl', { from, how: e.how, who, volume: 0.6 });
       const place = this.walls && LOUD.has(e.what) ? around(this.walls, e, this.ears) : undefined;
-      this.play(e.what as SoundName, { from, how: e.how, who, feeling: e.feeling, gun: e.gun, lean: e.hand && e.gun === 'twins' ? (e.hand === 'left' ? -0.35 : 0.35) : undefined, slow: this.slow, around: place });
+      this.play(e.what as SoundName, { from, how: e.how, who, feeling: e.feeling, of: e.of, gun: e.gun, lean: e.hand && e.gun === 'twins' ? (e.hand === 'left' ? -0.35 : 0.35) : undefined, slow: this.slow, around: place });
     }
   }
 

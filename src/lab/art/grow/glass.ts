@@ -79,6 +79,17 @@ export class Windows {
   }
 }
 
+/** What a television shows, as far as a room can tell: one cut after another, each in another light. */
+export const TELLY = /* glsl */ `
+vec3 telly(float t, float own) {
+  float at = t / 2.7 + own * 91.0; vec3 cut = h3(ivec3(int(floor(at)), int(own * 9973.0), 77)), next = h3(ivec3(int(floor(at)) + 9000, int(own * 9973.0), 78));
+  return mix(vec3(0.16, 0.34, 0.80), cut.x < 0.3 ? vec3(0.95, 0.62, 0.34) : cut.x < 0.5 ? vec3(0.30, 0.62, 0.42) : vec3(0.52, 0.62, 0.80), cut.z * 0.8) * (0.45 + 0.85 * mix(cut.y, next.y, fract(at) * 0.5));
+}
+`;
+
+/** From which number on a flat has its television on. */
+export const TV_OWNERS = 0.91;
+export const FLAT_TURN = 900, FIRM_TURN = 1500;
 /** What is known about every room without looking in: how bright, how warm, and where its window is. Needs NOISE. */
 export const ROOMS = /* glsl */ `
 struct RoomLight { float lamp, tone; int first, span; vec3 own; };
@@ -104,6 +115,9 @@ ${MANNER_GLASS}
 }
 /** Most rooms are plain. One in thirty is a bar, a studio or somebody with a lamp they like. */
 vec3 mood(float a, float b) { return a > 0.033 ? vec3(1.0) : b < 0.3 ? vec3(1.3, 0.25, 0.75) : b < 0.55 ? vec3(0.25, 0.8, 1.2) : b < 0.8 ? vec3(1.4, 0.3, 0.2) : vec3(0.4, 1.1, 0.6); }
+/** Seconds after which everybody has thought again about their lamp, each flat and each firm at a moment of its own. */
+const float FLAT_TURN = ${FLAT_TURN.toFixed(1)}, FIRM_TURN = ${FIRM_TURN.toFixed(1)};
+float again(float was, float moment, float turn) { return fract(was + 0.618034 * floor(seconds / turn + fract(moment * 7.31))); }
 RoomLight roomLight(int kind, ivec2 i, int sd, float awake) {
   kind = like(kind);
   RoomLight r; vec3 pane = h3(ivec3(i, sd)), more = h3(ivec3(i, sd + 7)), level = h3(ivec3(i.y, 13, sd));
@@ -112,13 +126,13 @@ RoomLight roomLight(int kind, ivec2 i, int sd, float awake) {
     r.span = 3 + int(level.x * 6.0); int firm = (i.x + int(level.y * 40.0)) / r.span; r.first = firm * r.span - int(level.y * 40.0);
     r.own = h3(ivec3(firm, i.y, sd + 3));
     float whole = step(level.z, awake * 0.45);
-    r.lamp = max(whole, step(r.own.x, awake * 0.75)) * mix(0.35, 1.0, r.own.y) * mix(1.0, step(pane.x, 0.93), 0.7);
+    r.lamp = max(whole, step(again(r.own.x, r.own.y, FIRM_TURN), awake * 0.75)) * mix(0.35, 1.0, r.own.y) * mix(1.0, step(pane.x, 0.93), 0.7);
     r.lamp = max(r.lamp, 0.018 * step(0.5, r.own.z));
     r.tone = clamp(mix(0.72, r.own.z, 0.75), 0.0, 1.0);
   } else {
     // Flats. Every window is its own life.
     r.span = 1; r.first = i.x; r.own = more;
-    r.lamp = kind == 2 ? 0.0 : step(pane.x, awake) * mix(0.18, 1.0, pane.y * pane.y); r.tone = pane.z < 0.62 ? pane.z * 0.62 : 0.55 + 0.45 * more.z;
+    r.lamp = kind == 2 ? 0.0 : step(again(pane.x, pane.z, FLAT_TURN), awake) * mix(0.18, 1.0, pane.y * pane.y); r.tone = pane.z < 0.62 ? pane.z * 0.62 : 0.55 + 0.45 * more.z;
   }
   return r;
 }
@@ -139,6 +153,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
     fragmentShader: /* glsl */ `${base(alone)}
       in vec3 vWorld; in vec2 vCell; flat in vec3 vN; flat in vec2 vSize; flat in vec4 vRoom, vWall; flat in vec3 vDeep;
       ${ROOMS}
+      ${TELLY}
       uniform float reach, tidy;
       ${alone ? 'uniform samplerCube city; uniform vec4 cityAt; uniform sampler2D rooms; uniform float roomsFar;' : ''}
       /** 1 inside lo to hi, soft over a pixel, and right on average when a pixel holds many. */
@@ -199,7 +214,10 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
           vec2 p = at + d.xy * s; float cellw = k == 0 ? 1.3 : 1.7; int n_ = int(floor(p.x / cellw)); vec3 r = h3(ivec3(n_, k, int(rnd.y * 991.0) + int(rnd.x * 83.0)));
           if (r.x < 0.3) continue;
           int what = office ? (r.y < 0.52 ? 0 : r.y < 0.62 ? 1 : r.y < 0.74 ? 2 : r.y < 0.86 ? 3 : 4) : (r.y < 0.22 ? 2 : r.y < 0.36 ? 1 : r.y < 0.62 ? 3 : r.y < 0.8 ? 4 : 0);
-          vec2 o = vec2((fract(p.x / cellw) - 0.5) * cellw, p.y); float over = shape(what, o, r.z);
+          vec2 o = vec2((fract(p.x / cellw) - 0.5) * cellw, p.y); 
+          // People shift their weight, and now and then take a step.
+          if (what == 1) { float st = seconds / (5.0 + 6.0 * r.x) + r.z * 40.0; o.x += 0.34 * (mix(h3(ivec3(int(floor(st)), n_, 3)).x, h3(ivec3(int(floor(st)) + 1, n_, 3)).x, smoothstep(0.72, 1.0, fract(st))) - 0.5); }
+          float over = shape(what, o, r.z);
           if (over > 0.0) {
             vec3 dark = (what == 2 ? vec3(0.035, 0.07, 0.03) : what == 1 ? mix(vec3(0.05), vec3(0.22, 0.20, 0.19), r.z) : vec3(0.09, 0.085, 0.08)) * light * (0.55 + 0.5 * r.z);
             if (what == 0 && office && abs(o.y - 1.02) < 0.15 && r.z > 0.35) dark += mix(vec3(0.18, 0.36, 0.60), vec3(0.5), r.x - 0.3) * max(light, 0.25) * 0.9;
@@ -252,7 +270,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
           vec3 dye = mix(vec3(0.62, 0.5, 0.36), 0.35 + 0.5 * h3(ivec3(i.yx, sd + 9)), 0.45);
           room = mix(room, warmth(tone) * lamp * dye * (0.55 + 0.35 * mix(sin(x * 70.0 + more.x * 30.0), 0.0, smoothstep(0.01, 0.05, px))) * smoothstep(-0.4, 1.0, f.y), over);
           // A television in the dark.
-          if (more.x > 0.93) room += vec3(0.10, 0.17, 0.30) * (0.5 + 0.5 * value(vec2(seconds * 3.0 + pane.y * 90.0, 0.5), ivec2(9999), 3)) * (0.4 + 0.6 * f.y);
+          if (more.x > ${TV_OWNERS}) room += telly(seconds, more.y) * mix(0.24, 0.1, lamp) * (1.15 - 0.5 * f.y) * (1.0 - 0.45 * over);
         } else {
           // Louvers in front of machines.
           glass = 0.0; float s = fract(vCell.y * vSize.y / 0.3); wallColor *= mix(0.35 + 0.65 * s, 0.65, smoothstep(0.1, 0.4, px));

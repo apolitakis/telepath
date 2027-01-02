@@ -18,4 +18,5 @@ export { roosts } from './roosts.ts';
 export { carsNear, speakersNear, STREETS, walkAt } from './streets.ts';
 export { aboard, carAt, carried, struck, trainAt, RIDING, trainsNear } from './rail.ts';
 export { climberAt, climbers, climbs, HOISTS, hoistsNear, RIDERS } from './climbers.ts';
+export { poles, polesNear, speaker } from './speakers.ts';
 export { PLAZA_HULLS, plazaComes } from './plaza-cars.ts';

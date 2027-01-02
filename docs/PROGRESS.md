@@ -2,11 +2,17 @@
 
 **Current milestone:** M6, Night city. Alex played M5 and asked for lifelike visuals, a dark neon city, power systems to switch between, tutorials and a debug menu
 
+**Growth:** in the main city powers start weak and grow with 1,331 Keepsakes, and each changes in kind at level 10: `docs/GROWTH.md`. Waiting for Alex's hands: the pace until Flight
+
 **Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`
 
 **Streets:** cars drive in the square mile and stop at red, and everybody on foot crosses at once. How it works: Cars, lights and people at the curb in `docs/WORLD.md`
 
 **Pigeons:** flocks feed on sidewalks, in squares and on roofs, and take off all at once if you run or fire. Guards hear it. How it works: Pigeons in `docs/WORLD.md`
+
+**Evening chime:** 2:20 into a game and then every 9 minutes, speakers on the traffic lights play a tune, and the street stops for 17 seconds. How it works: The evening chime in `docs/WORLD.md`
+
+**Behind the windows:** somebody is home. They type, cook, dance, nap and watch television, lamps go on and off over the whole skyline, and right outside a window you overhear what they think. How it works: Rooms behind windows in `docs/NIGHT.md`
 
 **On the walls:** window washers in cradles and glass elevators go up and down the towers, and carry you. How it works: Cradles and glass elevators in `docs/WORLD.md`
 
@@ -68,7 +74,7 @@
 
 **Only the thread "Build Telepath through the milestones" updates it.** A new version reloads the page by itself, even while Alex plays. Push to `main`, then send that thread one line: what is new and which files of `dist` changed.
 
-That thread looks at the document `play/last` in the page's database first. The game writes the time there every minute it is played. Less than ten minutes old means somebody is playing, so the update waits. After an update the game goes on at the same spot (`src/app/stay.ts`).
+That thread looks at the document `play/last` in the page's database first. The game writes the time there every minute it is played. Less than ten minutes old means somebody is playing, so the update waits. After an update the game goes on at the same spot (`src/app/stay.ts`). `play/open` has the last time it was opened and how many seconds loading took; without the seconds, it never got to the title.
 
 **The same thread keeps the queue for pushes to `main`**, because several threads used to check at once and then had to join and check again. Write to it before your last join with `main`. When it says it's your turn: join, run `npm run check`, push, and tell it that you're in, or give the turn back. A turn is about 12 minutes. Small pushes that change only docs need no turn.
 

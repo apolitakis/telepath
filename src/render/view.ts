@@ -29,7 +29,7 @@ import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
 import { BIRDS, Flocks } from './birds.ts';
 import { NightCity } from './night-city.ts';
-import { ROOM_PROPS } from './rooms/index.ts';
+import { ROOM_PROPS, type Neighbor } from './rooms/index.ts';
 import { farBoxes } from '../content/mile/index.ts';
 import { IN_PLACES } from '../content/mile/places.ts';
 import { ON_ROOFS } from '../content/mile/rooftops.ts';
@@ -54,6 +54,7 @@ import { Vehicles } from './vehicles.ts';
 import { Wake } from './wake.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
+import { Tokens, TOKENS } from './keepsakes.ts';
 import { Trials } from './trials.ts';
 import { ROOM, wardrobe } from './wardrobe.ts';
 
@@ -150,6 +151,7 @@ export class View {
   readonly craters: Craters;
   readonly flier = new Flier();
   readonly trials = new Trials(this.sparks);
+  private readonly tokens = new Tokens(this.sparks, this.trials);
   private readonly wake = new Wake(this.sparks);
   /** The stands of the place you are in. */
   stands: Stands;
@@ -209,7 +211,7 @@ export class View {
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group, this.tokens.group);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
@@ -266,7 +268,7 @@ export class View {
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople(this.renderer) : null,
-      night ? Promise.all([loadThings(area.mile && !area.island ? [...area.props, ...mile().props] : area.props, area.island ? [...ROOM_PROPS, ...ISLAND_PROPS, ...ON_ROOFS, ...BIRDS] : area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS, 'cradle', 'glasslift'] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
+      night ? Promise.all([loadThings(area.mile && !area.island ? [...area.props, ...mile().props] : area.props, area.island ? [...ROOM_PROPS, ...ISLAND_PROPS, ...ON_ROOFS, ...BIRDS] : area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS, 'cradle', 'glasslift', ...TOKENS] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
       area.mile && !area.island ? loadLetters() : null,
@@ -297,6 +299,7 @@ export class View {
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
       this.guns.arm();
+      if (area.mile) this.tokens.arm();
     }
     this.craters.group.visible = night;
     if (night) this.craters.enter(area, next.block.userData.ground as Ground, next.city?.ground ?? null);
@@ -463,6 +466,7 @@ export class View {
     this.works.happen(world, world.happened, this.hands, this.crowd, this.casts);
     this.wake.happen(world, this.casts);
     this.trials.happen(world, this.casts);
+    this.tokens.happen(world, this.casts);
     this.guns.happen(world, world.happened, this.hands, this.crowd, this.casts);
     this.vehicles.happen(world, this.crowd, this.casts);
     this.craters.happen(world, this.casts, this.night);
@@ -478,6 +482,7 @@ export class View {
     this.sparks.reset();
     this.wake.reset();
     this.trials.reset();
+    this.tokens.reset();
     this.thoughts.reset();
   }
 
@@ -489,6 +494,11 @@ export class View {
     this.gun = who > 0 && world.people[who - 1].kind.gun;
     const paints = who > 0 ? figureOf(world.people[who - 1]).paints : null;
     for (const h of [this.hands.left, this.hands.right]) h.wear(paints?.[2].color, paints?.[0].color, paints?.[1].color);
+  }
+
+  /** Who is home behind the windows close by, for those who hear them. */
+  neighbors(reach: number): Neighbor[] {
+    return this.night && this.settings.rooms > 0 ? this.stage?.city?.rooms.neighbors(this.camera.position, reach) ?? [] : [];
   }
 
   /** Without `paint` everything moves on and nothing is drawn, for tools that skip ahead. */
@@ -548,6 +558,7 @@ export class View {
     const { palms } = this.flier;
     [this.hands.left.afar, this.hands.right.afar] = body ? palms : [null, null];
     this.wake.update(world, body?.shown ? palms : null, this.camera, passed, seconds, this.settings.rush);
+    this.tokens.update(world, this.camera, passed, part, seconds);
     this.trials.update(world, this.camera, passed, part, seconds, this.settings.guide > 0, this.settings.ghost > 0, body ?? null);
     // With the basic powers the button slows time and reads nobody.
     this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
@@ -652,7 +663,7 @@ export class View {
       if (mirrors) this.soak();
       else wet.wetOn.value = 0;
       wardrobe.settle(ROOM[this.settings.pictures], first || this.still);
-      stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
+      stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height, seconds);
       // The second picture has just worked out where everything stands, and nothing has moved since.
       this.scene.matrixWorldAutoUpdate = !mirrors;
     }

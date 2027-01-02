@@ -23,7 +23,7 @@ const SKYWALK = ['fortune', 'busker', 'viewer', 'walkpost', 'umbrellarack', 'shr
 /** What people keep on roofs. */
 const ROOFS = ['pigeonloft', 'roofgarden', 'quiettent', 'laundry', 'coolingtower', 'mast'];
 /** On sidewalks all over the city. */
-const SIDEWALKS = ['pigeon', 'pigeonfly', 'cradle', 'glasslift', 'newsboxes', 'parkmeter', 'busstop', 'steamstack', 'menuboard', 'jizo', 'ashcans', 'reel'];
+const SIDEWALKS = ['chimepole', 'pigeon', 'pigeonfly', 'cradle', 'glasslift', 'newsboxes', 'parkmeter', 'busstop', 'steamstack', 'menuboard', 'jizo', 'ashcans', 'reel'];
 /** In the parking house. */
 const GARAGE = ['drumkit', 'amps', 'charger', 'paystation', 'scrubber', 'covercar'];
 /** In the Memory Bank on the plaza. */
@@ -110,10 +110,10 @@ type Simplify = (index: Uint32Array, places: Float32Array, stride: number, want:
 export function smallOf(file: string): readonly Part[] {
   const had = parts.get(`${file}-small`);
   if (had) return had;
-  // It may let go of small loose pieces, and of seams where nobody can see them any more.
+  // Hundreds of bushes stand on walls and roofs. It may let go of small loose pieces, and of seams where nobody can see them any more.
   const made = (parts.get(`${file}-tiny`) ?? []).map(({ shape, material, name }) => {
     const index = Uint32Array.from(shape.index!.array);
-    const [fewer] = (MeshoptSimplifier.simplify as Simplify)(index, shape.getAttribute('position').array as Float32Array, 3, Math.min(index.length, index.length > 30000 ? 4800 : 1800), 0.03, ['Permissive', 'Prune']);
+    const [fewer] = (MeshoptSimplifier.simplify as Simplify)(index, shape.getAttribute('position').array as Float32Array, 3, Math.min(index.length, file === 'bush' ? 1050 : index.length > 30000 ? 4800 : 1800), 0.03, ['Permissive', 'Prune']);
     const out = new BufferGeometry();
     for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
     out.setIndex(new BufferAttribute(fewer, 1));

@@ -450,3 +450,17 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The police turn all lights red** while one of their vehicles is out, so tanks and patrols don't drive through moving cars
 - **Pigeons, and guards hear them take off.** A city without animals looks like a set. They also show you how loud you are. Undo `roosts` at `CROSS` in `src/app/main.ts`
 - **Window washers and glass elevators on the walls.** Alex likes real city things and likes to fly, and nothing lived between the awnings and the roofs. Undo `hoists` at `CROSS` in `src/app/main.ts` and `climbers` in `src/render/mile-streets.ts`
+- **An evening chime that stops the street.** It costs the page next to nothing, it says who owns this city without a word, and it's the one moment in which a telepath can walk past everybody. The melody is our own, not the song that towns in Japan use. Undo `speaker` at `CROSS` in `src/app/main.ts`
+- **Somebody lives behind the windows, and you overhear them.** The rooms were finished but empty. It needs no new files, since the people are the four from the street. A single thought shows without a button, because whoever hangs at a window on the thirtieth floor should find out by accident. Undo: `moveIn` in `src/render/rooms/plan.ts` for the people, `voices.indoors` in `src/app/main.ts` for the thoughts
+- **Bushes far away have half the triangles.** The crossing was 2,000 over its limit, and the limit stays where it is. Their leaves cover 97% of what they did
+
+**Powers that grow,** 2027-01-02. Alex: "start weaker; fewer types of keepsake and multiple powers scale on the stats". All of it in `docs/GROWTH.md`
+
+- **Flight has to be earned now.** Alex made it the step change of Leap. It takes 30 gloves and 30 watches, or fewer with rare ones. Undo for one player: Power Growth on the Gameplay tab. For everybody: take `strength` out of `CROSS` in `src/app/main.ts`
+- **Level 10 is how the powers were before.** So everything that was tuned until today stays right in the middle, and lessons, rooms and time trials stay there
+- **A power's level is the mean of two stats.** So a lot of one kind carries a power over the middle even if the other is behind, and nobody gets stuck looking for the last kite
+- **Only the main city has Keepsakes.** Alex wants Manhattan as a sandbox, and there everything is at the top
+- **Some 110 more of each kind than anybody needs.** The last hundred would be a chore
+- **Finding changes a street for good,** as a filter over its own colors. Alex ruled out paint that stays
+- **Lightning goes from person to person,** never from the hand, and carries the feeling along
+- **Saved twice,** in the browser and on the private page, since Alex plays on two computers

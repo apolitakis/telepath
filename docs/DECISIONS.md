@@ -515,3 +515,10 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Wood, steel and raw concrete, and one color per site:** the light strip on its crane. The rest of the color comes from what hangs on the hook
 - **The load never changes.** Swapping it would pop, and a crane that lifts the same tree forever is funnier
 - **Both ends of the load are open.** One can fall off, and that's the point of riding it
+
+## 2 January 2027: Manhattan's landmarks, bridges and far shores
+
+- **Eleven landmarks first, by shape and not by fame.** They are the ones that the skyline or a street view can't do without. The list of what's missing is in `docs/MANHATTAN.md`
+- **The far shores stand on their own numbers,** real outlines and heights of Brooklyn, Queens, the Bronx and New Jersey, cut down to blocks. Nobody can land there, so they cost one draw each and no rules
+- **Bridges end at the far bank.** They can be walked and flown around, and no cars run on them yet
+- **Liberty is there and has no place in the travel list.** Flying out to it is the better way to find it

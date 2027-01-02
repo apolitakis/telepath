@@ -1,4 +1,5 @@
-import type { Grown } from './growth.ts';
+import { weaker, type Grown } from './growth.ts';
+import { CRASH } from './health.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { DT, type Gait, type MoveEvent, type Player } from './player.ts';
@@ -36,17 +37,22 @@ const ROOFS = 16;
 const SLIDE = 2.4;
 /** And given back by standing. */
 const REST = 1 / 3;
-/** Less than this is too little to take off with. */
+/** With less than this you take off without the help of your focus, slower, and your body pays. */
 export const LEAST = 0.15;
+/** Without focus your arms do it, and that is hard work. */
+const LABOR = 2;
+/** How much of the speed that a wall takes from you it gives back, the other way. */
+const BOUNCE = 0.3;
 
 /** A press in the air takes off, unless the ground is so close that the press was meant for the next jump. */
 export function mayFly(space: Space, p: Player, gait: Gait, air: Air | undefined): boolean {
-  if (!air || !gait.fly || p.grounded || p.lift < LEAST) return false;
+  if (!air || !gait.fly || p.grounded) return false;
   return p.vy >= 0 || space.floor(p.x, p.y + 0.12, p.z, p.r) < p.y + p.vy * DT * 7;
 }
 
 export function takeOff(p: Player, tell: (what: MoveEvent, how: number) => void): void {
   p.flying = true;
+  p.strains = p.lift < LEAST;
   p.flown = 0;
   p.wantJump = p.dash = 0;
   p.running = false;
@@ -102,13 +108,14 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   const [s, c, flat, rise] = [sin(p.yaw), cos(p.yaw), cos(p.pitch), sin(p.pitch)];
   const up = held(BUTTON.jump) - held(BUTTON.crouch);
   const moves = length(mx, my);
-  const fast = gait.run && held(BUTTON.sprint) === 1 && moves + Math.abs(up) > 0.3;
+  const grown = p.strains ? weaker(gait.grown) : gait.grown;
+  const fast = gait.run && !p.strains && held(BUTTON.sprint) === 1 && moves + Math.abs(up) > 0.3;
   // You go where you look, and sideways stays level.
   const [dx, dy, dz] = [mx * c - my * s * flat, my * rise, -mx * s - my * c * flat];
   const ahead = moves > 0.01 ? Math.max(0, my / moves) : 0;
   p.running = fast && ahead > 0.3;
   // Down is faster than up.
-  const top = (DRIFT + ((fast ? gait.grown.fast : gait.grown.cruise) * (1 + (dy < 0 ? -0.4 : -0.2) * dy) - DRIFT) * ahead) * gait.speed;
+  const top = (DRIFT + ((fast ? grown.fast : grown.cruise) * (1 + (dy < 0 ? -0.4 : -0.2) * dy) - DRIFT) * ahead) * gait.speed;
   const wy = dy * top + up * (fast ? FAST_RISE : RISE) * (1 - 0.6 * Math.abs(dy));
 
   if (p.pressed & BUTTON.dash && p.dashRest === 0) {
@@ -134,19 +141,29 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   const pace = length(p.vx, p.vz);
   const landing = up < 0 || (pace < 5 && dy <= 0.1 && up === 0);
   if (under < 1.4 && p.flown > 20) {
-    if (!landing) p.vy = Math.max(p.vy, (0.5 - under) * 9);
+    const skims = (0.5 - under) * 9;
+    // Too steep to skim over it.
+    if (!landing && skims - p.vy > CRASH) {
+      p.blow = { what: 'crash', speed: skims - p.vy, x: 0, z: 0 };
+      p.vy = (skims - p.vy) * BOUNCE;
+    } else if (!landing) p.vy = Math.max(p.vy, skims);
     else if (up === 0) p.vy = Math.min(p.vy, -1.6);
   }
   keepIn(p, air);
 
   if (p.vy > 1) around(space, p);
   const [ox, oz, pushes] = [p.x, p.z, length(dx, dz)];
+  const [vx, vy, vz] = [p.vx, p.vy, p.vz];
   const falls = moveBody(space, p, DT);
+  let low = false;
   // Flying against something no higher than your chest lifts you over it.
   if (pushes > 0.4 && up >= 0 && length(p.x - ox, p.z - oz) < pushes * top * DT * 0.5) {
     const [x, z] = [p.x + (dx / pushes) * 0.5, p.z + (dz / pushes) * 0.5];
     const edge = space.floor(x, p.y + 1.45, z, p.r) - p.y;
-    if (edge > 0.05 && edge <= 1.45 && space.fits(x, p.y + edge + 0.05, z, p.r, p.h)) p.vy = Math.max(p.vy, 5);
+    if (edge > 0.05 && edge <= 1.45 && space.fits(x, p.y + edge + 0.05, z, p.r, p.h)) {
+      p.vy = Math.max(p.vy, 5);
+      low = true;
+    }
   }
   if (p.grounded && landing) {
     p.flying = p.running = false;
@@ -155,10 +172,24 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
     tell('land', Math.max(3, falls));
     return;
   }
+  // What a wall takes from you is what hurts, so along it you only scrape.
+  const [kx, ky, kz] = [vx - p.vx, low ? 0 : vy - p.vy, vz - p.vz];
+  const lost = length3(kx, ky, kz);
+  if (!low && lost > CRASH) {
+    p.blow = { what: 'crash', speed: lost, x: kx / lost, z: kz / lost };
+    p.vx -= kx * BOUNCE;
+    p.vy -= ky * BOUNCE;
+    p.vz -= kz * BOUNCE;
+  }
   p.grounded = false;
   p.offGround = 99;
   p.lift -= (p.vy < -2 ? 0 : HANG + Math.max(0, p.vy) * CLIMB + (fast ? SPEED : 0)) * DT / gait.grown.store;
   if (p.lift > 0) return;
+  if (p.strains) {
+    p.owes -= p.lift * LABOR;
+    p.lift = 0;
+    return;
+  }
   p.lift = 0;
   p.flying = p.running = false;
   tell('sink', 1);

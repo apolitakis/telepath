@@ -108,6 +108,9 @@ export interface Powers {
   grip: Grip | null;
   slow: number;
   spent: boolean;
+  /** Whether it crawls right now, and whether your body pays for it. */
+  crawls: boolean;
+  strains: boolean;
   /** Ticks in which the next strike follows from the last. */
   chain: number;
   /** Lightning on its way from one to the next. */
@@ -138,7 +141,7 @@ export function newPowers(old?: Powers): Powers {
   return {
     left: old?.left ?? null, right: old?.right ?? null, rest: { left: 0, right: 0 }, rested: { left: 1, right: 1 }, want: { left: 0, right: 0 },
     carry: null, wires: [], loose: -1, draft: null, ride: null, trail: [], echo: null, blank: 0, hushed: 0, turned: 0, last: { left: -1, right: -1 },
-    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, chain: 0, arcs: [], flow: null, hue: old?.hue ?? null, wings: old?.wings ?? true, basic: old?.basic ?? false,
+    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, crawls: false, strains: false, chain: 0, arcs: [], flow: null, hue: old?.hue ?? null, wings: old?.wings ?? true, basic: old?.basic ?? false,
   };
 }
 
@@ -380,7 +383,7 @@ const DO: Record<HalfId, (w: World, input: InputFrame, hand: Side) => void> = {
       // Your own will do. It hurts to tear it out.
       const { player } = w;
       f = { what: player.health < 45 ? 'fear' : w.tick - player.hurtAt < 420 ? 'anger' : 'calm', much: 0.85 };
-      if (player.health > 14) w.hurtPlayer(12, PLAYER, 0, 0);
+      if (player.health > 14) w.hurtPlayer(12, PLAYER, 0, 0, 'mind');
     }
     s.carry = null;
     tell(w, 'throw', f.much, p.x, headOf(p), p.z, p.id, 0, f.what);
@@ -829,7 +832,7 @@ export function losesHost(w: World): void {
   const { ride } = w.powers;
   if (!ride || !w.people[ride.who - 1].down) return;
   leave(w, true);
-  w.hurtPlayer(20, ride.who, 0, 0);
+  w.hurtPlayer(20, ride.who, 0, 0, 'mind');
 }
 
 function stepRide(w: World, input: InputFrame): void {

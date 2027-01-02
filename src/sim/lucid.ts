@@ -15,7 +15,7 @@
 import { cutOff } from './alarm.ts';
 import { hurl, weight, type Doll } from './doll.ts';
 import { take as takeGun } from './guns.ts';
-import { can } from './growth.ts';
+import { can, weaker } from './growth.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { bodyAhead, getUp, giveWay, RISE, seize, stepLimp, type Limp } from './limp.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
@@ -36,6 +36,8 @@ export interface Grip {
   /** How far in front of the eyes, and ticks so far. */
   far: number;
   t: number;
+  /** It began without focus, so the body pays. */
+  strains: boolean;
 }
 
 /** How far the left hand reaches for a body. How far off bullets stop is in growth.ts, and close enough to see them turn. */
@@ -63,12 +65,23 @@ export function refund(w: World, much: number, x: number, y: number, z: number):
   tell(w, 'refund', much, x, y, z, PLAYER);
 }
 
-/** Takes what it costs. With less than that left, nothing happens. */
-export function spend(w: World, price: number): boolean {
-  const much = costs(w, price);
-  if (w.player.lift < much) return false;
-  w.player.lift -= much;
-  return true;
+/** What is left of a power that your body pays for, where nothing in `weaker` says it better. */
+export const WEAK = 0.5;
+/** Takes what it costs, out of your focus and the rest out of your health. Says how much of the power that leaves: all of it, or `WEAK`. */
+export function spend(w: World, price: number): number {
+  const { player: me } = w;
+  const short = costs(w, price) - me.lift;
+  me.lift = Math.max(0, -short);
+  if (short <= 0) return 1;
+  me.owes += short;
+  return WEAK;
+}
+/** The same for what goes on. Without `strains` it stops at nothing. */
+export function drain(w: World, price: number, strains: boolean): void {
+  const { player: me } = w;
+  const short = costs(w, price) - me.lift;
+  me.lift = Math.max(0, -short);
+  if (strains && short > 0) me.owes += short;
 }
 
 /** How fast the game's clock runs, 1 or less. */
@@ -120,11 +133,7 @@ export function hold(w: World, input: InputFrame, hand: Side): void {
     tell(w, 'unready', 1, w.player.x, w.player.y + 1.4, w.player.z, PLAYER);
     return tire(w, hand, 24);
   }
-  if (w.player.lift < 0.04) {
-    tellHand(w, 'spent', 1, w.player.x, w.player.y + 1.2, w.player.z, PLAYER, hand);
-    return tire(w, hand, 14);
-  }
-  s.grip = { hand, who: p?.id ?? NOBODY, far: p ? clamp(length3(p.x - w.player.x, p.y - w.player.y, p.z - w.player.z), 2.4, GRASP) : 0, t: 0 };
+  s.grip = { hand, who: p?.id ?? NOBODY, far: p ? clamp(length3(p.x - w.player.x, p.y - w.player.y, p.z - w.player.z), 2.4, GRASP) : 0, t: 0, strains: w.player.lift < 0.04 };
   if (!p) return tellHand(w, 'palm', 1, w.player.x, w.player.y + 1.4, w.player.z, PLAYER, hand);
   s.last[hand] = p.id;
   lift(w, p);
@@ -180,11 +189,11 @@ export function push(w: World, input: InputFrame, hand: Side): void {
   const wall = p ? null : w.space.ray(ex, ey, ez, dx, dy, dz, 6);
   const door = p ? undefined : w.space.doors.find((d) => wall?.box === d.box && !d.wide);
   if (!p && !wall) return nothing(w, input, hand);
-  if (!spend(w, COST.push)) return void tellHand(w, 'spent', 1, me.x, me.y + 1.2, me.z, PLAYER, hand);
+  const left = spend(w, COST.push);
   if (door) return breach(w, door);
   if (!p) {
     // You push the world. The world weighs more.
-    const much = 12 * (1 - (wall!.t / 6) * 0.55);
+    const much = 12 * (1 - (wall!.t / 6) * 0.55) * left;
     me.vx -= dx * much;
     me.vz -= dz * much;
     me.vy = Math.max(me.vy, 0) * 0.5 - dy * much + 1.5;
@@ -199,7 +208,7 @@ export function push(w: World, input: InputFrame, hand: Side): void {
     const l = Math.max(0.3, length3(x, y, z));
     const straight = (x * dx + y * dy + z * dz) / l;
     if (o !== p && (straight < 0.9 || l > far + 2.5 || !w.space.clear(ex, ey, ez, o.x, o.y + 1.2, o.z))) continue;
-    const much = (o === p ? 15 : 10) * (1 - (l / GRASP) * 0.45);
+    const much = (o === p ? 15 : 10) * (1 - (l / GRASP) * 0.45) * left;
     fling(w, o, (x / l) * much, 3.6 + Math.max(0, dy) * much, (z / l) * much);
   }
   tellHand(w, 'push', 1, p.x, p.y + 1.1, p.z, p.id, hand);
@@ -210,8 +219,9 @@ export function push(w: World, input: InputFrame, hand: Side): void {
 /** A door flies open. A locked one takes more out of you. */
 export function breach(w: World, door: Door): void {
   const [x, z] = [(door.def.x0 + door.def.x1) / 2, (door.def.z0 + door.def.z1) / 2];
-  if (!door.locked || spend(w, COST.door)) Object.assign(door, { wide: true, locked: false, shutAt: 0 });
-  tell(w, door.wide ? 'burst' : 'locked', 1, x, door.def.y0 + 1.1, z, PLAYER, door.wide ? 30 : 8);
+  if (door.locked) spend(w, COST.door);
+  Object.assign(door, { wide: true, locked: false, shutAt: 0 });
+  tell(w, 'burst', 1, x, door.def.y0 + 1.1, z, PLAYER, 30);
 }
 
 /** Every bullet goes home. */
@@ -261,18 +271,26 @@ export function stepLucid(w: World, input: InputFrame): void {
   }
 }
 
-/** Listening so hard that time crawls. Once the store is empty it runs again until you let go and try anew. */
+/** How slow time gets without focus. */
+const STRAINED = 0.6;
+/** Listening so hard that time crawls. Once the store is empty it runs again until you let go and try anew. Then your body pays, and it crawls less. */
 function slow(w: World, wants: boolean): void {
   const s = w.powers;
   const slows = (COST.slow * w.growth.now.crawl) / w.growth.now.store;
-  if (!wants) s.spent = false;
-  else if (w.player.lift < slows * 2) s.spent = true;
+  if (!wants) s.spent = s.strains = false;
+  else if (w.player.lift < slows * 2 && !s.strains) s[s.slow === 0 && !s.spent ? 'strains' : 'spent'] = true;
   const on = wants && !s.spent;
+  const most = s.strains ? STRAINED : 1;
   if (on) {
     w.player.lift -= slows * s.slow;
+    if (w.player.lift < 0) {
+      w.player.owes -= w.player.lift;
+      w.player.lift = 0;
+    }
     if (s.slow === 0) tell(w, 'crawl', 1, w.player.x, w.player.y + 1.5, w.player.z, PLAYER);
-  } else if (s.slow === 1) tell(w, 'resume', 1, w.player.x, w.player.y + 1.5, w.player.z, PLAYER);
-  s.slow = clamp(s.slow + (on ? 0.2 : -0.1), 0, 1);
+  } else if (s.crawls && s.slow >= STRAINED) tell(w, 'resume', 1, w.player.x, w.player.y + 1.5, w.player.z, PLAYER);
+  s.crawls = on;
+  s.slow = clamp(s.slow + (on ? 0.2 : -0.1), 0, on ? most : 1);
 }
 
 function grasp(w: World, input: InputFrame): void {
@@ -281,14 +299,15 @@ function grasp(w: World, input: InputFrame): void {
   const { player: me } = w;
   g.t++;
   const p = g.who > 0 ? w.people[g.who - 1] : null;
-  if (!(me.held & BUTTON[g.hand]) || me.lift <= 0 || me.gone || (p?.down && !p.limp)) return letGo(w);
-  me.lift = Math.max(0, me.lift - costs(w, COST.hold * (p ? 1 : 0.6)));
+  if (!(me.held & BUTTON[g.hand]) || (me.lift <= 0 && !g.strains) || me.gone || (p?.down && !p.limp)) return letGo(w);
+  drain(w, COST.hold * (p ? 1 : 0.6), g.strains);
   if (!p) {
     const many = w.shots.filter((o) => o.held).length;
+    const { palm } = g.strains ? weaker(w.growth.now) : w.growth.now;
     // One behind the other, so that they don't hang in a clump.
-    for (const o of w.shots) if (incoming(w, o) && facing(input, me, o) && length3(o.x - me.x, o.y - me.y - 1.3, o.z - me.z) < w.growth.now.palm - (many % 3) * 0.5) {
+    for (const o of w.shots) if (incoming(w, o) && facing(input, me, o) && length3(o.x - me.x, o.y - me.y - 1.3, o.z - me.z) < palm - (many % 3) * 0.5) {
       o.held = true;
-      me.lift = Math.max(0, me.lift - costs(w, COST.bullet * (o.shell ? 8 : 1)));
+      drain(w, COST.bullet * (o.shell ? 8 : 1), g.strains);
       tell(w, 'stopped', 1, o.x, o.y, o.z, PLAYER);
       if (w.shots.filter((b) => b.held).length === 1) awe(w, 1.4);
     }
@@ -341,7 +360,7 @@ function letGo(w: World): void {
   if (g.t >= TAP) return fling(w, p, p.vx, p.vy, p.vz);
   const [dx, dz] = [me.x - p.x, me.z - p.z];
   const l = Math.max(0.5, length(dx, dz));
-  me.lift = Math.max(0, me.lift - costs(w, COST.tap));
+  spend(w, COST.tap);
   if (p.kind.gun && !p.disarmed && !p.down) {
     p.disarmed = true;
     p.borne = null;
@@ -413,10 +432,10 @@ function kick(w: World, input: InputFrame): void {
     && length(o.x - me.x, o.z - me.z) < 1.15 && (o.x - me.x) * me.dashX + (o.z - me.z) * me.dashZ > 0);
   if (!p) return;
   const chains = w.growth.moves.has('chain');
-  if (!chains) me.lift = Math.max(0, me.lift - costs(w, COST.kick));
+  const left = chains ? 1 : spend(w, COST.kick);
   const l = length(me.dashX, me.dashZ);
   const [dx, dz] = [me.dashX / l, me.dashZ / l];
-  const { blow } = w.growth.now;
+  const blow = w.growth.now.blow * left;
   hit(w, p, { hurt: 16 * blow, daze: 40, dx: dx * 2, dz: dz * 2, by: PLAYER });
   p.soak = Math.min(0.9, p.soak + 0.3);
   unhelm(w, p);
@@ -463,7 +482,7 @@ const SKIM = 3.4;
 function slam(w: World, how: number): void {
   const { player: me } = w;
   const wide = slamWidth(how);
-  const much = spend(w, COST.slam) ? 1 : 0.5;
+  const much = spend(w, COST.slam);
   for (const o of w.people) {
     const [x, z] = [o.x - me.x, o.z - me.z];
     const l = Math.max(0.2, length(x, z));

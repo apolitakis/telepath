@@ -161,6 +161,18 @@ export function onEdge(c: Climb, side: 1 | -1, camera: PerspectiveCamera, wider:
   };
 }
 
+const mixed = (a: readonly number[], b: readonly number[], k: number): number[] => a.map((v, i) => v + (b[i] - v) * k);
+/** The three ends of a breast stroke: under the chin, stretched out ahead, and wide apart. */
+const TUCKED: Pose = { at: [0.09, -0.27, -0.36], turn: [0.3, 0.35, -0.3], curl: [0.25, 0.15, 0.12, 0.15, 0.2], spread: 0.1, wrist: 0 };
+const AHEAD: Pose = { at: [0.055, -0.2, -0.62], turn: [0.12, 0.08, -0.15], curl: [0.15, 0.05, 0.03, 0.05, 0.1], spread: 0.05, wrist: 0.05 };
+const WIDE: Pose = { at: [0.37, -0.23, -0.47], turn: [0.2, -0.45, 0.75], curl: [0.15, 0.1, 0.08, 0.1, 0.14], spread: 0.15, wrist: 0.1 };
+/** A swimmer's hand, by how far the stroke is, 0 to 1. The push outward begins with 0. Who swims nowhere paddles in place. */
+export function paddling(way: number, moves: boolean, seconds: number, side: 1 | -1): Pose {
+  const between_ = (a: Pose, b: Pose, k: number): Pose => { const e = k * k * (3 - 2 * k); return { at: mixed(a.at, b.at, e) as [number, number, number], turn: mixed(a.turn, b.turn, e) as [number, number, number], curl: mixed(a.curl, b.curl, e) as [number, number, number, number, number], spread: a.spread! + (b.spread! - a.spread!) * e, wrist: a.wrist! + (b.wrist! - a.wrist!) * e }; };
+  if (!moves) return between_(TUCKED, WIDE, 0.5 + 0.28 * Math.sin(seconds * 2.3 + side * 0.25));
+  return way < 0.42 ? between_(AHEAD, WIDE, way / 0.42) : way < 0.7 ? between_(WIDE, TUCKED, (way - 0.42) / 0.28) : between_(TUCKED, AHEAD, (way - 0.7) / 0.3);
+}
+
 /** Hand over hand up a wall: each holds on until it is at your chest, and then reaches over the other one. At the top both press on the edge. */
 export function onRungs(c: Climb, side: 1 | -1, camera: PerspectiveCamera, wider: number): Pose {
   const top = c.over ?? c.to.y, late = side > 0 ? 0 : 0.5;

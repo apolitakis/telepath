@@ -7,7 +7,7 @@ import { BUTTON } from '../sim/input.ts';
 import { Arms, aside, type Move } from './arms.ts';
 import type { Guns } from './guns.ts';
 import type { Hands } from './hands.ts';
-import { onEdge, onRungs, POSES, tempo } from './hands.ts';
+import { onEdge, onRungs, paddling, POSES, tempo } from './hands.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import type { Crowd } from './people.ts';
 import { everywhere } from './light.ts';
@@ -191,6 +191,7 @@ export class Casts {
     const idle = (side: 'right' | 'left'): Move => {
       // Who listens, or bends time, needs both hands for it.
       const at: Move = listening ? { pose: w.powers.slow > 0 ? POSES.slow : POSES.listen, stiff: 190, damp: 0.75 } : arms.pose(p, side, hands.stride, seconds, swing);
+      if (p.swims && !listening) return { pose: aside(paddling((p.strode / 1.9) % 1, Math.hypot(p.vx, p.vz) > 0.7, seconds, side === 'right' ? 1 : -1), camera.aspect), stiff: 90, damp: 0.9 };
       return { ...at, pose: aside(at.pose, camera.aspect) };
     };
     const go = (side: 'right' | 'left', power: Move | null, gun: Move | null): void => {

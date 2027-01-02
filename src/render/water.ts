@@ -86,9 +86,9 @@ export function cityWater(area: Area): Mesh {
           float age = time - swells[k].z;
           if (age < 0.0 || age > 6.0) continue;
           vec2 to = p - swells[k].xy;
-          float d = length(to), front = 0.25 + age * 1.5, wide_ = 0.22 + 0.2 * age, off_ = (d - front) / wide_;
+          float d = length(to), front = 0.2 + age * 1.3, wide_ = 0.3 + 0.24 * age, off_ = (d - front) / wide_;
           float much = swells[k].w * exp(-off_ * off_ - age * 0.85);
-          lean += to / max(d, 0.05) * sin((d - front) * 8.0 / (1.0 + 0.5 * age)) * much * 0.55;
+          lean += to / max(d, 0.05) * sin((d - front) * 17.0 / (1.0 + 0.4 * age) + 1.5 * soft(p * 2.0)) * much * (0.12 + 0.12 * soft(p * 3.1 + age));
           froth += swells[k].w * smoothstep(0.55 + 0.35 * age, 0.1, d) * exp(-age * 1.1) + 0.3 * much * exp(-age);
         }
         float rest = fine + middle + wide + 1.6e-4;

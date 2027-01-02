@@ -83,9 +83,9 @@ export class Wake {
         this.arm = -this.arm;
         const [x, z] = hard ? [at.x, at.z] : [at.x + dx * 0.75 - dz * 0.34 * this.arm, at.z + dz * 0.75 + dx * 0.34 * this.arm];
         ripple(x, z, hard ? 0.5 + hard : 0.22 + 0.3 * e.how);
-        for (let i = 0; i < (hard ? 20 + 90 * hard : 5 + 9 * e.how); i++) {
+        for (let i = 0; i < (hard ? 40 + 150 * hard : 9 + 14 * e.how); i++) {
           const t = Math.random() * Math.PI * 2, up = hard ? chance(1.5, 3 + 6 * hard) : chance(0.5, 1.9);
-          casts.bit(b.set(x + Math.cos(t) * 0.2, WATER + 0.03, z + Math.sin(t) * 0.2), c.set(Math.cos(t) * up * 0.45, up, Math.sin(t) * up * 0.45), chance(0.02, 0.06), chance(0.004, 0.009), DROPS, 0.4, chance(0.3, 0.5 + 0.7 * hard), 1, 12);
+          casts.bit(b.set(x + Math.cos(t) * 0.2, WATER + 0.03, z + Math.sin(t) * 0.2), c.set(Math.cos(t) * up * 0.45, up, Math.sin(t) * up * 0.45), chance(0.006, 0.022), chance(0.0025, 0.006), DROPS, 0.3, chance(0.3, 0.5 + 0.7 * hard), 1, 12);
         }
         if (hard) this.puffs.push({ at: [x, WATER, z], age: 0, life: 0.9 + hard, much: 0.16 + 0.3 * hard, from: 0.4, to: 1.4 + 2.4 * hard, high: 0.7 + 1.4 * hard, seed: Math.random() * 99 });
       } else if (e.what === 'land' && (this.was || e.how > 9)) {

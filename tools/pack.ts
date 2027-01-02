@@ -153,7 +153,7 @@ export function packModels(dir: string): void {
   // Before anything is squeezed: the light things of the city let go of their pictures. People keep theirs.
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`, whole = path.replace(/-far\.glb$/, '.glb');
-    if (/props$/.test(f.parentPath) && whole !== path && existsSync(whole)) writeFileSync(path, bare(readFileSync(path), readFileSync(whole)));
+    if (f.parentPath.endsWith('/props') && whole !== path && existsSync(whole)) writeFileSync(path, bare(readFileSync(path), readFileSync(whole)));
   }
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`;

@@ -11,7 +11,7 @@
 | Menu board | A folding board with chalk, a lamp clipped on, a pot of flowers | Kagura, Canalside, High Garden |
 | Jizo | A small stone man with a red bib and a knitted hat, coins, a cup of tea | Lower Town, Commons |
 | Trash cans | Three ribbed cans of zinc in front of a stoop, one lid off, bundled paper beside them | High Garden, Canalside |
-| Cable reel | A wooden drum with cable, a pallet, two oil drums, one with a bung wrench on it | Ironworks |
+| Cable reel | A wooden drum with cable, a pallet, an oil drum with a wrench for its plugs | Ironworks |
 
 ## Mistakes to look for
 - Things on a street are seen from two meters first: big shapes before small ones

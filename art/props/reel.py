@@ -1,4 +1,4 @@
-"""A drum of cable, a pallet with two oil drums. 1.35 x 1.15 x 1.0 m. Front at -z. See sidewalks.md."""
+"""A drum of cable, a pallet with an oil drum on it. 1.35 x 1.15 x 1.0 m. Front at -z. See sidewalks.md."""
 import numpy as np
 import stall as m_
 from carriage import words
@@ -22,7 +22,7 @@ def drum(me, w, tone, says, ink='#e8e4d8'):
         q = 0.2822; n = 9
         for k in range(1):
             me.sign(w, (0, y, -q - 0.0030), wide, high, words(ground, rows), face='-z', rough=0.4, mat='plate' + ground, thick=0.006)
-    round_sign(0.44, 0.17, 0.17, says, tone)
+    round_sign(0.44, 0.15, 0.13, says, tone)
 
 
 def fill(me, w):
@@ -56,7 +56,7 @@ def fill(me, w):
     for s in (-1, 1):
         with w.push(move(-0.36 + s * 0.20, 0, 0.02 + s * -0.03) @ rot_y(10)):
             w.extrude('wood#8a6a44', [(-0.07, 0), (0.07, 0), (-s * 0.07, 0.07)] if s > 0 else [(-0.07, 0), (0.07, 0), (0.07, 0.07)], -0.06, 0.06, 0.002)
-    # a pallet with two drums and a wrench for their plugs
+    # a pallet with a drum and a wrench for its plugs
     with w.push(move(0.36, 0, 0.06) @ rot_y(-5)):
         for z in (-0.37, 0.0, 0.33):
             w.box('wood#8a7454', -0.31, 0, z, 0.31, 0.022, z + 0.09, 0.002)

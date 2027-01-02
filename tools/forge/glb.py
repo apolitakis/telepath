@@ -31,12 +31,13 @@ def squeeze(image, kind, quality):
     if quality and kind in quality or image.mode == 'RGBA':
         image.save(b, 'WEBP', quality=(WEBP | (quality or {}))[kind], method=5, exact=True)
         return b.getvalue(), 'webp'
-    image.save(b, 'AVIF', quality=AVIF[kind], subsampling='4:4:4', speed=5)
+    image.save(b, 'AVIF', quality=AVIF[kind], subsampling='4:4:4', speed=3)
     return b.getvalue(), 'avif'
 
 
 WEBP = {'color': 86, 'normal': 90, 'orm': 82, 'glow': 86}
-AVIF = {'color': 60, 'normal': 52, 'orm': 44, 'glow': 60}
+# At speed 3 the encoder needs three times as long as at 5. With these numbers it gives files a quarter smaller, half a decibel below 60, 52 and 44 at speed 5.
+AVIF = {'color': 55, 'normal': 46, 'orm': 40, 'glow': 55}
 
 
 def write(path, name, meshes, pictures, quality=None, bones=None, sided=False, glow=4.0, more=()):

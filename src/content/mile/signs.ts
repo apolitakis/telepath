@@ -1,4 +1,5 @@
 import { CITY_DISTRICTS } from '../city/districts.ts';
+import { placed } from '../district.ts';
 import { frontsOf, onSide } from './fronts.ts';
 import { long, type Face } from './letters.ts';
 import { openName } from './names.ts';
@@ -6,6 +7,7 @@ import { PHRASES } from './phrases.ts';
 import { placeOf } from './places.ts';
 import { CANOPY, FLOOR, ON, PLATFORM, STATIONS, STEPS } from '../rail.ts';
 import { mile, type House, type Mile } from './plan.ts';
+import { isSite, siteOf } from './sites.ts';
 import { shopsOf, type Shop } from './shops.ts';
 import { whole } from './steps.ts';
 import { dice } from './tower.ts';
@@ -245,6 +247,15 @@ function* hang(plan: Mile): Generator<void, MileSign[]> {
       put({ en: 'LOOP LINE', ja: '電車のりば' }, k * (STEPS.to + 0.45), (STEPS.near + STEPS.far) / 2, 3.15, [2.3, 0.66], k * 90, 'box');
       put(who, k * 9, PLATFORM.far - 0.02, FLOOR + 1.72, [2.5, 0.5], 0, 'box');
     }
+  }
+  // Building sites: what will stand there, on the cloth, and a warning over the offices.
+  if (plan === mile()) for (const o of plan.open) {
+    if (!isSite(o.seed)) continue;
+    const s = siteOf(o), rnd = dice(o.seed * 19 + 3), put = (w: { en: string; ja: string }, u: number, y: number, v: number, size: readonly [number, number], kind: SignKind, yaw = 0): void => { const [x, z] = placed(s.x, s.z, s.turn, u, v); make(w, [x, y, z], size, s.turn + yaw, false, 0.1, rnd, 1, kind); };
+    const wide = Math.min(13, s.w * 1.1), building = { en: 'UNDER CONSTRUCTION', ja: '工事中' };
+    put(openName(o.seed, o.kind, o.theme), s.side * 1.2, s.wrap - 4.4, s.frame[3] + 1.16, [wide, wide * 0.3], 'tubes');
+    put(building, -s.side * (s.w - 9.4), 4.0, s.d - 0.44, [4.6, 1.5], 'box');
+    put(building, -s.side * (s.w - 4), 2.1, s.d - 0.24, [3.0, 0.8], 'box');
   }
   // What a place calls itself, where it faces the street.
   for (const o of plan.open) {

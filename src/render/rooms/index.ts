@@ -1,3 +1,4 @@
+import { likeOf } from '../../lab/art/grow/newyork/index.ts';
 import { Box3, BufferAttribute, HalfFloatType, FloatType, DataTexture, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, NearestFilter, RGBAFormat, Scene, Sphere, Vector3, WebGLRenderTarget, BufferGeometry, Color, Frustum, Matrix4, type IUniform, type PerspectiveCamera, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { roomPicture } from '../../lab/art/grow/glass.ts';
 import { smallOf, thing } from '../things.ts';
@@ -134,13 +135,13 @@ export class Rooms {
         const me = v2.copy(r).sub(l).divideScalar(long).dot(v3.copy(eye).sub(l)) / bay + u0;
         const stop = Math.min(u1 - 1e-3, me + reach / bay);
         for (let i = Math.floor(Math.max(u0, me - reach / bay) + 1e-3); i < stop;) {
-          const { first, span } = w.kind === 0 ? lampOf(0, i, j, w.seed, w.awake) : { first: i, span: 1 };
+          const { first, span } = likeOf(w.kind) === 0 ? lampOf(0, i, j, w.seed, w.awake) : { first: i, span: 1 };
           const [from, to] = [Math.max(first, u0), Math.min(first + span, u1)];
           i = first + span;
           const [x, y] = [Math.min(Math.max(me, from), to), Math.min(Math.max(eye.y, l.y - w.floor / 2), l.y + w.floor / 2)];
           const far = v2.copy(l).lerp(r, (x - u0) / (u1 - u0)).setY(y).distanceTo(eye);
           // A firm that goes around a corner gets a wall there. On round towers every wall is too narrow for a room of its own.
-          const whole = w.kind !== 0 || u1 - u0 < 3 || (to - from) * bay < 2.8;
+          const whole = likeOf(w.kind) !== 0 || u1 - u0 < 3 || (to - from) * bay < 2.8;
           if (far < reach) out.push({ key: `${w.id} ${j} ${first}`, wall: w, i: first, j, from, to, box: whole ? [first, first + span] : [from, to], far });
         }
       }

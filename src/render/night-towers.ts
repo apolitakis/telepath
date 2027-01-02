@@ -24,8 +24,8 @@ export const TOWER_PHOTOS: Photos = {
 };
 
 /** What a sign sends out, from its place, size, color and power. */
-export function glowOf(at: readonly [number, number, number], size: readonly [number, number], color: number, power: number): Glow {
+export function glowOf(at: readonly [number, number, number], size: readonly [number, number], color: number, power: number, own?: number): Glow {
   const c = new Color(color);
   const much = size[0] * size[1] * power;
-  return { at: [...at], color: [c.r * much, c.g * much, c.b * much] };
+  return { at: [...at], color: [c.r * much, c.g * much, c.b * much], own };
 }

@@ -124,6 +124,8 @@ export class Story {
     for (const call of CALLS) {
       const { id, again } = call;
       if (this.on?.call === call || this.waiting.some((o) => o.call === call)) continue;
+      // Mako is gone after act one, and takes all of these along.
+      if (this.heard('beaten') && call.takes[0].some(([who]) => who === 'mako')) continue;
       if (again === undefined ? this.heard(id) : this.clock - (this.over.get(id) ?? -Infinity) < again) continue;
       if (call.after?.some((o) => !this.heard(o)) || !call.when(f)) continue;
       this.queue(call);

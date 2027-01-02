@@ -5,6 +5,7 @@ import { railBoxes, railComes } from '../rail.ts';
 import { standing } from '../traffic.ts';
 import { LOTS } from './lots.ts';
 import { builtOf, HALF, mile, type Mile } from './plan.ts';
+import { hullOf, isSite } from './sites.ts';
 import { ENDS } from './size.ts';
 import { towerBoxes } from './tower.ts';
 
@@ -25,6 +26,7 @@ export function farBoxes(): readonly Box[] {
 export const mileHulls = (): { x: number; z: number; w: number; d: number; h: number }[] => [
   ...[...TOWERS, ...mile().houses.flatMap((h) => h.tower ?? [])].map(({ x, z, w, d, h, y = 0 }) => ({ x, z, w, d, h: Math.max(0, y) + h })),
   ...LOTS.flatMap(({ at: [x, z], hulls }) => hulls.map(([x0, z0, x1, z1, top]) => ({ x: x + (x0 + x1) / 2, z: z + (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: top }))),
+  ...mile().open.filter(({ seed }) => isSite(seed)).map(hullOf).map(([x0, z0, x1, z1, top]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: top })),
   ...mile().houses.map(({ x0, z0, x1, z1, top }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: top })),
 ];
 
@@ -51,4 +53,5 @@ export const mileLanes = (): Lane[] => [['ns', mile().ns], ['ew', mile().ew]].fl
 /** Cars that have landed near a place for now, and trains that go by. */
 export const mileComes = (time: number, x: number, y: number, z: number): Box[] => [...standing(mile().stops, time, x, y, z, 24), ...railComes(time, x, y, z)];
 export { mileWalks } from './walks.ts';
+export { isSite } from './sites.ts';
 export { placeOf, THEMES, type Piece, type PieceKind, type Place, type Theme } from './places.ts';

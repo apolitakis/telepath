@@ -159,6 +159,8 @@ describe('the end of act one', () => {
       expect(t.said).toContain('after');
       expect(t.kept.includes('after')).toBe(!tried);
       expect(t.duel.place).toBe(tried ? DUEL : null);
+      // Nobody who let go of this world phones you from it.
+      if (!tried) expect(t.said.slice(t.said.indexOf('after'))).toEqual(['after', 'after']);
     }
   });
 });

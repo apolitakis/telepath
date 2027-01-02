@@ -1,3 +1,4 @@
+import { isSite } from './sites.ts';
 import { onSide } from './fronts.ts';
 import { HALF, mile, type House, type Quarter, type Street } from './plan.ts';
 import { THEMES, type Theme } from './places.ts';
@@ -61,6 +62,7 @@ export function towerName(seed: number, quarter: Quarter): Name {
 export function openName(seed: number, kind: string, theme: Theme): Name {
   const [en, ja] = CALLED[(seed * 53) % 39];
   const land = THEMES[theme];
+  if (isSite(seed)) return { en: `${en} Tower`, ja: `${ja}タワー` };
   return kind === 'parking' ? { en: `${en} Parking`, ja: `${ja}駐車場` } : { en: `${en} ${land.en}`, ja: `${ja}${land.ja}` };
 }
 

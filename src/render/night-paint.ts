@@ -9,7 +9,7 @@ import { SHAPED } from './shaped.ts';
 import { surfaceParts, surfaces } from './night-surfaces.ts';
 
 /** The street seen from under the ground, for everything flat and wet. */
-export const wet = { wetPicture: { value: null as Texture | null }, wetMatrix: { value: new Matrix4() }, wetOn: { value: 0 }, wetLevel: { value: 0 } };
+export const wet = { wetPicture: { value: null as Texture | null }, wetMatrix: { value: new Matrix4() }, wetOn: { value: 0 }, wetLevel: { value: 0 }, soaked: { value: 1 } };
 
 const v3 = (v: readonly number[]): string => `vec3(${v.map((c) => c.toFixed(4)).join(', ')})`;
 const inRooms = (rooms: readonly AreaRoom[], name: string, call: (r: AreaRoom) => readonly number[]): string => `const vec3 ${name}[${rooms.length}] = vec3[${rooms.length}](${rooms.map((r) => v3(call(r))).join(', ')});`;
@@ -18,7 +18,7 @@ const inRooms = (rooms: readonly AreaRoom[], name: string, call: (r: AreaRoom) =
 export const nightCommon = ({ id, rooms }: Area): string => /* glsl */ `
   uniform sampler2D wetPicture;
   uniform mat4 wetMatrix;
-  uniform float wetOn, wetLevel, time, waterSamples;
+  uniform float wetOn, wetLevel, soaked, time, waterSamples;
   ${LIGHT_PARS}
   ${GRAIN}
   ${RIPPLES}
@@ -188,8 +188,8 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
           else if (outside) {
             // Water stands where the ground is low, and in the joints. Everything else is only damp.
             float deep = cloudy(p * 0.23 + 3.0) * 0.8 + 0.28 * soft(p * 0.9) + 0.1 * (1.0 - rough);
-            pool = smoothstep(0.55, 0.64, deep + (low ? 0.0 : -0.06));
-            float damp = 0.55 + 0.45 * big;
+            pool = smoothstep(0.55, 0.64, deep + (low ? 0.0 : -0.06) - 0.45 * (1.0 - soaked));
+            float damp = (0.55 + 0.45 * big) * soaked;
             color *= mix(1.0, 0.5, damp);
             color = mix(color, color * 0.45, pool);
             rough = mix(mix(rough, rough * 0.42 + 0.06, damp), 0.025, pool);
@@ -217,7 +217,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
           // The picture from above has the lamps themselves. What the houses send back comes on top, and less of it close to their walls.
           vec3 bounced = n0.y > 0.5 ? mileHere(vPlace.xz) + mileAt(vPlace.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0) : airNight(vPlace + n0 * 0.1, n0);
         #else
-          vec3 bounced = texture2D(lightMap, vSheet).rgb;
+          vec3 bounced = faded(texture2D(lightMap, vSheet).rgb);
         #endif
         bounced = daylit(bounced, vPlace + n0 * 0.45, n0);
         // Bumps in light that comes from one side. The probes know which.
@@ -246,6 +246,7 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
       varying vec3 vPlace, vNormal, vPaint, vLight;
       varying vec2 vUv;
       flat varying int vKind;
+      flat varying float vOwn;
       ${nightCommon(area)}
 
       /** A room behind a pane, worked out from where you look in. */
@@ -302,8 +303,9 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
         } else if (vKind == 14) {
           // Gas in a tube: white where you look through the most of it.
           float core = pow(max(0.0, dot(n0, look)), 2.2);
-          glow = vPaint * 5.5 + (vPaint + 0.25 * max(vPaint.r, max(vPaint.g, vPaint.b))) * 5.0 * core;
-          if (fwidth(vPlace.x) + fwidth(vPlace.y) > 0.03) glow = vPaint * 7.0;
+          vec3 gas = wakeLoud(vPaint, vOwn);
+          glow = gas * 5.5 + (gas + 0.25 * max(gas.r, max(gas.g, gas.b))) * 5.0 * core;
+          if (fwidth(vPlace.x) + fwidth(vPlace.y) > 0.03) glow = gas * 7.0;
           color = vec3(0.05);
           rough = 0.1;
         } else if (vKind == 15) {
@@ -331,6 +333,7 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
           vec4 t = texture2D(art, vUv);
           // Lamps stand behind the sheet, and it is grimy at the rim.
           float lamp = 0.82 + 0.25 * soft(vPlace.yx * 2.4 + 3.0);
+          t.rgb = mix(t.rgb, wakeSheet(t.rgb, vOwn), loudness(t.rgb));
           glow = t.rgb * lamp * 2.3 * (vPaint * 0.4 + 0.6);
           color = t.rgb * 0.4;
           rough = 0.18;
@@ -386,7 +389,8 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
         }
         lean *= smoothstep(22.0, 5.0, far) * 0.9 + 0.1;
         vec3 n = normalize(n0 + right * lean.x + up * lean.y);
-        vec3 bounced = vLight.x < 0.0 ? air(vPlace, n) : daylit(vLight, vPlace + n0 * 0.2, n0);
+        // Below zero is the light in the air, and what lamps of its own add to it: how far it lies under -1.
+        vec3 bounced = vLight.x < 0.0 ? air(vPlace, n) + max(-vLight - 1.0, 0.0) : daylit(faded(vLight), vPlace + n0 * 0.2, n0);
         if (vLight.x >= 0.0 && (layer >= 0 || through > 0.0)) bounced *= clamp((air(vPlace + n0 * 0.2, n) + 0.004) / (air(vPlace + n0 * 0.2, n0) + 0.004), 0.3, 2.2);
         vec3 c = through > 0.0 ? woven(vPlace, n0, n, look, color, bounced, through) : lit(vPlace, n0, n, look, color, rough, metal, bounced, 0.0, 0.0);
         c += glow;

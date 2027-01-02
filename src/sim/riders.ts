@@ -28,8 +28,8 @@ export interface Hoists {
   comes(time: number, x: number, y: number, z: number): readonly Box[];
   /** The number of the one somebody stands in or on. */
   on(time: number, x: number, y: number, z: number): number | null;
-  /** How far up one goes between two moments. */
-  moved(hoist: number, from: number, to: number): number;
+  /** How far one goes between two moments, for somebody at a place on it. */
+  moved(hoist: number, from: number, to: number, x: number, z: number): readonly [x: number, y: number, z: number];
   seats(hoist: number): readonly Seat[];
   /** The two cradles nearest to somebody, or the two elevators, and how far they are. */
   near(time: number, x: number, y: number, z: number, lifts: boolean): readonly { i: number; far: number }[];
@@ -155,14 +155,19 @@ export function stepHoists(w: World): void {
   if (!hoists) return;
   const now = w.sky + w.tick * DT, before = now - DT, was = w.hoist;
   w.hoist = p.gone || p.flying || (!p.grounded && was === null) ? null : hoists.on(before, p.x, p.y, p.z);
-  if (w.hoist !== null) p.y += hoists.moved(w.hoist, before, now);
-  // Whoever jumps off keeps its speed.
-  else if (was !== null) p.vy += hoists.moved(was, before, now) / DT;
+  const gone = w.hoist ?? was;
+  if (gone !== null) {
+    const [x, y, z] = hoists.moved(gone, before, now, p.x, p.z);
+    if (w.hoist !== null) Object.assign(p, { x: p.x + x, y: p.y + y, z: p.z + z });
+    // Whoever jumps off keeps its speed.
+    else Object.assign(p, { vx: p.vx + x / DT, vy: p.vy + y / DT, vz: p.vz + z / DT });
+  }
   for (const o of w.people) {
     if (o.gone || o.rides || o.aboard || o.borne || !o.grounded || o.y < 8 || Math.abs(o.x - p.x) > 180 || Math.abs(o.z - p.z) > 180) continue;
     const on = hoists.on(before, o.x, o.y, o.z);
     if (on === null) continue;
-    o.y += hoists.moved(on, before, now);
+    const [x, y, z] = hoists.moved(on, before, now, o.x, o.z);
+    Object.assign(o, { x: o.x + x, y: o.y + y, z: o.z + z });
     o.post = { ...o.post, x: o.x, y: o.y, z: o.z };
   }
 }

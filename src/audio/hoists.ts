@@ -4,7 +4,7 @@ import { onSphere, panner, seenFrom, type Ears } from './space.ts';
 import { chain, filter, gain, noise, osc, percussive, sustained } from './synth.ts';
 
 /** A cradle or a glass elevator near you. `speed` is meters a second, up or down. */
-export interface Hoist { id: number; x: number; y: number; z: number; speed: number; cradle: boolean }
+export interface Hoist { id: number; x: number; y: number; z: number; speed: number; cradle: boolean; /** Of a crane: its winch, or the arc of somebody who welds. */ kind?: 'winch' | 'arc'; /** It beeps, since it comes down near people. */ warns?: boolean }
 
 /** Meters at which one is half as loud, and how little is still heard. */
 const REACH = 7, LEAST = 0.006;
@@ -15,6 +15,7 @@ export class HoistSounds {
   private readonly mixer: Mixer;
   private readonly voices = new Map<number, Voice>();
   private waited = Infinity;
+  private spits: AudioBuffer | null = null;
 
   constructor(mixer: Mixer) {
     this.mixer = mixer;
@@ -26,7 +27,7 @@ export class HoistSounds {
     this.waited = 0;
     const now = this.mixer.ctx.currentTime, keep = new Set<number>();
     for (const h of list) {
-      const at = seenFrom(ears, h.x, h.y, h.z), far = Math.max(0, Math.hypot(at.x, at.y, at.z) - 1.5), loud = 0.5 / (1 + (far / REACH) ** 2);
+      const at = seenFrom(ears, h.x, h.y, h.z), far = Math.max(0, Math.hypot(at.x, at.y, at.z) - 1.5), loud = 0.5 / (1 + (far / (h.kind ? REACH * 1.8 : REACH)) ** 2);
       if (loud < LEAST) continue;
       keep.add(h.id);
       if (!this.voices.has(h.id)) note(() => this.add(h, now));
@@ -35,6 +36,8 @@ export class HoistSounds {
       const { x, y, z } = onSphere(at), fast = Math.abs(h.speed), moves = fast > 0.04;
       [v.place.positionX.value, v.place.positionY.value, v.place.positionZ.value] = [x, y, z];
       v.level.gain.setTargetAtTime(loud, now, 0.08);
+      if (h.kind === 'arc') continue;
+      if (h.kind) { this.winch(h, v, now); continue; }
       v.runs.gain.setTargetAtTime(moves ? (h.cradle ? 0.16 : 0.08 + Math.min(1, fast / 6) * 0.2) : 0, now, moves ? 0.12 : 0.05);
       const low = h.cradle ? 92 * (h.speed > 0 ? 1 : 1.12) : 62 + Math.min(8, fast) * 15;
       v.turns.forEach((o, i) => o.frequency.setTargetAtTime(low * [1, 2.01, 5.03][i], now, 0.08));
@@ -48,10 +51,46 @@ export class HoistSounds {
     for (const [id, v] of this.voices) if (!keep.has(id)) this.drop(id, v);
   }
 
-  private add({ id, cradle }: Hoist, now: number): void {
-    const { ctx, sfx, reverb } = this.mixer, level = gain(ctx, 0), place = panner(ctx, { x: 0, y: 0, z: -1 }), runs = gain(ctx, 0), box = cradle ? filter(ctx, 'bandpass', 620, 0.8) : filter(ctx, 'lowpass', 520, 0.6);
+  /** The winch of a crane growls lower the heavier its work is, a chain clanks when it stops, and it beeps near people. */
+  private winch(h: Hoist, v: Voice, now: number): void {
+    const fast = Math.abs(h.speed), moves = fast > 0.04, low = (h.speed > 0 ? 52 : 60) + Math.min(4, fast) * 9;
+    v.runs.gain.setTargetAtTime(moves ? 0.13 + Math.min(1, fast / 4) * 0.15 : 0, now, moves ? 0.2 : 0.08);
+    v.turns.forEach((o, i) => o.frequency.setTargetAtTime(low * [1, 3.02, 7.1][i], now, 0.15));
+    if (v.moved && !moves) note(() => { this.clunk(v, now); this.clunk(v, now + 0.16); });
+    v.moved = moves;
+    if (!h.warns || now < v.wipes) return;
+    v.wipes = now + 0.96;
+    const { ctx } = this.mixer;
+    note(() => chain(osc(ctx, 'square', 1245, now, 0.3), filter(ctx, 'lowpass', 2600, 0.6), sustained(ctx, now, 0.05, 0.004, 0.2, 0.03), v.level));
+  }
+
+  /** An arc: mains hum chopped to pieces, and a hiss that spits. */
+  private arc(level: GainNode, now: number): OscillatorNode[] {
+    const { ctx } = this.mixer, spit = gain(ctx, 0.5), hiss = ctx.createBufferSource();
+    if (!this.spits) {
+      const long = ctx.sampleRate * 2, wave = (this.spits = ctx.createBuffer(1, long, ctx.sampleRate)).getChannelData(0);
+      let on = 1;
+      for (let i = 0; i < long; i++) {
+        if (i % 190 === 0) on = Math.random() < 0.34 ? 0.15 : 0.4 + Math.random() * 0.9;
+        wave[i] = (Math.random() * 2 - 1) * on;
+      }
+    }
+    [hiss.buffer, hiss.loop] = [this.spits, true];
+    chain(hiss, filter(ctx, 'bandpass', 4200, 0.5), spit, level);
+    hiss.start(now);
+    const hum = ctx.createOscillator();
+    [hum.type, hum.frequency.value] = ['sawtooth', 100];
+    chain(hum, filter(ctx, 'bandpass', 900, 0.7), gain(ctx, 0.16), level);
+    hum.start(now);
+    hum.addEventListener('ended', () => hiss.stop());
+    return [hum];
+  }
+
+  private add({ id, cradle, kind }: Hoist, now: number): void {
+    const { ctx, sfx, reverb } = this.mixer, level = gain(ctx, 0), place = panner(ctx, { x: 0, y: 0, z: -1 }), runs = gain(ctx, 0), box = cradle || kind ? filter(ctx, 'bandpass', kind ? 430 : 620, kind ? 0.5 : 0.8) : filter(ctx, 'lowpass', 520, 0.6);
     chain(level, place, sfx);
     chain(level, gain(ctx, 0.2), reverb);
+    if (kind === 'arc') return void this.voices.set(id, { level, place, runs, turns: this.arc(level, now), moved: false, wipes: 0 });
     chain(box, runs, level);
     const turns = ([['sawtooth', 1], [cradle ? 'square' : 'triangle', 0.5], ['triangle', cradle ? 0.3 : 0.12]] as const).map(([type, much], i) => {
       const o = ctx.createOscillator();

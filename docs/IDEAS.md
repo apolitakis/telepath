@@ -10,7 +10,7 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 
     Unproven until Alex plays: what nobody has felt yet
 
-## Round 36: what do you do against somebody who can do everything you can?
+## Round 37: what do you do against somebody who can do everything you can?
 
 Act one ends on a roof with Mako. Everybody you fought until then had a gun and a radio.
 
@@ -521,12 +521,24 @@ Alex asked for very light aviation readouts beside the minimap, a small version 
 | Idea | What you do and what it costs | Verdict |
 |---|---|---|
 | Three numbers in a column | Speed, altitude and heading as text | Dropped. It reads like a debug screen, and says nothing at a glance |
-| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap, and you see it move without reading it |
+| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap. Alex wants it as an easter egg, so it shows only when you fly fast, and nothing mentions it |
 | The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
 
-With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment
+A PULL UP warning before a crash came with it. Alex found it cute and had it removed. Unproven until Alex plays: whether finding them is a small surprise
 
-## Round 34: what stands in a district that stands nowhere else?
+## Round 34: what does running out feel like?
+
+Alex asked for health, for powers that go on without Focus, and for an end that loses the connection.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| The body pays | Press again with an empty ring, and the power is weaker and takes health | **Keep.** It's what Alex asked for, and it turns the last meter of every flight into a choice |
+| The color pays | Without Focus your powers take the color out of the street around you, and it stays gray for a while | Waiting. It fits the story, but it costs the city and not you |
+| The line pays | The strange one: every blow and every strain breaks up the picture a little, so you learn what the end looks like before it comes | **Keep,** small. Half a second after a hard blow, and every few seconds when you are nearly gone |
+
+Unproven until Alex plays: whether health without Focus is a temptation or only a mistake one makes
+
+## Round 35: what stands in a district that stands nowhere else?
 
 The sixteen towers are all in the square mile. Outside of it, a district is its houses, and nothing tells you from afar which one you are flying to. Alex: "propose some more distinct structures to go along with the different structures".
 
@@ -549,14 +561,14 @@ Verdict: all ten are sketches in their real places, `src/landmarks/drafts.ts`. A
 
 Verdict on The Vault, once one could walk in: the hall is cold and the shaft is the place. Looking up from its floor says what the Office does without a word. Granite outside read as wood and became concrete. Unproven: whether the climb is fun, since no person has done it.
 
-## Round 35: what does running out feel like?
+## Round 36: what does a city look like while it's being built?
 
-Alex asked for health, for powers that go on without Focus, and for an end that loses the connection.
+Every tower here is finished. Real cities always have a few that aren't, and their cranes are the first thing one sees of a skyline.
 
 | Idea | What you do and what it costs | Verdict |
 |---|---|---|
-| The body pays | Press again with an empty ring, and the power is weaker and takes health | **Keep.** It's what Alex asked for, and it turns the last meter of every flight into a choice |
-| The color pays | Without Focus your powers take the color out of the street around you, and it stays gray for a while | Waiting. It fits the story, but it costs the city and not you |
-| The line pays | The strange one: every blow and every strain breaks up the picture a little, so you learn what the end looks like before it comes | **Keep,** small. Half a second after a hard blow, and every few seconds when you are nearly gone |
+| Building sites with a crane that works | Seven empty lots get a frame of 13 to 30 floors with lamps, cloth, stairs and mess. The crane lifts one thing from the yard to the top and back, and carries you too. One can also walk out on its arm | **Keep.** It's a slow and grand way up for somebody whose Leap is still weak, and the frame is a climbing wall with no wrong way |
+| Take the crane driver | Whoever holds the driver's mind swings the load where they look | Waiting. It needs a crane that obeys, and the driver sits 100 meters up |
+| The load that nobody wants | The strange one: each crane lifts the same odd thing forever, a vending machine or an old tree, because nobody can decide where it goes. Its driver has thoughts about that | **Keep.** It costs nothing, answers why the load never changes, and is the joke one tells about the place |
 
-Unproven until Alex plays: whether health without Focus is a temptation or only a mistake one makes
+Unproven until Alex plays: whether anybody waits 15 seconds for a load when they could fly

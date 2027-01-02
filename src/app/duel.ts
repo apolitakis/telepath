@@ -33,6 +33,8 @@ export class Duel {
   /** Mako and you, and nobody else has anything to say. */
   on(w: World): boolean {
     const s = w.rival?.state;
+    // And for a moment after it, in which it is quiet.
+    if (this.done && this.next) return true;
     return s !== undefined && s !== 'gone' && (s !== 'waits' || here(w));
   }
 

@@ -73,6 +73,8 @@ async function withKeys(): Promise<void> {
   await until('Enter does not open the settings', () => document.querySelector('.tabs') !== null);
   await page.keyboard.press('KeyE');
   await until('E does not change the tab', () => window.telepath!.pages.tab === 'Controls');
+  // A menu ignores Esc for a fifth of a second after it opens, and a quick machine gets here sooner than that.
+  await page.waitForTimeout(250);
   await page.keyboard.press('Escape');
   await until('Esc does not lead back to the pause menu', () => window.telepath!.pages.open === 'pause' && !window.telepath!.controls.active);
   // Esc closes the menu too, also in a browser that keeps the mouse for a while after it.

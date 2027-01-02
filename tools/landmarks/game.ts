@@ -43,7 +43,7 @@ import os, sys
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 # Earth and grass under plants and the relief of pebbles under water.
-HALF = {'brown_mud_leaves_01-c': 512, 'brown_mud_leaves_01-n': 512, 'clean_pebbles-n': 512, 'leafy_grass-n': 512}
+HALF = {'brown_mud_leaves_01-c': 512, 'brown_mud_leaves_01-n': 512, 'clean_pebbles-n': 512, 'leafy_grass-n': 512, 'leafy_grass-c': 768}
 def one(job):
     name, to, side, quality = job
     out = '${small}/' + to + '.avif'

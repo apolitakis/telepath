@@ -198,7 +198,7 @@ export const LANDMARKS: readonly Landmark[] = [
       { name: 'Lobby', at: [-6, 1.7, 13], to: [8, 4.4, -4], fov: 80 },
       { name: 'Between Them', at: [0, 74, 46], to: [0, 96, 0], fov: 80, feet: [1, 105.7, 0] },
       { name: 'Skybridge', at: [-9.6, 105.7, -0.6], to: [6, 105.9, 0.8], fov: 78, feet: [1, 105.7, 0] },
-      { name: 'Red Star', at: [-14, 1.7, 7.5], to: [-32, 3.4, -4], fov: 80 },
+      { name: 'Red Star', feet: [-15, 1.7, 6], at: [-14, 1.7, 7.5], to: [-32, 3.4, -4], fov: 80 },
     ],
     spills: [[[0, 5, 20], 0, 26, 9, 0xffdcb0, 1.3], [[0, 5, -20], 180, 26, 9, 0xffdcb0, 1.3], [[-25.5, 5, 18], 0, 24, 9, 0xffc8b0, 1], [[25.5, 5, 18], 0, 24, 9, 0xd8e4ff, 1]],
   },

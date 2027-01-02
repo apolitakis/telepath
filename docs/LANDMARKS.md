@@ -1,6 +1,6 @@
 # Landmarks
 
-Towers to visit, each drawn from a real one, on a viewer page of their own. Alex liked the first six on 2 January 2027 and asked for ten more. All sixteen are on the viewer page. All but The Pair and Willow also stand in the game's city, and those two follow when the game's page has room, 1 to 2 MB each.
+Towers to visit, each drawn from a real one, on a viewer page of their own. Alex liked the first six on 2 January 2027 and asked for ten more. All sixteen are on the viewer page. All of them also stand in the game's city, 1 to 2 MB each.
 
 | Tower | Drawn from | Kept from the real one | Where you can go |
 |---|---|---|---|

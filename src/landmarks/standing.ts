@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Data3DTexture, DynamicDrawUsage, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
+  Box3, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Data3DTexture, DynamicDrawUsage, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
   Matrix4, Mesh, Sphere, Vector3, type Frustum, type IUniform, type Vector4,
 } from 'three';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
@@ -87,15 +87,16 @@ export class Standing {
     const [baked, copied] = [solid(uniforms, { baked: about.volumes.length > 0 }), solid(uniforms, { copied: true })];
     about.sections.forEach(({ name, reach, ball }, i) => {
       if (!(lists[`section${i} i`] as List).length) return;
-      const mesh = new Mesh(shape(lists, `section${i}`), baked);
-      mesh.frustumCulled = false;
+      const mesh = new Mesh(shape(lists, `section${i}`), baked), here = new Sphere(vec(ball), ball[3]);
+      // So that each of the six sides of a picture taken all around, and the mirror, leave out what lies elsewhere.
+      mesh.geometry.boundingSphere = here;
       this.group.add(mesh);
       const meshes = [mesh];
       // The streets around the towers on the viewer page have no light of their own, and are flat.
       const glow = lists[`section${i} e`] as Uint32Array | undefined;
       if (glow && reach >= 250 && mesh.geometry.index!.count > 9000) for (const how of LIGHTER.filter((l) => l.from < reach)) {
         const light = new Mesh(lighter(mesh.geometry, glow, how), baked);
-        light.frustumCulled = false;
+        light.geometry.boundingSphere = here;
         this.group.add(light);
         meshes.push(light);
       }
@@ -103,9 +104,10 @@ export class Standing {
     });
     const rows = rowsOf(lists.where as Float32Array);
     const [row, tint] = [rows, lists.tint as Uint8Array];
+    const spot = new Vector3();
     let from = 0;
-    about.parts.forEach(({ reach, many, far, size, name }, i) => {
-      const make = (g: BufferGeometry, count: number): Mesh => {
+    about.parts.forEach(({ reach, many, far, size, name, mid }, i) => {
+      const make = (g: BufferGeometry, count: number, around?: Sphere): Mesh => {
         const q = new InstancedBufferGeometry();
         q.index = g.index;
         for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a as BufferAttribute);
@@ -113,7 +115,7 @@ export class Standing {
         q.setAttribute('paint', new InstancedBufferAttribute(new Uint8Array(Math.max(1, count) * 4).fill(255), 4, true).setUsage(DynamicDrawUsage));
         q.instanceCount = 0;
         const mesh = new Mesh(q, copied);
-        mesh.frustumCulled = false;
+        if (around) q.boundingSphere = around; else mesh.frustumCulled = false;
         this.group.add(mesh);
         return mesh;
       };
@@ -124,7 +126,11 @@ export class Standing {
       const at = new Float32Array(many * 4);
       for (let k = 0; k < many; k++) at.set([row[0][(from + k) * 4 + 3] + home.x, row[1][(from + k) * 4 + 3], row[2][(from + k) * 4 + 3] + home.z], k * 4);
       const less = far === 'own' && many ? shape(lists, `part${i} far`) : null;
-      if (many) this.parts.push({ near: make(g, many), far: less && make(less, many), rough: less && PLANT.test(name) ? make(rough(less), many) : null, from, many, reach: far === 'same' ? 1e9 : far === 'own' ? Math.min(reach, 20 + size * 30) : reach, end: far === 'same' ? 1e9 : end, at, size });
+      // All copies of a part, as one ball.
+      const box = new Box3();
+      for (let k = 0; k < many; k++) box.expandByPoint(spot.set(at[k * 4] - home.x, at[k * 4 + 1], at[k * 4 + 2] - home.z));
+      const around = box.expandByScalar(size + Math.hypot(...mid)).getBoundingSphere(new Sphere());
+      if (many) this.parts.push({ near: make(g, many, around), far: less && make(less, many, around), rough: less && PLANT.test(name) ? make(rough(less), many, around) : null, from, many, reach: far === 'same' ? 1e9 : far === 'own' ? Math.min(reach, 20 + size * 30) : reach, end: far === 'same' ? 1e9 : end, at, size });
       for (const q of about.movers.filter((v) => v.part === name)) {
         const mesh = make(g, 1);
         (mesh.geometry as InstancedBufferGeometry).instanceCount = 1;

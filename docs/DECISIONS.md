@@ -401,7 +401,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Houses around the newer towers may be 1.6 times as high** as around the first six. By the old rule, a third of the middle would have stayed under 60 meters
 - **The Stack, Standing Forest, Eightfold and The Cocoon follow,** and around them houses may be 2.2 times as high. At 1.6, no ordinary tower in the square mile would have passed 211 meters, and at 3 one couldn't see The Stack from the next street
 - **Eightfold's highest ledge has openings in all four sides,** so a flyer lands there and looks down at the golden weight. The Cocoon's tip is open web, and one drops through it into the Silk Room
-- **The Pair and Willow wait,** since the game's page is almost full. They stand on the viewer page
+- **The Pair and Willow are the last two.** The bridge of The Pair is open in the middle of its lower floor, so one can fly in or straight through. Willow is an open net around four pods, and one flies between its strands
+- **Room for those two came from all sixteen files:** Zstandard instead of zlib, directions in steps of 9 hundredths, and the boxes of light in steps of 4.7 percent
 - **Moon Cage is a radio station that caught the moon,** and the moon glows by itself. Lit by lamps from outside it was a gray ball that nobody would have seen from the next street
 - **A place the game needs moves to another yard when a landmark takes its block,** as the batting center did for Hung House. Undo in `src/content/mile/plan.ts`
 - **Each has a strange way in.** One of the three holes in The Loop's floor has no glass, so you fly up into the hall from below. The Crown's club has a door to the ledge with the eagles

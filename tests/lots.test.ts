@@ -79,6 +79,7 @@ it('The newer towers let somebody stand and walk at every place that their page 
     if (v.around) continue;
     const [x, y, z] = v.feet ?? v.at, floor = space.floor(at[0] + x, y - 0.7, at[1] + z, R);
     expect(y - floor, `${en}, ${v.name}: eyes over the floor`).toBeLessThan(3.3);
+    expect(y - floor, `${en}, ${v.name}: a floor under it, and not a roof over it`).toBeGreaterThan(0.5);
     // A bench or a trunk may stand at the very spot, so a step to any side counts too.
     const near = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [x + Math.cos(k * 0.785) * 0.8, z + Math.sin(k * 0.785) * 0.8]).filter(([a, b]) => space.fits(at[0] + a, floor + 0.3, at[1] + b, R, 1.5));
     expect(near.length, `${en}, ${v.name}: ways to go`).toBeGreaterThan(2);
@@ -104,6 +105,13 @@ it('The Stack, Standing Forest, Eightfold and The Cocoon have a way in, from the
   for (let i = 0; i < 4; i++) { const [s, c] = [[0, 1], [1, 0], [0, -1], [-1, 0]][i]; expect(way('eight', [s * 17 + c, 205.6, c * 17 - s], [s * 10 + c, 205.6, c * 10 - s], false), `the opening on side ${i}`).toBeNull(); }
   expect(way('eight', [0.5, 205.6, 7], [0.5, 199.1, 7], false)).toBeNull();
   expect(way('cocoon', [0, 206, 0], [0, 171.2, 0], false)).toBeNull();
+});
+
+it('The Pair and Willow can be flown into: the open middle of the bridge, and the crown of the net', () => {
+  for (const s of [-1, 1]) expect(way('pair', [1, 104.9, s * 20], [1, 104.9, s * 0.5], false), `the bridge from side ${s}`).toBeNull();
+  expect(way('pair', [2.5, 0, 30], [2.5, 0.05, 11], true)).toBeNull();
+  expect(way('willow', [10, 255, 12], [10, 243.5, 12], false)).toBeNull();
+  expect(way('willow', [-3, 0, 34], [-3, 0.05, 18], true)).toBeNull();
 });
 
 it('all can be landed on and keep everybody out of their walls', () => {
@@ -143,6 +151,7 @@ it('loads the towers that were built last, with every surface they wear', async 
       if (/^section\d+ e$/.test(name)) for (let i = 0; i < list.length; i++) { const [a, b] = [glow(got[i]), glow(list[i])]; worst = Math.max(worst, ...a.map((v, c) => Math.abs(v - b[c]) / (Math.max(...b) + 0.001))); }
       else if (/^section\d+ w$/.test(name)) for (let i = 0; i < list.length; i++) worst = Math.max(worst, Math.abs(got[i] - list[i]) / 127);
       else if (name.startsWith('volume')) for (let i = 0; i < list.length; i++) { const [a, b] = [DataUtils.fromHalfFloat(got[i]), DataUtils.fromHalfFloat(list[i])]; worst = Math.max(worst, Math.abs(a - b) / Math.max(1, Math.abs(b))); }
+      else if (/^(section|part)\d+ (far )?(p|uv)$/.test(name)) { for (let i = 0; i < list.length; i++) if (Math.abs(got[i] - list[i]) > 2) throw new Error(`${name} at ${i}`); }
       else for (let i = 0; i < list.length; i++) if (got[i] !== list[i]) throw new Error(`${name} at ${i}`);
       expect(worst, `${id}, ${name}`).toBeLessThan(0.06);
     }

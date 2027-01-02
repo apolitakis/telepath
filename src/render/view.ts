@@ -22,6 +22,7 @@ import { loadHands } from './hand-skin.ts';
 import { loadPeople } from './real.ts';
 import { Hands, tempo } from './hands.ts';
 import { arriving } from './files.ts';
+import { loadLetters } from './signage.ts';
 import { everywhere, lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
@@ -29,7 +30,6 @@ import { NightCity } from './night-city.ts';
 import { ROOM_PROPS } from './rooms/index.ts';
 import { farBoxes } from '../content/mile/index.ts';
 import { mile } from '../content/mile/index.ts';
-import { MileStreets } from './mile-streets.ts';
 import { loadThings, Props, thing } from './things.ts';
 import { Mirror } from './mirror.ts';
 import { rings, tread } from './ripples.ts';
@@ -96,8 +96,6 @@ class Stage {
   readonly dressing = new Dressing();
   readonly doors: Doors;
   readonly props = new Props();
-  /** What stands in the streets around it, if there are any. */
-  streets: MileStreets | null = null;
   readonly shade = new Group();
   /** What never moves, and so shows in mirrors. */
   readonly standing: Object3D[];
@@ -251,11 +249,15 @@ export class View {
       night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, ROOM_PROPS), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
+      area.mile ? loadLetters() : null,
     ]);
     await this.holding('city');
     light();
     dress();
     if (next !== this.stage) this.change(next);
+    // Over the whole city one sees as far as the smog lets one.
+    this.camera.far = area.mile ? 5200 : 1500;
+    this.camera.updateProjectionMatrix();
     paintBlock(look, area, next.block);
     this.finish.wear(look.grade);
     this.finish.enter(area);
@@ -263,7 +265,7 @@ export class View {
     if (night) {
       this.furnish(next);
       const towers = [...area.towers.map((t) => ({ x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y1: (t.y ?? 0) + t.h })), ...area.boxes.filter((b) => !b.hidden && !b.clear)];
-      this.hours.enter(area, [...next.city!.shapes, next.block.geometry], area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky);
+      this.hours.enter(area, [...next.city!.shapes, next.block.geometry], area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky, next.city!.stream?.around);
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
       this.guns.arm();
@@ -284,11 +286,28 @@ export class View {
     if (!stage.city) {
       stage.city = new NightCity(this.renderer, stage.area);
       stage.city.group.add(stage.props.group);
-      if (stage.area.mile) stage.city.group.add((stage.streets = new MileStreets(stage.area)).group);
       stage.standing.push(stage.city.group);
       this.scene.add(stage.city.group);
     }
     stage.props.fill(stage.area.props, stage.dressing.things, stage.area.sheet.deep, stage.area.rooms);
+  }
+
+  /** Builds all of the city that one can see from here at once. */
+  settle(): void {
+    const stream = this.stage.city?.stream;
+    if (!stream) return;
+    stream.finish(this.camera.position, this.settings.things);
+    if (this.hours.follow(this.camera.position, stream.full, 1e6)) this.turned = true;
+  }
+
+  /** Goes to another part of the city and builds what stands there, a little at a time. `says` hears how much of it is done, 0 to 1. */
+  async arrive(x: number, y: number, z: number, says: (much: number) => Promise<void>): Promise<void> {
+    const stream = this.stage.city?.stream;
+    if (!stream) return;
+    this.camera.position.set(x, y, z);
+    const all = stream.arrive(this.camera.position, this.settings.things, 0);
+    for (let left = all; left > 0; left = stream.arrive(this.camera.position, this.settings.things, 50)) await says(1 - left / all);
+    if (this.hours.follow(this.camera.position, stream.full, 1e6)) this.turned = true;
   }
 
   /** What the light is like now, in four numbers. */
@@ -357,7 +376,7 @@ export class View {
       stage.props.update(camera.position, null, 0, 0.004);
       stage.city!.look(camera.position);
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      stage.streets?.update(camera.position, this.seen, this.wet.y, this.settings.things);
+      stage.city!.stream?.update(camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value);
     }
     renderer.setRenderTarget(this.finish.frame);
     const early = this.warmed ? [] : this.works.warm();
@@ -461,7 +480,7 @@ export class View {
     this.camera.rotation.set(eyes.pitch + Math.sin(seconds * 71) * rattle, eyes.yaw + Math.sin(seconds * 83) * rattle, eyes.roll, 'YXZ');
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
-    this.wet.y = wet.wetLevel.value = this.stage.area.wet(eyes.y, eyes.z);
+    this.wet.y = wet.wetLevel.value = this.stage.area.wet(eyes.y, eyes.z, eyes.x);
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
     this.hours.smog = [0.5, 1, 1.8][this.settings.smog];
@@ -536,6 +555,8 @@ export class View {
     if (!paint) return;
     this.renderer.info.reset();
     Bones.moved();
+    const { stream } = stage.city ?? {};
+    if (stream && this.hours.follow(this.camera.position, stream.full)) this.turned = true;
     if (this.night && this.turned) {
       this.hours.cast(this.renderer);
       if (this.sun.follow(this.hours)) this.shady = true;
@@ -572,7 +593,7 @@ export class View {
       stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
       stage.city!.look(this.camera.position, this.seen, this.wet.y);
       stage.city!.traffic.update(now, this.camera.position, this.seen, this.wet.y, this.settings.traffic);
-      stage.streets?.update(this.camera.position, this.seen, this.wet.y, this.settings.things);
+      stage.city!.stream?.update(this.camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value);
       this.soak();
       stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
     }

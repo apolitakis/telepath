@@ -13,6 +13,7 @@ Everything in the game that somebody else made, and where it came from. All of i
 
 | What | From |
 |---|---|
+| Surfaces `brick_wall_10`, `castle_brick_07`, `grey_roof_tiles`, `corrugated_iron_02`, `weathered_brown_planks`, on the houses of the districts | Poly Haven, `dl.polyhaven.org` |
 | Surfaces `Bricks060`, `Concrete008`, `Concrete028`, `Concrete034`, `DiamondPlate001`, `Fabric019`, `Fabric031`, `Marble012`, `Metal009`, `Metal041A`, `PaintedPlaster004`, `PaintedWood009C`, `Plastic010`, `Rubber004`, `Tiles132A`, `Wood048` | ambientCG, by way of npm `com.mavrodiev.asset-library` 1.4.0 |
 | Surfaces `clean_asphalt`, `rock_face_03` | Poly Haven, by way of the same package |
 | Surfaces `concrete_pavement_02`, `large_floor_tiles_02`, `plaster_grey_04` in 2K, and `covered_car` | Poly Haven, `dl.polyhaven.org` |
@@ -27,6 +28,14 @@ Everything in the game that somebody else made, and where it came from. All of i
 | Stone, steel, dishes, cloth, straps and punches under the bullets, in `public/sounds/hands.flac` | Kenney, Impact Sounds and RPG Audio, by way of npm `game-sound-effects` 0.2.6 |
 | Brass cases on the ground, in the same file | Anthousai on Freesound, 337234, 337235 and one more, by way of the same package |
 
+## Data that the city was planned with
+
+Counts only, in `docs/CITY-DATA.md`. Nothing of the data itself is in the game: no names, no outlines, no places.
+
+| What | From |
+|---|---|
+| Places, buildings, parks and street furniture of Manhattan and Tokyo, release 2026-12-16 | Overture Maps Foundation, overturemaps.org. Buildings and base map contain data from OpenStreetMap contributors (ODbL), places from Meta and Microsoft (CDLA Permissive 2.0) |
+
 ## Code
 
 | What | Where it's used | From |
@@ -36,3 +45,5 @@ Everything in the game that somebody else made, and where it came from. All of i
 ## Fonts (SIL Open Font License)
 
 The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Yuji Syuku, M PLUS Rounded 1c, Noto Sans JP and Noto Serif JP, the words on the big screens and the claim below them from Jost and Bodoni Moda, and the goods, posters and labels also from Anton, Bebas Neue, Kaisei Decol, Mochiy Pop One, Pacifico, Reggae One, Russo One, Shippori Mincho B1, Yuji Mai and Zen Antique, by way of npm `@fontsource`. The signs of the landmark towers also use Zen Kaku Gothic New, Limelight, Poiret One and Rampart One. Only pictures and outlines of the letters are in the game, no font files. The landmark page carries one small cut of Dela Gothic One for the towers' names, `src/landmarks/names.woff2`.
+
+The lettering of the city's shop signs, `public/screen/letters.webp`, is drawn from Noto Sans JP, Dela Gothic One, Reggae One, Yuji Boku, M PLUS Rounded 1c, DotGothic16, M PLUS 1p and Zen Antique.

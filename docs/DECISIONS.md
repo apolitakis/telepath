@@ -314,3 +314,14 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Things people leave there, no shops:** a fortune teller's table, a guitar without its player, binoculars, umbrellas to rent, a signpost whose last arm points to Yesterday
 - **The strange one is a shrine for whoever digs below the city,** at the end of the west arm. Two stone moles in red bibs guard it. It costs nothing and explains nothing
 - **Twenty-eight red paper lanterns hang around the hole over the crossing,** so that the ring is seen from the street and from the air. They are the one strong color up there
+## The city of 25 square miles
+
+- **Rules instead of files.** A tile of 400 meters is worked out from its place when you come near. That costs 6 MB instead of 95 GB, and the whole city fits on the page. Undo means baking, place by place
+- **Nine districts, not five,** since each costs one entry in a list. Alex's three examples are Canalside (Tribeca), High Garden (Chelsea) and Old Battery (the Financial District)
+- **The square mile stays as it was,** in the middle, with its own plan. Time trials, police and lessons go on there
+- **28 square miles of land in a harbor,** not a square that ends at a wall. Past the shore is water, and flying stops 300 meters out
+- **Shops follow what was measured.** Each picks its trade by what stands near it, with factors from 533,000 real places. No real names
+- **Signs are written, not painted.** Eight typefaces in one picture of letters, so that 300,000 shops can each have their own sign
+- **Streets without a number in crooked parts,** numbers everywhere else, and South Streets below 1st
+- **The map counts the shops in view,** since counting all of the city would take ten seconds. Undo with `tally` in `src/ui/citymap.ts`
+- **Flying cars grow in and shrink away where their street ends,** at the edge of the mile, instead of flying into houses. Undo with `ENDS`, `src/content/mile/size.ts`

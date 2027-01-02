@@ -1,6 +1,7 @@
 import type { Cells, Part, Wall } from './cells.ts';
 import { cage, cooler, laundry } from './housing.ts';
-import { dice, type Kit } from './kit.ts';
+import { HOUSE_PARTS } from './facades.ts';
+import { dice, plain, type Kit } from './kit.ts';
 import type { Make } from '../../../content/mile/tower.ts';
 
 /** How a tower's front is made. Each has a shape of its own for one bay of one floor, drawn in `PARTS`. */
@@ -12,18 +13,6 @@ type P3 = [number, number, number];
 /** Paint that takes the tower's own color. */
 const OWN = 0xffffff;
 
-/** Seen from far off, a box has no soft edges and its back is never seen. */
-const plain = (kit: Kit, near: boolean) => (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, soft = 0.012): void => {
-  if (near) kit.box(x0, y0, z0, x1, y1, z1, soft);
-  else {
-    const quad = (p: P3[], n: P3): void => kit.face(...p.map((q) => kit.vertex(...q, ...n)));
-    quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1]);
-    quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0]);
-    quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0]);
-    quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0]);
-    quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0]);
-  }
-};
 /** Turns what was drawn along z with x pointing out so that it hangs on a front. */
 const hung = (kit: Kit, x: number, y: number, z: number, what: () => void): void => kit.put(x, y, z, -90, what);
 
@@ -95,6 +84,7 @@ const balcony = (rail: 'bars' | 'sheet' | 'glass' | 'wall'): Part => ({
 
 /** Everything that is copied onto fronts. */
 export const PARTS: Record<string, Part> = {
+  ...HOUSE_PARTS,
   /** Curtain wall: a slim fin with a cap, a panel under the glass, rails above and below. */
   fine: {
     draw(kit, near) {

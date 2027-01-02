@@ -1,4 +1,4 @@
-import { BufferAttribute, HalfFloatType, FloatType, DataTexture, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, NearestFilter, RGBAFormat, Scene, Sphere, Vector3, WebGLRenderTarget, BufferGeometry, Color, Frustum, Matrix4, type IUniform, type PerspectiveCamera, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { Box3, BufferAttribute, HalfFloatType, FloatType, DataTexture, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, NearestFilter, RGBAFormat, Scene, Sphere, Vector3, WebGLRenderTarget, BufferGeometry, Color, Frustum, Matrix4, type IUniform, type PerspectiveCamera, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { roomPicture } from '../../lab/art/grow/glass.ts';
 import { smallOf, thing } from '../things.ts';
 import { BLOCKS_AT, FACTS, kitPaint, propPaint, shellPaint } from './paint.ts';
@@ -34,7 +34,9 @@ export class Rooms {
   private readonly picture = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, minFilter: NearestFilter, magFilter: NearestFilter });
   private readonly facts = new DataTexture(new Float32Array(FACTS * MOST * 4), FACTS, MOST, RGBAFormat, FloatType);
   private readonly factsAt: IUniform = { value: this.facts };
-  private readonly walls: Wall[] = [];
+  /** Walls by the part of the city that they came with, each part with the box around it. */
+  private readonly walls = new Set<{ all: Wall[]; box: Box3 }>();
+  private many = 0;
   private readonly real = new Map<string, Real>();
   private readonly free = Array.from({ length: MOST }, (_, i) => MOST - 1 - i);
   private readonly batches = new Map<string, Batch>();
@@ -46,6 +48,8 @@ export class Rooms {
   private wishes: Wish[] = [];
   private readonly last = new Vector3(1e9, 0, 0);
   private much = 1;
+  /** Walls came in since somebody last looked around. */
+  private fresh = false;
   private drawn = '';
   private dense = 0;
   private readonly from = new Vector3(1e9, 0, 0);
@@ -58,17 +62,27 @@ export class Rooms {
     this.scene.matrixWorldAutoUpdate = false;
   }
 
-  /** Takes in walls of windows, as `Windows` in glass.ts packs them. It only notes where they are. */
-  add(g: BufferGeometry): void {
+  /** Takes in walls of windows, as `Windows` in glass.ts packs them. It only notes where they are. What comes back forgets them again. */
+  add(g: BufferGeometry): () => void {
+    const all: Wall[] = [];
     const [p, n, cell, room, deep] = ['position', 'normal', 'cell', 'room', 'deep'].map((k) => g.getAttribute(k).array);
     for (let i = 0; i < p.length / 3; i += 4) {
       const kind = Math.round(room[i * 4 + 1]);
-      if (kind === 2) continue;
+      // Machines have no rooms, and a hall is one large one that the glass draws well enough.
+      if (kind === 2 || kind === 7) continue;
       const [a, b, c, d] = [0, 1, 2, 3].map((k) => new Vector3().fromArray(p, (i + k) * 3));
       const mid = a.clone().add(b).add(c).add(d).multiplyScalar(0.25);
-      this.walls.push({ id: this.walls.length, a, b, c, d, n: new Vector3().fromArray(n, i * 3), mid, round: Math.max(mid.distanceTo(a), mid.distanceTo(b), mid.distanceTo(c)), u: [cell[i * 4], cell[i * 4 + 4]], v: [cell[i * 4 + 1], cell[i * 4 + 13]], kind, seed: Math.trunc(room[i * 4]), awake: room[i * 4 + 2], deep: deep[i * 3], floor: cell[i * 4 + 3] });
+      all.push({ id: this.many++, a, b, c, d, n: new Vector3().fromArray(n, i * 3), mid, round: Math.max(mid.distanceTo(a), mid.distanceTo(b), mid.distanceTo(c)), u: [cell[i * 4], cell[i * 4 + 4]], v: [cell[i * 4 + 1], cell[i * 4 + 13]], kind, seed: Math.trunc(room[i * 4]), awake: room[i * 4 + 2], deep: deep[i * 3], floor: cell[i * 4 + 3] });
     }
-    this.last.x = 1e9;
+    const part = { all, box: new Box3().setFromArray(p) };
+    this.walls.add(part);
+    this.fresh = true;
+    return () => {
+      this.walls.delete(part);
+      const ids = new Set(all.map((w) => w.id));
+      for (const key of this.real.keys()) if (ids.has(Number(key.split(' ', 1)[0]))) this.leave(key);
+      this.wishes = this.wishes.filter((w) => !ids.has(w.wall.id));
+    };
   }
 
   /** 0 none, 1 the ones close by, 2 from further off. */
@@ -93,7 +107,7 @@ export class Rooms {
   /** Which rooms somebody at `eye` is close to. Everything is measured against the wall's own cells, so it costs nothing far away. */
   private around(eye: Vector3, reach: number): Wish[] {
     const out: Wish[] = [];
-    for (const w of this.walls) {
+    for (const { all, box } of this.walls) if (box.distanceToPoint(eye) < reach) for (const w of all) {
       if (w.mid.distanceTo(eye) > reach + w.round) continue;
       const off = v1.copy(eye).sub(w.a).dot(w.n);
       if (off < 0.02 || off > reach) continue;
@@ -230,7 +244,7 @@ export class Rooms {
 
   /** Gets every thing and its shaders ready, so that the first window you fly up to doesn't hold up the game. Gives what there is to draw. */
   warm(renderer: WebGLRenderer, camera: PerspectiveCamera): Scene[] {
-    if (!this.walls.length) return [];
+    if (!this.walls.size) return [];
     this.batch('shell');
     for (const what of [...Object.keys(KIT_PIECES), ...ROOM_PROPS]) for (const name of this.levelsOf(what).names) this.batch(name);
     for (const b of this.batches.values()) for (const m of b.meshes) m.visible = true;
@@ -266,11 +280,12 @@ export class Rooms {
   /** Furnishes what came near, a little every frame, and draws all rooms in view. Call it right before the city itself is drawn, at the same size. */
   draw(renderer: WebGLRenderer, camera: PerspectiveCamera, width: number, height: number): void {
     roomPicture.roomsFar.value = 0;
-    if (!this.much || !this.walls.length) return;
+    if (!this.much || !this.walls.size) return;
     const eye = camera.position;
     let reach: number = REACH[this.much];
     const moved = this.last.distanceToSquared(eye);
-    if (moved > 4) {
+    if (moved > 4 || this.fresh) {
+      this.fresh = false;
       // Whoever arrives from far away sees everything in place.
       const jumped = moved > 1600;
       this.last.copy(eye);

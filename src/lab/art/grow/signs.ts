@@ -4,7 +4,7 @@ import { growScreen, growSigns, type Sign } from './boards.ts';
 import { panel } from './glass.ts';
 import type { Kit } from './kit.ts';
 import type { Lamp } from './light.ts';
-import { board, glyph, neon } from './script.ts';
+import { board, neon, strokesOf } from './script.ts';
 
 const rad = Math.PI / 180;
 export function lamp(at: [number, number, number], yaw: number, wide: number, high: number, color: number, much: number, both = false): Lamp {
@@ -54,7 +54,7 @@ export function signs(kit: Kit, scene: Scene, renderer: WebGLRenderer): Signs {
     const [w, h] = noodle.size;
     kit.put(...noodle.at, noodle.yaw, () => {
       kit.use('worn', 0x1a1718).box(-w / 2, -h / 2, -0.16, w / 2, h / 2, 0, 0.02);
-      for (let i = 0; i < 5; i++) neon(kit, glyph(11 + i), -w / 2 + 0.35 + i * 1.02, -0.42, 0.84, 0.085, 0xff1f3a, 15, 0.0125);
+      for (let i = 0; i < 5; i++) neon(kit, strokesOf([...'記憶の銀行'][i]), -w / 2 + 0.35 + i * 1.02, -0.42, 0.84, 0.085, 0xff1f3a, 15, 0.0125);
       const x = w / 2 - 0.98;
       kit.use('polymer', 0xff9a3c, { glow: 11 });
       // A bowl with steam.
@@ -112,7 +112,7 @@ export function signs(kit: Kit, scene: Scene, renderer: WebGLRenderer): Signs {
     kit.use('rust');
     for (const k of [-0.4, 0, 0.4]) kit.box(-9, y + h * k - 0.04, z - 0.04, x - w / 2, y + h * k + 0.04, z + 0.04, 0.004).tube([[-9, y + h * k + 0.9, z], [x - w / 2, y + h * k, z]], 0.014, 6);
     for (const [turn, s] of [[0, 1], [180, -1]] as const) kit.put(x, y, z + s * 0.14, turn, () => {
-      for (let i = 0; i < 5; i++) neon(kit, glyph(80 + i), -0.52, 2.95 - i * 1.32, 1.04, 0.09, 0xffa01c, 14, 0.015);
+      for (let i = 0; i < 5; i++) neon(kit, strokesOf([...'終夜営業中'][i]), -0.52, 2.95 - i * 1.32, 1.04, 0.09, 0xffa01c, 14, 0.015);
       kit.use('polymer', 0xff4f8a, { glow: 10 });
       kit.tube([[-0.7, -4.4, 0.06], [0.7, -4.4, 0.06], [0.7, 4.4, 0.06], [-0.7, 4.4, 0.06], [-0.7, -4.4, 0.06]], 0.013, 7, 0.12);
       kit.use('polymer', 0xff4f8a, { glow: 13 }).tube([[0.45, -3.2, 0.09], [0.45, -3.75, 0.09], [-0.4, -3.75, 0.09]], 0.014, 7, 0.1).tube([[-0.2, -3.55, 0.09], [-0.42, -3.75, 0.09], [-0.2, -3.95, 0.09]], 0.014, 7);

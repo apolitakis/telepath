@@ -4,14 +4,16 @@ import { takeAround } from '../../../render/faces.ts';
 import { cloudedSky } from './air.ts';
 import { Cells, Copies, MOST_GLOWS, type CellSet, type Glow, type Wall } from './cells.ts';
 import { fabric, glowUniforms, type Photos } from './fabric.ts';
+import { CORNERS, dressHouse, HOUSE_SIZE } from './facades.ts';
 import { dressFront, PARTS, type Make } from './fronts.ts';
 import { base, windowGlass, Windows, type Front } from './glass.ts';
 import { dice, Kit } from './kit.ts';
 import { built, chamfer, makeOf, makeOfBlock, makeOfHouse, rect, stackOf, TOWER_PLANS, wings, type Built, type P2, type Thing } from '../../../content/mile/tower.ts';
+import { facadeOf, type HouseMake } from '../../../content/city/facade.ts';
 import type { House } from '../../../content/mile/plan.ts';
 import { roofThing } from './roofs.ts';
-import { glyph } from './script.ts';
-import { growRain } from './surfaces.ts';
+import { strokesOf, word } from './script.ts';
+import { growRain, type Skin } from './surfaces.ts';
 
 /**
  * Towers for a night city, a few hundred at a time, in three draws. Nothing here knows about the street corner: hand it a list and put what comes
@@ -41,10 +43,10 @@ export type Plan = (typeof PLANS)[number];
 
 /** How a tower's outside is built. */
 interface Style {
-  make: Make;
+  make: Make | HouseMake;
   bay: number;
   floor: number;
-  kind: 0 | 1 | 3;
+  kind: Front['kind'];
   awake: number;
   wall: number;
   /** Posts that stand out from the glass: every how many bays, how far, how wide. */
@@ -52,6 +54,8 @@ interface Style {
   /** The edge of every floor: every how many floors, how far out, how high. */
   slab: [every: number, out: number, high: number];
   metal: number;
+  /** Whether people look at it. */
+  street?: boolean;
 }
 const FINE: Style = { make: 'fine', bay: 1.5, floor: 4, kind: 0, awake: 0.42, wall: 0x2a3034, post: [1, 0.22, 0.07], slab: [1, 0.05, 0.22], metal: 0x5a5f64 };
 const HEAVY: Style = { make: 'heavy', bay: 3, floor: 3.9, kind: 0, awake: 0.34, wall: 0x1d2024, post: [1, 0.75, 0.55], slab: [1, 0.35, 0.8], metal: 0x77736b };
@@ -145,7 +149,8 @@ export class Builder {
         const top = this.wall(d, c, y1, y1 + 1, 1, bays, front, u);
         wall.top = { o: top.o, x: top.x, floors };
       }
-      dressFront(this.cells, wall, bays, floors, s.make, s.metal, s.wall, seed * 31 + i);
+      if (s.make in HOUSE_SIZE) dressHouse(this.cells, wall, bays, floors, s.make as HouseMake, s.metal, s.wall, seed * 31 + i, s.street ?? true);
+      else dressFront(this.cells, wall, bays, floors, s.make as Make, s.metal, s.wall, seed * 31 + i);
       this.corner(low, i, y0, y1, floors, s, lean ? high : null);
     }
     return bays;
@@ -153,6 +158,8 @@ export class Builder {
 
   /** A house of some floors: shops toward the street, flats or offices over them, blank walls where the next one leans on it. Its middle is where it stands. */
   house(h: House): void {
+    const how = facadeOf(h);
+    if (how) return this.local(h, how);
     const rnd = dice(h.seed * 53 + 29);
     const [w, d] = [(h.x1 - h.x0) / 2, (h.z1 - h.z0) / 2];
     const o = rect(w, d);
@@ -181,12 +188,110 @@ export class Builder {
     if (this.near) this.rim(o, h.top);
   }
 
-  private blank(a: P2, b: P2, y0: number, y1: number, tint: number): void {
+  /** A house in the manner of its district. */
+  private local(h: House, { how, wall, paint }: NonNullable<ReturnType<typeof facadeOf>>): void {
+    const [w, d] = [(h.x1 - h.x0) / 2, (h.z1 - h.z0) / 2];
+    const o = rect(w, d);
+    const [bay, floor] = HOUSE_SIZE[how.make];
+    const style: Style = { make: how.make, bay, floor, kind: how.kind, awake: how.awake, wall, post: [1, 0.1, how.make === 'iron' ? 0.3 : 0.12], slab: [1, 0.1, how.make === 'iron' || how.make === 'estate' ? 0.3 : 0.1], metal: paint };
+    const order = [2, 1, 0, 3];
+    let u = 0;
+    for (let i = 0; i < 4; i++) {
+      const what = h.sides[order[i]];
+      const [a, b] = [o[i], o[(i + 1) % 4]];
+      if (what === 'joined') this.blank(a, b, 0, h.top, how.bare === 'concrete' || how.bare === 'plaster' ? 0x6a665e : [0x7a6a5e, 0x6b6660, 0x86705f][h.seed % 3], how.bare);
+      else {
+        u += this.face(o, o, i, SHOPS, h.top, { ...style, street: what === 'street' }, h.seed * 7, 1, u);
+        if (what === 'street' && how.make !== 'shed') u += this.face(o, o, i, 0, SHOPS, { ...HEAVY, bay: 3.5, floor: SHOPS, awake: 0.7, wall: 0x2a2724 }, h.seed * 7 + 3, 0, u);
+        else this.blank(a, b, 0, SHOPS, wall, how.bare);
+      }
+      if (what !== 'joined' && how.cornice && this.near && !h.ridge) this.crown(a, b, h.top, paint);
+    }
+    if (h.ridge) this.ridge(h, h.ridge, how.make, wall, paint, w, d);
+    else {
+      this.lid(o, h.top, how.lid);
+      if (this.near) this.rim(o, h.top);
+    }
+  }
+
+  /** The cornice over a street. */
+  private crown(a: P2, b: P2, y: number, tint: number): void {
+    const many = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1])));
+    const wall = this.wall(a, b, y, y + 1, 1, many, { bay: 1, floor: 1, kind: 2, seed: 1, awake: 0, far: 1, wall: 0 }, 0);
+    for (let k = 0; k < many; k++) this.cells.hang('cornice', wall, k, 0, [1, 1], tint, 0, 0.12);
+  }
+
+  /** A roof with a slope, or several behind each other with daylight between them. */
+  private ridge(h: House, { kind, high, way }: NonNullable<House['ridge']>, make: HouseMake, wall: number, paint: number, w: number, d: number): void {
+    const { kit } = this;
+    const [long, half] = way === 'x' ? [w, d] : [d, w];
+    /** From along the ridge, across it, and up. */
+    const at = (s: number, t: number, y: number): [number, number, number] => (way === 'x' ? [s, h.top + y, t] : [t, h.top + y, s]);
+    const flat = (pts: [number, number, number][], toward: [number, number, number]): void => {
+      const [p, q, r] = pts.map((v) => new Vector3(...v));
+      const n = q.clone().sub(p).cross(r.clone().sub(p)).normalize();
+      const right = n.dot(new Vector3(...toward)) >= 0;
+      if (!right) n.negate();
+      kit.face(...(right ? pts : pts.toReversed()).map((v) => kit.vertex(...v, n.x, n.y, n.z)));
+    };
+    const side = (t: number, y = 0): [number, number, number] => (way === 'x' ? [0, y, t] : [t, y, 0]);
+    const end = (s: number): [number, number, number] => (way === 'x' ? [s, 0, 0] : [0, 0, s]);
+    const roof: Skin = make === 'shed' ? 'corrugated' : 'rooftile';
+    const tint = make === 'shed' ? [0x6a7070, 0x7a5a48, 0x59666a][h.seed % 3] : paint;
+    if (kind === 'gable') {
+      const over = make === 'shed' ? 0.3 : 0.55, drop = (high * over) / half, tip = 0.35;
+      for (const s of [-1, 1]) {
+        if (this.far) {
+          kit.use(roof, tint);
+          flat([at(-long - tip, s * (half + over), -drop), at(long + tip, s * (half + over), -drop), at(long + tip, 0, high), at(-long - tip, 0, high)], side(s, 1));
+          kit.use('wood', 0x3c3029);
+          flat([at(-long - tip, s * (half + over), -drop - 0.06), at(long + tip, s * (half + over), -drop - 0.06), at(long + tip, 0, high - 0.06), at(-long - tip, 0, high - 0.06)], side(-s, -1));
+          kit.use(make === 'shed' ? 'corrugated' : h.seed % 2 ? 'planks' : 'plaster', wall);
+          flat([at(s * long, -half, 0), at(s * long, half, 0), at(s * long, 0, high - 0.05)], end(s));
+        }
+        // The edge of the roof, piece by piece.
+        if (this.near && make !== 'shed') {
+          const [p, q] = [at(-long - tip, s * (half + over), 0), at(long + tip, s * (half + over), 0)];
+          const turned = (way === 'x') === (s > 0);
+          const [a, b]: P2[] = turned ? [[p[0], p[2]], [q[0], q[2]]] : [[q[0], q[2]], [p[0], p[2]]];
+          const many = Math.max(1, Math.round((long + tip) * 2));
+          const line = this.wall(a, b, h.top - drop, h.top - drop + 1, 1, many, { bay: 1, floor: 1, kind: 2, seed: 1, awake: 0, far: 1, wall: 0 }, 0);
+          for (let k = 0; k < many; k++) this.cells.hang('eave', line, k, 0, [1, 1], tint);
+        }
+      }
+      if (this.far) {
+        kit.use(roof, tint).tube([at(-long - tip, 0, high + 0.05), at(long + tip, 0, high + 0.05)], 0.14, 6);
+        // The boards along the gable, and the tile with a face at the end of the ridge.
+        if (make !== 'shed') for (const s of [-1, 1]) {
+          kit.use('wood', 0x3c3029);
+          for (const t of [-1, 1]) kit.tube([at(s * (long + tip), t * (half + over), -drop - 0.03), at(s * (long + tip), 0, high - 0.03)], 0.06, 4, 0, false);
+          kit.use('rooftile', tint).spin([[0, 0], [0.17, 0.02], [0.2, 0.2], [0.1, 0.42], [0, 0.46]], at(s * (long + tip), 0, 0)[0], h.top + high, at(s * (long + tip), 0, 0)[2], 8);
+        }
+      }
+      return;
+    }
+    if (!this.far) return;
+    const n = Math.max(1, Math.round((half * 2) / 9)), wide = (half * 2) / n;
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [-half + i * wide, -half + (i + 1) * wide];
+      kit.use(roof, tint);
+      flat([at(-long, a, 0), at(long, a, 0), at(long, b, high), at(-long, b, high)], side(-high, wide));
+      kit.use('corrugated', wall);
+      for (const s of [-1, 1]) flat([at(s * long, a, 0), at(s * long, b, 0), at(s * long, b, high)], end(s));
+      kit.use('zinc', 0x6a6e6d).tube([at(-long, b, high + 0.04), at(long, b, high + 0.04)], 0.09, 5);
+      // The steep side is glass.
+      const [p, q] = [at(-long, b, 0), at(long, b, 0)];
+      const [from, to]: [number, number][] = way === 'x' ? [[p[0], p[2]], [q[0], q[2]]] : [[q[0], q[2]], [p[0], p[2]]];
+      this.windows.pane(from, to, h.top, h.top + high, { bay: 3, floor: high, kind: 4, seed: h.seed * 3 + i, awake: 0.85, far: 1, wall: 0x3c4244, deep: 9 });
+    }
+  }
+
+  private blank(a: P2, b: P2, y0: number, y1: number, tint: number, skin: Skin = 'concrete'): void {
     if (!this.far) return;
     const { kit } = this;
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const [nx, nz] = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-    kit.use('concrete', tint);
+    kit.use(skin, tint);
     kit.face(kit.vertex(a[0], y0, a[1], nx, 0, nz), kit.vertex(b[0], y0, b[1], nx, 0, nz), kit.vertex(b[0], y1, b[1], nx, 0, nz), kit.vertex(a[0], y1, a[1], nx, 0, nz));
   }
 
@@ -212,7 +317,8 @@ export class Builder {
     if (turn > -0.45) return;
     const square = turn < -0.95;
     const way = square ? w : v.clone().add(w).normalize();
-    const size = { fine: 0.36, heavy: 1.06, black: 0.5, bands: 1.12, flats: 0.6, slabs: 0.3 }[s.make] * (square ? 1 : 0.8);
+    const [part, thick] = s.make in CORNERS ? CORNERS[s.make as HouseMake] : ['corner', { fine: 0.36, heavy: 1.06, black: 0.5, bands: 1.12, flats: 0.6, slabs: 0.3 }[s.make as Make]] as const;
+    const size = thick * (square ? 1 : 0.8);
     const { at } = this.kit;
     const step = (y1 - y0) / floors;
     const x = way.clone().transformDirection(at).multiplyScalar(size);
@@ -223,7 +329,7 @@ export class Builder {
       const from = new Vector3(q[0], y0 + j * step - (ledge ? 0.22 : 0), q[1]).applyMatrix4(at);
       const up = new Vector3(0, ledge ? 0.52 : step, 0);
       if (high) up.add(new Vector3(high[i][0] - a[0], 0, high[i][1] - a[1]).divideScalar(floors).transformDirection(at).multiplyScalar(Math.hypot(high[i][0] - a[0], high[i][1] - a[1]) / floors));
-      this.cells.add('corner', from, x, up, [i, j, 3, 0], s.make === 'flats' ? s.wall : s.metal, 2, [1, 1], size, true);
+      this.cells.add(part, from, x, up, [i, j, 3, 0], s.make === 'flats' || (s.make in CORNERS && s.make !== 'iron') ? s.wall : s.metal, 2, [1, 1], size, true);
     }
   }
 
@@ -257,14 +363,15 @@ export class Builder {
     this.kit.tube(pts, thick, 4, 0, false);
   }
 
-  /** A name in the city's script on a wall that faces +z, one character under the other or side by side. */
+  /** A name in Japanese on a wall that faces +z, one character under the other or side by side. */
   name(seed: number, many: number, x: number, y: number, z: number, size: number, tint: number, glow: number, down: boolean): void {
     if (!this.far) return;
     const { kit } = this;
-    for (let i = 0; i < many; i++) {
-      const [ox, oy] = down ? [x - size / 2, y - (i + 1) * size * 1.25] : [x + (i - many / 2) * size * 1.25, y - size];
+    const said = word(seed, many);
+    for (const [i, c] of said.entries()) {
+      const [ox, oy] = down ? [x - size / 2, y - (i + 1) * size * 1.25] : [x + (i - said.length / 2) * size * 1.25, y - size];
       kit.use('polymer', tint, { glow });
-      for (const s of glyph(seed + i)) kit.tube(s.map(([a, b]): [number, number, number] => [ox + a * size, oy + b * size, z]), size * 0.045, 4);
+      for (const s of strokesOf(c)) kit.tube(s.map(([a, b]): [number, number, number] => [ox + a * size, oy + b * size, z]), size * 0.045, 4);
     }
   }
 
@@ -450,8 +557,6 @@ export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
 
 export interface City {
   object: Group;
-  /** All walls of windows, for whoever furnishes rooms behind them. */
-  windows: BufferGeometry;
   /** Lets lamps blink, televisions flicker and clouds drift. */
   update(seconds: number): void;
   /** Brings out the edges of what is near `eye`. With `seen`, only of what is in view or lies in a wet ground at the height `mirror`. */
@@ -460,6 +565,8 @@ export interface City {
   lookAround(renderer: WebGLRenderer, scene: Scene, from: Vector3, side: number, face?: number): Texture;
   /** How much is drawn: 0 plain, 1 usual, 2 everything. */
   level(much: number): void;
+  /** Builds another part of the city, one house for every step, and shows it once it's whole. What comes back takes it away again. */
+  add(towers: readonly Tower[], houses: readonly House[]): Generator<void, () => void>;
   /** What was copied onto the fronts, and how often. */
   sums(): { part: string; copies: number; triangles: number }[];
   dispose(): void;
@@ -473,6 +580,8 @@ export interface More {
   houses?: readonly House[];
   /** Builds the details of a house only when somebody comes near it, as a city needs that is larger than one can see. */
   grows?: boolean;
+  /** Hears of every new mesh of windows, for whoever furnishes rooms behind them. What it gives back runs when they go. */
+  walls?: (windows: BufferGeometry) => () => void;
 }
 /** Something that gets its details when you are near: its ball, its outline in the large mesh, and what stands there instead of it. */
 interface Plot { x: number; y: number; z: number; r: number; make: () => void; from: number; many: number; now: { fine: Mesh | null; cells: CellSet } | null }
@@ -483,53 +592,79 @@ const SPARE = 5;
 /** How far every edge is drawn, and how far off posts, sills and balconies are real. In meters. */
 const REACH: readonly [near: number, mid: number][] = [[16, 60], [40, 180], [120, 420]];
 
+/** Towers and houses that come and go together. */
+interface Quarter { plots: Plot[]; meshes: Mesh[]; cells: CellSet; show: (p: Plot, on: boolean) => void; b: Builder }
+
 /** Builds the towers. The sky they stand in comes along unless `sky` is false. */
 export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky = true, more: More = {}): City {
   const rain = growRain(renderer);
   const glows = (more.glows ?? []).slice(0, MOST_GLOWS);
   const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rain.texture }, seconds: { value: 0 }, reach: { value: 0 }, reaches: { value: new Vector2() }, city: { value: null }, cityAt: { value: new Vector4() }, ...glowUniforms(glows) };
-  const b = new Builder(new Cells(glows));
   const copies = new Copies(PARTS, fabric(uniforms, true, more.photos));
-  const plots: Plot[] = [];
-  const grow = (x: number, z: number, r: number, y: number, close: boolean, make: () => void): void => {
-    [b.far, b.near] = [true, close && !more.grows];
-    // Whoever gets everything now needs no outline of it.
-    const rough = b.rough;
-    if (b.near) b.rough = new Kit();
-    const from = b.rough.size;
-    make();
-    if (close && more.grows) plots.push({ x, y, z, r, make, from, many: b.rough.size - from, now: null });
-    b.rough = rough;
-  };
-  for (const t of towers) grow(t.x, t.z, Math.hypot(t.wide, t.deep, t.high) / 2, (t.y ?? 0) + t.high / 2, (t.detail ?? 1) > 0, () => b.at(t.x, t.z, t.turn ?? 0, () => b.build(t)));
-  for (const h of more.houses ?? []) {
-    const [x, z] = [(h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2];
-    grow(x, z, Math.hypot(h.x1 - h.x0, h.z1 - h.z0, h.top) / 2, h.top / 2, true, () => {
-      b.at(x, z, 0, () => b.house(h));
-      // Their roofs are measured from the map's own middle.
-      b.at(0, 0, 0, () => b.things(h.things));
-    });
-  }
-  const object = new Group();
   const plain = fabric(uniforms, false, more.photos);
-  const outlines = new Mesh(b.rough.geometry(), plain);
-  const windows = b.windows.geometry();
-  object.add(new Mesh(windows, windowGlass(uniforms, true)), new Mesh(b.kit.geometry(), plain), outlines);
-  if (b.fine.count) object.add(new Mesh(b.fine.geometry(), plain));
-  if (sky) object.add(cloudedSky(uniforms));
-  copies.add(b.cells.pack());
-  object.add(copies.object);
-  const index = outlines.geometry.index!;
-  const whole = more.grows ? index.array.slice() : null;
-  const show = ({ from, many }: Plot, on: boolean): void => {
-    if (!many) return;
-    if (on) index.array.set(whole!.subarray(from, from + many), from);
-    else index.array.fill(0, from, from + many);
-    index.addUpdateRange(from, many);
-    index.needsUpdate = true;
+  const glass = windowGlass(uniforms, true);
+  const object = new Group();
+  const quarters = new Set<Quarter>();
+  /** Builds a part of the city in small steps, one house or tower each. */
+  function* raise(some: readonly Tower[], houses: readonly House[], grows: boolean): Generator<void, Quarter> {
+    const b = new Builder(new Cells(glows));
+    const plots: Plot[] = [];
+    const grow = (x: number, z: number, r: number, y: number, close: boolean, make: () => void): void => {
+      [b.far, b.near] = [true, close && !grows];
+      // Whoever gets everything now needs no outline of it.
+      const rough = b.rough;
+      if (b.near) b.rough = new Kit();
+      const from = b.rough.size;
+      make();
+      if (close && grows) plots.push({ x, y, z, r, make, from, many: b.rough.size - from, now: null });
+      b.rough = rough;
+    };
+    for (const t of some) {
+      grow(t.x, t.z, Math.hypot(t.wide, t.deep, t.high) / 2, (t.y ?? 0) + t.high / 2, (t.detail ?? 1) > 0, () => b.at(t.x, t.z, t.turn ?? 0, () => b.build(t)));
+      yield;
+    }
+    for (const h of houses) {
+      const [x, z] = [(h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2];
+      grow(x, z, Math.hypot(h.x1 - h.x0, h.z1 - h.z0, h.top) / 2, h.top / 2, true, () => {
+        b.at(x, z, 0, () => b.house(h));
+        // Their roofs are measured from the map's own middle.
+        b.at(0, 0, 0, () => b.things(h.things));
+      });
+      yield;
+    }
+    const meshes = [new Mesh(b.windows.geometry(), glass)];
+    yield;
+    meshes.push(new Mesh(b.kit.geometry(), plain));
+    yield;
+    const outlines = new Mesh(b.rough.geometry(), plain);
+    meshes.push(outlines);
+    if (b.fine.count) meshes.push(new Mesh(b.fine.geometry(), plain));
+    const index = outlines.geometry.index!;
+    const whole = grows ? index.array.slice() : null;
+    const show = ({ from, many }: Plot, on: boolean): void => {
+      if (!many) return;
+      if (on) index.array.set(whole!.subarray(from, from + many), from);
+      else index.array.fill(0, from, from + many);
+      index.addUpdateRange(from, many);
+      index.needsUpdate = true;
+    };
+    // What was collected is in the meshes now.
+    const cells = b.cells.pack();
+    [b.windows, b.kit, b.rough] = [new Windows(), new Kit(), new Kit()];
+    return { plots, meshes, cells, show, b };
+  }
+  const settle = (q: Quarter): (() => void) | undefined => {
+    quarters.add(q);
+    if (q.meshes.length) object.add(...q.meshes);
+    copies.add(q.cells);
+    return more.walls?.(q.meshes[0].geometry);
   };
+  const raised = raise(towers, more.houses ?? [], !!more.grows);
+  for (let step = raised.next(); ; step = raised.next()) if (step.done) { settle(step.value); break; }
+  if (sky) object.add(cloudedSky(uniforms));
+  object.add(copies.object);
   const away = (p: Plot, eye: Vector3): number => Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) - p.r;
-  const begin = (p: Plot): void => {
+  const begin = (p: Plot, { b, show }: Quarter): void => {
     [b.far, b.near, b.cells, b.fine] = [false, true, new Cells(glows), new Kit()];
     p.make();
     const fine = b.fine.count ? new Mesh(b.fine.geometry(), plain) : null;
@@ -538,7 +673,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
     copies.add(p.now.cells);
     show(p, false);
   };
-  const end = (p: Plot): void => {
+  const end = (p: Plot, { show }: Quarter): void => {
     copies.remove(p.now!.cells);
     if (p.now!.fine) {
       object.remove(p.now!.fine);
@@ -548,19 +683,25 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
     show(p, true);
   };
   const last = new Vector3(1e9, 0, 0);
-  let wanted: Plot[] = [];
+  let wanted: [p: Plot, q: Quarter][] = [];
+  /** Something was built since the nearest houses were last picked. */
+  let fresh = false;
   /** Brings the nearest houses their details, a little every frame. The first time it does all of them at once. */
   const tend = (eye: Vector3): void => {
-    if (!plots.length) return;
+    if (!more.grows) return;
     const jumped = last.distanceToSquared(eye) > 3600;
-    if (jumped || last.distanceToSquared(eye) > 36) {
+    if (jumped || fresh || last.distanceToSquared(eye) > 36) {
+      fresh = false;
       last.copy(eye);
       const reach = uniforms.reach.value as number;
-      for (const p of plots) if (p.now && away(p, eye) > reach + LATE) end(p);
-      wanted = plots.filter((p) => !p.now && away(p, eye) < reach + EARLY).toSorted((p, q) => away(q, eye) - away(p, eye));
+      wanted = [];
+      for (const q of quarters) for (const p of q.plots) {
+        if (!p.now) { if (away(p, eye) < reach + EARLY) wanted.push([p, q]); } else if (away(p, eye) > reach + LATE) end(p, q);
+      }
+      wanted.sort(([p], [q]) => away(q, eye) - away(p, eye));
     }
     const until = performance.now() + (jumped ? 1e5 : SPARE);
-    while (wanted.length && performance.now() < until) begin(wanted.pop()!);
+    while (wanted.length && performance.now() < until) begin(...wanted.pop()!);
   };
   let picture: WebGLCubeRenderTarget | null = null;
   let now = -1;
@@ -575,7 +716,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
   level(1);
   if (!more.grows) copies.look(new Vector3(0, 2, 0));
   return {
-    object, windows, level,
+    object, level,
     lookAround: (by, scene, from, side, face) => {
       const old = face !== undefined && picture?.width === side ? picture : null;
       const target = old ?? new WebGLCubeRenderTarget(side, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
@@ -596,6 +737,22 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
       copies.look(eye, seen, mirror);
     },
     sums: () => copies.sums,
+    *add(some, houses) {
+      const q = yield* raise(some, houses, true);
+      const forget = settle(q);
+      fresh = true;
+      return () => {
+        forget?.();
+        quarters.delete(q);
+        for (const p of q.plots) if (p.now) end(p, q);
+        wanted = wanted.filter(([, o]) => o !== q);
+        copies.remove(q.cells);
+        for (const m of q.meshes) {
+          object.remove(m);
+          m.geometry.dispose();
+        }
+      };
+    },
     dispose: () => {
       rain.dispose();
       copies.dispose();

@@ -1,19 +1,22 @@
 import {
   AdditiveBlending, BufferAttribute, Color, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MultiplyBlending, OrthographicCamera, RGBFormat, Scene, ShaderMaterial, UnsignedInt101111Type,
-  Vector4, WebGLRenderTarget, type Texture, type WebGLRenderer,
+  Vector2, Vector4, WebGLArrayRenderTarget, Vector3, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Area } from '../content/area.ts';
-import { frontsOf, HALF, mile } from '../content/mile/index.ts';
+import { CITY_DISTRICTS, CITY_HALF } from '../content/city/index.ts';
+import { frontsOf, HALF, type Mile } from '../content/mile/index.ts';
 import { placed } from '../content/district.ts';
 import { DAY_PARS, dayPictures, dayPlain } from './day.ts';
 
 /**
- * Light on the streets of the square mile. A bake of the whole map would take hours and a file no page could hold, so a picture of its ground
- * from above holds how much light falls where: every lamp, shop window and sign adds its own patch to it when the map opens. Walls, people and
- * things read the same picture, a step out from where they stand.
+ * Light on the streets of the city. A bake of the whole map would take weeks and files no page could hold, so a picture of its ground from above
+ * holds how much light falls where: every lamp, shop window and sign adds its own patch to it. Walls, people and things read the same picture,
+ * a step out from where they stand. It has two layers: a fine one around you, drawn again as you move on, and a coarse one of the whole city.
  */
 export const mileUniforms = {
   mileLight: { value: null as Texture | null },
+  /** The middle of its fine layer. */
+  mileMid: { value: new Vector2() },
   /** 1 on a map that has the mile around it. */
   mileOn: { value: 0 },
   /** The ground where baked light is better: x0, z0, x1, z1. */
@@ -21,20 +24,33 @@ export const mileUniforms = {
   ...dayPlain,
   ...dayPictures,
 };
-/** Meters that the picture shows, on each side. A little more than there is. */
-const SIDE = HALF * 2 + 64;
-/** The same for shaders. */
-export const MILE_SIDE = SIDE.toFixed(1);
+/** Meters that each layer shows, on each side. */
+const SIDE = HALF * 2 + 64, WIDE = CITY_HALF * 2 + 256;
+/** How far you go before the fine layer is drawn again around you, and the steps its middle moves by, so that nothing in it flickers then. */
+const FAR = 190, STEPS = SIDE / 128;
 
 /** Needs the shared block, or DAY_PLAIN. Everything here is the city's own light, which pales by day. */
 export const MILE_PARS = /* glsl */ `
   ${DAY_PARS}
-  uniform sampler2D mileLight;
+  precision highp sampler2DArray;
+  uniform sampler2DArray mileLight;
+  uniform vec2 mileMid;
   uniform float mileOn;
   uniform vec4 mileIn;
   /** 0 where baked light knows better, 1 out in the mile. */
   float mileOut(vec2 p) { vec2 d = max(mileIn.xy - p, p - mileIn.zw); return mileOn * smoothstep(-5.0, 1.0, max(d.x, d.y)); }
-  vec3 mileAt(vec2 p, float lod) { return textureLod(mileLight, p / ${MILE_SIDE} + 0.5, lod).rgb * dayHow.y; }
+  float mileEdge(vec2 a) { a = abs(a); return smoothstep(0.43, 0.49, max(a.x, a.y)); }
+  vec3 mileAt(vec2 p, float lod) {
+    vec2 a = (p - mileMid) / ${SIDE.toFixed(1)};
+    float edge = mileEdge(a);
+    vec3 c = edge < 1.0 ? textureLod(mileLight, vec3(a + 0.5, 0.0), lod).rgb : vec3(0.0);
+    return (edge > 0.0 ? mix(c, textureLod(mileLight, vec3(p / ${WIDE.toFixed(1)} + 0.5, 1.0), max(lod - ${Math.log2(WIDE / SIDE).toFixed(2)}, 0.0)).rgb, edge) : c) * dayHow.y;
+  }
+  /** The same as sharp as this pixel can show it. */
+  vec3 mileHere(vec2 p) {
+    vec2 a = (p - mileMid) / ${SIDE.toFixed(1)};
+    return mix(texture(mileLight, vec3(a + 0.5, 0.0)).rgb, texture(mileLight, vec3(p / ${WIDE.toFixed(1)} + 0.5, 1.0)).rgb, mileEdge(a)) * dayHow.y;
+  }
   /** What smog gives back of a whole city's light: warm from below, cold from above. */
   vec3 mileSmog(float y, float up) { return (mix(vec3(0.05, 0.039, 0.032) * exp(-max(y, 0.0) / 42.0), vec3(0.012, 0.0125, 0.0155), 0.5 + 0.5 * up) + 0.004) * dayHow.z; }
   /** Light in the air out there, on something that faces n. */
@@ -64,11 +80,13 @@ export interface Shining { at: { x: number; y: number; z: number }; yaw: number;
 
 /** Lamps out here are this much stronger than the crossing's, which has ten times as many other lights around it. */
 const LAMP = 2;
+/** What the busiest streets glow in, seen from far off. */
+const NEON = [0xff3f6a, 0x35c8ff, 0xffb13a, 0xff57d0, 0x5f8cff, 0x3dff9a];
 const WARM = [0xffd9a0, 0xe6f2ff, 0xffc489, 0xfff3da, 0xffe2b4, 0xd6ffe9];
 
-function patches(area: Area, signs: readonly Shining[]): Patch[] {
+/** What shines on the ground of one tile. Signs are only known where somebody is near, so without them the busiest parts get some color of their own. */
+function patches({ lamps, houses, props }: Mile, signs: readonly Shining[] | null, area: Area | null): Patch[] {
   const out: Patch[] = [];
-  const { lamps, houses, props } = mile();
   for (const { x, z, turn, color } of lamps) {
     const [u, v] = placed(x, z, turn, 0, 1.99);
     out.push({ line: [u, v, u, v], color: new Color(color).multiplyScalar((LAMP * 190 * 0.256) / Math.PI), high: 6.87, reach: 17, kind: 0, way: [0, 0] });
@@ -87,14 +105,15 @@ function patches(area: Area, signs: readonly Shining[]): Patch[] {
       const open = Math.sin(h.seed * 12.9 + i * 78.2 + k * 37.7) * 0.5 + 0.5;
       const [a, b] = [placed(x, z, turn, (k / n) * long, 0), placed(x, z, turn, ((k + 1) / n) * long, 0)];
       out.push({ line: [...a, ...b], color: new Color(WARM[(h.seed + k) % WARM.length]).multiplyScalar((h.quarter === 'works' ? 0.35 : 0.8) * (0.25 + open)), high: 2.6, reach: 11, kind: 1, way });
+      if (!signs && h.district && CITY_DISTRICTS[h.district].signs > 3) out.push({ line: [...a, ...b], color: new Color(NEON[(h.seed * 7 + k + i) % NEON.length]).multiplyScalar(0.22 * CITY_DISTRICTS[h.district].signs * open), high: 4, reach: 14, kind: 1, way });
     }
   });
-  for (const { at, yaw, wide, high, color, both } of signs) if (at.y < 24) {
+  for (const { at, yaw, wide, high, color, both } of signs ?? []) if (at.y < 24) {
     const a = (yaw * Math.PI) / 180;
     out.push({ line: [at.x, at.z, at.x, at.z], color: color.clone().multiplyScalar((wide * high) / Math.PI), high: at.y, reach: 7 + at.y * 1.6, kind: both ? 3 : 2, way: [Math.sin(a), Math.cos(a)] });
   }
   // What shines at the rim of the crossing reaches out of it.
-  for (const { at: [x, y, z], size, color, power, way, both } of area.shines) {
+  for (const { at: [x, y, z], size, color, power, way, both } of area?.shines ?? []) {
     if (y < 0 || y > 24 || (Math.abs(x) < 44 && Math.abs(z) < 36)) continue;
     const a = way === 'down' ? 0 : (way * Math.PI) / 180;
     out.push({ line: [x, z, x, z], color: new Color(color).multiplyScalar((size[0] * size[1] * power) / Math.PI), high: y, reach: way === 'down' ? 17 : 7 + y * 1.6, kind: way === 'down' ? 0 : both ? 3 : 2, way: [Math.sin(a), Math.cos(a)] });
@@ -110,14 +129,18 @@ function quads(many: number): InstancedBufferGeometry {
   return g;
 }
 
+/** Which piece of the ground a layer shows: its middle, and half of its side. Everything that draws into it shares this. */
+const view = { view: { value: new Vector3() } };
+let shade: ShaderMaterial | null = null, glow: ShaderMaterial | null = null;
+
 /** What keeps the light off the ground under it: half as wide, from back to front, and how much gets through. */
 const DARK: Record<string, readonly [half: number, back: number, front: number, through: number]> = {
   taxi: [0.95, -2.4, 2.4, 0.16], van: [0.9, -1.85, 1.85, 0.16], kei: [0.78, -1.7, 1.7, 0.16], coupe: [0.95, -2.25, 2.25, 0.16], dumpster: [1.3, 0, 1.4, 0.2], vending: [0.55, 0, 0.85, 0.3], battery: [0.65, 0, 1.2, 0.2], gas: [0.5, 0, 0.5, 0.3], tree: [1.6, -1.6, 1.6, 0.62],
   scooter: [0.4, -0.8, 0.8, 0.5], booth: [0.5, -0.5, 0.5, 0.4], bench: [0.9, -0.35, 0.35, 0.45], bags: [0.6, 0, 0.9, 0.3], crate: [0.5, -0.4, 0.5, 0.4],
 };
 /** The soft dark under cars, trees and bins, laid over the light. */
-function shadows(): Mesh {
-  const list = mile().props.filter((p) => DARK[p.file]);
+function shadows({ props }: Mile): Mesh {
+  const list = props.filter((p) => DARK[p.file]);
   const g = quads(list.length);
   const [at, size] = [new Float32Array(list.length * 4), new Float32Array(list.length * 4)];
   list.forEach((p, i) => {
@@ -126,17 +149,18 @@ function shadows(): Mesh {
   });
   g.setAttribute('at', new InstancedBufferAttribute(at, 4));
   g.setAttribute('size', new InstancedBufferAttribute(size, 4));
-  const mesh = new Mesh(g, new ShaderMaterial({
-    blending: MultiplyBlending, premultipliedAlpha: true, depthTest: false, depthWrite: false, transparent: true,
+  const mesh = new Mesh(g, (shade ??= new ShaderMaterial({
+    uniforms: view, blending: MultiplyBlending, premultipliedAlpha: true, depthTest: false, depthWrite: false, transparent: true,
     vertexShader: /* glsl */ `
       attribute vec4 at, size;
+      uniform vec3 view;
       varying vec2 vOn;
       flat varying vec4 vSize;
       void main() {
         vSize = size;
         vOn = mix(vec2(-size.x - 0.5, size.y - 0.5), vec2(size.x + 0.5, size.z + 0.5), position.xy);
         float s = sin(at.z), c = cos(at.z);
-        gl_Position = vec4((at.xy + vec2(vOn.x * c + vOn.y * s, -vOn.x * s + vOn.y * c)) / ${(SIDE / 2).toFixed(1)}, 0.0, 1.0);
+        gl_Position = vec4((at.xy + vec2(vOn.x * c + vOn.y * s, -vOn.x * s + vOn.y * c) - view.xy) / view.z, 0.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vOn;
@@ -146,15 +170,13 @@ function shadows(): Mesh {
         float in_ = smoothstep(-0.25, 0.45, x) * smoothstep(-0.25, 0.45, y);
         gl_FragColor = vec4(vec3(mix(1.0, vSize.w, in_)), 1.0);
       }`,
-  }));
+  })));
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   return mesh;
 }
 
-/** Draws the picture, `size` pixels wide. */
-export function shineMile(renderer: WebGLRenderer, area: Area, signs: readonly Shining[], size: number): void {
-  const list = patches(area, signs);
+function glows(list: readonly Patch[]): Mesh {
   const g = quads(list.length);
   const [line, tint, how] = [new Float32Array(list.length * 4), new Float32Array(list.length * 3), new Float32Array(list.length * 4)];
   list.forEach((p, i) => {
@@ -165,11 +187,12 @@ export function shineMile(renderer: WebGLRenderer, area: Area, signs: readonly S
   g.setAttribute('line', new InstancedBufferAttribute(line, 4));
   g.setAttribute('tint', new InstancedBufferAttribute(tint, 3));
   g.setAttribute('how', new InstancedBufferAttribute(how, 4));
-  const material = new ShaderMaterial({
-    blending: AdditiveBlending, depthTest: false, depthWrite: false, transparent: true,
+  const mesh = new Mesh(g, (glow ??= new ShaderMaterial({
+    uniforms: view, blending: AdditiveBlending, depthTest: false, depthWrite: false, transparent: true,
     vertexShader: /* glsl */ `
       attribute vec4 line, how;
       attribute vec3 tint;
+      uniform vec3 view;
       varying vec2 vAt;
       flat varying vec4 vLine, vHow;
       flat varying vec3 vTint;
@@ -177,7 +200,7 @@ export function shineMile(renderer: WebGLRenderer, area: Area, signs: readonly S
         vec2 lo = min(line.xy, line.zw) - how.y, hi = max(line.xy, line.zw) + how.y;
         vAt = mix(lo, hi, position.xy);
         vLine = line; vHow = how; vTint = tint;
-        gl_Position = vec4(vAt / ${(SIDE / 2).toFixed(1)}, 0.0, 1.0);
+        gl_Position = vec4((vAt - view.xy) / view.z, 0.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt;
@@ -196,24 +219,73 @@ export function shineMile(renderer: WebGLRenderer, area: Area, signs: readonly S
         else e = h * (vHow.z < 2.5 ? max(face, 0.0) : abs(face)) / (d2 * d2);
         gl_FragColor = vec4(vTint * e * k * k, 1.0);
       }`,
-  });
-  const mesh = new Mesh(g, material);
+  })));
   mesh.frustumCulled = false;
-  const scene = new Scene();
-  const dark = shadows();
-  scene.add(mesh, dark);
-  const target = new WebGLRenderTarget(size, size, { type: UnsignedInt101111Type, format: RGBFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
-  target.texture.anisotropy = 4;
-  const [before, color, alpha] = [renderer.getRenderTarget(), renderer.getClearColor(new Color()), renderer.getClearAlpha()];
-  renderer.setRenderTarget(target);
-  renderer.setClearColor(0, 1);
-  renderer.clear();
-  renderer.render(scene, new OrthographicCamera());
-  renderer.setRenderTarget(before);
-  renderer.setClearColor(color, alpha);
-  for (const m of [mesh, dark]) {
-    m.geometry.dispose();
-    (m.material as ShaderMaterial).dispose();
+  return mesh;
+}
+
+/** Keeps the picture. */
+export class CityLight {
+  private readonly renderer: WebGLRenderer;
+  private readonly target: WebGLArrayRenderTarget;
+  private readonly fine = new Scene();
+  private readonly coarse = new Scene();
+  private readonly camera = new OrthographicCamera();
+  private stale = true;
+
+  constructor(renderer: WebGLRenderer, size: number) {
+    this.renderer = renderer;
+    this.target = new WebGLArrayRenderTarget(size, size, 2, { type: UnsignedInt101111Type, format: RGBFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
+    this.target.texture.anisotropy = 4;
+    mileUniforms.mileLight.value = this.target.texture;
+    mileUniforms.mileMid.value.set(0, 0);
+    this.press(1, this.coarse, true);
   }
-  mileUniforms.mileLight.value = target.texture;
+
+  /** A tile near you, with its signs. What comes back takes its light away again. */
+  add(plan: Mile, signs: readonly Shining[], area: Area | null = null): () => void {
+    const own = [glows(patches(plan, signs, area)), shadows(plan)];
+    this.fine.add(...own);
+    this.stale = true;
+    return () => {
+      this.fine.remove(...own);
+      for (const m of own) m.geometry.dispose();
+      this.stale = true;
+    };
+  }
+
+  /** Tiles as the whole city sees them, for good. Hand it many at once: every call costs the same. */
+  widen(plans: readonly Mile[]): void {
+    const own = plans.flatMap((p) => [glows(patches(p, null, null)), shadows(p)]);
+    if (!own.length) return;
+    this.coarse.add(...own);
+    this.press(1, this.coarse, false);
+    this.coarse.clear();
+    for (const m of own) m.geometry.dispose();
+  }
+
+  /** Call it once a frame. Draws the fine layer again when you have gone far enough or something new has come. */
+  update(eye: Vector3): void {
+    const mid = mileUniforms.mileMid.value;
+    const gone = Math.max(Math.abs(eye.x - mid.x), Math.abs(eye.z - mid.y)) > FAR;
+    if (!gone && !this.stale) return;
+    this.stale = false;
+    if (gone) mid.set(Math.round(eye.x / STEPS) * STEPS, Math.round(eye.z / STEPS) * STEPS);
+    this.press(0, this.fine, true);
+  }
+
+  private press(layer: 0 | 1, scene: Scene, clean: boolean): void {
+    const { renderer } = this;
+    const mid = mileUniforms.mileMid.value;
+    view.view.value.set(layer ? 0 : mid.x, layer ? 0 : mid.y, (layer ? WIDE : SIDE) / 2);
+    const [before, color, alpha, auto] = [renderer.getRenderTarget(), renderer.getClearColor(new Color()), renderer.getClearAlpha(), renderer.autoClear];
+    renderer.autoClear = false;
+    renderer.setRenderTarget(this.target, layer);
+    renderer.setClearColor(0, 1);
+    if (clean) renderer.clear();
+    renderer.render(scene, this.camera);
+    renderer.setRenderTarget(before);
+    renderer.setClearColor(color, alpha);
+    renderer.autoClear = auto;
+  }
 }

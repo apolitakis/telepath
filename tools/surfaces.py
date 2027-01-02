@@ -13,8 +13,10 @@ from PIL import Image
 
 ALL = ('granite_tile_03 asphalt_02 concrete_wall_006 worn_plaster_wall dirty_concrete concrete_layers_02 rectangular_facade_tiles long_white_tiles '
        'worn_shutter metal_plate_02 rusty_painted_metal green_metal_rust dark_wooden_planks wood_table_worn hangar_concrete_floor dirty_carpet '
-       'dark_paneled_wood rusty_metal_04').split()
+       'dark_paneled_wood rusty_metal_04 brick_wall_10 castle_brick_07 grey_roof_tiles corrugated_iron_02 weathered_brown_planks').split()
 SHARP = {'granite_tile_03', 'asphalt_02', 'concrete_wall_006', 'worn_plaster_wall', 'dirty_concrete'}
+# Houses of the city wear these, and nobody stands with their nose on a roof.
+SMALL = {'castle_brick_07', 'grey_roof_tiles', 'corrugated_iron_02', 'weathered_brown_planks'}
 OUT = 'public/night'
 
 def fetch(name, kind):
@@ -36,7 +38,9 @@ def work(name):
         try: ao = fetch(name, 'ao')[..., 0]
         except Exception: ao = np.ones_like(rough)
     color = color * (0.35 + 0.65 * ao[..., None])
-    Image.fromarray((color * 255).astype(np.uint8)).save(f'{OUT}/{name}-c.webp', quality=80, method=6)
+    shown = Image.fromarray((color * 255).astype(np.uint8))
+    if name in SMALL: shown = shown.resize((1024, 1024), Image.LANCZOS)
+    shown.save(f'{OUT}/{name}-c.webp', quality=80, method=6)
     packed = Image.fromarray((np.dstack([normal[..., 0], normal[..., 1], rough]) * 255).astype(np.uint8))
     if name not in SHARP: packed = packed.resize((1024, 1024), Image.LANCZOS)
     packed.save(f'{OUT}/{name}-n.jpg', quality=84, subsampling=0)

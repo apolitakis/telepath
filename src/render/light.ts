@@ -242,8 +242,10 @@ export const LIGHT_PARS = /* glsl */ `
     vec3 at = from + way * min(far.x, min(far.y, far.z)) - roomEye;
     float out_ = mileOut(place.xz);
     // Out in the mile every street looks a little like the one in the picture, and is as bright as its own lamps.
-    vec3 seen = textureLod(around, mix(at, way, out_), rough * 6.0).rgb;
+    vec3 seen = textureLod(around, mix(at, way, out_), max(rough, 0.5 * out_) * 6.0).rgb;
     float open = mix(smoothstep(0.1, 0.45, dot(bounced, vec3(0.34))), smoothstep(0.01, 0.25, dot(bounced, vec3(0.34))) * 0.8, out_);
+    // And nothing up between the towers stands among them.
+    open *= mix(1.0, exp(-max(place.y - 8.0, 0.0) / 14.0), out_);
     // Under a roof, lamps make a place just as bright, but nothing in there can see the plaza.
     if (roofed(place)) open = 0.0;
     return mix(air(place, way), seen, open);
@@ -285,11 +287,18 @@ export const LIGHT_PARS = /* glsl */ `
   }
 
   /** Far over the city the smog has the color that the towers' own shaders give it, so that streets and houses fade into one. */
-  vec3 hazedTo(vec3 c, float far, vec3 way) {
-    vec3 smog = mix(haze, vec3(0.0615, 0.0625, 0.068), mileOn * smoothstep(50.0, 320.0, far)) * dayHow.z + daySmog(way);
-    return mix(c, smog, 1.0 - exp(-far * thick * dayHow.w));
+  vec3 hazedAt(vec3 c, float far, vec3 at) {
+    float out_ = mileOn * smoothstep(50.0, 320.0, far), through = thick;
+    vec3 way = (at - cameraPosition) / max(distance(at, cameraPosition), 1e-3), smog = haze;
+    if (out_ > 0.0) {
+      // Smog thins out going up, and high over the roofs it has the darker color of the sky behind it.
+      float k = (at.y - cameraPosition.y) / 95.0, low = exp(-max(cameraPosition.y, 0.0) / 95.0), mean = abs(k) < 1e-3 ? low : low * (1.0 - exp(-k)) / k;
+      through = mix(thick, 0.0027 * max(mean, 0.0) + 0.00045, out_);
+      smog = mix(haze, mix(vec3(0.0615, 0.0625, 0.068), vec3(0.030, 0.033, 0.040), smoothstep(0.02, 0.36, way.y)), out_);
+    }
+    return mix(c, smog * dayHow.z + daySmog(way), 1.0 - exp(-far * through * dayHow.w));
   }
-  #define hazed(c, far) hazedTo(c, far, normalize(vPlace - cameraPosition))
+  #define hazed(c, far) hazedAt(c, far, vPlace)
 `;
 
 export class Sun {

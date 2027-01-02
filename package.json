@@ -18,6 +18,7 @@
     "bake": "node tools/bake.ts",
     "sounds": "node tools/sounds.ts",
     "listen": "node tools/listen.ts",
+    "map": "node tools/map.ts",
     "lab": "node tools/lab.ts",
     "desktop": "node tools/desktop.ts"
   },

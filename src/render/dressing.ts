@@ -156,8 +156,9 @@ const VERTEX = /* glsl */ `
   flat varying int vKind;
   ${WIND}
   void main() {
-    vPlace = blown(position, paint.a * 0.5);
-    vNormal = normal;
+    // Nearly everything is in its place already. A big wheel is not.
+    vPlace = blown((modelMatrix * vec4(position, 1.0)).xyz, paint.a * 0.5);
+    vNormal = mat3(modelMatrix) * normal;
     vPaint = mix(paint.rgb / 12.92, pow((paint.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, paint.rgb));
     vLight = light;
     vUv = uv;

@@ -8,8 +8,10 @@ import { SHINE, SHINE_CITY, shared } from './skin.ts';
 export interface Front {
   bay: number;
   floor: number;
-  /** 0 offices behind curtain wall, 1 flats with punched windows, 2 a plant floor behind louvers, 3 flats with glass doors to a balcony. */
-  kind: 0 | 1 | 2 | 3;
+  /**
+   * 0 offices behind curtain wall, 1 flats with punched windows, 2 a plant floor behind louvers, 3 flats with glass doors to a balcony,
+   * 4 a loft with tall windows, 5 a brick house with sashes, 6 a wooden house, 7 a hall with a strip of glass under its eaves. */
+  kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
   seed: number;
   /** Part of the rooms with light on. */
   awake: number;
@@ -82,7 +84,11 @@ vec3 warmth(float t) { // 2700 to 6500 kelvin
   return mix(mix(vec3(1.0, 0.60, 0.27), vec3(1.0, 0.82, 0.62), smoothstep(0.0, 0.5, t)), vec3(0.80, 0.92, 1.0), smoothstep(0.5, 1.0, t));
 }
 /** The window in its cell, as parts of a bay and a floor: left, bottom, right, top. */
-vec4 opening(int kind) { return kind == 0 ? vec4(0.018, 0.20, 0.982, 0.985) : kind == 1 ? vec4(0.18, 0.30, 0.82, 0.86) : vec4(0.07, 0.03, 0.93, 0.84); }
+// 0 is a wall of glass, 1 a window of a flat, 2 none, 3 doors to a balcony. Then the tall windows of a loft, of a brick house, of a wooden one, and those under the eaves of a hall.
+vec4 opening(int kind) {
+  return kind == 0 ? vec4(0.018, 0.20, 0.982, 0.985) : kind == 1 ? vec4(0.18, 0.30, 0.82, 0.86) : kind == 4 ? vec4(0.13, 0.17, 0.87, 0.88)
+    : kind == 5 ? vec4(0.24, 0.20, 0.76, 0.80) : kind == 6 ? vec4(0.14, 0.30, 0.86, 0.78) : kind == 7 ? vec4(0.06, 0.60, 0.94, 0.86) : vec4(0.07, 0.03, 0.93, 0.84);
+}
 /** Most rooms are plain. One in thirty is a bar, a studio or somebody with a lamp they like. */
 vec3 mood(float a, float b) { return a > 0.033 ? vec3(1.0) : b < 0.3 ? vec3(1.3, 0.25, 0.75) : b < 0.55 ? vec3(0.25, 0.8, 1.2) : b < 0.8 ? vec3(1.4, 0.3, 0.2) : vec3(0.4, 1.1, 0.6); }
 RoomLight roomLight(int kind, ivec2 i, int sd, float awake) {
@@ -218,8 +224,14 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         } else if (kind != 2) {
           glass = bar(f.x, lo.x, hi.x, w.x) * bar(f.y, lo.y, hi.y, w.y);
           float mid = mix(lo.x, hi.x, more.x > 0.5 ? 0.5 : 0.34), fw = 0.035 / vSize.x, fh = 0.035 / vSize.y;
-          if (kind == 3) mid = mix(lo.x, hi.x, more.x > 0.5 ? 0.34 : 0.66);
+          if (kind >= 3) mid = kind == 3 ? mix(lo.x, hi.x, more.x > 0.5 ? 0.34 : 0.66) : mix(lo.x, hi.x, 0.5);
           frame = max(bar(f.x, mid - fw, mid + fw, w.x), max(1.0 - bar(f.x, lo.x + fw, hi.x - fw, w.x), 1.0 - bar(f.y, lo.y + fh, hi.y - fh, w.y)));
+          // Sashes meet halfway up. A loft has small panes, and so has a hall.
+          if (kind == 5) frame = max(frame * (1.0 - bar(f.x, mid - fw, mid + fw, w.x)), bar(f.y, mix(lo.y, hi.y, 0.5) - fh, mix(lo.y, hi.y, 0.5) + fh, w.y));
+          if (kind == 4 || kind == 7) {
+            vec2 g = (f - lo) / (hi - lo) * (kind == 4 ? vec2(4.0, 5.0) : vec2(6.0, 2.0)), gw = w / (hi - lo) * (kind == 4 ? vec2(4.0, 5.0) : vec2(6.0, 2.0)), p_ = abs(fract(g + 0.5) - 0.5);
+            frame = max(frame, max((1.0 - smoothstep(0.03, 0.03 + gw.x, p_.x)) * (1.0 - min(1.0, gw.x)), (1.0 - smoothstep(0.03, 0.03 + gw.y, p_.y)) * (1.0 - min(1.0, gw.y))) * 0.9);
+          }
           if (real < 1.0) room = inside(f * vSize - vec2(0.0, 0.25), d, vec2(vSize.x, vSize.y - 0.3), vDeep.x, lamp, tone, more, px, false);
           float cloth = more.y < 0.6 ? 1.0 : 0.0, open_ = more.z * 0.45, x = (f.x - lo.x) / (hi.x - lo.x);
           float over = cloth * (1.0 - bar(x, 0.5 - open_, 0.5 + open_, w.x / (hi.x - lo.x)));
@@ -258,11 +270,11 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         #endif
         vec3 pane_ = room * vec3(0.86, 0.95, 0.93) * (1.0 - mirror) + seen * mirror * vec3(0.92, 1.0, 1.02) + e * 0.018 * (0.4 + weather.g + weather.r);
         vec3 solid;
-        if (kind == 1 || kind == 3) {
+        if (kind != 0 && kind != 2) {
           float run = weather.r * 0.65 + 0.5 * weather.g; float drip = smoothstep(0.3, 0.0, f.y) * bar(f.x, lo.x, hi.x, 0.08) * 0.5;
           solid = wallColor * (1.0 - 0.65 * clamp(run + drip, 0.0, 1.0)) * e;
         } else solid = shade(vWorld, n, bent, v, wallColor * (1.0 - 0.5 * weather.r), 0.3, 0.0, 1.0, 1.4);
-        vec3 c = mix(solid, pane_, glass); c = mix(c, mix(solid, vec3(0.10, 0.10, 0.105) * e, float(kind == 1 || kind == 3)), frame * glass);
+        vec3 c = mix(solid, pane_, glass); c = mix(c, mix(solid, vec3(0.10, 0.10, 0.105) * e, float(kind != 0 && kind != 2)), frame * glass);
         // Posts and floor edges for towers far away: a lit cheek, a dark one, and the shadow they lay on the glass.
         float drawn = smoothstep(reach * 0.88, reach, distance(cameraPosition, vWorld) - 1.0);
         if (vDeep.y + vDeep.z > 0.0 && drawn > 0.0) {

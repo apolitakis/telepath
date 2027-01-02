@@ -39,7 +39,8 @@ function age(pen: Pen, rng: Rng, w: number, h: number, much = 1): void {
 
 function row(pen: Pen, rng: Rng, x: number, y: number, size: number, n: number, color: string, gap = 1.18): void {
   pen.strokeStyle = color;
-  for (let i = 0; i < n; i++) glyph(pen, x + i * size * gap, y, size, rng.int(40));
+  const from = rng.int(90);
+  for (let i = 0; i < n; i++) glyph(pen, x + i * size * gap, y, size, from + i);
 }
 
 export function night(pen: Pen): void {
@@ -133,7 +134,8 @@ export function night(pen: Pen): void {
       pen.save();
       pen.translate(x + w / 16 - 26, 24);
       pen.strokeStyle = ink;
-      for (let k = 0; k < 3; k++) glyph(pen, 0, k * 62, 52, rng.int(40));
+      const from = rng.int(90);
+      for (let k = 0; k < 3; k++) glyph(pen, 0, k * 62, 52, from + k);
       pen.restore();
       pen.fillStyle = ink;
       word(pen, String(6 + rng.int(14)), x + 30, h - 80, w / 8 - 60, 46);

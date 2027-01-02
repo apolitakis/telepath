@@ -109,7 +109,7 @@ function around(scene: Scene, l: Landmark): void {
     const [x, y, z] = s.at;
     if (!near(x, z, x, z, 80) || taken(x, z)) continue;
     const a = (s.yaw * Math.PI) / 180;
-    const c = new Color(s.color).multiplyScalar(s.kind === 'glow' ? 1.5 : 1);
+    const c = new Color(s.kind === 'tubes' || s.kind === 'lamps' ? s.ink : s.back).multiplyScalar(s.kind === 'paint' ? 0.2 : 1.5);
     for (const side of s.both ? [1, -1] : [1]) {
       const [ux, uz, o] = [(Math.cos(a) * s.wide * side) / 2, (-Math.sin(a) * s.wide * side) / 2, 0.14 * side];
       const [px, pz] = [x - cx + Math.sin(a) * o, z - cz + Math.cos(a) * o];

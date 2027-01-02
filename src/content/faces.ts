@@ -55,7 +55,9 @@ export function facesOf(boxes: readonly Box[], sheet: Sheet): { faces: Face[]; h
         };
         // A side pressed against something else is never seen.
         let seen = false;
-        const [nu, nv] = [Math.min(12, 2 + Math.ceil(u1 - u0)), Math.min(12, 2 + Math.ceil(v1 - v0))];
+        // The road of a whole tile is open only between its blocks, so there are more places to ask at. Where light is baked, this must stay as it was.
+        const asked = (long: number): number => Math.min(sheet.density ? 12 : Math.max(12, Math.ceil(long / 2)), 2 + Math.ceil(long));
+        const [nu, nv] = [asked(u1 - u0), asked(v1 - v0)];
         for (let a = 0; a < nu && !seen; a++) for (let c = 0; c < nv && !seen; c++) {
           seen = !inside(point(u0 + ((u1 - u0) * (a + 0.5)) / nu, v0 + ((v1 - v0) * (c + 0.5)) / nv, 0.01), b);
         }

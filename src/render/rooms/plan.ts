@@ -273,7 +273,7 @@ function mats(f: Furnisher, w: number, d: number, hang: number): void {
 }
 
 /** The pane in front of it, as parts of a bay and of a floor. The same as `opening` in glass.ts. */
-export const openingOf = (kind: number): readonly [x0: number, y0: number, x1: number, y1: number] => (kind === 0 ? [0.018, 0.2, 0.982, 0.985] : kind === 1 ? [0.18, 0.3, 0.82, 0.86] : [0.07, 0.03, 0.93, 0.84]);
+export const openingOf = (kind: number): readonly [x0: number, y0: number, x1: number, y1: number] => (kind === 0 ? [0.018, 0.2, 0.982, 0.985] : kind === 1 ? [0.18, 0.3, 0.82, 0.86] : kind === 4 ? [0.13, 0.17, 0.87, 0.88] : kind === 5 ? [0.24, 0.2, 0.76, 0.8] : kind === 6 ? [0.14, 0.3, 0.86, 0.78] : [0.07, 0.03, 0.93, 0.84]);
 
 /** Furnishes the room behind bays `from` to `to` of floor `j`. `x0` is how far its left wall is from the first bay's left side, in meters. */
 export function roomOf(kind: number, i: number, j: number, seed: number, awake: number, bay: number, floor: number, deep: number, from: number, to: number, x0 = 0): Room {

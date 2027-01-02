@@ -11,7 +11,9 @@ export type V2 = readonly [number, number];
 /** What things are made of. The order is the number the shader sees. */
 export const MATS = ['paint', 'metal', 'glass', 'cloth', 'lacquer', 'paper', 'concrete', 'leaf', 'cable', 'art', 'machine', 'wood', 'scales', 'pearl',
   // For the night: gas in glass tubes, panes with a room behind, printed light boxes, a moving screen, raw steel, rubber.
-  'neon', 'pane', 'lightbox', 'screen', 'steel', 'rubber', 'shutter', 'plaster', 'rust'] as const;
+  'neon', 'pane', 'lightbox', 'screen', 'steel', 'rubber', 'shutter', 'plaster', 'rust',
+  // For the districts: walls of brick, of boards and of sheet metal, and roofs of tile.
+  'brick', 'boards', 'sheet', 'kawara'] as const;
 /** Things that give light. The baker counts them on their own. */
 export const GLOWING: ReadonlySet<Mat> = new Set<Mat>(['neon', 'lightbox', 'screen']);
 export type Mat = (typeof MATS)[number];

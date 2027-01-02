@@ -32,7 +32,11 @@ for (const place of places) {
     document.querySelectorAll<HTMLElement>('body > :not(canvas)').forEach((e) => (e.style.visibility = 'hidden'));
     const eyes = { x, y, z, yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1];
     // Twice: the first one fetches what is near this place.
-    for (let i = 0; i < times; i++) view.draw(world, eyes, 100 + i * 3);
+    for (let i = 0; i < times; i++) {
+      view.draw(world, eyes, 100 + i * 3);
+      if (i < 2) view.settle();
+    }
+    view.draw(world, eyes, 100 + times * 3);
   }, { at: at.split(',').map(Number), hour: hour ? Number(hour) : null, times: process.env.MIRRORS ? 62 : 2 });
   await page.screenshot({ path: `out/eye/${name}.png` });
   const s = await page.evaluate(() => { const r = window.telepath!.view.renderer.info.render; return { calls: r.calls, k: Math.round(r.triangles / 1000) }; });

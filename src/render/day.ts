@@ -1,6 +1,7 @@
-import { Color, Data3DTexture, DepthTexture, DoubleSide, GLSL3, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter, OrthographicCamera, RGBAFormat, Scene, ShaderMaterial, Uniform, UnsignedByteType, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type BufferGeometry, type WebGLRenderer } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Data3DTexture, DepthTexture, DoubleSide, GLSL3, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter, OrthographicCamera, RGBAFormat, Scene, ShaderMaterial, Uniform, UnsignedByteType, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { hourAt, toSun } from '../content/hours.ts';
+import { whole } from '../content/mile/steps.ts';
 
 /**
  * Daylight over the night city. Nothing of it is baked for an hour: the lamps' light stays as it was baked, and the sun and the sky come on top.
@@ -141,19 +142,59 @@ export class Day {
     return true;
   }
 
-  /** The city whose walls stand in the sun's way, and the finer block of open sky that was baked for the map, if there is one. */
-  enter(area: Area, shapes: readonly BufferGeometry[], solids: readonly Solid[], own: Uint8Array | null): void {
+  /**
+   * The city whose walls stand in the sun's way, and the finer block of open sky that was baked for the map, if there is one. In a city larger
+   * than one picture, `around` knows what stands around any place, and `follow` moves with you.
+   */
+  enter(area: Area, shapes: readonly BufferGeometry[], solids: readonly Solid[], own: Uint8Array | null, around: Day['around'] = null): void {
     this.scene.clear();
-    for (const g of shapes) {
-      const m = new Mesh(g, flat);
-      m.frustumCulled = false;
-      m.matrixAutoUpdate = false;
-      this.scene.add(m);
-    }
-    this.middle.set(area.middle[0], 0, area.middle[1]);
+    for (const g of shapes) this.scene.add(still(g));
+    [this.area, this.solids, this.baked, this.around, this.job, this.full] = [area, solids, own, around, null, false];
     this.reach = area.mile ? 1060 : 420;
+    whole(this.move(area.middle[0], area.middle[1]));
+  }
+  private area: Area | null = null;
+  private solids: readonly Solid[] = [];
+  private baked: Uint8Array | null = null;
+  private around: ((x: number, z: number, reach: number) => readonly Solid[]) | null = null;
+  private job: Generator<void, void> | null = null;
+  private boxes: Mesh | null = null;
+  /** Everything around was there when it was last measured. */
+  private full = false;
+
+  /** Call it once a frame: moves the shadows and the open sky along, a few milliseconds at a time. `full` says that the whole city is there. Gives back true when they have moved. */
+  follow({ x, z }: { x: number; z: number }, full: boolean, spare = 3): boolean {
+    if (!this.around || dayPlain.dayHow.value.x <= 0) return false;
+    if (!this.job) {
+      if (Math.max(Math.abs(x - this.middle.x), Math.abs(z - this.middle.z)) < 380 && (this.full || !full)) return false;
+      this.full = full;
+      this.job = this.move(Math.round(x / 20) * 20, Math.round(z / 20) * 20);
+    }
+    const until = performance.now() + spare;
+    while (performance.now() < until) if (this.job.next().done) {
+      this.job = null;
+      return true;
+    }
+    return false;
+  }
+
+  private *move(x: number, z: number): Generator<void, void> {
+    const more = this.around?.(x, z, this.reach * 1.2) ?? [];
+    yield;
+    const all = [...this.solids.filter((s) => s.y1 > 2.5), ...more];
+    const boxes = this.around ? still(blocksOf(all)) : null;
+    yield;
+    const commit = yield* this.measure(this.area!, all, this.baked, x, z);
+    yield;
+    commit();
+    if (this.boxes) {
+      this.scene.remove(this.boxes);
+      this.boxes.geometry.dispose();
+    }
+    this.boxes = boxes;
+    if (boxes) this.scene.add(boxes);
+    this.middle.set(x, 0, z);
     this.drawn.set(0, -1, 0);
-    this.measure(area, solids, own);
   }
 
   /** Draws the shadows again when the sun has moved far enough since the last time. */
@@ -208,12 +249,13 @@ export class Day {
   private size: [number, number] = [1, 1];
   private own: Area['grids'] = [];
 
-  private measure(area: Area, solids: readonly Solid[], own: Uint8Array | null): void {
+  private *measure(area: Area, solids: readonly Solid[], own: Uint8Array | null, mx: number, mz: number): Generator<void, () => void> {
     const half = area.mile ? 850 : 260;
     const cell = area.mile ? 5 : 4;
     const n = Math.ceil((half * 2) / cell);
-    const at = [this.middle.x - half, this.middle.z - half] as const;
-    const mile = openSky(solids, at, cell, n);
+    const at = [mx - half, mz - half] as const;
+    const mile = yield* openingSky(solids, at, cell, n);
+    yield;
     const { grids } = area;
     const [{ nx, ny }] = grids;
     const layers = own ? own.length / (nx * ny * 4) : 0;
@@ -221,27 +263,50 @@ export class Day {
     const all = new Uint8Array(w * h * d * 4).fill(128);
     for (let z = 0; z < n; z++) for (let y = 0; y < LAYERS; y++) all.set(mile.subarray((z * LAYERS + y) * n * 4, (z * LAYERS + y + 1) * n * 4), (z * h + y) * w * 4);
     if (own) for (let z = 0; z < layers; z++) for (let y = 0; y < ny; y++) all.set(own.subarray((z * ny + y) * nx * 4, (z * ny + y + 1) * nx * 4), ((n + 1 + z) * h + y) * w * 4);
-    [this.open, this.size, this.own] = [all, [w, h], grids];
-    dayPictures.dayOpen.value?.dispose();
     const t = new Data3DTexture(all, w, h, d);
     t.format = RGBAFormat;
     t.type = UnsignedByteType;
     t.minFilter = t.magFilter = LinearFilter;
     t.needsUpdate = true;
-    dayPictures.dayOpen.value = t;
-    dayPlain.dayAt.value.set(at[0], at[1], cell, HIGH);
-    dayPlain.dayMany.value.set(n, LAYERS, n, own ? 1 : 0);
+    return () => {
+      [this.open, this.size, this.own] = [all, [w, h], grids];
+      dayPictures.dayOpen.value?.dispose();
+      dayPictures.dayOpen.value = t;
+      dayPlain.dayAt.value.set(at[0], at[1], cell, HIGH);
+      dayPlain.dayMany.value.set(n, LAYERS, n, own ? 1 : 0);
+    };
   }
 }
 
+function still(g: BufferGeometry): Mesh {
+  const m = new Mesh(g, flat);
+  m.frustumCulled = false;
+  m.matrixAutoUpdate = false;
+  return m;
+}
+/** Boxes without a floor, in one mesh. */
+function blocksOf(solids: readonly Solid[]): BufferGeometry {
+  const place = new Float32Array(solids.length * 24), index = new Uint32Array(solids.length * 30);
+  solids.forEach(({ x0, z0, x1, z1, y0 = -3, y1 }, i) => {
+    place.set([x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1], i * 24);
+    index.set([4, 7, 6, 4, 6, 5, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0].map((k) => k + i * 8), i * 30);
+  });
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(place, 3));
+  g.setIndex(new BufferAttribute(index, 1));
+  return g;
+}
+
 /** Anything that keeps the sky out, as an upright box. */
-export interface Solid { x0: number; z0: number; x1: number; z1: number; y1: number }
+export interface Solid { x0: number; z0: number; x1: number; z1: number; y1: number; y0?: number }
 
 /**
  * How open the sky is over a city of boxes: for every cell, how high the houses stand in sixteen directions. Four numbers a cell, as light from
  * an even sky falls on a surface that faces n: the first plus the other three along n.
  */
-export function openSky(solids: readonly Solid[], [ax, az]: readonly [number, number], cell: number, n: number): Uint8Array {
+export const openSky = (solids: readonly Solid[], at: readonly [number, number], cell: number, n: number): Uint8Array => whole(openingSky(solids, at, cell, n));
+/** The same in small steps. */
+function* openingSky(solids: readonly Solid[], [ax, az]: readonly [number, number], cell: number, n: number): Generator<void, Uint8Array> {
   const tops = new Float32Array(n * n);
   for (const s of solids) {
     if (s.y1 < 2.5) continue;
@@ -258,6 +323,7 @@ export function openSky(solids: readonly Solid[], [ax, az]: readonly [number, nu
     const [dx, dz] = [Math.cos(a), Math.sin(a)];
     const offs = steps.map((s) => [Math.round(dx * s), Math.round(dz * s), 1 / (s * cell)] as const);
     for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) {
+      if (i === 0 && k % 16 === 15) yield;
       most.fill(0);
       for (const [ox, oz, over] of offs) {
         const [x, z] = [i + ox, k + oz];
@@ -285,6 +351,7 @@ export function openSky(solids: readonly Solid[], [ax, az]: readonly [number, nu
   const held = (i: number, j: number, k: number): boolean => tops[k * n + i] > heights[j] + 0.5;
   const out = new Uint8Array(sums.length);
   for (let k = 0; k < n; k++) for (let j = 0; j < LAYERS; j++) for (let i = 0; i < n; i++) {
+    if (i + j === 0 && k % 16 === 15) yield;
     const o = ((k * LAYERS + j) * n + i) * 4;
     let [a, b, c, d] = [sums[o], sums[o + 1], sums[o + 2], sums[o + 3]];
     if (held(i, j, k)) {

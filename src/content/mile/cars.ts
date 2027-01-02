@@ -1,5 +1,5 @@
 import { DECK_TOP, ROAD } from '../district.ts';
-import { HALF } from './size.ts';
+import { ENDS, HALF } from './size.ts';
 import type { Prop, Tower } from '../night.ts';
 import type { Box } from '../shape.ts';
 import { KINDS_OF_FLYER, landedBoxes, someCoat, someFlyer, type FlyerId, type Landed, type Stop } from '../traffic.ts';
@@ -8,8 +8,8 @@ import type { Built } from './tower.ts';
 import { dice } from './tower.ts';
 
 /** Where cars stand in the square mile: along every curb, in the parking lots, on flat roofs and on the landing rings of towers. Some come and go. */
-export interface Cars { props: Prop[]; landed: Landed[]; stops: Stop[] }
-export const newCars = (): Cars => ({ props: [], landed: [], stops: [] });
+export interface Cars { props: Prop[]; landed: Landed[]; stops: Stop[]; /** Nobody comes or goes here. */ still?: boolean }
+export const newCars = (still = false): Cars => ({ props: [], landed: [], stops: [], still });
 
 /** The ones that still have wheels: their length and half their width. */
 const WHEELS: readonly (readonly [file: string, share: number, long: number, half: number])[] = [['taxi', 0.4, 4.7, 0.86], ['kei', 0.24, 3.3, 0.7], ['van', 0.2, 3.5, 0.76], ['coupe', 0.16, 4.4, 0.87]];
@@ -33,7 +33,7 @@ export function parkAlong(out: Cars, rnd: () => number, s: Street, side: -1 | 1,
   for (let a = from + 8 + rnd() * 5; a < to - 8;) {
     const flies = rnd() < 0.58;
     const [file, , long, half] = wheels(rnd());
-    const kind = someFlyer(rnd(), s.road > 6 ? [] : ['tram']);
+    const kind = someFlyer(rnd(), s.road > 6 && !out.still ? [] : ['tram']);
     const size = flies ? longOf(kind) : long;
     a += size / 2;
     if (a + size / 2 > to - 8) break;
@@ -44,10 +44,10 @@ export function parkAlong(out: Cars, rnd: () => number, s: Street, side: -1 | 1,
     else {
       const coat = someCoat(kind, rnd());
       // Buses don't park.
-      if (kind === 'tram' || rnd() < 0.2) {
+      if (!out.still && (kind === 'tram' || rnd() < 0.2)) {
         out.stops.push({
           kind, coat, at: spot, turn: drive, aside: -3.1, steep: false, up: way === 'ns' ? 21 : 32.5, lane: Math.min(3.8, s.road - 2.4) - off,
-          from: HALF + 150 + a * ahead, to: HALF + 150 - a * ahead, speed: 15 + rnd() * 5, wait: kind === 'tram' ? 16 + rnd() * 10 : 24 + rnd() * 50, phase: rnd(),
+          from: HALF + 150 + a * ahead, to: HALF + 150 - a * ahead, speed: 15 + rnd() * 5, wait: kind === 'tram' ? 16 + rnd() * 10 : 24 + rnd() * 50, phase: rnd(), ends: ENDS[way],
         });
       } else out.landed.push({ kind, coat, at: spot, turn: drive, lit: litOf(kind, rnd()) });
     }
@@ -103,9 +103,9 @@ export function parkRoofs(out: Cars, houses: readonly House[], builtOf: (t: Towe
       const first = Math.floor(r() * 4) * 90;
       const turn = over(0) < over(90) ? (first < 180 ? 0 : 180) : first < 180 ? 90 : -90;
       const up = over(Math.abs(turn) === 90 ? 90 : 0);
-      if (k < 0.62 && up < y + 110) {
+      if (k < 0.62 && up < y + 110 && !out.still) {
         const along = Math.abs(turn) === 90 ? x : z, dir = turn === 0 || turn === 90 ? 1 : -1, end = HALF + 150;
-        out.stops.push({ kind, coat, at: [x, y, z], turn, aside: 0, lane: 0, steep: true, up, from: end + along * dir, to: end - along * dir, speed: 20 + r() * 6, wait: 30 + r() * 60, phase: r() });
+        out.stops.push({ kind, coat, at: [x, y, z], turn, aside: 0, lane: 0, steep: true, up, from: end + along * dir, to: end - along * dir, speed: 20 + r() * 6, wait: 30 + r() * 60, phase: r(), ends: Math.abs(turn) === 90 ? ENDS.ew : ENDS.ns });
       } else if (k < 0.9) {
         out.landed.push({ kind, coat, at: [x, y, z], turn: first, lit: litOf(kind, r()) });
       }

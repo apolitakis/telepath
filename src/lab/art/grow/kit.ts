@@ -267,3 +267,16 @@ export function dice(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Seen from far off, a box has no soft edges and its back is never seen. */
+export const plain = (kit: Kit, near: boolean) => (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, soft = 0.012): void => {
+  if (near) kit.box(x0, y0, z0, x1, y1, z1, soft);
+  else {
+    const quad = (p: P3[], n: P3): void => kit.face(...p.map((q) => kit.vertex(...q, ...n)));
+    quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1]);
+    quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0]);
+    quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0]);
+    quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0]);
+    quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0]);
+  }
+};

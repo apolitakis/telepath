@@ -4,7 +4,6 @@ import { linear } from '../content/looks.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, sharedBlock, STANDING } from './light.ts';
 import { groundOf } from './markings.ts';
-import { MILE_SIDE } from './mile-light.ts';
 import { RIPPLES, rings } from './ripples.ts';
 import { SHAPED } from './shaped.ts';
 import { surfaceParts, surfaces } from './night-surfaces.ts';
@@ -216,7 +215,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
 
         #ifdef MILE
           // The picture from above has the lamps themselves. What the houses send back comes on top, and less of it close to their walls.
-          vec3 bounced = n0.y > 0.5 ? texture2D(mileLight, vPlace.xz / ${MILE_SIDE} + 0.5).rgb * dayHow.y + mileAt(vPlace.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0) : airNight(vPlace + n0 * 0.1, n0);
+          vec3 bounced = n0.y > 0.5 ? mileHere(vPlace.xz) + mileAt(vPlace.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0) : airNight(vPlace + n0 * 0.1, n0);
         #else
           vec3 bounced = texture2D(lightMap, vSheet).rgb;
         #endif
@@ -288,14 +287,14 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
         vec2 lean = vec2(0.0);
         float rough = 0.6, metal = 0.0, through = 0.0;
         float big = cloudy(p * 0.7 + vPlace.xy * 0.3), fine = cloudy(p * 8.0);
-        int layer = vKind == 18 || vKind == 0 || vKind == 1 ? 11 : vKind == 22 ? 17 : vKind == 20 ? 8 : vKind == 21 ? 3 : vKind == 6 ? 4 : vKind == 11 ? 12 : -1;
+        int layer = vKind == 18 || vKind == 0 || vKind == 1 ? 11 : vKind == 22 ? 17 : vKind == 20 ? 8 : vKind == 21 ? 3 : vKind == 6 ? 4 : vKind == 11 ? 12 : vKind == 23 ? 18 : vKind == 24 ? 22 : vKind == 25 ? 21 : vKind == 26 ? 20 : -1;
         if (layer >= 0) {
           vec3 seen;
-          float scale = layer == 11 ? 1.1 : layer == 17 ? 0.8 : layer == 8 ? 1.8 : 2.2;
+          float scale = layer == 11 ? 1.1 : layer == 17 ? 0.8 : layer == 8 ? 1.8 : layer == 18 ? 1.45 : layer == 21 ? 1.9 : layer == 22 ? 1.7 : layer == 20 ? 2.6 : 2.2;
           photo(layer, p / scale + floor(vPlace.xz * 0.21) * 0.37, seen, lean, rough);
           vec3 mean = SURF_MEAN[layer];
           vec3 near = seen / mean;
-          if (layer != 17) near = mix(vec3(dot(near, vec3(0.333))), near, 0.35);
+          if (layer != 17 && layer < 18) near = mix(vec3(dot(near, vec3(0.333))), near, 0.35);
           color *= clamp(mix(vec3(1.0), near, 0.85), 0.0, 4.0);
           metal = vKind == 18 || vKind == 1 ? 0.35 : vKind == 20 ? 0.5 : vKind == 22 ? 0.2 : 0.0;
           rough = clamp(rough * (vKind == 18 ? 0.9 : 0.85), 0.12, 1.0);

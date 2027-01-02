@@ -1,15 +1,15 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, GLSL3, Group, ImageBitmapLoader, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, Quaternion, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, GLSL3, Group, ImageBitmapLoader, LinearFilter, Mesh, Quaternion, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer } from 'three';
 import { stuff } from './city.ts';
 import { mileUniforms } from '../../../render/mile-light.ts';
 import { base } from './glass.ts';
 import { dice, Kit } from './kit.ts';
-import { board, glyph, neon } from './script.ts';
+import { board, neon, printed, strokesOf, word } from './script.ts';
 import { ANDROID } from './android.ts';
 import { FACE } from './screen.ts';
 import { growRain, Press } from './surfaces.ts';
 
 /**
- * Signs for a night city, a few hundred at a time, in two draws: glass tubes and light boxes in the city's own script. Like the towers, they know
+ * Signs for a night city, a few hundred at a time, in two draws: glass tubes and light boxes in Japanese. Like the towers, they know
  * nothing about the street corner. `lamps` says what light they give, for whoever lights the scene.
  */
 export interface Sign {
@@ -55,7 +55,7 @@ export interface Signs {
 interface Cell { s: Omit<Sign, 'kind'>; ink: [number, number]; rnd: () => number; x: number; y: number; w: number; h: number }
 
 /** Paints one light box: paper, letters, a band or a round mark, and the tubes behind the sheet. */
-function paintBox(c: CanvasRenderingContext2D, write: (seed: number, x: number, y: number, size: number, weight?: number) => void, { s, ink: [back, front], rnd, x, y, w, h }: Cell): void {
+function paintBox(c: CanvasRenderingContext2D, write: (letter: string | number, x: number, y: number, size: number, weight?: number) => void, { s, ink: [back, front], rnd, x, y, w, h }: Cell): void {
   c.save();
   c.beginPath();
   c.rect(x, y, w, h);
@@ -75,19 +75,20 @@ function paintBox(c: CanvasRenderingContext2D, write: (seed: number, x: number, 
     c.fill();
   } else if (band) {
     c.strokeStyle = css(back);
-    write(s.seed * 17 + 9, x + (down ? w - short * 0.62 : band - short * 0.62) / 2, y + (down ? band - short * 0.62 : h - short * 0.62) / 2, short * 0.62, 0.13);
+    write(word(s.seed * 17 + 9, 1)[0], x + (down ? w - short * 0.62 : band - short * 0.62) / 2, y + (down ? band - short * 0.62 : h - short * 0.62) / 2, short * 0.62, 0.13);
   }
   c.strokeStyle = css(front);
   const foot = rnd() > 0.5 && long > short * 3 ? short * 0.5 : 0;
   const room = long - band - foot;
-  const many = Math.max(1, Math.round(room / (short * 0.95)));
+  const said = word(s.seed * 17, Math.max(1, Math.round(room / (short * 0.8))));
+  const many = said.length;
   const size = Math.min(short * 0.72, (room / many) * 0.82);
   for (let i = 0; i < many; i++) {
     const o = band + (room * (i + 0.5)) / many - size / 2;
-    write(s.seed * 17 + i, x + (down ? (w - size) / 2 : o), y + (down ? o : (h - size) / 2), size, 0.12);
+    write(said[i], x + (down ? (w - size) / 2 : o), y + (down ? o : (h - size) / 2), size, 0.12);
   }
   const small = short * 0.17;
-  if (foot) for (let i = 0; i < 4; i++) write(s.seed * 19 + i, x + (down ? w * 0.08 + i * w * 0.215 : w - foot + (i % 2) * foot * 0.45), y + (down ? h - foot * 0.7 : h * 0.12 + (i >> 1) * h * 0.4), small, 0.11);
+  if (foot) for (let i = 0; i < 4; i++) write(printed(s.seed * 19 + i), x + (down ? w * 0.08 + i * w * 0.215 : w - foot + (i % 2) * foot * 0.45), y + (down ? h - foot * 0.7 : h * 0.12 + (i >> 1) * h * 0.4), small, 0.11);
   // The tubes behind the sheet show, and one is on its way out.
   const tubes = Math.max(1, Math.round(long / (short * 1.4)));
   const bad = Math.floor(rnd() * tubes * 3);
@@ -139,9 +140,10 @@ export function growSigns(renderer: WebGLRenderer, signs: readonly Sign[]): Sign
       for (const turn of s.both ? [0, 180] : [0]) kit.put(0, 0, 0, turn, () => {
         const z = s.both ? deep : 0;
         kit.put(0, 0, z, 0, () => {
-          for (let i = 0; i < many; i++) {
-            const o = (i - (many - 1) / 2) * size * 1.28;
-            neon(kit, glyph(s.seed * 13 + i), (down ? 0 : o) - size / 2, (down ? -o : 0) - size / 2, size, 0.08, tube, 14, Math.max(0.011, size * 0.014), dirt);
+          const said = word(s.seed * 13, many);
+          for (const [i, c] of said.entries()) {
+            const o = (i - (said.length - 1) / 2) * size * 1.28;
+            neon(kit, strokesOf(c), (down ? 0 : o) - size / 2, (down ? -o : 0) - size / 2, size, 0.08, tube, 14, Math.max(0.011, size * 0.014), dirt);
           }
           if (rim) kit.use('polymer', second, { glow: 10, dirt }).tube([[-w / 2 + 0.06, -h / 2 + 0.06, 0.05], [w / 2 - 0.06, -h / 2 + 0.06, 0.05], [w / 2 - 0.06, h / 2 - 0.06, 0.05], [-w / 2 + 0.06, h / 2 - 0.06, 0.05], [-w / 2 + 0.06, -h / 2 + 0.06, 0.05]], Math.max(0.011, size * 0.013), 6, 0.06);
         });
@@ -294,140 +296,6 @@ export function growScreen(renderer: WebGLRenderer, at: [number, number, number]
       rain.dispose();
       shown.dispose();
       g.dispose();
-    },
-  };
-}
-
-/** A sign of the many: letters that glow in the sign's color, or a lit box in its own inks. */
-export interface Plain extends Omit<Sign, 'kind'> { kind: 'glow' | 'box'; color: number; wall: number }
-
-/** Thousands of signs in one draw. Those with the same seed and size share their place in the picture, which is why there can be so many. */
-export function growMany(renderer: WebGLRenderer, signs: readonly Plain[]): Signs {
-  const rain = growRain(renderer, 512);
-  const key = (s: Plain): string => `${s.seed} ${s.wide} ${s.high}`;
-  const cells = new Map<string, Cell & { glows: boolean }>();
-  for (const s of signs) if (!cells.has(key(s))) {
-    const rnd = dice(s.seed * 31 + 5);
-    cells.set(key(s), { s, ink: INKS[Math.floor(rnd() * INKS.length)], rnd, x: 0, y: 0, w: 0, h: 0, glows: s.kind === 'glow' });
-  }
-  const side = 4096;
-  const sorted = [...cells.values()].toSorted((a, b) => b.s.high - a.s.high);
-  for (let fine = 200; ; fine *= 0.95) {
-    let [x, y, row] = [0, 0, 0];
-    for (const b of sorted) {
-      // Nobody gets close to the large ones.
-      const k = Math.min(b.s.wide, b.s.high) > 2 ? fine * 0.38 : fine;
-      [b.w, b.h] = [Math.round(b.s.wide * k), Math.round(b.s.high * k)];
-      if (x + b.w + 6 > side) [x, y, row] = [0, y + row + 6, 0];
-      [b.x, b.y] = [x, y];
-      x += b.w + 6;
-      row = Math.max(row, b.h);
-    }
-    if (y + row <= side) break;
-  }
-  const paper = board(side, side, (c, write) => {
-    for (const b of sorted) if (!b.glows) paintBox(c, write, b);
-    // Only light and dark are painted here. The color comes with every sign.
-    for (const { s, rnd, x, y, w, h } of sorted.filter((b) => b.glows)) {
-      c.save();
-      c.beginPath();
-      c.rect(x, y, w, h);
-      c.clip();
-      c.fillStyle = '#000';
-      c.fillRect(x, y, w, h);
-      const down = h > w, short = Math.min(w, h), long = Math.max(w, h);
-      const size = short * 0.66, many = Math.max(1, Math.floor((long * 0.9) / (size * 1.26)));
-      const rim = rnd() > 0.45;
-      const draw = (weight: number): void => {
-        for (let i = 0; i < many; i++) {
-          const o = (i - (many - 1) / 2) * size * 1.26;
-          write(s.seed * 13 + i, x + w / 2 - size / 2 + (down ? 0 : o), y + h / 2 - size / 2 + (down ? o : 0), size, weight);
-        }
-        c.lineWidth = size * weight * 0.7;
-        if (rim) c.strokeRect(x + short * 0.07, y + short * 0.07, w - short * 0.14, h - short * 0.14);
-      };
-      // The glow on the board behind the tubes, then the tubes.
-      c.filter = `blur(${(short * 0.07).toFixed(1)}px)`;
-      c.strokeStyle = '#999';
-      draw(0.13);
-      c.filter = 'none';
-      c.strokeStyle = '#fff';
-      draw(0.065);
-      c.restore();
-    }
-  });
-  const lamps: Glow[] = [];
-  const unit = new BoxGeometry(1, 1, 1);
-  const g = new InstancedBufferGeometry();
-  for (const name of ['position', 'normal']) g.setAttribute(name, unit.getAttribute(name));
-  g.setIndex(unit.index);
-  const n = signs.length;
-  const [at, size, cell, ink] = [new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 4)];
-  signs.forEach((s, i) => {
-    const { x, y, w, h, ink: [back, front] } = cells.get(key(s))!;
-    const glows = s.kind === 'glow';
-    at.set([...s.at, (s.yaw * Math.PI) / 180], i * 4);
-    size.set([s.wide + 0.06, s.high + 0.06, s.both ? 0.26 : 0.16, s.both ? 1 : 0], i * 4);
-    cell.set([(x + 0.5) / side, 1 - (y + h - 0.5) / side, (w - 1) / side, (h - 1) / side], i * 4);
-    const color = new Color(s.color);
-    ink.set(glows ? [color.r, color.g, color.b, 1] : [1, 1, 1, 0], i * 4);
-    const shine = glows ? color.multiplyScalar(1.5) : new Color(back).lerp(new Color(front), 0.25).multiplyScalar(1.5);
-    lamps.push({ at: new Vector3(...s.at), yaw: s.yaw, wide: s.wide, high: s.high, color: shine.multiplyScalar(s.power ?? 1), both: s.both ?? false });
-  });
-  for (const [name, list] of [['at', at], ['size', size], ['cell', cell], ['ink', ink]] as const) g.setAttribute(name, new InstancedBufferAttribute(list, 4));
-  g.instanceCount = n;
-  const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rain.texture }, seconds: { value: 0 }, squeeze: { value: 0 }, map: { value: paper } };
-  const mesh = new Mesh(g, new ShaderMaterial({
-    glslVersion: GLSL3, uniforms,
-    vertexShader: /* glsl */ `
-      in vec4 at, size, cell, ink;
-      out vec3 vWorld, vN;
-      out vec2 vUv;
-      flat out vec4 vInk;
-      flat out float vFace, vSeed;
-      void main() {
-        float s = sin(at.w), c = cos(at.w);
-        vec3 p = position * size.xyz;
-        // Flat ones stand before their wall, not half in it.
-        p.z -= size.w > 0.5 ? 0.0 : size.z * 0.5;
-        vWorld = at.xyz + vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
-        vN = vec3(normal.x * c + normal.z * s, normal.y, -normal.x * s + normal.z * c);
-        vFace = normal.z > 0.5 || (normal.z < -0.5 && size.w > 0.5) ? 1.0 : 0.0;
-        vUv = cell.xy + (vec2(position.x * (normal.z < -0.5 ? -1.0 : 1.0), position.y) + 0.5) * cell.zw;
-        vInk = ink;
-        vSeed = fract(dot(at.xyz, vec3(0.317, 0.713, 0.131)));
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `${base(true)}
-      in vec3 vWorld, vN;
-      in vec2 vUv;
-      flat in vec4 vInk;
-      flat in float vFace, vSeed;
-      uniform sampler2D map;
-      void main() {
-        vec4 weather = texture(rain, vec2(vWorld.x + vWorld.z, vWorld.y) / 3.0); weather.rgb *= weather.rgb;
-        vec3 from, mean, c = vec3(0.035) * (1.0 - 0.5 * weather.r) * (lit(vWorld, normalize(vN), from, mean) + sunOn(vWorld, normalize(vN)));
-        if (vFace > 0.5) {
-          vec3 t = texture(map, vUv).rgb;
-          // One in fifteen has a bad contact.
-          float on = vSeed < 0.066 && value(vec2(seconds * 11.0 + vSeed * 900.0, 0.5), ivec2(9999), 5) < 0.3 ? 0.15 : 1.0;
-          if (vInk.a > 0.5) c += (vInk.rgb * (t.g * t.g * 7.0 + t.g * 0.8) + vec3(1.6) * smoothstep(0.75, 1.0, t.g) * (0.35 + vInk.rgb)) * on;
-          else c = t * 2.1 * on * (1.0 - 0.45 * weather.g * weather.g) * (1.0 - 0.6 * weather.r * weather.b);
-        }
-        result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
-      }`,
-  }));
-  mesh.frustumCulled = false;
-  const object = new Group();
-  object.add(mesh);
-  return {
-    object, lamps,
-    update: (seconds) => void (uniforms.seconds.value = seconds),
-    dispose: () => {
-      rain.dispose();
-      paper.dispose();
-      g.dispose();
-      mesh.material.dispose();
     },
   };
 }

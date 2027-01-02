@@ -75,12 +75,15 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
         // Whole districts light the cloud above them in their own color.
         vec3 town = mix(vec3(1.25, 0.86, 0.66), vec3(0.72, 0.98, 1.16), smoothstep(-0.3, 0.4, fbm(at * 0.05 + 0.3, ivec2(5), 3, 0.5, 21)));
         c = mix(c, c * mix(vec3(0.42), vec3(2.2) * town, body), up);
+        // At the horizon the smog of the whole city lies in front of it, in the color that the last houses fade into.
+        c = mix(skyNight(normalize(vec3(d.x, d.y * 0.8 + 0.02, d.z))) * 1.1 * dayHow.z, c, smoothstep(0.0, 0.14, d.y));
         if (dayHow.x > 0.0) {
           // Smog in layers: pale where the sun comes through, gray where a bank lies in front of it.
           vec3 day = daySky(d);
           float near = max(dot(d, dayWay), 0.0), bank = smoothstep(-0.3, 0.5, a + 0.5 * b), veil = fbm(vec2(at.x * 0.5, d.y * 5.0) * 0.16 + 0.2, ivec2(8), 4, 0.5, 33);
           day *= mix(1.0, mix(0.8, 1.13, bank), up) * (1.0 + 0.12 * veil);
           day += daySun * 0.1 * pow(near, 7.0) * bank;
+          day = mix(daySmog(d), day, smoothstep(0.0, 0.1, d.y));
           // The sun is a disc one can look at, and dimmer the more smog there is.
           float disc = smoothstep(0.99989, 0.99994, near) * mix(1.0, 0.45, bank * up);
           day += daySun * (disc * 7.0 + 0.9 * pow(near, 900.0) + 0.28 * pow(near, 130.0)) / (0.6 + 0.4 * dayHow.w);

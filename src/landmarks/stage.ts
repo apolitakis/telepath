@@ -4,15 +4,17 @@ import {
 } from 'three';
 import type { Area } from '../content/area.ts';
 import { TOWERS } from '../content/district-city.ts';
-import { BEYOND, HALF, mileSigns, type House } from '../content/mile/index.ts';
-import { growMany } from '../lab/art/grow/boards.ts';
+import { landAt, tile, tileAt } from '../content/city/index.ts';
+import { HALF, mile, mileSigns, type House } from '../content/mile/index.ts';
 import { growCity } from '../lab/art/grow/city.ts';
 import type { Photo, Photos } from '../lab/art/grow/fabric.ts';
 import { Finish } from '../lab/art/grow/finish.ts';
 import { windowGlass } from '../lab/art/grow/glass.ts';
 import { growRain, type Skin } from '../lab/art/grow/surfaces.ts';
 import { SKY } from '../lab/art/grow/light.ts';
-import { mileUniforms, shineMile } from '../render/mile-light.ts';
+import { FarCity } from '../render/far-city.ts';
+import { CityLight, mileUniforms } from '../render/mile-light.ts';
+import { growSignage } from '../render/signage.ts';
 import { allowed, neighbors, taken } from './around.ts';
 import type { Landmark } from './catalog.ts';
 import type { About } from './file.ts';
@@ -256,7 +258,7 @@ export class Stage {
   quality: Quality = QUALITY.high;
   private readonly standing = new Map<string, Promise<Standing>>();
   private city!: ReturnType<typeof growCity>;
-  private signs!: ReturnType<typeof growMany>;
+  private signs!: ReturnType<typeof growSignage>;
   private streets!: Standing;
   private finish!: Finish;
   private readonly windows: Record<string, IUniform> = { ...shared, city: shared.around, cityAt: shared.aroundAt, reach: { value: 150 } };
@@ -282,7 +284,7 @@ export class Stage {
     await rest();
     step(0.55);
     const houses = [...neighbors(), ...fillers()];
-    const towers = [...TOWERS.map((t) => ({ ...t, h: allowed(t.x, t.z, t.h) })), ...houses.flatMap((h) => h.tower ?? []), ...BEYOND];
+    const towers = [...TOWERS.map((t) => ({ ...t, h: allowed(t.x, t.z, t.h) })), ...houses.flatMap((h) => h.tower ?? [])];
     mileUniforms.mileOn.value = 1;
     this.city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: Math.max(Math.abs(t.x), Math.abs(t.z)) < HALF ? 1 : 0 })), true, { photos, houses, grows: true });
     this.city.level(quality.city);
@@ -290,10 +292,23 @@ export class Stage {
     for (const o of this.city.object.children) o.frustumCulled = false;
     await rest();
     step(0.75);
-    this.signs = growMany(renderer, mileSigns().filter((s) => !taken(s.at[0], s.at[2])));
+    this.signs = growSignage(renderer, mileSigns().filter((s) => !taken(s.at[0], s.at[2])));
     scene.add(this.signs.object);
     const spills = LANDMARKS.flatMap((l) => l.spills.map(([at, yaw, wide, high, color, much]) => ({ at: new Vector3(at[0] + l.at[0], at[1], at[2] + l.at[1]), yaw, wide, high, color: new Color(color).multiplyScalar(much), both: false })));
-    shineMile(renderer, { shines: [] } as unknown as Area, [...this.signs.lamps, ...spills], 4096);
+    // The rest of the city, as far as one can see it through the smog, as boxes with lit windows.
+    const light = new CityLight(renderer, 4096), far = new FarCity(renderer), [ci, cj] = tileAt(0, 0);
+    light.add(mile(), [...this.signs.lamps, ...spills], { shines: [] } as unknown as Area);
+    const plans = [];
+    for (let j = cj - 6; j <= cj + 6; j++) for (let i = ci - 6; i <= ci + 6; i++) {
+      const id = landAt(i, j);
+      if (id === 'sea' || id === 'mile') continue;
+      const { plan } = tile(i, j)!;
+      far.add(i, j, id, plan);
+      plans.push(plan);
+    }
+    light.widen([mile(), ...plans]);
+    light.update(new Vector3());
+    scene.add(far.group);
     await rest();
     step(0.85);
     this.streets = await this.read({ ...LANDMARKS[0], id: 'streets', at: [0, 0] });

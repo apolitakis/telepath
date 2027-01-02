@@ -42,7 +42,20 @@ Then `npx vitest run tests/district` and `npm run bake -- crossing`. With `--dra
 
 ## The square mile
 
-Around the crossing lie 1,600 by 1,600 meters of streets, houses and towers, all from one seed and none of it baked. Every roof can be landed on.
+Around the crossing lie 1,600 by 1,600 meters of streets, houses and towers, all from one seed and none of it baked. Every roof can be landed on. Around those lie 27 more square miles in tiles of 400 meters, and `docs/WORLD.md` has their rules.
+
+| The large city | Where |
+|---|---|
+| The chart and the nine districts | `src/content/city/districts.ts` |
+| The plan of one tile, the same shape as that of the mile | `src/content/city/tile.ts` |
+| Walls, windows and roofs by district | `src/content/city/facade.ts`, and doors, stoops and shop fronts in `src/render/dress/doorsteps.ts` |
+| Which shop stands where, and its sign | `shops.ts`, `signs.ts` and `affinity.ts` in `src/content/mile`. Letters come from `screen/letters.webp`, made by `tools/letters/bake.py` |
+| Parks, shrines, courts and the fair | `src/content/mile/places.ts`, drawn by `src/render/dress/places.ts` |
+| What comes and goes with you | `src/render/city-stream.ts`, 5 ms a frame. Farther off, `far-city.ts` draws boxes with windows |
+| Light | `src/render/mile-light.ts`, a fine picture of the mile and a coarse one of everything |
+| Names of streets, addresses | `src/content/city/names.ts` |
+
+The mile itself:
 
 | What | Where |
 |---|---|

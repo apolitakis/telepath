@@ -3,7 +3,7 @@ import type { Area } from '../content/area.ts';
 import { layerOf } from '../content/night.ts';
 import type { Fracture } from './fracture.ts';
 import { shared, sharedBlock } from './light.ts';
-import { MILE_SIDE } from './mile-light.ts';
+import type { StreetPaint } from './markings.ts';
 import { nightCommon, nightUniforms } from './night-paint.ts';
 import { SKINS } from './night-surfaces.ts';
 
@@ -129,9 +129,9 @@ const INSIDE = layerOf({ of: 'dirty_concrete', bright: 1 });
  * the gaps between them, and says how far away what it found is. So plates hide each other, feet stand behind a raised edge, and the ground
  * itself never changes. Where nothing broke, nothing is drawn.
  */
-export function craterPaint(area: Area, spot: Spot, mile: boolean): ShaderMaterial {
+export function craterPaint(area: Area, spot: Spot, mile: StreetPaint | null): ShaderMaterial {
   return new ShaderMaterial({
-    uniformsGroups: [sharedBlock], uniforms: { ...shared, ...nightUniforms, ...spot }, defines: mile ? { MILE: 1 } : {},
+    uniformsGroups: [sharedBlock], uniforms: { ...shared, ...nightUniforms, ...mile, ...spot }, defines: mile ? { MILE: 1 } : {},
     transparent: true, depthWrite: true, side: 2, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `
       uniform vec3 along, across;
@@ -302,7 +302,7 @@ export function craterPaint(area: Area, spot: Spot, mile: boolean): ShaderMateri
         vec3 bounced;
         if (light == 0) bounced = texture2D(lightMap, sheetAt.xy + sheetAt.zw * uv).rgb;
         #ifdef MILE
-          else if (light == 1) bounced = texture2D(mileLight, at.xz / ${MILE_SIDE} + 0.5).rgb * dayHow.y + mileAt(at.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0);
+          else if (light == 1) bounced = mileHere(at.xz) + mileAt(at.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0);
         #endif
         else bounced = airNight(stand + facing * 0.3, facing);
         bounced = daylit(bounced, stand + facing * 0.45, facing);

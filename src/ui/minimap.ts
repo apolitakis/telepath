@@ -33,7 +33,7 @@ export class Minimap {
     const c = canvas.getContext('2d')!;
     const k = px / SIZE, scale = this.scale * k;
     const turn = turns ? yaw : 0;
-    this.last = this.chart.ground(c, x, z, scale, turn, px, px, 3) ? now : '';
+    this.last = this.chart.ground(c, x, z, scale, turn, px, px, 3, false) ? now : '';
     const at = (wx: number, wz: number, rim: number): [number, number] => {
       const [a, b] = [(wx - x) * scale, (wz - z) * scale];
       let [u, v] = [a * Math.cos(turn) - b * Math.sin(turn), a * Math.sin(turn) + b * Math.cos(turn)];

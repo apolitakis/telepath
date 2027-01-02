@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS } from '../src/content/index.ts';
+import { landAt, tile, TILES } from '../src/content/city/index.ts';
 import { farBoxes, mile, mileLanes } from '../src/content/mile/index.ts';
 import { CROSSING } from '../src/content/district-city.ts';
 import { PLAZA } from '../src/content/areas.ts';
@@ -8,7 +9,9 @@ import { PLAZA_HULLS } from '../src/content/plaza-cars.ts';
 import { KINDS_OF_FLYER, landedBoxes, newPose, rideAt, ridesOf, roundOf, standing, stopAt, type Stop } from '../src/content/traffic.ts';
 import { Space } from '../src/sim/solid.ts';
 
-const space = new Space(DISTRICT, DISTRICT_DOORS, farBoxes());
+// The far half of the avenues around the mile belongs to the tiles beside it.
+const beside = Array.from({ length: TILES * TILES }, (_, k) => [k % TILES, Math.floor(k / TILES)] as const).filter(([i, j]) => landAt(i, j) !== 'mile' && [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => landAt(i + a, j + b) === 'mile')));
+const space = new Space(DISTRICT, DISTRICT_DOORS, [...farBoxes(), ...beside.flatMap(([i, j]) => tile(i, j)?.plan.solids ?? [])]);
 const m = mile();
 const rides = ridesOf([...CROSSING.lanes, ...mileLanes()]);
 const pose = newPose();
@@ -33,7 +36,7 @@ describe('flying cars', () => {
     rides.forEach((r, i) => {
       for (let t = i % 5; t < r.lane.long / r.lane.speed; t += 5) {
         const { x, y, z } = rideAt(r, t, pose);
-        if (!space.fits(x, y, z, 1, 1.4)) hits.add(`${r.lane.at.map(Math.round).join(' ')} way ${r.lane.way} at ${x.toFixed(0)} ${y.toFixed(0)} ${z.toFixed(0)}`);
+        if (pose.size > 0.02 && !space.fits(x, y, z, 1, 1.4)) hits.add(`${r.lane.at.map(Math.round).join(' ')} way ${r.lane.way} at ${x.toFixed(0)} ${y.toFixed(0)} ${z.toFixed(0)}`);
       }
     });
     expect([...hits].slice(0, 12)).toEqual([]);
@@ -48,7 +51,7 @@ describe('flying cars', () => {
       const [half] = KINDS_OF_FLYER[s.kind].body;
       for (const t of near(s)) {
         const { x, y, z } = stopAt(s, t, pose);
-        if (y - s.at[1] > 0.3 && !space.fits(x, y + 0.1, z, half, 1.3)) hits.add(`${name} hits something at ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}`);
+        if (pose.size > 0.02 && y - s.at[1] > 0.3 && !space.fits(x, y + 0.1, z, half, 1.3)) hits.add(`${name} hits something at ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}`);
       }
     }
     expect([...hits].slice(0, 12), `${hits.size} in all`).toEqual([]);

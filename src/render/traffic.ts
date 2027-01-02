@@ -42,7 +42,7 @@ function put(list: InstancedBufferAttribute['array'], i: number, a: number, b: n
 }
 
 interface Level { turns: Rows; coats: Rows; meshes: InstancedMesh[] }
-interface Car { kind: FlyerId; coat: number; move: ((time: number, out: Pose) => Pose) | null; /** In the air for good, so a lower setting may leave it out. */ share: number; pose: Pose; turn: Matrix4; ball: Sphere; seed: number }
+interface Car { kind: FlyerId; coat: number; move: ((time: number, out: Pose) => Pose) | null; /** In the air for good, so a lower setting may leave it out. */ share: number; /** A lane without an end. */ lane?: Lane; pose: Pose; turn: Matrix4; ball: Sphere; seed: number }
 
 const unit = new Vector3(1, 1, 1), at = new Vector3(), q = new Quaternion(), q1 = new Quaternion();
 const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
@@ -50,7 +50,8 @@ const leg = new Matrix4(), under = new Sphere();
 
 export class Traffic {
   readonly group = new Group();
-  private readonly cars: Car[] = [];
+  private cars: Car[] = [];
+  private born = 0;
   private readonly levels = new Map<FlyerId, Level[]>();
   private readonly middle = new Map<FlyerId, Sphere>();
   private readonly legs: InstancedMesh[] = [];
@@ -65,27 +66,24 @@ export class Traffic {
   private readonly shade: InstancedBufferGeometry;
 
   constructor(lanes: readonly Lane[], landed: readonly Landed[] = [], stops: readonly Stop[] = []) {
-    const car = (kind: FlyerId, coat: number, move: Car['move'], share = 0): Car => ({ kind, coat, move, share, pose: newPose(), turn: new Matrix4(), ball: new Sphere(), seed: (this.cars.length * 0.618034) % 1 });
+    const grows = lanes.some((l) => l.open);
+    const car = (kind: FlyerId, coat: number, move: Car['move'], share = 0): Car => ({ kind, coat, move, share, pose: newPose(), turn: new Matrix4(), ball: new Sphere(), seed: (this.born++ * 0.618034) % 1 });
+    this.car = car;
     for (const kind of FLYERS) {
       const box = new Box3();
       for (const { shape } of thing(kind)) box.union(new Box3().setFromBufferAttribute(shape.getAttribute('position') as BufferAttribute));
       this.middle.set(kind, box.isEmpty() ? new Sphere(new Vector3(0, 1, 0), 3) : box.getBoundingSphere(new Sphere()));
     }
-    ridesOf(lanes).forEach((r, i) => this.cars.push(car(r.kind, r.coat, (time, out) => rideAt(r, time, out), ((i * 0.618034) % 1) + 1e-6)));
+    ridesOf(lanes).forEach((r, i) => this.cars[this.cars.push(car(r.kind, r.coat, (time, out) => rideAt(r, time, out), ((i * 0.618034) % 1) + 1e-6)) - 1].lane = r.lane.open && r.lane);
     for (const s of stops) this.cars.push(car(s.kind, s.coat, (time, out) => stopAt(s, time, out)));
-    for (const { kind, coat, at: [x, y, z], turn, lit } of landed) {
-      const c = car(kind, coat, null);
-      Object.assign(c.pose, { x, y, z, yaw: (turn * Math.PI) / 180, legs: 1, lit, up: 0 });
-      this.place(c);
-      this.cars.push(c);
-    }
+    this.add(landed);
     for (const kind of FLYERS) {
-      const many = this.cars.reduce((n, c) => n + (c.kind === kind ? 1 : 0), 0);
+      const many = this.cars.reduce((n, c) => n + (c.kind === kind ? 1 : 0), 0) + (grows ? 700 : 0);
       if (many) this.levels.set(kind, ['', '-far', '-tiny', '-dot'].map((end, i) => this.level(kind, end, i < 2 ? Math.min(many, 260) : many)));
     }
     this.legTurns = new Rows(16, 600);
     for (const { shape, material } of thing('carleg')) this.legs.push(this.mesh(shape, material, this.legTurns));
-    const all = Math.max(1, this.cars.length);
+    const all = Math.max(1, this.cars.length + (grows ? 2000 : 0));
     this.lampAt = new Rows(4, all);
     this.lampIs = new Rows(4, all);
     this.darkAt = new Rows(4, 300);
@@ -110,6 +108,20 @@ export class Traffic {
       mesh.renderOrder = m.blending === MultiplyBlending ? 1 : 22;
       this.group.add(mesh);
     }
+  }
+
+  private readonly car: (kind: FlyerId, coat: number, move: Car['move']) => Car;
+
+  /** More that have landed, for a part of the city that has just been built. What comes back takes them away again. */
+  add(landed: readonly Landed[]): () => void {
+    const more = new Set(landed.map(({ kind, coat, at: [x, y, z], turn, lit }) => {
+      const c = this.car(kind, coat, null);
+      Object.assign(c.pose, { x, y, z, yaw: (turn * Math.PI) / 180, legs: 1, lit, up: 0 });
+      this.place(c);
+      return c;
+    }));
+    this.cars.push(...more);
+    return () => void (this.cars = this.cars.filter((c) => !more.has(c)));
   }
 
   private level(kind: FlyerId, end: string, room: number): Level {
@@ -149,9 +161,20 @@ export class Traffic {
     const [near, far, tiny] = FROM[much];
     for (const c of this.cars) {
       if (c.share > SHARE[much]) continue;
-      const { pose, ball, kind } = c;
+      const { pose, ball, kind, lane } = c;
+      let size = 1;
       if (c.move) {
+        // Most avenues are too far off to ask who flies there.
+        const ns = lane && lane.way % 180 === 0;
+        if (lane && Math.abs(ns ? lane.at[0] - eye.x : lane.at[2] - eye.z) > SEEN[much]) continue;
         c.move(time, pose);
+        if ((size = pose.size) < 0.02) continue;
+        if (lane) {
+          const along = ns ? 'z' : 'x';
+          pose[along] += Math.round((eye[along] - pose[along]) / lane.long) * lane.long;
+          size = lane.open!(pose[along]);
+          if (size < 0.02) continue;
+        }
         // Whoever is behind you needs no more than a place.
         ball.center.set(pose.x, pose.y + 1, pose.z);
         ball.radius = 6;
@@ -169,12 +192,14 @@ export class Traffic {
       let k = away < near ? 0 : away < far ? 1 : away < tiny ? 2 : 3;
       while (k < 2 && levels[k].turns.many * 16 >= levels[k].turns.data.array.length) k++;
       const { turns, coats } = levels[k];
+      if (turns.many * 16 >= turns.data.array.length) continue;
       // Nobody pops in: over the last fifth of the way they grow.
-      (away > end * 0.8 ? leg.copy(c.turn).scale(at.setScalar(Math.max(0.01, (end - away) / (end * 0.2)))) : c.turn).toArray(turns.data.array, turns.many++ * 16);
+      (size *= Math.min(1, Math.max(0.01, (end - away) / (end * 0.2))));
+      (size < 1 ? leg.copy(c.turn).scale(at.setScalar(size)) : c.turn).toArray(turns.data.array, turns.many++ * 16);
       const [r, g, b] = COATS[c.coat];
       const o = coats.many++ * 4, paint = coats.data.array;
       put(paint, o, r, g, b, pose.lit);
-      if (pose.lit > 0.3) {
+      if (pose.lit > 0.3 && this.lampAt.many * 4 < this.lampAt.data.array.length) {
         const i = this.lampAt.many++ * 4, [where, is] = [this.lampAt.data.array, this.lampIs.data.array];
         put(where, i, pose.x, pose.y, pose.z, pose.yaw);
         put(is, i, FLYERS.indexOf(kind), pose.lit, pose.pitch, c.seed);

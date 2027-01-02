@@ -59,6 +59,8 @@ export interface Stop {
   from: number; to: number; speed: number;
   /** Seconds it stands, and where in its round it begins. */
   wait: number; phase: number;
+  /** How far from the middle of the map it is gone, along its way. Behind it stand other houses. */
+  ends?: number;
 }
 
 export interface Pose {
@@ -68,8 +70,13 @@ export interface Pose {
   legs: number; lit: number;
   /** How far over the place where it lands. */
   up: number;
+  /** How large it is: at the ends of its way it grows in and shrinks away. */
+  size: number;
 }
-export const newPose = (): Pose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, legs: 0, lit: 1, up: 99 });
+/** Over how many meters it does. */
+const GROWS = 70;
+const sizeAt = (along: number, ends: number): number => Math.max(0, Math.min(1, (ends - Math.abs(along)) / GROWS));
+export const newPose = (): Pose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, legs: 0, lit: 1, up: 99, size: 1 });
 
 const ease = (k: number): number => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); };
 const pick = <T>(list: readonly T[], k: number): T => list[Math.min(list.length - 1, Math.floor(k * list.length))];
@@ -109,6 +116,7 @@ export function rideAt({ lane, at, aside, above, sway }: Ride, time: number, out
   out.roll = Math.sin(a * 0.7 + 0.5) * 0.02;
   out.legs = 0;
   out.lit = 1;
+  out.size = lane.open ? 1 : sizeAt(s, lane.ends ?? lane.long / 2);
   return out;
 }
 
@@ -165,6 +173,7 @@ export function stopAt(s: Stop, time: number, out: Pose): Pose {
   out.yaw = yaw;
   out.pitch = pitch;
   out.roll = roll;
+  out.size = s.ends ? sizeAt(Math.abs(s.turn) === 90 ? out.x : out.z, s.ends) : 1;
   return out;
 }
 

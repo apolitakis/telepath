@@ -1,4 +1,5 @@
 /** Painted signs, murals and cut paper. Each look draws its own onto one large picture, and says here which part is which. */
+import { printed, strokesOf } from '../../lab/art/grow/script.ts';
 import type { Paint } from './shape.ts';
 
 export const ART_SIZE = 2048;
@@ -52,33 +53,15 @@ export function part(pen: Pen, name: Part, call: (w: number, h: number) => void)
 }
 export const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 
-/** Letters of a language nobody here speaks: a few strokes in a square. The same number is always the same letter. */
+/** One character of Japanese, as a sign painter draws it. Numbers that follow each other read on. */
 export function glyph(pen: Pen, x: number, y: number, size: number, which: number): void {
-  let k = Math.imul(which + 1, 2654435761) >>> 0;
-  const roll = (n: number): number => {
-    k = (Math.imul(k, 1664525) + 1013904223) >>> 0;
-    return (k >>> 12) % n;
-  };
   pen.save();
   pen.translate(x, y);
-  pen.lineWidth = size * 0.13;
+  pen.lineWidth = size * 0.1;
   pen.lineCap = 'square';
-  const p = [0.12, 0.5, 0.88].map((v) => v * size);
-  const line = (a: number, b: number, c: number, d: number): void => {
+  for (const s of strokesOf(printed(which))) {
     pen.beginPath();
-    pen.moveTo(p[a], p[b]);
-    pen.lineTo(p[c], p[d]);
-    pen.stroke();
-  };
-  const top = roll(3);
-  if (top !== 1) line(0, 0, 2, 0);
-  if (top !== 2) line(roll(2) * 2, 0, roll(2) * 2, 2);
-  if (roll(2)) line(0, 1, 2, 1);
-  if (roll(3)) line(1, roll(2), 1, 2);
-  if (roll(2)) line(roll(2), 2, 2, 2);
-  if (roll(3) === 0) {
-    pen.beginPath();
-    pen.arc(p[1], p[1], size * 0.2, 0, 7);
+    for (const [a, b] of s) pen.lineTo(a * size, (1 - b) * size);
     pen.stroke();
   }
   pen.restore();

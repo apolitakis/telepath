@@ -299,7 +299,7 @@ function moveIn(f: Furnisher, w: number, d: number, office: boolean, lit: boolea
   const last = { who: -1 };
   const add = (clip: Clip, x: number, y: number, z: number, turn = 0): void => {
     // Nobody sits beside their double. The apron stays at home.
-    const cast = (office ? [0, 1, 1, 2] : clip === 'cook' ? [3, 3, 0, 1] : [0, 1, 2, 3]).filter((n) => n !== last.who);
+    const cast = (office ? [0, 1, 1, 2] : clip === 'cook' ? [3, 3, 1, 2] : [0, 1, 1, 2, 2, 3, 3]).filter((n) => n !== last.who);
     last.who = any(cast);
     tenants.push({ who: last.who, at: [x, y, z], turn, clip, from: roll() * 400, coat: any(office ? SOBER : HOMELY) });
   };
@@ -341,7 +341,8 @@ function moveIn(f: Furnisher, w: number, d: number, office: boolean, lit: boolea
         Object.assign(c, { turn: desk.turn + 180, at: [desk.at[0], 0, desk.at[2] - Math.cos(a) * 0.72] });
         sit(c, pick('type', 'type', 'type', 'think', 'call'));
       }
-      if (lit && w > 3.4 && roll() < 0.3) stand('present', w * (0.3 + 0.4 * roll()), Math.min(d - 1, 3.6), roll() * 360);
+      // Between two rows of machines there's room to walk.
+      if (lit && w > 3.4 && all('cabletray').length && roll() < 0.3) add('paces', w * (0.35 + 0.3 * roll()), 0, d > 7 ? 2.6 : 2.3);
     }
     if (roll() < (lit ? 0.2 : 0.05)) stand('window', 0.5 + roll() * (w - 1), 0.5, (roll() - 0.5) * 50);
     return { tenants, tv };

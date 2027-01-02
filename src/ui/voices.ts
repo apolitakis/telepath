@@ -94,6 +94,7 @@ export class Voices {
     const heard = who.map((n) => ({ n, far: n.head.distanceTo(camera.position), off: at.copy(n.head).sub(camera.position).normalize().dot(ahead) }))
       .filter(({ n, off }) => off > 0.75 && w.space.clear(cx, cy, cz, n.pane.x, n.pane.y, n.pane.z)).toSorted((a, b) => b.off - b.far * 0.01 - a.off + a.far * 0.01).slice(0, HEARD[held ? 1 : 0]);
     const taken: { x: number; y: number }[] = [];
+    const used = new Set<string>();
     for (const { n, far } of heard) {
       let tag = this.homes.get(n.id);
       if (!tag) {
@@ -103,7 +104,11 @@ export class Voices {
       }
       tag.shown = w.tick;
       const [feels, words] = INDOORS[n.noticed ? 'waves' : n.clip];
-      set(tag.thought, words[(n.own + Math.floor((w.tick + n.own * 53) / 330)) % words.length]);
+      // Two people next to each other never think the same words.
+      let turn = n.own + Math.floor((w.tick + n.own * 53) / 330);
+      for (let i = 1; i < words.length && used.has(words[turn % words.length]); i++) turn++;
+      used.add(words[turn % words.length]);
+      set(tag.thought, words[turn % words.length]);
       tag.thought.style.setProperty('--feels', `#${FEELING[feels].color.toString(16).padStart(6, '0')}`);
       at.set(n.head.x, n.head.y + 0.35, n.head.z).project(camera);
       const x = (at.x * 0.5 + 0.5) * innerWidth;

@@ -31,6 +31,9 @@ export class Kit {
   private readonly stack: Matrix4[] = [];
   pen: Pen = { skin: 'concrete', tint: 0xffffff, rough: 1, dirt: 0.5, glow: 0, metal: 0 };
 
+  /** For what shines: where its sign stands in the order in which they wake, see src/render/waking.ts. */
+  own = 0;
+
   /** Places too far from anybody for a round edge. Without it, everything is near. */
   coarse: ((x: number, y: number, z: number) => boolean) | null = null;
   far(x: number, y: number, z: number): boolean {
@@ -68,7 +71,7 @@ export class Kit {
     n.set(nx, ny, nz).transformDirection(this.at).toArray(this.normal, i * 3);
     const { skin, tint, rough, dirt, glow, metal } = this.pen;
     this.pens.set([LAYER[skin], rough, dirt, glow], i * 4);
-    this.tints.set([(tint >> 16) & 255, (tint >> 8) & 255, tint & 255, metal * 255], i * 4);
+    this.tints.set([(tint >> 16) & 255, (tint >> 8) & 255, tint & 255, (glow > 0 ? this.own : metal) * 255], i * 4);
     return i;
   }
   face(...i: number[]): void {

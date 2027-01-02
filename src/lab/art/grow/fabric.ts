@@ -3,6 +3,7 @@ import { MOST_GLOWS, type Glow } from './cells.ts';
 import { base, ROOMS } from './glass.ts';
 import { NOISE } from './noise.ts';
 import { LAYER, type Skin } from './surfaces.ts';
+import { WAKE_PARS } from '../../../render/waking.ts';
 
 /** One photographed surface for a skin: its place in the pictures, meters across, its average color, and how it takes light. */
 export interface Photo { layer: number; wide: number; mean: readonly [number, number, number]; /** How much of its own hue stays. */ hue: number; /** Times its own roughness. */ rough: number; metal?: number; /** How strongly it shows. */ much?: number }
@@ -11,7 +12,7 @@ export interface Photos { uniforms: { surfColor: IUniform; surfNormal: IUniform 
 
 /** Passes the lights on the fronts to the shader. */
 export function glowUniforms(glows: readonly Glow[]): Record<string, IUniform> {
-  const pad = (pick: (g: Glow) => readonly number[]): Vector4[] => Array.from({ length: MOST_GLOWS }, (_, i) => (i < glows.length ? new Vector4(...(pick(glows[i]) as [number, number, number]), 0) : new Vector4()));
+  const pad = (pick: (g: Glow) => readonly number[]): Vector4[] => Array.from({ length: MOST_GLOWS }, (_, i) => (i < glows.length ? new Vector4(...(pick(glows[i]) as [number, number, number]), glows[i].own ?? -1) : new Vector4()));
   return { glowAt: { value: pad((g) => g.at) }, glowColor: { value: pad((g) => g.color) } };
 }
 
@@ -33,6 +34,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
       uniform vec4 glowAt[${MOST_GLOWS}], glowColor[${MOST_GLOWS}];
       ${NOISE}
       ${ROOMS}
+      ${WAKE_PARS}
       #endif
       out vec3 vWorld, vN, vT, vB, vLight; out vec2 vAt; out vec4 vPen, vTint; out float vDeep; flat out float vPiece;
       void main() {
@@ -65,7 +67,8 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
           int i = int(iLights[k]); if (i < 0) break;
           vec3 l = glowAt[i].xyz - w; float r2 = dot(l, l); l /= sqrt(r2);
           // A sign is wide, so it reaches around corners a little.
-          vLight += glowColor[i].rgb * max(0.0, dot(vN, l) * 0.8 + 0.2) / (3.0 + r2) * 0.32;
+          vec4 glow = glowColor[i];
+          vLight += (glow.w < 0.0 ? faded(glow.rgb) : wakeLight(glow.rgb, glow.w)) * max(0.0, dot(vN, l) * 0.8 + 0.2) / (3.0 + r2) * 0.32;
         }
       #else
         vec3 w = (modelMatrix * vec4(position, 1.0)).xyz; vN = mat3(modelMatrix) * normal;
@@ -89,6 +92,10 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         if (vPen.w > 0.01) {
           float blink = vPen.z < -0.5 ? smoothstep(0.5, 0.62, abs(fract(seconds * 0.55 + dot(vWorld.xz, vec2(0.013, 0.027))) - 0.5) * 2.0) : 1.0;
           if (vPen.z < -1.5) blink = value(vec2(seconds * 13.0 + dot(floor(vWorld.xz), vec2(3.7, 9.1)), 0.5), ivec2(9999), 5) > 0.24 ? 1.0 : 0.12;
+          // Red lamps on masts blink in red, whoever sleeps below.
+        #ifndef COPIED
+          if (vPen.z > -0.5 || vPen.z < -1.5) tone = wakeLoud(tone, vTint.a);
+        #endif
           result = vec4(hazed(tone * vPen.w * blink, vWorld, cameraPosition), 1.0); return;
         }
         vec3 c = tone;

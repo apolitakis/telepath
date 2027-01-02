@@ -4,6 +4,8 @@
 
 **Growth:** in the main city powers start weak and grow with 1,331 Keepsakes, and each changes in kind at level 10: `docs/GROWTH.md`. Waiting for Alex's hands: the pace until Flight
 
+**Neon:** the city's signs start out a dingy white and get their colors back one by one as you level up. It is a surprise, so nothing a player reads may mention it. The neon wakes up in `docs/GROWTH.md`
+
 **Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`
 
 **Streets:** cars drive in the square mile and stop at red, and everybody on foot crosses at once. How it works: Cars, lights and people at the curb in `docs/WORLD.md`

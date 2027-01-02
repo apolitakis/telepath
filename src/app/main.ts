@@ -48,7 +48,7 @@ import { TimeTrials } from './trials.ts';
 import { Keepsakes } from './keepsakes.ts';
 import { EXTRA, extraTip, foundIn, KIND_COLOR, POWER, powerName, powerTip, STAT, statTip } from '../content/growing.ts';
 import { keepsakes, rides } from '../content/keepsakes.ts';
-import { EXTRAS, HALFWAY, POWER_IDS, POWERS, powerLevel, STATS, tally, toNext, TOP, type Strength } from '../sim/growth.ts';
+import { EXTRAS, HALFWAY, POWER_IDS, POWERS, powerLevel, progress, STATS, tally, toNext, TOP, type Strength } from '../sim/growth.ts';
 import { keepsakesNear, kindOf } from '../sim/keepsakes.ts';
 import { Finds } from '../ui/finds.ts';
 import { CITIES, keepSettings, loadSettings, SETTINGS } from './settings.ts';
@@ -142,6 +142,8 @@ function fresh(old?: World): World {
   return w;
 }
 
+/** How far the city's neon thinks you are, 0 to 1, or null for the truth. */
+let pretend = options.progress;
 /** What you found before, or what the address says for trying things out. */
 const store = new Keepsakes();
 function collected(): readonly string[] {
@@ -896,6 +898,7 @@ const CROWD = ['guard', 'officer', 'bystander', 'listener', 'chorus'] as const;
 let course = 0;
 let adds = 0;
 let moods = -1;
+const PRETEND = [null, 0, 0.25, 0.5, 0.75, 1];
 pages.tools = (): Row[] => {
   const cycle = (list: number, at: number, by: number): number => (at + by + list) % list;
   const done = (id: string): boolean => finished().includes(id);
@@ -905,6 +908,7 @@ pages.tools = (): Row[] => {
     { label: SETTINGS.growth.label, tip: SETTINGS.growth.tip, value: () => SETTINGS.growth.levels[settings.growth], change: (by) => { settings.growth = cycle(3, settings.growth, by); pages.onSet(); } },
     { label: 'Nearest Keepsake', value: () => `${world.growth.found.size} / ${keepsakes().length}`, press: () => { quit(); if (where !== 'crossing') go('crossing'); toKeepsake(); pages.onGo(); }, tip: 'Takes you to the closest Keepsake you have not found.' },
     { label: 'Reset Keepsakes', press: () => { store.startOver(); world.growth.found.clear(); tally(world.growth); pages.draw('All Keepsakes are back in the city.'); }, tip: 'Clears every Keepsake you have found. This cannot be undone.' },
+    { label: 'City Neon', value: () => (pretend === null ? 'Auto' : `${Math.round(pretend * 100)}%`), change: (by) => void (pretend = PRETEND[cycle(PRETEND.length, Math.max(0, PRETEND.indexOf(pretend)), by)]), tip: 'How much of the neon is in color.' },
     { label: 'Tutorial', value: () => (done(SYSTEMS[system].id) ? 'Replay' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} Steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'Practice this power set step by step on the training rooftop.' },
     { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
     ...(basic() ? [] : [{ label: 'Flight', value: () => (world.powers.wings ? 'All Power Sets' : 'Lucid Only'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Which power sets can fly. Press Jump in mid-air to take off.' }]),
@@ -1578,6 +1582,8 @@ function show(part: number, paint = true): void {
   for (const { root } of [lesson, panel]) root.classList.toggle('away', pages.open !== null);
   corner();
   view.hours.hour = clock.hour;
+  // Nobody is told, but the neon of the city gets its colors back as you get on.
+  view.neon.awake = pretend ?? progress(world.growth);
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening && !basic(), showMinds);
   if (pages.open === null) {

@@ -464,3 +464,10 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Finding changes a street for good,** as a filter over its own colors. Alex ruled out paint that stays
 - **Lightning goes from person to person,** never from the hand, and carries the feeling along
 - **Saved twice,** in the browser and on the private page, since Alex plays on two computers
+
+**Neon that wakes up with progress,** 2027-01-02. Alex: "start neon on the buildings desaturated and randomly re-saturate them as progress grows". How it works: The neon wakes up in `docs/GROWTH.md`
+
+- **Progress counts levels, not Keepsakes.** By number of Keepsakes, Flight would come at a tenth of the way and the city would still be gray. By levels every find shows at the start, and the last color comes with the last level. Undo in `progress` in `src/sim/growth.ts`
+- **Each sign wakes whole.** Half a color on all of them would be a slider. One red sign in a white street is a find
+- **The big screens stay in color from the start.** The Registry bought everybody's, and its screens are where it went. Undo: `wake` in `growScreen` in `src/lab/art/grow/boards.ts`
+- **Nobody is told,** as Alex wants. Only the debug menu has a switch, City Neon

@@ -34,6 +34,8 @@ export interface Options {
   mute: boolean;
   /** Keepsakes that are found from the start: so many of each kind, or a list of ids. Nothing is saved then. */
   found: string;
+  /** How far you are in the game as far as the city's neon knows, 0 to 1, or null for how far you really are. */
+  progress: number | null;
   seed: string;
   set: Record<string, number>;
 }
@@ -65,6 +67,7 @@ export function readOptions(query: string): Options {
     god: flag('god'),
     mute: flag('mute'),
     found: take('found') ?? '',
+    progress: ((p) => (p === undefined ? null : Number(p)))(take('progress')),
     seed: take('seed') ?? 'first',
     set: Object.fromEntries((take('set')?.split(',') ?? []).map((pair) => pair.split(':')).map(([name, to]) => [name, Number(to)])),
   };

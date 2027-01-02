@@ -7,12 +7,13 @@ import type { Look } from '../content/looks.ts';
 import { ART_SIZE } from './dress/art.ts';
 import { dressOf, leavesOf } from './dress/index.ts';
 import { paintArt } from './dress/paint.ts';
-import type { Shape } from './dress/shape.ts';
+import { GLOWING, MATS, type Shape } from './dress/shape.ts';
 import { foliage, foliageShadow } from './foliage.ts';
 import { GRAIN } from './grain.ts';
 import { arriving } from './files.ts';
 import { bakedFor, LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { nightDress } from './night-paint.ts';
+import { ownOf } from './waking.ts';
 
 const art = { value: null as Texture | null };
 
@@ -110,16 +111,31 @@ export function milePaint(area: Area): ShaderMaterial {
   return nightDress(VERTEX, art, { ...area, id: 'mile', rooms: [NOWHERE] });
 }
 
+/** Everything that shines and was drawn in one go is one sign, and wakes at one moment: where that stands in the order, 0 to 255 for each corner. See waking.ts. */
+function ordered(s: Shape): Uint8Array {
+  const own = new Uint8Array(s.mat.length);
+  let last = -1, now = 0;
+  s.mat.forEach((m, i) => {
+    if (!GLOWING.has(MATS[m])) return;
+    const [x, y, z] = [0, 1, 2].map((k) => s.position[i * 3 + k]);
+    if (last < 0 || Math.hypot(x - s.position[last * 3], y - s.position[last * 3 + 1], z - s.position[last * 3 + 2]) > 2.5) now = Math.floor(ownOf(x, y, z) * 256);
+    own[i] = now;
+    last = i;
+  });
+  return own;
+}
+
 function geometry(s: Shape, light: Float32Array | null): BufferGeometry {
   const n = s.mat.length;
   const color = new Uint8Array(n * 4);
   s.color.forEach((c, i) => color.set([c >> 16, (c >> 8) & 255, c & 255, Math.min(255, s.sway[i] * 510)], i * 4));
-  const g = new BufferGeometry();
+  const g = new BufferGeometry(), own = ordered(s), kind = new Uint8Array(n * 2);
+  s.mat.forEach((m, i) => kind.set([m, own[i]], i * 2));
   g.setAttribute('position', new BufferAttribute(new Float32Array(s.position), 3));
   g.setAttribute('normal', new BufferAttribute(Int8Array.from(s.normal, (v) => Math.round(v * 127)), 3, true));
   g.setAttribute('uv', new BufferAttribute(new Float32Array(s.uv), 2));
   g.setAttribute('paint', new BufferAttribute(color, 4, true));
-  g.setAttribute('kind', new BufferAttribute(Uint8Array.from(s.mat), 1));
+  g.setAttribute('kind', new BufferAttribute(kind, 2));
   // Without a bake that fits, the light in the air has to do.
   g.setAttribute('light', new BufferAttribute(light ?? new Float32Array(n * 3).fill(-1), 3));
   g.setIndex(new BufferAttribute(new Uint32Array(s.index), 1));
@@ -149,11 +165,12 @@ const WIND = /* glsl */ `
 
 const VERTEX = /* glsl */ `
   attribute vec4 paint;
-  attribute float kind;
+  attribute vec2 kind;
   attribute vec3 light;
   varying vec3 vPlace, vNormal, vPaint, vLight;
   varying vec2 vUv;
   flat varying int vKind;
+  flat varying float vOwn;
   ${WIND}
   void main() {
     // Nearly everything is in its place already. A big wheel is not.
@@ -162,7 +179,8 @@ const VERTEX = /* glsl */ `
     vPaint = mix(paint.rgb / 12.92, pow((paint.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, paint.rgb));
     vLight = light;
     vUv = uv;
-    vKind = int(kind + 0.5);
+    vKind = int(kind.x + 0.5);
+    vOwn = kind.y / 255.0;
     gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
   }`;
 

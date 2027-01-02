@@ -314,7 +314,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Things people leave there, no shops:** a fortune teller's table, a guitar without its player, binoculars, umbrellas to rent, a signpost whose last arm points to Yesterday
 - **The strange one is a shrine for whoever digs below the city,** at the end of the west arm. Two stone moles in red bibs guard it. It costs nothing and explains nothing
 - **Twenty-eight red paper lanterns hang around the hole over the crossing,** so that the ring is seen from the street and from the air. They are the one strong color up there
-- **Light models wear the whole one's pictures.** Theirs were the same pictures, smaller, which the graphics card makes by itself. 17 MB less on the page, and about 700 pictures fewer to open
+- **Light models share the corners of the whole ones** in a build, 12 MB less on the page. Sharing the pictures too would have saved 17 MB more, but then everything in sight would lie on the graphics card at full size
 
 ## 2 January 2027: the roofs of the crossing
 

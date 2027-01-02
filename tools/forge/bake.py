@@ -546,4 +546,8 @@ class Skin:
         if self.glow is not None:
             g = np.clip(self.glow, 0, 1)
             out['glow'] = self.spread(np.where(g < 0.0031308, g * 12.92, 1.055 * g ** (1 / 2.4) - 0.055))
-        return {k: Image.fromarray((np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8)) for k, x in out.items()}
+        out = {k: Image.fromarray((np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8)) for k, x in out.items()}
+        # Where the game may change the color: how much bare paint shows.
+        if getattr(self, 'mask', None) is not None:
+            out['color'].putalpha(Image.fromarray((np.clip(self.spread(self.mask)[..., 0], 0, 1) * 255 + 0.5).astype(np.uint8)))
+        return out

@@ -5,6 +5,7 @@ import type { Settings } from '../app/settings.ts';
 import { FEELING } from '../content/feelings.ts';
 import { STILL } from '../sim/input.ts';
 import { AIM } from '../sim/people.ts';
+import { DT } from '../sim/player.ts';
 import type { Place, World } from '../sim/world.ts';
 import { blockMesh, flat, paintBlock } from './block.ts';
 import { Bones } from './bones.ts';
@@ -488,6 +489,8 @@ export class View {
     this.movingShade.add(stage.doors.group);
     this.sun.drawMoving(this.renderer, this.movingShade);
     this.scene.add(stage.doors.group);
+    // Cars come and go by the rules' own clock, since those that have landed are solid.
+    const now = world.sky + (world.tick + part) * DT;
     stage.city?.level(this.settings.towers);
     stage.city?.update(seconds);
     // Smog lies on the ground. Seen from above, less of it is in the way.
@@ -496,6 +499,7 @@ export class View {
     if (this.stale || moved) {
       if (this.night) stage.props.update(this.camera.position, null, 0, [0.012, 0.008, 0.004][this.settings.detail]);
       if (this.night) stage.city!.look(this.camera.position);
+      if (this.night) stage.city!.traffic.update(now, this.camera.position, null, 0, this.settings.traffic);
       const keep = [...stage.standing, this.day];
       if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep, [512, 1024, 2048][this.settings.detail]);
       this.sun.lookAround(this.renderer, this.scene, keep, this.stale);
@@ -506,6 +510,7 @@ export class View {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
       stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
       stage.city!.look(this.camera.position, this.seen, this.wet.y);
+      stage.city!.traffic.update(now, this.camera.position, this.seen, this.wet.y, this.settings.traffic);
       stage.streets?.update(this.camera.position, this.seen, this.wet.y, this.settings.things);
       this.soak();
     }

@@ -58,8 +58,9 @@ The house rules for the city, asked for by Alex on 1 January 2027. They come fro
 3. **One plan for both.** The square mile and the tiles have the same shape (`Mile`), so whatever draws one draws the other
 4. **Small steps.** Whatever builds a tile is a generator that stops every few milliseconds. A frame may spend 5 ms on it
 5. **Many of one thing, one draw.** A new prop is one shape with many places. A tile may add a dozen draws, never one for each house
-6. **Detail first, then a setting.** When something is too slow, Small Things and Traffic turn it down. It isn't left out
-7. **Test what a bot can see:** nothing overlaps, every road has its face, every shop has a door, every car has air. Look at the rest in pictures: from the street, from 14 meters and from the air, at night and at noon
+6. **People are what costs most.** Each takes about 12 draws, so the 160 in Kagura are two thirds of its 2,300 to 2,850 draws. With Crowd Density on Low it has 64 people and 1,320 to 1,730. Measure before raising `PASSERS` or `THRONG`
+7. **Detail first, then a setting.** When something is too slow, Small Things and Traffic turn it down. It isn't left out
+8. **Test what a bot can see:** nothing overlaps, every road has its face, every shop has a door, every car has air. Look at the rest in pictures: from the street, from 14 meters and from the air, at night and at noon
 
 ## Adding a district
 

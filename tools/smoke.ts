@@ -154,8 +154,9 @@ async function onTheOtherMap(): Promise<void> {
   const page = await browser.newPage({ viewport });
   const seen = watchForProblems(page);
   // As a player opens it: with `manual` the game skips what it does behind the loading screen, and an error there once kept everybody out for hours.
+  // Without a graphics card it opens in 110 to 180 seconds, and 80 of them go to building shaders for two pictures.
   await page.goto(`${url}?map=crossing&set=detail:0,smoke:0&lesson=none`);
-  await page.waitForFunction(() => window.telepath !== undefined, null, { timeout: PATIENCE }).catch(() => void problems.push('the crossing does not open'));
+  await page.waitForFunction(() => window.telepath !== undefined, null, { timeout: PATIENCE * 1.7 }).catch(() => void problems.push('the crossing does not open'));
   await page.evaluate(() => {
     window.telepath!.step(4);
     window.telepath!.draw();
@@ -168,6 +169,12 @@ async function onTheOtherMap(): Promise<void> {
     const { view, world } = window.telepath!;
     view.draw(world, { x: 68.5, y: 170, z: -159, yaw: 0.35, pitch: -0.09, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1], 100);
   });
+  // The build doesn't ask whether a shader works, and one that doesn't draws nothing and says nothing. Broken ground was gone for half a day that way.
+  const dead = await page.evaluate(() => {
+    const { renderer } = window.telepath!.view as unknown as { renderer: import('three').WebGLRenderer }, gl = renderer.getContext();
+    return (renderer.info.programs ?? []).map((p) => (p as unknown as { program: WebGLProgram }).program).filter((p) => !gl.getProgramParameter(p, gl.LINK_STATUS)).map((p) => (gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s) ?? '').join(' ').slice(0, 200));
+  });
+  problems.push(...dead.map((p) => `crossing: a shader doesn't work: ${p}`));
   problems.push(...[...new Set(seen)].map((p) => `crossing: ${p}`));
 }
 

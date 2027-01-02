@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Data3DTexture, DynamicDrawUsage, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
+  Box3, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Data3DTexture, DynamicDrawUsage, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
   Matrix4, Mesh, Sphere, Vector3, type Frustum, type IUniform, type Vector4,
 } from 'three';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
@@ -34,6 +34,17 @@ function lighter(from: BufferGeometry, shine: Uint32Array, { off, light, turn }:
   return out;
 }
 
+/** Plants, which are most of a green tower's triangles. So far off for each meter of their size they're drawn as a rough shape of the same colors, some twenty pixels high. */
+const PLANT = /tree|maple|birch|pine|palm|hedge|green/, ROUGH = 38;
+function rough(from: BufferGeometry): BufferGeometry {
+  const index = Uint32Array.from(from.index!.array);
+  const [fewer] = MeshoptSimplifier.simplifySloppy(index, from.getAttribute('position').array as Float32Array, 3, null, Math.max(72, Math.floor(index.length / 24) * 3), 1);
+  const out = new BufferGeometry();
+  for (const [name, a] of Object.entries(from.attributes)) out.setAttribute(name, a);
+  out.setIndex(new BufferAttribute(fewer, 1));
+  return out;
+}
+
 /** A landmark as it stands in the city: its file, its light, and what of it is shown from where the eye is. */
 export class Standing {
   readonly group = new Group();
@@ -42,7 +53,7 @@ export class Standing {
   readonly lists: Record<string, List>;
   private readonly field: Field = field();
   private readonly sections: { meshes: Mesh[]; ball: Sphere; reach: number; name: string }[] = [];
-  private readonly parts: { near: Mesh; far: Mesh | null; from: number; many: number; reach: number; end: number; at: Float32Array; size: number }[] = [];
+  private readonly parts: { near: Mesh; far: Mesh | null; rough: Mesh | null; from: number; many: number; reach: number; end: number; at: Float32Array; size: number }[] = [];
   private readonly movers: { mesh: Mesh; path: Vector3[]; long: number; seconds: number; phase: number; turn: number; round: boolean }[] = [];
   private readonly textures: Data3DTexture[] = [];
   readonly uniforms: Record<string, IUniform>;
@@ -76,15 +87,16 @@ export class Standing {
     const [baked, copied] = [solid(uniforms, { baked: about.volumes.length > 0 }), solid(uniforms, { copied: true })];
     about.sections.forEach(({ name, reach, ball }, i) => {
       if (!(lists[`section${i} i`] as List).length) return;
-      const mesh = new Mesh(shape(lists, `section${i}`), baked);
-      mesh.frustumCulled = false;
+      const mesh = new Mesh(shape(lists, `section${i}`), baked), here = new Sphere(vec(ball), ball[3]);
+      // So that each of the six sides of a picture taken all around, and the mirror, leave out what lies elsewhere.
+      mesh.geometry.boundingSphere = here;
       this.group.add(mesh);
       const meshes = [mesh];
       // The streets around the towers on the viewer page have no light of their own, and are flat.
       const glow = lists[`section${i} e`] as Uint32Array | undefined;
-      if (glow && reach >= 800 && mesh.geometry.index!.count > 9000) for (const how of LIGHTER) {
+      if (glow && reach >= 250 && mesh.geometry.index!.count > 9000) for (const how of LIGHTER.filter((l) => l.from < reach)) {
         const light = new Mesh(lighter(mesh.geometry, glow, how), baked);
-        light.frustumCulled = false;
+        light.geometry.boundingSphere = here;
         this.group.add(light);
         meshes.push(light);
       }
@@ -92,9 +104,10 @@ export class Standing {
     });
     const rows = rowsOf(lists.where as Float32Array);
     const [row, tint] = [rows, lists.tint as Uint8Array];
+    const spot = new Vector3();
     let from = 0;
-    about.parts.forEach(({ reach, many, far, size, name }, i) => {
-      const make = (g: BufferGeometry, count: number): Mesh => {
+    about.parts.forEach(({ reach, many, far, size, name, mid }, i) => {
+      const make = (g: BufferGeometry, count: number, around?: Sphere): Mesh => {
         const q = new InstancedBufferGeometry();
         q.index = g.index;
         for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a as BufferAttribute);
@@ -102,7 +115,7 @@ export class Standing {
         q.setAttribute('paint', new InstancedBufferAttribute(new Uint8Array(Math.max(1, count) * 4).fill(255), 4, true).setUsage(DynamicDrawUsage));
         q.instanceCount = 0;
         const mesh = new Mesh(q, copied);
-        mesh.frustumCulled = false;
+        if (around) q.boundingSphere = around; else mesh.frustumCulled = false;
         this.group.add(mesh);
         return mesh;
       };
@@ -112,7 +125,12 @@ export class Standing {
       const end = far === 'none' ? reach : heavy ? size * 130 : size > 1.4 ? 1e9 : reach * 4;
       const at = new Float32Array(many * 4);
       for (let k = 0; k < many; k++) at.set([row[0][(from + k) * 4 + 3] + home.x, row[1][(from + k) * 4 + 3], row[2][(from + k) * 4 + 3] + home.z], k * 4);
-      if (many) this.parts.push({ near: make(g, many), far: far === 'own' ? make(shape(lists, `part${i} far`), many) : null, from, many, reach: far === 'same' ? 1e9 : reach, end: far === 'same' ? 1e9 : end, at, size });
+      const less = far === 'own' && many ? shape(lists, `part${i} far`) : null;
+      // All copies of a part, as one ball.
+      const box = new Box3();
+      for (let k = 0; k < many; k++) box.expandByPoint(spot.set(at[k * 4] - home.x, at[k * 4 + 1], at[k * 4 + 2] - home.z));
+      const around = box.expandByScalar(size + Math.hypot(...mid)).getBoundingSphere(new Sphere());
+      if (many) this.parts.push({ near: make(g, many, around), far: less && make(less, many, around), rough: less && PLANT.test(name) ? make(rough(less), many, around) : null, from, many, reach: far === 'same' ? 1e9 : far === 'own' ? Math.min(reach, 20 + size * 30) : reach, end: far === 'same' ? 1e9 : end, at, size });
       for (const q of about.movers.filter((v) => v.part === name)) {
         const mesh = make(g, 1);
         (mesh.geometry as InstancedBufferGeometry).instanceCount = 1;
@@ -155,14 +173,16 @@ export class Standing {
       this.last.copy(eye);
       for (const p of this.parts) {
         const [near, far] = [p.near.geometry as InstancedBufferGeometry, p.far?.geometry as InstancedBufferGeometry | undefined];
-        let [a, b] = [0, 0];
-        const [r, e] = [(p.reach * reach) ** 2, (p.end * reach) ** 2];
+        const rough = p.rough?.geometry as InstancedBufferGeometry | undefined;
+        let [a, b, c] = [0, 0, 0];
+        const [r, e, s] = [(p.reach * reach) ** 2, (p.end * reach) ** 2, (p.size * ROUGH * reach) ** 2];
         for (let k = 0; k < p.many; k++) {
           const d = (p.at[k * 4] - eye.x) ** 2 + (p.at[k * 4 + 1] - eye.y) ** 2 + (p.at[k * 4 + 2] - eye.z) ** 2;
           if (d < r) this.put(near, a++, p.from + k);
+          else if (rough && d > s && d < e) this.put(rough, c++, p.from + k);
           else if (far && d < e) this.put(far, b++, p.from + k);
         }
-        for (const [g, n, mesh] of [[near, a, p.near], [far, b, p.far]] as const) {
+        for (const [g, n, mesh] of [[near, a, p.near], [far, b, p.far], [rough, c, p.rough]] as const) {
           if (!g || !mesh) continue;
           g.instanceCount = n;
           mesh.visible = n > 0;

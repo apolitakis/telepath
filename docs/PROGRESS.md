@@ -8,6 +8,8 @@
 
 **Pigeons:** flocks feed on sidewalks, in squares and on roofs, and take off all at once if you run or fire. Guards hear it. How it works: Pigeons in `docs/WORLD.md`
 
+**On the walls:** window washers in cradles and glass elevators go up and down the towers, and carry you. How it works: Cradles and glass elevators in `docs/WORLD.md`
+
 **Just landed:** the city of 25 square miles. Nine districts lie around the square mile, 88,000 houses and 307,000 shops, built around you as you go. The rules, the space it takes and how to add a district: `docs/WORLD.md`. What gathers with what in Manhattan and Tokyo: `docs/CITY-DATA.md`. The map (M, or View on a controller) shows all of it, and `npm run map` builds the same map as a page of its own. People walk there and police come. Still to come: houses one can enter
 
 **Before that:** six kinds of flying cars, about 3,300 of them in the air over the square mile and 2,900 landed on curbs, lots and roofs, and 540 that come down and leave again. How they work: Cars in `docs/NIGHT.md`, Round 23 in `docs/IDEAS.md`
@@ -18,7 +20,7 @@
 
 **Also new:** flying, seen from behind: `src/sim/flight.ts` holds the rules, `src/app/behind.ts` the camera and how far you lean, `src/app/steer.ts` what left and right do, `src/render/flier.ts` how the body holds itself, `wake.ts` and `wind.ts` what the air does, `src/audio/gale.ts` the wind. Jump in the air takes off. One roof can be landed on, `src/content/skydeck.ts` and `src/render/dress/skydeck.ts`, with air light of its own (`high` in `src/content/area.ts`). Before it: a demonstration that plays every power of every system by itself, from the title, the page of powers or `?demo=mirage` (`src/content/demo.ts`, `src/app/demo.ts`). Before it: Alex's second round of notes: Esc closes the menu, a smooth crouch, hands that press on the edge in a climb, smooth edges before the haze (`src/render/finish.ts`, `night-air.ts`), plants in earth (`src/render/dress/green.ts`) and notes with clips (`src/app/clip.ts`). Before it: a second map, the crossing: 136 by 112 meters, a skyscraper on every corner, four levels that each join all corners (`src/content/district.ts`, and More than one map in `docs/NIGHT.md`). Before it: the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
 
-**Landmarks:** ten towers drawn from real ones stand in the city, and you can enter all of them: The Loop, The Crown, Floating Garden, The Twist, Hung House, Ten Thousand Rooms, Night Ship, Moon Cage, Tollgate and White Sail. Alex liked the first six and asked for ten more, so six more follow. All sixteen are on the viewer page. How they're made and how to put one in or take one out: `docs/LANDMARKS.md`
+**Landmarks:** sixteen towers drawn from real ones stand in the city, and you can enter all of them: The Loop, The Crown, Floating Garden, The Twist, Hung House, Ten Thousand Rooms, Night Ship, Moon Cage, Tollgate, White Sail, The Stack, Standing Forest, Eightfold, The Cocoon, The Pair and Willow. Alex liked the first six and asked for ten more, and all ten are in. All sixteen are on the viewer page. How they're made and how to put one in or take one out: `docs/LANDMARKS.md`
 
 **Day and night:** a hazy sun goes over the city, `[` and `]` change the time of day. Day in `docs/NIGHT.md`
 
@@ -80,7 +82,7 @@ One version of it holds 256 MiB, all files together, and refuses a publish that 
 - Reliefs on props are packed without their third channel, since shaders work it out from the other two. Same pixels and same depth, 17% smaller (`squeeze` in `tools/forge/glb.py`)
 - What several people have, such as the skin of hands, lies once in `people/same.glb`. The build takes it out of each of them (`share` in `tools/pack.ts`), which saved 1.9 MB and not a bit of the pictures
 - People's pictures stay WebP. As AVIF, at a quality where faces and cloth hold up, they saved only 1.1 of 22 MB, and each new writing loses a little
-- Nearly all pictures in models are AVIF. The cars that fly and the trees still have WebP, for about 2 MB. Walls and ground are AVIF too, two pictures in one model file without shapes (`tools/surfaces.py`), since the page refuses AVIF files of their own. That saved 8 MB
+- Nearly all pictures in models are AVIF. Cars, hydrants and loose parts of guns followed on 2 January, mask and all, which saved 2.9 MB. Three bought models (`umbrella`, `plant-low`, `plant-tall`) stay WebP, since `tools/forge/lighter.py` makes them no smaller. Walls and ground are AVIF too, two pictures in one model file without shapes (`tools/surfaces.py`), since the page refuses AVIF files of their own. That saved 8 MB
 - Corners in models go by steps of an eighth of a millimeter (`COARSE` in `tools/pack.ts`), except in hands and guns. Before that it was a sixteenth, which took 3 MB more
 - Next, when it's full again: the page's assets have 1 GB of their own. They take `.webp`, `.glb`, `.jpg` and `.png`, and no `.avif`, `.ktx2` or `.flac`. Nobody knows yet whether the game may read them there, so `src/app/probe.ts` asks once while Alex plays and leaves the answer in `play/store` in the page's database. Until then, count on the page's own files only
 

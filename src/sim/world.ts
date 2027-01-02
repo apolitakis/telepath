@@ -9,7 +9,7 @@ import { PLAYER, ruling, type Feeling } from './mind.ts';
 import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
-import { newRiders, stepRiders, takeOthers, type Riders, type Riding } from './riders.ts';
+import { newRiders, PAIR, stepHoists, stepRiders, takeOthers, type Hoists, type Riders, type Riding } from './riders.ts';
 import { jumped, newPassers, stepPassers, thin } from './passers.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { strike } from './lucid.ts';
@@ -117,6 +117,8 @@ export interface Place {
   roosts?(): readonly Roost[];
   /** And where people sit and stand in it. */
   riding?: Riding;
+  /** Cradles and elevators on the walls of towers. */
+  hoists?: Hoists;
   /** Whether one comes at somebody, and how fast, in meters a second along x and z. */
   struck?: (time: number, x: number, y: number, z: number) => { vx: number; vz: number } | null;
   /** Its sidewalks out there, which take people on from where `reach` ends. */
@@ -197,6 +199,8 @@ export interface World {
   birds: Birds;
   /** The train the player is on, which takes them along. */
   aboard: Ride | null;
+  /** The cradle or elevator you stand in or on. */
+  hoist: number | null;
   /** Everybody but the player stands still. */
   still: boolean;
   /** Nothing knocks the player out. For lessons and trying things. */
@@ -224,7 +228,8 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
   const many = place.walks ? situation.passers ?? 0 : 0;
   // For every hundred in the streets, so many more are in a train and wait for one.
-  const [ride, wait] = place.riding && many ? [Math.round(many * 0.18), Math.round(many * 0.05)] : [0, 0], riders = ride ? { from: people.length, many: ride + wait, wait, train: -1, station: -1 } : null;
+  const [ride, wait] = place.riding && many ? [Math.round(many * 0.18), Math.round(many * 0.05)] : [0, 0], above = place.hoists ? [0, 1, 2, 3].map((i) => ({ from: people.length + ride + wait + i * PAIR, at: -1 })) : [];
+  const riders = ride ? { from: people.length, many: ride + wait + above.length * PAIR, walls: above, wait, train: -1, station: -1 } : null;
   if (riders) people.push(...newRiders(kinds.bystander, riders.many, people.length + 1));
   if (many) people.push(...newPassers(kinds.bystander, place.walksAt?.(x, z) ?? place.walks!, many, people.length + 1, { x, y, z }, new Rng(seed, 'looks')));
   const w: World = {
@@ -232,7 +237,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
-    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, street: newTraffic(old?.street.time ?? 0), birds: newBirds(seed), still: false, mercy: false, god: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, hoist: null, street: newTraffic(old?.street.time ?? 0), birds: newBirds(seed), still: false, mercy: false, god: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   thin(w);
@@ -389,8 +394,10 @@ export function step(w: World, input: InputFrame): void {
       if (o.limp) shift(o.limp.doll, dx, dz);
     });
     stepRiders(w);
+    stepHoists(w);
     stepStreets(w);
     if (w.place.streets) movers.push(...w.place.streets.comes(w.street.time, p.x, p.y, p.z));
+    if (w.place.hoists) movers.push(...w.place.hoists.comes(now, p.x, p.y, p.z));
     movers.push(...w.place.comes(w.sky + w.tick * DT, p.x, p.y, p.z));
   }
   losesHost(w);

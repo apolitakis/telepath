@@ -1,8 +1,9 @@
-import { cos, length, sin } from './math.ts';
+import { cos, length, length3, sin } from './math.ts';
 import { newPerson, type Kind, type Person } from './people.ts';
 import { become, held, vanish } from './passers.ts';
 import { DT } from './player.ts';
 import type { Rng } from './rng.ts';
+import type { Box } from './types.ts';
 import type { World } from './world.ts';
 
 /**
@@ -18,7 +19,20 @@ export interface Seat {
   v: number;
   /** Radians, as the car sees it. */
   yaw: number;
-  how: 'sit' | 'doze' | 'strap' | 'stand';
+  how: 'sit' | 'doze' | 'strap' | 'stand' | 'wash';
+}
+/** Instead of a train: the seat is in something that goes up and down a wall, and `car` says in which. */
+export const ON_A_WALL = -2;
+/** Cradles of window washers and glass elevators, which carry whoever stands on them. */
+export interface Hoists {
+  comes(time: number, x: number, y: number, z: number): readonly Box[];
+  /** The number of the one somebody stands in or on. */
+  on(time: number, x: number, y: number, z: number): number | null;
+  /** How far up one goes between two moments. */
+  moved(hoist: number, from: number, to: number): number;
+  seats(hoist: number): readonly Seat[];
+  /** The two cradles nearest to somebody, or the two elevators, and how far they are. */
+  near(time: number, x: number, y: number, z: number, lifts: boolean): readonly { i: number; far: number }[];
 }
 export interface Riding {
   /** All places of a train, or of a station. */
@@ -32,7 +46,7 @@ export interface Riding {
   /** The place where somebody stands in a car. */
   from(time: number, ride: { train: number; car: number }, x: number, z: number, yaw: number): Seat;
 }
-export interface Riders { from: number; many: number; /** How many of them wait on the platform. */ wait: number; train: number; station: number }
+export interface Riders { from: number; many: number; /** How many of them are on walls, in pairs: two cradles and two elevators. */ walls: readonly { from: number; at: number }[]; /** How many of them wait on the platform. */ wait: number; train: number; station: number }
 
 /** Meters up to which a train has people in it, and a station. */
 const REACH = 230, NEAR = 110;
@@ -47,10 +61,10 @@ export function newRiders(kind: Kind, many: number, first: number): Person[] {
 
 /** Somebody new on a free place, out of reach of your feet. */
 function seated(w: World, p: Person, seats: readonly Seat[], rng: Rng): void {
-  const on = w.place.riding!, now = w.sky + w.tick * DT, fit = on.sits(p.id) ? seats : seats.filter(({ how }) => how === 'strap' || how === 'stand');
+  const on = w.place.riding!, now = w.sky + w.tick * DT, fit = on.sits(p.id) ? seats : seats.filter(({ how }) => how !== 'sit' && how !== 'doze');
   for (let n = 0; n < 20; n++) {
     const seat = fit[rng.int(fit.length)], at = on.at(seat, now);
-    if (length(at.x - w.player.x, at.z - w.player.z) < 1 || w.people.some((o) => o !== p && !o.gone && o.rides && o.rides.train === seat.train && o.rides.car === seat.car && length(o.rides.u - seat.u, o.rides.v - seat.v) < 0.45)) continue;
+    if (length3(at.x - w.player.x, at.y - w.player.y, at.z - w.player.z) < 1 || w.people.some((o) => o !== p && !o.gone && o.rides && o.rides.train === seat.train && o.rides.car === seat.car && length(o.rides.u - seat.u, o.rides.v - seat.v) < 0.45)) continue;
     const other = newPerson(p.id, p.kind, { kind: p.kind.id, at: [at.x, at.y, at.z], temper: { what: MOODS[rng.int(MOODS.length)], much: rng.range(0.4, 0.52) } });
     other.rides = seat;
     return become(w, p, other);
@@ -67,9 +81,10 @@ export function stepRiders(w: World): void {
   const fill = (from: number, many: number, seats: readonly Seat[] | null): void => {
     for (let i = from; i < from + many; i++) if (!held(w, people[i])) if (seats) seated(w, people[i], seats, w.dice); else vanish(w, people[i]);
   };
-  if (next !== riders.train) fill(riders.from + riders.wait, riders.many - riders.wait, next < 0 ? null : on.seats(next, -1));
+  if (next !== riders.train) fill(riders.from + riders.wait, riders.many - riders.wait - riders.walls.length * PAIR, next < 0 ? null : on.seats(next, -1));
   if (stop !== riders.station) fill(riders.from, riders.wait, stop < 0 ? null : on.seats(-1, stop));
   Object.assign(riders, { train: next, station: stop });
+  if (w.place.hoists && w.tick % 30 === 0) hire(w, w.place.hoists, riders, now, fill);
   for (const p of people) {
     if (p.gone || !p.rides) continue;
     const at = on.at(p.rides, now);
@@ -106,5 +121,48 @@ export function takeOthers(w: World, before: number, now: number, move: (p: Pers
     const seat = riding.from(now, on, p.x, p.z, p.yaw);
     // The roof is nobody's place.
     if (p.y < riding.at(seat, now).y + 1) p.rides = seat;
+  }
+}
+
+// --- On the walls ---
+
+export const PAIR = 2;
+/** Meters up to which a cradle has people in it, and how much nearer another one has to be. */
+const SEEN = 150, NEARER = 25;
+
+/** The nearest cradles and elevators have people in them. */
+function hire(w: World, hoists: Hoists, { walls }: Riders, now: number, fill: (from: number, many: number, seats: readonly Seat[] | null) => void): void {
+  const { x, y, z } = w.player;
+  for (const lifts of [false, true]) {
+    const pair = walls.slice(lifts ? 2 : 0, lifts ? 4 : 2), near = hoists.near(now, x, y, z, lifts).filter(({ far }) => far < SEEN);
+    for (const own of pair) {
+      if (own.at >= 0) {
+        const s = hoists.seats(own.at)[0], at = w.place.riding!.at(s, now), far = length3(at.x - x, at.y - y, at.z - z);
+        // It keeps them as long as it is among the nearest, or not much farther than those.
+        if (far < SEEN + NEARER && (near.some(({ i }) => i === own.at) || far < (near[near.length - 1]?.far ?? 1e9) + NEARER)) continue;
+      }
+      const next = near.find(({ i }) => !walls.some(({ at }) => at === i))?.i ?? -1;
+      if (next === own.at) continue;
+      (own as { at: number }).at = next;
+      fill(own.from, PAIR, next < 0 ? null : hoists.seats(next));
+    }
+  }
+}
+
+/** Whoever stands in a cradle or on an elevator goes up and down with it. */
+export function stepHoists(w: World): void {
+  const { hoists } = w.place, p = w.player;
+  if (!hoists) return;
+  const now = w.sky + w.tick * DT, before = now - DT, was = w.hoist;
+  w.hoist = p.gone || p.flying || (!p.grounded && was === null) ? null : hoists.on(before, p.x, p.y, p.z);
+  if (w.hoist !== null) p.y += hoists.moved(w.hoist, before, now);
+  // Whoever jumps off keeps its speed.
+  else if (was !== null) p.vy += hoists.moved(was, before, now) / DT;
+  for (const o of w.people) {
+    if (o.gone || o.rides || o.aboard || o.borne || !o.grounded || o.y < 8 || Math.abs(o.x - p.x) > 180 || Math.abs(o.z - p.z) > 180) continue;
+    const on = hoists.on(before, o.x, o.y, o.z);
+    if (on === null) continue;
+    o.y += hoists.moved(on, before, now);
+    o.post = { ...o.post, x: o.x, y: o.y, z: o.z };
   }
 }

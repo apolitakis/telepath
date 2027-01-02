@@ -265,7 +265,7 @@ export class View {
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople(this.renderer) : null,
-      night ? Promise.all([loadThings(area.mile && !area.island ? [...area.props, ...mile().props] : area.props, area.island ? [...ROOM_PROPS, ...ISLAND_PROPS, ...ON_ROOFS, ...BIRDS] : area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
+      night ? Promise.all([loadThings(area.mile && !area.island ? [...area.props, ...mile().props] : area.props, area.island ? [...ROOM_PROPS, ...ISLAND_PROPS, ...ON_ROOFS, ...BIRDS] : area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS, 'cradle', 'glasslift'] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
       area.mile && !area.island ? loadLetters() : null,

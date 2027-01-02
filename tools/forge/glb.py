@@ -27,9 +27,9 @@ def shrink(image, size):
 
 
 def squeeze(image, kind, quality):
-    """AVIF with full color for every texel: a third smaller than WebP, and reliefs and roughness come out far cleaner, since WebP halves the color. WebP where there is see-through, or where a caller asks for a quality of its own."""
+    """AVIF with full color for every texel: a third smaller than WebP, and reliefs and roughness come out far cleaner, since WebP halves the color. WebP only where a caller asks for a quality of its own. A mask in the fourth channel, such as a car's paint, is packed with the color."""
     b = io.BytesIO()
-    if quality and kind in quality or image.mode == 'RGBA':
+    if quality and kind in quality:
         image.save(b, 'WEBP', quality=(WEBP | (quality or {}))[kind], method=5, exact=True)
         return b.getvalue(), 'webp'
     if kind == 'normal':
@@ -39,7 +39,7 @@ def squeeze(image, kind, quality):
         a[..., 2] = (a[..., 0].astype(int) + a[..., 1] + 1) // 2
         Image.fromarray(a).save(b, 'AVIF', quality=AVIF[kind], subsampling='4:4:4', speed=3, advanced={'tune': 'ssim'})
     else:
-        image.save(b, 'AVIF', quality=AVIF[kind], subsampling='4:4:4', speed=3)
+        image.save(b, 'AVIF', quality=AVIF[kind] + (7 if image.mode == 'RGBA' else 0), subsampling='4:4:4', speed=3)
     return b.getvalue(), 'avif'
 
 

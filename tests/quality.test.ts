@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadSettings, PRESETS, SETTINGS, settle, type SettingName } from '../src/app/settings.ts';
+import { LEVELS } from '../tools/desktop/plan.mjs';
 
 const level = (name: string): number => (SETTINGS.quality.levels as readonly string[]).indexOf(name);
 
@@ -17,6 +18,10 @@ describe('Graphics Quality', () => {
       const { levels } = SETTINGS[k as SettingName];
       expect('min' in levels ? -1 : levels.length, k).toBeGreaterThan(v);
     }
+  });
+  it('is High and Ultra in what the Windows program measures', () => {
+    const all = Object.keys(PRESETS[level('Ultra')]) as SettingName[];
+    for (const { name, set } of LEVELS) expect(set, name).toEqual(Object.fromEntries(all.map((k) => [k, PRESETS[level(name)][k] ?? SETTINGS[k].start])));
   });
   it('sets its options, and an option changed by hand makes it Custom', () => {
     const settings = loadSettings();

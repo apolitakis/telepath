@@ -44,7 +44,7 @@ function rubble(): ShaderMaterial {
         vOwn = position + instanceMatrix[3].xyz;
         vPaint = paint;
         vNormal = mat3(m) * normal;
-        gl_Position = projectionMatrix * viewMatrix * p;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p.xyz - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vPlace, vNormal, vPaint, vOwn;

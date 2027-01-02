@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, FrontSide, GLSL3, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type IUniform, type Texture } from 'three';
 import { HAZE } from './air.ts';
 import { FIELD_NONE, FIELD_READ, SKY } from './light.ts';
-import { MANNER_GLASS, MANNER_LIKE } from './newyork/index.ts';
+import { MANNER_GLASS, MANNER_GLAZED, MANNER_LIKE } from './newyork/index.ts';
 import { NOISE } from './noise.ts';
 import { SHINE, SHINE_CITY, shared } from './skin.ts';
 
@@ -92,6 +92,11 @@ int like(int kind) {
 ${MANNER_LIKE}
   return kind;
 }
+/** Curtain walls, whose glass takes the color given as their wall. */
+bool glazed(int kind) {
+${MANNER_GLAZED}
+  return false;
+}
 vec4 opening(int kind) {
 ${MANNER_GLASS}
   return kind == 0 ? vec4(0.018, 0.20, 0.982, 0.985) : kind == 1 ? vec4(0.18, 0.30, 0.82, 0.86) : kind == 4 ? vec4(0.13, 0.17, 0.87, 0.88)
@@ -134,7 +139,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
     fragmentShader: /* glsl */ `${base(alone)}
       in vec3 vWorld; in vec2 vCell; flat in vec3 vN; flat in vec2 vSize; flat in vec4 vRoom, vWall; flat in vec3 vDeep;
       ${ROOMS}
-      uniform float reach;
+      uniform float reach, tidy;
       ${alone ? 'uniform samplerCube city; uniform vec4 cityAt; uniform sampler2D rooms; uniform float roomsFar;' : ''}
       /** 1 inside lo to hi, soft over a pixel, and right on average when a pixel holds many. */
       float bar(float x, float lo, float hi, float w) { return clamp((min(x + w * 0.5, hi) - max(x - w * 0.5, lo)) / max(w, 1e-5), 0.0, 1.0); }
@@ -268,7 +273,9 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         #ifdef ALONE
           // The rest of the city, from a picture taken in the middle of it. What's in it stands about 90 meters away.
           vec3 p = vWorld - cityAt.xyz; float b_ = dot(p, r), h_ = b_ * b_ - dot(p, p) + 8100.0;
-          if (cityAt.w > 0.0 && h_ > 0.0) seen = min(textureLod(city, p + r * (sqrt(h_) - b_), 0.6 + 2.0 * weather.g).rgb, vec3(14.0)) + (daySun.r > 0.0 ? daySun * 4.0 * pow(flare, 700.0) * dayShadow(vWorld, n, 1.3) : vec3(0.0));
+          // The picture is of the place where it was taken. On the island, walls far from there would show that other place in dark slanting shapes.
+          float stale = tidy * smoothstep(60.0, 220.0, distance(vWorld.xz, cityAt.xz));
+          if (cityAt.w > 0.0 && h_ > 0.0) seen = mix(min(textureLod(city, p + r * (sqrt(h_) - b_), 0.6 + 2.0 * weather.g).rgb, vec3(14.0)) + (daySun.r > 0.0 ? daySun * 4.0 * pow(flare, 700.0) * dayShadow(vWorld, n, 1.3) : vec3(0.0)), seen, stale);
         #endif
         }
         vec3 e = lit(vWorld + n * 0.4, n, from, mean);
@@ -278,11 +285,12 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
           room = mix(room * mix(1.0, 0.45, dayHow.x) + e * vec3(0.055, 0.052, 0.046) * dayHow.x * (0.5 + pane.y), room, real);
         #endif
         vec3 pane_ = room * vec3(0.86, 0.95, 0.93) * (1.0 - mirror) + seen * mirror * vec3(0.92, 1.0, 1.02) + e * 0.018 * (0.4 + weather.g + weather.r);
+        if (glazed(int(vRoom.y + 0.5))) pane_ = (room * (1.0 - mirror) + seen * (mirror + 0.07) + e * 0.012) * (wallColor * 2.2 + 0.06);
         vec3 solid;
         if (kind != 0 && kind != 2) {
-          float run = weather.r * 0.65 + 0.5 * weather.g; float drip = smoothstep(0.3, 0.0, f.y) * bar(f.x, lo.x, hi.x, 0.08) * 0.5;
+          float run = (weather.r * 0.65 + 0.5 * weather.g) * (1.0 - 0.75 * tidy); float drip = smoothstep(0.3, 0.0, f.y) * bar(f.x, lo.x, hi.x, 0.08) * 0.5;
           solid = wallColor * (1.0 - 0.65 * clamp(run + drip, 0.0, 1.0)) * e;
-        } else solid = shade(vWorld, n, bent, v, wallColor * (1.0 - 0.5 * weather.r), 0.3, 0.0, 1.0, 1.4);
+        } else solid = shade(vWorld, n, bent, v, wallColor * (1.0 - 0.5 * weather.r * (1.0 - 0.75 * tidy)), 0.3, 0.0, 1.0, 1.4);
         vec3 c = mix(solid, pane_, glass); c = mix(c, mix(solid, vec3(0.10, 0.10, 0.105) * e, float(kind != 0 && kind != 2)), frame * glass);
         // Posts and floor edges for towers far away: a lit cheek, a dark one, and the shadow they lay on the glass.
         float drawn = smoothstep(reach * 0.88, reach, distance(cameraPosition, vWorld) - 1.0);

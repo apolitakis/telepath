@@ -1,8 +1,6 @@
-import { FACADES } from '../../content/city/facade.ts';
-import type { IslandHouse, IslandMake, Tier } from '../../content/island/index.ts';
+import type { IslandHouse, Tier } from '../../content/island/index.ts';
 import type { P2, Thing } from '../../content/mile/tower.ts';
-import { SHOPS, STYLES, type Builder, type Other, type Style } from '../../lab/art/grow/city.ts';
-import { HOUSE_SIZE } from '../../lab/art/grow/facades.ts';
+import { SHOPS, type Builder, type Other, type Style } from '../../lab/art/grow/city.ts';
 import { kindOfManner, NEW_YORK } from '../../lab/art/grow/newyork/index.ts';
 import type { About, Front } from '../../lab/art/grow/newyork/manner.ts';
 import type { Skin } from '../../lab/art/grow/surfaces.ts';
@@ -19,27 +17,8 @@ const own = (name: string, h: IslandHouse): Way => {
   return { style: { make: 'brick', bay: m.size[0], floor: m.size[1], kind: kindOfManner(name), awake: m.awake, wall: m.walls?.(aboutOf(h), h.wall) ?? h.wall, post: [1, 0.1, 0.1], slab: [1, 0.1, 0.1], metal: m.paints[seed % m.paints.length], manner: { name, about: aboutOf(h) } }, bare: m.bare, lid: 0x45443f, cornice: true };
 };
 /** Which front a house wears: its year, what the city calls its class and its height decide. */
-export function mannerOf(h: IslandHouse): string | null {
-  const name = chosen(h);
-  return name && name in NEW_YORK ? name : null;
-}
-export const wayOf = (h: IslandHouse): Way => {
-  const name = mannerOf(h);
-  return name ? own(name, h) : WAYS[h.make](h.wall, lotOf(h));
-};
-const local = (make: keyof typeof FACADES, wall: number, seed: number, more: Partial<Style> = {}): Way => {
-  const how = FACADES[make], [bay, floor] = HOUSE_SIZE[make], frame = make === 'iron' || make === 'estate';
-  const metal = make === 'stone' ? wall : how.paints[seed % how.paints.length];
-  return { style: { make, bay, floor, kind: how.kind, awake: how.awake, wall, post: [1, 0.1, frame ? 0.3 : 0.12], slab: [1, 0.1, frame ? 0.3 : 0.1], metal, ...more }, bare: how.bare, lid: how.lid, cornice: how.cornice };
-};
-const tower = (make: keyof typeof STYLES, wall: number): Way => ({ style: { ...STYLES[make], wall }, bare: 'concrete', lid: 0x45443f, cornice: false });
-/** Until the island has parts of its own, its makes borrow those of the city. */
-export const WAYS: Record<IslandMake, (wall: number, seed: number) => Way> = {
-  brick: (w, s) => local('brick', w, s), brown: (w, s) => local('brick', w, s, { bay: 2.1, floor: 3.5, metal: w }), apartment: (w, s) => local('brick', w, s, { bay: 2.3, floor: 3.1 }),
-  stone: (w, s) => local('stone', w, s), deco: (w, s) => local('stone', w, s, { bay: 1.9, floor: 3.7 }), iron: (w, s) => local('iron', w, s, { metal: w }), mill: (w, s) => local('mill', w, s),
-  shed: (w, s) => ({ ...local('mill', w, s), cornice: false }), estate: (w, s) => local('brick', w, s, { bay: 2.6, floor: 2.8 }),
-  flats: (w) => tower('flats', w), slabs: (w) => tower('slabs', w), fine: (w) => tower('fine', w), bands: (w) => tower('bands', w), heavy: (w) => tower('heavy', w), black: (w) => tower('black', w),
-};
+export const mannerOf = (h: IslandHouse): string => chosen(h);
+export const wayOf = (h: IslandHouse): Way => own(mannerOf(h), h);
 export const lotOf = (h: IslandHouse): number => h.id % 8191;
 /** A wall without windows over a neighbor's roof. */
 const BARE = [0x7a6a5e, 0x6b6660, 0x86705f, 0x7c5a4c];
@@ -160,18 +139,52 @@ export function otherOf(h: IslandHouse): Other {
   return { x: h.x, y: h.top / 2, z: h.z, r: Math.hypot(r, h.top / 2), make: (b) => b.at(h.x, h.z, 0, () => build(b, h)) };
 }
 
-/** What kind of front a house would wear, whether or not it has been drawn yet. Until then it borrows one of the city's. */
-export function chosen(h: IslandHouse): string | null {
+/** Midtown's office blocks, where the granite of the 1980s went up. */
+const midtown = (h: IslandHouse): boolean => h.z < -100 && h.z > -2300 && h.x > -900 && h.x < 900;
+
+/** What a house from 1950 on wears: its use, height and year, and in what part of town it stands. */
+function modern({ kind: c, year, top, make, x, z, id }: IslandHouse): string {
+  const pick = id % 10, high = top >= 45, y = year || 1965;
+  if (c === 'H') return y < 1990 ? 'hotel' : top > 60 ? (pick < 6 ? 'glasstower' : 'condo') : pick < 5 ? 'condo' : 'hotel';
+  // Flats: white brick up to the towers, and after 1985 glass and grids.
+  if (c === 'R' || c === 'D' || c === 'C' || c === 'S' || c === 'A' || c === 'B') {
+    if (y >= 1995) return top > 150 && pick < 5 ? 'glasstower' : 'condo';
+    if (y >= 1985) return high ? 'condo' : 'whitebrick';
+    return top < 110 ? 'whitebrick' : pick < 5 ? 'condo' : 'seagram';
+  }
+  // Offices.
+  if (c === 'O' || c === 'L' || c === 'F' || (high && c !== 'G' && c !== 'M' && c !== 'W')) {
+    if (y >= 1993) return 'glasstower';
+    if (y >= 1980) return midtown({ x, z } as IslandHouse) && pick < 5 ? 'postmodern' : pick < 8 ? 'glasstower' : 'strip';
+    // Park Avenue from Grand Central up had the pale green slabs first.
+    const park = x > 100 && x < 560 && z < -600 && z > -2100;
+    if (y < 1968 && (park ? pick < 5 : pick < 1)) return 'lever';
+    if (!high) return 'strip';
+    return pick < 7 || make === 'black' ? 'seagram' : 'strip';
+  }
+  // Shops, schools, churches, garages and the rest.
+  if (y >= 1995 && top > 18) return pick < 6 ? 'glasstower' : 'condo';
+  if (make === 'shed' && y < 1975) return 'loft';
+  return 'strip';
+}
+
+/** What kind of front a house wears. Nothing on the island borrows the other city's fronts. */
+export function chosen(h: IslandHouse): string {
   const { kind: c, year, top, make } = h, old = year > 0 && year < 1940;
   if (make === 'brown' || ((c === 'A' || c === 'B') && old && top < 24)) return 'brownstone';
   if ((c === 'C' || c === 'S') && old && top < 28) return 'tenement';
-  if (make === 'apartment' || ((c === 'D' || c === 'R') && old)) return 'prewar';
-  // After the war: slabs of glazed brick, whatever the data calls their make, as long as they are no taller than brick goes.
-  if ((c === 'D' || c === 'R' || c === 'H') && year >= 1940 && ((make === 'brick' && year < 1985) || ((make === 'flats' || make === 'slabs') && top < 110))) return 'whitebrick';
+  if (make === 'estate') return 'project';
+  // Hotels from between the wars.
+  if (c === 'H' && year >= 1915 && year < 1950) return 'hotel';
+  if (make === 'apartment' && year < 1950) return 'prewar';
+  if ((c === 'D' || c === 'R') && old) return 'prewar';
+  if (year >= 1950 || (year === 0 && (make === 'flats' || make === 'fine' || make === 'bands' || make === 'black' || make === 'heavy' || make === 'slabs'))) return modern(h);
+  if (year >= 1940 && (c === 'D' || c === 'R' || c === 'H' || c === 'C')) return 'whitebrick';
   if (make === 'deco' || (c === 'O' && old && top > 45)) return 'limestone';
   // Iron where the data says so, and on the stone-pale store houses from before 1890, which were mostly painted iron.
   if (make === 'iron' || (make === 'stone' && year > 0 && year < 1890 && (c === 'L' || c === 'K' || c === 'O') && top > 12)) return 'castiron';
-  if (make === 'mill' || ((c === 'L' || c === 'F' || c === 'O' || c === 'K') && old && top > 12)) return 'loft';
-  if (make === 'estate') return 'project';
-  return null;
+  if (make === 'mill' || make === 'shed' || ((c === 'L' || c === 'F' || c === 'O' || c === 'K') && top > 12)) return 'loft';
+  // What is left: churches, schools, clubs and little houses of one and two floors.
+  if (make === 'stone') return top > 22 ? 'limestone' : 'prewar';
+  return top > 22 ? 'prewar' : 'tenement';
 }

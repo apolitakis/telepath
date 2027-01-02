@@ -43,7 +43,7 @@ import { rings, tread } from './ripples.ts';
 import { wet } from './night-paint.ts';
 import { loadSurfaces } from './night-surfaces.ts';
 import { COURSE, ISLAND_COURSE } from '../content/hours.ts';
-import { Day, dayPlain } from './day.ts';
+import { Day, dayPlain, tidy } from './day.ts';
 import { Crowd } from './people.ts';
 import { Works } from './powers.ts';
 import { Stands } from './stands.ts';
@@ -519,6 +519,7 @@ export class View {
     // The air over the real city is far clearer than over the one that drowns in smog.
     this.hours.course = this.stage.area.island ? ISLAND_COURSE : COURSE;
     // It has rained there not long ago at night. By day its streets are dry.
+    tidy.value = this.stage.area.island ? 1 : 0;
     wet.soaked.value = this.stage.area.island ? 0.6 - 0.56 * Math.min(1, dayPlain.dayHow.value.x) : 1;
     this.hours.smog = (this.stage.area.island ? [0.1, 0.24, 0.7] : [0.5, 1, 1.8])[this.settings.smog];
     if (this.hours.level !== this.settings.shade) [this.hours.level, this.turned] = [this.settings.shade, true];

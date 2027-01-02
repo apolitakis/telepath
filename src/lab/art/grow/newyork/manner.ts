@@ -20,6 +20,8 @@ export interface Manner {
   glass: [x0: number, y0: number, x1: number, y1: number];
   /** The window that the shader draws in the hole from afar, and its rooms: 0 offices, 1 flats, 4 a loft with small panes, 5 two sashes. */
   like: 0 | 1 | 4 | 5;
+  /** A curtain wall: `walls` is then the color of its glass. */
+  glazed?: boolean;
   /** Parts that stand there thousands of times, by name. Names start with the manner's own, such as `tenementWindow`. */
   parts: Record<string, Part>;
   /** What covers a corner where two fronts meet, and how thick. */

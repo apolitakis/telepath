@@ -1,6 +1,6 @@
 /**
  * Where houses with a front of New York stand, and a place on the street to look at one from.
- *   node tools/manhattan/find.ts                 how many houses wear each front, with the makes of those that have none
+ *   node tools/manhattan/find.ts                 how many houses wear each front
  *   node tools/manhattan/find.ts tenement 6      six of them in different parts of the island, ready for tools/eye.ts "map=manhattan&mute"
  */
 import { readFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ const count = new Map<string, number>(), spots: string[][] = [];
 for (const [i, j] of islandTilesAll()) {
   const here: string[] = [];
   for (const h of islandTile(i, j)!.houses) {
-    const name = chosen(h) ?? `(${h.make})`;
+    const name = chosen(h);
     count.set(name, (count.get(name) ?? 0) + 1);
     if (name !== want || h.tiers.length > 6) continue;
     const side = sidesOf(h, h.tiers.reduce((a, b) => (a.y0 <= b.y0 ? a : b))).filter((s) => s.toward === 0).map((s) => ({ s, l: Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) })).toSorted((a, b) => b.l - a.l)[0];

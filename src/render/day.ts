@@ -26,6 +26,8 @@ export const dayPlain = {
   /** How many cells it has, x, y and z, and whether a finer one for the map itself lies behind it. */
   dayMany: new Uniform(new Vector4(1, 1, 1, 0)),
 };
+/** 1 on the island, whose houses are washed: their walls carry a third of the grime. */
+export const tidy = new Uniform(0);
 /** Pictures can't lie in the shared block of numbers. */
 export const dayPictures = {
   dayShade: { value: null as DepthTexture | null },

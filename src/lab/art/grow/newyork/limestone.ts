@@ -93,6 +93,8 @@ const bay = (base: boolean): Part => ({
 export const limestone: Manner = {
   size: SIZE, glass: GLASS, like: 0, awake: 0.38, bare: 'oldbrick', corner: ['limestoneCorner', 0.85],
   paints: [0x3f5a4c, 0x4a3a2a, 0x2c2e31, 0x5c4034, 0x35483f],
+  // Warm pale gray to buff, as it is when it was cleaned.
+  walls: ({ seed }) => [0xbab1a0, 0xb2ada2, 0xc0b49a, 0xada595, 0xc2bbab][seed % 5],
   parts: {
     limestoneBay: bay(false),
     limestoneBase: bay(true),

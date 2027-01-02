@@ -1,4 +1,5 @@
 import { Color, DoubleSide, FrontSide, GLSL3, Matrix4, NormalBlending, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform } from 'three';
+import { tidy } from '../../../render/day.ts';
 import { FIELD_READ, SKY } from './light.ts';
 import { HAZE } from './air.ts';
 import { NOISE } from './noise.ts';
@@ -6,6 +7,7 @@ import { SIZES, LAYER } from './surfaces.ts';
 
 /** What every material shares: the surfaces, the light, the mirrored street and the time. */
 export const shared: Record<string, IUniform> = {
+  tidy,
   skins: { value: null }, reliefs: { value: null },
   field0: { value: null }, field1: { value: null }, field2: { value: null },
   around: { value: null }, aroundAt: { value: new Vector3(0, 3, -4) }, aroundMean: { value: 0.1 }, aroundOn: { value: 0 },
@@ -148,7 +150,7 @@ precision highp sampler2DArray; precision highp sampler3D;
 in vec3 vObject, vObjectN, vWorld, vWorldN; in vec4 vPen, vTint; flat in float vLayer;
 out vec4 result;
 uniform sampler2DArray skins, reliefs;
-uniform float seconds;
+uniform float seconds, tidy;
 uniform vec4 rodLow[4], rodHigh[4];
 ${NOISE}
 ${FIELD_READ}
@@ -220,7 +222,7 @@ void main() {
   {
     float run = weather.r * wall, blot = weather.g;
     vec3 grime = vec3(0.034, 0.029, 0.023);
-    float grim = clamp(dirt * (0.75 * run + 0.55 * smoothstep(0.45, 1.0, blot) + 0.35 * weather.b * blot) + 0.75 * splash, 0.0, 0.92);
+    float grim = clamp(dirt * (0.75 * run + 0.55 * smoothstep(0.45, 1.0, blot) + 0.35 * weather.b * blot) * (1.0 - 0.67 * tidy) + 0.75 * splash, 0.0, 0.92);
     c = mix(c, c * 0.25 + grime, grim);
     metal *= 1.0 - 0.7 * grim;
     rough = mix(rough, 0.78, grim * 0.6);

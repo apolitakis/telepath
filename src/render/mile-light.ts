@@ -7,7 +7,7 @@ import { CITY_DISTRICTS, CITY_HALF } from '../content/city/index.ts';
 import { frontsOf, HALF, type Mile } from '../content/mile/index.ts';
 import { placed } from '../content/district.ts';
 import { CANOPY, CAR, FLOOR, PLATFORM, RING } from '../content/rail.ts';
-import { DAY_PARS, dayPictures, dayPlain } from './day.ts';
+import { DAY_PARS, dayPictures, dayPlain, tidy } from './day.ts';
 
 /**
  * Light on the streets of the city. A bake of the whole map would take weeks and files no page could hold, so a picture of its ground from above
@@ -28,6 +28,7 @@ export const mileUniforms = {
   railCars: { value: [0, 1, 2, 3].map(() => new Vector4(0, 0, 1, 0)) },
   ...dayPlain,
   ...dayPictures,
+  tidy,
 };
 /** Meters that each layer shows, on each side. */
 const SIDE = HALF * 2 + 64, WIDE = CITY_HALF * 2 + 256;

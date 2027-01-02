@@ -30,7 +30,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 ## Sketches for the districts
 
-Ten more, one for each district and one for the harbor, in `src/landmarks/drafts.ts`. What each is for: Round 33 in `docs/IDEAS.md`. They stand in their real tile with the right houses around them (`src/landmarks/outer.ts`), but aren't in the game or on the page. `node tools/landmarks/build.ts vault` builds one with the ground around it, and `node tools/landmarks/shot.ts vault 0 1` takes its pictures. Letters on them are shapes, not pictures: new characters go into `tools/landmarks/glyphs.py`.
+Ten more, one for each district and one for the harbor, in `src/landmarks/drafts.ts`. What each is for: Round 34 in `docs/IDEAS.md`. They stand in their real tile with the right houses around them (`src/landmarks/outer.ts`), but aren't in the game or on the page. `node tools/landmarks/build.ts vault` builds one with the ground around it, and `node tools/landmarks/shot.ts vault 0 1` takes its pictures. Letters on them are shapes, not pictures: new characters go into `tools/landmarks/glyphs.py`.
 
 ## Make one again
 

@@ -303,6 +303,16 @@ export function spotNear(w: World, at: Spot, from: number, to: number): Spot | n
   return null;
 }
 
+/** The same, for whoever needs a place now. Closer if nothing is free that far out. */
+export function surelyNear(w: World, at: Spot, from: number, to: number): Spot | null {
+  for (let i = 0; i < 24; i++) {
+    const near = i < 12 ? 1 : 0.5;
+    const spot = spotNear(w, at, from * near, to * near);
+    if (spot) return spot;
+  }
+  return null;
+}
+
 /** Somebody new, who already knows why they are here. Takes the number of somebody who left. */
 export function enlist(w: World, kind: string, at: Spot, yaw: number): Person | null {
   const { alarm } = w;
@@ -427,7 +437,7 @@ function trade(w: World, p: Person): void {
   Object.assign(agents, { taking: null, swap: w.tick + AGAIN });
   const { x, y, z } = p, yaw = turnTo(me.x - x, me.z - z);
   const far = shortOf(w) ? null : idleAgent(w);
-  const from = far ? { x: far.x, y: far.y, z: far.z } : spotNear(w, p, 45, 80);
+  const from = far ? { x: far.x, y: far.y, z: far.z } : surelyNear(w, p, 45, 80);
   const agent = far ?? enlist(w, 'agent', p, yaw);
   if (!agent) return;
   if (far) Object.assign(far, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true, way: null, since: w.tick, agent: { ...newAgent(), breath: far.agent!.breath } });

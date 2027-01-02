@@ -12,7 +12,7 @@
  * `dodge`, `leapTo` and `lunge` only need a Person, so anybody can be given them.
  */
 import { clamp, cos, length, length3, sin } from './math.ts';
-import { spotNear } from './alarm.ts';
+import { surelyNear } from './alarm.ts';
 import { believe, feel, PLAYER } from './mind.ts';
 import { headOf, known, stride, walk, type Person } from './people.ts';
 import { DT } from './player.ts';
@@ -129,7 +129,7 @@ export function setFree(w: World, p: Person): void {
   p.mind.wants = { do: 'post' };
   // Home, or what they remember of it.
   feel(p.mind, 'longing', 1);
-  const home = spotNear(w, p, 45, 80);
+  const home = surelyNear(w, p, 45, 80);
   if (home) p.post = { ...home, yaw: p.yaw };
   for (const o of w.people) if (o !== p && o.police) o.mind.sides.set(p.id, 'none');
   tell(w, 'freed', 1, p.x, headOf(p), p.z, p.id, 0, p.mind.feels.what);

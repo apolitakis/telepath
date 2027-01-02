@@ -26,6 +26,7 @@ import { loadLetters } from './signage.ts';
 import { everywhere, lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
+import { BIRDS, Flocks } from './birds.ts';
 import { NightCity } from './night-city.ts';
 import { ROOM_PROPS } from './rooms/index.ts';
 import { farBoxes } from '../content/mile/index.ts';
@@ -105,6 +106,8 @@ class Stage {
   readonly props = new Props();
   /** The landmarks among its blocks. */
   lots: Lots | null = null;
+  /** The pigeons. */
+  flocks: Flocks | null = null;
   readonly shade = new Group();
   /** What never moves, and so shows in mirrors. */
   readonly standing: Object3D[];
@@ -259,7 +262,7 @@ export class View {
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople(this.renderer) : null,
-      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
+      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
       area.mile ? loadLetters() : null,
@@ -305,7 +308,8 @@ export class View {
   private furnish(stage: Stage): void {
     if (!stage.city) {
       stage.city = new NightCity(this.renderer, stage.area);
-      stage.city.group.add(stage.props.group);
+      stage.flocks = new Flocks();
+      stage.city.group.add(stage.props.group, stage.flocks.group);
       stage.standing.push(stage.city.group);
       this.scene.add(stage.city.group);
     }
@@ -626,6 +630,7 @@ export class View {
       const under = mirrors ? this.wet.y : -1e9;
       stage.props.update(this.camera.position, this.seen, under, [0.006, 0.0025, 0.001][this.settings.things]);
       stage.city!.look(this.camera.position, this.seen, under);
+      stage.flocks?.update(world.birds, this.camera.position, this.seen, (part - 1) * DT);
       stage.city!.traffic.update(now, this.camera.position, this.seen, under, this.settings.traffic);
       stage.city!.stream?.update(this.camera.position, this.seen, under, this.settings.things, shared.time.value, now - 2 * DT);
       if (stage.lots) {

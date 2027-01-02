@@ -406,3 +406,13 @@ Alex asked for more real city things after the trains. The crossing is called a 
 | The drivers hear you | The strange one: every car has somebody in it. Listen to them as they pass, and put a place into one's head, and it pulls out of its lane and takes you there | Later. Cars follow from the clock alone today, and one that has a will of its own has to leave that |
 
 Unproven until Alex plays: whether waiting at the curb looks alive or only looks like a queue
+
+## Round 28: who lives in a street besides people?
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Pigeons | Flocks feed at trash bags, in squares and on roofs. Walk, and they step aside. Run, drop from the sky or fire, and all of them go up at once, and a guard within 13 meters hears it | **Keep.** It's the one thing in the street that tells you how loud you are before anybody shoots. It also works for you: a stone's throw of fear, and the guard looks the other way |
+| A flock has one mind | The strange one: a mind split over twelve small heads. Listen and you see the street from above in twelve pieces | Waiting. It needs a target that isn't a person, and the powers only know people |
+| Window washers on a gondola | Two people on a rope, 80 meters up, who see everything | Later |
+
+Unproven until Alex plays: whether they're a joy or only in the way when you sneak

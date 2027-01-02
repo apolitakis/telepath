@@ -1,5 +1,5 @@
 /** Independent random streams, so that rolling one more drop never changes the next room. */
-export type RngStream = 'world' | 'people' | 'looks' | 'police';
+export type RngStream = 'world' | 'people' | 'looks' | 'police' | 'birds';
 
 /** sfc32: integer operations only, so it gives the same numbers everywhere. */
 export class Rng {

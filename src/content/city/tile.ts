@@ -3,7 +3,8 @@ import type { Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { themeIn } from '../mile/places.ts';
 import { newCars, parkAlong } from '../mile/cars.ts';
-import { curb, finish, type House, type Lamp, type Mile, type Open, type Rect, type Side, type Street } from '../mile/plan.ts';
+import { curb, finish, humble, type Draft as Whole, type House, type Lamp, type Mile, type Open, type Rect, type Side, type Street } from '../mile/plan.ts';
+import { lotBoxes, OUTER } from '../mile/lots.ts';
 import { dice, furnish } from '../mile/tower.ts';
 import type { Prop } from '../night.ts';
 import { banks, beside, cutGround, ladder, riverside, stretches, type Riverside } from './bridges.ts';
@@ -100,6 +101,38 @@ function inCourt({ at: [x0, z0, x1, z1], sides }: Lot, rnd: () => number): { lot
   // Its long side with the shops and the doors looks at the nearer street.
   const front = alongX ? (at[1] - z0 < z1 - at[3] ? 0 : 2) : at[0] - x0 < x1 - at[2] ? 3 : 1;
   return { lot: { at, sides: [0, 1, 2, 3].map((k): Side => (k === front && sides[k] === 'street' ? 'street' : 'alley')) as Lot['sides'] }, green };
+}
+
+/** What is left of a box around a place that is taken out of it. */
+function around(b: Box, [x0, z0, x1, z1]: Rect): Box[] {
+  if (b.x1 <= x0 || b.x0 >= x1 || b.z1 <= z0 || b.z0 >= z1) return [b];
+  const [n, s] = [Math.max(b.z0, z0), Math.min(b.z1, z1)];
+  return [{ ...b, z1: n }, { ...b, z0: s }, { ...b, z0: n, z1: s, x1: x0 }, { ...b, z0: n, z1: s, x0: x1 }].filter((p) => p.x1 - p.x0 > 0.01 && p.z1 - p.z0 > 0.01);
+}
+const lotsIn = (at: Rect): typeof OUTER => OUTER.filter((l) => l.at[0] > at[0] && l.at[0] < at[2] && l.at[1] > at[1] && l.at[1] < at[3]);
+const rectOfLot = ({ at: [x, z], half: [w, d] }: (typeof OUTER)[number]): Rect => [x - w, z - d, x + w, z + d];
+/** The ground of a tile without the lots of its landmarks. */
+const carve = (at: Rect, ground: readonly Box[]): Box[] => lotsIn(at).map(rectOfLot).reduce((list, o) => list.flatMap((b) => around(b, o)), [...ground]);
+/** Gives landmarks their place, and makes the towers around them lower. That happens when the tile is done, so the rest of it is the same with them and without. */
+function settle(at: Rect, whole: Whole): Whole {
+  const draft = { ...whole, houses: whole.houses.map((h) => humble(h, OUTER)) };
+  const lots = lotsIn(at);
+  if (!lots.length) return draft;
+  const own = lots.map(rectOfLot);
+  const on = (r: Rect, more = 0): boolean => own.some((o) => r[2] > o[0] - more && r[0] < o[2] + more && r[3] > o[1] - more && r[1] < o[3] + more);
+  const gone = draft.houses.filter((h) => on([h.x0, h.z0, h.x1, h.z1], -0.3)).map((h): Rect => [h.x0, h.z0, h.x1, h.z1]);
+  const houses = draft.houses.filter((h) => !on([h.x0, h.z0, h.x1, h.z1], -0.3)).map((h): House => {
+    // A wall that looked at one of them looks at the landmark now.
+    const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.2;
+    const bare = (k: number): boolean => gone.some(([a, b, c, d]) => (k % 2 ? h.z0 < d - 0.2 && h.z1 > b + 0.2 && near(k === 1 ? h.x1 : h.x0, k === 1 ? a : c) : h.x0 < c - 0.2 && h.x1 > a + 0.2 && near(k ? h.z1 : h.z0, k ? b : d)));
+    return { ...h, sides: h.sides.map((s, k) => (s === 'joined' && bare(k) ? 'alley' : s)) as [Side, Side, Side, Side] };
+  });
+  const free = (x: number, z: number): boolean => !on([x, z, x, z], 0.2);
+  return {
+    ...draft, houses, open: draft.open.filter((o) => !on(o.at, -0.3)), lamps: draft.lamps.filter((l) => free(l.x, l.z)), props: draft.props.filter((p) => free(p.at[0], p.at[2])),
+    ground: carve(at, draft.ground), walled: lots.flatMap(lotBoxes),
+    hulls: lots.flatMap(({ at: [x, z], hulls }) => hulls.map(([a, b, c, d, top]) => [x + a, z + b, x + c, z + d, top] as const)),
+  };
 }
 
 interface Part { id: DistrictId; ns: Street[]; ew: Street[]; ground: Box[] }
@@ -245,7 +278,8 @@ export function lay(i: number, j: number): Mile {
     out.cars = { ...cars, props: cars.props.filter((p) => all(p, 2.2)), landed: cars.landed.filter((p) => all(p, 2.4)), stops: cars.stops.filter((p) => all(p, 2.4)) };
   }
   const all = parts.length > 1 ? parts.flatMap((p) => p.ground) : ground;
-  return { ...finish({ ns, ew, ...out, ground: all, spans, ...(river ? { free: clear(i, j) } : {}) }), ...(parts.length > 1 ? { parts } : {}) };
+  if (parts.length > 1) for (const p of parts) p.ground = carve(at, p.ground);
+  return { ...finish(settle(at, { ns, ew, ...out, ground: all, spans, ...(river ? { free: clear(i, j) } : {}) })), ...(parts.length > 1 ? { parts } : {}) };
 }
 /** The latest ones. Making one takes some 15 ms, and the nine around you are asked for all the time. */
 const made = new Map<number, CityTile>();

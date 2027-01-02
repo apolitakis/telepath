@@ -31,6 +31,7 @@ type Job =
   | { name: string; train: 'platform' | 'inside' }
   | { name: string; street: 'corner' | 'road' }
   | { name: string; wall: 'cradle' | 'elevator' }
+  | { name: string; site: 'yard' | 'top' }
   | { name: string; tune: 'corner' | 'between' }
   | { name: string; call: string; who: Caller; opens: boolean; much: number }
   | { name: string; song: SongName; level: number; from: number; bars: number };
@@ -73,6 +74,7 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     const { Calls } = (await load('/src/audio/calls.ts')) as typeof import('../src/audio/calls.ts');
     const { polesNear } = (await load('/src/content/speakers.ts')) as typeof import('../src/content/speakers.ts');
     const { climbers, climbs } = (await load('/src/content/climbers.ts')) as typeof import('../src/content/climbers.ts');
+    const { cranesNear, roundOf, sites } = (await load('/src/content/cranes.ts')) as typeof import('../src/content/cranes.ts');
     const { carsNear, speakersNear, walkAt } = (await load('/src/content/streets.ts')) as typeof import('../src/content/streets.ts');
     const { LEG, trainsNear } = (await load('/src/content/rail.ts')) as typeof import('../src/content/rail.ts');
     const { setRandom } = (await load('/src/audio/synth.ts')) as typeof import('../src/audio/synth.ts');
@@ -131,6 +133,15 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
       play = (m) => {
         const walls = new HoistSounds(m);
         during = (time, dt) => walls.update([{ id: 1, x: 2, y: 1, z: -2.5, speed: speed(from + time), cradle: job.wall === 'cradle' }], { x: 0, y: 1.6, z: 0, yaw: 0 }, dt);
+      };
+    } else if ('site' in job) {
+      // In the yard of a building site as the load comes down, or on the top floor beside whoever welds.
+      const s = sites()[0], c = s.crane, end = job.site === 'yard' ? c.from : c.to, ears = { x: c.x + Math.cos(end.angle) * (end.far - 4), y: end.y + 1.6, z: c.z + Math.sin(end.angle) * (end.far - 4), yaw: 0 }, round = roundOf(c);
+      const from = round * 2 - (c.seed % 97) - (job.site === 'yard' ? 10 : round / 2 + 10);
+      seconds = 18;
+      play = (m) => {
+        const sounds = new HoistSounds(m);
+        during = (time, dt) => sounds.update(cranesNear(from + time, ears.x, ears.y, ears.z), ears, dt);
       };
     } else if ('tune' in job) {
       const ears = job.tune === 'corner' ? { x: -2, y: 1.6, z: 18, yaw: 0 } : { x: 70, y: 1.6, z: 9, yaw: 0 }, poles = polesNear(ears.x, ears.z);
@@ -233,6 +244,7 @@ const jobs: Job[] = [
   ...(['own', 'grief'] as const).map((pour) => ({ name: `pour-${pour}`, pour })),
   ...(['patrol', 'gunship', 'tank'] as const).map((engine) => ({ name: `engine-${engine}`, engine })),
   ...(['cradle', 'elevator'] as const).map((wall) => ({ name: `wall-${wall}`, wall })),
+  ...(['yard', 'top'] as const).map((site) => ({ name: `site-${site}`, site })),
   ...(['corner', 'between'] as const).map((tune) => ({ name: `tune-${tune}`, tune })),
   ...(['corner', 'road'] as const).map((street) => ({ name: `street-${street}`, street })),
   ...(['platform', 'inside'] as const).map((train) => ({ name: `train-${train}`, train })),

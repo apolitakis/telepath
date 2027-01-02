@@ -179,6 +179,32 @@ const hurt: Sound = (m, t, options) => {
   m.dip(t, 0.6, 0.16);
 };
 
+/** A wall, at speed: a body, the street's rumble, and grit that comes down after. `how` is the speed it took, in meters a second. */
+const crash: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const hard = Math.min(1, (options.how ?? 20) / 45);
+  const to = voice(m, options, 0.22);
+  const o = osc(ctx, 'square', 120, t, 0.3);
+  sweep(o.frequency, t, 120 * vary(0.05), 38, 0.24);
+  chain(o, distort(ctx, 4), filter(ctx, 'lowpass', 900, 1), percussive(ctx, t, 0.35 + 0.35 * hard, 0.002, 0.3), to);
+  tone(m, to, 'sine', t, 88, 30, 0.5, 0.7 + 0.3 * hard);
+  hiss(m, to, t, 'lowpass', 4200, 240, 0.8, 0.26, 0.9);
+  for (let i = 0; i < 5; i++) hiss(m, to, t + 0.12 + i * 0.07 * vary(0.5), 'bandpass', 2600 * vary(0.5), 900, 2.5, 0.05, 0.16 * hard);
+  m.dip(t, 0.7, 0.3);
+};
+
+/** A power without focus: something in your head is pulled too tight, and the line crackles. */
+const strain: Sound = (m, t, options) => {
+  const { ctx } = m;
+  const to = voice(m, options, 0.08);
+  for (const [f, level] of [[587.3, 0.05], [622.3, 0.05], [73.4, 0.3]]) {
+    const o = osc(ctx, 'sawtooth', f, t, 0.34);
+    sweep(o.frequency, t, f, f * 0.94, 0.3);
+    chain(o, filter(ctx, 'lowpass', 2400, 2), percussive(ctx, t, level, 0.02, 0.32), to);
+  }
+  for (let i = 0; i < 4; i++) hiss(m, to, t + i * 0.045 * vary(0.4), 'highpass', 3200, 5200, 1, 0.014, 0.2);
+};
+
 /** Everything goes down and doesn't come back. */
 const out: Sound = (m, t, options) => {
   const { ctx } = m;
@@ -812,7 +838,7 @@ export type HitName = keyof typeof HITS;
 export const TASTE: { cast: CastName; hit: HitName } = { cast: 'word', hit: 'gasp' };
 
 export const SOUNDS = {
-  step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, soar, sink, climb: mixed(1.3, climb), splash: mixed(1.3, splash), stroke: mixed(1.1, stroke), haul, hurt: mixed(1.2, hurt), out, back: mixed(0.8, back),
+  step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, soar, sink, climb: mixed(1.3, climb), splash: mixed(1.3, splash), stroke: mixed(1.1, stroke), haul, hurt: mixed(1.2, hurt), out, crash, strain, back: mixed(0.8, back),
   listen, unlisten: mixed(2.2, unlisten), door: mixed(1.4, door), locked,
   cast: (m, t, options) => CASTS[TASTE.cast](m, t, options),
   jab: (m, t, options) => HITS[TASTE.hit](m, t, options),

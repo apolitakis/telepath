@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CITY_HALF, cityTiles, cityWaters, course, landAt, rectOf, RIVERS, tileAt, TILES } from '../src/content/city/index.ts';
+import { CITY_AIR, CITY_HALF, cityTiles, cityWaters, course, landAt, rectOf, RIVERS, tileAt, TILES } from '../src/content/city/index.ts';
 import { DISTRICT, DISTRICT_DOORS } from '../src/content/index.ts';
 import { BUTTON } from '../src/sim/input.ts';
 import { grownAt, levels } from '../src/sim/growth.ts';
@@ -69,4 +69,25 @@ test('from as far out as one can get, the tide brings a swimmer back in about a 
   const x = CITY_HALF + 1150, z = -300, { p, t, dry } = swim(x, z, Math.PI / 2, 100, BUTTON.sprint);
   expect(dry, at(p)).toBe(true);
   expect(t).toBeLessThan(90);
+});
+test('water takes any fall and any dive without a scratch, and whoever dives in swims', () => {
+  const river = course(RIVERS.find((r) => r.id === 'sumi')!), s = river[Math.floor(river.length * 0.56) + 6];
+  for (const flying of [false, true]) {
+    const p = newPlayer(s.x, 60, s.z, 0), heard: string[] = [];
+    Object.assign(p, { grounded: false, vy: -45, flying, flown: 99 });
+    space.move(p.x, p.z);
+    let blows = 0;
+    for (let t = 0; t < 400 && !p.swims; t++) {
+      movePlayer(space, p, { moveX: 0, moveY: 127, buttons: flying ? BUTTON.sprint : 0, yaw: 0, pitch: -1.5 } as never, { ...gait, frail: true, fly: true }, (what) => heard.push(what), flying ? CITY_AIR : undefined);
+      if (p.blow) blows++;
+    }
+    expect([p.swims, blows, heard.includes('splash'), heard.includes('land')], `flying ${flying}`).toEqual([true, 0, true, false]);
+  }
+});
+test('flying low over the water stays over it', () => {
+  const p = newPlayer(CITY_HALF + 300, -2, 0, 0);
+  Object.assign(p, { grounded: false, flying: true, flown: 99 });
+  space.move(p.x, p.z);
+  for (let t = 0; t < 300; t++) { space.move(p.x, p.z); movePlayer(space, p, { moveX: 0, moveY: 127, buttons: 0, yaw: 0, pitch: -0.15 } as never, { ...gait, frail: true, fly: true }, () => {}, CITY_AIR); expect(p.y).toBeGreaterThan(cityWaters.level); }
+  expect(p.flying).toBe(true);
 });

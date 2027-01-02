@@ -67,6 +67,13 @@ bool airLight(vec3 p, out vec3 mean, out vec3 way) {
 /** How far inside a room under a roof, 0 to 1. */
 float indoors(vec3 p) { vec3 q; float c = 0.0; ${[1, 2, 3].map((i) => `c = max(c, within(${i}, p, q) * volumeMany[${i}].w);`).join(' ')} return smoothstep(0.0, 0.5, c); }
 vec3 bakedLight, bakedWay, bakedFlat; float baked = 0.0;
+/** Where a landmark stands in the order in which neon wakes, see src/render/waking.ts. Below 0 nobody knows. */
+float ownOrder = -1.0;
+/** Light on its walls is a mix of lamps and neon, so even a little color in it counts. */
+vec3 tired(vec3 c) {
+  float top = max(c.r, max(c.g, c.b)), much = smoothstep(0.12, 0.45, (top - min(c.r, min(c.g, c.b))) / max(top, 1e-5));
+  return ownOrder < 0.0 ? faded(c) : mix(c, wakeLight(c, ownOrder), much);
+}
 /** The light as it was measured, which was at night. */
 vec3 litByNight(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
   vec3 way;
@@ -85,6 +92,8 @@ vec3 litByNight(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
 vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
   if (baked < 0.5) { vec3 q; if (max(max(within(0, p, q), within(1, p, q)), max(within(2, p, q), within(3, p, q))) <= 0.0) return cityLit(p, n, from, mean); }
   vec3 sum = litByNight(p, n, from, mean);
+  // Light from its neon is as awake as the landmark. In its rooms everything has its own color from the start.
+  if (dull.x > 0.0) { float in_ = indoors(p); sum = mix(tired(sum), sum, in_); mean = mix(tired(mean), mean, in_); }
   if (dayHow.x <= 0.0 && dayHow.y >= 1.0) return sum;
   float room = indoors(p), lamps = mix(dayHow.y, 1.0, room);
   vec4 open = dayMile(p + n * 3.0);
@@ -161,9 +170,9 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
       #ifdef COPIED
       in vec4 row0, row1, row2, paint;
       #endif
-      out vec3 vWorld, vNear, vN, vLight, vWay; out vec2 vAt; out vec4 vTint; out vec3 vPen; flat out ivec2 vKind; flat out float vSeed;
+      out vec3 vWorld, vNear, vN, vLight, vWay; out vec2 vAt; out vec4 vTint; out vec3 vPen; flat out ivec2 vKind; flat out float vSeed, vOwn;
       void main() {
-        vec3 n = norm.xyz; vec4 p = vec4(position, 1.0); vSeed = 0.5; vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a);
+        vec3 n = norm.xyz; vec4 p = vec4(position, 1.0); vSeed = 0.5; vOwn = fract(sin(dot(modelMatrix[3].xz, vec2(0.129898, 0.78233))) * 43758.5453); vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a);
       #ifdef COPIED
         p = vec4(dot(row0, p), dot(row1, p), dot(row2, p), 1.0); n = vec3(dot(row0.xyz, n), dot(row1.xyz, n), dot(row2.xyz, n));
         if (dot(tint.rgb, vec3(1.0)) > 2.99) vTint.rgb = pow(paint.rgb, vec3(2.2));
@@ -180,10 +189,12 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
         gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${BASE}
-      in vec3 vWorld, vNear, vN, vLight, vWay; in vec2 vAt; in vec4 vTint; in vec3 vPen; flat in ivec2 vKind; flat in float vSeed;
+      in vec3 vWorld, vNear, vN, vLight, vWay; in vec2 vAt; in vec4 vTint; in vec3 vPen; flat in ivec2 vKind; flat in float vSeed, vOwn;
       uniform sampler2DArray surfColor, surfNormal; uniform sampler2D signs;
       ${tables()}
       ${DOES}
+      /** Neon outside sleeps like the rest of the city's. Inside, everything has its own color from the start, also right at the walls. */
+      vec3 outside(vec3 c) { return dull.x <= 0.0 ? c : mix(wakeLoud(c, vOwn), c, min(indoors(vWorld) * 1.2, 1.0)); }
       /** Waves for water: how the surface leans. */
       vec2 waves(vec2 p, float t) {
         vec2 a = vec2(grad(p * 1.3 + t * vec2(0.21, 0.13), ivec2(4096), 3), grad(p * 1.3 + 31.7 - t * vec2(0.17, 0.2), ivec2(4096), 7));
@@ -191,12 +202,12 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
       }
       void main() {
         vec3 to = -vNear; float far = length(to); vec3 v = to / far, n0 = normalize(vN), tone = vTint.rgb;
-        int kind = vKind.y;
+        int kind = vKind.y; ownOrder = vOwn;
       #ifdef COPIED
         if (!gl_FrontFacing && kind != 6) n0 = -n0;
       #endif
-        if (kind == 8) { result = vec4(hazed(texture(signs, vAt / 32.0).rgb * vPen.y, vWorld, cameraPosition), 1.0); return; }
-        if (kind >= 1 && kind <= 3) { result = vec4(hazed(tone * vPen.y * does(kind, vWorld), vWorld, cameraPosition), 1.0); return; }
+        if (kind == 8) { result = vec4(hazed(outside(texture(signs, vAt / 32.0).rgb) * vPen.y, vWorld, cameraPosition), 1.0); return; }
+        if (kind >= 1 && kind <= 3) { result = vec4(hazed((kind == 2 ? tone : outside(tone)) * vPen.y * does(kind, vWorld), vWorld, cameraPosition), 1.0); return; }
       #ifdef BAKED
         baked = 1.0; bakedLight = vLight; bakedWay = vWay; bakedFlat = n0;
       #endif
@@ -261,6 +272,8 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
           result = vec4(hazed(c * e * (1.0 - edge) + seen * edge * 1.25, vWorld, cameraPosition), 1.0); return;
         }
         vec3 sum = shade(vWorld, n0, n, v, c, rough, metal, 1.0, 1.0);
+        // Green glass stays green under white lamps. By night a sleeping landmark keeps only a little of that, by day all of it.
+        if (dull.x > 0.0) sum = mix(sum, vec3(luma(sum)), 0.75 * (1.0 - awakeAt(vOwn)) * (1.0 - indoors(vWorld)) * (1.0 - clamp(dayHow.x, 0.0, 1.0)));
         result = vec4(hazed(sum, vWorld, cameraPosition), 1.0);
       }`,
   });

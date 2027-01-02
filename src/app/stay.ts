@@ -1,5 +1,4 @@
 import type { World } from '../sim/world.ts';
-import { probe } from './probe.ts';
 
 /**
  * The private page moves to a new version by itself, also while somebody plays. So the game tells the page's database
@@ -57,8 +56,8 @@ export function tell(build: string): void {
   void db.then((d) => d?.doc('play/last').set({ at: now, build })).catch(() => {});
 }
 
-/** Tells the database that the game is loading, and once the title shows, after how many seconds. A loading that never ends stays there without them. */
+/** Tells the database that the game is loading, and once the title shows, after how many seconds. A loading that never ends stays there without them. `missed` is what the page's store didn't give, see `tools/page.ts`. */
 export function opening(build: string, seconds: number | null = null): void {
-  void db?.then((d) => d?.doc('play/open').set({ at: Date.now(), build, seconds, agent: navigator.userAgent })).catch(() => {});
-  if (seconds !== null) void db?.then(async (d) => d?.doc('play/store').set({ at: Date.now(), build, agent: navigator.userAgent, ...(await probe()) })).catch(() => {});
+  const { missed = [] } = globalThis as { missed?: string[] };
+  void db?.then((d) => d?.doc('play/open').set({ at: Date.now(), build, seconds, missed: missed.slice(0, 20), agent: navigator.userAgent })).catch(() => {});
 }

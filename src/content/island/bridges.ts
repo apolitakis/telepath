@@ -108,27 +108,27 @@ function suspension(kind: Kind, name: string, c: Course, more: { span: number; s
 // Brooklyn Bridge, 1883. Granite and limestone towers 84 m over the water, main span 486.3 m, side spans 283.5 m, deck 26 m wide and 41 m
 // over the water at mid span, four cables of 40 cm, and the promenade 5.5 m above the roadways.
 const brooklyn = suspension('brooklyn', 'Brooklyn Bridge', course([[663, 4323], [1008, 4426], [1279, 4510], [1744, 4655], [2030, 4744], [2392, 4849], [2470, 4950]], [1279, 4510]),
-  { span: 486, sides: [284, 284], heights: [27, 37, 41], top: 84, half: 13, cables: [-13.2, -3.4, 3.4, 13.2], low: 4.6, paint: 0x5a4c3e });
+  { span: 486, sides: [284, 284], heights: [27, 37, 41], top: 84, half: 13, cables: [-13.2, -3.4, 3.4, 13.2], low: 4.6, paint: 0x372f26 });
 brooklyn.walk = [[brooklyn.course.from, 0.2], [brooklyn.ends[0], up(27) + 5.5], ...brooklyn.road.slice(2, 5).map(([s, y]) => [s, y + 5.5] as const), [brooklyn.ends[1], up(27) + 5.5], [brooklyn.course.to, 0.2]];
 // Manhattan Bridge, 1909: blue steel towers 98 m, main span 448 m, side spans 221 m, two decks, 36 m wide, four cables of 54 cm.
 const manhattan = suspension('manhattan', 'Manhattan Bridge', course([[1040, 3561], [1137, 3637], [2590, 4778], [2800, 4943]], [1702, 4070]),
-  { span: 448, sides: [221, 221], heights: [30, 40, 43], top: 98, half: 18, cables: [-14.6, -5.4, 5.4, 14.6], low: 4, paint: 0x2f4d74, lower: 8.5 });
+  { span: 448, sides: [221, 221], heights: [30, 40, 43], top: 98, half: 18, cables: [-14.6, -5.4, 5.4, 14.6], low: 4, paint: 0x18365e, lower: 8.5 });
 // Williamsburg Bridge, 1903: steel lattice towers 102 m, main span 488 m, side spans 182 m on their own piers, a truss 12 m deep, 36 m wide.
 const williamsburg = suspension('williamsburg', 'Williamsburg Bridge', course([[1660, 2990], [2288, 2900], [2633, 2856], [3117, 2795], [3500, 2747], [3860, 2700]], [2633, 2856]),
-  { span: 488, sides: [182, 182], heights: [34, 40, 43], top: 102, half: 18, cables: [-13.5, -10.5, 10.5, 13.5], low: 3, paint: 0x5e6368 });
+  { span: 488, sides: [182, 182], heights: [34, 40, 43], top: 102, half: 18, cables: [-13.5, -10.5, 10.5, 13.5], low: 3, paint: 0x3a3d40 });
 // Queensboro Bridge, 1909: a cantilever of spans 360, 192 and 300 m with anchor arms of 143 and 140 m, four towers 106 m over the water.
 const queensboroCourse = course([[995, -2108], [1398, -2105], [2250, -2095], [2736, -2092], [3190, -2078]], [1398, -2105]);
-const queensboro: Bridge = { kind: 'queensboro', name: 'Queensboro Bridge', course: queensboroCourse, road: arched(queensboroCourse, [-143, 992], [0, 852], 43, 47, 48), half: 15, lower: 8.5, towers: [0, 360, 552, 852], ends: [-143, 992], top: up(106), cables: [], low: 0, paint: 0x6e6455 };
+const queensboro: Bridge = { kind: 'queensboro', name: 'Queensboro Bridge', course: queensboroCourse, road: arched(queensboroCourse, [-143, 992], [0, 852], 43, 47, 48), half: 15, lower: 8.5, towers: [0, 360, 552, 852], ends: [-143, 992], top: up(106), cables: [], low: 0, paint: 0x443e34 };
 // George Washington Bridge, 1931: bare steel towers 184 m, main span 1,067 m, side spans 186 and 198 m, deck 36 m wide, 65 m over the water,
 // two levels, four cables of 91 cm.
 const gwb = suspension('gwb', 'George Washington Bridge', course([[-1400, -11825], [-2395, -11566], [-3428, -11298], [-4180, -11103]], [-2395, -11566]),
-  { span: 1067, sides: [186, 198], heights: [60, 65, 69], top: 184, half: 18.5, cables: [-17, -15, 15, 17], low: 4, paint: 0x6c7379, lower: 9 });
+  { span: 1067, sides: [186, 198], heights: [60, 65, 69], top: 184, half: 18.5, cables: [-17, -15, 15, 17], low: 4, paint: 0x42474b, lower: 9 });
 // Triborough (Robert F. Kennedy) Bridge, 1936, its span to Queens: towers 96 m, main span 421 m, side spans 214 m, deck 30 m wide, 43 m up.
 const triboro = suspension('triboro', 'Triborough Bridge', course([[2103, -5997], [2119, -5885], [2176, -5782], [2273, -5698], [3211, -5121], [3345, -5065], [3568, -5024]], [2496, -5561]),
-  { span: 421, sides: [214, 214], heights: [34, 42, 44], top: 96, half: 15, cables: [-14, 14], low: 5, paint: 0x5b6975 });
+  { span: 421, sides: [214, 214], heights: [34, 42, 44], top: 96, half: 15, cables: [-14, 14], low: 5, paint: 0x384148 });
 // Hell Gate Bridge, 1916: a steel arch of 310 m, its crown 93 m over the water, between stone towers 76 m high. Four tracks, 41 m up.
 const hellCourse = course([[2450, -6040], [2712, -5967], [3010, -5882], [3300, -5800]], [2712, -5967]);
-const hellgate: Bridge = { kind: 'hellgate', name: 'Hell Gate Bridge', course: hellCourse, road: [[hellCourse.from, 0], [0, up(42)], [310, up(42)], [hellCourse.to, 0]], half: 14, towers: [0, 310], ends: [0, 310], top: up(76), cables: [], low: 0, paint: 0x5e241c };
+const hellgate: Bridge = { kind: 'hellgate', name: 'Hell Gate Bridge', course: hellCourse, road: [[hellCourse.from, 0], [0, up(42)], [310, up(42)], [hellCourse.to, 0]], half: 14, towers: [0, 310], ends: [0, 310], top: up(76), cables: [], low: 0, paint: 0x3a1611 };
 
 /** The small bridges over the Harlem River: a low deck on piers with a steel truss over the channel. */
 function low(name: string, a: P2, b: P2, paint: number, kind: Kind = 'low', high = 8): Bridge {
@@ -300,27 +300,7 @@ function boxesOfBridge(b: Bridge): Box[] {
 
 // ---------------------------------------------------------------- Piers and the statue
 
-/** The deck of a pier lies level with the street. */
-export interface Shed { x: number; z: number; /** Degrees, its z along the shed. */ turn: number; wide: number; long: number; high: number; name: string }
-const SHEDS: Record<string, number> = { 'Pier 59': 11, 'Pier 60': 11, 'Pier 61': 11, 'Pier 57': 13, 'Pier 88': 13, 'Pier 90': 13, 'Pier 92': 13, 'Pier 94': 12, 'Pier 40': 9, 'Pier 76': 8, 'Pier 11': 4 };
-/** Sheds stand along the longest edge of their pier, a walk's width in from its sides. */
-export function sheds(): Shed[] {
-  return PIERS.filter(([name]) => SHEDS[name]).map(([name, ring]) => {
-    let best = 0, u: P2 = [1, 0];
-    for (let i = 0; i < ring.length; i += 2) {
-      const j = (i + 2) % ring.length, l = Math.hypot(ring[j] - ring[i], ring[j + 1] - ring[i + 1]);
-      if (l > best) [best, u] = [l, [(ring[j] - ring[i]) / l, (ring[j + 1] - ring[i + 1]) / l]];
-    }
-    const along: number[] = [], across: number[] = [];
-    for (let i = 0; i < ring.length; i += 2) {
-      along.push(ring[i] * u[0] + ring[i + 1] * u[1]);
-      across.push(ring[i + 1] * u[0] - ring[i] * u[1]);
-    }
-    const [a0, a1, b0, b1] = [Math.min(...along), Math.max(...along), Math.min(...across), Math.max(...across)];
-    const [m, n] = [(a0 + a1) / 2, (b0 + b1) / 2];
-    return { name, x: m * u[0] - n * u[1], z: m * u[1] + n * u[0], turn: (Math.atan2(u[0], u[1]) * 180) / Math.PI, wide: Math.max(8, (b1 - b0) * 0.66), long: Math.max(10, (a1 - a0) * 0.82), high: SHEDS[name] };
-  });
-}
+/** The decks of piers lie level with the street. What stands on them is in the map data, and drawn with the houses. */
 
 /** Little Island, 2021: a park on 132 concrete tulips in the Hudson, rolling from 4.5 to 19 m over the water. */
 export function tulips(): { x: number; z: number; r: number; y: number }[] {
@@ -359,11 +339,6 @@ function harborBoxes(): Box[] {
   const out: Box[] = [];
   for (const [, , parts] of PIERS) for (const p of parts) out.push(around(p, -0.8, 0));
   for (const p of tulips()) out.push(around(circle(p.x, p.z, p.r, 6), 0, p.y));
-  for (const s of sheds()) {
-    const a = (s.turn * Math.PI) / 180, [ux, uz] = [Math.sin(a), Math.cos(a)];
-    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([i, j]) => [s.x + ux * (s.long / 2) * j + uz * (s.wide / 2) * i, s.z + uz * (s.long / 2) * j - ux * (s.wide / 2) * i]);
-    out.push(around(c, 0, s.high));
-  }
   const { x, z, island, fort, base, heel, torch } = LIBERTY;
   const square = (half: number, y0: number, y1: number): Box => around([x - half, z - half, x + half, z - half, x + half, z + half, x - half, z + half], y0, y1);
   out.push(around(circle(x, z, island, 12), WATER - 2, 0), around(circle(x, z, 30, 11), 0, fort), square(14, fort, base), square(9.5, base, heel));

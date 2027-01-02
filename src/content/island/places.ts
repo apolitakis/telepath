@@ -17,6 +17,13 @@ const water = (name: string, x: number, z: number): IslandPlace => ({ name, x, z
 /** The larger and better known come first: where names would meet, the first one shows. Where edges overlap, the first one counts. */
 export const ISLAND_PLACES: readonly IslandPlace[] = [
   { name: 'Central Park', x: -350, z: -4200, kind: 'park', box: [-778, -6229, 82, -2062] },
+  landmark('Brooklyn Bridge', 660, 4360),
+  landmark('George Washington Bridge', -1700, -11700),
+  landmark('Manhattan Bridge', 1031, 3625),
+  landmark('Williamsburg Bridge', 1660, 2960),
+  landmark('Queensboro Bridge', 990, -2140),
+  landmark('Triborough Bridge', 2090, -6030),
+  landmark('Hell Gate Bridge', 2480, -6000),
   district('Midtown', -100, -1600, [-777, -2062, 549, -692]),
   district('Harlem', -500, -7900, [-1300, -9800, 82, -6229]),
   district('Upper West Side', -1350, -3450, [-2100, -6229, -777, -3101]),

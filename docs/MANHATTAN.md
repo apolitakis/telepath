@@ -60,3 +60,7 @@ A front is right when a New Yorker would place it, which comes from proportion f
 - Seen from the street at noon (`@12.5`), at night (`@22`) and from a roof
 - Code style as around it: short names, plain comments that say why, no `any`, `npx tsc -p tsconfig.json` and `npx oxlint` or the repository's lint clean
 - Commit on your own branch, never push, never touch `main`
+
+## Bridges, piers and the statue
+
+`src/content/island/bridges.ts` has their lines (from the bridge lines and supports of the map data), dimensions, deck heights and what is solid; `render/island/bridges.ts` draws them with the city's kit and material. Each bridge has a plain shape that is always there and parts of 60 m that are built within 400 m of you. Heights are given over the water, which lies at -3.2. Pen dirt below zero, unused by the city, means two things in their material: on a lamp (-0.3) it only burns at night, elsewhere it is floodlight. One can walk and land on decks, the Brooklyn promenade and tower tops (`tests/island-bridges.test.ts` walks the promenade). The piers are cut into convex pieces by `tools/manhattan/piers.py`; the buildings on them come with the houses. Brooklyn, Manhattan, Williamsburg, Queensboro, George Washington, Triborough (its span to Queens only) and Hell Gate stand; the Harlem River bridges share one simple form. Cars don't drive on the decks yet.

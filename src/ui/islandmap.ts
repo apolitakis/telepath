@@ -1,4 +1,6 @@
+import { BRIDGES, LIBERTY } from '../content/island/bridges.ts';
 import { CELL, ISLAND_AIR, islandChart, islandTileAside, TILE, X0, Z0, type IslandTile } from '../content/island/index.ts';
+import { PIERS } from '../content/island/piers.ts';
 import { districtAt, ISLAND_PLACES, type IslandPlace } from '../content/island/places.ts';
 import { cornerAt, stretches, type Stretch } from '../content/island/streets.ts';
 import type { Group, Name, Rect } from '../content/mile/index.ts';
@@ -56,7 +58,7 @@ export class IslandChart implements Sheet {
   readonly here = 'manhattan';
   readonly sorts = false;
   shown = new Set<Group>();
-  readonly bounds: Rect = [ISLAND_AIR.x0 + 900, ISLAND_AIR.z0, ISLAND_AIR.x1 - 900, ISLAND_AIR.z1 - 2000];
+  readonly bounds: Rect = [ISLAND_AIR.x0 + 900, ISLAND_AIR.z0, ISLAND_AIR.x1 - 900, ISLAND_AIR.z1 - 100];
   /** The grid leans 29 degrees, so north is up and to the left. */
   readonly north = [-0.475, -0.88] as const;
   private cells: HTMLCanvasElement | null = null;
@@ -119,6 +121,7 @@ export class IslandChart implements Sheet {
         c.drawImage(picture, (i * meters - x) * scale - 0.3, (j * meters - z) * scale - 0.3, meters * scale + 0.6, meters * scale + 0.6);
       }
     }
+    this.crossings(c, x, z, scale);
     c.restore();
     return whole;
   }
@@ -143,6 +146,29 @@ export class IslandChart implements Sheet {
       c.lineTo((s.x1 - x) * scale, (s.z1 - z) * scale);
     }
     c.stroke();
+  }
+
+  /** Piers, the statue's island and the bridges, over the water. */
+  private crossings(c: CanvasRenderingContext2D, x: number, z: number, scale: number): void {
+    c.fillStyle = INK.walk;
+    c.beginPath();
+    for (const [, ring] of PIERS) {
+      c.moveTo((ring[0] - x) * scale, (ring[1] - z) * scale);
+      for (let k = 2; k < ring.length; k += 2) c.lineTo((ring[k] - x) * scale, (ring[k + 1] - z) * scale);
+      c.closePath();
+    }
+    c.fill();
+    c.beginPath();
+    c.arc((LIBERTY.x - x) * scale, (LIBERTY.z - z) * scale, LIBERTY.island * scale, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = INK.road;
+    c.lineCap = 'butt';
+    for (const b of BRIDGES) {
+      c.lineWidth = Math.max(2, b.half * 2 * scale);
+      c.beginPath();
+      for (const [k, [px, pz]] of b.course.pts.entries()) c[k ? 'lineTo' : 'moveTo']((px - x) * scale, (pz - z) * scale);
+      c.stroke();
+    }
   }
 
   private paint(level: number, i: number, j: number, parts: Sketch[]): HTMLCanvasElement {

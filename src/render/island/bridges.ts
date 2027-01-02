@@ -1,5 +1,5 @@
 import { FrontSide, Group, Mesh, ShaderMaterial, Vector3 } from 'three';
-import { approachPiers, ARCH, BRIDGES, heightAt, LIBERTY, sheds, stations, STONE, stripsOf, tulips, WATER, type Bridge, type Strip } from '../../content/island/bridges.ts';
+import { approachPiers, ARCH, BRIDGES, heightAt, LIBERTY, stations, STONE, stripsOf, tulips, WATER, type Bridge, type Strip } from '../../content/island/bridges.ts';
 import { PIERS } from '../../content/island/piers.ts';
 import { Kit } from '../../lab/art/grow/kit.ts';
 import type { Skin } from '../../lab/art/grow/surfaces.ts';
@@ -24,7 +24,7 @@ function floodable(stuff: ShaderMaterial): ShaderMaterial {
 
 type P3 = [number, number, number];
 const e1 = new Vector3(), e2 = new Vector3();
-const STONE_TINT = 0x6e5d4b, STONE_DARK = 0x4a443d, GRANITE = 0x5c554d, ROAD = 0x222224, WOOD = 0x3f2c1e, CABLE = 0x27221d, COPPER = 0x3f7866;
+const STONE_TINT = 0x5c4e3f, STONE_DARK = 0x3e3933, GRANITE = 0x4d4740, ROAD = 0x222224, WOOD = 0x3f2c1e, CABLE = 0x27221d, COPPER = 0x33675a;
 
 /** The kit, with the few shapes a bridge needs. */
 class Draw {
@@ -299,7 +299,7 @@ function* gothic(d: Draw, b: Bridge, t: number): Generator<void, void> {
   d.use('concrete', STONE_TINT, -0.3);
   d.cross(b, t, -half + 0.4, half - 0.4, cap, top - 4, deep - 1.6);
   // Cornices, and the cap in two steps. The saddles of the cables sit on top.
-  d.use('concrete', 0x77664f, -0.2);
+  d.use('concrete', 0x635542, -0.2);
   for (const [y, h, out] of [[cap, 1, 1.1], [top - 4, 1.4, 1.5], [top - 2.6, 1.6, 0.2], [top - 1, 1, 0.9]] as const) d.cross(b, t, -half + 0.4 - out, half - 0.4 + out, y, y + h, deep - 1.6 + out * 2);
   // Buttresses run up every face of the shafts.
   d.use('concrete', STONE_TINT, -0.2);
@@ -314,11 +314,11 @@ function* gothic(d: Draw, b: Bridge, t: number): Generator<void, void> {
     if (k % 6 === 5) yield;
   }
   // Blocks under the cornice.
-  d.use('concrete', 0x7c6b53, 0.5);
+  d.use('concrete', 0x685945, 0.5);
   for (let x = -half + 1; x < half - 1; x += 1.5) d.cross(b, t, x, x + 0.7, top - 5, top - 4, deep + 0.6);
   // Bronze plates over the arches, and the saddles.
-  d.use('polymer', 0x3c4a3c, 0.3);
-  d.cross(b, t, -2.2, 2.2, road + 12, road + 15, deep + 0.1);
+  d.use('polymer', 0x1e241c, 0.6);
+  d.cross(b, t, -1.4, 1.4, road + 12, road + 13.8, deep + 0.05);
   for (const off of b.cables) d.cross(b, t, off - 0.6, off + 0.6, top - 0.4, top + 0.5, deep * 0.55);
 }
 
@@ -462,7 +462,7 @@ function arch(d: Draw, b: Bridge, from: number, to: number): void {
 }
 function* hellTower(d: Draw, b: Bridge, t: number): Generator<void, void> {
   const s = t + (t ? 12 : -12), road = pick(b.road, t), top = b.top, w = b.half + 3;
-  d.use('concrete', 0x8c8375, -0.12);
+  d.use('concrete', 0x756e62, -0.12);
   d.batter(b, s, -w - 1, w + 1, WATER - 2, road - 1.4, 25, 23, 1);
   for (const side of [-1, 1]) d.batter(b, s, side < 0 ? -w : b.half - 3, side < 0 ? -b.half + 3 : w, road - 1.4, top - 10, 22, 19);
   spandrel(d, b, s, 19, -b.half + 3, b.half - 3, road + 14, road + 22, top - 10, false);
@@ -475,7 +475,7 @@ function* hellTower(d: Draw, b: Bridge, t: number): Generator<void, void> {
 
 /** What holds up the deck on land: arches of stone, or steel bents. */
 function* approaches(d: Draw, b: Bridge, from: number, to: number): Generator<void, void> {
-  const stone = b.kind === 'brooklyn' || b.kind === 'manhattan' || b.kind === 'highbridge', tint = b.kind === 'brooklyn' ? 0x5e4638 : b.kind === 'manhattan' ? 0x68604f : 0x665748;
+  const stone = b.kind === 'brooklyn' || b.kind === 'manhattan' || b.kind === 'highbridge', tint = b.kind === 'brooklyn' ? 0x5e4638 : b.kind === 'manhattan' ? 0x575042 : 0x55493c;
   const all = approachPiers(b), h = (s: number): number => pick(b.road, s) - 1.4 - (b.lower ?? 0);
   for (const [i, s] of all.entries()) {
     if (s < from || s >= to || h(s) < WATER + 3) continue;
@@ -509,7 +509,7 @@ function* approaches(d: Draw, b: Bridge, from: number, to: number): Generator<vo
     const way = end < 0 ? -1 : 1, s = end + way * 25;
     if (s < from || s >= to) continue;
     const road = pick(b.road, end);
-    d.use('concrete', b.kind === 'brooklyn' ? STONE_TINT : 0x68604f, -0.08);
+    d.use('concrete', b.kind === 'brooklyn' ? STONE_TINT : 0x575042, -0.08);
     d.batter(b, s, -b.half - 2, b.half + 2, WATER - 2, road - 1.4, 47, 45, 0.6);
     d.cross(b, s, -b.half - 2.3, b.half + 2.3, road - 3, road - 1.5, 47);
     if (d.near) for (let y = 1.4; y < road - 3.5; y += 1.4) {
@@ -529,6 +529,25 @@ function* canalArch(d: Draw, b: Bridge): Generator<void, void> {
   d.cross(b, s, -ARCH.half - 0.8, ARCH.half + 0.8, 17, 18.4, ARCH.deep + 1.6);
   d.cross(b, s, -ARCH.half, ARCH.half, 18.4, ARCH.high - 1, ARCH.deep - 0.4);
   d.cross(b, s, -ARCH.half - 0.5, ARCH.half + 0.5, ARCH.high - 1, ARCH.high, ARCH.deep + 0.6);
+  for (const way of [-1, 1]) {
+    const face = s + way * (ARCH.deep / 2 + 0.1);
+    d.use('concrete', 0x5e5546, 0.6);
+    d.cross(b, face, -ARCH.half + 0.6, ARCH.half - 0.6, 19.2, 21.4, 0.2);
+    d.use('concrete', 0x9a8d74, -0.25);
+    // Figures along the frieze, the keystone, and blocks under both cornices.
+    for (let x = -ARCH.half + 1.4; x < ARCH.half - 1; x += 1.25) d.cross(b, face + way * 0.15, x, x + 0.5, 19.5, 20.5 + 0.6 * Math.abs(Math.sin(x * 7)), 0.2, 0.08);
+    d.cross(b, face + way * 0.4, -0.9, 0.9, 15.4, 17.4, 0.8, 0.1);
+    for (let x = -ARCH.half; x < ARCH.half; x += 1.1) for (const y of [16.55, ARCH.high - 1.45]) d.cross(b, face + way * 0.35, x, x + 0.5, y, y + 0.45, 0.6);
+    for (const side of [-1, 1]) {
+      const mid = side * (ARCH.open + ARCH.half) / 2;
+      d.cross(b, face + way * 0.25, mid - 2.4, mid + 2.4, 0, 3, 0.5);
+      d.cross(b, face + way * 0.3, mid - 2, mid + 2, 12.6, 13.4, 0.6);
+      d.use('polymer', 0x8a7d66, -0.35);
+      d.kit.spin([[1.3, 0], [0.8, 0.8], [1, 4], [0.5, 6], [0.7, 6.8], [0, 7.4]], ...d.p(b, face + way * 0.9, mid, 3), d.near ? 10 : 5);
+      d.use('concrete', 0x9a8d74, -0.25);
+    }
+  }
+  d.use('concrete', 0x8a7d66, -0.25);
   yield;
   // A curved row of columns runs out from each side.
   for (const side of [-1, 1]) {
@@ -552,11 +571,11 @@ function lowBridge(d: Draw, b: Bridge, from: number, to: number): void {
     d.use('concrete', GRANITE, 0.6);
     d.cross(b, t, -b.half, b.half, WATER - 2, pick(b.road, t) - 1.2, 6, 0.1);
     if (b.kind !== 'low') continue;
-    d.use('concrete', 0x8c8375, 0.5);
+    d.use('concrete', 0x756e62, 0.5);
     for (const off of [-b.half - 2, b.half + 2]) {
       d.cross(b, t, off - 2, off + 2, WATER - 2, pick(b.road, t) + 5, 5);
       d.use('rooftile', 0x4c5a54, 0.4).spin([[3.2, 0], [0.4, 2.6], [0, 3.4]], ...d.p(b, t, off, pick(b.road, t) + 5), 4);
-      d.use('concrete', 0x8c8375, 0.5);
+      d.use('concrete', 0x756e62, 0.5);
     }
   }
   if (b.kind !== 'low') return;
@@ -595,7 +614,7 @@ function* stretch(d: Draw, b: Bridge, from: number, to: number): Generator<void,
 
 // ---------------------------------------------------------------- Piers, boats and the statue
 
-/** The decks of the piers, their sheds, and the boats that lie there. */
+/** The decks of the piers and the boats that lie there. What stands on the piers comes with the houses. */
 function harbor(d: Draw): void {
   for (const [name, ring, parts] of PIERS) {
     const green = name === 'Little Island' || /Pier (1|3|6|45)\b/.test(name);
@@ -617,17 +636,6 @@ function harbor(d: Draw): void {
       d.quad([ax, -0.9, az], [bx, -0.9, bz], [bx, 0.02, bz], [ax, 0.02, az], [-n[0], 0, -n[2]]);
     }
   }
-  for (const s of sheds()) d.kit.put(s.x, 0, s.z, s.turn, () => {
-    const [w, l] = [s.wide / 2, s.long / 2], mall = s.name === 'Pier 11';
-    d.use('corrugated', mall ? 0x6d767a : 0x8e9499, 0.5);
-    d.kit.box(-w, 0, -l, w, s.high - 2, l, 0);
-    for (const side of [-1, 1]) d.quad([side * w, s.high - 2, -l], [side * w, s.high - 2, l], [0, s.high, l], [0, s.high, -l], [side, 1, 0]);
-    for (const end of [-1, 1]) d.quad([-w, s.high - 2, end * l], [w, s.high - 2, end * l], [0, s.high, end * l], [0, s.high, end * l], [0, 0, end]);
-    d.use('polymer', 0x27425e, 0.4).box(-w - 0.05, s.high - 3.2, -l - 0.05, w + 0.05, s.high - 2.4, l + 0.05, 0);
-    // Windows that stay lit.
-    d.use('polymer', 0xffd59a, NIGHT_LAMP, 4);
-    for (let z = -l + 4; z < l - 3; z += 8) for (const side of [-1, 1]) d.kit.box(side * w - 0.08, 2.2, z, side * w + 0.08, 4.4, z + 3.6, 0);
-  });
   // Ferries and tour boats: white hulls, a cabin of windows and a wheelhouse.
   for (const [x, z, turn, tint] of BOATS) d.kit.put(x, WATER, z, turn, () => {
     const hull = (y: number, w: number, l: number): P3[] => [[-w, y, -l], [w, y, -l], [w, y, l * 0.72], [-w, y, l * 0.72]];
@@ -668,12 +676,26 @@ function* liberty(d: Draw): Generator<void, void> {
   wall(ring(island + 1.5, 12, WATER - 2), ring(island, 12, 0));
   d.use('concrete', 0x3c5230, 0.4);
   lid(ring(island, 12, 0));
+  d.use('paving', 0x6a655c, 0.4);
+  for (let k = 0; k < 48; k++) {
+    const [a, c] = [(k / 48) * Math.PI * 2, ((k + 1) / 48) * Math.PI * 2];
+    const at = (t: number, r: number): P3 => [x + Math.sin(t) * r, 0.03, z + Math.cos(t) * r];
+    d.quad(at(a, 78), at(a, 86), at(c, 86), at(c, 78), [0, 1, 0]);
+  }
+  // A ring of round trees inside the walk, but open in front of her.
+  for (let k = 0; k < 64; k++) {
+    const a = (k / 64) * Math.PI * 2, r = 58 + (k % 3) * 8;
+    if (Math.cos(a) > 0.85) continue;
+    const [px, pz] = [x + Math.sin(a) * r, z + Math.cos(a) * r], h = 4 + ((k * 7) % 5) * 0.7;
+    d.use('wood', 0x3a2c20, 0.5).spin([[0.35, 0], [0.25, h * 0.6]], px, 0, pz, 5);
+    d.use('concrete', k % 2 ? 0x25401c : 0x2f4a20, 0.6).spin([[0, h * 0.4], [h * 0.42, h * 0.6], [h * 0.48, h * 0.95], [h * 0.25, h * 1.3], [0, h * 1.42]], px, 0, pz, near ? 9 : 5);
+  }
   // Fort Wood, a star of eleven points.
   const star = (y: number, k: number): P3[] => Array.from({ length: 22 }, (_, i) => {
     const a = (i / 22) * Math.PI * 2, r = (i % 2 ? 27 : 42) * k;
     return [x + Math.sin(a) * r, y, z + Math.cos(a) * r];
   });
-  d.use('concrete', 0x8a7f70, -0.15);
+  d.use('concrete', 0x736a5e, -0.15);
   wall(star(0, 1.04), star(fort, 0.98));
   d.use('concrete', 0x6f695e, 0.4);
   lid(star(fort, 0.98));
@@ -682,7 +704,7 @@ function* liberty(d: Draw): Generator<void, void> {
     wall(ring(half * Math.SQRT2, 4, y0), ring(top * Math.SQRT2, 4, y1));
     lid(ring(top * Math.SQRT2, 4, y1));
   };
-  d.use('concrete', 0x7d6e59, -0.28);
+  d.use('concrete', 0x695c4a, -0.28);
   block(14, fort, fort + 3.5, 13.5);
   block(11.5, fort + 3.5, base, 11);
   block(9.4, base, base + 2);
@@ -717,11 +739,21 @@ function* liberty(d: Draw): Generator<void, void> {
   });
   yield;
   const neck = heel + H;
+  d.kit.sheet(near ? 40 : 12, near ? 8 : 3, (s, t) => {
+    const a = -1.9 + s * 3.8, [w, deep] = girth(0.52 + 0.4 * s * 0.8 + t * 0.09);
+    const out = 1.13 + 0.07 * Math.sin(t * 14 + s * 5) + 0.05 * Math.sin(s * 23);
+    return [x + Math.sin(a) * w * out, heel + H * (0.47 + 0.42 * s + t * 0.11), z + Math.cos(a) * deep * out];
+  }, true);
+  // And the part that falls down her back and left side.
+  d.kit.sheet(near ? 24 : 8, near ? 20 : 6, (s, t) => {
+    const a = 1.1 + s * 3.2, [w, deep] = girth(0.08 + t * 0.82), out = 1.14 + 0.08 * Math.sin(s * 31 + t * 3) * (1 - t * 0.5);
+    return [x + Math.sin(a) * w * out, heel + H * (0.08 + t * 0.82), z + Math.cos(a) * deep * out];
+  }, true);
   // Neck, head and hair.
   d.kit.spin([[1.25, -0.4], [0.95, 0.6], [0.9, 1.6]], x, neck, z, near ? 16 : 8);
   d.kit.spin([[0.6, 0], [1.45, 0.7], [1.75, 2], [1.7, 3], [1.25, 4], [0, 4.4]], x, neck + 1, z, near ? 20 : 10);
   // The face is only hinted at: brow, nose, lips.
-  d.use('polymer', 0x5a9c86, -0.34);
+  d.use('polymer', 0x44806d, -0.34);
   d.kit.box(x - 0.9, neck + 3.55, z + 1.5, x + 0.9, neck + 3.85, z + 1.82, 0.1);
   d.kit.box(x - 0.17, neck + 2.6, z + 1.55, x + 0.17, neck + 3.6, z + 1.98, 0.12);
   d.kit.box(x - 0.45, neck + 2.05, z + 1.55, x + 0.45, neck + 2.3, z + 1.8, 0.1);
@@ -752,7 +784,7 @@ function* liberty(d: Draw): Generator<void, void> {
   d.kit.tube([[x + 3, neck - 2.8, z], [x + 4.4, neck - 8, z + 0.6], [x + 3.4, neck - 9.2, z + 3]], (t) => 1.3 - 0.75 * t, near ? 12 : 6, 1.4);
   d.kit.put(x + 3.5, neck - 7, z + 2.9, 26, () => {
     d.kit.box(-2.1, -3.6, -0.45, 2.1, 3.6, 0.45, 0.12);
-    if (near) for (let k = 0; k < 6; k++) d.use('polymer', 0x3f7866, -0.28).box(-1.4, 1.8 - k * 0.75, 0.45, 1.4, 2.05 - k * 0.75, 0.52, 0);
+    if (near) for (let k = 0; k < 6; k++) d.use('polymer', 0x2a5247, -0.28).box(-1.4, 1.8 - k * 0.75, 0.45, 1.4, 2.05 - k * 0.75, 0.52, 0);
   }, 0, -12);
   yield;
 }

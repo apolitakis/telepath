@@ -10,6 +10,8 @@
 
 **Story:** act one by Alex's premise, as calls on screen with a silhouette in the corner. Mako, Hale and Hato react to witnesses, wanted levels, Keepsakes, markers, flight and being knocked out. Hato tells you of The Vault, and your drawer there holds one sentence of that night. Nobody guards the shaft yet. The apartment and the fight have their words and wait for their places. Cast, outline and how to add a call: `docs/STORY.md`
 
+**Story:** act one by Alex's premise, as calls on screen with a silhouette in the corner. Mako, Hale and Hato react to witnesses, wanted levels, Keepsakes, markers, flight and being knocked out. Hato tells you of The Vault, and your drawer there holds one sentence of that night. Nobody guards the shaft yet. Act one ends in a fight with Mako on the Floating Garden's roof, `?map=crossing&fight=1`. Waiting for Alex's hands: how long it takes and how hard it hits. The apartment has its words and waits for its place. Cast, outline and how to add a call: `docs/STORY.md`
+
 **Neon:** the city's signs start out a dingy white and get their colors back one by one as you level up. It is a surprise, so nothing a player reads may mention it. The neon wakes up in `docs/GROWTH.md`
 
 **Doors and elevators:** glass doors stand at every interior, a lit strip over a door means you can go in, and elevators take you straight to another floor. All sixteen landmarks, the Registry, the mall, the noodle shop, the arcade and the Sky Deck. How to add one: `docs/DOORS.md`

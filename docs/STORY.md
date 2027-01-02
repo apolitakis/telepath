@@ -35,9 +35,20 @@ Nobody in act one says what the sparks are. Nobody mentions how the city itself 
 | 4 | Somebody else reaches your phone for a moment. Mako wants you to promise to hang up on them | `unknown` | Yes |
 | 5 | Mako says it was one of your own, and will take you there once you are strong enough | `plan` | Yes |
 | 6 | Hato tells you of the Vault, the windowless tower in the Old Battery where people with hue are studied, and Mako wants you to stay out. A drawer holds what was swept up from your floor, and touching it gives back one sentence of that night. Whoever finds it early hears it early | `tower` `hall` `drawer` `dead-line` | Yes. Nobody guards the shaft yet |
-| 7 | Mako asks you to a roof, alone. Iris gets through, too late. Mako tells you everything, and you fight | `meet` `warning` `reveal` `after` | The words. The fight isn't built |
+| 7 | Mako asks you to a roof, alone. Iris gets through, too late. Mako tells you everything, and you fight | `meet` `warning` `reveal`, then `duel-…`, `beaten` and `after` | Yes, a first version |
 
 **Act two** begins with Iris, and with what you knew. Not written.
+
+## The fight
+
+Mako asks you up once you have heard the plan and been in the Vault. A blue light then stands over the Floating Garden and its place is on the minimap. Iris gets through as you come near, Mako talks, and whoever hits first has heard enough.
+
+- **Rules:** `src/sim/rival.ts`. Four moves, each with a warning. Get out of the way, or hit Mako in that moment and break it off. Everything costs Mako Focus, and without it they stand there and breathe for three seconds
+- **Three worlds:** the hour you came, dawn, and the end of a day. Knocked out yourself, you are back on the roof in the world you had reached. Whoever flies away can come back to it
+- **Words:** in the first world Mako calls out their own moves, out of habit. In the second they talk about that night. In the third the calls are lies
+- **The course of it:** `src/app/duel.ts`. Nobody else calls, and the police stay out
+- **Look and sound:** `src/render/rival.ts` and `src/audio/rival.ts`
+- **To try it:** Mako Fight in the debug menu, or `?map=crossing&fight=1`, up to 3 for the later worlds. What you hear there doesn't count for your story. `node tools/duel.ts 6` has bots play it
 
 ## Mako's slips
 

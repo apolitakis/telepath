@@ -1,7 +1,25 @@
 import { Color, Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
-import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, cranesNear, roosts, rustlesNear, speaker, spoutAt, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, WATCHES, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear, cityWaters, CITY_DOORS, CITY_LIFTS, DISTRICT_DOORS } from '../content/index.ts';
+// One line for each first letter, so that two threads that add a name seldom meet.
+import {
+  aboard, ACT, AREAS, ARMOR,
+  BLOCK, BLOCK_AIR,
+  carAt, carried, carsNear, CITY_AIR, CITY_DOORS, CITY_LIFTS, cityThrong, cityTiles, cityWalks, cityWaters, cranesNear,
+  DECK, DISTRICT, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS,
+  farBoxes,
+  GUNS,
+  HALVES, hintsOf, HOISTS, hoistsNear,
+  KINDS, KITS,
+  LESSONS, LIFT,
+  MILE_AIR, mileComes, mileHulls, mileWalks,
+  OFFERED,
+  PLAZA_HULLS, plazaComes, polesNear, POST, PRIZE,
+  RESPONSE, RIDERS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, roosts, rustlesNear,
+  scenesFor, SHAPE, SITUATIONS, speaker, speakersNear, spoutAt, STANDS, START, stepsFor, STREETS, struck, SYSTEMS,
+  TEACHERS, THING, TONE, trainAt, trainsNear,
+  walkAt, WATCHES,
+} from '../content/index.ts';
 import { MANHATTAN } from '../content/island/area.ts';
 import { ISLAND_CARS } from '../content/island/drive.ts';
 import { ISLAND_AIR, ISLAND_START } from '../content/island/index.ts';
@@ -29,7 +47,9 @@ import { MANNERS } from '../render/sparks.ts';
 import { h } from '../ui/dom.ts';
 import { fit, ui } from '../ui/fit.ts';
 import { Sound } from '../audio/index.ts';
+import { DUEL } from '../content/duel.ts';
 import { mindAhead } from '../sim/spike.ts';
+import { fighting, LAST, SLIPS } from '../sim/rival.ts';
 import { demoPanel } from '../ui/demo.ts';
 import { Loading, painted } from '../ui/loading.ts';
 import { Typing } from '../ui/typing.ts';
@@ -53,6 +73,7 @@ import { steer } from './steer.ts';
 import { Controls, type Tool } from './controls.ts';
 import { Clock } from './clock.ts';
 import { Demo } from './demo.ts';
+import { Duel } from './duel.ts';
 import { finished, keep, Lesson } from './lesson.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
 import { readOptions } from './options.ts';
@@ -123,7 +144,38 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: CITY_DOORS, lifts: CITY_LIFTS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], upstairs: UPSTAIRS, air: CITY_AIR, tiles: cityTiles, waters: cityWaters, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, watches: WATCHES, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
+const CROSS: Place = {
+  boxes: DISTRICT,
+  doors: CITY_DOORS,
+  lifts: CITY_LIFTS,
+  start: DISTRICT_START,
+  sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 },
+  stands: DISTRICT_STANDS,
+  post: DISTRICT_POST,
+  prize: DISTRICT_PRIZE,
+  reach: [-68, -56, 68, 56, 12],
+  upstairs: UPSTAIRS,
+  air: CITY_AIR,
+  tiles: cityTiles,
+  waters: cityWaters,
+  get far() { return farBoxes(); },
+  get walks() { return mileWalks(); },
+  walksAt: cityWalks,
+  throng: cityThrong,
+  comes: mileComes,
+  aboard,
+  carried,
+  watches: WATCHES,
+  struck,
+  riding: RIDERS,
+  hoists: HOISTS,
+  streets: STREETS,
+  roosts,
+  strength: 'found',
+  keepsakes: keepsakes(),
+  rides,
+  speaker,
+};
 /** The real Manhattan, one tile after another out of its own file. */
 const ISLAND: Place = { boxes: MANHATTAN.boxes, doors: [], start: ISLAND_START, reach: [-570, -1130, -440, -900, 12], air: ISLAND_AIR, ...ISLAND_CARS, strength: 'full', get walks() { return islandWalks(ISLAND_START.x, ISLAND_START.z); }, walksAt: islandWalks, throng: islandThrong };
 type Where = 'plaza' | 'roof' | 'crossing' | 'manhattan';
@@ -288,6 +340,12 @@ if (!options.mute) sound.load();
 /** What you heard before. Somebody called by the address counts for nothing. */
 const heardCalls = options.call ? { ids: [] as string[], add(id: string) { this.ids.push(id); }, startOver() { this.ids.length = 0; } } : new Keepsakes('telepath.story', 'play/story');
 const story = new Story(heardCalls, lasting);
+const duel = new Duel(story);
+story.onOver = (call) => {
+  duel.over(world, call);
+  // Mako sends you the way.
+  if (call === 'meet') map.mark ??= { x: DUEL.x, z: DUEL.z };
+};
 if (settings.calls > 0) caller.load();
 controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
@@ -509,11 +567,12 @@ function yours(): void {
 }
 /** A frame of it, in your own time. Behind a menu they wait. */
 function calls(dt: number, running: boolean): void {
-  const may = running && callable();
+  const may = running && (callable() || (duel.on(world) && settings.calls > 0));
   story.update(dt, may);
   // Without a recording the face moves as if there were one.
   const loud = sound.speaking || (story.speaking ? Math.max(0, Math.sin(real * 11) * Math.sin(real * 3.7)) * 0.7 : 0);
-  caller.update(dt, loud, 1, pages.open === null);
+  caller.fights(duel.foe(world));
+  caller.update(dt, loud, 1 + 2 * (out > 0 ? broken(out) : 0), pages.open === null);
 }
 /** What is on its way, in words, and only the first time each. */
 function dispatched(): void {
@@ -556,7 +615,16 @@ function tick(from: InputFrame): void {
   browse();
   raced();
   foundSome();
-  if (callable()) story.tick(world, tension() === 0, waking !== null);
+  if (where === 'crossing' && !demo.on && !lesson.plan && !racing(world)) {
+    duel.tick(world, settings.calls > 0);
+    for (const { what } of world.happened) {
+      if (what === 'slip') signal.jolt(1);
+      else if (what === 'parry') first('parry', 'Mako blocks most damage until their Focus runs out', 3.6);
+      else if (what === 'broken') first('broken', 'Attack interrupted. Hit Mako while their hands light up', 3.2);
+      else if (what === 'spentout') first('spentout', 'Mako is out of Focus. Attack now', 2.8);
+    }
+  }
+  if (callable() || duel.on(world)) story.tick(world, tension() === 0, waking !== null || duel.on(world) || duel.rests);
   if (world.player.gone) {
     if (out === 0) word.style.opacity = '0';
     if (++out === ENDS) {
@@ -909,8 +977,10 @@ function marked(): Vector3 | null {
 }
 
 function restart(): void {
-  const wasOut = world.player.gone;
+  const wasOut = world.player.gone, fought = duel.on(world) && world.rival!.state !== 'waits';
   world = fresh(world);
+  if (fought) duel.resume(world);
+  else duel.reset();
   finds.reset();
   story.reset(wasOut);
   known = false;
@@ -933,6 +1003,7 @@ function restart(): void {
 
 /** How tight things are, for the music: 0 nobody knows, 1 somebody wonders, 2 a search, 3 a fight, 4 it goes badly. */
 function tension(): number {
+  if (world.rival && fighting(world)) return world.rival.world === LAST || world.player.health < 40 ? 4 : 3;
   // A race is a fight against the clock, and the last ten seconds most of all.
   const { run } = world.race;
   if (run && racing(world)) return run.phase === 'go' && run.trial.limit - run.clock < 10 ? 3 : 2;
@@ -1063,6 +1134,18 @@ function play(): void {
   nudge = performance.now() + 2500;
 }
 
+/** To the fight with Mako, whatever was heard before. */
+function duelNow(from: number): void {
+  quit();
+  if (where !== 'crossing') go('crossing');
+  else restart();
+  duel.start(world, from);
+  controls.yaw = world.player.yaw;
+  controls.pitch = 0;
+  settle();
+  view.enter(world.place, world.player.y, world.player.z);
+}
+
 /** What an address asks for, or the tutorial. */
 function begin(): void {
   if (demo.on) return;
@@ -1072,6 +1155,7 @@ function begin(): void {
   }
   const asked = courses?.find((t) => t.id === options.race);
   if (asked) return race(asked);
+  if (options.fight > 0) return duelNow(options.fight - 1);
   if (options.demo) return watch(Math.max(0, scenesFor(basic()).findIndex((s) => s.id === options.demo || s.system === options.demo)));
   const known = finished();
   if (learn && basic()) return teach(known.includes('basics') ? 'lucid' : 'basics');
@@ -1102,6 +1186,7 @@ pages.again = startOver;
 const CROWD = ['guard', 'officer', 'bystander', 'listener', 'chorus'] as const;
 let course = 0;
 let rung = 0;
+let worldOf = 0;
 let adds = 0;
 let moods = -1;
 const PRETEND = [null, 0, 0.25, 0.5, 0.75, 1];
@@ -1115,6 +1200,7 @@ pages.tools = (): Row[] => {
     { label: 'Nearest Keepsake', value: () => `${world.growth.found.size} / ${keepsakes().length}`, press: () => { quit(); if (where !== 'crossing') go('crossing'); toKeepsake(); pages.onGo(); }, tip: 'Takes you to the closest Keepsake you have not found.' },
     { label: 'Reset Keepsakes', press: () => { store.startOver(); world.growth.found.clear(); tally(world.growth); pages.draw('All Keepsakes are back in the city.'); }, tip: 'Clears every Keepsake you have found. This cannot be undone.' },
     { label: 'Story Call', value: () => CALLS[rung].id, change: (by) => void (rung = cycle(CALLS.length, rung, by)), press: () => { quit(); if (where !== 'crossing') go('crossing'); settings.calls = 1; story.ask(CALLS[rung].id); pages.onGo(); }, tip: () => CALLS[rung].takes[0][0][1] },
+    { label: 'Mako Fight', value: () => ['From the Start', 'Second World', 'Third World'][worldOf], change: (by) => void (worldOf = cycle(3, worldOf, by)), press: () => { duelNow(worldOf); pages.onGo(); }, tip: 'The fight at the end of Act One. Gives away the story.' },
     { label: 'Reset Story', press: () => { heardCalls.startOver(); pages.draw('The story starts from the beginning.'); }, tip: 'Forgets every call you have heard. This cannot be undone.' },
     { label: 'City Neon', value: () => (pretend === null ? 'Auto' : `${Math.round(pretend * 100)}%`), change: (by) => void (pretend = PRETEND[cycle(PRETEND.length, Math.max(0, PRETEND.indexOf(pretend)), by)]), tip: 'How much of the neon is in color.' },
     { label: 'Tutorial', value: () => (done(SYSTEMS[system].id) ? 'Replay' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} Steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'Practice this power set step by step on the training rooftop.' },
@@ -1462,6 +1548,8 @@ function corner(): void {
   for (const o of world.people) if (!o.down && !o.gone && o.mind.sees.has(PLAYER) && sideOf(o.mind, PLAYER) === 'foe') dots.push({ x: o.x, z: o.z, color: FOES });
   if (settings.finds > 0 && !racing(world)) for (const k of keepsakesNear(world, [0, 130, 400][settings.finds])) dots.push({ x: k.x, z: k.z, color: hue(KIND_COLOR[k.kind]), as: k.rare || k.kind === 'extra' ? 'rare' : 'keepsake', up: k.y - 1 - p.y });
   for (const b of blips(world).toReversed()) dots.push({ x: b.x, z: b.z, color: b.kind === 'gate' ? '#ffd21a' : hue(b.color), as: b.kind });
+  const { place } = duel;
+  if (place && !duel.on(world) && !racing(world)) dots.push({ x: place.x, z: place.z, color: '#4f83ff' });
   if (map.mark && Math.hypot(map.mark.x - p.x, map.mark.z - p.z) < 6) map.mark = null;
   minimap.draw(p.x, p.z, controls.yaw, p.y, settings.minimap === 1, map.mark, dots, ui, 1 / 60);
 }
@@ -1824,7 +1912,9 @@ function show(part: number, paint = true): void {
   // In the opening it shows up with the first hit, and the small map only once you have landed.
   const mapped = waking === null || waking.beat === 'landed';
   health.update(world, pages.open === null && !starting && !demo.on && (mapped || world.player.health < 100), settings.minimap > 0 && mapped, passed);
-  view.broken = title ? 0 : signal.level(out, world.player.health, real, passed);
+  // Whoever lies there takes the world along.
+  const slips = world.rival?.state === 'slips' && !gone ? 0.8 * (world.rival.t / SLIPS) ** 2 : 0;
+  view.broken = title ? 0 : Math.max(slips, signal.level(out, world.player.health, real, passed));
   // Without glitches the picture only fades.
   lost.style.opacity = gone && out > 0 && !title ? String(out >= BLACK ? 1 : settings.bend === 0 ? broken(out) : 0) : '0';
   document.documentElement.classList.toggle('gone', gone);

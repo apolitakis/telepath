@@ -18,6 +18,7 @@ import { newPerson, type Kind, type Person } from './people.ts';
 import { DT } from './player.ts';
 import { leave, share } from './powers.ts';
 import { racing } from './race.ts';
+import { fighting } from './rival.ts';
 import { tell, type World } from './world.ts';
 
 /** What it was, for the last screen. */
@@ -118,7 +119,8 @@ export function stepHealth(w: World): void {
   const since = w.tick - Math.max(p.hurtAt, p.strainedAt);
   const { slow, grip, flow } = w.powers;
   const rests = p.grounded && !p.climb && length(p.vx, p.vz) < STILL && slow === 0 && !grip && !flow;
-  const gain = rests && since > SOON ? RESTED : since > LATER ? WALKED : 0;
+  // Nobody gets to rest in front of somebody like themselves.
+  const gain = fighting(w) ? (since > SOON ? WALKED : 0) : rests && since > SOON ? RESTED : since > LATER ? WALKED : 0;
   p.health = Math.min(100, p.health + gain * DT);
 }
 

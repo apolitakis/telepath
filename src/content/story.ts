@@ -61,6 +61,8 @@ export interface Call {
   again?: number;
   /** Can't wait: it cuts in on whoever is speaking, who begins the line again afterwards. */
   urgent?: boolean;
+  /** Said to your face, so nothing rings first. */
+  quick?: boolean;
   /** Calls that it makes pointless. They count as heard. */
   ends?: readonly string[];
   /** Seconds it is worth saying after its moment has passed. */
@@ -124,9 +126,9 @@ export const CALLS: readonly Call[] = [
     ]],
   },
 
-  // --- The end of act one. The place for it isn't built yet, so nothing brings these ---
+  // --- The end of act one. src/app/duel.ts brings all of it but the first ---
   {
-    id: 'meet', after: ['plan'], when: CUED, keep: 600, takes: [[
+    id: 'meet', after: ['plan', 'dead-line'], when: (f) => f.safe > 20 && f.quiet > 45, keep: 600, takes: [[
       ['mako', 'I found them. The one who did this to you.', 'flat, no joke in it'],
       ['mako', 'Come to the roof where we used to sit. I’ll send you the way. Just you.', 'gentle'],
     ]],
@@ -145,6 +147,31 @@ export const CALLS: readonly Call[] = [
       ['mako', 'And anybody could learn it, you said. Anybody! You had it all written down. You were so happy.', 'breaking'],
       ['mako', 'So what would that make us? Nobody. I asked you to wait. I only wanted you to wait.', 'pleading with someone who isn’t there anymore'],
       ['mako', 'I’m sorry about the kitchen. I won’t miss this time.', 'quiet'],
+    ]],
+  },
+  // Short, since somebody is trying to kill you. In the first world they are true, and in the third they aren't.
+  { id: 'duel-strike', after: ['meet'], quick: true, urgent: true, again: 3, when: CUED, keep: 0.3, takes: [[['mako', 'Straight at you.', 'by habit, a teacher']], [['mako', 'Fist. Step aside.', 'by habit']]] },
+  { id: 'duel-burst', after: ['meet'], quick: true, urgent: true, again: 3, when: CUED, keep: 0.3, takes: [[['mako', 'Burst. Back off.', 'by habit, a teacher']], [['mako', 'Too close!', 'by habit']]] },
+  { id: 'duel-pour', after: ['meet'], quick: true, urgent: true, again: 3, when: CUED, keep: 0.3, takes: [[['mako', 'Stream. Keep moving.', 'by habit, a teacher']], [['mako', 'Don’t stop now. Run.', 'by habit']]] },
+  { id: 'duel-slam', after: ['meet'], quick: true, urgent: true, again: 3, when: CUED, keep: 0.3, takes: [[['mako', 'Above you. Jump!', 'by habit, a teacher']], [['mako', 'Look up.', 'by habit']]] },
+  { id: 'duel-2', after: ['meet'], quick: true, urgent: true, again: 1, when: CUED, keep: 3, takes: [[
+    ['mako', 'I died just now. So I took the next world over, same as you do.', 'catching breath, almost proud'],
+    ['mako', 'You made tea that night. You were still talking when I did it.', 'flat'],
+  ]] },
+  { id: 'duel-3', after: ['meet'], quick: true, urgent: true, again: 1, when: CUED, keep: 3, takes: [[
+    ['mako', 'I keep telling you what’s coming. Did you notice? I can’t stop helping you.', 'laughing at it, badly'],
+    ['mako', 'Well. I can now.', 'cold'],
+  ]] },
+  { id: 'duel-spent', after: ['meet'], quick: true, urgent: true, again: 25, when: CUED, keep: 1, takes: [[['mako', 'Wait. Just... give me a second.', 'out of breath, forgetting who you are to each other']], [['mako', 'You never used to last this long.', 'out of breath']], [['mako', 'I’m empty. Don’t. Please.', 'honest']]] },
+  { id: 'duel-clash', after: ['meet'], quick: true, urgent: true, again: 30, when: CUED, keep: 1, takes: [[['mako', 'That one was mine! I showed you that!', 'outraged, delighted']], [['mako', 'You do remember.', 'hopeful for one second']]] },
+  { id: 'duel-fell', after: ['meet'], quick: true, urgent: true, again: 12, when: CUED, keep: 1, takes: [[['mako', 'I saw you hit the street. And there you are.', 'shaken']], [['mako', 'That’s a hundred and sixty meters. How many of you are left?', 'bitter']]] },
+  { id: 'duel-again', after: ['meet'], quick: true, urgent: true, again: 1, when: CUED, keep: 3, takes: [[['mako', 'You came back. You always come back.', 'tired']], [['mako', 'Stay down this time. I’m begging you.', 'meaning it']], [['mako', 'There’s one where I win. We’ll find it.', 'to themself']]] },
+  {
+    id: 'beaten', after: ['reveal'], quick: true, urgent: true, when: CUED, keep: 60, takes: [[
+      ['mako', 'All right. All right! That was the last one I could reach.', 'hands up, hardly standing'],
+      ['mako', 'When I told them you were dead, I cried. I wasn’t pretending.', 'needing you to know'],
+      ['mako', 'So tell everyone. And when they can all do it, come and find me. Tell me you’re still special.', 'not as an insult'],
+      ['mako', 'Don’t catch me.', 'gently, stepping back over the edge'],
     ]],
   },
   {

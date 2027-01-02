@@ -36,7 +36,7 @@ const [q1, q2, q3] = [new Quaternion(), new Quaternion(), new Quaternion()];
 const ease = (from: number, to: number, rate: number, dt: number): number => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 /** How somebody holds themselves. Everything they feel and want ends up in here, so that one look tells. */
-interface Stance {
+export interface Stance {
   /** Hands, in the figure's own space, right then left. */
   handR: Triple;
   handL: Triple;
@@ -53,8 +53,12 @@ interface Stance {
   loose?: number;
   /** Elbows back, for hands in pockets. Below 0 they come forward. */
   back?: number;
+  /** How far each foot is off the place where it would stand, right and left: aside, up and back. For whoever hangs in the air. */
+  feet?: readonly [Triple, Triple];
+  /** How fast all of it gets there, instead of the usual pace. */
+  haste?: number;
 }
-const STAND: Stance = { handR: [0.2, 1.0, -0.2], handL: [-0.05, 0.98, -0.3], lean: 0.02, nod: 0, hunch: 0, sink: 0, gunDown: 0.7, gunSide: 0.75 };
+export const STAND: Stance = { handR: [0.2, 1.0, -0.2], handL: [-0.05, 0.98, -0.3], lean: 0.02, nod: 0, hunch: 0, sink: 0, gunDown: 0.7, gunSide: 0.75 };
 const STANCES = {
   stand: STAND,
   walk: { ...STAND, lean: 0.06 },
@@ -111,12 +115,17 @@ const HEARS: readonly Stance[] = [
 ];
 const chance = (n: number): number => { const k = Math.sin(n * 127.1 + 11.7) * 43758.5453; return k - Math.floor(k); };
 
+/** What somebody does with their body because a story says so, by their number. It comes before everything in `stance`. */
+export const ACTS = new Map<number, Stance>();
+
 /** Whatever stands or flies for somebody in the rules. */
 export interface Shown {
   readonly group: Group;
   readonly shade: Group;
   readonly head: Vector3;
   readonly muzzle: Vector3;
+  /** The right hand and the left. */
+  palms?: readonly [Vector3, Vector3];
   update(p: Person, tick: number, part: number, frame: number, seconds: number, eye?: Vector3): void;
   /** A bullet ended in them. */
   mark?(place: Vector3, way: Vector3, zone: Zone, mark: Mark): void;
@@ -144,6 +153,7 @@ class Body implements Shown {
   private to = { x: 0, y: 0, z: 0, yaw: 0, look: 0, steps: 0 };
   private tick = -1;
   private readonly now: Record<string, number> = {};
+  readonly palms = [new Vector3(), new Vector3()] as const;
   private readonly handR = v(STAND.handR);
   private readonly handL = v(STAND.handL);
   /** Springs that whip the head and chest: forward and sideways. */
@@ -272,6 +282,8 @@ class Body implements Shown {
 
   private seconds = 0;
   private stance(p: Person): Stance {
+    const acts = ACTS.get(p.id);
+    if (acts && !p.limp) return acts;
     if (p.says?.text === 'hands' && this.tick - p.says.tick < 100) return STANCES.hands;
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
     const rules = ruling(p.mind);
@@ -355,7 +367,7 @@ class Body implements Shown {
     const stance = this.stance(p);
     const n = this.now;
     const go = (name: string, want: number, rate = 10): number => (n[name] = n[name] === undefined ? want : ease(n[name], want, rate, dt));
-    const quick = p.gun.phase === 'aim' ? 16 : p.daze > 0 ? 26 : 9;
+    const quick = stance.haste ?? (p.gun.phase === 'aim' ? 16 : p.daze > 0 ? 26 : 9);
     const [vx, vz] = own(p.vx, p.vz);
     const speed = go('speed', p.down ? 0 : Math.hypot(vx, vz), 9);
     const wayX = go('wayX', speed > 0.2 ? vx / Math.max(speed, 0.3) : 0, 8);
@@ -381,7 +393,7 @@ class Body implements Shown {
     const swing = Math.sin(phase) * pace;
     // Nobody stands on both legs for long: the hip goes out over one, and the other knee gives.
     const leg = go('leg', Math.sin(seconds / (5.5 + chance(p.id) * 5) + p.id * 2.1) > 0 ? 1 : -1, 2.2);
-    const rest = go('rest', p.down || p.daze > 0 || stance === STANCES.aim || stance === STANCES.cower || low > 0.1 || pace > 0.1 || seated > 0.1 ? 0 : p.kind.gun ? 0.55 : 1, 3);
+    const rest = go('rest', p.down || p.daze > 0 || stance.haste || stance === STANCES.aim || stance === STANCES.cower || low > 0.1 || pace > 0.1 || seated > 0.1 ? 0 : p.kind.gun ? 0.55 : 1, 3);
     const hip = leg * rest;
     const aside = go('aside', asideOf(p), 8);
     const going = Math.min(1, speed / 0.45) ** 2;
@@ -417,7 +429,11 @@ class Body implements Shown {
       at.x = side * Math.max(0.045, side * at.x);
       const flat = J.ankle[1] + Math.sin(Math.PI * Math.max(0, gait.swung)) * 0.07;
       at.y = blend(J.ankle[1], blend(flat, gait.up, onward / Math.max(0.01, going)), going);
-      f.tip = gait.tip * onward;
+      const hang = stance.feet?.[side < 0 ? 1 : 0];
+      at.x += go(`feetX${side}`, hang?.[0] ?? 0, quick);
+      at.y += go(`feetY${side}`, hang?.[1] ?? 0, quick);
+      at.z += go(`feetZ${side}`, hang?.[2] ?? 0, quick);
+      f.tip = gait.tip * onward + go(`feetT${side}`, hang ? 0.9 : 0, quick);
       f.toe = Math.max(0, Math.min(0.8, f.tip)) * Math.max(0, 1 - Math.max(0, gait.swung) * 3);
       const leg = 0.992 * (Math.hypot(J.hip[1] - J.knee[1], J.hip[2] - J.knee[2], J.hip[0] - J.knee[0]) + Math.hypot(J.knee[1] - J.ankle[1], J.knee[2] - J.ankle[2], J.knee[0] - J.ankle[0]));
       const away = Math.hypot(at.x - side * J.hip[0] - hips.position.x, at.z - J.hip[2]);
@@ -454,7 +470,7 @@ class Body implements Shown {
     }
 
     // --- Arms and gun ---
-    const rate = stance === STANCES.aim || p.daze > 0 ? 20 : 9;
+    const rate = stance.haste ?? (stance === STANCES.aim || p.daze > 0 ? 20 : 9);
     for (const [hand, want] of [[this.handR, stance.handR], [this.handL, stance.handL]] as const) hand.lerp(tmp[0].set(...want), 1 - Math.exp(-rate * dt));
     chest.updateMatrixWorld(true);
     // Hands follow the chest, as far as it has moved from where it rests.
@@ -476,6 +492,8 @@ class Body implements Shown {
     const left = carry(this.handL, -1, tmp[5]);
     this.limb(B.armR, B.foreR, right, tmp[3].set(0.75, -0.75, elbow));
     this.limb(B.armL, B.foreL, left, tmp[3].set(-0.75, -0.75, elbow));
+    this.palms[0].copy(right);
+    this.palms[1].copy(left);
     if (this.gun && this.gunShade) {
       const down = go('gunDown', stance.gunDown, quick) - p.pitch * (stance === STANCES.aim ? 1 : 0) - this.kick * 0.12;
       const side = go('gunSide', stance.gunSide, quick);
@@ -538,6 +556,7 @@ class Body implements Shown {
     this.group.localToWorld(this.head);
     if (this.gun) this.gun.localToWorld(this.real ? this.muzzle.set(0, 0.05, -0.29) : this.muzzle.set(0, 0.05, -0.42));
     else this.muzzle.copy(this.head);
+    for (const palm of this.palms) this.group.localToWorld(palm);
 
     // The visor shows what rules the mind behind it.
     const rules = ruling(p.mind);

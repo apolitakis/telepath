@@ -227,6 +227,7 @@ export const FIGURES: Record<string, Figure> = {
     paints: people(0x12b5a6, 0xffe2b0, 0xe8931c, 0x8f5f45, 0x2a1a2e),
     others: [people(0xf4b41a, 0xffffff, 0x7a2f8c, 0xc08a68, 0x5a2417), people(0xe8507f, 0xffd9a0, 0x1c6f8f, 0x6f4632, 0xf0dcc0), people(0xf5efe2, 0xe0532e, 0x2f7f4f, 0xa87458, 0x20141f)],
   },
+  mako: { lumps: bystander, size: 1, gun: false, paints: people(0xb5501e, 0x1f5bff, 0x1a1d2c, 0xa87458, 0x9a9a9e) },
   you: {
     lumps: [...YOU.map((l) => ({ ...l, paint: l.bone === B.head ? 3 : 0 })), { a: [0, 1.7, 0.03], r: 0.098, flat: [0.98, 0.85, 1.05], bone: B.head, paint: MARK, melt: 0.008 }], size: 1, gun: false,
     paints: [{ color: 0xd8265a, shine: 0.12, stuff: 1 }, { color: 0xffb51f, shine: 0.05, stuff: 1 }, { color: 0x5b2a4c, shine: 0.2 }, { color: 0x8f5f45, shine: 0.13 }, { color: 0x2b2140 }, { color: 0x20141f, shine: 0.4 }],

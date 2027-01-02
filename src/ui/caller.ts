@@ -31,6 +31,7 @@ export class CallerView {
   private readonly name = h('b');
   private readonly ja = h('span', { lang: 'ja' });
   private readonly words = h('p', { 'aria-live': 'polite' });
+  private readonly bars = h('div.bars', { hidden: true }, h('i.life'), h('i.focus'));
   private readonly faces = new Map<Caller, HTMLImageElement>();
   private readonly snow = snowfall();
   private who: Caller = 'iris';
@@ -45,7 +46,7 @@ export class CallerView {
   private seed = 1;
 
   constructor() {
-    this.root.append(this.canvas, h('div', null, h('h3', null, this.name, this.ja), this.words));
+    this.root.append(this.canvas, h('div', null, h('h3', null, this.name, this.ja), this.bars, this.words));
   }
 
   /** The pictures, ahead of the first call. */
@@ -72,15 +73,32 @@ export class CallerView {
 
   quiet(): void {
     this.on = false;
+    if (this.foe) this.words.hidden = true;
+  }
+
+  /** Who stands against you stays in the corner, with what is left of them: health, and the focus their powers cost. */
+  private foe: { health: number; focus: number; spent: boolean } | null = null;
+  fights(foe: CallerView['foe']): void {
+    if (foe && !this.foe) this.say({ id: '', call: '', who: 'mako', say: '', opens: false, urgent: false }, false);
+    this.bars.hidden = !foe;
+    this.foe = foe;
+    if (!foe) return;
+    const [life, focus] = this.bars.children as unknown as HTMLElement[];
+    life.style.width = `${(Math.max(0, Math.min(1, foe.health)) * 100).toFixed(1)}%`;
+    focus.style.width = `${(Math.max(0, foe.focus) * 100).toFixed(1)}%`;
+    this.root.classList.toggle('spent', foe.spent);
   }
 
   /** `loud` is the voice right now, 0 to 1. `much` 0 to 1 is how far the picture falls apart. Hidden under menus. */
   update(dt: number, loud: number, much: number, visible: boolean): void {
-    if (this.root.hidden && !this.on) return;
+    const on = this.on || this.foe !== null;
+    if (this.root.hidden && !on) return;
+    // The picture goes with whoever is in it.
+    if (this.foe) much += (1 - this.foe.health) * 2.4;
     this.root.classList.toggle('under', !visible);
     this.time += dt;
-    this.shown = Math.max(0, Math.min(1, this.shown + (this.on ? dt / TUNE_IN : -dt / TUNE_OUT)));
-    if (this.shown === 0 && !this.on) return void (this.root.hidden = true);
+    this.shown = Math.max(0, Math.min(1, this.shown + (on ? dt / TUNE_IN : -dt / TUNE_OUT)));
+    if (this.shown === 0 && !on) return void (this.root.hidden = true);
     this.root.style.opacity = String(Math.min(1, this.shown * 2.5));
     this.loud += (loud - this.loud) * (1 - Math.exp(-dt * (loud > this.loud ? 30 : 9)));
     this.glitch -= dt;

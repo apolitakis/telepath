@@ -2,6 +2,7 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Is the fight with Mako too long?** Three worlds take a bot one to three minutes. Default: all three. `LAST` in `src/sim/rival.ts` makes it shorter
 - **Do the names fit: Mako for the friend, Hale for the government, Iris for the senior mage, Hato for the side content, hue for the magic and Afterglow for the group?** Default: yes
 - **Do the callers talk too much?** Default: everyday calls rest for one to four minutes each, and small talk waits until nothing has happened for a minute
 - **Should you be able to break a tower's window and land in the room behind it?** Default: no, the glass holds. The rooms are furnished now, so it's within reach

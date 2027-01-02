@@ -11,6 +11,7 @@ import { goOut, knock, throughLimp } from './limp.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { believe, feel, PLAYER, remember, sideOf, type Feeling } from './mind.ts';
+import { isRival, parries } from './rival.ts';
 import { AIM, blame, HEAD, hit, known, unhelm, type Person } from './people.ts';
 import { fling } from './lucid.ts';
 import { DT } from './player.ts';
@@ -669,6 +670,7 @@ function struck(w: World, o: Person, zone: Zone, b: Bullet, kind: GunKind): Stri
     if (!kind.sleeps) hit(w, o, { hurt: b.hurt, daze: 12, ...how });
     return say('ping');
   }
+  if (isRival(w, o) && parries(w, o)) return say('ping');
   const plates = platesOf(w, o);
   // A helmet only helps while it's on.
   const bare = plates[zone] <= 0 || (zone === 'head' && o.kind.shut && !o.shut);

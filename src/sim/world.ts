@@ -26,6 +26,7 @@ import { armed, newArm, stepGuns, type Arm, type GunId } from './guns.ts';
 import { Rng } from './rng.ts';
 import { Space, type Door, type Tiles } from './solid.ts';
 import { Ways, type Walks } from './ways.ts';
+import { fighting, type Rival } from './rival.ts';
 import { racing, readyRace, stepRace, type Race, type Trial } from './race.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
 
@@ -85,11 +86,14 @@ export interface Happening {
     // You run into something in flight, how is the speed it took. A power that your body pays for.
     | 'crash' | 'strain'
     // Lightning jumps from `who` to this place, a fist on a front door, and the door flies in.
-    | 'arc' | 'knock' | 'breach';
+    | 'arc' | 'knock' | 'breach'
+    // Somebody with powers like yours, in rival.ts: it begins, the hands light up and `of` says for what, it goes off. A blow that hardly goes in, one that
+    // breaks off a move, two that meet. Bullets that stop, and go home. A leap, the ground under a dive, no focus left. The next world, with its number, and the same after a fall. You left.
+    | 'rival' | 'winds' | 'strikes' | 'parry' | 'broken' | 'clash' | 'halted' | 'returns' | 'rises' | 'quakes' | 'spentout' | 'slip' | 'caught' | 'left';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
-  /** Which kind of keepsake. */
+  /** Which kind of keepsake, or of move. */
   of?: string;
   /** Which feeling moves, when one does. */
   feeling?: Feeling;
@@ -219,6 +223,8 @@ export interface World {
   readonly meeting: Meeting;
   /** What the police know, and whom they send. */
   readonly alarm: Alarm;
+  /** Somebody with powers like yours, if one is here. */
+  rival: Rival | null;
   /** The time trial that is on, if one is. */
   readonly race: Race;
   /** A wound is on its way through the wires, and doesn't go around twice. */
@@ -276,7 +282,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   if (riders) people.push(...newRiders(kinds.bystander, riders.many, people.length + 1));
   if (many) people.push(...newPassers(kinds.bystander, place.walksAt?.(x, z) ?? place.walks!, many, people.length + 1, { x, y, z }, new Rng(seed, 'looks')));
   const w: World = {
-    place, situation, space, passers: many ? { from: people.length - many, many, x, z } : null, riders, posts: watch?.posts ?? null, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), growth: newGrowth(old?.growth.found, place.strength), meeting: newMeeting(), alarm: newAlarm(seed, old?.alarm), race: { run: null }, sharing: false,
+    place, situation, space, passers: many ? { from: people.length - many, many, x, z } : null, riders, posts: watch?.posts ?? null, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), growth: newGrowth(old?.growth.found, place.strength), meeting: newMeeting(), alarm: newAlarm(seed, old?.alarm), rival: null, race: { run: null }, sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? (place.upstairs ?? []).reduce((ways, floor) => ways.floor(floor), new Ways(space, ...place.reach, 0.02, place.walks)) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
@@ -409,7 +415,7 @@ export function step(w: World, input: InputFrame): void {
     stepPassers(w);
     stepPosts(w);
     stepShots(w);
-    stepAlarm(w);
+    if (!fighting(w)) stepAlarm(w);
     stepBirds(w);
     stepChime(w);
   }

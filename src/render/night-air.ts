@@ -112,8 +112,11 @@ export class NightAir {
         float k = texture(relit, u).r;
         if (k > 0.003) {
           float lit = dot(c, vec3(0.3, 0.6, 0.1));
-          vec3 own = max(mix(vec3(lit), c, 2.7), vec3(0.0));
-          c = mix(c, own * (1.7 + 1.5 * exp(-lit * 9.0)) * vec3(1.06, 1.0, 0.95), k);
+          // What is full of color already, like a street in a red light, would turn into paint.
+          float most = max(c.r, max(c.g, c.b)), dull = 1.0 - (most - min(c.r, min(c.g, c.b))) / max(most, 1e-4);
+          dull = smoothstep(0.1, 0.7, dull);
+          vec3 own = max(mix(vec3(lit), c, 1.0 + 1.9 * dull), vec3(0.0));
+          c = mix(c, own * (1.25 + dull * (0.45 + 1.5 * exp(-lit * 9.0))) * vec3(1.06, 1.0, 0.95), k);
           s.rgb *= 1.0 - 0.55 * k; s.a = mix(s.a, 1.0, 0.55 * k);
         }
         float bright = dot(c, vec3(0.3, 0.6, 0.1));

@@ -88,6 +88,21 @@ describe('thumbs', () => {
     pad.down();
     expect(frame() & BUTTON.crouch).toBe(0);
   });
+  it('tap for the map, and hold the same button for the camera', () => {
+    const heard: string[] = [];
+    controls.onTool = (tool) => heard.push(tool);
+    pad.down('view');
+    frame();
+    pad.down();
+    frame();
+    expect(heard).toEqual(['map']);
+    pad.down('view');
+    frame();
+    frame(400);
+    pad.down();
+    frame();
+    expect(heard).toEqual(['map', 'camera']);
+  });
   it('point at a gun, and look back to where they looked', () => {
     pad.axes = [0, 0, 1, 0];
     frame();

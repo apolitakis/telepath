@@ -6,6 +6,8 @@ export interface InputFrame {
   /** Where the eyes point, in radians. Yaw 0 looks north (-z), and grows to the left. Pitch grows upward. */
   yaw: number;
   pitch: number;
+  /** Which way is ahead for your feet and for flight, when somebody looks at you from behind: that line and the one your eyes aim along meet only at what you aim at. */
+  way?: { yaw: number; pitch: number };
   /** How far off a mind the eyes may point and still catch it, in radians. */
   help?: number;
   /** Bits of BUTTON, set while held. */

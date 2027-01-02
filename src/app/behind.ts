@@ -3,8 +3,9 @@ import { PART as P, type Doll } from '../sim/doll.ts';
 import { PLAIN_TOP } from '../sim/flight.ts';
 import type { Player } from '../sim/player.ts';
 import type { Eyes } from '../render/view.ts';
+import type { Off } from './aim.ts';
 
-/** The camera that leaves your head when you take off, and comes back when you stand again. */
+/** The camera that leaves your head when you take off, and comes back when you stand again, unless you want it over your shoulder all the time. */
 const toward = (now: number, want: number, rate: number, dt: number): number => now + (want - now) * (1 - Math.exp(-dt * rate));
 const soft = (t: number): number => t * t * (3 - 2 * t);
 
@@ -22,10 +23,45 @@ const STEEP = 1.22;
 /** How much of that the horizon takes over, for each level of Speed. */
 const TILT = [0, 0.26, 0.5];
 
+/** On foot, for each level of the setting: how far back, how far to the side and over your eyes. The first one never leaves your head. */
+const OVER_SHOULDER = [[0, 0, 0], [2.3, 0.56, 0.1], [3.7, 0.66, 0.24]] as const;
+/** With a gun up it comes closer, as a share of all that. */
+const CLOSER = 0.6;
+/** What the camera needs around it here. Rooms are smaller than the sky. */
+const SNUG = 0.2;
+/** With less room than this behind and beside you it gives up, and with this much it tries again. */
+const TIGHT = 0.34;
+const ROOMY = 0.75;
+
+/** What the view on foot needs to know. */
+export interface OnFoot {
+  /** The setting. */
+  level: number;
+  /** 0 to 1: a gun is up, or both hands are at something that needs aiming. */
+  aims: number;
+  /** You look out of somebody else, or stand between shelves of guns: both are for your own eyes. */
+  own: boolean;
+}
+const NEVER: OnFoot = { level: 0, aims: 0, own: false };
+
 export class Behind {
   /** 0 in your head to 1 behind you. */
   out = 0;
-  private aloft = false;
+  /** Where the camera is, seen from your eyes, or nothing while it is in them. */
+  off: Off | null = null;
+  aloft = false;
+  /** 1 while the view is the one for the air, 0 for the one over the shoulder. */
+  private air = 1;
+  /** The shoulder it looks over, 1 right to -1 left, which one it wants, and for how long the other has been free again. */
+  private side = 1;
+  private wants = 1;
+  private free = 0;
+  private gap = 99;
+  private tight = false;
+  private aims = 0;
+  private step = 0;
+  private trail = { x: 0, z: 0 };
+  private height = NaN;
   private far = FAR[0];
   private clear = 99;
   private high = 0;
@@ -43,8 +79,10 @@ export class Behind {
   /** At once, for a world that starts over. */
   reset(): void {
     this.out = this.wide = this.bank = this.rolls = this.pull = 0;
-    this.before = this.last = this.down = null;
-    this.aloft = false;
+    this.before = this.last = this.down = this.off = null;
+    this.aloft = this.tight = false;
+    [this.side, this.wants, this.free, this.gap, this.aims, this.step, this.height] = [1, 1, 0, 99, 0, 0, NaN];
+    Object.assign(this.trail, { x: 0, z: 0 });
     Object.assign(this.lag, { x: 0, y: 0, z: 0 });
   }
 
@@ -98,16 +136,71 @@ export class Behind {
     return { ...at, yaw: from.yaw + turn * k, pitch: mix(from.pitch, Math.atan2(ly, Math.hypot(lx, lz))), roll: from.roll * (1 - k), wide: (from.wide ?? 0) * (1 - k) };
   }
 
-  /** Takes the view from your eyes, and gives back the one to draw. `feet` is where you are in this frame. */
+  /** Takes the view from your eyes, and gives back the one to draw. `feet` is where you are in this frame, and how high over that your eyes are. */
   look(...args: Parameters<Behind['behind']>): Eyes {
     this.down = null;
-    return (this.last = this.behind(...args));
+    const view = this.behind(...args);
+    const [eyes, feet] = args;
+    this.off = null;
+    if (view.body) {
+      const [x, y, z] = [view.x - feet.x, view.y - feet.y - (feet.tall ?? 1.62), view.z - feet.z];
+      const [s, c, flat, rise] = [Math.sin(eyes.yaw), Math.cos(eyes.yaw), Math.cos(eyes.pitch), Math.sin(eyes.pitch)];
+      this.off = { right: x * c - z * s, up: (x * s + z * c) * rise + y * flat, back: (x * s + z * c) * flat - y * rise };
+    }
+    return (this.last = view);
   }
 
-  private behind(eyes: Eyes, feet: { x: number; y: number; z: number }, p: Player, space: Space, level: number, rush: number, dt: number): Eyes {
+  /** Over the shoulder: from your head to the side first, and then back, so that a wall behind you pushes it in beside you and not into you. */
+  private shoulder(eyes: Eyes, feet: { x: number; y: number; z: number; tall?: number }, p: Player, space: Space, { level, aims }: OnFoot, dt: number): { x: number; y: number; z: number } {
+    const [back, aside, over] = OVER_SHOULDER[Math.max(1, level)];
+    this.aims = toward(this.aims, aims, 9, dt);
+    const near = 1 - (1 - CLOSER) * this.aims;
+    const [s, c, flat, rise] = [Math.sin(eyes.yaw), Math.cos(eyes.yaw), Math.cos(eyes.pitch), Math.sin(eyes.pitch)];
+    // Stairs and curbs are steps for feet and not for a camera, and after a jump it comes late.
+    const high = feet.y + (feet.tall ?? 1.62);
+    this.height = Number.isNaN(this.height) ? high : Math.max(high - 0.6, Math.min(high + 0.6, toward(this.height, high, 15, dt)));
+    for (const [axis, v] of [['x', p.vx], ['z', p.vz]] as const) this.trail[axis] = toward(this.trail[axis], Math.max(-0.5, Math.min(0.5, v * 0.045)), 6, dt);
+    const head = { x: feet.x, y: this.height, z: feet.z };
+    const wide = aside * (1 - 0.22 * this.aims);
+    const gap = (side: number): number => {
+      const hit = space.ray(head.x, head.y, head.z, c * side, 0, -s * side, wide + SNUG, false);
+      return hit ? Math.max(0, hit.t - SNUG) : wide;
+    };
+    // Along a wall it changes shoulders, and goes back once there has been room for a while.
+    const [right, left] = [gap(1), gap(-1)];
+    if (this.wants > 0 && right < wide * 0.6 && left > right + 0.15) this.wants = -1;
+    this.free = this.wants < 0 && right >= wide * 0.95 ? this.free + dt : 0;
+    if (this.free > 0.7 || (this.wants < 0 && left < wide * 0.6 && right > left + 0.15)) this.wants = 1;
+    this.side = toward(this.side, this.wants, 7, dt);
+    const most = this.side > 0 ? right : left;
+    const out = Math.max(-left, Math.min(right, this.side * wide));
+    this.step = Math.abs(out) < Math.abs(this.step) ? out : toward(this.step, out, 10, dt);
+    const top = space.ray(head.x, head.y, head.z, 0, 1, 0, over + SNUG, false);
+    const lift = top ? Math.max(0, top.t - SNUG) : over;
+    const from = { x: head.x + c * this.step, y: head.y + lift, z: head.z - s * this.step };
+    // Back along the way you look. Four more lines around it keep the corners of the picture out of the wall.
+    const to = { x: s * flat * back * near - this.trail.x, y: -rise * back * near, z: c * flat * back * near - this.trail.z };
+    const long = Math.hypot(to.x, to.y, to.z);
+    const [dx, dy, dz] = [to.x / long, to.y / long, to.z / long];
+    let free = long;
+    for (const [side, up] of [[0, 0], [SNUG * 0.8, 0], [-SNUG * 0.8, 0], [0, SNUG * 0.8], [0, -SNUG * 0.8]]) {
+      const hit = space.ray(from.x + c * side + s * rise * up, from.y + flat * up, from.z - s * side + c * rise * up, dx, dy, dz, long + SNUG, false);
+      if (hit) free = Math.min(free, Math.max(0.02, hit.t - SNUG));
+    }
+    this.gap = free < this.gap ? free : toward(this.gap, free, 5, dt);
+    const room = free + most;
+    this.tight = this.tight ? room < ROOMY : room < TIGHT;
+    const k = Math.min(long, this.gap);
+    return { x: from.x + dx * k, y: from.y + dy * k, z: from.z + dz * k };
+  }
+
+  private behind(eyes: Eyes, feet: { x: number; y: number; z: number; tall?: number }, p: Player, space: Space, level: number, rush: number, dt: number, foot = NEVER): Eyes {
     // Whoever falls out of the sky sees all of it.
     this.aloft = p.flying || (this.aloft && !p.grounded && !p.climb);
-    const want = this.aloft && FAR[level] > 0 ? 1 : 0;
+    const walks = foot.level > 0;
+    const want = foot.own ? 0 : this.aloft ? (FAR[level] > 0 ? 1 : 0) : walks && !this.tight ? 1 : 0;
+    // From your head it goes straight to the right one of the two.
+    this.air = !walks ? 1 : this.out === 0 ? (this.aloft ? 1 : 0) : Math.max(0, Math.min(1, this.air + (this.aloft ? dt : -dt) / 0.5));
     this.out = Math.max(0, Math.min(1, this.out + Math.sign(want - this.out) * Math.min(Math.abs(want - this.out), dt / (want ? 0.42 : 0.34))));
     this.lean(eyes.yaw, p, dt);
     const speed = Math.hypot(p.vx, p.vy, p.vz);
@@ -119,7 +212,10 @@ export class Behind {
     this.wide = toward(this.wide, quick * [0, 11, 22][rush] + more * [0, 7, 12][rush], 4, dt);
     const view = { ...eyes, wide: this.wide, roll: eyes.roll + tilt };
     if (this.out === 0) {
-      this.clear = 99;
+      this.clear = this.gap = 99;
+      this.height = NaN;
+      // It has to look whether there is room again.
+      if (walks && this.tight) this.shoulder(eyes, feet, p, space, foot, dt);
       return view;
     }
     const k = soft(this.out);
@@ -145,8 +241,15 @@ export class Behind {
     this.clear = free < this.clear ? free : toward(this.clear, free, 4, dt);
     const part = Math.min(1, this.clear / long);
     const mix = (a: number, b: number): number => a + (b - a) * k;
-    const at = { x: mix(eyes.x, from.x + to.x * part), y: mix(eyes.y, from.y + to.y * part), z: mix(eyes.z, from.z + to.z * part) };
-    const away = Math.hypot(at.x - from.x, at.y - from.y - 0.35, at.z - from.z);
+    const goal = { x: from.x + to.x * part, y: from.y + to.y * part, z: from.z + to.z * part };
+    if (this.air < 1) {
+      const near = this.shoulder(eyes, feet, p, space, foot, dt);
+      const a = soft(this.air);
+      for (const axis of ['x', 'y', 'z'] as const) goal[axis] = near[axis] + (goal[axis] - near[axis]) * a;
+    }
+    const at = { x: mix(eyes.x, goal.x), y: mix(eyes.y, goal.y), z: mix(eyes.z, goal.z) };
+    // Inside your own head there is nothing to see. Beside it there is.
+    const away = this.air < 1 ? Math.hypot(at.x - feet.x, Math.max(0, at.y - feet.y - (feet.tall ?? 1.62) - 0.05), at.z - feet.z) + 0.24 : Math.hypot(at.x - from.x, at.y - from.y - 0.35, at.z - from.z);
     return { ...view, ...at, roll: eyes.roll * (1 - k) + tilt, body: { ...feet, shown: away > 0.6, bank: this.bank } };
   }
 }

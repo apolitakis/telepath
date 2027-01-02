@@ -159,7 +159,8 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     return;
   }
   if (!gait.busy) regain(p, gait.grown);
-  const [s, c] = [sin(p.yaw), cos(p.yaw)];
+  const { yaw } = input.way ?? p;
+  const [s, c] = [sin(yaw), cos(yaw)];
   const wx = mx * c - my * s;
   const wz = -mx * s - my * c;
 

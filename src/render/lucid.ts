@@ -263,7 +263,9 @@ export class Lucid {
 
   update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, part: number): void {
     const { lines, shards, sparks } = this.works;
-    camera.getWorldDirection(camera0);
+    // What goes by your eyes goes by yours, also while you look at yourself from behind.
+    const own = hands.eyes ?? camera;
+    own.getWorldDirection(camera0);
     const loop = (at: Vector3, u: Vector3, v: Vector3, r: number, color: Color, wide: number, much: number): void => {
       const [x, y, z, ux, uy, uz, vx, vy, vz] = [at.x, at.y, at.z, u.x, u.y, u.z, v.x, v.y, v.z];
       lines.add((t, out) => {
@@ -366,7 +368,7 @@ export class Lucid {
     if (grip) {
       const much = Math.min(1, grip.t / TAP);
       // A dome of air where bullets end.
-      if (grip.who < 0) warps.push({ at: camera.position.clone().addScaledVector(camera0, 3.4), wide: 2.6, much: 0.16 * much, ring: false });
+      if (grip.who < 0) warps.push({ at: own.position.clone().addScaledVector(camera0, 3.4), wide: 2.6, much: 0.16 * much, ring: false });
     }
 
     // --- Your own body ---
@@ -380,10 +382,10 @@ export class Lucid {
       // The air goes by in threads.
       for (let n = sparks.rate(me.drop ? 420 : 160, dt); n > 0; n--) {
         const t = Math.random() * 6.283;
-        sparks.add(a.set(camera.position.x + Math.cos(t) * chance(0.5, 1.4), camera.position.y + Math.sign(me.vy) * chance(0.5, 3), camera.position.z + Math.sin(t) * chance(0.5, 1.4)), b.set(0, -me.vy * 0.2, 0), chance(0.1, 0.25), AIR, { ...mannerOf(GRIT), fall: 0, glow: 0.7 }, -99);
+        sparks.add(a.set(own.position.x + Math.cos(t) * chance(0.5, 1.4), own.position.y + Math.sign(me.vy) * chance(0.5, 3), own.position.z + Math.sin(t) * chance(0.5, 1.4)), b.set(0, -me.vy * 0.2, 0), chance(0.1, 0.25), AIR, { ...mannerOf(GRIT), fall: 0, glow: 0.7 }, -99);
       }
     }
-    if (me.drop && fast > 10) warps.push({ at: camera.position.clone().addScaledVector(camera0, 1.5), wide: 1.3, much: 0.3, ring: false });
+    if (me.drop && fast > 10) warps.push({ at: own.position.clone().addScaledVector(camera0, 1.5), wide: 1.3, much: 0.3, ring: false });
 
     // --- Waves ---
     for (let i = this.shocks.length - 1; i >= 0; i--) {

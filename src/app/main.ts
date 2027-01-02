@@ -45,6 +45,7 @@ import { Minimap, type Dot } from '../ui/minimap.ts';
 import { RaceBoard, targets, clock as timed } from '../ui/race.ts';
 import { Wanted } from '../ui/wanted.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
+import { aimed } from './aim.ts';
 import { Behind } from './behind.ts';
 import { BLACK, broken, ENDS, Signal } from './signal.ts';
 import { causeOf, HealthBar } from '../ui/health.ts';
@@ -448,11 +449,18 @@ function tick(from: InputFrame): void {
   holster();
   police();
   const steered = demo.on ? { input: perform(from), turn: 0 } : steer(world.player, from, DT);
-  const { input } = steered;
+  let { input } = steered;
   controls.yaw += steered.turn;
+  const racked = world.arm.shelves !== null;
+  if (outside()) {
+    const way = { yaw: input.yaw, pitch: input.pitch };
+    input = { ...input, ...aimedFrom(input), way };
+  }
   const held = world.powers.memory?.who;
   listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone && world.arm.deaf === 0;
   step(world, input);
+  // The shelves hang before your eyes, whichever line you aimed along when you asked for them.
+  if (!racked && world.arm.shelves) world.arm.shelves.yaw = controls.yaw;
   trials.tick(world);
   signal.happen(world);
   view.happen(world);
@@ -842,6 +850,21 @@ function tension(): number {
   return (most === 3 && world.player.health < 40) || world.alarm.level === 5 ? 4 : Math.max(most, world.alarm.level > 0 ? 1 : 0);
 }
 
+/** You see yourself, and your eyes have to aim at what the camera looks at. */
+const outside = (): boolean => behind.off !== null && !demo.on && !world.arm.shelves && !world.powers.ride && !world.player.gone;
+/** Where your eyes have to look for that. */
+const aimedFrom = (from: { yaw: number; pitch: number; help?: number }): { yaw: number; pitch: number } => {
+  const { yaw, pitch } = aimed(world, behind.off!, from.yaw, from.pitch, from.help);
+  return { yaw, pitch };
+};
+/** What you aim at right now, as the rules will hear it, and whether something stands between that and you. */
+function aim(help: number = controls.help): InputFrame & { blocked: boolean } {
+  const from = { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help, blocked: false };
+  if (!outside()) return from;
+  const { yaw, pitch, blocked } = aimed(world, behind.off!, from.yaw, from.pitch, help);
+  return { ...from, yaw, pitch, blocked };
+}
+
 function look(part: number): Eyes {
   if (demo.on) Object.assign(controls, demo.eyes(part));
   const p = world.player;
@@ -878,7 +901,12 @@ function look(part: number): Eyes {
   };
   const doll = world.fallen?.limp?.doll;
   if (p.gone && doll) return behind.fall(view, doll, world.space, part, passed);
-  return behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, p, world.space, settings.flight, settings.rush, passed);
+  const gun = armed(world) && arm.up > 0.5 && !arm.shelves;
+  const seen = behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z), tall: eyes.tall }, p, world.space, settings.flight, settings.rush, passed, {
+    level: settings.camera, aims: gun ? 1 : 0, own: demo.on || arm.shelves !== null || world.powers.ride !== null || eyes.fly.left > 0 || world.powers.echo !== null,
+  });
+  if (seen.body) seen.body.aim = outside() ? aim() : { yaw: controls.yaw, pitch: controls.pitch };
+  return seen;
 }
 
 /** Ends whatever was being taught or shown. */
@@ -1455,6 +1483,17 @@ try {
 }
 pages.song = { label: 'Music Track', value: () => sound.track.title, change: (by) => { sound.skip(by); heard ||= ' '; song(); }, tip: () => sound.track.mood };
 
+/** Out of your head or back into it. In the air that's the other setting, since it is the other camera you look through. */
+let farther = { camera: 1, flight: 0 };
+function turnCamera(): void {
+  const name = behind.aloft ? 'flight' : 'camera';
+  const own = name === 'flight' ? 2 : 0;
+  if (settings[name] !== own) farther = { ...farther, [name]: settings[name] };
+  settings[name] = settings[name] === own ? farther[name] : own;
+  keepSettings(settings);
+  say(SETTINGS[name].levels[settings[name]], 1.2);
+}
+
 function tool(what: Tool): void {
   if (what === 'pause') pause();
   else if (what === 'note') write();
@@ -1467,6 +1506,7 @@ function tool(what: Tool): void {
   else if (what === 'clip') void film();
   else if (what === 'skip') sound.skip(1);
   else if (what === 'map') pause('map');
+  else if (what === 'camera') turnCamera();
   else if (what === 'earlier' || what === 'later') pass(what === 'later' ? 1 : -1);
   else if (what === 'freeze' && !demo.on) {
     world.still = !world.still;
@@ -1584,7 +1624,7 @@ function frame(now: number): void {
   if (pages.open === 'map') map.draw(ui);
   else if (!filming) show(running ? late / DT : 1);
   // A stick gets heavier over a mind, which is most of what aim help should be.
-  controls.drag = controls.device !== 'keys' && running && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: 0.035 }) ? settings.help / 2 : 0;
+  controls.drag = controls.device !== 'keys' && running && mindAhead(world, aim(0.035)) ? settings.help / 2 : 0;
   const [ex, ey, ez] = eyesOf(world);
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? (world.arm.shelves ? 0.85 : world.powers.slow) : 0, inside: world.powers.ride !== null,
@@ -1667,7 +1707,7 @@ function hints(): void {
   const on = settings.hints > 0 && !pages.open && !world.player.flying;
   hint.hidden = !on;
   if (!on) return;
-  const now = hintsOf(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help });
+  const now = hintsOf(world, aim());
   const key = [now.left, now.right, now.wheel, controls.device].join('|');
   if (key === hinted) return;
   hinted = key;
@@ -1724,7 +1764,9 @@ function show(part: number, paint = true): void {
   // The dot is scaled with the rest of the interface, and so is any length given to it.
   const off = (angle: number): string => `${((Math.tan(angle) / Math.tan((view.camera.fov * Math.PI) / 360)) * innerHeight) / 2 / ui}px`;
   dot.style.translate = gun ? `${off(-world.arm.yaw)} ${off(-world.arm.pitch)}` : '';
-  dot.classList.toggle('mind', !gun && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help }) !== null);
+  const meant = aim();
+  dot.classList.toggle('mind', !gun && mindAhead(world, meant) !== null);
+  dot.classList.toggle('blocked', meant.blocked);
   focus.show(world, real, pages.open === null);
   offers();
   hints();

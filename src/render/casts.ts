@@ -191,16 +191,18 @@ export class Casts {
     const idle = (side: 'right' | 'left'): Move => {
       // Who listens, or bends time, needs both hands for it.
       const at: Move = listening ? { pose: w.powers.slow > 0 ? POSES.slow : POSES.listen, stiff: 190, damp: 0.75 } : arms.pose(p, side, hands.stride, seconds, swing);
-      return { ...at, pose: aside(at.pose, camera.aspect) };
+      return { ...at, pose: aside(at.pose, (hands.eyes ?? camera).aspect) };
     };
     const go = (side: 'right' | 'left', power: Move | null, gun: Move | null): void => {
       // After a power the hand stays up for a moment. A gun takes it down with it.
       if (power && !gun) arms.used(side);
+      hands[side].busy = power !== null || gun !== null || listening;
       const { pose, stiff, damp } = gun ?? power ?? idle(side);
       hands[side].go(pose, stiff, damp);
     };
     if (this.busy > 0) {
       arms.used('right');
+      hands.right.busy = true;
       if (hands.right.hold <= 0) this.busy -= dt;
       if (this.busy <= 0.17 && w.spike.t > 3 && hands.right.hold <= 0) hands.right.go(POSES.ready, 210, 0.62);
     } else {
@@ -213,7 +215,7 @@ export class Casts {
     if (!p.climb || w.powers.ride) return;
     // They reach for the edge, and then they stay on it while you go up.
     const firm = p.climb.t < 0.14 ? 900 : 3000;
-    for (const [hand, side, free] of [[hands.right, 1, this.busy <= 0], [hands.left, -1, !own]] as const) if (free) hand.go(onEdge(p.climb, side, camera, hand.wider), firm, 1);
+    for (const [hand, side, free] of [[hands.right, 1, this.busy <= 0], [hands.left, -1, !own]] as const) if (free) hand.go(onEdge(p.climb, side, hands.eyes ?? camera, hand.wider), firm, 1);
   }
 
   update(w: World, hands: Hands, crowd: Crowd, camera: PerspectiveCamera, dt: number, part: number, listening: boolean, works: Works, guns: Guns, seconds: number, swing: number): void {

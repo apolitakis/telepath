@@ -8,14 +8,15 @@ export const MOVES: Record<string, readonly [right: number, ahead: number]> = {
 };
 type Play = keyof typeof BUTTON;
 /** Things around the game, which the rules never hear about. */
-const TOOLS = ['freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip', 'map', 'god', 'earlier', 'later'] as const;
+const TOOLS = ['freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip', 'map', 'camera', 'god', 'earlier', 'later'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const KEYS = new Map<string, (Action | Play)[]>();
 export const PADS = new Map<PadButton, (Action | Play)[]>();
 for (const [action, [key, pad]] of Object.entries(ACTIONS) as [Action, readonly [string, PadButton | null]][]) {
   KEYS.set(key, [...(KEYS.get(key) ?? []), action]);
-  if (pad) PADS.set(pad, [...(PADS.get(pad) ?? []), action]);
+  // Two things on one button: a tap is the map, and holding it changes the camera.
+  if (pad && action !== 'map' && action !== 'camera') PADS.set(pad, [...(PADS.get(pad) ?? []), action]);
 }
 // For hands that expect it elsewhere.
 KEYS.set('WheelUp', ['prev']).set('Digit1', ['one']).set('Digit2', ['two']).set('Digit3', ['three']).set('Digit4', ['four']);
@@ -28,6 +29,8 @@ const MOUSE_WAKES = 4;
 const MOUSE_WAITS = 700;
 /** Letting go of the crouch button this soon, in ms, was a tap, and a tap keeps you down until the next. */
 const TAP = 260;
+/** And holding the map's button this long, in ms, changes the camera instead. */
+const HOLD = 320;
 /** Where the stick points between the shelves of guns, as angles: how far to the sides and up and down, around a middle below the eyes. */
 const SHELVES = { wide: 0.4, high: 0.22, top: 0.38, middle: -0.05 };
 
@@ -64,6 +67,8 @@ export class Controls {
   /** A tap on a controller keeps you crouched, since holding a stick down while you turn it hurts. */
   private low = false;
   private lowAt: number | null = null;
+  /** Since when the map's button is down. */
+  private viewAt: number | null = null;
   /** Where you looked before the shelves came, and go back to after them. */
   private back: { yaw: number; pitch: number } | null = null;
 
@@ -139,8 +144,16 @@ export class Controls {
       this.act(PADS.get(button));
       if (button === 'l3') this.padRun = true;
       if (button === 'r3' && this.grounded && !this.low) this.lowAt = now;
+      if (button === 'view') this.viewAt = now;
       // Anything quick stands you up.
       if (button === 'r3' || button === 'l3' || button === 'south') this.low = false;
+    }
+    if (this.viewAt !== null) {
+      const down = pads.holding.includes('view');
+      if (!down || now - this.viewAt > HOLD) {
+        this.viewAt = null;
+        this.onTool?.(down ? 'camera' : 'map');
+      }
     }
     if (this.lowAt !== null && !pads.holding.includes('r3')) {
       this.low = this.grounded && now - this.lowAt < TAP;
@@ -187,6 +200,7 @@ export class Controls {
     this.pads.spend();
     this.tapped = 0;
     this.padRun = false;
+    this.viewAt = null;
   }
 
   /** How far off, as an angle, a mind can be aimed at and still be caught. */

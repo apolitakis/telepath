@@ -72,3 +72,52 @@ test('leaning aside at speed turns you, and hanging in place it only drifts', ()
   expect(input.moveX).toBeLessThan(40);
   expect(input.moveY).toBeGreaterThan(110);
 });
+
+const walker = (): ReturnType<typeof newPlayer> => newPlayer(0, 0, 0, 0);
+const stand = (b: Behind, space: Space, frames: number, foot: Partial<Parameters<Behind['look']>[7]> = {}, at = { x: 0, z: 0, pitch: 0 }): ReturnType<Behind['look']> => {
+  const [p, head, soles] = [walker(), { ...eyes, ...at, y: 1.62 }, { x: at.x, y: 0, z: at.z, tall: 1.62 }];
+  let view = head as ReturnType<Behind['look']>;
+  for (let i = 0; i < frames; i++) view = b.look(head, soles, p, space, 0, 1, 1 / 60, { level: 1, aims: 0, own: false, ...foot });
+  return view;
+};
+
+test('on foot the view stays in your head unless you ask for the other one', () => {
+  expect(stand(new Behind(), open, 60, { level: 0 }).body).toBeUndefined();
+  const [near, far, gun] = [{}, { level: 2 }, { aims: 1 }].map((foot) => stand(new Behind(), open, 90, foot));
+  expect(near.body?.shown).toBe(true);
+  expect(near.x).toBeGreaterThan(0.4);
+  expect(far.z).toBeGreaterThan(near.z + 1);
+  expect(gun.z).toBeLessThan(near.z - 0.5);
+  // Somebody else's eyes are not for looking at yourself.
+  const b = new Behind();
+  stand(b, open, 60);
+  expect(stand(b, open, 60, { own: true }).body).toBeUndefined();
+  expect(b.off).toBeNull();
+});
+
+test('a wall at your back pushes the camera in beside you, one at your right over the other shoulder', () => {
+  const back = stand(new Behind(), new Space([...floor, box(-9, 0, 0.35, 9, 4, 1, 'trim')], []), 90);
+  expect(back.z).toBeLessThan(0.2);
+  expect(back.x).toBeGreaterThan(0.4);
+  expect(back.body?.shown).toBe(true);
+  const right = stand(new Behind(), new Space([...floor, box(0.35, 0, -9, 1, 4, 9, 'trim')], []), 120);
+  expect(right.x).toBeLessThan(-0.4);
+  expect(right.z).toBeGreaterThan(2);
+});
+
+test('in a cupboard it goes back into your head, and out again when there is room', () => {
+  const cupboard = new Space([...floor, box(-1, 0, 0.35, 1, 3, 1, 'trim'), box(0.35, 0, -1, 1, 3, 1, 'trim'), box(-1, 0, -1, -0.35, 3, 1, 'trim')], []);
+  const b = new Behind();
+  expect(stand(b, cupboard, 90).body).toBeUndefined();
+  expect(stand(b, open, 90).body?.shown).toBe(true);
+});
+
+test('wherever you look and stand, the camera never ends in a wall', () => {
+  const walls = [box(-2, 0, -2, -1.5, 3, 2, 'trim'), box(1.2, 0, -2, 1.6, 3, 2, 'trim'), box(-2, 0, 1.4, 2, 3, 1.8, 'trim'), box(-2, 2.5, -2, 2, 2.8, 2, 'trim')];
+  const room = new Space([...floor, ...walls], []);
+  for (const x of [-1.1, 0, 0.8]) for (const z of [-1, 0, 1]) for (let yaw = 0; yaw < 6.2; yaw += 0.7) for (const pitch of [-1.2, -0.4, 0.5, 1.3]) {
+    const b = new Behind();
+    const view = stand(b, room, 45, {}, { x, z, pitch, yaw } as never);
+    expect([...floor, ...walls].some((w) => view.x > w.x0 && view.x < w.x1 && view.y > w.y0 && view.y < w.y1 && view.z > w.z0 && view.z < w.z1), `${x} ${z} ${yaw} ${pitch}`).toBe(false);
+  }
+});

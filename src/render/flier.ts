@@ -51,6 +51,42 @@ const LAND: Pose = {
   thighR: [1.35, 0, 0.14], thighL: [0.7, 0, -0.14], shinR: [-1.75, 0, 0], shinL: [-1.9, 0, 0], footR: [0.4, 0, 0], footL: [0.1, 0, 0],
   spine: [-0.3, 0, 0], chest: [-0.24, 0, 0], head: [0.4, 0, 0],
 };
+/** Off the ground by your own legs: one knee still comes up, and the arms have swung. */
+const JUMP: Pose = {
+  armR: [0.75, 0, 0.3], armL: [-0.45, 0, -0.35], foreR: [0.8, 0, 0], foreL: [0.5, 0, 0],
+  thighR: [-0.28, 0, 0.03], thighL: [0.95, 0, -0.06], shinR: [-0.35, 0, 0], shinL: [-1.35, 0, 0], footR: [-0.75, 0, 0], footL: [-0.4, 0, 0],
+  spine: [-0.06, 0, 0], chest: [-0.06, 0, 0], head: [0.06, 0, 0],
+};
+/** A leap that no legs could do: the body long, the arms left behind, and the chin up. */
+const LEAP: Pose = {
+  armR: [-0.5, 0, 0.42], armL: [-0.42, 0, -0.48], foreR: [0.22, 0, 0], foreL: [0.25, 0, 0],
+  thighR: [-0.2, 0, 0.03], thighL: [0.7, 0, -0.05], shinR: [-0.16, 0, 0], shinL: [-1.15, 0, 0], footR: [-1.0, 0, 0], footL: [-0.7, 0, 0],
+  spine: [0.08, 0, 0], chest: [0.1, 0, 0], head: [0.25, 0, 0],
+};
+/** Coming down and looking for the ground. */
+const SETTLE: Pose = {
+  armR: [0.25, 0, 0.85], armL: [0.1, 0, -0.95], foreR: [0.55, 0, 0.1], foreL: [0.6, 0, -0.1],
+  thighR: [0.5, 0, 0.07], thighL: [0.2, 0, -0.08], shinR: [-0.7, 0, 0], shinL: [-0.5, 0, 0], footR: [-0.25, 0, 0], footL: [-0.35, 0, 0],
+  spine: [-0.1, 0, 0], chest: [-0.1, 0, 0], head: [-0.16, 0, 0],
+};
+/** Throwing yourself at the ground: knees up, and a fist over the head that will be first. */
+const PLUNGE: Pose = {
+  armR: [2.5, 0, 0.35], armL: [-0.55, 0, -0.9], foreR: [0.75, 0, 0], foreL: [0.5, 0, 0],
+  thighR: [1.5, 0, 0.12], thighL: [0.75, 0, -0.14], shinR: [-1.9, 0, 0], shinL: [-1.7, 0, 0], footR: [-0.3, 0, 0], footL: [-0.7, 0, 0],
+  spine: [-0.22, 0, 0], chest: [-0.25, 0, 0], head: [0.05, 0, 0],
+};
+/** A lunge at somebody: one line from the heel to the fist. */
+const LUNGE: Pose = {
+  armR: [1.3, 0, 0.1], armL: [-0.6, 0, -0.5], foreR: [0.3, 0, 0], foreL: [0.9, 0, 0],
+  thighR: [-0.45, 0, 0.03], thighL: [1.15, 0, -0.06], shinR: [-0.3, 0, 0], shinL: [-1.5, 0, 0], footR: [-0.9, 0, 0], footL: [-0.5, 0, 0],
+  spine: [-0.15, 0, 0], chest: [-0.12, 0, 0], head: [0.35, 0, 0],
+};
+/** Up a wall, one foot against it and the other hanging, and then the other way around. */
+const UPON: Pose = {
+  armR: [2.6, 0, 0.2], armL: [2.6, 0, -0.2], foreR: [0.3, 0, 0], foreL: [0.3, 0, 0],
+  thighR: [1.35, 0, 0.16], thighL: [0.1, 0, -0.06], shinR: [-1.75, 0, 0], shinL: [-0.35, 0, 0], footR: [0.25, 0, 0], footL: [-0.5, 0, 0],
+  spine: [-0.1, 0, 0], chest: [-0.05, 0, 0], head: [0.15, 0, 0],
+};
 const STAND: Pose = {
   armR: [0.02, 0, 0.1], armL: [0.02, 0, -0.1], foreR: [0.2, 0, 0], foreL: [0.2, 0, 0],
   thighR: [0, 0, 0], thighL: [0, 0, 0], shinR: [0, 0, 0], shinL: [0, 0, 0], footR: [0, 0, 0], footL: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0],
@@ -92,7 +128,7 @@ export class Flier {
   }
 
   /** `at` is where the feet are in this frame and how far you lean into a turn, `yaw` and `pitch` where the eyes point. */
-  update(p: Player, at: { x: number; y: number; z: number; bank: number }, yaw: number, pitch: number, dt: number): void {
+  update(p: Player, at: { x: number; y: number; z: number; bank: number; hard?: number }, yaw: number, pitch: number, dt: number): void {
     const { way, axis, before } = this;
     this.seconds += dt;
     this.passed = dt;
@@ -121,8 +157,13 @@ export class Flier {
     const dir = tmp[1].copy(way).divideScalar(Math.max(speed, 0.01));
     const along = dir.dot(ahead);
     const air = p.grounded ? 0 : 1;
+    // Whoever only jumps stays upright, and leans into where it goes.
+    this.flew = p.flying || (this.flew && !p.grounded && !p.climb);
+    const hops = this.flew ? 0 : air;
     let lie = smooth(1.5, 13, speed) * 0.97 * (0.22 + 0.78 * smooth(0, 0.8, along)) * air;
     if (dir.y < 0 && along < 0.5) lie *= 0.25;
+    const strikes = hops * (p.dash > 2 ? 1 : 0);
+    if (hops) lie = p.climb ? 0 : strikes ? 0.5 : 0.1 * smooth(2, 9, Math.hypot(way.x, way.z));
     // The nose goes first into a turn, and the way you go comes after it.
     const leads = yaw - at.bank * 0.24;
     const nose = tmp[3].set(-Math.sin(leads) * flat, Math.sin(pitch), -Math.cos(leads) * flat);
@@ -135,15 +176,15 @@ export class Flier {
     const right = tmp[4].set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     this.boost = ease(this.boost, p.running ? 1 : 0, 6, dt);
     this.brake = ease(this.brake, air * smooth(7, 26, -pull.dot(dir)) * smooth(3, 9, speed), 7, dt);
-    this.sunk = ease(this.sunk, !p.flying && !p.grounded ? 1 : 0, 5, dt);
-    this.knees = p.grounded ? ease(this.knees, 0, 4.2, dt) : 1;
+    this.sunk = ease(this.sunk, !p.flying && !p.grounded && !p.climb ? (hops ? (p.drop ? 0 : smooth(13, 22, -p.vy)) : 1) : 0, 5, dt);
+    this.knees = p.grounded ? ease(this.knees, 0, 4.2, dt) : (at.hard ?? 1);
 
     this.turn.setFromUnitVectors(UP, axis).multiply(q1.setFromAxisAngle(UP, this.yaw));
     // Into a turn like a plane: the inner shoulder goes down. Around the way you go, and while you hang around where you face.
     const around = tmp[2].set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).lerp(axis, smooth(0.3, 0.8, lie)).normalize();
     this.turn.premultiply(q1.setFromAxisAngle(around, at.bank * air));
     // A body that hangs is never quite still.
-    const still = (1 - smooth(1, 8, speed)) * air;
+    const still = (1 - smooth(1, 8, speed)) * (air - hops);
     const t = this.seconds;
     this.place.set(at.x + Math.sin(t * 0.7) * 0.05 * still, at.y + Math.sin(t * 1.35) * 0.06 * still - this.knees * (1 - air) * 0.36, at.z);
     this.place.y += WAIST;
@@ -155,6 +196,7 @@ export class Flier {
     const wing = level - dart;
     const glide = smooth(0.06, 0.4, lie) * (1 - level);
     const list: [Pose, number][] = p.grounded ? [[LAND, this.knees], [STAND, 1 - this.knees]]
+      : hops ? this.hop(p, strikes)
       : [[DART, dart], [WING, wing], [GLIDE, glide], [HANG, Math.max(0, 1 - level - glide)]];
     const shake = Math.sin(t * 23) * (0.006 * wing + 0.016 * dart);
     // Rudders: the wing inside the turn drops, and the legs swing out.
@@ -182,8 +224,18 @@ export class Flier {
     this.glance = clamp(turned * 0.8, -0.8, 0.8) + angles.head[1];
   }
 
-  /** Left and right, in the world, once the figure has taken its pose. */
-  readonly palms: readonly [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  private flew = false;
+  /** What a jump looks like, from how fast it goes up or down. */
+  private hop(p: Player, strikes: number): [Pose, number][] {
+    if (p.climb) {
+      const k = smooth(0.3, 0.6, p.climb.t);
+      return [[UPON, 1 - k], [PLUNGE, 0], [SETTLE, k * 0.4], [STAND, k * 0.6]];
+    }
+    if (p.drop) return [[PLUNGE, 1]];
+    if (strikes) return [[LUNGE, 1]];
+    const [up, leap] = [smooth(-3, 3, p.vy), smooth(7.5, 13, p.vy)];
+    return [[LEAP, leap], [JUMP, up - leap * up], [SETTLE, (1 - up) * (1 - leap)]];
+  }
 
   private sway: Partial<Record<Part, number>> = {};
   private glance = 0;

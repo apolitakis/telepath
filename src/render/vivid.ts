@@ -353,8 +353,9 @@ export class Vivid {
       return;
     }
     const from = hands[flow.hand].palm(new Vector3());
-    const [ex, ey, ez] = [camera.position.x, camera.position.y, camera.position.z];
-    camera.getWorldDirection(b);
+    const own = hands.eyes ?? camera;
+    const [ex, ey, ez] = [own.position.x, own.position.y, own.position.z];
+    own.getWorldDirection(b);
     const reach = w.space.ray(ex, ey, ez, b.x, b.y, b.z, w.growth.now.pour)?.t ?? w.growth.now.pour;
     const strong = w.growth.now.fill, far = w.growth.now.pour / PLAINLY.pour;
     const way = c.set(ex, ey, ez).addScaledVector(b, reach).sub(from).normalize().clone();

@@ -15,8 +15,9 @@ import { Drone } from './drone.ts';
 import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 import { carries, footAt, runs, type Foot } from './gait.ts';
 import { Real, realOf, type Joints } from './real.ts';
-import type { Flier } from './flier.ts';
+import type { Self } from './self.ts';
 import { everywhere, inSunPicture, shared } from './light.ts';
+import type { Hands } from './hands.ts';
 import { thing } from './things.ts';
 import type { Mark } from './wounds.ts';
 
@@ -272,6 +273,7 @@ class Body implements Shown {
 
   private seconds = 0;
   private stance(p: Person): Stance {
+    if (this.yours) return Math.hypot(p.vx, p.vz) > 0.5 ? STROLL : IDLE[0];
     if (p.says?.text === 'hands' && this.tick - p.says.tick < 100) return STANCES.hands;
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
     const rules = ruling(p.mind);
@@ -303,6 +305,9 @@ class Body implements Shown {
     return walks ? (k > 0.75 ? IDLE[1] : STROLL) : IDLE[Math.floor(chance(turn * 3 + p.id * 17) * IDLE.length)];
   }
 
+  /** This is you. Your feet and back move like anybody's, and `you` has the rest. */
+  private yours = false;
+
   update(p: Person, tick: number, part: number, frame: number, seconds: number, eye?: Vector3): void {
     const J = this.joints;
     this.seconds = seconds;
@@ -310,7 +315,10 @@ class Body implements Shown {
     // A hit holds the body for a moment before it answers.
     const dt = this.still > 0 ? 0 : frame;
     this.still -= frame;
-    if (this.tick !== tick) {
+    if (this.yours) {
+      this.reach(p);
+      this.from = this.to;
+    } else if (this.tick !== tick) {
       this.reach(p);
       if (tick - this.tick > 4 || Math.hypot(this.to.x - this.from.x, this.to.z - this.from.z) > 1) this.from = this.to;
       this.tick = tick;
@@ -485,6 +493,8 @@ class Body implements Shown {
       if (this.real) this.gun.position.add(tmp[0].copy(PALM).applyQuaternion(this.gun.quaternion));
     }
 
+    if (this.yours) return;
+
     // --- Coat tails, dragged by how fast the hips move ---
     this.tails[0] = ease(this.tails[0], Math.max(-0.1, Math.min(0.9, -vz * 0.13)) + whip.cx * 0.8, 6, dt);
     this.tails[1] = ease(this.tails[1], Math.max(-0.5, Math.min(0.5, vx * 0.1)), 6, dt);
@@ -559,28 +569,85 @@ class Body implements Shown {
     this.visor(p.down ? null : rules, dt);
   }
 
-  /** You, seen from outside: where you are, how you are turned and how you hold yourself all come from `as`. */
-  fly(as: Flier, eye: Vector3): void {
-    for (const g of [this.group, this.shade]) {
-      g.position.copy(as.place);
-      g.quaternion.copy(as.turn);
+  private readonly rest = Array.from({ length: 2 }, () => new Quaternion());
+  private readonly walk: { bones: Quaternion[]; hips: Vector3; place: Vector3; turn: Quaternion } = { bones: [], hips: new Vector3(), place: new Vector3(), turn: new Quaternion() };
+
+  /** You, seen from outside: on your feet, in the air, or between the two, and your arms where your hands are wanted. */
+  you(self: Self, hands: Hands, tick: number, seconds: number, eye: Vector3): void {
+    const { walk, group, bones } = this;
+    const { flier: as, air } = self;
+    if (air < 1) {
+      this.yours = true;
+      // Already smooth between two ticks, so it is where it is.
+      this.update(self.dummy, tick, 1, self.passed, seconds, eye);
+      this.yours = false;
+      group.position.copy(self.feet);
+      group.quaternion.setFromAxisAngle(UP, self.yaw);
+      group.quaternion.premultiply(q1.setFromAxisAngle(tmp[0].set(-Math.sin(self.yaw), 0, -Math.cos(self.yaw)), self.lean));
+      bones.forEach((b, i) => (walk.bones[i] ??= new Quaternion()).copy(b.quaternion));
+      walk.hips.copy(bones[B.hips].position);
+      walk.place.copy(group.position);
+      walk.turn.copy(group.quaternion);
     }
-    as.bend(this.bones, this.joints);
+    if (air > 0) {
+      group.position.copy(as.place);
+      group.quaternion.copy(as.turn);
+      as.bend(bones, this.joints);
+      if (air < 1) {
+        bones.forEach((b, i) => b.quaternion.slerpQuaternions(walk.bones[i], q1.copy(b.quaternion), air));
+        bones[B.hips].position.lerpVectors(walk.hips, tmp[0].copy(bones[B.hips].position), air);
+        group.position.lerpVectors(walk.place, tmp[0].copy(group.position), air);
+        group.quaternion.slerpQuaternions(walk.turn, q1.copy(group.quaternion), air);
+      }
+    }
+    this.shade.position.copy(group.position);
+    this.shade.quaternion.copy(group.quaternion);
     if (this.phone) this.phone.visible = false;
-    this.bones[B.hips].updateMatrixWorld(true);
+    group.updateMatrixWorld(true);
+    bones[B.hips].updateMatrixWorld(true);
+
+    // --- Arms, to where your hands are ---
+    const held: { side: 'l' | 'r'; fingers: Vector3; thumb: Vector3; much: number }[] = [];
+    const inside = q3.copy(group.quaternion).invert().clone();
+    // Hands hang before your eyes, and a body that bends or runs carries its eyes elsewhere than the rules do.
+    const off = tmp[5].set(0, 0, 0);
+    if (!self.climbs) {
+      bones[B.head].localToWorld(off.set(0, 0.1, -0.06));
+      group.localToWorld(off).sub(self.eyes.position);
+    }
+    for (const [name, side, upper, lower] of [['left', -1, B.armL, B.foreL], ['right', 1, B.armR, B.foreR]] as const) {
+      const { at, turn, much, curls } = self.reach[name];
+      const { slip } = hands[name];
+      if (this.real) this.real.curl(side < 0 ? 'l' : 'r', curls);
+      slip.set(0, 0, 0);
+      if (much < 0.01) continue;
+      const goal = group.worldToLocal(tmp[4].copy(at).add(off));
+      const [a, b] = this.rest;
+      a.copy(bones[upper].quaternion);
+      b.copy(bones[lower].quaternion);
+      this.limb(upper, lower, goal, tmp[3].set(side * 0.8, -0.9, 0.3));
+      bones[upper].quaternion.slerpQuaternions(a, q1.copy(bones[upper].quaternion), much);
+      bones[lower].quaternion.slerpQuaternions(b, q1.copy(bones[lower].quaternion), much);
+      bones[upper].updateMatrixWorld(true);
+      // How far the wrist is from where the hand in first person has it, for whatever lies in that hand.
+      bones[lower].localToWorld(slip.copy(v(this.joints.wrist, side)).sub(v(this.joints.elbow, side)));
+      group.localToWorld(slip).sub(at);
+      held.push({ side: side < 0 ? 'l' : 'r', fingers: new Vector3(0, 0, -1).applyQuaternion(turn).applyQuaternion(inside), thumb: new Vector3(-side, 0, 0).applyQuaternion(turn).applyQuaternion(inside), much });
+    }
     if (this.real) {
       // The lines on the coat and the hands keep the color they have in your own eyes.
       this.real.visor.value.set(1, 1, 1, 0);
       if (as.began) this.real.tails?.rest();
-      this.real.blow(this.bones, as.turn, as.way, as.floor - as.place.y, as.passed);
-      this.real.follow(this.bones, [], eye.distanceTo(as.place), false);
+      this.real.blow(this.bones, group.quaternion, as.way, as.floor - group.position.y, as.passed);
+      const toe = (i: 0 | 1): number => this.feet[i].toe * (1 - air);
+      this.real.follow(this.bones, held, eye.distanceTo(group.position), false, air < 1 ? [toe(0), toe(1)] : [0, 0]);
     }
     this.group.updateMatrixWorld(true);
     this.bones[B.head].localToWorld(this.head.set(0, 0.13, -0.01));
     this.group.localToWorld(this.head);
     for (const [i, side] of (['l', 'r'] as const).entries()) {
-      if (this.real) this.real.palm(side, as.palms[i]);
-      else this.bones[i ? B.foreR : B.foreL].localToWorld(as.palms[i].set(0, -0.3, -0.03));
+      if (this.real) this.real.palm(side, self.palms[i]);
+      else this.bones[i ? B.foreR : B.foreL].localToWorld(self.palms[i].set(0, -0.3, -0.03));
     }
   }
 
@@ -656,7 +723,7 @@ export class Crowd {
     this.empty = null;
   }
 
-  update(w: World, part: number, seconds: number, eye?: Vector3, flier?: Flier, seen?: Frustum): void {
+  update(w: World, part: number, seconds: number, eye?: Vector3, self?: Self, hands?: Hands, seen?: Frustum): void {
     if (w !== this.world) {
       this.world = w;
       this.group.clear();
@@ -714,7 +781,7 @@ export class Crowd {
     // While you're away, your body stands where you left it, with its head down.
     const away = w.powers.ride !== null;
     const { fallen } = w;
-    if ((away || flier || fallen) && !this.empty) {
+    if ((away || self || fallen) && !this.empty) {
       const p = newPerson(PLAYER, YOU, { kind: EMPTY, at: [0, 0, 0] });
       this.empty = { p, body: new Body(p) };
     }
@@ -734,12 +801,12 @@ export class Crowd {
         if (!body.group.parent) this.group.add(body.group);
         if (!body.shade.parent) this.shade.add(body.shade);
         body.update(p, w.tick, part, dt, seconds);
-      } else if (flier && eye) {
+      } else if (self && hands && eye) {
         if (!body.group.parent) this.group.add(body.group);
         if (!body.shade.parent) this.shade.add(body.shade);
-        body.fly(flier, eye);
+        body.you(self, hands, w.tick, seconds, eye);
       }
-      body.group.visible = body.shade.visible = away || flier !== undefined;
+      body.group.visible = body.shade.visible = away || self !== undefined;
     }
   }
 

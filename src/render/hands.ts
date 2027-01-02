@@ -189,6 +189,11 @@ export class Hand {
   private readonly goal: Arm = { at: new Vector3(), turn: new Quaternion(), wrist: 0, bend: 0 };
   /** Where your real hand is while you look at yourself from outside. Whatever it holds goes there. */
   afar: Vector3 | null = null;
+  /** A power, a gun or an edge has it, so an arm seen from outside goes where this hand is. */
+  busy = false;
+  /** Where its wrist was at the end of the last frame, among the hands: what the arm seen from outside follows. And how far that arm missed it. */
+  readonly kept = new Matrix4();
+  readonly slip = new Vector3();
   private readonly tips: Vector3[] = Array.from({ length: 5 }, () => new Vector3());
 
   /** `plain` has fewer corners and no sleeve, for hands on a stand. */
@@ -381,6 +386,16 @@ export class Hand {
     return p.applyQuaternion(this.eye.quaternion).add(this.eye.position);
   }
 
+  /** How far each finger is bent, from the thumb to the little one, 0 to 1. */
+  curls(out: number[]): void {
+    for (let i = 0; i < 5; i++) out[i] = this.now[6 + i] + ((i === 1 ? 0.55 + this.squeeze * 0.2 : 0.74) - this.now[6 + i]) * this.closed;
+  }
+
+  /** Remembers where the wrist is now, after everything that moves it. */
+  keep(root: Group): void {
+    this.kept.copy(root.matrixWorld).invert().multiply(this.bones[1].matrixWorld);
+  }
+
   /** The palm, for whatever lies in it. */
   get held(): Matrix4 {
     return this.bones[1].matrixWorld;
@@ -421,6 +436,8 @@ export class Hands {
   private hurt = 0;
   /** How far your steps are, for arms that swing with them. */
   stride = 0;
+  /** The eyes they hang in front of: the camera, or while you look at yourself from outside, your own. */
+  eyes: PerspectiveCamera | null = null;
 
   constructor() {
     this.gun.frustumCulled = this.gun.visible = this.gun.matrixAutoUpdate = false;
@@ -441,6 +458,7 @@ export class Hands {
     this.root.quaternion.copy(turned.copy(camera.quaternion));
     this.root.updateMatrixWorld(true);
     this.stride = body.stride;
+    this.eyes = camera;
     const bob = body.pace * [0.35, 1, 1][settings.bob];
     const breath = Math.sin(seconds * 1.7);
     this.hurt += (1 - body.health / 100 - this.hurt) * (1 - Math.exp(-dt * 6));

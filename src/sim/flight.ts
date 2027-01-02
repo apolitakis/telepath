@@ -107,7 +107,8 @@ function around(space: Space, p: Player): void {
 export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: number, gait: Gait, air: Air, tell: (what: MoveEvent, how: number) => void): void {
   p.flown++;
   const held = (b: number): number => ((input.buttons & b) !== 0 ? 1 : 0);
-  const [s, c, flat, rise] = [sin(p.yaw), cos(p.yaw), cos(p.pitch), sin(p.pitch)];
+  const { yaw, pitch } = input.way ?? p;
+  const [s, c, flat, rise] = [sin(yaw), cos(yaw), cos(pitch), sin(pitch)];
   const up = held(BUTTON.jump) - held(BUTTON.crouch);
   const moves = length(mx, my);
   const grown = p.strains ? weaker(gait.grown) : gait.grown;

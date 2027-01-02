@@ -50,6 +50,8 @@ export class Guns {
   readonly held = new Group();
   /** The one in the left hand, when there are two. */
   readonly second = new Group();
+  /** While you look at yourself from outside, both are things in the street like any other. */
+  readonly outside = [new Group(), new Group()] as const;
   readonly shelves = new Shelves();
   private readonly gear = new Map<GunId, Gear>();
   private twin: Gear | null = null;
@@ -82,6 +84,7 @@ export class Guns {
   constructor(sparks: Sparks) {
     this.sparks = sparks;
     for (const g of [this.held, this.second]) g.matrixAutoUpdate = g.visible = false;
+    for (const g of this.outside) g.matrixAutoUpdate = false;
     this.lamps = new ShaderMaterial({
       uniforms: { left: { value: 9 }, blink: { value: 1 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -105,7 +108,7 @@ export class Guns {
       this.group.add(mesh);
       return { mesh, material, age: 9, size: 1 };
     });
-    this.group.add(this.lines.mesh, this.puffs.mesh, this.holes.mesh, this.brass.mesh, this.chips.mesh, ...this.splinters.map((x) => x.mesh));
+    this.group.add(...this.outside, this.lines.mesh, this.puffs.mesh, this.holes.mesh, this.brass.mesh, this.chips.mesh, ...this.splinters.map((x) => x.mesh));
   }
 
   /** Puts the parts together, when their files are here. */
@@ -129,6 +132,17 @@ export class Guns {
       this.group.add(litter.mesh);
     }
     this.shelves.fill();
+  }
+
+  /** Hangs them in the hands of the body that you see, or back before your eyes. */
+  show(hands: Hands, body: boolean): void {
+    for (const [gun, out, { slip }] of [[this.held, this.outside[0], hands.right], [this.second, this.outside[1], hands.left]] as const) {
+      const home = body ? out : hands.root;
+      if (gun.parent !== home) home.add(gun);
+      if (!body) continue;
+      out.matrix.makeTranslation(slip).multiply(hands.root.matrixWorld);
+      out.matrixWorldNeedsUpdate = true;
+    }
   }
 
   private get litter(): Litter[] {
@@ -337,7 +351,8 @@ export class Guns {
   /** A place on the gun, for the street. */
   private place(hands: Hands, at: readonly [number, number, number], out: Vector3, left = false): Vector3 {
     out.set(...at).applyMatrix4(left ? this.second.matrix : this.held.matrix).applyMatrix4(hands.root.matrixWorld);
-    return hands.right.seen(out);
+    const hand = left ? hands.left : hands.right;
+    return hand.afar ? out.add(hand.slip) : hand.seen(out);
   }
 
   /** Lies in the palm, or falls out of view because that hand has something better to do. */
@@ -426,6 +441,7 @@ export class Guns {
       else if ((load < 0 || load > 0.86) && (theirs || arm.up > 0.8)) on = { on: kind, hold: `${kind}Help`, at: HERE };
     }
     left.grasp(on?.hold ?? null);
+    if (on) left.busy = true;
     left.lay(on?.on ?? null, on?.hold ?? 'pistolHelp', on ? at(on) : from, ELBOW, dt);
   }
 

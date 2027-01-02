@@ -550,6 +550,31 @@ export class Real {
     this.tails.bend(this.byName);
   }
 
+  private bent: Record<'l' | 'r', { bone: Bone; axis: Vector3; finger: number; much: number }[]> | null = null;
+  /** Bends the fingers, each from open to a fist, 0 to 1, from the thumb to the little one. Before `follow`. */
+  curl(side: 'l' | 'r', curls: readonly number[]): void {
+    this.bent ??= { l: this.joints('l'), r: this.joints('r') };
+    for (const { bone, axis, finger, much } of this.bent[side]) bone.quaternion.setFromAxisAngle(axis, (Math.max(-0.1, Math.min(1, curls[finger])) - 0.2) * much);
+  }
+
+  /** Fingers bend around the line from the first to the last of them, toward the palm. */
+  private joints(side: 'l' | 'r'): { bone: Bone; axis: Vector3; finger: number; much: number }[] {
+    const at = (name: string): Vector3 => this.model.lay.get(`${name}_${side}`)?.clone() ?? new Vector3();
+    const across = at('pinky_01').sub(at('index_01')).normalize();
+    const along = (name: string): Vector3 => at(`${name}_02`).sub(at(`${name}_01`)).normalize();
+    // They rest a little bent already, which says what's in and what's out.
+    const bends = ['index', 'middle', 'ring', 'pinky'].reduce((sum, name) => sum + along(name).cross(at(`${name}_03`).sub(at(`${name}_02`)).normalize()).dot(across), 0);
+    if (bends < 0) across.negate();
+    const inward = across.clone().cross(along('middle')).normalize();
+    return ['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap((name, finger) => [1, 2, 3].flatMap((n) => {
+      const bone = this.byName.get(`${name}_0${n}_${side}`);
+      if (!bone) return [];
+      // The thumb comes over from its side.
+      if (finger === 0) return [{ bone, finger, axis: along('thumb').cross(inward.clone().addScaledVector(at('pinky_01').sub(at('index_01')).normalize(), 0.8)).normalize(), much: [0.25, 0.5, 0.7][n - 1] }];
+      return [{ bone, finger, axis: across, much: [1.35, 1.65, 1.05][n - 1] }];
+    }));
+  }
+
   /** Copies a pose. `hands` says where the fingers and the thumb's side point, in the figure's own space, for hands that hold something. */
   follow(figure: readonly Bone[], hands: { side: 'l' | 'r'; fingers: Vector3; thumb: Vector3; much?: number }[], far: number, shut: boolean, toes: readonly [l: number, r: number] = [0, 0]): void {
     const { bones, turns, model } = this;

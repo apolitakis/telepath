@@ -5,7 +5,7 @@ import { ACTIONS, keycap, padcap, prompt, type Action, type Device } from './pro
 
 /** The controls page, in the groups a player looks for. The wording follows `docs/WRITING.md`. */
 export const CONTROLS: [string, [Action, string][]][] = [
-  ['Movement', [['jump', 'Jump / Climb'], ['sprint', 'Sprint'], ['dash', 'Dash'], ['crouch', 'Crouch'], ['use', 'Interact']]],
+  ['Movement', [['jump', 'Jump / Climb'], ['sprint', 'Sprint'], ['dash', 'Dash'], ['crouch', 'Crouch'], ['use', 'Interact'], ['camera', 'Switch Camera']]],
   ['Powers', [['spike', 'Spike'], ['listen', 'Listen'], ['left', 'Left Hand Power'], ['right', 'Right Hand Power'], ['next', 'Switch Mode'], ['system', 'Next Power Set'], ['gun', 'Draw Weapon (Hold to Choose)'], ['load', 'Reload']]],
   ['Menus', [['pause', 'Pause'], ['map', 'Map'], ['lab', 'Debug Menu'], ['teach', 'Start / Skip Tutorial'], ['skip', 'Next Music Track'], ['earlier', 'Previous Time of Day'], ['later', 'Next Time of Day'], ['clip', 'Save Clip (Last 5 s)'], ['note', 'Add Feedback Note'], ['god', 'God Mode'], ['freeze', 'Freeze Time'], ['minds', 'Show Mind Details']]],
 ];
@@ -176,7 +176,7 @@ export class Pages {
       this.root.replaceChildren(h('section.strip.wide', null, this.up(), h('h1', null, 'Settings'), tabs, list(rows), this.foot(true)));
     } else {
       // With the basic powers some buttons do something else, and some do nothing.
-      const named = (action: Action, words: string): string => (this.settings.powers === 0 ? BASIC[action] ?? words : words);
+      const named = (action: Action, words: string): string => (action === 'camera' && this.device !== 'keys' ? `${words} (Hold)` : this.settings.powers === 0 ? BASIC[action] ?? words : words);
       const shown = CONTROLS.map(([group, actions]) => [group, actions.map(([action, words]): [Action, string] => [action, named(action, words)]).filter(([action, words]) => words && (this.device === 'keys' || ACTIONS[action][1] !== null))] as const).filter(([, actions]) => actions.length > 0);
       // One grid for all of them, so that the keys of every group stand in the same two columns.
       const keys = h('div.keys', null, ...shown.flatMap(([group, actions], i) => {

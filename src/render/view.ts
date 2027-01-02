@@ -12,7 +12,7 @@ import { Bones } from './bones.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
 import { Finish, sampled } from './finish.ts';
-import { Flier } from './flier.ts';
+import { Self } from './self.ts';
 import { FLAT } from './street-life.ts';
 import { clouds } from './smoke.ts';
 import { warps } from './lucid.ts';
@@ -71,7 +71,13 @@ export interface Eyes {
   /** Degrees more than usual, for speed. */
   wide?: number;
   /** Where your feet are, while you look at yourself from outside. */
-  body?: { x: number; y: number; z: number; shown: boolean; /** How far you lean into a turn: right is positive, in radians. */ bank: number };
+  body?: {
+    x: number; y: number; z: number; shown: boolean;
+    /** How far you lean into a turn: right is positive, in radians. */
+    bank: number;
+    /** How high your eyes are over your feet, and where they aim, which isn't quite where the camera looks. */
+    tall?: number; aim?: { yaw: number; pitch: number };
+  };
 }
 
 /** How thick the smog is between somebody at a height and the street, against what it is down there. As in src/lab/art/grow/air.ts. */
@@ -150,7 +156,7 @@ export class View {
   readonly guns = new Guns(this.sparks);
   readonly vehicles = new Vehicles(this.sparks);
   readonly craters: Craters;
-  readonly flier = new Flier();
+  readonly self = new Self();
   readonly trials = new Trials(this.sparks);
   private readonly tokens = new Tokens(this.sparks, this.trials);
   private readonly wake = new Wake(this.sparks);
@@ -557,19 +563,23 @@ export class View {
     const me = world.player;
     this.pace += (Math.min(1, Math.hypot(me.vx, me.vz) / 5) * (me.grounded ? 1 : 0) - this.pace) * Math.min(1, passed * 9);
     this.air += ((me.grounded ? 0 : Math.max(-1, Math.min(1, -me.vy / 8))) - this.air) * Math.min(1, passed * 9);
-    this.hands.update(passed * tempo.hand, this.camera, eyes, { stride: eyes.stride ?? 0, pace: this.pace, air: this.air, low: eyes.low ?? me.low, health: me.health }, seconds, this.settings);
+    const body = me.gone ? undefined : eyes.body;
+    const own = body ? this.self.look(body, eyes, passed) : this.camera;
+    this.hands.update(passed * tempo.hand, own, eyes, { stride: eyes.stride ?? 0, pace: this.pace, air: this.air, low: eyes.low ?? me.low, health: me.health }, seconds, this.settings);
     this.handCamera.position.copy(this.camera.position);
     this.handCamera.quaternion.copy(this.camera.quaternion);
     this.finish.mood.open.value = this.open;
     const { stage } = this;
     stage.doors.update(world.space.doors);
-    const body = me.gone ? undefined : eyes.body;
-    if (body) this.flier.update(me, body, eyes.yaw, eyes.pitch, passed);
-    else this.flier.rest();
-    this.crowd.update(world, part, seconds, this.camera.position, body?.shown ? this.flier : undefined, this.night ? this.seen : undefined);
+    if (body) this.self.update(world, body, eyes, this.hands, passed);
+    else this.self.rest();
+    this.crowd.update(world, part, seconds, this.camera.position, body?.shown ? this.self : undefined, this.hands, this.night ? this.seen : undefined);
     this.vehicles.update(world, this.crowd, this.camera, passed, part, seconds);
-    const { palms } = this.flier;
-    [this.hands.left.afar, this.hands.right.afar] = body ? palms : [null, null];
+    const { palms } = this.self;
+    [this.hands.left.afar, this.hands.right.afar] = [null, null];
+    // With no room for the camera but your own head, there is no body to ask.
+    if (body && !body.shown) for (const [i, hand] of [this.hands.left, this.hands.right].entries()) hand.palm(palms[i]);
+    if (body) [this.hands.left.afar, this.hands.right.afar] = palms;
     this.wake.update(world, body?.shown ? palms : null, this.camera, passed, seconds, this.settings.rush);
     this.tokens.update(world, this.camera, passed, part, seconds);
     this.trials.update(world, this.camera, passed, part, seconds, this.settings.guide > 0, this.settings.ghost > 0, body ?? null);
@@ -578,8 +588,10 @@ export class View {
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns, seconds, [0.6, 1, 1.15][this.settings.bob]);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body && !me.gone;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
-    this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 }, part);
+    this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, ...(body?.aim ?? { yaw: eyes.yaw, pitch: eyes.pitch }), help: 0.07 }, part);
     this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'), !this.works.busy('left') && !this.works.pose(world, 'left'));
+    this.guns.show(this.hands, body !== undefined);
+    for (const hand of [this.hands.left, this.hands.right]) hand.keep(this.hands.root);
     this.craters.use(this.settings.damage);
     this.craters.update(world.space, passed);
     this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];

@@ -68,6 +68,7 @@ const balcony = (solid: boolean): Part => ({
 });
 
 export const whitebrick: Manner = {
+  walls: ({ seed, year }, wall) => (seed % 10 < 3 || year > 1985 ? wall : [0xd8d6cc, 0xcfcabb, 0xc7b795, 0xb9a88c, 0xa9a39a, 0xdcdad4, 0xbfae92][seed % 7]),
   size: SIZE, glass: GLASS, like: 1, awake: 0.5, bare: 'oldbrick', corner: ['corner', 0.3],
   paints: [ALU],
   parts: {

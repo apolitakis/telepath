@@ -24,6 +24,8 @@ export interface Manner {
   parts: Record<string, Part>;
   /** What covers a corner where two fronts meet, and how thick. */
   corner: [part: string, wide: number];
+  /** The color of its walls, where the data's guess isn't good enough. */
+  walls?: (about: About, wall: number) => number;
   /** Colors of its trim. The house's seed picks one. */
   paints: readonly number[];
   /** What its walls without windows are made of. */

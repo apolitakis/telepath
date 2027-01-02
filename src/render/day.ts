@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Data3DTexture, DepthTexture, DoubleSide, GLSL3, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter, OrthographicCamera, RGBAFormat, Scene, ShaderMaterial, Uniform, UnsignedByteType, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
-import { hourAt, toSun } from '../content/hours.ts';
+import { COURSE, hourAt, toSun } from '../content/hours.ts';
 import { lotAt } from '../content/mile/lots.ts';
 import { whole } from '../content/mile/steps.ts';
 
@@ -32,6 +32,9 @@ export const dayPictures = {
   dayOpen: { value: null as Data3DTexture | null },
 };
 
+/** How clear the air is at a level of smog: 0 in the city that drowns in it, 1 on a good day. */
+export const clearBy = (smog: number): number => Math.min(1, Math.max(0, (0.75 - smog) / 0.35));
+
 /** For shaders that don't have the shared block of render/light.ts. */
 export const DAY_PLAIN = 'uniform vec3 dayWay, daySun, dayTop, dayLow, dayGlow, dayBack; uniform vec4 dayHow, dayAt, dayMany; uniform mat4 dayTo;';
 
@@ -43,6 +46,8 @@ export const DAY_PARS = /* glsl */ `
   uniform sampler2DShadow dayShade;
   uniform sampler3D dayOpen;
 
+  /** How clear the air is, as clearBy has it. */
+  float clearAir() { return clamp((0.75 - dayHow.w) / 0.35, 0.0, 1.0); }
   /** The sky by day, without the sun's own disc. */
   vec3 daySky(vec3 d) {
     float near = max(dot(d, dayWay), 0.0);
@@ -95,6 +100,8 @@ export class Day {
   hour = 22;
   /** How thick the smog is against the usual. */
   smog = 1;
+  /** Where the sun goes over this place, see `toSun`. */
+  course: readonly [number, number] = COURSE;
   /** Sharpness of the sun's shadows, 0 to 2. */
   level = 1;
   private shown = -1;
@@ -129,12 +136,14 @@ export class Day {
     [this.shown, this.shownSmog] = [hour, smog];
     const { sun, top, low, glow, lamps, night } = hourAt(hour);
     const { dayWay, daySun, dayTop, dayLow, dayGlow, dayBack, dayHow } = dayPlain;
-    dayWay.value.set(...toSun(hour));
+    dayWay.value.set(...toSun(hour, this.course));
     // More smog takes from the sun what it gives to the sky.
     const through = Math.exp(-0.5 * (smog - 1));
-    daySun.value.setRGB(...sun).multiplyScalar(through);
-    dayTop.value.setRGB(...top);
-    dayLow.value.setRGB(...low);
+    // Without smog the sky is blue, so shadows are, and the sun is half again as bright.
+    const clear = on ? clearBy(smog) : 0, blue = (c: readonly number[], to: readonly number[]): [number, number, number] => [0, 1, 2].map((k) => c[k] * (1 + (to[k] - 1) * clear)) as [number, number, number];
+    daySun.value.setRGB(...sun).multiplyScalar(through * (1 + 0.45 * clear));
+    dayTop.value.setRGB(...blue(top, [0.3, 0.68, 1.5]));
+    dayLow.value.setRGB(...blue(low, [0.72, 0.94, 1.3]));
     dayGlow.value.setRGB(...glow).multiplyScalar(0.6 + 0.4 * through);
     const high = Math.max(0.15, dayWay.value.y);
     dayBack.value.setRGB(...[0, 1, 2].map((k) => 0.32 * (sun[k] * through * 0.34 * high + (top[k] + low[k]) * 0.3)) as [number, number, number]);

@@ -9,7 +9,7 @@ import { SHAPED } from './shaped.ts';
 import { surfaceParts, surfaces } from './night-surfaces.ts';
 
 /** The street seen from under the ground, for everything flat and wet. */
-export const wet = { wetPicture: { value: null as Texture | null }, wetMatrix: { value: new Matrix4() }, wetOn: { value: 0 }, wetLevel: { value: 0 } };
+export const wet = { wetPicture: { value: null as Texture | null }, wetMatrix: { value: new Matrix4() }, wetOn: { value: 0 }, wetLevel: { value: 0 }, soaked: { value: 1 } };
 
 const v3 = (v: readonly number[]): string => `vec3(${v.map((c) => c.toFixed(4)).join(', ')})`;
 const inRooms = (rooms: readonly AreaRoom[], name: string, call: (r: AreaRoom) => readonly number[]): string => `const vec3 ${name}[${rooms.length}] = vec3[${rooms.length}](${rooms.map((r) => v3(call(r))).join(', ')});`;
@@ -18,7 +18,7 @@ const inRooms = (rooms: readonly AreaRoom[], name: string, call: (r: AreaRoom) =
 export const nightCommon = ({ id, rooms }: Area): string => /* glsl */ `
   uniform sampler2D wetPicture;
   uniform mat4 wetMatrix;
-  uniform float wetOn, wetLevel, time, waterSamples;
+  uniform float wetOn, wetLevel, soaked, time, waterSamples;
   ${LIGHT_PARS}
   ${GRAIN}
   ${RIPPLES}
@@ -188,8 +188,8 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
           else if (outside) {
             // Water stands where the ground is low, and in the joints. Everything else is only damp.
             float deep = cloudy(p * 0.23 + 3.0) * 0.8 + 0.28 * soft(p * 0.9) + 0.1 * (1.0 - rough);
-            pool = smoothstep(0.55, 0.64, deep + (low ? 0.0 : -0.06));
-            float damp = 0.55 + 0.45 * big;
+            pool = smoothstep(0.55, 0.64, deep + (low ? 0.0 : -0.06) - 0.45 * (1.0 - soaked));
+            float damp = (0.55 + 0.45 * big) * soaked;
             color *= mix(1.0, 0.5, damp);
             color = mix(color, color * 0.45, pool);
             rough = mix(mix(rough, rough * 0.42 + 0.06, damp), 0.025, pool);

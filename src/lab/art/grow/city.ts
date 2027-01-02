@@ -561,6 +561,8 @@ export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
 }
 
 export interface City {
+  /** The next look builds all details around at once, as after a jump. */
+  rush: () => void;
   object: Group;
   /** Lets lamps blink, televisions flicker and clouds drift. */
   update(seconds: number): void;
@@ -742,6 +744,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
       uniforms.cityAt.value.set(from.x, from.y, from.z, 1);
       return target.texture;
     },
+    rush: () => void (last.x = 1e9),
     update: (seconds) => void (uniforms.seconds.value = seconds),
     look: (eye, seen, mirror) => {
       if (seen) tend(eye);

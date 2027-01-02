@@ -98,6 +98,7 @@ export class IslandStream {
   /** Builds everything that is wanted right now, near and far. For pictures, and behind a loading bar. */
   finish(eye: Vector3, level: number): void {
     this.tend(eye, level, 1e6);
+    this.city.rush();
   }
 
   /** Builds on what stands around a place for some milliseconds, for a journey there behind a loading bar. Says how many tiles are left. */

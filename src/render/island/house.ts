@@ -13,7 +13,7 @@ interface Way { style: Style; bare: Skin; lid: number; cornice: boolean }
 export const aboutOf = (h: IslandHouse): About => ({ seed: lotOf(h), top: h.top, year: h.year, kind: h.kind, shops: h.fronts.length > 0 });
 const own = (name: string, h: IslandHouse): Way => {
   const m = NEW_YORK[name], seed = lotOf(h);
-  return { style: { make: 'brick', bay: m.size[0], floor: m.size[1], kind: kindOfManner(name), awake: m.awake, wall: h.wall, post: [1, 0.1, 0.1], slab: [1, 0.1, 0.1], metal: m.paints[seed % m.paints.length], manner: { name, about: aboutOf(h) } }, bare: m.bare, lid: 0x45443f, cornice: true };
+  return { style: { make: 'brick', bay: m.size[0], floor: m.size[1], kind: kindOfManner(name), awake: m.awake, wall: m.walls?.(aboutOf(h), h.wall) ?? h.wall, post: [1, 0.1, 0.1], slab: [1, 0.1, 0.1], metal: m.paints[seed % m.paints.length], manner: { name, about: aboutOf(h) } }, bare: m.bare, lid: 0x45443f, cornice: true };
 };
 /** Which front a house wears: its year, what the city calls its class and its height decide. */
 export function mannerOf(h: IslandHouse): string | null {

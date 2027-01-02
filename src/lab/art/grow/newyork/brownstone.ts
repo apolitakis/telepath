@@ -146,6 +146,7 @@ function newel(kit: Kit, x: number, z: number): void {
 
 /** Row houses of brown sandstone from 1840 to 1900: a stoop up to the parlor, heavy lintels, and a big cornice. */
 export const brownstone: Manner = {
+  walls: (about, wall) => paintOf(about) ?? wall,
   size: SIZE, glass: GLASS, like: 5, awake: 0.45, bare: 'oldbrick', corner: ['corner', 0.3],
   paints: [0x3a2c24, 0x2b2421, 0x4a382c, 0x1f2422, 0x5b4636],
   parts,

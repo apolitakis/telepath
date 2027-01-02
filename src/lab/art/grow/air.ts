@@ -14,6 +14,10 @@ float hazeBetween(vec3 a, vec3 b, out float cloud) {
   // How much of the way goes through the cloud, which gets thicker the higher you go.
   float in_ = clamp((b.y - 215.0) / 150.0, 0.0, 1.5);
   cloud = in_ * in_ * d * 0.0075 * clamp(150.0 / max(abs(b.y - a.y), 1.0), 0.0, 1.0);
+#ifdef DAYLIT
+  // In clear air the clouds are far above every roof.
+  cloud *= 1.0 - clearAir();
+#endif
   return 0.0027 * d * max(mean, 0.0) + 0.00045 * d + cloud;
 }
 /** Packs light into 0 to 1 while squeeze is 1, so that edges of very bright things come out smooth. Unpack with c / (1 - max(c)). */
@@ -83,6 +87,10 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
           float near = max(dot(d, dayWay), 0.0), bank = smoothstep(-0.3, 0.5, a + 0.5 * b), veil = fbm(vec2(at.x * 0.5, d.y * 5.0) * 0.16 + 0.2, ivec2(8), 4, 0.5, 33);
           day *= mix(1.0, mix(0.8, 1.13, bank), up) * (1.0 + 0.12 * veil);
           day += daySun * 0.1 * pow(near, 7.0) * bank;
+          // On a clear day white clouds stand in the blue, gray underneath, and brighter toward the sun.
+          float heap = smoothstep(0.02, 0.42, a + 0.35 * b) * smoothstep(0.03, 0.2, d.y);
+          vec3 white = mix(dayLow, dayTop, 0.3) * 0.75 + daySun * (0.3 + 0.35 * pow(near, 6.0)) * (1.0 - 0.45 * smoothstep(0.3, 0.9, a + 0.35 * b));
+          day = mix(day, white, heap * 0.85 * clearAir());
           day = mix(daySmog(d), day, smoothstep(0.0, 0.1, d.y));
           // The sun is a disc one can look at, and dimmer the more smog there is.
           float disc = smoothstep(0.99989, 0.99994, near) * mix(1.0, 0.45, bank * up);

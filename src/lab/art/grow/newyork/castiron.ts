@@ -140,6 +140,7 @@ export const castironParts: Record<string, Part> = {
 
 /** Cast iron from a catalog, 1860 to 1890, painted: a column between all windows, a shelf on every floor. */
 export const castiron: Manner = {
+  walls: ({ seed }, wall) => (seed % 3 === 0 ? wall : [0xd9d2c0, 0xc4bfae, 0x9aa09a, 0xb9a98c, 0x7d8a86, 0xe2dfd4][seed % 6]),
   size: SIZE, glass: GLASS, like: 5, awake: 0.35, bare: 'oldbrick', corner: ['castironCorner', 0.34],
   paints: [0xd6cdb4, 0xcfcdc6, 0x9c9e9a, 0x5f6b64],
   parts: castironParts,

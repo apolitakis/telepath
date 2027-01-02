@@ -27,6 +27,10 @@ The real island as a third map, `?map=manhattan`, beside the city of Hue and Cry
 - A house is built twice: the far half (`b.far`) is always drawn and goes into `b.kit`, the near half (`b.near`) comes when you are within 180 m and may only hang parts with `b.cells.hang` or draw into `b.fine`. What the near half draws into `b.kit` is thrown away
 - Fronts look flat without parts when `grows` is off in `growCity`
 
+## Keeping up with flight
+
+With every power at the top one flies 72 m a second, and about 100 in a dive. `node tools/manhattan/flight.ts 100` flies the rules' side of it without a browser and says what held up a frame. `stream.ts` works out cars, lanes and sidewalks of a tile right after drawing it (`warmCars`, `warmDriving`, `warmWalks`), so the rules find them done. How wide each road is takes the ground of the whole island, 19 seconds, so `pack.ts` does it (`roads`).
+
 ## Trees
 
 `trees.py` finds them in the laser scan (parks, yards, banks) and reads the heights of the street trees there too: run it after `things.py`, before `pack.ts`. The grown models are elm, oak and cherry from `tools/forge/grove.py` (no bake, needs only numpy and Pillow). `src/render/island/trees.ts` draws them: models near you, a low crown for each of all the others.

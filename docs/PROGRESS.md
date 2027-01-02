@@ -92,6 +92,8 @@ One version of it holds 256 MiB, all files together, and refuses a publish that 
 - Corners in models go by steps of an eighth of a millimeter (`COARSE` in `tools/pack.ts`), except in hands and guns. Before that it was a sixteenth, which took 3 MB more
 - Next, when it's full again: the page's assets have 1 GB of their own. They take `.webp`, `.glb`, `.jpg` and `.png`, and no `.avif`, `.ktx2` or `.flac`. Nobody knows yet whether the game may read them there, so `src/app/probe.ts` asks once while Alex plays and leaves the answer in `play/store` in the page's database. Until then, count on the page's own files only
 
+**Manhattan has a page of its own**, https://claude.ai/artifact/Td6AkgX6r6PtEnz3EvJfRe, and only the thread "Scope a Manhattan recreation" updates it. `PAGE=manhattan npx vite build` builds it, without what only the other city needs, and `node tools/manhattan/try.ts` opens that build as a player would and names missing files.
+
 ## Not verified
 
 - **Frame rate on machines other than two.** Measured on Alex's MacBook Pro (M5 Pro) and the 5090: `docs/SPEED.md`, `docs/OFFLINE.md`. What the levels of Graphics Quality do on a MacBook Air or on built-in graphics is a guess

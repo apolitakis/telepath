@@ -2,7 +2,7 @@
 export interface Options {
   /** A look by its id, instead of the one in the settings. */
   look: string;
-  /** `crossing` for the large map. Its situations lead there too. */
+  /** `crossing` for the large map. Its situations lead there too. `manhattan` for the real island. */
   map: string;
   /** Which situation waits. */
   situation: string;

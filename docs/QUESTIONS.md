@@ -54,3 +54,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Should the automatic softening shrink reflections and haze light before it shrinks the picture?** Default: no, it shrinks the picture as before
 - **Is Flight far enough away, or too far?** Default: 30 gloves and 30 watches, about one in four of those in the middle square mile, and rare ones count for five. `COSTS` in `src/sim/growth.ts`
 - **Should Keepsakes show on the minimap from the start?** Default: yes, within 130 meters. Keepsake Markers turns it off or makes it reach further
+- **Should people in Manhattan raise the alarm and the police come?** Default: no, since it's a sandbox. People run and forget, and nobody comes
+- **Should Manhattan get flying cars, neon and rain as a switch?** Default: no, it's the real city of today. The other city has all of that

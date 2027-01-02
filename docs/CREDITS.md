@@ -37,6 +37,10 @@ Counts only, in `docs/CITY-DATA.md`. Nothing of the data itself is in the game: 
 |---|---|
 | Places, buildings, parks and street furniture of Manhattan and Tokyo, release 2026-12-16 | Overture Maps Foundation, overturemaps.org. Buildings and base map contain data from OpenStreetMap contributors (ODbL), places from Meta and Microsoft (CDLA Permissive 2.0) |
 
+## Maps
+
+Manhattan is built from open data: building footprints, heights, years, curbs, trees, streets and signals from NYC Open Data (City of New York, free to use), the laser scan of 2017 through NOAA Digital Coast (public domain), and shops, stations and streets from Overture Maps (CDLA Permissive 2.0 for places, ODbL for what comes from OpenStreetMap: © OpenStreetMap contributors). `tools/manhattan/pull.py` and `city.py` name every set. The mix of stores in the other city was counted from Overture too, without names.
+
 ## Code
 
 | What | Where it's used | From |

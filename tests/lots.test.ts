@@ -33,7 +33,15 @@ it('The Crown can be entered from the street and from its ledge', () => {
   expect(way('crown', [-2.75, 222.05, 20], [-2.75, 222.05, 8], true)).toBeNull();
 });
 
-it('both can be landed on and keep everybody out of their walls', () => {
+it('Floating Garden has a hole to fly up through, paths to land on and two lobbies to walk into', () => {
+  expect(way('halo', [0, 20, 4], [0, 175, 4], false)).toBeNull();
+  // Over the rail and along the path.
+  expect(way('halo', [0, 170.2, 4], [0, 170.2, 20.8], false)).toBeNull();
+  expect(way('halo', [0, 168.05, 21.4], [18, 168.05, 21.4], true)).toBeNull();
+  for (const s of [-1, 1]) expect(way('halo', [s * 31.9, 0, 27], [s * 31.9, 0.05, 15.5], true), `the lobby on side ${s}`).toBeNull();
+});
+
+it('all can be landed on and keep everybody out of their walls', () => {
   for (const { at, top, door, half, en } of LOTS) {
     const y = space.floor(at[0] + top[0], 500, at[1] + top[1], R);
     expect(Math.abs(y - top[2]), `the top of ${en} at ${y}`).toBeLessThan(12);

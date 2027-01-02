@@ -338,7 +338,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 
 ## Landmarks in the city
 
-- **The Loop and The Crown stand in the square mile,** before Alex has picked, since both change the skyline and both have a hall a mission could use. To take one out, delete its entry in `LOTS`, `src/content/mile/lots.ts`. The other four wait
+- **The Loop and The Crown stand in the square mile,** before Alex has picked, since both change the skyline and both have a hall a mission could use. To take one out, delete its entry in `LOTS`, `src/content/mile/lots.ts`
+- **Floating Garden is the third,** north of the crossing. Flying is what Alex likes best so far, and its garden has a hole of 26 meters to fly up through. Three are left on the viewer page
 - **Each has a strange way in.** One of the three holes in The Loop's floor has no glass, so you fly up into the hall from below. The Crown's club has a door to the ledge with the eagles
 - **Towers around them are lower,** within 300 meters, so that they can be seen from the street and the air
 - **Skyline, the time trial, is 3 to 4 seconds shorter for each medal,** because lower neighbors make it faster

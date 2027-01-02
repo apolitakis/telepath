@@ -15,7 +15,9 @@ export const KINDS: Record<Group, { name: string; color: string }> = {
 };
 export const GROUP_IDS = Object.keys(KINDS) as Group[];
 /** What the map can point at. */
-export interface Found { name: Name; what: string; where: Name; district: Name; x: number; z: number; shop?: Shop; house?: House; roof?: number; /** Which way to stand to have it in front of you, in degrees. */ facing?: number }
+export interface Found { name: Name; what: string; where: Name; district: Name; x: number; z: number; shop?: Shop; house?: House; roof?: number; /** Which way to stand to have it in front of you, in degrees. */ facing?: number; /** The marker of a time trial, and how high it stands. */ pin?: Pin }
+/** The marker of a time trial: a stopwatch in its color. */
+export interface Pin { x: number; y: number; z: number; /** The way to its first gate, in radians. */ yaw: number; color: string; name: string; line: string; /** The best time, for the card. */ best: string }
 
 const SIDE = 256;
 /** Pixels a meter at which tiles are kept. */
@@ -195,7 +197,7 @@ export class Chart {
   }
 
   /** Names over the ground, upright and never on top of each other. */
-  names(c: CanvasRenderingContext2D, x: number, z: number, scale: number, wide: number, high: number, size: number): void {
+  names(c: CanvasRenderingContext2D, x: number, z: number, scale: number, wide: number, high: number, size: number, pins: readonly Pin[] = []): void {
     if (this.here === 'plaza') return;
     const taken: [number, number, number, number][] = [];
     const put = (text: string, small: string, wx: number, wz: number, px: number, color: string, turn = 0, face = '700'): boolean => {
@@ -227,6 +229,12 @@ export class Chart {
       return true;
     };
     const [rx, rz] = [wide / 2 / scale, high / 2 / scale];
+    // No name lies over a marker, and one that has no room under its marker stands over it.
+    for (const p of pins) {
+      const [u, v] = [(p.x - x) * scale + wide / 2, (p.z - z) * scale + high / 2];
+      taken.push([u - size * 0.7, v - size * 0.9, u + size * 0.7, v + size * 0.7]);
+    }
+    if (scale > 0.45) for (const p of pins) for (const by of [1.45, -1.7]) if (put(p.name, '', p.x, p.z + (size * by) / scale, size * 0.9, p.color, 0, '800')) break;
     if (scale < 1.3) for (const d of DISTRICTS) put(d.en, d.ja, d.x, d.z + (scale > 0.5 ? 0 : 0), size * 1.5, '#ffd21a', 0, '400');
     const { ns, ew } = mile();
     if (scale > 0.32) {

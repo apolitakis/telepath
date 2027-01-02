@@ -16,6 +16,7 @@ import { armed, newArm, stepGuns, type Arm, type GunId } from './guns.ts';
 import { Rng } from './rng.ts';
 import { moveBody, Space, type Door, type Tiles } from './solid.ts';
 import { Ways, type Walks } from './ways.ts';
+import { racing, readyRace, stepRace, type Race, type Trial } from './race.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
 
 /** Something that just happened, for eyes, ears and hands. */
@@ -60,7 +61,9 @@ export interface Happening {
     // A squad that doesn't answer. What they think of you goes up or down, and how is the new level.
     | 'silence' | 'wanted' | 'cooler'
     // Vehicles: one is on its way, sets down, lets somebody out, leaves. A cannon, what it hits, a dent, and the end of one.
-    | 'inbound' | 'touchdown' | 'deploy' | 'cannon' | 'blast' | 'clang' | 'wreck';
+    | 'inbound' | 'touchdown' | 'deploy' | 'cannon' | 'blast' | 'clang' | 'wreck'
+    // Time trials, in race.ts: three counts and off, a gate, the last one with its medal, and too late.
+    | 'count' | 'off' | 'gate' | 'finish' | 'late';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
@@ -98,6 +101,8 @@ export interface Place {
   comes?: (time: number, x: number, y: number, z: number) => readonly Box[];
   /** Its sidewalks out there, which take people on from where `reach` ends. */
   walks?: Walks;
+  /** Races that start from markers in it. */
+  trials?: readonly Trial[];
 }
 
 export interface Stand extends Spot {
@@ -149,6 +154,8 @@ export interface World {
   readonly arm: Arm;
   /** What the police know, and whom they send. */
   readonly alarm: Alarm;
+  /** The time trial that is on, if one is. */
+  readonly race: Race;
   /** A wound is on its way through the wires, and doesn't go around twice. */
   sharing: boolean;
   /** Where the prize is, and who carries it, or -1. */
@@ -186,7 +193,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   const many = place.walks ? situation.passers ?? 0 : 0;
   if (many) people.push(...newPassers(kinds.bystander, place.walks!, many, people.length + 1, { x, y, z }, new Rng(seed, 'looks')));
   const w: World = {
-    place, situation, space, passers: many ? { from: people.length - many, many } : null, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), alarm: newAlarm(seed, old?.alarm), sharing: false,
+    place, situation, space, passers: many ? { from: people.length - many, many } : null, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), alarm: newAlarm(seed, old?.alarm), race: { run: null }, sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
@@ -287,17 +294,21 @@ export function step(w: World, input: InputFrame): void {
       moveBody(w.space, p, DT);
     }
   } else {
-    if (w.powers.ride) {
+    const from = { x: p.x, y: p.y, z: p.z };
+    if (readyRace(w, input)) {
+      // Hanging over the marker until the count is over.
+    } else if (w.powers.ride) {
       // The body stands where you left it.
       p.pressed = input.buttons & ~p.held;
       p.held = input.buttons;
       p.vx = p.vz = 0;
-    } else movePlayer(w.space, p, input, gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
+    } else movePlayer(w.space, p, input, racing(w) ? { ...gaitOf(w, (input.buttons & BUTTON.listen) !== 0), fly: true } : gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
       // Creeping is nearly silent, and running isn't.
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
       if (how > (what === 'slam' ? SLAMS : BREAKS) && (what === 'slam' || what === 'land')) tell(w, 'crater', what === 'slam' ? how * 1.2 : how, p.x, p.y, p.z, PLAYER, how);
     }, w.place.air);
+    stepRace(w, from);
     if (!armed(w)) strike(w, input);
     // Both hands hold the air.
     if (p.flying) {
@@ -366,7 +377,7 @@ export function standAhead(w: World): Stand | null {
 /** Puts a kit, or half of one, into the hands. The hand's own button takes that hand's half. */
 function pick(w: World, input: InputFrame): boolean {
   const { pressed } = w.player;
-  if (!(pressed & (BUTTON.left | BUTTON.right | BUTTON.use))) return false;
+  if (w.race.run || !(pressed & (BUTTON.left | BUTTON.right | BUTTON.use))) return false;
   const s = standAhead(w);
   // A cast at somebody goes before the stand.
   if (!s || (!(pressed & BUTTON.use) && w.powers.left && aimed(w, input))) return false;
@@ -432,7 +443,8 @@ export function shutTo(w: World, door: Door): boolean {
 }
 
 function use(w: World): void {
-  if (!(w.player.pressed & BUTTON.use)) return;
+  // In a race the button starts it over.
+  if (!(w.player.pressed & BUTTON.use) || w.race.run) return;
   if (postAhead(w)) return tell(w, 'post', 1, w.place.post!.x, 1, w.place.post!.z, PLAYER);
   if (prizeAhead(w)) {
     w.prize!.by = w.powers.ride?.who ?? PLAYER;

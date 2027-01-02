@@ -1,15 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import type { Player } from '../src/sim/player.ts';
+import { expect, it } from 'vitest';
 import { read } from '../src/ui/gauges.ts';
 
-const flyer = (at: Partial<Player>): Player => ({ x: 0, y: 30, z: 0, vx: 0, vy: 0, vz: 0, r: 0.35, h: 1.8, flying: true, held: 0, ...at }) as Player;
+const at = { vx: 0, vy: 0, vz: -19 };
 
-describe('flight instruments', () => {
-  it('read north at yaw 0 and count up to the right', () => {
-    expect(read(flyer({ vz: -19 }), 0).heading).toBe(0);
-    expect(read(flyer({}), -Math.PI / 2).heading).toBeCloseTo(90);
-    expect(read(flyer({}), Math.PI / 2 + Math.PI * 4).heading).toBeCloseTo(270);
-    expect(read(flyer({ vz: -19 }), 0).knots).toBeCloseTo(36.9, 1);
-    expect(read(flyer({ vy: 10 }), 0).climb).toBeCloseTo(1968.5, 0);
-  });
+it('the flight numbers read north at yaw 0, count up to the right, and stay within a circle', () => {
+  expect(read(at, 0, 0)).toEqual(['0°', '0°', '43 mph']);
+  expect(read(at, -Math.PI / 2, 0.2)[0]).toBe('90°');
+  expect(read(at, Math.PI / 2 + Math.PI * 4, 0)[0]).toBe('270°');
+  expect(read(at, 0.001, 0)[0]).toBe('0°');
+});
+
+it('the pitch counts down below the horizon, without a minus before nothing', () => {
+  expect(read(at, 0, 0.35)[1]).toBe('20°');
+  expect(read(at, 0, -0.35)[1]).toBe('−20°');
+  expect(read(at, 0, -0.001)[1]).toBe('0°');
 });

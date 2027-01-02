@@ -88,12 +88,12 @@ export type Settings = Record<SettingName, number>;
  * which is how the game starts, names none. A new option that costs frames gets a line here. The measurements behind them are in `docs/SPEED.md`.
  */
 export const PRESETS: readonly Partial<Record<SettingName, number>>[] = [
-  { detail: 0, edges: 0, msaa: 0, mirrors: 0, air: 0, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, sparks: 0, traffic: 0, damage: 0 },
-  { detail: 0, msaa: 0, mirrors: 0, air: 0, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, sparks: 0, traffic: 1, damage: 1 },
-  { detail: 1, msaa: 0, air: 1, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0 },
+  { detail: 0, edges: 0, msaa: 0, mirrors: 0, air: 0, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 0, landmarks: 0, sparks: 0, traffic: 0, damage: 0 },
+  { detail: 0, msaa: 0, mirrors: 0, air: 0, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 0, landmarks: 0, sparks: 0, traffic: 1, damage: 1 },
+  { detail: 1, msaa: 0, air: 1, water: 0, smoke: 0, things: 0, towers: 0, rooms: 0, pictures: 1, landmarks: 0 },
   { detail: 1 },
   {},
-  { edges: 2, water: 2, smoke: 2, things: 2, towers: 2, rooms: 2, sparks: 2 },
+  { edges: 2, water: 2, smoke: 2, things: 2, towers: 2, rooms: 2, pictures: 3, sparks: 2 },
 ];
 const PRESET_SETS = [...new Set(PRESETS.flatMap((p) => Object.keys(p)))] as SettingName[];
 

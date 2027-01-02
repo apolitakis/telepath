@@ -347,7 +347,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 ## Speed
 
 - **Nothing was taken out of the picture.** Graphics Quality has six levels, and High is the game exactly as it started before, so only who chooses another level sees a change. Alex asked for the lists first, and the coordinator said to go ahead with defaults left alone
-- **A level sets twelve options and leaves the others.** Crowd Density stays out, because it only applies after a restart
+- **A level sets fourteen options and leaves the others.** Crowd Density stays out, because it only applies after a restart. Texture Quality is in, and its Low saves a little more after a restart
+- **Each landmark's light is one texture for a box, not two.** Two asked for 18 textures in one shader, a Mac allows 16, and The Loop and The Crown weren't drawn there. Mean and direction lie side by side in one, and the picture is the same
 - **Low and Lowest keep the light in the haze and a still reflection.** Without them the street was dark and flat, which is another game and not a lower setting
 - **No setting for shadows of what moves.** Switching them off gave under 1 ms, and that was before the crowd's shadows became one draw each
 - **A far person is one piece, not ten.** The shader is the same one with `ONE` defined, and without it compiles to what it was, so props and near bodies are the same to the last pixel. Pictures of far people differ in under 0.1% of their pixels, where a picture of 256 or 384 pixels was brought to 512 for its stack

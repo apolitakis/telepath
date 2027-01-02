@@ -263,7 +263,7 @@ function plaza(m: Mason): void {
   m.section('ground', 900, 1.2, () => {
     m.use('paving', 0x94908a, { kind: 'wet', dirt: 0.25 }).plate(rect(-52.5, -50.5, 52.5, 50.5), 0, [inside]);
     // Waves of pale stone in the paving, and a shallow pool in front.
-    for (let k = 0; k < 9; k++) { const z = 24 + k * 2.9; m.use('granite', 0xc8c2b4, { kind: 'wet', dirt: 0.2 }); for (let i = 0; i < 40; i++) { const [a, b] = [i, i + 1].map((q): P2 => [-50 + q * 2.5, z + 0.9 * Math.sin(q * 0.5 + k * 0.7)]); if (Math.abs(a[0] + 1) < 13 && z > 28 && z < 45) continue; m.quad([a[0], 0.004, a[1] + 0.35], [b[0], 0.004, b[1] + 0.35], [b[0], 0.004, b[1]], [a[0], 0.004, a[1]]); } }
+    for (let k = 0; k < 9; k++) { const z = 24 + k * 2.9; m.use('granite', 0xc8c2b4, { kind: 'wet', dirt: 0.2 }); for (let i = 0; i < 40; i++) { const [a, b] = [i, i + 1].map((q): P2 => [-50 + q * 2.5, z + 0.9 * Math.sin(q * 0.5 + k * 0.7)]); if (Math.abs(a[0] + 1) < 13 && z > 28 && z < 45) continue; m.quad([a[0], 0.014, a[1] + 0.35], [b[0], 0.014, b[1] + 0.35], [b[0], 0.014, b[1]], [a[0], 0.014, a[1]]); } }
     basin(m, -10, 30, 10, 42, 0.02, 0.6, 0x3a3c40, TEAL, 0.08);
     for (const x of [-42, 42]) bed(m, x - 6, 30, x + 6, 38, 0, 0.5, 0x6c6a64, WARM);
     for (const x of [-36, 0, 36]) bed(m, x - 9, -46, x + 9, -38, 0, 0.5, 0x6c6a64, WARM);

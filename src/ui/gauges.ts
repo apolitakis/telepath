@@ -7,7 +7,7 @@ import { h } from './dom.ts';
  * What a pilot reads, small, beside the minimap and only while you fly: speed in knots on the left, altitude in feet on
  * the right with a bar for climbing, the heading on top, and between them the horizon, tipped as far as you lean.
  */
-const WIDE = 206, HIGH = 190;
+const WIDE = 210, HIGH = 190;
 const DEG = 180 / Math.PI;
 const KNOTS = 1.9438, FEET = 3.2808;
 /** Losing more speed than this at once hurts, in meters a second. */
@@ -128,7 +128,7 @@ export class Gauges {
         for (let v = Math.max(0, first); v <= value + (mid - top) / px; v += each) {
           const y = mid - (v - value) * px, big = Math.round(v / each) % long === 0;
           lines(1.4, [x, y, x + way * (big ? 8 : 4.5), y]);
-          if (big) text(v.toLocaleString('en-US'), x + way * 12, y, 12, way < 0 ? 'right' : 'left');
+          if (big && Math.abs(y - mid) > 20) text(v.toLocaleString('en-US'), x + way * 12, y, 12, way < 0 ? 'right' : 'left');
         }
       });
       c.beginPath();
@@ -140,7 +140,7 @@ export class Gauges {
       stroke(1.6);
       text(Math.max(0, Math.round(value)).toLocaleString('en-US'), x + way * (way < 0 ? 39 : 48), mid + 0.5, 16, way < 0 ? 'left' : 'right', 800);
     };
-    const [left, right] = [42, 152], cx = (left + right) / 2;
+    const [left, right] = [46, 156], cx = (left + right) / 2;
     tape(left, -1, now.knots, 5, 4, 1.7);
     tape(right, 1, now.feet, 20, 5, 0.34);
     text('KT', left - 2, HIGH - 8, 12, 'right');

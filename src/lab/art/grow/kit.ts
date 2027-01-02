@@ -177,6 +177,15 @@ export class Kit {
     return this;
   }
 
+  /** A thin line that burns, such as the ring of a landing pad. From far away it grows to about two pixels and pales as much, or it would crumble into dots. */
+  line(points: P3[], r: number, tint: number, glow: number): this {
+    const { dirt } = this.pen;
+    // For what burns, dirt above 1 says that it's a line, and how thick.
+    this.use('polymer', tint, { glow, dirt: 1 + r }).tube(points, r, 4, 0, false);
+    this.pen.dirt = dirt;
+    return this;
+  }
+
   /** Spins a profile of [radius, height] around the y axis. */
   spin(profile: [number, number][], x: number, y: number, z: number, sides = 20, from = 0, to = 360): this {
     const rows = profile.map(([r, h], i) => {

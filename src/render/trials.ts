@@ -64,7 +64,7 @@ class Lights {
         void main() {
           vTint = tint;
           ${vertex}
-          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         uniform float time;
@@ -137,7 +137,7 @@ export class Trials {
     vAt = vec3(atan(position.z, position.x), position.y + 0.5, way.w);
     vFar = far;`, /* glsl */ `
     float up = vAt.y;
-    float veil = pow(1.0 - up, 2.4);
+    float veil = pow(max(1.0 - up, 0.0), 2.4);
     float slim = step(30.0, vAt.z);
     // Curtains of it, which drift around.
     float folds = 0.5 + 0.5 * sin(vAt.x * 9.0 + sin(up * 5.0 - time * 1.3) * 1.6 + time * 0.5);

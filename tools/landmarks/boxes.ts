@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
 import type { About } from '../../src/landmarks/file.ts';
 import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
 import { opened } from '../../src/landmarks/pack.ts';
+import { lotFile } from './lot-file.ts';
 
 /**
  * What the rules of the game know of a landmark: upright boxes. Its surfaces are put into small cubes, a body walks and flies through all of them
@@ -48,7 +48,23 @@ for (const id of process.argv.slice(2)) {
     if (h > full[k]) full[k] = h;
   };
   type V = readonly [number, number, number];
+  /** What one can stand on, as it is in the very middle of each column, in meters. */
+  const tops = new Map<number, number>();
   const tri = (p: V, q: V, r: V, out = 0, n: V = [0, 0, 0]): void => {
+    const turn = (q[0] - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (q[2] - p[2]);
+    const [lx, lz] = [(q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1]), (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])];
+    if (Math.abs(turn) > 1e-7 && Math.hypot(lx, lz) < Math.abs(turn) * 1.02) {
+      const [a0, a1] = [Math.min(p[0], q[0], r[0]), Math.max(p[0], q[0], r[0])].map((v) => (v + ex) / C - 0.5), [c0, c1] = [Math.min(p[2], q[2], r[2]), Math.max(p[2], q[2], r[2])].map((v) => (v + ez) / C - 0.5);
+      for (let c = Math.max(0, Math.ceil(c0)); c <= Math.min(nz - 1, c1); c++) for (let a = Math.max(0, Math.ceil(a0)); a <= Math.min(nx - 1, a1); a++) {
+        const [x, z] = [(a + 0.5) * C - ex, (c + 0.5) * C - ez];
+        const v = ((x - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (z - p[2])) / turn, w = ((q[0] - p[0]) * (z - p[2]) - (x - p[0]) * (q[2] - p[2])) / turn;
+        if (v < -1e-6 || w < -1e-6 || v + w > 1 + 1e-6) continue;
+        const y = p[1] + v * (q[1] - p[1]) + w * (r[1] - p[1]), b = Math.floor(y / C);
+        if (y < 0.06 || b >= ny) continue;
+        const k = b + ny * (a + nx * c);
+        tops.set(k, Math.max(tops.get(k) ?? 0, y));
+      }
+    }
     const long = Math.max(Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), Math.hypot(r[0] - p[0], r[1] - p[1], r[2] - p[2]), Math.hypot(r[0] - q[0], r[1] - q[1], r[2] - q[2]));
     const many = Math.max(1, Math.ceil(long / 0.17));
     for (let i = 0; i <= many; i++) for (let j = 0; j <= many - i; j++) {
@@ -156,6 +172,10 @@ for (const id of process.argv.slice(2)) {
   }
   // What is left, as upright pieces of every column. Tops keep their real height where there is one.
   const columns: string[][] = [];
+  /** Columns whose top is a real one that one can stand on, and how high exactly, by their place and the piece. */
+  const ground = new Map<number, { s: string; y: number; low: number }[]>();
+  /** What leans may reach into the cube above at the edge of a column, and still be in the one below at its middle. */
+  const real = (k: number): number | undefined => tops.get(k) ?? (k % ny ? tops.get(k - 1) : undefined);
   /** Level ground keeps its height. Whatever leans or bulges comes in steps, or every column would be a box of its own. */
   const height = (a: number, c: number, b: number): number => {
     const own = slope.get(row(a, c) + b);
@@ -168,6 +188,9 @@ for (const id of process.argv.slice(2)) {
     // A narrow landing is level too, if three of the four columns beside it are.
     const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([da, dc]) => same(da, dc)).length;
     if (like > 1 || (near > 2 && ramps.length)) return Math.round(exact * 50) * 2;
+    // Something low on a floor, like the rim of a pool, would become a wall that nobody sees.
+    const y = real(row(a, c) + b);
+    if (y !== undefined) return Math.round(y * 50) * 2;
     // Two by two columns go together.
     let top = 0;
     for (let c1 = c & ~1; c1 < Math.min(nz, (c & ~1) + 2); c1++) for (let a1 = a & ~1; a1 < Math.min(nx, (a & ~1) + 2); a1++) {
@@ -189,7 +212,9 @@ for (const id of process.argv.slice(2)) {
       while (b < ny && !air[of + b]) b++;
       // Where a wall leans out, it begins in steps too.
       const low = stepAt(y0 * C) > 0.5 && (b - y0) * C > 3 ? Math.floor((y0 * C) / steps) * steps : y0 * C;
-      list.push(`${Math.round(low * 100)} ${height(a, c, b - 1)}`);
+      const s = `${Math.round(low * 100)} ${height(a, c, b - 1)}`, y = real(of + b - 1);
+      list.push(s);
+      if (y !== undefined && !slope.has(of + b - 1)) ground.set(a + nx * c, [...(ground.get(a + nx * c) ?? []), { s, y, low: low * 100 }]);
     }
     columns.push(list);
   }
@@ -205,6 +230,35 @@ for (const id of process.argv.slice(2)) {
       four.forEach((l, k) => { l[l.indexOf(walls[k][i])] = `${y0} ${y1}`; });
     }
   }
+  // What leans becomes boxes with a leaning top: a stretch of columns as long as they lie in one plane.
+  const slopes: number[][] = [];
+  const at = (a: number, c: number, y: number): { s: string; y: number; low: number } | undefined => (a < nx && c < nz ? ground.get(a + nx * c)?.find((g) => Math.abs(g.y - y) < 0.02 && columns[a + nx * c].includes(g.s)) : undefined);
+  const beside = (a: number, c: number, y: number): number | undefined => (a < nx && c < nz ? ground.get(a + nx * c)?.find((g) => Math.abs(g.y - y) < C && columns[a + nx * c].includes(g.s))?.y : undefined);
+  for (let c = 0; c < nz; c++) for (let a = 0; a < nx; a++) for (const g of ground.get(a + nx * c) ?? []) {
+    if (!columns[a + nx * c].includes(g.s)) continue;
+    const [u1, w1] = [beside(a + 1, c, g.y), beside(a, c + 1, g.y)];
+    if (u1 === undefined || w1 === undefined) continue;
+    // How it leans, measured over as far as it goes on like that.
+    let [u, w] = [u1 - g.y, w1 - g.y];
+    for (let i = 2; i < 9; i++) { const y = at(a + i, c, g.y + u * i)?.y; if (y === undefined) break; u = (y - g.y) / i; }
+    for (let i = 2; i < 9; i++) { const y = at(a, c + i, g.y + w * i)?.y; if (y === undefined) break; w = (y - g.y) / i; }
+    if (Math.hypot(u, w) < C * 0.012 || Math.hypot(u, w) > C * 1.02) continue;
+    const fits = (i: number, j: number): boolean => at(a + i, c + j, g.y + u * i + w * j) !== undefined;
+    // A thin floor that leans stays thin: it may not climb by more than half a meter in one piece.
+    const long = g.y * 100 - g.low < 250 ? Math.max(2, Math.floor(0.6 / Math.max(Math.abs(u), Math.abs(w)))) : 400;
+    let [wide, deep] = [1, 1];
+    while (wide < long && fits(wide, 0)) wide++;
+    for (; deep < long; deep++) { let all = true; for (let i = 0; all && i < wide; i++) all = fits(i, deep); if (!all) break; }
+    if (wide < 2 || deep < 2) continue;
+    const corner = (i: number, j: number): number => g.y + u * (i - 0.5) + w * (j - 0.5), ends = [corner(0, 0), corner(wide, 0), corner(0, deep), corner(wide, deep)].map((y) => y * 100);
+    const parts = Array.from({ length: wide * deep }, (_, n) => { const [i, j] = [n % wide, Math.floor(n / wide)]; return { list: columns[a + i + nx * (c + j)], of: at(a + i, c + j, g.y + u * i + w * j)! }; });
+    const foot = Math.round(Math.max(Math.min(...parts.map((q) => q.of.low)), Math.floor((Math.min(...ends) - 5) / 25) * 25));
+    for (const { list, of } of parts) {
+      list.splice(list.indexOf(of.s), 1);
+      if (of.low < foot) list.push(`${Math.round(of.low)} ${foot}`);
+    }
+    slopes.push([Math.round((a * C - ex) * 100), foot, Math.round((c * C - ez) * 100), Math.round(((a + wide) * C - ex) * 100), Math.round(Math.max(...ends)), Math.round(((c + deep) * C - ez) * 100), Math.round((u / C) * 1e4), Math.round((w / C) * 1e4)]);
+  }
   const boxes: number[][] = [];
   const has = (a: number, c: number, s: string): boolean => columns[a + nx * c].includes(s);
   for (let c = 0; c < nz; c++) for (let a = 0; a < nx; a++) for (const s of columns[a + nx * c].slice()) {
@@ -215,15 +269,7 @@ for (const id of process.argv.slice(2)) {
     const [y0, y1] = s.split(' ').map(Number);
     if (y1 > y0) boxes.push([Math.round((a * C - ex) * 100), y0, Math.round((c * C - ez) * 100), Math.round(((a + w) * C - ex) * 100), y1, Math.round(((c + d) * C - ez) * 100)]);
   }
-  // Each number in a row of its own, as small steps, which packs to a sixth. `corners` in src/content/mile/lots.ts reads it.
-  const rows = new Uint8Array(boxes.length * 12);
-  const all = boxes.toSorted((p, q) => p[1] - q[1] || p[4] - q[4] || p[2] - q[2] || p[0] - q[0]);
-  all.forEach((b, i) => b.forEach((v, k) => {
-    const d = k > 2 ? v - b[k - 3] : i ? v - all[i - 1][k] : v, u = (d << 1) ^ (d >> 31);
-    if (u > 65535) throw new Error(`${id}: a box too large to pack`);
-    rows[2 * k * boxes.length + i] = u & 255; rows[(2 * k + 1) * boxes.length + i] = u >> 8;
-  }));
   mkdirSync('src/content/mile/lots', { recursive: true });
-  writeFileSync(`src/content/mile/lots/${id}.json`, `{ "boxes": "${deflateSync(rows, { level: 9 }).toString('base64')}" }\n`);
-  console.log(`${id}: ${boxes.length} boxes`);
+  writeFileSync(`src/content/mile/lots/${id}.json`, lotFile(boxes, slopes));
+  console.log(`${id}: ${boxes.length} boxes and ${slopes.length} with a leaning top`);
 }

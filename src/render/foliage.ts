@@ -35,7 +35,7 @@ const VERTEX = /* glsl */ `
     vPlace = at + p + vec3(sway, 0.0, sway * 0.6);
     vOut = normalize(out_ + turned(vec3(0.0, 0.0, 1.0), how.x, how.z * 3.0) * 0.45);
     vTone = how.z;
-    gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
   }`;
 
 /** Bushes and treetops: clouds of single leaves that take light as if they were one round body. */

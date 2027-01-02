@@ -181,6 +181,18 @@ kbd.cross svg { width: 1.95em; height: 1.95em; stroke-width: 1.7; }
 .playing.on { animation: playing 6s ease both; }
 @keyframes playing { 0% { opacity: 0; transform: translateX(-14px); } 8%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
+/* Whoever calls, in the corner. */
+.call { zoom: var(--ui); position: fixed; left: calc(24px + var(--edge)); top: 22px; display: flex; align-items: flex-start; pointer-events: none; }
+.call.under { visibility: hidden; }
+.call canvas { flex: none; width: 132px; height: 132px; box-shadow: 0 0 0 2px var(--ink); }
+.call > div { padding: 10px 16px 13px; max-width: 356px; min-height: 0; background: color-mix(in srgb, var(--ink) 86%, transparent); }
+.call h3 { display: flex; align-items: baseline; gap: 9px; margin: 0; font: 400 16px/1.2 'Dela Gothic One', sans-serif; }
+.call h3 span { font: 600 12.5px/1 'Schibsted Grotesk Variable', sans-serif; opacity: 0.62; }
+.call p { margin: 6px 0 0; font-size: 18px; font-weight: 600; line-height: 1.34; text-wrap: pretty; }
+.call[data-who='hale'] > div { background: var(--paper); color: var(--ink); }
+.call[data-who='unknown'] > div { background: none; text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 3px var(--ink); }
+.call:not([hidden]) ~ .playing { top: 172px; }
+
 .strip.clip { --w: 560px; }
 @media (max-height: 800px) { .strip.clip { padding-top: 24px; } .strip.clip h1 { font-size: 40px; margin-bottom: 16px; } }
 .film { display: block; width: 100%; margin-bottom: 26px; background: #000; }
@@ -256,8 +268,8 @@ div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
 .minimap p span { display: block; font-size: 12.5px; font-weight: 600; opacity: 0.85; }
 /* What a pilot reads, beside it while you fly. It keeps its place when the map is off. */
 .minimap.off > :not(.gauges) { visibility: hidden; }
-.gauges { position: absolute; left: 212px; top: 0; width: 206px; height: 190px; }
-.minimap .gauges canvas { width: 206px; height: 190px; border-radius: 0; box-shadow: none; opacity: 1; }
+.gauges { position: absolute; left: 208px; top: 0; width: 210px; height: 190px; }
+.minimap .gauges canvas { width: 210px; height: 190px; border-radius: 0; box-shadow: none; opacity: 1; }
 .pullup { zoom: var(--ui); position: fixed; left: 0; right: 0; top: 36%; text-align: center; font: 800 25px/1 'Schibsted Grotesk Variable', sans-serif; letter-spacing: 0.04em; color: #ff5b45; text-shadow: 0 0 2px var(--ink), 0 0 3px var(--ink), 0 0 9px var(--ink); pointer-events: none; animation: pullup 0.42s steps(1) infinite; }
 @keyframes pullup { 60% { opacity: 0.25; } }
 /* A time trial: what is left of the time, with the medals it still buys, and then how it went. */

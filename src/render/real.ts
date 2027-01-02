@@ -649,7 +649,7 @@ const VERTEX = /* glsl */ `
     #ifdef FLEET
       vCoat = coat;
     #endif
-    gl_Position = projectionMatrix * viewMatrix * p;
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p.xyz - cameraPosition), 1.0);
   }`;
 
 /** One shader for a part with pictures of its own, and with ONE for a whole body whose parts say what they are corner by corner. */
@@ -835,7 +835,7 @@ const FRAGMENT = /* glsl */ `
             for (int i = 0; i < 3; i++) {
               vec3 h = normalize(look + from[i]);
               float a1 = dot(one, h), a2 = dot(two, h);
-              sheen += much[i] * smoothstep(-0.35, 0.5, dot(n0, from[i])) * (0.11 * pow(1.0 - a1 * a1, 60.0) + (color * 1.6 + 0.01) * pow(1.0 - a2 * a2, 9.0));
+              sheen += much[i] * smoothstep(-0.35, 0.5, dot(n0, from[i])) * (0.11 * pow(max(1.0 - a1 * a1, 0.0), 60.0) + (color * 1.6 + 0.01) * pow(max(1.0 - a2 * a2, 0.0), 9.0));
             }
             c += sheen * open;
           }

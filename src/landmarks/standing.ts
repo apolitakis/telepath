@@ -56,15 +56,18 @@ export class Standing {
     const home = new Vector3(of.at[0], 0, of.at[1]);
     this.group.position.copy(home);
     about.volumes.slice(0, VOLUMES).forEach(({ lo, cell, n }, i) => {
-      for (const k of ['a', 'b']) {
-        const t = new Data3DTexture(lists[`volume${i} ${k}`] as Uint16Array<ArrayBuffer>, n[0], n[1], n[2]);
-        t.type = HalfFloatType;
-        t.minFilter = t.magFilter = LinearFilter;
-        t.wrapS = t.wrapT = t.wrapR = ClampToEdgeWrapping;
-        t.needsUpdate = true;
-        this.textures.push(t);
-        uniforms[`light${k.toUpperCase()}${i}`].value = t;
-      }
+      // How much light and from where, one on top of the other. Places are read from the middle of the outermost cells inward, so the two never mix.
+      const [much, way] = ['a', 'b'].map((k) => lists[`volume${i} ${k}`] as Uint16Array);
+      const both = new Uint16Array(much.length + way.length);
+      both.set(much);
+      both.set(way, much.length);
+      const t = new Data3DTexture(both, n[0], n[1], n[2] * 2);
+      t.type = HalfFloatType;
+      t.minFilter = t.magFilter = LinearFilter;
+      t.wrapS = t.wrapT = t.wrapR = ClampToEdgeWrapping;
+      t.needsUpdate = true;
+      this.textures.push(t);
+      uniforms[`light${i}`].value = t;
       const from = vec(lo).add(home);
       (uniforms.volumeLo.value as Vector4[])[i].set(from.x, from.y, from.z, cell[0]);
       (uniforms.volumeHi.value as Vector4[])[i].set(from.x + cell[0] * (n[0] - 1), from.y + cell[1] * (n[1] - 1), from.z + cell[2] * (n[2] - 1), 1);

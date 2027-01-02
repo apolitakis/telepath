@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, farBoxes } from '../src/content/index.ts';
 import { LOTS, mile } from '../src/content/mile/index.ts';
+import { opened } from '../src/landmarks/pack.ts';
 import WORN from '../src/landmarks/worn.json' with { type: 'json' };
 import { Space } from '../src/sim/solid.ts';
 
@@ -33,7 +34,15 @@ it('The Crown can be entered from the street and from its ledge', () => {
   expect(way('crown', [-2.75, 222.05, 20], [-2.75, 222.05, 8], true)).toBeNull();
 });
 
-it('both can be landed on and keep everybody out of their walls', () => {
+it('Floating Garden has a hole to fly up through, paths to land on and two lobbies to walk into', () => {
+  expect(way('halo', [0, 20, 4], [0, 175, 4], false)).toBeNull();
+  // Over the rail and along the path.
+  expect(way('halo', [0, 170.2, 4], [0, 170.2, 20.8], false)).toBeNull();
+  expect(way('halo', [0, 168.05, 21.4], [18, 168.05, 21.4], true)).toBeNull();
+  for (const s of [-1, 1]) expect(way('halo', [s * 31.9, 0, 27], [s * 31.9, 0.05, 15.5], true), `the lobby on side ${s}`).toBeNull();
+});
+
+it('all can be landed on and keep everybody out of their walls', () => {
   for (const { at, top, door, half, en } of LOTS) {
     const y = space.floor(at[0] + top[0], 500, at[1] + top[1], R);
     expect(Math.abs(y - top[2]), `the top of ${en} at ${y}`).toBeLessThan(12);
@@ -54,7 +63,8 @@ it('nothing of the city stands on their blocks', () => {
   }
 });
 
-it('loads the towers that were built last, with every surface they wear', () => {
+it('loads the towers that were built last, with every surface they wear', async () => {
   for (const { id } of LOTS) expect(readFileSync(`public/landmarks/${id}.ktx2`).equals(readFileSync(`art/landmarks/${id}.ktx2`)), `run node tools/landmarks/game.ts for ${id}`).toBe(true);
-  for (const f of WORN) for (const k of ['c', 'n']) expect(existsSync(`public/landmarks/surfaces/${f}-${k}.webp`), f).toBe(true);
+  const { lists } = await opened(new Uint8Array(readFileSync('public/landmarks/surfaces.ktx2')).buffer);
+  expect(Object.keys(lists)).toEqual(WORN.flatMap((f) => [`${f}-c`, `${f}-n`]));
 });

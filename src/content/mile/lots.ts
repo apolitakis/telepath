@@ -1,5 +1,6 @@
 import { box, type Box } from '../shape.ts';
 import CROWN from './lots/crown.json' with { type: 'json' };
+import HALO from './lots/halo.json' with { type: 'json' };
 import LOOP from './lots/loop.json' with { type: 'json' };
 
 /**
@@ -7,7 +8,7 @@ import LOOP from './lots/loop.json' with { type: 'json' };
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'crown' | 'loop';
+  id: 'crown' | 'halo' | 'loop';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -30,6 +31,10 @@ export const LOTS: readonly Lot[] = [
     id: 'crown', en: 'The Crown', ja: '王冠', kind: 'Office Tower and Club', at: [-502.5, -480], half: [50, 51], high: 330, door: [14, 50, -10], top: [0, 19.6, 222],
     hulls: [[-46, -46, 46, 46, 62], [-34, -40, 34, 40, 100], [-25, -28, 25, 28, 131], [-22, -22, 22, 22, 232], [-15, -15, 15, 15, 262], [-5, -5, 5, 5, 310]],
   },
+  {
+    id: 'halo', en: 'Floating Garden', ja: '浮庭', kind: 'Offices and Rooftop Garden', at: [65.5, -181.5], half: [52, 39], high: 182, door: [3, 36, 0], top: [0, 20.8, 168],
+    hulls: [[-40, -20, -18, 20, 173], [18, -20, 40, 20, 173], [-42, -24, -13, 24, 169, 145], [13, -24, 42, 24, 169, 145], [-13, 13, 13, 24, 169, 145], [-13, -24, 13, -13, 169, 145]],
+  },
 ];
 
 /** The lot that something belongs to, if it lies on one. `more` is how far around it counts as well. */
@@ -45,7 +50,7 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high'>[], x: num
   }, high);
 }
 
-const FILES: Record<Lot['id'], string> = { crown: CROWN.boxes, loop: LOOP.boxes };
+const FILES: Record<Lot['id'], string> = { crown: CROWN.boxes, halo: HALO.boxes, loop: LOOP.boxes };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function numbers(text: string): Uint16Array {
   const code = new Uint8Array(128);

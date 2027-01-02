@@ -122,7 +122,8 @@ function lobby(m: Mason): void {
       const at = (t: number): P2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
       for (let k = 0; k < many; k++) {
         const [u, w] = [at(k / many), at((k + 1) / many)];
-        const door = i % 2 === 0 && Math.abs(k + 0.5 - many / 2) < 1;
+        // Three panes wide, since a column stands behind the middle one.
+        const door = i % 2 === 0 && Math.abs(k + 0.5 - many / 2) < 1.2;
         if (!door) m.pane([u[0], 0.1, u[1]], [w[0], 0.1, w[1]], [w[0], 7.2, w[1]], [u[0], 7.2, u[1]]);
         else m.pane([u[0], 2.8, u[1]], [w[0], 2.8, w[1]], [w[0], 7.2, w[1]], [u[0], 7.2, u[1]]);
         m.use('steel', 0x2a2d30, { dirt: 0.1 }).beam([u[0], 0, u[1]], [u[0], 7.2, u[1]], 0.07, 0.18);

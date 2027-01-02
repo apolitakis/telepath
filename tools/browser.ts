@@ -24,9 +24,27 @@ export async function serve(): Promise<{ url: string; close: () => Promise<void>
   return { url: server.resolvedUrls!.local[0], close: () => server.close() };
 }
 
+/** Chrome on a Mac allows 16 textures in a shader and draws nothing with one that has more. Software drawing allows twice as many and says nothing, so this does. */
+function countTextures(): void {
+  const gl = WebGL2RenderingContext.prototype, use = gl.useProgram, seen = new WeakSet<WebGLProgram>();
+  const kinds = new Set<number>([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_CUBE, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_ARRAY_SHADOW, gl.SAMPLER_CUBE_SHADOW, gl.INT_SAMPLER_2D, gl.INT_SAMPLER_3D, gl.INT_SAMPLER_2D_ARRAY, gl.UNSIGNED_INT_SAMPLER_2D, gl.UNSIGNED_INT_SAMPLER_3D, gl.UNSIGNED_INT_SAMPLER_2D_ARRAY]);
+  gl.useProgram = function (program) {
+    use.call(this, program);
+    if (!program || seen.has(program)) return;
+    seen.add(program);
+    const names: string[] = [];
+    for (let i = 0; i < (this.getProgramParameter(program, this.ACTIVE_UNIFORMS) as number); i++) {
+      const { name, type, size } = this.getActiveUniform(program, i)!;
+      if (kinds.has(type)) names.push(...Array.from({ length: size }, () => name));
+    }
+    if (names.length > 16) console.error(`${names.length} textures in one shader, and Macs allow 16: ${names.join(', ')}`);
+  };
+}
+
 /** Collects everything that went wrong on a page: thrown errors, console errors and warnings. */
 export function watchForProblems(page: Page): string[] {
   const problems: string[] = [];
+  void page.addInitScript(countTextures);
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => {
     // Reading pixels back for a screenshot is slow in software rendering, and says so, as it does when a large map loads. That is expected.

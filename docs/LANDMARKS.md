@@ -1,6 +1,6 @@
 # Landmarks
 
-Six towers to visit, each drawn from a real one, on a viewer page of their own. The Loop and The Crown also stand in the game's city. The other four wait for Alex's pick, and only the viewer shows them.
+Six towers to visit, each drawn from a real one, on a viewer page of their own. The Loop, The Crown and Floating Garden also stand in the game's city. The other three are on the viewer page only, and their blocks are kept free. Alex hasn't picked any yet, and a pick from Alex goes first.
 
 | Tower | Drawn from | Kept from the real one | Where you can go |
 |---|---|---|---|
@@ -21,8 +21,8 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 | `node tools/landmarks/shot.ts crown 4` | A picture of one of its places, into `out/landmarks/shots`. Or `x,y,z,tx,ty,tz,fov` for any place |
 | `node tools/landmarks/page.ts` | Tries the page like a visitor: keys, controller and phone. `npx vitest run tests/landmarks` walks in four directions from every place. `npm run check` never opens this page, so run it after a change to `src/landmarks` |
 | `node tools/landmarks/ship.ts` | The page as a folder, `out/landmarks/site` |
-| `node tools/landmarks/boxes.ts loop crown` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
-| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`. After that, too |
+| `node tools/landmarks/boxes.ts loop crown halo` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
+| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`, with all surfaces in one of them as AVIF. After that, too |
 | `python3 tools/landmarks/signs.py`, `surfaces.py` | The signs and the scanned surfaces again |
 
 `npm run dev`, then `/landmarks.html#crown-5`, opens the fifth place of a tower.
@@ -39,6 +39,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 - A floor cut into long thin triangles shows streaks, since light is kept at the corners. `plate()` lays an even net
 - A lamp inside a room should add up to about half its floor in brightness times area. More of it fogs the room
 - The towers stand on lots of today's `mile()` plan. When the plan moves, `at` and `half` move with it, then `tools/landmarks/streets.ts` and all six builds
+- A shader may use 16 textures at most, or Chrome on a Mac draws nothing with it. The towers' material has 14. `watchForProblems` in `tools/browser.ts` counts them in everything that gets drawn
 
 ## In the game
 
@@ -52,6 +53,6 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 - **Plan:** houses on the lot go after the whole city is laid out, so nothing else moves. Towers around it are lower (`under`), so that one sees it
 - **Picture:** `src/render/lots.ts`. Their light was measured at night. By day `lit()` in `src/landmarks/material.ts` turns the street's lamps down and adds the sky, and rooms keep their lamps
 - **From afar:** the large shapes get two lighter versions while loading, from 70 and from 350 meters on (`lighter` in `src/landmarks/standing.ts`). They keep their corners where the light changes, or the walls get blotches
-- **Setting:** Landmark Detail, for how far off small parts are shown, and for reflections inside. The big shapes are always drawn, since one has to see them from across the city
+- **Setting:** Landmark Detail, for how far off small parts are shown, and for reflections inside. The big shapes are always drawn, since one has to see them from across the city. Texture Quality on Low halves the surfaces they wear, from the next start on (21 surfaces at 1024 pixels are 235 MB on the graphics card)
 
 The people inside are scenery so far. Powers don't reach them, and they aren't solid.

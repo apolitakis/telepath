@@ -126,7 +126,13 @@ async function withAController(): Promise<void> {
   await until('the menu button does not pause', () => document.querySelector('.rows') !== null);
   await tap(13);
   await until('the cross does not choose', () => document.querySelector('.row.on') !== null);
-  for (let i = 0; i < 9 && !(await page.evaluate(() => document.querySelector('.row.on')?.textContent?.startsWith('Settings'))); i++) await tap(13);
+  // One step at a time: on a slow machine a tap sent before the last one has moved the choice goes past the row.
+  for (let i = 0; i < 9; i++) {
+    const row = await page.evaluate(() => document.querySelector('.row.on')?.textContent ?? '');
+    if (row.startsWith('Settings')) break;
+    await tap(13);
+    await page.waitForFunction((was) => (document.querySelector('.row.on')?.textContent ?? '') !== was, row, { timeout: PATIENCE }).catch(() => {});
+  }
   await tap(0);
   await until('the lowest button does not open the settings', () => window.telepath!.pages.open === 'settings');
   await tap(5);
@@ -151,6 +157,11 @@ async function onTheOtherMap(): Promise<void> {
   const s = await page.evaluate(() => window.telepath!.stats());
   console.log(`The crossing: ${s.calls} draws, ${(s.triangles / 1e6).toFixed(1)} million triangles`);
   if (s.triangles > MAX_ON_THE_CROSSING) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_ON_THE_CROSSING}`);
+  // From the start nothing of a landmark is in view. Up in Floating Garden everything that landmarks are made of is drawn, and its textures are counted.
+  await page.evaluate(() => {
+    const { view, world } = window.telepath!;
+    view.draw(world, { x: 68.5, y: 170, z: -159, yaw: 0.35, pitch: -0.09, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1], 100);
+  });
   problems.push(...[...new Set(seen)].map((p) => `crossing: ${p}`));
 }
 

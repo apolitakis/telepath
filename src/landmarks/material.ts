@@ -31,11 +31,11 @@ export const shared: Record<string, IUniform> = {
   mirror: { value: null }, toMirror: { value: new Matrix4() }, mirrorY: { value: -1e9 }, pixels: { value: new Vector2(1280, 720) },
 };
 
-/** The light of one landmark: pairs of textures, where each box begins, and how large it is. */
+/** The light of one landmark: a texture for each box, where the box begins, and how large it is. */
 export interface Field { uniforms: Record<string, IUniform> }
 export function field(): Field {
   const uniforms: Record<string, IUniform> = { volumeLo: { value: Array.from({ length: VOLUMES }, () => new Vector4()) }, volumeHi: { value: Array.from({ length: VOLUMES }, () => new Vector4()) }, volumeMany: { value: Array.from({ length: VOLUMES }, () => new Vector4(1, 1, 1, 1)) } };
-  for (let i = 0; i < VOLUMES; i++) { uniforms[`lightA${i}`] = { value: nothing3 }; uniforms[`lightB${i}`] = { value: nothing3 }; }
+  for (let i = 0; i < VOLUMES; i++) uniforms[`light${i}`] = { value: nothing3 };
   return { uniforms };
 }
 
@@ -44,7 +44,9 @@ const each = (what: (i: number) => string, order = [0, 1, 2, 3]): string => orde
 export const FIELD = /* glsl */ `
 ${FIELD_NONE.replace('vec3 lit(', 'vec3 cityLit(')}
 uniform vec4 volumeLo[${VOLUMES}], volumeHi[${VOLUMES}], volumeMany[${VOLUMES}];
-uniform highp sampler3D ${Array.from({ length: VOLUMES }, (_, i) => `lightA${i}, lightB${i}`).join(', ')};
+// How much light in the lower half of each texture, and from where in the upper one. Two textures for that would be too many: Macs allow 16 in a shader.
+uniform highp sampler3D ${Array.from({ length: VOLUMES }, (_, i) => `light${i}`).join(', ')};
+const vec3 HALF_UP = vec3(1.0, 1.0, 0.5);
 /** How far p is inside box i, from 0 at its skin to 1, and where that is in its texture. */
 float within(int i, vec3 p, out vec3 q) {
   vec3 lo = volumeLo[i].xyz, hi = volumeHi[i].xyz, n = volumeMany[i].xyz;
@@ -56,7 +58,7 @@ float within(int i, vec3 p, out vec3 q) {
 /** The mean light in the air, and where it comes from. */
 bool airLight(vec3 p, out vec3 mean, out vec3 way) {
   vec3 q; float w; mean = vec3(0.0); way = vec3(0.0); float all = 0.0;
-  ${each((i) => `if (all < 0.999) { w = within(${i}, p, q); if (w > 0.0) { w *= 1.0 - all; mean += texture(lightA${i}, q).rgb * w; way += texture(lightB${i}, q).rgb * w; all += w; } }`, [1, 2, 3, 0])}
+  ${each((i) => `if (all < 0.999) { w = within(${i}, p, q); if (w > 0.0) { w *= 1.0 - all; q *= HALF_UP; mean += texture(light${i}, q).rgb * w; way += texture(light${i}, q + vec3(0.0, 0.0, 0.5)).rgb * w; all += w; } }`, [1, 2, 3, 0])}
   if (all <= 0.0) return false;
   if (all < 0.999) { vec3 w_; vec3 c = cityGlow(p, w_); mean += c * (1.0 - all); way += w_ * (1.0 - all); }
   mean = max(mean, 1e-5);

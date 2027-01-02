@@ -14,11 +14,11 @@ const TALL = 7;
 /** Steps of what isn't level. */
 const STEPS = 0.5;
 /** How far walls stand out from their glass, so that one meets the steel and the brick and not the pane behind them. */
-const OUT: Record<string, number> = { loop: 0.62, crown: 0.45 };
+const OUT: Record<string, number> = { loop: 0.62, crown: 0.45, halo: 0.45 };
 /** Parts that give way, and those that are only a stem for whoever walks into them. */
-const SOFT = /grass|tuft|leaf|wash|lantern|car|bush|flood|spot|tube|palm/, STEM = /tree/;
-/** Steel in front of glass, which the wall already reaches. */
-const SKIN = new Set(['net', 'glazing']);
+const SOFT = /grass|tuft|leaf|wash|lantern|car|bush|flood|spot|tube|palm|reed|^up$/, STEM = /tree|maple|pine/;
+/** Steel in front of glass, which the wall already reaches, and water. */
+const SKIN = new Set(['net', 'glazing', 'pool', 'basin']);
 
 for (const id of process.argv.slice(2)) {
   const l = LANDMARKS.find((q) => q.id === id)!;

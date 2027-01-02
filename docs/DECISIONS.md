@@ -2,6 +2,9 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The player's hands have the size of a real adult's,** 2027-01-02. Alex found them thin and "marfanoid". The old ones were as long as a man's with fingers thinner than the average woman's, and a wrist of 45 mm where real ones have about 60. Now they are a lean man's, a little under the average of Greiner 1992, and every size is a number in `LONG`, `THICK`, `GIRTH` and `BROAD` in `tools/hand.py`. After a change there, run it and then `node tools/grip/run.ts solve`
+- **A fist has its thumb outside,** 2027-01-02. It was caught under the fingers. `fist` in `src/render/hands.ts`
+- **The edge of a wide screen stretches hands only half as much,** 2027-01-02. At 21:9 the flat picture made what lies sideways at the edge up to 40% longer, so fingers there grew. Hands on a gun keep their size. To undo: let `unstretched` in `src/render/hands.ts` return 1
 - **The Vault stands in the Old Battery, and the story goes there,** 2027-01-02. Alex's new story has a government that takes people with magic away and studies them. Of the ten structures for the districts this one was made for that. Its rooms are kind and its doors have no handle inside, because the agent who believes in it shouldn't be lying. Alex hasn't picked among the ten yet. Undo: take `vault` out of `OUTER` in `src/content/mile/lots.ts`, and the four houses are back
 - **Your own color is the only magenta one among 1,900 drawers,** 2027-01-02. So one sees it from the foot of the shaft and needs no marker. Undo `OWN` in `tools/landmarks/towers/vault.ts`
 - **Your drawer speaks whenever you find it,** also before anybody told you of the Vault, 2027-01-02. Coming within reach is enough, no button. Mako tries to keep you out, which is the best reason to go. Undo `tower`, `hall`, `drawer` and `dead-line` in `src/content/story.ts`

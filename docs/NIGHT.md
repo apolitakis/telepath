@@ -14,7 +14,7 @@ No way of making things won everything, so each does what it was best at.
 |---|---|---|
 | Towers, skyline, signs, big screen, smog, wet ground | `grow` | Endless variety from a seed, sharp at any distance, nothing to download |
 | People | `scan` | Measured bodies and real skin. Faces from code were dolls |
-| The player's hands | Measured hand, skin worked out line by line (`tools/hand.py`) | You look at them all the time |
+| The player's hands | Measured hand, every part at the size of a real adult's, skin worked out line by line (`tools/hand.py`) | You look at them all the time |
 | Things you walk past: coolers, pipes, gun, machines, scooters, stalls | `forge`, by the loop below | Dents, screws and labels make a street real, and only the loop gives them |
 | Walls, ground and floors of the map | Photographed surfaces, Poly Haven (`tools/surfaces.py`) | Real at half a meter |
 | Light | Our own baker, `tools/bake.ts` | Signs color the walls they hang on, two bounces deep |

@@ -1,4 +1,4 @@
-import { BufferGeometry, DynamicDrawUsage, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MultiplyBlending, PlaneGeometry, Quaternion, ShaderMaterial, Sphere, Vector3, type Frustum } from 'three';
+import { BufferGeometry, DynamicDrawUsage, Euler, Group, InstancedBufferAttribute, InstancedMesh, Material, Matrix4, MultiplyBlending, PlaneGeometry, Quaternion, ShaderMaterial, Sphere, Vector3, type Frustum } from 'three';
 import type { Bird, Birds } from '../sim/birds.ts';
 import { thing } from './things.ts';
 
@@ -134,10 +134,10 @@ const darkness = (): ShaderMaterial => new ShaderMaterial({
 });
 
 function painted(from: ShaderMaterial, kind: (typeof BIRDS)[number]): ShaderMaterial {
-  const m = from.clone();
-  // The same pictures as everybody's, not copies of them.
-  m.uniforms = from.uniforms;
-  m.uniformsGroups = from.uniformsGroups;
+  // The same pictures as everybody's, not copies of them, which `clone` would make.
+  const { defines, uniforms, uniformsGroups, glslVersion } = from, m = new ShaderMaterial();
+  Material.prototype.copy.call(m, from);
+  Object.assign(m, { defines: { ...defines }, uniforms, uniformsGroups, glslVersion });
   m.vertexShader = from.vertexShader.replace('varying vec2 vUv;', `varying vec2 vUv;${PARS}`).replace('#ifdef USE_INSTANCING', `vLook = act.w;${MOVE[kind]}\n    #ifdef USE_INSTANCING`);
   m.fragmentShader = from.fragmentShader.replace('varying vec2 vUv;', 'varying vec2 vUv;\n  varying float vLook;').replace('color *= t.rgb;', COAT);
   return m;

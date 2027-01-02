@@ -20,11 +20,11 @@ def chair(w, x, z, turn, tone, back=True):
         w.tube('pipe', [(-0.190, 0.80, 0.25), (0.190, 0.80, 0.25)], 0.0105, 12); w.tube('pipe', [(-0.207, 0.16, -0.12), (0.207, 0.16, -0.12)], 0.007, 10); w.tube('pipe', [(-0.188, 0.16, 0.10), (0.188, 0.16, 0.10)], 0.007, 10)
         with w.push(move(0, 0.455, -0.01) @ rot_x(-2)):
             with w.push(rot_x(-90)):
-                w.extrude('leather' + tone, rounded(0.40, 0.38, 0.05, 6), -0.004, 0.030, 0.012)
+                w.extrude('rubber' + tone, rounded(0.40, 0.38, 0.05, 6), -0.004, 0.030, 0.012)
             w.box('steel', -0.19, -0.014, -0.18, 0.19, -0.002, 0.18, 0.003)
         if back:
             with w.push(move(0, 0.71, 0.212) @ rot_x(25)):
-                w.extrude('leather' + tone, rounded(0.37, 0.17, 0.03, 6), -0.012, 0.012, 0.009)
+                w.extrude('rubber' + tone, rounded(0.37, 0.17, 0.03, 6), -0.012, 0.012, 0.009)
 
 
 def sheet(me, w, x, z, turn, a, b, ground, rows, mat='plate', y=0.0006):
@@ -51,7 +51,7 @@ def fill(me, w):
             x = (u - 0.5) * (0.42 + 0.05 * np.abs(s)); drop = 0.50 * down * 0.8
             z = np.where(s > 0, 0.268 + 0.022 * np.abs(s), 0.25 - 0.515 * drop - 0.030 * np.clip(np.abs(s) * 6, 0, 1) - 0.012 * np.abs(s))
             return np.stack([x + 0.006 * np.sin(t * 21), 0.818 + 0.004 * over - 0.50 * down * 0.8, z + 0.010 * np.sin(u * 26 + s) * np.abs(s) * np.where(s > 0, 1, 0.6)], 1)
-        w.grid('knit#b8864a', (1, 0, 0), (0, 0, 0), (1, 1, 0), 40, 50, bend=lambda p, u, t: wool(p, 1 - u, t)); w.twin('knit#b8864a', 0.004)
+        w.grid('cloth#b8864a', (1, 0, 0), (0, 0, 0), (1, 1, 0), 40, 50, bend=lambda p, u, t: wool(p, 1 - u, t)); w.twin('cloth#b8864a', 0.004)
     # a lunch box, one corner eaten, chopsticks laid across, tea gone cold
     with w.push(move(-0.50, Y, -0.24) @ rot_y(8)):
         m_.tray(w, 'lacquer#1a1012', -0.115, 0.115, -0.085, 0.085, high=0.045, thick=0.005); w.box('lacquer#8a1a14', -0.110, 0.006, -0.080, 0.110, 0.008, 0.080)

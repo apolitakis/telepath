@@ -30,7 +30,6 @@ export const dayPictures = {
   dayOpen: { value: null as Data3DTexture | null },
 };
 
-const SIDE = 4096;
 /** For shaders that don't have the shared block of render/light.ts. */
 export const DAY_PLAIN = 'uniform vec3 dayWay, daySun, dayTop, dayLow, dayGlow, dayBack; uniform vec4 dayHow, dayAt, dayMany; uniform mat4 dayTo;';
 
@@ -94,8 +93,8 @@ export class Day {
   hour = 22;
   /** How thick the smog is against the usual. */
   smog = 1;
-  /** How far the sun moves, in radians, before shadows are drawn again. */
-  step = 0.0012;
+  /** Sharpness of the sun's shadows, 0 to 2. */
+  level = 1;
   private shown = -1;
   private shownSmog = -1;
   private readonly camera = new OrthographicCamera();
@@ -113,6 +112,10 @@ export class Day {
     dayPictures.dayOpen.value = dark;
   }
 
+  /** How far the sun moves, in radians, before its shadows are drawn again. */
+  get step(): number {
+    return [0.006, 0.0015, 0.0006][this.level];
+  }
   get up(): boolean {
     return dayPlain.daySun.value.r > 0.002;
   }
@@ -156,13 +159,17 @@ export class Day {
   /** Draws the shadows again when the sun has moved far enough since the last time. */
   cast(renderer: WebGLRenderer): boolean {
     const way = dayPlain.dayWay.value;
-    if (!this.up || this.drawn.dot(way) > Math.cos(this.step)) return false;
+    // Two more pictures of the whole city each time, so slow computers see the shadows move in larger steps.
+    const side = [2048, 4096, 8192][this.level];
+    const sharp = this.target?.width === side;
+    if (!this.up || (sharp && this.drawn.dot(way) > Math.cos(this.step))) return false;
     this.drawn.copy(way);
-    if (!this.target) {
-      const depthTexture = new DepthTexture(SIDE, SIDE, UnsignedIntType);
+    if (!sharp) {
+      this.target?.dispose();
+      const depthTexture = new DepthTexture(side, side, UnsignedIntType);
       depthTexture.compareFunction = LessEqualCompare;
       depthTexture.minFilter = depthTexture.magFilter = LinearFilter;
-      this.target = new WebGLRenderTarget(SIDE, SIDE, { depthTexture, minFilter: NearestFilter, magFilter: NearestFilter });
+      this.target = new WebGLRenderTarget(side, side, { depthTexture, minFilter: NearestFilter, magFilter: NearestFilter });
       dayPictures.dayShade.value = depthTexture;
     }
     const { camera, reach, middle } = this;
@@ -194,7 +201,9 @@ export class Day {
       if (q[0] > 0 && q[1] > 0 && q[2] > 0 && q[0] < w && q[1] < h && q[2] < d) open = this.open[(((nz + 1 + Math.floor(q[2])) * this.size[1] + Math.floor(q[1])) * this.size[0] + Math.floor(q[0])) * 4];
     }
     if (open < 0) open = this.open[((clamp((z - at.y) / at.z, nz) * this.size[1] + clamp(Math.sqrt(Math.max(0, (y - 1.5) / at.w)) * (ny - 1) + 0.5, ny)) * this.size[0] + clamp((x - at.x) / at.z, nx)) * 4];
-    return (open / 128) * ((dayLow.value.g + dayTop.value.g) * 0.5 + daySun.value.g * 0.3) + dayLow.value.g * 0.12;
+    const bright = (open / 128) * ((dayLow.value.g + dayTop.value.g) * 0.5 + daySun.value.g * 0.3) + dayLow.value.g * 0.12;
+    // Eyes open further at the bottom of a deep street than on a roof, or noon would be dusk down there.
+    return (bright * bright) / (bright + 0.35);
   }
   private size: [number, number] = [1, 1];
   private own: Area['grids'] = [];

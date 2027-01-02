@@ -162,6 +162,7 @@ export class View {
   /** The hour has changed since the last picture, and the sun's shadows have moved. */
   private turned = false;
   private shady = false;
+  private rest = 0;
   private warmed = false;
   private readonly seen = new Frustum();
   private readonly reach = new Matrix4();
@@ -305,6 +306,9 @@ export class View {
       this.sun.forget();
       this.echo = 0;
     }
+    // Each side is another picture of the whole city, so there are frames in between.
+    if (++this.rest < [20, 5, 2][this.settings.water]) return;
+    this.rest = 0;
     const keep = [...stage.standing, this.day];
     const face = this.echo % 6;
     if (this.echo < 6) stage.city!.lookAround(this.renderer, this.scene, keep, [512, 1024, 2048][this.settings.detail], face);
@@ -455,10 +459,11 @@ export class View {
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
     this.hours.smog = [0.5, 1, 1.8][this.settings.smog];
+    if (this.hours.level !== this.settings.shade) [this.hours.level, this.turned] = [this.settings.shade, true];
     if (this.hours.turn(this.night)) this.turned = true;
     const { x: day, y: lamps } = dayPlain.dayHow.value;
     const dim = this.sun.brightness(eyes.x, eyes.y, eyes.z) * (1 - day * (1 - lamps)) + this.hours.brightness(eyes.x, eyes.y, eyes.z);
-    const want = Math.max(this.eyes * (1.45 - 0.75 * day), Math.min(this.night ? 2.6 : 1.9, this.eyes / Math.max(this.night ? 0.08 : 0.12, dim)));
+    const want = Math.max(this.eyes * 1.45 * (1 - day) + 1.15 * day, Math.min(this.night ? 2.6 : 1.9, this.eyes / Math.max(this.night ? 0.08 : 0.12, dim)));
     const passed = Math.max(0, Math.min(0.1, seconds - this.seconds));
     this.open += (want - this.open) * (this.seconds < 0 ? 1 : 1 - Math.exp(-passed * quick * 2.2));
     this.seconds = seconds;

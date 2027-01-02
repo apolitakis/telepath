@@ -65,7 +65,7 @@ function cups(m: Mason): void {
       else walls(m, a, b, y + 0.8, y + FLOOR, { bay: 1.5, floor: FLOOR - 0.8, kind: 0, seed: 50 + c, awake: 0.52, far: 1, wall: 0x2c4a40, post: 0.045, slab: 0.03, deep: 7 }, f);
     }
     m.section('cups', 1e9, 2.6, () => {
-      for (let f = 0; f < CUP / FLOOR; f++) { const y = y0 + f * FLOOR, r = at(y) + 0.2; if (open) m.use('steel', 0x9ab0a4, { dirt: 0.08 }).slab(notched(r), y - 0.1, y + 0.25, [notched(r - 0.5)]); else m.use('painted', 0x3c6a58, { metal: 0.4, dirt: 0.15 }).slab(notched(r), y - 0.1, y + 0.8); }
+      for (let f = 0; f < CUP / FLOOR; f++) { const y = y0 + f * FLOOR, r = at(y) + 0.2; if (open) m.use('steel', 0x9ab0a4, { dirt: 0.08 }).slab(notched(r), y - 0.1, y + 0.25, [notched(r - 0.5)]); else m.use('painted', 0x3c6a58, { metal: 0.4, dirt: 0.15 }).slab(notched(r), y - (f ? 0.1 : 0.14), y + 0.8); }
       for (let i = 0; i < 4; i++) m.put(0, 0, 0, i * 90, () => { for (let k = -5; k <= 5; k++) m.use('steel', 0x9ab0a4, { dirt: 0.1 }).beam([k * 1.9 * 0.97, y0, at(y0) + 0.28], [k * 1.9 * 1.1, y0 + CUP, at(y0 + CUP) + 0.28], 0.14, 0.4, 0, 0); });
       // The lip: a roof that sticks out, with a band of light under it.
       const r = at(y0 + CUP);
@@ -131,8 +131,8 @@ function hall(m: Mason): void {
   for (let i = 0; i < 20; i++) { const j = (i + 1) % 20, n = Math.max(1, Math.round(Math.hypot(low[j][0] - low[i][0], low[j][1] - low[i][1]) / 3)); for (let k = 0; k < n; k++) { const mix = (u: P2, v: P2, t: number): P2 => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t], [p, q, p1, q1] = [mix(low[i], low[j], k / n), mix(low[i], low[j], (k + 1) / n), mix(up[i], up[j], k / n), mix(up[i], up[j], (k + 1) / n)], door = Math.abs(p[1]) > 24 && Math.abs(p[0] + q[0]) < 8, foot = door ? 3.35 : 0.05; m.pane([p[0], foot, p[1]], [q[0], foot, q[1]], [q1[0], 11.9, q1[1]], [p1[0], 11.9, p1[1]]); m.section('hall', 400, 1.6, () => { m.use('paint', 0xb08c48, { metal: 0.9, rough: 0.5, dirt: 0.05 }).beam([p[0], 0, p[1]], [p1[0], 11.9, p1[1]], 0.09, 0.3, 0, 0).beam([p[0], 3.35, p[1]], [q[0], 3.35, q[1]], 0.08, 0.1, 0, 0); }); } }
   for (const s of [-1, 1]) for (const x of [-2.5, 2.5]) m.copy('drum', x, 0.03, s * 24.9);
   m.section('hall', 400, 0.9, () => {
-    m.use('marble', 0x98aca0, { kind: 'polished', dirt: 0.02 }).plate(low, 0.03); m.use('marble', 0x1c2c24, { kind: 'polished', dirt: 0 }).plate(circle(7.6, 64, 0, 15), 0.036, [circle(6.9, 64, 0, 15)]).plate(rect(-2.4, 12.6, 2.4, 17.4), 0.036, [rect(-1.8, 13.2, 1.8, 16.8)]); m.use('paint', 0xc89a48, { metal: 0.9, rough: 0.5, dirt: 0 }).plate(circle(6.9, 64, 0, 15), 0.034, [circle(6.75, 64, 0, 15)]);
-    m.use('veneer', 0xb08850, { dirt: 0 }).plate(notched(footAt(12), 0.1), 11.9, [], false);
+    m.use('marble', 0x98aca0, { kind: 'polished', dirt: 0.02 }).plate(low, 0.03); m.use('marble', 0x1c2c24, { kind: 'polished', dirt: 0 }).plate(circle(7.6, 64, 0, 15), 0.045, [circle(6.9, 64, 0, 15)]).plate(rect(-2.4, 12.6, 2.4, 17.4), 0.045, [rect(-1.8, 13.2, 1.8, 16.8)]); m.use('paint', 0xc89a48, { metal: 0.9, rough: 0.5, dirt: 0 }).plate(circle(6.9, 64, 0, 15), 0.045, [circle(6.75, 64, 0, 15)]);
+    m.use('veneer', 0xb08850, { dirt: 0 }).plate(notched(footAt(12), 0.1), 11.86, [], false);
     for (let i = 0; i < 9; i++) for (let k = 0; k < 9; k++) { const [x, z] = [-20 + i * 5, -20 + k * 5]; if (Math.abs(x) < 9 && Math.abs(z) < 9) continue; m.light(0xfff0d8, 8, 40).plate(circle(0.17, 10, x, z), 11.89, [], false); }
     m.use('granite', 0x2c4a3c, { dirt: 0, rough: 0.8 }).wall(notched(8.6), 0, 11.9); m.light(JADE, 3, 2.5).slab(notched(8.66), 0.06, 0.12).slab(notched(8.66), 3.2, 3.28);
     for (let i = 0; i < 4; i++) m.put(0, 0, 0, i * 90, () => { m.use('paint', 0xc89a48, { metal: 0.9, rough: 0.45, dirt: 0 }); for (let k = -6; k <= 6; k++) m.box(k * 0.42 - 0.05, 3.5, 8.6, k * 0.42 + 0.05, 11.8, 8.74, 0, 'zyY'); });

@@ -202,7 +202,7 @@ export function growSigns(renderer: WebGLRenderer, signs: readonly Sign[]): Sign
     g.setIndex(index);
     object.add(new Mesh(g, new ShaderMaterial({
       glslVersion: GLSL3, uniforms: Object.assign(uniforms, { map: { value: paper } }),
-      vertexShader: 'in float power; out vec3 vWorld; out vec2 vUv; out float vPower; void main() { vUv = uv; vPower = power; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      vertexShader: 'in float power; out vec3 vWorld; out vec2 vUv; out float vPower; void main() { vUv = uv; vPower = power; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
       fragmentShader: /* glsl */ `${base(true)} in vec3 vWorld; in vec2 vUv; in float vPower; uniform sampler2D map;
         void main() {
           vec4 weather = texture(rain, vec2(vWorld.x + vWorld.z, vWorld.y) / 3.0); weather.rgb *= weather.rgb;
@@ -268,7 +268,7 @@ export function growScreen(renderer: WebGLRenderer, at: [number, number, number]
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const object = new Mesh(g, new ShaderMaterial({
     glslVersion: GLSL3, uniforms: { ...mileUniforms, map: { value: shown.texture }, rain: { value: rain.texture }, seconds: { value: 0 }, squeeze: { value: 0 } },
-    vertexShader: 'out vec3 vWorld; out vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'out vec3 vWorld; out vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
     fragmentShader: /* glsl */ `${base(true)} in vec3 vWorld; in vec2 vUv; uniform sampler2D map;
       void main() {
         const vec2 DOTS = vec2(${dots[0]}.0, ${dots[1]}.0);

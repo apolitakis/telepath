@@ -43,7 +43,7 @@ export class Ribbons {
         void main() {
           vPaint = paint;
           vAlong = along;
-          gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         varying vec4 vPaint, vAlong;
@@ -125,7 +125,7 @@ export class Shards {
           vec4 p = instanceMatrix * vec4(position, 1.0);
           vN = mat3(instanceMatrix) * normal;
           vLook = cameraPosition - p.xyz;
-          gl_Position = projectionMatrix * viewMatrix * p;
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p.xyz - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         varying vec4 vPaint;

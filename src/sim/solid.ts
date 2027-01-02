@@ -25,6 +25,13 @@ export interface Hit {
   box: Box;
 }
 
+/** How high a box is at a place, or at the place on it that is closest. */
+export function topAt(b: Box, x: number, z: number): number {
+  if (!b.tilt) return b.y1;
+  const [u, w] = b.tilt;
+  return b.y1 + u * (Math.max(b.x0, Math.min(x, b.x1)) - (u > 0 ? b.x1 : b.x0)) + w * (Math.max(b.z0, Math.min(z, b.z1)) - (w > 0 ? b.z1 : b.z0));
+}
+
 /** Boxes by the squares of ground they stand on. */
 class Grid {
   private readonly boxes: readonly Box[];
@@ -148,7 +155,7 @@ export class Space {
   /** Whether an upright cylinder has room here. */
   fits(x: number, y: number, z: number, r: number, h: number, doors = true): boolean {
     for (const b of this.around(x - r, z - r, x + r, z + r, doors)) {
-      if (b.y1 <= y + EPS || b.y0 >= y + h - EPS) continue;
+      if (topAt(b, x, z) <= y + EPS || b.y0 >= y + h - EPS) continue;
       if (gap2(b, x, z) < r * r - EPS) return false;
     }
     return true;
@@ -157,7 +164,10 @@ export class Space {
   /** The highest surface under a cylinder that is no higher than `y`, or -Infinity. */
   floor(x: number, y: number, z: number, r: number): number {
     let top = -Infinity;
-    for (const b of this.around(x - r, z - r, x + r, z + r)) if (b.y1 <= y + EPS && b.y1 > top && gap2(b, x, z) < r * r - EPS) top = b.y1;
+    for (const b of this.around(x - r, z - r, x + r, z + r)) {
+      const high = topAt(b, x, z);
+      if (high <= y + EPS && high > top && gap2(b, x, z) < r * r - EPS) top = high;
+    }
     return top;
   }
 
@@ -219,6 +229,18 @@ export class Space {
           if (lo >= hi) return;
         }
       }
+      if (b.tilt) {
+        // What is over its leaning top is not inside it.
+        const [u, w] = b.tilt, over = y - b.y1 - u * (x - (u > 0 ? b.x1 : b.x0)) - w * (z - (w > 0 ? b.z1 : b.z0)), into = dy - u * dx - w * dz;
+        if (Math.abs(into) < 1e-9) {
+          if (over >= 0) return;
+        } else if (into > 0) hi = Math.min(hi, -over / into);
+        else if (-over / into > lo) {
+          lo = -over / into;
+          a = 4;
+        }
+        if (lo >= hi) return;
+      }
       if (lo <= 0 || lo >= best) return;
       best = lo;
       found = b;
@@ -230,6 +252,10 @@ export class Space {
     for (const door of this.doors) if (door.swing < 0.6) test(door.box);
     if (!throughClear) for (const b of this.movers) test(b);
     if (!found) return null;
+    if (axis === 4) {
+      const [u, w] = (found as Box).tilt!, l = Math.sqrt(1 + u * u + w * w);
+      return { t: best, nx: -u / l, ny: 1 / l, nz: -w / l, box: found };
+    }
     const side = (k: number, d: number): number => (axis === k ? -Math.sign(d) : 0);
     return axis === 3 ? { t: best, nx: fx, ny: 0, nz: fz, box: found } : { t: best, nx: side(0, dx), ny: side(1, dy), nz: side(2, dz), box: found };
   }
@@ -339,7 +365,7 @@ export function pushOut(space: Space, b: Body, reach: number): void {
     let deepest = EPS;
     let [px, pz] = [0, 0];
     for (const w of space.around(b.x - b.r, b.z - b.r, b.x + b.r, b.z + b.r)) {
-      if (w.y1 <= b.y + reach || w.y0 >= b.y + b.h - EPS) continue;
+      if (topAt(w, b.x, b.z) <= b.y + reach || w.y0 >= b.y + b.h - EPS) continue;
       const within = w.plan ? rim(w.plan, b.x, b.z) : false;
       const qx = w.plan ? edge.x : Math.max(w.x0, Math.min(b.x, w.x1));
       const qz = w.plan ? edge.z : Math.max(w.z0, Math.min(b.z, w.z1));

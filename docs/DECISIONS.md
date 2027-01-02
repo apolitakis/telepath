@@ -466,3 +466,17 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Finding changes a street for good,** as a filter over its own colors. Alex ruled out paint that stays
 - **Lightning goes from person to person,** never from the hand, and carries the feeling along
 - **Saved twice,** in the browser and on the private page, since Alex plays on two computers
+
+**Notes from playing offline,** 2027-01-02. Alex left clips from the PC with the 5090. The headlights went to the performance pass, these are the other glitches
+
+- **Roofs and ramps are slopes now.** The rules knew only upright boxes, so a leaning roof was stairs of 25 cm. A box can have a leaning top now. That also makes the spiral ramp in Tollgate walkable
+- **The white thing in The Twist is a bridge again.** Up close it was a blank plank with paper-white leaves the size of a door. It has a wooden deck, stone edges and warm lines of light, and the leaves are smaller and turn from gold to silver on their way up. Undo in `tools/landmarks/towers/twist.ts`
+- **Six towers had floors lying in one plane,** not only White Sail's carpet. `tools/landmarks/flicker.ts` finds them
+- **The rings of landing pads keep two pixels of width** however far away they are, and pale as much as they grow
+- **Steel far from the middle of the map** compared pixels by numbers that were too coarse there. Relief finer than a pixel now blurs what is mirrored instead of sparkling
+- **A broken pixel turns black before the glow sees it.** One of them could bloom into a white blob on Windows, and never did in the cloud
+- **Street trees have bark with furrows,** twice as fine as before, at the same number of triangles
+- **Nothing far from the crossing shakes anymore.** Shaders counted every corner from the middle of the map. Three kilometers out that is half a millimeter off, more than a label's height over its parcel, so labels came and went with every step. They count from the eye now, see `docs/WORLD.md`
+- **Puddles on high roofs mirror the sky.** They showed a picture taken 16 m over the crossing, so towers stood in them that aren't there
+- **The red bridge spans the whole pond** and its ends stand on the path. Its legs stand in the water, and the middle is high enough to go under
+- **Where guards think you are isn't shown.** Alex: "more distracting than helpful right now I would remove for now". Last Known Position on the Gameplay tab brings it back, and `start: 1` at `known` in `src/app/settings.ts` does for everybody

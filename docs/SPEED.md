@@ -72,12 +72,14 @@ The options that came with it:
 | A person's shadow is one draw, with a sixth of the triangles past 12 m, and nobody outside the sun's picture is drawn into it | `outlinesOf` in `src/render/real.ts`, `inSunPicture` in `light.ts` | Shadow pass at the street corner: 359 draws to 40 |
 | A far person is one draw in the picture and the reflection, in three weights by distance | `wholesOf` and `ONE` in `src/render/real.ts` | A street of the mile: 1,889 draws to 961. On the M5 Pro 6% more frames at full size, 24% at a small picture |
 
+| The scene is walked once a frame when the reflection has just walked it | `draw` in `src/render/view.ts` | Script on a street of the mile: 5.7 ms to 5.1. With the crowd's draws it was 8.5 ms the day before |
+
 ## What is left, by what it would give
 
 1. **Lighter models in the reflection.** It draws everything at the weight of the picture, 7.6 to 11.3 million triangles, and wet ground blurs it. Needs lists of its own for props and towers, which today share one list with the picture, so each pass also draws what only the other one sees
 2. **Softening that shrinks reflections and haze light before the picture.** It changes what the game does by default, so it waits for Alex
 3. **A first start that picks the level from the name of the graphics chip.** Also a default, also waits
-4. **Walking the scene once a frame** and sending lamp lists once instead of with every draw: 3.5 to 4 ms of script. Nothing on the Mac, tried. About a third of the processor's time on the 5090
+4. **Lamp lists sent once a frame** instead of with every draw, and whatever never moves left out of the walk through the scene: 2 to 3 ms of script. Nothing on the Mac, whose chip is the limit, but the 5090's crossing waits for the processor
 5. **No reflection when no wet ground is in view:** looking up, dry rooms
 6. **Model data kept packed** as the files have it, 16 bits instead of 32
 7. **Steady pacing on 120 Hz screens.** At 25 ms a frame the screen alternates between two and three refreshes

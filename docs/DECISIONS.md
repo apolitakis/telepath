@@ -340,6 +340,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Two thirds are things we already had,** from the Registry and the roofs, so the page holds only ten new files
 - **Nothing stands in the ways in:** the pipe to the west window, the plank from the workshop, the duct, both doors upstairs. The thief of `tests/break-in.test.ts` still gets through with every kit
 - **The plain blocks on the roofs are machines now,** with the same size, so every climb works as before
+- **Felt screens stand between the desks upstairs.** They hide somebody who crouches, and nobody who stands
+- **The test of a lie that sends a guard away now plays eight times.** It rested on one throw of the dice: before this change five of sixteen failed it, after it three
 
 ## 2 January 2027: a limit for video memory
 

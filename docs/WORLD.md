@@ -52,6 +52,8 @@ The house rules for the city, asked for by Alex on 1 January 2027. They come fro
 - On a sign, both languages share the space: large in one, small in the other. A little over half lead with Japanese
 - New characters need `python tools/letters/bake.py <folder of fonts>` again, which puts them into `screen/letters.webp`
 
+**On entering:** `partAt` names the place you are in, and `src/app/arrivals.ts` says when to show it: after 0.8 seconds there, and not again until you were away for a minute. A new district or quarter needs nothing but a name of its own in both languages. The setting is Area Names.
+
 ## Rules for building it
 
 1. **The same place, the same city.** A tile follows from its column and row through `dice`. No clock, no `Math.random`, no memory of what stood there

@@ -150,7 +150,9 @@ export class CityMap {
     return { name: { en: pin.name, ja: 'タイムトライアル' }, what: pin.line, where: this.chart.street(pin.x, pin.z), district: partAt(pin.x, pin.z), x: pin.x, z: pin.z, pin };
   }
   private zoom(by: number, [u, v]: readonly [number, number]): void {
-    const next = Math.min(NEAR * this.ui, Math.max(WIDE * this.ui, this.scale * by));
+    // All of the city fits, on a small window too.
+    const all = Math.min(this.canvas.width, this.canvas.height) / (this.chart.half * 2.12);
+    const next = Math.min(NEAR * this.ui, Math.max(Math.min(WIDE * this.ui, all), this.scale * by));
     const [a, b] = [u - this.canvas.width / 2, v - this.canvas.height / 2];
     this.x += a / this.scale - a / next;
     this.z += b / this.scale - b / next;

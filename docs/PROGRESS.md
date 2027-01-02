@@ -48,7 +48,7 @@
 
 **The page with the landmarks:** https://claude.ai/artifact/1oytYfJ23pCNrBVAzPUJsV, private to Alex. `node tools/landmarks/ship.ts` makes its files, and whoever works on the landmarks updates it.
 
-**The page with the map:** MAP_URL, private to Alex. `npm run map` makes `out/map/index.html`, and whoever changes the city updates it.
+**The page with the map:** https://claude.ai/artifact/CieGpWdQFAwNMm32moNtwp, private to Alex. `npm run map` makes `out/map/index.html`, and whoever changes the city updates it.
 
 **The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, the guns in three places beside the old ones, minds and Spike in versions, see `docs/SOUND.md`.
 

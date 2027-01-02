@@ -102,7 +102,7 @@ Six kinds fly, all from the sixties to the eighties with turbines where the whee
 | Kinds, paints, and where each car is at any second | `src/content/traffic.ts`. Everything follows from the clock `world.sky` plus the ticks, so the picture and the rules agree without telling each other |
 | Lanes | `mileLanes()` in `src/content/mile/index.ts`, `LANES` in `district-city.ts` and `night.ts` |
 | Who stands where | `src/content/mile/cars.ts`: curbs, lots, flat roofs, landing rings. `src/content/plaza-cars.ts` for the plaza |
-| Drawing | `src/render/traffic.ts`: four levels of detail for each kind, legs, soft dark on the ground, lamps that never get smaller than a pixel, and beams in the smog |
+| Drawing | `src/render/traffic.ts`: six levels of detail for each kind, legs, soft dark on the ground, lamps that never get smaller than a pixel, beams in the smog and light on the road. The beams are worked out from where a line of sight passes each lamp's own line, so they have no rim, and the road's light multiplies what is there. All three cost three draws for every car of the city together |
 | Paint and lacquer | `FLEET` in `src/render/real.ts` |
 
 A car that lands comes along its street, brakes, hovers, slides in under the street lamps, puts out its legs and turns its lights off. It's solid while it stands and never closes around somebody who is in its place. `tests/traffic.test.ts` flies every lane and every landing through the rules' own boxes, so a new tower in a lane fails there. The setting is Traffic Density.

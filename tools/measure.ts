@@ -52,7 +52,7 @@ try {
     });
     const size = asked ?? computer.screen;
     // The card's own clock is wrong in Chrome on a Mac, so only whole frames are counted.
-    const found = await page.evaluate((l) => window.bench(l), { ...load, levels, sizes: [size], dense: asked ? 1 : computer.dense, flights: [], timer: false });
+    const found = await page.evaluate((l) => window.bench(l), { ...load, places: load.places.filter(({ swaps }) => !swaps), levels, sizes: [size], dense: asked ? 1 : computer.dense, flights: [], timer: false });
     for (const t of found) {
       tests.push({ ...t, seconds });
       console.log([t.map, t.place, t.level, t.drawn.join(' x '), `${t.fps.toFixed(0)} fps`, `slowest 1% ${t.low.toFixed(0)}`, `${t.calls} draws`, `${(t.triangles / 1e6).toFixed(1)} million triangles`].join(' | '));

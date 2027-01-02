@@ -103,6 +103,46 @@
           await run(1);
           await test(name, level, to, 2.5);
         }
+        // One option at a time. What nothing was changed for is measured before and after, since a computer gets slower as it warms up.
+        if (nth === 0 && level === load.levels[0]) for (const { name, at, swaps } of load.places) {
+          if (!swaps) continue;
+          stand(at);
+          game.step(2);
+          game.draw();
+          game.view.settle();
+          await run(1);
+          const first = out.length;
+          const plain = [];
+          // Some options let houses or shops be built again, which takes a while in the game and would count for the next one here.
+          const ready = async () => {
+            game.step(2);
+            game.draw();
+            game.view.settle();
+            await run(0.4);
+          };
+          const bare = async () => {
+            await ready();
+            await test(name, level, to, 1.6);
+            plain.push(out.pop().fps);
+          };
+          await bare();
+          for (const swap of load.swaps) {
+            const old = Object.fromEntries(Object.keys(swap.set).map((k) => [k, game.view.settings[k]]));
+            Object.assign(game.view.settings, swap.set);
+            const { view } = game, { traffic } = view.stage.city;
+            const gone = { lights: traffic.shining, cars: [traffic.group], people: [view.crowd.group, view.crowd.shade] }[swap.hide] ?? [];
+            // Hidden by a layer no camera sees, since the game itself switches `visible` all the time.
+            const all = gone.flatMap((o) => { const list = []; o.traverse((m) => list.push([m, m.layers.mask])); return list; });
+            for (const [m] of all) m.layers.mask = 1 << 30;
+            await ready();
+            await test(name, level, to, 1.6);
+            out.at(-1).swap = swap.name;
+            Object.assign(game.view.settings, old);
+            for (const [m, mask] of all) m.layers.mask = mask;
+          }
+          await bare();
+          out.slice(first).forEach((t, i, all) => (t.plain = plain[0] + ((plain[1] - plain[0]) * (i + 1)) / (all.length + 1)));
+        }
         for (const { name, seconds, path } of load.flights.filter(now)) {
           stand(path[0]);
           game.step(2);

@@ -1,24 +1,28 @@
-import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MultiplyBlending, Quaternion, ShaderMaterial, Sphere, Vector3, type Frustum, type Material } from 'three';
-import { COATS, FLYERS, KINDS_OF_FLYER, newPose, rideAt, ridesOf, stopAt, type FlyerId, type Landed, type Pose, type Stop } from '../content/traffic.ts';
+import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MultiplyBlending, OneFactor, Quaternion, ShaderMaterial, Sphere, SrcAlphaFactor, Vector3, type Frustum, type Material } from 'three';
+import { COATS, FLYERS, KINDS_OF_FLYER, newPose, rideAt, ridesOf, roughly, stopAt, type FlyerId, type Landed, type Pose, type Ride, type Stop } from '../content/traffic.ts';
 import type { Lane } from '../content/area.ts';
 import { driverPose, drivers } from '../content/streets.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
-import { dotOf, thing } from './things.ts';
+import { roughOf, thing } from './things.ts';
 import { wardrobe } from './wardrobe.ts';
 
 /**
- * Every flying car of the city, in the air and on the ground: its body in four levels of detail, its legs, the dark under it, its lamps, which are
+ * Every flying car of the city, in the air and on the ground: its body in six levels of detail, its legs, the dark under it, its lamps, which are
  * never too small to see, and what they light up in the smog. Where each one is comes from src/content/traffic.ts, and the models from tools/forge/flyer.py.
  */
 
-/** Meters from which on a car is drawn lighter, and lighter still, by the setting. */
-const FROM = [[6, 24, 70], [11, 42, 120], [16, 60, 170]] as const;
+/** Its levels of detail: three from its files, then about so many triangles. At the distances below a car is 90, 45 and 15 pixels long on a screen 1,440 high. */
+const LEVELS = ['', '-far', '-tiny', 3000, 500, 60] as const;
+/** Meters from which on a car is drawn in the next of them, by the setting. */
+const FROM = [[6, 20, 45, 100, 300], [11, 34, 70, 150, 420], [16, 60, 130, 260, 700]] as const;
 /** How far off one sees them at all. Lamps are seen farther than cars. */
-const SEEN = [420, 800, 1500] as const;
+const SEEN = [420, 1200, 1500] as const;
 /** How many of those in the air there are. Who has landed is solid, so they are always there. */
-const SHARE = [0.45, 0.75, 1] as const;
-/** Up to here they have legs, a shadow, and beams. */
+const SHARE = [0.3, 0.55, 1] as const;
+/** Up to here they have legs and a shadow. */
 const CLOSE = 90;
+/** Up to here their headlights show in the smog and on the road. */
+const SHINES = 170;
 
 /** A list that grows, and lies in the graphics card's memory as one attribute for several meshes. */
 class Rows {
@@ -44,7 +48,7 @@ function put(list: InstancedBufferAttribute['array'], i: number, a: number, b: n
 }
 
 interface Level { turns: Rows; coats: Rows; meshes: InstancedMesh[] }
-interface Car { kind: FlyerId; coat: number; move: ((time: number, out: Pose) => Pose) | null; /** In the air for good, so a lower setting may leave it out. */ share: number; /** A lane without an end. */ lane?: Lane; /** It drives on the road. */ road?: boolean; pose: Pose; turn: Matrix4; ball: Sphere; seed: number }
+interface Car { kind: FlyerId; coat: number; move: ((time: number, out: Pose) => Pose) | null; /** In the air for good, so a lower setting may leave it out. */ share: number; /** A lane without an end, and who it is on it. */ lane?: Lane; ride?: Ride; /** It drives on the road. */ road?: boolean; pose: Pose; turn: Matrix4; ball: Sphere; seed: number }
 
 const unit = new Vector3(1, 1, 1), at = new Vector3(), q = new Quaternion(), q1 = new Quaternion();
 const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
@@ -52,6 +56,8 @@ const leg = new Matrix4(), under = new Sphere();
 
 export class Traffic {
   readonly group = new Group();
+  /** All light that comes from cars, for measuring what it costs. */
+  readonly shining: Mesh[] = [];
   /** Seconds on the clock of the streets, or nothing where nobody drives on them. */
   street: number | null = null;
   private cars: Car[] = [];
@@ -65,8 +71,12 @@ export class Traffic {
   private readonly lampIs: Rows;
   private readonly darkAt: Rows;
   private readonly darkIs: Rows;
+  /** The same for the headlights of those nearby. */
+  private readonly beamAt: Rows;
+  private readonly beamIs: Rows;
   private readonly lamps: InstancedBufferGeometry;
   private readonly beams: InstancedBufferGeometry;
+  private readonly pools: InstancedBufferGeometry;
   private readonly shade: InstancedBufferGeometry;
 
   constructor(lanes: readonly Lane[], landed: readonly Landed[] = [], stops: readonly Stop[] = [], drive = false) {
@@ -78,14 +88,14 @@ export class Traffic {
       for (const { shape } of thing(kind)) box.union(new Box3().setFromBufferAttribute(shape.getAttribute('position') as BufferAttribute));
       this.middle.set(kind, box.isEmpty() ? new Sphere(new Vector3(0, 1, 0), 3) : box.getBoundingSphere(new Sphere()));
     }
-    ridesOf(lanes).forEach((r, i) => this.cars[this.cars.push(car(r.kind, r.coat, (time, out) => rideAt(r, time, out), ((i * 0.618034) % 1) + 1e-6)) - 1].lane = r.lane.open && r.lane);
+    ridesOf(lanes).forEach((r, i) => Object.assign(this.cars[this.cars.push(car(r.kind, r.coat, (time, out) => rideAt(r, time, out), ((i * 0.618034) % 1) + 1e-6)) - 1], r.lane.open && { lane: r.lane, ride: r }));
     for (const s of stops) this.cars.push(car(s.kind, s.coat, (time, out) => stopAt(s, time, out)));
     // Those on the road go by the lights, which have a clock of their own.
     if (drive) for (const d of drivers()) this.cars[this.cars.push(car(d.kind, d.coat, (_, out) => driverPose(d, this.street!, out))) - 1].road = true;
     this.add(landed);
     for (const kind of FLYERS) {
       const many = this.cars.reduce((n, c) => n + (c.kind === kind ? 1 : 0), 0) + (grows ? 700 : 0);
-      if (many) this.levels.set(kind, ['', '-far', '-tiny', '-dot'].map((end, i) => this.level(kind, end, i < 2 ? Math.min(many, 260) : many)));
+      if (many) this.levels.set(kind, LEVELS.map((how, i) => this.level(kind, how, i < 3 ? Math.min(many, 260) : many)));
     }
     this.legTurns = new Rows(16, 600);
     for (const { shape, material } of thing('carleg')) this.legs.push(this.mesh(shape, material, this.legTurns));
@@ -94,13 +104,16 @@ export class Traffic {
     this.lampIs = new Rows(4, all);
     this.darkAt = new Rows(4, 300);
     this.darkIs = new Rows(4, 300);
+    this.beamAt = new Rows(4, 400);
+    this.beamIs = new Rows(4, 400);
     const own = (g: InstancedBufferGeometry, where: Rows, what: Rows): InstancedBufferGeometry => {
       g.setAttribute('at', where.data);
       g.setAttribute('what', what.data);
       return g;
     };
     this.lamps = own(quads(5), this.lampAt, this.lampIs);
-    this.beams = own(cones(), this.lampAt, this.lampIs);
+    this.beams = own(hull(), this.beamAt, this.beamIs);
+    this.pools = own(quads(1), this.beamAt, this.beamIs);
     this.shade = own(quads(1), this.darkAt, this.darkIs);
     const sizes = FLYERS.map((kind) => KINDS_OF_FLYER[kind]);
     const list = (f: (k: (typeof sizes)[number]) => readonly number[]): string => sizes.map((k) => `vec3(${f(k).map((n) => n.toFixed(3)).join(', ')})`).join(', ');
@@ -108,11 +121,12 @@ export class Traffic {
       const vec3 HEAD[${sizes.length}] = vec3[${sizes.length}](${list((k) => k.head)});
       const vec3 TAIL[${sizes.length}] = vec3[${sizes.length}](${list((k) => k.tail)});
       const vec3 BEACON[${sizes.length}] = vec3[${sizes.length}](${list((k) => k.beacon)});`;
-    for (const [g, m] of [[this.shade, darkness()], [this.beams, beamPaint(KINDS)], [this.lamps, lampPaint(KINDS)]] as const) {
+    for (const [g, m] of [[this.shade, darkness()], [this.pools, poolPaint(KINDS)], [this.beams, beamPaint(KINDS)], [this.lamps, lampPaint(KINDS)]] as const) {
       const mesh = new Mesh(g, m);
       mesh.frustumCulled = false;
-      mesh.renderOrder = m.blending === MultiplyBlending ? 1 : 22;
+      mesh.renderOrder = m.polygonOffset ? 1 : 22;
       this.group.add(mesh);
+      if (g !== this.shade) this.shining.push(mesh);
     }
   }
 
@@ -130,9 +144,9 @@ export class Traffic {
     return () => void (this.cars = this.cars.filter((c) => !more.has(c)));
   }
 
-  private level(kind: FlyerId, end: string, room: number): Level {
+  private level(kind: FlyerId, how: (typeof LEVELS)[number], room: number): Level {
     const turns = new Rows(16, room), coats = new Rows(4, room);
-    const parts = end === '-dot' ? dotOf(kind).slice(0, 1) : thing(kind + end);
+    const parts = typeof how === 'string' ? thing(kind + how) : roughOf(kind, how).slice(0, how < 1000 ? 1 : 9);
     return { turns, coats, meshes: parts.map(({ shape, material }) => this.mesh(shape, material, turns, coats)) };
   }
 
@@ -163,8 +177,8 @@ export class Traffic {
   /** `time` is the city's own, in seconds. Without a camera's view, in every direction, for mirrors. `much` is the setting. */
   update(time: number, eye: Vector3, seen: Frustum | null, wet: number, much: number): void {
     for (const levels of this.levels.values()) for (const l of levels) l.turns.many = l.coats.many = 0;
-    this.legTurns.many = this.lampAt.many = this.lampIs.many = this.darkAt.many = this.darkIs.many = 0;
-    const [near, far, tiny] = FROM[much];
+    this.legTurns.many = this.lampAt.many = this.lampIs.many = this.darkAt.many = this.darkIs.many = this.beamAt.many = this.beamIs.many = 0;
+    const from = FROM[much];
     for (const c of this.cars) {
       if (c.share > SHARE[much] || (c.road && this.street === null)) continue;
       const { pose, ball, kind, lane } = c;
@@ -173,6 +187,15 @@ export class Traffic {
         // Most avenues are too far off to ask who flies there.
         const ns = lane && lane.way % 180 === 0;
         if (lane && Math.abs(ns ? lane.at[0] - eye.x : lane.at[2] - eye.z) > SEEN[much]) continue;
+        if (lane) {
+          // Nor what it does there, if it's only a place nobody sees.
+          roughly(c.ride!, time, ball.center);
+          const along = ns ? 'z' : 'x';
+          ball.center[along] += Math.round((eye[along] - ball.center[along]) / lane.long) * lane.long;
+          ball.radius = 9;
+          const off = ball.center.distanceTo(eye);
+          if (off > SEEN[much] + 9 || (seen && off > 160 && !seen.intersectsSphere(ball))) continue;
+        }
         c.move(time, pose);
         if ((size = pose.size) < 0.02) continue;
         if (lane) {
@@ -195,8 +218,9 @@ export class Traffic {
       }
       if (c.move) this.place(c);
       const levels = this.levels.get(kind)!;
-      let k = away < near ? 0 : away < far ? 1 : away < tiny ? 2 : 3;
-      while (k < 2 && levels[k].turns.many * 16 >= levels[k].turns.data.array.length) k++;
+      let k = 0;
+      while (k < from.length && away >= from[k]) k++;
+      while (k < 3 && levels[k].turns.many * 16 >= levels[k].turns.data.array.length) k++;
       if (k === 0) wardrobe.ask(kind, away);
       const { turns, coats } = levels[k];
       if (turns.many * 16 >= turns.data.array.length) continue;
@@ -211,6 +235,13 @@ export class Traffic {
         put(where, i, pose.x, pose.y, pose.z, pose.yaw);
         put(is, i, FLYERS.indexOf(kind), pose.lit, pose.pitch, c.seed);
         this.lampIs.many++;
+        if (away < SHINES && this.beamAt.many * 4 < this.beamAt.data.array.length) {
+          const o = this.beamAt.many++ * 4;
+          put(this.beamAt.data.array, o, pose.x, pose.y, pose.z, pose.yaw);
+          // How high it is, instead of a number of its own.
+          put(this.beamIs.data.array, o, FLYERS.indexOf(kind), pose.lit, pose.pitch, pose.up);
+          this.beamIs.many++;
+        }
       }
       if (away < CLOSE && (pose.legs > 0.01 || (c.move && pose.up < 2.5))) this.stand(c);
     }
@@ -227,8 +258,9 @@ export class Traffic {
       m.visible = this.legTurns.many > 0;
       m.count = this.legTurns.many;
     }
-    for (const r of [this.legTurns, this.lampAt, this.lampIs, this.darkAt, this.darkIs]) r.send();
-    this.lamps.instanceCount = this.beams.instanceCount = this.lampAt.many;
+    for (const r of [this.legTurns, this.lampAt, this.lampIs, this.darkAt, this.darkIs, this.beamAt, this.beamIs]) r.send();
+    this.lamps.instanceCount = this.lampAt.many;
+    this.beams.instanceCount = this.pools.instanceCount = this.beamAt.many;
     this.shade.instanceCount = this.darkAt.many;
   }
 
@@ -262,21 +294,20 @@ function quads(many: number): InstancedBufferGeometry {
   return g;
 }
 
-/** Two cones of light: how far around, how far along, and which side. */
-function cones(): InstancedBufferGeometry {
+/** A box that widens from the lamps to where their light ends, seen from outside: which side, which height, and how far along. */
+function hull(): InstancedBufferGeometry {
   const g = new InstancedBufferGeometry();
-  const index: number[] = [], place: number[] = [];
-  const [AROUND, ALONG] = [14, 5];
-  for (const side of [-1, 1]) for (let i = 0; i <= ALONG; i++) for (let k = 0; k <= AROUND; k++) {
-    const o = place.length / 3;
-    place.push((k / AROUND) * Math.PI * 2, (i / ALONG) ** 1.5, side);
-    if (i > 0 && k > 0) index.push(o - AROUND - 2, o - AROUND - 1, o - 1, o - 1, o - AROUND - 1, o);
-  }
+  const place = [0, 1].flatMap((z) => [[-1, -1, z], [1, -1, z], [1, 1, z], [-1, 1, z]]).flat();
   g.setAttribute('position', new BufferAttribute(new Float32Array(place), 3));
-  g.setIndex(index);
+  g.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5]);
   g.instanceCount = 0;
   return g;
 }
+
+/** How far headlights reach in the smog, and how wide their light is there. */
+const BELL = /* glsl */ `
+  const float REACH = 13.0;
+  float wideAt(float z) { return 0.09 + 0.1 * z; }`;
 
 const TURNED = /* glsl */ `
   attribute vec4 at, what;
@@ -321,7 +352,7 @@ const lampPaint = (kinds: string): ShaderMaterial => new ShaderMaterial({
       vOn = position.xy;
       vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
       vPlace = mid + look * 0.12 + (right * position.x + up * position.y) * wide * grown * (much > 0.0 ? 1.0 : 0.0);
-      gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
     }`,
   fragmentShader: /* glsl */ `
     varying vec2 vOn;
@@ -335,37 +366,93 @@ const lampPaint = (kinds: string): ShaderMaterial => new ShaderMaterial({
     }`,
 });
 
-/** What headlights light up in the smog. */
+/**
+ * What headlights light up in the smog. Each lamp's light is a bell around its middle line that widens along the way, and how much of it lies
+ * on a line of sight follows from where the two lines pass each other, so there is no rim to see, and two beams melt into one.
+ */
 const beamPaint = (kinds: string): ShaderMaterial => new ShaderMaterial({
-  uniformsGroups: [sharedBlock], uniforms: shared, transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2,
+  uniformsGroups: [sharedBlock], uniforms: shared, transparent: true, depthWrite: false, blending: AdditiveBlending,
   vertexShader: /* glsl */ `
     ${TURNED}
     ${kinds}
-    varying vec3 vPlace, vOut;
-    varying float vAlong;
+    varying vec3 vPlace;
+    flat varying vec3 vLeft, vRight, vWay;
     flat varying float vMuch;
     void main() {
-      vec3 on = HEAD[int(what.x + 0.5)] * vec3(position.z, 1.0, 1.0);
-      float s = sin(position.x), c = cos(position.x), wide = mix(0.07, 1.25, position.y);
+      vec3 lamp = HEAD[int(what.x + 0.5)];
       float far = distance(cameraPosition, at.xyz);
-      vMuch = min(1.0, what.y) * (1.0 - smoothstep(90.0, 170.0, far));
-      vAlong = position.y;
-      vOut = turned(vec3(c, s, -0.12));
-      vPlace = at.xyz + turned(on + vec3(c * wide, s * wide * 0.8 - position.y * 0.9, position.y * 10.0) * (vMuch > 0.0 ? 1.0 : 0.0));
-      gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
-    }`,
+      vMuch = min(1.0, what.y) * (1.0 - smoothstep(${SHINES - 70}.0, ${SHINES - 10}.0, far));
+      vLeft = at.xyz + turned(lamp);
+      vRight = at.xyz + turned(lamp * vec3(-1.0, 1.0, 1.0));
+      vWay = turned(normalize(vec3(0.0, -0.09, 1.0)));
+      float z = position.z * REACH, wide = 2.4 * wideAt(z);
+      vPlace = at.xyz + turned(vec3(position.x * (lamp.x + wide), lamp.y - 0.09 * z + position.y * wide, lamp.z + z) * (vMuch > 0.0 ? 1.0 : 0.0));
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
+    }`.replace('void main', `${BELL}\n    void main`),
   fragmentShader: /* glsl */ `
-    varying vec3 vPlace, vOut;
-    varying float vAlong;
+    varying vec3 vPlace;
+    flat varying vec3 vLeft, vRight, vWay;
     flat varying float vMuch;
     ${LIGHT_PARS}
+    ${BELL}
+    /** How much of one lamp's light lies along a line of sight. */
+    float crossed(vec3 lamp, vec3 look) {
+      vec3 from = cameraPosition - lamp;
+      float lean = dot(look, vWay), square = max(1.0 - lean * lean, 1e-3);
+      float a = dot(from, vWay), b = dot(from, look);
+      // Where the beam's middle line is closest to the line of sight, and the sight to that place.
+      float z = clamp((a - lean * b) / square, 0.0, REACH);
+      float t = max(0.0, z * lean - b);
+      vec3 gap = from + look * t - vWay * z;
+      float w = wideAt(z), fades = 1.0 - z / REACH;
+      // The more one looks along it, the longer the way through it, up to its own length.
+      float long_ = min(w * 1.77 / sqrt(square), 5.0);
+      return exp(-dot(gap, gap) / (w * w)) * long_ * fades * fades / (0.35 + w * w * 2.2);
+    }
     void main() {
-      vec3 look = cameraPosition - vPlace;
+      vec3 look = vPlace - cameraPosition;
       float far = length(look);
-      // Thick in its middle, nothing at its rim, and gone before one looks out of it.
-      float body = abs(dot(normalize(vOut), look / far));
-      float much = vMuch * body * body * pow(1.0 - vAlong, 2.2) * 0.11 * smoothstep(0.5, 4.0, far);
+      look /= far;
+      // Gone before one looks out of it.
+      float much = (crossed(vLeft, look) + crossed(vRight, look)) * vMuch * 0.05 * smoothstep(0.3, 5.0, far);
       gl_FragColor = vec4(vec3(1.0, 0.92, 0.78) * much * dayHow.y * exp(-far * thick), 1.0);
+    }`,
+});
+
+/**
+ * The road in front of a car, brighter by what its headlights send there: two lobes that melt together. It mostly multiplies what is there, so
+ * the road keeps its grain. No lamp is worked out for it, and a car costs two triangles.
+ */
+const poolPaint = (kinds: string): ShaderMaterial => new ShaderMaterial({
+  uniformsGroups: [sharedBlock], uniforms: shared, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12,
+  blending: CustomBlending, blendSrc: OneFactor, blendDst: SrcAlphaFactor,
+  vertexShader: /* glsl */ `
+    attribute vec4 at, what;
+    ${kinds}
+    varying vec2 vOn;
+    varying vec3 vPlace;
+    flat varying float vApart, vMuch;
+    void main() {
+      vec3 lamp = HEAD[int(what.x + 0.5)];
+      // The higher it is, the wider and paler, and from a few meters on there is none.
+      vMuch = smoothstep(0.3, 1.0, min(1.0, what.y)) * (1.0 - smoothstep(0.9, 2.5, what.w)) * (1.0 - smoothstep(${SHINES - 70}.0, ${SHINES - 10}.0, distance(cameraPosition, at.xyz)));
+      vApart = lamp.x;
+      vOn = vec2(position.x * 5.5, position.y * 9.5 + 9.5);
+      float s = sin(at.w), c = cos(at.w), z = vOn.y + lamp.z;
+      vPlace = at.xyz + vec3(vOn.x * c + z * s, 0.015 - what.w, -vOn.x * s + z * c);
+      gl_Position = vMuch > 0.0 ? projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    varying vec2 vOn;
+    varying vec3 vPlace;
+    flat varying float vApart, vMuch;
+    ${LIGHT_PARS}
+    void main() {
+      float z = vOn.y, wide = 0.45 + 0.15 * z;
+      vec2 off = (vec2(vOn.x) + vec2(-vApart, vApart)) / wide;
+      float much = (exp(-off.x * off.x) + exp(-off.y * off.y)) * smoothstep(0.3, 3.2, z) * exp(-max(0.0, z - 3.0) * 0.19) * smoothstep(19.0, 13.0, z);
+      much *= vMuch * dayHow.y * exp(-distance(cameraPosition, vPlace) * thick);
+      gl_FragColor = vec4(vec3(1.0, 0.9, 0.74) * much * 0.08, 1.0 + much * 1.8);
     }`,
 });
 
@@ -382,7 +469,7 @@ const darkness = (): ShaderMaterial => new ShaderMaterial({
       vOn = mix(vec2(-what.x - soft, what.y - soft), vec2(what.x + soft, what.z + soft), position.xy * 0.5 + 0.5);
       float s = sin(at.w), c = cos(at.w);
       vec3 p = at.xyz + vec3(vOn.x * c + vOn.y * s, 0.012, -vOn.x * s + vOn.y * c);
-      gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - cameraPosition), 1.0);
     }`,
   fragmentShader: /* glsl */ `
     varying vec2 vOn;

@@ -243,7 +243,7 @@ export function craterPaint(area: Area, spot: Spot, mile: StreetPaint | null): S
             color *= mix(1.0, 0.5, damp);
             rough = mix(rough, rough * 0.42 + 0.06, damp);
           }
-          mirror = wetOn > 0.5 && wetAt(at - facing * h) ? 1.0 : 0.0;
+          mirror = wetOn > 0.0 && wetAt(at - facing * h) ? 1.0 : 0.0;
         }
         // No plate is as dark as the next, since each turned its own way.
         color *= mix(1.0, 0.75 + 0.5 * t.a, moved);

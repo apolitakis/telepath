@@ -635,11 +635,19 @@ function gunPaint(): ShaderMaterial {
   return (gunMaterial ??= bodyMaterial(GUN.paints));
 }
 
+/** Meters from which on nobody is drawn into the street's mirror, unless the setting asks for it. */
+const MIRRORED = 40;
+
 /** Everybody, drawn from the rules' people. */
 export class Crowd {
   readonly group = new Group();
   readonly shade = new Group();
   readonly bodies = new Map<number, Shown>();
+  private readonly eye = new Vector3();
+  private readonly dim: Group[] = [];
+  /** Who was in view the last time and so has a pose that is a frame old at most. */
+  private readonly posed = new Set<number>();
+  private frame = 0;
   private readonly since = new Map<number, number>();
   private readonly at = new Vector3();
   private readonly ball = new Sphere();
@@ -662,6 +670,7 @@ export class Crowd {
       this.shade.clear();
       this.bodies.clear();
       this.since.clear();
+      this.posed.clear();
     }
     // Whoever is new, at the start or later. Somebody else on the same way through the city needs no scars.
     for (const p of w.people) if (!this.bodies.has(p.id) || this.whose.get(p.id) !== p || this.since.get(p.id) !== p.since) {
@@ -674,6 +683,7 @@ export class Crowd {
         this.shade.remove(old.shade);
       }
       this.whose.set(p.id, p);
+      this.posed.delete(p.id);
       const body: Shown = p.kind.flies ? new Drone(p) : new Body(p);
       this.bodies.set(p.id, body);
       this.group.add(body.group);
@@ -681,12 +691,15 @@ export class Crowd {
     }
     const dt = Math.max(0, Math.min(0.1, seconds - this.seconds));
     this.seconds = seconds;
+    if (eye) this.eye.copy(eye);
+    this.frame++;
     for (const p of w.people) {
       const body = this.bodies.get(p.id)!;
       // Nobody draws those at the other end of a large city, nor who walks far behind you.
       const far = eye ? Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) : 0;
       if (p.gone || far > 260 || (far > 30 && seen && !seen.intersectsSphere(this.ball.set(this.at.set(p.x, p.y + 1, p.z), 4)))) {
         body.group.visible = body.shade.visible = false;
+        this.posed.delete(p.id);
         body.head.set(p.x, headOf(p), p.z);
         continue;
       }
@@ -694,9 +707,16 @@ export class Crowd {
       // Most of a large city stands outside the sun's picture, and nobody there needs drawing into it.
       const lies = p.limp ? middle(p.limp.doll) : p;
       body.shade.visible = inSunPicture(lies.x, lies.y + 1, lies.z, 4);
-      body.update(p, w.tick, part, dt, seconds, eye);
+      // Far off a body moves half as often, every other one in turn. At this distance that's a third of a pixel, unless frames are long or somebody is thrown.
+      const rests = far > 35 && dt < 1 / 45 && !p.limp && !p.ridden;
+      if (!rests || (this.frame + p.id) % 2 === 0 || !this.posed.has(p.id)) {
+        body.update(p, w.tick, part, rests ? dt * 2 : dt, seconds, eye);
+        this.posed.add(p.id);
+      }
       // From behind their eyes, their own head would be in the way.
       body.group.visible = !p.ridden;
+      // Their shadow still hangs on their bones.
+      if (p.ridden) body.group.updateMatrixWorld();
     }
     if (eye) {
       // The closest few, and you, for the shade around their feet.
@@ -731,6 +751,13 @@ export class Crowd {
       }
       body.group.visible = body.shade.visible = away || flier !== undefined;
     }
+  }
+
+  /** Leaves out whoever is far off while the street's mirror is drawn, and brings them back. What is left of them in it is a few blurred pixels at their feet. */
+  lighten(on: boolean): void {
+    if (on) for (const b of this.bodies.values()) if (b.group.visible && b.head.distanceTo(this.eye) > MIRRORED) this.dim.push(b.group);
+    for (const g of this.dim) g.visible = !on;
+    if (!on) this.dim.length = 0;
   }
 
   /** Any place on somebody's body, for light that comes out of it. */

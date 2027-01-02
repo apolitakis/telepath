@@ -63,7 +63,9 @@ export const PARTS = 12;
 const SIDE = 512;
 /** Meters from which on a body is drawn lighter, and lighter still. Each step strays less than a pixel from the one before, on a screen 4,000 pixels wide. */
 const LIGHTER = [20, 45];
-/** Whether far bodies and their shadows are drawn lighter. The view sets it from Character Detail, and it is off as the game starts. */
+/** Meters from which on a body is one draw in any case. */
+const ONE_DRAW = 14;
+/** Whether all bodies and their shadows are drawn lighter. The view sets it from Character Detail, and it is off as the game starts. */
 export const lighter = { on: false };
 /** What share of its triangles each weight keeps at most, and how far it may stray, as a share of the body's size. */
 const WEIGHTS = [[1, 0], [0.3, 0.004], [0.1, 0.012]];
@@ -402,7 +404,11 @@ export class Real {
       b.position.copy(at);
       return b;
     });
-    model.bones.forEach(({ parent }, i) => (parent < 0 ? this.group : this.bones[parent]).add(this.bones[i]));
+    model.bones.forEach(({ parent }, i) => {
+      (parent < 0 ? this.group : this.bones[parent]).add(this.bones[i]);
+      // For each picture three.js asks every visible object whether it's to be drawn. Bones never are, and most objects of a busy street are bones.
+      if (parent < 0) this.bones[i].visible = false;
+    });
     this.turns = this.bones.map(() => new Quaternion());
     this.tails = Tails.of((name) => {
       const at = model.lay.get(name);
@@ -417,7 +423,7 @@ export class Real {
     // Parts of one body that hang on the same bones share them.
     const hung = new Map<Skeleton, Bones>();
     const hang = (mesh: SkinnedMesh, m: SkinnedMesh): SkinnedMesh => {
-      mesh.frustumCulled = false;
+      mesh.frustumCulled = mesh.matrixAutoUpdate = false;
       const bones = hung.get(m.skeleton) ?? new Bones(m.skeleton.bones.map((b) => byName.get(b.name)!), m.skeleton.boneInverses);
       hung.set(m.skeleton, bones);
       mesh.bind(bones, m.bindMatrix);
@@ -447,7 +453,7 @@ export class Real {
       this.group.add(mesh);
       return { mesh, of };
     });
-    // Unless Character Detail is Low, a far body is drawn in the order of its file, as its parts were one by one: each run of parts
+    // Unless Character Detail is Low, a body up to ONE_DRAW meters away is drawn in the order of its file, as its parts were one by one: each run of parts
     // that follow each other is one draw, and hair stays a part of its own between them. Hair in the whole's shader is the same
     // arithmetic in another order, which moves a few pixels of its shine, and another order of draws moves a few where layers meet.
     const hairs: SkinnedMesh[] = [];
@@ -520,6 +526,8 @@ export class Real {
     dart.quaternion.setFromUnitVectors(v2.set(0, 0, -1), way);
     this.group.add(dart);
     near.attach(dart);
+    // From now on something on these bones is to be drawn.
+    for (const b of this.bones) b.visible = true;
   }
 
   /** Closes a hand that far, and tells how it lies. */
@@ -579,7 +587,8 @@ export class Real {
     if (!shut) this.wounds.unhelm();
     const worn = (m: SkinnedMesh): boolean => m.userData.part === 'helmet' ? shut : m.userData.part !== 'hair' || !hidden;
     for (const m of this.meshes.near) m.visible = close && worn(m);
-    const apart = this.wholes.length === 0 || !lighter.on;
+    // A body in one draw looks the same but for a few pixels in the shine of its hair, which a few steps away nobody can see.
+    const apart = this.wholes.length === 0 || (!lighter.on && far < ONE_DRAW);
     for (const m of this.meshes.far) m.visible = !close && apart && worn(m);
     for (const { mesh, helmet } of this.runs) mesh.visible = !close && apart && (shut || !helmet);
     const run = (mesh: SkinnedMesh, { start, hair, body, helmet }: Run): number => {
@@ -587,7 +596,7 @@ export class Real {
       mesh.geometry.setDrawRange(start + hair - some, some + body + hat);
       return some + body + hat;
     };
-    const weight = !lighter.on || far < LIGHTER[0] ? 0 : far < LIGHTER[1] ? 1 : 2;
+    const weight = far < LIGHTER[0] ? 0 : far < LIGHTER[1] ? 1 : 2;
     for (const { mesh, of } of this.wholes) {
       // A helmet that is shut hides the hair, so no body wears both.
       const { start, count } = of.runs[weight][!hidden ? 'hairy' : shut ? 'hatted' : 'bare'];

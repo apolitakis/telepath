@@ -468,3 +468,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Saved twice,** in the browser and on the private page, since Alex plays on two computers
 - **Flight tops out at 72 m/s instead of 55,** at Tempo 20, and level 10 stays at 34. Alex, 2 January 2027: "flying top speed could also stand to be a little higher (but scale with power that you build up over the course of the game)". Past 34 a turn grips better, the view widens and the wind gets louder
 - **A Platinum medal per time trial,** for upgraded flight. Gold is measured at level 10 and gets easy with more Tempo, which is the reward, so those who have grown need a goal too. Flying everyone at the same speed would have taken away what they earned
+
+**Faster on the 5090,** 2027-01-02. Alex: "see what we can scale back most productively", "we can very safely pare back how many there are". Numbers in `docs/SPEED.md`
+
+- **Traffic Density starts at Medium,** which is 55% of the flying cars. They are still seen from as far as 1,200 m, since rows of lights over the avenues make the skyline and a far car is now 30 triangles. Undo: `start` of `traffic` in `src/app/settings.ts`
+- **Ultra keeps everything.** It sets Traffic Density to High and Reflections to Full
+- **Reflections leave out far people and props.** Wet ground blurs them to nothing. Undo: Full
+- **The street's mirror fades out between 45 and 75 m up.** The same picture that windows use takes over, and side by side nobody could tell
+- **Headlights are light and no longer two cones.** The bright rings in Alex's clip came from a broken number at the cones' rims, and even unbroken the cones showed where they overlapped. New: light on the road in front of a car, which costs two triangles
+- **Whoever chose a level of Graphics Quality gets what it means today.** Otherwise Alex's saved High would have kept the old number of cars. Single options changed by hand stay as they are

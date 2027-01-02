@@ -1,4 +1,4 @@
-import { Color, Group, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
+import { type BufferGeometry, Color, Frustum, Group, Matrix4, Mesh, type PerspectiveCamera, ShaderMaterial, Sphere, Vector3 } from 'three';
 import { FEELING, PLAIN_THOUGHT } from '../content/feelings.ts';
 import { PLAYER, sideOf, STRONG, type Feeling } from '../sim/mind.ts';
 import { CONE } from '../sim/drone.ts';
@@ -93,6 +93,10 @@ export class Thoughts {
     this.group.add(this.lines.mesh, this.shards.mesh, this.linesThrough.mesh, this.shardsThrough.mesh);
   }
 
+  private readonly view = new Frustum();
+  private readonly reach = new Matrix4();
+  private readonly near = new Sphere(undefined, 1.5);
+
   reset(): void {
     for (const g of this.ghosts.values()) this.group.remove(g.mesh);
     this.ghosts.clear();
@@ -102,6 +106,7 @@ export class Thoughts {
 
   update(w: World, crowd: Crowd, camera: PerspectiveCamera, dt: number, seconds: number, listening: number): void {
     const all = [this.lines, this.linesThrough];
+    this.view.setFromProjectionMatrix(this.reach.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const l of all) l.begin(camera);
     this.shards.begin();
     this.shardsThrough.begin();
@@ -120,7 +125,9 @@ export class Thoughts {
       if (p.kind.choir && !p.down) this.shared(w, p, head, crowd, seconds, listening);
       this.attention(w, p, head, camera, dt, seconds, listening);
       if (p.down) continue;
-      this.aura(p, head, seconds, listening);
+      // Around a head out of sight there is nothing to see.
+      this.near.center.copy(head);
+      if (this.view.intersectsSphere(this.near)) this.aura(p, head, seconds, listening);
       this.halo(p, head, dt, seconds, listening);
     }
     // Somebody's memory can be read through walls, as every mind can.

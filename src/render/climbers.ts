@@ -6,7 +6,7 @@ import { Scatter, type Heap } from './things.ts';
 /** Cradles and glass elevators on the walls of towers, where src/content/climbers.ts has them, and the light they throw on the wall. */
 export class Climbers {
   readonly group = new Group();
-  private readonly scatter = new Scatter();
+  readonly scatter = new Scatter();
   private readonly all: { c: Climber; heap: Heap; turn: Matrix4 }[];
   private readonly at: InstancedBufferAttribute;
 

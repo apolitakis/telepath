@@ -120,6 +120,14 @@ export function rideAt({ lane, at, aside, above, sway }: Ride, time: number, out
   return out;
 }
 
+/** Where it is but for a meter or two, for asking whether anybody sees it. */
+export function roughly({ lane, at }: Ride, time: number, out: { x: number; y: number; z: number }): void {
+  const t = (((at + (time * lane.speed) / lane.long) % 1) + 1) % 1, s = (t - 0.5) * lane.long, yaw = (lane.way * Math.PI) / 180;
+  out.x = lane.at[0] + Math.sin(yaw) * s;
+  out.y = lane.at[1];
+  out.z = lane.at[2] + Math.cos(yaw) * s;
+}
+
 /** Seconds to set down from a hand's height, to slide over, and to brake. */
 const [SET, SLIDE, BRAKE] = [1.6, 3, 7];
 /** How high it hovers before it sets down. */

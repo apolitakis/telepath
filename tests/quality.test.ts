@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadSettings, PRESETS, SETTINGS, settle, type SettingName } from '../src/app/settings.ts';
-import { LEVELS } from '../tools/desktop/plan.mjs';
+import { LEVELS, SWAPS } from '../tools/desktop/plan.mjs';
 
 const level = (name: string): number => (SETTINGS.quality.levels as readonly string[]).indexOf(name);
 
@@ -22,6 +22,13 @@ describe('Graphics Quality', () => {
   it('is High and Ultra in what the Windows program measures', () => {
     const all = Object.keys(PRESETS[level('Ultra')]) as SettingName[];
     for (const { name, set } of LEVELS) expect(set, name).toEqual(Object.fromEntries(all.map((k) => [k, PRESETS[level(name)][k] ?? SETTINGS[k].start])));
+  });
+  it('has every option that the Windows program tries one by one', () => {
+    for (const { name, set } of SWAPS) for (const [k, v] of Object.entries(set)) {
+      const { label, levels } = SETTINGS[k as SettingName];
+      expect(`${label}: ${(levels as readonly string[])[v]}`).toBe(name);
+      expect(v).not.toBe(SETTINGS[k as SettingName].start);
+    }
   });
   it('sets its options, and an option changed by hand makes it Custom', () => {
     const settings = loadSettings();

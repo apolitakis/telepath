@@ -134,7 +134,7 @@ function shell(m: Mason, rnd: Rnd): void {
   const [c, d, lo2, hi2] = WEST_WINDOW;
   m.pane([-4.54, Y + lo2, c], [-4.54, Y + lo2, d], [-4.54, Y + hi2, d], [-4.54, Y + hi2, c]);
 }
-function frame(m: Mason, way: 0 | 1, [a, b, lo, hi]: readonly number[], depth: number): void {
+export function frame(m: Mason, way: 0 | 1, [a, b, lo, hi]: readonly number[], depth: number): void {
   const bar = (p: number, q: number, y0: number, y1: number): void => void (way ? m.box(depth - 0.03, Y + y0, p, depth + 0.03, Y + y1, q, 0.005) : m.box(p, Y + y0, depth - 0.03, q, Y + y1, depth + 0.03, 0.005));
   m.use('painted', 0x2c3032, { dirt: 0.3, metal: 0.4 });
   bar(a, a + 0.05, lo, hi); bar(b - 0.05, b, lo, hi); bar(a, b, lo, lo + 0.05); bar(a, b, hi - 0.05, hi); bar((a + b) / 2 - 0.03, (a + b) / 2 + 0.03, lo, hi);
@@ -270,22 +270,22 @@ function front(m: Mason, x: number, y: number, w: number, h: number, open = 0, t
     m.use('steel', 0xb9b6ac, { dirt: 0.1 }).tube([[w - 0.06, h * 0.5 - 0.06, 0.02], [w - 0.06, h * 0.5 - 0.06, 0.045], [w - 0.06, h * 0.5 + 0.06, 0.045], [w - 0.06, h * 0.5 + 0.06, 0.02]], 0.005, 6, 0.01);
   }, 0, tilt);
 }
-function mug(m: Mason, x: number, y: number, z: number, tint: number, turn = 0, tilt = 0): void {
+export function mug(m: Mason, x: number, y: number, z: number, tint: number, turn = 0, tilt = 0): void {
   m.put(x, y, z, turn, () => {
     m.use('paint', tint, { dirt: 0.05, rough: 0.5 }).lathe([[0.005, 0.004], [0.034, 0], [0.04, 0.01], [0.04, 0.09], [0.036, 0.09], [0.035, 0.012], [0.005, 0.01]], 0, 0, 0, 18);
     m.tube([[0.038, 0.075, 0], [0.068, 0.07, 0], [0.068, 0.03, 0], [0.038, 0.022, 0]], 0.006, 6, 0.02);
   }, tilt);
 }
-const plate = (m: Mason, x: number, y: number, z: number, r: number, tint = 0xe6e2d6): void => void m.use('paint', tint, { dirt: 0.04, rough: 0.45 }).lathe([[0.005, 0.006], [r * 0.55, 0.006], [r, 0.022], [r, 0.026], [r * 0.55, 0.01], [0.005, 0.01]], x, y, z, 24);
+export const plate = (m: Mason, x: number, y: number, z: number, r: number, tint = 0xe6e2d6): void => void m.use('paint', tint, { dirt: 0.04, rough: 0.45 }).lathe([[0.005, 0.006], [r * 0.55, 0.006], [r, 0.022], [r, 0.026], [r * 0.55, 0.01], [0.005, 0.01]], x, y, z, 24);
 
 /** Along the east wall, seen from the room: x runs to the south end, and it looks west. */
-function kitchen(m: Mason, rnd: Rnd): void {
+export function kitchen(m: Mason, rnd: Rnd, tidy = false): void {
   m.put(ROOM[2], Y, 1.3, -90, () => {
     // From here x runs from the south end to the north, z out into the room.
     const [L, D] = [2.6, 0.6];
     m.use('veneer', 0x3a3632, { dirt: 0.1 }).box(0, 0, 0, L, 0.1, D - 0.06, 0.004);
     m.use('painted', 0x29524d, { dirt: 0.15 }).box(0, 0.1, 0, L, 0.86, D - 0.022, 0.004);
-    m.put(0, 0, D - 0.02, 0, () => { [0, 4, 0, 62].forEach((open, i) => front(m, 0.65 * i, 0.12, 0.65, 0.72, open)); });
+    m.put(0, 0, D - 0.02, 0, () => { (tidy ? [0, 0, 0, 0] : [0, 4, 0, 62]).forEach((open, i) => front(m, 0.65 * i, 0.12, 0.65, 0.72, open)); });
     m.use('steel', 0xb4b6b4, { dirt: 0.12 }).box(-0.01, 0.86, 0, L + 0.01, 0.9, D + 0.02, 0.006);
     // Sink with its tap, then two rings of a hob.
     m.use('steel', 0x8f9292, { dirt: 0.15 }).box(0.45, 0.9, 0.1, 1, 0.906, 0.5, 0.004);
@@ -307,7 +307,7 @@ function kitchen(m: Mason, rnd: Rnd): void {
     m.use('painted', 0x29524d, { dirt: 0.15 }).box(0, 1.5, 0, L, 2.2, 0.34, 0.004, 'Z').box(0.02, 1.84, 0.03, L - 0.02, 1.86, 0.33, 0.002);
     m.use('veneer', 0x54473a, { dirt: 0.1 }).quad([0.01, 1.52, 0.03], [L - 0.01, 1.52, 0.03], [L - 0.01, 2.18, 0.03], [0.01, 2.18, 0.03]);
     for (let i = 0; i < 9; i++) { const x = 0.12 + i * 0.28; if (i % 3) plate(m, x, 1.86, 0.18, 0.09, [0xe6e2d6, 0x6a8aa0, 0xd0a060][i % 3]); else mug(m, x, 1.86, 0.18, [0xc9452e, 0x3f6f8f, 0xe0b04a][(i / 3) % 3], rnd() * 360); m.use('paint', [0xd8c9a0, 0xb06a3a, 0x8a9a5a][i % 3], { dirt: 0.05 }).lathe([[0.005, 0], [0.045, 0], [0.045, 0.13], [0.035, 0.15], [0.005, 0.15]], x + 0.08, 1.52, 0.2, 14); }
-    m.put(0, 0, 0.34, 0, () => { [0, 96, 0, 128].forEach((open, i) => front(m, 0.65 * i, 1.5, 0.65, 0.7, open, open > 100 ? -11 : 0)); });
+    m.put(0, 0, 0.34, 0, () => { (tidy ? [0, 0, 0, 0] : [0, 96, 0, 128]).forEach((open, i) => front(m, 0.65 * i, 1.5, 0.65, 0.7, open, open > 100 ? -11 : 0)); });
     m.use('painted', 0xd6d8d6).box(0.5, 1.475, 0.06, 2, 1.5, 0.14, 0.004);
     m.light(0xffe9c4, 7, 12).quad([0.52, 1.4745, 0.13], [0.52, 1.4745, 0.07], [1.98, 1.4745, 0.07], [1.98, 1.4745, 0.13]);
   });
@@ -318,7 +318,7 @@ function kitchen(m: Mason, rnd: Rnd): void {
     for (const y of [0.45, 0.8, 1.15, 1.45]) m.use('steel', 0xc8ccca).box(0.03, y, 0.03, W - 0.03, y + 0.008, D - 0.06, 0.002);
     for (let i = 0; i < 9; i++) { const h = 0.12 + rnd() * 0.13; m.use('paint', [0xc9452e, 0xe0b04a, 0x5a8a4a, 0xe6e2d6][i % 4], { dirt: 0, rough: 0.5 }).lathe([[0.005, 0], [0.035, 0], [0.035, h * 0.7], [0.015, h], [0.005, h]], 0.12 + (i % 3) * 0.2, [0.458, 0.808, 1.158][Math.floor(i / 3)], 0.35 + near(rnd, 0.12), 12); }
     m.light(0xfff2dc, 9, 9).box(0.25, H - 0.07, 0.2, 0.41, H - 0.045, 0.3, 0.004);
-    m.put(0.01, 0.04, D, -24, () => {
+    m.put(0.01, 0.04, D, tidy ? 0 : -24, () => {
       m.use('paint', 0xd9cfae, { dirt: 0.15, rough: 0.5 }).box(0, 0, 0.005, W - 0.01, H - 0.05, 0.06, 0.02);
       m.use('steel', 0xb9b6ac).tube([[W - 0.06, 0.9, 0.06], [W - 0.06, 0.9, 0.1], [W - 0.06, 1.3, 0.1], [W - 0.06, 1.3, 0.06]], 0.01, 8, 0.02);
       for (let i = 0; i < 11; i++) { const [x, y] = [0.08 + rnd() * 0.45, 0.75 + rnd() * 0.85]; m.use('paint', [PAPER, 0xd9a441, 0xbf4a3a, 0x4a8a9a, 0xe9e2d0][i % 5], { dirt: 0 }); m.put(x, y, 0.0625, 0, () => m.box(0, 0, 0, 0.05 + rnd() * 0.07, 0.04 + rnd() * 0.08, 0.002, 0), 0, near(rnd, 12)); }
@@ -342,7 +342,7 @@ function sofa(m: Mason, rnd: Rnd): void {
 }
 
 /** A wall of notes about things nobody was supposed to know. Circles in circles, always the same seven, and the paper on the side of the hole is scorched. */
-function notes(m: Mason, rnd: Rnd): void {
+export function notes(m: Mason, rnd: Rnd): void {
   const z = ROOM[1];
   const hues = [0xff2a4a, 0xff8a1e, 0xffd21a, 0x2ee06a, 0x19d8e6, 0x3a6aff, 0xd23cff];
   const ring = (x: number, y: number, r: number, tint: number, wide = 0.004): void => {
@@ -377,7 +377,7 @@ function notes(m: Mason, rnd: Rnd): void {
 }
 
 /** Under the south window, and what was on it. */
-function desk(m: Mason, rnd: Rnd): void {
+export function desk(m: Mason, rnd: Rnd, tidy = false): void {
   m.put(2.62, Y, 3.4, 180, () => {
     m.use('veneer', WOOD, { dirt: 0.1 }).box(-0.9, 0.7, -0.35, 0.9, 0.74, 0.35, 0.006).box(0.44, 0.06, -0.3, 0.86, 0.68, 0.3, 0.006);
     m.use('painted', 0x2a2c2e).box(-0.87, 0, -0.32, -0.83, 0.7, -0.28, 0.004).box(-0.87, 0, 0.28, -0.83, 0.7, 0.32, 0.004);
@@ -385,12 +385,13 @@ function desk(m: Mason, rnd: Rnd): void {
     m.put(-0.1, 0.74, -0.14, -14, () => {
       m.use('painted', 0x1b1c1f, { dirt: 0.1 }).box(-0.13, 0, -0.08, 0.13, 0.015, 0.1, 0.004).box(-0.02, 0.01, -0.03, 0.02, 0.18, 0, 0.004).box(-0.31, 0.12, -0.02, 0.31, 0.5, 0.01, 0.008);
       m.light(0x6a8ac0, 0.5, 1).quad([-0.29, 0.14, 0.0115], [0.29, 0.14, 0.0115], [0.29, 0.48, 0.0115], [-0.29, 0.48, 0.0115]);
-      m.use('painted', 0x050608).quad([-0.29, 0.3, 0.0125], [0.1, 0.48, 0.0125], [0.1, 0.48, 0.0125], [-0.29, 0.48, 0.0125]).quad([0.02, 0.14, 0.0125], [0.29, 0.14, 0.0125], [0.29, 0.36, 0.0125], [0.06, 0.33, 0.0125]);
+      if (!tidy) m.use('painted', 0x050608).quad([-0.29, 0.3, 0.0125], [0.1, 0.48, 0.0125], [0.1, 0.48, 0.0125], [-0.29, 0.48, 0.0125]).quad([0.02, 0.14, 0.0125], [0.29, 0.14, 0.0125], [0.29, 0.36, 0.0125], [0.06, 0.33, 0.0125]);
     });
     m.use('painted', 0x26282b).put(-0.05, 0.742, 0.15, 7, () => m.box(-0.22, 0, -0.07, 0.22, 0.02, 0.07, 0.005));
     for (let i = 0; i < 11; i++) m.put(-0.6 + rnd() * 1.3, 0.742 + i * 0.001, near(rnd, 0.24), rnd() * 360, () => m.use('paint', [PAPER, 0xd9ceb0, 0xcfd6d8][i % 3], { dirt: 0.05 }).box(-0.1, 0, -0.14, 0.1, 0.001, 0.14, 0));
     stack(m, 0.68, 0.74, -0.1, 6, rnd);
   });
+  if (tidy) return;
   // Its chair went over.
   m.put(1.35, Y + 0.24, 2.25, 130, () => {
     m.use('veneer', 0x7a4f30, { dirt: 0.15 }).box(-0.2, 0.42, -0.2, 0.2, 0.45, 0.2, 0.01);
@@ -400,17 +401,17 @@ function desk(m: Mason, rnd: Rnd): void {
   // Books, thrown against the south wall and the desk.
   for (let i = 0; i < 34; i++) { const a = rnd() * 2.4 - 0.6; m.put(0.15 + rnd() * 2.6, Y + 0.03 + rnd() * 0.05, 2.4 + rnd() * 1.1, rnd() * 360, () => book(m, rnd), near(rnd, 14), near(rnd, 14) + a); }
 }
-function book(m: Mason, rnd: Rnd): void {
+export function book(m: Mason, rnd: Rnd): void {
   const [w, h, t] = [0.11 + rnd() * 0.05, 0.17 + rnd() * 0.07, 0.015 + rnd() * 0.025];
   m.use('cloth', [0x8a2a2a, 0x24405c, 0xc08a34, 0x2c4c34, 0x1f1f22, 0xb8ab90, 0x6a3a5a][Math.floor(rnd() * 7)], { dirt: 0.15 }).box(-w / 2, 0, -h / 2, w / 2, 0.003, h / 2, 0.001).box(-w / 2, t, -h / 2, w / 2, t + 0.003, h / 2, 0.001).box(-w / 2 - 0.002, 0, -h / 2, -w / 2 + 0.002, t + 0.003, h / 2, 0.001);
   m.use('paint', 0xddd2ba, { dirt: 0.05 }).box(-w / 2 + 0.002, 0.003, -h / 2 + 0.004, w / 2 - 0.004, t, h / 2 - 0.004, 0);
 }
-function stack(m: Mason, x: number, y: number, z: number, n: number, rnd: Rnd): void {
+export function stack(m: Mason, x: number, y: number, z: number, n: number, rnd: Rnd): void {
   for (let i = 0, h = y; i < n; i++) { const t = h; m.put(x + near(rnd, 0.02), t, z + near(rnd, 0.02), near(rnd, 16), () => book(m, rnd)); h += 0.036; }
 }
 
 /** The bed, a blind, and clothes on a rail. */
-function nook(m: Mason, rnd: Rnd): void {
+export function nook(m: Mason, rnd: Rnd): void {
   m.put(-3.28, Y, -3.45, 0, () => {
     m.use('veneer', 0x5f4530, { dirt: 0.1 }).box(-1.02, 0, -0.8, 1.02, 0.28, 0.76, 0.01).box(-1.02, 0, -0.84, 1.02, 0.85, -0.79, 0.01);
     m.use('cloth', 0xd8d2c4, { dirt: 0.08 }).box(-1, 0.28, -0.78, 1, 0.48, 0.74, 0.06);
@@ -438,7 +439,7 @@ function nook(m: Mason, rnd: Rnd): void {
   }, 78);
 }
 
-function hall(m: Mason, rnd: Rnd): void {
+export function hall(m: Mason, rnd: Rnd): void {
   // Hooks with coats, shoes, a lamp, and a mirror that cracked from one corner.
   m.put(HALL[2], Y, -3.2, -90, () => {
     m.use('veneer', WOOD, { dirt: 0.1 }).box(-0.55, 1.62, 0, 0.55, 1.72, 0.02, 0.004);

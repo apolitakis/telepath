@@ -24,7 +24,7 @@ import { KIND, Mason, type Shape } from './mason.ts';
 import { streets } from './streets.ts';
 
 /** Towers with a room so small that a blotch on its wall shows get more rays. */
-const RAYS: Record<string, number> = { rooms: 130, flat: 150 };
+const RAYS: Record<string, number> = { rooms: 130, flat: 150, elsewhere: 150 };
 const quick = process.argv.includes('--quick');
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 mkdirSync('out/landmarks', { recursive: true });
@@ -229,7 +229,8 @@ async function landmark(l: Landmark): Promise<void> {
   for (const c of m.copies) { const p = m.parts.get(c.part)!; scene.shape(p.near.index.length > 9000 && p.far ? p.far : p.near, c.at, c.tint); }
   for (const { at, awake } of m.rooms) scene.quad(at, [0.05, 0.055, 0.06], [0.16 * awake, 0.14 * awake, 0.11 * awake]);
   const own = scene.many;
-  if (l.air) crossing(scene, l); else around(scene, l);
+  // Elsewhere brings its own sky.
+  if (l.id !== 'elsewhere') (l.air ? crossing : around)(scene, l);
   // Where the light is asked for: every corner, then the readings in the air.
   const shapes = m.sections.map((s) => s.shape);
   const points: number[] = [];

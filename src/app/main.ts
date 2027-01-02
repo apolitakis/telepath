@@ -1791,6 +1791,9 @@ export interface Handle {
   call(id: string, seconds: number): void;
   /** What the police know, 0 to 5. */
   want(level: number): void;
+  /** The opening from the black on, and straight past it. */
+  prologue(): void;
+  skip(): void;
   /** Starts a time trial. */
   race(trial: Trial): void;
   /** A world with only these people in it, for looking at. */
@@ -1829,6 +1832,8 @@ window.telepath = {
   map,
   poses: POSES,
   want: (level) => { police(); want(world, level); },
+  prologue,
+  skip: skipOpening,
   race,
   call(id, seconds) {
     if (id) story.ask(id);

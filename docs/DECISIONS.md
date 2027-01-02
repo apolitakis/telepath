@@ -2,6 +2,9 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The opening is the tutorial,** 2027-01-02. It plays at the first press of Play instead of the offer to start the tutorial, and each power is asked for when the room needs it, with full Focus. The long tutorial stays on the title. Undo: take the line with `prologue()` out of `begin` in `src/app/main.ts`
+- **The flat is a real place on the crossing,** 2027-01-02. Third floor of the tower northeast of it, so the first thing you see is the best view in the city, and you can fly back to it later. A map of its own would have needed a second loading bar right after the first
+- **Nobody fails the opening,** 2027-01-02. You take hits but can't be knocked out until you have landed, and whoever jumps out at once has escaped too. Undo `mercy` in `src/app/opening.ts`
 - **The story only reacts,** 2027-01-02. Callers comment on wanted levels, powers and Keepsakes, and change none of them, so the sandbox plays the same with Story Calls off. Undo with that setting, or `start: 0` in `src/app/settings.ts`
 - **Hale never lies, and Mako's lies are true in a second way,** 2027-01-02. So the reveal at the end of act one is fair, and the one who hunts you turns out to be the honest one. `docs/STORY.md`
 - **When you are knocked out you wake in the world next door,** 2027-01-02. It explains the restart, and it is the secret of the sparks in plain sight. Nobody in the game understands it yet

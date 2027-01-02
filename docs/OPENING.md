@@ -12,11 +12,12 @@ It's the intro and the first tutorial in one. Nobody explains a power: a line sa
 | `look` | The room. What the blast threw still hangs in the air, and so do its sparks | 17 s, or 7 if you go to the hole or already use a power. Knocks at 4, 5.6 and 14.5 s, and Hale through the door |
 | `breach` | The door flies in, and two guards walk in with their guns down | Your first Burst. It throws them, and everything that hung in the air goes off with it. Without one, 11 s |
 | `fight` | They shoot now. Two on their feet at most, five in all | Bullet Time, then a Strike. Or nobody is left, or 26 s |
-| `edge` | A marker across the avenue | You leave. Hale asks you not to, at the edge |
+| `edge` | A marker at the hole, and then one across the avenue | You leave. Hale asks you not to, at the edge |
 | `out` | The air over the crossing | Any ground below. The garden on the Registry is a full Leap away, the roof of the noodle bar and the street catch everybody else |
 | `landed` | The name of the game | 8 s. Then it's the city as always, and Mako's first call comes by itself |
 
 - **Anybody may leave at any time.** Who runs and jumps in the first second has escaped too, and hears only what comes after
+- **Every power comes with full Focus** the moment it's asked for. A Burst takes most of what somebody has at the start, and Bullet Time would have ended before they noticed it
 - **Nobody fails here.** `world.mercy` is on until you have landed, and the police of the city stay out of it
 - It plays when Play is pressed for the first time in a browser. The button for Tutorial skips it, as does Skip Prologue in the pause menu. Prologue in the debug menu plays it again, and so does `?prologue`
 

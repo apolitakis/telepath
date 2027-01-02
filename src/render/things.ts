@@ -9,7 +9,7 @@ import { paneOf } from './pane.ts';
 import { skinOf } from './real.ts';
 
 type Part = { shape: BufferGeometry; material: ShaderMaterial };
-/** The same thing three times: whole, light, and lighter still for the other end of the street. */
+/** The same thing four times: whole, light, lighter still, and lightest for the other end of the street. */
 interface Batch { levels: InstancedMesh[][]; spots: { ball: Sphere; turn: Matrix4; room: number }[] }
 
 /** The train under the crossing, and what its platform has. */
@@ -28,8 +28,8 @@ for (const f of [...FLEET, ...STATION, ...HALLWAY, ...SKYWALK]) LIGHT.add(f);
 export const ARMORY = ['pistol', 'pistol-slide', 'pistol-mag', 'revolver', 'revolver-drum', 'revolver-arm', 'revolver-rounds', 'revolver-loader', 'revolver-hammer', 'twin', 'twin-bolt', 'shotgun', 'shotgun-pump', 'shell', 'carbine', 'carbine-mag', 'carbine-bolt', 'rifle', 'rifle-bolt', 'rifle-mag', 'dart', 'dart-barrel', 'dart-needle'];
 /** What the city's walls and stalls ask for, besides the list in content/night.ts. */
 const WALLS = ['bush', 'stalk', 'cooler', 'downpipe', 'cables', 'lightbox', 'gun', 'crate', 'stool', 'dish', 'tank', 'fruit', 'bottles', 'steamer', 'bowl', 'tv', 'bench', 'chair', 'scaffold', 'railing', 'vending', 'battery', 'bags', 'cctv', 'plant-low', 'plant-tall', 'transformer', 'meter', 'hood', 'beertable', 'cargo', 'chiller', 'patrol', 'gunship', 'doorgun', 'hovertank', 'tankturret', 'tankgun', 'catch', 'greens', 'hands', 'keys', 'masks', 'parts', 'skewers', 'spices', 'carleg', ...FLYERS, ...STATION, ...HALLWAY, ...ARMORY, 'archive1', 'archive2', 'clerk1', 'clerk2', 'frontdesk', 'memory1', 'memory2', 'memory3', 'post1', 'post2', 'rack1', 'rack2', 'reader', 'sorting'];
-/** Meters from which on nobody can tell: the light ones, and the lightest. */
-const FROM = [8, 30];
+/** Meters from which on nobody can tell: the light ones, the lightest, and what is left of those for the far side of the crossing. */
+const FROM = [8, 30, 45];
 const parts = new Map<string, Part[]>();
 const coming = new Map<string, Promise<void>>();
 
@@ -169,7 +169,7 @@ export class Props {
       for (const { shape } of thing(file)) box.union(new Box3().setFromBufferAttribute(shape.getAttribute('position') as BufferAttribute));
       const ball = box.getBoundingSphere(new Sphere());
       return {
-        levels: ['', '-far', '-tiny'].map((end) => this.meshes(file + end, list.length)),
+        levels: [thing(file), thing(`${file}-far`), thing(`${file}-tiny`), smallOf(file)].map((of, i) => this.meshes(`${file} ${i}`, of, list.length)),
         spots: list.map((turn) => { const at = ball.clone().applyMatrix4(turn); return { ball: at, turn, room: this.roomAt(at.center) }; }),
       };
     });
@@ -180,9 +180,10 @@ export class Props {
     return this.rooms.findIndex(({ lo, hi }) => x > lo[0] && x < hi[0] && y > lo[1] && y < hi[1] && z > lo[2] && z < hi[2]);
   }
 
-  private meshes(file: string, many: number): InstancedMesh[] {
-    return thing(file).map(({ shape, material }) => {
+  private meshes(name: string, of: readonly Part[], many: number): InstancedMesh[] {
+    return of.map(({ shape, material }) => {
       const mesh = new InstancedMesh(shape, material, many);
+      mesh.name = name;
       mesh.frustumCulled = false;
       if (material.transparent) mesh.renderOrder = 20;
       this.group.add(mesh);
@@ -198,7 +199,7 @@ export class Props {
     const below = eye.y < -1;
     const mine = this.roomAt(eye);
     for (const { levels, spots } of this.batches) {
-      const many = [0, 0, 0];
+      const many = [0, 0, 0, 0];
       for (const { ball, turn, room } of spots) {
         const away = ball.center.distanceTo(eye) - ball.radius;
         if (away * least > ball.radius) continue;
@@ -211,7 +212,7 @@ export class Props {
           this.under.copy(ball).center.y = 2 * wet - ball.center.y;
           if (!seen.intersectsSphere(this.under)) continue;
         }
-        const k = away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : 2;
+        const k = away + ball.radius < FROM[0] ? 0 : away < FROM[1] ? 1 : away < FROM[2] ? 2 : 3;
         const at = grown(turn, away, ball.radius / least);
         for (const m of levels[k]) m.setMatrixAt(many[k], at);
         many[k]++;

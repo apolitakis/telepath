@@ -10,6 +10,7 @@ import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { newRiders, PAIR, stepHoists, stepRiders, takeOthers, type Hoists, type Riders, type Riding } from './riders.ts';
+import { newPosts, stepPosts, type Posts, type Watch } from './posts.ts';
 import { jumped, newPassers, stepPassers, thin } from './passers.ts';
 import { stepChime } from './chime.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
@@ -128,6 +129,8 @@ export interface Place {
   roosts?(): readonly Roost[];
   /** And where people sit and stand in it. */
   riding?: Riding;
+  /** Guards of houses far out, who are there while you are near. */
+  watches?: readonly Watch[];
   /** Cradles and elevators on the walls of towers. */
   hoists?: Hoists;
   /** Whether one comes at somebody, and how fast, in meters a second along x and z. */
@@ -195,6 +198,7 @@ export interface World {
   readonly passers: { from: number; many: number; /** Where you were when one of them was last looked at. */ x: number; z: number } | null;
   /** And which of them are in a train. */
   readonly riders: Riders | null;
+  readonly posts: Posts | null;
   readonly shots: Shot[];
   readonly spike: Spike;
   readonly powers: Powers;
@@ -249,13 +253,15 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   // People who start together know each other.
   for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
   const many = place.walks ? situation.passers ?? 0 : 0;
+  const watch = place.watches && many ? newPosts(place.watches, kinds, people.length) : null;
+  if (watch) people.push(...watch.people);
   // For every hundred in the streets, so many more are in a train and wait for one.
   const [ride, wait] = place.riding && many ? [Math.round(many * 0.18), Math.round(many * 0.05)] : [0, 0], above = place.hoists ? [0, 1, 2, 3].map((i) => ({ from: people.length + ride + wait + i * PAIR, at: -1 })) : [];
   const riders = ride ? { from: people.length, many: ride + wait + above.length * PAIR, walls: above, wait, train: -1, station: -1 } : null;
   if (riders) people.push(...newRiders(kinds.bystander, riders.many, people.length + 1));
   if (many) people.push(...newPassers(kinds.bystander, place.walksAt?.(x, z) ?? place.walks!, many, people.length + 1, { x, y, z }, new Rng(seed, 'looks')));
   const w: World = {
-    place, situation, space, passers: many ? { from: people.length - many, many, x, z } : null, riders, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), growth: newGrowth(old?.growth.found, place.strength), meeting: newMeeting(), alarm: newAlarm(seed, old?.alarm), race: { run: null }, sharing: false,
+    place, situation, space, passers: many ? { from: people.length - many, many, x, z } : null, riders, posts: watch?.posts ?? null, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), growth: newGrowth(old?.growth.found, place.strength), meeting: newMeeting(), alarm: newAlarm(seed, old?.alarm), race: { run: null }, sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
@@ -401,6 +407,7 @@ export function step(w: World, input: InputFrame): void {
   if (!w.still) {
     stepPeople(w);
     stepPassers(w);
+    stepPosts(w);
     stepShots(w);
     stepAlarm(w);
     stepBirds(w);

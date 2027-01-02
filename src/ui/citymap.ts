@@ -1,9 +1,14 @@
 import type { Name } from '../content/mile/index.ts';
-import { shopsOf, TRADES, type Group } from '../content/mile/index.ts';
-import { Chart, GROUP_IDS, KINDS, type Found, type Here } from './chart.ts';
+import { districtAt, shopsOf, TRADES, type Group } from '../content/mile/index.ts';
+import { Chart, GROUP_IDS, KINDS, type Found, type Here, type Pin } from './chart.ts';
 import { h } from './dom.ts';
 
 const [NEAR, WIDE] = [14, 0.16];
+/** What the list calls the markers of the time trials, and their color there. */
+const TRIALS = { name: 'Time Trials', color: '#efece3' };
+
+/** What the list can show alone. */
+type Kind = Group | 'trials';
 
 /** Somebody on the map: where, and the way they look, in the game's radians. */
 export interface You { x: number; z: number; yaw: number }
@@ -15,6 +20,8 @@ export class CityMap {
   you: You | null = null;
   /** Where the player wants to go. */
   mark: { x: number; z: number } | null = null;
+  /** Where the time trials start. */
+  pins: readonly Pin[] = [];
   /** What the button does with a place. Without it there is none. */
   onTravel: ((to: Found, roof: boolean) => void) | null = null;
   onMark: (to: { x: number; z: number } | null) => void = () => {};
@@ -96,6 +103,7 @@ export class CityMap {
     if (!on) return;
     if (this.you) [this.x, this.z] = [this.you.x, this.you.z];
     this.picked = null;
+    this.list();
     this.tell();
   }
   look(x: number, z: number, scale = this.scale): void {
@@ -129,8 +137,14 @@ export class CityMap {
     const r = this.canvas.getBoundingClientRect(), k = this.density();
     return [(e.clientX - r.left) * k, (e.clientY - r.top) * k];
   }
+  /** The markers to show: all of them, unless one looks for a kind of shop. */
+  private get trials(): readonly Pin[] { return this.chart.shown.size === 1 ? [] : this.pins; }
   private found([u, v]: readonly [number, number]): Found | null {
-    return this.chart.at(this.x + (u - this.canvas.width / 2) / this.scale, this.z + (v - this.canvas.height / 2) / this.scale, this.scale);
+    const [x, z] = [this.x + (u - this.canvas.width / 2) / this.scale, this.z + (v - this.canvas.height / 2) / this.scale];
+    const away = (p: Pin): number => Math.hypot(p.x - x, p.z - z) * this.scale;
+    const pin = this.trials.toSorted((a, b) => away(a) - away(b))[0];
+    if (!pin || away(pin) > 15 * this.density() * this.ui) return this.chart.at(x, z, this.scale);
+    return { name: { en: pin.name, ja: 'タイムトライアル' }, what: pin.line, where: this.chart.street(pin.x, pin.z), district: districtAt(pin.x, pin.z), x: pin.x, z: pin.z, pin };
   }
   private zoom(by: number, [u, v]: readonly [number, number]): void {
     const next = Math.min(NEAR * this.ui, Math.max(WIDE * this.ui, this.scale * by));
@@ -146,7 +160,7 @@ export class CityMap {
     this.z = Math.min(half, Math.max(-half, this.z));
     this.stale = true;
     this.over = this.cross ? this.found([this.canvas.width / 2, this.canvas.height / 2]) : this.mouse && !(this.held && this.held.far > 6) ? this.found(this.mouse) : null;
-    this.canvas.style.cursor = this.held ? 'grabbing' : this.over?.shop || this.over?.house ? 'pointer' : 'grab';
+    this.canvas.style.cursor = this.held ? 'grabbing' : this.over?.pin || this.over?.shop || this.over?.house ? 'pointer' : 'grab';
     this.tag.hidden = !this.over;
     if (!this.over) return;
     this.tag.replaceChildren(h('b', null, this.over.name.en), ` ${this.over.name.ja}`, h('small', null, this.over.what));
@@ -175,7 +189,7 @@ export class CityMap {
     if (!f) return this.card.replaceChildren(h('p', null, this.chart.here === 'plaza' ? 'The plaza and the rooftop.' : 'Select a place to see details.'));
     const marked = this.mark && Math.hypot(this.mark.x - f.x, this.mark.z - f.z) < 1;
     this.card.replaceChildren(
-      h('h2', null, f.name.en), h('b', null, f.name.ja), h('p', null, f.what), h('p', null, f.where === f.district ? '' : both(f.where)), h('p', null, both(f.district)),
+      h('h2', null, f.name.en), h('b', null, f.name.ja), h('p', null, f.what), f.pin ? h('p', null, f.pin.best) : '', h('p', null, f.where === f.district ? '' : both(f.where)), h('p', null, both(f.district)),
       h('div.do', null,
         this.onTravel && h('button.main', { onclick: () => this.onTravel!(f, false) }, 'Travel Here'),
         this.onTravel && f.roof !== undefined && h('button', { onclick: () => this.onTravel!(f, true) }, 'Travel to Roof'),
@@ -188,31 +202,33 @@ export class CityMap {
     if (this.chart.here === 'plaza') return this.kinds.replaceChildren();
     const many = new Map<Group, number>();
     for (const list of shopsOf().values()) for (const s of list) many.set(TRADES[s.trade].group, (many.get(TRADES[s.trade].group) ?? 0) + 1);
-    this.kinds.replaceChildren(...GROUP_IDS.map((id) => {
-      const on = this.chart.shown.has(id);
-      const dot = h('i.kind');
-      dot.style.background = on ? KINDS[id].color : 'transparent';
-      dot.style.borderColor = KINDS[id].color;
-      const row = h(`button.row${on ? '' : '.dim'}`, { onclick: () => this.only(id), 'aria-pressed': String(on) }, h('span', null, dot, KINDS[id].name), h('span.value', null, many.get(id)!.toLocaleString('en-US')));
-      return row;
-    }));
+    const row = (id: Kind, { name, color }: { name: string; color: string }, on: boolean, count: number): HTMLElement => {
+      const dot = h(`i.kind${id === 'trials' ? '.round' : ''}`);
+      dot.style.background = on ? color : 'transparent';
+      dot.style.borderColor = color;
+      return h(`button.row${on ? '' : '.dim'}`, { onclick: () => this.only(id), 'aria-pressed': String(on) }, h('span', null, dot, name), h('span.value', null, count.toLocaleString('en-US')));
+    };
+    this.kinds.replaceChildren(...(this.pins.length ? [row('trials', TRIALS, this.chart.shown.size !== 1, this.pins.length)] : []), ...GROUP_IDS.map((id) => row(id, KINDS[id], this.chart.shown.has(id), many.get(id)!)));
+  }
+  /** The kind that is shown alone. */
+  private get alone(): Kind | null {
+    const { shown } = this.chart;
+    return shown.size === 0 ? 'trials' : shown.size === 1 ? [...shown][0] : null;
   }
   /** Shows one kind alone, then all again. */
-  only(id: Group): void {
-    const { shown } = this.chart;
-    this.chart.shown = shown.size === 1 && shown.has(id) ? new Set(GROUP_IDS) : new Set([id]);
+  only(id: Kind): void {
+    this.chart.shown = this.alone === id ? new Set(GROUP_IDS) : new Set(id === 'trials' ? [] : [id]);
     this.chart.clear();
     this.stale = true;
     this.list();
   }
   /** The next kind alone, from a controller's cross. */
   turn(by: number): void {
-    const { shown } = this.chart;
-    const now = shown.size === 1 ? GROUP_IDS.indexOf([...shown][0]) : by > 0 ? -1 : GROUP_IDS.length;
-    const next = now + by;
-    if (next < 0 || next >= GROUP_IDS.length) return shown.size === 1 ? this.only([...shown][0]) : undefined;
-    this.chart.shown = new Set();
-    this.only(GROUP_IDS[next]);
+    const { alone } = this;
+    const all: Kind[] = this.pins.length ? ['trials', ...GROUP_IDS] : GROUP_IDS;
+    const next = (alone ? all.indexOf(alone) : by > 0 ? -1 : all.length) + by;
+    const kind = all[next] ?? alone;
+    if (kind) this.only(kind);
   }
 
   /** Draws what changed. Call it once a frame while it's open. */
@@ -227,8 +243,9 @@ export class CityMap {
     const c = canvas.getContext('2d')!;
     // A few tiles a frame, so that dragging never waits for them.
     this.stale = !this.chart.ground(c, this.x, this.z, this.scale, 0, w, t, 14);
-    this.chart.names(c, this.x, this.z, this.scale, w, t, 15 * k * ui);
+    this.chart.names(c, this.x, this.z, this.scale, w, t, 15 * k * ui, this.trials);
     const at = (x: number, z: number): [number, number] => [(x - this.x) * this.scale + w / 2, (z - this.z) * this.scale + t / 2];
+    for (const p of this.trials) watch(c, at(p.x, p.z), 9 * k * ui, p.color);
     if (this.picked) ring(c, at(this.picked.x, this.picked.z), 11 * k * ui);
     if (this.mark) flag(c, at(this.mark.x, this.mark.z), 9 * k * ui);
     if (this.you) arrow(c, at(this.you.x, this.you.z), -this.you.yaw, 11 * k * ui);
@@ -264,6 +281,25 @@ export function flag(c: CanvasRenderingContext2D, [u, v]: readonly [number, numb
   c.stroke();
   c.fillStyle = '#ffd21a';
   c.fill();
+}
+/** A stopwatch: a time trial starts here. */
+export function watch(c: CanvasRenderingContext2D, [u, v]: readonly [number, number], r: number, color: string): void {
+  const shape = (wide: number): void => {
+    c.beginPath();
+    c.arc(u, v, r + wide, 0, 7);
+    c.rect(u - r * 0.3 - wide, v - r * 1.45 - wide, r * 0.6 + wide * 2, r * 0.7 + wide);
+    c.fill();
+  };
+  c.fillStyle = '#08090b';
+  shape(r * 0.28);
+  c.fillStyle = color;
+  shape(0);
+  c.strokeStyle = '#08090b';
+  c.lineWidth = r * 0.28;
+  c.lineCap = 'round';
+  c.beginPath();
+  for (const [a, b] of [[0, -0.55], [0, 0], [0.4, 0.3]]) c.lineTo(u + a * r, v + b * r);
+  c.stroke();
 }
 /** The player, and the way they look. */
 export function arrow(c: CanvasRenderingContext2D, [u, v]: readonly [number, number], turn: number, r: number): void {

@@ -14,6 +14,8 @@
 
 **Day and night:** a hazy sun goes over the city, `[` and `]` change the time of day. Day in `docs/NIGHT.md`
 
+**Time trials:** eight races through the air, from markers in the city. Rules in `src/sim/race.ts`, courses in `src/content/trials.ts`, how to add one in `docs/TRIALS.md`
+
 **Color:** what flies off your hands is what people gave away. Burst and Stream are on from the start, every power throws out neon sparks, and what it hits has its own colors back for a while. The idea, the code and six powers that could follow: `docs/VIVID.md`
 
 **Broken ground:** a hard landing cracks streets, roofs, curbs and walls, with depth, and chunks that stay. `src/render/fracture.ts` breaks the slab, `crater-paint.ts` draws it, `craters.ts` decides which surfaces it touches. Round 22 in `docs/IDEAS.md`. In `tools/play.ts`, `raise 60` lifts you for a fall

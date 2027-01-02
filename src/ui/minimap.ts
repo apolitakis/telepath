@@ -1,10 +1,10 @@
-import { arrow, flag } from './citymap.ts';
+import { arrow, flag, watch } from './citymap.ts';
 import type { Chart } from './chart.ts';
 import { h } from './dom.ts';
 
 const SIZE = 190;
-/** Somebody or something to show: police that come, for one. */
-export interface Dot { x: number; z: number; color: string }
+/** Somebody or something to show: police that come, for one, the marker of a time trial while it's in view, or the gates of a race. */
+export interface Dot { x: number; z: number; color: string; as?: 'trial' | 'gate' | 'next' }
 
 /** The small map in the corner: a round window in the large one, with the way you look up, or north up. */
 export class Minimap {
@@ -42,9 +42,13 @@ export class Minimap {
       return [px / 2 + u, px / 2 + v];
     };
     for (const d of dots) {
+      if (d.as === 'trial') {
+        if (Math.hypot(d.x - x, d.z - z) * scale < px / 2 - 9 * k) watch(c, at(d.x, d.z, 9 * k), 6 * k, d.color);
+        continue;
+      }
       const [u, v] = at(d.x, d.z, 8 * k);
       c.beginPath();
-      c.arc(u, v, 4.5 * k, 0, 7);
+      c.arc(u, v, (d.as === 'gate' ? 6.5 : d.as === 'next' ? 3.5 : 4.5) * k, 0, 7);
       c.fillStyle = d.color;
       c.strokeStyle = '#08090b';
       c.lineWidth = 2 * k;

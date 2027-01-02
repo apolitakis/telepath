@@ -209,14 +209,15 @@ div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
 .citymap { --beside: calc((400px + var(--edge)) * var(--ui)); }
 .citymap .strip { --w: 400px; padding-right: 32px; }
 .citymap .strip h1 { margin-bottom: 18px; }
-.citymap .kinds { margin-top: 22px; }
-.citymap .row { min-height: 36px; }
+.citymap .kinds { margin-top: 20px; }
+.citymap .row { min-height: 32px; }
 .citymap .row > span:first-child { display: flex; align-items: center; gap: 11px; }
 .citymap .row:hover { background: color-mix(in srgb, var(--paper) 12%, transparent); }
 .citymap .row .value { font-weight: 500; opacity: 0.75; }
 .citymap .row .value, .citymap .row .value > span { min-width: 0; }
 .citymap .dim { opacity: 0.5; }
 .kind { width: 12px; height: 12px; border: 2px solid; }
+.kind.round { border-radius: 50%; }
 .place { min-height: 218px; }
 .place h2 { font: 400 25px/1.1 'Dela Gothic One', sans-serif; margin: 0 0 4px; opacity: 1; }
 .place b { display: block; font-size: 17px; margin-bottom: 10px; }
@@ -232,3 +233,44 @@ div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
 .minimap canvas { display: block; width: 190px; height: 190px; border-radius: 50%; box-shadow: 0 0 0 3px var(--ink), 0 0 0 4.5px color-mix(in srgb, var(--paper) 55%, transparent); opacity: 0.93; }
 .minimap p { margin-top: 12px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.25; }
 .minimap p span { display: block; font-size: 12.5px; font-weight: 600; opacity: 0.85; }
+/* A time trial: what is left of the time, with the medals it still buys, and then how it went. */
+.race { zoom: var(--ui); position: fixed; inset: 0; pointer-events: none; --gold: #ffc531; --silver: #dfe6ee; --bronze: #d98a52; }
+.race .board { position: absolute; left: 50%; top: 26px; width: 300px; margin-left: -150px; text-align: center; text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 2px var(--ink); }
+.race .clock { display: block; font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.race .clock i { display: inline-block; width: 0.3em; margin: 0 0.01em; font-style: normal; text-align: center; font-variant-numeric: normal; }
+.race .clock.low { color: #ff5b45; }
+.race .medals { position: relative; height: 6px; margin: 12px 0 0; background: color-mix(in srgb, var(--ink) 60%, transparent); }
+.race .medals > i { position: absolute; inset: 0 0 0 auto; background: var(--bronze); }
+.race .medals[data-rank='gold'] > i { background: var(--gold); }
+.race .medals[data-rank='silver'] > i { background: var(--silver); }
+.race .medals > span { position: absolute; top: -6px; margin-left: -9px; transition: opacity 0.3s, scale 0.3s; }
+.race .medals > .gone { opacity: 0.25; scale: 0.7; }
+.medal { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #8a8f98; box-shadow: inset 0 0 0 2.5px rgb(0 0 0 / 0.28), 0 0 0 2px var(--ink); vertical-align: -3px; }
+.medal.gold { background: #ffc531; }
+.medal.silver { background: #dfe6ee; }
+.medal.bronze { background: #d98a52; }
+.race .board p { display: flex; justify-content: center; gap: 12px; margin-top: 12px; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.race .gap { display: none; color: #63e08a; }
+.race .gap.on { display: inline; }
+.race .gap.behind { color: #ff8a6b; }
+.race .count { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font: 400 120px/1 'Dela Gothic One', sans-serif; text-shadow: 0 4px 0 var(--ink), 0 0 26px var(--ink); opacity: 0; }
+.race .count.on { animation: count 0.75s ease-out both; }
+@keyframes count { 0% { opacity: 0; scale: 1.5; } 14% { opacity: 1; scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; scale: 0.92; } }
+.race .end { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); min-width: 290px; padding: 20px 26px 19px; background: color-mix(in srgb, var(--ink) 92%, transparent); display: grid; gap: 7px; animation: count-in 0.3s ease-out both; }
+@keyframes count-in { from { opacity: 0; translate: 0 -12px; } }
+.race .end h2 { font: 400 40px/1 'Dela Gothic One', sans-serif; margin-bottom: 5px; }
+.race .end h2 .medal { width: 32px; height: 32px; margin-right: 12px; vertical-align: -3px; }
+.race .end p .medal { margin-right: 8px; }
+.race .end .more { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-weight: 700; }
+.race .again { position: absolute; left: 50%; top: 64%; width: 150px; margin-left: -75px; text-align: center; font-weight: 700; text-shadow: 0 0 6px var(--ink), 0 0 2px var(--ink); }
+.race .again i { display: block; height: 4px; margin-bottom: 7px; background: var(--paper); }
+/* The next gate. Off the picture it is an arrow at the edge. */
+.next { position: fixed; left: 0; top: 0; display: grid; justify-items: center; gap: calc(3px * var(--ui)); pointer-events: none; font-weight: 800; font-size: calc(15px * var(--ui)); font-variant-numeric: tabular-nums; text-shadow: 0 0 6px var(--ink), 0 0 2px var(--ink), 0 1px 0 var(--ink); }
+.next i { width: calc(11px * var(--ui)); height: calc(11px * var(--ui)); background: var(--paper); rotate: 45deg; box-shadow: 0 0 0 calc(2px * var(--ui)) var(--ink); }
+.next.out i { width: calc(30px * var(--ui)); height: calc(34px * var(--ui)); background: var(--sign); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); box-shadow: none; }
+/* At a marker. */
+.offer.trial { left: 50%; top: 56%; transform: translateX(-50%); }
+.offer.trial .targets { display: flex; gap: 18px; margin: 6px 0 8px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.offer.trial .targets span { display: flex; align-items: center; gap: 8px; opacity: 0.75; }
+.offer.trial .targets .got { opacity: 1; }
+.offer.trial .start { display: flex; gap: 10px; font-weight: 700; }

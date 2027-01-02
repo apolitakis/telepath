@@ -38,6 +38,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - The game starts with Lucid, the free body of The Matrix and Star Wars. What it does and what waits: `docs/LUCID.md`
 - Particles are color that people gave away. Every power throws out neon sparks, and what it hits shows its own colors for a while, as a filter and never as paint: `docs/VIVID.md`
 - Anybody off their feet is a simulated body with muscles: `docs/RAGDOLL.md`
+- Time trials, their markers and how to add one: `docs/TRIALS.md`
 - Copy what fits from the `virulent` repo into this one. Never change that repo
 
 ## Commands
@@ -63,7 +64,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `node tools/landmarks/build.ts crown` | One of the six landmark towers and its light. They live on a page of their own, `/landmarks.html`. See `docs/LANDMARKS.md` |
 | `node tools/grip/run.ts solve` | Closes the hands around the guns again, after a change to either. Pictures in `out/grips` |
 
-Address options: `?map=crossing` `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?minds` `?god` `?hour=18.5`. The full list is `src/app/options.ts`.
+Address options: `?map=crossing` `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?race=loop` `?minds` `?god` `?hour=18.5`. The full list is `src/app/options.ts`.
 
 ## Keeping this file useful
 

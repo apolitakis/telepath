@@ -18,7 +18,7 @@ const WALLS: Partial<Record<Trade, readonly (readonly [file: string, half: numbe
   books: [['mangashelf', 0.46], ['mangashelf', 0.46]], records: [['records', 0.58], ['mangashelf', 0.46]], hobby: [['mangashelf', 0.46], ['capsules', 0.51]], karaoke: [['arcade2', 0.38], ['arcade3', 0.38]], liquor: [['beerfridge', 0.31], ['beerfridge', 0.31], ['beerfridge', 0.31]], konbini: [['beerfridge', 0.31], ['snacks', 0.56]], deli: [['beerfridge', 0.31], ['beerfridge', 0.31]],
   sushi: [['fishtank', 0.78]], butcher: [['fishtank', 0.78]], vet: [['fishtank', 0.78]], locker: [['lockers', 0.8]], hotel: [['lampwall', 0.81]], mexican: [['spices', 0.81]],
 };
-const LOW = new Set(['greens', 'spices', 'masks', 'fishtank']);
+const LOW = new Set(['greens', 'spices', 'masks', 'fishtank', 'mangashelf', 'records']);
 /** Who hangs a cloth in the door and a lantern beside it. */
 const CLOTH = new Set<Trade>(['ramen', 'izakaya', 'washoku', 'sushi', 'grill', 'korean', 'curry', 'liquor', 'acupuncture', 'tea']);
 const LANTERNS = new Set<Trade>(['ramen', 'izakaya', 'grill', 'washoku', 'chinese', 'bar']);
@@ -123,7 +123,8 @@ function extras(s: Shape, { trade, seed: k }: Shop, w: number, door: number): vo
       s.box(-0.02, -0.02, -0.06, 0.02, 0.02, 0.06, STEEL, 0.004);
     });
   } else if (trade === 'florist') {
-    for (let i = 0; i < 7; i++) pot(s, lerp(-w / 2 + 0.25, w / 2 - 0.25, i / 6) + r.range(-0.05, 0.05), 0.32 + (i % 2) * 0.28, r.range(0.7, 1.25), [0xe0457b, 0xffe14a, 0xf2f6ff, 0xff7d26, 0xa57bff, 0xd01f2a][(k + i) % 6]);
+    const [a, b] = door > 0 ? [-w / 2 + 0.2, door - 0.2] : [door + 1.15, w / 2 - 0.2];
+    for (let i = 0; i < 9; i++) pot(s, lerp(a, b, i / 8) + r.range(-0.05, 0.05), 0.32 + (i % 2) * 0.28, r.range(0.7, 1.25), [0xe0457b, 0xffe14a, 0xf2f6ff, 0xff7d26, 0xa57bff, 0xd01f2a][(k + i) % 6]);
   } else if (trade === 'cafe' || trade === 'bakery' || trade === 'italian' || trade === 'tea') {
     board(s, edge * 0.9, 0.62, k);
     if (trade === 'cafe') s.put([-edge * 0.1, 0, 0.66], [0, 90, 0], 1, () => s.thing('stool'));

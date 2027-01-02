@@ -1,6 +1,8 @@
 import { frontsOf, onSide } from './fronts.ts';
 import { long, type Face } from './letters.ts';
+import { openName } from './names.ts';
 import { PHRASES } from './phrases.ts';
+import { placeOf } from './places.ts';
 import { mile, type House } from './plan.ts';
 import { shopsOf, type Shop } from './shops.ts';
 import { dice } from './tower.ts';
@@ -200,7 +202,25 @@ function hang(): MileSign[] {
       make(own && rnd() < 0.55 ? own : { en, ja }, [x, y + size[1] / 2, z], size, f[2], false, 0.2, rnd, 1, rnd() < 0.7 ? 'tubes' : 'box');
     });
   }
+  // What a place calls itself, where it faces the street.
+  for (const o of mile().open) {
+    if (o.kind === 'parking') continue;
+    const rnd = dice(o.seed * 19 + 3), name = openName(o.seed, o.kind, o.theme);
+    for (const p of placeOf(o).pieces) {
+      const a = (p.turn * Math.PI) / 180;
+      const put = (s: { en: string; ja: string }, off: number, y: number, size: readonly [number, number], kind: SignKind, both = false): void => make(s, [p.x + Math.sin(a) * off, y, p.z + Math.cos(a) * off], size, p.turn + (both ? 90 : 0), both, 0.1, rnd, 1, kind);
+      if (p.kind === 'nets') put(name, p.d / 2 + 0.55, 4.2, [Math.min(12, p.w * 0.6), 1.3], 'tubes');
+      else if (p.kind === 'bathhouse') { put({ en: 'BATH', ja: 'ゆ' }, p.d / 2 + 1.5, 3.9, [3.4, 1], 'tubes'); out.push({ at: [p.x + p.w * 0.31, p.h * 1.9, p.z - p.d / 2 - 0.45], wide: 1.5, high: 6, yaw: 0, kind: 'tubes', back: 0x0c0d10, ink: NEON[0], both: false, wall: 0.1, band: 0, rim: 0, power: 1, lines: [{ text: '銭湯ゆ', face: 'round', x: 0, y: 0, size: 1.35, way: 'down' }] }); }
+      else if (p.kind === 'wheel') put(name, p.d / 2 + 0.1, 3.4, [9, 1.5], 'lamps');
+      else if (p.kind === 'carousel') put({ en: 'CAROUSEL', ja: '回転木馬' }, p.w / 2 + 0.3, 5.6, [5, 0.9], 'tubes');
+      else if (p.kind === 'shed' && p.h > 1) put(name, p.d / 2 + 0.12, 1.95, [2.4, 0.5], 'paint');
+      else if (p.kind === 'stall') { const [en, ja] = STALLS[p.seed % 8]; put({ en, ja }, p.d / 2 + 0.5, 2.62, [Math.min(2.6, p.w * 0.82), 0.42], 'box'); }
+      else if (p.kind === 'clock' && p.h > 10) put(name, 0.5, 3.2, [3.6, 0.8], 'paint');
+    }
+  }
   return out;
 }
+/** What the eight kinds of stalls sell, in the order of `wares` in src/render/dress/places.ts. */
+const STALLS: readonly (readonly [string, string])[] = [['Yakitori', '焼き鳥'], ['Goldfish', '金魚'], ['Masks', 'お面'], ['Fruit', '果物'], ['Cotton Candy', '綿菓子'], ['Dumplings', '餃子'], ['Skewers', '串焼き'], ['Pinwheels', '風車']];
 let all: MileSign[] | null = null;
 export const mileSigns = (): readonly MileSign[] => (all ??= hang());

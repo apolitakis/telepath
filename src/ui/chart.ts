@@ -1,6 +1,6 @@
 import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
-import { address, districtAt, DISTRICTS, frontsOf, HALF, INNER, LANDMARKS, mile, onSide, openName, shopsOf, streetAt, streetName, towerName, TRADES, type Group, type House, type Name, type Open, type Shop } from '../content/mile/index.ts';
+import { address, districtAt, DISTRICTS, frontsOf, HALF, INNER, LANDMARKS, mile, onSide, openName, shopsOf, streetAt, streetName, THEMES, towerName, TRADES, type Group, type House, type Name, type Open, type Shop } from '../content/mile/index.ts';
 import type { Box } from '../sim/types.ts';
 
 /**
@@ -247,7 +247,7 @@ export class Chart {
     if (scale > 0.7) {
       const near = this.in(x - rx, z - rz, x + rx, z + rz);
       for (const o of near.open) if (o.kind !== 'parking' || scale > 2) {
-        const n = openName(o.seed, o.kind);
+        const n = openName(o.seed, o.kind, o.theme);
         put(n.en, n.ja, (o.at[0] + o.at[2]) / 2, (o.at[1] + o.at[3]) / 2, size * 0.82, o.kind === 'park' ? '#8fe0b0' : '#cfd3da');
       }
       if (scale > 1.6) for (const h of [...near.houses].toSorted((a, b) => (b.tower?.h ?? 0) - (a.tower?.h ?? 0))) if (h.tower) {
@@ -292,7 +292,7 @@ export class Chart {
       const n = towerName(h.seed, h.quarter);
       return { name: t ? n : address(h, Math.max(0, side), f[3] / 2), what: `${Math.round(high / 3.3)} floors, ${high} m`, where: t ? address(h, Math.max(0, side), f[3] / 2) : n, district, x: ox, z: oz, house: h, roof: high, facing: f[2] };
     }
-    for (const { at: [a, b, d, e], kind, seed } of near.open) if (x > a && x < d && z > b && z < e) return { name: openName(seed, kind), what: kind === 'park' ? 'Park' : kind === 'parking' ? 'Parking' : 'Square', where: this.street(x, z), district, x: (a + d) / 2, z: (b + e) / 2 };
+    for (const { at: [a, b, d, e], kind, seed, theme } of near.open) if (x > a && x < d && z > b && z < e) return { name: openName(seed, kind, theme), what: kind === 'parking' ? 'Parking' : THEMES[theme].what, where: this.street(x, z), district, x: (a + d) / 2, z: (b + e) / 2 };
     const name = this.street(x, z);
     return { name, what: 'Street', where: district, district, x, z };
   }

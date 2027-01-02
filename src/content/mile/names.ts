@@ -1,5 +1,6 @@
 import { onSide } from './fronts.ts';
 import { HALF, mile, type House, type Quarter, type Street } from './plan.ts';
+import { THEMES, type Theme } from './places.ts';
 import { CALLED } from './trades.ts';
 
 /** What places are called. Every name is written in both languages, as on the street signs: docs/WORLD.md, Words. */
@@ -57,9 +58,10 @@ export function towerName(seed: number, quarter: Quarter): Name {
   return { en: `${en} ${a}`, ja: `${ja}${b}` };
 }
 /** What a park, a square or a parking lot is called. */
-export function openName(seed: number, kind: string): Name {
+export function openName(seed: number, kind: string, theme: Theme): Name {
   const [en, ja] = CALLED[(seed * 53) % 39];
-  return kind === 'park' ? { en: `${en} Park`, ja: `${ja}公園` } : kind === 'parking' ? { en: `${en} Parking`, ja: `${ja}駐車場` } : { en: `${en} Square`, ja: `${ja}広場` };
+  const land = THEMES[theme];
+  return kind === 'parking' ? { en: `${en} Parking`, ja: `${ja}駐車場` } : { en: `${en} ${land.en}`, ja: `${ja}${land.ja}` };
 }
 
 /** Parts of the city, by where their name stands on the map. */

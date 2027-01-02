@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { known, mile, mileSigns, placeOf, THEMES } from '../src/content/mile/index.ts';
+import { placeShape } from '../src/render/dress/places.ts';
+
+const places = mile().open.filter((o) => o.kind !== 'parking').map(placeOf);
+
+describe('parks and squares', () => {
+  it('has every kind of place at least once', () => {
+    expect(Object.keys(THEMES).filter((t) => !places.some((p) => p.theme === t))).toEqual([]);
+  });
+  it('keeps every piece on its own land', () => {
+    for (const { at: [x0, z0, x1, z1], pieces, theme } of places) for (const p of pieces) {
+      if (p.kind === 'string') continue;
+      const [w, d] = p.turn % 180 ? [p.d, p.w] : [p.w, p.d];
+      const out = Math.max(x0 - (p.x - w / 2), p.x + w / 2 - x1, z0 - (p.z - d / 2), p.z + d / 2 - z1);
+      expect(out, `${p.kind} of ${theme} at ${x0.toFixed(0)}, ${z0.toFixed(0)}`).toBeLessThan(0.3);
+    }
+  });
+  it('draws them with no broken numbers', () => {
+    const seen = new Set<string>();
+    for (const p of places) {
+      if (seen.has(p.theme)) continue;
+      seen.add(p.theme);
+      const s = placeShape(p);
+      expect(s.position.every(Number.isFinite), p.theme).toBe(true);
+      expect(s.normal.every(Number.isFinite), p.theme).toBe(true);
+    }
+  });
+  it('writes every sign in letters it has', () => {
+    const missing = new Set(mileSigns().flatMap((s) => s.lines.flatMap((l) => [...l.text].filter((c) => c !== ' ' && !known(c)))));
+    expect([...missing]).toEqual([]);
+  });
+});

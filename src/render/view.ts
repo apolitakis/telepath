@@ -228,10 +228,11 @@ export class View {
     const [light, , , , , dress] = await Promise.all([
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048) : null,
-      arriving.of(loadHands(), 5), night ? loadPeople() : null, area.mile ? loadLetters() : null,
+      arriving.of(loadHands(), 5), night ? loadPeople() : null,
       night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
+      area.mile ? loadLetters() : null,
     ]);
     await this.holding('city');
     light();
@@ -306,7 +307,7 @@ export class View {
       stage.props.update(camera.position, null, 0, 0.004);
       stage.city!.look(camera.position);
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      stage.streets?.update(camera.position, this.seen, this.wet.y, this.settings.things);
+      stage.streets?.update(camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value);
     }
     renderer.setRenderTarget(this.finish.frame);
     const early = this.warmed ? [] : this.works.warm();
@@ -496,7 +497,7 @@ export class View {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
       stage.props.update(this.camera.position, this.seen, this.wet.y, [0.006, 0.0025, 0.001][this.settings.things]);
       stage.city!.look(this.camera.position, this.seen, this.wet.y);
-      stage.streets?.update(this.camera.position, this.seen, this.wet.y, this.settings.things);
+      stage.streets?.update(this.camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value);
       this.soak();
     }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);

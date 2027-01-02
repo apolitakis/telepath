@@ -1,7 +1,7 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter } from 'three';
 import { PHRASES, RUNNING } from '../../../content/mile/phrases.ts';
 import { CALLED, TRADES } from '../../../content/mile/trades.ts';
-import STROKES from '../../../content/strokes.json';
+import STROKES from '../../../content/strokes.json' with { type: 'json' };
 import { dice, type Kit } from './kit.ts';
 
 type Point = [number, number];

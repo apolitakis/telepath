@@ -47,13 +47,13 @@ kbd.cross svg { width: 1.95em; height: 1.95em; stroke-width: 1.7; }
 .tabs kbd:first-child { margin-right: 6px; }
 .tabs kbd:last-child { margin-left: 6px; }
 
-.rows { margin: 28px 0 0; border-top: 2px solid var(--paper); }
+.rows, .kinds { margin: 28px 0 0; border-top: 2px solid var(--paper); }
 .tabs + .rows { margin-top: 0; border-top-width: 1px; }
 .rows h2 { margin-top: 22px; }
 .rows h2:first-child { margin-top: 14px; }
 .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; min-height: 40px; border-bottom: 1px solid color-mix(in srgb, var(--paper) 22%, transparent); padding: 0 2px; }
 .row.on { background: var(--paper); color: var(--ink); box-shadow: calc(-40px - var(--edge)) 0 0 var(--paper), 40px 0 0 var(--paper); }
-.rows button.row { width: 100%; text-align: left; }
+.rows button.row, .kinds button.row { width: 100%; text-align: left; }
 .row .value { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .row .value button { width: 26px; height: 32px; text-align: center; font-size: 22px; line-height: 1; padding-bottom: 3px; }
 .row .value > span:not(.bar) { min-width: 7.6em; text-align: center; }
@@ -209,7 +209,7 @@ div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
 .citymap { --beside: calc((400px + var(--edge)) * var(--ui)); }
 .citymap .strip { --w: 400px; padding-right: 32px; }
 .citymap .strip h1 { margin-bottom: 18px; }
-.citymap .rows { margin-top: 22px; }
+.citymap .kinds { margin-top: 22px; }
 .citymap .row { min-height: 36px; }
 .citymap .row > span:first-child { display: flex; align-items: center; gap: 11px; }
 .citymap .row:hover { background: color-mix(in srgb, var(--paper) 12%, transparent); }

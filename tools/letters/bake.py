@@ -19,7 +19,7 @@ FONTS = [('gothic', 'NotoSansJP.ttf', 800), ('heavy', 'DelaGothicOne-Regular.ttf
 EM, PAD, WIDE, FINE, BASE = 60, 6, 4096, 4, 0.86
 CELL = EM + PAD * 2
 folder = sys.argv[1]
-words = ''.join(open(f'src/content/mile/{f}.ts').read() for f in ('trades', 'names', 'phrases'))
+words = ''.join(open(f'src/content/mile/{f}.ts').read() for f in ('trades', 'names', 'phrases', 'places', 'signs'))
 ja = ''.join(sorted({c for c in words if ord(c) > 0x2000 and not c.isspace()}))
 latin = ''.join(chr(c) for c in range(33, 127))
 

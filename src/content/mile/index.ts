@@ -57,3 +57,4 @@ export const mileLanes = (): Lane[] => [['ns', mile().ns], ['ew', mile().ew]].fl
     : { at: [0, y, off], way: side < 0 ? 90 : -90, long, speed: 19 + (i % 3) * 2, cars: s.road > 6 ? 26 : 13 };
 })));
 export { mileWalks } from './walks.ts';
+export { placeOf, THEMES, type Piece, type PieceKind, type Place, type Theme } from './places.ts';

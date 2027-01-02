@@ -37,6 +37,8 @@ import { RaceBoard, targets, clock as timed } from '../ui/race.ts';
 import { Wanted } from '../ui/wanted.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
 import { Behind } from './behind.ts';
+import { BLACK, broken, ENDS, Signal } from './signal.ts';
+import { causeOf, HealthBar } from '../ui/health.ts';
 import { lastSpot, opening, stay, tell } from './stay.ts';
 import { steer } from './steer.ts';
 import { Controls, type Tool } from './controls.ts';
@@ -217,6 +219,7 @@ function deify(): void {
   // Whoever lies there gets up again.
   if (god && world.player.gone) {
     Object.assign(world.player, { gone: false, health: 100 });
+    world.fallen = null;
     out = 0;
   }
   holster();
@@ -268,12 +271,15 @@ const word = h('div.word', { hidden: true });
 const hint = h('div.hints', { hidden: true });
 const perf = h('div.perf');
 const dark = h('div.dark');
+const lost = h('div.lost');
+const health = new HealthBar();
+const signal = new Signal();
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
 const { map, minimap, charts } = maps();
 const gauges = new Gauges();
 minimap.root.append(gauges.root);
-document.body.append(view.canvas, minimap.root, gauges.alarm, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, caller.root, playing, map.root, dark, pages.root, perf);
+document.body.append(view.canvas, minimap.root, health.root, gauges.alarm, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, caller.root, playing, map.root, dark, lost, pages.root, perf);
 pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
@@ -417,6 +423,7 @@ function tick(from: InputFrame): void {
   listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone && world.arm.deaf === 0;
   step(world, input);
   trials.tick(world);
+  signal.happen(world);
   view.happen(world);
   sound.happen(world.happened);
   lesson.tick(world, input, controls.device);
@@ -427,8 +434,13 @@ function tick(from: InputFrame): void {
   foundSome();
   if (callable()) story.tick(world, tension() === 0);
   if (world.player.gone) {
-    if (out === 0) say('Knocked out. Restarting', 2.4);
-    if (++out > 80) return restart();
+    if (out === 0) word.style.opacity = '0';
+    if (++out === ENDS) {
+      pages.cause = causeOf(world.player);
+      pause('over');
+    }
+    // Tools go on by themselves.
+    if (options.manual && out > ENDS + 60) return play();
   }
   if (world.happened.some((e) => e.what === 'post')) {
     lesson.stop();
@@ -480,7 +492,10 @@ function tick(from: InputFrame): void {
     else if (e.what === 'snatch') first('snatch', 'Disarmed', 2.2);
     else if (e.what === 'close') first('close', 'Near miss. Focus restored', 3);
     else if (e.what === 'awe') first('awe', 'Witnesses are shaken. Repeated displays make them panic', 3.4);
-    else if (e.what === 'spent') say('Out of Focus. Stand on solid ground to recharge', 1.6);
+    else if (e.what === 'spent') say('Out of Focus. Using powers now costs health', 1.8);
+    else if (e.what === 'sink') say('Out of Focus. Press Jump to fly on at the cost of health', 2.6);
+    else if (e.what === 'strain') first('strain', 'Out of Focus. Powers are weaker and drain your health', 3);
+    else if (e.what === 'crash') first('crash', 'Flying into things at high speed damages you', 3);
     else if (e.what === 'draw') first('racks', 'Hold the weapon button to switch weapons', 3.4);
     else if (e.what === 'fire' && ++fired === 2) first('draw', 'You are untrained. Expect your aim to drift', 3);
     else if (e.what === 'fire' && fired === 7 && !basic()) first('lend', 'Hold Listen on a guard while aiming to borrow their skill', 3.6);
@@ -588,6 +603,9 @@ function rumble(): void {
     else if (what === 'pour') pads.rumble(0.16, 0.5, 90, now);
     else if (what === 'leap' || what === 'recoil' || what === 'grip' || what === 'kickoff') pads.rumble(0.4, 0.5, 90, now);
     else if (what === 'stopped' || what === 'close') pads.rumble(0.1, 0.9, 50, now);
+    else if (what === 'crash') pads.rumble(1, 1, 300, now);
+    else if (what === 'strain') pads.rumble(0.15, 0.55, 130, now);
+    else if (what === 'out') pads.rumble(1, 0.5, 700, now);
     else if (what === 'hurt') pads.rumble(0.9, 0.3, 160, now);
     else if (what === 'blast' || what === 'cannon' || (what === 'touchdown' && how > 1)) pads.rumble(1, 0.6, 260, now);
     else if (what === 'soar') pads.rumble(0.5, 0.35, 160, now);
@@ -768,6 +786,13 @@ function restart(): void {
   voices.reset();
   controls.yaw = world.player.yaw;
   controls.pitch = 0;
+  // The line comes back the way it went.
+  if (out > 0) {
+    signal.jolt(0.7);
+    dark.classList.remove('on');
+    void dark.offsetWidth;
+    dark.classList.add('on');
+  }
   out = 0;
   settle();
 }
@@ -820,6 +845,8 @@ function look(part: number): Eyes {
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
     yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob + eyes.lean, stride, low: eyes.low, wide: -27 * controls.zoom,
   };
+  const doll = world.fallen?.limp?.doll;
+  if (p.gone && doll) return behind.fall(view, doll, world.space, part, passed);
   return behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, p, world.space, settings.flight, settings.rush, passed);
 }
 
@@ -886,6 +913,7 @@ const program = location.protocol === 'game:';
 if (program) pages.out = { label: 'Quit to Desktop', press: () => window.close() };
 
 function play(): void {
+  if (world.player.gone && out >= ENDS) restart();
   if (pages.base === 'title') begin();
   writing = null;
   map.show(false);
@@ -1088,7 +1116,7 @@ pages.plugged = {
 
 /** When the last page opened. */
 let opened = 0;
-function pause(page: 'pause' | 'lab' | 'clip' | 'map' = 'pause', message = ''): void {
+function pause(page: 'pause' | 'lab' | 'clip' | 'map' | 'over' = 'pause', message = ''): void {
   if (pages.open) return;
   opened = performance.now();
   controls.active = false;
@@ -1421,6 +1449,8 @@ controls.onDevice = () => {
 };
 window.addEventListener('keydown', (e) => {
   if (!pages.open || writing) return;
+  // Whoever still holds on to a button when the last page comes hasn't read it yet.
+  if (pages.open === 'over' && (e.repeat || performance.now() - opened < 700)) return e.preventDefault();
   if (pages.open === 'map') {
     if ((e.code === 'KeyM' || e.code === 'Escape' || e.code === 'Tab') && !e.repeat && performance.now() - opened > 200) closeMap();
     return e.code === 'Tab' ? e.preventDefault() : undefined;
@@ -1470,7 +1500,8 @@ function frame(now: number): void {
     controls.release();
   } else if (wasOpen && pages.open === 'map') steerMap(dt);
   else if (wasOpen && pages.open) {
-    const { step: way, pressed } = controls.pads;
+    const { step: way } = controls.pads;
+    const pressed = pages.open === 'over' && now - opened < 700 ? [] : controls.pads.pressed;
     if (way) pages.move(way[0], way[1]);
     if (pressed.includes('south')) pages.press();
     else if (pages.open === 'title' && pressed.includes('menu')) pages.onGo();
@@ -1515,7 +1546,7 @@ function frame(now: number): void {
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? (world.arm.shelves ? 0.85 : world.powers.slow) : 0, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
-    wind: running ? windy() : 0, pour: running && (world.powers.flow?.t ?? 0) > 0 ? 1 : 0, hue: world.powers.hue,
+    broken: line(), wind: running ? windy() : 0, pour: running && (world.powers.flow?.t ?? 0) > 0 ? 1 : 0, hue: world.powers.hue,
     engines: running ? world.alarm.vehicles.filter((v) => v.phase !== 'wreck' && !(v.kind === 'tank' && v.phase === 'come' && v.t < 100)).map((v) => ({ id: v.id, kind: v.kind, x: v.x, y: v.y + 1, z: v.z, hard: Math.min(1, Math.hypot(v.vx, v.vy, v.vz) / 14), siren: v.kind === 'patrol' && v.phase === 'come' })) : [],
     trains: running && where === 'crossing' ? trainsNear(world.sky + world.tick * DT, ex, ez, world.aboard) : [],
     hoists: running && world.place.hoists ? hoistsNear(world.sky + world.tick * DT, ex, world.player.y, ez) : [],
@@ -1620,6 +1651,14 @@ function show(part: number, paint = true): void {
   }
   for (const { root } of [lesson, panel]) root.classList.toggle('away', pages.open !== null);
   corner();
+  const passed = Math.max(0, Math.min(0.1, real - shownAt));
+  shownAt = real;
+  const { gone } = world.player;
+  health.update(world, pages.open === null && !starting && !demo.on, settings.minimap > 0, passed);
+  view.broken = title ? 0 : signal.level(out, world.player.health, real, passed);
+  // Without glitches the picture only fades.
+  lost.style.opacity = gone && out > 0 && !title ? String(out >= BLACK ? 1 : settings.bend === 0 ? broken(out) : 0) : '0';
+  document.documentElement.classList.toggle('gone', gone);
   view.hours.hour = clock.hour;
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening && !basic(), showMinds);
@@ -1650,6 +1689,11 @@ let starting = !options.play && !options.manual;
 /** When the drawing of you last moved on. */
 let sketched = 0;
 
+/** How much of the sound is lost: at the end of a life, and a little with every hard blow. */
+const line = (): number => (pages.open === 'over' ? 1 : pages.open ? 0 : view.broken);
+/** When the last frame was, in your own time. */
+let shownAt = 0;
+
 /** What is left of your focus: a thin arc around the dot, and nothing while there is plenty. */
 function focusArc(): { root: HTMLElement; show(w: World, now: number, on: boolean): void } {
   const root = h('div.focus');
@@ -1660,11 +1704,15 @@ function focusArc(): { root: HTMLElement; show(w: World, now: number, on: boolea
   return {
     root,
     show(w, now, on) {
-      const { lift } = w.player;
+      const { lift, health: left, strainedAt } = w.player;
+      // Out of focus the ring shows what pays for it.
+      const strains = w.tick - strainedAt < 40 && lift < 0.05;
+      if (strains) busy = now;
+      root.classList.toggle('strains', strains);
       if (lift < 0.995 && Math.abs(lift - was) > 1e-4) busy = now;
       root.classList.toggle('on', on && lucid(w) && now - busy < 0.7);
       root.classList.toggle('low', lift < 0.22);
-      if (lift !== was) line.style.strokeDasharray = `${(lift * 100).toFixed(1)} 100`;
+      line.style.strokeDasharray = `${(strains ? left : lift * 100).toFixed(1)} 100`;
       was = lift;
     },
   };

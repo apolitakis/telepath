@@ -57,3 +57,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Should the automatic softening shrink reflections and haze light before it shrinks the picture?** Default: no, it shrinks the picture as before
 - **Is Flight far enough away, or too far?** Default: 30 gloves and 30 watches, about one in four of those in the middle square mile, and rare ones count for five. `COSTS` in `src/sim/growth.ts`
 - **Should Keepsakes show on the minimap from the start?** Default: yes, within 130 meters. Keepsake Markers turns it off or makes it reach further
+- **Where should Reconnect put you?** Default: back at the start of the map, as Restart does. Claude could put you at the nearest train station instead, which costs less of a walk
+- **Is health without Focus too cheap or too dear?** Default: a full ring of Focus is worth 60 health. `STRAIN` in `src/sim/health.ts`

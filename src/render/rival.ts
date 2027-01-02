@@ -1,5 +1,5 @@
 import { Color, Vector3, type PerspectiveCamera } from 'three';
-import { LAST, openTo, RIVAL_BURST, RIVAL_POUR, RIVAL_SLAM, SPENT, type Rival as Rules } from '../sim/rival.ts';
+import { LAST, openTo, RIVAL_BURST, RIVAL_POUR, RIVAL_SLAM, SLIPS, SPENT, type Rival as Rules } from '../sim/rival.ts';
 import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
 import { Ribbons, Shards } from './light-lines.ts';
@@ -248,6 +248,12 @@ export class Rival {
         this.ring(at, UP, 0.25 + 1.9 * left, EDGE, 0.03, 1.8, 2);
         this.ring(at, UP, 2.15, BLUE, 0.014, 0.8, 2);
         if (back > 0) this.draws(crowd.bodies.get(p.id)!.head, 260 * back, dt, p.y);
+      }
+      if (r.state === 'slips') {
+        // Everything they are goes up and out of here.
+        const k = r.t / SLIPS, on = crowd.skinOf(p, a).clone();
+        for (let n = sparks.rate(60 + 1500 * k * k, dt); n > 0; n--) sparks.add(crowd.skinOf(p, a), b.set(chance(-0.6, 0.6), chance(0.8, 3.5) * (0.4 + k), chance(-0.6, 0.6)), chance(...LOOSE.life), pick(), LOOSE, p.y - 1);
+        casts.other = { at: on.setY(on.y + 0.5), color: BLUE, power: 0.4 + 2 * k, reach: 4 + 4 * k };
       }
       // What flies leaves a trail.
       if (r.flying && !p.grounded && r.state === 'fights') for (let n = sparks.rate(220, dt); n > 0; n--) sparks.add(a.set(p.x + chance(-0.2, 0.2), p.y + chance(0, 0.4), p.z + chance(-0.2, 0.2)), b.set(chance(-0.5, 0.5), chance(-2, -0.4), chance(-0.5, 0.5)), chance(...LOOSE.life), pick(), LOOSE, p.y - 6);

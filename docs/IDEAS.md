@@ -10,6 +10,18 @@ Every idea tried or waiting, newest round first. Copy this for each round:
 
     Unproven until Alex plays: what nobody has felt yet
 
+## Round 36: what do you do against somebody who can do everything you can?
+
+Act one ends on a roof with Mako. Everybody you fought until then had a gun and a radio.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| The mirror | Mako has your powers and pays for them out of the same kind of Focus. You make them waste it, and only then does a blow go in | **Keep.** It teaches nothing new and makes you look at your own powers from the other side. Two fists or two bursts that meet cancel out |
+| The voice that can't stop helping | Mako has told you what is coming for a whole act, and does it here too. In the last world it's a lie | **Keep.** The habit is the sad part, and the lie only works because you learned to trust it |
+| The next world over | The strange one: whoever is knocked out wakes in the world next door, as you do. So you have to win three times, in three skies | **Keep.** It is the secret of the game, used against you. The bar empties, the picture breaks up, and it is dawn |
+
+Unproven until Alex plays: whether waiting for the Focus to run out feels like reading somebody or like waiting, and whether three worlds are one too many. `node tools/duel.ts` only shows that the fight ends
+
 ## Round 33: how does somebody you never meet tell you a story?
 
 Alex asked for remote voices with silhouettes in the corner who coach you, and a shadowy government.

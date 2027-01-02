@@ -6,6 +6,8 @@ import { hit } from '../src/sim/people.ts';
 import { STILL } from '../src/sim/input.ts';
 import { challenge, letGoOf, meetRival, type Rival } from '../src/sim/rival.ts';
 import { createWorld, step, type World } from '../src/sim/world.ts';
+import { Duel } from '../src/app/duel.ts';
+import { Story } from '../src/app/story.ts';
 import { fight } from '../tools/duel.ts';
 
 const ROOF = lotBoxes(LOTS.find((l) => l.id === 'halo')!).filter((b) => b.y1 > 150);
@@ -88,5 +90,75 @@ describe('the fight on the roof', () => {
     expect(pass(2)).toContain('caught');
     expect(me.y).toBeCloseTo(DUEL.y, 0);
     expect(me.gone).toBe(false);
+  });
+});
+
+describe('the end of act one', () => {
+  function act(kept: string[]): { w: World; duel: Duel; kept: string[]; said: string[]; pass(seconds: number): void } {
+    const w = createWorld({ boxes: ROOF, doors: [], start: DUEL.comes, strength: 'found' }, 'act');
+    w.powers.basic = true;
+    const story = new Story({ ids: kept, add: (id) => void kept.push(id) }), duel = new Duel(story), said: string[] = [];
+    story.onLine = (l) => void said.push(l.call);
+    story.onOver = (call) => duel.over(w, call);
+    return { w, duel, kept, said, pass: (seconds) => {
+      for (let i = 0; i < seconds * 60; i++) {
+        // Nobody is here to play, so nothing hurts.
+        w.player.health = 100;
+        step(w, STILL);
+        duel.tick(w, true);
+        story.tick(w, true, duel.on(w));
+        story.update(1 / 60, true);
+      }
+    } };
+  }
+
+  it('has nobody on the roof before Mako has called', () => {
+    const t = act(['plan']);
+    t.pass(2);
+    expect([t.duel.place, t.w.rival]).toEqual([null, null]);
+  });
+
+  it('goes from Iris to Mako to the fight, and nobody else has a word', () => {
+    const t = act(['meet']);
+    expect(t.duel.place).toBe(DUEL);
+    t.pass(75);
+    expect(new Set(t.said.slice(0, 8))).toEqual(new Set(['warning', 'reveal']));
+    expect(t.kept.slice(0, 3)).toEqual(['meet', 'warning', 'reveal']);
+    expect(t.w.rival!.state).toBe('fights');
+    expect(t.said.every((c) => ['warning', 'reveal'].includes(c) || c.startsWith('duel-'))).toBe(true);
+  });
+
+  it('skips the talk for whoever strikes, and begins again where you left off', () => {
+    const t = act(['meet']);
+    t.pass(4);
+    blow(t.w, t.w.rival!, 20);
+    t.pass(1);
+    expect(t.w.rival!.state).toBe('fights');
+    t.w.people[t.w.rival!.who - 1].health = 1;
+    blow(t.w, t.w.rival!, 40);
+    t.pass(4);
+    expect(t.w.rival!.world).toBe(1);
+    // Knocked out, and a new world with the same story.
+    t.duel.resume(t.w);
+    t.pass(3);
+    expect([t.w.rival!.state, t.w.rival!.world]).toEqual(['fights', 1]);
+  });
+
+  it('ends with the fall, and leaves the story alone if it was only tried out', () => {
+    for (const tried of [false, true]) {
+      const t = act(['meet']);
+      if (tried) t.duel.start(t.w, 2);
+      t.pass(4);
+      const r = t.w.rival!;
+      if (!tried) blow(t.w, r, 20);
+      r.world = 2;
+      t.w.people[r.who - 1].health = 1;
+      blow(t.w, r, 40);
+      t.pass(60);
+      expect(r.state).toBe('gone');
+      expect(t.said).toContain('after');
+      expect(t.kept.includes('after')).toBe(!tried);
+      expect(t.duel.place).toBe(tried ? DUEL : null);
+    }
   });
 });

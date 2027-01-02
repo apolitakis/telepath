@@ -76,7 +76,7 @@ const OPEN = 1.5;
 const MOST = 50;
 const BULLET = 0.035;
 const AIR = 0.00055;
-const SLIPS = 200;
+export const SLIPS = 160;
 const MOVES: readonly (readonly Move[])[] = [['strike', 'burst'], ['strike', 'burst', 'pour', 'slam'], ['strike', 'burst', 'pour', 'slam']];
 export const LAST = MOVES.length - 1;
 /** This far below the roof you have lost hold of it. */
@@ -281,7 +281,7 @@ function slip(w: World, r: Rival, p: Person): void {
   const { player: me } = w, { arena: a } = r, over = r.world >= LAST;
   const l = Math.max(1, length(me.x - a.x, me.z - a.z));
   // On the rim of the hole, as near to you as that goes, or on the far side of it.
-  const [x, z] = over ? [a.x + ((me.x - a.x) / l) * (a.hole + 0.28), a.z + ((me.z - a.z) / l) * (a.hole + 0.28)] : spot(a, turnOf(a, me.x, me.z) + Math.PI);
+  const [x, z] = over ? [a.x + ((me.x - a.x) / l) * (a.hole + 0.28), a.z + ((me.z - a.z) / l) * (a.hole + 0.28)] : spot(a, turnOf(a, me.x, me.z) + Math.PI * 0.55 * r.way);
   const y = w.space.floor(x, a.y + 3, z, 0.3);
   Object.assign(p, { x, y: Math.max(y, a.y - 2), z, vx: 0, vy: 0, vz: 0, down: false, limp: null, borne: null, rise: null, daze: 0, health: p.kind.health * (over ? 0.02 : 1 + 0.15 * (r.world + 1)), soak: 0, grounded: true, since: w.tick });
   p.yaw = turnTo(me.x - x, me.z - z, p.yaw);

@@ -61,8 +61,11 @@ export class Duel {
     this.story.lent = true;
     this.stand(w);
     meetRival(w, DUEL, MAKO, world);
-    if (world === 0) this.story.ask('reveal');
-    else this.again(w, 1);
+    // The first one comes by itself, since nobody has been told anything.
+    if (world > 0) {
+      this.told.add('reveal');
+      this.again(w, 1);
+    }
   }
 
   /** You were knocked out in the middle of it, and this is the world after. */
@@ -70,6 +73,11 @@ export class Duel {
     this.stand(w);
     meetRival(w, DUEL, MAKO, this.world);
     this.again(w, 1.6);
+  }
+
+  /** Whether it has been said, now or on another day. A fight that is only tried out begins at the beginning. */
+  private said(id: string): boolean {
+    return this.told.has(id) || (!this.story.lent && this.story.knows(id));
   }
 
   private stand(w: World): void {
@@ -101,7 +109,10 @@ export class Duel {
     for (const e of w.happened) {
       if (e.what === 'rival') {
         // Hit before the last word, or after it.
-        for (const id of ['warning', 'reveal']) story.drop(id);
+        for (const id of ['warning', 'reveal']) {
+          story.drop(id);
+          this.told.add(id);
+        }
         this.world = r!.world;
       } else if (e.what === 'winds') this.calls(r!, e.of as Move);
       else if (e.what === 'slip' && r!.state === 'fights') {
@@ -127,17 +138,18 @@ export class Duel {
       w.rival = null;
       return;
     }
-    if (story.knows('reveal')) {
+    if (this.said('reveal')) {
       if (here(w) && !this.then) this.again(w, 1.6);
     } else if (!talks) {
       if (here(w) && !this.then) this.wait(2.5, () => challenge(w));
-    } else if (!story.knows('warning')) {
+    } else if (!this.said('warning')) {
       if (off(w) < WARNS && w.player.y > DUEL.y - 30) story.cue('warning');
     } else if (here(w)) story.cue('reveal');
   }
 
   /** Somebody has said everything. */
   over(w: World, call: string): void {
+    this.told.add(call);
     if (call === 'after') this.story.lent = false;
     if (call === 'reveal') challenge(w);
     else if (call === 'beaten') letGoOf(w);

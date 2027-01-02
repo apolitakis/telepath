@@ -24,7 +24,7 @@ import { h } from '../ui/dom.ts';
 import { fit, ui } from '../ui/fit.ts';
 import { Sound } from '../audio/index.ts';
 import { mindAhead } from '../sim/spike.ts';
-import { fighting, LAST } from '../sim/rival.ts';
+import { fighting, LAST, SLIPS } from '../sim/rival.ts';
 import { demoPanel } from '../ui/demo.ts';
 import { Loading, painted } from '../ui/loading.ts';
 import { Typing } from '../ui/typing.ts';
@@ -1692,7 +1692,9 @@ function show(part: number, paint = true): void {
   shownAt = real;
   const { gone } = world.player;
   health.update(world, pages.open === null && !starting && !demo.on, settings.minimap > 0, passed);
-  view.broken = title ? 0 : signal.level(out, world.player.health, real, passed);
+  // Whoever lies there takes the world along.
+  const slips = world.rival?.state === 'slips' && !gone ? 0.8 * (world.rival.t / SLIPS) ** 2 : 0;
+  view.broken = title ? 0 : Math.max(slips, signal.level(out, world.player.health, real, passed));
   // Without glitches the picture only fades.
   lost.style.opacity = gone && out > 0 && !title ? String(out >= BLACK ? 1 : settings.bend === 0 ? broken(out) : 0) : '0';
   document.documentElement.classList.toggle('gone', gone);

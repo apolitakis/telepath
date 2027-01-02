@@ -46,16 +46,16 @@ The automatic softening (`src/app/pace.ts`) shrinks the picture until frames com
 
 ## Graphics Quality
 
-Six levels on the Video tab, and Custom. What each sets is `PRESETS` in `src/app/settings.ts`, and an option it doesn't name is as the game starts. **A new option that costs frames gets an entry there.** High is the game as it starts, so nothing changed for anybody who doesn't choose. Measured on the M5 Pro on 2 January 2027 at `eeb60c3`, with the city of 25 square miles around the crossing, frames a second:
+Six levels on the Video tab, and Custom. What each sets is `PRESETS` in `src/app/settings.ts`, and an option it doesn't name is as the game starts. **A new option that costs frames gets an entry there.** High is the game as it starts, so nothing changed for anybody who doesn't choose. Measured on the M5 Pro on 2 January 2027 on top of `699895a`, with the city around the crossing and its sidewalks and parks furnished, frames a second:
 
 | Level | What it sets | Crossing | Plaza | Made for |
 |---|---|---|---|---|
-| Ultra | Everything High, drawn 1.5x larger than the screen | 8 to 12 | 10 to 13 | Desktop cards like the RTX 5080 and 5090 |
-| High | As the game starts: every pixel of the screen, 4x MSAA | 18 to 28 | 27 to 30 | Desktop cards from about an RTX 4070 |
-| Balanced | 1.5x pixels on a dense screen, the rest as High | 26 to 43 | 43 to 50 | M4 Max, M5 Max, RTX 5060 to 5070 laptops |
-| Performance | 1.5x pixels, no MSAA, reflections, fog, props, buildings, interiors and landmarks Low, textures Medium, haze light at quarter size | 41 to 63 | 66 to 72 | M4 Pro, M5 Pro, RTX 4060 laptops |
-| Low | 0.8x pixels, still reflections, textures Low, haze light at quarter size with half the steps, less traffic and damage | 107 to 178 | 197 to 230 | MacBook Air, built-in graphics of the last years |
-| Lowest | Low without smoothing, least traffic and damage | 115 to 189 | 197 to 237 | Older laptops |
+| Ultra | Everything High, drawn 1.5x larger than the screen | 7 to 12 | 12 to 13 | Desktop cards like the RTX 5080 and 5090 |
+| High | As the game starts: every pixel of the screen, 4x MSAA | 18 to 25 | 23 to 28 | Desktop cards from about an RTX 4070 |
+| Balanced | 1.5x pixels on a dense screen, the rest as High | 26 to 43 | 42 to 47 | M4 Max, M5 Max, RTX 5060 to 5070 laptops |
+| Performance | 1.5x pixels, no MSAA, reflections, fog, props, buildings, interiors, landmarks and far people Low, textures Medium, haze light at quarter size | 44 to 65 | 64 to 67 | M4 Pro, M5 Pro, RTX 4060 laptops |
+| Low | 0.8x pixels, still reflections, textures Low, haze light at quarter size with half the steps, less traffic and damage | 87 to 168 | 193 to 215 | MacBook Air, built-in graphics of the last years |
+| Lowest | Low without smoothing, least traffic and damage | 86 to 176 | 198 to 213 | Older laptops |
 
 Only the M5 Pro and the 5090 have been measured. The other machines are scaled from published benchmarks and are guesses.
 
@@ -70,14 +70,22 @@ The options that came with it:
 - **MSAA** Off, 2x, 4x. It was always 4x
 - **Reflections** Static or Real-Time. Static leaves out the second picture of the city, and wet ground mirrors the still picture of the surroundings that windows use
 - **Volumetric Lighting** Low, Medium, High. High works the light in the haze and the shading in corners out at half the picture's size, as before. Medium at a quarter, Low at a quarter with half the steps
+- **Character Detail** Low or High. High draws people far from you with every triangle, as before. Low gives them a third of their triangles from 20 m and a tenth from 45 m, a sixth in their shadows from 12 m, and draws each in one piece with its hair. Performance, Low and Lowest set it to Low
 
 ## What was made faster without a setting
 
 | Change | Where | What it gave |
 |---|---|---|
-| A person's shadow is one draw, with a sixth of the triangles past 12 m, and nobody outside the sun's picture is drawn into it | `outlinesOf` in `src/render/real.ts`, `inSunPicture` in `light.ts` | Shadow pass at the street corner: 359 draws to 40 |
-| A far person is one draw in the picture and the reflection, in three weights by distance | `wholesOf` and `ONE` in `src/render/real.ts` | A street of the mile: 1,889 draws to 961. On the M5 Pro 6% more frames at full size, 24% at a small picture |
+| A person's shadow is one draw, and nobody outside the sun's picture is drawn into it | `outlinesOf` in `src/render/real.ts`, `inSunPicture` in `light.ts` | Shadow pass at the street corner: 359 draws to 40 |
+| A far person is about three draws in the picture and the reflection and not ten: its parts in the order of the file, hair between them as a part of its own | `wholesOf`, `ONE` and `runs` in `src/render/real.ts` | Crossing street corner at `027dce5`: 1,996 draws to 1,224, and 22.0 ms a frame to 17.8 at 1600 by 900. With Character Detail Low 1,084 draws and 17.1 ms |
 | The scene is walked once a frame when the reflection has just walked it | `draw` in `src/render/view.ts` | Script on a street of the mile: 5.7 ms to 5.1. With the crowd's draws it was 8.5 ms the day before |
+
+**The default picture is main's picture.** Alex allowed the push on 2 January on the condition that nothing looks different unless a faster setting is chosen. Checked at `027dce5` with 27 pictures by night and 27 by day, each 1600 by 900, from the same places in both builds (`?manual&seed=5`): by night one pixel differs, by day at most 37 in a picture and by at most 9 of 255, where main against itself differs in up to 7 pixels by 6. What it took:
+
+- A far body at full weight is drawn in runs of parts in the file's order, with its hair between them in the hair's own shader. One draw for all of it changed a few dozen pixels a picture: hair in the shared shader is the same arithmetic in another order, and far away two layers a hair apart come to the same depth, where the later draw shows
+- Pictures stay at their own size in the stacks. One of half the side lies four times in its layer and is read at half the scale, one of 384 pixels has a stack of its own. That brings the shader to 14 textures of the Mac's 16
+- How open a corner is to the sky is divided in the shader, as a part drawn alone does it
+- Lighter bodies and lighter shadows are Character Detail Low, and no longer the default
 
 ## What is left, by what it would give
 

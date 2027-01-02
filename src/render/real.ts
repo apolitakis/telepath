@@ -40,6 +40,9 @@ interface Model {
 interface Outline { shape: BufferGeometry; from: SkinnedMesh; runs: Run[] }
 /** Where a weight's triangles start in a shape, and how many of them are hair, body and helmet. */
 interface Run { start: number; hair: number; body: number; helmet: number }
+/** Where a whole body's triangles lie for each way it is worn: with its hair, with neither hair nor helmet, and with its helmet. */
+interface Worn { hairy: Span; bare: Span; hatted: Span }
+interface Span { start: number; count: number }
 /** Meters up to which a body's shadow has all its triangles. Up close it falls on the body itself, where a missing fold would show. */
 const WHOLE_SHADE = 12;
 
@@ -60,10 +63,14 @@ const PARTS = 12;
 const SIDE = 512;
 /** Meters from which on a body is drawn lighter, and lighter still. Each step strays less than a pixel from the one before, on a screen 4,000 pixels wide. */
 const LIGHTER = [20, 45];
+/** Whether far bodies and their shadows are drawn lighter. The view sets it from Character Detail, and it is off as the game starts. */
+export const lighter = { on: false };
 /** What share of its triangles each weight keeps at most, and how far it may stray, as a share of the body's size. */
 const WEIGHTS = [[1, 0], [0.3, 0.004], [0.1, 0.012]];
 
-interface Stacks { maps: DataArrayTexture; reliefs: DataArrayTexture; mapsBig: DataArrayTexture; reliefsBig: DataArrayTexture }
+interface Stacks { maps: DataArrayTexture; reliefs: DataArrayTexture; mapsBig: DataArrayTexture; reliefsBig: DataArrayTexture; reliefsOdd: DataArrayTexture }
+/** What a layer's number says besides its place in a stack: the fine stack, the stack of another size, or a picture of half the side laid four times. */
+const [FINE, ODD, HALF] = [64, 128, 192];
 /**
  * A far body in one piece: ten parts were ten draws, three times a frame, and a street has ninety people. Every corner says which part it belongs
  * to, and the shader looks up what that part is made of. The triangles are there in three weights, each with hair, body and helmet in that order.
@@ -71,7 +78,9 @@ interface Stacks { maps: DataArrayTexture; reliefs: DataArrayTexture; mapsBig: D
 interface Whole {
   shape: BufferGeometry;
   from: SkinnedMesh;
-  runs: Run[];
+  runs: Worn[];
+  /** Every part but the hair, and where its triangles lie at full weight, in the order of the file. */
+  laid: { m: SkinnedMesh; start: number; count: number }[];
   parts: { paint: MeshStandardMaterial; most: Color }[];
   /** For each part: roughness, metal, where its picture is cut away, and 1 for skin, 2 for hair, 4 for what a bullet marks, 8 for one side only. */
   looks: Vector4[];
@@ -80,7 +89,10 @@ interface Whole {
   toRest: Matrix4;
 }
 
-/** Copies pictures into one stack, each as it is or brought to the stack's size. */
+/**
+ * Copies pictures into one stack. Each stays as it is, so a far body looks exactly as its ten parts did: one of half the side lies in its layer four
+ * times and is read at half the scale, which gives every mip level the same texels. Only a size no stack has is brought to the stack's size.
+ */
 async function stackOf(renderer: WebGLRenderer, pictures: readonly Texture[], side: number, colors: boolean): Promise<DataArrayTexture> {
   const stack = new DataArrayTexture(null, side, side, Math.max(1, pictures.length));
   stack.colorSpace = colors ? SRGBColorSpace : NoColorSpace;
@@ -95,6 +107,10 @@ async function stackOf(renderer: WebGLRenderer, pictures: readonly Texture[], si
   for (const [layer, from] of pictures.entries()) {
     const image = from.image as ImageBitmap;
     const fits = image.width === side && image.height === side;
+    if (image.width * 2 === side && image.height * 2 === side) {
+      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) renderer.copyTextureToTexture(from, stack, null, new Vector3(x * image.width, y * image.height, layer));
+      continue;
+    }
     const fitted = fits ? from : new Texture(await createImageBitmap(image, { resizeWidth: side, resizeHeight: side, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
     renderer.copyTextureToTexture(fitted, stack, null, new Vector3(0, 0, layer));
     if (!fits) (fitted.image as ImageBitmap).close();
@@ -103,13 +119,20 @@ async function stackOf(renderer: WebGLRenderer, pictures: readonly Texture[], si
 }
 
 async function wholesOf(renderer: WebGLRenderer, far: readonly SkinnedMesh[], lay: ReadonlyMap<string, Vector3>): Promise<Model['wholes']> {
-  const lists = { maps: [] as Texture[], reliefs: [] as Texture[], mapsBig: [] as Texture[], reliefsBig: [] as Texture[] };
+  const lists = { maps: [] as Texture[], reliefs: [] as Texture[], mapsBig: [] as Texture[], reliefsBig: [] as Texture[], reliefsOdd: [] as Texture[] };
+  // The first size that is neither the stack's nor half of it gets a stack of its own. Only reliefs come in one, and the shader has room for one more stack.
+  let odd = 0;
   const layerOf = (t: Texture | null, colors: boolean): number => {
     if (!t) return -1;
-    const fine = (t.image as ImageBitmap).width > SIDE;
-    const list = lists[`${colors ? 'maps' : 'reliefs'}${fine ? 'Big' : ''}`];
+    const { width } = t.image as ImageBitmap;
+    const fine = width > SIDE;
+    const half = !fine && !colors && width * 2 === SIDE;
+    if (!fine && !colors && !half && width !== SIDE && (odd === 0 || odd === width)) odd = width;
+    const other = !fine && !colors && odd === width;
+    const list = other ? lists.reliefsOdd : lists[`${colors ? 'maps' : 'reliefs'}${fine ? 'Big' : ''}`];
     const at = list.includes(t) ? list.indexOf(t) : list.push(t) - 1;
-    return at + (fine ? 64 : 0);
+    if (at >= FINE) throw new Error(`A stack of ${at + 1} pictures, and a layer's number has room for ${FINE}.`);
+    return at + (fine ? FINE : other ? ODD : half ? HALF : 0);
   };
   const pieces = bySkeleton(far).map((order): Whole => {
     const all = order.flat();
@@ -119,11 +142,13 @@ async function wholesOf(renderer: WebGLRenderer, far: readonly SkinnedMesh[], la
     const joints = new Uint16Array(corners * 4);
     let at = 0;
     let part = 0;
+    const each: { m: SkinnedMesh; own: number[] }[] = [];
     const full = order.map((list) => {
       const index: number[] = [];
       for (const m of list) {
+        const own: number[] = [];
+        each.push({ m, own });
         const g = m.geometry;
-        const most = (m.userData.most as Color).g;
         const [p, n, u, b, w, c] = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', 'color'].map((name) => g.getAttribute(name) as BufferAttribute | undefined);
         for (let i = 0; i < p!.count; i++) {
           const k = at + i;
@@ -136,24 +161,41 @@ async function wholesOf(renderer: WebGLRenderer, far: readonly SkinnedMesh[], la
             joints[k * 4 + j] = b!.getComponent(i, j);
             weights[k * 4 + j] = w!.getComponent(i, j);
           }
-          softs[k] = c && (m.material as MeshStandardMaterial).vertexColors ? Math.min(1, c.getComponent(i, 1) / most) : 1;
+          softs[k] = c && (m.material as MeshStandardMaterial).vertexColors ? c.getComponent(i, 1) : 1;
           whose[k] = part;
         }
-        for (let i = 0; i < g.index!.count; i++) index.push(g.index!.getX(i) + at);
+        for (let i = 0; i < g.index!.count; i++) own.push(g.index!.getX(i) + at);
+        for (const i of own) index.push(i);
         at += p!.count;
         part++;
       }
       return index;
     });
     const index: number[] = [];
-    const runs = WEIGHTS.map(([share, off]) => {
+    // At full weight the triangles lie in the order of the file, which is the order its parts were drawn in one by one. Far away two
+    // layers a hair apart come to the same depth, and there the later one shows.
+    const filed = each.toSorted((a, b) => far.indexOf(a.m) - far.indexOf(b.m));
+    const laid: Whole['laid'] = [];
+    const without = (...parts: string[]): Span => {
+      const start = index.length;
+      for (const { m, own } of filed) if (!parts.includes(m.userData.part as string)) {
+        if (parts.length === 1 && parts[0] === 'hair') laid.push({ m, start: index.length, count: own.length });
+        for (const i of own) index.push(i);
+      }
+      return { start, count: index.length - start };
+    };
+    const hatted = without('hair');
+    const bare = full[2].length ? without('hair', 'helmet') : hatted;
+    const whole: Worn = { bare, hairy: full[0].length ? without('helmet') : bare, hatted };
+    const runs = WEIGHTS.map(([share, off]): Worn => {
+      if (share === 1) return whole;
       const start = index.length;
       const [hair, body, helmet] = full.map((list) => {
-        const kept = share === 1 || list.length === 0 ? list : MeshoptSimplifier.simplify(Uint32Array.from(list), places, 3, Math.max(3, Math.floor((list.length / 3) * share) * 3), off)[0];
+        const kept = list.length === 0 ? list : MeshoptSimplifier.simplify(Uint32Array.from(list), places, 3, Math.max(3, Math.floor((list.length / 3) * share) * 3), off)[0];
         for (const i of kept) index.push(i);
         return kept.length;
       });
-      return { start, hair, body, helmet };
+      return { hairy: { start, count: hair + body }, bare: { start: start + hair, count: body }, hatted: { start: start + hair, count: body + helmet } };
     });
     const shape = new BufferGeometry();
     for (const [name, list, n] of [['position', places, 3], ['normal', normals, 3], ['uv', uvs, 2], ['skinIndex', joints, 4], ['skinWeight', weights, 4], ['soft', softs, 1], ['part', whose, 1]] as const) shape.setAttribute(name, new BufferAttribute(list, n));
@@ -162,12 +204,13 @@ async function wholesOf(renderer: WebGLRenderer, far: readonly SkinnedMesh[], la
     const lead = first.skeleton.bones.findIndex((b) => lay.has(b.name));
     const { x, y, z } = lay.get(first.skeleton.bones[lead]?.name) ?? new Vector3();
     return {
-      shape, from: first, runs,
+      shape, from: first, runs, laid,
       parts: all.map((m) => ({ paint: m.material as MeshStandardMaterial, most: m.userData.most as Color })),
       looks: all.map((m) => {
+        // The cut is the number a part drawn alone has in its shader, which is written with two decimals.
         const paint = m.material as MeshStandardMaterial;
         const hair = paint.name.startsWith('hair');
-        return new Vector4(paint.roughness, paint.metalness, paint.alphaTest, (paint.name === 'skin' ? 1 : 0) + (hair ? 2 : 4) + (paint.side === DoubleSide ? 0 : 8));
+        return new Vector4(paint.roughness, paint.metalness, Number(paint.alphaTest.toFixed(2)), (paint.name === 'skin' ? 1 : 0) + (hair ? 2 : 4) + (paint.side === DoubleSide ? 0 : 8));
       }),
       layers: all.map((m) => {
         const paint = m.material as MeshStandardMaterial;
@@ -176,8 +219,11 @@ async function wholesOf(renderer: WebGLRenderer, far: readonly SkinnedMesh[], la
       toRest: new Matrix4().makeTranslation(x, y, z).multiply(first.skeleton.boneInverses[lead] ?? new Matrix4()).multiply(first.bindMatrix),
     };
   });
-  const [maps, reliefs, mapsBig, reliefsBig] = await Promise.all([stackOf(renderer, lists.maps, SIDE, true), stackOf(renderer, lists.reliefs, SIDE, false), stackOf(renderer, lists.mapsBig, SIDE * 2, true), stackOf(renderer, lists.reliefsBig, SIDE * 2, false)]);
-  return { pieces, stacks: { maps, reliefs, mapsBig, reliefsBig } };
+  const [maps, reliefs, mapsBig, reliefsBig, reliefsOdd] = await Promise.all([
+    stackOf(renderer, lists.maps, SIDE, true), stackOf(renderer, lists.reliefs, SIDE, false), stackOf(renderer, lists.mapsBig, SIDE * 2, true), stackOf(renderer, lists.reliefsBig, SIDE * 2, false),
+    stackOf(renderer, lists.reliefsOdd, odd || 4, false),
+  ]);
+  return { pieces, stacks: { maps, reliefs, mapsBig, reliefsBig, reliefsOdd } };
 }
 
 function outlinesOf(far: readonly SkinnedMesh[]): Outline[] {
@@ -340,6 +386,8 @@ export class Real {
   private readonly shades: { mesh: SkinnedMesh; of: Outline }[];
   private readonly meshes: { near: SkinnedMesh[]; far: SkinnedMesh[] };
   private readonly wholes: { mesh: SkinnedMesh; of: Whole }[];
+  /** The same bodies in as many draws as the order of the file asks for. */
+  private readonly runs: { mesh: SkinnedMesh; helmet: boolean }[];
   /** The way each hand rests, to turn it from. */
   private readonly palms: Record<'l' | 'r', Quaternion>;
   /** The tails of a long coat, for whoever wears one. */
@@ -393,12 +441,43 @@ export class Real {
       return shape;
     };
     const { wholes } = model;
-    this.meshes = { near: dress(model.near), far: wholes ? [] : dress(model.far) };
+    const near = dress(model.near);
     this.wholes = (wholes?.pieces ?? []).map((of) => {
       const mesh = hang(new SkinnedMesh(own(of.shape), wholeOf(wholes!.stacks, of, this.struck, this.visor, coat, this.screen, this.wounds)), of.from);
       this.group.add(mesh);
       return { mesh, of };
     });
+    // Unless Character Detail is Low, a far body is drawn in the order of its file, as its parts were one by one: each run of parts
+    // that follow each other is one draw, and hair stays a part of its own between them. Hair in the whole's shader is the same
+    // arithmetic in another order, which moves a few pixels of its shine, and another order of draws moves a few where layers meet.
+    const hairs: SkinnedMesh[] = [];
+    this.runs = [];
+    const run = { of: null as Whole | null, helmet: false, start: 0, count: 0 };
+    const end = (): void => {
+      if (!run.of) return;
+      const mesh = hang(new SkinnedMesh(own(run.of.shape), wholeOf(wholes!.stacks, run.of, this.struck, this.visor, coat, this.screen, this.wounds)), run.of.from);
+      mesh.geometry.setDrawRange(run.start, run.count);
+      this.group.add(mesh);
+      this.runs.push({ mesh, helmet: run.helmet });
+      run.of = null;
+    };
+    for (const m of wholes ? model.far : []) {
+      if (m.userData.part === 'hair') {
+        end();
+        hairs.push(...dress([m]));
+        continue;
+      }
+      const of = wholes!.pieces.find((piece) => piece.laid.some((l) => l.m === m))!;
+      const at = of.laid.find((l) => l.m === m)!;
+      const helmet = m.userData.part === 'helmet';
+      if (run.of === of && run.helmet === helmet && run.start + run.count === at.start) run.count += at.count;
+      else {
+        end();
+        Object.assign(run, { of, helmet, start: at.start, count: at.count });
+      }
+    }
+    end();
+    this.meshes = { near, far: wholes ? hairs : dress(model.far) };
     this.shades = model.outlines.map((of) => {
       const mesh = hang(new SkinnedMesh(own(of.shape), flat), of.from);
       this.shade.add(mesh);
@@ -500,15 +579,22 @@ export class Real {
     if (!shut) this.wounds.unhelm();
     const worn = (m: SkinnedMesh): boolean => m.userData.part === 'helmet' ? shut : m.userData.part !== 'hair' || !hidden;
     for (const m of this.meshes.near) m.visible = close && worn(m);
-    for (const m of this.meshes.far) m.visible = !close && worn(m);
+    const apart = this.wholes.length === 0 || !lighter.on;
+    for (const m of this.meshes.far) m.visible = !close && apart && worn(m);
+    for (const { mesh, helmet } of this.runs) mesh.visible = !close && apart && (shut || !helmet);
     const run = (mesh: SkinnedMesh, { start, hair, body, helmet }: Run): number => {
       const [some, hat] = [hidden ? 0 : hair, shut ? helmet : 0];
       mesh.geometry.setDrawRange(start + hair - some, some + body + hat);
       return some + body + hat;
     };
-    const weight = far < LIGHTER[0] ? 0 : far < LIGHTER[1] ? 1 : 2;
-    for (const { mesh, of } of this.wholes) mesh.visible = run(mesh, of.runs[weight]) > 0 && !close;
-    for (const { mesh, of } of this.shades) mesh.visible = run(mesh, of.runs[far < WHOLE_SHADE ? 0 : 1]) > 0;
+    const weight = !lighter.on || far < LIGHTER[0] ? 0 : far < LIGHTER[1] ? 1 : 2;
+    for (const { mesh, of } of this.wholes) {
+      // A helmet that is shut hides the hair, so no body wears both.
+      const { start, count } = of.runs[weight][!hidden ? 'hairy' : shut ? 'hatted' : 'bare'];
+      mesh.geometry.setDrawRange(start, count);
+      mesh.visible = count > 0 && !close && !apart;
+    }
+    for (const { mesh, of } of this.shades) mesh.visible = run(mesh, of.runs[!lighter.on || far < WHOLE_SHADE ? 0 : 1]) > 0;
   }
 }
 const [v1, v2] = [new Vector3(), new Vector3()];
@@ -529,6 +615,7 @@ const VERTEX = /* glsl */ `
   #endif
   #ifdef ONE
     attribute float soft, part;
+    uniform float mosts[PARTS];
     flat varying int vPart;
   #endif
   #include <skinning_pars_vertex>
@@ -554,8 +641,9 @@ const VERTEX = /* glsl */ `
       vSoft = min(1.0, color.g / most);
     #endif
     #ifdef ONE
-      vSoft = soft;
       vPart = int(part + 0.5);
+      // The same division as a part drawn alone does, so a corner on the edge of a shaded patch falls on the same side of it.
+      vSoft = min(1.0, soft / mosts[vPart]);
     #endif
     vNormal = mat3(modelMatrix) * objectNormal;
     #ifdef FLEET
@@ -569,7 +657,7 @@ const FRAGMENT = /* glsl */ `
       #ifdef ONE
         // A whole body in one piece. Which part a corner belongs to comes with it, and says what the part is made of and where its pictures lie in the stacks.
         precision highp sampler2DArray;
-        uniform sampler2DArray maps, reliefs, mapsBig, reliefsBig;
+        uniform sampler2DArray maps, reliefs, mapsBig, reliefsBig, reliefsOdd;
         uniform vec3 tints[PARTS];
         uniform vec4 looks[PARTS], layers[PARTS];
         flat varying int vPart;
@@ -577,9 +665,15 @@ const FRAGMENT = /* glsl */ `
           if (layer < 0.0) return none;
           return layer >= 64.0 ? texture(big, vec3(at, layer - 64.0)) : texture(small, vec3(at, layer));
         }
+        // A relief can also lie in the stack of another size, or four times in its layer at half the side.
+        vec4 reliefOf(float layer, vec2 at, vec4 none) {
+          if (layer >= 192.0) return texture(reliefs, vec3(at * 0.5, layer - 192.0));
+          if (layer >= 128.0) return texture(reliefsOdd, vec3(at, layer - 128.0));
+          return pictureOf(reliefs, reliefsBig, layer, at, none);
+        }
         #define MAP_AT pictureOf(maps, mapsBig, lay.x, vUv, vec4(1.0))
-        #define BUMP_AT pictureOf(reliefs, reliefsBig, lay.y, vUv, vec4(0.5, 0.5, 1.0, 1.0))
-        #define ORM_AT pictureOf(reliefs, reliefsBig, lay.z, vUv, vec4(1.0))
+        #define BUMP_AT reliefOf(lay.y, vUv, vec4(0.5, 0.5, 1.0, 1.0))
+        #define ORM_AT reliefOf(lay.z, vUv, vec4(1.0))
         #define GLOWS_AT pictureOf(maps, mapsBig, lay.w, vUv, vec4(0.0))
         #define ONLY(what) if (what)
         #define HAIRY (isHair ? 0.2 : 1.0)
@@ -777,8 +871,8 @@ function wholeOf(stacks: Stacks, of: Whole, struck: { value: Color }, visor: { v
     side: DoubleSide, alphaToCoverage: true,
     defines: { STEADY: 1, ONE: 1, PARTS, MARKED: 1, MAP: 1, BUMP: 1, ORM: 1, GLOWS: 1, CUT: 1, FLESH: 1, HAIR: 1 },
     uniformsGroups: [sharedBlock], uniforms: {
-      ...shared, struck, visor, screen, maps: { value: stacks.maps }, reliefs: { value: stacks.reliefs }, mapsBig: { value: stacks.mapsBig }, reliefsBig: { value: stacks.reliefsBig },
-      tints: { value: fill(tints, new Color(0)) }, looks: { value: fill(of.looks, new Vector4()) }, layers: { value: fill(of.layers, new Vector4(-1, -1, -1, -1)) },
+      ...shared, struck, visor, screen, maps: { value: stacks.maps }, reliefs: { value: stacks.reliefs }, mapsBig: { value: stacks.mapsBig }, reliefsBig: { value: stacks.reliefsBig }, reliefsOdd: { value: stacks.reliefsOdd },
+      tints: { value: fill(tints, new Color(0)) }, mosts: { value: fill(of.parts.map(({ paint, most }) => (paint.vertexColors ? most.g : 1)), 1) }, looks: { value: fill(of.looks, new Vector4()) }, layers: { value: fill(of.layers, new Vector4(-1, -1, -1, -1)) },
       marks: wounds.at, markWays: wounds.way, markMany: wounds.many, toRest: { value: of.toRest },
     },
     vertexShader: VERTEX, fragmentShader: FRAGMENT,

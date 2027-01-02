@@ -412,10 +412,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 ## Speed
 
 - **Nothing was taken out of the picture.** Graphics Quality has six levels, and High is the game exactly as it started before, so only who chooses another level sees a change. Alex asked for the lists first, and the coordinator said to go ahead with defaults left alone
-- **A level sets fourteen options and leaves the others.** Crowd Density stays out, because it only applies after a restart. Texture Quality is in, and its Low saves a little more after a restart
+- **A level sets fifteen options and leaves the others.** Crowd Density stays out, because it only applies after a restart. Texture Quality is in, and its Low saves a little more after a restart
 - **Low and Lowest keep the light in the haze and a still reflection.** Without them the street was dark and flat, which is another game and not a lower setting
 - **No setting for shadows of what moves.** Switching them off gave under 1 ms, and that was before the crowd's shadows became one draw each
-- **A far person is one piece, not ten.** The shader is the same one with `ONE` defined, and without it compiles to what it was, so props and near bodies are the same to the last pixel. Pictures of far people differ in under 0.1% of their pixels, where a picture of 256 or 384 pixels was brought to 512 for its stack
+- **A far person is about three draws, not ten, and looks exactly as before.** Alex allowed the push on 2 January if nothing looks different without choosing a faster setting. One draw for a whole body moved a few dozen pixels a picture, on hair and where layers meet. So its parts are drawn in runs in the file's order with the hair between them, and the pictures match main's to within what main differs from itself. The numbers are in `docs/SPEED.md`
+- **Lighter far people are a setting, Character Detail,** and not the default. Low draws each in one piece, with a third of its triangles from 20 m and a tenth from 45 m, and a sixth in its shadow. Performance, Low and Lowest choose it. Undo with `bodies` in `src/app/settings.ts`
 - **Shadows of the nearest bodies keep every triangle.** By day a lighter outline left a patch of light on a guard's hip
 - **The check draws with the Mac's own chip on a Mac.** In software its browser part never finished there
 - **What it was measured with, and what is left:** `docs/SPEED.md`

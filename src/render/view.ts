@@ -19,7 +19,7 @@ import { warps } from './lucid.ts';
 import { pace } from '../sim/lucid.ts';
 import { Guns } from './guns.ts';
 import { loadHands } from './hand-skin.ts';
-import { loadPeople } from './real.ts';
+import { lighter, loadPeople } from './real.ts';
 import { Hands, tempo } from './hands.ts';
 import { arriving } from './files.ts';
 import { loadLetters } from './signage.ts';
@@ -620,6 +620,7 @@ export class View {
       this.seen.setFromProjectionMatrix(this.reach.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
       // Without the second picture of the city, nothing is kept for it either: the ground it would be mirrored in lies far out of sight.
       const mirrors = this.settings.mirrors > 0;
+      lighter.on = this.settings.bodies === 0;
       const under = mirrors ? this.wet.y : -1e9;
       stage.props.update(this.camera.position, this.seen, under, [0.006, 0.0025, 0.001][this.settings.things]);
       stage.city!.look(this.camera.position, this.seen, under);

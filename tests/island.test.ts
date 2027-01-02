@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hasTile, islandFrom, islandTile, islandTiles, islandTilesAll, tileOf, type IslandAbout, type IslandLists } from '../src/content/island/index.ts';
+import { shores } from '../src/content/island/shores.ts';
 import { opened } from '../src/landmarks/pack.ts';
 
 const FILE = 'public/manhattan/island.ktx2';
@@ -42,6 +43,14 @@ describe.skipIf(!existsSync(FILE))('the island', () => {
     expect(many).toBeLessThan(24_000);
     const [i, j] = tileOf(-200, -2700), tree = islandTile(i, j)!.trees[0];
     expect(islandTiles(tree.x, tree.z).some((l) => l.some((b) => b.x0 < tree.x && b.x1 > tree.x && b.z0 < tree.z && b.z1 > tree.z && b.y1 > 1))).toBe(true);
+  });
+  it('has the far shores, flat to walk on and full of houses', () => {
+    const { boxes, pieces } = shores();
+    expect(boxes.length).toBeGreaterThan(40_000);
+    expect(boxes.length).toBeLessThan(70_000);
+    expect(pieces.length).toBeGreaterThan(5000);
+    const b = boxes[0];
+    expect(islandTiles(b.x, b.z).some((l) => l.some((s) => s.x0 < b.x && s.x1 > b.x && s.z0 < b.z && s.z1 > b.z && s.y1 > b.base + 2))).toBe(true);
   });
   it('gives the same lists for the same place', () => {
     expect(islandTiles(10, 10)[0]).toBe(islandTiles(12, 10)[0]);

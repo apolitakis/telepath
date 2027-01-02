@@ -13,11 +13,13 @@ import { around, type Feeler } from './walls.ts';
 import { Gale } from './gale.ts';
 import { Pouring } from './vivid.ts';
 import type { Feeling } from '../sim/mind.ts';
+import { Rails, type Train } from './rails.ts';
 import { Wings, type Wing } from './wings.ts';
 
 export type { Mind } from './minds.ts';
 export type { Engine } from './engines.ts';
 export type { Ears } from './space.ts';
+export type { Train } from './rails.ts';
 export type { Wing } from './wings.ts';
 
 /** A piece of music by its title, for the game to show. */
@@ -68,6 +70,8 @@ export interface Moment {
   wings?: readonly Wing[];
   /** What the police hover about in. */
   engines?: readonly Engine[];
+  /** What goes by on rails. */
+  trains?: readonly Train[];
   /** How hard the air rushes past you, 0 to 1. */
   wind?: number;
 }
@@ -84,6 +88,7 @@ export class Sound {
   private minds: Minds | null = null;
   private wings: Wings | null = null;
   private engines: Engines | null = null;
+  private rails: Rails | null = null;
   private gale: Gale | null = null;
   private pouring: Pouring | null = null;
   private readonly heat = new Heat();
@@ -120,6 +125,7 @@ export class Sound {
       this.player.play(TRACKS[this.track.id], this.heat.level, 0);
       this.wings = new Wings(this.mixer);
       this.engines = new Engines(this.mixer);
+      this.rails = new Rails(this.mixer);
       this.gale = new Gale(this.mixer);
       this.pouring = new Pouring(this.mixer);
       const minds = (this.minds = new Minds(this.mixer));
@@ -155,7 +161,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], wind = 0, pour = 0, hue = null }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], wind = 0, pour = 0, hue = null }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
@@ -181,6 +187,7 @@ export class Sound {
     this.minds?.update(minds, ears, listening, dt);
     this.wings?.update(wings, ears, dt);
     this.engines?.update(engines, ears, dt);
+    this.rails?.update(trains, ears, dt);
     this.gale?.update(wind, dt);
     this.pouring?.update(pour, hue, dt);
   }

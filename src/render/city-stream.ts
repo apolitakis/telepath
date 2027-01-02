@@ -60,12 +60,12 @@ export class CityStream {
   };
 
   /** Call it once a frame. */
-  update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number): void {
+  update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number, time: number): void {
     this.tend(eye, level);
     for (const step of this.signs) step(seconds);
     this.parts.light.update(eye);
     this.parts.far.update(eye, seconds);
-    this.parts.streets.update(eye, seen, wet, level, seconds);
+    this.parts.streets.update(eye, seen, wet, level, seconds, time);
   }
 
   /** Every tile is there, at least as boxes. */

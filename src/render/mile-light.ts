@@ -6,6 +6,7 @@ import type { Area } from '../content/area.ts';
 import { CITY_DISTRICTS, CITY_HALF } from '../content/city/index.ts';
 import { frontsOf, HALF, type Mile } from '../content/mile/index.ts';
 import { placed } from '../content/district.ts';
+import { CANOPY, CAR, FLOOR, PLATFORM, RING } from '../content/rail.ts';
 import { DAY_PARS, dayPictures, dayPlain } from './day.ts';
 
 /**
@@ -21,6 +22,8 @@ export const mileUniforms = {
   mileOn: { value: 0 },
   /** The ground where baked light is better: x0, z0, x1, z1. */
   mileIn: { value: new Vector4() },
+  /** The cars of the railway, whose lamps light whoever is in them: x, z, and which way each is turned. */
+  railCars: { value: [0, 1, 2, 3].map(() => new Vector4(0, 0, 1, 0)) },
   ...dayPlain,
   ...dayPictures,
 };
@@ -53,6 +56,31 @@ export const MILE_PARS = /* glsl */ `
   }
   /** What smog gives back of a whole city's light: warm from below, cold from above. */
   vec3 mileSmog(float y, float up) { return (mix(vec3(0.05, 0.039, 0.032) * exp(-max(y, 0.0) / 42.0), vec3(0.012, 0.0125, 0.0155), 0.5 + 0.5 * up) + 0.004) * dayHow.z; }
+  uniform vec4 railCars[4];
+  /** What hangs over people on the railway: a lamp along the middle of every car, and two along a platform. */
+  vec3 railLight(vec3 p, vec3 n) {
+    float up = p.y - ${FLOOR.toFixed(2)};
+    vec2 r = abs(p.xz);
+    if (up < -1.3 || up > 3.0 || abs(max(r.x, r.y) - ${RING.toFixed(1)}) > 14.0) return vec3(0.0);
+    float inside = 0.0;
+    vec3 c = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec2 d = p.xz - railCars[i].xy;
+      float u = d.x * railCars[i].z - d.y * railCars[i].w, v = d.x * railCars[i].w + d.y * railCars[i].z;
+      if (abs(u) > ${(CAR.long + 0.3).toFixed(2)} || abs(v) > ${(CAR.wide + 0.02).toFixed(2)} || up < -0.06 || up > ${CAR.high.toFixed(2)}) continue;
+      inside = 1.0;
+      vec2 to = vec2(-v, 2.36 - up), a = vec2(n.x * railCars[i].w + n.z * railCars[i].z, n.y);
+      float l = length(to) + 0.3;
+      c = vec3(1.0, 0.94, 0.84) * (1.7 * max(0.0, dot(a, to) + 0.12) / (l * l) + 0.16);
+    }
+    if (r.y > r.x) {
+      float o = r.y - ${RING.toFixed(1)};
+      vec2 to = vec2(3.2 - o, ${(CANOPY.y - FLOOR - 0.12).toFixed(2)} - up), a = vec2(n.z * sign(p.z), n.y);
+      float l = length(to) + 0.35;
+      c += (1.0 - 0.8 * inside) * smoothstep(${(PLATFORM.half + 7).toFixed(1)}, ${(PLATFORM.half - 4).toFixed(1)}, r.x) * vec3(0.9, 0.97, 1.0) * (2.4 * max(0.0, dot(a, to) + 0.1) / (l * l) + 0.07 * smoothstep(7.0, 3.0, abs(o - 3.0)));
+    }
+    return c * (0.45 + 0.55 * dayHow.y);
+  }
   /** Light in the air out there, on something that faces n. */
   vec3 mileAir(vec3 p, vec3 n) {
     float y = max(p.y, 0.0);
@@ -60,7 +88,7 @@ export const MILE_PARS = /* glsl */ `
     // Lamps hang at seven meters and shine down. What comes back up from the ground fades slowly.
     float under = 1.0 - smoothstep(5.0, 8.5, y);
     vec3 close = mileAt(p.xz + n.xz * 1.8, 1.0), wide = mileAt(p.xz + n.xz * 5.0, 5.0);
-    return close * under * (up + 0.42 * side) + wide * exp(-y / 8.0) * (0.25 * up + 0.34 * side + 0.3 * down) + mileSmog(y, n.y);
+    return close * under * (up + 0.42 * side) + wide * exp(-y / 8.0) * (0.25 * up + 0.34 * side + 0.3 * down) + mileSmog(y, n.y) + railLight(p, n);
   }
 `;
 

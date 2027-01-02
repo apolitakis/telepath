@@ -4,6 +4,7 @@ import { long, type Face } from './letters.ts';
 import { openName } from './names.ts';
 import { PHRASES } from './phrases.ts';
 import { placeOf } from './places.ts';
+import { CANOPY, FLOOR, ON, PLATFORM, STATIONS, STEPS } from '../rail.ts';
 import { mile, type House, type Mile } from './plan.ts';
 import { shopsOf, type Shop } from './shops.ts';
 import { whole } from './steps.ts';
@@ -233,6 +234,17 @@ function* hang(plan: Mile): Generator<void, MileSign[]> {
         make(who, [x, y + size[1] / 2, z], size, blade ? f[2] + 90 : f[2], blade, blade ? 0.35 : 0.12, rnd, 1, rnd() < 0.55 ? 'tubes' : rnd() < 0.15 ? 'lamps' : undefined);
       }
     });
+  }
+  // The railway's stations: over the roof, for the whole avenue, over every stair, and by name along the platform.
+  if (plan === mile()) for (const { name, kanji, side, turn } of STATIONS) {
+    const rnd = dice(4100 + side), on = ON[side], who = { en: name, ja: kanji };
+    const put = (s: { en: string; ja: string }, a: number, o: number, y: number, size: readonly [number, number], yaw: number, kind: SignKind): void => { const [x, z] = on(a, o); make(s, [x, y, z], size, turn + yaw, false, 0.06, rnd, 1, kind); };
+    put(who, 0, CANOPY.near + 0.1, CANOPY.y + 1, [9, 1.5], 0, 'tubes');
+    put(who, 0, CANOPY.far - 0.1, CANOPY.y + 1, [9, 1.5], 180, 'tubes');
+    for (const k of [-1, 1]) {
+      put({ en: 'LOOP LINE', ja: '電車のりば' }, k * (STEPS.to + 0.45), (STEPS.near + STEPS.far) / 2, 3.15, [2.3, 0.66], k * 90, 'box');
+      put(who, k * 9, PLATFORM.far - 0.02, FLOOR + 1.72, [2.5, 0.5], 0, 'box');
+    }
   }
   // What a place calls itself, where it faces the street.
   for (const o of plan.open) {

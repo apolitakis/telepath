@@ -47,6 +47,10 @@ Loudness can't show a wrong note: the lead once played an A for every note, and 
 
 `npm run sounds` renders it all to `out/sounds` with pictures and loudness. `-- jab curfew` renders only names with those words.
 
+## Trains
+
+`src/audio/rails.ts` makes the two nearest trains of the Loop Line out of oscillators and noise: wheels over the joints in the rails, a motor whose pitch climbs in steps, a cry in tight corners, air in the doors and a chime. Each station has a melody of its own for when a train leaves, as in Tokyo, where every platform has one. Nobody has listened yet.
+
 ## Guns
 
 Shots, slides, bolts and cases are cut from real recordings, all free of conditions (CC0, see `docs/CREDITS.md`). A listening study found that people prefer recorded gunshots to synthesized ones ([paper](https://core.ac.uk/download/77040887.pdf)), and the old synthesized guns agreed with it. They live on in `src/listen/old-guns.ts`, for the listening page only.

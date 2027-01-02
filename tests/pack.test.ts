@@ -1,8 +1,8 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { unpacked } from '../src/render/files.ts';
-import { join, wrap } from '../tools/pack.ts';
+import { join, share, wrap } from '../tools/pack.ts';
 
 const bytes = (b: Buffer): ArrayBuffer => new Uint8Array(b).buffer;
 
@@ -13,6 +13,25 @@ test('a squeezed model comes back the same, and a plain one is left alone', asyn
   expect(small.length).toBe(small.readUInt32LE(8));
   expect(await unpacked(bytes(small))).toHaveProperty('byteLength', model.length);
   expect(Buffer.from(await unpacked(bytes(model))).equals(model)).toBe(true);
+});
+
+test('what people share lies in a file of its own once, and comes back into each of them', async () => {
+  const names = ['clerk', 'passer', 'cook'], models = names.map((n) => readFileSync(`public/people/${n}.glb`));
+  const { file, same } = share(new Map(names.map((n, i) => [n, Buffer.from(models[i])])), 'same.glb');
+  const fetched = vi.fn(() => Promise.resolve(new Response(bytes(file))));
+  vi.stubGlobal('fetch', fetched);
+  const short = new Map(names.map((n, i) => [n, Buffer.from(models[i])]));
+  share(short, 'same.glb');
+  let small = file.length;
+  for (const [i, n] of names.entries()) {
+    const packed = wrap(short.get(n)!, undefined, same.get(n));
+    small += packed.length;
+    const back = Buffer.from(await unpacked(bytes(packed), 'people/')), once = Buffer.from(await unpacked(bytes(wrap(models[i]))));
+    expect(back.equals(once)).toBe(true);
+  }
+  expect(fetched).toHaveBeenCalledExactlyOnceWith('people/same.glb');
+  expect(small).toBeLessThan(models.reduce((n, m) => n + wrap(m).length, 0) - 50_000);
+  vi.unstubAllGlobals();
 });
 
 /** A triangle's corners, each with place, direction and texture in steps of a tenth of a hair, whatever order they are kept in. */

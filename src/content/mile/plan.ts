@@ -10,6 +10,7 @@ import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidO
 import { lotAt, lotBoxes, LOTS, under } from './lots.ts';
 import { onRoofs } from './rooftops.ts';
 import { HALF, INNER } from './size.ts';
+import { railLamps, railOver, railTakes } from '../rail.ts';
 import { built, COAT, dice, furnish, makeOfHouse, thingBoxes, towerBoxes, type Built, type Thing } from './tower.ts';
 
 /**
@@ -371,12 +372,20 @@ function lay(): Mile {
     furniture.props.push({ file: 'signal', at: [a.at - u, 0, b.at + v], turn: 0 }, { file: 'signal', at: [a.at + u, 0, b.at - v], turn: 180 }, { file: 'signal', at: [a.at + a.line - 0.4, 0, b.at + b.road + 0.5], turn: 90 }, { file: 'signal', at: [a.at - a.line + 0.4, 0, b.at - b.road - 0.5], turn: -90 });
   }
   parkCrossing(cars);
+  // Over the streets around the crossing goes a railway. Nothing stands in its legs, and no car comes down through it: those stay where they are.
+  furniture.props = furniture.props.filter(({ file, at }) => !railTakes(at[0], at[2], file === 'tree' ? 0.9 : Math.max(0.3, (FOOT[file]?.[0] ?? 0.4) * 0.9)));
+  furniture.lamps = furniture.lamps.filter(({ x, z }) => !railTakes(x, z, 0.3));
+  const over = ({ at, steep }: Stop): boolean => !steep && railOver(at[0], at[2]);
+  cars.landed.push(...cars.stops.filter((s) => over(s) && s.kind !== 'tram').map(({ kind, coat, at, turn }) => ({ kind, coat, at, turn, lit: 0.05 })));
+  cars.stops = cars.stops.filter((s) => !over(s));
   // Cars that come down on roofs keep off the landmarks, and off the towers over the crossing.
   const hulls = [
     ...LOTS.flatMap(({ at: [x, z], hulls: list }) => list.map(([a, b, c, d, top]) => [x + a, z + b, x + c, z + d, top] as const)),
     ...TOWERS.map((t) => [t.x - t.w / 2, t.z - t.d / 2, t.x + t.w / 2, t.z + t.d / 2, (t.y ?? 0) + t.h] as const),
   ];
-  return finish({ ns, ew, blocks, houses, open, ground, ...furniture, cars, hulls, walled: LOTS.flatMap(lotBoxes) });
+  const all = finish({ ns, ew, blocks, houses, open, ground, ...furniture, cars, hulls, walled: LOTS.flatMap(lotBoxes) });
+  // Its stations hang lamps over the street, which have no posts.
+  return { ...all, lamps: [...all.lamps, ...railLamps()] };
 }
 
 /** What a plan has before anybody lives there. */

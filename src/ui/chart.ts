@@ -2,6 +2,7 @@ import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
 import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, landAt, lately, lay, partAt, PARTS, rectOf, streetsOf, tileAt, type Called, type DistrictId } from '../content/city/index.ts';
 import { DISTRICTS, frontsOf, INNER, LANDMARKS, lotAt, LOTS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
+import { BEND, ON, PLATFORM, RING, STATIONS, STEPS } from '../content/rail.ts';
 import type { Box } from '../sim/types.ts';
 
 /**
@@ -23,6 +24,8 @@ export interface Pin { x: number; y: number; z: number; /** The way to its first
 const SIDE = 256;
 /** Pixels a meter at which tiles are kept. */
 const SCALES = [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16];
+/** The color of the railway's stations. */
+const RAILWAY = '#ff8a3a';
 /** From this scale on, shops are drawn. */
 const SHOPS = 0.25;
 const INK = { void: '#08090b', sea: '#0b161e', road: '#1a1c21', line: '#3a3d45', walk: '#2a2d33', lot: '#22252b', park: '#17352a', tree: '#2f6b4c', square: '#33363d', parking: '#1e2025', edge: '#0a0b0d' };
@@ -284,7 +287,27 @@ export class Chart {
       c.fill();
       c.globalAlpha = 1;
     }
+    if (id === MILE && hit(-RING - 12, -RING - 12, RING + 12, RING + 12)) this.railway(c, s);
     c.restore();
+  }
+
+  /** The Loop Line, as every map draws a railway: black with white ties, and a bar for each platform. */
+  private railway(c: CanvasRenderingContext2D, s: number): void {
+    const wide = Math.max(4.2, 3.4 / s), ring = new Path2D();
+    ring.roundRect(-RING, -RING, RING * 2, RING * 2, BEND);
+    c.lineWidth = wide;
+    c.strokeStyle = '#0a0b0e';
+    c.stroke(ring);
+    c.lineWidth = wide * 0.56;
+    c.strokeStyle = '#e9e6dc';
+    c.setLineDash([wide * 2.2, wide * 1.6]);
+    c.stroke(ring);
+    c.setLineDash([]);
+    for (const { side } of STATIONS) {
+      const [[a, b], [d, e]] = [ON[side](-PLATFORM.half, PLATFORM.near), ON[side](PLATFORM.half, Math.max(PLATFORM.far, PLATFORM.near + 3 / s))];
+      c.fillStyle = RAILWAY;
+      c.fillRect(Math.min(a, d), Math.min(b, e), Math.abs(d - a), Math.abs(e - b));
+    }
   }
 
   /** A map built by hand, from its boxes: the higher, the lighter. */
@@ -346,6 +369,7 @@ export class Chart {
         put(en, ja, (a + d) / 2, (b + e) / 2, size * 1.5, '#ffd21a', 0, '400');
       }
     }
+    if (scale > 0.6) for (const { name, kanji, side } of STATIONS) { const [u, v] = ON[side](0, 12); put(name, kanji, u, v, size, RAILWAY); }
     if (scale > 0.24) {
       // Once on each stretch that one sees at a time.
       const step = Math.max(200, 420 / scale);
@@ -409,6 +433,11 @@ export class Chart {
     if (Math.abs(x) < INNER && Math.abs(z) < INNER) {
       const l = LANDMARKS.toSorted((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
       if (Math.hypot(l.x - x, l.z - z) < 16) return { name: l, what: l.kind, where: this.street(0, 0), district, x: Math.sign(l.x) * 10, z: Math.sign(l.z) * 20 };
+    }
+    const station = STATIONS.find(({ side }) => Math.abs(x) < STEPS.to && Math.abs(z - ON[side](0, 4)[1]) < 7);
+    if (station) {
+      const [ox, oz] = ON[station.side](STEPS.to + 2.2, (STEPS.near + STEPS.far) / 2);
+      return { name: { en: station.name, ja: station.kanji }, what: 'Loop Line', where: this.street(x, z), district, x: ox, z: oz, facing: station.side ? -90 : 90 };
     }
     const lot = lotAt(x, z);
     if (lot) {

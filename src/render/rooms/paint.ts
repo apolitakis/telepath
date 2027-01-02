@@ -277,7 +277,7 @@ export function propPaint(facts: IUniform, city: Record<string, IUniform>, from:
         vec3 dx = dFdx(vIn), dy = dFdy(vIn); vec2 ux = dFdx(vUv), uy = dFdy(vUv);
         // The same axes a picture has on the surface, from how both change over a pixel.
         float det = ux.x * uy.y - ux.y * uy.x;
-        if (abs(det) > 1e-14) { vec3 t = normalize((dx * uy.y - dy * ux.y) * sign(det)), b = normalize((dy * ux.x - dx * uy.x) * sign(det)); vec3 s = texture(bump, vUv).xyz * 2.0 - 1.0; n = normalize(t * s.x + b * s.y + n0 * max(s.z, 0.05)); }
+        if (abs(det) > 1e-14) { vec3 t = normalize((dx * uy.y - dy * ux.y) * sign(det)), b = normalize((dy * ux.x - dx * uy.x) * sign(det)); vec2 s = texture(bump, vUv).xy * 2.0 - 1.0; n = normalize(t * s.x + b * s.y + n0 * sqrt(max(1.0 - dot(s, s), 0.0025))); }
       #endif
         float rough = rough_, metal = metal_, worn = clamp(vSoft * 1.1, 0.0, 1.0);
       #ifdef ORM

@@ -1,12 +1,14 @@
 import { Box3, BoxGeometry, BufferAttribute, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, Sphere, Vector3, type Frustum } from 'three';
 import type { Area } from '../content/area.ts';
-import { frontsOf, placeOf, type Mile, type Piece } from '../content/mile/index.ts';
+import { frontsOf, mile, placeOf, type Mile, type Piece } from '../content/mile/index.ts';
 import { streetFront } from './dress/mile.ts';
 import { placeShape, wheel } from './dress/places.ts';
+import { railStretches } from './dress/rail.ts';
 import type { Shape } from './dress/shape.ts';
 import { milePaint, shapeMesh } from './dressing.ts';
 import { Lawn } from './lawn.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
+import { Rail } from './rail.ts';
 import { Scatter, type Heap } from './things.ts';
 
 /** How far off shops, doors and bills are real, by the setting for small things. Past it, the houses' own glass fronts do. */
@@ -15,6 +17,8 @@ const NEAR = [45, 85, 200];
 const SMALL = [180, 300, 900];
 /** How far off one sees what stands in the parks. The big wheel shows from anywhere. */
 const FAR = [160, 260, 420];
+/** The railway, which is longer than a place and plainer. */
+const LINE = [260, 420, 900];
 /** Milliseconds a frame may spend on new fronts. */
 const SPARE = 4;
 /** Heaps of things cover this many meters. */
@@ -32,6 +36,7 @@ export class MileStreets {
   private readonly lawn = new Lawn();
   private readonly tiles = new Set<Streets>();
   private readonly paint: ShaderMaterial;
+  private readonly rail: Rail;
   private readonly last = new Vector3(1e9, 0, 0);
   private wanted: Strip[] = [];
   private level = 1;
@@ -40,7 +45,8 @@ export class MileStreets {
 
   constructor(area: Area) {
     this.paint = milePaint(area);
-    this.group.add(this.scatter.group, this.lawn.mesh);
+    this.rail = new Rail(this.paint);
+    this.group.add(this.scatter.group, this.lawn.mesh, this.rail.group);
   }
 
   /** Brings a tile, in small steps. What comes back takes it away again. */
@@ -67,6 +73,7 @@ export class MileStreets {
       const a = (turn * Math.PI) / 180;
       own.strips.push({ shape: () => streetFront(house, side, plan), reach: NEAR, ball: new Sphere(new Vector3(x + (Math.cos(a) * long) / 2, 2.5, z - (Math.sin(a) * long) / 2), long / 2 + 3), now: null });
     });
+    if (plan === mile()) for (const { at: [x, z], r, shape } of railStretches()) own.strips.push({ shape, reach: LINE, ball: new Sphere(new Vector3(x, 6, z), r), now: null });
     yield;
     for (const o of plan.open) {
       if (o.kind === 'parking') continue;
@@ -121,7 +128,8 @@ export class MileStreets {
   }
 
   /** Call it once a frame. Builds the nearest fronts, a few at a time, or all of them at once after a jump. */
-  update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number): void {
+  update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number, time: number): void {
+    this.rail.update(time, eye, seen, wet, [0.006, 0.0025, 0.0012][level], LINE[level]);
     for (const t of this.tiles) for (const turn of t.turning) turn(seconds);
     this.tend(eye, level);
     this.lawn.update(eye, level);
@@ -138,7 +146,7 @@ export class MileStreets {
       this.wanted = [];
       for (const t of this.tiles) {
         // Most tiles have nothing within reach, and a few hundred meters more than the reach to drop what they had.
-        if (Math.hypot(Math.max(t.x0 - eye.x, 0, eye.x - t.x1), Math.max(t.z0 - eye.z, 0, eye.z - t.z1)) > FAR[level] + 300) continue;
+        if (Math.hypot(Math.max(t.x0 - eye.x, 0, eye.x - t.x1), Math.max(t.z0 - eye.z, 0, eye.z - t.z1)) > LINE[level] + 300) continue;
         for (const s of t.strips) {
           if (!s.now) { if (away(s) < s.reach[level] + 10) this.wanted.push(s); } else if (away(s) > s.reach[level] + 30) this.drop(s);
         }

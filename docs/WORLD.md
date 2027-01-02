@@ -63,6 +63,17 @@ The house rules for the city, asked for by Alex on 1 January 2027. They come fro
 7. **Detail first, then a setting.** When something is too slow, Small Things and Traffic turn it down. It isn't left out
 8. **Test what a bot can see:** nothing overlaps, every road has its face, every shop has a door, every car has air. Look at the rest in pictures: from the street, from 14 meters and from the air, at night and at noon
 
+## The Loop Line
+
+Two trains go around the crossing, one block out on every side, 8.5 meters over the streets. `src/content/rail.ts` holds the track, the timetable and the stations, and everything else reads from it.
+
+- **A place on the clock, not in memory.** `trainAt(train, time)` says where a train is, how fast it goes and how far its doors stand open. Nothing is stored, so a train can't get lost
+- **Solid only near somebody.** `aboard` gives the walls of the cars around one person, `carried` how the floor under their feet moved, `struck` whether a train hit them. The simulation knows them as `Place.aboard`, `carried` and `struck`
+- **Riding:** you move with the floor and your view turns with the car. Whoever jumps off keeps the train's speed. The roof and the gangway between cars carry you as well
+- **Stations:** North Station 北駅 and South Station 南駅, each with stairs on both ends. A train waits 19 seconds there, and a round takes two and a half minutes
+- **A new station** is a line in `STATIONS`. What stood where its stairs or legs come down goes away by itself (`railTakes`)
+- **How it looks:** the cars are the ten `train*` props. The track, its legs and the platforms are `src/render/dress/rail.ts`. Lamps in the cars light the houses they pass (`railCars` in `src/render/mile-light.ts`)
+
 ## Adding a district
 
 1. Measure a real one: `tools/geo`, then a row in `docs/CITY-DATA.md`

@@ -298,6 +298,11 @@ export class Scatter {
     return k;
   }
 
+  /** How large a thing is, in its own space. */
+  ballOf(file: string): Sphere {
+    return this.kind(file).ball;
+  }
+
   add(list: readonly { file: string; turn: Matrix4 }[]): Heap {
     const spots = list.map(({ file, turn }) => ({ file, turn, ball: this.kind(file).ball.clone().applyMatrix4(turn) }));
     const box = new Box3();

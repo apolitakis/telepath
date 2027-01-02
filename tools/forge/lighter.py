@@ -1,6 +1,7 @@
 """Stores the pictures of finished models again as AVIF, from the originals of the last painting where out/forge/parts still has them, else from what is in the file.
 
     /opt/bpy/bin/python tools/forge/lighter.py greens keys tree
+    /opt/bpy/bin/python tools/forge/lighter.py --only normal greens keys     one kind of picture, and only from originals
 
 Shapes stay as they are. A picture that wouldn't get at least a tenth smaller is left alone."""
 import io
@@ -24,7 +25,7 @@ def read(path):
     return json.loads(b[20:20 + long]), b[28 + long:]
 
 
-def originals(name):
+def originals(name, only=None):
     """The pictures as they were painted, by the names they have in the file."""
     from prop import film, load
     out = {}
@@ -34,7 +35,7 @@ def originals(name):
             with open(path, 'rb') as f:
                 part = pickle.load(f)
             called = 'inside' if part[0] == 'inside' else name
-            for k, image in film(part[-1], getattr(load(name), 'EXPOSE', 0.55)).items():
+            for k, image in film(part[-1] if only is None else {k: v for k, v in part[-1].items() if k == only}, getattr(load(name), 'EXPOSE', 0.55)).items():
                 out[f'{called}-{k}'] = image
     return out
 
@@ -45,7 +46,7 @@ def near(a, b):
     return 10 * np.log10(255 ** 2 / max(1e-6, ((small[0] - small[1]) ** 2).mean()))
 
 
-def lighten(path, first):
+def lighten(path, first, only=None):
     d, blob = read(path)
     views = d['bufferViews']
     data = [blob[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']] for v in views]
@@ -54,13 +55,13 @@ def lighten(path, first):
     for i, image in enumerate(d.get('images', [])):
         now = Image.open(io.BytesIO(data[image['bufferView']]))
         kind = image.get('name', '-').split('-')[-1]
-        if image['mimeType'] in ('image/webp', 'image/avif') and now.mode == 'RGB' and kind in glb.AVIF:
+        if image['mimeType'] in ('image/webp', 'image/avif') and now.mode == 'RGB' and kind in glb.AVIF and kind == (only or kind):
             best = first.get(image['name'])
             best = best.convert('RGB').resize(now.size) if best is not None else None
             # A model that was changed after its last painting keeps what it has.
             own = best is not None and near(best, now) > 30
             # Packing what has been packed this way before would only add faults.
-            if not own and image['mimeType'] == 'image/avif':
+            if not own and (only or image['mimeType'] == 'image/avif'):
                 continue
             small, form = glb.squeeze(best if own else now, kind, None)
             if len(small) < len(data[image['bufferView']]) * 0.9:
@@ -93,9 +94,12 @@ def lighten(path, first):
 
 
 if __name__ == '__main__':
-    for name in sys.argv[1:]:
-        first = originals(name)
+    names, only = sys.argv[1:], None
+    if names[0] == '--only':
+        only, names = names[1], names[2:]
+    for name in names:
+        first = originals(name, only)
         for end in ('', '-far'):
             path = f'public/props/{name}{end}.glb'
             if os.path.exists(path):
-                lighten(path, first)
+                lighten(path, first, only)

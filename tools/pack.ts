@@ -1,9 +1,10 @@
 /** Squeezes the models and the light of a finished build. They keep their names, and `src/render/files.ts` and `src/render/light-file.ts` unpack them. */
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync, gzipSync, inflateSync } from 'node:zlib';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { guessed, sealLight } from '../src/render/light-file.ts';
-import { beside, sort, type Sorted } from '../src/render/packing.ts';
+import { beside, sort, type Same, type Sorted } from '../src/render/packing.ts';
 
 await MeshoptEncoder.ready;
 
@@ -95,10 +96,10 @@ function lean(model: Buffer, step = STEP): { model: Buffer; sorted: Sorted[] } {
 }
 
 /** A model file that holds nothing but another one, squeezed. */
-export function wrap(model: Buffer, step = STEP): Buffer {
+export function wrap(model: Buffer, step = STEP, same?: Same): Buffer {
   const { model: ready, sorted } = lean(model, step);
   const small = gzipSync(ready, { level: 9 });
-  return glb({ asset: { version: '2.0' }, buffers: [{ byteLength: small.length }], extras: { packed: small.length, sorted } }, small);
+  return glb({ asset: { version: '2.0' }, buffers: [{ byteLength: small.length }], extras: { packed: small.length, sorted, same } }, small);
 }
 
 function glb(what: object, numbers: Buffer): Buffer {
@@ -187,8 +188,8 @@ function cornersOf(bin: Buffer, json: Json, p: Primitive, keys: readonly string[
 /** Models that no map shows. Take one off this list when a map gets it. */
 const IDLE = /^(?:turnstile|umbrella)(?:-far)?\.glb$/;
 
-/** Hands and what they hold. */
-const HELD = /^(?:hands|carbine|dart|pistol|revolver|rifle|shotgun|twin)\b/;
+/** What hands hold. */
+const HELD = /^(?:carbine|dart|pistol|revolver|rifle|shotgun|twin)\b/;
 
 /** The same light, to the last bit, in whichever way of guessing packs best. */
 export function packLight(file: Buffer): Uint8Array {
@@ -204,12 +205,42 @@ export function packLight(file: Buffer): Uint8Array {
   return small.length < file.length ? small : file;
 }
 
+/** Takes the pictures that several models have, such as the skin of everybody's hands, out of them and into one file beside them. Gives what each one misses. */
+export function share(models: ReadonlyMap<string, Buffer>, file: string): { file: Buffer; same: Map<string, Same> } {
+  const found = new Map<string, { bytes: Buffer; where: { name: string; at: number }[] }>();
+  for (const [name, model] of models) {
+    const long = model.readUInt32LE(12), { images, bufferViews } = JSON.parse(model.subarray(20, 20 + long).toString()) as Json & Looks;
+    for (const view of new Set((images ?? []).map((i) => i.bufferView))) {
+      const { byteOffset = 0, byteLength } = bufferViews![view], at = 28 + long + byteOffset, bytes = model.subarray(at, at + byteLength), key = createHash('sha1').update(bytes).digest('hex');
+      if (!found.has(key)) found.set(key, { bytes: Buffer.from(bytes), where: [] });
+      found.get(key)!.where.push({ name, at });
+    }
+  }
+  const out: Buffer[] = [], same = new Map<string, Same>();
+  let from = 0;
+  for (const { bytes, where } of found.values()) {
+    if (where.length < 2) continue;
+    for (const { name, at } of where) {
+      if (!same.has(name)) same.set(name, { file, pieces: [] });
+      same.get(name)!.pieces.push([at, from, bytes.length]);
+      models.get(name)!.fill(0, at, at + bytes.length);
+    }
+    out.push(bytes);
+    from += bytes.length;
+  }
+  return { file: glb({ asset: { version: '2.0' }, buffers: [{ byteLength: from }] }, Buffer.concat(out)), same };
+}
+
 export function packModels(dir: string): void {
   const all = readdirSync(dir, { recursive: true, withFileTypes: true });
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`, whole = path.replace(/-far\.glb$/, '.glb');
     if (f.parentPath.endsWith('/props') && whole !== path && existsSync(whole) && !IDLE.test(f.name)) { writeFileSync(whole, join(readFileSync(whole), readFileSync(path))); rmSync(path); }
   }
+  // All people come at once, so what they share can lie in one place.
+  const people = new Map(all.filter((f) => f.parentPath.endsWith('/people') && f.name.endsWith('.glb')).map((f) => [`${f.parentPath}/${f.name}`, readFileSync(`${f.parentPath}/${f.name}`)]));
+  const shared = share(people, 'same.glb');
+  if (shared.same.size) writeFileSync(`${dir}/people/same.glb`, shared.file);
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`;
     // Landmarks come packed in their own way, in a file that only looks like light.
@@ -217,8 +248,8 @@ export function packModels(dir: string): void {
     if (!f.isFile() || !f.name.endsWith('.glb')) continue;
     if (IDLE.test(f.name)) { rmSync(path); continue; }
     if (!existsSync(path)) continue;
-    const model = readFileSync(path);
-    const small = wrap(model, f.parentPath.endsWith('/props') && !HELD.test(f.name) ? COARSE : STEP);
-    if (small.length < model.length * 0.97) writeFileSync(path, small);
+    const model = people.get(path) ?? readFileSync(path), same = shared.same.get(path);
+    const small = wrap(model, f.parentPath.endsWith('/props') && !HELD.test(f.name) ? COARSE : STEP, same);
+    if (same || small.length < model.length * 0.97) writeFileSync(path, small);
   }
 }

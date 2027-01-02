@@ -482,12 +482,31 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   lampwall: [0.81, 2.34, 0, 0.44], sweets: [0.81, 2.34, 0, 0.44], hatwall: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], kioskwall: [0.81, 2.34, 0, 0.44], fishtank: [0.75, 1.53, 0, 0.56], records: [0.58, 0.98, 0, 0.74],
   roofbar: [1.53, 1.1, -0.37, 0.44], worksite: [1.25, 0.6, -0.62, 0.62], beertable: [0.55, 0.73, -0.55, 0.55],
   pigeonloft: [1.1, 2.1, -0.75, 0.75], roofgarden: [1.3, 0.8, -0.5, 0.5], quiettent: [1.1, 1.4, -0.9, 1], laundry: [1.6, 2, -0.3, 0.3], coolingtower: [1.5, 2.2, -1.2, 1.1], mast: [0.75, 1.1, -0.75, 0.75],
+  scanner: [1.36, 1.3, -0.45, 0.45], directory: [0.5, 2.2, -0.22, 0.22], queue: [0.24, 2.2, -0.24, 0.2], waiting: [1.4, 0.85, -0.3, 0.3], firstjar: [0.92, 4.5, -0.92, 0.92], catalogue: [0.82, 1.26, -0.25, 0.24],
+  carrel: [0.64, 1.38, -0.5, 0.35], steps: [0.36, 1.1, -0.6, 0.56], armorrack: [0.92, 2.05, -0.27, 0.3], ropes: [0.82, 0.95, -0.06, 0.06], pallet: [0.48, 0.95, -0.72, 0.72],
+  teller: [0.47, 1.96, -0.36, 0.43], recliner: [0.5, 0.75, -0.96, 0.7], jarcart: [0.42, 0.98, -0.21, 0.21], copier: [0.48, 1.05, -0.36, 0.36], watercooler: [0.22, 1.4, -0.24, 0.17], whiteboard: [0.96, 1.84, -0.28, 0.28], fridge: [0.31, 1.64, -0.33, 0.33], breaktable: [0.95, 0.74, -0.8, 0.8],
   drumkit: [0.75, 1, -0.6, 0.35], amps: [1.25, 0.85, -0.25, 0.3], charger: [0.42, 1.66, -0.26, 0.26], paystation: [0.5, 1.84, -0.35, 0.3], scrubber: [0.36, 0.8, -0.55, 0.55], covercar: [0.8, 1, -1.7, 1.7],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1, file?: string])[]): Stood[] => list.map(([n, south, file = 'taxi']) => ({ file, x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
 /** The mechanic's corner on the garage's first floor: two posts that hold a car in the air, and how high its wheels hang. */
 export const RACK = { x: -38.4, y: 2.7, z: 43.6, up: 0.79 } as const;
 const stand = (file: string, y: number, list: readonly (readonly [x: number, z: number, turn: number])[]): Stood[] => list.map(([x, z, turn]) => ({ file, x, y, z, turn }));
+/** What the Registry has in its halls. The ground floor first, then the gallery. */
+const REGISTRY: readonly Stood[] = [
+  // In from the crossing: through the arch, with the bags beside it. What one sees first is the first memory anybody kept.
+  ...stand('scanarch', 0.02, [[-23.2, -14.2, 180]]), ...stand('scanner', 0.02, [[-25, -14.3, -90]]), ...stand('firstjar', 0.02, [[-31.2, -14.5, -135]]), ...stand('umbrellarack', 0.02, [[-25.7, -11.15, 0]]),
+  ...stand('directory', 0.02, [[-18.9, -12.2, 180]]), ...stand('queue', 0.02, [[-16.9, -14.5, 180]]), ...stand('ropes', 0.02, [[-19, -13.9, 0], [-17.1, -31.2, 90]]),
+  // Under the gallery: seats back to back, machines in the wall, the index, and desks to listen at.
+  ...stand('waiting', 0.02, [[-15.1, -17.2, 90], [-14.5, -17.2, -90], [-33.4, -27.4, 0]]), ...stand('teller', 0.02, [[-16.3, -33.25, 180], [-15.2, -33.25, 180], [-14.1, -33.25, 180]]),
+  ...stand('catalogue', 0.02, [[-29.6, -33.44, 180], [-27.75, -33.44, 180]]), ...stand('steps', 0.02, [[-31.4, -33.02, 180]]),
+  ...stand('carrel', 0.02, [-24.7, -23.35, -22].flatMap((x) => [[x, -30.7, 0], [x, -30, 180]] as const)), ...stand('whiteboard', 0.02, [[-21.6, -33.25, 180]]), ...stand('watercooler', 0.02, [[-19.9, -33.5, 180]]),
+  // Where records come in, and where the guards put on what they wear.
+  ...stand('pallet', 0.02, [[-37.5, -18.5, 180]]), ...stand('steps', 0.02, [[-40.6, -13.9, 180]]), ...stand('jarcart', 0.02, [[-36.75, -12.3, 90]]),
+  ...stand('armorrack', 0.02, [[-39.2, -33.38, 180]]), ...stand('lockers', 0.02, [[-42.5, -20.13, 180], [-44, -20.13, 180]]), ...stand('fridge', 0.02, [[-36.48, -29.35, 90]]), ...stand('watercooler', 0.02, [[-36.4, -20.55, 90]]), ...stand('breaktable', 0.02, [[-40.7, -29.6, 90]]),
+  // Upstairs: two chairs at the window where memories are taken, more of the index, and an office that has had a long year.
+  ...stand('recliner', WALK, [[-13.9, -14.6, 90], [-13.9, -17, 90]]), ...stand('jarcart', WALK, [[-13.5, -15.8, 84], [-34.9, -27.35, 3]]), ...stand('catalogue', WALK, [[-13.12, -31.2, 90], [-13.12, -29.35, 90]]), ...stand('steps', WALK, [[-13.6, -27.6, -90]]),
+  ...stand('copier', WALK, [[-29, -33.3, 180]]), ...stand('whiteboard', WALK, [[-26.6, -33.3, 180]]), ...stand('watercooler', WALK, [[-24.4, -33.5, 180]]), ...stand('waiting', WALK, [[-39.6, -33.35, 180]]),
+];
 /** Trees along the curbs, where no walkway runs over them, and on the square. */
 export const TREES = [[-8.2, -34], [-8.2, -43.5], [-8.2, 34.5], [-8.2, 44.5], [8.2, 29], [8.2, 39.5], [8.2, -46.5], [50.5, 6.6], [-22, 6.5], [-50, 6.5], [27, -6.6], [52, -6.6], [-50, -6.6], [43, 23.4], [35.9, 27.8]] as const;
 /** Lit boxes to telephone from, open toward their front. */
@@ -576,16 +595,18 @@ export const STOOD: readonly Stood[] = [
   ...stand('roofgarden', DECK_TOP, [[-15.4, 31.5, 90]]), ...stand('roofgarden', LOW_ROOF, [[26, -12.4, 0]]), ...stand('laundry', LOW_ROOF, [[20.4, -21.4, 0]]), ...stand('laundry', DECK_TOP, [[-22.5, 46.9, 0]]),
   // Water on the roofs.
   { file: 'tank', x: 15, y: LOW_ROOF, z: -12.6, turn: 0 }, { file: 'tank', x: 43, y: DECK_TOP, z: -31, turn: 30 }, { file: 'tank', x: 59.6, y: HALL_ROOF, z: -23.6, turn: 90 }, { file: 'tank', x: 41.6, y: PODIUM, z: 41.6, turn: 200 },
-  ...SKY_STOOD,
+  ...SKY_STOOD, ...REGISTRY,
   // Corners of the crossing, so that nobody cuts them.
   ...[-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, 1, 2].map((n): Stood => ({ file: 'bollard', x: i * (7.35 + n * 0.9), y: 0, z: k * (5.75 + [0.35, 0, 0.35][n]), turn: 0 })))).filter(({ x, z }) => !(x > 0 && z > 0 && x > 8.4)),
 ];
 /** What light goes around. */
-const THIN = new Set(['newsboxes', 'parkmeter', 'busstop', 'steamstack', 'scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher', 'foodtable1', 'foodtable2', 'moleride', 'laundry', 'mast', 'quiettent', 'viewer', 'walkpost', 'fortune', 'busker']);
+const THIN = new Set(['newsboxes', 'parkmeter', 'busstop', 'steamstack', 'scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher', 'foodtable1', 'foodtable2', 'moleride', 'laundry', 'mast', 'quiettent', 'viewer', 'walkpost', 'fortune', 'busker', 'ropes', 'steps', 'recliner', 'jarcart']);
 /** The cabin on top of each car: half as wide, from where to where, and how high above the ground it ends. */
 const CABIN: Record<string, readonly [half: number, back: number, front: number, high: number]> = { taxi: [0.7, -1.5, 0.9, 1.5], kei: [0.6, -1.5, 0.75, 1.52], coupe: [0.62, -1.6, 0.8, 1.22], covercar: [0.62, -1.5, 0.75, 1.55] };
 const stoodIn = ({ file, x, y, z, turn }: Stood): Box[] => {
   if (file === 'lift') return [-1, 1].map((i) => box(x + i * 1.345 - 0.125, y, z - 0.15, x + i * 1.345 + 0.125, y + 2.32, z + 0.15, 'metal', { hidden: true }));
+  // An arch lets you through.
+  if (file === 'scanarch') return [-1, 1].map((i) => box(x + i * 0.47 - 0.055, y, z - 0.32, x + i * 0.47 + 0.055, y + 2.02, z + 0.32, 'metal', { hidden: true }));
   const [w, h, back, front] = FOOT[file];
   // Boxes only turn by quarters.
   const a = (Math.round(turn / 90) * Math.PI) / 2;

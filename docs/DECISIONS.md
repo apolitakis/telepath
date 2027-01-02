@@ -343,6 +343,13 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Felt screens stand between the desks upstairs.** They hide somebody who crouches, and nobody who stands
 - **The test of a lie that sends a guard away now plays eight times.** It rested on one throw of the dice: before this change five of sixteen failed it, after it three
 
+## 2 January 2027: the Registry furnished
+
+- **Half town hall, half airport.** A hall 30 meters wide had one desk in it, and it's what you see first at the crossing after the streets. Now you walk in through a detector that asks for your memories, past a monument to the first one anybody kept
+- **Thirteen things of its own,** and the rest is the Memory Bank's, since the two belong together. Card: `art/props/registry.md`
+- **Only the monument glows hard.** The hall is 20 meters deep, and the eye needs one place to go
+- **Listening desks, an index of cards, number machines** tell what the city does with memories, without a line of story. Undo in `REGISTRY`, `src/content/district.ts`
+
 ## 2 January 2027: a limit for video memory
 
 - **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near

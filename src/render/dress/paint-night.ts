@@ -75,6 +75,20 @@ export function night(pen: Pen): void {
     pen.fill();
     age(pen, rng, w, h);
   });
+  // Read from top to bottom.
+  part(pen, 'RETURNS', (w, h) => {
+    pen.fillStyle = css(0xdff6ee);
+    pen.fillRect(0, 0, w, h);
+    pen.strokeStyle = css(0x0b6f64);
+    for (const i of [0, 1]) glyph(pen, w * 0.2, h * (0.035 + i * 0.12), w * 0.6, 31 + i);
+    pen.fillStyle = css(0x0b6f64);
+    pen.save();
+    pen.translate(w, h * 0.3);
+    pen.rotate(Math.PI / 2);
+    word(pen, 'RETURNS', h * 0.01, w * 0.12, h * 0.66, w * 0.76);
+    pen.restore();
+    age(pen, rng, w, h);
+  });
   const boxes: [number, number, string][] = [[0xf4f7ff, 0x1a3fae, 'KEYS'], [0xffe9c2, 0xa8170f, 'TEA'], [0xe9fff0, 0x0c6e3a, 'LOAN'], [0x2146c8, 0xffffff, 'BATH'], [0xfff7e2, 0x201a18, 'HAIR'], [0xd81f3c, 0xfff1e2, 'BAR'], [0xf0f3f5, 0xd01f5a, 'NAILS'], [0x111316, 0xf5e9c8, 'GHOSTS']];
   boxes.forEach(([back, ink, text], i) => part(pen, `box${i}` as Part, (w, h) => {
     pen.fillStyle = css(back);

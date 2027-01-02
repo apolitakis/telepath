@@ -177,6 +177,12 @@ export const SHINES: readonly Shine[] = [
   ...[-13.1, -12.12, -11.14].map((z): Shine => ({ at: [-7.05, 1.81, z], size: [0.84, 0.22], way: 90, color: 0x19c8b0, power: 3, kind: 'box', own: true })),
   ...[-19.3, -22.9].map((z): Shine => ({ at: [-1.95, UP + 1.42, z], size: [0.3, 0.3], way: 'down', color: 0xfff0dc, power: 26, kind: 'lamp', own: true })),
   { at: [-5.9, 1.9, -20], size: [0.9, 0.3], way: 'down', color: 0xffe2b8, power: 20, kind: 'lamp', own: true },
+  // Behind it: a machine with drinks, and the lantern of somebody who guesses thoughts.
+  { at: [-7.15, 1.2, -29.2], size: [0.8, 1.1], way: 0, color: 0xe6f2ff, power: 2.6, kind: 'box', own: true },
+  { at: [4.77, 1.53, -29.43], size: [0.24, 0.3], way: 0, color: 0xff9a50, power: 30, both: true, kind: 'lamp', own: true },
+  // The Bank takes things back, but only at the back.
+  { at: [-5, 2.62, -26.3], size: [0.3, 0.2], way: 'down', color: 0xffd9a6, power: 26, kind: 'lamp' },
+  { at: [-3.95, 3.3, -26.45], size: [0.44, 2.5], way: -90, color: 0xbfeee6, power: 3, both: true, wall: -0.2, kind: 'box', says: 'RETURNS' },
   // Two street lamps by the water.
   ...[-7.8, 10.9].map((x): Shine => ({ at: [x, 6.85, 20.3], size: [0.32, 0.8], way: 'down', color: 0xffd9a6, power: 150, kind: 'lamp' })),
   // The roof across the canal: what the tall house beside it sells, the sign over the city, and the lift.
@@ -224,6 +230,8 @@ export const PROPS: readonly Prop[] = [
   // Meters, for everybody who has a room behind this wall.
   ...[0, 1, 2, 3, 4, 5].map((i): Prop => ({ file: 'meter', at: [-8, 1.35 + (i % 2) * 0.42, -9.5 - (i >> 1) * 0.3], turn: -90 })),
   ...[0, 1, 2, 3].map((i): Prop => ({ file: 'meter', at: [18, 1.35 + (i % 2) * 0.42, -4 - (i >> 1) * 0.3], turn: -90 })),
+  ...[0, 1, 2, 3, 4, 5].map((i): Prop => ({ file: 'meter', at: [1.2 + (i >> 1) * 0.3, 1.35 + (i % 2) * 0.42, -26], turn: 180 })), { file: 'transformer', at: [3.4, 3.1, -26], turn: 180 },
+  { file: 'vending', at: [-7.15, 0, -30], turn: 0 },
   // The company watches its own doors.
   { file: 'cctv', at: [4.9, 3.3, -7.72], turn: 0 }, { file: 'cctv', at: [-7.65, 3.2, -12.5], turn: 90 }, { file: 'cctv', at: [8.6, 3.1, -15.94], turn: 0 }, { file: 'cctv', at: [18, 3.4, -9.4], turn: -90 }, { file: 'cctv', at: [6.67, 7.4, -9.4], turn: 90 },
   { file: 'transformer', at: [18, 4.1, -14.6], turn: -90 },

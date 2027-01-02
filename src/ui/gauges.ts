@@ -1,18 +1,18 @@
-import { BUTTON } from '../sim/input.ts';
-import { CRASH } from '../sim/health.ts';
 import type { Player } from '../sim/player.ts';
-import type { Space } from '../sim/solid.ts';
 import { h } from './dom.ts';
 
 /**
- * What a pilot reads, small, beside the minimap and only while you fly: speed in knots on the left, altitude in feet on
- * the right with a bar for climbing, the heading on top, and between them the horizon, tipped as far as you lean.
+ * A small find for whoever flies fast: hold Sprint in the air for a moment, and what a pilot reads fades in beside the
+ * minimap. Speed in knots on the left, altitude in feet on the right with a bar for climbing, the heading on top, and
+ * between them the horizon, tipped as far as you lean. Nothing in the game mentions it, and nobody needs it.
  */
 const WIDE = 210, HIGH = 190;
 const DEG = 180 / Math.PI;
 const KNOTS = 1.9438, FEET = 3.2808;
-/** How long before it the warning comes, in seconds. */
-const SOON = 1.05;
+/** How long you have to fly fast before it shows, and how long it stays after, in seconds. */
+const AFTER = 0.8, STAYS = 2.5;
+/** It never gets as strong as what you need to read. */
+const FAINT = 0.72;
 const LIGHT = '#eef2f5', DARK = 'rgb(8 9 11 / 0.72)';
 
 export interface Reading { knots: number; feet: number; /** 0 is north, 90 east. */ heading: number; /** Feet a minute. */ climb: number }
@@ -21,34 +21,13 @@ export function read(p: Pick<Player, 'y' | 'vx' | 'vy' | 'vz'>, yaw: number): Re
   return { knots: Math.hypot(p.vx, p.vy, p.vz) * KNOTS, feet: p.y * FEET, heading, climb: p.vy * FEET * 60 };
 }
 
-/** Whether you are about to hit something hard. Your way bends toward where you look, so whoever looks past the wall in time isn't warned. */
-export function danger(space: Pick<Space, 'ray'>, p: Player, yaw: number, pitch: number): boolean {
-  const speed = Math.hypot(p.vx, p.vy, p.vz);
-  if (!p.flying || speed < CRASH) return false;
-  const steps = 7, dt = SOON / steps, k = 1 - Math.exp(-3 * dt);
-  const aim = [-Math.sin(yaw) * Math.cos(pitch) * speed, Math.sin(pitch) * speed, -Math.cos(yaw) * Math.cos(pitch) * speed];
-  const v = [p.vx, p.vy, p.vz], at = [p.x, p.y + p.h / 2, p.z];
-  for (let i = 0; i < steps; i++) {
-    for (let a = 0; a < 3; a++) v[a] += (aim[a] - v[a]) * k;
-    const now = Math.hypot(v[0], v[1], v[2]);
-    if (now < CRASH) return false;
-    const hit = space.ray(at[0], at[1], at[2], v[0] / now, v[1] / now, v[2] / now, now * dt + p.r, false);
-    if (hit) {
-      // Whoever comes down on purpose knows about the ground.
-      if (hit.ny > 0.7 && p.held & BUTTON.crouch) return false;
-      return -(v[0] * hit.nx + v[1] * hit.ny + v[2] * hit.nz) > CRASH;
-    }
-    for (let a = 0; a < 3; a++) at[a] += v[a] * dt;
-  }
-  return false;
-}
-
 export class Gauges {
   readonly root = h('div.gauges');
-  readonly alarm = h('p.pullup', { hidden: true }, 'PULL UP');
   private readonly canvas = h('canvas') as HTMLCanvasElement;
   private shown = 0;
-  private warned = 0;
+  /** How long you have flown fast, and how long it stays from now. */
+  private fast = 0;
+  private stays = 0;
   /** What pulls on you, in g, and the speed it's worked out from. */
   private load = 1;
   private before: [number, number, number] | null = null;
@@ -57,12 +36,11 @@ export class Gauges {
     this.root.append(this.canvas);
   }
 
-  /** `bank` is how far you lean, right positive. `quiet` keeps the warning off, where a crash costs nothing. */
-  update(p: Player, space: Space, yaw: number, pitch: number, bank: number, on: boolean, quiet: boolean, ui: number, seconds: number): void {
-    const up = on && p.flying;
-    this.shown = Math.max(0, Math.min(1, this.shown + (up ? seconds : -seconds) / 0.22));
-    this.warned = up && !quiet && danger(space, p, yaw, pitch) ? 0.45 : Math.max(0, up ? this.warned - seconds : 0);
-    this.alarm.hidden = this.warned === 0;
+  /** `bank` is how far you lean, right positive. */
+  update(p: Player, yaw: number, pitch: number, bank: number, on: boolean, ui: number, seconds: number): void {
+    this.fast = p.flying && p.running ? this.fast + seconds : 0;
+    this.stays = !p.flying ? 0 : this.fast > AFTER ? STAYS : Math.max(0, this.stays - seconds);
+    this.shown = on ? Math.max(0, Math.min(1, this.shown + (this.stays > 0 ? seconds : -seconds) / 0.5)) : 0;
     this.root.hidden = this.shown === 0;
     if (seconds > 0) {
       const was = this.before ?? [p.vx, p.vy, p.vz];
@@ -71,7 +49,7 @@ export class Gauges {
       this.before = [p.vx, p.vy, p.vz];
     }
     if (this.shown === 0) return;
-    this.root.style.opacity = String(this.shown);
+    this.root.style.opacity = String(this.shown * FAINT);
     this.draw(read(p, yaw), p, yaw, pitch, bank, ui);
   }
 

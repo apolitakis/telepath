@@ -509,10 +509,10 @@ Alex asked for very light aviation readouts beside the minimap, a small version 
 | Idea | What you do and what it costs | Verdict |
 |---|---|---|
 | Three numbers in a column | Speed, altitude and heading as text | Dropped. It reads like a debug screen, and says nothing at a glance |
-| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap, and you see it move without reading it |
+| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap. Alex wants it as an easter egg, so it shows only when you fly fast, and nothing mentions it |
 | The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
 
-With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment
+A PULL UP warning before a crash came with it. Alex found it cute and had it removed. Unproven until Alex plays: whether finding them is a small surprise
 
 ## Round 34: what does running out feel like?
 

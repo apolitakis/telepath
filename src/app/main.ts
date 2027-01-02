@@ -152,8 +152,8 @@ function collected(): readonly string[] {
 /** How strong the powers are right now. They only grow in the city. Where they are taught or shown they are what they were first built as. */
 function strengthNow(): Strength {
   const own = world.place.strength ?? 'plain';
-  if (own !== 'found') return own;
-  return lesson.plan || demo.on ? 'plain' : (['found', 'plain', 'full'] as const)[settings.growth];
+  if (own === 'full') return own;
+  return lesson.plan || demo.on ? 'plain' : ([own, 'plain', 'full'] as const)[settings.growth];
 }
 function grow(): void {
   const { growth } = world, now = strengthNow();

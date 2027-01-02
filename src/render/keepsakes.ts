@@ -48,7 +48,7 @@ function awake(from: ShaderMaterial, tone: Tone): ShaderMaterial {
   const { side, alphaToCoverage, defines, uniformsGroups, uniforms, vertexShader, fragmentShader } = from;
   return new ShaderMaterial({
     side, alphaToCoverage, defines: { ...defines }, uniformsGroups, uniforms: { ...uniforms, struck: { value: tone.main.clone() } }, vertexShader,
-    fragmentShader: fragmentShader.replace(/c \+= struck \* \(.*\);/, 'c += color * 0.13 + struck * 0.26 * pow(1.0 - max(0.0, dot(n, look)), 3.0);'),
+    fragmentShader: fragmentShader.replace(/c \+= struck \* \(.*\);/, 'c += color * 0.16 / (1.0 + dot(c, vec3(4.0))) / (0.5 + dot(color, vec3(0.9))) + struck * 0.22 * pow(1.0 - max(0.0, dot(n, look)), 3.0);'),
   });
 }
 

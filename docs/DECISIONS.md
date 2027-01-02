@@ -445,3 +445,14 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Cars that used to land at the curb of those streets stay parked,** since they'd come down on those that drive. On all other streets they still come and go
 - **The police turn all lights red** while one of their vehicles is out, so tanks and patrols don't drive through moving cars
 - **Pigeons, and guards hear them take off.** A city without animals looks like a set. They also show you how loud you are. Undo `roosts` at `CROSS` in `src/app/main.ts`
+
+**Powers that grow,** 2027-01-02. Alex: "start weaker; fewer types of keepsake and multiple powers scale on the stats". All of it in `docs/GROWTH.md`
+
+- **Flight has to be earned now.** Alex made it the step change of Leap. It takes 30 gloves and 30 watches, or fewer with rare ones. Undo for one player: Power Growth on the Gameplay tab. For everybody: take `strength` out of `CROSS` in `src/app/main.ts`
+- **Level 10 is how the powers were before.** So everything that was tuned until today stays right in the middle, and lessons, rooms and time trials stay there
+- **A power's level is the mean of two stats.** So a lot of one kind carries a power over the middle even if the other is behind, and nobody gets stuck looking for the last kite
+- **Only the main city has Keepsakes.** Alex wants Manhattan as a sandbox, and there everything is at the top
+- **Some 110 more of each kind than anybody needs.** The last hundred would be a chore
+- **Finding changes a street for good,** as a filter over its own colors. Alex ruled out paint that stays
+- **Lightning goes from person to person,** never from the hand, and carries the feeling along
+- **Saved twice,** in the browser and on the private page, since Alex plays on two computers

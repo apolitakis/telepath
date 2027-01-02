@@ -350,7 +350,7 @@ function call(w: World, input: InputFrame, k: Sky): void {
   const p = k.who > 0 ? w.people[k.who - 1] : null, r = s.orb.many++ % 3 === 0 ? 0.3 : STRAY * Math.sqrt(w.rng.next()), turn = w.rng.next() * Math.PI * 2;
   const l = length3(k.x - k.from.x, k.y - k.from.y, k.z - k.from.z), soon = Math.min(0.7, l / FALLS);
   const aim = { x: k.x + cos(turn) * r + (p?.vx ?? 0) * soon, y: k.y + (p?.kind.flies ? 0 : 0.3), z: k.z + sin(turn) * r + (p?.vz ?? 0) * soon };
-  const from = { x: k.from.x + w.rng.range(-1, 1), y: k.from.y + w.rng.range(-0.4, 0.4), z: k.from.z + w.rng.range(-1, 1) };
+  const wide = Math.min(4, (k.from.y - k.y) * 0.3), from = { x: k.from.x + w.rng.range(-wide, wide), y: k.from.y + w.rng.range(-0.4, 0.4) * wide, z: k.from.z + w.rng.range(-wide, wide) };
   if (!w.space.clear(from.x, from.y, from.z, aim.x, aim.y + 0.4, aim.z)) Object.assign(from, k.from);
   const [x, y, z] = [aim.x - from.x, aim.y - from.y, aim.z - from.z], far = Math.max(0.5, length3(x, y, z));
   s.orb.rocks.push({ id: s.orb.many, ...from, dx: x / far, dy: y / far, dz: z / far, t: 0, much: k.strains ? 0.5 : 1 });

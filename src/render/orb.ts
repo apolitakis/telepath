@@ -82,6 +82,12 @@ export class Orb {
     return sky ? { pose: POSES.command, stiff: 210, damp: 0.6, left: 0 } : null;
   }
 
+  /** The same place in the world. */
+  private floats(hands: Hands, out: Vector3): Vector3 {
+    const { right } = hands;
+    return right.afar ? out.copy(right.afar).addScaledVector(UP, 0.17) : right.seen(this.lies(hands, out));
+  }
+
   /** Everything out of one point. */
   private explode(at: Vector3, many: number, fast: number, floor: number, way?: Vector3): void {
     const { sparks } = this.works;
@@ -97,7 +103,7 @@ export class Orb {
   happen(w: World, e: Happening, hands: Hands, casts: Casts): void {
     const { works, works: { sparks } } = this;
     const me = w.player, at = new Vector3(e.x, e.y, e.z), hand = hands.right;
-    const palm = (): Vector3 => hand.seen(this.lies(hands, new Vector3()));
+    const palm = (): Vector3 => this.floats(hands, new Vector3());
     if (e.what === 'conjure') {
       this.grown = this.grows = 0;
       hand.push(0, 0.8, -1.6, 1.5);
@@ -198,15 +204,17 @@ export class Orb {
 
     // --- In the hand ---
     const { held } = orb;
-    if (held && hands.right.root.visible) {
+    // Seen from behind it lies in the world, over the hand of the body one sees.
+    const { afar } = hands.right;
+    if (held && (hands.right.root.visible || afar)) {
       // It swells past its size and settles, like something that struggles.
       const want = 0.25 + 0.75 * soft(held.full);
       this.grows += ((want - this.grown) * 190 - this.grows * 15) * Math.min(dt, 1 / 30);
       this.grown = Math.max(0.02, this.grown + this.grows * Math.min(dt, 1 / 30));
-      const at = this.lies(hands, new Vector3()), out = hands.right.seen(at.clone());
-      const size = HELD * this.grown * Math.sqrt(w.growth.now.well / PLAINLY.well) * (0.96 + 0.05 * Math.sin(seconds * 23) * held.full);
+      const out = this.floats(hands, new Vector3()), at = afar ? out.clone() : this.lies(hands, new Vector3());
+      const size = (afar ? 0.021 : HELD) * this.grown * Math.sqrt(w.growth.now.well / PLAINLY.well) * (0.96 + 0.05 * Math.sin(seconds * 23) * held.full);
       const lean = a.set(0.42 + 0.14 * Math.sin(seconds * 1.1), 1, 0.3 + 0.12 * Math.sin(seconds * 0.8)).normalize().applyQuaternion(camera.quaternion).clone();
-      holes.push({ at, size, hand: true, bright: held.much * (0.55 + 0.5 * held.full), disk: soft(held.full * 1.3 - 0.15), sparks: 0.35 + 0.65 * held.full, axis: lean, turn: this.turn, seed: 0.3 });
+      holes.push({ at, size, hand: !afar, bright: held.much * (0.55 + 0.5 * held.full), disk: soft(held.full * 1.3 - 0.15), sparks: 0.35 + 0.65 * held.full, axis: lean, turn: this.turn, seed: 0.3 });
       const k = held.full;
       hands.right.push(chance(-0.1, 0.1) * k, chance(-0.1, 0.12) * k, chance(-0.1, 0.1) * k);
       // Sparks come out of the dark from all sides, and some get away again.
@@ -274,7 +282,7 @@ export class Orb {
       if (b.distanceTo(this.sky.at) > 25) this.sky.at.copy(b);
       else this.sky.at.lerp(b, 1 - Math.exp(-dt * 9));
       // Far off it is larger, so that it always fills as much of the view. Under a low roof it is small.
-      this.sky.size = Math.min(7, Math.max(OPEN, b.distanceTo(camera.position) * 0.062)) * Math.min(1, Math.max(0.1, (sky.from.y - sky.y) / 12));
+      this.sky.size = Math.min(7, Math.max(OPEN, b.distanceTo(camera.position) * 0.052)) * Math.min(1, Math.max(0.1, (sky.from.y - sky.y) / 12));
     } else if (this.sky) this.sky.on = false;
     if (this.sky) {
       const o = this.sky;
@@ -312,7 +320,7 @@ export class Orb {
       const spin = new Quaternion(), put = new Matrix4();
       shown.forEach((m, i) => {
         const at = new Vector3(m.x, m.y, m.z).addScaledVector(c.set(m.dx, m.dy, m.dz), (part - 1) * (38 / 60)), way = c.clone();
-        const luck = (m.id * 0.618) % 1, far = at.distanceTo(camera.position), size = Math.min(3, Math.max(ROCK, far * 0.036)) * (0.7 + 0.5 * luck) * soft((m.t + part) / 5), large = Math.sqrt(size / ROCK);
+        const luck = (m.id * 0.618) % 1, far = at.distanceTo(camera.position), size = Math.min(2.1, Math.max(ROCK, far * 0.024)) * (0.6 + 0.7 * luck) * soft((m.t + part) / 5), large = Math.sqrt(size / ROCK);
         spin.setFromAxisAngle(a.set(luck - 0.5, 0.6, 0.5 - luck).normalize(), seconds * (4 + 5 * luck) + m.id);
         this.rocks.setMatrixAt(i, put.compose(at, spin, b.set(size * (0.8 + 0.4 * luck), size, size * (1.2 - 0.3 * luck))));
         const last = this.was.get(m) ?? at.clone();
@@ -376,7 +384,7 @@ function rockPaint(): ShaderMaterial {
         vec3 c = vec3(0.012, 0.01, 0.011) + deep * 0.12 * (1.0 - n);
         c += lead * crack * (1.9 + 0.5 * sin(time * 19.0 + p.x * 3.0)) * level;
         // The side that goes first burns.
-        c += (lead * 1.6 + vec3(0.9, 0.4, 0.1)) * pow(max(0.0, -vN.y), 1.6) * level;
+        c += (lead * 1.5 + vec3(0.5, 0.18, 0.02)) * pow(max(0.0, -vN.y), 3.0) * level;
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
@@ -404,10 +412,10 @@ function firePaint(): ShaderMaterial {
         float k = clamp((vLocal.y + 0.9) / 8.9, 0.0, 1.0), a = atan(vLocal.z, vLocal.x), y = vLocal.y;
         float n = 0.5 + 0.22 * sin(a * 3.0 + y * 1.3 - time * 19.0 + vLuck) + 0.18 * sin(a * 5.0 - y * 2.1 - time * 27.0 + vLuck * 2.0) + 0.14 * sin(a * 9.0 + y * 3.9 - time * 41.0);
         // Open in front, where one sees the rock, and then more and more gaps.
-        float least = 0.16 + 0.72 * k + 0.5 * smoothstep(0.1, 0.0, k);
+        float least = 0.22 + 0.66 * k + 0.6 * smoothstep(0.2, 0.0, k);
         if (n < least) discard;
         float body = smoothstep(least, least + 0.3, n);
-        vec3 c = mix(lead * 1.7 + vec3(0.9, 0.42, 0.1), lead * 1.7, smoothstep(0.04, 0.3, k));
+        vec3 c = mix(lead * 1.9 + vec3(0.35, 0.1, 0.0), lead * 1.6, smoothstep(0.1, 0.35, k));
         c = mix(c, deep * 1.1, smoothstep(0.35, 0.95, k));
         gl_FragColor = vec4(c * (0.4 + 0.9 * body) * level, 1.0);
       }`,

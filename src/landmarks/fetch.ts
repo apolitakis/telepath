@@ -5,16 +5,20 @@ import { pictures } from './material.ts';
 import { opened, type List } from './pack.ts';
 import { layers } from './surfaces.ts';
 
-const loader = (more = {}): ImageBitmapLoader => new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...more });
+const LOOSE = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
+const loader = (more = {}): ImageBitmapLoader => new ImageBitmapLoader().setOptions({ ...LOOSE, ...more });
 
-/** The photographs that landmarks wear, out of the folder `data`, `side` pixels wide: color, and normal with roughness. */
+/** The photographs that landmarks wear, out of the folder `data`, `side` pixels wide: color, and normal with roughness. The game has them in one file. */
 export async function fetchSurfaces(renderer: WebGLRenderer, data: string, side: number, step: (much: number) => void = () => {}): Promise<[DataArrayTexture, DataArrayTexture]> {
-  const from = loader({ resizeWidth: side, resizeHeight: side, resizeQuality: 'high' });
+  const size = { resizeWidth: side, resizeHeight: side, resizeQuality: 'high' } as const;
+  const from = loader(size);
+  const pack = layers.packed ? (await opened<object>(await (await fetch(`${data}surfaces.ktx2`)).arrayBuffer())).lists : null;
+  const open = (name: string): Promise<ImageBitmap> => (pack ? createImageBitmap(new Blob([pack[name] as Uint8Array<ArrayBuffer>], { type: 'image/avif' }), { ...LOOSE, ...size }) : from.loadAsync(`${data}surfaces/${name}.webp`));
   const both: [DataArrayTexture, DataArrayTexture] = [pictures(side, true), pictures(side, false)];
   for (const t of both) { t.source.dataReady = false; t.needsUpdate = true; renderer.initTexture(t); }
   let left = layers.files.length;
   await Promise.all(layers.files.map(async (file, layer) => {
-    const pair = await Promise.all(['c', 'n'].map((k) => from.loadAsync(`${data}surfaces/${file}-${k}.webp`)));
+    const pair = await Promise.all(['c', 'n'].map((k) => open(`${file}-${k}`)));
     left--;
     pair.forEach((image, k) => {
       const source = new Texture(image as unknown as HTMLImageElement);

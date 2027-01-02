@@ -22,7 +22,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 | `node tools/landmarks/page.ts` | Tries the page like a visitor: keys, controller and phone. `npx vitest run tests/landmarks` walks in four directions from every place. `npm run check` never opens this page, so run it after a change to `src/landmarks` |
 | `node tools/landmarks/ship.ts` | The page as a folder, `out/landmarks/site` |
 | `node tools/landmarks/boxes.ts loop crown halo` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
-| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`. After that, too |
+| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`, with all surfaces in one of them as AVIF. After that, too |
 | `python3 tools/landmarks/signs.py`, `surfaces.py` | The signs and the scanned surfaces again |
 
 `npm run dev`, then `/landmarks.html#crown-5`, opens the fifth place of a tower.

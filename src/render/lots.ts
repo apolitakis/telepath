@@ -25,7 +25,7 @@ let coming: Promise<Files> | undefined;
 /** Fetches the landmarks that stand in the city, once. */
 export function loadLots(renderer: WebGLRenderer, side: number): Promise<Files> {
   return (coming ??= (async () => {
-    layers.files = WORN;
+    Object.assign(layers, { files: WORN, packed: true });
     const data = new URL('landmarks/', document.baseURI).href;
     const [files, [color, normal], signs] = await Promise.all([
       Promise.all(LOTS.map(({ id }) => arriving.of(readLandmark(id, data), 3.3))),

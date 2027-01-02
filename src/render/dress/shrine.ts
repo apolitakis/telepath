@@ -1,5 +1,5 @@
 import { NEON, NOBORI, type Piece, type PieceKind } from '../../content/mile/index.ts';
-import { along, AMBER, BLACK, cloud, COPPER, cutOf, DARK, glow, lantern, LIGHTWOOD, PALE, PAPER, RED, roof, room, SAME, STONE, WIRE, WOOD } from './park-parts.ts';
+import { along, AMBER, BLACK, COPPER, cutOf, DARK, glow, lantern, LIGHTWOOD, PALE, PAPER, RED, roof, room, SAME, STONE, WIRE, WOOD } from './park-parts.ts';
 import { blend, curve, lerp, Shape, TAU, type Paint, type V3 } from './shape.ts';
 
 /** What stands only in the large shrines of src/content/mile/shrine.ts, each piece as seen from the south of it. */
@@ -254,7 +254,7 @@ export const SHRINE: Pick<Record<PieceKind, (s: Shape, p: Piece) => void>, Own> 
     const outside = (a: number): V3 => { const k = Math.min(hw / Math.max(1e-4, Math.abs(Math.cos(a))), hd / Math.max(1e-4, Math.abs(Math.sin(a)))); return [Math.cos(a) * k, 0, Math.sin(a) * k]; };
     // Corners of the hole are corners of the sheet too.
     const turns = [...Array.from({ length: 72 }, (_, i) => (i / 72) * TAU), ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => (Math.atan2(z * hd, x * hw) + TAU) % TAU)].toSorted((a, b) => a - b), n = turns.length;
-    s.grid(n, 5, (u, v) => { const a = turns[Math.round(u * n) % n], p = rim(a, 1), q = outside(a); return [lerp(p[0], q[0], v), 0.03 + 0.19 * Math.sin(Math.min(1, v * 1.6) * Math.PI * 0.5) - 0.11 * v ** 2, lerp(p[2], q[2], v)]; }, { mat: 'concrete', color: (u, v) => blend(MOSS[1], MOSS[(Math.round(u * n) * 7) % 3], 0.6 * (1 - v)) }, flat);
+    s.grid(n, 5, (u, v) => { const a = turns[Math.round(u * n) % n], p = rim(a, 1), q = outside(a); return [lerp(p[0], q[0], v), 0.03 + 0.19 * Math.sin(Math.min(1, v * 1.6) * Math.PI * 0.5) - 0.11 * v ** 2, lerp(p[2], q[2], v)]; }, { mat: 'concrete', color: (u, v) => blend(0x1c2c14, MOSS[(Math.round(u * n) * 7) % 3], 0.5 * (1 - v)) }, flat);
     for (let i = 0; i < 260; i++) {
       const a = g.range(0, TAU), v = g.range(0.25, 0.97), p = rim(a, 1), q = outside(a), [x, z] = [lerp(p[0], q[0], v), lerp(p[2], q[2], v)], y = 0.03 + 0.19 * Math.sin(Math.min(1, v * 1.6) * Math.PI * 0.5) - 0.11 * v ** 2;
       for (let m = 0; m < 4; m++) { const b = g.range(0, TAU), high = g.range(0.07, 0.19), [c, e] = [Math.cos(b), Math.sin(b)]; s.grid(1, 2, (u, t) => { const o = 0.6 * high * t * t, k = (u - 0.5) * 0.02 * (1 - t); return [x + c * (o + 0.02) - e * k, y + high * t, z + e * (o + 0.02) + c * k]; }, { mat: 'leaf', color: [0x3c5a26, 0x4c6a2c, 0x2c4820][m % 3], sway: (_, t) => 0.02 * t }); }
@@ -357,9 +357,13 @@ s.grid(1, 1, (u, v) => { const [m, n] = [u * 2 - 1, v * 2 - 1]; return [x + c * 
 
   azalea(s, { w, h, seed }) {
     const g = s.rng, tone = [0xe0448c, 0xf0a8c8, 0xe8e0e4, 0xd02848][seed % 4];
-    s.put([0, 0.06, 0], SAME, [w / 2, h, w / 2], () => s.grid(18, 6, (u, v) => { const [a, b] = [u * TAU, v * Math.PI * 0.5], k = 1 + 0.05 * Math.sin(a * 5 + v * 9 + seed); return [Math.cos(a) * Math.cos(b) * k, Math.sin(b) * k, Math.sin(a) * Math.cos(b) * k]; }, { mat: 'leaf', color: (u, v) => blend(0x13261a, 0x223f20, Math.abs(Math.sin(u * 50 + v * 31))) }, () => [0, 0, 0]));
-    cloud(s, [0, h * 0.34, 0], w * 0.47, 90, 0.07, [0x1e3a1e, 0x294a26]);
-    for (let i = 0; i < 70; i++) { const [a, b] = [g.range(0, TAU), Math.acos(g.range(0.05, 1))], q = 1.05, [x, y, z] = [Math.cos(a) * Math.sin(b) * q * (w / 2), 0.06 + Math.cos(b) * q * h, Math.sin(a) * Math.sin(b) * q * (w / 2)], t = g.range(0, TAU); s.grid(1, 1, (u, v) => [x + Math.cos(t + u * 1.6) * 0.055 * (v * 2 - 1), y + 0.03 * u, z + Math.sin(t + u * 1.6) * 0.055 * (v * 2 - 1)], { mat: 'leaf', color: i % 7 ? tone : blend(tone, 0xffffff, 0.4) }, () => [0, 0, 0]); }
+    s.put([0, 0.06, 0], SAME, [w / 2, h, w / 2], () => s.grid(18, 6, (u, v) => { const [a, b] = [u * TAU, v * Math.PI * 0.5], k = 1 + 0.05 * Math.sin(a * 5 + v * 9 + seed); return [Math.cos(a) * Math.cos(b) * k, Math.sin(b) * k, Math.sin(a) * Math.cos(b) * k]; }, { mat: 'concrete', color: (u, v) => blend(0x0e1c12, 0x1a3018, Math.abs(Math.sin(u * 50 + v * 31))) }, () => [0, 0, 0]));
+    // Leaves all over it, and flowers of five petals between them.
+    for (let i = 0; i < 620; i++) {
+      const rose = i % 7 === 0, [a, b] = [g.range(0, TAU), Math.acos(g.range(0.02, 1))], q = rose ? 1.07 : g.range(0.97, 1.06);
+      const out: V3 = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)], size = rose ? 0.05 : g.range(0.045, 0.075);
+      s.put([out[0] * q * (w / 2), 0.06 + out[1] * q * h, out[2] * q * (w / 2)], [(b * 180) / Math.PI + g.range(-25, 25), 90 - (a * 180) / Math.PI, g.range(-25, 25)], size, () => s.grid(rose ? 1 : 2, 1, (u, v) => [u * 2 - 1, 0.25 * Math.abs(u * 2 - 1), (v * 2 - 1) * (rose ? 1 : 0.15 + 0.6 * Math.sin(u * Math.PI))], rose ? { mat: 'leaf', color: i % 3 ? tone : blend(tone, 0xffffff, 0.4), uv: cutOf('blossom') } : { mat: 'leaf', color: [0x1e3a1e, 0x294a26, 0x35582c][i % 3], uv: (u, v) => [u * 2 - 1, v] }, flat));
+    }
   },
 };
 

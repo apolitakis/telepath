@@ -4,7 +4,10 @@ export const GRAIN = /* glsl */ `
   float soft(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y);
+    // Far from the middle of the map the numbers get too large for \`hash1\`, and fine noise turned into stripes there. So it repeats after 512.
+    vec4 c = vec4(i, i + 1.0);
+    c -= 512.0 * trunc(c / 512.0);
+    return mix(mix(hash1(c.xy), hash1(c.zy), f.x), mix(hash1(c.xw), hash1(c.zw), f.x), f.y);
   }
   float cloudy(vec2 p) { return soft(p) * 0.5 + soft(p * 2.13 + 7.1) * 0.27 + soft(p * 4.31 + 3.7) * 0.15 + soft(p * 9.1 + 1.3) * 0.08; }
   /** 1 on the tile, 0 in the gap, for a grid of tiles. Also gives the tile's own number. */

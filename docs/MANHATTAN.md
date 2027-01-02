@@ -33,9 +33,13 @@ The real island as a third map, `?map=manhattan`, beside the city of Hue and Cry
 
 ## Fronts
 
-`newyork/manner.ts` is the contract, `newyork/brownstone.ts` the example. `house.ts` (`chosen`) says who wears what: a name that isn't drawn yet borrows one of the city's fronts. Find houses to look at with `node tools/manhattan/find.ts tenement 6`, then `node tools/eye.ts "map=manhattan&mute" <line from it>@12.5`. Opening the map takes 25 s in the cloud and each picture 15 to 60 s more, so take several places in one run, and run it in the background: a command is cut off after two minutes.
+`newyork/manner.ts` is the contract, `newyork/brownstone.ts` the example. `house.ts` (`chosen`) says who wears what by class, year, height and part of town: no house borrows a front of the other city. A curtain wall is `glazed`: its `walls` is the color of its glass. The island is washed (`tidy` in `render/day.ts`): a third of the city's grime, and far windows don't mirror the picture taken at the middle of the map. Find houses to look at with `node tools/manhattan/find.ts tenement 6`, then `node tools/eye.ts "map=manhattan&mute" <line from it>@12.5`. Opening the map takes 25 s in the cloud and each picture 15 to 60 s more, so take several places in one run, and run it in the background: a command is cut off after two minutes.
 
 A front is right when a New Yorker would place it, which comes from proportion first: size of the bay, height of the floor, how much wall is between windows, what the top and the ground floor do. Parts are drawn twice, with `near` and without, and the outline version stays under 60 triangles, since it stands there thousands of times. The near one may have a few thousand.
+
+## Times Square
+
+`render/island/timessquare.ts` hangs screens on the real walls around the bow tie, marquees in 44th to 46th Street and the red steps, as one mesh in one draw that is there from the start. The pictures are drawn by its shader, and every word in them is made up. Nobody can stand on the steps yet.
 
 ## House rules for packages
 

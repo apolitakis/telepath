@@ -37,8 +37,22 @@ export function lobbyOf(b: Builder, front: Front, seed: number, { high, every, c
     // Behind the glass it is light below and dim above.
     kit.use('enamel', 0x1a242a, { rough: 0.05 });
     pane(kit, x0, 0.2, x1, high - 0.5, -deep);
-    kit.use('polymer', warm, { glow: 0.5 });
-    pane(kit, x0 + 0.2, 0.9, x1 - 0.2, 3.1, -deep + 0.01);
+    // Inside: a wall of travertine in slabs, lit from above, with a doorway to the lifts here and a canvas there.
+    for (let x = x0 + 0.2, k = 0; x < x1 - 1.4; x += 1.5, k++) {
+      kit.use('polymer', [0xd8c6a4, 0xc9b692, 0xe2d2b0][(k + seed) % 3], { glow: 0.13 });
+      pane(kit, x, 0.2, x + 1.44, 3.9, -deep + 0.01);
+      if (k % 4 === 2) {
+        kit.use('enamel', 0x14100c, { rough: 0.2 });
+        pane(kit, x + 0.2, 0.2, x + 1.24, 2.7, -deep + 0.02);
+        kit.use('zinc', 0xc8ccce, { metal: 1, rough: 0.3 });
+        box(x + 0.71, 0.2, -deep, x + 0.73, 2.7, -deep + 0.04, 0);
+      } else if (k % 4 === 0) {
+        kit.use('polymer', [0x8a2a1c, 0x1c3a5a, 0xb8862a, 0x2a4a34][(k / 4 + seed) % 4], { glow: 0.25 });
+        pane(kit, x + 0.25, 1.4, x + 1.2, 2.8, -deep + 0.02);
+      }
+    }
+    kit.use('polymer', warm, { glow: 2 });
+    box(x0 + 0.2, 3.9, -deep, x1 - 0.2, 3.96, -deep + 0.06, 0);
     kit.use('wood', 0x4a2e1c, { rough: 0.5 });
     box(at - 1.6, 0.2, -deep, at + 1.6, 1.25, -deep + 0.4, 0.02);
     kit.use('zinc', metal, { metal: 0.8, rough: 0.5 });

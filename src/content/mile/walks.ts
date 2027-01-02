@@ -1,4 +1,5 @@
 import type { Walks } from '../../sim/ways.ts';
+import { onRoad } from '../streets.ts';
 import { mile } from './plan.ts';
 
 /** How far from the walls people walk, clear of machines on one side and of trees and bicycles on the other. */
@@ -32,5 +33,5 @@ export function mileWalks(): Walks {
       if (a.at === 0 && b.at === 0 && south) join(spot(`s ${s}`, s * (a.line - OFF), 54.5), corner(i, k + 1, s, -1));
     }
   }));
-  return (known = { spots, links });
+  return (known = { spots, links, road: onRoad });
 }

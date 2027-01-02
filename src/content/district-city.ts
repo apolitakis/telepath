@@ -179,8 +179,8 @@ const PROPS: readonly Prop[] = [
   ...STOOD.map(({ file, x, y, z, turn, size }): Prop => ({ file, at: [x, y, z], turn, size })),
   ...([['streetlamp', LAMPS], ['signal', SIGNALS], ['shelter', SHELTERS]] as const).flatMap(([file, list]) => list.map(([x, z, turn]): Prop => ({ file, at: [x, 0, z], turn }))),
   ...BOOTHS.map(([x, y, z, turn]): Prop => ({ file: 'booth', at: [x, y, z], turn })), ...GATES.map((z): Prop => ({ file: 'gate', at: [-2.4, DEEP, z], turn: -90 })),
-  ...hung('wallmap', MAPS), ...hung('corkboard', [[-38.3, 1.65, -20.12, 0]]), ...hung('banners', [[-23.3, 1.95, -33.7, 180], [-28.7, 1.95, -33.7, 180], [-20.6, WALK + 1.9, -33.7, 180], [-33.6, WALK + 1.9, -33.7, 180]]),
-  ...hung('plant-tall', [[-13.4, 0.02, -11.5, 20], [-35.3, 0.02, -33.1, 80], [-18.6, 0.02, -33.2, 140], [-13.4, WALK, -12, 200], [-31.2, WALK, -33.2, 30]]), ...hung('wallpics', [[-36.13, 1.7, -32.7, -90]]),
+  ...hung('wallmap', MAPS), ...hung('corkboard', [[-38.3, 1.65, -20.12, 0], [-30.2, 1.65, -27, 0], [-31, WALK + 1.65, -27, 0], [-32.8, WALK + 1.65, -27, 0]]), ...hung('banners', [[-23.3, 1.95, -33.7, 180], [-28.7, 1.95, -33.7, 180], [-20.6, WALK + 1.9, -33.7, 180], [-33.6, WALK + 1.9, -33.7, 180]]),
+  ...hung('plant-tall', [[-13.4, 0.02, -11.5, 20], [-35.3, 0.02, -33.1, 80], [-18.6, 0.02, -33.2, 140], [-13.4, WALK, -12, 200], [-31.2, WALK, -33.2, 30]]), ...hung('wallpics', [[-36.13, 1.7, -32.7, -90], [-33.4, 1.95, -27, 180], [-29, WALK + 1.75, -27, 180]]),
   // The noodle shop: lamps over its tables, lanterns in front, its dishes on the wall, the regulars' bottles.
   ...hung('pendant', EATEN.map(([x, z], i) => [x, 3.6, z, i * 70])), ...hung('lantern', CORDS.flatMap((c, k) => c.lanterns.map(([x, y, z], i) => [x, y, z, k * 90 + i * 23] as const))), ...hung('lantern', HUNG.map((z, i) => [AW - 0.45, 3.32, z, [-96, -84, -90][i]])),
   ...hung('condiments', [...EATEN.map(([x, z], i) => [x + 0.1, 0.74, z - 0.08, i * 50] as const), [19.66, 1.02, -19.05, -88], [19.66, 1.02, -16.3, -94]]),

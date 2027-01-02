@@ -497,14 +497,14 @@ const REGISTRY: readonly Stood[] = [
   ...stand('scanarch', 0.02, [[-23.2, -14.2, 180]]), ...stand('scanner', 0.02, [[-25, -14.3, -90]]), ...stand('firstjar', 0.02, [[-31.2, -14.5, -135]]), ...stand('umbrellarack', 0.02, [[-25.7, -11.15, 0]]),
   ...stand('directory', 0.02, [[-18.9, -12.2, 180]]), ...stand('queue', 0.02, [[-16.9, -14.5, 180]]), ...stand('ropes', 0.02, [[-19, -13.9, 0], [-17.1, -31.2, 90]]),
   // Under the gallery: seats back to back, machines in the wall, the index, and desks to listen at.
-  ...stand('waiting', 0.02, [[-15.1, -17.2, 90], [-14.5, -17.2, -90]]), ...stand('teller', 0.02, [[-16.3, -33.25, 180], [-15.2, -33.25, 180], [-14.1, -33.25, 180]]),
+  ...stand('waiting', 0.02, [[-15.1, -17.2, 90], [-14.5, -17.2, -90], [-33.4, -27.4, 0]]), ...stand('teller', 0.02, [[-16.3, -33.25, 180], [-15.2, -33.25, 180], [-14.1, -33.25, 180]]),
   ...stand('catalogue', 0.02, [[-29.6, -33.44, 180], [-27.75, -33.44, 180]]), ...stand('steps', 0.02, [[-31.4, -33.02, 180]]),
   ...stand('carrel', 0.02, [-24.7, -23.35, -22].flatMap((x) => [[x, -30.7, 0], [x, -30, 180]] as const)), ...stand('whiteboard', 0.02, [[-21.6, -33.25, 180]]), ...stand('watercooler', 0.02, [[-19.9, -33.5, 180]]),
   // Where records come in, and where the guards put on what they wear.
   ...stand('pallet', 0.02, [[-37.5, -18.5, 180]]), ...stand('steps', 0.02, [[-40.6, -13.9, 180]]), ...stand('jarcart', 0.02, [[-36.75, -12.3, 90]]),
   ...stand('armorrack', 0.02, [[-39.2, -33.38, 180]]), ...stand('lockers', 0.02, [[-42.5, -20.13, 180], [-44, -20.13, 180]]), ...stand('fridge', 0.02, [[-36.48, -29.35, 90]]), ...stand('watercooler', 0.02, [[-36.4, -20.55, 90]]), ...stand('breaktable', 0.02, [[-40.7, -29.6, 90]]),
   // Upstairs: two chairs at the window where memories are taken, more of the index, and an office that has had a long year.
-  ...stand('recliner', WALK, [[-13.9, -14.6, 90], [-13.9, -17, 90]]), ...stand('jarcart', WALK, [[-13.5, -15.8, 84]]), ...stand('catalogue', WALK, [[-13.12, -31.2, 90], [-13.12, -29.35, 90]]), ...stand('steps', WALK, [[-13.6, -27.6, -90]]),
+  ...stand('recliner', WALK, [[-13.9, -14.6, 90], [-13.9, -17, 90]]), ...stand('jarcart', WALK, [[-13.5, -15.8, 84], [-34.9, -27.35, 3]]), ...stand('catalogue', WALK, [[-13.12, -31.2, 90], [-13.12, -29.35, 90]]), ...stand('steps', WALK, [[-13.6, -27.6, -90]]),
   ...stand('copier', WALK, [[-29, -33.3, 180]]), ...stand('whiteboard', WALK, [[-26.6, -33.3, 180]]), ...stand('watercooler', WALK, [[-24.4, -33.5, 180]]), ...stand('waiting', WALK, [[-39.6, -33.35, 180]]),
 ];
 /** Trees along the curbs, where no walkway runs over them, and on the square. */

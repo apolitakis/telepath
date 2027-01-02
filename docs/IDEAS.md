@@ -586,3 +586,5 @@ Alex asked for very light aviation readouts beside the minimap, a small version 
 | Three numbers in a column | Speed, altitude and heading as text | Dropped. It reads like a debug screen, and says nothing at a glance |
 | Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap, and you see it move without reading it |
 | The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
+
+Verdict on Union Central and the bathhouse: the insides beat the outsides. The red floor of the Oyster Bar and the wet tiles under the painted mountain are the two best rooms so far, because one material fills each and the lamps do the rest.

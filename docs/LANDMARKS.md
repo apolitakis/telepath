@@ -32,7 +32,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 Ten more, one for each district and one for the harbor. What each is for: Round 34 in `docs/IDEAS.md`. Two kinds:
 
-- **Built:** `DISTRICT_LANDMARKS` in `src/landmarks/landmarks.ts`, and its lot in `OUTER` in `src/content/mile/lots.ts`. So far The Vault, at 1250, 2990
+- **Built:** `DISTRICT_LANDMARKS` in `src/landmarks/landmarks.ts`, and its lot in `OUTER` in `src/content/mile/lots.ts`. The Vault at 1250, 2990, Union Central at -1288, 314 and the House of a Thousand Baths at 96, -3642
 - **Sketches:** the rest of `src/landmarks/drafts.ts`. They stand in their real tile with the right houses around them (`src/landmarks/outer.ts`), but aren't in the game or on the page
 
 `node tools/landmarks/build.ts vault` builds one with the ground around it, and `node tools/landmarks/shot.ts vault 0 1` takes its pictures. Letters on them are shapes, not pictures: new characters go into `tools/landmarks/glyphs.py`.
@@ -46,6 +46,10 @@ To move a sketch into the city: move its entry, write its lot in `OUTER`, take i
 ### The Vault
 
 The Office of Public Calm keeps people who can do magic here, and what it took from them. A guarded door, a hall, eleven rooms for guests, and above them a shaft 170 m high with 1,900 drawers. Behind each lit one is a color that belongs to somebody. Yours is the magenta one, on the widened bridge 122 m up. No other drawer may be magenta. The ways in: the street door, and two vents at 50 and 142 m on the front and the back. Up the shaft: by stairs from bridge to bridge only in part, the rest wants Leap or Flight.
+
+### Union Central and the House of a Thousand Baths
+
+Both are open from the street. **The station** has six doors into its hall, two stairs up to the wings with the Oyster Bar in the east and Lost Property in the west, and platforms behind it. **The bathhouse** has one cloth for men and one for women, and both lead into the same lobby. Behind it is the great bath with the mountain on its wall, and up the stairs a resting room with balconies on three sides. Nobody in either house is for or against you yet
 
 ## Make one again
 

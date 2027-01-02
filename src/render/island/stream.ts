@@ -96,6 +96,9 @@ export class IslandStream {
     this.light.add({ lamps: [], houses: [], props: [], shops: square.lit }, []);
   }
 
+  /** Leaves out what is small and far off while the street's mirror is drawn. */
+  lighten(on: boolean): void { this.scatter.lighten(on); }
+
   /** Nothing breaks the ground here yet. */
   readonly ground = (): readonly Ground[] => [];
 

@@ -318,4 +318,41 @@ export const DISTRICT_LANDMARKS: readonly Landmark[] = [
     ],
     spills: [[[0, 2.9, 21.7], 0, 3, 3.2, 0xffdcae, 1]],
   },
+  {
+    id: 'central', name: 'Union Central', own: '連合中央駅', from: 'Grand Central, New York, and Tokyo Station', high: 62,
+    line: 'Every line in the city ends under one painted sky.',
+    at: [-1288, 314], half: [75, 73], cell: 4,
+    rooms: [
+      { lo: [34, 4.86, -17], hi: [58, 11.3, 17], cell: 1.3, eye: [41, 7, 0], floors: [4.86], closed: true },
+      { lo: [-58, 4.86, -17], hi: [-34, 9.9, 17], cell: 1.3, eye: [-37, 7, 0], floors: [], closed: true },
+      { lo: [-33, 0.1, -24.4], hi: [33, 43, 24.4], cell: 2, eye: [0, 9, 6], floors: [0.1], closed: true },
+    ],
+    views: [
+      { name: 'Whole Station', at: [-56, 24, 84], to: [2, 21, 0], fov: 65, around: true },
+      { name: 'Square', at: [-9, 1.7, 62], to: [2, 20, 24], fov: 82 },
+      { name: 'Hall', at: [-31.9, 6.56, 4], to: [20, 13, -6], fov: 88 },
+      { name: 'Oyster Bar', at: [36.4, 6.56, 7.6], to: [50, 6.3, -2], fov: 84 },
+      { name: 'Lost Property', at: [-35.4, 6.56, 7], to: [-50, 6.3, -4], fov: 84 },
+      { name: 'Platforms', at: [-9.5, 2.8, -30.6], to: [-2, 7, -60], fov: 88 },
+    ],
+    spills: [],
+  },
+  {
+    id: 'bath', name: 'House of a Thousand Baths', own: '千湯', from: 'Dogo Onsen, Matsuyama, and Kanaguya, Nagano', high: 40,
+    line: 'Five floors of wood, lamps and steam, grown for three hundred years.',
+    at: [96, -3642], half: [27, 30], cell: 3,
+    rooms: [
+      { lo: [-14.8, 0.8, -16.6], hi: [15.6, 5.2, 10.8], cell: 1.2, eye: [0, 3, -1], floors: [0.8], closed: true },
+      { lo: [-15, 6.6, -14.7], hi: [13, 10.1, 7.7], cell: 1.2, eye: [-1, 8.4, -3], floors: [], closed: true },
+    ],
+    views: [
+      { name: 'Whole House', at: [30, 18, 56], to: [-1, 13, 0], fov: 62, around: true },
+      { name: 'Street', at: [-9, 1.7, 27], to: [2, 12, 0], fov: 88 },
+      { name: 'Great Bath', at: [9.2, 2.5, 4.2], to: [-2, 2.3, -12], fov: 84 },
+      { name: 'Lobby', at: [-12.6, 2.5, 9.6], to: [4, 2.2, 6.4], fov: 86 },
+      { name: 'Resting Room', at: [-12.8, 8.3, 6], to: [6, 7.6, -8], fov: 86 },
+      { name: 'Balcony', at: [0, 8.2, 8.9], to: [14, 4, 24], fov: 84 },
+    ],
+    spills: [],
+  },
 ];

@@ -1,6 +1,6 @@
 import { chair, hasBench, hasDesk, hasLift, hasPot } from '../things.ts';
 import { rect, type Mason, type P2 } from '../mason.ts';
-import { door, hasDot, letters } from '../sketch.ts';
+import { hasDot, letters, room, through, wall, type Hole } from '../sketch.ts';
 
 /**
  * After 33 Thomas Street in New York: a tower of granite without a window. The Office of Public Calm brings people with magic here. What it
@@ -26,27 +26,6 @@ export const ramps = [
   (x: number, z: number): number | null => (z > 5.4 && z < 6.6 && Math.abs(x) < 10.1 ? 105.25 + Math.min(1, Math.max(0, (9.6 - x) / 19.2)) * 12 : null),
   (x: number, z: number): number | null => (z > 4 && z < 5.2 && x > -10.1 && x < -1 ? 117.25 + Math.min(1, Math.max(0, (x + 9.6) / 8.1)) * 5 : null),
 ];
-
-type Hole = readonly [from: number, to: number, low: number, high: number];
-/** An upright wall that is seen from one side, with openings given as they lie in the building: on z it looks along +z or -z, on x likewise. */
-function wall(m: Mason, axis: 'x' | 'z', at: number, way: 1 | -1, a: number, b: number, y0: number, y1: number, holes: readonly Hole[] = []): void {
-  const turn = axis === 'z' ? (way > 0 ? 0 : 180) : way > 0 ? 90 : -90, flip = axis === 'z' ? way : -way;
-  const cut = ([p, q, l, h]: Hole): P2[] => door(Math.min(p * flip, q * flip), l, Math.max(p * flip, q * flip), h);
-  m.put(axis === 'x' ? at : 0, 0, axis === 'z' ? at : 0, turn, () => m.plate(cut([a, b, y0, y1]), 0, holes.map(cut)), 90);
-}
-/** A room from inside: walls with openings to -z, +x, +z and -x. */
-function room(m: Mason, [x0, z0, x1, z1]: readonly number[], y0: number, y1: number, { n, e, s, w }: Partial<Record<'n' | 'e' | 's' | 'w', readonly Hole[]>>): void {
-  wall(m, 'z', z0, 1, x0, x1, y0, y1, n);
-  wall(m, 'x', x1, -1, z0, z1, y0, y1, e);
-  wall(m, 'z', z1, -1, x0, x1, y0, y1, s);
-  wall(m, 'x', x0, 1, z0, z1, y0, y1, w);
-}
-/** The way through a wall from one side to the other, along `axis`. */
-function through(m: Mason, axis: 'x' | 'z', [x0, z0, x1, z1]: readonly number[], y0: number, y1: number): void {
-  if (axis === 'z') { wall(m, 'x', x0, 1, z0, z1, y0, y1); wall(m, 'x', x1, -1, z0, z1, y0, y1); }
-  else { wall(m, 'z', z0, 1, x0, x1, y0, y1); wall(m, 'z', z1, -1, x0, x1, y0, y1); }
-  m.plate(rect(x0, z0, x1, z1), y0).plate(rect(x0, z0, x1, z1), y1, [], false);
-}
 
 export function build(m: Mason): void {
   m.pen.dirt = 0.3;
@@ -238,8 +217,8 @@ function hall(m: Mason): void {
     // Where somebody sits and shows what they can do: one chair, and glass from floor to ceiling before it.
     for (const z of [-2.4, 2.4]) m.pane([19, F, z], [14.4, F, z], [14.4, LOW, z], [19, LOW, z]);
     m.use('painted', 0x2c3034).box(18.9, F, -2.5, 19.05, LOW, -2.3, 0).box(18.9, F, 2.3, 19.05, LOW, 2.5, 0);
-    chair(m, 16, 0, 90);
-    for (const z of [11, 13.4]) chair(m, 17.8, z, z < 12 ? 0 : 180);
+    chair(m, 16, 0, 90, F);
+    for (const z of [11, 13.4]) chair(m, 17.8, z, z < 12 ? 0 : 180, F);
     m.use('veneer', 0xa07a54, { dirt: 0 }).box(16.6, F + 0.7, 11.75, 19, F + 0.75, 12.65, 0.01).box(16.7, F, 11.9, 16.8, F + 0.7, 12.5, 0).box(18.8, F, 11.9, 18.9, F + 0.7, 12.5, 0);
   });
   letters(m, '平穏庁', 0.95, 0, F + 5.9, 7.64, 0, { color: 0xfff2dc, glow: 2.4, deep: 0.08 });
@@ -299,7 +278,7 @@ function ward(m: Mason): void {
     m.copy('vase', x + 2.25, F, -15.85, 0, petals[(i * 3) % 4]);
     m.copy('morning', x + 1.25, F + 1.75, -16.19, 0, covers[(i * 5 + 2) % 6]);
     letters(m, `${i + 1}`.padStart(2, '0'), 0.3, x + 0.91, glass + 0.42, end + 0.09, 0, { color: 0xfff2dc, glow: 1.8, deep: 0.02 });
-    m.section('ward', 200, 1.2, () => chair(m, x + 0.9, -14.6, 120));
+    m.section('ward', 200, 1.2, () => chair(m, x + 0.9, -14.6, 120, F));
   }
 }
 

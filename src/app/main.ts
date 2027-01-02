@@ -65,6 +65,10 @@ import { keepsakes, rides } from '../content/keepsakes.ts';
 import { EXTRAS, HALFWAY, POWER_IDS, POWERS, powerLevel, progress, STATS, tally, toNext, TOP, type Strength } from '../sim/growth.ts';
 import { keepsakesNear, kindOf } from '../sim/keepsakes.ts';
 import { Finds } from '../ui/finds.ts';
+import { Arrivals } from './arrivals.ts';
+import { partAt } from '../content/city/index.ts';
+import { hoodAt } from '../content/island/places.ts';
+import { AreaName } from '../ui/areaname.ts';
 import { CallerView } from '../ui/caller.ts';
 import { CALLS } from '../content/story.ts';
 import { lasting } from '../audio/calls.ts';
@@ -299,10 +303,11 @@ const health = new HealthBar();
 const signal = new Signal();
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
+const area = new AreaName(), arrivals = new Arrivals();
 const { map, minimap, charts } = maps();
 const gauges = new Gauges();
 minimap.root.append(gauges.root);
-document.body.append(view.canvas, minimap.root, health.root, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, caller.root, playing, map.root, dark, lost, pages.root, perf);
+document.body.append(view.canvas, minimap.root, health.root, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, area.root, caller.root, playing, map.root, dark, lost, pages.root, perf);
 pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
@@ -1346,6 +1351,13 @@ function corner(): void {
   if (map.mark && Math.hypot(map.mark.x - p.x, map.mark.z - p.z) < 6) map.mark = null;
   minimap.draw(p.x, p.z, controls.yaw, p.y, settings.minimap === 1, map.mark, dots, ui, 1 / 60);
 }
+/** The name of a neighborhood as you enter it. In lessons, races and menus it keeps quiet, and it never makes up for that afterwards. */
+function entered(passed: number): void {
+  if (pages.open !== null || starting || demo.on || world.player.gone) return area.hide();
+  const { x, z } = world.player;
+  const name = arrivals.update(where === 'crossing' ? partAt(x, z) : where === 'manhattan' ? hoodAt(x, z) : null, x, z, passed);
+  if (name && settings.areas > 0 && !lesson.plan && !racing(world)) area.show(name);
+}
 pages.map = { label: 'Map', opens: true, press: () => { pages.show(null); pause('map'); } };
 
 // --- The last five seconds, as a file ---
@@ -1697,6 +1709,7 @@ function show(part: number, paint = true): void {
   corner();
   const passed = Math.max(0, Math.min(0.1, real - shownAt));
   shownAt = real;
+  entered(passed);
   const { gone } = world.player;
   health.update(world, pages.open === null && !starting && !demo.on, settings.minimap > 0, passed);
   view.broken = title ? 0 : signal.level(out, world.player.health, real, passed);

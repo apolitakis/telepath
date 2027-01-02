@@ -69,7 +69,7 @@ export function openName(seed: number, kind: string, theme: Theme): Name {
 /** Parts of the city, by where their name stands on the map. */
 export const DISTRICTS: readonly (Name & { x: number; z: number })[] = [
   { en: 'The Crossing', ja: '交差町', x: 0, z: 0 }, { en: 'North Bank', ja: '北銀町', x: -470, z: -430 }, { en: 'Kawabata', ja: '川端', x: 540, z: 330 },
-  { en: 'Old Lantern Town', ja: '旧提灯町', x: 480, z: -430 }, { en: 'Ironworks', ja: '鉄工町', x: -480, z: 520 }, { en: 'Sakura Heights', ja: '桜ヶ丘', x: 60, z: 560 }, { en: 'West Gate', ja: '西門', x: -600, z: 20 },
+  { en: 'Old Lantern Town', ja: '旧提灯町', x: 480, z: -430 }, { en: 'Foundry Row', ja: '鋳物町', x: -480, z: 520 }, { en: 'Sakura Heights', ja: '桜ヶ丘', x: 60, z: 560 }, { en: 'West Gate', ja: '西門', x: -600, z: 20 },
 ];
 export const districtAt = (x: number, z: number): Name => DISTRICTS.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
 

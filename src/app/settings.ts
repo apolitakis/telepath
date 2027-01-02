@@ -33,6 +33,7 @@ export const SETTINGS = {
   calls: { label: 'Story Calls', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Characters call you and react to what you do.' },
   hints: { label: 'Action Prompts', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows what each hand will do to your current target.' },
   minimap: { label: 'Minimap', group: 'Gameplay', levels: ['Off', 'Rotating', 'North Up'], start: 1, tip: 'Shows the streets around you in the corner of the screen.' },
+  areas: { label: 'Area Names', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows the name of each neighborhood as you enter it.' },
   finds: { label: 'Keepsake Markers', group: 'Gameplay', levels: ['Off', 'Near', 'Far'], start: 1, tip: 'Distance at which the minimap shows Keepsakes.' },
   flight: { label: 'Flight Camera', group: 'Gameplay', levels: ['Third Person', 'Third Person (Far)', 'First Person'], start: 0, tip: 'Camera position while flying.' },
   guns: { label: 'Firearms', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Lets you carry and fire seven weapons.' },

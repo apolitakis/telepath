@@ -25,6 +25,9 @@ J={ # name: id, where, format
  'stores':('92iy-9c3n',"borough='MANHATTAN'",'json'),
  'links':('s4kf-3yrf',"boro='Manhattan'",'json'),
  'shelters':('t4f2-8md7',"boro_code='1'",'json'),
+ # Neighborhoods as the Department of City Planning draws them, and the blocks of the census that they consist of.
+ 'nta':('9nt8-h7nd',"boroname='Manhattan'",'geojson'),
+ 'blocks':('wmsu-5muw',"borocode='1'",'geojson'),
  'meters':('693u-uax6',"borough='Manhattan'",'json'),
 }
 def one(n):

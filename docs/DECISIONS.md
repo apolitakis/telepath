@@ -2,6 +2,10 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The name of a neighborhood shows as you enter it,** 2027-01-02. Alex asked for it "like gta has". It stands at the bottom right, once a minute at most for each, and keeps quiet in lessons and races. The square mile says its seven quarters, since the map already names them. Undo with the setting Area Names, or `start: 0`
+- **Manhattan's neighborhoods come from the city's planners and OpenStreetMap,** 2027-01-02, 64 with the parks, and replace 34 rough boxes. Undo `hoods.json` and `districtAt` in `src/content/island/places.ts`
+- **The quarter called Ironworks in the square mile is Foundry Row 鋳物町 now,** 2027-01-02. The district by the docks has the same name, and both would have shown
+
 - **The Vault stands in the Old Battery, and the story goes there,** 2027-01-02. Alex's new story has a government that takes people with magic away and studies them. Of the ten structures for the districts this one was made for that. Its rooms are kind and its doors have no handle inside, because the agent who believes in it shouldn't be lying. Alex hasn't picked among the ten yet. Undo: take `vault` out of `OUTER` in `src/content/mile/lots.ts`, and the four houses are back
 - **Your own color is the only magenta one among 1,900 drawers,** 2027-01-02. So one sees it from the foot of the shaft and needs no marker. Undo `OWN` in `tools/landmarks/towers/vault.ts`
 - **Your drawer speaks whenever you find it,** also before anybody told you of the Vault, 2027-01-02. Coming within reach is enough, no button. Mako tries to keep you out, which is the best reason to go. Undo `tower`, `hall`, `drawer` and `dead-line` in `src/content/story.ts`

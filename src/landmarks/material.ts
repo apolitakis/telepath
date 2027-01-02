@@ -67,6 +67,13 @@ bool airLight(vec3 p, out vec3 mean, out vec3 way) {
 /** How far inside a room under a roof, 0 to 1. */
 float indoors(vec3 p) { vec3 q; float c = 0.0; ${[1, 2, 3].map((i) => `c = max(c, within(${i}, p, q) * volumeMany[${i}].w);`).join(' ')} return smoothstep(0.0, 0.5, c); }
 vec3 bakedLight, bakedWay, bakedFlat; float baked = 0.0;
+/** Where a landmark stands in the order in which neon wakes, see src/render/waking.ts. Below 0 nobody knows. */
+float ownOrder = -1.0;
+/** Light on its walls is a mix of lamps and neon, so even a little color in it counts. */
+vec3 tired(vec3 c) {
+  float top = max(c.r, max(c.g, c.b)), much = smoothstep(0.12, 0.45, (top - min(c.r, min(c.g, c.b))) / max(top, 1e-5));
+  return ownOrder < 0.0 ? faded(c) : mix(c, wakeLight(c, ownOrder), much);
+}
 /** The light as it was measured, which was at night. */
 vec3 litByNight(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
   vec3 way;
@@ -85,6 +92,8 @@ vec3 litByNight(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
 vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
   if (baked < 0.5) { vec3 q; if (max(max(within(0, p, q), within(1, p, q)), max(within(2, p, q), within(3, p, q))) <= 0.0) return cityLit(p, n, from, mean); }
   vec3 sum = litByNight(p, n, from, mean);
+  // Light from its neon is as awake as the landmark. In its rooms everything has its own color from the start.
+  if (dull.x > 0.0) { float in_ = indoors(p); sum = mix(tired(sum), sum, in_); mean = mix(tired(mean), mean, in_); }
   if (dayHow.x <= 0.0 && dayHow.y >= 1.0) return sum;
   float room = indoors(p), lamps = mix(dayHow.y, 1.0, room);
   vec4 open = dayMile(p + n * 3.0);
@@ -106,8 +115,16 @@ vec3 mirrored(vec3 p, vec3 d, float rough) {
     return min(textureLod(room, a + d * min(min(t.x, t.y), t.z) - roomAt.xyz, lod + soft * log2(float(textureSize(room, 0).x) / 128.0)).rgb, vec3(12.0));
   }
   if (aroundAt.w <= 0.0) return skyGlow(d);
+  // The picture was taken low between the towers of the crossing. From high up those don't stand around anymore, and a puddle on a roof shows the sky.
+  float high = smoothstep(40.0, 110.0, p.y - aroundAt.y) * smoothstep(-0.10, 0.03, d.y);
+  vec3 sky = vec3(0.0);
+  if (high > 0.0) {
+    sky = skyGlow(d);
+    if (rough < 0.4) { float a = fbm(d.xz / (max(d.y, 0.0) + 0.22) * 0.105 + 0.5, ivec2(6), 5, 0.55, 3); sky *= mix(1.0, mix(0.5, 1.9, smoothstep(-0.35, 0.65, a)), smoothstep(0.02, 0.35, d.y)); }
+    if (high >= 1.0) return sky;
+  }
   vec3 q = p - aroundAt.xyz; float b = dot(q, d), h = b * b - dot(q, q) + 8100.0;
-  return min(textureLod(around, h > 0.0 ? q + d * (sqrt(h) - b) : d, lod + soft * log2(float(textureSize(around, 0).x) / 128.0)).rgb, vec3(12.0));
+  return mix(min(textureLod(around, h > 0.0 ? q + d * (sqrt(h) - b) : d, lod + soft * log2(float(textureSize(around, 0).x) / 128.0)).rgb, vec3(12.0)), sky, high);
 }
 /** The picture under the floor, at a place where it's seen with a tilt of lean and that much blur. */
 vec3 under(vec3 p, vec2 lean, float rough, float far) {
@@ -153,9 +170,9 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
       #ifdef COPIED
       in vec4 row0, row1, row2, paint;
       #endif
-      out vec3 vWorld, vN, vLight, vWay; out vec2 vAt; out vec4 vTint; out vec3 vPen; flat out ivec2 vKind; flat out float vSeed;
+      out vec3 vWorld, vNear, vN, vLight, vWay; out vec2 vAt; out vec4 vTint; out vec3 vPen; flat out ivec2 vKind; flat out float vSeed, vOwn;
       void main() {
-        vec3 n = norm.xyz; vec4 p = vec4(position, 1.0); vSeed = 0.5; vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a);
+        vec3 n = norm.xyz; vec4 p = vec4(position, 1.0); vSeed = 0.5; vOwn = fract(sin(dot(modelMatrix[3].xz, vec2(0.129898, 0.78233))) * 43758.5453); vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a);
       #ifdef COPIED
         p = vec4(dot(row0, p), dot(row1, p), dot(row2, p), 1.0); n = vec3(dot(row0.xyz, n), dot(row1.xyz, n), dot(row2.xyz, n));
         if (dot(tint.rgb, vec3(1.0)) > 2.99) vTint.rgb = pow(paint.rgb, vec3(2.2));
@@ -166,26 +183,31 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
       #ifdef BAKED
         vLight = vec3(shine & 511u, (shine >> 9u) & 511u, (shine >> 18u) & 511u) * exp2(float(shine >> 27u) - 24.0); vWay = way.xyz;
       #endif
-        vec4 w = modelMatrix * p; vWorld = w.xyz; vN = mat3(modelMatrix) * n; gl_Position = projectionMatrix * viewMatrix * w;
+        vec4 w = modelMatrix * p; vWorld = w.xyz; vN = mat3(modelMatrix) * n;
+        // Half a kilometer out, a place in the city is too coarse a number to compare two pixels by. Counted from the eye it isn't.
+        vNear = mat3(modelMatrix) * p.xyz + (modelMatrix[3].xyz - cameraPosition);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${BASE}
-      in vec3 vWorld, vN, vLight, vWay; in vec2 vAt; in vec4 vTint; in vec3 vPen; flat in ivec2 vKind; flat in float vSeed;
+      in vec3 vWorld, vNear, vN, vLight, vWay; in vec2 vAt; in vec4 vTint; in vec3 vPen; flat in ivec2 vKind; flat in float vSeed, vOwn;
       uniform sampler2DArray surfColor, surfNormal; uniform sampler2D signs;
       ${tables()}
       ${DOES}
+      /** Neon outside sleeps like the rest of the city's. Inside, everything has its own color from the start, also right at the walls. */
+      vec3 outside(vec3 c) { return dull.x <= 0.0 ? c : mix(wakeLoud(c, vOwn), c, min(indoors(vWorld) * 1.2, 1.0)); }
       /** Waves for water: how the surface leans. */
       vec2 waves(vec2 p, float t) {
         vec2 a = vec2(grad(p * 1.3 + t * vec2(0.21, 0.13), ivec2(4096), 3), grad(p * 1.3 + 31.7 - t * vec2(0.17, 0.2), ivec2(4096), 7));
         return a + 0.5 * vec2(grad(p * 3.7 - t * vec2(0.4, 0.31), ivec2(4096), 11), grad(p * 3.7 + 11.3 + t * vec2(0.33, 0.42), ivec2(4096), 13));
       }
       void main() {
-        vec3 to = cameraPosition - vWorld; float far = length(to); vec3 v = to / far, n0 = normalize(vN), tone = vTint.rgb;
-        int kind = vKind.y;
+        vec3 to = -vNear; float far = length(to); vec3 v = to / far, n0 = normalize(vN), tone = vTint.rgb;
+        int kind = vKind.y; ownOrder = vOwn;
       #ifdef COPIED
         if (!gl_FrontFacing && kind != 6) n0 = -n0;
       #endif
-        if (kind == 8) { result = vec4(hazed(texture(signs, vAt / 32.0).rgb * vPen.y, vWorld, cameraPosition), 1.0); return; }
-        if (kind >= 1 && kind <= 3) { result = vec4(hazed(tone * vPen.y * does(kind, vWorld), vWorld, cameraPosition), 1.0); return; }
+        if (kind == 8) { result = vec4(hazed(outside(texture(signs, vAt / 32.0).rgb) * vPen.y, vWorld, cameraPosition), 1.0); return; }
+        if (kind >= 1 && kind <= 3) { result = vec4(hazed((kind == 2 ? tone : outside(tone)) * vPen.y * does(kind, vWorld), vWorld, cameraPosition), 1.0); return; }
       #ifdef BAKED
         baked = 1.0; bakedLight = vLight; bakedWay = vWay; bakedFlat = n0;
       #endif
@@ -195,13 +217,13 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
           vec3 n = dot(n0, v) < 0.0 ? -n0 : n0, e = lit(vWorld, n0, from, mean) * 0.7 + lit(vWorld, -n0, from, mean) * 0.45;
           float one = fract(vSeed * 7.0 + dot(floor(vWorld * 9.0), vec3(0.37, 0.71, 0.19)));
           vec3 c = tone * (0.55 + 0.7 * one) * mix(vec3(1.0), vec3(1.25, 1.05, 0.6), 0.5 * fract(one * 5.0)) * e;
-          c += mean * 0.05 * pow(1.0 - abs(dot(n, v)), 3.0) + tone * (sunOn(vWorld, n0) * 0.8 + sunOn(vWorld, -n0) * 0.45);
+          c += mean * 0.05 * pow(max(1.0 - abs(dot(n, v)), 0.0), 3.0) + tone * (sunOn(vWorld, n0) * 0.8 + sunOn(vWorld, -n0) * 0.45);
           result = vec4(hazed(c, vWorld, cameraPosition), 1.0); return;
         }
         vec4 A = STUFF_A[vKind.x], B = STUFF_B[vKind.x]; float much = STUFF_C[vKind.x].x;
         vec2 uv = (vAt + floor(vSeed * 97.0) * vec2(0.37, 0.61)) / A.y;
         // The way across and the way up, from how the picture lies on the surface.
-        vec3 px = dFdx(vWorld), py = dFdy(vWorld); vec2 ux = dFdx(vAt), uy = dFdy(vAt);
+        vec3 px = dFdx(vNear), py = dFdy(vNear); vec2 ux = dFdx(vAt), uy = dFdy(vAt);
         vec3 cy = cross(py, n0), cx = cross(n0, px), T = cy * ux.x + cx * uy.x, U = cy * ux.y + cx * uy.y;
         float size = inversesqrt(max(max(dot(T, T), dot(U, U)), 1e-20));
         float texel = max(length(px), length(py));
@@ -215,7 +237,7 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
           const int LAYER_BED = ${SURFACE_NAMES.indexOf('pebbles')};
           vec3 stone = texture(surfColor, vec3(bed, STUFF_A[LAYER_BED].x)).rgb, e = lit(vWorld, n0, from, mean);
           vec3 c = stone * e * vec3(0.16, 0.24, 0.26);
-          float edge = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+          float edge = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
           vec3 seen = abs(vWorld.y - mirrorY) < 0.2 ? under(vWorld, w * 1.6, 0.12 + 0.25 * (1.0 - calm), far) : mirrored(vWorld, reflect(-v, n), 0.06);
           result = vec4(hazed(c * (1.0 - edge) + seen * edge * 1.5, vWorld, cameraPosition), 1.0); return;
         }
@@ -237,6 +259,8 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
         }
         n = normalize(n0 + (T * lean.x + U * lean.y) * size);
         c = mix(c, vec3(0.030, 0.026, 0.021), dirt); rough = mix(rough, 0.8, dirt * 0.7); metal *= 1.0 - dirt;
+        // Relief too fine for a pixel doesn't sparkle, it blurs what is mirrored.
+        vec3 nx = dFdx(n), ny = dFdy(n); rough = sqrt(min(rough * rough + min(dot(nx, nx) + dot(ny, ny), 0.35), 1.0));
         if (kind == 7 || kind == 5) {
           // Floors that mirror: their own picture from below, as far as the camera has one of this height.
           vec3 e = lit(vWorld + n0 * 0.3, n, from, mean) + sunOn(vWorld, n);
@@ -248,6 +272,8 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
           result = vec4(hazed(c * e * (1.0 - edge) + seen * edge * 1.25, vWorld, cameraPosition), 1.0); return;
         }
         vec3 sum = shade(vWorld, n0, n, v, c, rough, metal, 1.0, 1.0);
+        // Green glass stays green under white lamps. By night a sleeping landmark keeps only a little of that, by day all of it.
+        if (dull.x > 0.0) sum = mix(sum, vec3(luma(sum)), 0.75 * (1.0 - awakeAt(vOwn)) * (1.0 - indoors(vWorld)) * (1.0 - clamp(dayHow.x, 0.0, 1.0)));
         result = vec4(hazed(sum, vWorld, cameraPosition), 1.0);
       }`,
   });
@@ -257,7 +283,7 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
 export function clear(uniforms: Record<string, IUniform>): ShaderMaterial {
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms: { ...shared, ...uniforms }, side: DoubleSide, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-    vertexShader: 'in vec4 norm; out vec3 vWorld, vN; out vec2 vAt; void main() { vN = mat3(modelMatrix) * norm.xyz; vAt = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'in vec4 norm; out vec3 vWorld, vN; out vec2 vAt; void main() { vN = mat3(modelMatrix) * norm.xyz; vAt = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
     fragmentShader: /* glsl */ `${BASE} in vec3 vWorld, vN; in vec2 vAt;
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld); if (dot(n, v) < 0.0) n = -n;
@@ -288,7 +314,7 @@ export function somebody(uniforms: Record<string, IUniform>, of: { map: IUniform
         #include <skinning_vertex>
         vec4 w = modelMatrix * vec4(transformed, 1.0);
         vWorld = w.xyz; vN = mat3(modelMatrix) * objectNormal; vAt = uv; vColor = color.rgb;
-        gl_Position = projectionMatrix * viewMatrix * w;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${BASE}
       in vec3 vWorld, vN, vColor; in vec2 vAt; uniform sampler2D map, bumps, roughs; uniform vec3 has, cloth, much; uniform float hole;

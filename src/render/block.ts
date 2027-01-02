@@ -134,7 +134,7 @@ const VERTEX = /* glsl */ `
     vEdges = edges;
     vSkin = int(skin + 0.5) & 63;
     vTall = (int(skin + 0.5) >> 6) & 1;
-    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0);
     // A place where the look stands its own furniture.
     #ifdef OWN
       if (skin > 127.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

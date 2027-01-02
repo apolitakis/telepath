@@ -8,6 +8,7 @@ import { frontsOf, HALF, type Mile } from '../content/mile/index.ts';
 import { placed } from '../content/district.ts';
 import { CANOPY, CAR, FLOOR, PLATFORM, RING } from '../content/rail.ts';
 import { DAY_PARS, dayPictures, dayPlain, tidy } from './day.ts';
+import { dull, ownOf, WAKE_PARS } from './waking.ts';
 
 /**
  * Light on the streets of the city. A bake of the whole map would take weeks and files no page could hold, so a picture of its ground from above
@@ -26,6 +27,7 @@ export const mileUniforms = {
   mileIn: { value: new Vector4() },
   /** The cars of the railway, whose lamps light whoever is in them: x, z, and which way each is turned. */
   railCars: { value: [0, 1, 2, 3].map(() => new Vector4(0, 0, 1, 0)) },
+  dull,
   ...dayPlain,
   ...dayPictures,
   tidy,
@@ -41,6 +43,7 @@ const FAR = 190, STEPS = SIDE / 128;
 /** Needs the shared block, or DAY_PLAIN. Everything here is the city's own light, which pales by day. */
 export const MILE_PARS = /* glsl */ `
   ${DAY_PARS}
+  ${WAKE_PARS}
   precision highp sampler2DArray;
   uniform sampler2DArray mileLight;
   uniform vec2 mileMid;
@@ -54,12 +57,12 @@ export const MILE_PARS = /* glsl */ `
     vec2 a = (p - mileMid) / ${SIDE.toFixed(1)};
     float edge = mileEdge(a);
     vec3 c = edge < 1.0 ? textureLod(mileLight, vec3(a + 0.5, 0.0), lod).rgb : vec3(0.0);
-    return (edge > 0.0 ? mix(c, textureLod(mileLight, vec3((p - mileWide.xy) / mileWide.z + 0.5, 1.0), max(lod - mileWide.w, 0.0)).rgb, edge) : c) * dayHow.y;
+    return (edge > 0.0 ? mix(c, faded(textureLod(mileLight, vec3((p - mileWide.xy) / mileWide.z + 0.5, 1.0), max(lod - mileWide.w, 0.0)).rgb), edge) : c) * dayHow.y;
   }
   /** The same as sharp as this pixel can show it. */
   vec3 mileHere(vec2 p) {
     vec2 a = (p - mileMid) / ${SIDE.toFixed(1)};
-    return mix(texture(mileLight, vec3(a + 0.5, 0.0)).rgb, texture(mileLight, vec3((p - mileWide.xy) / mileWide.z + 0.5, 1.0)).rgb, mileEdge(a)) * dayHow.y;
+    return mix(texture(mileLight, vec3(a + 0.5, 0.0)).rgb, faded(texture(mileLight, vec3((p - mileWide.xy) / mileWide.z + 0.5, 1.0)).rgb), mileEdge(a)) * dayHow.y;
   }
   /** What smog gives back of a whole city's light: warm from below, cold from above. */
   vec3 mileSmog(float y, float up) { return (mix(vec3(0.05, 0.039, 0.032) * exp(-max(y, 0.0) / 42.0), vec3(0.012, 0.0125, 0.0155), 0.5 + 0.5 * up) + 0.004) * dayHow.z; }
@@ -109,9 +112,11 @@ export interface Patch {
   /** A lamp that looks down, a window or sign that looks one way, or a blade that looks both ways. */
   kind: 0 | 1 | 2 | 3;
   way: readonly [x: number, z: number];
+  /** For a sign, where it stands in the order in which they wake, see waking.ts. */
+  own?: number;
 }
 
-export interface Shining { at: { x: number; y: number; z: number }; yaw: number; wide: number; high: number; color: Color; both: boolean }
+export interface Shining { at: { x: number; y: number; z: number }; yaw: number; wide: number; high: number; color: Color; both: boolean; own?: number }
 
 /** Lamps out here are this much stronger than the crossing's, which has ten times as many other lights around it. */
 const LAMP = 2;
@@ -149,15 +154,15 @@ function patches({ lamps, houses, props, shops = [] }: Lit, signs: readonly Shin
       if (!signs && h.district && CITY_DISTRICTS[h.district].signs > 3) out.push({ line: [...a, ...b], color: new Color(NEON[(h.seed * 7 + k + i) % NEON.length]).multiplyScalar(0.22 * CITY_DISTRICTS[h.district].signs * open), high: 4, reach: 14, kind: 1, way });
     }
   });
-  for (const { at, yaw, wide, high, color, both } of signs ?? []) if (at.y < 24) {
+  for (const { at, yaw, wide, high, color, both, own } of signs ?? []) if (at.y < 24) {
     const a = (yaw * Math.PI) / 180;
-    out.push({ line: [at.x, at.z, at.x, at.z], color: color.clone().multiplyScalar((wide * high) / Math.PI), high: at.y, reach: 7 + at.y * 1.6, kind: both ? 3 : 2, way: [Math.sin(a), Math.cos(a)] });
+    out.push({ line: [at.x, at.z, at.x, at.z], color: color.clone().multiplyScalar((wide * high) / Math.PI), high: at.y, reach: 7 + at.y * 1.6, kind: both ? 3 : 2, way: [Math.sin(a), Math.cos(a)], own });
   }
   // What shines at the rim of the crossing reaches out of it.
-  for (const { at: [x, y, z], size, color, power, way, both } of area?.shines ?? []) {
+  for (const { at: [x, y, z], size, color, power, way, both, seed } of area?.shines ?? []) {
     if (y < 0 || y > 24 || (Math.abs(x) < 44 && Math.abs(z) < 36)) continue;
     const a = way === 'down' ? 0 : (way * Math.PI) / 180;
-    out.push({ line: [x, z, x, z], color: new Color(color).multiplyScalar((size[0] * size[1] * power) / Math.PI), high: y, reach: way === 'down' ? 17 : 7 + y * 1.6, kind: way === 'down' ? 0 : both ? 3 : 2, way: [Math.sin(a), Math.cos(a)] });
+    out.push({ line: [x, z, x, z], color: new Color(color).multiplyScalar((size[0] * size[1] * power) / Math.PI), high: y, reach: way === 'down' ? 17 : 7 + y * 1.6, kind: way === 'down' ? 0 : both ? 3 : 2, way: [Math.sin(a), Math.cos(a)], own: seed === undefined ? undefined : ownOf(x, y, z) });
   }
   return out;
 }
@@ -219,28 +224,31 @@ function shadows({ props }: Pick<Mile, 'props'>): Mesh {
 
 function glows(list: readonly Patch[]): Mesh {
   const g = quads(list.length);
-  const [line, tint, how] = [new Float32Array(list.length * 4), new Float32Array(list.length * 3), new Float32Array(list.length * 4)];
+  const [line, tint, how] = [new Float32Array(list.length * 4), new Float32Array(list.length * 4), new Float32Array(list.length * 4)];
   list.forEach((p, i) => {
     line.set(p.line, i * 4);
-    tint.set([p.color.r, p.color.g, p.color.b], i * 3);
+    tint.set([p.color.r, p.color.g, p.color.b, p.own ?? -1], i * 4);
     how.set([p.high, p.reach, p.kind, Math.atan2(p.way[1], p.way[0])], i * 4);
   });
   g.setAttribute('line', new InstancedBufferAttribute(line, 4));
-  g.setAttribute('tint', new InstancedBufferAttribute(tint, 3));
+  g.setAttribute('tint', new InstancedBufferAttribute(tint, 4));
   g.setAttribute('how', new InstancedBufferAttribute(how, 4));
   const mesh = new Mesh(g, (glow ??= new ShaderMaterial({
-    uniforms: view, blending: AdditiveBlending, depthTest: false, depthWrite: false, transparent: true,
+    uniforms: { ...view, dull }, blending: AdditiveBlending, depthTest: false, depthWrite: false, transparent: true,
     vertexShader: /* glsl */ `
       attribute vec4 line, how;
-      attribute vec3 tint;
+      attribute vec4 tint;
       uniform vec3 view;
+      ${WAKE_PARS}
       varying vec2 vAt;
       flat varying vec4 vLine, vHow;
       flat varying vec3 vTint;
       void main() {
         vec2 lo = min(line.xy, line.zw) - how.y, hi = max(line.xy, line.zw) + how.y;
         vAt = mix(lo, hi, position.xy);
-        vLine = line; vHow = how; vTint = tint;
+        vLine = line; vHow = how;
+        // The light of a sign is as awake as the sign is. In here it doesn't stutter, since it is drawn only now and then.
+        vTint = dull.x <= 0.0 ? tint.rgb : tint.w < 0.0 ? (view.z > ${(SIDE / 2 + 1).toFixed(1)} ? tint.rgb : faded(tint.rgb)) : wakeLight(tint.rgb, tint.w);
         gl_Position = vec4((vAt - view.xy) / view.z, 0.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -273,6 +281,9 @@ export class CityLight {
   private readonly coarse = new Scene();
   private readonly camera = new OrthographicCamera();
   private stale = true;
+  /** How much was asleep when the fine layer was last drawn, and the frames since. */
+  private dull = 0;
+  private since = 30;
   private readonly over: { x: number; z: number; wide: number };
 
   constructor(renderer: WebGLRenderer, size: number, over = { x: 0, z: 0, wide: WIDE }) {
@@ -320,8 +331,12 @@ export class CityLight {
   update(eye: Vector3): void {
     const mid = mileUniforms.mileMid.value;
     const gone = Math.max(Math.abs(eye.x - mid.x), Math.abs(eye.z - mid.y)) > FAR;
-    if (!gone && !this.stale) return;
+    // While signs wake, it is drawn again every half second or so.
+    const other = dull.value.x !== this.dull && ++this.since > 30;
+    if (dull.value.x === this.dull) this.since = 30;
+    if (!gone && !this.stale && !other) return;
     this.stale = false;
+    [this.dull, this.since] = [dull.value.x, 0];
     if (gone) mid.set(Math.round(eye.x / STEPS) * STEPS, Math.round(eye.z / STEPS) * STEPS);
     this.press(0, this.fine, true);
   }

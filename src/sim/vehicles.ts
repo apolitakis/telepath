@@ -299,7 +299,7 @@ function drop(w: World, v: Vehicle): void {
   tell(w, 'touchdown', 2, v.x, v.spot.y, v.z, -1, 40);
   for (const o of w.people) if (!o.aboard) shake(o, v.x, v.spot.y, v.z, 3.6);
   const l = length(w.player.x - v.x, w.player.z - v.z);
-  if (l < 3.4 && Math.abs(w.player.y - v.spot.y) < 2) w.hurtPlayer(25, v.crew, (w.player.x - v.x) / Math.max(0.1, l), (w.player.z - v.z) / Math.max(0.1, l));
+  if (l < 3.4 && Math.abs(w.player.y - v.spot.y) < 2) w.hurtPlayer(25, v.crew, (w.player.x - v.x) / Math.max(0.1, l), (w.player.z - v.z) / Math.max(0.1, l), 'car');
 }
 
 /** What the one inside is after: whom, where, and how they feel about it. */
@@ -702,7 +702,7 @@ export function blast(w: World, x: number, y: number, z: number, r: number, by: 
   const l = Math.max(0.3, length3(dx, dy, dz));
   if (l > r || p.gone) return;
   const near = 1 - l / r;
-  w.hurtPlayer(10 + 45 * near, by, dx / l, dz / l);
+  w.hurtPlayer(10 + 45 * near, by, dx / l, dz / l, 'blast');
   if (w.powers.ride) return;
   p.vx += (dx / l) * 9 * near;
   p.vz += (dz / l) * 9 * near;

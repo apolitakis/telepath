@@ -1,3 +1,4 @@
+import { Calls, loadCalls, type Said } from './calls.ts';
 import { HoistSounds, type Hoist } from './hoists.ts';
 import { Tunes, type Tune } from './tune.ts';
 import { Engines, type Engine } from './engines.ts';
@@ -10,7 +11,7 @@ import { nodesAlive, note } from './release.ts';
 import { SOUNDS, type SoundName } from './sfx.ts';
 import { SONGS, TRACKS, type SongName } from './songs/index.ts';
 import { loadSamples } from './samples.ts';
-import { seenFrom, type Ears } from './space.ts';
+import { seenFrom, type Ears, type Spot } from './space.ts';
 import { around, type Feeler } from './walls.ts';
 import { Relics, type Relic } from './finds.ts';
 import { Gale } from './gale.ts';
@@ -56,7 +57,7 @@ const LOUD = new Set(['fire', 'shot']);
 /** Your own hands and head, whoever they reach for. */
 const HANDS = new Set(['take', 'throw', 'knot', 'draft', 'enter', 'leave', 'pick', 'prize', 'win', 'forget', 'echo', 'faded', 'whom', 'wish', 'dream', 'send', 'join', 'order', 'breath', 'rob', 'palm', 'return', 'spent', 'bloom', 'count', 'off', 'gate', 'finish', 'late', 'keepsake', 'unready', 'refund']);
 /** What the player does like anybody else. In the middle when it is you, and from its place when it isn't. */
-const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'rack', 'feed', 'racks', 'choose', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crater', 'crawl', 'resume']);
+const OWN = new Set(['jump', 'land', 'dash', 'soar', 'sink', 'climb', 'step', 'back', 'cast', 'hurt', 'out', 'crash', 'strain', 'hush', 'fire', 'dry', 'draw', 'stow', 'load', 'loaded', 'rack', 'feed', 'racks', 'choose', 'toss', 'leap', 'wall', 'kickoff', 'plunge', 'slam', 'crater', 'crawl', 'resume']);
 
 export interface Moment {
   /** Seconds since the last call. */
@@ -90,12 +91,17 @@ export interface Moment {
   relics?: readonly Relic[];
   /** How hard the air rushes past you, 0 to 1. */
   wind?: number;
+  /** How badly the line to you breaks up, 0 to 1. At 1 everything is silent. */
+  broken?: number;
 }
+
+/** 0 to 10 each, and how strongly a voice sounds like a telephone, 0 to 2. */
+export interface Loudness { volume: number; music: number; voices?: number; line?: number }
 
 /** Everything the game sounds like. Every call is safe before `wake`, and then does nothing. */
 export class Sound {
   /** 0 to 10 each. Read on every update, so a settings page can simply change them. */
-  private readonly settings: { volume: number; music: number };
+  private readonly settings: Loudness;
   /** All the music, in the order it plays. */
   readonly tracks: readonly Title[] = (Object.keys(SONGS) as SongName[]).map((id) => ({ id, title: SONGS[id].name, mood: SONGS[id].mood }));
   private playing = 0;
@@ -108,6 +114,7 @@ export class Sound {
   private roads: Roads | null = null;
   private hoists: HoistSounds | null = null;
   private tunes: Tunes | null = null;
+  private calls: Calls | null = null;
   private gale: Gale | null = null;
   private pouring: Pouring | null = null;
   private relics: Relics | null = null;
@@ -125,13 +132,14 @@ export class Sound {
   /** How far the walls are, for the echo of a shot. Until the game says so, every street is the same. */
   walls: Feeler | null = null;
 
-  constructor(settings: { volume: number; music: number }) {
+  constructor(settings: Loudness) {
     this.settings = settings;
   }
 
   /** Reads the recordings ahead of the first click, so that the first shot has them. */
   load(): void {
     void loadSamples();
+    void loadCalls();
   }
 
   /** Browsers only allow sound after a key or click, so call this from one. Calling it again does no harm. */
@@ -149,6 +157,7 @@ export class Sound {
       this.roads = new Roads(this.mixer);
       this.hoists = new HoistSounds(this.mixer);
       this.tunes = new Tunes(this.mixer);
+      this.calls = new Calls(this.mixer);
       this.gale = new Gale(this.mixer);
       this.pouring = new Pouring(this.mixer);
       this.relics = new Relics(this.mixer);
@@ -185,12 +194,13 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], tune = null, crossing = null, relics = [], wind = 0, pour = 0, hue = null }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], tune = null, crossing = null, relics = [], wind = 0, pour = 0, hue = null, broken = 0 }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
     this.measure(this.mixer.ctx);
     this.setVolumes(this.mixer);
+    this.mixer.lose(broken);
     const before = this.heat.level;
     const level = this.heat.update(tension, this.mixer.ctx.currentTime);
     // From peace straight into trouble gets a swell that lands on the bar line.
@@ -241,6 +251,21 @@ export class Sound {
     if (this.gate.ask(name, options.who ?? 0, now)) note(() => SOUNDS[name](mixer, now, options));
   }
 
+  /** A line from whoever calls. `poles` are the speakers in the street, for those who use them. */
+  say(said: Said, poles: readonly Spot[]): void {
+    void this.calls?.say(said, (this.settings.line ?? 2) / 2, { poles, ears: this.ears });
+  }
+
+  /** They hang up. */
+  hangUp(): void {
+    this.calls?.hush();
+  }
+
+  /** How loud the caller is right now, 0 to 1. */
+  get speaking(): number {
+    return this.calls?.loud ?? 0;
+  }
+
   /** How the sound keeps up: the nodes at work, and the seconds it has lost since it began. More than a tenth in a minute is a crackle. */
   health(): { nodes: number; lost: number } {
     return { nodes: nodesAlive(), lost: this.lost };
@@ -262,10 +287,11 @@ export class Sound {
   }
 
   private setVolumes(mixer: Mixer): void {
-    const { volume, music } = this.settings;
+    const { volume, music, voices = 8 } = this.settings;
     // Ears count in steps of loudness, so the middle of the slider is half as loud, not half the signal.
     mixer.setVolume((volume / 10) ** 1.7);
     // 7 of 10 is where the settings start, and what the mix was made for.
     mixer.setMusic((music / 7) ** 1.7);
+    mixer.setSpeech((voices / 8) ** 1.7);
   }
 }

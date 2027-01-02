@@ -216,7 +216,7 @@ export const LIGHT_PARS = /* glsl */ `
   vec3 airNight(vec3 place, vec3 n) {
     float out_ = mileOut(place.xz);
     if (out_ >= 1.0) return mileAir(place, n);
-    vec3 here = airHere(place, n);
+    vec3 here = faded(airHere(place, n));
     return out_ > 0.0 ? mix(here, mileAir(place, n), out_) : here;
   }
   /** Light in the air at this hour, on something that faces n. */

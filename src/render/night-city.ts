@@ -22,6 +22,7 @@ import { RIPPLES, rings } from './ripples.ts';
 import { Rooms } from './rooms/index.ts';
 import { steam } from './street-life.ts';
 import { Traffic } from './traffic.ts';
+import { ownOf } from './waking.ts';
 
 /** Everything past the block: a black canal, its far bank, towers on every side and the lit smog over them. */
 export class NightCity {
@@ -59,7 +60,7 @@ export class NightCity {
     this.canal = area.canal;
     this.island = !!area.island;
     // Signs color the towers they hang on. What shines in a shop or under the street doesn't get up there.
-    const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power)), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5))];
+    const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power, h.seed === undefined ? undefined : ownOf(...h.at))), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5, ownOf(x, y, z)))];
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
     const around = area.mile && !area.island ? mile() : null;
     const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? [])] : area.towers;
@@ -145,7 +146,7 @@ export class NightCity {
     g.translate(0, CANAL.y, (CANAL.z0 + CANAL.z1) / 2);
     const mesh = new Mesh(g, new ShaderMaterial({
       uniformsGroups: [sharedBlock], uniforms: { ...shared, ...rings, picture: this.picture },
-      vertexShader: 'varying vec3 vPlace; void main() { vPlace = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+      vertexShader: 'varying vec3 vPlace; void main() { vPlace = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0); }',
       fragmentShader: /* glsl */ `
         uniform float time, waterSamples;
         uniform samplerCube picture;
@@ -202,7 +203,7 @@ export class NightCity {
     g.translate(0, CANAL.y + 1.9, CANAL.z1 + 17);
     const mesh = new Mesh(g, new ShaderMaterial({
       uniformsGroups: [sharedBlock], uniforms: shared,
-      vertexShader: 'varying vec3 vPlace, vNormal; void main() { vPlace = position; vNormal = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+      vertexShader: 'varying vec3 vPlace, vNormal; void main() { vPlace = position; vNormal = normal; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0); }',
       fragmentShader: /* glsl */ `
         varying vec3 vPlace, vNormal;
         ${LIGHT_PARS}

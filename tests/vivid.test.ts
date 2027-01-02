@@ -56,14 +56,16 @@ describe('Burst', () => {
     run(2, { yaw: 0, pitch: 0 });
     expect(w.people.map((p) => p.soak)).toEqual([0, 0]);
   });
-  it('costs Focus, and without any it only coughs', () => {
+  it('costs Focus, and without any it is weaker and costs health', () => {
     const { w, run, did } = scene();
     run(2, { buttons: BUTTON.right });
     expect(w.player.lift).toBeLessThan(0.9);
     run(60);
     w.player.lift = 0.02;
     run(1, { buttons: BUTTON.right });
-    expect([did('bloom'), did('spent')]).toEqual([1, 1]);
+    expect([did('bloom'), did('spent'), did('strain')]).toEqual([2, 0, 1]);
+    expect(w.player.health).toBeLessThan(96);
+    expect(w.player.lift).toBe(0);
   });
   it('lifts you when it hits the ground below you', () => {
     const { w, run } = scene();

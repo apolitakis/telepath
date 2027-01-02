@@ -196,7 +196,7 @@ const glarePaint = (): ShaderMaterial => new ShaderMaterial({
       vOn = position.xy;
       vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
       vPlace = at.xyz + look * 0.15 + (right * position.x + up * position.y) * wide * grown * (much > 0.0 ? 1.0 : 0.0);
-      gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
     }`,
   fragmentShader: /* glsl */ `
     varying vec2 vOn;
@@ -227,7 +227,7 @@ const poolPaint = (): ShaderMaterial => new ShaderMaterial({
       vOn = position.xy;
       vPlace = vec3(p.x, ${(ROAD + 0.02).toFixed(3)}, p.y);
       vGlow = (front ? vec3(1.0, 0.9, 0.72) * 0.11 : vec3(1.0, 0.03, 0.02) * (at.w > 1.5 ? 0.22 : 0.09));
-      gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
     }`,
   fragmentShader: /* glsl */ `
     varying vec2 vOn;
@@ -253,7 +253,7 @@ const shadePaint = (): ShaderMaterial => new ShaderMaterial({
       vOn = position.xy * (what + 0.35);
       float s = sin(at.w), c = cos(at.w);
       vec3 p = vec3(at.x + vOn.x * c + vOn.y * s, at.y + 0.012, at.z - vOn.x * s + vOn.y * c);
-      gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - cameraPosition), 1.0);
     }`,
   fragmentShader: /* glsl */ `
     varying vec2 vOn;
@@ -278,7 +278,7 @@ const signalPaint = (): ShaderMaterial => new ShaderMaterial({
       float now = t >= from && t < from + long_ ? 2.0 : t >= from + long_ && t < from + long_ + 3.0 ? 1.0 : 0.0;
       vec3 on = lamp.x < 0.5 ? vec3(5.0, 0.12, 0.05) : lamp.x < 1.5 ? vec3(5.0, 2.2, 0.06) : vec3(0.08, 4.0, 2.4);
       vColor = abs(lamp.x - now) < 0.5 ? on : on * 0.006;
-      gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * ((modelMatrix * vec4(position, 1.0)).xyz - cameraPosition), 1.0);
     }`,
   fragmentShader: /* glsl */ `
     flat varying vec3 vColor;

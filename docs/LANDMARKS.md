@@ -28,6 +28,25 @@ The ten that came after:
 
 The names, signs and insides are our own. Signs mix Japanese and English.
 
+## In the districts
+
+Ten more, one for each district and one for the harbor. What each is for: Round 34 in `docs/IDEAS.md`. Two kinds:
+
+- **Built:** `DISTRICT_LANDMARKS` in `src/landmarks/landmarks.ts`, and its lot in `OUTER` in `src/content/mile/lots.ts`. So far The Vault, at 1250, 2990
+- **Sketches:** the rest of `src/landmarks/drafts.ts`. They stand in their real tile with the right houses around them (`src/landmarks/outer.ts`), but aren't in the game or on the page
+
+`node tools/landmarks/build.ts vault` builds one with the ground around it, and `node tools/landmarks/shot.ts vault 0 1` takes its pictures. Letters on them are shapes, not pictures: new characters go into `tools/landmarks/glyphs.py`.
+
+To move a sketch into the city: move its entry, write its lot in `OUTER`, take its file out of `.gitignore`, then go on as under In the game. What is different out there:
+
+- **Plan:** `settle` in `src/content/city/tile.ts` clears the lot once the tile is done, so nothing else in the tile moves, and makes the towers around it lower. It wants a lot inside one block of one tile. The sea has no tile yet, so what stands in water needs its own way
+- **Loading:** `come` in `src/render/lots.ts` fetches one when you are within 3,000 meters, nearest first and one at a time. The smog hides it from 3,400 on. Once there it stays. Arriving somewhere by the map waits for what is within 900 meters
+- **Doors:** a street door is an open hole 3 by 3.2 m. A way up needs its stairs as `ramps` in the tower's file, since boxes of 25 cm make no slope
+
+### The Vault
+
+The Office of Public Calm keeps people who can do magic here, and what it took from them. A guarded door, a hall, eleven rooms for guests, and above them a shaft 170 m high with 1,900 drawers. Behind each lit one is a color that belongs to somebody. Yours is the magenta one, on the widened bridge 122 m up. No other drawer may be magenta. The ways in: the street door, and two vents at 50 and 142 m on the front and the back. Up the shaft: by stairs from bridge to bridge only in part, the rest wants Leap or Flight.
+
 ## Make one again
 
 | Command | What it does |
@@ -57,6 +76,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 - A new tower's block can hold a place that the game needs. Hung House took the only open batting center, and `plan.ts` now moves such a place to another yard. `npx vitest run tests/places` finds it
 - `signs.py` puts later signs under the earlier ones. A sign that changes its place in the picture makes every finished tower wrong, since each keeps the corners it was built with
 - Things drawn in the same plane flicker. A ceiling needs 3 cm of air under the floor above
+- **Floors in one plane:** `node tools/landmarks/flicker.ts sail crown` lists every place where two surfaces lie in one plane, largest first. Run it after laying a carpet or a terrace. Two or three names take a minute, all sixteen take five
 - A shader may use 16 textures at most, or Chrome on a Mac draws nothing with it. The towers' material has 14. `watchForProblems` in `tools/browser.ts` counts them in everything that gets drawn
 
 ## In the game
@@ -69,9 +89,11 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 4. `npx vitest run tests/lots tests/trials tests/traffic tests/mile`. A tower in the way of a flying course fails there by name
 
 - **Rules:** `boxes.ts` cuts the tower into cells of 25 cm, fills them from outside with somebody's body, and keeps the boxes around what that body can reach. So every room with a way in can be entered, and closed ones cost nothing. A tower of open steelwork makes too many boxes, 64,000 for Hung House at first. `FILLED`, `PLAIN` and `COARSE` there bring that down, and most have about 25,000, White Sail 36,000. A tower's own file can help: `solid` says where its closed floors are, and `ramps` gives the height of stairs and escalators, so that somebody can walk them
+- **Slopes:** where a roof or a ramp leans evenly, its boxes get a leaning top (`tilt` on a box, `topAt` in `src/sim/solid.ts`), so nobody climbs stairs that aren't drawn. Low narrow things, such as the rim of a pool, keep their real height. `tests/slopes.test.ts` walks over both
 - **Plan:** houses on the lot go after the whole city is laid out, so nothing else moves. Towers around it are lower (`under`), so that one sees it. `crowd` lets them stand higher, or sixteen landmarks would leave the middle of the city flat
 - **Picture:** `src/render/lots.ts`. Their light was measured at night. By day `lit()` in `src/landmarks/material.ts` turns the street's lamps down and adds the sky, and rooms keep their lamps
-- **From afar:** the large shapes get two lighter versions while loading, from 70 and from 350 meters on (`lighter` in `src/landmarks/standing.ts`). They keep their corners where the light changes, or the walls get blotches
+- **From afar:** the large shapes get a lighter version while loading, for 70 meters on (`lighter` in `src/landmarks/standing.ts`). From 350 meters on a tower is three draws and 10,000 to 30,000 triangles: its large shapes as one, the copies of its parts as one, and its windows (`src/landmarks/far.ts`). Shapes may stray 0.7 m there, and keep their corners where the light changes, or the walls get blotches. Lamps stay, however small
+- **Near by:** copies of parts are picked by what's in view, in the picture or mirrored in the ground, with 3 degrees to spare so that a small turn needs no new choice. A picture taken all around must call `look` without a view first, and `again` after it
 - **Setting:** Landmark Detail, for how far off small parts are shown, and for reflections inside. The big shapes are always drawn, since one has to see them from across the city. Texture Quality on Low halves the surfaces they wear, from the next start on (21 surfaces at 1024 pixels are 235 MB on the graphics card)
 
 The people inside are scenery so far. Powers don't reach them, and they aren't solid.

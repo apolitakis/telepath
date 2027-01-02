@@ -9,6 +9,7 @@ import type { Settings } from '../app/settings.ts';
 import type { Look } from '../content/looks.ts';
 import { warps } from './lucid.ts';
 import { NightAir } from './night-air.ts';
+import { Breaking } from './signal.ts';
 
 const STEPS = 6;
 /** As many places can bend the air at once. */
@@ -69,6 +70,9 @@ export class Finish {
     open: new Uniform(1),
   };
   private much = 1;
+  /** How badly the picture breaks up, 0 to 1. At 0 it costs nothing. */
+  broken = 0;
+  private breaking: Breaking | null = null;
   /** The picture as the screen would show it, before its last steps are smoothed, and after. */
   private readonly shown = [0, 1].map(() => new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }));
   private readonly smooth = new SMAAPass();
@@ -97,7 +101,10 @@ export class Finish {
         uniform float first;
         varying vec2 vUv;
         vec3 take(vec2 at) {
-          vec3 c = min(texture2D(from, vUv + at * texel).rgb, vec3(24.0));
+          vec3 c = texture2D(from, vUv + at * texel).rgb;
+          // A pixel that is no number would glow as the brightest lamp there is, over half the picture.
+          if (!(dot(c, c) < 1e12)) return vec3(0.0);
+          c = min(c, vec3(24.0));
           float light = max(c.r, max(c.g, c.b));
           float over = clamp(light - 1.0, 0.0, 0.6);
           return mix(c, c * max(over * over, light - 1.3) / max(light, 1e-4), first);
@@ -175,6 +182,7 @@ export class Finish {
           if (min(texture2D(hands, vUv).r, texture2D(hands, at).r) < 1.0) at = vUv;
           vec2 texel = 1.0 / vec2(textureSize(from, 0));
           vec3 c = texture2D(from, at).rgb;
+          if (!(dot(c, c) < 1e12)) c = vec3(0.0);
           // In slow time the colors of light come in one after another at the rim.
           float split = slow * 0.0065 * dot(round_, round_);
           if (split > 0.0) c = vec3(texture2D(from, at - off * split * 2.0).r, c.g, texture2D(from, at + off * split * 2.0).b);
@@ -310,13 +318,17 @@ export class Finish {
       source = target;
     }
     for (let i = STEPS - 1; i > 0; i--) this.pass(this.up, this.steps[i], this.steps[i - 1]);
-    r.setRenderTarget(this.edges > 0 ? this.shown[0] : null);
+    const breaks = this.broken > 0;
+    r.setRenderTarget(this.edges > 0 || breaks ? this.shown[0] : null);
     this.last.render(r);
     if (this.edges > 0) {
-      this.smooth.renderToScreen = this.edges === 1;
+      this.smooth.renderToScreen = this.edges === 1 && !breaks;
       this.smooth.render(r, this.shown[1], this.shown[0], 0, false);
     }
-    if (this.edges > 1) {
+    if (breaks) {
+      const { width, height } = this.shown[0], k = 1 / this.larger;
+      (this.breaking ??= new Breaking()).draw(r, this.shown[this.edges > 0 ? 1 : 0].texture, this.broken, this.mood.time.value, Math.round(width * k), Math.round(height * k));
+    } else if (this.edges > 1) {
       r.setRenderTarget(null);
       this.shrink.render(r);
     }

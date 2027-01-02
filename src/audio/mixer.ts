@@ -16,15 +16,22 @@ export interface Mixer {
   /** The air that a loud bang fills: a canyon of towers, and a room. They cost little while nobody shoots. */
   street: GainNode;
   room: GainNode;
+  /** Whoever calls. Nothing that muffles the world muffles them. */
+  speech: GainNode;
+  /** The music and the street make room for a voice. 1 and 1 is back again. */
+  aside(music: number, street: number): void;
   /** How the world and the music reach you. */
   surround(how: keyof typeof SURROUND): void;
   /** A hole in the music for a blow to land in. `deep` 0 to 1. */
   dip(t: number, deep: number, seconds: number): void;
   /** A hand over everything, minds and echoes too, for so many seconds. */
   smother(t: number, seconds: number): void;
+  /** The line to you breaks up, 0 to 1. At 1 nothing gets through. Call it every frame while it does, and once with 0. */
+  lose(much: number): void;
   /** Both are 1 for the mix as it was made. The first turns down everything, after the limiter. */
   setVolume(volume: number): void;
   setMusic(volume: number): void;
+  setSpeech(volume: number): void;
 }
 
 const MUSIC = 0.4;
@@ -43,7 +50,8 @@ export function createMixer(ctx: Ctx): Mixer {
   const loud = gain(ctx, 1);
   const palm = filter(ctx, 'lowpass', 20_000, 0.5);
   const under = gain(ctx, 1);
-  chain(master, palm, under, limiter, gain(ctx, 1 / 2), ceiling(ctx, 2), loud, ctx.destination);
+  chain(master, palm, under, limiter, gain(ctx, 1 / 2), ceiling(ctx, 2), loud);
+  const lose = line(ctx, loud);
 
   const reverb = gain(ctx, 0.32);
   const convolver = ctx.createConvolver();
@@ -53,17 +61,20 @@ export function createMixer(ctx: Ctx): Mixer {
   const sfx = gain(ctx, 1);
   const outside = filter(ctx, 'lowpass', 20_000, 0.5);
   const hushed = gain(ctx, 1);
-  chain(sfx, hushed);
+  const [quieter, behind] = [gain(ctx, 1), gain(ctx, 1)];
+  chain(sfx, behind, hushed);
   const music = gain(ctx, 1);
   const dipped = gain(ctx, 1);
   const volume = gain(ctx, MUSIC);
-  chain(music, volume, dipped, hushed, outside, master);
+  chain(music, volume, dipped, quieter, hushed, outside, master);
   const hall = gain(ctx, 0.5);
   const far = ctx.createConvolver();
   far.buffer = roomEcho(ctx, 4.2, 4.5);
   chain(hall, filter(ctx, 'highpass', 180, 0.5), far, filter(ctx, 'lowpass', 3600, 0.5), music);
   const minds = gain(ctx, 1);
   minds.connect(master);
+  const speech = gain(ctx, 1);
+  speech.connect(master);
   const [street, room] = ([[wash(ctx, 2.8, 0.06, 3.4, 2.6), 50], [wash(ctx, 0.7, 0.006, 3, 5), 140]] as const).map(([air, low]) => {
     const input = gain(ctx, 1);
     const space = ctx.createConvolver();
@@ -73,7 +84,10 @@ export function createMixer(ctx: Ctx): Mixer {
   });
 
   return {
-    ctx, master, sfx, music, minds, reverb, hall, street, room,
+    ctx, master, sfx, music, minds, reverb, hall, street, room, speech, lose,
+    aside(much, world) {
+      for (const [g, to] of [[quieter, much], [behind, world]] as const) g.gain.setTargetAtTime(to, ctx.currentTime, to < 1 ? 0.12 : 0.5);
+    },
     surround(how) {
       const t = ctx.currentTime;
       const [hertz, loud] = SURROUND[how];
@@ -95,9 +109,46 @@ export function createMixer(ctx: Ctx): Mixer {
     setVolume(level) {
       loud.gain.setTargetAtTime(level, ctx.currentTime, 0.03);
     },
+    setSpeech(level) {
+      speech.gain.setTargetAtTime(level, ctx.currentTime, 0.05);
+    },
     setMusic(level) {
       volume.gain.setTargetAtTime(MUSIC * level, ctx.currentTime, 0.05);
     },
+  };
+}
+
+/** The last stretch to your ears. It loses the high and the low, hangs on a tenth of a second again and again, and drops out. */
+function line(ctx: Ctx, from: AudioNode): (much: number) => void {
+  const [high, low] = [filter(ctx, 'highpass', 10, 0.5), filter(ctx, 'lowpass', 20_000, 0.5)];
+  const [live, into, hangs, again, through] = [1, 1, 0, 0, 1].map((v) => gain(ctx, v));
+  const loop = ctx.createDelay(0.2);
+  loop.delayTime.value = 0.086;
+  from.connect(high);
+  chain(high, low, live, through, ctx.destination);
+  chain(low, into, loop, hangs, through);
+  chain(loop, again, loop);
+  let was = 0;
+  let next = 0;
+  return (much) => {
+    if (much === 0 && was === 0) return;
+    const t = ctx.currentTime;
+    const to = (param: AudioParam, v: number, soon = 0.003): void => void param.setTargetAtTime(v, t, soon);
+    was = much;
+    to(high.frequency, much === 0 ? 10 : 40 + 520 * much, 0.06);
+    to(low.frequency, much === 0 ? 20_000 : 9000 * (1 - much) ** 1.5 + 1100, 0.06);
+    if (much === 0 || much >= 1) {
+      for (const [param, v] of [[live.gain, 1], [into.gain, 1], [hangs.gain, 0], [again.gain, 0]] as const) to(param, v);
+      // Back at once after a fit, and slowly after the end.
+      to(through.gain, much === 0 ? 1 : 0, much === 0 ? 0.12 : 0.004);
+      next = 0;
+      return;
+    }
+    if (t < next) return;
+    next = t + 0.07 + Math.random() * 0.12;
+    const stuck = Math.random() < much * 0.75;
+    const gone = Math.random() < much * much * 0.55;
+    for (const [param, v] of [[live.gain, stuck ? 0 : 1], [into.gain, stuck ? 0 : 1], [hangs.gain, stuck ? 1 : 0], [again.gain, stuck ? 1 : 0], [through.gain, gone ? 0 : 1]] as const) to(param, v);
   };
 }
 

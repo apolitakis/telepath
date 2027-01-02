@@ -62,7 +62,7 @@ export class FarIsland {
             gone = to.y - to.x < 0.01;
           }
           // What is built for real at this moment isn't here.
-          gl_Position = gone ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+          gl_Position = gone ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `${base(true)}
         in vec3 vWorld;
@@ -121,7 +121,7 @@ export class FarIsland {
     g.translate(X0 + (WIDE * TILE) / 2, -3.2, Z0 + (LONG * TILE) / 2);
     const mesh = new Mesh(g, new ShaderMaterial({
       glslVersion: GLSL3, uniforms: { ...uniforms, shore: { value: shore }, green: { value: soft(3) }, asphalt: { value: soft(2) }, skyline: { value: this.skyline.chart } },
-      vertexShader: 'out vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+      vertexShader: 'out vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0); }',
       fragmentShader: /* glsl */ `${base(true)}
         in vec3 vWorld;
         uniform sampler2D shore, green, asphalt;

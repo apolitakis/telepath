@@ -1,6 +1,6 @@
 import { BoxGeometry, DataTexture, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, Sphere, Vector3, type IUniform, type WebGLRenderer } from 'three';
 import { CITY_HALF, landAt, TILE, TILES, type DistrictId } from '../content/city/index.ts';
-import type { Mile } from '../content/mile/index.ts';
+import { lotAt, type Mile } from '../content/mile/index.ts';
 import { base, ROOMS } from '../lab/art/grow/glass.ts';
 import { rainOf } from './signage.ts';
 import { mileUniforms } from './mile-light.ts';
@@ -60,7 +60,7 @@ export class FarCity {
           vHow = vec4(high.z, paint.w, high.w, high.y);
           vWall = paint.rgb;
           // What is built for real at this moment has no height here.
-          gl_Position = high.y < 0.01 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+          gl_Position = high.y < 0.01 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `${base(true)}
         in vec3 vWorld;
@@ -88,7 +88,7 @@ export class FarCity {
             rooms = mix(rooms, warmth(kind == 0 ? 0.72 : 0.3) * all_ * patchy, blur);
             // By day the panes are dark and mirror the sky.
             vec3 pane = rooms * (kind == 0 ? 0.85 : 0.7) * mix(1.0, 0.5, dayHow.x);
-            if (dayHow.x > 0.0) { vec3 look = normalize(vWorld - cameraPosition), back = reflect(look, vN); pane += daySmog(back) * (0.09 + 0.7 * pow(1.0 - abs(dot(look, vN)), 4.0)); }
+            if (dayHow.x > 0.0) { vec3 look = normalize(vWorld - cameraPosition), back = reflect(look, vN); pane += daySmog(back) * (0.09 + 0.7 * pow(max(1.0 - abs(dot(look, vN)), 0.0), 4.0)); }
             c = mix(c, pane, open * (1.0 - 0.3 * blur));
             // Signs up and down the fronts, as spots of color. The busy parts have them on every house.
             float loud = floor(vHow.y) / 100.0;
@@ -98,7 +98,7 @@ export class FarCity {
               vec2 k = abs(fract(cell) - 0.5), fine = fwidth(cell);
               float on = step(r.x, loud * (0.3 + 0.7 * exp(-max(vWorld.y - 12.0, 0.0) / 22.0))) * smoothstep(0.1 + fine.x, 0.1 - fine.x, k.x) * smoothstep(0.1 + 0.2 * s.y + fine.y, 0.1 + 0.2 * s.y - fine.y, k.y);
               vec3 hue = r.y < 0.3 ? vec3(1.0, 0.1, 0.22) : r.y < 0.52 ? vec3(0.1, 0.65, 1.0) : r.y < 0.7 ? vec3(1.0, 0.5, 0.08) : r.y < 0.84 ? vec3(1.0, 0.16, 0.7) : vec3(0.95, 0.95, 1.0);
-              c = mix(c, hue * (0.35 + 0.9 * s.x * s.x) * dayHow.y, on);
+              c = mix(c, wake(hue, r.z) * (0.35 + 0.9 * s.x * s.x) * dayHow.y, on);
             }
           } else {
             vec3 stone = vec3(0.045, 0.045, 0.042) * (0.6 + 0.8 * value(vWorld.xz / 9.0, ivec2(9999), 3));
@@ -125,7 +125,7 @@ export class FarCity {
     g.translate(0, -3.2, 0);
     const mesh = new Mesh(g, new ShaderMaterial({
       glslVersion: GLSL3, uniforms: { ...uniforms, chart: { value: chart } },
-      vertexShader: 'out vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+      vertexShader: 'out vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0); }',
       fragmentShader: /* glsl */ `${base(true)}
         in vec3 vWorld;
         uniform sampler2D chart;
@@ -142,7 +142,7 @@ export class FarCity {
             vec2 lean = (vec2(value(u + seconds * 0.16, ivec2(9999), 1), value(u.yx - seconds * 0.13, ivec2(9999), 2)) - 0.5) * 0.16 * soft + (vec2(value(v + seconds * 0.04, ivec2(9999), 3), value(v.yx - seconds * 0.05, ivec2(9999), 4)) - 0.5) * 0.1;
             vec3 n = normalize(vec3(lean.x, 1.0, lean.y)), way = reflect(-look, n);
             way.y = abs(way.y);
-            float edge = 0.02 + 0.98 * pow(1.0 - max(dot(n, look), 0.0), 5.0);
+            float edge = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, look), 0.0, 1.0), 5.0);
             vec2 out_ = normalize(way.xz + 1e-4);
             vec3 town = mileAt(p + out_ * 30.0, 4.0) * 0.9 + mileAt(p + out_ * 110.0, 5.5) * 1.4 + mileAt(p + out_ * 300.0, 6.5) * 1.6;
             c = vec3(0.003, 0.0045, 0.006) + (skyGlow(way) + town) * edge + mileAt(p, 3.0) * 0.02;
@@ -160,7 +160,7 @@ export class FarCity {
   /** Puts a tile up. `id` says what its walls are like. */
   add(i: number, j: number, id: DistrictId | 'mile', plan: Mile): void {
     const key = Math.floor(j / BLOCK) * WIDE + Math.floor(i / BLOCK);
-    const boxes = plan.solids.filter((b) => b.x1 - b.x0 > LEAST && b.z1 - b.z0 > LEAST && b.y1 > 3.5 && b.y1 - b.y0 > 0.5);
+    const boxes = plan.solids.filter((b) => b.x1 - b.x0 > LEAST && b.z1 - b.z0 > LEAST && b.y1 > 3.5 && b.y1 - b.y0 > 0.5 && !lotAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2));
     let r = this.regions.get(key);
     if (!r) this.regions.set(key, (r = this.region(key)));
     if (r.many + boxes.length > r.room) this.grow(r, r.many + boxes.length);

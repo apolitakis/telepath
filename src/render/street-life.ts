@@ -45,7 +45,7 @@ export function steam(vents: Area['vents']): Mesh {
         vAge = age;
         vMuch = how.z;
         vSeed = k * 90.0 + how.w;
-        gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform float time;

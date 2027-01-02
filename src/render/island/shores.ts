@@ -18,7 +18,7 @@ const GROUND_VERTEX = /* glsl */ `
   in float what;
   out vec3 vWorld, vN;
   flat out float vWhat;
-  void main() { vWorld = position; vN = normal; vWhat = what; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+  void main() { vWorld = position; vN = normal; vWhat = what; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0); }`;
 
 const groundFragment = (): string => /* glsl */ `${base(true)}
   in vec3 vWorld, vN;
@@ -89,7 +89,7 @@ const HOUSE_VERTEX = /* glsl */ `
     vCell = vec2((along + 0.5) * wide, vWorld.y - how.y);
     vRoof = vec3(position.xz * at.zw, 0.0);
     vHouse = vec4(how.w, fract(sin(dot(at.xy, vec2(0.0917, 0.1373))) * 43758.5453), how.z, wide);
-    gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
   }`;
 
 const houseFragment = (): string => /* glsl */ `${base(true)}
@@ -172,7 +172,7 @@ const CROWN_VERTEX = /* glsl */ `
     vWorld = p + vec3(tree.x, tree.w + high * 0.52, tree.y);
     vN = normalize(position * bump / radius);
     vSeed = seed;
-    gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
   }`;
 const crownFragment = (): string => /* glsl */ `${base(true)}
   in vec3 vWorld, vN;

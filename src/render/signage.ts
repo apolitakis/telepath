@@ -5,6 +5,7 @@ import { base } from '../lab/art/grow/glass.ts';
 import { growRain } from '../lab/art/grow/surfaces.ts';
 import { arriving } from './files.ts';
 import { mileUniforms } from './mile-light.ts';
+import { ownOf } from './waking.ts';
 
 /** How far each pixel of every letter is from its edge. Black until it is there, which is a letter nobody sees. */
 const letters = { value: null as Texture | null };
@@ -79,7 +80,7 @@ export function* signageIn(renderer: WebGLRenderer, signs: readonly MileSign[]):
       }
     }
     at.set([...s.at, (s.yaw * Math.PI) / 180], i * 4);
-    size.set([s.wide + 0.06, s.high + 0.06, s.both ? 0.24 : s.wall ? 0.16 : 0.07, s.both ? 1 : 0], i * 4);
+    size.set([s.wide + 0.06, s.high + 0.06, s.both ? 0.24 : s.wall ? 0.16 : 0.07, (s.both ? 1 : 0) + ownOf(...s.at) * 0.49], i * 4);
     how.set([first, list.length / 8 - first, KIND[s.kind] + s.rim * 8, s.band], i * 4);
     const [b, f] = [new Color(s.back), new Color(s.ink)];
     const cover = Math.min(0.5, covered / (s.wide * s.high));
@@ -88,7 +89,7 @@ export function* signageIn(renderer: WebGLRenderer, signs: readonly MileSign[]):
     const glows = s.kind === 'tubes' || s.kind === 'lamps';
     const shine = glows ? f.clone().multiplyScalar(1.5) : s.kind === 'box' ? b.clone().lerp(f, cover).multiplyScalar(1.5) : b.clone().lerp(f, cover).multiplyScalar(0.35);
     // The boards over the windows are small and many, and the windows light the street already.
-    if (s.wide * s.high > 1.6 && s.power > 0.5) lamps.push({ at: new Vector3(...s.at), yaw: s.yaw, wide: s.wide, high: s.high, color: shine.multiplyScalar(s.power), both: s.both });
+    if (s.wide * s.high > 1.6 && s.power > 0.5) lamps.push({ at: new Vector3(...s.at), yaw: s.yaw, wide: s.wide, high: s.high, color: shine.multiplyScalar(s.power), both: s.both, own: ownOf(...s.at) });
   }
   const rows = Math.max(1, Math.ceil(list.length / 4 / ROW));
   const data = new Float32Array(ROW * rows * 4);
@@ -111,7 +112,7 @@ export function* signageIn(renderer: WebGLRenderer, signs: readonly MileSign[]):
       out vec2 vAt;
       flat out vec2 vHalf;
       flat out vec4 vHow, vBack, vInk;
-      flat out float vFace, vSeed;
+      flat out float vFace, vSeed, vOwn;
       void main() {
         float s = sin(at.w), c = cos(at.w);
         vec3 p = position * size.xyz;
@@ -122,15 +123,16 @@ export function* signageIn(renderer: WebGLRenderer, signs: readonly MileSign[]):
         vFace = normal.z > 0.5 || (normal.z < -0.5 && size.w > 0.5) ? 1.0 : 0.0;
         vAt = vec2(position.x * (normal.z < -0.5 ? -1.0 : 1.0), position.y) * size.xy;
         vHalf = size.xy * 0.5; vHow = how; vBack = back; vInk = ink;
+        vOwn = fract(size.w) / 0.49;
         vSeed = fract(dot(at.xyz, vec3(0.317, 0.713, 0.131)));
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${base(true)}
       in vec3 vWorld, vN;
       in vec2 vAt;
       flat in vec2 vHalf;
       flat in vec4 vHow, vBack, vInk;
-      flat in float vFace, vSeed;
+      flat in float vFace, vSeed, vOwn;
       uniform sampler2D letters;
       uniform highp sampler2D glyphs;
       const vec2 SHEET = vec2(${SHEET_WIDE}.0, ${SHEET_HIGH}.0);
@@ -171,6 +173,7 @@ export function* signageIn(renderer: WebGLRenderer, signs: readonly MileSign[]):
           }
           // One in fifteen has a bad contact.
           float on = (vSeed < 0.066 && value(vec2(seconds * 11.0 + vSeed * 900.0, 0.5), ivec2(9999), 5) < 0.3 ? 0.15 : 1.0) * vInk.a;
+          vec3 ink = wake(vInk.rgb, vOwn);
           float edge = min(rim.x, rim.y), soft = max(pixel, 0.002);
           float frame = line == 0 ? 0.0 : smoothstep(0.011 + soft, 0.011, abs(edge - 0.055));
           if (kind == 0) {
@@ -180,21 +183,22 @@ export function* signageIn(renderer: WebGLRenderer, signs: readonly MileSign[]):
               float s = abs(vAt.x) * vHalf.y > abs(vAt.y) * vHalf.x ? vAt.y : vAt.x;
               float bulb = smoothstep(0.03 + soft, 0.02, length(vec2(edge - 0.06, (fract(s / 0.14) - 0.5) * 0.14)));
               float run = step(0.5, fract(floor(s / 0.14) / 4.0 + seconds * 1.3));
-              c += vec3(1.0, 0.75, 0.38) * bulb * (0.5 + 7.0 * run) * on;
+              c += wake(vec3(1.0, 0.75, 0.38), vOwn) * bulb * (0.5 + 7.0 * run) * on;
             } else {
               gas = max(gas, line == 1 ? exp(-abs(edge - 0.055) * 30.0) * 0.8 : 0.0);
               core = max(core, frame);
             }
-            c += (vInk.rgb * (gas * 0.55 + core * 6.2) + (0.35 + vInk.rgb) * core * core * 1.5) * on;
+            c += (ink * (gas * 0.55 + core * 6.2) + (mix(0.05, 0.35, awakeAt(vOwn)) + ink) * core * core * 1.5) * on;
           } else if (kind == 3) {
             // Little lamps in rows, as many as the letters have dots.
             vec2 cell = vAt / 0.021, dot2 = fract(cell) - 0.5;
             float lamp = mix(smoothstep(0.46, 0.3, length(dot2)) * 1.9, 1.0, smoothstep(0.3, 0.8, pixel / 0.021));
-            c += vInk.rgb * (cover * 7.0 * lamp + 0.03 * lamp) * on;
+            c += ink * (cover * 7.0 * lamp + 0.03 * lamp) * on;
           } else {
             vec3 board = band ? vInk.rgb : vBack.rgb, word = band ? vBack.rgb : vInk.rgb;
             if (line == 1) board = mix(board, vInk.rgb, smoothstep(soft, 0.0, abs(edge - 0.05) - 0.012));
             vec3 paint = mix(board, word, cover);
+            paint = wakeSheet(paint, vOwn);
             if (kind == 1) {
               // The tubes behind the sheet show, and one is on its way out.
               float shortest = 2.0 * min(vHalf.x, vHalf.y), longest = 2.0 * max(vHalf.x, vHalf.y);

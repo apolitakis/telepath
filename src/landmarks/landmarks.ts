@@ -295,3 +295,27 @@ export const LANDMARKS: readonly Landmark[] = [
     spills: [[[-37, 3, 16], 0, 22, 8, 0xdce8ff, 1], [[37, 3, 14], 0, 18, 8, 0xdce8ff, 1]],
   },
 ];
+
+/** Those in the districts around the square mile, which the viewer page doesn't show yet. */
+export const DISTRICT_LANDMARKS: readonly Landmark[] = [
+  {
+    id: 'vault', name: 'The Vault', own: '平穏塔', from: '33 Thomas Street, New York', high: 190,
+    line: 'The Office of Public Calm keeps what it takes behind walls without a window.',
+    at: [1250, 2990], half: [38, 33], cell: 4,
+    rooms: [
+      { lo: [-12, 1.28, -7], hi: [12, 176, 7], cell: 2.4, eye: [0, 30, 4], floors: [1.28], closed: true },
+      { lo: [-22.2, 1.28, -16.2], hi: [22.2, 4.8, -7], cell: 1.3, eye: [2, 3, -9], floors: [1.28], closed: true },
+      { lo: [-22.2, 1.28, -16.2], hi: [22.2, 8.4, 16.2], cell: 1.3, eye: [0, 4, 12.6], floors: [1.28], closed: true },
+    ],
+    views: [
+      { name: 'Whole Tower', at: [-62, 150, 96], to: [0, 118, 0], fov: 75, around: true },
+      { name: 'Street', at: [-17, 1.7, 36.5], to: [0, 15, 14], fov: 88 },
+      { name: 'Hall', at: [3.6, 2.98, 15], to: [-1.6, 4.6, 7], fov: 82 },
+      { name: 'Eleven Rooms', at: [2.6, 2.98, -9], to: [-1.4, 2.1, -15], fov: 84 },
+      { name: 'Shaft', at: [7, 2.98, 4.6], to: [-2, 60, -5], fov: 95 },
+      { name: 'The Drawer', at: [-0.9, 124, 2.4], to: [0.2, 123.9, -7], fov: 72 },
+      { name: 'Vent', at: [-9.6, 143.7, 12], to: [6, 145, 7], fov: 85 },
+    ],
+    spills: [[[0, 2.9, 21.7], 0, 3, 3.2, 0xffdcae, 1]],
+  },
+];

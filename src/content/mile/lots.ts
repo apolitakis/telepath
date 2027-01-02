@@ -15,6 +15,7 @@ import SHIP from './lots/ship.json' with { type: 'json' };
 import STACK from './lots/stack.json' with { type: 'json' };
 import TOLL from './lots/toll.json' with { type: 'json' };
 import TWIST from './lots/twist.json' with { type: 'json' };
+import VAULT from './lots/vault.json' with { type: 'json' };
 import WILLOW from './lots/willow.json' with { type: 'json' };
 
 /**
@@ -22,7 +23,7 @@ import WILLOW from './lots/willow.json' with { type: 'json' };
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'cocoon' | 'crown' | 'eight' | 'forest' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'willow';
+  id: 'cocoon' | 'crown' | 'eight' | 'forest' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'vault' | 'willow';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -115,8 +116,18 @@ export const LOTS: readonly Lot[] = [
   },
 ];
 
+/** Those in the districts around the square mile. Each has a whole block of its tile, or a part of one. */
+export const OUTER: readonly Lot[] = [
+  {
+    id: 'vault', en: 'The Vault', ja: '平穏塔', kind: 'Office of Public Calm', at: [1250, 2990], half: [38, 33], high: 190, door: [0, 30, 0], top: [0, 12, 177],
+    crowd: 1.6,
+    hulls: [[-26, -20, 26, 20, 177]],
+  },
+];
+const EVERY = [...LOTS, ...OUTER];
+
 /** The lot that something belongs to, if it lies on one. `more` is how far around it counts as well. */
-export const lotAt = (x: number, z: number, more = 0): Lot | undefined => LOTS.find(({ at, half }) => Math.abs(x - at[0]) < half[0] + more && Math.abs(z - at[1]) < half[1] + more);
+export const lotAt = (x: number, z: number, more = 0): Lot | undefined => EVERY.find(({ at, half }) => Math.abs(x - at[0]) < half[0] + more && Math.abs(z - at[1]) < half[1] + more);
 
 /** How high a tower may stand at a place: low across the street from a landmark, and higher the further off it is, so that each can be seen. */
 export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>[], x: number, z: number, high: number): number {
@@ -128,7 +139,7 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>
   }, high);
 }
 
-const FILES: Record<Lot['id'], string> = { cocoon: COCOON.boxes, crown: CROWN.boxes, eight: EIGHT.boxes, forest: FOREST.boxes, halo: HALO.boxes, hung: HUNG.boxes, loop: LOOP.boxes, moon: MOON.boxes, pair: PAIR.boxes, rooms: ROOMS.boxes, sail: SAIL.boxes, ship: SHIP.boxes, stack: STACK.boxes, toll: TOLL.boxes, twist: TWIST.boxes, willow: WILLOW.boxes };
+const FILES: Record<Lot['id'], { from: number[]; boxes: string[]; slopes: string[] }> = { cocoon: COCOON, crown: CROWN, eight: EIGHT, forest: FOREST, halo: HALO, hung: HUNG, loop: LOOP, moon: MOON, pair: PAIR, rooms: ROOMS, sail: SAIL, ship: SHIP, stack: STACK, toll: TOLL, twist: TWIST, vault: VAULT, willow: WILLOW };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function bytes(text: string): Uint8Array {
   const code = new Uint8Array(128);
@@ -142,20 +153,26 @@ function bytes(text: string): Uint8Array {
   }
   return out;
 }
-/** Six numbers a box, in centimeters: its low corner as the step from the box before, and its size. tools/landmarks/boxes.ts packs them, number by number and low bytes first. */
-function corners(text: string): Int32Array {
-  const raw = unzlibSync(bytes(text)), many = raw.length / 12;
-  const out = new Int32Array(many * 6);
-  for (let i = 0; i < many; i++) for (let k = 0; k < 6; k++) {
-    const u = raw[2 * k * many + i] | (raw[(2 * k + 1) * many + i] << 8), v = (u >>> 1) ^ -(u & 1);
-    out[i * 6 + k] = k > 2 ? out[i * 6 + k - 3] + v : i ? out[i * 6 + k - 6] + v : v;
+/**
+ * Six numbers a box: its low corner as the step from the box before, and its size, in squares of 25 cm across and centimeters up. They come out in
+ * centimeters. A box with a leaning top has two more, how much it climbs along x and z in ten thousandths. tools/landmarks/lot-file.ts packs them,
+ * each number in two rows of bytes, the low ones first.
+ */
+function corners(rows: readonly string[], from: readonly number[]): Int32Array {
+  const raw = rows.map((r) => unzlibSync(bytes(r))), each = rows.length / 2, many = raw[0]?.length ?? 0;
+  const out = new Int32Array(many * each);
+  for (let k = 0; k < each; k++) for (let i = 0; i < many; i++) {
+    const u = raw[2 * k][i] | (raw[2 * k + 1][i] << 8), v = (u >>> 1) ^ -(u & 1);
+    out[i * each + k] = k > 5 ? v : k > 2 ? out[i * each + k - 3] + v : i ? out[i * each + k - each] + v : v;
   }
+  for (let i = 0; i < out.length; i += each) for (const k of [0, 2, 3, 5]) out[i + k] = out[i + k] * 25 + from[k % 3 ? 1 : 0];
   return out;
 }
-/** Everything solid on a lot, from tools/landmarks/boxes.ts: walls, floors and roofs as upright boxes, and the ground under them. */
+/** Everything solid on a lot, from tools/landmarks/boxes.ts: walls, floors and roofs as upright boxes, some with a leaning top, and the ground under them. */
 export function lotBoxes({ id, at: [x, z], half: [w, d] }: Lot): Box[] {
-  const n = corners(FILES[id]);
+  const { from, boxes, slopes } = FILES[id], n = corners(boxes, from), q = corners(slopes, from);
   const out: Box[] = [box(x - w, -0.5, z - d, x + w, 0, z + d, 'paving', { hidden: true })];
   for (let i = 0; i < n.length; i += 6) out.push(box(x + n[i] / 100, n[i + 1] / 100, z + n[i + 2] / 100, x + n[i + 3] / 100, n[i + 4] / 100, z + n[i + 5] / 100, 'plaster2', { hidden: true }));
+  for (let i = 0; i < q.length; i += 8) out.push(box(x + q[i] / 100, q[i + 1] / 100, z + q[i + 2] / 100, x + q[i + 3] / 100, q[i + 4] / 100, z + q[i + 5] / 100, 'plaster2', { hidden: true, tilt: [q[i + 6] / 1e4, q[i + 7] / 1e4] }));
   return out;
 }

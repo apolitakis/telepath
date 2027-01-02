@@ -2,10 +2,23 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
-- **Flight instruments beside the minimap, in knots and feet,** 2027-01-02. Alex asked for very light aviation readouts. Speed, altitude, climb, heading, pull in G and a horizon, only while you fly. Fighter sims use knots and feet, so these do. Undo with the setting Flight Instruments, or `src/ui/gauges.ts`
-- **PULL UP shows a second before a crash that hurts,** 2027-01-02. It follows your way as it bends toward where you look, so turning away in time keeps it off, and landing with Crouch and time trials never show it. Undo `danger` in `src/ui/gauges.ts`
+- **The Vault stands in the Old Battery, and the story goes there,** 2027-01-02. Alex's new story has a government that takes people with magic away and studies them. Of the ten structures for the districts this one was made for that. Its rooms are kind and its doors have no handle inside, because the agent who believes in it shouldn't be lying. Alex hasn't picked among the ten yet. Undo: take `vault` out of `OUTER` in `src/content/mile/lots.ts`, and the four houses are back
+- **Your own color is the only magenta one among 1,900 drawers,** 2027-01-02. So one sees it from the foot of the shaft and needs no marker. Undo `OWN` in `tools/landmarks/towers/vault.ts`
+- **Your drawer speaks whenever you find it,** also before anybody told you of the Vault, 2027-01-02. Coming within reach is enough, no button. Mako tries to keep you out, which is the best reason to go. Undo `tower`, `hall`, `drawer` and `dead-line` in `src/content/story.ts`
+- **The Office of Public Calm is 平穏庁 everywhere,** 2027-01-02. 公安局 is what real police offices in China are called, and names here are invented
+- **Landmarks outside of the square mile load on the way there and then stay,** 2027-01-02. Each is a megabyte, and the smog hides them for the first 400 meters. Undo `come` in `src/render/lots.ts`
+- **Light in the landmarks' files is a fifth smaller and a hair less exact in hue,** 2027-01-02, never in brightness. It makes room for ten more. Undo `LAZY` in `src/landmarks/thin.ts`
+- **The story only reacts,** 2027-01-02. Callers comment on wanted levels, powers and Keepsakes, and change none of them, so the sandbox plays the same with Story Calls off. Undo with that setting, or `start: 0` in `src/app/settings.ts`
+- **Hale never lies, and Mako's lies are true in a second way,** 2027-01-02. So the reveal at the end of act one is fair, and the one who hunts you turns out to be the honest one. `docs/STORY.md`
+- **When you are knocked out you wake in the world next door,** 2027-01-02. It explains the restart, and it is the secret of the sparks in plain sight. Nobody in the game understands it yet
+- **The story waits after Mako's promise,** 2027-01-02. The Vault, the roof and the fight have their words, and nothing brings them until they are built
+- **No fall kills you from full health,** 2027-01-02. Alex asked for fall damage, "but not a lot". You can leap onto the highest ledge you reach and leap off it again for free, and the safe height grows with the leap. To undo: `fallHurts` in `src/sim/health.ts`
+- **A crash costs what the wall takes from you,** 2027-01-02. So grazing a tower is free and flying straight into it isn't, and a faster player isn't more fragile. Time trials are free of it, since they are about the line you fly. To undo: `crashHurts` in `src/sim/health.ts`
+- **An empty ring still ends the power, and the next press costs health,** 2027-01-02. Alex: pushing on "works but at an attenuated level and drains health". If it went on by itself, a held button would knock you out before you noticed. To undo: `spend` and `drain` in `src/sim/lucid.ts`
+- **The game over is a lost connection,** 2027-01-02, as Alex asked: the body falls, the picture breaks up, black. The page says Connection Lost and Reconnect, and never why there is a connection. To undo: `src/app/signal.ts`
+- **Flight instruments are an easter egg,** 2027-01-02. Alex wants them as one and not as a core feature. They fade in beside the minimap once you have held Sprint in the air for a moment, and go again when you slow down. No setting, hint or tutorial mentions them. A PULL UP warning before crashes was built and is out again at Alex's word. Undo `AFTER` and `STAYS` in `src/ui/gauges.ts`
 - **Manhattan is a sandbox,** 2027-01-02. Alex: "manhattan should be a sandbox for fun mode for now". All powers at the top, endless health and Focus, every weapon, a clear afternoon at the start. Undo `strength` on `ISLAND` and `god` in `src/app/main.ts`
-- **Manhattan has a private page and a build of its own,** 2027-01-02. The game's page is nearly full, and the island takes 9 MB and its models 12. `PAGE=manhattan npx vite build` builds it, `PAGE=all npm run build` keeps every map for the copy on a computer, and the plain build leaves the island out
+- **Manhattan has a private page and a build of its own,** 2027-01-02. The game's page is the quick version, and the island takes 9 MB and its models 12. `PAGE=manhattan npx vite build` builds it. The plain build is the whole game with every map, and `npm run page` leaves the island out
 - **Shops in Manhattan keep their real names, as plain letters and without logos,** 2027-01-02. They come from open map data, and the page is private. Look at it again before anybody else can see it. Undo `name` in `src/render/island/lettering.ts`
 - **The advertisements of Times Square are made up,** 2027-01-02. Real ones belong to somebody, and change every week anyway
 - **The sun sets along the cross streets every day in Manhattan,** 2027-01-02. In the real one it does so twice a year, and it's the evening everybody wants to see. Undo `ISLAND_COURSE` in `src/content/hours.ts`
@@ -473,3 +486,32 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Saved twice,** in the browser and on the private page, since Alex plays on two computers
 - **Flight tops out at 72 m/s instead of 55,** at Tempo 20, and level 10 stays at 34. Alex, 2 January 2027: "flying top speed could also stand to be a little higher (but scale with power that you build up over the course of the game)". Past 34 a turn grips better, the view widens and the wind gets louder
 - **A Platinum medal per time trial,** for upgraded flight. Gold is measured at level 10 and gets easy with more Tempo, which is the reward, so those who have grown need a goal too. Flying everyone at the same speed would have taken away what they earned
+
+**Notes from playing offline,** 2027-01-02. Alex left clips from the PC with the 5090. The headlights went to the performance pass, these are the other glitches
+
+- **Roofs and ramps are slopes now.** The rules knew only upright boxes, so a leaning roof was stairs of 25 cm. A box can have a leaning top now. That also makes the spiral ramp in Tollgate walkable
+- **The white thing in The Twist is a bridge again.** Up close it was a blank plank with paper-white leaves the size of a door. It has a wooden deck, stone edges and warm lines of light, and the leaves are smaller and turn from gold to silver on their way up. Undo in `tools/landmarks/towers/twist.ts`
+- **Six towers had floors lying in one plane,** not only White Sail's carpet. `tools/landmarks/flicker.ts` finds them
+- **The rings of landing pads keep two pixels of width** however far away they are, and pale as much as they grow
+- **Steel far from the middle of the map** compared pixels by numbers that were too coarse there. Relief finer than a pixel now blurs what is mirrored instead of sparkling
+- **A broken pixel turns black before the glow sees it.** One of them could bloom into a white blob on Windows, and never did in the cloud
+- **Street trees have bark with furrows,** twice as fine as before, at the same number of triangles
+- **Nothing far from the crossing shakes anymore.** Shaders counted every corner from the middle of the map. Three kilometers out that is half a millimeter off, more than a label's height over its parcel, so labels came and went with every step. They count from the eye now, see `docs/WORLD.md`
+- **Puddles on high roofs mirror the sky.** They showed a picture taken 16 m over the crossing, so towers stood in them that aren't there
+- **The red bridge spans the whole pond** and its ends stand on the path. Its legs stand in the water, and the middle is high enough to go under
+- **Where guards think you are isn't shown.** Alex: "more distracting than helpful right now I would remove for now". Last Known Position on the Gameplay tab brings it back, and `start: 1` at `known` in `src/app/settings.ts` does for everybody
+
+**Neon that wakes up with progress,** 2027-01-02. Alex: "start neon on the buildings desaturated and randomly re-saturate them as progress grows". How it works: The neon wakes up in `docs/GROWTH.md`
+
+- **Progress counts levels, not Keepsakes.** By number of Keepsakes, Flight would come at a tenth of the way and the city would still be gray. By levels every find shows at the start, and the last color comes with the last level. Undo in `progress` in `src/sim/growth.ts`
+- **Each sign wakes whole.** Half a color on all of them would be a slider. One red sign in a white street is a find
+- **The big screens stay in color from the start.** The Registry bought everybody's, and its screens are where it went. Undo: `wake` in `growScreen` in `src/lab/art/grow/boards.ts`
+- **Nobody is told,** as Alex wants. Only the debug menu has a switch, City Neon
+
+## 2 January 2027: building sites
+
+- **Seven, on lots that were only parking,** so no house had to go and every street keeps its front
+- **Drawn by code alone.** The private page has 1.7 MB of room left, and a crane is straight lines anyway
+- **Wood, steel and raw concrete, and one color per site:** the light strip on its crane. The rest of the color comes from what hangs on the hook
+- **The load never changes.** Swapping it would pop, and a crane that lifts the same tree forever is funnier
+- **Both ends of the load are open.** One can fall off, and that's the point of riding it

@@ -237,8 +237,8 @@ export function packModels(dir: string): void {
     rmSync(`${dir}/landmarks`, { recursive: true, force: true });
     for (const f of readdirSync(`${dir}/light`)) if (f.startsWith('crossing')) rmSync(`${dir}/light/${f}`);
   }
-  // The game's own page is nearly full, so Manhattan stays off it. PAGE=all keeps both, for the copy on a computer.
-  if (!process.env.PAGE) {
+  // The game's own page is the quick version, so Manhattan stays off it. `tools/page.ts` builds that one, and the plain build is the whole game.
+  if (process.env.PAGE === 'game') {
     rmSync(`${dir}/manhattan`, { recursive: true, force: true });
     for (const f of readdirSync(`${dir}/props`)) if (/^(ny[a-z]+|oak|elm|cherry)(-far)?\.glb$/.test(f)) rmSync(`${dir}/props/${f}`);
   }

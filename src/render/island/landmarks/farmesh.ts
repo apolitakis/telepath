@@ -14,7 +14,7 @@ export const crownPaint = (uniforms: Record<string, IUniform>): ShaderMaterial =
     flat out float vGlow;
     void main() {
       vWorld = position; vN = normal; vTint = tint; vGlow = pen.w;
-      gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0);
     }`,
   fragmentShader: /* glsl */ `${base(true)}
     in vec3 vWorld, vN;

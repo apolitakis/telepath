@@ -36,7 +36,7 @@ vec3 fall(vec3 mean, vec3 r, vec3 g, vec3 l, vec3 n) {
   vec3 len = max(vec3(length(r), length(g), length(l)), 1e-6);
   vec3 h = 0.5 + 0.5 * vec3(dot(r, n), dot(g, n), dot(l, n)) / len;
   vec3 k = min(len / mean, 0.98), pw = 1.0 + 2.0 * k, w = (1.0 - k) / (1.0 + k);
-  return mean * (w + (1.0 - w) * (pw + 1.0) * pow(h, pw));
+  return mean * (w + (1.0 - w) * (pw + 1.0) * pow(max(h, 0.0), pw));
 }
 `;
 

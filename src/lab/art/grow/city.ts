@@ -1,4 +1,5 @@
 import { mileUniforms } from '../../../render/mile-light.ts';
+import { ownOf } from '../../../render/waking.ts';
 import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, type BufferGeometry, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { takeAround } from '../../../render/faces.ts';
 import { cloudedSky } from './air.ts';
@@ -108,6 +109,11 @@ export class Builder {
     }
   }
 
+  /** When the neon of the next tower or house wakes, with all that stands on its roof. */
+  private order(own: number): void {
+    this.kit.own = this.rough.own = this.fine.own = own;
+  }
+
   /** The low walls around its roofs. */
   rims(b: Built): void {
     if (this.near) for (const k of b.decks) if (k.rim) this.kit.put(k.at[0], 0, k.at[1], 0, () => this.rim(k.outline, k.y));
@@ -163,6 +169,7 @@ export class Builder {
 
   /** A house of some floors: shops toward the street, flats or offices over them, blank walls where the next one leans on it. Its middle is where it stands. */
   house(h: House): void {
+    this.order(ownOf(h.x0, h.seed, h.z0));
     const how = facadeOf(h);
     if (how) return this.local(h, how);
     const rnd = dice(h.seed * 53 + 29);
@@ -363,9 +370,8 @@ export class Builder {
   /** A line of light along an outline. */
   halo(outline: readonly P2[], y: number, tint: number, glow: number, thick = 0.22): void {
     if (!this.far) return;
-    this.kit.use('polymer', tint, { glow });
     const pts = [...outline, outline[0]].map(([a, b]): [number, number, number] => [a * 1.015, y, b * 1.015]);
-    this.kit.tube(pts, thick, 4, 0, false);
+    this.kit.line(pts, thick, tint, glow);
   }
 
   /** A name in Japanese on a wall that faces +z, one character under the other or side by side. */
@@ -420,6 +426,7 @@ export class Builder {
     // The rules know from the same numbers how far its front stands out.
     const front = STYLES[makeOf(own, plan)];
     kit.pen.dirt = 0.6;
+    this.order(ownOf(t.x, t.seed, t.z));
     const whole = (o: readonly P2[], a: number, b: number, s: Style, k = 0): void => this.shaft(o, o, a, b, s, id + k, detail);
     const foot = (high: number): void => {
       whole(rect(w, d), ground, ground + high, shop, 1);
@@ -544,7 +551,7 @@ export class Builder {
 export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms,
-    vertexShader: 'in vec4 pen, tint; out vec3 vWorld, vN; out vec4 vPen, vTint; void main() { vPen = pen; vTint = tint; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'in vec4 pen, tint; out vec3 vWorld, vN; out vec4 vPen, vTint; void main() { vPen = pen; vTint = tint; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
     fragmentShader: /* glsl */ `${base(true)} in vec3 vWorld, vN; in vec4 vPen, vTint;
       void main() {
         vec3 n = normalize(vN), tone = pow(vTint.rgb, vec3(2.2)), from, mean;
@@ -554,6 +561,7 @@ export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
         float blink = vPen.z < -0.5 ? smoothstep(0.5, 0.62, abs(fract(seconds * 0.55 + dot(vWorld.xz, vec2(0.013, 0.027))) - 0.5) * 2.0) : 1.0;
         // A bad contact stutters.
         if (vPen.z < -1.5) blink = value(vec2(seconds * 13.0 + dot(floor(vWorld.xz), vec2(3.7, 9.1)), 0.5), ivec2(9999), 5) > 0.24 ? 1.0 : 0.12;
+        if (vPen.w > 0.01 && (vPen.z > -0.5 || vPen.z < -1.5)) tone = wakeLoud(tone, vTint.a);
         c += tone * vPen.w * blink;
         result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
       }`,

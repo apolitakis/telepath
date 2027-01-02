@@ -1,5 +1,6 @@
 import { BackSide, GLSL3, Mesh, ShaderMaterial, SphereGeometry, type IUniform } from 'three';
 import { DAY_PARS, DAY_PLAIN } from '../../../render/day.ts';
+import { WAKE_PARS } from '../../../render/waking.ts';
 import { SKY } from './light.ts';
 import { NOISE } from './noise.ts';
 
@@ -45,7 +46,7 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
   const m = new Mesh(new SphereGeometry(1200, 48, 24), new ShaderMaterial({
     glslVersion: GLSL3, side: BackSide, depthWrite: false, uniforms,
     vertexShader: 'out vec3 way; void main() { way = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `in vec3 way; out vec4 result; uniform float seconds; ${NOISE} ${DAY_PLAIN} ${DAY_PARS} ${SKY} ${HAZE}
+    fragmentShader: /* glsl */ `in vec3 way; out vec4 result; uniform float seconds; ${NOISE} ${DAY_PLAIN} ${DAY_PARS} ${WAKE_PARS} ${SKY} ${HAZE}
       float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       /** The rest of the city from above, past the last house that is built: dark roofs, and streets that glow between them. */
       vec3 beyond(vec2 p) {
@@ -58,6 +59,7 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
         vec2 cell = floor(p / 6.0), in_ = (fract(p / 6.0) - 0.5) * 6.0;
         float dots = exp(-dot(in_, in_) / (0.5 * soft * soft)) * min(1.0, 1.4 / (soft * soft)) * 2.2;
         vec3 hue = mix(vec3(1.0, 0.6, 0.3), mix(vec3(0.35, 0.75, 1.0), vec3(1.0, 0.25, 0.55), chance(cell + 3.0)), step(0.72, chance(cell + 11.0)));
+        hue = faded(hue);
         roof += hue * dots * step(0.94, chance(cell));
         vec3 road = mix(vec3(0.085, 0.05, 0.028), vec3(0.05, 0.055, 0.062), step(0.6, tone)) * (0.6 + 0.8 * part) + hue * dots * step(0.45, chance(cell + 5.0));
         vec3 dark = mix(roof, road, street) * mix(1.0, dayHow.y, dayHow.x);

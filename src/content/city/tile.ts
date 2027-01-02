@@ -3,7 +3,8 @@ import type { Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { themeIn } from '../mile/places.ts';
 import { newCars, parkAlong } from '../mile/cars.ts';
-import { curb, finish, mile, type House, type Lamp, type Mile, type Open, type Rect, type Side, type Street } from '../mile/plan.ts';
+import { curb, finish, humble, mile, type Draft, type House, type Lamp, type Mile, type Open, type Rect, type Side, type Street } from '../mile/plan.ts';
+import { lotBoxes, OUTER } from '../mile/lots.ts';
 import { dice, furnish } from '../mile/tower.ts';
 import type { Prop } from '../night.ts';
 import { CITY_DISTRICTS, CITY_HALF, landAt, TILE, TILES, type District, type DistrictId, type Look } from './districts.ts';
@@ -159,6 +160,34 @@ export function streetsIn(i: number, j: number, id: DistrictId): { ns: Street[];
   return { ns: inner(d, ns[i], ns[i + 1], 0, 7001 + i * 97 + code + turn), ew: inner(d, ew[j], ew[j + 1], 1, 9001 + j * 89 + code + turn) };
 }
 
+/** What is left of a box around a place that is taken out of it. */
+function around(b: Box, [x0, z0, x1, z1]: Rect): Box[] {
+  if (b.x1 <= x0 || b.x0 >= x1 || b.z1 <= z0 || b.z0 >= z1) return [b];
+  const [n, s] = [Math.max(b.z0, z0), Math.min(b.z1, z1)];
+  return [{ ...b, z1: n }, { ...b, z0: s }, { ...b, z0: n, z1: s, x1: x0 }, { ...b, z0: n, z1: s, x0: x1 }].filter((p) => p.x1 - p.x0 > 0.01 && p.z1 - p.z0 > 0.01);
+}
+/** Gives landmarks their place, and makes the towers around them lower. That happens when the tile is done, so the rest of it is the same with them and without. */
+function settle(at: Rect, whole: Draft): Draft {
+  const draft = { ...whole, houses: whole.houses.map((h) => humble(h, OUTER)) };
+  const lots = OUTER.filter((l) => l.at[0] > at[0] && l.at[0] < at[2] && l.at[1] > at[1] && l.at[1] < at[3]);
+  if (!lots.length) return draft;
+  const own = lots.map(({ at: [x, z], half: [w, d] }): Rect => [x - w, z - d, x + w, z + d]);
+  const on = (r: Rect, more = 0): boolean => own.some((o) => r[2] > o[0] - more && r[0] < o[2] + more && r[3] > o[1] - more && r[1] < o[3] + more);
+  const gone = draft.houses.filter((h) => on([h.x0, h.z0, h.x1, h.z1], -0.3)).map((h): Rect => [h.x0, h.z0, h.x1, h.z1]);
+  const houses = draft.houses.filter((h) => !on([h.x0, h.z0, h.x1, h.z1], -0.3)).map((h): House => {
+    // A wall that looked at one of them looks at the landmark now.
+    const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.2;
+    const bare = (k: number): boolean => gone.some(([a, b, c, d]) => (k % 2 ? h.z0 < d - 0.2 && h.z1 > b + 0.2 && near(k === 1 ? h.x1 : h.x0, k === 1 ? a : c) : h.x0 < c - 0.2 && h.x1 > a + 0.2 && near(k ? h.z1 : h.z0, k ? b : d)));
+    return { ...h, sides: h.sides.map((s, k) => (s === 'joined' && bare(k) ? 'alley' : s)) as [Side, Side, Side, Side] };
+  });
+  const free = (x: number, z: number): boolean => !on([x, z, x, z], 0.2);
+  return {
+    ...draft, houses, open: draft.open.filter((o) => !on(o.at, -0.3)), lamps: draft.lamps.filter((l) => free(l.x, l.z)), props: draft.props.filter((p) => free(p.at[0], p.at[2])),
+    ground: own.reduce((list, o) => list.flatMap((b) => around(b, o)), draft.ground), walled: lots.flatMap(lotBoxes),
+    hulls: lots.flatMap(({ at: [x, z], hulls }) => hulls.map(([a, b, c, d, top]) => [x + a, z + b, x + c, z + d, top] as const)),
+  };
+}
+
 export function lay(i: number, j: number, id: DistrictId): Mile {
   const d = CITY_DISTRICTS[id];
   const own = seedOf(i, j);
@@ -225,7 +254,7 @@ export function lay(i: number, j: number, id: DistrictId): Mile {
   });
   along(ns, ew, 'ns');
   along(ew, ns, 'ew');
-  return finish({ ns, ew, blocks, houses, open, ground, lamps, props, cars });
+  return finish(settle([x0, z0, x1, z1], { ns, ew, blocks, houses, open, ground, lamps, props, cars }));
 }
 
 /** The latest ones. Making one takes some 15 ms, and the nine around you are asked for all the time. */

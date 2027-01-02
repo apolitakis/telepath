@@ -10,7 +10,7 @@ import { ENDS } from './size.ts';
 import { towerBoxes } from './tower.ts';
 
 export { builtOf, HALF, INNER, mile, type House, type Lamp, type Mile, type Open, type Quarter, type Rect, type Side, type Street } from './plan.ts';
-export { lotAt, LOTS, under, type Lot } from './lots.ts';
+export { lotAt, LOTS, OUTER, under, type Lot } from './lots.ts';
 export { built, dice, RIM, type Block, type Built, type Deck, type P2, type Thing, type ThingKind } from './tower.ts';
 
 /** How far and how high one can fly. Past the last street the city goes on, but only to look at. */

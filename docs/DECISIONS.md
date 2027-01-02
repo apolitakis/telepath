@@ -531,3 +531,4 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Revolving doors are gone in the game.** One walked through them like through ghosts. They stay on the landmarks' own page
 - **Fast bodies burst doors open.** A door that stops somebody at 20 meters a second would be a wall
 - **The covered market, the garage and the shops inside the mall stay open.** They have no fronts in real life either
+- **Elevators by rule, not by hand:** the famous houses and the tallest of every 260 meters, 286 in all, so that a roof is never more than a few blocks away. They stand on the sidewalk like a subway elevator does, and the map shows them as arrows

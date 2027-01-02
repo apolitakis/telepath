@@ -5,7 +5,9 @@ import { islandFrom, type IslandAbout, type IslandLists } from '../src/content/i
 import { ISLAND_LIFTS } from '../src/content/island/lifts.ts';
 import { opened } from '../src/landmarks/pack.ts';
 import { facing, OUT } from '../src/sim/lifts.ts';
+import { BUTTON, STILL } from '../src/sim/input.ts';
 import { Space } from '../src/sim/solid.ts';
+import { createWorld, step } from '../src/sim/world.ts';
 
 const [R, H] = [0.35, 1.75];
 
@@ -27,5 +29,17 @@ describe('the elevators of Manhattan', () => {
       expect(space.fits(x, y + 0.01, z, R, H), `room before ${id}, ${name}`).toBe(true);
       expect(Math.abs((space.ray(x, f.y + 1.2, z, -nx, 0, -nz, 3)?.t ?? 9) - OUT), `the wall of ${id}, ${name}`).toBeLessThan(0.15);
     }
+  });
+
+  it('take one up the Empire State Building and down again', () => {
+    const [low, up] = ISLAND_LIFTS.find((l) => l.id === 'island-1015862')!.stops.map((s) => s.fronts[0]), [nx, nz] = facing(low.turn);
+    const start = { x: low.x + nx * 2, y: low.y, z: low.z + nz * 2, yaw: Math.atan2(nx, nz) };
+    const w = createWorld({ boxes: [], doors: [], lifts: ISLAND_LIFTS, start, reach: [-9, -9, 9, 9, 12], ...ISLAND_CARS }, '1');
+    const use = (): void => { for (const buttons of [0, BUTTON.use, 0]) step(w, { ...STILL, yaw: w.player.yaw, buttons }); };
+    use();
+    expect(w.player.y).toBeCloseTo(up.y, 0);
+    w.player.yaw += Math.PI;
+    use();
+    expect(w.player.y).toBeLessThan(1);
   });
 });

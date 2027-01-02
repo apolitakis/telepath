@@ -15,7 +15,7 @@ export const PERCHES: ReadonlyMap<number, Perch> = new Map<number, Perch>([
   // Chrysler: the crown in steps, and the needle.
   [1036156, { cut: 224, boxes: [block(4.75, 2.65, 10, 224, 236), block(4.75, 2.65, 7.5, 236, 250), block(4.75, 2.65, 5, 250, 264), block(4.75, 2.65, 2.5, 264, 282), block(4.75, 2.65, 0.5, 282, 319), ...EAGLES] }],
   // One World Trade Center: a square that gets narrower between the turned one at its top, its roof and spire.
-  [1088469, { cut: 0, boxes: [block(-0.3, 1.6, 32.6, -1, 57), block(-0.3, 1.6, 28, 57, 170), block(-0.3, 1.6, 23, 170, 320), block(-0.3, 1.6, 18, 320, 417), block(-0.3, 1.6, 3, 417, 440), block(-0.3, 1.6, 0.6, 440, 541)] }],
+  [1088469, { cut: 0, boxes: [block(-0.3, 1.6, 32.6, -1, 57), block(-0.3, 1.6, 28, 57, 170), block(-0.3, 1.6, 23, 170, 320), block(-0.3, 1.6, 18, 320, 417), [-25.3, 24.7, -5.9, 9.1, 410, 417], [-7.8, 7.2, -23.4, 26.6, 410, 417], block(-0.3, 1.6, 3, 417, 440), block(-0.3, 1.6, 0.6, 440, 541)] }],
   // 40 Wall and Woolworth: their steep roofs in steps.
   [1001018, { cut: 230, boxes: [block(6, 4, 9, 230, 246), block(6, 4, 5, 246, 262), block(6, 4, 2, 262, 283)] }],
   [1087167, { cut: 194, boxes: [block(13, 1, 9.5, 194, 205), block(13, 1, 6, 205, 220), block(13, 1, 2.5, 220, 243)] }],

@@ -114,7 +114,8 @@ vec3 mirrored(vec3 p, vec3 d, float rough) {
     vec3 a = clamp(p, roomLo + 0.01, roomHi - 0.01), t = max((roomLo - a) / d, (roomHi - a) / d);
     return min(textureLod(room, a + d * min(min(t.x, t.y), t.z) - roomAt.xyz, lod + soft * log2(float(textureSize(room, 0).x) / 128.0)).rgb, vec3(12.0));
   }
-  if (aroundAt.w <= 0.0) return skyGlow(d);
+  // Without a picture, as on the island, the street below is taken for a third as bright as the sky over it.
+  if (aroundAt.w <= 0.0) return mix(skyGlow(vec3(d.x, abs(d.y) + 0.1, d.z)) * 0.32, skyGlow(d), smoothstep(-0.04, 0.06, d.y));
   // The picture was taken low between the towers of the crossing. From high up those don't stand around anymore, and a puddle on a roof shows the sky.
   float high = smoothstep(40.0, 110.0, p.y - aroundAt.y) * smoothstep(-0.10, 0.03, d.y);
   vec3 sky = vec3(0.0);

@@ -60,7 +60,7 @@ function spire(kit: Kit): void {
   const h = A / Math.SQRT2 - 0.1;
   kit.use('zinc', 0xbcc8d2, { metal: 0.8, rough: 0.3, glow: 0.7 });
   kit.put(CX, 0, CZ, 45, () => { for (const s of [-1, 1]) { kit.box(-h, TOP, s * h - 0.3, h, TOP + 4, s * h + 0.3, 0); kit.box(s * h - 0.3, TOP, -h, s * h + 0.3, TOP + 4, h, 0); } });
-  kit.use('enamel', 0x59646e, { metal: 0.5 });
+  kit.use('enamel', 0x6c7074, { metal: 0, rough: 1.6 });
   kit.put(CX, 0, CZ, 45, () => kit.box(-h, TOP - 0.4, -h, h, TOP, h, 0));
   // The three rings that the light of the beacon stands in.
   kit.use('zinc', 0xd8dde2, { metal: 0.9, rough: 0.35, glow: 0.4 });

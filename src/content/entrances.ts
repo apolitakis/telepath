@@ -37,6 +37,8 @@ export interface Front extends LiftFront {
   bare?: number;
   /** Nor is there a wall. The shaft stands in the open and is this deep. */
   house?: number;
+  /** Paint on that shaft instead of bare steel. */
+  paint?: number;
 }
 export interface Lift extends LiftDef { stops: readonly { name: string; fronts: readonly Front[] }[] }
 

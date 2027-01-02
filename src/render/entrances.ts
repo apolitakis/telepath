@@ -124,7 +124,7 @@ function shaft(m: Mason, f: Front): void {
   m.put(f.x, f.y, f.z, f.turn, () => {
     if (f.house) {
       const [w, top] = [h + SHAFT.side, high + SHAFT.top];
-      m.use('steel', f.metal, { dirt: 0.2 }).box(-w, -0.1, -f.house, w, top, 0, 0.02);
+      m.use(f.paint === undefined ? 'steel' : 'paint', f.paint ?? f.metal, { dirt: 0.2 }).box(-w, -0.1, -f.house, w, top, 0, 0.02);
       m.use('painted', DARK, { dirt: 0.2 }).box(-w - 0.05, top, -f.house - 0.05, w + 0.05, top + 0.09, 0.28, 0.01);
       for (const y of [0.1, top / 2, top - 0.05]) for (const s of [-1, 1]) m.box(s * w, y - 0.02, -f.house + 0.04, s * (w + 0.012), y + 0.02, -0.04, 0.002);
       m.light(f.light, 4, 3).box(-w, top - 0.004, 0.1, w, top, 0.2, 0, 'Y').box(-w - 0.05, top + 0.03, 0.28, w + 0.05, top + 0.055, 0.285, 0, 'z');

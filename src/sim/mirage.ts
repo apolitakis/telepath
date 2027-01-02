@@ -114,7 +114,7 @@ export function shatter(w: World, m: Mirage, p: Person | null): void {
   if (mind.where.get(PLAYER)?.lie) mind.where.delete(PLAYER);
   say(w, p, 'what');
   if (sideOf(mind, PLAYER) === 'foe') mind.wants = { do: 'search', x: m.x, y: m.y, z: m.z, left: 2 };
-  w.hurtPlayer(7, PLAYER, 0, 0);
+  w.hurtPlayer(7, PLAYER, 0, 0, 'mind');
 }
 
 export function stepMirages(w: World, input: InputFrame): void {

@@ -5,7 +5,7 @@ import { Story, type Speech } from '../src/app/story.ts';
 import { CALLERS, CALLS, script, type Facts } from '../src/content/story.ts';
 import type { Happening } from '../src/sim/world.ts';
 
-const calm: Facts = { time: 0, safe: 0, quiet: 0, now: () => undefined, level: 0, fled: 0, found: 0, grows: true, near: Infinity, flies: false, learned: 0, clean: 0, health: 100, high: 0, tune: -1, course: Infinity, returned: false };
+const calm: Facts = { time: 0, safe: 0, quiet: 0, now: () => undefined, level: 0, fled: 0, found: 0, grows: true, near: Infinity, flies: false, learned: 0, clean: 0, health: 100, high: 0, tune: -1, course: Infinity, drawer: Infinity, hall: false, returned: false };
 const happens = (...what: Happening['what'][]): Pick<Facts, 'now'> => ({ now: (w) => (what.includes(w) ? ({ what: w } as Happening) : undefined) });
 
 /** A story whose clock is moved by hand, and what was said in it. */
@@ -120,6 +120,19 @@ describe('a call', () => {
     t.story.cue('hale-door');
     t.pass(10);
     expect(t.said.map((l) => l.id)).toEqual(['hale-door.1.1', 'hale-door.1.2', 'hale-door.1.3']);
+  });
+
+  it('gives back one sentence at your drawer, whatever Mako told you, and Mako asks about it outside', () => {
+    const t = listen(['hello']);
+    t.tell({ drawer: 1 });
+    t.pass(20);
+    expect(t.said.map((l) => l.who)).toEqual(['unknown', 'hale']);
+    t.tell({ drawer: 20, safe: 30 });
+    t.pass(5);
+    expect(t.said).toHaveLength(2);
+    t.tell({ drawer: 90, safe: 30 });
+    t.pass(20);
+    expect(t.said.slice(2).map((l) => l.call)).toEqual(['dead-line', 'dead-line']);
   });
 
   it('leaves nothing behind in the apartment when you jump early', () => {

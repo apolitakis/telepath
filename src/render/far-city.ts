@@ -98,7 +98,7 @@ export class FarCity {
               vec2 k = abs(fract(cell) - 0.5), fine = fwidth(cell);
               float on = step(r.x, loud * (0.3 + 0.7 * exp(-max(vWorld.y - 12.0, 0.0) / 22.0))) * smoothstep(0.1 + fine.x, 0.1 - fine.x, k.x) * smoothstep(0.1 + 0.2 * s.y + fine.y, 0.1 + 0.2 * s.y - fine.y, k.y);
               vec3 hue = r.y < 0.3 ? vec3(1.0, 0.1, 0.22) : r.y < 0.52 ? vec3(0.1, 0.65, 1.0) : r.y < 0.7 ? vec3(1.0, 0.5, 0.08) : r.y < 0.84 ? vec3(1.0, 0.16, 0.7) : vec3(0.95, 0.95, 1.0);
-              c = mix(c, hue * (0.35 + 0.9 * s.x * s.x) * dayHow.y, on);
+              c = mix(c, wake(hue, r.z) * (0.35 + 0.9 * s.x * s.x) * dayHow.y, on);
             }
           } else {
             vec3 stone = vec3(0.045, 0.045, 0.042) * (0.6 + 0.8 * value(vWorld.xz / 9.0, ivec2(9999), 3));

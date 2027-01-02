@@ -11,7 +11,7 @@ Alex asked for it on 1 January 2027: a default close to The Matrix and Star Wars
 
 **The idea:** the city is a thing everybody has agreed on. A telepath is the one who noticed. So you jump as high as you believe you can, and a bullet stops because you said so. Whoever sees it stops being sure of things, and that fear is what keeps this a telepath's kit.
 
-**The cost:** one store for all of it, called Focus. It is the thin ring around the dot. It fills up while you stand on your feet, and a bullet that just misses you gives some back.
+**The cost:** one store for all of it, called Focus. It is the thin ring around the dot. It fills up while you stand on your feet, and a bullet that just misses you gives some back. Without any the powers still work, weaker, and your health pays: `docs/HEALTH.md`.
 
 ## What you can do with all of it
 

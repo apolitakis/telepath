@@ -501,3 +501,15 @@ Every window shows a furnished room, and nobody was ever home. A city of empty r
 | You overhear them | The strange one: right outside a window you can't help hearing what they think. Hold Bullet Time or Listen, and the whole building thinks at once. Somebody at their window sees you hanging there, and waves | **Keep.** It's the only place where being a telepath and being able to fly are the same thing |
 
 Unproven until Alex plays: whether thoughts beside windows are company or clutter
+
+## Round 33: what does a pilot want to read?
+
+Alex asked for very light aviation readouts beside the minimap, a small version of what fighter sims show.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Three numbers in a column | Speed, altitude and heading as text | Dropped. It reads like a debug screen, and says nothing at a glance |
+| Tapes around a small horizon | Speed and altitude run past a frame, the horizon tips as far as you lean, and a ring shows where you really go | **Keep.** All of it fits in the space of the minimap, and you see it move without reading it |
+| The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
+
+With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment

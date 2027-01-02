@@ -375,18 +375,13 @@ story.onQuiet = () => {
   caller.quiet();
   sound.hangUp();
 };
-story.onOver = (call) => {
-  if (call !== 'vault') return;
-  map.mark = { x: DISTRICT_POST.x, z: DISTRICT_POST.z };
-  say('Waypoint set: Registry Break-In', 4);
-};
 /** A frame of it, in your own time. Behind a menu they wait. */
 function calls(dt: number, running: boolean): void {
   const may = running && callable();
   story.update(dt, may);
   // Without a recording the face moves as if there were one.
   const loud = sound.speaking || (story.speaking ? Math.max(0, Math.sin(real * 11) * Math.sin(real * 3.7)) * 0.7 : 0);
-  caller.update(dt, loud, settings.line / 2, pages.open === null);
+  caller.update(dt, loud, 1, pages.open === null);
 }
 /** What is on its way, in words, and only the first time each. */
 function dispatched(): void {

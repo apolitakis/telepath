@@ -17,9 +17,9 @@ Alex asked for remote voices with silhouettes in the corner who coach you, and a
 | Idea | What you do and what it costs | Verdict |
 |---|---|---|
 | People on the line | They see what you do and call at the moment it happens: a witness with a phone, a first Leap, the helmets. It costs you nothing but attention | **Keep.** A line that answers what you just did is the whole effect. Built: `docs/STORY.md` |
-| One caller the others can't hear | Withheld rings on the same line, without the telephone sound, and knows too much | **Keep.** It gives the others something to hide without a word of explanation |
+| One caller the others can't hear | Somebody rings on the same line and knows too much | Changed. Alex's friend who wants you dead is stronger, and what is left of it is one dropped call |
 | You have to answer the phone | Calls ring, and you pick up, or don't | Dropped. In a chase nobody has a hand free, and the one who doesn't answer hears no story |
-| The callers are in the city (the strange one) | You hear them over somebody's shoulder: a stranger in the crowd stops and says Sunday's line in Sunday's words | Waiting. It fits a telepath better than any telephone, and would be the scare of chapter two |
+| The callers are in the city (the strange one) | You hear them over somebody's shoulder: a stranger in the crowd stops and says Mako's line in Mako's words | Waiting. A scare for act two |
 
 Unproven until Alex plays: whether they talk too much, and whether anybody reads while being shot at
 

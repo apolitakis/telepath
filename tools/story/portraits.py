@@ -44,7 +44,7 @@ def body(name, yaw, rough=.5, scale=(1, 1, 1)):
     return top
 
 
-def sunday():
+def iris():
     """An old receiver at the ear, hair in a bun, a window with blinds behind."""
     top = body('cook', math.radians(52), .42, (.9, .94, 1)); m = dark(.35)
     turn = Matrix.Rotation(math.radians(52), 4, 'Z'); P = lambda x, y, z: turn @ Vector((x, y, top + z))
@@ -58,7 +58,7 @@ def sunday():
     return top, -.16, 105
 
 
-def dispatch():
+def mako():
     """A headset with its microphone, in front of a wall of screens."""
     top = body('clerk', math.radians(-38), .4); m = dark(.3); turn = Matrix.Rotation(math.radians(-38), 4, 'Z'); P = lambda x, y, z: turn @ Vector((x, y, top + z))
     tube([P(math.cos(a) * .088, .005, -.1 + math.sin(a) * .108) for a in np.linspace(0, math.pi, 14)], .0075, m)
@@ -87,25 +87,25 @@ def hato():
     return top, -.17, 92
 
 
-def withheld():
+def unknown():
     """You, with nothing inside the outline."""
     top = body('you', math.radians(0), .9); lamp((0, 1.1, top + .5), (0, 0, top - .1), (.72, .8, 1), 9, .5); ball((0, 3, top - .12), .34, glow((.6, .7, 1), .075), (1, .1, 1.25))
     return top, -.17, 100
 
 
-def calm():
+def hale():
     """Nobody in particular, exactly in the middle."""
     top = body('passer', 0, .6)
     box((0, 3, top), (9, .01, 9), glow((.8, .93, 1), .78)); lamp((0, 1.2, top + .7), (0, 0, top - .1), (.85, .95, 1), 10, .8)
     return top, -.17, 100
 
 
-WHO = {f.__name__: f for f in (sunday, dispatch, hato, withheld, calm)}
+WHO = {f.__name__: f for f in (iris, mako, hato, unknown, hale)}
 for name in sys.argv[2:] or WHO:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.world = bpy.data.worlds.new('w'); s.world.use_nodes = True; s.world.node_tree.nodes['Background'].inputs[1].default_value = 0
     s.render.engine = 'CYCLES'; s.cycles.samples = 90; s.cycles.use_denoising = True; s.render.resolution_x = s.render.resolution_y = SIDE; s.view_settings.view_transform = 'AgX'
     top, down, lens = WHO[name](); c = bpy.data.cameras.new('eye'); eye = bpy.data.objects.new('eye', c); bpy.context.collection.objects.link(eye); s.camera = eye; to = Vector((0, 0, top + down)); eye.location = to + Vector((0, -1.55, .0)); eye.rotation_euler = (to - eye.location).to_track_quat('-Z', 'Y').to_euler()
-    c.lens = lens; c.dof.use_dof = True; c.dof.focus_distance = 1.5; c.dof.aperture_fstop = .35 if name == 'withheld' else 1.1
+    c.lens = lens; c.dof.use_dof = True; c.dof.focus_distance = 1.5; c.dof.aperture_fstop = .35 if name == 'unknown' else 1.1
     s.render.filepath = f'/tmp/caller-{name}.png'; bpy.ops.render.render(write_still=True)
     a = np.asarray(Image.open(s.render.filepath).convert('RGB'), float) / 255; soft = sum(np.asarray(Image.fromarray((a * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(SIDE * r)), float) / 255 for r in (.012, .045)) / 2
     a = 1 - (1 - a) * (1 - soft * .42); a += np.random.default_rng(3).normal(0, .018, a.shape[:2])[..., None]

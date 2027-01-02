@@ -24,16 +24,16 @@ export function loadCalls(from = new URL('calls/', document.baseURI).href): Prom
 }
 
 /** Seconds from the first sound of a line until its first word, and after its last. Only a speaker in the street rings first. */
-const LEAD: Record<Caller, number> = { sunday: 0.1, dispatch: 0.12, hato: 0.1, withheld: 0.55, calm: 0.12 };
-const TAIL: Record<Caller, number> = { sunday: 0.05, dispatch: 0.16, hato: 0.05, withheld: 0.5, calm: 0.5 };
+const LEAD: Record<Caller, number> = { iris: 0.1, mako: 0.12, hato: 0.1, unknown: 0.55, hale: 0.12 };
+const TAIL: Record<Caller, number> = { iris: 0.05, mako: 0.16, hato: 0.05, unknown: 0.5, hale: 0.5 };
 const GONG = 1.15;
-const leads = (who: Caller, opens: boolean): number => LEAD[who] + (who === 'calm' && opens ? GONG : 0);
+const leads = (who: Caller, opens: boolean): number => LEAD[who] + (who === 'hale' && opens ? GONG : 0);
 
 /** How long a line takes, all in all, or null if nobody recorded it. */
 export const lasting = (id: string, who: Caller, opens: boolean): number | null => (TAPE[id] ? leads(who, opens) + TAPE[id][2] + TAIL[who] : null);
 
 /** How far the music and the street step back for each of them. */
-const UNDER: Record<Caller, readonly [music: number, street: number]> = { sunday: [0.45, 0.72], dispatch: [0.5, 0.78], hato: [0.45, 0.74], withheld: [0.14, 0.34], calm: [0.4, 0.8] };
+const UNDER: Record<Caller, readonly [music: number, street: number]> = { iris: [0.45, 0.72], mako: [0.5, 0.78], hato: [0.45, 0.74], unknown: [0.14, 0.34], hale: [0.4, 0.8] };
 
 export interface Said { id: string; who: Caller; opens: boolean }
 /** The speakers in the street, for whoever uses them, and where your ears are. */
@@ -110,7 +110,7 @@ export class Calls {
     const end = (seconds: number): void => chain(osc(ctx, 'sine', 20, now, lead + long + seconds), gain(ctx, 0), out);
     const s = voice();
     s.connect(meter);
-    if (who === 'sunday') {
+    if (who === 'iris') {
       // A telephone on a wall, and a cable as old as the house.
       const line = gain(ctx, 1);
       chain(s, cut('highpass', 320), cut('highpass', 260), dirt(1.5), nose(1500, 5), cut('lowpass', 3300), cut('lowpass', 3600), gain(ctx, 1.1), line, out);
@@ -122,7 +122,7 @@ export class Calls {
         chain(line, gain(ctx, 0.05 * much), this.mixer.reverb);
       }
       end(0.1);
-    } else if (who === 'dispatch') {
+    } else if (who === 'mako') {
       // A police radio: it opens, it grinds, it shuts.
       chain(s, cut('highpass', 480), cut('highpass', 420), gain(ctx, 1 + much), dirt(3.4), nose(1900, 6), cut('lowpass', 2700), cut('lowpass', 2900), gain(ctx, 0.95 - 0.44 * much), out);
       if (much > 0) {
@@ -158,7 +158,7 @@ export class Calls {
         if (opens) for (const t of [0, 0.028, 0.07, 0.098]) chain(osc(ctx, 'square', 217, now + t, 0.016), filter(ctx, 'bandpass', 1100, 0.6), percussive(ctx, now + t, 0.16 * much, 0.001, 0.02), out);
       }
       end(0.4);
-    } else if (who === 'withheld') {
+    } else if (who === 'unknown') {
       // No line at all. It is where you are, and there are two of it.
       const near = gain(ctx, 1);
       chain(s, nose(180, 4), nose(5200, 3), near, out);

@@ -76,8 +76,6 @@ export const SETTINGS = {
 
   volume: { label: 'Master Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 8 },
   music: { label: 'Music Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 7 },
-  voices: { label: 'Voice Volume', group: 'Audio', levels: { min: 0, max: 10, step: 1 }, start: 8 },
-  line: { label: 'Voice Effects', group: 'Audio', levels: OFF_HIGH, start: 2, tip: 'Telephone, radio and loudspeaker sound of callers. Lower it if voices are hard to understand.' },
 
   subtitles: { label: 'Subtitles', group: 'Accessibility', levels: OFF_ON, start: 1, tip: 'Shows what callers say.' },
   size: { label: 'Interface Scale', group: 'Accessibility', levels: ['Small', 'Medium', 'Large'], start: 1, tip: 'Size of menus, prompts and tutorial text. They are larger while you use a controller.' },

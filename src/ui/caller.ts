@@ -16,12 +16,12 @@ const TUNE_IN = 0.5, TUNE_OUT = 0.28;
 /** How bad the line is: rows that slip sideways, snow, lines over the picture, squares that stick, and a second picture beside the first. */
 interface Fault { slip: number; snow: number; rows: number; blocks: number; double: number }
 const FAULTS: Record<Caller, Fault> = {
-  sunday: { slip: 0.25, snow: 0.16, rows: 0.1, blocks: 0, double: 0 },
-  dispatch: { slip: 0.9, snow: 0.1, rows: 0.34, blocks: 0, double: 0 },
+  iris: { slip: 0.25, snow: 0.16, rows: 0.1, blocks: 0, double: 0 },
+  mako: { slip: 0.9, snow: 0.1, rows: 0.34, blocks: 0, double: 0 },
   hato: { slip: 0.1, snow: 0.03, rows: 0, blocks: 1, double: 0 },
-  withheld: { slip: 0, snow: 0.05, rows: 0, blocks: 0, double: 1 },
+  unknown: { slip: 0, snow: 0.05, rows: 0, blocks: 0, double: 1 },
   // A perfect line. That is what is wrong with it.
-  calm: { slip: 0, snow: 0, rows: 0, blocks: 0, double: 0 },
+  hale: { slip: 0, snow: 0, rows: 0, blocks: 0, double: 0 },
 };
 
 export class CallerView {
@@ -33,7 +33,7 @@ export class CallerView {
   private readonly words = h('p', { 'aria-live': 'polite' });
   private readonly faces = new Map<Caller, HTMLImageElement>();
   private readonly snow = snowfall();
-  private who: Caller = 'sunday';
+  private who: Caller = 'iris';
   /** 0 is off the air, 1 is as good as the line gets. */
   private shown = 0;
   private on = false;
@@ -108,7 +108,7 @@ export class CallerView {
     if (!face?.complete || face.naturalWidth === 0) return;
     const w = face.naturalWidth;
     // They breathe, a little, and come nearer as they speak.
-    const zoom = 1.05 + Math.sin(time * 0.9) * 0.008 + loud * 0.012 + (who === 'withheld' ? 0.05 * Math.sin(time * 0.31) : 0), from = (w - w / zoom) / 2, span = w / zoom;
+    const zoom = 1.05 + Math.sin(time * 0.9) * 0.008 + loud * 0.012 + (who === 'unknown' ? 0.05 * Math.sin(time * 0.31) : 0), from = (w - w / zoom) / 2, span = w / zoom;
     p.filter = `brightness(${(0.84 + loud * 0.34 - off * 0.3).toFixed(2)})`;
     const rows = 22, slip = (fault.slip * much * (0.12 + bad) + off * 1.6) * n * 0.05;
     if (slip > 0.2) for (let i = 0; i < rows; i++) {

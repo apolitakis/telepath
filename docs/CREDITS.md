@@ -41,7 +41,6 @@ Counts only, in `docs/CITY-DATA.md`. Nothing of the data itself is in the game: 
 | What | Where it's used | From |
 |---|---|---|
 | The fit of AgX, the curve that turns light into picture | `src/lab/art/forge/finish.ts` | Troy Sobotka's AgX, in the fit by Benjamin Wrensch (MIT, `iolite-engine.com`) |
-| The voices of the callers, made by Kokoro-82M with the help of kokoro-onnx | `public/calls/calls.mp3` | hexgrad (Apache 2.0) and thewh1teagle (MIT) |
 
 ## Fonts (SIL Open Font License)
 

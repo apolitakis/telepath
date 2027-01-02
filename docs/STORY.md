@@ -1,50 +1,87 @@
 # The story
 
-Alex asked for it on 2 January 2027: remote voices, silhouettes in the corner, powers you can't explain, a shadowy government that comes when somebody sees you use them, and people who counsel you on hiding and growing. On the same day: running out of health looks like losing the connection to a simulation. This is the first version, one chapter that runs beside the sandbox. It reacts to what you do, and changes no rule, no wanted level and no growth.
+Alex's premise, 2 January 2027. It replaced the first version of the same day, in which people sold their memories.
 
-## What you know
+## The world
 
-You woke up with powers. A woman called. She and two others help you, for reasons they don't give. They call you Twelve. The Office of Public Calm, 公安局, sends people in helmets after everybody like you. Its speakers stand on every corner.
+Some people are born with **hue**: they can bend reality, and it throws colorful sparks. Nobody knows why. Whoever practices it is taken away and studied by the **Office of Public Calm**, 公安局. Whoever sees hue has to call them, by an old law called hue and cry, which is why strangers reach for a phone. A secret group of exiles, **Afterglow**, fights the Office and hides its own.
+
+**The truth:** the sparks are light from other worlds, and hue is the ability to reach into them. Anybody could learn it.
+
+## What happened to you
+
+You were gifted, and you worked out the truth. You told Mako, your oldest friend, and wanted to tell everybody. If anybody can learn hue, nobody is special, and there is nothing left for a few people to own. Mako panicked and attacked you with it. Your apartment blew up, and you lay there nearly dead. Mako told Afterglow that you were.
+
+You wake up without a memory and with hardly any power.
 
 ## Who calls
 
-| Who | What they are to you | What they don't say | Line |
+| Who | What they seem | What they are | The rule for their lines |
 |---|---|---|---|
-| **Sunday**, 日曜 | Finds people like you and teaches them. Dry, warm, runs the line | How many there were, and how it ended | An old telephone on a wall |
-| **Dispatch**, 指令 | Listens to the police band. Was the one who sent the cars | Sent eleven of them to people like you | Police radio with a squelch |
-| **Hato**, 鳩 | Sees you from the roofs, loves every jump, talks too much | Says by accident what the others keep quiet | A mobile phone in the wind |
-| **Withheld**, 非通知 | Calls when the others can't hear. Kind, and close | That it is you | No line at all. Two voices, and the first breath comes before it |
-| **Public Calm**, 公安局 | The recording from the speakers. It is always satisfied | Whose voice it was | The horns in the street |
+| **Mako**, 真 | Your oldest friend, who guides you | All of that, and the one who tried to kill you | Helps you well, and means half of it. Nearly everything Mako says is true in a second way. 真 means truth |
+| **Hale**, 公安局 | The one who hunts you | Thinks that turning yourself in is best, and runs a decent house for it | **Hale never lies to you** |
+| **Hato**, 鳩 | Somebody on the roofs with pigeons and everybody's number | Exactly that | Knows Keepsakes, time trials and everything you can see from above. Says what is strange about them without getting further |
+| **Iris**, 虹彩 | Nobody, until the end of act one | Runs Afterglow, and taught you | Only a dropped call before that, as **Unknown** |
 
-## Where it goes
+Nobody in act one says what the sparks are. Nobody mentions how the city itself looks or changes as you grow: that is for the player to notice.
 
-**Chapter one, in the game.** You learn that no witness means no call, and that Keepsakes make you stronger. The callers let slip that there were others before you. Withheld asks who called first. The Registry keeps a memory in your name, and Sunday sends you to get it: that is the encounter Registry Break-In. The memory speaks. You called them, not they you. You sold what you knew so that nobody could take it from you, and Withheld is what you sold.
+## Act one
 
-**After that, not written.** The line that drops when you are knocked out is the thread to pull. The same street at the same minute, and Nine, to whom it happened a lot. The city you run through is a memory that somebody keeps in a drawer, and the callers ring into it from outside. Twelve is the twelfth time it has been opened. Chapter one only hints at it, and no caller says simulation: they know a line, and that it drops. Alex may want something else here, so nothing in the game depends on it.
+| | What happens | Calls | Built |
+|---|---|---|---|
+| 1 | You wake in the blown-up apartment. Two cups stand on the table. Public Calm is at the door, and Hale talks you into lying still. The door breaks, your first power happens, and you leap out through the hole in the wall | `hale-door` `hale-breach` `hale-sparks` `hale-edge` `hale-gone` | The words |
+| 2 | The phone rings in the city. Mako finds out that you remember nothing, and is relieved | `hello` | Yes |
+| 3 | You learn to hide, to stop a call, to find Keepsakes, to fly. Mako is a little too surprised each time you get back up. Hale says that somebody blew a hole in your home, and that Public Calm knocks | `hue` to `ten`, `hale-knock`, and the small talk | Yes |
+| 4 | Somebody else reaches your phone for a moment. Mako wants you to promise to hang up on them | `unknown` | Yes |
+| 5 | Mako says it was one of your own, and will take you there once you are strong enough | `plan` | Yes, and the story waits here |
+| 6 | The Vault, the windowless tower where people with hue are studied. A drawer holds what was swept up from your floor, and touching it gives back one sentence of that night | `drawer` | The words. The tower is being built |
+| 7 | Mako asks you to a roof, alone. Iris gets through, too late. Mako tells you everything, and you fight | `meet` `warning` `reveal` `after` | The words. The fight isn't built |
+
+**Act two** begins with Iris, and with what you knew. Not written.
+
+## Mako's slips
+
+They have to be fair: a player who hears them again after the reveal should groan.
+
+- "You picked up." Mako rang to find out who would
+- The relief when you remember nothing
+- "You're up. You're... up." after every time you were knocked out
+- "Faster than I'd like", "You couldn't do that before"
+- The blue on your kitchen tiles, which only somebody who was there has seen
+- "I told them you need rest. So don't expect any calls"
+- "It was one of us. Somebody you trusted. I'll take you to them myself." Every word is true
+
+Mako's advice in a chase is always good. A hint that kills the player would be found out at once, and would make prompts untrustworthy too.
+
+## Being knocked out
+
+The picture breaks up, and the screen says Connection Lost. You lost your grip on this world, and caught hold of the next one, in which you didn't die. That is the truth about hue, in plain sight from the first hour. Nobody understands it: Hato saw you fall and then didn't, and Hale has a page about your death that is blank now.
 
 ## How it works
 
 - `src/content/story.ts` has the callers and every call: when it comes, after which others, how long it waits, whether it cuts in, and its lines. The list is in order of importance
-- `src/app/story.ts` watches the world each tick and decides who speaks. It talks in your time, so Bullet Time doesn't slow a voice. Under a menu a line stops, and begins again after
+- `src/app/story.ts` watches the world each tick and decides who speaks. It runs in your time, so Bullet Time doesn't slow a caller. Under a menu a line stops, and begins again after
 - `src/ui/caller.ts` draws the face and the words. Each line has its own way of falling apart
-- `src/audio/calls.ts` plays a dry recording through the telephone or radio of its character, and the music steps back
 - What you heard is kept like the Keepsakes, in `telepath.story` and the page's database
-- Nobody calls in lessons, demos, time trials or off the crossing. Settings: Story Calls, Voice Volume, Voice Effects, Subtitles
+- Nobody calls in lessons, demos, time trials or off the crossing: `callable` in `src/app/main.ts`. Settings: Story Calls and Subtitles
 
-**To try it:** the debug menu has Story Call and Reset Story. `?call=vault` has somebody call at once. In a tool, `telepath.call('vault', 2)` lets two seconds of it pass without drawing the city.
+**A moment that only the game knows,** such as a door that breaks, is a call with `when: CUED`, and `story.cue('hale-breach')` brings it. `story.onOver` tells when somebody has said everything.
+
+**To try it:** the debug menu has Story Call and Reset Story. `?call=reveal` has somebody call at once. In a tool, `telepath.call('reveal', 2)` lets two seconds of it pass without drawing the city.
 
 ## To add a call
 
-No caller mentions how the city itself looks or changes as the player grows. That is for the player to notice.
-
-Write it in `CALLS` at the place of its importance. `when` reads `Facts`, and what it can't say yet is one line in `facts()`. Give an everyday call `again` and at least two takes. Callers never name a button, never explain a rule that a prompt explains, and say a line in under five seconds where somebody may be shooting. Then record it, or it only shows as words.
+Write it in `CALLS` at the place of its importance. `when` reads `Facts`, and what it can't say yet is one line in `facts()`. Give an everyday call `again` and at least two takes. Callers never name a button and never explain a rule that a prompt explains. Keep a line under 100 characters, and much shorter where somebody may be shooting.
 
 ## The portraits
 
-`tools/story/portraits.py` lights five people from behind in Blender and writes `public/calls/*.webp`. They are bodies the game already has, with a bun, a headset, headphones and one of the city's pigeons. Withheld is the player's own body, which nobody is told.
+`tools/story/portraits.py` lights five people from behind in Blender and writes `public/calls/*.webp`. They are bodies the game already has, with a headset, a bun, headphones and one of the city's pigeons.
 
-## The voices
+## Voices, later
 
-Record each line as `<id>.wav`, dry and mono, into one folder. `script()` in `src/content/story.ts` lists the ids, who speaks and how. Then `node tools/story/pack.ts <folder>` trims them, gives them one loudness and writes both files of the game. It names lines without a voice, which then play as words only.
+Alex said on 2 January to only show the words for now. What is ready for when that changes:
 
-**Now:** stand-ins from Kokoro-82M (Apache 2.0), rendered without a graphics card on 2 January 2027. Each voice is a mix of two of its styles. It can't act, so the directions in the script are for the next recording.
+- The third part of every line in the script says how it is meant
+- `src/audio/calls.ts` plays dry recordings through the telephone, radio or loudspeaker of each caller. Now it only makes the sound of a line that opens
+- `node tools/story/pack.ts <folder>` takes `<id>.wav` for each line, and writes `public/calls/calls.mp3` and the list in `src/assets/calls.json`. About 1.1 MB for 90 lines
+- Samples of several voices for an older cast are on the A40. They were made by Kokoro-82M, Qwen3-TTS and VoxCPM2, as far as each got

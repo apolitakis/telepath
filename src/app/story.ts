@@ -33,7 +33,7 @@ const AROUND = 45;
 const POWERS = new Set(['leap', 'soar', 'slam', 'kickoff', 'grip', 'burst', 'bloom', 'return', 'snatch', 'jab', 'crack']);
 
 /** Seconds that a line takes where there is no recording to ask. */
-const reading = (say: string): number => 1 + say.length / 15;
+const reading = (say: string): number => 1.2 + say.length / 15;
 
 export class Story {
   private readonly kept: { readonly ids: readonly string[]; add(id: string): void };
@@ -89,11 +89,12 @@ export class Story {
       else if (around.length > 0) this.clean++;
     }
     const near = grows && g.found.size === 0 && w.place.keepsakes ? Math.min(Infinity, ...keepsakesNear(w, 40).map((k) => Math.hypot(k.x - p.x, k.y - p.y, k.z - p.z))) : Infinity;
+    const course = Math.min(Infinity, ...(w.place.trials ?? []).map(({ start }) => Math.hypot(start.x - p.x, start.y - p.y, start.z - p.z)));
     return {
       time: this.clock, safe: this.clock - this.safeSince, quiet: this.on ? 0 : this.clock - this.quietSince,
       now: (what: Happening['what']) => w.happened.find((e) => e.what === what),
       level: alarm.level, fled: this.fled, found: g.found.size, grows, near, flies: g.moves.has('fly'), learned: grows ? g.moves.size : 0, clean: this.clean,
-      health: p.health, high: p.y, tune: chime(w), vault: w.prize !== null, returned: this.clock - this.cameBack < 12,
+      health: p.health, high: p.y, tune: chime(w), course, returned: this.clock - this.cameBack < 12,
     };
   }
 
@@ -120,6 +121,13 @@ export class Story {
     this.end();
     this.waiting = [];
     this.begin({ call, take: this.pick(call), line: 0, until: Infinity });
+  }
+
+  /** The game has reached a moment that only it knows. What was heard already stays quiet. */
+  cue(id: string): void {
+    const call = CALLS.find((c) => c.id === id);
+    if (!call || (call.again === undefined && this.heard(id)) || this.on?.call === call || this.waiting.some((o) => o.call === call)) return;
+    this.waiting.push({ call, take: this.pick(call), line: 0, until: this.clock + (call.keep ?? KEEP) });
   }
 
   /** Any take but the last one. */

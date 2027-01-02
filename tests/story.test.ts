@@ -1,11 +1,11 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import TAPE from '../src/assets/calls.json' with { type: 'json' };
 import { Story, type Speech } from '../src/app/story.ts';
 import { CALLERS, CALLS, script, type Facts } from '../src/content/story.ts';
 import type { Happening } from '../src/sim/world.ts';
 
-const calm: Facts = { time: 0, safe: 0, quiet: 0, now: () => undefined, level: 0, fled: 0, found: 0, grows: true, near: Infinity, flies: false, learned: 0, clean: 0, health: 100, high: 0, tune: -1, vault: false, returned: false };
+const calm: Facts = { time: 0, safe: 0, quiet: 0, now: () => undefined, level: 0, fled: 0, found: 0, grows: true, near: Infinity, flies: false, learned: 0, clean: 0, health: 100, high: 0, tune: -1, course: Infinity, returned: false };
 const happens = (...what: Happening['what'][]): Pick<Facts, 'now'> => ({ now: (w) => (what.includes(w) ? ({ what: w } as Happening) : undefined) });
 
 /** A story whose clock is moved by hand, and what was said in it. */
@@ -29,11 +29,9 @@ describe('the script', () => {
     for (const who of Object.keys(CALLERS)) expect(existsSync(`public/calls/${who}.webp`)).toBe(true);
   });
 
-  it('has a voice for every line, all in one file', () => {
-    const tape = TAPE as unknown as Record<string, [number, number, number]>;
-    // After new words: tools/story, and docs/STORY.md says how.
-    expect(Object.keys(tape).toSorted()).toEqual(script().map((l) => l.id).toSorted());
-    expect(Math.max(...Object.values(tape).map(([at, bytes]) => at + bytes))).toBe(statSync('public/calls/calls.mp3').size);
+  it('has no recording of a line that is gone', () => {
+    const ids = new Set(script().map((l) => l.id));
+    for (const id of Object.keys(TAPE)) expect(ids).toContain(id);
   });
 
   it('waits only for calls that can come', () => {
@@ -50,15 +48,15 @@ describe('a call', () => {
   it('says its lines in order and counts once the last one is over', () => {
     const t = listen();
     t.tell({ time: 4 });
-    t.pass(6);
-    expect(t.said.map((l) => l.id)).toEqual(['open.1.1']);
+    t.pass(5);
+    expect(t.said.map((l) => l.id)).toEqual(['hello.1.1']);
     expect(t.ids).toEqual([]);
-    t.pass(20);
-    expect(t.said.map((l) => l.id)).toEqual(['open.1.1', 'open.1.2', 'open.1.3']);
-    expect(t.ids).toEqual(['open']);
+    t.pass(25);
+    expect(t.said.map((l) => l.id)).toEqual(['hello.1.1', 'hello.1.2', 'hello.1.3', 'hello.1.4']);
+    expect(t.ids).toEqual(['hello']);
     t.tell({ time: 40 });
     t.pass(20);
-    expect(t.said).toHaveLength(3);
+    expect(t.said).toHaveLength(4);
   });
 
   it('begins a line again after the pause menu, and not before', () => {
@@ -69,20 +67,20 @@ describe('a call', () => {
     expect(t.said).toHaveLength(1);
     expect(t.quiet()).toBe(1);
     t.pass(1);
-    expect(t.said.map((l) => l.id)).toEqual(['open.1.1', 'open.1.1']);
+    expect(t.said.map((l) => l.id)).toEqual(['hello.1.1', 'hello.1.1']);
   });
 
   it('gives way to an urgent one who then begins the line again', () => {
     const t = listen();
     t.tell({ time: 4 });
-    t.pass(5);
+    t.pass(4);
     t.tell({ ...happens('report') });
     t.pass(40);
-    expect(t.said.map((l) => l.id)).toEqual(['open.1.1', 'report.1.1', 'report.1.2', 'open.1.1', 'open.1.2', 'open.1.3']);
+    expect(t.said.map((l) => l.id)).toEqual(['hello.1.1', 'report.1.1', 'report.1.2', 'hello.1.1', 'hello.1.2', 'hello.1.3', 'hello.1.4']);
   });
 
   it('lets the police coming stand over the call that brought them, and a wound wait for both', () => {
-    const t = listen(['open']);
+    const t = listen(['hello']);
     t.tell(happens('report'));
     t.pass(3.5);
     t.tell({ ...happens('wanted', 'hurt'), level: 1, health: 20 });
@@ -93,7 +91,7 @@ describe('a call', () => {
   });
 
   it('is dropped when its moment is long gone', () => {
-    const t = listen(['open', 'report', 'leap']);
+    const t = listen(['hello', 'report', 'hue']);
     t.tell(happens('cutoff'));
     t.pass(30, false);
     (t.story as unknown as { clock: number }).clock += 10;
@@ -102,7 +100,7 @@ describe('a call', () => {
   });
 
   it('speaks of it after you were knocked out, also if the last call never ended', () => {
-    const t = listen(['open']);
+    const t = listen(['hello']);
     t.tell(happens('out'));
     t.pass(2);
     t.pass(3, false);
@@ -111,6 +109,17 @@ describe('a call', () => {
     t.tell({ returned: true, safe: 3 });
     t.pass(5);
     expect(t.said.map((l) => l.call)).toEqual(['lost', 'back']);
+  });
+
+  it('comes when the game asks for it, and only once', () => {
+    const t = listen();
+    t.tell({ time: 1 });
+    t.story.cue('hale-door');
+    t.story.cue('hale-door');
+    t.pass(30);
+    t.story.cue('hale-door');
+    t.pass(10);
+    expect(t.said.map((l) => l.id)).toEqual(['hale-door.1.1', 'hale-door.1.2', 'hale-door.1.3']);
   });
 
   it('never uses the same words twice in a row', () => {

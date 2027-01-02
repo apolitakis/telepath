@@ -189,8 +189,8 @@ kbd.cross svg { width: 1.95em; height: 1.95em; stroke-width: 1.7; }
 .call h3 { display: flex; align-items: baseline; gap: 9px; margin: 0; font: 400 16px/1.2 'Dela Gothic One', sans-serif; }
 .call h3 span { font: 600 12.5px/1 'Schibsted Grotesk Variable', sans-serif; opacity: 0.62; }
 .call p { margin: 6px 0 0; font-size: 18px; font-weight: 600; line-height: 1.34; text-wrap: pretty; }
-.call[data-who='calm'] > div { background: var(--paper); color: var(--ink); }
-.call[data-who='withheld'] > div { background: none; text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 3px var(--ink); }
+.call[data-who='hale'] > div { background: var(--paper); color: var(--ink); }
+.call[data-who='unknown'] > div { background: none; text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 3px var(--ink); }
 .call:not([hidden]) ~ .playing { top: 172px; }
 
 .strip.clip { --w: 560px; }

@@ -11,7 +11,8 @@ import { fracture, type Fracture } from './fracture.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { hard, Litter, Puffs } from './litter.ts';
-import { GRIT, WOKE } from './lucid.ts';
+import { INKS } from './ink.ts';
+import { GRIT } from './lucid.ts';
 import { clouds } from './smoke.ts';
 import { mannerOf, type Sparks } from './sparks.ts';
 
@@ -37,6 +38,8 @@ interface Crater { sheets: { mesh: Mesh<PlaneGeometry, ShaderMaterial>; spot: Sp
 export const craterWidth = (how: number): number => Math.min(7.2, 1.15 + Math.max(0, how - 17) * 0.17);
 
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
+/** You came down here, in the color of leaping. */
+const LANDED = INKS.leap.main;
 const DUST = new Color(0.3, 0.285, 0.26);
 const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 const [a, b] = [new Vector3(), new Vector3()];
@@ -124,9 +127,9 @@ export class Craters {
     // --- The air over it ---
     const hard = Math.min(1, wide / 6);
     this.sparks.ring(b.copy(at).setY(at.y + 0.05).clone(), 200 + 900 * hard, GRIT, mannerOf(GRIT), at.y, 4 + 7 * hard);
-    this.sparks.ring(b.clone(), 60 + 260 * hard, WOKE, mannerOf(WOKE), at.y, 2 + 5 * hard);
+    this.sparks.ring(b.clone(), 60 + 260 * hard, LANDED, mannerOf(LANDED), at.y, 2 + 5 * hard);
     casts.shake = Math.max(casts.shake, 0.8 + 1.6 * hard);
-    casts.light(b.copy(at).setY(at.y + 0.5).clone(), WOKE, 0.12 + 0.2 * hard, 2 + wide, 0.25);
+    casts.light(b.copy(at).setY(at.y + 0.5).clone(), LANDED, 0.12 + 0.2 * hard, 2 + wide, 0.25);
     if (wide > 2) this.drops.push({ at: at.clone(), left: 2.2, wide });
   }
 
@@ -217,7 +220,7 @@ export class Craters {
     spot.skin.value = s.skin;
     spot.light.value = s.light;
     spot.steps.value = this.level.steps;
-    spot.spark.value.copy(WOKE).multiplyScalar(0.07);
+    spot.spark.value.copy(LANDED).multiplyScalar(0.07);
     const mile = s.light > 0 && this.mile ? s.paint ?? NO_STREETS : null;
     const mesh = new Mesh(this.sheet, craterPaint(mile ? streetsOf(this.area!) : this.area!, spot, mile));
     mesh.frustumCulled = false;

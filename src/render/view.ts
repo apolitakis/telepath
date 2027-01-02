@@ -1,5 +1,6 @@
 import { Color, DepthTexture, FramebufferTexture, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Scene, Texture, WebGLRenderer, Vector3, Vector4, type Material, type Object3D, type ShaderMaterial } from 'three';
 import type { Area } from '../content/area.ts';
+import { level } from './ink.ts';
 import { Sparks } from './sparks.ts';
 import type { Settings } from '../app/settings.ts';
 import { FEELING } from '../content/feelings.ts';
@@ -207,7 +208,7 @@ export class View {
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group, this.tokens.group);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.ink.mesh, this.sparks.mesh, this.wake.group, this.trials.group, this.tokens.group);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
@@ -559,6 +560,9 @@ export class View {
     this.craters.use(this.settings.damage);
     this.craters.update(world.space, passed);
     this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];
+    const film = this.finish.mood.film.value;
+    level.value = film > 0 ? Math.min(2, 1.2 / (film * this.open)) : 1;
+    this.sparks.ink.use(this.settings.ink);
     this.sparks.update(seconds, this.hands.left.palm(new Vector3()), this.hands.right.palm(new Vector3()));
     this.stands.update(world, this.camera, passed, seconds);
     this.skin(world);

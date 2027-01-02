@@ -64,6 +64,7 @@ export const SETTINGS = {
   mirrors: { label: 'Reflections', group: 'Video', levels: ['Static', 'Real-Time'], start: 1, tip: 'Real-Time draws the city a second time for wet ground.' },
   water: { label: 'Reflection Quality', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of reflections in puddles and water.' },
   sparks: { label: 'Particle Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of particles from powers.' },
+  ink: { label: 'Power Effects', group: 'Video', levels: ['Ink', 'Threads', 'Liquid'], start: 0, tip: 'Look of the color your powers throw into the air.' },
   damage: { label: 'Environment Damage', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Detail of broken ground and debris, and how much of it stays.' },
   color: { label: 'Restored Color', group: 'Video', levels: OFF_HIGH, start: 2, tip: 'How much color and light returns to places your powers hit.' },
   things: { label: 'Prop Draw Distance', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which small props appear.' },

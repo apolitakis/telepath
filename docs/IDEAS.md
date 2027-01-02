@@ -513,3 +513,11 @@ Alex asked for very light aviation readouts beside the minimap, a small version 
 | The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
 
 With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment
+
+## Round 34: what makes a color look like ink?
+
+- **Smoke in water.** Broad strands that come out as threads, open and fold in the same air. Dark where they are thick, bright where they thin out
+- **Threads.** Hundreds of hair-thin lines of light, like long exposures of a sparkler
+- **Liquid,** the strange one: drops and ropes with a wet edge, as if the air were a page
+
+**Verdict:** smoke in water. It is the only one with dark in it, and the dark is what makes the neon next to it look drenched. Threads are the prettiest in flight and hide the least. Liquid is close to the paint that Alex didn't want. All three wait in the settings for Alex

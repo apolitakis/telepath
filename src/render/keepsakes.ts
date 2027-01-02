@@ -3,6 +3,7 @@ import { KIND_COLOR } from '../content/growing.ts';
 import { DRAW, hidden, isRare, kindOf, restsAt, type KeepsakeKind } from '../sim/keepsakes.ts';
 import type { World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
+import { drop, inkOf, type Hue } from './ink.ts';
 import { paneOf } from './pane.ts';
 import { relight, stays } from './relit.ts';
 import type { Manner, Sparks } from './sparks.ts';
@@ -40,14 +41,13 @@ const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo
 const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
 const [m, q, e, size] = [new Matrix4(), new Quaternion(), new Euler(), new Vector3()];
 
-interface Tone { main: Color; near: Color; far: Color }
-const TONES = Object.fromEntries(Object.entries(KIND_COLOR).map(([k, hex]) => [k, { main: new Color(hex), near: new Color(hex).offsetHSL(0.08, 0, 0.05), far: new Color(hex).offsetHSL(-0.1, 0.05, 0) }])) as Record<KeepsakeKind, Tone>;
+const TONES = Object.fromEntries(Object.entries(KIND_COLOR).map(([k, hex]) => [k, inkOf(hex)])) as Record<KeepsakeKind, Hue>;
 
 /** One that is drawn in this frame. */
 interface Shown { id: string; kind: KeepsakeKind; rare: boolean; x: number; y: number; z: number; away: number; big: number; drawn: number; flees: boolean }
 
 /** The same stuff, which the dark doesn't swallow: it has some light of its own, and its edges shine in the color of its kind. */
-function awake(from: ShaderMaterial, tone: Tone): ShaderMaterial {
+function awake(from: ShaderMaterial, tone: Hue): ShaderMaterial {
   const { side, alphaToCoverage, defines, uniformsGroups, uniforms, vertexShader, fragmentShader } = from;
   return new ShaderMaterial({
     side, alphaToCoverage, defines: { ...defines }, uniformsGroups, uniforms: { ...uniforms, struck: { value: tone.main.clone() } }, vertexShader,
@@ -102,16 +102,13 @@ export class Tokens {
     this.tails.clear();
   }
 
-  private pick(t: Tone): Color {
-    const r = Math.random();
-    return r < 0.6 ? t.main : r < 0.84 ? t.near : t.far;
-  }
-
-  private burst(at: Vector3, many: number, fast: number, t: Tone, floor: number): void {
-    for (let i = 0; i < many * this.sparks.much; i++) {
+  private burst(at: Vector3, many: number, fast: number, t: Hue, floor: number): void {
+    const { ink } = this.sparks;
+    ink.splash(at, 4 + many / 40, fast, t, { size: 0.7 + many / 2600 });
+    for (let i = 0; i < many * ink.style.sparks * this.sparks.much; i++) {
       b.set(chance(-1, 1), chance(-0.7, 1.2), chance(-1, 1)).normalize().multiplyScalar(fast * chance(0.1, 1) ** 1.3);
       const late = i % 3 === 0;
-      this.sparks.add(at, b, chance(...(late ? LOOSE : SHOT).life), this.pick(t), late ? LOOSE : SHOT, floor, undefined, 0, 0.5 + Math.random() ** 2);
+      this.sparks.add(at, b, chance(...(late ? LOOSE : SHOT).life), drop(t), late ? LOOSE : SHOT, floor, undefined, 0, 0.5 + Math.random() ** 2);
     }
   }
 
@@ -136,12 +133,12 @@ export class Tokens {
         // It comes from where it was lost, and into you.
         for (let i = Math.min(260, 40 + o.how * 900) * this.sparks.much; i > 0; i--) {
           c.set(chance(-0.5, 0.5), chance(-0.5, 0.5), chance(-0.5, 0.5)).add(at);
-          this.sparks.add(c, b.set(p.x, p.y + 1.2, p.z).sub(c).multiplyScalar(chance(1.8, 3.4)).add(size.set(p.vx, p.vy, p.vz)), chance(0.25, 0.5), this.pick(TONES.focus), SHOT, -99);
+          this.sparks.add(c, b.set(p.x, p.y + 1.2, p.z).sub(c).multiplyScalar(chance(1.8, 3.4)).add(size.set(p.vx, p.vy, p.vz)), chance(0.25, 0.5), drop(TONES.focus), SHOT, -99);
         }
       } else if (o.what === 'unready') {
         // A hand that is raised for nothing.
         b.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
-        for (let i = 60 * this.sparks.much; i > 0; i--) this.sparks.add(a.copy(at).addScaledVector(b, 0.7).add(c.set(chance(-0.3, 0.3), chance(-0.35, 0.1), chance(-0.3, 0.3))), size.set(chance(-0.6, 0.6), chance(-0.4, 0.5), chance(-0.6, 0.6)), chance(0.3, 0.8), this.pick(TONES.tempo), LOOSE, p.y);
+        for (let i = 60 * this.sparks.much; i > 0; i--) this.sparks.add(a.copy(at).addScaledVector(b, 0.7).add(c.set(chance(-0.3, 0.3), chance(-0.35, 0.1), chance(-0.3, 0.3))), size.set(chance(-0.6, 0.6), chance(-0.4, 0.5), chance(-0.6, 0.6)), chance(0.3, 0.8), drop(TONES.tempo), LOOSE, p.y);
       } else if (o.what === 'keepsake' && w.meeting.last) {
         const t = TONES[kindOf(w.meeting.last.id)], grand = o.how >= 2;
         const from = new Vector3(p.x, p.y + 1, p.z);
@@ -151,7 +148,7 @@ export class Tokens {
         if (grand) for (let i = 0; i < 500 * this.sparks.much; i++) {
           // And a pillar of it that goes up.
           const turn = Math.random() * 6.283, r = chance(0.4, 1.6);
-          this.sparks.add(a.set(p.x + Math.cos(turn) * r, p.y + 0.1, p.z + Math.sin(turn) * r), b.set(0, chance(6, 26), 0), chance(0.8, 2.6), this.pick(t), LOOSE, p.y, undefined, chance(0, 0.5), 1);
+          this.sparks.add(a.set(p.x + Math.cos(turn) * r, p.y + 0.1, p.z + Math.sin(turn) * r), b.set(0, chance(6, 26), 0), chance(0.8, 2.6), drop(t), LOOSE, p.y, undefined, chance(0, 0.5), 1);
         }
         casts.light(from, t.main, grand ? 2.6 : 1.1, grand ? 18 : 9, grand ? 1.1 : 0.45);
         relight(from, grand ? 34 : WIDE);
@@ -180,7 +177,7 @@ export class Tokens {
       const drawn = n?.phase === 'drawn' ? Math.min(1, n.t / DRAW) : 0;
       const kind = kindOf(k.id), rare = isRare(k.id);
       this.shown.push({ id: k.id, kind, rare, x: at.x, y: at.y, z: at.z, away, big: (rare ? 1.35 : 1) * (1 - 0.85 * drawn ** 3), drawn, flees: n?.phase === 'away' });
-      if (drawn > 0) for (let i = this.sparks.rate(500, dt); i > 0; i--) this.sparks.add(a.set(at.x, at.y, at.z), b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)), chance(...LOOSE.life), this.pick(TONES[kind]), LOOSE, -99);
+      if (drawn > 0) for (let i = this.sparks.rate(500, dt); i > 0; i--) this.sparks.add(a.set(at.x, at.y, at.z), b.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)), chance(...LOOSE.life), drop(TONES[kind]), LOOSE, -99);
     }
     this.shown.sort((i, j) => i.away - j.away);
     // The color around those that are still there is a small promise of it.
@@ -273,7 +270,7 @@ export class Tokens {
         const own = (i * 0.6180339) % 1, t = (seconds * (0.10 + 0.10 * ((i * 0.377) % 1)) + own) % 1;
         const turn = own * 31 + seconds * (1.1 + 0.8 * ((i * 0.71) % 1)), wide = (0.34 + 0.38 * ((i * 0.237) % 1)) * (large ? 1.5 : 1) * (1 - 0.45 * t);
         const [cx, sz] = [Math.cos(turn), Math.sin(turn)];
-        embers.add(s.x + cx * wide, s.y - 0.9 + t * (large ? 3.2 : 2.1), s.z + sz * wide, 0.010 + 0.014 * ((i * 0.59) % 1), own, -sz * 2.2, 2.2, cx * 2.2, i % 5 < 3 ? main : i % 5 === 3 ? near : far, k * Math.min(1, t * 6) * (1 - t) * 1.5);
+        embers.add(s.x + cx * wide, s.y - 0.9 + t * (large ? 3.2 : 2.1), s.z + sz * wide, 0.010 + 0.014 * ((i * 0.59) % 1), own, -sz * 2.2, 2.2, cx * 2.2, i % 23 === 7 ? far : i % 6 === 3 ? near : main, k * Math.min(1, t * 6) * (1 - t) * 1.5);
       }
       const tail = s.kind === 'reach' && s.away < 90 ? this.tails.get(s.id) : undefined;
       if (tail) for (let i = 1; i < tail.length; i++) {

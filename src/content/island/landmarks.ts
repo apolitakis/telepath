@@ -16,4 +16,11 @@ export const PERCHES: ReadonlyMap<number, Perch> = new Map<number, Perch>([
   [1036156, { cut: 224, boxes: [block(4.75, 2.65, 10, 224, 236), block(4.75, 2.65, 7.5, 236, 250), block(4.75, 2.65, 5, 250, 264), block(4.75, 2.65, 2.5, 264, 282), block(4.75, 2.65, 0.5, 282, 319), ...EAGLES] }],
   // One World Trade Center: a square that gets narrower between the turned one at its top, its roof and spire.
   [1088469, { cut: 0, boxes: [block(-0.3, 1.6, 32.6, -1, 57), block(-0.3, 1.6, 28, 57, 170), block(-0.3, 1.6, 23, 170, 320), block(-0.3, 1.6, 18, 320, 417), block(-0.3, 1.6, 3, 417, 440), block(-0.3, 1.6, 0.6, 440, 541)] }],
+  // 40 Wall and Woolworth: their steep roofs in steps.
+  [1001018, { cut: 230, boxes: [block(6, 4, 9, 230, 246), block(6, 4, 5, 246, 262), block(6, 4, 2, 262, 283)] }],
+  [1087167, { cut: 194, boxes: [block(13, 1, 9.5, 194, 205), block(13, 1, 6, 205, 220), block(13, 1, 2.5, 220, 243)] }],
+  // Citigroup's slope, in four steps.
+  [1036474, { cut: 242, boxes: [[-48.3, 1, -12.5, 19.6, 242, 251], [-48.3, 1, -12.5, 8.9, 251, 260], [-48.3, 1, -12.5, -1.8, 260, 269], [-48.3, 1, -12.5, -9, 269, 279]] }],
+  // 432 Park: the data has the whole lot as high as the tower, which is a square of 28 m.
+  [1088817, { cut: 0, boxes: [block(0, 0, 14.3, -1, 425.5)] }],
 ]);

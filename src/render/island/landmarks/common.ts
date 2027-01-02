@@ -82,9 +82,15 @@ export function rib(kit: Kit, x0: number, y0: number, x1: number, y1: number, ou
 
 /** A flat face of three or four corners, turned to look away from `from`. */
 export function flat(kit: Kit, pts: [number, number, number][], from: [number, number, number]): void {
-  const [p, q, r] = pts;
-  const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
-  let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  // Over all corners, so that two in one place don't lose the face its way.
+  const p = pts[0];
+  let n = [0, 0, 0];
+  pts.forEach((u, i) => {
+    const v = pts[(i + 1) % pts.length];
+    n[0] += (u[1] - v[1]) * (u[2] + v[2]);
+    n[1] += (u[2] - v[2]) * (u[0] + v[0]);
+    n[2] += (u[0] - v[0]) * (u[1] + v[1]);
+  });
   const l = Math.hypot(...n) || 1;
   n = n.map((k) => k / l);
   const right = n[0] * (p[0] - from[0]) + n[1] * (p[1] - from[1]) + n[2] * (p[2] - from[2]) >= 0;

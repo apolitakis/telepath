@@ -6,7 +6,7 @@ import { glass, lettering, lids, onWall, rib, runs, type Landmark, type Run } fr
 
 // Grand Central Terminal: the south front with three great arched windows between paired columns, the clock under its sculpture, and copper roofs.
 // And the slab behind it: an octagon with a grid of precast concrete, cut twice by open machine floors.
-const STONE = 0xa2947a, COPPER = 0x6fa08a, PRECAST = 0xaca493;
+const STONE = 0xa2947a, COPPER = 0x47836b, PRECAST = 0xaca493;
 /** The front looks downtown, from here across, at this z. */
 const HALF = 42.8, Z = 44.1;
 
@@ -104,11 +104,11 @@ function build(b: Builder, h: IslandHouse): void {
     if (r.y0 < 30 && r.a[1] > Z - 1.5 && r.b[1] > Z - 1.5 && r.a[0] < r.b[0]) continue;
     stone(b, r);
   }
-  b.kit.use('zinc', COPPER, { metal: 0.25, rough: 0.7 });
+  b.kit.use('zinc', COPPER, { metal: 0, rough: 0.9 });
   lids(b.kit, h);
   b.kit.put(0, 0, Z, 0, () => front(b.kit));
   // The roof of copper over the front, which slopes up behind the parapet.
-  b.kit.use('zinc', COPPER, { metal: 0.25, rough: 0.6 });
+  b.kit.use('zinc', COPPER, { metal: 0, rough: 0.9 });
   for (const [x0, x1] of [[-HALF, -8], [8, HALF]]) {
     const pts: [number, number, number][] = [[x0, 34.3, Z - 1], [x1, 34.3, Z - 1], [x1, 39, Z - 9], [x0, 39, Z - 9]];
     b.kit.face(...pts.map((p) => b.kit.vertex(...p, 0, 0.86, 0.5)));

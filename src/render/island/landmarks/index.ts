@@ -3,6 +3,7 @@ import type { Landmark } from './common.ts';
 import { empire } from './empire.ts';
 import { flatiron } from './flatiron.ts';
 import { slabTower, terminal } from './terminal.ts';
+import { citigroup, parkGrid, rockefeller, wallStreet, woolworth } from './towers.ts';
 import { trade } from './trade.ts';
 
 export type { Landmark } from './common.ts';
@@ -14,4 +15,9 @@ export const LANDMARKS: ReadonlyMap<number, Landmark> = new Map([
   [1016278, flatiron],
   [1035381, terminal],
   [1085630, slabTower],
+  [1001018, wallStreet],
+  [1087167, woolworth],
+  [1036474, citigroup],
+  [1088817, parkGrid],
+  [1076262, rockefeller],
 ]);

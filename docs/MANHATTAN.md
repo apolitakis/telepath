@@ -60,3 +60,16 @@ A front is right when a New Yorker would place it, which comes from proportion f
 - Seen from the street at noon (`@12.5`), at night (`@22`) and from a roof
 - Code style as around it: short names, plain comments that say why, no `any`, `npx tsc -p tsconfig.json` and `npx oxlint` or the repository's lint clean
 - Commit on your own branch, never push, never touch `main`
+
+## Famous houses
+
+`src/render/island/landmarks` draws the houses that everybody knows, each by the city's number of the building (BIN): `index.ts` is the registry, and `house.ts` asks it first. They are the Empire State, Chrysler, One World Trade Center with its two pools, Flatiron, Grand Central and the slab behind it, 40 Wall, Woolworth, Citigroup Center, 432 Park and 30 Rockefeller Plaza. A new one is a `Landmark` (`common.ts`) with these parts:
+
+- `build` draws it in place of the plain fronts, on the real tiers (`runs` gives the walls that show, up to a height) or whole where the data is too crude
+- `crown` is what shows from any distance while its tile isn't built, as one small mesh with its own paint (`farmesh.ts`), which `far.ts` hides once the tile is there
+- `far` sets the color and bay of its plain walls, and where they end
+- What one can stand on beyond the data is in `src/content/island/landmarks.ts`, since the rules have no Three.js: the Chrysler's eagles and crown, the masts, the steep roofs
+
+`tools/hold.ts` didn't always pick up a new file while a map was open. Close the map and open it again.
+
+Not built yet: Radio City's marquee, Lipstick, Hearst, One Vanderbilt, Central Park Tower, 111 West 57th, the Guggenheim, the Met, St Patrick's, the Public Library, the United Nations, Madison Square Garden, the Vessel, the Dakota and Washington Square Arch.

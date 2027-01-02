@@ -77,10 +77,12 @@ function crownOf(kit: Kit, fine: boolean): void {
     for (let face = 0; face < 4; face++) kit.put(CX, 0, CZ, face * 90, () => {
       // A parabola from corner to corner, its face out at `half`, its back running in to the middle.
       const at = (i: number, z: number): [number, number, number] => { const t = (i / steps) * 2 - 1; return [t * half, y + high * (1 - t * t) ** 0.6, z]; };
-      kit.use('zinc', STEEL, { metal: 0.9, rough: 0.28, glow: 0.12 });
+      kit.use('zinc', STEEL, { metal: 0.9, rough: 0.28, glow: 0.07 });
       for (let i = 0; i < steps; i++) {
         flat(kit, [[at(i, half)[0], y - 1, half], [at(i + 1, half)[0], y - 1, half], at(i + 1, half), at(i, half)], [0, y, 0]);
+        kit.use('zinc', 0x9aa0a6, { metal: 0.9, rough: 0.4 });
         flat(kit, [at(i, half), at(i + 1, half), at(i + 1, 0), at(i, 0)], [0, y - 20, half / 2]);
+        kit.use('zinc', STEEL, { metal: 0.9, rough: 0.28, glow: 0.07 });
       }
       // The rim of the arch catches the light.
       if (fine) kit.tube(Array.from({ length: steps + 1 }, (_, i) => at(i, half + 0.08)), 0.18, 4, 0, false);

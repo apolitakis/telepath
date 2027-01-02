@@ -40,6 +40,21 @@ function tower(kit: Kit, fine: boolean): void {
   }
 }
 
+/** Floors with their lights on, a stretch here and there along the four upright triangles. */
+function floors(kit: Kit): void {
+  for (let i = 0; i < 4; i++) kit.put(CX, 0, CZ, i * 90, () => {
+    for (let y = FOOT + 6, n = i * 17; y < TOP - 30; y += 4, n++) {
+      // The triangle on this side narrows from the whole side at its foot to a point, and leans in to half a side's depth.
+      const t = (y - FOOT) / (TOP - FOOT), half = A * (1 - t), z = A - (A * t) / 2;
+      for (let x = -half + 0.5, k = 0; x < half - 5; x += 6, k++) {
+        if ((n * 7 + k * 13) % 11 > 2) continue;
+        kit.use('enamel', 0x4a4234, { glow: 1.6, rough: 0.2 });
+        flat(kit, [[x, y, z + 0.12], [x + 4.5, y, z + 0.12], [x + 4.5, y + 1.6, z + 0.12 - (1.6 * A) / 2 / (TOP - FOOT)], [x, y + 1.6, z + 0.12 - (1.6 * A) / 2 / (TOP - FOOT)]], [0, y, 0]);
+      }
+    }
+  });
+}
+
 /** The parapet, the ring and the spire. */
 function spire(kit: Kit): void {
   const h = A / Math.SQRT2 - 0.1;
@@ -86,6 +101,7 @@ function build(b: Builder, h: IslandHouse): void {
   });
   if (!b.far) return;
   tower(b.kit, true);
+  floors(b.kit);
   spire(b.kit);
   for (const [x, z] of [[-68, 4665], [-15, 4760]]) pool(b.kit, x - h.x, z - h.z);
 }

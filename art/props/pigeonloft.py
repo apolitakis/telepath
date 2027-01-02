@@ -12,7 +12,6 @@ WOOD, GREEN = '#8a6a48', '#4a6a5a'
 def pigeon(w, rng, pose=0, tone=0):
     """One bird, looking toward -z. pose 0 stands, 1 sits puffed up, 2 pecks."""
     body, neck, wing = (('#7a8088', '#3a5a58', '#8a9098'), ('#d8d4cc', '#c8c0b8', '#e0dcd4'), ('#5a4a44', '#4a3a5a', '#7a6458'))[tone % 3]
-    tip = (0, 10, 42)[pose]
     y0 = 0.0 if pose == 1 else 0.045
     if pose != 1:
         for s in (-1, 1):
@@ -21,12 +20,12 @@ def pigeon(w, rng, pose=0, tone=0):
                 w.tube('dot#b04a3a', [(s * 0.020, 0.0035, -0.004), (s * 0.020 + 0.022 * np.sin(np.radians(a)), 0.002, -0.004 - 0.022 * np.cos(np.radians(a)))], 0.0022, 5)
             w.tube('dot#b04a3a', [(s * 0.020, 0.0035, -0.004), (s * 0.020, 0.002, 0.012)], 0.0022, 5)
     fat = 1.18 if pose == 1 else 1.0
-    with w.push(move(0, y0 + 0.055 * fat, 0) @ rot_x(tip if pose == 2 else -14)):
+    with w.push(move(0, y0 + 0.055 * fat, 0) @ rot_x((12, 6, -36)[pose])):
         ball(w, 'dot' + body, 0.060, (0, 0, 0.004), 22, (0.92 * fat, 0.95 * fat, 1.45))
         for s in (-1, 1):
             def fold(p, u, t, s=s):
                 a = (u - 0.5) * 1.9; r0 = 0.0605 * fat * (1 - 0.75 * np.clip(t - 0.45, 0, 1) ** 1.4)
-                return np.stack([s * r0 * np.cos(a) * 0.96, 0.010 + r0 * np.sin(a) * 0.85 * (1 - 0.4 * t) + 0.006 * t, -0.050 + 0.190 * t], 1)
+                return np.stack([s * r0 * np.cos(a) * 0.96, 0.010 + r0 * np.sin(a) * 0.85 * (1 - 0.5 * t) - 0.016 * t, -0.050 + 0.190 * t], 1)
             a, b = ((1, 0, 0), (0, 1, 0)) if s > 0 else ((0, 1, 0), (1, 0, 0))
             w.grid('dot' + wing, (0, 0, 0), a, b, 12, 12, bend=(lambda p, u, t, f=fold: f(p, u, t)) if s > 0 else (lambda p, u, t, f=fold: f(p, t, u)))
             for k in range(2):

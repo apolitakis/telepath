@@ -40,7 +40,7 @@ def fill(me, w):
                 with w.push(move(x + float(r.normal(0, 0.004)), 0.066, z - 0.050) @ rot_x(float(r.normal(2, 1.5))) @ rot_z(float(r.normal(0, 1.5))) @ rot_y(float(r.normal(0, 24)))):
                     brolly(w, TONES[(k * 2 + j) % 9], 0.80 + 0.14 * j)
     w.box('lacquer' + BLUE, -0.645, 1.16, -0.22, 0.645, 1.50, 0.18, 0.010)
-    me.sign(w, (-0.14, 1.33, -0.22), 0.94, 0.29, words('#1d5a8a', [('貸し傘', 0.08, 0.52, '#ffffff', 800, 0.05), ('Umbrellas', 0.16, 0.32, '#ffffff', 700, 0.48), ('一時間 ¥100  雨は無料 Rain is free', 0.70, 0.19, '#ffcf80', 700, 0.05)]), face='-z', glow=0.5, mat='plate#1d5a8a', thick=0.004)
+    me.sign(w, (-0.14, 1.33, -0.22), 0.94, 0.29, words('#1d5a8a', [('貸し傘', 0.10, 0.48, '#ffffff', 800, 0.05), ('Umbrellas', 0.20, 0.30, '#ffffff', 700, 0.56), ('一時間 ¥100  雨は無料 Rain is free', 0.70, 0.19, '#ffcf80', 700, 0.05)]), face='-z', glow=0.5, mat='plate#1d5a8a', thick=0.004)
     w.box('black', 0.36, 1.19, -0.226, 0.62, 1.47, -0.218, 0.003); me.sign(w, (0.49, 1.385, -0.226), 0.20, 0.11, words('#0c1a24', [('残り 11', 0.14, 0.40, '#8dff9a', 800), ('11 left', 0.60, 0.24, '#8dff9a', 700)]), face='-z', glow=0.9, rough=0.06, mat='plate#0c1a24')
     w.box('bright', 0.40, 1.21, -0.232, 0.58, 1.30, -0.224, 0.003); w.box('black', 0.487, 1.24, -0.2335, 0.493, 1.28, -0.2315)
 

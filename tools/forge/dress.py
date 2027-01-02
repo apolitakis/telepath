@@ -280,6 +280,7 @@ def view(things, path, eye=(0, 1.2, 3.2), at=(0, 1.0, 0), lens=60, size=(500, 80
     sc = bpy.context.scene
     for o in list(sc.collection.objects):
         bpy.data.objects.remove(o)
+    import bake
     for v, f, color, rough, metal in things:
         o = blender_mesh('thing', v, f)
         o.data.shade_smooth()
@@ -288,6 +289,7 @@ def view(things, path, eye=(0, 1.2, 3.2), at=(0, 1.0, 0), lens=60, size=(500, 80
         p = m.node_tree.nodes['Principled BSDF']
         p.inputs['Base Color'].default_value = (*color, 1)
         p.inputs['Roughness'].default_value, p.inputs['Metallic'].default_value = rough, metal
+        bake.one_sided(m)
         o.data.materials.append(m)
     for pos, col, power, big in (((2.5, 3, 2.5), (1, 0.9, 0.8), 160, 1.2), ((-3, 1.5, 1), (0.4, 0.7, 1), 90, 1.0), ((0.5, 2.5, -3), (1, 0.4, 0.5), 160, 0.8)):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA'))

@@ -76,7 +76,7 @@ function hasPillar(m: Mason): void {
 const RISE = 3.8;
 /** The wall over the end of a stretch of its vault, up to whatever is above, looking along x. */
 function brow(m: Mason, x: number, face: 1 | -1, z: number, y: number, top: (v: number) => number): void {
-  const r = ribs(8, RISE, 16); for (let i = 0; i + 1 < r.length; i++) { const [a, b] = [r[i], r[i + 1]].sort((p, q) => p[0] - q[0]); if (b[0] - a[0] < 0.01) continue; const q: P3[] = [[x, y + b[1], z + b[0]], [x, y + a[1], z + a[0]], [x, top(a[1]), z + a[0]], [x, top(b[1]), z + b[0]]]; if (face > 0) m.quad(q[0], q[1], q[2], q[3]); else m.quad(q[1], q[0], q[3], q[2]); }
+  const r = ribs(8, RISE, 16); for (let i = 0; i + 1 < r.length; i++) { const [a, b] = [r[i], r[i + 1]].toSorted((p, q) => p[0] - q[0]); if (b[0] - a[0] < 0.01) continue; const q: P3[] = [[x, y + b[1], z + b[0]], [x, y + a[1], z + a[0]], [x, top(a[1]), z + a[0]], [x, top(b[1]), z + b[0]]]; if (face > 0) m.quad(q[0], q[1], q[2], q[3]); else m.quad(q[1], q[0], q[3], q[2]); }
 }
 /** Ten meters of the covered river: a brick vault, its bed, and a walk on either side. */
 function hasBrick(m: Mason): void {

@@ -32,7 +32,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 
 Ten more, one for each district and one for the harbor. What each is for: Round 34 in `docs/IDEAS.md`. Two kinds:
 
-- **Built:** `DISTRICT_LANDMARKS` in `src/landmarks/landmarks.ts`, and its lot in `OUTER` in `src/content/mile/lots.ts`. The Vault at 1250, 2990, Union Central at -1288, 314, the House of a Thousand Baths at 96, -3642, the All Night Wheel at 209, -2061, Furnace Nine at 3471, 1112, The Well at -3100, -3312 and Thousand Gates at -2696, -2296
+- **Built:** `DISTRICT_LANDMARKS` in `src/landmarks/landmarks.ts`, and its lot in `OUTER` in `src/content/mile/lots.ts`. The Vault at 1250, 2990, Union Central at -1288, 314, the House of a Thousand Baths at 96, -3642, the All Night Wheel at 209, -2061, Furnace Nine at 3471, 1112, The Well at -3100, -3312 and Thousand Gates at -2696, -2296, Raindrop at -2600, -1400, Daybreak Steel at 3400, 2200, Shiomi Base at 3800, -3800, and the Golden Carp Bank at 1942, 3144 with the Gold Line under it
 - **Sketches:** the rest of `src/landmarks/drafts.ts`. They stand in their real tile with the right houses around them (`src/landmarks/outer.ts`), but aren't in the game or on the page
 
 `node tools/landmarks/build.ts vault` builds one with the ground around it, and `node tools/landmarks/shot.ts vault 0 1` takes its pictures. Letters on them are shapes, not pictures: new characters go into `tools/landmarks/glyphs.py`.
@@ -42,6 +42,20 @@ To move a sketch into the city: move its entry, write its lot in `OUTER`, take i
 - **Plan:** `settle` in `src/content/city/tile.ts` clears the lot once the tile is done, so nothing else in the tile moves, and makes the towers around it lower. It wants a lot inside one block of one tile. The sea has no tile yet, so what stands in water needs its own way
 - **Loading:** `come` in `src/render/lots.ts` fetches one when you are within 3,000 meters, nearest first and one at a time. The smog hides it from 3,400 on. Once there it stays. Arriving somewhere by the map waits for what is within 900 meters
 - **Doors:** a street door is an open hole 3 by 3.2 m. A way up needs its stairs as `ramps` in the tower's file, since boxes of 25 cm make no slope
+
+- **A whole tile:** Raindrop, the steelworks and the base are in `WHOLE` in `src/content/city/streets.ts`, so no street runs through them
+- **Walls and floors by hand:** these five have their boxes written beside what they belong to, with `stop`, `pillar`, `slant`, `solid` and `field` in `mason.ts`. `node tools/landmarks/hard.ts carp under` collects them, after every change to one. `boxes.ts` would find tens of thousands in rooms this large
+- **Below the street:** `pit` on a lot keeps the ground open inside it. `DEEP` in `lots.ts` holds what has no lot at all. Its boxes come with every tile it crosses (`below` in `src/content/city/solid.ts`), it's drawn only for eyes below the street, and `wide` in its entry says how far it reaches. Where it comes out into a river, `HOLES` in `src/content/city/tile.ts` opens the quay
+
+### The Golden Carp Bank and the Gold Line
+
+The hall has a round pond with a hole in its middle, and the hole ends in the vault 24 m down. Behind the gold is the robbers' hole, and it leads 60 m east to a market in an old cistern. West of the vault the bank has a station, and its line runs 800 m to a last stop under The Vault. A corridor with mail tubes goes around the vault from the market to the station. From the market a covered river climbs four falls east to a well and out of the quay at 2558, 3125. Elevators: in the alley at 2117, 3084 to the market, behind the bank to the mail tubes, and in The Vault to the last stop. Guards: `src/content/mile/watches.ts`
+
+### Raindrop, Daybreak Steel and Shiomi Base
+
+- **Raindrop:** a net of steel with film between it, over a mountain, a waterfall, a cave behind the fall and two walks in the trees. Doors at the foot, and an elevator with four stops. Flyers go straight through the film and only hit the steel
+- **Daybreak Steel:** one hall from end to end, open at its gates, with the steel running through it
+- **Shiomi Base:** a wall with a gate in the south and one to the harbor, hangars, silos, a radar that turns, three ears of concrete, and a war room under a hill
 
 ### The Vault
 

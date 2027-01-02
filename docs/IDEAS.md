@@ -577,7 +577,7 @@ Alex asked for doors wherever a player is meant to go inside, and for elevators 
 
 Unproven until Alex plays: whether 7 seconds is the right time for a door to stay open, and whether going one floor up is what one expects
 
-## Round 37: what is the sea for, when you can fly?
+## Round 38: what is the sea for, when you can fly?
 
 | Idea | What you do and what it costs | Verdict |
 |---|---|---|
@@ -586,3 +586,17 @@ Unproven until Alex plays: whether 7 seconds is the right time for a door to sta
 | The lighthouses turn minds, not ships | The strange one: whoever the beam touches forgets the last few seconds. At night it sweeps over the quays, and guards who saw you lose you every eleven seconds | Waiting. It's the best reason yet to fight near the water, and it needs streets with guards out there |
 
 Unproven until Alex plays: whether anybody flies out to the sea without being sent there
+
+## Round 39: what does a secret place lie under?
+
+Alex asked for a biosphere, a super foundry, a military base, and then for "a big super high roller bank" with "an elaborate underground tunnel system to go with it".
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| A bank on top, its own railway below | You fall down the hole in the hall, land in the vault, and follow the gold to a train. The line ends under The Vault, where the Office is the bank's best customer | **Keep.** Two places that one knows from the street turn out to be one. It needs nobody to say it |
+| A way in for each way of moving | Flyers fall down the pond or come up the old river from the quay. Walkers find an elevator in an alley, or behind the bank. Robbers have already been, and their tunnel is still open | **Keep.** The river is the slowest and the only one without a guard |
+| The gold isn't gold | The strange one: between the bars stand glasses with color in them, which people at the card tables have lost. Carry one out, and somebody in the city gets a summer back | Waiting. It wants a story, and something you hold in your hand. The glasses already stand there |
+| A dome you see into | For the biosphere: four climates on shelves around a waterfall, under a net of glass | **Keep,** with one mountain instead of shelves. One thing to climb beats four to look at |
+| A base that listens | For the army: three concrete ears that hear thoughts, not planes, and a table that shows where you are | **Keep.** Powers near the ears could raise your wanted level at once. Not built |
+
+Unproven until Alex plays: whether anybody finds the tunnels without the map, and whether ten guards down there are too few

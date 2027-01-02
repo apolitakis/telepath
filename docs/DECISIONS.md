@@ -2,6 +2,10 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The Golden Carp Bank and The Vault share a railway,** 2027-01-02. Alex asked for a high roller bank with tunnels. What the Office takes from people goes one way, and gold goes the other. Undo by leaving `under` out of `DEEP` in `src/content/mile/lots.ts`, and its elevators out of `src/content/mile/ways-in.ts`
+- **Three elevators lead into the tunnels, and none is on the map,** 2027-01-02. One is in an alley, one behind the bank and one inside The Vault. Finding them is the point, and a flyer needs none of them. Undo `under` in `src/content/mile/ways-in.ts`
+- **You fall out of the world at 36 meters below the street, not at 6,** 2027-01-02. The tunnels lie 24 deep. Undo in `step` in `src/sim/world.ts`
+- **Biosphere, steelworks and base take a whole tile each,** 2027-01-02. Nothing this wide fits between two streets. Undo `WHOLE` in `src/content/city/streets.ts`
 - **The gates of the shrine are red from the start,** 2027-01-02. The city's neon begins gray and wakes as you grow, but paint and paper lanterns aren't neon, and one red hill in a gray city is a place to go to. Undo `awake` at `gates` in `src/landmarks/landmarks.ts`
 - **Guards in far houses come with you and go with you,** 2027-01-02. So a city of 28 square miles can have guarded houses without paying for anybody you can't see. A new shift replaces those you knocked out once you have been away. Undo `watches` at `CROSS` in `src/app/main.ts`
 - **Union Central and the bathhouse are open to everybody,** 2027-01-02. No door, no guard and no goal. Quiet rooms make the loud streets louder, and a place without a purpose is where the next idea can go. Undo by closing `DOORS` in their files in `tools/landmarks/towers`

@@ -355,7 +355,9 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Under the tower on stilts it never rains, so people sell there.** The square beside the start was bare stone. Now lamps, televisions, hats and records stand on shelves back to back, as if they fell off the mall, with bulbs and red lanterns over them
 - **Somebody lives on the old house.** Three tents, a fridge, two massage chairs that look at the city, and a mole from the arcade that got away. It's a good place to land, and the cords hang high enough to fly under
 - **Tomatoes on the market's roof,** for the stalls below, under two lamps on poles
-- All of it is made from things that existed, since the private page is nearly full. Undo in `STOOD` and `BULB_CORDS`, `src/content/district.ts`
+- **The park is for those who forgot the way home.** It was hedges and fog. Now nine stone men with red caps stand along the hedge, four stone lanterns around the water, and tables for chess. The fog stays, since they look best in it
+- **The mall's upper floor got what malls keep upstairs:** claw machines, a photo booth, seats at the rail. And behind the lifts, where nobody looks, somebody never went home
+- All of it is made from things that existed, since the private page is nearly full. Undo in `STOOD`, `FLEA` and `BULB_CORDS`, `src/content/district.ts`
 
 ## 2 January 2027: a garden on the plaza
 

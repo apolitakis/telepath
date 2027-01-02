@@ -485,6 +485,7 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   scanner: [1.36, 1.3, -0.45, 0.45], directory: [0.5, 2.2, -0.22, 0.22], queue: [0.24, 2.2, -0.24, 0.2], waiting: [1.4, 0.85, -0.3, 0.3], firstjar: [0.92, 4.5, -0.92, 0.92], catalogue: [0.82, 1.26, -0.25, 0.24],
   carrel: [0.64, 1.38, -0.5, 0.35], steps: [0.36, 1.1, -0.6, 0.56], armorrack: [0.92, 2.05, -0.27, 0.3], ropes: [0.82, 0.95, -0.06, 0.06], pallet: [0.48, 0.95, -0.72, 0.72],
   teller: [0.47, 1.96, -0.36, 0.43], recliner: [0.5, 0.75, -0.96, 0.7], jarcart: [0.42, 0.98, -0.21, 0.21], copier: [0.48, 1.05, -0.36, 0.36], watercooler: [0.22, 1.4, -0.24, 0.17], whiteboard: [0.96, 1.84, -0.28, 0.28], fridge: [0.31, 1.64, -0.33, 0.33], breaktable: [0.95, 0.74, -0.8, 0.8],
+  toro: [0.3, 1.95, -0.3, 0.3], basin: [0.46, 0.64, -0.46, 0.5], bench: [0.9, 0.44, -0.26, 0.26], jizo: [0.24, 0.8, -0.24, 0.2], 'plant-tall': [0.2, 1.5, -0.2, 0.2], 'plant-low': [0.2, 0.8, -0.2, 0.2],
   drumkit: [0.75, 1, -0.6, 0.35], amps: [1.25, 0.85, -0.25, 0.3], charger: [0.42, 1.66, -0.26, 0.26], paystation: [0.5, 1.84, -0.35, 0.3], scrubber: [0.36, 0.8, -0.55, 0.55], covercar: [0.8, 1, -1.7, 1.7],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1, file?: string])[]): Stood[] => list.map(([n, south, file = 'taxi']) => ({ file, x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
@@ -508,7 +509,7 @@ const REGISTRY: readonly Stood[] = [
   ...stand('copier', WALK, [[-29, -33.3, 180]]), ...stand('whiteboard', WALK, [[-26.6, -33.3, 180]]), ...stand('watercooler', WALK, [[-24.4, -33.5, 180]]), ...stand('waiting', WALK, [[-39.6, -33.35, 180]]),
 ];
 /** Trees along the curbs, where no walkway runs over them, and on the square. */
-export const TREES = [[-8.2, -34], [-8.2, -43.5], [-8.2, 34.5], [-8.2, 44.5], [8.2, 29], [8.2, 39.5], [8.2, -46.5], [50.5, 6.6], [-22, 6.5], [-50, 6.5], [27, -6.6], [52, -6.6], [-50, -6.6], [43, 23.4], [35.9, 27.8]] as const;
+export const TREES = [[-8.2, -34], [-8.2, -43.5], [-8.2, 34.5], [-8.2, 44.5], [8.2, 29], [8.2, 39.5], [8.2, -46.5], [50.5, 6.6], [-22, 6.5], [-50, 6.5], [27, -6.6], [52, -6.6], [-50, -6.6], [43, 23.4], [35.9, 27.8], [-60.6, -15.2], [-60.6, -32], [-47.6, -34], [-47.7, -19]] as const;
 /** Lit boxes to telephone from, open toward their front. */
 export const BOOTHS: readonly (readonly [x: number, y: number, z: number, turn: number])[] = [[-11.7, 0, -24, 90], [22.3, 0, 9.7, 180], [-47.8, 0, 11.2, 180], [-28.4, DEEP, -9.1, 0]];
 /** Paper lanterns on four cords around the hole in the skywalk: where each cord is tied, and where each lantern hangs. */
@@ -519,6 +520,10 @@ export const CORDS = ([[-8.72, -6.72, 8.72, -6.72, 8], [8.72, -6.72, 8.72, 6.72,
 /** Bulbs on cords: over the dry square under the tower, and over the roof where people camp. Every fourth one throws light, and every fourth place has a red lantern. */
 export const BULB_CORDS = ([
   [53.2, 5, 12.3, 60.3, 5, 20.1, 9], [60.3, 5, 20.7, 53.2, 5, 28.5, 9], [28.8, 11.2, -37.4, 49.2, 11.4, -35.6, 15], [28.8, 11.3, -44.6, 49.2, 11.1, -42.6, 15],
+  // And from lamp to lamp through the park.
+  [-55.5, 6.3, -15, -50.2, 6.3, -32, 12], [-45.9, 5.9, -24, -67.9, 6.6, -23, 16],
+  // And over somebody's tent behind the mall's lifts.
+  [52.1, 8.9, 49.6, 61.6, 8.9, 45.4, 8],
 ] as const).map(([x0, y0, z0, x1, y1, z1, n], k) => {
   const at = (t: number): readonly [x: number, y: number, z: number] => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - (k < 2 ? 0.3 : 0.55) * 4 * t * (1 - t), z0 + (z1 - z0) * t];
   return { at, bulbs: Array.from({ length: n }, (_, i) => ({ at: at((i + 0.7) / (n + 0.4)), red: (i + k) % 4 === 2, main: (i + k) % 4 === 0 })) };
@@ -533,6 +538,12 @@ export const TRADES: readonly (readonly [file: string, y: number, x: number, z: 
   ...[27, 28.25, 29.5, 31.2, 32.45].map((x) => ['records', WALK, x, 49.68, 180] as const), ...[47, 48.25].map((z) => ['records', WALK, 35.28, z, -90] as const),
   ...[38.2, 39.85, 41.5, 43.15].map((x) => ['tvwall', WALK, x, 49.68, 180] as const), ['tvwall', WALK, 35.52, 47.8, 90],
 ];
+/** And what stands on shelves in the dry, under the tower. */
+export const FLEA: typeof TRADES = [
+  ['lampwall', 0, 54.85, 16.6, 0], ['tvwall', 0, 56.5, 16.6, 0], ['hatwall', 0, 54.85, 16.6, 180], ['lampwall', 0, 56.5, 16.6, 180], ['tvwall', 0, 55.1, 24.6, 0], ['hatwall', 0, 56.75, 24.6, 0], ['lampwall', 0, 55.1, 24.6, 180], ['tvwall', 0, 56.75, 24.6, 180],
+];
+/** Stone lanterns in the park, around its water. */
+export const TOROS = [[-56, -26.2], [-52, -26.2], [-56, -20.8], [-52, -20.8]] as const;
 export const STOOD: readonly Stood[] = [
   ...TRADES.map(([file, y, x, z, turn]): Stood => ({ file, x, y, z, turn })),
   // Behind the kiosk in the station.
@@ -603,16 +614,26 @@ export const STOOD: readonly Stood[] = [
   ...stand('mast', HALL_ROOF, [[53.4, -23.9, 0]]), ...stand('mast', DECK_TOP, [[-42.4, 45.6, -90]]), ...stand('pigeonloft', DECK_TOP, [[-16.2, 36.5, 90]]), ...stand('quiettent', DECK_TOP, [[43.3, -39, 90]]),
   ...stand('roofgarden', DECK_TOP, [[-15.4, 31.5, 90]]), ...stand('roofgarden', LOW_ROOF, [[26, -12.4, 0]]), ...stand('laundry', LOW_ROOF, [[20.4, -21.4, 0]]), ...stand('laundry', DECK_TOP, [[-22.5, 46.9, 0]]),
   // Under the tower it never rains. So people sell here what fell off the mall: lamps, televisions, hats, records, comics. Somebody mends it, somebody waits.
-  ...([['lampwall', 54.85, 16.6, 0], ['tvwall', 56.5, 16.6, 0], ['hatwall', 54.85, 16.6, 180], ['lampwall', 56.5, 16.6, 180], ['tvwall', 55.1, 24.6, 0], ['hatwall', 56.75, 24.6, 0], ['lampwall', 55.1, 24.6, 180], ['tvwall', 56.75, 24.6, 180]] as const)
-    .map(([file, x, z, turn]): Stood => ({ file, x, y: 0, z, turn })),
+  ...FLEA.map(([file, y, x, z, turn]): Stood => ({ file, x, y, z, turn })),
   ...stand('records', 0, [[58.1, 16.6, 0], [58.1, 16.6, 180], [58.35, 24.6, 0]]), ...stand('mangashelf', 0, [[58.35, 24.6, 180]]), ...stand('workbench', 0, [[61.98, 14.6, -90]]), ...stand('stool', 0, [[60.7, 14.3, 30], [56.2, 18, 10], [55.2, 22.9, 65]]),
-  ...stand('waiting', 0, [[57.8, 20.4, 0], [57.8, 21.06, 180]]), ...stand('capsules', 0, [[61.98, 17.6, -90], [61.98, 18.7, -90]]), ...stand('photobooth2', 0, [[61.5, 26.6, -90]]), ...stand('umbrellarack', 0, [[51, 11, 0], [49.5, 11, 0]]),
+  ...stand('waiting', 0, [[57.8, 20.4, 0], [57.8, 21.06, 180]]), ...stand('capsules', 0, [[61.98, 17.6, -90], [61.98, 18.7, -90]]), ...stand('photobooth2', 0, [[61.5, 26.6, 90]]), ...stand('umbrellarack', 0, [[51, 11, 0], [49.5, 11, 0]]),
   ...stand('foodtable1', 0, [[50.3, 15.4, 12], [50.5, 24.9, -25]]), ...stand('foodtable2', 0, [[50.2, 19.4, 70]]), ...stand('busker', 0, [[52.9, 18.6, 180]]), ...stand('pallet', 0, [[59.4, 29, 90]]), ...stand('bicycle', 0, [0, 1, 2].map((i) => [57.2 + i * 0.6, 11.4, i * 7 - 5])),
   // Somebody lives on the old house: two more tents, a fridge that hums on the city's power, comics, a mole that got away, and shirts.
-  ...stand('quiettent', DECK_TOP, [[37.6, -45.2, 0], [34, -33.6, 90]]), ...stand('beertable', DECK_TOP, [[39.6, -34.4, 15]]), ...stand('stool', DECK_TOP, [[40.5, -34.6, 0], [39.3, -33.5, 40], [38.7, -34.7, 70], [39.9, -35.3, 20]]), ...stand('fridge', DECK_TOP, [[35.4, -38.65, 0]]),
+  ...stand('quiettent', DECK_TOP, [[37.6, -45.2, 0], [34, -33.6, 90]]), ...stand('beertable', DECK_TOP, [[39.6, -34.4, 15]]), ...stand('stool', DECK_TOP, [[40.5, -34.6, 0], [39.3, -33.5, 40], [38.7, -34.7, 70], [39.9, -35.3, 20]]), ...stand('fridge', DECK_TOP, [[35.4, -38.65, 180]]),
   ...stand('mangashelf', DECK_TOP, [[36.02, -40.6, 90]]), ...stand('massage', DECK_TOP, [[39.2, -39.3, 180], [40.4, -39.2, 180]]), ...stand('moleride', DECK_TOP, [[38, -36, 110]]), ...stand('laundry', DECK_TOP, [[39.4, -48.4, 0]]), ...stand('roofgarden', DECK_TOP, [[45, -33.6, 90]]),
   // And somebody grows tomatoes on the market's roof, for the stalls under it.
   ...stand('roofgarden', HALL_ROOF, [[44.8, -13, 0], [47.6, -13, 0], [50.4, -13, 0], [53.2, -18.6, 0], [56, -18.6, 0]]), ...stand('pigeonloft', HALL_ROOF, [[60.9, -19.2, -90]]), ...stand('tub', HALL_ROOF, [[42.6, -13, 90]]), ...stand('laundry', HALL_ROOF, [[39.6, -17.4, 90]]), ...stand('stool', HALL_ROOF, [[46.9, -15.2, 25]]),
+  // The park: water between four stone lanterns, a row of stone men for everybody who forgot the way home, tables for chess, moles for children, and drinks at the hut.
+  ...stand('basin', 0.4, [[-54, -23.5, 180]]), ...stand('toro', 0, TOROS.map(([x, z]) => [x, z, 180])), ...stand('jizo', 0, [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => [-58.1 + i * 1.02, -35.1, 180 + [4, -9, 2, 12, -3, 7, -14, 0, 5][i]])),
+  ...stand('bench', 0, [[-55.1, -18.9, 0], [-52.9, -18.9, 0], [-55.1, -28, 0], [-52.9, -28, 0]]), ...stand('foodtable2', 0, [[-52.3, -31.6, 14]]), ...stand('foodtable1', 0, [[-55.9, -31.7, 50]]), ...stand('moleride', 0, [[-49.6, -45.2, 140], [-48.4, -42.4, 100]]),
+  ...stand('capsules', 0, [[-59.6, -42.48, 0], [-58.5, -42.48, 0]]), ...stand('vending', 0, [[-57.1, -42.48, 0], [-56, -42.48, 0]]), ...stand('bin', 0, [[-54.9, -42.1, 0]]),
+  // The mall's upper floor: machines full of moles under the stairs, pictures of you as you were, green things that are mostly plastic, and seats at the rail.
+  ...stand('crane', WALK, [[17.75, 37.4, 90], [17.75, 38.4, 90], [17.75, 39.4, 90]]), ...stand('photobooth1', WALK, [[23.9, 40.9, 90]]), ...stand('capsules', WALK, [[24.88, 38.6, -90]]), ...stand('massage', WALK, [[19.6, 42, 0], [20.6, 42, 0]]),
+  ...stand('waiting', WALK, [[28, 34.9, 0], [34, 34.9, 0], [28, 43.1, 180], [34, 43.1, 180]]), ...stand('plant-tall', WALK, [[21.3, 33, 0], [39, 34.1, 40], [21.3, 43.6, 80], [40.3, 43.6, 10]]), ...stand('plant-low', WALK, [[30, 34.9, 0], [32, 34.9, 50], [30, 43.1, 20], [32, 43.1, 70]]), ...stand('bin', WALK, [[37.5, 34.6, 0]]),
+  // Behind the lifts: what the shops have too much of. And upstairs, at the end, somebody who never went home.
+  ...stand('lockers', 0.02, [[59.02, 37, 90], [59.02, 38.55, 90]]), ...stand('larder', 0.02, [[59.02, 42, 90]]), ...stand('extinguisher', 0.02, [[61.68, 36, -90]]), ...stand('watercooler', 0.02, [[61.5, 39.8, 90]]),
+  ...stand('larder', WALK, [[59.02, 37.4, 90], [59.02, 41.6, 90]]), ...stand('scrubber', WALK, [[61, 34.2, 180]]), ...stand('extinguisher', WALK, [[61.68, 36, -90]]), ...stand('moleride', WALK, [[60.8, 47.2, 200], [60, 48.6, 160]]),
+  ...stand('quiettent', WALK, [[53.2, 48.2, 0]]), ...stand('stool', WALK, [[55, 47.4, 20]]), ...stand('mangashelf', WALK, [[55.6, 49.68, 180]]), ...stand('fridge', WALK, [[56.8, 49.3, 0]]),
   // What came with the van behind the mall.
   ...stand('pallet', 0.02, [[60.9, 46.4, 0]]), ...stand('larder', 0.02, [[60.2, 49.68, 180]]), ...stand('lockers', 0.02, [[53.4, 45.02, 0], [55, 45.02, 0]]),
   // Water on the roofs.

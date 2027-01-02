@@ -34,14 +34,15 @@ const show = (name: string): Promise<void> => page.evaluate((p) => {
   window.telepath!.draw();
 }, name);
 
-for (const name of ['title', 'pause', 'settings', 'controls', 'lab']) {
+for (const name of ['title', 'pause', 'powers', 'settings', 'controls', 'lab']) {
   await show(name);
   await shoot(name);
-  if (name !== 'settings') continue;
+  const tabs = { powers: 3, settings: 5 }[name];
+  if (!tabs) continue;
   // Each tab after the first.
-  for (let i = 1; i < 5; i++) {
+  for (let i = 1; i < tabs; i++) {
     await page.evaluate(() => window.telepath!.pages.turn(1));
-    await shoot(await page.evaluate(() => window.telepath!.pages.tab.toLowerCase()));
+    await shoot(`${name}-${i + 1}`);
   }
   await page.evaluate(() => window.telepath!.pages.turn(1));
 }

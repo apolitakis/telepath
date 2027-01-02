@@ -342,7 +342,7 @@ export function craterPaint(area: Area, spot: Spot, mile: StreetPaint | null): S
         float a = mix(veil, 1.0, whole);
         if (a < 0.004) discard;
         c = mix(thin * veil, c, whole);
-        gl_FragColor = vec4(hazedTo(c / a, far, -look) * a, a);
+        gl_FragColor = vec4(hazedAt(c / a, far, at) * a, a);
 
         // Under the ground's own skin it would be hidden by it, so what is down there says that it lies on top.
         vec3 shown = h > 0.0 ? at : vSheet3;

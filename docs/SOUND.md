@@ -59,6 +59,10 @@ Loudness can't show a wrong note: the lead once played an A for every note, and 
 
 `src/audio/finds.ts`. Each kind is heard within 24 meters, the three nearest at once: a music box plays a tune, a glove is a speed bag in triplets, a kite is paper in the wind, a watch ticks and a lantern is glass. Finding one answers in its own sound. A level adds three notes and a low swell, and a step change a chord that opens over the street. `npm run sounds -- keepsake arc shard` renders them. Nobody has listened yet.
 
+## Walls
+
+`src/audio/hoists.ts` makes window washers' cradles and glass elevators near you: a winch, rubber on wet glass, a hum that climbs with the speed, and two bells when the elevator stops. `npm run sounds -- wall`
+
 ## Guns
 
 Shots, slides, bolts and cases are cut from real recordings, all free of conditions (CC0, see `docs/CREDITS.md`). A listening study found that people prefer recorded gunshots to synthesized ones ([paper](https://core.ac.uk/download/77040887.pdf)), and the old synthesized guns agreed with it. They live on in `src/listen/old-guns.ts`, for the listening page only.

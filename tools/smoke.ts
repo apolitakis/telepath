@@ -168,6 +168,12 @@ async function onTheOtherMap(): Promise<void> {
     const { view, world } = window.telepath!;
     view.draw(world, { x: 68.5, y: 170, z: -159, yaw: 0.35, pitch: -0.09, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1], 100);
   });
+  // The build doesn't ask whether a shader works, and one that doesn't draws nothing and says nothing. Broken ground was gone for half a day that way.
+  const dead = await page.evaluate(() => {
+    const { renderer } = window.telepath!.view as unknown as { renderer: import('three').WebGLRenderer }, gl = renderer.getContext();
+    return (renderer.info.programs ?? []).map((p) => (p as unknown as { program: WebGLProgram }).program).filter((p) => !gl.getProgramParameter(p, gl.LINK_STATUS)).map((p) => (gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s) ?? '').join(' ').slice(0, 200));
+  });
+  problems.push(...dead.map((p) => `crossing: a shader doesn't work: ${p}`));
   problems.push(...[...new Set(seen)].map((p) => `crossing: ${p}`));
 }
 

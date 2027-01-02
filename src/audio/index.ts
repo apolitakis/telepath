@@ -1,3 +1,4 @@
+import { HoistSounds, type Hoist } from './hoists.ts';
 import { Engines, type Engine } from './engines.ts';
 import { Gate } from './gate.ts';
 import { Heat } from './heat.ts';
@@ -79,6 +80,8 @@ export interface Moment {
   trains?: readonly Train[];
   /** The cars on the road next to you, and the lights for people. */
   cars?: readonly Motor[];
+  /** Cradles and elevators on the walls next to you. */
+  hoists?: readonly Hoist[];
   crossing?: Crossing | null;
   /** The keepsakes near you that nobody has found. */
   relics?: readonly Relic[];
@@ -100,6 +103,7 @@ export class Sound {
   private engines: Engines | null = null;
   private rails: Rails | null = null;
   private roads: Roads | null = null;
+  private hoists: HoistSounds | null = null;
   private gale: Gale | null = null;
   private pouring: Pouring | null = null;
   private relics: Relics | null = null;
@@ -139,6 +143,7 @@ export class Sound {
       this.engines = new Engines(this.mixer);
       this.rails = new Rails(this.mixer);
       this.roads = new Roads(this.mixer);
+      this.hoists = new HoistSounds(this.mixer);
       this.gale = new Gale(this.mixer);
       this.pouring = new Pouring(this.mixer);
       this.relics = new Relics(this.mixer);
@@ -175,7 +180,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], crossing = null, relics = [], wind = 0, pour = 0, hue = null }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], crossing = null, relics = [], wind = 0, pour = 0, hue = null }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
@@ -204,6 +209,7 @@ export class Sound {
     this.rails?.update(trains, ears, dt);
     this.roads?.update(cars, crossing, ears, dt);
     this.relics?.update(relics, ears);
+    this.hoists?.update(hoists, ears, dt);
     this.gale?.update(wind, dt);
     this.pouring?.update(pour, hue, dt);
   }

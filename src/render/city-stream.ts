@@ -137,7 +137,7 @@ export class CityStream {
     }
     if (this.batch.length >= BATCH || (!next && this.batch.length)) {
       light.widen(this.batch);
-      this.parts.shore.lanterns(this.batch);
+      this.parts.shore.lanterns(this.batch, !this.later.length);
       this.batch = [];
     }
     return next !== undefined;

@@ -31,6 +31,8 @@ export class Shore {
   private readonly mirrored: ShaderMaterial;
   private readonly beams: InstancedMesh;
   private readonly places = new Map<Region, { all: Group; middle: Vector3 }>();
+  /** Plans whose street lamps aren't up yet. */
+  private waiting: Mile[] = [];
   private movers: Mover[] | null = null;
   private sparks: Points | null = null;
 
@@ -79,11 +81,14 @@ export class Shore {
     streak.frustumCulled = false;
     return [lamp, streak];
   }
-  /** The street lamps of some tiles as one sees them from far off, for good. */
-  lanterns(plans: readonly Mile[]): void {
-    const glows = plans.flatMap((p) => p.lamps).map(({ x, z, turn, color }): Glow => { const [u, v] = placed(x, z, turn, 0, 1.99); return { at: [u, 6.9, v], color, size: 1.25, every: -1 }; });
+  /** The street lamps of all tiles as one sees them from far off, for good, once the `last` ones are known. */
+  lanterns(plans: readonly Mile[], last: boolean): void {
+    this.waiting.push(...plans);
+    if (!last) return;
+    const glows = this.waiting.flatMap((p) => p.lamps).map(({ x, z, turn, color }): Glow => { const [u, v] = placed(x, z, turn, 0, 1.99); return { at: [u, 6.9, v], color, size: 1.25, every: -1 }; });
     const wet = glows.filter(({ at: [x, , z] }) => { const [i, j] = tileAt(x, z); return shore(x, z) < 45 || ([[-45, 0], [45, 0], [0, -45], [0, 45]] as const).some(([a, b]) => { const t = tileAt(x + a, z + b); return (t[0] !== i || t[1] !== j) && landAt(...t) === 'sea'; }); });
     if (glows.length) this.group.add(new Points(lampsOf(glows), this.lamps));
+    this.waiting = [];
     if (wet.length) { const streak = new Points(lampsOf(wet), this.mirrored); streak.frustumCulled = false; this.group.add(streak); }
   }
 
@@ -207,6 +212,8 @@ function surface(uniforms: Record<string, IUniform>, flat: boolean): ShaderMater
       void main() {
         int kind = int(vPaint.a + 0.5);
         vec3 tone = vPaint.rgb / 255.0, color = tone * tone * (0.7 + 0.3 * tone);
+        // Nothing out here is as clean as its paint was once. Lamps keep their color.
+        if (!(${is('lamp')} || ${is('blink')})) color = mix(vec3(dot(color, vec3(0.3, 0.59, 0.11))), color, 0.72);
         vec3 flatN = normalize(vN), n = flatN, v = normalize(cameraPosition - vWorld), glow = vec3(0.0);
         float far = distance(cameraPosition, vWorld), rough = 0.5, metal = 0.0, open = 1.0;
         vec2 fine = fwidth(vAlong);

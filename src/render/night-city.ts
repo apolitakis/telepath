@@ -93,7 +93,7 @@ export class NightCity {
       const shore = new Shore(renderer), lit = { lamps: [], houses: [], props: [], floods: SHINES, solids: [] } as unknown as Mile;
       light.add(lit, []);
       light.widen([around, lit]);
-      shore.lanterns([around]);
+      shore.lanterns([around], false);
       this.stream = new CityStream(renderer, area, { city, streets, traffic: this.traffic, light, far, shore }, ground);
       this.ground = this.stream.ground;
       this.lights = new Lights();

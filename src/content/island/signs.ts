@@ -1,4 +1,5 @@
 import type { IslandTile } from './index.ts';
+import { ENTRANCES } from './subway.ts';
 import { near, type Stretch } from './streets.ts';
 
 /** The plates on New York's poles: the names of the two streets of a corner, and which way a one-way street goes. */
@@ -45,10 +46,17 @@ function flag(x: number, y: number, z: number, own: Stretch, other: Stretch | un
   return { x: x + ux * (OFF + long / 2), y, z: z + uz * (OFF + long / 2), ux, uz, long, high };
 }
 
+/** The station's name on the board over the way in, as art/props/nysubway.py hangs it. */
+function nameOver(x: number, z: number, turn: number): Sign {
+  const t = (turn * Math.PI) / 180, name = ENTRANCES.find((e) => e[0] === x && e[1] === z)?.[3] ?? 'Subway';
+  return { x: x + Math.sin(t) * 1.59, y: 2.32, z: z + Math.cos(t) * 1.59, ux: Math.cos(t), uz: -Math.sin(t), kind: 'station', text: name, long: 1.76, high: 0.27 };
+}
+
 /** Every plate of a tile. */
 export function signsOf(t: IslandTile): Sign[] {
   const out: Sign[] = [];
-  for (const { file, at: [x, , z] } of t.props) {
+  for (const { file, at: [x, , z], turn } of t.props) {
+    if (file === 'nysubway') out.push(nameOver(x, z, turn));
     if (file !== 'nysignal' && file !== 'nysignalr') continue;
     const streets = cornerOf(x, z);
     streets.forEach((s, k) => {

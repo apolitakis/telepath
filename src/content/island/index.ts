@@ -2,6 +2,7 @@ import type { Prop } from '../night.ts';
 import type { Box } from '../shape.ts';
 import type { Lamp } from '../mile/plan.ts';
 import { footOf } from '../mile/plan.ts';
+import { ENTRANCES } from './subway.ts';
 import { CELL, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, WIDE, X0, Z0, type IslandAbout, type IslandMake } from './form.ts';
 
 export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type IslandMake } from './form.ts';
@@ -99,7 +100,7 @@ const FILES: Record<string, string> = {
   tree: 'tree', parktree: 'oldtree', lamp: 'nylamp', signal: 'nysignal', hydrant: 'hydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'bin', busstop: 'busstop', bollard: 'bollard',
   shelter: 'shelter', postbox: 'postbox', booth: 'booth', charger: 'charger', newsboxes: 'newsboxes', vending: 'vending',
 };
-export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr'])];
+export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr', 'nysubway'])];
 /** A signal whose arm reaches along the avenues' way stands over a side street, and shows red while the avenue has green. */
 const signalOf = (turn: number): string => (Math.abs(Math.sin((turn * Math.PI) / 180)) > 0.7 ? 'nysignalr' : 'nysignal');
 const LAMP = 0xffc98a;
@@ -137,6 +138,7 @@ function unpack(i: number, j: number, t: number): IslandTile {
     if (what === 'lamp') lamps.push({ x: x * STEP, z: z * STEP, turn, color: LAMP, head: LAMP_HEAD });
     if (file) props.push({ file: what === 'signal' ? signalOf(turn) : file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
   }
+  for (const [x, z, turn] of ENTRANCES) if (tileOf(x, z)[0] === i && tileOf(x, z)[1] === j) props.push({ file: 'nysubway', at: [x, 0, z], turn });
   return { i, j, x0: X0 + i * TILE, z0: Z0 + j * TILE, x1: X0 + (i + 1) * TILE, z1: Z0 + (j + 1) * TILE, pieces, houses, props, lamps };
 
   function houseAt(h: number): IslandHouse {

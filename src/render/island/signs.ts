@@ -54,6 +54,8 @@ function paint(pen: CanvasRenderingContext2D, { kind, text, way, wide }: Row, y:
   pen.fillText(text, wide / 2, y + ROW / 2 + (station ? 4 : 3), wide - 22);
 }
 
+/** How far the letters stand off the middle of their board. A station's has a board in its model, which the lighter model bends a little. */
+const off = (s: Sign): number => (s.kind === 'station' ? 0.016 : 0.006);
 const black = { value: new Color(0, 0, 0) };
 
 export function signsMesh(signs: readonly Sign[]): { mesh: Mesh; gone: () => void } | null {
@@ -94,7 +96,7 @@ export function signsMesh(signs: readonly Sign[]): { mesh: Mesh; gone: () => voi
   faces.forEach(({ s, nx, nz, rx, rz, row }, i) => {
     const u = rows[row].wide / WIDE, v0 = 1 - (row + 1) / rows.length, v1 = 1 - row / rows.length;
     [[-1, -1, 0, v0], [1, -1, u, v0], [1, 1, u, v1], [-1, 1, 0, v1]].forEach(([a, b, q, r], k) => {
-      position.set([s.x + (rx * a * s.long) / 2 + nx * 0.006, s.y + (b * s.high) / 2, s.z + (rz * a * s.long) / 2 + nz * 0.006], (i * 4 + k) * 3);
+      position.set([s.x + (rx * a * s.long) / 2 + nx * off(s), s.y + (b * s.high) / 2, s.z + (rz * a * s.long) / 2 + nz * off(s)], (i * 4 + k) * 3);
       normal.set([nx, 0, nz], (i * 4 + k) * 3);
       uv.set([q, r], (i * 4 + k) * 2);
     });

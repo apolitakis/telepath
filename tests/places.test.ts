@@ -16,6 +16,11 @@ describe('parks and squares', () => {
       expect(out, `${p.kind} of ${theme} at ${x0.toFixed(0)}, ${z0.toFixed(0)}`).toBeLessThan(0.3);
     }
   });
+  it('keeps every thing on its own land', () => {
+    for (const { at: [x0, z0, x1, z1], props, theme } of places) for (const { file, at: [x, , z] } of props) {
+      expect(Math.min(x - x0, x1 - x, z - z0, z1 - z), `${file} of ${theme} at ${x0.toFixed(0)}, ${z0.toFixed(0)}`).toBeGreaterThan(0.3);
+    }
+  });
   it('draws them with no broken numbers', () => {
     const seen = new Set<string>();
     for (const p of places) {

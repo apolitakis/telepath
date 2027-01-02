@@ -399,3 +399,10 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Towers around them are lower,** within 300 meters, so that they can be seen from the street and the air
 - **Skyline, the time trial, is 3 to 4 seconds shorter for each medal,** because lower neighbors make it faster
 - **No Off in their setting.** They would still be solid, and nobody should fly into a tower they can't see
+
+## 2 January 2027: what the crossing has, in the whole city
+
+- **19 more kinds of things on sidewalks and in alleys, and no new file.** The detailed props of the crossing stood on one map corner out of 576. Now a district gets those that fit it: claw machines and meal tickets in Kagura, fish tanks, stone lanterns and New Year pines in Lower Town, jars of memories in Old Battery, a fridge and a bookshelf for everybody in High Garden, pallets in the Ironworks
+- **Parks, shrines, markets and playgrounds got theirs too,** in `src/content/mile/places.ts`: wishing walls where three wire fences stood for them, rows of stone men, moles to ride, fortune tellers at the gates, a whole row of machines at the fairground
+- **Tents only where an alley is wider than three meters.** Kagura's and Lower Town's are one meter wide
+- Undo in the tables of `src/content/city/sidewalks.ts` and in `places.ts`

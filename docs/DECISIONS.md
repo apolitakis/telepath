@@ -322,6 +322,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **What people keep up there, not only machines:** homing pigeons, vegetables in fish boxes, washing, a tent of foil for somebody who wants to dream unheard
 - **Real cooling towers replace three boxes with slits.** Two lattice masts have cupboards that say Now listening
 
+## 2 January 2027: the parking house
+
+- **The garage comes after the roofs,** since it had cars and little else. Six things: a drum kit and its amplifiers, a charging post, a machine that takes money, a car under a cloth and a robot that washes the floor
+- **A band rehearses in two parking bays,** with towels on the drums and a pillow in the kick, so that nobody hears. Its name is The Quiet Loud. It's the strange one of the six, and the reason to walk up to level 1
+- **Screens say what they are for in both languages,** and light what stands before them, since the garage is the darkest place of the crossing
+
 ## 2 January 2027: a limit for video memory
 
 - **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near

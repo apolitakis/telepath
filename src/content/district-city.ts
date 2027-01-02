@@ -112,6 +112,10 @@ const SHINES: readonly Shine[] = [
     const [[u, v], [p, q]] = [placed(x, z, turn, -0.95, 0.12), placed(x, z, turn, 0.02, -0.3)];
     return [{ at: [u, y + 1.49, v], size: [0.5, 0.16], way: turn + 28, color: 0xfff0d0, power: 26, kind: 'box', own: true }, { at: [p, y + 0.34, q], size: [0.6, 0.56], way: turn, color: 0x8affc0, power: 3, kind: 'box', own: true }];
   }),
+  // In the parking house: the screens of the chargers and of the machine that wants money, and the robot's face.
+  ...STOOD.filter((q) => q.file === 'charger').flatMap(({ x, y, z, turn }): Shine[] => { const [u, v] = placed(x, z, turn, 0, -0.15); return [{ at: [u, y + 1.33, v], size: [0.23, 0.26], way: turn + 180, color: 0x6ab8e8, power: 2.5, kind: 'box', own: true }, { at: [u, y + 1.555, v], size: [0.3, 0.05], way: turn + 180, color: 0x35c8ff, power: 5, kind: 'box', own: true }]; }),
+  ...STOOD.filter((q) => q.file === 'paystation').flatMap(({ x, y, z, turn }): Shine[] => { const [u, v] = placed(x, z, turn, 0, -0.3); return [{ at: [u, y + 1.73, v], size: [0.6, 0.15], way: turn + 180, color: 0xff6a58, power: 5, kind: 'box', own: true }]; }),
+  ...STOOD.filter((q) => q.file === 'scrubber').map(({ x, y, z, turn }): Shine => { const [u, v] = placed(x, z, turn, 0, -0.56); return { at: [u, y + 0.6, v], size: [0.33, 0.12], way: turn + 180, color: 0x8ff6ff, power: 1.5, kind: 'box', own: true }; }),
   // The lamp in the tent of foil, and the red ones on top of the masts.
   ...STOOD.filter((q) => q.file === 'quiettent').map(({ x, y, z, turn }): Shine => { const [u, v] = placed(x, z, turn, -0.38, -0.45); return { ...lamp(u, y + 0.42, v, 0xffb060, 9, 0.16, 0.16), own: true }; }),
   ...STOOD.filter((q) => q.file === 'mast').map(({ x, y, z }): Shine => ({ ...lamp(x, y + 6.3, z, 0xff3020, 7, 0.12, 0.12), own: true })),

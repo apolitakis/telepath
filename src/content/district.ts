@@ -481,6 +481,7 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   lampwall: [0.81, 2.34, 0, 0.44], sweets: [0.81, 2.34, 0, 0.44], hatwall: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], kioskwall: [0.81, 2.34, 0, 0.44], fishtank: [0.75, 1.53, 0, 0.56], records: [0.58, 0.98, 0, 0.74],
   roofbar: [1.53, 1.1, -0.37, 0.44], worksite: [1.25, 0.6, -0.62, 0.62], beertable: [0.55, 0.73, -0.55, 0.55],
   pigeonloft: [1.1, 2.1, -0.75, 0.75], roofgarden: [1.3, 0.8, -0.5, 0.5], quiettent: [1.1, 1.4, -0.9, 1], laundry: [1.6, 2, -0.3, 0.3], coolingtower: [1.5, 2.2, -1.2, 1.1], mast: [0.75, 1.1, -0.75, 0.75],
+  drumkit: [0.75, 1, -0.6, 0.35], amps: [1.25, 0.85, -0.25, 0.3], charger: [0.42, 1.66, -0.26, 0.26], paystation: [0.5, 1.84, -0.35, 0.3], scrubber: [0.36, 0.8, -0.55, 0.55], covercar: [0.8, 1, -1.7, 1.7],
 };
 const parked = (y: number, list: readonly (readonly [n: number, south: 0 | 1, file?: string])[]): Stood[] => list.map(([n, south, file = 'taxi']) => ({ file, x: -44 + 2.72 * (n + 0.5), y, z: south ? 45 : 15, turn: south ? 180 : 0 }));
 /** The mechanic's corner on the garage's first floor: two posts that hold a car in the air, and how high its wheels hang. */
@@ -519,6 +520,9 @@ export const STOOD: readonly Stood[] = [
   // What else a garage collects: cabinets that swap batteries, drinks, lockers, a red bottle at every other post.
   ...stand('battery', 0.02, [[-43.95, 38.4, 90], [-43.95, 39.8, 90]]), ...stand('vending', 0.02, [[-43.95, 41.2, 90]]), ...stand('lockers', WALK, [[-43.95, 38, 90], [-43.95, 39.6, 90]]), ...stand('vending', WALK, [[-43.95, 41.3, 90], [-43.95, 42.4, 90]]),
   ...[0.02, 2.7, WALK].flatMap((y) => stand('extinguisher', y, [[-33.72, 24, 90], [-24.48, 36.4, -90]])), ...stand('wreck', WALK, [[-43.5, 21.5, 4], [-42.9, 22.2, -8]]), ...stand('cone', WALK, [[-26.4, 27.2, 10], [-26.3, 32.8, 50]]), ...stand('scooter', 0.02, [0, 1, 2, 3].map((i) => [-31.6 - i * 0.95, 40.6, 180])),
+  // A band rehearses in two bays, as quietly as it can. Posts where cars drink, a machine that wants money, a robot that washes the floor, and two cars nobody has come back for.
+  ...stand('drumkit', 2.7, [[-26.5, 14.7, 180]]), ...stand('amps', 2.7, [[-29.4, 14.3, 180]]), ...stand('charger', 0.02, [[-22.24, 12.8, 180]]), ...stand('charger', 2.7, [[-16.8, 47.2, 0]]), ...stand('paystation', 0.02, [[-15.3, 33.2, 90]]),
+  ...stand('scrubber', WALK, [[-20.5, 21.5, 35]]), ...stand('covercar', WALK, [[-29.04, 45, 180]]), ...stand('covercar', 0.02, [[-34.48, 15, 0]]),
   // Vans whose drivers will be right back.
   { file: 'van', x: 20, y: ROAD, z: -4.3, turn: 90 }, { file: 'van', x: -52, y: ROAD, z: -4.3, turn: 90 }, { file: 'van', x: 5.6, y: ROAD, z: -29.5, turn: 0 }, { file: 'van', x: -5.6, y: ROAD, z: 31, turn: 180 }, { file: 'van', x: 64, y: 0, z: -30, turn: 180 }, { file: 'van', x: -15, y: 0, z: -36, turn: 90 }, { file: 'van', x: 56, y: 0, z: 48, turn: 90 }, { file: 'van', x: -18.16, y: 0.02, z: 45, turn: 180 },
   // Drinks, by twos and threes.
@@ -575,7 +579,7 @@ export const STOOD: readonly Stood[] = [
 /** What light goes around. */
 const THIN = new Set(['scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher', 'foodtable1', 'foodtable2', 'moleride', 'laundry', 'mast', 'quiettent', 'viewer', 'walkpost', 'fortune', 'busker']);
 /** The cabin on top of each car: half as wide, from where to where, and how high above the ground it ends. */
-const CABIN: Record<string, readonly [half: number, back: number, front: number, high: number]> = { taxi: [0.7, -1.5, 0.9, 1.5], kei: [0.6, -1.5, 0.75, 1.52], coupe: [0.62, -1.6, 0.8, 1.22] };
+const CABIN: Record<string, readonly [half: number, back: number, front: number, high: number]> = { taxi: [0.7, -1.5, 0.9, 1.5], kei: [0.6, -1.5, 0.75, 1.52], coupe: [0.62, -1.6, 0.8, 1.22], covercar: [0.62, -1.5, 0.75, 1.55] };
 const stoodIn = ({ file, x, y, z, turn }: Stood): Box[] => {
   if (file === 'lift') return [-1, 1].map((i) => box(x + i * 1.345 - 0.125, y, z - 0.15, x + i * 1.345 + 0.125, y + 2.32, z + 0.15, 'metal', { hidden: true }));
   const [w, h, back, front] = FOOT[file];

@@ -7,7 +7,7 @@ from kit import ball, bend, move, rot_x, rot_y, rot_z
 from registry import BLUE, INK, PALE, plate
 
 EYES = [((-1.5, 1.7, -2.7), (0, 1.25, 0), 48), ((-0.25, 1.75, -1.25), (0, 1.65, 0), 46), ((0.7, 1.15, -1.2), (0.05, 0.85, 0), 46)]
-FLOORS = [('28', '館長室', 'Director', 'どなたか不明 Unknown'), ('21', '国の記憶', 'The nation', '要許可 By permit'), ('14', '約束', 'Promises', '時効あり They expire'), ('9', '夢', 'Dreams', '夜間のみ Nights only'), ('7', '', '', ''), ('5', '初恋', 'First loves', '行列 Expect a queue'), ('3', '母の味', "Mothers' cooking", '試食可 With samples'), ('2', '個人の部', 'Your own', '閲覧席 Listening desks'), ('1', '受付・届出', 'Reception', '現在地 You are here'), ('B1', '忘れ物', 'Lost things', ''), ('B4', '忘却', 'Oblivion', '下りのみ Down only')]
+FLOORS = [('28', '館長室', 'Director', 'どなたか不明 Unknown'), ('21', '国の記憶', 'The nation', '要許可 By permit'), ('14', '約束', 'Promises', '時効あり They expire'), ('9', '夢', 'Dreams', '夜間のみ Nights only'), ('7', '', '', ''), ('5', '初恋', 'First loves', '行列 Expect a queue'), ('3', '母の味', "Mothers' cooking", '試食可 With samples'), ('2', '個人の部', 'Your own', '閲覧席 Listening desks'), ('1', '受付', 'Reception', '現在地 You are here'), ('B1', '忘れ物', 'Lost things', ''), ('B4', '忘却', 'Oblivion', '下りのみ Down only')]
 
 
 def floors(d, w, h):

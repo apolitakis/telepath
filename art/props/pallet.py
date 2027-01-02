@@ -72,7 +72,7 @@ def fill(me, w):
         # a wall clock, face up against the box, that stopped when it was handed in
         with w.push(move(0, 0.165, 0.06) @ rot_x(-70)):
             w.lathe('wood#5e381c', m_.soft([(0, -0.03), (0.150, -0.03), (0.170, -0.015), (0.170, 0.020), (0.150, 0.030)], 1), 52); w.lathe('brass', [(0.152, 0.026), (0.146, 0.034), (0.138, 0.028)], 52)
-            with w.push(rot_x(-90)):
+            with w.push(rot_x(-90) @ rot_z(162)):
                 me.sign(w, (0, 0, 0.0), 0.28, 0.28, dial, face='+z', rough=0.3, mat='plate#f0e8d4', thick=0.028, disc=True)
         w.box('cloth#6a7a9a', -0.17, 0, -0.17, 0.19, 0.030, 0.13, 0.012); w.box('cloth#5a6a8a', -0.15, 0.026, -0.14, 0.13, 0.050, 0.12, 0.012)
     # film wound around the back half, and a strap with its buckle

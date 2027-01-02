@@ -1,5 +1,7 @@
 # The Registry
 
+Its name on signs is 記憶登記所, short 登記所.
+
 The hall at the crossing where a city hands in what it remembers, half town hall, half airport. Fronts toward -z, origin on the floor. Black and brushed steel, pale stone, the blue of its lamps. Brass for anything that touches a memory, as at the Memory Bank (`memorybank.md`), and nowhere else.
 
 | Thing | From life | Its joke |

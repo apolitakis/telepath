@@ -27,5 +27,5 @@ def folder(w, wide, high, deep, tone):
 
 def carton(me, w, a, h, b, name, tone='#a8855a'):
     """A box of brown card with tape and a label at -z, its foot at the origin."""
-    w.box('paper' + tone, -a / 2, 0, -b / 2, a / 2, h, b / 2, 0.004); w.box('paper#c8b48a', -0.025, h - 0.0005, -b / 2 - 0.0008, 0.025, h + 0.0008, b / 2 + 0.0008, 0); w.box('paper#c8b48a', -0.025, h * 0.72, -b / 2 - 0.0009, 0.025, h, -b / 2, 0)
+    w.box('carton' + tone, -a / 2, 0, -b / 2, a / 2, h, b / 2, 0.004); w.box('dot#c2a878', -0.025, h - 0.0005, -b / 2 - 0.0008, 0.025, h + 0.0008, b / 2 + 0.0008, 0); w.box('dot#c2a878', -0.025, h * 0.72, -b / 2 - 0.0009, 0.025, h, -b / 2, 0)
     plate(me, w, (a * 0.22, h * 0.40, -b / 2 - 0.0002), min(a * 0.44, 0.17), min(h * 0.42, 0.10), [(name[0], 0.08, 0.42, INK, 800), (name[1], 0.60, 0.26, INK, 600)], '#eee8d8')

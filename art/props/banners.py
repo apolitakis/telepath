@@ -10,7 +10,7 @@ EYES = [((-1.9, 1.3, -4.4), (0, 1.5, 0), 46), ((0.9, 1.3, -1.7), (1.3, 1.55, 0),
 THREE = [
     (1.33, '#27358c', '#f2f2f6', '#aab4ff', '憶', '記憶は街の灯り', ['Memory keeps', 'the lights on']),
     (0.0, '#e4e2dc', '#16181e', '#c8401c', '返', '必ずお返しします', ['Every memory', 'comes back']),
-    (-1.33, '#b8401c', '#fbf3ea', '#ffd2b0', '忘', '忘れる前に登録を', ['Register before', 'you forget']),
+    (-1.33, '#b8401c', '#fbf3ea', '#ffd2b0', '忘', '忘れる前に登記を', ['Register before', 'you forget']),
 ]
 
 
@@ -77,7 +77,7 @@ def fill(me, w):
         for y in (TOP - 0.036, foot + 0.042):
             for x in np.arange(-WIDE / 2 + 0.02, WIDE / 2 - 0.01, 0.034):
                 z = float(np.interp(0.5 - x / WIDE, u, Z[np.argmin(np.abs(Y[:, 0] - y))])); w.box('cloth' + soft, x0 + x, y - 0.0012, z - 0.0016, x0 + x + 0.018, y + 0.0012, z + 0.0005, 0)
-        me.prints.append((w.at @ move(x0, foot + TALL / 2, -0.07) @ rot_y(180), WIDE, TALL, print_(ground, ink, soft, big, down, english, '記憶登録所 · The Registry')))
+        me.prints.append((w.at @ move(x0, foot + TALL / 2, -0.07) @ rot_y(180), WIDE, TALL, print_(ground, ink, soft, big, down, english, '記憶登記所 · The Registry')))
         # the cord that keeps the lower rod from swinging
         for s in (-1, 1):
             w.tube('cloth#2a2c32', [(x0 + s * 0.585, foot + 0.014, -0.050), (x0 + s * 0.587, foot - 0.02, -0.02), (x0 + s * 0.585, foot - 0.03, -0.003)], 0.0022, 6)

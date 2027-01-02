@@ -141,7 +141,7 @@ export function craterPaint(area: Area, spot: Spot, mile: StreetPaint | null): S
       void main() {
         vec2 k = position.xy * 0.5 + 0.5;
         vSheet3 = facing * dot(blow, facing) + along * mix(edges.x, edges.z, k.x) + across * mix(edges.y, edges.w, k.y);
-        gl_Position = projectionMatrix * viewMatrix * vec4(vSheet3, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vSheet3 - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform mat4 projectionMatrix;
@@ -346,7 +346,7 @@ export function craterPaint(area: Area, spot: Spot, mile: StreetPaint | null): S
 
         // Under the ground's own skin it would be hidden by it, so what is down there says that it lies on top.
         vec3 shown = h > 0.0 ? at : vSheet3;
-        vec4 clip = projectionMatrix * viewMatrix * vec4(shown - ray * (0.004 + far * 0.0012), 1.0);
+        vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * (shown - ray * (0.004 + far * 0.0012) - cameraPosition), 1.0);
         gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
       }`,
   });

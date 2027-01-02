@@ -4,6 +4,8 @@
 
 **Growth:** in the main city powers start weak and grow with 1,331 Keepsakes, and each changes in kind at level 10: `docs/GROWTH.md`. Waiting for Alex's hands: the pace until Flight
 
+**Story:** act one by Alex's premise, as calls on screen with a silhouette in the corner. Mako, Hale and Hato react to witnesses, wanted levels, Keepsakes, markers, flight and being knocked out. It runs up to Mako's promise. The apartment, The Vault and the fight have their words and wait for their places. Cast, outline and how to add a call: `docs/STORY.md`
+
 **Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`
 
 **Streets:** cars drive in the square mile and stop at red, and everybody on foot crosses at once. How it works: Cars, lights and people at the curb in `docs/WORLD.md`
@@ -80,6 +82,7 @@ That thread looks at the document `play/last` in the page's database first. The 
 
 One version of it holds 256 MiB, all files together, and refuses a publish that goes over. Alex's rule is to add detail and not to worry about file size, so make room without taking detail away. `npm run build` says how much is left.
 
+- **More room, ready to use once the page allows it:** the page has a store of its own with 1 GB. `node tools/store.ts` says which large models to upload there, and `node tools/store.ts move` takes them out of `dist` and tells the page where they are, after which 139 MB are free (2 January). Tried in a browser here with a pretend store. Only the real page can say whether it lets the game read from there, and the answer comes in `play/store`. Only the thread that updates the page does this, and nothing in the game changes for anybody else
 - Publish files from `dist`, never from `public`: models there are squeezed to about half
 - The recordings are FLAC, a third of the WAV, sample for sample
 - The build packs the light in `light` by a third more, to the last bit the same. The files in `public` stay plain KTX2

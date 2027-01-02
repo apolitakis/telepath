@@ -563,7 +563,7 @@ export class View {
     this.sparks.update(seconds, this.hands.left.palm(new Vector3()), this.hands.right.palm(new Vector3()));
     this.stands.update(world, this.camera, passed, seconds);
     this.skin(world);
-    this.thoughts.update(world, this.crowd, this.camera, passed, seconds, this.listen);
+    this.thoughts.update(world, this.crowd, this.camera, passed, seconds, this.listen, this.settings.known > 0);
     const { mood } = this.finish;
     // In slow time the look of it takes the place of the listening one.
     const { slow } = world.powers;

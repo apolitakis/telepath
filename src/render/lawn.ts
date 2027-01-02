@@ -61,7 +61,7 @@ export class Lawn {
           p.z += bend * (soft(root * 0.35 + vec2(7.0, time * 0.6)) - 0.5);
           vPlace = vec3(root.x, 0.1, root.y) + p;
           vBlade = vec2(position.y, fract(spot.w * 7.13 + spot.z));
-          gl_Position = high < 0.008 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+          gl_Position = high < 0.008 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vPlace;

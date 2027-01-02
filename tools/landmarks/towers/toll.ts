@@ -116,14 +116,14 @@ function ramp(m: Mason): void {
 function toll(m: Mason): void {
   const y = ROAD, X = 20.4;
   m.section('toll', 400, 0.8, () => {
-    m.use('asphalt', 0x3c3c40, { kind: 'wet', dirt: 0.3 }).plate(rect(-X, -LANE, X, LANE), y);
+    m.use('asphalt', 0x3c3c40, { kind: 'wet', dirt: 0.3 }).plate(rect(-X, -LANE, X, LANE), y - 0.02);
     for (const s of [-1, 1]) {
       const wall = (y0: number, y1: number): void => { const [a, b, c, d]: P3[] = [[-X, y0, s * LANE], [X, y0, s * LANE], [X, y1, s * LANE], [-X, y1, s * LANE]]; m.quad(...((s > 0 ? [b, a, d, c] : [a, b, c, d]) as [P3, P3, P3, P3])); };
       m.use('tiles', 0xd8d4c8, { dirt: 0.3 }); wall(y, y + 2.5); m.use('tiles', 0xc8581c, { dirt: 0.2 }); wall(y + 2.5, y + 2.9); m.use('rawConcrete', 0x8c8880, { dirt: 0.5 }); wall(y + 2.9, OVER - 1.1);
       m.use('rawConcrete', 0x8c8880, { dirt: 0.5 }).box(-X, y, s * LANE, X, y + 0.25, s * (LANE - 0.9), 0.03, 'y');
       m.light(SODIUM, 3, 2).box(-X, y + 3.02, s * (LANE - 0.08), X, y + 3.1, s * LANE, 0);
     }
-    m.use('rawConcrete', 0x7c7870, { dirt: 0.5 }).plate(rect(-X, -LANE, X, LANE), OVER - 1.1, [], false);
+    m.use('rawConcrete', 0x7c7870, { dirt: 0.5 }).plate(rect(-X, -LANE, X, LANE), OVER - 1.13, [], false);
     // Beams, pipes and lamps under the ceiling.
     for (let x = -18; x <= 18; x += 4) m.use('rawConcrete', 0x8c8880, { dirt: 0.4 }).box(x - 0.25, OVER - 1.7, -LANE, x + 0.25, OVER - 1.1, LANE, 0.02, 'Y');
     m.use('painted', 0x8a3a20, { dirt: 0.3 }).tube([[-X, OVER - 1.9, -5.9], [X, OVER - 1.9, -5.9]], 0.11, 10).tube([[-X, OVER - 1.95, -5.5], [X, OVER - 1.95, -5.5]], 0.07, 8); m.use('steel', 0xa0a4a6).tube([[-X, OVER - 2, 5.7], [X, OVER - 2, 5.7]], 0.28, 14);

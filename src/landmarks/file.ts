@@ -9,7 +9,7 @@ export interface About {
   parts: { name: string; reach: number; many: number; far: 'same' | 'own' | 'none'; size: number; mid: V3 }[];
   volumes: Volume[];
   /** `round` ones follow a closed path and look where they go. */
-  movers: { part: string; path: V3[]; seconds: number; phase: number; turn: number; round?: boolean; tint?: number }[];
+  movers: { part: string; path: V3[]; seconds: number; phase: number; turn: number; round?: boolean; still?: boolean; tint?: number }[];
   /** Who stands there: which of the city's people, where, and which way they look in degrees. */
   people: { who: string; at: V3; turn: number }[];
 }

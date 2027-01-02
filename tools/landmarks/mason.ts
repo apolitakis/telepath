@@ -56,7 +56,7 @@ export interface Part { name: string; near: Shape; far: Shape | null; /** Meters
 export interface Copy { part: string; at: Matrix4; tint: number; seed: number }
 export interface Section { name: string; shape: Shape; /** How close the eye has to be to see it. */ reach: number }
 /** Something that goes up and down or along, all day. */
-export interface Mover { part: string; path: P3[]; seconds: number; phase: number; turn: number; /** Follows a closed path at one speed and looks where it goes, along +z. */ round?: boolean; tint?: number }
+export interface Mover { part: string; path: P3[]; seconds: number; phase: number; turn: number; /** Follows a closed path at one speed and looks where it goes, along +z. */ round?: boolean; /** Goes round without turning, like the cars of a big wheel. */ still?: boolean; tint?: number }
 
 export class Mason {
   readonly sections: Section[] = [];

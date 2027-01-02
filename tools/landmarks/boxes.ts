@@ -25,7 +25,7 @@ const FILLED: Record<string, readonly (readonly number[])[]> = {
   hung: [[-18, 144], [0, 176], [18, 112]].flatMap(([mid, top]) => [[27.6, 3.8, mid - 7.4, 32.8, top, mid + 7.6], [-32.8, 3.8, mid - 7.6, -27.6, top, mid + 7.4]]),
 };
 /** Where a tower is open steelwork: between these heights, walls are as fine as half a meter. */
-const COARSE: Record<string, readonly (readonly [from: number, to: number])[]> = { hung: [[62, 190]], ship: [[14, 183]], sail: [[12, 174]], forest: [[6, 51], [58, 87], [95, 144]], toll: [[2, 24]], pair: [[14, 98], [116, 282]], willow: [[12, 104], [152, 238], [256, 346]] };
+const COARSE: Record<string, readonly (readonly [from: number, to: number])[]> = { well: [[13, 56], [70, 99.5], [113, 139.75], [153, 177]], hung: [[62, 190]], ship: [[14, 183]], sail: [[12, 174]], forest: [[6, 51], [58, 87], [95, 144]], toll: [[2, 24]], pair: [[14, 98], [116, 282]], willow: [[12, 104], [152, 238], [256, 346]] };
 /** Things of many small pieces, as a few blocks. */
 const PLAIN: Record<string, readonly (readonly number[])[]> = { crane: [[-1.4, 0, -1.4, 1.4, 1.6, 1.4], [-0.9, 1.6, -0.6, 0.9, 4.6, 2.1]], desk: [[-0.9, 0, -0.4, 0.9, 0.78, 0.4]] };
 /** Parts that give way, revolving doors among them, and those that are only a stem for whoever walks into them. */

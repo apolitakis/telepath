@@ -6,11 +6,26 @@ import { hasDot, hasLantern, letters, mix, roof, smooth } from '../sketch.ts';
 /** After Fushimi Inari in Kyoto and the gate in the sea at Itsukushima: gate after gate after gate, up a hill and out into a lake. */
 const RED = 0xd8361c, WARM = 0xffb060, TEAL = 0x60e0d0;
 const HX = -6, HZ = -24, PEAK = 34;
-const hill = (x: number, z: number): number => { const d = Math.hypot((x - HX) / 1.12, z - HZ), a = Math.atan2(z - HZ, x - HX); return PEAK * (1 - smooth((d - 7) / (55 + 5 * Math.sin(a * 3)))) + 0.1; };
+const raw = (x: number, z: number): number => { const d = Math.hypot((x - HX) / 1.12, z - HZ), a = Math.atan2(z - HZ, x - HX); return PEAK * (1 - smooth((d - 7) / (55 + 5 * Math.sin(a * 3)))) + 0.1; };
 /** The lake in front of the hill, and how far a place is from its shore. */
 const shore = (x: number, z: number): number => Math.hypot((x - 8) / 1.9, (z - 54) / 1) - 27 - 2.4 * Math.sin(x * 0.09) - 1.4 * Math.sin(x * 0.21 + 1);
 /** The way up: twice around the hill. */
 const way = (t: number): P2 => { const a = 1.9 + t * Math.PI * 2 * 2.4, r = mix(61, 6, t ** 0.92); return [HX + Math.cos(a) * r * 1.1, HZ + Math.sin(a) * r * 0.9]; };
+/** The path in pieces of a third of a meter, each with its height: a few steps smoothed out, and never down again. */
+export const PATH = ((): readonly P3[] => {
+  const many = 1600, list = Array.from({ length: many + 1 }, (_, k): P2 => way(k / many)), high = list.map((p) => raw(...p));
+  let top = 0;
+  const rising = high.map((h) => (top = Math.max(top, h)));
+  return list.map(([x, z], k): P3 => { let sum = 0, n = 0; for (let j = Math.max(0, k - 24); j <= Math.min(many, k + 24); j++) { sum += rising[j]; n++; } return [x, sum / n, z]; });
+})();
+/** The hill, cut level where the path runs. */
+const hill = (x: number, z: number): number => {
+  const h = raw(x, z);
+  let near = 1e9, at = 0;
+  for (let k = 0; k < PATH.length; k += 4) { const d = (PATH[k][0] - x) ** 2 + (PATH[k][2] - z) ** 2; if (d < near) [near, at] = [d, k]; }
+  for (let k = Math.max(0, at - 3); k <= Math.min(PATH.length - 1, at + 3); k++) { const d = (PATH[k][0] - x) ** 2 + (PATH[k][2] - z) ** 2; if (d < near) [near, at] = [d, k]; }
+  return mix(PATH[at][1], h, smooth((Math.sqrt(near) - 2.1) / 2.6));
+};
 
 export function build(m: Mason): void {
   m.pen.dirt = 0.3;
@@ -35,7 +50,7 @@ export function build(m: Mason): void {
 
 function ground(m: Mason): void {
   m.section('ground', 1e9, 3, () => {
-    const N = 60, S = 3;
+    const N = 120, S = 1.5;
     m.use('grass', 0x4a5c36, { dirt: 0.25 });
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]): P3 => { const [x, z] = [(a - N / 2) * S, (b - N / 2) * S]; return [x, hill(x, z) - 1.6 * smooth(-shore(x, z) / 5), z]; }); m.quad(p[3], p[2], p[1], p[0]); }
   });
@@ -44,13 +59,13 @@ function ground(m: Mason): void {
 }
 
 function path(m: Mason): void {
-  const at = (t: number): P3 => { const [x, z] = way(t); return [x, hill(x, z) + 0.22, z]; };
+  const at = (t: number): P3 => { const k = Math.min(1, t) * (PATH.length - 1), i = Math.min(PATH.length - 2, Math.floor(k)), [a, b] = [PATH[i], PATH[i + 1]]; return [mix(a[0], b[0], k - i), mix(a[1], b[1], k - i) + 0.12, mix(a[2], b[2], k - i)]; };
   m.section('path', 1e9, 2, () => {
-    const l: P3[] = [], r: P3[] = []; for (let k = 0; k <= 260; k++) { const a = at(k / 260), b = at(Math.min(1, k / 260) + 0.001), d = Math.hypot(b[0] - a[0], b[2] - a[2]), [nx, nz] = [-(b[2] - a[2]) / d, (b[0] - a[0]) / d]; l.push([a[0] + nx * 1.5, a[1], a[2] + nz * 1.5]); r.push([a[0] - nx * 1.5, a[1], a[2] - nz * 1.5]); }
+    const l: P3[] = [], r: P3[] = []; for (let k = 0; k <= 260; k++) { const t = Math.min(0.998, k / 260), a = at(t), b = at(t + 0.001), d = Math.hypot(b[0] - a[0], b[2] - a[2]), [nx, nz] = [-(b[2] - a[2]) / d, (b[0] - a[0]) / d]; l.push([a[0] + nx * 1.5, a[1], a[2] + nz * 1.5]); r.push([a[0] - nx * 1.5, a[1], a[2] - nz * 1.5]); }
     m.use('granite', 0x8c8a82, { dirt: 0.5, kind: 'wet' }); strip(m, l, r);
   });
   let long = 0, last = at(0), since = 9; let n = 0;
-  for (let k = 1; k <= 6000; k++) { const p = at(k / 6000); const d = Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]); long += d; since += d; const b = at(Math.min(1, k / 6000 + 0.002)); const turn = (Math.atan2(b[0] - p[0], b[2] - p[2]) * 180) / Math.PI; last = p; const gap = (Math.floor(long / 38) % 4 === 3) ? 4.2 : 0.95; if (since > gap && k < 5920) { since = 0; n++; m.copy('gate', p[0], p[1] - 0.1, p[2], turn, 0xffffff); if (n % 5 === 0) m.copy('lantern', p[0], p[1] + 2.2, p[2]); if (n % 12 === 0) { const s = (turn * Math.PI) / 180; m.copy('stone lamp', p[0] + Math.cos(s) * 2.7, hill(p[0] + Math.cos(s) * 2.7, p[2] - Math.sin(s) * 2.7), p[2] - Math.sin(s) * 2.7); } } }
+  for (let k = 1; k <= 6000; k++) { const p = at(k / 6000); const d = Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]); long += d; since += d; const b = at(Math.min(1, k / 6000 + 0.002)); const turn = (Math.atan2(b[0] - p[0], b[2] - p[2]) * 180) / Math.PI; last = p; const gap = (Math.floor(long / 38) % 4 === 3) ? 4.2 : 0.95; if (since > gap && Math.hypot(p[0] - HX, p[2] - HZ) > 9.4) { since = 0; n++; m.copy('gate', p[0], p[1] - 0.1, p[2], turn, 0xffffff); if (n % 5 === 0) { const s = (turn * Math.PI) / 180, side = n % 10 ? 0.95 : -0.95; m.copy('lantern', p[0] + Math.cos(s) * side, p[1] + 2.36, p[2] - Math.sin(s) * side, 0, 0xffffff, [0.7, 0.7, 0.7]); } if (n % 12 === 0) { const s = (turn * Math.PI) / 180; m.copy('stone lamp', p[0] + Math.cos(s) * 2.7, hill(p[0] + Math.cos(s) * 2.7, p[2] - Math.sin(s) * 2.7), p[2] - Math.sin(s) * 2.7); } } }
   m.section('glow', 1e9, 2, () => { for (let k = 0; k < 80; k++) { const p = at((k + 0.5) / 80); m.light(WARM, 2.6, 60).box(p[0] - 0.14, p[1] + 2.25, p[2] - 0.14, p[0] + 0.14, p[1] + 2.35, p[2] + 0.14, 0); } });
   m.section('glow', 1e9, 3, () => { for (let k = 0; k < 12; k++) { const a = k * 0.5236, [x, z] = [HX + Math.cos(a) * 66, HZ + Math.sin(a) * 60]; if (shore(x, z) > 2) m.flood(x, hill(x, z) + 0.5, z, [-Math.cos(a) * 0.9, 0.7, -Math.sin(a) * 0.9], k % 3 ? 0xffb080 : 0xa0ffe0, 700, 0.6); } });
   console.log(`gates: ${n} gates on ${Math.round(long)} m`);
@@ -77,7 +92,7 @@ function great(m: Mason): void {
 function shrine(m: Mason): void {
   const y = PEAK + 0.1;
   m.section('shrine', 1e9, 1.8, () => {
-    m.use('granite', 0x8c8a82, { dirt: 0.5 }).slab(circle(8.4, 30, HX, HZ), y - 2, y + 0.3, [], true); m.slab(rect(HX - 4.4, HZ - 3.8, HX + 4.4, HZ + 3.4), y + 0.3, y + 0.9);
+    m.use('granite', 0x8c8a82, { dirt: 0.5 }).slab(circle(8.4, 30, HX, HZ), y - 2, y + 0.3, [], true); m.slab(rect(HX - 4.4, HZ - 3.8, HX + 4.4, HZ + 3.4), y + 0.3, y + 0.9).box(HX - 2, y + 0.3, HZ + 3.4, HX + 2, y + 0.6, HZ + 4, 0.02, 'y');
     m.use('painted', RED, { dirt: 0.2 }); for (const sx of [-3.6, -1.2, 1.2, 3.6]) for (const sz of [-3, 2.6]) m.tube([[HX + sx, y + 0.9, HZ + sz], [HX + sx, y + 4.3, HZ + sz]], 0.2, 10); m.use('planks', 0x8c5a3c).box(HX - 3.5, y + 0.9, HZ - 2.9, HX + 3.5, y + 4.2, HZ + 0.6, 0.02, 'y'); m.light(WARM, 2.2, 8).box(HX - 3, y + 1.5, HZ + 0.6, HX + 3, y + 3.6, HZ + 0.66, 0); m.use('planks', 0x4a2e20); for (let k = -6; k <= 6; k++) m.box(HX + k * 0.5 - 0.04, y + 1.4, HZ + 0.66, HX + k * 0.5 + 0.04, y + 3.7, HZ + 0.72, 0);
     roof(m, HX, HZ - 0.2, 6, 5.2, 3.2, 0.15, y + 4.2, 3.2, 0x3c4a44, 0.7, WARM);
     for (const s of [-1, 1]) { const x = HX + s * 4.6, z = HZ + 5.4; m.use('granite', 0xb8b4a8, { dirt: 0.3 }).box(x - 0.5, y + 0.3, z - 0.6, x + 0.5, y + 1.3, z + 0.6, 0.04).lathe([[0.42, 1.3], [0.36, 1.9], [0.2, 2.3]], x, y, z, 12).lathe([[0, 2.2], [0.24, 2.35], [0.26, 2.55], [0, 2.85]], x, y, z + 0.16, 10).tube([[x - 0.14, y + 2.7, z + 0.1], [x - 0.18, y + 3.05, z + 0.06]], 0.07, 5).tube([[x + 0.14, y + 2.7, z + 0.1], [x + 0.18, y + 3.05, z + 0.06]], 0.07, 5); m.use('cloth', 0xd02820).lathe([[0.4, 1.95], [0.42, 2.15], [0.24, 2.2]], x, y, z + 0.03, 12); m.flood(x + s * 2, y + 0.5, z + 2, [-s * 0.6, 0.9, -0.7], 0xffd8a0, 120, 0.3); }

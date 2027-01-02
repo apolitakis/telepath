@@ -55,7 +55,7 @@ export class Standing {
   private readonly field: Field = field();
   private readonly sections: { meshes: Mesh[]; ball: Sphere; reach: number; name: string }[] = [];
   private readonly parts: { near: Mesh; far: Mesh | null; rough: Mesh | null; from: number; many: number; reach: number; end: number; at: Float32Array; size: number; ball: Sphere; wide: number }[] = [];
-  private readonly movers: { mesh: Mesh; size: number; path: Vector3[]; long: number; seconds: number; phase: number; turn: number; round: boolean }[] = [];
+  private readonly movers: { mesh: Mesh; size: number; path: Vector3[]; long: number; seconds: number; phase: number; turn: number; round: boolean; still: boolean }[] = [];
   private readonly textures: Data3DTexture[] = [];
   readonly uniforms: Record<string, IUniform>;
   /** All of it in two meshes, for whoever is far off, and what is then left out. */
@@ -153,7 +153,7 @@ export class Standing {
         const path = q.path.map(vec);
         if (q.round) path.push(path[0]);
         if (q.tint !== undefined) ((mesh.geometry as InstancedBufferGeometry).attributes.paint as InstancedBufferAttribute).setXYZ(0, ((q.tint >> 16) & 255) / 255, ((q.tint >> 8) & 255) / 255, (q.tint & 255) / 255);
-        this.movers.push({ mesh, size, path, long: path.slice(1).reduce((n, p, k) => n + p.distanceTo(path[k]), 0), seconds: q.seconds, phase: q.phase, turn: q.turn, round: q.round === true });
+        this.movers.push({ mesh, size, path, long: path.slice(1).reduce((n, p, k) => n + p.distanceTo(path[k]), 0), seconds: q.seconds, phase: q.phase, turn: q.turn, round: q.round === true, still: q.still === true });
       }
       from += many;
     });
@@ -263,7 +263,7 @@ export class Standing {
       while (i < m.path.length - 2 && left > m.path[i].distanceTo(m.path[i + 1])) { left -= m.path[i].distanceTo(m.path[i + 1]); i++; }
       const at = m.path[i].clone().lerp(m.path[i + 1], Math.min(1, left / m.path[i].distanceTo(m.path[i + 1])));
       let turn = (m.turn * Math.PI) / 180;
-      if (m.round) {
+      if (m.round && !m.still) {
         // Looks from the middle of one piece to the middle of the next, so that it turns without jerks.
         const n = m.path.length - 1, way = (k: number): Vector3 => m.path[(((k % n) + n) % n) + 1].clone().sub(m.path[((k % n) + n) % n]).normalize();
         const part = Math.min(1, left / m.path[i].distanceTo(m.path[i + 1])), w = way(i).lerp(way(part < 0.5 ? i - 1 : i + 1), Math.abs(part - 0.5)).normalize();

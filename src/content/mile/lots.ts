@@ -6,6 +6,8 @@ import CENTRAL from './lots/central.json' with { type: 'json' };
 import CROWN from './lots/crown.json' with { type: 'json' };
 import EIGHT from './lots/eight.json' with { type: 'json' };
 import FOREST from './lots/forest.json' with { type: 'json' };
+import FURNACE from './lots/furnace.json' with { type: 'json' };
+import GATES from './lots/gates.json' with { type: 'json' };
 import HALO from './lots/halo.json' with { type: 'json' };
 import HUNG from './lots/hung.json' with { type: 'json' };
 import LOOP from './lots/loop.json' with { type: 'json' };
@@ -18,6 +20,8 @@ import STACK from './lots/stack.json' with { type: 'json' };
 import TOLL from './lots/toll.json' with { type: 'json' };
 import TWIST from './lots/twist.json' with { type: 'json' };
 import VAULT from './lots/vault.json' with { type: 'json' };
+import WELL from './lots/well.json' with { type: 'json' };
+import WHEEL from './lots/wheel.json' with { type: 'json' };
 import WILLOW from './lots/willow.json' with { type: 'json' };
 
 /**
@@ -25,7 +29,7 @@ import WILLOW from './lots/willow.json' with { type: 'json' };
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'bath' | 'central' | 'cocoon' | 'crown' | 'eight' | 'forest' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'vault' | 'willow';
+  id: 'bath' | 'central' | 'cocoon' | 'crown' | 'eight' | 'forest' | 'furnace' | 'gates' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'vault' | 'well' | 'wheel' | 'willow';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -135,6 +139,26 @@ export const OUTER: readonly Lot[] = [
     crowd: 4,
     hulls: [[-20, -18, 20, 14, 7], [-14, -15, 14, 8, 17], [-7, -11, 7, 2, 31], [8, -27, 11, -24, 37]],
   },
+  {
+    id: 'wheel', en: 'All Night Wheel', ja: '終夜', kind: 'Discount Store', at: [209, -2061], half: [38, 48], high: 84, door: [-6.2, 40, 0], top: [-10, 4, 47],
+    crowd: 2.4,
+    hulls: [[-34, -43, 34, 25, 47], [-15, 27, 15, 34, 82]],
+  },
+  {
+    id: 'furnace', en: 'Furnace Nine', ja: '九号炉', kind: 'Old Ironworks', at: [3471, 1112], half: [80, 66], high: 104, door: [-10, 48, 0], top: [-3, 4.6, 56],
+    crowd: 2,
+    hulls: [[-11, -19, 18, 8, 80], [22, -20, 66, -8, 44], [-55, 7, -13, 45, 20], [-66, -50, -30, -36, 100], [27, 17, 41, 31, 52], [10, 19, 73, 29, 53, 43]],
+  },
+  {
+    id: 'well', en: 'The Well', ja: '井戸', kind: 'Homes', at: [-3100, -3312], half: [62, 62], high: 192, door: [26, 32, 40], top: [0, 24.5, 177],
+    crowd: 1.5,
+    hulls: [[-32, -32, 32, 32, 189, 13]],
+  },
+  {
+    id: 'gates', en: 'Thousand Gates', ja: '千鳥居', kind: 'Shrine on a Hill', at: [-2696, -2296], half: [90, 90], high: 46, door: [-27.7, 28, 60], top: [-6, -17.4, 35],
+    crowd: 5,
+    hulls: [[-50, -60, 38, 12, 12], [-30, -44, 18, -4, 28], [-15, -33, 3, -15, 43]],
+  },
 ];
 const EVERY = [...LOTS, ...OUTER];
 
@@ -151,7 +175,7 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>
   }, high);
 }
 
-const FILES: Record<Lot['id'], { from: number[]; boxes: string[]; slopes: string[] }> = { bath: BATH, central: CENTRAL, cocoon: COCOON, crown: CROWN, eight: EIGHT, forest: FOREST, halo: HALO, hung: HUNG, loop: LOOP, moon: MOON, pair: PAIR, rooms: ROOMS, sail: SAIL, ship: SHIP, stack: STACK, toll: TOLL, twist: TWIST, vault: VAULT, willow: WILLOW };
+const FILES: Record<Lot['id'], { from: number[]; boxes: string[]; slopes: string[] }> = { bath: BATH, central: CENTRAL, cocoon: COCOON, crown: CROWN, eight: EIGHT, forest: FOREST, furnace: FURNACE, gates: GATES, halo: HALO, hung: HUNG, loop: LOOP, moon: MOON, pair: PAIR, rooms: ROOMS, sail: SAIL, ship: SHIP, stack: STACK, toll: TOLL, twist: TWIST, vault: VAULT, well: WELL, wheel: WHEEL, willow: WILLOW };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function bytes(text: string): Uint8Array {
   const code = new Uint8Array(128);

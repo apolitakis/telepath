@@ -14,6 +14,8 @@
 
 **Day and night:** a hazy sun goes over the city, `[` and `]` change the time of day. Day in `docs/NIGHT.md`
 
+**Time trials:** eight races through the air, from markers in the city. Rules in `src/sim/race.ts`, courses in `src/content/trials.ts`, how to add one in `docs/TRIALS.md`
+
 **Color:** what flies off your hands is what people gave away. Burst and Stream are on from the start, every power throws out neon sparks, and what it hits has its own colors back for a while. The idea, the code and six powers that could follow: `docs/VIVID.md`
 
 **Broken ground:** a hard landing cracks streets, roofs, curbs and walls, with depth, and chunks that stay. `src/render/fracture.ts` breaks the slab, `crater-paint.ts` draws it, `craters.ts` decides which surfaces it touches. Round 22 in `docs/IDEAS.md`. In `tools/play.ts`, `raise 60` lifts you for a fall
@@ -47,6 +49,8 @@
 **Only the thread "Build Telepath through the milestones" updates it.** A new version reloads the page by itself, even while Alex plays. Push to `main`, then send that thread one line: what is new and which files of `dist` changed.
 
 That thread looks at the document `play/last` in the page's database first. The game writes the time there every minute it is played. Less than ten minutes old means somebody is playing, so the update waits. After an update the game goes on at the same spot (`src/app/stay.ts`).
+
+**The same thread keeps the queue for pushes to `main`**, because several threads used to check at once and then had to join and check again. Write to it before your last join with `main`. When it says it's your turn: join, run `npm run check`, push, and tell it that you're in, or give the turn back. A turn is about 12 minutes. Small pushes that change only docs need no turn.
 
 One version of it holds 256 MiB, all files together, and refuses a publish that goes over. Alex's rule is to add detail and not to worry about file size, so make room without taking detail away. `npm run build` says how much is left.
 

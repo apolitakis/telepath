@@ -78,7 +78,7 @@ export function cabinShape(home: Home, coat: number, n: number): Shape {
     if (home === 'books' || home === 'tea') for (const z of [-0.45, 0.45]) out.box(x0 + 0.03, 0.45, z - 0.2, x1 - 0.03, 0.51, z + 0.2, { mat: 'cloth', color: home === 'tea' ? 0x7a2a20 : 0x2c4a5a }, 0.025);
   }
   if (home !== 'tea') out.box(-long + 0.5, high - 0.035, -0.07, long - 0.5, high - 0.015, 0.07, glow(own.glows[0].color), 0.005);
-  out.tube([[-0.95, high - 0.02, 0.45], [-0.95, high - 0.3, 0.45], [0.95, high - 0.3, 0.45], [0.95, high - 0.02, 0.45]], 0.014, BRIGHT, 6);
+  if (home !== 'tea') out.tube([[-0.95, high - 0.02, 0.45], [-0.95, high - 0.3, 0.45], [0.95, high - 0.3, 0.45], [0.95, high - 0.02, 0.45]], 0.014, BRIGHT, 6);
   for (const x of [-0.6, -0.2, 0.2, 0.6]) if (home === 'plain' || home === 'fish') { out.tube([[x, high - 0.3, 0.45], [x, high - 0.48, 0.45]], 0.008, { mat: 'cloth', color: 0xbcb8a8 }, 4); out.tube(Array.from({ length: 11 }, (_, i): V3 => [x + Math.sin((i / 10) * TAU) * 0.055, high - 0.54 + Math.cos((i / 10) * TAU) * 0.055, 0.45]), 0.009, { mat: 'paint', color: 0xd8d4c4 }, 5); }
   out.put([door + 0.2, 1.3, -wide + 0.06], SAME, 1, () => { out.box(-0.09, -0.15, -0.02, 0.09, 0.15, 0.02, DARK, 0.01); out.box(-0.06, 0.02, 0.02, 0.06, 0.11, 0.024, glow(0x6ad0ff), 0); for (let i = 0; i < 4; i++) out.box(-0.05, -0.1 + i * 0.022, 0.02, 0.05, -0.09 + i * 0.022, 0.024, RUBBER, 0); out.ball([0.0, -0.005, 0.02], 0.012, glow(0xff3020), 6); });
   hanger(out);
@@ -132,7 +132,13 @@ function tea(out: Shape): void {
   out.box(-0.3, 0.0, 0.34, 0.3, 0.2, 0.94, bar, 0.02); out.box(-0.24, 0.19, 0.4, 0.24, 0.205, 0.88, { mat: 'concrete', color: 0x8a867c }, 0); out.ball([0, 0.19, 0.64], 0.07, glow(0xff5a1c), 8);
   out.put([0, 0.24, 0.64], SAME, 1, () => out.lathe([[0, 0], [0.09, 0.01], [0.13, 0.08], [0.11, 0.16], [0.05, 0.18], [0.05, 0.19], [0, 0.2]], DARK, { round: 16 })); out.tube([[-0.11, 0.38, 0.64], [-0.08, 0.5, 0.64], [0, 0.54, 0.64], [0.08, 0.5, 0.64], [0.11, 0.38, 0.64]], 0.008, DARK, 5); out.tube([[0, high - 0.05, 0.64], [0, 0.54, 0.64]], 0.007, DARK, 4);
   for (const [x, z] of [[-0.2, 0.44], [0.2, 0.84]]) out.put([x, 0.205, z], SAME, 1, () => out.lathe([[0.02, 0], [0.04, 0.05], [0.035, 0.05], [0, 0.02]], { mat: 'lacquer', color: 0x7a2a20 }, { round: 10 }));
-  for (const x of [-0.85, 0.85]) { out.put([x, high - 0.3, 0.45], SAME, 1, () => out.lathe([[0.05, 0.12], [0.12, 0.08], [0.14, -0.04], [0.11, -0.15], [0.05, -0.18]], { mat: 'lightbox', color: 0xffb45a }, { round: 14, fine: 3 })); out.tube([[x, high, 0.45], [x, high - 0.18, 0.45]], 0.005, DARK, 4); }
+  for (const x of [-0.85, 0.85]) {
+    out.put([x, high - 0.3, 0.45], SAME, 1, () => {
+      out.lathe([[0.05, 0.12], [0.12, 0.08], [0.14, -0.04], [0.11, -0.15], [0.05, -0.18]], paper, { round: 14, fine: 3 });
+      for (const y of [-0.1, -0.03, 0.04]) out.tube(Array.from({ length: 15 }, (_, i): V3 => [Math.cos((i / 14) * TAU) * 0.139, y, Math.sin((i / 14) * TAU) * 0.139]), 0.003, DARK, 3);
+    });
+    out.tube([[x, high, 0.45], [x, high - 0.18, 0.45]], 0.005, DARK, 4);
+  }
   // The roof sweeps out at its edges.
   for (const k of [-1, 1]) { out.grid(18, 8, (u, v) => [lerp(-long - 0.28, long + 0.28, u), high + 0.52 - v * 0.44 + v * v * 0.1 + (2 * u - 1) ** 4 * 0.1 * v, k * v * (wide + 0.3)], { mat: 'kawara', color: 0x3c4146 }, () => [0, 0, 0]); out.grid(18, 1, (u, v) => [lerp(-long - 0.28, long + 0.28, u), high + 0.17 + (2 * u - 1) ** 4 * 0.1 - v * 0.05, k * (wide + 0.3 - v * 0.05)], bar, () => [0, high + 1, 0]); out.grid(18, 2, (u, v) => [lerp(-long - 0.25, long + 0.25, u), high + 0.12 + (2 * u - 1) ** 4 * 0.1 * (1 - v), k * (wide + 0.27 - v * 0.5)], DARKWOOD, () => [0, 9, 0]); out.put([k * (long + 0.2), high + 0.5, 0], SAME, 1, () => out.ball(SAME, 0.09, { mat: 'paint', color: 0x3c4146 }, 8)); }
   out.box(-long - 0.26, high + 0.48, -0.08, long + 0.26, high + 0.62, 0.08, { mat: 'paint', color: 0x3c4146 }, 0.04);
@@ -239,6 +245,7 @@ export function stationShape(k: number, near: boolean): Shape {
     for (const a of [-6.5, -2.2, 2.2, 6.5]) for (const b of [-4.5, 0, 4.5]) { const y = lift((a - a0) / (a1 - a0), (b + b1) / (2 * b1)) - 0.17; out.box(a - 1.1, y - 0.03, b - 0.06, a + 1.1, y, b + 0.06, glow(0xfff0dc), 0); }
     for (const [a, y] of [[to + 0.86, roof + 2.2], [from - 0.16, roof + 1.6]]) for (const b of [-3, 3]) { out.tube([[a, roof + 0.2, b], [a, y + 0.5, b]], 0.05, DARK, 6); out.tube([[a + (a > 0 ? -1.3 : 1.3), roof + 0.4, b], [a, y + 0.3, b]], 0.035, DARK, 5); }
     const n = stairsIn(at);
+    for (const b of [s0 - 0.03, s1 + 0.03]) out.tube([[from - 0.2, -0.2, b], [from - 0.2, 3.1, b]], 0.045, DARK, 7);
     for (const b of [s0 - 0.03, s1 + 0.03]) out.tube([[from, -0.2, b], [from - n * TREAD, base + 0.1, b]], 0.13, STEEL, 6);
     for (let i = 1; i < n; i++) { out.box(from - i * TREAD - 0.03, -i * RISE - 0.06, s0, from - (i - 1) * TREAD, -i * RISE, s1, { mat: 'steel', color: 0x54585c }, 0.01); out.box(from - i * TREAD - 0.035, -i * RISE - 0.03, s0, from - i * TREAD - 0.02, -i * RISE + 0.002, s1, YELLOW, 0); }
   }

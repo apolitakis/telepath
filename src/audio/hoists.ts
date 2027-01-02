@@ -67,15 +67,15 @@ export class HoistSounds {
 
   /** A cable that hums, and the grip that clatters over the wheels of every mast. */
   private rope(h: Hoist, v: Voice, now: number): void {
-    v.runs.gain.setTargetAtTime(0.03 + (h.speed / 7) * 0.09, now, 0.2);
+    v.runs.gain.setTargetAtTime(0.008 + (h.speed / 7) * 0.024, now, 0.2);
     v.turns.forEach((o, i) => o.frequency.setTargetAtTime((70 + h.speed * 9) * [1, 2.01, 4.02][i], now, 0.2));
     // It rings as it comes into a station.
     if (v.moved && h.speed < 2) note(() => this.bells(v, now));
     v.moved = h.speed > 4 || (v.moved && h.speed >= 2);
     if (!h.warns || now < v.wipes) return;
-    v.wipes = now + 0.14;
+    v.wipes = now + 0.085;
     const { ctx } = this.mixer;
-    note(() => { chain(noise(ctx, now, 0.06), filter(ctx, 'bandpass', 1500 + Math.random() * 500, 3), percussive(ctx, now, 0.3, 0.001, 0.05), v.level); chain(osc(ctx, 'triangle', 150, now, 0.09), percussive(ctx, now, 0.3, 0.001, 0.07), v.level); });
+    note(() => { chain(noise(ctx, now, 0.06), filter(ctx, 'bandpass', 1500 + Math.random() * 500, 3), percussive(ctx, now, 0.55, 0.001, 0.05), v.level); chain(osc(ctx, 'triangle', 150, now, 0.09), percussive(ctx, now, 0.42, 0.001, 0.07), v.level); });
   }
 
   /** An arc: mains hum chopped to pieces, and a hiss that spits. */

@@ -6,7 +6,7 @@ import { mile } from './plan.ts';
 const OFF = 1.24;
 
 let known: Walks | null = null;
-/** Every corner of every block, along its four sides and over the zebras. The crossing's own corners are in Paths, so its streets end at its rim. */
+/** Every corner of every block, along its four sides and over the zebras. On the crossing itself Paths knows every step between them. */
 export function mileWalks(): Walks {
   if (known) return known;
   const { ns, ew } = mile();
@@ -33,5 +33,17 @@ export function mileWalks(): Walks {
       if (a.at === 0 && b.at === 0 && south) join(spot(`s ${s}`, s * (a.line - OFF), 54.5), corner(i, k + 1, s, -1));
     }
   }));
+  // Over the crossing itself, and from corner to corner too, since everybody has the street at once.
+  const [a, b] = [ns.find((s) => s.at === 0)!, ew.find((s) => s.at === 0)!];
+  const own = (sx: number, sz: number): number => spot(`c ${sx} ${sz}`, sx * (a.line - OFF), sz * (b.line - OFF));
+  for (const s of [-1, 1]) {
+    join(own(-1, s), own(1, s));
+    join(own(s, -1), own(s, 1));
+    join(own(-1, s), own(1, -s));
+    join(own(-1, s), spot(`w ${s}`, 0, 0));
+    join(own(1, s), spot(`e ${s}`, 0, 0));
+    join(own(s, -1), spot(`n ${s}`, 0, 0));
+    join(own(s, 1), spot(`s ${s}`, 0, 0));
+  }
   return (known = { spots, links, road: onRoad });
 }

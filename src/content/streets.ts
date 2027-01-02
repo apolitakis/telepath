@@ -212,6 +212,14 @@ const step: Streets['step'] = (time, id, x, z, to) => {
   const { ns, ew } = mile();
   if (Math.abs(x) > HALF + 20 || Math.abs(z) > HALF + 20) return null;
   const t = within(time) - own(id, 1) * 1.3, go = t >= WALK.from && t < WALK.hurry, late = t >= WALK.hurry - 1 && t < TURN;
+  const pace = late ? RUN : PACE;
+  // From corner to corner over the crossing, where nothing drives while people walk.
+  const [a, b] = [ns.find((s) => s.at === 0)!, ew.find((s) => s.at === 0)!], [sx, sz] = [x < 0 ? -1 : 1, z < 0 ? -1 : 1];
+  if (x * to.x < 0 && z * to.z < 0 && Math.max(Math.abs(x), Math.abs(to.x)) < a.line + 1 && Math.max(Math.abs(z), Math.abs(to.z)) < b.line + 1) {
+    const on = Math.abs(x) < a.road - 1.3 || Math.abs(z) < b.road - 1.3;
+    const at = (u: number, v: number): Spot => ({ x: u * (a.road + 1 + own(id, 2) * 2.4), y: 0, z: v * (b.road + 1 + own(id, 3) * 2.4) });
+    return go || on ? { to: at(-sx, -sz), waits: false, yaw: 0, pace } : { to: at(sx, sz), waits: true, yaw: Math.atan2(x, z), pace: 1.3 };
+  }
   for (const way of ['ns', 'ew'] as const) {
     const [list, others, p, q, p1, q1] = way === 'ns' ? [ns, ew, x, z, to.x, to.z] : [ew, ns, z, x, to.z, to.x];
     for (const s of wide(list)) {
@@ -223,7 +231,7 @@ const step: Streets['step'] = (time, id, x, z, to) => {
       const along = other ? q1 - Math.sign(q1 - other.at) * own(id, 2) * Math.max(0, other.line - other.road - 1.7) : q1;
       const at = (a: number): Spot => (way === 'ns' ? { x: s.at + a, y: 0, z: along } : { x: along, y: 0, z: s.at + a });
       // Whoever was pushed off the curb steps back.
-      if (go || Math.abs(d) < s.road - (late ? 0 : 1.3)) return { to: at(-side * (s.road + 1.1)), waits: false, yaw: 0, pace: late ? RUN : PACE };
+      if (go || Math.abs(d) < s.road - (late ? 0 : 1.3)) return { to: at(-side * (s.road + 1.1)), waits: false, yaw: 0, pace };
       return { to: at(side * (s.road + 0.95 + own(id, 3) * 1.7)), waits: true, yaw: way === 'ns' ? (side * Math.PI) / 2 : side < 0 ? Math.PI : 0, pace: 1.3 };
     }
   }

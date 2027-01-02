@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, DISTRICT_SITUATIONS, DISTRICT_START, farBoxes, KINDS, MILE_AIR, mileComes, mileWalks, STREETS } from '../src/content/index.ts';
 import { mile } from '../src/content/mile/index.ts';
-import { driverAt, drivers, LOW, onRoad, TURN, WALK, walkAt } from '../src/content/streets.ts';
+import { driverAt, drivers, lightAt, LOW, onRoad, TURN, WALK, walkAt } from '../src/content/streets.ts';
 import { ROAD } from '../src/content/district.ts';
 import { KINDS_OF_FLYER } from '../src/content/traffic.ts';
 import { Space } from '../src/sim/solid.ts';
+import { stepStreets } from '../src/sim/streets.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
 
 const place: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, reach: [-68, -56, 68, 56, 12], air: MILE_AIR, far: farBoxes(), walks: mileWalks(), comes: mileComes, streets: STREETS };
@@ -92,13 +93,15 @@ test('a car takes along whoever stands on it, and runs into whoever stands befor
   expect(w.player.health < was || w.player.hurtAt > 0).toBe(true);
 });
 
-test('with the police after you, all lights stay red', () => {
+test('with the police after you, all lights stay red, and change again afterwards', () => {
   const w = corner('held');
   w.alarm.level = 3;
   (w.alarm.vehicles as unknown[]).push({ phase: 'stay' });
-  const { streets } = place;
-  for (let t = 0, n = 0; n < TURN * 60; n++) {
-    if (!streets!.rests(t)) t += 1 / 60;
-    if (n === TURN * 60 - 1) expect(walkAt(t).go).toBe(false);
-  }
+  for (let n = 0; n < TURN * 120; n++) stepStreets(w);
+  expect(STREETS.rests(w.street.time)).toBe(true);
+  expect(['ns', 'ew'].map((way) => lightAt(way as 'ns', w.street.time))).toEqual(['red', 'red']);
+  expect(walkAt(w.street.time).go).toBe(false);
+  w.alarm.vehicles.length = 0;
+  for (let n = 0; n < 60; n++) stepStreets(w);
+  expect(walkAt(w.street.time).go).toBe(true);
 });

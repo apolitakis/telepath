@@ -2,6 +2,12 @@ import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
 import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, cranesNear, roosts, speaker, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
+import { MANHATTAN } from '../content/island/area.ts';
+import { ISLAND_CARS } from '../content/island/drive.ts';
+import { ISLAND_AIR, ISLAND_START } from '../content/island/index.ts';
+import { ISLAND_SITUATIONS } from '../content/island/people.ts';
+import { islandThrong, islandWalks } from '../content/island/walks.ts';
+import { loadIsland } from '../render/island/file.ts';
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
@@ -30,7 +36,9 @@ import { Pages, type Film, type Row } from '../ui/pages.ts';
 import { keycap, padcap, prompt, type PadButton } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
 import { CityMap } from '../ui/citymap.ts';
-import type { Found, Pin } from '../ui/chart.ts';
+import type { Found, Here, Pin, Sheet } from '../ui/chart.ts';
+import { IslandChart } from '../ui/islandmap.ts';
+import { arrival } from '../content/island/streets.ts';
 import { Gauges } from '../ui/gauges.ts';
 import { Minimap, type Dot } from '../ui/minimap.ts';
 import { RaceBoard, targets, clock as timed } from '../ui/race.ts';
@@ -62,6 +70,8 @@ import { lasting } from '../audio/calls.ts';
 import { CITIES, keepSettings, loadSettings, SETTINGS } from './settings.ts';
 
 declare const __BUILD__: string;
+/** Which page this was built for: `manhattan` has one map, `game` all but that one. Empty in the whole game. */
+declare const PAGE_MAP: string;
 
 const options = readOptions(location.search);
 /** The page got a newer game while you played, and you go on from here. */
@@ -110,19 +120,23 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
 const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
-type Where = 'plaza' | 'roof' | 'crossing';
+/** The real Manhattan, one tile after another out of its own file. */
+const ISLAND: Place = { boxes: MANHATTAN.boxes, doors: [], start: ISLAND_START, reach: [-570, -1130, -440, -900, 12], air: ISLAND_AIR, ...ISLAND_CARS, strength: 'full', get walks() { return islandWalks(ISLAND_START.x, ISLAND_START.z); }, walksAt: islandWalks, throng: islandThrong };
+type Where = 'plaza' | 'roof' | 'crossing' | 'manhattan';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
-  plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
+  plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] }, manhattan: { name: 'Manhattan', place: ISLAND, area: MANHATTAN },
 };
-const WHERE = Object.keys(PLACES) as Where[];
+
 /** The game starts on the crossing, as Alex asked on 1 January. An address that names something from the plaza, which was first, still leads there. */
 const older = options.map !== '' || options.at !== null || options.demo !== '' || [options.look, options.situation, options.lesson].some((id) => id !== '' && id !== 'none');
-let where: Where = options.map === 'crossing' || options.race !== '' || !older || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
+let where: Where = (options.map || PAGE_MAP) === 'manhattan' ? 'manhattan' : options.map === 'crossing' || options.race !== '' || !older || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
+/** What the menu offers. */
+const WHERE = (Object.keys(PLACES) as Where[]).filter((w) => (PAGE_MAP === 'manhattan' ? w === 'manhattan' : w !== 'manhattan' || PAGE_MAP !== 'game'));
 /** Whether you are on the roof, where the powers are taught. */
 const high = (): boolean => where === 'roof';
 /** Who can be waiting here, and how many of them the post offers. */
-const waiting = (): typeof SITUATIONS => (where === 'crossing' ? DISTRICT_SITUATIONS : SITUATIONS);
-const offeredHere = (): number => (where === 'crossing' ? DISTRICT_SITUATIONS.length - 1 : OFFERED);
+const waiting = (): typeof SITUATIONS => (where === 'manhattan' ? ISLAND_SITUATIONS : where === 'crossing' ? DISTRICT_SITUATIONS : SITUATIONS);
+const offeredHere = (): number => (where === 'manhattan' ? 1 : where === 'crossing' ? DISTRICT_SITUATIONS.length - 1 : OFFERED);
 const afterThis = (): number => (waits + 1) % offeredHere();
 waits = Math.max(0, waiting().findIndex((s) => s.id === options.situation));
 
@@ -214,7 +228,8 @@ function toKeepsake(): void {
 }
 
 /** Every gun, and health and focus without end. Stays through restarts and maps. */
-let god = options.god;
+// Manhattan is a place to have fun in, as Alex asked on 2 January: everything works from the start, and nothing runs out.
+let god = options.god || where === 'manhattan';
 function deify(): void {
   god = !god;
   world.god = god && !demo.on;
@@ -233,10 +248,11 @@ let speed = 1;
 const lesson = new Lesson();
 const demo = new Demo();
 const panel = demoPanel(demo);
+if (where === 'manhattan') await loadIsland();
 let world = fresh();
 const loading = new Loading();
 /** What the loading screen shows. The roof is on the plaza's map. */
-const cover = (): string => (where === 'crossing' ? 'crossing' : 'plaza');
+const cover = (): string => (where === 'crossing' || where === 'manhattan' ? 'crossing' : 'plaza');
 loading.open(cover(), PLACES[where].name);
 if (!options.manual) await painted();
 const view = new View(world, settings, PLACES[where].area);
@@ -870,7 +886,7 @@ async function dress(): Promise<void> {
     const id = want();
     const { area } = PLACES[where];
     const long = wornAt !== area.id || !view.has(id, area);
-    if (map.chart.here !== (where === 'crossing' ? 'crossing' : 'plaza')) charts(where === 'crossing' ? 'crossing' : 'plaza');
+    if (map.chart.here !== mapOf()) charts(mapOf());
     if (long) {
       if (!loading.on) loading.open(cover(), PLACES[where].name);
       controls.release();
@@ -1178,13 +1194,21 @@ function write(): void {
 
 // --- The map ---
 
+type MapOf = Here | 'manhattan';
+function mapOf(): MapOf {
+  return where === 'crossing' || where === 'manhattan' ? where : 'plaza';
+}
+/** The island's map is drawn from its own data, and the others from the plan of the city. */
+function sheet(of: MapOf): Here | Sheet {
+  return of === 'manhattan' ? new IslandChart() : of;
+}
+
 /** The large map and the small one in the corner, both of the place you are in. The plan is laid out by then, so this takes no time. */
-function maps(): { map: CityMap; minimap: Minimap; charts: (here: 'crossing' | 'plaza') => void } {
-  const here = where === 'crossing' ? 'crossing' : 'plaza';
-  const large = new CityMap(here, mapKeys()), small = new Minimap(large.chart);
+function maps(): { map: CityMap; minimap: Minimap; charts: (here: MapOf) => void } {
+  const large = new CityMap(sheet(mapOf()), mapKeys()), small = new Minimap(large.chart);
   large.onTravel = travel;
   return { map: large, minimap: small, charts: (to) => {
-    large.change(to);
+    large.change(sheet(to));
     small.chart = large.chart;
   } };
 }
@@ -1194,7 +1218,7 @@ function mapKeys(): HTMLElement {
   const one = (words: string, ...caps: HTMLElement[]): HTMLElement => h('span', null, ...caps, words);
   if (device === 'keys') return h('p.nav', null, one('Drag to move'), one('Scroll to zoom'), one('Close', keycap('M')));
   const cap = (b: PadButton): HTMLElement => padcap(b, device);
-  return h('p.nav', null, one('Zoom', cap('lt'), cap('rt')), one('Filter', cap('up'), cap('down')), one('Select / Travel', cap('south')), one('Waypoint', cap('west')), one('Close', cap('east')));
+  return h('p.nav', null, one('Zoom', cap('lt'), cap('rt')), ...(where === 'manhattan' ? [] : [one('Filter', cap('up'), cap('down'))]), one('Select / Travel', cap('south')), one('Waypoint', cap('west')), one('Close', cap('east')));
 }
 const hue = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 function openMap(): void {
@@ -1228,19 +1252,21 @@ function travel(to: Found, roof: boolean): void {
   const [mx, mz] = roof && to.house ? [(to.house.x0 + to.house.x1) / 2, (to.house.z0 + to.house.z1) / 2] : [to.x, to.z];
   const tower = roof ? to.house?.tower : null;
   const { x: wasX, z: wasZ } = world.player;
+  // On the island every place is reached by way of the sidewalk next to it.
+  const walk = where === 'manhattan' ? arrival(mx, mz) : null;
   // What stands there has to be known before one can stand on it.
-  space.move(mx, mz);
-  const curb = to.what === 'Street' && !to.pin && where === 'crossing' ? beside(mx, mz) : null;
+  space.move(walk?.x ?? mx, walk?.z ?? mz);
+  const curb = walk ?? (to.what === 'Street' && !to.pin && where === 'crossing' ? beside(mx, mz) : null);
   const [cx, cz] = tower ? [tower.x, tower.z] : roof && to.top ? to.top : curb ? [curb.x, curb.z] : [mx, mz];
   for (let far = 0; far < 30; far += 0.8) for (let i = 0; i < Math.max(1, far * 6); i++) {
     const a = (i / Math.max(1, far * 6)) * Math.PI * 2;
     const [x, z] = [cx + Math.sin(a) * far, cz + Math.cos(a) * far];
     const y = space.floor(x, roof ? 1000 : (to.pin?.y ?? 0) + 1.2, z, r);
-    if (!Number.isFinite(y) || (to.pin && Math.abs(y - to.pin.y) > 1) || (roof && y < (to.roof ?? 0) - 12) || !space.fits(x, y + 0.02, z, r, tall)) continue;
+    if (!Number.isFinite(y) || (walk && y < -1) || (to.pin && Math.abs(y - to.pin.y) > 1) || (roof && y < (to.roof ?? 0) - 12) || !space.fits(x, y + 0.02, z, r, tall)) continue;
     demo.stop();
     if (lesson.plan) lesson.stop();
     // A little to the side, so that the street is in view too.
-    if (!roof && to.facing !== undefined) controls.yaw = (to.facing + 28) * radians;
+    if (!roof && !walk && to.facing !== undefined) controls.yaw = (to.facing + 28) * radians;
     if (to.pin) controls.yaw = to.pin.yaw;
     if (curb) controls.yaw = curb.yaw;
     controls.pitch = 0;
@@ -1252,8 +1278,8 @@ function travel(to: Found, roof: boolean): void {
     dark.classList.add('on');
     closeMap();
     // A marker says its own name.
-    const greet = (): void => { if (!to.pin) say(h('span', null, to.name.en, h('small', null, to.name.ja)), 2.6); };
-    if (where === 'crossing' && !options.manual && Math.hypot(x - wasX, z - wasZ) > 150) void journey(x, y, z, to.district.en).then(greet);
+    const greet = (): void => { if (!to.pin) say(h('span', null, to.name.en, to.name.ja && h('small', null, to.name.ja)), 2.6); };
+    if ((where === 'crossing' || walk) && !options.manual && Math.hypot(x - wasX, z - wasZ) > 150) void journey(x, y, z, to.district.en || to.name.en).then(greet);
     else greet();
     return;
   }
@@ -1642,7 +1668,8 @@ function show(part: number, paint = true): void {
   let at = look(part);
   // Behind the title the view drifts over the plaza.
   const title = pages.open === 'title' || starting;
-  if (title && where !== 'crossing') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
+  if (title && where === 'manhattan') at = { x: -500 + Math.sin(seconds * 0.05) * 9, y: 34, z: -1128, yaw: Math.PI + Math.sin(seconds * 0.07) * 0.14, pitch: 0.06, roll: 0, rush: 0 };
+  else if (title && where !== 'crossing') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
   else if (title) at = { x: 3 + Math.sin(seconds * 0.05) * 4, y: 7.1, z: 8.5, yaw: 0.35 + Math.sin(seconds * 0.07) * 0.2, pitch: 0.02, roll: 0, rush: 0 };
   // One lesson at a time: the stands and the post are gone until it's over.
   const alone = demo.on || (lesson.plan !== null && lesson.plan.id !== 'mix');

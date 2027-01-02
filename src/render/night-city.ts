@@ -10,9 +10,10 @@ import { GRAIN } from './grain.ts';
 import { mileGround } from './block.ts';
 import { Lights } from './lights.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
-import { CityLight, mileUniforms } from './mile-light.ts';
+import { CityLight, ISLAND_LIGHT, mileUniforms } from './mile-light.ts';
 import { CityStream } from './city-stream.ts';
 import { FarCity } from './far-city.ts';
+import { IslandStream } from './island/stream.ts';
 import { MileStreets } from './mile-streets.ts';
 import { growSignage } from './signage.ts';
 import { spills } from './lots.ts';
@@ -49,18 +50,22 @@ export class NightCity {
   /** The streets around a place, on a map that has any. */
   ground: ((x: number, z: number) => readonly Ground[]) | null = null;
   /** Everything around the crossing, which comes and goes with you. */
-  stream: CityStream | null = null;
+  stream: CityStream | IslandStream | null = null;
+  /** The picture of the light on its streets. */
+  light: CityLight | null = null;
   private readonly canal: Area['canal'];
+  private readonly island: boolean;
 
   constructor(renderer: WebGLRenderer, area: Area) {
     this.canal = area.canal;
+    this.island = !!area.island;
     // Signs color the towers they hang on. What shines in a shop or under the street doesn't get up there.
     const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power, h.seed === undefined ? undefined : ownOf(...h.at))), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5, ownOf(x, y, z)))];
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
-    const around = area.mile ? mile() : null;
+    const around = area.mile && !area.island ? mile() : null;
     const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? [])] : area.towers;
     this.rooms = new Rooms({ ...mileUniforms });
-    const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? 1 : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around, walls: this.rooms.add.bind(this.rooms) });
+    const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? 1 : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around || !!area.island, walls: this.rooms.add.bind(this.rooms) });
     this.level = city.level;
     this.shapes = city.object.children.slice(0, 3).map((m) => (m as Mesh).geometry);
     this.look = city.look;
@@ -85,7 +90,7 @@ export class NightCity {
     this.traffic = around ? new Traffic([...area.lanes, ...mileLanes(), ...cityLanes()], around.landed, around.stops, true) : new Traffic(area.lanes, area.landed, area.stops);
     const many = around ? growSignage(renderer, mileSigns()) : null;
     if (around && many) {
-      const ground = mileGround(around, area), streets = new MileStreets(area), light = new CityLight(renderer, 4096), far = new FarCity(renderer);
+      const ground = mileGround(around, area), streets = new MileStreets(area), light = (this.light = new CityLight(renderer, 4096)), far = new FarCity(renderer);
       for (const steps = streets.add(around); !steps.next().done;);
       light.add(around, [...many.lamps, ...spills()], area);
       light.widen([around]);
@@ -93,6 +98,12 @@ export class NightCity {
       this.ground = this.stream.ground;
       this.lights = new Lights();
       this.group.add(ground, many.object, streets.group, this.stream.group, this.lights.object);
+    }
+    if (area.island) {
+      this.light = new CityLight(renderer, 4096, ISLAND_LIGHT);
+      this.stream = new IslandStream(renderer, area, city, this.light);
+      this.ground = this.stream.ground;
+      this.group.add(this.stream.group);
     }
     this.step = (seconds) => {
       city.update(seconds);
@@ -121,7 +132,8 @@ export class NightCity {
     // Over the canal, one picture from its middle does for the water and for the windows.
     if (this.canal) this.picture.value = this.nothing;
     // On the lowest level, windows away from the canal mirror only the sky.
-    if (this.canal || side > 512) {
+    // Not on the island: one picture from its middle is no use miles away, and shows in far panes as a round dark spot.
+    if (!this.island && (this.canal || side > 512)) {
       const taken = this.mirrors(renderer, scene, side, face);
       if (this.canal) this.picture.value = taken;
     }

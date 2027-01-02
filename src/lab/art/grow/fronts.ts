@@ -1,6 +1,7 @@
 import type { Cells, Part, Wall } from './cells.ts';
 import { cage, cooler, laundry } from './housing.ts';
 import { HOUSE_PARTS } from './facades.ts';
+import { MANNER_PARTS } from './newyork/index.ts';
 import { dice, plain, type Kit } from './kit.ts';
 import type { Make } from '../../../content/mile/tower.ts';
 
@@ -85,6 +86,7 @@ const balcony = (rail: 'bars' | 'sheet' | 'glass' | 'wall'): Part => ({
 /** Everything that is copied onto fronts. */
 export const PARTS: Record<string, Part> = {
   ...HOUSE_PARTS,
+  ...MANNER_PARTS,
   /** Curtain wall: a slim fin with a cap, a panel under the glass, rails above and below. */
   fine: {
     draw(kit, near) {

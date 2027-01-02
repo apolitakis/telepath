@@ -58,3 +58,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Should Keepsakes show on the minimap from the start?** Default: yes, within 130 meters. Keepsake Markers turns it off or makes it reach further
 - **Where should Reconnect put you?** Default: back at the start of the map, as Restart does. Claude could put you at the nearest train station instead, which costs less of a walk
 - **Is health without Focus too cheap or too dear?** Default: a full ring of Focus is worth 60 health. `STRAIN` in `src/sim/health.ts`
+- **Should people in Manhattan raise the alarm and the police come?** Default: no, since it's a sandbox. People run and forget, and nobody comes
+- **Should Manhattan get flying cars, neon and rain as a switch?** Default: no, it's the real city of today. The other city has all of that

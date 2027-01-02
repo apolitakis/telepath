@@ -85,7 +85,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         vWorld = w; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${base(true)}
-      precision highp sampler2DArray;
+      precision highp sampler2DArray; uniform float tidy;
       in vec3 vWorld, vN, vT, vB, vLight; in vec2 vAt; in vec4 vPen, vTint; in float vDeep; flat in float vPiece;
       #ifdef PHOTOS
       uniform sampler2DArray surfColor, surfNormal;
@@ -112,7 +112,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         vec2 uv = (vAt + floor(vPiece * 97.0) * vec2(0.37, 0.61)) / A.y;
         vec4 map = texture(surfColor, vec3(uv, A.x)), relief = texture(surfNormal, vec3(uv, A.x));
         vec3 own = map.rgb / max(B.rgb, 0.01), gray = vec3(dot(map.rgb, vec3(0.25, 0.6, 0.15)) / dot(B.rgb, vec3(0.25, 0.6, 0.15)));
-        c *= mix(vec3(1.0), min(mix(gray, own, A.z), 2.6), much);
+        c *= mix(vec3(1.0), min(mix(gray, own, A.z), 2.6), much * (1.0 - 0.67 * tidy));
         vec2 lean = (relief.xy * 2.0 - 1.0) * much;
         n = normalize(n0 + vT * lean.x + vB * lean.y); rough = clamp(relief.z * A.w * vPen.y, 0.05, 1.0); metal = max(metal, B.w);
       #endif
@@ -120,7 +120,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         float side = 1.0 - abs(n0.y);
         vec4 weather = texture(rain, vAt / 9.0), close = texture(rain, vAt / 2.3 + 0.37); weather.rgb *= weather.rgb; close.rgb *= close.rgb;
         // Dirt runs down the fronts and lies on what points up.
-        float dirt = clamp(max(vPen.z, 0.0) * (0.7 * weather.r + 0.3 * weather.g + 0.45 * close.r * side + 0.15 * close.g), 0.0, 0.75);
+        float dirt = clamp(max(vPen.z, 0.0) * (0.7 * weather.r + 0.3 * weather.g + 0.45 * close.r * side + 0.15 * close.g), 0.0, 0.75) * (1.0 - 0.67 * tidy);
         dirt = max(dirt, 0.35 * smoothstep(0.5, 1.0, n0.y));
         c = mix(c, vec3(0.030, 0.026, 0.021), dirt); rough = mix(rough, 0.8, dirt * 0.7); metal *= 1.0 - dirt;
         rough = mix(rough, 0.25, 0.5 * weather.b * side);

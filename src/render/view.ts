@@ -23,6 +23,7 @@ import { lighter, loadPeople } from './real.ts';
 import { Hands, tempo } from './hands.ts';
 import { arriving } from './files.ts';
 import { loadLetters } from './signage.ts';
+import { loadShopLetters } from './island/lettering.ts';
 import { everywhere, lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
@@ -34,13 +35,16 @@ import { IN_PLACES } from '../content/mile/places.ts';
 import { ON_ROOFS } from '../content/mile/rooftops.ts';
 import { ON_SIDEWALKS } from '../content/city/sidewalks.ts';
 import { mile } from '../content/mile/index.ts';
+import { ISLAND_PROPS } from '../content/island/index.ts';
+import { setTraffic } from '../content/island/drive.ts';
 import { loadLots, Lots } from './lots.ts';
 import { BANK, loadThings, Props, thing } from './things.ts';
 import { Mirror } from './mirror.ts';
 import { rings, tread } from './ripples.ts';
 import { wet } from './night-paint.ts';
 import { loadSurfaces } from './night-surfaces.ts';
-import { Day, dayPlain } from './day.ts';
+import { COURSE, ISLAND_COURSE } from '../content/hours.ts';
+import { Day, dayPlain, tidy } from './day.ts';
 import { Crowd } from './people.ts';
 import { Works } from './powers.ts';
 import { Stands } from './stands.ts';
@@ -269,18 +273,19 @@ export class View {
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople(this.renderer) : null,
-      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS, 'cradle', 'glasslift', ...TOKENS] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
+      night ? Promise.all([loadThings(area.mile && !area.island ? [...area.props, ...mile().props] : area.props, area.island ? [...ROOM_PROPS, ...ISLAND_PROPS, ...ON_ROOFS, ...BIRDS] : area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS, 'cradle', 'glasslift', ...TOKENS] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
-      area.mile ? loadLetters() : null,
-      night && area.mile ? loadLots(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 512 : 1024) : null,
+      area.mile && !area.island ? loadLetters() : null,
+      area.island ? loadShopLetters() : null,
+      night && area.mile && !area.island ? loadLots(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 512 : 1024) : null,
     ]);
     await this.holding('city');
     light();
     dress();
     if (next !== this.stage) this.change(next);
     // Over the whole city one sees as far as the smog lets one.
-    this.camera.far = area.mile ? 5200 : 1500;
+    this.camera.far = area.island ? 9000 : area.mile ? 5200 : 1500;
     this.camera.updateProjectionMatrix();
     paintBlock(look, area, next.block);
     this.finish.wear(look.grade);
@@ -288,13 +293,14 @@ export class View {
     this.night = night;
     if (night) {
       this.furnish(next);
+      next.city!.light?.enter();
       if (lots && !next.lots) {
         next.lots = new Lots(lots, { around: next.city!.around, aroundAt: next.city!.aroundAt });
         next.standing.push(next.lots.group);
         this.scene.add(next.lots.group);
       }
       const towers = [...area.towers.map((t) => ({ x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y1: (t.y ?? 0) + t.h })), ...area.boxes.filter((b) => !b.hidden && !b.clear)];
-      this.hours.enter(area, [...next.city!.shapes, ...(next.lots?.shapes ?? []), next.block.geometry], area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky, next.city!.stream?.around);
+      this.hours.enter(area, [...next.city!.shapes, ...(next.lots?.shapes ?? []), next.block.geometry], area.island ? [] : area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky, next.city!.stream?.around);
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
       this.guns.arm();
@@ -532,7 +538,12 @@ export class View {
     this.wet.y = wet.wetLevel.value = lots?.floor(this.camera.position) ?? this.stage.area.wet(eyes.y, eyes.z, eyes.x);
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
-    this.hours.smog = [0.5, 1, 1.8][this.settings.smog];
+    // The air over the real city is far clearer than over the one that drowns in smog.
+    this.hours.course = this.stage.area.island ? ISLAND_COURSE : COURSE;
+    // It has rained there not long ago at night. By day its streets are dry.
+    tidy.value = this.stage.area.island ? 1 : 0;
+    wet.soaked.value = this.stage.area.island ? 0.6 - 0.56 * Math.min(1, dayPlain.dayHow.value.x) : 1;
+    this.hours.smog = (this.stage.area.island ? [0.1, 0.24, 0.7] : [0.5, 1, 1.8])[this.settings.smog];
     if (this.hours.level !== this.settings.shade) [this.hours.level, this.turned] = [this.settings.shade, true];
     if (this.hours.turn(this.night)) this.turned = true;
     const { x: day, y: lamps } = dayPlain.dayHow.value;
@@ -656,6 +667,7 @@ export class View {
       stage.city!.look(this.camera.position, this.seen, under);
       stage.flocks?.update(world.birds, this.camera.position, this.seen, (part - 1) * DT);
       stage.city!.traffic.update(now, this.camera.position, this.seen, under, this.settings.traffic);
+      setTraffic(this.settings.traffic);
       stage.city!.stream?.update(this.camera.position, this.seen, under, this.settings.things, shared.time.value, now - 2 * DT);
       if (stage.lots) {
         stage.lots.enter(this.renderer, this.scene, [...stage.standing, this.day], this.camera.position, this.settings.landmarks, seconds);
@@ -669,7 +681,7 @@ export class View {
       this.scene.matrixWorldAutoUpdate = !mirrors;
     }
     // From a few districts away the crossing is its towers, which are drawn with the city's. What mirrors it still needs the rest.
-    const away = !!stage.area.mile && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
+    const away = !!stage.area.mile && !stage.area.island && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
     if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = false;
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
     this.scene.matrixWorldAutoUpdate = true;

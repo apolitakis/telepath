@@ -59,10 +59,17 @@ export function hourAt(hour: number): Hour {
   return { at, sun: mix3(a.sun, b.sun), top: mix3(a.top, b.top), low: mix3(a.low, b.low), glow: mix3(a.glow, b.glow), lamps: mix(a.lamps, b.lamps), night: mix(a.night, b.night) };
 }
 
+/** Where the sun comes up, in degrees from north, and how far it goes around until it sets. */
+export const COURSE = [82, 196] as const;
+/**
+ * The same over Manhattan, where up the avenues is 29 degrees off north. It is always the evening when the sun goes down right at the end of the
+ * cross streets, which the real city has twice a year.
+ */
+export const ISLAND_COURSE = [32, 238] as const;
 /** Toward the sun: up in the east, through the south, down in the west. North is -z. Just under the horizon it stays on it. */
-export function toSun(hour: number): [x: number, y: number, z: number] {
+export function toSun(hour: number, [from, turn]: readonly [number, number] = COURSE): [x: number, y: number, z: number] {
   const t = Math.max(0, Math.min(1, ((((hour % 24) + 24) % 24) - RISE) / (SET - RISE)));
-  const around = ((82 + 196 * t) * Math.PI) / 180;
+  const around = ((from + turn * t) * Math.PI) / 180;
   const up = Math.max(0.035, Math.sin(Math.PI * t) * 0.96);
   return [Math.sin(around) * Math.cos(up), Math.sin(up), -Math.cos(around) * Math.cos(up)];
 }

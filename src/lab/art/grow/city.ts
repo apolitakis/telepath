@@ -13,6 +13,8 @@ import { built, chamfer, makeOf, makeOfBlock, makeOfHouse, rect, stackOf, TOWER_
 import { facadeOf, type HouseMake } from '../../../content/city/facade.ts';
 import type { House } from '../../../content/mile/plan.ts';
 import { roofThing } from './roofs.ts';
+import { NEW_YORK } from './newyork/index.ts';
+import type { About } from './newyork/manner.ts';
 import { strokesOf, word } from './script.ts';
 import { growRain, type Skin } from './surfaces.ts';
 
@@ -43,7 +45,7 @@ export const PLANS = TOWER_PLANS;
 export type Plan = (typeof PLANS)[number];
 
 /** How a tower's outside is built. */
-interface Style {
+export interface Style {
   make: Make | HouseMake;
   bay: number;
   floor: number;
@@ -57,6 +59,8 @@ interface Style {
   metal: number;
   /** Whether people look at it. */
   street?: boolean;
+  /** A front of New York, by its name in newyork/index.ts, and the house behind it. */
+  manner?: { name: string; about: About };
 }
 const FINE: Style = { make: 'fine', bay: 1.5, floor: 4, kind: 0, awake: 0.42, wall: 0x2a3034, post: [1, 0.22, 0.07], slab: [1, 0.05, 0.22], metal: 0x5a5f64 };
 const HEAVY: Style = { make: 'heavy', bay: 3, floor: 3.9, kind: 0, awake: 0.34, wall: 0x1d2024, post: [1, 0.75, 0.55], slab: [1, 0.35, 0.8], metal: 0x77736b };
@@ -65,7 +69,7 @@ const BANDS: Style = { make: 'bands', bay: 2, floor: 4.2, kind: 0, awake: 0.5, w
 const FLATS: Style = { make: 'flats', bay: 3.1, floor: 2.95, kind: 1, awake: 0.36, wall: 0x8d8778, post: [3, 0.5, 0.35], slab: [1, 0.06, 0.12], metal: 0x857f72 };
 const SLABS: Style = { make: 'slabs', bay: 2.6, floor: 3, kind: 3, awake: 0.4, wall: 0x6f7674, post: [2, 0.25, 0.25], slab: [1, 0.9, 0.18], metal: 0x8b8b86 };
 
-const STYLES: Readonly<Record<Make, Style>> = { fine: FINE, heavy: HEAVY, black: BLACK, bands: BANDS, flats: FLATS, slabs: SLABS };
+export const STYLES: Readonly<Record<Make, Style>> = { fine: FINE, heavy: HEAVY, black: BLACK, bands: BANDS, flats: FLATS, slabs: SLABS };
 
 /** Closed outlines go counterclockwise from above when x is right and z comes toward you. */
 const round = (w: number, d: number, sides: number): P2[] => Array.from({ length: sides }, (_, i): P2 => [Math.sin(((i + 0.5) / sides) * Math.PI * 2) * w, Math.cos(((i + 0.5) / sides) * Math.PI * 2) * d]);
@@ -130,7 +134,7 @@ export class Builder {
   }
 
   /** One of its walls. Gives back how many bays it has. */
-  private face(low: readonly P2[], high: readonly P2[], i: number, y0: number, y1: number, s: Style, seed: number, detail: number, u: number): number {
+  face(low: readonly P2[], high: readonly P2[], i: number, y0: number, y1: number, s: Style, seed: number, detail: number, u: number): number {
     const floors = Math.max(1, Math.round((y1 - y0) / s.floor));
     const floor = (y1 - y0) / floors;
     const lean = low !== high;
@@ -155,7 +159,8 @@ export class Builder {
         const top = this.wall(d, c, y1, y1 + 1, 1, bays, front, u);
         wall.top = { o: top.o, x: top.x, floors };
       }
-      if (s.make in HOUSE_SIZE) dressHouse(this.cells, wall, bays, floors, s.make as HouseMake, s.metal, s.wall, seed * 31 + i, s.street ?? true);
+      if (s.manner) NEW_YORK[s.manner.name].dress(this.cells, wall, { a, b, y0, y1, floors, bays, seed: seed * 31 + i, paint: s.metal, skin: s.wall, street: s.street ?? true }, s.manner.about);
+      else if (s.make in HOUSE_SIZE) dressHouse(this.cells, wall, bays, floors, s.make as HouseMake, s.metal, s.wall, seed * 31 + i, s.street ?? true);
       else dressFront(this.cells, wall, bays, floors, s.make as Make, s.metal, s.wall, seed * 31 + i);
       this.corner(low, i, y0, y1, floors, s, lean ? high : null);
     }
@@ -222,7 +227,7 @@ export class Builder {
   }
 
   /** The cornice over a street. */
-  private crown(a: P2, b: P2, y: number, tint: number): void {
+  crown(a: P2, b: P2, y: number, tint: number): void {
     const many = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1])));
     const wall = this.wall(a, b, y, y + 1, 1, many, { bay: 1, floor: 1, kind: 2, seed: 1, awake: 0, far: 1, wall: 0 }, 0);
     for (let k = 0; k < many; k++) this.cells.hang('cornice', wall, k, 0, [1, 1], tint, 0, 0.12);
@@ -293,7 +298,7 @@ export class Builder {
     }
   }
 
-  private blank(a: P2, b: P2, y0: number, y1: number, tint: number, skin: Skin = 'concrete'): void {
+  blank(a: P2, b: P2, y0: number, y1: number, tint: number, skin: Skin = 'concrete'): void {
     if (!this.far) return;
     const { kit } = this;
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -302,7 +307,7 @@ export class Builder {
     kit.face(kit.vertex(a[0], y0, a[1], nx, 0, nz), kit.vertex(b[0], y0, b[1], nx, 0, nz), kit.vertex(b[0], y1, b[1], nx, 0, nz), kit.vertex(a[0], y1, a[1], nx, 0, nz));
   }
 
-  private ledge(a: P2, b: P2, y: number, high: number, out: number): void {
+  ledge(a: P2, b: P2, y: number, high: number, out: number): void {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const { kit } = this;
     kit.use('concrete', 0x6d6a62);
@@ -324,7 +329,7 @@ export class Builder {
     if (turn > -0.45) return;
     const square = turn < -0.95;
     const way = square ? w : v.clone().add(w).normalize();
-    const [part, thick] = s.make in CORNERS ? CORNERS[s.make as HouseMake] : ['corner', { fine: 0.36, heavy: 1.06, black: 0.5, bands: 1.12, flats: 0.6, slabs: 0.3 }[s.make as Make]] as const;
+    const [part, thick] = s.manner ? NEW_YORK[s.manner.name].corner : s.make in CORNERS ? CORNERS[s.make as HouseMake] : ['corner', { fine: 0.36, heavy: 1.06, black: 0.5, bands: 1.12, flats: 0.6, slabs: 0.3 }[s.make as Make]] as const;
     const size = thick * (square ? 1 : 0.8);
     const { at } = this.kit;
     const step = (y1 - y0) / floors;
@@ -336,7 +341,7 @@ export class Builder {
       const from = new Vector3(q[0], y0 + j * step - (ledge ? 0.22 : 0), q[1]).applyMatrix4(at);
       const up = new Vector3(0, ledge ? 0.52 : step, 0);
       if (high) up.add(new Vector3(high[i][0] - a[0], 0, high[i][1] - a[1]).divideScalar(floors).transformDirection(at).multiplyScalar(Math.hypot(high[i][0] - a[0], high[i][1] - a[1]) / floors));
-      this.cells.add(part, from, x, up, [i, j, 3, 0], s.make === 'flats' || (s.make in CORNERS && s.make !== 'iron') ? s.wall : s.metal, 2, [1, 1], size, true);
+      this.cells.add(part, from, x, up, [i, j, 3, 0], s.manner || s.make === 'flats' || (s.make in CORNERS && s.make !== 'iron') ? s.wall : s.metal, 2, [1, 1], size, true);
     }
   }
 
@@ -564,6 +569,8 @@ export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
 }
 
 export interface City {
+  /** The next look builds all details around at once, as after a jump. */
+  rush: () => void;
   object: Group;
   /** Lets lamps blink, televisions flicker and clouds drift. */
   update(seconds: number): void;
@@ -574,11 +581,13 @@ export interface City {
   /** How much is drawn: 0 plain, 1 usual, 2 everything. */
   level(much: number): void;
   /** Builds another part of the city, one house for every step, and shows it once it's whole. What comes back takes it away again. */
-  add(towers: readonly Tower[], houses: readonly House[]): Generator<void, () => void>;
+  add(towers: readonly Tower[], houses: readonly House[], others?: readonly Other[]): Generator<void, () => void>;
   /** What was copied onto the fronts, and how often. */
   sums(): { part: string; copies: number; triangles: number }[];
   dispose(): void;
 }
+/** Anything else that is built from the same parts: its ball, and what draws it with the pens of a builder. */
+export interface Other { x: number; y: number; z: number; r: number; make: (b: Builder) => void }
 export interface More {
   /** Real surfaces. Without them, everything is plain paint. */
   photos?: Photos;
@@ -614,7 +623,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
   const object = new Group();
   const quarters = new Set<Quarter>();
   /** Builds a part of the city in small steps, one house or tower each. */
-  function* raise(some: readonly Tower[], houses: readonly House[], grows: boolean): Generator<void, Quarter> {
+  function* raise(some: readonly Tower[], houses: readonly House[], grows: boolean, others: readonly Other[] = []): Generator<void, Quarter> {
     const b = new Builder(new Cells(glows));
     const plots: Plot[] = [];
     const grow = (x: number, z: number, r: number, y: number, close: boolean, make: () => void): void => {
@@ -638,6 +647,10 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
         // Their roofs are measured from the map's own middle.
         b.at(0, 0, 0, () => b.things(h.things));
       });
+      yield;
+    }
+    for (const { x, y, z, r, make } of others) {
+      grow(x, z, r, y, true, () => make(b));
       yield;
     }
     const meshes = [new Mesh(b.windows.geometry(), glass)];
@@ -739,14 +752,15 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
       uniforms.cityAt.value.set(from.x, from.y, from.z, 1);
       return target.texture;
     },
+    rush: () => void (last.x = 1e9),
     update: (seconds) => void (uniforms.seconds.value = seconds),
     look: (eye, seen, mirror) => {
       if (seen) tend(eye);
       copies.look(eye, seen, mirror);
     },
     sums: () => copies.sums,
-    *add(some, houses) {
-      const q = yield* raise(some, houses, true);
+    *add(some, houses, others = []) {
+      const q = yield* raise(some, houses, true, others);
       const forget = settle(q);
       fresh = true;
       return () => {

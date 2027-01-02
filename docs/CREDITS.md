@@ -15,6 +15,7 @@ Everything in the game that somebody else made, and where it came from. All of i
 |---|---|
 | Surfaces `brick_wall_10`, `castle_brick_07`, `grey_roof_tiles`, `corrugated_iron_02`, `weathered_brown_planks`, on the houses of the districts | Poly Haven, `dl.polyhaven.org` |
 | Surfaces `Bricks060`, `Concrete008`, `Concrete028`, `Concrete034`, `DiamondPlate001`, `Fabric019`, `Fabric031`, `Marble012`, `Metal009`, `Metal041A`, `PaintedPlaster004`, `PaintedWood009C`, `Plastic010`, `Rubber004`, `Tiles132A`, `Wood048` | ambientCG, by way of npm `com.mavrodiev.asset-library` 1.4.0 |
+| Bark `bark_brown_02`, `bark_platanus`, `sakura_bark`, on the grown trees of Manhattan, in `art/bark` | Poly Haven, `dl.polyhaven.org` |
 | Surfaces `clean_asphalt`, `rock_face_03` | Poly Haven, by way of the same package |
 | Surfaces `concrete_pavement_02`, `large_floor_tiles_02`, `plaster_grey_04` in 2K, and `covered_car` | Poly Haven, `dl.polyhaven.org` |
 | Cloths `poly_wool_herringbone`, `rough_linen`, `denim_fabric_05`, `jogging_melange`, in gray, on the people | Poly Haven, `dl.polyhaven.org` |
@@ -36,6 +37,10 @@ Counts only, in `docs/CITY-DATA.md`. Nothing of the data itself is in the game: 
 |---|---|
 | Places, buildings, parks and street furniture of Manhattan and Tokyo, release 2026-12-16 | Overture Maps Foundation, overturemaps.org. Buildings and base map contain data from OpenStreetMap contributors (ODbL), places from Meta and Microsoft (CDLA Permissive 2.0) |
 
+## Maps
+
+Manhattan is built from open data: building footprints, heights, years, curbs, trees, streets and signals from NYC Open Data (City of New York, free to use), the laser scan of 2017 through NOAA Digital Coast (public domain), and shops, stations and streets from Overture Maps (CDLA Permissive 2.0 for places, ODbL for what comes from OpenStreetMap: © OpenStreetMap contributors). `tools/manhattan/pull.py` and `city.py` name every set. The mix of stores in the other city was counted from Overture too, without names.
+
 ## Code
 
 | What | Where it's used | From |
@@ -45,5 +50,7 @@ Counts only, in `docs/CITY-DATA.md`. Nothing of the data itself is in the game: 
 ## Fonts (SIL Open Font License)
 
 The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Yuji Syuku, M PLUS Rounded 1c, Noto Sans JP and Noto Serif JP, the words on the big screens and the claim below them from Jost and Bodoni Moda, and the goods, posters and labels also from Anton, Bebas Neue, Kaisei Decol, Mochiy Pop One, Pacifico, Reggae One, Russo One, Shippori Mincho B1, Yuji Mai and Zen Antique, by way of npm `@fontsource`. The signs of the landmark towers also use Zen Kaku Gothic New, Limelight, Poiret One and Rampart One. Only pictures and outlines of the letters are in the game, no font files. The landmark page carries one small cut of Dela Gothic One for the towers' names, `src/landmarks/names.woff2`.
+
+Manhattan's street plates are drawn while you play from Overpass (Delve Fonts, after the letters of American road signs) and Inter (Rasmus Andersson), whose files are in `src/render/island`.
 
 The lettering of the city's shop signs, `public/screen/letters.webp`, is drawn from Noto Sans JP, Dela Gothic One, Reggae One, Yuji Boku, M PLUS Rounded 1c, DotGothic16, M PLUS 1p and Zen Antique.

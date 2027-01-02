@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Data3DTexture, DepthTexture, DoubleSide, GLSL3, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter, OrthographicCamera, RGBAFormat, Scene, ShaderMaterial, Uniform, UnsignedByteType, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
-import { hourAt, toSun } from '../content/hours.ts';
+import { COURSE, hourAt, toSun } from '../content/hours.ts';
 import { lotAt } from '../content/mile/lots.ts';
 import { whole } from '../content/mile/steps.ts';
 
@@ -26,11 +26,16 @@ export const dayPlain = {
   /** How many cells it has, x, y and z, and whether a finer one for the map itself lies behind it. */
   dayMany: new Uniform(new Vector4(1, 1, 1, 0)),
 };
+/** 1 on the island, whose houses are washed: their walls carry a third of the grime. */
+export const tidy = new Uniform(0);
 /** Pictures can't lie in the shared block of numbers. */
 export const dayPictures = {
   dayShade: { value: null as DepthTexture | null },
   dayOpen: { value: null as Data3DTexture | null },
 };
+
+/** How clear the air is at a level of smog: 0 in the city that drowns in it, 1 on a good day. */
+export const clearBy = (smog: number): number => Math.min(1, Math.max(0, (0.75 - smog) / 0.35));
 
 /** For shaders that don't have the shared block of render/light.ts. */
 export const DAY_PLAIN = 'uniform vec3 dayWay, daySun, dayTop, dayLow, dayGlow, dayBack; uniform vec4 dayHow, dayAt, dayMany; uniform mat4 dayTo;';
@@ -43,6 +48,8 @@ export const DAY_PARS = /* glsl */ `
   uniform sampler2DShadow dayShade;
   uniform sampler3D dayOpen;
 
+  /** How clear the air is, as clearBy has it. */
+  float clearAir() { return clamp((0.75 - dayHow.w) / 0.35, 0.0, 1.0); }
   /** The sky by day, without the sun's own disc. */
   vec3 daySky(vec3 d) {
     float near = max(dot(d, dayWay), 0.0);
@@ -95,6 +102,8 @@ export class Day {
   hour = 22;
   /** How thick the smog is against the usual. */
   smog = 1;
+  /** Where the sun goes over this place, see `toSun`. */
+  course: readonly [number, number] = COURSE;
   /** Sharpness of the sun's shadows, 0 to 2. */
   level = 1;
   private shown = -1;
@@ -129,12 +138,14 @@ export class Day {
     [this.shown, this.shownSmog] = [hour, smog];
     const { sun, top, low, glow, lamps, night } = hourAt(hour);
     const { dayWay, daySun, dayTop, dayLow, dayGlow, dayBack, dayHow } = dayPlain;
-    dayWay.value.set(...toSun(hour));
+    dayWay.value.set(...toSun(hour, this.course));
     // More smog takes from the sun what it gives to the sky.
     const through = Math.exp(-0.5 * (smog - 1));
-    daySun.value.setRGB(...sun).multiplyScalar(through);
-    dayTop.value.setRGB(...top);
-    dayLow.value.setRGB(...low);
+    // Without smog the sky is blue, so shadows are, and the sun is half again as bright.
+    const clear = on ? clearBy(smog) : 0, blue = (c: readonly number[], to: readonly number[]): [number, number, number] => [0, 1, 2].map((k) => c[k] * (1 + (to[k] - 1) * clear)) as [number, number, number];
+    daySun.value.setRGB(...sun).multiplyScalar(through * (1 + 0.45 * clear));
+    dayTop.value.setRGB(...blue(top, [0.3, 0.68, 1.5]));
+    dayLow.value.setRGB(...blue(low, [0.72, 0.94, 1.3]));
     dayGlow.value.setRGB(...glow).multiplyScalar(0.6 + 0.4 * through);
     const high = Math.max(0.15, dayWay.value.y);
     dayBack.value.setRGB(...[0, 1, 2].map((k) => 0.32 * (sun[k] * through * 0.34 * high + (top[k] + low[k]) * 0.3)) as [number, number, number]);
@@ -288,19 +299,39 @@ function still(g: BufferGeometry): Mesh {
 }
 /** Boxes without a floor, in one mesh. */
 function blocksOf(solids: readonly Solid[]): BufferGeometry {
-  const place = new Float32Array(solids.length * 24), index = new Uint32Array(solids.length * 30);
-  solids.forEach(({ x0, z0, x1, z1, y0 = -3, y1 }, i) => {
-    place.set([x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1], i * 24);
-    index.set([4, 7, 6, 4, 6, 5, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0].map((k) => k + i * 8), i * 30);
-  });
+  const many = solids.reduce((n, s) => n + (s.plan ? s.plan.length / 2 : 4), 0);
+  const place = new Float32Array(many * 6), index = new Uint32Array(many * 9 - solids.length * 6);
+  let [at, put] = [0, 0];
+  for (const { x0, z0, x1, z1, y0 = -3, y1, plan = [x0, z0, x1, z0, x1, z1, x0, z1] } of solids) {
+    const n = plan.length / 2, first = at / 3;
+    for (const y of [y0, y1]) for (let k = 0; k < n; k++) { place.set([plan[k * 2], y, plan[k * 2 + 1]], at); at += 3; }
+    for (let k = 0; k < n; k++) {
+      const m = (k + 1) % n;
+      index.set([k, k + n, m + n, k, m + n, m].map((v) => v + first), put);
+      put += 6;
+      if (k > 1) { index.set([n, n + k, n + k - 1].map((v) => v + first), put); put += 3; }
+    }
+  }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(place, 3));
   g.setIndex(new BufferAttribute(index, 1));
   return g;
 }
 
+/** Whether a point is in an outline without dents, whichever way round that goes. */
+function holds(q: readonly number[], x: number, z: number): boolean {
+  let [low, high] = [false, false];
+  for (let k = 0; k < q.length; k += 2) {
+    const m = (k + 2) % q.length, side = (q[m] - q[k]) * (z - q[k + 1]) - (q[m + 1] - q[k + 1]) * (x - q[k]);
+    if (side > 0) high = true;
+    else if (side < 0) low = true;
+    if (low && high) return false;
+  }
+  return true;
+}
+
 /** Anything that keeps the sky out, as an upright box. */
-export interface Solid { x0: number; z0: number; x1: number; z1: number; y1: number; y0?: number }
+export interface Solid { x0: number; z0: number; x1: number; z1: number; y1: number; y0?: number; /** Its outline from above, without dents, where it stands at an angle. */ plan?: readonly number[] }
 
 /**
  * How open the sky is over a city of boxes: for every cell, how high the houses stand in sixteen directions. Four numbers a cell, as light from
@@ -314,7 +345,7 @@ function* openingSky(solids: readonly Solid[], [ax, az]: readonly [number, numbe
     if (s.y1 < 2.5) continue;
     const [i0, i1] = [Math.max(0, Math.round((s.x0 - ax) / cell)), Math.min(n, Math.round((s.x1 - ax) / cell))];
     const [k0, k1] = [Math.max(0, Math.round((s.z0 - az) / cell)), Math.min(n, Math.round((s.z1 - az) / cell))];
-    for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) if (tops[k * n + i] < s.y1) tops[k * n + i] = s.y1;
+    for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) if (tops[k * n + i] < s.y1 && (!s.plan || holds(s.plan, ax + (i + 0.5) * cell, az + (k + 0.5) * cell))) tops[k * n + i] = s.y1;
   }
   const heights = Array.from({ length: LAYERS }, (_, j) => 1.5 + HIGH * (j / (LAYERS - 1)) ** 2);
   const sums = new Float32Array(LAYERS * n * n * 4);

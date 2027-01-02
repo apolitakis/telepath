@@ -54,7 +54,7 @@ function elsewhere(where: Record<string, string>): void {
 }
 
 function make(): void {
-  execSync('npm run --silent build', { stdio: 'inherit' });
+  execSync('npm run --silent build', { stdio: 'inherit', env: { ...process.env, PAGE: 'game' } });
   rmSync(PAGE, { recursive: true, force: true });
   cpSync('dist', PAGE, { recursive: true });
   rmSync(`${PAGE}/full`, { recursive: true, force: true });

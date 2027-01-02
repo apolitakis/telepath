@@ -190,35 +190,39 @@ export class MileStreets {
 
 let bulb: ShaderMaterial | null = null;
 /** What burns in every street lamp. It is never smaller than a pixel or so, so that whole streets show as strings of light from far away. */
-function bulbs(lamps: Mile['lamps']): Mesh {
+export function bulbs(lamps: Mile['lamps']): Mesh {
   const unit = new BoxGeometry(1, 1, 1);
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', unit.getAttribute('position'));
   g.setIndex(unit.index);
   const [at, tint] = [new Float32Array(lamps.length * 4), new Float32Array(lamps.length * 3)];
-  lamps.forEach(({ x, z, turn, color }, i) => {
+  const head = new Float32Array(lamps.length * 2);
+  lamps.forEach(({ x, z, turn, color, head: own }, i) => {
+    head.set(own ?? [1.99, 6.893], i * 2);
     at.set([x, 0, z, (turn * Math.PI) / 180], i * 4);
     new Color(color).toArray(tint, i * 3);
   });
   g.setAttribute('at', new InstancedBufferAttribute(at, 4));
   g.setAttribute('tint', new InstancedBufferAttribute(tint, 3));
+  g.setAttribute('head', new InstancedBufferAttribute(head, 2));
   g.instanceCount = lamps.length;
   const mesh = new Mesh(g as InstancedBufferGeometry & { attributes: { position: BufferAttribute } }, (bulb ??= new ShaderMaterial({
     uniformsGroups: [sharedBlock], uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec4 at;
       attribute vec3 tint;
+      attribute vec2 head;
       varying vec3 vPlace;
       flat varying vec3 vGlow;
       void main() {
         float s = sin(at.w), c = cos(at.w);
-        vec3 mid = at.xyz + vec3(1.99 * s, 6.893, 1.99 * c);
+        vec3 mid = at.xyz + vec3(head.x * s, head.y, head.x * c);
         float far = distance(cameraPosition, mid);
         // Grows with the distance, and pales as much as it grew.
         float grown = max(1.0, far * 0.0008 / 0.1);
         vec3 p = position * vec3(0.2, 0.008, 0.42) * vec3(grown, max(1.0, far * 0.0008 / 0.008), max(1.0, grown * 0.5));
         vPlace = mid + vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
-        vGlow = tint * mix(24.0, 2.6, smoothstep(40.0, 260.0, far));
+        vGlow = tint * mix(24.0, 2.6, smoothstep(40.0, 260.0, far)) / (1.0 + pow(max(far - 1800.0, 0.0) / 1500.0, 2.0));
         gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `

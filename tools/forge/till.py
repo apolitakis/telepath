@@ -154,6 +154,9 @@ class Till(Hall):
         s.lay(q, np.array([0.012, 0.012, 0.013]) * (0.9 + 0.5 * step(0.2, 0.8, np.sin(r * 2 * np.pi / 0.0045) * 0.5 + 0.5))[:, None], 0.28)
         s.lay(s.of('foil'), np.array([0.62, 0.63, 0.65]) * (0.7 + 0.4 * s.noise(0.02, seed, 3))[:, None], 0.24, 1.0)
         s.high += s.of('foil') * (s.noise(0.014, seed + 1, 3) - 0.5) * 0.004
+        s.lay(s.of('glaze'), t * (0.92 + 0.1 * s.noise(0.05, seed + 5))[:, None], 0.10)
+        # food of wax shines a little everywhere, also where food would not
+        s.lay(s.of('wax'), t * (0.80 + 0.35 * s.noise(0.006, seed + 6))[:, None], 0.24)
         s.lay(s.of('tile'), t * (0.85 + 0.2 * s.noise(0.06, seed + 2))[:, None], 0.16)
         # where elbows lie, every day, the top is pale and smooth
         up = s.of('wood') * step(T - 0.004, T - 0.001, y) * step(T + 0.004, T + 0.001, y)

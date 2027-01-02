@@ -470,6 +470,7 @@ export interface Stood { file: string; x: number; y: number; z: number; turn: nu
 /** Half as wide, how high, and from where to where it goes forward. */
 const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
   photobooth1: [0.95, 2.1, -0.72, 0.75], photobooth2: [0.75, 2, -0.4, 0.45], mallmap: [0.52, 2.1, -0.085, 0.085], massage: [0.42, 1.1, -0.5, 0.5], kadomatsu: [0.26, 1.5, -0.26, 0.26], lottery: [0.97, 0.8, -0.4, 0.4], crepes: [1, 2, -0.5, 0.46],
+  foodstall1: [1.5, 1.5, -0.35, 0.35], foodstall2: [1.5, 1.52, -0.35, 0.35], foodback1: [1.5, 2.62, -0.25, 0.25], foodback2: [1.5, 2.62, -0.25, 0.25], foodtable1: [0.55, 0.72, -0.55, 0.55], foodtable2: [0.55, 0.72, -0.55, 0.55], traypoint: [1.2, 1.02, -0.28, 0.32], moleride: [0.38, 1, -0.64, 0.6],
   vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 0.95, -2.35, 2.35], kei: [0.7, 0.87, -1.64, 1.66], coupe: [0.87, 0.9, -2.2, 2.2], workbench: [0.95, 0.9, 0, 0.68], tyres: [1.15, 1.86, 0, 0.6], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], battery: [0.63, 2.16, 0, 1.16], gas: [0.5, 1.98, 0, 0.41],
   van: [0.76, 1.98, -1.72, 1.74], bollard: [0.1, 0.95, -0.1, 0.1], bags: [0.5, 0.7, 0, 0.9], tank: [0.56, 2.1, -0.56, 0.56],
   ticket: [0.43, 1.9, 0, 0.6], lockers: [0.75, 1.85, 0, 0.55], newsrack: [0.45, 1.25, 0, 0.5], hydrant: [0.21, 0.86, -0.18, 0.18], bin: [0.25, 1, -0.25, 0.25], tub: [0.6, 0.55, -0.3, 0.3],
@@ -545,6 +546,10 @@ export const STOOD: readonly Stood[] = [
   // The mall's hall: booths under the escalator, a row of chairs for the tired, a map, pine and bamboo at the doors, a lottery, a cart that is closed.
   ...stand('photobooth1', 0.02, [[34.3, 38.8, 0]]), ...stand('photobooth2', 0.02, [[36.15, 38.95, 0]]), ...stand('massage', 0.02, [[33.2, 31.3, 180], [34.5, 31.3, 180], [35.8, 31.3, 180]]), ...stand('mallmap', 0.02, [[24.3, 41.3, 90]]),
   ...stand('kadomatsu', 0, [[25.55, 29.55, 0], [30.45, 29.55, 0], [45.55, 29.55, 0], [50.45, 29.55, 0], [13.6, 35.5, 90], [13.6, 39.5, 90]]), ...stand('lottery', 0.02, [[43.2, 41.4, 0]]), ...stand('crepes', 0.02, [[19.4, 41.4, 0]]),
+  // The food court over it: two counters with their kitchens against the lifts, tables, a place for the trays, a mole to ride on.
+  ...[36.65, 40.55].flatMap((z, i) => [...stand(`foodstall${i + 1}`, WALK, [[50.28, z, 90]]), ...stand(`foodback${i + 1}`, WALK, [[51.73, z, 90]])]),
+  ...stand('foodtable1', WALK, [[46.3, 38.7, 96], [42.1, 35.1, -20]]), ...stand('foodtable2', WALK, [[42.1, 38.4, 4], [42.1, 41.8, 80], [46.3, 35.2, 170], [46.3, 42.2, -8]]), ...stand('traypoint', WALK, [[50, 30.66, 180]]),
+  ...stand('moleride', WALK, [[20.2, 32.4, 180], [23.4, 37, -90]]),
   // On the mall's roof somebody is building a bar, and went home with the lamp on.
   ...stand('roofbar', PODIUM, [[24.8, 44.4, 180]]), ...stand('worksite', PODIUM, [[28.7, 44.8, 180]]), ...stand('beertable', PODIUM, [[22, 38.6, 24]]),
   // Water on the roofs.
@@ -554,7 +559,7 @@ export const STOOD: readonly Stood[] = [
   ...[-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, 1, 2].map((n): Stood => ({ file: 'bollard', x: i * (7.35 + n * 0.9), y: 0, z: k * (5.75 + [0.35, 0, 0.35][n]), turn: 0 })))).filter(({ x, z }) => !(x > 0 && z > 0 && x > 8.4)),
 ];
 /** What light goes around. */
-const THIN = new Set(['scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher']);
+const THIN = new Set(['scooter', 'bollard', 'bicycle', 'wreck', 'barrier', 'cone', 'tree', 'hydrant', 'stool', 'extinguisher', 'foodtable1', 'foodtable2', 'moleride']);
 /** The cabin on top of each car: half as wide, from where to where, and how high above the ground it ends. */
 const CABIN: Record<string, readonly [half: number, back: number, front: number, high: number]> = { taxi: [0.7, -1.5, 0.9, 1.5], kei: [0.6, -1.5, 0.75, 1.52], coupe: [0.62, -1.6, 0.8, 1.22] };
 const stoodIn = ({ file, x, y, z, turn }: Stood): Box[] => {

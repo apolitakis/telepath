@@ -67,6 +67,9 @@ def floors(d, w, h):
         for q in (0.22, 0.66):
             x = x0 + (x1 - x0) * q
             d.polygon([(x, y0 + tall * 0.02), (x - 14, y0 - tall * 0.03), (x + 14, y0 - tall * 0.03)], '#1a8a4a')
+        if f == 1:
+            a, b = x0 + (x1 - x0) * 0.56, x0 + (x1 - x0) * 0.80
+            d.rectangle((a, y0 + tall * 0.14, b, y0 + tall * 0.49), '#e8a890', outline=line, width=4); print_rows_at(d, a, y0 + tall * 0.14, b - a, tall * 0.35, [('食事処', 0.10, 0.42, '#16171a', 800), ('Food court', 0.60, 0.26, '#16171a', 700)])
         if f == 0:
             x, y = x0 + (x1 - x0) * 0.58, y0 + tall * 0.33
             d.ellipse((x - 20, y - 20, x + 20, y + 20), '#d01c14'); d.ellipse((x - 8, y - 8, x + 8, y + 8), '#ffffff')

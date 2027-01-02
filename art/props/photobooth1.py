@@ -34,7 +34,7 @@ def fill(me, w):
         with w.push(move(x, 1.797, -0.655) @ rot_z(90)):
             w.lathe('bright', [(0.018, -0.002), (0.018, 0.002), (0.014, 0.002), (0.014, -0.002)], 14)
     # over the entrance, bulbs around it
-    me.sign(w, (0, 1.98, -0.720), 1.66, 0.20, sky('#f080b0', '#8a3ad0', [('昨日のあなた', 0.08, 0.60, '#ffffff', 800, 0.06), ('YOU, AS YOU WERE', 0.66, 0.24, '#fff0a0', 800, 0.06), ('写真', 0.10, 0.74, '#fff0a0', 800, 0.74)], 9, 3), face='-z', glow=0.62, mat='plate#f0a0c0', rough=0.2)
+    me.sign(w, (0, 1.98, -0.720), 1.66, 0.20, sky('#f080b0', '#8a3ad0', [('昨日のあなた', 0.06, 0.52, '#ffffff', 800, 0.05), ('YOU, AS YOU WERE', 0.64, 0.28, '#4a1060', 800, 0.055), ('写真', 0.10, 0.74, '#fff0a0', 800, 0.74)], 0, 3), face='-z', glow=0.62, mat='plate#f0a0c0', rough=0.2)
     for x in np.arange(-0.88, 0.89, 0.088):
         for y in (1.872, 2.088):
             ball(w, 'lens#ffd890', 0.011, (x, y, -0.722), 10)

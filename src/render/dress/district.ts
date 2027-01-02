@@ -14,6 +14,9 @@ import { skydeck } from './skydeck.ts';
 import { washing } from './washing.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
+/** The counters of the mall's shops, the lower floor first. */
+const TILLS = ['tilllamps', 'tillsweets', 'tillfish', 'tillhats', 'tillrecords', 'tilltv'];
+
 const STEEL: Paint = { mat: 'steel', color: 0x6d7074 };
 const DARK: Paint = { mat: 'steel', color: 0x2b2d30 };
 const BLACK: Paint = { mat: 'steel', color: 0x1b1d20 };
@@ -846,39 +849,8 @@ const PIECE: Record<PieceKind, Piece> = {
     for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) for (let j = 0; j < 4 - (r.next() < 0.4 ? 1 : 0); j++) s.put([(i - (n - 1) / 2) * 0.465, 0.01 + j * 0.3, (k - (m - 1) / 2) * 0.39], [0, r.range(-2.5, 2.5), 0], 1, () => s.thing('crate'));
   }),
   /** A counter in the colors of its shop: lamps, sweets and fish below, hats, records and televisions above. */
-  till: (s, x0, y0, z0, x1, y1, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], SAME, 1, () => {
-    const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
-    const shop = (x0 < 24 ? 0 : x0 < 35 ? 1 : 2) + (y0 > 3 ? 3 : 0);
-    const [body, trim, line, top] = ([
-      [{ mat: 'wood', color: 0x3a2418 }, { mat: 'steel', color: 0xa8803c }, 0xffc07a, WOOD], [{ mat: 'paint', color: 0xe9dcd2 }, { mat: 'paint', color: 0xb8203a }, 0xffd0d8, STONE], [{ mat: 'paint', color: 0x123a4c }, { mat: 'paint', color: 0x2f8fa8 }, 0x7fe0ff, STONE],
-      [{ mat: 'wood', color: 0x1c3028 }, { mat: 'steel', color: 0x8a7a4a }, 0x8dff9a, WOOD], [{ mat: 'wood', color: 0x6a3a1a }, BLACK, 0xffb04a, WOOD], [DARK, ZINC, 0x9fe8ff, { mat: 'steel', color: 0x3c4446 }],
-    ] as [Paint, Paint, number, Paint][])[shop];
-    const f = -d / 2;
-    s.box(-w / 2, 0.1, f, w / 2, h - 0.05, d / 2, body, 0.012);
-    s.box(-w / 2 + 0.05, 0, f + 0.06, w / 2 - 0.05, 0.1, d / 2, BLACK, 0.004);
-    s.box(-w / 2 - 0.04, h - 0.05, f - 0.06, w / 2 + 0.04, h, d / 2 + 0.03, top, 0.012);
-    s.box(-w / 2 + 0.04, h - 0.062, f - 0.05, w / 2 - 0.04, h - 0.05, f - 0.03, light(line), 0.002);
-    const n = [6, 15, 20, 5, 9, 12][shop], step = (w - 0.12) / n;
-    for (let i = 0; i < n; i++) {
-      const [a, b] = [-w / 2 + 0.06 + i * step, -w / 2 + 0.06 + (i + 1) * step];
-      // Panels in frames, stripes, tiles, or slots, as the trade likes it.
-      if (shop === 0 || shop === 3) for (const [q0, q1, r0, r1] of [[a + 0.02, b - 0.02, 0.16, 0.2], [a + 0.02, b - 0.02, 0.76, 0.8], [a + 0.02, a + 0.06, 0.2, 0.76], [b - 0.06, b - 0.02, 0.2, 0.76]]) s.box(q0, r0, f - 0.022, q1, r1, f, body, 0.006);
-      else if (shop === 1) { if (i % 2 === 0) s.box(a, 0.12, f - 0.014, b, h - 0.08, f, trim, 0.005); }
-      else if (shop === 2) for (let k = 0; k < 5; k++) s.box(a + 0.004, 0.12 + k * 0.16, f - 0.01, b - 0.004, 0.272 + k * 0.16, f, (i * 7 + k * 5) % 6 === 0 ? trim : body, 0.004);
-      else if (shop === 4) for (let k = 0; k < 2; k++) s.box(a + 0.03, 0.2 + k * 0.34, f - 0.016, b - 0.03, 0.48 + k * 0.34, f, k === i % 2 ? trim : { mat: 'wood', color: 0x8a5228 }, 0.01);
-      else s.box(a + step / 2 - 0.012, 0.12, f - 0.03, a + step / 2 + 0.012, h - 0.08, f, trim, 0.006);
-    }
-    if (shop === 0 || shop === 3 || shop === 4) {
-      // A rail for the feet.
-      s.tube([[-w / 2 + 0.08, 0.16, f - 0.12], [w / 2 - 0.08, 0.16, f - 0.12]], 0.018, trim, 10);
-      for (const x of [-w / 2 + 0.2, 0, w / 2 - 0.2]) s.tube([[x, 0.16, f - 0.12], [x, 0.16, f]], 0.01, trim, 6);
-    }
-    s.put([w * 0.36, h, 0.02], SAME, 1, () => monitor(s, Math.round(w * 7) + shop * 5, 0.4));
-    // A bell, a pad for the card, and paper that somebody will sort tomorrow.
-    s.lathe([[0, h + 0.05], [0.006, h + 0.049], [0.03, h + 0.04], [0.042, h + 0.016], [0.046, h + 0.012], [0.046, h], [0, h]], trim, { round: 20 });
-    s.put([w * 0.16, h, -0.16], [0, 12, 0], 1, () => { s.box(-0.04, 0, -0.08, 0.04, 0.035, 0.08, BLACK, 0.008); s.box(-0.03, 0.035, -0.07, 0.03, 0.037, -0.01, light(line), 0.001); });
-    for (let i = 0; i < 4; i++) s.put([-w * 0.42, h + i * 0.003, 0.05], [0, i * 23 - 30, 0], 1, () => s.box(-0.1, 0, -0.07, 0.1, 0.003, 0.07, { mat: 'paper', color: [0xe8e2d0, 0xd8c8a8, 0xf0ece0, 0xc8d4dc][i] }, 0.001));
-  }),
+  // Each shop has its own: lamps, sweets and fish, and over them hats, records and televisions. See art/props/till.md.
+  till: (s, x0, y0, z0, x1, _y1, z1) => s.put([mid(x0, x1), y0, mid(z0, z1)], SAME, 1, () => s.thing(TILLS[(x0 < 24 ? 0 : x0 < 35 ? 1 : 2) + (y0 > 3 ? 3 : 0)])),
 
   kiosk: along((s, w, h, d) => {
     s.box(-w / 2 + 0.01, 0.02, -d / 2 + 0.13, w / 2 - 0.01, h - 0.06, d / 2 - 0.02, BLACK, 0);

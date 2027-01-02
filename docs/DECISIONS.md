@@ -554,4 +554,11 @@ Undo one place: take its line out of `REGIONS` in `src/content/city/shore/index.
 - **The street's mirror fades out between 45 and 75 m up.** The same picture that windows use takes over, and side by side nobody could tell
 - **Headlights are light and no longer two cones.** The bright rings in Alex's clip came from a broken number at the cones' rims, and even unbroken the cones showed where they overlapped. New: light on the road in front of a car, which costs two triangles
 - **Whoever chose a level of Graphics Quality gets what it means today.** Otherwise Alex's saved High would have kept the old number of cars. Single options changed by hand stay as they are
+**Doors and elevators,** 2027-01-02. Alex: "let's add interactable doors wherever we intend the player to go into an interior, also do some elevators (the elevators can instantly teleport you where you're supposed to go no need to make the player go in them)". All of it in `docs/DOORS.md`
 
+- **Elevators don't wait.** The doors open as you look at them, and one press puts you on the next floor. No fade before it, only the picture coming back after
+- **Doors are built when the game starts,** from the numbers that say what blocks the way. So no tower had to be baked again, and the page grew by no files
+- **Glass and not wood at the street.** You see the lobby from outside, which is why one wants to go in
+- **Revolving doors are gone in the game.** One walked through them like through ghosts. They stay on the landmarks' own page
+- **Fast bodies burst doors open.** A door that stops somebody at 20 meters a second would be a wall
+- **The covered market, the garage and the shops inside the mall stay open.** They have no fronts in real life either

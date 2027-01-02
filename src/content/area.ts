@@ -1,4 +1,5 @@
 /** What a map is. The game holds several and draws one: the plaza with the roof across its canal, and the crossing. */
+import type { Entrance, Lift } from './entrances.ts';
 import type { Box, DoorDef } from './shape.ts';
 import type { Prop, Shine, Tower, Wear } from './night.ts';
 import type { Landed, Stop } from './traffic.ts';
@@ -28,6 +29,9 @@ export interface Area {
   id: string;
   boxes: readonly Box[];
   doors: readonly DoorDef[];
+  /** Doors and elevators that are drawn by src/render/entrances.ts. Those among `doors` too, where a map has any here. */
+  entrances?: readonly Entrance[];
+  lifts?: readonly Lift[];
   sheet: Sheet;
   /** One grid, or two with a line between them, by z. Both have the same width and height. */
   grids: readonly Grid[];

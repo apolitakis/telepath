@@ -260,6 +260,27 @@ const door: Sound = (m, t, options) => {
   }
 };
 
+/** An elevator is here: two soft bells, and its doors run apart. */
+const ding: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.4);
+  for (const [at, hz] of [[0, 783.99], [0.16, 587.33]]) {
+    tone(m, to, 'sine', t + at, hz, hz, 0.9, 0.42, 0.003);
+    tone(m, to, 'sine', t + at, hz * 2.76, hz * 2.75, 0.22, 0.09, 0.002);
+  }
+  hiss(m, to, t + 0.05, 'bandpass', 480, 900, 1.3, 0.5, 0.26, 0.14);
+  tone(m, to, 'sine', t + 0.05, 74, 88, 0.5, 0.2, 0.12);
+};
+/** Off it goes, and you're there: a breath of air, a hum that climbs, the stop, and the doors again. */
+const lift: Sound = (m, t, options) => {
+  const to = voice(m, options, 0.5);
+  hiss(m, to, t, 'bandpass', 300, 1500, 0.9, 0.34, 0.5, 0.05);
+  tone(m, to, 'sine', t, 82, 196, 0.36, 0.5, 0.04);
+  tone(m, to, 'triangle', t, 164, 392, 0.34, 0.1, 0.05);
+  tone(m, to, 'sine', t + 0.34, 96, 48, 0.16, 0.7);
+  for (const [at, hz] of [[0.36, 587.33], [0.48, 783.99]]) tone(m, to, 'sine', t + at, hz, hz, 0.9, 0.34, 0.003);
+  hiss(m, to, t + 1.15, 'bandpass', 900, 420, 1.3, 0.5, 0.24, 0.16);
+  tone(m, to, 'sine', t + 1.62, 130, 60, 0.1, 0.4);
+};
 /** The handle gives a little, twice, and that is all. */
 const locked: Sound = (m, t, options) => {
   const to = voice(m, options, 0.15);
@@ -839,7 +860,7 @@ export const TASTE: { cast: CastName; hit: HitName } = { cast: 'word', hit: 'gas
 
 export const SOUNDS = {
   step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, soar, sink, climb: mixed(1.3, climb), splash: mixed(1.3, splash), stroke: mixed(1.1, stroke), haul, hurt: mixed(1.2, hurt), out, crash, strain, back: mixed(0.8, back),
-  listen, unlisten: mixed(2.2, unlisten), door: mixed(1.4, door), locked,
+  listen, unlisten: mixed(2.2, unlisten), door: mixed(1.4, door), locked, ding: mixed(0.8, ding), lift,
   cast: (m, t, options) => CASTS[TASTE.cast](m, t, options),
   jab: (m, t, options) => HITS[TASTE.hit](m, t, options),
   crack, miss: mixed(2.4, miss), doubt: mixed(0.8, doubt), tread: mixed(1.4, tread), say: mixed(0.6, say), call: mixed(0.75, call),

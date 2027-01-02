@@ -123,9 +123,9 @@ export class Doors {
   }
 
   update(doors: readonly Door[]): void {
-    doors.forEach((d, i) => {
-      const s = d.swing * d.swing * (3 - 2 * d.swing);
-      this.hinges[i].rotation.y = s * 1.75;
+    this.hinges.forEach((h, i) => {
+      const { swing } = doors[i];
+      h.rotation.y = swing * swing * (3 - 2 * swing) * 1.75;
     });
   }
 }

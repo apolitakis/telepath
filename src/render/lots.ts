@@ -12,8 +12,9 @@ import { takeAround } from './faces.ts';
 import { arriving } from './files.ts';
 import type { Shining } from './mile-light.ts';
 
+/** In the game, doors that open stand where the towers have revolving ones: src/content/mile/ways-in.ts. */
 /** By the setting for landmarks: how far off small parts are shown, how large the pictures are that a room mirrors, and how far off people stand in it. */
-const LEVELS = [{ reach: 0.5, room: 0, people: 0 }, { reach: 1, room: 256, people: 90 }, { reach: 1.7, room: 512, people: 200 }] as const;
+export const LEVELS = [{ reach: 0.5, room: 0, people: 0 }, { reach: 1, room: 256, people: 90 }, { reach: 1.7, room: 512, people: 200 }] as const;
 
 /** From so far off the smog lets nothing of a landmark through. */
 const SMOG = 3400;
@@ -65,7 +66,7 @@ export class Lots {
   private put(of: Landmark, { about, lists }: Files[number]): Tower {
     const { around } = this;
     const own = { ...around, room: { value: null }, roomLo: { value: new Vector3() }, roomHi: { value: new Vector3() }, roomAt: { value: new Vector4() } };
-    const it = new Standing(of, about, lists, { ...shared, ...own, city: around.around, cityAt: around.aroundAt, reach: { value: 150 } }, own);
+    const it = new Standing(of, about, lists, { ...shared, ...own, city: around.around, cityAt: around.aroundAt, reach: { value: 150 } }, own, /^drum$/);
     this.group.add(it.group);
     it.group.updateMatrixWorld(true);
     const r = Math.hypot(of.half[0], of.half[1], of.high / 2);
@@ -85,6 +86,9 @@ export class Lots {
       this.next = null;
     }
   }
+
+  /** What a thing that stands at a landmark needs to know of the light there. */
+  home(id: string): Record<string, IUniform> | undefined { return this.towers.find((t) => t.of.id === id)?.it.uniforms; }
 
   /** What throws shadows by day. */
   get shapes(): BufferGeometry[] { return this.towers.flatMap((t) => t.it.shapes()); }

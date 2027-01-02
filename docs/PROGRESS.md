@@ -10,6 +10,8 @@
 
 **Neon:** the city's signs start out a dingy white and get their colors back one by one as you level up. It is a surprise, so nothing a player reads may mention it. The neon wakes up in `docs/GROWTH.md`
 
+**Doors and elevators:** glass doors stand at every interior, a lit strip over a door means you can go in, and elevators take you straight to another floor. All sixteen landmarks, the Registry, the mall, the noodle shop, the arcade and the Sky Deck. How to add one: `docs/DOORS.md`
+
 **Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`
 
 **Streets:** cars drive in the square mile and stop at red, and everybody on foot crosses at once. How it works: Cars, lights and people at the curb in `docs/WORLD.md`

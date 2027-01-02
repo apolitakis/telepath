@@ -1,10 +1,10 @@
-import type { Box, DoorDef } from './types.ts';
+import type { Box, DoorDef, LiftDef, LiftFront } from './types.ts';
 import { newBirds, stepBirds, type Birds, type Roost } from './birds.ts';
 import { newTraffic, stepStreets, type Streets, type Traffic } from './streets.ts';
 import { knock, throughLimp } from './limp.ts';
 import { shift } from './doll.ts';
 import { BUTTON, type InputFrame } from './input.ts';
-import { cos, length, length3, sin } from './math.ts';
+import { clamp, cos, length, length3, sin } from './math.ts';
 import { PLAYER, ruling, type Feeling } from './mind.ts';
 import type { Air } from './flight.ts';
 import { Paths, type Spot } from './paths.ts';
@@ -16,6 +16,7 @@ import { stepChime } from './chime.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player, type Waters } from './player.ts';
 import { strike } from './lucid.ts';
 import { hurtPlayer, stepDown, stepHealth, type Cause } from './health.ts';
+import { stepLifts, takeLift, type Call } from './lifts.ts';
 import { atLeastPlain, newGrowth, type Growth, type Strength } from './growth.ts';
 import { meetKeepsakes, newMeeting, type Keepsake, type Meeting } from './keepsakes.ts';
 import { aimed, carried, gaitOf, losesHost, idle, newPowers, stepPowers, type HalfId, type Powers } from './powers.ts';
@@ -31,6 +32,8 @@ import { newSpike, stepSpike, type Spike } from './spike.ts';
 /** Something that just happened, for eyes, ears and hands. */
 export interface Happening {
   what: 'jump' | 'land' | 'dash' | 'climb' | 'splash' | 'stroke' | 'haul' | 'step' | 'soar' | 'sink' | 'door' | 'locked' | 'back'
+    // An elevator opens to you, and lets you out somewhere else. How is the way you look then.
+    | 'ding' | 'lift'
     // People: a footstep, words, a call to friends, taking aim, a shot, a bullet that lands, a fall, a shove, a lie that breaks.
     | 'tread' | 'say' | 'call' | 'aim' | 'shot' | 'impact' | 'fall' | 'shove' | 'doubt'
     // The player: a jab goes out, finds a mind, breaks its focus, or finds nothing. Hurt, and knocked out.
@@ -104,6 +107,7 @@ export interface Ride { train: number; car: number }
 export interface Place {
   boxes: readonly Box[];
   doors: readonly DoorDef[];
+  lifts?: readonly LiftDef[];
   start: { x: number; y: number; z: number; yaw: number };
   /** Where those go who long for nothing in particular. */
   sea?: Spot & { yaw: number };
@@ -232,6 +236,10 @@ export interface World {
   aboard: Ride | null;
   /** The cradle or elevator you stand in or on. */
   hoist: number | null;
+  /** The elevator whose doors are open to you. */
+  lift: Call | null;
+  /** The elevator doors you came out of, which shut behind you at some tick. */
+  arrived: { front: LiftFront; until: number } | null;
   /** Everybody but the player stands still. */
   still: boolean;
   /** Nothing knocks the player out. For lessons and trying things. */
@@ -270,7 +278,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
-    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, hoist: null, street: newTraffic(old?.street.time ?? 0), birds: newBirds(seed), still: false, mercy: false, god: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, hoist: null, lift: null, arrived: null, street: newTraffic(old?.street.time ?? 0), birds: newBirds(seed), still: false, mercy: false, god: false, pathAt: -1, happened: [],
     fallen: null,
     hurtPlayer: (much, by, dx, dz, cause) => hurtPlayer(w, much, by, dx, dz, cause),
   };
@@ -307,7 +315,14 @@ export function doorAhead(w: World): Door | null {
   let least = 0.86;
   for (const door of w.space.doors) {
     const { def } = door;
-    const [ox, oy, oz] = [(def.x0 + def.x1) / 2 - ex, Math.max(def.y0 + 0.9, Math.min(ey, def.y1 - 0.4)) - ey, (def.z0 + def.z1) / 2 - ez];
+    let [ox, oz] = [(def.x0 + def.x1) / 2 - ex, (def.z0 + def.z1) / 2 - ez];
+    if (Math.abs(ox) > 4.5 || Math.abs(oz) > 4.5) continue;
+    const oy = Math.max(def.y0 + 0.9, Math.min(ey, def.y1 - 0.4)) - ey;
+    if (def.pair) {
+      // Two leaves are wide, and either will do.
+      const t = def.pair.turn * (Math.PI / 180), [ax, az] = [cos(t), -sin(t)], along = clamp(-(ox * ax + oz * az), -def.pair.wide / 4, def.pair.wide / 4);
+      [ox, oz] = [ox + ax * along, oz + az * along];
+    }
     const l = Math.sqrt(ox * ox + oy * oy + oz * oz);
     if (l > 2.4) continue;
     const straight = l < 0.7 ? 1 : (ox * dx + oy * dy + oz * dz) / l;
@@ -347,6 +362,7 @@ export function step(w: World, input: InputFrame): void {
     stepDown(w);
   } else {
     const from = { x: p.x, y: p.y, z: p.z };
+    burstDoors(w);
     if (readyRace(w, input)) {
       // Hanging over the marker until the count is over.
     } else if (w.powers.ride) {
@@ -380,6 +396,7 @@ export function step(w: World, input: InputFrame): void {
       }
     }
     use(w);
+    if (w.place.lifts) stepLifts(w);
     stepPrize(w);
     if (w.god) p.lift = 1;
     stepHealth(w);
@@ -555,15 +572,20 @@ function use(w: World): void {
     return tell(w, 'prize', 1, w.prize!.x, w.prize!.y, w.prize!.z, PLAYER);
   }
   const door = doorAhead(w);
-  if (!door) return;
+  if (!door) return void takeLift(w);
   const { def } = door;
   const shut = shutTo(w, door);
   if (!shut) {
     door.wide = !door.wide;
-    door.shutAt = 0;
+    // Glass doors shut by themselves.
+    door.shutAt = door.wide && def.clear ? w.tick + SHUTS : 0;
+    if (door.wide) door.way = sideOfDoor(door, w.player.x, w.player.z);
   }
   tell(w, shut ? 'locked' : 'door', door.wide ? 1 : 0, (def.x0 + def.x1) / 2, def.y0 + 1, (def.z0 + def.z1) / 2, PLAYER, 6);
 }
+
+/** Ticks until a glass door falls shut. */
+const SHUTS = 420;
 
 /** Bullets are slow enough to be stepped out of, and hit whoever is in the way. */
 function stepShots(w: World): void {
@@ -613,6 +635,32 @@ function stepShots(w: World): void {
       knock(w, o, 'chest', s.x, s.y, s.z, s.dx, s.dy, s.dz);
       if (!o.down) blame(w, o, s.by);
     }
+  }
+}
+
+/** On which side of a door something is: 1 is the one it looks at. */
+export function sideOfDoor({ def }: Door, x: number, z: number): 1 | -1 {
+  const t = (def.pair?.turn ?? 0) * (Math.PI / 180);
+  return (x - (def.x0 + def.x1) / 2) * sin(t) + (z - (def.z0 + def.z1) / 2) * cos(t) >= 0 ? 1 : -1;
+}
+
+/** Faster than anybody runs, glass doors don't stop you: they fly open. In meters a second, and how many ticks ahead that is. */
+const BURSTS = 9.5, AHEAD = 4;
+function burstDoors(w: World): void {
+  const p = w.player;
+  const fast = length3(p.vx, p.vy, p.vz);
+  if (fast < BURSTS || p.gone) return;
+  for (const door of w.space.doors) {
+    const { def } = door;
+    if (!def.pair || door.wide || door.locked || Math.abs(p.x - def.x0) > 9 || Math.abs(p.z - def.z0) > 9 || p.y > def.y1 || p.y + p.h < def.y0) continue;
+    const t = def.pair.turn * (Math.PI / 180), side = sideOfDoor(door, p.x, p.z);
+    const [nx, nz] = [sin(t) * side, cos(t) * side], [ox, oz] = [p.x - (def.x0 + def.x1) / 2, p.z - (def.z0 + def.z1) / 2];
+    const into = -(p.vx * nx + p.vz * nz), out = ox * nx + oz * nz;
+    if (into < BURSTS * 0.6 || out > p.r + 0.1 + into * DT * AHEAD) continue;
+    const at = Math.max(0, out) / into;
+    if (Math.abs((ox + p.vx * at) * nz - (oz + p.vz * at) * nx) > def.pair.wide / 2) continue;
+    Object.assign(door, { wide: true, swing: Math.max(door.swing, 0.6), way: side, shutAt: w.tick + SHUTS });
+    tell(w, 'burst', 1, (def.x0 + def.x1) / 2, def.y0 + 1.1, (def.z0 + def.z1) / 2, PLAYER, 30);
   }
 }
 

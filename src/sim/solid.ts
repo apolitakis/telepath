@@ -13,6 +13,8 @@ export interface Door {
   swing: number;
   /** Where it is heading. */
   wide: boolean;
+  /** A pair of leaves swings away from whoever opened it: 1 is against the way it looks. */
+  way: 1 | -1;
   /** When it shuts by itself, or 0. */
   shutAt: number;
   locked: boolean;
@@ -132,7 +134,7 @@ export class Space {
   constructor(boxes: readonly Box[], doors: readonly DoorDef[], far: readonly Box[] = [], tiles: Tiles | null = null) {
     this.tiles = tiles;
     this.fixed = this.grids = [new Grid(boxes.filter((b) => !b.soft), CELL), ...(far.length ? [gridOf(far)] : [])];
-    this.doors = doors.map((def) => ({ def, box: { ...def, skin: 'wood' }, swing: 0, wide: false, shutAt: 0, locked: def.locked ?? false }));
+    this.doors = doors.map((def) => ({ def, box: { ...def, skin: 'wood' }, swing: 0, wide: false, way: 1, shutAt: 0, locked: def.locked ?? false }));
   }
 
   /** Takes in the tiles of a city around a place, and lets go of those behind. Call it once a tick with where the player is. */
@@ -249,7 +251,7 @@ export class Space {
     };
     const solid = (b: Box): void => { if (!(throughClear && b.clear)) test(b); };
     for (const g of this.grids) g.along(x, z, dx, dz, () => best, solid);
-    for (const door of this.doors) if (door.swing < 0.6) test(door.box);
+    for (const door of this.doors) if (door.swing < 0.6) solid(door.box);
     if (!throughClear) for (const b of this.movers) test(b);
     if (!found) return null;
     if (axis === 4) {
@@ -260,12 +262,45 @@ export class Space {
     return axis === 3 ? { t: best, nx: fx, ny: 0, nz: fz, box: found } : { t: best, nx: side(0, dx), ny: side(1, dy), nz: side(2, dz), box: found };
   }
 
+  /** The shut door that a hand or a blast meets first, and how far off it is. Glass ones count too. */
+  doorOn(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number): { door: Door; t: number } | null {
+    const wall = this.ray(x, y, z, dx, dy, dz, far);
+    let best: { door: Door; t: number } | null = null;
+    for (const door of this.doors) {
+      if (door.wide) continue;
+      if (wall?.box === door.box) best = { door, t: wall.t };
+      if (!door.def.clear) continue;
+      const t = through(door.box, x, y, z, dx, dy, dz);
+      if (t < (best?.t ?? wall?.t ?? far)) best = { door, t };
+    }
+    return best;
+  }
+
   /** Whether nothing solid lies between two points. */
   clear(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
     const [dx, dy, dz] = [bx - ax, by - ay, bz - az];
     const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
     return l < 1e-6 || this.ray(ax, ay, az, dx / l, dy / l, dz / l, l) === null;
   }
+}
+
+/** How far along a line a thin upright slab is met, or Infinity. */
+function through({ x0, x1, y0, y1, z0, z1, plan }: Box, x: number, y: number, z: number, dx: number, dy: number, dz: number): number {
+  const q = plan ?? [x0, z0, x1, z0, x1, z1, x0, z1];
+  let [lo, hi] = [0, Infinity];
+  const side = (off: number, into: number): void => {
+    if (Math.abs(into) < 1e-9) return void (off > 0 && (hi = -1));
+    if (into > 0) hi = Math.min(hi, -off / into);
+    else lo = Math.max(lo, -off / into);
+  };
+  const turn = way(q);
+  for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) {
+    const [ux, uz] = [(q[i + 1] - q[j + 1]) * turn, -(q[i] - q[j]) * turn];
+    side((x - q[j]) * ux + (z - q[j + 1]) * uz, dx * ux + dz * uz);
+  }
+  side(y - y1, dy);
+  side(y0 - y, -dy);
+  return lo < hi && lo > 0 ? lo : Infinity;
 }
 
 const grids = new WeakMap<readonly Box[], Grid>();

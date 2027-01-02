@@ -1,5 +1,6 @@
 import { unzlibSync } from 'three/addons/libs/fflate.module.js';
-import { box, type Box } from '../shape.ts';
+import { along, doorsOf, moved, panesOf, shaftsOf, type Entrance, type Lift } from '../entrances.ts';
+import { box, type Box, type DoorDef } from '../shape.ts';
 import COCOON from './lots/cocoon.json' with { type: 'json' };
 import BATH from './lots/bath.json' with { type: 'json' };
 import CENTRAL from './lots/central.json' with { type: 'json' };
@@ -19,6 +20,7 @@ import TOLL from './lots/toll.json' with { type: 'json' };
 import TWIST from './lots/twist.json' with { type: 'json' };
 import VAULT from './lots/vault.json' with { type: 'json' };
 import WILLOW from './lots/willow.json' with { type: 'json' };
+import { WAYS } from './ways-in.ts';
 
 /**
  * Blocks that belong to a landmark: docs/LANDMARKS.md. The city builds nothing of its own there and stays lower around them. Take one out of the
@@ -184,7 +186,22 @@ function corners(rows: readonly string[], from: readonly number[]): Int32Array {
 export function lotBoxes({ id, at: [x, z], half: [w, d] }: Lot): Box[] {
   const { from, boxes, slopes } = FILES[id], n = corners(boxes, from), q = corners(slopes, from);
   const out: Box[] = [box(x - w, -0.5, z - d, x + w, 0, z + d, 'paving', { hidden: true })];
-  for (let i = 0; i < n.length; i += 6) out.push(box(x + n[i] / 100, n[i + 1] / 100, z + n[i + 2] / 100, x + n[i + 3] / 100, n[i + 4] / 100, z + n[i + 5] / 100, 'plaster2', { hidden: true }));
+  for (let i = 0; i < n.length; i += 6) {
+    const [x0, y0, z0, x1, y1, z1] = [0, 1, 2, 3, 4, 5].map((k) => n[i + k] / 100);
+    const low = WAYS[id].free && y0 < 0.1 && inFront(id, (x0 + x1) / 2, (z0 + z1) / 2) ? 2.7 : y0;
+    if (y1 > low) out.push(box(x + x0, low, z + z0, x + x1, y1, z + z1, 'plaster2', { hidden: true }));
+  }
   for (let i = 0; i < q.length; i += 8) out.push(box(x + q[i] / 100, q[i + 1] / 100, z + q[i + 2] / 100, x + q[i + 3] / 100, q[i + 4] / 100, z + q[i + 5] / 100, 'plaster2', { hidden: true, tilt: [q[i + 6] / 1e4, q[i + 7] / 1e4] }));
+  out.push(...panesOf(WAYS[id].doors.map((e) => moved(e, [x, z]))), ...shaftsOf(WAYS[id].lifts.map((l) => at(l, [x, z]))));
   return out;
 }
+/** Whether a place at street level lies before the doors of an elevator, where a wall that leans over them would be too thick. */
+const inFront = (id: Lot['id'], x: number, z: number): boolean => WAYS[id].lifts.some(({ stops }) => stops[0].fronts.some((f) => {
+  const [a, b] = along({ x: 0, z: 0, turn: -f.turn }, x - f.x, z - f.z);
+  return Math.abs(a) < f.wide / 2 + 0.3 && b > -0.1 && b < 3;
+}));
+const at = (l: Lift, where: Lot['at']): Lift => ({ ...l, stops: l.stops.map((s) => ({ ...s, fronts: s.fronts.map((f) => moved(f, where)) })) });
+/** The doors of all landmarks and their elevators, in the city. */
+export const LOT_ENTRANCES: readonly Entrance[] = EVERY.flatMap((l) => WAYS[l.id].doors.map((e) => moved(e, l.at)));
+export const LOT_DOORS: readonly DoorDef[] = doorsOf(LOT_ENTRANCES);
+export const LOT_LIFTS: readonly Lift[] = EVERY.flatMap((l) => WAYS[l.id].lifts.map((v) => at(v, l.at)));

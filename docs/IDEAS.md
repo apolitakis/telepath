@@ -598,3 +598,15 @@ Verdict on Union Central and the bathhouse: the insides beat the outsides. The r
 | The lighthouses turn minds, not ships | The strange one: whoever the beam touches forgets the last few seconds. At night it sweeps over the quays, and guards who saw you lose you every eleven seconds | Waiting. It's the best reason yet to fight near the water, and it needs streets with guards out there |
 
 Unproven until Alex plays: whether anybody flies out to the sea without being sent there
+
+## Round 37: how do you know that you can go in?
+
+Alex asked for doors wherever a player is meant to go inside, and for elevators that skip the ride. Until now an interior began with a hole in the wall, and looked like a shop window.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| A door with one sign that always means the same | A lit strip over every door that opens, and none over the others. Use opens it, somebody in a hurry bursts it | **Keep.** The sign reads from across the street, and a flyer never has to stop |
+| Elevators with a list of floors | A small menu of floors at the doors | Waiting. No elevator has more than three stops yet, so the next one up is always one press |
+| Elevators that stop on a floor that isn't there | The strange one: once in a while the doors open on a hallway that somebody in the building remembers | Waiting. It wants a story first. The place for it is `takeLift` in `src/sim/lifts.ts` |
+
+Unproven until Alex plays: whether 7 seconds is the right time for a door to stay open, and whether going one floor up is what one expects

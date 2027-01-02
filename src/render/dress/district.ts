@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, BULB_CORDS, CORDS, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, ESCALATOR, FARM, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, BULB_CORDS, CORDS, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EDGE, ESCALATOR, FARM, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -13,6 +13,13 @@ import { cells, desk, monitor, plinth, post, rack, records, sorting } from './ni
 import { skydeck } from './skydeck.ts';
 import { washing } from './washing.ts';
 import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
+
+/** The doors in a front, from its left end. */
+const doorsIn = (f: Pick<Front, 'at' | 'turn' | 'long'>): [number, number][] => DISTRICT_DOORS.flatMap((d): [number, number][] => {
+  const [s, c] = [Math.sin((f.turn * Math.PI) / 180), Math.cos((f.turn * Math.PI) / 180)], [x, z] = [(d.x0 + d.x1) / 2 - f.at[0], (d.z0 + d.z1) / 2 - f.at[2]];
+  const at = x * c - z * s, half = Math.max(d.x1 - d.x0, d.z1 - d.z0) / 2;
+  return Math.abs(x * s + z * c) < 0.5 && at > 0 && at < f.long ? [[at - half, at + half]] : [];
+});
 
 /** The counters of the mall's shops, the lower floor first, and the color of the light under their edge. */
 const TILLS: readonly (readonly [file: string, line: number])[] = [['tilllamps', 0xffc07a], ['tillsweets', 0xffd0d8], ['tillfish', 0x7fe0ff], ['tillhats', 0x8dff9a], ['tillrecords', 0xffb04a], ['tilltv', 0x9fe8ff]];
@@ -172,7 +179,7 @@ function houses(s: Shape): void {
     else if (z1 === -CW && (x1 === -EX || x0 === EX)) face(0, [x0, 0, z1], x1 - x0);
     else if (z0 === CW && (x1 === -EX || x0 === EX)) face(180, [x1, 0, z0], x1 - x0);
     for (const f of list) {
-      front(s, f);
+      front(s, { ...f, doors: doorsIn(f) });
       ground(s, f, i);
     }
   });
@@ -185,14 +192,14 @@ function houses(s: Shape): void {
     [{ name: 'twin-w', at: [-62, 0, 12], turn: -90, long: 36, foot: 3.6, top: PODIUM - 0.3 }, 5, 4], [{ name: 'twin-s', at: [-44, 0, 48], turn: 180, long: 18, foot: 3.6, top: PODIUM - 0.3 }, 4, 3],
   ];
   for (const [f, seed, open] of own) {
-    front(s, f);
+    front(s, { ...f, doors: doorsIn(f) });
     ground(s, f, seed, open);
   }
   // Blind sides, with everything that keeps a house going.
   for (const [x, z, turn, long, top, kind] of [
     [-AW, -34, 180, 33, PODIUM - 0.4, 1], [-46, -34, -90, 23, PODIUM - 0.4, 2], [29, -10.5, 90, 15, 8.6, 0], [29, -26, 180, 16, 8.6, 2], [AW, -29, 0, 16, PODIUM - 0.4, 1], [32, -26, -90, 15, 7.4, 1], [62, -10.5, 90, 15, 7.4, 0], [62, -26, 180, 30, 7.4, 2],
     [14, 50, 0, 48, PODIUM - 0.4, 0], [62, 50, 90, 20, PODIUM - 0.4, 2],
-  ] as const) s.put([x, 0, z], [0, turn, 0], 1, () => side(s, long, top, kind));
+  ] as const) s.put([x, 0, z], [0, turn, 0], 1, () => side(s, long, top, kind, doorsIn({ at: [x, 0, z], turn, long })));
   for (const [x, y, z, turn, n, k] of [[-46.02, 1.7, -30, -90, 3, 1], [29.02, 1.7, -19, 90, 2, 4], [31.98, 1.7, -24.4, -90, 2, 6], [-13.98, 1.5, 15, 90, 1, 2], [40, 1.7, -26.02, 180, 3, 3], [52, 1.7, -26.02, 180, 3, 7], [33, 1.7, 50.02, 0, 3, 5], [56.4, 1.7, 29.98, 180, 3, 0], [AW - 0.02, 1.7, -12, -90, 1, 2]] as const) posters(s, [x, y, z], turn, n, k);
 }
 

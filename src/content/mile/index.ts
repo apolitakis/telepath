@@ -1,16 +1,19 @@
+import { DISTRICT_DOORS } from '../district.ts';
 import { TOWERS } from '../district-city.ts';
+import { DISTRICT_GLASS, DISTRICT_LIFTS, DISTRICT_PANES } from '../district-ways.ts';
+import type { Lift } from '../entrances.ts';
 import type { Lane } from '../area.ts';
-import type { Box } from '../shape.ts';
+import type { Box, DoorDef } from '../shape.ts';
 import { railBoxes, railComes } from '../rail.ts';
 import { standing } from '../traffic.ts';
-import { LOTS } from './lots.ts';
+import { LOT_DOORS, LOT_LIFTS, LOTS } from './lots.ts';
 import { builtOf, HALF, mile, type Mile } from './plan.ts';
 import { hullOf, isSite } from './sites.ts';
 import { ENDS } from './size.ts';
 import { towerBoxes } from './tower.ts';
 
 export { builtOf, HALF, INNER, mile, type House, type Lamp, type Mile, type Open, type Quarter, type Rect, type Side, type Street } from './plan.ts';
-export { lotAt, LOTS, OUTER, under, type Lot } from './lots.ts';
+export { LOT_DOORS, LOT_ENTRANCES, LOT_LIFTS, lotAt, LOTS, OUTER, under, type Lot } from './lots.ts';
 export { built, dice, RIM, type Block, type Built, type Deck, type P2, type Thing, type ThingKind } from './tower.ts';
 
 /** How far and how high one can fly. Past the last street the city goes on, but only to look at. */
@@ -19,8 +22,12 @@ export const MILE_AIR = { x0: -HALF, z0: -HALF, x1: HALF, z1: HALF, top: 400 } a
 let solids: Box[] | null = null;
 /** Everything solid that the crossing's own boxes don't have: the mile, and the towers over the crossing. The one with the landing roof has boxes of its own. */
 export function farBoxes(): readonly Box[] {
-  return (solids ??= [...mile().solids, ...railBoxes(), ...TOWERS.filter((t) => !t.bare).flatMap((t) => towerBoxes(t, builtOf(t)))]);
+  return (solids ??= [...mile().solids, ...DISTRICT_PANES, ...railBoxes(), ...TOWERS.filter((t) => !t.bare).flatMap((t) => towerBoxes(t, builtOf(t)))]);
 }
+
+/** Every door of the city that opens, and every elevator. */
+export const CITY_DOORS: readonly DoorDef[] = [...DISTRICT_DOORS, ...DISTRICT_GLASS, ...LOT_DOORS];
+export const CITY_LIFTS: readonly Lift[] = [...DISTRICT_LIFTS, ...LOT_LIFTS];
 
 /** Every house and tower as one upright block, for flyers to keep off. */
 export const mileHulls = (): { x: number; z: number; w: number; d: number; h: number }[] => [

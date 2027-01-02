@@ -319,7 +319,7 @@ function reach(w: World, input: InputFrame): void {
 
 /** On a controller one button opens doors and loads. Doors come first. */
 function inReach(w: World): boolean {
-  return (w.player.held & BUTTON.use) !== 0 && (doorAhead(w) !== null || postAhead(w) || prizeAhead(w) || standAhead(w) !== null);
+  return (w.player.held & BUTTON.use) !== 0 && (doorAhead(w) !== null || w.lift !== null || postAhead(w) || prizeAhead(w) || standAhead(w) !== null);
 }
 
 function draw(w: World): void {

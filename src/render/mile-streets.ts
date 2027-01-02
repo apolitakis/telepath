@@ -204,7 +204,7 @@ export function bulbs(lamps: Mile['lamps']): Mesh {
         float grown = max(1.0, far * 0.0008 / 0.1);
         vec3 p = position * vec3(0.2, 0.008, 0.42) * vec3(grown, max(1.0, far * 0.0008 / 0.008), max(1.0, grown * 0.5));
         vPlace = mid + vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
-        vGlow = tint * mix(24.0, 2.6, smoothstep(40.0, 260.0, far));
+        vGlow = tint * mix(24.0, 2.6, smoothstep(40.0, 260.0, far)) / (1.0 + pow(max(far - 1800.0, 0.0) / 1500.0, 2.0));
         gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
       }`,
     fragmentShader: /* glsl */ `

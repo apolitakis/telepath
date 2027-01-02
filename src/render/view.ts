@@ -509,7 +509,8 @@ export class View {
     this.wet.y = wet.wetLevel.value = lots?.floor(this.camera.position) ?? this.stage.area.wet(eyes.y, eyes.z, eyes.x);
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
-    this.hours.smog = [0.5, 1, 1.8][this.settings.smog];
+    // The air over the real city is far clearer than over the one that drowns in smog.
+    this.hours.smog = (this.stage.area.island ? [0.1, 0.24, 0.7] : [0.5, 1, 1.8])[this.settings.smog];
     if (this.hours.level !== this.settings.shade) [this.hours.level, this.turned] = [this.settings.shade, true];
     if (this.hours.turn(this.night)) this.turned = true;
     const { x: day, y: lamps } = dayPlain.dayHow.value;

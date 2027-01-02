@@ -131,7 +131,7 @@ export class FarIsland {
             c = vec3(0.003, 0.0045, 0.006) + (skyGlow(way) + town) * edge + mileAt(p, 3.0) * 0.02;
           } else {
             float wet = value(p / 13.0, ivec2(9999), 3);
-            vec3 stone = what > 2.5 ? vec3(0.02, 0.03, 0.014) : what > 1.5 ? vec3(0.022) : vec3(0.05, 0.048, 0.045);
+            vec3 stone = what > 2.5 ? vec3(0.02, 0.03, 0.014) : what > 1.5 ? vec3(0.07) : vec3(0.1, 0.096, 0.09);
             vec3 day = dayHow.x > 0.0 ? dayFrom(dayMile(vec3(p.x, 3.0, p.y)), vec3(0.0, 1.0, 0.0)) : vec3(0.0);
             c = stone * (0.6 + 0.8 * wet) * (mileHere(p) + mileAt(p, 5.0) * 0.3 + mileSmog(0.0, 1.0) + sunOn(vec3(p.x, 0.0, p.y), vec3(0.0, 1.0, 0.0)) + day);
           }
@@ -169,6 +169,8 @@ export class FarIsland {
         if (t.y1 > 2.5) for (const q of t.parts) solids.push(solidOf(q, h.x, h.z, t.y0, t.y1));
       }
     }
+    // Water and parks have nothing that stands up.
+    if (!how.length) return;
     const many = how.length / 4, key = Math.floor(j / BLOCK) * WIDE + Math.floor(i / BLOCK);
     let r = this.regions.get(key);
     if (!r) this.regions.set(key, (r = this.region(key)));

@@ -23,6 +23,8 @@ const AT_ONCE = 120;
 const BATCH = 20;
 /** How far off one sees trees, lamps and hydrants, and how small they may get. */
 const SMALL = [220, 380, 1100], LEAST = [0.006, 0.0025, 0.0012];
+/** How far around you the fine picture of the light has to be whole. */
+const LIGHT = 1030;
 /** Heaps of things cover this many meters. */
 const CELL = 50;
 
@@ -60,6 +62,9 @@ export class IslandStream {
   private level = -1;
   private later: [i: number, j: number][];
   private batch: Lit[] = [];
+  /** The tiles whose light is in the fine picture around you, which reaches farther than what is built. */
+  private readonly lit = new Map<number, () => void>();
+  private dark: [i: number, j: number][] = [];
   private job: { near: Near; steps: Generator<void, void> } | null = null;
   private wanted: [i: number, j: number][] = [];
 
@@ -116,6 +121,13 @@ export class IslandStream {
         if (hasTile(i, j) && !this.near.has(j * WIDE + i) && away(i, j) < NEAR[level]) this.wanted.push([i, j]);
       }
       this.wanted.sort(([a, b], [c, d]) => away(c, d) - away(a, b));
+      // The square that the fine picture shows, and what you can still go before it moves.
+      const [a, b] = tileOf(eye.x - LIGHT, eye.z - LIGHT), [c, d] = tileOf(eye.x + LIGHT, eye.z + LIGHT);
+      const inside = (key: number): boolean => key % WIDE >= a && key % WIDE <= c && key >= b * WIDE && key < (d + 1) * WIDE;
+      for (const [key, gone] of this.lit) if (!inside(key)) { gone(); this.lit.delete(key); }
+      this.dark = [];
+      for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) if (hasTile(i, j) && !this.lit.has(j * WIDE + i)) this.dark.push([i, j]);
+      this.dark.sort(([m, n], [o, p]) => away(o, p) - away(m, n));
       this.later.sort(([a, b], [c, d]) => away(c, d) - away(a, b));
     }
     const until = performance.now() + spare;
@@ -133,7 +145,10 @@ export class IslandStream {
       const { job } = this;
       // Nothing left to build here, so the rest of the island gets its walls.
       if (!job) {
-        if (!whole || performance.now() > until || !this.widen()) return;
+        if (!whole || performance.now() > until) return;
+        const dim = this.dark.pop();
+        if (dim) this.lit.set(dim[1] * WIDE + dim[0], this.light.add(litBy(islandTile(...dim)!), []));
+        else if (!this.widen()) return;
         continue;
       }
       if (performance.now() > until && !here()) return;
@@ -180,7 +195,7 @@ export class IslandStream {
     const walls = yield* this.city.add([], [], t.houses.map(otherOf));
     const heaps = [...cells.values()].map((list) => this.scatter.add(list));
     this.group.add(...meshes);
-    undo.push(walls, this.light.add(litBy(t), []), () => {
+    undo.push(walls, () => {
       for (const h of heaps) this.scatter.remove(h);
       for (const m of meshes) {
         this.group.remove(m);

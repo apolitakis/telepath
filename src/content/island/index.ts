@@ -219,5 +219,5 @@ export function islandTiles(x: number, z: number): readonly (readonly Box[])[] {
 }
 /** How far and how high one can fly: over the whole island, and half again as high as its tallest tower. */
 export const ISLAND_AIR = { x0: X0, z0: Z0, x1: X0 + WIDE * TILE, z1: Z0 + LONG * TILE, top: 800 } as const;
-/** In the middle of Times Square, looking downtown. */
-export const ISLAND_START = { x: -660, y: 0, z: -690, yaw: Math.PI } as const;
+/** On the red steps' side of Times Square, looking downtown. */
+export const ISLAND_START = { x: -503, y: 0, z: -1060, yaw: Math.PI } as const;

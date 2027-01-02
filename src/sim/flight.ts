@@ -20,6 +20,15 @@ export interface Air {
 const DRIFT = 9;
 /** As fast as Sprint is at the plain level. */
 export const PLAIN_TOP = 34;
+/**
+ * From a hover you move gently, so that a tap lines you up with a ledge: you want no more speed than this much, and this many
+ * times what you have. So it builds the longer you push, and it's the same however strong you are. Sprint is the strong push.
+ */
+const EASY = { start: 2.5, build: 1.35 }, HARD = { start: 15, build: 2.2 };
+/** How fast you let go of your speed, and how much more of it below walking pace, so that you stop where you meant to. */
+const COAST = 2.8, HALT = 4.6;
+/** How hard you brake by leaning the other way. */
+const BRAKE = 5.5;
 /** Straight up or down, by button. */
 const RISE = 9;
 const FAST_RISE = 20;
@@ -118,7 +127,12 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   p.running = fast && ahead > 0.3;
   // Down is faster than up.
   const top = (DRIFT + ((fast ? grown.fast : grown.cruise) * (1 + (dy < 0 ? -0.4 : -0.2) * dy) - DRIFT) * ahead) * gait.speed;
-  const wy = dy * top + up * (fast ? FAST_RISE : RISE) * (1 - 0.6 * Math.abs(dy));
+  let [wx, wy, wz] = [dx * top, dy * top + up * (fast ? FAST_RISE : RISE) * (1 - 0.6 * Math.abs(dy)), dz * top];
+  // The button for down sets you on the ground and doesn't drop you there.
+  if (up < 0 && !fast) wy = Math.max(wy, -2 - 2 * Math.max(0, p.y - space.floor(p.x, p.y + 0.12, p.z, p.r)));
+  const [speed, wish, push] = [length3(p.vx, p.vy, p.vz), length3(wx, wy, wz), fast ? HARD : EASY];
+  const eased = Math.min(1, (push.start + push.build * speed) / Math.max(wish, 0.01));
+  [wx, wy, wz] = [wx * eased, wy * eased, wz * eased];
 
   if (p.pressed & BUTTON.dash && p.dashRest === 0) {
     const l = length3(dx, dy, dz);
@@ -135,9 +149,10 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   const quick = clamp((length(p.vx, p.vz) - 6) / 10, 0, 1);
   // Past the plain top speed it grips the air better, or no street would be wide enough for a turn.
   const grip = clamp((length(p.vx, p.vz) - PLAIN_TOP) / PLAIN_TOP, 0, 1);
-  const k = (moves + Math.abs(up) > 0.1 ? 4 - 1.1 * quick + 1.1 * grip : 2.8) * DT;
-  p.vx += (dx * top - p.vx) * k;
-  p.vz += (dz * top - p.vz) * k;
+  const back = wx * p.vx + wy * p.vy + wz * p.vz < -0.5 * wish * eased * speed;
+  const k = (moves + Math.abs(up) > 0.1 ? (back ? BRAKE : 4 - 1.1 * quick + 1.1 * grip) : COAST + HALT * clamp(1 - speed / 14, 0, 1)) * DT;
+  p.vx += (wx - p.vx) * k;
+  p.vz += (wz - p.vz) * k;
   p.vy += (wy - p.vy) * k * 1.2;
 
   // Close to the ground: at speed you skim over it, and left alone you come down.

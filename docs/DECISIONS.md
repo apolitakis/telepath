@@ -296,3 +296,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The police stay out of it.** No trial starts while you are wanted, and nobody is sent while you race
 - **You always race somebody.** Your best run flies along as a ghost, and before there is one, a sample run does. Two settings under Gameplay: Racing Line and Ghost
 - **Courses name streets and roofs, not coordinates,** so they move along when the city is rebuilt, and `tests/trials.test.ts` flies each of them
+
+## 2 January 2027: the crossing's mall
+
+- **The mall is next after the station.** It was two floors of bare tiles with boxes for counters, and the skywalk leads straight into it
+- **The escalator stands still.** A moving one would carry the player and everybody else, which is a rule and no prop. It says so on a red sign. To make it run, the steps would need a place in `src/sim`
+- **Each shop has its own counter with its trade on it,** half done: a lamp in repair, a hat on its block, a television with its back off
+- **The upper floor is a food court.** Hats, records and televisions don't fill a floor. Two counters with wax food, tables with seats on arms, a station for trays and two moles to ride on
+- **The mall keeps the joke of yesterday.** "See you yesterday", the Yesterday Kitchen, the last train to Yesterday: people here sell memories, so the past is where things are. Signs are in Japanese and English, as Alex asked

@@ -1,5 +1,6 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import bonesOf from '../src/assets/hand-bones.json';
 import { Arms, aside, type Move } from '../src/render/arms.ts';
 import { Hand, POSES } from '../src/render/hands.ts';
 import { newPlayer, type Player } from '../src/sim/player.ts';
@@ -63,6 +64,26 @@ describe('arms', () => {
     expect(top(hand)).toBeGreaterThan(-1);
   });
 
+  it('have the size of a real hand, and keep it on a gun', () => {
+    const { bones, tips } = bonesOf;
+    const mm = (a: number[], b: number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * 1000;
+    // An adult's middle finger from the knuckle: three bones, each shorter than the one before.
+    const [one, two, three] = [mm(bones[8], bones[9]), mm(bones[9], bones[10]), mm(bones[10], tips[2])];
+    expect(one).toBeGreaterThan(two * 1.4);
+    expect(two).toBeGreaterThan(three);
+    expect(one + two + three).toBeLessThan(95);
+    // Knuckles stand as far apart as fingers are thick.
+    for (let f = 5; f < 14; f += 3) expect(mm(bones[f], bones[f + 3])).toBeGreaterThan(20);
+    const hand = new Hand(1);
+    hand.snap(POSES.slow);
+    hand.update(0, [0, 0, 0], [0, 0, 0]);
+    hand.unstretch(9);
+    expect(hand.frame.scale.x).toBeLessThan(0.95);
+    hand.lay('gun', 'pistol', new Matrix4().setPosition(0.1, -0.1, -0.43), [0.2, -0.45, 0.87], 9);
+    hand.unstretch(9);
+    expect(hand.frame.scale.x).toBeCloseTo(1);
+  });
+
   it('stay near the edges on a wide screen, and never show where the sleeve ends', () => {
     for (const aspect of [4 / 3, 16 / 9, 43 / 18, 32 / 9]) {
       const wide = new PerspectiveCamera(52, aspect, 0.01, 10);
@@ -71,7 +92,9 @@ describe('arms', () => {
         const hand = new Hand(1);
         hand.snap(aside(POSES[name], aspect));
         hand.update(0, [0, 0, 0], [0, 0, 0]);
-        hand.root.updateMatrixWorld(true);
+        hand.frame.add(hand.root);
+        hand.unstretch(9);
+        hand.frame.updateMatrixWorld(true);
         expect(hand.palm(new Vector3()).project(wide).x, `${name} at ${aspect}`).toBeGreaterThan(0.3);
         // The sleeve is 47 cm long behind the wrist and 13 cm thick.
         for (let i = 0; i < 12; i++) {

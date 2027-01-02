@@ -181,6 +181,8 @@ export class Hand {
   private readonly fingers = Array.from({ length: 15 }, () => new Quaternion());
   /** The trigger finger, 0 to 1. */
   squeeze = 0;
+  /** Between the eyes and the hand: takes back what the edge of the view stretches. */
+  readonly frame = new Group();
   /** What the whole hand lies on, if anything, and how it got there. */
   private on: string | null = null;
   private way = 1;
@@ -268,6 +270,14 @@ export class Hand {
   /** A push, in the same space as poses: meters and radians a second. */
   push(x: number, y: number, z: number, pitch = 0, yaw = 0, roll = 0): void {
     [x, y, z, pitch, yaw, roll].forEach((v, i) => (this.speed[i] += v));
+  }
+
+  /** After `update`. What lies on a gun keeps its size, or it wouldn't fit. */
+  unstretch(dt: number): void {
+    const { frame, root } = this;
+    const much = this.on ? 1 : unstretched(root.position.x / Math.min(-0.2, root.position.z));
+    frame.scale.x += (much - frame.scale.x) * (1 - Math.exp(-dt * 14));
+    frame.position.x = root.position.x * (1 - frame.scale.x);
   }
 
   /** Throws every finger open or shut. */
@@ -406,6 +416,13 @@ export class Hand {
 
 const turned = new Quaternion();
 const thrown = new Matrix4();
+/**
+ * How much narrower a hand is drawn `aside` from the middle of the view, as x over depth. A flat picture stretches what is far
+ * from its middle, on a wide screen up to half again, and fingers that point sideways grow long and thin. This takes back a good
+ * half of it, because you sit close enough to such a screen that some of the stretch is right.
+ */
+export const unstretched = (aside: number): number => (1 + aside * aside) ** -0.3;
+
 /** How far the fingers stand apart when they are straight (SPLAY in tools/hand.py). Closed ones come together. */
 const SPLAY = [0.075, 0.01, -0.055, -0.13];
 const step = (a: number, b: number, v: number): number => between((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * between((v - a) / (b - a), 0, 1));
@@ -430,7 +447,8 @@ export class Hands {
 
   constructor() {
     this.gun.frustumCulled = this.gun.visible = this.gun.matrixAutoUpdate = false;
-    this.root.add(this.right.root, this.left.root, this.gun);
+    for (const { frame, root } of [this.right, this.left]) this.root.add(frame.add(root));
+    this.root.add(this.gun);
   }
 
   /** Hangs the hands in front of the eyes and lets them lag behind a little. */
@@ -459,7 +477,8 @@ export class Hands {
         this.lagX + step * 0.004 * bob, this.lagY + breath * 0.0022 - Math.abs(Math.cos(body.stride)) * 0.012 * bob + body.air * 0.02 - body.low * 0.012, step * 0.028 * bob,
       ], [breath * 0.01 + this.lagY * 2 - body.air * 0.12, this.lagX * 2.4, step * 0.03 * bob]);
       hand.own.ink.value = this.hurt;
-      hand.root.updateMatrixWorld(true);
+      hand.unstretch(dt);
+      hand.frame.updateMatrixWorld(true);
     }
     this.holdGun(dt);
   }

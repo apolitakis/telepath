@@ -22,7 +22,7 @@ export interface Grid { x0: number; y0: number; z0: number; cell: number; nx: nu
 /** A room, what covers it, and the color of its lamps. */
 export interface AreaRoom { id: string; lo: V3; hi: V3; wall: Wear; floor: Wear; ceiling: Wear; lamp: number; power: number }
 
-export interface Lane { at: V3; way: number; long: number; speed: number; cars: number; /** It has no end: its cars are always those around you. Says how large they are at a place along it, 0 to 1. */ open?: (along: number) => number }
+export interface Lane { at: V3; way: number; long: number; speed: number; cars: number; /** It has no end: its cars are always those around you. Says how large they are at a place along it, 0 to 1. */ open?: (along: number) => number; /** How far from its middle its cars are gone, if that is before its end. */ ends?: number }
 
 export interface Area {
   id: string;

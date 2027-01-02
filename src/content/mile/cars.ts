@@ -1,5 +1,5 @@
 import { DECK_TOP, ROAD } from '../district.ts';
-import { HALF } from './size.ts';
+import { ENDS, HALF } from './size.ts';
 import type { Prop, Tower } from '../night.ts';
 import type { Box } from '../shape.ts';
 import { KINDS_OF_FLYER, landedBoxes, someCoat, someFlyer, type FlyerId, type Landed, type Stop } from '../traffic.ts';
@@ -47,7 +47,7 @@ export function parkAlong(out: Cars, rnd: () => number, s: Street, side: -1 | 1,
       if (!out.still && (kind === 'tram' || rnd() < 0.2)) {
         out.stops.push({
           kind, coat, at: spot, turn: drive, aside: -3.1, steep: false, up: way === 'ns' ? 21 : 32.5, lane: Math.min(3.8, s.road - 2.4) - off,
-          from: HALF + 150 + a * ahead, to: HALF + 150 - a * ahead, speed: 15 + rnd() * 5, wait: kind === 'tram' ? 16 + rnd() * 10 : 24 + rnd() * 50, phase: rnd(),
+          from: HALF + 150 + a * ahead, to: HALF + 150 - a * ahead, speed: 15 + rnd() * 5, wait: kind === 'tram' ? 16 + rnd() * 10 : 24 + rnd() * 50, phase: rnd(), ends: ENDS[way],
         });
       } else out.landed.push({ kind, coat, at: spot, turn: drive, lit: litOf(kind, rnd()) });
     }
@@ -105,7 +105,7 @@ export function parkRoofs(out: Cars, houses: readonly House[], builtOf: (t: Towe
       const up = over(Math.abs(turn) === 90 ? 90 : 0);
       if (k < 0.62 && up < y + 110 && !out.still) {
         const along = Math.abs(turn) === 90 ? x : z, dir = turn === 0 || turn === 90 ? 1 : -1, end = HALF + 150;
-        out.stops.push({ kind, coat, at: [x, y, z], turn, aside: 0, lane: 0, steep: true, up, from: end + along * dir, to: end - along * dir, speed: 20 + r() * 6, wait: 30 + r() * 60, phase: r() });
+        out.stops.push({ kind, coat, at: [x, y, z], turn, aside: 0, lane: 0, steep: true, up, from: end + along * dir, to: end - along * dir, speed: 20 + r() * 6, wait: 30 + r() * 60, phase: r(), ends: Math.abs(turn) === 90 ? ENDS.ew : ENDS.ns });
       } else if (k < 0.9) {
         out.landed.push({ kind, coat, at: [x, y, z], turn: first, lit: litOf(kind, r()) });
       }

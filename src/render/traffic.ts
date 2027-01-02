@@ -168,6 +168,7 @@ export class Traffic {
         const ns = lane && lane.way % 180 === 0;
         if (lane && Math.abs(ns ? lane.at[0] - eye.x : lane.at[2] - eye.z) > SEEN[much]) continue;
         c.move(time, pose);
+        if ((size = pose.size) < 0.02) continue;
         if (lane) {
           const along = ns ? 'z' : 'x';
           pose[along] += Math.round((eye[along] - pose[along]) / lane.long) * lane.long;

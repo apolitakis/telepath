@@ -36,7 +36,7 @@ describe('flying cars', () => {
     rides.forEach((r, i) => {
       for (let t = i % 5; t < r.lane.long / r.lane.speed; t += 5) {
         const { x, y, z } = rideAt(r, t, pose);
-        if (!space.fits(x, y, z, 1, 1.4)) hits.add(`${r.lane.at.map(Math.round).join(' ')} way ${r.lane.way} at ${x.toFixed(0)} ${y.toFixed(0)} ${z.toFixed(0)}`);
+        if (pose.size > 0.02 && !space.fits(x, y, z, 1, 1.4)) hits.add(`${r.lane.at.map(Math.round).join(' ')} way ${r.lane.way} at ${x.toFixed(0)} ${y.toFixed(0)} ${z.toFixed(0)}`);
       }
     });
     expect([...hits].slice(0, 12)).toEqual([]);
@@ -51,7 +51,7 @@ describe('flying cars', () => {
       const [half] = KINDS_OF_FLYER[s.kind].body;
       for (const t of near(s)) {
         const { x, y, z } = stopAt(s, t, pose);
-        if (y - s.at[1] > 0.3 && !space.fits(x, y + 0.1, z, half, 1.3)) hits.add(`${name} hits something at ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}`);
+        if (pose.size > 0.02 && y - s.at[1] > 0.3 && !space.fits(x, y + 0.1, z, half, 1.3)) hits.add(`${name} hits something at ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}`);
       }
     }
     expect([...hits].slice(0, 12), `${hits.size} in all`).toEqual([]);

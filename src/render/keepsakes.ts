@@ -34,7 +34,7 @@ const SHOT: Manner = { life: [0.4, 1.8], size: 0.010, speed: 1, drag: 3, fall: 0
 const SPLINTER: Manner = { life: [0.4, 1.3], size: 0.007, speed: 1, drag: 0.6, fall: 9.8, stray: 0.01, flicker: 0.9, hot: 0.3, glow: 1.6 };
 const ICE = new Color(0xcfeaff);
 /** Half of the case of a rare glove, and its twelve edges: the middle of each, and which way it runs. */
-const [CASE, TALL, EDGE] = [0.39, 0.43, 0.011];
+const [CASE, TALL, EDGE] = [0.39, 0.43, 0.008];
 const EDGES = [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [[i * CASE, 0, j * CASE, 1], [0, i * TALL, j * CASE, 0], [i * CASE, j * TALL, 0, 2]] as const));
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
@@ -64,7 +64,7 @@ export class Tokens {
   readonly group = new Group();
   private readonly meshes = new Map<KeepsakeKind, InstancedMesh[][]>();
   private readonly glass: InstancedMesh;
-  private readonly edges = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: new Color(0.5, 0.66, 0.74).multiplyScalar(0.42) }), MANY * 12);
+  private readonly edges = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: new Color(0.5, 0.66, 0.74).multiplyScalar(0.10) }), MANY * 12);
   private readonly sparks: Sparks;
   private readonly trials: Trials;
   private shown: Shown[] = [];

@@ -4,7 +4,7 @@ import type { Box, DoorDef, Skin } from '../sim/types.ts';
 
 export type { Box, DoorDef, Skin };
 
-export type Extra = Pick<Box, 'soft' | 'clear' | 'hidden' | 'own'>;
+export type Extra = Pick<Box, 'soft' | 'clear' | 'hidden' | 'own' | 'plan'>;
 
 export function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, skin: Skin, extra: Extra = {}): Box {
   if (x1 <= x0 || y1 <= y0 || z1 <= z0) throw new Error(`A box is inside out: ${[x0, y0, z0, x1, y1, z1].join(' ')}`);

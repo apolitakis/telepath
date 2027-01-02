@@ -54,10 +54,25 @@ Around the crossing lie 1,600 by 1,600 meters of streets, houses and towers, all
 | Cars with wheels, trees and small things | `src/render/mile-streets.ts` and `Scatter` in `things.ts`: only what is near is asked, and past 75 m each is under 1,100 triangles |
 | Markings | `streets()` in `src/render/markings.ts` works them out from the list of streets |
 | Towers and houses up close | `growCity` gives each its balconies, frames and roof things only when you come near |
+| Rooms behind the windows near you | `src/render/rooms`, see Rooms behind windows below |
 
 The rules know it as `far` boxes in a coarse grid (`Space` in `src/sim/solid.ts`). On the crossing people know every step (`Paths`). Out here they know the sidewalks and the zebras (`mileWalks`, `src/sim/ways.ts`), and a test walks all 1,700 of them, so nothing may stand in the middle of one. Ninety people walk around you wherever you go (`src/sim/passers.ts`).
 
 `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0` opens the map once and takes as many pictures as you name places. `SUMS=1` lists what costs the most triangles.
+
+## Rooms behind windows
+
+Every window in the city shows a room. From afar the glass draws it by itself, flat, from a few numbers out of its seed (`inside` in `src/lab/art/grow/glass.ts`). Close to you the room is real: walls, floor, ceiling, furniture, curtains and blinds, in the same color and under the same lamp.
+
+- `plan.ts` takes the same seed and furnishes: open offices, meeting rooms, archives, machine rooms and lobbies, or living rooms, bedrooms, kitchens, studios and rooms with straw mats. A new room is one function there
+- `pieces.ts` has the furniture drawn with the kit. Everything else is a thing from `public/props`, listed in `ROOM_PROPS`. What you add has to be on one of both lists, and `tests/rooms.test.ts` checks it
+- `paint.ts` lights them: the room's own lamps, shade under and beside large things, and the city's light through the window
+- `index.ts` furnishes the nearest rooms, 1.5 ms a frame, and draws them into a picture of their own. The glass shows that picture where there is one. So nothing of a room can stick out of a tower, rooms may overlap in thin ones, and dirt, reflections and frames stay on top
+- A thing gets as many triangles as its distance deserves (`DENSE`), and what the window hides isn't drawn
+- Nothing runs over the whole city. `Rooms.add` takes in the windows of one piece of it, so a tile can hand over its own
+
+The setting is Building Interiors. Still missing: people in the rooms. The flat drawings have some, dark against the light.
+- **By day** the rooms' lamps drop to 45%, as the glass does from afar, and the sun falls through the window onto the floor, with the furniture in its way (`sunLight` in `src/render/rooms/paint.ts`). Curtains don't stop it yet
 
 ## Cars, in the air and landed
 

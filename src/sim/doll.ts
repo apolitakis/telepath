@@ -7,7 +7,7 @@
  * and soft constraints that are relaxed after each step. The reasons for having our own are in docs/RAGDOLL.md.
  */
 import { atan2, cos, sin } from './math.ts';
-import type { Space } from './solid.ts';
+import { edge, rim, type Space } from './solid.ts';
 import type { Box } from './types.ts';
 
 type Triple = readonly [number, number, number];
@@ -590,9 +590,16 @@ const near: Box[] = [];
 const found = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, gap: 0 };
 /** A ball against a box: the closest place on it, which way is out, and how far apart they are. */
 function ball(b: Box, x: number, y: number, z: number, r: number): number {
-  const [cx, cy, cz] = [clamp(x, b.x0, b.x1), clamp(y, b.y0, b.y1), clamp(z, b.z0, b.z1)];
+  const within = b.plan ? rim(b.plan, x, z) : false;
+  const [cx, cy, cz] = [!b.plan ? clamp(x, b.x0, b.x1) : within ? x : edge.x, clamp(y, b.y0, b.y1), !b.plan ? clamp(z, b.z0, b.z1) : within ? z : edge.z];
   const [dx, dy, dz] = [x - cx, y - cy, z - cz];
   const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (within && l <= 1e-5) {
+    const [ex, ez] = [edge.x - x, edge.z - z];
+    const side = Math.sqrt(ex * ex + ez * ez) + 1e-9;
+    const up = b.y1 - y;
+    return Object.assign(found, up < side ? { x, y, z, nx: 0, ny: 1, nz: 0, gap: -up - r } : { x, y, z, nx: ex / side, ny: 0, nz: ez / side, gap: -side - r }).gap;
+  }
   if (l > 1e-5) return Object.assign(found, { x: cx, y: cy, z: cz, nx: dx / l, ny: dy / l, nz: dz / l, gap: l - r }).gap;
   // The middle is inside, so it leaves by the nearest side, and rather up than down.
   const out = [x - b.x0, b.x1 - x, y - b.y0 + 0.4, b.y1 - y, z - b.z0, b.z1 - z];
@@ -647,7 +654,9 @@ function touchWorld(d: Doll, old: Contact[], space: Space): void {
 }
 function far2(b: Box, e: number, t: number): number {
   const [x, y, z] = [ends[e] + (ends[e + 3] - ends[e]) * t, ends[e + 1] + (ends[e + 4] - ends[e + 1]) * t, ends[e + 2] + (ends[e + 5] - ends[e + 2]) * t];
-  const [dx, dy, dz] = [x - clamp(x, b.x0, b.x1), y - clamp(y, b.y0, b.y1), z - clamp(z, b.z0, b.z1)];
+  const dy = y - clamp(y, b.y0, b.y1);
+  if (b.plan) return dy * dy + (rim(b.plan, x, z) ? 0 : (x - edge.x) * (x - edge.x) + (z - edge.z) * (z - edge.z));
+  const [dx, dz] = [x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)];
   return dx * dx + dy * dy + dz * dz;
 }
 

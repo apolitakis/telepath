@@ -104,20 +104,23 @@ RoomLight roomLight(int kind, ivec2 i, int sd, float awake) {
 }
 `;
 
+/** A picture of the real rooms near you, see src/render/rooms, and how far they reach. 0 while nobody draws any. Its alpha is how far the glass is that each pixel was seen through. */
+export const roomPicture = { rooms: { value: null as Texture | null }, roomsFar: { value: 0 } };
+
 /** What a shader for the city starts with. `alone` leaves out everything that only this corner has. */
 export const base = (alone = false): string => `precision highp sampler3D;\nuniform sampler2D rain; uniform float seconds; out vec4 result;\n${NOISE}\n${alone ? FIELD_NONE : FIELD_READ}\n${SKY}\n${HAZE}\n${alone ? SHINE_CITY : SHINE}\n`;
 
 /** Glass with rooms behind it. The rooms aren't there: each pixel follows its own line of sight into a box. */
 export function windowGlass(uniforms: Record<string, IUniform> = shared, alone = false): ShaderMaterial {
   return new ShaderMaterial({
-    glslVersion: GLSL3, uniforms, side: FrontSide, defines: alone ? { ALONE: 1 } : {},
+    glslVersion: GLSL3, uniforms: alone ? { ...uniforms, ...roomPicture } : uniforms, side: FrontSide, defines: alone ? { ALONE: 1 } : {},
     vertexShader: /* glsl */ `in vec4 cell, room, wall; in vec3 deep; out vec3 vWorld; out vec2 vCell; flat out vec3 vN; flat out vec2 vSize; flat out vec4 vRoom, vWall; flat out vec3 vDeep;
       void main() { vCell = cell.xy; vSize = cell.zw; vRoom = room; vWall = wall; vDeep = deep; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `${base(alone)}
       in vec3 vWorld; in vec2 vCell; flat in vec3 vN; flat in vec2 vSize; flat in vec4 vRoom, vWall; flat in vec3 vDeep;
       ${ROOMS}
       uniform float reach;
-      ${alone ? 'uniform samplerCube city; uniform vec4 cityAt;' : ''}
+      ${alone ? 'uniform samplerCube city; uniform vec4 cityAt; uniform sampler2D rooms; uniform float roomsFar;' : ''}
       /** 1 inside lo to hi, soft over a pixel, and right on average when a pixel holds many. */
       float bar(float x, float lo, float hi, float w) { return clamp((min(x + w * 0.5, hi) - max(x - w * 0.5, lo)) / max(w, 1e-5), 0.0, 1.0); }
       /** A dark shape in a room, seen from the window: 0 desk with a screen, 1 somebody standing, 2 a plant, 3 a shelf, 4 a chair. p in meters from the middle of its place, on the floor. */
@@ -197,11 +200,17 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         float glass, frame = 0.0; vec3 room = vec3(0.0); float lamp = 0.0, tone;
         vec2 lo, hi;
         RoomLight about = roomLight(kind, i, sd, vRoom.z); lamp = about.lamp; tone = about.tone; vec4 hole = opening(kind); lo = hole.xy; hi = hole.zw;
+        // Close by, somebody has furnished the room for real.
+        float real = 0.0; vec3 there = vec3(0.0);
+      #ifdef ALONE
+        float away = distance(cameraPosition, vWorld);
+        if (away < roomsFar) { vec4 seen_ = texelFetch(rooms, ivec2(gl_FragCoord.xy), 0); there = seen_.rgb; real = smoothstep(roomsFar, roomsFar * 0.8, away) * step(abs(seen_.a - away), 0.2 + 0.03 * away); }
+      #endif
         if (kind == 0) {
           int span = about.span, first = about.first; vec3 own = about.own;
           glass = bar(f.x, lo.x, hi.x, w.x) * bar(f.y, lo.y, hi.y, w.y);
           vec2 at = vec2((vCell.x - float(first)) * vSize.x, f.y * vSize.y - 0.55);
-          room = inside(at, d, vec2(float(span) * vSize.x, vSize.y - 0.75), vDeep.x, lamp, tone, own, px, true);
+          if (real < 1.0) room = inside(at, d, vec2(float(span) * vSize.x, vSize.y - 0.75), vDeep.x, lamp, tone, own, px, true);
           // Blinds, each at its own height.
           float drop = more.x > 0.62 ? more.y * 0.85 : 0.0, down = bar(f.y, 1.0 - drop * 0.78, 1.0, w.y);
           float slat = mix(0.75 + 0.25 * step(0.35, fract(f.y * vSize.y / 0.05)), 0.9, smoothstep(0.01, 0.04, px));
@@ -211,7 +220,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
           float mid = mix(lo.x, hi.x, more.x > 0.5 ? 0.5 : 0.34), fw = 0.035 / vSize.x, fh = 0.035 / vSize.y;
           if (kind == 3) mid = mix(lo.x, hi.x, more.x > 0.5 ? 0.34 : 0.66);
           frame = max(bar(f.x, mid - fw, mid + fw, w.x), max(1.0 - bar(f.x, lo.x + fw, hi.x - fw, w.x), 1.0 - bar(f.y, lo.y + fh, hi.y - fh, w.y)));
-          room = inside(f * vSize - vec2(0.0, 0.25), d, vec2(vSize.x, vSize.y - 0.3), vDeep.x, lamp, tone, more, px, false);
+          if (real < 1.0) room = inside(f * vSize - vec2(0.0, 0.25), d, vec2(vSize.x, vSize.y - 0.3), vDeep.x, lamp, tone, more, px, false);
           float cloth = more.y < 0.6 ? 1.0 : 0.0, open_ = more.z * 0.45, x = (f.x - lo.x) / (hi.x - lo.x);
           float over = cloth * (1.0 - bar(x, 0.5 - open_, 0.5 + open_, w.x / (hi.x - lo.x)));
           vec3 dye = mix(vec3(0.62, 0.5, 0.36), 0.35 + 0.5 * h3(ivec3(i.yx, sd + 9)), 0.45);
@@ -222,7 +231,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
           // Louvers in front of machines.
           glass = 0.0; float s = fract(vCell.y * vSize.y / 0.3); wallColor *= mix(0.35 + 0.65 * s, 0.65, smoothstep(0.1, 0.4, px));
         }
-        room *= 0.42;
+        room = mix(room, there, real) * 0.42;
         // No pane sits quite straight, and each is a little pillow. It breaks every reflection into pieces.
         vec3 bent = normalize(n + t * ((pane.x - 0.5) * 0.022 + (f.x - 0.5) * 0.02 * (more.x - 0.3)) + vec3(0.0, (pane.y - 0.5) * 0.018 + (f.y - 0.5) * 0.014 * (more.y - 0.3), 0.0));
         float nv = clamp(dot(bent, v), 0.02, 1.0), mirror = 0.055 + 0.945 * pow(1.0 - nv, 5.0) + 0.05;
@@ -244,8 +253,8 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         vec3 e = lit(vWorld + n * 0.4, n, from, mean);
         #ifdef ALONE
           e += sunOn(vWorld, n);
-          // By day most lamps are off, and daylight falls a little way in.
-          room = room * mix(1.0, 0.45, dayHow.x) + e * vec3(0.055, 0.052, 0.046) * dayHow.x * (0.5 + pane.y);
+          // By day most lamps are off, and daylight falls a little way in. Furnished rooms have both already.
+          room = mix(room * mix(1.0, 0.45, dayHow.x) + e * vec3(0.055, 0.052, 0.046) * dayHow.x * (0.5 + pane.y), room, real);
         #endif
         vec3 pane_ = room * vec3(0.86, 0.95, 0.93) * (1.0 - mirror) + seen * mirror * vec3(0.92, 1.0, 1.02) + e * 0.018 * (0.4 + weather.g + weather.r);
         vec3 solid;

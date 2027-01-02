@@ -8,9 +8,10 @@ import type { Ground } from './craters.ts';
 import { GRAIN } from './grain.ts';
 import { mileGround } from './block.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
-import { shineMile } from './mile-light.ts';
+import { mileUniforms, shineMile } from './mile-light.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
 import { RIPPLES, rings } from './ripples.ts';
+import { Rooms } from './rooms/index.ts';
 import { steam } from './street-life.ts';
 import { Traffic } from './traffic.ts';
 
@@ -21,6 +22,8 @@ export class NightCity {
   readonly shapes: readonly BufferGeometry[];
   /** How much of the towers is built: 0 plain, 1 usual, 2 everything. */
   readonly level: (much: number) => void;
+  /** The furnished rooms behind the windows near you. */
+  readonly rooms: Rooms;
   private readonly nothing = new WebGLCubeRenderTarget(1).texture;
   private readonly mirrors: (renderer: WebGLRenderer, scene: Scene, side: number, face?: number) => Texture;
   /** Brings out the edges of the towers around `eye`: only of what is `seen`, if that is known. */
@@ -42,6 +45,8 @@ export class NightCity {
     const around = area.mile ? mile() : null;
     const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? []), ...BEYOND] : area.towers;
     const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? (Math.max(Math.abs(t.x), Math.abs(t.z)) < HALF ? 1 : 0) : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around });
+    this.rooms = new Rooms({ ...mileUniforms });
+    this.rooms.add(city.windows);
     this.level = city.level;
     this.shapes = city.object.children.slice(0, 3).map((m) => (m as Mesh).geometry);
     this.look = city.look;

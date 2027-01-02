@@ -1,6 +1,9 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector4 } from 'three';
 import type { Sign } from '../../content/island/signs.ts';
 import { skinOf } from '../real.ts';
+// Inside the page, since a private page may not serve letters as files.
+import transit from './inter.woff2?inline';
+import road from './overpass.woff2?inline';
 
 /** All the plates of a tile as one mesh with one picture, which is painted here from the names. */
 
@@ -11,8 +14,8 @@ const FACES = { street: 'Island Road', station: 'Island Transit' };
 let fonts: Promise<unknown> | null = null;
 let ready = false;
 function loadFonts(): Promise<unknown> {
-  return (fonts ??= Promise.all(([[FACES.street, 'overpass'], [FACES.station, 'inter']] as const).map(async ([family, file]) => {
-    const face = new FontFace(family, `url(${new URL(`manhattan/fonts/${file}.woff2`, document.baseURI).href})`);
+  return (fonts ??= Promise.all(([[FACES.street, road], [FACES.station, transit]] as const).map(async ([family, file]) => {
+    const face = new FontFace(family, `url(${file})`);
     document.fonts.add(await face.load());
   })).then(() => { ready = true; }, (e: unknown) => console.warn('The letters for the street signs are missing.', e)));
 }

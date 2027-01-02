@@ -46,6 +46,6 @@ Counts only, in `docs/CITY-DATA.md`. Nothing of the data itself is in the game: 
 
 The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Yuji Syuku, M PLUS Rounded 1c, Noto Sans JP and Noto Serif JP, the words on the big screens and the claim below them from Jost and Bodoni Moda, and the goods, posters and labels also from Anton, Bebas Neue, Kaisei Decol, Mochiy Pop One, Pacifico, Reggae One, Russo One, Shippori Mincho B1, Yuji Mai and Zen Antique, by way of npm `@fontsource`. The signs of the landmark towers also use Zen Kaku Gothic New, Limelight, Poiret One and Rampart One. Only pictures and outlines of the letters are in the game, no font files. The landmark page carries one small cut of Dela Gothic One for the towers' names, `src/landmarks/names.woff2`.
 
-Manhattan's street plates are drawn while you play from Overpass (Delve Fonts, after the letters of American road signs) and Inter (Rasmus Andersson), whose files are in `public/manhattan/fonts`.
+Manhattan's street plates are drawn while you play from Overpass (Delve Fonts, after the letters of American road signs) and Inter (Rasmus Andersson), whose files are in `src/render/island`.
 
 The lettering of the city's shop signs, `public/screen/letters.webp`, is drawn from Noto Sans JP, Dela Gothic One, Reggae One, Yuji Boku, M PLUS Rounded 1c, DotGothic16, M PLUS 1p and Zen Antique.

@@ -39,7 +39,7 @@ Ten abilities are learned whole, from a lantern in each landmark tower: Wall Run
 | nothing | The plaza and the small rooms, lessons, the demo | Level 10, as the powers were first built |
 | `'full'` | Manhattan, a sandbox | Everything at level 20, and nothing to collect |
 
-The setting **Power Growth** on the Gameplay tab goes over it: Keepsakes, Standard or Maximum. A time trial lends you Flight and at least level 10, so that medals compare.
+The setting **Power Growth** on the Gameplay tab goes over it: Keepsakes, Standard or Maximum. A time trial lends you Flight and at least level 10, so that each can be won from the start.
 
 ## Finding them
 

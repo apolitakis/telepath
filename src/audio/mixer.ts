@@ -84,7 +84,7 @@ export function createMixer(ctx: Ctx): Mixer {
   });
 
   return {
-    ctx, master, sfx, music, minds, reverb, hall, street, room, lose, speech,
+    ctx, master, sfx, music, minds, reverb, hall, street, room, speech, lose,
     aside(much, world) {
       for (const [g, to] of [[quieter, much], [behind, world]] as const) g.gain.setTargetAtTime(to, ctx.currentTime, to < 1 ? 0.12 : 0.5);
     },

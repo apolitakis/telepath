@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { joined } from '../src/app/keepsakes.ts';
 import { KINDS } from '../src/content/index.ts';
-import { can, COSTS, EXTRAS, grownAt, HALFWAY, levelOf, levels, meaning, newGrowth, PLAINLY, POWER_IDS, POWERS, tally, TOP } from '../src/sim/growth.ts';
+import { can, COSTS, EXTRAS, grownAt, HALFWAY, levelOf, levels, meaning, newGrowth, PLAINLY, POWER_IDS, POWERS, progress, tally, TOP } from '../src/sim/growth.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
 import { keepsakesNear, type Keepsake } from '../src/sim/keepsakes.ts';
 import type { Cast } from '../src/sim/people.ts';
@@ -25,6 +25,19 @@ function scene(keepsakes: Keepsake[], found: string[] = [], people: Cast[] = [],
   };
   return { w, run, log, did: (what: Happening['what']): number => log.filter((e) => e.what === what).length };
 }
+
+describe('Progress in the whole game', () => {
+  const far = (points: number, extras: number, strength: 'found' | 'plain' | 'full' = 'found'): number =>
+    progress(newGrowth([...['focus', 'force', 'reach', 'tempo'].flatMap((s) => many(s, points)), ...EXTRAS.slice(0, extras).map((x) => `extra-${x}`)], strength));
+  it('goes from 0 to 1, and every Keepsake on the way counts', () => {
+    expect(far(0, 0)).toBe(0);
+    for (let n = 1; n <= 230; n++) expect(far(n, 0), `${n} of each`).toBeGreaterThan(far(n - 1, 0));
+    expect(far(0, 1)).toBeGreaterThan(0);
+    expect(far(230, EXTRAS.length)).toBe(1);
+    expect(far(340, EXTRAS.length)).toBe(1);
+  });
+  it('is over wherever nothing has to be found', () => expect([far(0, 0, 'plain'), far(0, 0, 'full')]).toEqual([1, 1]));
+});
 
 describe('Levels', () => {
   it('take few keepsakes at first and many later', () => {

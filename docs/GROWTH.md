@@ -52,6 +52,16 @@ The setting **Power Growth** on the Gameplay tab goes over it: Keepsakes, Standa
 - What you have is in the pause menu under Powers, with counts for each part of the city
 - It is saved in the browser and in the private page's database, and two computers add up what each has found. Start Over on the same page empties both
 
+## The neon wakes up
+
+Alex, 2 January 2027: "abstract some notion of progress in game" and "start neon on the buildings desaturated and randomly re-saturate them as progress grows", and then "that wouldnt be explicitly communicated to the player by the way, it would be a fun surprise". **So no text, hint, tooltip or list of changes that a player sees may mention it.**
+
+- **Progress** is `progress` in `src/sim/growth.ts`: the part of all 80 levels and 10 abilities that you have, with parts of a level. 30 Keepsakes of each kind make 44%. It is 1 wherever nothing has to be found, so Manhattan, the plaza and lessons are in full color
+- **Asleep** a sign is a dingy fluorescent white, in one of four tints. Each has its own place in an order of chance that never changes, and at 40% progress 40% of them are awake. The one in a hundred that is next stutters into its color and back
+- **What sleeps:** signs in streets and on towers, lines of light along edges and roofs, spots of color on far houses, the landmarks from outside, and the light all of these throw. **What doesn't:** lamps, windows, cars, red lights on masts, rooms inside landmarks, powers, and the Registry's big screens, which have everybody's color
+- **Where:** `src/render/waking.ts`. A new shader for neon calls `wake(color, own)`, or `wakeLoud` if some of what it draws are plain lamps, `wakeSheet` for a printed sheet with a lamp behind it, and `wakeLight` for light that one sign throws. `own` comes from `ownOf` at the sign's place
+- **To see it:** `?progress=0.5`, or City Neon in the debug menu
+
 ## Where it is in the code
 
 | File | Holds |

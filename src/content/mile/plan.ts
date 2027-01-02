@@ -4,10 +4,11 @@ import { TOWERS } from '../district-city.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { itemOf, type ItemId, stands } from '../city/sidewalks.ts';
+import { builds, hullOf, isSite } from './sites.ts';
 import { placeOf, solidsOf, themeOf, THEMES, type Theme } from './places.ts';
 import type { Landed, Stop } from '../traffic.ts';
 import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
-import { lotAt, lotBoxes, LOTS, under } from './lots.ts';
+import { lotAt, lotBoxes, LOTS, under, type Lot } from './lots.ts';
 import { onRoofs } from './rooftops.ts';
 import { HALF, INNER } from './size.ts';
 import { railLamps, railOver, railTakes } from '../rail.ts';
@@ -47,7 +48,13 @@ export interface House {
 }
 /** A lot without a house. */
 export interface Open { at: Rect; kind: 'square' | 'park' | 'parking'; seed: number; /** What the city made of it, see places.ts. Nothing on a parking lot. */ theme: Theme }
-export interface Lamp { x: number; z: number; turn: number; color: number }
+export interface Lamp {
+  x: number; z: number; turn: number; color: number;
+  /** For a lamp that isn't the city's: how far along its arm and how high its one light is, in meters. */
+  head?: readonly [reach: number, high: number];
+  /** More light than its height alone would call for, as where nothing else shines. */
+  power?: number;
+}
 export interface Mile {
   /** Streets that run north and south, and those that run east and west. */
   ns: readonly Street[];
@@ -131,9 +138,9 @@ const PLANS: Record<Quarter, readonly NonNullable<Tower['plan']>[]> = {
 };
 
 /** A house next to a landmark: its tower is lower, or it has none. */
-function humble(h: House): House {
+export function humble(h: House, lots: readonly Lot[] = LOTS): House {
   const t = h.tower;
-  const high = t ? under(LOTS, t.x, t.z, t.h) : 0;
+  const high = t ? under(lots, t.x, t.z, t.h) : 0;
   if (!t || high === t.h) return h;
   return { ...h, tower: high < h.top + 8 ? null : { ...t, h: high } };
 }
@@ -180,7 +187,7 @@ function ridgeOf({ x0, z0, x1, z1, top, ridge }: House): Box[] {
 }
 
 /** What a thing in the street keeps free, half as wide, how high, and from where to where it goes forward. */
-const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
+export const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
   vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 1.4, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], van: [0.76, 1.98, -1.72, 1.74], kei: [0.7, 1.5, -1.64, 1.66], coupe: [0.87, 1.2, -2.2, 2.2], bags: [0.5, 0.7, 0, 0.9], newsrack: [0.45, 1.25, 0, 0.5],
   hydrant: [0.21, 0.86, -0.18, 0.18], bin: [0.25, 1, -0.25, 0.25], bicycle: [0.28, 1.06, -0.87, 0.87], tree: [0.2, 4, -0.2, 0.2], postbox: [0.24, 1.37, -0.21, 0.24], gas: [0.5, 1.98, 0, 0.41], battery: [0.63, 2.16, 0, 1.16],
   newsboxes: [0.62, 1.15, -0.24, 0.2], parkmeter: [0.2, 1.45, -0.1, 0.1], busstop: [0.6, 2.35, -0.26, 0.34], steamstack: [0.62, 2.36, -0.62, 0.43], charger: [0.42, 1.66, -0.26, 0.26], lockers: [0.75, 1.85, 0, 0.98],
@@ -190,9 +197,10 @@ const FOOT: Record<string, readonly [half: number, high: number, back: number, f
   mealticket: [0.31, 1.62, 0, 0.38], mangashelf: [0.5, 1.7, 0, 0.32], fishtank: [0.75, 1.53, 0, 0.56], sweets: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], records: [0.58, 0.98, 0, 0.74], extinguisher: [0.11, 1.3, 0, 0.21], crane: [0.45, 2.02, -0.45, 0.45], larder: [1.23, 1.9, 0, 0.63],
   fridge: [0.31, 1.64, -0.33, 0.33], toro: [0.3, 1.95, -0.3, 0.3], basin: [0.46, 0.64, -0.46, 0.5], wishes: [1.1, 1.95, -0.3, 0.3], jarcart: [0.42, 0.98, -0.21, 0.21], waiting: [1.4, 0.85, -0.3, 0.3], kadomatsu: [0.26, 1.5, -0.26, 0.26], moleride: [0.38, 1, -0.64, 0.6], pallet: [0.48, 0.95, -0.72, 0.72], stool: [0.17, 0.45, -0.17, 0.17],
   photobooth1: [0.95, 2.1, -0.72, 0.75], photobooth2: [0.75, 2, -0.4, 0.45], massage: [0.42, 1.1, -0.5, 0.5], lottery: [0.97, 0.8, -0.4, 0.4], crepes: [1, 2, -0.5, 0.46], fortune: [0.72, 0.75, -0.35, 0.7], busker: [0.9, 0.9, -0.4, 0.5], amps: [1.25, 0.85, -0.25, 0.3], foodtable1: [0.55, 0.72, -0.55, 0.55], foodtable2: [0.55, 0.72, -0.55, 0.55],
+  nyhydrant: [0.2, 0.83, -0.18, 0.2], nybin: [0.3, 0.95, -0.3, 0.3], nysubway: [1.06, 1.15, -1.72, 1.65], nylamp: [0.22, 9, -0.22, 0.22], nyparklamp: [0.2, 4.4, -0.2, 0.2], nybench: [0.95, 0.5, -0.3, 0.3], nysignal: [0.22, 7.6, -0.22, 0.22], nysignalr: [0.22, 7.6, -0.22, 0.22],
   streetlamp: [0.1, 7, -0.1, 0.1], signal: [0.11, 5.9, -0.11, 0.11], barrier: [0.95, 1, -0.3, 0.3], cone: [0.18, 0.7, -0.18, 0.18], capsules: [0.51, 1.44, 0, 0.5], bench: [0.9, 0.48, -0.3, 0.3], booth: [0.48, 2.32, -0.48, 0.48], tub: [0.6, 0.55, -0.3, 0.3], crate: [0.3, 0.3, -0.2, 0.2],
 };
-function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
+export function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
   const f = FOOT[file];
   if (!f) return [];
   const [w, h, back, front] = f;
@@ -317,7 +325,7 @@ function lay(): Mile {
   ] as const) houses.push({ x0, z0, x1, z1, top, seed: seed++, quarter: 'old', sides, tower: null, things: [] });
   // Landmarks have their block for themselves. It's cleared at the end, so that the rest of the city is the same with them and without.
   const free = <T,>(list: T[], at: (one: T) => readonly [number, number, number, number]): T[] => list.filter((one) => { const [x0, z0, x1, z1] = at(one); return !lotAt((x0 + x1) / 2, (z0 + z1) / 2); });
-  houses.splice(0, houses.length, ...free(houses, (h) => [h.x0, h.z0, h.x1, h.z1]).map(humble));
+  houses.splice(0, houses.length, ...free(houses, (h) => [h.x0, h.z0, h.x1, h.z1]).map((h) => humble(h)));
   open.splice(0, open.length, ...free(open, (o) => o.at));
   // A kind of place that lost its only block to a landmark moves to the largest court, since there are many of those.
   for (const theme of Object.keys(THEMES) as Theme[]) {
@@ -413,6 +421,15 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
   const pieces: Box[] = [];
   for (const o of open) {
     const { at: [x0, z0, x1, z1], kind } = o;
+    // Some lots are being built on.
+    if (kind === 'parking' && isSite(o.seed)) {
+      const s = builds(o);
+      furniture.props.push(...s.props);
+      furniture.lamps.push(...s.lamps);
+      ground.push(...s.ground);
+      pieces.push(...s.solids);
+      continue;
+    }
     if (kind === 'parking') {
       parkLot(cars, o);
       const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
@@ -433,7 +450,7 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
     const free = [overX && near(h.z0, z1), overZ && near(h.x1, x0), overX && near(h.z1, z0), overZ && near(h.x0, x1)];
     if (free.some((f, k) => f && h.sides[k] === 'joined')) houses[i] = { ...h, sides: h.sides.map((side, k) => (free[k] && side === 'joined' ? 'alley' : side)) as [Side, Side, Side, Side] };
   });
-  parkRoofs(cars, houses, builtOf, hulls);
+  parkRoofs(cars, houses, builtOf, [...hulls, ...open.filter((o) => isSite(o.seed)).map(hullOf)]);
   furniture.props.push(...onRoofs(houses, cars.landed));
   // Vending machines stand with their backs to a wall, and a landmark has none there.
   const props: Prop[] = [...furniture.props.filter((p) => !lotAt(p.at[0], p.at[2], 0.2)), ...cars.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];

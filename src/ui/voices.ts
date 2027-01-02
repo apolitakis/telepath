@@ -1,5 +1,6 @@
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
+import { CRANES } from '../content/cranes.ts';
 import { FEELING } from '../content/feelings.ts';
 import { BARKS, HOME, INDOORS, thoughtOf } from '../content/words.ts';
 import { dreams } from '../sim/chime.ts';
@@ -87,9 +88,14 @@ export class Voices {
     }
   }
 
-  /** Thoughts of people behind the windows, the ones nearest to where you look. */
-  indoors(w: World, who: readonly Neighbor[], camera: PerspectiveCamera, held: boolean): void {
-    const { x: cx, y: cy, z: cz } = camera.position;
+  /** Thoughts of people behind the windows and up on cranes, the ones nearest to where you look. */
+  indoors(w: World, homes: readonly Neighbor[], camera: PerspectiveCamera, held: boolean, headOf: (p: Person) => Vector3, passing: boolean): void {
+    const { x: cx, y: cy, z: cz } = camera.position, who = [...homes];
+    for (const p of w.people) {
+      if (passing || p.gone || !p.rides || p.rides.car < CRANES || p.mind.wants.do !== 'post') continue;
+      const head = headOf(p);
+      if (head.distanceTo(camera.position) < (held ? 40 : 14)) who.push({ id: `crew ${p.id}`, head, pane: head, clip: p.rides.how, own: p.id, noticed: false });
+    }
     camera.getWorldDirection(ahead);
     const heard = who.map((n) => ({ n, far: n.head.distanceTo(camera.position), off: at.copy(n.head).sub(camera.position).normalize().dot(ahead) }))
       .filter(({ n, off }) => off > 0.75 && w.space.clear(cx, cy, cz, n.pane.x, n.pane.y, n.pane.z)).toSorted((a, b) => b.off - b.far * 0.01 - a.off + a.far * 0.01).slice(0, HEARD[held ? 1 : 0]);

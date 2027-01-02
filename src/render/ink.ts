@@ -129,7 +129,7 @@ export class Ink {
           // Room for the glow.
           vWide = max(wide, least);
           p += side * position.x * vWide * (style == 1 ? 3.0 : 1.35);
-          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - cameraPosition), 1.0);
           vLead = lead.rgb;
           vDeep = deep.rgb;
           // Times its width, or the card would bend everything drawn on a piece that gets narrower.

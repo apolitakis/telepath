@@ -155,6 +155,21 @@ export function tally(g: Growth): void {
   g.now = grownAt(g.level);
 }
 
+/**
+ * How far somebody is in the whole game, from 0 to 1: the part of all levels and abilities they have, where part of a level counts too.
+ * 1 wherever nothing has to be found.
+ */
+export function progress(g: Growth): number {
+  if (g.strength !== 'found') return 1;
+  let has = 0;
+  for (const s of STATS) {
+    const next = toNext(g.points[s]);
+    has += g.level[s] + (g.level[s] < TOP ? next.has / next.of : 0);
+  }
+  for (const x of EXTRAS) if (g.moves.has(x)) has++;
+  return has / (STATS.length * TOP + EXTRAS.length);
+}
+
 /** What the wider set of powers has anyway, whatever was found. */
 const OURS: readonly Move[] = [...ONCE, 'walls', 'hammer', 'hold', 'meteors'];
 /** Whether you can do something. `basic` is the short set of powers, which is the one that grows. */

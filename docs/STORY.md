@@ -4,7 +4,7 @@ Alex's premise, 2 January 2027. It replaced the first version of the same day, i
 
 ## The world
 
-Some people are born with **hue**: they can bend reality, and it throws colorful sparks. Nobody knows why. Whoever practices it is taken away and studied by the **Office of Public Calm**, 公安局. Whoever sees hue has to call them, by an old law called hue and cry, which is why strangers reach for a phone. A secret group of exiles, **Afterglow**, fights the Office and hides its own.
+Some people are born with **hue**: they can bend reality, and it throws colorful sparks. Nobody knows why. Whoever practices it is taken away and studied by the **Office of Public Calm**, 平穏庁. Whoever sees hue has to call them, by an old law called hue and cry, which is why strangers reach for a phone. A secret group of exiles, **Afterglow**, fights the Office and hides its own.
 
 **The truth:** the sparks are light from other worlds, and hue is the ability to reach into them. Anybody could learn it.
 
@@ -19,7 +19,7 @@ You wake up without a memory and with hardly any power.
 | Who | What they seem | What they are | The rule for their lines |
 |---|---|---|---|
 | **Mako**, 真 | Your oldest friend, who guides you | All of that, and the one who tried to kill you | Helps you well, and means half of it. Nearly everything Mako says is true in a second way. 真 means truth |
-| **Hale**, 公安局 | The one who hunts you | Thinks that turning yourself in is best, and runs a decent house for it | **Hale never lies to you** |
+| **Hale**, 平穏庁 | The one who hunts you | Thinks that turning yourself in is best, and runs a decent house for it | **Hale never lies to you** |
 | **Hato**, 鳩 | Somebody on the roofs with pigeons and everybody's number | Exactly that | Knows Keepsakes, time trials and everything you can see from above. Says what is strange about them without getting further |
 | **Iris**, 虹彩 | Nobody, until the end of act one | Runs Afterglow, and taught you | Only a dropped call before that, as **Unknown** |
 
@@ -33,8 +33,8 @@ Nobody in act one says what the sparks are. Nobody mentions how the city itself 
 | 2 | The phone rings in the city. Mako finds out that you remember nothing, and is relieved | `hello` | Yes |
 | 3 | You learn to hide, to stop a call, to find Keepsakes, to fly. Mako is a little too surprised each time you get back up. Hale says that somebody blew a hole in your home, and that Public Calm knocks | `hue` to `ten`, `hale-knock`, and the small talk | Yes |
 | 4 | Somebody else reaches your phone for a moment. Mako wants you to promise to hang up on them | `unknown` | Yes |
-| 5 | Mako says it was one of your own, and will take you there once you are strong enough | `plan` | Yes, and the story waits here |
-| 6 | The Vault, the windowless tower where people with hue are studied. A drawer holds what was swept up from your floor, and touching it gives back one sentence of that night | `drawer` | The words. The tower is being built |
+| 5 | Mako says it was one of your own, and will take you there once you are strong enough | `plan` | Yes |
+| 6 | Hato tells you of the Vault, the windowless tower in the Old Battery where people with hue are studied, and Mako wants you to stay out. A drawer holds what was swept up from your floor, and touching it gives back one sentence of that night. Whoever finds it early hears it early | `tower` `hall` `drawer` `dead-line` | Yes. Nobody guards the shaft yet |
 | 7 | Mako asks you to a roof, alone. Iris gets through, too late. Mako tells you everything, and you fight | `meet` `warning` `reveal` `after` | The words. The fight isn't built |
 
 **Act two** begins with Iris, and with what you knew. Not written.
@@ -49,6 +49,7 @@ They have to be fair: a player who hears them again after the reveal should groa
 - "Faster than I'd like", "You couldn't do that before"
 - The blue on your kitchen tiles, which only somebody who was there has seen
 - "I told them you need rest. So don't expect any calls"
+- "There's nothing in it for you", about the one place that holds a piece of that night
 - "It was one of us. Somebody you trusted. I'll take you to them myself." Every word is true
 
 Mako's advice in a chase is always good. A hint that kills the player would be found out at once, and would make prompts untrustworthy too.

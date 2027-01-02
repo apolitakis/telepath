@@ -1,0 +1,62 @@
+# Manhattan
+
+The real island as a third map, `?map=manhattan`, beside the city of Hue and Cry and apart from it. Alex asked on 2 January 2027 for "a faithful recreation of manhattan using the same modeling techniques and running in the same engine using open map data", with Sonnet on sub tasks and higher models on the architecture. The plan for the reader is a doc: https://claude.ai/artifact/AYxxAihiKQLCw28JErrNR5
+
+**What faithful means:** somebody who knows the place should know which corner they are on. What the data has (outline, height, setbacks, year, use, curbs, trees, shops) is taken as it is. What it doesn't have (the face of a wall) is worked out from year, class and height, the way such houses really look. No lore, no Japanese signs, no flying cars unless a switch asks for them. Shops keep their real names as plain letters. No logos.
+
+## How it is made
+
+| Step | Where | What |
+|---|---|---|
+| Fetch | `tools/manhattan/pull.py`, `city.py` | Overture, NYC Open Data, NOAA laser scan, into `~/ny` (not in git, 2 GB) |
+| Work out | `houses.py`, `scan.py`, `ground.py`, `things.py`, `trees.py`, `shops.py` | Houses in tiers, pieces of ground, street things, shops, as JSON |
+| Pack | `node tools/manhattan/pack.ts` | `public/manhattan/island.ktx2`, 9 MB, corners in steps of 5 cm |
+| Read | `src/content/island` | `islandTile(i, j)` gives one tile of 400 m, `form.ts` is the format |
+| Draw | `src/render/island` | `stream.ts` builds tiles near you, `far.ts` all others as plain walls, `house.ts` turns a house into walls |
+| Fronts | `src/lab/art/grow/newyork` | How each kind of house looks, one file each |
+
+**Frame:** meters. The island is turned by 61.67 degrees so that avenues run along z. -z is uptown, +x is the East River, 0,0 is 5th Avenue and 34th Street. Tiles run from x -4200, z -16400.
+
+**Places** (x, z): Times Square -503,-936. Flatiron 97,868. 5th Av and 59th St 44,-2028. Greene St in SoHo 262,2990. Wall St 393,5048. Bryant Park -102,-604. West Village -487,2135. Grand Central 409,-686. Battery 385,5802. Columbus Circle -485,-2042. Harlem -607,-7483. World Trade Center -126,4600.
+
+## Traps
+
+- Outlines run counterclockwise from above, as walls in `city.ts` do. The cut parts of a tier (`parts`) run the other way
+- `Box.plan` must be convex. `Place.reach` must stay small, since the pathfinder makes room for all of it
+- The ground is flat at 0 and the shaders count on it. Hills come later. `h.g` in the JSON has the real height of every house
+- A house is built twice: the far half (`b.far`) is always drawn and goes into `b.kit`, the near half (`b.near`) comes when you are within 180 m and may only hang parts with `b.cells.hang` or draw into `b.fine`. What the near half draws into `b.kit` is thrown away
+- Fronts look flat without parts when `grows` is off in `growCity`
+
+## Keeping up with flight
+
+With every power at the top one flies 72 m a second, and about 100 in a dive. `node tools/manhattan/flight.ts 100` flies the rules' side of it without a browser and says what held up a frame. `stream.ts` works out cars, lanes and sidewalks of a tile right after drawing it (`warmCars`, `warmDriving`, `warmWalks`), so the rules find them done. How wide each road is takes the ground of the whole island, 19 seconds, so `pack.ts` does it (`roads`).
+
+## Trees
+
+`trees.py` finds them in the laser scan (parks, yards, banks) and reads the heights of the street trees there too: run it after `things.py`, before `pack.ts`. The grown models are elm, oak and cherry from `tools/forge/grove.py` (no bake, needs only numpy and Pillow). `src/render/island/trees.ts` draws them: models near you, a low crown for each of all the others.
+
+## People
+
+`walks.ts` works out where people walk around the player: a line on each side of every street between its corners, zebras across the arms of each meeting, paths of parks, and links between them, none through a house or trunk (`tests/island-walks.test.ts`). `islandThrong` fills it by the open shops within 130 m and by the green. Police don't come.
+
+## Parks
+
+Paving inside Central Park's box becomes `path` when a tile is unpacked (`index.ts`), so it is asphalt in six-sided blocks with a low stone edge, brick and granite by Bethesda Terrace. Lawns have blades, fallen leaves and bare earth near the eye (`src/render/island/grass.ts`, its reach by the setting for small things). Posts stand along paths every 24 m, and benches in parks are wooden (`tools/forge/parkthings.py`).
+
+## Fronts
+
+`newyork/manner.ts` is the contract, `newyork/brownstone.ts` the example. `house.ts` (`chosen`) says who wears what by class, year, height and part of town: no house borrows a front of the other city. A curtain wall is `glazed`: its `walls` is the color of its glass. The island is washed (`tidy` in `render/day.ts`): a third of the city's grime, and far windows don't mirror the picture taken at the middle of the map. Find houses to look at with `node tools/manhattan/find.ts tenement 6`, then `node tools/eye.ts "map=manhattan&mute" <line from it>@12.5`. Opening the map takes 25 s in the cloud and each picture 15 to 60 s more, so take several places in one run, and run it in the background: a command is cut off after two minutes.
+
+A front is right when a New Yorker would place it, which comes from proportion first: size of the bay, height of the floor, how much wall is between windows, what the top and the ground floor do. Parts are drawn twice, with `near` and without, and the outline version stays under 60 triangles, since it stands there thousands of times. The near one may have a few thousand.
+
+## Times Square
+
+`render/island/timessquare.ts` hangs screens on the real walls around the bow tie, marquees in 44th to 46th Street and the red steps, as one mesh in one draw that is there from the start. The pictures are drawn by its shader, and every word in them is made up. Nobody can stand on the steps yet.
+
+## House rules for packages
+
+- One package, its own files. Touch shared files only where the brief says so, by adding lines
+- Look at real photographs in your memory of the thing, name its five telling features, build those, then look at your own picture and say what is still wrong. At least three rounds
+- Seen from the street at noon (`@12.5`), at night (`@22`) and from a roof
+- Code style as around it: short names, plain comments that say why, no `any`, `npx tsc -p tsconfig.json` and `npx oxlint` or the repository's lint clean
+- Commit on your own branch, never push, never touch `main`

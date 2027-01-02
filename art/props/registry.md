@@ -16,6 +16,7 @@ The hall at the crossing where a city hands in what it remembers, half town hall
 | `armorrack` | A riot squad's rack: vests, helmets, shields, batons charging | A lunch box with a cat on it |
 | `ropes` | Two steel posts and a belt between them | The belt says Remember your place |
 | `pallet` | A hand pallet truck with a wrapped load | Fragile, and sentimental |
+| `banners` | Three campaign banners on steel rods, as in a ward office | Every memory comes back. The ring around each sign runs dry before it closes |
 
 ## Mistakes to look for
 - Black on black in a dim hall: every black thing needs an edge of steel or a lamp

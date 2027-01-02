@@ -7,7 +7,7 @@ from kit import ball, bend, move, rot_x, rot_y, rot_z
 from registry import BLUE, INK, PALE, plate
 
 EYES = [((-1.5, 1.7, -2.7), (0, 1.25, 0), 48), ((-0.25, 1.75, -1.25), (0, 1.65, 0), 46), ((0.7, 1.15, -1.2), (0.05, 0.85, 0), 46)]
-FLOORS = [('28', '館長室', 'Director', 'どなたか不明 Unknown'), ('21', '国の記憶', 'The nation', '要許可 By permit'), ('14', '約束・契約', 'Promises', '時効あり They expire'), ('9', '夢', 'Dreams', '夜間のみ Nights only'), ('7', '', '', ''), ('5', '初恋', 'First loves', '行列 Expect a queue'), ('3', '母の味', "Mothers' cooking", '試食可 With samples'), ('2', '個人の部', 'Your own', '閲覧席 Listening desks'), ('1', '受付・届出', 'Reception', '現在地 You are here'), ('B1', '忘れ物', 'Lost things', ''), ('B4', '忘却', 'Oblivion', '下りのみ Down only')]
+FLOORS = [('28', '館長室', 'Director', 'どなたか不明 Unknown'), ('21', '国の記憶', 'The nation', '要許可 By permit'), ('14', '約束', 'Promises', '時効あり They expire'), ('9', '夢', 'Dreams', '夜間のみ Nights only'), ('7', '', '', ''), ('5', '初恋', 'First loves', '行列 Expect a queue'), ('3', '母の味', "Mothers' cooking", '試食可 With samples'), ('2', '個人の部', 'Your own', '閲覧席 Listening desks'), ('1', '受付・届出', 'Reception', '現在地 You are here'), ('B1', '忘れ物', 'Lost things', ''), ('B4', '忘却', 'Oblivion', '下りのみ Down only')]
 
 
 def floors(d, w, h):
@@ -21,7 +21,7 @@ def floors(d, w, h):
         tone = INK if here else '#ffffff'
         d.line((w * 0.06, y, w * 0.94, y), fill='#4a4e58', width=2); write(d, n, w * 0.075, y + a * 0.20, int(a * 0.56), tone if n != '7' else '#4a4e58', weight=800)
         if ja:
-            write(d, ja, w * 0.27, y + a * 0.13, int(a * 0.42), tone, weight=700); write(d, en, w * 0.27, y + a * 0.60, int(a * 0.25), tone if here else '#a8acb8', weight=600); write(d, note, w * 0.60, y + a * 0.38, int(a * 0.235), INK if here else '#ffb050' if n == 'B4' else '#8a90a8', weight=600)
+            write(d, ja, w * 0.27, y + a * 0.13, int(a * 0.42), tone, weight=700); write(d, en, w * 0.27, y + a * 0.60, int(a * 0.25), tone if here else '#a8acb8', weight=600); write(d, note, w * 0.585, y + a * 0.39, int(a * 0.205), INK if here else '#ffb050' if n == 'B4' else '#8a90a8', weight=600)
         else:
             # somebody scratched out what this floor was
             for i in range(26):
@@ -57,12 +57,13 @@ def fill(me, w):
             tip = [(-s * 0.16, -0.048), (s * 0.30, -0.048), (s * 0.355, 0), (s * 0.30, 0.048), (-s * 0.16, 0.048)]
             w.extrude('dot' + tone, tip if s > 0 else tip[::-1], -0.030, -0.022, 0.002); me.sign(w, (s * 0.075, 0, -0.0305), 0.42, 0.080, words(tone, rows), face='-z', rough=0.4, mat='plate' + tone, thick=0.0005)
     # leaflets in a tray, half gone; a sticker; gum somebody was proud of
-    w.box('steel', -0.16, 0.615, -0.120, 0.16, 0.622, -0.062, 0.002); w.box('steel', -0.16, 0.615, -0.122, 0.16, 0.665, -0.118, 0.001)
-    for k in range(3):
-        for i in range((7, 3, 5)[k]):
-            with w.push(move(0.105 - 0.105 * k, 0.622, -0.066 - 0.006 * i) @ rot_x(5)):
-                w.box('paper' + ('#d8c8f0', '#f0e0a8', '#c8e0d0')[k], -0.045, 0, -0.0012, 0.045, 0.125 - 0.003 * (i % 3), 0.0012, 0)
-    with w.push(move(0.29, 0.115 + 0.55, -0.0605) @ rot_z(12)):
+    with w.push(move(0, -0.10, 0) @ rot_y(180)):
+        w.box('steel', -0.16, 0.615, -0.120, 0.16, 0.622, -0.062, 0.002); w.box('steel', -0.16, 0.615, -0.122, 0.16, 0.665, -0.118, 0.001)
+        for k in range(3):
+            for i in range((7, 3, 5)[k]):
+                with w.push(move(0.105 - 0.105 * k, 0.622, -0.066 - 0.006 * i) @ rot_x(5)):
+                    w.box('paper' + ('#d8c8f0', '#f0e0a8', '#c8e0d0')[k], -0.045, 0, -0.0012, 0.045, 0.125 - 0.003 * (i % 3), 0.0012, 0)
+    with w.push(move(0.29, 0.27, -0.0618) @ rot_z(12)):
         me.sign(w, (0, 0, 0), 0.085, 0.085, words('#e83a5a', [('忘', 0.08, 0.80, '#ffffff', 800)]), face='-z', rough=0.5, mat='plate#e83a5a', thick=0.0004, disc=False)
 
 

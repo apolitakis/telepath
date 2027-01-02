@@ -7,7 +7,7 @@ from court import BEVEL, FAR, GLOW, NEAR, SCALE, Court
 from kit import ball, bend, move, rot_x, rot_y, rot_z
 from registry import BLUE, INK, PALE, plate
 
-EYES = [((-1.6, 1.65, -2.3), (0, 0.80, 0), 48), ((0.20, 1.50, -1.0), (0, 0.92, 0.1), 50), ((-1.2, 1.2, 1.5), (0, 0.8, 0), 46)]
+EYES = [((-1.6, 1.65, -2.3), (0, 0.80, 0), 48), ((0.20, 1.50, -1.0), (0, 0.92, 0.1), 50), ((-0.7, 1.35, -1.9), (0.02, 0.62, -0.6), 40)]
 
 
 def wave(d, w, h):
@@ -16,7 +16,7 @@ def wave(d, w, h):
     for k in range(70):
         q = k / 69; a = h * (0.02 + 0.12 * abs(np.sin(k * 0.61)) * abs(np.sin(k * 0.17 + 0.4)) + 0.03 * ((k * 7) % 5) / 5)
         d.line((w * (0.05 + 0.9 * q), h * 0.64 - a, w * (0.05 + 0.9 * q), h * 0.64 + a), fill='#ffa040' if q < 0.62 else '#4a4e60', width=max(2, int(w * 0.006)))
-    write(d, '9:12 / 15:00', w * 0.05, h * 0.83, int(h * 0.10), '#ffffff', weight=700); write(d, '延長不可 No extensions', w * 0.48, h * 0.845, int(h * 0.08), '#ff7a50', weight=700)
+    write(d, '9:12 / 15:00', w * 0.05, h * 0.83, int(h * 0.10), '#ffffff', weight=700); write(d, '延長不可 No extensions', w * 0.55, h * 0.855, int(h * 0.062), '#ff7a50', weight=700)
 
 
 def fill(me, w):
@@ -81,7 +81,20 @@ def fill(me, w):
             w.tube('bright', bend([(s * 0.19, 0.008, -0.20), (s * 0.19, 0.44, -0.17), (s * 0.19, 0.44, 0.17), (s * 0.19, 0.008, 0.20)], 0.05, 6), 0.011, 12); w.tube('bright', bend([(s * 0.19, 0.44, 0.10), (s * 0.19, 0.50, 0.19), (s * 0.19, 0.86, 0.25)], 0.04, 6), 0.010, 12)
         w.box('wood#b07a44', -0.205, 0.445, -0.20, 0.205, 0.462, 0.185, 0.007)
         with w.push(move(0, 0.77, 0.222) @ rot_x(9)):
-            w.box('wood#b07a44', -0.21, -0.10, -0.008, 0.21, 0.10, 0.008, 0.006); w.box('cloth#4a3a34', -0.17, -0.34, 0.008, 0.20, 0.118, 0.034, 0.012); w.box('cloth#4a3a34', -0.17, -0.10, -0.030, 0.20, 0.118, -0.006, 0.012); w.box('cloth#4a3a34', -0.17, 0.095, -0.030, 0.20, 0.124, 0.034, 0.012); w.box('cloth#40322c', 0.03, -0.40, 0.022, 0.12, 0.06, 0.055, 0.014)
+            w.box('wood#b07a44', -0.21, -0.10, -0.008, 0.21, 0.10, 0.008, 0.006)
+            # the lining's seam lies on the edge of the wood, the hem hangs behind it in folds
+            line = np.array(m_.soft([(-0.16, -0.030), (-0.02, -0.026), (0.085, -0.024), (0.116, -0.012), (0.120, 0.006), (0.108, 0.022), (0.04, 0.032), (-0.12, 0.040), (-0.30, 0.052), (-0.44, 0.060)], 3))
+            far = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
+            def coat(p, s, t):
+                d = t * far[-1]; y, z = np.interp(d, far, line[:, 0]), np.interp(d, far, line[:, 1]); low = np.clip((d - 0.33) / 0.45, 0, 1); x = (s - 0.5) * 2
+                wide = 0.205 + 0.055 * np.exp(-((d - 0.36) / 0.10) ** 2) - 0.02 * low
+                fold = np.sin(x * 8.5 + 1.2 * np.sin(d * 7)) * 0.5 + np.sin(x * 15 + 2) * 0.22
+                return np.stack([x * wide + 0.008 * np.sin(d * 16), y - 0.030 * low * np.abs(x) ** 1.5 - 0.012 * low * fold, z + low * (0.016 + 0.024 * fold) + 0.004 * fold * (d > 0.30) + 0.0015 * np.sin(x * 21 + d * 33)], 1)
+            w.grid('cloth#5a463c', (0, 0, 1), (1, 0, 1), (0, 0, 0), 46, 60, bend=coat); w.twin('cloth#5a463c', 0.005)
+            for s in (-1, 1):
+                arm = bend([(s * 0.222, 0.050, 0.030), (s * 0.245, -0.05, 0.046), (s * 0.238, -0.20, 0.060), (s * 0.226, -0.36, 0.050 + 0.02 * s), (s * 0.222, -0.43, 0.052 + 0.02 * s)], 0.07, 4)
+                w.tube('cloth#564238', arm, 0.050, 16, taper=[1 - 0.32 * k / (len(arm) - 1) + 0.07 * np.sin(k * 2.3) for k in range(len(arm))])
+            w.box('felt#3c4474', -0.05, 0.088, 0.0305, 0.05, 0.104, 0.0325, 0.001)
 
 
 D = Court(fill, 751)

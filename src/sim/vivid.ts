@@ -36,8 +36,8 @@ const GAP = 15;
 const FILL = 0.016;
 /** How far somebody full runs over. */
 export const SPILL = 3.2;
-/** An agent holds it off for a long time, and a third of it gets in. */
-const takes = (p: Person): number => (p.agent ? 0.34 : 1);
+/** An agent holds it off for a long time, and hardly a quarter of it gets in. */
+const takes = (p: Person): number => (p.agent ? 0.22 : 1);
 /** How fast it fades out of somebody awake. Who lies there keeps it. */
 const FADE = 0.0016;
 

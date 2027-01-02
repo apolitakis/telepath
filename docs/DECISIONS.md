@@ -521,3 +521,15 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Wood, steel and raw concrete, and one color per site:** the light strip on its crane. The rest of the color comes from what hangs on the hook
 - **The load never changes.** Swapping it would pop, and a crane that lifts the same tree forever is funnier
 - **Both ends of the load are open.** One can fall off, and that's the point of riding it
+
+## 2 January 2027: agents
+
+- **They come at the third threat, one of them, and two from the fourth on.** The first who can keep up with powers. Rules in `src/sim/agents.ts`, how they arrive in `src/sim/alarm.ts`, looks in `src/render/agents.ts`
+- **Ours, and not the film's.** No green, no names, no copies of one man. They're people like you who turned themselves in to the Office and were taught to hold their hue still. One dark pane with a line of white light, a tie like ash, a wire into the collar
+- **Color leaves the street around them,** neon too, 8 meters wide. It works beside Restored Color and ignores its level, since it's news and not decoration
+- **They hear powers, not you.** Any use of Focus within 170 meters tells them where you are. Somebody who walks is as quiet as anybody
+- **They take turns.** Only one of them winds up at a time, so two are a dance and not a beating
+- **Every blow has a note and a light before it comes,** 25 to 34 ticks. All their sounds bend one tone, the 400 hertz of a Japanese telephone line
+- **Whoever has just taken a caller's place stands there for 48 ticks** and looks at you. You should see who it is before it begins
+- **Police don't shoot their own agents.** One was knocked out by a gunship in the first trial
+- **A freed agent never comes back,** and the Office takes 45 seconds to send another. One who was knocked out is replaced after 25

@@ -92,7 +92,7 @@ export class Agents {
       } else if (e.what === 'untaken') this.shed(crowd, p, 300, 0, -0.5, 0, 1.2, ASHES);
       else if (e.what === 'sway') {
         const side = p.agent?.side ?? 1;
-        this.shed(crowd, p, 420, -rx * side * 2.6, 0, -rz * side * 2.6, 0.25);
+        this.shed(crowd, p, 900, -rx * side * 3.4, 0, -rz * side * 3.4, 0.2);
       } else if (e.what === 'vault' || e.what === 'lands') {
         if (e.what === 'lands') this.landed.set(p.id, w.tick);
         const much = e.what === 'lands' ? 0.5 + e.how : 0.6 + e.how * 0.6;
@@ -120,7 +120,7 @@ export class Agents {
     if (g.sways > 0) {
       const k = Math.sin((Math.min(1, (SWAY - g.sways + 3) / SWAY)) * Math.PI), { side } = g;
       // Out from under it, feet where they were.
-      return { ...POSES.stands, tilt: side * 0.95 * k, lean: -0.5 * k, nod: -0.1 * k, sink: 0.1 * k, handR: [0.3 + 0.2 * k, 0.9 + 0.3 * k, 0.05], handL: [-0.3 - 0.2 * k, 0.9 + 0.3 * k, 0.05], haste: 30 };
+      return { ...POSES.stands, tilt: side * 1.5 * k, lean: -0.75 * k, nod: -0.1 * k, sink: 0.16 * k, handR: [0.3 + 0.2 * k, 0.9 + 0.3 * k, 0.05], handL: [-0.3 - 0.2 * k, 0.9 + 0.3 * k, 0.05], haste: 30 };
     }
     if (p.daze > 0) return null;
     if (g.does === 'leaps') return POSES.flies;
@@ -176,7 +176,7 @@ export class Agents {
           const far = chance(0.25, 0.6), life = chance(...DRAWN.life);
           this.sparks.add(a.copy(hand).addScaledVector(b, far), b.multiplyScalar(-far / life), life, WHITE, DRAWN, p.y - 1);
         }
-        casts.other = { at: palms[0].clone(), color: WHITE, power: 0.5 + 1.1 * k, reach: 4 };
+        casts.other = { at: palms[0].clone(), color: WHITE, power: 0.25 + 0.7 * k, reach: 4 };
       }
       if ((g.does === 'leaps' || g.does === 'acts') && !p.down) this.shed(crowd, p, 700 * dt, p.vx * 0.1, p.vy * 0.1, p.vz * 0.1, 0.2);
     }

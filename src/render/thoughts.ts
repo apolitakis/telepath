@@ -148,7 +148,8 @@ export class Thoughts {
     this.seen.set(p.id, now);
     const color = mind.feels.much >= STRONG ? colors[mind.feels.what] : plain;
     const from = a.copy(head);
-    if (now > 0.03) {
+    // An agent hears you more than they see you, and what they are about to do shows without a line.
+    if (now > 0.03 && !p.agent) {
       // It ends at your chest, low in the view, so that every line from every head runs together there.
       const to = w.powers.ride ? b.set(w.player.x, w.player.y + 1.2, w.player.z) : b.set(0, -0.36, -0.62).applyQuaternion(camera.quaternion).add(camera.position);
       const [fx, fy, fz, tx, ty, tz] = [from.x, from.y, from.z, to.x, to.y, to.z];

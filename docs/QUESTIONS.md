@@ -61,3 +61,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Is health without Focus too cheap or too dear?** Default: a full ring of Focus is worth 60 health. `STRAIN` in `src/sim/health.ts`
 - **Should people in Manhattan raise the alarm and the police come?** Default: no, since it's a sandbox. People run and forget, and nobody comes
 - **Should Manhattan get flying cars, neon and rain as a switch?** Default: no, it's the real city of today. The other city has all of that
+- **How hard should an agent be?** Default: 210 health, five dodges, and blows that take 10 to 15 of your 100. `BREATH`, `WINDS` and `HURTS` in `src/sim/agents.ts`
+- **Should agents be able to be freed from the start, or only later in the story?** Default: from the start. It takes about 13 seconds of Stream, which cost a lot of health while they hit you

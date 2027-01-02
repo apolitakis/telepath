@@ -572,3 +572,17 @@ Every tower here is finished. Real cities always have a few that aren't, and the
 | The load that nobody wants | The strange one: each crane lifts the same odd thing forever, a vending machine or an old tree, because nobody can decide where it goes. Its driver has thoughts about that | **Keep.** It costs nothing, answers why the load never changes, and is the joke one tells about the place |
 
 Unproven until Alex plays: whether anybody waits 15 seconds for a load when they could fly
+
+## Round 37: who can keep up with you?
+
+Alex asked for suited pursuers at three or four stars, in the style of a film everybody knows. Guards and officers lose anybody who leaps, so nobody in the city has yet been afraid of a rooftop. The question these should ask: **who is looking at you?**
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| They were like you | They hear hue and hold theirs still. So they hear every power you use, run and leap as you do, and the street loses its color around them. Walk and they are deaf | **Keep.** It turns your own powers into the noise you make, and gives the gray street a reason |
+| The Office answers in person | A witness near you finishes a call, goes stiff, and trades places with an agent. Hit the caller in time and the line is dead. No witness, no agent | **Keep.** It's the one thing no guard can do, and it grows out of the calls that were there already |
+| The suit is worn by anybody | The strange one: beat an agent, and the nearest passerby straightens up and puts the glasses on. Only an empty street ends it | Dropped. It makes winning worthless, and it's too close to the film. The trade keeps what was good about it |
+
+What beats one, on purpose more than one way: wide things (Burst, shotguns, lightning, a slam), anything from behind, anything after a blow of their own, and five dodges, after which the breath is gone. And the strange way: fill one with color, which takes long, and the glasses come off and they walk home.
+
+Verdict from pictures and bots: in 40 seconds of leaping around one block an agent stayed within 10 to 40 meters, fired, missed two grabs and got the third. Unproven until Alex plays: whether five dodges feel like a duel or like a wall, and whether anybody thinks of hitting the caller

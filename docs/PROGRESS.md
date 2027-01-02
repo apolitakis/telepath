@@ -8,6 +8,8 @@
 
 **Story:** act one by Alex's premise, as calls on screen with a silhouette in the corner. Mako, Hale and Hato react to witnesses, wanted levels, Keepsakes, markers, flight and being knocked out. Hato tells you of The Vault, and your drawer there holds one sentence of that night. Nobody guards the shaft yet. Act one ends in a fight with Mako on the Floating Garden's roof, `?map=crossing&fight=1`. Waiting for Alex's hands: how long it takes and how hard it hits. The apartment has its words and waits for its place. Cast, outline and how to add a call: `docs/STORY.md`
 
+**Agents:** at the third threat the Office sends somebody who can do what you can. They take the place of whoever phones about you, hear every power, dodge, leap after you and pull you out of the air. Round 37 in `docs/IDEAS.md`, agents in `docs/DECISIONS.md`. Waiting for Alex's hands: how hard they are
+
 **Neon:** the city's signs start out a dingy white and get their colors back one by one as you level up. It is a surprise, so nothing a player reads may mention it. The neon wakes up in `docs/GROWTH.md`
 
 **Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`

@@ -14,7 +14,7 @@
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { surelyNear } from './alarm.ts';
 import { believe, feel, PLAYER } from './mind.ts';
-import { headOf, known, stride, walk, type Person } from './people.ts';
+import { AIM, headOf, known, stride, walk, type Person } from './people.ts';
 import { DT } from './player.ts';
 import type { Spot } from './paths.ts';
 import { fighting } from './rival.ts';
@@ -23,8 +23,8 @@ import { turnTo } from './walker.ts';
 import { tell, type World } from './world.ts';
 
 export interface Agent {
-  /** Comes after you, is in the air, about to do something, in the middle of it, catching themselves after it, or done with all of this. */
-  does: 'hunts' | 'leaps' | 'winds' | 'acts' | 'rests' | 'free';
+  /** Has just arrived and looks at you, comes after you, is in the air, about to do something, in the middle of it, catching themselves after it, or done with all of this. */
+  does: 'stands' | 'hunts' | 'leaps' | 'winds' | 'acts' | 'rests' | 'free';
   move: 'blow' | 'grab' | 'shots';
   /** Ticks in `does`, and how many it lasts. */
   at: number;
@@ -48,6 +48,8 @@ export const BREATH = 5;
 const REFILL = 54;
 /** Ticks of a dodge, for the eyes. */
 export const SWAY = 20;
+/** Ticks in which somebody who just took a caller's place only stands there. */
+const STANDS = 48;
 const RUN = 11.5;
 const WEIGHT = 19;
 /** The fastest they go along the ground in a leap, and the highest they get. */
@@ -108,13 +110,22 @@ export function braced(p: Person, hurt: number, daze: number): [hurt: number, da
   const open = openOf(p);
   const { does } = p.agent!;
   if (!open && does === 'winds' && hurt * TAKES > 12) interrupt(p);
-  // They lean into a stream and keep coming.
-  return [hurt * (open ? OPEN : TAKES), hurt < 3 ? 0 : Math.min(daze, open ? 46 : 16)];
+  // They lean into a stream and keep coming. It fills them more than it hurts.
+  return [hurt * (hurt < 3 ? 0.2 : open ? OPEN : TAKES), hurt < 3 ? 0 : Math.min(daze, open ? 46 : 16)];
 }
 function interrupt(p: Person): void {
   go(p.agent!, 'rests', 40);
 }
 
+/** You get to see who it is. */
+export function presents(p: Person): void {
+  go(p.agent!, 'stands', STANDS);
+}
+/** A line says where the gun points and how soon, as with everybody who has one. */
+function aims(w: World, p: Person, left: number): void {
+  const { player: me } = w;
+  Object.assign(p.gun, { phase: 'aim', t: Math.round(AIM * left), x: me.x, y: me.y + 1.1, z: me.z });
+}
 function go(a: Agent, does: Agent['does'], lasts: number): void {
   Object.assign(a, { does, lasts, at: 0, done: false });
 }
@@ -235,6 +246,7 @@ export function breathe(p: Person): void {
 function once(w: World, p: Person, a: Agent): void {
   const { player: me } = w;
   a.at++;
+  if (p.gun.phase !== 'down' && !(a.move === 'shots' && (a.does === 'winds' || a.does === 'acts'))) p.gun.phase = 'down';
   if (a.cool > 0) a.cool--;
   if (a.spring > 0) a.spring--;
   const b = known(p.mind, PLAYER, 0.5);
@@ -257,6 +269,12 @@ function once(w: World, p: Person, a: Agent): void {
       }
       return;
     }
+    case 'stands':
+      steer(p, 0, 0, 0.3);
+      move(w, p);
+      look(p, me.x - p.x, me.z - p.z, 0.12);
+      if (a.at >= a.lasts) go(a, 'hunts', 0);
+      return;
     case 'winds': return wind(w, p, a);
     case 'acts': return act(w, p, a);
     case 'rests':
@@ -313,7 +331,7 @@ function hunt(w: World, p: Person, a: Agent, b: Spot): void {
     // Over it, or up to you.
     a.spring = 16;
     a.stuck = 0;
-    const to = !level || far > 12 || !clear ? landing(w, p, at) : null;
+    const to = !level || far > 12 || (!clear && far > 5) ? landing(w, p, at) : null;
     if (to && (length(to.x - p.x, to.z - p.z) > 5 || Math.abs(to.y - p.y) > 1.4) && leapTo(w, p, to)) return go(a, 'leaps', 0);
   }
   if (level && clear) return;
@@ -347,6 +365,7 @@ function wind(w: World, p: Person, a: Agent): void {
     const [tx, ty, tz] = [x * l + me.vx * ahead, y * l + (a.move === 'grab' ? me.vy * ahead : 0), z * l + me.vz * ahead];
     Object.assign(a, { dx: tx, dy: ty, dz: tz });
   }
+  if (a.move === 'shots') aims(w, p, 1 - a.at / a.lasts);
   steer(p, 0, 0, 0.25);
   move(w, p);
   if (a.at < a.lasts) return;
@@ -412,6 +431,7 @@ function act(w: World, p: Person, a: Agent): void {
       steer(p, 0, 0, 0.25);
       move(w, p);
       if (a.at % BETWEEN === 1) fire(w, p, a);
+      else if (a.at > 1) aims(w, p, 0.6 * (1 - ((a.at - 1) % BETWEEN) / BETWEEN));
       if (a.at >= a.lasts) over();
     }
   }

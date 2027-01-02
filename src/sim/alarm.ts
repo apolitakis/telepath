@@ -15,7 +15,7 @@ import { headOf, known, newPerson, say, type Kind, type Person } from './people.
 import type { Spot } from './paths.ts';
 import { Rng } from './rng.ts';
 import { tell, type World } from './world.ts';
-import { newAgent } from './agents.ts';
+import { newAgent, presents } from './agents.ts';
 import { vanish } from './passers.ts';
 import { turnTo } from './walker.ts';
 import { stepVehicles, summon, type Vehicle } from './vehicles.ts';
@@ -445,6 +445,7 @@ function trade(w: World, p: Person): void {
   if (!agent) return;
   if (far) Object.assign(far, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true, way: null, since: w.tick, agent: { ...newAgent(), breath: far.agent!.breath } });
   believe(agent.mind, PLAYER, me.x, me.y, me.z, 0.9, w.tick);
+  presents(agent);
   // They find themselves somewhere else, and have no idea why.
   if (from) Object.assign(p, { ...from, way: null, since: w.tick, vx: 0, vz: 0 });
   else if (w.passers) vanish(w, p);

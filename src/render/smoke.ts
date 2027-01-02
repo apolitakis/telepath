@@ -149,7 +149,7 @@ export class Smoke {
           vec3 ray = normalize(vPlace - cameraPosition);
           vec3 a = (vLow - cameraPosition) / ray, b = (vHigh - cameraPosition) / ray, lo = min(a, b), hi = max(a, b);
           float from_ = max(max(lo.x, max(lo.y, lo.z)), 0.0), to = min(hi.x, min(hi.y, hi.z));
-          float d = texture2D(depth, gl_FragCoord.xy / vec2(textureSize(depth, 0)) * shrink).r;
+          float d = texelFetch(depth, ivec2(floor(gl_FragCoord.xy) * shrink + 0.01), 0).r;
           float wall = near * far / (far - d * (far - near)) / max(dot(ray, ahead), 0.05);
           to = min(to, wall);
           if (to <= from_) discard;

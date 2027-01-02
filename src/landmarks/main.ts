@@ -110,9 +110,9 @@ function words(): void {
   title.textContent = t.name;
   line.textContent = t.line;
   facts.replaceChildren(el('dt', '', 'Height'), el('dd', '', `${t.high} m`), el('dt', '', 'Inspired by'), el('dd', '', t.from));
-  places.replaceChildren(...t.views.map((v, i) => { const b = el('button', i === view ? 'on' : '', v.name); b.onclick = () => void go(at, i); return b; }), walk);
+  places.replaceChildren(...t.views.map((v, i) => { const b = el('button', i === view ? 'on' : '', v.name); b.addEventListener('click', () => void go(at, i)); return b; }), walk);
   [...towers.children].forEach((b, i) => b.classList.toggle('on', i === at));
-  document.title = `${t.name} · Telepath landmarks`;
+  document.title = `${t.name} · Hue and Cry landmarks`;
 }
 towers.append(...LANDMARKS.map((t, i) => {
   const b = el('button', '', t.name), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -121,7 +121,7 @@ towers.append(...LANDMARKS.map((t, i) => {
   svg.append(path);
   b.prepend(svg);
   b.setAttribute('aria-label', t.name);
-  b.onclick = () => { if (i !== at) void go(i); };
+  b.addEventListener('click', () => { if (i !== at) void go(i); });
   return b;
 }));
 
@@ -141,13 +141,14 @@ async function set(to: Level, own: boolean): Promise<void> {
   const by = (d: number) => (): void => void set(LEVELS[Math.max(0, Math.min(3, LEVELS.indexOf(level) + d))], true);
   less.setAttribute('aria-label', 'Lower quality');
   more.setAttribute('aria-label', 'Higher quality');
-  [less.onclick, more.onclick] = [by(-1), by(1)];
+  less.addEventListener('click', by(-1));
+  more.addEventListener('click', by(1));
   shown.textContent = NAMES[level];
   row.append(el('span', '', 'Quality'), less, shown, more);
   const full = el('button', '', 'Full Screen'), hide = el('button', '', 'Hide Interface');
-  full.onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+  full.addEventListener('click', () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
   hide.title = 'Press any key to show it again.';
-  hide.onclick = () => { bare = true; paint(); };
+  hide.addEventListener('click', () => { bare = true; paint(); });
   picks.append(row, full, hide);
 }
 
@@ -183,12 +184,13 @@ function leave(): void {
 }
 /** On foot where there's a floor below, in the air where there is none. */
 function start(): void {
-  const p = camera.position;
-  enter(stage.now!.ground.floor(p.x, p.z, p.y - 3.4, p.y - 0.3) > -1e8 ? 'walk' : 'fly');
+  const feet = view < 0 ? undefined : l().views[view].feet;
+  if (feet) camera.position.set(l().at[0] + feet[0], feet[1], l().at[1] + feet[2]);
+  enter(walker.place(camera.position, stage.now!.ground) ? 'walk' : 'fly');
   hands.hold();
 }
-walk.onclick = start;
-back.onclick = leave;
+walk.addEventListener('click', start);
+back.addEventListener('click', leave);
 hands.lost = leave;
 
 function step(seconds: number, passed: number): void {
@@ -278,7 +280,7 @@ await stage.open(QUALITY[level], (k) => { bar.style.width = `${Math.round(k * 88
 fit();
 if (!still) {
   addEventListener('resize', fit);
-  const [id, place] = location.hash.slice(1).split('/');
+  const [id, place] = location.hash.slice(1).split('-');
   const first = Math.max(0, LANDMARKS.findIndex((t) => t.id === id));
   doing.textContent = LANDMARKS[first].name;
   await go(first, Math.max(0, Math.min(LANDMARKS[first].views.length - 1, Number(place ?? 1) - 1 || 0)), true);

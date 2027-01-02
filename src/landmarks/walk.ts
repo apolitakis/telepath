@@ -99,7 +99,7 @@ export class Ground {
           at.set(q.x, q.y + h, q.z);
           closest(at, a, b, c, on);
           const far = at.distanceTo(on);
-          if (far >= r || far < 1e-6) continue;
+          if (!(far < r && far > 1e-6)) continue; // A triangle without a size has no nearest point.
           at.sub(on);
           at.y = 0;
           const l = at.length();
@@ -145,11 +145,23 @@ export class Walker {
   private fall = 0;
   private stands = false;
   private eye = 0;
-  place(eye: Vector3, ground: Ground): void {
-    const y = ground.floor(eye.x, eye.z, eye.y - 3.2, eye.y - 0.3);
-    this.feet.set(eye.x, y > -1e8 ? y : eye.y - TALL, eye.z);
+  /** Stands up at a place, or at the nearest floor to it, since some pictures are taken from over an edge. Says whether there is one. */
+  place(eye: Vector3, ground: Ground): boolean {
     this.fall = 0;
-    this.eye = eye.y - this.feet.y;
+    for (let r = 0; r <= 9; r += 0.5) for (let k = 0; k < (r ? 12 : 1); k++) {
+      this.feet.set(eye.x + Math.cos(k * 0.5236) * r, 0, eye.z + Math.sin(k * 0.5236) * r);
+      const y = ground.floor(this.feet.x, this.feet.z, eye.y - 3.2, eye.y - 1.1);
+      if (y < -1e8) continue;
+      this.feet.y = y;
+      ground.free(this.feet);
+      // Out of a rail may be out over the edge.
+      if (Math.abs(ground.floor(this.feet.x, this.feet.z, y - 0.4, y + 0.4) - y) > 0.4) continue;
+      this.eye = eye.y - y;
+      return true;
+    }
+    this.feet.set(eye.x, eye.y - TALL, eye.z);
+    this.eye = TALL;
+    return false;
   }
   /** `x` and `z` are meters per second over the ground. */
   step(seconds: number, x: number, z: number, jump: boolean, ground: Ground, eye: Vector3): void {

@@ -1,6 +1,8 @@
 /** The landmarks one can visit, and where to stand to see them. Heights and places are in meters from the middle of each one's own block. */
 export type P3 = readonly [x: number, y: number, z: number];
 export interface View {
+  /** Where somebody starts to walk, if the picture is taken from a place without a floor. */
+  feet?: P3;
   name: string;
   /** Where the eye is, and what it looks at. */
   at: P3;

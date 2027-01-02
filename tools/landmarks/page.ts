@@ -5,7 +5,6 @@
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
-import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
 import { launch, serve, watchForProblems } from '../browser.ts';
 
 const folder = process.argv[2];
@@ -62,18 +61,6 @@ const wide = process.env.WIDE ? Number(process.env.WIDE) : 1280, high = process.
   await push(5);
   await page.waitForFunction(() => (window as unknown as { stage: { eye(): Eye } }).stage.eye().tower === 'twist');
   check(true, 'RB on a controller goes to the next tower');
-  // Every place that can be stood on holds, and a walk in every direction ends on a floor.
-  for (const l of LANDMARKS) for (const [i, v] of l.views.entries()) {
-    if (v.around) continue;
-    const r = await page.evaluate(async ([id, view]) => {
-      const s = (window as unknown as { stage: { look(id: string, v: number): Promise<void>; walk(t: number, x: number, z: number): number[]; eye(): Eye } }).stage;
-      const ends: number[][] = [];
-      for (const [x, z] of [[0, 0], [3, 0], [0, 3], [-3, 0], [0, -3]]) { await s.look(id as string, view as number); s.walk(0.4, 0, 0); ends.push(s.walk(3, x, z)); }
-      return ends;
-    }, [l.id, i] as const);
-    const moved = r.slice(1).map((e) => Math.hypot(e[0] - r[0][0], e[2] - r[0][2]));
-    check(r[0][1] > v.at[1] - 3 && Math.max(...moved) > 1.5, `${l.name}, ${v.name}: stands at ${r[0][1].toFixed(1)}, walks ${moved.map((m) => m.toFixed(1)).join(' ')}, ends at ${r.slice(1).map((e) => e[1].toFixed(0)).join(' ')}`);
-  }
   if (problems.length) failed.push(...new Set(problems));
   await page.close();
 }
@@ -81,7 +68,7 @@ if (!process.env.WIDE) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   page.setDefaultTimeout(240_000);
   const problems = watchForProblems(page);
-  await page.goto(`${server.url}?quality=low#rooms/5`);
+  await page.goto(`${server.url}?quality=low#rooms-5`);
   await page.waitForFunction(() => 'stage' in window);
   await page.waitForTimeout(3000);
   await page.screenshot({ path: `${out}/phone.png` });

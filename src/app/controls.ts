@@ -8,7 +8,7 @@ export const MOVES: Record<string, readonly [right: number, ahead: number]> = {
 };
 type Play = keyof typeof BUTTON;
 /** Things around the game, which the rules never hear about. */
-const TOOLS = ['freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip', 'map', 'god'] as const;
+const TOOLS = ['freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip', 'map', 'god', 'earlier', 'later'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const KEYS = new Map<string, (Action | Play)[]>();

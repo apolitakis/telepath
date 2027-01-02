@@ -102,7 +102,7 @@ export function foliage(boxes: readonly Box[], look: Look, sprigs: readonly numb
         // Sun comes through a leaf from behind, and warms on the way.
         float front = max(0.0, dot(n, sunWay)), back = max(0.0, -dot(n, sunWay)) * 0.5 + 0.12;
         vec3 c = color * (air(vPlace, n) + sunColor * shade * front + thoughts(vPlace, n)) + color * color * 1.8 * sunColor * shade * back;
-        gl_FragColor = vec4(hazed(c, vPlace), 1.0);
+        gl_FragColor = vec4(hazed(c, far), 1.0);
       }`,
   }));
   mesh.frustumCulled = false;

@@ -71,6 +71,7 @@ export class FarCity {
         float inside(float x, float lo, float hi, float w) { return clamp((min(x + w * 0.5, hi) - max(x - w * 0.5, lo)) / max(w, 1e-5), 0.0, 1.0); }
         void main() {
           vec3 from, mean, light = lit(vWorld, vN, from, mean);
+          light += sunOn(vWorld, vN);
           vec3 c = vWall * light;
           if (abs(vN.y) < 0.5) {
             int kind = vHow.z > 0.5 ? 0 : 1, sd = int(vHow.x) * 17 + int(vN.x * 2.0 + vN.z + 3.0);
@@ -85,7 +86,10 @@ export class FarCity {
             vec3 rooms = warmth(one.tone) * one.lamp;
             float all_ = awake * (kind == 0 ? 0.55 : 0.34), patchy = 0.5 + value(vec2(vCell / 7.0) + vHow.x, ivec2(9999), 3);
             rooms = mix(rooms, warmth(kind == 0 ? 0.72 : 0.3) * all_ * patchy, blur);
-            c = mix(c, rooms * (kind == 0 ? 0.85 : 0.7), open * (1.0 - 0.3 * blur));
+            // By day the panes are dark and mirror the sky.
+            vec3 pane = rooms * (kind == 0 ? 0.85 : 0.7) * mix(1.0, 0.5, dayHow.x);
+            if (dayHow.x > 0.0) { vec3 look = normalize(vWorld - cameraPosition), back = reflect(look, vN); pane += daySmog(back) * (0.09 + 0.7 * pow(1.0 - abs(dot(look, vN)), 4.0)); }
+            c = mix(c, pane, open * (1.0 - 0.3 * blur));
             // Signs up and down the fronts, as spots of color. The busy parts have them on every house.
             float loud = floor(vHow.y) / 100.0;
             if (loud > 0.0) {
@@ -94,7 +98,7 @@ export class FarCity {
               vec2 k = abs(fract(cell) - 0.5), fine = fwidth(cell);
               float on = step(r.x, loud * (0.3 + 0.7 * exp(-max(vWorld.y - 12.0, 0.0) / 22.0))) * smoothstep(0.1 + fine.x, 0.1 - fine.x, k.x) * smoothstep(0.1 + 0.2 * s.y + fine.y, 0.1 + 0.2 * s.y - fine.y, k.y);
               vec3 hue = r.y < 0.3 ? vec3(1.0, 0.1, 0.22) : r.y < 0.52 ? vec3(0.1, 0.65, 1.0) : r.y < 0.7 ? vec3(1.0, 0.5, 0.08) : r.y < 0.84 ? vec3(1.0, 0.16, 0.7) : vec3(0.95, 0.95, 1.0);
-              c = mix(c, hue * (0.35 + 0.9 * s.x * s.x), on);
+              c = mix(c, hue * (0.35 + 0.9 * s.x * s.x) * dayHow.y, on);
             }
           } else {
             vec3 stone = vec3(0.045, 0.045, 0.042) * (0.6 + 0.8 * value(vWorld.xz / 9.0, ivec2(9999), 3));
@@ -144,7 +148,7 @@ export class FarCity {
             c = vec3(0.003, 0.0045, 0.006) + (skyGlow(way) + town) * edge + mileAt(p, 3.0) * 0.02;
           } else {
             float wet = value(p / 13.0, ivec2(9999), 3);
-            c = (what.g > 0.5 ? vec3(0.02, 0.03, 0.014) : vec3(0.03, 0.03, 0.03)) * (0.6 + 0.8 * wet) * (mileHere(p) + mileAt(p, 5.0) * 0.3 + mileSmog(0.0, 1.0)) + mileAt(p, 2.0) * 0.07;
+            c = (what.g > 0.5 ? vec3(0.02, 0.03, 0.014) : vec3(0.03, 0.03, 0.03)) * (0.6 + 0.8 * wet) * (mileHere(p) + mileAt(p, 5.0) * 0.3 + mileSmog(0.0, 1.0) + sunOn(vec3(p.x, 0.0, p.y), vec3(0.0, 1.0, 0.0)) + (dayHow.x > 0.0 ? dayFrom(dayMile(vec3(p.x, 2.0, p.y)), vec3(0.0, 1.0, 0.0)) : vec3(0.0))) + mileAt(p, 2.0) * 0.07;
           }
           result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
         }`,
@@ -174,6 +178,18 @@ export class FarCity {
     r.mesh.visible = true;
     this.spans.set(j * TILES + i, { region: r, from, many: boxes.length, high: r.high.slice(from * 4, (from + boxes.length) * 4) });
     for (const name of ['at', 'high', 'paint']) this.touch(r, name, from, boxes.length);
+  }
+  /** Everything within so many meters, as upright boxes, also what is built for real at the moment. */
+  around(x: number, z: number, reach: number): { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number }[] {
+    const out = [];
+    for (const { region: { at, middle }, from, many, high } of this.spans.values()) {
+      if (Math.max(Math.abs(middle.x - x), Math.abs(middle.z - z)) > reach + BLOCK * TILE) continue;
+      for (let n = 0; n < many; n++) {
+        const [cx, cz, w, d] = at.subarray((from + n) * 4, (from + n) * 4 + 4);
+        if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) < reach) out.push({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, y0: high[n * 4], y1: high[n * 4] + high[n * 4 + 1] });
+      }
+    }
+    return out;
   }
   has(i: number, j: number): boolean {
     return this.spans.has(j * TILES + i);

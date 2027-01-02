@@ -47,6 +47,10 @@ async function withKeys(): Promise<void> {
   await page.mouse.move(200, 100);
   await page.mouse.move(260, 100);
   await until('the mouse does not turn the view', new Function(`return window.telepath.controls.yaw !== ${yaw}`) as () => boolean);
+  await page.keyboard.press('BracketRight');
+  await until('] does not move the sun', () => window.telepath!.clock.time === 0 && window.telepath!.clock.hour > 22.3);
+  await page.keyboard.press('BracketLeft');
+  await until('[ does not move it back', () => window.telepath!.clock.time === 6);
   if ((await page.screenshot({ path: 'out/smoke.png' })).length < 20_000) problems.push('the picture looks blank');
   await page.keyboard.up('KeyW');
   await page.keyboard.press('KeyP');

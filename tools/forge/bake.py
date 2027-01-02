@@ -89,6 +89,17 @@ def fresh():
     return sc
 
 
+def one_sided(ma):
+    """In the game a face seen from behind is gone, so a sheet wound the wrong way has to show as a hole here too."""
+    t = ma.node_tree
+    out, way = t.nodes['Material Output'], t.nodes.new('ShaderNodeNewGeometry')
+    both, gone = t.nodes.new('ShaderNodeMixShader'), t.nodes.new('ShaderNodeBsdfTransparent')
+    t.links.new(way.outputs['Backfacing'], both.inputs[0])
+    t.links.new(t.nodes['Principled BSDF'].outputs[0], both.inputs[1])
+    t.links.new(gone.outputs[0], both.inputs[2])
+    t.links.new(both.outputs[0], out.inputs['Surface'])
+
+
 def mesh(name, v, f, nc=None, uv=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata(to_b(v).tolist(), [], f.tolist())

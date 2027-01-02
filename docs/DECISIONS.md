@@ -2,6 +2,12 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **A real train waits in the crossing's station,** 2027-01-01. It was gray walls with holes in them. Now it has steel sides, doors, plush seats, racks with forgotten things, straps, a ceiling with a fan and adverts, and a driver's wall whose driver has been back in a minute since March. Its sign says it goes to Yesterday. The platform got a board with the next trains, name signs, stop buttons and a real kiosk. What one sees comes from files, and the train's boxes in `src/content/district.ts` only stop people and rays. To undo: `train` in `src/render/dress/district.ts`
+- **Every new sign is in Japanese and in English,** 2027-01-01, as Alex asked. In this city the two countries have become one. `words` in `tools/forge/carriage.py` makes a sign's text smaller until it fits
+- **Six landmark towers on a viewer page, none in the game yet,** 2027-01-02. Alex asked for mockups of landmark skyscrapers, drawn from real ones, as places to go. They stand in the real square mile, so what Alex sees is what the city would look like, and nothing in `src` outside `src/landmarks` knows them. How they're made: `docs/LANDMARKS.md`. Undo by deleting `src/landmarks`, `tools/landmarks`, `art/landmarks` and `landmarks.html`
+- **Each landmark has one idea that can be told from a mile away,** 2027-01-02. A hole in a garden, floors that hang, rooms bolted on, a lamp-lit crown, a turning gap, two towers that meet. Each also has at least one place inside or on top where that same idea is under your feet
+- **Landmarks keep their light at the corners of their shapes, not in pictures,** 2027-01-02. A tower of a million triangles fits in 3 to 6 MB with its light and is done in half a minute to two minutes. Undo in `tools/landmarks/bake.cpp`
+- **The city around a landmark stands lower,** 2027-01-02. Towers of 300 meters next door hid all but the Crown. Only the viewer does that so far. Undo `allowed` in `src/landmarks/around.ts`
 - **God Mode is on H,** 2027-01-01. Alex asked for a shortcut that gives all weapons and endless health and focus. Ammo never runs out either, since two of the guns can't be reloaded, and the guard's weapon gets a shelf above the others. Hits are still felt. It stays on through restarts, and replaces Invulnerability in the debug menu, where a controller finds it. Undo `god` in `src/sim/world.ts` and `deify` in `src/app/main.ts`
 - **One thread updates the private page, and only when nobody plays,** 2027-01-01. About ten threads pushed builds, and the page reloaded while Alex was playing. Undo `src/app/stay.ts`
 - **No paint. Where a power went off, things have their own colors and better light for a while,** 2027-01-01. Alex saw the paint that stayed: "the effect should be more like a filter and less like paint". It has no edge and goes after 24 to 40 seconds. Restored Color under Video turns it down or off. Undo `relight` in `src/render/vivid.ts`
@@ -272,3 +278,11 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Nothing pops in, it grows.** Posts, sills and balconies grow out of their wall over the last sixth of the way while the glass stops painting them, parapets grow up from the roof, and cars, trees and hydrants from their foot. How far it all reaches stays as it was, since a MacBook has trouble with the crossing. On High, parts now reach 420 m instead of 320 and small things 900 m instead of 520. The settings are Building Detail and Prop Draw Distance. `node tools/pop.ts` measures how much of a picture changes at once
 - **Whatever is hung up has something behind it.** `tests/looks.test.ts` checks it for air conditioners and street lamps
 - **A bicycle that is ridden has whole chrome.** Rust sits in joints, under tubes and down by the wheels. Only the wreck rusts all over
+
+## Day and night
+
+- **The city has a day, and it starts at night.** Alex asked for a cycle, keys and a hazy sun on 1 January. `[` and `]` go through Dawn, Morning, Noon, Afternoon, Sunset, Dusk and Night, and the sun is seen moving there. How it works: Day in `docs/NIGHT.md`
+- **24 minutes for a day.** The setting Day/Night Cycle has 48, 24 and 6 minutes, and Off. Night with the cycle off is the permanent night. To make that the default, set `start: 0` for `cycle` in `src/app/settings.ts`
+- **Pale days, strong mornings and evenings.** By day the smog takes the color out of the city, so that signs and powers keep it. The setting Smog makes it thicker or thinner
+- **The sun is live and the lamps stay baked.** Baking every hour would have needed the private page's whole space. To undo everything: `git revert` of the commits that added `src/render/day.ts`
+- **No button on a controller.** All are taken, so the time of day is in the settings and the debug menu there

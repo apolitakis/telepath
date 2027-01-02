@@ -355,7 +355,7 @@ const beamPaint = (kinds: string): ShaderMaterial => new ShaderMaterial({
       // Thick in its middle, nothing at its rim, and gone before one looks out of it.
       float body = abs(dot(normalize(vOut), look / far));
       float much = vMuch * body * body * pow(1.0 - vAlong, 2.2) * 0.11 * smoothstep(0.5, 4.0, far);
-      gl_FragColor = vec4(vec3(1.0, 0.92, 0.78) * much * exp(-far * thick), 1.0);
+      gl_FragColor = vec4(vec3(1.0, 0.92, 0.78) * much * dayHow.y * exp(-far * thick), 1.0);
     }`,
 });
 

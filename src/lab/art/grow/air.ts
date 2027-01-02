@@ -1,4 +1,5 @@
 import { BackSide, GLSL3, Mesh, ShaderMaterial, SphereGeometry, type IUniform } from 'three';
+import { DAY_PARS, DAY_PLAIN } from '../../../render/day.ts';
 import { SKY } from './light.ts';
 import { NOISE } from './noise.ts';
 
@@ -20,7 +21,16 @@ uniform float squeeze;
 vec3 squeezed(vec3 c) { c = c.r + c.g + c.b < 1e5 ? max(c, 0.0) : vec3(0.0); return c / (1.0 + squeeze * max(c.r, max(c.g, c.b))); }
 vec3 hazed(vec3 c, vec3 at, vec3 eye) {
   vec3 d = normalize(at - eye); float cloud;
-  float t = exp(-hazeBetween(eye, at, cloud));
+  float thick = hazeBetween(eye, at, cloud);
+#ifdef DAYLIT
+  float t = exp(-thick * dayHow.w);
+  if (dayHow.x > 0.0) {
+    vec3 night = skyNight(normalize(vec3(d.x, max(d.y, 0.0) * 0.8 + 0.02, d.z))) * 1.1;
+    return squeezed(c * t + (night * dayHow.z + daySmog(d)) * (1.0 - t));
+  }
+#else
+  float t = exp(-thick);
+#endif
   vec3 low = skyGlow(normalize(vec3(d.x, max(d.y, 0.0) * 0.8 + 0.02, d.z)));
   return squeezed(c * t + low * (1.0 - t) * 1.1);
 }
@@ -31,7 +41,7 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
   const m = new Mesh(new SphereGeometry(1200, 48, 24), new ShaderMaterial({
     glslVersion: GLSL3, side: BackSide, depthWrite: false, uniforms,
     vertexShader: 'out vec3 way; void main() { way = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `in vec3 way; out vec4 result; uniform float seconds; ${NOISE} ${SKY} ${HAZE}
+    fragmentShader: /* glsl */ `in vec3 way; out vec4 result; uniform float seconds; ${NOISE} ${DAY_PLAIN} ${DAY_PARS} ${SKY} ${HAZE}
       float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       /** The rest of the city from above, past the last house that is built: dark roofs, and streets that glow between them. */
       vec3 beyond(vec2 p) {
@@ -46,7 +56,10 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
         vec3 hue = mix(vec3(1.0, 0.6, 0.3), mix(vec3(0.35, 0.75, 1.0), vec3(1.0, 0.25, 0.55), chance(cell + 3.0)), step(0.72, chance(cell + 11.0)));
         roof += hue * dots * step(0.94, chance(cell));
         vec3 road = mix(vec3(0.085, 0.05, 0.028), vec3(0.05, 0.055, 0.062), step(0.6, tone)) * (0.6 + 0.8 * part) + hue * dots * step(0.45, chance(cell + 5.0));
-        return mix(roof, road, street);
+        vec3 dark = mix(roof, road, street) * mix(1.0, dayHow.y, dayHow.x);
+        // By day the same roofs and streets lie in the sun, a house's shadow beside each.
+        vec3 stone = mix(vec3(0.16, 0.155, 0.145) * (0.6 + 0.5 * tone + 0.5 * part), vec3(0.07), street);
+        return dark + stone * (mix(dayLow, dayTop, 0.5) * mix(0.9, 0.4, street) + daySun * max(dayWay.y, 0.0) * mix(0.8, 0.3, street));
       }
       void main() {
         vec3 d = normalize(way);
@@ -55,7 +68,7 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
           result = vec4(hazed(beyond(there.xz), there, cameraPosition), 1.0);
           return;
         }
-        vec3 c = skyGlow(d);
+        vec3 c = skyNight(d) * dayHow.z;
         vec2 at = d.xz / (max(d.y, 0.0) + 0.22) * 0.5 + vec2(seconds * 0.0025, 0.0);
         float a = fbm(at * 0.21 + 0.5, ivec2(6), 7, 0.55, 3), b = fbm(at * 0.21 + 0.5 + a * 0.06, ivec2(13), 6, 0.6, 9);
         float body = smoothstep(-0.35, 0.65, a + 0.45 * b), up = smoothstep(0.02, 0.35, d.y);
@@ -63,7 +76,19 @@ export function cloudedSky(uniforms: Record<string, IUniform>): Mesh {
         vec3 town = mix(vec3(1.25, 0.86, 0.66), vec3(0.72, 0.98, 1.16), smoothstep(-0.3, 0.4, fbm(at * 0.05 + 0.3, ivec2(5), 3, 0.5, 21)));
         c = mix(c, c * mix(vec3(0.42), vec3(2.2) * town, body), up);
         // At the horizon the smog of the whole city lies in front of it, in the color that the last houses fade into.
-        c = mix(skyGlow(normalize(vec3(d.x, d.y * 0.8 + 0.02, d.z))) * 1.1, c, smoothstep(0.0, 0.14, d.y));
+        c = mix(skyNight(normalize(vec3(d.x, d.y * 0.8 + 0.02, d.z))) * 1.1 * dayHow.z, c, smoothstep(0.0, 0.14, d.y));
+        if (dayHow.x > 0.0) {
+          // Smog in layers: pale where the sun comes through, gray where a bank lies in front of it.
+          vec3 day = daySky(d);
+          float near = max(dot(d, dayWay), 0.0), bank = smoothstep(-0.3, 0.5, a + 0.5 * b), veil = fbm(vec2(at.x * 0.5, d.y * 5.0) * 0.16 + 0.2, ivec2(8), 4, 0.5, 33);
+          day *= mix(1.0, mix(0.8, 1.13, bank), up) * (1.0 + 0.12 * veil);
+          day += daySun * 0.1 * pow(near, 7.0) * bank;
+          day = mix(daySmog(d), day, smoothstep(0.0, 0.1, d.y));
+          // The sun is a disc one can look at, and dimmer the more smog there is.
+          float disc = smoothstep(0.99989, 0.99994, near) * mix(1.0, 0.45, bank * up);
+          day += daySun * (disc * 7.0 + 0.9 * pow(near, 900.0) + 0.28 * pow(near, 130.0)) / (0.6 + 0.4 * dayHow.w);
+          c += day;
+        }
         result = vec4(squeezed(max(c, 0.0)), 1.0);
       }`,
   }));

@@ -2,6 +2,7 @@ import { beside, COMMON } from './affinity.ts';
 import { frontsOf, onSide } from './fronts.ts';
 import { CITY_DISTRICTS } from '../city/districts.ts';
 import { mile, type House, type Mile, type Quarter } from './plan.ts';
+import { whole } from './steps.ts';
 import { dice } from './tower.ts';
 import { CALLED, TRADE_IDS, TRADES, type Trade } from './trades.ts';
 
@@ -175,10 +176,4 @@ export function* shopsIn(plan: Mile): Generator<void, Map<number, Shop[]>> {
   all.set(plan, map);
   return map;
 }
-/** Runs something that is made in steps to its end. */
-export function whole<T>(steps: Generator<void, T>): T {
-  for (;;) {
-    const { done, value } = steps.next();
-    if (done) return value;
-  }
-}
+

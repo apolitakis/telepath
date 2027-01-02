@@ -2,6 +2,7 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Does the day belong in the game, or should it always be night?** Default: a day of 24 minutes that starts at night. Night with Day/Night Cycle off keeps it dark
 - **Which of the six next powers of color do you want first?** Default: True Colors, where a power leaves its feeling in the light, then the signs that wake up. All six: `docs/VIVID.md`
 - **Should places that got their color back keep it?** Default: no, they go gray again after half a minute
 - **Should Burst and Stream work while you fly?** Default: no, a flier's arms are its wings. Say so and both get it
@@ -44,3 +45,4 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **How deep should the big guns go?** Default: the middle one of three. Before, Fire and Even deeper are side by side on the listening page
 - **Are the other guns too loud?** Default: a shot sits about level with a full fight in the music and ducks it for a moment. The pistol measures a little quieter than the old one, with a longer tail. Old and new are side by side on the listening page
 - **Should a leap already crack the ground, or only a long fall?** Default: a full leap leaves a small web of cracks, and it gets deep from about three floors up. `BREAKS` in `src/sim/world.ts` is the speed
+- **Which landmark towers go into the city, and which first?** Default: none until Alex has seen the viewer page. Claude would begin with the Loop and the Crown, since both change the skyline and both have a hall that a mission could use

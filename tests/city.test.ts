@@ -40,11 +40,11 @@ describe('the city around the mile', () => {
     }
   });
   it('draws the road of every tile, also where its blocks leave little of it open', () => {
-    const missing = cityTiles().filter(([i, j], n) => {
-      if (n % 3) return false;
-      const { ground } = tile(i, j)!.plan;
-      return !facesOf(ground, { density: 0, width: 4096, most: 1, deep: false, between: 1e9 }).faces.some((f) => ground[f.box].skin === 'road' && ground[f.box].y1 < 0 && f.axis === 1 && f.sign > 0);
-    });
+    const missing: string[] = [];
+    for (let i = 0; i < TILES; i++) for (let j = i % 3; j < TILES; j += 3) {
+      const ground = tile(i, j)?.plan.ground;
+      if (ground && !facesOf(ground, { density: 0, width: 4096, most: 1, deep: false, between: 1e9 }).faces.some((f) => ground[f.box].skin === 'road' && ground[f.box].y1 < 0 && f.axis === 1 && f.sign > 0)) missing.push(`${i} ${j}`);
+    }
     expect(missing).toEqual([]);
   });
 

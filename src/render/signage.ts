@@ -136,7 +136,7 @@ export function* signageIn(renderer: WebGLRenderer, signs: readonly MileSign[]):
       const vec2 SHEET = vec2(${SHEET_WIDE}.0, ${SHEET_HIGH}.0);
       void main() {
         vec4 weather = texture(rain, vec2(vWorld.x + vWorld.z, vWorld.y) / 3.0); weather.rgb *= weather.rgb;
-        vec3 from, mean, light = lit(vWorld, normalize(vN), from, mean);
+        vec3 from, mean, light = lit(vWorld, normalize(vN), from, mean) + sunOn(vWorld, normalize(vN));
         float wear = (1.0 - 0.4 * weather.g * weather.g) * (1.0 - 0.5 * weather.r * weather.b);
         vec3 c = vec3(0.035) * (1.0 - 0.5 * weather.r) * light;
         vec2 rim = vHalf - 0.03 - abs(vAt);

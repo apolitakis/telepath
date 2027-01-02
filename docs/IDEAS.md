@@ -350,3 +350,23 @@ Unproven until Alex plays: whether Burst has enough weight, and whether the filt
 | Ride on their roofs (the strange one) | The lanes are a railway for somebody who can jump: land on a truck, let it carry you, step off over your roof. Believing it's empty, the driver never looks up | Waits. Where every car is at any second is known to the rules already, so only the standing on them is missing |
 
 **Verdict:** the storeys of lights down a long street do the most, and they cost little. The landing is what makes you stop flying and watch. Whether cars you can ride are better than cars you can look at is for the next round.
+
+## Round 24: which tower would you cross the city for?
+
+**Question:** Alex asked for landmark skyscrapers drawn from real ones, as places the player can go. All towers of the square mile come from one recipe. What would make somebody point at one and fly there?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| Floating Garden, from the Umeda Sky Building | Two towers hold a garden with a hole in the middle | Built. The hole asks to be flown through |
+| Hung House, from HSBC in Hong Kong | Floors hang from masts, and the ground below is open | Built. The glass belly lets you see a fight from under it |
+| Ten Thousand Rooms, from the Nakagin Capsule Tower | Rooms bolted on like boxes, one of them open | Built. The only one at the size of a person |
+| The Crown, from the Chrysler Building | Steel arches with lamps, a club behind them, eagles at the corners | Built. The best skyline |
+| The Twist, from Leeza SOHO and Shanghai Tower | A gap as high as the house turns as it climbs | Built. Made for a vertical flight |
+| The Loop, from CCTV in Beijing | Two towers meet over nothing, with glass in the floor | Built. The strange one that really exists |
+| Bank of China, the Shard, 30 St Mary Axe | Strong outlines | Dropped before building. From the street and inside they are like any other office |
+| Marina Bay Sands | A ship on three towers | Dropped. Floating Garden already has the garden in the sky |
+| Torre David (the strange one) | An unfinished tower that people moved into, floor by floor | Waiting. It would be the place for people who sold too many memories |
+
+**Verdict:** a tower is a landmark when its one idea works from a mile away and again under your feet. Which of them go into the city is for Alex to say.
+
+Unproven until Alex walks there: whether the insides are worth the climb

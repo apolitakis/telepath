@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -699,12 +699,8 @@ function station(s: Shape): void {
   s.box(-3.8, -1.12, -1.5, 39.8, -1.06, -0.9, DARK, 0.008);
   for (let k = 0; k < 5; k++) s.tube([[-3.8, -1.04, -1.4 + k * 0.1], [39.8, -1.04, -1.4 + k * 0.1]], 0.02, CABLE, 4);
   s.tube([[-23.8, -1.05, 6.4], [-4.4, -1.05, 6.4]], 0.11, ZINC, 10);
-  // Steel round every pillar, and the name of this place on most.
-  for (const x of [3, 10, 17, 24, 31, 38]) {
-    s.box(x - 0.315, y, -1.515, x + 0.315, y + 0.5, -0.885, { mat: 'steel', color: 0x4a4e50 }, 0.01);
-    s.box(x - 0.31, y + 1.9, -1.51, x + 0.31, y + 2.25, -0.89, { mat: 'paint', color: 0x1d4f6a }, 0.006);
-    for (const k of [0, 1, 2]) s.box(x - 0.18 + k * 0.13, y + 1.98, -0.889, x - 0.1 + k * 0.13, y + 2.17, -0.884, { mat: 'paint', color: 0xd8d4c8 }, 0.002);
-  }
+  // Round every pillar: steel at its foot, the name of this place, a button that stops trains, a telephone.
+  for (const x of [3, 10, 17, 24, 31, 38]) s.put([x, y, -1.2], [0, 180, 0], 1, () => s.thing('stationpost'));
   for (const x of [-18, -10]) for (const z of [-8, 1]) s.box(x - 0.365, y, z - 0.365, x + 0.365, y + 0.5, z + 0.365, { mat: 'steel', color: 0x4a4e50 }, 0.01);
   // Advertising nobody has paid for since, in lit frames.
   const ad = (at: V3, turn: number, k: number): void => s.put(at, [0, turn, 0], 1, () => {
@@ -712,18 +708,18 @@ function station(s: Shape): void {
     s.grid(1, 1, (u, v) => [lerp(-0.66, 0.66, u), lerp(-0.89, 0.89, v), 0.104], ART.at(`bill${k % 8}` as 'bill0', { mat: 'lightbox', color: 0xc8c8c8 }), () => [0, 0, -9]);
   });
   for (let i = 0; i < 11; i++) if (![4, 5, 6].includes(i)) ad([-1 + i * 3.7, y + 1.75, 5.99], 180, i * 3);
-  for (let i = 0; i < 9; i++) ad([-1.6 + i * 4.8, y + 1.5, -9.99], 0, i * 5 + 2);
+  for (let i = 1; i < 9; i++) ad([-1.6 + i * 4.8, y + 1.5, -9.99], 0, i * 5 + 2);
   for (const z of [-4, -1.6, 3.4]) ad([-23.99, y + 1.75, z], 90, Math.round(z + 9));
   for (const x of [-12.4, -8.6]) ad([x, y + 1.75, -13.99], 0, Math.round(x + 30));
   for (const x of [-31, -27.6]) ad([x, y + 1.75, -9.69], 0, Math.round(-x));
-  // Signs that hang: which way, how long still.
+  // Over the platform: the next trains, and a clock. On the walls: where this is.
   for (const x of [5, 19.5, 33]) s.put([x, -1.5, 1.6], [0, 90, 0], 1, () => {
-    s.box(-1.1, -0.2, -0.06, 1.1, 0.2, 0.06, BLACK, 0.015);
-    for (const t of [0, 180]) s.put(SAME, [0, t, 0], 1, () => {
-      s.grid(1, 1, (u, v) => [lerp(-1.04, -0.66, u), lerp(-0.17, 0.17, v), 0.064], ART.at(`box${Math.round(x) % 8}` as 'box0', { mat: 'lightbox', color: 0xffffff }), () => [0, 0, -9]);
-      for (let k = 0; k < 9; k++) s.box(-0.5 + k * 0.16, -0.03 - (k % 3) * 0.02, 0.06, -0.4 + k * 0.16, 0.04, 0.066, light(0xffa01c), 0.002);
-    });
-    for (const px of [-0.9, 0.9]) s.tube([[px, 0.2, 0], [px, 0.7, 0]], 0.012, STEEL, 5);
+    s.thing('nextboard');
+    s.box(-1.2, -0.2, -0.05, 0.8, 0.2, 0.05, BLACK, 0);
+  });
+  for (const [x, z, turn] of [[13.9, 5.99, 180], [-1, -9.99, 0], [22.9, 5.99, 180]]) s.put([x, y + 1.95, z], [0, turn, 0], 1, () => {
+    s.thing('stationname');
+    s.grid(1, 1, (u, v) => [lerp(-1.1, 1.1, u), lerp(-0.3, 0.3, v), 0.07], light(0xb8b0a0), () => [0, 0, -9]);
   });
   // Handrails down, on both walls.
   for (const [a, b, off] of [
@@ -737,41 +733,49 @@ function station(s: Shape): void {
 
 function train(s: Shape): void {
   const y = DEEP;
+  const [near, far] = [-6.85, -9.55];
+  const shade = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void => s.box(x0, y0, z0, x1, y1, z1, BLACK, 0);
+  const put = (file: string, x: number, z: number, turn: number): void => s.put([x, y, z], [0, turn, 0], 1, () => s.thing(file));
   TRAIN.forEach(([a, b], car) => {
-    const doors = [a + 2.6, (a + b) / 2 - 0.7, b - 4];
-    // Outside: one band of color, black around the windows, a seam at every panel.
-    for (const [z, k] of [[-6.8, 1], [-9.6, -1]] as const) {
-      const at = (d: number): number => z + k * d;
-      const strip = (x0: number, y0: number, x1: number, y1: number, d: number, paint: Paint): void => s.box(x0, y0, Math.min(at(0), at(d)), x1, y1, Math.max(at(0), at(d)), paint, 0.004);
-      const gaps = k > 0 ? [a, ...doors.flatMap((x) => [x, x + 1.4]), b] : [a, b];
-      for (let i = 0; i < gaps.length; i += 2) {
-        strip(gaps[i], y + 0.52, gaps[i + 1], y + 0.66, 0.012, { mat: 'paint', color: 0xb04a14 });
-        strip(gaps[i], y + 0.7, gaps[i + 1], y + 0.73, 0.012, { mat: 'paint', color: 0xa8a294 });
-        strip(gaps[i], y - 0.3, gaps[i + 1], y - 0.02, 0.02, DARK);
-      }
-      if (k > 0) for (const x of doors) {
-        for (const e of [x - 0.05, x + 1.4]) strip(e, y, e + 0.05, y + 2.1, 0.03, ZINC);
-        strip(x - 0.05, y + 2.05, x + 1.45, y + 2.14, 0.03, ZINC);
-        strip(x + 0.5, y + 2.2, x + 0.9, y + 2.26, 0.03, light(0xffb04a));
+    // What the walls are made of in between, for the baked light: under the windows, over them, and beside them.
+    for (const [z, holes] of [[near, 1], [far, 0]]) {
+      SEATS.forEach(([x, half], k) => {
+        const [x0, x1, g] = [a + x - (k % 3 ? 1.9 : 1.3), a + x + (k % 3 ? 1.9 : 1.3), k % 3 ? 1.45 : 0.85];
+        shade(x0, y, z - 0.035, x1, y + 0.88, z + 0.035);
+        shade(x0, y + 1.87, z - 0.035, x1, y + 2.3, z + 0.035);
+        for (const [p, q] of [[x0, a + x - g - 0.02], [a + x + g + 0.02, x1]]) shade(p, y + 0.88, z - 0.035, q, y + 1.87, z + 0.035);
+        shade(a + x - half, y + 0.01, holes ? z - 0.4 : z + 0.06, a + x + half, y + 0.33, holes ? z - 0.06 : z + 0.4);
+      });
+      for (const x of [3.3, 8.5, 13.7]) {
+        shade(a + x - 0.7, y + 2.11, z - 0.035, a + x + 0.7, y + 2.3, z + 0.035);
+        if (!holes) for (const [y0, y1] of [[0.02, 0.9], [1.74, 2.04]]) shade(a + x - 0.69, y + y0, z - 0.01, a + x + 0.69, y + y1, z + 0.01);
       }
     }
-    // Under it: bogies, in the dark.
+    s.box(a, y + 2.41, far - 0.05, b, y + 2.6, near - 0.06, DARK, 0);
+    shade(a + 0.02, y - 0.34, far, b - 0.02, y - 0.01, near - 0.01);
+    s.box(a + 0.06, y - 0.01, far + 0.06, b - 0.06, y + 0.004, near - 0.06, { mat: 'rubber', color: 0x3c4240 }, 0);
+    // Its walls with their seats, the doors: open toward the platform, shut toward the tunnel.
+    SEATS.forEach(([x], k) => {
+      put(k % 3 ? 'trainside1' : 'trainside2', a + x, near, 0);
+      for (const [z, turn] of [[near, 0], [far, 180]]) put(k % 3 ? 'trainseat1' : 'trainseat2', a + x, z, turn);
+    });
+    for (const x of [3.3, 8.5, 13.7]) {
+      put('traindoor1', a + x, near, 0);
+      put('traindoor2', a + x, far, 180);
+    }
+    for (let k = 0; k < 5; k++) put('trainroof', a + 1.7 + k * 3.4, -8.2, ((k + car) % 2) * 180);
+    // One end goes over into the other car, the other is the driver's.
+    const [open, shut] = car ? [-1, 1] : [1, -1];
+    const at = (way: number): number => (way > 0 ? b - 0.05 : a + 0.05);
+    put('trainend', at(open), -8.2, open * 90);
+    put('traincab', at(shut), -8.2, shut * 90);
+    put('trainnose', shut > 0 ? b : a, -8.2, shut * 90);
+    shade(at(shut) - 0.03, y, far, at(shut) + 0.03, y + 2.4, near);
+    for (const [z0, z1, y0] of [[far, -8.72, 0], [-7.68, near, 0], [-8.72, -7.68, 2.03]]) shade(at(open) - 0.03, y + y0, z0, at(open) + 0.03, y + 2.35, z1);
+    for (const z of [-9.26, -7.14]) s.box(at(shut) + shut * 0.28 - 0.01, y + 0.5, z - 0.06, at(shut) + shut * 0.28 + 0.01, y + 0.62, z + 0.06, light(0xfff3dc), 0);
+    // Under it: wheels, in the dark.
     for (const x of [a + 3, b - 3]) for (const d of [-0.9, 0.9]) for (const z of [-7.48, -8.92]) s.put([x + d, -5.08, z], [90, 0, 0], 1, () => s.lathe([[0, -0.06], [0.36, -0.06], [0.39, -0.03], [0.39, 0.03], [0.36, 0.06], [0, 0.06]], DARK, { round: 18 }));
-    s.box(a + 1.6, -5.2, -9.2, a + 4.4, -4.9, -7.2, BLACK, 0.04);
-    s.box(b - 4.4, -5.2, -9.2, b - 1.6, -4.9, -7.2, BLACK, 0.04);
-    // Inside: bars to hold, straps, a map over the door, and a light that has gone pink.
-    for (const z of [-8.9, -7.4]) s.tube([[a + 0.4, y + 2.02, z], [b - 0.4, y + 2.02, z]], 0.016, ZINC, 7);
-    for (let x = a + 1; x < b - 0.8; x += 0.55) for (const z of [-8.9]) s.put([x, y + 2, z], SAME, 1, () => {
-      s.box(-0.012, -0.26, -0.003, 0.012, 0, 0.003, { mat: 'rubber', color: 0x2b2b2b }, 0.001);
-      s.tube(Array.from({ length: 11 }, (_, i): V3 => [Math.cos((i / 10) * TAU) * 0.06, -0.32 + Math.sin((i / 10) * TAU) * 0.06, 0]), 0.009, { mat: 'paint', color: 0xa39c8a }, 5);
-    });
-    for (const x of doors) for (const d of [-0.12, 1.52]) s.tube([[x + d, y, -7.1], [x + d, y + 2.4, -7.1]], 0.018, { mat: 'paint', color: 0xb08a1c }, 7);
-    for (const x of doors) s.put([x + 0.7, y + 2.22, -6.9], [0, 180, 0], 1, () => {
-      s.box(-0.9, -0.1, 0, 0.9, 0.1, 0.012, { mat: 'paint', color: 0xb8b4a8 }, 0.003);
-      s.box(-0.8, -0.01, 0.012, 0.8, 0.01, 0.016, light(0x3fd0ff), 0.001);
-      for (let k = 0; k < 7; k++) s.ball([-0.75 + k * 0.25, 0, 0.016], 0.018, k === 3 ? light(0xff5a3c) : BLACK, 6);
-    });
-    if (car === 0) for (const z of [-9.3, -7.1]) s.ball([a - 0.01, y + 0.55, z], 0.11, light(0xfff3dc), 12);
+    for (const x of [a + 3, b - 3]) s.box(x - 1.4, -5.2, -9.2, x + 1.4, -4.9, -7.2, BLACK, 0.04);
   });
 }
 
@@ -861,25 +865,11 @@ const PIECE: Record<PieceKind, Piece> = {
   }),
 
   kiosk: along((s, w, h, d) => {
-    const r = s.rng;
-    s.box(-w / 2, 0, -d / 2, w / 2, h - 0.05, d / 2, { mat: 'steel', color: 0x39443f }, 0.015);
-    s.box(-w / 2 - 0.04, h - 0.05, -d / 2 - 0.06, w / 2 + 0.04, h, d / 2 + 0.04, ZINC, 0.012);
+    s.box(-w / 2 + 0.01, 0.02, -d / 2 + 0.13, w / 2 - 0.01, h - 0.06, d / 2 - 0.02, BLACK, 0);
+    for (let k = 0; k < 4; k++) s.put([(k - 1.5) * (w / 4), 0, 0], SAME, 1, () => s.thing(k % 2 ? 'kiosk2' : 'kiosk1'));
     s.box(-w / 2, 2.35, -d / 2 - 0.3, w / 2, 2.8, d / 2 + 0.2, DARK, 0.02);
     for (let k = 0; k < 4; k++) s.put([(k - 1.5) * (w / 4), 2.575, -d / 2 - 0.3], [0, 180, 0], 1, () => s.grid(1, 1, (u, v) => [lerp(-w / 8 + 0.04, w / 8 - 0.04, u), lerp(-0.19, 0.19, v), 0.006], ART.at(`fascia${k}` as 'fascia0', { mat: 'lightbox', color: 0xffffff }), () => [0, 0, -9]));
     for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) s.tube([[x, h, d / 2], [x, 2.35, d / 2]], 0.03, STEEL, 7);
-    for (let x = -w / 2 + 0.3; x < w / 2 - 0.3; x += 0.48) {
-      const what = r.int(4);
-      s.put([x, h, -0.1], [0, r.range(-5, 5), 0], 1, () => (what === 0 ? s.thing('bottles') : what === 1 ? s.thing('fruit') : what === 2 ? s.thing('steamer') : s.box(-0.18, 0, -0.14, 0.18, r.range(0.05, 0.2), 0.14, { mat: 'paper', color: [0x8a8678, 0x6d2a22, 0x2d4a5c][r.int(3)] }, 0.01)));
-    }
-  }),
-  seats: along((s, w, h, d) => {
-    s.box(-w / 2, 0.12, -d / 2, w / 2, h - 0.08, d / 2 - 0.05, { mat: 'steel', color: 0x3a3e42 }, 0.015);
-    const n = Math.floor(w / 0.48);
-    for (let i = 0; i < n; i++) {
-      const x = (i - (n - 1) / 2) * 0.48;
-      s.box(x - 0.22, h - 0.09, -d / 2, x + 0.22, h, d / 2, { mat: 'rubber', color: i % 7 === 3 ? 0x6a3a1c : 0x27424a }, 0.03);
-      s.box(x - 0.22, h + 0.06, -d / 2 - 0.02, x + 0.22, h + 0.44, -d / 2 + 0.05, { mat: 'rubber', color: i % 7 === 3 ? 0x6a3a1c : 0x27424a }, 0.03);
-    }
   }),
 };
 

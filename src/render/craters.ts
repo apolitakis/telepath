@@ -398,7 +398,7 @@ function stone(): ShaderMaterial {
         if (vFace.y > 0.85 && vSeed > 0.6) color = vec3(0.045, 0.045, 0.043) * (0.7 + 0.7 * cloudy(p * 30.0));
         vec2 lean = (vec2(soft(p * 150.0), soft(p * 150.0 + 4.0)) - 0.5) * 0.8 * close;
         n = normalize(n + vec3(lean.x, lean.y, -lean.x));
-        vec3 light = air(vPlace + n * 0.1, n) + thoughts(vPlace, n);
+        vec3 light = air(vPlace + n * 0.1, n) + sunColor * max(dot(n, sunWay), 0.0) * sunny(vPlace, n) + thoughts(vPlace, n);
         // What lies on the ground gets no light from there.
         light *= 0.75 + 0.25 * n.y;
         vec3 c = color * light;

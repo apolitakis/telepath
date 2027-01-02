@@ -203,7 +203,7 @@ function bulbs(lamps: Mile['lamps']): Mesh {
       varying vec3 vPlace;
       flat varying vec3 vGlow;
       ${LIGHT_PARS}
-      void main() { gl_FragColor = vec4(hazed(vGlow, vPlace), 1.0); }`,
+      void main() { gl_FragColor = vec4(hazed(vGlow, distance(cameraPosition, vPlace)), 1.0); }`,
   })));
   const all = new Box3();
   for (const { x, z } of lamps) all.expandByPoint(new Vector3(x, 7, z));

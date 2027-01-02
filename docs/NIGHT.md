@@ -76,6 +76,26 @@ A car that lands comes along its street, brakes, hovers, slides in under the str
 
 `node tools/eye.ts "" cab=-16.6,7.2,-8.6,42,-8,11.5` looks at a cab that is about to land: the sixth number is the cars' clock.
 
+## Day
+
+`[` and `]` go to the time of day before or after, and a day takes 24 minutes by itself. Night is the picture that was baked, to the last bit. By day a hazy sun and the sky come on top of it, live, so no hour needs a bake.
+
+| What | Where |
+|---|---|
+| The colors of every hour, where the sun stands, the seven times of day | `src/content/hours.ts` |
+| The clock | `src/app/clock.ts`. `?hour=18.5` starts at an hour |
+| Sunlight, skylight and smog in the shaders | `DAY_PARS` in `src/render/day.ts`. `daylit()` in `light.ts` puts them on top of what was baked and turns the lamps down |
+| Shadows | One picture of the whole square mile from the sun, drawn again when the sun has moved a little. The setting Sun Shadows |
+| How much sky a place sees | Worked out for the mile when the map opens, in 5 m cells. The maps themselves have a finer block, `public/light/<map>-sky.ktx2`. Every full bake writes it, `npm run bake -- crossing --sky` only that, in two minutes. Without it, sky leaks into rooms |
+| Reflections | Taken again one side at a time when the light has changed by 7%. The setting Reflection Quality says how fast |
+
+- A new shader that uses `LIGHT_PARS` gets the day by itself. One built on `base(true)` from `src/lab/art/grow/light.ts` needs `...mileUniforms` among its uniforms, or its haze is gone
+- The older sunny looks keep their own sun, and the keys do nothing there
+- For a city larger than a mile, the shadow picture and the 5 m cells have to follow the player: `reach` and `half` in `src/render/day.ts` are where they end now. Past that there is no shade and the sky is open
+- The day stays pale on purpose, see Color below. Only sunrise and sunset have a tint
+
+`node tools/eye.ts "map=crossing" name=x,y,z,yaw,pitch@18.5` takes the same place at other hours. `MIRRORS=1` waits for the reflections.
+
 ## The big screens
 
 Three films, one for each large screen, in `src/lab/art/grow/screen.ts`: an android for the Registry, an eye, an afternoon at the sea. A screen has 720 rows of lamps, 10 to 13 millimeters apart, as real ones have.
@@ -269,6 +289,7 @@ The corner downloads 79 MB, over the 60 MB it was allowed: 34 MB for props, 13 M
 - `tools/forge/car.py`: cars. A car's own file gives curves for its skin, outlines for its windows and the parts on it. The builder cuts the windows, puts rubber around them, and has seats, a bench, a dashboard, a wheel and wheels. `panes(w)` in a prop gives bent glass, which the game draws as clear. `taxi.py`, `kei.py` and `coupe.py` show how
 - **Market stalls:** a seller's place is one prop, 1.62 m wide and 0.94 deep with its origin on the counter. `tools/forge/stall.py` has what they share: the rail with hooks, trays, heaps, and price cards written with a brush. Who stands where is `PLAZA` in `src/render/dress/night.ts`
 - **The Registry:** `tools/forge/keep.py` has the jars, files, film cans and boxes that memories are kept in, `wall.py` the squares of nine jars for the big walls, `clerk.py` what lies on desks, `post.py` the guards' cabinets and what their cameras see. `records`, `cells`, `desk`, `sorting`, `post` and `plinth` in `src/render/dress/night-rooms.ts` place them in both maps. Their glow in the baked light comes from thin panels inside the models, since models aren't in the bake
+- **The train and its platform:** `tools/forge/carriage.py` has the steel, seats, racks, windows and everything printed, `traindoor.py` the doors, `platform_.py` the board, names and kiosk. Cards: `art/props/train.md` and `platform.md`. A car is 17 m: an end piece, door, long piece, door, long piece, door, end piece. `train` and `station` in `src/render/dress/district.ts` place them, with dark boxes inside the walls for the baked light
 - **Pictures in models are AVIF** with full color, from `glb.py`. `tools/forge/lighter.py <names>` stores those of older models the same way, from the originals in `out/forge/parts`
 - `tools/forge/brands.py` and `goods.py`: 45 invented brands as print, and the cans, bottles, bags and cups they go on. `kitchen.py`: pots, bowls, ladles, sieves, food in tins
 - `src/render/pane.ts`: a sheet named `pane` in a model becomes glass with the street in it, seen from both sides

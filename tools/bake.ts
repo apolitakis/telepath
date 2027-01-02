@@ -7,6 +7,7 @@
  *   npm run bake -- gray                one of them
  *   npm run bake -- crossing --draft    the large map, coarse, for a first look
  *   npm run bake -- --rays 32           quick and grainy
+ *   npm run bake -- crossing --sky      only how much open sky every place sees, for the day. Two minutes
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
@@ -107,11 +108,13 @@ class Reach<T> {
 }
 
 if (isMainThread) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { rays: { type: 'string' }, draft: { type: 'boolean', default: false } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { rays: { type: 'string' }, draft: { type: 'boolean', default: false }, sky: { type: 'boolean', default: false } } });
   mkdirSync('public/light', { recursive: true });
   for (const name of positionals.length > 0 ? positionals : LOOKS.map((l) => l.id)) {
     const started = Date.now();
-    const { area, large, height, mesh } = setup(name);
+    const { area, large, height, mesh, look } = setup(name);
+    if (look.style === 4) await openSky(name, area);
+    if (values.sky) continue;
     const { width } = area.sheet;
     const rays = Number(values.rays ?? (values.draft ? 16 : large ? 48 : 160));
     const size = width * height * 3 * 4;
@@ -146,8 +149,68 @@ if (isMainThread) {
     console.log(`${name}: ${width} x ${height}, ${corners} corners, ${((Date.now() - started) / 1000).toFixed(0)} s`);
   }
 } else {
-  work(workerData as Job & { pass: number });
+  if ('sky' in workerData) skyward(workerData as SkyJob);
+  else work(workerData as Job & { pass: number });
   parentPort!.close();
+}
+
+/** Only the night city has a day: src/render/day.ts. */
+interface SkyJob { sky: string; into: SharedArrayBuffer; turn: SharedArrayBuffer }
+
+async function openSky(name: string, { grids }: Area): Promise<void> {
+  const [{ nx, ny }] = grids;
+  const into = new SharedArrayBuffer(nx * ny * layersOf(grids) * 4);
+  const job: SkyJob = { sky: name, into, turn: new SharedArrayBuffer(4) };
+  await Promise.all(Array.from({ length: cpus().length }, () => new Promise<void>((resolve, reject) => {
+    new Worker(new URL(import.meta.url), { workerData: job }).on('error', reject).on('exit', () => resolve());
+  })));
+  // Four small numbers stand where the other files have one color.
+  writeFileSync(`public/light/${name}-sky.ktx2`, sealLight(deflateSync(Buffer.from(new Uint8Array(into)), { level: 9 }), into.byteLength, 'shared', nx, ny, layersOf(grids)));
+  console.log(`${name}: the sky`);
+}
+
+/** How much open sky falls on a surface that faces n, at every probe: the first number plus the other three along n. */
+function skyward({ sky, into, turn }: SkyJob): void {
+  const { area: { grids }, space, mesh } = setup(sky);
+  const [{ nx, ny, nz }] = grids;
+  const out = new Uint8Array(into);
+  const RAYS = 144;
+  for (;;) {
+    const iz = Atomics.add(new Int32Array(turn), 0, 1);
+    if (iz >= layersOf(grids)) return;
+    if (iz === nz) continue;
+    for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
+      let [x, y, z] = probeAt(grids, ix, iy, iz)!;
+      for (let k = 0; k < 40 && !space.fits(x, y, z, 0.05, 0.1); k++) {
+        const at = probeAt(grids, ix, iy, iz)!;
+        [x, y, z] = [at[0] + Math.cos(k * 2.4) * (0.2 + k * 0.03), at[1] + ((k % 5) - 2) * 0.25, at[2] + Math.sin(k * 2.4) * (0.2 + k * 0.03)];
+      }
+      const sum = [0, 0, 0, 0];
+      for (let i = 0; i < RAYS; i++) {
+        const dy = (i + 0.5) / RAYS;
+        const flat = Math.sqrt(1 - dy * dy);
+        const a = i * 2.399963 + ix * 1.7 + iy * 2.9 + iz * 4.3;
+        const [dx, dz] = [Math.cos(a) * flat, Math.sin(a) * flat];
+        let open = 1;
+        let [px, py, pz] = [x, y, z];
+        if (mesh.blocked(x, y, z, dx, dy, dz, 120)) continue;
+        for (let k = 0; k < 4; k++) {
+          const hit = space.ray(px, py, pz, dx, dy, dz, 400);
+          if (!hit) break;
+          open = hit.box.skin === 'leaf' && k < 3 ? open * 0.6 : 0;
+          if (open === 0) break;
+          [px, py, pz] = [px + dx * (hit.t + 0.3), py + dy * (hit.t + 0.3), pz + dz * (hit.t + 0.3)];
+        }
+        sum[0] += open * 0.5;
+        sum[1] += open * dx;
+        sum[2] += open * dy;
+        sum[3] += open * dz;
+      }
+      const o = ((iz * ny + iy) * nx + ix) * 4;
+      out[o] = (sum[0] / RAYS) * 255;
+      for (const k of [1, 2, 3]) out[o + k] = ((sum[k] / RAYS) * 0.5 + 0.5) * 255;
+    }
+  }
 }
 
 function work(job: Job & { pass: number }): void {

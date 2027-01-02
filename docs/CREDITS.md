@@ -17,6 +17,7 @@ Everything in the game that somebody else made, and where it came from. All of i
 | Surfaces `clean_asphalt`, `rock_face_03` | Poly Haven, by way of the same package |
 | Surfaces `concrete_pavement_02`, `large_floor_tiles_02`, `plaster_grey_04` in 2K, and `covered_car` | Poly Haven, `dl.polyhaven.org` |
 | Cloths `poly_wool_herringbone`, `rough_linen`, `denim_fabric_05`, `jogging_melange`, in gray, on the people | Poly Haven, `dl.polyhaven.org` |
+| Surfaces of the landmark towers, 27 of them in `art/landmarks/surfaces`, each under its own name there | Poly Haven, `dl.polyhaven.org` |
 | Props `metal_stool_03`, `hanging_industrial_lamp`, `potted_plant_01`, `potted_plant_02`, `planter_box_02` | Poly Haven, by way of npm `fitout-assets` 1.2.0 |
 | Rooms behind the windows: `hotel_room`, `childrens_hospital`, `lythwood_lounge`, `combination_room`, `st_fagans_interior`, `wooden_lounge`, `fireplace`, `anniversary_lounge`, `phone_shop`, `colorful_studio`, `hospital_room`, `reading_room`, `gym_01`, `comfy_cafe`, `vintage_measuring_lab`, `cinema_lobby` | Poly Haven, by way of the public `kubric-public` bucket, `assets/HDRI_haven` |
 | The human body: base shape, targets, skins, eyes, lashes, shoes and skeleton, in `public/people` | MakeHuman and MPFB (Data Collection AB, Joel Palmius, Jonas Hauquier), by way of npm `ara3d-data` 1.4.0 and PyPI `anny` 0.6.2 |
@@ -34,4 +35,4 @@ Everything in the game that somebody else made, and where it came from. All of i
 
 ## Fonts (SIL Open Font License)
 
-The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Yuji Syuku, M PLUS Rounded 1c, Noto Sans JP and Noto Serif JP, the words on the big screens and the claim below them from Jost and Bodoni Moda, and the goods, posters and labels also from Anton, Bebas Neue, Kaisei Decol, Mochiy Pop One, Pacifico, Reggae One, Russo One, Shippori Mincho B1, Yuji Mai and Zen Antique, by way of npm `@fontsource`. Only pictures and outlines of the letters are in the game, no font files.
+The signs are drawn from Dela Gothic One, Zen Maru Gothic, DotGothic16, Yuji Boku, Yuji Syuku, M PLUS Rounded 1c, Noto Sans JP and Noto Serif JP, the words on the big screens and the claim below them from Jost and Bodoni Moda, and the goods, posters and labels also from Anton, Bebas Neue, Kaisei Decol, Mochiy Pop One, Pacifico, Reggae One, Russo One, Shippori Mincho B1, Yuji Mai and Zen Antique, by way of npm `@fontsource`. The signs of the landmark towers also use Zen Kaku Gothic New, Limelight, Poiret One and Rampart One. Only pictures and outlines of the letters are in the game, no font files. The landmark page carries one small cut of Dela Gothic One for the towers' names, `src/landmarks/names.woff2`.

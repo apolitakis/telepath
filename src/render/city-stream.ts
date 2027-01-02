@@ -68,6 +68,12 @@ export class CityStream {
     this.parts.streets.update(eye, seen, wet, level, seconds);
   }
 
+  /** Every tile is there, at least as boxes. */
+  get full(): boolean {
+    return !this.later.length;
+  }
+  readonly around: FarCity['around'] = (x, z, reach) => this.parts.far.around(x, z, reach);
+
   /** Builds everything that is wanted right now, near and far. For pictures, and behind a loading bar. */
   finish(eye: Vector3, level: number): void {
     this.tend(eye, level, 1e6);

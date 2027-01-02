@@ -6,6 +6,7 @@ import type { Area } from '../content/area.ts';
 import { CITY_DISTRICTS, CITY_HALF } from '../content/city/index.ts';
 import { frontsOf, HALF, type Mile } from '../content/mile/index.ts';
 import { placed } from '../content/district.ts';
+import { DAY_PARS, dayPictures, dayPlain } from './day.ts';
 
 /**
  * Light on the streets of the city. A bake of the whole map would take weeks and files no page could hold, so a picture of its ground from above
@@ -20,13 +21,17 @@ export const mileUniforms = {
   mileOn: { value: 0 },
   /** The ground where baked light is better: x0, z0, x1, z1. */
   mileIn: { value: new Vector4() },
+  ...dayPlain,
+  ...dayPictures,
 };
 /** Meters that each layer shows, on each side. */
 const SIDE = HALF * 2 + 64, WIDE = CITY_HALF * 2 + 256;
 /** How far you go before the fine layer is drawn again around you, and the steps its middle moves by, so that nothing in it flickers then. */
 const FAR = 190, STEPS = SIDE / 128;
 
+/** Needs the shared block, or DAY_PLAIN. Everything here is the city's own light, which pales by day. */
 export const MILE_PARS = /* glsl */ `
+  ${DAY_PARS}
   precision highp sampler2DArray;
   uniform sampler2DArray mileLight;
   uniform vec2 mileMid;
@@ -39,15 +44,15 @@ export const MILE_PARS = /* glsl */ `
     vec2 a = (p - mileMid) / ${SIDE.toFixed(1)};
     float edge = mileEdge(a);
     vec3 c = edge < 1.0 ? textureLod(mileLight, vec3(a + 0.5, 0.0), lod).rgb : vec3(0.0);
-    return edge > 0.0 ? mix(c, textureLod(mileLight, vec3(p / ${WIDE.toFixed(1)} + 0.5, 1.0), max(lod - ${Math.log2(WIDE / SIDE).toFixed(2)}, 0.0)).rgb, edge) : c;
+    return (edge > 0.0 ? mix(c, textureLod(mileLight, vec3(p / ${WIDE.toFixed(1)} + 0.5, 1.0), max(lod - ${Math.log2(WIDE / SIDE).toFixed(2)}, 0.0)).rgb, edge) : c) * dayHow.y;
   }
   /** The same as sharp as this pixel can show it. */
   vec3 mileHere(vec2 p) {
     vec2 a = (p - mileMid) / ${SIDE.toFixed(1)};
-    return mix(texture(mileLight, vec3(a + 0.5, 0.0)).rgb, texture(mileLight, vec3(p / ${WIDE.toFixed(1)} + 0.5, 1.0)).rgb, mileEdge(a));
+    return mix(texture(mileLight, vec3(a + 0.5, 0.0)).rgb, texture(mileLight, vec3(p / ${WIDE.toFixed(1)} + 0.5, 1.0)).rgb, mileEdge(a)) * dayHow.y;
   }
   /** What smog gives back of a whole city's light: warm from below, cold from above. */
-  vec3 mileSmog(float y, float up) { return mix(vec3(0.05, 0.039, 0.032) * exp(-max(y, 0.0) / 42.0), vec3(0.012, 0.0125, 0.0155), 0.5 + 0.5 * up) + 0.004; }
+  vec3 mileSmog(float y, float up) { return (mix(vec3(0.05, 0.039, 0.032) * exp(-max(y, 0.0) / 42.0), vec3(0.012, 0.0125, 0.0155), 0.5 + 0.5 * up) + 0.004) * dayHow.z; }
   /** Light in the air out there, on something that faces n. */
   vec3 mileAir(vec3 p, vec3 n) {
     float y = max(p.y, 0.0);

@@ -5,7 +5,8 @@ import { openName } from './names.ts';
 import { PHRASES } from './phrases.ts';
 import { placeOf } from './places.ts';
 import { mile, type House, type Mile } from './plan.ts';
-import { shopsOf, whole, type Shop } from './shops.ts';
+import { shopsOf, type Shop } from './shops.ts';
+import { whole } from './steps.ts';
 import { dice } from './tower.ts';
 import { TRADES, type Group, type Trade } from './trades.ts';
 

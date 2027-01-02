@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { address, frontsOf, kanji, mile, shopsOf, streetName } from '../src/content/mile/index.ts';
-import { fill, whole } from '../src/content/mile/shops.ts';
+import { fill } from '../src/content/mile/shops.ts';
+import { whole } from '../src/content/mile/steps.ts';
 
 describe('the shops of the mile', () => {
   const all = [...shopsOf().values()].flat();

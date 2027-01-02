@@ -267,7 +267,7 @@ export function growScreen(renderer: WebGLRenderer, at: [number, number, number]
   g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const object = new Mesh(g, new ShaderMaterial({
-    glslVersion: GLSL3, uniforms: { map: { value: shown.texture }, rain: { value: rain.texture }, seconds: { value: 0 }, squeeze: { value: 0 } },
+    glslVersion: GLSL3, uniforms: { ...mileUniforms, map: { value: shown.texture }, rain: { value: rain.texture }, seconds: { value: 0 }, squeeze: { value: 0 } },
     vertexShader: 'out vec3 vWorld; out vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */ `${base(true)} in vec3 vWorld; in vec2 vUv; uniform sampler2D map;
       void main() {

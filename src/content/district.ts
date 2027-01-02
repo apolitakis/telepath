@@ -23,7 +23,7 @@ export const ROAD = -0.15;
 export const DEEP = -4.5, WALK = 5.4, PODIUM = 10.8, DECK_TOP = 8.1;
 
 /** What stands in the rooms. The dress draws each where its box is, by its kind. */
-export type PieceKind = 'desk-stone' | 'gate' | 'bench' | 'shelf' | 'table' | 'units' | 'desk' | 'stool' | 'empties' | 'till' | 'kiosk' | 'seats';
+export type PieceKind = 'desk-stone' | 'gate' | 'bench' | 'shelf' | 'table' | 'units' | 'desk' | 'stool' | 'empties' | 'till' | 'kiosk';
 export const PIECES: { kind: PieceKind; box: Box }[] = [];
 function piece(kind: PieceKind, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box {
   const b = box(x0, y0, z0, x1, y1, z1, 'metal', { own: true });
@@ -364,6 +364,8 @@ const skywalk: Box[] = [
 const CEIL = -0.8;
 /** The one train that still waits: x from and to of its cars. */
 export const TRAIN = [[3, 20], [20.6, 37.6]] as const;
+/** The middles of its seats from where a car begins, and half their length. */
+export const SEATS = [[1.3, 0.95], [5.9, 1.87], [11.1, 1.87], [15.7, 0.95]] as const;
 /** Gates between the hall and the platform, by z. */
 export const GATES = [-5.4, -4.35, -3.3, -2.25, -1.2, -0.15, 0.9, 1.95] as const;
 const deep = (x0: number, z0: number, x1: number, z1: number, skin: Skin = 'tile'): Box => box(x0, DEEP, z0, x1, -0.5, z1, skin);
@@ -396,16 +398,20 @@ const station: Box[] = [
   ...[3, 10, 17, 24, 31, 38].map((x) => post(x, -1.2, DEEP, CEIL, 0.3, 'tile')), ...[-18, -10].flatMap((x) => [-8, 1].map((z) => post(x, z, DEEP, CEIL, 0.35, 'tile'))),
   ...[6.5, 27.5, 34.5].map((x) => piece('bench', x - 1.2, DEEP, -1.45, x + 1.2, DEEP + 0.45, -0.95)),
   piece('kiosk', -15.6, DEEP, 4.4, -8.4, DEEP + 1.05, 5.3),
-  // The train. Its doors stand open.
+  // The train. Its doors stand open. What one sees of it is art/props/train.md, so its boxes only stop people and rays.
   ...TRAIN.flatMap(([a, b]) => {
     const [n, s, y] = [-9.6, -6.8, DEEP];
-    const doors = [a + 2.6, (a + b) / 2 - 0.7, b - 4].map((x): Hole => [x, x + 1.4, 0, 2.05]);
-    const panes = (y0: number, y1: number): Hole[] => [[a + 0.5, a + 2.2, y0, y1, 'glass'], [a + 4.6, (a + b) / 2 - 1.1, y0, y1, 'glass'], [(a + b) / 2 + 1.1, b - 4.5, y0, y1, 'glass'], [b - 2.2, b - 0.5, y0, y1, 'glass']];
+    const doors = [a + 2.6, a + 7.8, a + 13];
+    const panes: Hole[] = [[1.3, 0.85], [5.9, 1.45], [11.1, 1.45], [15.7, 0.85]].map(([x, half]) => [a + x - half, a + x + half, 0.9, 1.85, 'glass']);
     return [
-      box(a, y - 0.35, n, b, y, s, 'metal'), box(a, y + 2.4, n, b, y + 2.62, s, 'metal'),
-      ...wall('x', s - 0.05, a, b, y, y + 2.4, 'metal', [...doors, ...panes(0.9, 1.85)], 0.05), ...wall('x', n + 0.05, a, b, y, y + 2.4, 'metal', panes(0.9, 1.85), 0.05),
-      ...wall('z', a + 0.05, n + 0.1, s - 0.1, y, y + 2.4, 'metal', a > 10 ? [[-8.7, -7.7, 0, 2]] : [[-9.2, -7.2, 0.9, 1.9, 'glass']], 0.05), ...wall('z', b - 0.05, n + 0.1, s - 0.1, y, y + 2.4, 'metal', a < 10 ? [[-8.7, -7.7, 0, 2]] : [], 0.05),
-      piece('seats', a + 0.6, y, n + 0.1, b - 0.6, y + 0.45, n + 0.55),
+      ...[
+        box(a, y - 0.35, n, b, y, s, 'metal'), box(a, y + 2.4, n, b, y + 2.62, s, 'metal'),
+        ...wall('x', s - 0.05, a, b, y, y + 2.4, 'metal', [...doors.map((x): Hole => [x, x + 1.4, 0, 2.05]), ...panes], 0.05),
+        ...wall('x', n + 0.05, a, b, y, y + 2.4, 'metal', [...doors.map((x): Hole => [x + 0.14, x + 1.26, 0.92, 1.72, 'glass']), ...panes], 0.05),
+        ...wall('z', a + 0.05, n + 0.1, s - 0.1, y, y + 2.4, 'metal', a > 10 ? [[-8.7, -7.7, 0, 2]] : [], 0.05), ...wall('z', b - 0.05, n + 0.1, s - 0.1, y, y + 2.4, 'metal', a < 10 ? [[-8.7, -7.7, 0, 2]] : [], 0.05),
+        // Benches on both sides, between the doors.
+        ...SEATS.flatMap(([x, half]) => [box(a + x - half, y, n + 0.1, a + x + half, y + 0.42, n + 0.6, 'metal'), box(a + x - half, y, s - 0.6, a + x + half, y + 0.42, s - 0.1, 'metal')]),
+      ].map((q) => (q.clear ? q : { ...q, hidden: true })),
       lamp((a + b) / 2, y + 2.4, (n + s) / 2, b - a - 2, 0.22),
     ];
   }),

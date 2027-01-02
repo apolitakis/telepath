@@ -133,7 +133,7 @@ export const SIGHTS: readonly Place[] = [
   { en: 'Harbor Wall', ja: '防波堤', x: WALLS[1][0][0], z: 2250, what: 'Breakwater' },
 ];
 export { Kit, STUFF, type Glow, type V3 } from './kit.ts';
-export { ASPHALT, CARPARKS, GRASS, ISLAND, RADAR, RUNWAY, MASTS as FIELD_MASTS } from './airport.ts';
+export { ASPHALT, CARPARKS, GRASS, ISLAND, RADAR, RUNWAY, TAXI, MASTS as FIELD_MASTS } from './airport.ts';
 export { CRANE_X, CRANES, LANES, MASTS as YARD_MASTS, YARD } from './docks.ts';
 export { airliner, blades, buoy, containerShip, ferry, HUB, LIGHTS, SEA, trolley, tug, WHEEL, wheelCabin, wheelRim } from './models.ts';
 export { BUOYS, planeAt, PLANES, shipAt, SHIPS, type Pose } from './traffic.ts';

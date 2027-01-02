@@ -70,7 +70,7 @@ export type Called = { way: Way; street: Street; name: Name; edge: boolean; /** 
 const known = new Map<number, readonly Called[]>();
 export function streetsOf(i: number, j: number): readonly Called[] {
   const land = landAt(i, j);
-  if (land === 'sea' || land === 'mile') return [];
+  if (land === 'sea' || land === 'mile' || land === 'airport' || land === 'docks') return [];
   const key = j * TILES + i, had = known.get(key);
   if (had) return had;
   const all = gridsOn(i, j), taken = new Set<string>();
@@ -94,6 +94,9 @@ export function streetsOf(i: number, j: number): readonly Called[] {
 export function cityStreet(x: number, z: number): { way: Way; street: Street; name: Name } {
   const [i, j] = tileAt(x, z);
   if (Math.max(Math.abs(x), Math.abs(z)) > CITY_HALF + 12) return { way: 'ns', street: avenues()[0][i], name: HARBOR };
+  const here = landAt(i, j);
+  // Nobody has named the roads on the apron and between the containers.
+  if (here === 'airport' || here === 'docks') return { way: 'ns', street: avenues()[0][i], name: CITY_DISTRICTS[here] };
   const own = streetsOf(i, j), side = own.length ? gridAt(x, z) : null, list = own.filter((s) => !s.of || s.of === side);
   if (!list.length) {
     if (landAt(i, j) === 'sea') return { way: 'ns', street: avenues()[0][i], name: HARBOR };

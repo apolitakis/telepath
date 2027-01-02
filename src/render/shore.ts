@@ -244,7 +244,7 @@ function surface(uniforms: Record<string, IUniform>, flat: boolean): ShaderMater
           rough = 0.45; color *= 0.8 + 0.3 * cloud;
           float seam = cover(fract(vWorld.y / 2.6), 0.0, 0.02, fwidth(vWorld.y) / 2.6); color *= 1.0 - 0.3 * seam;
           float rust = smoothstep(0.6, 0.8, streak * 0.75 + cloud * 0.35); color = mix(color, vec3(0.11, 0.042, 0.016), rust * 0.7);
-          float low = smoothstep(${(WATER + 2.3).toFixed(2)}, ${(WATER + 2.2).toFixed(2)}, vWorld.y); color = mix(color, vec3(0.13, 0.02, 0.014) * (0.7 + 0.5 * cloud), low);
+          float low = smoothstep(${(WATER + 1.1).toFixed(2)}, ${(WATER + 1.0).toFixed(2)}, vWorld.y); color = mix(color, vec3(0.13, 0.02, 0.014) * (0.7 + 0.5 * cloud), low);
         } else if (${is('marking')}) { rough = 0.6; color *= 0.5 + 0.7 * smoothstep(0.25, 0.6, cloud); }
         else if (${is('paint')}) { rough = 0.4; color *= 0.82 + 0.25 * cloud; color *= 1.0 - 0.28 * smoothstep(0.55, 0.8, streak); }
         else if (${is('rooms')} || ${is('glass')}) {

@@ -1,6 +1,7 @@
 import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
-import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, course, districtAt, districtsOn, gridAt, landAt, lately, lay, outline, partAt, PARTS, rectOf, RIVERS, riversIn, shore, streetsOf, tileAt, type Called, type DistrictId, type River } from '../content/city/index.ts';
+import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, course, districtAt, districtsOn, gridAt, HARBOR, landAt, lately, lay, outline, partAt, PARTS, rectOf, RIVERS, riversIn, shore, streetsOf, tileAt, type Called, type DistrictId, type River } from '../content/city/index.ts';
+import { BEACONS, regionOf, REGIONS, RUNWAY, SIGHTS, TAXI, type Region } from '../content/city/shore/index.ts';
 import { DISTRICTS, frontsOf, INNER, LANDMARKS, lotAt, LOTS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
 import { BEND, ON, PLATFORM, RING, STATIONS, STEPS } from '../content/rail.ts';
 import type { Box } from '../sim/types.ts';
@@ -196,6 +197,7 @@ export class Chart {
       this.raw(c, x0, z0, x1, z1);
       return t;
     }
+    this.shore(c, level, x0, z0, x1, z1);
     t.left = this.parts(x0, z0, x1, z1);
     for (const part of t.left) {
       if (part === MILE) continue;
@@ -316,8 +318,32 @@ export class Chart {
       c.fill();
       c.globalAlpha = 1;
     }
+    if (id !== MILE) this.shore(c, s, x0, z0, x1, z1);
     if (id === MILE && hit(-RING - 12, -RING - 12, RING + 12, RING + 12)) this.railway(c, s);
     c.restore();
+  }
+
+  /** What stands along the sea and lies in the rivers: halls, cranes, containers, ships and lighthouses. */
+  private shore(c: CanvasRenderingContext2D, s: number, x0: number, z0: number, x1: number, z1: number): void {
+    const hit: Hit = (a, b, d, e) => a < x1 && d > x0 && b < z1 && e > z0;
+    if (hit(RUNWAY.x0, TAXI.z - 20, RUNWAY.x1, RUNWAY.z + 30)) {
+      c.fillStyle = '#c9ccd2';
+      for (let x = RUNWAY.x0 + 100; x < RUNWAY.x1 - 100; x += 60) c.fillRect(x, RUNWAY.z - 1.5, 36, Math.max(3, 1 / s));
+    }
+    for (const r of REGIONS) if (!r.flat && hit(r.at[0] - 40, r.at[1] - 40, r.at[2] + 40, r.at[3] + 40)) for (const { from, color, path } of outlines(r)) if (s >= from) { c.fillStyle = color; c.fill(path); }
+    for (const b of BEACONS) if (hit(b.x - 60, b.z - 60, b.x + 60, b.z + 60)) {
+      // Two arms of light around a dot.
+      const long = Math.max(38, 9 / s);
+      c.fillStyle = '#ffe9b0';
+      c.beginPath();
+      for (const way of [1, -1]) { c.moveTo(b.x, b.z); c.lineTo(b.x + way * long, b.z - long * 0.42); c.lineTo(b.x + way * long, b.z + long * 0.1); }
+      c.globalAlpha = 0.6;
+      c.fill();
+      c.globalAlpha = 1;
+      c.beginPath();
+      c.arc(b.x, b.z, Math.max(5, 3 / s), 0, 7);
+      c.fill();
+    }
   }
 
   /** The Loop Line, as every map draws a railway: black with white ties, and a bar for each platform. */
@@ -398,6 +424,7 @@ export class Chart {
         put(en, ja, (a + d) / 2, (b + e) / 2, size * 1.5, '#ffd21a', 0, '400');
       }
     }
+    if (scale > 0.07) for (const l of SIGHTS) put(l.en, l.ja, l.x, l.z + size * 1.4 / scale, size * 0.85, '#ffe9b0');
     // Rivers, along their course.
     if (scale > 0.05) for (const r of RIVERS) {
       const line = course(r), wide = r.id === 'sumi' || r.id === 'iron';
@@ -453,6 +480,8 @@ export class Chart {
 
   /** What is at a place, most exactly first: a shop, a landmark, a house, a park, or the street. */
   at(x: number, z: number, scale: number): Found | null {
+    const sight = this.here === 'plaza' ? null : SIGHTS.find((l) => Math.hypot(l.x - x, l.z - z) < Math.max(40, 12 / scale));
+    if (sight) return { name: sight, what: sight.what, where: HARBOR, district: HARBOR, x: sight.x, z: sight.z };
     const [part] = this.here === 'plaza' ? [] : this.parts(x, z, x, z);
     if (!part) return null;
     const near = this.sketches.get(part) ?? { houses: [], open: [], shops: null };
@@ -502,6 +531,23 @@ export class Chart {
   street(x: number, z: number): Name {
     return cityStreet(x, z).name;
   }
+}
+/** What is solid in a place by the sea, as shapes to fill: what is large from everywhere, and what is small only from close by. */
+const drawn = new Map<Region, { from: number; color: string; path: Path2D }[]>();
+function outlines(r: Region): { from: number; color: string; path: Path2D }[] {
+  let list = drawn.get(r);
+  if (!list) {
+    const by = new Map<string, { from: number; color: string; path: Path2D; top: number }>();
+    for (const b of regionOf(r).solids) {
+      const wide = Math.min(b.x1 - b.x0, b.z1 - b.z0), from = wide > 9 ? 0 : wide > 2 ? 0.2 : 1, top = Math.round(Math.max(0, b.y1) / 12) * 12, key = `${from} ${top}`;
+      let one = by.get(key);
+      if (!one) by.set(key, (one = { from, top, color: roof(8 + top * 1.5), path: new Path2D() }));
+      if (b.plan) { b.plan.forEach((_, k) => { if (k % 2 === 0) one.path[k ? 'lineTo' : 'moveTo'](b.plan![k], b.plan![k + 1]); }); one.path.closePath(); }
+      else one.path.rect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
+    }
+    drawn.set(r, (list = [...by.values()].toSorted((a, b) => a.top - b.top)));
+  }
+  return list;
 }
 /** What the map draws of a plan. */
 function sketch({ ground, houses, open, props, spans }: Mile): Pick<Sketch, 'ground' | 'houses' | 'open' | 'trees'> {

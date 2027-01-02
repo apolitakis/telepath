@@ -39,7 +39,7 @@ export const THEMES: Record<Theme, { en: string; ja: string; what: string }> = {
 export type PieceKind =
   | 'torii' | 'hall' | 'pagoda' | 'toro' | 'pond' | 'bridge' | 'rock' | 'cherry' | 'pine' | 'fox' | 'gatehouse' | 'basin' | 'arch' | 'clock' | 'wheel' | 'carousel' | 'stall' | 'string' | 'octopus' | 'swings' | 'seesaw' | 'sand' | 'climber'
   | 'hoops' | 'fence' | 'flood' | 'nets' | 'bathhouse' | 'quarter' | 'rail' | 'plot' | 'shed' | 'table' | 'figure' | 'hedge' | 'parasol' | 'path'
-  | 'sando' | 'tamagaki' | 'bamboo' | 'steps' | 'uplight' | 'lanterns' | 'nobori' | 'barrels' | 'stage' | 'sacred' | 'mere' | 'stone' | 'teahouse' | 'nodate' | 'maple' | 'azalea';
+  | 'raked' | 'gravel' | 'sando' | 'tamagaki' | 'bamboo' | 'steps' | 'uplight' | 'lanterns' | 'nobori' | 'barrels' | 'stage' | 'sacred' | 'mere' | 'spout' | 'stone' | 'teahouse' | 'nodate' | 'maple' | 'azalea';
 /** Something in a place. At turn 0 it looks south. `w`, `d` and `h` are how wide, deep and high it is, in meters. */
 export interface Piece { kind: PieceKind; x: number; z: number; y: number; turn: number; w: number; d: number; h: number; seed: number }
 /** What only stands in places, so that it is there when one comes up outside the mile. */
@@ -87,7 +87,7 @@ function parts({ kind, w, d, h }: Piece): readonly Part[] {
     case 'figure': return [[-a, 0, -b, a, 1.1, b], [-a * 0.55, 1.1, -b * 0.55, a * 0.55, h, b * 0.55]];
     case 'parasol': return [[-0.06, 0, -0.06, 0.06, 2.3, 0.06], [-0.5, 0, -0.5, 0.5, 0.72, 0.5]];
     case 'seesaw': return [[-a, 0.35, -0.16, a, 0.5, 0.16]];
-    case 'pond': case 'string': case 'path': case 'sando': case 'mere': case 'azalea': case 'nobori': case 'steps': case 'uplight': return [];
+    case 'pond': case 'string': case 'path': case 'raked': case 'gravel': case 'sando': case 'mere': case 'spout': case 'azalea': case 'nobori': case 'steps': case 'uplight': return [];
     case 'tamagaki': return [[-a, 0, -b, a, h, b]];
     case 'bamboo': return [[-a * 0.5, 0, -b * 0.5, a * 0.5, 3, b * 0.5]];
     case 'lanterns': return [[-a, 0, -b * 0.5, a, h, b * 0.5]];
@@ -396,7 +396,7 @@ function plan({ at, seed, theme }: Open): Place {
   return { theme, at, pieces, props, lamps, lawns, glows: pieces.flatMap(glowsOf), ways };
 }
 
-const EMBER = 0xff9a48, RUBY = 0xff5a30, MOSS = 0xe6ffb0;
+const EMBER = 0xff9a48, RUBY = 0xff5a30, GROUND = 0xf4ecc0;
 /** What light a piece gives. At turn 0 it looks south. */
 function glowsOf(p: Piece): Glow[] {
   const at = (u: number, y: number, v: number, color: number, power: number): Glow => { const [x, z] = placed(p.x, p.z, p.turn, u, v); return { x, y: p.y + y, z, color, power }; };
@@ -409,10 +409,10 @@ function glowsOf(p: Piece): Glow[] {
     case 'barrels': return [at(0, h + 0.5, 1.2, EMBER, 1.6)];
     case 'stage': return [at(-w * 0.25, h * 0.5, d * 0.2, WARM, 4), at(w * 0.25, h * 0.5, d * 0.2, WARM, 4), at(0, 1.6, d * 0.7, EMBER, 2.4)];
     case 'teahouse': return [at(0, 2, d * 0.72, EMBER, 4), at(0, 1.6, 0, EMBER, 2)];
-    case 'sacred': return [at(-2.6, 0.5, 2.6, MOSS, 2.4), at(2.6, 0.5, 2.6, MOSS, 2.4)];
-    case 'uplight': return [at(0, 0.35, 0, MOSS, 2.6)];
+    case 'sacred': return [at(-2.6, 1, 2.6, GROUND, 2), at(2.6, 1, 2.6, GROUND, 2)];
+    case 'uplight': return [at(0, 0.9, 0, GROUND, 2)];
     case 'nodate': return [at(0.6, 1.1, 0.3, EMBER, 1.3)];
-    case 'stall': return [at(0, 2.1, d * 0.4, WARM, 2)];
+    case 'stall': return [at(0, 1.9, d * 0.5, WARM, 1.1)];
     case 'mere': return [at(-w * 0.2, 0.5, d * 0.1, EMBER, 1.2), at(w * 0.25, 0.5, -d * 0.2, EMBER, 1.2), at(0, 0.5, d * 0.28, EMBER, 1.2)];
     default: return [];
   }

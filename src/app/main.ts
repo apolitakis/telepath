@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
-import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, cranesNear, roosts, speaker, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
+import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, cranesNear, roosts, rustlesNear, speaker, spoutAt, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
@@ -1478,6 +1478,7 @@ function frame(now: number): void {
     engines: running ? world.alarm.vehicles.filter((v) => v.phase !== 'wreck' && !(v.kind === 'tank' && v.phase === 'come' && v.t < 100)).map((v) => ({ id: v.id, kind: v.kind, x: v.x, y: v.y + 1, z: v.z, hard: Math.min(1, Math.hypot(v.vx, v.vy, v.vz) / 14), siren: v.kind === 'patrol' && v.phase === 'come' })) : [],
     trains: running && where === 'crossing' ? trainsNear(world.sky + world.tick * DT, ex, ez, world.aboard) : [],
     hoists: running && world.place.hoists ? [...hoistsNear(world.sky + world.tick * DT, ex, world.player.y, ez), ...cranesNear(world.sky + world.tick * DT, ex, world.player.y, ez)] : [],
+    garden: running && world.place.hoists ? rustlesNear(ex, ez).map((r) => (r.kind === 'spout' ? { ...r, ...spoutAt(r.id, world.sky + world.tick * DT) } : r)) : [],
     tune: running && world.place.speaker ? { at: chime(world), poles: polesNear(ex, ez) } : null,
     cars: running && world.place.streets ? carsNear(world.street.time, ex, world.player.y, ez) : [],
     crossing: running && world.place.streets ? { time: world.street.time, ...walkAt(world.street.time), speakers: speakersNear(ex, ez) } : null,

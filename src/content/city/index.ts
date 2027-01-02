@@ -5,4 +5,4 @@ export { cityThrong, cityWalks } from './walks.ts';
 export { cityAddress, cityStreet, HARBOR, partAt, PARTS, streetsOf, type Called } from './names.ts';
 export { avenues, lately, lay, rectOf, tile, tileAt, type CityTile } from './tile.ts';
 export { facadeOf, type Facade, type HouseMake } from './facade.ts';
-export { racksNear, type Rack } from './wishes.ts';
+export { racksNear, rustlesNear, spoutAt, spoutId, type Rack, type Rustle } from './wishes.ts';

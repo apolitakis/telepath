@@ -106,6 +106,8 @@ Seven parking lots of the square mile are towers that aren't finished. `LOTS` in
 ## The large shrine
 
 Thirteen blocks carry one, and one of them stands in the square mile at (499, -64). `src/content/mile/shrine.ts` lays it out from the size of the block alone, `src/render/dress/shrine.ts` draws it, and `src/render/shoal.ts` has the koi. `waysOf` are the ways people walk there, tied to the sidewalks by `joinWays`, so a stone or a stall on one of them stops the crowd. Anything new that shines goes into `glowsOf` in `places.ts`: it then lights the ground, the grass, people, and the things around it. The thoughts at the wooden tablets are `wish` in `src/content/words.ts`.
+- The court is loose stone (the material `gravel`), so the wet stone ways read as ways by day too. Look at a park at noon as well (`?hour=12.5`): night had hidden that the pond's bank was missing
+- Sheets of `leaf` with `uv` below zero are cut into maple leaves or blossoms (`cutOf`), everything else of `leaf` stays whole
 
 ## Pigeons
 

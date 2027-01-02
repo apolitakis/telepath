@@ -2,6 +2,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, I
 import type { Piece } from '../content/mile/index.ts';
 import { Rng } from '../sim/rng.ts';
 import { SHOAL } from './dress/shrine.ts';
+import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 
 /** Koi in the water, and over it five made of light, as long as a car. Nobody says who switched them on. */
@@ -67,6 +68,7 @@ const SWIM = /* glsl */ `
   }`;
 
 const body = fish();
+const NOISE = GRAIN.slice(0, GRAIN.indexOf('/** 1 on the tile'));
 /** All fish of one pond: those in the water and those of light. They swim in the shader, so nothing has to be done for them later. */
 export function shoal(p: Piece): Mesh[] {
   const rng = new Rng(`shoal ${p.seed}`, 'looks'), pond = { value: new Vector3(p.x, 0, p.z) };
@@ -101,6 +103,7 @@ const koi = (pond: { value: Vector3 }): ShaderMaterial => new ShaderMaterial({
   fragmentShader: /* glsl */ `
     varying vec3 vPlace, vTint, vNormal, vOn;
     ${LIGHT_PARS}
+    ${NOISE}
     void main() {
       float patchy = soft(vec2(vOn.y * 5.0 + vOn.z * 31.0, vNormal.y * 1.4 + vOn.z * 17.0));
       vec3 c = mix(vTint, vec3(0.86, 0.8, 0.72), step(0.56, patchy)) * (1.0 - 0.5 * vOn.x);
@@ -118,6 +121,7 @@ const spirit = (pond: { value: Vector3 }): ShaderMaterial => new ShaderMaterial(
     uniform float time;
     varying vec3 vPlace, vTint, vNormal, vOn;
     ${LIGHT_PARS}
+    ${NOISE}
     void main() {
       vec3 look = normalize(cameraPosition - vPlace);
       float far = distance(cameraPosition, vPlace), fine = smoothstep(40.0, 8.0, far);
@@ -128,7 +132,9 @@ const spirit = (pond: { value: Vector3 }): ShaderMaterial => new ShaderMaterial(
       float ribs = 0.35 + 0.65 * smoothstep(0.3, 0.0, abs(fract(vOn.y * 34.0 + vPlace.y * 2.0) - 0.5));
       float line = mix(0.75, 0.55 + 0.45 * step(0.35, fract(vPlace.y * 46.0 - time * 1.5)), fine);
       float run = 0.6 + 0.8 * smoothstep(0.75, 1.0, sin(vOn.y * 5.0 - time * 1.7 + vOn.z * 20.0));
-      float much = vOn.x > 0.0 ? (1.0 - 0.75 * vOn.x) * ribs * 0.5 : 0.12 + 0.75 * rim + 0.3 * mix(0.5, scale, fine) * run;
+      float much = vOn.x > 0.0 ? (1.0 - 0.75 * vOn.x) * ribs * 0.42 : 0.05 + 0.6 * rim + 0.2 * mix(0.5, scale, fine) * run;
+      // An eye, which looks at nobody.
+      if (vOn.x == 0.0) { float eye = length(vec2((vOn.y - 0.13) * 20.0, (vNormal.y - 0.35) * 2.6)); much = mix(much, eye < 0.45 ? 0.0 : 1.1, smoothstep(1.0, 0.85, eye)); }
       // White patches, as on the real ones.
       vec3 tint = mix(vTint, vec3(0.75, 0.72, 0.66), 0.7 * step(0.6, soft(vec2(vOn.y * 4.0 + vOn.z * 31.0, vNormal.y + vOn.z * 17.0))));
       gl_FragColor = vec4(tint * much * line * 1.5 * exp(-far * 0.006) * (0.35 + 0.65 * dayHow.y), 1.0);

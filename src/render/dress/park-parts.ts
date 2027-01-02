@@ -74,13 +74,15 @@ export function mesh(s: Shape, w: number, h: number, every: number, paint: Paint
   }
 }
 
+/** Where on a square a place is, for the shapes that src/render/night-paint.ts cuts out of it. Below zero, where no sheet measured in meters ever is. */
+export const cutOf = (cut: 'maple' | 'blossom') => (u: number, v: number): [number, number] => [(cut === 'maple' ? -11 : -21) + u * 2, v * 2 - 1];
 /** Leaves or blossoms around a point: small sheets that look every way. */
-export function cloud(s: Shape, at: V3, r: number, many: number, size: number, colors: readonly number[]): void {
+export function cloud(s: Shape, at: V3, r: number, many: number, size: number, colors: readonly number[], cut?: 'maple' | 'blossom'): void {
   const g = s.rng;
   for (let i = 0; i < many; i++) {
     const a = g.range(0, TAU), b = Math.acos(g.range(-0.5, 1)), k = r * (0.55 + 0.45 * Math.sqrt(g.next()));
     const c = colors[g.int(colors.length)];
-    s.put([at[0] + Math.cos(a) * Math.sin(b) * k, at[1] + Math.cos(b) * k * 0.7, at[2] + Math.sin(a) * Math.sin(b) * k], [g.range(-70, 70), g.range(0, 360), g.range(-40, 40)], size * g.range(0.7, 1.3), () =>
+    s.put([at[0] + Math.cos(a) * Math.sin(b) * k, at[1] + Math.cos(b) * k * 0.7, at[2] + Math.sin(a) * Math.sin(b) * k], [g.range(-70, 70), g.range(0, 360), g.range(-40, 40)], size * g.range(0.7, 1.3), () => cut ? s.grid(1, 1, (u, v) => [u - 0.5, 0.2 * (u - 0.5) * (v - 0.5), v - 0.5], { mat: 'leaf', color: c, sway: 0.04, uv: cutOf(cut) }) :
       s.grid(2, 1, (u, v) => [u - 0.5, 0.16 * Math.sin(u * Math.PI), (v - 0.5) * (0.25 + 0.75 * Math.sin(u * Math.PI))], { mat: 'leaf', color: c, sway: 0.04, uv: (u, v) => [u * 2 - 1, v] }));
   }
 }

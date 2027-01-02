@@ -85,6 +85,17 @@ export function shrine({ at, rnd, add, prop, lamp, string, lawn, free, trees }: 
   add('stage', cx + w * 0.3, z0 + 10.5, [9, 7.6, 6.4]);
   for (const k of [-1, 1]) add('hall', cx + k * w * 0.36, cross - 11, [7, 6, 5], k > 0 ? 270 : 90);
 
+  // Raked gravel in the quiet corner behind the wishes, and blankets under cherries across from it.
+  const [gx, gz, deep] = [w * 0.29, (z0 + 16 + cross - 15.5) / 2, Math.min(13, cross - 15.5 - z0 - 16)];
+  if (deep > 5) {
+    add('raked', cx - gx, gz, [Math.min(17, w / 2 - gx + w * 0.13), deep, 0.1]);
+    add('toro', cx - gx + Math.min(8.5, w * 0.08) + 1.6, gz - deep / 2 + 0.4, [0.9, 0.9, 1.9]); add('toro', cx - gx + 1, gz + deep / 2 + 1, [0.9, 0.9, 1.9]);
+    add('nodate', cx + gx - 4, gz - 1, [2.6, 2.6, 2.6]); add('nodate', cx + gx + 4.4, gz + 1.4, [2.6, 2.6, 2.6], 180);
+    for (const [u, v] of [[-8, 1.5], [0.4, -2.4], [8, -1.4], [0.8, 3.2]] as const) if (Math.abs(v) < deep / 2) add('cherry', cx + gx + u, gz + v, [2.6, 2.6, 5 + rnd() * 1.4]);
+    prop('foodtable1', cx + gx - 0.6, gz + 0.6, 20); prop('foodtable2', cx + gx + 8, gz + 2.2, 70);
+    string(cx + gx - 8.5, gz - 3.4, cx + gx + 9, gz + 3.4, 3.9);
+  }
+
   // Wishes to the west of the way and stone men to the east, where one washes one's hands before.
   for (let i = 0; i < 4; i++) prop('wishes', cx - 14.6 - i * 2.9, cross - 3, 180);
   for (let i = 0; i < 9; i++) prop('jizo', cx + 13.2 + i * 1.1, cross - 3.2, 180);
@@ -125,7 +136,7 @@ export function shrine({ at, rnd, add, prop, lamp, string, lawn, free, trees }: 
   }
   for (const [u, v] of [[-0.62, -0.36], [0.62, 0.1], [0.3, 0.66]] as const) add('toro', px + u * lw, pz + v * ld, [0.9, 0.9, 1.9]);
   for (const [x, z] of [[c + 1, b - 1.2], [c + 0.9, pz + 1.5], [px + 1, e + 1.2], [a - 1.6, e + 0.9], [a - 1.2, b - 1.4], [cx - w * 0.3 + 6, court + 1], [cx + w * 0.3 - 6.4, court + 2]] as const) {
-    if (x > x0 + 2 && x < x1 - 1.4 && z < z1 - 1.8 && free(x, z, 0.5)) { add('maple', x, z, [3.2, 3.2, 4.6 + rnd() * 1.6]); add('uplight', x + 0.9, z + 0.7, [0.3, 0.3, 0.3]); }
+    if (x > x0 + 2 && x < x1 - 1.4 && z < z1 - 1.8 && free(x, z, 0.5)) { add('maple', x, z, [3.2, 3.2, 4.6 + rnd() * 1.6]); add('uplight', x + (x > px ? 0.9 : -0.9), z + (z > pz ? 0.8 : -0.8), [0.3, 0.3, 0.3]); }
   }
 
   // A low fence of stone around everything, open where the ways go in.
@@ -135,8 +146,19 @@ export function shrine({ at, rnd, add, prop, lamp, string, lawn, free, trees }: 
   for (const x of [fx0, fx1]) { fence(x, fz0, x, cross - 2.4); fence(x, cross + 2.4, x, fz1); }
   fence(fx0, fz1, out - 1.6, fz1); fence(out + 1.6, fz1, cx - 5, fz1); fence(cx + 5, fz1, fx1, fz1);
 
+  // Loose stones on everything that is neither way nor lawn, in pieces as wide as the gaps between those.
+  const stones: readonly Rect[] = [[x0 + 1, z0 + 1, x1 - 1, court], [x0 + 1, court, cx - 7.6, cross - 1.7], [cx + 7.6, court, x1 - 1, cross - 1.7], [cx - 7.6, court + 6.1, cx - 2.5, cross - 1.7], [cx + 2.5, court + 6.1, cx + 7.6, cross - 1.7], [x0 + 1, cross + 1.7, cx - 2.5, grove[1]], [cx + 2.5, cross + 1.7, x1 - 1, pond[1]], [cx - 7.4, grove[1], cx - 2.5, z1 - 1.4], [cx + 2.5, pond[1], cx + 7.4, z1 - 1.4]];
+  for (const [a0, b0, a1, b1] of stones) for (let n = Math.max(1, Math.round((a1 - a0) / 24)), i = 0; i < n; i++) {
+    const wide = (a1 - a0) / n;
+    if (b1 - b0 > 0.5) add('gravel', a0 + (i + 0.5) * wide, (b0 + b1) / 2, [wide, b1 - b0, 0.03]);
+  }
+  // Clipped hedges behind the stalls and along the fence, where nobody walks.
+  for (const [hx, hz, long, turn] of [[x0 + 1.6, (z0 + cross) / 2 - 4, 20, 90], [x1 - 1.6, (z0 + cross) / 2 - 4, 20, 90], [cx - w * 0.16, z0 + 1.6, 12, 0], [cx + w * 0.16, z0 + 1.6, 12, 0]] as const) add('hedge', hx, hz, [Math.min(long, turn ? cross - z0 - 16 : w * 0.2), 0.9, 1.1], turn);
+
   trees(Math.round(w * 0.3), ['pine', 'cherry', 'tree'], (x, z) => Math.abs(x - cx) < 7 || z > cross - 3.8 || (z > court - 2 && Math.abs(x - cx) < 16));
   lamp(x0 + 3, cross - 2.9, 0); lamp(x1 - 3, cross - 2.9, 0);
+  // On the bank, a cane that fills with water, tips and knocks on its stone. One hears it all over the garden.
+  add('spout', px - lw * 0.43, pz + ld * 0.33, [1.1, 1.7, 1.1], 120);
 }
 
 /** Ties the ways of a place to the sidewalks around it: each door to the two corners it lies between. */

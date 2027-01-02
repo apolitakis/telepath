@@ -91,7 +91,7 @@ export class Lots {
       const low = new Sphere(new Vector3(c.x, 2 * wet - c.y, c.z), r);
       t.it.group.visible = !seen || seen.intersectsSphere(t.ball) || seen.intersectsSphere(low);
       if (far < LEVELS[level].people) void t.it.fill();
-      t.it.look(eye, far < 30 ? null : seen, LEVELS[level].reach, seconds);
+      t.it.look(eye, seen, LEVELS[level].reach, seconds, wet);
     }
   }
 

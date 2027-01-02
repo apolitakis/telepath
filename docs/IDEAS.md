@@ -525,3 +525,24 @@ Alex asked for health, for powers that go on without Focus, and for an end that 
 | The line pays | The strange one: every blow and every strain breaks up the picture a little, so you learn what the end looks like before it comes | **Keep,** small. Half a second after a hard blow, and every few seconds when you are nearly gone |
 
 Unproven until Alex plays: whether health without Focus is a temptation or only a mistake one makes
+
+## Round 35: what stands in a district that stands nowhere else?
+
+The sixteen towers are all in the square mile. Outside of it, a district is its houses, and nothing tells you from afar which one you are flying to. Alex: "propose some more distinct structures to go along with the different structures".
+
+| Where | Idea, and the real thing behind it | What you do there |
+|---|---|---|
+| Old Battery | The Vault 記憶庫. 33 Thomas Street, New York: a tower without a window | In by the one guarded door or through the vents, up a shaft of drawers. The story's first chapter can end here |
+| Canalside | Water Palace 水殿. The flood tunnel near Tokyo and the red gate on the Arakawa | Fly low between fifty pillars over black water, and out under the hanging gate |
+| High Garden | Flower Pier 花桟橋. Little Island, New York | Slip between the stems at water level, or sit in the theater on top |
+| Lower Town | House of a Thousand Baths 千湯. Dogo Onsen and Kanaguya | Climb five roofs. Everybody in there is calm, so their minds are open |
+| Kagura | All Night Wheel 終夜. The Ebisu Tower, Osaka | Ride or run up the wheel, and hide in the busiest crowd of the city |
+| Ironworks | Furnace Nine 九号炉. Higashida and Zollverein | Run up the ore bridge, leap from stove to stove. Nobody is there to see powers |
+| Hikari Heights | The Well 井戸. Ponte City, Johannesburg | Rise up a hole with a thousand windows around it, and every one of them can see you |
+| Commons | Thousand Gates 千鳥居. Fushimi Inari and Itsukushima | Four hundred gates in a row are a race course by themselves |
+| Midtown | Union Central 連合中央駅. Grand Central and Tokyo Station | A hall where everybody meets, and trains once a line runs there |
+| Harbor | The strange one: Lady of Two Shores 両岸観音. The Statue of Liberty and the Kannon of Sendai in one figure | Land on her crown or in her lantern. She says at one look that two countries became one |
+
+Dropped before drawing: a cherry-tree version of the Vessel (stairs for their own sake), a round fort with a landing pad (the airport is coming), a pagoda (the bathhouse does the same and has people in it).
+
+Verdict: all ten are sketches in their real places, `src/landmarks/drafts.ts`. Alex picks. Unproven: everything, since nobody has moved through one.

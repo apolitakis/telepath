@@ -13,6 +13,8 @@ import { deflateSync } from 'node:zlib';
 import { Color, Matrix4, Vector3 } from 'three';
 import { mile, mileSigns } from '../../src/content/mile/index.ts';
 import { neighbors, taken } from '../../src/landmarks/around.ts';
+import { DRAFTS } from '../../src/landmarks/drafts.ts';
+import { outer, outside } from '../../src/landmarks/outer.ts';
 import type { Landmark } from '../../src/landmarks/catalog.ts';
 import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
 import { packed, sealed, type List } from '../../src/landmarks/pack.ts';
@@ -84,10 +86,10 @@ class Scene {
 
 /** The city around a block, as boxes with lit windows, shops, signs and street lamps. */
 function around(scene: Scene, l: Landmark): void {
-  const m = mile();
+  const far = outside(l) ? outer(l) : null, plans = far?.plans ?? [mile()], mine = far?.own ?? taken;
   const [cx, cz] = l.at;
   const near = (x0: number, z0: number, x1: number, z1: number, d: number): boolean => x1 - cx > -l.half[0] - d && x0 - cx < l.half[0] + d && z1 - cz > -l.half[1] - d && z0 - cz < l.half[1] + d;
-  for (const h of neighbors()) {
+  for (const h of far?.houses ?? neighbors()) {
     if (!near(h.x0, h.z0, h.x1, h.z1, 130)) continue;
     const grey = 0.1 + 0.1 * ((h.seed * 0.618) % 1);
     const b = [h.x0 - cx, h.z0 - cz, h.x1 - cx, h.z1 - cz];
@@ -98,17 +100,18 @@ function around(scene: Scene, l: Landmark): void {
     scene.box(b[0], 0, b[1], b[2], 4, b[3], [0.15, 0.14, 0.13], [shop, shop * 0.78, shop * 0.55]);
     if (h.tower) { const t = h.tower; scene.box(t.x - t.w / 2 - cx, h.top, t.z - t.d / 2 - cz, t.x + t.w / 2 - cx, (t.y ?? 0) + t.h, t.z + t.d / 2 - cz, [0.08, 0.085, 0.09], [0.032, 0.033, 0.032]); }
   }
-  scene.quad([-400, -0.14, 400, 400, -0.14, 400, 400, -0.14, -400, -400, -0.14, -400], [0.045, 0.045, 0.047]);
-  for (const g of m.ground) if (g.skin === 'paving' && near(g.x0, g.z0, g.x1, g.z1, 60) && !(Math.abs((g.x0 + g.x1) / 2 - cx) < 3 && Math.abs((g.z0 + g.z1) / 2 - cz) < 3)) scene.quad([g.x0 - cx, -0.02, g.z1 - cz, g.x1 - cx, -0.02, g.z1 - cz, g.x1 - cx, -0.02, g.z0 - cz, g.x0 - cx, -0.02, g.z0 - cz], [0.12, 0.118, 0.112]);
-  for (const k of m.lamps) if (near(k.x, k.z, k.x, k.z, 60)) {
+  const low = far?.sea.length ? -1.6 : -0.14;
+  scene.quad([-400, low, 400, 400, low, 400, 400, low, -400, -400, low, -400], [0.045, 0.045, 0.047]);
+  for (const m of plans) for (const g of m.ground) if (g.skin === 'paving' && near(g.x0, g.z0, g.x1, g.z1, 60) && !(Math.abs((g.x0 + g.x1) / 2 - cx) < 3 && Math.abs((g.z0 + g.z1) / 2 - cz) < 3)) scene.quad([g.x0 - cx, -0.02, g.z1 - cz, g.x1 - cx, -0.02, g.z1 - cz, g.x1 - cx, -0.02, g.z0 - cz, g.x0 - cx, -0.02, g.z0 - cz], [0.12, 0.118, 0.112]);
+  for (const m of plans) for (const k of m.lamps) if (near(k.x, k.z, k.x, k.z, 60) && !(far && mine(k.x, k.z))) {
     const a = (k.turn * Math.PI) / 180;
     const [x, z] = [k.x - cx + Math.sin(a) * 1.99, k.z - cz + Math.cos(a) * 1.99];
     const c = new Color(k.color).multiplyScalar(320);
     scene.quad([x - 0.36, 6.87, z - 0.18, x + 0.36, 6.87, z - 0.18, x + 0.36, 6.87, z + 0.18, x - 0.36, 6.87, z + 0.18], [0.1, 0.1, 0.1], [c.r, c.g, c.b]);
   }
-  for (const s of mileSigns()) {
+  for (const m of plans) for (const s of mileSigns(m)) {
     const [x, y, z] = s.at;
-    if (!near(x, z, x, z, 80) || taken(x, z)) continue;
+    if (!near(x, z, x, z, 80) || mine(x, z)) continue;
     const a = (s.yaw * Math.PI) / 180;
     const c = new Color(s.kind === 'tubes' || s.kind === 'lamps' ? s.ink : s.back).multiplyScalar(s.kind === 'paint' ? 0.2 : 1.5);
     for (const side of s.both ? [1, -1] : [1]) {
@@ -296,9 +299,9 @@ async function landmark(l: Landmark): Promise<void> {
 }
 
 /** The streets around have no baked light, only what the city's own picture of light says. */
-function ground(): void {
+function ground(of: Landmark | null = null): void {
   const m = new Mason();
-  streets(m);
+  streets(m, of);
   const lists: Record<string, readonly [List, number]> = {};
   corners(m.shape, lists, 'section0');
   const parts = [...m.parts.values()];
@@ -310,9 +313,10 @@ function ground(): void {
   parts.forEach((p, i) => { corners(p.near, lists, `part${i}`); if (p.far && p.far !== p.near) corners(p.far, lists, `part${i} far`); });
   const about: About = { sections: [{ name: 'ground', reach: 1e9, ball: [0, 0, 0, 2000] }], parts: parts.map((p) => ({ name: p.name, reach: p.reach, many: sorted.filter((c) => c.part === p.name).length, far: p.far === p.near ? 'same' : p.far ? 'own' : 'none', size: 8, mid: [0, 4, 0] })), volumes: [], movers: [], people: [] };
   const file = sealed(packed(about, lists), (b) => deflateSync(b, { level: 9 }));
-  writeFileSync('art/landmarks/streets.ktx2', file);
+  writeFileSync(`art/landmarks/streets${of ? `-${of.id}` : ''}.ktx2`, file);
   console.log(`streets: ${m.shape.index.length / 3} triangles, ${sorted.length} copies, ${(file.length / 1e6).toFixed(1)} MB`);
 }
 
 if (!names.length || names.includes('streets')) ground();
 for (const l of LANDMARKS) if (!names.length || names.includes(l.id)) await landmark(l);
+for (const l of DRAFTS) if (names.includes(l.id)) { if (!process.argv.includes('--keep') || !existsSync(`art/landmarks/streets-${l.id}.ktx2`)) ground(l); await landmark(l); }

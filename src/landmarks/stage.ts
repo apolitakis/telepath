@@ -18,6 +18,7 @@ import type { Landmark } from './catalog.ts';
 import { fetchSigns, fetchSurfaces, readLandmark } from './fetch.ts';
 import { LANDMARKS } from './landmarks.ts';
 import { field, FIELD, shared } from './material.ts';
+import { outer, TIDE } from './outer.ts';
 import { Standing, vec } from './standing.ts';
 import { FILES, STUFF, type Surface } from './surfaces.ts';
 
@@ -74,6 +75,9 @@ export class Stage {
   readonly camera = new PerspectiveCamera(70, 1, 0.08, 1500);
   readonly renderer: WebGLRenderer;
   now: Standing | null = null;
+  /** What stands here: the towers of the square mile, or one draft in a district of its own. */
+  private all: readonly Landmark[] = LANDMARKS;
+  private sea = false;
   quality: Quality = QUALITY.high;
   private readonly standing = new Map<string, Promise<Standing>>();
   private city!: ReturnType<typeof growCity>;
@@ -94,7 +98,10 @@ export class Stage {
   }
 
   /** The city and the surfaces. \`step\` hears how far it is, from 0 to 1. */
-  async open(quality: Quality, step: (much: number) => void): Promise<void> {
+  async open(quality: Quality, step: (much: number) => void, draft: Landmark | null = null): Promise<void> {
+    const place = draft ? outer(draft) : null;
+    if (draft) this.all = [draft];
+    this.sea = !!place?.sea.length;
     this.quality = quality;
     const { renderer, scene } = this;
     step(0);
@@ -102,35 +109,36 @@ export class Stage {
     shared.rain.value = growRain(renderer).texture;
     await rest();
     step(0.55);
-    const houses = [...neighbors(), ...fillers()];
-    const towers = [...TOWERS.map((t) => ({ ...t, h: allowed(t.x, t.z, t.h) })), ...houses.flatMap((h) => h.tower ?? [])];
+    const houses = place?.houses ?? [...neighbors(), ...fillers()];
+    const towers = [...(place ? [] : TOWERS.map((t) => ({ ...t, h: allowed(t.x, t.z, t.h) }))), ...houses.flatMap((h) => h.tower ?? [])];
     mileUniforms.mileOn.value = 1;
-    this.city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: Math.max(Math.abs(t.x), Math.abs(t.z)) < HALF ? 1 : 0 })), true, { photos, houses, grows: true });
+    this.city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: place || Math.max(Math.abs(t.x), Math.abs(t.z)) < HALF ? 1 : 0 })), true, { photos, houses, grows: true });
     this.city.level(quality.city);
     scene.add(this.city.object);
     for (const o of this.city.object.children) o.frustumCulled = false;
     await rest();
     step(0.75);
-    this.signs = growSignage(renderer, mileSigns().filter((s) => !taken(s.at[0], s.at[2])));
+    this.signs = growSignage(renderer, place ? place.plans.flatMap((p) => mileSigns(p)).filter((s) => !place.own(s.at[0], s.at[2], 5)) : mileSigns().filter((s) => !taken(s.at[0], s.at[2])));
     scene.add(this.signs.object);
-    const spills = LANDMARKS.flatMap((l) => l.spills.map(([at, yaw, wide, high, color, much]) => ({ at: new Vector3(at[0] + l.at[0], at[1], at[2] + l.at[1]), yaw, wide, high, color: new Color(color).multiplyScalar(much), both: false })));
+    const spills = this.all.flatMap((l) => l.spills.map(([at, yaw, wide, high, color, much]) => ({ at: new Vector3(at[0] + l.at[0], at[1], at[2] + l.at[1]), yaw, wide, high, color: new Color(color).multiplyScalar(much), both: false })));
     // The rest of the city, as far as one can see it through the smog, as boxes with lit windows.
-    const light = new CityLight(renderer, 4096), far = new FarCity(renderer), [ci, cj] = tileAt(0, 0);
-    light.add(mile(), [...this.signs.lamps, ...spills], { shines: [] } as unknown as Area);
+    const light = new CityLight(renderer, 4096), far = new FarCity(renderer), [ci, cj] = draft ? tileAt(...draft.at) : tileAt(0, 0);
+    if (place) place.plans.forEach((p, i) => light.add(p, i ? [] : [...this.signs.lamps, ...spills], { shines: [] } as unknown as Area));
+    else light.add(mile(), [...this.signs.lamps, ...spills], { shines: [] } as unknown as Area);
     const plans = [];
     for (let j = cj - 6; j <= cj + 6; j++) for (let i = ci - 6; i <= ci + 6; i++) {
       const id = landAt(i, j);
       if (id === 'sea' || id === 'mile') continue;
       const { plan } = tile(i, j)!;
-      far.add(i, j, id, plan);
+      if (!place?.plans.includes(plan)) far.add(i, j, id, plan);
       plans.push(plan);
     }
     light.widen([mile(), ...plans]);
-    light.update(new Vector3());
+    light.update(draft ? new Vector3(draft.at[0], 0, draft.at[1]) : new Vector3());
     scene.add(far.group);
     await rest();
     step(0.85);
-    this.streets = await this.read({ ...LANDMARKS[0], id: 'streets', at: [0, 0] });
+    this.streets = await this.read({ ...LANDMARKS[0], id: draft ? `streets-${draft.id}` : 'streets', at: [0, 0] });
     scene.add(this.streets.group);
     shared.mirror.value = this.under.texture;
     this.finish = new Finish(renderer, { parts: AIR, uniforms: { ...mileUniforms, ...this.air.uniforms } });
@@ -172,7 +180,7 @@ export class Stage {
   }
   /** Brings in the others, one after the other, so that the skyline fills up while one looks around. */
   async rest(): Promise<void> {
-    for (const l of LANDMARKS) await this.load(l, () => {}).then(rest, () => {});
+    for (const l of this.all) await this.load(l, () => {}).then(rest, () => {});
   }
 
   /** Goes to a landmark: its light, and pictures of what its windows and floors mirror. */
@@ -216,7 +224,7 @@ export class Stage {
     const l = this.now!.of;
     const p = new Vector3(eye.x - l.at[0], eye.y, eye.z - l.at[1]);
     const inside = l.rooms.findIndex(({ lo, hi }) => p.x > lo[0] && p.x < hi[0] && p.y > lo[1] && p.y < hi[1] && p.z > lo[2] && p.z < hi[2]);
-    const levels = [0, -0.12, ...l.rooms.filter(({ lo, hi }) => p.x > lo[0] - 6 && p.x < hi[0] + 6 && p.z > lo[2] - 6 && p.z < hi[2] + 6).flatMap((r) => r.floors)].filter((y) => y < p.y);
+    const levels = [...(this.sea ? [TIDE] : [0, -0.12]), ...l.rooms.filter(({ lo, hi }) => p.x > lo[0] - 6 && p.x < hi[0] + 6 && p.z > lo[2] - 6 && p.z < hi[2] + 6).flatMap((r) => r.floors)].filter((y) => y < p.y);
     shared.mirrorY.value = levels.length ? Math.max(...levels) : -1e9;
     if (inside < 0) { if (Math.abs(p.y) > 0 && shared.roomAt.value.w && !l.rooms.some((r) => near(p, r))) shared.roomAt.value.w = 0; return; }
     const key = `${l.id} ${inside}`;
@@ -264,9 +272,9 @@ export class Stage {
     this.city.update(seconds);
     this.signs.update(seconds);
     this.streets.look(eye, null, this.quality.reach, seconds);
-    for (const l of LANDMARKS) void this.standing.get(l.id)?.then((s) => s.look(eye, null, this.quality.reach, seconds), () => {});
+    for (const l of this.all) void this.standing.get(l.id)?.then((s) => s.look(eye, s === this.now ? seen : null, this.quality.reach, seconds, level), () => {});
     if (level > -100) this.reflect(level);
-    for (const l of this.shown()) l.look(eye, l === now ? seen : null, this.quality.reach, seconds);
+    for (const l of this.shown()) l.look(eye, l === now ? seen : null, this.quality.reach, seconds, level);
     this.finish.draw(scene, camera, seconds);
     void renderer;
   }

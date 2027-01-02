@@ -633,11 +633,14 @@ export class View {
       else wet.wetOn.value = 0;
       wardrobe.settle(ROOM[this.settings.pictures], first || this.still);
       stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
+      // The second picture has just worked out where everything stands, and nothing has moved since.
+      this.scene.matrixWorldAutoUpdate = !mirrors;
     }
     // From a few districts away the crossing is its towers, which are drawn with the city's. What mirrors it still needs the rest.
     const away = !!stage.area.mile && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
     if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = false;
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
+    this.scene.matrixWorldAutoUpdate = true;
     if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = true;
   }
 }

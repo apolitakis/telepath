@@ -107,7 +107,7 @@ How the files are packed:
 - Nearly all pictures in models are AVIF. Cars, hydrants and loose parts of guns followed on 2 January, mask and all, which saved 2.9 MB. Three bought models (`umbrella`, `plant-low`, `plant-tall`) stay WebP, since `tools/forge/lighter.py` makes them no smaller. Walls and ground are AVIF too, two pictures in one model file without shapes (`tools/surfaces.py`), since the page refuses AVIF files of their own. That saved 8 MB
 - Corners in models go by steps of an eighth of a millimeter (`COARSE` in `tools/pack.ts`), except in hands and guns. Before that it was a sixteenth, which took 3 MB more
 
-**Manhattan has a page of its own**, https://claude.ai/artifact/Td6AkgX6r6PtEnz3EvJfRe, and only the thread "Scope a Manhattan recreation" updates it. `PAGE=manhattan npx vite build` builds it, without what only the other city needs, and `node tools/manhattan/try.ts` opens that build as a player would and names missing files.
+**Manhattan has a page of its own**, https://claude.ai/artifact/Td6AkgX6r6PtEnz3EvJfRe, public since Alex shared it on 2 January, and only the thread "Scope a Manhattan recreation" updates it. `PAGE=manhattan npx vite build` builds it, without what only the other city needs, and `node tools/manhattan/try.ts` opens that build as a player would and names missing files.
 
 ## Not verified
 

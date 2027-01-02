@@ -8,6 +8,7 @@ import type { Ground } from './craters.ts';
 import type { FarCity } from './far-city.ts';
 import type { CityLight } from './mile-light.ts';
 import type { MileStreets } from './mile-streets.ts';
+import type { Shore } from './shore.ts';
 import { signageIn } from './signage.ts';
 import type { Traffic } from './traffic.ts';
 
@@ -30,7 +31,7 @@ export class CityStream {
   readonly group = new Group();
   private readonly renderer: WebGLRenderer;
   private readonly area: Area;
-  private readonly parts: { city: City; streets: MileStreets; traffic: Traffic; light: CityLight; far: FarCity };
+  private readonly parts: { city: City; streets: MileStreets; traffic: Traffic; light: CityLight; far: FarCity; shore: Shore };
   private readonly near = new Map<number, Near>();
   private readonly signs = new Set<(seconds: number) => void>();
   private readonly own: Ground;
@@ -45,7 +46,7 @@ export class CityStream {
   constructor(renderer: WebGLRenderer, area: Area, parts: CityStream['parts'], ground: Mesh) {
     [this.renderer, this.area, this.parts] = [renderer, area, parts];
     this.own = ground.userData.ground as Ground;
-    this.group.add(parts.far.group);
+    this.group.add(parts.far.group, parts.shore.group);
     for (let j = 0; j < TILES; j++) for (let i = 0; i < TILES; i++) if (!['sea', 'mile'].includes(landAt(i, j))) this.later.push([i, j]);
   }
 
@@ -65,6 +66,7 @@ export class CityStream {
     for (const step of this.signs) step(seconds);
     this.parts.light.update(eye);
     this.parts.far.update(eye, seconds);
+    this.parts.shore.update(eye, level, seconds);
     this.parts.streets.update(eye, seen, wet, level, seconds, time);
   }
 
@@ -77,6 +79,7 @@ export class CityStream {
   /** Builds everything that is wanted right now, near and far. For pictures, and behind a loading bar. */
   finish(eye: Vector3, level: number): void {
     this.tend(eye, level, 1e6);
+    this.parts.shore.update(eye, level, 0, true);
   }
 
   /** Builds on what stands around a place for some milliseconds, for a journey there behind a loading bar. Says how many tiles are left. */

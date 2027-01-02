@@ -14,7 +14,7 @@ export function spansOver(m: Kit, r: River): void {
     // From bank to bank on each side of the street.
     const ends = [-1, 1].map((s) => { let [a, b] = [x, x]; while (shore(a, z + s * LINE) < 0.2 && x - a < 140) a--; while (shore(b, z + s * LINE) < 0.2 && b - x < 140) b++; return [a, b] as const; });
     // Where the river runs along the street, its quay begins in the middle of the bridge, and people walk off it there.
-    if ((r.id === 'sumi' && z === -3600) || (r.id === 'iron' && z === -3200)) continue;
+    if ((r.id === 'sumi' && (z === -3600 || z === -2400)) || (r.id === 'iron' && z === -3200)) continue;
     const kind = (r.id === 'sumi' ? ['arch', 'bare', 'stays', 'frame', 'arch', 'stays'] : ['frame', 'bare', 'frame', 'arch'])[n % (r.id === 'sumi' ? 6 : 4)];
     const color = r.id === 'iron' ? [0x6e3a28, 0x4a5458, 0x5c5a50][n % 3] : [0x8f9a9e, 0x5a7a80, 0x9a4a34, 0xa4a6a0][n % 4];
     if (kind === 'arch') arches(m, z, ends, color);

@@ -3,13 +3,12 @@ import type { Name } from '../../mile/names.ts';
 import type { Rect } from '../../mile/plan.ts';
 import { dice } from '../../mile/tower.ts';
 import { CITY_HALF, TILE } from '../districts.ts';
-import { CAUSEWAY, causeway, field, GATE, gateX, hall, ISLAND, markings } from './airport.ts';
-import { docks, WALLS, YARD } from './docks.ts';
+import { ASPHALT, BUSY, CARPARKS, CAUSEWAY, causeway, field, GATE, gateX, GRASS, hall, ISLAND, markings } from './airport.ts';
+import { docks, LANES, WALLS, YARD } from './docks.ts';
 import { Kit } from './kit.ts';
 import { barge, houseboat, HUB, lighthouse, LIGHTS, SEA, seaGate, wheelFeet, windmill, type Light, airliner } from './models.ts';
 import { spansOver } from './spans.ts';
 import { RIVERS, course, walkOf } from '../rivers.ts';
-import { BUSY } from './airport.ts';
 
 /** What stands along the sea and in the rivers, piece by piece. docs/WORLD.md, Water, says what it is for. */
 export interface Region {
@@ -56,6 +55,15 @@ const all: Region[] = [
   ...BEACONS.map((b, k): Region => ({ id: `light ${k}`, at: [b.x - 45, b.z - 45, b.x + 45, b.z + 45], build: (m) => void m.at(b.x, 0, b.z, 0, () => lighthouse(m, b.kind, k * 31 + 5)) })),
   { id: 'hall', at: [ISLAND[0], 3000, ISLAND[2], 3260], build: hall },
   { id: 'field', at: ISLAND, build: field },
+  // Seen from afar the ground isn't built yet, and this lies there instead. It is a little lower than the real one.
+  { id: 'sheet', at: ISLAND, build: (m) => {
+    const lay = ([x0, z0, x1, z1]: Rect, y: number): unknown => m.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]);
+    for (const r of [ISLAND, YARD]) for (let x = r[0]; x < r[2]; x += TILE) for (let z = r[1]; z < r[3]; z += TILE) m.use('concrete', 0x5c5c57) && lay([x, z, x + TILE, z + TILE], -0.4);
+    m.use('paint', 0x232425);
+    for (const r of [...ASPHALT, ...LANES, ...CARPARKS]) lay(r, -0.3);
+    m.use('rock', 0x2a3018);
+    for (const r of GRASS) lay(r, -0.3);
+  } },
   { id: 'markings', at: ISLAND, build: markings, flat: true },
   { id: 'causeway', at: CAUSEWAY, build: causeway },
   // Planes that stay at their gates for the night.

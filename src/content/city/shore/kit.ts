@@ -28,6 +28,10 @@ export class Kit {
   private paint: [r: number, g: number, b: number, stuff: number] = [128, 128, 128, 0];
   private where = { x: 0, y: 0, z: 0, sin: 0, cos: 1 };
 
+  /** Forgets the shape once the card has it. What is solid stays. */
+  drop(): void {
+    for (const list of [this.position, this.normal, this.color, this.uv, this.index]) list.length = 0;
+  }
   use(stuff: Stuff, color: number): this {
     this.paint = [(color >> 16) & 255, (color >> 8) & 255, color & 255, STUFF.indexOf(stuff)];
     return this;

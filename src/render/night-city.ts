@@ -15,6 +15,7 @@ import { CityStream } from './city-stream.ts';
 import { cityWater } from './water.ts';
 import { FarCity } from './far-city.ts';
 import { MileStreets } from './mile-streets.ts';
+import { Shore } from './shore.ts';
 import { growSignage } from './signage.ts';
 import { spills } from './lots.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
@@ -89,7 +90,7 @@ export class NightCity {
       for (const steps = streets.add(around); !steps.next().done;);
       light.add(around, [...many.lamps, ...spills()], area);
       light.widen([around]);
-      this.stream = new CityStream(renderer, area, { city, streets, traffic: this.traffic, light, far }, ground);
+      this.stream = new CityStream(renderer, area, { city, streets, traffic: this.traffic, light, far, shore: new Shore(renderer) }, ground);
       this.ground = this.stream.ground;
       this.lights = new Lights();
       this.group.add(ground, many.object, streets.group, this.stream.group, this.lights.object, cityWater(area));

@@ -513,3 +513,15 @@ Alex asked for very light aviation readouts beside the minimap, a small version 
 | The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
 
 With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment
+
+## Round 34: what does running out feel like?
+
+Alex asked for health, for powers that go on without Focus, and for an end that loses the connection.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| The body pays | Press again with an empty ring, and the power is weaker and takes health | **Keep.** It's what Alex asked for, and it turns the last meter of every flight into a choice |
+| The color pays | Without Focus your powers take the color out of the street around you, and it stays gray for a while | Waiting. It fits the story, but it costs the city and not you |
+| The line pays | The strange one: every blow and every strain breaks up the picture a little, so you learn what the end looks like before it comes | **Keep,** small. Half a second after a hard blow, and every few seconds when you are nearly gone |
+
+Unproven until Alex plays: whether health without Focus is a temptation or only a mistake one makes

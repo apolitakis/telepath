@@ -40,6 +40,8 @@ export type PieceKind =
   | 'hoops' | 'fence' | 'flood' | 'nets' | 'bathhouse' | 'quarter' | 'rail' | 'plot' | 'shed' | 'table' | 'figure' | 'hedge' | 'parasol' | 'path';
 /** Something in a place. At turn 0 it looks south. `w`, `d` and `h` are how wide, deep and high it is, in meters. */
 export interface Piece { kind: PieceKind; x: number; z: number; y: number; turn: number; w: number; d: number; h: number; seed: number }
+/** What only stands in places, so that it is there when one comes up outside the mile. */
+export const IN_PLACES = ['wishes', 'basin', 'lottery', 'crepes', 'fortune', 'busker', 'photobooth1', 'foodtable1', 'foodtable2', 'amps', 'massage'];
 export interface Place { theme: Theme; at: Rect; pieces: readonly Piece[]; props: readonly Prop[]; lamps: readonly Lamp[]; /** Where grass grows. */ lawns: readonly Rect[] }
 
 type Part = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
@@ -112,6 +114,8 @@ function plan({ at, seed, theme }: Open): Place {
   let n = 0;
   const add = (kind: PieceKind, x: number, z: number, [pw, pd, ph]: readonly [number, number, number], turn = 0, y = 0): void => void pieces.push({ kind, x, z, y, turn, w: pw, d: pd, h: ph, seed: seed * 31 + n++ });
   const prop = (file: string, x: number, z: number, turn = 0, size = 1): void => void props.push({ file, at: [x, 0, z], turn, size });
+  /** Side by side from `x` to the east, `every` meters apart. Newer models look at -z and older ones at +z, so `turn` is the model's own. */
+  const row = (files: readonly string[], x: number, z: number, turn: number, every = 1.2): void => files.forEach((f, i) => { if (f) prop(f, x + i * every, z, turn); });
   const lamp = (x: number, z: number, turn: number, color = WARM): void => void lamps.push({ x, z, turn, color });
   const free = (x: number, z: number, r: number): boolean => x > x0 + 1.6 && x < x1 - 1.6 && z > z0 + 1.6 && z < z1 - 1.6 && pieces.every((p) => {
     const turned = p.turn % 180 !== 0;
@@ -123,7 +127,7 @@ function plan({ at, seed, theme }: Open): Place {
     for (let i = 0; i < many; i++) {
       const [x, z] = [x0 + 2.5 + rnd() * (w - 5), z0 + 2.5 + rnd() * (d - 5)];
       const kind = kinds[Math.floor(rnd() * kinds.length)];
-      if (!free(x, z, 2) || ways(x, z) || props.some((p) => p.file === 'tree' && Math.hypot(p.at[0] - x, p.at[2] - z) < 4)) continue;
+      if (!free(x, z, 2) || ways(x, z) || props.some((p) => Math.hypot(p.at[0] - x, p.at[2] - z) < (p.file === 'tree' ? 4 : 1.8))) continue;
       if (kind === 'tree') prop('tree', x, z, Math.floor(rnd() * 360), 0.9 + rnd() * 0.5);
       else add(kind, x, z, kind === 'cherry' ? [2.4, 2.4, 4.6 + rnd() * 1.6] : [1.8, 1.8, 4 + rnd() * 2.4], Math.floor(rnd() * 4) * 90);
     }
@@ -144,6 +148,10 @@ function plan({ at, seed, theme }: Open): Place {
       for (const [a, b] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3], [0, -0.32], [0, 0.32]]) add('toro', cx + a * w, cz + b * d, [0.9, 0.9, 1.9]);
       add('hall', cx, z0 + 9, [9, 6, 5.5]);
       lawns.push([x0 + 1.5, z0 + 1.5, cx - w * 0.3, z1 - 1.5], [cx + w * 0.3, z0 + 1.5, x1 - 1.5, z1 - 1.5]);
+      // Wishes and stone men beside the hall, tea from a machine where nobody sees it from the bridge.
+      prop('wishes', cx - 8, z0 + 11, 180); prop('basin', cx + 7, z0 + 13, 180);
+      for (let i = 0; i < 5; i++) prop('jizo', cx + 9 + i * 1.1, z0 + 8, 180);
+      row(['vending', 'vending'], cx - 14, z0 + 2.4, 0);
       trees(70, ['pine', 'cherry', 'pine', 'tree'], (x, z) => ((x - cx) / (w * 0.31)) ** 2 + ((z - cz) / (d * 0.29)) ** 2 < 1 || Math.abs(x - cx) < 2);
       for (const k of [-1, 1]) for (const m of [-1, 1]) prop('bench', cx + k * 6, cz + m * d * 0.33, m < 0 ? 0 : 180);
       corners(WARM);
@@ -161,7 +169,10 @@ function plan({ at, seed, theme }: Open): Place {
         add('hall', cx + k * w * 0.31, z0 + d * 0.34, [7, 6, 5], k > 0 ? 270 : 90);
       }
       add('basin', cx + 9, z0 + d * 0.48, [3, 2, 0.9]);
-      for (let i = 0; i < 3; i++) add('fence', cx - 12 - i * 3.2, z0 + d * 0.5, [2.8, 0.1, 1.9]);
+      for (let i = 0; i < 4; i++) prop('wishes', cx - 9 - i * 2.9, z0 + d * 0.5, 180);
+      for (let i = 0; i < 9; i++) prop('jizo', cx + 13 + i * 1.1, z0 + d * 0.48, 180); lamp(cx - 13.5, z0 + d * 0.5 + 3.6, 180, PAPER); lamp(cx + 17.4, z0 + d * 0.48 + 3.6, 180, PAPER);
+      for (const k of [-1, 1]) { prop('kadomatsu', cx + k * 4.6, south, 0); prop('kadomatsu', cx + k * 3, z0 + d * 0.2 + 7, 0); }
+      prop('fortune', cx + 9, south - 3, 180); prop('lottery', cx - 9, south - 3, 180);
       lawns.push([x0 + 1.5, cz, cx - 7, z1 - 1.5], [cx + 7, cz + 8, x1 - 1.5, z1 - 1.5]);
       trees(64, ['pine', 'tree', 'tree', 'cherry'], (x) => Math.abs(x - cx) < 6);
       corners(PAPER);
@@ -174,6 +185,9 @@ function plan({ at, seed, theme }: Open): Place {
       add('basin', cx + 4, cz + d * 0.1, [2.4, 2.4, 1.2]);
       for (let i = 0; i < 8; i++) for (const k of [-1, 1]) add('toro', cx + k * 3.6, z1 - 14 - i * 3.4, [0.8, 0.8, 2]);
       lawns.push([x0 + 1.5, cz + 6, cx - 7, z1 - 1.5], [cx + 8, cz + 6, x1 - 1.5, z1 - 1.5]);
+      for (let i = 0; i < 3; i++) prop('wishes', cx + 8 + i * 2.9, cz + d * 0.1, 180);
+      for (let i = 0; i < 11; i++) prop('jizo', cx - w * 0.2 - 5.5 + i * 1.1, cz - d * 0.14 + 9.5, 180); lamp(cx - w * 0.2, cz - d * 0.14 + 13, 180);
+      for (const k of [-1, 1]) prop('kadomatsu', cx + k * 8.5, z1 - 3, 0);
       trees(54, ['pine', 'cherry', 'tree'], (x, z) => Math.abs(x - cx) < 5 && z > z0 + d * 0.3);
       corners(WARM);
       break;
@@ -188,6 +202,9 @@ function plan({ at, seed, theme }: Open): Place {
       for (let i = 0; i < 6; i++) add('table', cx + w * 0.3 + (i % 3) * 3 - 3, cz - 2.6 + Math.floor(i / 3) * 5.2, [1, 1, 0.8]);
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; if (i % 3) prop('bench', cx + Math.cos(a) * 12.5, cz + Math.sin(a) * 12.5, Math.round(-90 - (a * 180) / Math.PI)); }
       for (const k of [-1, 1]) add('stall', cx + k * 10.5, z0 + 7, [2.6, 2, 2.6], 0);
+      // Somebody plays before the basin, and there is something sweet on the way out.
+      prop('busker', cx - 6, cz + 15.5, 180); lamp(cx - 8.4, cz + 17.5, 180); prop('crepes', cx + 10, z1 - 6, 180); prop('fortune', cx - 11, z1 - 6, 180);
+      prop('mangashelf', cx + w * 0.3 - 4.6, cz, 90); row(['vending', 'vending', 'capsules', 'bin'], cx - 1.8, z0 + 2.4, 0);
       trees(80, ['tree', 'tree', 'cherry'], (x, z) => Math.hypot(x - cx, z - cz) < 14 || cross(4)(x, z));
       corners(WARM);
       for (const [a, b] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) lamp(cx + a, cz + b, a < 0 ? 90 : -90);
@@ -201,6 +218,11 @@ function plan({ at, seed, theme }: Open): Place {
       add('octopus', cx + w * 0.38, z1 - 12, [9, 9, 5]);
       add('clock', cx + 4, cz + 5, [1.4, 1.4, 6]);
       for (let i = 0; i < 6; i++) add('parasol', cx + w * 0.34 + (i % 2) * 4, cz - 4 + Math.floor(i / 2) * 4.2, [2.6, 2.6, 2.6]);
+      // What eats small change: claws, capsules, moles to ride, and a booth that takes the picture afterwards.
+      row(['crane', 'crane', 'crane', 'capsules', 'capsules', 'vending'], cx + 8, cz + 9, 0);
+      for (let i = 0; i < 4; i++) prop('moleride', cx + 8 + i * 2, cz + 14, 160 + i * 15);
+      prop('photobooth1', cx - 2, cz + 9, 180); prop('photobooth2', cx - 4.4, cz + 9, 180); prop('lottery', cx - 8, cz + 9, 180); prop('crepes', cx - 12, cz + 9, 180);
+      for (let i = 0; i < 5; i++) prop(i % 2 ? 'foodtable1' : 'foodtable2', cx - 12 + i * 3, cz + 13.5, i * 37);
       trees(40, ['tree', 'cherry'], (_, z) => z > z1 - 18);
       corners(0xffb6d8);
       break;
@@ -222,6 +244,9 @@ function plan({ at, seed, theme }: Open): Place {
       for (let i = 0; i < 2; i++) { add('quarter', cx + 13, z1 - 10 - i * 14, [10, 4, 2.2], i ? 0 : 180); }
       add('rail', cx + 13, z1 - 17, [5, 0.2, 0.6]);
       lawns.push([cx + 22, z1 - 30, x1 - 1.5, z1 - 1.5]);
+      row(['vending', 'vending', 'vending', 'bin'], cx + 2, z0 + 2.4, 0);
+      for (let i = 0; i < 3; i++) prop('bench', cx + 2.6, z0 + 11 + i * 6, 90);
+      prop('moleride', x0 + 36, z1 - 8, 200); prop('moleride', x0 + 38, z1 - 8, 160);
       trees(40, ['tree', 'cherry'], (_, z) => z < z1 - 32);
       corners(COLD);
       break;
@@ -235,7 +260,13 @@ function plan({ at, seed, theme }: Open): Place {
           add('stall', x0 + (w - many * (wide + 0.9)) / 2 + (i + 0.5) * (wide + 0.9), z + k * 3.2, [wide, 2.2, 2.7], k < 0 ? 0 : 180);
         }
         for (let i = 0; i < many; i += 2) { const x = x0 + 2 + (i + 0.5) * (w / many) * 0.96; string(x, z - 3, Math.min(x1 - 1, x + 3), Math.min(z1 - 1, z + 3), 4.3); }
-        for (let i = 0; i < many; i += 3) prop('beertable', x0 + 4 + i * (wide + 0.9), z, Math.floor(rnd() * 360));
+        for (let i = 0; i < many; i += 3) {
+          const [x, seat] = [x0 + 4 + i * (wide + 0.9), Math.floor(rnd() * 360)];
+          // Something to eat at, a claw machine, or somebody who reads a hand.
+          prop((['beertable', 'foodtable1', 'beertable', 'fortune'] as const)[(i / 3 + r) % 4], x, z, seat);
+          for (let m = 0; m < 3; m++) { const a = ((seat + m * 120) * Math.PI) / 180; if ((i / 3 + r) % 2 === 0) prop('stool', x + Math.cos(a) * 0.95, z + Math.sin(a) * 0.95, m * 40); }
+          if (i + 2 < many && i % 2) prop('crane', x + wide + 0.9, z, r % 2 ? 0 : 180);
+        }
       }
       lamp(x0 + 2, z0 + 2, 0); lamp(x1 - 2, z1 - 2, 180);
       break;
@@ -245,6 +276,8 @@ function plan({ at, seed, theme }: Open): Place {
       for (let i = 0; i < 4; i++) for (const k of [-1, 1]) { add('toro', cx + k * 5, cz + 6.5 + i * 3.6, [0.8, 0.8, 2]); add('stall', cx + k * 12.5, cz + 4 + i * 4, [3.2, 2.2, 2.7], k < 0 ? 90 : 270); }
       for (let i = 0; i < 4; i++) string(cx - 10, cz + 5 + i * 4, cx + 10, cz + 5 + i * 4, 5);
       add('basin', cx - 9, cz - 11, [3, 2, 0.9]);
+      for (const k of [-1, 1]) { prop('kadomatsu', cx + k * 2.6, cz + 4.6, 0); prop('jizo', cx + k * 8.5, cz + 2.2, 180); }
+      prop('wishes', cx + 9, cz - 11, 180); if (free(cx - 7.5, cz + 16, 0.5)) prop('lottery', cx - 7.5, cz + 16, 180);
       trees(26, ['cherry', 'pine'], (x) => Math.abs(x - cx) < 5);
       corners(PAPER);
       break;
@@ -254,6 +287,9 @@ function plan({ at, seed, theme }: Open): Place {
       for (const k of [-1, 1]) add('toro', cx + k * 4.5, z0 + d * 0.38 + 9, [0.8, 0.8, 2]);
       for (let i = 0; i < 3; i++) prop('bicycle', cx + 7 + i * 1.1, z0 + d * 0.38 + 8, 90);
       prop('vending', cx - 8, z0 + d * 0.38 + 6.6, 0); prop('vending', cx - 9.2, z0 + d * 0.38 + 6.6, 0);
+      // Where one waits for those who take longer.
+      row(['lockers', 'lockers'], cx + 7.4, z0 + d * 0.38 + 6.6, 0, 1.6); prop('umbrellarack', cx + 3.4, z0 + d * 0.38 + 7, 180);
+      prop('massage', cx - 10.6, z0 + d * 0.38 + 7.2, 180); prop('bench', cx - 6, z0 + d * 0.38 + 9.4, 0); prop('basin', cx + 4.6, z0 + d * 0.38 + 11, 180);
       trees(18, ['pine', 'tree'], (x) => Math.abs(x - cx) < 4);
       corners(WARM);
       break;
@@ -267,12 +303,14 @@ function plan({ at, seed, theme }: Open): Place {
       for (const k of [-1, 1]) add('flood', cx + k * (w / 2 - 3), cz, [0.6, 0.6, 10], k < 0 ? 90 : 270);
       add('fence', x0 + 1, cz, [d - 6, 0.1, 3], 90);
       for (let i = 0; i < 3; i++) prop('bench', x1 - 2.4, cz - 8 + i * 5, -90);
+      prop('amps', x1 - 2.2, cz + 8.5, 90); row(['vending', 'capsules'], x0 + 3, z1 - 9, 180); prop('bin', x1 - 2.4, cz - 10, -90);
       corners(COLD);
       break;
     }
     case 'batting': {
       add('nets', cx, cz, [w - 5, d - 5, 16]);
       prop('vending', cx - 3, z1 - 2.4, 0); prop('vending', cx - 4.2, z1 - 2.4, 0);
+      row(['crane', 'capsules', 'bin'], cx + 2, z1 - 2, 0); prop('bench', cx - 7, z1 - 1.8, 180);
       lamp(x0 + 2, z1 - 1.5, 90, COLD); lamp(x1 - 2, z1 - 1.5, -90, COLD);
       break;
     }
@@ -281,6 +319,7 @@ function plan({ at, seed, theme }: Open): Place {
       for (const k of [-1, 1]) { add('basin', cx + k * 9, cz, [5, 9, 1.4]); for (const m of [-1, 1]) add('hedge', cx + k * 9, cz + m * 9, [7, 1.1, 0.8]); }
       for (let i = 0; i < 6; i++) add('parasol', cx - 7.5 + i * 3, z0 + 6, [2.6, 2.6, 2.6]);
       for (const m of [-1, 1]) for (const k of [-1, 1]) prop('bench', cx + k * 3.4, cz + m * 4.6, m < 0 ? 0 : 180);
+      prop('busker', cx, cz + 7.5, 180); prop('crepes', cx + 5, z1 - 3, 180); prop('waiting', cx - 5, z1 - 3, 180);
       trees(24, ['tree', 'cherry'], cross(4));
       corners(WARM);
       break;
@@ -292,6 +331,7 @@ function plan({ at, seed, theme }: Open): Place {
       for (const [x, z, len, turn] of [[cx, z0 + 1, w - 2, 0], [cx - 2, z1 - 1, w - 6, 0], [x0 + 1, cz, d - 2, 90], [x1 - 1, cz, d - 2, 90]] as const) add('fence', x, z, [len, 0.1, 4], turn);
       for (const k of [-1, 1]) add('flood', cx + k * (w / 2 - 1.8), cz + k * (d / 2 - 1.8), [0.6, 0.6, 9], k < 0 ? 90 : 270);
       prop('bench', x0 + 2.2, cz, 90); prop('bin', x0 + 2.2, cz + 1.6, 90);
+      prop('vending', x0 + 1.5, cz - 2.2, 90); prop('amps', x0 + 2, cz + 4, -90);
       lamp(x1 - 2, z1 - 2, 180, COLD);
       break;
     }
@@ -303,6 +343,7 @@ function plan({ at, seed, theme }: Open): Place {
       add('seesaw', cx + 2, z1 - 4, [3, 0.6, 0.7]);
       add('fence', x0 + 0.8, cz, [d - 3, 0.1, 1.2], 90); add('fence', x1 - 0.8, cz, [d - 3, 0.1, 1.2], 90);
       for (const k of [-1, 1]) prop('bench', cx + k * 4, z0 + 1.6, 0);
+      for (const [i, x] of [cx + 5.4, cx + 7.2, cx - 1.4].entries()) if (free(x, z1 - 2.6, 0.7)) prop('moleride', x, z1 - 2.6, 165 + i * 15); prop('capsules', cx, z0 + 1.2, 0);
       trees(14, ['tree', 'cherry']);
       lamp(x0 + 2, z0 + 2, 0); lamp(x1 - 2, z1 - 2, 180);
       break;
@@ -312,6 +353,8 @@ function plan({ at, seed, theme }: Open): Place {
       add('shed', x1 - 3, z0 + 1.9, [3, 2, 2.4]);
       add('fence', cx - w / 4 - 0.8, z1 - 0.8, [w / 2 - 2.6, 0.1, 2], 0); add('fence', cx + w / 4 + 0.8, z1 - 0.8, [w / 2 - 2.6, 0.1, 2], 0);
       string(x0 + 2, z0 + 3, x1 - 2, z1 - 3, 3.8); string(x1 - 2, z0 + 4, x0 + 2, z1 - 3, 3.7);
+      // What grows here belongs to everybody, and so do the fridge and the books.
+      prop('fridge', x1 - 5.4, z0 + 1.6, 180); prop('mangashelf', x1 - 6.6, z0 + 1.3, 0); prop('beertable', cx, cz, 20); prop('stool', cx + 0.3, cz + 0.95, 0); prop('stool', cx - 0.3, cz - 0.95, 50);
       trees(6, ['tree']);
       lamp(cx, z1 - 2, 180);
       break;
@@ -321,6 +364,7 @@ function plan({ at, seed, theme }: Open): Place {
       add('hedge', cx, z0 + 2.2, [w * 0.6, 1, 0.9]); add('hedge', cx, z1 - 2.2, [w * 0.3, 1, 0.9]);
       for (const k of [-1, 1]) for (const m of [-1, 0, 1]) prop('bench', cx + k * (w / 2 - 2.2), cz + m * 4, k < 0 ? 90 : -90);
       add('stall', x1 - 4.5, z1 - 4, [2.4, 2, 2.6], 180);
+      prop('mangashelf', cx - w * 0.3 - 1.4, z0 + 2.2, 0); prop('vending', cx + w * 0.3 + 1.4, z0 + 2, 0);
       trees(16, ['tree']);
       corners(WARM);
       break;
@@ -329,6 +373,8 @@ function plan({ at, seed, theme }: Open): Place {
       for (let i = 0; i < 9; i++) add('torii', cx, z1 - 2 - i * 1.25, [2.8, 0.35, 3.2]);
       add('hall', cx, z0 + 4.6, [5.4, 4.4, 4.4]);
       for (const k of [-1, 1]) { add('fox', cx + k * 2.5, z0 + 9, [0.8, 1.1, 1.9]); add('toro', cx + k * 3, z1 - 3, [0.7, 0.7, 1.8]); }
+      prop('wishes', Math.max(x0 + 1.8, cx - 5), z0 + 7, 150); for (let i = 0; i < 4; i++) if (free(cx + 4 + i, z0 + 7, 0)) prop('jizo', cx + 4 + i, z0 + 7, 180);
+      for (const k of [-1, 1]) if (d > 14) prop('kadomatsu', cx + k * 2.1, z1 - 1.6, 0);
       trees(20, ['pine', 'cherry', 'tree'], (x) => Math.abs(x - cx) < 3.4);
       lamp(x0 + 2, z1 - 2, 90, PAPER);
       break;
@@ -336,6 +382,7 @@ function plan({ at, seed, theme }: Open): Place {
     case 'fountain': {
       add('basin', cx, cz, [9, 9, 2.6]);
       for (const [x, z, turn] of [[cx, cz - 7, 180], [cx, cz + 7, 0], [cx - 7, cz, 270], [cx + 7, cz, 90]] as const) if (free(x, z, 0.5)) prop('bench', x, z, turn);
+      prop('crepes', x1 - 3.4, z1 - 3.2, 180); prop('mangashelf', x0 + 2, z0 + 2, 45);
       trees(20, ['tree', 'cherry'], cross(3));
       corners(WARM);
       break;
@@ -343,6 +390,7 @@ function plan({ at, seed, theme }: Open): Place {
     case 'figure': {
       add('figure', cx, cz, [3, 3, 8]);
       for (const k of [-1, 1]) for (const m of [-1, 1]) { add('hedge', cx + k * 5.5, cz + m * 5.5, [4, 1, 0.8]); prop('bench', cx + k * 4, cz + m * 4.2, m < 0 ? 180 : 0); }
+      prop('waiting', cx, z1 - 2.6, 180);
       trees(16, ['cherry'], cross(3));
       corners(COLD);
     }

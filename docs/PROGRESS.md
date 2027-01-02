@@ -32,7 +32,7 @@
 
 **Guns:** eight of them, each for one job, chosen from shelves that rush in while you hold the gun button. Rules in `src/sim/guns.ts`, parts and hands in `src/render/armory.ts`, Rounds 15 and 19 in `docs/IDEAS.md`. The setting Firearms takes them out. Their sounds are recordings (Guns in `docs/SOUND.md`)
 
-**Next:** the crossing has no lesson and no mission written for it yet, only the Registry's vault to break into. Its street furniture is modeled: what stands where is `STOOD`, `TREES`, `BOOTHS`, `SHELTERS` and `SIGNALS` in `src/content/district.ts`. The plaza's terrace crates and roof boxes are still bare, the kitchen behind the noodle counter too. More real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the six systems, and the next power from `docs/LUCID.md`
+**Next:** the crossing has no lesson and no mission written for it yet, only the Registry's vault to break into. Its street furniture is modeled: what stands where is `STOOD`, `TREES`, `BOOTHS`, `SHELTERS` and `SIGNALS` in `src/content/district.ts`. What stands on sidewalks and in parks outside it is in `src/content/city/sidewalks.ts` and `src/content/mile/places.ts`. More real things from the loop in `docs/NIGHT.md`, then whatever Alex says about the six systems, and the next power from `docs/LUCID.md`
 
 | Milestone | Owner thread | Status | Commit |
 |---|---|---|---|

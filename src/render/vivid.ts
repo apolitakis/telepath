@@ -1,6 +1,9 @@
 import { Color, Vector3, type PerspectiveCamera } from 'three';
+import { CHIME, chime, dreams } from '../sim/chime.ts';
+import { headOf } from '../sim/people.ts';
 import { PLAYER, type Feeling } from '../sim/mind.ts';
-import { BURST_FAR, POUR_FAR, SPILL } from '../sim/vivid.ts';
+import { PLAINLY } from '../sim/growth.ts';
+import { SPILL } from '../sim/vivid.ts';
 import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
 import { POSES, type Hands } from './hands.ts';
@@ -37,6 +40,9 @@ const FLOW: Manner = { life: [0.5, 1.3], size: 0.0095, speed: 1, drag: 1.9, fall
 /** What is let go of, and rises. */
 const LOOSE: Manner = { life: [0.9, 2.6], size: 0.0065, speed: 1, drag: 1.6, fall: -0.25, stray: 0.3, flicker: 0.3, hot: 0, glow: 1.05, neon: true };
 
+/** What leaves people while the evening tune plays. */
+const RISES: Manner = { life: [2.4, 5], size: 0.008, speed: 1, drag: 1.1, fall: -0.1, stray: 0.16, flicker: 0.15, hot: 0, glow: 1, neon: true };
+
 /** How many sparks each power throws out where it happens. Burst, Stream and whoever runs over have their own. */
 const SPARKS: Partial<Record<Happening['what'], number>> = {
   leap: 650, soar: 900, dash: 320, wall: 130, kickoff: 320, plunge: 260, slam: 1900, lunge: 300, kick: 1100, crawl: 800, resume: 420,
@@ -53,10 +59,17 @@ const UP = new Vector3(0, 1, 0);
 
 interface Curl { from: Vector3; way: Vector3; far: number; turn: number; wide: number; age: number; life: number; color: Color }
 
+/** A bolt from one to the next. Its strands and its forks are corners with straight pieces between them. */
+interface Bolt { from: Vector3; to: Vector3; age: number; turn: number; color: Hue; forks: Vector3[][] }
+const BENDS = 11;
+const BOLT = 0.42;
+const WHITE = new Color(0xf4f0ff);
+
 /** What Vivid looks like. Everything here is color that somebody once let go of. */
 export class Vivid {
   private readonly works: Works;
   private readonly curls: Curl[] = [];
+  private readonly bolts: Bolt[] = [];
   /** Where the stream goes, a little behind the eyes, so that it bends when you turn. */
   private readonly ways: Vector3[] = [];
   private flowing = 0;
@@ -67,7 +80,7 @@ export class Vivid {
   }
 
   reset(): void {
-    this.curls.length = this.ways.length = 0;
+    this.curls.length = this.bolts.length = this.ways.length = 0;
     this.flowing = 0;
     dim();
   }
@@ -98,6 +111,29 @@ export class Vivid {
     for (let i = 0; i < Math.min(9, many / 120); i++) {
       const t = i * 2.4 + Math.random();
       this.curls.push({ from: at.clone(), way: new Vector3(Math.cos(t), chance(-0.2, 0.8), Math.sin(t)).addScaledVector(way ?? UP, way ? 1 : 0).normalize(), far: fast * chance(0.12, 0.3), turn: t, wide: chance(0.1, 0.4), age: 0, life: chance(0.3, 0.6), color: this.pick(h) });
+    }
+  }
+
+  /** One bolt: how it runs from one to the other, and it looks for a new way there a few times before it is gone. */
+  private zigzag(o: Bolt): void {
+    o.forks.length = 0;
+    const way = b.copy(o.to).sub(o.from), l = way.length();
+    this.across(way.normalize());
+    for (let strand = 0; strand < 3; strand++) {
+      const out: Vector3[] = [];
+      let [u, v] = [0, 0];
+      for (let i = 0; i <= BENDS; i++) {
+        const t = i / BENDS, loose = Math.sin(t * Math.PI) ** 0.6 * Math.min(1, l * 0.14) * (strand === 0 ? 0.55 : 1);
+        u = u * 0.55 + chance(-0.5, 0.5);
+        v = v * 0.55 + chance(-0.5, 0.5);
+        out.push(new Vector3().copy(o.from).addScaledVector(way, t * l).addScaledVector(side, u * loose).addScaledVector(over, v * loose + Math.sin(t * Math.PI) * l * 0.05));
+      }
+      o.forks.push(out);
+    }
+    // And some that end in the air.
+    for (let k = 0; k < 4; k++) {
+      const at = o.forks[0][2 + Math.floor(Math.random() * (BENDS - 4))].clone(), go = new Vector3(chance(-1, 1), chance(-0.8, 1), chance(-1, 1)).normalize().multiplyScalar(chance(0.5, 1.4) / 5).addScaledVector(way, 0.12);
+      o.forks.push(Array.from({ length: BENDS + 1 }, (_, i) => at.clone().addScaledVector(go, Math.min(5, i * 0.5)).add(c.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(0.06 * Math.min(1, i)))));
     }
   }
 
@@ -135,24 +171,27 @@ export class Vivid {
       const way = at.clone().sub(from).normalize();
       this.across(way);
       const floor = me.y;
-      for (let i = 0; i < 2400 * sparks.much; i++) {
+      // A weak one is a handful, and a strong one fills the street.
+      const { burst, bang } = w.growth.now;
+      const big = Math.sqrt(burst / PLAINLY.burst) * bang, quick = burst / PLAINLY.burst;
+      for (let i = 0; i < 2400 * big * sparks.much; i++) {
         // Thick in the middle, and some of it far out.
         const r = 0.36 * Math.random() ** 0.8;
         const t = Math.random() * 6.283;
         b.copy(way).addScaledVector(side, Math.cos(t) * r).addScaledVector(over, Math.sin(t) * r).normalize();
-        const fast = chance(8, 44) * (1 - r);
+        const fast = chance(8, 44) * (1 - r) * quick;
         sparks.add(a.copy(from).addScaledVector(b, chance(0, 0.5)), b.multiplyScalar(fast), chance(...SHOT.life), this.pick(h), SHOT, floor, undefined, 0, 0.5 + 1.1 * Math.random() ** 2);
       }
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 60 * big; i++) {
         const t = Math.random() * 6.283;
         const r = 0.34 * Math.random();
         b.copy(way).addScaledVector(side, Math.cos(t) * r).addScaledVector(over, Math.sin(t) * r).multiplyScalar(chance(16, 42));
         casts.bit(from, b, chance(0.08, 0.2), chance(0.006, 0.013), this.pick(h), 1.6, chance(0.12, 0.3), 4);
       }
-      for (let i = 0; i < 9; i++) {
-        const t = (i / 9) * 6.283 + Math.random();
+      for (let i = 0; i < Math.round(9 * big); i++) {
+        const t = (i / (9 * big)) * 6.283 + Math.random();
         const r = chance(0.05, 0.3);
-        this.curls.push({ from: from.clone(), way: b.copy(way).addScaledVector(side, Math.cos(t) * r).addScaledVector(over, Math.sin(t) * r).normalize().clone(), far: chance(5, BURST_FAR), turn: t, wide: chance(0.15, 0.5), age: 0, life: chance(0.35, 0.7), color: this.pick(h) });
+        this.curls.push({ from: from.clone(), way: b.copy(way).addScaledVector(side, Math.cos(t) * r).addScaledVector(over, Math.sin(t) * r).normalize().clone(), far: chance(5, burst), turn: t, wide: chance(0.15, 0.5), age: 0, life: chance(0.35, 0.7), color: this.pick(h) });
       }
       works.lucid.shock(from, 9, 0.2, 0.22, way.clone());
       casts.light(a.copy(from).addScaledVector(way, 1.5).clone(), h.main, 0.9, 9, 0.4);
@@ -171,6 +210,20 @@ export class Vivid {
         const back = b.clone().multiplyScalar(-1.6);
         for (let n = 0; n < 22 * sparks.much; n++) sparks.add(a, c.set(chance(-1, 1), chance(-0.6, 1.4), chance(-1, 1)).multiplyScalar(2.6).add(back), chance(0.5, 1.4), this.pick(h), LOOSE, floor, undefined, wait, 0.9);
       }
+    } else if (e.what === 'arc') {
+      // Lightning has the color of what it carries, and white in its middle.
+      const p = w.people[e.who - 1], own = hueOf(e.feeling ?? null);
+      const from = p?.limp ? new Vector3(p.limp.doll.p[0], p.limp.doll.p[1], p.limp.doll.p[2]) : new Vector3(p?.x ?? me.x, (p?.y ?? me.y) + (p?.kind.flies ? 0 : 1.2), p?.z ?? me.z);
+      const bolt: Bolt = { from, to: at, age: 0, turn: 0, color: own, forks: [] };
+      this.zigzag(bolt);
+      this.bolts.push(bolt);
+      this.explode(at, 620, own, w.space.floor(at.x, at.y + 0.1, at.z, 0.3));
+      const l = from.distanceTo(at);
+      for (let i = 0; i < l * 45 * sparks.much; i++) sparks.add(a.lerpVectors(from, at, Math.random()), b.set(chance(-1, 1), chance(-0.5, 1.2), chance(-1, 1)).multiplyScalar(1.6), chance(0.4, 1.3), this.pick(own), LOOSE, me.y, undefined, 0, 0.9);
+      casts.light(at.clone(), own.main, 2.2 * e.how, 9, 0.35);
+      casts.light(from.clone().lerp(at, 0.5), own.near, 1.2, 8, 0.25);
+      relight(at, 4);
+      works.lucid.shock(at, 2.4, 0.5, 0.25);
     } else if (e.what === 'pour') {
       if (e.how > 0) for (let n = 0; n < 60 * sparks.much; n++) sparks.add(at, b.set(chance(-1, 1), chance(-0.4, 1.3), chance(-1, 1)).multiplyScalar(3), chance(0.4, 1.2), this.pick(h), LOOSE, me.y, undefined, chance(0.05, 0.2), 0.9);
       // Every third time is enough, since it stays.
@@ -221,6 +274,55 @@ export class Vivid {
       }
     }
 
+    // --- What the evening tune takes: it rises from whoever thinks of home, and the speakers drink it ---
+    const plays = chime(w);
+    if (plays >= 0) {
+      const { x: ex, z: ez } = camera.position, away = (p: { x: number; z: number }): number => Math.hypot(p.x - ex, p.z - ez);
+      const all = w.people.filter((p) => !p.gone && away(p) < 60 && dreams(w, p, plays)).toSorted((p, q) => away(p) - away(q));
+      const swell = Math.min(1, Math.max(0, plays - 1.5) / 2, Math.max(0, CHIME.long - plays) / 2);
+      for (const [i, p] of all.entries()) {
+        const to = w.place.speaker!(p.x, p.z), y = headOf(p), own = hueOf(p.mind.feels.what);
+        // Under a roof it only rises and is lost.
+        const free = to && w.space.clear(p.x, y + 0.3, p.z, to.x, to.y + 0.6, to.z), home = free ? new Vector3(to.x, to.y, to.z) : undefined, far = to ? Math.hypot(to.x - p.x, to.z - p.z) : 0;
+        for (let n = sparks.rate(away(p) < 30 ? 46 : 20, dt); n > 0; n--) {
+          const t = Math.random() * 6.283, r = chance(0.05, 0.2);
+          sparks.add(a.set(p.x + Math.cos(t) * r, y + chance(-0.35, 0.18), p.z + Math.sin(t) * r), b.set(Math.cos(t) * 0.25, chance(0.5, 1.1), Math.sin(t) * 0.25), free ? chance(0.8, 1.15) * (2.6 + Math.min(3, far * 0.06)) : chance(0.9, 2), this.pick(own), RISES, p.y, home, 0, chance(0.7, 1.3));
+        }
+        // And a thread of it, two strands around each other, for those close by.
+        if (!free || i >= 24 || swell <= 0) continue;
+        for (const [color, turn] of [[own.main, 0], [own.near, Math.PI]] as const) lines.add((t, out) => {
+          const u = 1 - t, lift = 2 * u * t * Math.min(3, 1 + far * 0.12), k = t * (5 + far * 0.5) + turn - seconds * 1.3 + p.id, r = 0.09 * Math.sin(t * Math.PI);
+          out.set(p.x + (to.x - p.x) * t * t * (3 - 2 * t) + Math.cos(k) * r, y + 0.16 + (to.y - y - 0.16) * t + lift, p.z + (to.z - p.z) * t * t * (3 - 2 * t) + Math.sin(k) * r);
+        }, color, (t) => 0.004 + 0.006 * Math.sin(t * Math.PI), (t) => swell * 0.7 * Math.min(1, t * 8, (1 - t) * 8), 0.2, 0.5, -seconds * 2.2);
+      }
+    }
+
+    // --- Lightning ---
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const o = this.bolts[i];
+      o.age += dt;
+      const k = o.age / BOLT;
+      if (k >= 1) {
+        this.bolts.splice(i, 1);
+        continue;
+      }
+      if (o.age > (o.turn + 1) * 0.06) {
+        o.turn++;
+        this.zigzag(o);
+      }
+      const left = (1 - k) ** 1.5;
+      for (const [n, points] of o.forks.entries()) {
+        const thick = n === 0 ? 0.045 : n < 3 ? 0.02 : 0.012;
+        const on = (t: number, out: Vector3): void => {
+          const q = t * BENDS, j = Math.min(BENDS - 1, Math.floor(q));
+          out.lerpVectors(points[j], points[j + 1], q - j);
+        };
+        const thin = n < 3 ? (): number => thick * (0.5 + 0.5 * left) : (t: number): number => thick * (1 - t);
+        lines.add(on, n === 0 ? o.color.main : n === 1 ? o.color.near : o.color.main, thin, (t) => (n === 0 ? 4.5 : n < 3 ? 2.4 : 2 * (1 - t)) * left, 0.1);
+        if (n === 0) lines.add(on, WHITE, () => thick * 0.35, () => 5 * left, 0);
+      }
+    }
+
     // --- What curls through a burst ---
     for (let i = this.curls.length - 1; i >= 0; i--) {
       const o = this.curls[i];
@@ -253,7 +355,8 @@ export class Vivid {
     const from = hands[flow.hand].palm(new Vector3());
     const [ex, ey, ez] = [camera.position.x, camera.position.y, camera.position.z];
     camera.getWorldDirection(b);
-    const reach = w.space.ray(ex, ey, ez, b.x, b.y, b.z, POUR_FAR)?.t ?? POUR_FAR;
+    const reach = w.space.ray(ex, ey, ez, b.x, b.y, b.z, w.growth.now.pour)?.t ?? w.growth.now.pour;
+    const strong = w.growth.now.fill, far = w.growth.now.pour / PLAINLY.pour;
     const way = c.set(ex, ey, ez).addScaledVector(b, reach).sub(from).normalize().clone();
     this.ways.unshift(way.clone());
     // About a third of a second of it.
@@ -262,10 +365,10 @@ export class Vivid {
     this.across(way);
     const [u, v] = [side.clone(), over.clone()];
     hands[flow.hand].push(chance(-0.12, 0.12), chance(-0.12, 0.12), chance(-0.5, 0.1));
-    for (let n = sparks.rate(5600 * this.flowing, dt); n > 0; n--) {
+    for (let n = sparks.rate(5600 * this.flowing * (0.4 + 0.6 * strong), dt); n > 0; n--) {
       const t = Math.random() * 6.283;
       const r = 0.34 * Math.random() ** 0.7;
-      b.copy(way).addScaledVector(u, Math.cos(t) * r).addScaledVector(v, Math.sin(t) * r).normalize().multiplyScalar(chance(9, 20));
+      b.copy(way).addScaledVector(u, Math.cos(t) * r).addScaledVector(v, Math.sin(t) * r).normalize().multiplyScalar(chance(9, 20) * far);
       const late = Math.random() * dt;
       sparks.add(a.copy(from).addScaledVector(b, late).addScaledVector(u, Math.cos(t) * 0.03).addScaledVector(v, Math.sin(t) * 0.03), b, chance(...FLOW.life), this.pick(h), FLOW, w.player.y, undefined, 0, 0.35 + 1.1 * Math.random() ** 2);
     }

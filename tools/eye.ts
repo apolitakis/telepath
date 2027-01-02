@@ -29,7 +29,7 @@ for (const place of places) {
     view.hours.hour = hour ?? clock.hour;
     // Eyes are used to the light of each place at once.
     (view as unknown as { seconds: number }).seconds = -1;
-    if (sky !== undefined) world.sky = sky;
+    if (sky !== undefined) world.sky = world.street.time = sky;
     document.querySelectorAll<HTMLElement>('body > :not(canvas)').forEach((e) => (e.style.visibility = 'hidden'));
     const eyes = { x, y, z, yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1];
     // Twice: the first one fetches what is near this place.

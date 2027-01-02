@@ -45,7 +45,7 @@ function passer(id: number, kind: Kind, walks: Walks, about: Spot, rng: Rng, oth
     const t = rng.range(0.08, 0.92);
     const [x, z] = [spots[a].x + (spots[b].x - spots[a].x) * t, spots[a].z + (spots[b].z - spots[a].z) * t];
     const far = length(x - about.x, z - about.z);
-    if (far < (seen ? CLOSE : 6) || far > WIDE || others.some((o) => length(o.x - x, o.z - z) < 2) || (far < 82 && seen?.(x, z))) continue;
+    if (far < (seen ? CLOSE : 6) || far > WIDE || others.some((o) => length(o.x - x, o.z - z) < 2) || (far < 82 && seen?.(x, z)) || walks.road?.(x, z)) continue;
     // Each keeps to a line of their own, a little left or right of the others'.
     const side = rng.range(-0.25, 0.25);
     const route = round(walks, a, b, rng, away).map((i): [number, number, number] => [spots[i].x + side, spots[i].y, spots[i].z + side]);
@@ -117,17 +117,17 @@ export function stepPassers(w: World): void {
   const other = passer(p.id, p.kind, paths.walks, player, w.dice, people, seen, packedAt(w));
   if (other) become(w, p, other);
 }
-function vanish(w: World, p: Person): void {
+export function vanish(w: World, p: Person): void {
   for (const o of w.people) if (o !== p) forgets(o, p.id);
   Object.assign(p, leaves);
 }
-function become(w: World, p: Person, other: Person): void {
+export function become(w: World, p: Person, other: Person): void {
   for (const o of w.people) if (o !== p) forgets(o, p.id);
   Object.assign(p, other, { since: w.tick });
 }
 
 /** Whoever you have something to do with stays who they are. */
-function held(w: World, p: Person): boolean {
+export function held(w: World, p: Person): boolean {
   const { powers } = w;
   return p.ridden || p.led > 0 || p.borne !== null || powers.wires.some((t) => t.a === p.id || t.b === p.id) || powers.loose === p.id || powers.draft?.who === p.id || powers.memory?.who === p.id
     || powers.whom === p.id || powers.choir.includes(p.id);

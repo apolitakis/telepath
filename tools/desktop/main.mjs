@@ -37,6 +37,8 @@ if (measuring) {
 // It asks nobody anything over the internet.
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-background-networking');
+// The browser inside still asked Google for a spelling dictionary when it started. Now no name on any network can be found.
+app.commandLine.appendSwitch('host-rules', 'MAP * ~NOTFOUND');
 protocol.registerSchemesAsPrivileged([{ scheme: 'game', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 /** The game's own files, and nothing else on this computer. */

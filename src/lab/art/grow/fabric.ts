@@ -29,7 +29,7 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
       in vec4 pen, tint;
       #ifdef COPIED
       in vec3 iCorner, iRight, iUp; in vec4 iCell, iPaint, iLights; in vec3 iSize; in float small;
-      uniform vec2 reaches;
+      uniform vec2 reaches; uniform float seconds;
       uniform vec4 glowAt[${MOST_GLOWS}], glowColor[${MOST_GLOWS}];
       ${NOISE}
       ${ROOMS}

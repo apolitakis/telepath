@@ -1,14 +1,18 @@
-import { DoubleSide, GLSL3, ShaderMaterial, type IUniform, type Texture } from 'three';
+import { Color, DoubleSide, GLSL3, ShaderMaterial, Vector4, type IUniform, type Texture } from 'three';
 import { SURFACES, type SurfaceId } from '../../content/night.ts';
+import { TELLY } from '../../lab/art/grow/glass.ts';
 import { FIELD_NONE } from '../../lab/art/grow/light.ts';
 import { NOISE } from '../../lab/art/grow/noise.ts';
 import { LAYER, type Skin } from '../../lab/art/grow/surfaces.ts';
 import { surfaces } from '../night-surfaces.ts';
-import { MOST_BLOCKS } from './plan.ts';
+import { PARTS, type Stacks, type Whole } from '../real.ts';
+import { CLIPS, MOST_BLOCKS } from './plan.ts';
 
 /** Pixels that describe one room in the picture `facts`, and the first one that holds a block. */
 export const FACTS = 32;
 export const BLOCKS_AT = 10;
+/** And the one with the television: where it stands, and whether it's on. */
+export const TV_AT = 30;
 
 /** What a room's things are made of, by the kit's own names: which photograph, how much of its hue stays, how rough, how much metal, and how strongly it shows. */
 const MADE: Partial<Record<Skin, readonly [of: SurfaceId, hue: number, rough: number, metal?: number, much?: number]>> = {
@@ -45,8 +49,24 @@ flat out float vThin;
 #ifdef SOFT
 in vec4 color; uniform float most;
 #endif
-#ifdef PROP
+#if defined(PROP) || defined(TENANT)
 out vec2 vUv;
+#endif
+flat out vec4 vPaint;
+#ifdef TENANT
+in vec4 skinIndex, skinWeight; in float soft, part; uniform sampler2D poses; uniform vec4 clips[CLIPS]; uniform int rowAt; uniform float seconds, mosts[PARTS]; flat out int vPart; uniform mat4 toRest; out float vRise;
+/** What one bone does in a clip at a time in seconds, blended between its two nearest pictures. */
+void bend(vec4 clip, float at, inout vec3 p, inout vec3 n) {
+  float f = fract(at * clip.z) * clip.y; int a = int(f), b = a + 1 >= int(clip.y) ? 0 : a + 1, top = rowAt + int(clip.x + 0.5); f = fract(f);
+  vec4 x = vec4(0.0), y = vec4(0.0), z = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    float w = skinWeight[i]; if (w <= 0.0) continue; int k = int(skinIndex[i] + 0.5) * 3;
+    x += w * mix(texelFetch(poses, ivec2(k, top + a), 0), texelFetch(poses, ivec2(k, top + b), 0), f);
+    y += w * mix(texelFetch(poses, ivec2(k + 1, top + a), 0), texelFetch(poses, ivec2(k + 1, top + b), 0), f);
+    z += w * mix(texelFetch(poses, ivec2(k + 2, top + a), 0), texelFetch(poses, ivec2(k + 2, top + b), 0), f);
+  }
+  n = vec3(dot(x.xyz, n), dot(y.xyz, n), dot(z.xyz, n)); p = vec3(dot(x, vec4(p, 1.0)), dot(y, vec4(p, 1.0)), dot(z, vec4(p, 1.0)));
+}
 #endif
 out vec3 vWorld, vIn, vInN; out float vSoft;
 flat out vec4 fO, fX, fZ, fPlane, fClip, fLight, fOwn, fBulb, fOut; flat out vec3 fWalls, fFloor; flat out float fBox; flat out int fRow;
@@ -56,12 +76,19 @@ vec4 fact(int r, int k) { return texelFetch(facts, ivec2(k, r), 0); }
 void main() {
   int r = int(iRoom + 0.5); fRow = r;
   fO = fact(r, 0); fX = fact(r, 1); fZ = fact(r, 2); fPlane = fact(r, 3); fClip = fact(r, 4); fLight = fact(r, 5); fOwn = fact(r, 6); fBulb = fact(r, 7); fWalls = fact(r, 8).rgb; fFloor = fact(r, 9).rgb;
-  fBox = iPaint.a; vSoft = 1.0;
+  fBox = iPaint.a; vSoft = 1.0; vPaint = iPaint;
 #ifdef SHELL
   vec3 p = position * vec3(fO.w, fX.w, fZ.w), n = normal;
   vIn = p; vInN = n; vAt = p; vFlat = normal; vPen = vec4(0.0); vTint = vec4(1.0);
 #else
+#ifdef TENANT
+  // For people, the size says what they do: a clip, how far they are in it, and another clip that it blends into.
+  vec3 p = position, n = normal; bend(clips[int(iSize.x + 0.5)], seconds + iSize.y, p, n);
+  if (iSize.w > 0.0) { vec3 p2 = position, n2 = normal; bend(clips[int(iSize.z + 0.5)], seconds + iSize.y, p2, n2); p = mix(p, p2, iSize.w); n = mix(n, n2, iSize.w); }
+  n = normalize(n); vPart = int(part + 0.5); vRise = (toRest * vec4(position, 1.0)).y; vSoft = min(1.0, soft / mosts[vPart]);
+#else
   vec3 p = position * iSize.xyz, n = normalize(normal.xyz / iSize.xyz);
+#endif
   float c = cos(iAt.w), s = sin(iAt.w);
   vIn = iAt.xyz + vec3(p.x * c + p.z * s, p.y, p.x * s - p.z * c);
   vInN = vec3(n.x * c + n.z * s, n.y, n.x * s - n.z * c);
@@ -70,7 +97,7 @@ void main() {
   vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a); if (dot(tint.rgb, vec3(1.0)) > 2.999) vTint.rgb = iPaint.rgb;
 #endif
 #endif
-#ifdef PROP
+#if defined(PROP) || defined(TENANT)
   vUv = uv;
 #endif
 #ifdef SOFT
@@ -89,9 +116,10 @@ const ROOM = /* glsl */ `
 precision highp sampler2D; precision highp sampler2DArray;
 uniform sampler2D facts; uniform vec3 dayWay, daySun;
 in vec3 vWorld, vIn, vInN; in float vSoft;
-flat in vec4 fO, fX, fZ, fPlane, fClip, fLight, fOwn, fBulb, fOut; flat in vec3 fWalls, fFloor; flat in float fBox; flat in int fRow;
+flat in vec4 fO, fX, fZ, fPlane, fClip, fLight, fOwn, fBulb, fOut; flat in vec3 fWalls, fFloor; flat in float fBox; flat in int fRow; flat in vec4 vPaint; uniform float seconds;
 out vec4 result;
 ${NOISE}
+${TELLY}
 vec3 turned(vec3 v) { return vec3(dot(v, fX.xyz), v.y, dot(v, fZ.xyz)); }
 /** Every room is only seen through its own window. That way rooms may reach into each other where a tower is too thin for them. Gives the way to the glass. */
 float window() {
@@ -110,6 +138,12 @@ float lamps(vec2 p, float w) {
   if (type == 2) { vec2 g = (fract(p / 1.25) - 0.5) * 1.25; return mix(smoothstep(0.055 + w * 0.5, 0.045, length(g)) * 9.0, 0.09, smoothstep(0.1, 0.6, w)); }
   if (type == 3) return inSpan(fract(p.x / 1.5), 0.47, 0.53, w / 1.5) * inSpan(fract((p.y - 1.0) / 2.1 + 0.5), 0.2, 0.8, w / 2.1) * 9.0;
   return 0.0;
+}
+/** What a television throws into the room, which is often all the light there is. */
+vec3 tvLight(vec3 q, vec3 n) {
+  vec4 tv = texelFetch(facts, ivec2(${TV_AT}, fRow), 0); if (tv.w <= 0.0) return vec3(0.0);
+  vec3 to = tv.xyz - q; float d2 = dot(to, to);
+  return telly(seconds, fOwn.y) * tv.w * (0.1 + 3.2 * max(dot(n, to) / sqrt(d2 + 1e-4) + 0.15, 0.0) / (0.5 + d2));
 }
 /** Light from the lamps on something at q that faces n: corners are darker, and so is what lies under or beside something large. */
 vec3 lampLight(vec3 q, vec3 n, out float open, out float shade) {
@@ -155,7 +189,7 @@ vec3 paintRoom(vec3 color, vec3 q, vec3 n, float rough, float metal, float worn)
   // A relief too fine for the picture glitters, so it goes into the roughness.
   vec3 nx = dFdx(n), ny = dFdy(n); rough = sqrt(min(rough * rough + min(dot(nx, nx) + dot(ny, ny), 0.35), 1.0));
   float open, shade; vec3 v = normalize(turned(cameraPosition - vWorld));
-  vec3 e = lampLight(q, n, open, shade), w = windowLight(q, n), sun = sunLight(q, n); open *= worn;
+  vec3 e = lampLight(q, n, open, shade), w = windowLight(q, n) + tvLight(q, n), sun = sunLight(q, n); open *= worn;
   vec3 c = color * (1.0 - metal) * ((e + w) * open + sun), f0 = mix(vec3(0.04), color, metal), dims = vec3(fO.w, fX.w, fZ.w);
   float nv = clamp(dot(n, v), 0.02, 1.0); vec3 f = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0), r = reflect(-v, n);
   // What it mirrors: the lamps on the ceiling, or the walls in their light.
@@ -241,7 +275,7 @@ export function kitPaint(facts: IUniform, city: Record<string, IUniform>): Shade
         float far = window(), rough, metal; vec3 n = normalize(vInN), v = turned(cameraPosition - vWorld), c = vTint.rgb; if (dot(n, v) < 0.0) n = -n;
         if (vPen.w > 0.01) {
           // Lamps are as bright as the room they light. A screen shines by itself.
-          vec3 on = vPen.w > 1.5 ? c * max(fLight.rgb, vec3(0.0)) : c; result = done(on * vPen.w, far); return;
+          vec3 on = vPen.w > 1.5 ? c * max(fLight.rgb, vec3(0.0)) : vPaint.g < 0.01 ? dot(c, vec3(0.4)) * telly(seconds, fOwn.y) * vPaint.r * 1.6 : c; result = done(on * vPen.w, far); return;
         }
         vec3 a = abs(vFlat), t, b; vec2 at; if (a.y > a.x && a.y > a.z) { at = vAt.xz; t = vec3(1.0, 0.0, 0.0); b = vec3(0.0, 0.0, 1.0); } else if (a.x > a.z) { at = vAt.zy; t = vec3(0.0, 0.0, 1.0); b = vec3(0.0, 1.0, 0.0); } else { at = vAt.xy; t = vec3(1.0, 0.0, 0.0); b = vec3(0.0, 1.0, 0.0); }
         int skin = int(vPen.x + 0.5); float m = MADE_C[skin].x; photo(MADE_A[skin], MADE_B[skin], m, at, t, b, c, n, rough, metal);
@@ -286,7 +320,7 @@ export function propPaint(facts: IUniform, city: Record<string, IUniform>, from:
         vec3 sum = paintRoom(c, vIn, n, clamp(rough, 0.08, 1.0), metal, worn);
       #ifdef GLOWS
         // Screens stay on after the lamps go out, only dimmer.
-        sum += texture(glows, vUv).rgb * visor.rgb * (0.35 + 0.5 * min(max(fLight.r, fLight.b), 1.0));
+        sum += texture(glows, vUv).rgb * visor.rgb * (0.35 + 0.5 * min(max(fLight.r, fLight.b), 1.0)) * (vPaint.g < 0.01 ? vPaint.r * (0.4 + telly(seconds, fOwn.y)) : vec3(1.0));
       #endif
         result = done(sum, far);
       }`,
@@ -294,3 +328,38 @@ export function propPaint(facts: IUniform, city: Record<string, IUniform>, from:
 }
 /** Blocks have to fit in front of the picture's edge. */
 export const ROOM_FOR_BLOCKS = BLOCKS_AT + MOST_BLOCKS * 2 <= FACTS;
+
+/** Somebody who lives there: a far body in one piece, as `wholeOf` in real.ts draws it on the street, in the light of their room. */
+export function tenantPaint(facts: IUniform, city: Record<string, IUniform>, who: Record<'poses' | 'clips' | 'rowAt', IUniform>, { pieces: [of], stacks }: { pieces: Whole[]; stacks: Stacks }): ShaderMaterial {
+  const fill = <T>(list: readonly T[], rest: T): T[] => [...list, ...Array.from({ length: PARTS - list.length }, () => rest)];
+  return new ShaderMaterial({
+    glslVersion: GLSL3, side: DoubleSide, defines: { TENANT: 1, PARTS, CLIPS: CLIPS.length }, vertexShader: VERTEX,
+    uniforms: uniformsOf(facts, {
+      ...city, ...who, maps: { value: stacks.maps }, reliefs: { value: stacks.reliefs }, mapsBig: { value: stacks.mapsBig }, reliefsBig: { value: stacks.reliefsBig }, reliefsOdd: { value: stacks.reliefsOdd },
+      toRest: { value: of.toRest }, tints: { value: fill(of.parts.map(({ paint, most }) => paint.color.clone().multiply(most)), new Color(0)) }, mosts: { value: fill(of.parts.map(({ paint, most }) => (paint.vertexColors ? most.g : 1)), 1) },
+      // 1 for skin, 2 for hair, 16 for clothes, which come in many colors, and 32 for those that reach from the shoulders down to the shoes.
+      looks: { value: fill(of.looks.map((l, i) => new Vector4(l.x, l.y, l.z, (l.w % 4) + ({ coat: 16, shell: 16, cloth: 48 }[of.parts[i].paint.name] ?? 0))), new Vector4()) }, layers: { value: fill(of.layers, new Vector4(-1, -1, -1, -1)) },
+    }),
+    fragmentShader: /* glsl */ `${ROOM}
+      precision highp sampler2DArray; uniform sampler2DArray maps, reliefs, mapsBig, reliefsBig, reliefsOdd; uniform vec3 tints[PARTS]; uniform vec4 looks[PARTS], layers[PARTS];
+      flat in int vPart; in vec2 vUv; in float vRise;
+      vec4 reliefOf(float l, vec2 at) { return l >= 192.0 ? texture(reliefs, vec3(at * 0.5, l - 192.0)) : l >= 128.0 ? texture(reliefsOdd, vec3(at, l - 128.0)) : l >= 64.0 ? texture(reliefsBig, vec3(at, l - 64.0)) : texture(reliefs, vec3(at, l)); }
+      void main() {
+        float far = window(); vec4 made = looks[vPart], lay = layers[vPart]; int kind = int(made.w + 0.5); vec3 c = tints[vPart], v = turned(cameraPosition - vWorld);
+        if (lay.x >= 0.0) { vec4 m = lay.x >= 64.0 ? texture(mapsBig, vec3(vUv, lay.x - 64.0)) : texture(maps, vec3(vUv, lay.x)); c *= m.rgb; if (m.a < made.z * 0.8) discard; }
+        // Nobody wears their street clothes at home: the weave stays, in a color of their own. The smallest copy of a picture is its average.
+        if ((kind & 16) != 0) { vec3 mean = (lay.x >= 64.0 ? textureLod(mapsBig, vec3(vUv, lay.x - 64.0), 12.0) : textureLod(maps, vec3(vUv, lay.x), 12.0)).rgb * tints[vPart]; const vec3 L = vec3(0.3, 0.6, 0.1); vec3 dye = vPaint.rgb; if ((kind & 32) != 0 && vRise < 0.86) dye = mix(vec3(0.045, 0.05, 0.06), dye.bgr * 0.35, 0.5); c = dye * clamp(dot(c, L) / max(dot(mean, L), 1e-4), 0.25, 2.2); }
+        vec3 n0 = normalize(vInN); if ((kind & 2) == 0 && dot(n0, v) < 0.0) n0 = -n0; vec3 n = n0;
+        if (lay.y >= 0.0) {
+          vec3 dx = dFdx(vIn), dy = dFdy(vIn); vec2 ux = dFdx(vUv), uy = dFdy(vUv); float det = ux.x * uy.y - ux.y * uy.x;
+          if (abs(det) > 1e-14) { vec3 t = normalize((dx * uy.y - dy * ux.y) * sign(det)), b = normalize((dy * ux.x - dx * uy.x) * sign(det)); vec2 s = reliefOf(lay.y, vUv).xy * 2.0 - 1.0; n = normalize(t * s.x + b * s.y + n0 * sqrt(max(1.0 - dot(s, s), 0.0025))); }
+        }
+        float rough = made.x, metal = made.y, worn = clamp(vSoft * 1.1, 0.0, 1.0);
+        if (lay.z >= 0.0) { vec3 o = reliefOf(lay.z, vUv).rgb; rough *= o.g; metal *= o.b; worn *= mix(1.0, o.r, 0.7); }
+        vec3 sum = paintRoom(c, vIn, n, clamp(rough, 0.2, 1.0), metal, worn);
+        // Light goes into skin and comes out again beside where it went in, so a face has no black side. And people have to be seen from across a street.
+        float open, shade; sum += c * lampLight(vIn, normalize(v), open, shade) * ((kind & 1) != 0 ? vec3(0.55, 0.42, 0.36) : vec3(0.34)) + c * fOut.rgb * 0.25;
+        result = done(sum, far);
+      }`,
+  });
+}

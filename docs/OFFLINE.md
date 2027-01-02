@@ -4,7 +4,7 @@ Alex, 1 January 2027: "can you explore what would need to happen to get an offli
 
 ## Step one: today's game as a program
 
-`npm run build`, then `npm run desktop`. It packs `dist` with Electron into `out/desktop/Telepath` and a zip. Nothing in the game changes, and it opens no connection.
+`npm run build`, then `npm run desktop`. It packs `dist` with Electron into `out/desktop/Telepath` and a zip. Nothing in the game changes, and it opens no connection: the browser inside can't look up any name (`host-rules`), since it asked Google for a spelling dictionary at every start until 2 January. `--log-net-log=<file>` shows what it tries.
 
 | File | What it does |
 |---|---|

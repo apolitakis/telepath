@@ -51,6 +51,22 @@ Loudness can't show a wrong note: the lead once played an A for every note, and 
 
 `src/audio/rails.ts` makes the two nearest trains of the Loop Line out of oscillators and noise: wheels over the joints in the rails, a motor whose pitch climbs in steps, a cry in tight corners, air in the doors and a chime. Each station has a melody of its own for when a train leaves, as in Tokyo, where every platform has one. Nobody has listened yet.
 
+## Streets
+
+`src/audio/streets.ts` makes the six nearest cars on the road: air under them, wind with their speed, a motor that sings as it pulls away or brakes, and a horn if you stand in the way. While people may cross, a bird calls from the two masts next to you by turns, as in Japan, and twice as fast when time runs out. `npm run sounds -- street-` renders a corner through one turn of the lights and a walk in the road.
+
+## Keepsakes
+
+`src/audio/finds.ts`. Each kind is heard within 24 meters, the three nearest at once: a music box plays a tune, a glove is a speed bag in triplets, a kite is paper in the wind, a watch ticks and a lantern is glass. Finding one answers in its own sound. A level adds three notes and a low swell, and a step change a chord that opens over the street. `npm run sounds -- keepsake arc shard` renders them. Nobody has listened yet.
+
+## Walls
+
+`src/audio/hoists.ts` makes window washers' cradles and glass elevators near you: a winch, rubber on wet glass, a hum that climbs with the speed, and two bells when the elevator stops. `npm run sounds -- wall`
+
+## The evening chime
+
+`src/audio/tune.ts` plays an own melody of five tones through the four nearest speakers on poles. Each is as late as sound needs from there, which makes the echo over the roofs that such speakers have. The music steps back meanwhile, since the two are in different keys. `npm run sounds -- tune`
+
 ## Guns
 
 Shots, slides, bolts and cases are cut from real recordings, all free of conditions (CC0, see `docs/CREDITS.md`). A listening study found that people prefer recorded gunshots to synthesized ones ([paper](https://core.ac.uk/download/77040887.pdf)), and the old synthesized guns agreed with it. They live on in `src/listen/old-guns.ts`, for the listening page only.

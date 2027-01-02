@@ -397,6 +397,14 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The Twist is the fourth,** east of the crossing. The gap between its halves turns as it rises, so flying up through it from the lobby to the sky is a way of its own, past five bridges and a cloud of glass leaves
 - **All six are in,** since Alex said so on 2 January. Hung House is open underneath, and its escalators lead flyers through the glass belly into a hall of twelve floors. Ten Thousand Rooms has alleys with lanterns between its shafts. Its open room can only be seen through the window so far
 - **Room for them came from the landmarks' own files:** surfaces that the night city already has aren't sent twice, light goes in steps of 3.5 percent, and the boxes for the rules are packed to a quarter
+- **Ten more are drawn,** 2 January. Alex: "put them in the game and design 10 more". Each has a block of its own in the square mile, so nothing has to move later. Night Ship, Moon Cage, Tollgate and White Sail go first, since each does something no house in the city did: a pool in the sky, a walk up to the moon, a road through a house, and colors one sees from everywhere
+- **Houses around the newer towers may be 1.6 times as high** as around the first six. By the old rule, a third of the middle would have stayed under 60 meters
+- **The Stack, Standing Forest, Eightfold and The Cocoon follow,** and around them houses may be 2.2 times as high. At 1.6, no ordinary tower in the square mile would have passed 211 meters, and at 3 one couldn't see The Stack from the next street
+- **Eightfold's highest ledge has openings in all four sides,** so a flyer lands there and looks down at the golden weight. The Cocoon's tip is open web, and one drops through it into the Silk Room
+- **The Pair and Willow are the last two.** The bridge of The Pair is open in the middle of its lower floor, so one can fly in or straight through. Willow is an open net around four pods, and one flies between its strands
+- **Room for those two came from all sixteen files:** Zstandard instead of zlib, directions in steps of 9 hundredths, and the boxes of light in steps of 4.7 percent
+- **Moon Cage is a radio station that caught the moon,** and the moon glows by itself. Lit by lamps from outside it was a gray ball that nobody would have seen from the next street
+- **A place the game needs moves to another yard when a landmark takes its block,** as the batting center did for Hung House. Undo in `src/content/mile/plan.ts`
 - **Each has a strange way in.** One of the three holes in The Loop's floor has no glass, so you fly up into the hall from below. The Crown's club has a door to the ledge with the eagles
 - **Towers around them are lower,** within 300 meters, so that they can be seen from the street and the air
 - **Skyline, the time trial, is 3 to 4 seconds shorter for each medal,** because lower neighbors make it faster
@@ -426,8 +434,33 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The Loop Line, over the streets around the crossing.** Alex liked the train that waits in the station and asked for more real city things. That one never leaves. This one runs, on steel legs over four streets, 130 meters out from the middle
 - **The same cars, and doors that open.** No new model was needed, so it adds nothing to the page but code
 - **You can do with it what you'd want to:** ride on the roof, walk from car to car, jump off at full speed and keep it, fly alongside. Being hit by one costs four points of health for each meter a second and throws you off the track
+- **People ride too,** about thirty in the train and eight on the platform. Only the train nearer to you has them, since nobody can look into both
 - **No ticket and no gate.** A barrier between a player and a train is no fun
 - **The view turns with the car in a corner,** by the same angle and no more. Without it you'd look out of another window after each corner
 - **Two time trials moved a little** so that nobody has to fly through a beam: Street Level goes under the track, Free Fall ends over it
 - **Buses gave way** on those four streets, and the flying cars that used to stop there stay parked
 - To take it out, empty `TRAINS` in `src/content/rail.ts` for the trains alone, or revert its commit for all of it
+
+**Streets that work like a real city's,** 2027-01-02. Alex: "feel free to do more real city stuff like that and we can always pare back as needed"
+
+- **Cars drive and stop at red, and everybody on foot crosses at once.** That's what a crossing like this is known for. Undo: Street Traffic in the settings, or `streets` at `CROSS` in `src/app/main.ts`
+- **People walk over the crossing itself now,** corner to corner too. Until today their ways ended at its rim, and the place where the game starts was the emptiest in the city. Undo the last loop in `src/content/mile/walks.ts`
+- **A car hurts, and it doesn't wait for you.** It throws you out of its way at three quarters of what a train does. Cars that always stop would make the road a sidewalk
+- **Cars that used to land at the curb of those streets stay parked,** since they'd come down on those that drive. On all other streets they still come and go
+- **The police turn all lights red** while one of their vehicles is out, so tanks and patrols don't drive through moving cars
+- **Pigeons, and guards hear them take off.** A city without animals looks like a set. They also show you how loud you are. Undo `roosts` at `CROSS` in `src/app/main.ts`
+- **Window washers and glass elevators on the walls.** Alex likes real city things and likes to fly, and nothing lived between the awnings and the roofs. Undo `hoists` at `CROSS` in `src/app/main.ts` and `climbers` in `src/render/mile-streets.ts`
+- **An evening chime that stops the street.** It costs the page next to nothing, it says who owns this city without a word, and it's the one moment in which a telepath can walk past everybody. The melody is our own, not the song that towns in Japan use. Undo `speaker` at `CROSS` in `src/app/main.ts`
+- **Somebody lives behind the windows, and you overhear them.** The rooms were finished but empty. It needs no new files, since the people are the four from the street. A single thought shows without a button, because whoever hangs at a window on the thirtieth floor should find out by accident. Undo: `moveIn` in `src/render/rooms/plan.ts` for the people, `voices.indoors` in `src/app/main.ts` for the thoughts
+- **Bushes far away have half the triangles.** The crossing was 2,000 over its limit, and the limit stays where it is. Their leaves cover 97% of what they did
+
+**Powers that grow,** 2027-01-02. Alex: "start weaker; fewer types of keepsake and multiple powers scale on the stats". All of it in `docs/GROWTH.md`
+
+- **Flight has to be earned now.** Alex made it the step change of Leap. It takes 30 gloves and 30 watches, or fewer with rare ones. Undo for one player: Power Growth on the Gameplay tab. For everybody: take `strength` out of `CROSS` in `src/app/main.ts`
+- **Level 10 is how the powers were before.** So everything that was tuned until today stays right in the middle, and lessons, rooms and time trials stay there
+- **A power's level is the mean of two stats.** So a lot of one kind carries a power over the middle even if the other is behind, and nobody gets stuck looking for the last kite
+- **Only the main city has Keepsakes.** Alex wants Manhattan as a sandbox, and there everything is at the top
+- **Some 110 more of each kind than anybody needs.** The last hundred would be a chore
+- **Finding changes a street for good,** as a filter over its own colors. Alex ruled out paint that stays
+- **Lightning goes from person to person,** never from the hand, and carries the feeling along
+- **Saved twice,** in the browser and on the private page, since Alex plays on two computers

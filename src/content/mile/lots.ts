@@ -1,18 +1,28 @@
 import { unzlibSync } from 'three/addons/libs/fflate.module.js';
 import { box, type Box } from '../shape.ts';
+import COCOON from './lots/cocoon.json' with { type: 'json' };
 import CROWN from './lots/crown.json' with { type: 'json' };
+import EIGHT from './lots/eight.json' with { type: 'json' };
+import FOREST from './lots/forest.json' with { type: 'json' };
 import HALO from './lots/halo.json' with { type: 'json' };
 import HUNG from './lots/hung.json' with { type: 'json' };
 import LOOP from './lots/loop.json' with { type: 'json' };
+import MOON from './lots/moon.json' with { type: 'json' };
+import PAIR from './lots/pair.json' with { type: 'json' };
 import ROOMS from './lots/rooms.json' with { type: 'json' };
+import SAIL from './lots/sail.json' with { type: 'json' };
+import SHIP from './lots/ship.json' with { type: 'json' };
+import STACK from './lots/stack.json' with { type: 'json' };
+import TOLL from './lots/toll.json' with { type: 'json' };
 import TWIST from './lots/twist.json' with { type: 'json' };
+import WILLOW from './lots/willow.json' with { type: 'json' };
 
 /**
  * Blocks that belong to a landmark: docs/LANDMARKS.md. The city builds nothing of its own there and stays lower around them. Take one out of the
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'crown' | 'halo' | 'hung' | 'loop' | 'rooms' | 'twist';
+  id: 'cocoon' | 'crown' | 'eight' | 'forest' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'willow';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -24,6 +34,8 @@ export interface Lot {
   door: readonly [x: number, z: number, facing: number];
   /** Where somebody lands who wants to the top, and how high that is. */
   top: readonly [x: number, z: number, y: number];
+  /** How much higher than usual houses around it may be. With many landmarks the whole middle of the city would be low otherwise. */
+  crowd?: number;
   hulls: readonly (readonly [x0: number, z0: number, x1: number, z1: number, top: number, bottom?: number])[];
 }
 export const LOTS: readonly Lot[] = [
@@ -51,22 +63,72 @@ export const LOTS: readonly Lot[] = [
     id: 'rooms', en: 'Ten Thousand Rooms', ja: '満室', kind: 'Capsule Hotel', at: [298.5, -64.5], half: [47.5, 53.5], high: 165, door: [0, 42, 0], top: [-13, -13.5, 153],
     hulls: [[-26, -26.5, -7, -7.5, 148], [6, -25, 25, -6, 117], [-24, 5.5, -5, 24.5, 104], [7.5, 8, 26.5, 27, 135]],
   },
+  {
+    id: 'ship', en: 'Night Ship', ja: '夜船', kind: 'Hotel and Rooftop Pool', at: [65.5, -480], half: [52.5, 50.5], high: 190, door: [-26, 48, -34], top: [-29, 2, 186],
+    crowd: 1.6,
+    hulls: [...[-35, 0, 35].flatMap((x) => [[x - 12, -28, x + 12, 21, 42], [x - 12, -14, x + 12, 12, 172]] as const), [-54, -12, 68, 18, 190, 172]],
+  },
+  {
+    id: 'moon', en: 'Moon Cage', ja: '月籠', kind: 'Radio Station and Bar', at: [65.3, 294.9], half: [52.8, 42.6], high: 182, door: [13, 41, 17], top: [-35, 6, 100],
+    crowd: 1.6,
+    hulls: [[-50, -15, -26, 15, 101], [26, -13, 48, 13, 136], [-26, -10, 26, 10, 95, 40]],
+  },
+  {
+    id: 'toll', en: 'Tollgate', ja: '関所', kind: 'Offices over the Expressway', at: [298.5, -181.5], half: [47.5, 39], high: 130, door: [-16, 36, -38], top: [1, 5, 129],
+    crowd: 1.6,
+    hulls: [[-18, -17, 18, 18, 129], [-47, -27, 47, 27, 28]],
+  },
+  {
+    id: 'sail', en: 'White Sail', ja: '白帆', kind: 'Hotel', at: [187.9, -364.6], half: [45.9, 40.2], high: 252, door: [-16, 39, -26], top: [2, 14, 178],
+    crowd: 1.6,
+    hulls: [[-35, 8, 35, 30, 92], [-31, 2, 31, 21, 130], [-22, -10, 22, 10, 183], [-12, -31, 12, -10, 197]],
+  },
+  {
+    id: 'stack', en: 'The Stack', ja: '積木', kind: 'Apartments', at: [399.8, 294.9], half: [36.9, 42.6], high: 229, door: [-20, 36, -35], top: [8, 8, 198],
+    crowd: 2.2,
+    hulls: [[-17, -17, 17, 17, 190], [-13, -13, 15, 13, 213]],
+  },
+  {
+    id: 'forest', en: 'Standing Forest', ja: '立森', kind: 'Apartments and Hot Spring', at: [-65.3, -275.1], half: [52.8, 37.7], high: 155, door: [6, 35, 27], top: [-31.4, 9.4, 152],
+    crowd: 2.2,
+    hulls: [[-41, -20, -5, 14, 158], [9, -11, 41, 19, 110]],
+  },
+  {
+    id: 'eight', en: 'Eightfold', ja: '八重', kind: 'Exchange', at: [-288, 189], half: [47.6, 46.6], high: 287, door: [-7, 45, -7], top: [13, 13, 225],
+    crowd: 2.2,
+    hulls: [[-25, -25, 25, 25, 41], [-20, -20, 20, 20, 225], [-7, -7, 7, 7, 247]],
+  },
+  {
+    id: 'cocoon', en: 'The Cocoon', ja: '繭', kind: 'School of Fashion', at: [-185, 295], half: [43, 42.4], high: 204, door: [-9, 41, -18], top: [0, 0, 171],
+    crowd: 2.2,
+    hulls: [[-22, -20, 22, 22, 150], [-13, -12, 13, 13, 190]],
+  },
+  {
+    id: 'pair', en: 'The Pair', ja: '対塔', kind: 'Offices and Arcade', at: [298.5, 402], half: [47.5, 47.4], high: 282, door: [0, 43, 0], top: [0, 0, 112],
+    crowd: 2.2,
+    hulls: [[-42, -16, -10, 17, 200], [10, -16, 42, 17, 200], [-33, -8, -19, 8, 245], [19, -8, 33, 8, 245], [-10, -3, 10, 3, 112, 103], [-11, -20, 11, 20, 13]],
+  },
+  {
+    id: 'willow', en: 'Willow', ja: '柳', kind: 'Lookout', at: [-390.5, -275], half: [37.9, 37.5], high: 346, door: [9, 34, 15], top: [14, 4, 242],
+    crowd: 2.2,
+    hulls: [[-28, -24, 28, 24, 84], [-19, -16, 19, 16, 166, 84], [-26, -23, 26, 23, 262, 166], [-3, -3, 3, 3, 300]],
+  },
 ];
 
 /** The lot that something belongs to, if it lies on one. `more` is how far around it counts as well. */
 export const lotAt = (x: number, z: number, more = 0): Lot | undefined => LOTS.find(({ at, half }) => Math.abs(x - at[0]) < half[0] + more && Math.abs(z - at[1]) < half[1] + more);
 
 /** How high a tower may stand at a place: low across the street from a landmark, and higher the further off it is, so that each can be seen. */
-export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high'>[], x: number, z: number, high: number): number {
+export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>[], x: number, z: number, high: number): number {
   return lots.reduce((h, l) => {
     const away = Math.hypot(Math.max(0, Math.abs(x - l.at[0]) - l.half[0]), Math.max(0, Math.abs(z - l.at[1]) - l.half[1]));
     if (away > 260) return h;
     const k = away < 90 ? 0.2 + away * 0.0014 : away < 215 ? 0.326 + (away - 90) * 0.0014 : 0.5 + (away - 215) * 0.011;
-    return Math.min(h, l.high * k * (0.86 + 0.24 * Math.abs(Math.sin(x * 1.7 + z))));
+    return Math.min(h, l.high * k * (l.crowd ?? 1) * (0.86 + 0.24 * Math.abs(Math.sin(x * 1.7 + z))));
   }, high);
 }
 
-const FILES: Record<Lot['id'], string> = { crown: CROWN.boxes, halo: HALO.boxes, hung: HUNG.boxes, loop: LOOP.boxes, rooms: ROOMS.boxes, twist: TWIST.boxes };
+const FILES: Record<Lot['id'], string> = { cocoon: COCOON.boxes, crown: CROWN.boxes, eight: EIGHT.boxes, forest: FOREST.boxes, halo: HALO.boxes, hung: HUNG.boxes, loop: LOOP.boxes, moon: MOON.boxes, pair: PAIR.boxes, rooms: ROOMS.boxes, sail: SAIL.boxes, ship: SHIP.boxes, stack: STACK.boxes, toll: TOLL.boxes, twist: TWIST.boxes, willow: WILLOW.boxes };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function bytes(text: string): Uint8Array {
   const code = new Uint8Array(128);

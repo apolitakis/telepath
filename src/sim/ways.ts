@@ -7,6 +7,8 @@ import type { Space } from './solid.ts';
 export interface Walks {
   spots: readonly Spot[];
   links: readonly (readonly [a: number, b: number])[];
+  /** Whether a place is on a road with cars, where nobody comes into the world. */
+  road?(x: number, z: number): boolean;
 }
 
 /** Nobody looks for a sidewalk farther off than this. */

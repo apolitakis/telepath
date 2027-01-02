@@ -16,6 +16,16 @@ const SHAPES: Record<string, string> = {
   rooms: 'M8 60V32h3v-2h5v3h1v-5h3v-2h5v6h2v-2h5v30z',
   crown: 'M4 60V49h4v-7h4v-5h2V20c1-6 3-10 5-13l1-7 1 7c2 3 4 7 5 13v17h2v5h4v7h4v11z',
   twist: 'M9 60c2-14 0-24 2-35l8-2 3 8c-1 10-6 18-6 29zM19 60c0-10 5-18 6-29l-4-8 8 1c2 12-1 22 2 36z',
+  ship: 'M5 60l2-29h-5l-2-4h40l-3 4h-4l2 29h-6l-1-28h-3l1 28h-7l1-28h-3l-1 28z',
+  toll: 'M13 60V46H1v-5h12v-3h14v3h12v5H27v14zM13 37V33h14v4zM13 32V28h14v4z',
+  willow: 'M11 60c2-14 6-22 6-29s-3-11-4-18l5 0 1-13h2l1 13 5 0c-1 7-4 11-4 18s4 15 6 29z',
+  cocoon: 'M13 60C7 48 8 32 20 24c12 8 13 24 7 36z',
+  pair: 'M6 60V27h2v-5h2v-4l1-7 1 7v4h2v5h2v9h8v-9h2v-5h2v-4l1-7 1 7v4h2v5h2v33H24V39h-8v21z',
+  eight: 'M10 60l3-15h-3l2-6h-2l2-6h-2l2-6h-2l2-6h4V11l1-6h2l1 6v10h4l2 6h-2l2 6h-2l2 6h-2l2 6h-3l3 15z',
+  sail: 'M11 60V13l2-5v6c12 7 18 24 18 46z',
+  forest: 'M4 60V36h3v-2h9v3h2v23zM22 60V25h2v-3h9v2h3v36z',
+  moon: 'M4 60V30h12v4h3a8 8 0 0 1 9 0h3v-6h6v32h-6V47h-3a8 8 0 0 1-9 0h-3v13z',
+  stack: 'M11 60V47h-2v-7h3v-6h-2v-4h4v-4h-3v-5h6v-3h9v5h3v5h-3v4h4v6h-3v8h2v14z',
   loop: 'M7 60l2-34 22 2 2 32h-8l-1-20-9-1-1 21z',
 };
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
@@ -112,6 +122,9 @@ function words(): void {
   facts.replaceChildren(el('dt', '', 'Height'), el('dd', '', `${t.high} m`), el('dt', '', 'Inspired by'), el('dd', '', t.from));
   places.replaceChildren(...t.views.map((v, i) => { const b = el('button', i === view ? 'on' : '', v.name); b.addEventListener('click', () => void go(at, i)); return b; }), walk);
   [...towers.children].forEach((b, i) => b.classList.toggle('on', i === at));
+  // On a phone the row is wider than the screen.
+  const mine = towers.children[at] as HTMLElement;
+  towers.scrollTo({ left: mine.offsetLeft - (towers.clientWidth - mine.clientWidth) / 2, behavior: 'smooth' });
   document.title = `${t.name} · Hue and Cry landmarks`;
 }
 towers.append(...LANDMARKS.map((t, i) => {

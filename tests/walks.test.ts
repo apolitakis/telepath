@@ -16,6 +16,11 @@ test('every sidewalk of the square mile can be walked from end to end', () => {
   const { spots, links } = mileWalks();
   const shut = links.filter(([a, b]) => {
     const [p, q] = [spots[a], spots[b]];
+    // On the crossing itself people walk around what stands there, but not far.
+    if (Math.abs(p.x + q.x) < 90 && Math.abs(p.z + q.z) < 90) {
+      const way = [p, ...(ways.find(p, q) ?? [])];
+      return way.length < 2 || way.reduce((sum, o, i) => sum + (i ? Math.hypot(o.x - way[i - 1].x, o.z - way[i - 1].z) : 0), 0) > Math.hypot(q.x - p.x, q.z - p.z) * 1.15;
+    }
     const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 40);
     const at = (i: number): typeof p => ({ x: p.x + ((q.x - p.x) * i) / n, y: 0, z: p.z + ((q.z - p.z) * i) / n });
     return Array.from({ length: n }, (_, i) => ways.open(at(i), at(i + 1))).includes(false);
@@ -25,7 +30,7 @@ test('every sidewalk of the square mile can be walked from end to end', () => {
 });
 
 test('ways lead out of the crossing, across the city and back', () => {
-  const far = mileWalks().spots.at(-1)!;
+  const far = mileWalks().spots.reduce((m, s) => (s.x + s.z > m.x + m.z ? s : m));
   const out = ways.find(DISTRICT_START, far)!;
   expect(out.at(-1)).toMatchObject({ x: far.x, z: far.z });
   const back = ways.find(far, DISTRICT_START)!;

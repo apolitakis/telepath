@@ -1,4 +1,5 @@
 import { fly, keepIn, mayFly, regain, takeOff, type Air } from './flight.ts';
+import { PLAINLY, type Grown } from './growth.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { clamp, cos, length, sin } from './math.ts';
 import { moveBody, pushOut, type Body, type Space } from './solid.ts';
@@ -18,6 +19,9 @@ const DASH_TICKS = 9;
 const DASH_REST = 48;
 /** Jumping still works this long after walking off an edge, and a press counts this long before landing. */
 const GRACE = 7;
+/** Gliding: how fast you sink, and how fast you get on. */
+const SAIL = 2.6;
+const SAILS = 11;
 /** How high hands reach over the feet. */
 const REACH = 2.35;
 
@@ -80,13 +84,18 @@ export interface Gait {
   fly: boolean;
   /** Weight is a habit, so a held jump leaps. */
   free?: boolean;
-  /** And there are walls to run on, and hard landings. */
-  tricks?: boolean;
+  /** And there are walls to run on, and hard landings, for whoever knows how. */
+  walls?: boolean;
+  drops?: boolean;
+  /** A held jump lets you down slowly. */
+  glides?: boolean;
   /** Something else is drinking from the same store, so feet on the ground don't fill it. */
   busy?: boolean;
+  /** How strong the powers are. */
+  grown: Grown;
 }
 
-export const PLAIN: Gait = { speed: 1, jump: 1, run: true, fly: true };
+export const PLAIN: Gait = { speed: 1, jump: 1, run: true, fly: true, grown: PLAINLY };
 
 export type MoveEvent = 'jump' | 'land' | 'dash' | 'climb' | 'step' | 'soar' | 'sink' | 'leap' | 'wall' | 'kickoff' | 'plunge' | 'slam';
 
@@ -137,7 +146,7 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     fly(space, p, input, mx, my, gait, air, tell);
     return;
   }
-  if (!gait.busy) regain(p);
+  if (!gait.busy) regain(p, gait.grown);
   const [s, c] = [sin(p.yaw), cos(p.yaw)];
   const wx = mx * c - my * s;
   const wz = -mx * s - my * c;
@@ -156,7 +165,7 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     tell('dash', 1);
   }
 
-  if (gait.tricks && freeBody(space, p, wx, wz, my, tell)) return;
+  if ((gait.walls || gait.drops) && freeBody(space, p, wx, wz, my, gait, tell)) return;
 
   if (p.dash > 0) {
     p.dash--;
@@ -183,7 +192,7 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     p.grounded = false;
     p.offGround = GRACE;
     p.wantJump = 0;
-    p.rise = gait.free ? RISE : 0;
+    p.rise = gait.free ? Math.round(gait.grown.rise) : 0;
     tell('jump', 1);
   }
   if (p.pressed & BUTTON.jump && p.wantJump > 0 && mayFly(space, p, gait, air)) {
@@ -191,8 +200,14 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
     takeOff(p, tell);
     return;
   }
-  if (p.rise > 0) rise(p, wx * top, wz * top, tell);
+  if (p.rise > 0) rise(p, wx * top, wz * top, gait.grown, tell);
   if (p.dash <= 2) p.vy -= GRAVITY * DT * (gait.free && p.held & BUTTON.jump && Math.abs(p.vy) < 3.5 ? 0.5 : 1);
+  if (gait.glides && !p.drop && p.held & BUTTON.jump && p.vy < -SAIL && p.rise === 0) {
+    // The air carries you, and takes you along faster than feet could.
+    p.vy += (-SAIL - p.vy) * 0.14;
+    p.vx += (wx * SAILS - p.vx) * 2.2 * DT;
+    p.vz += (wz * SAILS - p.vz) * 2.2 * DT;
+  }
   // Pushing against a wall in the air catches its edge.
   if (!p.grounded && p.offGround > 6 && p.vy < 3 && length(wx, wz) > 0.5 && tryClimb(space, p, wx, wz, 1.75)) {
     tell('climb', p.climb!.to.y - p.y);
@@ -217,18 +232,16 @@ export function movePlayer(space: Space, p: Player, input: InputFrame, gait: Gai
 
 // --- A body that weighs what it wants ---
 
-/** Ticks a held jump goes on rising, how fast it gets, and what a tick of it costs. Nine meters, all in all. */
-const RISE = 21;
-const LEAP = 14.6;
-const RISE_COST = 0.0052;
+/** What a whole leap costs. How long it rises and how fast it gets is in growth.ts: nine meters, all in all, at the plain level. */
+const LEAP_COST = 0.0884;
 /** Along a wall: how fast, and for how long. */
 const ALONG = 8.8;
 const WALL_TICKS = 105;
 const PLUNGE = 26;
 
 /** As long as the button is down you go on believing that you go up. */
-function rise(p: Player, wx: number, wz: number, tell: (what: MoveEvent, how: number) => void): void {
-  const t = RISE - p.rise--;
+function rise(p: Player, wx: number, wz: number, grown: Grown, tell: (what: MoveEvent, how: number) => void): void {
+  const t = Math.round(grown.rise) - p.rise--;
   // Tapped, it's a jump like anybody's.
   if (!(p.held & BUTTON.jump) || p.lift <= 0 || p.vy <= 0) {
     p.rise = 0;
@@ -236,8 +249,8 @@ function rise(p: Player, wx: number, wz: number, tell: (what: MoveEvent, how: nu
   }
   if (t < 4) return;
   if (t === 4) tell('leap', 1);
-  p.lift = Math.max(0, p.lift - RISE_COST);
-  p.vy += (LEAP - p.vy) * 0.24;
+  p.lift = Math.max(0, p.lift - LEAP_COST / (Math.round(grown.rise) - 4) / grown.store);
+  p.vy += (grown.leap - p.vy) * 0.24;
   // And forward, if that's where you were going.
   const l = length(wx, wz);
   if (l > 3 && p.wallRest === 0) {
@@ -247,13 +260,13 @@ function rise(p: Player, wx: number, wz: number, tell: (what: MoveEvent, how: nu
 }
 
 /** Walls to run on, and the hard way down. True when it has moved the body itself. */
-function freeBody(space: Space, p: Player, wx: number, wz: number, my: number, tell: (what: MoveEvent, how: number) => void): boolean {
+function freeBody(space: Space, p: Player, wx: number, wz: number, my: number, gait: Gait, tell: (what: MoveEvent, how: number) => void): boolean {
   if (p.wallRest > 0) p.wallRest--;
   if (p.grounded) {
     p.wall = null;
     return false;
   }
-  if (!p.drop && p.pressed & BUTTON.crouch && p.y - space.floor(p.x, p.y + 0.1, p.z, p.r) > 2) {
+  if (gait.drops && !p.drop && p.pressed & BUTTON.crouch && p.y - space.floor(p.x, p.y + 0.1, p.z, p.r) > 2) {
     Object.assign(p, { drop: true, wall: null, rise: 0, dash: 0 });
     tell('plunge', 1);
   }
@@ -265,6 +278,7 @@ function freeBody(space: Space, p: Player, wx: number, wz: number, my: number, t
     p.vz *= 0.94;
     return false;
   }
+  if (!gait.walls) return false;
   const fast = length(p.vx, p.vz);
   if (!p.wall) {
     if (p.wallRest > 0 || p.dash > 2 || p.offGround < 5 || fast < 4.6 || my < 0.3 || p.vy < -9 || p.lift < 0.05) return false;
@@ -282,7 +296,7 @@ function freeBody(space: Space, p: Player, wx: number, wz: number, my: number, t
   const still = wallBeside(space, p, ax, az, wall);
   if (p.wantJump > 0) {
     // Off it, and up again.
-    Object.assign(p, { wall: null, wallRest: 16, wantJump: 0, rise: RISE - 4, airDash: true });
+    Object.assign(p, { wall: null, wallRest: 16, wantJump: 0, rise: Math.round(gait.grown.rise) - 4, airDash: true });
     p.vx = ax * ALONG * 0.85 + wall.nx * 5.5;
     p.vz = az * ALONG * 0.85 + wall.nz * 5.5;
     p.vy = JUMP * 1.15;

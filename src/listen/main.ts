@@ -47,6 +47,7 @@ const KITS: [string, [string, SoundName | 'wings', SoundOptions?][]][] = [
   ['Memory', [['Make them forget', 'forget'], ['Your echo starts', 'echo'], ['Your echo ends', 'faded']]],
   ['Choir', [['Everybody breathes in', 'breath'], ['One chord, every mouth', 'shout'], ['A stolen memory cries', 'cry', { who: 1 }]]],
   ['Listener', [['They hear your cast', 'ring', { who: 1 }], ['A crowd hums over it', 'cover', { who: 1 }], ['A hand on your forehead', 'hush']]],
+  ['Street', [['A car hits somebody', 'bump', { who: 1 }], ['Pigeons take off', 'flock', { how: 1 }]]],
   ['Drone', [['Flies past and dives', 'wings'], ['Rams you', 'ram', { who: 1 }]]],
   ['Any kit', [['A cast finds nobody', 'fizzle', { how: 0 }], ['A cast falls short', 'fizzle', { how: 1 }], ['A mind refuses', 'refuse', { who: 1 }], ['A helmet comes off', 'helmet', { who: 1 }]]],
   ['Things', [['Pick up a kit', 'pick'], ['Turn the post', 'post'], ['Grab the prize', 'prize'], ['Drop it', 'drop'], ['Get out with it', 'win']]],

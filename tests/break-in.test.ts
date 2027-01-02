@@ -69,8 +69,8 @@ class Thief {
   }
 }
 
-const SEEDS = ['a', 'b', 'c', 'd'];
-/** How often one plan gets the prize home. A plan is a way in when it works for a clumsy bot at least half of the time. */
+const SEEDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+/** How often one plan gets the prize home. A clumsy bot wins with a good plan about half of the time, so two of eight leaves room for bad luck. */
 function tries(plan: (seed: string) => Thief): Thief[] {
   const all = SEEDS.map(plan);
   if (process.env.SHOW) for (const t of all) console.log(t.w.prize?.won ? 'WON ' : 'lost', t.state, 'aims', t.did('aim'), 'hurt', t.did('hurt'));

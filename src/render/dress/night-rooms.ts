@@ -73,6 +73,8 @@ function lobby(s: Shape): void {
   s.grid(1, 1, (u, v) => [lerp(-3.15, 0.95, u), lerp(2.65, 3.15, v), -15.852], ART.at('claim', { mat: 'lightbox', color: 0x9fb0ff }), () => [0, 0, -99]);
   s.box(-7.6, 3.42, -15.94, 13.6, 3.46, -15.72, BLACK, 0.006);
   s.box(-7.5, 3.462, -15.9, 13.5, 3.5, -15.82, light(COMPANY), 0.004);
+  // Over the benches, other people's holidays.
+  s.put([7.9, 1.85, -15.875], [0, 0, 0], 1, () => s.thing('wallpics'));
   // A skirting, and steel round the foot of both posts.
   for (const [a, b] of [[-7.68, -4.7], [-3.3, 1.1], [3.3, 8.9], [10.3, 13.68]]) s.box(a, 0, -15.94, b, 0.12, -15.915, BLACK, 0.004);
   for (const [x, z] of [[-5.4, -14.4], [5, -14.6]]) {
@@ -120,9 +122,9 @@ function upstairs(s: Shape): void {
     s.collar(x, 7.69, z, 0.034, 0.024, STEEL);
   }
   // Landscapes from customers who no longer need them, and a skirting.
-  for (const [x, z, turn] of [[-5.2, -13, 90], [6.535, -10.6, -90]] as const) s.put([x < 0 ? -7.69 : x, UP + 1.6, z], [0, turn, 0], 1, () => s.thing('wallpics'));
+  for (const [x, z, turn] of [[-5.2, -13, 90], [6.475, -10.6, -90]] as const) s.put([x < 0 ? -7.69 : x, UP + 1.6, z], [0, turn, 0], 1, () => s.thing('wallpics'));
   s.box(-7.7, UP, -25.7, -7.68, UP + 0.12, -8.3, BLACK, 0.004);
-  s.box(6.515, UP, -12, 6.54, UP + 0.12, -8.3, BLACK, 0.004);
+  s.box(6.455, UP, -12, 6.48, UP + 0.12, -8.3, BLACK, 0.004);
 }
 
 function kitchenette(s: Shape): void {
@@ -142,7 +144,7 @@ function kitchenette(s: Shape): void {
   mat(s, -7.66, -24.66, -7.02, -24.06);
   s.box(-7.64, 0.1, -24.64, -7.06, 1.58, -24.08, BLACK, 0);
   // Above it the board with everybody's shifts.
-  s.put([-1.062, 1.55, -21.1], [0, 90, 0], 1, () => s.thing('corkboard'));
+  s.put([-1.122, 1.55, -21.1], [0, 90, 0], 1, () => s.thing('corkboard'));
 }
 
 /** Shelves of what people paid to have kept, as many bays as asked. Jars, files, film and somebody's bear, and both sides can be read. */

@@ -274,7 +274,7 @@ export const STANDS: readonly (readonly [file: string, x: number, z: number, tur
   // The Memory Bank: machines that take and give memories, somewhere to wait, fish to look at.
   ['teller', -7.26, -13.1, -90], ['teller', -7.26, -12.12, -90], ['teller', -7.26, -11.14, -90], ['fishtank', 13.68, -12.55, -90], ['umbrellarack', 5, -8.55, 0], ['plant-tall', -7.2, -8.85, 0], ['plant-tall', 13.15, -15.4, 90],
   // Its break room, and the archive behind the other door.
-  ['fridge', -7.34, -24.36, -90], ['watercooler', -1.32, -17.1, 90], ['lockers', -3.4, -25.66, 0], ['lockers', -1.9, -25.66, 0], ['mangashelf', -1.08, -18.6, -90], ['extinguisher', -2.9, -16.09, 180], ['bench', -1.34, -21.1, -90], ['canbin', -6.4, -25.68, 0], ['jarcart', 6.75, -17.1, 74],
+  ['fridge', -7.34, -24.36, -90], ['watercooler', -1.37, -17.1, 90], ['lockers', -3.4, -25.66, 0], ['lockers', -1.9, -25.66, 0], ['mangashelf', -1.125, -18.6, -90], ['extinguisher', -2.9, -16.125, 180], ['bench', -1.4, -21.1, -90], ['canbin', -6.4, -25.68, 0], ['jarcart', 6.75, -17.1, 74],
   // Upstairs: two chairs where memories are taken, what an office needs, and what has left people already.
   ['recliner', -2.35, -19.3, 90, UP], ['recliner', -2.35, -22.9, 90, UP], ['jarcart', -1.75, -21.15, 84, UP], ['whiteboard', 6.1, -15.1, 90, UP], ['copier', -7.3, -15.5, -90, UP], ['watercooler', -7.42, -10.2, -90, UP], ['plant-tall', -7.2, -25.1, 20, UP], ['plant-low', 6.05, -8.75, 0, UP], ['plant-tall', 13.2, -25.1, 50, UP],
   // Where they sit afterwards, until somebody tells them which train is theirs.

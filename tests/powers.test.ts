@@ -116,7 +116,9 @@ describe('lies', () => {
     expect(g.mind.where.get(PLAYER)?.lie).toBe(false);
     cast('left', g, 2);
     expect(g.mind.where.get(PLAYER)?.lie).toBe(true);
-    expect(g.mind.where.get(PLAYER)!.z).toBeLessThan(-6);
+    // How far off depends on what stands around there.
+    const { x, z } = g.mind.where.get(PLAYER)!;
+    expect(Math.hypot(x - w.player.x, z - w.player.z)).toBeGreaterThan(5);
     run(400);
     expect(did('doubt')).toBe(1);
     expect(g.mind.wary).toBeGreaterThan(0.2);

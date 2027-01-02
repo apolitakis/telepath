@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { MeshoptDecoder } from 'meshoptimizer';
 import { unpacked } from '../src/render/files.ts';
-import { bare, wrap } from '../tools/pack.ts';
+import { join, wrap } from '../tools/pack.ts';
 
 const bytes = (b: Buffer): ArrayBuffer => new Uint8Array(b).buffer;
 
@@ -53,18 +54,44 @@ test('every triangle of a squeezed model is where it was, to a tenth of a hair',
   }
 });
 
-test('a light thing wears the pictures of the whole one, and the build leaves its own out', () => {
-  const read = (b: Buffer): { materials: { name: string }[]; images?: unknown } => JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
-  // Everything but the number of each picture.
-  const like = (m: { name: string }): string => JSON.stringify(m, (k, v: unknown) => (k === 'index' ? undefined : v));
-  for (const far of readdirSync('public/props').filter((f) => f.endsWith('-far.glb'))) {
-    const [light, whole] = [far, far.replace('-far', '')].map((f) => readFileSync(`public/props/${f}`));
-    const all = read(whole).materials;
-    for (const m of read(light).materials) expect(all.filter((a) => a.name === m.name).map(like), far).toContain(like(m));
+test('a light thing inside the whole one\'s file has the same triangles and pictures as in its own', async () => {
+  await MeshoptDecoder.ready;
+  // One with glass and something lit inside, one that shares nothing because its leaves were drawn anew, and a plain one.
+  for (const name of ['vending', 'tree', 'shrine']) {
+    const [whole, far] = ['', '-far'].map((end) => readFileSync(`public/props/${name}${end}.glb`));
+    const both = await unpacked(bytes(wrap(join(whole, far))));
+    const long = new Uint32Array(both, 12, 1)[0];
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(both, 20, long)));
+    const light = json.meshes.pop();
+    expect(light.name).toBe('far');
+    // Its triangles again as a plain list, so that they can be read like any other.
+    const lists: Uint8Array[] = [];
+    let end = both.byteLength - 28 - long;
+    for (const v of json.bufferViews) {
+      const how = v.extensions?.EXT_meshopt_compression;
+      if (!how) continue;
+      const list = new Uint8Array(how.count * 4);
+      MeshoptDecoder.decodeGltfBuffer(list, how.count, 4, new Uint8Array(both, 28 + long + how.byteOffset, how.byteLength), how.mode);
+      Object.assign(v, { byteOffset: end, byteLength: list.length });
+      end += list.length;
+      lists.push(list);
+    }
+    const glb = (meshes: unknown[]): ArrayBuffer => {
+      const text = Buffer.from(JSON.stringify({ ...json, meshes }).padEnd(Math.ceil(JSON.stringify({ ...json, meshes }).length / 4) * 4));
+      const head = Buffer.alloc(28);
+      head.writeUInt32LE(text.length, 12);
+      return bytes(Buffer.concat([head.subarray(0, 20), text, head.subarray(20), Buffer.from(both, 28 + long), ...lists]));
+    };
+    expect(triangles(glb(json.meshes)).out).toEqual(triangles(bytes(whole)).out);
+    expect(triangles(glb([light])).out).toEqual(triangles(bytes(far)).out);
+    const pictures = (raw: ArrayBuffer): string[] => {
+      const n = new Uint32Array(raw, 12, 1)[0], j = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 20, n)));
+      return j.materials.flatMap((m: object) => [...JSON.stringify(m).matchAll(/"index":(\d+)/g)].map(([, t]) => {
+        const { extensions, source } = j.textures[Number(t)];
+        const v = j.bufferViews[j.images[source ?? extensions.EXT_texture_avif?.source ?? extensions.EXT_texture_webp.source].bufferView];
+        return Buffer.from(raw, 28 + n + v.byteOffset, v.byteLength).toString('base64').slice(0, 400) + v.byteLength;
+      }));
+    };
+    expect(pictures(both)).toEqual([...pictures(bytes(whole)), ...pictures(bytes(far))]);
   }
-  const far = readFileSync('public/props/vending-far.glb');
-  const plain = bare(far, readFileSync('public/props/vending.glb'));
-  expect(read(plain).images).toBeUndefined();
-  expect(triangles(bytes(plain)).out).toEqual(triangles(bytes(far)).out);
-  expect(bare(far, readFileSync('public/props/bowl.glb'))).toBe(far);
 });

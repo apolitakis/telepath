@@ -11,13 +11,14 @@ const pad = (b: Buffer, to: number, by: string): Buffer => Buffer.concat([b, Buf
 
 interface Access { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }
 interface Json {
-  bufferViews?: { byteOffset?: number; byteLength: number; byteStride?: number; extensions?: object }[];
+  bufferViews?: { buffer?: number; byteOffset?: number; byteLength: number; byteStride?: number; extensions?: object }[];
   accessors?: Access[];
-  meshes?: { primitives: { attributes: Record<string, number>; indices?: number; targets?: unknown; material?: number }[] }[];
+  meshes?: { name?: string; primitives: Primitive[] }[];
   materials?: { name?: string; alphaMode?: string }[];
 }
 
-interface Looks { images?: { bufferView: number }[]; textures?: object[]; samplers?: object[]; buffers?: { byteLength: number }[]; extensionsUsed?: string[]; extensionsRequired?: string[] }
+interface Primitive { attributes: Record<string, number>; indices?: number; targets?: unknown; material?: number }
+interface Looks { nodes?: object[]; scenes?: { nodes: number[] }[]; images?: { bufferView: number }[]; textures?: object[]; samplers?: object[]; buffers?: object[]; extensionsUsed?: string[]; extensionsRequired?: string[] }
 
 /** A tenth of the width of a hair, and a sixteenth of a texel. */
 const STEP = 2 ** -14;
@@ -35,7 +36,10 @@ function reorder(bin: Buffer, json: Json): Set<number> {
     const v = json.bufferViews![a.bufferView];
     return { from: (v.byteOffset ?? 0) + (a.byteOffset ?? 0), each: v.byteStride ?? WIDE[a.type] * BYTES[a.componentType] };
   };
+  const packed = (p: Primitive): boolean => p.indices !== undefined && !!json.bufferViews![json.accessors![p.indices].bufferView].extensions;
   for (const p of all) {
+    // A light one goes by these corners already, so they are in order and have to stay.
+    if (!packed(p) && all.some((q) => q !== p && packed(q) && q.attributes.POSITION === p.attributes.POSITION)) { done.add(p.indices!); continue; }
     if (p.indices === undefined || p.targets || [...Object.values(p.attributes), p.indices].some((a) => users.get(a)! > 1)) continue;
     const index = json.accessors![p.indices];
     const { from, each } = view(index);
@@ -62,7 +66,7 @@ function lean(model: Buffer): { model: Buffer; sorted: Sorted[] } {
   const long = model.readUInt32LE(12);
   const json = JSON.parse(model.subarray(20, 20 + long).toString()) as Json;
   const sorted: Sorted[] = [];
-  if (!json.accessors || json.bufferViews?.some((v) => v.extensions)) return { model, sorted };
+  if (!json.accessors || (json.bufferViews?.some((v) => v.extensions) && !json.meshes?.some((m) => m.name === 'far'))) return { model, sorted };
   const copy = Buffer.from(model);
   const start = 28 + long;
   const bin = copy.subarray(start);
@@ -75,6 +79,7 @@ function lean(model: Buffer): { model: Buffer; sorted: Sorted[] } {
   const near = new Map<number, { at: number; index: Int32Array; of?: Int32Array }>();
   for (const i of [...json.accessors.keys()].toSorted((a, b) => +rising.has(b) - +rising.has(a) || a - b)) {
     const a = json.accessors[i], bytes = BYTES[a.componentType], v = json.bufferViews![a.bufferView];
+    if (v.extensions) continue;
     const wide = (v.byteStride ?? (WIDE[a.type] ?? 0) * bytes) / bytes;
     if (!wide || full.get(a.bufferView)! > 1 || a.byteOffset || (a.componentType === 5126 && !fractions.has(i))) continue;
     const from = near.get(by.get(i) ?? -1);
@@ -104,31 +109,77 @@ function glb(what: object, numbers: Buffer): Buffer {
   return Buffer.concat([head, json, middle, bin]);
 }
 
-/** A light model without its pictures, for which it wears those of the whole one. Both have the same places on them, and the same names. See `partsOf` in src/render/things.ts. */
-export function bare(far: Buffer, whole: Buffer): Buffer {
-  const read = (b: Buffer): { json: Json & Looks; at: number } => { const long = b.readUInt32LE(12); return { json: JSON.parse(b.subarray(20, 20 + long).toString()), at: 28 + long }; };
-  const { json, at } = read(far);
-  const names = new Set(read(whole).json.materials?.map((m) => m.name));
-  if (!json.images || !json.bufferViews || !json.materials?.every((m) => names.has(m.name))) return far;
-  const pictures = new Set(json.images.map((i) => i.bufferView));
-  const place = new Map<number, number>();
-  const kept: Buffer[] = [];
-  let long = 0;
-  json.bufferViews = json.bufferViews.filter((v, i) => {
-    if (pictures.has(i)) return false;
-    place.set(i, place.size);
-    const part = pad(far.subarray(at + (v.byteOffset ?? 0), at + (v.byteOffset ?? 0) + v.byteLength), 4, '\0');
-    v.byteOffset = long;
-    kept.push(part);
-    long += part.length;
-    return true;
+/** Both models in one file, the light one under the name `far`: it has its own pictures, but only says which of the whole one's corners it joins, which is a tenth of its size. See src/render/things.ts. */
+export function join(whole: Buffer, far: Buffer): Buffer {
+  const open = (b: Buffer): { json: Json & Looks; bin: Buffer } => { const long = b.readUInt32LE(12); return { json: JSON.parse(b.subarray(20, 20 + long).toString()), bin: Buffer.from(b.subarray(28 + long)) }; };
+  const [near, light] = [open(whole), open(far)];
+  const { json } = near;
+  // From here on the corners keep their places, since the light one's triangles go by them.
+  reorder(near.bin, json);
+  const out = [pad(near.bin, 4, '\0')];
+  let long = out[0].length;
+  const add = (b: Buffer, more: object = {}): number => {
+    out.push(pad(b, 4, '\0'));
+    long += out.at(-1)!.length;
+    return json.bufferViews!.push({ buffer: 0, byteOffset: long - out.at(-1)!.length, byteLength: b.length, ...more }) - 1;
+  };
+  const view = (i: number): Buffer => { const v = light.json.bufferViews![i]; return light.bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength); };
+  const shift = <T>(what: T, by: Record<string, number>): T => JSON.parse(JSON.stringify(what), (k, v: unknown) => (k in by && typeof v === 'number' ? v + by[k] : v)) as T;
+  const [textures, pictures, samplers, materials] = (['textures', 'images', 'samplers', 'materials'] as const).map((k) => json[k]?.length ?? 0);
+  const images = (light.json.images ?? []).map((i) => ({ ...i, bufferView: add(view(i.bufferView)) }));
+  json.images = [...json.images ?? [], ...images];
+  json.textures = [...json.textures ?? [], ...shift(light.json.textures ?? [], { source: pictures, sampler: samplers })];
+  json.samplers = [...json.samplers ?? [], ...light.json.samplers ?? []];
+  json.materials = [...json.materials ?? [], ...shift(light.json.materials ?? [], { index: textures })];
+  const own = (i: number): number => {
+    const a = light.json.accessors![i], stride = light.json.bufferViews![a.bufferView].byteStride;
+    return json.accessors!.push({ ...a, bufferView: add(view(a.bufferView), stride ? { byteStride: stride } : {}) }) - 1;
+  };
+  const all = json.meshes!.flatMap((m) => m.primitives);
+  const primitives = light.json.meshes!.flatMap((m) => m.primitives).map((p): Primitive => {
+    const material = materials + p.material!, { name } = json.materials![material];
+    const same = name === 'pane' ? undefined : all.find((q) => json.materials![q.material!].name === name && Object.keys(q.attributes).toSorted().join() === Object.keys(p.attributes).toSorted().join());
+    if (same) {
+      const keys = Object.keys(p.attributes);
+      const where = new Map(cornersOf(near.bin, json, same, keys).map((c, i) => [c, i]));
+      const names = cornersOf(light.bin, light.json, p, keys);
+      const list = Uint32Array.from(cornerList(light.bin, light.json, p), (c) => where.get(names[c]) ?? NONE);
+      if (!list.includes(NONE)) return { attributes: same.attributes, material, indices: json.accessors!.push({ bufferView: triangles(list), componentType: 5125, count: list.length, type: 'SCALAR' }) - 1 };
+    }
+    return { material, attributes: Object.fromEntries(Object.entries(p.attributes).map(([k, i]) => [k, own(i)])), indices: own(p.indices!) };
   });
-  for (const a of json.accessors ?? []) a.bufferView = place.get(a.bufferView)!;
-  json.materials = json.materials.map(({ name, alphaMode }) => ({ name, ...(alphaMode ? { alphaMode } : {}) }));
-  json.buffers = [{ byteLength: long }];
-  for (const k of ['images', 'textures', 'samplers'] as const) delete json[k];
-  for (const k of ['extensionsUsed', 'extensionsRequired'] as const) json[k] = json[k]?.filter((e) => e === 'KHR_mesh_quantization');
-  return glb(json, Buffer.concat(kept));
+  /** Triangles in the order of a strip, packed the way meshoptimizer does it. */
+  function triangles(list: Uint32Array): number {
+    const turned = list.slice();
+    const [place] = MeshoptEncoder.reorderMesh(turned, true, true);
+    const back = new Uint32Array(turned.length);
+    place.forEach((to, from) => { if (to !== NONE) back[to] = from; });
+    const packed = Buffer.from(MeshoptEncoder.encodeGltfBuffer(new Uint8Array(Uint32Array.from(turned, (c) => back[c]).buffer), list.length, 4, 'TRIANGLES'));
+    const at = add(packed), v = json.bufferViews![at];
+    json.bufferViews![at] = { buffer: 1, byteLength: list.length * 4, extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: v.byteOffset, byteLength: packed.length, byteStride: 4, count: list.length, mode: 'TRIANGLES' } } };
+    return at;
+  }
+  json.nodes!.push({ name: 'far', mesh: json.meshes!.push({ name: 'far', primitives }) - 1 });
+  json.scenes![0].nodes.push(json.nodes!.length - 1);
+  json.buffers = [{ byteLength: long }, { byteLength: list4(json), extensions: { EXT_meshopt_compression: { fallback: true } } }];
+  for (const k of ['extensionsUsed', 'extensionsRequired'] as const) json[k] = [...new Set([...json[k] ?? [], ...light.json[k] ?? [], 'EXT_meshopt_compression'])];
+  return glb(json, Buffer.concat(out));
+}
+/** How long all packed triangles would be if they weren't. */
+const list4 = (json: Json): number => json.bufferViews!.reduce((n, v) => n + (v.extensions ? v.byteLength : 0), 0);
+
+function cornerList(bin: Buffer, json: Json, p: Primitive): Uint32Array {
+  const a = json.accessors![p.indices!], from = (json.bufferViews![a.bufferView].byteOffset ?? 0) + (a.byteOffset ?? 0);
+  return Uint32Array.from({ length: a.count }, (_, i) => (a.componentType === 5125 ? bin.readUInt32LE(from + i * 4) : bin.readUInt16LE(from + i * 2)));
+}
+
+/** Every corner as one string of bytes, to find the same one in another file. */
+function cornersOf(bin: Buffer, json: Json, p: Primitive, keys: readonly string[]): string[] {
+  const lists = keys.map((k) => {
+    const a = json.accessors![p.attributes[k]], v = json.bufferViews![a.bufferView], long = WIDE[a.type] * BYTES[a.componentType];
+    return { from: (v.byteOffset ?? 0) + (a.byteOffset ?? 0), each: v.byteStride ?? long, long };
+  });
+  return Array.from({ length: json.accessors![p.attributes.POSITION].count }, (_, i) => lists.map(({ from, each, long }) => bin.toString('latin1', from + i * each, from + i * each + long)).join(''));
 }
 
 /** Models that no map shows. Take one off this list when a map gets it. */
@@ -150,16 +201,16 @@ export function packLight(file: Buffer): Uint8Array {
 
 export function packModels(dir: string): void {
   const all = readdirSync(dir, { recursive: true, withFileTypes: true });
-  // Before anything is squeezed: the light things of the city let go of their pictures. People keep theirs.
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`, whole = path.replace(/-far\.glb$/, '.glb');
-    if (f.parentPath.endsWith('/props') && whole !== path && existsSync(whole)) writeFileSync(path, bare(readFileSync(path), readFileSync(whole)));
+    if (f.parentPath.endsWith('/props') && whole !== path && existsSync(whole) && !IDLE.test(f.name)) { writeFileSync(whole, join(readFileSync(whole), readFileSync(path))); rmSync(path); }
   }
   for (const f of all) {
     const path = `${f.parentPath}/${f.name}`;
     if (f.isFile() && f.name.endsWith('.ktx2')) writeFileSync(path, packLight(readFileSync(path)));
     if (!f.isFile() || !f.name.endsWith('.glb')) continue;
     if (IDLE.test(f.name)) { rmSync(path); continue; }
+    if (!existsSync(path)) continue;
     const model = readFileSync(path);
     const small = wrap(model);
     if (small.length < model.length * 0.97) writeFileSync(path, small);

@@ -44,10 +44,16 @@ export async function loadThings(props: readonly Prop[], more: readonly string[]
     if (!coming.has(file)) coming.set(file, (async () => {
       try {
         const [whence, only, down] = BARE[file] ?? [file, null, 0];
-        // A light file is the same thing with fewer triangles, so it wears the whole one's pictures. A build leaves its own out.
-        const whole = file.replace(/-far$/, '');
-        const [scene] = await Promise.all([loader.loadAsync(`${from}${whence}.glb`).then((f) => f.scene), whole === file ? null : coming.get(whole), MeshoptSimplifier.ready]);
-        parts.set(file, partsOf(scene, only, down, FLEET.has(whence.replace(/-far$/, '')), whole === file ? [] : parts.get(whole)));
+        const whole = file.replace(/-far$/, ''), fleet = FLEET.has(whence.replace(/-far$/, ''));
+        // A build keeps the light one inside the whole one's file, since they share their corners. See `join` in tools/pack.ts.
+        if (whole !== file) await coming.get(whole);
+        if (!parts.has(file)) {
+          const [{ scene }] = await Promise.all([loader.loadAsync(`${from}${whence}.glb`), MeshoptSimplifier.ready]);
+          const light = scene.getObjectByName('far');
+          light?.removeFromParent();
+          parts.set(file, partsOf(scene, only, down, fleet));
+          if (light) parts.set(`${file}-far`, partsOf(light, null, 0, fleet));
+        }
         // What came without a light file gets one made here, and everything gets a third.
         if (LIGHT.has(file)) return;
         if (whole === file) parts.set(`${whole}-far`, lighter(parts.get(file)!, 0.3, 0.002));
@@ -117,7 +123,7 @@ export function dotOf(file: string): Part[] {
   return made;
 }
 
-function partsOf(scene: Object3D, only: RegExp | null, down: number, fleet: boolean, whole: readonly Part[] = []): Part[] {
+function partsOf(scene: Object3D, only: RegExp | null, down: number, fleet: boolean): Part[] {
   scene.position.y -= down;
   scene.updateMatrixWorld(true);
   const made = new Map<MeshStandardMaterial, ShaderMaterial>();
@@ -127,16 +133,23 @@ function partsOf(scene: Object3D, only: RegExp | null, down: number, fleet: bool
     const from = m.material as MeshStandardMaterial;
     const { r, g, b } = from.emissive;
     from.userData.fleet = fleet;
-    const worn = whole.find((p) => p.name === from.name)?.material;
-    if (!made.has(from)) made.set(from, worn ?? (from.name === 'pane' ? paneOf() : skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff)));
+    if (!made.has(from)) made.set(from, from.name === 'pane' ? paneOf() : skinOf(from, { value: new Color(0, 0, 0) }, { value: new Vector4(r, g, b, 0).multiplyScalar(from.emissiveIntensity) }, 0xffffff));
     out.push({ shape: unpacked(m.geometry as BufferGeometry, m.matrixWorld), material: made.get(from)!, name: from.name });
   });
   return out;
 }
 
+/** Corners in a file, and what came of them. The whole and the light one can share theirs. */
+const corners = new WeakMap<object, BufferGeometry>();
 /** Files keep places as small whole numbers. This gives them back in meters, already moved to where the file has them. */
 function unpacked(g: BufferGeometry, by: Matrix4): BufferGeometry {
   const out = new BufferGeometry();
+  const had = corners.get(g.getAttribute('position'));
+  if (had) {
+    for (const [name, a] of Object.entries(had.attributes)) out.setAttribute(name, a);
+    return out.setIndex(g.index);
+  }
+  corners.set(g.getAttribute('position'), out);
   for (const name of ['position', 'normal', 'uv', 'color']) {
     const a = g.getAttribute(name);
     if (!a) continue;

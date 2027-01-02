@@ -1,5 +1,5 @@
 import type { Area, AreaRoom, Lane } from './area.ts';
-import { AW, BOOTHS, CORDS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, RACK, ROAD, SHELTERS, SIGNALS, STOOD, TRADES, TREES, WALK } from './district.ts';
+import { AW, BOOTHS, BULB_CORDS, CORDS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, FARM, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, RACK, ROAD, SHELTERS, SIGNALS, STOOD, TRADES, TREES, WALK } from './district.ts';
 import { SKY, SKY_SHINES, SKY_VENTS, SKYDECK } from './skydeck.ts';
 import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.ts';
 
@@ -130,6 +130,10 @@ const SHINES: readonly Shine[] = [
   { at: [-3.67, WALK + 1.53, 9.78], size: [0.24, 0.34], way: 180, color: 0xffb060, power: 16, both: true, kind: 'lamp', own: true }, { at: [-11.55, WALK + 0.84, 17.18], size: [0.44, 0.3], way: 180, color: 0xffb060, power: 4, kind: 'box', own: true },
   { ...lamp(11.55, WALK + 2.8, 9.55, 0xdfeaff, 16, 0.3, 0.3), own: true }, { at: [-9.6, WALK + 1.33, -9.96], size: [1, 0.3], way: 0, color: 0xbcd8ff, power: 2.5, kind: 'box', own: true },
   // Noodles: a lamp over every table, lanterns in front, a fridge, a machine for tickets and a small TV.
+  // Bulbs and lanterns over the dry square and the camp on the roof, and lamps among the tomatoes.
+  ...BULB_CORDS.flatMap((c) => c.bulbs).filter((b) => b.main).map(({ at: [x, y, z] }): Shine => ({ at: [x, y - 0.12, z], size: [0.4, 0.4], way: 'down', color: 0xffb46a, power: 70, kind: 'lamp', own: true })),
+  ...BULB_CORDS.flatMap((c) => c.bulbs).filter((b) => b.red).map(({ at: [x, y, z] }): Shine => ({ at: [x, y - 0.5, z], size: [0.28, 0.46], way: 180, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
+  ...FARM.map(([x, y, z]): Shine => ({ at: [x, y + 2.3, z], size: [0.5, 0.3], way: 'down', color: 0xe4f0ff, power: 60, kind: 'lamp', own: true })),
   ...EATEN.map(([x, z]): Shine => ({ at: [x, 2.12, z], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 46, kind: 'lamp', own: true })),
   ...HUNG.map((z): Shine => ({ at: [AW - 0.45, 2.92, z], size: [0.28, 0.46], way: -90, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
   { at: [21.7, 0.95, -25.02], size: [0.5, 1.25], way: 0, color: 0xd6ecff, power: 2.6, kind: 'box', own: true }, { at: [13.24, 1.24, -21], size: [0.55, 0.68], way: 90, color: 0xfff0d0, power: 2.4, kind: 'box', own: true }, { at: [13.4, 2.62, -25], size: [0.28, 0.22], way: 30, color: 0x9ac4ff, power: 7, kind: 'box', own: true },
@@ -182,7 +186,7 @@ const PROPS: readonly Prop[] = [
   ...hung('wallmap', MAPS), ...hung('corkboard', [[-38.3, 1.65, -20.12, 0], [-30.2, 1.65, -27, 0], [-29.7, WALK + 1.65, -27, 0]]), ...hung('banners', [[-23.3, 1.95, -33.7, 180], [-28.7, 1.95, -33.7, 180], [-20.6, WALK + 1.9, -33.7, 180], [-33.6, WALK + 1.9, -33.7, 180], [-32.8, WALK + 1.9, -27, 0]]),
   ...hung('plant-tall', [[-13.4, 0.02, -11.5, 20], [-35.3, 0.02, -33.1, 80], [-18.6, 0.02, -33.2, 140], [-13.4, WALK, -12, 200], [-31.2, WALK, -33.2, 30]]), ...hung('wallpics', [[-36.13, 1.7, -32.7, -90], [-33.4, 1.95, -27, 180]]),
   // The noodle shop: lamps over its tables, lanterns in front, its dishes on the wall, the regulars' bottles.
-  ...hung('pendant', EATEN.map(([x, z], i) => [x, 3.6, z, i * 70])), ...hung('lantern', CORDS.flatMap((c, k) => c.lanterns.map(([x, y, z], i) => [x, y, z, k * 90 + i * 23] as const))), ...hung('lantern', HUNG.map((z, i) => [AW - 0.45, 3.32, z, [-96, -84, -90][i]])),
+  ...hung('pendant', EATEN.map(([x, z], i) => [x, 3.6, z, i * 70])), ...hung('lantern', BULB_CORDS.flatMap((c) => c.bulbs).filter((b) => b.red).map(({ at: [x, y, z] }, i) => [x, y - 0.1, z, 55 * i] as const)), ...hung('lantern', CORDS.flatMap((c, k) => c.lanterns.map(([x, y, z], i) => [x, y, z, k * 90 + i * 23] as const))), ...hung('lantern', HUNG.map((z, i) => [AW - 0.45, 3.32, z, [-96, -84, -90][i]])),
   ...hung('condiments', [...EATEN.map(([x, z], i) => [x + 0.1, 0.74, z - 0.08, i * 50] as const), [19.66, 1.02, -19.05, -88], [19.66, 1.02, -16.3, -94]]),
   ...hung('menutags', [[22.47, 1.5, -21.7, -90]]), ...hung('keepshelf', [[22.477, 1.3, -13.8, -90]]), ...hung('noren', [[22.47, 2.2, -24, -90], [22.47, 2.2, -12, -90], [21.2, 2.4, -10.79, 180]]),
   ...hung('prizecase', [[17.05, WALK + 1.05, -12.27, 180]]),

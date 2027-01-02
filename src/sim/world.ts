@@ -11,6 +11,7 @@ import { Paths, type Spot } from './paths.ts';
 import { blame, HEAD, headOf, hit, newPerson, sound, stepPeople, unhelm, type Cast, type Kind, type Person } from './people.ts';
 import { newRiders, PAIR, stepHoists, stepRiders, takeOthers, type Hoists, type Riders, type Riding } from './riders.ts';
 import { jumped, newPassers, stepPassers, thin } from './passers.ts';
+import { stepChime } from './chime.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { strike } from './lucid.ts';
 import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
@@ -125,6 +126,8 @@ export interface Place {
   walks?: Walks;
   /** The same where a map is too large to hold at once: the sidewalks around a place. */
   walksAt?: (x: number, z: number) => Walks;
+  /** The nearest pole with speakers that plays the tune of the hour, where there is one. */
+  speaker?: (x: number, z: number) => Spot | null;
   /** How full those are, from 0 to 1 of all the people who can walk around you. */
   throng?: (x: number, z: number) => number;
   /** Races that start from markers in it. */
@@ -381,6 +384,7 @@ export function step(w: World, input: InputFrame): void {
     stepShots(w);
     stepAlarm(w);
     stepBirds(w);
+    stepChime(w);
   }
   const { movers } = w.space;
   if (w.place.comes) {

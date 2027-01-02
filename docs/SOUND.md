@@ -59,6 +59,10 @@ Loudness can't show a wrong note: the lead once played an A for every note, and 
 
 `src/audio/hoists.ts` makes window washers' cradles and glass elevators near you: a winch, rubber on wet glass, a hum that climbs with the speed, and two bells when the elevator stops. `npm run sounds -- wall`
 
+## The evening chime
+
+`src/audio/tune.ts` plays an own melody of five tones through the four nearest speakers on poles. Each is as late as sound needs from there, which makes the echo over the roofs that such speakers have. The music steps back meanwhile, since the two are in different keys. `npm run sounds -- tune`
+
 ## Guns
 
 Shots, slides, bolts and cases are cut from real recordings, all free of conditions (CC0, see `docs/CREDITS.md`). A listening study found that people prefer recorded gunshots to synthesized ones ([paper](https://core.ac.uk/download/77040887.pdf)), and the old synthesized guns agreed with it. They live on in `src/listen/old-guns.ts`, for the listening page only.

@@ -1,7 +1,8 @@
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
 import { FEELING } from '../content/feelings.ts';
-import { BARKS, thoughtOf } from '../content/words.ts';
+import { BARKS, HOME, thoughtOf } from '../content/words.ts';
+import { dreams } from '../sim/chime.ts';
 import { PLAYER } from '../sim/mind.ts';
 import type { Bark, Person } from '../sim/people.ts';
 import type { World } from '../sim/world.ts';
@@ -72,7 +73,7 @@ export class Voices {
       tag.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
       set(tag.said, said);
       tag.said.style.opacity = String(Math.min(1, (110 - age) / 25));
-      set(tag.thought, thinks && !says ? thoughtOf(p.mind, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');
+      set(tag.thought, thinks && !says ? dreams(w, p) ? HOME[(p.id * 5) % HOME.length] : thoughtOf(p.mind, p.id + Math.floor((w.tick + p.id * 50) / 260)) : '');
       tag.thought.style.setProperty('--feels', `#${FEELING[p.mind.feels.what].color.toString(16).padStart(6, '0')}`);
       set(tag.parts, minds ? five(w, p) : '');
     }

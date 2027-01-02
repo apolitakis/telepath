@@ -1,4 +1,6 @@
 import { Color, Vector3, type PerspectiveCamera } from 'three';
+import { chime, dreams } from '../sim/chime.ts';
+import { headOf } from '../sim/people.ts';
 import { PLAYER, type Feeling } from '../sim/mind.ts';
 import { BURST_FAR, POUR_FAR, SPILL } from '../sim/vivid.ts';
 import type { Happening, World } from '../sim/world.ts';
@@ -36,6 +38,9 @@ const SHOT: Manner = { life: [0.4, 1.9], size: 0.0085, speed: 1, drag: 3.2, fall
 const FLOW: Manner = { life: [0.5, 1.3], size: 0.0095, speed: 1, drag: 1.9, fall: -0.5, stray: 0.3, flicker: 0.12, hot: 0, glow: 0.85, neon: true };
 /** What is let go of, and rises. */
 const LOOSE: Manner = { life: [0.9, 2.6], size: 0.0065, speed: 1, drag: 1.6, fall: -0.25, stray: 0.3, flicker: 0.3, hot: 0, glow: 1.05, neon: true };
+
+/** What leaves people while the evening tune plays. */
+const RISES: Manner = { life: [2.4, 5], size: 0.008, speed: 1, drag: 1.1, fall: -0.1, stray: 0.16, flicker: 0.15, hot: 0, glow: 1, neon: true };
 
 /** How many sparks each power throws out where it happens. Burst, Stream and whoever runs over have their own. */
 const SPARKS: Partial<Record<Happening['what'], number>> = {
@@ -218,6 +223,20 @@ export class Vivid {
       if (!p.down) for (let n = sparks.rate(130 * p.soak, dt); n > 0; n--) {
         const t = Math.random() * 6.283;
         sparks.add(a.set(p.x + Math.cos(t) * 0.25, p.y + chance(0.5, 1.6), p.z + Math.sin(t) * 0.25), b.set(Math.cos(t) * 0.4, chance(0, 0.7), Math.sin(t) * 0.4), chance(0.6, 1.5), this.pick(own), LOOSE, p.y);
+      }
+    }
+
+    // --- What the evening tune takes: it rises from whoever thinks of home, and the speakers drink it ---
+    const plays = chime(w);
+    if (plays >= 0) for (const p of w.people) {
+      const from = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
+      if (from > 60 || p.gone || !dreams(w, p, plays)) continue;
+      const to = w.place.speaker!(p.x, p.z);
+      if (!to) continue;
+      const own = hueOf(p.mind.feels.what), home = new Vector3(to.x, to.y, to.z), long = 2.6 + Math.min(3, Math.hypot(to.x - p.x, to.z - p.z) * 0.06);
+      for (let n = sparks.rate(from < 30 ? 34 : 16, dt); n > 0; n--) {
+        const t = Math.random() * 6.283, r = chance(0.05, 0.2);
+        sparks.add(a.set(p.x + Math.cos(t) * r, headOf(p) + chance(-0.35, 0.18), p.z + Math.sin(t) * r), b.set(Math.cos(t) * 0.25, chance(0.5, 1.1), Math.sin(t) * 0.25), chance(0.8, 1.15) * long, this.pick(own), RISES, p.y, home, 0, chance(0.7, 1.3));
       }
     }
 

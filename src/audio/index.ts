@@ -1,4 +1,5 @@
 import { HoistSounds, type Hoist } from './hoists.ts';
+import { Tunes, type Tune } from './tune.ts';
 import { Engines, type Engine } from './engines.ts';
 import { Gate } from './gate.ts';
 import { Heat } from './heat.ts';
@@ -79,6 +80,8 @@ export interface Moment {
   cars?: readonly Motor[];
   /** Cradles and elevators on the walls next to you. */
   hoists?: readonly Hoist[];
+  /** What the speakers on the poles play, where there are any. */
+  tune?: Tune | null;
   crossing?: Crossing | null;
   /** How hard the air rushes past you, 0 to 1. */
   wind?: number;
@@ -99,6 +102,7 @@ export class Sound {
   private rails: Rails | null = null;
   private roads: Roads | null = null;
   private hoists: HoistSounds | null = null;
+  private tunes: Tunes | null = null;
   private gale: Gale | null = null;
   private pouring: Pouring | null = null;
   private readonly heat = new Heat();
@@ -138,6 +142,7 @@ export class Sound {
       this.rails = new Rails(this.mixer);
       this.roads = new Roads(this.mixer);
       this.hoists = new HoistSounds(this.mixer);
+      this.tunes = new Tunes(this.mixer);
       this.gale = new Gale(this.mixer);
       this.pouring = new Pouring(this.mixer);
       const minds = (this.minds = new Minds(this.mixer));
@@ -173,7 +178,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], crossing = null, wind = 0, pour = 0, hue = null }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], hoists = [], tune = null, crossing = null, wind = 0, pour = 0, hue = null }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
@@ -202,6 +207,7 @@ export class Sound {
     this.rails?.update(trains, ears, dt);
     this.roads?.update(cars, crossing, ears, dt);
     this.hoists?.update(hoists, ears, dt);
+    this.tunes?.update(tune, ears, dt);
     this.gale?.update(wind, dt);
     this.pouring?.update(pour, hue, dt);
   }

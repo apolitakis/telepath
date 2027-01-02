@@ -54,6 +54,9 @@ const WANTS: Partial<Record<Mind['wants']['do'], readonly string[]>> = {
   fight: ['Hold still.', 'Got you.', 'Keep your head down.'],
 };
 
+/** What everybody thinks of while the evening tune plays. */
+export const HOME: readonly string[] = ['Mom is cooking. I can smell it.', 'We ran home when this played.', 'The light in our kitchen.', 'Grandpa hummed along.', 'Somebody is calling my name.', 'My street. My door.', 'I still know the words.', 'What was her name again?'];
+
 /** `turn` changes now and then, so that a mind moves on to another thought. */
 export function thoughtOf(m: Mind, turn: number): string {
   const rules = ruling(m);

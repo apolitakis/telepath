@@ -1,4 +1,5 @@
 import { crosses } from './streets.ts';
+import { dream, dreams, gazes } from './chime.ts';
 import { clamp, cos, length, sin } from './math.ts';
 import {
   believe, feel, newMind, NOBODY, PLAYER, recall, remember, ruling, settle, sideOf, STRONG,
@@ -356,6 +357,7 @@ function see(w: World, p: Person, ticks: number): void {
         if (mind.wants.do !== 'post' || mind.wary > 0.3) rate *= 1.7;
         if (ruling(mind) === 'calm') rate *= 0.45;
         if (who === PLAYER) rate *= carried(w)?.seen ?? 1;
+        if (rate > 0) rate *= gazes(w, p);
       }
     }
     const before = mind.sees.get(who) ?? 0;
@@ -649,6 +651,10 @@ function act(w: World, p: Person): void {
   }
   switch (want.do) {
     case 'post': {
+      if (w.place.speaker && dreams(w, p)) {
+        dream(w, p);
+        break;
+      }
       const stops = p.route.length > 0 ? p.route : [p.post];
       const to = stops[p.leg % stops.length];
       if (p.route.length > 0 && crosses(w, p, to, (spot, pace, close) => walk(w, p, spot, pace, close), (yaw) => face(p, yaw, 2.5))) glance(w, p);
@@ -723,7 +729,7 @@ function act(w: World, p: Person): void {
       break;
   }
   p.low += clamp(low - p.low, -0.09, 0.09);
-  if (want.do !== 'fight' && !(want.do === 'wish' && want.act === 'hit')) p.pitch *= 0.9;
+  if (want.do !== 'fight' && !(want.do === 'wish' && want.act === 'hit') && !(w.place.speaker && dreams(w, p))) p.pitch *= 0.9;
   const [ox, oz] = [p.x, p.z];
   avoid(w, p);
   careful(w, p);

@@ -8,6 +8,8 @@
 
 **Pigeons:** flocks feed on sidewalks, in squares and on roofs, and take off all at once if you run or fire. Guards hear it. How it works: Pigeons in `docs/WORLD.md`
 
+**Evening chime:** 2:20 into a game and then every 9 minutes, speakers on the traffic lights play a tune, and the street stops for 17 seconds. How it works: The evening chime in `docs/WORLD.md`
+
 **On the walls:** window washers in cradles and glass elevators go up and down the towers, and carry you. How it works: Cradles and glass elevators in `docs/WORLD.md`
 
 **Just landed:** the city of 25 square miles. Nine districts lie around the square mile, 88,000 houses and 307,000 shops, built around you as you go. The rules, the space it takes and how to add a district: `docs/WORLD.md`. What gathers with what in Manhattan and Tokyo: `docs/CITY-DATA.md`. The map (M, or View on a controller) shows all of it, and `npm run map` builds the same map as a page of its own. People walk there and police come. Still to come: houses one can enter

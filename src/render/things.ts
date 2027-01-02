@@ -23,7 +23,7 @@ const SKYWALK = ['fortune', 'busker', 'viewer', 'walkpost', 'umbrellarack', 'shr
 /** What people keep on roofs. */
 const ROOFS = ['pigeonloft', 'roofgarden', 'quiettent', 'laundry', 'coolingtower', 'mast'];
 /** On sidewalks all over the city. */
-const SIDEWALKS = ['pigeon', 'pigeonfly', 'cradle', 'glasslift', 'newsboxes', 'parkmeter', 'busstop', 'steamstack', 'menuboard', 'jizo', 'ashcans', 'reel'];
+const SIDEWALKS = ['chimepole', 'pigeon', 'pigeonfly', 'cradle', 'glasslift', 'newsboxes', 'parkmeter', 'busstop', 'steamstack', 'menuboard', 'jizo', 'ashcans', 'reel'];
 /** In the parking house. */
 const GARAGE = ['drumkit', 'amps', 'charger', 'paystation', 'scrubber', 'covercar'];
 /** In the Memory Bank on the plaza. */

@@ -274,7 +274,7 @@ export const STANDS: readonly (readonly [file: string, x: number, z: number, tur
   // The Memory Bank: machines that take and give memories, somewhere to wait, fish to look at.
   ['teller', -7.26, -13.1, -90], ['teller', -7.26, -12.12, -90], ['teller', -7.26, -11.14, -90], ['fishtank', 13.68, -12.55, -90], ['umbrellarack', 5, -8.55, 0], ['plant-tall', -7.2, -8.85, 0], ['plant-tall', 13.15, -15.4, 90],
   // Its break room, and the archive behind the other door.
-  ['fridge', -7.34, -24.36, -90], ['watercooler', -1.32, -17.1, 90], ['lockers', -3.4, -25.66, 0], ['lockers', -1.9, -25.66, 0], ['mangashelf', -1.08, -18.6, -90], ['extinguisher', -2.9, -16.09, 180], ['jarcart', 6.75, -17.1, 74],
+  ['fridge', -7.34, -24.36, -90], ['watercooler', -1.32, -17.1, 90], ['lockers', -3.4, -25.66, 0], ['lockers', -1.9, -25.66, 0], ['mangashelf', -1.08, -18.6, -90], ['extinguisher', -2.9, -16.09, 180], ['bench', -1.34, -21.1, -90], ['canbin', -6.4, -25.68, 0], ['jarcart', 6.75, -17.1, 74],
   // Upstairs: two chairs where memories are taken, what an office needs, and what has left people already.
   ['recliner', -2.35, -19.3, 90, UP], ['recliner', -2.35, -22.9, 90, UP], ['jarcart', -1.75, -21.15, 84, UP], ['whiteboard', 6.1, -15.1, 90, UP], ['copier', -7.3, -15.5, -90, UP], ['watercooler', -7.42, -10.2, -90, UP], ['plant-tall', -7.2, -25.1, 20, UP], ['plant-low', 6.05, -8.75, 0, UP], ['plant-tall', 13.2, -25.1, 50, UP],
   // Where they sit afterwards, until somebody tells them which train is theirs.
@@ -292,7 +292,7 @@ const ROOM: Record<string, readonly [half: number, high: number, back: number, f
   newsrack: [0.45, 1.27, 0, 0.47], bicycle: [0.28, 1.05, -0.88, 0.92], wreck: [0.28, 0.95, -0.88, 0.62], streetlamp: [0.1, 7, -0.1, 0.1], bin: [0.24, 1, -0.24, 0.24], tree: [0.14, 4, -0.14, 0.14],
   steamstack: [0.62, 2.36, -0.62, 0.43], menuboard: [0.34, 1.1, -0.3, 0.3], newsboxes: [0.62, 1.15, -0.24, 0.2], jizo: [0.24, 0.8, -0.24, 0.2], ashcans: [0.72, 0.8, -0.28, 0.28], reel: [0.95, 1.05, -0.6, 0.55], kadomatsu: [0.26, 1.5, -0.26, 0.26],
   teller: [0.47, 1.96, -0.36, 0.43], recliner: [0.5, 0.75, -0.96, 0.7], jarcart: [0.42, 0.98, -0.21, 0.21], copier: [0.48, 1.05, -0.36, 0.36], watercooler: [0.22, 1.4, -0.24, 0.17], whiteboard: [0.96, 1.84, -0.28, 0.28], fridge: [0.31, 1.64, -0.33, 0.33],
-  fishtank: [0.75, 1.53, 0, 0.56], massage: [0.42, 1.1, -0.5, 0.5], vending: [0.5, 1.83, 0, 0.75], records: [0.58, 0.98, 0, 0.74], umbrellarack: [0.65, 1.5, -0.23, 0.18], lockers: [0.75, 1.85, 0, 0.55], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21], 'plant-tall': [0.2, 1.5, -0.2, 0.2], 'plant-low': [0.2, 0.8, -0.2, 0.2],
+  fishtank: [0.75, 1.53, 0, 0.56], massage: [0.42, 1.1, -0.5, 0.5], bench: [0.9, 0.44, -0.26, 0.26], canbin: [0.37, 1.12, 0, 0.62], vending: [0.5, 1.83, 0, 0.75], records: [0.58, 0.98, 0, 0.74], umbrellarack: [0.65, 1.5, -0.23, 0.18], lockers: [0.75, 1.85, 0, 0.55], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21], 'plant-tall': [0.2, 1.5, -0.2, 0.2], 'plant-low': [0.2, 0.8, -0.2, 0.2],
   quiettent: [1.1, 1.4, -0.9, 1], mast: [0.75, 1.1, -0.75, 0.75], beertable: [0.55, 0.73, -0.55, 0.55], pigeonloft: [1.1, 2.1, -0.75, 0.75], roofgarden: [1.3, 0.8, -0.5, 0.5], laundry: [1.6, 2, -0.3, 0.3],
 };
 /** What somebody can see over or past, though nobody walks through it. */

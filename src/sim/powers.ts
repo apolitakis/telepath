@@ -26,7 +26,7 @@
 import { BUTTON, type InputFrame } from './input.ts';
 import { cos, length, length3, sin } from './math.ts';
 import { believe, copyMind, NOBODY, OPPOSITE, PLAYER, remember, ruling, sideOf, STRONG, type Feeling } from './mind.ts';
-import { headOf, hit, HEAD, landed, say, shoot, shove, type Person } from './people.ts';
+import { headOf, hit, HEAD, landed, say, shoot, shove, stride, type Person } from './people.ts';
 import { conduct, join, stepChoir } from './choir.ts';
 import { hold, lucid, push, stepLucid, type Grip } from './lucid.ts';
 import { dream, send, SHAPES, stepMirages, type Dream, type Mirage, type Shape } from './mirage.ts';
@@ -303,7 +303,8 @@ export function stepPowers(w: World, input: InputFrame): void {
   if (s.carry && (s.carry.much -= FADE) < 0.12) s.carry = null;
   for (const hand of ['left', 'right'] as const) {
     if (s.rest[hand] > 0) s.rest[hand]--;
-    if (s.want[hand] > 0) s.want[hand]--;
+    // A press that came too early counts for a moment, and for as long as it's held.
+    if (s.want[hand] > 0 && !(s.rest[hand] > 0 && w.player.held & BUTTON[hand])) s.want[hand]--;
     if (w.player.pressed & BUTTON[hand]) s.want[hand] = 10;
     const half = s[hand];
     if (!half || s.want[hand] === 0 || s.rest[hand] > 0 || s.draft || s.dream || s.swell || s.grip?.hand === hand || (s.flow?.hand === hand && s.flow.t > 0)) continue;
@@ -887,12 +888,10 @@ function stepKnots(w: World, input: InputFrame): void {
 
 /** A body that somebody else moves: legs, gravity and doors. */
 export function carryBody(w: World, p: Person): void {
-  const before = Math.floor(p.strode / 1.6);
   const [x, z] = [p.x, p.z];
   p.vy -= 19 * DT;
   landed(w, p, moveBody(w.space, p, DT));
-  p.strode += length(p.x - x, p.z - z);
-  if (Math.floor(p.strode / 1.6) !== before) tell(w, 'tread', 0.5, p.x, p.y, p.z, p.id);
+  stride(w, p, x, z, 0.5);
 }
 
 /** The hands do their one thing, wherever they point. */

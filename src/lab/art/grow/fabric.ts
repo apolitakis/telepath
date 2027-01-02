@@ -28,7 +28,8 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
     vertexShader: /* glsl */ `
       in vec4 pen, tint;
       #ifdef COPIED
-      in vec3 iCorner, iRight, iUp; in vec4 iCell, iPaint, iLights; in vec3 iSize;
+      in vec3 iCorner, iRight, iUp; in vec4 iCell, iPaint, iLights; in vec3 iSize; in float small;
+      uniform vec2 reaches;
       uniform vec4 glowAt[${MOST_GLOWS}], glowColor[${MOST_GLOWS}];
       ${NOISE}
       ${ROOMS}
@@ -39,7 +40,13 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         vec3 a = abs(normal);
       #ifdef COPIED
         vec3 ux = normalize(iRight), uy = normalize(iUp), uz = normalize(cross(iRight, iUp));
-        vec3 w = (modelMatrix * vec4(iCorner + iRight * position.x + iUp * position.y + uz * position.z * iSize.z, 1.0)).xyz;
+        // Nothing pops in. At the end of what is drawn, a part grows out of its wall while the glass stops painting it.
+        vec3 o = position; float off = distance(cameraPosition, (modelMatrix * vec4(iCorner, 1.0)).xyz), end = mix(reaches.y, reaches.x, small);
+        float out1 = 1.0 - smoothstep(end * 0.84, end - 4.0, off);
+        if (iPaint.a < 1.5 || iPaint.a > 2.5) o.z = mix(-0.06, o.z, out1);
+        // A parapet grows up from its roof, a post at a corner out of the corner.
+        else if (iSize.z == 1.0) o.y *= out1; else o.xz *= out1;
+        vec3 w = (modelMatrix * vec4(iCorner + iRight * o.x + iUp * o.y + uz * o.z * iSize.z, 1.0)).xyz;
         vN = normalize(ux * normal.x + uy * normal.y + uz * normal.z);
         if (dot(tint.rgb, vec3(1.0)) > 2.999) vTint.rgb = iPaint.rgb;
         vec3 p = vec3(dot(w, ux), w.y, position.z);

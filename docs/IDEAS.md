@@ -319,9 +319,22 @@ Alex liked the particles behind you in flight, and asked what they are, what els
 | Color is what people gave away | Everybody hands the Registry what is too much for them. It hangs in the air, and you give it back | **Keep.** It explains the gray city, the screens, flying and the fallen in one sentence. All of it in `docs/VIVID.md` |
 | Burst | Press. Everybody in front of you gets a whole summer at once. An eighth of your Focus | **Keep.** It is the shotgun Alex asked for. At four meters a group of guards goes over |
 | Stream | Hold on. It fills people up, and who is full runs over onto the next | **Keep.** As plain damage over time it was a hose. Running over makes you look for whoever stands in the middle |
-| Stains that stay | Every power colors what it touches | **Keep, the best of the round.** After a fight the street shows what happened |
-| Sparks of light | | Dropped. All the color became white glare. Petals cover each other instead |
+| Paint that stays | Every power paints what it touches | **Dropped by Alex.** Splatoon, too pastel, and it stayed |
+| Color comes back | What a power hits shows its own colors, in better light, for half a minute | **Keep.** A filter and no paint. A plant in a gray hall turns green again |
+| Neon sparks in every power | Each power explodes in the color of its feeling | **Keep.** Alex asked for it everywhere |
 | Burst only when you let go of the button | So that holding on could be a pure Stream | Dropped. The hand has to answer at once |
-| The color does what it is | The next round: stand in red and get angry. And the strange one: signs that wake up when color hits them | Waiting, in `docs/VIVID.md` |
+| The color does what it is | The next round: stand where anger went off and get angry. And the strange one: signs that wake up when color hits them | Waiting, in `docs/VIVID.md` |
 
-Unproven until Alex plays: whether Burst has enough weight, and whether the city gets too colorful after ten minutes
+Unproven until Alex plays: whether Burst has enough weight, and whether the filter is strong enough to notice in a fight
+
+## Round 22: what does the ground know about how you landed?
+
+**Question:** Alex wants ground that breaks the way it does in The Matrix when somebody falls from high up: the building crumbles a bit, and a spiderweb of cracks runs through the concrete. How deep does the damage go?
+
+| Idea | What it is | Verdict |
+|---|---|---|
+| A picture of cracks | A flat decal that grows with the speed | Dropped. It reads as paint as soon as you walk around it, and these streets are seen from close up |
+| **Slabs that really break** | Every landing makes its own fracture: cracks that fork, rings, plates that lean and sink. They have depth, so you look down into the gaps, and they climb curbs and walls, and run down ledges. Chunks fly and stay | Built |
+| Nothing under the street (the strange one) | Through the cracks you see what the city rests on once nobody agrees on it: light, and no ground | A trace of it is built: a green glimmer deep in the gaps, gone within half a second. More of it took the weight out of the concrete |
+
+**Verdict:** the depth does it, and the chunks that stay. A full leap leaves a small web, a tower leaves a hole as wide as a lane, so the street shows how you got there. Whether it stays special when every second jump cracks something is for Alex to say. The speeds are `BREAKS` and `SLAMS` in `src/sim/world.ts`.

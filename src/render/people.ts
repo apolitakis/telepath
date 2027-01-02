@@ -1,7 +1,7 @@
 import { Bone, BoxGeometry, Color, Group, Sphere, type Frustum, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { FEELING } from '../content/feelings.ts';
 import { PLAYER, ruling, type Feeling } from '../sim/mind.ts';
-import { headOf, newPerson, type Person } from '../sim/people.ts';
+import { asideOf, headOf, newPerson, stepOf, type Person } from '../sim/people.ts';
 import type { Doll } from '../sim/doll.ts';
 import type { Zone } from '../sim/guns.ts';
 import type { World } from '../sim/world.ts';
@@ -12,6 +12,7 @@ import { sculpt, sculptParts } from './clay.ts';
 import { Drape } from './drape.ts';
 import { Drone } from './drone.ts';
 import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
+import { carries, footAt, runs, type Foot } from './gait.ts';
 import { Real, realOf, type Joints } from './real.ts';
 import type { Flier } from './flier.ts';
 import { everywhere, shared } from './light.ts';
@@ -24,6 +25,9 @@ const shapes = new Map<string, BufferGeometry>();
 let gunShape: BufferGeometry | null = null;
 
 const UP = new Vector3(0, 1, 0);
+const blend = (a: number, b: number, k: number): number => a + (b - a) * k;
+/** How sharply the hips go from one leg's reach to the other's. */
+const HOLD = 45;
 const tmp = [0, 1, 2, 3, 4, 5].map(() => new Vector3());
 const [q1, q2, q3] = [new Quaternion(), new Quaternion(), new Quaternion()];
 
@@ -114,8 +118,10 @@ class Body implements Shown {
   private readonly gunShade: Mesh | null = null;
   private readonly helmet: Mesh[] = [];
   /** Where the body was at the last two ticks, to draw between. */
-  private from = { x: 0, y: 0, z: 0, yaw: 0, look: 0 };
-  private to = { x: 0, y: 0, z: 0, yaw: 0, look: 0 };
+  private from = { x: 0, y: 0, z: 0, yaw: 0, look: 0, steps: 0 };
+  /** Where each foot last landed, left and right, and how far it was off its place in the step when it left the ground. */
+  private feet = [-1, 1].map((side) => ({ side: side as -1 | 1, step: NaN, x: 0, z: 0, offX: 0, offZ: 0, at: new Vector3(), tip: 0, toe: 0, gait: { along: 0, up: 0, tip: 0, sole: 0, swung: -1 } as Foot }));
+  private to = { x: 0, y: 0, z: 0, yaw: 0, look: 0, steps: 0 };
   private tick = -1;
   private readonly now: Record<string, number> = {};
   private readonly handR = v(STAND.handR);
@@ -241,7 +247,7 @@ class Body implements Shown {
 
   private reach(p: Person): void {
     this.from = this.to;
-    this.to = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, look: p.look };
+    this.to = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, look: p.look, steps: p.steps };
   }
 
   private seconds = 0;
@@ -334,21 +340,59 @@ class Body implements Shown {
 
     // --- Hips and spine ---
     const low = go('low', p.low, 12);
-    const phase = (p.strode / 1.6) * Math.PI;
-    const bounce = Math.abs(Math.sin(phase)) * 0.035 * pace;
+    const steps = mix(from.steps, to.steps);
+    // The right leg is ahead where its sine is 1.
+    const phase = steps * Math.PI + Math.PI / 2;
+    const run = runs(speed);
     const sink = go('sink', stance.sink, quick);
     const breath = Math.sin(seconds * (p.mind.feels.what === 'fear' ? 5.5 : 1.8) + p.id) * (p.down ? 0 : 1);
-    const hipY = J.hips[1] - low * 0.36 - sink * 0.9 - 0.03 * pace + bounce;
     const [hips, spine, chest, head] = this.bones;
-    hips.position.set(0, hipY, J.hips[2] + low * 0.08 + sink * 0.15);
     const lean = go('lean', stance.lean + speed * 0.035 + low * 0.35, quick);
     const swing = Math.sin(phase) * pace;
     // Nobody stands on both legs for long: the hip goes out over one, and the other knee gives.
     const leg = go('leg', Math.sin(seconds / (5.5 + chance(p.id) * 5) + p.id * 2.1) > 0 ? 1 : -1, 2.2);
     const rest = go('rest', p.down || p.daze > 0 || stance === STANCES.aim || stance === STANCES.cower || low > 0.1 || pace > 0.1 ? 0 : p.kind.gun ? 0.55 : 1, 3);
     const hip = leg * rest;
-    hips.position.x = hip * 0.035;
-    hips.position.y -= rest * 0.012;
+    const aside = go('aside', asideOf(p), 8);
+    const going = Math.min(1, speed / 0.45) ** 2;
+    const onward = Math.max(0, -wayZ) * going;
+    hips.position.set(hip * 0.035, J.hips[1] - low * 0.36 - sink * 0.9 - rest * 0.012 - run * 0.035, J.hips[2] + low * 0.08 + sink * 0.15);
+    // --- Where the feet are, and how high that lets the hips be ---
+    let reach = 0;
+    const length = stepOf(speed, aside);
+    for (const f of this.feet) {
+      const { side, gait, at } = f;
+      const count = steps / 2 + (side < 0 ? 0.5 : 0);
+      const u = count - Math.floor(count);
+      footAt(u, speed, length, J.ankle[1], gait);
+      const wide = J.ankle[0] + 0.005 + low * 0.03 + (stance === STANCES.aim ? 0.045 : 0) + aside * going * 0.07 + Math.max(0, -hip * side) * 0.045;
+      const back = (1 - going) * side * (stance === STANCES.aim ? 0.13 : 0.03) - Math.max(0, -hip * side) * 0.09 + low * side * 0.12;
+      at.set(side * wide + wayX * gait.sole * going, 0, J.ankle[2] + back + wayZ * gait.sole * going);
+      // A foot that carries stays on the spot where it landed, however the body turns or slows down. What that made it miss is gone when it lands again.
+      const [x, z] = [this.group.position.x + at.x * c + at.z * s, this.group.position.z - at.x * s + at.z * c];
+      if (gait.swung < 0) {
+        if (f.step !== Math.floor(count) || Math.hypot(f.x - x, f.z - z) > 0.6) [f.step, f.x, f.z] = [Math.floor(count), x, z];
+        const off = Math.hypot(f.x - x, f.z - z);
+        const most = Math.min(1, 0.2 / Math.max(off, 0.001)) * going;
+        [f.offX, f.offZ] = [(f.x - x) * most, (f.z - z) * most];
+      }
+      const still = gait.swung < 0 ? 1 : (1 - gait.swung) ** 2;
+      const [dx, dz] = own(f.offX * still, f.offZ * still);
+      at.x += dx;
+      at.z += dz - (gait.along - gait.sole) * onward;
+      // Going sideways, the feet close and part. Legs that cross would turn a coat inside out.
+      at.x = side * Math.max(0.045, side * at.x);
+      const flat = J.ankle[1] + Math.sin(Math.PI * Math.max(0, gait.swung)) * 0.07;
+      at.y = blend(J.ankle[1], blend(flat, gait.up, onward / Math.max(0.01, going)), going);
+      f.tip = gait.tip * onward;
+      f.toe = Math.max(0, Math.min(0.8, f.tip)) * Math.max(0, 1 - Math.max(0, gait.swung) * 3);
+      const leg = 0.992 * (Math.hypot(J.hip[1] - J.knee[1], J.hip[2] - J.knee[2], J.hip[0] - J.knee[0]) + Math.hypot(J.knee[1] - J.ankle[1], J.knee[2] - J.ankle[2], J.knee[0] - J.ankle[0]));
+      const away = Math.hypot(at.x - side * J.hip[0] - hips.position.x, at.z - J.hip[2]);
+      reach += Math.exp(-HOLD * (at.y + Math.sqrt(Math.max(0.1, leg * leg - away * away)) + J.hips[1] - J.hip[1]));
+    }
+    // No higher than either leg reaches, without a kink where one takes over from the other. Runners are off the ground between two steps.
+    const soft = -Math.log(reach + Math.exp(-HOLD * hips.position.y)) / HOLD;
+    hips.position.y = blend(hips.position.y, soft, going) + run * 0.04 * Math.cos(Math.PI * 2 * (steps - carries(speed, length) - 0.5));
     hips.rotation.set(-lean * 0.35, swing * 0.14 + hip * 0.05, Math.cos(phase) * 0.03 * pace + hip * 0.055);
     spine.rotation.set(-lean * 0.35 + whip.cx * 0.5, -swing * 0.12 - hip * 0.03, whip.cz * 0.5 - hip * 0.075);
     chest.rotation.set(-lean * 0.3 + breath * 0.012 + whip.cx * 0.6 + (stance === STANCES.aim ? this.kick * 0.05 : 0), -swing * 0.16 + (stance === STANCES.aim ? -0.12 : 0), whip.cz * 0.6);
@@ -364,18 +408,10 @@ class Body implements Shown {
     // --- Legs ---
     for (const side of [-1, 1] as const) {
       const [thigh, shin, foot] = side < 0 ? [B.thighL, B.shinL, B.footL] : [B.thighR, B.shinR, B.footR];
-      const t = phase + (side < 0 ? Math.PI : 0);
-      const stride = Math.min(0.42, 0.12 + speed * 0.12) * pace;
-      const step = Math.sin(t) * stride;
-      const lift = Math.max(0, Math.cos(t)) * (0.07 + speed * 0.022) * pace;
-      const wide = J.ankle[0] + 0.005 + low * 0.03 + (stance === STANCES.aim ? 0.045 : 0);
-      const target = tmp[1].set(side * (wide + Math.max(0, -hip * side) * 0.045) + wayX * step, J.ankle[1] + lift, J.ankle[2] + (pace > 0.05 ? wayZ * step : 0) + (1 - pace) * side * (stance === STANCES.aim ? 0.13 : 0.03) - Math.max(0, -hip * side) * 0.09 + low * side * 0.12);
-      // Going sideways, the feet close and part. Legs that cross would turn a coat inside out.
-      target.x = side * Math.max(0.045, side * target.x);
-      const pole = tmp[3].set(side * 0.12 + wayX * 0.1, 0.1, -1);
-      this.limb(thigh, shin, target, pole);
+      const f = this.feet[side < 0 ? 0 : 1];
+      this.limb(thigh, shin, f.at, tmp[3].set(side * 0.12 + wayX * 0.1, 0.1, -1));
       this.bones[foot].quaternion.copy(this.bones[shin].getWorldQuaternion(q1).invert());
-      this.bones[foot].rotateX(-lift * 3.2 * Math.max(0, -wayZ));
+      this.bones[foot].rotateX(-f.tip);
     }
 
     // --- Arms and gun ---
@@ -389,7 +425,7 @@ class Body implements Shown {
       out.y += J.shoulder[1] - JOINTS.shoulder[1] - J.chest[1];
       out.z += J.shoulder[2] - JOINTS.shoulder[2] - J.chest[2];
       const loose = stance.loose ?? 0.25;
-      out.z += side * Math.sin(phase) * 0.16 * pace * loose;
+      out.z += side * Math.sin(phase) * (0.16 + run * 0.1) * pace * loose;
       out.y += breath * 0.004;
       if (stance === STANCES.greet && side < 0) out.x += Math.sin(seconds * 9) * 0.09;
       if (stance === STANCES.aim) out.y += p.pitch * -hand.z * 0.8;
@@ -452,7 +488,7 @@ class Body implements Shown {
         ...(reading > 0.02 ? [{ side: 'r' as const, fingers: along, thumb: new Vector3(0.9, 0.1, -0.45), much: reading }] : []),
         // One hand lies on the other arm, and the other one is tucked in.
         ...(crossed > 0.02 && reading < 0.5 ? [{ side: 'r' as const, fingers: new Vector3(-0.62, 0.2, 0.75), thumb: new Vector3(0.1, 1, 0), much: crossed }, { side: 'l' as const, fingers: new Vector3(0.6, 0.05, 0.8), thumb: new Vector3(-0.1, 1, 0), much: crossed }] : []),
-      ], eye ? Math.hypot(eye.x - this.group.position.x, eye.y - this.group.position.y - 1.2, eye.z - this.group.position.z) : 0, p.shut);
+      ], eye ? Math.hypot(eye.x - this.group.position.x, eye.y - this.group.position.y - 1.2, eye.z - this.group.position.z) : 0, p.shut, limp ? undefined : [this.feet[0].toe, this.feet[1].toe]);
     }
 
     this.group.updateMatrixWorld(true);

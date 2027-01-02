@@ -17,7 +17,7 @@ Alex asked for it on 1 January 2027: a default close to The Matrix and Star Wars
 |---|---|---|
 | **Leap** | Hold Jump | About nine meters up. A tap is still a small hop |
 | **Fly** | Jump again in the air | Limited: it drains Focus, and then you sink |
-| **Hammer** | Crouch in the air | You come down, and everybody around you goes up. From higher up it reaches further |
+| **Hammer** | Crouch in the air | You come down, and everybody around you goes up. From higher up it reaches further. Any hard landing breaks the ground under you |
 | **Wall run** | Run along a wall in the air | Jump kicks you off it, toward the next one |
 | **Strike** | Dash into somebody | They fly, and they knock over whoever they hit |
 | **Bullet time** | Hold Listen | Time crawls for them, and less for you. Bullets leave rings in the air, so you can see where not to stand. Listening always meant paying attention, and this is all of it |

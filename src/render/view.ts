@@ -35,6 +35,7 @@ import { loadSurfaces } from './night-surfaces.ts';
 import { Crowd } from './people.ts';
 import { Works } from './powers.ts';
 import { Stands } from './stands.ts';
+import { Craters, type Ground } from './craters.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
 import { Vehicles } from './vehicles.ts';
 import { Wake } from './wake.ts';
@@ -127,6 +128,7 @@ export class View {
   readonly works = new Works(this.sparks);
   readonly guns = new Guns(this.sparks);
   readonly vehicles = new Vehicles(this.sparks);
+  readonly craters: Craters;
   readonly flier = new Flier();
   private readonly wake = new Wake(this.sparks);
   /** The stands of the place you are in. */
@@ -171,11 +173,12 @@ export class View {
     this.canvas = this.renderer.domElement;
     this.finish = new Finish(this.renderer);
     this.wet = new Mirror(this.renderer);
+    this.craters = new Craters(this.renderer, this.sparks);
     this.stage = this.stageOf(area);
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.sparks.mesh, this.wake.group);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
@@ -212,7 +215,9 @@ export class View {
     const { wetOn, wetPicture, wetMatrix } = wet;
     wetOn.value = 0;
     wetPicture.value = null;
+    this.craters.group.visible = false;
     this.wet.draw(this.renderer, this.scene, this.camera);
+    this.craters.group.visible = true;
     wetPicture.value = this.wet.picture;
     wetMatrix.value.copy(this.wet.toPicture);
     wetOn.value = 1;
@@ -246,6 +251,8 @@ export class View {
       if (gun) this.hands.arm(gun);
       this.guns.arm();
     }
+    this.craters.group.visible = night;
+    if (night) this.craters.enter(area, next.block.userData.ground as Ground, next.city?.ground ?? null);
     if (next.city) next.city.group.visible = night;
     this.day.visible = !night;
     next.doors.paint(look);
@@ -359,6 +366,7 @@ export class View {
     this.wake.happen(world, this.casts);
     this.guns.happen(world, world.happened, this.hands, this.crowd, this.casts);
     this.vehicles.happen(world, this.crowd, this.casts);
+    this.craters.happen(world, this.casts, this.night);
   }
 
   /** The world starts over. */
@@ -367,6 +375,7 @@ export class View {
     this.works.reset();
     this.guns.reset();
     this.vehicles.reset();
+    this.craters.reset();
     this.sparks.reset();
     this.wake.reset();
     this.thoughts.reset();
@@ -391,8 +400,8 @@ export class View {
     const quick = 1 / pace(world);
     tempo.hand = world.arm.shelves ? quick : Math.min(3, quick);
     shared.time.value = seconds;
-    tread(world.player, seconds, eyes.yaw);
-    for (const p of world.people) if (!p.kind.flies) tread(p, seconds, p.yaw);
+    tread(world.player, Math.floor(world.player.strode / 0.95), seconds, eyes.yaw);
+    for (const p of world.people) if (!p.kind.flies) tread(p, Math.floor(p.steps), seconds, p.yaw);
     rings.waterSamples.value = [6, 14, 24][this.settings.water];
     this.finish.mood.time.value = seconds;
     this.camera.layers[this.settings.smoke === 0 ? 'enable' : 'disable'](FLAT);
@@ -436,6 +445,8 @@ export class View {
     this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 }, part);
     this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'), !this.works.busy('left') && !this.works.pose(world, 'left'));
+    this.craters.use(this.settings.damage);
+    this.craters.update(world.space, passed);
     this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];
     this.sparks.update(seconds, this.hands.left.palm(new Vector3()), this.hands.right.palm(new Vector3()));
     this.stands.update(world, this.camera, passed, seconds);

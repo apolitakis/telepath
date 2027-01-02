@@ -3,6 +3,7 @@ import { NOWHERE, type Area } from '../content/area.ts';
 import { facesOf, SPREAD } from '../content/faces.ts';
 import { linear, type Look } from '../content/looks.ts';
 import { FLOORS, ROOMS, WALLS } from '../content/rooms.ts';
+import type { Ground } from './craters.ts';
 import { GRAIN } from './grain.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { nightBlock } from './night-paint.ts';
@@ -73,7 +74,7 @@ export function blockMesh({ boxes, sheet: light }: Area): Mesh<BufferGeometry, S
   const mesh = new Mesh(g, new ShaderMaterial({ uniformsGroups: [sharedBlock], uniforms: { ...shared, paint, grain, lamps, style, extra }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   mesh.frustumCulled = false;
   const across = faces.findIndex((f) => boxes[f.box].z0 > light.between);
-  Object.assign(mesh.userData, { near: across < 0 ? Infinity : across * 6, rows: height });
+  Object.assign(mesh.userData, { near: across < 0 ? Infinity : across * 6, rows: height, ground: { faces, boxes, width: light.width, rows: height } satisfies Ground });
   return mesh;
 }
 

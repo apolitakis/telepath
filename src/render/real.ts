@@ -259,7 +259,7 @@ export class Real {
   }
 
   /** Copies a pose. `hands` says where the fingers and the thumb's side point, in the figure's own space, for hands that hold something. */
-  follow(figure: readonly Bone[], hands: { side: 'l' | 'r'; fingers: Vector3; thumb: Vector3; much?: number }[], far: number, shut: boolean): void {
+  follow(figure: readonly Bone[], hands: { side: 'l' | 'r'; fingers: Vector3; thumb: Vector3; much?: number }[], far: number, shut: boolean, toes: readonly [l: number, r: number] = [0, 0]): void {
     const { bones, turns, model } = this;
     model.bones.forEach(({ name, parent }, i) => {
       const lead = FOLLOW[name];
@@ -271,6 +271,8 @@ export class Real {
       figure[lead].matrixWorld.decompose(v1, q1, v2);
       if (name === 'pelvis') bones[i].position.set(-v1.x, v1.y, -v1.z).divideScalar(model.scale);
       if (name === 'neck_01') q1.slerp(figure[B.head].getWorldQuaternion(q2), 0.45);
+      // Toes stay flat on the ground while the heel lifts.
+      if (name === 'ball_l' || name === 'ball_r') q1.multiply(q2.setFromAxisAngle(ACROSS, toes[name === 'ball_l' ? 0 : 1]));
       const held = hands.find((h) => name === `hand_${h.side}`);
       if (held) {
         const to = basis(turned(held.fingers), turned(held.thumb)).clone().multiply(this.palms[held.side]);
@@ -290,6 +292,7 @@ export class Real {
   }
 }
 const [v1, v2] = [new Vector3(), new Vector3()];
+const ACROSS = new Vector3(1, 0, 0);
 
 const VERTEX = /* glsl */ `
   varying vec3 vPlace, vNormal;

@@ -2,8 +2,8 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
-- **Which of the six next powers of color do you want first?** Default: True Colors, where each color makes people feel what it is, then the signs that wake up. All six: `docs/VIVID.md`
-- **Should the city stay painted?** Default: yes, until you restart
+- **Which of the six next powers of color do you want first?** Default: True Colors, where a power leaves its feeling in the light, then the signs that wake up. All six: `docs/VIVID.md`
+- **Should places that got their color back keep it?** Default: no, they go gray again after half a minute
 - **Should Burst and Stream work while you fly?** Default: no, a flier's arms are its wings. Say so and both get it
 - **On your wide screen, should the menu sit at the screen's edge or where a 16:9 screen would end?** Default: where 16:9 would end, with black to its left, as most games place menus on ultrawide
 - **Do the menus and tutorials read right now?** Default: the wording of shipped first-person games, by the rules in `docs/WRITING.md`. Menu names are in Title Case
@@ -43,3 +43,4 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Should police stay away until you turn them on?** Default: they're on everywhere but in lessons, the demonstration and on the rooftop, and the setting Police turns them off
 - **How deep should the big guns go?** Default: the middle one of three. Before, Fire and Even deeper are side by side on the listening page
 - **Are the other guns too loud?** Default: a shot sits about level with a full fight in the music and ducks it for a moment. The pistol measures a little quieter than the old one, with a longer tail. Old and new are side by side on the listening page
+- **Should a leap already crack the ground, or only a long fall?** Default: a full leap leaves a small web of cracks, and it gets deep from about three floors up. `BREAKS` in `src/sim/world.ts` is the speed

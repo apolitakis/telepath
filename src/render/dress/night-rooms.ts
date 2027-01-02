@@ -1,7 +1,8 @@
 /** What stands in the company's rooms at night. Every piece fills the place of a box in src/content/block.ts that is marked `own`. */
 import { CHAIRS, DESKS, SCREENS, TABLES } from '../../content/block.ts';
+import { TERRACE } from '../../content/night.ts';
 import { ART, type Part } from './art.ts';
-import { lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
+import { hang, lerp, TAU, type Paint, type Shape, type V3 } from './shape.ts';
 
 const BLACK: Paint = { mat: 'steel', color: 0x1d1f22 };
 const STEEL: Paint = { mat: 'steel', color: 0x85898c };
@@ -251,6 +252,18 @@ function outside(s: Shape): void {
       if (r.next() < 0.88) s.put([x + Math.sin(a) * r.range(0.8, 0.98), 1.2, z + Math.cos(a) * r.range(0.8, 0.98)], [0, r.range(0, 360), 0], 1, () => s.thing('stool'));
     }
   }
+  // Cords with bulbs from the house to three posts at the canal.
+  const { x: xs, from, to, sag, at } = TERRACE;
+  xs.forEach((x, k) => {
+    s.tube([[x, 1.2, to[1]], [x, to[0] + 0.1, to[1]]], 0.032, STEEL, 10);
+    s.box(x - 0.09, 1.2, to[1] - 0.09, x + 0.09, 1.215, to[1] + 0.09, STEEL, 0.004);
+    s.tube(hang([x, from[0], from[1]], [x, to[0], to[1]], sag, 30), 0.011, CABLE, 5);
+    at.forEach((t, i) => {
+      const [y, z] = [from[0] + (to[0] - from[0]) * t - sag * 4 * t * (1 - t), from[1] + (to[1] - from[1]) * t];
+      s.tube([[x, y, z], [x, y - 0.09, z]], 0.018, CABLE, 6);
+      if ((i + k) % 4 !== 2) s.ball([x, y - 0.13, z], 0.042, light((i + k) % 4 ? 0xff8f48 : 0xffb46a), 9);
+    });
+  });
   s.put([-17.8, 1.2, 11.1], [0, 90, 0], [1, 1.07, 1], () => s.thing('cargo'));
   s.put([-16.3, 1.2, 10.95], [0, 0, 0], [0.76, 0.565, 0.81], () => s.thing('cargo'));
   s.put([-24.7, 4.4, -3.8], [0, 0, 0], 1, () => s.thing('chiller'));

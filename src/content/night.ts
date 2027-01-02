@@ -111,6 +111,13 @@ export interface Shine {
 /** Bulbs on the strings over the roof. */
 export const BULBS: readonly (readonly [number, number, number])[] = [70.5, 76, 81.5].flatMap((z) => [0.2, 5.4, 10.6, 15.8].map((x): readonly [number, number, number] => [x, 16.72 - 0.25 * Math.sin(((x + 3) / 24) * Math.PI), z])).concat([[-10.4, 16.7, 84.2], [-5.6, 16.7, 79.9], [-10.4, 16.7, 68], [-5.6, 16.7, 69.4]]);
 
+/** Three cords over the terrace, from the noodle bar's wall to three posts at the canal, and where along each a bulb hangs, 0 to 1. Every fourth place has a red lantern instead. */
+export const TERRACE = { x: [-26.3, -21.4, -16.6], from: [4.05, 10.16], to: [4.5, 22.35], sag: 0.34, at: Array.from({ length: 9 }, (_, i) => (i + 0.75) / 9.5) } as const;
+const overTerrace = TERRACE.x.flatMap((x, k) => TERRACE.at.map((t, i) => ({
+  red: (i + k) % 4 === 2, main: (i + k) % 4 === 0,
+  at: [x, TERRACE.from[0] + (TERRACE.to[0] - TERRACE.from[0]) * t - TERRACE.sag * 4 * t * (1 - t), TERRACE.from[1] + (TERRACE.to[1] - TERRACE.from[1]) * t] as [number, number, number],
+})));
+
 /** Lamps over the tables of the noodle bar, x and z, and red lanterns along its awning, z. */
 const DINERS = TABLES.map(([x0, z0, x1, z1]) => [(x0 + x1) / 2, (z0 + z1) / 2] as const);
 const LANTERNS = [-4.4, -1.7, 1, 3.7, 6.4] as const;
@@ -159,6 +166,9 @@ export const SHINES: readonly Shine[] = [
   ...[[23.1, 11.9], [23.5, 20.6]].map(([x, z]): Shine => ({ at: [x, 1.94, z - 0.19], size: [0.17, 0.2], way: 180, color: 0xffb060, power: 34, both: true, kind: 'lamp', own: true })),
   ...HANGING.map(([x, y, z]): Shine => ({ at: [x, y - 0.4, z], size: [0.28, 0.46], way: 180, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
   { at: [24.62, 1.9, 15.5], size: [0.14, 0.24], way: 180, color: 0xffa040, power: 40, kind: 'lamp', own: true },
+  // Over the terrace: one bulb in four throws the light of four, and red lanterns between them.
+  ...overTerrace.filter((b) => b.main).map(({ at: [x, y, z] }): Shine => ({ at: [x, y - 0.12, z], size: [0.4, 0.4], way: 'down', color: 0xffb46a, power: 70, kind: 'lamp', own: true })),
+  ...overTerrace.filter((b) => b.red).map(({ at: [x, y, z] }): Shine => ({ at: [x, y - 0.5, z], size: [0.28, 0.46], way: 180, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
   ...LANTERNS.map((z): Shine => ({ at: [-12.32, 2.64, z], size: [0.28, 0.46], way: 90, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
   { at: [-18.35, 0.95, 9.08], size: [0.5, 1.25], way: 180, color: 0xd6ecff, power: 2.6, kind: 'box', own: true },
   { at: [-14.71, 1.24, -4.9], size: [0.55, 0.68], way: -90, color: 0xfff0d0, power: 2.4, kind: 'box', own: true },
@@ -195,12 +205,16 @@ export const PROPS: readonly Prop[] = [
   { file: 'prep', at: [-26.6, 0, 3.5], turn: 90 }, { file: 'range', at: [-26.6, 0, 0.5], turn: 90 }, { file: 'sink', at: [-26.6, 0, -2.5], turn: 90 },
   { file: 'larder', at: [-27.7, 0, -0.25], turn: 90 }, { file: 'larder', at: [-27.7, 0, -2.75], turn: 90 }, { file: 'larder', at: [-24.25, 0, 7.02], turn: 0 },
   ...[-1.75, 1.25, 2.75].map((z, i): Prop => ({ file: 'condiments', at: [-21.46, 1.02, z], turn: 88 + i * 3 })),
+  // On its walls: orders over the window, bottles, a fan, who works when. Cloth in both doors.
+  { file: 'menutags', at: [-22.125, 2.62, 0.5], turn: -90 }, { file: 'keepshelf', at: [-27.695, 1.35, 2.7], turn: 90 }, { file: 'wallfan', at: [-27.7, 2.75, 4.6], turn: 90 }, { file: 'wallfan', at: [-22.125, 2.75, -5.3], turn: -90 },
+  { file: 'corkboard', at: [-26.4, 1.65, 9.645], turn: 180 }, ...[-6.6, 8.6].map((z): Prop => ({ file: 'noren', at: [-22, 2.16, z], turn: 90 })),
   // Where people eat. What's on the menu, whose bottle is whose, who has been here, and something to read.
   { file: 'menutags', at: [-21.875, 1.5, 6.1], turn: 90 }, { file: 'keepshelf', at: [-21.877, 1.3, -4.6], turn: 90 }, { file: 'wallpics', at: [-17.5, 2.02, -7.695], turn: 0 },
   { file: 'mealticket', at: [-14.315, 0, -4.9], turn: -90 }, { file: 'beerfridge', at: [-18.35, 0, 9.68], turn: 180 }, { file: 'mangashelf', at: [-17.3, 0, 9.675], turn: 180 }, { file: 'extinguisher', at: [-16.55, 0, 9.69], turn: 180 },
   { file: 'wallfan', at: [-14.3, 2.62, 7.45], turn: -90 }, { file: 'tv', at: [-20.8, 2.55, -7.4], turn: 12 },
   ...DINERS.map(([x, z], i): Prop => ({ file: 'pendant', at: [x, 4.1, z], turn: i * 70 })),
   ...HANGING.map(([x, y, z], i): Prop => ({ file: 'lantern', at: [x, y, z], turn: 40 * i })),
+  ...overTerrace.filter((b) => b.red).map(({ at: [x, y, z] }, i): Prop => ({ file: 'lantern', at: [x, y - 0.1, z], turn: 55 * i })),
   ...LANTERNS.map((z, i): Prop => ({ file: 'lantern', at: [-12.32, 3.04, z], turn: 90 + [4, -7, 2, 9, -3][i] })),
   // A curtain in every doorway.
   { file: 'noren', at: [-21.87, 2.2, -6.6], turn: 90 }, { file: 'noren', at: [-21.87, 2.2, 8.6], turn: 90 }, { file: 'noren', at: [-19.4, 2.2, 9.63], turn: 180 },

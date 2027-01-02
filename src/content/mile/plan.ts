@@ -51,6 +51,8 @@ export interface Lamp {
   x: number; z: number; turn: number; color: number;
   /** For a lamp that isn't the city's: how far along its arm and how high its one light is, in meters. */
   head?: readonly [reach: number, high: number];
+  /** More light than its height alone would call for, as where nothing else shines. */
+  power?: number;
 }
 export interface Mile {
   /** Streets that run north and south, and those that run east and west. */

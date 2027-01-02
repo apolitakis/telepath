@@ -31,6 +31,14 @@ The real island as a third map, `?map=manhattan`, beside the city of Hue and Cry
 
 `trees.py` finds them in the laser scan (parks, yards, banks) and reads the heights of the street trees there too: run it after `things.py`, before `pack.ts`. The grown models are elm, oak and cherry from `tools/forge/grove.py` (no bake, needs only numpy and Pillow). `src/render/island/trees.ts` draws them: models near you, a low crown for each of all the others.
 
+## People
+
+`walks.ts` works out where people walk around the player: a line on each side of every street between its corners, zebras across the arms of each meeting, paths of parks, and links between them, none through a house or trunk (`tests/island-walks.test.ts`). `islandThrong` fills it by the open shops within 130 m and by the green. Police don't come.
+
+## Parks
+
+Paving inside Central Park's box becomes `path` when a tile is unpacked (`index.ts`), so it is asphalt in six-sided blocks with a low stone edge, brick and granite by Bethesda Terrace. Lawns have blades, fallen leaves and bare earth near the eye (`src/render/island/grass.ts`, its reach by the setting for small things). Posts stand along paths every 24 m, and benches in parks are wooden (`tools/forge/parkthings.py`).
+
 ## Fronts
 
 `newyork/manner.ts` is the contract, `newyork/brownstone.ts` the example. `house.ts` (`chosen`) says who wears what: a name that isn't drawn yet borrows one of the city's fronts. Find houses to look at with `node tools/manhattan/find.ts tenement 6`, then `node tools/eye.ts "map=manhattan&mute" <line from it>@12.5`. Opening the map takes 25 s in the cloud and each picture 15 to 60 s more, so take several places in one run, and run it in the background: a command is cut off after two minutes.

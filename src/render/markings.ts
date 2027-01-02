@@ -130,10 +130,10 @@ GROUND.island = `${OUT}
         float turn = mod(floor((cell.x + cell.y) / 2.0), 2.0);
         vec2 brick = turn < 0.5 ? vec2(floor(q.x / 2.0 + cell.y), cell.y) : vec2(cell.x, floor(q.y / 2.0 + cell.x));
         float joint = turn < 0.5 ? abs(fract(q.y) - 0.5) : abs(fract(q.x) - 0.5);
-        color = mix(vec3(0.2, 0.075, 0.045), vec3(0.3, 0.14, 0.08), mix(0.5, parkHash(brick), seen)) * (1.0 - 0.4 * smoothstep(0.38, 0.48, joint) * seen);
+        color = mix(vec3(0.085, 0.032, 0.022), vec3(0.14, 0.06, 0.036), mix(0.5, parkHash(brick), seen)) * (1.0 - 0.4 * smoothstep(0.38, 0.48, joint) * seen);
         vec2 band = abs(fract(p.xz / 4.8) - 0.5) * 4.8;
-        float stone = max(step(2.2, band.x), step(2.2, band.y));
-        color = mix(color, vec3(0.22, 0.21, 0.19) * (0.8 + 0.4 * parkNoise(p.xz * 30.0)), stone);
+        float stone = max(step(2.25, band.x), step(2.25, band.y));
+        color = mix(color, vec3(0.11, 0.105, 0.095) * (0.8 + 0.4 * parkNoise(p.xz * 30.0)), stone);
         rough = 0.75;
         lean *= 0.2;
         return;

@@ -105,7 +105,7 @@ const FILES: Record<string, string> = {
   shelter: 'shelter', postbox: 'postbox', booth: 'booth', charger: 'charger', newsboxes: 'newsboxes', vending: 'vending',
 };
 /** The post along the paths of parks, whose light is this high, and how far from the next one and from a street lamp it stands. */
-const PARK_HEAD = [0, 3.95] as const, PARK_APART = 24, PARK_LAMP = 0xffc07a;
+const PARK_HEAD = [0, 3.95] as const, PARK_APART = 20, PARK_POWER = 3, PARK_LAMP = 0xffc07a;
 /** The grown trees by their kind, and their light models. See tools/forge/grove.py. */
 export const GROVE = ['oak', 'elm', 'cherry'] as const;
 export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr', 'nysubway', 'nybench', 'nyparklamp', ...GROVE])];
@@ -169,7 +169,7 @@ function unpack(i: number, j: number, t: number): IslandTile {
     const x = (e.ax + e.bx) / 2 + e.nx * 0.45, z = (e.az + e.bz) / 2 + e.nz * 0.45;
     if (lit.some(([a, b]) => Math.abs(a - x) < PARK_APART && Math.abs(b - z) < PARK_APART && Math.hypot(a - x, b - z) < PARK_APART) || !park(x, z, ['leaf'])) continue;
     lit.push([x, z]);
-    lamps.push({ x, z, turn: 0, color: PARK_LAMP, head: PARK_HEAD });
+    lamps.push({ x, z, turn: 0, color: PARK_LAMP, head: PARK_HEAD, power: PARK_POWER });
     props.push({ file: 'nyparklamp', at: [x, 0, z], turn: 0 });
   }
   for (const [x, z, turn] of ENTRANCES) if (tileOf(x, z)[0] === i && tileOf(x, z)[1] === j) props.push({ file: 'nysubway', at: [x, 0, z], turn });

@@ -15,8 +15,8 @@ type P3 = readonly number[];
 interface Rare { at: P3; on?: readonly P3[] }
 type Parts = Record<string, Record<Stat, { plain: readonly number[]; rare: readonly Rare[] }>>;
 
-/** What each landmark teaches, and where in it: seen from the middle of its lot, at the feet of whoever stands there. */
-export const LANTERNS: Readonly<Record<Lot['id'], { teaches: Extra; at: readonly [x: number, y: number, z: number] }>> = {
+/** What a landmark teaches, and where in it: seen from the middle of its lot, at the feet of whoever stands there. Not all of them teach something. */
+export const LANTERNS: Readonly<Partial<Record<Lot['id'], { teaches: Extra; at: readonly [x: number, y: number, z: number] }>>> = {
   loop: { teaches: 'walls', at: [-6, 150.05, -14] },
   crown: { teaches: 'hammer', at: [-2.75, 222.05, 8] },
   halo: { teaches: 'hold', at: [-9, 168.05, 18.5] },
@@ -38,7 +38,10 @@ export function keepsakes(): readonly Keepsake[] {
       ...Array.from({ length: kinds[s].plain.length / 3 }, (_, i) => ({ id: `${s}-${part}-${i}`, ...point(kinds[s].plain.slice(i * 3, i * 3 + 3)) })),
       ...kinds[s].rare.map(({ at, on }, i): Keepsake => ({ id: `${s}-${part}-r${i}`, ...point(at), ...(s === 'reach' ? { way: on?.map(point) } : s === 'tempo' ? { spots: on?.map(point) } : {}) })),
     ])),
-    ...LOTS.map(({ id, at }): Keepsake => { const { teaches, at: [x, y, z] } = LANTERNS[id]; return { id: `extra-${teaches}`, x: at[0] + x, y: y + 1, z: at[1] + z }; }),
+    ...LOTS.flatMap(({ id, at }): Keepsake[] => {
+      const l = LANTERNS[id];
+      return l ? [{ id: `extra-${l.teaches}`, x: at[0] + l.at[0], y: l.at[1] + 1, z: at[1] + l.at[2] }] : [];
+    }),
     { id: 'tempo-mile-rtrain', x: 0, y: FLOOR + CAR.high + 1.1, z: 0, on: { train: 0, car: 1 } },
   ]);
 }
@@ -47,6 +50,6 @@ export function rides({ train, car }: Ride, time: number): { x: number; z: numbe
   return carAt(trainAt(train, time).s, car);
 }
 /** Which landmark teaches it. */
-export const taughtIn = (e: Extra): Lot => LOTS.find((l) => LANTERNS[l.id].teaches === e)!;
+export const taughtIn = (e: Extra): Lot => LOTS.find((l) => LANTERNS[l.id]?.teaches === e)!;
 /** The part of the city in an id. */
 export const partOf = (id: string): string => id.split('-')[1];

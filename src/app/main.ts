@@ -475,7 +475,7 @@ function tick(from: InputFrame): void {
   if (chime(world) > 2.2) first('chime', 'Evening chime. Guards barely look, and Focus recharges', 4);
   if (world.arm.from > 0 && world.arm.steady > 0.6) first('steady', 'Aim steadied with borrowed skill. Firing ends it', 3.4);
   if (listening && !basic() && world.prize && world.prize.by < 0 && !world.prize.won) first('where', 'The vault is upstairs. Listen to minds to find a way in', 3.5);
-  if (word.style.opacity === '0' && world.people.some((p) => {
+  if (settings.known && word.style.opacity === '0' && world.people.some((p) => {
     const b = p.mind.where.get(PLAYER);
     return b && !p.down && !p.ridden && b.sure > 0.6 && sideOf(p.mind, PLAYER) === 'foe' && Math.hypot(b.x - world.player.x, b.z - world.player.z) > 3 && Math.hypot(b.x - world.player.x, b.z - world.player.z) < 14 && b.tick < world.tick - 20;
   })) first('ghost', 'The outline shows where they think you are', 3);

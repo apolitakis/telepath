@@ -109,14 +109,25 @@ function middle(m: Mason): void {
       for (let f = 0; f < N; f++) for (let i = 0; i < 6; i += 2) { const y = HALL + f * FLOOR, k = f % 2; m.tube([at(rows[f][i + k], y), at(rows[f + 1][i + 1 + k > 6 ? 5 : i + 1 - k + (k ? 0 : 0)], y + FLOOR)], 0.05, 6, 0, false); }
     });
   }
-  m.part('leaf', 260, () => { m.use('steel', 0xe8eef2, { dirt: 0, rough: 0.35 }); m.sheet(5, 8, (s, t) => { const w = Math.sin(t * Math.PI) ** 0.7 * 0.22; return [(s - 0.5) * 2 * w, 0.14 * Math.sin(t * 3.1) - 0.1 * (2 * s - 1) ** 2, (t - 0.5) * 1.1]; }, true); m.light(0xffe2b8, 3, 3).box(-0.012, -0.03, -0.4, 0.012, -0.01, 0.4, 0); }, 'same');
-  const rnd = dice(44);
-  for (let i = 0; i < 620; i++) {
-    const k = i / 620, y = 9 + k ** 1.15 * (TOP - 30), a = k * 46 + rnd() * 1.4, r = (1.2 + 2.4 * rnd()) * (1 - 0.25 * k);
-    if (BRIDGES.some((f) => { const d = y - HALL - f * FLOOR; return d > -2 && d < 4; })) continue;
-    m.copy('leaf', Math.sin(a) * r, y, Math.cos(a) * r, (a * 180) / Math.PI + 90 + (rnd() - 0.5) * 50, 0xffffff, [1, 1, 1]);
+  // A leaf is as long as a forearm and a hand, thin, and takes its color from the copy.
+  const leaf = (across: number, along: number) => (): void => {
+    m.use('steel', 0xffffff, { dirt: 0, rough: 0.5 }).sheet(across, along, (s, t) => { const w = Math.sin(t * Math.PI) ** 0.7 * 0.15; return [(s - 0.5) * 2 * w, 0.12 * Math.sin(t * 3.1) - 0.08 * (2 * s - 1) ** 2, (t - 0.5) * 0.78]; }, true);
+    m.light(0xffe2b8, 3, 3).box(-0.008, -0.022, -0.3, 0.008, -0.01, 0.3, 0);
+  };
+  m.part('leaf', 260, leaf(4, 7), leaf(2, 4));
+  // They hang on wires and wind once around the middle every eleven meters: gold over the pool, silver under the roof.
+  const rnd = dice(44), WIRES = 40, LEAVES = 1000;
+  const wires = Array.from({ length: WIRES }, (_, i) => ({ a: (i * 2.39996) % 6.28319, r: 0.9 + 2.7 * Math.sqrt((i + 0.5) / WIRES) }));
+  const LOW = [0xd9, 0xa4, 0x58], HIGH = [0x86, 0x9c, 0xb4];
+  for (let i = 0; i < LEAVES; i++) {
+    const k = i / LEAVES, y = 9 + k ** 1.1 * (TOP - 30), a = (y * 0.57 + (i % 3) * 2.0944 + (rnd() - 0.5) * 1.1) % 6.28319;
+    if (BRIDGES.some((f) => { const d = y - HALL - f * FLOOR; return d > -2 && d < 4.5; })) continue;
+    const away = (w: { a: number }): number => Math.abs(((w.a - a + 9.42478) % 6.28319) - 3.14159), near = wires.filter((w) => away(w) < 0.45), w = near[Math.floor(rnd() * near.length)] ?? wires[0];
+    const size = (0.75 + 0.5 * rnd()) * Math.min(1, 0.55 + Math.min(k, 1 - k) * 6), tone = Math.min(1, Math.max(0, k * 1.15 + (rnd() - 0.5) * 0.3)), dim = 0.8 + 0.2 * rnd();
+    const color = LOW.reduce((c, v, n) => (c << 8) | Math.round((v + (HIGH[n] - v) * tone) * dim), 0);
+    m.copy('leaf', Math.sin(w.a) * w.r, y, Math.cos(w.a) * w.r, (w.a * 180) / Math.PI + 90 + (rnd() - 0.5) * 70, color, [size, size, size]);
   }
-  m.section('wires', 120, 3, () => { m.use('steel', 0xa0a8ac, { dirt: 0 }); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 1 + (i % 4) * 0.7; m.tube([[Math.sin(a) * r, 8 + i * 0.7, Math.cos(a) * r], [Math.sin(a) * r, TOP - 2, Math.cos(a) * r]], 0.006, 3, 0, false); } });
+  m.section('wires', 60, 3, () => { m.use('steel', 0x70787c, { dirt: 0 }); for (const { a, r } of wires) m.tube([[Math.sin(a) * r, 8 + r, Math.cos(a) * r], [Math.sin(a) * r, TOP - 2, Math.cos(a) * r]], 0.005, 3, 0, false); });
 }
 
 /** Five bridges, each turned a little further than the one below. */
@@ -130,11 +141,17 @@ function bridges(m: Mason): void {
       const W = 2.3, line = (s: number): P2[] => Array.from({ length: 13 }, (_, i): P2 => [(i / 12) * long, s * (W - 0.8 * Math.sin((i / 12) * Math.PI))]);
       m.section('bridges', 1e9, 0.9, () => {
         const shape = [...line(1), ...line(-1).toReversed()];
-        m.use('terrazzo', 0xa8acb0, { dirt: 0.03, rough: 0.7 }).plate(shape, 0.02);
+        // Boards between two curbs of dark stone, each with a line of light in it, so that it reads as a bridge from far above too.
+        m.use('parquet', 0x9a6c44, { dirt: 0.03 }).plate(shape, 0.02);
+        const strip = (from: number, to: number, y: number): void => { for (const s of [1, -1]) m.plate([...line(s).map(([x, z]): P2 => [x, z - s * from]), ...line(s).map(([x, z]): P2 => [x, z - s * to]).toReversed()], y); };
+        m.use('granite', 0x24282c, { dirt: 0.02 }); strip(0, 0.42, 0.035);
+        m.light(0xffdcae, 3, 4); strip(0.3, 0.36, 0.045);
+        m.use('steel', 0xc8a468, { dirt: 0, rough: 0.6 }); for (let i = 1; i < 6; i++) m.plate(rect((i / 6) * long - 0.03, -W + 1.3, (i / 6) * long + 0.03, W - 1.3), 0.03);
         m.use('paint', 0xe4e8ea, { dirt: 0.03 }).plate(shape, -0.55, [], false).wall(line(1), -0.55, 0.06, false, false, true).wall(line(-1).toReversed(), -0.55, 0.06, false, false, true).wall(line(1).toReversed(), -0.55, 0.06, false, false, true).wall(line(-1), -0.55, 0.06, false, false, true);
         m.light(COOL, 3, 3); for (const s of [1, -1]) { const l = line(s).map(([x, z]): P2 => [x, z + s * 0.03]); m.wall(l, -0.5, -0.38, false, false, true).wall(l.toReversed(), -0.5, -0.38, false, false, true); }
         m.light(0xfff0dc, 4, 5); for (let i = 1; i < 6; i++) m.box((i / 6) * long - 0.6, -0.58, -0.04, (i / 6) * long + 0.6, -0.55, 0.04, 0, 'Y');
       });
+      for (const s of [-1, 1]) m.copy('pot', long * (0.5 + s * 0.3), 0.03, s * 0.75, s * 70, 0x4c7040, [0.8, 0.8, 0.8]);
       m.section('balustrades', 160, 0.8, () => { for (const s of [1, -1]) rail(m, line(s).filter((_, i) => i % 2 === 0), 0.02, false, 0, 1.15); });
     });
   }

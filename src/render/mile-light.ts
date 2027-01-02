@@ -123,9 +123,13 @@ const WARM = [0xffd9a0, 0xe6f2ff, 0xffc489, 0xfff3da, 0xffe2b4, 0xd6ffe9];
 export type Lit = Pick<Mile, 'lamps' | 'houses' | 'props'> & { shops?: readonly Patch[] };
 function patches({ lamps, houses, props, shops = [] }: Lit, signs: readonly Shining[] | null, area: Area | null): Patch[] {
   const out: Patch[] = [...shops];
-  for (const { x, z, turn, color } of lamps) {
-    const [u, v] = placed(x, z, turn, 0, 1.99);
-    out.push({ line: [u, v, u, v], color: new Color(color).multiplyScalar((LAMP * 190 * 0.256) / Math.PI), high: 6.87, reach: 17, kind: 0, way: [0, 0] });
+  for (const { x, z, turn, color, head } of lamps) {
+    const [u, v] = placed(x, z, turn, 0, head?.[0] ?? 1.99);
+    // A higher lamp needs more power for the same light on the ground.
+    const high = head?.[1] ?? 6.87;
+    out.push({ line: [u, v, u, v], color: new Color(color).multiplyScalar((LAMP * 190 * 0.256 * (high / 6.87) ** 2) / Math.PI), high, reach: head ? 21 : 17, kind: 0, way: [0, 0] });
+    // The city's lamp has a small one for the sidewalk behind it. Others don't.
+    if (head) continue;
     const [p, q] = placed(x, z, turn, 0, -0.66);
     out.push({ line: [p, q, p, q], color: new Color(0xffdcae).multiplyScalar((34 * 0.0576) / Math.PI), high: 4.38, reach: 8, kind: 0, way: [0, 0] });
   }

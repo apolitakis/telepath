@@ -3,6 +3,7 @@ import type { Box } from '../shape.ts';
 import type { Lamp } from '../mile/plan.ts';
 import { footOf } from '../mile/plan.ts';
 import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, X0, YOUNG, Z0, type IslandAbout, type IslandMake } from './form.ts';
+import { ENTRANCES } from './subway.ts';
 
 export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type IslandMake } from './form.ts';
 
@@ -99,13 +100,17 @@ export const islandTilesAll = (): [i: number, j: number][] => [...all().tiles.ke
 
 /** What stands there, by the file of its model. What has no model yet is left out. */
 const FILES: Record<string, string> = {
-  tree: 'tree', lamp: 'streetlamp', signal: 'signal', hydrant: 'hydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'bin', busstop: 'busstop', bollard: 'bollard',
+  tree: 'tree', lamp: 'nylamp', signal: 'nysignal', hydrant: 'nyhydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'nybin', busstop: 'busstop', bollard: 'bollard',
   shelter: 'shelter', postbox: 'postbox', booth: 'booth', charger: 'charger', newsboxes: 'newsboxes', vending: 'vending',
 };
 /** The grown trees by their kind, and their light models. See tools/forge/grove.py. */
 export const GROVE = ['oak', 'elm', 'cherry'] as const;
-export const ISLAND_PROPS = [...new Set(Object.values(FILES)), ...GROVE];
+export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr', 'nysubway', ...GROVE])];
+/** A signal whose arm reaches along the avenues' way stands over a side street, and shows red while the avenue has green. */
+const signalOf = (turn: number): string => (Math.abs(Math.sin((turn * Math.PI) / 180)) > 0.7 ? 'nysignalr' : 'nysignal');
 const LAMP = 0xffc98a;
+/** Where the light of `nylamp` is, as art/props/nylamp.py has it: along the arm, and how high. */
+const LAMP_HEAD = [2.35, 8.84] as const;
 
 const kept = new Map<number, IslandTile>();
 /** So many tiles stay unpacked. */
@@ -139,13 +144,14 @@ function unpack(i: number, j: number, t: number): IslandTile {
   for (let h = from(3); h < next(3); h++) houses.push(houseAt(h));
   for (let q = from(4); q < next(4); q++) {
     const [kind, x, z, turn, size] = l.things.subarray(q * LONG_OF.things, (q + 1) * LONG_OF.things), what = about.things[kind], file = FILES[what];
-    if (what === 'lamp') lamps.push({ x: x * STEP, z: z * STEP, turn, color: LAMP });
+    if (what === 'lamp') lamps.push({ x: x * STEP, z: z * STEP, turn, color: LAMP, head: LAMP_HEAD });
     // A street tree that has grown up is a plane, now and then an elm, with its crown as wide as such trees are.
     if (what === 'tree' && size >= GROWN) {
       const high = (size / 100) * YOUNG;
       trees.push({ x: x * STEP, z: z * STEP, high, wide: Math.min(14, high * 0.62), kind: (x * 7 + z * 13) % 11 === 0 ? 1 : 0 });
-    } else if (file) props.push({ file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
+    } else if (file) props.push({ file: what === 'signal' ? signalOf(turn) : file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
   }
+  for (const [x, z, turn] of ENTRANCES) if (tileOf(x, z)[0] === i && tileOf(x, z)[1] === j) props.push({ file: 'nysubway', at: [x, 0, z], turn });
   return { i, j, x0: X0 + i * TILE, z0: Z0 + j * TILE, x1: X0 + (i + 1) * TILE, z1: Z0 + (j + 1) * TILE, pieces, houses, props, lamps, trees };
 
   function houseAt(h: number): IslandHouse {

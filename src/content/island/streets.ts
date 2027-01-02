@@ -28,6 +28,8 @@ export interface Stretch {
   x0: number; z0: number; x1: number; z1: number;
   /** A way for people only, as in a park. */
   path: boolean;
+  /** 0 both ways, 1 traffic from the first end to the second, 2 the other way. */
+  way: 0 | 1 | 2;
 }
 /** Ramps and the like carry no name that anybody uses. */
 const NAMELESS = /ENTRANCE|EXIT|\bEN\b|\bET\b|RAMP|DRIVEWAY|UNNAMED|CONNECTOR|ALLEY|\bFERRY\b|APPROACH|UNDERPASS|OVERPASS/;
@@ -46,7 +48,7 @@ export function stretches(): readonly Stretch[] {
     const name = signName(s.name);
     for (let k = 0; k + 3 < s.line.length; k += 2) {
       const [x0, z0, x1, z1] = s.line.slice(k, k + 4);
-      const t: Stretch = { name, wide: s.wide, x0, z0, x1, z1, path: s.kind === 6 || /PATH|GREENWAY|ACCESS|\bLOOP\b|\bTRL\b|\bWALK\b/.test(s.name) };
+      const t: Stretch = { name, wide: s.wide, way: s.way, x0, z0, x1, z1, path: s.kind === 6 || /PATH|GREENWAY|ACCESS|\bLOOP\b|\bTRL\b|\bWALK\b/.test(s.name) };
       all.push(t);
       for (let i = Math.floor(Math.min(x0, x1) / CELL); i <= Math.floor(Math.max(x0, x1) / CELL); i++) for (let j = Math.floor(Math.min(z0, z1) / CELL); j <= Math.floor(Math.max(z0, z1) / CELL); j++) {
         const list = cells.get(cellKey(i, j));
@@ -57,7 +59,8 @@ export function stretches(): readonly Stretch[] {
   }
   return all;
 }
-function near(x: number, z: number, reach: number): Set<Stretch> {
+/** The pieces of street within reach of a place, and some farther ones. */
+export function near(x: number, z: number, reach: number): Set<Stretch> {
   stretches();
   const out = new Set<Stretch>();
   for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) for (const s of cells.get(cellKey(i, j)) ?? []) out.add(s);

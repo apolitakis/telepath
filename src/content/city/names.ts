@@ -106,5 +106,7 @@ export const PARTS: readonly (Name & { x: number; z: number; id: DistrictId })[]
   const own = Array.from({ length: TILES * TILES }, (_, n) => [n % TILES, Math.floor(n / TILES)]).filter(([i, j]) => landAt(i, j) === id);
   const mid = [0, 1].map((k) => own.reduce((n, t) => n + t[k], 0) / own.length);
   const [i, j] = own.reduce((a, b) => (Math.hypot(b[0] - mid[0], b[1] - mid[1]) < Math.hypot(a[0] - mid[0], a[1] - mid[1]) ? b : a));
+  // Midtown's name goes over the square mile, which is its middle too. Otherwise it covers Kagura's.
+  if (id === 'mid') return { id, en, ja, x: 0, z: 0 };
   return { id, en, ja, x: (i + 0.5) * TILE - CITY_HALF, z: (j + 0.5) * TILE - CITY_HALF };
 });

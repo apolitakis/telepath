@@ -33,6 +33,8 @@ export const SETTINGS = {
   flight: { label: 'Flight Camera', group: 'Gameplay', levels: ['Third Person', 'Third Person (Far)', 'First Person'], start: 0, tip: 'Camera position while flying.' },
   guns: { label: 'Firearms', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Lets you carry and fire seven weapons.' },
   police: { label: 'Police', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Witnesses report you, and each report brings a stronger response.' },
+  guide: { label: 'Racing Line', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows the way to the next gate in time trials.' },
+  ghost: { label: 'Ghost', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Your best run flies along in time trials. Before you set a time, a sample run does.' },
 
   cycle: { label: 'Day/Night Cycle', group: 'Gameplay', levels: ['Off', 'Slow', 'Normal', 'Fast'], start: 2, tip: 'Speed at which time passes. Off keeps the current time of day.' },
   time: { label: 'Time of Day', group: 'Gameplay', levels: TIMES.map((t) => t.name), start: TIMES.length - 1, tip: 'Moves the sun to this time.' },

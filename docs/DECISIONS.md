@@ -289,3 +289,13 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Pale days, strong mornings and evenings.** By day the smog takes the color out of the city, so that signs and powers keep it. The setting Smog makes it thicker or thinner
 - **The sun is live and the lamps stay baked.** Baking every hour would have needed the private page's whole space. To undo everything: `git revert` of the commits that added `src/render/day.ts`
 - **No button on a controller.** All are taken, so the time of day is in the settings and the debug menu there
+
+## Time trials
+
+- **Eight trials, each from a marker in the Crossing's square mile.** Alex asked for them on 1 January. Use starts one, and a 3, 2, 1 follows while you hang over the marker, already flying. How they work: `docs/TRIALS.md`
+- **A bar runs down past the medals.** One clock shows the time left, and the bar under it which medal that still buys
+- **Gates restore Focus,** about what boosting there costs. Undo with `REFILL` and `LIFTED`, `src/sim/race.ts`
+- **Bullet Time is allowed and never cheats the clock,** which counts your own seconds
+- **The police stay out of it.** No trial starts while you are wanted, and nobody is sent while you race
+- **You always race somebody.** Your best run flies along as a ghost, and before there is one, a sample run does. Two settings under Gameplay: Racing Line and Ghost
+- **Courses name streets and roofs, not coordinates,** so they move along when the city is rebuilt, and `tests/trials.test.ts` flies each of them

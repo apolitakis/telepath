@@ -370,3 +370,15 @@ Unproven until Alex plays: whether Burst has enough weight, and whether the filt
 **Verdict:** a tower is a landmark when its one idea works from a mile away and again under your feet. Which of them go into the city is for Alex to say.
 
 Unproven until Alex walks there: whether the insides are worth the climb
+
+## Round 25: what is flying good at, when nobody shoots at you?
+
+Alex likes the flying and asked for time trials that start at markers in the city, the way Grand Theft Auto does it.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Gates against the clock | Stand in a marker, press Use, and fly through rings in order before time runs out. Each gate fills Focus by about what boosting to it costs, so a clean line keeps you fast and every detour and burst comes out of your own store | **Keep.** Seven courses, each about one thing: a fast lap, low corners, roofs, a fall, a climb, landings, and the whole city |
+| Runaway | The strange one: the gates don't wait. Each runs along the streets a little faster than the last, and you hunt it down | **Keep** as the eighth course. It turns the boost from a habit into a decision |
+| Deliveries | Carry somebody's feeling across the city before it fades | Waiting. Better for a mission than for the sandbox, and it can use the same gates and clock |
+
+Unproven until Alex plays: whether the medal times are right. They come from a pilot that turns as fast as a hand and never hesitates: gold is 15% slower than that, silver 40%, and the limit 85%.

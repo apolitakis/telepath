@@ -4,6 +4,7 @@ Nothing here blocks work. Each entry has the default that was taken.
 
 - **Should you be able to break a tower's window and land in the room behind it?** Default: no, the glass holds. The rooms are furnished now, so it's within reach
 - **Does the day belong in the game, or should it always be night?** Default: a day of 24 minutes that starts at night. Night with Day/Night Cycle off keeps it dark
+- **Are the medal times of the time trials fair, and which trial do you like best?** Default: gold is 15% slower than a pilot who makes no mistakes, and all eight stay
 - **Which of the six next powers of color do you want first?** Default: True Colors, where a power leaves its feeling in the light, then the signs that wake up. All six: `docs/VIVID.md`
 - **Should places that got their color back keep it?** Default: no, they go gray again after half a minute
 - **Should Burst and Stream work while you fly?** Default: no, a flier's arms are its wings. Say so and both get it

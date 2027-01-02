@@ -14,6 +14,8 @@ export interface Options {
   demo: string;
   /** What the police know from the start, 0 to 5. */
   wanted: number;
+  /** Starts this time trial at once, by its id in src/content/trials.ts. */
+  race: string;
   /** What the hands start with, such as take,throw. */
   hands: string[];
   /** What time it is, 0 to 24, or null for the one from the settings. */
@@ -51,6 +53,7 @@ export function readOptions(query: string): Options {
     demo: take('demo') ?? '',
     wanted: Number(take('wanted') ?? 0),
     hour: ((h) => (h === undefined ? null : Number(h)))(take('hour')),
+    race: take('race') ?? '',
     hands: take('hands')?.split(',') ?? [],
     at: take('at')?.split(',').map(Number) ?? null,
     manual: flag('manual'),

@@ -497,6 +497,9 @@ export class View {
     return this.night && this.settings.rooms > 0 ? this.stage?.city?.rooms.neighbors(this.camera.position, reach) ?? [] : [];
   }
 
+  /** How badly the picture breaks up, 0 to 1: src/app/signal.ts. */
+  broken = 0;
+
   /** Without `paint` everything moves on and nothing is drawn, for tools that skip ahead. */
   draw(world: World, eyes: Eyes, seconds: number, part = 1, listening = false, paint = true): void {
     this.finish.use(this.settings);
@@ -541,7 +544,7 @@ export class View {
     this.finish.mood.open.value = this.open;
     const { stage } = this;
     stage.doors.update(world.space.doors);
-    const { body } = eyes;
+    const body = me.gone ? undefined : eyes.body;
     if (body) this.flier.update(me, body, eyes.yaw, eyes.pitch, passed);
     else this.flier.rest();
     this.crowd.update(world, part, seconds, this.camera.position, body?.shown ? this.flier : undefined, this.night ? this.seen : undefined);
@@ -554,7 +557,7 @@ export class View {
     // With the basic powers the button slows time and reads nobody.
     this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns, seconds, [0.6, 1, 1.15][this.settings.bob]);
-    this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body;
+    this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body && !me.gone;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 }, part);
     this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'), !this.works.busy('left') && !this.works.pose(world, 'left'));
@@ -570,6 +573,7 @@ export class View {
     const { slow } = world.powers;
     mood.slow.value = slow;
     mood.listen.value = this.listen * (1 - slow * 0.55);
+    this.finish.broken = this.broken * [0, 0.85, 1.15][this.settings.bend];
     this.finish.warp(this.camera, [0.35, 1, 1.5][this.settings.bend]);
     // What you carry stands at the edge of your eyes.
     const { carry } = world.powers;
@@ -582,7 +586,7 @@ export class View {
     const since = (world.tick - me.hurtAt) / 60;
     const worn = 1 - me.health / 100;
     const [s, c] = [Math.sin(eyes.yaw), Math.cos(eyes.yaw)];
-    mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? Math.min(1.9, 0.9 + since * 1.6) : Math.max(worn * 0.34, 0.32 * Math.exp(-since * 2.4) * (me.hurtAt > 0 ? 1 : 0)), 0.8 * Math.exp(-since * 0.9));
+    mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? 0.42 * Math.exp(-since * 0.8) : Math.max(worn * 0.34, 0.32 * Math.exp(-since * 2.4) * (me.hurtAt > 0 ? 1 : 0)), 0.8 * Math.exp(-since * 0.9));
     // And before the shot, from the side of whoever aims at you from where you can't see.
     for (const p of world.people) {
       if (p.gun.phase !== 'aim' && p.gun.phase !== 'fire') continue;

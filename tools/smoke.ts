@@ -167,6 +167,8 @@ async function onTheOtherMap(): Promise<void> {
   // From the start nothing of a landmark is in view. Up in Floating Garden everything that landmarks are made of is drawn, and its textures are counted.
   await page.evaluate(() => {
     const { view, world } = window.telepath!;
+    // And with the picture breaking up, which nothing else here brings about.
+    view.broken = 0.5;
     view.draw(world, { x: 68.5, y: 170, z: -159, yaw: 0.35, pitch: -0.09, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1], 100);
   });
   // The build doesn't ask whether a shader works, and one that doesn't draws nothing and says nothing. Broken ground was gone for half a day that way.

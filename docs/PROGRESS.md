@@ -2,6 +2,8 @@
 
 **Current milestone:** M6, Night city. Alex played M5 and asked for lifelike visuals, a dark neon city, power systems to switch between, tutorials and a debug menu
 
+**Health:** falls, crashes and powers without Focus cost health, resting brings it back, and the game over loses the connection. `docs/HEALTH.md`. Waiting for Alex's hands: how much each of them should cost
+
 **Growth:** in the main city powers start weak and grow with 1,331 Keepsakes, and each changes in kind at level 10: `docs/GROWTH.md`. Waiting for Alex's hands: the pace until Flight
 
 **Story:** act one by Alex's premise, as calls on screen with a silhouette in the corner. Mako, Hale and Hato react to witnesses, wanted levels, Keepsakes, markers, flight and being knocked out. Hato tells you of The Vault, and your drawer there holds one sentence of that night. Nobody guards the shaft yet. The apartment and the fight have their words and wait for their places. Cast, outline and how to add a call: `docs/STORY.md`

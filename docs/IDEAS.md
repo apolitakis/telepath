@@ -536,3 +536,15 @@ Dropped before drawing: a cherry-tree version of the Vessel (stairs for their ow
 Verdict: all ten are sketches in their real places, `src/landmarks/drafts.ts`. Alex picks. Until then they get built one by one, and The Vault came first because the story needs it.
 
 Verdict on The Vault, once one could walk in: the hall is cold and the shaft is the place. Looking up from its floor says what the Office does without a word. Granite outside read as wood and became concrete. Unproven: whether the climb is fun, since no person has done it.
+
+## Round 35: what does running out feel like?
+
+Alex asked for health, for powers that go on without Focus, and for an end that loses the connection.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| The body pays | Press again with an empty ring, and the power is weaker and takes health | **Keep.** It's what Alex asked for, and it turns the last meter of every flight into a choice |
+| The color pays | Without Focus your powers take the color out of the street around you, and it stays gray for a while | Waiting. It fits the story, but it costs the city and not you |
+| The line pays | The strange one: every blow and every strain breaks up the picture a little, so you learn what the end looks like before it comes | **Keep,** small. Half a second after a hard blow, and every few seconds when you are nearly gone |
+
+Unproven until Alex plays: whether health without Focus is a temptation or only a mistake one makes

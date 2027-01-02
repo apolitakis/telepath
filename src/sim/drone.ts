@@ -46,7 +46,7 @@ export function stepDrone(w: World, p: Person): void {
     [x, y, z, speed] = [w.player.x, w.player.y + (dives ? 1.3 : 4), w.player.z, dives ? 9 : 5];
     if (dives && length3(p.x - w.player.x, p.y - w.player.y - 1.3, p.z - w.player.z) < 0.9) {
       const l = Math.max(0.1, length(p.vx, p.vz));
-      w.hurtPlayer(10, p.id, p.vx / l, p.vz / l);
+      w.hurtPlayer(10, p.id, p.vx / l, p.vz / l, 'drone');
       tell(w, 'ram', 1, p.x, p.y, p.z, p.id, 8);
       p.wait = 0;
     }

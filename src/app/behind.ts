@@ -1,4 +1,5 @@
 import type { Space } from '../sim/solid.ts';
+import { PART as P, type Doll } from '../sim/doll.ts';
 import { PLAIN_TOP } from '../sim/flight.ts';
 import type { Player } from '../sim/player.ts';
 import type { Eyes } from '../render/view.ts';
@@ -35,11 +36,14 @@ export class Behind {
   private pull = 0;
   private before: { x: number; z: number; yaw: number } | null = null;
   private readonly lag = { x: 0, y: 0, z: 0 };
+  /** The last view before you went down, what it looks at now, and how long ago that was. */
+  private last: Eyes | null = null;
+  private down: { from: Eyes; x: number; y: number; z: number; yaw: number; t: number; clear: number } | null = null;
 
   /** At once, for a world that starts over. */
   reset(): void {
     this.out = this.wide = this.bank = this.rolls = this.pull = 0;
-    this.before = null;
+    this.before = this.last = this.down = null;
     this.aloft = false;
     Object.assign(this.lag, { x: 0, y: 0, z: 0 });
   }
@@ -64,8 +68,43 @@ export class Behind {
     }
   }
 
+  /** Your body lies there, or is still falling, and the eyes leave it. `part` is how far between two ticks. */
+  fall(eyes: Eyes, doll: Doll, space: Space, part: number, dt: number): Eyes {
+    const mid = (k: number): number => [P.hips, P.chest].reduce<number>((n, i) => n + (doll.p0[i * 3 + k] + (doll.p[i * 3 + k] - doll.p0[i * 3 + k]) * part) / 2, 0);
+    const [x, y, z] = [mid(0), mid(1), mid(2)];
+    const roomy = (yaw: number): number => space.ray(x, y + 0.6, z, Math.sin(yaw) * 0.91, 0.41, Math.cos(yaw) * 0.91, 3.4, false)?.t ?? 3.4;
+    // From behind, or from wherever there is more room.
+    const yaw = (): number => [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6].map((by) => ({ yaw: eyes.yaw + by, much: roomy(eyes.yaw + by) - Math.abs(by) * 0.35 })).reduce((a, b) => (b.much > a.much ? b : a)).yaw;
+    const d = (this.down ??= { from: this.last ?? eyes, x, y, z, yaw: yaw(), t: 0, clear: 99 });
+    d.t += dt;
+    // It lags, so whoever drops out of the sky drops away from it.
+    for (const [axis, to] of [['x', x], ['y', y], ['z', z]] as const) d[axis] = toward(d[axis], to, 7, dt);
+    d.yaw += dt * 0.16;
+    const [far, up] = [2.5 + d.t * 0.35, 1.15 + d.t * 0.25];
+    const k = soft(Math.min(1, d.t / 0.75));
+    const to = { x: Math.sin(d.yaw) * far, y: up, z: Math.cos(d.yaw) * far };
+    const long = Math.hypot(to.x, to.y, to.z);
+    const hit = space.ray(d.x, d.y + 0.15, d.z, to.x / long, to.y / long, to.z / long, long + ROOM, false);
+    const free = hit ? Math.max(0.5, hit.t - ROOM) : long;
+    d.clear = free < d.clear ? free : toward(d.clear, free, 4, dt);
+    const share = Math.min(1, d.clear / long);
+    const { from } = d;
+    const mix = (a: number, b: number): number => a + (b - a) * k;
+    const at = { x: mix(from.x, d.x + to.x * share), y: mix(from.y, d.y + 0.15 + to.y * share), z: mix(from.z, d.z + to.z * share) };
+    const [lx, ly, lz] = [x - at.x, y - at.y, z - at.z];
+    const look = Math.atan2(-lx, -lz);
+    const turn = look - from.yaw - Math.PI * 2 * Math.round((look - from.yaw) / (Math.PI * 2));
+    // Right at the start it looks where you looked, since what it should look at is itself.
+    return { ...at, yaw: from.yaw + turn * k, pitch: mix(from.pitch, Math.atan2(ly, Math.hypot(lx, lz))), roll: from.roll * (1 - k), wide: (from.wide ?? 0) * (1 - k) };
+  }
+
   /** Takes the view from your eyes, and gives back the one to draw. `feet` is where you are in this frame. */
-  look(eyes: Eyes, feet: { x: number; y: number; z: number }, p: Player, space: Space, level: number, rush: number, dt: number): Eyes {
+  look(...args: Parameters<Behind['behind']>): Eyes {
+    this.down = null;
+    return (this.last = this.behind(...args));
+  }
+
+  private behind(eyes: Eyes, feet: { x: number; y: number; z: number }, p: Player, space: Space, level: number, rush: number, dt: number): Eyes {
     // Whoever falls out of the sky sees all of it.
     this.aloft = p.flying || (this.aloft && !p.grounded && !p.climb);
     const want = this.aloft && FAR[level] > 0 ? 1 : 0;

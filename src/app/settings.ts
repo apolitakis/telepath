@@ -84,7 +84,7 @@ export const SETTINGS = {
   shake: { label: 'Camera Shake', group: 'Accessibility', levels: OFF_HIGH, start: 0, tip: 'Shakes the camera on impacts. Your hands always react.' },
   bob: { label: 'Head Bob', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Camera movement while walking and running.' },
   flash: { label: 'Flash Intensity', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Brightness of muzzle flashes and power bursts.' },
-  bend: { label: 'Screen Distortion', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Warping at the screen edges from strong emotions.' },
+  bend: { label: 'Screen Distortion', group: 'Accessibility', levels: OFF_HIGH, start: 1, tip: 'Warping from strong emotions and glitches when you are badly hurt.' },
   rush: { label: 'Speed Effects', group: 'Accessibility', levels: LOW_HIGH, start: 1, tip: 'Field-of-view change, camera roll and wind streaks during fast flight.' },
 } as const satisfies Record<string, Setting>;
 

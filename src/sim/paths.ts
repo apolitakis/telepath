@@ -46,6 +46,7 @@ export class Paths {
     this.w = Math.floor((x1 - x0) / CELL);
     this.d = Math.floor((z1 - z0) / CELL);
     this.at = Array.from({ length: this.w * this.d }, () => []);
+    const doors = space.doors.flatMap(({ def }, i) => (def.x1 > x0 - 1 && def.x0 < x1 + 1 && def.z1 > z0 - 1 && def.z0 < z1 + 1 ? [{ def, i }] : []));
     for (let cz = 0; cz < this.d; cz++) {
       for (let cx = 0; cx < this.w; cx++) {
         const x = x0 + (cx + 0.5) * CELL;
@@ -56,7 +57,7 @@ export class Paths {
           if (y > top || !space.fits(x, y + RISE, z, R * 0.8, TALL - RISE, false) || !space.fits(x, y, z, core, TALL, false)) continue;
           this.at[cz * this.w + cx].push(this.nodes.length);
           this.nodes.push({ x, y, z });
-          this.door.push(space.doors.findIndex(({ def }) => y >= def.y0 - 0.1 && y < def.y1 && x > def.x0 - 0.3 && x < def.x1 + 0.3 && z > def.z0 - 0.3 && z < def.z1 + 0.3));
+          this.door.push(doors.find(({ def }) => y >= def.y0 - 0.1 && y < def.y1 && x > def.x0 - 0.3 && x < def.x1 + 0.3 && z > def.z0 - 0.3 && z < def.z1 + 0.3)?.i ?? -1);
         }
       }
     }

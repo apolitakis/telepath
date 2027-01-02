@@ -67,8 +67,8 @@ export class Standing {
   private sides: Vector3[] | null = null;
   private readonly under = new Sphere();
 
-  /** `own` is what its materials need to know besides its light, where that isn't the same for every landmark. */
-  constructor(of: Landmark, about: About, lists: Record<string, List>, windows: Record<string, IUniform>, own: Record<string, IUniform> = {}) {
+  /** Copies of parts called like `without` stay away. `own` is what its materials need to know besides its light, where that isn't the same for every landmark. */
+  constructor(of: Landmark, about: About, lists: Record<string, List>, windows: Record<string, IUniform>, own: Record<string, IUniform> = {}, without: RegExp | null = null) {
     [this.of, this.about, this.lists] = [of, about, lists];
     this.ball = new Sphere(new Vector3(of.at[0], of.high / 2, of.at[1]), Math.hypot(of.half[0], of.half[1], of.high / 2));
     const uniforms = Object.assign(this.field.uniforms, own);
@@ -119,6 +119,7 @@ export class Standing {
     const spot = new Vector3();
     let from = 0;
     about.parts.forEach(({ reach, many, far, size, name, mid }, i) => {
+      if (without?.test(name)) return void (from += many);
       const make = (g: BufferGeometry, count: number, around?: Sphere): Mesh => {
         const q = new InstancedBufferGeometry();
         q.index = g.index;

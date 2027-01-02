@@ -522,3 +522,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The far shores stand on their own numbers,** real outlines and heights of Brooklyn, Queens, the Bronx and New Jersey, cut down to blocks. Nobody can land there, so they cost one draw each and no rules
 - **Bridges end at the far bank.** They can be walked and flown around, and no cars run on them yet
 - **Liberty is there and has no place in the travel list.** Flying out to it is the better way to find it
+
+**Doors and elevators,** 2027-01-02. Alex: "let's add interactable doors wherever we intend the player to go into an interior, also do some elevators (the elevators can instantly teleport you where you're supposed to go no need to make the player go in them)". All of it in `docs/DOORS.md`
+
+- **Elevators don't wait.** The doors open as you look at them, and one press puts you on the next floor. No fade before it, only the picture coming back after
+- **Doors are built when the game starts,** from the numbers that say what blocks the way. So no tower had to be baked again, and the page grew by no files
+- **Glass and not wood at the street.** You see the lobby from outside, which is why one wants to go in
+- **Revolving doors are gone in the game.** One walked through them like through ghosts. They stay on the landmarks' own page
+- **Fast bodies burst doors open.** A door that stops somebody at 20 meters a second would be a wall
+- **The covered market, the garage and the shops inside the mall stay open.** They have no fronts in real life either

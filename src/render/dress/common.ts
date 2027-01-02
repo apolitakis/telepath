@@ -11,7 +11,13 @@ export const FRONTS = [
   { name: 'east', at: [30, 0, -30], turn: -90, long: 26, foot: 7.8, top: 13 },
   { name: 'east-high', at: [30, 0, -4], turn: -90, long: 26.6, foot: 7.8, top: 19 },
 ] as const;
-export interface Front { name: string; at: V3 | readonly [number, number, number]; turn: number; long: number; foot: number; top: number }
+export interface Front { name: string; at: V3 | readonly [number, number, number]; turn: number; long: number; foot: number; top: number; /** Where doors are along it, which pipes keep clear of. */ doors?: readonly (readonly [from: number, to: number])[] }
+
+/** Where a pipe runs down that would otherwise run down a door. It keeps its corners, since the baked light counts them. */
+export function beside(doors: Front['doors'], x: number): number {
+  const door = doors?.find(([from, to]) => x + 0.35 > from && x - 0.2 < to);
+  return !door ? x : x < (door[0] + door[1]) / 2 ? door[0] - 0.4 : door[1] + 0.25;
+}
 
 /** Draws with x along a front, y up and z out of it. */
 export function onFront(s: Shape, f: Front, call: () => void): void {

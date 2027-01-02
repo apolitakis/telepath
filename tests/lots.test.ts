@@ -114,7 +114,7 @@ it('The Pair and Willow can be flown into: the open middle of the bridge, and th
   for (const s of [-1, 1]) expect(way('pair', [1, 104.9, s * 20], [1, 104.9, s * 0.5], false), `the bridge from side ${s}`).toBeNull();
   expect(way('pair', [2.5, 0, 30], [2.5, 0.05, 11], true)).toBeNull();
   expect(way('willow', [10, 255, 12], [10, 243.5, 12], false)).toBeNull();
-  expect(way('willow', [-3, 0, 34], [-3, 0.05, 18], true)).toBeNull();
+  expect(way('willow', [-2, 0, 34], [-2, 0.05, 18], true)).toBeNull();
 });
 
 it('all can be landed on and keep everybody out of their walls', () => {

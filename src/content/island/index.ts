@@ -4,6 +4,7 @@ import type { Lamp } from '../mile/plan.ts';
 import { footOf } from '../mile/plan.ts';
 import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, X0, YOUNG, Z0, type IslandAbout, type IslandMake } from './form.ts';
 import { parkOf, pathEdges } from './parks.ts';
+import { PERCHES } from './landmarks.ts';
 import { ENTRANCES } from './subway.ts';
 
 export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type IslandMake } from './form.ts';
@@ -252,7 +253,9 @@ export function solidsOf(i: number, j: number): readonly Box[] {
     for (const p of t.pieces) if (p.skin !== 'water') out.push({ ...around(p.at), y0: DEEP, y1: p.y, skin: p.skin === 'leaf' ? 'planter' : p.skin === 'road' ? 'road' : 'paving', hidden: true });
     for (const h of t.houses) {
       // What is all slope is left to the eye.
-      for (const q of h.tiers) if (q.y1 - q.y0 > 0.2) for (const p of q.parts) out.push({ ...around(p, h.x, h.z), y0: q.y0 < 1 ? -1 : q.y0, y1: q.y1, skin: 'plaster', hidden: true });
+      const perch = PERCHES.get(h.id), cut = perch?.cut ?? 1e9;
+      for (const q of h.tiers) if (Math.min(cut, q.y1) - q.y0 > 0.2) for (const p of q.parts) out.push({ ...around(p, h.x, h.z), y0: q.y0 < 1 ? -1 : q.y0, y1: Math.min(cut, q.y1), skin: 'plaster', hidden: true });
+      for (const [x0, x1, z0, z1, y0, y1] of perch?.boxes ?? []) out.push({ ...around([x0, z0, x1, z0, x1, z1, x0, z1], h.x, h.z), y0, y1, skin: 'plaster', hidden: true });
     }
     for (const p of t.props) out.push(...footOf(p));
     // Trunks. A crown is no wall: one flies and climbs through it.

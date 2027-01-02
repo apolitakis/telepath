@@ -6,6 +6,8 @@ import { mileUniforms } from '../mile-light.ts';
 import { PARK } from '../markings.ts';
 import { rainOf } from '../signage.ts';
 import { floorOf, lotOf, sidesOf, wayOf } from './house.ts';
+import { crownMesh, crownPaint } from './landmarks/farmesh.ts';
+import { LANDMARKS } from './landmarks/index.ts';
 
 /** So many tiles each way share one draw. */
 const BLOCK = 2;
@@ -23,9 +25,13 @@ export class FarIsland {
   private readonly spans = new Map<number, { region: Region; span: Span }>();
   private readonly walls: ShaderMaterial;
   private readonly clock: IUniform<number> = { value: 0 };
+  /** Crowns and spires of famous houses, by tile. */
+  private readonly crowns = new Map<number, Mesh[]>();
+  private readonly crownPaint: ShaderMaterial;
 
   constructor(renderer: WebGLRenderer) {
     const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rainOf(renderer) }, seconds: this.clock, squeeze: { value: 0 } };
+    this.crownPaint = crownPaint(uniforms);
     this.walls = new ShaderMaterial({
       glslVersion: GLSL3, uniforms,
       vertexShader: /* glsl */ `
@@ -156,11 +162,24 @@ export class FarIsland {
   add({ i, j, houses }: IslandTile): void {
     const at: number[] = [], to: number[] = [], how: number[] = [], paint: number[] = [], solids: Solid[] = [];
     for (const h of houses) {
-      const seed = lotOf(h), { style, lid } = wayOf(h), floor = floorOf(h, style);
+      const seed = lotOf(h), { style: way, lid } = wayOf(h), floor = floorOf(h, way);
+      const famous = LANDMARKS.get(h.id), own = famous?.far, cut = own?.cut ?? 1e9;
+      const style = { ...way, wall: own?.wall ?? way.wall, bay: own?.bay ?? way.bay };
+      const crown = famous && crownMesh(h, famous, this.crownPaint);
+      if (crown) {
+        const key = j * WIDE + i;
+        this.crowns.set(key, [...(this.crowns.get(key) ?? []), crown]);
+        this.group.add(crown);
+      }
       const awake = Math.min(0.99, style.awake * (0.6 + 0.8 * (((seed * 31) % 101) / 101)));
       const wall = [lin(style.wall >> 16), lin(style.wall >> 8), lin(style.wall), 255], top = [lin(lid >> 16), lin(lid >> 8), lin(lid), 255];
       for (const t of h.tiers) {
-        for (const { a, b, from, y0, y1, joined } of sidesOf(h, t)) {
+        if (own?.none || t.y0 >= cut) {
+          if (t.y1 > 2.5) for (const q of t.parts) solids.push(solidOf(q, h.x, h.z, t.y0, t.y1));
+          continue;
+        }
+        for (const { a, b, from, y0, y1: high, joined } of sidesOf(h, t)) {
+          const y1 = Math.min(high, cut);
           const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
           at.push(h.x + a[0], h.z + a[1], h.x + b[0], h.z + b[1]);
           to.push(from < 1 ? -3.2 : from, y1, Math.max(1, Math.round(long / style.bay)), floor);
@@ -173,7 +192,7 @@ export class FarIsland {
           at.push(h.x + q[0], h.z + q[1], h.x + q[m], h.z + q[m + 1]);
           to.push(h.x + q[k + 2], h.z + q[k + 3], h.x + q[k], h.z + q[k + 1]);
           if (m === k + 2) to.splice(-4, 4, h.x + q[m], h.z + q[m + 1], h.x + q[k], h.z + q[k + 1]);
-          how.push(2, 0, seed, t.y1);
+          how.push(2, 0, seed, Math.min(t.y1, cut));
           paint.push(...top);
         }
         if (t.y1 > 2.5) for (const q of t.parts) solids.push(solidOf(q, h.x, h.z, t.y0, t.y1));
@@ -206,6 +225,7 @@ export class FarIsland {
 
   /** Takes a tile's walls away while it is built for real, and brings them back. */
   show(i: number, j: number, on: boolean): void {
+    for (const m of this.crowns.get(j * WIDE + i) ?? []) m.visible = on;
     const s = this.spans.get(j * WIDE + i);
     if (!s?.span.many) return;
     const { region: r, span: { from, many, to } } = s;

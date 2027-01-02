@@ -5,6 +5,7 @@ import { kindOfManner, NEW_YORK } from '../../lab/art/grow/newyork/index.ts';
 import type { About, Front } from '../../lab/art/grow/newyork/manner.ts';
 import type { Skin } from '../../lab/art/grow/surfaces.ts';
 import { isStone } from '../../lab/art/grow/newyork/pieces.ts';
+import { LANDMARKS } from './landmarks/index.ts';
 import { storefronts } from './shopfront.ts';
 import { keyOf, storesOf } from './storeplan.ts';
 
@@ -68,6 +69,8 @@ export function floorOf(h: IslandHouse, style: Style): number {
 }
 
 function build(b: Builder, h: IslandHouse): void {
+  const famous = LANDMARKS.get(h.id);
+  if (famous) return famous.build(b, h);
   const seed = lotOf(h), way = wayOf(h), about = aboutOf(h), manner = way.style.manner ? NEW_YORK[way.style.manner.name] : null, style: Style = { ...way.style, floor: floorOf(h, way.style) };
   const bare = BARE[seed % BARE.length], stores = storesOf(h);
   let u = 0;

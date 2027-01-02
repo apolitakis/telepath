@@ -19,6 +19,7 @@ import { Grass } from './grass.ts';
 import { groundMesh, marksMesh } from './ground.ts';
 import { otherOf } from './house.ts';
 import { shopMeshes } from './lettering.ts';
+import { LANDMARKS } from './landmarks/index.ts';
 import { signsMesh } from './signs.ts';
 import { timesSquare } from './timessquare.ts';
 import { Trees } from './trees.ts';
@@ -205,7 +206,7 @@ export class IslandStream {
     yield;
     const meshes: Mesh[] = [groundMesh(t.pieces, this.paint)];
     yield;
-    const shops = shopMeshes(t.houses);
+    const shops = shopMeshes(t.houses.filter((h) => !LANDMARKS.has(h.id)));
     meshes.push(...shops);
     yield;
     meshes.push(marksMesh(marksOf(i, j), this.marks));

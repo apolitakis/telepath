@@ -6,9 +6,9 @@ import type { Skin } from '../../lab/art/grow/surfaces.ts';
 
 /**
  * The bridges, the piers and the statue, drawn with the city's own kit and material. Each has a plain shape that is there from the start and is
- * seen from anywhere, and parts of 60 m with rails, cords, lamps and rivets that come when you are near, built a little every frame.
+ * seen from anywhere, and parts of 36 m with rails, cords, lamps and rivets that come when you are near, built a little every frame.
  */
-const NEAR = 400, LATE = 120, SPARE = 4, PART = 60;
+const NEAR = 400, LATE = 120, SPARE = 4, PART = 36;
 
 /** Dirt below zero is free for other things: a lamp that only burns at night, and stone or steel that is floodlit. */
 const NIGHT_LAMP = -0.3;
@@ -95,7 +95,7 @@ const pick = (y: readonly (readonly [number, number])[], s: number): number => h
 /** The stretch of each strip between two places: the deck itself, and near you what lies on it and stands at its edges. */
 function* decks(d: Draw, b: Bridge, from: number, to: number): Generator<void, void> {
   for (const strip of stripsOf(b)) {
-    const at = stations(strip, d.near ? 10 : 60, d.near ? 0.7 : 6).filter((s) => s >= from && s <= to);
+    const at = stations(strip, d.near ? 10 : 90, d.near ? 0.7 : 9).filter((s) => s >= from && s <= to);
     const lo = Math.max(from, strip.from), hi = Math.min(to, strip.to);
     if (hi - lo < 0.5) continue;
     const all = [lo, ...at.filter((s) => s > lo + 0.5 && s < hi - 0.5), hi];
@@ -106,19 +106,19 @@ function* decks(d: Draw, b: Bridge, from: number, to: number): Generator<void, v
       // Near you the deck is the same shape, a hair higher, so that the plain one hides under it.
       const over = d.near ? 0.012 : 0;
       d.run(b, s0, s1, a0, b0, a1, b1, y0 - strip.thick - over, y0 + over, y1 - strip.thick - over, y1 + over);
-      if (!strip.walk && !d.near) {
+      if (!strip.walk && !d.near && strip.thick > 1) {
         d.use('polymer', b.paint, 0.5);
         for (const side of [-1, 1]) d.run(b, s0, s1, side * b0 - 0.3, side * b0 + 0.3, side * b1 - 0.3, side * b1 + 0.3, y0 - 2.2, y0 + 0.5, y1 - 2.2, y1 + 0.5);
       }
     }
     if (d.near) {
-      dressDeck(d, b, strip, lo, hi);
+      yield* dressDeck(d, b, strip, lo, hi);
       yield;
     }
   }
 }
 
-function dressDeck(d: Draw, b: Bridge, strip: Strip, from: number, to: number): void {
+function* dressDeck(d: Draw, b: Bridge, strip: Strip, from: number, to: number): Generator<void, void> {
   const y = (s: number): number => pick(strip.y, s);
   const steps = (gap: number): number[] => {
     const out: number[] = [];
@@ -137,6 +137,7 @@ function dressDeck(d: Draw, b: Bridge, strip: Strip, from: number, to: number): 
       for (const h of [1.1, 0.75, 0.4]) d.rod(d.p(b, s, off(s), y(s) + h), d.p(b, next, off(next), y(next) + h), h > 1 ? 0.05 : 0.022);
     }
   }
+  yield;
   if (strip.walk) {
     // Boards, each a little its own color, and lamp posts of the old kind.
     for (const s of steps(0.5)) {
@@ -161,6 +162,7 @@ function dressDeck(d: Draw, b: Bridge, strip: Strip, from: number, to: number): 
     d.use('concrete', 0xb9b6aa, 0.2);
     for (const s of steps(9)) d.run(b, s, s + 3, off - 0.07, off + 0.07, off - 0.07, off + 0.07, y(s) - 0.05, y(s) + 0.03, y(s + 3) - 0.05, y(s + 3) + 0.03);
   }
+  yield;
   d.use('polymer', b.paint, 0.6);
   for (const s of steps(5)) d.cross(b, s, -half, half, y(s) - strip.thick - 0.7, y(s) - strip.thick, 0.35);
   for (const s of steps(36)) {
@@ -196,7 +198,7 @@ function* cables(d: Draw, b: Bridge, from: number, to: number): Generator<void, 
   const thick = b.kind === 'gwb' ? 0.46 : b.kind === 'brooklyn' ? 0.22 : 0.3;
   for (const off of b.cables) {
     for (let i = 1; i < marks.length; i++) {
-      const n = Math.max(2, Math.ceil((marks[i] - marks[i - 1]) / (d.near ? 6 : 38)));
+      const n = Math.max(2, Math.ceil((marks[i] - marks[i - 1]) / (d.near ? 6 : 52)));
       const line = Array.from({ length: n + 1 }, (_, k) => {
         const s = marks[i - 1] + ((marks[i] - marks[i - 1]) * k) / n;
         return d.p(b, s, off, cableAt(b, s));
@@ -209,14 +211,14 @@ function* cables(d: Draw, b: Bridge, from: number, to: number): Generator<void, 
   // A string of lamps along the outer cables.
   if (!d.near) for (const off of [b.cables[0], b.cables.at(-1)!]) {
     d.use('polymer', b.kind === 'brooklyn' ? 0xfff0d0 : 0xe8f2ff, NIGHT_LAMP, 16);
-    for (let s = Math.ceil(lo / 16) * 16; s < hi; s += 16) d.cross(b, s, off - 0.35, off + 0.35, cableAt(b, s) + thick, cableAt(b, s) + thick + 0.55, 0.55);
+    for (let s = Math.ceil(lo / 24) * 24; s < hi; s += 24) d.cross(b, s, off - 0.35, off + 0.35, cableAt(b, s) + thick, cableAt(b, s) + thick + 0.55, 0.55);
   } else {
     for (const off of [b.cables[0], b.cables.at(-1)!]) {
       d.use('polymer', 0x55504a);
       for (let s = Math.ceil(lo / 16) * 16; s < hi; s += 16) d.cross(b, s, off - 0.4, off + 0.4, cableAt(b, s) - thick - 0.08, cableAt(b, s) + thick + 0.08, 0.5);
     }
   }
-  const gap = b.kind === 'gwb' ? 18 : 2.4, far = gap * (b.kind === 'gwb' ? 2 : 8);
+  const gap = b.kind === 'gwb' ? 18 : 2.4, far = gap * (b.kind === 'gwb' ? 3 : 12);
   // Williamsburg's side spans stand on piers of their own.
   const hung = (s: number): boolean => b.kind !== 'williamsburg' || (s > b.towers[0] && s < b.towers.at(-1)!);
   for (const off of b.cables) {
@@ -228,10 +230,10 @@ function* cables(d: Draw, b: Bridge, from: number, to: number): Generator<void, 
       if (head - foot > 0.8) d.rod(d.p(b, s, off, foot), d.p(b, s, off, head), d.near ? 0.035 : 0.06, 3);
     }
     // Roebling's stays: a fan of wires from each tower down to the deck, which crosses the cords.
-    if (b.kind === 'brooklyn') for (const t of b.towers) for (let out = 14, k = 0; out <= 130; out += d.near ? 4.6 : 4.6 * 5, k++) for (const way of [-1, 1]) {
+    if (b.kind === 'brooklyn') for (const t of b.towers) for (let out = 14, k = 0; out <= 130; out += d.near ? 4.6 : 4.6 * 6, k++) for (const way of [-1, 1]) {
       const s = t + way * out;
       // Each wire belongs to the part its foot is in.
-      if (s < from || s >= to || (d.near && k % 5 === 0)) continue;
+      if (s < from || s >= to || (d.near && k % 6 === 0)) continue;
       d.rod(d.p(b, t + way * 7, off, b.top - 5), d.p(b, s, off, pick(b.road, s) + 0.2), d.near ? 0.04 : 0.065, 3);
     }
     if (d.near) yield;
@@ -258,7 +260,7 @@ function truss(d: Draw, b: Bridge, from: number, to: number, off: number, low: n
   }
 }
 function trusses(d: Draw, b: Bridge, from: number, to: number): void {
-  const coarse = d.near ? 1 : 4;
+  const coarse = d.near ? 1 : 7;
   if (b.kind === 'brooklyn') for (const off of [b.half + 0.15, 7.9]) truss(d, b, from, to, off, -1.2, 2.6, 4.6 * coarse, 0.12);
   if (b.kind === 'manhattan') truss(d, b, from, to, b.half + 0.2, -8.5, 0, 9 * coarse, 0.22);
   if (b.kind === 'williamsburg') truss(d, b, from, to, b.half + 0.3, -8, 4.5, 9 * coarse, 0.3);
@@ -484,7 +486,7 @@ function* approaches(d: Draw, b: Bridge, from: number, to: number): Generator<vo
       d.cross(b, s, -b.half + 0.6, b.half - 0.6, WATER - 2, h(s), 4.4);
       const next = all[i + 1];
       if (next && next - s < 23) {
-        const a = s + 2.2, z = next - 2.2, crown = Math.min(h(a), h(z)) - 1.2, spring = Math.max(1.5, crown - (z - a) / 2), n = d.near ? 14 : 6;
+        const a = s + 2.2, z = next - 2.2, crown = Math.min(h(a), h(z)) - 1.2, spring = Math.max(1.5, crown - (z - a) / 2), n = d.near ? 14 : 4;
         const curve = (k: number): number => spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - (2 * k - 1) ** 2));
         for (let j = 0; j < n; j++) {
           const [s0, s1] = [a + ((z - a) * j) / n, a + ((z - a) * (j + 1)) / n];

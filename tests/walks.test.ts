@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
-import { DISTRICT, DISTRICT_DOORS, DISTRICT_SITUATIONS, DISTRICT_START, farBoxes, KINDS, MILE_AIR, mileWalks } from '../src/content/index.ts';
+import { DISTRICT, DISTRICT_DOORS, DISTRICT_SITUATIONS, DISTRICT_START, farBoxes, KINDS, MILE_AIR, mileHulls, mileWalks, RESPONSE } from '../src/content/index.ts';
 import { CITY_AIR, cityTiles, cityWalks, landAt, rectOf, TILES } from '../src/content/city/index.ts';
 import { mile } from '../src/content/mile/index.ts';
+import { want } from '../src/sim/alarm.ts';
 import { Space } from '../src/sim/solid.ts';
 import { Ways } from '../src/sim/ways.ts';
 import { createWorld, step, type Place } from '../src/sim/world.ts';
@@ -82,4 +83,20 @@ test('people walk around you far outside the mile, and on the ground', () => {
     expect(crowd.filter((p) => Math.hypot(p.x - far.player.x, p.z - far.player.z) < 160).length, `${landAt(i, j)}`).toBeGreaterThan(many * 0.9);
     expect(crowd.filter((p) => Math.abs(p.y) > 0.3).length, `${landAt(i, j)}`).toBe(0);
   }
+});
+
+test.each([[12, 7], [14, 3], [20, 9]])('police find you outside the mile, and their flyers land there: tile %i %i', (i, j) => {
+  const far = createWorld(everywhere, 'police', DISTRICT_SITUATIONS[0], KINDS);
+  far.alarm.response = { ...RESPONSE, towers: mileHulls() };
+  const { spots } = cityWalks(...(rectOf(i, j).slice(0, 2) as [number, number]));
+  Object.assign(far.player, { x: spots[0].x, y: 0, z: spots[0].z, vx: 0, vy: 0, vz: 0 });
+  for (let t = 0; t < 40; t++) step(far, NONE as never);
+  want(far, 5);
+  const came = new Set<string>();
+  for (let t = 0; t < 2400 && came.size < 3; t++) {
+    step(far, NONE as never);
+    far.player.health = 100;
+    for (const v of far.alarm.vehicles) if (Math.hypot(v.x - far.player.x, v.z - far.player.z) < 120) came.add(v.kind);
+  }
+  expect([...came].toSorted(), landAt(i, j)).toEqual(['gunship', 'patrol', 'tank']);
 });

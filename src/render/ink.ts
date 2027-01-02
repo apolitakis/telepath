@@ -168,7 +168,7 @@ export class Ink {
                 c = vec3(0.0);
               #else
               float rim = a * (1.0 - smoothstep(0.1, 0.75, thick));
-              float vein = pow(1.0 - abs(2.0 * soft2(vec2(q * 2.6 + own * 3.0 + 3.2 * soft2(vec2(q * 1.3 + own, vAt.y * 1.5)), vAt.y * 1.1)) - 1.0), 5.0);
+              float vein = pow(max(0.0, 1.0 - abs(2.0 * soft2(vec2(q * 2.6 + own * 3.0 + 3.2 * soft2(vec2(q * 1.3 + own, vAt.y * 1.5)), vAt.y * 1.1)) - 1.0)), 5.0);
               c = mix(vDeep * 0.3, vLead, clamp(rim * 1.5 + vein * 0.9, 0.0, 1.0)) * (0.8 + rim * 0.35 + vein * 0.5) * a;
               #endif
               a *= 0.86;

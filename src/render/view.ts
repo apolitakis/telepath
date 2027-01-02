@@ -91,6 +91,8 @@ function texturesOf(scenes: readonly Scene[]): Set<Texture> {
 }
 
 /** One map as it is drawn: its walls, what hangs on them, its doors, and the city around it. Made when you first go there, and kept. */
+/** How far from the crossing nothing of its own small things can be made out, in meters. */
+const FAR_OFF = 2000;
 class Stage {
   readonly block: ReturnType<typeof blockMesh>;
   readonly dressing = new Dressing();
@@ -597,6 +599,10 @@ export class View {
       this.soak();
       stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
     }
+    // From a few districts away the crossing is its towers, which are drawn with the city's. What mirrors it still needs the rest.
+    const away = !!stage.area.mile && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
+    if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = false;
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
+    if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = true;
   }
 }

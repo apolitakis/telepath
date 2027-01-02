@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
-import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityTiles, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
+import { ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, SYSTEMS, TEACHERS, THING, TONE } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
@@ -94,7 +94,7 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, comes: mileComes };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, comes: mileComes };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
@@ -825,7 +825,7 @@ pages.tools = (): Row[] => {
     { label: 'Tutorial', value: () => (done(SYSTEMS[system].id) ? 'Replay' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} Steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'Practice this power set step by step on the training rooftop.' },
     { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
     ...(basic() ? [] : [{ label: 'Flight', value: () => (world.powers.wings ? 'All Power Sets' : 'Lucid Only'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Which power sets can fly. Press Jump in mid-air to take off.' }]),
-    { head: 'Scenario', label: 'Map', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'Plaza, the training Rooftop, or the Crossing, a square mile of city streets and towers.' },
+    { head: 'Scenario', label: 'Map', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'Plaza, the training Rooftop, or the Crossing, a city of nine districts.' },
     { label: 'Encounter', value: () => (high() ? 'Rooftop' : waiting()[waits].name), change: (by) => { quit(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Restarts with a different group of characters.' },
     startOver,
     { label: 'Time Trial', value: () => COURSES[course].name, change: (by) => void (course = cycle(COURSES.length, course, by)), press: () => { if (where !== 'crossing') { quit(); go('crossing'); } race(courses![course]); pages.onGo(); }, tip: () => `${COURSES[course].line}. Select to start.` },
@@ -1063,10 +1063,11 @@ function travel(to: Found, roof: boolean): void {
   const { h: tall, r } = world.player;
   const [mx, mz] = roof && to.house ? [(to.house.x0 + to.house.x1) / 2, (to.house.z0 + to.house.z1) / 2] : [to.x, to.z];
   const tower = roof ? to.house?.tower : null;
-  const [cx, cz] = tower ? [tower.x, tower.z] : [mx, mz];
   const { x: wasX, z: wasZ } = world.player;
   // What stands there has to be known before one can stand on it.
-  space.move(cx, cz);
+  space.move(mx, mz);
+  const curb = to.what === 'Street' && !to.pin && where === 'crossing' ? beside(mx, mz) : null;
+  const [cx, cz] = tower ? [tower.x, tower.z] : curb ? [curb.x, curb.z] : [mx, mz];
   for (let far = 0; far < 30; far += 0.8) for (let i = 0; i < Math.max(1, far * 6); i++) {
     const a = (i / Math.max(1, far * 6)) * Math.PI * 2;
     const [x, z] = [cx + Math.sin(a) * far, cz + Math.cos(a) * far];
@@ -1077,6 +1078,7 @@ function travel(to: Found, roof: boolean): void {
     // A little to the side, so that the street is in view too.
     if (!roof && to.facing !== undefined) controls.yaw = (to.facing + 28) * radians;
     if (to.pin) controls.yaw = to.pin.yaw;
+    if (curb) controls.yaw = curb.yaw;
     controls.pitch = 0;
     Object.assign(world.player, newPlayer(x, y + 0.02, z, controls.yaw), { health: world.player.health, lift: world.player.lift });
     settle();
@@ -1093,6 +1095,23 @@ function travel(to: Found, roof: boolean): void {
   }
   space.move(wasX, wasZ);
   say('No free spot there');
+}
+/** The sidewalk next to a place on the street, looking down its longer side. Nobody wants to arrive between the cars. */
+function beside(x: number, z: number): { x: number; z: number; yaw: number } | null {
+  const { spots, links } = cityWalks(x, z);
+  let best: { x: number; z: number; yaw: number } | null = null, near = 16;
+  for (const [i, j] of links) {
+    const [a, b] = [spots[i], spots[j]];
+    const [dx, dz] = [b.x - a.x, b.z - a.z], long = Math.hypot(dx, dz);
+    if (long < 2) continue;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (long * long)));
+    const at = { x: a.x + dx * t, z: a.z + dz * t }, d = Math.hypot(at.x - x, at.z - z);
+    // Crossings lie lower, at the height of the road.
+    if (d >= near || world.space.floor(at.x, 1.2, at.z, world.player.r) < -0.05) continue;
+    const way = t > 0.5 ? -1 : 1;
+    [best, near] = [{ ...at, yaw: Math.atan2(-dx * way, -dz * way) }, d];
+  }
+  return best;
 }
 /** Far off, the houses have to be built first. Around here they stand already, and then nothing shows. */
 async function journey(x: number, y: number, z: number, name: string): Promise<void> {
@@ -1501,6 +1520,7 @@ export interface Handle {
   controls: Controls;
   clock: Clock;
   pages: Pages;
+  map: CityMap;
   poses: Record<string, Pose>;
   /** What the police know, 0 to 5. */
   want(level: number): void;
@@ -1535,6 +1555,7 @@ window.telepath = {
   controls,
   clock,
   pages,
+  map,
   poses: POSES,
   want: (level) => { police(); want(world, level); },
   race,

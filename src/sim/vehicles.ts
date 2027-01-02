@@ -66,6 +66,8 @@ export const BARREL = { tank: { y: 1.52, z: 0.1, long: 3.3 }, gunship: { y: 1.5,
 /** How high it floats over the street. */
 const FLOAT = 0.42;
 const COME = 260;
+/** And how far behind you it is given up. */
+const LEFT = 340;
 /** The long fall of a tank. */
 const FALL = 130;
 const TANK_AIM = 84;
@@ -210,7 +212,8 @@ export function stepVehicles(w: World): void {
 /** Whether it may be taken away: gone over the roofs, or burnt out where nobody looks. */
 function over(w: World, v: Vehicle): boolean {
   const done = v.phase === 'go' ? v.t > 420 || (v.t > 200 && !inSight(w, v.x, v.y, v.z)) : v.phase === 'wreck' && v.t > 1800 && !inSight(w, v.x, v.y, v.z);
-  if (!done) return false;
+  // In a city of many districts you can be gone at once, and then others come from nearer.
+  if (!done && length(v.x - w.player.x, v.z - w.player.z) < LEFT) return false;
   const p = w.people[v.crew - 1];
   if (p?.aboard === v.id) Object.assign(p, { aboard: 0, gone: true, down: true, y: -60, report: 0, call: 0, says: null, limp: null, rise: null, borne: null });
   return true;

@@ -3,7 +3,7 @@
  * The baker, the shapes and the shaders all read this, so what is seen is what lights the walls.
  */
 import type { Skin } from './shape.ts';
-import { BOLLARDS, SCOOTERS, STANDS, TABLES, TAXI } from './block.ts';
+import { BOLLARDS, SCOOTERS, STANDS, TABLES, TAXI, UP } from './block.ts';
 
 /** Photographed surfaces: the file, how many meters one picture covers, and its average in linear light (tools/surfaces.py prints it). */
 export const SURFACES = [
@@ -157,6 +157,10 @@ export const SHINES: readonly Shine[] = [
   { at: [-18.35, 0.95, 9.08], size: [0.5, 1.25], way: 180, color: 0xd6ecff, power: 2.6, kind: 'box', own: true },
   { at: [-14.71, 1.24, -4.9], size: [0.55, 0.68], way: -90, color: 0xfff0d0, power: 2.4, kind: 'box', own: true },
   { at: [-20.8, 2.72, -7.2], size: [0.28, 0.22], way: 12, color: 0x9ac4ff, power: 7, kind: 'box', own: true },
+  // The Memory Bank's machines, by the door that nobody means to come back through.
+  ...[-13.1, -12.12, -11.14].map((z): Shine => ({ at: [-7.05, 1.81, z], size: [0.84, 0.22], way: 90, color: 0x19c8b0, power: 3, kind: 'box', own: true })),
+  ...[-19.3, -22.9].map((z): Shine => ({ at: [-1.95, UP + 1.42, z], size: [0.3, 0.3], way: 'down', color: 0xfff0dc, power: 26, kind: 'lamp', own: true })),
+  { at: [-5.9, 1.9, -20], size: [0.9, 0.3], way: 'down', color: 0xffe2b8, power: 20, kind: 'lamp', own: true },
   // Two street lamps by the water.
   ...[-7.8, 10.9].map((x): Shine => ({ at: [x, 6.85, 20.3], size: [0.32, 0.8], way: 'down', color: 0xffd9a6, power: 150, kind: 'lamp' })),
   // The roof across the canal: what the tall house beside it sells, the sign over the city, and the lift.
@@ -204,7 +208,7 @@ export const PROPS: readonly Prop[] = [
   { file: 'cctv', at: [4.9, 3.3, -7.72], turn: 0 }, { file: 'cctv', at: [-7.65, 3.2, -12.5], turn: 90 }, { file: 'cctv', at: [8.6, 3.1, -15.94], turn: 0 }, { file: 'cctv', at: [18, 3.4, -9.4], turn: -90 }, { file: 'cctv', at: [6.67, 7.4, -9.4], turn: 90 },
   { file: 'transformer', at: [18, 4.1, -14.6], turn: -90 },
   { file: 'taxi', at: [TAXI[0], 0, TAXI[1]], turn: 90 },
-  ...STANDS.map(([file, x, z, turn]): Prop => ({ file, at: [x, 0, z], turn })),
+  ...STANDS.map(([file, x, z, turn, y = 0]): Prop => ({ file, at: [x, y, z], turn })),
   ...SCOOTERS.map(([x, z, turn]): Prop => ({ file: 'scooter', at: [x, 0, z], turn })),
   ...BOLLARDS.map(([x, z], i): Prop => ({ file: 'bollard', at: [x, 0, z], turn: i * 90 })),
 ];
@@ -212,7 +216,7 @@ export const PROPS: readonly Prop[] = [
 /** Where steam comes up: place, how wide, how high it gets, how thick. */
 export const VENTS: readonly (readonly [x: number, y: number, z: number, wide: number, high: number, much: number])[] = [
   // Grates in the street and the alleys.
-  [-6.2, 0, -2.4, 1.3, 3.6, 0.5], [12.2, 0, 1.2, 1.2, 3.2, 0.42], [-11, 0, -18.4, 1.4, 4.4, 0.6], [15.9, 0, -22.5, 1.4, 4.2, 0.6], [-3.4, 0, 19.2, 1.1, 2.6, 0.35],
+  [-6.2, 0, -2.4, 1.3, 3.6, 0.5], [12.3, 2.3, 1.2, 0.5, 3.4, 0.5], [-11, 0, -18.4, 1.4, 4.4, 0.6], [15.9, 0, -22.5, 1.4, 4.2, 0.6], [-3.4, 0, 19.2, 1.1, 2.6, 0.35],
   // The noodle kitchen, inside and out through its wall.
   [-21.6, 1.15, -1.8, 0.45, 1.5, 0.6], [-21.6, 1.15, 1.6, 0.45, 1.5, 0.6], [-13.7, 4.7, 5.4, 0.8, 2.6, 0.5],
   // Roofs.

@@ -100,6 +100,8 @@ const OX0 = -8;
 const OX1 = 14;
 const OZ0 = -26;
 const OZ1 = -8;
+/** Screens of felt between the desks upstairs, along z. */
+export const SCREENS: readonly (readonly [x: number, z: number])[] = [[-4.3, -12.2], [-0.5, -12.6]];
 const office: Box[] = [
   box(OX0, 0, OZ0, OX1, 0.02, OZ1, 'floor'),
   // Ground floor, outside walls.
@@ -124,7 +126,7 @@ const office: Box[] = [
   box(-7.6, 0, -24, -7, 0.92, -17, 'counter', { own: true }),
   // Archive: shelves, and a duct that climbs to the floor above.
   ...[-23.2, -20.8].map((z) => box(8, 0, z - 0.25, 12, 2.2, z + 0.25, 'metal', { own: true })),
-  box(11.6, 0, -19, 12.8, 1.4, -17.6, 'crate'), box(12.8, 0, -19, 13.6, 2.5, -17.5, 'metal'),
+  box(11.6, 0, -19, 12.8, 1.4, -17.6, 'crate', { own: true }), box(12.8, 0, -19, 13.6, 2.5, -17.5, 'metal'),
   // Stairs up, in two flights.
   ...stairs(-0.7, -23.6, 1.2, -18, 0, 2.2, '-z', 'wood'),
   box(-0.7, 1.8, -25.7, 5.7, 2.2, -23.6, 'wood'),
@@ -149,9 +151,13 @@ const office: Box[] = [
   box(9.6, UP, -13.2, 10.8, UP + 0.95, -12, 'prize', { own: true }),
   box(7.2, UP, -8.9, 9.2, UP + 1.9, -8.4, 'metal', { own: true }),
   box(12.9, UP, -15.6, 13.6, UP + 1.6, -13, 'metal', { own: true }),
+  // Shelves and machines upstairs, and the table below where memories come in.
+  box(-6.85, UP, -25.66, -1.85, UP + 2.2, -25.03, 'metal', { own: true }), box(7.2, UP, -17.2, 11, UP + 2.05, -16.6, 'metal', { own: true }), box(6.4, 0, -20.2, 7.8, 1, -18.4, 'wood', { own: true }),
   // Desks upstairs.
   ...[[-6, -13], [-6, -22], [-2.6, -11.4], [1.6, -13.4]].map(([x, z]) => box(x - 0.8, UP, z - 0.45, x + 0.8, UP + 0.76, z + 0.45, 'wood', { own: true })),
   box(3.4, UP, -9.6, 5.6, UP + 1.2, -9.1, 'planter'),
+  // Screens of felt between the desks.
+  ...SCREENS.map(([x, z]) => box(x - 0.04, UP, z - 1, x + 0.04, UP + 1.4, z + 1, 'trim', { own: true })),
   // Roof, with a skylight over the locked room.
   box(OX0, 8.1, OZ0, 8.8, OFFICE_ROOF, OZ1, 'roof'),
   box(8.8, 8.1, OZ0, 11.6, OFFICE_ROOF, -14.2, 'roof'),
@@ -160,8 +166,8 @@ const office: Box[] = [
   ...rim(OX0, OZ0, OX1, OZ1, OFFICE_ROOF, 0.6, 'trim', { w: [[-19.4, -17.2, 0, 0.6]], e: [[-17.8, -16.2, 0, 0.6]] }),
   box(8.6, OFFICE_ROOF, -14.4, 8.8, 8.75, -10.8, 'trim'), box(11.6, OFFICE_ROOF, -14.4, 11.8, 8.75, -10.8, 'trim'),
   box(8.8, OFFICE_ROOF, -14.4, 11.6, 8.75, -14.2, 'trim'), box(8.8, OFFICE_ROOF, -11, 11.6, 8.75, -10.8, 'trim'),
-  box(-4, OFFICE_ROOF, -22, -0.5, 10.4, -18.5, 'metal'),
-  box(3, OFFICE_ROOF, -24, 5, 9.6, -21, 'metal'),
+  box(-4, OFFICE_ROOF, -22, -0.5, 10.4, -18.5, 'metal', { own: true }),
+  box(3, OFFICE_ROOF, -24, 5, 9.6, -21, 'metal', { own: true }),
   // Balcony over the front door side.
   box(8.6, 3.9, -8, 12.8, UP, -6.2, 'trim'),
   box(8.6, UP, -6.3, 12.8, UP + 0.95, -6.2, 'metal', { clear: true }), box(8.6, UP, -8, 8.7, UP + 0.95, -6.3, 'metal', { clear: true }),
@@ -185,9 +191,9 @@ const workshop: Box[] = [
   box(14, 8.15, -17.5, 18.2, 8.35, -16.5, 'wood'),
   // A lower pipe to the side door upstairs.
   box(14, 3.95, -21.7, 18, UP, -20.3, 'pipe'),
-  box(24, SHOP_ROOF, -8, 28, 7.7, -3, 'metal'),
-  box(22, SHOP_ROOF, -24, 27, 8.6, -20, 'metal'),
-  box(23.5, SHOP_ROOF, 1.4, 25.1, 6.7, 3, 'crate'),
+  box(24, SHOP_ROOF, -8, 28, 7.7, -3, 'metal', { own: true }),
+  box(22, SHOP_ROOF, -24, 27, 8.6, -20, 'metal', { own: true }),
+  box(23.5, SHOP_ROOF, 1.4, 25.1, 6.7, 3, 'crate', { own: true }),
 ];
 
 /** The top of the roof over the row of shops that closes the garden off from the plaza. */
@@ -257,12 +263,24 @@ export const TAXI = [14.4, 20.9] as const;
 export const DESKS = [[-6, -13, 0], [-6, -22, 180], [-2.6, -11.4, 180], [1.6, -13.4, 0]] as const;
 /** The chair at each: x and z from the middle of the desk, and how it is turned. */
 export const CHAIRS = [[-0.2, 0.72, 165], [-0.1, 0.8, 215], [-0.15, 0.7, 184], [-0.25, 0.85, 140]] as const;
-/** What else a city puts on its sidewalks: file, x, z and how it is turned. */
-export const STANDS: readonly (readonly [file: string, x: number, z: number, turn: number])[] = [
+/** What else a city puts on its sidewalks, in its offices and on its roofs: file, x, z, how it is turned, and how high its floor is. */
+export const STANDS: readonly (readonly [file: string, x: number, z: number, turn: number, y?: number])[] = [
   // In front of the office: a last phone box, post, a planter, and a van that is only here for a minute.
   ['booth', -7.35, -7.35, 0], ['postbox', 5.3, -7.72, 0], ['tub', 0.95, -7.6, 0], ['hydrant', -11.2, -6.6, 20], ['van', 12.6, -2.7, 93],
   // Somebody is remembering the road, round the steam.
-  ['barrier', 13, 2.35, 4], ['cone', 11.9, 0.3, 31], ['cone', 14, 0.2, -12],
+  ['barrier', 13, 2.35, 4], ['cone', 11.5, 0.2, 31], ['cone', 14, 0.2, -12], ['steamstack', 12.3, 1.2, 180],
+  // What is good today at the noodle bar, papers, a stone man at the corner that everybody cuts, cans, a drum of cable. It's the second of January.
+  ['menuboard', -12.9, 1.15, -78], ['newsboxes', 17.74, 14.25, 90], ['jizo', 17.72, -8.7, 90], ['ashcans', -13.45, -15.7, -90], ['reel', 9.4, -28.9, 180], ['kadomatsu', 1.52, -7.62, 0], ['kadomatsu', 4.48, -7.62, 0],
+  // The Memory Bank: machines that take and give memories, somewhere to wait, fish to look at.
+  ['teller', -7.26, -13.1, -90], ['teller', -7.26, -12.12, -90], ['teller', -7.26, -11.14, -90], ['fishtank', 13.68, -12.55, -90], ['umbrellarack', 5, -8.55, 0], ['plant-tall', -7.2, -8.85, 0], ['plant-tall', 13.15, -15.4, 90],
+  // Its break room, and the archive behind the other door.
+  ['fridge', -7.34, -24.36, -90], ['watercooler', -1.37, -17.1, 90], ['lockers', -3.4, -25.66, 0], ['lockers', -1.9, -25.66, 0], ['mangashelf', -1.125, -18.6, -90], ['extinguisher', -2.9, -16.125, 180], ['bench', -1.4, -21.1, -90], ['canbin', -6.4, -25.68, 0], ['jarcart', 6.75, -17.1, 74],
+  // Upstairs: two chairs where memories are taken, what an office needs, and what has left people already.
+  ['recliner', -2.35, -19.3, 90, UP], ['recliner', -2.35, -22.9, 90, UP], ['jarcart', -1.75, -21.15, 84, UP], ['whiteboard', 6.1, -15.1, 90, UP], ['copier', -7.3, -15.5, -90, UP], ['watercooler', -7.42, -10.2, -90, UP], ['plant-tall', -7.2, -25.1, 20, UP], ['plant-low', 6.05, -8.75, 0, UP], ['plant-tall', 13.2, -25.1, 50, UP],
+  // Where they sit afterwards, until somebody tells them which train is theirs.
+  ['massage', 8, -22.6, 180, UP], ['massage', 9.6, -22.6, 180, UP], ['vending', 13.68, -23.6, -90, UP], ['records', 11.9, -25.68, 0, UP], ['plant-low', 6.3, -25.3, 70, UP],
+  // On the roofs: somebody's quiet, somebody's pigeons, the cook's herbs and the cook's aprons.
+  ['quiettent', 9.6, -20.6, 0, OFFICE_ROOF], ['mast', -6.5, -9.9, 0, OFFICE_ROOF], ['beertable', 5.4, -10.4, 12, OFFICE_ROOF], ['pigeonloft', 20.6, -8.6, 90, SHOP_ROOF], ['roofgarden', 29.05, -1, 90, SHOP_ROOF], ['roofgarden', -26.9, 3.2, -90, NOODLE_ROOF], ['laundry', -16.7, -25.1, 180, SHUT_ROOF],
   // Papers beside the machines, bicycles along the garden, and one that nobody will fetch.
   ['newsrack', 17.95, 12.72, -90], ['bicycle', 17.85, 16.6, -86], ['bicycle', 17.95, 17.25, -93], ['bicycle', 17.8, 17.9, -88], ['wreck', 17.95, 18.6, -97],
   // By the water: lamps, bins that were full last week, and two trees with bulbs in them.
@@ -272,14 +290,18 @@ export const STANDS: readonly (readonly [file: string, x: number, z: number, tur
 const ROOM: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
   booth: [0.48, 2.32, -0.48, 0.48], postbox: [0.24, 1.38, -0.2, 0.22], tub: [0.6, 0.55, -0.3, 0.3], hydrant: [0.19, 0.86, -0.18, 0.19], van: [0.75, 1.95, -1.7, 1.7], barrier: [0.95, 0.75, -0.16, 0.2], cone: [0.17, 0.7, -0.17, 0.17],
   newsrack: [0.45, 1.27, 0, 0.47], bicycle: [0.28, 1.05, -0.88, 0.92], wreck: [0.28, 0.95, -0.88, 0.62], streetlamp: [0.1, 7, -0.1, 0.1], bin: [0.24, 1, -0.24, 0.24], tree: [0.14, 4, -0.14, 0.14],
+  steamstack: [0.62, 2.36, -0.62, 0.43], menuboard: [0.34, 1.1, -0.3, 0.3], newsboxes: [0.62, 1.15, -0.24, 0.2], jizo: [0.24, 0.8, -0.24, 0.2], ashcans: [0.72, 0.8, -0.28, 0.28], reel: [0.95, 1.05, -0.6, 0.55], kadomatsu: [0.26, 1.5, -0.26, 0.26],
+  teller: [0.47, 1.96, -0.36, 0.43], recliner: [0.5, 0.75, -0.96, 0.7], jarcart: [0.42, 0.98, -0.21, 0.21], copier: [0.48, 1.05, -0.36, 0.36], watercooler: [0.22, 1.4, -0.24, 0.17], whiteboard: [0.96, 1.84, -0.28, 0.28], fridge: [0.31, 1.64, -0.33, 0.33],
+  fishtank: [0.75, 1.53, 0, 0.56], massage: [0.42, 1.1, -0.5, 0.5], bench: [0.9, 0.44, -0.26, 0.26], canbin: [0.37, 1.12, 0, 0.62], vending: [0.5, 1.83, 0, 0.75], records: [0.58, 0.98, 0, 0.74], umbrellarack: [0.65, 1.5, -0.23, 0.18], lockers: [0.75, 1.85, 0, 0.55], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21], 'plant-tall': [0.2, 1.5, -0.2, 0.2], 'plant-low': [0.2, 0.8, -0.2, 0.2],
+  quiettent: [1.1, 1.4, -0.9, 1], mast: [0.75, 1.1, -0.75, 0.75], beertable: [0.55, 0.73, -0.55, 0.55], pigeonloft: [1.1, 2.1, -0.75, 0.75], roofgarden: [1.3, 0.8, -0.5, 0.5], laundry: [1.6, 2, -0.3, 0.3],
 };
 /** What somebody can see over or past, though nobody walks through it. */
-const SLIM = ['cone', 'bicycle', 'wreck', 'streetlamp', 'tree'];
-const room = ([file, x, z, turn]: (typeof STANDS)[number]): Box => {
+const SLIM = ['cone', 'bicycle', 'wreck', 'streetlamp', 'tree', 'menuboard', 'jizo', 'kadomatsu', 'recliner', 'jarcart', 'umbrellarack', 'extinguisher', 'plant-tall', 'plant-low', 'mast', 'beertable', 'roofgarden', 'laundry'];
+const room = ([file, x, z, turn, y = 0]: (typeof STANDS)[number]): Box => {
   const [w, h, back, front] = ROOM[file];
   const [c, s] = [[1, 0], [0, 1], [-1, 0], [0, -1]][((Math.round(turn / 90) % 4) + 4) % 4];
   const [a, b] = [[x - w * c + back * s, z + w * s + back * c], [x + w * c + front * s, z - w * s + front * c]];
-  return box(Math.min(a[0], b[0]), 0, Math.min(a[1], b[1]), Math.max(a[0], b[0]), h, Math.max(a[1], b[1]), 'metal', { hidden: true, clear: SLIM.includes(file) });
+  return box(Math.min(a[0], b[0]), y, Math.min(a[1], b[1]), Math.max(a[0], b[0]), y + h, Math.max(a[1], b[1]), 'metal', { hidden: true, clear: SLIM.includes(file) });
 };
 /** Things in the way that only some looks draw, from files. */
 const street: Box[] = [

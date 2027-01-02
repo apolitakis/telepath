@@ -83,7 +83,7 @@ def fill(me, w):
         for k in range(16):
             a = k * 2.4; q = 0.03 + 0.05 * r.uniform(0.4, 1); h = 0.07 + 0.06 * r.uniform()
             pts = bend([(0, 0.05, 0), (q * 0.5 * np.cos(a), 0.05 + h, q * 0.5 * np.sin(a)), (q * 1.5 * np.cos(a), 0.03 + h * 0.6, q * 1.5 * np.sin(a))], 0.03, 5)
-            w.tube('leaf', pts, 0.0035, 5, taper=None); ball(w, 'leaf', 0.014, pts[-1], 8, (1, 0.35, 1))
+            w.tube('rubber#4f7a3c', pts, 0.0035, 5, taper=None); ball(w, 'rubber#5f8a44', 0.014, pts[-1], 8, (1, 0.35, 1))
 
 
 D = Court(fill, 587)

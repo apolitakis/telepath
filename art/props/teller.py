@@ -32,7 +32,7 @@ def fill(me, w):
         with w.push(move(-0.06, 0.0182, 0.215) @ rot_x(90)):
             me.sign(w, (0, 0, 0), 0.325, 0.232, words('#062a28', [('いらっしゃいませ Welcome', 0.05, 0.105, '#bffff0', 700), ('預ける Deposit', 0.24, 0.135, '#ffffff', 800), ('引き出す Withdraw', 0.43, 0.135, '#ffffff', 800), ('忘れる Forget', 0.62, 0.135, '#ffb050', 800), ('残高 Balance: 31 summers', 0.84, 0.090, '#bffff0', 600)], line='#0f8f80'), face='-z', glow=0.9, mat='plate#062a28', thick=0.001)
         for k in range(12):
-            x, z = 0.185 + 0.058 * (k % 3), 0.300 - 0.055 * (k // 3)
+            x, z = 0.301 - 0.058 * (k % 3), 0.300 - 0.055 * (k // 3)
             tone = '#c8c4b4' if k < 9 or k == 10 else '#b82a20' if k == 9 else '#2a8a4a'
             w.box('bright', x - 0.026, 0.010, z - 0.023, x + 0.026, 0.0135, z + 0.023, 0.001); w.box('dot' + tone, x - 0.021, 0.0125, z - 0.018, x + 0.021, 0.024, z + 0.018, 0.004)
             with w.push(move(x, 0.0243, z) @ rot_x(90)):

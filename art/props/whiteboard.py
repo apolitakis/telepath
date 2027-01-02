@@ -31,8 +31,8 @@ def month(d, w, h):
     x = w * 0.62
     d.line((w * 0.595, h * 0.05, w * 0.595, h * 0.95), fill='#8a9094', width=4)
     write(d, 'やること To do', x, h * 0.05, int(h * 0.062), black, weight=800)
-    for k, (t, done) in enumerate((('棚 Shelf 42 を数える', 1), ('コピー機 Copier', 0), ('山田さんの誕生日', 1), ("Yamada's birthday (again)", 0), ('何か忘れている', 0), ('Something else?', 0))):
-        y0 = h * (0.16 + 0.072 * k); s = int(h * 0.044)
+    for k, (t, done) in enumerate((('棚 Shelf 42 を数える', 1), ('コピー機 Copier', 0), ('山田さんの誕生日', 1), ("Yamada's birthday again", 0), ('何か忘れている', 0), ('Something else?', 0))):
+        y0 = h * (0.16 + 0.072 * k); s = int(h * 0.042)
         d.rectangle((x, y0 + 4, x + s * 0.8, y0 + 4 + s * 0.8), outline=black, width=4); write(d, t, x + s * 1.3, y0, s, '#8a8e92' if done else black, weight=600)
         if done:
             d.line((x + 2, y0 + s * 0.45, x + s * 0.35, y0 + s * 0.85, x + s * 1.0, y0 - 2), fill=green, width=7, joint='curve')
@@ -40,7 +40,7 @@ def month(d, w, h):
     for k, (t, n) in enumerate((('ラーメン Ramen', 7), ('カレー Curry', 7), ('弁当 Bento', 1))):
         y0 = h * (0.725 + 0.060 * k); write(d, t, x, y0, int(h * 0.040), blue, weight=600)
         for i in range(n):
-            X = x + w * 0.185 + (i % 5) * 13 + (i // 5) * 84; y1 = y0 + h * 0.006
+            X = x + w * 0.205 + (i % 5) * 13 + (i // 5) * 84; y1 = y0 + h * 0.006
             if i % 5 == 4:
                 d.line((X - 58, y1 + h * 0.030, X - 4, y1 + 4), fill=red, width=5)
             else:
@@ -74,7 +74,7 @@ def fill(me, w):
                 w.box('black', x - 0.022, y - 0.022, -0.019, x + 0.022, y + 0.022, 0.020, 0.008)
         me.sign(w, (0, 0, -0.0105), 1.78, 1.105, month, face='-z', rough=0.16, mat='plate' + WHITE, thick=0.0008)
         # magnets and what they hold: a photo with a face scratched out, a receipt, a takeaway menu
-        for x, y, tilt, a, b, rows, tone in ((-0.42, 0.33, 5, 0.13, 0.17, [('探しています', 0.06, 0.13, '#a81a14', 800), ('傘 Umbrella', 0.30, 0.16, INK, 700), ('黒 Black', 0.52, 0.14, INK, 600), ('みんなの Like all', 0.74, 0.12, INK, 600)], '#f4f0e0'), (0.60, -0.155, -4, 0.11, 0.15, [('麺', 0.06, 0.44, '#ffffff', 800), ('出前 Delivery', 0.58, 0.14, '#ffe0a0', 700), ('42-0042', 0.78, 0.13, '#ffe0a0', 700)], '#a82018')):
+        for x, y, tilt, a, b, rows, tone in ((-0.77, -0.16, 5, 0.13, 0.17, [('探しています', 0.06, 0.13, '#a81a14', 800), ('傘 Umbrella', 0.30, 0.16, INK, 700), ('黒 Black', 0.52, 0.14, INK, 600), ('みんなの Like all', 0.74, 0.12, INK, 600)], '#f4f0e0'), (0.60, -0.155, -4, 0.11, 0.15, [('麺', 0.06, 0.44, '#ffffff', 800), ('出前 Delivery', 0.58, 0.14, '#ffe0a0', 700), ('42-0042', 0.78, 0.13, '#ffe0a0', 700)], '#a82018')):
             with w.push(move(x, y, -0.0125) @ rot_z(tilt)):
                 me.sign(w, (0, 0, 0), a, b, words(tone, rows), face='-z', rough=0.7, mat='plate' + tone, thick=0.0005)
                 with w.push(move(0, b / 2 - 0.014, -0.0006) @ rot_x(-90)):
@@ -88,7 +88,7 @@ def fill(me, w):
             with w.push(move(x, -0.583, -0.050) @ rot_y(q) @ rot_z(90)):
                 w.lathe('dot#eceae2', [(0, -0.055), (0.0085, -0.055), (0.0085, 0.035)][::1], 18, crease=40); w.lathe('dot' + tone, m_.soft([(0.0095, 0.030), (0.0095, 0.072), (0.006, 0.076), (0, 0.076)], 1), 18) if cap else w.lathe('dot' + tone, [(0.0085, 0.035), (0.004, 0.045), (0.003, 0.055), (0, 0.056)], 14)
         with w.push(move(0.45, -0.5935, -0.052) @ rot_y(-7)):
-            w.box('felt#2a2c34', -0.065, 0, -0.024, 0.065, 0.014, 0.024, 0.002); w.box('dot#2a70c0', -0.065, 0.014, -0.024, 0.065, 0.034, 0.024, 0.006)
+            w.box('cloth#2a2c34', -0.065, 0, -0.024, 0.065, 0.014, 0.024, 0.002); w.box('dot#2a70c0', -0.065, 0.014, -0.024, 0.065, 0.034, 0.024, 0.006)
         # the back: nothing but screws and somebody's tape
         w.box('dot#c8ccc8', -0.89, -0.55, 0.012, 0.89, 0.55, 0.0135)
 

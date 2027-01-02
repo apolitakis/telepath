@@ -16,7 +16,7 @@ def portrait(d, w, h):
     d.rectangle((w * 0.14, h * 0.24, w * 0.86, h * 0.76), '#a8bcc8')
     d.polygon([(w * 0.18, h * 0.76), (w * 0.26, h * 0.60), (w * 0.42, h * 0.55), (w * 0.58, h * 0.55), (w * 0.74, h * 0.60), (w * 0.82, h * 0.76)], fill='#2a3448'); d.polygon([(w * 0.42, h * 0.55), (w * 0.50, h * 0.68), (w * 0.58, h * 0.55)], fill='#f4f4f0'); d.polygon([(w * 0.48, h * 0.575), (w * 0.52, h * 0.575), (w * 0.53, h * 0.70), (w * 0.50, h * 0.74), (w * 0.47, h * 0.70)], fill='#a82a2a')
     d.ellipse((w * 0.345, h * 0.255, w * 0.655, h * 0.57), fill='#1c1410'); d.ellipse((w * 0.365, h * 0.29, w * 0.635, h * 0.575), fill='#9a6a3a')
-    write(d, 'Employee of the month', w * 0.13, h * 0.79, int(h * 0.060), INK, weight=700); write(d, '氏名 Name: ＿＿＿＿', w * 0.13, h * 0.88, int(h * 0.060), INK, weight=600)
+    write(d, 'Employee of the month', w * 0.13, h * 0.79, int(h * 0.050), INK, weight=700); write(d, '氏名 Name: ＿＿＿＿', w * 0.13, h * 0.88, int(h * 0.060), INK, weight=600)
 
 
 def shifts(d, w, h):
@@ -45,14 +45,14 @@ def escape(d, w, h):
     for a, b in ((0.20, 0.54), (0.50, 0.54), (0.74, 0.54), (0.47, 0.24)):
         d.line((w * a, h * b, w * (a + 0.09), h * b), fill='#f8f4e0', width=10)
     d.line((w * 0.22, h * 0.70, w * 0.245, h * 0.50, w * 0.50, h * 0.42, w * 0.515, h * 0.17 + h * 0.03), fill='#c0281c', width=8); d.polygon([(w * 0.485, h * 0.235), (w * 0.545, h * 0.235), (w * 0.515, h * 0.185)], fill='#c0281c')
-    d.ellipse((w * 0.195, h * 0.68, w * 0.245, h * 0.74), fill='#c0281c'); write(d, '現在地 You', w * 0.10, h * 0.755, int(h * 0.052), '#c0281c', weight=700); write(d, '思い出は置いて逃げる · Leave the jars', w * 0.06, h * 0.885, int(h * 0.060), INK, weight=700)
+    d.ellipse((w * 0.195, h * 0.68, w * 0.245, h * 0.74), fill='#c0281c'); write(d, '現在地 You', w * 0.10, h * 0.755, int(h * 0.052), '#c0281c', weight=700); write(d, '思い出は置いて逃げる · Leave the jars', w * 0.06, h * 0.885, int(h * 0.048), INK, weight=700)
 
 
 def fill(me, w):
     r = me.rng
     for a, b, c, d in ((-0.75, 0.47, 0.75, 0.50), (-0.75, -0.50, 0.75, -0.47), (-0.75, -0.50, -0.72, 0.50), (0.72, -0.50, 0.75, 0.50)):
         w.box('wood#8a5a30', a, b, -0.030, c, d, 0, 0.004)
-    w.box('felt#a8743c', -0.725, -0.475, -0.014, 0.725, 0.475, 0)
+    w.box('cloth#a8743c', -0.725, -0.475, -0.014, 0.725, 0.475, 0)
     w.box('steel', -0.02, 0.50, -0.006, 0.02, 0.53, 0, 0.002); pins = ('#c8281c', '#1a5ab0', '#e8b020', '#2a8a4a', '#f0f0ec')
     def pin(x, y, k=0):
         with w.push(move(x, y, -0.016) @ rot_x(-90 + float(r.uniform(-14, 14))) @ rot_z(float(r.uniform(-14, 14)))):

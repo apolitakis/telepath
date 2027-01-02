@@ -70,7 +70,7 @@ export class Standing {
   /** Copies of parts called like `without` stay away. `own` is what its materials need to know besides its light, where that isn't the same for every landmark. */
   constructor(of: Landmark, about: About, lists: Record<string, List>, windows: Record<string, IUniform>, own: Record<string, IUniform> = {}, without: RegExp | null = null) {
     [this.of, this.about, this.lists] = [of, about, lists];
-    this.ball = new Sphere(new Vector3(of.at[0], of.high / 2, of.at[1]), Math.hypot(of.half[0], of.half[1], of.high / 2));
+    this.ball = new Sphere(new Vector3(of.at[0], of.high / 2, of.at[1]), Math.max(of.wide ?? 0, Math.hypot(of.half[0], of.half[1], of.high / 2)));
     const uniforms = Object.assign(this.field.uniforms, own);
     this.uniforms = uniforms;
     const home = new Vector3(of.at[0], 0, of.at[1]);
@@ -251,7 +251,7 @@ export class Standing {
         }
       }
     }
-    const near = this.group.position.distanceTo(eye) < 260 * reach;
+    const near = this.group.position.distanceTo(eye) < (this.of.wide ?? 0) + 260 * reach;
     for (const p of this.people) if ((p.group.visible = near)) p.look(eye, seconds);
     const q = new Matrix4();
     for (const m of this.movers) {

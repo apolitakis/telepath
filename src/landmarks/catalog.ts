@@ -28,6 +28,8 @@ export interface Landmark {
   cell: number;
   rooms: readonly Room[];
   /** Its light comes from paper lanterns and its color from paint, so nothing of it sleeps as neon does at the start of the game. */
+  /** How far it goes from its middle, where that is further than its lot: tunnels. */
+  wide?: number;
   awake?: boolean;
   views: readonly View[];
   /** Openings that throw light on the street: middle, turn, width, height and color. */

@@ -25,8 +25,8 @@ const SEEN = 130;
 const SHINES = 260;
 const WHOLE = 12;
 /** A found place: how wide, how high, and how many of the nearest. */
-const WIDE = 15;
-const HIGH = 11;
+const WIDE = 26;
+const HIGH = 17;
 const KEPT = 30;
 
 const LOOSE: Manner = { life: [0.7, 2.2], size: 0.011, speed: 1, drag: 1.8, fall: -0.35, stray: 0.4, flicker: 0.2, hot: 0, glow: 1.05, neon: true };
@@ -174,7 +174,7 @@ export class Tokens {
       const away = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
       if (away > SHINES) continue;
       if (was) {
-        if (away < 150 && !k.on) kept.push({ at: new Vector3(at.x, at.y, at.z), away });
+        if (away < 240 && !k.on) kept.push({ at: new Vector3(at.x, at.y, at.z), away });
         continue;
       }
       const drawn = n?.phase === 'drawn' ? Math.min(1, n.t / DRAW) : 0;
@@ -185,7 +185,7 @@ export class Tokens {
     this.shown.sort((i, j) => i.away - j.away);
     // The color around those that are still there is a small promise of it.
     for (const s of this.shown.slice(0, 8)) stays.push({ at: new Vector3(s.x, s.y, s.z), tall: 4.5, wide: 4.5, much: 0.75 * Math.max(0, 1 - s.away / 70) });
-    for (const { at, away } of kept.toSorted((i, j) => i.away - j.away).slice(0, KEPT)) stays.push({ at, tall: HIGH, wide: WIDE, much: Math.min(1, (150 - away) / 40) });
+    for (const { at, away } of kept.toSorted((i, j) => i.away - j.away).slice(0, KEPT)) stays.push({ at, tall: HIGH, wide: WIDE, much: Math.min(1, (240 - away) / 60) });
     this.place(seconds, dt);
   }
 

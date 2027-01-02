@@ -102,6 +102,10 @@ export const WAYS: Record<Lot['id'], Ways> = {
     ['Lobby', ...([[0, 4.62, 0], [-s * 4.62, 0, -s * 90], [s * 4.62, 0, s * 90], [0, -4.62, 180]] as const).map(([x, z, turn]): Row => [s * 25.5 + x, 0.03, z, turn, { proud: 0.05 }])],
     ['Bridge', [s * 8.45, 104.02, 0, -s * 90, { house: 1.5 }]],
   ])),
+  vault: ways('vault', 0x8c9298, COOL, [[-1.5, 20.75, 1.5, 20.75, 3.18, { y: 1.29 }]], [[
+    ['Lobby', ...rows([-4.6, 4.6, -7.4, 7.4], 1.29, 7.73, 0)],
+    ...([['Intake', 37.25], ['Archive', 71.25], ['Recent', 105.25], ['Roof Works', 159.25]] as const).map(([name, y]) => [name, [-12, y, 0, 90, { bare: 0.08 }]] as const),
+  ]]),
   willow: ways('willow', 0xa8b0ac, 0xd8ffc0, [[-3.91, 25.586, 0, 25.8, 3.35], [0, 25.8, 3.91, 25.586, 3.35]], [[
     ['Lobby', [0, 0.03, 5.9, 0, { house: 1.1 }]],
     ['Roof Garden', [0, 108.14, 5.47, 0, { bare: 0.06 }]],

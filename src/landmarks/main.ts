@@ -1,6 +1,7 @@
 import './landmarks.css';
 import { Vector3, WebGLRenderer } from 'three';
 import type { View } from './catalog.ts';
+import { DRAFTS } from './drafts.ts';
 import { Hands } from './hands.ts';
 import { LANDMARKS } from './landmarks.ts';
 import { QUALITY, Stage } from './stage.ts';
@@ -73,8 +74,7 @@ function aim(): void {
   camera.fov = Math.min(96, (Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(1.5, flat)) * 360) / Math.PI);
   camera.updateProjectionMatrix();
 }
-function stand(v: View): void {
-  const [x, z] = l().at;
+function stand(v: View, [x, z]: readonly [number, number] = l().at): void {
   camera.position.set(v.at[0] + x, v.at[1], v.at[2] + z);
   middle.set(v.to[0] + x, v.to[1], v.to[2] + z);
   const d = middle.clone().sub(camera.position);
@@ -280,16 +280,16 @@ function frame(now: number): void {
 
 /** For the tools that take pictures. */
 const look = async (id: string, v: number | View): Promise<void> => {
-  at = LANDMARKS.findIndex((q) => q.id === id);
+  const d = DRAFTS.find((q) => q.id === id) ?? LANDMARKS[(at = LANDMARKS.findIndex((q) => q.id === id))];
   mode = 'look';
   view = -1;
-  await stage.visit(l());
-  stand(typeof v === 'number' ? l().views[v] : v);
+  await stage.visit(d);
+  stand(typeof v === 'number' ? d.views[v] : v, d.at);
   await stage.now!.fill();
 };
 
 fit();
-await stage.open(QUALITY[level], (k) => { bar.style.width = `${Math.round(k * 88)}%`; }).catch((e: unknown) => { doing.textContent = 'The city could not be loaded. Reload the page to try again'; throw e; });
+await stage.open(QUALITY[level], (k) => { bar.style.width = `${Math.round(k * 88)}%`; }, DRAFTS.find((d) => d.id === query.get('draft'))).catch((e: unknown) => { doing.textContent = 'The city could not be loaded. Reload the page to try again'; throw e; });
 fit();
 if (!still) {
   addEventListener('resize', fit);

@@ -1,6 +1,7 @@
 import type { Area, AreaRoom } from './area.ts';
 import { DOORS } from './block.ts';
 import { CROSSING } from './district-city.ts';
+import { MANHATTAN } from './island/area.ts';
 import { CANAL, FAR_SIGNS, INDOORS, LANES, MISTS, PROPS, SHINES, TOWERS, VENTS } from './night.ts';
 import { PLAZA_LANDED, PLAZA_STOPS } from './plaza-cars.ts';
 import { BETWEEN, HIGH, PROBES } from './probes.ts';
@@ -21,4 +22,4 @@ export const PLAZA: Area = {
   shines: SHINES, props: PROPS, vents: VENTS, mists: MISTS, lanes: LANES, landed: PLAZA_LANDED, stops: PLAZA_STOPS, farSigns: FAR_SIGNS, towers: TOWERS, middle: [0, 10], canal: CANAL,
 };
 
-export const AREAS: readonly Area[] = [PLAZA, CROSSING];
+export const AREAS: readonly Area[] = [PLAZA, CROSSING, MANHATTAN];

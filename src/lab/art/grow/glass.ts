@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, FrontSide, GLSL3, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type IUniform, type Texture } from 'three';
 import { HAZE } from './air.ts';
 import { FIELD_NONE, FIELD_READ, SKY } from './light.ts';
+import { MANNER_GLASS, MANNER_GLAZED, MANNER_LIKE } from './newyork/index.ts';
 import { NOISE } from './noise.ts';
 import { SHINE, SHINE_CITY, shared } from './skin.ts';
 
@@ -10,8 +11,9 @@ export interface Front {
   floor: number;
   /**
    * 0 offices behind curtain wall, 1 flats with punched windows, 2 a plant floor behind louvers, 3 flats with glass doors to a balcony,
-   * 4 a loft with tall windows, 5 a brick house with sashes, 6 a wooden house, 7 a hall with a strip of glass under its eaves. */
-  kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+   * 4 a loft with tall windows, 5 a brick house with sashes, 6 a wooden house, 7 a hall with a strip of glass under its eaves.
+   * From 8 on they are the fronts of New York, in newyork/index.ts. */
+  kind: number;
   seed: number;
   /** Part of the rooms with light on. */
   awake: number;
@@ -96,7 +98,18 @@ vec3 warmth(float t) { // 2700 to 6500 kelvin
 }
 /** The window in its cell, as parts of a bay and a floor: left, bottom, right, top. */
 // 0 is a wall of glass, 1 a window of a flat, 2 none, 3 doors to a balcony. Then the tall windows of a loft, of a brick house, of a wooden one, and those under the eaves of a hall.
+/** Fronts of New York bring their own holes, and borrow one of the city's windows. */
+int like(int kind) {
+${MANNER_LIKE}
+  return kind;
+}
+/** Curtain walls, whose glass takes the color given as their wall. */
+bool glazed(int kind) {
+${MANNER_GLAZED}
+  return false;
+}
 vec4 opening(int kind) {
+${MANNER_GLASS}
   return kind == 0 ? vec4(0.018, 0.20, 0.982, 0.985) : kind == 1 ? vec4(0.18, 0.30, 0.82, 0.86) : kind == 4 ? vec4(0.13, 0.17, 0.87, 0.88)
     : kind == 5 ? vec4(0.24, 0.20, 0.76, 0.80) : kind == 6 ? vec4(0.14, 0.30, 0.86, 0.78) : kind == 7 ? vec4(0.06, 0.60, 0.94, 0.86) : vec4(0.07, 0.03, 0.93, 0.84);
 }
@@ -106,6 +119,7 @@ vec3 mood(float a, float b) { return a > 0.033 ? vec3(1.0) : b < 0.3 ? vec3(1.3,
 const float FLAT_TURN = ${FLAT_TURN.toFixed(1)}, FIRM_TURN = ${FIRM_TURN.toFixed(1)};
 float again(float was, float moment, float turn) { return fract(was + 0.618034 * floor(seconds / turn + fract(moment * 7.31))); }
 RoomLight roomLight(int kind, ivec2 i, int sd, float awake) {
+  kind = like(kind);
   RoomLight r; vec3 pane = h3(ivec3(i, sd)), more = h3(ivec3(i, sd + 7)), level = h3(ivec3(i.y, 13, sd));
   if (kind == 0) {
     // Offices. Firms take some bays of a floor, or all of it, and light them together.
@@ -140,7 +154,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
       in vec3 vWorld; in vec2 vCell; flat in vec3 vN; flat in vec2 vSize; flat in vec4 vRoom, vWall; flat in vec3 vDeep;
       ${ROOMS}
       ${TELLY}
-      uniform float reach;
+      uniform float reach, tidy;
       ${alone ? 'uniform samplerCube city; uniform vec4 cityAt; uniform sampler2D rooms; uniform float roomsFar;' : ''}
       /** 1 inside lo to hi, soft over a pixel, and right on average when a pixel holds many. */
       float bar(float x, float lo, float hi, float w) { return clamp((min(x + w * 0.5, hi) - max(x - w * 0.5, lo)) / max(w, 1e-5), 0.0, 1.0); }
@@ -223,7 +237,7 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         vec4 weather = texture(rain, vec2((vWorld.x + vWorld.z) / 9.0, vWorld.y / 9.0)); weather.rgb *= weather.rgb;
         float glass, frame = 0.0; vec3 room = vec3(0.0); float lamp = 0.0, tone;
         vec2 lo, hi;
-        RoomLight about = roomLight(kind, i, sd, vRoom.z); lamp = about.lamp; tone = about.tone; vec4 hole = opening(kind); lo = hole.xy; hi = hole.zw;
+        RoomLight about = roomLight(kind, i, sd, vRoom.z); lamp = about.lamp; tone = about.tone; vec4 hole = opening(kind); lo = hole.xy; hi = hole.zw; kind = like(kind);
         // Close by, somebody has furnished the room for real.
         float real = 0.0; vec3 there = vec3(0.0);
       #ifdef ALONE
@@ -277,7 +291,9 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
         #ifdef ALONE
           // The rest of the city, from a picture taken in the middle of it. What's in it stands about 90 meters away.
           vec3 p = vWorld - cityAt.xyz; float b_ = dot(p, r), h_ = b_ * b_ - dot(p, p) + 8100.0;
-          if (cityAt.w > 0.0 && h_ > 0.0) seen = min(textureLod(city, p + r * (sqrt(h_) - b_), 0.6 + 2.0 * weather.g).rgb, vec3(14.0)) + (daySun.r > 0.0 ? daySun * 4.0 * pow(flare, 700.0) * dayShadow(vWorld, n, 1.3) : vec3(0.0));
+          // The picture is of the place where it was taken. On the island, walls far from there would show that other place in dark slanting shapes.
+          float stale = tidy * smoothstep(60.0, 220.0, distance(vWorld.xz, cityAt.xz));
+          if (cityAt.w > 0.0 && h_ > 0.0) seen = mix(min(textureLod(city, p + r * (sqrt(h_) - b_), 0.6 + 2.0 * weather.g).rgb, vec3(14.0)) + (daySun.r > 0.0 ? daySun * 4.0 * pow(flare, 700.0) * dayShadow(vWorld, n, 1.3) : vec3(0.0)), seen, stale);
         #endif
         }
         vec3 e = lit(vWorld + n * 0.4, n, from, mean);
@@ -287,11 +303,12 @@ export function windowGlass(uniforms: Record<string, IUniform> = shared, alone =
           room = mix(room * mix(1.0, 0.45, dayHow.x) + e * vec3(0.055, 0.052, 0.046) * dayHow.x * (0.5 + pane.y), room, real);
         #endif
         vec3 pane_ = room * vec3(0.86, 0.95, 0.93) * (1.0 - mirror) + seen * mirror * vec3(0.92, 1.0, 1.02) + e * 0.018 * (0.4 + weather.g + weather.r);
+        if (glazed(int(vRoom.y + 0.5))) pane_ = (room * (1.0 - mirror) + seen * (mirror + 0.07) + e * 0.012) * (wallColor * 2.2 + 0.06);
         vec3 solid;
         if (kind != 0 && kind != 2) {
-          float run = weather.r * 0.65 + 0.5 * weather.g; float drip = smoothstep(0.3, 0.0, f.y) * bar(f.x, lo.x, hi.x, 0.08) * 0.5;
+          float run = (weather.r * 0.65 + 0.5 * weather.g) * (1.0 - 0.75 * tidy); float drip = smoothstep(0.3, 0.0, f.y) * bar(f.x, lo.x, hi.x, 0.08) * 0.5;
           solid = wallColor * (1.0 - 0.65 * clamp(run + drip, 0.0, 1.0)) * e;
-        } else solid = shade(vWorld, n, bent, v, wallColor * (1.0 - 0.5 * weather.r), 0.3, 0.0, 1.0, 1.4);
+        } else solid = shade(vWorld, n, bent, v, wallColor * (1.0 - 0.5 * weather.r * (1.0 - 0.75 * tidy)), 0.3, 0.0, 1.0, 1.4);
         vec3 c = mix(solid, pane_, glass); c = mix(c, mix(solid, vec3(0.10, 0.10, 0.105) * e, float(kind != 0 && kind != 2)), frame * glass);
         // Posts and floor edges for towers far away: a lit cheek, a dark one, and the shadow they lay on the glass.
         float drawn = smoothstep(reach * 0.88, reach, distance(cameraPosition, vWorld) - 1.0);

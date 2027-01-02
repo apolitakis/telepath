@@ -1,4 +1,5 @@
 import { CALLS, lineId, type Call, type Caller, type Facts } from '../content/story.ts';
+import { OUTER } from '../content/mile/lots.ts';
 import { chime } from '../sim/chime.ts';
 import { keepsakesNear } from '../sim/keepsakes.ts';
 import { PLAYER } from '../sim/mind.ts';
@@ -31,6 +32,12 @@ const CUT = 9;
 /** People this near could have seen it. */
 const AROUND = 45;
 const POWERS = new Set(['leap', 'soar', 'slam', 'kickoff', 'grip', 'burst', 'bloom', 'return', 'snatch', 'jab', 'crack']);
+
+/** The Vault: where you stand to touch your drawer, and its hall, from the middle of the tower. docs/LANDMARKS.md */
+const [VX, VZ] = OUTER.find((l) => l.id === 'vault')!.at;
+export const DRAWER = { x: VX, y: 124, z: VZ - 7 };
+const atDrawer = { x: VX, y: 122.25, z: VZ - 5 };
+const inHall = (x: number, y: number, z: number): boolean => Math.abs(x - VX) < 12 && z - VZ > 8 && z - VZ < 19 && y < 8;
 
 /** Seconds that a line takes where there is no recording to ask. */
 const reading = (say: string): number => 1.2 + say.length / 15;
@@ -94,7 +101,8 @@ export class Story {
       time: this.clock, safe: this.clock - this.safeSince, quiet: this.on ? 0 : this.clock - this.quietSince,
       now: (what: Happening['what']) => w.happened.find((e) => e.what === what),
       level: alarm.level, fled: this.fled, found: g.found.size, grows, near, flies: g.moves.has('fly'), learned: grows ? g.moves.size : 0, clean: this.clean,
-      health: p.health, high: p.y, tune: chime(w), course, returned: this.clock - this.cameBack < 12,
+      health: p.health, high: p.y, tune: chime(w), course,
+      drawer: Math.hypot(atDrawer.x - p.x, atDrawer.y - p.y, atDrawer.z - p.z), hall: inHall(p.x, p.y, p.z), returned: this.clock - this.cameBack < 12,
     };
   }
 
@@ -131,13 +139,10 @@ export class Story {
   }
 
   private queue(call: Call): void {
-    for (const id of call.ends ?? []) {
-      const on = this.on?.call;
-      if (on?.id === id) {
-        this.end();
-        this.finish(on);
-      }
-      this.waiting = this.waiting.filter((o) => o.call.id !== id);
+    for (const o of CALLS.filter((o) => call.ends?.includes(o.id))) {
+      if (this.on?.call === o) this.end();
+      this.waiting = this.waiting.filter((w) => w.call !== o);
+      this.finish(o);
     }
     this.waiting.push({ call, take: this.pick(call), line: 0, until: this.clock + (call.keep ?? KEEP) });
   }

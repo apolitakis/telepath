@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_DOORS, CITY_LIFTS, DISTRICT, DISTRICT_START, farBoxes, MILE_AIR } from '../src/content/index.ts';
+import { CITY_AIR, CITY_DOORS, CITY_LIFTS, DISTRICT, DISTRICT_START, farBoxes } from '../src/content/index.ts';
 import { DISTRICT_ENTRANCES } from '../src/content/district-ways.ts';
 import { along, doorsOf, filling, panesOf, type Entrance } from '../src/content/entrances.ts';
-import { LOT_ENTRANCES, LOTS } from '../src/content/mile/index.ts';
+import { LOT_ENTRANCES, LOTS, OUTER } from '../src/content/mile/index.ts';
+import { lotBoxes } from '../src/content/mile/lots.ts';
 import { WAYS } from '../src/content/mile/ways-in.ts';
 import { BUTTON, STILL } from '../src/sim/input.ts';
 import { facing } from '../src/sim/lifts.ts';
 import { Space } from '../src/sim/solid.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
 
-const CITY: Place = { boxes: DISTRICT, doors: CITY_DOORS, lifts: CITY_LIFTS, start: DISTRICT_START, air: MILE_AIR, far: farBoxes(), reach: [-68, -56, 68, 56, 12] };
+/** Those outside of the square mile come with their tile, and here all at once. */
+const far = [...farBoxes(), ...OUTER.flatMap(lotBoxes)];
+const CITY: Place = { boxes: DISTRICT, doors: CITY_DOORS, lifts: CITY_LIFTS, start: DISTRICT_START, air: CITY_AIR, far, reach: [-68, -56, 68, 56, 12] };
 const [R, H] = [0.35, 1.75];
 const ALL = [...DISTRICT_ENTRANCES, ...LOT_ENTRANCES].filter((e) => !e.fixed);
 
@@ -21,7 +24,7 @@ const look = (w: World, buttons = 0, more = {}): Parameters<typeof step>[1] => (
 
 describe('doors', () => {
   it('stand at every landmark that has a front, and each has elevators', () => {
-    for (const { id } of LOTS) {
+    for (const { id } of [...LOTS, ...OUTER]) {
       expect(WAYS[id].lifts.length, `an elevator in ${id}`).toBeGreaterThan(0);
       // These two are open underneath.
       if (id !== 'loop' && id !== 'hung') expect(WAYS[id].doors.filter((d) => !d.fixed).length, `a door in ${id}`).toBeGreaterThan(0);
@@ -30,7 +33,7 @@ describe('doors', () => {
   });
 
   it('keep a body out while they are shut and let it through, both ways, once they are open', () => {
-    const space = new Space(DISTRICT, CITY_DOORS, farBoxes());
+    const space = new Space(DISTRICT, CITY_DOORS, far);
     for (const e of ALL) {
       const door = space.doors.find((d) => d.def.id === e.id)!, { many, leaf } = filling(e);
       // Through the middle, or through one leaf where a post stands before the other.

@@ -9,10 +9,10 @@
  * With `powers.basic` both are on the right hand: a press is the burst, and holding on pours. Both are paid out of
  * `player.lift`, like everything in lucid.ts. Your hands take on the color of whoever fell last.
  */
-import { can } from './growth.ts';
+import { can, weaker } from './growth.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { hurl } from './doll.ts';
-import { awe, breach, costs, fling, refund, spend } from './lucid.ts';
+import { awe, breach, drain, fling, refund, spend } from './lucid.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { believe, feel, NOBODY, PLAYER, sideOf, type Feeling } from './mind.ts';
 import { headOf, hit, unhelm, type Person } from './people.ts';
@@ -20,8 +20,8 @@ import { DT } from './player.ts';
 import { tire, type Side } from './powers.ts';
 import { eyesOf, tell, tellHand, type World } from './world.ts';
 
-/** A hand that pours, or is about to: ticks below 0 are the moment between the burst and the stream. */
-export interface Flow { hand: Side; t: number }
+/** A hand that pours, or is about to: ticks below 0 are the moment between the burst and the stream. `strains` when it began without focus. */
+export interface Flow { hand: Side; t: number; strains: boolean }
 
 /** How wide each is, as the cosine of the angle. How far they reach is in growth.ts: 13 and 11 meters at the plain level. */
 const BURST_WIDE = 0.925;
@@ -81,19 +81,16 @@ function released(w: World, p: Person): void {
 
 export function burst(w: World, input: InputFrame, hand: Side): void {
   const { player: me, powers: s } = w;
-  if (!spend(w, COST.burst)) {
-    tellHand(w, 'spent', 1, me.x, me.y + 1.2, me.z, PLAYER, hand);
-    return tire(w, hand, 14);
-  }
+  const left = spend(w, COST.burst);
   tire(w, hand, BURST_REST);
-  if (s.left !== 'pour') s.flow = { hand, t: -GAP };
+  if (s.left !== 'pour') s.flow = { hand, t: -GAP, strains: left < 1 };
   const [dx, dy, dz] = ahead(input);
   const [ex, ey, ez] = eyesOf(w);
-  const { burst: far, bang } = w.growth.now;
+  const { burst: far, bang } = left < 1 ? weaker(w.growth.now) : w.growth.now;
   const found = inFront(w, input, far, BURST_WIDE);
   const wall = w.space.ray(ex, ey, ez, dx, dy, dz, far);
   const reach = found[0]?.l ?? wall?.t ?? far;
-  w.happened.push({ what: 'bloom', how: 1, x: ex + dx * reach, y: ey + dy * reach, z: ez + dz * reach, who: found[0]?.p.id ?? PLAYER, hand, feeling: s.carry?.what ?? s.hue ?? undefined });
+  w.happened.push({ what: 'bloom', how: left, x: ex + dx * reach, y: ey + dy * reach, z: ez + dz * reach, who: found[0]?.p.id ?? PLAYER, hand, feeling: s.carry?.what ?? s.hue ?? undefined });
   tell(w, 'boom', 0.5, me.x, me.y + 1.3, me.z, PLAYER, 15);
   for (const { p, x, y, z, near } of found) {
     const much = clamp(near * 1.75, 0.12, 1);
@@ -167,11 +164,7 @@ function stepArcs(w: World): void {
 }
 
 export function pour(w: World, _input: InputFrame, hand: Side): void {
-  if (w.player.lift < 0.04) {
-    tellHand(w, 'spent', 1, w.player.x, w.player.y + 1.2, w.player.z, PLAYER, hand);
-    return tire(w, hand, 14);
-  }
-  w.powers.flow = { hand, t: 0 };
+  w.powers.flow = { hand, t: 0, strains: w.player.lift < 0.04 };
 }
 
 /** Full, and then some. It goes over onto whoever stands close, and from them onto the next. */
@@ -215,14 +208,14 @@ export function stepVivid(w: World, input: InputFrame): void {
 
 function stream(w: World, input: InputFrame, flow: Flow): void {
   const { player: me } = w;
-  me.lift = Math.max(0, me.lift - costs(w, COST.pour));
-  if (me.lift === 0) {
+  drain(w, COST.pour, flow.strains);
+  if (me.lift === 0 && !flow.strains) {
     w.powers.flow = null;
     return tellHand(w, 'spent', 1, me.x, me.y + 1.2, me.z, PLAYER, flow.hand);
   }
   const [dx, dy, dz] = ahead(input);
   const [ex, ey, ez] = eyesOf(w);
-  const { pour: far, fill } = w.growth.now;
+  const { pour: far, fill } = flow.strains ? weaker(w.growth.now) : w.growth.now;
   const found = inFront(w, input, far, POUR_WIDE);
   for (const { p, x, z, near } of found) {
     if (p.limp) hurl(p.limp.doll, x * 0.16, 0.05, z * 0.16);

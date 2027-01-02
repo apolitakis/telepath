@@ -37,7 +37,8 @@ test('police come several blocks out, and keep up with somebody who runs down a 
   expect(w.people.filter((p) => p.police && !p.gone && far(w, p) > 200)).toEqual([]);
   expect(w.people.some((p) => p.police && !p.gone && !p.aboard && far(w, p) < 110)).toBe(true);
   expect(silence).toBe(0);
-});
+// Alone it takes 80 seconds in the cloud, and more with the build beside it.
+}, 240_000);
 
 test('a gunship follows a flight down a street, and loses you behind a corner', () => {
   const w = hunted(4);
@@ -59,4 +60,4 @@ test('a gunship follows a flight down a street, and loses you behind a corner', 
   hold(2100, 0, 0);
   expect(w.alarm.points).toBeLessThan(points);
   expect(w.alarm.level).toBeLessThan(level);
-});
+}, 240_000);

@@ -5,6 +5,7 @@ import {
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { windowGlass } from '../lab/art/grow/glass.ts';
 import type { Landmark } from './catalog.ts';
+import { copies, FAR, shapes } from './far.ts';
 import type { About } from './file.ts';
 import { clear, field, solid, VOLUMES, type Field } from './material.ts';
 import type { List } from './pack.ts';
@@ -14,10 +15,10 @@ import { Ground } from './walk.ts';
 export const vec = (v: readonly number[]): Vector3 => new Vector3(v[0], v[1], v[2]);
 
 /**
- * From so many meters on, a landmark's large shapes are drawn with fewer triangles: how far those may stray in meters, and how many of these meters one
+ * From so many meters on, a landmark's large shapes are drawn with fewer triangles, until far.ts takes over: how far those may stray in meters, and how many of these meters one
  * step of the light and a turned surface count for. That is less than a pixel there.
  */
-const LIGHTER = [{ from: 70, off: 0.1, light: 0.1, turn: 0.05 }, { from: 350, off: 0.4, light: 0.16, turn: 0.1 }] as const;
+const LIGHTER = [{ from: 70, off: 0.1, light: 0.1, turn: 0.05 }] as const;
 /** The same corners with fewer triangles between them. Where the light changes, corners stay as well, since it is kept in them. */
 function lighter(from: BufferGeometry, shine: Uint32Array, { off, light, turn }: (typeof LIGHTER)[number]): BufferGeometry {
   const more = new Float32Array(shine.length * 6), n = from.getAttribute('norm').array;
@@ -53,15 +54,23 @@ export class Standing {
   readonly lists: Record<string, List>;
   private readonly field: Field = field();
   private readonly sections: { meshes: Mesh[]; ball: Sphere; reach: number; name: string }[] = [];
-  private readonly parts: { near: Mesh; far: Mesh | null; rough: Mesh | null; from: number; many: number; reach: number; end: number; at: Float32Array; size: number }[] = [];
-  private readonly movers: { mesh: Mesh; path: Vector3[]; long: number; seconds: number; phase: number; turn: number; round: boolean }[] = [];
+  private readonly parts: { near: Mesh; far: Mesh | null; rough: Mesh | null; from: number; many: number; reach: number; end: number; at: Float32Array; size: number; ball: Sphere; wide: number }[] = [];
+  private readonly movers: { mesh: Mesh; size: number; path: Vector3[]; long: number; seconds: number; phase: number; turn: number; round: boolean }[] = [];
   private readonly textures: Data3DTexture[] = [];
   readonly uniforms: Record<string, IUniform>;
+  /** All of it in two meshes, for whoever is far off, and what is then left out. */
+  private readonly whole: Mesh[] = [];
+  private readonly fine: Mesh[] = [];
+  private readonly ball: Sphere;
   private readonly last = new Vector3(1e9, 0, 0);
+  /** The sides of what was seen when copies were last picked. */
+  private sides: Vector3[] | null = null;
+  private readonly under = new Sphere();
 
   /** Copies of parts called like `without` stay away. `own` is what its materials need to know besides its light, where that isn't the same for every landmark. */
   constructor(of: Landmark, about: About, lists: Record<string, List>, windows: Record<string, IUniform>, own: Record<string, IUniform> = {}, without: RegExp | null = null) {
     [this.of, this.about, this.lists] = [of, about, lists];
+    this.ball = new Sphere(new Vector3(of.at[0], of.high / 2, of.at[1]), Math.hypot(of.half[0], of.half[1], of.high / 2));
     const uniforms = Object.assign(this.field.uniforms, own);
     this.uniforms = uniforms;
     const home = new Vector3(of.at[0], 0, of.at[1]);
@@ -102,6 +111,9 @@ export class Standing {
       }
       this.sections.push({ meshes, name, reach, ball: new Sphere(vec(ball).add(home), ball[3]) });
     });
+    const large = this.sections.filter((s) => s.reach >= FAR * 2 && s.meshes[0].geometry.getAttribute('shine')).map((s) => s.meshes[s.meshes.length - 1].geometry);
+    if (large.length) this.whole.push(new Mesh(shapes(large), baked));
+    const all: Parameters<typeof copies>[0][number][] = [];
     const rows = rowsOf(lists.where as Float32Array);
     const [row, tint] = [rows, lists.tint as Uint8Array];
     const spot = new Vector3();
@@ -130,23 +142,31 @@ export class Standing {
       // All copies of a part, as one ball.
       const box = new Box3();
       for (let k = 0; k < many; k++) box.expandByPoint(spot.set(at[k * 4] - home.x, at[k * 4 + 1], at[k * 4 + 2] - home.z));
-      const around = box.expandByScalar(size + Math.hypot(...mid)).getBoundingSphere(new Sphere());
-      if (many) this.parts.push({ near: make(g, many, around), far: less && make(less, many, around), rough: less && PLANT.test(name) ? make(rough(less), many, around) : null, from, many, reach: far === 'same' ? 1e9 : far === 'own' ? Math.min(reach, 20 + size * 30) : reach, end: far === 'same' ? 1e9 : end, at, size });
+      let wide = 0;
+      for (let k = from; k < from + many; k++) for (let c = 0; c < 3; c++) wide = Math.max(wide, Math.hypot(row[0][k * 4 + c], row[1][k * 4 + c], row[2][k * 4 + c]));
+      wide *= size + Math.hypot(...mid);
+      const around = box.expandByScalar(wide).getBoundingSphere(new Sphere());
+      if (many) this.parts.push({ near: make(g, many, around), far: less && make(less, many, around), rough: less && PLANT.test(name) ? make(rough(less), many, around) : null, from, many, reach: far === 'same' ? 1e9 : far === 'own' ? Math.min(reach, 20 + size * 30) : reach, end: far === 'same' ? 1e9 : end, at, size, wide, ball: new Sphere(around.center.clone().add(home), around.radius) });
+      if (many && end >= FAR) all.push({ from: less ?? g, size, many, first: from });
       for (const q of about.movers.filter((v) => v.part === name)) {
         const mesh = make(g, 1);
         (mesh.geometry as InstancedBufferGeometry).instanceCount = 1;
         const path = q.path.map(vec);
         if (q.round) path.push(path[0]);
         if (q.tint !== undefined) ((mesh.geometry as InstancedBufferGeometry).attributes.paint as InstancedBufferAttribute).setXYZ(0, ((q.tint >> 16) & 255) / 255, ((q.tint >> 8) & 255) / 255, (q.tint & 255) / 255);
-        this.movers.push({ mesh, path, long: path.slice(1).reduce((n, p, k) => n + p.distanceTo(path[k]), 0), seconds: q.seconds, phase: q.phase, turn: q.turn, round: q.round === true });
+        this.movers.push({ mesh, size, path, long: path.slice(1).reduce((n, p, k) => n + p.distanceTo(path[k]), 0), seconds: q.seconds, phase: q.phase, turn: q.turn, round: q.round === true });
       }
       from += many;
     });
     [this.rows, this.tint] = [row, tint];
+    const others = this.whole.length ? copies(all, row, tint) : null;
+    if (others) this.whole.push(new Mesh(others, copied));
+    for (const m of this.whole) { m.visible = false; this.group.add(m); }
     if (lists['panes i']) {
       const mesh = new Mesh(shape(lists, 'panes'), clear(uniforms));
       mesh.frustumCulled = false;
       mesh.renderOrder = 5;
+      this.fine.push(mesh);
       this.group.add(mesh);
     }
     if (lists['windows index']) {
@@ -161,24 +181,59 @@ export class Standing {
   private readonly rows: Float32Array[];
   private readonly tint: Uint8Array;
 
+  /** Whether a ball is in view, or its image under the ground that mirrors at the height `wet`. */
+  private seen(ball: Sphere, seen: Frustum | null, wet: number): boolean {
+    if (!seen || seen.intersectsSphere(ball)) return true;
+    this.under.copy(ball).center.y = 2 * wet - ball.center.y;
+    return seen.intersectsSphere(this.under);
+  }
   /** Shows what can be seen from `eye`, and moves what moves. */
-  look(eye: Vector3, seen: Frustum | null, reach: number, seconds: number): void {
+  look(eye: Vector3, seen: Frustum | null, reach: number, seconds: number, wet = -1e9): void {
+    if (!this.group.visible) {
+      for (const p of this.people) p.group.visible = false;
+      return;
+    }
+    const gone = this.whole.length > 0 && this.ball.center.distanceTo(eye) - this.ball.radius > FAR * reach;
+    for (const m of this.whole) m.visible = gone;
+    for (const m of this.fine) m.visible = !gone;
+    if (gone) {
+      for (const { meshes } of this.sections) for (const m of meshes) m.visible = false;
+      for (const p of this.parts) for (const m of [p.near, p.far, p.rough]) if (m) m.visible = false;
+      for (const m of this.movers) m.mesh.visible = false;
+      for (const p of this.people) p.group.visible = false;
+      this.again();
+      return;
+    }
     for (const { meshes, ball, reach: end } of this.sections) {
       const away = ball.center.distanceTo(eye) - ball.radius;
-      const shown = away < end * reach && (!seen || end > 1e8 || seen.intersectsSphere(ball));
+      const shown = away < end * reach && (end > 1e8 || this.seen(ball, seen, wet));
       const level = Math.min(meshes.length - 1, LIGHTER.filter((l) => away > l.from * reach).length);
       meshes.forEach((m, k) => (m.visible = shown && k === level));
     }
-    // From far off, a step changes less.
-    if (this.last.distanceToSquared(eye) > 2.2 + (Math.max(0, this.group.position.distanceTo(eye) - 200) / 12) ** 2) {
+    // From far off, a step changes less. What is just outside of the view is shown as well, so that a small turn needs no new choice.
+    const step = Math.sqrt(2.2 + (Math.max(0, this.group.position.distanceTo(eye) - 200) / 12) ** 2);
+    const sides = seen ? seen.planes.slice(0, 4).map((p) => p.normal) : null;
+    const turned = !sides || !this.sides ? sides !== this.sides : sides.some((n, i) => n.dot(this.sides![i]) < 0.9986);
+    if (turned || this.wet !== wet || this.last.distanceTo(eye) > step) {
       this.last.copy(eye);
+      this.wet = wet;
+      this.sides = sides?.map((n) => n.clone()) ?? null;
+      const ball = new Sphere();
       for (const p of this.parts) {
         const [near, far] = [p.near.geometry as InstancedBufferGeometry, p.far?.geometry as InstancedBufferGeometry | undefined];
         const rough = p.rough?.geometry as InstancedBufferGeometry | undefined;
         let [a, b, c] = [0, 0, 0];
         const [r, e, s] = [(p.reach * reach) ** 2, (p.end * reach) ** 2, (p.size * ROUGH * reach) ** 2];
-        for (let k = 0; k < p.many; k++) {
+        ball.copy(p.ball).radius += step + (ball.center.distanceTo(eye) + ball.radius) * 0.055;
+        const some = this.seen(ball, seen, wet);
+        for (let k = some ? 0 : p.many; k < p.many; k++) {
           const d = (p.at[k * 4] - eye.x) ** 2 + (p.at[k * 4 + 1] - eye.y) ** 2 + (p.at[k * 4 + 2] - eye.z) ** 2;
+          if (d >= r && d >= e) continue;
+          if (seen) {
+            ball.center.fromArray(p.at, k * 4);
+            ball.radius = p.wide + step + Math.sqrt(d) * 0.055;
+            if (!this.seen(ball, seen, wet)) continue;
+          }
           if (d < r) this.put(near, a++, p.from + k);
           else if (rough && d > s && d < e) this.put(rough, c++, p.from + k);
           else if (far && d < e) this.put(far, b++, p.from + k);
@@ -187,7 +242,12 @@ export class Standing {
           if (!g || !mesh) continue;
           g.instanceCount = n;
           mesh.visible = n > 0;
-          for (const name of ['row0', 'row1', 'row2', 'paint']) (g.attributes[name] as InstancedBufferAttribute).needsUpdate = true;
+          if (n) for (const name of ['row0', 'row1', 'row2', 'paint']) {
+            const list = g.attributes[name] as InstancedBufferAttribute;
+            list.clearUpdateRanges();
+            list.addUpdateRange(0, n * 4);
+            list.needsUpdate = true;
+          }
         }
       }
     }
@@ -195,6 +255,8 @@ export class Standing {
     for (const p of this.people) if ((p.group.visible = near)) p.look(eye, seconds);
     const q = new Matrix4();
     for (const m of this.movers) {
+      // A small one that far off is a dot.
+      if (!(m.mesh.visible = m.size * 160 * reach > this.group.position.distanceTo(eye) - this.ball.radius)) continue;
       // There, a wait, and back.
       const t = ((((seconds / m.seconds + m.phase) % 1) + 1) % 1) * 2, k = t < 1 ? t : 2 - t, soft = Math.min(1, Math.max(0, (k - 0.08) / 0.84));
       let left = (m.round ? t / 2 : soft * soft * (3 - 2 * soft)) * m.long;
@@ -219,6 +281,7 @@ export class Standing {
     for (let c = 0; c < 4; c++) a[to * 4 + c] = this.tint[from * 4 + c];
   }
   again(): void { this.last.x = 1e9; }
+  private wet = 0;
   /** Its large shapes where they stand in the city, for shadows. */
   shapes(reach = 400): BufferGeometry[] {
     const { x, z } = this.group.position;

@@ -6,7 +6,7 @@ import type { Happening } from '../sim/world.ts';
  */
 export const CALLERS = {
   mako: { name: 'Mako', ja: '真' },
-  hale: { name: 'Hale', ja: '公安局' },
+  hale: { name: 'Hale', ja: '平穏庁' },
   hato: { name: 'Hato', ja: '鳩' },
   iris: { name: 'Iris', ja: '虹彩' },
   // Somebody the phone doesn't know.
@@ -43,6 +43,9 @@ export interface Facts {
   tune: number;
   /** The marker of a time trial is this close, in meters. */
   course: number;
+  /** In The Vault: how far your drawer is, in meters, and whether you stand in the hall. */
+  drawer: number;
+  hall: boolean;
   /** You were knocked out a moment ago, and are here again. */
   returned: boolean;
 }
@@ -101,13 +104,27 @@ export const CALLS: readonly Call[] = [
     ]],
   },
 
-  // --- The end of act one. The place for it isn't built yet, so nothing brings these ---
+  // --- The Vault ---
   {
-    id: 'drawer', urgent: true, when: CUED, keep: 20, takes: [[
+    id: 'drawer', ends: ['tower'], urgent: true, when: (f) => f.drawer < 2.6, keep: 20, takes: [[
       ['unknown', 'You can’t tell them. You can’t just tell everyone.', 'Mako’s voice, from that night, begging'],
       ['hale', 'We swept that up from your floor. It’s yours. I never wanted to keep it.', 'over the speakers in the tower, sorry'],
     ]],
   },
+  {
+    id: 'hall', urgent: true, when: (f) => f.hall && f.level === 0, keep: 8, takes: [[
+      ['hale', 'You came in by the front door. Thank you.', 'over the speakers in the hall, surprised and glad'],
+      ['hale', 'There’s a bed down the corridor with your name on it. Nobody will make you take it.', 'an offer, and no more than that'],
+    ]],
+  },
+  {
+    id: 'dead-line', after: ['hello', 'drawer'], when: (f) => f.drawer > 60 && f.safe > 5, keep: 600, takes: [[
+      ['mako', 'There you are. Your line went dead. I don’t like it when it goes dead.', 'worried, and not for you'],
+      ['mako', 'Did you find anything in there? Anything you want to tell me?', 'much too light'],
+    ]],
+  },
+
+  // --- The end of act one. The place for it isn't built yet, so nothing brings these ---
   {
     id: 'meet', after: ['plan'], when: CUED, keep: 600, takes: [[
       ['mako', 'I found them. The one who did this to you.', 'flat, no joke in it'],
@@ -251,6 +268,13 @@ export const CALLS: readonly Call[] = [
     id: 'plan', after: ['unknown', 'ten', 'fled'], when: (f) => f.safe > 20 && f.quiet > 20 && f.found >= 20, keep: 600, takes: [[
       ['mako', 'I’ve been asking around about last night. It was one of us. Somebody you trusted.', 'every word of it true'],
       ['mako', 'Get strong. When you’re ready, I’ll take you to them myself.', 'a promise'],
+    ]],
+  },
+  {
+    id: 'tower', after: ['unknown'], when: (f) => f.safe > 20 && f.quiet > 45 && f.found >= 12, keep: 300, takes: [[
+      ['hato', 'Do you know the tower in the Old Battery? No windows. Not one! No pigeon will sit on it.', 'telling a ghost story'],
+      ['hato', 'Public Calm carries little boxes in, and they glow. One went in the morning after your bang. Pink!', 'lower, and closer'],
+      ['mako', 'Stay out of there. I mean it. There’s nothing in it for you.', 'too firm'],
     ]],
   },
 

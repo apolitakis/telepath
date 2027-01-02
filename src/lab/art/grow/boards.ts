@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, GLSL3, Group, ImageBitmapLoader, LinearFilter, Mesh, Quaternion, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer } from 'three';
 import { stuff } from './city.ts';
 import { mileUniforms } from '../../../render/mile-light.ts';
+import { ownOf } from '../../../render/waking.ts';
 import { base } from './glass.ts';
 import { dice, Kit } from './kit.ts';
 import { board, neon, printed, strokesOf, word } from './script.ts';
@@ -39,6 +40,8 @@ export interface Glow {
   /** Linear light per square meter, over the whole face. */
   color: Color;
   both: boolean;
+  /** Where it stands in the order in which signs wake, see src/render/waking.ts. */
+  own?: number;
 }
 
 const INKS: [paper: number, ink: number][] = [[0xf4f1e6, 0xc3262e], [0xd8322a, 0xfff3d8], [0xffcf2e, 0xa01818], [0x13233f, 0x6fd3ff], [0xf7f7f2, 0x1c4f9a], [0x123c2b, 0xc6ffd4], [0xfff0f4, 0xe0457b], [0xff7d26, 0xffffff], [0x2a1030, 0xff8ad0], [0xe9f6ff, 0x2456b8], [0x0c6a63, 0xf4ffe9], [0x191919, 0xffb43a]];
@@ -120,6 +123,7 @@ export function growSigns(renderer: WebGLRenderer, signs: readonly Sign[]): Sign
     const tube = s.color ?? TUBES[Math.floor(rnd() * TUBES.length)];
     // Every twelfth has a bad contact.
     const dirt = rnd() < 0.08 ? -2 : 0;
+    kit.own = ownOf(...s.at);
     kit.put(...s.at, s.yaw, () => {
       const back = s.both ? -deep : -deep * 2;
       kit.use('worn', kind === 'tubes' ? 0x1b1819 : 0x3a3b3b, { dirt: 0.6 }).box(-w / 2 - 0.03, -h / 2 - 0.03, back, w / 2 + 0.03, h / 2 + 0.03, s.both ? deep : 0, 0.02);
@@ -154,7 +158,7 @@ export function growSigns(renderer: WebGLRenderer, signs: readonly Sign[]): Sign
       shine.lerp(new Color(ink[1]), 0.25).multiplyScalar(1.6);
       boxes.push({ s, ink, rnd, x: 0, y: 0, w: 0, h: 0 });
     } else shine.multiplyScalar(1.7);
-    lamps.push({ at: new Vector3(...s.at), yaw: s.yaw, wide: w, high: h, color: shine.multiplyScalar(s.power ?? 1), both: s.both ?? false });
+    lamps.push({ at: new Vector3(...s.at), yaw: s.yaw, wide: w, high: h, color: shine.multiplyScalar(s.power ?? 1), both: s.both ?? false, own: ownOf(...s.at) });
   }
 
   const object = new Group();
@@ -193,20 +197,21 @@ export function growSigns(renderer: WebGLRenderer, signs: readonly Sign[]): Sign
         p.push(s.at[0] + v.x, s.at[1] + v.y, s.at[2] + v.z);
         n.push(face.x, face.y, face.z);
         uv.push((x + 0.5 + a * (w - 1)) / side, 1 - (y + h - 0.5 - b * (h - 1)) / side);
-        power.push(much);
+        power.push(much, ownOf(...s.at));
       }
       index.push(first, first + 1, first + 2, first, first + 2, first + 3);
     }
     const g = new BufferGeometry();
-    for (const [name, list, size] of [['position', p, 3], ['normal', n, 3], ['uv', uv, 2], ['power', power, 1]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(list), size));
+    for (const [name, list, size] of [['position', p, 3], ['normal', n, 3], ['uv', uv, 2], ['power', power, 2]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(list), size));
     g.setIndex(index);
     object.add(new Mesh(g, new ShaderMaterial({
       glslVersion: GLSL3, uniforms: Object.assign(uniforms, { map: { value: paper } }),
-      vertexShader: 'in float power; out vec3 vWorld; out vec2 vUv; out float vPower; void main() { vUv = uv; vPower = power; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
-      fragmentShader: /* glsl */ `${base(true)} in vec3 vWorld; in vec2 vUv; in float vPower; uniform sampler2D map;
+      vertexShader: 'in vec2 power; out vec3 vWorld; out vec2 vUv; out vec2 vPower; void main() { vUv = uv; vPower = power; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
+      fragmentShader: /* glsl */ `${base(true)} in vec3 vWorld; in vec2 vUv; in vec2 vPower; uniform sampler2D map;
         void main() {
           vec4 weather = texture(rain, vec2(vWorld.x + vWorld.z, vWorld.y) / 3.0); weather.rgb *= weather.rgb;
-          vec3 c = texture(map, vUv).rgb * vPower * (1.0 - 0.45 * weather.g * weather.g) * (1.0 - 0.6 * weather.r * weather.b);
+          vec3 sheet = texture(map, vUv).rgb; sheet = wakeSheet(sheet, vPower.y);
+          vec3 c = sheet * vPower.x * (1.0 - 0.45 * weather.g * weather.g) * (1.0 - 0.6 * weather.r * weather.b);
           result = vec4(hazed(c, vWorld, cameraPosition), 1.0);
         }`,
     })));

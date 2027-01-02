@@ -1,3 +1,4 @@
+import { can } from '../sim/growth.ts';
 import { headOf } from '../sim/people.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { PLAYER, type Feeling } from '../sim/mind.ts';
@@ -26,7 +27,7 @@ export function hintsOf(w: World, input: InputFrame): Hints {
   const p = aimed(w, input);
   const them = p ? `the ${p.kind.name.toLowerCase()}` : '';
   const out: Hints = none;
-  const body = !s.basic && (s.left === 'hold' || s.right === 'push') ? graspable(w, input) : null;
+  const body = can(w.growth, s.basic, 'hold') && (s.left === 'hold' || s.right === 'push') ? graspable(w, input) : null;
   const { ride } = s;
 
   switch (s.left) {
@@ -43,7 +44,7 @@ export function hintsOf(w: World, input: InputFrame): Hints {
     case 'enter': out.left = p ? `Possess ${them}` : ride ? 'Return to your body' : ''; break;
     case 'whom': out.left = p ? (s.whom === p.id ? '' : `Select ${them}`) : s.whom > 0 ? 'Deselect' : ''; break;
     case 'dream': out.left = s.dream ? 'Release to place' : `Place a ${SHAPE[s.shape].name.toLowerCase()}`; break;
-    case 'hold': out.left = s.grip ? '' : danger(w) ? 'Stop Bullets' : body ? `Lift the ${body.kind.name.toLowerCase()}` : ''; break;
+    case 'hold': out.left = s.grip ? '' : danger(w) && can(w.growth, s.basic, 'stop') ? 'Stop Bullets' : body ? `Lift the ${body.kind.name.toLowerCase()}` : ''; break;
     case 'pour': out.left = p ? 'Hold to Stream' : ''; break;
     case 'join': out.left = p ? (sings(w, p) ? `Release ${them}` : `Gather ${them}`) : ''; break;
   }

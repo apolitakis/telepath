@@ -15,6 +15,7 @@
 import { cutOff } from './alarm.ts';
 import { hurl, weight, type Doll } from './doll.ts';
 import { take as takeGun } from './guns.ts';
+import { can } from './growth.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { bodyAhead, getUp, giveWay, RISE, seize, stepLimp, type Limp } from './limp.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
@@ -23,6 +24,7 @@ import { blame, headOf, hit, landed, unhelm, type Person } from './people.ts';
 import { DASH_SPEED, DT } from './player.ts';
 import { nothing, tire, type Side } from './powers.ts';
 import { moveBody, type Door } from './solid.ts';
+import { glassAhead } from './keepsakes.ts';
 import { mindAhead } from './spike.ts';
 import { burst } from './vivid.ts';
 import { eyesOf, tell, tellHand, type Shot, type World } from './world.ts';
@@ -36,9 +38,8 @@ export interface Grip {
   t: number;
 }
 
-/** How far the hands reach, and how far off bullets stop: close enough to see them turn. */
+/** How far the left hand reaches for a body. How far off bullets stop is in growth.ts, and close enough to see them turn. */
 export const GRASP = 20;
-export const PALM = 3.4;
 /** A press shorter than this takes a gun, or pulls somebody close. */
 export const TAP = 11;
 /** How much of time is left when you Listen as hard as you can. */
@@ -52,8 +53,19 @@ const FLING = 17;
 /** Whether the body is free. Either half is enough. */
 export const lucid = (w: World): boolean => (w.powers.left === 'hold' || w.powers.right === 'push' || w.powers.left === 'pour' || w.powers.right === 'burst') && !w.powers.ride && w.powers.hushed === 0;
 
+/** What something takes out of the ring. Whoever has more focus pays less of it, and whoever has learned to, half while time crawls. */
+export const costs = (w: World, price: number): number => (price / w.growth.now.store) * (w.powers.slow > 0.5 && w.growth.moves.has('clarity') ? 0.5 : 1);
+
+/** Gives some of it back, as a share of the ring. */
+export function refund(w: World, much: number, x: number, y: number, z: number): void {
+  if (w.player.lift > 0.995) return;
+  w.player.lift = Math.min(1, w.player.lift + much);
+  tell(w, 'refund', much, x, y, z, PLAYER);
+}
+
 /** Takes what it costs. With less than that left, nothing happens. */
-export function spend(w: World, much: number): boolean {
+export function spend(w: World, price: number): boolean {
+  const much = costs(w, price);
   if (w.player.lift < much) return false;
   w.player.lift -= much;
   return true;
@@ -102,7 +114,12 @@ export function graspable(w: World, input: InputFrame): Person | null {
 
 export function hold(w: World, input: InputFrame, hand: Side): void {
   const s = w.powers;
-  const p = s.basic || danger(w) ? null : graspable(w, input);
+  const p = !can(w.growth, s.basic, 'hold') || danger(w) ? null : graspable(w, input);
+  // Slow time has to grow before it stops anything.
+  if (!p && !can(w.growth, s.basic, 'stop')) {
+    tell(w, 'unready', 1, w.player.x, w.player.y + 1.4, w.player.z, PLAYER);
+    return tire(w, hand, 24);
+  }
   if (w.player.lift < 0.04) {
     tellHand(w, 'spent', 1, w.player.x, w.player.y + 1.2, w.player.z, PLAYER, hand);
     return tire(w, hand, 14);
@@ -207,6 +224,16 @@ function giveBack(w: World, caught: readonly Shot[], hand: Side): void {
     const l = Math.max(0.1, length3(x, y, z));
     Object.assign(o, { held: false, by: PLAYER, age: 0, dx: x / l, dy: y / l, dz: z / l });
   }
+  // Each of them has a second one to go to.
+  if (w.growth.moves.has('ricochet')) for (const o of caught.filter((c) => !c.held)) {
+    const first = o.by;
+    const more = w.people.filter((p) => !p.down && !p.kind.flies && sideOf(p.mind, PLAYER) === 'foe' && (p.x - o.x) * o.dx + (p.z - o.z) * o.dz < 0.985 * length3(p.x - o.x, p.y + 1.15 - o.y, p.z - o.z) && w.space.clear(o.x, o.y, o.z, p.x, p.y + 1.15, p.z));
+    const to = more[caught.indexOf(o) % Math.max(1, more.length)];
+    if (!to) continue;
+    const [x, y, z] = [to.x - o.x, to.y + 1.15 - o.y, to.z - o.z];
+    const l = Math.max(0.1, length3(x, y, z));
+    w.shots.push({ ...o, by: first, dx: x / l, dy: y / l, dz: z / l });
+  }
   w.powers.grip = null;
   tellHand(w, 'return', caught.length, w.player.x, w.player.y + 1.3, w.player.z, PLAYER, hand);
   awe(w, 1.6);
@@ -225,7 +252,9 @@ export function stepLucid(w: World, input: InputFrame): void {
   }
   if (s.grip) grasp(w, input);
   dodge(w);
+  if (s.chain > 0) s.chain--;
   if (me.dash > 2) kick(w, input);
+  if (me.flying) pass(w);
   for (const e of w.happened) {
     if (e.what === 'slam') slam(w, e.how);
     else if (e.what === 'crater' && !w.happened.some((o) => o.what === 'slam')) quake(w, e.how);
@@ -235,11 +264,12 @@ export function stepLucid(w: World, input: InputFrame): void {
 /** Listening so hard that time crawls. Once the store is empty it runs again until you let go and try anew. */
 function slow(w: World, wants: boolean): void {
   const s = w.powers;
+  const slows = (COST.slow * w.growth.now.crawl) / w.growth.now.store;
   if (!wants) s.spent = false;
-  else if (w.player.lift < COST.slow * 2) s.spent = true;
+  else if (w.player.lift < slows * 2) s.spent = true;
   const on = wants && !s.spent;
   if (on) {
-    w.player.lift -= COST.slow * s.slow;
+    w.player.lift -= slows * s.slow;
     if (s.slow === 0) tell(w, 'crawl', 1, w.player.x, w.player.y + 1.5, w.player.z, PLAYER);
   } else if (s.slow === 1) tell(w, 'resume', 1, w.player.x, w.player.y + 1.5, w.player.z, PLAYER);
   s.slow = clamp(s.slow + (on ? 0.2 : -0.1), 0, 1);
@@ -252,13 +282,13 @@ function grasp(w: World, input: InputFrame): void {
   g.t++;
   const p = g.who > 0 ? w.people[g.who - 1] : null;
   if (!(me.held & BUTTON[g.hand]) || me.lift <= 0 || me.gone || (p?.down && !p.limp)) return letGo(w);
-  me.lift = Math.max(0, me.lift - COST.hold * (p ? 1 : 0.6));
+  me.lift = Math.max(0, me.lift - costs(w, COST.hold * (p ? 1 : 0.6)));
   if (!p) {
     const many = w.shots.filter((o) => o.held).length;
     // One behind the other, so that they don't hang in a clump.
-    for (const o of w.shots) if (incoming(w, o) && facing(input, me, o) && length3(o.x - me.x, o.y - me.y - 1.3, o.z - me.z) < PALM - (many % 3) * 0.5) {
+    for (const o of w.shots) if (incoming(w, o) && facing(input, me, o) && length3(o.x - me.x, o.y - me.y - 1.3, o.z - me.z) < w.growth.now.palm - (many % 3) * 0.5) {
       o.held = true;
-      me.lift = Math.max(0, me.lift - COST.bullet * (o.shell ? 8 : 1));
+      me.lift = Math.max(0, me.lift - costs(w, COST.bullet * (o.shell ? 8 : 1)));
       tell(w, 'stopped', 1, o.x, o.y, o.z, PLAYER);
       if (w.shots.filter((b) => b.held).length === 1) awe(w, 1.4);
     }
@@ -311,7 +341,7 @@ function letGo(w: World): void {
   if (g.t >= TAP) return fling(w, p, p.vx, p.vy, p.vz);
   const [dx, dz] = [me.x - p.x, me.z - p.z];
   const l = Math.max(0.5, length(dx, dz));
-  me.lift = Math.max(0, me.lift - COST.tap);
+  me.lift = Math.max(0, me.lift - costs(w, COST.tap));
   if (p.kind.gun && !p.disarmed && !p.down) {
     p.disarmed = true;
     p.borne = null;
@@ -348,24 +378,28 @@ function dodge(w: World): void {
   }
 }
 
-/** How far off a lunge finds somebody, and how long it takes to gather for the next one. */
-const LUNGE = 9;
-const LUNGE_REST = 32;
+/** After a strike that chains, so many ticks in which the next one comes at once and finds somebody from the corner of your eye. */
+const CHAIN = 55;
 /** With the basic powers the main button strikes. You lunge at whoever you look at, down from the air and out of flight too. */
 export function strike(w: World, input: InputFrame): void {
   const { player: me } = w;
   if (!w.powers.basic || !lucid(w) || me.gone || me.climb || me.dashRest > 0 || me.dash > 0 || !(me.held & BUTTON.spike)) return;
-  const p = mindAhead(w, { ...input, help: Math.max(0.08, input.help ?? 0) }, LUNGE, (o) => !o.borne);
+  const { lunge, again } = w.growth.now;
+  const p = mindAhead(w, { ...input, help: w.powers.chain > 0 ? 0.6 : Math.max(0.08, input.help ?? 0) }, lunge, (o) => !o.borne);
+  // Glass that holds a keepsake can be struck like a jaw.
+  const glass = p ? null : glassAhead(w, input, lunge);
+  const to = p ?? (glass && { x: glass.x, y: glass.y - 1, z: glass.z });
   // At nobody it's a short step, once for each press.
-  if (!p && (!(me.pressed & BUTTON.spike) || me.flying || !(me.grounded || me.airDash))) return;
-  const [dx, dy, dz] = p ? [p.x - me.x, p.y - me.y, p.z - me.z] : [0, 0, 0];
+  if (!to && (!(me.pressed & BUTTON.spike) || me.flying || !(me.grounded || me.airDash))) return;
+  const [dx, dy, dz] = to ? [to.x - me.x, to.y - me.y, to.z - me.z] : [0, 0, 0];
   const l = length(dx, dz);
-  const ticks = p ? Math.ceil(clamp((Math.max(l - 0.7, Math.abs(dy)) * 60) / DASH_SPEED, 4, 36)) : 7;
+  // Farther than nine meters it only gets faster.
+  const ticks = to ? Math.ceil(clamp((Math.max(l - 0.7, Math.abs(dy)) * 60) / DASH_SPEED, 4, 36)) : 7;
   // From high up there is less way to go than time to fall, so it's slower along the ground.
-  const far = p ? clamp(((l - 0.7) * 60) / DASH_SPEED / ticks, 0.1, 1) : 1;
+  const far = to ? clamp(((l - 0.7) * 60) / DASH_SPEED / ticks, 0.1, 2.4) : 1;
   Object.assign(me, {
-    dashX: (l > 0.05 ? dx / l : -sin(input.yaw)) * far, dashZ: (l > 0.05 ? dz / l : -cos(input.yaw)) * far, dashY: p && (!me.grounded || dy > 0.5) ? (dy * 60) / ticks : 0,
-    dash: ticks + 2, dashRest: LUNGE_REST, airDash: me.grounded, flying: false, rise: 0,
+    dashX: (l > 0.05 ? dx / l : -sin(input.yaw)) * far, dashZ: (l > 0.05 ? dz / l : -cos(input.yaw)) * far, dashY: to && (!me.grounded || dy > 0.5) ? (dy * 60) / ticks : 0,
+    dash: ticks + 2, dashRest: Math.round(again), airDash: me.grounded, flying: false, rise: 0,
   });
   tell(w, 'dash', 1, me.x, me.y, me.z, PLAYER, 7);
   tell(w, 'lunge', ticks, me.x, me.y + 1.2, me.z, p?.id ?? PLAYER);
@@ -378,13 +412,15 @@ function kick(w: World, input: InputFrame): void {
   const p = w.people.find((o) => !o.down && !o.borne && (o === meant || sideOf(o.mind, PLAYER) === 'foe') && Math.abs(o.y + 0.9 - me.y - 0.9) < 1.6
     && length(o.x - me.x, o.z - me.z) < 1.15 && (o.x - me.x) * me.dashX + (o.z - me.z) * me.dashZ > 0);
   if (!p) return;
-  me.lift = Math.max(0, me.lift - COST.kick);
+  const chains = w.growth.moves.has('chain');
+  if (!chains) me.lift = Math.max(0, me.lift - costs(w, COST.kick));
   const l = length(me.dashX, me.dashZ);
   const [dx, dz] = [me.dashX / l, me.dashZ / l];
-  hit(w, p, { hurt: 16, daze: 40, dx: dx * 2, dz: dz * 2, by: PLAYER });
+  const { blow } = w.growth.now;
+  hit(w, p, { hurt: 16 * blow, daze: 40, dx: dx * 2, dz: dz * 2, by: PLAYER });
   p.soak = Math.min(0.9, p.soak + 0.3);
   unhelm(w, p);
-  if (!p.down || p.limp) fling(w, p, dx * 12, 4.2, dz * 12);
+  if (!p.down || p.limp) fling(w, p, dx * 12 * blow, 4.2 * (0.6 + 0.4 * blow), dz * 12 * blow);
   // You stop where they stood, and come off them a little.
   me.dash = me.dashY = 0;
   me.vx *= 0.25;
@@ -392,9 +428,36 @@ function kick(w: World, input: InputFrame): void {
   me.vy = 3.4;
   me.grounded = false;
   me.airDash = true;
+  if (chains) {
+    w.powers.chain = CHAIN;
+    me.dashRest = Math.min(me.dashRest, 7);
+  }
   tell(w, 'kick', 1, p.x, p.y + 1.1, p.z, p.id, 7);
   awe(w, 0.6, p.id);
 }
+
+/** What fast flight does to whatever it passes: whoever stands in the way is thrown, and a wall close by pushes back. Both are learned. */
+function pass(w: World): void {
+  const { player: me, growth: { moves, now } } = w;
+  const fast = length3(me.vx, me.vy, me.vz);
+  if (moves.has('ram') && fast > now.cruise * 1.15) for (const o of w.people) {
+    if (o.down || o.borne || o.ridden || o.gone) continue;
+    const [x, y, z] = [o.x - me.x, o.y - me.y, o.z - me.z];
+    const l = Math.max(0.3, length(x, z));
+    if (l > 2.8 || Math.abs(y) > 2.6) continue;
+    hit(w, o, { hurt: 24 * now.blow, daze: 50, dx: me.vx / fast, dz: me.vz / fast, by: PLAYER });
+    unhelm(w, o);
+    if (!o.down || o.limp) fling(w, o, me.vx * 0.35 + (x / l) * 4, 4.5, me.vz * 0.35 + (z / l) * 4);
+    tell(w, 'ram', 1, o.x, o.y + 1.1, o.z, o.id, 14);
+    awe(w, 0.5, o.id);
+  }
+  if (!moves.has('skim') || w.tick % 6 !== 0 || fast < 12) return;
+  const flat = Math.max(0.1, length(me.vx, me.vz)), [sx, sz] = [-me.vz / flat, me.vx / flat];
+  const close = ([[sx, 0, sz], [-sx, 0, -sz], [0, -1, 0], [0, 1, 0]] as const).find(([x, y, z]) => w.space.ray(me.x, me.y + 0.9, me.z, x, y, z, SKIM, false));
+  if (close) refund(w, 0.014, me.x + close[0] * 1.5, me.y + 0.9 + close[1] * 1.5, me.z + close[2] * 1.5);
+}
+/** How close a wall, a street or a roof has to be, from the middle of the body. */
+const SKIM = 3.4;
 
 /** You come down, and the street gives way first. */
 function slam(w: World, how: number): void {

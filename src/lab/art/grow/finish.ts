@@ -1,7 +1,21 @@
-import { AdditiveBlending, DepthTexture, HalfFloatType, LinearFilter, Matrix4, NearestFilter, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type Mesh, type PerspectiveCamera, type Scene, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { AdditiveBlending, DepthTexture, HalfFloatType, LinearFilter, Matrix4, NearestFilter, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type Mesh, type PerspectiveCamera, type Scene, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { FIELD_READ } from './light.ts';
 import { KEY, shared } from './skin.ts';
 import { Press } from './surfaces.ts';
+
+/** The air between the towers: GLSL with a function `airAt` that says how much light is in it at a place, and the uniforms it reads. */
+export interface Air { parts: string; uniforms: Record<string, IUniform> }
+const CORNER_AIR = (): Air => ({
+  parts: /* glsl */ `${FIELD_READ} ${KEY}
+      vec3 airAt(vec3 at) {
+        vec3 m = texture(field0, fieldAt(at)).rgb * smoothstep(52.0, 40.0, at.y);
+        // The lamp's own cone, cut by whatever hangs or stands in it.
+        vec3 kt = keyAt - at; float k2 = dot(kt, kt), kd = kt.y / sqrt(k2);
+        if (kd > 0.24 && k2 < 300.0) m += keyColor * kd * smoothstep(0.24, 0.42, kd) / (12.566 * max(k2, 0.25)) * keyOpen(at, 1);
+        return m * exp(-max(at.y, 0.0) / 34.0);
+      }`,
+  uniforms: { field0: shared.field0, field1: shared.field1, field2: shared.field2, keyAt: shared.keyAt, keyColor: shared.keyColor, toKey: shared.toKey, keyStill: shared.keyStill, keyMoving: shared.keyMoving },
+});
 
 /** From the bare picture to what a camera would have caught: shadow in corners, air that glows near signs, light that bleeds in the lens. */
 export class Finish {
@@ -20,7 +34,7 @@ export class Finish {
   private readonly add;
   private readonly show;
 
-  constructor(renderer: WebGLRenderer) {
+  constructor(renderer: WebGLRenderer, air = CORNER_AIR()) {
     this.renderer = renderer;
     this.press = new Press(renderer);
     this.picture.depthTexture!.minFilter = this.picture.depthTexture!.magFilter = NearestFilter;
@@ -28,7 +42,7 @@ export class Finish {
       uniform sampler2D depth; uniform mat4 back; uniform vec3 eye, ahead; uniform float seconds, near, far, tall;
       vec3 place(vec2 at, float d) { vec4 p = back * vec4(vec3(at, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       float deep(float d) { return near * far / (far - d * (far - near)); }`;
-    this.look = Press.shader(/* glsl */ `out vec4 o; ${place} ${FIELD_READ} ${KEY}
+    this.look = Press.shader(/* glsl */ `out vec4 o; ${place} ${air.parts}
       float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       void main() {
         float d = textureLod(depth, u, 0.0).r;
@@ -57,16 +71,11 @@ export class Finish {
         for (int i = 0; i < 26; i++) {
           float t = (float(i) + turn) / 26.0, s = len * t * t, ds = s - was; was = s;
           vec3 at = eye + ray * s;
-          float thick = 0.0036 * exp(-max(at.y, 0.0) / 34.0);
-          vec3 m = texture(field0, fieldAt(at)).rgb * smoothstep(52.0, 40.0, at.y);
-          // The lamp's own cone, cut by whatever hangs or stands in it.
-          vec3 kt = keyAt - at; float k2 = dot(kt, kt), kd = kt.y / sqrt(k2);
-          if (kd > 0.24 && k2 < 300.0) m += keyColor * kd * smoothstep(0.24, 0.42, kd) / (12.566 * max(k2, 0.25)) * keyOpen(at, 1);
-          gone += thick * ds;
-          glow += m * thick * ds * exp(-gone);
+          gone += 0.0036 * exp(-max(at.y, 0.0) / 34.0) * ds;
+          glow += airAt(at) * 0.0036 * ds * exp(-gone);
         }
         o = vec4(glow * 1.5, 1.0 - shut);
-      }`, { ...this.eye, field0: shared.field0, field1: shared.field1, field2: shared.field2, keyAt: shared.keyAt, keyColor: shared.keyColor, toKey: shared.toKey, keyStill: shared.keyStill, keyMoving: shared.keyMoving });
+      }`, { ...this.eye, ...air.uniforms });
     this.blur = Press.shader(/* glsl */ `out vec4 o; ${place} uniform sampler2D from;
       void main() {
         vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, u, 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;
@@ -119,6 +128,13 @@ export class Finish {
         c += grain * 0.022 * (1.0 - 0.7 * dot(c, vec3(0.33)));
         o = vec4(c, 1.0);
       }`, { from: { value: this.whole.texture }, bleed: { value: this.steps[0].texture }, seconds: this.eye.seconds });
+  }
+
+  /** How often each pixel's edges are looked at: 0, 4 or 8. */
+  smooth(samples: number): void {
+    if (this.picture.samples === samples) return;
+    this.picture.samples = samples;
+    this.picture.dispose();
   }
 
   resize(width: number, height: number): void {

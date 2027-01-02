@@ -1,5 +1,5 @@
 /**
- * Which keepsakes you have, kept in this browser, and in the page's database where there is one, so that two computers
+ * Which keepsakes you have, and which calls you heard, kept in this browser, and in the page's database where there is one, so that two computers
  * know the same. Both lists are put together, and nothing that was found is lost again, except when you start over.
  */
 
@@ -19,20 +19,22 @@ export function joined(a: Kept, b: Kept): Kept {
 }
 
 export class Keepsakes {
+  private readonly key: string;
   private kept: Kept = { since: 0, ids: [] };
   private doc: Promise<Doc | null>;
   private saving = 0;
   /** Another computer knew more. */
   onMore: (ids: readonly string[]) => void = () => {};
 
-  constructor() {
+  constructor(key = KEY, path = PATH) {
+    this.key = key;
     try {
-      const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+      const kept: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
       if (proper(kept)) this.kept = kept;
     } catch {
       // No storage in this frame, so they last until the page closes.
     }
-    this.doc = claude?.use('db').then((d) => d?.doc(PATH) ?? null).catch(() => null) ?? Promise.resolve(null);
+    this.doc = claude?.use('db').then((d) => d?.doc(path) ?? null).catch(() => null) ?? Promise.resolve(null);
     void this.fetch();
   }
 
@@ -53,7 +55,7 @@ export class Keepsakes {
 
   private keep(): void {
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.kept));
+      localStorage.setItem(this.key, JSON.stringify(this.kept));
     } catch {
       // See above.
     }
@@ -71,7 +73,7 @@ export class Keepsakes {
       if (both.since === this.kept.since && both.ids.length === this.kept.ids.length) return;
       this.kept = { since: both.since, ids: [...both.ids] };
       this.onMore(this.kept.ids);
-      localStorage.setItem(KEY, JSON.stringify(this.kept));
+      localStorage.setItem(this.key, JSON.stringify(this.kept));
     } catch {
       // Without the database this computer knows its own.
     }

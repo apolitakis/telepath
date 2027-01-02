@@ -10,7 +10,8 @@ FAR = 0.08
 LEAVES = (4, 0.09, 3.3)                         # from afar: one leaf in eleven, larger
 OFF = 0.05
 GAP = 2
-SCALE = {'bark': 0.55, 'twig': 0.25, 'leaf': 0.55, 'grate': 0.8, 'soil': 0.7, 'post': 0.8, 'rope': 0.9, 'wire': 0.4, 'bulb': 0.5, 'tag': 2.0}
+SCALE = {'bark': 2.3, 'bough': 0.9, 'twig': 0.25,   # people stand a hand away from the trunk
+          'leaf': 0.55, 'grate': 0.8, 'soil': 0.7, 'post': 0.8, 'rope': 0.9, 'wire': 0.4, 'bulb': 0.5, 'tag': 2.0}
 
 
 def limb(p, d, n, step, rng, wild, up):
@@ -40,7 +41,7 @@ def build(w):
         step = size / n
         path = limb(p, d, n, step, rng, [0.10, 0.16, 0.24][depth], [0.045, 0.05, 0.03][depth])
         r0 = [0.034, 0.014, 0.0055][depth]
-        w.tube('bark' if depth == 0 else 'twig', path, np.linspace(r0, r0 * 0.30, len(path)), [12, 7, 4][depth], caps=False)
+        w.tube('bough' if depth == 0 else 'twig', path, np.linspace(r0, r0 * 0.30, len(path)), [12, 7, 4][depth], caps=False)
         if depth == 0:
             boughs.append(path)
         if depth == 2:
@@ -137,11 +138,23 @@ def age(s, lamps):
     from type import write
     a.basics(s)
     y = s.P[:, 1]
-    b = s.of('bark') + s.of('twig')
-    crack = s.noise(0.010, 3, 4, stretch=(1, 0.22, 1))
-    s.lay(b, np.array([0.085, 0.066, 0.050]) * (0.55 + 0.9 * crack)[:, None], 0.85)
-    s.high += s.of('bark') * (crack - 0.5) * 0.010
-    s.lay(s.of('bark') * step(0.56, 0.66, s.noise(0.05, 4, 4)) * 0.7, (0.14, 0.15, 0.12), 0.9)
+    trunk, wood = s.of('bark'), s.of('bark') + s.of('bough')
+    b = wood + s.of('twig')
+    # Bark of an old camphor: furrows that run up and split around long plates, cracks across the plates, and fibers
+    wander = (s.noise(0.05, 31, 3) - 0.5)[:, None] * np.array([0.016, 0, 0.016])
+    at = (s.P + wander).astype(np.float32)
+    lines = np.abs(s.noise(0.021, 3, 3, stretch=(1, 4.5, 1), at=at) - 0.5) * 2
+    small = np.abs(s.noise(0.009, 5, 3, stretch=(1, 3.0, 1), at=at) - 0.5) * 2
+    across = np.abs(s.noise(0.016, 7, 2, stretch=(1.6, 1, 1.6), at=at) - 0.5) * 2
+    plate = step(0.03, 0.26, lines) * (0.72 + 0.28 * step(0.02, 0.2, small)) * (0.84 + 0.16 * step(0.01, 0.1, across))
+    fiber, grain = s.noise(0.0026, 8, 3, stretch=(1, 7, 1)), s.noise(0.0016, 9, 2)
+    tone = s.noise(0.09, 10, 3)
+    s.lay(b, np.array([0.092, 0.070, 0.052]) * ((0.22 + 0.95 * plate) * (0.62 + 0.5 * fiber + 0.25 * grain) * (0.75 + 0.5 * tone))[:, None], 0.88)
+    s.high += wood * (trunk * 0.0042 + (1 - trunk) * 0.0016) * (plate - 0.6) + wood * ((fiber - 0.5) * 0.0011 + (grain - 0.5) * 0.0004)
+    # Lichen sits on the plates in round patches, moss low down in the furrows
+    spots = step(0.57, 0.62, s.noise(0.035, 4, 4)) * step(0.35, 0.8, plate)
+    s.lay(wood * spots * 0.75, np.array([0.17, 0.19, 0.15]) * (0.7 + 0.6 * grain)[:, None], 0.95)
+    s.lay(trunk * (1 - plate) * step(1.1, 0.1, y) * 0.7, (0.045, 0.060, 0.022), 0.97)
     leaf = s.of('leaf')
     tone = s.noise(0.10, 5, 2)
     s.lay(leaf, np.array([0.030, 0.062, 0.022])[None] * (0.6 + 0.9 * tone)[:, None], 0.38)

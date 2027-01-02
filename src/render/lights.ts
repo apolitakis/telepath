@@ -108,7 +108,7 @@ export class Lights {
           if (vLit > 0.5) r = max(r, distance(cameraPosition, world) * 0.0011);
           vPlace = world + vec3(position.x * r * c, position.y * r, -position.x * r * s);
           vNormal = vec3(s, 0.0, c);
-          gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         uniform vec4 walk;

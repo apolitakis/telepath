@@ -51,7 +51,7 @@ export function cityWater(area: Area): Mesh {
   g.translate(0, WATER, 0);
   const mesh = new Mesh(g, new ShaderMaterial({
     uniformsGroups: [sharedBlock], uniforms: { ...nightUniforms, shores: { value: shoreChart() } }, defines: { MILE: 1 },
-    vertexShader: 'varying vec3 vPlace; void main() { vPlace = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'varying vec3 vPlace; void main() { vPlace = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0); }',
     fragmentShader: /* glsl */ `
       uniform sampler2D shores;
       varying vec3 vPlace;

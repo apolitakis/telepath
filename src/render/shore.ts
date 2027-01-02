@@ -203,7 +203,7 @@ function surface(uniforms: Record<string, IUniform>, flat: boolean): ShaderMater
         #endif
         vec4 w = place * vec4(position, 1.0);
         vWorld = w.xyz; vN = mat3(place) * normal; vAlong = along; vPaint = paint;
-        gl_Position = projectionMatrix * viewMatrix * w;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${base(true)}
       in vec3 vWorld, vN; in vec2 vAlong; flat in vec4 vPaint;
@@ -282,10 +282,10 @@ function glowing(uniforms: Record<string, IUniform>): ShaderMaterial {
       out vec3 vWorld; flat out vec3 vHue; flat out float vFaint;
       void main() {
         vWorld = position;
-        vec4 at = viewMatrix * vec4(position, 1.0);
+        vec3 at = mat3(viewMatrix) * (position - cameraPosition);
         // A step toward the eye, so a lamp isn't cut in half by what it hangs on.
-        float far = length(at.xyz);
-        gl_Position = projectionMatrix * vec4(at.xyz * (1.0 - min(0.6 / far, 0.3)), 1.0);
+        float far = length(at);
+        gl_Position = projectionMatrix * vec4(at * (1.0 - min(0.6 / far, 0.3)), 1.0);
         float pixels = projectionMatrix[1][1] * 540.0, size = how.x * (1.0 + far / 420.0) * pixels / max(far, 1.0);
         gl_PointSize = clamp(size, 3.0, 110.0);
         vFaint = min(1.0, size / 2.0) * (how.x > 90.0 ? 0.0 : 1.0) * smoothstep(0.0, 4.0, far);
@@ -327,7 +327,7 @@ function streaks(uniforms: Record<string, IUniform>): ShaderMaterial {
         bool dry = up < 0.2 || high < 0.2 || shoreAt(shores, hit.xz) > -0.4;
         // Waves lean by a few degrees, so a lamp smears over a part of the view that hardly depends on how far it is.
         gl_PointSize = clamp(pixels * (0.045 + 0.10 * up / far) + how.x * pixels / max(all_, 1.0), 6.0, 150.0);
-        gl_Position = dry ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * vec4((viewMatrix * vec4(hit, 1.0)).xyz * (1.0 - min(0.4 / far, 0.2)), 1.0);
+        gl_Position = dry ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * vec4((mat3(viewMatrix) * to) * (1.0 - min(0.4 / far, 0.2)), 1.0);
         float mirror = 0.04 + 0.96 * pow(1.0 - clamp(up / far, 0.0, 1.0), 5.0), much = min(1.6, how.x * 340.0 / max(all_, 40.0));
         if (how.y > 0.0) much *= exp(-7.0 * fract(seconds / how.y + how.z)) * 1.6 + 0.04;
         vHue = vec4(hue.rgb * hue.rgb, much * mirror * mix(1.0, 0.4, wetOn));
@@ -356,7 +356,7 @@ function beams(uniforms: Record<string, IUniform>): InstancedMesh {
     glslVersion: GLSL3, uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2,
     vertexShader: /* glsl */ `
       out vec3 vWorld, vN; out float vFar;
-      void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vWorld = w.xyz; vN = mat3(instanceMatrix) * normal; vFar = abs(position.x) / ${long.toFixed(1)}; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vWorld = w.xyz; vN = mat3(instanceMatrix) * normal; vFar = abs(position.x) / ${long.toFixed(1)}; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }`,
     fragmentShader: /* glsl */ `${base(true)}
       in vec3 vWorld, vN; in float vFar;
       void main() {

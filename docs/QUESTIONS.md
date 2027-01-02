@@ -2,6 +2,9 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Do the names fit: Mako for the friend, Hale for the government, Iris for the senior mage, Hato for the side content, hue for the magic and Afterglow for the group?** Default: yes
+- **Do the callers talk too much?** Default: everyday calls rest for one to four minutes each, and small talk waits until nothing has happened for a minute
+- **Knots and feet, or miles an hour?** Default: knots and feet, as in a cockpit
 - **Should you be able to break a tower's window and land in the room behind it?** Default: no, the glass holds. The rooms are furnished now, so it's within reach
 - **Does the day belong in the game, or should it always be night?** Default: a day of 24 minutes that starts at night. Night with Day/Night Cycle off keeps it dark
 - **Are the medal times of the time trials fair, and which trial do you like best?** Default: gold is 15% slower than a pilot who makes no mistakes, and all eight stay

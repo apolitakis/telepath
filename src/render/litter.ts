@@ -101,7 +101,7 @@ export function hard(color: number, rough: number, metal: number): ShaderMateria
         vec4 p = to * vec4(position, 1.0);
         vPlace = p.xyz;
         vNormal = mat3(to) * normal;
-        gl_Position = projectionMatrix * viewMatrix * p;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p.xyz - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 tint;
@@ -187,7 +187,7 @@ export class Holes {
           vFacing = normalize(mat3(instanceMatrix) * vec3(0.0, 0.0, 1.0));
           vAt = position.xy * 2.0;
           vHow = how;
-          gl_Position = projectionMatrix * viewMatrix * p;
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p.xyz - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vPlace, vRight, vUp, vFacing;
@@ -293,7 +293,7 @@ export class Puffs {
           float size = length(instanceMatrix[0].xyz);
           vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
           vPlace = at + (right * position.x + up * position.y) * size;
-          gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
         varying vec2 vAt, vHow;

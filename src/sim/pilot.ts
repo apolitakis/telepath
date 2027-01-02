@@ -1,4 +1,5 @@
 import type { Air } from './flight.ts';
+import type { Grown } from './growth.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { atan2, clamp, cos, length, length3, sin } from './math.ts';
 import { movePlayer, newPlayer, PLAIN, type Player } from './player.ts';
@@ -98,15 +99,15 @@ function turnTo(from: number, to: number, rate: number): number {
   return from + clamp(wrap(to - from), -rate / 60, rate / 60);
 }
 
-/** Flies on for so many ticks. Ends at the last gate, or when time is long up. */
-export function pilot(space: Space, air: Air, q: Pilot, ticks: number): void {
+/** Flies on for so many ticks, as strong as `grown` says. Ends at the last gate, or when time is long up. */
+export function pilot(space: Space, air: Air, q: Pilot, ticks: number, grown: Grown = PLAIN.grown): void {
   const { run, p } = q;
   for (let i = 0; i < ticks && !q.over; i++) {
     const from = { x: p.x, y: p.y, z: p.z };
     const input = run.phase === 'go' ? steer(space, q) : { moveX: 0, moveY: 0, yaw: p.yaw, pitch: 0, buttons: 0 };
     if (run.phase === 'go') {
       if ((run.t - 1) % KEEP === 0) q.track.push(p.x, p.y, p.z, p.yaw, p.pitch);
-      movePlayer(space, p, input, PLAIN, () => {}, air);
+      movePlayer(space, p, input, { ...PLAIN, grown }, () => {}, air);
     }
     stepRun(run, p, from, 1, () => {});
     if (run.phase === 'done' || run.phase === 'lost') q.over = true;

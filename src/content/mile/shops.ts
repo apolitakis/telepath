@@ -1,6 +1,7 @@
 import { beside, COMMON } from './affinity.ts';
 import { frontsOf, onSide } from './fronts.ts';
 import { CITY_DISTRICTS } from '../city/districts.ts';
+import { LEANING } from '../city/sidewalks.ts';
 import { mile, type House, type Mile, type Quarter } from './plan.ts';
 import { whole } from './steps.ts';
 import { dice } from './tower.ts';
@@ -154,12 +155,12 @@ export function* fill({ houses, props }: Pick<Mile, 'houses' | 'props'>): Genera
 
 /** What leans on the walls and came first: nobody opens a shop behind a row of vending machines. */
 function atWalls(props: Mile['props']): (x: number, z: number) => boolean {
-  const at = new Map<string, [number, number][]>();
-  for (const { file, at: [x, , z] } of props) if (file === 'vending' || file === 'capsules' || file === 'newsrack' || file === 'tub') {
+  const at = new Map<string, [number, number, number][]>();
+  for (const { file, at: [x, , z] } of props) if (LEANING.has(file)) {
     const key = `${Math.floor(x / 4)} ${Math.floor(z / 4)}`;
-    at.set(key, [...(at.get(key) ?? []), [x, z]]);
+    at.set(key, [...(at.get(key) ?? []), [x, z, LEANING.get(file)!]]);
   }
-  return (x, z) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => (at.get(`${Math.floor(x / 4) + i} ${Math.floor(z / 4) + j}`) ?? []).some(([a, b]) => Math.hypot(a - x, b - z) < 1.9)));
+  return (x, z) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => (at.get(`${Math.floor(x / 4) + i} ${Math.floor(z / 4) + j}`) ?? []).some(([a, b, far]) => Math.hypot(a - x, b - z) < far)));
 }
 
 /** Three of five towers in the money quarter have a hall of glass instead of shops. */

@@ -3,6 +3,7 @@ import { ALONG, AW, CW, placed, ROAD } from '../district.ts';
 import { TOWERS } from '../district-city.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
+import { itemOf, stands } from '../city/sidewalks.ts';
 import { placeOf, solidsOf, themeOf, type Theme } from './places.ts';
 import type { Landed, Stop } from '../traffic.ts';
 import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
@@ -180,6 +181,9 @@ function ridgeOf({ x0, z0, x1, z1, top, ridge }: House): Box[] {
 const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
   vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 1.4, -2.35, 2.35], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], van: [0.76, 1.98, -1.72, 1.74], kei: [0.7, 1.5, -1.64, 1.66], coupe: [0.87, 1.2, -2.2, 2.2], bags: [0.5, 0.7, 0, 0.9], newsrack: [0.45, 1.25, 0, 0.5],
   hydrant: [0.21, 0.86, -0.18, 0.18], bin: [0.25, 1, -0.25, 0.25], bicycle: [0.28, 1.06, -0.87, 0.87], tree: [0.2, 4, -0.2, 0.2], postbox: [0.24, 1.37, -0.21, 0.24], gas: [0.5, 1.98, 0, 0.41], battery: [0.63, 2.16, 0, 1.16],
+  newsboxes: [0.62, 1.15, -0.24, 0.2], parkmeter: [0.2, 1.45, -0.1, 0.1], busstop: [0.6, 2.35, -0.26, 0.34], steamstack: [0.62, 2.36, -0.62, 0.43], charger: [0.42, 1.66, -0.26, 0.26], lockers: [0.75, 1.85, 0, 0.98],
+  canbin: [0.37, 1.12, 0, 0.62], tyres: [1.15, 2.07, 0, 0.6], umbrellarack: [0.64, 1.5, -0.26, 0.18], menuboard: [0.45, 1.2, -0.3, 0.28], jizo: [0.36, 0.95, -0.28, 0.28], ashcans: [0.75, 0.72, -0.3, 0.25],
+  reel: [0.85, 0.95, -0.45, 0.5], shrine: [0.55, 1.71, -0.48, 0.45], bollard: [0.12, 0.88, -0.12, 0.12],
   streetlamp: [0.1, 7, -0.1, 0.1], signal: [0.11, 5.9, -0.11, 0.11], barrier: [0.95, 1, -0.3, 0.3], cone: [0.18, 0.7, -0.18, 0.18], capsules: [0.51, 1.44, 0, 0.5], bench: [0.9, 0.48, -0.3, 0.3], booth: [0.48, 2.32, -0.48, 0.48], tub: [0.6, 0.55, -0.3, 0.3], crate: [0.3, 0.3, -0.2, 0.2],
 };
 function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
@@ -191,10 +195,12 @@ function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {
   return [box(Math.min(ax, bx), y, Math.min(az, bz), Math.max(ax, bx), y + h, Math.max(az, bz), 'metal', { hidden: true, clear: true })];
 }
 
+/** Which district's sidewalks the quarters of the mile have. */
+const LIKE: Record<Quarter, DistrictId> = { money: 'finance', homes: 'mid', old: 'neon', works: 'works' };
 const LIGHTS = [0xffd2a0, 0xffe6cc, 0xffdab0, 0xdbe8ff];
 
 /** Everything along one side of a street, from one crossing to the next. `ax` goes along the street. */
-export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Street, side: -1 | 1, way: 'ns' | 'ew', from: number, to: number, seed: number, color = LIGHTS[seed % 4]): void {
+export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s: Street, side: -1 | 1, way: 'ns' | 'ew', from: number, to: number, seed: number, kind: DistrictId, color = LIGHTS[seed % 4]): void {
   const at = (along: number, off: number): [number, number] => (way === 'ns' ? [s.at + side * off, along] : [along, s.at + side * off]);
   /** The turn of something that looks at the road. */
   const road = way === 'ns' ? (side < 0 ? 90 : -90) : side < 0 ? 0 : 180;
@@ -224,9 +230,12 @@ export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s
   for (let a = from + 5; a < to - 4; a += 5 + rnd() * 13) {
     const k = rnd();
     if (k < 0.5) {
-      const some = (['hydrant', 'bin', 'postbox', 'bin', 'booth'] as const)[Math.floor(rnd() * 5)];
-      const file = narrow && some === 'booth' ? 'postbox' : some;
-      if (take(a, 0.7)) put(file, a, edge + (file === 'booth' ? 0.4 : 0.15), file === 'booth' ? road + 180 : road);
+      let file = stands(kind, 'curb', rnd());
+      if (narrow && itemOf(file).house + itemOf(file).road > 0.5) file = 'postbox';
+      const { wide, road: front, turned, most = 1 } = itemOf(file);
+      // Bollards and cones come in rows, and the place says how many.
+      const many = Math.min(most, 1 + (Math.floor(a * 7) % 3));
+      if (take(a, 0.3 + (wide * many) / 2)) for (let i = 0; i < many; i++) put(file, a + (i - (many - 1) / 2) * (wide + (most > 1 ? 0.9 : 0)), edge - 0.1 + Math.max(0.2, front), turned ? road + 180 : road);
     } else if (k < 0.72) {
       const many = 2 + Math.floor(rnd() * 4);
       // Side by side with a wheel to the curb, or one behind the other along it.
@@ -236,9 +245,11 @@ export function curb(out: { lamps: Lamp[]; props: Prop[] }, rnd: () => number, s
         else if (i * 1.9 < many * 0.8 + 0.6) put(file, a + (i - 0.5) * 1.9, edge + 0.06, road + 90 + lean / 4);
       }
     } else {
-      const many = 1 + Math.floor(rnd() * 3);
-      const file = (['vending', 'vending', 'capsules', 'newsrack', 'tub'] as const)[Math.floor(rnd() * 5)];
-      for (let i = 0; i < many; i++) put(file, a + i * 1.06, wall, road);
+      const three = 1 + Math.floor(rnd() * 3);
+      let file = stands(kind, 'wall', rnd());
+      if (narrow && itemOf(file).house + itemOf(file).road > 0.8) file = 'tub';
+      const { wide, house, turned, most = 1 } = itemOf(file);
+      for (let i = 0; i < Math.min(three, most); i++) put(file, a + i * wide, wall - house, turned ? road + 180 : road);
     }
   }
 }
@@ -331,7 +342,7 @@ function lay(): Mile {
       const inner = s.at === 0 && Math.abs(from + to) < INNER * 2;
       if (inner) { if (from > 0) from = way === 'ns' ? 62 : 74; else to = way === 'ns' ? -62 : -74; }
       for (const side of [-1, 1] as const) {
-        curb(furniture, rnd, s, side, way, from, to, i * 3 + k + side);
+        curb(furniture, rnd, s, side, way, from, to, i * 3 + k + side, LIKE[quarterAt(way === 'ns' ? s.at : (from + to) / 2, way === 'ns' ? (from + to) / 2 : s.at, height(way === 'ns' ? s.at : (from + to) / 2, way === 'ns' ? (from + to) / 2 : s.at))]);
         parkAlong(cars, parks, s, side, way, from, to);
       }
     }

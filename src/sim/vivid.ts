@@ -140,7 +140,7 @@ function strikeOut(w: World, hit: readonly Person[]): void {
 const chest = (p: Person): number => p.y + (p.kind.flies ? 0 : p.down ? 0.3 : 1.2);
 function stepArcs(w: World): void {
   const { jump, bang } = w.growth.now;
-  for (const arc of [...w.powers.arcs]) {
+  for (const arc of w.powers.arcs.slice()) {
     if (--arc.t > 0) continue;
     const p = w.people[arc.from - 1];
     let next: Person | null = null, best = jump;

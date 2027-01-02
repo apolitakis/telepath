@@ -175,13 +175,15 @@ for (const part of parts) {
       const at = was!.plain.slice(i, i + 3) as P3, ok = holds(at);
       list.plain.push(...(ok ? at : [NaN, NaN, NaN]));
       if (ok) all.push({ at, stat: s });
-      ok ? kept++ : moved++;
+      if (ok) kept++;
+      else moved++;
     }
     for (const r of was?.rare ?? []) {
       const ok = holds(r.at);
       list.rare.push(ok ? r : { at: [NaN, NaN, NaN] });
       if (ok) all.push({ at: r.at, stat: s });
-      ok ? kept++ : moved++;
+      if (ok) kept++;
+      else moved++;
     }
   }
 }

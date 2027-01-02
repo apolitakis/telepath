@@ -1475,6 +1475,7 @@ function frame(now: number): void {
     trains: running && where === 'crossing' ? trainsNear(world.sky + world.tick * DT, ex, ez, world.aboard) : [],
     cars: running && world.place.streets ? carsNear(world.street.time, ex, world.player.y, ez) : [],
     crossing: running && world.place.streets ? { time: world.street.time, ...walkAt(world.street.time), speakers: speakersNear(ex, ez) } : null,
+    relics: running && !racing(world) ? keepsakesNear(world, 26) : [],
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
   if (running && !options.manual) clip.keep(now, view.canvas, strip);

@@ -448,7 +448,7 @@ function pass(w: World): void {
     hit(w, o, { hurt: 24 * now.blow, daze: 50, dx: me.vx / fast, dz: me.vz / fast, by: PLAYER });
     unhelm(w, o);
     if (!o.down || o.limp) fling(w, o, me.vx * 0.35 + (x / l) * 4, 4.5, me.vz * 0.35 + (z / l) * 4);
-    tell(w, 'ram', 1, o.x, o.y + 1.1, o.z, o.id, 14);
+    tell(w, 'plow', 1, o.x, o.y + 1.1, o.z, o.id, 14);
     awe(w, 0.5, o.id);
   }
   if (!moves.has('skim') || w.tick % 6 !== 0 || fast < 12) return;

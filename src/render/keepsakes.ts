@@ -48,7 +48,7 @@ function awake(from: ShaderMaterial, tone: Tone): ShaderMaterial {
   const { side, alphaToCoverage, defines, uniformsGroups, uniforms, vertexShader, fragmentShader } = from;
   return new ShaderMaterial({
     side, alphaToCoverage, defines: { ...defines }, uniformsGroups, uniforms: { ...uniforms, struck: { value: tone.main.clone() } }, vertexShader,
-    fragmentShader: fragmentShader.replace(/c \+= struck \* \(.*\);/, 'c += color * 0.34 + struck * 0.30 * pow(1.0 - max(0.0, dot(n, look)), 3.0);'),
+    fragmentShader: fragmentShader.replace(/c \+= struck \* \(.*\);/, 'c += color * 0.13 + struck * 0.26 * pow(1.0 - max(0.0, dot(n, look)), 3.0);'),
   });
 }
 
@@ -110,7 +110,6 @@ export class Tokens {
     const p = w.player;
     for (const o of w.happened) {
       const at = a.set(o.x, o.y, o.z).clone();
-      const near = (): KeepsakeKind => { const n = w.meeting.near.toSorted((i, j) => Math.hypot(i.x - o.x, i.z - o.z) - Math.hypot(j.x - o.x, j.z - o.z))[0]; return n ? kindOf(n.keepsake.id) : 'focus'; };
       if (o.what === 'shard') {
         for (let i = 0; i < 420 * this.sparks.much; i++) this.sparks.add(a.copy(at).add(c.set(chance(-0.4, 0.4), chance(-0.4, 0.4), chance(-0.4, 0.4))), b.copy(c).multiplyScalar(chance(2, 15)).setY(b.y + chance(0, 3)), chance(...SPLINTER.life), ICE, SPLINTER, p.y, undefined, 0, chance(0.5, 1.8));
         this.burst(at, 700, 9, TONES.force, p.y);
@@ -119,7 +118,21 @@ export class Tokens {
       } else if (o.what === 'kite' || o.what === 'hop') {
         this.burst(at, 260, 5, TONES[o.what === 'kite' ? 'reach' : 'tempo'], -99);
       } else if (o.what === 'drawn') {
-        this.burst(at, 240, 4, TONES[near()], -99);
+        this.burst(at, 240, 4, TONES[(o.of ?? 'focus') as KeepsakeKind], -99);
+      } else if (o.what === 'plow') {
+        this.burst(at, 700, 12, TONES.extra, p.y);
+        casts.light(at, TONES.extra.main, 1.2, 8, 0.3);
+        relight(at, 8);
+      } else if (o.what === 'refund') {
+        // It comes from where it was lost, and into you.
+        for (let i = Math.min(260, 40 + o.how * 900) * this.sparks.much; i > 0; i--) {
+          c.set(chance(-0.5, 0.5), chance(-0.5, 0.5), chance(-0.5, 0.5)).add(at);
+          this.sparks.add(c, b.set(p.x, p.y + 1.2, p.z).sub(c).multiplyScalar(chance(1.8, 3.4)).add(size.set(p.vx, p.vy, p.vz)), chance(0.25, 0.5), this.pick(TONES.focus), SHOT, -99);
+        }
+      } else if (o.what === 'unready') {
+        // A hand that is raised for nothing.
+        b.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
+        for (let i = 60 * this.sparks.much; i > 0; i--) this.sparks.add(a.copy(at).addScaledVector(b, 0.7).add(c.set(chance(-0.3, 0.3), chance(-0.35, 0.1), chance(-0.3, 0.3))), size.set(chance(-0.6, 0.6), chance(-0.4, 0.5), chance(-0.6, 0.6)), chance(0.3, 0.8), this.pick(TONES.tempo), LOOSE, p.y);
       } else if (o.what === 'keepsake' && w.meeting.last) {
         const t = TONES[kindOf(w.meeting.last.id)], grand = o.how >= 2;
         const from = new Vector3(p.x, p.y + 1, p.z);

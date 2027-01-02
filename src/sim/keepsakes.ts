@@ -131,7 +131,7 @@ export function meetKeepsakes(w: World, input: InputFrame): void {
     const at = settled(w, k, spot);
     m.near.push({ keepsake: k, phase: 'rest', t: 0, x: at.x, y: at.y, z: at.z, along: 0, held: 0, spot: 0, from: at, cracks: 0 });
   }
-  for (const n of [...m.near]) {
+  for (const n of m.near.slice()) {
     n.t++;
     const away = length3(n.x - me.x, n.y - me.y - 0.95, n.z - me.z);
     if (n.phase === 'drawn') {
@@ -152,6 +152,7 @@ export function meetKeepsakes(w: World, input: InputFrame): void {
     if (!caught) continue;
     Object.assign(n, { phase: 'drawn', t: 0, from: { x: n.x, y: n.y, z: n.z } });
     tell(w, 'drawn', 1, n.x, n.y, n.z, PLAYER);
+    w.happened[w.happened.length - 1].of = kindOf(n.keepsake.id);
   }
 }
 
@@ -232,6 +233,7 @@ function have(w: World, n: Near): void {
   // And it gives you some breath back.
   me.lift = Math.min(1, me.lift + (isRare(n.keepsake.id) || moves.length > 0 ? 1 : 0.2));
   tell(w, 'keepsake', kindOf(n.keepsake.id) === 'extra' ? 2 : moves.length > 0 ? 3 : STATS.some((s) => g.level[s] > before[s]) ? 1 : 0, n.keepsake.on ? me.x : n.keepsake.x, n.keepsake.on ? me.y + 1 : n.keepsake.y, n.keepsake.on ? me.z : n.keepsake.z, PLAYER);
+  w.happened[w.happened.length - 1].of = kindOf(n.keepsake.id);
 }
 
 /** What the small map shows: whatever is hidden within so many meters, and where it is right now. */

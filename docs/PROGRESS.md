@@ -10,6 +10,8 @@
 
 **Also new:** flying, seen from behind: `src/sim/flight.ts` holds the rules, `src/app/behind.ts` the camera and how far you lean, `src/app/steer.ts` what left and right do, `src/render/flier.ts` how the body holds itself, `wake.ts` and `wind.ts` what the air does, `src/audio/gale.ts` the wind. Jump in the air takes off. One roof can be landed on, `src/content/skydeck.ts` and `src/render/dress/skydeck.ts`, with air light of its own (`high` in `src/content/area.ts`). Before it: a demonstration that plays every power of every system by itself, from the title, the page of powers or `?demo=mirage` (`src/content/demo.ts`, `src/app/demo.ts`). Before it: Alex's second round of notes: Esc closes the menu, a smooth crouch, hands that press on the edge in a climb, smooth edges before the haze (`src/render/finish.ts`, `night-air.ts`), plants in earth (`src/render/dress/green.ts`) and notes with clips (`src/app/clip.ts`). Before it: a second map, the crossing: 136 by 112 meters, a skyscraper on every corner, four levels that each join all corners (`src/content/district.ts`, and More than one map in `docs/NIGHT.md`). Before it: the rooftop where the powers are taught (`src/content/roof.ts`), smoke as volumes, a GIF of the last five seconds on P, a frame counter, songs on M. All six lessons are played by a script in `tests/lessons.test.ts`
 
+**Landmarks:** six towers drawn from real ones, with lobbies, a club, a garden and a hall in the sky, on a viewer page of their own. None is in the game yet, Alex picks. How they're made and what bringing one in takes: `docs/LANDMARKS.md`
+
 **Color:** what flies off your hands is what people gave away. Burst and Stream are on from the start, every power throws out neon sparks, and what it hits has its own colors back for a while. The idea, the code and six powers that could follow: `docs/VIVID.md`
 
 **Broken ground:** a hard landing cracks streets, roofs, curbs and walls, with depth, and chunks that stay. `src/render/fracture.ts` breaks the slab, `crater-paint.ts` draws it, `craters.ts` decides which surfaces it touches. Round 22 in `docs/IDEAS.md`. In `tools/play.ts`, `raise 60` lifts you for a fall
@@ -33,6 +35,8 @@
 **The page Alex plays:** https://claude.ai/artifact/VFVREdrskreBsbbYVEhw3M, private to Alex. Always update the same one.
 
 **The proposal:** https://claude.ai/artifact/KTwor1BGHwhL2iufMJ8CMt, private to Alex. It names Borrow as the system, sketches a first mission and picks Unreal 5.9 for the 5090.
+
+**The page with the landmarks:** https://claude.ai/artifact/1oytYfJ23pCNrBVAzPUJsV, private to Alex. `node tools/landmarks/ship.ts` makes its files, and whoever works on the landmarks updates it.
 
 **The page Alex listens on:** https://claude.ai/artifact/Jw8WkVXR38HpMzho4C7Tc9, private to Alex. It has the songs, the guns in three places beside the old ones, minds and Spike in versions, see `docs/SOUND.md`.
 

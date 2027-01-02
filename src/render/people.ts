@@ -94,6 +94,13 @@ const LAP: Stance = { ...STAND, handR: [0.07, 1.06, -0.27], handL: [-0.08, 1.07,
 const DOZE: Stance = { ...LAP, lean: 0.06, nod: 0.62, hunch: 0.25 };
 const READS: Stance = { ...PHONE, lean: 0.02, handL: LAP.handL };
 const STRAP: Stance = { ...STAND, handR: [0.16, 1.74, -0.3], handL: [-0.26, 0.84, -0.05], lean: 0.03, nod: 0.05, hunch: 0.15, loose: 1 };
+/** At a window with a squeegee: across, a little lower, and back. */
+const WASH: Stance = { ...STAND, handR: [0, 0, 0], handL: [-0.2, 1.08, -0.34], lean: 0.1, nod: -0.12, hunch: 0.1, loose: 0.5 };
+function washes(id: number, seconds: number): Stance {
+  const t = seconds * 0.9 + id * 1.7, row = (t / Math.PI) % 5;
+  WASH.handR = [0.12 + 0.3 * Math.sin(t), 1.86 - row * 0.17, -0.44 + 0.05 * Math.cos(t * 2)];
+  return WASH;
+}
 /** How high the hips are on a seat, in meters. */
 const SEAT = 0.555;
 const chance = (n: number): number => { const k = Math.sin(n * 127.1 + 11.7) * 43758.5453; return k - Math.floor(k); };
@@ -266,6 +273,7 @@ class Body implements Shown {
       const { how } = p.rides;
       if (how === 'doze') return DOZE;
       if (how === 'strap') return STRAP;
+      if (how === 'wash') return washes(p.id, this.seconds);
       if (how === 'sit') return chance(p.id * 5 + p.since) < 0.45 ? READS : LAP;
     }
     if (p.aboard && rules !== 'fear' && rules !== 'grief') return this.mans === 'tank' ? STANCES.hatch : STANCES.door;

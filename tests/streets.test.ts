@@ -54,23 +54,22 @@ const corner = (seed: string): World => {
 test('people wait at the curb and then cross, and hardly anybody is hit', () => {
   const w = corner('zebra'), { from, many } = w.passers!;
   let [early, crossing, waiting, rams] = [0, 0, 0, 0];
-  for (let i = 0; i < TURN * 60 * 2; i++) {
+  /** In the way of a car, and not on the edge of the curb. */
+  const deep = (x: number, z: number): boolean => [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].every(([a, b]) => onRoad(x + a, z + b));
+  w.street.time = TURN - 1;
+  for (let i = 0; i < TURN * 60; i++) {
     step(w, NONE as never);
     rams += w.happened.filter((h) => h.what === 'ram').length;
     w.happened.length = 0;
-    if (i < TURN * 60 || i % 30) continue;
+    if (i % 30) continue;
     const t = w.street.time % TURN, { go } = walkAt(w.street.time);
     const crowd = w.people.slice(from, from + many).filter((p) => !p.gone && !p.down);
-    const road = crowd.filter((p) => onRoad(p.x, p.z)).length;
-    if (t > 4 && t < WALK.from) early = Math.max(early, road);
+    const road = crowd.filter((p) => deep(p.x, p.z)).length;
+    if (i > 900 && t < WALK.from) early = Math.max(early, road);
     if (t > WALK.from - 1 && t < WALK.from) waiting = Math.max(waiting, crowd.filter((p) => Math.hypot(p.vx, p.vz) < 0.1).length);
     if (!go && t > WALK.hurry) crossing = Math.max(crossing, road);
   }
-  console.log({ early, waiting, crossing, rams });
-  expect(waiting).toBeGreaterThan(12);
-  expect(crossing).toBeGreaterThan(8);
-  expect(early).toBeLessThan(4);
-  expect(rams).toBeLessThan(3);
+  expect({ waiting: waiting > 12, crossing: crossing > 8, early: early < 3, rams: rams < 3 }, JSON.stringify({ early, waiting, crossing, rams })).toEqual({ waiting: true, crossing: true, early: true, rams: true });
 });
 
 test('a car takes along whoever stands on it, and runs into whoever stands before it', () => {

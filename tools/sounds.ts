@@ -27,6 +27,7 @@ type Job =
   | { name: string; pour: 'own' | 'grief' }
   | { name: string; engine: 'patrol' | 'gunship' | 'tank' }
   | { name: string; train: 'platform' | 'inside' }
+  | { name: string; street: 'corner' | 'road' }
   | { name: string; song: SongName; level: number; from: number; bars: number };
 
 function wav(channels: Float32Array[]): Buffer {
@@ -61,6 +62,8 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
     const { Pouring } = (await load('/src/audio/vivid.ts')) as typeof import('../src/audio/vivid.ts');
     const { Engines } = (await load('/src/audio/engines.ts')) as typeof import('../src/audio/engines.ts');
     const { Rails } = (await load('/src/audio/rails.ts')) as typeof import('../src/audio/rails.ts');
+    const { Roads } = (await load('/src/audio/streets.ts')) as typeof import('../src/audio/streets.ts');
+    const { carsNear, speakersNear, walkAt } = (await load('/src/content/streets.ts')) as typeof import('../src/content/streets.ts');
     const { LEG, trainsNear } = (await load('/src/content/rail.ts')) as typeof import('../src/content/rail.ts');
     const { setRandom } = (await load('/src/audio/synth.ts')) as typeof import('../src/audio/synth.ts');
     const { loadSamples } = (await load('/src/audio/samples.ts')) as typeof import('../src/audio/samples.ts');
@@ -101,6 +104,14 @@ async function render(page: Page, job: Job): Promise<Float32Array[]> {
       // Twelve meters off to the right, with its siren if it has one.
       seconds = 5;
       play = (m) => new Engines(m).update([{ id: 1, kind: job.engine, x: 12, y: 2, z: 0, hard: 0.4, siren: job.engine === 'patrol' }], { x: 0, y: 0, z: 0, yaw: 0 }, 1);
+    } else if ('street' in job) {
+      // At a corner from amber to green again, or in the middle of the road while cars come.
+      const from = job.street === 'corner' ? 28 : 120, ears = job.street === 'corner' ? { x: 139, y: 1.6, z: 139, yaw: 0.7 } : { x: 132.3, y: 1.6, z: 190, yaw: Math.PI };
+      seconds = job.street === 'corner' ? 44 : 14;
+      play = (m) => {
+        const roads = new Roads(m);
+        during = (time, dt) => roads.update(carsNear(from + time, ears.x, 0, ears.z), { time: from + time, ...walkAt(from + time), speakers: speakersNear(ears.x, ears.z) }, ears, dt);
+      };
     } else if ('train' in job) {
       // From the platform: one comes in, stands and leaves. From inside: on through a corner.
       const from = job.train === 'platform' ? LEG * 2 - 8 : 17, ears = { x: 0, y: 10.1, z: -132.5, yaw: 0 };
@@ -188,6 +199,7 @@ const jobs: Job[] = [
   ...[0, 1].map((dive) => ({ name: dive ? 'wings-dive' : 'wings-cruise', dive })),
   ...(['own', 'grief'] as const).map((pour) => ({ name: `pour-${pour}`, pour })),
   ...(['patrol', 'gunship', 'tank'] as const).map((engine) => ({ name: `engine-${engine}`, engine })),
+  ...(['corner', 'road'] as const).map((street) => ({ name: `street-${street}`, street })),
   ...(['platform', 'inside'] as const).map((train) => ({ name: `train-${train}`, train })),
   ...Object.entries(TRACKS).flatMap(([song, track]) => LEVELS.map((label, level) => ({
     name: `${song}-${level}-${label.toLowerCase()}`, song: song as SongName, level, ...(full ? { from: 0, bars: track.bars } : { from: 12, bars: 4 }),
@@ -197,7 +209,7 @@ const jobs: Job[] = [
 mkdirSync(OUT, { recursive: true });
 const [server, browser] = await Promise.all([serve(), launch()]);
 /** Placing a sound around the head now and then never finishes in Chromium while anything else renders, so these wait and go one by one. */
-const placed = (job: Job): boolean => 'dive' in job || 'engine' in job || 'train' in job || (!('sound' in job) && 'feeling' in job);
+const placed = (job: Job): boolean => 'dive' in job || 'engine' in job || 'train' in job || 'street' in job || (!('sound' in job) && 'feeling' in job);
 const levels = new Map<string, { loud: number; bright: number }[]>();
 const work = async (queue: Job[]): Promise<void> => {
   const page = await browser.newPage();

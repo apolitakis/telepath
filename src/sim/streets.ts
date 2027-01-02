@@ -44,8 +44,8 @@ export function crosses(w: World, p: Person, to: Spot, walk: (to: Spot, pace: nu
 /** Cars drive on and take along whoever stands on them. Whoever stands in front of one gets out of its way in the air. */
 export function stepStreets(w: World): void {
   const { streets } = w.place, { street, player: p } = w;
-  if (!streets) return;
   const before = street.time;
+  if (!streets) return void Object.assign(street, { time: before + DT, held: false, on: null });
   street.held = w.alarm.level > 0 && w.alarm.vehicles.some((v) => v.phase !== 'wreck');
   if (!street.held || !streets.rests(before)) street.time += DT;
   const now = street.time;

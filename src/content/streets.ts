@@ -1,4 +1,4 @@
-import { ROAD } from './district.ts';
+import { ROAD, SIGNALS } from './district.ts';
 import { HALF, mile, type Street } from './mile/plan.ts';
 import type { Streets } from '../sim/streets.ts';
 import type { Spot } from '../sim/paths.ts';
@@ -49,6 +49,11 @@ const long = (kind: FlyerId): [back: number, front: number] => { const { body, c
 /** Whether two streets have lights where they meet: one of them has cars, and the other is no lane. */
 export const lit = (a: Street, b: Street): boolean => Math.max(a.road, b.road) > 5 && Math.min(a.road, b.road) > 4.5;
 
+/** On the crossing's own street people dig. Cars that go north there drive around it. */
+const DUG = { off: -2.3, from: 28, to: 43, back: 54, end: 69, by: 2.3 } as const;
+const ease = (k: number): number => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); };
+const around = (along: number): number => DUG.by * (ease((along - DUG.from) / (DUG.to - DUG.from)) - ease((along - DUG.back) / (DUG.end - DUG.back)));
+
 let known: readonly Driver[] | null = null;
 /** Every car that drives in the square mile. */
 export function drivers(): readonly Driver[] {
@@ -67,7 +72,8 @@ export function drivers(): readonly Driver[] {
         for (let place = 0; place < many; place++) {
           let k = chance(++n), kind: FlyerId = 'swan';
           for (const [id, share] of WHO) { if (k < share) { kind = id; break; } k -= share; }
-          if (s.road < 6 && (kind === 'tram' || kind === 'mule')) kind = 'hailer';
+          // The wide ones don't fit into a narrow street, nor past the roadworks.
+          if ((s.road < 6 || drive.off === DUG.off) && (kind === 'tram' || kind === 'mule' || kind === 'barge')) kind = 'hailer';
           const [tail, front] = long(kind);
           out.push({ drive, kind, coat: someCoat(kind, chance(++n)), group, place, back: back + front, turn: way === 'ns' ? (dir > 0 ? 0 : 180) : dir > 0 ? 90 : -90 });
           back += front + tail + GAP;
@@ -88,11 +94,6 @@ function gone(t: number, far: number): [way: number, speed: number, push: number
   const left = up + even + down - t;
   return left > 0 ? [far - (BRAKE * left * left) / 2, BRAKE * left, -1] : [far, 0, 0];
 }
-
-/** On the crossing's own street people dig. Cars that go north there drive around it. */
-const DUG = { off: -2.3, from: 27, to: 40, back: 56, end: 69, by: -2.45 } as const;
-const ease = (k: number): number => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); };
-const around = (along: number): number => DUG.by * (ease((along - DUG.from) / (DUG.to - DUG.from)) - ease((along - DUG.back) / (DUG.end - DUG.back)));
 
 export interface Driven { /** How far it turns from its lane, in radians. */ swerve: number; x: number; z: number; speed: number; /** 1 pulling away, -1 braking, 0 otherwise. */ push: number; /** How much of it there is: cars come and go where the square mile ends. */ size: number }
 /** Where one of them is. */
@@ -175,6 +176,22 @@ const hits: Streets['hits'] = (time, x, y, z) => {
   return null;
 };
 
+/** What one hears of the cars from a place: those nearest by. One that comes at somebody in its lane sounds its horn. */
+export function carsNear(time: number, x: number, y: number, z: number, most = 6): { id: number; x: number; y: number; z: number; speed: number; push: number; large: boolean; honks: boolean }[] {
+  if (y > 45) return [];
+  return near(time, x, z, 55).map(({ d, i, at }) => {
+    const { way, dir } = d.drive, [a, o] = way === 'ns' ? [(z - at.z) * dir, x - at.x] : [(x - at.x) * dir, z - at.z];
+    return { id: i, x: at.x, y: 0.7, z: at.z, speed: at.speed, push: at.push, large: d.kind === 'tram' || d.kind === 'mule' || d.kind === 'barge', honks: y < 1.5 && at.speed > 4 && a > 3 && a < 8 + at.speed * 1.6 && Math.abs(o) < 1.4 };
+  }).toSorted((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, most);
+}
+
+let masts: readonly (readonly [number, number, number])[] | null = null;
+/** The two speakers nearest to somebody that say when to cross, in the masts of the lights. */
+export function speakersNear(x: number, z: number): { x: number; y: number; z: number }[] {
+  masts ??= [...SIGNALS.map(([a, b]) => [a, 3, b] as const), ...mile().props.filter((p) => p.file === 'signal').map(({ at: [a, , b] }) => [a, 3, b] as const)];
+  return masts.filter(([a, , b]) => Math.hypot(a - x, b - z) < 45).toSorted((a, b) => Math.hypot(a[0] - x, a[2] - z) - Math.hypot(b[0] - x, b[2] - z)).slice(0, 2).map(([a, b, c]) => ({ x: a, y: b, z: c }));
+}
+
 // --- People on foot ---
 
 /** The streets with cars, and all others that cross them. */
@@ -205,8 +222,9 @@ const step: Streets['step'] = (time, id, x, z, to) => {
       // Side by side over the whole zebra, not in a row.
       const along = other ? q1 - Math.sign(q1 - other.at) * own(id, 2) * Math.max(0, other.line - other.road - 1.7) : q1;
       const at = (a: number): Spot => (way === 'ns' ? { x: s.at + a, y: 0, z: along } : { x: along, y: 0, z: s.at + a });
-      if (Math.abs(d) < s.road || go) return { to: at(-side * (s.road + 1.1)), waits: false, yaw: 0, pace: late ? RUN : PACE };
-      return { to: at(side * (s.road + 0.5 + own(id, 3) * 1.5)), waits: true, yaw: way === 'ns' ? (side * Math.PI) / 2 : side < 0 ? Math.PI : 0, pace: 1.3 };
+      // Whoever was pushed off the curb steps back.
+      if (go || Math.abs(d) < s.road - (late ? 0 : 1.3)) return { to: at(-side * (s.road + 1.1)), waits: false, yaw: 0, pace: late ? RUN : PACE };
+      return { to: at(side * (s.road + 0.95 + own(id, 3) * 1.7)), waits: true, yaw: way === 'ns' ? (side * Math.PI) / 2 : side < 0 ? Math.PI : 0, pace: 1.3 };
     }
   }
   return null;

@@ -14,12 +14,14 @@ import { Gale } from './gale.ts';
 import { Pouring } from './vivid.ts';
 import type { Feeling } from '../sim/mind.ts';
 import { Rails, type Train } from './rails.ts';
+import { Roads, type Crossing, type Motor } from './streets.ts';
 import { Wings, type Wing } from './wings.ts';
 
 export type { Mind } from './minds.ts';
 export type { Engine } from './engines.ts';
 export type { Ears } from './space.ts';
 export type { Train } from './rails.ts';
+export type { Crossing, Motor } from './streets.ts';
 export type { Wing } from './wings.ts';
 
 /** A piece of music by its title, for the game to show. */
@@ -72,6 +74,9 @@ export interface Moment {
   engines?: readonly Engine[];
   /** What goes by on rails. */
   trains?: readonly Train[];
+  /** The cars on the road next to you, and the lights for people. */
+  cars?: readonly Motor[];
+  crossing?: Crossing | null;
   /** How hard the air rushes past you, 0 to 1. */
   wind?: number;
 }
@@ -89,6 +94,7 @@ export class Sound {
   private wings: Wings | null = null;
   private engines: Engines | null = null;
   private rails: Rails | null = null;
+  private roads: Roads | null = null;
   private gale: Gale | null = null;
   private pouring: Pouring | null = null;
   private readonly heat = new Heat();
@@ -126,6 +132,7 @@ export class Sound {
       this.wings = new Wings(this.mixer);
       this.engines = new Engines(this.mixer);
       this.rails = new Rails(this.mixer);
+      this.roads = new Roads(this.mixer);
       this.gale = new Gale(this.mixer);
       this.pouring = new Pouring(this.mixer);
       const minds = (this.minds = new Minds(this.mixer));
@@ -161,7 +168,7 @@ export class Sound {
   }
 
   /** Call every frame, also while the game is paused, so the music never runs dry. */
-  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], wind = 0, pour = 0, hue = null }: Moment): void {
+  update({ dt, tension, ears, minds, listening, inside = false, slow = 0, wings = [], engines = [], trains = [], cars = [], crossing = null, wind = 0, pour = 0, hue = null }: Moment): void {
     this.ears = ears;
     this.slow = slow;
     if (!this.mixer || !this.player) return;
@@ -188,6 +195,7 @@ export class Sound {
     this.wings?.update(wings, ears, dt);
     this.engines?.update(engines, ears, dt);
     this.rails?.update(trains, ears, dt);
+    this.roads?.update(cars, crossing, ears, dt);
     this.gale?.update(wind, dt);
     this.pouring?.update(pour, hue, dt);
   }

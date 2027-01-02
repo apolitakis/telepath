@@ -64,8 +64,7 @@ async function withKeys(): Promise<void> {
   await page.evaluate(() => document.exitPointerLock());
   await until('letting go of the mouse does not pause', () => document.querySelector('.rows') !== null);
   // Settings lie one level down: Enter opens them, E goes to the next tab, and Esc leads back up, not into the game.
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 9 && !(await page.evaluate(() => document.querySelector('.row.on')?.textContent?.startsWith('Settings'))); i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await until('Enter does not open the settings', () => document.querySelector('.tabs') !== null);
   await page.keyboard.press('KeyE');
@@ -123,7 +122,7 @@ async function withAController(): Promise<void> {
   await until('the menu button does not pause', () => document.querySelector('.rows') !== null);
   await tap(13);
   await until('the cross does not choose', () => document.querySelector('.row.on') !== null);
-  await tap(13);
+  for (let i = 0; i < 9 && !(await page.evaluate(() => document.querySelector('.row.on')?.textContent?.startsWith('Settings'))); i++) await tap(13);
   await tap(0);
   await until('the lowest button does not open the settings', () => window.telepath!.pages.open === 'settings');
   await tap(5);

@@ -10,9 +10,9 @@ import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { Scatter, type Heap } from './things.ts';
 
 /** How far off shops, doors and bills are real, by the setting for small things. Past it, the houses' own glass fronts do. */
-const NEAR = [45, 85, 130];
+const NEAR = [45, 85, 200];
 /** How far off one sees cars, trees and hydrants. */
-const SMALL = [180, 300, 520];
+const SMALL = [180, 300, 900];
 /** How far off one sees what stands in the parks. The big wheel shows from anywhere. */
 const FAR = [160, 260, 420];
 /** Milliseconds a frame may spend on new fronts. */

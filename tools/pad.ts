@@ -87,6 +87,16 @@ await until('the left shoulder slows time', 'window.telepath.world.powers.slow >
 await hold('lb', false);
 await frames(2);
 
+const focus = await page.evaluate(() => window.telepath!.world.player.lift);
+await tap('rb');
+await until('a tap of the right shoulder bursts', `window.telepath.world.player.lift < ${focus} - 0.05`);
+await frames(12);
+await hold('rb', true);
+await until('holding it streams', 'window.telepath.world.powers.flow?.t > 0');
+await shot('stream');
+await hold('rb', false);
+await until('letting go ends it', 'window.telepath.world.powers.flow === null');
+
 await hold('right', true);
 await until('holding the cross brings the guns', 'window.telepath.world.arm.shelves');
 await aim(-0.75, -0.66);

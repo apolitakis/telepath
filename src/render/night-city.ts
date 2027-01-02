@@ -4,6 +4,7 @@ import { BEYOND, HALF, mile, mileLanes, mileSigns } from '../content/mile/index.
 import { growScreen, growSigns, type Sign } from '../lab/art/grow/boards.ts';
 import { EYE, FACE, SEA } from '../lab/art/grow/screen.ts';
 import { growCity } from '../lab/art/grow/city.ts';
+import type { Ground } from './craters.ts';
 import { GRAIN } from './grain.ts';
 import { mileGround } from './block.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
@@ -25,6 +26,8 @@ export class NightCity {
   private readonly step: (seconds: number) => void;
   private readonly picture = { value: null as Texture | null };
 
+  /** The streets around a map, if there are any. */
+  ground: Ground | null = null;
   private readonly canal: Area['canal'];
 
   constructor(renderer: WebGLRenderer, area: Area) {
@@ -49,7 +52,9 @@ export class NightCity {
     for (const m of [...signs.object.children, ...screens.map((s) => s.object)]) m.frustumCulled = false;
     const many = around ? growSignage(renderer, mileSigns()) : null;
     if (around && many) {
-      this.group.add(mileGround(around.ground, area), many.object);
+      const streets = mileGround(around.ground, area);
+      this.ground = streets.userData.ground as Ground;
+      this.group.add(streets, many.object);
       shineMile(renderer, area, many.lamps, 4096);
     }
     const life = new StreetLife(around ? { ...area, lanes: [...area.lanes, ...mileLanes()] } : area);

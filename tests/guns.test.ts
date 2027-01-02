@@ -256,7 +256,7 @@ describe('the roster', () => {
     expect(count(log, 'racks')).toBe(1);
     expect(w.arm.shelves?.pick).toBe(null);
     for (const kind of Object.values(GUNS)) {
-      if (!('shelf' in kind)) continue;
+      if (!('shelf' in kind) || 'found' in kind) continue;
       run(1, { buttons: BUTTON.gun, yaw: yaw + kind.shelf[0], pitch: kind.shelf[1] });
       expect(w.arm.shelves?.pick).toBe(kind.id);
     }

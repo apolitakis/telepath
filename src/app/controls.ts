@@ -8,7 +8,7 @@ export const MOVES: Record<string, readonly [right: number, ahead: number]> = {
 };
 type Play = keyof typeof BUTTON;
 /** Things around the game, which the rules never hear about. */
-const TOOLS = ['freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip', 'map'] as const;
+const TOOLS = ['freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip', 'map', 'god'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const KEYS = new Map<string, (Action | Play)[]>();
@@ -29,7 +29,7 @@ const MOUSE_WAITS = 700;
 /** Letting go of the crouch button this soon, in ms, was a tap, and a tap keeps you down until the next. */
 const TAP = 260;
 /** Where the stick points between the shelves of guns, as angles: how far to the sides and up and down, around a middle below the eyes. */
-const SHELVES = { wide: 0.4, high: 0.22, middle: -0.05 };
+const SHELVES = { wide: 0.4, high: 0.22, top: 0.38, middle: -0.05 };
 
 /** Turns keys, the mouse or a controller into one InputFrame per tick, and a view that turns every frame. */
 export class Controls {
@@ -49,6 +49,8 @@ export class Controls {
   grounded = true;
   /** Where the shelves of guns are, while they are there. Set by the game every frame. */
   shelves: { yaw: number; pitch: number } | null = null;
+  /** One shelf more, above the others. */
+  god = false;
   private readonly settings: Settings;
   private readonly held = new Set<string>();
   /** Held at some time since the last tick, so that no quick tap is lost. */
@@ -168,7 +170,7 @@ export class Controls {
       this.back = shelves;
       if (l > 0.3) {
         this.yaw = near(shelves.yaw - x * SHELVES.wide, this.yaw, 16);
-        this.pitch = near(shelves.pitch + SHELVES.middle + y * SHELVES.high, this.pitch, 16);
+        this.pitch = near(shelves.pitch + SHELVES.middle + y * (this.god && y > 0 ? SHELVES.top : SHELVES.high), this.pitch, 16);
       }
       return true;
     }

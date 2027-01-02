@@ -151,14 +151,19 @@ function inCourt({ at: [x0, z0, x1, z1], sides }: Lot, rnd: () => number): { lot
   return { lot: { at, sides: [0, 1, 2, 3].map((k): Side => (k === front && sides[k] === 'street' ? 'street' : 'alley')) as Lot['sides'] }, green };
 }
 
+const seedOf = (i: number, j: number): number => 1_000_000 + (j * TILES + i) * 4000;
+/** Only the streets of a tile, which costs next to nothing. */
+export function streetsIn(i: number, j: number, id: DistrictId): { ns: Street[]; ew: Street[] } {
+  const d = CITY_DISTRICTS[id], turn = d.crooked ? seedOf(i, j) : 0, code = id.charCodeAt(0) * 31 + id.charCodeAt(1);
+  const [ns, ew] = avenues();
+  return { ns: inner(d, ns[i], ns[i + 1], 0, 7001 + i * 97 + code + turn), ew: inner(d, ew[j], ew[j + 1], 1, 9001 + j * 89 + code + turn) };
+}
+
 export function lay(i: number, j: number, id: DistrictId): Mile {
   const d = CITY_DISTRICTS[id];
-  const own = 1_000_000 + (j * TILES + i) * 4000;
+  const own = seedOf(i, j);
   const [x0, z0, x1, z1] = rectOf(i, j);
-  const [west, east] = [avenues()[0][i], avenues()[0][i + 1]], [north, south] = [avenues()[1][j], avenues()[1][j + 1]];
-  const turn = d.crooked ? own : 0;
-  const code = id.charCodeAt(0) * 31 + id.charCodeAt(1);
-  const ns = inner(d, west, east, 0, 7001 + i * 97 + code + turn), ew = inner(d, north, south, 1, 9001 + j * 89 + code + turn);
+  const { ns, ew } = streetsIn(i, j, id);
   const rnd = dice(own + 1);
   const blocks: Rect[] = [], houses: House[] = [], open: Open[] = [], ground: Box[] = [], lamps: Lamp[] = [], props: Prop[] = [];
   let seed = own;
@@ -226,6 +231,8 @@ export function lay(i: number, j: number, id: DistrictId): Mile {
 /** The latest ones. Making one takes some 15 ms, and the nine around you are asked for all the time. */
 const made = new Map<number, CityTile>();
 const KEEP = 90;
+/** The plan of a tile if it has been made lately. */
+export const lately = (i: number, j: number): CityTile | undefined => made.get(j * TILES + i);
 /** The plan of a tile, or nothing where the sea or the square mile is. */
 export function tile(i: number, j: number): CityTile | null {
   const id = landAt(i, j);

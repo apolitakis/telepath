@@ -299,6 +299,16 @@ export class View {
     if (this.hours.follow(this.camera.position, stream.full, 1e6)) this.turned = true;
   }
 
+  /** Goes to another part of the city and builds what stands there, a little at a time. `says` hears how much of it is done, 0 to 1. */
+  async arrive(x: number, y: number, z: number, says: (much: number) => Promise<void>): Promise<void> {
+    const stream = this.stage.city?.stream;
+    if (!stream) return;
+    this.camera.position.set(x, y, z);
+    const all = stream.arrive(this.camera.position, this.settings.things, 0);
+    for (let left = all; left > 0; left = stream.arrive(this.camera.position, this.settings.things, 50)) await says(1 - left / all);
+    if (this.hours.follow(this.camera.position, stream.full, 1e6)) this.turned = true;
+  }
+
   /** What the light is like now, in four numbers. */
   private light(): Vector4 {
     const { dayLow, dayTop, daySun, dayHow } = dayPlain;

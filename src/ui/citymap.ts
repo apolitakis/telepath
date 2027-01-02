@@ -1,9 +1,10 @@
 import type { Name } from '../content/mile/index.ts';
-import { districtAt, shopsOf, TRADES, type Group } from '../content/mile/index.ts';
+import { partAt } from '../content/city/index.ts';
+import type { Group } from '../content/mile/index.ts';
 import { Chart, GROUP_IDS, KINDS, type Found, type Here, type Pin } from './chart.ts';
 import { h } from './dom.ts';
 
-const [NEAR, WIDE] = [14, 0.16];
+const [NEAR, WIDE] = [14, 0.1];
 /** What the list calls the markers of the time trials, and their color there. */
 const TRIALS = { name: 'Time Trials', color: '#efece3' };
 
@@ -41,6 +42,8 @@ export class CityMap {
   private mouse: [number, number] | null = null;
   private held: { x: number; y: number; far: number } | null = null;
   private stale = true;
+  /** What the list says about how many shops there are, in the order of its rows. */
+  private said = '';
   /** With a controller, a cross in the middle picks. */
   private cross = false;
 
@@ -144,7 +147,7 @@ export class CityMap {
     const away = (p: Pin): number => Math.hypot(p.x - x, p.z - z) * this.scale;
     const pin = this.trials.toSorted((a, b) => away(a) - away(b))[0];
     if (!pin || away(pin) > 15 * this.density() * this.ui) return this.chart.at(x, z, this.scale);
-    return { name: { en: pin.name, ja: 'タイムトライアル' }, what: pin.line, where: this.chart.street(pin.x, pin.z), district: districtAt(pin.x, pin.z), x: pin.x, z: pin.z, pin };
+    return { name: { en: pin.name, ja: 'タイムトライアル' }, what: pin.line, where: this.chart.street(pin.x, pin.z), district: partAt(pin.x, pin.z), x: pin.x, z: pin.z, pin };
   }
   private zoom(by: number, [u, v]: readonly [number, number]): void {
     const next = Math.min(NEAR * this.ui, Math.max(WIDE * this.ui, this.scale * by));
@@ -200,15 +203,24 @@ export class CityMap {
   /** The kinds of shops, each with its color and how many there are. */
   private list(): void {
     if (this.chart.here === 'plaza') return this.kinds.replaceChildren();
-    const many = new Map<Group, number>();
-    for (const list of shopsOf().values()) for (const s of list) many.set(TRADES[s.trade].group, (many.get(TRADES[s.trade].group) ?? 0) + 1);
-    const row = (id: Kind, { name, color }: { name: string; color: string }, on: boolean, count: number): HTMLElement => {
+    const row = (id: Kind, { name, color }: { name: string; color: string }, on: boolean, count?: number): HTMLElement => {
       const dot = h(`i.kind${id === 'trials' ? '.round' : ''}`);
       dot.style.background = on ? color : 'transparent';
       dot.style.borderColor = color;
-      return h(`button.row${on ? '' : '.dim'}`, { onclick: () => this.only(id), 'aria-pressed': String(on) }, h('span', null, dot, name), h('span.value', null, count.toLocaleString('en-US')));
+      return h(`button.row${on ? '' : '.dim'}`, { onclick: () => this.only(id), 'aria-pressed': String(on) }, h('span', null, dot, name), h('span.value', null, count === undefined ? '' : String(count)));
     };
-    this.kinds.replaceChildren(...(this.pins.length ? [row('trials', TRIALS, this.chart.shown.size !== 1, this.pins.length)] : []), ...GROUP_IDS.map((id) => row(id, KINDS[id], this.chart.shown.has(id), many.get(id)!)));
+    this.kinds.replaceChildren(...(this.pins.length ? [row('trials', TRIALS, this.chart.shown.size !== 1, this.pins.length)] : []), ...GROUP_IDS.map((id) => row(id, KINDS[id], this.chart.shown.has(id))));
+    this.said = '';
+  }
+  /** How many shops of each kind are in view. Where the map is too small to show them, it says nothing. */
+  private tally(): void {
+    const { canvas } = this;
+    const many = this.chart.count(this.x, this.z, this.scale, canvas.width, canvas.height);
+    const said = GROUP_IDS.map((id) => (many ? (many.get(id) ?? 0).toLocaleString('en-US') : ''));
+    if (said.join() === this.said) return;
+    this.said = said.join();
+    const cells = [...this.kinds.querySelectorAll('.value')].slice(-GROUP_IDS.length);
+    cells.forEach((cell, i) => (cell.textContent = said[i]));
   }
   /** The kind that is shown alone. */
   private get alone(): Kind | null {
@@ -243,6 +255,7 @@ export class CityMap {
     const c = canvas.getContext('2d')!;
     // A few tiles a frame, so that dragging never waits for them.
     this.stale = !this.chart.ground(c, this.x, this.z, this.scale, 0, w, t, 14);
+    this.tally();
     this.chart.names(c, this.x, this.z, this.scale, w, t, 15 * k * ui, this.trials);
     const at = (x: number, z: number): [number, number] => [(x - this.x) * this.scale + w / 2, (z - this.z) * this.scale + t / 2];
     for (const p of this.trials) watch(c, at(p.x, p.z), 9 * k * ui, p.color);

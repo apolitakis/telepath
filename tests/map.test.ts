@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cityAddress, landAt, streetsOf, tile, TILES } from '../src/content/city/index.ts';
 import { address, frontsOf, kanji, mile, shopsOf, streetName } from '../src/content/mile/index.ts';
 import { fill } from '../src/content/mile/shops.ts';
 import { whole } from '../src/content/mile/steps.ts';
@@ -39,5 +40,13 @@ describe('names on the map', () => {
     const { ns, houses } = mile();
     expect(new Set(ns.map((s) => streetName('ns', s).en)).size).toBe(ns.length);
     for (const h of houses.slice(0, 200)) expect(address(h, Math.max(0, h.sides.indexOf('street')), 3).en).toMatch(/^\d+ \S/);
+  });
+  it('give no two streets of a tile the same name, anywhere in the city', () => {
+    for (let j = 0; j < TILES; j++) for (let i = 0; i < TILES; i++) {
+      const names = streetsOf(i, j).map((s) => s.name.en);
+      expect(new Set(names).size, `${landAt(i, j)} ${i} ${j}: ${names}`).toBe(names.length);
+      for (const { name } of streetsOf(i, j)) expect(`${name.en} ${name.ja}`).not.toMatch(/undefined|NaN/);
+    }
+    for (const [i, j] of [[12, 2], [12, 21], [4, 5]]) for (const h of tile(i, j)!.plan.houses.slice(0, 40)) expect(cityAddress(h, Math.max(0, h.sides.indexOf('street')), 3).en).toMatch(/^\d+ \S/);
   });
 });

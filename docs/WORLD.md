@@ -1,0 +1,86 @@
+# How the world is built
+
+The house rules for the city, asked for by Alex on 1 January 2027. They come from `docs/CITY-DATA.md`, where Manhattan and Tokyo were measured, and from what looked wrong in pictures. Code points here, and a new part of the city starts here.
+
+**In one line:** the city is a set of rules, not a set of files. A tile of 400 meters is made from its place on a chart whenever somebody comes near, always the same, and thrown away behind them.
+
+| | |
+|---|---|
+| Size | 9.6 km on a side, 28.4 square miles of land, 24 by 24 tiles |
+| Built | 88,000 houses and 307,000 shops with a name in two languages, 120,000 of them on the street |
+| Parts | The square mile in the middle and nine districts |
+| Lore | The Pacific Union 太平洋連合: two countries that became one city, so everything is written in both languages |
+
+## The nine districts
+
+| District | After | Houses | How one knows it at a glance |
+|---|---|---|---|
+| Midtown 中町 | Midtown Manhattan, Shinjuku | 4 to 16 floors, towers to 190 m | A bit of everything around the mile |
+| Old Battery 旧砲台 | Financial District, Marunouchi | 7 to 14 floors, towers to 360 m | Canyons: the highest towers over the narrowest crooked lanes, dark at their feet |
+| Canalside 運河町 | Tribeca | 5 to 8 floors of cast iron | Wide cobbled streets, loading docks, tall windows, few signs |
+| High Garden 高庭 | Chelsea | 3 to 6 floors of brick | Long blocks of row houses with stoops and trees |
+| Lower Town 下町 | Yanaka, Shin-Okubo | 1 to 3 floors of wood | Tiled roofs, paper doors, lanes of four meters, a shrine on every corner |
+| Kagura 神楽町 | Kabukicho, Akihabara | 6 to 12 floors, 8 to 15 m wide | Signs over signs up the whole front, open all night |
+| Ironworks 鉄工町 | Kawasaki, Red Hook | Halls of 1 to 3 floors | Saw-toothed roofs, tanks, chimneys, nobody on the street |
+| Hikari Heights 光ヶ丘 | Takashimadaira | Slabs of 9 to 15 floors | Long fronts of equal windows in green courts |
+| Commons 中央公園 | Central Park, Yoyogi | None | Trees, water, a shrine, and the skyline around them |
+
+## Rules for a district
+
+1. **Height, density and decor all differ from its neighbors.** If two districts differ in one of them only, they are one district. Stand in the street with the signs off: it must still be clear where you are
+2. **The width of a front comes first.** 15 to 29 meters reads as Manhattan, 7 to 15 as Tokyo. No paint can change that afterwards
+3. **Streets have an age.** Old parts are crooked: every tile has its own streets, so nobody sees more than 400 meters. Planned parts run on from tile to tile, and avenues cross everything
+4. **Every district has one thing that is highest,** and it isn't at its edge. Towers fall off toward the water, so the skyline has peaks and a harbor view
+5. **Tall means empty at the feet, low means busy.** Shops per front: Kagura nine of ten, Ironworks one or two
+6. **One lamp color each,** the cheapest way to know where you are at night. Houses stay gray, brown and wet. Color belongs to signs, and each sign has a hue of its own
+
+## Rules for shops and places
+
+1. **The base is everywhere:** cafes, convenience stores, hair, pharmacies, bars. Clusters lie on top
+2. **A cluster is one or two blocks of one street,** never a quarter. Karaoke finds karaoke, records find instruments, butchers find grocers, garages find metal works. Chance decides the first shop, its neighbors decide the next
+3. **A district has tastes,** as factors on the trades (`taste`). It never forbids the base
+4. **Shops go up as well as along.** Bars, clinics and salons sit upstairs, each with a name on the sign at the corner
+5. **About every 200 meters is a place without a house:** a court, a garden, a fox shrine, stalls, now and then a whole block. A place needs something one can name from across the street
+6. **Every place is solid as it looks.** Cloth and leaves let you through, nothing else does
+
+## Names and words
+
+- Streets that run east are numbered. The crossing is on 50th Street, and below 1st Street they count up again as South Streets. Avenues and lanes have names, and crooked parts have no numbers at all
+- House numbers count up to the east and to the north. Odd ones are on the north and the west side
+- Everything has an English and a Japanese name that mean the same or sound the same, never filler. No real brands, no names from the map data
+- On a sign, both languages share the space: large in one, small in the other. A little over half lead with Japanese
+- New characters need `python tools/letters/bake.py <folder of fonts>` again, which puts them into `screen/letters.webp`
+
+## Rules for building it
+
+1. **The same place, the same city.** A tile follows from its column and row through `dice`. No clock, no `Math.random`, no memory of what stood there
+2. **Whatever one sees is what one bumps into.** The picture, the solid boxes, the map and the cars all read one plan. Don't put anything into one of them alone
+3. **One plan for both.** The square mile and the tiles have the same shape (`Mile`), so whatever draws one draws the other
+4. **Small steps.** Whatever builds a tile is a generator that stops every few milliseconds. A frame may spend 5 ms on it
+5. **Many of one thing, one draw.** A new prop is one shape with many places. A tile may add a dozen draws, never one for each house
+6. **Detail first, then a setting.** When something is too slow, Small Things and Traffic turn it down. It isn't left out
+7. **Test what a bot can see:** nothing overlaps, every road has its face, every shop has a door, every car has air. Look at the rest in pictures: from the street, from 14 meters and from the air, at night and at noon
+
+## Adding a district
+
+1. Measure a real one: `tools/geo`, then a row in `docs/CITY-DATA.md`
+2. A new entry in `CITY_DISTRICTS`, `src/content/city/districts.ts`, and its letter on the `CHART` below it
+3. If it needs a new kind of house, a `Look`, with its walls in `src/content/city/facade.ts` and its solid roof in `src/content/mile/plan.ts`
+4. `node tools/eye.ts "map=crossing" a=x,y,z,yaw,pitch` from the street, above the lamps and from the air, and `@12.5` after a place for noon
+5. `npx vitest run tests/city.test.ts tests/map.test.ts`. The map, the minimap, streets and cars follow by themselves
+
+## The space it takes
+
+Alex's limit is 500 GB for the whole game. It now takes **0.25 GB**.
+
+| | Disk | Where |
+|---|---|---|
+| The whole game with 28 square miles, as it is | 0.24 GB | The private page, which holds 0.27 GB at most |
+| Of that, what the 27 square miles around the first one added | 0.006 GB | Ten surfaces and the lettering. The rest is rules |
+| Every street corner as fine as the crossing, with its light baked | About 95 GB, and 60 days of baking | Only the program on the PC, in `Games\Telepath\city` |
+| Ten chosen places like that | About 0.3 GB, two to four hours | Program. Two or three of them could fit on a page with lighter textures |
+| Real sets of props and textures for each district, at 4K | 2 to 6 GB | Program |
+
+So the city itself never comes close to the limit. What does cost space is light that was worked out beforehand, and that is worth it only where somebody stands for a while: a square, a mission, a landmark. The rest keeps the light that is worked out on the way. The PC has 1.1 TB free.
+
+In memory, only the tiles within 260 to 800 meters stand in full, by the setting for Small Things. All textures of the game at once would take 11 GB, so a tile loads only what it shows.

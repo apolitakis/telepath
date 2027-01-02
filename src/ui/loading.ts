@@ -22,6 +22,7 @@ export class Loading {
   private readonly bar = this.root.querySelector<HTMLElement>('i')!;
   private shares: Record<LoadStep, number> = { files: 0, city: 0, shaders: 0, textures: 0, first: 0 };
   private took: Partial<Record<LoadStep, number>> = {};
+  /** Under which name the times of this load are kept. */
   private place = '';
   private step: LoadStep = 'files';
   private began = 0;
@@ -29,19 +30,20 @@ export class Loading {
   /** Whether it covers the screen. */
   on = false;
 
-  open(place: string, name: string): void {
-    this.place = place;
+  /** `only` names the steps of a short one, such as a journey inside a map, whose times are kept on their own. */
+  open(place: string, name: string, only?: readonly LoadStep[]): void {
+    this.place = only ? `${place}-${only.join('-')}` : place;
     this.name.textContent = name;
     this.root.style.setProperty('--picture', `url("${new URL(`screen/load-${place}.webp`, document.baseURI).href}")`);
-    const before = remembered()[place];
-    for (const s of ORDER) this.shares[s] = Math.max(1, before?.[s] ?? STEPS[s].share);
+    const before = remembered()[this.place];
+    for (const s of ORDER) this.shares[s] = only && !only.includes(s) ? 0 : Math.max(1, before?.[s] ?? STEPS[s].share);
     this.took = {};
     this.filled = 0;
     this.fill(0, 0);
     document.body.append(this.root);
     this.root.classList.remove('off');
     this.on = true;
-    this.begin('files');
+    this.begin(only?.[0] ?? 'files');
   }
 
   /** How much of a step is done, 0 to 1. */

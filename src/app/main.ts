@@ -1064,6 +1064,9 @@ function travel(to: Found, roof: boolean): void {
   const [mx, mz] = roof && to.house ? [(to.house.x0 + to.house.x1) / 2, (to.house.z0 + to.house.z1) / 2] : [to.x, to.z];
   const tower = roof ? to.house?.tower : null;
   const [cx, cz] = tower ? [tower.x, tower.z] : [mx, mz];
+  const { x: wasX, z: wasZ } = world.player;
+  // What stands there has to be known before one can stand on it.
+  space.move(cx, cz);
   for (let far = 0; far < 30; far += 0.8) for (let i = 0; i < Math.max(1, far * 6); i++) {
     const a = (i / Math.max(1, far * 6)) * Math.PI * 2;
     const [x, z] = [cx + Math.sin(a) * far, cz + Math.cos(a) * far];
@@ -1083,10 +1086,27 @@ function travel(to: Found, roof: boolean): void {
     dark.classList.add('on');
     closeMap();
     // A marker says its own name.
-    if (!to.pin) say(h('span', null, to.name.en, h('small', null, to.name.ja)), 2.6);
+    const greet = (): void => { if (!to.pin) say(h('span', null, to.name.en, h('small', null, to.name.ja)), 2.6); };
+    if (where === 'crossing' && !options.manual && Math.hypot(x - wasX, z - wasZ) > 150) void journey(x, y, z, to.district.en).then(greet);
+    else greet();
     return;
   }
+  space.move(wasX, wasZ);
   say('No free spot there');
+}
+/** Far off, the houses have to be built first. Around here they stand already, and then nothing shows. */
+async function journey(x: number, y: number, z: number, name: string): Promise<void> {
+  await view.arrive(x, y, z, async (much) => {
+    if (!loading.on) loading.open(cover(), name, ['city', 'first']);
+    loading.at('city', much);
+    await painted();
+  });
+  if (!loading.on) return;
+  await loading.hold('first');
+  show(1);
+  await view.drawn();
+  controls.release();
+  loading.close();
 }
 const FOES = '#ff3b3b';
 /** The small map, and who is after you on it. */

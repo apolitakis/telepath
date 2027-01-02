@@ -38,6 +38,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - The game starts with Lucid, the free body of The Matrix and Star Wars. What it does and what waits: `docs/LUCID.md`
 - Particles are color that people gave away. Every power throws out neon sparks, and what it hits shows its own colors for a while, as a filter and never as paint: `docs/VIVID.md`
 - Anybody off their feet is a simulated body with muscles: `docs/RAGDOLL.md`
+- The city: 28 square miles in nine districts, worked out from rules as you move. House rules for building it, its names and its size on disk: `docs/WORLD.md`
 - Time trials, their markers and how to add one: `docs/TRIALS.md`
 - Copy what fits from the `virulent` repo into this one. Never change that repo
 
@@ -54,6 +55,8 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20` | Opens the map once and takes pictures from any places, into `out/eye` |
 | `node tools/play.ts "situation=three&hands=take,enter" "aim 1, press left 8, shot"` | Plays a list of moves and takes pictures, into `out/play` |
 | `node tools/pad.ts` | Plays a whole round with a pretend controller, five minutes, pictures into `out/pad` |
+| `npm run map` | The city's map as a page of its own, into `out/map` |
+| `python tools/letters/bake.py <fonts>` | The letters on signs again, after new characters in names or phrases |
 | `npm run sounds` | Every sound and level of music as files, with loudness. See `docs/SOUND.md` |
 | `node tools/lab.ts shot scan street` | The night corner in rival techniques, into `out/lab-shots`. See `docs/NIGHT.md` |
 | `python3 tools/bang/bake.py <library> <effects>` | Cuts the gun recordings again. See Guns in `docs/SOUND.md` |
@@ -64,7 +67,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `node tools/landmarks/build.ts crown` | One of the six landmark towers and its light. They live on a page of their own, `/landmarks.html`. See `docs/LANDMARKS.md` |
 | `node tools/grip/run.ts solve` | Closes the hands around the guns again, after a change to either. Pictures in `out/grips` |
 
-Address options: `?map=crossing` `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?race=loop` `?minds` `?god` `?hour=18.5`. The full list is `src/app/options.ts`.
+Address options: `?map=plaza` (the crossing is the default) `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?race=loop` `?minds` `?god` `?hour=18.5`. The full list is `src/app/options.ts`.
 
 ## Keeping this file useful
 

@@ -170,6 +170,8 @@ const all = new WeakMap<Mile, Map<number, Shop[]>>();
 export function shopsOf(plan: Mile = mile()): Map<number, Shop[]> {
   return all.get(plan) ?? whole(shopsIn(plan));
 }
+/** Those of a plan if somebody has asked for them before. */
+export const shopsKnown = (plan: Mile): Map<number, Shop[]> | undefined => all.get(plan);
 /** The same in small steps, for a city that is built while you move through it. */
 export function* shopsIn(plan: Mile): Generator<void, Map<number, Shop[]>> {
   const map = all.get(plan) ?? (yield* fill(plan));

@@ -79,12 +79,18 @@ export class CityStream {
     this.tend(eye, level, 1e6);
   }
 
-  private tend(eye: Vector3, level: number, spare = SPARE): void {
+  /** Builds on what stands around a place for some milliseconds, for a journey there behind a loading bar. Says how many tiles are left. */
+  arrive(eye: Vector3, level: number, spare: number): number {
+    this.tend(eye, level, spare, false);
+    return this.wanted.length + (this.job ? 1 : 0);
+  }
+
+  private tend(eye: Vector3, level: number, spare = SPARE, whole = true): void {
     const away = (i: number, j: number): number => {
       const [x0, z0, x1, z1] = rectOf(i, j);
       return Math.hypot(Math.max(x0 - eye.x, 0, eye.x - x1), Math.max(z0 - eye.z, 0, eye.z - z1));
     };
-    const moved = Math.hypot(eye.x - this.middle.x, eye.z - this.middle.z), jumped = moved > 150;
+    const moved = Math.hypot(eye.x - this.middle.x, eye.z - this.middle.z), jumped = whole && moved > 150;
     if (moved > 25 || level !== this.level) {
       [this.middle.x, this.middle.z, this.level] = [eye.x, eye.z, level];
       for (const [key, n] of this.near) if (away(n.i, n.j) > NEAR[level] + LATE) this.leave(key, n);
@@ -105,6 +111,7 @@ export class CityStream {
       const { job } = this;
       // Nothing left to build here, so the rest of the city gets its boxes.
       if (!job) {
+        if (!whole) return;
         if (performance.now() > until || !this.widen()) return;
         continue;
       }

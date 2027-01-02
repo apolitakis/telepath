@@ -6,7 +6,7 @@ import { builtOf, HALF, mile, type Mile } from './plan.ts';
 import { ENDS } from './size.ts';
 import { towerBoxes } from './tower.ts';
 
-export { builtOf, HALF, INNER, mile, type House, type Lamp, type Mile, type Open, type Quarter, type Side, type Street } from './plan.ts';
+export { builtOf, HALF, INNER, mile, type House, type Lamp, type Mile, type Open, type Quarter, type Rect, type Side, type Street } from './plan.ts';
 export { built, dice, RIM, type Block, type Built, type Deck, type P2, type Thing, type ThingKind } from './tower.ts';
 
 /** How far and how high one can fly. Past the last street the city goes on, but only to look at. */
@@ -30,7 +30,7 @@ export { mileSigns, NEON, signsIn, type Line, type MileSign } from './signs.ts';
 export { address, districtAt, DISTRICTS, LANDMARKS, kanji, openName, streetAt, streetName, towerName, type Name } from './names.ts';
 export { CELL, EM, known, long, PAD, SHEET_HIGH, SHEET_WIDE, spotOf, FACES, type Face } from './letters.ts';
 export { PHRASES, RUNNING } from './phrases.ts';
-export { shopsIn, shopsOf, stairsOf, units, type Shop } from './shops.ts';
+export { shopsIn, shopsKnown, shopsOf, stairsOf, units, type Shop } from './shops.ts';
 export { TRADES, type Group, type Trade } from './trades.ts';
 
 /**

@@ -117,17 +117,17 @@ export function stepPassers(w: World): void {
   const other = passer(p.id, p.kind, paths.walks, player, w.dice, people, seen, packedAt(w));
   if (other) become(w, p, other);
 }
-function vanish(w: World, p: Person): void {
+export function vanish(w: World, p: Person): void {
   for (const o of w.people) if (o !== p) forgets(o, p.id);
   Object.assign(p, leaves);
 }
-function become(w: World, p: Person, other: Person): void {
+export function become(w: World, p: Person, other: Person): void {
   for (const o of w.people) if (o !== p) forgets(o, p.id);
   Object.assign(p, other, { since: w.tick });
 }
 
 /** Whoever you have something to do with stays who they are. */
-function held(w: World, p: Person): boolean {
+export function held(w: World, p: Person): boolean {
   const { powers } = w;
   return p.ridden || p.led > 0 || p.borne !== null || powers.wires.some((t) => t.a === p.id || t.b === p.id) || powers.loose === p.id || powers.draft?.who === p.id || powers.memory?.who === p.id
     || powers.whom === p.id || powers.choir.includes(p.id);

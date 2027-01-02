@@ -14,6 +14,7 @@ import { fireAboard, offBoard } from './vehicles.ts';
 import { dolls, giveWay, goOut, type Limp } from './limp.ts';
 import { stepBorne, stepFallen } from './lucid.ts';
 import { hurl } from './doll.ts';
+import { stays, type Seat } from './riders.ts';
 import { believeMirages, hides, stopsAt } from './mirage.ts';
 import { doWish, holdsWish } from './wishes.ts';
 import { tell, type World } from './world.ts';
@@ -136,6 +137,8 @@ export interface Person extends Body {
   disarmed: boolean;
   /** Which of the police's vehicles they work in, or 0. */
   aboard: number;
+  /** Their place in a train or on its platform, as long as they keep it. See riders.ts. */
+  rides: Seat | null;
   /** Came because somebody called. */
   police: boolean;
   /** How full of color they are, 0 to 1. At 1 they run over. */
@@ -176,7 +179,7 @@ export function newPerson(id: number, kind: Kind, cast: Cast): Person {
     id, kind, mind, x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, h: kind.flies ? 0.4 : 1.75, grounded: true, yaw, look: 0, pitch: 0, health: kind.health, down: false,
     lost: 0, daze: 0, dazed: 0, knock: { x: 0, z: 0, how: 0, tick: -999 }, low: 0, post: { x, y, z, yaw }, route: (cast.route ?? []).map(([x, y, z]) => ({ x, y, z })),
     rests: 150, leg: 0, since: 0, wait: 0, way: null, wayTo: null, wayAge: 0, stuck: 0, gun: { phase: 'down', t: 0, left: 0, x: 0, y: 0, z: 0 }, cover: null, coverAge: 0,
-    call: 0, called: -9999, says: null, steps: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, police: false, soak: 0, gone: false, report: 0, reports: 1,
+    call: 0, called: -9999, says: null, steps: 0, ridden: false, led: 0, shut: (kind.shut || kind.flies) ?? false, bare: 0, blind: 0, twitch: 0, pilot: cast.pilot ?? 0, borne: null, flew: 0, limp: null, rise: null, disarmed: false, aboard: 0, rides: null, police: false, soak: 0, gone: false, report: 0, reports: 1,
   };
 }
 
@@ -268,7 +271,7 @@ export function stepPeople(w: World): void {
     }
     if (p.daze > 0) {
       p.daze--;
-      if (p.aboard) continue;
+      if (p.aboard || p.rides) continue;
       p.vx *= 0.86;
       p.vz *= 0.86;
       moveBody(w.space, fall(p), DT);
@@ -277,6 +280,7 @@ export function stepPeople(w: World): void {
     p.flew = 0;
     decide(w, p);
     // Whoever sits in a vehicle wants things like anybody else, and the vehicle does them.
+    if (p.rides && stays(p)) { glance(w, p); continue; }
     if (!p.aboard) act(w, p);
   }
 }

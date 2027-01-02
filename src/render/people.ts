@@ -89,6 +89,13 @@ const IDLE: readonly Stance[] = [
 /** And this is most of what they do. */
 const PHONE: Stance = { ...STAND, handR: [0.085, 1.2, -0.27], handL: [-0.26, 0.84, -0.05], lean: 0.05, nod: 0.42, hunch: 0.3, loose: 0.6 };
 const STROLL = IDLE[0];
+/** In a train: hands in the lap, the same asleep, and one hand at a strap. */
+const LAP: Stance = { ...STAND, handR: [0.07, 1.06, -0.27], handL: [-0.08, 1.07, -0.3], lean: -0.04, nod: 0.08, hunch: 0.1, loose: 1 };
+const DOZE: Stance = { ...LAP, lean: 0.06, nod: 0.62, hunch: 0.25 };
+const READS: Stance = { ...PHONE, lean: 0.02, handL: LAP.handL };
+const STRAP: Stance = { ...STAND, handR: [0.16, 1.74, -0.3], handL: [-0.26, 0.84, -0.05], lean: 0.03, nod: 0.05, hunch: 0.15, loose: 1 };
+/** How high the hips are on a seat, in meters. */
+const SEAT = 0.555;
 const chance = (n: number): number => { const k = Math.sin(n * 127.1 + 11.7) * 43758.5453; return k - Math.floor(k); };
 
 /** Whatever stands or flies for somebody in the rules. */
@@ -255,6 +262,12 @@ class Body implements Shown {
     if (p.says?.text === 'hands' && this.tick - p.says.tick < 100) return STANCES.hands;
     if (p.daze > 0) return p.dazed > 40 && p.daze > 12 ? STANCES.crack : STANCES.daze;
     const rules = ruling(p.mind);
+    if (p.rides && rules !== 'grief') {
+      const { how } = p.rides;
+      if (how === 'doze') return DOZE;
+      if (how === 'strap') return STRAP;
+      if (how === 'sit') return chance(p.id * 5 + p.since) < 0.45 ? READS : LAP;
+    }
     if (p.aboard && rules !== 'fear' && rules !== 'grief') return this.mans === 'tank' ? STANCES.hatch : STANCES.door;
     if (p.report > 0) return this.gun ? STANCES.radio : STANCES.call;
     if (p.gun.phase === 'aim' || p.gun.phase === 'fire') return STANCES.aim;
@@ -339,7 +352,8 @@ class Body implements Shown {
     this.kick = ease(this.kick, 0, 14, dt);
 
     // --- Hips and spine ---
-    const low = go('low', p.low, 12);
+    const seated = go('seated', p.rides?.how === 'sit' || p.rides?.how === 'doze' ? 1 : 0, 9);
+    const low = go('low', seated > 0.5 ? 0 : p.low, 12);
     const steps = mix(from.steps, to.steps);
     // The right leg is ahead where its sine is 1.
     const phase = steps * Math.PI + Math.PI / 2;
@@ -351,12 +365,13 @@ class Body implements Shown {
     const swing = Math.sin(phase) * pace;
     // Nobody stands on both legs for long: the hip goes out over one, and the other knee gives.
     const leg = go('leg', Math.sin(seconds / (5.5 + chance(p.id) * 5) + p.id * 2.1) > 0 ? 1 : -1, 2.2);
-    const rest = go('rest', p.down || p.daze > 0 || stance === STANCES.aim || stance === STANCES.cower || low > 0.1 || pace > 0.1 ? 0 : p.kind.gun ? 0.55 : 1, 3);
+    const rest = go('rest', p.down || p.daze > 0 || stance === STANCES.aim || stance === STANCES.cower || low > 0.1 || pace > 0.1 || seated > 0.1 ? 0 : p.kind.gun ? 0.55 : 1, 3);
     const hip = leg * rest;
     const aside = go('aside', asideOf(p), 8);
     const going = Math.min(1, speed / 0.45) ** 2;
     const onward = Math.max(0, -wayZ) * going;
     hips.position.set(hip * 0.035, J.hips[1] - low * 0.36 - sink * 0.9 - rest * 0.012 - run * 0.035, J.hips[2] + low * 0.08 + sink * 0.15);
+    hips.position.y = blend(hips.position.y, SEAT, seated);
     // --- Where the feet are, and how high that lets the hips be ---
     let reach = 0;
     const length = stepOf(speed, aside);
@@ -369,6 +384,8 @@ class Body implements Shown {
       const back = (1 - going) * side * (stance === STANCES.aim ? 0.13 : 0.03) - Math.max(0, -hip * side) * 0.09 + low * side * 0.12;
       at.set(side * wide + wayX * gait.sole * going, 0, J.ankle[2] + back + wayZ * gait.sole * going);
       // A foot that carries stays on the spot where it landed, however the body turns or slows down. What that made it miss is gone when it lands again.
+      at.x = blend(at.x, side * (0.1 + chance(p.id * 3 + side) * 0.07), seated);
+      at.z = blend(at.z, J.ankle[2] - 0.34 - chance(p.id * 7 + side) * 0.1, seated);
       const [x, z] = [this.group.position.x + at.x * c + at.z * s, this.group.position.z - at.x * s + at.z * c];
       if (gait.swung < 0) {
         if (f.step !== Math.floor(count) || Math.hypot(f.x - x, f.z - z) > 0.6) [f.step, f.x, f.z] = [Math.floor(count), x, z];
@@ -400,6 +417,12 @@ class Body implements Shown {
     const idle = IDLE.includes(stance) ? 1 : 0;
     const glance = go('glance', idle * (chance(Math.floor(seconds / 2.7 + p.id * 0.61) + p.id * 13) - 0.5) * 0.7, 5);
     const look = mix(from.look, to.look) + glance;
+    // A car rocks whoever is in it, and a sleeper's head most.
+    if (p.rides && p.rides.train >= 0) {
+      const rock = Math.sin(seconds * 2.3 + p.rides.u * 0.4) * 0.012 + Math.sin(seconds * 5.9 + p.rides.u * 0.4) * 0.006;
+      spine.rotation.z += rock;
+      whip.hz += rock * (stance === DOZE ? 0.22 : 0.05);
+    }
     head.rotation.set(lean * 0.75 - go('nod', stance.nod, quick) + p.pitch * 0.8 + whip.hx, look + (stance === STANCES.aim ? 0.12 : 0), whip.hz);
     head.position.set(0, J.head[1] - J.chest[1] - go('hunch', stance.hunch, quick) * 0.028, J.head[2] - J.chest[2]);
 
@@ -449,10 +472,10 @@ class Body implements Shown {
     // --- Coat tails, dragged by how fast the hips move ---
     this.tails[0] = ease(this.tails[0], Math.max(-0.1, Math.min(0.9, -vz * 0.13)) + whip.cx * 0.8, 6, dt);
     this.tails[1] = ease(this.tails[1], Math.max(-0.5, Math.min(0.5, vx * 0.1)), 6, dt);
-    const flap = Math.sin(phase * 2) * 0.06 * pace;
+    const flap = Math.sin(phase * 2) * 0.06 * pace - seated * 1.35;
     this.bones[B.tail].rotation.set(this.tails[0] + flap + low * 0.7 - lean * 0.2, 0, this.tails[1]);
-    this.bones[B.tailL].rotation.set(this.tails[0] * 0.6 + low * 0.3 + swing * 0.12, 0, this.tails[1] - 0.04 * pace);
-    this.bones[B.tailR].rotation.set(this.tails[0] * 0.6 + low * 0.3 - swing * 0.12, 0, this.tails[1] + 0.04 * pace);
+    this.bones[B.tailL].rotation.set(this.tails[0] * 0.6 + low * 0.3 - seated * 1.35 + swing * 0.12, 0, this.tails[1] - 0.04 * pace);
+    this.bones[B.tailR].rotation.set(this.tails[0] * 0.6 + low * 0.3 - seated * 1.35 - swing * 0.12, 0, this.tails[1] + 0.04 * pace);
     if (this.gun) this.drape.hold(this.gun, this.bones[B.foreR], hips);
     const limp = this.drape.lay(p, this.bones, this.group, tick, part, frame);
     hips.updateMatrixWorld(true);
@@ -461,7 +484,7 @@ class Body implements Shown {
       this.gunShade.position.copy(this.gun.position);
       this.gunShade.quaternion.copy(this.gun.quaternion);
     }
-    const reading = go('reading', (stance === PHONE || stance === STANCES.call) && !limp ? 1 : 0, 7);
+    const reading = go('reading', (stance === PHONE || stance === READS || stance === STANCES.call) && !limp ? 1 : 0, 7);
     const crossed = go('crossed', stance === IDLE[2] && !limp ? 1 : 0, limp ? 60 : 6);
     const along = new Vector3(-0.25, 0.75, -0.62).normalize();
     if (this.phone) {

@@ -279,7 +279,7 @@ export class View {
     if (night) {
       this.furnish(next);
       if (lots && !next.lots) {
-        next.lots = new Lots(lots, next.city!);
+        next.lots = new Lots(lots, { around: next.city!.around, aroundAt: next.city!.aroundAt });
         next.standing.push(next.lots.group);
         this.scene.add(next.lots.group);
       }

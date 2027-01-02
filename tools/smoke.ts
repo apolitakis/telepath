@@ -153,7 +153,8 @@ async function withAController(): Promise<void> {
 async function onTheOtherMap(): Promise<void> {
   const page = await browser.newPage({ viewport });
   const seen = watchForProblems(page);
-  await page.goto(`${url}?map=crossing&set=detail:0,smoke:0&lesson=none&manual`);
+  // As a player opens it: with `manual` the game skips what it does behind the loading screen, and an error there once kept everybody out for hours.
+  await page.goto(`${url}?map=crossing&set=detail:0,smoke:0&lesson=none`);
   await page.waitForFunction(() => window.telepath !== undefined, null, { timeout: PATIENCE }).catch(() => void problems.push('the crossing does not open'));
   await page.evaluate(() => {
     window.telepath!.step(4);

@@ -42,6 +42,6 @@ export const PROMPTS = {
   slow: { say: 'Hold {listen} for Bullet Time', why: 'The ring at the crosshair shows your Focus. Every power drains it' },
   strike: { say: 'Aim at a guard and press {spike} to Strike', why: 'You lunge from a few steps away. Also works in mid-air' },
   leave: { say: 'Run to the hole in the wall', why: 'More of them are on their way up' },
-  leap: { say: 'Hold {jump} to Leap', why: 'The longer you hold it, the higher you go. Falls don’t hurt you' },
+  leap: { say: 'Hold {jump} to Leap', why: 'The longer you hold it, the higher you go' },
 } as const;
 export type PromptId = keyof typeof PROMPTS;

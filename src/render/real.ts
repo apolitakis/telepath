@@ -489,9 +489,9 @@ export function skinOf(m: MeshStandardMaterial, struck: { value: Color }, visor:
         #endif
         c += struck * (0.03 + color * 0.4 + 0.8 * pow(1.0 - max(0.0, dot(n, look)), 2.5) + 0.22 * step(0.985, sin(vPlace.y * 90.0 - time * 60.0)));
         #ifdef CUT
-          gl_FragColor = vec4(hazed(c, far), clamp(a, 0.0, 1.0));
+          gl_FragColor = vec4(hazed(c, vPlace), clamp(a, 0.0, 1.0));
         #else
-          gl_FragColor = vec4(hazed(c, far), 1.0);
+          gl_FragColor = vec4(hazed(c, vPlace), 1.0);
         #endif
       }`,
   });

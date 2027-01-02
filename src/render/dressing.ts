@@ -304,7 +304,7 @@ const material = new ShaderMaterial({
         float tight = mix(1200.0, 14.0, sqrt(rough));
         c += direct * shine * mix(vec3(0.05 + edgeOn), color, metal) * step(0.0, dot(n0, sunWay)) * pow(max(0.0, dot(mirror, sunWay)), tight) * (tight * 0.02 + 0.2);
       }
-      gl_FragColor = vec4(hazed(c, far), 1.0);
+      gl_FragColor = vec4(hazed(c, vPlace), 1.0);
     }`,
 });
 

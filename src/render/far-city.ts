@@ -21,7 +21,7 @@ const WALLS: Record<DistrictId | 'mile', { walls: readonly number[]; awake: numb
   lofts: { walls: [0x6a5a4c, 0x7d7466, 0x5a4038, 0x4c4a46], awake: 0.34, offices: 0, neon: 0.02 },
   garden: { walls: [0x5e3a30, 0x6e4638, 0x4c3630, 0x77604e], awake: 0.34, offices: 0, neon: 0.02 },
   shita: { walls: [0x3e3228, 0x5c5448, 0x4a3c30, 0x6a6458], awake: 0.42, offices: 0, neon: 0.06 },
-  neon: { walls: [0x6a6864, 0x4a4c50, 0x7a6a66, 0x565a5c], awake: 0.62, offices: 0.3, neon: 0.85 },
+  neon: { walls: [0x6a6864, 0x4a4c50, 0x7a6a66, 0x565a5c], awake: 0.62, offices: 0.3, neon: 0.5 },
   works: { walls: [0x5a4a40, 0x4e5254, 0x5f5a50, 0x44484a], awake: 0.12, offices: 0, neon: 0.01 },
   heights: { walls: [0x8d8f88, 0x7f8a86, 0x92897a, 0x868a8c], awake: 0.4, offices: 0, neon: 0.01 },
   park: { walls: [0x4c463c], awake: 0.3, offices: 0, neon: 0 },
@@ -89,12 +89,12 @@ export class FarCity {
             // Signs up and down the fronts, as spots of color. The busy parts have them on every house.
             float loud = floor(vHow.y) / 100.0;
             if (loud > 0.0) {
-              vec2 q = vec2(vCell.x * (kind == 0 ? 1.5 : 2.9) + vHow.x, vWorld.y), cell = q / vec2(5.5, 7.0);
+              vec2 q = vec2(vCell.x * (kind == 0 ? 1.5 : 2.9) + vHow.x, vWorld.y), cell = q / vec2(6.5, 8.0);
               vec3 r = h3(ivec3(ivec2(floor(cell)), sd + 5)), s = h3(ivec3(ivec2(floor(cell)), sd + 9));
               vec2 k = abs(fract(cell) - 0.5), fine = fwidth(cell);
-              float on = step(r.x, loud * (0.3 + 0.7 * exp(-max(vWorld.y - 12.0, 0.0) / 22.0))) * smoothstep(0.17 + fine.x, 0.17 - fine.x, k.x) * smoothstep(0.38 + fine.y, 0.38 - fine.y, k.y);
+              float on = step(r.x, loud * (0.3 + 0.7 * exp(-max(vWorld.y - 12.0, 0.0) / 22.0))) * smoothstep(0.1 + fine.x, 0.1 - fine.x, k.x) * smoothstep(0.1 + 0.2 * s.y + fine.y, 0.1 + 0.2 * s.y - fine.y, k.y);
               vec3 hue = r.y < 0.3 ? vec3(1.0, 0.1, 0.22) : r.y < 0.52 ? vec3(0.1, 0.65, 1.0) : r.y < 0.7 ? vec3(1.0, 0.5, 0.08) : r.y < 0.84 ? vec3(1.0, 0.16, 0.7) : vec3(0.95, 0.95, 1.0);
-              c = mix(c, hue * (0.9 + 1.2 * s.x), on);
+              c = mix(c, hue * (0.35 + 0.9 * s.x * s.x), on);
             }
           } else {
             vec3 stone = vec3(0.045, 0.045, 0.042) * (0.6 + 0.8 * value(vWorld.xz / 9.0, ivec2(9999), 3));

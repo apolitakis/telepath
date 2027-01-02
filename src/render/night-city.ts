@@ -148,7 +148,7 @@ export class NightCity {
           // Oil, thin and only in places.
           float oil = smoothstep(0.6, 0.8, cloudy(p * 0.13 + 5.0));
           c *= mix(vec3(1.0), 0.75 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + cloudy(p * 0.5 + time * 0.02) * 16.0), oil * 0.5);
-          gl_FragColor = vec4(hazed(c, far), 1.0);
+          gl_FragColor = vec4(hazed(c, vPlace), 1.0);
         }`,
     }));
     mesh.frustumCulled = false;
@@ -174,7 +174,7 @@ export class NightCity {
           // Lamps along the edge.
           float along = abs(fract(vPlace.x / 11.0) - 0.5) * 11.0;
           c *= 0.35 + 5.0 / (0.6 + along * along + (vPlace.y - 1.2) * (vPlace.y - 1.2)) * vec3(1.0, 0.86, 0.66);
-          gl_FragColor = vec4(hazed(c, length(cameraPosition - vPlace)), 1.0);
+          gl_FragColor = vec4(hazed(c, vPlace), 1.0);
         }`,
     }));
     mesh.frustumCulled = false;

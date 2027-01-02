@@ -231,7 +231,7 @@ export function nightBlock(vertexShader: string, lamps: { value: number }, area:
           // From far off and above, the smog that hangs in the lamplight is brighter than the street under it.
           c += mileAt(vPlace.xz, 2.0) * 0.07 * smoothstep(40.0, 180.0, far);
         #endif
-        gl_FragColor = vec4(hazed(c, far), 1.0);
+        gl_FragColor = vec4(hazed(c, vPlace), 1.0);
       }`,
   });
 }
@@ -389,7 +389,7 @@ export function nightDress(vertexShader: string, art: { value: Texture | null },
         if (vLight.x >= 0.0 && (layer >= 0 || through > 0.0)) bounced *= clamp((air(vPlace + n0 * 0.2, n) + 0.004) / (air(vPlace + n0 * 0.2, n0) + 0.004), 0.3, 2.2);
         vec3 c = through > 0.0 ? woven(vPlace, n0, n, look, color, bounced, through) : lit(vPlace, n0, n, look, color, rough, metal, bounced, 0.0, 0.0);
         c += glow;
-        gl_FragColor = vec4(hazed(c, far), 1.0);
+        gl_FragColor = vec4(hazed(c, vPlace), 1.0);
       }`,
   });
 }

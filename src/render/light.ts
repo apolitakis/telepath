@@ -250,6 +250,14 @@ export const LIGHT_PARS = /* glsl */ `
 
   /** Far over the city the smog has the color that the towers' own shaders give it, so that streets and houses fade into one. */
   vec3 hazed(vec3 c, float far) { return mix(c, mix(haze, vec3(0.0615, 0.0625, 0.068), mileOn * smoothstep(50.0, 320.0, far)), 1.0 - exp(-far * thick)); }
+  /** The same for a known place: smog thins out going up, and high above it has the darker color of the sky behind it. */
+  vec3 hazed(vec3 c, vec3 at) {
+    float far = distance(cameraPosition, at), out_ = mileOn * smoothstep(50.0, 320.0, far);
+    if (out_ <= 0.0) return hazed(c, far);
+    float k = (at.y - cameraPosition.y) / 95.0, low = exp(-max(cameraPosition.y, 0.0) / 95.0), mean = abs(k) < 1e-3 ? low : low * (1.0 - exp(-k)) / k;
+    vec3 behind = mix(vec3(0.0615, 0.0625, 0.068), vec3(0.030, 0.033, 0.040), smoothstep(0.02, 0.36, (at.y - cameraPosition.y) / max(far, 1.0)));
+    return mix(c, mix(haze, behind, out_), 1.0 - exp(-far * mix(thick, 0.0027 * max(mean, 0.0) + 0.00045, out_)));
+  }
 `;
 
 export class Sun {

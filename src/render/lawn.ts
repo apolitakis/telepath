@@ -72,7 +72,7 @@ export class Lawn {
           // Roots stand in each other's shade, and wet tips catch what light there is.
           vec3 light = air(vPlace + vec3(0.0, 0.4, 0.0), vec3(0.0, 1.0, 0.0));
           vec3 c = tone * (0.25 + 1.1 * vBlade.x) * light * 1.5 + light * 0.05 * smoothstep(0.7, 1.0, vBlade.x);
-          gl_FragColor = vec4(hazed(c, distance(cameraPosition, vPlace)), 1.0);
+          gl_FragColor = vec4(hazed(c, vPlace), 1.0);
         }`,
     }));
     this.mesh.frustumCulled = false;

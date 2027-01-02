@@ -68,7 +68,7 @@ function stoop(s: Shape, seed: number, door: number): void {
     s.box(-0.012, 0.02, 0.05, 0.012, 2.13, 0.062, BLACK, 0);
     s.ball([0.1, 1.02, 0.11], 0.035, { mat: 'metal', color: 0xb08d4a }, 10);
     s.box(-0.14, 1.12, 0.05, -0.06, 1.16, 0.08, { mat: 'metal', color: 0xb08d4a }, 0.005);
-    s.box(-0.56, 2.2, 0.01, 0.56, 2.68, 0.03, { mat: 'lightbox', color: WARM[seed % 3] === 0xffd9a0 ? 0x9a7a4c : 0x8a6a42 }, 0);
+    s.box(-0.56, 2.2, 0.01, 0.56, 2.68, 0.03, { mat: 'neon', color: WARM[seed % 3] === 0xffd9a0 ? 0x3f3120 : 0x382b1c }, 0);
     for (let k = 0; k < 5; k++) { const a = (k / 4) * Math.PI; s.tube([[0, 2.2, 0.05], [Math.cos(a) * 0.54, 2.2 + Math.sin(a) * 0.46, 0.05]], 0.012, IRON, 4); }
     for (const m of seed % 2 ? [-1, 1] : [1]) lamp(s, m * 0.95, 1.75, 0.02, WARM[seed % 3]);
   });
@@ -138,11 +138,11 @@ function slidingDoor(s: Shape, seed: number): void {
   s.box(-a, 0, 0, a, 0.1, 0.5, { mat: 'concrete', color: 0x77736a }, 0.015);
   for (const m of [0, 1]) {
     const [x0, x1, z] = [m ? -0.03 : -a, m ? a : 0.03, m ? 0.05 : 0.09];
-    s.grid(1, 1, (u, v) => [lerp(x0 + 0.06, x1 - 0.06, u), lerp(0.5, h - 0.05, v), z - 0.02], { mat: 'lightbox', color: [0xb98a50, 0xa67a46, 0x6e5a44][seed % 3] }, () => [0, 0, -9]);
+    s.grid(1, 1, (u, v) => [lerp(x0 + 0.06, x1 - 0.06, u), lerp(0.5, h - 0.05, v), z - 0.02], { mat: 'neon', color: [0x45331e, 0x3c2c1a, 0x2a2119][seed % 3] }, () => [0, 0, -9]);
     for (const [p, q, r, t] of [[x0, 0.1, x0 + 0.07, h], [x1 - 0.07, 0.1, x1, h], [x0, 0.1, x1, 0.5], [x0, h - 0.08, x1, h]]) s.box(p, q, z - 0.02, r, t, z + 0.02, WOOD, 0.004);
     for (let k = 1; k < 12; k++) s.box(lerp(x0 + 0.05, x1 - 0.05, k / 12) - 0.007, 0.5, z - 0.01, lerp(x0 + 0.05, x1 - 0.05, k / 12) + 0.007, h - 0.08, z + 0.015, WOOD, 0);
   }
-  s.box(-a, h + 0.1, 0.01, a, h + 0.3, 0.03, { mat: 'lightbox', color: 0x7a5c38 }, 0);
+  s.box(-a, h + 0.1, 0.01, a, h + 0.3, 0.03, { mat: 'neon', color: 0x332616 }, 0);
   s.put([a + 0.34, 1.75, 0.1], SAME, 0.55, () => s.thing('lantern'));
   s.box(a + 0.16, 1.15, 0, a + 0.4, 1.35, 0.06, { mat: 'wood', color: 0x8a6a48 }, 0.006);
   pot(s, -a - 0.35, 0.3, seed);

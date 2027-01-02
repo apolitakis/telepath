@@ -20,8 +20,8 @@ export interface Facade {
 
 export const FACADES: Record<HouseMake, Facade> = {
   iron: { make: 'iron', kind: 4, awake: 0.34, walls: [0x8a8578, 0x6f7672, 0x9a9484, 0x5f5a52], paints: [0xa8a294, 0x6d7570, 0x8f8b80, 0x45525a, 0x7c3f34, 0xb7ae98], bare: 'oldbrick', lid: 0x2f2e2c, cornice: true },
-  mill: { make: 'mill', kind: 4, awake: 0.3, walls: [0x8d5646, 0x7c4a3c, 0x6b5548, 0x94705c, 0x8b8479], paints: [0x39413d, 0x5b5348, 0x2e3438], bare: 'oldbrick', lid: 0x33312e, cornice: true },
-  brick: { make: 'brick', kind: 5, awake: 0.42, walls: [0x8b4b3c, 0x7a4234, 0x9a5f48, 0x6d4a3e, 0xa9785c, 0x5f4038, 0x9b938a], paints: [0x2f3a34, 0x1f2224, 0x6b5b48, 0x45323a, 0xa39a86], bare: 'oldbrick', lid: 0x3a3632, cornice: true },
+  mill: { make: 'mill', kind: 4, awake: 0.3, walls: [0x866050, 0x755247, 0x6b5548, 0x94705c, 0x8b8479], paints: [0x39413d, 0x5b5348, 0x2e3438], bare: 'oldbrick', lid: 0x33312e, cornice: true },
+  brick: { make: 'brick', kind: 5, awake: 0.42, walls: [0x85584a, 0x754c40, 0x95674f, 0x6d4f43, 0xa97e62, 0x5f463d, 0x9b938a], paints: [0x2f3a34, 0x1f2224, 0x6b5b48, 0x45323a, 0xa39a86], bare: 'oldbrick', lid: 0x3a3632, cornice: true },
   stone: { make: 'stone', kind: 5, awake: 0.32, walls: [0xb5ab96, 0xa89d88, 0xbab3a4, 0x9a9484], paints: [0xb5ab96, 0xa89d88, 0x6f8478], bare: 'concrete', lid: 0x45443f, cornice: true },
   timber: { make: 'timber', kind: 6, awake: 0.45, walls: [0xb0a58e, 0x8f8372, 0xa79a7c, 0x7d6a58, 0x5d4f44, 0x9c9a90], paints: [0x4b5158, 0x3d4247, 0x5a5148, 0x46525a], bare: 'planks', lid: 0x45443f, cornice: false },
   pencil: { make: 'pencil', kind: 1, awake: 0.55, walls: [0xa79f90, 0x8a5b4a, 0x6f7a80, 0xb7b2a6, 0x54504c, 0x7d6f5c, 0x8d8f86], paints: [0x6a6862, 0x4c4b48], bare: 'concrete', lid: 0x45443f, cornice: false },

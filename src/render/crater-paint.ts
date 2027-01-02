@@ -302,9 +302,10 @@ export function craterPaint(area: Area, spot: Spot, mile: boolean): ShaderMateri
         vec3 bounced;
         if (light == 0) bounced = texture2D(lightMap, sheetAt.xy + sheetAt.zw * uv).rgb;
         #ifdef MILE
-          else if (light == 1) bounced = texture2D(mileLight, at.xz / ${MILE_SIDE} + 0.5).rgb + mileAt(at.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0);
+          else if (light == 1) bounced = texture2D(mileLight, at.xz / ${MILE_SIDE} + 0.5).rgb * dayHow.y + mileAt(at.xz, 5.0) * 0.3 + mileSmog(0.0, 1.0);
         #endif
-        else bounced = air(stand + facing * 0.3, facing);
+        else bounced = airNight(stand + facing * 0.3, facing);
+        bounced = daylit(bounced, stand + facing * 0.45, facing);
         vec3 even = air(stand + facing * 0.45, facing), bent = air(stand + facing * 0.45, n);
         bounced *= clamp((bent + 0.004) / (even + 0.004), 0.25, 1.7);
         // Plates stand in each other's way of the strongest lamp.
@@ -321,7 +322,9 @@ export function craterPaint(area: Area, spot: Spot, mile: boolean): ShaderMateri
         bounced *= open;
         rest = 0.15 * pow(rough, 4.0) + dot(lean, lean) * 0.03 + 5e-5;
         // Dust and raw stone mirror nothing, and at night that little would be most of what one sees.
-        vec3 dull = color * (bounced * beside(stand, flat_) + thoughts(stand, n));
+        float sunned = max(dot(n, sunWay), 0.0);
+        vec3 direct = sunColor * (sunned > 0.0 ? sunned * sunny(stand, flat_) : 0.0) * open;
+        vec3 dull = color * (bounced * beside(stand, flat_) + direct + thoughts(stand, n));
         vec3 c = mix(lit(stand, flat_, n, look, color, rough, wa.w * (1.0 - bare), bounced, mirror, rest) * mix(1.0, open, 0.7), dull, max(max(bare, min(1.0, powder * 1.8)), light == 2 ? 0.85 : 0.0));
         // While they run, something shines up through the cracks: what lies under a street that everybody agreed on.
         float hot = exp(-max(0.0, since - r * 0.5) * 7.0) * here;
@@ -331,7 +334,7 @@ export function craterPaint(area: Area, spot: Spot, mile: boolean): ShaderMateri
         // Where the ground is as it was, only dust and lines go over it.
         float whole = max(moved, max(gap, chipped * 0.9) * smoothstep(0.02, 0.008, pixel));
         float lines = black * (1.0 - whole);
-        vec3 over = DUST * (0.75 + 0.5 * fine) * bounced;
+        vec3 over = DUST * (0.75 + 0.5 * fine) * (bounced + direct);
         // A plate that stands up keeps light from the ground beside it.
         float dim = (1.0 - exp(-under * 7.0)) * 0.75 * (1.0 - whole);
         float dark = max(lines, dim), veil = 1.0 - (1.0 - powder * 0.75) * (1.0 - dark);
@@ -339,7 +342,7 @@ export function craterPaint(area: Area, spot: Spot, mile: boolean): ShaderMateri
         float a = mix(veil, 1.0, whole);
         if (a < 0.004) discard;
         c = mix(thin * veil, c, whole);
-        gl_FragColor = vec4(hazed(c / a, far) * a, a);
+        gl_FragColor = vec4(hazedTo(c / a, far, -look) * a, a);
 
         // Under the ground's own skin it would be hidden by it, so what is down there says that it lies on top.
         vec3 shown = h > 0.0 ? at : vSheet3;

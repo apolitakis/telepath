@@ -64,7 +64,7 @@ function seated(w: World, p: Person, seats: readonly Seat[], rng: Rng): void {
   const on = w.place.riding!, now = w.sky + w.tick * DT, fit = on.sits(p.id) ? seats : seats.filter(({ how }) => how !== 'sit' && how !== 'doze');
   for (let n = 0; n < 20; n++) {
     const seat = fit[rng.int(fit.length)], at = on.at(seat, now);
-    if (length(at.x - w.player.x, at.z - w.player.z) < 1 || w.people.some((o) => o !== p && !o.gone && o.rides && o.rides.train === seat.train && o.rides.car === seat.car && length(o.rides.u - seat.u, o.rides.v - seat.v) < 0.45)) continue;
+    if (length3(at.x - w.player.x, at.y - w.player.y, at.z - w.player.z) < 1 || w.people.some((o) => o !== p && !o.gone && o.rides && o.rides.train === seat.train && o.rides.car === seat.car && length(o.rides.u - seat.u, o.rides.v - seat.v) < 0.45)) continue;
     const other = newPerson(p.id, p.kind, { kind: p.kind.id, at: [at.x, at.y, at.z], temper: { what: MOODS[rng.int(MOODS.length)], much: rng.range(0.4, 0.52) } });
     other.rides = seat;
     return become(w, p, other);

@@ -69,7 +69,7 @@ const shine = (seconds: { value: number }): ShaderMaterial => new ShaderMaterial
         vec2 wide = lift > 0.5 ? vec2(3.6, 4.2) : vec2(4.6, 3.0);
         vec3 on = vec3(position.x * wide.x, position.y * wide.y + (lift > 0.5 ? 1.3 : 1.5), lift > 0.5 ? ${(glasslift.back + 0.36).toFixed(2)} : ${(cradle.back + 0.24).toFixed(2)});
         vPlace = mid + turn * on;
-        vGlow = vec4((lift > 0.5 ? vec3(1.0, 0.66, 0.36) * 0.34 : vec3(1.0, 0.80, 0.52) * 0.42), 0.0);
+        vGlow = vec4((lift > 0.5 ? vec3(1.0, 0.66, 0.36) * 0.75 : vec3(1.0, 0.80, 0.52) * 0.9), 0.0);
       } else {
         float side = k == 1 ? -1.0 : 1.0;
         vec3 on = k == 3 ? vec3(0.0, lift > 0.5 ? 1.5 : 1.1, 0.0) : lift > 0.5 ? vec3(0.0, k == 1 ? -0.2 : 2.5, -0.9) : vec3(side * 3.05, 1.15, ${(-cradle.front).toFixed(2)});
@@ -79,7 +79,7 @@ const shine = (seconds: { value: number }): ShaderMaterial => new ShaderMaterial
         look /= far;
         float blinks = smoothstep(0.80, 0.9, sin(seconds * 2.6 + kind.y * 40.0 + side * 0.4));
         vec3 color = k == 3 ? (lift > 0.5 ? vec3(1.0, 0.68, 0.38) * 0.55 * smoothstep(25.0, 90.0, far) : vec3(1.0, 0.8, 0.5) * 0.25 * smoothstep(40.0, 120.0, far))
-          : lift > 0.5 ? vec3(1.0, 0.62, 0.30) * 0.7 * smoothstep(3.0, 14.0, far) : vec3(1.0, 0.10, 0.03) * 7.0 * blinks;
+          : lift > 0.5 ? vec3(1.0, 0.62, 0.30) * 0.6 * smoothstep(12.0, 45.0, far) : vec3(1.0, 0.10, 0.03) * 7.0 * blinks;
         float wide = k == 3 ? 2.6 : lift > 0.5 ? 1.5 : 0.42, grown = max(1.0, far * 0.0022 / wide);
         vGlow = vec4(color / pow(grown, 1.2), 1.0);
         vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);

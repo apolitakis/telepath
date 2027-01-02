@@ -2,6 +2,7 @@ import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Data3DTexture, DynamicDrawUsage, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
   Matrix4, Mesh, Sphere, Vector3, type Frustum, type IUniform, type Vector4,
 } from 'three';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { windowGlass } from '../lab/art/grow/glass.ts';
 import type { Landmark } from './catalog.ts';
 import type { About } from './file.ts';
@@ -12,6 +13,27 @@ import { Ground } from './walk.ts';
 
 export const vec = (v: readonly number[]): Vector3 => new Vector3(v[0], v[1], v[2]);
 
+/**
+ * From so many meters on, a landmark's large shapes are drawn with fewer triangles: how far those may stray in meters, and how many of these meters one
+ * step of the light and a turned surface count for. That is less than a pixel there.
+ */
+const LIGHTER = [{ from: 70, off: 0.1, light: 0.1, turn: 0.05 }, { from: 350, off: 0.4, light: 0.16, turn: 0.1 }] as const;
+/** The same corners with fewer triangles between them. Where the light changes, corners stay as well, since it is kept in them. */
+function lighter(from: BufferGeometry, shine: Uint32Array, { off, light, turn }: (typeof LIGHTER)[number]): BufferGeometry {
+  const more = new Float32Array(shine.length * 6), n = from.getAttribute('norm').array;
+  shine.forEach((v, i) => {
+    for (let c = 0; c < 3; c++) {
+      more[i * 6 + c] = Math.log2(((v >>> (9 * c)) & 511) * 2 ** ((v >>> 27) - 24) + 0.01);
+      more[i * 6 + 3 + c] = n[i * 4 + c] / 127;
+    }
+  });
+  const [fewer] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(from.index!.array), from.getAttribute('position').array as Float32Array, 3, more, 6, [light, light, light, turn, turn, turn], null, 0, off, ['ErrorAbsolute', 'Permissive']);
+  const out = new BufferGeometry();
+  for (const [name, a] of Object.entries(from.attributes)) out.setAttribute(name, a);
+  out.setIndex(new BufferAttribute(fewer, 1));
+  return out;
+}
+
 /** A landmark as it stands in the city: its file, its light, and what of it is shown from where the eye is. */
 export class Standing {
   readonly group = new Group();
@@ -19,7 +41,7 @@ export class Standing {
   readonly about: About;
   readonly lists: Record<string, List>;
   private readonly field: Field = field();
-  private readonly sections: { mesh: Mesh; ball: Sphere; reach: number; name: string }[] = [];
+  private readonly sections: { meshes: Mesh[]; ball: Sphere; reach: number; name: string }[] = [];
   private readonly parts: { near: Mesh; far: Mesh | null; from: number; many: number; reach: number; end: number; at: Float32Array; size: number }[] = [];
   private readonly movers: { mesh: Mesh; path: Vector3[]; long: number; seconds: number; phase: number; turn: number }[] = [];
   private readonly textures: Data3DTexture[] = [];
@@ -54,7 +76,14 @@ export class Standing {
       const mesh = new Mesh(shape(lists, `section${i}`), baked);
       mesh.frustumCulled = false;
       this.group.add(mesh);
-      this.sections.push({ mesh, name, reach, ball: new Sphere(vec(ball).add(home), ball[3]) });
+      const meshes = [mesh];
+      if (reach >= 800 && mesh.geometry.index!.count > 9000) for (const how of LIGHTER) {
+        const light = new Mesh(lighter(mesh.geometry, lists[`section${i} e`] as Uint32Array, how), baked);
+        light.frustumCulled = false;
+        this.group.add(light);
+        meshes.push(light);
+      }
+      this.sections.push({ meshes, name, reach, ball: new Sphere(vec(ball).add(home), ball[3]) });
     });
     const rows = rowsOf(lists.where as Float32Array);
     const [row, tint] = [rows, lists.tint as Uint8Array];
@@ -73,7 +102,9 @@ export class Standing {
         return mesh;
       };
       const g = shape(lists, `part${i}`);
-      const end = far === 'none' ? reach : size > 1.4 ? 1e9 : reach * 4;
+      // What closes a wall stays at any distance. Trees and such go once they are a few pixels high.
+      const heavy = far === 'own' && (lists[`part${i} far i`] as List).length > 900;
+      const end = far === 'none' ? reach : heavy ? size * 130 : size > 1.4 ? 1e9 : reach * 4;
       const at = new Float32Array(many * 4);
       for (let k = 0; k < many; k++) at.set([row[0][(from + k) * 4 + 3] + home.x, row[1][(from + k) * 4 + 3], row[2][(from + k) * 4 + 3] + home.z], k * 4);
       if (many) this.parts.push({ near: make(g, many), far: far === 'own' ? make(shape(lists, `part${i} far`), many) : null, from, many, reach: far === 'same' ? 1e9 : reach, end: far === 'same' ? 1e9 : end, at, size });
@@ -106,7 +137,12 @@ export class Standing {
 
   /** Shows what can be seen from `eye`, and moves what moves. */
   look(eye: Vector3, seen: Frustum | null, reach: number, seconds: number): void {
-    for (const s of this.sections) s.mesh.visible = s.ball.center.distanceTo(eye) - s.ball.radius < s.reach * reach && (!seen || s.reach > 1e8 || seen.intersectsSphere(s.ball));
+    for (const { meshes, ball, reach: end } of this.sections) {
+      const away = ball.center.distanceTo(eye) - ball.radius;
+      const shown = away < end * reach && (!seen || end > 1e8 || seen.intersectsSphere(ball));
+      const level = Math.min(meshes.length - 1, LIGHTER.filter((l) => away > l.from * reach).length);
+      meshes.forEach((m, k) => (m.visible = shown && k === level));
+    }
     // From far off, a step changes less.
     if (this.last.distanceToSquared(eye) > 2.2 + (Math.max(0, this.group.position.distanceTo(eye) - 200) / 12) ** 2) {
       this.last.copy(eye);
@@ -150,7 +186,8 @@ export class Standing {
   /** Its large shapes where they stand in the city, for shadows. */
   shapes(reach = 400): BufferGeometry[] {
     const { x, z } = this.group.position;
-    return this.sections.filter((s) => s.reach >= reach).map(({ mesh: { geometry } }) => {
+    return this.sections.filter((s) => s.reach >= reach).map(({ meshes }) => {
+      const { geometry } = meshes[Math.min(1, meshes.length - 1)];
       const g = new BufferGeometry();
       g.setAttribute('position', geometry.attributes.position.clone().applyMatrix4(new Matrix4().makeTranslation(x, 0, z)));
       g.setIndex(geometry.index);

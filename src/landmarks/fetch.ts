@@ -1,4 +1,5 @@
 import { ImageBitmapLoader, LinearMipmapLinearFilter, SRGBColorSpace, Texture, Vector3, type DataArrayTexture, type WebGLRenderer } from 'three';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import type { About } from './file.ts';
 import { pictures } from './material.ts';
 import { opened, type List } from './pack.ts';
@@ -53,5 +54,7 @@ export async function readLandmark(id: string, data: string, step: (much: number
     got += value.length;
     if (long) step(Math.min(1, got / long));
   }
+  // Whoever puts it up makes light shapes of it for the distance.
+  await MeshoptSimplifier.ready;
   return opened<About>(await new Blob(parts).arrayBuffer());
 }

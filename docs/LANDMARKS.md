@@ -51,6 +51,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 - **Rules:** `boxes.ts` cuts the tower into cells of 25 cm, fills them from outside with somebody's body, and keeps the boxes around what that body can reach. So every room with a way in can be entered, and closed ones cost nothing
 - **Plan:** houses on the lot go after the whole city is laid out, so nothing else moves. Towers around it are lower (`under`), so that one sees it
 - **Picture:** `src/render/lots.ts`. Their light was measured at night. By day `lit()` in `src/landmarks/material.ts` turns the street's lamps down and adds the sky, and rooms keep their lamps
+- **From afar:** the large shapes get two lighter versions while loading, from 70 and from 350 meters on (`lighter` in `src/landmarks/standing.ts`). They keep their corners where the light changes, or the walls get blotches
 - **Setting:** Landmark Detail, for how far off small parts are shown, and for reflections inside. The big shapes are always drawn, since one has to see them from across the city
 
 The people inside are scenery so far. Powers don't reach them, and they aren't solid.

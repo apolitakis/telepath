@@ -8,7 +8,7 @@ import { builds, hullOf, isSite } from './sites.ts';
 import { placeOf, solidsOf, themeOf, THEMES, type Theme } from './places.ts';
 import type { Landed, Stop } from '../traffic.ts';
 import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
-import { lotAt, lotBoxes, LOTS, under } from './lots.ts';
+import { lotAt, lotBoxes, LOTS, under, type Lot } from './lots.ts';
 import { onRoofs } from './rooftops.ts';
 import { HALF, INNER } from './size.ts';
 import { railLamps, railOver, railTakes } from '../rail.ts';
@@ -138,9 +138,9 @@ const PLANS: Record<Quarter, readonly NonNullable<Tower['plan']>[]> = {
 };
 
 /** A house next to a landmark: its tower is lower, or it has none. */
-function humble(h: House): House {
+export function humble(h: House, lots: readonly Lot[] = LOTS): House {
   const t = h.tower;
-  const high = t ? under(LOTS, t.x, t.z, t.h) : 0;
+  const high = t ? under(lots, t.x, t.z, t.h) : 0;
   if (!t || high === t.h) return h;
   return { ...h, tower: high < h.top + 8 ? null : { ...t, h: high } };
 }
@@ -325,7 +325,7 @@ function lay(): Mile {
   ] as const) houses.push({ x0, z0, x1, z1, top, seed: seed++, quarter: 'old', sides, tower: null, things: [] });
   // Landmarks have their block for themselves. It's cleared at the end, so that the rest of the city is the same with them and without.
   const free = <T,>(list: T[], at: (one: T) => readonly [number, number, number, number]): T[] => list.filter((one) => { const [x0, z0, x1, z1] = at(one); return !lotAt((x0 + x1) / 2, (z0 + z1) / 2); });
-  houses.splice(0, houses.length, ...free(houses, (h) => [h.x0, h.z0, h.x1, h.z1]).map(humble));
+  houses.splice(0, houses.length, ...free(houses, (h) => [h.x0, h.z0, h.x1, h.z1]).map((h) => humble(h)));
   open.splice(0, open.length, ...free(open, (o) => o.at));
   // A kind of place that lost its only block to a landmark moves to the largest court, since there are many of those.
   for (const theme of Object.keys(THEMES) as Theme[]) {

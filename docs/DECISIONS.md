@@ -2,6 +2,10 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The Vault stands in the Old Battery, and the story goes there,** 2027-01-02. Alex's new story has a government that takes people with magic away and studies them. Of the ten structures for the districts this one was made for that. Its rooms are kind and its doors have no handle inside, because the agent who believes in it shouldn't be lying. Alex hasn't picked among the ten yet. Undo: take `vault` out of `OUTER` in `src/content/mile/lots.ts`, and the four houses are back
+- **Your own color is the only magenta one among 1,900 drawers,** 2027-01-02. So one sees it from the foot of the shaft and needs no marker. Undo `OWN` in `tools/landmarks/towers/vault.ts`
+- **Landmarks outside of the square mile load on the way there and then stay,** 2027-01-02. Each is a megabyte, and the smog hides them for the first 400 meters. Undo `come` in `src/render/lots.ts`
+- **Light in the landmarks' files is a fifth smaller and a hair less exact in hue,** 2027-01-02, never in brightness. It makes room for ten more. Undo `LAZY` in `src/landmarks/thin.ts`
 - **The story only reacts,** 2027-01-02. Callers comment on wanted levels, powers and Keepsakes, and change none of them, so the sandbox plays the same with Story Calls off. Undo with that setting, or `start: 0` in `src/app/settings.ts`
 - **Hale never lies, and Mako's lies are true in a second way,** 2027-01-02. So the reveal at the end of act one is fair, and the one who hunts you turns out to be the honest one. `docs/STORY.md`
 - **When you are knocked out you wake in the world next door,** 2027-01-02. It explains the restart, and it is the secret of the sparks in plain sight. Nobody in the game understands it yet

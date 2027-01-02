@@ -1,7 +1,7 @@
 import { AREAS } from '../content/areas.ts';
 import { LOT, ROAD } from '../content/district.ts';
 import { CITY_DISTRICTS, CITY_HALF, cityAddress, cityStreet, landAt, lately, lay, partAt, PARTS, rectOf, streetsOf, tileAt, type Called, type DistrictId } from '../content/city/index.ts';
-import { DISTRICTS, frontsOf, INNER, isSite, LANDMARKS, lotAt, LOTS, mile, onSide, openName, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
+import { DISTRICTS, frontsOf, INNER, isSite, LANDMARKS, lotAt, LOTS, mile, onSide, openName, OUTER, shopsKnown, shopsOf, streetName, THEMES, towerName, TRADES, type Group, type House, type Mile, type Name, type Open, type Rect, type Shop } from '../content/mile/index.ts';
 import { BEND, ON, PLATFORM, RING, STATIONS, STEPS } from '../content/rail.ts';
 import type { Box } from '../sim/types.ts';
 
@@ -293,7 +293,7 @@ export class Chart implements Sheet {
       c.restore();
     }
     const towers = [...houses.flatMap((h) => h.tower ?? []), ...(id === MILE ? AREAS[1].towers.filter((t) => hit(t.x - t.w, t.z - t.d, t.x + t.w, t.z + t.d)) : [])].toSorted((a, b) => (a.y ?? 0) + a.h - (b.y ?? 0) - b.h);
-    const hulls = (id === MILE ? LOTS : []).flatMap(({ at: [x, z], hulls: list }) => list.map(([a, b, d, e, top]) => ({ x: x + (a + d) / 2, z: z + (b + e) / 2, w: d - a, d: e - b, y: 0, h: top }))).filter((t) => hit(t.x - t.w, t.z - t.d, t.x + t.w, t.z + t.d)).toSorted((a, b) => a.h - b.h);
+    const hulls = (id === MILE ? LOTS : OUTER).flatMap(({ at: [x, z], hulls: list }) => list.map(([a, b, d, e, top]) => ({ x: x + (a + d) / 2, z: z + (b + e) / 2, w: d - a, d: e - b, y: 0, h: top }))).filter((t) => hit(t.x - t.w, t.z - t.d, t.x + t.w, t.z + t.d)).toSorted((a, b) => a.h - b.h);
     for (const t of [...towers, ...hulls]) {
       const [a, b, d, e] = [t.x - t.w / 2, t.z - t.d / 2, t.x + t.w / 2, t.z + t.d / 2];
       shade(a, b, d, e, t.h);
@@ -388,7 +388,7 @@ export class Chart implements Sheet {
         }
       }
     }
-    if (scale > 0.55) for (const { en, ja, at } of LOTS) put(en, ja, at[0], at[1], size, '#ffd21a');
+    if (scale > 0.55) for (const { en, ja, at } of [...LOTS, ...OUTER]) put(en, ja, at[0], at[1], size, '#ffd21a');
     if (scale > 1) for (const l of LANDMARKS) put(l.en, l.ja, l.x, l.z, size * 0.95, '#ffd21a');
     if (scale > 0.7) {
       const view: Rect = [x - rx, z - rz, x + rx, z + rz];

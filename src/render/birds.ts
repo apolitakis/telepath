@@ -51,7 +51,7 @@ const COAT = /* glsl */ `
   color *= t.rgb;
   {
     float gray = dot(color, vec3(0.33));
-    color = vLook > 0.93 ? mix(vec3(gray), vec3(0.62, 0.60, 0.56), 0.8) : vLook > 0.80 ? vec3(gray) * vec3(1.35, 0.85, 0.62) : vLook > 0.62 ? color * 0.42 : color * (0.85 + 0.4 * vLook);
+    color = vLook > 0.93 ? mix(vec3(gray), vec3(0.62, 0.60, 0.56), 0.8) : vLook > 0.80 ? vec3(gray) * vec3(0.98, 0.72, 0.56) : vLook > 0.62 ? color * 0.42 : color * (0.85 + 0.4 * vLook);
   }`;
 
 interface Level { at: InstancedBufferAttribute; act: InstancedBufferAttribute; meshes: InstancedMesh[]; many: number }

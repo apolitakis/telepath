@@ -127,14 +127,14 @@ def coat(s, folded):
     tile = (row % 1) - 0.42 * (2 * (across % 1) - 1) ** 2
     edge = step(0.20, 0.02, np.abs(tile - 0.55))
     small = np.clip(body + wing, 0, 1)
-    some = 0.05 * body + 0.19 * wing
+    some = 0.07 * body + 0.34 * wing
     s.color = s.color * (1 - some * edge)[:, None] * (1 + 0.5 * some * (tile - 0.3))[:, None] * (1 + 0.16 * small * (s.noise(0.004, 21, 3) - 0.5))[:, None]
     # Along every long feather runs a quill, and its vane has fine lines.
     barbs = s.noise(0.0012, 7, stretch=(1, 1, 5) if folded else (1, 1, 1))
     s.color = s.color * (1 - 0.25 * (barbs - 0.5) * np.clip(quill + tail, 0, 1))[:, None]
     if folded:
         rag = y + 0.014 * (s.noise(0.012, 31, 3) - 0.5)
-        neck = body * step(0.124, 0.152, rag) * step(0.196, 0.182, rag)
+        neck = body * step(0.122, 0.146, rag) * step(0.196, 0.182, rag) * step(-0.018, -0.046, z + 0.35 * (rag - y))
         head = body * step(0.184, 0.196, y)
         belly = body * step(0.100, 0.072, y)
         rump = body * step(0.058, 0.074, z) * step(0.086, 0.094, y)

@@ -29,6 +29,9 @@ const OVER_SHOULDER = [[0, 0, 0], [2.3, 0.56, 0.1], [3.7, 0.66, 0.24]] as const;
 const CLOSER = 0.6;
 /** What the camera needs around it here. Rooms are smaller than the sky. */
 const SNUG = 0.2;
+/** Pipes, meters and ducts hang on walls, and the rules know nothing of them. So beside you it stays this far from one. */
+const HUNG = 0.6;
+const ABOVE_HEAD = 0.42;
 /** With less room than this behind and beside you it gives up, and with this much it tries again. */
 const TIGHT = 0.34;
 const ROOMY = 0.75;
@@ -163,8 +166,8 @@ export class Behind {
     const head = { x: feet.x, y: this.height, z: feet.z };
     const wide = aside * (1 - 0.22 * this.aims);
     const gap = (side: number): number => {
-      const hit = space.ray(head.x, head.y, head.z, c * side, 0, -s * side, wide + SNUG, false);
-      return hit ? Math.max(0, hit.t - SNUG) : wide;
+      const hit = space.ray(head.x, head.y, head.z, c * side, 0, -s * side, wide + HUNG, false);
+      return hit ? Math.max(0, hit.t - HUNG) : wide;
     };
     // Along a wall it changes shoulders, and goes back once there has been room for a while.
     const [right, left] = [gap(1), gap(-1)];
@@ -175,8 +178,10 @@ export class Behind {
     const most = this.side > 0 ? right : left;
     const out = Math.max(-left, Math.min(right, this.side * wide));
     this.step = Math.abs(out) < Math.abs(this.step) ? out : toward(this.step, out, 10, dt);
-    const top = space.ray(head.x, head.y, head.z, 0, 1, 0, over + SNUG, false);
-    const lift = top ? Math.max(0, top.t - SNUG) : over;
+    // Straight behind you your own head would be in the way, so there it looks over it.
+    const rises = over + ABOVE_HEAD * Math.max(0, 1 - Math.abs(this.step) / (wide * 0.7));
+    const top = space.ray(head.x, head.y, head.z, 0, 1, 0, rises + SNUG, false);
+    const lift = top ? Math.max(0, top.t - SNUG) : rises;
     const from = { x: head.x + c * this.step, y: head.y + lift, z: head.z - s * this.step };
     // Back along the way you look. Four more lines around it keep the corners of the picture out of the wall.
     const to = { x: s * flat * back * near - this.trail.x, y: -rise * back * near, z: c * flat * back * near - this.trail.z };

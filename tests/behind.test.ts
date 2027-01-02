@@ -121,3 +121,11 @@ test('wherever you look and stand, the camera never ends in a wall', () => {
     expect([...floor, ...walls].some((w) => view.x > w.x0 && view.x < w.x1 && view.y > w.y0 && view.y < w.y1 && view.z > w.z0 && view.z < w.z1), `${x} ${z} ${yaw} ${pitch}`).toBe(false);
   }
 });
+
+test('in a narrow corridor it looks over your head, and never through it', () => {
+  const walls = [box(-0.7, 0, -20, -0.5, 4, 20, 'trim'), box(0.5, 0, -20, 0.7, 4, 20, 'trim')];
+  const hall = new Space([...floor, ...walls], []);
+  const view = stand(new Behind(), hall, 90);
+  expect(view.z).toBeGreaterThan(1.5);
+  expect(view.y).toBeGreaterThan(1.62 + 0.4);
+});

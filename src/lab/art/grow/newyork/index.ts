@@ -4,6 +4,10 @@ import { castiron } from './castiron.ts';
 import { loft } from './loft.ts';
 import type { Manner } from './manner.ts';
 import { tenement } from './tenement.ts';
+import { limestone } from './limestone.ts';
+import { prewar } from './prewar.ts';
+import { project } from './project.ts';
+import { whitebrick } from './whitebrick.ts';
 
 /** The fronts of New York, by name. A new one gets a file of its own and a line here. Its place in this list is its number in the shaders, so add at the end. */
 export const NEW_YORK: Record<string, Manner> = {
@@ -11,6 +15,10 @@ export const NEW_YORK: Record<string, Manner> = {
   tenement,
   loft,
   castiron,
+  prewar,
+  limestone,
+  whitebrick,
+  project,
 };
 const list = Object.keys(NEW_YORK);
 /** Kinds of windows under this belong to the city. */

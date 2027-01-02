@@ -161,7 +161,8 @@ export function chosen(h: IslandHouse): string | null {
   if (make === 'brown' || ((c === 'A' || c === 'B') && old && top < 24)) return 'brownstone';
   if ((c === 'C' || c === 'S') && old && top < 28) return 'tenement';
   if (make === 'apartment' || ((c === 'D' || c === 'R') && old)) return 'prewar';
-  if ((c === 'D' || c === 'R' || c === 'H') && make === 'brick' && year >= 1940 && year < 1985) return 'whitebrick';
+  // After the war: slabs of glazed brick, whatever the data calls their make, as long as they are no taller than brick goes.
+  if ((c === 'D' || c === 'R' || c === 'H') && year >= 1940 && ((make === 'brick' && year < 1985) || ((make === 'flats' || make === 'slabs') && top < 110))) return 'whitebrick';
   if (make === 'deco' || (c === 'O' && old && top > 45)) return 'limestone';
   // Iron where the data says so, and on the stone-pale store houses from before 1890, which were mostly painted iron.
   if (make === 'iron' || (make === 'stone' && year > 0 && year < 1890 && (c === 'L' || c === 'K' || c === 'O') && top > 12)) return 'castiron';

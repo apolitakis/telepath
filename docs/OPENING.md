@@ -18,7 +18,7 @@ It's the intro and the first tutorial in one. Nobody explains a power: a line sa
 
 - **Anybody may leave at any time.** Who runs and jumps in the first second has escaped too, and hears only what comes after
 - **Every power comes with full Focus** the moment it's asked for. A Burst takes most of what somebody has at the start, and Bullet Time would have ended before they noticed it
-- **Nobody fails here.** `world.mercy` is on until you have landed, and the police of the city stay out of it. Once you're on the ground, the guards upstairs hold their fire and leave by the door. They used to shoot from the hole at whoever stood still for the first call
+- **Nobody fails here.** `world.mercy` is on until you have landed, and the police of the city stay out of it. Once you're on the ground, the guards upstairs hold their fire and leave by the door. The guards in the street have never heard of you. Both used to shoot at whoever stood still for the first call
 - It plays when Play is pressed for the first time in a browser. The button for Tutorial skips it, as does Skip Prologue in the pause menu. Prologue in the debug menu plays it again, and so does `?prologue`
 
 ## Where it is

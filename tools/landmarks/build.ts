@@ -11,10 +11,12 @@ import { execFileSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync, existsSync, statSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { Color, Matrix4, Vector3 } from 'three';
+import { CROSSING } from '../../src/content/district-city.ts';
+import { EMBERS } from '../../src/content/flat.ts';
 import { mile, mileSigns } from '../../src/content/mile/index.ts';
 import { neighbors, taken } from '../../src/landmarks/around.ts';
 import type { Landmark } from '../../src/landmarks/catalog.ts';
-import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
+import { BUILT } from '../../src/landmarks/landmarks.ts';
 import { packed, sealed, type List } from '../../src/landmarks/pack.ts';
 import { shared } from '../../src/landmarks/thin.ts';
 import type { About, Volume } from '../../src/landmarks/file.ts';
@@ -22,7 +24,7 @@ import { KIND, Mason, type Shape } from './mason.ts';
 import { streets } from './streets.ts';
 
 /** Towers with a room so small that a blotch on its wall shows get more rays. */
-const RAYS: Record<string, number> = { rooms: 130 };
+const RAYS: Record<string, number> = { rooms: 130, flat: 150 };
 const quick = process.argv.includes('--quick');
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 mkdirSync('out/landmarks', { recursive: true });
@@ -80,6 +82,30 @@ class Scene {
   write(fd: number): void {
     writeSync(fd, new Uint8Array(this.list.buffer, 0, this.many * 60));
   }
+}
+
+/** What shines on the crossing and falls into the flat on its corner: signs, screens and lamps, and the walls that they light. */
+function crossing(scene: Scene, l: Landmark): void {
+  const [cx, cz] = l.at;
+  for (const { at: [x, y, z], size: [w, h], way, color, power, both } of CROSSING.shines) {
+    if (Math.hypot(x - cx, y - 20, z - cz) > 75) continue;
+    const c = new Color(color).multiplyScalar(power * 1.8), a = way === 'down' ? 0 : (way * Math.PI) / 180;
+    if (way === 'down') { scene.quad([x - cx - w / 2, y, z - cz - h / 2, x - cx + w / 2, y, z - cz - h / 2, x - cx + w / 2, y, z - cz + h / 2, x - cx - w / 2, y, z - cz + h / 2], [0.05, 0.05, 0.05], [c.r, c.g, c.b]); continue; }
+    for (const side of both ? [1, -1] : [1]) {
+      const [ux, uz, o] = [(Math.cos(a) * w * side) / 2, (-Math.sin(a) * w * side) / 2, 0.1 * side], [px, pz] = [x - cx + Math.sin(a) * o, z - cz + Math.cos(a) * o];
+      scene.quad([px - ux, y - h / 2, pz - uz, px + ux, y - h / 2, pz + uz, px + ux, y + h / 2, pz + uz, px - ux, y + h / 2, pz - uz], [0.05, 0.05, 0.05], [c.r, c.g, c.b]);
+    }
+  }
+  // What hangs in the air where it went off. The game draws it.
+  for (const { at: [x, y, z], r, color, glow } of EMBERS) {
+    const c = new Color(color).multiplyScalar(glow);
+    scene.box(x - cx - r, y - r, z - cz - r, x - cx + r, y + r, z - cz + r, [0.05, 0.05, 0.05], [c.r, c.g, c.b]);
+  }
+  // Its own house around it, the arcade before it, and the blocks across the avenue and the street, with some windows lit.
+  const house = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, glow = [0.045, 0.036, 0.028]): void => scene.box(x0 - cx, y0, z0 - cz, x1 - cx, y1, z1 - cz, [0.2, 0.19, 0.18], glow);
+  house(12.7, 0, -49.8, 28.8, 18.5, -29.2); house(12.7, 22.85, -49.8, 28.8, 100, -29.2); house(12.5, 0, -26, 29, 9, -10.5, [0.12, 0.08, 0.06]);
+  house(-46, 0, -34, -12.5, 10.8, -10.5, [0.12, 0.1, 0.09]); house(-46, 0, -50, -12.5, 14, -34); house(-46, 10.8, -34, -30, 60, -10.5); house(-46, 0, 10.5, -12.5, 40, 50); house(12.5, 0, 10.5, 62, 30, 50); house(32, 0, -50, 46, 8.1, -29);
+  scene.quad([-400, -0.14, 400, 400, -0.14, 400, 400, -0.14, -400, -400, -0.14, -400], [0.05, 0.05, 0.052], [0.05, 0.045, 0.05]);
 }
 
 /** The city around a block, as boxes with lit windows, shops, signs and street lamps. */
@@ -203,17 +229,17 @@ async function landmark(l: Landmark): Promise<void> {
   for (const c of m.copies) { const p = m.parts.get(c.part)!; scene.shape(p.near.index.length > 9000 && p.far ? p.far : p.near, c.at, c.tint); }
   for (const { at, awake } of m.rooms) scene.quad(at, [0.05, 0.055, 0.06], [0.16 * awake, 0.14 * awake, 0.11 * awake]);
   const own = scene.many;
-  around(scene, l);
+  if (l.air) crossing(scene, l); else around(scene, l);
   // Where the light is asked for: every corner, then the readings in the air.
   const shapes = m.sections.map((s) => s.shape);
   const points: number[] = [];
   for (const s of shapes) for (let i = 0; i < s.count; i++) points.push(s.position[i * 3], s.position[i * 3 + 1], s.position[i * 3 + 2], s.normal[i * 3], s.normal[i * 3 + 1], s.normal[i * 3 + 2]);
   const on = points.length / 6;
   const volumes = ([
-    { lo: [-l.half[0] - 8, 0.4, -l.half[1] - 8], cell: [l.cell, l.cell, l.cell], n: [0, 0, 0] },
+    { lo: l.air?.lo ?? [-l.half[0] - 8, 0.4, -l.half[1] - 8], cell: [l.cell, l.cell, l.cell], n: [0, 0, 0] },
     ...l.rooms.map((r): Volume => ({ lo: r.lo, cell: [r.cell, r.cell, r.cell], n: [0, 0, 0] })),
   ] as Volume[]).map(({ lo, cell }, i): Volume => {
-    const hi = i ? l.rooms[i - 1].hi : [l.half[0] + 8, l.high + 8, l.half[1] + 8];
+    const hi = i ? l.rooms[i - 1].hi : l.air?.hi ?? [l.half[0] + 8, l.high + 8, l.half[1] + 8];
     const n = [0, 1, 2].map((k) => Math.max(2, Math.ceil((hi[k] - lo[k]) / cell[k]) + 1));
     return { lo, n: n as [number, number, number], cell: [0, 1, 2].map((k) => (hi[k] - lo[k]) / (n[k] - 1)) as [number, number, number] };
   });
@@ -315,4 +341,4 @@ function ground(): void {
 }
 
 if (!names.length || names.includes('streets')) ground();
-for (const l of LANDMARKS) if (!names.length || names.includes(l.id)) await landmark(l);
+for (const l of BUILT) if (!names.length || names.includes(l.id)) await landmark(l);

@@ -47,8 +47,12 @@ export class Cells {
     this.glows = glows.slice(0, MOST_GLOWS);
   }
 
+  /** Bays that somebody else builds: the wall's own number, then bay and floor. */
+  skip: ((i: number, j: number) => boolean) | null = null;
+
   /** Hangs a part at bay i, floor j of a wall, moved by dx and dy in bays and floors. `bay` and `floor` are the sizes it was drawn for. */
   hang(part: string, wall: Wall, i: number, j: number, size: [bay: number, floor: number], tint: number, dx = 0, dy = 0): void {
+    if (this.skip?.(i, j)) return;
     let { o, x, y } = wall;
     if (wall.top) {
       const t = (j + dy) / wall.top.floors;

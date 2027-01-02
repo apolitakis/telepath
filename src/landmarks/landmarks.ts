@@ -1,3 +1,4 @@
+import { AIR, AT, CEILING, FLOOR, LANDING, ROOM } from '../content/flat.ts';
 import type { Landmark } from './catalog.ts';
 
 export const LANDMARKS: readonly Landmark[] = [
@@ -295,3 +296,25 @@ export const LANDMARKS: readonly Landmark[] = [
     spills: [[[-37, 3, 16], 0, 22, 8, 0xdce8ff, 1], [[37, 3, 14], 0, 18, 8, 0xdce8ff, 1]],
   },
 ];
+
+/** The flat where the game begins, src/content/flat.ts. It is built and lit like a landmark, and no list of them has it. */
+export const FLAT: Landmark = {
+  id: 'flat', name: 'Flat 1207', own: '', from: '', high: 24, line: '', at: AT, half: [6, 6], cell: 0.5,
+  air: { lo: [AIR.lo[0] - AT[0], AIR.lo[1], AIR.lo[2] - AT[1]], hi: [AIR.hi[0] - AT[0], AIR.hi[1], AIR.hi[2] - AT[1]] },
+  rooms: [
+    { lo: [ROOM[0], FLOOR + 0.05, ROOM[1] - 2.1], hi: [ROOM[2], CEILING - 0.05, ROOM[3]], cell: 0.34, eye: [0.6, FLOOR + 1.5, 0.9], floors: [] },
+    { lo: [LANDING[0], FLOOR + 0.05, LANDING[1]], hi: [LANDING[2], FLOOR + 2.55, LANDING[3]], cell: 0.5, eye: [1.5, FLOOR + 1.6, -5.35], floors: [], closed: true },
+  ],
+  views: [
+    { name: 'Awake', at: [1.9, FLOOR + 1.6, -1.2], to: [-3, FLOOR + 1.1, 3], fov: 84 },
+    { name: 'Kitchen', at: [-2.4, FLOOR + 1.6, 1.2], to: [3.6, FLOOR + 1, -1.2], fov: 84 },
+    { name: 'Notes', at: [0.4, FLOOR + 1.6, 2.2], to: [0.2, FLOOR + 1.2, -2], fov: 80 },
+    { name: 'Nook', at: [-0.6, FLOOR + 1.6, 0.2], to: [-3.6, FLOOR + 0.9, -3.6], fov: 80 },
+    { name: 'Hall', at: [1.9, FLOOR + 1.6, -0.2], to: [2.05, FLOOR + 1.4, -5], fov: 76 },
+    { name: 'Landing', at: [-1.6, FLOOR + 1.6, -5.4], to: [5, FLOOR + 1.3, -5.3], fov: 80 },
+    { name: 'Outside', at: [-13, FLOOR + 1, 12], to: [-3, FLOOR + 1.2, 2], fov: 60 },
+  ],
+  spills: [],
+};
+/** All that is built like one. */
+export const BUILT: readonly Landmark[] = [...LANDMARKS, FLAT];

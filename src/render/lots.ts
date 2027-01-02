@@ -2,8 +2,9 @@ import { Color, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Matr
 import { LOTS } from '../content/mile/index.ts';
 import type { Landmark } from '../landmarks/catalog.ts';
 import { fetchSigns, fetchSurfaces, readLandmark } from '../landmarks/fetch.ts';
-import { LANDMARKS } from '../landmarks/landmarks.ts';
+import { FLAT, LANDMARKS } from '../landmarks/landmarks.ts';
 import { shared } from '../landmarks/material.ts';
+import { airIn } from '../landmarks/readings.ts';
 import { Standing } from '../landmarks/standing.ts';
 import { layers } from '../landmarks/surfaces.ts';
 import WORN from '../landmarks/worn.json' with { type: 'json' };
@@ -15,7 +16,8 @@ import type { Shining } from './mile-light.ts';
 /** By the setting for landmarks: how far off small parts are shown, how large the pictures are that a room mirrors, and how far off people stand in it. */
 const LEVELS = [{ reach: 0.5, room: 0, people: 0 }, { reach: 1, room: 256, people: 90 }, { reach: 1.7, room: 512, people: 200 }] as const;
 
-const standing = (): Landmark[] => LOTS.map(({ id }) => LANDMARKS.find((l) => l.id === id)!);
+/** The sixteen towers, and the flat on the crossing. */
+const standing = (): Landmark[] => [...LOTS.map(({ id }) => LANDMARKS.find((l) => l.id === id)!), FLAT];
 
 /** Light that falls out of the landmarks' doors onto the street. */
 export const spills = (): Shining[] => standing().flatMap((l) => l.spills.map(([at, yaw, wide, high, color, much]) => ({ at: new Vector3(at[0] + l.at[0], at[1], at[2] + l.at[1]), yaw, wide, high, color: new Color(color).multiplyScalar(much), both: false })));
@@ -28,7 +30,7 @@ export function loadLots(renderer: WebGLRenderer, side: number): Promise<Files> 
     Object.assign(layers, { files: WORN, packed: true });
     const data = new URL('landmarks/', document.baseURI).href;
     const [files, [color, normal], signs] = await Promise.all([
-      Promise.all(LOTS.map(({ id }) => arriving.of(readLandmark(id, data), 3.3))),
+      Promise.all(standing().map(({ id }) => arriving.of(readLandmark(id, data), 3.3))),
       arriving.of(fetchSurfaces(renderer, data, side), 5),
       arriving.of(fetchSigns(data), 0.3),
     ]);
@@ -58,6 +60,9 @@ export class Lots {
       return { of, it, own, now: -1, taken: null, ball: new Sphere(new Vector3(of.at[0], of.high / 2, of.at[1]), r) };
     });
   }
+
+  /** How much light there is at a place in the flat, for whoever stands in it: see `lend` in light.ts. */
+  get home(): ReturnType<typeof airIn> { const { about, lists } = this.towers.at(-1)!.it; return airIn(about, lists, FLAT.at); }
 
   /** What throws shadows by day. */
   get shapes(): BufferGeometry[] { return this.towers.flatMap((t) => t.it.shapes()); }

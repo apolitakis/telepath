@@ -5,7 +5,7 @@ import {
 } from 'three';
 import type { Area } from '../content/area.ts';
 import { LOOKS, sunWay, type Look } from '../content/looks.ts';
-import { AIR_PARS, layersOf } from '../content/probes.ts';
+import { AIR_PARS, HOME, layersOf } from '../content/probes.ts';
 import { arriving } from './files.ts';
 import { openLight, outOfRows } from './light-file.ts';
 import { dayPlain, type Day } from './day.ts';
@@ -68,8 +68,10 @@ export const everywhere = {
   sunWay: new Uniform(new Vector3(0, 1, 0)),
   sunColor: new Uniform(new Color()),
   toSun: new Uniform(new Matrix4()),
-  airFrom: new Uniform([new Vector3(), new Vector3()]),
-  airMany: new Uniform([new Vector3(1, 1, 1), new Vector3(1, 1, 1)]),
+  airFrom: new Uniform([new Vector3(), new Vector3(), new Vector3()]),
+  airMany: new Uniform([new Vector3(1, 1, 1), new Vector3(1, 1, 1), new Vector3(1, 1, 1)]),
+  homeLo: new Uniform(new Vector3(1e6, 1e6, 1e6)),
+  homeHi: new Uniform(new Vector3(1e6, 1e6, 1e6)),
   underLo: new Uniform(Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6))),
   underHi: new Uniform(Array.from({ length: UNDER }, () => new Vector3(1e6, 1e6, 1e6))),
   roomLo: new Uniform(new Vector3()),
@@ -181,6 +183,7 @@ export const LIGHT_PARS = /* glsl */ `
     vec3 at = airAt(place);
     vec4 k = vec4(1.0, n);
     vec3 here = max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
+    if (airOf(place) == 2) return here;
     // Between the street's light and the roof's there is a long way, and whoever flies it goes from one to the other.
     float half_ = clamp((place.y - airHigh) / 40.0 + 0.5, 0.0, 1.0);
     if (half_ <= 0.0 || half_ >= 1.0) return here;
@@ -194,6 +197,8 @@ export const LIGHT_PARS = /* glsl */ `
     vec4 far = dayMile(place);
     if (dayMany.w < 0.5) return far;
     int i = airOf(place);
+    // By day it comes in where the corner is missing.
+    if (i == 2) return vec4(0.12, -0.68, 0.2, 0.68);
     vec3 q = (place - airFrom[i]) / airCell, in_ = smoothstep(vec3(0.0), vec3(1.5), q) * smoothstep(vec3(0.0), vec3(1.5), airMany[i] - q);
     // Under the floor of the block it is as dark as on it.
     if (q.y < 1.5) in_.y = 1.0;
@@ -362,7 +367,12 @@ export class Sun {
     everywhere.airCell.value = cell;
     everywhere.airBetween.value = area.between;
     everywhere.airHigh.value = area.high ?? 1e9;
-    everywhere.airLayers.value = layers;
+    const more = area.home ? HOME.nz + 1 : 0;
+    everywhere.airLayers.value = layers + more;
+    everywhere.homeLo.value.set(...(area.home?.lo ?? ([1e6, 1e6, 1e6] as const)));
+    everywhere.homeHi.value.set(...(area.home?.hi ?? ([1e6, 1e6, 1e6] as const)));
+    everywhere.airFrom.value[2].copy(everywhere.homeLo.value);
+    everywhere.airMany.value[2].set(nx, ny, HOME.nz);
     grids.forEach((g, i) => {
       everywhere.airFrom.value[i].set(g.x0, g.y0, g.z0);
       everywhere.airMany.value[i].set(g.nx, g.ny, g.nz);
@@ -373,9 +383,9 @@ export class Sun {
     }
     const n = nx * ny * layers;
     (['airR', 'airG', 'airB'] as const).forEach((name, k) => {
-      const data = new Uint16Array(n * 4);
+      const data = new Uint16Array((n + nx * ny * more) * 4);
       for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) data[i * 4 + j] = all[i * 12 + k * 4 + j];
-      const t = new Data3DTexture(data, nx, ny, layers);
+      const t = new Data3DTexture(data, nx, ny, layers + more);
       t.format = RGBAFormat;
       t.type = HalfFloatType;
       t.minFilter = t.magFilter = LinearFilter;
@@ -383,6 +393,21 @@ export class Sun {
       shared[name].value?.dispose();
       shared[name].value = t;
     });
+  }
+
+  /** Gives a room that stands over the ground its own light: `read` says for a place how much there is and which way it comes from, as in src/landmarks. */
+  lend(read: (x: number, y: number, z: number) => readonly [much: readonly number[], way: readonly number[]]): void {
+    const { home, grids } = this.area!;
+    if (!home) return;
+    const [{ nx, ny }] = grids, first = layersOf(grids) + 1, size = [0, 1, 2].map((k) => Math.min([nx, ny, HOME.nz][k], Math.ceil((home.hi[k] - home.lo[k]) / HOME.cell) + 1));
+    for (let k = 0; k < size[2]; k++) for (let j = 0; j < size[1]; j++) for (let i = 0; i < size[0]; i++) {
+      const [much, way] = read(...([i, j, k].map((v, c) => home.lo[c] + (v + 0.5) * HOME.cell) as [number, number, number]));
+      (['airR', 'airG', 'airB'] as const).forEach((name, c) => {
+        const data = shared[name].value!.image.data as unknown as Uint16Array, at = (((first + k) * ny + j) * nx + i) * 4;
+        [1, way[0] * 1.5, way[1] * 1.5, way[2] * 1.5].forEach((v, q) => (data[at + q] = DataUtils.toHalfFloat(v * much[c])));
+      });
+    }
+    for (const name of ['airR', 'airG', 'airB'] as const) shared[name].value!.needsUpdate = true;
   }
 
   private look: Look | null = null;
@@ -429,6 +454,11 @@ export class Sun {
   brightness(x: number, y: number, z: number): number {
     const g = shared.airG.value;
     if (!g || !this.area) return 1;
+    const { home } = this.area;
+    if (home && [x, y, z].every((v, k) => v > home.lo[k] && v < home.hi[k])) {
+      const [{ nx, ny }] = this.area.grids, at = [x, y, z].map((v, k) => Math.floor((v - home.lo[k]) / HOME.cell));
+      return DataUtils.fromHalfFloat((g.image.data as unknown as Uint16Array)[(((layersOf(this.area.grids) + 1 + at[2]) * ny + at[1]) * nx + at[0]) * 4]);
+    }
     const { between, high: line = 1e9, grids: [a] } = this.area;
     // Out in the mile the streets are as bright as each other, and high up it is dark.
     if (this.area.mile && (x < a.x0 || z < a.z0 || x > a.x0 + a.nx * a.cell || z > a.z0 + a.nz * a.cell)) return 0.05 + 0.13 * Math.exp(-Math.max(0, y) / 30);

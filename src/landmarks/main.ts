@@ -2,7 +2,7 @@ import './landmarks.css';
 import { Vector3, WebGLRenderer } from 'three';
 import type { View } from './catalog.ts';
 import { Hands } from './hands.ts';
-import { LANDMARKS } from './landmarks.ts';
+import { BUILT, LANDMARKS } from './landmarks.ts';
 import { QUALITY, Stage } from './stage.ts';
 import { Walker } from './walk.ts';
 
@@ -63,7 +63,7 @@ const hands = new Hands(canvas);
 let at = 0, view = -1, mode: 'look' | 'walk' | 'fly' = 'look';
 let yaw = 0, pitch = 0, fov = 70, far = 100, since = 0;
 const middle = new Vector3(), speed = new Vector3();
-const l = (): (typeof LANDMARKS)[number] => LANDMARKS[at];
+const l = (): (typeof BUILT)[number] => BUILT[at];
 const seen = (): View | undefined => l().views[view];
 
 function aim(): void {
@@ -280,7 +280,7 @@ function frame(now: number): void {
 
 /** For the tools that take pictures. */
 const look = async (id: string, v: number | View): Promise<void> => {
-  at = LANDMARKS.findIndex((q) => q.id === id);
+  at = BUILT.findIndex((q) => q.id === id);
   mode = 'look';
   view = -1;
   await stage.visit(l());

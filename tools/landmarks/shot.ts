@@ -3,11 +3,11 @@
  * A number is one of its views. Goes to out/landmarks/shots. WIDE and HIGH set the size, QUALITY the level.
  */
 import { mkdirSync } from 'node:fs';
-import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
+import { BUILT } from '../../src/landmarks/landmarks.ts';
 import { launch, serve, watchForProblems } from '../browser.ts';
 
 const [id = 'halo', ...wanted] = process.argv.slice(2);
-const l = LANDMARKS.find((q) => q.id === id)!;
+const l = BUILT.find((q) => q.id === id)!;
 const out = 'out/landmarks/shots';
 mkdirSync(out, { recursive: true });
 const width = Number(process.env.WIDE ?? 1280), height = Number(process.env.HIGH ?? Math.round((width * 9) / 16));

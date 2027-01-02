@@ -172,7 +172,7 @@ export function umbrella(kit: Kit): BufferGeometry {
 export function film(): ShaderMaterial {
   return new ShaderMaterial({
     glslVersion: GLSL3, uniforms: shared, transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-    vertexShader: 'out vec3 vWorld, vN, vAt; void main() { vAt = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'out vec3 vWorld, vN, vAt; void main() { vAt = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w.xyz - cameraPosition), 1.0); }',
     fragmentShader: /* glsl */ `${base()} in vec3 vWorld, vN, vAt;
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld); if (dot(n, v) < 0.0) n = -n;
@@ -209,7 +209,7 @@ export function rain(): Mesh {
         float dry = max(step(p.x, -8.0), step(6.6, p.x) * step(-13.5, p.z) * step(p.z, -2.5) * step(p.y, 4.6)); dry = max(dry, step(8.9, p.x));
         vMuch = (0.0009 / w) * smoothstep(0.35, 1.2, d) * (1.0 - dry) * step(0.0, p.y);
         vAcross = position.x; vWorld = p + side * position.x * w - fall_ * position.y * (0.10 + 0.05 * own.w);
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${base()} in vec3 vWorld; in float vAcross, vMuch;
       void main() {
@@ -245,7 +245,7 @@ export function steam(places: { at: P3; wide: number; high: number; much: number
         float t = fract(own.z + seconds * 0.11); vec3 p = at.xyz + vec3(sin(own.w + t * 4.0) * 0.12 * own.x, t * own.y, cos(own.w * 1.7 + t * 3.0) * 0.12 * own.x);
         vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0])); float size = own.x * (0.3 + 0.9 * t);
         vAt = position.xy; vOwn = own.w; vMuch = at.w * smoothstep(0.0, 0.18, t) * smoothstep(1.0, 0.35, t);
-        vWorld = p + right * position.x * size + vec3(0.0, position.y * size * 1.2, 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        vWorld = p + right * position.x * size + vec3(0.0, position.y * size * 1.2, 0.0); gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${base()} in vec3 vWorld; in vec2 vAt; in float vMuch, vOwn;
       void main() {

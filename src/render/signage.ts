@@ -123,7 +123,7 @@ export function* signageIn(renderer: WebGLRenderer, signs: readonly MileSign[]):
         vAt = vec2(position.x * (normal.z < -0.5 ? -1.0 : 1.0), position.y) * size.xy;
         vHalf = size.xy * 0.5; vHow = how; vBack = back; vInk = ink;
         vSeed = fract(dot(at.xyz, vec3(0.317, 0.713, 0.131)));
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWorld - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${base(true)}
       in vec3 vWorld, vN;

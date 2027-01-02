@@ -48,7 +48,7 @@ export interface Place { theme: Theme; at: Rect; pieces: readonly Piece[]; props
 /** A lantern or a lit window: where, and how strong in which color. */
 export interface Glow { x: number; y: number; z: number; color: number; power: number }
 
-type Part = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
+type Part = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, /** How much its top climbs for every meter of x. y1 is its highest point. */ climbs?: number];
 /** What one bumps into, as the piece looks south from the origin. Nets and fences stop you, leaves and cloth don't. */
 function parts({ kind, w, d, h }: Piece): readonly Part[] {
   const [a, b] = [w / 2, d / 2];
@@ -59,7 +59,11 @@ function parts({ kind, w, d, h }: Piece): readonly Part[] {
     case 'hall': return [[-a, 0, -b, a, 0.9, b], [-a * 0.5, 0, b, a * 0.5, 0.6, b + 0.5], [-a * 0.5, 0, b + 0.5, a * 0.5, 0.3, b + 1], [-a * 0.8, 0.9, -b * 0.8, a * 0.8, h * 0.55, b * 0.35], [-a * 1.15, h * 0.55, -b * 1.15, a * 1.15, h * 0.66, b * 1.15], [-a * 0.8, h * 0.66, -b * 0.55, a * 0.8, h * 0.84, b * 0.55], [-a * 0.7, h * 0.84, -b * 0.2, a * 0.7, h, b * 0.2]];
     case 'pagoda': return [[-a, 0, -b, a, 0.9, b], [-a * 0.4, 0, b, a * 0.4, 0.45, b + 0.6], ...[0, 1, 2, 3, 4].flatMap((i): Part[] => { const k = 0.72 - i * 0.085, y = 0.9 + ((h * 0.74) / 5) * i, t = (h * 0.74) / 5; return [[-a * k, y, -b * k, a * k, y + t, b * k], [-a * (k + 0.32), y + t * 0.72, -b * (k + 0.32), a * (k + 0.32), y + t * 0.86, b * (k + 0.32)]]; }), [-0.2, h * 0.74, -0.2, 0.2, h, 0.2]];
     case 'toro': return [[-a * 0.6, 0, -a * 0.6, a * 0.6, h, a * 0.6]];
-    case 'bridge': return Array.from({ length: 12 }, (_, i): Part => { const t0 = (i / 12) * 2 - 1, mid = t0 + 1 / 12; return [t0 * a, 0, -b, (t0 + 1 / 6) * a, Math.max(0.12, h * (1 - mid * mid)), b]; });
+    // A curve of boxes with leaning tops, and open underneath where it's high enough to duck through.
+    case 'bridge': return Array.from({ length: 16 }, (_, i): Part => {
+      const [t0, t1] = [i / 8 - 1, (i + 1) / 8 - 1], [y0, y1] = [t0, t1].map((t) => h * (1 - t * t)), top = Math.max(y0, y1, 0.02);
+      return [t0 * a, Math.max(0, Math.min(y0, y1) - 0.45), -b, t1 * a, top, b, (y1 - y0) / ((t1 - t0) * a)];
+    });
     case 'rock': return [[-a * 0.7, 0, -b * 0.7, a * 0.7, h * 0.8, b * 0.7]];
     case 'cherry': case 'pine': return [[-0.16, 0, -0.16, 0.16, h * 0.5, 0.16]];
     case 'fox': return [[-a, 0, -b, a, h * 0.45, b], [-a * 0.5, h * 0.45, -b * 0.6, a * 0.5, h, b * 0.6]];
@@ -105,9 +109,10 @@ const SKIN: Partial<Record<PieceKind, Box['skin']>> = { torii: 'wood', hall: 'wo
 const CLEAR = new Set<PieceKind>(['fence', 'nets', 'climber', 'swings', 'rail', 'flood', 'hoops', 'parasol', 'table', 'seesaw']);
 
 export function solidsOf(p: Piece): Box[] {
-  return parts(p).map(([x0, y0, z0, x1, y1, z1]) => {
+  const [o, ux] = [placed(0, 0, p.turn, 0, 0), placed(0, 0, p.turn, 1, 0)];
+  return parts(p).map(([x0, y0, z0, x1, y1, z1, climbs]) => {
     const [[ax, az], [bx, bz]] = [placed(p.x, p.z, p.turn, x0, z0), placed(p.x, p.z, p.turn, x1, z1)];
-    return box(Math.min(ax, bx), p.y + y0, Math.min(az, bz), Math.max(ax, bx), p.y + y1, Math.max(az, bz), SKIN[p.kind] ?? 'plaster', { hidden: true, ...(CLEAR.has(p.kind) ? { clear: true } : {}) });
+    return box(Math.min(ax, bx), p.y + y0, Math.min(az, bz), Math.max(ax, bx), p.y + y1, Math.max(az, bz), SKIN[p.kind] ?? 'plaster', { hidden: true, ...(CLEAR.has(p.kind) ? { clear: true } : {}), ...(climbs ? { tilt: [climbs * Math.round(ux[0] - o[0]), climbs * Math.round(ux[1] - o[1])] as const } : {}) });
   });
 }
 
@@ -158,7 +163,8 @@ function plan({ at, seed, theme }: Open): Place {
     case 'garden': {
       // A pond that fills the middle, a red bridge over its waist, and a way around it.
       add('pond', cx, cz, [w * 0.52, d * 0.46, 0]);
-      add('bridge', cx, cz, [w * 0.34, 3, 2]);
+      // The pond is up to 0.284 of w wide to each side, and both ends stand on the path around it.
+      add('bridge', cx, cz, [w * 0.568 + 1.6, 3, 2.6]);
       for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, k = 1 + (rnd() - 0.5) * 0.08; if (Math.abs(Math.sin(a)) < 0.2) continue; const s = 0.6 + rnd() * 1.3; add('rock', cx + Math.cos(a) * w * 0.265 * k, cz + Math.sin(a) * d * 0.235 * k, [s * 1.3, s, s * 0.7], Math.floor(rnd() * 4) * 90); }
       for (const [a, b] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3], [0, -0.32], [0, 0.32]]) add('toro', cx + a * w, cz + b * d, [0.9, 0.9, 1.9]);
       add('hall', cx, z0 + 9, [9, 6, 5.5]);

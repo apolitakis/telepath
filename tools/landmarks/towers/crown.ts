@@ -261,9 +261,9 @@ function club(m: Mason): void {
     m.use('marble', 0x8c8478, { kind: 'polished', dirt: 0 }).plate(rect(-I, -I, I, I), y);
     m.use('granite', 0x141212, { kind: 'polished', dirt: 0 });
     // A sun in the floor.
-    for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283, b = a + 0.13; m.quad([Math.sin(a) * 2, y + 0.004, Math.cos(a) * 2], [Math.sin(b) * 2, y + 0.004, Math.cos(b) * 2], [Math.sin(b) * 7, y + 0.004, Math.cos(b) * 7], [Math.sin(a) * 7, y + 0.004, Math.cos(a) * 7], true); }
-    m.plate(circle(1.9, 48), y + 0.005); ring(m, 7.1, 7.4, y + 0.004, 0, 0, 96);
-    m.use('carpet', 0x6c1c1c, { dirt: 0 }); m.plate(rect(-I, -I, I, I), y + 0.002, [rect(-9, -9, 9, 9)]);
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283, b = a + 0.13; m.quad([Math.sin(a) * 2, y + 0.012, Math.cos(a) * 2], [Math.sin(b) * 2, y + 0.012, Math.cos(b) * 2], [Math.sin(b) * 7, y + 0.012, Math.cos(b) * 7], [Math.sin(a) * 7, y + 0.012, Math.cos(a) * 7], true); }
+    m.plate(circle(1.9, 48), y + 0.013); ring(m, 7.1, 7.4, y + 0.012, 0, 0, 96);
+    m.use('carpet', 0x6c1c1c, { dirt: 0 }); m.plate(rect(-I, -I, I, I), y + 0.02, [rect(-9, -9, 9, 9)]);
     // Ceiling: dark blue with a stepped ring of light and gold.
     m.use('paint', 0x1c2a44, { dirt: 0, rough: 0.9 }).plate(rect(-I, -I, I, I), y + H, [circle(8.5, 72)], false);
     for (let i = 0; i < 3; i++) { const r = 8.5 - i * 2.2, h = y + H + i * 0.3; m.use('paint', GOLD, { dirt: 0, metal: 0.85, rough: 0.6 }).wall(circle(r, 72), h, h + 0.3, true, true, true); ring(m, i < 2 ? r - 2.2 : 0.02, r, h + 0.3, 0, 0, 72, false); m.light(0xffc27c, 3, 16).wall(circle(r - 0.04, 72), h + 0.06, h + 0.16, true, true, true); }

@@ -87,7 +87,7 @@ const VERTEX = /* glsl */ `
     vUv = uv;
     vPart = part;
     vNormal = mat3(modelMatrix) * objectNormal;
-    gl_Position = projectionMatrix * viewMatrix * p;
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p.xyz - cameraPosition), 1.0);
   }`;
 
 /** Skin: light goes in and comes out red a little further on, oil on top mirrors the street, and the tracks can light up. */

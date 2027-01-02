@@ -86,7 +86,7 @@ const shine = (seconds: { value: number }): ShaderMaterial => new ShaderMaterial
         vPlace = mid + look * 0.3 + (right * position.x + up * position.y) * wide * grown;
       }
       vOn = position.xy;
-      gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+      gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vPlace - cameraPosition), 1.0);
     }`,
   fragmentShader: /* glsl */ `
     varying vec2 vOn;

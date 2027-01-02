@@ -5,6 +5,7 @@ import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, 
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
+import { PLAIN_TOP } from '../sim/flight.ts';
 import { armed, GUN_IDS, gunNear, newArm, take, type GunId } from '../sim/guns.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
@@ -30,6 +31,7 @@ import { keycap, padcap, prompt, type PadButton } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
 import { CityMap } from '../ui/citymap.ts';
 import type { Found, Pin } from '../ui/chart.ts';
+import { Gauges } from '../ui/gauges.ts';
 import { Minimap, type Dot } from '../ui/minimap.ts';
 import { RaceBoard, targets, clock as timed } from '../ui/race.ts';
 import { Wanted } from '../ui/wanted.ts';
@@ -46,11 +48,15 @@ import { readOptions } from './options.ts';
 import { Pace } from './pace.ts';
 import { TimeTrials } from './trials.ts';
 import { Keepsakes } from './keepsakes.ts';
+import { Story } from './story.ts';
 import { EXTRA, extraTip, foundIn, KIND_COLOR, POWER, powerName, powerTip, STAT, statTip } from '../content/growing.ts';
 import { keepsakes, rides } from '../content/keepsakes.ts';
 import { EXTRAS, HALFWAY, POWER_IDS, POWERS, powerLevel, STATS, tally, toNext, TOP, type Strength } from '../sim/growth.ts';
 import { keepsakesNear, kindOf } from '../sim/keepsakes.ts';
 import { Finds } from '../ui/finds.ts';
+import { CallerView } from '../ui/caller.ts';
+import { CALLS } from '../content/story.ts';
+import { lasting } from '../audio/calls.ts';
 import { CITIES, keepSettings, loadSettings, SETTINGS } from './settings.ts';
 
 declare const __BUILD__: string;
@@ -244,9 +250,14 @@ const wanted = new Wanted();
 const trials = new TimeTrials();
 const board = new RaceBoard();
 const finds = new Finds();
+const caller = new CallerView();
 const sound = new Sound(settings);
 sound.walls = (x, y, z, dx, dy, dz, far) => world.space.ray(x, y, z, dx, dy, dz, far, false)?.t ?? null;
 if (!options.mute) sound.load();
+/** What you heard before. Somebody called by the address counts for nothing. */
+const heardCalls = options.call ? { ids: [] as string[], add(id: string) { this.ids.push(id); }, startOver() { this.ids.length = 0; } } : new Keepsakes('telepath.story', 'play/story');
+const story = new Story(heardCalls, lasting);
+if (settings.calls > 0) caller.load();
 controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
 
@@ -260,7 +271,9 @@ const dark = h('div.dark');
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
 const { map, minimap, charts } = maps();
-document.body.append(view.canvas, minimap.root, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, playing, map.root, dark, pages.root, perf);
+const gauges = new Gauges();
+minimap.root.append(gauges.root);
+document.body.append(view.canvas, minimap.root, gauges.alarm, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, caller.root, playing, map.root, dark, pages.root, perf);
 pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
@@ -355,6 +368,25 @@ function police(): void {
   for (const p of world.people) if (p.police) Object.assign(p, { gone: true, down: true, y: -60, aboard: 0, report: 0, says: null, limp: null, rise: null, borne: null });
   Object.assign(world.alarm, newAlarm(options.seed));
 }
+/** Whether anybody can reach you: in the city, while nothing else is going on. Tools that make pictures have to ask for it. */
+const callable = (): boolean => settings.calls > 0 && where === 'crossing' && !demo.on && !lesson.plan && !racing(world) && (!options.manual || options.call !== '');
+story.onLine = (speech) => {
+  const { x, z } = world.player;
+  caller.say(speech, settings.subtitles > 0);
+  sound.say(speech, world.place.speaker ? polesNear(x, z) : []);
+};
+story.onQuiet = () => {
+  caller.quiet();
+  sound.hangUp();
+};
+/** A frame of it, in your own time. Behind a menu they wait. */
+function calls(dt: number, running: boolean): void {
+  const may = running && callable();
+  story.update(dt, may);
+  // Without a recording the face moves as if there were one.
+  const loud = sound.speaking || (story.speaking ? Math.max(0, Math.sin(real * 11) * Math.sin(real * 3.7)) * 0.7 : 0);
+  caller.update(dt, loud, 1, pages.open === null);
+}
 /** What is on its way, in words, and only the first time each. */
 function dispatched(): void {
   const { alarm } = world;
@@ -393,6 +425,7 @@ function tick(from: InputFrame): void {
   browse();
   raced();
   foundSome();
+  if (callable()) story.tick(world, tension() === 0);
   if (world.player.gone) {
     if (out === 0) say('Knocked out. Restarting', 2.4);
     if (++out > 80) return restart();
@@ -471,7 +504,7 @@ function tick(from: InputFrame): void {
   if (chime(world) > 2.2) first('chime', 'Evening chime. Guards barely look, and Focus recharges', 4);
   if (world.arm.from > 0 && world.arm.steady > 0.6) first('steady', 'Aim steadied with borrowed skill. Firing ends it', 3.4);
   if (listening && !basic() && world.prize && world.prize.by < 0 && !world.prize.won) first('where', 'The vault is upstairs. Listen to minds to find a way in', 3.5);
-  if (word.style.opacity === '0' && world.people.some((p) => {
+  if (settings.known && word.style.opacity === '0' && world.people.some((p) => {
     const b = p.mind.where.get(PLAYER);
     return b && !p.down && !p.ridden && b.sure > 0.6 && sideOf(p.mind, PLAYER) === 'foe' && Math.hypot(b.x - world.player.x, b.z - world.player.z) > 3 && Math.hypot(b.x - world.player.x, b.z - world.player.z) < 14 && b.tick < world.tick - 20;
   })) first('ghost', 'The outline shows where they think you are', 3);
@@ -489,12 +522,12 @@ function tick(from: InputFrame): void {
   eyes.to.dip = eyes.dip;
 }
 
-/** How much air rushes past your ears: 0 not at all, 1 at full speed. Falling counts too. */
+/** How much air rushes past your ears: 0 not at all, 1 at full speed, and a little more once upgrades make you faster still. Falling counts too. */
 function windy(): number {
   const p = world.player;
   if (p.grounded || p.climb) return 0;
   const speed = Math.hypot(p.vx, p.vy, p.vz);
-  return Math.max(p.flying ? 0.1 : 0, Math.min(1, (speed - (p.flying ? 2 : 9)) / (p.running ? 24 : 30)));
+  return Math.max(p.flying ? 0.1 : 0, Math.min(1, (speed - (p.flying ? 2 : 9)) / (p.running ? 24 : 30))) + (p.flying ? Math.max(0, Math.min(0.25, (speed - PLAIN_TOP) / 150)) : 0);
 }
 
 /** A run starts where the marker is, and looks at the first gate. */
@@ -726,8 +759,10 @@ function marked(): Vector3 | null {
 }
 
 function restart(): void {
+  const wasOut = world.player.gone;
   world = fresh(world);
   finds.reset();
+  story.reset(wasOut);
   known = false;
   view.reset();
   voices.reset();
@@ -894,6 +929,7 @@ pages.again = startOver;
 /** Powers, and everything for trying things out. */
 const CROWD = ['guard', 'officer', 'bystander', 'listener', 'chorus'] as const;
 let course = 0;
+let rung = 0;
 let adds = 0;
 let moods = -1;
 pages.tools = (): Row[] => {
@@ -905,6 +941,8 @@ pages.tools = (): Row[] => {
     { label: SETTINGS.growth.label, tip: SETTINGS.growth.tip, value: () => SETTINGS.growth.levels[settings.growth], change: (by) => { settings.growth = cycle(3, settings.growth, by); pages.onSet(); } },
     { label: 'Nearest Keepsake', value: () => `${world.growth.found.size} / ${keepsakes().length}`, press: () => { quit(); if (where !== 'crossing') go('crossing'); toKeepsake(); pages.onGo(); }, tip: 'Takes you to the closest Keepsake you have not found.' },
     { label: 'Reset Keepsakes', press: () => { store.startOver(); world.growth.found.clear(); tally(world.growth); pages.draw('All Keepsakes are back in the city.'); }, tip: 'Clears every Keepsake you have found. This cannot be undone.' },
+    { label: 'Story Call', value: () => CALLS[rung].id, change: (by) => void (rung = cycle(CALLS.length, rung, by)), press: () => { quit(); if (where !== 'crossing') go('crossing'); settings.calls = 1; story.ask(CALLS[rung].id); pages.onGo(); }, tip: () => CALLS[rung].takes[0][0][1] },
+    { label: 'Reset Story', press: () => { heardCalls.startOver(); pages.draw('The story starts from the beginning.'); }, tip: 'Forgets every call you have heard. This cannot be undone.' },
     { label: 'Tutorial', value: () => (done(SYSTEMS[system].id) ? 'Replay' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} Steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'Practice this power set step by step on the training rooftop.' },
     { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
     ...(basic() ? [] : [{ label: 'Flight', value: () => (world.powers.wings ? 'All Power Sets' : 'Lucid Only'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Which power sets can fly. Press Jump in mid-air to take off.' }]),
@@ -1224,9 +1262,12 @@ async function journey(x: number, y: number, z: number, name: string): Promise<v
 const FOES = '#ff3b3b';
 /** The small map, and who is after you on it. */
 function corner(): void {
-  minimap.root.hidden = pages.open !== null || starting || settings.minimap === 0 || demo.on;
-  if (minimap.root.hidden) return;
+  minimap.root.hidden = pages.open !== null || starting || demo.on;
   const p = world.player;
+  const passed = Math.min(0.1, Math.max(0, seconds - sketched));
+  gauges.update(p, world.space, controls.yaw, controls.pitch, behind.bank, settings.gauges > 0 && !minimap.root.hidden, racing(world), ui, passed);
+  minimap.root.classList.toggle('off', settings.minimap === 0);
+  if (minimap.root.hidden || settings.minimap === 0) return;
   const dots: Dot[] = world.alarm.vehicles.filter((v) => v.phase !== 'wreck').map((v) => ({ x: v.x, z: v.z, color: FOES }));
   for (const o of world.people) if (!o.down && !o.gone && o.mind.sees.has(PLAYER) && sideOf(o.mind, PLAYER) === 'foe') dots.push({ x: o.x, z: o.z, color: FOES });
   if (settings.finds > 0 && !racing(world)) for (const k of keepsakesNear(world, [0, 130, 400][settings.finds])) dots.push({ x: k.x, z: k.z, color: hue(KIND_COLOR[k.kind]), as: k.rare || k.kind === 'extra' ? 'rare' : 'keepsake', up: k.y - 1 - p.y });
@@ -1485,6 +1526,7 @@ function frame(now: number): void {
     relics: running && !racing(world) ? keepsakesNear(world, 26) : [],
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
+  calls(dt, running);
   if (running && !options.manual) clip.keep(now, view.canvas, strip);
   song();
   times.push(now);
@@ -1641,6 +1683,8 @@ export interface Handle {
   pages: Pages;
   map: CityMap;
   poses: Record<string, Pose>;
+  /** Somebody calls, and so many seconds of it pass while the world stands still. */
+  call(id: string, seconds: number): void;
   /** What the police know, 0 to 5. */
   want(level: number): void;
   /** Starts a time trial. */
@@ -1668,6 +1712,8 @@ if (back) options.at = null;
 starting = false;
 if (options.manual) controls.active = false;
 
+if (options.call) story.ask(options.call);
+
 window.telepath = {
   get world() {
     return world;
@@ -1680,6 +1726,10 @@ window.telepath = {
   poses: POSES,
   want: (level) => { police(); want(world, level); },
   race,
+  call(id, seconds) {
+    if (id) story.ask(id);
+    for (let t = 0; t < seconds; t += 1 / 30) calls(1 / 30, true);
+  },
   stage: (people) => createWorld(world.place, 'stage', { id: 'stage', name: '', people }, KINDS, world),
   step(n, input = {}) {
     if (input.yaw !== undefined) controls.yaw = input.yaw;
@@ -1691,6 +1741,7 @@ window.telepath = {
       seconds += DT * (racks ? paceOf(world) : 1);
       real += racks ? DT : DT / paceOf(world);
       if (i % 2 === 1) show(1, false);
+      if (i % 2 === 1) calls(DT * 2, true);
     }
   },
   draw: () => (pages.open === 'map' ? map.draw(ui) : show(1)),

@@ -7,8 +7,8 @@ import { prompt, type Device } from './prompts.ts';
 
 /** The clock of a time trial, the way to the next gate, and how it went. */
 
-export const MEDALS = ['No Medal', 'Bronze', 'Silver', 'Gold'] as const;
-const RANKS = ['none', 'bronze', 'silver', 'gold'] as const;
+export const MEDALS = ['No Medal', 'Bronze', 'Silver', 'Gold', 'Platinum'] as const;
+const RANKS = ['none', 'bronze', 'silver', 'gold', 'platinum'] as const;
 
 /** 83.456 is 1:23.45. Cut off and not rounded, or 30.004 would look like a gold medal at 30. */
 export function clock(seconds: number, parts = 2): string {
@@ -20,8 +20,8 @@ export function clock(seconds: number, parts = 2): string {
 const disc = (rank: number): HTMLElement => h(`i.medal.${RANKS[rank]}`);
 
 /** The times to beat, for the panel at a marker. */
-export const targets = ({ gold, silver, limit }: Trial, got: number): HTMLElement =>
-  h('p.targets', null, ...[[3, gold], [2, silver], [1, limit]].map(([rank, time]) => h(got >= rank ? 'span.got' : 'span', null, disc(rank), clock(time, 0))));
+export const targets = ({ platinum, gold, silver, limit }: Trial, got: number): HTMLElement =>
+  h('p.targets', null, ...[[4, platinum], [3, gold], [2, silver], [1, limit]].map(([rank, time]) => h(got >= rank ? 'span.got' : 'span', null, disc(rank), clock(time, 0))));
 
 const at = new Vector3();
 const ahead = new Vector3();
@@ -43,7 +43,7 @@ export class RaceBoard {
   private counted = '';
 
   constructor() {
-    this.pins = [3, 2].map((rank) => h('span', null, disc(rank)));
+    this.pins = [4, 3, 2].map((rank) => h('span', null, disc(rank)));
     this.bar.append(this.left, ...this.pins);
     this.root.append(h('div.board', null, this.time, this.bar, h('p', null, this.gates, this.gap)), this.count, this.end, this.again);
   }
@@ -67,7 +67,7 @@ export class RaceBoard {
       const rank = medal(trial, run.clock);
       this.bar.dataset.rank = RANKS[rank];
       // Each medal is gone once the bar has run past it.
-      [trial.gold, trial.silver].forEach((t, i) => {
+      [trial.platinum, trial.gold, trial.silver].forEach((t, i) => {
         this.pins[i].style.left = `${(t / trial.limit) * 100}%`;
         this.pins[i].classList.toggle('gone', run.clock > t);
       });
@@ -103,7 +103,7 @@ export class RaceBoard {
     const again = h('p.more', null, prompt('use', device), 'Retry');
     if (!result) return this.end.replaceChildren(h('h2', null, 'Time Up'), h('p', null, trial.name), again);
     const { time, medal: rank, before, best } = result;
-    const next = rank < 3 ? h('p', null, disc(rank + 1), `${MEDALS[rank + 1]} at ${clock([0, trial.limit, trial.silver, trial.gold][rank + 1], 0)}`) : null;
+    const next = rank < 4 ? h('p', null, disc(rank + 1), `${MEDALS[rank + 1]} at ${clock([0, trial.limit, trial.silver, trial.gold, trial.platinum][rank + 1], 0)}`) : null;
     const old = best ? (before === null ? null : `New best, ${(before - time).toFixed(2)} s faster`) : `Best ${clock(before!)}`;
     this.end.replaceChildren(...[h('h2', null, disc(rank), clock(time)), h('p', null, trial.name), old ? h('p', null, old) : null, next, again].filter((e) => e !== null));
   }

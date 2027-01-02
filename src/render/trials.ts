@@ -3,6 +3,7 @@ import { KEEP, trackAt, WIDE, type Track } from '../sim/pilot.ts';
 import { gateNow, MARK, medal, onWay, racing, type Gate, type Run, type Trial } from '../sim/race.ts';
 import type { World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
+import { dayPlain } from './day.ts';
 import { COVERS, Ribbons } from './light-lines.ts';
 import { relight } from './relit.ts';
 import type { Manner, Sparks } from './sparks.ts';
@@ -52,7 +53,7 @@ class Lights {
       return part;
     });
     this.mesh = new Mesh(this.geometry, new ShaderMaterial({
-      ...COVERS, side: 2, uniforms,
+      ...COVERS, side: 2, uniforms: { ...uniforms, dayHow: dayPlain.dayHow },
       vertexShader: /* glsl */ `
         // place: where, and how wide. way: which way it faces, and how tall. tint: its color, and how strong it is.
         attribute vec4 place, way, tint;
@@ -67,11 +68,16 @@ class Lights {
         }`,
       fragmentShader: /* glsl */ `
         uniform float time;
+        uniform vec4 dayHow;
         varying vec4 vTint;
         varying vec3 vAt;
         varying float vFar;
         void main() {
           ${fragment}
+          // Against a bright sky light alone goes pale, so by day it's ink as well: deeper, and it covers what is behind it.
+          float gray = dot(gl_FragColor.rgb, vec3(0.3333));
+          gl_FragColor.rgb = max(vec3(0.0), mix(vec3(gray), gl_FragColor.rgb, 1.0 + 0.7 * dayHow.x)) * (1.0 - 0.5 * dayHow.x);
+          gl_FragColor.a = min(1.0, gl_FragColor.a * (1.0 + 3.0 * dayHow.x));
         }`,
     }));
     this.mesh.frustumCulled = false;
@@ -196,6 +202,7 @@ export class Trials {
   /** How much of the gates is there: they come with the count. */
   private here = 0;
   private near = 0;
+  private readonly ink = new Color();
 
   constructor(sparks: Sparks) {
     this.sparks = sparks;
@@ -395,9 +402,11 @@ export class Trials {
     };
     const pieces = Math.max(1, Math.ceil(last / 16));
     const fade = (t: number): number => Math.min(1, t / 3) * (1 - t / last) ** 0.8;
+    const day = dayPlain.dayHow.value.x;
+    const ink = this.ink.copy(main).multiplyScalar(1 - 0.7 * day);
     for (let n = 0; n < pieces; n++) {
       const [lo, hi] = [(n * last) / pieces, ((n + 1) * last) / pieces];
-      this.lines.add((t, out) => on(lo + (hi - lo) * t, out), main, () => 0.05, (t) => 0.42 * this.here * fade(lo + (hi - lo) * t), 0.2);
+      this.lines.add((t, out) => on(lo + (hi - lo) * t, out), ink, () => 0.05 + 0.07 * day, (t) => (0.42 + 0.55 * day) * this.here * fade(lo + (hi - lo) * t), 0.2 + 0.8 * day);
     }
     // Sparks run along it, the way you should go.
     const many = Math.round(Math.min(90, last * 2) * Math.min(1.5, 0.4 + 0.6 * this.sparks.much));

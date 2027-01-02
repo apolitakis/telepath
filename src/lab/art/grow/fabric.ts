@@ -69,12 +69,17 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         }
       #else
         vec3 w = (modelMatrix * vec4(position, 1.0)).xyz; vN = mat3(modelMatrix) * normal;
+        // A burning line is never thinner than two pixels or so. It pales as much as it grew.
+        if (pen.w > 0.01 && pen.z > 1.0) {
+          float thick = pen.z - 1.0, least = distance(cameraPosition, w) * 0.0011;
+          if (least > thick) { w += normalize(vN) * (least - thick); vDeep = pow(thick / least, 0.8); vPen.w *= vDeep; }
+        }
         // On a roof with a slope the rows of tiles follow its ridge.
         vec3 uz = normalize(abs(normal.y) > 0.99 ? vec3(0.0, 0.0, 1.0) : vec3(normal.x, 0.0, normal.z)), uy = vec3(0.0, 1.0, 0.0), ux = cross(uy, uz), p = vec3(dot(w, ux), w.y, dot(w, uz));
         a = abs(vec3(dot(normal, ux), normal.y, dot(normal, uz)));
       #endif
         if (a.z >= a.x && a.z >= a.y) { vAt = p.xy; vT = ux; vB = uy; } else if (a.x > a.y) { vAt = p.zy; vT = uz; vB = uy; } else { vAt = p.xz; vT = ux; vB = uz; }
-        vWorld = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+        vWorld = w; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${base(true)}
       precision highp sampler2DArray;
@@ -89,6 +94,8 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         if (vPen.w > 0.01) {
           float blink = vPen.z < -0.5 ? smoothstep(0.5, 0.62, abs(fract(seconds * 0.55 + dot(vWorld.xz, vec2(0.013, 0.027))) - 0.5) * 2.0) : 1.0;
           if (vPen.z < -1.5) blink = value(vec2(seconds * 13.0 + dot(floor(vWorld.xz), vec2(3.7, 9.1)), 0.5), ivec2(9999), 5) > 0.24 ? 1.0 : 0.12;
+          // Where a line has grown, its edges are soft.
+          if (vPen.z > 1.0) blink = mix(0.25 + 1.1 * abs(dot(n0, v)), 1.0, vDeep);
           result = vec4(hazed(tone * vPen.w * blink, vWorld, cameraPosition), 1.0); return;
         }
         vec3 c = tone;

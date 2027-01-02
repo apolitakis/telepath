@@ -131,7 +131,7 @@ const DRAW: Record<Thing['kind'], Draw> = {
     else plain(kit, -w, 0, -d, w, h, d);
     const r = w * 0.78;
     const ring = (q: number, y: number, n: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => [Math.cos((i / n) * Math.PI * 2) * q, y, Math.sin((i / n) * Math.PI * 2) * q]);
-    kit.use('polymer', hue, { glow: 6 }).tube(ring(r, h + 0.01, fine ? 48 : 20), 0.05, 4, 0, false);
+    kit.line(ring(r, h + 0.01, fine ? 48 : 28), 0.05, hue, 6);
     kit.use('polymer', 0xd8d4c4, { glow: 0.6 });
     for (const x of [-1, 1]) kit.box(x * r * 0.32 - 0.16, h, -r * 0.5, x * r * 0.32 + 0.16, h + 0.012, r * 0.5, 0);
     kit.box(-r * 0.32, h, -0.16, r * 0.32, h + 0.012, 0.16, 0);

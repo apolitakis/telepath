@@ -2,7 +2,7 @@
  * What stands and hangs in the crossing at night. The same real things as on the plaza, and what a whole block needs besides:
  * street lamps, signals, shop windows, a station with its tracks, and the insides of the houses.
  */
-import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
+import { AROUND, AV, AW, CR, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_STALLS, EDGE, ESCALATOR, FLIGHTS, HALL, HALL_ROOF, LAMPS, LEVELS, LIFTS, PIECES, PODIUM, RAMP, ROAD, STILTS, STOOD, SEATS, SX0, SZ1, TRAIN, VAULT, WALK, type PieceKind } from '../../content/district.ts';
 import { CROSSING } from '../../content/district-city.ts';
 import type { Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
@@ -509,13 +509,29 @@ function mall(s: Shape): void {
   }
   s.box(12.3, 3.2, 35.6, 14, 3.4, 39.4, fin, 0.03);
   for (const x of [12.8, 13.4]) s.box(x - 0.03, 3.185, 35.9, x + 0.03, 3.202, 39.1, light(0xffe6c4), 0.004);
-  // Stairs that used to move: glass on both sides, and a belt of rubber to hold.
-  for (const z of [37.97, 40.03]) {
-    s.grid(1, 1, (u, v) => [lerp(28, 37, u), lerp(0.1, WALK + 0.1, u) + v * 0.8, z], { mat: 'glass', color: 0x1c2a30 });
-    s.tube([[27.3, 0.3, z], [27.2, 0.7, z], [27.5, 0.96, z], [28, 1.0, z], [37, WALK + 0.98, z], [37.5, WALK + 0.98, z], [37.7, WALK + 0.7, z], [37.6, WALK + 0.3, z]], 0.04, { mat: 'rubber', color: 0x0d0e10 }, 8);
-    s.box(28, 0.02, z - 0.06, 28.02, 0.1, z + 0.06, STEEL, 0.004);
-    s.tube([[28, 0.16, z], [37, WALK + 0.16, z]], 0.014, light(0x8fd0ff), 6);
-    s.tube([[28, -0.02, z], [37, WALK - 0.02, z]], 0.07, ZINC, 8);
+  // Stairs that used to move. Steel, steps and belts come from files. Here is the glass between them, and the line of light along each side.
+  {
+    const [x0, z0] = ESCALATOR, [deep, high] = [1 / 3, 5.38 / 27], slope = Math.hypot(deep, high);
+    const [nx, ny] = [-high / slope, deep / slope];
+    s.put([x0, 0.02, z0], SAME, 1, () => s.thing('escfoot'));
+    for (const k of [5, 11, 17]) s.put([x0 + k * deep, 0.02 + k * high, z0], SAME, 1, () => s.thing('escrun'));
+    s.put([x0 + 23 * deep, 0.02 + 23 * high, z0], SAME, 1, () => s.thing('eschead'));
+    /** A point over the front edge of the steps, `k` steps from the lower end, `off` away from the line. */
+    const at = (k: number, off: number, z: number): V3 => [x0 + k * deep + nx * off, 0.02 + (k + 1) * high + ny * off, z];
+    // Dark inside, so that nothing shines through.
+    for (const off of [-0.2, -0.5]) s.grid(1, 1, (u, v) => at(lerp(0.4, 25.6, u), off, lerp(off < -0.3 ? z0 - 1 : z0 + 1, off < -0.3 ? z0 + 1 : z0 - 1, v)), BLACK);
+    const glass: Paint = { mat: 'glass', color: 0x1c2a30 };
+    for (const side of [-1, 1]) {
+      const z = z0 + side * 1.073;
+      s.grid(9, 1, (u, v) => at(lerp(0, 25, u), lerp(0.3, 0.92, v), z), glass);
+      for (const [x, y, way] of [[x0, 0.02, -1], [x0 + 26 * deep, WALK, 1]] as const) {
+        const [near, far] = way < 0 ? [at(0, 0.3, z), at(0, 0.92, z)] : [at(25, 0.3, z), at(25, 0.92, z)];
+        const end = way < 0 ? x - 0.88 : x + deep + 0.85;
+        s.grid(4, 1, (u, v) => { const p = v ? far : near; return [lerp(p[0], end, u), lerp(p[1], y + (v ? 0.92 : 0.3), Math.min(1, u * 1.6)), z]; }, glass);
+        s.grid(8, 1, (u, v) => [end + way * 0.29 * v * Math.sin(u * Math.PI), y + 0.63 + 0.29 * v * Math.cos(u * Math.PI), z], glass);
+      }
+      s.tube([at(1.5, -0.5, z0 + side * 1.172), at(25.4, -0.5, z0 + side * 1.172)], 0.011, light(0x8fd0ff), 6);
+    }
   }
   // Under the hole in the roof: cloth in long strips, and lamps that hang between them.
   for (let i = 0; i < 7; i++) {

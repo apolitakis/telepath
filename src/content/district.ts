@@ -265,6 +265,8 @@ const [CX0, CX1] = [44, 62];
 export const [SX0, SZ0, SZ1] = [14, 30, 50];
 const MALL_ROOF_STAIRS: Rect = [15, 34, 17, 43];
 const ATRIUM: Rect = [25, 35.5, 37, 42.5];
+/** Where the escalator begins, and its middle. */
+export const ESCALATOR = [28, 39] as const;
 /** What holds the tower up. */
 export const STILTS = [45.4, 52.9, 60.6].flatMap((x) => [12, 20.4, 28.8].map((z) => [x, z] as const));
 const square: Box[] = [
@@ -295,7 +297,8 @@ const mall: Box[] = [
   box(52, 0, 35, 59, TOP, 45, 'plaster2'),
   ...slab([SX0 + 0.3, SZ0 + 0.3, CX1 - 0.3, SZ1 - 0.3], M0, WALK, 'floor', [ATRIUM, [52, 35, 59, 45]]),
   ...rail('x', 35.45, 25, 37, WALK), ...rail('x', 42.55, 25, 37, WALK), ...rail('z', 24.95, 35.5, 42.5, WALK), ...rail('z', 37.05, 35.5, 38, WALK), ...rail('z', 37.05, 40, 42.5, WALK),
-  ...stairs(28, 38, 37, 40, 0.02, WALK, '+x', 'metal'),
+  // Stairs that used to move. What one sees of them is art/props/mall.md.
+  ...steps(ESCALATOR[0], 38, 37, 40, 0.02, WALK, '+x', 'metal').map((b) => ({ ...b, hidden: true })),
   // Shops at the back of both floors.
   ...[0.02, WALK].flatMap((y) => [
     ...wall('x', 45, SX0 + 0.3, 50, y, y + 5.08, 'plaster', [[15, 17.6, 0, 2.8], [18.4, 23.4, 0.5, 2.8, 'glass'], [25, 27.6, 0, 2.8], [28.4, 34.4, 0.5, 2.8, 'glass'], [36.4, 39, 0, 2.8], [40, 48.6, 0.5, 2.8, 'glass']], 0.1),
@@ -466,6 +469,7 @@ export const placed = (x: number, z: number, turn: number, u: number, v: number)
 export interface Stood { file: string; x: number; y: number; z: number; turn: number; size?: number }
 /** Half as wide, how high, and from where to where it goes forward. */
 const FOOT: Record<string, readonly [half: number, high: number, back: number, front: number]> = {
+  photobooth1: [0.95, 2.1, -0.72, 0.75], photobooth2: [0.75, 2, -0.4, 0.45], mallmap: [0.52, 2.1, -0.085, 0.085], massage: [0.42, 1.1, -0.5, 0.5], kadomatsu: [0.26, 1.5, -0.26, 0.26], lottery: [0.97, 0.8, -0.4, 0.4], crepes: [1, 2, -0.5, 0.46],
   vending: [0.5, 1.83, 0, 0.75], taxi: [0.86, 0.95, -2.35, 2.35], kei: [0.7, 0.87, -1.64, 1.66], coupe: [0.87, 0.9, -2.2, 2.2], workbench: [0.95, 0.9, 0, 0.68], tyres: [1.15, 1.86, 0, 0.6], scooter: [0.32, 1, -0.8, 0.8], dumpster: [1.29, 1.29, 0, 1.37], battery: [0.63, 2.16, 0, 1.16], gas: [0.5, 1.98, 0, 0.41],
   van: [0.76, 1.98, -1.72, 1.74], bollard: [0.1, 0.95, -0.1, 0.1], bags: [0.5, 0.7, 0, 0.9], tank: [0.56, 2.1, -0.56, 0.56],
   ticket: [0.43, 1.9, 0, 0.6], lockers: [0.75, 1.85, 0, 0.55], newsrack: [0.45, 1.25, 0, 0.5], hydrant: [0.21, 0.86, -0.18, 0.18], bin: [0.25, 1, -0.25, 0.25], tub: [0.6, 0.55, -0.3, 0.3],
@@ -538,6 +542,9 @@ export const STOOD: readonly Stood[] = [
   ...stand('mealticket', 0, [[12.81, -21, 90]]), ...stand('beerfridge', 0, [[21.7, -25.69, 0]]), ...stand('mangashelf', 0, [[17.9, -25.68, 0]]), ...stand('extinguisher', 0, [[19.6, -10.81, 180]]),
   // Its kitchen: cold counter, stove and sink in a row, stock along the walls.
   ...stand('range', 0, [[25.05, -17.5, -90]]), ...stand('prep', 0, [[25.05, -20.55, -90]]), ...stand('sink', 0, [[25.05, -14.45, -90]]), ...stand('larder', 0, [[26.5, -25.68, 0], [25, -10.82, 180]]),
+  // The mall's hall: booths under the escalator, a row of chairs for the tired, a map, pine and bamboo at the doors, a lottery, a cart that is closed.
+  ...stand('photobooth1', 0.02, [[34.3, 38.8, 0]]), ...stand('photobooth2', 0.02, [[36.15, 38.95, 0]]), ...stand('massage', 0.02, [[33.2, 31.3, 180], [34.5, 31.3, 180], [35.8, 31.3, 180]]), ...stand('mallmap', 0.02, [[24.3, 41.3, 90]]),
+  ...stand('kadomatsu', 0, [[25.55, 29.55, 0], [30.45, 29.55, 0], [45.55, 29.55, 0], [50.45, 29.55, 0], [13.6, 35.5, 90], [13.6, 39.5, 90]]), ...stand('lottery', 0.02, [[43.2, 41.4, 0]]), ...stand('crepes', 0.02, [[19.4, 41.4, 0]]),
   // On the mall's roof somebody is building a bar, and went home with the lamp on.
   ...stand('roofbar', PODIUM, [[24.8, 44.4, 180]]), ...stand('worksite', PODIUM, [[28.7, 44.8, 180]]), ...stand('beertable', PODIUM, [[22, 38.6, 24]]),
   // Water on the roofs.

@@ -34,10 +34,10 @@ const gate: Sound = (m, t, options) => {
   // You go through it, so it also goes by.
   hiss(m, to, t, 'bandpass', 900, 3800, 1.2, 0.28, 0.55, 0.03);
 };
-/** `how` is the medal, 3 for gold. */
+/** `how` is the medal, 3 for gold and 4 for platinum. */
 const finish: Sound = (m, t, options) => {
   const to = voice(m, options, 1.1);
-  const notes = [[587.33, 698.46], [587.33, 698.46, 880], [587.33, 880, 1174.66, 1396.9]][Math.max(0, Math.min(2, (options.how ?? 1) - 1))];
+  const notes = [[587.33, 698.46], [587.33, 698.46, 880], [587.33, 880, 1174.66, 1396.9], [587.33, 880, 1174.66, 1396.9, 1760, 2349.3]][Math.max(0, Math.min(3, (options.how ?? 1) - 1))];
   notes.forEach((hz, i) => bell(m, to, t + i * 0.11, hz, 0.44, i === notes.length - 1 ? 1.5 : 0.5));
   for (const hz of [146.83, 220, 293.66]) tone(m, to, 'triangle', t + 0.05, hz, hz, 1.4, 0.2, 0.05);
   hiss(m, to, t, 'bandpass', 700, 5200, 0.8, 0.9, 0.5, 0.15);

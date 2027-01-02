@@ -38,6 +38,8 @@ export interface Trial {
   limit: number;
   silver: number;
   gold: number;
+  /** Out of reach until Tempo has made you faster than the others were measured with. */
+  platinum: number;
 }
 
 export interface Run {
@@ -77,9 +79,9 @@ export const MARK = { r: 3.2, high: 5 } as const;
 
 export const newRun = (trial: Trial): Run => ({ trial, phase: 'ready', t: 0, clock: 0, at: 0, since: 0, last: only(trial.start), along: 0, splits: [], hold: 0 });
 
-/** 3 gold, 2 silver, 1 bronze, 0 too late. */
+/** 4 platinum, 3 gold, 2 silver, 1 bronze, 0 too late. */
 export function medal(trial: Trial, seconds: number): number {
-  return seconds <= trial.gold ? 3 : seconds <= trial.silver ? 2 : seconds <= trial.limit ? 1 : 0;
+  return seconds <= trial.platinum ? 4 : seconds <= trial.gold ? 3 : seconds <= trial.silver ? 2 : seconds <= trial.limit ? 1 : 0;
 }
 
 /** A place so far along a course's way, and which way it goes there. Past its end it begins again. */

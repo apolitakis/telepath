@@ -110,7 +110,7 @@ export class Story {
       if (this.on?.call === call || this.waiting.some((o) => o.call === call)) continue;
       if (again === undefined ? this.heard(id) : this.clock - (this.over.get(id) ?? -Infinity) < again) continue;
       if (call.after?.some((o) => !this.heard(o)) || !call.when(f)) continue;
-      this.waiting.push({ call, take: this.pick(call), line: 0, until: this.clock + (call.keep ?? KEEP) });
+      this.queue(call);
     }
   }
 
@@ -127,6 +127,18 @@ export class Story {
   cue(id: string): void {
     const call = CALLS.find((c) => c.id === id);
     if (!call || (call.again === undefined && this.heard(id)) || this.on?.call === call || this.waiting.some((o) => o.call === call)) return;
+    this.queue(call);
+  }
+
+  private queue(call: Call): void {
+    for (const id of call.ends ?? []) {
+      const on = this.on?.call;
+      if (on?.id === id) {
+        this.end();
+        this.finish(on);
+      }
+      this.waiting = this.waiting.filter((o) => o.call.id !== id);
+    }
     this.waiting.push({ call, take: this.pick(call), line: 0, until: this.clock + (call.keep ?? KEEP) });
   }
 

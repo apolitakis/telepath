@@ -58,6 +58,8 @@ export interface Call {
   again?: number;
   /** Can't wait: it cuts in on whoever is speaking, who begins the line again afterwards. */
   urgent?: boolean;
+  /** Calls that it makes pointless. They count as heard. */
+  ends?: readonly string[];
   /** Seconds it is worth saying after its moment has passed. */
   keep?: number;
   /** One of these, never the same twice in a row. */
@@ -94,7 +96,7 @@ export const CALLS: readonly Call[] = [
     ]],
   },
   {
-    id: 'hale-gone', after: ['hale-door'], urgent: true, when: CUED, keep: 20, takes: [[
+    id: 'hale-gone', ends: ['hale-door', 'hale-breach', 'hale-sparks', 'hale-edge'], urgent: true, when: CUED, keep: 20, takes: [[
       ['hale', 'Let them go. Somebody did this to that room, and it wasn’t us.', 'thinking aloud, not meant for you'],
     ]],
   },

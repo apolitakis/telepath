@@ -122,6 +122,16 @@ describe('a call', () => {
     expect(t.said.map((l) => l.id)).toEqual(['hale-door.1.1', 'hale-door.1.2', 'hale-door.1.3']);
   });
 
+  it('leaves nothing behind in the apartment when you jump early', () => {
+    const t = listen();
+    t.story.cue('hale-door');
+    t.pass(2);
+    t.story.cue('hale-breach');
+    t.story.cue('hale-gone');
+    t.pass(30);
+    expect(t.said.map((l) => l.id)).toEqual(['hale-door.1.1', 'hale-gone.1.1']);
+  });
+
   it('never uses the same words twice in a row', () => {
     const t = listen(['report']);
     for (let i = 0; i < 12; i++) {

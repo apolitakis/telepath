@@ -12,7 +12,6 @@
  * With `powers.basic`, and with any half of Lucid, it has a button of its own and uses the right hand. How far it
  * pulls, how fast it gathers and how fast rocks fall is in growth.ts.
  */
-import { armed } from './guns.ts';
 import { can, weaker, type Grown } from './growth.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { hurl } from './doll.ts';

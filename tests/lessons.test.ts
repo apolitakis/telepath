@@ -113,7 +113,7 @@ describe('Lessons on the roof', () => {
     expect(learn('lucid', [
       leap,
       (t) => { t.run(200); leap(t); t.run(10); t.run(10, { buttons: BUTTON.jump }); t.run(30); },
-      (t) => { t.run(200); leap(t); t.run(20); t.run(60, { buttons: BUTTON.crouch }); },
+      (t) => { t.run(200); leap(t); t.run(20); t.run(60, { buttons: BUTTON.slam }); },
       (t) => t.run(120, { buttons: BUTTON.listen }),
       (t) => catches(t),
       (t) => { t.run(60); catches(t); t.run(2, { ...face(t, 1), buttons: BUTTON.left | BUTTON.right }); t.run(20); },

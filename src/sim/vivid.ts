@@ -18,6 +18,7 @@ import { clamp, cos, length, length3, sin } from './math.ts';
 import { believe, feel, NOBODY, PLAYER, sideOf, type Feeling } from './mind.ts';
 import { headOf, hit, unhelm, type Person } from './people.ts';
 import { DT } from './player.ts';
+import { gathers } from './orb.ts';
 import { idle, tire, type Side } from './powers.ts';
 import { eyesOf, tell, tellHand, type World } from './world.ts';
 
@@ -166,7 +167,7 @@ function stepArcs(w: World): void {
 }
 
 export function pour(w: World, _input: InputFrame, hand: Side): void {
-  w.powers.flow = { hand, t: 0, strains: w.player.lift < 0.04 };
+  w.powers.flow = { hand, t: 0, strains: w.player.lift < 0.04, by: w.powers.by[hand] };
 }
 
 /** Full, and then some. It goes over onto whoever stands close, and from them onto the next. */

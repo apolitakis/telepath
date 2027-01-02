@@ -266,6 +266,8 @@ export function stepLucid(w: World, input: InputFrame): void {
   const { player: me } = w;
   const free = lucid(w);
   if (me.pressed & BUTTON.listen && free && !knows(w, 'slow')) lacks(w, 'slow');
+  // The button of a controller also crouches, so there it means nothing by itself.
+  if (me.pressed & BUTTON.slam && !(me.pressed & BUTTON.crouch) && free && !me.grounded && !knows(w, 'hammer')) lacks(w, 'hammer');
   slow(w, free && (input.buttons & BUTTON.listen) !== 0 && s.blank === 0 && knows(w, 'slow'));
   if (!free) {
     if (s.grip) letGo(w);

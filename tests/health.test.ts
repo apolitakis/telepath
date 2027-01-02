@@ -61,7 +61,7 @@ describe('falling', () => {
   it('costs nothing for whoever dives', () => {
     const { w, run, did } = scene();
     Object.assign(w.player, { y: 60, grounded: false });
-    run(600, { buttons: BUTTON.crouch }, () => w.player.grounded);
+    run(600, { buttons: BUTTON.slam }, () => w.player.grounded);
     run(2);
     expect(did('slam')).toBe(1);
     expect(w.player.health).toBe(100);

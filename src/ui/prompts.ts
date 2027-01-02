@@ -10,17 +10,29 @@ export const DEVICES = ['keys', 'xbox', 'playstation', 'switch'] as const;
 /** The keyboard and mouse, or whose names the controller's buttons carry. */
 export type Device = (typeof DEVICES)[number];
 
+const MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform);
+/**
+ * Control crouches everywhere. But in a browser on Windows, Control and W close the tab, and no page can prevent that.
+ * There Caps Lock crouches as well, and it is the key that the game names. The program and a Mac have no such trouble.
+ */
+export const CTRL_CLOSES = typeof location !== 'undefined' && location.protocol !== 'game:' && !MAC;
+
 /** Everything the player can do, by name: the key or mouse button, and the controller's button. */
 export const ACTIONS = {
   spike: ['Mouse0', 'rt'], left: ['Mouse2', 'lt'], right: ['KeyE', 'rb'], listen: ['KeyQ', 'lb'],
-  jump: ['Space', 'south'], dash: ['ShiftLeft', 'east'], sprint: ['ShiftLeft', 'l3'], crouch: ['KeyC', 'r3'], use: ['KeyF', 'west'],
+  // What a hand does when its button is held, or aimed at somebody, has a key of its own here and none on a controller.
+  pour: ['KeyF', 'rb'], lift: ['KeyZ', 'lt'], slam: ['KeyX', 'r3'], orb: ['KeyC', 'north'],
+  quick: ['Mouse1', null], ring: ['Tab', null],
+  jump: ['Space', 'south'], dash: ['ShiftLeft', 'east'], sprint: ['ShiftLeft', 'l3'], crouch: [CTRL_CLOSES ? 'CapsLock' : 'ControlLeft', 'r3'], use: ['KeyV', 'west'],
   next: ['Wheel', 'north'],
-  gun: ['KeyZ', 'right'], load: ['KeyR', 'west'], orb: ['KeyR', 'north'],
-  system: ['KeyG', 'up'], lab: ['Tab', null], teach: ['KeyL', 'left'],
-  // What a controller has no button for is on one of the pages.
-  freeze: ['KeyT', null], minds: ['KeyV', null], note: ['KeyN', null], god: ['KeyH', null], clip: ['KeyP', 'down'], skip: ['KeyK', null], earlier: ['BracketLeft', null], later: ['BracketRight', null], map: ['KeyM', 'view'], pause: ['Escape', 'menu'],
+  gun: ['ArrowUp', 'right'], load: ['KeyR', 'west'],
+  system: ['KeyG', 'up'], lab: ['Backquote', null], teach: ['KeyL', 'left'],
+  // What a controller has no button for is on one of the pages. B is kept for switching the camera.
+  freeze: ['KeyT', null], note: ['KeyN', null], god: ['KeyH', null], clip: ['KeyP', 'down'], skip: ['KeyK', null], earlier: ['BracketLeft', null], later: ['BracketRight', null], map: ['KeyM', 'view'], pause: ['Escape', 'menu'],
 } as const satisfies Record<string, readonly [string, PadButton | null]>;
 export type Action = keyof typeof ACTIONS;
+/** These share their controller's button with `right` and `left`, which do both. */
+export const SHARED: ReadonlySet<Action> = new Set<Action>(['pour', 'lift']);
 
 const DRAWINGS: Record<string, string> = {
   cross: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -35,20 +47,23 @@ const DRAWINGS: Record<string, string> = {
 const CROSS = '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>';
 for (const [arm, path] of [['up', 'M9 3h6v7.5H9z'], ['down', 'M9 13.5h6V21H9z'], ['left', 'M3 9h7.5v6H3z'], ['right', 'M13.5 9H21v6h-7.5z']]) DRAWINGS[arm] = `${CROSS}<path class="full" d="${path}"/>`;
 // A wheel between two buttons.
-DRAWINGS.wheel = '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z"/><path class="full" d="M10.4 6.5h3.2v6h-3.2z"/>';
+DRAWINGS.mouse1 = DRAWINGS.wheel = '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z"/><path class="full" d="M10.4 6.5h3.2v6h-3.2z"/>';
 const NAMES: Record<Exclude<Device, 'keys'>, Partial<Record<PadButton, string>>> = {
   xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', view: 'View', l3: 'LS', r3: 'RS' },
   playstation: { lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', view: 'Share', menu: 'Options', l3: 'L3', r3: 'R3' },
   switch: { south: 'B', east: 'A', west: 'Y', north: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', view: '−', menu: '+', l3: 'LS', r3: 'RS' },
 };
 const PLAYSTATION: Partial<Record<PadButton, string>> = { south: 'cross', east: 'circle', west: 'square', north: 'triangle' };
-const KEY_NAMES: Record<string, string> = { Escape: 'Esc', ShiftLeft: 'Shift', BracketLeft: '[', BracketRight: ']' };
+const KEY_NAMES: Record<string, string> = { Escape: 'Esc', ShiftLeft: 'Shift', ControlLeft: 'Ctrl', CapsLock: 'Caps Lock', BracketLeft: '[', BracketRight: ']', Backquote: '`', ArrowUp: '↑' };
+
+/** What is printed on a key. */
+export const keyName = (code: string): string => KEY_NAMES[code] ?? code.replace(/^(Key|Digit)/, '');
 
 function drawing(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', name === 'mouse0' ? 'Left mouse button' : name === 'mouse2' ? 'Right mouse button' : name === 'wheel' ? 'Mouse wheel' : name);
+  svg.setAttribute('aria-label', name === 'mouse0' ? 'Left mouse button' : name === 'mouse2' ? 'Right mouse button' : name === 'mouse1' ? 'Middle mouse button' : name === 'wheel' ? 'Mouse wheel' : name);
   svg.innerHTML = DRAWINGS[name];
   return svg;
 }
@@ -67,11 +82,14 @@ export function prompt(action: Action, device: Device): HTMLElement {
   const [key, pad] = ACTIONS[action];
   if (device === 'keys') {
     const mouse = key.startsWith('Mouse') || key === 'Wheel';
-    return h('kbd', null, mouse ? drawing(key.toLowerCase()) : KEY_NAMES[key] ?? key.replace(/^(Key|Digit)/, ''));
+    return h('kbd', null, mouse ? drawing(key.toLowerCase()) : keyName(key));
   }
-  if (pad === null) return keycap(KEY_NAMES[key] ?? key.replace(/^Key/, ''));
+  if (pad === null) return keycap(keyName(key));
   return padcap(pad, device);
 }
+
+/** The same as `sentence`, but only letters, for where a picture can't stand. */
+export const inWords = (text: string, device: Device): string => sentence(text, device).map((n) => (n instanceof HTMLElement ? n.textContent || n.querySelector('svg')?.getAttribute('aria-label') : n.textContent)).join('');
 
 /** Fills a sentence such as "{jump} climbs" with what is in the player's hands. */
 export function sentence(text: string, device: Device): Node[] {

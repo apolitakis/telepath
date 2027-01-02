@@ -4,6 +4,7 @@ import { FLOOR } from '../src/content/flat.ts';
 import { DISTRICT, DISTRICT_DOORS, KINDS } from '../src/content/index.ts';
 import { PROMPTS, SQUAD, UPSTAIRS, WAKE } from '../src/content/opening.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
+import { FIRST } from '../src/sim/known.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
 
 const PLACE: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: WAKE, reach: [-20, -45, 30, -5, 12], upstairs: UPSTAIRS, walks: { spots: [], links: [] } };
@@ -59,6 +60,19 @@ test('the opening leads from the floor to the street, one power after the other'
   expect(w.mercy).toBe(false);
 });
 
+test('no power works before the room asks for it, and all of them do at the end', () => {
+  const had: string[] = [];
+  const { w } = run(110, (o, w) => {
+    const now = FIRST.filter((p) => !w.dark.has(p)).join(' ');
+    if (had.at(-1) !== now) had.push(now);
+    return pupil(o, w);
+  });
+  expect(had).toEqual(['', 'burst', 'burst slow', 'burst slow strike', 'burst slow strike leap']);
+  expect(w.dark.size).toBe(0);
+  const early = run(12, (o) => (o.risen < 1 ? { buttons: BUTTON.jump } : { buttons: BUTTON.right | BUTTON.listen }), 'breach');
+  expect([early.w.powers.slow, early.events]).toEqual([0, ['up']]);
+});
+
 test('whoever does nothing at all is still there at the end, and told to leave', () => {
   const { o, w, asked } = run(80, (o) => (o.prompt === 'up' ? { buttons: BUTTON.jump } : {}));
   expect(w.player.gone).toBe(false);
@@ -75,6 +89,7 @@ test('nobody gets up before the eyes are open, and a jump out at once is an esca
   });
   expect(beats).toEqual(['dark', 'look', 'out', 'landed', 'over']);
   expect(cues).toEqual(['hale-gone']);
+  expect(w.dark.size).toBe(0);
   expect(w.player.y).toBeLessThan(FLOOR - 2);
 });
 

@@ -15,7 +15,8 @@ import { stepChime } from './chime.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { strike } from './lucid.ts';
 import { hurtPlayer, stepDown, stepHealth, type Cause } from './health.ts';
-import { atLeastPlain, newGrowth, type Growth, type Strength } from './growth.ts';
+import { atLeastPlain, newGrowth, type Growth, type PowerId, type Strength } from './growth.ts';
+import type { Known } from './known.ts';
 import { meetKeepsakes, newMeeting, type Keepsake, type Meeting } from './keepsakes.ts';
 import { aimed, carried, gaitOf, losesHost, idle, newPowers, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { newAlarm, stepAlarm, type Alarm } from './alarm.ts';
@@ -78,7 +79,7 @@ export interface Happening {
     // Keepsakes, in keepsakes.ts: a glass cracks, a kite takes off, a watch hops away, one comes to you, and you have it. How is 1 for a new level, 2 for an extra, 3 when a power turns into something more.
     | 'shard' | 'kite' | 'hop' | 'drawn' | 'keepsake'
     // Knocked over in passing, focus that comes back, and a power that hasn't grown far enough.
-    | 'plow' | 'refund' | 'unready' | 'learned'
+    | 'plow' | 'refund' | 'unready'
     // You run into something in flight, how is the speed it took. A power that your body pays for.
     | 'crash' | 'strain'
     // Lightning jumps from `who` to this place, a fist on a front door, and the door flies in.
@@ -96,8 +97,8 @@ export interface Happening {
   hand?: 'left' | 'right';
   /** Which gun, when it was one. */
   gun?: GunId;
-  /** Which power was learned, or isn't there yet. */
-  power?: PowerId | Move;
+  /** Which power isn't there yet. */
+  lacks?: Known;
   /** Whose, or -1. The player is 0. */
   who: number;
 }

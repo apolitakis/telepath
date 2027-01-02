@@ -13,6 +13,7 @@ import { cos, length, length3, sin } from './math.ts';
 import { believe, feel, PLAYER, remember, sideOf, type Feeling } from './mind.ts';
 import { AIM, blame, HEAD, hit, known, unhelm, type Person } from './people.ts';
 import { fling } from './lucid.ts';
+import { gathers } from './orb.ts';
 import { DT } from './player.ts';
 import { share } from './powers.ts';
 import { dent, hullAhead } from './vehicles.ts';

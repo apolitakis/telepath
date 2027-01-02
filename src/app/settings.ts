@@ -32,6 +32,7 @@ export const SETTINGS = {
   growth: { label: 'Power Growth', group: 'Gameplay', levels: ['Keepsakes', 'Standard', 'Maximum'], start: 0, tip: 'Keepsakes: powers start weak and grow with each Keepsake you find. Standard and Maximum set their strength directly.' },
   calls: { label: 'Story Calls', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Characters call you and react to what you do.' },
   hints: { label: 'Action Prompts', group: 'Gameplay', levels: OFF_ON, start: 1, tip: 'Shows what each hand will do to your current target.' },
+  keys: { label: 'Power Keys', group: 'Gameplay', levels: ['Off', 'When Learned', 'Always'], start: 1, tip: 'Shows which keys your powers are on. Each key lights up when you learn its power.' },
   minimap: { label: 'Minimap', group: 'Gameplay', levels: ['Off', 'Rotating', 'North Up'], start: 1, tip: 'Shows the streets around you in the corner of the screen.' },
   finds: { label: 'Keepsake Markers', group: 'Gameplay', levels: ['Off', 'Near', 'Far'], start: 1, tip: 'Distance at which the minimap shows Keepsakes.' },
   flight: { label: 'Flight Camera', group: 'Gameplay', levels: ['Third Person', 'Third Person (Far)', 'First Person'], start: 0, tip: 'Camera position while flying.' },

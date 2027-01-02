@@ -16,20 +16,25 @@ export const STAT: Readonly<Record<Stat, { name: string; from: string; does: str
 };
 /** `learned` is said once, at the moment it turns, and below it what to press. */
 export const POWER: Readonly<Record<PowerId, { name: string; grown: string; how: string; tip: string }>> = {
-  leap: { name: 'Leap', grown: 'Flight', how: 'Press Jump in mid-air to fly', tip: 'Press Jump in mid-air to fly' },
-  slow: { name: 'Bullet Time', grown: 'Stop Bullets', how: 'Hold your left hand power to stop bullets, then send them back', tip: 'Stops bullets in front of you and sends them back' },
-  strike: { name: 'Strike', grown: 'Chain Strike', how: 'Press Strike again after a hit to reach the next target for free', tip: 'Each hit carries you to the next target for free' },
+  leap: { name: 'Leap', grown: 'Flight', how: 'Press {jump} in mid-air to fly', tip: 'Press Jump in mid-air to fly' },
+  slow: { name: 'Bullet Time', grown: 'Stop Bullets', how: 'Hold {left} to stop bullets, then press {right} to send them back', tip: 'Stops bullets in front of you and sends them back' },
+  strike: { name: 'Strike', grown: 'Chain Strike', how: 'Press {spike} again after a hit to reach the next target for free', tip: 'Each hit carries you to the next target for free' },
   burst: { name: 'Burst', grown: 'Chain Lightning', how: 'Burst now sends lightning from target to target', tip: 'Lightning jumps from target to target and spreads their emotion' },
   pour: { name: 'Stream', grown: 'Overflow', how: 'Filled targets now burst and fill everyone nearby', tip: 'Filled targets burst and fill everyone nearby' },
-  orb: { name: 'Black Hole', grown: 'Meteor Shower', how: 'Keep holding Black Hole to call down meteors on a target', tip: 'Keep holding it to call down meteors on a target' },
+  orb: { name: 'Black Hole', grown: 'Meteor Shower', how: 'Keep holding {orb} to call down meteors on a target', tip: 'Keep holding it to call down meteors on a target' },
+};
+/** What is said when one comes that you didn't have at all. */
+export const NEW: Partial<Record<PowerId, string>> = {
+  pour: 'Hold {pour} on a target to fill them with color',
+  orb: 'Hold {orb}, then release to throw it',
 };
 export const EXTRA: Readonly<Record<Extra, { name: string; does: string; how: string }>> = {
   walls: { name: 'Wall Run', does: 'Run along walls and jump off them', how: 'Jump at a wall while sprinting' },
-  hammer: { name: 'Ground Slam', does: 'Dive from the air and knock back everyone where you land', how: 'Press Crouch in mid-air' },
-  hold: { name: 'Lift', does: 'Lift a target off the ground and throw them', how: 'Hold your left hand power on a target' },
-  glide: { name: 'Glide', does: 'Fall slowly and travel far without using Focus', how: 'Hold Jump while falling' },
+  hammer: { name: 'Ground Slam', does: 'Dive from the air and knock back everyone where you land', how: 'Press {slam} in mid-air' },
+  hold: { name: 'Lift', does: 'Lift a target off the ground and throw them', how: 'Hold {lift} on a target' },
+  glide: { name: 'Glide', does: 'Fall slowly and travel far without using Focus', how: 'Hold {jump} while falling' },
   ram: { name: 'Ram', does: 'Boosting into people knocks them over', how: 'Fly into a target at full speed' },
-  ricochet: { name: 'Ricochet', does: 'Returned bullets find targets by themselves', how: 'Return stopped bullets with your right hand' },
+  ricochet: { name: 'Ricochet', does: 'Returned bullets find targets by themselves', how: 'Stop bullets, then press {right} to send them back' },
   clarity: { name: 'Clarity', does: 'Powers cost half during Bullet Time', how: 'Use your powers during Bullet Time' },
   skim: { name: 'Slipstream', does: 'Flying close to walls restores Focus', how: 'Fly fast along a wall or the ground' },
   siphon: { name: 'Siphon', does: 'Targets filled by Stream give Focus back', how: 'Fill a target with Stream' },

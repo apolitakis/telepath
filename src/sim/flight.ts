@@ -131,6 +131,13 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
     tell('dash', 1);
   }
 
+  // Straight down, from wherever you are. Close to the ground it's a landing like any other.
+  if (gait.drops && p.pressed & BUTTON.slam && p.y - space.floor(p.x, p.y + 0.1, p.z, p.r) > 2) {
+    Object.assign(p, { flying: false, running: false, drop: true, offGround: 99 });
+    tell('plunge', 1);
+    return;
+  }
+
   // Fast flight has weight: it swings around behind your eyes instead of turning with them.
   const quick = clamp((length(p.vx, p.vz) - 6) / 10, 0, 1);
   // Past the plain top speed it grips the air better, or no street would be wide enough for a turn.

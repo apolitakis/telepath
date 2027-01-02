@@ -35,7 +35,11 @@ import { demoPanel } from '../ui/demo.ts';
 import { Loading, painted } from '../ui/loading.ts';
 import { Typing } from '../ui/typing.ts';
 import { Pages, type Film, type Row } from '../ui/pages.ts';
-import { keycap, padcap, prompt, sentence, type PadButton } from '../ui/prompts.ts';
+import { ACTIONS, keycap, padcap, prompt, sentence, type PadButton } from '../ui/prompts.ts';
+import { Keys } from '../ui/keys.ts';
+import { Ring } from '../ui/ring.ts';
+import { casts, lit, QUICK } from '../content/keys.ts';
+import { knows, type Known } from '../sim/known.ts';
 import { Voices } from '../ui/voices.ts';
 import { CityMap } from '../ui/citymap.ts';
 import type { Found, Here, Pin, Sheet } from '../ui/chart.ts';
@@ -64,9 +68,9 @@ import { Pace } from './pace.ts';
 import { TimeTrials } from './trials.ts';
 import { Keepsakes } from './keepsakes.ts';
 import { DRAWER, Story } from './story.ts';
-import { EXTRA, extraTip, foundIn, KIND_COLOR, POWER, powerName, powerTip, STAT, statTip } from '../content/growing.ts';
-import { keepsakes, rides } from '../content/keepsakes.ts';
-import { EXTRAS, HALFWAY, POWER_IDS, POWERS, powerLevel, progress, STATS, tally, toNext, TOP, type Strength } from '../sim/growth.ts';
+import { EXTRA, extraTip, foundIn, KIND_COLOR, NEW, POWER, powerName, powerTip, STAT, statTip } from '../content/growing.ts';
+import { keepsakes, rides, taughtIn } from '../content/keepsakes.ts';
+import { EXTRAS, HALFWAY, POWER_IDS, POWERS, powerLevel, progress, STATS, tally, toNext, TOP, type PowerId, type Strength } from '../sim/growth.ts';
 import { keepsakesNear, kindOf } from '../sim/keepsakes.ts';
 import { Finds } from '../ui/finds.ts';
 import { CallerView } from '../ui/caller.ts';
@@ -101,7 +105,7 @@ const behind = new Behind();
 
 /** Some things get a word the first time, and never again. */
 const told = new Set<string>();
-function first(what: string, text: string, forSeconds = 2.4): void {
+function first(what: string, text: string | HTMLElement, forSeconds = 2.4): void {
   // In a race only the race speaks, and in the opening only its own lines. The rest waits for its next chance.
   if (told.has(what) || demo.on || waking || (racing(world) && !what.startsWith('trial '))) return;
   told.add(what);
@@ -203,12 +207,20 @@ store.onMore = (ids) => {
   for (const id of ids) world.growth.found.add(id);
   tally(world.growth);
 };
+/** Somebody pressed a key whose power they don't have yet. In the opening the room says what there is. */
+function locked(p?: Known): void {
+  if (waking || !p) return;
+  if (p === 'stop') return say('You can only stop bullets after Bullet Time reaches level 10', 2.6);
+  const extra = EXTRAS.find((x) => x === p);
+  if (extra) return say(`${EXTRA[extra].name} is locked. Find it in ${taughtIn(extra).en}`, 2.6);
+  say(`${POWER[p as PowerId].name} is locked. Collect more Keepsakes to unlock it`, 2.6);
+}
 /** What was found in this tick, in words. */
 function foundSome(): void {
   const { growth: g, meeting: { last } } = world;
   if (world.tick === 420 && !waking && g.strength === 'found' && g.found.size === 0) first('weak', 'Your powers start weak. Collect Keepsakes around the city to upgrade them', 4.6);
   for (const e of world.happened) {
-    if (e.what === 'unready') say('You can only stop bullets after Bullet Time reaches level 10', 2.6);
+    if (e.what === 'unready') locked(e.lacks);
     else if (e.what === 'kite') first('kite', 'This Keepsake flies away. Chase it, or catch it with Burst, Stream or Black Hole', 3.6);
     else if (e.what === 'hop') first('hop', 'This Keepsake moves away from you. Use Bullet Time to reach it', 3.6);
     if (e.what !== 'keepsake' || !last) continue;
@@ -216,12 +228,14 @@ function foundSome(): void {
     const kind = kindOf(last.id);
     if (kind === 'extra') {
       const extra = EXTRAS.find((x) => last.moves.includes(x));
-      if (extra) finds.learned('New ability', EXTRA[extra].name, EXTRA[extra].how, KIND_COLOR.extra);
+      if (extra) finds.learned('New ability', EXTRA[extra].name, sentence(EXTRA[extra].how, controls.device), KIND_COLOR.extra);
       continue;
     }
     finds.stat(g, kind, e.how > 0);
     const turned = POWER_IDS.find((p) => last.moves.includes(POWERS[p].step));
-    if (turned) finds.learned(`${POWER[turned].name} upgraded`, POWER[turned].grown, POWER[turned].how, KIND_COLOR[kind]);
+    const came = (['pour', 'orb'] as const).find((p) => !had.has(p) && knows(world, p));
+    if (came) finds.learned('New power', POWER[came].name, sentence(NEW[came]!, controls.device), INK[YOUNG_INK[came]][0]);
+    else if (turned) finds.learned(`${POWER[turned].name} upgraded`, POWER[turned].grown, sentence(POWER[turned].how, controls.device), KIND_COLOR[kind]);
     else if (g.found.size === 1) first('keepsake', 'Keepsakes make your powers stronger. See them under Powers in the pause menu', 4.4);
   }
 }
@@ -298,6 +312,9 @@ const focus = focusArc();
 const offer = h('div.offer', { hidden: true });
 const word = h('div.word', { hidden: true });
 const hint = h('div.hints', { hidden: true });
+/** The keys of the powers, small in a corner and large on the page of controls. */
+const keyboard = new Keys(false), blueprint = new Keys(true);
+const ring = new Ring();
 const perf = h('div.perf');
 const dark = h('div.dark');
 const lost = h('div.lost');
@@ -308,7 +325,7 @@ if (options.perf) settings.fps = 2;
 const { map, minimap, charts } = maps();
 const gauges = new Gauges();
 minimap.root.append(gauges.root);
-document.body.append(view.canvas, minimap.root, health.root, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, caller.root, playing, map.root, dark, lost, pages.root, perf);
+document.body.append(view.canvas, minimap.root, health.root, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, keyboard.root, ring.root, finds.root, lesson.root, panel.root, word, caller.root, playing, map.root, dark, lost, pages.root, perf);
 pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
@@ -364,6 +381,7 @@ function name(): void {
 function leaveFlat(): void {
   if (!waking) return;
   waking = null;
+  world.dark.clear();
   world.mercy = high();
   reveal.hidden = true;
 }
@@ -611,8 +629,8 @@ function tick(from: InputFrame): void {
     else if (e.what === 'thing') sayThing();
     else if (e.what === 'leap' && lucid(world) && world.growth.moves.has('fly')) first('leap', 'Press Jump again in mid-air to Fly', 3);
     else if (e.what === 'crawl') first('crawl', 'Bullet Time drains Focus while active', 3);
-    else if (e.what === 'stopped') first('stopped', 'Use your right hand to return the bullets', 3);
-    else if (e.what === 'bloom' && basic()) first('bloom', 'Hold the button to Stream', 2.6);
+    else if (e.what === 'stopped') first('stopped', h('span', null, ...sentence('Press {right} to return the bullets', controls.device)), 3);
+    else if (e.what === 'bloom' && basic()) knows(world, 'pour') && first('bloom', h('span', null, ...sentence('Hold {pour} to Stream', controls.device)), 2.6);
     else if (e.what === 'orb' && e.how < 0.9) first('orb', 'Hold the button longer for a larger Black Hole', 2.8);
     else if (e.what === 'summon') first('summon', 'Meteors fall where you look for as long as you hold', 3);
     else if (e.what === 'gulp') first('gulp', 'Each bullet it swallows makes the blast stronger', 3);
@@ -624,7 +642,7 @@ function tick(from: InputFrame): void {
     else if (e.what === 'sink') say('Out of Focus. Press Jump to fly on at the cost of health', 2.6);
     else if (e.what === 'strain') first('strain', 'Out of Focus. Powers are weaker and drain your health', 3);
     else if (e.what === 'crash') first('crash', 'Flying into things at high speed damages you', 3);
-    else if (e.what === 'draw') first('racks', 'Hold the weapon button to switch weapons', 3.4);
+    else if (e.what === 'draw') first('racks', h('span', null, ...sentence('Hold {gun} to switch weapons', controls.device)), 3.4);
     else if (e.what === 'fire' && ++fired === 2) first('draw', 'You are untrained. Expect your aim to drift', 3);
     else if (e.what === 'fire' && fired === 7 && !basic()) first('lend', 'Hold Listen on a guard while aiming to borrow their skill', 3.6);
     else if (e.what === 'ping') first('ping', 'Armor absorbs the first few hits', 2.4);
@@ -1153,7 +1171,7 @@ pages.tools = (): Row[] => {
       const at = arm.out ? GUN_IDS.indexOf(arm.kind) + by : by > 0 ? 0 : GUN_IDS.length - 1;
       arm.out = at >= 0 && at < GUN_IDS.length;
       take(arm, GUN_IDS[at] ?? 'pistol');
-    }, tip: 'In play, hold the weapon button to choose. Turn Firearms off under Settings, Gameplay.' }] : []),
+    }, tip: 'In play, hold {gun} to choose. Turn Firearms off under Settings, Gameplay.' }] : []),
     ...(settings.police > 0 ? [{ label: 'Wanted Level', value: () => (world.alarm.level > 0 ? RESPONSE.threats[world.alarm.level - 1].name : 'None'), change: (by: number) => { police(); want(world, cycle(6, world.alarm.level, by)); }, tip: 'Sets how many police come after you.' }] : []),
     { label: 'Save Clip', press: () => void film(), tip: 'Saves the last 5 seconds of play as a GIF.' },
     { label: 'Add Feedback Note', press: () => { pages.show(null); write(); }, tip: 'Saves your words with the place you are in.' },
@@ -1283,6 +1301,7 @@ function pause(page: 'pause' | 'lab' | 'clip' | 'map' | 'over' = 'pause', messag
   opened = performance.now();
   controls.active = false;
   controls.release();
+  shutRing();
   view.canvas.style.cursor = '';
   if (document.pointerLockElement) document.exitPointerLock();
   pages.show(page, message);
@@ -1463,6 +1482,7 @@ async function journey(x: number, y: number, z: number, name: string): Promise<v
 const FOES = '#ff3b3b';
 /** The small map, and who is after you on it. */
 function corner(): void {
+  lights();
   minimap.root.hidden = pages.open !== null || starting || settings.minimap === 0 || demo.on || (waking !== null && waking.beat !== 'landed');
   const p = world.player;
   const passed = Math.min(0.1, Math.max(0, seconds - sketched));
@@ -1477,10 +1497,84 @@ function corner(): void {
 }
 pages.map = { label: 'Map', opens: true, press: () => { pages.show(null); pause('map'); } };
 
+// --- The keys of the powers, and the wheel that sets the middle mouse button ---
+
+const QUICK_KEY = 'telepath.quick';
+/** How fast the world goes on behind the wheel. */
+const WAITS = 0.1;
+/** How long the keys stay on the screen after one lit up, in seconds. */
+const LINGERS = 7;
+let chosen: string | null = null;
+try {
+  chosen = localStorage.getItem(QUICK_KEY);
+} catch {
+  // No storage in this frame, so it starts with Burst every time.
+}
+/** What the middle mouse button casts: what was chosen, or the strongest that there is. */
+function quickId(): Known {
+  const own = QUICK.find((c) => c.id === chosen);
+  return own && knows(world, own.id) ? own.id : knows(world, 'orb') ? 'orb' : 'burst';
+}
+/** Whether the hands hold the powers that have keys. The other sets have two hands and a wheel. */
+const keyed = (): boolean => world.powers.left === 'hold' || world.powers.right === 'push' || world.powers.left === 'pour' || world.powers.right === 'burst';
+function openRing(): void {
+  if (demo.on || world.player.gone || ring.open) return;
+  controls.ring = { x: 0, y: 0 };
+  if (keyed()) ring.show(QUICK.map((c) => lit(world, c)), QUICK.findIndex((c) => c.id === quickId()), controls.device);
+  else ring.show(SYSTEMS.map((s) => ({ name: s.name, known: true })), system, controls.device);
+}
+function shutRing(): number {
+  controls.ring = null;
+  return ring.open ? ring.close() : -1;
+}
+function steerRing(): void {
+  if (!ring.open || !controls.ring) return;
+  if (ring.point(controls.ring.x, controls.ring.y)) sound.play('thing');
+  if (controls.holds(ACTIONS.ring[0])) return;
+  const to = shutRing();
+  if (to < 0) return;
+  sound.play('pick');
+  if (!keyed()) return void (to !== system && wield(to));
+  chosen = QUICK[to].id;
+  try {
+    localStorage.setItem(QUICK_KEY, chosen);
+  } catch {
+    // As above.
+  }
+}
+
+/** What was there at the last look, and in which world: only what is new in the same one lights up. */
+let had: ReadonlySet<string> = new Set();
+let hadIn: unknown = null;
+const glow = { keys: new Set<string>(), until: -1 };
+function lights(): void {
+  const all = casts(world), now = new Set<string>(all.filter((p) => p.known).map((p) => p.id));
+  const same = hadIn === world.people && world.growth.strength === hadAt;
+  const more = same ? [...now].filter((id) => !had.has(id)) : [];
+  if (!same) glow.until = -1;
+  if (real > glow.until) glow.keys.clear();
+  if (more.length > 0) {
+    for (const id of more) glow.keys.add(id);
+    glow.until = real + LINGERS;
+    if (waking) sound.play('keepsake', { how: 1 });
+  }
+  [had, hadIn, hadAt] = [now, world.people, world.growth.strength];
+  const on = controls.device === 'keys' && keyed() && !pages.open && !starting && !demo.on && (settings.keys === 2 || (settings.keys === 1 && real < glow.until));
+  keyboard.root.classList.toggle('on', on);
+  if (on) keyboard.draw(all, all.find((p) => p.id === quickId()), glow.keys);
+}
+let hadAt: Strength | null = null;
+pages.picture = () => {
+  if (!keyed()) return null;
+  const all = casts(world);
+  blueprint.draw(all, all.find((p) => p.id === quickId()));
+  return blueprint.root;
+};
+
 // --- The last five seconds, as a file ---
 
 const clip = new Clip();
-const HANDS: [number, string][] = [[BUTTON.listen, 'Listen'], [BUTTON.spike, 'Spike'], [BUTTON.left, 'Left'], [BUTTON.right, 'Right'], [BUTTON.dash, 'Dash'], [BUTTON.jump, 'Jump']];
+const HANDS: [number, string][] = [[BUTTON.listen, 'Listen'], [BUTTON.spike, 'Spike'], [BUTTON.left, 'Left'], [BUTTON.right, 'Right'], [BUTTON.burst, 'Burst'], [BUTTON.pour, 'Stream'], [BUTTON.orb, 'Black Hole'], [BUTTON.stop, 'Stop'], [BUTTON.lift, 'Lift'], [BUTTON.slam, 'Slam'], [BUTTON.dash, 'Dash'], [BUTTON.jump, 'Jump']];
 /** What stands below the picture: enough to find the spot again. */
 const strip = (): string => {
   const { x, y, z, held } = world.player;
@@ -1603,9 +1697,7 @@ function tool(what: Tool): void {
     speed = world.still ? 0 : 1;
     say(world.still ? 'Time frozen' : 'Time resumed');
   } else if (what === 'god' && !demo.on) deify();
-  else if (what === 'minds') {
-    showMinds = !showMinds;
-  }
+  else if (what === 'ring') openRing();
 }
 controls.onTool = tool;
 controls.onDevice = () => {
@@ -1625,7 +1717,7 @@ window.addEventListener('keydown', (e) => {
   // Whoever still holds on to a button when the last page comes hasn't read it yet.
   if (pages.open === 'over' && (e.repeat || performance.now() - opened < 700)) return e.preventDefault();
   if (pages.open === 'map') {
-    if ((e.code === 'KeyM' || e.code === 'Escape' || e.code === 'Tab') && !e.repeat && performance.now() - opened > 200) closeMap();
+    if ((e.code === 'KeyM' || e.code === 'Escape') && !e.repeat && performance.now() - opened > 200) closeMap();
     return e.code === 'Tab' ? e.preventDefault() : undefined;
   }
   const way: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
@@ -1634,7 +1726,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Enter' || e.code === 'Space') pages.press();
   else if (e.code === 'KeyQ' || e.code === 'KeyE') pages.turn(e.code === 'KeyQ' ? -1 : 1);
   // The press that opened the page reaches this too, and must not close it again.
-  else if (e.code === 'Tab' && (pages.open === 'pause' || pages.open === 'lab') && !e.repeat && performance.now() - opened > 200) pages.onGo();
+  else if (e.code === 'Backquote' && (pages.open === 'pause' || pages.open === 'lab') && !e.repeat && performance.now() - opened > 200) pages.onGo();
   // Esc goes back one level, and from the top level back into the game.
   // The press that lets go of the mouse opens a page, and some browsers report it only after that.
   else if (e.code === 'Escape' && pages.open !== 'title' && !e.repeat && performance.now() - opened > 200) {
@@ -1662,6 +1754,9 @@ function frame(now: number): void {
   controls.grounded = world.player.grounded;
   controls.shelves = world.arm.shelves;
   controls.god = world.god;
+  controls.flying = world.player.flying;
+  controls.basic = basic();
+  controls.quick = (QUICK.find((c) => c.id === quickId()) ?? QUICK[1]).action;
   const { state } = controls.pads;
   controls.look(now, dt);
   if (controls.pads.lost && controls.active) pause('pause', 'Controller disconnected.');
@@ -1694,7 +1789,8 @@ function frame(now: number): void {
     if (!demo.on && !lesson.plan && !waking) stay(__BUILD__, world, () => ({ map: where, situation: waiting()[waits].id, system: SYSTEMS[system].id, hands: [world.powers.left ?? '', world.powers.right ?? ''], pitch: controls.pitch }));
     const slow = paceOf(world);
     // Choosing a gun happens in your own time.
-    late += dt * (speed || 1) * (world.arm.shelves ? 1 : slow);
+    steerRing();
+    late += dt * (speed || 1) * (world.arm.shelves ? 1 : slow) * (ring.open ? WAITS : 1);
     seconds += dt * slow;
     real += dt;
     // A press doesn't wait for slow time.
@@ -1798,12 +1894,13 @@ function hints(): void {
   hint.hidden = !on;
   if (!on) return;
   const now = hintsOf(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help });
-  const key = [now.left, now.right, now.wheel, controls.device].join('|');
+  const quick = basic() && controls.device === 'keys' ? lit(world, QUICK.find((c) => c.id === quickId())!) : null;
+  const key = [now.left, now.right, now.wheel, quick?.name, controls.device].join('|');
   if (key === hinted) return;
   hinted = key;
-  const half = (side: 'left' | 'right'): HTMLElement => h(`p.${side}`, null, prompt(side, controls.device), h('span', null, now[side]));
+  const half = (side: 'left' | 'right'): HTMLElement => h(`p.${side}`, null, prompt(quick && now[side].startsWith('Lift') ? 'lift' : side, controls.device), h('span', null, now[side]));
   const list = wheel(world.powers)?.list;
-  hint.replaceChildren(half('left'), h('p.wheel', null, ...(now.wheel ? [prompt('next', controls.device), h('span', null, now.wheel), h('i', null, `${wheel(world.powers)!.at + 1} of ${list!.length}`)] : [])), half('right'));
+  hint.replaceChildren(half('left'), h('p.wheel', null, ...(now.wheel ? [prompt('next', controls.device), h('span', null, now.wheel), h('i', null, `${wheel(world.powers)!.at + 1} of ${list!.length}`)] : quick ? [prompt('quick', controls.device), h('span', null, quick.name)] : [])), half('right'));
   hint.classList.toggle('noleft', !now.left);
   hint.classList.toggle('noright', !now.right);
 }

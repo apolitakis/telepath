@@ -34,10 +34,11 @@ export class Finds {
   }
 
   /** A power turns into something more, or there is a new one. */
-  learned(above: string, name: string, how: string, color: number): void {
+  learned(above: string, name: string, how: readonly Node[], color: number): void {
     this.root.hidden = this.grand.hidden = false;
     this.grand.style.setProperty('--kind', `#${color.toString(16).padStart(6, '0')}`);
-    [above, name, how].forEach((text, i) => (this.grand.children[i].textContent = text));
+    [above, name].forEach((text, i) => (this.grand.children[i].textContent = text));
+    this.grand.children[2].replaceChildren(...how);
     this.grand.classList.remove('in');
     void this.grand.offsetWidth;
     this.grand.classList.add('in');

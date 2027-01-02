@@ -1,27 +1,31 @@
 import { BUTTON, type InputFrame } from '../sim/input.ts';
-import { ACTIONS, type Action, type Device, type PadButton } from '../ui/prompts.ts';
+import { ACTIONS, CTRL_CLOSES, SHARED, type Action, type Device, type PadButton } from '../ui/prompts.ts';
 import { Gamepads } from './gamepad.ts';
 import type { Settings } from './settings.ts';
 
 export const MOVES: Record<string, readonly [right: number, ahead: number]> = {
-  KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
+  KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0],
 };
 type Play = keyof typeof BUTTON;
 /** Things around the game, which the rules never hear about. */
-const TOOLS = ['freeze', 'minds', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip', 'map', 'god', 'earlier', 'later'] as const;
+const TOOLS = ['freeze', 'ring', 'note', 'pause', 'system', 'lab', 'teach', 'clip', 'skip', 'map', 'god', 'earlier', 'later'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const KEYS = new Map<string, (Action | Play)[]>();
 export const PADS = new Map<PadButton, (Action | Play)[]>();
 for (const [action, [key, pad]] of Object.entries(ACTIONS) as [Action, readonly [string, PadButton | null]][]) {
   KEYS.set(key, [...(KEYS.get(key) ?? []), action]);
-  if (pad) PADS.set(pad, [...(PADS.get(pad) ?? []), action]);
+  if (pad && !SHARED.has(action)) PADS.set(pad, [...(PADS.get(pad) ?? []), action]);
 }
 // For hands that expect it elsewhere.
 KEYS.set('WheelUp', ['prev']).set('Digit1', ['one']).set('Digit2', ['two']).set('Digit3', ['three']).set('Digit4', ['four']);
-KEYS.set('Mouse1', ['right']).set('KeyX', ['dash']).set('Mouse3', ['dash']).set('Mouse4', ['listen']);
+KEYS.set('Mouse4', ['listen']).set('ControlLeft', ['crouch']).set('ControlRight', ['crouch']).set('CapsLock', ['crouch']);
 // A tap runs until the stick lets go, as on most controllers.
 const isPlay = (a: Action | Play): a is Play => a in BUTTON;
+/** What the middle mouse button can be set to, by the button that it stands for. */
+export type Quick = 'listen' | 'right' | 'pour' | 'orb' | 'left' | 'lift' | 'slam';
+/** Steering on the wheel of powers: how far the mouse goes from the middle to the rim, in its own steps. */
+const RIM = 130;
 
 /** A hand resting on the mouse isn't playing with it, and a controller that shakes on the same table can move it. */
 const MOUSE_WAKES = 4;
@@ -47,6 +51,14 @@ export class Controls {
   zoom = 0;
   /** Whether you stand on something. Set by the game every frame. */
   grounded = true;
+  /** Whether you fly. Crouching on a controller then only takes you down. Set by the game every frame. */
+  flying = false;
+  /** With the basic powers every key has one power. Otherwise E and the right mouse button are your two hands. */
+  basic = true;
+  /** What the middle mouse button casts. */
+  quick: Quick = 'right';
+  /** Where the mouse points on the wheel of powers, from -1 to 1, while that is open. The view stands still meanwhile. */
+  ring: { x: number; y: number } | null = null;
   /** Where the shelves of guns are, while they are there. Set by the game every frame. */
   shelves: { yaw: number; pitch: number } | null = null;
   /** One shelf more, above the others. */
@@ -70,8 +82,10 @@ export class Controls {
   constructor(target: Window, settings: Settings) {
     this.settings = settings;
     target.addEventListener('keydown', (e) => {
-      if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Shift') this.use('keys');
-      if (!this.active || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!e.metaKey && !e.altKey && e.key !== 'Shift' && (this.active || !e.ctrlKey)) this.use('keys');
+      if (!this.active || e.metaKey || e.altKey) return;
+      // You crouch with Control, so in play nothing that a browser does with it may happen.
+      if (e.ctrlKey) e.preventDefault();
       if (e.code in MOVES || KEYS.has(e.code)) e.preventDefault();
       if (!e.repeat) this.down(e.code);
     });
@@ -80,6 +94,8 @@ export class Controls {
       this.use('keys');
       if (!this.active) return;
       e.preventDefault();
+      // On the wheel of powers a click is a choice and not a cast.
+      if (this.ring) return void this.held.delete('Tab');
       this.down(`Mouse${e.button}`);
     });
     target.addEventListener('mouseup', (e) => this.held.delete(`Mouse${e.button}`));
@@ -92,11 +108,22 @@ export class Controls {
     }, { passive: false });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
     target.addEventListener('blur', () => this.release());
+    // Control and W, by mistake: the browser asks before it closes the tab.
+    if (CTRL_CLOSES) target.addEventListener('beforeunload', (e) => {
+      if (this.active && (this.held.has('ControlLeft') || this.held.has('ControlRight'))) e.preventDefault();
+    });
     target.addEventListener('mousemove', (e) => {
       if (Math.hypot(e.movementX, e.movementY) >= MOUSE_WAKES && e.timeStamp - this.padAt > MOUSE_WAITS) this.use('keys');
       if (!this.active) return;
       // Browsers now and then report one huge jump just after the mouse is caught.
       if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
+      // A Mac may not say when a button came up that was pressed together with Control.
+      for (const [button, bit] of [[0, 1], [2, 2], [1, 4]]) if (!(e.buttons & bit)) this.held.delete(`Mouse${button}`);
+      if (this.ring) {
+        const x = this.ring.x + e.movementX / RIM, y = this.ring.y + e.movementY / RIM, l = Math.max(1, Math.hypot(x, y));
+        this.ring = { x: x / l, y: y / l };
+        return;
+      }
       const k = this.settings.mouse * 0.00028;
       this.turn(-e.movementX * k, -e.movementY * k);
     });
@@ -104,7 +131,19 @@ export class Controls {
 
   private down(code: string): void {
     this.held.add(code);
-    this.act(KEYS.get(code));
+    this.act(KEYS.get(code)?.map((a) => this.meant(a)));
+  }
+  /** Whether a key is down. */
+  holds(code: string): boolean {
+    return this.held.has(code);
+  }
+  /** What a key does with the powers you have. A controller has fewer buttons, and its two hands sort that out themselves. */
+  private meant(action: Action | Play): Action | Play {
+    const a = action === 'quick' ? this.quick : action;
+    return this.basic && a === 'right' ? 'burst' : this.basic && a === 'left' ? 'stop' : a;
+  }
+  private padded(button: PadButton): (Action | Play)[] {
+    return (PADS.get(button) ?? []).filter((a) => a !== 'slam' || !this.flying);
   }
 
   private act(actions: (Action | Play)[] | undefined): void {
@@ -136,7 +175,7 @@ export class Controls {
     }
     if (!this.active) return;
     for (const button of pads.pressed) {
-      this.act(PADS.get(button));
+      this.act(this.padded(button));
       if (button === 'l3') this.padRun = true;
       if (button === 'r3' && this.grounded && !this.low) this.lowAt = now;
       // Anything quick stands you up.
@@ -210,9 +249,12 @@ export class Controls {
         right += move[0];
         ahead += move[1];
       }
-      for (const action of KEYS.get(code) ?? []) if (isPlay(action)) buttons |= BUTTON[action];
+      for (const key of KEYS.get(code) ?? []) {
+        const action = this.meant(key);
+        if (isPlay(action)) buttons |= BUTTON[action];
+      }
     }
-    for (const button of this.pads.holding) for (const action of PADS.get(button) ?? []) if (isPlay(action) && action !== 'sprint') buttons |= BUTTON[action];
+    for (const button of this.pads.holding) for (const action of this.padded(button)) if (isPlay(action) && action !== 'sprint') buttons |= BUTTON[action];
     if (this.padRun) buttons |= BUTTON.sprint;
     if (this.low) buttons |= BUTTON.crouch;
     const l = Math.hypot(right, ahead);

@@ -178,7 +178,7 @@ export function gaitOf(w: World, listening: boolean): Gait {
   const free = lucid(w);
   // While time crawls you crawl less than everybody else.
   const slow = (s.draft || s.dream ? 0.55 : free ? 1 + s.slow * (w.growth.now.own - 1) : listening ? 0.62 : 1) * (1 - s.choir.length * 0.045);
-  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: (free || s.wings) && can(w.growth, s.basic, 'fly'), free: free && knows(w, 'leap'), walls: free && can(w.growth, s.basic, 'walls'), drops: free && can(w.growth, s.basic, 'hammer'), glides: free && w.growth.moves.has('glide'), grown: w.growth.now, frail: true, busy: s.slow > 0 || s.grip !== null || (s.flow?.t ?? 0) > 0 || gathers(w) };
+  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: (free || s.wings) && knows(w, 'leap') && can(w.growth, s.basic, 'fly'), free: free && knows(w, 'leap'), walls: free && can(w.growth, s.basic, 'walls'), drops: free && can(w.growth, s.basic, 'hammer'), glides: free && w.growth.moves.has('glide'), grown: w.growth.now, frail: true, busy: s.slow > 0 || s.grip !== null || (s.flow?.t ?? 0) > 0 || gathers(w) };
 }
 
 /** Everybody tied to this one, themselves first. The player is 0. */
@@ -324,7 +324,8 @@ export function stepPowers(w: World, input: InputFrame): void {
     if (s.rest[hand] > 0) s.rest[hand]--;
     // A press that came too early counts for a moment, and for as long as it's held.
     if (s.want[hand] > 0 && !(s.rest[hand] > 0 && w.player.held & ASKS[hand])) s.want[hand]--;
-    const by = w.player.pressed & ASKS[hand];
+    // Some buttons mean only one power, whatever the hand holds.
+    const by = w.player.pressed & (hand === 'left' && s.left !== 'hold' ? BUTTON.left : ASKS[hand]);
     if (by) [s.want[hand], s.by[hand]] = [10, by & -by];
     const half = s[hand];
     if (!half || s.want[hand] === 0 || s.rest[hand] > 0 || s.draft || s.dream || s.swell || s.grip?.hand === hand || (s.flow?.hand === hand && s.flow.t > 0) || (hand === 'right' && gathers(w))) continue;

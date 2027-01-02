@@ -120,7 +120,7 @@ export const DEMO: readonly Scene[] = [
       id: 'slam', name: 'Slam', only: 'all', people: [guard(-1.8, 7.5, 150), guard(1.6, 8.4, 200), passerby(0.2, 10.4, 180)],
       moves: [
         { say: 'Leap first', why: 'The higher you are, the harder you land', at: on(0, 8), press: 'jump', hold: 40, walk: [0, 0.75], wait: 6, after: on(0, 9) },
-        { say: 'Press {crouch} in mid-air to Slam', why: 'The landing knocks back everyone nearby', at: on(0, 9.4), press: 'crouch', hold: 6, after: on(0, 12), wait: 130 },
+        { say: 'Press {slam} in mid-air to Slam', why: 'The landing knocks back everyone nearby', at: on(0, 9.4), press: 'slam', hold: 6, after: on(0, 12), wait: 130 },
       ],
     },
     {
@@ -155,7 +155,7 @@ export const DEMO: readonly Scene[] = [
     {
       id: 'stream', name: 'Stream', only: 'basic', people: [guard(-0.6, 9.2, 180), guard(1.3, 9.8, 190), officer(3, 10.6)],
       moves: [
-        { say: 'Hold {right} to Stream', why: 'Fills a target with color. A full target bursts onto everyone nearby', at: 1, press: 'right', hold: 200, enough: (w) => w.people.some((p) => p.down), after: 2, wait: 170 },
+        { say: 'Hold {pour} to Stream', why: 'Fills a target with color. A full target bursts onto everyone nearby', at: 1, press: 'pour', hold: 200, enough: (w) => w.people.some((p) => p.down), after: 2, wait: 170 },
       ],
     },
     {

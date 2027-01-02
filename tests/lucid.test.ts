@@ -80,7 +80,7 @@ describe('Only the basic powers', () => {
     run(40, { ...look(w.people[0]), buttons: BUTTON.right });
     run(10, { pitch: -1.2, buttons: BUTTON.right });
     run(40, { pitch: 0, buttons: BUTTON.jump });
-    run(200, { buttons: BUTTON.crouch });
+    run(200, { buttons: BUTTON.crouch | BUTTON.slam });
     expect(['grip', 'push', 'recoil', 'snatch', 'plunge', 'slam'].map((e) => did(e as Happening['what']))).toEqual([0, 0, 0, 0, 0, 0]);
     expect(w.people[0].borne).toBeNull();
     const on = basic([], street, { x: 1.2, y: 0, z: 8, yaw: -0.1 });
@@ -135,7 +135,7 @@ describe('A body that is free', () => {
     const { w, run, did } = scene([guard(1, 6), guard(-1, 9), guard(0, -8)]);
     run(40, { buttons: BUTTON.jump });
     run(5);
-    run(3, { buttons: BUTTON.crouch });
+    run(3, { buttons: BUTTON.slam });
     run(120);
     expect(did('slam')).toBe(1);
     expect(w.people[0].health).toBeLessThan(100);

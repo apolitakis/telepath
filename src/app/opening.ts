@@ -1,6 +1,8 @@
 import { ACROSS, BRINK, DOOR, PROMPTS, SQUAD, WAKE, type PromptId } from '../content/opening.ts';
 import { AT, BLAST, FLOOR, ROOMS } from '../content/flat.ts';
+import type { PowerId } from '../sim/growth.ts';
 import { ASKS, BUTTON, type InputFrame } from '../sim/input.ts';
+import { FIRST } from '../sim/known.ts';
 import { believe, PLAYER } from '../sim/mind.ts';
 import type { Person } from '../sim/people.ts';
 import { DT } from '../sim/player.ts';
@@ -52,6 +54,7 @@ export class Opening {
   begin(w: World, first: number): void {
     this.first = first;
     w.mercy = true;
+    w.dark = new Set(FIRST);
     for (const p of this.squad(w).slice(2)) Object.assign(p, { gone: true, down: true });
     w.space.movers.push({ ...DOOR });
   }
@@ -99,6 +102,8 @@ export class Opening {
     if (this.up >= 0 && !inside && this.beat !== 'out' && this.beat !== 'landed') {
       this.prompt = null;
       if (this.door) this.breach(w, false);
+      // Nobody gets out of here without what they came for, however they left.
+      w.dark.clear();
       this.go('out');
     }
     for (const e of w.happened) if (e.what === 'bloom' && this.up >= 0) this.burst();
@@ -152,7 +157,14 @@ export class Opening {
   /** What you are asked for, and the Focus for it: nobody is taught a power that won't come. */
   private ask(w: World, what: PromptId): void {
     if (this.prompt !== what) w.player.lift = 1;
+    if (what === 'leave') this.has(w, 'burst', 'slow', 'strike');
+    else if (what !== 'up') this.has(w, what);
     this.prompt = what;
+  }
+
+  /** From now on you have these, and their keys light up. */
+  private has(w: World, ...what: PowerId[]): void {
+    for (const p of what) w.dark.delete(p);
   }
 
   private burst(): void {
@@ -170,6 +182,8 @@ export class Opening {
     w.space.movers.splice(0, Infinity, ...w.space.movers.filter((b) => b.z0 !== DOOR.z0 || b.x0 !== DOOR.x0));
     tell(w, 'breach', 1, (DOOR.x0 + DOOR.x1) / 2, FLOOR + 1.1, DOOR.z1, -1, 30);
     this.onEvent('breach');
+    // Whoever tries it before anybody asks has found out on their own.
+    this.has(w, 'burst');
     if (!calm) return;
     this.squad(w).slice(0, 2).forEach((p, i) => this.send(p, i));
     this.go('breach');

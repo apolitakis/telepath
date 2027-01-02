@@ -858,7 +858,40 @@ export type CastName = keyof typeof CASTS;
 export type HitName = keyof typeof HITS;
 export const TASTE: { cast: CastName; hit: HitName } = { cast: 'word', hit: 'gasp' };
 
+/** A fist on a front door, three times. */
+const knock: Sound = (m, t, options) => {
+  const to = voice(m, options, 1);
+  for (const [i, late] of [0, 0.21, 0.43].entries()) {
+    const at = t + late * vary(0.05);
+    tone(m, to, 'sine', at, 128 - i * 4, 74, 0.13, 0.9, 0.002);
+    hiss(m, to, at, 'bandpass', 560, 330, 1.2, 0.07, 0.8, 0.001);
+  }
+};
+/** The lock bursts, the leaf flies in and lands flat, and what the frame was made of comes after it. */
+const breach: Sound = (m, t, options) => {
+  const to = voice(m, options, 1);
+  tone(m, to, 'sine', t, 104, 31, 0.5, 1.3, 0.001);
+  hiss(m, to, t, 'lowpass', 5200, 300, 0.8, 0.2, 1.5, 0.001);
+  for (const hz of [1870, 2630, 4010]) tone(m, to, 'square', t + 0.006, hz * vary(0.04), hz * 0.96, 0.05, 0.09, 0.001);
+  for (let i = 0; i < 9; i++) hiss(m, to, t + 0.02 + i * 0.026 * vary(0.5), 'bandpass', 1500 * vary(0.4), 800, 5, 0.035, 0.75 - i * 0.05, 0.001);
+  // Flat on the boards.
+  tone(m, to, 'sine', t + 0.4, 82, 36, 0.3, 1.1, 0.002);
+  hiss(m, to, t + 0.4, 'lowpass', 1500, 140, 0.7, 0.22, 1, 0.002);
+  for (let i = 0; i < 8; i++) hiss(m, to, t + 0.5 + i * 0.09 * vary(0.5), 'bandpass', 2300 * vary(0.5), 1400, 6, 0.03, 0.24, 0.001);
+};
+/** What is left in your ears after a bang: a high tone that fades, and your own blood. */
+const ringing: Sound = (m, t, options) => {
+  const to = voice(m, options, 1);
+  tone(m, to, 'sine', t, 4186, 4120, 6.5, 0.07, 0.05);
+  tone(m, to, 'sine', t, 4699, 4640, 5, 0.03, 0.05);
+  for (let i = 0; i < 5; i++) {
+    tone(m, to, 'sine', t + 0.5 + i * 0.95, 58, 41, 0.2, 0.5 - i * 0.07, 0.01);
+    tone(m, to, 'sine', t + 0.74 + i * 0.95, 52, 39, 0.16, 0.32 - i * 0.05, 0.01);
+  }
+};
+
 export const SOUNDS = {
+  knock, ringing, breach,
   step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, soar, sink, climb: mixed(1.3, climb), splash: mixed(1.3, splash), stroke: mixed(1.1, stroke), haul, hurt: mixed(1.2, hurt), out, crash, strain, back: mixed(0.8, back),
   listen, unlisten: mixed(2.2, unlisten), door: mixed(1.4, door), locked, ding: mixed(0.8, ding), lift,
   cast: (m, t, options) => CASTS[TASTE.cast](m, t, options),

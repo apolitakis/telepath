@@ -1,3 +1,4 @@
+import type { Gap } from '../../../content/night.ts';
 import { mileUniforms } from '../../../render/mile-light.ts';
 import { ownOf } from '../../../render/waking.ts';
 import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, type BufferGeometry, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
@@ -40,6 +41,8 @@ export interface Tower {
   detail?: 0 | 1 | 2;
   /** Its roof stays empty. */
   bare?: boolean;
+  /** Bays of its foot that somebody else builds: which wall, which floor, and from and to for the glass and for what is cast around it. */
+  gaps?: readonly Gap[];
 }
 export const PLANS = TOWER_PLANS;
 export type Plan = (typeof PLANS)[number];
@@ -133,6 +136,9 @@ export class Builder {
     low.forEach((_, i) => (u += this.face(low, high, i, y0, y1, s, seed, detail, u)));
   }
 
+  /** What is left out of the walls being built. */
+  private gaps: readonly Gap[] = [];
+
   /** One of its walls. Gives back how many bays it has. */
   face(low: readonly P2[], high: readonly P2[], i: number, y0: number, y1: number, s: Style, seed: number, detail: number, u: number): number {
     const floors = Math.max(1, Math.round((y1 - y0) / s.floor));
@@ -148,13 +154,25 @@ export class Builder {
     // Seen from far off, the glass paints its own posts and floors. Nearby, copied parts stand in front of it.
     const front: Front = { bay, floor, kind: s.kind, seed: seed * 17 + (s.kind ? i : 0), awake: s.awake, far: 1, wall: s.wall, post: every === 1 || detail < 1 ? wide / bay : 0, slab: often === 1 || detail < 1 ? tall / floor : 0 };
     const rows = lean ? Math.ceil(floors / 4) : 1;
-    if (this.far) for (let k = 0; k < rows; k++) {
+    const gap = this.gaps.find((g) => g.wall === i);
+    if (this.far && gap) {
+      const pane = (from: number, to: number, f0: number, f1: number): void => {
+        if (to <= from || f1 <= f0) return;
+        const at = (k: number, j: number): [number, number, number] => [a[0] + ((b[0] - a[0]) * k) / bays, y0 + j * floor, a[1] + ((b[1] - a[1]) * k) / bays];
+        this.windows.leaning(at(from, f0), at(to, f0), at(to, f1), at(from, f1), front, u + from, 0, to - from, f0, f1);
+      };
+      pane(0, bays, 0, gap.floor);
+      pane(0, gap.glass[0], gap.floor, gap.floor + 1);
+      pane(gap.glass[1], bays, gap.floor, gap.floor + 1);
+      pane(0, bays, gap.floor + 1, floors);
+    } else if (this.far) for (let k = 0; k < rows; k++) {
       const at = (p: P2, q: P2, t: number): [number, number, number] => [p[0] + (q[0] - p[0]) * t, y0 + (y1 - y0) * t, p[1] + (q[1] - p[1]) * t];
       const [t0, t1] = [k / rows, (k + 1) / rows];
       this.windows.leaning(at(a, d, t0), at(b, c, t0), at(b, c, t1), at(a, d, t1), front, u, t0 * floors, bays, t0 * floors, t1 * floors);
     }
     if (this.near && detail > 0) {
       const wall = this.wall(a, b, y0, y1, floors, bays, front, u);
+      this.cells.skip = gap ? (k, j) => j === gap.floor && k >= gap.cast[0] && k < gap.cast[1] : null;
       if (lean) {
         const top = this.wall(d, c, y1, y1 + 1, 1, bays, front, u);
         wall.top = { o: top.o, x: top.x, floors };
@@ -162,6 +180,7 @@ export class Builder {
       if (s.manner) NEW_YORK[s.manner.name].dress(this.cells, wall, { a, b, y0, y1, floors, bays, seed: seed * 31 + i, paint: s.metal, skin: s.wall, street: s.street ?? true }, s.manner.about);
       else if (s.make in HOUSE_SIZE) dressHouse(this.cells, wall, bays, floors, s.make as HouseMake, s.metal, s.wall, seed * 31 + i, s.street ?? true);
       else dressFront(this.cells, wall, bays, floors, s.make as Make, s.metal, s.wall, seed * 31 + i);
+      this.cells.skip = null;
       this.corner(low, i, y0, y1, floors, s, lean ? high : null);
     }
     return bays;
@@ -335,6 +354,7 @@ export class Builder {
     const step = (y1 - y0) / floors;
     const x = way.clone().transformDirection(at).multiplyScalar(size);
     for (let j = 0; j < floors; j++) {
+      if (i === 0 && this.gaps.some((g) => g.floor === j)) continue;
       const t = j / floors;
       const q = high ? [a[0] + (high[i][0] - a[0]) * t, a[1] + (high[i][1] - a[1]) * t] : a;
       const ledge = s.make === 'bands';
@@ -429,7 +449,9 @@ export class Builder {
     this.order(ownOf(t.x, t.seed, t.z));
     const whole = (o: readonly P2[], a: number, b: number, s: Style, k = 0): void => this.shaft(o, o, a, b, s, id + k, detail);
     const foot = (high: number): void => {
+      this.gaps = t.gaps ?? [];
       whole(rect(w, d), ground, ground + high, shop, 1);
+      this.gaps = [];
       this.lid(rect(w, d), ground + high);
     };
     if (plan === 'homes') {

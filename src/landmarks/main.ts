@@ -3,7 +3,7 @@ import { Vector3, WebGLRenderer } from 'three';
 import type { View } from './catalog.ts';
 import { DRAFTS } from './drafts.ts';
 import { Hands } from './hands.ts';
-import { LANDMARKS } from './landmarks.ts';
+import { BUILT, LANDMARKS } from './landmarks.ts';
 import { QUALITY, Stage } from './stage.ts';
 import { Walker } from './walk.ts';
 
@@ -64,7 +64,7 @@ const hands = new Hands(canvas);
 let at = 0, view = -1, mode: 'look' | 'walk' | 'fly' = 'look';
 let yaw = 0, pitch = 0, fov = 70, far = 100, since = 0;
 const middle = new Vector3(), speed = new Vector3();
-const l = (): (typeof LANDMARKS)[number] => LANDMARKS[at];
+const l = (): (typeof BUILT)[number] => BUILT[at];
 const seen = (): View | undefined => l().views[view];
 
 function aim(): void {
@@ -280,7 +280,7 @@ function frame(now: number): void {
 
 /** For the tools that take pictures. */
 const look = async (id: string, v: number | View): Promise<void> => {
-  const d = DRAFTS.find((q) => q.id === id) ?? LANDMARKS[(at = LANDMARKS.findIndex((q) => q.id === id))];
+  const d = DRAFTS.find((q) => q.id === id) ?? BUILT[(at = BUILT.findIndex((q) => q.id === id))];
   mode = 'look';
   view = -1;
   await stage.visit(d);
@@ -305,4 +305,4 @@ if (!still) {
   renderer.setAnimationLoop(frame);
   void stage.rest();
 }
-Object.assign(window, { stage: { look, draw: (s: number) => stage.draw(s), info: () => stage.info(), eye: () => ({ at: camera.position.toArray(), yaw, pitch, mode, view, tower: l().id }), walk: (seconds: number, x: number, z: number) => { if (mode !== 'walk') enter('walk'); for (let t = 0; t < seconds; t += 1 / 60) walker.step(1 / 60, x, z, false, stage.now!.ground, camera.position); return camera.position.toArray(); } } });
+Object.assign(window, { stage: { look, all: stage, draw: (s: number) => stage.draw(s), info: () => stage.info(), eye: () => ({ at: camera.position.toArray(), yaw, pitch, mode, view, tower: l().id }), walk: (seconds: number, x: number, z: number) => { if (mode !== 'walk') enter('walk'); for (let t = 0; t < seconds; t += 1 / 60) walker.step(1 / 60, x, z, false, stage.now!.ground, camera.position); return camera.position.toArray(); } } });

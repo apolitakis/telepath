@@ -610,3 +610,15 @@ Alex asked for doors wherever a player is meant to go inside, and for elevators 
 | Elevators that stop on a floor that isn't there | The strange one: once in a while the doors open on a hallway that somebody in the building remembers | Waiting. It wants a story first. The place for it is `takeLift` in `src/sim/lifts.ts` |
 
 Unproven until Alex plays: whether 7 seconds is the right time for a door to stay open, and whether going one floor up is what one expects
+
+## Round 37: how does it begin?
+
+Alex's premise: you wake with amnesia in a flat blown up by color, the police break in, and you find out what you can do.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| The break-in | You get up, look around and hear them at the door. The first Burst is the discovery, Bullet Time and Strike come while you hold them off, and the first Leap is the way out | **Keep.** Each power is taught by the moment that needs it, and the first Leap goes over the best view in the city |
+| The blast isn't over | The strange one: what it threw still hangs in the air, turning slowly, until your first Burst lets go of it all. Shards of glass show the same room whole, by daylight, somewhere else. Nobody ever mentions it | **Keep,** around the first idea. It tells the twist before anybody knows there is one |
+| Backward | You begin by dying, and time runs back to the kitchen table | Dropped. It gives Mako away, and a film is the last thing to begin a sandbox with |
+
+Unproven until Alex plays: whether 17 seconds before the door are a mood or a wait

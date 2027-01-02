@@ -1,3 +1,4 @@
+import { rooms } from './flat.ts';
 import { SKY_BOXES, SKY_STOOD, SKYDECK } from './skydeck.ts';
 import { box, rim, stairs as steps, wall, type Box, type DoorDef, type Extra, type Hole, type Skin } from './shape.ts';
 
@@ -247,7 +248,7 @@ const houses: Box[] = [
   // Steps and a plank from its roof to the arcade's.
   ...stairs(32.4, -20.6, 34.8, -19, HALL_ROOF, LOW_ROOF, '-x', 'metal'), box(28.7, LOW_ROOF - 0.12, -20.5, 32.4, LOW_ROOF, -19.1, 'wood'),
   // Three more houses. People live in the two towers on them.
-  box(AW, 0, -50, 29, PODIUM, -29, 'plaster'), ...cross(AW + 0.2, -49.8, 28.8, -29.2, PODIUM, SKYDECK - 0.3, 'plaster'),
+  box(AW, 0, -50, 29, PODIUM, -29, 'plaster'), ...cross(AW + 0.2, -49.8, 28.8, -29.2, PODIUM, SKYDECK - 0.3, 'plaster').flatMap((b, i) => (i ? [b] : rooms(b))),
   box(32, 0, -50, 46, DECK_TOP, -29, 'plaster2'),
   box(49, 0, -50, 62, PODIUM, -29, 'plaster3'), ...cross(49.2, -49.8, 61.8, -29.2, PODIUM, 60, 'plaster3'),
   ...rim(32, -50, 46, -29, DECK_TOP, 0.6, 'trim', { w: [[-48.6, -47, 0, 0.6]], s: [[35.6, 37.2, 0, 0.6]] }),

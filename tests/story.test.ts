@@ -71,12 +71,24 @@ describe('a call', () => {
   });
 
   it('gives way to an urgent one who then begins the line again', () => {
-    const t = listen();
-    t.tell({ time: 4 });
+    const t = listen(['hello']);
+    t.tell({ ...happens('leap') });
     t.pass(4);
     t.tell({ ...happens('report') });
     t.pass(40);
-    expect(t.said.map((l) => l.id)).toEqual(['hello.1.1', 'report.1.1', 'report.1.2', 'hello.1.1', 'hello.1.2', 'hello.1.3', 'hello.1.4']);
+    expect(t.said.map((l) => l.id)).toEqual(['hue.1.1', 'report.1.1', 'report.1.2', 'hue.1.1', 'hue.1.2']);
+  });
+
+  it('comes from nobody before Mako has called, also when a witness is faster', () => {
+    const t = listen();
+    t.tell({ time: 4, ...happens('report') });
+    t.pass(4);
+    t.tell({ time: 8, ...happens('wanted') });
+    t.pass(40);
+    expect(t.said.map((l) => l.id)).toEqual(['hello.1.1', 'hello.1.2', 'hello.1.3', 'hello.1.4']);
+    t.tell({ time: 60, ...happens('report') });
+    t.pass(4);
+    expect(t.said.at(-1)!.id).toBe('report.1.1');
   });
 
   it('lets the police coming stand over the call that brought them, and a wound wait for both', () => {
@@ -146,7 +158,7 @@ describe('a call', () => {
   });
 
   it('never uses the same words twice in a row', () => {
-    const t = listen(['report']);
+    const t = listen(['hello', 'report']);
     for (let i = 0; i < 12; i++) {
       t.tell(happens('report'));
       t.pass(60);

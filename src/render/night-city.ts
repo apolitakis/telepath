@@ -68,7 +68,7 @@ export class NightCity {
     const around = area.mile && !area.island ? mile() : null;
     const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? [])] : area.towers;
     this.rooms = new Rooms({ ...mileUniforms });
-    const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? 1 : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around || !!area.island, walls: this.rooms.add.bind(this.rooms) });
+    const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, gaps: t.gaps, detail: around ? 1 : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around || !!area.island, walls: this.rooms.add.bind(this.rooms) });
     this.level = city.level;
     this.shapes = city.object.children.slice(0, 3).map((m) => (m as Mesh).geometry);
     this.look = city.look;

@@ -13,6 +13,7 @@ import { onlyVisible } from './places.ts';
 import { Casts } from './casts.ts';
 import { Dressing } from './dressing.ts';
 import { Finish, sampled } from './finish.ts';
+import { FlatRoom } from './flat.ts';
 import { Flier } from './flier.ts';
 import { FLAT } from './street-life.ts';
 import { clouds } from './smoke.ts';
@@ -70,6 +71,8 @@ export interface Eyes {
   /** How far along a step is, and how low you crouch, smooth between two ticks. */
   stride?: number;
   low?: number;
+  /** You can't lift a hand yet. */
+  bare?: boolean;
   /** Degrees more than usual, for speed. */
   wide?: number;
   /** Where your feet are, while you look at yourself from outside. */
@@ -158,6 +161,8 @@ export class View {
   readonly craters: Craters;
   readonly flier = new Flier();
   readonly trials = new Trials(this.sparks);
+  /** What moves in the flat of the opening. */
+  readonly flat = new FlatRoom(this.sparks);
   private readonly tokens = new Tokens(this.sparks, this.trials);
   private readonly wake = new Wake(this.sparks);
   /** How much of the city's neon has its color back. */
@@ -225,7 +230,7 @@ export class View {
     this.places.set(world.place.boxes, this.stands);
     onlyVisible(this.scene);
     onlyVisible(this.movingShade);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group, this.tokens.group);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.flat.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group, this.tokens.group);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
@@ -328,12 +333,14 @@ export class View {
         next.lots.group.add(next.entrances.group);
         this.scene.add(next.lots.group);
       }
+      if (next.lots) this.sun.lend(next.lots.flatAir);
       const towers = [...area.towers.map((t) => ({ x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y1: (t.y ?? 0) + t.h })), ...area.boxes.filter((b) => !b.hidden && !b.clear)];
       this.hours.enter(area, [...next.city!.shapes, ...(next.lots?.shapes ?? []), next.block.geometry], area.island ? [] : area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky, next.city!.stream?.around);
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
       this.guns.arm();
       if (area.mile) this.tokens.arm();
+      if (area.mile) this.flat.arm();
     }
     this.craters.group.visible = night;
     if (night) this.craters.enter(area, next.block.userData.ground as Ground, next.city?.ground ?? null);
@@ -607,10 +614,11 @@ export class View {
     // With the basic powers the button slows time and reads nobody.
     this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns, seconds, [0.6, 1, 1.15][this.settings.bob]);
-    this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body && !me.gone;
+    this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body && !me.gone && !eyes.bare;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 }, part);
     this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'), !this.works.busy('left') && !this.works.pose(world, 'left'));
+    this.flat.update(world, this.camera.position, this.stage.area.mile && this.night ? passed : -1);
     this.craters.use(this.settings.damage);
     this.craters.update(world.space, passed);
     this.sparks.much = [0.3, 1, 2.2][this.settings.sparks];

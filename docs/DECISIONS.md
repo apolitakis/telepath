@@ -4,6 +4,9 @@ One line each: what was decided, why, and how to undo it. Newest first.
 
 - **Guards in far houses come with you and go with you,** 2027-01-02. So a city of 28 square miles can have guarded houses without paying for anybody you can't see. A new shift replaces those you knocked out once you have been away. Undo `watches` at `CROSS` in `src/app/main.ts`
 - **Union Central and the bathhouse are open to everybody,** 2027-01-02. No door, no guard and no goal. Quiet rooms make the loud streets louder, and a place without a purpose is where the next idea can go. Undo by closing `DOORS` in their files in `tools/landmarks/towers`
+- **The opening is the tutorial,** 2027-01-02. It plays at the first press of Play instead of the offer to start the tutorial, and each power is asked for when the room needs it, with full Focus. The long tutorial stays on the title. Undo: take the line with `prologue()` out of `begin` in `src/app/main.ts`
+- **The flat is a real place on the crossing,** 2027-01-02. Third floor of the tower northeast of it, so the first thing you see is the best view in the city, and you can fly back to it later. A map of its own would have needed a second loading bar right after the first
+- **Nobody fails the opening,** 2027-01-02. You take hits but can't be knocked out until you have landed, and whoever jumps out at once has escaped too. Undo `mercy` in `src/app/opening.ts`
 - **The Vault stands in the Old Battery, and the story goes there,** 2027-01-02. Alex's new story has a government that takes people with magic away and studies them. Of the ten structures for the districts this one was made for that. Its rooms are kind and its doors have no handle inside, because the agent who believes in it shouldn't be lying. Alex hasn't picked among the ten yet. Undo: take `vault` out of `OUTER` in `src/content/mile/lots.ts`, and the four houses are back
 - **Your own color is the only magenta one among 1,900 drawers,** 2027-01-02. So one sees it from the foot of the shaft and needs no marker. Undo `OWN` in `tools/landmarks/towers/vault.ts`
 - **Your drawer speaks whenever you find it,** also before anybody told you of the Vault, 2027-01-02. Coming within reach is enough, no button. Mako tries to keep you out, which is the best reason to go. Undo `tower`, `hall`, `drawer` and `dead-line` in `src/content/story.ts`
@@ -562,3 +565,7 @@ Undo one place: take its line out of `REGIONS` in `src/content/city/shore/index.
 - **Revolving doors are gone in the game.** One walked through them like through ghosts. They stay on the landmarks' own page
 - **Fast bodies burst doors open.** A door that stops somebody at 20 meters a second would be a wall
 - **The covered market, the garage and the shops inside the mall stay open.** They have no fronts in real life either
+**The glass of the opening,** 2027-01-02
+
+- **Panes of the other world hang in the wrecked room.** They show the same flat whole, by day, with trees where the crossing is. Alex's twist is that magic reaches other dimensions, and here it's in plain sight before anybody has said a word. Undo: empty `GLASS` in `src/render/flat.ts`
+- **The health bar stays away in the opening** until the first hit, since nothing can hurt you before

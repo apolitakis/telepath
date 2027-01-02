@@ -35,6 +35,8 @@ export interface Area {
   sheet: Sheet;
   /** One grid, or two with a line between them, by z. Both have the same width and height. */
   grids: readonly Grid[];
+  /** A room over the ground that brings its own light, in the city's meters. Its readings come from Lots, see `furnish` in src/render/light.ts. */
+  home?: { lo: readonly [number, number, number]; hi: readonly [number, number, number] };
   between: number;
   /** Or by height: over this line the second grid counts. */
   high?: number;

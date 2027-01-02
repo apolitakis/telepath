@@ -35,6 +35,9 @@ const TWIST = -0.228, twist = (s: 1 | -1, a: number, out: number): readonly [num
 const twistLifts = (s: 1 | -1): Row[] => [-6, -2, 2, 6].map((a) => [...twist(s, a, 4.15), (TWIST * 180) / Math.PI - s * 90, { wide: 1.6 }]);
 
 export const WAYS: Record<Lot['id'], Ways> = {
+  // Built with doorways that stand open. Doors and elevators are still to come.
+  bath: ways('bath', 0x6a4a30, WARM, []),
+  central: ways('central', 0x8a6c3c, WARM, []),
   loop: ways('loop', 0x3a3c40, COOL, [], [[
     ['Street', [0, 0, 16.3, 180, { bare: 0.1 }]],
     ['Hall', ...aside(-15.35, 150.03, [-26, -22, -18, -30], 90, { wide: 1.7, high: 2.5, proud: 0.05 })],

@@ -2,8 +2,9 @@ import { Color, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Matr
 import { LOTS, OUTER, type Lot, type Rect } from '../content/mile/index.ts';
 import type { Landmark } from '../landmarks/catalog.ts';
 import { fetchSigns, fetchSurfaces, readLandmark } from '../landmarks/fetch.ts';
-import { DISTRICT_LANDMARKS, LANDMARKS } from '../landmarks/landmarks.ts';
+import { DISTRICT_LANDMARKS, FLAT, LANDMARKS } from '../landmarks/landmarks.ts';
 import { shared } from '../landmarks/material.ts';
+import { airIn } from '../landmarks/readings.ts';
 import { Standing } from '../landmarks/standing.ts';
 import { layers } from '../landmarks/surfaces.ts';
 import WORN from '../landmarks/worn.json' with { type: 'json' };
@@ -22,6 +23,8 @@ const SMOG = 3400;
 const SOON = 3000;
 
 const standing = (lots: readonly Lot[] = LOTS): Landmark[] => lots.map(({ id }) => [...LANDMARKS, ...DISTRICT_LANDMARKS].find((l) => l.id === id)!);
+/** What the crossing opens with: the sixteen towers, and the flat of the opening. */
+const inner = (): Landmark[] => [...standing(), FLAT];
 const within = ([x0, z0, x1, z1]: Rect): Lot[] => OUTER.filter(({ at: [x, z] }) => x > x0 && x < x1 && z > z0 && z < z1);
 
 /** Light that falls out of the landmarks' doors onto the street, in the square mile or on a tile of the city. */
@@ -35,7 +38,7 @@ export function loadLots(renderer: WebGLRenderer, side: number): Promise<Files> 
     Object.assign(layers, { files: WORN, packed: true });
     const data = new URL('landmarks/', document.baseURI).href;
     const [files, [color, normal], signs] = await Promise.all([
-      Promise.all(LOTS.map(({ id }) => arriving.of(readLandmark(id, data), 3.3))),
+      Promise.all(inner().map(({ id }) => arriving.of(readLandmark(id, data), 3.3))),
       arriving.of(fetchSurfaces(renderer, data, side), 5),
       arriving.of(fetchSigns(data), 0.3),
     ]);
@@ -60,7 +63,7 @@ export class Lots {
   /** `around` and `aroundAt` are the picture of the city that windows mirror. */
   constructor(files: Files, around: { around: IUniform<Texture | null>; aroundAt: IUniform<Vector4> }) {
     this.around = around;
-    this.towers = standing().map((of, i) => this.put(of, files[i]));
+    this.towers = inner().map((of, i) => this.put(of, files[i]));
   }
 
   private put(of: Landmark, { about, lists }: Files[number]): Tower {
@@ -89,6 +92,8 @@ export class Lots {
 
   /** What a thing that stands at a landmark needs to know of the light there. */
   home(id: string): Record<string, IUniform> | undefined { return this.towers.find((t) => t.of.id === id)?.it.uniforms; }
+  /** How much light there is at a place in the flat, for whoever stands in it: see `lend` in light.ts. */
+  get flatAir(): ReturnType<typeof airIn> { const { about, lists } = this.towers.find((t) => t.of === FLAT)!.it; return airIn(about, lists, FLAT.at); }
 
   /** What throws shadows by day. */
   get shapes(): BufferGeometry[] { return this.towers.flatMap((t) => t.it.shapes()); }

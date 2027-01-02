@@ -4,11 +4,11 @@
  */
 import { mkdirSync } from 'node:fs';
 import { DRAFTS } from '../../src/landmarks/drafts.ts';
-import { LANDMARKS } from '../../src/landmarks/landmarks.ts';
+import { BUILT } from '../../src/landmarks/landmarks.ts';
 import { launch, serve, watchForProblems } from '../browser.ts';
 
 const [id = 'halo', ...wanted] = process.argv.slice(2);
-const l = [...LANDMARKS, ...DRAFTS].find((q) => q.id === id)!;
+const l = [...BUILT, ...DRAFTS].find((q) => q.id === id)!;
 const out = 'out/landmarks/shots';
 mkdirSync(out, { recursive: true });
 const width = Number(process.env.WIDE ?? 1280), height = Number(process.env.HIGH ?? Math.round((width * 9) / 16));

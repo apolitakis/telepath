@@ -18,7 +18,7 @@ rmSync(to, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
 const worn = new Set<string>();
 const smaller = promisify(zstdCompress);
-await Promise.all([...LOTS, ...OUTER].map(async ({ id }) => {
+await Promise.all([...LOTS, ...OUTER, { id: 'flat' }].map(async ({ id }) => {
   const file = readFileSync(`${from}/${id}.ktx2`);
   const { about, lists, strides } = await opened<About>(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
   for (const [name, list] of Object.entries(lists)) {

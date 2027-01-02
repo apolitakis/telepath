@@ -27,6 +27,8 @@ export interface Landmark {
   /** Meters between readings of the light around it. */
   cell: number;
   rooms: readonly Room[];
+  /** Where the light around it is read, if not from the ground to over its top. */
+  air?: { lo: P3; hi: P3 };
   views: readonly View[];
   /** Openings that throw light on the street: middle, turn, width, height and color. */
   spills: readonly (readonly [at: P3, yaw: number, wide: number, high: number, color: number, much: number])[];

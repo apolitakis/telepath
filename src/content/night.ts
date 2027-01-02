@@ -281,7 +281,9 @@ export const FAR_SIGNS: readonly (readonly [x: number, y: number, z: number, wid
 export const CANAL = { y: -3.2, z0: 23.4, z1: 60, wide: 190 } as const;
 
 /** A tower: the middle of its foot, how wide, deep and high it is. Its plan is one of those in src/lab/art/grow/city.ts. */
-export interface Tower { x: number; z: number; w: number; d: number; h: number; y?: number; plan?: 'curtain' | 'stepped' | 'drum' | 'twins' | 'homes' | 'spire' | 'stack' | 'frame'; seed: number; /** Nothing stands on its roof, because something else does. */ bare?: boolean }
+export interface Tower { x: number; z: number; w: number; d: number; h: number; y?: number; plan?: 'curtain' | 'stepped' | 'drum' | 'twins' | 'homes' | 'spire' | 'stack' | 'frame'; seed: number; /** Nothing stands on its roof, because something else does. */ bare?: boolean; /** Bays of its foot that somebody else builds. */ gaps?: readonly Gap[] }
+/** Which wall (0 south, 3 west), which floor, and from and to for the glass and for what is cast around it. */
+export interface Gap { wall: number; floor: number; glass: readonly [number, number]; cast: readonly [number, number] }
 
 /** Towers in rings around the block. Close ones are placed by hand, far ones by numbers that never change. */
 export const TOWERS: readonly Tower[] = ((): Tower[] => {

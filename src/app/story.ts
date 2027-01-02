@@ -31,6 +31,8 @@ const KEEP = 4;
 const CUT = 9;
 /** People this near could have seen it. */
 const AROUND = 45;
+/** The call that everything begins with. */
+const FIRST = 'hello';
 const POWERS = new Set(['leap', 'soar', 'slam', 'kickoff', 'grip', 'burst', 'bloom', 'return', 'snatch', 'jab', 'crack']);
 
 /** The Vault: where you stand to touch your drawer, and its hall, from the middle of the tower. docs/LANDMARKS.md */
@@ -106,10 +108,10 @@ export class Story {
     };
   }
 
-  /** After every tick: whether anybody has a reason to call. */
-  tick(w: World, calm: boolean): void {
+  /** After every tick: whether anybody has a reason to call. While the game itself brings the calls, only time passes. */
+  tick(w: World, calm: boolean, cued = false): void {
     this.clock += DT;
-    this.consider(this.facts(w, calm));
+    if (!cued) this.consider(this.facts(w, calm));
   }
 
   consider(f: Facts): void {
@@ -117,6 +119,8 @@ export class Story {
       const { id, again } = call;
       if (this.on?.call === call || this.waiting.some((o) => o.call === call)) continue;
       if (again === undefined ? this.heard(id) : this.clock - (this.over.get(id) ?? -Infinity) < again) continue;
+      // Until somebody has called who knows you, nobody else has your number.
+      if (id !== FIRST && !this.heard(FIRST)) continue;
       if (call.after?.some((o) => !this.heard(o)) || !call.when(f)) continue;
       this.queue(call);
     }

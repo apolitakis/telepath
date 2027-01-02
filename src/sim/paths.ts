@@ -39,7 +39,7 @@ export class Paths {
   private readonly heap: number[] = [];
   private readonly rank: Float32Array;
 
-  constructor(space: Space, x0: number, z0: number, x1: number, z1: number, top = 12, core = 0.01) {
+  constructor(space: Space, x0: number, z0: number, x1: number, z1: number, top = 12, core = 0.01, bottom = -Infinity) {
     this.space = space;
     this.x0 = x0;
     this.z0 = z0;
@@ -54,7 +54,7 @@ export class Paths {
         const tops = [...new Set(space.around(x - 0.01, z - 0.01, x + 0.01, z + 0.01, false).map((b) => topAt(b, x, z)))].toSorted((a, b) => a - b);
         for (const y of tops) {
           // A foot may stand partly on the next step, so the body starts a step higher.
-          if (y > top || !space.fits(x, y + RISE, z, R * 0.8, TALL - RISE, false) || !space.fits(x, y, z, core, TALL, false)) continue;
+          if (y > top || y < bottom || !space.fits(x, y + RISE, z, R * 0.8, TALL - RISE, false) || !space.fits(x, y, z, core, TALL, false)) continue;
           this.at[cz * this.w + cx].push(this.nodes.length);
           this.nodes.push({ x, y, z });
           this.door.push(doors.find(({ def }) => y >= def.y0 - 0.1 && y < def.y1 && x > def.x0 - 0.3 && x < def.x1 + 0.3 && z > def.z0 - 0.3 && z < def.z1 + 0.3)?.i ?? -1);

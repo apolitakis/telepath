@@ -47,7 +47,7 @@ export const SETTINGS = {
 
   fov: { label: 'Field of View', group: 'Video', levels: { min: 70, max: 110, step: 5, unit: '°' }, start: 90 },
   detail: { label: 'Resolution Scale', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Lower this first if the frame rate drops.' },
-  pictures: { label: 'Texture Quality', group: 'Video', levels: ['Low', 'Medium', 'High', 'Ultra'], start: 2, tip: 'Sharpness of props near you. Each level uses more video memory.' },
+  pictures: { label: 'Texture Quality', group: 'Video', levels: ['Low', 'Medium', 'High', 'Ultra'], start: 2, tip: 'Sharpness of props near you. Each level uses more video memory. Low saves more after a restart.' },
   edges: { label: 'Anti-Aliasing', group: 'Video', levels: ['Off', 'On', 'Supersampled'], start: 1, tip: 'Smooths jagged edges. Supersampled renders above screen resolution.' },
   glow: { label: 'Bloom', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Glow around neon and bright lights.' },
   smoke: { label: 'Volumetric Fog', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Quality of steam, smoke and mist.' },

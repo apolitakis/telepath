@@ -345,6 +345,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Streets without a number in crooked parts,** numbers everywhere else, and South Streets below 1st
 - **The map counts the shops in view,** since counting all of the city would take ten seconds. Undo with `tally` in `src/ui/citymap.ts`
 - **Flying cars grow in and shrink away where their street ends,** at the edge of the mile, instead of flying into houses. Undo with `ENDS`, `src/content/mile/size.ts`
+- **Streets are as full as their district.** Up to 160 people around you in Kagura, 90 in Midtown, 17 in Ironworks, and in the fullest parts they gather on the streets you can look down. The numbers are in `THRONG`, `src/content/city/walks.ts`, and Crowd Density turns all of them up or down
+- **Travel to a street ends on its sidewalk,** looking down its longer side
 
 ## Landmarks in the city
 

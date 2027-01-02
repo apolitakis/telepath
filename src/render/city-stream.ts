@@ -103,6 +103,8 @@ export class CityStream {
       this.later.sort(([a, b], [c, d]) => away(c, d) - away(a, b));
     }
     const until = performance.now() + spare;
+    // What was begun where you came from must not hold up what stands right here.
+    const here = (): boolean => jumped && [this.job && ([this.job.near.i, this.job.near.j] as const), this.wanted.at(-1)].some((t) => t && away(t[0], t[1]) < AT_ONCE);
     for (;;) {
       if (!this.job) {
         const next = this.wanted.pop();
@@ -115,7 +117,7 @@ export class CityStream {
         if (performance.now() > until || !this.widen()) return;
         continue;
       }
-      if (performance.now() > until && !(jumped && away(job.near.i, job.near.j) < AT_ONCE)) return;
+      if (performance.now() > until && !here()) return;
       if (job.steps.next().done) this.job = null;
     }
   }

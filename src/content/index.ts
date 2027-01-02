@@ -12,6 +12,6 @@ export { SYSTEMS } from './systems.ts';
 export { KINDS } from './people.ts';
 export { OFFERED, SITUATIONS } from './situations.ts';
 export { DEMO, scenesFor } from './demo.ts';
-export { CITY_AIR, cityTiles, cityWalks } from './city/index.ts';
+export { CITY_AIR, cityThrong, cityTiles, cityWalks } from './city/index.ts';
 export { farBoxes, MILE_AIR, mileComes, mileHulls, mileWalks } from './mile/index.ts';
 export { PLAZA_HULLS, plazaComes } from './plaza-cars.ts';

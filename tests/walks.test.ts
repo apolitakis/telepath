@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, DISTRICT_SITUATIONS, DISTRICT_START, farBoxes, KINDS, MILE_AIR, mileHulls, mileWalks, RESPONSE } from '../src/content/index.ts';
-import { CITY_AIR, cityTiles, cityWalks, landAt, rectOf, TILES } from '../src/content/city/index.ts';
+import { CITY_AIR, cityThrong, cityTiles, cityWalks, landAt, rectOf, tileAt, TILES } from '../src/content/city/index.ts';
 import { mile } from '../src/content/mile/index.ts';
 import { want } from '../src/sim/alarm.ts';
 import { Space } from '../src/sim/solid.ts';
@@ -83,6 +83,29 @@ test('people walk around you far outside the mile, and on the ground', () => {
     expect(crowd.filter((p) => Math.hypot(p.x - far.player.x, p.z - far.player.z) < 160).length, `${landAt(i, j)}`).toBeGreaterThan(many * 0.9);
     expect(crowd.filter((p) => Math.abs(p.y) > 0.3).length, `${landAt(i, j)}`).toBe(0);
   }
+});
+
+test('every part of the city has its own share of people, and they come and go on the way', () => {
+  const far = createWorld({ ...everywhere, throng: cityThrong }, 'throng', DISTRICT_SITUATIONS[0], KINDS);
+  const { from, many } = far.passers!;
+  const here = (): number => far.people.slice(from, from + many).filter((p) => !p.gone).length;
+  const due = (): number => Math.round(many * cityThrong(far.player.x, far.player.z));
+  expect(here()).toBe(due());
+  const [neon, works] = ['neon', 'works'].map((id) => Array.from({ length: TILES * TILES }, (_, n) => [n % TILES, Math.floor(n / TILES)] as const).find(([i, j]) => landAt(i, j) === id)!);
+  for (const [i, j] of [works, neon, works]) {
+    const { spots } = cityWalks(...(rectOf(i, j).slice(0, 2) as [number, number]));
+    const spot = spots.find((s) => landAt(...tileAt(s.x, s.z)) === landAt(i, j))!;
+    Object.assign(far.player, { x: spot.x, y: 0, z: spot.z, vx: 0, vy: 0, vz: 0 });
+    for (let t = 0; t < 900; t++) step(far, NONE as never);
+    expect(Math.abs(here() - due()), `${landAt(i, j)}: ${here()} of ${due()}`).toBeLessThan(5);
+  }
+  // Somebody who stayed away is no free number for the police.
+  const away = far.people.slice(from, from + many).filter((p) => p.gone).length;
+  far.alarm.response = { ...RESPONSE, towers: mileHulls() };
+  want(far, 3);
+  for (let t = 0; t < 1200; t++) { step(far, NONE as never); far.player.health = 100; }
+  expect(far.people.slice(from, from + many).some((p) => p.police)).toBe(false);
+  expect(away).toBeGreaterThan(50);
 });
 
 test.each([[12, 7], [14, 3], [20, 9]])('police find you outside the mile, and their flyers land there: tile %i %i', (i, j) => {

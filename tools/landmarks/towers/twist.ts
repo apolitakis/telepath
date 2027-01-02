@@ -74,7 +74,7 @@ function halves(m: Mason): void {
         m.use('steel', 0xa9b2b8, { dirt: 0.12 });
         m.wall(line(h.outer, s > 0), y - 0.42, y + 0.06, false, false, true).wall(line(h.outer, s < 0), y - 0.42, y + 0.06, false, false, true);
         m.use('paint', 0xdfe4e8, { dirt: 0.04 }).wall(line(h.inner, s < 0), y - 0.5, y + 0.1, false, false, true).wall(line(h.inner, s > 0), y - 0.5, y + 0.1, false, false, true);
-        m.light(COOL, f % 7 ? 3 : 5, 9);
+        m.light(COOL, f % 7 ? 2.6 : 4, 4);
         const l = half(y, s, 0.17); for (const flip of [false, true]) m.wall(line(l.inner, flip), y - 0.5, y - 0.4, false, false, true);
       }
       // What holds the skin: long ribs that follow the turn.
@@ -132,8 +132,8 @@ function bridges(m: Mason): void {
         const shape = [...line(1), ...line(-1).toReversed()];
         m.use('terrazzo', 0xa8acb0, { dirt: 0.03, rough: 0.7 }).plate(shape, 0.02);
         m.use('paint', 0xe4e8ea, { dirt: 0.03 }).plate(shape, -0.55, [], false).wall(line(1), -0.55, 0.06, false, false, true).wall(line(-1).toReversed(), -0.55, 0.06, false, false, true).wall(line(1).toReversed(), -0.55, 0.06, false, false, true).wall(line(-1), -0.55, 0.06, false, false, true);
-        m.light(COOL, 3.2, 6); for (const s of [1, -1]) { const l = line(s).map(([x, z]): P2 => [x, z + s * 0.03]); m.wall(l, -0.5, -0.38, false, false, true).wall(l.toReversed(), -0.5, -0.38, false, false, true); }
-        m.light(0xfff0dc, 5, 9); for (let i = 1; i < 6; i++) m.box((i / 6) * long - 0.6, -0.58, -0.04, (i / 6) * long + 0.6, -0.55, 0.04, 0, 'Y');
+        m.light(COOL, 3, 3); for (const s of [1, -1]) { const l = line(s).map(([x, z]): P2 => [x, z + s * 0.03]); m.wall(l, -0.5, -0.38, false, false, true).wall(l.toReversed(), -0.5, -0.38, false, false, true); }
+        m.light(0xfff0dc, 4, 5); for (let i = 1; i < 6; i++) m.box((i / 6) * long - 0.6, -0.58, -0.04, (i / 6) * long + 0.6, -0.55, 0.04, 0, 'Y');
       });
       m.section('balustrades', 160, 0.8, () => { for (const s of [1, -1]) rail(m, line(s).filter((_, i) => i % 2 === 0), 0.02, false, 0, 1.15); });
     });
@@ -160,7 +160,7 @@ function hall(m: Mason): void {
     m.section('fins', 500, 1, () => { const l = Math.hypot(...p); m.use('steel', 0xaab2b8, { dirt: 0.08 }).beam([p[0] * (1 - 0.25 / l), 0, p[1] * (1 - 0.25 / l)], [p1[0] * (1 - 0.25 / l), HALL, p1[1] * (1 - 0.25 / l)], 0.05, 0.34, 0, 0.004); for (const y of [3.2, HALL / 2]) { const [u, v] = [mix(p, p1, y / HALL), mix(q, q1, y / HALL)]; m.beam(at(u, y), at(v, y), 0.06, 0.08, 0, 0); } });
   }
   const t = turn(HALL);
-  m.part('spot', 200, () => { m.use('steel', 0xd0d4d8, { dirt: 0 }).lathe([[0.16, 0], [0.19, 0], [0.19, 0.03]], 0, -0.03, 0, 20); m.light(0xfff2e2, 12, 90).quad([-0.11, -0.01, -0.11], [0.11, -0.01, -0.11], [0.11, -0.01, 0.11], [-0.11, -0.01, 0.11]); }, 'same');
+  m.part('spot', 200, () => { m.use('steel', 0xd0d4d8, { dirt: 0 }).lathe([[0.16, 0], [0.19, 0], [0.19, 0.03]], 0, -0.03, 0, 20); m.light(0xfff2e2, 12, 62).quad([-0.11, -0.01, -0.11], [0.11, -0.01, -0.11], [0.11, -0.01, 0.11], [-0.11, -0.01, 0.11]); }, 'same');
   for (const s of [1, -1]) m.put(Math.cos(t) * s * 17, 0, -Math.sin(t) * s * 17, (t * 180) / Math.PI + (s > 0 ? -90 : 90), () => {
     // Here -z looks back at the outer wall and +z at the pool.
     m.section('hall', 260, 0.6, () => {

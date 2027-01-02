@@ -20,6 +20,8 @@ import type { About, Volume } from '../../src/landmarks/file.ts';
 import { KIND, Mason, type Shape } from './mason.ts';
 import { streets } from './streets.ts';
 
+/** Towers with a room so small that a blotch on its wall shows get more rays. */
+const RAYS: Record<string, number> = { rooms: 130 };
 const quick = process.argv.includes('--quick');
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 mkdirSync('out/landmarks', { recursive: true });
@@ -218,7 +220,7 @@ async function landmark(l: Landmark): Promise<void> {
   writeSync(fd, new Uint8Array(Float32Array.from(points).buffer));
   closeSync(fd);
   const t1 = performance.now();
-  execFileSync(BAKE, ['out/landmarks/in.bin', 'out/landmarks/out.bin', ...(quick ? ['8', '12'] : ['40', '64'])], { stdio: 'inherit' });
+  execFileSync(BAKE, ['out/landmarks/in.bin', 'out/landmarks/out.bin', ...(quick ? ['8', '12'] : [`${RAYS[l.id] ?? 40}`, `${(RAYS[l.id] ?? 40) * 1.6}`])], { stdio: 'inherit' });
   const t2 = performance.now();
   const raw = readFileSync('out/landmarks/out.bin');
   const light = new Float32Array(raw.buffer, raw.byteOffset, all * 8);

@@ -152,7 +152,7 @@ function hall(m: Mason): void {
       for (let z = -28.5; z < 29; z += 1.5) for (const s of [-1, 1]) m.box(Math.min(s * 10.6, s * 26.8), y + 3.54, z - 0.012, Math.max(s * 10.6, s * 26.8), y + 3.55, z + 0.012, 0, 'xXy');
       if (f < 11) {
         m.use('metal', 0xaab2b7, { dirt: 0.05 }).wall(well, y + 3.5, y + 4.02, true);
-        m.light(0xfff2e0, 3, 3).box(-10.48, y + 3.52, -19, -10.44, y + 3.57, 19, 0).box(10.44, y + 3.52, -19, 10.48, y + 3.57, 19, 0);
+        m.light(0xfff2e0, 3, 1).box(-10.48, y + 3.52, -19, -10.44, y + 3.57, 19, 0).box(10.44, y + 3.52, -19, 10.48, y + 3.57, 19, 0);
       }
     }
   });

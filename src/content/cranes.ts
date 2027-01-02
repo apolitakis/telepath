@@ -2,6 +2,7 @@ import { climberAt, climbers, climbs, WALLS } from './climbers.ts';
 import { mile } from './mile/plan.ts';
 import { isSite, LOAD, OVER, siteOf, type Crane, type Site } from './mile/sites.ts';
 import { RIDING } from './rail.ts';
+import { cabMoves, cabOf, cabsBy, cabsNear, cabSeat, cabSeats, cabAt, CABINS, ROPE } from './ropeway.ts';
 import { box, type Box } from './shape.ts';
 import { ON_A_WALL, type Hoists, type Riding, type Seat } from '../sim/riders.ts';
 
@@ -92,18 +93,23 @@ function armBoxes(c: Crane, angle: number, x: number, z: number): Box[] {
 export const CRANES = 1000;
 const craneOf = (i: number): { s: Site; arm: boolean } => ({ s: sites()[(i - CRANES) >> 1], arm: (i - CRANES) % 2 === 1 });
 
-/** Everything that lifts people: what hangs on walls, and the cranes. */
+/** Whether somebody isn't in the middle of a box. */
+const apart = (b: Box, x: number, y: number, z: number): boolean => !(x > b.x0 - 0.22 && x < b.x1 + 0.22 && z > b.z0 - 0.22 && z < b.z1 + 0.22 && y < b.y1 - 0.14 && y + 1.75 > b.y0);
+
+/** Everything that lifts people: what hangs on walls, the cranes, and the cabins of the ropeway. */
 export const HOISTS: Hoists = {
-  comes: (time, x, y, z) => [...WALLS.comes(time, x, y, z), ...sites().flatMap((s) => {
+  comes: (time, x, y, z) => [...WALLS.comes(time, x, y, z), ...cabsBy(time, x, y, z).filter((b) => apart(b, x, y, z)), ...sites().flatMap((s) => {
     const c = s.crane;
     if (Math.abs(c.x - x) > c.long + 8 || Math.abs(c.z - z) > c.long + 8) return [];
     const h = hookAt(c, time), load = Math.abs(h.x - x) < 8 && Math.abs(h.z - z) < 8 && Math.abs(h.y - y) < 8 ? loadBoxes(s, h) : [];
     // Nobody under it or in its way gets walled in.
-    return [...load, ...(Math.abs(c.y - y) < 9 ? armBoxes(c, h.angle, x, z) : [])].filter((b) => !(x > b.x0 - 0.22 && x < b.x1 + 0.22 && z > b.z0 - 0.22 && z < b.z1 + 0.22 && y < b.y1 - 0.14 && y + 1.75 > b.y0));
+    return [...load, ...(Math.abs(c.y - y) < 9 ? armBoxes(c, h.angle, x, z) : [])].filter((b) => apart(b, x, y, z));
   })],
   on(time, x, y, z) {
     const wall = WALLS.on(time, x, y, z);
     if (wall !== null) return wall;
+    const cab = cabOf(time, x, y, z);
+    if (cab !== null) return ROPE + cab;
     const all = sites();
     for (let i = 0; i < all.length; i++) {
       const s = all[i], c = s.crane;
@@ -117,16 +123,18 @@ export const HOISTS: Hoists = {
   },
   moved(i, from, to, x, z) {
     if (i < CRANES) return WALLS.moved(i, from, to, x, z);
+    if (i >= ROPE) return cabMoves(i - ROPE, from, to, x, z);
     const { s, arm } = craneOf(i), [a, b] = [hookAt(s.crane, from), hookAt(s.crane, to)];
     if (!arm) return [b.x - a.x, b.y - a.y, b.z - a.z];
     const t = b.angle - a.angle, [cos, sin] = [Math.cos(t), Math.sin(t)], [u, v] = [x - s.crane.x, z - s.crane.z];
     return [u * cos - v * sin - u, 0, u * sin + v * cos - v];
   },
-  seats: (i) => (i < CRANES ? WALLS.seats(i) : [{ u: CAB.u, v: CAB.v, yaw: 0, how: 'sit' }, welderAt(craneOf(i).s)].map((s): Seat => ({ ...s, how: s.how as Seat['how'], train: ON_A_WALL, car: i }))),
+  seats: (i) => (i < CRANES ? WALLS.seats(i) : i >= ROPE ? cabSeats(i - ROPE).map((s): Seat => ({ ...s, train: ON_A_WALL })) : [{ u: CAB.u, v: CAB.v, yaw: 0, how: 'sit' }, welderAt(craneOf(i).s)].map((s): Seat => ({ ...s, how: s.how as Seat['how'], train: ON_A_WALL, car: i }))),
   near(time, x, y, z, second) {
     const walls = WALLS.near(time, x, y, z, second);
     if (!second) return walls;
-    return [...walls, ...sites().map((s, i) => ({ i: CRANES + i * 2, far: Math.hypot(s.crane.x - x, Math.min(0, s.top - y), s.crane.z - z) * 0.8 }))].toSorted((a, b) => a.far - b.far).slice(0, 2);
+    const cabs = Array.from({ length: CABINS }, (_, i) => { const c = cabAt(i, time); return { i: ROPE + i, far: Math.hypot(c.x - x, c.y - y, c.z - z) }; });
+    return [...walls, ...cabs, ...sites().map((s, i) => ({ i: CRANES + i * 2, far: Math.hypot(s.crane.x - x, Math.min(0, s.top - y), s.crane.z - z) * 0.8 }))].toSorted((a, b) => a.far - b.far).slice(0, 2);
   },
 };
 
@@ -145,6 +153,7 @@ export const RIDERS: Riding = {
       const c = climbers()[seat.car], [x, z] = climberAt(c, seat.u, seat.v);
       return { x, y: climbs(c, time), z, yaw: c.turn + seat.yaw };
     }
+    if (seat.car >= ROPE) return cabSeat(seat, time);
     const { s } = craneOf(seat.car), c = s.crane;
     if (seat.how !== 'sit') {
       const a = (s.turn * Math.PI) / 180;
@@ -156,7 +165,7 @@ export const RIDERS: Riding = {
 };
 
 /** What one hears of them from a place: the winch where the load hangs, and the arc on the top floor. `warns` is the beeping near both ends of its way. */
-export const cranesNear = (time: number, x: number, y: number, z: number): { id: number; x: number; y: number; z: number; speed: number; cradle: boolean; kind: 'winch' | 'arc'; warns: boolean }[] => sites().flatMap((s, i) => {
+export const cranesNear = (time: number, x: number, y: number, z: number): { id: number; x: number; y: number; z: number; speed: number; cradle: boolean; kind: 'winch' | 'arc' | 'rope'; warns: boolean }[] => [...cabsNear(time, x, y, z), ...sites().flatMap((s, i) => {
   const c = s.crane, out: ReturnType<typeof cranesNear> = [];
   if (Math.abs(c.x - x) > 75 || Math.abs(c.z - z) > 75) return out;
   const h = hookAt(c, time), [a, b] = [hookAt(c, time - 0.05), hookAt(c, time + 0.05)], speed = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 0.1, id = CRANES + i * 2;
@@ -164,4 +173,4 @@ export const cranesNear = (time: number, x: number, y: number, z: number): { id:
   const w = RIDERS.at(HOISTS.seats(id)[1], time);
   if (Math.abs(w.y - y) < 50 && arcAt(s, time)) out.push({ id: id + 1, x: w.x, y: w.y + 1.2, z: w.z, speed: 0, cradle: false, kind: 'arc', warns: false });
   return out;
-});
+})];

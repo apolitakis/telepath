@@ -4,7 +4,7 @@ import { onSphere, panner, seenFrom, type Ears } from './space.ts';
 import { chain, filter, gain, noise, osc, percussive, sustained } from './synth.ts';
 
 /** A cradle or a glass elevator near you. `speed` is meters a second, up or down. */
-export interface Hoist { id: number; x: number; y: number; z: number; speed: number; cradle: boolean; /** Of a crane: its winch, or the arc of somebody who welds. */ kind?: 'winch' | 'arc'; /** It beeps, since it comes down near people. */ warns?: boolean }
+export interface Hoist { id: number; x: number; y: number; z: number; speed: number; cradle: boolean; /** Of a crane: its winch, or the arc of somebody who welds. Or a cabin of the ropeway. */ kind?: 'winch' | 'arc' | 'rope'; /** It beeps, since it comes down near people. */ warns?: boolean }
 
 /** Meters at which one is half as loud, and how little is still heard. */
 const REACH = 7, LEAST = 0.006;
@@ -37,6 +37,7 @@ export class HoistSounds {
       [v.place.positionX.value, v.place.positionY.value, v.place.positionZ.value] = [x, y, z];
       v.level.gain.setTargetAtTime(loud, now, 0.08);
       if (h.kind === 'arc') continue;
+      if (h.kind === 'rope') { this.rope(h, v, now); continue; }
       if (h.kind) { this.winch(h, v, now); continue; }
       v.runs.gain.setTargetAtTime(moves ? (h.cradle ? 0.16 : 0.08 + Math.min(1, fast / 6) * 0.2) : 0, now, moves ? 0.12 : 0.05);
       const low = h.cradle ? 92 * (h.speed > 0 ? 1 : 1.12) : 62 + Math.min(8, fast) * 15;
@@ -62,6 +63,19 @@ export class HoistSounds {
     v.wipes = now + 0.96;
     const { ctx } = this.mixer;
     note(() => chain(osc(ctx, 'square', 1245, now, 0.3), filter(ctx, 'lowpass', 2600, 0.6), sustained(ctx, now, 0.05, 0.004, 0.2, 0.03), v.level));
+  }
+
+  /** A cable that hums, and the grip that clatters over the wheels of every mast. */
+  private rope(h: Hoist, v: Voice, now: number): void {
+    v.runs.gain.setTargetAtTime(0.03 + (h.speed / 7) * 0.09, now, 0.2);
+    v.turns.forEach((o, i) => o.frequency.setTargetAtTime((70 + h.speed * 9) * [1, 2.01, 4.02][i], now, 0.2));
+    // It rings as it comes into a station.
+    if (v.moved && h.speed < 2) note(() => this.bells(v, now));
+    v.moved = h.speed > 4 || (v.moved && h.speed >= 2);
+    if (!h.warns || now < v.wipes) return;
+    v.wipes = now + 0.14;
+    const { ctx } = this.mixer;
+    note(() => { chain(noise(ctx, now, 0.06), filter(ctx, 'bandpass', 1500 + Math.random() * 500, 3), percussive(ctx, now, 0.3, 0.001, 0.05), v.level); chain(osc(ctx, 'triangle', 150, now, 0.09), percussive(ctx, now, 0.3, 0.001, 0.07), v.level); });
   }
 
   /** An arc: mains hum chopped to pieces, and a hiss that spits. */

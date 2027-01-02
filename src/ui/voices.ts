@@ -2,6 +2,7 @@ import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
 import { racksNear } from '../content/city/index.ts';
 import { CRANES } from '../content/cranes.ts';
+import { ROPE } from '../content/ropeway.ts';
 import { FEELING } from '../content/feelings.ts';
 import { BARKS, HOME, INDOORS, thoughtOf } from '../content/words.ts';
 import { dreams } from '../sim/chime.ts';
@@ -89,13 +90,13 @@ export class Voices {
     }
   }
 
-  /** Thoughts of people behind the windows and up on cranes, the ones nearest to where you look. */
+  /** Thoughts of people behind the windows, up on cranes and in the cabins of the ropeway, the ones nearest to where you look. */
   indoors(w: World, homes: readonly Neighbor[], camera: PerspectiveCamera, held: boolean, headOf: (p: Person) => Vector3, passing: boolean): void {
     const { x: cx, y: cy, z: cz } = camera.position, who = [...homes];
     for (const p of w.people) {
       if (passing || p.gone || !p.rides || p.rides.car < CRANES || p.mind.wants.do !== 'post') continue;
       const head = headOf(p);
-      if (head.distanceTo(camera.position) < (held ? 40 : 14)) who.push({ id: `crew ${p.id}`, head, pane: head, clip: p.rides.how, own: p.id, noticed: false });
+      if (head.distanceTo(camera.position) < (held ? 40 : 14)) who.push({ id: `crew ${p.id}`, head, pane: head, clip: p.rides.car >= ROPE ? 'cabin' : p.rides.how, own: p.id, noticed: false });
     }
     // Wishes that hang at shrines still have something of their writers in them.
     if (!passing) for (const { x, z, own } of racksNear(cx, cz, held ? 24 : 6)) {

@@ -2,6 +2,7 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **A ropeway runs over the roofs, 620 meters long,** 2027-01-02. Alex liked the train and asked for more real city things. Its 19 cabins never stop, so nobody waits for more than 13 seconds, and the door is a bar that one can jump over. Undo: `...ropewayBoxes()` in `src/content/mile/index.ts`, the cabins in `HOISTS`, and `Ropeway` in `src/render/mile-streets.ts`
 - **The large shrine has five places in it,** 2027-01-02. Alex liked the park in a clip and asked for more detail on its theme. All large shrines got it, one of them 500 meters east of the crossing. Undo `src/content/mile/shrine.ts` and `src/render/dress/shrine.ts`
 - **Lanterns in parks give light,** 2027-01-02. Only street lamps did, so lawns were black next to burning lanterns. `glowsOf` in `src/content/mile/places.ts` says what shines and how strong
 - **The Vault stands in the Old Battery, and the story goes there,** 2027-01-02. Alex's new story has a government that takes people with magic away and studies them. Of the ten structures for the districts this one was made for that. Its rooms are kind and its doors have no handle inside, because the agent who believes in it shouldn't be lying. Alex hasn't picked among the ten yet. Undo: take `vault` out of `OUTER` in `src/content/mile/lots.ts`, and the four houses are back

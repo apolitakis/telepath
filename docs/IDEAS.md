@@ -573,3 +573,17 @@ Alex's clip from the shrine south of the crossing: "this park is really cool - f
 | A festival night with a dance on the stage | Drums and a crowd once an hour | Waiting. It needs dancers, and the crowd costs frames |
 
 Unproven until Alex plays: whether the light fish belong to the shrine or fight with it
+
+## Round 38: what else does a real city move people with?
+
+Alex on the train: "i think the train idea is really good; feel free to do more real city stuff like that and we can always pare back as needed".
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| A ropeway over the roofs, like New York's to Roosevelt Island | Cabins on a cable from a roof in the east, over the large shrine, down to the sports field. Step in as one creeps by, ride on its roof, jump out of the open door in the air | **Keep.** It's the only ride with a view, it starts on a roof and ends on the ground, and one sees its lights from everywhere |
+| Buses that stop | People get on and off, and you can ride on top | Waiting. Cars would have to give way to them, which touches all traffic |
+| Delivery robots on the sidewalks | Small, many, and always in the way | Waiting. Good for a laugh, but nobody remembers a street for it |
+| Ferries | They need the rivers, which aren't in yet | Waiting for those |
+| Cabins that somebody moved into | The strange one: six of the nineteen are furnished. A garden with a pine on its roof, a tea room with a hearth, an arcade machine, a fish tank, a library, karaoke. Nobody explains them | **Keep.** It makes one wait for the next cabin and look who it is |
+
+Unproven until Alex plays: whether a minute and a half in a cabin is a rest or a wait, for somebody who can fly

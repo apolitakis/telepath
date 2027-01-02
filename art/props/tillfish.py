@@ -39,7 +39,7 @@ def fill(me, w):
             pick = (i * 7 + j * 5) % 11
             tone = FOAM if pick == 0 else '#1b5068' if pick in (3, 6) else '#d8e4e0' if pick == 8 else SEA
             w.box('tile' + tone, x + 0.0025, y + 0.0025, -0.322, x + 0.1465, y + 0.1625, -0.309, 0.004)
-    me.sign(w, (-0.45, 0.53, -0.3225), 1.17, 0.315, words('#d8e4e0', [('金魚と 相談', 0.08, 0.46, SEA, 800), ('Goldfish & advice', 0.60, 0.20, '#c8401c', 700), ('三秒で忘れます They forget in three seconds', 0.84, 0.10, SEA, 600)], line=SEA), face='-z', mat='plate#d8e4e0', rough=0.16, thick=0.006)
+    me.sign(w, (-0.45, 0.53, -0.3225), 1.17, 0.315, words('#d8e4e0', [('金魚と 相談', 0.05, 0.42, SEA, 800), ('Goldfish & advice', 0.53, 0.18, '#c8401c', 700), ('三秒で忘れます They forget in three seconds', 0.78, 0.095, SEA, 600)], line=SEA), face='-z', mat='plate#d8e4e0', rough=0.16, thick=0.006)
     # a basin let into the top, with water in it, a net, a fish that waits
     x0, x1, z0, z1, h = -0.38, 0.50, -0.27, 0.25, 0.13
     for a, b, c, d in ((x0, z0, x1, z0 + 0.012), (x0, z1 - 0.012, x1, z1), (x0, z0, x0 + 0.012, z1), (x1 - 0.012, z0, x1, z1)):
@@ -77,7 +77,7 @@ def fill(me, w):
             me.sign(w, (0, 0.060, -0.0455), 0.056, 0.062, words('#f0ece0', [(('餌', '薬', '夢')[k], 0.06, 0.58, '#16171a', 800), (('Food', 'Cure', 'Dreams')[k], 0.70, 0.22, '#16171a', 700)]), face='-z', mat='plate#f0ece0')
     for k in range(3):
         with w.push(move(-0.72, T + k * 0.030, -0.18)):
-            w.lathe('lens#a8c8cc', m_.soft([(0.05, 0), (0.10, 0.03), (0.095, 0.10)], 2) + [(0.092, 0.10), (0.095, 0.035), (0.045, 0.006), (0, 0.006)], 36, crease=60) if k == 2 else w.lathe('lens#a8c8cc', m_.soft([(0.05, 0), (0.10, 0.03), (0.095, 0.10)], 2), 36, crease=60)
+            w.lathe('glaze#a8c8cc', m_.soft([(0.05, 0), (0.10, 0.03), (0.095, 0.10)], 2) + [(0.092, 0.10), (0.095, 0.035), (0.045, 0.006), (0, 0.006)], 36, crease=60) if k == 2 else w.lathe('glaze#a8c8cc', m_.soft([(0.05, 0), (0.10, 0.03), (0.095, 0.10)], 2), 36, crease=60)
     me.register(w, 1.02, '¥300', '#5a8a98'); me.coins(w, 0.68, -0.24, SEA); me.reader(w, 1.36, -0.16)
     me.stand(w, 0.70, 0.10, words('#d8e4e0', [('水をかえる日', 0.07, 0.12, SEA, 800), ('Water day', 0.21, 0.09, SEA, 700), ('昨日', 0.38, 0.26, '#c8401c', 800), ('Yesterday', 0.68, 0.11, '#c8401c', 700), ('毎日 Every day', 0.86, 0.06, SEA, 600)]), wide=0.17, tall=0.24, mat='plate#d8e4e0', turn=10)
     # puddles: this counter never dries

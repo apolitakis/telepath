@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hasTile, islandCrossings, islandFrom, islandTile, tileOf, type IslandAbout, type IslandLists } from '../src/content/island/index.ts';
 import { gapTo, NYCAR, overlap, parkedCars, toLine, type Parked } from '../src/content/island/cars.ts';
-import { allRuns, CYCLE, drivingNear, lightAt, setTraffic, slotsOf } from '../src/content/island/drive.ts';
+import { allRuns, CYCLE, drivingNear, islandStruck, lightAt, setTraffic, slotsOf } from '../src/content/island/drive.ts';
 import { opened } from '../src/landmarks/pack.ts';
 
 const FILE = 'public/manhattan/island.ktx2';
@@ -92,6 +92,12 @@ describe.skipIf(!existsSync(FILE))('the cars of the island', () => {
     expect(crossed).toBeGreaterThan(100);
     expect(ran).toBe(0);
     expect(waited).toBeGreaterThan(100);
+  });
+
+  it('pushes whoever stands in their lane', () => {
+    let hits = 0;
+    for (let t = 0; t < 120; t += 1 / 60) if (islandStruck(t, 300, -0.15, 2992.5)) hits++;
+    expect(hits).toBeGreaterThan(0);
   });
 
   it('says where each is by the clock alone', () => {

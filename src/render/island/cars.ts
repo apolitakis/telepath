@@ -289,8 +289,8 @@ const signalPaint = (): ShaderMaterial => new ShaderMaterial({
 
 /** Where the eyes of `art/props/nysignal.py` are: the middle of each head, and how it is turned. Back to back on the arm, and two on the pole. */
 const HEADS: readonly (readonly [x: number, y: number, turn: number, out: number])[] = [
-  ...[3.45, 6.3].flatMap((x) => [0, 180].map((turn) => [x, 6.02 + (0.08 * (x - 2.4)) / 4.2, turn, 0.29] as const)),
-  [0, 3.72, 90, 0.444], [0, 3.72, -90, 0.444],
+  ...[3.45, 6.3].flatMap((x) => [0, 180].map((turn) => [x, 6.02 + (0.08 * (x - 2.4)) / 4.2, turn, 0.305] as const)),
+  [0, 3.72, 90, 0.458], [0, 3.72, -90, 0.458],
 ];
 const ROUND = 10;
 

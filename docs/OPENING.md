@@ -31,9 +31,11 @@ The third floor of the tower northeast of the crossing, in its southwest corner,
 | `tools/landmarks/towers/flat.ts` | The room itself, built like a landmark: `node tools/landmarks/build.ts flat`, then `node tools/landmarks/game.ts` |
 | `src/content/opening.ts` | Where you wake, who comes, and what the prompts say |
 | `src/app/opening.ts` | The beats above. `tests/opening.test.ts` plays them without a picture |
-| `src/render/flat.ts` | What hangs in the air, and the door |
+| `src/render/flat.ts` | What hangs in the air, the door, and the glass |
+| `tools/landmarks/towers/elsewhere.ts` | The same rooms on another morning. `tools/landmarks/elsewhere.ts` takes the picture in all directions that the glass shows, `public/opening/elsewhere.webp` |
 
 - **Its light is its own.** The tower's light is worked out on two grids, for the street and for the sky deck. The flat brings a third, filled from its own file when the map opens (`lend` in `src/render/light.ts`), and everything that moves in there takes it from that: people, hands and chunks
 - **The tower leaves out the bays** that the hole goes through: `gaps` in `src/render/night-city.ts`. Leaving them out of the shape costs nothing. Asking every pixel of the tower whether it's in a hole would have cost the whole skyline
 - **Its floor has ways of its own** for people to walk: `upstairs` of a `Place`
 - **What hangs in the air needs no new files.** Chair, television, bowls and plant are the ones from the rooms behind windows
+- **The glass shows the same flat, whole, on a sunny morning,** with green trees where the crossing is. It's a window and not a mirror: move, and you look into another corner of that room. That is the secret of the plot, and it hangs in the first room of the game. Nobody says a word about it, and the first Burst puts it out for good. Mako's big scene can come back to it

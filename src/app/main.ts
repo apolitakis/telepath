@@ -1805,7 +1805,9 @@ function show(part: number, paint = true): void {
   const passed = Math.max(0, Math.min(0.1, real - shownAt));
   shownAt = real;
   const { gone } = world.player;
-  health.update(world, pages.open === null && !starting && !demo.on, settings.minimap > 0, passed);
+  // In the opening it shows up with the first hit, and the small map only once you have landed.
+  const mapped = waking === null || waking.beat === 'landed';
+  health.update(world, pages.open === null && !starting && !demo.on && (mapped || world.player.health < 100), settings.minimap > 0 && mapped, passed);
   view.broken = title ? 0 : signal.level(out, world.player.health, real, passed);
   // Without glitches the picture only fades.
   lost.style.opacity = gone && out > 0 && !title ? String(out >= BLACK ? 1 : settings.bend === 0 ? broken(out) : 0) : '0';

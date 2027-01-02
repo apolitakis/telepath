@@ -518,3 +518,8 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Wood, steel and raw concrete, and one color per site:** the light strip on its crane. The rest of the color comes from what hangs on the hook
 - **The load never changes.** Swapping it would pop, and a crane that lifts the same tree forever is funnier
 - **Both ends of the load are open.** One can fall off, and that's the point of riding it
+
+**The glass of the opening,** 2027-01-02
+
+- **Panes of the other world hang in the wrecked room.** They show the same flat whole, by day, with trees where the crossing is. Alex's twist is that magic reaches other dimensions, and here it's in plain sight before anybody has said a word. Undo: empty `GLASS` in `src/render/flat.ts`
+- **The health bar stays away in the opening** until the first hit, since nothing can hurt you before

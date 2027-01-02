@@ -163,6 +163,8 @@ async function onTheOtherMap(): Promise<void> {
   });
   const s = await page.evaluate(() => window.telepath!.stats());
   console.log(`The crossing: ${s.calls} draws, ${(s.triangles / 1e6).toFixed(1)} million triangles`);
+  // A list moved by one once took all of them out, and types, tests and this check were content.
+  if (!(await page.evaluate(() => (window.telepath!.view as unknown as { stage: { lots: object | null } }).stage.lots !== null))) problems.push('crossing: the landmark towers are missing');
   if (s.triangles > MAX_ON_THE_CROSSING) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_ON_THE_CROSSING}`);
   // From the start nothing of a landmark is in view. Up in Floating Garden everything that landmarks are made of is drawn, and its textures are counted.
   await page.evaluate(() => {

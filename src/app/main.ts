@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
 import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, roosts, speaker, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
@@ -19,6 +19,7 @@ import { createWorld, doorAhead, eyesOf, postAhead, prizeAhead, shutTo, standAhe
 import { beginRace, blips, markerNear, medal, racing, type Trial } from '../sim/race.ts';
 import { POSES, type Pose } from '../render/hands.ts';
 import { View, type Eyes } from '../render/view.ts';
+import { MANNERS } from '../render/sparks.ts';
 import { h } from '../ui/dom.ts';
 import { fit, ui } from '../ui/fit.ts';
 import { Sound } from '../audio/index.ts';
@@ -48,7 +49,7 @@ import { readOptions } from './options.ts';
 import { Pace } from './pace.ts';
 import { TimeTrials } from './trials.ts';
 import { Keepsakes } from './keepsakes.ts';
-import { Story } from './story.ts';
+import { DRAWER, Story } from './story.ts';
 import { EXTRA, extraTip, foundIn, KIND_COLOR, POWER, powerName, powerTip, STAT, statTip } from '../content/growing.ts';
 import { keepsakes, rides } from '../content/keepsakes.ts';
 import { EXTRAS, HALFWAY, POWER_IDS, POWERS, powerLevel, STATS, tally, toNext, TOP, type Strength } from '../sim/growth.ts';
@@ -374,11 +375,18 @@ story.onLine = (speech) => {
   const { x, z } = world.player;
   caller.say(speech, settings.subtitles > 0);
   sound.say(speech, world.place.speaker ? polesNear(x, z) : []);
+  if (speech.id === 'drawer.1.1') yours();
 };
 story.onQuiet = () => {
   caller.quiet();
   sound.hangUp();
 };
+/** Your own color comes out of the drawer. */
+function yours(): void {
+  const at = new Vector3(DRAWER.x, DRAWER.y, DRAWER.z + 0.5), color = new Color(0xff2fd0);
+  view.sparks.burst(at, 260, color, MANNERS.plain, DRAWER.y - 1.75, { speed: 1.6, way: new Vector3(0, 0.3, 1), round: 0.5 });
+  view.sparks.ring(at, 90, color, MANNERS.plain, DRAWER.y - 1.75, 5);
+}
 /** A frame of it, in your own time. Behind a menu they wait. */
 function calls(dt: number, running: boolean): void {
   const may = running && callable();

@@ -27,6 +27,7 @@ import { everywhere, lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
 import { NightCity } from './night-city.ts';
+import { ROOM_PROPS } from './rooms/index.ts';
 import { farBoxes } from '../content/mile/index.ts';
 import { mile } from '../content/mile/index.ts';
 import { loadThings, Props, thing } from './things.ts';
@@ -245,7 +246,7 @@ export class View {
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople() : null,
-      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
+      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, ROOM_PROPS), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
       area.mile ? loadLetters() : null,
@@ -384,6 +385,7 @@ export class View {
     renderer.compile(this.scene, camera);
     this.scene.remove(...early);
     renderer.compile(this.handScene, this.handCamera);
+    const rooms = this.night && this.settings.rooms > 0 && stage.city ? stage.city.rooms.warm(renderer, camera) : [];
     renderer.setRenderTarget(null);
     if (!calmly) return;
     // The card's driver builds shaders beside the page, and says which are done.
@@ -394,7 +396,7 @@ export class View {
       if (ready === programs.length) break;
       await rest(50);
     }
-    const all = [...texturesOf([this.scene, this.handScene])];
+    const all = [...texturesOf([this.scene, this.handScene, ...rooms])];
     let since = performance.now();
     for (const [i, t] of all.entries()) {
       renderer.initTexture(t);
@@ -569,6 +571,8 @@ export class View {
     // Cars come and go by the rules' own clock, since those that have landed are solid.
     const now = world.sky + (world.tick + part) * DT;
     stage.city?.level(this.settings.towers);
+    stage.city?.rooms.level(this.settings.rooms);
+    stage.city?.rooms.off();
     stage.city?.update(seconds);
     // Smog lies on the ground. Seen from above, less of it is in the way.
     if (stage.area.mile) everywhere.thick.value = this.sun.thick * smog(eyes.y);
@@ -591,6 +595,7 @@ export class View {
       stage.city!.traffic.update(now, this.camera.position, this.seen, this.wet.y, this.settings.traffic);
       stage.city!.stream?.update(this.camera.position, this.seen, this.wet.y, this.settings.things, shared.time.value);
       this.soak();
+      stage.city!.rooms.draw(this.renderer, this.camera, this.finish.frame.width, this.finish.frame.height);
     }
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
   }

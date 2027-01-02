@@ -1,5 +1,5 @@
 import { mileUniforms } from '../../../render/mile-light.ts';
-import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, type BufferGeometry, type Frustum, type IUniform, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { takeAround } from '../../../render/faces.ts';
 import { cloudedSky } from './air.ts';
 import { Cells, Copies, MOST_GLOWS, type CellSet, type Glow, type Wall } from './cells.ts';
@@ -8,7 +8,7 @@ import { CORNERS, dressHouse, HOUSE_SIZE } from './facades.ts';
 import { dressFront, PARTS, type Make } from './fronts.ts';
 import { base, windowGlass, Windows, type Front } from './glass.ts';
 import { dice, Kit } from './kit.ts';
-import { built, chamfer, rect, stackOf, TOWER_PLANS, wings, type Built, type P2, type Thing } from '../../../content/mile/tower.ts';
+import { built, chamfer, makeOf, makeOfBlock, makeOfHouse, rect, stackOf, TOWER_PLANS, wings, type Built, type P2, type Thing } from '../../../content/mile/tower.ts';
 import { facadeOf, type HouseMake } from '../../../content/city/facade.ts';
 import type { House } from '../../../content/mile/plan.ts';
 import { roofThing } from './roofs.ts';
@@ -63,6 +63,9 @@ const BLACK: Style = { make: 'black', bay: 1.5, floor: 4.1, kind: 0, awake: 0.26
 const BANDS: Style = { make: 'bands', bay: 2, floor: 4.2, kind: 0, awake: 0.5, wall: 0x3a3530, post: [2, 0.4, 0.2], slab: [1, 0.6, 0.5], metal: 0x4b4640 };
 const FLATS: Style = { make: 'flats', bay: 3.1, floor: 2.95, kind: 1, awake: 0.36, wall: 0x8d8778, post: [3, 0.5, 0.35], slab: [1, 0.06, 0.12], metal: 0x857f72 };
 const SLABS: Style = { make: 'slabs', bay: 2.6, floor: 3, kind: 3, awake: 0.4, wall: 0x6f7674, post: [2, 0.25, 0.25], slab: [1, 0.9, 0.18], metal: 0x8b8b86 };
+
+const STYLES: Readonly<Record<Make, Style>> = { fine: FINE, heavy: HEAVY, black: BLACK, bands: BANDS, flats: FLATS, slabs: SLABS };
+
 /** Closed outlines go counterclockwise from above when x is right and z comes toward you. */
 const round = (w: number, d: number, sides: number): P2[] => Array.from({ length: sides }, (_, i): P2 => [Math.sin(((i + 0.5) / sides) * Math.PI * 2) * w, Math.cos(((i + 0.5) / sides) * Math.PI * 2) * d]);
 const scaled = (o: readonly P2[], k: number): P2[] => o.map(([x, z]): P2 => [x * k, z * k]);
@@ -161,7 +164,8 @@ export class Builder {
     const [w, d] = [(h.x1 - h.x0) / 2, (h.z1 - h.z0) / 2];
     const o = rect(w, d);
     const pick = <T>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)];
-    const s = pick({ old: [FLATS, SLABS, FLATS], homes: [FLATS, SLABS, BANDS, HEAVY], money: [FINE, HEAVY, BANDS, BLACK], works: [HEAVY, FLATS, BANDS] }[h.quarter]);
+    const s = STYLES[makeOfHouse(h.quarter, h.seed)];
+    rnd();
     const wall = s.kind ? pick([0x8d8778, 0x7f8a86, 0x92806f, 0x76798a, 0x8a6a58, 0x6d7468]) : s.wall;
     const style: Style = { ...s, wall, awake: h.quarter === 'works' ? 0.16 : s.awake };
     // North, east, south and west, as the outline runs: south first.
@@ -408,6 +412,8 @@ export class Builder {
     const mast = 10 + rnd() * 34;
     const id = t.seed * 7;
     const shop = { ...HEAVY, awake: 0.75 };
+    // The rules know from the same numbers how far its front stands out.
+    const front = STYLES[makeOf(own, plan)];
     kit.pen.dirt = 0.6;
     const whole = (o: readonly P2[], a: number, b: number, s: Style, k = 0): void => this.shaft(o, o, a, b, s, id + k, detail);
     const foot = (high: number): void => {
@@ -416,13 +422,15 @@ export class Builder {
     };
     if (plan === 'homes') {
       foot(16);
-      const s = rnd() > 0.5 ? FLATS : SLABS;
+      const s = front;
+      rnd();
       const o = wings(w, d, 0.45);
       whole(o, ground + 16, top, { ...s, wall: [0x8d8778, 0x7f8a86, 0x92806f, 0x76798a][Math.floor(rnd() * 4)] });
       this.lid(o, top);
       if (loud > 0.6 && !t.bare) this.name(id, 3, 0, top - 4, d + 0.6, 5, hue, 9, true);
     } else if (plan === 'stepped') {
-      const s = rnd() > 0.4 ? HEAVY : BANDS;
+      const s = front;
+      rnd();
       const cuts: [number, number, number][] = [[0, 0.42, 1], [0.42, 0.72, 0.82], [0.72, 0.9, 0.62], [0.9, 1, 0.4]];
       for (const [i, [a, b, k]] of cuts.entries()) {
         const o = chamfer(w * k, d * k, Math.min(w, d) * 0.12);
@@ -433,14 +441,16 @@ export class Builder {
       }
     } else if (plan === 'drum') {
       const o = round(w, d, 24);
-      whole(o, ground, top, rnd() > 0.5 ? BANDS : FINE);
+      whole(o, ground, top, front);
+      rnd();
       this.lid(o, top);
       const crown = scaled(o, 0.8);
       this.shaft(crown, crown, top, top + 9, { ...FINE, awake: 1 }, id + 5, 0);
       this.lid(crown, top + 9);
       if (loud > 0.3) this.halo(o, top + 0.6, hue, 12);
     } else if (plan === 'twins') {
-      const s = rnd() > 0.5 ? FINE : BLACK;
+      const s = front;
+      rnd();
       for (const [side, k] of [[-1, 1], [1, 0.9]] as const) {
         kit.put(side * w * 0.58, 0, 0, 0, () => {
           this.moved(side * w * 0.58, () => whole(rect(w * 0.42, d), ground, at(k), s, side));
@@ -471,7 +481,7 @@ export class Builder {
       stackOf(own).forEach((q, i) => {
         const o = rect(q.w, q.d);
         kit.put(q.x, 0, q.z, 0, () => {
-          this.moved(q.x, () => whole(o, q.y0 + 2.5, q.y1, [FINE, HEAVY, SLABS, BLACK][q.style], i + 1), q.z);
+          this.moved(q.x, () => whole(o, q.y0 + 2.5, q.y1, STYLES[makeOfBlock(q)], i + 1), q.z);
           this.lid(o, q.y1);
           this.lid(o, q.y0 + 2.5, 0x2a2a2a, true);
           if (this.far) kit.use('concrete', 0x232528).box(-q.w * 0.8, q.y0, -q.d * 0.8, q.w * 0.8, q.y0 + 2.5, q.d * 0.8, 0);
@@ -481,7 +491,8 @@ export class Builder {
     } else {
       const frame = plan === 'frame';
       const o = frame ? rect(w, d) : chamfer(w, d, Math.min(w, d) * 0.18);
-      const s = frame ? BLACK : [FINE, BANDS, HEAVY][Math.floor(rnd() * 3)];
+      const s = front;
+      if (!frame) rnd();
       whole(o, ground, at(0.94), s);
       if (frame && this.far) {
         // Its bones are outside: crossed braces eight floors high.
@@ -569,6 +580,8 @@ export interface More {
   houses?: readonly House[];
   /** Builds the details of a house only when somebody comes near it, as a city needs that is larger than one can see. */
   grows?: boolean;
+  /** Hears of every new mesh of windows, for whoever furnishes rooms behind them. What it gives back runs when they go. */
+  walls?: (windows: BufferGeometry) => () => void;
 }
 /** Something that gets its details when you are near: its ball, its outline in the large mesh, and what stands there instead of it. */
 interface Plot { x: number; y: number; z: number; r: number; make: () => void; from: number; many: number; now: { fine: Mesh | null; cells: CellSet } | null }
@@ -640,10 +653,11 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
     [b.windows, b.kit, b.rough] = [new Windows(), new Kit(), new Kit()];
     return { plots, meshes, cells, show, b };
   }
-  const settle = (q: Quarter): void => {
+  const settle = (q: Quarter): (() => void) | undefined => {
     quarters.add(q);
     if (q.meshes.length) object.add(...q.meshes);
     copies.add(q.cells);
+    return more.walls?.(q.meshes[0].geometry);
   };
   const raised = raise(towers, more.houses ?? [], !!more.grows);
   for (let step = raised.next(); ; step = raised.next()) if (step.done) { settle(step.value); break; }
@@ -725,9 +739,10 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
     sums: () => copies.sums,
     *add(some, houses) {
       const q = yield* raise(some, houses, true);
-      settle(q);
+      const forget = settle(q);
       fresh = true;
       return () => {
+        forget?.();
         quarters.delete(q);
         for (const p of q.plots) if (p.now) end(p, q);
         wanted = wanted.filter(([, o]) => o !== q);

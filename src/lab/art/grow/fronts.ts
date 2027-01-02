@@ -2,9 +2,10 @@ import type { Cells, Part, Wall } from './cells.ts';
 import { cage, cooler, laundry } from './housing.ts';
 import { HOUSE_PARTS } from './facades.ts';
 import { dice, plain, type Kit } from './kit.ts';
+import type { Make } from '../../../content/mile/tower.ts';
 
 /** How a tower's front is made. Each has a shape of its own for one bay of one floor, drawn in `PARTS`. */
-export type Make = 'fine' | 'heavy' | 'black' | 'bands' | 'flats' | 'slabs';
+export type { Make };
 /** The size each was drawn for. Towers stretch them a little so that they come out even. */
 export const SIZE: Record<Make, [bay: number, floor: number]> = { fine: [1.5, 4], heavy: [3, 3.9], black: [1.5, 4.1], bands: [2, 4.2], flats: [3.1, 2.95], slabs: [2.6, 3] };
 

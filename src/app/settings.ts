@@ -58,6 +58,7 @@ export const SETTINGS = {
   color: { label: 'Restored Color', group: 'Video', levels: OFF_HIGH, start: 2, tip: 'How much color and light returns to places your powers hit.' },
   things: { label: 'Prop Draw Distance', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which small props appear.' },
   towers: { label: 'Building Detail', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which balconies, frames and pipes are modeled.' },
+  rooms: { label: 'Building Interiors', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Distance at which rooms behind windows are modeled. Low keeps them flat.' },
   crowd: { label: 'Crowd Density', group: 'Video', levels: LOW_HIGH, start: 1, tip: 'Number of people on the streets. Applies after a restart.' },
   traffic: { label: 'Traffic Density', group: 'Video', levels: LOW_HIGH, start: 2, tip: 'Number of flying cars and the distance at which they are detailed.' },
   fps: { label: 'FPS Counter', group: 'Video', levels: ['Off', 'On', 'Detailed'], start: 1, tip: 'Shows the frame rate in the top right corner.' },

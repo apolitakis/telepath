@@ -4,7 +4,7 @@ import type { Group } from '../content/mile/index.ts';
 import { Chart, GROUP_IDS, KINDS, type Found, type Here, type Pin } from './chart.ts';
 import { h } from './dom.ts';
 
-const [NEAR, WIDE] = [14, 0.1];
+const [NEAR, WIDE] = [14, 0.085];
 /** What the list calls the markers of the time trials, and their color there. */
 const TRIALS = { name: 'Time Trials', color: '#efece3' };
 

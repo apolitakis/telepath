@@ -110,7 +110,7 @@ export function wrap(model: Buffer): Buffer {
 }
 
 /** Models that no map shows. Take one off this list when a map gets it. */
-const IDLE = /^(?:desk|turnstile|umbrella)(?:-far)?\.glb$/;
+const IDLE = /^(?:turnstile|umbrella)(?:-far)?\.glb$/;
 
 /** The same light, to the last bit, in whichever way of guessing packs best. */
 export function packLight(file: Buffer): Uint8Array {

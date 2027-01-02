@@ -173,6 +173,8 @@ export class Space {
     let best = far;
     let found: Box | null = null;
     let axis = 0;
+    // Which way a side at an angle looks: the one just tried, and the one that was hit.
+    let [sx, sz, fx, fz] = [0, 0, 0, 0];
     const test = (b: Box): void => {
       let lo = 0;
       let hi = best;
@@ -195,10 +197,33 @@ export class Space {
         hi = Math.min(hi, Math.max(p, q));
         if (lo >= hi) return;
       }
+      if (b.plan) {
+        // The sides that stand at an angle cut the line shorter still.
+        const q = b.plan, turn = way(q);
+        for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) {
+          const [ex, ez] = [q[i] - q[j], q[i + 1] - q[j + 1]];
+          const l = length(ex, ez);
+          const [ux, uz] = [(ez / l) * turn, (-ex / l) * turn];
+          const [off, into] = [(x - q[j]) * ux + (z - q[j + 1]) * uz, dx * ux + dz * uz];
+          if (Math.abs(into) < 1e-9) {
+            if (off >= 0) return;
+            continue;
+          }
+          const t = -off / into;
+          if (into > 0) hi = Math.min(hi, t);
+          else if (t > lo) {
+            lo = t;
+            a = 3;
+            [sx, sz] = [ux, uz];
+          }
+          if (lo >= hi) return;
+        }
+      }
       if (lo <= 0 || lo >= best) return;
       best = lo;
       found = b;
       axis = a;
+      [fx, fz] = [sx, sz];
     };
     const solid = (b: Box): void => { if (!(throughClear && b.clear)) test(b); };
     for (const g of this.grids) g.along(x, z, dx, dz, () => best, solid);
@@ -206,7 +231,7 @@ export class Space {
     if (!throughClear) for (const b of this.movers) test(b);
     if (!found) return null;
     const side = (k: number, d: number): number => (axis === k ? -Math.sign(d) : 0);
-    return { t: best, nx: side(0, dx), ny: side(1, dy), nz: side(2, dz), box: found };
+    return axis === 3 ? { t: best, nx: fx, ny: 0, nz: fz, box: found } : { t: best, nx: side(0, dx), ny: side(1, dy), nz: side(2, dz), box: found };
   }
 
   /** Whether nothing solid lies between two points. */
@@ -224,8 +249,33 @@ function gridOf(far: readonly Box[]): Grid {
   return g;
 }
 
+/** 1 or -1: which way round an outline goes. */
+function way(q: readonly number[]): number {
+  return (q[2] - q[0]) * (q[5] - q[3]) - (q[3] - q[1]) * (q[4] - q[2]) > 0 ? 1 : -1;
+}
+
+/** The place on an outline that is closest to a point, kept in `edge`. Gives back whether the point is inside. */
+export const edge = { x: 0, z: 0 };
+export function rim(q: readonly number[], x: number, z: number): boolean {
+  const turn = way(q);
+  let inside = true;
+  let best = Infinity;
+  for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) {
+    const [ex, ez, px, pz] = [q[i] - q[j], q[i + 1] - q[j + 1], x - q[j], z - q[j + 1]];
+    if ((ez * px - ex * pz) * turn > 0) inside = false;
+    const t = Math.max(0, Math.min(1, (px * ex + pz * ez) / (ex * ex + ez * ez)));
+    const [dx, dz] = [px - ex * t, pz - ez * t];
+    if (dx * dx + dz * dz >= best) continue;
+    best = dx * dx + dz * dz;
+    edge.x = q[j] + ex * t;
+    edge.z = q[j + 1] + ez * t;
+  }
+  return inside;
+}
+
 /** Squared distance from a point to a box, seen from above. */
 function gap2(b: Box, x: number, z: number): number {
+  if (b.plan) return rim(b.plan, x, z) ? 0 : (x - edge.x) * (x - edge.x) + (z - edge.z) * (z - edge.z);
   const dx = x < b.x0 ? b.x0 - x : x > b.x1 ? x - b.x1 : 0;
   const dz = z < b.z0 ? b.z0 - z : z > b.z1 ? z - b.z1 : 0;
   return dx * dx + dz * dz;
@@ -290,12 +340,21 @@ export function pushOut(space: Space, b: Body, reach: number): void {
     let [px, pz] = [0, 0];
     for (const w of space.around(b.x - b.r, b.z - b.r, b.x + b.r, b.z + b.r)) {
       if (w.y1 <= b.y + reach || w.y0 >= b.y + b.h - EPS) continue;
-      const qx = Math.max(w.x0, Math.min(b.x, w.x1));
-      const qz = Math.max(w.z0, Math.min(b.z, w.z1));
+      const within = w.plan ? rim(w.plan, b.x, b.z) : false;
+      const qx = w.plan ? edge.x : Math.max(w.x0, Math.min(b.x, w.x1));
+      const qz = w.plan ? edge.z : Math.max(w.z0, Math.min(b.z, w.z1));
       const dx = b.x - qx;
       const dz = b.z - qz;
       const l = Math.sqrt(dx * dx + dz * dz);
-      if (l > EPS) {
+      if (within) {
+        // Out through the side it is closest to, and then as far as it is wide.
+        const deep = l + b.r;
+        if (deep > deepest && l > 1e-9) {
+          deepest = deep;
+          px = (-dx / l) * deep;
+          pz = (-dz / l) * deep;
+        }
+      } else if (l > EPS) {
         const deep = b.r - l;
         if (deep > deepest) {
           deepest = deep;

@@ -9,13 +9,14 @@ import type { Ground } from './craters.ts';
 import { GRAIN } from './grain.ts';
 import { mileGround } from './block.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
-import { CityLight } from './mile-light.ts';
+import { CityLight, mileUniforms } from './mile-light.ts';
 import { CityStream } from './city-stream.ts';
 import { FarCity } from './far-city.ts';
 import { MileStreets } from './mile-streets.ts';
 import { growSignage } from './signage.ts';
 import { glowOf, TOWER_PHOTOS } from './night-towers.ts';
 import { RIPPLES, rings } from './ripples.ts';
+import { Rooms } from './rooms/index.ts';
 import { steam } from './street-life.ts';
 import { Traffic } from './traffic.ts';
 
@@ -26,6 +27,8 @@ export class NightCity {
   readonly shapes: readonly BufferGeometry[];
   /** How much of the towers is built: 0 plain, 1 usual, 2 everything. */
   readonly level: (much: number) => void;
+  /** The furnished rooms behind the windows near you. */
+  readonly rooms: Rooms;
   private readonly nothing = new WebGLCubeRenderTarget(1).texture;
   private readonly mirrors: (renderer: WebGLRenderer, scene: Scene, side: number, face?: number) => Texture;
   /** Brings out the edges of the towers around `eye`: only of what is `seen`, if that is known. */
@@ -48,7 +51,8 @@ export class NightCity {
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
     const around = area.mile ? mile() : null;
     const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? [])] : area.towers;
-    const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? 1 : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around });
+    this.rooms = new Rooms({ ...mileUniforms });
+    const city = growCity(renderer, towers.map((t) => ({ x: t.x, z: t.z, wide: t.w, deep: t.d, high: t.h, seed: t.seed, y: t.y ?? -3, plan: t.plan, bare: t.bare, detail: around ? 1 : away(t.x, t.z) < 135 ? 2 : away(t.x, t.z) < 330 ? 1 : 0 })), true, { photos: TOWER_PHOTOS, glows, houses: around?.houses, grows: !!around, walls: this.rooms.add.bind(this.rooms) });
     this.level = city.level;
     this.shapes = city.object.children.slice(0, 3).map((m) => (m as Mesh).geometry);
     this.look = city.look;

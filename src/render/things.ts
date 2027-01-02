@@ -29,10 +29,10 @@ const parts = new Map<string, Part[]>();
 const coming = new Map<string, Promise<void>>();
 
 /** Gets every file the night needs. What each is made of stays here for whoever holds one, like a gun. */
-export async function loadThings(props: readonly Prop[]): Promise<void> {
+export async function loadThings(props: readonly Prop[], more: readonly string[] = []): Promise<void> {
   const loader = modelLoader();
   const from = new URL('props/', document.baseURI).href;
-  const files = [...new Set([...props.map((p) => p.file), ...WALLS])].flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f]));
+  const files = [...new Set([...props.map((p) => p.file), ...WALLS, ...more])].flatMap((f) => (LIGHT.has(f) ? [f, `${f}-far`] : [f]));
   await Promise.all(files.map((file) => {
     if (!coming.has(file)) coming.set(file, (async () => {
       try {
@@ -67,6 +67,25 @@ function lighter(list: readonly Part[], share: number, off: number): Part[] {
     out.setIndex(new BufferAttribute(fewer, 1));
     return { shape: out, material };
   });
+}
+
+/** Its types don't know the last argument yet. */
+type Simplify = (index: Uint32Array, places: Float32Array, stride: number, want: number, off: number, how: readonly string[]) => [Uint32Array, number];
+/** Lighter than the lightest, for rooms that hold dozens of the same shelf. Its pictures still sit right. */
+export function smallOf(file: string): readonly Part[] {
+  const had = parts.get(`${file}-small`);
+  if (had) return had;
+  // It may let go of small loose pieces, and of seams where nobody can see them any more.
+  const made = (parts.get(`${file}-tiny`) ?? []).map(({ shape, material }) => {
+    const index = Uint32Array.from(shape.index!.array);
+    const [fewer] = (MeshoptSimplifier.simplify as Simplify)(index, shape.getAttribute('position').array as Float32Array, 3, Math.min(index.length, index.length > 30000 ? 4800 : 1800), 0.03, ['Permissive', 'Prune']);
+    const out = new BufferGeometry();
+    for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
+    out.setIndex(new BufferAttribute(fewer, 1));
+    return { shape: out, material };
+  });
+  parts.set(`${file}-small`, made);
+  return made;
 }
 
 /** Meters from which on a thing in the mile is only a few hundred triangles, whatever they cost its shape. */

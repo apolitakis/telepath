@@ -7,7 +7,7 @@ import { OWN } from './tools.ts';
 // Curtain walls of the 1990s to the 2020s: floor to floor glass in units, with fine fins, machine floors behind louvers and a crown of glass.
 const SIZE: Manner['size'] = [1.5, 4], [B, F] = SIZE;
 const ALU = 0xbac2c8, HIGH = 9.5, CROWN = 4.2;
-const GLASS_COLORS = [0x47678e, 0x74858e, 0x35506e, 0x848e96, 0x4c7678, 0x55687e];
+const GLASS_COLORS = [0x5f6c7a, 0x7a858b, 0x4c5864, 0x878e93, 0x5f7374, 0x5e6873];
 
 export const glasstower: Manner = {
   size: SIZE, glass: [0, 0, 1, 1], like: 0, awake: 0.4, bare: 'concrete', corner: ['glasstowerCorner', 0.14], glazed: true,

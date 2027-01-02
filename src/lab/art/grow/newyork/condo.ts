@@ -26,7 +26,7 @@ const grid = (skin: 'brick' | 'enamel', wide: number, out: number): Part => ({
 
 export const condo: Manner = {
   size: SIZE, glass: [0.015, 0.06, 0.985, 0.98], like: 1, awake: 0.42, bare: 'concrete', corner: ['condoCorner', 0.25], glazed: true,
-  walls: ({ seed }) => [0x668092, 0x728480, 0x566c86, 0x808a90][seed % 4],
+  walls: ({ seed }) => [0x6c7a84, 0x737f7c, 0x5f6b78, 0x80878b][seed % 4],
   paints: [SLAB],
   parts: {
     condoBrick: grid('brick', 0.7, 0.3),

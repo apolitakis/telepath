@@ -79,7 +79,11 @@ def sprig(color, shape, rng):
 def bark(name, side):
     """The scanned bark and its relief. It repeats, about a meter each way."""
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'bark')
-    return {k: Image.open(f'{here}/{name}{end}.jpg').convert('RGB').resize((side, side), Image.LANCZOS) for k, end in (('color', ''), ('normal', '_n'))}
+    out = {k: Image.open(f'{here}/{name}{end}.jpg').convert('RGB').resize((side, side), Image.LANCZOS) for k, end in (('color', ''), ('normal', '_n'))}
+    # City trees are grayer and darker than what was scanned in the sun.
+    c = np.asarray(out['color'], float)
+    out['color'] = Image.fromarray(((c * 0.55 + c.mean(2, keepdims=True) * 0.45) * 0.62).astype(np.uint8))
+    return out
 
 
 def atlas(kind, rng):

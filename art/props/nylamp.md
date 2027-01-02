@@ -5,4 +5,4 @@
 - **Built and mounted:** anchor plate on four bolts, cast base with a hand-hole door, arm clamped at two collars with a stay below
 - **Wears at:** stickers and torn bills at hand height, road salt and rust at the foot, parking rules strapped on at 2.6 m
 - **Photos:** none could be opened from the cloud machine, so sizes and wear are from memory of the real thing
-- **Still wrong:**
+- **Still wrong:** the pole reads pale and flat in hard sun, and the head is small from under it

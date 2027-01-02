@@ -2,6 +2,7 @@ import { Color, Group, Matrix4, Quaternion, Vector3, type Frustum, type Mesh, ty
 import type { Area } from '../../content/area.ts';
 import { hasTile, islandTile, islandTilesAll, LONG, TILE, tileOf, WIDE, X0, Z0, type IslandTile } from '../../content/island/index.ts';
 import { marksOf } from '../../content/island/marks.ts';
+import { signsOf } from '../../content/island/signs.ts';
 import type { Lamp } from '../../content/mile/index.ts';
 import type { City } from '../../lab/art/grow/city.ts';
 import { piecePaint } from '../block.ts';
@@ -12,6 +13,7 @@ import { Scatter } from '../things.ts';
 import { FarIsland } from './far.ts';
 import { groundMesh, marksMesh } from './ground.ts';
 import { otherOf } from './house.ts';
+import { signsMesh } from './signs.ts';
 
 /** How far off a tile is built for real, by the setting for small things, in meters from its edge. It goes when you are this much farther. */
 const NEAR = [220, 360, 700], LATE = 180;
@@ -184,6 +186,9 @@ export class IslandStream {
     yield;
     meshes.push(marksMesh(marksOf(i, j), this.marks));
     yield;
+    const signs = signsMesh(signsOf(t));
+    if (signs) meshes.push(signs.mesh);
+    yield;
     const cells = new Map<string, { file: string; turn: Matrix4 }[]>(), up = new Vector3(0, 1, 0);
     for (const p of t.props) {
       const key = `${Math.floor(p.at[0] / CELL)} ${Math.floor(p.at[2] / CELL)}`;
@@ -197,6 +202,7 @@ export class IslandStream {
     const heaps = [...cells.values()].map((list) => this.scatter.add(list));
     this.group.add(...meshes);
     undo.push(walls, () => {
+      signs?.gone();
       for (const h of heaps) this.scatter.remove(h);
       for (const m of meshes) {
         this.group.remove(m);

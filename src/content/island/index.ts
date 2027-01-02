@@ -96,10 +96,12 @@ export const islandTilesAll = (): [i: number, j: number][] => [...all().tiles.ke
 
 /** What stands there, by the file of its model. What has no model yet is left out. */
 const FILES: Record<string, string> = {
-  tree: 'tree', parktree: 'oldtree', lamp: 'nylamp', signal: 'signal', hydrant: 'hydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'bin', busstop: 'busstop', bollard: 'bollard',
+  tree: 'tree', parktree: 'oldtree', lamp: 'nylamp', signal: 'nysignal', hydrant: 'hydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'bin', busstop: 'busstop', bollard: 'bollard',
   shelter: 'shelter', postbox: 'postbox', booth: 'booth', charger: 'charger', newsboxes: 'newsboxes', vending: 'vending',
 };
-export const ISLAND_PROPS = [...new Set(Object.values(FILES))];
+export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr'])];
+/** A signal whose arm reaches along the avenues' way stands over a side street, and shows red while the avenue has green. */
+const signalOf = (turn: number): string => (Math.abs(Math.sin((turn * Math.PI) / 180)) > 0.7 ? 'nysignalr' : 'nysignal');
 const LAMP = 0xffc98a;
 /** Where the light of `nylamp` is, as art/props/nylamp.py has it: along the arm, and how high. */
 const LAMP_HEAD = [2.35, 8.84] as const;
@@ -133,7 +135,7 @@ function unpack(i: number, j: number, t: number): IslandTile {
   for (let q = from(4); q < next(4); q++) {
     const [kind, x, z, turn, size] = l.things.subarray(q * LONG_OF.things, (q + 1) * LONG_OF.things), what = about.things[kind], file = FILES[what];
     if (what === 'lamp') lamps.push({ x: x * STEP, z: z * STEP, turn, color: LAMP, head: LAMP_HEAD });
-    if (file) props.push({ file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
+    if (file) props.push({ file: what === 'signal' ? signalOf(turn) : file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
   }
   return { i, j, x0: X0 + i * TILE, z0: Z0 + j * TILE, x1: X0 + (i + 1) * TILE, z1: Z0 + (j + 1) * TILE, pieces, houses, props, lamps };
 

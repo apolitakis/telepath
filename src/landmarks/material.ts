@@ -193,8 +193,8 @@ export function solid(uniforms: Record<string, IUniform>, how: { copied?: boolea
       uniform sampler2DArray surfColor, surfNormal; uniform sampler2D signs;
       ${tables()}
       ${DOES}
-      /** Neon outside sleeps like the rest of the city's. Inside, everything has its own color from the start. */
-      vec3 outside(vec3 c) { return dull.x <= 0.0 ? c : mix(wakeLoud(c, vOwn), c, indoors(vWorld)); }
+      /** Neon outside sleeps like the rest of the city's. Inside, everything has its own color from the start, also right at the walls. */
+      vec3 outside(vec3 c) { return dull.x <= 0.0 ? c : mix(wakeLoud(c, vOwn), c, min(indoors(vWorld) * 1.2, 1.0)); }
       /** Waves for water: how the surface leans. */
       vec2 waves(vec2 p, float t) {
         vec2 a = vec2(grad(p * 1.3 + t * vec2(0.21, 0.13), ivec2(4096), 3), grad(p * 1.3 + 31.7 - t * vec2(0.17, 0.2), ivec2(4096), 7));

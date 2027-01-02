@@ -70,7 +70,7 @@ One version of it holds 256 MiB, all files together, and refuses a publish that 
 - `IDLE` in `tools/pack.ts` leaves out models that no map shows
 - Nearly all pictures in models are AVIF. The cars that fly and the trees still have WebP, for about 2 MB. Walls and ground are AVIF too, two pictures in one model file without shapes (`tools/surfaces.py`), since the page refuses AVIF files of their own. That saved 8 MB
 - Corners in models go by steps of an eighth of a millimeter (`COARSE` in `tools/pack.ts`), except in hands and guns. Before that it was a sixteenth, which took 3 MB more
-- Next, when it's full again: the page's assets have 1 GB of their own and take pictures. Nobody has seen yet whether the game may read them into a texture there, so keep small copies as a fallback
+- Next, when it's full again: the page's assets have 1 GB of their own. They take `.webp`, `.glb`, `.jpg` and `.png`, and no `.avif`, `.ktx2` or `.flac`. Nobody knows yet whether the game may read them there, so `src/app/probe.ts` asks once while Alex plays and leaves the answer in `play/store` in the page's database. Until then, count on the page's own files only
 
 ## Not verified
 

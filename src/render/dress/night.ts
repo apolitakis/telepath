@@ -528,6 +528,15 @@ function alleys(s: Shape): void {
   // Pipes that cross the alleys overhead.
   for (const [z, y] of [[-12.4, 4.9], [-21.4, 6.2]]) s.tube([[-14, y, z], [-8, y, z]], 0.08, RUST, 8);
   s.tube([[14, 6.4, -12], [18, 6.4, -12]], 0.1, RUST, 8);
+  // The back of the Memory Bank, which nobody has painted for visitors: pipes, power, coolers, and what people paste on it.
+  for (const x of [0.6, 9.2, 13.5]) for (let k = 0; k < 3; k++) s.put([x, k * 3 - 0.3, -26], [0, 180, 0], 1, () => s.thing('downpipe'));
+  for (let x = -2.2; x < 13; x += 3) s.put([x, 3.55, -26], [0, 180, 0], 1, () => s.thing('cables'));
+  for (const [x, y] of [[8.4, 2.95], [7.2, 2.95], [12.6, 3], [-1, 4.8], [4.2, 5]]) s.put([x, y, -26], [0, 180, 0], 1, () => cooler(s, r.next()));
+  for (const x of [1.3, 1.6, 1.9]) s.tube([[x - 0.1, 2, -26.03], [x - 0.1, 3.5, -26.03]], 0.014, STEEL, 6);
+  s.box(-5.03, 2.67, -26.34, -4.97, 2.73, -26, DARK, 0.01);
+  posters(s, [6.3, 1.65, -26], 180, 5, 2);
+  posters(s, [11.3, 1.6, -26], 180, 4, 7);
+  posters(s, [-6.9, 1.7, -26], 180, 1, 0);
 }
 
 /** Cables between the houses, black against the smog. */

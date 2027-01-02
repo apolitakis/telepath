@@ -359,6 +359,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **The terrace beside the noodle bar is where the evening goes on.** Three tables stood in the dark there. Now it has a bar, a drum kit with amplifiers, a street musician's things, and bulbs and red lanterns on three cords. All of it was already made for the crossing, so it cost the private page nothing. The window to the kitchen stays free, since it's a way in
 - **The noodle kitchen has things on its walls:** orders over the window, bottles, two fans, and a fridge, another shelf and vegetables below
 - **Models are packed in steps of an eighth of a millimeter, not a sixteenth.** The garden put the page 2.4 MB over its limit, and this made room without taking anything away. Hands and guns keep the fine steps, since they're held up close
+- **Behind the Memory Bank is where its goods go when nobody asks.** In front it buys and sells. At the back stands a pallet with jars of them, labeled "Lies" and "Promises", a sign says RETURNS, and across from it somebody's table offers to guess your thoughts, with nobody at it. All of it was made already for the crossing. Only the sign and the light are new
 
 ## 2 January 2027: a limit for video memory
 

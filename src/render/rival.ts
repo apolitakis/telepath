@@ -15,11 +15,12 @@ const EDGE = new Color(0x7fd0ff);
 const WHITE = new Color(0xeaf4ff);
 const DUST = new Color(0x8b93a8);
 
-const SHOT: Manner = { life: [0.3, 1.2], size: 0.0085, speed: 1, drag: 3, fall: 0.6, stray: 0.16, flicker: 0.12, hot: 0, glow: 1.05, neon: true };
-const LOOSE: Manner = { life: [0.6, 1.8], size: 0.0065, speed: 1, drag: 1.6, fall: -0.25, stray: 0.25, flicker: 0.3, hot: 0, glow: 1.05, neon: true };
+// Blue is the darkest of the neons to the eye, so it gets more light than yours do.
+const SHOT: Manner = { life: [0.3, 1.2], size: 0.0085, speed: 1, drag: 3, fall: 0.6, stray: 0.16, flicker: 0.12, hot: 0, glow: 1.7, neon: true };
+const LOOSE: Manner = { life: [0.6, 1.8], size: 0.0065, speed: 1, drag: 1.6, fall: -0.25, stray: 0.25, flicker: 0.3, hot: 0, glow: 1.6, neon: true };
 /** Into the hands, while they fill. */
-const DRAWN: Manner = { life: [0.25, 0.45], size: 0.0075, speed: 1, drag: 0.4, fall: 0, stray: 0.06, flicker: 0.1, hot: 0.2, glow: 1.2, neon: true };
-const FALLS: Manner = { life: [0.8, 1.9], size: 0.0065, speed: 1, drag: 0.9, fall: 3.4, stray: 0.04, flicker: 0.5, hot: 0, glow: 0.8, neon: true };
+const DRAWN: Manner = { life: [0.25, 0.45], size: 0.0075, speed: 1, drag: 0.4, fall: 0, stray: 0.06, flicker: 0.1, hot: 0.2, glow: 1.7, neon: true };
+const FALLS: Manner = { life: [0.8, 1.9], size: 0.0065, speed: 1, drag: 0.9, fall: 3.4, stray: 0.04, flicker: 0.5, hot: 0, glow: 1.2, neon: true };
 
 // --- How Mako stands while doing it ---
 const S = (o: Partial<Stance>): Stance => ({ ...STAND, haste: 13, ...o });
@@ -53,7 +54,8 @@ const POSES = {
 const [a, b, c, side, over, way] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 const UP = new Vector3(0, 1, 0);
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
-const pick = (): Color => drop(OWN);
+/** Every sixth in the paler blue, or the deep one gets lost against the night. */
+const pick = (): Color => (Math.random() < 0.17 ? OWN.far : drop(OWN));
 
 interface Wave { at: Vector3; age: number; life: number; far: number; flat: boolean; way: Vector3; much: number }
 interface Trail { points: Vector3[]; age: number }

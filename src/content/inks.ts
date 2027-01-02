@@ -18,7 +18,7 @@ export const INK = {
   stop: [0x00d4ff, 0x0062c4, 0x2affc0],
   lift: [0xff0c98, 0x94007c, 0xff6a2a],
   /** Whatever Mako does, and nothing of yours. */
-  mako: [0x1f4bff, 0x2a10d0, 0x4ab8ff],
+  mako: [0x2a6eff, 0x2a10d0, 0x6acaff],
 } as const satisfies Record<string, readonly [lead: number, deep: number, glint: number]>;
 export type InkId = keyof typeof INK;
 

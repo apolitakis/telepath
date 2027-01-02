@@ -19,7 +19,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 |---|---|
 | `node tools/landmarks/build.ts crown` | Builds the tower, works out its light and writes `art/landmarks/crown.ktx2`. Half a minute to some minutes, `--quick` for a draft |
 | `node tools/landmarks/shot.ts crown 4` | A picture of one of its places, into `out/landmarks/shots`. Or `x,y,z,tx,ty,tz,fov` for any place |
-| `node tools/landmarks/page.ts` | Tries the page like a visitor: keys, controller and phone. `npx vitest run tests/landmarks` walks in four directions from every place |
+| `node tools/landmarks/page.ts` | Tries the page like a visitor: keys, controller and phone. `npx vitest run tests/landmarks` walks in four directions from every place. `npm run check` never opens this page, so run it after a change to `src/landmarks` |
 | `node tools/landmarks/ship.ts` | The page as a folder, `out/landmarks/site` |
 | `node tools/landmarks/boxes.ts loop crown` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
 | `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`. After that, too |

@@ -204,7 +204,8 @@ const garden: Box[] = [
   box(19, 0, 11, 29.6, 0.55, 21.6, 'planter'),
   box(19.6, 0.55, 11.6, 22.4, 1.5, 15, 'leaf', { soft: true }),
   box(26.4, 0.55, 17.4, 29.4, 1.7, 21.4, 'leaf', { soft: true }),
-  box(24, 0.55, 15.4, 25.2, 4.6, 16.6, 'wood'),
+  // The largest rock in the raked gravel. The tree stands in STANDS.
+  box(20.05, 0.55, 19.05, 20.85, 1.15, 19.75, 'metal', { hidden: true, clear: true }),
   box(20.6, 4.4, 12, 28.8, 7.4, 20.2, 'leaf', { soft: true }),
 ];
 
@@ -283,6 +284,8 @@ export const STANDS: readonly (readonly [file: string, x: number, z: number, tur
   ['quiettent', 9.6, -20.6, 0, OFFICE_ROOF], ['mast', -6.5, -9.9, 0, OFFICE_ROOF], ['beertable', 5.4, -10.4, 12, OFFICE_ROOF], ['pigeonloft', 20.6, -8.6, 90, SHOP_ROOF], ['roofgarden', 29.05, -1, 90, SHOP_ROOF], ['roofgarden', -26.9, 3.2, -90, NOODLE_ROOF], ['laundry', -16.7, -25.1, 180, SHUT_ROOF],
   // Papers beside the machines, bicycles along the garden, and one that nobody will fetch.
   ['newsrack', 17.95, 12.72, -90], ['bicycle', 17.85, 16.6, -86], ['bicycle', 17.95, 17.25, -93], ['bicycle', 17.8, 17.9, -88], ['wreck', 17.95, 18.6, -97],
+  // The garden: a tree older than the plaza, wishes, water, and gravel that a robot rakes.
+  ['oldtree', 24.6, 16, 0, 0.55], ['wishes', 27, 12.35, 0, 0.55], ['basin', 28.2, 15.1, 0, 0.55], ['toro', 23.1, 11.9, 0, 0.55], ['toro', 23.5, 20.6, 0, 0.55], ['bench', 25.2, 19, -90, 0.55],
   // By the water: lamps, bins that were full last week, and two trees with bulbs in them.
   ['streetlamp', -7.8, 22.2, 180], ['streetlamp', 10.9, 22.2, 180], ['bin', -8.05, 20.7, 15], ['bin', 11.25, 20.95, -140], ['tree', -9.2, 15.7, 40], ['tree', 10.7, 14.7, 0],
 ];
@@ -293,10 +296,11 @@ const ROOM: Record<string, readonly [half: number, high: number, back: number, f
   steamstack: [0.62, 2.36, -0.62, 0.43], menuboard: [0.34, 1.1, -0.3, 0.3], newsboxes: [0.62, 1.15, -0.24, 0.2], jizo: [0.24, 0.8, -0.24, 0.2], ashcans: [0.72, 0.8, -0.28, 0.28], reel: [0.95, 1.05, -0.6, 0.55], kadomatsu: [0.26, 1.5, -0.26, 0.26],
   teller: [0.47, 1.96, -0.36, 0.43], recliner: [0.5, 0.75, -0.96, 0.7], jarcart: [0.42, 0.98, -0.21, 0.21], copier: [0.48, 1.05, -0.36, 0.36], watercooler: [0.22, 1.4, -0.24, 0.17], whiteboard: [0.96, 1.84, -0.28, 0.28], fridge: [0.31, 1.64, -0.33, 0.33],
   fishtank: [0.75, 1.53, 0, 0.56], massage: [0.42, 1.1, -0.5, 0.5], bench: [0.9, 0.44, -0.26, 0.26], canbin: [0.37, 1.12, 0, 0.62], vending: [0.5, 1.83, 0, 0.75], records: [0.58, 0.98, 0, 0.74], umbrellarack: [0.65, 1.5, -0.23, 0.18], lockers: [0.75, 1.85, 0, 0.55], mangashelf: [0.5, 1.7, 0, 0.32], extinguisher: [0.11, 1.3, 0, 0.21], 'plant-tall': [0.2, 1.5, -0.2, 0.2], 'plant-low': [0.2, 0.8, -0.2, 0.2],
+  oldtree: [0.6, 4.05, -0.6, 0.6], wishes: [1.05, 2, -0.3, 0.3], basin: [0.46, 0.64, -0.46, 0.5], toro: [0.3, 1.95, -0.3, 0.3],
   quiettent: [1.1, 1.4, -0.9, 1], mast: [0.75, 1.1, -0.75, 0.75], beertable: [0.55, 0.73, -0.55, 0.55], pigeonloft: [1.1, 2.1, -0.75, 0.75], roofgarden: [1.3, 0.8, -0.5, 0.5], laundry: [1.6, 2, -0.3, 0.3],
 };
 /** What somebody can see over or past, though nobody walks through it. */
-const SLIM = ['cone', 'bicycle', 'wreck', 'streetlamp', 'tree', 'menuboard', 'jizo', 'kadomatsu', 'recliner', 'jarcart', 'umbrellarack', 'extinguisher', 'plant-tall', 'plant-low', 'mast', 'beertable', 'roofgarden', 'laundry'];
+const SLIM = ['wishes', 'basin', 'toro', 'cone', 'bicycle', 'wreck', 'streetlamp', 'tree', 'menuboard', 'jizo', 'kadomatsu', 'recliner', 'jarcart', 'umbrellarack', 'extinguisher', 'plant-tall', 'plant-low', 'mast', 'beertable', 'roofgarden', 'laundry'];
 const room = ([file, x, z, turn, y = 0]: (typeof STANDS)[number]): Box => {
   const [w, h, back, front] = ROOM[file];
   const [c, s] = [[1, 0], [0, 1], [-1, 0], [0, -1]][((Math.round(turn / 90) % 4) + 4) % 4];

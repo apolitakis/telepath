@@ -153,6 +153,9 @@ export const SHINES: readonly Shine[] = [
   ...[-1.6, 0.4, 2.4].map((z): Shine => ({ at: [-25.6, 2.24, z], size: [0.18, 0.8], way: 'down', color: 0xffe6c4, power: 26, kind: 'lamp' })),
   // Where people eat: a lamp over each table, lanterns along the awning, the fridge, the ticket machine and the television.
   ...DINERS.map(([x, z]): Shine => ({ at: [x, 2.62, z], size: [0.34, 0.34], way: 'down', color: 0xffcf98, power: 46, kind: 'lamp', own: true })),
+  // In the garden: two stone lanterns, and the memory that somebody left in the tree.
+  ...[[23.1, 11.9], [23.5, 20.6]].map(([x, z]): Shine => ({ at: [x, 1.94, z - 0.19], size: [0.17, 0.2], way: 180, color: 0xffb060, power: 34, both: true, kind: 'lamp', own: true })),
+  { at: [24.62, 1.9, 15.5], size: [0.14, 0.24], way: 180, color: 0xffa040, power: 40, kind: 'lamp', own: true },
   ...LANTERNS.map((z): Shine => ({ at: [-12.32, 2.64, z], size: [0.28, 0.46], way: 90, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
   { at: [-18.35, 0.95, 9.08], size: [0.5, 1.25], way: 180, color: 0xd6ecff, power: 2.6, kind: 'box', own: true },
   { at: [-14.71, 1.24, -4.9], size: [0.55, 0.68], way: -90, color: 0xfff0d0, power: 2.4, kind: 'box', own: true },
@@ -208,7 +211,7 @@ export const PROPS: readonly Prop[] = [
   { file: 'cctv', at: [4.9, 3.3, -7.72], turn: 0 }, { file: 'cctv', at: [-7.65, 3.2, -12.5], turn: 90 }, { file: 'cctv', at: [8.6, 3.1, -15.94], turn: 0 }, { file: 'cctv', at: [18, 3.4, -9.4], turn: -90 }, { file: 'cctv', at: [6.67, 7.4, -9.4], turn: 90 },
   { file: 'transformer', at: [18, 4.1, -14.6], turn: -90 },
   { file: 'taxi', at: [TAXI[0], 0, TAXI[1]], turn: 90 },
-  ...STANDS.map(([file, x, z, turn, y = 0]): Prop => ({ file, at: [x, y, z], turn })),
+  ...STANDS.map(([file, x, z, turn, y = 0]): Prop => ({ file, at: [x, y, z], turn })), { file: 'gravel', at: [20.95, 0.55, 18.6], turn: 0 },
   ...SCOOTERS.map(([x, z, turn]): Prop => ({ file: 'scooter', at: [x, 0, z], turn })),
   ...BOLLARDS.map(([x, z], i): Prop => ({ file: 'bollard', at: [x, 0, z], turn: i * 90 })),
 ];

@@ -10,8 +10,8 @@ const towers = m.houses.flatMap((h) => h.tower ?? []);
 describe('the square mile', () => {
   it('is a mile of streets with skyscrapers in it, the same every time', () => {
     expect(HALF * 2).toBeGreaterThan(1580);
-    expect(towers.length).toBeGreaterThan(350);
-    expect(Math.max(...towers.map((t) => t.y! + t.h))).toBeGreaterThan(280);
+    expect(towers.length).toBeGreaterThan(330);
+    expect(Math.max(...towers.map((t) => t.y! + t.h))).toBeGreaterThan(270);
   });
 
   it('has a floor under every step: no holes between the crossing, its corners and the blocks', () => {

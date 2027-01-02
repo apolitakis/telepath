@@ -399,6 +399,9 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Room for them came from the landmarks' own files:** surfaces that the night city already has aren't sent twice, light goes in steps of 3.5 percent, and the boxes for the rules are packed to a quarter
 - **Ten more are drawn,** 2 January. Alex: "put them in the game and design 10 more". Each has a block of its own in the square mile, so nothing has to move later. Night Ship, Moon Cage, Tollgate and White Sail go first, since each does something no house in the city did: a pool in the sky, a walk up to the moon, a road through a house, and colors one sees from everywhere
 - **Houses around the newer towers may be 1.6 times as high** as around the first six. By the old rule, a third of the middle would have stayed under 60 meters
+- **The Stack, Standing Forest, Eightfold and The Cocoon follow,** and around them houses may be three times as high. At 1.6, no ordinary tower in the square mile would have passed 211 meters, and with 3 the tallest is 279
+- **Eightfold's highest ledge has openings in all four sides,** so a flyer lands there and looks down at the golden weight. The Cocoon's tip is open web, and one drops through it into the Silk Room
+- **The Pair and Willow wait,** since the game's page is almost full. They stand on the viewer page
 - **Moon Cage is a radio station that caught the moon,** and the moon glows by itself. Lit by lamps from outside it was a gray ball that nobody would have seen from the next street
 - **A place the game needs moves to another yard when a landmark takes its block,** as the batting center did for Hung House. Undo in `src/content/mile/plan.ts`
 - **Each has a strange way in.** One of the three holes in The Loop's floor has no glass, so you fly up into the hall from below. The Crown's club has a door to the ledge with the eagles

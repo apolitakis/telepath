@@ -1,6 +1,6 @@
 # Landmarks
 
-Towers to visit, each drawn from a real one, on a viewer page of their own. Alex liked the first six on 2 January 2027 and asked for ten more. All sixteen are on the viewer page. The first six, Night Ship, Moon Cage, Tollgate and White Sail also stand in the game's city. The other six follow in groups, as the game's page has room, 1 to 2 MB each.
+Towers to visit, each drawn from a real one, on a viewer page of their own. Alex liked the first six on 2 January 2027 and asked for ten more. All sixteen are on the viewer page. All but The Pair and Willow also stand in the game's city, and those two follow when the game's page has room, 1 to 2 MB each.
 
 | Tower | Drawn from | Kept from the real one | Where you can go |
 |---|---|---|---|
@@ -37,7 +37,7 @@ The names, signs and insides are our own. Signs mix Japanese and English.
 | `node tools/landmarks/page.ts` | Tries the page like a visitor: keys, controller and phone. `npx vitest run tests/landmarks` walks in four directions from every place. `npm run check` never opens this page, so run it after a change to `src/landmarks` |
 | `node tools/landmarks/ship.ts` | The page as a folder, `out/landmarks/site` |
 | `node tools/landmarks/boxes.ts loop crown halo twist hung rooms` | What is solid in them, as boxes for the game's rules, into `src/content/mile/lots`. After every build of a tower in the game |
-| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`, with all surfaces in one of them as AVIF and the light of each tower in coarser steps (`src/landmarks/thin.ts`), which halves the file and can't be seen. Surfaces that the night city wears too come from `public/night`, and the signs lie with the rest. After that, too |
+| `node tools/landmarks/game.ts` | The files the game loads, into `public/landmarks`, with all surfaces in one of them as AVIF and the light of each tower in coarser steps (`src/landmarks/thin.ts`), which halves the file and can't be seen. They are packed with Zstandard, 11 percent smaller than zlib, and the decoder comes with Three.js. Surfaces that the night city wears too come from `public/night`, and the signs lie with the rest. After that, too |
 | `python3 tools/landmarks/signs.py`, `surfaces.py` | The signs and the scanned surfaces again |
 
 `npm run dev`, then `/landmarks.html#crown-5`, opens the fifth place of a tower.

@@ -94,6 +94,18 @@ it('The Moon Bar, the toll hall and the dining room of White Sail have a way in'
   expect(way('sail', [22.5, 190.1, -31], [16, 190.1, -31], true)).toBeNull();
 });
 
+it('The Stack, Standing Forest, Eightfold and The Cocoon have a way in, from the street and from the air', () => {
+  expect(way('stack', [-2, 0, 30], [-2, 0.05, 10], true)).toBeNull();
+  expect(way('stack', [-22, 176.2, 4], [-12, 176.2, 4], false)).toBeNull();
+  expect(way('forest', [-23.5, 0, 12], [-23.5, 0.05, 8], true)).toBeNull();
+  expect(way('forest', [-23.5, 0.05, 8], [-18, 0.05, 7.4], true)).toBeNull();
+  // Along the whole net between its two towers.
+  expect(way('forest', [-4, 89.4, 1], [4, 88.98, 1], true)).toBeNull();
+  for (let i = 0; i < 4; i++) { const [s, c] = [[0, 1], [1, 0], [0, -1], [-1, 0]][i]; expect(way('eight', [s * 17 + c, 205.6, c * 17 - s], [s * 10 + c, 205.6, c * 10 - s], false), `the opening on side ${i}`).toBeNull(); }
+  expect(way('eight', [0.5, 205.6, 7], [0.5, 199.1, 7], false)).toBeNull();
+  expect(way('cocoon', [0, 206, 0], [0, 171.2, 0], false)).toBeNull();
+});
+
 it('all can be landed on and keep everybody out of their walls', () => {
   for (const { at, top, door, half, en } of LOTS) {
     const y = space.floor(at[0] + top[0], 500, at[1] + top[1], R);

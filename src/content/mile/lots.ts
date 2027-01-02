@@ -1,6 +1,9 @@
 import { unzlibSync } from 'three/addons/libs/fflate.module.js';
 import { box, type Box } from '../shape.ts';
+import COCOON from './lots/cocoon.json' with { type: 'json' };
 import CROWN from './lots/crown.json' with { type: 'json' };
+import EIGHT from './lots/eight.json' with { type: 'json' };
+import FOREST from './lots/forest.json' with { type: 'json' };
 import HALO from './lots/halo.json' with { type: 'json' };
 import HUNG from './lots/hung.json' with { type: 'json' };
 import LOOP from './lots/loop.json' with { type: 'json' };
@@ -8,6 +11,7 @@ import MOON from './lots/moon.json' with { type: 'json' };
 import ROOMS from './lots/rooms.json' with { type: 'json' };
 import SAIL from './lots/sail.json' with { type: 'json' };
 import SHIP from './lots/ship.json' with { type: 'json' };
+import STACK from './lots/stack.json' with { type: 'json' };
 import TOLL from './lots/toll.json' with { type: 'json' };
 import TWIST from './lots/twist.json' with { type: 'json' };
 
@@ -16,7 +20,7 @@ import TWIST from './lots/twist.json' with { type: 'json' };
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'crown' | 'halo' | 'hung' | 'loop' | 'moon' | 'rooms' | 'sail' | 'ship' | 'toll' | 'twist';
+  id: 'cocoon' | 'crown' | 'eight' | 'forest' | 'halo' | 'hung' | 'loop' | 'moon' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -77,6 +81,26 @@ export const LOTS: readonly Lot[] = [
     crowd: 1.6,
     hulls: [[-35, 8, 35, 30, 92], [-31, 2, 31, 21, 130], [-22, -10, 22, 10, 183], [-12, -31, 12, -10, 197]],
   },
+  {
+    id: 'stack', en: 'The Stack', ja: '積木', kind: 'Apartments', at: [399.8, 294.9], half: [36.9, 42.6], high: 229, door: [-20, 36, -35], top: [8, 8, 198],
+    crowd: 3,
+    hulls: [[-17, -17, 17, 17, 190], [-13, -13, 15, 13, 213]],
+  },
+  {
+    id: 'forest', en: 'Standing Forest', ja: '立森', kind: 'Apartments and Hot Spring', at: [-65.3, -275.1], half: [52.8, 37.7], high: 155, door: [6, 35, 27], top: [-31.4, 9.4, 152],
+    crowd: 3,
+    hulls: [[-41, -20, -5, 14, 158], [9, -11, 41, 19, 110]],
+  },
+  {
+    id: 'eight', en: 'Eightfold', ja: '八重', kind: 'Exchange', at: [-288, 189], half: [47.6, 46.6], high: 287, door: [-7, 45, -7], top: [13, 13, 225],
+    crowd: 3,
+    hulls: [[-25, -25, 25, 25, 41], [-20, -20, 20, 20, 225], [-7, -7, 7, 7, 247]],
+  },
+  {
+    id: 'cocoon', en: 'The Cocoon', ja: '繭', kind: 'School of Fashion', at: [-185, 295], half: [43, 42.4], high: 204, door: [-9, 41, -18], top: [0, 0, 171],
+    crowd: 3,
+    hulls: [[-22, -20, 22, 22, 150], [-13, -12, 13, 13, 190]],
+  },
 ];
 
 /** The lot that something belongs to, if it lies on one. `more` is how far around it counts as well. */
@@ -92,7 +116,7 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>
   }, high);
 }
 
-const FILES: Record<Lot['id'], string> = { crown: CROWN.boxes, halo: HALO.boxes, hung: HUNG.boxes, loop: LOOP.boxes, moon: MOON.boxes, rooms: ROOMS.boxes, sail: SAIL.boxes, ship: SHIP.boxes, toll: TOLL.boxes, twist: TWIST.boxes };
+const FILES: Record<Lot['id'], string> = { cocoon: COCOON.boxes, crown: CROWN.boxes, eight: EIGHT.boxes, forest: FOREST.boxes, halo: HALO.boxes, hung: HUNG.boxes, loop: LOOP.boxes, moon: MOON.boxes, rooms: ROOMS.boxes, sail: SAIL.boxes, ship: SHIP.boxes, stack: STACK.boxes, toll: TOLL.boxes, twist: TWIST.boxes };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function bytes(text: string): Uint8Array {
   const code = new Uint8Array(128);

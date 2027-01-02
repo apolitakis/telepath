@@ -133,6 +133,7 @@ describe('Lessons on the roof', () => {
       (t) => { t.run(60); catches(t); t.run(2, { buttons: BUTTON.left | BUTTON.right }); t.run(20); },
       (t) => { t.run(60, face(t, 2)); t.press('right', 2); },
       (t) => { for (let i = 0; i < 90 && !t.w.happened.some((e) => e.what === 'brim'); i++) t.run(1, { ...face(t, t.w.people.find((p) => !p.down)?.id ?? 1), buttons: BUTTON.right, moveY: 40 }); },
+      (t) => { const who = t.w.people.find((p) => !p.down)?.id ?? 2; t.run(40, { ...face(t, who), buttons: BUTTON.orb }); for (let i = 0; i < 120; i++) t.run(1, face(t, who)); },
       (t) => { for (let i = 0; i < 200 && !t.w.happened.some((e) => e.what === 'kick'); i++) t.run(1, { ...face(t, 2), moveY: 127, buttons: i % 30 === 0 ? BUTTON.spike : 0 }); },
     ], true)).toBe(many('lucid', true));
   });

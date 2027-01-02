@@ -6,6 +6,8 @@
 
 **Growth:** in the main city powers start weak and grow with 1,331 Keepsakes, and each changes in kind at level 10: `docs/GROWTH.md`. Waiting for Alex's hands: the pace until Flight
 
+**Black Hole:** the sixth power, on R and Y. Hold it and it gathers in the hand, let go and it flies, pulls people in and blows up. From level 10 on, holding longer opens the sky and brings meteors down where you aim. `docs/ORB.md`. Waiting for Alex's hands: whether the pull or the blast is the fun part
+
 **Story:** act one by Alex's premise, as calls on screen with a silhouette in the corner. Mako, Hale and Hato react to witnesses, wanted levels, Keepsakes, markers, flight and being knocked out. It runs up to Mako's promise. The apartment, The Vault and the fight have their words and wait for their places. Cast, outline and how to add a call: `docs/STORY.md`
 
 **Trains:** the Loop Line goes around the crossing over the streets, with two trains and two stations. Board one, ride it inside or on the roof, jump off. How it works: The Loop Line in `docs/WORLD.md`

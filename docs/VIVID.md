@@ -43,6 +43,7 @@ On 2 January 2027 Alex wrote that the colors read as "birthday cake / sprinkles"
 | Burst | Red | Chain Lightning | Red, with a hot pink edge |
 | Strike | Gold | | |
 | Stream | Ultraviolet | | |
+| Black Hole | Molten orange around a black middle | Meteor Shower | The same |
 | Lift and throw | Magenta, as the other power that undoes weight | | |
 
 **Blue stays free.** It is the color of Mako, who has the same powers, in the fight at the end of act one. One strand or a splash of ink from anywhere, in any color: `sparks.ink.splash()` and `sparks.ink.strand()` with `inkOf(0x1f5bff)`

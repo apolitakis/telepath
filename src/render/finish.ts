@@ -7,6 +7,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Area } from '../content/area.ts';
 import type { Settings } from '../app/settings.ts';
 import type { Look } from '../content/looks.ts';
+import { holes, Holes } from './hole.ts';
 import { warps } from './lucid.ts';
 import { NightAir } from './night-air.ts';
 import { Breaking } from './signal.ts';
@@ -83,6 +84,8 @@ export class Finish {
   get larger(): number {
     return this.edges > 1 ? 1.5 : 1;
   }
+  private readonly holes = new Holes(this.frame.depthTexture!);
+  private bends = 1;
   private air: NightAir | null = null;
   private area: Area | null = null;
   private readonly down: FullScreenQuad;
@@ -268,6 +271,7 @@ export class Finish {
   resize(width: number, height: number): void {
     this.frame.setSize(width, height);
     this.air?.resize(width, height);
+    this.holes.resize(width, height);
     for (const t of this.shown) t.setSize(width, height);
     this.smooth.setSize(width, height);
     this.steps.forEach((t, i) => t.setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1))));
@@ -275,6 +279,7 @@ export class Finish {
 
   /** `much` is the setting for bent pictures, 0 to about 2. */
   warp(camera: PerspectiveCamera, much: number): void {
+    this.bends = much;
     const list = this.mood.warps.value;
     let n = 0;
     const tall = 2 * Math.tan((camera.fov * Math.PI) / 360);
@@ -298,7 +303,8 @@ export class Finish {
     r.render(scene, camera);
     const air = this.mood.film.value > 0 ? this.air : null;
     air?.gather(camera);
-    if (air) r.setRenderTarget(this.frame);
+    this.holes.behind(r, camera);
+    if (air || holes.length > 0) r.setRenderTarget(this.frame);
     if (over) {
       // Hands are drawn after the world, so they never poke into a wall.
       const autoClear = r.autoClear;
@@ -309,7 +315,7 @@ export class Finish {
     }
     const autoClear = r.autoClear;
     r.autoClear = false;
-    const whole = air?.lay() ?? this.frame;
+    const whole = this.holes.draw(r, air?.lay() ?? this.frame, camera, overCamera, this.bends);
     this.whole.value = whole.texture;
     let source = whole;
     for (const target of this.steps) {

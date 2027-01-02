@@ -185,7 +185,7 @@ function foundSome(): void {
   if (world.tick === 420 && g.strength === 'found' && g.found.size === 0) first('weak', 'Your powers start weak. Collect Keepsakes around the city to upgrade them', 4.6);
   for (const e of world.happened) {
     if (e.what === 'unready') say('You can only stop bullets after Bullet Time reaches level 10', 2.6);
-    else if (e.what === 'kite') first('kite', 'This Keepsake flies away. Chase it, or catch it with Burst or Stream', 3.6);
+    else if (e.what === 'kite') first('kite', 'This Keepsake flies away. Chase it, or catch it with Burst, Stream or Black Hole', 3.6);
     else if (e.what === 'hop') first('hop', 'This Keepsake moves away from you. Use Bullet Time to reach it', 3.6);
     if (e.what !== 'keepsake' || !last) continue;
     if (!options.found) store.add(last.id);
@@ -489,6 +489,9 @@ function tick(from: InputFrame): void {
     else if (e.what === 'crawl') first('crawl', 'Bullet Time drains Focus while active', 3);
     else if (e.what === 'stopped') first('stopped', 'Use your right hand to return the bullets', 3);
     else if (e.what === 'bloom' && basic()) first('bloom', 'Hold the button to Stream', 2.6);
+    else if (e.what === 'orb' && e.how < 0.9) first('orb', 'Hold the button longer for a larger Black Hole', 2.8);
+    else if (e.what === 'summon') first('summon', 'Meteors fall where you look for as long as you hold', 3);
+    else if (e.what === 'gulp') first('gulp', 'Each bullet it swallows makes the blast stronger', 3);
     else if (e.what === 'brim' && e.how === 1) first('brim', 'Filled targets burst and color everyone nearby', 3);
     else if (e.what === 'snatch') first('snatch', 'Disarmed', 2.2);
     else if (e.what === 'close') first('close', 'Near miss. Focus restored', 3);
@@ -531,7 +534,7 @@ function tick(from: InputFrame): void {
   const rise = eyes.to.y - eyes.from.y;
   if (world.player.grounded && !world.player.climb && !world.powers.ride && eyes.fly.left <= 0 && Math.abs(rise) > 0.08 && Math.abs(rise) < 0.4) eyes.dip -= rise;
   // From high up you go down on one knee before you stand again.
-  for (const e of world.happened) if (e.what === 'crater') eyes.dipSpeed -= Math.min(7, Math.max(0, e.how - 17) * 0.3);
+  for (const e of world.happened) if (e.what === 'crater' && e.who === PLAYER) eyes.dipSpeed -= Math.min(7, Math.max(0, e.how - 17) * 0.3);
   for (const e of world.happened) if (e.what === 'land' || e.what === 'slam') eyes.dipSpeed -= Math.min(e.what === 'slam' ? 4.2 : 2.4, e.how * 0.16);
   eyes.dipSpeed += (-eyes.dip * 190 - eyes.dipSpeed * 20) * DT;
   eyes.dip += eyes.dipSpeed * DT;
@@ -580,13 +583,25 @@ function race(trial: Trial): void {
   trials.tick(world);
 }
 
+/** How much of a black hole there is to hear: the one in your hand, and those out there by how far off they are. */
+function pulls(): readonly [number, number] {
+  const { held, out, sky } = world.powers.orb, me = world.player;
+  if (held) return [0.35 + 0.45 * held.full, held.full];
+  const near = Math.max(0, ...out.map((h) => 1 - Math.hypot(h.x - me.x, h.y - me.y, h.z - me.z) / 50), sky ? 0.6 : 0);
+  return [near, 1];
+}
+
 /** What a hand on a controller feels. */
 function rumble(): void {
   const { pads, device } = controls;
   if (device === 'keys' || demo.on) return;
   const now = performance.now();
   const kick = GUNS[world.arm.kind].kick;
-  for (const { what, how } of world.happened) {
+  // What you hold pulls at the hand, the harder the more there is of it.
+  const { held, sky } = world.powers.orb;
+  if ((held || sky) && world.tick % 6 === 0) pads.rumble(0.1 + 0.3 * (held?.full ?? 0.6), 0.25, 110, now);
+  for (const { what, how, who, x, y, z } of world.happened) {
+    const near = Math.max(0, 1 - Math.hypot(x - world.player.x, y - world.player.y, z - world.player.z) / 40);
     if (what === 'cast') pads.rumble(0, 0.35, 40, now);
     else if (what === 'jab') pads.rumble(0.45, 0.5, 80, now);
     else if (what === 'crack') pads.rumble(1, 0.8, 190, now);
@@ -612,7 +627,10 @@ function rumble(): void {
     else if (what === 'soar') pads.rumble(0.5, 0.35, 160, now);
     else if (what === 'dash' && world.player.flying) pads.rumble(0.25, 0.5, 120, now);
     else if (what === 'sink') pads.rumble(0.2, 0, 240, now);
-    else if (what === 'crater') pads.rumble(1, 0.8, 160 + Math.min(260, how * 5), now);
+    else if (what === 'orb') pads.rumble(0.6, 0.9, 130, now);
+    else if (what === 'nova') pads.rumble(0.3 + 0.7 * near, 0.3 + 0.6 * near, 320, now);
+    else if (what === 'meteorite') pads.rumble(near, 0.5 * near, 150, now);
+    else if (what === 'crater' && who === PLAYER) pads.rumble(1, 0.8, 160 + Math.min(260, how * 5), now);
     else if (what === 'count') pads.rumble(0.15, 0.3, 60, now);
     else if (what === 'off' || what === 'finish') pads.rumble(0.7, 0.8, 220, now);
     else if (what === 'gate') pads.rumble(0.3, 0.6, 90, now);
@@ -1551,7 +1569,7 @@ function frame(now: number): void {
   sound.update({
     dt, tension: tension(), ears: { x: ex, y: ey, z: ez, yaw: controls.yaw }, listening: listening && running && !basic(), slow: running ? (world.arm.shelves ? 0.85 : world.powers.slow) : 0, inside: world.powers.ride !== null,
     minds: world.people.filter((o) => !o.down && !o.ridden && !o.kind.flies).map((o) => ({ id: o.id, x: o.x, y: o.y + 1.6, z: o.z, feeling: o.mind.feels.what, strength: o.mind.feels.much })),
-    broken: line(), wind: running ? windy() : 0, pour: running && (world.powers.flow?.t ?? 0) > 0 ? 1 : 0, hue: world.powers.hue,
+    broken: line(), wind: running ? windy() : 0, pour: running && (world.powers.flow?.t ?? 0) > 0 ? 1 : 0, hue: world.powers.hue, pull: running ? pulls() : [0, 0],
     engines: running ? world.alarm.vehicles.filter((v) => v.phase !== 'wreck' && !(v.kind === 'tank' && v.phase === 'come' && v.t < 100)).map((v) => ({ id: v.id, kind: v.kind, x: v.x, y: v.y + 1, z: v.z, hard: Math.min(1, Math.hypot(v.vx, v.vy, v.vz) / 14), siren: v.kind === 'patrol' && v.phase === 'come' })) : [],
     trains: running && where === 'crossing' ? trainsNear(world.sky + world.tick * DT, ex, ez, world.aboard) : [],
     hoists: running && world.place.hoists ? hoistsNear(world.sky + world.tick * DT, ex, world.player.y, ez) : [],

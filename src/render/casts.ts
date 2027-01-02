@@ -81,7 +81,7 @@ export class Casts {
   /** Called every tick with what happened in it. */
   happen(w: World, events: readonly Happening[], hands: Hands, crowd: Crowd): void {
     const { pressed } = w.player;
-    if (pressed & (BUTTON.spike | BUTTON.right)) hands.right.near();
+    if (pressed & (BUTTON.spike | BUTTON.right | BUTTON.orb)) hands.right.near();
     if (pressed & BUTTON.left) hands.left.near();
     for (const e of events) {
       if (e.what === 'cast') {

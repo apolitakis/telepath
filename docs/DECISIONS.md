@@ -2,6 +2,10 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The fireball is a black hole that pulls before it blows up,** 2027-01-02. Alex asked for "basically a fireball" that looks like distorted space, which goes before the house rule against fireballs. The pull fits the look, and it gives you something to aim at besides people: the place between them. To undo: `docs/ORB.md`
+- **It has a button of its own, R and Y,** 2027-01-02. Both hands are taken by Stop Bullets and Burst, and holding Burst is Stream already
+- **Meteors come from holding on, not from a second button,** 2027-01-02. Alex: the upgraded version channels meteors "at a target instead of casting from you". Let go early and the upgraded power still throws, so nothing you learned is lost
+- **Black Hole is molten orange,** 2027-01-02. Red, gold, green, violet, silver and cyan were taken, and blue belongs to Mako. To undo: `orb` in `src/content/inks.ts`
 - **The story only reacts,** 2027-01-02. Callers comment on wanted levels, powers and Keepsakes, and change none of them, so the sandbox plays the same with Story Calls off. Undo with that setting, or `start: 0` in `src/app/settings.ts`
 - **Hale never lies, and Mako's lies are true in a second way,** 2027-01-02. So the reveal at the end of act one is fair, and the one who hunts you turns out to be the honest one. `docs/STORY.md`
 - **When you are knocked out you wake in the world next door,** 2027-01-02. It explains the restart, and it is the secret of the sparks in plain sight. Nobody in the game understands it yet

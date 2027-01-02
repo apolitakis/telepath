@@ -1,6 +1,7 @@
 import { GUNS } from './guns.ts';
 import { POLICE } from './police.ts';
 import { LUCID } from './lucid.ts';
+import { ORB } from './orb.ts';
 import { VIVID } from './vivid.ts';
 import { RACE } from './race.ts';
 import { FINDS } from './finds.ts';
@@ -820,6 +821,6 @@ export const SOUNDS = {
   enter: mixed(0.8, enter), leave, twitch: mixed(0.75, twitch), refuse, pick: mixed(0.55, pick), prize: mixed(0.6, prize), win,
   forget: mixed(0.7, forget), echo: mixed(0.75, echo), faded, fizzle: mixed(1.5, fizzle), empty: mixed(1.5, fizzle), cry, ring, hush, cover, ram, bump, flock: mixed(0.7, flock), share: mixed(0.8, share), helmet, drop, post, thing: mixed(0.55, draft),
   whom: mixed(0.8, tie), wish: mixed(0.8, lie), wont: refuse, wonder: mixed(0.6, doubt), dream: draft, send: mixed(1.1, fling), shatter: mixed(1.2, doubt), unmade: mixed(0.7, faded), join: mixed(0.7, cover), unjoin: mixed(0.8, cut), order: mixed(0.6, tie), breath, shout, keys: mixed(0.7, helmet),
-  ...GUNS, ...LUCID, ...VIVID, ...POLICE, ...RACE, ...FINDS,
+  ...GUNS, ...LUCID, ...VIVID, ...ORB, ...POLICE, ...RACE, ...FINDS,
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;

@@ -30,7 +30,7 @@ const KEEP = 4;
 const CUT = 9;
 /** People this near could have seen it. */
 const AROUND = 45;
-const POWERS = new Set(['leap', 'soar', 'slam', 'kickoff', 'grip', 'burst', 'bloom', 'return', 'snatch', 'jab', 'crack']);
+const POWERS = new Set(['leap', 'soar', 'slam', 'kickoff', 'grip', 'burst', 'bloom', 'return', 'snatch', 'jab', 'crack', 'nova', 'summon']);
 
 /** Seconds that a line takes where there is no recording to ask. */
 const reading = (say: string): number => 1.2 + say.length / 15;

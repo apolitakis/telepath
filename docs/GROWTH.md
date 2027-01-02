@@ -8,8 +8,8 @@ Alex, 2 January 2027: "a dynamic power scaling system which I think will work be
 
 | Keepsake | Stat | What it raises | The rare ones, which count for five |
 |---|---|---|---|
-| Music box | Focus | How much there is, how fast it returns, how fast Stream fills people | Wait where hardly anybody looks. You hear them first |
-| Boxing glove | Force | Height of a Leap, force of a Burst, how often lightning jumps | Sealed in glass. Break it with Strike, Burst, a hard landing or your own body |
+| Music box | Focus | How much there is, how fast it returns, how fast Stream fills people, how fast a Black Hole forms and how often meteors fall | Wait where hardly anybody looks. You hear them first |
+| Boxing glove | Force | Height of a Leap, force of a Burst, how often lightning jumps, how wide a Black Hole pulls | Sealed in glass. Break it with Strike, Burst, a hard landing or your own body |
 | Kite | Reach | How far Strike, Burst, Stream, Stop Bullets and lightning go | Fly off around the block. Chase them, or hold them with Stream or Burst |
 | Pocket watch | Tempo | Flight speed, what Bullet Time costs and how fast you are in it, the pace and weight of Strike | Hop away before you reach them, unless time crawls |
 
@@ -17,7 +17,7 @@ A stat has 20 levels. The first takes one Keepsake, level 10 is reached with 30 
 
 Flight with Sprint goes from 34 m/s at level 10 to 72 at level 20, and from there a turn grips a little better, the view widens and the wind gets louder. It was 55 until Alex asked for "a little higher (but scale with power that you build up over the course of the game)". The streets load fast enough for it: at 75 m/s the nearest unfinished tile was 320 m ahead.
 
-## Five powers, each with a step change
+## Six powers, each with a step change
 
 A power's level is the mean of its two stats. Level 10 is how strong the powers were before all this.
 
@@ -28,6 +28,7 @@ A power's level is the mean of its two stats. Level 10 is how strong the powers 
 | Strike | Reach, Tempo | **Chain Strike:** after a hit, the next Strike comes at once and for free |
 | Burst | Force, Reach | **Chain Lightning:** from everyone it hits to the next one near them, and on, with the feeling it carries |
 | Stream | Focus, Reach | **Overflow:** whoever is full bursts and fills everyone nearby |
+| Black Hole | Force, Focus | **Meteor Shower:** keep holding, and the sky opens over what you aim at. `docs/ORB.md` |
 
 Ten abilities are learned whole, from a lantern in each landmark tower: Wall Run, Ground Slam, Lift, Slipstream, Siphon, Clarity, Glide, Magnet, Ricochet and Ram. Which one hangs where: `LANTERNS` in `src/content/keepsakes.ts`.
 

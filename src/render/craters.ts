@@ -4,6 +4,7 @@ import { NOWHERE, type Area } from '../content/area.ts';
 import { SPREAD, type Face } from '../content/faces.ts';
 import type { Box } from '../content/shape.ts';
 import type { Space } from '../sim/solid.ts';
+import { PLAYER } from '../sim/mind.ts';
 import type { World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
 import { craterPaint, FracturePress, newSpot, skinNumber, type Spot } from './crater-paint.ts';
@@ -107,18 +108,18 @@ export class Craters {
   }
 
   happen(w: World, casts: Casts, night: boolean): void {
-    for (const e of w.happened) if (e.what === 'crater') this.hit(w.space, a.set(e.x, e.y, e.z).clone(), craterWidth(e.how), casts, night);
+    for (const e of w.happened) if (e.what === 'crater') this.hit(w.space, a.set(e.x, e.y, e.z).clone(), craterWidth(e.how), casts, night, e.who === PLAYER ? LANDED : INKS.orb.main);
   }
 
   /** Breaks whatever is around a place, `wide` meters to all sides. */
-  hit(space: Space, at: Vector3, wide: number, casts: Casts, night: boolean): void {
+  hit(space: Space, at: Vector3, wide: number, casts: Casts, night: boolean, lead = LANDED): void {
     const { level } = this;
     const under = this.under(space, at);
     // Glass, cloth, leaves and metal have ways of their own to give in.
     if (!under || !this.breaks(under)) return;
     const pattern = fracture(wide, Math.random);
     const crater: Crater = { sheets: [], picture: this.press.press(pattern, wide, wide > 2.5 ? level.side : level.side / 2), age: 0, wide, at, runs: [] };
-    if (night && this.area) for (const s of this.sheetsAround(space, at, wide, under)) this.lay(crater, s, pattern, this.all.length);
+    if (night && this.area) for (const s of this.sheetsAround(space, at, wide, under)) this.lay(crater, s, pattern, this.all.length, lead);
     for (const [x0, z0, , , , , fine] of pattern.cracks) if (!fine && crater.runs.length < 44 && Math.random() < 0.06) crater.runs.push({ x: x0 * wide, z: z0 * wide, far: Math.hypot(x0, z0), sent: 0 });
     this.all.push(crater);
     while (this.all.length > level.stay) this.forget();
@@ -127,9 +128,9 @@ export class Craters {
     // --- The air over it ---
     const hard = Math.min(1, wide / 6);
     this.sparks.ring(b.copy(at).setY(at.y + 0.05).clone(), 200 + 900 * hard, GRIT, mannerOf(GRIT), at.y, 4 + 7 * hard);
-    this.sparks.ring(b.clone(), 60 + 260 * hard, LANDED, mannerOf(LANDED), at.y, 2 + 5 * hard);
+    this.sparks.ring(b.clone(), 60 + 260 * hard, lead, mannerOf(lead), at.y, 2 + 5 * hard);
     casts.shake = Math.max(casts.shake, 0.8 + 1.6 * hard);
-    casts.light(b.copy(at).setY(at.y + 0.5).clone(), LANDED, 0.12 + 0.2 * hard, 2 + wide, 0.25);
+    casts.light(b.copy(at).setY(at.y + 0.5).clone(), lead, 0.12 + 0.2 * hard, 2 + wide, 0.25);
     if (wide > 2) this.drops.push({ at: at.clone(), left: 2.2, wide });
   }
 
@@ -189,7 +190,7 @@ export class Craters {
     return out.toSorted((p, q) => p.far - q.far).slice(0, SHEETS);
   }
 
-  private lay(crater: Crater, s: Sheet, pattern: Fracture, order: number): void {
+  private lay(crater: Crater, s: Sheet, pattern: Fracture, order: number, lead: Color): void {
     const { at, wide } = crater;
     const spot = newSpot();
     const [ku, kv] = SPREAD[s.axis];
@@ -220,7 +221,7 @@ export class Craters {
     spot.skin.value = s.skin;
     spot.light.value = s.light;
     spot.steps.value = this.level.steps;
-    spot.spark.value.copy(LANDED).multiplyScalar(0.07);
+    spot.spark.value.copy(lead).multiplyScalar(0.07);
     const mile = s.light > 0 && this.mile ? s.paint ?? NO_STREETS : null;
     const mesh = new Mesh(this.sheet, craterPaint(mile ? streetsOf(this.area!) : this.area!, spot, mile));
     mesh.frustumCulled = false;

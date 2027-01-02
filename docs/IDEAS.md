@@ -513,3 +513,13 @@ Alex asked for very light aviation readouts beside the minimap, a small version 
 | The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
 
 With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment
+
+## Round 34: what is the sea for, when you can fly?
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| A shore worth a trip | Lighthouses, a wheel, a gate in the water, docks and an airport. Each can be seen from the next one and landed on | **Keep.** It gives the edge of the map a reason, and every flight out there has a goal |
+| Ride along | Stand on a plane's back as it takes off, or on a container under a crane | Waiting. The trains show that it works, and planes already go by the same kind of clock. It needs wind that throws you off |
+| The lighthouses turn minds, not ships | The strange one: whoever the beam touches forgets the last few seconds. At night it sweeps over the quays, and guards who saw you lose you every eleven seconds | Waiting. It's the best reason yet to fight near the water, and it needs streets with guards out there |
+
+Unproven until Alex plays: whether anybody flies out to the sea without being sent there

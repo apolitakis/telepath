@@ -20,6 +20,8 @@
 
 **Just landed:** the city of 25 square miles. Nine districts lie around the square mile, 88,000 houses and 307,000 shops, built around you as you go. The rules, the space it takes and how to add a district: `docs/WORLD.md`. What gathers with what in Manhattan and Tokyo: `docs/CITY-DATA.md`. The map (M, or View on a controller) shows all of it, and `npm run map` builds the same map as a page of its own. People walk there and police come. Still to come: houses one can enter
 
+**Water:** the sea lies around the city with five lighthouses, an airport whose planes land and leave, container docks, a big wheel, windmills and a red gate in the water. Two rivers with quays, boats and bridges are the borders of the districts. How it works: Water in `docs/WORLD.md`
+
 **Before that:** six kinds of flying cars, about 3,300 of them in the air over the square mile and 2,900 landed on curbs, lots and roofs, and 540 that come down and leave again. How they work: Cars in `docs/NIGHT.md`, Round 23 in `docs/IDEAS.md`
 
 **Earlier:** the crossing is the middle of a square mile of streets and 400 towers, and every roof can be landed on. How it is built is in `docs/NIGHT.md`, The square mile. Ninety people walk the streets around you there, 160 in Kagura and hardly anybody in Ironworks (`cityThrong` in `src/content/city/walks.ts`): `src/sim/passers.ts`, and their ways are `src/sim/ways.ts`

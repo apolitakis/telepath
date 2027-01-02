@@ -206,8 +206,9 @@ export function stepRival(w: World, p: Person): boolean {
       const l = Math.max(0.1, length(a.x - p.x, a.z - p.z));
       Object.assign(p, { vx: ((a.x - p.x) / l) * 4.4, vz: ((a.z - p.z) / l) * 4.4, vy: 3.6, grounded: false, rise: null });
     }
+    // Nothing here holds them anymore.
     p.vy -= 12 * DT;
-    moveBody(w.space, p, DT);
+    Object.assign(p, { x: p.x + p.vx * DT, y: p.y + p.vy * DT, z: p.z + p.vz * DT });
     if (p.y < a.y - 14 || r.t > 240) {
       tell(w, 'slip', 3, p.x, p.y, p.z, p.id);
       Object.assign(p, { gone: true, down: true });
@@ -267,19 +268,21 @@ function catchYou(w: World, r: Rival): void {
     r.state = 'gone';
     return tell(w, 'left', r.world, me.x, me.y, me.z, r.who);
   }
-  if (me.flying || me.y > a.y - FELL || off > 60) return;
+  // Nor does a ledge under the rim count as the roof.
+  const ledge = me.grounded && me.y < a.y - 3.5;
+  if (me.flying || (me.y > a.y - FELL && !ledge) || off > 60) return;
   const { comes } = a;
   Object.assign(me, { x: comes.x, y: comes.y + 0.02, z: comes.z, vx: 0, vy: 0, vz: 0, grounded: true, drop: false, dash: 0, rise: 0, blow: null });
   tell(w, 'caught', 1, me.x, me.y, me.z, PLAYER);
-  w.hurtPlayer(12, r.who, 0, 0, 'fall');
+  if (!ledge) w.hurtPlayer(12, r.who, 0, 0, 'fall');
 }
 
 function slip(w: World, r: Rival, p: Person): void {
   const { player: me } = w, { arena: a } = r, over = r.world >= LAST;
   const l = Math.max(1, length(me.x - a.x, me.z - a.z));
-  // At the rim of the hole beside you, or on the far side of it.
-  const [x, z] = over ? [a.x + ((me.x - a.x) / l) * (a.hole + 1.2), a.z + ((me.z - a.z) / l) * (a.hole + 1.2)] : spot(a, turnOf(a, me.x, me.z) + Math.PI);
-  const y = w.space.floor(x, a.y + 2, z, 0.3);
+  // On the rim of the hole, as near to you as that goes, or on the far side of it.
+  const [x, z] = over ? [a.x + ((me.x - a.x) / l) * (a.hole + 0.28), a.z + ((me.z - a.z) / l) * (a.hole + 0.28)] : spot(a, turnOf(a, me.x, me.z) + Math.PI);
+  const y = w.space.floor(x, a.y + 3, z, 0.3);
   Object.assign(p, { x, y: Math.max(y, a.y - 2), z, vx: 0, vy: 0, vz: 0, down: false, limp: null, borne: null, rise: null, daze: 0, health: p.kind.health * (over ? 0.02 : 1 + 0.15 * (r.world + 1)), soak: 0, grounded: true, since: w.tick });
   p.yaw = turnTo(me.x - x, me.z - z, p.yaw);
   Object.assign(r, { state: over ? 'beaten' : 'fights', world: over ? r.world : r.world + 1, t: 0, focus: 1, last: null, flying: false });

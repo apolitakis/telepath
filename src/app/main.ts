@@ -24,6 +24,7 @@ import { h } from '../ui/dom.ts';
 import { fit, ui } from '../ui/fit.ts';
 import { Sound } from '../audio/index.ts';
 import { mindAhead } from '../sim/spike.ts';
+import { fighting, LAST } from '../sim/rival.ts';
 import { demoPanel } from '../ui/demo.ts';
 import { Loading, painted } from '../ui/loading.ts';
 import { Typing } from '../ui/typing.ts';
@@ -45,6 +46,7 @@ import { steer } from './steer.ts';
 import { Controls, type Tool } from './controls.ts';
 import { Clock } from './clock.ts';
 import { Demo } from './demo.ts';
+import { Duel } from './duel.ts';
 import { finished, keep, Lesson } from './lesson.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
 import { readOptions } from './options.ts';
@@ -261,6 +263,8 @@ if (!options.mute) sound.load();
 /** What you heard before. Somebody called by the address counts for nothing. */
 const heardCalls = options.call ? { ids: [] as string[], add(id: string) { this.ids.push(id); }, startOver() { this.ids.length = 0; } } : new Keepsakes('telepath.story', 'play/story');
 const story = new Story(heardCalls, lasting);
+const duel = new Duel(story);
+story.onOver = (call) => duel.over(world, call);
 if (settings.calls > 0) caller.load();
 controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
@@ -395,11 +399,12 @@ function yours(): void {
 }
 /** A frame of it, in your own time. Behind a menu they wait. */
 function calls(dt: number, running: boolean): void {
-  const may = running && callable();
+  const may = running && (callable() || (duel.on(world) && settings.calls > 0));
   story.update(dt, may);
   // Without a recording the face moves as if there were one.
   const loud = sound.speaking || (story.speaking ? Math.max(0, Math.sin(real * 11) * Math.sin(real * 3.7)) * 0.7 : 0);
-  caller.update(dt, loud, 1, pages.open === null);
+  caller.fights(duel.foe(world));
+  caller.update(dt, loud, 1 + 2 * (out > 0 ? broken(out) : 0), pages.open === null);
 }
 /** What is on its way, in words, and only the first time each. */
 function dispatched(): void {
@@ -440,7 +445,11 @@ function tick(from: InputFrame): void {
   browse();
   raced();
   foundSome();
-  if (callable()) story.tick(world, tension() === 0);
+  if (where === 'crossing' && !demo.on && !lesson.plan && !racing(world)) {
+    duel.tick(world, settings.calls > 0);
+    if (world.happened.some((e) => e.what === 'slip')) signal.jolt(1);
+  }
+  if (callable() || duel.on(world)) story.tick(world, tension() === 0, duel.on(world));
   if (world.player.gone) {
     if (out === 0) word.style.opacity = '0';
     if (++out === ENDS) {
@@ -785,8 +794,10 @@ function marked(): Vector3 | null {
 }
 
 function restart(): void {
-  const wasOut = world.player.gone;
+  const wasOut = world.player.gone, fought = duel.on(world) && world.rival!.state !== 'waits';
   world = fresh(world);
+  if (fought) duel.resume(world);
+  else story.lent = false;
   finds.reset();
   story.reset(wasOut);
   known = false;
@@ -807,6 +818,7 @@ function restart(): void {
 
 /** How tight things are, for the music: 0 nobody knows, 1 somebody wonders, 2 a search, 3 a fight, 4 it goes badly. */
 function tension(): number {
+  if (world.rival && fighting(world)) return world.rival.world === LAST || world.player.health < 40 ? 4 : 3;
   // A race is a fight against the clock, and the last ten seconds most of all.
   const { run } = world.race;
   if (run && racing(world)) return run.phase === 'go' && run.trial.limit - run.clock < 10 ? 3 : 2;
@@ -932,11 +944,24 @@ function play(): void {
   nudge = performance.now() + 2500;
 }
 
+/** To the fight with Mako, whatever was heard before. */
+function duelNow(from: number): void {
+  quit();
+  if (where !== 'crossing') go('crossing');
+  else restart();
+  duel.start(world, from);
+  controls.yaw = world.player.yaw;
+  controls.pitch = 0;
+  settle();
+  view.enter(world.place, world.player.y, world.player.z);
+}
+
 /** What an address asks for, or the tutorial. */
 function begin(): void {
   if (demo.on) return;
   const asked = courses?.find((t) => t.id === options.race);
   if (asked) return race(asked);
+  if (options.fight > 0) return duelNow(options.fight - 1);
   if (options.demo) return watch(Math.max(0, scenesFor(basic()).findIndex((s) => s.id === options.demo || s.system === options.demo)));
   const known = finished();
   if (learn && basic()) return teach(known.includes('basics') ? 'lucid' : 'basics');
@@ -966,6 +991,7 @@ pages.again = startOver;
 const CROWD = ['guard', 'officer', 'bystander', 'listener', 'chorus'] as const;
 let course = 0;
 let rung = 0;
+let worldOf = 0;
 let adds = 0;
 let moods = -1;
 pages.tools = (): Row[] => {
@@ -978,6 +1004,7 @@ pages.tools = (): Row[] => {
     { label: 'Nearest Keepsake', value: () => `${world.growth.found.size} / ${keepsakes().length}`, press: () => { quit(); if (where !== 'crossing') go('crossing'); toKeepsake(); pages.onGo(); }, tip: 'Takes you to the closest Keepsake you have not found.' },
     { label: 'Reset Keepsakes', press: () => { store.startOver(); world.growth.found.clear(); tally(world.growth); pages.draw('All Keepsakes are back in the city.'); }, tip: 'Clears every Keepsake you have found. This cannot be undone.' },
     { label: 'Story Call', value: () => CALLS[rung].id, change: (by) => void (rung = cycle(CALLS.length, rung, by)), press: () => { quit(); if (where !== 'crossing') go('crossing'); settings.calls = 1; story.ask(CALLS[rung].id); pages.onGo(); }, tip: () => CALLS[rung].takes[0][0][1] },
+    { label: 'Mako Fight', value: () => ['From the Start', 'Second World', 'Third World'][worldOf], change: (by) => void (worldOf = cycle(3, worldOf, by)), press: () => { duelNow(worldOf); pages.onGo(); }, tip: 'The fight at the end of Act One. Gives away the story.' },
     { label: 'Reset Story', press: () => { heardCalls.startOver(); pages.draw('The story starts from the beginning.'); }, tip: 'Forgets every call you have heard. This cannot be undone.' },
     { label: 'Tutorial', value: () => (done(SYSTEMS[system].id) ? 'Replay' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} Steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'Practice this power set step by step on the training rooftop.' },
     { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
@@ -1308,6 +1335,8 @@ function corner(): void {
   for (const o of world.people) if (!o.down && !o.gone && o.mind.sees.has(PLAYER) && sideOf(o.mind, PLAYER) === 'foe') dots.push({ x: o.x, z: o.z, color: FOES });
   if (settings.finds > 0 && !racing(world)) for (const k of keepsakesNear(world, [0, 130, 400][settings.finds])) dots.push({ x: k.x, z: k.z, color: hue(KIND_COLOR[k.kind]), as: k.rare || k.kind === 'extra' ? 'rare' : 'keepsake', up: k.y - 1 - p.y });
   for (const b of blips(world).toReversed()) dots.push({ x: b.x, z: b.z, color: b.kind === 'gate' ? '#ffd21a' : hue(b.color), as: b.kind });
+  const { place } = duel;
+  if (place && !duel.on(world) && !racing(world)) dots.push({ x: place.x, z: place.z, color: '#4f83ff' });
   if (map.mark && Math.hypot(map.mark.x - p.x, map.mark.z - p.z) < 6) map.mark = null;
   minimap.draw(p.x, p.z, controls.yaw, p.y, settings.minimap === 1, map.mark, dots, ui, 1 / 60);
 }
@@ -1667,7 +1696,8 @@ function show(part: number, paint = true): void {
   // Without glitches the picture only fades.
   lost.style.opacity = gone && out > 0 && !title ? String(out >= BLACK ? 1 : settings.bend === 0 ? broken(out) : 0) : '0';
   document.documentElement.classList.toggle('gone', gone);
-  view.hours.hour = clock.hour;
+  view.rival.beacon = duel.on(world) || racing(world) ? null : duel.place;
+  view.hours.hour = duel.hour(world) ?? clock.hour;
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening && !basic(), showMinds);
   if (pages.open === null) {

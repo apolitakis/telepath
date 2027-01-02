@@ -271,6 +271,8 @@ const CAST: Record<string, { files: string[]; coats: number[] }> = {
   you: { files: ['you'], coats: [0xffffff] },
   bystander: { files: ['passer', 'clerk', 'courier', 'cook'], coats: [0xffffff, 0x8f9aa8, 0xb8a58c, 0x9c6f6a] },
   // Their heads are covered by what makes them who they are: see `gear` in figures.ts.
+  // Dressed for the night, in a blue that is nearly black.
+  mako: { files: ['clerk'], coats: [0xb9c8ff] },
   listener: { files: ['clerk'], coats: [0x9fb4c4] },
   chorus: { files: ['passer'], coats: [0x7d7f8c] },
 };

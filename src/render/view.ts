@@ -51,6 +51,7 @@ import { Wake } from './wake.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
 import { Tokens, TOKENS } from './keepsakes.ts';
+import { Rival } from './rival.ts';
 import { Trials } from './trials.ts';
 import { ROOM, wardrobe } from './wardrobe.ts';
 
@@ -147,6 +148,7 @@ export class View {
   readonly craters: Craters;
   readonly flier = new Flier();
   readonly trials = new Trials(this.sparks);
+  readonly rival = new Rival(this.sparks, (at, far, much, life, way) => this.works.lucid.shock(at, far, much, life, way));
   private readonly tokens = new Tokens(this.sparks, this.trials);
   private readonly wake = new Wake(this.sparks);
   /** The stands of the place you are in. */
@@ -207,7 +209,7 @@ export class View {
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group, this.tokens.group);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group, this.tokens.group, this.rival.lines.mesh, this.rival.shards.mesh);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
@@ -462,6 +464,7 @@ export class View {
     this.works.happen(world, world.happened, this.hands, this.crowd, this.casts);
     this.wake.happen(world, this.casts);
     this.trials.happen(world, this.casts);
+    this.rival.happen(world, this.crowd, this.casts);
     this.tokens.happen(world, this.casts);
     this.guns.happen(world, world.happened, this.hands, this.crowd, this.casts);
     this.vehicles.happen(world, this.crowd, this.casts);
@@ -478,6 +481,7 @@ export class View {
     this.sparks.reset();
     this.wake.reset();
     this.trials.reset();
+    this.rival.reset();
     this.tokens.reset();
     this.thoughts.reset();
   }
@@ -556,6 +560,7 @@ export class View {
     this.trials.update(world, this.camera, passed, part, seconds, this.settings.guide > 0, this.settings.ghost > 0, body ?? null);
     // With the basic powers the button slows time and reads nobody.
     this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
+    this.rival.update(world, this.crowd, this.casts, this.camera, passed, seconds);
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns, seconds, [0.6, 1, 1.15][this.settings.bob]);
     this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body && !me.gone;
     this.hands.gun.visible = this.gun && !this.works.busy('right');

@@ -67,6 +67,8 @@ export class Story {
   /** Somebody begins to speak, and after the last line nobody does. */
   onLine: (speech: Speech) => void = () => {};
   onQuiet: () => void = () => {};
+  /** Somebody only tries something out, and the story stays where it was. */
+  lent = false;
   /** A call that was heard to its end. */
   onOver: (call: string) => void = () => {};
 
@@ -77,6 +79,11 @@ export class Story {
 
   get speaking(): boolean {
     return this.on !== null && this.spoken;
+  }
+
+  /** Whether a call was heard to its end, now or on another day. */
+  knows(id: string): boolean {
+    return this.heard(id);
   }
 
   private heard(id: string): boolean {
@@ -106,10 +113,11 @@ export class Story {
     };
   }
 
-  /** After every tick: whether anybody has a reason to call. */
-  tick(w: World, calm: boolean): void {
+  /** After every tick: whether anybody has a reason to call. `alone` is while somebody stands before you who won't have it. */
+  tick(w: World, calm: boolean, alone = false): void {
     this.clock += DT;
-    this.consider(this.facts(w, calm));
+    const facts = this.facts(w, calm);
+    if (!alone) this.consider(facts);
   }
 
   consider(f: Facts): void {
@@ -136,6 +144,15 @@ export class Story {
     const call = CALLS.find((c) => c.id === id);
     if (!call || (call.again === undefined && this.heard(id)) || this.on?.call === call || this.waiting.some((o) => o.call === call)) return;
     this.queue(call);
+  }
+
+  /** Nobody needs to hear the rest of it. It counts as heard if it has begun. */
+  drop(id: string): void {
+    this.waiting = this.waiting.filter((o) => o.call.id !== id);
+    if (this.on?.call.id !== id) return;
+    const { call } = this.on;
+    this.end();
+    this.finish(call);
   }
 
   private queue(call: Call): void {
@@ -189,14 +206,14 @@ export class Story {
   private next(): void {
     const rank = (o: Waiting): number => CALLS.indexOf(o.call) - (o.call.urgent ? CALLS.length : 0);
     const best = this.waiting.toSorted((a, b) => rank(a) - rank(b))[0];
-    if (!best || this.clock - this.quietSince < (best.call.urgent ? REST_URGENT : REST)) return;
+    if (!best || this.clock - this.quietSince < (best.call.quick ? 0 : best.call.urgent ? REST_URGENT : REST)) return;
     this.waiting.splice(this.waiting.indexOf(best), 1);
     this.begin(best);
   }
 
   private begin(o: Waiting): void {
     this.on = o;
-    this.ring = o.call.urgent ? RING_URGENT : RING;
+    this.ring = o.call.quick ? 0.01 : o.call.urgent ? RING_URGENT : RING;
     this.spoken = false;
   }
 
@@ -237,7 +254,7 @@ export class Story {
 
   private finish(call: Call): void {
     this.over.set(call.id, this.clock);
-    if (!this.heard(call.id)) this.kept.add(call.id);
+    if (!this.heard(call.id) && !this.lent) this.kept.add(call.id);
   }
 
   private end(): void {

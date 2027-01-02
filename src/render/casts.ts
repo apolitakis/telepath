@@ -64,6 +64,8 @@ export class Casts {
 
   /** Light that stays as long as somebody sets it each frame: what you hold in your hand. */
   steady: { at: Vector3; color: Color; power: number; reach: number } | null = null;
+  /** The same for somebody else's hand. */
+  other: { at: Vector3; color: Color; power: number; reach: number } | null = null;
   private readonly sparks: Sparks;
 
   constructor(sparks: Sparks) {
@@ -303,7 +305,7 @@ export class Casts {
     for (let i = this.flashes.length - 1; i >= 0; i--) if ((this.flashes[i].age += dt) >= this.flashes[i].life) this.flashes.splice(i, 1);
     for (let i = 0; i < 4; i++) {
       // The steady one takes the last place, unless something louder needs it.
-      const held = i === 3 && !this.flashes[3] ? this.steady : null;
+      const held = this.flashes[i] ? null : i === 3 ? this.steady : i === 2 ? this.other : null;
       const f = held ? { ...held, age: 0, life: 1 } : this.flashes[i];
       everywhere.thoughtAt.value[i].set(f?.at.x ?? 0, f?.at.y ?? -99, f?.at.z ?? 0, f?.reach ?? 1);
       everywhere.thoughtColor.value[i].copy(f?.color ?? INK).multiplyScalar(f ? f.power * (1 - f.age / f.life) ** 2 : 0);

@@ -189,6 +189,12 @@ kbd.cross svg { width: 1.95em; height: 1.95em; stroke-width: 1.7; }
 .call h3 { display: flex; align-items: baseline; gap: 9px; margin: 0; font: 400 16px/1.2 'Dela Gothic One', sans-serif; }
 .call h3 span { font: 600 12.5px/1 'Schibsted Grotesk Variable', sans-serif; opacity: 0.62; }
 .call p { margin: 6px 0 0; font-size: 18px; font-weight: 600; line-height: 1.34; text-wrap: pretty; }
+.call .bars { width: 300px; margin: 9px 0 3px; }
+.call .bars i { display: block; height: 9px; background: #4f83ff; }
+.call .bars i + i { height: 3px; margin-top: 5px; background: var(--paper); }
+.call .bars { background: linear-gradient(rgb(255 255 255 / 0.16) 0 9px, transparent 9px 14px, rgb(255 255 255 / 0.16) 14px); }
+.call.spent .bars i:first-child { animation: open 0.4s steps(2) infinite; }
+@keyframes open { 50% { background: #cfe0ff; } }
 .call[data-who='hale'] > div { background: var(--paper); color: var(--ink); }
 .call[data-who='unknown'] > div { background: none; text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 3px var(--ink); }
 .call:not([hidden]) ~ .playing { top: 172px; }

@@ -16,6 +16,8 @@ export interface Options {
   wanted: number;
   /** Starts this time trial at once, by its id in src/content/trials.ts. */
   race: string;
+  /** Puts you on the roof with Mako: 1 from the start, 2 and 3 for the later worlds. */
+  fight: number;
   /** What the hands start with, such as take,throw. */
   hands: string[];
   /** What time it is, 0 to 24, or null for the one from the settings. */
@@ -58,6 +60,7 @@ export function readOptions(query: string): Options {
     wanted: Number(take('wanted') ?? 0),
     hour: ((h) => (h === undefined ? null : Number(h)))(take('hour')),
     race: take('race') ?? '',
+    fight: Math.min(3, Number(take('fight') ?? 0)),
     hands: take('hands')?.split(',') ?? [],
     at: take('at')?.split(',').map(Number) ?? null,
     manual: flag('manual'),

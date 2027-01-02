@@ -36,6 +36,7 @@ import { ON_ROOFS } from '../content/mile/rooftops.ts';
 import { ON_SIDEWALKS } from '../content/city/sidewalks.ts';
 import { mile } from '../content/mile/index.ts';
 import { ISLAND_PROPS } from '../content/island/index.ts';
+import { setTraffic } from '../content/island/drive.ts';
 import { loadLots, Lots } from './lots.ts';
 import { BANK, loadThings, Props, thing } from './things.ts';
 import { Mirror } from './mirror.ts';
@@ -642,6 +643,7 @@ export class View {
       stage.city!.look(this.camera.position, this.seen, under);
       stage.flocks?.update(world.birds, this.camera.position, this.seen, (part - 1) * DT);
       stage.city!.traffic.update(now, this.camera.position, this.seen, under, this.settings.traffic);
+      setTraffic(this.settings.traffic);
       stage.city!.stream?.update(this.camera.position, this.seen, under, this.settings.things, shared.time.value, now - 2 * DT);
       if (stage.lots) {
         stage.lots.enter(this.renderer, this.scene, [...stage.standing, this.day], this.camera.position, this.settings.landmarks, seconds);

@@ -108,7 +108,7 @@ const FILES: Record<string, string> = {
 const PARK_HEAD = [0, 3.95] as const, PARK_APART = 20, PARK_POWER = 3, PARK_LAMP = 0xffc07a;
 /** The grown trees by their kind, and their light models. See tools/forge/grove.py. */
 export const GROVE = ['oak', 'elm', 'cherry'] as const;
-export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr', 'nysubway', 'nybench', 'nyparklamp', ...GROVE])];
+export const ISLAND_PROPS = [...new Set([...Object.values(FILES), 'nysignalr', 'nysubway', 'nybench', 'nyparklamp', 'nycab', 'nycross', 'nysedan', 'nyvan', ...GROVE])];
 /** A signal whose arm reaches along the avenues' way stands over a side street, and shows red while the avenue has green. */
 const signalOf = (turn: number): string => (Math.abs(Math.sin((turn * Math.PI) / 180)) > 0.7 ? 'nysignalr' : 'nysignal');
 const LAMP = 0xffc98a;

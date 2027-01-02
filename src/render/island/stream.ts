@@ -10,6 +10,7 @@ import type { Ground } from '../craters.ts';
 import { bulbs } from '../mile-streets.ts';
 import type { CityLight, Lit, Patch } from '../mile-light.ts';
 import { Scatter } from '../things.ts';
+import { IslandCars } from './cars.ts';
 import { FarIsland } from './far.ts';
 import { Grass } from './grass.ts';
 import { groundMesh, marksMesh } from './ground.ts';
@@ -63,6 +64,7 @@ export class IslandStream {
   private readonly trees: Trees;
   private readonly grass: Grass;
   private readonly scatter = new Scatter();
+  private readonly cars = new IslandCars();
   private readonly paint: ShaderMaterial;
   private readonly marks: ShaderMaterial;
   private readonly near = new Map<number, Near>();
@@ -84,7 +86,7 @@ export class IslandStream {
     this.paint = piecePaint(area);
     this.marks = piecePaint(area);
     Object.assign(this.marks, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    this.group.add(this.far.group, this.trees.group, this.grass.group, this.scatter.group);
+    this.group.add(this.far.group, this.trees.group, this.grass.group, this.scatter.group, this.cars.group);
     this.later = islandTilesAll();
     const square = timesSquare();
     this.group.add(square.mesh);
@@ -95,7 +97,9 @@ export class IslandStream {
   readonly ground = (): readonly Ground[] => [];
 
   /** Call it once a frame. */
-  update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number): void {
+  update(eye: Vector3, seen: Frustum, wet: number, level: number, seconds: number, now = 0): void {
+    // The cars go by the rules' own clock, two ticks ahead of what the view hands on for trains.
+    this.cars.update(eye, seen, wet, now + 2 / 60);
     this.tend(eye, level);
     this.light.update(eye);
     this.far.update(eye, seconds);
@@ -217,8 +221,10 @@ export class IslandStream {
     yield;
     const walls = yield* this.city.add([], [], t.houses.map(otherOf));
     const heaps = [...cells.values()].map((list) => this.scatter.add(list));
+    yield;
+    const cars = yield* this.cars.add(t);
     this.group.add(...meshes);
-    undo.push(walls, () => {
+    undo.push(walls, cars, () => {
       signs?.gone();
       for (const h of heaps) this.scatter.remove(h);
       for (const m of meshes) {

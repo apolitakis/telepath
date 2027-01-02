@@ -19,10 +19,10 @@ await page.goto(`${server.url}landmarks.html?still&quality=low`);
 await page.waitForFunction(() => 'stage' in window, null, { timeout: 200_000 });
 const { eye } = ELSEWHERE.rooms[0];
 const sides = await page.evaluate(async ([eye, side, at]) => {
-  const { stage } = window as unknown as { stage: any };
-  await stage.look('elsewhere', 0);
-  stage.draw(2);
-  const from = stage.camera.position.clone().set(eye[0] + at[0], eye[1], eye[2] + at[1]);
+  const { stage: page } = window as unknown as { stage: any };
+  await page.look('elsewhere', 0);
+  page.draw(2);
+  const stage = page.all, from = stage.now.group.position.clone().set(eye[0] + at[0], eye[1], eye[2] + at[1]);
   const cube = stage.around(from, side), out: string[] = [];
   const list = new Uint16Array(side * side * 4), bytes = new Uint8Array(side * side * 3);
   const real = (h: number): number => { const e = (h >> 10) & 31, m = h & 1023; return h & 0x8000 ? 0 : e ? 2 ** (e - 15) * (1 + m / 1024) : (m / 1024) * 2 ** -14; };

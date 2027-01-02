@@ -27,6 +27,7 @@ async function skyFor(name: string): Promise<Uint8Array | null> {
 
 /** The light on every corner of what dresses a look, or null when the bake is older than the dress. */
 export async function bakedFor(id: string, corners: number): Promise<Float32Array | null> {
+  if (!corners) return null;
   const file = await unpack(`${id}-dress`).catch(() => null);
   if (!file) return null;
   const packed = outOfRows(new Uint32Array(file));
@@ -220,7 +221,7 @@ export const LIGHT_PARS = /* glsl */ `
   vec3 airNight(vec3 place, vec3 n) {
     float out_ = mileOut(place.xz);
     if (out_ >= 1.0) return mileAir(place, n);
-    vec3 here = airHere(place, n);
+    vec3 here = faded(airHere(place, n));
     return out_ > 0.0 ? mix(here, mileAir(place, n), out_) : here;
   }
   /** Light in the air at this hour, on something that faces n. */
@@ -326,7 +327,9 @@ export class Sun {
   /** Fetches the light that was baked for a look. The function it gives back points the sun and turns that light on. */
   async load(look: Look, area: Area, rows: number): Promise<() => void> {
     const name = area.id === 'plaza' ? look.id : area.id;
-    const [map, airs, sky] = await Promise.all([arriving.of(unpack(name), 14), arriving.of(unpack(`${name}-air`), 4), look.style === 4 ? skyFor(name) : null]);
+    // The island has no light of its own in files: every lamp there is worked out as you go.
+    const dark = area.island ? [new ArrayBuffer(area.sheet.width * rows * 4), new ArrayBuffer(area.grids[0].nx * area.grids[0].ny * layersOf(area.grids) * 24)] : null;
+    const [map, airs, sky] = dark ? [dark[0], dark[1], null] : await Promise.all([arriving.of(unpack(name), 14), arriving.of(unpack(`${name}-air`), 4), look.style === 4 ? skyFor(name) : null]);
     return () => {
       this.sky = sky;
       this.shine(look, area, rows, map, airs);

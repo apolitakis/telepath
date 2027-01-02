@@ -60,6 +60,8 @@ export interface Area {
   middle: readonly [x: number, z: number];
   /** The square mile of src/content/mile lies around it. */
   mile?: boolean;
+  /** The real island of src/content/island lies around it instead, and none of its light was baked. */
+  island?: boolean;
   canal?: { y: number; z0: number; z1: number; wide: number };
 }
 

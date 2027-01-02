@@ -21,7 +21,7 @@ Alex asked for this on 1 January 2027: tutorials and menus in a conventional ton
 | Tutorial steps, prompts and messages | Sentence case, no period on one sentence | Hold [Space] to Leap |
 | Descriptions under a menu | Full sentences with periods | Smooths jagged edges. |
 
-A message of two sentences keeps the period between them and drops the last one: "Out of Focus. Stand on solid ground to recharge".
+A message of two sentences keeps the period between them and drops the last one: "Out of Focus. Using powers now costs health".
 
 ## Tutorial steps
 

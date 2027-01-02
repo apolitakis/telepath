@@ -14,14 +14,15 @@ import { jumped, newPassers, stepPassers, thin } from './passers.ts';
 import { stepChime } from './chime.ts';
 import { DT, eyeHeight, movePlayer, newPlayer, type Player } from './player.ts';
 import { strike } from './lucid.ts';
+import { hurtPlayer, stepDown, stepHealth, type Cause } from './health.ts';
 import { atLeastPlain, newGrowth, type Growth, type Strength } from './growth.ts';
 import { meetKeepsakes, newMeeting, type Keepsake, type Meeting } from './keepsakes.ts';
-import { aimed, carried, gaitOf, leave, losesHost, idle, newPowers, share, stepPowers, type HalfId, type Powers } from './powers.ts';
+import { aimed, carried, gaitOf, losesHost, idle, newPowers, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { newAlarm, stepAlarm, type Alarm } from './alarm.ts';
 import { blast, dent, hullAhead } from './vehicles.ts';
 import { armed, newArm, stepGuns, type Arm, type GunId } from './guns.ts';
 import { Rng } from './rng.ts';
-import { moveBody, Space, type Door, type Tiles } from './solid.ts';
+import { Space, type Door, type Tiles } from './solid.ts';
 import { Ways, type Walks } from './ways.ts';
 import { racing, readyRace, stepRace, type Race, type Trial } from './race.ts';
 import { newSpike, stepSpike, type Spike } from './spike.ts';
@@ -77,6 +78,8 @@ export interface Happening {
     | 'shard' | 'kite' | 'hop' | 'drawn' | 'keepsake'
     // Knocked over in passing, focus that comes back, and a power that hasn't grown far enough.
     | 'plow' | 'refund' | 'unready'
+    // You run into something in flight, how is the speed it took. A power that your body pays for.
+    | 'crash' | 'strain'
     // Lightning jumps from `who` to this place, a fist on a front door, and the door flies in.
     | 'arc' | 'knock' | 'breach';
   x: number; y: number; z: number;
@@ -235,13 +238,13 @@ export interface World {
   pathAt: number;
   /** What happened in the last tick. */
   happened: Happening[];
-  hurtPlayer(much: number, by: number, dx: number, dz: number): void;
+  /** You, once you are knocked out: a body like any other. */
+  fallen: Person | null;
+  hurtPlayer(much: number, by: number, dx: number, dz: number, cause?: Cause): void;
 }
 
 const SHOT_SPEED = 42;
 export const SHELL_SPEED = 26;
-/** Health comes back after this long without a scratch. */
-const REST = 240;
 
 export function createWorld(place: Place, seed: string, situation: Situation = { id: 'empty', name: 'Nobody', people: [] }, kinds: Record<string, Kind> = {}, old?: World): World {
   const space = new Space(place.hulls ? [...place.boxes, ...place.hulls] : place.boxes, place.doors, place.far, place.tiles);
@@ -262,7 +265,8 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? (place.upstairs ?? []).reduce((ways, floor) => ways.floor(floor), new Ways(space, ...place.reach, 0.02, place.walks)) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
     keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, hoist: null, street: newTraffic(old?.street.time ?? 0), birds: newBirds(seed), still: false, mercy: false, god: false, pathAt: -1, happened: [],
-    hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
+    fallen: null,
+    hurtPlayer: (much, by, dx, dz, cause) => hurtPlayer(w, much, by, dx, dz, cause),
   };
   thin(w);
   return w;
@@ -285,26 +289,6 @@ export function eyesOf(w: World): [number, number, number] {
   if (!powers.ride) return [p.x, p.y + eyeHeight(p), p.z];
   const host = w.people[powers.ride.who - 1];
   return [host.x, headOf(host), host.z];
-}
-
-function hurtPlayer(w: World, much: number, by: number, dx: number, dz: number): void {
-  const p = w.player;
-  if (p.gone) return;
-  if (!w.god) p.health -= much;
-  if (w.mercy) p.health = Math.max(p.health, 30);
-  p.hurtAt = w.tick;
-  p.hurtX = dx;
-  p.hurtZ = dz;
-  tell(w, 'hurt', much / 20, p.x, p.y + 1.2, p.z, by);
-  // A wound to the empty body calls you home. The host's wounds don't.
-  if (w.powers.ride && !w.god && by !== PLAYER && by !== w.powers.ride.who) leave(w, true);
-  share(w, PLAYER, { hurt: much, daze: 18, dx, dz, by: PLAYER });
-  if (p.health > 0) return;
-  p.health = 0;
-  p.gone = true;
-  w.powers.draft = null;
-  if (w.powers.ride) leave(w, true);
-  tell(w, 'out', 1, p.x, p.y, p.z, by);
 }
 
 /** The door the player looks at within arm's reach, or null. */
@@ -354,11 +338,7 @@ export function step(w: World, input: InputFrame): void {
   if (p.gone) {
     p.held = input.buttons;
     p.pressed = 0;
-    p.flying = false;
-    if (!p.grounded && !p.climb) {
-      p.vy -= 19 * DT;
-      moveBody(w.space, p, DT);
-    }
+    stepDown(w);
   } else {
     const from = { x: p.x, y: p.y, z: p.z };
     if (readyRace(w, input)) {
@@ -368,7 +348,7 @@ export function step(w: World, input: InputFrame): void {
       p.pressed = input.buttons & ~p.held;
       p.held = input.buttons;
       p.vx = p.vz = 0;
-    } else movePlayer(w.space, p, input, racing(w) ? { ...gaitOf(w, (input.buttons & BUTTON.listen) !== 0), fly: true, grown: atLeastPlain(w.growth) } : gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
+    } else movePlayer(w.space, p, input, racing(w) ? { ...gaitOf(w, (input.buttons & BUTTON.listen) !== 0), fly: true, frail: false, grown: atLeastPlain(w.growth) } : gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
       // Creeping is nearly silent, and running isn't.
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));
@@ -395,9 +375,8 @@ export function step(w: World, input: InputFrame): void {
     }
     use(w);
     stepPrize(w);
-    if (w.god) p.health = 100;
     if (w.god) p.lift = 1;
-    if (p.health < 100 && w.tick - p.hurtAt > REST) p.health = Math.min(100, p.health + 25 * DT);
+    stepHealth(w);
   }
   for (const door of w.space.doors) moveDoor(w, door);
   if (!w.still) {
@@ -429,7 +408,7 @@ export function step(w: World, input: InputFrame): void {
   losesHost(w);
 
   // Out of the world somehow, so back to the start.
-  if (p.y < -6) {
+  if (p.y < -6 && !p.gone) {
     const { x, y, z } = w.situation.start ?? w.place.start;
     Object.assign(p, newPlayer(x, y, z, p.yaw), { held: p.held });
     tell(w, 'back', 1, x, y, z, PLAYER);
@@ -458,7 +437,7 @@ function takeAlong(w: World): void {
   const hit = p.gone ? null : struck?.(now, p.x, p.y, p.z);
   if (!hit || w.tick - p.hurtAt < 40) return;
   const speed = length(hit.vx, hit.vz);
-  w.hurtPlayer(speed * 4, PLAYER, hit.vx / speed, hit.vz / speed);
+  w.hurtPlayer(speed * 4, PLAYER, hit.vx / speed, hit.vz / speed, 'train');
   Object.assign(p, { vx: hit.vx * 1.2, vy: 6, vz: hit.vz * 1.2, grounded: false });
   tell(w, 'bump', speed / 14, p.x, p.y + 1, p.z, PLAYER);
 }
@@ -619,7 +598,7 @@ function stepShots(w: World): void {
       continue;
     }
     tell(w, 'impact', who === -1 ? 0.4 : 1, s.x, s.y, s.z, who);
-    if (who === PLAYER) hurtPlayer(w, 9, s.by, s.dx, s.dz);
+    if (who === PLAYER) hurtPlayer(w, 9, s.by, s.dx, s.dz, 'shot');
     else if (who > 0) {
       const o = w.people[who - 1];
       unhelm(w, o);

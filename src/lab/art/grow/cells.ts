@@ -6,6 +6,8 @@ export interface Glow {
   at: [x: number, y: number, z: number];
   /** Linear, times its area in square meters. */
   color: [r: number, g: number, b: number];
+  /** Where its sign stands in the order in which they wake, see src/render/waking.ts. */
+  own?: number;
 }
 export const MOST_GLOWS = 160;
 

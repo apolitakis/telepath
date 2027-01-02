@@ -275,12 +275,9 @@ div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
 .minimap canvas { display: block; width: 190px; height: 190px; border-radius: 50%; box-shadow: 0 0 0 3px var(--ink), 0 0 0 4.5px color-mix(in srgb, var(--paper) 55%, transparent); opacity: 0.93; }
 .minimap p { margin-top: 12px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.25; }
 .minimap p span { display: block; font-size: 12.5px; font-weight: 600; opacity: 0.85; }
-/* What a pilot reads, beside it while you fly. It keeps its place when the map is off. */
-.minimap.off > :not(.gauges) { visibility: hidden; }
+/* What a pilot reads, beside it while you fly fast. */
 .gauges { position: absolute; left: 208px; top: 0; width: 210px; height: 190px; }
 .minimap .gauges canvas { width: 210px; height: 190px; border-radius: 0; box-shadow: none; opacity: 1; }
-.pullup { zoom: var(--ui); position: fixed; left: 0; right: 0; top: 36%; text-align: center; font: 800 25px/1 'Schibsted Grotesk Variable', sans-serif; letter-spacing: 0.04em; color: #ff5b45; text-shadow: 0 0 2px var(--ink), 0 0 3px var(--ink), 0 0 9px var(--ink); pointer-events: none; animation: pullup 0.42s steps(1) infinite; }
-@keyframes pullup { 60% { opacity: 0.25; } }
 /* A time trial: what is left of the time, with the medals it still buys, and then how it went. */
 .race { zoom: var(--ui); position: fixed; inset: 0; pointer-events: none; --gold: #ffc531; --silver: #dfe6ee; --bronze: #d98a52; --platinum: #7fe9ff; }
 .race .board { position: absolute; left: 50%; top: 26px; width: 300px; margin-left: -150px; text-align: center; text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 2px var(--ink); }
@@ -324,3 +321,38 @@ div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
 .offer.trial .targets span { display: flex; align-items: center; gap: 8px; opacity: 0.75; }
 .offer.trial .targets .got { opacity: 1; }
 .offer.trial .start { display: flex; gap: 10px; font-weight: 700; }
+
+/* --- Health, above the small map, or in its corner without one --- */
+.health { zoom: var(--ui); position: fixed; left: calc(26px + var(--edge)); bottom: 276px; width: 190px; display: flex; align-items: center; gap: 7px; pointer-events: none; }
+.health[hidden] { display: none; }
+.health.alone { bottom: 26px; }
+.health b { font: 800 19px/10px 'Schibsted Grotesk', sans-serif; color: var(--paper); text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink); }
+.health span { position: relative; flex: 1; height: 9px; background: color-mix(in srgb, var(--ink) 72%, transparent); box-shadow: 0 0 0 3px var(--ink), 0 0 0 4.5px color-mix(in srgb, var(--paper) 55%, transparent); overflow: hidden; }
+.health i { position: absolute; inset: 0 auto 0 0; background: var(--paper); }
+.health i.lost { background: #ff3b3b; }
+.health.hurt i:last-child { background: #fff; }
+.health.low i:last-child { background: #ff3b3b; animation: pulse 0.9s ease-in-out infinite; }
+.health.low b { color: #ff3b3b; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+.focus.strains circle:last-child { stroke: #ff3b3b; stroke-width: 1.8; }
+
+/* --- The end of the line --- */
+.lost { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.gone .dot, .gone .focus, .gone .offer, .gone .hints { visibility: hidden; }
+.over { zoom: var(--ui); position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #000; color: var(--paper); text-align: center; }
+.over h1 { font: 400 52px/1.05 'Dela Gothic One', sans-serif; margin: 0; }
+.over > p { font-size: 18px; margin: 0 0 22px; opacity: 0.8; }
+.over .main { align-self: center; }
+.over footer { position: absolute; bottom: 34px; }
+.gone .minimap, .gone .health { animation: torn 2.5s steps(1) both; }
+@keyframes torn {
+  0%, 24% { transform: none; opacity: 1; }
+  26% { transform: translateX(-9px) skewX(9deg); }
+  29%, 44% { transform: none; }
+  46% { transform: translate(14px, -3px) skewX(-14deg); opacity: 0.6; }
+  49% { transform: none; opacity: 1; }
+  60% { transform: translateX(-22px) scaleY(0.94); opacity: 0.35; }
+  64% { transform: translateX(6px) skewX(5deg); opacity: 0.8; }
+  74% { transform: translateX(30px) scaleX(1.15); opacity: 0.3; }
+  80%, 100% { opacity: 0; }
+}

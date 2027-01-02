@@ -24,6 +24,7 @@ import { lighter, loadPeople } from './real.ts';
 import { Hands, tempo } from './hands.ts';
 import { arriving } from './files.ts';
 import { loadLetters } from './signage.ts';
+import { loadShopLetters } from './island/lettering.ts';
 import { everywhere, lookOf, shared, standIn, Sun } from './light.ts';
 import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
@@ -35,13 +36,16 @@ import { IN_PLACES } from '../content/mile/places.ts';
 import { ON_ROOFS } from '../content/mile/rooftops.ts';
 import { ON_SIDEWALKS } from '../content/city/sidewalks.ts';
 import { mile } from '../content/mile/index.ts';
+import { ISLAND_PROPS } from '../content/island/index.ts';
+import { setTraffic } from '../content/island/drive.ts';
 import { loadLots, Lots } from './lots.ts';
 import { BANK, loadThings, Props, thing } from './things.ts';
 import { Mirror } from './mirror.ts';
 import { rings, tread } from './ripples.ts';
 import { wet } from './night-paint.ts';
 import { loadSurfaces } from './night-surfaces.ts';
-import { Day, dayPlain } from './day.ts';
+import { COURSE, ISLAND_COURSE } from '../content/hours.ts';
+import { Day, dayPlain, tidy } from './day.ts';
 import { Crowd } from './people.ts';
 import { Works } from './powers.ts';
 import { Stands } from './stands.ts';
@@ -49,6 +53,7 @@ import { Craters, type Ground } from './craters.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
 import { Vehicles } from './vehicles.ts';
 import { Wake } from './wake.ts';
+import { dull, Waking } from './waking.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
 import { Tokens, TOKENS } from './keepsakes.ts';
@@ -154,6 +159,10 @@ export class View {
   readonly flat = new FlatRoom(this.sparks);
   private readonly tokens = new Tokens(this.sparks, this.trials);
   private readonly wake = new Wake(this.sparks);
+  /** How much of the city's neon has its color back. */
+  readonly neon = new Waking();
+  /** How much was asleep in the pictures that windows and puddles mirror. */
+  private dulled = 0;
   /** The stands of the place you are in. */
   stands: Stands;
   private readonly places = new Map<Place['boxes'], Stands>();
@@ -269,18 +278,19 @@ export class View {
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople(this.renderer) : null,
-      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS, 'cradle', 'glasslift', ...TOKENS] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
+      night ? Promise.all([loadThings(area.mile && !area.island ? [...area.props, ...mile().props] : area.props, area.island ? [...ROOM_PROPS, ...ISLAND_PROPS, ...ON_ROOFS, ...BIRDS] : area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS, 'cradle', 'glasslift', ...TOKENS] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
-      area.mile ? loadLetters() : null,
-      night && area.mile ? loadLots(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 512 : 1024) : null,
+      area.mile && !area.island ? loadLetters() : null,
+      area.island ? loadShopLetters() : null,
+      night && area.mile && !area.island ? loadLots(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 512 : 1024) : null,
     ]);
     await this.holding('city');
     light();
     dress();
     if (next !== this.stage) this.change(next);
     // Over the whole city one sees as far as the smog lets one.
-    this.camera.far = area.mile ? 5200 : 1500;
+    this.camera.far = area.island ? 9000 : area.mile ? 5200 : 1500;
     this.camera.updateProjectionMatrix();
     paintBlock(look, area, next.block);
     this.finish.wear(look.grade);
@@ -288,6 +298,7 @@ export class View {
     this.night = night;
     if (night) {
       this.furnish(next);
+      next.city!.light?.enter();
       if (lots && !next.lots) {
         next.lots = new Lots(lots, { around: next.city!.around, aroundAt: next.city!.aroundAt });
         next.standing.push(next.lots.group);
@@ -295,7 +306,7 @@ export class View {
       }
       if (next.lots) this.sun.lend(next.lots.home);
       const towers = [...area.towers.map((t) => ({ x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y1: (t.y ?? 0) + t.h })), ...area.boxes.filter((b) => !b.hidden && !b.clear)];
-      this.hours.enter(area, [...next.city!.shapes, ...(next.lots?.shapes ?? []), next.block.geometry], area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky, next.city!.stream?.around);
+      this.hours.enter(area, [...next.city!.shapes, ...(next.lots?.shapes ?? []), next.block.geometry], area.island ? [] : area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky, next.city!.stream?.around);
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
       this.guns.arm();
@@ -341,6 +352,7 @@ export class View {
     this.camera.position.set(x, y, z);
     const all = stream.arrive(this.camera.position, this.settings.things, 0);
     for (let left = all; left > 0; left = stream.arrive(this.camera.position, this.settings.things, 50)) await says(1 - left / all);
+    await this.stage.lots?.come(this.camera.position, 900);
     if (this.hours.follow(this.camera.position, stream.full, 1e6)) this.turned = true;
   }
 
@@ -351,14 +363,16 @@ export class View {
   }
   private remember(): void {
     this.echoed.copy(this.light());
+    this.dulled = dull.value.x;
     this.echo = 99;
   }
   /** What windows and puddles mirror is a picture. When the light has become another, it's taken again, one side in each frame. */
   private keepUp(stage: Stage): void {
     if (this.echo > 11) {
       const now = this.light();
-      if (now.clone().sub(this.echoed).length() < 0.02 + now.length() * 0.07) return;
+      if (now.clone().sub(this.echoed).length() < 0.02 + now.length() * 0.07 && Math.abs(dull.value.x - this.dulled) < 0.05) return;
       this.echoed.copy(now);
+      this.dulled = dull.value.x;
       this.sun.forget();
       stage.lots?.forget();
       this.echo = 0;
@@ -368,6 +382,7 @@ export class View {
     this.rest = 0;
     const keep = [...stage.standing, this.day];
     const face = this.echo % 6;
+    if (this.echo < 6) stage.lots?.look(this.camera.position, null, 0, this.settings.landmarks, shared.time.value);
     if (this.echo < 6) stage.city!.lookAround(this.renderer, this.scene, keep, [512, 1024, 2048][this.settings.detail], face);
     else this.sun.lookAround(this.renderer, this.scene, keep, false, face);
     this.echo++;
@@ -502,6 +517,9 @@ export class View {
     return this.night && this.settings.rooms > 0 ? this.stage?.city?.rooms.neighbors(this.camera.position, reach) ?? [] : [];
   }
 
+  /** How badly the picture breaks up, 0 to 1: src/app/signal.ts. */
+  broken = 0;
+
   /** Without `paint` everything moves on and nothing is drawn, for tools that skip ahead. */
   draw(world: World, eyes: Eyes, seconds: number, part = 1, listening = false, paint = true): void {
     this.finish.use(this.settings);
@@ -528,13 +546,19 @@ export class View {
     this.wet.y = wet.wetLevel.value = lots?.floor(this.camera.position) ?? this.stage.area.wet(eyes.y, eyes.z, eyes.x);
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
-    this.hours.smog = [0.5, 1, 1.8][this.settings.smog];
+    // The air over the real city is far clearer than over the one that drowns in smog.
+    this.hours.course = this.stage.area.island ? ISLAND_COURSE : COURSE;
+    // It has rained there not long ago at night. By day its streets are dry.
+    tidy.value = this.stage.area.island ? 1 : 0;
+    wet.soaked.value = this.stage.area.island ? 0.6 - 0.56 * Math.min(1, dayPlain.dayHow.value.x) : 1;
+    this.hours.smog = (this.stage.area.island ? [0.1, 0.24, 0.7] : [0.5, 1, 1.8])[this.settings.smog];
     if (this.hours.level !== this.settings.shade) [this.hours.level, this.turned] = [this.settings.shade, true];
     if (this.hours.turn(this.night)) this.turned = true;
     const { x: day, y: lamps } = dayPlain.dayHow.value;
     const dim = (lots?.lit(this.camera.position) ? 0.37 : this.sun.brightness(eyes.x, eyes.y, eyes.z)) * (1 - day * (1 - lamps)) + this.hours.brightness(eyes.x, eyes.y, eyes.z);
     const want = Math.max(this.eyes * 1.45 * (1 - day) + 1.15 * day, Math.min(this.night ? 2.6 : 1.9, this.eyes / Math.max(this.night ? 0.08 : 0.12, dim)));
     const passed = Math.max(0, Math.min(0.1, seconds - this.seconds));
+    this.neon.update(passed, seconds, this.seconds < 0 || this.stale);
     this.open += (want - this.open) * (this.seconds < 0 ? 1 : 1 - Math.exp(-passed * quick * 2.2));
     this.seconds = seconds;
     const me = world.player;
@@ -546,7 +570,7 @@ export class View {
     this.finish.mood.open.value = this.open;
     const { stage } = this;
     stage.doors.update(world.space.doors);
-    const { body } = eyes;
+    const body = me.gone ? undefined : eyes.body;
     if (body) this.flier.update(me, body, eyes.yaw, eyes.pitch, passed);
     else this.flier.rest();
     this.crowd.update(world, part, seconds, this.camera.position, body?.shown ? this.flier : undefined, this.night ? this.seen : undefined);
@@ -559,7 +583,7 @@ export class View {
     // With the basic powers the button slows time and reads nobody.
     this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));
     this.casts.update(world, this.hands, this.crowd, this.camera, passed, part, listening, this.works, this.guns, seconds, [0.6, 1, 1.15][this.settings.bob]);
-    this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body && !eyes.bare;
+    this.hands.left.root.visible = this.hands.right.root.visible = !world.powers.echo && !body && !me.gone && !eyes.bare;
     this.hands.gun.visible = this.gun && !this.works.busy('right');
     this.works.update(world, this.hands, this.crowd, this.casts, this.camera, passed, seconds, { ...STILL, yaw: eyes.yaw, pitch: eyes.pitch, help: 0.07 }, part);
     this.guns.update(world, this.hands, this.crowd, this.camera, passed, part, this.settings, this.works.busy('right'), !this.works.busy('left') && !this.works.pose(world, 'left'));
@@ -576,6 +600,7 @@ export class View {
     const { slow } = world.powers;
     mood.slow.value = slow;
     mood.listen.value = this.listen * (1 - slow * 0.55);
+    this.finish.broken = this.broken * [0, 0.85, 1.15][this.settings.bend];
     this.finish.warp(this.camera, [0.35, 1, 1.5][this.settings.bend]);
     // What you carry stands at the edge of your eyes.
     const { carry } = world.powers;
@@ -588,7 +613,7 @@ export class View {
     const since = (world.tick - me.hurtAt) / 60;
     const worn = 1 - me.health / 100;
     const [s, c] = [Math.sin(eyes.yaw), Math.cos(eyes.yaw)];
-    mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? Math.min(1.9, 0.9 + since * 1.6) : Math.max(worn * 0.34, 0.32 * Math.exp(-since * 2.4) * (me.hurtAt > 0 ? 1 : 0)), 0.8 * Math.exp(-since * 0.9));
+    mood.ink.value.set(-(me.hurtX * c - me.hurtZ * s), me.hurtX * s + me.hurtZ * c, me.gone ? 0.42 * Math.exp(-since * 0.8) : Math.max(worn * 0.34, 0.32 * Math.exp(-since * 2.4) * (me.hurtAt > 0 ? 1 : 0)), 0.8 * Math.exp(-since * 0.9));
     // And before the shot, from the side of whoever aims at you from where you can't see.
     for (const p of world.people) {
       if (p.gun.phase !== 'aim' && p.gun.phase !== 'fire') continue;
@@ -651,6 +676,7 @@ export class View {
       stage.city!.look(this.camera.position, this.seen, under);
       stage.flocks?.update(world.birds, this.camera.position, this.seen, (part - 1) * DT);
       stage.city!.traffic.update(now, this.camera.position, this.seen, under, this.settings.traffic);
+      setTraffic(this.settings.traffic);
       stage.city!.stream?.update(this.camera.position, this.seen, under, this.settings.things, shared.time.value, now - 2 * DT);
       if (stage.lots) {
         stage.lots.enter(this.renderer, this.scene, [...stage.standing, this.day], this.camera.position, this.settings.landmarks, seconds);
@@ -664,7 +690,7 @@ export class View {
       this.scene.matrixWorldAutoUpdate = !mirrors;
     }
     // From a few districts away the crossing is its towers, which are drawn with the city's. What mirrors it still needs the rest.
-    const away = !!stage.area.mile && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
+    const away = !!stage.area.mile && !stage.area.island && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
     if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = false;
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
     this.scene.matrixWorldAutoUpdate = true;

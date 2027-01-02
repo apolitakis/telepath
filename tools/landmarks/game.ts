@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { constants, deflateSync, zstdCompress } from 'node:zlib';
-import { LOTS } from '../../src/content/mile/lots.ts';
+import { LOTS, OUTER } from '../../src/content/mile/lots.ts';
 import type { About } from '../../src/landmarks/file.ts';
 import { around, opened, packed, sealed } from '../../src/landmarks/pack.ts';
 import { STUFF, SURFACE_NAMES } from '../../src/landmarks/surfaces.ts';
@@ -18,7 +18,7 @@ rmSync(to, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
 const worn = new Set<string>();
 const smaller = promisify(zstdCompress);
-await Promise.all([...LOTS.map((l) => l.id), 'flat'].map(async (id) => {
+await Promise.all([...LOTS, ...OUTER, { id: 'flat' }].map(async ({ id }) => {
   const file = readFileSync(`${from}/${id}.ktx2`);
   const { about, lists, strides } = await opened<About>(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
   for (const [name, list] of Object.entries(lists)) {
@@ -56,4 +56,4 @@ const pictures = own.flatMap((f) => ['c', 'n'].map((k) => [`${f}-${k}`, [new Uin
 writeFileSync(`${to}/surfaces.ktx2`, sealed(packed({}, { ...Object.fromEntries(pictures), signs: [new Uint8Array(readFileSync(`${small}/signs.avif`)), 1] }), (b) => deflateSync(b, { level: 9 })));
 writeFileSync('src/landmarks/worn.json', `${JSON.stringify(files, null, 2)}\n`);
 const all = readdirSync(to, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => statSync(`${f.parentPath}/${f.name}`).size);
-console.log(`${to}: ${LOTS.length} towers, ${own.length} of ${files.length} surfaces, ${all.length} files, ${(all.reduce((a, b) => a + b, 0) / 1e6).toFixed(1)} MB`);
+console.log(`${to}: ${LOTS.length + OUTER.length} towers, ${own.length} of ${files.length} surfaces, ${all.length} files, ${(all.reduce((a, b) => a + b, 0) / 1e6).toFixed(1)} MB`);

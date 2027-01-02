@@ -41,7 +41,7 @@ export interface Row {
   opens?: boolean;
 }
 /** The pages a player can be on. Settings and controls lie one level below the title and the pause. */
-export type Page = 'title' | 'pause' | 'settings' | 'controls' | 'lab' | 'clip' | 'map' | 'powers';
+export type Page = 'title' | 'pause' | 'settings' | 'controls' | 'lab' | 'clip' | 'map' | 'powers' | 'over';
 const BELOW: readonly Page[] = ['settings', 'controls', 'powers'];
 /** The name of the row that leads to each of them. */
 const NAMED: Partial<Record<Page, string>> = { settings: 'Settings', controls: 'Controls', powers: 'Powers' };
@@ -75,6 +75,8 @@ export class Pages {
   growth: { tabs: readonly string[]; rows: (tab: number) => Row[] } | null = null;
   private sheet = 0;
   film: Film | null = null;
+  /** What knocked you out, for the last page. */
+  cause = '';
   device: Device = 'keys';
   open: Page | null = null;
   /** The tab of the settings page. */
@@ -151,7 +153,9 @@ export class Pages {
     };
     const out = this.out ? [this.out] : [];
     const to = (label: string, page: Page): Row => ({ label, opens: true, press: () => this.show(page) });
-    if (open === 'clip' && this.film) {
+    if (open === 'over') {
+      this.root.replaceChildren(h('section.over', null, h('h1', null, 'Connection Lost'), h('p', null, this.cause), main('Reconnect', () => this.onGo()), this.foot()));
+    } else if (open === 'clip' && this.film) {
       const { picture, words, main: first, rows, note: says } = this.film;
       this.root.replaceChildren(h('section.strip.clip', null, h('h1', null, 'Clip'), picture, words ?? null, main(first.label, () => first.press?.()), h('p.small', null, says), list(rows.filter((row) => !row.pad || this.device !== 'keys')), this.foot(false)));
     } else if (open === 'title') {
@@ -219,10 +223,10 @@ export class Pages {
     const pad = this.device === 'keys' ? null : this.device;
     const one = (caps: HTMLElement[], words: string): HTMLElement => h('span', null, ...caps, words);
     return h('p.nav', null,
-      one(pad ? [padcap('up', pad), padcap('down', pad)] : [keycap('↑'), keycap('↓')], 'Navigate'),
+      this.open === 'over' ? null : one(pad ? [padcap('up', pad), padcap('down', pad)] : [keycap('↑'), keycap('↓')], 'Navigate'),
       changes ? one(pad ? [padcap('left', pad), padcap('right', pad)] : [keycap('←'), keycap('→')], 'Adjust') : null,
       one([pad ? padcap('south', pad) : keycap('Enter')], 'Select'),
-      this.open === 'title' ? null : one([pad ? padcap('east', pad) : keycap('Esc')], this.open === 'pause' || this.open === 'lab' ? 'Resume' : 'Back'),
+      this.open === 'title' || this.open === 'over' ? null : one([pad ? padcap('east', pad) : keycap('Esc')], this.open === 'pause' || this.open === 'lab' ? 'Resume' : 'Back'),
     );
   }
 

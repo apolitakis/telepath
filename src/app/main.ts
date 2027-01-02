@@ -30,12 +30,13 @@ import { keycap, padcap, prompt, type PadButton } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
 import { CityMap } from '../ui/citymap.ts';
 import type { Found, Pin } from '../ui/chart.ts';
+import { Gauges } from '../ui/gauges.ts';
 import { Minimap, type Dot } from '../ui/minimap.ts';
 import { RaceBoard, targets, clock as timed } from '../ui/race.ts';
 import { Wanted } from '../ui/wanted.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
 import { Behind } from './behind.ts';
-import { lastSpot, stay } from './stay.ts';
+import { lastSpot, opening, stay, tell } from './stay.ts';
 import { steer } from './steer.ts';
 import { Controls, type Tool } from './controls.ts';
 import { Clock } from './clock.ts';
@@ -262,7 +263,9 @@ const dark = h('div.dark');
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
 const { map, minimap, charts } = maps();
-document.body.append(view.canvas, minimap.root, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, playing, map.root, dark, pages.root, perf);
+const gauges = new Gauges();
+minimap.root.append(gauges.root);
+document.body.append(view.canvas, minimap.root, gauges.alarm, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, playing, map.root, dark, pages.root, perf);
 pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
@@ -1228,9 +1231,12 @@ async function journey(x: number, y: number, z: number, name: string): Promise<v
 const FOES = '#ff3b3b';
 /** The small map, and who is after you on it. */
 function corner(): void {
-  minimap.root.hidden = pages.open !== null || starting || settings.minimap === 0 || demo.on;
-  if (minimap.root.hidden) return;
+  minimap.root.hidden = pages.open !== null || starting || demo.on;
   const p = world.player;
+  const passed = Math.min(0.1, Math.max(0, seconds - sketched));
+  gauges.update(p, world.space, controls.yaw, controls.pitch, behind.bank, settings.gauges > 0 && !minimap.root.hidden, racing(world), ui, passed);
+  minimap.root.classList.toggle('off', settings.minimap === 0);
+  if (minimap.root.hidden || settings.minimap === 0) return;
   const dots: Dot[] = world.alarm.vehicles.filter((v) => v.phase !== 'wreck').map((v) => ({ x: v.x, z: v.z, color: FOES }));
   for (const o of world.people) if (!o.down && !o.gone && o.mind.sees.has(PLAYER) && sideOf(o.mind, PLAYER) === 'foe') dots.push({ x: o.x, z: o.z, color: FOES });
   if (settings.finds > 0 && !racing(world)) for (const k of keepsakesNear(world, [0, 130, 400][settings.finds])) dots.push({ x: k.x, z: k.z, color: hue(KIND_COLOR[k.kind]), as: k.rare || k.kind === 'extra' ? 'rare' : 'keepsake', up: k.y - 1 - p.y });
@@ -1449,6 +1455,7 @@ function frame(now: number): void {
   chase(now);
   const running = controls.active;
   if (running) {
+    tell(__BUILD__);
     if (!demo.on && !lesson.plan) stay(__BUILD__, world, () => ({ map: where, situation: waiting()[waits].id, system: SYSTEMS[system].id, hands: [world.powers.left ?? '', world.powers.right ?? ''], pitch: controls.pitch }));
     const slow = paceOf(world);
     // Choosing a gun happens in your own time.
@@ -1659,8 +1666,10 @@ declare global {
   }
 }
 
+opening(__BUILD__);
 await dress();
 await document.fonts.ready;
+opening(__BUILD__, Math.round(performance.now() / 1000));
 if (options.play || options.manual) {
   begin();
   play();

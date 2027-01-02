@@ -113,7 +113,7 @@ describe('crashing', () => {
     const top = grownAt(levels(TOP));
     expect(crashHurts(top.fast, top)).toBeCloseTo(crashHurts(PLAINLY.fast, PLAINLY));
     const { w, run, fly } = scene();
-    const trial: Trial = { id: 't', name: 't', line: '', color: 0, start: { x: 0, y: 0, z: 8, yaw: 0 }, gates: [{ x: 50, y: 200, z: 50, dx: 0, dy: 0, dz: 1, r: 2 }, { x: -50, y: 200, z: 50, dx: 0, dy: 0, dz: 1, r: 2 }] as Trial['gates'], limit: 90, silver: 60, gold: 30 };
+    const trial: Trial = { id: 't', name: 't', line: '', color: 0, start: { x: 0, y: 0, z: 8, yaw: 0 }, gates: [{ x: 50, y: 200, z: 50, dx: 0, dy: 0, dz: 1, r: 2 }, { x: -50, y: 200, z: 50, dx: 0, dy: 0, dz: 1, r: 2 }] as Trial['gates'], limit: 90, silver: 60, gold: 30, platinum: 20 };
     beginRace(w, trial);
     run(260);
     fly(0, 30, 20);

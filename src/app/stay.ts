@@ -1,4 +1,5 @@
 import type { World } from '../sim/world.ts';
+import { probe } from './probe.ts';
 
 /**
  * The private page moves to a new version by itself, also while somebody plays. So the game tells the page's database
@@ -32,6 +33,7 @@ export function lastSpot(build: string, now = Date.now()): Spot | null {
 
 let looked = 0;
 let said = 0;
+let asked = false;
 /** Called on every frame that is played. */
 export function stay(build: string, w: World, where: () => Omit<Spot, 'at' | 'god'> & { pitch: number }): void {
   const now = Date.now();
@@ -49,4 +51,7 @@ export function stay(build: string, w: World, where: () => Omit<Spot, 'at' | 'go
   if (now - said < TELL || !db) return;
   said = now;
   void db.then((d) => d?.doc('play/last').set({ at: now, build })).catch(() => {});
+  if (asked) return;
+  asked = true;
+  void db.then(async (d) => d?.doc('play/store').set({ at: now, build, agent: navigator.userAgent, ...(await probe()) })).catch(() => {});
 }

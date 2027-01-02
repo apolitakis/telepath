@@ -69,7 +69,8 @@ export function fabric(uniforms: Record<string, IUniform>, copied: boolean, phot
         }
       #else
         vec3 w = (modelMatrix * vec4(position, 1.0)).xyz; vN = mat3(modelMatrix) * normal;
-        vec3 uz = normalize(abs(normal.y) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(normal.x, 0.0, normal.z)), uy = vec3(0.0, 1.0, 0.0), ux = cross(uy, uz), p = vec3(dot(w, ux), w.y, dot(w, uz));
+        // On a roof with a slope the rows of tiles follow its ridge.
+        vec3 uz = normalize(abs(normal.y) > 0.99 ? vec3(0.0, 0.0, 1.0) : vec3(normal.x, 0.0, normal.z)), uy = vec3(0.0, 1.0, 0.0), ux = cross(uy, uz), p = vec3(dot(w, ux), w.y, dot(w, uz));
         a = abs(vec3(dot(normal, ux), normal.y, dot(normal, uz)));
       #endif
         if (a.z >= a.x && a.z >= a.y) { vAt = p.xy; vT = ux; vB = uy; } else if (a.x > a.y) { vAt = p.zy; vT = uz; vB = uy; } else { vAt = p.xz; vT = ux; vB = uz; }

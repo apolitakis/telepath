@@ -1,6 +1,8 @@
 import { frontsOf, shopsOf, stairsOf, units, type House, type Mile } from '../../content/mile/index.ts';
+import { facadeOf } from '../../content/city/index.ts';
 import { onFront, type Front } from './common.ts';
 import { entry } from './district.ts';
+import { along, doorstep, STREET_WALL } from './doorsteps.ts';
 import { cooler, posters, side } from './night.ts';
 import { hang, lerp, Shape, type Paint } from './shape.ts';
 import { shopfront, shuttered } from './shopfront.ts';
@@ -30,13 +32,14 @@ export function streetFront(h: House, i: number, plan?: Mile): Shape {
     });
     return s;
   }
-  if (h.quarter === 'money' && h.seed % 5 < 3) {
+  if (h.quarter === 'money' && h.seed % 5 < (h.look ? 2 : 3)) {
     lobby(s, f, h.seed + i);
     return s;
   }
+  const own = facadeOf(h);
   onFront(s, f, () => {
     const tone = WALL[h.quarter];
-    s.box(0, 0, 0, long, HIGH, 0.03, { mat: 'concrete', color: tone[(h.seed + i) % tone.length] }, 0);
+    s.box(0, 0, 0, long, HIGH, 0.03, own ? { mat: STREET_WALL[own.how.make], color: own.how.make === 'iron' ? own.paint : own.wall } : { mat: 'concrete', color: tone[(h.seed + i) % tone.length] }, 0);
   });
   const shops = (shopsOf(plan).get(h.seed) ?? []).filter((k) => k.side === i && k.floor === 0);
   const stairs = new Set(stairsOf(h, long));
@@ -50,7 +53,8 @@ export function streetFront(h: House, i: number, plan?: Mile): Shape {
       else if (shop) {
         shuttered(s, shop, Math.min(w - 0.35, 3.2));
         if (r.next() < 0.5) s.put([r.range(-0.9, 0.9), 4.2, 0], [0, 0, 0], 1, () => cooler(s, r.next()));
-      } else if (stairs.has(k)) {
+      } else if (own) doorstep(s, own.how.make, w, seed, stairs.has(k) || n === 1, own.paint);
+      else if (stairs.has(k)) {
         s.put([-0.5, 0, 0], [0, 0, 0], 1, () => entry(s, seed));
         posters(s, [1.15, 1.65, 0.01], 0, 1, seed);
       } else {
@@ -59,8 +63,9 @@ export function streetFront(h: House, i: number, plan?: Mile): Shape {
         for (const x of [-0.6, 0.7]) s.put([x, 3, 0], [0, 0, 0], 1, () => cooler(s, r.next()));
       }
     });
+    if (own) along(s, own.how.make, long, n, HIGH, own.wall, own.paint);
     // A band of concrete where the houses begin.
-    s.box(0, 3.4, out, long, 3.58, 0.19, { mat: 'concrete', color: 0x6a6a68 }, 0.02);
+    else s.box(0, 3.4, out, long, 3.58, 0.19, { mat: 'concrete', color: 0x6a6a68 }, 0.02);
     for (let k = 0; k < 3; k++) {
       let at = 0;
       while (at < long - 0.5) {

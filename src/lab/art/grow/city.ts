@@ -3,14 +3,16 @@ import { CubeCamera, GLSL3, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh
 import { cloudedSky } from './air.ts';
 import { Cells, Copies, MOST_GLOWS, type CellSet, type Glow, type Wall } from './cells.ts';
 import { fabric, glowUniforms, type Photos } from './fabric.ts';
+import { CORNERS, dressHouse, HOUSE_SIZE } from './facades.ts';
 import { dressFront, PARTS, type Make } from './fronts.ts';
 import { base, windowGlass, Windows, type Front } from './glass.ts';
 import { dice, Kit } from './kit.ts';
 import { built, chamfer, rect, stackOf, TOWER_PLANS, wings, type Built, type P2, type Thing } from '../../../content/mile/tower.ts';
+import { facadeOf, type HouseMake } from '../../../content/city/facade.ts';
 import type { House } from '../../../content/mile/plan.ts';
 import { roofThing } from './roofs.ts';
 import { strokesOf, word } from './script.ts';
-import { growRain } from './surfaces.ts';
+import { growRain, type Skin } from './surfaces.ts';
 
 /**
  * Towers for a night city, a few hundred at a time, in three draws. Nothing here knows about the street corner: hand it a list and put what comes
@@ -40,10 +42,10 @@ export type Plan = (typeof PLANS)[number];
 
 /** How a tower's outside is built. */
 interface Style {
-  make: Make;
+  make: Make | HouseMake;
   bay: number;
   floor: number;
-  kind: 0 | 1 | 3;
+  kind: Front['kind'];
   awake: number;
   wall: number;
   /** Posts that stand out from the glass: every how many bays, how far, how wide. */
@@ -51,6 +53,8 @@ interface Style {
   /** The edge of every floor: every how many floors, how far out, how high. */
   slab: [every: number, out: number, high: number];
   metal: number;
+  /** Whether people look at it. */
+  street?: boolean;
 }
 const FINE: Style = { make: 'fine', bay: 1.5, floor: 4, kind: 0, awake: 0.42, wall: 0x2a3034, post: [1, 0.22, 0.07], slab: [1, 0.05, 0.22], metal: 0x5a5f64 };
 const HEAVY: Style = { make: 'heavy', bay: 3, floor: 3.9, kind: 0, awake: 0.34, wall: 0x1d2024, post: [1, 0.75, 0.55], slab: [1, 0.35, 0.8], metal: 0x77736b };
@@ -58,7 +62,6 @@ const BLACK: Style = { make: 'black', bay: 1.5, floor: 4.1, kind: 0, awake: 0.26
 const BANDS: Style = { make: 'bands', bay: 2, floor: 4.2, kind: 0, awake: 0.5, wall: 0x3a3530, post: [2, 0.4, 0.2], slab: [1, 0.6, 0.5], metal: 0x4b4640 };
 const FLATS: Style = { make: 'flats', bay: 3.1, floor: 2.95, kind: 1, awake: 0.36, wall: 0x8d8778, post: [3, 0.5, 0.35], slab: [1, 0.06, 0.12], metal: 0x857f72 };
 const SLABS: Style = { make: 'slabs', bay: 2.6, floor: 3, kind: 3, awake: 0.4, wall: 0x6f7674, post: [2, 0.25, 0.25], slab: [1, 0.9, 0.18], metal: 0x8b8b86 };
-
 /** Closed outlines go counterclockwise from above when x is right and z comes toward you. */
 const round = (w: number, d: number, sides: number): P2[] => Array.from({ length: sides }, (_, i): P2 => [Math.sin(((i + 0.5) / sides) * Math.PI * 2) * w, Math.cos(((i + 0.5) / sides) * Math.PI * 2) * d]);
 const scaled = (o: readonly P2[], k: number): P2[] => o.map(([x, z]): P2 => [x * k, z * k]);
@@ -142,7 +145,8 @@ export class Builder {
         const top = this.wall(d, c, y1, y1 + 1, 1, bays, front, u);
         wall.top = { o: top.o, x: top.x, floors };
       }
-      dressFront(this.cells, wall, bays, floors, s.make, s.metal, s.wall, seed * 31 + i);
+      if (s.make in HOUSE_SIZE) dressHouse(this.cells, wall, bays, floors, s.make as HouseMake, s.metal, s.wall, seed * 31 + i, s.street ?? true);
+      else dressFront(this.cells, wall, bays, floors, s.make as Make, s.metal, s.wall, seed * 31 + i);
       this.corner(low, i, y0, y1, floors, s, lean ? high : null);
     }
     return bays;
@@ -150,6 +154,8 @@ export class Builder {
 
   /** A house of some floors: shops toward the street, flats or offices over them, blank walls where the next one leans on it. Its middle is where it stands. */
   house(h: House): void {
+    const how = facadeOf(h);
+    if (how) return this.local(h, how);
     const rnd = dice(h.seed * 53 + 29);
     const [w, d] = [(h.x1 - h.x0) / 2, (h.z1 - h.z0) / 2];
     const o = rect(w, d);
@@ -177,12 +183,110 @@ export class Builder {
     if (this.near) this.rim(o, h.top);
   }
 
-  private blank(a: P2, b: P2, y0: number, y1: number, tint: number): void {
+  /** A house in the manner of its district. */
+  private local(h: House, { how, wall, paint }: NonNullable<ReturnType<typeof facadeOf>>): void {
+    const [w, d] = [(h.x1 - h.x0) / 2, (h.z1 - h.z0) / 2];
+    const o = rect(w, d);
+    const [bay, floor] = HOUSE_SIZE[how.make];
+    const style: Style = { make: how.make, bay, floor, kind: how.kind, awake: how.awake, wall, post: [1, 0.1, how.make === 'iron' ? 0.3 : 0.12], slab: [1, 0.1, how.make === 'iron' || how.make === 'estate' ? 0.3 : 0.1], metal: paint };
+    const order = [2, 1, 0, 3];
+    let u = 0;
+    for (let i = 0; i < 4; i++) {
+      const what = h.sides[order[i]];
+      const [a, b] = [o[i], o[(i + 1) % 4]];
+      if (what === 'joined') this.blank(a, b, 0, h.top, how.bare === 'concrete' || how.bare === 'plaster' ? 0x6a665e : [0x7a6a5e, 0x6b6660, 0x86705f][h.seed % 3], how.bare);
+      else {
+        u += this.face(o, o, i, SHOPS, h.top, { ...style, street: what === 'street' }, h.seed * 7, 1, u);
+        if (what === 'street' && how.make !== 'shed') u += this.face(o, o, i, 0, SHOPS, { ...HEAVY, bay: 3.5, floor: SHOPS, awake: 0.7, wall: 0x2a2724 }, h.seed * 7 + 3, 0, u);
+        else this.blank(a, b, 0, SHOPS, wall, how.bare);
+      }
+      if (what !== 'joined' && how.cornice && this.near && !h.ridge) this.crown(a, b, h.top, paint);
+    }
+    if (h.ridge) this.ridge(h, h.ridge, how.make, wall, paint, w, d);
+    else {
+      this.lid(o, h.top, how.lid);
+      if (this.near) this.rim(o, h.top);
+    }
+  }
+
+  /** The cornice over a street. */
+  private crown(a: P2, b: P2, y: number, tint: number): void {
+    const many = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1])));
+    const wall = this.wall(a, b, y, y + 1, 1, many, { bay: 1, floor: 1, kind: 2, seed: 1, awake: 0, far: 1, wall: 0 }, 0);
+    for (let k = 0; k < many; k++) this.cells.hang('cornice', wall, k, 0, [1, 1], tint, 0, 0.12);
+  }
+
+  /** A roof with a slope, or several behind each other with daylight between them. */
+  private ridge(h: House, { kind, high, way }: NonNullable<House['ridge']>, make: HouseMake, wall: number, paint: number, w: number, d: number): void {
+    const { kit } = this;
+    const [long, half] = way === 'x' ? [w, d] : [d, w];
+    /** From along the ridge, across it, and up. */
+    const at = (s: number, t: number, y: number): [number, number, number] => (way === 'x' ? [s, h.top + y, t] : [t, h.top + y, s]);
+    const flat = (pts: [number, number, number][], toward: [number, number, number]): void => {
+      const [p, q, r] = pts.map((v) => new Vector3(...v));
+      const n = q.clone().sub(p).cross(r.clone().sub(p)).normalize();
+      const right = n.dot(new Vector3(...toward)) >= 0;
+      if (!right) n.negate();
+      kit.face(...(right ? pts : pts.toReversed()).map((v) => kit.vertex(...v, n.x, n.y, n.z)));
+    };
+    const side = (t: number, y = 0): [number, number, number] => (way === 'x' ? [0, y, t] : [t, y, 0]);
+    const end = (s: number): [number, number, number] => (way === 'x' ? [s, 0, 0] : [0, 0, s]);
+    const roof: Skin = make === 'shed' ? 'corrugated' : 'rooftile';
+    const tint = make === 'shed' ? [0x6a7070, 0x7a5a48, 0x59666a][h.seed % 3] : paint;
+    if (kind === 'gable') {
+      const over = make === 'shed' ? 0.3 : 0.55, drop = (high * over) / half, tip = 0.35;
+      for (const s of [-1, 1]) {
+        if (this.far) {
+          kit.use(roof, tint);
+          flat([at(-long - tip, s * (half + over), -drop), at(long + tip, s * (half + over), -drop), at(long + tip, 0, high), at(-long - tip, 0, high)], side(s, 1));
+          kit.use('wood', 0x3c3029);
+          flat([at(-long - tip, s * (half + over), -drop - 0.06), at(long + tip, s * (half + over), -drop - 0.06), at(long + tip, 0, high - 0.06), at(-long - tip, 0, high - 0.06)], side(-s, -1));
+          kit.use(make === 'shed' ? 'corrugated' : h.seed % 2 ? 'planks' : 'plaster', wall);
+          flat([at(s * long, -half, 0), at(s * long, half, 0), at(s * long, 0, high - 0.05)], end(s));
+        }
+        // The edge of the roof, piece by piece.
+        if (this.near && make !== 'shed') {
+          const [p, q] = [at(-long - tip, s * (half + over), 0), at(long + tip, s * (half + over), 0)];
+          const turned = (way === 'x') === (s > 0);
+          const [a, b]: P2[] = turned ? [[p[0], p[2]], [q[0], q[2]]] : [[q[0], q[2]], [p[0], p[2]]];
+          const many = Math.max(1, Math.round((long + tip) * 2));
+          const line = this.wall(a, b, h.top - drop, h.top - drop + 1, 1, many, { bay: 1, floor: 1, kind: 2, seed: 1, awake: 0, far: 1, wall: 0 }, 0);
+          for (let k = 0; k < many; k++) this.cells.hang('eave', line, k, 0, [1, 1], tint);
+        }
+      }
+      if (this.far) {
+        kit.use(roof, tint).tube([at(-long - tip, 0, high + 0.05), at(long + tip, 0, high + 0.05)], 0.14, 6);
+        // The boards along the gable, and the tile with a face at the end of the ridge.
+        if (make !== 'shed') for (const s of [-1, 1]) {
+          kit.use('wood', 0x3c3029);
+          for (const t of [-1, 1]) kit.tube([at(s * (long + tip), t * (half + over), -drop - 0.03), at(s * (long + tip), 0, high - 0.03)], 0.06, 4, 0, false);
+          kit.use('rooftile', tint).spin([[0, 0], [0.17, 0.02], [0.2, 0.2], [0.1, 0.42], [0, 0.46]], at(s * (long + tip), 0, 0)[0], h.top + high, at(s * (long + tip), 0, 0)[2], 8);
+        }
+      }
+      return;
+    }
+    if (!this.far) return;
+    const n = Math.max(1, Math.round((half * 2) / 9)), wide = (half * 2) / n;
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [-half + i * wide, -half + (i + 1) * wide];
+      kit.use(roof, tint);
+      flat([at(-long, a, 0), at(long, a, 0), at(long, b, high), at(-long, b, high)], side(-high, wide));
+      kit.use('corrugated', wall);
+      for (const s of [-1, 1]) flat([at(s * long, a, 0), at(s * long, b, 0), at(s * long, b, high)], end(s));
+      kit.use('zinc', 0x6a6e6d).tube([at(-long, b, high + 0.04), at(long, b, high + 0.04)], 0.09, 5);
+      // The steep side is glass.
+      const [p, q] = [at(-long, b, 0), at(long, b, 0)];
+      const [from, to]: [number, number][] = way === 'x' ? [[p[0], p[2]], [q[0], q[2]]] : [[q[0], q[2]], [p[0], p[2]]];
+      this.windows.pane(from, to, h.top, h.top + high, { bay: 3, floor: high, kind: 4, seed: h.seed * 3 + i, awake: 0.85, far: 1, wall: 0x3c4244, deep: 9 });
+    }
+  }
+
+  private blank(a: P2, b: P2, y0: number, y1: number, tint: number, skin: Skin = 'concrete'): void {
     if (!this.far) return;
     const { kit } = this;
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const [nx, nz] = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-    kit.use('concrete', tint);
+    kit.use(skin, tint);
     kit.face(kit.vertex(a[0], y0, a[1], nx, 0, nz), kit.vertex(b[0], y0, b[1], nx, 0, nz), kit.vertex(b[0], y1, b[1], nx, 0, nz), kit.vertex(a[0], y1, a[1], nx, 0, nz));
   }
 
@@ -208,7 +312,8 @@ export class Builder {
     if (turn > -0.45) return;
     const square = turn < -0.95;
     const way = square ? w : v.clone().add(w).normalize();
-    const size = { fine: 0.36, heavy: 1.06, black: 0.5, bands: 1.12, flats: 0.6, slabs: 0.3 }[s.make] * (square ? 1 : 0.8);
+    const [part, thick] = s.make in CORNERS ? CORNERS[s.make as HouseMake] : ['corner', { fine: 0.36, heavy: 1.06, black: 0.5, bands: 1.12, flats: 0.6, slabs: 0.3 }[s.make as Make]] as const;
+    const size = thick * (square ? 1 : 0.8);
     const { at } = this.kit;
     const step = (y1 - y0) / floors;
     const x = way.clone().transformDirection(at).multiplyScalar(size);
@@ -219,7 +324,7 @@ export class Builder {
       const from = new Vector3(q[0], y0 + j * step - (ledge ? 0.22 : 0), q[1]).applyMatrix4(at);
       const up = new Vector3(0, ledge ? 0.52 : step, 0);
       if (high) up.add(new Vector3(high[i][0] - a[0], 0, high[i][1] - a[1]).divideScalar(floors).transformDirection(at).multiplyScalar(Math.hypot(high[i][0] - a[0], high[i][1] - a[1]) / floors));
-      this.cells.add('corner', from, x, up, [i, j, 3, 0], s.make === 'flats' ? s.wall : s.metal, 2, [1, 1], size, true);
+      this.cells.add(part, from, x, up, [i, j, 3, 0], s.make === 'flats' || (s.make in CORNERS && s.make !== 'iron') ? s.wall : s.metal, 2, [1, 1], size, true);
     }
   }
 

@@ -77,7 +77,7 @@ export function surfaceParts(rooms: readonly AreaRoom[]): string {
     float k = smoothstep(0.42, 0.58, soft(uv * 0.37 + float(layer)));
     vec2 other = uv.yx * vec2(1.0, -1.0) * 0.93 + vec2(0.37, 0.71);
     // Things laid in rows can't be turned.
-    bool rows = layer == 0 || layer == 5 || layer == 6 || layer == 7 || layer == 8 || layer == 12 || layer == 16;
+    bool rows = layer == 0 || layer == 5 || layer == 6 || layer == 7 || layer == 8 || layer == 12 || layer == 16 || layer >= 18;
     if (rows) k = 0.0;
     vec2 dx = dFdx(uv), dy = dFdy(uv);
     vec4 c = textureGrad(surfColor, vec3(uv, layer), dx, dy), n = textureGrad(surfNormal, vec3(uv, layer), dx, dy);

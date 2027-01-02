@@ -192,9 +192,10 @@ const DRAW: Record<PieceKind, (s: Shape, p: Piece) => void> = {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU + seed, r = w * g.range(0.45, 0.85), end: V3 = [Math.cos(a) * r, h * g.range(0.62, 0.86), Math.sin(a) * r];
       s.tube(curve([fork, [end[0] * 0.5, lerp(fork[1], end[1], 0.65), end[2] * 0.5], end], 4), (t) => 0.1 - t * 0.075, { mat: 'wood', color: 0x2e2422 }, 7);
-      cloud(s, end, w * 0.36, 46, 0.26, pink);
+      cloud(s, end, w * 0.36, 150, 0.13, pink);
+      for (let k = 0; k < 4; k++) s.tube([[end[0] * 0.8, lerp(fork[1], end[1], 0.85), end[2] * 0.8], [end[0] + g.range(-0.3, 0.3) * w, end[1] + g.range(0, 0.28) * w, end[2] + g.range(-0.3, 0.3) * w]], (t) => 0.03 - t * 0.022, { mat: 'wood', color: 0x2e2422 }, 5);
     }
-    cloud(s, [0, h * 0.86, 0], w * 0.42, 54, 0.26, pink);
+    cloud(s, [0, h * 0.86, 0], w * 0.42, 190, 0.13, pink);
     // What fell already.
     for (let i = 0; i < 26; i++) s.put([g.range(-w, w), 0.012, g.range(-w, w)], [0, g.range(0, 360), 0], 0.06, () => s.grid(1, 1, (u, v) => [u - 0.5, 0, v - 0.5], { mat: 'leaf', color: pink[i % 4] }, () => [0, -9, 0]));
   },
@@ -207,7 +208,7 @@ const DRAW: Record<PieceKind, (s: Shape, p: Piece) => void> = {
       const t = 0.4 + i * 0.1, at = line[Math.round(t * (line.length - 1))] ?? line[line.length - 1], a = i * 2.4 + seed, out = w * (1 - t * 0.72);
       const p: V3 = [at[0] + Math.cos(a) * out, at[1] + 0.12, at[2] + Math.sin(a) * out];
       s.tube([at, [lerp(at[0], p[0], 0.5), at[1] - 0.06, lerp(at[2], p[2], 0.5)], p], 0.04, { mat: 'wood', color: 0x3a2c24 }, 6);
-      s.put(p, SAME, [1, 0.4, 1], () => { s.ball(SAME, 0.44 * w * 0.6, { mat: 'leaf', color: 0x1d3a28 }, 12); cloud(s, SAME, 0.44 * w * 0.68, 34, 0.24, [0x24503a, 0x2f6044, 0x1f4632]); });
+      s.put(p, SAME, [1, 0.4, 1], () => { s.ball(SAME, 0.44 * w * 0.6, { mat: 'leaf', color: 0x1d3a28 }, 12); cloud(s, SAME, 0.44 * w * 0.68, 150, 0.12, [0x24503a, 0x2f6044, 0x1f4632, 0x3a6a46]); });
     }
   },
   fox(s, { w, d, h }) {

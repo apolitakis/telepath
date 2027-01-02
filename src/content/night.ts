@@ -25,6 +25,11 @@ export const SURFACES = [
   { id: 'dirty_carpet', wide: 1.6, mean: [0.022, 0.018, 0.012] },
   { id: 'dark_paneled_wood', wide: 1.8, mean: [0.023, 0.007, 0.006] },
   { id: 'rusty_metal_04', wide: 1.4, mean: [0.105, 0.074, 0.056] },
+  { id: 'brick_wall_10', wide: 1.45, mean: [0.047, 0.029, 0.023] },
+  { id: 'castle_brick_07', wide: 2.2, mean: [0.099, 0.046, 0.024] },
+  { id: 'grey_roof_tiles', wide: 2.6, mean: [0.081, 0.074, 0.053] },
+  { id: 'corrugated_iron_02', wide: 1.9, mean: [0.082, 0.081, 0.069] },
+  { id: 'weathered_brown_planks', wide: 1.7, mean: [0.114, 0.071, 0.043] },
 ] as const;
 export type SurfaceId = (typeof SURFACES)[number]['id'];
 

@@ -251,8 +251,10 @@ export const SURFACES = {
     h = 0.0; tint = sat(0.5 + 0.62 * fbm(u, ivec2(3), 4, 0.45, 40)); r = 0.5;` },
 } satisfies Record<string, Surface>;
 
-export type Skin = keyof typeof SURFACES;
-export const LAYER = Object.fromEntries(Object.keys(SURFACES).map((name, i) => [name, i])) as Record<Skin, number>;
+/** Skins that exist only as photographs, for the houses of the city. */
+const PHOTOGRAPHED = ['brick', 'oldbrick', 'rooftile', 'corrugated', 'planks'] as const;
+export type Skin = keyof typeof SURFACES | (typeof PHOTOGRAPHED)[number];
+export const LAYER = Object.fromEntries([...Object.keys(SURFACES), ...PHOTOGRAPHED].map((name, i) => [name, i])) as Record<Skin, number>;
 export const SIZES = Object.values(SURFACES).map((s) => s.size);
 
 const HEAD = 'precision highp float; precision highp int; precision highp sampler2D;\n';
@@ -290,7 +292,7 @@ export interface Surfaces {
 /** Makes them all. `side` is how many pixels a tile has. */
 export async function growSurfaces(renderer: WebGLRenderer, side: number, step: (much: number) => Promise<void>): Promise<Surfaces> {
   const press = new Press(renderer);
-  const names = Object.keys(SURFACES) as Skin[];
+  const names = Object.keys(SURFACES) as (keyof typeof SURFACES)[];
   const raw = new WebGLRenderTarget(side, side, { count: 2, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, depthBuffer: false });
   const array = (): WebGLArrayRenderTarget => {
     const t = new WebGLArrayRenderTarget(side, side, names.length, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping });

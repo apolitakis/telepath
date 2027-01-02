@@ -346,7 +346,7 @@ export function step(w: World, input: InputFrame): void {
       p.pressed = input.buttons & ~p.held;
       p.held = input.buttons;
       p.vx = p.vz = 0;
-    } else movePlayer(w.space, p, input, racing(w) ? { ...gaitOf(w, (input.buttons & BUTTON.listen) !== 0), fly: true, grown: atLeastPlain(w.growth) } : gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
+    } else movePlayer(w.space, p, input, racing(w) ? { ...gaitOf(w, (input.buttons & BUTTON.listen) !== 0), fly: true, frail: false, grown: atLeastPlain(w.growth) } : gaitOf(w, (input.buttons & BUTTON.listen) !== 0), (what, how) => {
       // Creeping is nearly silent, and running isn't.
       const loud = what === 'step' ? (how > 0.9 ? LOUD.step : how > 0.3 ? 4.5 : 0) : what === 'land' ? LOUD.land * how : LOUD[what];
       tell(w, what, how, p.x, p.y, p.z, PLAYER, loud * (carried(w)?.loud ?? 1));

@@ -147,7 +147,7 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   if (under < 1.4 && p.flown > 20) {
     const skims = (0.5 - under) * 9;
     // Too steep to skim over it.
-    if (!landing && skims - p.vy > CRASH) {
+    if (gait.frail && !landing && skims - p.vy > CRASH) {
       p.blow = { what: 'crash', speed: skims - p.vy, x: 0, z: 0 };
       p.vy = (skims - p.vy) * BOUNCE;
     } else if (!landing) p.vy = Math.max(p.vy, skims);
@@ -179,7 +179,7 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   // What a wall takes from you is what hurts, so along it you only scrape.
   const [kx, ky, kz] = [vx - p.vx, low ? 0 : vy - p.vy, vz - p.vz];
   const lost = length3(kx, ky, kz);
-  if (!low && lost > CRASH) {
+  if (gait.frail && !low && lost > CRASH) {
     p.blow = { what: 'crash', speed: lost, x: kx / lost, z: kz / lost };
     p.vx -= kx * BOUNCE;
     p.vy -= ky * BOUNCE;

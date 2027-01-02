@@ -168,7 +168,7 @@ export function gaitOf(w: World, listening: boolean): Gait {
   const free = lucid(w);
   // While time crawls you crawl less than everybody else.
   const slow = (s.draft || s.dream ? 0.55 : free ? 1 + s.slow * (w.growth.now.own - 1) : listening ? 0.62 : 1) * (1 - s.choir.length * 0.045);
-  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: (free || s.wings) && can(w.growth, s.basic, 'fly'), free, walls: free && can(w.growth, s.basic, 'walls'), drops: free && can(w.growth, s.basic, 'hammer'), glides: free && w.growth.moves.has('glide'), grown: w.growth.now, busy: s.slow > 0 || s.grip !== null || (s.flow?.t ?? 0) > 0 };
+  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: (free || s.wings) && can(w.growth, s.basic, 'fly'), free, walls: free && can(w.growth, s.basic, 'walls'), drops: free && can(w.growth, s.basic, 'hammer'), glides: free && w.growth.moves.has('glide'), grown: w.growth.now, frail: true, busy: s.slow > 0 || s.grip !== null || (s.flow?.t ?? 0) > 0 };
 }
 
 /** Everybody tied to this one, themselves first. The player is 0. */

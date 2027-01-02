@@ -99,6 +99,8 @@ export interface Gait {
   drops?: boolean;
   /** A held jump lets you down slowly. */
   glides?: boolean;
+  /** Walls hit back. In a race they don't. */
+  frail?: boolean;
   /** Something else is drinking from the same store, so feet on the ground don't fill it. */
   busy?: boolean;
   /** How strong the powers are. */

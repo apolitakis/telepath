@@ -1,5 +1,5 @@
 import { Color, CubeCamera, Group, HalfFloatType, LinearMipmapLinearFilter, Matrix4, Sphere, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, type BufferGeometry, type DataArrayTexture, type Frustum, type IUniform, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
-import { LOTS, OUTER, type Lot, type Rect } from '../content/mile/index.ts';
+import { DEEP, LOTS, OUTER, type Lot, type Rect } from '../content/mile/index.ts';
 import type { Landmark } from '../landmarks/catalog.ts';
 import { fetchSigns, fetchSurfaces, readLandmark } from '../landmarks/fetch.ts';
 import { DISTRICT_LANDMARKS, LANDMARKS } from '../landmarks/landmarks.ts';
@@ -18,6 +18,8 @@ export const LEVELS = [{ reach: 0.5, room: 0, people: 0 }, { reach: 1, room: 256
 
 /** From so far off the smog lets nothing of a landmark through. */
 const SMOG = 3400;
+/** What lies under the streets is only seen by an eye that is lower than this. */
+const SUNK = -4;
 /** One outside of the square mile is fetched when you come this close, and stays. */
 const SOON = 3000;
 
@@ -54,7 +56,7 @@ export class Lots {
   readonly group = new Group();
   private readonly towers: Tower[];
   private readonly around: { around: IUniform<Texture | null>; aroundAt: IUniform<Vector4> };
-  private readonly later = standing(OUTER);
+  private readonly later = standing([...OUTER, ...DEEP]);
   private next: Promise<void> | null = null;
 
   /** `around` and `aroundAt` are the picture of the city that windows mirror. */
@@ -69,7 +71,7 @@ export class Lots {
     const it = new Standing(of, about, lists, { ...shared, ...own, city: around.around, cityAt: around.aroundAt, reach: { value: 150 } }, own, /^drum$/);
     this.group.add(it.group);
     it.group.updateMatrixWorld(true);
-    const r = Math.hypot(of.half[0], of.half[1], of.high / 2);
+    const r = Math.max(of.wide ?? 0, Math.hypot(of.half[0], of.half[1], of.high / 2));
     return { of, it, own, now: -1, taken: null, ball: new Sphere(new Vector3(of.at[0], of.high / 2, of.at[1]), r) };
   }
 
@@ -121,7 +123,7 @@ export class Lots {
       const { center: c, radius: r } = t.ball;
       const far = c.distanceTo(eye) - r;
       const low = new Sphere(new Vector3(c.x, 2 * wet - c.y, c.z), r);
-      t.it.group.visible = far < SMOG && (!seen || seen.intersectsSphere(t.ball) || seen.intersectsSphere(low));
+      t.it.group.visible = far < SMOG && (!t.of.wide || eye.y < SUNK) && (!seen || seen.intersectsSphere(t.ball) || seen.intersectsSphere(low));
       if (far < LEVELS[level].people) void t.it.fill();
       t.it.look(eye, seen, LEVELS[level].reach, seconds, wet);
     }

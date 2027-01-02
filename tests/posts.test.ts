@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { cityTiles, DISTRICT, DISTRICT_DOORS, farBoxes, KINDS, mileWalks, WATCHES } from '../src/content/index.ts';
 import { STILL } from '../src/sim/input.ts';
 import type { Person } from '../src/sim/people.ts';
+import { Space } from '../src/sim/solid.ts';
 import { createWorld, step, type World } from '../src/sim/world.ts';
 
 const [X, Z] = WATCHES[0].at;
@@ -37,5 +38,17 @@ it('Who steps onto their bridge in the open is seen', () => {
   const w = at(X, 50.1, Z - 5);
   run(w, 4);
   expect(guards(w)[0].mind.where.has(0)).toBe(true);
-  expect(guards(w).every((p) => p.y > 48)).toBe(true);
+  expect(guards(w).every((p) => p.gone || p.y > 48)).toBe(true);
+});
+
+it('Whoever keeps a house has floor under every step of their way', () => {
+  const wrong: string[] = [];
+  for (const { people } of WATCHES) for (const { at: here, route, kind } of people) {
+    const space = new Space([...cityTiles(here[0], here[2]).flat(), ...farBoxes().filter((b) => Math.abs(b.x0 - here[0]) < 200 && Math.abs(b.z0 - here[2]) < 200)], []), to = route?.at(-1) ?? here, far = Math.hypot(to[0] - here[0], to[2] - here[2]);
+    for (let s = 0; s <= far; s += 0.5) {
+      const [x, z] = [0, 2].map((k) => here[k] + ((to[k] - here[k]) * s) / Math.max(far, 1)), y = space.floor(x, here[1] + 0.4, z, 0.35);
+      if (Math.abs(y - here[1]) > 0.25 || !space.fits(x, y + 0.01, z, 0.35, 1.75)) { wrong.push(`${kind} ${here.join(' ')} after ${s} m: ${y.toFixed(2)}`); break; }
+    }
+  }
+  expect(wrong).toEqual([]);
 });

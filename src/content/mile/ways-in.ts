@@ -136,4 +136,25 @@ export const WAYS: Record<Lot['id'], Ways> = {
     ...([['First Garden', 56.6, 2], ['Second Garden', 100, 22], ['Third Garden', 140.3, 38]] as const).map(([name, y, i]) => [name, [Math.sin((i * Math.PI) / 24) * 24.5, y, Math.cos((i * Math.PI) / 24) * 24.5, i * 7.5 + 90, { bare: 0.1 }]] as const),
   ]]),
   gates: ways('gates', 0x6c6a66, WARM, []),
+  // The gates stand open, and everything in there is a hall without a door.
+  fort: ways('fort', 0x59604a, COOL, []),
+  foundry: ways('foundry', 0x6c6a66, WARM, []),
+  raindrop: ways('raindrop', 0xb8bab4, 0x58e8d8, [], [[
+    ['Cave', [-1.6, 0.06, -16, -90, { bare: 0.08 }]],
+    ['Tree Walk', [-12, 16, -39.5, 180, { bare: 0.08 }]],
+    ['High Walk', [-12, 30, -39.5, 180, { bare: 0.08 }]],
+    ['Summit', [-12, 52.96, -24, 0, { bare: 0.08 }]],
+  ]]),
+  // The elevators in the hall go to the players only. Whoever wants the gold takes the shaft.
+  carp: ways('carp', 0xe2a63c, WARM, [], [[
+    ['Great Hall', ...rows([-2, 2, -6, 6], 0.06, -30.98, 0, { bare: 0.1 })],
+    ['Card Room', [-11, 216.3, -13.4, 0, { house: 1 }]],
+  ]]),
+  under: ways('under', 0x8c8478, WARM, [], [
+    // Out of an alley two blocks east of the bank down to the market, and from behind the bank to its tubes.
+    [['Alley', [175.3, 0.03, -60, 90, { house: 1.7 }]], ['Night Market', [172, -24, -28.02, 180, { bare: 0.08 }]]],
+    [['Back Door', [-30, 0.03, -36.4, 180, { house: 1.2, lot: 'carp' }]], ['Mail Tubes', [123.8, -22.95, 42.32, 0, { bare: 0.08 }]]],
+    // What the bank buys from the Office comes up here.
+    [['The Vault', [-714.1, 1.29, -142, 90, { bare: 0.08, lot: 'vault' }]], ['Gold Line', [-718, -22.95, -146.02, 180, { bare: 0.08 }]]],
+  ]),
 };

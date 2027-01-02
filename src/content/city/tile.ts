@@ -7,6 +7,7 @@ import { curb, finish, humble, type Draft as Whole, type House, type Lamp, type 
 import { lotBoxes, OUTER } from '../mile/lots.ts';
 import { dice, furnish } from '../mile/tower.ts';
 import type { Prop } from '../night.ts';
+import { outlined } from './banks.ts';
 import { banks, beside, cutGround, ladder, riverside, stretches, type Riverside } from './bridges.ts';
 import { CITY_DISTRICTS, districtAt, gridAt, gridsOn, landAt, TILES, type District, type DistrictId, type Look } from './districts.ts';
 import { clear, shuts } from './paths.ts';
@@ -109,13 +110,30 @@ function around(b: Box, [x0, z0, x1, z1]: Rect): Box[] {
   const [n, s] = [Math.max(b.z0, z0), Math.min(b.z1, z1)];
   return [{ ...b, z1: n }, { ...b, z0: s }, { ...b, z0: n, z1: s, x1: x0 }, { ...b, z0: n, z1: s, x0: x1 }].filter((p) => p.x1 - p.x0 > 0.01 && p.z1 - p.z0 > 0.01);
 }
+/** Where something under the ground comes out of it: the mouth of the old river in the quay's wall, and the well behind it. */
+const HOLES: readonly { at: Rect; y0: number; y1: number }[] = [{ at: [2556, 3122.5, 2560, 3127.5], y0: -3.7, y1: -0.7 }, { at: [2537, 3120, 2547, 3130], y0: -5.4, y1: -4.2 }];
+/** A box with a hole through it from side to side, as the pieces around the hole. Its outline may be slanted, as those along a river are. */
+function holed(b: Box, { at: [x0, z0, x1, z1], y0, y1 }: (typeof HOLES)[number]): Box[] {
+  if (b.soft || b.x1 <= x0 || b.x0 >= x1 || b.z1 <= z0 || b.z0 >= z1 || b.y1 <= y0 || b.y0 >= y1) return [b];
+  if (!b.plan && b.y0 >= y0 && b.y1 <= y1) return around(b, [x0, z0, x1, z1]);
+  const plan = b.plan ?? [b.x0, b.z0, b.x1, b.z0, b.x1, b.z1, b.x0, b.z1];
+  /** The part of its outline between two lines across. */
+  const part = (from: number, to: number): number[] => [[from, 1], [to, -1]].reduce((line, [v, s]) => line.flatMap((_, k) => {
+    if (k % 2) return [];
+    const n = line.length, [px, pz, qx, qz] = [line[k], line[k + 1], line[(k + 2) % n], line[(k + 3) % n]], [p, q] = [(pz - v) * s, (qz - v) * s];
+    const cross = p * q < 0 ? [px + ((qx - px) * p) / (p - q), v] : [];
+    return p >= 0 ? [px, pz, ...cross] : cross;
+  }), [...plan]);
+  const { x0: _a, x1: _b, z0: _c, z1: _d, y0: low, y1: high, skin, plan: _e, ...more } = b;
+  return ([[-1e9, z0, low, high], [z1, 1e9, low, high], [z0, z1, low, y0], [z0, z1, y1, high]] as const).flatMap(([from, to, a, c]) => { const line = part(from, to); return c - a > 0.01 && line.length > 5 ? [outlined(line, a, c, skin, more)] : []; });
+}
 const lotsIn = (at: Rect): typeof OUTER => OUTER.filter((l) => l.at[0] > at[0] && l.at[0] < at[2] && l.at[1] > at[1] && l.at[1] < at[3]);
 const rectOfLot = ({ at: [x, z], half: [w, d] }: (typeof OUTER)[number]): Rect => [x - w, z - d, x + w, z + d];
 /** The ground of a tile without the lots of its landmarks. */
 const carve = (at: Rect, ground: readonly Box[]): Box[] => lotsIn(at).map(rectOfLot).reduce((list, o) => list.flatMap((b) => around(b, o)), [...ground]);
 /** Gives landmarks their place, and makes the towers around them lower. That happens when the tile is done, so the rest of it is the same with them and without. */
 function settle(at: Rect, whole: Whole): Whole {
-  const draft = { ...whole, houses: whole.houses.map((h) => humble(h, OUTER)) };
+  const draft = { ...whole, houses: whole.houses.map((h) => humble(h, OUTER)), ground: HOLES.reduce((list, h) => list.flatMap((b) => holed(b, h)), [...whole.ground]) };
   const lots = lotsIn(at);
   if (!lots.length) return draft;
   const own = lots.map(rectOfLot);

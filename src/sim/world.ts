@@ -431,8 +431,8 @@ export function step(w: World, input: InputFrame): void {
   }
   losesHost(w);
 
-  // Out of the world somehow, so back to the start.
-  if (p.y < -6 && !p.gone) {
+  // Out of the world somehow, and under its deepest tunnel, so back to the start.
+  if (p.y < -36 && !p.gone) {
     const { x, y, z } = w.situation.start ?? w.place.start;
     Object.assign(p, newPlayer(x, y, z, p.yaw), { held: p.held });
     tell(w, 'back', 1, x, y, z, PLAYER);

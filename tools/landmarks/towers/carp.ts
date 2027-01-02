@@ -178,7 +178,7 @@ function hall(m: Mason): void {
   m.place('passer', 7.5, 0.05, 20, 200); m.place('passer', 8.7, 0.05, 19.2, -40); m.place('guard', 0, 0.05, -15, 0);
   // Coins that hang in the air as if somebody had thrown them, up to the lamp.
   const rnd = dice(77); for (let k = 0; k < 560; k++) { const q = rnd(), a = k * 2.4 + q * 2, r = 2.4 + 7.6 * q ** 0.7 + rnd(); m.copy('coin', Math.sin(a) * r, 8.5 + 9.6 * (1 - Math.abs(q - 0.45)) * rnd() ** 0.5, Math.cos(a) * r, rnd() * 360); }
-  holed(m, SHAFT, 34, 32, -0.9, 0.05);
+  holed(m, SHAFT, 34, 32, -0.9, 0.05); for (const s of [-1, 1]) { m.stop(s * 34, -0.5, -32, s * 45, 0.02, 32); m.stop(-45, -0.5, s * 32, 45, 0.02, s * 43); m.stop(-6, 0, s * 12.1 - 0.4, 6, 0.5, s * 12.1 + 0.4); m.stop(s * 12.1 - 0.4, 0, -6, s * 12.1 + 0.4, 0.5, 6); m.stop(-10.6, 0, s * 8.6 - 2, -5.6, 0.5, s * 8.6 + 1); m.stop(5.6, 0, s * 8.6 - 2, 10.6, 0.5, s * 8.6 + 1); }
 }
 
 /** The pond, its edge over the shaft, the water that goes down, and the room it lands in. */
@@ -231,7 +231,7 @@ function gold(m: Mason): void {
     // Shelves of glasses along the back wall.
     const C = [0xff2e88, 0x38e0ff, 0xffd030, 0x8a50ff, 0x40ff90, 0xff6a28]; for (let j = 0; j < 4; j++) { const h = y + 0.9 + j * 1.05; gild(m).box(-13, h - 0.06, z0, 13, h, z0 + 0.7, 0.01, 'z'); for (let k = 0; k < 42; k++) { const x = -12.6 + k * 0.615; if ((k * 7 + j * 5) % 11 === 0) continue; m.light(C[(k * 5 + j * 2 + Math.floor(k / 7)) % 6], 1.7, 1.4).lathe([[0.1, h], [0.11, h + 0.34], [0.05, h + 0.42], [0, h + 0.42]], x, 0, z0 + 0.36, 8); gild(m).lathe([[0.06, h + 0.42], [0.06, h + 0.5], [0, h + 0.5]], x, 0, z0 + 0.36, 6); } }
   });
-  for (const x of [-12.4, -9.4, -6.4, 6.4, 9.4]) for (let k = 0; k < 7; k++) { const z = -35.4 + k * 2; for (let j = 0; j < ((k * 3 + Math.abs(Math.round(x))) % 3) + 1; j++) m.copy('bars', x, y + 0.02 + j * 0.66, z, 90 + ((k * 5 + j) % 3) - 1); m.stop(x - 0.5, y, z - 0.7, x + 0.5, y + 1.3, z + 0.7); }
+  for (const x of [-12.4, -9.4, -6.4, 6.4, 9.4]) for (let k = 0; k < 7; k++) { const z = -35.4 + k * 2; if (x > 0 && z > HOLE[0] - 1 && z < HOLE[1] + 1) continue; for (let j = 0; j < ((k * 3 + Math.abs(Math.round(x))) % 3) + 1; j++) m.copy('bars', x, y + 0.02 + j * 0.66, z, 90 + ((k * 5 + j) % 3) - 1); m.stop(x - 0.5, y, z - 0.7, x + 0.5, y + 1.3, z + 0.7); }
   for (const s of [-1, 1]) m.stop(s * x1, y, z0, s * (x1 + 0.8), top, s > 0 ? HOLE[0] : z1); m.stop(x1, y, HOLE[1], x1 + 0.8, top, z1); m.stop(x1, y + 3.3, HOLE[0], x1 + 0.8, top, HOLE[1]); m.stop(x0, y, z0 - 0.8, x1, top, z0 + 0.7); m.stop(x0, top, z0, x1, top + 0.8, z1);
 }
 

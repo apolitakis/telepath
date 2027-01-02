@@ -4,14 +4,17 @@ import { DataUtils } from 'three';
 import { expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, farBoxes } from '../src/content/index.ts';
 import { tile, tileAt } from '../src/content/city/index.ts';
-import { LOTS, mile, OUTER } from '../src/content/mile/index.ts';
+import { DEEP, LOTS, mile, OUTER } from '../src/content/mile/index.ts';
 import type { About } from '../src/landmarks/file.ts';
 import { DISTRICT_LANDMARKS, LANDMARKS } from '../src/landmarks/landmarks.ts';
 import { opened } from '../src/landmarks/pack.ts';
 import { whole } from '../src/landmarks/thin.ts';
 import WORN from '../src/landmarks/worn.json' with { type: 'json' };
 import { Space } from '../src/sim/solid.ts';
+import { lotBoxes } from '../src/content/mile/lots.ts';
+import { VAULT } from '../tools/landmarks/towers/carp.ts';
 import { PATH } from '../tools/landmarks/towers/gates.ts';
+import { along, BROOK, dug, LAST } from '../tools/landmarks/towers/under.ts';
 import { GARDENS } from '../tools/landmarks/towers/well.ts';
 
 const middle = new Space(DISTRICT, DISTRICT_DOORS, farBoxes()), space = middle;
@@ -122,7 +125,7 @@ it('The Pair and Willow can be flown into: the open middle of the bridge, and th
 it('all can be landed on and keep everybody out of their walls', () => {
   for (const { at, top, door, half, en } of LOTS) {
     const y = space.floor(at[0] + top[0], 500, at[1] + top[1], R);
-    expect(Math.abs(y - top[2]), `the top of ${en} at ${y}`).toBeLessThan(12);
+    expect.soft(Math.abs(y - top[2]), `the top of ${en} at ${y}`).toBeLessThan(12);
     expect(space.fits(at[0] + top[0], y + 0.02, at[1] + top[1], R, H), en).toBe(true);
     expect(space.fits(at[0] + door[0], 0.02, at[1] + door[1], R, H), en).toBe(true);
     // Under no step is there a hole.
@@ -201,22 +204,64 @@ it('Thousand Gates has one path from the lake to the shrine', () => {
   goes(true, [-6, 34.4, -17], [-6, 35, -20.9]);
 });
 
+it('Raindrop can be walked into and flown into, and has a cave behind its fall', () => {
+  const goes = tour('raindrop');
+  goes(true, [0, 0, 96], [0, 0.1, 57], [0, 0.1, 54]);
+  // Round the path to the back of the mountain, and in.
+  goes(true, ...Array.from({ length: 12 }, (_, k): [number, number, number] => { const a = (k / 11) * 2.92; return [Math.sin(-a) * 54, 0.12, Math.cos(a) * 54]; }));
+  goes(true, [-12, 0, -45], [-12, 0.05, -23], [-7, 0.05, -23], [-3.4, 0.05, -16]);
+  goes(true, [-4, 0.05, -8], [-12 + Math.sin(0.72) * 24, 0.05, -16 + Math.cos(0.72) * 24]);
+  // In through the film, high up, and along the two walks.
+  for (const a of [0.3, 1.9, 4.2]) expect([-0.06, 0, 0.06].some((b) => way('raindrop', [Math.sin(a + b) * 90, 50, Math.cos(a + b) * 90], [Math.sin(a + b) * 62, 50, Math.cos(a + b) * 62], false, new Space(planOf('raindrop').solids, [])) === null), `in from ${a}`).toBe(true);
+  for (const [y, r] of [[16, 47], [30, 50]]) { goes(true, ...Array.from({ length: 12 }, (_, k): [number, number, number] => [Math.sin(k * 0.11) * r, y, Math.cos(k * 0.11) * r])); goes(true, [-12, y, -r + 2], [-12, y, -41]); }
+});
+
+it('the base has a gate, hangars to fly into, and a room with the city on a table', () => {
+  const goes = tour('fort');
+  goes(true, [0, 0, 187], [0, 0, 150], [0, 0, 124]);
+  goes(true, [0, 0.05, 115], [0, 0.05, 104]);
+  goes(false, [-74, 8, -80], [-74, 8, -120]);
+});
+
+it('the steelworks is one hall from end to end', () => {
+  const goes = tour('foundry');
+  goes(true, [-166, 0, 12], [-120, 0, 12]);
+  goes(false, [-165, 30, 0], [-60, 30, 0]);
+});
+
+it('the bank lets a flyer fall from its hall into the vault, and the tunnels lead out of it three ways', () => {
+  const { y: Y } = VAULT, P = Y + 1.05, goes = (walks: boolean, ...on: [number, number, number][]): void => { for (let i = 1; i < on.length; i++) expect(way('carp', on[i - 1], on[i], walks, below), `from ${on[i - 1].map((v) => v.toFixed(1)).join(', ')}`).toBeNull(); };
+  const below = new Space([...new Set([[1250, 2990], [1500, 3100], [1942, 3144], [2250, 3144], [2558, 3125]].map(([x, z]) => tile(...tileAt(x, z))!))].flatMap((t) => t.plan.solids).concat(DEEP.flatMap(lotBoxes)), []);
+  goes(true, [0, 0, 42], [0, 0.05, 15]);
+  goes(false, [0, 3, 14], [0, 3, 0], [0, Y + 0.5, 0]);
+  // To the gold, out through the wall, and to the market.
+  goes(true, [0, Y + 0.45, 0], [0, Y + 0.45, -8], [0, Y, -12], [0, Y, -31.75], [14.5, Y, -31.75]);
+  goes(true, ...Array.from({ length: 21 }, (_, k): [number, number, number] => [15 + k * 3.05, Y, dug(15 + k * 3.05)]), [79, Y, -32]);
+  goes(true, [79, Y, -32], [112, Y, -32], [112, Y, 30], [112, P, 44]);
+  // Along the tubes, around the vault, to the trains, and back in the way the gold goes.
+  goes(true, [112, P, 44], [-57, P, 44], [-57, P, 8], [-45, P, 8], [-45, P, 0], [-20, Y, 0], [-14, Y, 0]);
+  goes(false, ...Array.from({ length: 58 }, (_, k): [number, number, number] => { const q = along(k * 10 - 4); return [q.x, Y + 2, q.z]; }), [LAST[0] + 20, Y + 2, -154]);
+  // Up the old river and out of the quay.
+  goes(true, [152, Y, -10], [152, Y, -15.9], [178, Y, -15.7], [240, Y, -15.7], [300, Y + 3.075, -15.7], [400, Y + 6.15, -15.7], [480, Y + 9.225, -15.7], [590, BROOK.floor, -15.7]);
+  goes(false, [590, -11, -17], [600, -11, -19], [600, -3.3, -19], [625, -3.3, -19]);
+});
+
 it('the landmarks of the districts have their place to themselves, and land to stand on', () => {
-  for (const { id, at, half, top, door, en } of OUTER) {
+  for (const { id, at, half, top, door, en, pit } of OUTER) {
     const plan = planOf(id), here = new Space(plan.solids, []);
     const on = (x: number, z: number): boolean => Math.abs(x - at[0]) < half[0] - 0.1 && Math.abs(z - at[1]) < half[1] - 0.1;
     expect(plan.houses.filter((h) => h.x1 > at[0] - half[0] + 0.4 && h.x0 < at[0] + half[0] - 0.4 && h.z1 > at[1] - half[1] + 0.4 && h.z0 < at[1] + half[1] - 0.4), en).toEqual([]);
     expect([...plan.props, ...plan.landed].filter((p) => on(p.at[0], p.at[2])), en).toEqual([]);
     expect(plan.lamps.filter((p) => on(p.x, p.z)), en).toEqual([]);
     const y = here.floor(at[0] + top[0], 500, at[1] + top[1], R);
-    expect(Math.abs(y - top[2]), `the top of ${en} at ${y}`).toBeLessThan(12);
+    expect.soft(Math.abs(y - top[2]), `the top of ${en} at ${y}`).toBeLessThan(12);
     expect(here.fits(at[0] + top[0], y + 0.02, at[1] + top[1], R, H), en).toBe(true);
     expect(here.fits(at[0] + door[0], here.floor(at[0] + door[0], 2, at[1] + door[1], R) + 0.02, at[1] + door[1], R, H), en).toBe(true);
-    for (let x = -half[0] - 4; x <= half[0] + 4; x += 3.7) for (let z = -half[1] - 4; z <= half[1] + 4; z += 3.3) expect(here.floor(at[0] + x, 500, at[1] + z, R), `${x}, ${z}`).toBeGreaterThan(-0.2);
+    for (let x = -half[0] - 4; x <= half[0] + 4; x += 3.7) for (let z = -half[1] - 4; z <= half[1] + 4; z += 3.3) if (!pit || Math.hypot(x, z) > 9) expect(here.floor(at[0] + x, 500, at[1] + z, R), `${x}, ${z}`).toBeGreaterThan(-0.2);
     for (const v of DISTRICT_LANDMARKS.find((l) => l.id === id)!.views) {
       if (v.around) continue;
       const [vx, vy, vz] = v.feet ?? v.at, floor = here.floor(at[0] + vx, vy - 0.7, at[1] + vz, R);
-      expect(Math.abs(vy - floor - 1.7), `${en}, ${v.name}: eyes over the floor`).toBeLessThan(0.5);
+      expect.soft(Math.abs(vy - floor - 1.7), `${en}, ${v.name}: eyes over the floor ${floor}`).toBeLessThan(0.5);
     }
   }
 });
@@ -232,7 +277,7 @@ it('nothing of the city stands on their blocks', () => {
 });
 
 it('loads the towers that were built last, with every surface they wear', async () => {
-  for (const { id } of [...LOTS, ...OUTER]) {
+  for (const { id } of [...LOTS, ...OUTER, ...DEEP]) {
     const file = readFileSync(`art/landmarks/${id}.ktx2`);
     const [real, game] = await Promise.all([file, readFileSync(`public/landmarks/${id}.ktx2`)].map((f) => opened<About>(new Uint8Array(f).buffer)));
     expect(game.about.thin, `run node tools/landmarks/game.ts for ${id}`).toBe(createHash('sha256').update(file).digest('hex').slice(0, 16));

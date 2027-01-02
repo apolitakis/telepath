@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CITY_AIR, CITY_DOORS, CITY_LIFTS, DISTRICT, DISTRICT_START, farBoxes } from '../src/content/index.ts';
 import { DISTRICT_ENTRANCES } from '../src/content/district-ways.ts';
 import { along, doorsOf, filling, panesOf, type Entrance } from '../src/content/entrances.ts';
-import { LOT_ENTRANCES, LOTS, OUTER } from '../src/content/mile/index.ts';
+import { tileAt } from '../src/content/city/streets.ts';
+import { tile } from '../src/content/city/tile.ts';
+import { DEEP, LOT_ENTRANCES, LOTS, OUTER } from '../src/content/mile/index.ts';
 import { lotBoxes } from '../src/content/mile/lots.ts';
 import { WAYS } from '../src/content/mile/ways-in.ts';
 import { BUTTON, STILL } from '../src/sim/input.ts';
@@ -10,8 +12,8 @@ import { facing } from '../src/sim/lifts.ts';
 import { Space } from '../src/sim/solid.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
 
-/** Those outside of the square mile come with their tile, and here all at once. */
-const far = [...farBoxes(), ...OUTER.flatMap(lotBoxes)];
+/** Those outside of the square mile come with their tile, and here all at once. One elevator stands in an alley between other houses. */
+const far = [...farBoxes(), ...[...OUTER, ...DEEP].flatMap(lotBoxes), ...tile(...tileAt(2118, 3084))!.plan.solids];
 const CITY: Place = { boxes: DISTRICT, doors: CITY_DOORS, lifts: CITY_LIFTS, start: DISTRICT_START, air: CITY_AIR, far, reach: [-68, -56, 68, 56, 12] };
 const [R, H] = [0.35, 1.75];
 const ALL = [...DISTRICT_ENTRANCES, ...LOT_ENTRANCES].filter((e) => !e.fixed);
@@ -26,9 +28,9 @@ describe('doors', () => {
   it('stand at every landmark that has a front, and each has elevators', () => {
     for (const { id } of [...LOTS, ...OUTER]) {
       // These are climbed by stairs or a path.
-      if (!['bath', 'furnace', 'gates'].includes(id)) expect(WAYS[id].lifts.length, `an elevator in ${id}`).toBeGreaterThan(0);
+      if (!['bath', 'fort', 'foundry', 'furnace', 'gates'].includes(id)) expect(WAYS[id].lifts.length, `an elevator in ${id}`).toBeGreaterThan(0);
       // These are open to the street.
-      if (!['furnace', 'gates', 'hung', 'loop', 'well', 'wheel'].includes(id)) expect(WAYS[id].doors.filter((d) => !d.fixed).length, `a door in ${id}`).toBeGreaterThan(0);
+      if (!['carp', 'fort', 'foundry', 'furnace', 'gates', 'hung', 'loop', 'raindrop', 'well', 'wheel'].includes(id)) expect(WAYS[id].doors.filter((d) => !d.fixed).length, `a door in ${id}`).toBeGreaterThan(0);
     }
     expect(new Set(CITY_DOORS.map((d) => d.id)).size).toBe(CITY_DOORS.length);
   });

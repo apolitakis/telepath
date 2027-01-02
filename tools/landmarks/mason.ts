@@ -118,6 +118,20 @@ export class Mason {
     const [p, q, low, k] = [Math.min(a, b), Math.max(a, b), Math.min(ya, yb) - thick, (yb - ya) / (b - a)];
     return axis === 'x' ? this.stop(p, low, from, q, Math.max(ya, yb), to, [k, 0]) : this.stop(from, low, p, to, Math.max(ya, yb), q, [0, k]);
   }
+  /** Something without straight walls as blocks of `cell` meters in layers of `dy`: solid where `inside` says so. Rows that are alike become one block. */
+  field([x0, z0, x1, z1]: readonly [number, number, number, number], cell: number, y0: number, dy: number, layers: number, inside: (x: number, y: number, z: number) => boolean): this {
+    const [nx, nz] = [Math.ceil((x1 - x0) / cell), Math.ceil((z1 - z0) / cell)];
+    for (let l = 0; l < layers; l++) {
+      const y = y0 + l * dy, open = new Map<string, number>();
+      for (let j = 0; j <= nz; j++) {
+        const now = new Set<string>();
+        if (j < nz) for (let i = 0, from = -1; i <= nx; i++) { const on = i < nx && inside(x0 + (i + 0.5) * cell, y + dy / 2, z0 + (j + 0.5) * cell); if (on && from < 0) from = i; else if (!on && from >= 0) { now.add(`${from} ${i}`); from = -1; } }
+        for (const [k, from] of open) if (!now.has(k)) { const [a, b] = k.split(' ').map(Number); this.stop(x0 + a * cell, y, z0 + from * cell, x0 + b * cell, y + dy, z0 + j * cell); open.delete(k); }
+        for (const k of now) if (!open.has(k)) open.set(k, j);
+      }
+    }
+    return this;
+  }
   /** Every box that `what` draws is solid as well. */
   solid(what: () => void): void { this.firm++; what(); this.firm--; }
 

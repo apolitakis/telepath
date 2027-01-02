@@ -20,6 +20,11 @@ import SHIP from './lots/ship.json' with { type: 'json' };
 import STACK from './lots/stack.json' with { type: 'json' };
 import TOLL from './lots/toll.json' with { type: 'json' };
 import TWIST from './lots/twist.json' with { type: 'json' };
+import CARP from './lots/carp.json' with { type: 'json' };
+import FORT from './lots/fort.json' with { type: 'json' };
+import FOUNDRY from './lots/foundry.json' with { type: 'json' };
+import RAINDROP from './lots/raindrop.json' with { type: 'json' };
+import UNDER from './lots/under.json' with { type: 'json' };
 import VAULT from './lots/vault.json' with { type: 'json' };
 import WELL from './lots/well.json' with { type: 'json' };
 import WHEEL from './lots/wheel.json' with { type: 'json' };
@@ -31,7 +36,7 @@ import { WAYS } from './ways-in.ts';
  * list and its block is a block again. `hulls` is the tower in a few large blocks from the middle of the lot, for the map and for flyers to keep off.
  */
 export interface Lot {
-  id: 'bath' | 'central' | 'cocoon' | 'crown' | 'eight' | 'forest' | 'furnace' | 'gates' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'vault' | 'well' | 'wheel' | 'willow';
+  id: 'bath' | 'carp' | 'central' | 'cocoon' | 'crown' | 'eight' | 'forest' | 'fort' | 'foundry' | 'furnace' | 'gates' | 'halo' | 'hung' | 'loop' | 'moon' | 'pair' | 'raindrop' | 'rooms' | 'sail' | 'ship' | 'stack' | 'toll' | 'twist' | 'under' | 'vault' | 'well' | 'wheel' | 'willow';
   en: string;
   ja: string;
   /** What the map says it is. */
@@ -45,6 +50,8 @@ export interface Lot {
   top: readonly [x: number, z: number, y: number];
   /** How much higher than usual houses around it may be. With many landmarks the whole middle of the city would be low otherwise. */
   crowd?: number;
+  /** Its floor has a way down, so the lot brings no ground of its own. */
+  pit?: true;
   hulls: readonly (readonly [x0: number, z0: number, x1: number, z1: number, top: number, bottom?: number])[];
 }
 export const LOTS: readonly Lot[] = [
@@ -161,8 +168,32 @@ export const OUTER: readonly Lot[] = [
     crowd: 5,
     hulls: [[-50, -60, 38, 12, 12], [-30, -44, 18, -4, 28], [-15, -33, 3, -15, 43]],
   },
+  {
+    id: 'fort', en: 'Shiomi Base', ja: '潮見基地', kind: 'Army Base', at: [3800, -3800], half: [188, 188], high: 64, door: [0, 168, 0], top: [33.3, 172, 17],
+    crowd: 5,
+    hulls: [[-141, -168, 17, -104, 21], [-176, 60, -124, 168, 20], [-44, 56, 44, 118, 14], [108, -130, 144, -94, 40]],
+  },
+  {
+    id: 'foundry', en: 'Daybreak Steel', ja: '暁製鋼', kind: 'Steelworks', at: [3400, 2200], half: [188, 188], high: 128, door: [0, -70, 0], top: [0, 0, 44],
+    crowd: 2,
+    hulls: [[-172, -46, 148, 26, 46], [-172, 66, 172, 108, 22], [-96, -150, -44, -98, 100], [20, -150, 72, -98, 100]],
+  },
+  {
+    id: 'raindrop', en: 'Raindrop', ja: '雨玉', kind: 'Biosphere', at: [-2600, -1400], half: [188, 188], high: 114, door: [0, 92, 0], top: [-12, -18, 53],
+    crowd: 5,
+    hulls: [[-65, -65, 65, 65, 40], [-74, -50, 74, 50, 60], [-50, -74, 50, 74, 60], [-52, -52, 52, 52, 92], [-30, -30, 30, 30, 113]],
+  },
+  {
+    id: 'carp', en: 'Golden Carp Bank', ja: '金鯉銀行', kind: 'Private Bank', at: [1942, 3144], half: [45, 43], high: 294, door: [0, 40, 0], top: [18, 0, 216.3],
+    crowd: 1.4, pit: true,
+    hulls: [[-36, -34, 36, 34, 24], [-27, -25, 27, 25, 160], [-21, -19.5, 21, 19.5, 216], [-15, -14, 15, 14, 248], [-8, 10, 8, 32, 294, 216]],
+  },
 ];
-const EVERY = [...LOTS, ...OUTER];
+/** What lies under the streets and belongs to no block. It's only there for whoever is down there, and it may run on under many tiles. */
+export const DEEP: readonly Lot[] = [
+  { id: 'under', en: 'Gold Line', ja: '金鯉線', kind: 'Tunnels', at: [1942, 3144], half: [1, 1], high: 1, door: [-60, 9, 0], top: [-60, 9, -22.95], pit: true, hulls: [] },
+];
+const EVERY = [...LOTS, ...OUTER], ALL = [...EVERY, ...DEEP];
 
 /** The lot that something belongs to, if it lies on one. `more` is how far around it counts as well. */
 export const lotAt = (x: number, z: number, more = 0): Lot | undefined => EVERY.find(({ at, half }) => Math.abs(x - at[0]) < half[0] + more && Math.abs(z - at[1]) < half[1] + more);
@@ -177,7 +208,7 @@ export function under(lots: readonly Pick<Lot, 'at' | 'half' | 'high' | 'crowd'>
   }, high);
 }
 
-const FILES: Record<Lot['id'], { from: number[]; boxes: string[]; slopes: string[] }> = { bath: BATH, central: CENTRAL, cocoon: COCOON, crown: CROWN, eight: EIGHT, forest: FOREST, furnace: FURNACE, gates: GATES, halo: HALO, hung: HUNG, loop: LOOP, moon: MOON, pair: PAIR, rooms: ROOMS, sail: SAIL, ship: SHIP, stack: STACK, toll: TOLL, twist: TWIST, vault: VAULT, well: WELL, wheel: WHEEL, willow: WILLOW };
+const FILES: Record<Lot['id'], { from: number[]; boxes: string[]; slopes: string[] }> = { bath: BATH, carp: CARP, central: CENTRAL, cocoon: COCOON, crown: CROWN, eight: EIGHT, forest: FOREST, fort: FORT, foundry: FOUNDRY, furnace: FURNACE, gates: GATES, halo: HALO, hung: HUNG, loop: LOOP, moon: MOON, pair: PAIR, raindrop: RAINDROP, rooms: ROOMS, sail: SAIL, ship: SHIP, stack: STACK, toll: TOLL, twist: TWIST, under: UNDER, vault: VAULT, well: WELL, wheel: WHEEL, willow: WILLOW };
 /** Reads base64 without the browser's help, since the rules run without one. */
 function bytes(text: string): Uint8Array {
   const code = new Uint8Array(128);
@@ -207,9 +238,9 @@ function corners(rows: readonly string[], from: readonly number[]): Int32Array {
   return out;
 }
 /** Everything solid on a lot, from tools/landmarks/boxes.ts: walls, floors and roofs as upright boxes, some with a leaning top, and the ground under them. */
-export function lotBoxes({ id, at: [x, z], half: [w, d] }: Lot): Box[] {
+export function lotBoxes({ id, at: [x, z], half: [w, d], pit }: Lot): Box[] {
   const { from, boxes, slopes } = FILES[id], n = corners(boxes, from), q = corners(slopes, from);
-  const out: Box[] = [box(x - w, -0.5, z - d, x + w, 0, z + d, 'paving', { hidden: true })];
+  const out: Box[] = pit ? [] : [box(x - w, -0.5, z - d, x + w, 0, z + d, 'paving', { hidden: true })];
   for (let i = 0; i < n.length; i += 6) {
     const [x0, y0, z0, x1, y1, z1] = [0, 1, 2, 3, 4, 5].map((k) => n[i + k] / 100);
     const low = WAYS[id].free && y0 < 0.1 && inFront(id, (x0 + x1) / 2, (z0 + z1) / 2) ? 2.7 : y0;
@@ -226,6 +257,6 @@ const inFront = (id: Lot['id'], x: number, z: number): boolean => WAYS[id].lifts
 }));
 const at = (l: Lift, where: Lot['at']): Lift => ({ ...l, stops: l.stops.map((s) => ({ ...s, fronts: s.fronts.map((f) => moved(f, where)) })) });
 /** The doors of all landmarks and their elevators, in the city. */
-export const LOT_ENTRANCES: readonly Entrance[] = EVERY.flatMap((l) => WAYS[l.id].doors.map((e) => moved(e, l.at)));
+export const LOT_ENTRANCES: readonly Entrance[] = ALL.flatMap((l) => WAYS[l.id].doors.map((e) => moved(e, l.at)));
 export const LOT_DOORS: readonly DoorDef[] = doorsOf(LOT_ENTRANCES);
-export const LOT_LIFTS: readonly Lift[] = EVERY.flatMap((l) => WAYS[l.id].lifts.map((v) => at(v, l.at)));
+export const LOT_LIFTS: readonly Lift[] = ALL.flatMap((l) => WAYS[l.id].lifts.map((v) => at(v, l.at)));

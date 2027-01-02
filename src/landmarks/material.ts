@@ -82,14 +82,15 @@ uniform samplerCube around, room; uniform vec4 aroundAt, roomAt; uniform vec3 ro
 uniform sampler2D mirror; uniform mat4 toMirror; uniform float mirrorY; uniform vec2 pixels;
 /** What comes from direction d: the room's own picture inside it, the city's outside, and the sky when there is none yet. */
 vec3 mirrored(vec3 p, vec3 d, float rough) {
-  float lod = rough * (2.2 - rough) * 6.0;
+  // As blurred in a large picture as in a small one, or rough walls show the picture's own pixels as stripes.
+  float lod = rough * (2.2 - rough) * 6.0, soft = smoothstep(0.03, 0.3, rough);
   if (roomAt.w > 0.0 && all(greaterThan(p, roomLo - 0.35)) && all(lessThan(p, roomHi + 0.35))) {
     vec3 a = clamp(p, roomLo + 0.01, roomHi - 0.01), t = max((roomLo - a) / d, (roomHi - a) / d);
-    return min(textureLod(room, a + d * min(min(t.x, t.y), t.z) - roomAt.xyz, lod).rgb, vec3(12.0));
+    return min(textureLod(room, a + d * min(min(t.x, t.y), t.z) - roomAt.xyz, lod + soft * log2(float(textureSize(room, 0).x) / 128.0)).rgb, vec3(12.0));
   }
   if (aroundAt.w <= 0.0) return skyGlow(d);
   vec3 q = p - aroundAt.xyz; float b = dot(q, d), h = b * b - dot(q, q) + 8100.0;
-  return min(textureLod(around, h > 0.0 ? q + d * (sqrt(h) - b) : d, lod).rgb, vec3(12.0));
+  return min(textureLod(around, h > 0.0 ? q + d * (sqrt(h) - b) : d, lod + soft * log2(float(textureSize(around, 0).x) / 128.0)).rgb, vec3(12.0));
 }
 /** The picture under the floor, at a place where it's seen with a tilt of lean and that much blur. */
 vec3 under(vec3 p, vec2 lean, float rough, float far) {

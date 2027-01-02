@@ -45,7 +45,7 @@ export const COURSES: readonly Course[] = [
     gates: [ns(-130, -30, 5, 4.5), ns(-130, -90, 5, 4.5), corner(-130, -130, 6, 5), ew(-182, -130, 5, 4.5), corner(-234, -130, 6, 4.5), ns(-234, -180, 5, 4), corner(-234, -229, 6, 4.5), ew(-290, -229, 5, 4), corner(-344, -229, 6, 4.5), ns(-344, -175, 5, 4), corner(-344, -130, 6, 4.5), ns(-344, -60, 5, 4), corner(-344, 0, 6, 4.5), ew(-290, 0, 5, 4), corner(-234, 0, 6, 4.5), ew(-180, 0, 5, 4.5), corner(-130, 0, 6, 5)],
   },
   {
-    id: 'skyline', name: 'Skyline', line: 'From roof to roof over the Crossing', color: 0xff4fc4, gold: 38, silver: 46, limit: 61,
+    id: 'skyline', name: 'Skyline', line: 'From roof to roof over the Crossing', color: 0xff4fc4, gold: 35, silver: 43, limit: 57,
     start: top(20.75, -35.6, 100),
     gates: [over(55.5, -39.5, 8), over(98, -19.5, 9), over(96, 19.5, 9), over(21.6, 90, 9), over(-21.6, 92, 9), over(-98, 19.5, 9), over(-98, -19.5, 9), over(-95, -87, 9), over(-58, -96, 9), over(-21.6, -90, 9), over(21.6, -92, 13), over(20.75, -39.5, 8)],
   },

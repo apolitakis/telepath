@@ -1,5 +1,5 @@
 import { circle, dice, rect, type Mason, type P2, type P3 } from '../mason.ts';
-import { chair, hasBench, hasPot, hasTree, ring } from '../things.ts';
+import { chair, hasBench, hasPot, hasTree, rail, ring } from '../things.ts';
 
 /** After CCTV Headquarters in Beijing: two leaning towers, joined at the foot around one corner and at the head over the other, where nothing stands below. */
 const HIGH = 196, LOW = 38, NECK = 150, H = 14;
@@ -105,6 +105,8 @@ function wallOf(m: Mason, f: Face): void {
   });
 }
 const HOLES: P2[] = [[2.5, -21.9], [16.8, -21.9], [30, -14.5]];
+/** The one without glass. Whoever flies comes in through it. */
+const OPEN = HOLES[0];
 
 /** Roofs, and the underside of the overhang with its three round holes. */
 function lids(m: Mason): void {
@@ -131,7 +133,9 @@ function lids(m: Mason): void {
     for (let i = 0; i < 14; i++) { const q = x0 + 3 + i * 3.6; if (q < x1) for (const [p0, p1] of [[z0 + 1, z0 + 7.4], [z0 + 20.6, z0 + 27]]) m.box(q - 0.06, y - 0.56, p0, q + 0.06, y - 0.5, p1, 0, 'Y'); }
     for (let z = z0 + 30; z < z1; z += 3.6) m.box(x1 - 26, y - 0.56, z - 0.06, x1 - 2, y - 0.5, z + 0.06, 0, 'Y');
   });
-  for (const [x, z] of [[2.5, -21.9], [16.8, -21.9], [30, -14.5], [26, 6]]) m.flood(x, y - 1, z, [0, -1, 0], 0xffdcc8, 260, 0.6);
+  // Two lamps at the rim of each hole, so that nothing hangs in the way.
+  for (const [x, z] of HOLES) for (const k of [-3.7, 3.7]) m.flood(x + k, y - 0.62, z, [0, -1, 0], 0xffdcc8, 130, 0.5);
+  m.flood(26, y - 0.62, 6, [0, -1, 0], 0xffdcc8, 260, 0.6);
 }
 
 /** The hall over nothing. Dark floor, red light, and three holes with only glass in them. */
@@ -143,6 +147,7 @@ function hall(m: Mason): void {
     for (const [x, z] of HOLES) {
       m.use('steel', 0xc8ced2, { dirt: 0.02, rough: 0.6 }); ring(m, 2.7, 2.95, y + 0.02, x, z, 72);
       m.light(RED, 3.2, 7); ring(m, 2.98, 3.04, y + 0.015, x, z, 72);
+      if (x === OPEN[0]) continue;
       m.use('steel', 0x50565a, { dirt: 0 }); for (const k of [-0.9, 0.9]) { const l = Math.sqrt(2.7 ** 2 - k * k); m.box(x + k - 0.03, y - 0.14, z - l, x + k + 0.03, y - 0.02, z + l, 0).box(x - l, y - 0.14, z + k - 0.03, x + l, y - 0.02, z + k + 0.03, 0); }
     }
     // Ceiling: black, with slots of light that run the long way, two of them red.
@@ -156,9 +161,15 @@ function hall(m: Mason): void {
     m.sign('loop-glass', x0 + 0.06, y + 2.2, -11.5, 90, 2.2);
     // Where the glass meets the floor, a seat of dark stone with light beneath it.
     for (const z of [z0 + 0.5, z1 - 0.5]) { const end = z > -20 ? two(HALL)[0] - H - 1 : x1 - 1; m.use('granite', 0x2a2c2f, { dirt: 0, rough: 0.8 }).box(x0 + 2, y + 0.16, z - 0.28, end, y + 0.46, z + 0.28, 0.02); m.light(0xffc8a8, 3, 8).box(x0 + 2.1, y + 0.1, z - 0.2, end - 0.1, y + 0.15, z + 0.2, 0); }
-    // The wall behind the studio: screens with the night's programs.
+    // The wall toward the other arm: concrete between two doors, and the night's programs in a row.
+    const end = two(HALL)[0] - H - 0.15, back = z1 - 0.02;
+    m.use('rawConcrete', 0x6c6e70, { dirt: 0.1 }).box(end, y, back, x1, CEIL, back + 0.3, 0, 'XZyY');
+    for (const x of [17.4, 39.4]) { m.use('steel', 0xb8bec2, { dirt: 0.03, rough: 0.5 }).box(x - 0.95, y, back - 0.07, x - 0.01, y + 2.5, back, 0.005).box(x + 0.01, y, back - 0.07, x + 0.95, y + 2.5, back, 0.005); m.light(RED, 3, 6).box(x - 0.95, y + 2.56, back - 0.08, x + 0.95, y + 2.6, back, 0); m.sign('exit', x, y + 2.95, back - 0.02, 180, 0.9); }
+    for (let i = 0; i < 6; i++) { const x = 20.6 + i * 2.72; m.use('painted', 0x121316, { dirt: 0 }).box(x, y + 1.5, back - 0.1, x + 2.5, y + 3.1, back, 0.01); m.light([RED, 0x3c70c0, 0xd8c8b0, RED, 0x26303c, 0x3c70c0][i], [1.7, 1.1, 0.9, 1.5, 1, 1.2][i], 3).box(x + 0.05, y + 1.55, back - 0.11, x + 2.45, y + 3.05, back - 0.1, 0); m.use('painted', 0x121316, { dirt: 0 }); for (const q of [0.35, 0.62, 0.8]) m.box(x + 0.2, y + 1.55 + q * 1.4, back - 0.12, x + 0.5 + ((i * 0.7 + q * 3) % 1.7), y + 1.64 + q * 1.4, back - 0.11, 0); }
   });
-  for (const [x, z] of HOLES) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const [a, b] = [Math.max(-2.7, i * 1.08 - 0.54), Math.min(2.7, i * 1.08 + 0.54)], [p, q] = [Math.max(-2.7, j * 1.08 - 0.54), Math.min(2.7, j * 1.08 + 0.54)]; const far = Math.hypot((a + b) / 2, (p + q) / 2); if (far < 2.75) m.pane([x + a, y - 0.01, z + q], [x + b, y - 0.01, z + q], [x + b, y - 0.01, z + p], [x + a, y - 0.01, z + p]); }
+  // Around the open one runs a rail, with a way through it toward the lifts.
+  m.section('hall', 260, 0.6, () => rail(m, Array.from({ length: 25 }, (_, i): P2 => { const a = -Math.PI / 2 + 0.34 + ((Math.PI * 2 - 0.68) * i) / 24; return [OPEN[0] + Math.sin(a) * 3.2, OPEN[1] + Math.cos(a) * 3.2]; }), y, false, RED, 1.05));
+  for (const [x, z] of HOLES.slice(1)) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const [a, b] = [Math.max(-2.7, i * 1.08 - 0.54), Math.min(2.7, i * 1.08 + 0.54)], [p, q] = [Math.max(-2.7, j * 1.08 - 0.54), Math.min(2.7, j * 1.08 + 0.54)]; const far = Math.hypot((a + b) / 2, (p + q) / 2); if (far < 2.75) m.pane([x + a, y - 0.01, z + q], [x + b, y - 0.01, z + q], [x + b, y - 0.01, z + p], [x + a, y - 0.01, z + p]); }
   for (const [x, z, t] of [[9.6, -21.9, 90], [9.6, -26, 90], [23.6, -24, 90]]) m.copy('bench', x, y, z, t);
   for (const [x, z] of [[-8.4, -34], [-8.4, -9.6], [9.6, -33.6], [37, -33.6], [22, -33.8]]) m.copy('pot', x, y, z, x * 20, 0x466a38, [1.2, 1.3, 1.2]);
   for (const [who, x, z, t] of [['passer', 1.4, -18.4, 190], ['clerk', 6.4, -24, -70], ['passer', 15, -10, 20], ['guard', -8.6, -16, 90], ['courier', 20.4, -24.8, 250]] as const) m.place(who, x, y, z, t);

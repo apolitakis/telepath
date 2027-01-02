@@ -134,13 +134,15 @@ function foot(m: Mason): void {
     for (let side = 0; side < 4; side++) m.put(0, 0, 0, side * 90, () => {
       const d = side % 2 ? X : Z;
       m.use('granite', 0x1d1c1e, { dirt: 0.15, rough: 0.9 });
-      for (let x = -42; x <= 42; x += 12) if (side || Math.abs(x) > 7) m.box(x - 4.1 + 6 - 1.9, 0, d - 1, x + 6 + 1.9 - 2.1, H - 1.4, d + 0.25, 0.05, 'yz');
+      for (let x = -42; x <= 42; x += 12) if (side || Math.abs(x) > 7) m.box(x - 3.95, 0, d - 1, x === 42 ? 42.5 : x + 0.05, H - 1.4, d + 0.25, 0.05, 'yz');
+      // Between the piers and the portal, on the side of the street.
+      if (!side) m.box(9.3, 0, d - 1, 14.1, H - 1.4, d + 0.25, 0.05, 'yz').box(-10, 0, d - 1, -9.3, H - 1.4, d + 0.25, 0.05, 'yz');
       m.box(-46.2, H - 1.5, d - 1, 46.2, H + 0.4, d + 0.35, 0.05, 'z');
       for (const sx of [-1, 1]) m.box(sx * 46.2 - (sx > 0 ? 3.8 : 0), 0, d - 1, sx * 46.2 + (sx > 0 ? 0 : 3.8), H - 1.4, d + 0.25, 0.05, 'yz');
       m.use('steel', 0xc8ccce, { dirt: 0.15 }).box(-46.2, H - 1.2, d + 0.34, 46.2, H - 1.1, d + 0.4, 0.01);
       for (let x = -45; x < 46; x += 1.5) m.beam([x - 0.75, H - 0.9, d + 0.37], [x, H - 0.1, d + 0.37], 0.06, 0.06, 0, 0).beam([x, H - 0.1, d + 0.37], [x + 0.75, H - 0.9, d + 0.37], 0.06, 0.06, 0, 0);
       for (let x = -42; x < 42; x += 12) { const mid = x + 4.05; if (!side && Math.abs(mid) < 12) continue; if (rnd() < 2) m.glass([mid - 4, 0.5, d - 0.4], [mid + 4, 0.5, d - 0.4], [mid + 4, H - 1.5, d - 0.4], [mid - 4, H - 1.5, d - 0.4], { bay: 4, floor: 4.5, kind: 0, seed: 480 + side, awake: 0.85, far: 1, wall: 0x5a4430, post: 0.03, slab: 0.05, deep: 7 }, x, 0); }
-      for (let x = -42; x < 42; x += 12) { if (!side && Math.abs(x) < 8) continue; m.light(WARM, 4, 22).box(x + 1.9, 4.4, d + 0.26, x + 2.1, 6.8, d + 0.42, 0, 'z'); m.use('steel', 0xc8ccce, { dirt: 0.1 }).box(x + 1.8, 4.2, d + 0.25, x + 2.2, 4.4, d + 0.46, 0.02).box(x + 1.8, 6.8, d + 0.25, x + 2.2, 7, d + 0.46, 0.02); }
+      for (let x = -42; x < 42; x += 12) { if (!side && Math.abs(x) < 8) continue; m.light(WARM, 4, 22).box(x - 2.05, 4.4, d + 0.26, x - 1.85, 6.8, d + 0.42, 0, 'z'); m.use('steel', 0xc8ccce, { dirt: 0.1 }).box(x - 2.15, 4.2, d + 0.25, x - 1.75, 4.4, d + 0.46, 0.02).box(x + 1.8, 6.8, d + 0.25, x + 2.2, 7, d + 0.46, 0.02); }
     });
     // The portal: a frame that steps inward, with a zigzag of light above the doors.
     for (let i = 0; i < 4; i++) { const w = 8.6 - i * 0.75, top = 17 - i * 1.5, z = Z + 1.2 - i * 0.5; m.use('granite', i % 2 ? 0x2c2a2c : 0x171618, { dirt: 0.12, rough: 0.8 }).box(-w - 0.8, 0, z - 1.6, -w, top, z, 0.03, 'yz').box(w, 0, z - 1.6, w + 0.8, top, z, 0.03, 'yz').box(-w - 0.8, top, z - 1.6, w + 0.8, top + 1.5, z, 0.03, 'z'); m.light(GOLD, 2.6, 3).box(-w, 0.1, z - 0.06, -w + 0.04, top, z - 0.02, 0).box(w - 0.04, 0.1, z - 0.06, w, top, z - 0.02, 0).box(-w, top - 0.04, z - 0.06, w, top, z - 0.02, 0); }
@@ -164,7 +166,7 @@ function lobby(m: Mason): void {
     m.use('marble', 0xa8866a, { kind: 'polished', dirt: 0.02 }).plate(rect(-W, z0, W, z1), 0.03);
     m.use('granite', 0x1c1a1a, { kind: 'polished', dirt: 0 });
     for (let i = 0; i < 9; i++) { const z = z0 + 2.4 + i * 2.5; for (const s of [-1, 1]) { const a: P3 = [0, 0.036, z + 1.1], b: P3 = [s * 6, 0.036, z]; const q = (p: P3, k: number): P3 => [p[0], p[1], p[2] + k]; if (s > 0) m.quad(q(a, 0.35), q(b, 0.35), b, a); else m.quad(q(b, 0.35), q(a, 0.35), a, b); } }
-    m.use('marble', 0x86301f, { dirt: 0.02, rough: 0.8 }).box(-W - 0.2, 0, z0, -W, H, z1, 0, 'xzZyY').box(W, 0, z0, W + 0.2, H, z1, 0, 'XzZyY').box(-W, 0, z0 - 0.2, W, H, z0, 0, 'zxXyY').box(-W, 5.1, z1 - 0.1, -6.4, H, z1, 0, 'ZxXyY').box(6.4, 0, z1 - 0.1, W, H, z1, 0, 'ZxXyY').box(-W, 0, z1 - 0.1, -6.4, 5.1, z1, 0, 'ZxXyY');
+    m.use('marble', 0x86301f, { dirt: 0.02, rough: 0.8 }).box(-W - 0.2, 0, z0, -W, H, z1, 0, 'xzZyY').box(W, 0, z0, W + 0.2, H, z1, 0, 'XzZyY').box(-W, 0, z0 - 0.2, W, H, z0, 0, 'zxXyY').box(-W, 0, z1 - 0.1, -6.4, H, z1, 0, 'ZxXyY').box(6.4, 0, z1 - 0.1, W, H, z1, 0, 'ZxXyY').box(-W, 0, z1 - 0.1, -6.4, 5.1, z1, 0, 'ZxXyY');
     m.use('granite', 0x181616, { dirt: 0, rough: 0.9 });
     for (const s of [-1, 1]) m.box(s * W - 0.06, 0, z0, s * W + 0.06, 0.5, z1, 0.01);
     // A ceiling in three steps, with light in each.

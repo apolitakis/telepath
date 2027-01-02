@@ -1,10 +1,12 @@
 import type { DistrictId, Look } from '../city/districts.ts';
 import { ALONG, AW, CW, placed, ROAD } from '../district.ts';
+import { TOWERS } from '../district-city.ts';
 import type { Prop, Tower } from '../night.ts';
 import { box, type Box } from '../shape.ts';
 import { placeOf, solidsOf, themeOf, type Theme } from './places.ts';
 import type { Landed, Stop } from '../traffic.ts';
 import { type Cars, newCars, parkAlong, parkCrossing, parkLot, parkRoofs, solidOf } from './cars.ts';
+import { lotAt, lotBoxes, LOTS, under } from './lots.ts';
 import { HALF, INNER } from './size.ts';
 import { built, COAT, dice, furnish, makeOfHouse, thingBoxes, towerBoxes, type Built, type Thing } from './tower.ts';
 
@@ -124,6 +126,14 @@ const PLANS: Record<Quarter, readonly NonNullable<Tower['plan']>[]> = {
   old: ['homes', 'stack', 'homes'],
   works: ['frame', 'stack', 'homes'],
 };
+
+/** A house next to a landmark: its tower is lower, or it has none. */
+function humble(h: House): House {
+  const t = h.tower;
+  const high = t ? under(LOTS, t.x, t.z, t.h) : 0;
+  if (!t || high === t.h) return h;
+  return { ...h, tower: high < h.top + 8 ? null : { ...t, h: high } };
+}
 
 function house(at: Rect, sides: readonly [Side, Side, Side, Side], seed: number, rnd: () => number): House {
   const [x0, z0, x1, z1] = at;
@@ -284,6 +294,10 @@ function lay(): Mile {
     [-far, -28, -ax, -CW, 20, ['alley', 'joined', 'street', 'street']], [-far, CW, -ax, 28, 17, ['street', 'joined', 'alley', 'street']],
     [ax, -28, far, -CW, 17, ['alley', 'street', 'street', 'joined']], [ax, CW, far, 28, 20, ['street', 'street', 'alley', 'joined']],
   ] as const) houses.push({ x0, z0, x1, z1, top, seed: seed++, quarter: 'old', sides, tower: null, things: [] });
+  // Landmarks have their block for themselves. It's cleared at the end, so that the rest of the city is the same with them and without.
+  const free = <T,>(list: T[], at: (one: T) => readonly [number, number, number, number]): T[] => list.filter((one) => { const [x0, z0, x1, z1] = at(one); return !lotAt((x0 + x1) / 2, (z0 + z1) / 2); });
+  houses.splice(0, houses.length, ...free(houses, (h) => [h.x0, h.z0, h.x1, h.z1]).map(humble));
+  open.splice(0, open.length, ...free(open, (o) => o.at));
   // The road is one sheet with a hole in the middle, the blocks lie on it a curb higher.
   const [w, e, n, s] = [ns[0].at, ns[ns.length - 1].at, ew[0].at, ew[ew.length - 1].at];
   for (const [x0, z0, x1, z1] of [[w, n, e, -INNER], [w, INNER, e, s], [w, -INNER, -INNER, INNER], [INNER, -INNER, e, INNER]] as Rect[]) ground.push(box(x0, -0.5, z0, x1, ROAD, z1, 'road'));
@@ -294,7 +308,11 @@ function lay(): Mile {
   for (const [x0, z0, x1, z1] of blocks) {
     const [a, c] = widened(ns, x0, x1);
     const [b, d] = widened(ew, z0, z1);
-    ground.push(box(a, -0.5, b, c, 0, d, 'paving'));
+    const lot = lotAt((a + c) / 2, (b + d) / 2);
+    if (!lot) { ground.push(box(a, -0.5, b, c, 0, d, 'paving')); continue; }
+    // Around a landmark there is only the sidewalk. It brings its own ground.
+    const [x, z] = lot.at, [w, h] = lot.half;
+    ground.push(box(a, -0.5, b, c, 0, z - h, 'paving'), box(a, -0.5, z + h, c, 0, d, 'paving'), box(a, -0.5, z - h, x - w, 0, z + h, 'paving'), box(x + w, -0.5, z - h, c, 0, z + h, 'paving'));
   }
   // The crossing's own corner blocks get their sidewalk toward the street around them.
   const ring = { w: ns.find((s) => s.at < -INNER && s.at > -INNER - 20)!, e: ns.find((s) => s.at > INNER && s.at < INNER + 20)!, n: ew.find((s) => s.at < -INNER && s.at > -INNER - 20)!, s: ew.find((s) => s.at > INNER && s.at < INNER + 20)! };
@@ -326,13 +344,18 @@ function lay(): Mile {
     furniture.props.push({ file: 'signal', at: [a.at - u, 0, b.at + v], turn: 0 }, { file: 'signal', at: [a.at + u, 0, b.at - v], turn: 180 }, { file: 'signal', at: [a.at + a.line - 0.4, 0, b.at + b.road + 0.5], turn: 90 }, { file: 'signal', at: [a.at - a.line + 0.4, 0, b.at - b.road - 0.5], turn: -90 });
   }
   parkCrossing(cars);
-  return finish({ ns, ew, blocks, houses, open, ground, ...furniture, cars });
+  // Cars that come down on roofs keep off the landmarks, and off the towers over the crossing.
+  const hulls = [
+    ...LOTS.flatMap(({ at: [x, z], hulls: list }) => list.map(([a, b, c, d, top]) => [x + a, z + b, x + c, z + d, top] as const)),
+    ...TOWERS.map((t) => [t.x - t.w / 2, t.z - t.d / 2, t.x + t.w / 2, t.z + t.d / 2, (t.y ?? 0) + t.h] as const),
+  ];
+  return finish({ ns, ew, blocks, houses, open, ground, ...furniture, cars, hulls, walled: LOTS.flatMap(lotBoxes) });
 }
 
 /** What a plan has before anybody lives there. */
-export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[]; cars: Cars }
+export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[]; cars: Cars; /** What else stands there, for cars to keep off, and its walls. */ hulls?: readonly (readonly [x0: number, z0: number, x1: number, z1: number, top: number])[]; walled?: readonly Box[] }
 /** Fills alleys and empty lots, and puts up everything one can bump into. */
-export function finish({ ns, ew, blocks, houses, open, ground, cars, ...furniture }: Draft): Mile {
+export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [], walled = [], ...furniture }: Draft): Mile {
   // Alleys collect what nobody wants to see from the street.
   for (const h of houses) {
     const r = dice(h.seed * 17 + 5);
@@ -369,10 +392,11 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, ...furnitur
     const free = [overX && near(h.z0, z1), overZ && near(h.x1, x0), overX && near(h.z1, z0), overZ && near(h.x0, x1)];
     if (free.some((f, k) => f && h.sides[k] === 'joined')) houses[i] = { ...h, sides: h.sides.map((side, k) => (free[k] && side === 'joined' ? 'alley' : side)) as [Side, Side, Side, Side] };
   });
-  parkRoofs(cars, houses, builtOf);
-  const props: Prop[] = [...furniture.props, ...cars.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
+  parkRoofs(cars, houses, builtOf, hulls);
+  // Vending machines stand with their backs to a wall, and a landmark has none there.
+  const props: Prop[] = [...furniture.props.filter((p) => !lotAt(p.at[0], p.at[2], 0.2)), ...cars.props, ...furniture.lamps.map(({ x, z, turn }): Prop => ({ file: 'streetlamp', at: [x, 0, z], turn }))];
   const walls = houses.flatMap((h): Box[] => [box(h.x0, -0.5, h.z0, h.x1, h.top, h.z1, h.quarter === 'money' ? 'plaster2' : 'plaster', { hidden: true }), ...coatOf(h), ...(h.ridge ? ridgeOf(h) : rimOf(h)), ...thingBoxes(h.things), ...(h.tower ? towerBoxes(h.tower, builtOf(h.tower)) : [])]);
-  return { ns, ew, blocks, houses, open, lamps: furniture.lamps, props, landed: cars.landed, stops: cars.stops, ground, solids: [...ground, ...walls, ...pieces, ...props.flatMap(footOf), ...solidOf(cars)] };
+  return { ns, ew, blocks, houses, open, lamps: furniture.lamps, props, landed: cars.landed, stops: cars.stops, ground, solids: [...ground, ...walls, ...pieces, ...props.flatMap(footOf), ...solidOf(cars), ...walled] };
 }
 /** How far the fronts of the districts stand out: cast iron columns, air conditioners, balconies. Flat ones have nothing. */
 const LOOK_COAT: Record<Exclude<Look, 'mixed'>, number> = { loft: 0.35, brick: 0, timber: 0, pencil: 0.5, stone: 0.3, shed: 0, slab: 0.85 };

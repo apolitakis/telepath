@@ -81,7 +81,8 @@ def build(w):
     face(w, 0.201, -0.115)
     for s in (-1, 1):
         # thigh, shank, three toes ahead and one behind
-        ball(w, 'body#7d858f', 0.022, (s * 0.024, 0.066, 0.008), 14, (0.75, 1.0, 1.0))
+        ball(w, 'body#7d858f', 0.022, (s * 0.023, 0.070, 0.008), 16, (0.72, 1.15, 0.95))
+        w.tube('body#7d858f', [(s * 0.0235, 0.062, 0.009), (s * 0.024, 0.050, 0.0095), (s * 0.0245, 0.043, 0.0085)], 0.0125, 14, taper=[1.1, 0.72, 0.34])
         w.tube('leg#b4483c', [(s * 0.024, 0.052, 0.010), (s * 0.025, 0.030, 0.006), (s * 0.026, 0.007, -0.002)], 0.0036, 10, taper=[1.15, 0.9, 1.1])
         for a, long in ((-34, 0.026), (0, 0.032), (30, 0.027), (176, 0.017)):
             c, d = np.sin(np.radians(a)), -np.cos(np.radians(a))
@@ -90,14 +91,14 @@ def build(w):
             w.tube('leg#2a2220', [(x + c * long, 0.0032, z + d * long), (x + c * (long + 0.005), 0.0010, z + d * (long + 0.005))], 0.0015, 6, taper=[1.0, 0.3])
         # the folded wing: a shell over the side, and long feathers that come out under it and cross over the tail
         def shell(p, u, t, s=s):
-            a = np.radians(-38 + 104 * u)
-            z = -0.050 + 0.135 * t
+            a = np.radians(-38 + (70 + 52 * np.clip(t / 0.40, 0, 1) ** 0.8) * u)
+            z = -0.050 + 0.135 * t + 0.030 * np.clip(u - 0.5, 0, 1) * (1 - t) ** 2
             line = np.array(STAND)[::-1]
             y0, rx, ry = (np.interp(z, line[:, 0], line[:, k]) for k in (1, 2, 3))
             lift = 1.06 + 0.05 * np.sin(np.pi * np.clip(t, 0, 1))
             edge = np.clip(np.minimum(u, 1 - u) / 0.16, 0, 1) * np.clip(t / 0.10, 0, 1)
-            x = np.maximum(rx, 0.030 - 0.018 * t) * np.cos(a) * (lift - 0.07 * (1 - edge))
-            return np.stack([s * x, y0 + 0.004 + ry * np.sin(a) * (lift - 0.05 * (1 - edge)) * (1 - 0.35 * t) - 0.004 * t, z], 1)
+            x = np.maximum(rx, 0.030 - 0.018 * t) * np.cos(a) * (lift - 0.17 * (1 - edge))
+            return np.stack([s * x, y0 + 0.004 + ry * np.sin(a) * (lift - 0.20 * (1 - edge)) * (1 - 0.20 * t) - 0.004 * t, z], 1)
         a, b = ((1, 0, 0), (0, 1, 0)) if s > 0 else ((0, 1, 0), (1, 0, 0))
         w.grid('wing#868e98', (0, 0, 0), a, b, 20, 22, bend=(lambda p, u, t, g=shell: g(p, u, t)) if s > 0 else (lambda p, u, t, g=shell: g(p, t, u)))
         for k in range(8):
@@ -126,12 +127,14 @@ def coat(s, folded):
     tile = (row % 1) - 0.42 * (2 * (across % 1) - 1) ** 2
     edge = step(0.20, 0.02, np.abs(tile - 0.55))
     small = np.clip(body + wing, 0, 1)
-    s.color = s.color * (1 - small * 0.20 * edge)[:, None] * (1 + small * 0.10 * (tile - 0.3))[:, None]
+    some = 0.05 * body + 0.19 * wing
+    s.color = s.color * (1 - some * edge)[:, None] * (1 + 0.5 * some * (tile - 0.3))[:, None] * (1 + 0.16 * small * (s.noise(0.004, 21, 3) - 0.5))[:, None]
     # Along every long feather runs a quill, and its vane has fine lines.
     barbs = s.noise(0.0012, 7, stretch=(1, 1, 5) if folded else (1, 1, 1))
     s.color = s.color * (1 - 0.25 * (barbs - 0.5) * np.clip(quill + tail, 0, 1))[:, None]
     if folded:
-        neck = body * step(0.128, 0.150, y) * step(0.196, 0.184, y)
+        rag = y + 0.014 * (s.noise(0.012, 31, 3) - 0.5)
+        neck = body * step(0.124, 0.152, rag) * step(0.196, 0.182, rag)
         head = body * step(0.184, 0.196, y)
         belly = body * step(0.100, 0.072, y)
         rump = body * step(0.058, 0.074, z) * step(0.086, 0.094, y)

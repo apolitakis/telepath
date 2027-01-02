@@ -1,6 +1,8 @@
 """The same pigeon in the air: wings open and flat, legs pulled in, tail spread. 66 cm across. Looks toward -z, the middle of its body at the origin. See pigeon.md."""
 import numpy as np
 from kit import ball
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pigeon import coat, face, feather, loft
 
 EYES = [((-0.55, 0.45, -0.60), (0, 0, 0), 50), ((0.05, 0.95, 0.10), (0, 0, 0.01), 50), ((0.5, -0.45, -0.4), (0, 0, 0), 50)]
@@ -21,7 +23,7 @@ def build(w):
         # the arm and its small feathers, thick in front and thin behind
         def arm(up):
             def f(p, u, t, s=s):
-                u, t = (u, t) if (s > 0) == up else (t, u)
+                u, t = (u, t) if (s > 0) != up else (t, u)
                 x = SHOULDER - 0.012 + 0.172 * u
                 front = -0.046 - 0.020 * np.sin(np.pi * np.clip(u * 1.1, 0, 1)) + 0.030 * u ** 3
                 deep = 0.070 - 0.030 * u
@@ -34,13 +36,13 @@ def build(w):
         for k in range(10):
             q = k / 9
             x = SHOULDER + 0.006 + 0.098 * q
-            feather(w, 'quill#68707a', (s * x, 0.016 + 0.008 * np.sin(np.pi * q * 0.7), -0.012 - 0.006 * q), (s * (x + 0.006 + 0.014 * q), 0.010, 0.082 - 0.006 * q), (0, 1, 0), 0.0098, -0.03, 0.82)
+            feather(w, 'quill#68707a', (s * x, 0.016 + 0.008 * np.sin(np.pi * q * 0.7), -0.012 - 0.006 * q), (s * (x + 0.006 + 0.014 * q), 0.010, 0.082 - 0.006 * q), (0, 1, 0), 0.0112, -0.03, 0.82)
         for k in range(10):
             q = k / 9
-            a = np.radians(12 + 72 * q ** 0.9)
+            a = np.radians(10 + 62 * q ** 0.95)
             long = 0.112 + 0.060 * np.sin(np.pi * (0.25 + 0.55 * q))
             x0, z0 = SHOULDER + 0.108 + 0.048 * q, -0.016 - 0.022 * q
-            feather(w, 'quill#535a63', (s * x0, 0.020 - 0.002 * q, z0), (s * (x0 + np.sin(a) * long), 0.016 + 0.004 * q, z0 + np.cos(a) * long), (0, 1, 0), 0.0094, 0.05, 0.70)
+            feather(w, 'quill#535a63', (s * x0, 0.020 - 0.002 * q, z0), (s * (x0 + np.sin(a) * long), 0.016 + 0.004 * q, z0 + np.cos(a) * long), (0, 1, 0), 0.0140, 0.05, 0.74)
     for k in range(11):
         a = (k - 5) / 5 * 34
         c, d = np.sin(np.radians(a)), np.cos(np.radians(a))

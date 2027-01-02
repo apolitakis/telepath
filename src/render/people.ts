@@ -15,7 +15,7 @@ import { armOf, B, EMPTY, FIGURES, GUN, JOINTS } from './figures.ts';
 import { carries, footAt, runs, type Foot } from './gait.ts';
 import { Real, realOf, type Joints } from './real.ts';
 import type { Flier } from './flier.ts';
-import { everywhere, shared } from './light.ts';
+import { everywhere, inSunPicture, shared } from './light.ts';
 import { thing } from './things.ts';
 import type { Mark } from './wounds.ts';
 
@@ -652,7 +652,10 @@ export class Crowd {
         body.head.set(p.x, headOf(p), p.z);
         continue;
       }
-      body.group.visible = body.shade.visible = true;
+      body.group.visible = true;
+      // Most of a large city stands outside the sun's picture, and nobody there needs drawing into it.
+      const lies = p.limp ? middle(p.limp.doll) : p;
+      body.shade.visible = inSunPicture(lies.x, lies.y + 1, lies.z, 4);
       body.update(p, w.tick, part, dt, seconds, eye);
       // From behind their eyes, their own head would be in the way.
       body.group.visible = !p.ridden;

@@ -5,6 +5,7 @@ import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, 
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
+import { PLAIN_TOP } from '../sim/flight.ts';
 import { armed, GUN_IDS, gunNear, newArm, take, type GunId } from '../sim/guns.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { BUTTON, STILL } from '../sim/input.ts';
@@ -492,12 +493,12 @@ function tick(from: InputFrame): void {
   eyes.to.dip = eyes.dip;
 }
 
-/** How much air rushes past your ears: 0 not at all, 1 at full speed. Falling counts too. */
+/** How much air rushes past your ears: 0 not at all, 1 at full speed, and a little more once upgrades make you faster still. Falling counts too. */
 function windy(): number {
   const p = world.player;
   if (p.grounded || p.climb) return 0;
   const speed = Math.hypot(p.vx, p.vy, p.vz);
-  return Math.max(p.flying ? 0.1 : 0, Math.min(1, (speed - (p.flying ? 2 : 9)) / (p.running ? 24 : 30)));
+  return Math.max(p.flying ? 0.1 : 0, Math.min(1, (speed - (p.flying ? 2 : 9)) / (p.running ? 24 : 30))) + (p.flying ? Math.max(0, Math.min(0.25, (speed - PLAIN_TOP) / 150)) : 0);
 }
 
 /** A run starts where the marker is, and looks at the first gate. */

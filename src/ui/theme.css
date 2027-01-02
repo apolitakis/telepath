@@ -258,18 +258,20 @@ div.film i { display: block; width: 0; height: 100%; background: var(--sign); }
 .gauges { position: absolute; left: 208px; top: 0; width: 210px; height: 190px; }
 .minimap .gauges canvas { width: 210px; height: 190px; border-radius: 0; box-shadow: none; opacity: 1; }
 /* A time trial: what is left of the time, with the medals it still buys, and then how it went. */
-.race { zoom: var(--ui); position: fixed; inset: 0; pointer-events: none; --gold: #ffc531; --silver: #dfe6ee; --bronze: #d98a52; }
+.race { zoom: var(--ui); position: fixed; inset: 0; pointer-events: none; --gold: #ffc531; --silver: #dfe6ee; --bronze: #d98a52; --platinum: #7fe9ff; }
 .race .board { position: absolute; left: 50%; top: 26px; width: 300px; margin-left: -150px; text-align: center; text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 2px var(--ink); }
 .race .clock { display: block; font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .race .clock i { display: inline-block; width: 0.3em; margin: 0 0.01em; font-style: normal; text-align: center; font-variant-numeric: normal; }
 .race .clock.low { color: #ff5b45; }
 .race .medals { position: relative; height: 6px; margin: 12px 0 0; background: color-mix(in srgb, var(--ink) 60%, transparent); }
 .race .medals > i { position: absolute; inset: 0 0 0 auto; background: var(--bronze); }
+.race .medals[data-rank='platinum'] > i { background: var(--platinum); }
 .race .medals[data-rank='gold'] > i { background: var(--gold); }
 .race .medals[data-rank='silver'] > i { background: var(--silver); }
 .race .medals > span { position: absolute; top: -6px; margin-left: -9px; transition: opacity 0.3s, scale 0.3s; }
 .race .medals > .gone { opacity: 0.25; scale: 0.7; }
 .medal { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #8a8f98; box-shadow: inset 0 0 0 2.5px rgb(0 0 0 / 0.28), 0 0 0 2px var(--ink); vertical-align: -3px; }
+.medal.platinum { background: #7fe9ff; }
 .medal.gold { background: #ffc531; }
 .medal.silver { background: #dfe6ee; }
 .medal.bronze { background: #d98a52; }

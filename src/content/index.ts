@@ -14,7 +14,7 @@ export { OFFERED, SITUATIONS } from './situations.ts';
 export { DEMO, scenesFor } from './demo.ts';
 export { CITY_AIR, cityThrong, cityTiles, cityWalks } from './city/index.ts';
 export { WATCHES } from './mile/watches.ts';
-export { farBoxes, MILE_AIR, mileComes, mileHulls, mileWalks } from './mile/index.ts';
+export { CITY_DOORS, CITY_LIFTS, farBoxes, MILE_AIR, mileComes, mileHulls, mileWalks } from './mile/index.ts';
 export { roosts } from './roosts.ts';
 export { carsNear, speakersNear, STREETS, walkAt } from './streets.ts';
 export { aboard, carAt, carried, struck, trainAt, RIDING, trainsNear } from './rail.ts';

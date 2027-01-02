@@ -27,7 +27,7 @@ import { moveBody, type Door } from './solid.ts';
 import { glassAhead } from './keepsakes.ts';
 import { mindAhead } from './spike.ts';
 import { burst } from './vivid.ts';
-import { eyesOf, tell, tellHand, type Shot, type World } from './world.ts';
+import { eyesOf, sideOfDoor, tell, tellHand, type Shot, type World } from './world.ts';
 
 /** What the left hand has hold of: somebody, or with nobody, the bullets in the air. */
 export interface Grip {
@@ -187,8 +187,8 @@ export function push(w: World, input: InputFrame, hand: Side): void {
   const p = graspable(w, input);
   const far = p ? length3(p.x - ex, p.y + 1 - ey, p.z - ez) : 0;
   const wall = p ? null : w.space.ray(ex, ey, ez, dx, dy, dz, 6);
-  const door = p ? undefined : w.space.doors.find((d) => wall?.box === d.box && !d.wide);
-  if (!p && !wall) return nothing(w, input, hand);
+  const door = p ? undefined : w.space.doorOn(ex, ey, ez, dx, dy, dz, 6)?.door;
+  if (!p && !wall && !door) return nothing(w, input, hand);
   const left = spend(w, COST.push);
   if (door) return breach(w, door);
   if (!p) {
@@ -220,7 +220,7 @@ export function push(w: World, input: InputFrame, hand: Side): void {
 export function breach(w: World, door: Door): void {
   const [x, z] = [(door.def.x0 + door.def.x1) / 2, (door.def.z0 + door.def.z1) / 2];
   if (door.locked) spend(w, COST.door);
-  Object.assign(door, { wide: true, locked: false, shutAt: 0 });
+  Object.assign(door, { wide: true, locked: false, shutAt: 0, way: sideOfDoor(door, w.player.x, w.player.z) });
   tell(w, 'burst', 1, x, door.def.y0 + 1.1, z, PLAYER, 30);
 }
 

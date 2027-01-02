@@ -35,9 +35,10 @@ import { IN_PLACES } from '../content/mile/places.ts';
 import { ON_ROOFS } from '../content/mile/rooftops.ts';
 import { ON_SIDEWALKS } from '../content/city/sidewalks.ts';
 import { mile } from '../content/mile/index.ts';
+import { cityHome, Entrances } from './entrances.ts';
 import { ISLAND_PROPS } from '../content/island/index.ts';
 import { setTraffic } from '../content/island/drive.ts';
-import { loadLots, Lots } from './lots.ts';
+import { LEVELS as LOT_LEVELS, loadLots, Lots } from './lots.ts';
 import { BANK, loadThings, Props, thing } from './things.ts';
 import { Mirror } from './mirror.ts';
 import { rings, tread } from './ripples.ts';
@@ -112,6 +113,8 @@ class Stage {
   readonly props = new Props();
   /** The landmarks among its blocks. */
   lots: Lots | null = null;
+  /** Doors that open, and elevators. */
+  entrances: Entrances | null = null;
   /** The pigeons. */
   flocks: Flocks | null = null;
   readonly shade = new Group();
@@ -297,6 +300,9 @@ export class View {
       if (lots && !next.lots) {
         next.lots = new Lots(lots, { around: next.city!.around, aroundAt: next.city!.aroundAt });
         next.standing.push(next.lots.group);
+        const streets = cityHome({ around: next.city!.around, aroundAt: next.city!.aroundAt }), here = next.lots;
+        next.entrances = new Entrances(area.entrances ?? [], area.lifts ?? [], (lot) => (lot ? here.home(lot) : streets));
+        next.lots.group.add(next.entrances.group);
         this.scene.add(next.lots.group);
       }
       const towers = [...area.towers.map((t) => ({ x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y1: (t.y ?? 0) + t.h })), ...area.boxes.filter((b) => !b.hidden && !b.clear)];
@@ -310,6 +316,7 @@ export class View {
     if (night) this.craters.enter(area, next.block.userData.ground as Ground, next.city?.ground ?? null);
     if (next.city) next.city.group.visible = night;
     if (next.lots) next.lots.group.visible = night;
+    next.doors.group.visible = !next.entrances || !night;
     this.day.visible = !night;
     next.doors.paint(look);
     this.eyes = look.eyes;
@@ -563,6 +570,7 @@ export class View {
     this.finish.mood.open.value = this.open;
     const { stage } = this;
     stage.doors.update(world.space.doors);
+    stage.entrances?.update(world, this.camera.position, LOT_LEVELS[this.settings.landmarks].reach, passed);
     const body = me.gone ? undefined : eyes.body;
     if (body) this.flier.update(me, body, eyes.yaw, eyes.pitch, passed);
     else this.flier.rest();
@@ -683,9 +691,10 @@ export class View {
     }
     // From a few districts away the crossing is its towers, which are drawn with the city's. What mirrors it still needs the rest.
     const away = !!stage.area.mile && !stage.area.island && Math.hypot(this.camera.position.x, this.camera.position.z) > FAR_OFF;
-    if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = false;
+    const near = away ? [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group].filter((o) => o.visible) : [];
+    for (const o of near) o.visible = false;
     this.finish.render(this.scene, this.camera, this.handScene, this.handCamera);
     this.scene.matrixWorldAutoUpdate = true;
-    if (away) for (const o of [stage.block, stage.dressing.group, stage.standing[2], stage.props.group, stage.doors.group]) o.visible = true;
+    for (const o of near) o.visible = true;
   }
 }

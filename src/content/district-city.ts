@@ -1,3 +1,5 @@
+import { DISTRICT_BACKS, DISTRICT_ENTRANCES, DISTRICT_LIFTS } from './district-ways.ts';
+import { LOT_ENTRANCES, LOT_LIFTS } from './mile/lots.ts';
 import type { Area, AreaRoom, Lane } from './area.ts';
 import { AW, BOOTHS, BULB_CORDS, CORDS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, FARM, FLEA, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, RACK, ROAD, SHELTERS, SIGNALS, STOOD, TOROS, TRADES, TREES, WALK } from './district.ts';
 import { SKY, SKY_SHINES, SKY_VENTS, SKYDECK } from './skydeck.ts';
@@ -241,7 +243,7 @@ const FAR_SIGNS: Area['farSigns'] = [
 ];
 
 export const CROSSING: Area = {
-  id: 'crossing', boxes: DISTRICT, doors: DISTRICT_DOORS,
+  id: 'crossing', boxes: DISTRICT, doors: DISTRICT_DOORS, entrances: [...DISTRICT_ENTRANCES, ...DISTRICT_BACKS, ...LOT_ENTRANCES], lifts: [...DISTRICT_LIFTS, ...LOT_LIFTS],
   sheet: { density: 6, width: 4096, most: 1200, deep: true, between: 1e9 },
   grids: [{ x0: -69, y0: -5.4, z0: -57, cell: 1.25, nx: 110, ny: 15, nz: 92 }, { x0: -48, y0: SKYDECK - 2.5, z0: -53.25, cell: 1.25, nx: 110, ny: 15, nz: 22 }], between: 1e9, high: 60,
   rooms: ROOMS,

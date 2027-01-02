@@ -19,7 +19,7 @@ import { hurl } from './doll.ts';
 import { stays, type Seat } from './riders.ts';
 import { believeMirages, hides, stopsAt } from './mirage.ts';
 import { doWish, holdsWish } from './wishes.ts';
-import { tell, type World } from './world.ts';
+import { sideOfDoor, tell, type World } from './world.ts';
 
 /** What sets one kind of person apart. Written down in src/content/people.ts. */
 export interface Kind {
@@ -832,10 +832,13 @@ export function openDoors(w: World, p: Person): void {
   for (const door of w.space.doors) {
     const { def } = door;
     if (door.wide || p.y > def.y1 || p.y + 1 < def.y0) continue;
-    const [x, z] = [(def.x0 + def.x1) / 2, (def.z0 + def.z1) / 2];
+    let [x, z] = [(def.x0 + def.x1) / 2, (def.z0 + def.z1) / 2];
+    // Two leaves are wide. Whoever comes to one of them opens both.
+    if (def.pair && !door.locked) [x, z] = [Math.max(def.x0, Math.min(def.x1, p.x)), Math.max(def.z0, Math.min(def.z1, p.z))];
     const [dx, dz] = [x - p.x, z - p.z];
     if (length(dx, dz) > 1.25 || dx * p.vx + dz * p.vz < 0 || (door.locked && !p.kind.gun)) continue;
     door.wide = true;
+    door.way = sideOfDoor(door, p.x, p.z);
     // Nobody shuts doors behind them when they run at somebody.
     const { do: does } = p.mind.wants;
     door.shutAt = does === 'fight' || does === 'search' ? 0 : w.tick + 110;

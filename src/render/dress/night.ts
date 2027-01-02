@@ -5,7 +5,7 @@
 import { ROW_ROOF, SCOOTERS, TAXI, UP } from '../../content/block.ts';
 import { SHINES, type Shine } from '../../content/night.ts';
 import { ART } from './art.ts';
-import { each, FRONTS, onFront, stalls, type Front } from './common.ts';
+import { beside, each, FRONTS, onFront, stalls, type Front } from './common.ts';
 import { tubesOf } from './letters.ts';
 import { dining } from './night-bar.ts';
 import { rooms } from './night-rooms.ts';
@@ -219,7 +219,7 @@ export function front(s: Shape, f: Front): void {
     // Rain comes down in iron pipes, gas and water go up beside it.
     for (let x = wide; x < f.long - 1; x += wide * (1 + r.int(2))) {
       const paint = r.next() < 0.5 ? RUST : { mat: 'steel', color: 0x57564f } as const;
-      const at = x + 0.1;
+      const at = beside(f.doors, x + 0.1);
       const rows = Math.floor((f.top - 0.2) / 3);
       for (let k = 0; k < rows; k++) s.put([at, k * 3, 0], [0, 0, 0], 1, () => s.thing('downpipe'));
       s.tube([[at, rows * 3, 0.1], [at, f.top - 0.2, 0.1]], 0.05, paint, 10);
@@ -411,13 +411,13 @@ function office(s: Shape): void {
 }
 
 /** Ducts, pipes and coolers on a wall, from x = 0 on. High enough to walk under. */
-export function side(s: Shape, long: number, top: number, kind: number): void {
+export function side(s: Shape, long: number, top: number, kind: number, doors?: Front['doors']): void {
   const r = s.rng;
   s.box(0.6 + kind, 2.6, 0, 1.15 + kind, top - 0.6, 0.5, { mat: 'steel', color: 0x707370 }, 0.02);
   for (let y = 3.2; y < top - 0.8; y += 1.1) s.box(0.56 + kind, y, 0, 1.19 + kind, y + 0.05, 0.53, STEEL, 0.008);
   for (let x = 2.2 + kind * 0.6; x < long; x += r.range(1.2, 2)) {
     if (r.next() < 0.5) s.put([x, r.range(2.9, top - 1), 0], [0, 0, 0], 1, () => cooler(s, r.next()));
-    else s.tube([[x, 0.2, 0.08], [x, top - 0.3, 0.08]], 0.04, RUST, 7);
+    else { const at = beside(doors, x); s.tube([[at, 0.2, 0.08], [at, top - 0.3, 0.08]], 0.04, RUST, 7); }
   }
   for (let k = 0; k < 4; k++) s.tube(hang([0, 2.9 + k * 0.07, 0.06], [long, 3.1 + k * 0.05, 0.06], 0.22, 14), 0.014, CABLE, 4);
 }

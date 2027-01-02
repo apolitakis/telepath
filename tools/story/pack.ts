@@ -28,7 +28,7 @@ for (const { id } of lines) {
     continue;
   }
   const raw = run(['-i', file, '-af', `${TRIM},areverse,${TRIM},areverse,${LOUD}`, '-ac', '1', '-ar', '24000', '-f', 's16le', '-']);
-  const mp3 = spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '40k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], { input: raw }).stdout;
+  const mp3 = spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '32k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], { input: raw }).stdout;
   list[id] = [at, mp3.length, Math.round((raw.length / 2 / 24_000) * 100) / 100];
   parts.push(mp3);
   at += mp3.length;

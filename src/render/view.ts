@@ -50,6 +50,7 @@ import { Vehicles } from './vehicles.ts';
 import { Wake } from './wake.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
+import { Tokens, TOKENS } from './keepsakes.ts';
 import { Trials } from './trials.ts';
 import { ROOM, wardrobe } from './wardrobe.ts';
 
@@ -146,6 +147,7 @@ export class View {
   readonly craters: Craters;
   readonly flier = new Flier();
   readonly trials = new Trials(this.sparks);
+  private readonly tokens = new Tokens(this.sparks, this.trials);
   private readonly wake = new Wake(this.sparks);
   /** The stands of the place you are in. */
   stands: Stands;
@@ -205,7 +207,7 @@ export class View {
     this.day.add(seaMesh(), skyMesh());
     this.stands = new Stands(world.place);
     this.places.set(world.place.boxes, this.stands);
-    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group);
+    this.scene.add(...this.stage.standing, this.day, this.stands.group, this.stage.doors.group, this.crowd.group, this.thoughts.group, this.casts.group, this.works.group, this.guns.group, this.vehicles.group, this.craters.group, this.craters.loose, this.sparks.mesh, this.wake.group, this.trials.group, this.tokens.group);
     this.stillShade.add(this.stands.shade, this.stage.shade);
     this.stillShade.overrideMaterial = null;
     this.movingShade.overrideMaterial = flat;
@@ -262,7 +264,7 @@ export class View {
       this.sun.load(look, area, next.block.userData.rows as number),
       night ? loadSurfaces(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 1024 : 2048) : null,
       arriving.of(loadHands(), 5), night ? loadPeople(this.renderer) : null,
-      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS, 'cradle', 'glasslift'] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
+      night ? Promise.all([loadThings(area.mile ? [...area.props, ...mile().props] : area.props, area.mile ? [...ROOM_PROPS, ...ON_SIDEWALKS, ...ON_ROOFS, ...IN_PLACES, ...BIRDS, 'cradle', 'glasslift', ...TOKENS] : [...ROOM_PROPS, ...BANK]), arriving.of(loadFilms(this.settings.detail === 0 ? 0.5 : 1), 4)]) : null,
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
       area.mile ? loadLetters() : null,
@@ -291,6 +293,7 @@ export class View {
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
       this.guns.arm();
+      if (area.mile) this.tokens.arm();
     }
     this.craters.group.visible = night;
     if (night) this.craters.enter(area, next.block.userData.ground as Ground, next.city?.ground ?? null);
@@ -457,6 +460,7 @@ export class View {
     this.works.happen(world, world.happened, this.hands, this.crowd, this.casts);
     this.wake.happen(world, this.casts);
     this.trials.happen(world, this.casts);
+    this.tokens.happen(world, this.casts);
     this.guns.happen(world, world.happened, this.hands, this.crowd, this.casts);
     this.vehicles.happen(world, this.crowd, this.casts);
     this.craters.happen(world, this.casts, this.night);
@@ -472,6 +476,7 @@ export class View {
     this.sparks.reset();
     this.wake.reset();
     this.trials.reset();
+    this.tokens.reset();
     this.thoughts.reset();
   }
 
@@ -542,6 +547,7 @@ export class View {
     const { palms } = this.flier;
     [this.hands.left.afar, this.hands.right.afar] = body ? palms : [null, null];
     this.wake.update(world, body?.shown ? palms : null, this.camera, passed, seconds, this.settings.rush);
+    this.tokens.update(world, this.camera, passed, part, seconds);
     this.trials.update(world, this.camera, passed, part, seconds, this.settings.guide > 0, this.settings.ghost > 0, body ?? null);
     // With the basic powers the button slows time and reads nobody.
     this.listen += ((listening && !world.powers.basic ? 1 : 0) - this.listen) * (1 - Math.exp(-passed * quick * 12));

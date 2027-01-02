@@ -38,7 +38,8 @@ export function packed(about: object, lists: Record<string, readonly [list: List
   return all;
 }
 /** The file around it: a picture of light, as far as anybody else can tell. */
-export const sealed = (raw: Uint8Array, deflate: (b: Uint8Array) => Uint8Array): Uint8Array => sealLight(deflate(raw), raw.length, 'shared', 1024, Math.ceil(raw.length / 4096));
+export const sealed = (raw: Uint8Array, deflate: (b: Uint8Array) => Uint8Array): Uint8Array => around(raw, deflate(raw));
+export const around = (raw: Uint8Array, small: Uint8Array, way?: 'zstd'): Uint8Array => sealLight(small, raw.length, 'shared', 1024, Math.ceil(raw.length / 4096), 0, way);
 
 export async function opened<T>(file: ArrayBuffer): Promise<{ about: T; lists: Record<string, List>; strides: Record<string, number> }> {
   const all = await openLight(file);

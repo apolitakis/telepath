@@ -45,6 +45,12 @@ import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
 import { readOptions } from './options.ts';
 import { Pace } from './pace.ts';
 import { TimeTrials } from './trials.ts';
+import { Keepsakes } from './keepsakes.ts';
+import { EXTRA, extraTip, foundIn, KIND_COLOR, POWER, powerName, powerTip, STAT, statTip } from '../content/growing.ts';
+import { keepsakes, rides } from '../content/keepsakes.ts';
+import { EXTRAS, HALFWAY, POWER_IDS, POWERS, powerLevel, STATS, tally, toNext, TOP, type Strength } from '../sim/growth.ts';
+import { keepsakesNear, kindOf } from '../sim/keepsakes.ts';
+import { Finds } from '../ui/finds.ts';
 import { CITIES, keepSettings, loadSettings, SETTINGS } from './settings.ts';
 
 declare const __BUILD__: string;
@@ -95,7 +101,7 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, speaker };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
@@ -129,9 +135,72 @@ function fresh(old?: World): World {
   if (scene) Object.assign(w.powers, newPowers(), { left: scene.hands?.[0] ?? null, right: scene.hands?.[1] ?? null });
   if (plan?.hands) [w.powers.left, w.powers.right] = plan.hands;
   w.powers.basic = basic();
+  if (!old) for (const id of collected()) w.growth.found.add(id);
+  tally(w.growth);
   w.mercy = high() || demo.on;
   w.god = god && !demo.on;
   return w;
+}
+
+/** What you found before, or what the address says for trying things out. */
+const store = new Keepsakes();
+function collected(): readonly string[] {
+  if (!options.found) return store.ids;
+  const many = Number(options.found);
+  if (Number.isNaN(many)) return options.found.split(',');
+  return STATS.flatMap((s) => keepsakes().filter((k) => k.id.startsWith(s) && !/-r/.test(k.id)).slice(-many || Infinity).map((k) => k.id));
+}
+/** How strong the powers are right now. They only grow in the city. Where they are taught or shown they are what they were first built as. */
+function strengthNow(): Strength {
+  const own = world.place.strength ?? 'plain';
+  if (own === 'full') return own;
+  return lesson.plan || demo.on ? 'plain' : ([own, 'plain', 'full'] as const)[settings.growth];
+}
+function grow(): void {
+  const { growth } = world, now = strengthNow();
+  if (growth.strength === now) return;
+  growth.strength = now;
+  tally(growth);
+  world.meeting.near.length = 0;
+}
+store.onMore = (ids) => {
+  if (options.found) return;
+  // Somebody started over on the other computer, or found more there.
+  world.growth.found.clear();
+  for (const id of ids) world.growth.found.add(id);
+  tally(world.growth);
+};
+/** What was found in this tick, in words. */
+function foundSome(): void {
+  const { growth: g, meeting: { last } } = world;
+  if (world.tick === 420 && g.strength === 'found' && g.found.size === 0) first('weak', 'Your powers start weak. Collect Keepsakes around the city to upgrade them', 4.6);
+  for (const e of world.happened) {
+    if (e.what === 'unready') say('You can only stop bullets after Bullet Time reaches level 10', 2.6);
+    else if (e.what === 'kite') first('kite', 'This Keepsake flies away. Chase it, or catch it with Burst or Stream', 3.6);
+    else if (e.what === 'hop') first('hop', 'This Keepsake moves away from you. Use Bullet Time to reach it', 3.6);
+    if (e.what !== 'keepsake' || !last) continue;
+    if (!options.found) store.add(last.id);
+    const kind = kindOf(last.id);
+    if (kind === 'extra') {
+      const extra = EXTRAS.find((x) => last.moves.includes(x));
+      if (extra) finds.learned('New ability', EXTRA[extra].name, EXTRA[extra].how, KIND_COLOR.extra);
+      continue;
+    }
+    finds.stat(g, kind, e.how > 0);
+    const turned = POWER_IDS.find((p) => last.moves.includes(POWERS[p].step));
+    if (turned) finds.learned(`${POWER[turned].name} upgraded`, POWER[turned].grown, POWER[turned].how, KIND_COLOR[kind]);
+    else if (g.found.size === 1) first('keepsake', 'Keepsakes make your powers stronger. See them under Powers in the pause menu', 4.4);
+  }
+}
+/** To the next one that is still out there, for trying things out. */
+function toKeepsake(): void {
+  const { player: me, growth: { found } } = world;
+  const next = keepsakes().filter((k) => !found.has(k.id) && !k.on).toSorted((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)).find((k) => Math.hypot(k.x - me.x, k.y - me.y, k.z - me.z) > 5);
+  if (!next) return;
+  world.space.move(next.x, next.z);
+  Object.assign(world.player, newPlayer(next.x, next.y - 0.9, next.z + 2.4, controls.yaw), { lift: me.lift });
+  settle();
+  view.enter(world.place, next.y, next.z);
 }
 
 /** Every gun, and health and focus without end. Stays through restarts and maps. */
@@ -174,6 +243,7 @@ const voices = new Voices();
 const wanted = new Wanted();
 const trials = new TimeTrials();
 const board = new RaceBoard();
+const finds = new Finds();
 const sound = new Sound(settings);
 sound.walls = (x, y, z, dx, dy, dz, far) => world.space.ray(x, y, z, dx, dy, dz, far, false)?.t ?? null;
 if (!options.mute) sound.load();
@@ -190,7 +260,7 @@ const dark = h('div.dark');
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
 const { map, minimap, charts } = maps();
-document.body.append(view.canvas, minimap.root, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, lesson.root, panel.root, word, playing, map.root, dark, pages.root, perf);
+document.body.append(view.canvas, minimap.root, voices.root, wanted.calls, wanted.root, board.mark, board.root, dot, focus.root, offer, hint, finds.root, lesson.root, panel.root, word, playing, map.root, dark, pages.root, perf);
 pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
@@ -305,6 +375,7 @@ let fired = 0;
 
 function tick(from: InputFrame): void {
   outfit();
+  grow();
   holster();
   police();
   const steered = demo.on ? { input: perform(from), turn: 0 } : steer(world.player, from, DT);
@@ -321,6 +392,7 @@ function tick(from: InputFrame): void {
   rumble();
   browse();
   raced();
+  foundSome();
   if (world.player.gone) {
     if (out === 0) say('Knocked out. Restarting', 2.4);
     if (++out > 80) return restart();
@@ -367,11 +439,11 @@ function tick(from: InputFrame): void {
     else if (e.what === 'refuse') say(e.how < 1 ? 'Target is alert. Stun with Spike first' : world.people[e.who - 1].kind.flies ? 'Drones have no mind. Follow the line to its pilot' : world.people[e.who - 1].shut ? 'Blocked by helmet' : 'No effect a second time', 1.4);
     else if (e.what === 'hush' && e.who === PLAYER) say('Silenced. Powers are disabled for a short time', 2.6);
     else if (e.what === 'thing') sayThing();
-    else if (e.what === 'leap') first('leap', 'Press Jump again in mid-air to Fly', 3);
+    else if (e.what === 'leap' && lucid(world) && world.growth.moves.has('fly')) first('leap', 'Press Jump again in mid-air to Fly', 3);
     else if (e.what === 'crawl') first('crawl', 'Bullet Time drains Focus while active', 3);
     else if (e.what === 'stopped') first('stopped', 'Use your right hand to return the bullets', 3);
     else if (e.what === 'bloom' && basic()) first('bloom', 'Hold the button to Stream', 2.6);
-    else if (e.what === 'brim') first('brim', 'Filled targets burst and color everyone nearby', 3);
+    else if (e.what === 'brim' && e.how === 1) first('brim', 'Filled targets burst and color everyone nearby', 3);
     else if (e.what === 'snatch') first('snatch', 'Disarmed', 2.2);
     else if (e.what === 'close') first('close', 'Near miss. Focus restored', 3);
     else if (e.what === 'awe') first('awe', 'Witnesses are shaken. Repeated displays make them panic', 3.4);
@@ -477,6 +549,9 @@ function rumble(): void {
     else if (what === 'slam' || what === 'kick' || what === 'push' || what === 'return' || what === 'burst') pads.rumble(1, 0.7, 170, now);
     else if (what === 'bloom') pads.rumble(1, 0.9, 200, now);
     else if (what === 'brim') pads.rumble(0.7, 0.8, 240, now);
+    else if (what === 'arc') pads.rumble(0.5, 1, 90, now);
+    else if (what === 'shard') pads.rumble(0.8, 0.9, 150, now);
+    else if (what === 'keepsake') pads.rumble(how > 1 ? 1 : 0.2, how > 1 ? 1 : 0.6, how > 1 ? 420 : 90, now);
     else if (what === 'pour') pads.rumble(0.16, 0.5, 90, now);
     else if (what === 'leap' || what === 'recoil' || what === 'grip' || what === 'kickoff') pads.rumble(0.4, 0.5, 90, now);
     else if (what === 'stopped' || what === 'close') pads.rumble(0.1, 0.9, 50, now);
@@ -652,6 +727,7 @@ function marked(): Vector3 | null {
 
 function restart(): void {
   world = fresh(world);
+  finds.reset();
   known = false;
   view.reset();
   voices.reset();
@@ -826,6 +902,9 @@ pages.tools = (): Row[] => {
   return [
     { head: 'Powers', label: SETTINGS.powers.label, value: () => SETTINGS.powers.levels[settings.powers], change: () => { settings.powers = 1 - settings.powers; pages.onSet(); pages.draw(); }, tip: SETTINGS.powers.tip },
     ...(basic() ? [] : [{ label: 'Power Set', value: () => SYSTEMS[system].name, change: (by: number) => wield(system + by), tip: () => `${SYSTEMS[system].line}. ${SYSTEMS[system].cost}.` }]),
+    { label: SETTINGS.growth.label, tip: SETTINGS.growth.tip, value: () => SETTINGS.growth.levels[settings.growth], change: (by) => { settings.growth = cycle(3, settings.growth, by); pages.onSet(); } },
+    { label: 'Nearest Keepsake', value: () => `${world.growth.found.size} / ${keepsakes().length}`, press: () => { quit(); if (where !== 'crossing') go('crossing'); toKeepsake(); pages.onGo(); }, tip: 'Takes you to the closest Keepsake you have not found.' },
+    { label: 'Reset Keepsakes', press: () => { store.startOver(); world.growth.found.clear(); tally(world.growth); pages.draw('All Keepsakes are back in the city.'); }, tip: 'Clears every Keepsake you have found. This cannot be undone.' },
     { label: 'Tutorial', value: () => (done(SYSTEMS[system].id) ? 'Replay' : `${stepsFor(LESSONS.find((l) => l.id === SYSTEMS[system].id)!, basic()).length} Steps`), press: () => { teach(SYSTEMS[system].id); pages.onGo(); }, tip: 'Practice this power set step by step on the training rooftop.' },
     { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
     ...(basic() ? [] : [{ label: 'Flight', value: () => (world.powers.wings ? 'All Power Sets' : 'Lucid Only'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Which power sets can fly. Press Jump in mid-air to take off.' }]),
@@ -857,6 +936,17 @@ pages.tools = (): Row[] => {
   ];
 };
 const speeds = [0, 0.35, 1];
+
+/** How far the powers have grown. */
+pages.growth = { tabs: ['Upgrades', 'Abilities', 'Keepsakes'], rows: (tab) => {
+  const { growth: g } = world;
+  if (tab === 0) return [
+    ...STATS.map((s, i): Row => ({ ...(i === 0 ? { head: 'Stats' } : {}), label: STAT[s].name, color: KIND_COLOR[s], fill: () => { const { has, of } = toNext(g.points[s]); return g.strength === 'found' ? has / of : 1; }, value: () => (g.level[s] >= TOP ? 'Max' : `Level ${g.level[s]}`), tip: () => statTip(g, s) })),
+    ...POWER_IDS.map((p, i): Row => ({ ...(i === 0 ? { head: 'Powers' } : {}), label: powerName(g, p), fill: () => powerLevel(g.level, p) / TOP, notch: HALFWAY / TOP, value: () => (powerLevel(g.level, p) >= TOP ? 'Max' : `Level ${Math.floor(powerLevel(g.level, p))}`), tip: () => powerTip(g, p) })),
+  ];
+  if (tab === 1) return EXTRAS.map((e): Row => ({ label: EXTRA[e].name, value: () => (g.moves.has(e) ? 'Learned' : 'Not Found'), faint: !g.moves.has(e), tip: () => extraTip(g, e) }));
+  return foundIn(g.found).map(({ name, has, of }): Row => ({ label: name, fill: () => has / of, value: () => `${has} / ${of}` }));
+} };
 
 /** Somebody new, three steps ahead. */
 function add(kind: string): void {
@@ -1139,6 +1229,7 @@ function corner(): void {
   const p = world.player;
   const dots: Dot[] = world.alarm.vehicles.filter((v) => v.phase !== 'wreck').map((v) => ({ x: v.x, z: v.z, color: FOES }));
   for (const o of world.people) if (!o.down && !o.gone && o.mind.sees.has(PLAYER) && sideOf(o.mind, PLAYER) === 'foe') dots.push({ x: o.x, z: o.z, color: FOES });
+  if (settings.finds > 0 && !racing(world)) for (const k of keepsakesNear(world, [0, 130, 400][settings.finds])) dots.push({ x: k.x, z: k.z, color: hue(KIND_COLOR[k.kind]), as: k.rare || k.kind === 'extra' ? 'rare' : 'keepsake', up: k.y - 1 - p.y });
   for (const b of blips(world).toReversed()) dots.push({ x: b.x, z: b.z, color: b.kind === 'gate' ? '#ffd21a' : hue(b.color), as: b.kind });
   if (map.mark && Math.hypot(map.mark.x - p.x, map.mark.z - p.z) < 6) map.mark = null;
   minimap.draw(p.x, p.z, controls.yaw, p.y, settings.minimap === 1, map.mark, dots, ui, 1 / 60);
@@ -1389,6 +1480,7 @@ function frame(now: number): void {
     tune: running && world.place.speaker ? { at: chime(world), poles: polesNear(ex, ez) } : null,
     cars: running && world.place.streets ? carsNear(world.street.time, ex, world.player.y, ez) : [],
     crossing: running && world.place.streets ? { time: world.street.time, ...walkAt(world.street.time), speakers: speakersNear(ex, ez) } : null,
+    relics: running && !racing(world) ? keepsakesNear(world, 26) : [],
     wings: running ? world.people.filter((o) => o.kind.flies && !o.down).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, dive: Math.max(0, Math.min(1, (Math.hypot(o.vx, o.vy, o.vz) - 5) / 3)) })) : [],
   });
   if (running && !options.manual) clip.keep(now, view.canvas, strip);

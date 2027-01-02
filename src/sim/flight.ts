@@ -1,3 +1,4 @@
+import type { Grown } from './growth.ts';
 import { BUTTON, type InputFrame } from './input.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
 import { DT, type Gait, type MoveEvent, type Player } from './player.ts';
@@ -14,10 +15,7 @@ export interface Air {
   top: number;
 }
 
-/** Flat out like a plane, that is how everybody flies. Sprint only adds to it. */
-const CRUISE = 19;
-const FAST = 34;
-/** Sideways or backward there is no flying, only drifting. */
+/** Flat out like a plane, that is how everybody flies. Sprint only adds to it. How fast both are is in growth.ts: 19 and 34 at the plain level. Sideways or backward there is no flying, only drifting. */
 const DRIFT = 9;
 /** Straight up or down, by button. */
 const RISE = 9;
@@ -74,8 +72,8 @@ export function keepIn(p: Player, air: Air | undefined): void {
   if (p.vy > 0) p.vy = Math.min(p.vy, Math.max(0, (air.top - p.y) * 2.5));
 }
 
-export function regain(p: Player): void {
-  if (p.grounded) p.lift = Math.min(1, p.lift + REST * DT);
+export function regain(p: Player, { refill }: Grown): void {
+  if (p.grounded) p.lift = Math.min(1, p.lift + REST * refill * DT);
 }
 
 /** Whoever goes up under a ledge or a beam swings out around its nearest edge, with some room to spare. Under a real ceiling nothing happens. */
@@ -110,7 +108,7 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   const ahead = moves > 0.01 ? Math.max(0, my / moves) : 0;
   p.running = fast && ahead > 0.3;
   // Down is faster than up.
-  const top = (DRIFT + ((fast ? FAST : CRUISE) * (1 + (dy < 0 ? -0.4 : -0.2) * dy) - DRIFT) * ahead) * gait.speed;
+  const top = (DRIFT + ((fast ? gait.grown.fast : gait.grown.cruise) * (1 + (dy < 0 ? -0.4 : -0.2) * dy) - DRIFT) * ahead) * gait.speed;
   const wy = dy * top + up * (fast ? FAST_RISE : RISE) * (1 - 0.6 * Math.abs(dy));
 
   if (p.pressed & BUTTON.dash && p.dashRest === 0) {
@@ -120,7 +118,7 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
     p.vy += by * BURST;
     p.vz += bz * BURST;
     p.dashRest = BURST_REST;
-    p.lift -= BURST_COST;
+    p.lift -= BURST_COST / gait.grown.store;
     tell('dash', 1);
   }
 
@@ -159,7 +157,7 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
   }
   p.grounded = false;
   p.offGround = 99;
-  p.lift -= (p.vy < -2 ? 0 : HANG + Math.max(0, p.vy) * CLIMB + (fast ? SPEED : 0)) * DT;
+  p.lift -= (p.vy < -2 ? 0 : HANG + Math.max(0, p.vy) * CLIMB + (fast ? SPEED : 0)) * DT / gait.grown.store;
   if (p.lift > 0) return;
   p.lift = 0;
   p.flying = p.running = false;

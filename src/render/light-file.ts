@@ -1,3 +1,5 @@
+import { ZSTDDecoder } from 'three/addons/libs/zstddec.module.js';
+
 /**
  * Baked light as KTX2 files, a format for pictures that every browser here leaves alone: a header, and then the numbers, packed.
  * One picture of colors that share an exponent, or a block of half numbers.
@@ -7,7 +9,8 @@ const MARK = [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 
 const KINDS = { shared: { format: 123, size: 4, model: 1 }, half: { format: 97, size: 2, model: 1 } } as const;
 const HEAD = 104;
 const ABOUT = 28;
-/** How the numbers are packed. 3 is zlib. From 0x10000 on a number is free for everybody's own ways, and here it is zlib behind a guess, see `guessed`. */
+/** How the numbers are packed. 2 is Zstandard, which packs a tower a tenth smaller, and 3 is zlib. From 0x10000 on a number is free for everybody's own ways, and here it is zlib behind a guess, see `guessed`. */
+const ZSTD = 2;
 const ZLIB = 3;
 const GUESSED = 0x10000;
 
@@ -15,10 +18,24 @@ export async function openLight(file: ArrayBuffer): Promise<ArrayBuffer> {
   const head = new DataView(file);
   if (MARK.some((b, i) => head.getUint8(i) !== b)) throw new Error('This is not a file of light');
   const [at, long] = [Number(head.getBigUint64(80, true)), Number(head.getBigUint64(88, true))];
+  if (head.getUint32(44, true) === ZSTD) return unzstd(new Uint8Array(file, at, long), Number(head.getBigUint64(96, true)));
   const raw = await new Response(new Blob([new Uint8Array(file, at, long)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
   const [format, , width, height, depth, , , , how] = Array.from({ length: 9 }, (_, i) => head.getUint32(12 + i * 4, true));
   if (how === ZLIB) return raw;
   return format === KINDS.shared.format ? unguessColors(new Uint8Array(raw), width, how - GUESSED) : unguessHalves(new Uint8Array(raw), width * height * Math.max(1, depth) * 4, width * height * 4);
+}
+
+let zstd: Promise<ZSTDDecoder> | undefined;
+/** The decoder fetches its own code from a `data:` address, which a page may forbid. It asks at once, so for that one call it gets the code handed over. */
+function decoder(): Promise<ZSTDDecoder> {
+  const { fetch } = globalThis, it = new ZSTDDecoder();
+  globalThis.fetch = (from) => Promise.resolve(new Response(Uint8Array.from(atob(String(from).split(',')[1]), (c) => c.charCodeAt(0))));
+  try { return it.init().then(() => it); } finally { globalThis.fetch = fetch; }
+}
+async function unzstd(from: Uint8Array, long: number): Promise<ArrayBuffer> {
+  const raw = (await (zstd ??= decoder())).decode(from, long);
+  if (raw.length !== long) throw new Error('This file of light is broken');
+  return raw.buffer as ArrayBuffer;
 }
 
 /** What one step is worth at each of the 32 exponents. */
@@ -130,13 +147,13 @@ function unguessHalves(from: Uint8Array, n: number, layer: number): ArrayBuffer 
 }
 
 /** `packed` is the output of zlib's deflate, `long` how many bytes the light has. `way` is how it was guessed, if it was. */
-export function sealLight(packed: Uint8Array, long: number, kind: keyof typeof KINDS, width: number, height: number, depth = 0, way?: number): Uint8Array {
+export function sealLight(packed: Uint8Array, long: number, kind: keyof typeof KINDS, width: number, height: number, depth = 0, way?: number | 'zstd'): Uint8Array {
   const { format, size, model } = KINDS[kind];
   const out = new Uint8Array(HEAD + ABOUT + packed.length);
   const head = new DataView(out.buffer);
   out.set(MARK);
   // Format, size of a number, width, height, depth, layers, faces, levels, and how it is packed.
-  [format, size, width, height, depth, 0, 1, 1, way === undefined ? ZLIB : GUESSED + way, HEAD, ABOUT].forEach((v, i) => head.setUint32(12 + i * 4, v, true));
+  [format, size, width, height, depth, 0, 1, 1, way === 'zstd' ? ZSTD : way === undefined ? ZLIB : GUESSED + way, HEAD, ABOUT].forEach((v, i) => head.setUint32(12 + i * 4, v, true));
   [HEAD + ABOUT, packed.length, long].forEach((v, i) => head.setBigUint64(80 + i * 8, BigInt(v), true));
   // The shortest description the format allows.
   [ABOUT, 0, (24 << 16) | 2, model | (1 << 8) | (1 << 16), 0, 0, 0].forEach((v, i) => head.setUint32(HEAD + i * 4, v, true));

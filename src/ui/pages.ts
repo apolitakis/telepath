@@ -23,6 +23,11 @@ export interface Row {
   value?: () => string;
   /** How full its bar is, from 0 to 1, for a row that is a number. */
   fill?: () => number;
+  /** Where something changes along the bar, from 0 to 1, and the bar's color. */
+  notch?: number;
+  color?: number;
+  /** Not there yet, and drawn paler. */
+  faint?: boolean;
   /** One step up or down. */
   change?: (by: number) => void;
   press?: () => void;
@@ -36,8 +41,10 @@ export interface Row {
   opens?: boolean;
 }
 /** The pages a player can be on. Settings and controls lie one level below the title and the pause. */
-export type Page = 'title' | 'pause' | 'settings' | 'controls' | 'lab' | 'clip' | 'map';
-const BELOW: readonly Page[] = ['settings', 'controls'];
+export type Page = 'title' | 'pause' | 'settings' | 'controls' | 'lab' | 'clip' | 'map' | 'powers';
+const BELOW: readonly Page[] = ['settings', 'controls', 'powers'];
+/** The name of the row that leads to each of them. */
+const NAMED: Partial<Record<Page, string>> = { settings: 'Settings', controls: 'Controls', powers: 'Powers' };
 
 /** What the page of a clip shows: the picture, the one thing to do with it, and the rest. */
 export interface Film { picture: Node; words?: Node; main: Row; rows: Row[]; note: string }
@@ -64,6 +71,9 @@ export class Pages {
   again: Row | null = null;
   /** Opens the map, from the pause menu. */
   map: Row | null = null;
+  /** How far the powers have grown, in tabs. */
+  growth: { tabs: readonly string[]; rows: (tab: number) => Row[] } | null = null;
+  private sheet = 0;
   film: Film | null = null;
   device: Device = 'keys';
   open: Page | null = null;
@@ -89,7 +99,7 @@ export class Pages {
     if (page !== this.open) {
       if (page && BELOW.includes(page) && this.open && !BELOW.includes(this.open)) this.above = this.open;
       // The first thing to change, not the way back.
-      this.at = page === 'lab' || page === 'settings' ? 1 : 0;
+      this.at = page === 'lab' || page === 'settings' || page === 'powers' ? 1 : 0;
     }
     this.open = page;
     this.draw(message);
@@ -101,14 +111,19 @@ export class Pages {
     const from = this.open;
     this.show(this.above);
     // Back on the row that led there.
-    const row = this.rows.findIndex((r) => r.row?.label === (from === 'settings' ? 'Settings' : 'Controls'));
+    const row = this.rows.findIndex((r) => r.row?.label === NAMED[from]);
     if (row >= 0) this.at = row;
     this.mark();
     return true;
   }
 
-  /** The next tab of the settings, from Q and E or the shoulder buttons. */
+  /** The next tab, from Q and E or the shoulder buttons. */
   turn(by: number): void {
+    if (this.open === 'powers' && this.growth) {
+      this.sheet = (this.sheet + by + this.growth.tabs.length) % this.growth.tabs.length;
+      this.at = 1;
+      return this.draw();
+    }
     if (this.open !== 'settings') return;
     this.tab = GROUPS[(GROUPS.indexOf(this.tab) + by + GROUPS.length) % GROUPS.length];
     this.at = 1;
@@ -142,12 +157,14 @@ export class Pages {
     } else if (open === 'title') {
       this.root.replaceChildren(h('section.strip.title', null, h('h1', null, NAME), main('Play', () => this.onGo()), note, list([...this.first, to('Settings', 'settings'), to('Controls', 'controls'), ...out]), this.foot()));
     } else if (open === 'pause') {
-      const rows = [...(this.map ? [this.map] : []), ...(this.again ? [this.again] : []), to('Settings', 'settings'), to('Controls', 'controls'), to('Debug Menu', 'lab'), ...this.extra(), ...out];
+      const rows = [...(this.map ? [this.map] : []), ...(this.growth ? [to('Powers', 'powers')] : []), ...(this.again ? [this.again] : []), to('Settings', 'settings'), to('Controls', 'controls'), to('Debug Menu', 'lab'), ...this.extra(), ...out];
       this.root.replaceChildren(h('section.strip', null, h('h1', null, 'Paused'), main('Resume', () => this.onGo()), note, list(rows), this.foot()));
     } else if (open === 'lab') {
       this.root.replaceChildren(h('section.strip.lab', null, h('h1', null, 'Debug Menu'), main('Resume', () => this.onGo()), note, list(this.tools()), this.foot(true)));
+    } else if (open === 'powers' && this.growth) {
+      this.root.replaceChildren(h('section.strip.wide.powers', null, this.up(), h('h1', null, 'Powers'), this.tabs(this.growth.tabs, this.sheet), list(this.growth.rows(this.sheet)), this.foot()));
     } else if (open === 'settings') {
-      const tabs = h('nav.tabs', null, ...this.shoulders(0), ...GROUPS.map((group) => h(group === this.tab ? 'button.on' : 'button', { type: 'button', tabIndex: -1, onclick: () => this.turn(GROUPS.indexOf(group) - GROUPS.indexOf(this.tab)) }, group)), ...this.shoulders(1));
+      const tabs = this.tabs(GROUPS, GROUPS.indexOf(this.tab));
       const names = (Object.keys(SETTINGS) as SettingName[]).filter((name) => (SETTINGS[name] as Setting).group === this.tab);
       const rows = names.flatMap((name) => (name === 'music' && this.song ? [this.setting(name), this.song] : [this.setting(name)]));
       if (this.tab === 'Controls' && this.plugged) rows.unshift(this.plugged);
@@ -167,6 +184,10 @@ export class Pages {
     }
     this.at = Math.max(0, Math.min(this.at, this.rows.length - 1));
     this.mark();
+  }
+
+  private tabs(names: readonly string[], on: number): HTMLElement {
+    return h('nav.tabs', null, ...this.shoulders(0), ...names.map((name, i) => h(i === on ? 'button.on' : 'button', { type: 'button', tabIndex: -1, onclick: () => this.turn(i - on) }, name)), ...this.shoulders(1));
   }
 
   /** The way back, above the heading of a page one level down. */
@@ -233,6 +254,7 @@ export class Pages {
   private row(row: Row): HTMLElement {
     const value = h('span');
     const bar = row.fill ? h('i') : null;
+    const meter = bar ? h('span.bar', row.color === undefined ? null : { style: `--kind: #${row.color.toString(16).padStart(6, '0')}` }, bar, row.notch === undefined ? null : h('em', { style: `left: ${row.notch * 100}%` })) : null;
     const say = (): void => {
       value.textContent = row.value?.() ?? '';
       if (bar) bar.style.width = `${Math.round(row.fill!() * 100)}%`;
@@ -246,8 +268,10 @@ export class Pages {
     };
     const arrow = (by: number): HTMLElement => h('button', { type: 'button', tabIndex: -1, 'aria-label': `${by < 0 ? 'Previous' : 'Next'} ${row.label}`, onclick: () => change(by) }, by < 0 ? '‹' : '›');
     const e = row.change
-      ? h(bar ? 'div.row.range' : 'div.row', null, h('span', null, row.label), h('span.value', null, arrow(-1), bar ? h('span.bar', null, bar) : null, value, arrow(1)))
-      : h(row.opens ? 'button.row.opens' : 'button.row', { type: 'button', tabIndex: -1, onclick: () => row.press?.() }, h('span', null, row.label), h('span.value', null, value));
+      ? h(bar ? 'div.row.range' : 'div.row', null, h('span', null, row.label), h('span.value', null, arrow(-1), meter, value, arrow(1)))
+      : h(row.opens ? 'button.row.opens' : 'button.row', { type: 'button', tabIndex: -1, onclick: () => row.press?.() }, h('span', null, row.label), h('span.value', null, meter, value));
+    if (row.faint) e.classList.add('faint');
+    if (!row.press && !row.change) e.classList.add('still');
     e.addEventListener('mouseenter', () => {
       // A page that opens under a mouse nobody holds is no choice.
       if (this.device !== 'keys') return;

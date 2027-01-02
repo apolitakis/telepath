@@ -5,6 +5,8 @@ Alex asked for it on 1 January 2027: a default close to The Matrix and Star Wars
 - **Basic**, the default: Leap, Fly, Bullet Time, Stop Bullets with sending them back, Strike, and two from `docs/VIVID.md`: Burst and Stream
 - **All**: everything below, Spike, mind reading, the stands, and the other six systems on `G`
 
+**In the main city they start weaker and grow,** and Fly and Stop Bullets come halfway up: `docs/GROWTH.md`. With All, everything works from the start, only weaker until you find Keepsakes.
+
 **Strike** exists only with Basic: the main button lunges at whoever you look at, up to nine meters off, from the ground, the air or out of flight, and the punch sends them flying.
 
 **The idea:** the city is a thing everybody has agreed on. A telepath is the one who noticed. So you jump as high as you believe you can, and a bullet stops because you said so. Whoever sees it stops being sure of things, and that fear is what keeps this a telepath's kit.
@@ -47,7 +49,7 @@ In the order Claude would build them.
 | Idea | Why not |
 |---|---|
 | A blade that swings bullets away | It wants a melee game around it. Stopping them with an open hand says more about who you are |
-| Lightning from the hands | Could be called Fireball and nothing would change |
+| Lightning from the hands | Could be called Fireball and nothing would change. What Burst becomes goes from person to person instead: `docs/GROWTH.md` |
 | Choking somebody in the air | The same as Hold, only crueler |
 | Everybody who sees you freezes | Looks good once. Then nobody is left to play against |
 | Pushing bullets aside without stopping them | Two ways to survive a shot were one too many, and the slower one is prettier |

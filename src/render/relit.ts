@@ -8,8 +8,8 @@ import { shared } from './light.ts';
 const MUCH = [0, 0.55, 1] as const;
 /** Places at once. The oldest make room for new ones. */
 const MOST = 160;
-/** People who are in it, from head to foot. */
-const ON = 32;
+/** People who are in it, from head to foot, and places that stay. */
+const ON = 72;
 /** Seconds until a place is as gray as before, and how long it takes to get there. */
 const STAYS = 24;
 const GOES = 16;
@@ -21,6 +21,8 @@ interface Body { at: Vector3; tall: number; wide: number; much: number }
 
 const fresh: Place[] = [];
 export const bodies: Body[] = [];
+/** Places that have their colors back for good, the nearest of them. Filled anew for every moment, too. */
+export const stays: Body[] = [];
 let over = false;
 
 /** `wide` in meters, `wait` in seconds. */
@@ -121,9 +123,9 @@ export class Relit {
     const came = fresh.length > 0;
     fresh.length = 0;
     // People come right behind the places, and are written anew each time.
-    const worn = Math.min(ON, bodies.length);
+    const all = [...bodies.slice(0, 32), ...stays], worn = Math.min(ON, all.length);
     for (let n = 0; n < worn; n++) {
-      const o = bodies[n];
+      const o = all[n];
       spot.setXYZW(this.count + n, o.at.x, o.at.y, o.at.z, o.wide);
       how.setXYZW(this.count + n, o.tall, o.much * this.much, -1, 0);
     }

@@ -130,7 +130,7 @@ export class Trials {
   guide: Guide | null = null;
   private readonly time = { time: { value: 0 } };
   /** Light that stands on the ground and gets thinner as it rises. */
-  private readonly columns = new Lights(new CylinderGeometry(1, 1, 1, 56, 1, true), 40, /* glsl */ `
+  readonly columns = new Lights(new CylinderGeometry(1, 1, 1, 56, 1, true), 110, /* glsl */ `
     float far = length(cameraPosition - place.xyz);
     float wide = max(place.w, far * 0.0016);
     vec3 p = place.xyz + vec3(position.x * wide, (position.y + 0.5) * way.w, position.z * wide);
@@ -147,7 +147,7 @@ export class Trials {
     a *= mix(0.06, 1.0, smoothstep(3.0, 16.0, vFar));
     gl_FragColor = vec4(vTint.rgb * a * 1.5, a * 0.28);`, this.time);
   /** The rings. Their tube is never thinner than what you can see from afar. */
-  private readonly rings = new Lights(new TorusGeometry(1, 0.3, 8, 96), 16, /* glsl */ `
+  readonly rings = new Lights(new TorusGeometry(1, 0.3, 8, 96), 60, /* glsl */ `
     ${FACING}
     vec2 rim = normalize(position.xy);
     vec3 out_ = u * rim.x + v * rim.y;
@@ -175,7 +175,7 @@ export class Trials {
     a *= smoothstep(1.0, 0.985, r) * smoothstep(1.5, 13.0, vFar);
     gl_FragColor = vec4(vTint.rgb * a * 1.3, a * 0.3);`, this.time);
   /** Neon sparks. `way` is a number of its own, and then which way it points and how long it is. */
-  private readonly embers = new Lights(QUAD(), 3000, /* glsl */ `
+  readonly embers = new Lights(QUAD(), 5200, /* glsl */ `
     vec3 eye = cameraPosition - place.xyz;
     vFar = length(eye);
     float least = vFar * 0.0011;
@@ -203,6 +203,9 @@ export class Trials {
   private here = 0;
   private near = 0;
   private readonly ink = new Color();
+
+  /** What else is made of the same light, and adds its own before it's drawn. */
+  more: (seconds: number) => void = () => {};
 
   constructor(sparks: Sparks) {
     this.sparks = sparks;
@@ -297,6 +300,7 @@ export class Trials {
       if (ghost && this.guide!.ghost) this.ghost(this.guide!.ghost, clock, run, camera, seconds);
       this.lines.end();
     } else this.lines.mesh.visible = false;
+    this.more(seconds);
     for (const l of [this.columns, this.rings, this.skins, this.embers]) l.end();
   }
 

@@ -39,6 +39,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - The game starts with Lucid, the free body of The Matrix and Star Wars. What it does and what waits: `docs/LUCID.md`
 - Particles are color that people gave away. Every power throws out neon sparks, and what it hits shows its own colors for a while, as a filter and never as paint: `docs/VIVID.md`
 - Anybody off their feet is a simulated body with muscles: `docs/RAGDOLL.md`
+- Powers start weak and grow with 1,331 Keepsakes hidden in the city, and change halfway up. Which place has which strength, and how to add a number that grows: `docs/GROWTH.md`
 - The city: 28 square miles in nine districts, worked out from rules as you move. House rules for building it, its names and its size on disk: `docs/WORLD.md`
 - Time trials, their markers and how to add one: `docs/TRIALS.md`
 - Copy what fits from the `virulent` repo into this one. Never change that repo
@@ -56,6 +57,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20` | Opens the map once and takes pictures from any places, into `out/eye` |
 | `node tools/play.ts "situation=three&hands=take,enter" "aim 1, press left 8, shot"` | Plays a list of moves and takes pictures, into `out/play` |
 | `node tools/pad.ts` | Plays a whole round with a pretend controller, five minutes, pictures into `out/pad` |
+| `node tools/keepsakes.ts` | Looks for places for Keepsakes again, after building over some. See `docs/GROWTH.md` |
 | `npm run map` | The city's map as a page of its own, into `out/map` |
 | `python tools/letters/bake.py <fonts>` | The letters on signs again, after new characters in names or phrases |
 | `npm run sounds` | Every sound and level of music as files, with loudness. See `docs/SOUND.md` |
@@ -67,10 +69,10 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `npm run listen` | The page where Alex compares the music, in `out/listen` |
 | `npm run bake -- night --rays 40` | Light for a look, two minutes. Needed after moving a box, a sign or a lamp, changing paint or changing its dress in `src/render/dress` |
 | `python3 tools/forge/prop.py <name>` | Rebuilds a real thing from its card, in Blender's Python. The loop and how to bring it into the game are in `docs/NIGHT.md` |
-| `node tools/landmarks/build.ts crown` | One of the landmark towers and its light. All stand on a page of their own, `/landmarks.html`, and six in the city. See `docs/LANDMARKS.md` |
+| `node tools/landmarks/build.ts crown` | One of the landmark towers and its light. All stand on a page of their own, `/landmarks.html`, and all in the city. See `docs/LANDMARKS.md` |
 | `node tools/grip/run.ts solve` | Closes the hands around the guns again, after a change to either. Pictures in `out/grips` |
 
-Address options: `?map=plaza` (the crossing is the default) `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?race=loop` `?minds` `?god` `?hour=18.5`. The full list is `src/app/options.ts`.
+Address options: `?map=plaza` (the crossing is the default) `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?race=loop` `?found=30` `?minds` `?god` `?hour=18.5`. The full list is `src/app/options.ts`.
 
 ## Keeping this file useful
 

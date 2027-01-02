@@ -447,8 +447,25 @@ The city is busiest at the curb, and Alex likes to fly. Between the third floor 
 | Glass elevators | They climb the outside of towers with people who look at the city. Ride one on its roof up to 130 meters, or jump off at the top with its speed | **Keep.** The quiet way up for whoever is out of breath for flying |
 | Somebody on a ledge | The strange one: a person outside a window who won't come in, and only you can hear why | Not now. It's a story that deserves its own evening, and a sandbox would make a toy of it |
 
+## Round 30: what makes somebody stronger in a city without levels?
 
-## Round 30: what does a whole city do at the same moment?
+Alex asked for powers that grow with things hidden in the world, and steered three times on the way: weaker at the start, few kinds that several powers lean on, and one change in kind halfway up each power.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Keepsakes | Four kinds of object, each for one stat, and each power leans on two of them. 1,331 lie in the streets, on ledges, roofs and trains. The rare ones want the very thing they make better: glass wants force, a kite wants reach, a watch wants slow time | **Keep** |
+| A change in kind at level 10 | Leap turns into Flight, Bullet Time into Stop Bullets, Strike goes on to the next one for free, Burst sends lightning from person to person, Stream makes people overflow | **Keep.** Burst was a ring around you first. Alex asked for lightning instead |
+| The city remembers | The strange one: where a Keepsake was found, the street has its colors back for good. After a while you fly over a gray city and see where you have been | **Keep.** It's the theme, and it does the work of a map |
+| Ten stats, one for each number | Fine steps for every power | Dropped. Alex: "not as granular as you have it" |
+| Keepsakes inside people | You take them out of somebody's head, and they lose the memory | Waiting. The best of those left, but it asks for a story about whether you should |
+
+Unproven until Alex plays: whether 60 finds until Flight are a good first hour or too long a walk
+
+## The lightning
+
+It was in the list of dropped ideas for Lucid, because lightning from the hands could be called Fireball. This one doesn't come from the hands. It leaves whoever the burst filled and looks for the next person, and it takes the feeling along. So it asks a question about the crowd: who stands close to whom, and what do they feel.
+
+## Round 31: what does a whole city do at the same moment?
 
 Cars, pigeons and cradles each go their own way. Nothing yet happens to everybody at once.
 
@@ -460,7 +477,7 @@ Cars, pigeons and cradles each go their own way. Nothing yet happens to everybod
 
 Unproven until Alex plays: whether every 9 minutes is a gift or a nuisance
 
-## Round 31: who lives behind a hundred thousand windows?
+## Round 32: who lives behind a hundred thousand windows?
 
 Every window shows a furnished room, and nobody was ever home. A city of empty rooms is a stage set.
 

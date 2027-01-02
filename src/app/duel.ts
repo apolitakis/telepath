@@ -38,6 +38,11 @@ export class Duel {
     return s !== undefined && s !== 'gone' && (s !== 'waits' || here(w));
   }
 
+  /** It's just over and you are still up there, where nobody rings you about other things. */
+  get rests(): boolean {
+    return this.done;
+  }
+
   /** Where to go, once Mako has called and until it is over. */
   get place(): { x: number; y: number; z: number } | null {
     return this.story.knows('meet') && !this.said('beaten') ? DUEL : null;

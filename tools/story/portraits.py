@@ -59,10 +59,8 @@ def iris():
 
 
 def mako():
-    """A headset with its microphone, in front of a wall of screens."""
-    top = body('clerk', math.radians(-38), .4); m = dark(.3); turn = Matrix.Rotation(math.radians(-38), 4, 'Z'); P = lambda x, y, z: turn @ Vector((x, y, top + z))
-    tube([P(math.cos(a) * .088, .005, -.1 + math.sin(a) * .108) for a in np.linspace(0, math.pi, 14)], .0075, m)
-    for s in (1, -1): ball(P(s * .088, .005, -.115), .036, m, (.55, 1, 1.1))
+    """The one you meet on the roof, in a padded jacket: a headset with its microphone, in front of a wall of screens."""
+    top = body('courier', math.radians(-38), .4); m = dark(.3); turn = Matrix.Rotation(math.radians(-38), 4, 'Z'); P = lambda x, y, z: turn @ Vector((x, y, top + z))
     tube([P(.092, -.01, -.13), P(.095, -.08, -.18), P(.07, -.15, -.2), P(.03, -.172, -.2)], .0045, m); ball(P(.024, -.174, -.2), .014, m)
     rng = random.Random(4); tint = (.16, 1, .62)
     for x in range(-4, 5):
@@ -73,8 +71,10 @@ def mako():
 
 
 def hato():
-    """Headphones, a high collar, and a friend on the shoulder. The lights of the city from a roof."""
-    top = body('courier', math.radians(28), .42); rng = random.Random(9)
+    """Headphones over a cap, and a friend on the shoulder. The lights of the city from a roof."""
+    top = body('cook', math.radians(28), .42); rng = random.Random(9); m = dark(.3); turn = Matrix.Rotation(math.radians(28), 4, 'Z'); P = lambda x, y, z: turn @ Vector((x, y, top + z))
+    tube([P(math.cos(a) * .094, .005, -.1 + math.sin(a) * .112) for a in np.linspace(0, math.pi, 14)], .011, m)
+    for s in (1, -1): ball(P(s * .092, .005, -.12), .044, m, (.55, 1, 1.15))
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{PLAIN}/pigeon.glb'); m = dark(.42)
     birds = [o for o in set(bpy.data.objects) - before if o.type == 'MESH']; low = min((o.matrix_world @ v.co).z for o in birds for v in o.data.vertices)
     for o in birds:

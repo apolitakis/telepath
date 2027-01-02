@@ -11,6 +11,8 @@ import type { Manner, Sparks } from './sparks.ts';
 const BLUE = new Color(0x1f5bff);
 const EDGE = new Color(0x7fd0ff);
 const DEEP = new Color(0x2a30ff);
+/** The other worlds are in there, too: a fifth of all sparks. Alex: "80% red and 20% random other colors". */
+const OTHERS = [0xff2f6b, 0xffa51f, 0x1fffb0, 0xa63dff, 0xf4ff3a].map((c) => new Color(c));
 const WHITE = new Color(0xeaf4ff);
 const DUST = new Color(0x8b93a8);
 
@@ -52,7 +54,7 @@ const POSES = {
 const [a, b, c, side, over, way] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 const UP = new Vector3(0, 1, 0);
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
-const pick = (): Color => { const k = Math.random(); return k < 0.62 ? BLUE : k < 0.88 ? EDGE : DEEP; };
+const pick = (): Color => { const k = Math.random(); return k < 0.56 ? BLUE : k < 0.74 ? EDGE : k < 0.8 ? DEEP : OTHERS[Math.floor(Math.random() * OTHERS.length)]; };
 
 interface Wave { at: Vector3; age: number; life: number; far: number; flat: boolean; way: Vector3; much: number }
 interface Trail { points: Vector3[]; age: number }
@@ -262,7 +264,7 @@ export class Rival {
         this.trail.points.unshift(a.set(p.x, p.y + 1.15, p.z).clone());
         if (this.trail.points.length > 26) this.trail.points.pop();
         for (let n = sparks.rate(1500, dt); n > 0; n--) sparks.add(crowd.skinOf(p, a), b.set(chance(-1, 1), chance(-0.5, 1), chance(-1, 1)).addScaledVector(way, -3), chance(...SHOT.life), pick(), SHOT, p.y);
-        casts.other = { at: a.set(p.x, p.y + 1.2, p.z).clone(), color: BLUE, power: 1.6, reach: 6 };
+        casts.other = { at: a.set(p.x, p.y + 1.2, p.z).clone(), color: BLUE, power: 0.8, reach: 6 };
       }
     } else if (this.who) ACTS.delete(this.who);
 
@@ -323,7 +325,7 @@ export class Rival {
     const { lines, shards } = this;
     const set = r.at >= r.lasts - 9;
     const color = set ? WHITE : EDGE, loud = set ? 2.6 : 0.5 + 1.1 * k;
-    casts.other = { at: right.clone(), color: BLUE, power: 0.5 + 1.4 * k, reach: 3 + 3 * k };
+    casts.other = { at: right.clone(), color: BLUE, power: 0.25 + 0.55 * k, reach: 3 + 3 * k };
     if (r.move === 'strike') {
       // A straight line to where the fist will go.
       this.draws(right, 500 * k, dt, p.y);

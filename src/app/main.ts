@@ -482,7 +482,7 @@ function tick(from: InputFrame): void {
       else if (what === 'spentout') first('spentout', 'Mako is out of Focus. Attack now', 2.8);
     }
   }
-  if (callable() || duel.on(world)) story.tick(world, tension() === 0, duel.on(world));
+  if (callable() || duel.on(world)) story.tick(world, tension() === 0, duel.on(world) || duel.rests);
   if (world.player.gone) {
     if (out === 0) word.style.opacity = '0';
     if (++out === ENDS) {

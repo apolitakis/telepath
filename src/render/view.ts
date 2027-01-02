@@ -260,7 +260,7 @@ export class View {
       // Last, because it thinks for a while before it fetches anything.
       next.dressing.load(look, area),
       area.mile ? loadLetters() : null,
-      night && area.mile ? loadLots(this.renderer, this.settings.detail === 0 ? 512 : 1024) : null,
+      night && area.mile ? loadLots(this.renderer, this.settings.detail === 0 || this.settings.pictures === 0 ? 512 : 1024) : null,
     ]);
     await this.holding('city');
     light();

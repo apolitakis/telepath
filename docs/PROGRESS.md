@@ -50,6 +50,8 @@
 
 That thread looks at the document `play/last` in the page's database first. The game writes the time there every minute it is played. Less than ten minutes old means somebody is playing, so the update waits. After an update the game goes on at the same spot (`src/app/stay.ts`).
 
+**The same thread keeps the queue for pushes to `main`**, because several threads used to check at once and then had to join and check again. Write to it before your last join with `main`. When it says it's your turn: join, run `npm run check`, push, and tell it that you're in, or give the turn back. A turn is about 12 minutes. Small pushes that change only docs need no turn.
+
 One version of it holds 256 MiB, all files together, and refuses a publish that goes over. Alex's rule is to add detail and not to worry about file size, so make room without taking detail away. `npm run build` says how much is left.
 
 - Publish files from `dist`, never from `public`: models there are squeezed to about half

@@ -149,7 +149,7 @@ export class FarCity {
     const boxes = [...plan.solids.filter((b) => b.x1 - b.x0 > LEAST && b.z1 - b.z0 > LEAST && b.y1 > 3.5 && b.y1 - b.y0 > 0.5), ...plan.spans];
     let r = this.regions.get(key);
     if (!r) this.regions.set(key, (r = this.region(key)));
-    if (r.many + boxes.length > r.room) this.grow(r, r.many + boxes.length);
+    if (!r.g || r.many + boxes.length > r.room) this.grow(r, r.many + boxes.length);
     const from = r.many;
     boxes.forEach((b, n) => {
       const { walls, awake, offices, neon } = WALLS[id !== 'mile' ? districtAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) : id];

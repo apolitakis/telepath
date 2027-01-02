@@ -1,7 +1,7 @@
 import { IcosahedronGeometry, Vector3 } from 'three';
 import { circle, dice, rect, type Mason, type P2, type P3 } from '../mason.ts';
 import { GREENS, hasBollard, hasPalm } from '../more.ts';
-import { hasDot, letters, mix, smooth, steps } from '../sketch.ts';
+import { hasDot, letters, mix, smooth } from '../sketch.ts';
 import { hasBench, hasBush, hasTree, hasTuft, rail } from '../things.ts';
 
 /** After the Biosphere in Montreal, the Cloud Forest in Singapore and the table mountains of Venezuela: a globe of 150 meters with a jungle, a mountain and weather of its own. Its skin is water, so one can fly in anywhere. */
@@ -19,10 +19,12 @@ function soil(x: number, z: number): number {
   const wild = 1.1 + 0.9 * lump(x * 0.6, z * 0.6) + 3.4 * smooth((30 - Math.hypot(x - MX, z - MZ)) / 16);
   return Math.max(-0.5, wild * smooth((way - 2.6) / 5) * smooth((lake - 17) / 9) * smooth((FOOT - 2 - r) / 4) - 0.55 * smooth((19 - lake) / 4));
 }
-/** The mountain's outline at a height: steep, with ledges, and a cleft where the water comes out. */
+/** Broken rock: blocks that stand out and stand back, with cracks between them, from a few folds of a saw. */
+const saw = (v: number): number => Math.abs(((v % 2) + 2) % 2 - 1);
+/** The mountain's outline at a height: steep, in ledges, with buttresses, and a cleft where the water comes out. */
 function cliff(a: number, y: number): number {
-  const t = y / TOP, body = mix(23, 16.5, t ** 0.7) - 2.2 * smooth((0.1 - t) * -12) + 2 * smooth((t - 0.86) * 10);
-  return body + 1.3 * Math.sin(a * 5 + y * 0.05) + 0.8 * Math.sin(a * 11 + 1.7 + y * 0.09) + 0.55 * Math.sin(y * 0.9 + a * 3) + 0.5 * Math.sin(a * 23 + y * 0.31) - 2.6 * Math.exp(-(((a - 0.72) / 0.16) ** 2)) * smooth(t * 3 - 0.2);
+  const t = y / TOP, step = y + 2.2 * Math.sin(a * 3 + 0.8) + 1.1 * Math.sin(a * 7), ledge = (step / 6.5) % 1, body = mix(24.5, 17, t ** 0.55) + 2.4 * smooth((0.1 - t) * 11) + 1.6 * smooth((t - 0.88) * 10);
+  return body + 1.5 * (1 - ledge) ** 3 + 2.3 * saw(a * 2.07 + 0.3) ** 2 + 1.5 * saw(a * 5.1 + Math.floor(step / 6.5) * 0.37) + 0.8 * saw(a * 11.46 + y * 0.06) + 0.45 * saw(y * 0.71 + a * 4) - 1.6 - 2.9 * Math.exp(-(((a - 0.72) / 0.16) ** 2)) * smooth(t * 3 - 0.2);
 }
 const rock = (a: number, y: number, more = 0): P3 => { const r = cliff(a, y) + more; return [MX + Math.sin(a) * r, y, MZ + Math.cos(a) * r]; };
 /** Where the water falls, as an angle around the mountain: toward the lake. */
@@ -31,8 +33,8 @@ const FALL = 0.72;
 export function build(m: Mason): void {
   m.pen.dirt = 0.25;
   hasDot(m, 'dot', SUN, 0.11, 10, 10); hasDot(m, 'teal', TEAL, 0.1, 9, 9); hasDot(m, 'red', 0xff3030, 0.3, 14, 7); hasDot(m, 'fly', 0xd8ff80, 0.05, 12, 3, 130); hasBollard(m, 'post', SUN); hasBench(m, 'bench', 2.2, SUN);
-  hasTree(m, 'giant', 21, 3, 0.5, 3600, 120); hasTree(m, 'tree', 12, 9, 0.34, 2400, 100); hasTree(m, 'small', 6.5, 14, 0.22, 1500, 80); hasPalm(m, 'palm', 9, 4, 110); hasBush(m, 'bush', 1.1, 260, 5, 0.17, 70); hasBush(m, 'flower', 0.8, 220, 8, 0.12, 70); hasTuft(m, 'fern', 1.1, 1.3, 46, 6, 55); hasTuft(m, 'reed', 1.9, 0.7, 30, 7, 60);
-  park(m); globe(m); ground(m); mountain(m); walks(m); jungle(m); sky(m); people(m);
+  hasTree(m, 'giant', 21, 3, 0.5, 3600, 120); hasTree(m, 'tree', 12, 9, 0.34, 2400, 100); hasTree(m, 'small', 6.5, 14, 0.22, 1500, 80); hasPalm(m, 'palm', 9, 4, 110); hasBush(m, 'bush', 1.1, 260, 5, 0.17, 70); hasBush(m, 'flower', 0.7, 260, 8, 0.075, 90); hasTuft(m, 'fern', 1.1, 1.3, 46, 6, 55); hasTuft(m, 'reed', 1.9, 0.7, 30, 7, 60);
+  park(m); globe(m); ground(m); mountain(m); cave(m); walks(m); glow(m); jungle(m); sky(m); people(m);
 }
 
 /** A lattice of steel in the shape of a ball, and the film of water it holds. */
@@ -99,15 +101,21 @@ function ground(m: Mason): void {
 /** A table mountain with four falls. Inside it's hollow: see `cave`. */
 function mountain(m: Mason): void {
   m.section('mountain', 1e9, 2, () => {
-    const [na, ny] = [92, 38]; m.use('granite', 0x6c645a, { dirt: 0.5, rough: 2.4 }).sheet(na, ny, (s, t) => rock(s * 6.2832, t * TOP));
+    const [na, ny] = [168, 62], ids: number[][] = [], open = (i: number, j: number): boolean => { const a = ((i + 0.5) / na) * 6.2832, y = ((j + 0.5) / ny) * TOP; return y < 4.2 && (Math.abs(a - Math.PI) < 0.085 || Math.abs(a - FALL) < 0.085); };
+    for (let j = 0; j <= ny; j++) ids.push(Array.from({ length: na + 1 }, (_, i) => { const a = (i / na) * 6.2832, y = (j / ny) * TOP, e = 0.018, [p, u, w] = [rock(a, y), rock(a + e, y), rock(a, y + 0.4)], [x0, y0, z0, x1, y1, z1] = [u[0] - p[0], 0, u[2] - p[2], w[0] - p[0], 0.4, w[2] - p[2]], n = [y0 * z1 - z0 * y1, z0 * x1 - x0 * z1, x0 * y1 - y0 * x1], l = Math.hypot(...n); m.use('rawConcrete', n[1] / l > 0.34 ? 0x46582e : (Math.floor(y / 6.5) + Math.floor(a * 3)) % 3 ? 0x6a6e68 : 0x746e62, { dirt: 0.9, rough: 1.2 }); return m.vertex(...p, n[0] / l, n[1] / l, n[2] / l, a * 20, y); }));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < na; i++) if (!open(i, j)) m.face(ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]);
     // Its top is a meadow with a pool, and the rim is broken.
     m.use('grass', 0x4c6a30, { dirt: 0.2 }); const mid = m.vertex(MX, TOP + 1, MZ, 0, 1, 0, 0, 0); let was: number[] | null = null; for (let j = 1; j <= 7; j++) { const row = Array.from({ length: na + 1 }, (_, i) => { const a = (i / na) * 6.2832, r = (cliff(a, TOP) * j) / 7, [x, z] = [Math.sin(a) * r, Math.cos(a) * r]; return m.vertex(MX + x, TOP + (1 - (j / 7) ** 2) * (1 + 0.3 * lump(x, z)), MZ + z, 0, 1, 0, x, z); }); for (let i = 0; i < na; i++) { if (was) m.face(was[i], row[i], row[i + 1], was[i + 1]); else m.face(mid, row[i], row[i + 1]); } was = row; }
-    m.use('granite', 0x5c564e, { dirt: 0.6, rough: 2 }); const rnd = dice(12); for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, r = cliff(a, 2) + 1 + rnd() * 7, s = 0.8 + rnd() * 2.2, [x, z] = [MX + Math.sin(a) * r, MZ + Math.cos(a) * r]; if (Math.hypot(x, z) < 50 || Math.hypot(x, z) > 58) m.lathe([[0, s], [s * 0.7, s * 0.8], [s * 1.1, s * 0.2], [s * 0.9, -0.6]], x, Math.max(0, soil(x, z)), z, 7); }
+    m.use('granite', 0x545850, { dirt: 0.6, rough: 2 }); const rnd = dice(12); for (let k = 0; k < 34; k++) { const a = 0.98 + rnd() * 5.1, r = cliff(a, 2) + 1 + rnd() * 7, s = 0.8 + rnd() * 2.2, [x, z] = [MX + Math.sin(a) * r, MZ + Math.cos(a) * r]; if (Math.abs(a - Math.PI) < 0.3) continue; if (Math.hypot(x, z) < 50 || Math.hypot(x, z) > 58) m.lathe([[0, s], [s * 0.7, s * 0.8], [s * 1.1, s * 0.2], [s * 0.9, -0.6]], x, Math.max(0, soil(x, z)), z, 7); }
   });
   // Water: a wide fall into the lake and three thin ones.
   m.section('falls', 1e9, 2, () => {
-    for (const [a, w, from, to] of [[FALL, 0.17, TOP, 0], [2.6, 0.06, 44, 0], [4.1, 0.07, TOP - 1, 12], [5.4, 0.05, 40, 0]] as const) { m.use('marble', 0xe4f6f4, { kind: 'water', dirt: 0, glow: 0 }); m.sheet(8, 30, (s, t) => { const y = mix(from, to, 1 - t), b = a + (s - 0.5) * w * (1 + (1 - t) * 0.5), out = 0.5 + 2.6 * Math.sqrt(1 - t) * smooth((1 - t) * 4) + 0.24 * Math.sin(s * 19 + y * 0.6); return rock(b, y, out + (w > 0.1 ? 1.4 : 0)); }, true); m.light(0xc8fff4, 0.5, 1.6); for (let k = 0; k < (w > 0.1 ? 13 : 4); k++) m.tube(Array.from({ length: 9 }, (_, i): P3 => { const t = i / 8, y = mix(from, to, t), b = a + (((k * 0.618) % 1) - 0.5) * w * (1 + t * 0.5); return rock(b, y, 0.66 + 2.6 * Math.sqrt(t) * smooth(t * 4) + (w > 0.1 ? 1.4 : 0)); }), 0.05 + (k % 3) * 0.03, 4, 0, false); }
-    const [x, , z] = rock(FALL, 0, 5); m.light(0xe0fffa, 0.9, 5); for (let k = 0; k < 16; k++) { const a = k * 2.4, r = 0.6 + (k % 5) * 0.8; m.lathe([[0.5 + (k % 3) * 0.25, 0], [0.4, 0.35], [0, 0.5 + (k % 4) * 0.2]], x + Math.sin(a) * r, -0.1, z + Math.cos(a) * r, 8); }
+    const rnd = dice(61); for (const [a, w, from, to, n] of [[FALL, 0.2, TOP, 0, 34], [2.6, 0.07, 44, 0, 9], [4.1, 0.08, TOP - 1, 12, 9], [5.4, 0.06, 40, 0, 7]] as const) for (let k = 0; k < n; k++) {
+      // Ribbons, each torn off somewhere on its way, so that between them the rock shows.
+      const u = (rnd() - 0.5) * w, wide = (0.012 + rnd() * 0.03) * (w > 0.1 ? 1 : 0.6), t0 = k % 3 ? rnd() * 0.55 : 0, t1 = k % 3 === 1 ? 0.55 + rnd() * 0.4 : 1, off = 0.5 + rnd() * 0.9, wave = rnd() * 6;
+      m.light([0xd4fff8, 0xa8f0ec, 0xe8fffc][k % 3], [0.24, 0.13, 0.4][k % 3], 3.4).sheet(1, 16, (s, t) => { const q = t1 + (t0 - t1) * t, y = mix(from, to, q), b = a + (u + (s - 0.5) * wide * (0.25 + Math.sin(Math.PI * Math.min(1, t * 1.2 + 0.1)) ** 0.5)) * (1 + q * 0.5) + 0.004 * Math.sin(y * 0.5 + wave); return rock(b, y, off + (w > 0.1 ? 1.5 : 0.1) * smooth(q * 3) + 2.3 * Math.sqrt(q) * smooth(q * 4)); }, true);
+    }
+    const [x, , z] = rock(FALL, 0, 5); m.light(0xe0fffa, 0.5, 9); for (let k = 0; k < 26; k++) { const a = k * 2.4, r = 0.6 + (k % 5) * 0.8; m.lathe([[0.5 + (k % 3) * 0.25, 0], [0.4, 0.35], [0, 0.5 + (k % 4) * 0.2]], x + Math.sin(a) * r, -0.1, z + Math.cos(a) * r, 8); }
   });
   for (const [a, c, f] of [[FALL - 0.5, TEAL, 1500], [FALL + 0.5, 0xb8fff0, 1500], [2.6, PINK, 900], [4.1, TEAL, 1000], [5.4, SUN, 900], [1.7, SUN, 900]] as const) { const [x, , z] = rock(a, 0, 11); m.section('mountain', 1e9, 2, () => m.flood(x, Math.max(0.6, soil(x, z) + 0.6), z, [(MX - x) * 0.03, 1, (MZ - z) * 0.03], c, f, 0.7)); }
 }
@@ -115,18 +123,41 @@ function mountain(m: Mason): void {
 /** Ring walks between the crowns, hung from the lattice, with stairs of light between them and bridges into the mountain. */
 function walks(m: Mason): void {
   for (const [y, r] of WALKS) {
-    const n = 72; m.section('walks', 1e9, 2, () => { m.use('planks', 0xa08868, { dirt: 0.2 }).spin([[r + 1.5, -0.02], [r + 1.5, 0], [r - 1.5, 0], [r - 1.5, -0.02]], 0, y, 0, n); m.use('steel', 0xd8dcdc, { dirt: 0.1 }).spin([[r - 1.5, 0], [r - 1.4, -0.4], [r + 1.4, -0.4], [r + 1.5, 0]], 0, y - 0.02, 0, n); m.light(SUN, 2.6, 3).spin([[r + 1.52, -0.14], [r + 1.52, -0.06]], 0, y, 0, n).spin([[r - 1.52, -0.06], [r - 1.52, -0.14]], 0, y, 0, n); m.use('steel', 0xc0c8c8); for (let k = 0; k < 24; k++) { const a = (k / 24) * 6.283, h = y + 26, o = Math.sqrt(Math.max(0, R * R - (h - CY) ** 2)) - 0.4; m.tube([[Math.sin(a) * (r + 1.5), y, Math.cos(a) * (r + 1.5)], [Math.sin(a) * o, h, Math.cos(a) * o]], 0.05, 5, 0, false); } });
+    const n = 72; m.section('walks', 1e9, 2, () => { m.use('planks', 0xa08868, { dirt: 0.2 }).spin([[r + 1.5, -0.02], [r + 1.5, 0], [r - 1.5, 0], [r - 1.5, -0.02]], 0, y, 0, n); m.use('steel', 0xd8dcdc, { dirt: 0.1 }).spin([[r - 1.5, 0], [r - 1.4, -0.4], [r + 1.4, -0.4], [r + 1.5, 0]], 0, y - 0.02, 0, n); m.light(SUN, 2.6, 3).spin([[r + 1.52, -0.14], [r + 1.52, -0.06]], 0, y, 0, n).spin([[r - 1.52, -0.06], [r - 1.52, -0.14]], 0, y, 0, n); m.use('steel', 0xc0c8c8); for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.283 + 0.1, h = y + 26, o = Math.sqrt(Math.max(0, R * R - (h - CY) ** 2)) - 0.4; m.tube([[Math.sin(a) * (r + 1.5), y, Math.cos(a) * (r + 1.5)], [Math.sin(a) * o, h, Math.cos(a) * o]], 0.07, 5, 0, false); } });
     m.section('rails', 340, 2, () => { for (const o of [-1.45, 1.45]) { const line = circle(r + o, n); rail(m, line, y, true, 0); } });
-    for (let k = 0; k < 4; k++) { const a = Math.atan2(MX, MZ) + k * 1.571 + 0.5; void a; }
+    // A bridge from the ring to a door in the rock.
+    const out = Math.sqrt((r - 1.4) ** 2 - MX * MX), wall = MZ - DEEP; m.section('walks', 1e9, 2, () => { m.use('planks', 0xa08868, { dirt: 0.2 }).box(MX - 1.3, y - 0.3, -out, MX + 1.3, y + 0.005, wall, 0.02); m.light(SUN, 2.6, 3); for (const s of [-1, 1]) m.box(MX + s * 1.31, y - 0.14, -out, MX + s * 1.34, y - 0.06, wall, 0); }); m.section('rails', 340, 2, () => { for (const s of [-1.25, 1.25]) rail(m, [[MX + s, -out], [MX + s, wall - 0.4]], y, false, 0); }); portal(m, MX, y, wall, 180);
   }
+}
+/** How far from the mountain's middle its doors stand, on the side away from the lake. */
+export const DEEP = 23.5;
+/** A frame of pale concrete in the rock, for elevator doors. */
+function portal(m: Mason, x: number, y: number, z: number, turn: number, deep = 6): void {
+  m.section('portals', 600, 1.4, () => m.put(x, y, z, turn, () => { m.use('concrete', 0xb8bab4, { dirt: 0.25 }).box(-2.1, -0.3, -deep, 2.1, 3.5, 0, 0.05); m.light(TEAL, 3, 5).box(-1.9, 3.16, 0, 1.9, 3.24, 0.05, 0, 'z'); }));
+}
+
+/** What the mountain hides: a round cave with a pool that glows, behind the large fall. The way in from the path is on the other side. */
+function cave(m: Mason): void {
+  const r = (a: number, y: number): number => 11.5 * Math.sqrt(Math.max(0.0004, 1 - (y / 15) ** 2.4)) + 0.5 * saw(a * 4.1 + y * 0.5) + 0.4 * saw(a * 9.5), gap = (a: number): boolean => Math.abs(a - Math.PI) < 0.16 || Math.abs(a - FALL) < 0.16;
+  m.section('cave', 260, 1.4, () => {
+    const [na, ny] = [72, 18], ids: number[][] = []; m.use('granite', 0x5c6060, { dirt: 0.5, rough: 2 });
+    for (let j = 0; j <= ny; j++) ids.push(Array.from({ length: na + 1 }, (_, i) => { const a = (i / na) * 6.2832, y = Math.sin(((j / ny) * Math.PI) / 2) * 14.98, q = r(a, y), l = Math.hypot(1, 0.6 * (y / 15)); return m.vertex(MX + Math.sin(a) * q, y, MZ + Math.cos(a) * q, -Math.sin(a) / l, (-0.6 * (y / 15)) / l, -Math.cos(a) / l, a * 11, y); }));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < na; i++) { const a = ((i + 0.5) / na) * 6.2832; if (gap(a) && j < 4) continue; m.face(ids[j][i], ids[j + 1][i], ids[j + 1][i + 1], ids[j][i + 1]); }
+    m.use('pebbles', 0x6c706c, { dirt: 0.4 }).plate(circle(12.4, 48, MX, MZ), 0.06, [circle(4.4, 32, MX, MZ)]); m.light(TEAL, 1.1, 14).plate(circle(4.45, 32, MX, MZ), 0.02); m.use('granite', 0x3c4244).lathe([[4.4, 0], [4.4, 0.3], [4.9, 0.3], [5.1, 0.05]], MX, 0, MZ, 32);
+    // The two ways in, rough and as high as a door and a half.
+    for (const a of [Math.PI, FALL]) m.put(MX, 0, MZ, (a * 180) / Math.PI, () => { m.use('granite', 0x545850, { dirt: 0.5, rough: 2 }); for (const s of [-1, 1]) m.sheet(1, 14, (u, t) => { const z = mix(10.6, 26, t), b = [s * (1.9 + 0.3 * saw(z * 0.7)), u ? 3.4 + 0.3 * saw(z) : 0, z] as P3; return b; }, true); m.sheet(1, 14, (u, t) => { const z = mix(10.6, 26, t); return [(u - 0.5) * 4.6, 3.5 + 0.3 * saw(z), z]; }, true); m.use('pebbles', 0x6c706c, { dirt: 0.5 }).box(-2.2, -0.2, 11, 2.2, 0.055, 26.5, 0, 'y'); });
+    // Crystals, each with a light of its own.
+    const rnd = dice(44); for (let k = 0; k < 34; k++) { const a = 0.95 + rnd() * 5.1; if (gap(a) || Math.abs(a - 1.571) < 0.3) continue; const q = 10.9 - rnd() * 1.2, h = (0.5 + rnd() * 2.2) * (Math.abs(a - Math.PI) < 0.4 ? 0.4 : 1); m.light([TEAL, PINK, 0xa880ff][k % 3], 1, 16).put(MX + Math.sin(a) * q, -0.1, MZ + Math.cos(a) * q, rnd() * 360, () => m.lathe([[0.16 * h, 0], [0.2 * h, 0.7 * h], [0, h]], 0, 0, 0, 6), rnd() * 40 - 20, rnd() * 40 - 20); }
+  });
+  portal(m, MX + 10.4, 0.06, MZ, -90, 3);
 }
 
 /** Trees by the hundred: giants near the mountain, palms at the lake, ferns under everything. */
 function jungle(m: Mason): void {
   const rnd = dice(77), hill = (x: number, z: number): number => Math.hypot(x - MX, z - MZ), lake = (x: number, z: number): number => Math.hypot(x - 20, z - 20), free = (x: number, z: number, more = 0): boolean => { const r = Math.hypot(x, z); return r < FOOT - 4 && Math.abs(r - 54) > 2.6 + more && hill(x, z) > 25 + more && lake(x, z) > 22 + more && !(Math.min(Math.abs(x), Math.abs(z)) < 4 && r > 48); };
   const fill = (part: string, many: number, tints: readonly number[], lo: number, hi: number, more = 0, near = (_x: number, _z: number): boolean => true): void => { for (let i = 0, k = 0; k < many && i < many * 9; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * (FOOT - 3), [x, z] = [Math.sin(a) * r, Math.cos(a) * r]; if (!free(x, z, more) || !near(x, z)) continue; const s = lo + rnd() * (hi - lo); m.copy(part, x, soil(x, z) - 0.05, z, rnd() * 360, tints[Math.floor(rnd() * tints.length)], [s, s * (0.9 + rnd() * 0.25), s]); k++; } };
-  fill('giant', 24, [0x3c6430, 0x4c7434, 0x32582c, 0x5c7c34], 0.85, 1.35, 1.2); fill('tree', 62, [0x4c7c34, 0x5c8838, 0x3c6c34, 0x6c8c34], 0.7, 1.2, 0.4); fill('palm', 46, [0x5c8c3c, 0x6c9c40, 0x4c7c38], 0.8, 1.5, 0.2, (x, z) => lake(x, z) < 34 || Math.hypot(x, z) > 50); fill('small', 60, [0x6c9438, 0x4c7c34, 0x8c9c3c], 0.7, 1.2);
-  fill('fern', 900, [0x5c9440, 0x4c8438, 0x6ca444, 0x3c7434], 0.8, 1.9); fill('bush', 420, [0x4c7c34, 0x3c6c30, 0x5c8c3c], 0.8, 1.8); fill('flower', 260, [0xff5090, 0xffa030, 0xc060ff, 0xff7050, 0xffe060], 0.6, 1.3);
+  fill('giant', 24, [0x2c4c28, 0x385828, 0x244422, 0x485f28], 0.85, 1.35, 1.2); fill('tree', 62, [0x385c2a, 0x44662c, 0x2c5028, 0x526a2a], 0.7, 1.2, 0.4); fill('palm', 46, [0x5c8c3c, 0x6c9c40, 0x4c7c38], 0.8, 1.5, 0.2, (x, z) => lake(x, z) < 34 || Math.hypot(x, z) > 50); fill('small', 60, [0x6c9438, 0x4c7c34, 0x8c9c3c], 0.7, 1.2);
+  fill('fern', 900, [0x3c6a30, 0x345c2c, 0x4a7434, 0x2c5428], 0.8, 1.9); fill('bush', 420, [0x4c7c34, 0x3c6c30, 0x5c8c3c], 0.8, 1.8); fill('flower', 260, [0xff5090, 0xffa030, 0xc060ff, 0xff7050, 0xffe060], 0.6, 1.3);
   for (let k = 0; k < 90; k++) { const a = rnd() * 6.283, r = 20.5 + rnd() * 2.4, [x, z] = [20 + Math.sin(a) * r, 20 + Math.cos(a) * r]; if (hill(x, z) > 24) m.copy('reed', x, Math.max(-0.1, soil(x, z)), z, rnd() * 360, 0x6c9440); }
   // What hangs on the cliffs, and the meadow on top.
   for (let k = 0; k < 420; k++) { const a = rnd() * 6.283, y = 4 + rnd() * (TOP - 5); if (Math.abs(a - FALL) < 0.16) continue; const [x, , z] = rock(a, y, 0.1), s = 0.7 + rnd() * 1.3; m.copy(k % 4 ? 'fern' : k % 8 ? 'bush' : 'flower', x, y - 0.3, z, rnd() * 360, k % 8 ? [0x5c9440, 0x4c8438, 0x3c7434][k % 3] : [0xff5090, 0xffa030][k % 2], [s, s, s]); }
@@ -134,11 +165,19 @@ function jungle(m: Mason): void {
   for (let k = 0; k < 150; k++) { const a = rnd() * 6.283, r = 24 + rnd() * 34; m.copy('fly', Math.sin(a) * r, 1 + rnd() * 9, Math.cos(a) * r); }
 }
 
-/** The weather: a small sun that hangs under the crown, a ring of cloud around the mountain's head, and rain that falls out of it on one side. */
-function sky(m: Mason): void {
-  m.section('sun', 1e9, 2, () => { m.light(SUN, 7, 90).lathe(Array.from({ length: 9 }, (_, i): [number, number] => { const a = -1.571 + (i / 8) * 3.1416; return [Math.max(0, Math.cos(a) * 3.4), Math.sin(a) * 3.4]; }), 14, 94, 14, 22); m.use('steel', 0xd0d4d6, { rough: 0.6 }); for (let k = 0; k < 3; k++) m.put(14, 94, 14, k * 60, () => m.tube(circle(4.6, 40).map(([u, w]): P3 => [u, w, 0]).concat([[0, 4.6, 0]]), 0.14, 6, 0, false)); for (const [a, b] of [[10, 0], [-6, 9], [-4, -10]]) m.tube([[14, 98.4, 14], [14 + a, 108, 14 + b]], 0.08, 5); });
-  for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.4, h = 84, o = Math.sqrt(R * R - (h - CY) ** 2) - 1.6; m.section('sun', 1e9, 2, () => m.flood(Math.sin(a) * o, h, Math.cos(a) * o, [-Math.sin(a), -2.2, -Math.cos(a)], k % 2 ? SUN : MOON, 5200, 1.4)); }
-  m.copy('red', 0, CY + R + 1, 0);
+/** Mushrooms and lilies that shine by themselves, as on some nights in real forests, only more. */
+function glow(m: Mason): void {
+  for (const [k, c] of [TEAL, PINK, 0xa880ff].entries()) m.part(`shroom ${k}`, 260, () => m.fine(9, () => { for (const [x, z, s] of [[0, 0, 1], [0.34, 0.16, 0.62], [-0.2, 0.32, 0.46]] as const) { m.use('paint', 0xd8e8e0, { dirt: 0 }).tube([[x, -0.1, z], [x * 1.1, s * 0.5, z * 1.1]], 0.05 * s, 6, 0, false); m.light(c, 2.2, 6).lathe([[0.05 * s, 0.46 * s], [0.34 * s, 0.4 * s], [0.3 * s, 0.54 * s], [0.14 * s, 0.68 * s], [0, 0.72 * s]], x * 1.1, 0, z * 1.1, 10); } }), 'same');
+  m.part('lily', 200, () => m.fine(9, () => { m.use('paint', 0x3c6a34, { kind: 'leaf', dirt: 0 }).spin([[0.9, 0.02], [0, 0]], 0, 0, 0, 16, 20, 345); m.light(PINK, 2, 4); for (let k = 0; k < 7; k++) { const a = k * 0.898; m.quad([0, 0.05, 0], [Math.sin(a - 0.3) * 0.2, 0.2, Math.cos(a - 0.3) * 0.2], [Math.sin(a) * 0.34, 0.36, Math.cos(a) * 0.34], [Math.sin(a + 0.3) * 0.2, 0.2, Math.cos(a + 0.3) * 0.2], true); } }), 'same');
+  const rnd = dice(91); for (let k = 0; k < 170; k++) { const a = rnd() * 6.283, r = 24 + rnd() * 37, [x, z] = [Math.sin(a) * r, Math.cos(a) * r]; if (Math.abs(r - 54) < 2.6 || Math.hypot(x - 20, z - 20) < 22 || Math.hypot(x - MX, z - MZ) < 26) continue; const s = 0.7 + rnd() * 1.5; m.copy(`shroom ${k % 3}`, x, soil(x, z), z, rnd() * 360, 0xffffff, [s, s, s]); }
+  for (let k = 0; k < 46; k++) { const a = rnd() * 6.283, r = 6 + rnd() * 12; const [x, z] = [20 + Math.sin(a) * r, 20 + Math.cos(a) * r]; if (Math.hypot(x - MX, z - MZ) < 33) continue; const s = 0.7 + rnd() * 0.9; m.copy('lily', x, -0.1, z, rnd() * 360, 0xffffff, [s, s, s]); }
 }
 
-function people(m: Mason): void { for (const [who, x, z, t] of [['passer', 2.2, 50, 200], ['clerk', -1.6, 58, 180], ['cook', 33, 42, 220], ['courier', 54, 3, 80]] as const) m.place(who, x, 0.14, z, t); m.place('passer', Math.sin(0.4) * 47, 16.02, Math.cos(0.4) * 47, 200); void steps; }
+/** The weather: a small sun that hangs under the crown, a ring of cloud around the mountain's head, and rain that falls out of it on one side. */
+function sky(m: Mason): void {
+  m.section('sun', 1e9, 2, () => { m.light(SUN, 5, 44).lathe(Array.from({ length: 9 }, (_, i): [number, number] => { const a = -1.571 + (i / 8) * 3.1416; return [Math.max(0, Math.cos(a) * 3.4), Math.sin(a) * 3.4]; }), 14, 94, 14, 22); m.use('steel', 0xd0d4d6, { rough: 0.6 }); for (let k = 0; k < 3; k++) m.put(14, 94, 14, k * 60, () => m.tube(circle(4.6, 40).map(([u, w]): P3 => [u, w, 0]).concat([[0, 4.6, 0]]), 0.14, 6, 0, false)); for (const [a, b] of [[10, 0], [-6, 9], [-4, -10]]) m.tube([[14, 98.4, 14], [14 + a, 108, 14 + b]], 0.08, 5); });
+  for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.4, h = 84, o = Math.sqrt(R * R - (h - CY) ** 2) - 1.6; m.section('sun', 1e9, 2, () => m.flood(Math.sin(a) * o, h, Math.cos(a) * o, [-Math.sin(a), -2.2, -Math.cos(a)], k % 3 ? MOON : SUN, 2600, 1.4)); }
+  m.copy('red', 0, CY + R + 1, 0); m.section('portals', 600, 1.4, () => m.put(MX, TOP + 0.9, MZ - 8, 0, () => { m.use('concrete', 0xb8bab4, { dirt: 0.25 }).box(-1.7, -0.6, -2.6, 1.7, 3.2, 0, 0.05); m.light(TEAL, 3, 5).box(-1.6, 2.92, 0, 1.6, 3, 0.05, 0, 'z'); m.use('paving', 0xa8a8a0).box(-2.2, -0.6, 0, 2.2, 0.06, 2.6, 0.03); }));
+}
+
+function people(m: Mason): void { for (const [who, x, z, t] of [['passer', 2.2, 50, 200], ['clerk', -1.6, 58, 180], ['cook', 33, 42, 220], ['courier', 54, 3, 80]] as const) m.place(who, x, 0.14, z, t); m.place('passer', Math.sin(0.4) * 47, 16.02, Math.cos(0.4) * 47, 200); }

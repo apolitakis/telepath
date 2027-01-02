@@ -88,6 +88,10 @@ Cars drive on the fourteen wide streets of the square mile. `src/content/streets
 - **Outside the square mile** nobody drives yet. Each tile only knows its half of an avenue, and a row of green lights there has to follow from the avenue's place in the world
 - **Off:** Street Traffic in the settings
 
+## Cradles and glass elevators
+
+`src/content/climbers.ts` finds flat walls toward a street with nothing in their way and hangs something on about 180 of them: a cradle with two window washers, or a glass elevator. Where one is follows from the city's time. They carry whoever stands on them (`HOISTS`), and the two nearest of each kind have people in them (`hire` in `src/sim/riders.ts`). Ropes, arms and rails are in `src/render/dress/climbers.ts`, the moving parts are the files `cradle` and `glasslift`, and their light on the wall is in `src/render/climbers.ts`.
+
 ## Pigeons
 
 `src/content/roosts.ts` says where they feed, `src/sim/birds.ts` what they do, and `src/render/birds.ts` draws up to five flocks around you from two models, `pigeon` and `pigeonfly`. The graphics card beats the wings around x = 0.04 and nods the head, so a new model has to keep those places.

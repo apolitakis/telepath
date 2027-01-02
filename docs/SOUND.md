@@ -55,6 +55,10 @@ Loudness can't show a wrong note: the lead once played an A for every note, and 
 
 `src/audio/streets.ts` makes the six nearest cars on the road: air under them, wind with their speed, a motor that sings as it pulls away or brakes, and a horn if you stand in the way. While people may cross, a bird calls from the two masts next to you by turns, as in Japan, and twice as fast when time runs out. `npm run sounds -- street-` renders a corner through one turn of the lights and a walk in the road.
 
+## Walls
+
+`src/audio/hoists.ts` makes window washers' cradles and glass elevators near you: a winch, rubber on wet glass, a hum that climbs with the speed, and two bells when the elevator stops. `npm run sounds -- wall`
+
 ## Guns
 
 Shots, slides, bolts and cases are cut from real recordings, all free of conditions (CC0, see `docs/CREDITS.md`). A listening study found that people prefer recorded gunshots to synthesized ones ([paper](https://core.ac.uk/download/77040887.pdf)), and the old synthesized guns agreed with it. They live on in `src/listen/old-guns.ts`, for the listening page only.

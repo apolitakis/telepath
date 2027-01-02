@@ -55,15 +55,19 @@ def lighten(path, first, only=None):
     for i, image in enumerate(d.get('images', [])):
         now = Image.open(io.BytesIO(data[image['bufferView']]))
         kind = image.get('name', '-').split('-')[-1]
-        if image['mimeType'] in ('image/webp', 'image/avif') and now.mode == 'RGB' and kind in glb.AVIF and kind == (only or kind):
-            best = first.get(image['name'])
-            best = best.convert('RGB').resize(now.size) if best is not None else None
+        # Plants and the like came with pictures of their own names.
+        if kind not in glb.AVIF and not only:
+            kind = 'color'
+        if image['mimeType'] in ('image/webp', 'image/avif') and now.mode in ('RGB', 'RGBA') and kind in glb.AVIF and kind == (only or kind):
+            best = first.get(image.get('name'))
+            best = best.convert(now.mode).resize(now.size) if best is not None else None
             # A model that was changed after its last painting keeps what it has.
             own = best is not None and near(best, now) > 30
             # Packing what has been packed this way before would only add faults.
             if not own and (only or image['mimeType'] == 'image/avif'):
                 continue
-            small, form = glb.squeeze(best if own else now, kind, None)
+            # Some materials read all of a relief, so without an original it stays whole.
+            small, form = glb.squeeze(best if own else now, 'color' if kind == 'normal' and not own else kind, None)
             if len(small) < len(data[image['bufferView']]) * 0.9:
                 data[image['bufferView']] = small
                 image['mimeType'] = f'image/{form}'

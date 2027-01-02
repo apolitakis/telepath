@@ -433,6 +433,17 @@ Unproven until Alex plays: whether waiting at the curb looks alive or only looks
 |---|---|---|
 | Pigeons | Flocks feed at trash bags, in squares and on roofs. Walk, and they step aside. Run, drop from the sky or fire, and all of them go up at once, and a guard within 13 meters hears it | **Keep.** It's the one thing in the street that tells you how loud you are before anybody shoots. It also works for you: a stone's throw of fear, and the guard looks the other way |
 | A flock has one mind | The strange one: a mind split over twelve small heads. Listen and you see the street from above in twelve pieces | Waiting. It needs a target that isn't a person, and the powers only know people |
-| Window washers on a gondola | Two people on a rope, 80 meters up, who see everything | Later |
+| Window washers on a gondola | Two people on a rope, 80 meters up, who see everything | **Built** in the next round |
 
 Unproven until Alex plays: whether they're a joy or only in the way when you sneak
+
+## Round 29: what is there for whoever flies?
+
+The city is busiest at the curb, and Alex likes to fly. Between the third floor and the roofs nothing happens but cars.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Window washers | Two people in a cradle on ropes, one storey every 46 seconds. Land beside them, listen, or make them forget why they're up there. Nobody sees you but them | **Keep.** People you can only meet if you fly or climb |
+| Glass elevators | They climb the outside of towers with people who look at the city. Ride one on its roof up to 130 meters, or jump off at the top with its speed | **Keep.** The quiet way up for whoever is out of breath for flying |
+| Somebody on a ledge | The strange one: a person outside a window who won't come in, and only you can hear why | Not now. It's a story that deserves its own evening, and a sandbox would make a toy of it |
+

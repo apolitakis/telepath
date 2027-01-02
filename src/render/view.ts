@@ -48,6 +48,7 @@ import { Craters, type Ground } from './craters.ts';
 import { Doors, glassMesh, glassTint } from './props.ts';
 import { Vehicles } from './vehicles.ts';
 import { Wake } from './wake.ts';
+import { dull, Waking } from './waking.ts';
 import { seaMesh, skyMesh } from './sky.ts';
 import { Thoughts } from './thoughts.ts';
 import { Tokens, TOKENS } from './keepsakes.ts';
@@ -149,6 +150,10 @@ export class View {
   readonly trials = new Trials(this.sparks);
   private readonly tokens = new Tokens(this.sparks, this.trials);
   private readonly wake = new Wake(this.sparks);
+  /** How much of the city's neon has its color back. */
+  readonly neon = new Waking();
+  /** How much was asleep in the pictures that windows and puddles mirror. */
+  private dulled = 0;
   /** The stands of the place you are in. */
   stands: Stands;
   private readonly places = new Map<Place['boxes'], Stands>();
@@ -344,14 +349,16 @@ export class View {
   }
   private remember(): void {
     this.echoed.copy(this.light());
+    this.dulled = dull.value.x;
     this.echo = 99;
   }
   /** What windows and puddles mirror is a picture. When the light has become another, it's taken again, one side in each frame. */
   private keepUp(stage: Stage): void {
     if (this.echo > 11) {
       const now = this.light();
-      if (now.clone().sub(this.echoed).length() < 0.02 + now.length() * 0.07) return;
+      if (now.clone().sub(this.echoed).length() < 0.02 + now.length() * 0.07 && Math.abs(dull.value.x - this.dulled) < 0.05) return;
       this.echoed.copy(now);
+      this.dulled = dull.value.x;
       this.sun.forget();
       stage.lots?.forget();
       this.echo = 0;
@@ -528,6 +535,7 @@ export class View {
     const dim = (lots?.lit(this.camera.position) ? 0.37 : this.sun.brightness(eyes.x, eyes.y, eyes.z)) * (1 - day * (1 - lamps)) + this.hours.brightness(eyes.x, eyes.y, eyes.z);
     const want = Math.max(this.eyes * 1.45 * (1 - day) + 1.15 * day, Math.min(this.night ? 2.6 : 1.9, this.eyes / Math.max(this.night ? 0.08 : 0.12, dim)));
     const passed = Math.max(0, Math.min(0.1, seconds - this.seconds));
+    this.neon.update(passed, seconds, this.seconds < 0 || this.stale);
     this.open += (want - this.open) * (this.seconds < 0 ? 1 : 1 - Math.exp(-passed * quick * 2.2));
     this.seconds = seconds;
     const me = world.player;

@@ -21,6 +21,7 @@ import { RIPPLES, rings } from './ripples.ts';
 import { Rooms } from './rooms/index.ts';
 import { steam } from './street-life.ts';
 import { Traffic } from './traffic.ts';
+import { ownOf } from './waking.ts';
 
 /** Everything past the block: a black canal, its far bank, towers on every side and the lit smog over them. */
 export class NightCity {
@@ -54,7 +55,7 @@ export class NightCity {
   constructor(renderer: WebGLRenderer, area: Area) {
     this.canal = area.canal;
     // Signs color the towers they hang on. What shines in a shop or under the street doesn't get up there.
-    const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power)), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5))];
+    const glows = [...area.shines.filter((h) => h.way !== 'down' && h.at[1] > 5).map((h) => glowOf(h.at, h.size, h.color, h.power, h.seed === undefined ? undefined : ownOf(...h.at))), ...area.farSigns.map(([x, y, z, wide, high, , color]) => glowOf([x, y, z], [wide, high], color ?? 0xffffff, 2.5, ownOf(x, y, z)))];
     const away = (x: number, z: number): number => Math.hypot(x - area.middle[0], z - area.middle[1]);
     const around = area.mile ? mile() : null;
     const towers = around ? [...area.towers, ...around.houses.flatMap((h) => h.tower ?? [])] : area.towers;

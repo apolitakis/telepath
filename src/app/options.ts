@@ -36,6 +36,8 @@ export interface Options {
   found: string;
   /** Somebody calls at once: an id in src/content/story.ts. Nothing is saved then. */
   call: string;
+  /** How far you are in the game as far as the city's neon knows, 0 to 1, or null for how far you really are. */
+  progress: number | null;
   seed: string;
   set: Record<string, number>;
 }
@@ -68,6 +70,7 @@ export function readOptions(query: string): Options {
     mute: flag('mute'),
     found: take('found') ?? '',
     call: take('call') ?? '',
+    progress: ((p) => (p === undefined ? null : Number(p)))(take('progress')),
     seed: take('seed') ?? 'first',
     set: Object.fromEntries((take('set')?.split(',') ?? []).map((pair) => pair.split(':')).map(([name, to]) => [name, Number(to)])),
   };

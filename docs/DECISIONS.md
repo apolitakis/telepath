@@ -486,3 +486,10 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Where guards think you are isn't shown.** Alex: "more distracting than helpful right now I would remove for now". Last Known Position on the Gameplay tab brings it back, and `start: 1` at `known` in `src/app/settings.ts` does for everybody
 - **Flight tops out at 72 m/s instead of 55,** at Tempo 20, and level 10 stays at 34. Alex, 2 January 2027: "flying top speed could also stand to be a little higher (but scale with power that you build up over the course of the game)". Past 34 a turn grips better, the view widens and the wind gets louder
 - **A Platinum medal per time trial,** for upgraded flight. Gold is measured at level 10 and gets easy with more Tempo, which is the reward, so those who have grown need a goal too. Flying everyone at the same speed would have taken away what they earned
+
+**Neon that wakes up with progress,** 2027-01-02. Alex: "start neon on the buildings desaturated and randomly re-saturate them as progress grows". How it works: The neon wakes up in `docs/GROWTH.md`
+
+- **Progress counts levels, not Keepsakes.** By number of Keepsakes, Flight would come at a tenth of the way and the city would still be gray. By levels every find shows at the start, and the last color comes with the last level. Undo in `progress` in `src/sim/growth.ts`
+- **Each sign wakes whole.** Half a color on all of them would be a slider. One red sign in a white street is a find
+- **The big screens stay in color from the start.** The Registry bought everybody's, and its screens are where it went. Undo: `wake` in `growScreen` in `src/lab/art/grow/boards.ts`
+- **Nobody is told,** as Alex wants. Only the debug menu has a switch, City Neon

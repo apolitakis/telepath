@@ -23,6 +23,7 @@ import { MANNERS } from '../render/sparks.ts';
 import { h } from '../ui/dom.ts';
 import { fit, ui } from '../ui/fit.ts';
 import { Sound } from '../audio/index.ts';
+import { DUEL } from '../content/duel.ts';
 import { mindAhead } from '../sim/spike.ts';
 import { fighting, LAST, SLIPS } from '../sim/rival.ts';
 import { demoPanel } from '../ui/demo.ts';
@@ -264,7 +265,11 @@ if (!options.mute) sound.load();
 const heardCalls = options.call ? { ids: [] as string[], add(id: string) { this.ids.push(id); }, startOver() { this.ids.length = 0; } } : new Keepsakes('telepath.story', 'play/story');
 const story = new Story(heardCalls, lasting);
 const duel = new Duel(story);
-story.onOver = (call) => duel.over(world, call);
+story.onOver = (call) => {
+  duel.over(world, call);
+  // Mako sends you the way.
+  if (call === 'meet') map.mark ??= { x: DUEL.x, z: DUEL.z };
+};
 if (settings.calls > 0) caller.load();
 controls.yaw = world.player.yaw;
 controls.pitch = (options.at?.[4] ?? 0) * radians;
@@ -447,7 +452,12 @@ function tick(from: InputFrame): void {
   foundSome();
   if (where === 'crossing' && !demo.on && !lesson.plan && !racing(world)) {
     duel.tick(world, settings.calls > 0);
-    if (world.happened.some((e) => e.what === 'slip')) signal.jolt(1);
+    for (const { what } of world.happened) {
+      if (what === 'slip') signal.jolt(1);
+      else if (what === 'parry') first('parry', 'Mako blocks most damage until their Focus runs out', 3.6);
+      else if (what === 'broken') first('broken', 'Attack interrupted. Hit Mako while their hands light up', 3.2);
+      else if (what === 'spentout') first('spentout', 'Mako is out of Focus. Attack now', 2.8);
+    }
   }
   if (callable() || duel.on(world)) story.tick(world, tension() === 0, duel.on(world));
   if (world.player.gone) {
@@ -797,7 +807,7 @@ function restart(): void {
   const wasOut = world.player.gone, fought = duel.on(world) && world.rival!.state !== 'waits';
   world = fresh(world);
   if (fought) duel.resume(world);
-  else story.lent = false;
+  else duel.reset();
   finds.reset();
   story.reset(wasOut);
   known = false;

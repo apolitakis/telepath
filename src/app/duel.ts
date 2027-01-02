@@ -1,5 +1,5 @@
 import { DUEL, MAKO, WORLDS } from '../content/duel.ts';
-import { challenge, fighting, LAST, letGoOf, meetRival, openTo, type Move, type Rival } from '../sim/rival.ts';
+import { challenge, fighting, letGoOf, meetRival, openTo, type Move, type Rival } from '../sim/rival.ts';
 import { DT } from '../sim/player.ts';
 import type { World } from '../sim/world.ts';
 import type { Story } from './story.ts';
@@ -21,7 +21,9 @@ export class Duel {
   private readonly told = new Set<string>();
   /** Seconds until Mako comes at you without another word, or until something else is said. */
   private soon = 0;
-  private then: (() => void) | null = null;
+  private next: (() => void) | null = null;
+  /** It's over, and nobody comes back to this roof while you are still on it. */
+  private done = false;
   private readonly story: Story;
 
   constructor(story: Story) {
@@ -36,7 +38,7 @@ export class Duel {
 
   /** Where to go, once Mako has called and until it is over. */
   get place(): { x: number; y: number; z: number } | null {
-    return this.story.knows('meet') && !this.story.knows('beaten') ? DUEL : null;
+    return this.story.knows('meet') && !this.said('beaten') ? DUEL : null;
   }
 
   /** What time it is in the world you are in, or null for the clock's. */
@@ -56,8 +58,7 @@ export class Duel {
   /** At once, from any place: the roof, and Mako on it. The first time Mako talks before. */
   start(w: World, world: number): void {
     this.world = world;
-    this.told.clear();
-    this.then = null;
+    this.reset();
     this.story.lent = true;
     this.stand(w);
     meetRival(w, DUEL, MAKO, world);
@@ -66,6 +67,13 @@ export class Duel {
       this.told.add('reveal');
       this.again(w, 1);
     }
+  }
+
+  /** Back to the story as it is. */
+  reset(): void {
+    this.told.clear();
+    this.next = null;
+    this.done = this.story.lent = false;
   }
 
   /** You were knocked out in the middle of it, and this is the world after. */
@@ -91,20 +99,21 @@ export class Duel {
     this.wait(seconds, () => challenge(w));
   }
 
-  private wait(seconds: number, then: () => void): void {
-    [this.soon, this.then] = [seconds, then];
+  private wait(seconds: number, next: () => void): void {
+    [this.soon, this.next] = [seconds, next];
   }
 
   /** After each tick. `talks` is whether calls are on at all, and without them it goes by the clock. */
   tick(w: World, talks: boolean): void {
     const { story } = this, r = w.rival;
-    if (this.then && (this.soon -= DT) <= 0) {
-      const { then } = this;
-      this.then = null;
-      then();
+    if (this.next && (this.soon -= DT) <= 0) {
+      const { next } = this;
+      this.next = null;
+      next();
     }
+    if (off(w) > NEAR + 20) this.done = false;
     if (!r || r.state === 'gone') {
-      if (this.place && !w.player.gone && off(w) < NEAR && r?.world !== LAST + 1) meetRival(w, DUEL, MAKO, this.world);
+      if (this.place && !this.done && !w.player.gone && off(w) < NEAR) meetRival(w, DUEL, MAKO, this.world);
     } else if (r.state === 'waits') this.meets(w, r, talks);
     for (const e of w.happened) {
       if (e.what === 'rival') {
@@ -126,6 +135,7 @@ export class Duel {
       else if (e.what === 'clash') story.cue('duel-clash');
       else if (e.what === 'slip') {
         this.world = 0;
+        this.done = true;
         this.wait(4, () => story.cue('after'));
       }
     }
@@ -139,9 +149,9 @@ export class Duel {
       return;
     }
     if (this.said('reveal')) {
-      if (here(w) && !this.then) this.again(w, 1.6);
+      if (here(w) && !this.next) this.again(w, 1.6);
     } else if (!talks) {
-      if (here(w) && !this.then) this.wait(2.5, () => challenge(w));
+      if (here(w) && !this.next) this.wait(2.5, () => challenge(w));
     } else if (!this.said('warning')) {
       if (off(w) < WARNS && w.player.y > DUEL.y - 30) story.cue('warning');
     } else if (here(w)) story.cue('reveal');
@@ -150,7 +160,10 @@ export class Duel {
   /** Somebody has said everything. */
   over(w: World, call: string): void {
     this.told.add(call);
-    if (call === 'after') this.story.lent = false;
+    if (call === 'after' && this.story.lent) {
+      this.reset();
+      this.done = true;
+    }
     if (call === 'reveal') challenge(w);
     else if (call === 'beaten') letGoOf(w);
   }

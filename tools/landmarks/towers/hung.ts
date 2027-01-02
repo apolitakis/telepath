@@ -39,7 +39,7 @@ function masts(m: Mason): void {
         m.use('metal', 0x8b959b, { dirt: 0.28 });
         for (const dx of [-R, R]) for (const dz of [-R, R]) {
           m.tube([[x + dx, 0, z + dz], [x + dx, top, z + dz]], (t) => 0.62 - t * 0.24, 20, 0, true);
-          m.spin([[0.9, 0], [0.9, 0.5], [0.72, 0.6], [0.62, 0.6]].toReversed() as [number, number][], x + dx, 0, z + dz, 24);
+          m.lathe([[0.9, 0], [0.9, 0.5], [0.72, 0.6], [0.62, 0.6]], x + dx, 0, z + dz, 24);
         }
         for (let y = HALL; y < top; y += FLOOR) for (const s of [-R, R]) {
           m.use('metal', 0x7d878d, { dirt: 0.28 });
@@ -65,7 +65,7 @@ function trusses(m: Mason): void {
           for (const s of [-1, 1]) {
             m.beam([s * (MAST + 1.5), y + DEEP - 0.6, q], [s * EDGE, y + 0.5, q], 0.5, 0.95).beam([s * (MAST - 1.5), y + DEEP - 0.6, q], [s * 0.6, y + 0.5, q], 0.5, 0.95);
             // Round joints where the forces meet.
-            for (const [jx, jy, r] of [[s * EDGE, y + 0.3, 0.75], [s * (MAST + 1.9), y + DEEP - 0.5, 0.85], [s * (MAST - 1.9), y + DEEP - 0.5, 0.85]]) m.put(jx, jy, q, 0, () => m.spin([[0.01, -0.36], [r, -0.36], [r + 0.04, -0.3], [r + 0.04, 0.3], [r, 0.36], [0.01, 0.36]], 0, 0, 0, 24), 90);
+            for (const [jx, jy, r] of [[s * EDGE, y + 0.3, 0.75], [s * (MAST + 1.9), y + DEEP - 0.5, 0.85], [s * (MAST - 1.9), y + DEEP - 0.5, 0.85]]) m.put(jx, jy, q, 0, () => m.lathe([[0.01, -0.36], [r, -0.36], [r + 0.04, -0.3], [r + 0.04, 0.3], [r, 0.36], [0.01, 0.36]], 0, 0, 0, 24), 90);
           }
           const out = dz > 0 ? 1 : -1;
           if (row === 0 ? dz < 0 : row === 3 ? dz > 0 : TOPS[row - 1] !== TOPS[row] && y >= Math.min(TOPS[row - 1], TOPS[row]) && (TOPS[row] > TOPS[row - 1] ? dz < 0 : dz > 0)) {
@@ -74,7 +74,7 @@ function trusses(m: Mason): void {
             m.light(RED, 2.6, 2).box(-EDGE, y - 0.1, q + out * 0.27 - 0.02, EDGE, y + 0.02, q + out * 0.27 + 0.02, 0);
           }
           m.use('metal', 0x9ba5ab, { dirt: 0.25 });
-          m.put(0, y + 0.3, q, 0, () => m.spin([[0.01, -0.36], [0.8, -0.36], [0.84, -0.3], [0.84, 0.3], [0.8, 0.36], [0.01, 0.36]], 0, 0, 0, 24), 90);
+          m.put(0, y + 0.3, q, 0, () => m.lathe([[0.01, -0.36], [0.8, -0.36], [0.84, -0.3], [0.84, 0.3], [0.8, 0.36], [0.01, 0.36]], 0, 0, 0, 24), 90);
           m.box(-EDGE, y - 0.35, q - 0.25, EDGE, y + 0.35, q + 0.25, 0.03);
           // What hangs from it: one rod at each end and one in the middle.
           const low = y === TRUSS[0] ? HALL : y - 32 + DEEP;
@@ -251,7 +251,7 @@ function sides(m: Mason): void {
     m.use('steel', 0x50585e, { dirt: 0.4 });
     for (const z of [-1.95, 0, 1.95]) m.box(4.58, 0.3, z - 0.03, 4.64, 3.7, z + 0.03, 0.005);
     for (let i = 0; i < 9; i++) m.box(4.56, 0.7 + i * 0.16, -1.7, 4.66, 0.76 + i * 0.16, -0.25, 0.004);
-    m.use('painted', 0x2a2d30, { dirt: 0.4 }).spin([[0.01, 0.02], [0.5, 0.02], [0.55, 0], [0.55, -0.06]], 0, 0, 0, 4);
+    m.use('painted', 0x2a2d30, { dirt: 0.4 }).lathe([[0.01, 0.02], [0.5, 0.02], [0.55, 0], [0.55, -0.06]], 0, 0, 0, 4);
   }, () => m.use('metal', 0x868f95, { dirt: 0.4 }).box(0, 0.12, -2.9, 4.6, 3.88, 2.9, 0));
   TOPS.forEach((top, slab) => {
     const mid = (ROWS[slab] + ROWS[slab + 1]) / 2;
@@ -293,7 +293,7 @@ function roof(m: Mason): void {
     for (const x of [-0.5, 0.5]) { m.tube([at(0, x, 0), at(1, x, 0)], 0.07, 8).tube([at(0, x, 0.9), at(1, x, 0.9)], 0.07, 8); }
     for (let i = 0; i < n; i++) for (const x of [-0.5, 0.5]) { m.tube([at(i / n, x, 0), at((i + 1) / n, x, 0.9)], 0.035, 6, 0, false).tube([at(i / n, x, 0.9), at(i / n, x, 0)], 0.035, 6, 0, false); if (x < 0) m.tube([at(i / n, -0.5, 0.9), at(i / n, 0.5, 0.9)], 0.03, 5, 0, false).tube([at(i / n, -0.5, 0), at((i + 1) / n, 0.5, 0)], 0.03, 5, 0, false); }
     m.use('steel', 0x202224).tube([at(1, 0, 0), [0, 3.4, 11.5]], 0.015, 4).box(-0.12, 2.9, 11.38, 0.12, 3.4, 11.62, 0.03);
-    m.light(0xff2418, 6, 3, 'blink').spin([[0.01, 0.12], [0.12, 0], [0.01, -0.12]].toReversed() as [number, number][], 0, y1 + 0.7, z1, 10);
+    m.light(0xff2418, 6, 3, 'blink').lathe([[0.01, 0.12], [0.12, 0], [0.01, -0.12]], 0, y1 + 0.7, z1, 10);
   }, 'same');
   const rnd = dice(3);
   TOPS.forEach((top, slab) => {
@@ -306,12 +306,12 @@ function roof(m: Mason): void {
       for (const [x, z, w, d, h] of [[0, mid, 7, 8, 3.4], [-21, mid + 3, 5, 6, 2.4], [21, mid - 3, 5, 6, 2.8]]) {
         m.use('corrugated', 0x5c656b, { dirt: 0.4 }).box(x - w / 2, top, z - d / 2, x + w / 2, top + h, z + d / 2, 0.04, 'y');
         m.use('steel', 0x8b949a, { dirt: 0.3 }).box(x - w / 2 - 0.15, top + h, z - d / 2 - 0.15, x + w / 2 + 0.15, top + h + 0.18, z + d / 2 + 0.15, 0.03);
-        for (let i = 0; i < 2; i++) { m.use('painted', 0x2c2f32, { dirt: 0.3 }).spin([[0.85, 0], [0.85, 0.4], [0.78, 0.45], [0.74, 0.2], [0.01, 0.2]], x - w / 4 + (i * w) / 2, top + h + 0.18, z, 24); }
+        for (let i = 0; i < 2; i++) { m.use('painted', 0x2c2f32, { dirt: 0.3 }).lathe([[0.85, 0], [0.85, 0.4], [0.78, 0.45], [0.74, 0.2], [0.01, 0.2]], x - w / 4 + (i * w) / 2, top + h + 0.18, z, 24); }
         m.light(0xffdcae, 5, 20).box(x - 0.5, top + h - 0.5, z + d / 2, x + 0.5, top + h - 0.42, z + d / 2 + 0.12, 0);
       }
       for (let i = 0; i < 5; i++) { const x = -18 + rnd() * 34, z = z0 + 3 + rnd() * (z1 - z0 - 6); m.use('painted', 0x9a9c98, { dirt: 0.5 }).tube([[x, top + 0.35, z0 + 2], [x, top + 0.35, z], [x + 4, top + 0.35, z]], 0.13, 10, 0.4); }
       m.use('steel', 0x8b949a, { dirt: 0.3 }).tube([[3, top + 3.5, mid - 2], [3, top + 15, mid - 2]], (t) => 0.13 - 0.09 * t, 8);
-      m.light(0xff2418, 6, 3, 'blink').spin([[0.01, 0.14], [0.14, 0], [0.01, -0.14]].toReversed() as [number, number][], 3, top + 15.1, mid - 2, 10);
+      m.light(0xff2418, 6, 3, 'blink').lathe([[0.01, 0.14], [0.14, 0], [0.01, -0.14]], 3, top + 15.1, mid - 2, 10);
     });
     rail(m, rect(-EDGE + 0.3, z0 + 0.3, EDGE - 0.3, z1 - 0.3), top + 0.02, true, slab === 1 ? RED : 0xfff0e0);
   });
@@ -357,10 +357,10 @@ function ground(m: Mason): void {
     m.use('cloth', 0x8a1c1c, { dirt: 0.1 });
     for (let i = 0; i < 5; i++) m.box(-2.2 + i * 0.9, 1.95, 1.42, -1.38 + i * 0.9, 2.48, 1.44, 0.003);
     m.use('steel', 0xb8bcc0, { dirt: 0.1 });
-    for (const px of [-1.5, -0.6, 0.5]) m.spin([[0.01, 0], [0.24, 0], [0.26, 0.04], [0.26, 0.34], [0.24, 0.34], [0.22, 0.05], [0.01, 0.04]], px, 1, -0.55, 20);
+    for (const px of [-1.5, -0.6, 0.5]) m.lathe([[0.01, 0], [0.24, 0], [0.26, 0.04], [0.26, 0.34], [0.24, 0.34], [0.22, 0.05], [0.01, 0.04]], px, 1, -0.55, 20);
     m.use('paint', 0xe8e0d0, { dirt: 0, rough: 0.4 });
-    for (let i = 0; i < 5; i++) m.spin([[0.04, 0], [0.1, 0.04], [0.12, 0.09], [0.11, 0.09], [0.08, 0.04], [0.01, 0.03]], -1.8 + i * 0.86, 1.05, 0.55, 16);
-    for (let i = 0; i < 4; i++) { m.use('steel', 0x9a9ca0).tube([[-1.65 + i * 1.1, 0, 1.35], [-1.65 + i * 1.1, 0.66, 1.35]], 0.03, 8); m.use('leather', 0x8a2a20, { dirt: 0.1 }).spin([[0.01, 0.08], [0.17, 0.07], [0.19, 0.03], [0.17, 0], [0.01, 0]].toReversed() as [number, number][], -1.65 + i * 1.1, 0.66, 1.35, 20); }
+    for (let i = 0; i < 5; i++) m.lathe([[0.04, 0], [0.1, 0.04], [0.12, 0.09], [0.11, 0.09], [0.08, 0.04], [0.01, 0.03]], -1.8 + i * 0.86, 1.05, 0.55, 16);
+    for (let i = 0; i < 4; i++) { m.use('steel', 0x9a9ca0).tube([[-1.65 + i * 1.1, 0, 1.35], [-1.65 + i * 1.1, 0.66, 1.35]], 0.03, 8); m.use('leather', 0x8a2a20, { dirt: 0.1 }).lathe([[0.01, 0.08], [0.17, 0.07], [0.19, 0.03], [0.17, 0], [0.01, 0]], -1.65 + i * 1.1, 0.66, 1.35, 20); }
   }));
   for (const [who, px, pz, t] of [['passer', 20.6, 17.6, 90], ['courier', 3, 27, 200], ['clerk', -7, 12, 110], ['passer', 14, 36, 20], ['clerk', -17, 33, 160], ['cook', 24.1, 16.6, -90]] as const) m.place(who, px, 0, pz, t);
   m.place('clerk', -14, HALL, 4, 90);

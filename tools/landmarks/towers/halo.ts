@@ -271,7 +271,7 @@ function escalator(m: Mason): void {
   }, () => m.use('tread', 0x8c9094).box(0, -0.2, -0.66, 0.4, 0, 0.66, 0, 'xy'));
   const run = (0.4 * long) / (b[0] - a[0]);
   for (let s = 0; s < long - 1; s += run) { const [x, y, z] = p(s, 0, -1.22); m.copy('step', x, y, z); }
-  m.place('walker', ...p(long * 0.62, 0.1, -1.1), 90);
+  m.place('passer', ...p(long * 0.62, 0.1, -1.1), 90);
 }
 
 /** What is up there: water around the hole, a path with stones that glow, trees, and a house for tea. */
@@ -340,7 +340,7 @@ function garden(m: Mason): void {
     m.sign('step', -3, 0.7, 0, 180, 0.9);
     m.use('steel', 0x9aa0a4).box(-3.5, 0.45, 0.01, -2.5, 0.95, 0.04, 0.005);
   });
-  for (const [px, pz, t] of [[-7.5, 20.5, 200], [13.5, -17.5, 300], [-20.4, 3, 80]]) m.place(px > 0 ? 'passer' : 'walker', px, y + 0.02, pz, t);
+  for (const [px, pz, t] of [[-7.5, 20.5, 200], [13.5, -17.5, 300], [-20.4, 3, 80]]) m.place(px > 0 ? 'passer' : 'passer', px, y + 0.02, pz, t);
 }
 const upside = (x: number, y: number, z: number): Matrix4 => new Matrix4().makeRotationX(Math.PI).setPosition(x, y, z);
 
@@ -445,5 +445,5 @@ function ground(m: Mason): void {
     for (let i = 0; i < 14; i++) m.copy('grass', px + (rnd() - 0.5) * 1.8, 0.44, s * pz + (rnd() - 0.5) * 1.8, rnd() * 360, 0x5d7a3a);
   }
   for (const [px, pz, t] of [[-12, 7.5, 62], [12, 7.5, -62], [-12, -7.5, 118], [12, -7.5, -118]]) m.copy('street bench', px, 0, pz, t);
-  for (const [who, px, pz, t] of [['passer', 7, 29, 190], ['walker', -3.5, 24, 20], ['courier', 15.5, 14, 260], ['walker', -15, -3, 100], ['passer', 30, 27, 175]] as const) m.place(who, px, 0, pz, t);
+  for (const [who, px, pz, t] of [['passer', 7, 29, 190], ['passer', -3.5, 24, 20], ['courier', 15.5, 14, 260], ['passer', -15, -3, 100], ['passer', 30, 27, 175]] as const) m.place(who, px, 0, pz, t);
 }

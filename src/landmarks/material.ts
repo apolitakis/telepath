@@ -98,7 +98,7 @@ vec3 under(vec3 p, vec2 lean, float rough, float far) {
   float lod = rough * 7.5, r = exp2(lod); vec2 px = r / pixels; vec3 sum = vec3(0.0);
   // Turned by another angle in every pixel, so that bright lamps don't come back as a pattern of dots.
   float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  for (int i = 0; i < 8; i++) { float a = float(i) * 2.399963 + turn, d = sqrt((float(i) + 0.5) / 8.0) * 1.25; sum += min(textureLod(mirror, clamp(at + vec2(cos(a), sin(a) * 1.7) * d * px, 0.002, 0.998), lod).rgb, vec3(14.0)); }
+  for (int i = 0; i < 8; i++) { float a = float(i) * 2.399963 + turn, d = sqrt((float(i) + 0.5) / 8.0); sum += min(textureLod(mirror, clamp(at + vec2(cos(a), sin(a) * 1.7) * d * px, 0.002, 0.998), lod + 0.6).rgb, vec3(7.0)); }
   return sum * 0.125;
 }
 `;

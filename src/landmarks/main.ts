@@ -229,9 +229,10 @@ function step(seconds: number, passed: number): void {
   const want = new Vector3(h.x * c - h.z * s, 0, -h.x * s - h.z * c);
   if (mode === 'fly') { want.multiplyScalar(1); want.y = h.up + h.z * Math.sin(pitch); const flat = Math.cos(pitch); want.x = h.x * c - h.z * s * flat; want.z = -h.x * s - h.z * c * flat; }
   speed.lerp(want.multiplyScalar(fast), 1 - Math.exp(-seconds * (mode === 'fly' ? 5 : 11)));
-  if (mode === 'walk') walker.step(seconds, speed.x, speed.z, h.jump, stage.now!.ground, camera.position);
+  // A slow machine still walks at the right pace, in small steps.
+  if (mode === 'walk') for (let left = passed; left > 1e-4; left -= 0.05) walker.step(Math.min(0.05, left), speed.x, speed.z, h.jump, stage.now!.ground, camera.position);
   else {
-    camera.position.addScaledVector(speed, seconds);
+    camera.position.addScaledVector(speed, passed);
     const [x, z] = l().at, p = camera.position;
     p.set(Math.max(x - 420, Math.min(x + 420, p.x)), Math.max(1.2, Math.min(460, p.y)), Math.max(z - 420, Math.min(z + 420, p.z)));
   }
@@ -265,6 +266,8 @@ function frame(now: number): void {
 /** For the tools that take pictures. */
 const look = async (id: string, v: number | View): Promise<void> => {
   at = LANDMARKS.findIndex((q) => q.id === id);
+  mode = 'look';
+  view = -1;
   await stage.visit(l());
   stand(typeof v === 'number' ? l().views[v] : v);
   await stage.now!.fill();

@@ -188,7 +188,8 @@ export class Standing {
     if (this.asked) return;
     this.asked = true;
     for (const p of this.about.people) {
-      const who = await bring(p.who, this.uniforms, vec(p.at).add(this.group.position), p.turn, this.people.length);
+      const who = await bring(p.who, this.uniforms, vec(p.at).add(this.group.position), p.turn, this.people.length).catch((e: unknown) => { console.warn(`Nobody came for ${p.who}`, e); return null; });
+      if (!who) continue;
       this.people.push(who);
       this.group.parent?.add(who.group);
     }

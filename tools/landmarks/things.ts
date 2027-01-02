@@ -164,7 +164,7 @@ export function hasDesk(m: Mason, name: string, reach = 42): void {
     m.box(-0.24, 0.742, -0.24, 0.2, 0.757, -0.1, 0.003).box(0.27, 0.742, -0.2, 0.33, 0.765, -0.1, 0.01);
     m.use('paint', 0xe8e6e0, { dirt: 0 });
     m.put(-0.66, 0.742, -0.12, 12, () => m.box(-0.1, 0, -0.14, 0.1, 0.02, 0.14, 0.001));
-    m.use('paint', 0xb03828, { dirt: 0, rough: 0.5 }).spin([[0.036, 0.09], [0.04, 0.09], [0.04, 0], [0.01, 0]].toReversed() as [number, number][], 0.62, 0.742, -0.1, 12);
+    m.use('paint', 0xb03828, { dirt: 0, rough: 0.5 }).lathe([[0.036, 0.09], [0.04, 0.09], [0.04, 0], [0.01, 0]], 0.62, 0.742, -0.1, 12);
     chair(m, 0, -0.75, 0);
   }, () => { m.use('veneer', 0xb08858).box(-0.9, 0.68, -0.4, 0.9, 0.74, 0.4, 0); m.use('paint', 0xd8d8d6).box(-0.84, 0, 0.3, 0.84, 0.68, 0.35, 0); m.use('painted', 0x141518).box(-0.6, 0.88, 0.1, 0.6, 1.24, 0.13, 0).box(-0.25, 0.3, -1, 0.25, 0.95, -0.6, 0.03); });
 }
@@ -182,7 +182,7 @@ export function chair(m: Mason, x: number, z: number, turn: number): void {
 export function hasPot(m: Mason, name: string, seed: number, high = 1.5, pot = 0x6a6c6e): void {
   const grow = (n: number, k: number) => (): void => {
     const rnd = dice(seed);
-    m.use('concrete', pot, { dirt: 0.05 }).spin([[0.17, 0], [0.22, 0.04], [0.26, 0.44], [0.235, 0.44], [0.22, 0.38], [0.01, 0.38]], 0, 0, 0, k > 1 ? 8 : 24);
+    m.use('concrete', pot, { dirt: 0.05 }).lathe([[0.17, 0], [0.22, 0.04], [0.26, 0.44], [0.235, 0.44], [0.22, 0.38], [0.01, 0.38]], 0, 0, 0, k > 1 ? 8 : 24);
     m.use('soil', 0x3a2e24, { dirt: 0 }).plate(circle(0.22, 12), 0.385);
     for (let i = 0; i < 5; i++) { const a = rnd() * 6.28; m.use('planks', 0x5a5038, { dirt: 0 }).tube([[Math.sin(a) * 0.05, 0.38, Math.cos(a) * 0.05], [Math.sin(a) * 0.16, 0.38 + high * 0.42, Math.cos(a) * 0.16]], 0.012, 5); }
     m.use('paint', 0xffffff, { kind: 'leaf', dirt: 0 });

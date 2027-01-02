@@ -481,6 +481,12 @@ export class Mason {
     for (let i = 1; i < rows.length; i++) for (let k = 0; k < sides; k++) this.face(rows[i - 1][k], rows[i - 1][k + 1], rows[i][k + 1], rows[i][k]);
     return this;
   }
+  /** A solid turned on a lathe, whichever way its outline was written: it's always seen from outside. */
+  lathe(profile: readonly (readonly [r: number, h: number])[], x: number, y: number, z: number, sides = 24): this {
+    let round = 0;
+    for (let i = 1; i < profile.length; i++) round += ((profile[i][0] + profile[i - 1][0]) / 2) * (profile[i][1] - profile[i - 1][1]);
+    return this.spin(round < 0 ? profile.toReversed() : profile, x, y, z, sides);
+  }
   /** The same with sharp edges between its rings. */
   turned(profile: readonly (readonly [r: number, h: number])[], x: number, y: number, z: number, sides = 24): this {
     for (let i = 1; i < profile.length; i++) this.spin([profile[i - 1], profile[i]], x, y, z, sides);

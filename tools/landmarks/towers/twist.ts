@@ -160,7 +160,7 @@ function hall(m: Mason): void {
     m.section('fins', 500, 1, () => { const l = Math.hypot(...p); m.use('steel', 0xaab2b8, { dirt: 0.08 }).beam([p[0] * (1 - 0.25 / l), 0, p[1] * (1 - 0.25 / l)], [p1[0] * (1 - 0.25 / l), HALL, p1[1] * (1 - 0.25 / l)], 0.05, 0.34, 0, 0.004); for (const y of [3.2, HALL / 2]) { const [u, v] = [mix(p, p1, y / HALL), mix(q, q1, y / HALL)]; m.beam(at(u, y), at(v, y), 0.06, 0.08, 0, 0); } });
   }
   const t = turn(HALL);
-  m.part('spot', 200, () => { m.use('steel', 0xd0d4d8, { dirt: 0 }).spin([[0.16, 0], [0.19, 0], [0.19, 0.03]].toReversed() as [number, number][], 0, -0.03, 0, 20); m.light(0xfff2e2, 12, 90).quad([-0.11, -0.01, -0.11], [0.11, -0.01, -0.11], [0.11, -0.01, 0.11], [-0.11, -0.01, 0.11]); }, 'same');
+  m.part('spot', 200, () => { m.use('steel', 0xd0d4d8, { dirt: 0 }).lathe([[0.16, 0], [0.19, 0], [0.19, 0.03]], 0, -0.03, 0, 20); m.light(0xfff2e2, 12, 90).quad([-0.11, -0.01, -0.11], [0.11, -0.01, -0.11], [0.11, -0.01, 0.11], [-0.11, -0.01, 0.11]); }, 'same');
   for (const s of [1, -1]) m.put(Math.cos(t) * s * 17, 0, -Math.sin(t) * s * 17, (t * 180) / Math.PI + (s > 0 ? -90 : 90), () => {
     // Here -z looks back at the outer wall and +z at the pool.
     m.section('hall', 260, 0.6, () => {
@@ -186,12 +186,12 @@ function hall(m: Mason): void {
 function top(m: Mason): void {
   m.section('top', 1e9, 1.6, () => {
     const edge = Array.from({ length: 73 }, (_, i) => (i / 72) * Math.PI * 2);
-    for (const s of [1, -1]) { const h = half(TOP, s), line = [...h.outer, ...h.inner.slice(1, -1).toReversed()]; m.use('paving', 0x6c7074, { kind: 'wet', dirt: 0.25 }).plate(line, TOP + 0.1).plate(line.toReversed(), TOP + 0.1); const d: P2 = [Math.cos(turn(TOP)) * s * 13, -Math.sin(turn(TOP)) * s * 13]; m.use('steel', 0x70787e, { dirt: 0.3 }).put(d[0], TOP, d[1], (turn(TOP) * 180) / Math.PI, () => { m.box(-3, 0, -7, 3, 3.4, 7, 0.06, 'y'); for (const z of [-4, 0, 4]) m.use('painted', 0x2c2f32, { dirt: 0.3 }).spin([[1.2, 0], [1.2, 0.5], [1.1, 0.55], [1.05, 0.3], [0.01, 0.3]], 0, 3.4, z, 24); }); }
+    for (const s of [1, -1]) { const h = half(TOP, s), line = [...h.outer, ...h.inner.slice(1, -1).toReversed()]; m.use('paving', 0x6c7074, { kind: 'wet', dirt: 0.25 }).plate(line, TOP + 0.1).plate(line.toReversed(), TOP + 0.1); const d: P2 = [Math.cos(turn(TOP)) * s * 13, -Math.sin(turn(TOP)) * s * 13]; m.use('steel', 0x70787e, { dirt: 0.3 }).put(d[0], TOP, d[1], (turn(TOP) * 180) / Math.PI, () => { m.box(-3, 0, -7, 3, 3.4, 7, 0.06, 'y'); for (const z of [-4, 0, 4]) m.use('painted', 0x2c2f32, { dirt: 0.3 }).lathe([[1.2, 0], [1.2, 0.5], [1.1, 0.55], [1.05, 0.3], [0.01, 0.3]], 0, 3.4, z, 24); }); }
     m.use('steel', 0x9aa4aa, { dirt: 0.12 });
     for (let i = 0; i < 72; i++) { const p = skin(edge[i], TOP), q = skin(edge[i] + 0.05, TOP + 8); m.beam(at(p, TOP - 0.3), at(q, TOP + 6 + 3 * Math.sin(edge[i] - 0.4)), 0.09, 0.3, 0, 0); }
     for (const [dy, r] of [[2, 0.07], [4, 0.07]]) m.tube(edge.map((a) => at(skin(a + dy * 0.006, TOP + dy), TOP + dy)), r, 6);
     m.light(COOL, 3, 6).tube(edge.map((a) => at(skin(a, TOP), TOP + 6 + 3 * Math.sin(a - 0.4))), 0.13, 6);
-    m.light(0xff2418, 6, 3, 'blink'); for (const a of [0.9, 4]) m.spin([[0.01, 0.2], [0.2, 0], [0.01, -0.2]].toReversed() as [number, number][], skin(a, TOP)[0], TOP + 6.5 + 3 * Math.sin(a - 0.4), skin(a, TOP)[1], 10);
+    m.light(0xff2418, 6, 3, 'blink'); for (const a of [0.9, 4]) m.lathe([[0.01, 0.2], [0.2, 0], [0.01, -0.2]], skin(a, TOP)[0], TOP + 6.5 + 3 * Math.sin(a - 0.4), skin(a, TOP)[1], 10);
   });
   m.section('signs', 1e9, 3, () => { const p = skin(0.0, 24); m.sign('twist-name', p[0], HALL + 4, p[1] + 2.2, 0, 9, 3); m.use('steel', 0x6c757b).box(-4.4, HALL + 3.9, p[1] + 1.2, -4.2, HALL + 4.1, p[1] + 2.1, 0).box(4.2, HALL + 3.9, p[1] + 1.2, 4.4, HALL + 4.1, p[1] + 2.1, 0); });
 }

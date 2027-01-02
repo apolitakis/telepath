@@ -47,7 +47,7 @@ function parts(m: Mason): void {
   // A wheel cap with wings, from the days of cars with petrol.
   m.part('cap', 240, () => {
     m.use('steel', 0xd0d4d6, { dirt: 0.12, rough: 0.5 });
-    m.put(0, 0, 0, 0, () => m.spin([[0.01, 0.34], [0.22, 0.32], [0.3, 0.2], [0.62, 0.22], [0.7, 0.1], [0.98, 0.12], [1.05, 0]].toReversed() as [number, number][], 0, 0, 0, 30), 90);
+    m.put(0, 0, 0, 0, () => m.lathe([[0.01, 0.34], [0.22, 0.32], [0.3, 0.2], [0.62, 0.22], [0.7, 0.1], [0.98, 0.12], [1.05, 0]], 0, 0, 0, 30), 90);
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) m.beam([s * 1, 0.5 - i * 0.28, 0.06], [s * (2.7 - i * 0.35), 0.72 - i * 0.3, 0.06], 0.14, 0.2);
   }, () => m.use('steel', 0xd0d4d6).box(-0.9, -0.9, 0, 0.9, 0.9, 0.2, 0));
   m.part('eagle', 420, () => eagle(m), 'same');
@@ -57,13 +57,13 @@ function parts(m: Mason): void {
     m.use('paint', GOLD, { dirt: 0, metal: 0.9, rough: 0.5 }).sheet(26, 1, (s, t) => { const a = -2.1 + s * 4.2; return [Math.sin(a) * 0.56, 0.05 + t * 0.05, -Math.cos(a) * 0.54]; }, true);
   }, () => m.use('leather', 0xffffff).box(-0.5, 0.05, -0.5, 0.5, 0.8, 0.4, 0));
   m.part('table', 60, () => {
-    m.use('marble', 0x24221f, { dirt: 0 }).spin([[0.01, 0.7], [0.44, 0.7], [0.45, 0.715], [0.44, 0.73], [0.01, 0.73]], 0, 0, 0, 32);
-    m.use('paint', GOLD, { dirt: 0, metal: 0.9, rough: 0.45 }).spin([[0.28, 0], [0.28, 0.02], [0.05, 0.05], [0.04, 0.64], [0.16, 0.7]].toReversed() as [number, number][], 0, 0, 0, 24);
-    m.spin([[0.05, 0.73], [0.05, 0.745], [0.012, 0.755], [0.012, 0.94]].toReversed() as [number, number][], 0.12, 0, 0, 14);
-    m.light(0xffbe74, 3, 22).spin([[0.095, 0.9], [0.05, 1.03]].toReversed() as [number, number][], 0.12, 0, 0, 18).spin([[0.05, 1.03], [0.095, 0.9]].toReversed() as [number, number][], 0.12, 0, 0, 18);
-    for (const [x, z] of [[-0.16, 0.14], [-0.1, -0.2]]) { m.pane([x - 0.03, 0.8, z], [x + 0.03, 0.8, z], [x + 0.04, 0.9, z], [x - 0.04, 0.9, z]); m.use('paint', 0xd8d4c8, { dirt: 0, rough: 0.2 }).spin([[0.03, 0.73], [0.03, 0.735], [0.004, 0.74], [0.004, 0.8]].toReversed() as [number, number][], x, 0, z, 12).spin([[0.01, 0.8], [0.032, 0.83]], x, 0, z, 12); }
+    m.use('marble', 0x24221f, { dirt: 0 }).lathe([[0.01, 0.7], [0.44, 0.7], [0.45, 0.715], [0.44, 0.73], [0.01, 0.73]], 0, 0, 0, 32);
+    m.use('paint', GOLD, { dirt: 0, metal: 0.9, rough: 0.45 }).lathe([[0.28, 0], [0.28, 0.02], [0.05, 0.05], [0.04, 0.64], [0.16, 0.7]], 0, 0, 0, 24);
+    m.lathe([[0.05, 0.73], [0.05, 0.745], [0.012, 0.755], [0.012, 0.94]], 0.12, 0, 0, 14);
+    m.light(0xffbe74, 3, 22).lathe([[0.095, 0.9], [0.05, 1.03]], 0.12, 0, 0, 18).spin([[0.05, 1.03], [0.095, 0.9]], 0.12, 0, 0, 18);
+    for (const [x, z] of [[-0.16, 0.14], [-0.1, -0.2]]) { m.pane([x - 0.03, 0.8, z], [x + 0.03, 0.8, z], [x + 0.04, 0.9, z], [x - 0.04, 0.9, z]); m.use('paint', 0xd8d4c8, { dirt: 0, rough: 0.2 }).lathe([[0.03, 0.73], [0.03, 0.735], [0.004, 0.74], [0.004, 0.8]], x, 0, z, 12).lathe([[0.01, 0.8], [0.032, 0.83]], x, 0, z, 12); }
   }, 'same');
-  m.part('stool', 60, () => { m.use('paint', GOLD, { dirt: 0, metal: 0.9, rough: 0.45 }).spin([[0.2, 0], [0.2, 0.02], [0.03, 0.04], [0.03, 0.66], [0.17, 0.68]].toReversed() as [number, number][], 0, 0, 0, 20); m.spin([[0.17, 0.25], [0.18, 0.265], [0.17, 0.28]].toReversed() as [number, number][], 0, 0, 0, 20); m.use('leather', 0x7c1c1c, { dirt: 0 }).spin([[0.19, 0.67], [0.2, 0.72], [0.18, 0.77], [0.01, 0.78]].toReversed() as [number, number][], 0, 0, 0, 22); });
+  m.part('stool', 60, () => { m.use('paint', GOLD, { dirt: 0, metal: 0.9, rough: 0.45 }).lathe([[0.2, 0], [0.2, 0.02], [0.03, 0.04], [0.03, 0.66], [0.17, 0.68]], 0, 0, 0, 20); m.lathe([[0.17, 0.25], [0.18, 0.265], [0.17, 0.28]], 0, 0, 0, 20); m.use('leather', 0x7c1c1c, { dirt: 0 }).lathe([[0.19, 0.67], [0.2, 0.72], [0.18, 0.77], [0.01, 0.78]], 0, 0, 0, 22); });
 }
 
 /** A head, a folded pair of wings, all in plates of steel, leaning out over the drop along +z. */
@@ -75,8 +75,8 @@ function eagle(m: Mason): void {
   // Brow, eyes, beak.
   for (const s of [-1, 1]) {
     loft(m, [{ at: [s * 0.62, 1.95, 0.9], w: 0.14, h: 0.05 }, { at: [s * 0.62, 1.86, 1.7], w: 0.24, h: 0.12, sq: 3 }, { at: [s * 0.4, 1.66, 2.55], w: 0.2, h: 0.1, sq: 3 }, { at: [s * 0.22, 1.5, 2.95], w: 0.08, h: 0.05 }], 14, 5);
-    m.use('painted', 0x08090a, { dirt: 0, rough: 0.25 }).put(s * 0.66, 1.58, 2, s * 74, () => m.spin([[0.01, 0.07], [0.1, 0.05], [0.15, 0]].toReversed() as [number, number][], 0, 0, 0, 20), 90);
-    m.use('steel', 0xe0e4e6, { dirt: 0.05, rough: 0.4 }).put(s * 0.655, 1.58, 1.99, s * 74, () => m.spin([[0.15, 0], [0.15, 0.05], [0.2, 0.05], [0.22, 0]].toReversed() as [number, number][], 0, 0, 0, 20), 90);
+    m.use('painted', 0x08090a, { dirt: 0, rough: 0.25 }).put(s * 0.66, 1.58, 2, s * 74, () => m.lathe([[0.01, 0.07], [0.1, 0.05], [0.15, 0]], 0, 0, 0, 20), 90);
+    m.use('steel', 0xe0e4e6, { dirt: 0.05, rough: 0.4 }).put(s * 0.655, 1.58, 1.99, s * 74, () => m.lathe([[0.15, 0], [0.15, 0.05], [0.2, 0.05], [0.22, 0]], 0, 0, 0, 20), 90);
     m.use('steel', 0xc4cacd, S);
   }
   m.use('steel', 0xd8dde0, { dirt: 0.08, rough: 0.45 });
@@ -236,8 +236,8 @@ function crown(m: Mason): void {
     m.use('steel', 0xd4dadd, { dirt: 0.1, rough: 0.45 });
     for (let i = 0; i < 4; i++) m.put(0, 0, 0, i * 90 + 45, () => m.sheet(2, 22, (s, t) => { const r = 3 * (1 - t) ** 2.1 + 0.16; return [(s - 0.5) * 2 * r * 0.72, y + t * 36, r * 0.72]; }));
     m.tube([[0, y + 30, 0], [0, 329, 0]], (t) => 0.22 - 0.17 * t, 10);
-    for (const [dy, r] of [[9, 1.5], [16, 0.95], [23, 0.6]]) { m.use('steel', 0xe2e7ea, { dirt: 0.05 }).spin([[r - 0.1, 0], [r, 0.06], [r, 0.26], [r - 0.1, 0.32]].toReversed() as [number, number][], 0, y + dy, 0, 24); m.light(0xfff0d0, 3, 6).spin([[r - 0.12, 0.34], [r - 0.12, 0.44]].toReversed() as [number, number][], 0, y + dy, 0, 24); }
-    m.light(0xff2418, 7, 3, 'blink').spin([[0.01, 0.3], [0.24, 0], [0.01, -0.3]].toReversed() as [number, number][], 0, 329.4, 0, 12);
+    for (const [dy, r] of [[9, 1.5], [16, 0.95], [23, 0.6]]) { m.use('steel', 0xe2e7ea, { dirt: 0.05 }).lathe([[r - 0.1, 0], [r, 0.06], [r, 0.26], [r - 0.1, 0.32]], 0, y + dy, 0, 24); m.light(0xfff0d0, 3, 6).lathe([[r - 0.12, 0.34], [r - 0.12, 0.44]], 0, y + dy, 0, 24); }
+    m.light(0xff2418, 7, 3, 'blink').lathe([[0.01, 0.3], [0.24, 0], [0.01, -0.3]], 0, 329.4, 0, 12);
   });
   for (let side = 0; side < 4; side++) m.put(0, 0, 0, side * 90, () => { for (const x of [-12, 0, 12]) { m.copy('flood', x, CLUB + 0.06, 20); m.flood(x, CLUB + 0.4, 20, [0, 1, -0.1], 0xfff0da, 60, 0.4); } });
 }
@@ -253,7 +253,7 @@ function club(m: Mason): void {
     for (let side = 0; side < 4; side++) m.put(0, 0, 0, side * 90, () => { for (let x = -15; x <= 15; x += 5) for (let i = 0; i < 4; i++) m.box(x - 0.4, CLUB - 2.4 - i * 1.1, 17.9, x + 0.4, CLUB - 1.4 - i * 1.1, 21.6 - i * 1, 0.04); m.light(0xffe0b0, 3, 7).box(-20, CLUB - 1.46, 21.9, 20, CLUB - 1.4, 22, 0); });
   });
   rail(m, rect(-21.9, -21.9, 21.9, 21.9), CLUB + 0.32, true, 0, 0.95);
-  for (let i = 0; i < 4; i++) { const a = ((45 + i * 90) * Math.PI) / 180; for (const s of [-1, 1]) m.flood(Math.sin(a) * 30 + Math.cos(a) * s * 5, CLUB - 1, Math.cos(a) * 30 - Math.sin(a) * s * 5, [Math.sin(a) * 0.8 - Math.cos(a) * s, 0.35, Math.cos(a) * 0.8 + Math.sin(a) * s], WARM, 60, 0.3); }
+  for (let i = 0; i < 4; i++) { const a = ((45 + i * 90) * Math.PI) / 180; for (const s of [-1, 1]) m.flood(Math.sin(a) * 30 + Math.cos(a) * s * 5, CLUB - 1, Math.cos(a) * 30 - Math.sin(a) * s * 5, [Math.sin(a) * 0.8 - Math.cos(a) * s, 0.35, Math.cos(a) * 0.8 + Math.sin(a) * s], WARM, 170, 0.3); }
   m.section('club', 200, 0.45, () => {
     const y = CLUB + 0.03;
     m.use('marble', 0x8c8478, { kind: 'polished', dirt: 0 }).plate(rect(-I, -I, I, I), y);
@@ -298,8 +298,8 @@ function club(m: Mason): void {
     const y = CLUB + 0.03;
     // Four pillars with capitals like fountains.
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      m.use('marble', 0x1a1817, { dirt: 0, rough: 0.5 }).spin([[0.62, 0], [0.62, 0.3], [0.5, 0.36], [0.48, 5.6]].toReversed() as [number, number][], sx * 9.6, y, sz * 9.6, 40);
-      for (let j = 0; j < 4; j++) { m.use('paint', GOLD, { dirt: 0, metal: 0.9, rough: 0.5 }).spin([[0.5 + j * 0.26, 0], [0.62 + j * 0.3, 0.42], [0.74 + j * 0.34, 0.52], [0.7 + j * 0.34, 0.54], [0.5, 0.5]].toReversed() as [number, number][], sx * 9.6, y + 5.5 + j * 0.6, sz * 9.6, 40); m.light(0xffc27c, 3, 12).spin([[0.6 + j * 0.3, 0.55], [0.6 + j * 0.3, 0.6]].toReversed() as [number, number][], sx * 9.6, y + 5.5 + j * 0.6, sz * 9.6, 32); }
+      m.use('marble', 0x1a1817, { dirt: 0, rough: 0.5 }).lathe([[0.62, 0], [0.62, 0.3], [0.5, 0.36], [0.48, 5.6]], sx * 9.6, y, sz * 9.6, 40);
+      for (let j = 0; j < 4; j++) { m.use('paint', GOLD, { dirt: 0, metal: 0.9, rough: 0.5 }).lathe([[0.5 + j * 0.26, 0], [0.62 + j * 0.3, 0.42], [0.74 + j * 0.34, 0.52], [0.7 + j * 0.34, 0.54], [0.5, 0.5]], sx * 9.6, y + 5.5 + j * 0.6, sz * 9.6, 40); m.light(0xffc27c, 3, 12).lathe([[0.6 + j * 0.3, 0.55], [0.6 + j * 0.3, 0.6]], sx * 9.6, y + 5.5 + j * 0.6, sz * 9.6, 32); }
     }
     // The bar, on the far side: a wall of bottles in steps, lit from behind.
     m.put(-4, y, -IN + 2.2, 0, () => {
@@ -309,7 +309,7 @@ function club(m: Mason): void {
       const r = dice(90);
       m.use('veneer', 0x4a2a18, { dirt: 0 }).box(-6.6, 0, -1.3, 6.6, 5.4, -0.5, 0.02);
       for (let j = 0; j < 5; j++) { const w = 6.1 - j * 0.9, h = 1.1 + j * 0.72; m.light(0xffa850, 1.5, 7).box(-w, h, -0.5, w, h + 0.58, -0.49, 0); m.use('paint', 0xd8c090, { dirt: 0, metal: 0.8, rough: 0.3 }).box(-w, h - 0.04, -0.5, w, h, -0.14, 0.005);
-        for (let x = -w + 0.1; x < w - 0.05; x += 0.13 + r() * 0.05) { const t = 0.3 + r() * 0.16, q = 0.032 + r() * 0.014; m.use('paint', [0x3a1808, 0x102818, 0x6a2c0c, 0x181410, 0x8a5418, 0x203040, 0xb0a890][Math.floor(r() * 7)], { dirt: 0, rough: 0.15 }).spin([[q, 0], [q, t * 0.6], [0.012, t * 0.74], [0.012, t]].toReversed() as [number, number][], x, h, -0.3 + (r() - 0.5) * 0.12, 8); } }
+        for (let x = -w + 0.1; x < w - 0.05; x += 0.13 + r() * 0.05) { const t = 0.3 + r() * 0.16, q = 0.032 + r() * 0.014; m.use('paint', [0x3a1808, 0x102818, 0x6a2c0c, 0x181410, 0x8a5418, 0x203040, 0xb0a890][Math.floor(r() * 7)], { dirt: 0, rough: 0.15 }).lathe([[q, 0], [q, t * 0.6], [0.012, t * 0.74], [0.012, t]], x, h, -0.3 + (r() - 0.5) * 0.12, 8); } }
       m.sign('crown-club', 0, 5.9, -0.45, 0, 3.6);
     });
     // A grand piano.
@@ -317,7 +317,7 @@ function club(m: Mason): void {
       const side: P2[] = [[-0.74, 0.9], [0.74, 0.9], [0.74, 0.2], [0.7, -0.3], [0.44, -0.72], [0.2, -1.2], [-0.16, -1.45], [-0.56, -1.4], [-0.74, -1.1]];
       m.use('paint', 0x0c0b0b, { dirt: 0, rough: 0.12 }).slab(side, 0.62, 0.94, [], true);
       m.put(-0.74, 0.96, 0, 0, () => m.slab(side.map(([x, z]): P2 => [x + 0.74, z]).filter(([, z]) => z < 0.5).concat([]), 0, 0.025, [], true), 0, 38);
-      for (const [x, z] of [[-0.6, 0.66], [0.6, 0.66], [-0.3, -1.1]]) m.spin([[0.05, 0], [0.035, 0.12], [0.06, 0.62]].toReversed() as [number, number][], x, 0, z, 14);
+      for (const [x, z] of [[-0.6, 0.66], [0.6, 0.66], [-0.3, -1.1]]) m.lathe([[0.05, 0], [0.035, 0.12], [0.06, 0.62]], x, 0, z, 14);
       m.use('paint', 0xece6d8, { dirt: 0, rough: 0.3 }).box(-0.66, 0.72, 0.86, 0.66, 0.74, 1.04, 0.002).use('paint', 0x0c0b0b, { dirt: 0, rough: 0.2 }).box(-0.74, 0.6, 0.85, 0.74, 0.7, 1.08, 0.01);
       for (let i = 0; i < 36; i++) if (![2, 6].includes(i % 7)) m.box(-0.645 + i * 0.0362 + 0.02, 0.74, 0.87, -0.645 + i * 0.0362 + 0.038, 0.752, 0.96, 0);
       m.use('leather', 0x141212, { dirt: 0 }).box(-0.4, 0.42, 1.35, 0.4, 0.5, 1.7, 0.03); m.use('paint', 0x0c0b0b, { rough: 0.2 }); for (const x of [-0.34, 0.34]) for (const z of [1.4, 1.65]) m.box(x - 0.02, 0, z - 0.02, x + 0.02, 0.42, z + 0.02, 0);
@@ -331,5 +331,5 @@ function club(m: Mason): void {
     const t = rnd() * 360; for (let i = 0; i < 2 + Math.floor(rnd() * 2); i++) { const a = t + i * 120; const r = (a * Math.PI) / 180; m.copy('seat', x + Math.sin(r) * 1.02, y, z + Math.cos(r) * 1.02, a + 180 + (rnd() - 0.5) * 30, [0x7c1c1c, 0x24443c, 0x7c1c1c][i]); }
   }
   for (const [x, z] of [[-15, 15], [15, 15], [15, -15], [14.8, 10], [-15, -9]]) m.copy('palm', x, y, z, rnd() * 360, 0x466a38, [1.1, 1.25, 1.1]);
-  for (const [who, x, z, t] of [['cook', -3, -15.1, 0], ['clerk', -5.9, -10.6, 190], ['clerk', -1.7, -10.7, 160], ['passer', 8, 9.6, 50], ['guard', 1.6, 15, 180]] as const) m.place(who, x, y, z, t);
+  for (const [who, x, z, t] of [['cook', -3, -15.1, 0], ['clerk', -5.9, -10.6, 190], ['clerk', -1.7, -10.7, 160], ['passer', 2.6, 7.2, 50], ['guard', 1.6, 15, 180]] as const) m.place(who, x, y, z, t);
 }

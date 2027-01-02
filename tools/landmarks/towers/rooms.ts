@@ -29,13 +29,13 @@ function capsules(m: Mason): void {
   for (const [name, tint, glow, power] of INSIDE) for (const side of [false, true]) {
     const [w, d] = side ? [3.94, 2.5] : [2.5, 3.94];
     const look = (near: boolean) => (): void => {
-      m.use('paint', 0xffffff, { dirt: 0.75 }).box(-w / 2, 0.08, 0, w / 2, 2.42, d, near ? 0.11 : 0, near ? '' : 'z');
+      m.use('paint', 0xffffff, { dirt: 0.32 }).box(-w / 2, 0.08, 0, w / 2, 2.42, d, near ? 0.11 : 0, near ? '' : 'z');
       const wx = side ? 0.7 : 0;
       m.put(wx, 1.25, d, 0, () => {
         const flat = (r: number, z: number): void => { const pts = circle(r, near ? 40 : 12); for (let i = 0; i < pts.length; i++) { const [a, b] = [pts[i], pts[(i + 1) % pts.length]]; m.quad([0, 0, z], [0, 0, z], [a[0], a[1], z], [b[0], b[1], z], true); } };
         if (!near) { m.light(tint, glow * 0.75, power).put(0, 0, 0.02, 0, () => flat(0.66, 0)); return; }
         m.use('steel', 0x8a8c8a, { dirt: 0.25 });
-        m.put(0, 0, 0, 0, () => m.spin([[0.64, 0.005], [0.64, 0.1], [0.68, 0.13], [0.76, 0.11], [0.79, 0.005]].toReversed() as [number, number][], 0, 0, 0, 40), 90);
+        m.put(0, 0, 0, 0, () => m.lathe([[0.64, 0.005], [0.64, 0.1], [0.68, 0.13], [0.76, 0.11], [0.79, 0.005]], 0, 0, 0, 40), 90);
         // The fan: folds of paper that open like a hand, with the room's light behind.
         const open = name === 'dark' ? 0.2 : name === 'screen' ? 0.55 : 0.34;
         m.light(tint, glow * 1.5, power * 1.3); flat(0.63, 0.012);
@@ -50,7 +50,7 @@ function capsules(m: Mason): void {
       // Seams, bolts and the box that cools it.
       m.use('painted', 0x5c5a54, { dirt: 0.4 });
       for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) for (const y of [0.3, 2.2]) m.box(x - 0.05, y - 0.05, d - 0.01, x + 0.05, y + 0.05, d + 0.025, 0.01);
-      if (side) { m.use('corrugated', 0xb4b0a4, { dirt: 0.5 }).box(-1.55, 0.3, d - 0.02, -0.75, 0.86, d + 0.32, 0.02); m.use('painted', 0x2a2c2e).put(-1.15, 0.58, d + 0.325, 0, () => { for (let i = 0; i < 4; i++) m.spin([[0.07 + i * 0.05, 0], [0.07 + i * 0.05, 0.012], [0.082 + i * 0.05, 0.012], [0.082 + i * 0.05, 0]].toReversed() as [number, number][], 0, 0, 0, 18); }, 90); }
+      if (side) { m.use('corrugated', 0xb4b0a4, { dirt: 0.5 }).box(-1.55, 0.3, d - 0.02, -0.75, 0.86, d + 0.32, 0.02); m.use('painted', 0x2a2c2e).put(-1.15, 0.58, d + 0.325, 0, () => { for (let i = 0; i < 4; i++) m.lathe([[0.07 + i * 0.05, 0], [0.07 + i * 0.05, 0.012], [0.082 + i * 0.05, 0.012], [0.082 + i * 0.05, 0]], 0, 0, 0, 18); }, 90); }
       m.use('painted', 0xa09c90, { dirt: 0.5 }).tube([[w / 2 - 0.12, 0.1, d + 0.04], [w / 2 - 0.12, 2.6, d + 0.04]], 0.035, 7, 0, false);
     };
     m.part(`${name}${side ? '-side' : ''}`, 85, look(true), look(false));
@@ -71,12 +71,12 @@ function shaft(m: Mason, s: Shaft, index: number): void {
       m.use('rawConcrete', 0x77756f, { dirt: 0.6 }).box(-CORE, 0, -CORE, CORE, s.high, CORE, 0.05);
       m.use('rawConcrete', 0x8a8780, { dirt: 0.55 }).box(-CORE + 1, s.high, -CORE + 1, CORE - 1, s.high + 5, CORE - 1, 0.05, 'y');
       // A tank on four legs, a mast, and its red lamp.
-      m.use('painted', 0x9c968a, { dirt: 0.6 }).spin([[1.9, 0], [1.9, 2.6], [1.5, 3.1], [0.01, 3.3]].toReversed() as [number, number][], 1.2, s.high + 6, 0.6, 28);
+      m.use('painted', 0x9c968a, { dirt: 0.6 }).lathe([[1.9, 0], [1.9, 2.6], [1.5, 3.1], [0.01, 3.3]], 1.2, s.high + 6, 0.6, 28);
       m.use('steel', 0x50545a, { dirt: 0.5 });
       for (const [x, z] of [[0, -0.7], [2.4, -0.7], [0, 1.9], [2.4, 1.9]]) m.box(x - 0.08, s.high + 5, z - 0.08, x + 0.08, s.high + 6.1, z + 0.08, 0.01);
       m.tube([[-2.6, s.high + 5, -2.6], [-2.6, s.high + 17, -2.6]], (t) => 0.14 - 0.1 * t, 8);
       for (let i = 0; i < 5; i++) m.tube([[-3.4, s.high + 9 + i * 1.3, -2.6], [-1.8, s.high + 9 + i * 1.3, -2.6]], 0.02, 5);
-      m.light(0xff2418, 6, 3, 'blink').spin([[0.01, 0.16], [0.16, 0], [0.01, -0.16]].toReversed() as [number, number][], -2.6, s.high + 17.1, -2.6, 10);
+      m.light(0xff2418, 6, 3, 'blink').lathe([[0.01, 0.16], [0.16, 0], [0.01, -0.16]], -2.6, s.high + 17.1, -2.6, 10);
       m.light(0xff3a30, 2.6, 2).box(-CORE + 0.95, s.high + 4.4, -CORE + 0.95, CORE - 0.95, s.high + 4.55, CORE - 0.95, 0, 'yY');
     });
     for (let side = 0; side < 4; side++) m.put(0, 0, 0, side * 90, () => {
@@ -96,7 +96,7 @@ function shaft(m: Mason, s: Shaft, index: number): void {
           }
           const k = rnd();
           const inside = k < 0.27 ? 'warm' : k < 0.36 ? 'white' : k < 0.44 ? 'screen' : k < 0.465 ? 'neon' : 'dark';
-          m.copy(inside + (turned ? '-side' : ''), x, y, CORE + 0.3 + out, 0, [0xc9c2b0, 0xbab4a4, 0xd2ccbc, 0xa8a496, 0xc4b8a0][Math.floor(rnd() * 5)]);
+          m.copy(inside + (turned ? '-side' : ''), x, y, CORE + 0.3 + out, 0, [0xc6c5be, 0xb4b4ae, 0xd0cec6, 0xa4a5a0, 0xbfb9ac][Math.floor(rnd() * 5)]);
           if (!turned && rnd() < 0.05) m.copy('wash', x, y + 2.2, CORE + 4.2 + out, 0);
         }
       }
@@ -146,7 +146,7 @@ function room(m: Mason): void {
     // The deep frame of the window.
     m.put(0, y + 1.09, 3.95, 0, () => {
       m.use('paint', 0xe9e3d4, { dirt: 0.03 }).sheet(48, 1, (s, t) => { const a = s * 6.28318; return [Math.sin(a) * 0.66, Math.cos(a) * 0.66, -0.12 + t * 0.13]; }, true);
-      m.use('steel', 0xa8a8a4, { dirt: 0.1 }); m.put(0, 0, 0, 0, () => m.spin([[0.6, -0.01], [0.6, 0.06], [0.68, 0.09], [0.78, 0.06], [0.79, 0]].toReversed() as [number, number][], 0, 0, 0, 48), 90);
+      m.use('steel', 0xa8a8a4, { dirt: 0.1 }); m.put(0, 0, 0, 0, () => m.lathe([[0.6, -0.01], [0.6, 0.06], [0.68, 0.09], [0.78, 0.06], [0.79, 0]], 0, 0, 0, 48), 90);
       m.put(0, 0, 0.02, 0, () => { const pts = circle(0.6, 24); for (let i = 0; i < 24; i += 2) { const [p, q, r] = [pts[i], pts[i + 1], pts[(i + 2) % 24]]; m.pane([0, 0, 0], [r[0], r[1], 0], [q[0], q[1], 0], [p[0], p[1], 0]); } });
       // Its fan, a third closed.
       for (let i = 0; i < 9; i++) { const a = 3.5 + i * 0.13, b = a + 0.13; m.use('cloth', 0xe8dcc0, { dirt: 0 }).quad([0, 0, -0.07], [0, 0, -0.07], [Math.sin(a) * 0.6, Math.cos(a) * 0.6, i % 2 ? -0.05 : -0.08], [Math.sin(b) * 0.6, Math.cos(b) * 0.6, i % 2 ? -0.08 : -0.05], true); }
@@ -173,7 +173,7 @@ function room(m: Mason): void {
       m.use('painted', 0x141416, { dirt: 0 }).box(-0.2, 0.08, 0.015, 0.11, 0.37, 0.03, 0.012);
       m.light(0x5c9cf0, 1.1, 3.4, 'stutter').sheet(10, 8, (s, t) => [-0.185 + s * 0.28, 0.095 + t * 0.26, 0.032 + 0.018 * Math.sin(s * Math.PI) * Math.sin(t * Math.PI)]);
       m.use('steel', 0xb8b8b4, { dirt: 0 });
-      for (const ky of [0.3, 0.21]) m.put(0.17, ky, 0.02, 0, () => m.spin([[0.028, 0], [0.026, 0.02], [0.01, 0.022]].toReversed() as [number, number][], 0, 0, 0, 18), 90);
+      for (const ky of [0.3, 0.21]) m.put(0.17, ky, 0.02, 0, () => m.lathe([[0.028, 0], [0.026, 0.02], [0.01, 0.022]], 0, 0, 0, 18), 90);
       for (let i = 0; i < 5; i++) m.box(0.145, 0.1 + i * 0.014, 0.02, 0.2, 0.105 + i * 0.014, 0.024, 0);
       m.tube([[0, 0.42, -0.2], [-0.2, 0.68, -0.22]], 0.004, 5).tube([[0, 0.42, -0.2], [0.16, 0.7, -0.22]], 0.004, 5);
     });
@@ -182,8 +182,8 @@ function room(m: Mason): void {
       m.use('veneer', 0x6e4426, { dirt: 0 }).box(-0.26, 0, -0.1, 0.26, 0.5, 0.06, 0.008);
       m.use('steel', 0xb4b4b0, { dirt: 0 }).box(-0.24, 0.02, 0.055, 0.24, 0.48, 0.07, 0.004);
       for (const rx of [-0.115, 0.115]) m.put(rx, 0.34, 0.07, 0, () => {
-        m.use('painted', 0x3a2418, { dirt: 0 }).spin([[rx < 0 ? 0.088 : 0.06, 0.004], [rx < 0 ? 0.088 : 0.06, 0.016], [0.02, 0.016]].toReversed() as [number, number][], 0, 0, 0, 30);
-        m.use('steel', 0xd8d8d4, { dirt: 0 }).spin([[0.105, 0.018], [0.105, 0.022], [0.092, 0.022], [0.092, 0.018]].toReversed() as [number, number][], 0, 0, 0, 30).spin([[0.03, 0.016], [0.03, 0.024], [0.01, 0.024]].toReversed() as [number, number][], 0, 0, 0, 20);
+        m.use('painted', 0x3a2418, { dirt: 0 }).lathe([[rx < 0 ? 0.088 : 0.06, 0.004], [rx < 0 ? 0.088 : 0.06, 0.016], [0.02, 0.016]], 0, 0, 0, 30);
+        m.use('steel', 0xd8d8d4, { dirt: 0 }).lathe([[0.105, 0.018], [0.105, 0.022], [0.092, 0.022], [0.092, 0.018]], 0, 0, 0, 30).lathe([[0.03, 0.016], [0.03, 0.024], [0.01, 0.024]], 0, 0, 0, 20);
         for (let i = 0; i < 3; i++) m.put(0, 0.02, 0, i * 120 + 20, () => m.box(-0.012, 0, 0.02, 0.012, 0.003, 0.1, 0.001));
       }, 90);
       m.light(0xffc060, 2, 1.5).box(-0.2, 0.08, 0.07, -0.06, 0.15, 0.073, 0).box(0.06, 0.08, 0.07, 0.2, 0.15, 0.073, 0);
@@ -191,11 +191,11 @@ function room(m: Mason): void {
       for (let i = 0; i < 5; i++) m.box(-0.1 + i * 0.045, 0.035, 0.07, -0.07 + i * 0.045, 0.055, 0.082, 0.003);
     });
     // A lamp that bends, a telephone, a cup and books.
-    m.use('steel', 0xc8b898, { dirt: 0 }).spin([[0.07, 0], [0.07, 0.015], [0.012, 0.025]].toReversed() as [number, number][], x - 0.55, y + 0.71, 1.12, 24).tube([[x - 0.55, y + 0.72, 1.12], [x - 0.55, y + 1.02, 1.1], [x - 0.62, y + 1.12, 1.24], [x - 0.66, y + 1.08, 1.32]], 0.008, 8, 0.09);
-    m.use('paint', 0xe08a2c, { dirt: 0, rough: 0.5 }).spin([[0.085, -0.02], [0.065, 0.045], [0.02, 0.065]].toReversed() as [number, number][], x - 0.66, y + 1.06, 1.32, 24);
-    m.light(0xffbe78, 9, 34).spin([[0.01, -0.012], [0.045, 0.0], [0.03, 0.03]], x - 0.66, y + 1.035, 1.32, 14);
+    m.use('steel', 0xc8b898, { dirt: 0 }).lathe([[0.07, 0], [0.07, 0.015], [0.012, 0.025]], x - 0.55, y + 0.71, 1.12, 24).tube([[x - 0.55, y + 0.72, 1.12], [x - 0.55, y + 1.02, 1.1], [x - 0.62, y + 1.12, 1.24], [x - 0.66, y + 1.08, 1.32]], 0.008, 8, 0.09);
+    m.use('paint', 0xe08a2c, { dirt: 0, rough: 0.5 }).lathe([[0.085, -0.02], [0.065, 0.045], [0.02, 0.065]], x - 0.66, y + 1.06, 1.32, 24);
+    m.light(0xffbe78, 9, 34).lathe([[0.01, -0.012], [0.045, 0.0], [0.03, 0.03]], x - 0.66, y + 1.035, 1.32, 14);
     m.use('paint', 0xb82c20, { dirt: 0, rough: 0.4 }).box(x - 0.62, y + 0.71, 1.8, x - 0.44, y + 0.75, 1.96, 0.015).put(x - 0.53, y + 0.78, 1.88, 90, () => m.tube([[-0.1, 0, 0], [0.1, 0, 0]], 0.018, 10).box(-0.12, -0.03, -0.025, -0.07, 0, 0.025, 0.01).box(0.07, -0.03, -0.025, 0.12, 0, 0.025, 0.01));
-    m.use('paint', 0xe8e4dc, { dirt: 0, rough: 0.4 }).spin([[0.034, 0], [0.038, 0.085], [0.034, 0.085], [0.03, 0.01], [0.01, 0.01]], x - 0.66, y + 0.71, 2.3, 20);
+    m.use('paint', 0xe8e4dc, { dirt: 0, rough: 0.4 }).lathe([[0.034, 0], [0.038, 0.085], [0.034, 0.085], [0.03, 0.01], [0.01, 0.01]], x - 0.66, y + 0.71, 2.3, 20);
     for (let i = 0; i < 7; i++) { m.use('cloth', [0x8c2c24, 0xc8b070, 0x28485a, 0xd8d0c0, 0x54683c, 0x1c1c20, 0xb06030][i], { dirt: 0 }).box(x - 0.24, y + 0.71, 1.07 + i * 0.031, x - 0.08, y + 0.9 + (i % 3) * 0.025, 1.098 + i * 0.031, 0.002); }
     // The clock in the wall, green numbers.
     m.use('painted', 0x141416, { dirt: 0 }).box(x - 0.37, y + 1.3, 1.9, x - 0.3, y + 1.4, 2.3, 0.01);
@@ -208,14 +208,14 @@ function room(m: Mason): void {
     m.use('paint', 0xe4e0d4, { dirt: 0.03, rough: 0.5 }).box(-w / 2, y, 0.11, -0.05, y + h, 1.5, 0.05);
     m.use('steel', 0xa4a4a0, { dirt: 0.02 }).put(-0.045, y + 0.1, 0.8, 90, () => {
       m.use('paint', 0xd0c8b4, { dirt: 0.02, rough: 0.5 }).box(-0.34, 0, 0, 0.34, 1.75, 0.02, 0.01);
-      m.use('steel', 0xa8a8a4, { dirt: 0 }).spin([[0.01, 0]], 0, 0, 0, 6).box(0.24, 0.85, 0.02, 0.28, 0.99, 0.045, 0.006);
+      m.use('steel', 0xa8a8a4, { dirt: 0 }).lathe([[0.01, 0]], 0, 0, 0, 6).box(0.24, 0.85, 0.02, 0.28, 0.99, 0.045, 0.006);
       m.light(0xfff0d8, 1.8, 3); const pts = circle(0.13, 24); for (let i = 0; i < 24; i++) { const [a, b] = [pts[i], pts[(i + 1) % 24]]; m.quad([0, 1.4, 0.022], [0, 1.4, 0.022], [a[0], 1.4 + a[1], 0.022], [b[0], 1.4 + b[1], 0.022], true); }
     });
     m.use('painted', 0x8c5a34, { dirt: 0.1 }).box(0.16, y, 0.1, 0.94, y + 1.86, 0.14, 0.012);
     m.use('steel', 0xa8a8a4, { dirt: 0 }).box(0.24, y + 0.9, 0.14, 0.34, y + 0.93, 0.18, 0.006);
     m.sign('B1207', 0.55, y + 1.96, 0.13, 0, 0.3);
     // A strip of light in the ceiling, low, and a jacket on its hook.
-    m.light(0xffd8a8, 3, 5.5).box(-0.25, y + h - 0.02, 1.7, 0.1, y + h - 0.005, 2.3, 0, 'Y');
+    m.light(0xffd8a8, 3, 4.5).box(-0.25, y + h - 0.11, 1.7, 0.1, y + h - 0.05, 2.3, 0, 'Y');
     m.use('steel', 0xa0a09c, { dirt: 0 }).tube([[-w / 2, y + 1.74, 2], [-w / 2 + 0.07, y + 1.74, 2], [-w / 2 + 0.09, y + 1.78, 2]], 0.006, 6, 0.02);
     m.use('cloth', 0x2c3440, { dirt: 0 }).sheet(36, 24, (s, t) => { const a = s * 6.283, wide = 0.05 + 0.2 * Math.min(1, t * 2.4) ** 0.7, fold = 1 + 0.16 * Math.sin(a * 6 + 1) * t; return [-w / 2 + 0.085 + Math.cos(a) * (0.025 + 0.05 * Math.sin(Math.min(1, t * 2.2) * 1.57)) * fold, y + 1.74 - t * 0.86 - 0.02 * Math.sin(a * 3) * t, 2 + Math.sin(a) * wide * fold]; }, true);
     m.use('leather', 0x2a1c14, { dirt: 0.1 }); for (const [px, t] of [[-0.02, 8], [0.13, -6]]) m.put(px, y, 1.95, t, () => m.sheet(14, 10, (s, k) => { const a = s * 6.283, q = Math.sin(Math.PI * Math.min(0.97, k * 0.9 + 0.08)) ** 0.5; return [Math.cos(a) * 0.045 * q, 0.035 + Math.sin(a) * 0.035 * q * (k < 0.45 ? 1.5 : 0.9) + (k < 0.45 ? 0.02 : 0), (k - 0.5) * 0.27]; }, true));
@@ -229,13 +229,13 @@ function alleys(m: Mason): void {
     m.use('paint', 0xffffff, { dirt: 0.15, rough: 0.6 }).box(-0.5, 0.06, -0.4, 0.5, 1.9, 0.4, 0.03);
     m.light(0xf4f8ff, 1.3, 5).box(-0.44, 0.98, 0.395, 0.44, 1.78, 0.403, 0);
     const r = dice(5);
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 9; i++) { m.use('paint', [0xc02c24, 0x2c5cb0, 0xe0b030, 0x2c8048, 0xe8e4dc, 0x301c14][Math.floor(r() * 6)], { dirt: 0, rough: 0.4 }).spin([[0.034, 0], [0.034, 0.15], [0.02, 0.18]].toReversed() as [number, number][], -0.38 + i * 0.095, 1.02 + j * 0.25, 0.43, 8); }
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 9; i++) { m.use('paint', [0xc02c24, 0x2c5cb0, 0xe0b030, 0x2c8048, 0xe8e4dc, 0x301c14][Math.floor(r() * 6)], { dirt: 0, rough: 0.4 }).lathe([[0.034, 0], [0.034, 0.15], [0.02, 0.18]], -0.38 + i * 0.095, 1.02 + j * 0.25, 0.43, 8); }
     m.pane([-0.45, 0.96, 0.48], [0.45, 0.96, 0.48], [0.45, 1.8, 0.48], [-0.45, 1.8, 0.48]);
     m.use('painted', 0x101114, { dirt: 0.1 }).box(-0.36, 0.2, 0.395, 0.36, 0.48, 0.41, 0.005).box(0.26, 0.6, 0.395, 0.44, 0.9, 0.41, 0.005);
   }, 'same');
   m.part('lantern', 130, () => {
-    m.use('painted', 0x141414, { dirt: 0 }).spin([[0.1, 0.24], [0.1, 0.29], [0.01, 0.29]].toReversed() as [number, number][], 0, 0, 0, 14).spin([[0.01, -0.29], [0.1, -0.29], [0.1, -0.24]].toReversed() as [number, number][], 0, 0, 0, 14).tube([[0, 0.28, 0], [0, 0.5, 0]], 0.008, 4);
-    m.light(0xff5a34, 2.6, 9).spin(Array.from({ length: 13 }, (_, i): [number, number] => { const t = i / 12; return [0.1 + 0.1 * Math.sin(t * Math.PI) ** 0.7 - (i % 2) * 0.008, -0.24 + t * 0.48]; }).toReversed(), 0, 0, 0, 16);
+    m.use('painted', 0x141414, { dirt: 0 }).lathe([[0.1, 0.24], [0.1, 0.29], [0.01, 0.29]], 0, 0, 0, 14).lathe([[0.01, -0.29], [0.1, -0.29], [0.1, -0.24]], 0, 0, 0, 14).tube([[0, 0.28, 0], [0, 0.5, 0]], 0.008, 4);
+    m.light(0xff5a34, 2.6, 9).lathe(Array.from({ length: 13 }, (_, i): [number, number] => { const t = i / 12; return [0.1 + 0.1 * Math.sin(t * Math.PI) ** 0.7 - (i % 2) * 0.008, -0.24 + t * 0.48]; }), 0, 0, 0, 16);
   }, 'same');
   m.section('ground', 900, 1.1, () => {
     m.use('paving', 0x7c7c7a, { kind: 'wet', dirt: 0.45 }).plate(rect(-47.5, -53.5, 47.5, 53.5), 0);
@@ -320,8 +320,8 @@ function lobby(m: Mason): void {
     // Two lifts, seats, lamps like eggs.
     for (const x of [2.5, 5]) { m.use('paint', 0xa8a49c, { dirt: 0.06, metal: 0.9, rough: 0.5 }).box(x - 0.8, 0, z0, x + 0.8, 2.3, z0 + 0.06, 0.01); m.use('paint', 0xc8c4bc, { dirt: 0.03, metal: 0.95, rough: 0.35 }).box(x - 0.68, 0.02, z0 + 0.06, x - 0.01, 2.16, z0 + 0.08, 0.003).box(x + 0.01, 0.02, z0 + 0.06, x + 0.68, 2.16, z0 + 0.08, 0.003); m.light(0xffb060, 2.4, 3).box(x - 0.12, 2.42, z0 + 0.01, x + 0.12, 2.5, z0 + 0.04, 0); }
     m.sign('lifts', 3.75, 2.85, z0 + 0.03, 0, 1.3);
-    for (const [x, c] of [[8.2, 0xc04a28], [9.9, 0xd08a30]]) m.put(x, 0, z0 + 2, 200, () => { m.use('leather', c, { dirt: 0.05 }).spin([[0.01, 0.34], [0.3, 0.35], [0.42, 0.42], [0.46, 0.4], [0.4, 0.2], [0.14, 0.12]].toReversed() as [number, number][], 0, 0, 0, 28).sheet(20, 8, (u, v) => { const a = -1.9 + u * 3.8; return [Math.sin(a) * (0.44 + v * 0.05), 0.38 + v * 0.5 * (1 - Math.abs(u - 0.5) * 0.8), -Math.cos(a) * (0.44 + v * 0.08)]; }, true, 0.05); m.use('steel', 0xb8b8b4, { dirt: 0 }).spin([[0.26, 0], [0.26, 0.015], [0.03, 0.04], [0.03, 0.16]].toReversed() as [number, number][], 0, 0, 0, 24); });
-    for (const x of [-9, -5, -1, 3, 7]) { m.use('steel', 0x404244, { dirt: 0 }).tube([[x, 3.3, z0 + 3], [x, 4.1, z0 + 3]], 0.01, 5); m.light(0xffd8a4, 3, 75).spin(Array.from({ length: 9 }, (_, i): P2 => [Math.sin((i / 8) * Math.PI) * 0.26 + 0.004, -Math.cos((i / 8) * Math.PI) * 0.34]).toReversed(), x, 3.1, z0 + 3, 20); }
+    for (const [x, c] of [[8.2, 0xc04a28], [9.9, 0xd08a30]]) m.put(x, 0, z0 + 2, 200, () => { m.use('leather', c, { dirt: 0.05 }).lathe([[0.01, 0.34], [0.3, 0.35], [0.42, 0.42], [0.46, 0.4], [0.4, 0.2], [0.14, 0.12]], 0, 0, 0, 28).sheet(20, 8, (u, v) => { const a = -1.9 + u * 3.8; return [Math.sin(a) * (0.44 + v * 0.05), 0.38 + v * 0.5 * (1 - Math.abs(u - 0.5) * 0.8), -Math.cos(a) * (0.44 + v * 0.08)]; }, true, 0.05); m.use('steel', 0xb8b8b4, { dirt: 0 }).lathe([[0.26, 0], [0.26, 0.015], [0.03, 0.04], [0.03, 0.16]], 0, 0, 0, 24); });
+    for (const x of [-9, -5, -1, 3, 7]) { m.use('steel', 0x404244, { dirt: 0 }).tube([[x, 3.3, z0 + 3], [x, 4.1, z0 + 3]], 0.01, 5); m.light(0xffd8a4, 3, 10).lathe(Array.from({ length: 9 }, (_, i): P2 => [Math.sin((i / 8) * Math.PI) * 0.26 + 0.004, -Math.cos((i / 8) * Math.PI) * 0.34]), x, 3.1, z0 + 3, 20); }
   }));
   m.put(s.x, 0, s.z, 0, () => { m.copy('pot', -10.6, 0, CORE + 1, 0, 0x4c7040, [1.3, 1.3, 1.3]).copy('pot', 7.2, 0, CORE + 0.8, 50, 0x3c6444, [1.2, 1.4, 1.2]); m.place('clerk', -5, 0, CORE + 0.95, 0); });
 }

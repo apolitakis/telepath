@@ -513,3 +513,15 @@ Alex asked for very light aviation readouts beside the minimap, a small version 
 | The world is the instrument | The strange one: the pitch lines lie in the air around you, and towers carry their height | Dropped for now. It is in the way of the city, and light is what was asked for |
 
 With it comes PULL UP, a second before a crash that hurts. Unproven until Alex plays: whether the warning comes at the right moment
+
+## Round 34: how does it begin?
+
+Alex's premise: you wake with amnesia in a flat blown up by color, the police break in, and you find out what you can do.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| The break-in | You get up, look around and hear them at the door. The first Burst is the discovery, Bullet Time and Strike come while you hold them off, and the first Leap is the way out | **Keep.** Each power is taught by the moment that needs it, and the first Leap goes over the best view in the city |
+| The blast isn't over | The strange one: what it threw still hangs in the air, turning slowly, until your first Burst lets go of it all. Shards of glass show the same room whole, by daylight, somewhere else. Nobody ever mentions it | **Keep,** around the first idea. It tells the twist before anybody knows there is one |
+| Backward | You begin by dying, and time runs back to the kitchen table | Dropped. It gives Mako away, and a film is the last thing to begin a sandbox with |
+
+Unproven until Alex plays: whether 17 seconds before the door are a mood or a wait

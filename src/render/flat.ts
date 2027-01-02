@@ -5,7 +5,7 @@ import type { World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { movingMaterial } from './props.ts';
-import { relight } from './relit.ts';
+import { Puffs } from './litter.ts';
 import type { Manner, Sparks } from './sparks.ts';
 import { thing } from './things.ts';
 
@@ -57,7 +57,7 @@ function rubble(): ShaderMaterial {
         float sun = max(0.0, dot(n, sunWay));
         if (sun > 0.0) sun *= sunny(vPlace, n);
         // Broken stuff is grainy: two sizes of it, and the finer one only close by.
-        float grain = 0.78 + 0.3 * speck(vOwn * 90.0) + 0.2 * (speck(vOwn * 260.0) - 0.5) * smoothstep(5.0, 1.0, far);
+        float grain = 0.9 + 0.1 * speck(vOwn * 70.0) + 0.08 * (speck(vOwn * 210.0) - 0.5) * smoothstep(3.0, 0.8, far);
         vec3 c = vPaint * grain * (air(vPlace, n) + sunColor * sun);
         c += 0.05 * pow(1.0 - max(0.0, dot(n, eye / far)), 4.0) * air(vPlace, reflect(-eye / far, n));
         gl_FragColor = vec4(hazed(c, far), 1.0);
@@ -90,8 +90,8 @@ function sheet(): BufferGeometry {
 
 /** Plaster, concrete, brick, wood and glass dust, as paint. */
 const STUFF: readonly { make: () => BufferGeometry; many: number; big: readonly [number, number]; half: number; paints: readonly number[] }[] = [
-  { make: () => lump([0.3, 0.07, 0.24], 0.16), many: 90, big: [0.25, 1.25], half: 0.03, paints: [0xb9b2a4, 0xa69f92, 0xc8c1b2] },
-  { make: () => lump([0.16, 0.12, 0.13], 0.2), many: 130, big: [0.18, 1.3], half: 0.05, paints: [0x77736c, 0x8b867d, 0x5f5c57] },
+  { make: () => lump([0.3, 0.07, 0.24], 0.16), many: 100, big: [0.2, 1], half: 0.03, paints: [0xb9b2a4, 0xa69f92, 0xc8c1b2] },
+  { make: () => lump([0.16, 0.12, 0.13], 0.2), many: 140, big: [0.16, 1], half: 0.05, paints: [0x77736c, 0x8b867d, 0x5f5c57] },
   { make: () => lump([0.19, 0.06, 0.09], 0.08), many: 46, big: [0.5, 1.05], half: 0.03, paints: [0x7c3d2b, 0x8e4a33, 0x6a3326] },
   { make: () => lump([0.55, 0.025, 0.05], 0.06), many: 60, big: [0.3, 1.5], half: 0.02, paints: [0x8a6a48, 0x6e5137, 0xa08058] },
   { make: sheet, many: 44, big: [0.8, 1.1], half: 0.01, paints: [0xd8d2c2, 0xe2ddd0, 0xcfc6b0] },
@@ -115,6 +115,9 @@ export class FlatRoom {
   readonly group = new Group();
   private readonly kinds: Kind[] = [];
   private readonly door = new Group();
+  private readonly dust = new Puffs(40);
+  /** What splinters off the frame. It lies still until the door goes. */
+  private readonly chips: Piece[];
   private readonly sparks: Sparks;
   private readonly tones = EMBERS.map(({ color }) => new Color(color));
   private state: 'hangs' | 'loose' | 'lies' = 'lies';
@@ -135,6 +138,11 @@ export class FlatRoom {
       shape.setAttribute('paint', new InstancedBufferAttribute(new Float32Array(colors), 3));
       this.add([mesh], list);
     }
+    const chip = lump([0.17, 0.012, 0.02], 0.1);
+    this.chips = Array.from({ length: 46 }, () => piece(new Vector3(), new Vector3(), between(0.3, 1.5), 0.01, true));
+    chip.setAttribute('paint', new InstancedBufferAttribute(new Float32Array(this.chips.flatMap(() => new Color(rnd() < 0.3 ? 0x31444a : 0xa58a62).multiplyScalar(between(0.7, 1.1)).toArray())), 3));
+    this.add([new InstancedMesh(chip, paint, this.chips.length)], this.chips);
+    this.group.add(this.dust.mesh);
     this.hang();
   }
 
@@ -208,7 +216,18 @@ export class FlatRoom {
   breach(casts: Casts): void {
     this.fell = 0;
     const at = new Vector3((DOOR.x0 + DOOR.x1) / 2, FLOOR + 1.1, DOOR.z1 + 0.2);
-    casts.light(at, new Color(0xfff0d0), 1.2, 6, 0.25);
+    casts.light(at, new Color(0xfff0d0), 0.7, 5, 0.2);
+    const go = new Vector3();
+    for (let i = 0; i < 26; i++) {
+      at.set(DOOR.x0 + Math.random() * (DOOR.x1 - DOOR.x0), FLOOR + Math.random() * 2, DOOR.z1);
+      this.dust.add(at, go.set((Math.random() - 0.5) * 3, (Math.random() - 0.3) * 1.2, 1 + Math.random() * 7), 0.1, 0.5 + Math.random() * 0.8, 1.2 + Math.random() * 2, 0.4, DUST, 0.03);
+    }
+    for (const p of this.chips) {
+      const side = Math.random();
+      p.at.set(side < 0.4 ? DOOR.x0 : side < 0.8 ? DOOR.x1 : DOOR.x0 + Math.random(), FLOOR + Math.random() * 2, DOOR.z1);
+      p.go.set((Math.random() - 0.5) * 3, Math.random() * 2.5, 1.5 + Math.random() * 6);
+      p.rests = false;
+    }
   }
   /** Everything goes on with what it was doing. */
   loose(w: World, casts: Casts): void {
@@ -222,7 +241,6 @@ export class FlatRoom {
     EMBERS.forEach(({ at, r }, i) => {
       for (let n = 0; n < 420 * this.sparks.much; n++) this.spark(at, r, i, FLY, 7);
       casts.light(v.set(...at).clone(), this.tones[i], 1.6, 9, 0.5);
-      relight(v.set(...at), 8);
     });
   }
 
@@ -242,14 +260,15 @@ export class FlatRoom {
       for (let n = this.sparks.rate(this.state === 'hangs' ? 46 : 16, dt); n > 0; n--) this.spark(at, r, i, HANG, 0.16);
     });
     if (this.fell >= 0 && this.fell < 9) this.fell += dt;
+    this.dust.update(dt);
     this.swing();
     if (this.state === 'lies' && !this.stale) return;
     // Settled in one go, for whoever comes back.
     if (this.state === 'lies') for (const { list } of this.kinds) for (const p of list) for (let i = 0; i < 240 && !p.rests; i++) this.drop(w, p, 1 / 30);
     for (const { mesh, list } of this.kinds) {
       list.forEach((p, i) => {
-        if (this.state === 'loose') this.drop(w, p, dt);
-        const hangs = this.state === 'hangs';
+        const chip = list === this.chips, hangs = this.state === 'hangs' && !chip;
+        if (chip ? this.fell >= 0 : !hangs) this.drop(w, p, dt);
         // It still creeps the way it was thrown, and comes back, like something held by a breath.
         const t = Math.sin(this.clock * 0.23 + p.phase);
         v.copy(p.at);
@@ -258,7 +277,7 @@ export class FlatRoom {
         e.set(p.phase + p.fast * 0.05 * this.clock, p.phase * 2.3, p.phase * 1.7);
         q.setFromEuler(e);
         if (hangs) p.turn.copy(q);
-        for (const o of mesh) o.setMatrixAt(i, m.compose(v, p.turn, s.setScalar(p.big)));
+        for (const o of mesh) o.setMatrixAt(i, m.compose(v, p.turn, s.setScalar(chip && p.at.x === 0 ? 0 : p.big)));
       });
       for (const o of mesh) o.instanceMatrix.needsUpdate = true;
     }
@@ -298,7 +317,7 @@ export class FlatRoom {
     this.door.rotation.set((k * Math.PI) / 2, 0.12 * k, 0, 'YXZ');
   }
 }
-const ax = new Vector3(), s = new Vector3();
+const ax = new Vector3(), s = new Vector3(), DUST = new Color(0.34, 0.32, 0.29);
 function piece(home: Vector3, spin: Vector3, big: number, half: number, inside: boolean): Piece {
   return { home, at: home.clone(), go: spin.clone(), turn: new Quaternion(), spin, fast: between(0.5, 3), big, half, phase: between(0, 6.28), rests: false, inside };
 }

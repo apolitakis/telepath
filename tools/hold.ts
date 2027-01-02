@@ -22,7 +22,10 @@ if (/^\d+$/.test(a)) {
   const page = await browser.newPage({ viewport: { width: Number(process.env.WIDE ?? 960), height: Number(process.env.HIGH ?? 540) } });
   page.setDefaultTimeout(240_000);
   const problems = watchForProblems(page), began = Date.now();
+  // An error while it loads would otherwise look like a slow machine for four minutes.
+  const early = setInterval(() => problems.splice(0).forEach((p) => console.log(p)), 2000);
   await openGame(page, server.url, a);
+  clearInterval(early);
   console.log(`open after ${Math.round((Date.now() - began) / 1000)} s`);
   const act = async (text: string): Promise<string> => {
     const { name, js: code } = JSON.parse(text) as { name: string; js: string };

@@ -108,7 +108,7 @@ function shell(m: Mason, rnd: Rnd): void {
     for (let i = 0; i <= 16; i++) { const a = (i / 16) * 1.5708, q = r * (0.86 + d() * 0.3); out.push([ROOMS.x0 + Math.sin(a) * q, ROOMS.z1 - Math.cos(a) * q]); }
     return out;
   };
-  const slab = (r: number, seed: number): P2[] => { const b = bite(r, seed); return [[ROOMS.x0, ROOMS.z0 - 0.2], ...[[ROOMS.x0, b[0][1]] as P2, ...b.slice(1, -1), [b.at(-1)![0], ROOMS.z1] as P2], [ROOMS.x1, ROOMS.z1], [ROOMS.x1, ROOMS.z0 - 0.2]]; };
+  const slab = (r: number, seed: number): P2[] => { const b = bite(r, seed); return [[ROOMS.x0, ROOMS.z0 - 0.2], [ROOMS.x0, b[0][1]], ...b.slice(1, -1), [b.at(-1)![0], ROOMS.z1], [ROOMS.x1, ROOMS.z1], [ROOMS.x1, ROOMS.z0 - 0.2]]; };
   m.use('rawConcrete', 0x7d786e, { dirt: 0.3 });
   const [under, over] = [slab(0.95, 5), slab(1.5, 9)];
   m.slab(under, Y - 0.45, Y - 0.045).slab(over, ROW[1] - 0.3, ROW[1] + 0.02);

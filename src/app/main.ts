@@ -88,8 +88,8 @@ const behind = new Behind();
 /** Some things get a word the first time, and never again. */
 const told = new Set<string>();
 function first(what: string, text: string, forSeconds = 2.4): void {
-  // In a race only the race speaks. The rest waits for its next chance.
-  if (told.has(what) || demo.on || (racing(world) && !what.startsWith('trial '))) return;
+  // In a race only the race speaks, and in the opening only its own lines. The rest waits for its next chance.
+  if (told.has(what) || demo.on || waking || (racing(world) && !what.startsWith('trial '))) return;
   told.add(what);
   say(text, forSeconds);
 }

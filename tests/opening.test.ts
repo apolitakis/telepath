@@ -51,7 +51,7 @@ const pupil = (o: Opening, w: World): Partial<InputFrame> => {
 test('the opening leads from the floor to the street, one power after the other', () => {
   const { o, w, cues, asked, beats, events } = run(110, pupil);
   expect(beats, JSON.stringify({ cues, asked, events, at: [w.player.x, w.player.y, w.player.z] })).toEqual(['dark', 'look', 'breach', 'fight', 'edge', 'out', 'landed', 'over']);
-  expect(asked).toEqual(['up', 'burst', 'slow', 'strike', 'leap']);
+  expect(asked).toEqual(['up', 'burst', 'slow', 'strike', 'leave', 'leap']);
   expect(cues.slice(0, 3)).toEqual(['hale-door', 'hale-breach', 'hale-sparks']);
   expect(cues.at(-1)).toBe('hale-gone');
   expect(events).toEqual(['up', 'breach', 'loose', 'title', 'over']);

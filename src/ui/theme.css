@@ -126,8 +126,6 @@ kbd.cross svg { width: 1.95em; height: 1.95em; stroke-width: 1.7; }
 @keyframes dark { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
 /* Your eyelids, in the opening: soft at the edge, and what is between them still swims. */
 .lids { position: fixed; inset: 0; pointer-events: none; --open: 0; background: radial-gradient(ellipse 95% calc(var(--open) * 92%) at 50% 50%, transparent 45%, #000 100%); backdrop-filter: blur(calc((1 - var(--open)) * 9px)); }
-.ask { top: auto; bottom: max(15%, 90px); width: max-content; max-width: min(620px, 92vw); text-align: center; }
-.ask .skip { margin-left: 46px; }
 .reveal { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--paper); }
 .reveal[hidden] { display: none; }
 .reveal b { zoom: var(--ui); font: 400 104px/0.95 'Dela Gothic One', sans-serif; letter-spacing: -0.02em; text-shadow: 0 3px 0 var(--ink), 0 0 34px var(--ink); opacity: 0; }
@@ -182,6 +180,8 @@ kbd.cross svg { width: 1.95em; height: 1.95em; stroke-width: 1.7; }
 .lesson .why kbd { margin: 0 3px; }
 .lesson.done .do { opacity: 0.5; }
 .lesson.done .dots .now { background: var(--paper); }
+.ask { top: auto; bottom: max(7%, 34px); width: max-content; max-width: min(620px, 92vw); text-align: center; }
+.ask .skip { margin-left: auto; padding-left: 46px; }
 .perf { position: fixed; right: 12px; top: 10px; font: 600 13px/1.35 ui-monospace, monospace; color: var(--paper); text-shadow: 0 1px 2px var(--ink), 0 0 4px var(--ink); white-space: pre; text-align: right; }
 
 .playing { zoom: var(--ui); position: fixed; left: calc(22px + var(--edge)); top: 18px; color: var(--paper); opacity: 0; pointer-events: none; text-shadow: 0 1px 2px var(--ink), 0 0 8px var(--ink); }

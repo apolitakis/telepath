@@ -77,8 +77,8 @@ export interface Happening {
     | 'shard' | 'kite' | 'hop' | 'drawn' | 'keepsake'
     // Knocked over in passing, focus that comes back, and a power that hasn't grown far enough.
     | 'plow' | 'refund' | 'unready'
-    // Lightning jumps from `who` to this place, and a fist on a front door.
-    | 'arc' | 'knock';
+    // Lightning jumps from `who` to this place, a fist on a front door, and the door flies in.
+    | 'arc' | 'knock' | 'breach';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;

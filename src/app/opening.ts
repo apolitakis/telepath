@@ -1,4 +1,4 @@
-import { ACROSS, DOOR, PROMPTS, SQUAD, WAKE, type PromptId } from '../content/opening.ts';
+import { ACROSS, BRINK, DOOR, PROMPTS, SQUAD, WAKE, type PromptId } from '../content/opening.ts';
 import { AT, BLAST, FLOOR, ROOMS } from '../content/flat.ts';
 import { BUTTON, type InputFrame } from '../sim/input.ts';
 import { believe, PLAYER } from '../sim/mind.ts';
@@ -29,6 +29,8 @@ const DARK = s(4.4), RISE = s(1.7);
 const KNOCKS = [s(4), s(5.6), s(14.5)], DOOR_AT = s(17), SOONEST = s(7);
 /** When somebody who does nothing gets what they came for. */
 const PATIENCE = s(11);
+/** How much Bullet Time is enough to have understood it. */
+const SLOWED = s(0.6);
 
 export class Opening {
   beat: Beat = 'dark';
@@ -115,7 +117,7 @@ export class Opening {
       }
       case 'breach': {
         if (this.t === s(1.4)) this.onCue('hale-breach');
-        if (this.t === s(2.2) && this.bursts === 0) this.prompt = 'burst';
+        if (this.t === s(2.2) && this.bursts === 0) this.ask(w, 'burst');
         const hurt = this.squad(w).some((p) => p.soak > 0.2 || p.down);
         if ((this.bursts > 0 && hurt) || this.t > PATIENCE) this.fight(w);
         break;
@@ -125,7 +127,7 @@ export class Opening {
         break;
       case 'edge':
         this.press(w);
-        if (this.t === s(0.5)) this.prompt = 'leap';
+        if (this.t >= s(0.5)) this.ask(w, edge ? 'leap' : this.prompt ?? 'leave');
         if (edge && this.t > s(0.5)) this.onCue('hale-edge');
         break;
       case 'out':
@@ -145,6 +147,12 @@ export class Opening {
     }
   }
 
+  /** What you are asked for, and the Focus for it: nobody is taught a power that won't come. */
+  private ask(w: World, what: PromptId): void {
+    if (this.prompt !== what) w.player.lift = 1;
+    this.prompt = what;
+  }
+
   private burst(): void {
     this.bursts++;
     if (this.prompt === 'burst') this.prompt = null;
@@ -158,7 +166,7 @@ export class Opening {
   private breach(w: World, calm: boolean): void {
     this.door = false;
     w.space.movers.splice(0, Infinity, ...w.space.movers.filter((b) => b.z0 !== DOOR.z0 || b.x0 !== DOOR.x0));
-    tell(w, 'burst', 1, (DOOR.x0 + DOOR.x1) / 2, FLOOR + 1.1, DOOR.z1, -1, 30);
+    tell(w, 'breach', 1, (DOOR.x0 + DOOR.x1) / 2, FLOOR + 1.1, DOOR.z1, -1, 30);
     this.onEvent('breach');
     if (!calm) return;
     this.squad(w).slice(0, 2).forEach((p, i) => this.send(p, i));
@@ -196,9 +204,13 @@ export class Opening {
     }
     if (this.beat !== 'fight') return;
     if (w.powers.slow > 0.5) this.slowed++;
-    if (this.slowed < 50) this.prompt = this.t > s(2.6) ? 'slow' : null;
-    else if (w.happened.some((e) => e.what === 'kick' || e.what === 'jab')) this.slowed = 9999;
-    else if (this.slowed < 9999) this.prompt = up.length > 0 ? 'strike' : null;
+    if (this.slowed < SLOWED) {
+      if (this.t > s(2.6)) this.ask(w, 'slow');
+    } else if (w.happened.some((e) => e.what === 'kick' || e.what === 'jab')) this.slowed = 9999;
+    else if (this.slowed < 9999) {
+      if (up.length > 0) this.ask(w, 'strike');
+      else this.prompt = null;
+    }
     const all = this.sent === squad.length && up.length === 0;
     if ((this.slowed >= 9999 && this.t > s(6)) || all || this.t > s(26)) {
       this.prompt = null;
@@ -208,6 +220,7 @@ export class Opening {
 
   /** Where the eyes should go. */
   mark(w: World): { x: number; y: number; z: number } | null {
+    if (this.prompt === 'leave') return BRINK;
     if (this.prompt === 'leap') return ACROSS;
     if (this.prompt !== 'burst' && this.prompt !== 'strike') return null;
     const me = w.player;

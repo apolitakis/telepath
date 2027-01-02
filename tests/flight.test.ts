@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { BLOCK, BLOCK_AIR, DISTRICT, DISTRICT_DOORS, DISTRICT_SITUATIONS, DOORS, farBoxes, KINDS, MILE_AIR, START } from '../src/content/index.ts';
 import { BOARD, SKY, SKYDECK } from '../src/content/skydeck.ts';
 import { BUTTON, STILL, type InputFrame } from '../src/sim/input.ts';
+import { grownAt, levels } from '../src/sim/growth.ts';
+import { movePlayer, newPlayer, PLAIN, type Player } from '../src/sim/player.ts';
 import { Rng } from '../src/sim/rng.ts';
+import { Space } from '../src/sim/solid.ts';
 import { createWorld, step, type Place, type World } from '../src/sim/world.ts';
 
 const CITY: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: { x: 0, y: -0.15, z: -40, yaw: 0 }, air: MILE_AIR, far: farBoxes(), reach: [-68, -56, 68, 56, 12] };
@@ -141,5 +144,55 @@ describe('flying', () => {
       if (!p.climb && !w.space.fits(p.x, p.y + 0.35, p.z, p.r * 0.8, p.h - 0.4)) throw new Error(`Inside a wall at ${p.x}, ${p.y}, ${p.z}, tick ${i}`);
     }
     expect(high).toBeGreaterThan(20);
+  });
+});
+
+/** From a hover, as Alex asked on 2 January: gentle enough to line up with something and set down, however strong you are. */
+describe.each([0, 10, 20])('flying from a hover with every stat at level %i', (level) => {
+  const air = { x0: -900, z0: -900, x1: 900, z1: 900, top: 900 };
+  const floor = { x0: -900, y0: -1, z0: -900, x1: 900, y1: 0, z1: 900, skin: 'roof' as const };
+  /** A beam two steps deep, twenty meters up, five meters ahead. */
+  const space = new Space([floor, { x0: -4, y0: 19, z0: -6.6, x1: 4, y1: 20, z1: -5, skin: 'roof' as const }], []);
+  const gait = { ...PLAIN, grown: grownAt(levels(level)) };
+  const hangs = (y: number): Player => Object.assign(newPlayer(0, y, 0, 0), { flying: true, grounded: false, flown: 99 });
+  const go = (p: Player, ticks: number, input: Partial<InputFrame> = {}): Player => {
+    for (let i = 0; i < ticks; i++) movePlayer(space, p, { ...STILL, yaw: 0, pitch: 0, ...input }, gait, () => {}, air);
+    return p;
+  };
+
+  it('moves a step for a tap, and comes to rest', () => {
+    const p = go(hangs(200), 15, { moveY: 127 });
+    expect(-p.vz).toBeLessThan(4);
+    go(p, 90);
+    expect(-p.z).toBeGreaterThan(0.5);
+    expect(-p.z).toBeLessThan(1.3);
+    expect(Math.abs(p.vz)).toBeLessThan(0.1);
+  });
+
+  it('still gets going when you mean it, and at once with Sprint', () => {
+    expect(-go(hangs(200), 120, { moveY: 127 }).vz).toBeGreaterThan(gait.grown.cruise * 0.9);
+    expect(-go(hangs(200), 60, { moveY: 127, buttons: BUTTON.sprint }).vz).toBeGreaterThan(gait.grown.fast * 0.9);
+    expect(-go(hangs(200), 240, { moveY: 64 }).vz).toBeGreaterThan(gait.grown.cruise * 0.45);
+  });
+
+  it('brakes within a street when you pull back', () => {
+    const p = go(hangs(200), 180, { moveY: 127, buttons: BUTTON.sprint });
+    const from = p.z;
+    for (let i = 0; i < 120 && p.vz < -1; i++) go(p, 1, { moveY: -127 });
+    expect(from - p.z).toBeLessThan(12);
+  });
+
+  it('lands on a beam with a push, a wait and the button for down', () => {
+    const p = hangs(23);
+    while (p.z > -4) go(p, 1, { moveY: 127 });
+    go(p, 40);
+    let hard = 0;
+    for (let i = 0; i < 200 && p.flying; i++) {
+      hard = -p.vy;
+      go(p, 1, { buttons: BUTTON.crouch });
+    }
+    expect(p.y).toBeCloseTo(20);
+    expect(p.grounded).toBe(true);
+    expect(hard).toBeLessThan(6);
   });
 });

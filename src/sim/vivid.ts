@@ -2,7 +2,8 @@
  * Vivid: what people no longer let themselves feel stays behind in the air, as color. A telepath gathers it and gives it
  * back, all at once. That is what flies off your hands.
  *
- *   burst  a wide blast at close range. Whoever it finds feels everything in one moment, and it throws them
+ *   burst  a wide blast at close range. Whoever it finds feels everything in one moment, and it throws them. Later on,
+ *          lightning leaves them and carries what they felt from one person to the next
  *   pour   a stream for as long as you hold on. It fills people up, and who is full runs over onto everybody beside them
  *
  * With `powers.basic` both are on the right hand: a press is the burst, and holding on pours. Both are paid out of
@@ -13,7 +14,7 @@ import { BUTTON, type InputFrame } from './input.ts';
 import { hurl } from './doll.ts';
 import { awe, breach, costs, fling, refund, spend } from './lucid.ts';
 import { clamp, cos, length, length3, sin } from './math.ts';
-import { believe, feel, NOBODY, PLAYER, sideOf } from './mind.ts';
+import { believe, feel, NOBODY, PLAYER, sideOf, type Feeling } from './mind.ts';
 import { headOf, hit, unhelm, type Person } from './people.ts';
 import { DT } from './player.ts';
 import { tire, type Side } from './powers.ts';
@@ -61,21 +62,6 @@ function inFront(w: World, input: InputFrame, far: number, wide: number): Found[
   return out.toSorted((a, b) => a.l - b.l);
 }
 
-/** Everybody around you, on your floor or close to it. */
-function allAround(w: World, far: number): Found[] {
-  const { player: me } = w;
-  const out: Found[] = [];
-  for (const p of w.people) {
-    if (p.gone || p.ridden || (p.down && !p.limp)) continue;
-    const [x, y, z] = [p.x - me.x, p.y - me.y, p.z - me.z];
-    const l = Math.max(0.3, length3(x, y, z));
-    if (l > far || !w.space.clear(me.x, me.y + 1, me.z, p.x, p.y + (p.down ? 0.3 : 1.2), p.z)) continue;
-    const flat = Math.max(0.2, length(x, z));
-    out.push({ p, l, x: x / flat, y: 0.3, z: z / flat, near: 1 - l / far });
-  }
-  return out.toSorted((a, b) => a.l - b.l);
-}
-
 /** They know who that was. */
 function told(w: World, p: Person): void {
   if (p.down || p.kind.flies) return;
@@ -104,12 +90,10 @@ export function burst(w: World, input: InputFrame, hand: Side): void {
   const [dx, dy, dz] = ahead(input);
   const [ex, ey, ez] = eyesOf(w);
   const { burst: far, bang } = w.growth.now;
-  // Learned: aimed at your own feet it goes off all around you.
-  const nova = dy < -0.8 && w.growth.moves.has('nova');
-  const found = nova ? allAround(w, far * 0.6) : inFront(w, input, far, BURST_WIDE);
+  const found = inFront(w, input, far, BURST_WIDE);
   const wall = w.space.ray(ex, ey, ez, dx, dy, dz, far);
-  const reach = nova ? wall?.t ?? 2 : found[0]?.l ?? wall?.t ?? far;
-  w.happened.push({ what: 'bloom', how: nova ? 2 : 1, x: ex + dx * reach, y: ey + dy * reach, z: ez + dz * reach, who: found[0]?.p.id ?? PLAYER, hand, feeling: s.carry?.what ?? s.hue ?? undefined });
+  const reach = found[0]?.l ?? wall?.t ?? far;
+  w.happened.push({ what: 'bloom', how: 1, x: ex + dx * reach, y: ey + dy * reach, z: ez + dz * reach, who: found[0]?.p.id ?? PLAYER, hand, feeling: s.carry?.what ?? s.hue ?? undefined });
   tell(w, 'boom', 0.5, me.x, me.y + 1.3, me.z, PLAYER, 15);
   for (const { p, x, y, z, near } of found) {
     const much = clamp(near * 1.75, 0.12, 1);
@@ -133,6 +117,53 @@ export function burst(w: World, input: InputFrame, hand: Side): void {
     if (close > 0 && dy < -0.5) Object.assign(me, { vy: Math.max(me.vy, 0) * 0.5 - dy * close * 11 * (0.6 + 0.4 * bang), grounded: false, offGround: 30 });
   }
   awe(w, 0.8, found[0]?.p.id ?? NOBODY);
+  if (w.growth.moves.has('arc')) strikeOut(w, found.map((f) => f.p));
+}
+
+/**
+ * Chain lightning, which a burst learns halfway up. It leaves the nearest few it hit, each with what that one feels, and
+ * jumps to whoever is nearest, who then feels the same. Nobody is struck twice, and every jump is a little weaker.
+ */
+export interface Arc { from: number; left: number; t: number; much: number; what: Feeling; struck: Set<number> }
+/** Ticks from one to the next, how many of them it leaves at once, and what every jump takes off. */
+const HOPS = 5;
+const FORKS = 3;
+const WEARS = 0.9;
+function strikeOut(w: World, hit: readonly Person[]): void {
+  const struck = new Set(hit.map((p) => p.id)), from = hit.slice(0, FORKS);
+  const jumps = Math.round(w.growth.now.jumps);
+  from.forEach((p, i) => {
+    const left = Math.floor((jumps + from.length - 1 - i) / from.length);
+    if (left > 0) w.powers.arcs.push({ from: p.id, left, t: HOPS + i * 2, much: 1, what: p.mind.feels.what, struck });
+  });
+}
+const chest = (p: Person): number => p.y + (p.kind.flies ? 0 : p.down ? 0.3 : 1.2);
+function stepArcs(w: World): void {
+  const { jump, bang } = w.growth.now;
+  for (const arc of [...w.powers.arcs]) {
+    if (--arc.t > 0) continue;
+    const p = w.people[arc.from - 1];
+    let next: Person | null = null, best = jump;
+    for (const o of w.people) {
+      if (o.gone || o.down || o.ridden || arc.struck.has(o.id)) continue;
+      const l = length3(o.x - p.x, chest(o) - chest(p), o.z - p.z);
+      if (l < best && w.space.clear(p.x, chest(p) + 0.2, p.z, o.x, chest(o), o.z)) [next, best] = [o, l];
+    }
+    if (next) {
+      const { x, z } = p, l = Math.max(0.3, length(next.x - x, next.z - z)), [dx, dz] = [(next.x - x) / l, (next.z - z) / l];
+      arc.struck.add(next.id);
+      tell(w, 'arc', arc.much, next.x, chest(next), next.z, p.id, 10, arc.what);
+      feel(next.mind, arc.what, 0.8, PLAYER);
+      hit(w, next, { hurt: 75 * bang * arc.much, daze: 50, dx, dz, by: PLAYER });
+      next.soak = Math.min(0.92, next.soak + 0.5 * arc.much);
+      if (next.down) {
+        if (!next.kind.flies) fling(w, next, dx * 3.5 * arc.much, 3, dz * 3.5 * arc.much);
+        released(w, next);
+      } else told(w, next);
+      Object.assign(arc, { from: next.id, left: arc.left - 1, t: HOPS, much: arc.much * WEARS });
+    }
+    if (!next || arc.left === 0) w.powers.arcs.splice(w.powers.arcs.indexOf(arc), 1);
+  }
 }
 
 export function pour(w: World, _input: InputFrame, hand: Side): void {
@@ -169,6 +200,7 @@ function overflow(w: World, p: Person): void {
 export function stepVivid(w: World, input: InputFrame): void {
   const { powers: s, player: me } = w;
   const { flow } = s;
+  if (s.arcs.length > 0) stepArcs(w);
   if (flow) {
     flow.t++;
     if (!(me.held & BUTTON[flow.hand]) || me.gone || s.hushed > 0 || s.ride || me.climb) s.flow = null;

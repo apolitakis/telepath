@@ -35,7 +35,7 @@ import { DT, PLAIN, type Gait } from './player.ts';
 import { moveBody } from './solid.ts';
 import { mindAhead } from './spike.ts';
 import { whom, wish } from './suggest.ts';
-import { burst, pour, stepVivid, type Flow } from './vivid.ts';
+import { burst, pour, stepVivid, type Arc, type Flow } from './vivid.ts';
 import { eyesOf, tell, tellHand, type World } from './world.ts';
 
 export type HalfId = 'take' | 'throw' | 'tie' | 'knot' | 'place' | 'trade' | 'forget' | 'echo' | 'enter' | 'twitch' | 'borrow' | 'give' | 'whom' | 'wish' | 'dream' | 'send' | 'join' | 'conduct' | 'hold' | 'push' | 'pour' | 'burst';
@@ -110,6 +110,8 @@ export interface Powers {
   spent: boolean;
   /** Ticks in which the next strike follows from the last. */
   chain: number;
+  /** Lightning on its way from one to the next. */
+  arcs: Arc[];
   /** Vivid: a hand that pours, and whose color your hands have, or nobody's. */
   flow: Flow | null;
   hue: Feeling | null;
@@ -136,7 +138,7 @@ export function newPowers(old?: Powers): Powers {
   return {
     left: old?.left ?? null, right: old?.right ?? null, rest: { left: 0, right: 0 }, rested: { left: 1, right: 1 }, want: { left: 0, right: 0 },
     carry: null, wires: [], loose: -1, draft: null, ride: null, trail: [], echo: null, blank: 0, hushed: 0, turned: 0, last: { left: -1, right: -1 },
-    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, chain: 0, flow: null, hue: old?.hue ?? null, wings: old?.wings ?? true, basic: old?.basic ?? false,
+    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, chain: 0, arcs: [], flow: null, hue: old?.hue ?? null, wings: old?.wings ?? true, basic: old?.basic ?? false,
   };
 }
 

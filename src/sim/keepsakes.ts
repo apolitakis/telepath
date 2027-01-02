@@ -88,6 +88,19 @@ export function restsAt(w: World, k: Keepsake): Point {
   const { x, z } = w.place.rides(k.on, w.sky + w.tick * DT);
   return { x, y: k.y, z };
 }
+/** The city changes while it's being built. Where something stands now, a keepsake lies beside it or on top of it. */
+function settled(w: World, k: Keepsake, { x, y, z }: Point): Point {
+  const free = (px: number, py: number, pz: number): boolean => w.space.fits(px, py - 0.88, pz, 0.35, 1.5);
+  if (k.on || free(x, y, z)) return { x, y, z };
+  for (const far of [0, 1.5, 3, 5, 8]) for (let i = 0; i < (far ? 8 : 1); i++) {
+    const [px, pz] = [x + cos(i * 0.785) * far, z + sin(i * 0.785) * far];
+    for (const up of [0, 3, 8, 20]) {
+      const floor = w.space.floor(px, y + up, pz, 0.35) + 1;
+      if (floor > y - 6 && free(px, floor, pz)) return { x: px, y: floor, z: pz };
+    }
+  }
+  return { x, y, z };
+}
 /** All that are still out there. None where powers don't grow. */
 export const hidden = (w: World): readonly Keepsake[] => (w.growth.strength === 'found' ? w.place.keepsakes ?? [] : []);
 
@@ -113,9 +126,10 @@ export function meetKeepsakes(w: World, input: InputFrame): void {
   for (const k of hidden(w)) {
     if (Math.abs(k.x - me.x) > NOTICE && !k.on) continue;
     if (g.found.has(k.id) || m.near.some((n) => n.keepsake === k)) continue;
-    const at = restsAt(w, k);
-    if (length3(at.x - me.x, at.y - me.y, at.z - me.z) > NOTICE) continue;
-    m.near.push({ keepsake: k, phase: 'rest', t: 0, x: at.x, y: at.y, z: at.z, along: 0, held: 0, spot: 0, from: k, cracks: 0 });
+    const spot = restsAt(w, k);
+    if (length3(spot.x - me.x, spot.y - me.y, spot.z - me.z) > NOTICE) continue;
+    const at = settled(w, k, spot);
+    m.near.push({ keepsake: k, phase: 'rest', t: 0, x: at.x, y: at.y, z: at.z, along: 0, held: 0, spot: 0, from: at, cracks: 0 });
   }
   for (const n of [...m.near]) {
     n.t++;

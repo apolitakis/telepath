@@ -75,7 +75,9 @@ export interface Happening {
     // Keepsakes, in keepsakes.ts: a glass cracks, a kite takes off, a watch hops away, one comes to you, and you have it. How is 1 for a new level, 2 for an extra, 3 when a power turns into something more.
     | 'shard' | 'kite' | 'hop' | 'drawn' | 'keepsake'
     // Knocked over in passing, focus that comes back, and a power that hasn't grown far enough.
-    | 'ram' | 'refund' | 'unready';
+    | 'ram' | 'refund' | 'unready'
+    // Lightning jumps from `who` to this place.
+    | 'arc';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;

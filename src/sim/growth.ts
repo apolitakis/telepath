@@ -24,7 +24,7 @@ export const POWERS = {
   leap: { of: ['force', 'tempo'], step: 'fly' },
   slow: { of: ['tempo', 'focus'], step: 'stop' },
   strike: { of: ['reach', 'tempo'], step: 'chain' },
-  burst: { of: ['force', 'reach'], step: 'nova' },
+  burst: { of: ['force', 'reach'], step: 'arc' },
   pour: { of: ['focus', 'reach'], step: 'flood' },
 } as const satisfies Record<string, { of: readonly [Stat, Stat]; step: string }>;
 export type PowerId = keyof typeof POWERS;
@@ -45,6 +45,8 @@ export interface Grown {
   blow: number; bang: number; fill: number;
   /** How far a strike lunges, a burst and a stream go, and how far off bullets stop. */
   lunge: number; burst: number; pour: number; palm: number;
+  /** Lightning from a burst: how far it jumps from one to the next, and how often. */
+  jump: number; jumps: number;
   /** Flying, plainly and with Sprint. */
   cruise: number; fast: number;
   /** What slow time costs, how much faster than everybody else you are in it, and the ticks between two strikes. */
@@ -56,6 +58,7 @@ const STEPS: { [K in keyof Grown]: readonly [Stat, start: number, half: number, 
   store: ['focus', 0.62, 1, 2], refill: ['focus', 0.85, 1, 1.5], fill: ['focus', 0.6, 1, 2.1],
   leap: ['force', 10.2, 14.6, 29], rise: ['force', 17, 21, 31], bang: ['force', 0.65, 1, 1.9],
   lunge: ['reach', 5, 9, 20], burst: ['reach', 8, 13, 24], pour: ['reach', 7, 11, 20], palm: ['reach', 2.5, 3.4, 8],
+  jump: ['reach', 6, 8, 16], jumps: ['force', 3, 5, 14],
   cruise: ['tempo', 14, 19, 30], fast: ['tempo', 22, 34, 55],
   crawl: ['tempo', 1.35, 1, 0.6], own: ['tempo', 1.6, 1.9, 2.7], again: ['tempo', 44, 32, 16], blow: ['tempo', 0.7, 1, 1.9],
 };

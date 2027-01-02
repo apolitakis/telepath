@@ -20,26 +20,33 @@ export interface Cloth {
   pulls: ArrayLike<number>;
 }
 
+/** Corners that lie on each other are one: a seam would open otherwise. Which one each is, and the first corner of each. */
+function welded(place: ArrayLike<number>): { spot: Int32Array; first: number[] } {
+  let size = 1e-6;
+  for (let i = 0; i < place.length; i++) size = Math.max(size, Math.abs(place[i]));
+  // Three numbers of 17 bits fit into one.
+  const fine = 40000 / size;
+  const at = (i: number): number => Math.round(place[i] * fine) + 40000;
+  const met = new Map<number, number>();
+  const spot = new Int32Array(place.length / 3);
+  const first: number[] = [];
+  for (let i = 0; i < spot.length; i++) {
+    const key = (at(i * 3) * 131072 + at(i * 3 + 1)) * 131072 + at(i * 3 + 2);
+    let one = met.get(key);
+    if (one === undefined) {
+      met.set(key, (one = first.length));
+      first.push(i);
+    }
+    spot[i] = one;
+  }
+  return { spot, first };
+}
+
 /** The same cloth with new bones and pulls, or null if nothing on it jumps. `arm` says which bones are an arm's. */
 export function eased(cloth: Cloth, arm: (bone: number) => boolean): { bones: Uint16Array; pulls: Float32Array; moved: number } | null {
   const { place, index, bones, pulls } = cloth;
   const many = place.length / 3;
-  // Corners that lie on each other are one: a seam would open otherwise.
-  const met = new Map<string, number>();
-  const spot = new Int32Array(many);
-  const first: number[] = [];
-  let size = 0;
-  for (let i = 0; i < place.length; i++) size = Math.max(size, Math.abs(place[i]));
-  const fine = 40000 / (size || 1);
-  for (let i = 0; i < many; i++) {
-    const key = `${Math.round(place[i * 3] * fine)},${Math.round(place[i * 3 + 1] * fine)},${Math.round(place[i * 3 + 2] * fine)}`;
-    let at = met.get(key);
-    if (at === undefined) {
-      met.set(key, (at = first.length));
-      first.push(i);
-    }
-    spot[i] = at;
-  }
+  const { spot, first } = welded(place);
   const near: Set<number>[] = first.map(() => new Set());
   for (let i = 0; i < index.length; i += 3) {
     const [a, b, c] = [spot[index[i]], spot[index[i + 1]], spot[index[i + 2]]];
@@ -110,19 +117,19 @@ export function peeking(shirt: { place: ArrayLike<number>; face: ArrayLike<numbe
     }
     return grid;
   };
-  const fine = (i: number): string => `${Math.round(coat.place[i * 3] * 1e4)},${Math.round(coat.place[i * 3 + 1] * 1e4)},${Math.round(coat.place[i * 3 + 2] * 1e4)}`;
-  const sides = new Map<string, [number, number, number]>();
+  // An edge that only one triangle has is where the coat ends.
+  const { spot, first } = welded(coat.place);
+  const sides = new Map<number, number>();
   for (let t = 0; t < coat.index.length; t += 3) for (let k = 0; k < 3; k++) {
-    const [a, b] = [coat.index[t + k], coat.index[t + ((k + 1) % 3)]];
-    const [p, q] = [fine(a), fine(b)];
+    const [p, q] = [spot[coat.index[t + k]], spot[coat.index[t + ((k + 1) % 3)]]];
     if (p === q) continue;
-    const name = p < q ? `${p} ${q}` : `${q} ${p}`;
-    const own = sides.get(name);
-    if (own) own[2]++;
-    else sides.set(name, [a, b, 1]);
+    const name = Math.min(p, q) * first.length + Math.max(p, q);
+    sides.set(name, (sides.get(name) ?? 0) + 1);
   }
-  const rim = spots(new Set([...sides.values()].flatMap(([a, b, times]) => (times === 1 ? [a, b] : []))));
-  const all = spots(Array.from({ length: coat.place.length / 3 }, (_, i) => i));
+  const ends = new Set<number>();
+  for (const [name, times] of sides) if (times === 1) ends.add(first[Math.floor(name / first.length)]).add(first[name % first.length]);
+  const rim = spots(ends);
+  const all = spots(first);
   const any = (grid: Map<number, number[]>, i: number, good: (dx: number, dy: number, dz: number, l: number) => boolean): boolean => {
     const [x, y, z] = [shirt.place[i * 3], shirt.place[i * 3 + 1], shirt.place[i * 3 + 2]];
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {

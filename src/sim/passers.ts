@@ -70,6 +70,17 @@ function round({ links }: Walks, from: number, to: number, rng: Rng, away: (i: n
 /** Whether you have come to another part of the city at once, so that nobody around you is from there. */
 export const jumped = ({ passers, player }: World): boolean => passers !== null && length(passers.x - player.x, passers.z - player.z) > GONE;
 
+/** How many of them this part of the city has on its streets. */
+export const throngAt = (w: Pick<World, 'place' | 'passers'>, x: number, z: number): number => (w.passers ? Math.round(w.passers.many * (w.place.throng?.(x, z) ?? 1)) : 0);
+
+/** Goes, and nobody comes in their place. */
+const leaves = { gone: true, down: true, y: -60, report: 0, call: 0, says: null, limp: null, rise: null, vx: 0, vy: 0, vz: 0 } as const;
+/** Where a part of the city has fewer people, the last of them stay away. */
+export function thin(w: World): void {
+  const { passers, people, player } = w;
+  if (passers) for (let i = passers.from + throngAt(w, player.x, player.z); i < passers.from + passers.many; i++) if (!held(w, people[i])) vanish(w, people[i]);
+}
+
 /** One of them a tick, by turns. */
 export function stepPassers(w: World): void {
   const { passers, paths, people, player } = w;
@@ -79,18 +90,28 @@ export function stepPassers(w: World): void {
       const other = held(w, people[i]) ? null : passer(people[i].id, people[i].kind, paths.walks, player, w.dice, people);
       if (other) become(w, people[i], other);
     }
+    thin(w);
     Object.assign(passers, { x: player.x, z: player.z });
   }
   if (w.tick % 3 !== 0) return;
   Object.assign(passers, { x: player.x, z: player.z });
   const p = people[passers.from + (w.tick / 3) % passers.many];
+  let here = 0;
+  for (let i = passers.from; i < passers.from + passers.many; i++) if (!people[i].gone) here++;
+  const spare = here - throngAt(w, player.x, player.z);
+  if (p.gone && spare >= 0) return;
   const far = length(p.x - player.x, p.z - player.z);
-  if (far < HIDDEN || held(w, p) || (far < GONE && !p.down && p.mind.wants.do !== 'post')) return;
+  if (!p.gone && (far < HIDDEN || held(w, p) || (far < GONE && !p.down && p.mind.wants.do !== 'post'))) return;
   const [ex, ey, ez] = eyesOf(w);
   const seen = (x: number, z: number): boolean => w.space.clear(ex, ey, ez, x, 1.4, z);
-  if (far < GONE && (p.down || seen(p.x, p.z) || far < WIDE)) return;
+  if (!p.gone && far < GONE && (p.down || seen(p.x, p.z) || far < WIDE)) return;
+  if (spare > 0) return vanish(w, p);
   const other = passer(p.id, p.kind, paths.walks, player, w.dice, people, seen);
   if (other) become(w, p, other);
+}
+function vanish(w: World, p: Person): void {
+  for (const o of w.people) if (o !== p) forgets(o, p.id);
+  Object.assign(p, leaves);
 }
 function become(w: World, p: Person, other: Person): void {
   for (const o of w.people) if (o !== p) forgets(o, p.id);

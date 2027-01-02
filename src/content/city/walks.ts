@@ -1,8 +1,8 @@
 import type { Walks } from '../../sim/ways.ts';
 import type { Street } from '../mile/plan.ts';
 import { mileWalks } from '../mile/walks.ts';
-import { landAt, TILES } from './districts.ts';
-import { rectOf, streetsIn } from './tile.ts';
+import { landAt, TILES, type DistrictId } from './districts.ts';
+import { rectOf, streetsIn, tileAt } from './tile.ts';
 
 /** From the wall, clear of machines on one side and of trees and bicycles on the other. */
 const OFF = 1.24;
@@ -107,4 +107,12 @@ export function cityWalks(x: number, z: number): Walks {
   made.set(name, walks);
   if (made.size > 12) made.delete(made.keys().next().value!);
   return walks;
+}
+
+/** How full the sidewalks of each part are at night. Kagura never empties, and nobody lives between the sheds. */
+const THRONG: Record<DistrictId, number> = { neon: 1, mid: 0.8, garden: 0.55, shita: 0.5, finance: 0.45, lofts: 0.4, heights: 0.3, park: 0.3, works: 0.15 };
+/** How many of the people who can walk around you do so here, 0 to 1. */
+export function cityThrong(x: number, z: number): number {
+  const id = landAt(...tileAt(x, z));
+  return id === 'sea' ? 0 : id === 'mile' ? THRONG.mid : THRONG[id];
 }

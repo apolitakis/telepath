@@ -106,8 +106,8 @@ export function burst(w: World, input: InputFrame, hand: Side): void {
     if (p.down && !was) released(w, p);
     else told(w, p);
   }
-  const door = w.space.doors.find((d) => wall?.box === d.box && !d.wide);
-  if (door && wall!.t < 4.5) breach(w, door);
+  const met = w.space.doorOn(ex, ey, ez, dx, dy, dz, Math.min(far, 4.5));
+  if (met) breach(w, met.door);
   // It kicks. In the air, or against the ground close by, it carries you.
   const close = wall ? clamp(1 - wall.t / 5, 0, 1) : 0;
   const kick = me.grounded ? 1.2 : 3.5;

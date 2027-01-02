@@ -59,8 +59,8 @@ export class Standing {
   readonly uniforms: Record<string, IUniform>;
   private readonly last = new Vector3(1e9, 0, 0);
 
-  /** `own` is what its materials need to know besides its light, where that isn't the same for every landmark. */
-  constructor(of: Landmark, about: About, lists: Record<string, List>, windows: Record<string, IUniform>, own: Record<string, IUniform> = {}) {
+  /** Copies of parts called like `without` stay away. `own` is what its materials need to know besides its light, where that isn't the same for every landmark. */
+  constructor(of: Landmark, about: About, lists: Record<string, List>, windows: Record<string, IUniform>, own: Record<string, IUniform> = {}, without: RegExp | null = null) {
     [this.of, this.about, this.lists] = [of, about, lists];
     const uniforms = Object.assign(this.field.uniforms, own);
     this.uniforms = uniforms;
@@ -107,6 +107,7 @@ export class Standing {
     const spot = new Vector3();
     let from = 0;
     about.parts.forEach(({ reach, many, far, size, name, mid }, i) => {
+      if (without?.test(name)) return void (from += many);
       const make = (g: BufferGeometry, count: number, around?: Sphere): Mesh => {
         const q = new InstancedBufferGeometry();
         q.index = g.index;

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import '../ui/theme.css';
 import { TIMES } from '../content/hours.ts';
-import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, roosts, speaker, polesNear, speakersNear, walkAt, DECK, DISTRICT, DISTRICT_DOORS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
+import { aboard, ACT, AREAS, ARMOR, BLOCK, BLOCK_AIR, carAt, carried, carsNear, roosts, speaker, polesNear, speakersNear, walkAt, DECK, DISTRICT, CITY_DOORS, CITY_LIFTS, DISTRICT_POST, DISTRICT_PRIZE, DISTRICT_SITUATIONS, DISTRICT_STANDS, DISTRICT_START, DOORS, CITY_AIR, cityThrong, cityTiles, cityWalks, farBoxes, GUNS, HALVES, hintsOf, HOISTS, hoistsNear, KINDS, KITS, LESSONS, LIFT, MILE_AIR, mileComes, mileHulls, mileWalks, OFFERED, POST, PLAZA_HULLS, plazaComes, PRIZE, RESPONSE, RIDERS, STREETS, ROOF_AIR, ROOF_PEOPLE, ROOFTOP, scenesFor, SHAPE, SITUATIONS, STANDS, START, stepsFor, struck, SYSTEMS, TEACHERS, THING, TONE, trainAt, trainsNear } from '../content/index.ts';
 import { FEELING } from '../content/feelings.ts';
 import { COURSES, trialsIn } from '../content/trials.ts';
 import { newAlarm, want } from '../sim/alarm.ts';
@@ -101,7 +101,7 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
+const CROSS: Place = { boxes: DISTRICT, doors: CITY_DOORS, lifts: CITY_LIFTS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
@@ -418,6 +418,11 @@ function tick(from: InputFrame): void {
       eyes.tall = eyes.to.tall;
       if (e.what === 'enter') first('enter', 'Use it again on empty space to return to your body', 3);
       else if (e.how === 1 && !world.player.gone) first('torn', 'Taking damage returns you to your body');
+    } else if (e.what === 'lift') {
+      // You stand in front of other doors, with your back to them.
+      Object.assign(controls, { yaw: e.how, pitch: 0 });
+      settle();
+      blink();
     } else if (e.what === 'prize') say(world.happened.some((o) => o.what === 'cry') ? 'Alarm raised. Carry the memory to the gold ring' : 'Memory taken. Carry it to the gold ring', 4);
     else if (e.what === 'win') say(`Completed in ${Math.floor(world.tick / 3600)}:${String(Math.floor(world.tick / 60) % 60).padStart(2, '0')}. ${known ? 'You were seen' : 'Undetected'}`, 7);
     else if (e.what === 'drop') say(world.prize?.by === -1 ? 'Memory dropped. Follow the light trail' : 'Memory dropped', 3);
@@ -1151,6 +1156,12 @@ function steerMap(dt: number): void {
   else if (pressed.includes('west')) map.flag();
   else if (['east', 'view', 'menu'].some((b) => pressed.includes(b as PadButton))) closeMap();
 }
+/** The picture comes back out of the dark. */
+function blink(): void {
+  dark.classList.remove('on');
+  void dark.offsetWidth;
+  dark.classList.add('on');
+}
 /** To a place on the map: the nearest free spot on the ground, or the roof. */
 function travel(to: Found, roof: boolean): void {
   const { space } = world;
@@ -1177,9 +1188,7 @@ function travel(to: Found, roof: boolean): void {
     Object.assign(world.player, newPlayer(x, y + 0.02, z, controls.yaw), { health: world.player.health, lift: world.player.lift });
     settle();
     view.enter(world.place, y, z);
-    dark.classList.remove('on');
-    void dark.offsetWidth;
-    dark.classList.add('on');
+    blink();
     closeMap();
     // A marker says its own name.
     const greet = (): void => { if (!to.pin) say(h('span', null, to.name.en, h('small', null, to.name.ja)), 2.6); };
@@ -1519,13 +1528,14 @@ function offers(): void {
   const stand = near && (powers.left !== near.left || powers.right !== near.right || (high() && !lesson.plan)) ? near : null;
   const other = !pages.open && !stand && !marker && world.race.run === null;
   const door = other ? doorAhead(world) : null;
-  const post = other && postAhead(world);
+  const call = other && !door ? world.lift : null;
+  const post = other && !call && postAhead(world);
   const prize = other && prizeAhead(world);
-  const gun = other && !door && !post && !prize && gunNear(world) !== null;
-  const now = [stand?.kit, where, lesson.plan?.id, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : shutTo(world, door) ? 'locked' : 'open'), post && waits, prize, gun, marker?.id, marker && world.alarm.level > 0, marker && trials.best(marker)?.time, controls.device].join();
+  const gun = other && !door && !call && !post && !prize && gunNear(world) !== null;
+  const now = [stand?.kit, where, lesson.plan?.id, stand && world.powers.left, stand && world.powers.right, door && (door.wide ? 'close' : shutTo(world, door) ? 'locked' : 'open'), call?.name, post && waits, prize, gun, marker?.id, marker && world.alarm.level > 0, marker && trials.best(marker)?.time, controls.device].join();
   if (now === offered) return;
   offered = now;
-  offer.hidden = !stand && !door && !post && !prize && !gun && !marker;
+  offer.hidden = !stand && !door && !call && !post && !prize && !gun && !marker;
   offer.classList.toggle('stand', stand !== null || marker !== null);
   offer.classList.toggle('trial', marker !== null);
   const key = (action: 'use' | 'left' | 'right' | 'gun'): HTMLElement => prompt(action, controls.device);
@@ -1539,7 +1549,8 @@ function offers(): void {
   } else if (stand) {
     const half = (hand: 'left' | 'right'): HTMLElement => h('p', null, key(hand), h('b', null, HALVES[stand[hand]].name), h('span', null, HALVES[stand[hand]].line));
     offer.replaceChildren(...[h('h2', null, KITS.find((k) => k.id === stand.kit)!.name), powers.left === stand.left ? null : half('left'), powers.right === stand.right ? null : half('right'), stand.left === 'borrow' ? h('p', null, prompt('next', controls.device), h('b', null, 'Switch Mode'), h('span', null, 'Emotion, Memory, Legs or Self')) : null, h('p.both', null, key('use'), h('b', null, 'Equip Both'))].filter((e) => e !== null));
-  } else if (post) offer.replaceChildren(key('use'), high() ? 'Take Elevator to City' : `Start Encounter: ${waiting()[afterThis()].name}`);
+  } else if (call) offer.replaceChildren(key('use'), `Elevator to ${call.name}`);
+  else if (post) offer.replaceChildren(key('use'), high() ? 'Take Elevator to City' : `Start Encounter: ${waiting()[afterThis()].name}`);
   else if (prize) offer.replaceChildren(key('use'), 'Take Memory');
   else if (gun) offer.replaceChildren(key('gun'), 'Pick Up Weapon');
   else if (door) offer.replaceChildren(key('use'), shutTo(world, door) ? 'Locked' : door.wide ? 'Close' : 'Open');

@@ -31,4 +31,22 @@ export interface DoorDef {
   locked?: boolean;
   /** Which way the room lies that a lock guards. From in there anybody can open it. */
   room?: readonly [x: number, z: number];
+  /** It can be seen and shot through. */
+  clear?: boolean;
+  /** Where it stands at an angle to the map, its shape from above, as in Box. The corners above hold all of it. */
+  plan?: readonly number[];
+  /** Two leaves that meet in the middle and swing away from whoever opens them: which way they look, in degrees from +z, and how wide both are together. */
+  pair?: { turn: number; wide: number };
+}
+
+/** The doors of an elevator in a wall: the middle of their sill, and which way they look, in degrees from +z. */
+export interface LiftFront {
+  x: number; y: number; z: number;
+  turn: number;
+  wide: number; high: number;
+}
+/** An elevator takes you from any of its doors on one floor to the first of those on the next floor up, and from the top floor back down. */
+export interface LiftDef {
+  id: string;
+  stops: readonly { name: string; fronts: readonly LiftFront[] }[];
 }

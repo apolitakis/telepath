@@ -334,6 +334,13 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Most of the 28 were there already,** in the crossing. Only eight are new, since each costs about 0.4 MB on the page. Alex asked for more detailed props wherever possible, and a walk through the city passes thousands of these
 - **People need to get past.** Whatever is too deep for a sidewalk gives way to something flat, `SHALLOW` in `plan.ts`. `tests/walks.test.ts` walks every street
 
+## 2 January 2027: the Memory Bank furnished
+
+- **The break-in now shows what is being robbed.** The office on the plaza had desks and bare concrete. It has machines that take memories and pay them out, two chairs where they are taken, shelves, a break room with a fight over a pudding
+- **Two thirds are things we already had,** from the Registry and the roofs, so the page holds only ten new files
+- **Nothing stands in the ways in:** the pipe to the west window, the plank from the workshop, the duct, both doors upstairs. The thief of `tests/break-in.test.ts` still gets through with every kit
+- **The plain blocks on the roofs are machines now,** with the same size, so every climb works as before
+
 ## 2 January 2027: a limit for video memory
 
 - **Large pictures get a share, the nearest things first.** A thing used to fetch them at 8 meters and keep them for good, so a long walk filled the graphics card. Now what was seen longest ago gives its place to whoever is near

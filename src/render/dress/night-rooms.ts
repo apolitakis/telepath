@@ -19,7 +19,12 @@ export function rooms(s: Shape): void {
   lobby(s);
   kitchenette(s);
   for (const z of [-23.2, -20.8]) s.put([10, 0, z], [0, 0, 0], 1, () => records(s, 3, 1.07, 0.83));
+  s.put([7.1, 0, -19.3], [0, 90, 0], 1, () => sorting(s));
+  s.put([12.2, 0, -18.3], [0, 0, 0], [0.68, 0.87, 0.82], () => s.thing('cargo'));
   DESKS.forEach(([x, z, turn], i) => s.put([x, UP, z], [0, turn, 0], 1, () => desk(s, i)));
+  // What was taken upstairs stays there until somebody carries it down, and the machines that remember who it belonged to.
+  s.put([-4.35, UP, -25.34], [0, 0, 0], 1, () => records(s, 4));
+  s.put([9.1, UP, -16.9], [0, 180, 0], 1, () => rack(s, 4, 1));
   vault(s);
   yard(s);
   outside(s);
@@ -79,25 +84,23 @@ function lobby(s: Shape): void {
 }
 
 function kitchenette(s: Shape): void {
-  // A table with cups nobody took away.
-  mat(s, -6.8, -20.6, -5, -19.4);
-  s.box(-6.8, 0.7, -20.6, -5, 0.74, -19.4, PALE, 0.012);
-  for (const [x, z] of [[-6.65, -20.45], [-5.15, -20.45], [-6.65, -19.55], [-5.15, -19.55]]) s.tube([[x, 0, z], [x, 0.7, z]], 0.022, STEEL, 8);
-  for (const [x, z, c] of [[-6.2, -20.1, 0xb9b4a6], [-5.5, -19.8, 0x7d2a1c], [-5.95, -19.65, 0xb9b4a6]] as const) s.put([x, 0.74, z], [0, x * 90, 0], 1, () => {
-    s.lathe([[0, 0], [0.034, 0.002], [0.04, 0.09], [0.036, 0.09], [0.032, 0.012], [0, 0.012]], { mat: 'lacquer', color: c });
-    s.tube([[0.038, 0.075, 0], [0.062, 0.065, 0], [0.06, 0.03, 0], [0.036, 0.02, 0]], 0.006, { mat: 'lacquer', color: c }, 6);
-  });
-  // Units along the wall, with a steel top, a machine for coffee and one for heat.
+  // A lunch half eaten and a game nobody knows the rules of.
+  mat(s, -6.7, -20.5, -5.1, -19.5);
+  s.put([-5.9, 0, -20], [0, 180, 0], 1, () => s.thing('breaktable'));
+  s.box(-6.78, 0.716, -20.48, -5.02, 0.734, -19.52, BLACK, 0);
+  // Units along the wall, with a steel top, and on it coffee, tea and a microwave with a past.
   s.box(-7.6, 0, -24, -7.06, 0.88, -17, { mat: 'steel', color: 0x4b4f50 }, 0.006);
   s.box(-7.62, 0.88, -24.02, -6.98, 0.92, -16.98, STEEL, 0.01);
   for (let z = -23.97; z < -17.2; z += 0.5) {
     s.box(-7.055, 0.1, z, -7.03, 0.85, z + 0.47, { mat: 'steel', color: 0x5d6362 }, 0.006);
     s.tube([[-7.012, 0.76, z + 0.1], [-7.012, 0.76, z + 0.37]], 0.007, STEEL, 6);
   }
-  s.box(-7.55, 0.92, -20.9, -7.12, 1.24, -20.3, BLACK, 0.012);
-  s.box(-7.119, 0.97, -20.85, -7.114, 1.2, -20.45, light(0x3a5a50), 0.001);
-  s.box(-7.55, 0.92, -22.6, -7.15, 1.36, -22.25, { mat: 'steel', color: 0x2f3234 }, 0.03);
-  s.box(-7.15, 1.2, -22.53, -7.143, 1.225, -22.32, light(AMBER), 0.001);
+  s.put([-7.33, 0.92, -20.6], [0, -90, 0], 1, () => s.thing('coffeecorner'));
+  s.box(-7.5, 0.94, -20.23, -7.18, 1.18, -19.78, BLACK, 0);
+  mat(s, -7.66, -24.66, -7.02, -24.06);
+  s.box(-7.64, 0.1, -24.64, -7.06, 1.58, -24.08, BLACK, 0);
+  // Above it the board with everybody's shifts.
+  s.put([-1.062, 1.55, -21.1], [0, 90, 0], 1, () => s.thing('corkboard'));
 }
 
 /** Shelves of what people paid to have kept, as many bays as asked. Jars, files, film and somebody's bear, and both sides can be read. */
@@ -210,6 +213,12 @@ function outside(s: Shape): void {
   s.put([-18.9, 4.4, 4.7], [0, 90, 0], [0.54, 0.69, 0.58], () => s.thing('chiller'));
   s.put([-20.25, 5.2, -21.5], [0, 180, 0], [1.34, 1.69, 1.25], () => s.thing('chiller'));
   s.put([-26.5, 5.2, -15.25], [0, 90, 0], [0.96, 1, 0.83], () => s.thing('chiller'));
+  // Over the office, and over the workshop, which runs hotter than a workshop should.
+  for (const x of [-3.125, -1.375]) s.put([x, 8.4, -20.25], [0, 90, 0], [1.19, 1.5, 0.69], () => s.thing('chiller'));
+  s.put([4, 8.4, -22.5], [0, 90, 0], [1.02, 0.9, 0.79], () => s.thing('chiller'));
+  for (const z of [-6.75, -4.25]) s.put([26, 5.6, z], [0, 0, 0], [1.34, 1.58, 0.98], () => s.thing('chiller'));
+  for (const x of [23.25, 25.75]) s.put([x, 5.6, -22], [0, 90, 0], [1.33, 1.36, 0.98], () => s.thing('coolingtower'));
+  s.put([24.3, 5.6, 2.2], [0, 0, 0], [0.92, 0.68, 0.95], () => s.thing('cargo'));
 }
 
 /** Everything the company bought this year, in a wall of small cells, as many squares of three by three as asked. The ones still awake glow. */

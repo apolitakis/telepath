@@ -322,6 +322,7 @@ The corner downloads 79 MB, over the 60 MB it was allowed: 34 MB for props, 13 M
 - **The skywalk over the crossing:** six things with the card `art/props/skywalk.md`, and lanterns on cords, placed by `CORDS` in `src/content/district.ts`
 - **The roofs of the crossing:** six things with the card `art/props/roofs.md`, placed with the others in `src/content/district.ts`
 - **The parking house:** six things with the card `art/props/garage.md`, placed there too
+- **The Memory Bank on the plaza:** ten things with the card `art/props/memorybank.md`. Those somebody could walk into are in `STANDS`, `src/content/block.ts`, with their size in `ROOM`. Those that fill an old box are in `src/render/dress/night-rooms.ts`
 - **Pictures in models are AVIF** with full color, from `glb.py`. `tools/forge/lighter.py <names>` stores those of older models the same way, from the originals in `out/forge/parts`
 - `tools/forge/brands.py` and `goods.py`: 45 invented brands as print, and the cans, bottles, bags and cups they go on. `kitchen.py`: pots, bowls, ladles, sieves, food in tins
 - `src/render/pane.ts`: a sheet named `pane` in a model becomes glass with the street in it, seen from both sides

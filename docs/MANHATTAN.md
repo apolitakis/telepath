@@ -31,6 +31,10 @@ The real island as a third map, `?map=manhattan`, beside the city of Hue and Cry
 
 With every power at the top one flies 72 m a second, and about 100 in a dive. `node tools/manhattan/flight.ts 100` flies the rules' side of it without a browser and says what held up a frame. `stream.ts` works out cars, lanes and sidewalks of a tile right after drawing it (`warmCars`, `warmDriving`, `warmWalks`), so the rules find them done. How wide each road is takes the ground of the whole island, 19 seconds, so `pack.ts` does it (`roads`).
 
+## Neighborhoods
+
+`tools/manhattan/hoods.py` makes `src/content/island/hoods.json`, 64 neighborhoods and parks with their outlines, in a second. The city's planners draw 38 areas (NTAs) that often hold several neighborhoods, so each block of the census goes to the nearest point that OpenStreetMap has for one of them, and borders run along streets. Points that were missing or misleading are in `POINTS`, and what each area may be called in `AREAS`. `hoodAt` in `places.ts` says where one is, with the rivers. The map, the minimap and the name on entering all read it. When the name shows: `src/app/arrivals.ts`.
+
 ## Trees
 
 `trees.py` finds them in the laser scan (parks, yards, banks) and reads the heights of the street trees there too: run it after `things.py`, before `pack.ts`. The grown models are elm, oak and cherry from `tools/forge/grove.py` (no bake, needs only numpy and Pillow). `src/render/island/trees.ts` draws them: models near you, a low crown for each of all the others.

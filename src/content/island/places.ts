@@ -1,22 +1,32 @@
+import HOODS from './hoods.json' with { type: 'json' };
+import type { Name } from '../mile/names.ts';
+import { CELL, islandChart, X0, Z0 } from './index.ts';
+
 /**
  * Neighborhoods, landmarks, parks and waters of the island, for its map. Meters in the island's own frame, where -z is uptown
- * (docs/MANHATTAN.md). Positions come from where streets cross. Neighborhoods have edges along streets, roughly, since nobody agrees on them.
+ * (docs/MANHATTAN.md). Positions come from where streets cross. Neighborhoods come from the city's planners and OpenStreetMap, by way of
+ * tools/manhattan/hoods.py.
  */
 export interface IslandPlace {
   name: string;
   x: number; z: number;
   kind: 'district' | 'landmark' | 'park' | 'water';
-  /** The edges of a neighborhood, or of the largest park: west, uptown, east, downtown. */
-  box?: readonly [x0: number, z0: number, x1: number, z1: number];
 }
-const district = (name: string, x: number, z: number, box: NonNullable<IslandPlace['box']>): IslandPlace => ({ name, x, z, kind: 'district', box });
 const landmark = (name: string, x: number, z: number): IslandPlace => ({ name, x, z, kind: 'landmark' });
 const park = (name: string, x: number, z: number): IslandPlace => ({ name, x, z, kind: 'park' });
 const water = (name: string, x: number, z: number): IslandPlace => ({ name, x, z, kind: 'water' });
 
-/** The larger and better known come first: where names would meet, the first one shows. Where edges overlap, the first one counts. */
+/** Parks that the planners count as an area of their own. */
+const GREENS = new Set(['Central Park', 'Highbridge Park']);
+/** Where the map has no name, since nobody can arrive there or the list below has a better spot for it. */
+const OUT = new Set(['Inwood Hill Park', 'Governors Island', 'Ellis Island', 'Liberty Island', 'Randall’s Island', 'Marble Hill']);
+/** Those that everybody has heard of, for the map. */
+const KNOWN = ['Central Park', 'Midtown', 'Harlem', 'Upper West Side', 'Upper East Side', 'Financial District', 'Chelsea', 'SoHo', 'Times Square', 'East Village', 'Greenwich Village', 'Tribeca', 'Lower East Side', 'Chinatown', 'West Village', 'Washington Heights', 'Inwood'];
+/** The known and the larger ones come first: where names would meet, the first one shows. */
+const AREAS = [...KNOWN.flatMap((n) => HOODS.filter((h) => h.name === n)), ...HOODS.toReversed().filter((h) => !KNOWN.includes(h.name))].filter((h) => !OUT.has(h.name)).map(({ name, at: [x, z] }): IslandPlace => ({ name, x, z, kind: GREENS.has(name) ? 'park' : 'district' }));
+
 export const ISLAND_PLACES: readonly IslandPlace[] = [
-  { name: 'Central Park', x: -350, z: -4200, kind: 'park', box: [-778, -6229, 82, -2062] },
+  ...AREAS,
   landmark('Brooklyn Bridge', 660, 4360),
   landmark('George Washington Bridge', -1700, -11700),
   landmark('Manhattan Bridge', 1031, 3625),
@@ -24,42 +34,7 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
   landmark('Queensboro Bridge', 990, -2140),
   landmark('Triborough Bridge', 2090, -6030),
   landmark('Hell Gate Bridge', 2480, -6000),
-  district('Midtown', -100, -1600, [-777, -2062, 549, -692]),
-  district('Harlem', -500, -7900, [-1300, -9800, 82, -6229]),
-  district('Upper West Side', -1350, -3450, [-2100, -6229, -777, -3101]),
-  district('Yorkville', 1100, -4450, [700, -5070, 1600, -3677]),
-  district('Upper East Side', 620, -3300, [82, -5070, 1500, -2062]),
-  district('Financial District', 380, 4750, [-230, 4200, 1300, 5900]),
-  district('Chelsea', -950, 1150, [-1900, 430, -230, 1527]),
-  district('Washington Heights', -1850, -11200, [-2700, -13760, -900, -9800]),
-  district('Inwood', -2150, -14500, [-2900, -16400, -1200, -13760]),
-  district('SoHo', 100, 3000, [-260, 2660, 500, 3400]),
-  district('Tribeca', -100, 3800, [-400, 3400, 319, 4200]),
-  district('Greenwich Village', 20, 2300, [-230, 1527, 420, 2660]),
-  district('West Village', -600, 2000, [-1300, 1527, -230, 2700]),
-  district('East Village', 1200, 2000, [700, 1527, 1900, 2640]),
-  district('Lower East Side', 1350, 3000, [900, 2640, 1900, 3750]),
-  district('Chinatown', 850, 3700, [600, 3400, 1100, 4100]),
-  district('Little Italy', 690, 3350, [500, 3150, 900, 3400]),
-  district('Nolita', 650, 2900, [500, 2640, 900, 3150]),
-  district('NoHo', 520, 2400, [420, 2100, 700, 2640]),
-  district('Two Bridges', 1350, 4100, [1100, 3750, 1800, 4500]),
-  district('Battery Park City', -380, 4900, [-700, 4100, -230, 5500]),
-  district('Flatiron District', -40, 1200, [-230, 750, 383, 1527]),
-  district('Gramercy', 700, 1250, [383, 750, 1400, 1527]),
-  district('Koreatown', -80, 90, [-230, -52, 82, 250]),
-  district('NoMad', 60, 450, [-230, -52, 383, 750]),
-  district('Kips Bay', 950, 380, [549, -52, 1450, 750]),
-  district('Murray Hill', 500, -330, [82, -692, 1300, -52]),
-  district('Garment District', -640, -400, [-1052, -692, -230, -52]),
-  district('Hudson Yards', -1450, -200, [-1900, -692, -1052, 430]),
-  district('Hell’s Kitchen', -1250, -1450, [-2000, -2062, -777, -692]),
-  district('Turtle Bay', 950, -1150, [549, -2062, 1400, -692]),
-  district('Lincoln Square', -1150, -2600, [-1900, -3101, -777, -2062]),
-  district('East Harlem', 650, -6300, [82, -7800, 1500, -5070]),
-  district('Morningside Heights', -1500, -6850, [-2100, -7660, -1200, -6229]),
 
-  landmark('Times Square', -503, -936),
   landmark('Empire State Building', 20, 15),
   landmark('Grand Central', 409, -686),
   landmark('Rockefeller Center', -80, -1300),
@@ -68,7 +43,6 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
   landmark('Flatiron Building', 97, 868),
   landmark('Chrysler Building', 620, -720),
   landmark('Columbus Circle', -790, -2060),
-  landmark('Union Square', 290, 1420),
   landmark('Penn Station', -640, 110),
   landmark('Public Library', 30, -640),
   landmark('Lincoln Center', -1220, -2480),
@@ -100,7 +74,27 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
   water('Harlem River', -520, -10000),
 ];
 
-/** The neighborhood a place lies in, or nothing. */
+/** The outlines with the square each one fits in, the smallest neighborhood first. */
+const EDGES = HOODS.flatMap(({ name, rings }) => rings.map((at) => {
+  const [x, z] = [at.filter((_, n) => n % 2 === 0), at.filter((_, n) => n % 2 === 1)];
+  return { name, at, x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) };
+}));
+/** The neighborhood a place lies in, or nothing out on the water. */
 export function districtAt(x: number, z: number): string {
-  return ISLAND_PLACES.find((p) => p.box && x >= p.box[0] && z >= p.box[1] && x < p.box[2] && z < p.box[3])?.name ?? '';
+  for (const { name, at, x0, x1, z0, z1 } of EDGES) {
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    let odd = false;
+    for (let n = 0, m = at.length - 2; n < at.length; m = n, n += 2) if (at[n + 1] > z !== at[m + 1] > z && x < at[n] + ((z - at[n + 1]) / (at[m + 1] - at[n + 1])) * (at[m] - at[n])) odd = !odd;
+    if (odd) return name;
+  }
+  return '';
+}
+/** What lies off the shore there. */
+export const waterAt = (x: number, z: number): string => (z > 5900 ? 'Upper Bay' : x < (z < -9000 ? -1500 : 0) ? 'Hudson River' : z < -6500 ? 'Harlem River' : 'East River');
+/** What to call the place you are in: a neighborhood, or the water under you. Nothing on a strip of shore that belongs to nobody. */
+export function hoodAt(x: number, z: number): Name | null {
+  const { cells, wide, long } = islandChart();
+  const [i, k] = [Math.floor((x - X0) / CELL), Math.floor((z - Z0) / CELL)];
+  const en = districtAt(x, z) || (i >= 0 && k >= 0 && i < wide && k < long && cells[k * wide + i] ? '' : waterAt(x, z));
+  return en ? { en, ja: '' } : null;
 }

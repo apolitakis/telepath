@@ -1,4 +1,5 @@
-import { Bone, Box3, Color, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, SkinnedMesh, Vector3, Vector4, type BufferAttribute, type MeshStandardMaterial, type Object3D, type Skeleton } from 'three';
+import { Bone, Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, SkinnedMesh, Vector3, Vector4, type MeshStandardMaterial, type Object3D, type Skeleton } from 'three';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { flat } from './block.ts';
 import { Bones } from './bones.ts';
 import { B, type JOINTS } from './figures.ts';
@@ -18,6 +19,8 @@ export type Joints = { [K in keyof typeof JOINTS]: Triple };
 interface Model {
   near: SkinnedMesh[];
   far: SkinnedMesh[];
+  /** The far one with nothing but its outline, for shadows: one piece for each skeleton in the file. */
+  outlines: Outline[];
   /** Bones, parents first, with where they sit on their parent. */
   bones: { name: string; parent: number; at: Vector3 }[];
   /** Where the bones are from the ground, in the file. */
@@ -26,6 +29,50 @@ interface Model {
   joints: Joints;
   /** How high and far ahead the eyes are, in the game's own space. */
   eyes: Vector3;
+}
+
+/** Everything of a body that hangs on one skeleton, as one shape: the hair first, then the body, then the helmet, so that any of the ways it is worn is one run of triangles. */
+interface Outline { shape: BufferGeometry; from: SkinnedMesh; hair: number; body: number; helmet: number }
+
+function outlinesOf(far: readonly SkinnedMesh[]): Outline[] {
+  const sets: SkinnedMesh[][] = [];
+  for (const m of far) {
+    const set = sets.find(([first]) => first.skeleton === m.skeleton && first.bindMatrix.equals(m.bindMatrix));
+    if (set) set.push(m);
+    else sets.push([m]);
+  }
+  return sets.map((set) => {
+    const order = ['hair', 'body', 'helmet'].map((part) => set.filter((m) => m.userData.part === part));
+    const all = order.flat();
+    const corners = all.reduce((sum, m) => sum + m.geometry.getAttribute('position').count, 0);
+    const [places, bones, weights] = [new Float32Array(corners * 3), new Uint16Array(corners * 4), new Float32Array(corners * 4)];
+    let at = 0;
+    // A shadow is a few centimeters to the pixel, so each part keeps a sixth of its triangles, none of them more than a hundredth of the body's size from where it was.
+    const parts = order.map((list) => {
+      const index: number[] = [];
+      for (const m of list) {
+        const g = m.geometry;
+        const [p, b, w] = [g.getAttribute('position'), g.getAttribute('skinIndex'), g.getAttribute('skinWeight')];
+        for (let i = 0; i < p.count; i++) {
+          for (let k = 0; k < 3; k++) places[(at + i) * 3 + k] = p.getComponent(i, k);
+          for (let k = 0; k < 4; k++) {
+            bones[(at + i) * 4 + k] = b.getComponent(i, k);
+            weights[(at + i) * 4 + k] = w.getComponent(i, k);
+          }
+        }
+        for (let i = 0; i < g.index!.count; i++) index.push(g.index!.getX(i) + at);
+        at += p.count;
+      }
+      return index;
+    }).map((index) => (index.length ? [...MeshoptSimplifier.simplify(Uint32Array.from(index), places, 3, Math.max(3, Math.floor(index.length / 18) * 3), 0.01)[0]] : index));
+    const shape = new BufferGeometry();
+    shape.setAttribute('position', new BufferAttribute(places, 3));
+    shape.setAttribute('skinIndex', new BufferAttribute(bones, 4));
+    shape.setAttribute('skinWeight', new BufferAttribute(weights, 4));
+    shape.setIndex(parts.flat());
+    const [hair, body, helmet] = parts.map((index) => index.length);
+    return { shape, from: set[0], hair, body, helmet };
+  });
 }
 
 /** Which file plays which kind, and the paints its coat can have. White leaves the scan as it is. */
@@ -49,7 +96,7 @@ export function loadPeople(): Promise<void> {
     const loader = modelLoader();
     const from = new URL('people/', document.baseURI).href;
     await Promise.all([...new Set(Object.values(CAST).flatMap((c) => c.files))].map(async (file) => {
-      const [near, far] = await arriving.of(Promise.all([loader.loadAsync(`${from}${file}.glb`), loader.loadAsync(`${from}${file}-far.glb`)]), 3);
+      const [near, far] = await arriving.of(Promise.all([loader.loadAsync(`${from}${file}.glb`), loader.loadAsync(`${from}${file}-far.glb`), MeshoptSimplifier.ready]), 3);
       models.set(file, modelOf(near.scene, far.scene));
     }));
   })().catch((e: unknown) => console.warn('Some models are missing, so simpler ones stand in.', e)));
@@ -105,7 +152,7 @@ function modelOf(near: Object3D, far: Object3D): Model {
     const box = new Box3().setFromBufferAttribute(pair.geometry.getAttribute('position') as BufferAttribute).applyMatrix4(new Matrix4().makeTranslation(head.x, head.y, head.z).multiply(boneInverses[i]));
     eyes.set(0, ((box.min.y + box.max.y) / 2) * scale, -box.max.z * scale);
   }
-  return { near: meshes(near), far: light, bones, lay, scale, joints, eyes };
+  return { near: meshes(near), far: light, outlines: outlinesOf(light), bones, lay, scale, joints, eyes };
 }
 
 export function realOf(kind: string, id: number): { model: Model; coat: number } | null {
@@ -145,7 +192,7 @@ export class Real {
   private readonly byName: ReadonlyMap<string, Bone>;
   private readonly model: Model;
   private readonly hood: boolean;
-  private readonly shades: SkinnedMesh[];
+  private readonly shades: { mesh: SkinnedMesh; of: Outline }[];
   private readonly meshes: { near: SkinnedMesh[]; far: SkinnedMesh[] };
   /** The way each hand rests, to turn it from. */
   private readonly palms: Record<'l' | 'r', Quaternion>;
@@ -175,22 +222,33 @@ export class Real {
     const { byName } = this;
     // Parts of one body that hang on the same bones share them.
     const hung = new Map<Skeleton, Bones>();
-    const dress = (from: SkinnedMesh[], shadow: boolean): SkinnedMesh[] => from.map((m) => {
-      // Each part of the file has numbers of its own. Through its bones they become places on the body at rest.
-      const lead = m.skeleton.bones.findIndex((b) => model.lay.has(b.name));
-      const { x, y, z } = model.lay.get(m.skeleton.bones[lead]?.name) ?? v1.set(0, 0, 0);
-      const toRest = new Matrix4().makeTranslation(x, y, z).multiply(m.skeleton.boneInverses[lead] ?? new Matrix4()).multiply(m.bindMatrix);
-      const mesh = new SkinnedMesh(m.geometry, shadow ? flat : skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat, m.userData.most as Color, this.screen, { by: this.wounds, toRest }));
+    const hang = (mesh: SkinnedMesh, m: SkinnedMesh): SkinnedMesh => {
       mesh.frustumCulled = false;
       const bones = hung.get(m.skeleton) ?? new Bones(m.skeleton.bones.map((b) => byName.get(b.name)!), m.skeleton.boneInverses);
       hung.set(m.skeleton, bones);
       mesh.bind(bones, m.bindMatrix);
+      return mesh;
+    };
+    const dress = (from: SkinnedMesh[]): SkinnedMesh[] => from.map((m) => {
+      // Each part of the file has numbers of its own. Through its bones they become places on the body at rest.
+      const lead = m.skeleton.bones.findIndex((b) => model.lay.has(b.name));
+      const { x, y, z } = model.lay.get(m.skeleton.bones[lead]?.name) ?? v1.set(0, 0, 0);
+      const toRest = new Matrix4().makeTranslation(x, y, z).multiply(m.skeleton.boneInverses[lead] ?? new Matrix4()).multiply(m.bindMatrix);
+      const mesh = hang(new SkinnedMesh(m.geometry, skinOf(m.material as MeshStandardMaterial, this.struck, this.visor, coat, m.userData.most as Color, this.screen, { by: this.wounds, toRest })), m);
       mesh.userData.part = m.userData.part as string;
-      (shadow ? this.shade : this.group).add(mesh);
+      this.group.add(mesh);
       return mesh;
     });
-    this.meshes = { near: dress(model.near, false), far: dress(model.far, false) };
-    this.shades = dress(model.far, true);
+    this.meshes = { near: dress(model.near), far: dress(model.far) };
+    // A shadow is one draw for each skeleton. Which run of its triangles is drawn belongs to this body, so the shape is its own and only the numbers are shared.
+    this.shades = model.outlines.map((of) => {
+      const shape = new BufferGeometry();
+      for (const [name, a] of Object.entries(of.shape.attributes)) shape.setAttribute(name, a);
+      shape.setIndex(of.shape.index);
+      const mesh = hang(new SkinnedMesh(shape, flat), of.from);
+      this.shade.add(mesh);
+      return { mesh, of };
+    });
     this.palms = { l: this.rest('l', armed ? 0.75 : 0.3), r: this.rest('r', armed ? 1 : 0.35) };
   }
 
@@ -288,7 +346,11 @@ export class Real {
     const worn = (m: SkinnedMesh): boolean => m.userData.part === 'helmet' ? shut : m.userData.part !== 'hair' || !hidden;
     for (const m of this.meshes.near) m.visible = close && worn(m);
     for (const m of this.meshes.far) m.visible = !close && worn(m);
-    for (const m of this.shades) m.visible = worn(m);
+    for (const { mesh, of } of this.shades) {
+      const [hair, helmet] = [hidden ? 0 : of.hair, shut ? of.helmet : 0];
+      mesh.geometry.setDrawRange(of.hair - hair, hair + of.body + helmet);
+      mesh.visible = hair + of.body + helmet > 0;
+    }
   }
 }
 const [v1, v2] = [new Vector3(), new Vector3()];

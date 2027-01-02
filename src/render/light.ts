@@ -480,6 +480,16 @@ export class Sun {
   }
 }
 
+/** Whether a ball lies where the sun's picture looks. From anywhere else, nothing throws a shadow that the picture could hold. */
+export function inSunPicture(x: number, y: number, z: number, r: number): boolean {
+  const e = everywhere.toSun.value.elements;
+  for (let row = 0; row < 3; row++) {
+    const at = e[row] * x + e[row + 4] * y + e[row + 8] * z + e[row + 12];
+    if (Math.abs(at) > 1 + r * Math.hypot(e[row], e[row + 4], e[row + 8])) return false;
+  }
+  return true;
+}
+
 export function lookOf(id: string): Look {
   const look = LOOKS.find((l) => l.id === id);
   if (!look) throw new Error(`No look called ${id}. There are: ${LOOKS.map((l) => l.id).join(', ')}`);

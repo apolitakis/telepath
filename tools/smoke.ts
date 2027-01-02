@@ -34,7 +34,7 @@ async function withKeys(): Promise<void> {
   const seen = watchForProblems(page);
   const until = (what: string, done: () => unknown): Promise<void> =>
     page.waitForFunction(done, null, { timeout: PATIENCE }).then(() => {}, () => void problems.push(what));
-  await page.goto(`${url}?set=detail:0,towers:0&lesson=none`);
+  await page.goto(`${url}?map=plaza&set=detail:0,towers:0&lesson=none`);
   await until('the title does not show', () => document.querySelector('.title') !== null);
   await page.click('.main');
   await until('a click does not start the game', () => window.telepath?.controls.active === true);
@@ -64,8 +64,7 @@ async function withKeys(): Promise<void> {
   await page.evaluate(() => document.exitPointerLock());
   await until('letting go of the mouse does not pause', () => document.querySelector('.rows') !== null);
   // Settings lie one level down: Enter opens them, E goes to the next tab, and Esc leads back up, not into the game.
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 9 && !(await page.evaluate(() => document.querySelector('.row.on')?.textContent?.startsWith('Settings'))); i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await until('Enter does not open the settings', () => document.querySelector('.tabs') !== null);
   await page.keyboard.press('KeyE');
@@ -104,13 +103,13 @@ async function withAController(): Promise<void> {
     page.waitForFunction(done, null, { timeout: PATIENCE }).then(() => {}, () => void problems.push(`controller: ${what}`));
   const tap = (button: number): Promise<void> => page.evaluate((b) => window.pretend!.tap(b), button);
   await pretendPad(page);
-  await page.goto(`${url}?set=detail:0,smoke:0,towers:0`);
+  await page.goto(`${url}?map=plaza&lesson=basics&set=detail:0,smoke:0,towers:0`);
   await until('the title does not show', () => document.querySelector('.title') !== null);
   await tap(0);
   await tap(0);
   await until('the lowest button does not start the game', () => window.telepath?.controls.active === true);
   await page.evaluate(() => window.pretend!.move(0, 1));
-  await until('the first visit does not start on the roof', () => window.telepath!.world.player.y > 10);
+  await until('the tutorial does not start on the roof', () => window.telepath!.world.player.y > 10);
   await until('the left stick does not walk', () => window.telepath!.world.player.strode > 2);
   await page.evaluate(() => window.pretend!.aim(1, 0));
   await until('the right stick does not look', () => window.telepath!.controls.yaw < -0.5);
@@ -123,7 +122,7 @@ async function withAController(): Promise<void> {
   await until('the menu button does not pause', () => document.querySelector('.rows') !== null);
   await tap(13);
   await until('the cross does not choose', () => document.querySelector('.row.on') !== null);
-  await tap(13);
+  for (let i = 0; i < 9 && !(await page.evaluate(() => document.querySelector('.row.on')?.textContent?.startsWith('Settings'))); i++) await tap(13);
   await tap(0);
   await until('the lowest button does not open the settings', () => window.telepath!.pages.open === 'settings');
   await tap(5);
@@ -152,7 +151,9 @@ async function onTheOtherMap(): Promise<void> {
 }
 
 // One at a time, since pages that draw in software at once slow each other to a crawl.
-for (const part of [withKeys, withAController, onTheOtherMap]) {
+/** A word after the command plays only the parts that have it in their name, such as `controller`. */
+const only = process.argv[2]?.toLowerCase() ?? '';
+for (const part of [withKeys, withAController, onTheOtherMap].filter((p) => p.name.toLowerCase().includes(only))) {
   const since = Date.now();
   await part();
   console.log(`${part.name}: ${((Date.now() - since) / 1000).toFixed(0)} s`);

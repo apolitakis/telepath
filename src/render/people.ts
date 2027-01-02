@@ -153,7 +153,8 @@ class Body implements Shown {
       this.joints = scan.model.joints;
     }
     let shape = shapes.get(p.kind.id);
-    if (!shape) shapes.set(p.kind.id, shape = sculptParts(figure.lumps, 0.0125, armOf));
+    // Whoever was scanned needs no clay, and it takes half a second each.
+    if (!shape && !scan) shapes.set(p.kind.id, shape = sculptParts(figure.lumps, 0.0125, armOf));
     const at = this.joints;
     const bone = (parent: Bone | null, place: Vector3, origin?: Vector3): Bone => {
       const b = new Bone();

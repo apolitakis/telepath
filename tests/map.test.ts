@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { address, frontsOf, kanji, mile, shopsOf, streetName } from '../src/content/mile/index.ts';
+import { fill } from '../src/content/mile/shops.ts';
+
+describe('the shops of the mile', () => {
+  const all = [...shopsOf().values()].flat();
+  it('fill the streets, the same way every time', () => {
+    expect(all.length).toBeGreaterThan(8000);
+    expect([...fill(mile().houses).values()].flat()).toEqual(all);
+  });
+  it('stand inside their front', () => {
+    const houses = new Map(mile().houses.map((h) => [h.seed, h]));
+    for (const s of all) {
+      const long = frontsOf(houses.get(s.house)!)[s.side][3];
+      expect(s.along - s.wide / 2).toBeGreaterThan(-0.01);
+      expect(s.along + s.wide / 2).toBeLessThan(long + 0.01);
+    }
+  });
+  it('gather as they do in Manhattan and Tokyo: karaoke stands with karaoke far more often than by chance', () => {
+    const near = (a: string, b: string): number => {
+      const from = all.filter((s) => s.trade === a), to = all.filter((s) => s.trade === b);
+      const many = from.reduce((n, s) => n + to.filter((o) => o !== s && Math.hypot(o.x - s.x, o.z - s.z) < 40).length, 0);
+      const around = from.reduce((n, s) => n + all.filter((o) => o !== s && Math.hypot(o.x - s.x, o.z - s.z) < 40).length, 0);
+      return many / around / (to.length / all.length);
+    };
+    expect(near('karaoke', 'karaoke')).toBeGreaterThan(2);
+    expect(near('books', 'books')).toBeGreaterThan(2);
+    expect(near('cafe', 'cafe')).toBeLessThan(1.6);
+  });
+});
+
+describe('names on the map', () => {
+  it('number the streets in both languages', () => {
+    expect([10, 21, 50, 99, 110].map(kanji)).toEqual(['十', '二十一', '五十', '九十九', '百十']);
+    expect(streetName('ew', mile().ew.find((s) => s.at === 0)!)).toEqual({ en: '50th Street', ja: '五十丁目' });
+  });
+  it('give every avenue a name of its own, and every house an address', () => {
+    const { ns, houses } = mile();
+    expect(new Set(ns.map((s) => streetName('ns', s).en)).size).toBe(ns.length);
+    for (const h of houses.slice(0, 200)) expect(address(h, Math.max(0, h.sides.indexOf('street')), 3).en).toMatch(/^\d+ \S/);
+  });
+});

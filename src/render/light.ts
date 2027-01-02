@@ -6,6 +6,7 @@ import {
 import type { Area } from '../content/area.ts';
 import { LOOKS, sunWay, type Look } from '../content/looks.ts';
 import { AIR_PARS, layersOf } from '../content/probes.ts';
+import { arriving } from './files.ts';
 import { openLight, outOfRows } from './light-file.ts';
 import { MILE_PARS, mileUniforms } from './mile-light.ts';
 
@@ -271,7 +272,7 @@ export class Sun {
   /** Fetches the light that was baked for a look. The function it gives back points the sun and turns that light on. */
   async load(look: Look, area: Area, rows: number): Promise<() => void> {
     const name = area.id === 'plaza' ? look.id : area.id;
-    const [map, airs] = await Promise.all([unpack(name), unpack(`${name}-air`)]);
+    const [map, airs] = await Promise.all([arriving.of(unpack(name), 14), arriving.of(unpack(`${name}-air`), 4)]);
     return () => this.shine(look, area, rows, map, airs);
   }
 

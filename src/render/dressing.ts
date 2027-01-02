@@ -10,6 +10,7 @@ import { paintArt } from './dress/paint.ts';
 import type { Shape } from './dress/shape.ts';
 import { foliage, foliageShadow } from './foliage.ts';
 import { GRAIN } from './grain.ts';
+import { arriving } from './files.ts';
 import { bakedFor, LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { nightDress } from './night-paint.ts';
 
@@ -32,7 +33,7 @@ export class Dressing {
   async load(look: Look, area: Area): Promise<() => void> {
     const name = area.id === 'plaza' ? look.id : area.id;
     const shape = dressOf(name);
-    const g = geometry(shape, await bakedFor(name, shape.mat.length));
+    const g = geometry(shape, await arriving.of(bakedFor(name, shape.mat.length), 4));
     const picture = pictureOf(look.id);
     return () => {
       for (const o of [...this.group.children, ...this.shade.children] as Mesh<BufferGeometry, ShaderMaterial>[]) {

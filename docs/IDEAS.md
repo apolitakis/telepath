@@ -572,3 +572,11 @@ Every tower here is finished. Real cities always have a few that aren't, and the
 | The load that nobody wants | The strange one: each crane lifts the same odd thing forever, a vending machine or an old tree, because nobody can decide where it goes. Its driver has thoughts about that | **Keep.** It costs nothing, answers why the load never changes, and is the joke one tells about the place |
 
 Unproven until Alex plays: whether anybody waits 15 seconds for a load when they could fly
+
+## Round 37: what makes a color look like ink?
+
+- **Smoke in water.** Broad strands that come out as threads, open and fold in the same air. Dark where they are thick, bright where they thin out
+- **Threads.** Hundreds of hair-thin lines of light, like long exposures of a sparkler
+- **Liquid,** the strange one: drops and ropes with a wet edge, as if the air were a page
+
+**Verdict:** smoke in water, and only as an accent. Alex likes the sparks themselves and wanted other colors, not other things in the air. So they are back, four of five in the lead color and the rest in other neons, with a few strands of ink between them. Threads and Liquid are dropped

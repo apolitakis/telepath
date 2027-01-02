@@ -526,6 +526,8 @@ function hear(w: World, p: Person, what: string, x: number, y: number, z: number
 }
 
 export function say(w: World, p: Person, text: Bark): void {
+  // Whoever fights you on the roof talks on the phone, and in whole sentences.
+  if (w.rival?.who === p.id) return;
   if (p.says && w.tick - p.says.tick < 50 && text !== 'there') return;
   if (p.says?.text === text && w.tick - p.says.tick < 240) return;
   for (const o of p.kind.choir ? w.people : [p]) if (o === p || (o.kind.choir && !o.down)) {

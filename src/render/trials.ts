@@ -6,6 +6,7 @@ import type { Casts } from './casts.ts';
 import { dayPlain } from './day.ts';
 import { COVERS, Ribbons } from './light-lines.ts';
 import { relight } from './relit.ts';
+import { drop, inkOf, level } from './ink.ts';
 import type { Manner, Sparks } from './sparks.ts';
 
 /**
@@ -27,14 +28,6 @@ const LOOSE: Manner = { life: [0.7, 2.2], size: 0.014, speed: 1, drag: 1.5, fall
 const SPARK: Manner = { life: [0.3, 1.1], size: 0.014, speed: 1, drag: 1.3, fall: 3, stray: 0.05, flicker: 0.4, hot: 0.7, glow: 3.2 };
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 
-const colors = new Map<number, { main: Color; near: Color; far: Color }>();
-/** A color and the two that run through it, so that it is never flat. */
-function kin(hex: number): { main: Color; near: Color; far: Color } {
-  let k = colors.get(hex);
-  if (!k) colors.set(hex, (k = { main: new Color(hex), near: new Color(hex).offsetHSL(0.07, 0, 0.05), far: new Color(hex).offsetHSL(-0.11, 0.05, 0) }));
-  return k;
-}
-
 /** Shapes of light, drawn many at once: where, how it stands, and its color, written anew each frame. */
 class Lights {
   readonly mesh: Mesh;
@@ -53,7 +46,7 @@ class Lights {
       return part;
     });
     this.mesh = new Mesh(this.geometry, new ShaderMaterial({
-      ...COVERS, side: 2, uniforms: { ...uniforms, dayHow: dayPlain.dayHow },
+      ...COVERS, side: 2, uniforms: { ...uniforms, dayHow: dayPlain.dayHow, level },
       vertexShader: /* glsl */ `
         // place: where, and how wide. way: which way it faces, and how tall. tint: its color, and how strong it is.
         attribute vec4 place, way, tint;
@@ -67,7 +60,7 @@ class Lights {
           gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - cameraPosition), 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform float time;
+        uniform float time, level;
         uniform vec4 dayHow;
         varying vec4 vTint;
         varying vec3 vAt;
@@ -194,7 +187,7 @@ export class Trials {
     if (d > 1.0) discard;
     // As in sparks.ts: the tube covers, and the glow around it only adds.
     float tube = smoothstep(0.3, 0.08, d) * vTint.a, glow = (1.0 - d) * (1.0 - d) * vTint.a * 0.2;
-    gl_FragColor = vec4(mix(vTint.rgb, vTint.rgb + vec3(0.15), smoothstep(0.06, 0.0, d)) * 1.15 * tube + vTint.rgb * glow, min(1.0, tube) * 0.9);`, this.time);
+    gl_FragColor = vec4(vTint.rgb * level * (1.3 * tube + glow), min(1.0, tube) * 0.9);`, this.time);
   private readonly lines = new Ribbons();
   private readonly sparks: Sparks;
   /** Gates that were passed just now. */
@@ -225,9 +218,9 @@ export class Trials {
   happen(w: World, casts: Casts): void {
     const { run } = w.race;
     if (!run) return;
-    const { main, near, far } = kin(run.trial.color);
+    const own = inkOf(run.trial.color), { main } = own;
     const p = w.player;
-    const some = (): Color => (Math.random() < 0.6 ? main : Math.random() < 0.65 ? near : far);
+    const some = (): Color => drop(own);
     for (const e of w.happened) {
       if (e.what === 'off') {
         const { start: s } = run.trial;
@@ -306,7 +299,7 @@ export class Trials {
 
   /** Where a trial begins: a ring on the ground, a veil of light, sparks that rise, and a thread up into the sky. */
   private marker({ start: s, color }: Trial, w: World, camera: PerspectiveCamera, seconds: number, much: number): void {
-    const { main, near, far } = kin(color);
+    const { main, near, far } = inkOf(color);
     const away = Math.hypot(camera.position.x - s.x, camera.position.y - s.y, camera.position.z - s.z);
     if (away > 900) return;
     const inside = Math.hypot(w.player.x - s.x, w.player.z - s.z) < MARK.r && Math.abs(w.player.y - s.y) < MARK.high;
@@ -324,13 +317,13 @@ export class Trials {
       const k = (seconds * (0.05 + 0.07 * ((i * 0.377) % 1)) + own) % 1;
       const turn = own * 40 + seconds * (0.25 + 0.3 * ((i * 0.71) % 1)) + k * 3;
       const wide = MARK.r * (0.25 + 0.75 * ((i * 0.237) % 1)) * (1 - 0.72 * k);
-      this.embers.add(s.x + Math.cos(turn) * wide, s.y + 0.1 + k * k * 9 + k * 7, s.z + Math.sin(turn) * wide, 0.016 + 0.022 * ((i * 0.59) % 1), own, 0, 2.5 + 5 * k, 0, i % 5 < 3 ? main : i % 5 === 3 ? near : far, strong * Math.min(1, k * 9) * (1 - k) * 1.3);
+      this.embers.add(s.x + Math.cos(turn) * wide, s.y + 0.1 + k * k * 9 + k * 7, s.z + Math.sin(turn) * wide, 0.016 + 0.022 * ((i * 0.59) % 1), own, 0, 2.5 + 5 * k, 0, i % 23 === 7 ? far : i % 6 === 3 ? near : main, strong * Math.min(1, k * 9) * (1 - k) * 1.3);
     }
   }
 
   /** One gate. `after` is 0 for the one that counts, 1 and 2 for those behind it. */
   private gate(g: Gate, { color }: Trial, after: number, camera: PerspectiveCamera, seconds: number, last: boolean): void {
-    const { main, near, far } = kin(color);
+    const { main, near, far } = inkOf(color);
     const away = Math.hypot(camera.position.x - g.x, camera.position.y - g.y, camera.position.z - g.z);
     const much = this.here * [1, 0.34, 0.14][after];
     const beat = after === 0 ? 1 + 0.03 * Math.sin(seconds * 5) : 1;
@@ -355,14 +348,14 @@ export class Trials {
       const off = 0.35 * Math.sin(i * 3.7 + seconds * 0.9);
       a.set(g.x, y, g.z).addScaledVector(u, Math.cos(turn) * wide).addScaledVector(v, Math.sin(turn) * wide);
       b.copy(u).multiplyScalar(-Math.sin(turn)).addScaledVector(v, Math.cos(turn)).multiplyScalar(4 + 5 * own);
-      this.embers.add(a.x + g.dx * off, a.y + g.dy * off, a.z + g.dz * off, 0.026 + 0.04 * ((i * 0.59) % 1), own, b.x, b.y, b.z, i % 5 < 3 ? main : i % 5 === 3 ? near : far, much * 1.1);
+      this.embers.add(a.x + g.dx * off, a.y + g.dy * off, a.z + g.dz * off, 0.026 + 0.04 * ((i * 0.59) % 1), own, b.x, b.y, b.z, i % 23 === 7 ? far : i % 6 === 3 ? near : main, much * 1.1);
     }
   }
 
   /** The line to the next gate and a little past it: what the pilot flew, or for gates that run, their own way. */
   private path(run: Run, me: { x: number; y: number; z: number }, seconds: number): void {
     const { trial, at } = run;
-    const { main, near } = kin(trial.color);
+    const { main, near } = inkOf(trial.color);
     const points = this.points;
     points.length = 0;
     const { flees } = trial.gates[at];
@@ -441,7 +434,7 @@ export class Trials {
     const away = Math.hypot(camera.position.x - at.x, camera.position.y - at.y - 1, camera.position.z - at.z);
     this.near = Math.max(0, Math.min(1, (away - 3.2) / 4));
     const much = this.near * (run.phase === 'ready' ? 0.5 : 1) * this.here;
-    const { near } = kin(run.trial.color);
+    const { near } = inkOf(run.trial.color);
     const grow = Math.max(1, away / 45);
     const put = (x: number, y: number, z: number, size: number, own: number, color: Color, k: number): void => {
       a.set(at.x, at.y + 0.95, at.z).addScaledVector(side, x * grow).addScaledVector(up, (y - 0.95) * grow).addScaledVector(front, z * grow);

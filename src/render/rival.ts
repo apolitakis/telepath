@@ -2,17 +2,16 @@ import { Color, Vector3, type PerspectiveCamera } from 'three';
 import { LAST, openTo, RIVAL_BURST, RIVAL_POUR, RIVAL_SLAM, SLIPS, SPENT, type Rival as Rules } from '../sim/rival.ts';
 import type { Happening, World } from '../sim/world.ts';
 import type { Casts } from './casts.ts';
+import { drop, INKS } from './ink.ts';
 import { Ribbons, Shards } from './light-lines.ts';
 import { ACTS, STAND, type Crowd, type Stance } from './people.ts';
 import { relight } from './relit.ts';
 import type { Manner, Sparks } from './sparks.ts';
 
 /** Everything that Mako does is this blue, and nothing of yours is. */
+const OWN = INKS.mako;
 const BLUE = new Color(0x1f5bff);
 const EDGE = new Color(0x7fd0ff);
-const DEEP = new Color(0x2a30ff);
-/** The other worlds are in there, too: a fifth of all sparks. Alex: "80% red and 20% random other colors". */
-const OTHERS = [0xff2f6b, 0xffa51f, 0x1fffb0, 0xa63dff, 0xf4ff3a].map((c) => new Color(c));
 const WHITE = new Color(0xeaf4ff);
 const DUST = new Color(0x8b93a8);
 
@@ -54,7 +53,7 @@ const POSES = {
 const [a, b, c, side, over, way] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 const UP = new Vector3(0, 1, 0);
 const chance = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
-const pick = (): Color => { const k = Math.random(); return k < 0.56 ? BLUE : k < 0.74 ? EDGE : k < 0.8 ? DEEP : OTHERS[Math.floor(Math.random() * OTHERS.length)]; };
+const pick = (): Color => drop(OWN);
 
 interface Wave { at: Vector3; age: number; life: number; far: number; flat: boolean; way: Vector3; much: number }
 interface Trail { points: Vector3[]; age: number }
@@ -111,6 +110,8 @@ export class Rival {
       const late = i % 4 === 0;
       this.sparks.add(at, b, chance(...(late ? LOOSE : SHOT).life), pick(), late ? LOOSE : SHOT, floor, undefined, 0, 0.6 + 0.9 * Math.random() ** 2);
     }
+    // A little ink among the sparks, where enough of them come.
+    if (many >= 300) this.sparks.ink.splash(at, 4 + many / 60, fast * 0.8, OWN, { way: along, size: 0.6 + many / 2600, life: 0.7 });
   }
 
   happen(w: World, crowd: Crowd, casts: Casts): void {
@@ -125,7 +126,8 @@ export class Rival {
         this.wave(at.clone().setY(at.y + 0.06), 2.4, 0.35, true, UP, 1);
       } else if (e.what === 'quakes') {
         for (const [far, life] of [[RIVAL_SLAM, 0.42], [RIVAL_SLAM * 0.8, 0.52], [RIVAL_SLAM * 0.5, 0.62]] as const) this.wave(at.clone().setY(at.y + 0.08), far, life, true, UP, 2);
-        this.sparks.ring(at.clone().setY(at.y + 0.1), 1500, BLUE, SHOT, at.y, 19, 0.16);
+        this.sparks.ring(at.clone().setY(at.y + 0.1), 1500, OWN, SHOT, at.y, 19, 0.16);
+        this.sparks.ink.splash(at.clone().setY(at.y + 0.3), 40, 12, OWN, { size: 1.1 });
         this.sparks.ring(at.clone().setY(at.y + 0.1), 600, EDGE, SHOT, at.y, 15, 0.5);
         this.sparks.ring(at.clone().setY(at.y + 0.1), 260, DUST, { ...LOOSE, neon: false, glow: 0.5 }, at.y, 8, 0.2);
         this.shock(at.clone().setY(at.y + 0.3), RIVAL_SLAM, 1.3, 0.45);
@@ -184,6 +186,7 @@ export class Rival {
         const q = 0.46 * Math.random(), t = Math.random() * 6.283;
         casts.bit(from, b.copy(way).addScaledVector(side, Math.cos(t) * q).addScaledVector(over, Math.sin(t) * q).multiplyScalar(chance(14, 34)), chance(0.1, 0.24), chance(0.008, 0.016), pick(), 1.8, chance(0.12, 0.34), 4);
       }
+      this.sparks.ink.splash(from, 46, 30, OWN, { way, wide: 0.33, size: 0.9, life: 0.55 });
       for (const k of [0.45, 0.75, 1]) this.wave(from.clone(), RIVAL_BURST * k, 0.2 + 0.16 * k, false, way, 2.2);
       this.shock(from, RIVAL_BURST, 1, 0.28, way.clone());
       casts.light(a.copy(from).addScaledVector(way, 1.5).clone(), BLUE, 2.6, 11, 0.35);
@@ -379,7 +382,7 @@ export class Rival {
       lines.add((t, out) => {
         const q = t * 11 + turn - seconds * 15, wide = (0.03 + 0.42 * t) * (n === 0 ? 0.1 : 0.55 + 0.45 * Math.sin(n * 1.7));
         out.copy(at).addScaledVector(to, t * reach).addScaledVector(u, Math.cos(q) * wide).addScaledVector(v, Math.sin(q) * wide);
-      }, n === 0 ? WHITE : n % 3 === 0 ? DEEP : n % 2 ? BLUE : EDGE, (t) => (n === 0 ? 0.05 : 0.04) * (0.5 + t) * k, (t) => (n === 0 ? 2.2 : 1.9) * k * (1 - t * 0.45), 0.4, 0.35, -seconds * 12);
+      }, n === 0 ? WHITE : n % 3 === 0 ? OWN.near : n % 2 ? BLUE : EDGE, (t) => (n === 0 ? 0.05 : 0.04) * (0.5 + t) * k, (t) => (n === 0 ? 2.2 : 1.9) * k * (1 - t * 0.45), 0.4, 0.35, -seconds * 12);
     }
     for (let n = sparks.rate(2600 * k, dt); n > 0; n--) {
       const t = Math.random() * 6.283, q = 0.09 * Math.sqrt(Math.random());

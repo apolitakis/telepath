@@ -54,7 +54,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `npm run check` | Types, lint, tests, build and a short play in a real browser |
 | `npm run build` | The folder `dist`, which is what the private page holds |
 | `npm run shot -- plaza --strip 8` | Pictures of the places in `tools/scenes.ts`, into `out/shots` |
-| `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20` | Opens the map once and takes pictures from any places, into `out/eye` |
+| `node tools/eye.ts "map=crossing" roof=300,180,200,45,-20` | Opens the map once and takes pictures from any places, into `out/eye`. `tools/hold.ts` keeps a map open and runs what you send it |
 | `node tools/play.ts "situation=three&hands=take,enter" "aim 1, press left 8, shot"` | Plays a list of moves and takes pictures, into `out/play` |
 | `node tools/pad.ts` | Plays a whole round with a pretend controller, five minutes, pictures into `out/pad` |
 | `node tools/keepsakes.ts` | Looks for places for Keepsakes again, after building over some. See `docs/GROWTH.md` |

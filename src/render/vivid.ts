@@ -198,6 +198,12 @@ export class Vivid {
       const bolt: Bolt = { from, to: at, age: 0, turn: 0, color: own, forks: [] };
       this.zigzag(bolt);
       this.bolts.push(bolt);
+      // Ink fills the way it took, and stays a little when the light is gone. Each piece runs into the next.
+      const way = bolt.forks[0];
+      for (let j = 0; j + 1 < way.length; j++) for (let n = 0; n < 3 * sparks.ink.style.many * sparks.much; n++) {
+        b.subVectors(way[j + 1], way[j]);
+        sparks.ink.strand(a.copy(way[j]).addScaledVector(b, -0.3).add(c.set(chance(-1, 1), chance(-1, 1), chance(-1, 1)).multiplyScalar(0.05)), b.multiplyScalar(1.6 * 24), own, { life: 0.5, drag: 24, tail: 0, size: 1.5, fold: 0.5 });
+      }
       this.explode(at, 620, own, w.space.floor(at.x, at.y + 0.1, at.z, 0.3));
       const l = from.distanceTo(at);
       for (let i = 0; i < l * 45 * sparks.much; i++) sparks.add(a.lerpVectors(from, at, Math.random()), b.set(chance(-1, 1), chance(-0.5, 1.2), chance(-1, 1)).multiplyScalar(1.6), chance(0.4, 1.3), drop(own), LOOSE, me.y, undefined, 0, 0.9);
@@ -289,7 +295,7 @@ export class Vivid {
       }
       const left = (1 - k) ** 1.5;
       for (const [n, points] of o.forks.entries()) {
-        const thick = n === 0 ? 0.045 : n < 3 ? 0.02 : 0.012;
+        const thick = n === 0 ? 0.06 : n < 3 ? 0.026 : 0.014;
         const on = (t: number, out: Vector3): void => {
           const q = t * BENDS, j = Math.min(BENDS - 1, Math.floor(q));
           out.lerpVectors(points[j], points[j + 1], q - j);

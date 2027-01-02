@@ -1,11 +1,15 @@
 import { DataTexture, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, PlaneGeometry, BufferAttribute, RedFormat, ShaderMaterial, Sphere, Vector3, type IUniform, type WebGLRenderer } from 'three';
 import { CELL, islandChart, LONG, TILE, WIDE, X0, Z0, type IslandTile } from '../../content/island/index.ts';
+import { stepsOf } from '../../content/island/lean.ts';
 import { base, ROOMS } from '../../lab/art/grow/glass.ts';
 import type { Solid } from '../day.ts';
 import { mileUniforms } from '../mile-light.ts';
 import { PARK } from '../markings.ts';
 import { rainOf } from '../signage.ts';
 import { floorOf, lotOf, sidesOf, wayOf } from './house.ts';
+import { crownMesh, crownPaint } from './landmarks/farmesh.ts';
+import { LANDMARKS } from './landmarks/index.ts';
+import { RIVER, Skyline } from './skyline.ts';
 
 /** So many tiles each way share one draw. */
 const BLOCK = 2;
@@ -23,9 +27,14 @@ export class FarIsland {
   private readonly spans = new Map<number, { region: Region; span: Span }>();
   private readonly walls: ShaderMaterial;
   private readonly clock: IUniform<number> = { value: 0 };
+  /** Crowns and spires of famous houses, by tile. */
+  private readonly crowns = new Map<number, Mesh[]>();
+  private readonly crownPaint: ShaderMaterial;
+  private readonly skyline = new Skyline();
 
   constructor(renderer: WebGLRenderer) {
     const uniforms: Record<string, IUniform> = { ...mileUniforms, rain: { value: rainOf(renderer) }, seconds: this.clock, squeeze: { value: 0 } };
+    this.crownPaint = crownPaint(uniforms);
     this.walls = new ShaderMaterial({
       glslVersion: GLSL3, uniforms,
       vertexShader: /* glsl */ `
@@ -112,12 +121,13 @@ export class FarIsland {
     g.rotateX(-Math.PI / 2);
     g.translate(X0 + (WIDE * TILE) / 2, -3.2, Z0 + (LONG * TILE) / 2);
     const mesh = new Mesh(g, new ShaderMaterial({
-      glslVersion: GLSL3, uniforms: { ...uniforms, shore: { value: shore }, green: { value: soft(3) }, asphalt: { value: soft(2) } },
+      glslVersion: GLSL3, uniforms: { ...uniforms, shore: { value: shore }, green: { value: soft(3) }, asphalt: { value: soft(2) }, skyline: { value: this.skyline.chart } },
       vertexShader: 'out vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0); }',
       fragmentShader: /* glsl */ `${base(true)}
         in vec3 vWorld;
         uniform sampler2D shore, green, asphalt;
         ${PARK}
+        ${RIVER}
         void main() {
           vec2 p = vWorld.xz, k = (p - vec2(${X0.toFixed(1)}, ${Z0.toFixed(1)})) / vec2(${(wide * CELL).toFixed(1)}, ${(long * CELL).toFixed(1)});
           bool on = k.x > 0.0 && k.y > 0.0 && k.x < 1.0 && k.y < 1.0;
@@ -125,16 +135,35 @@ export class FarIsland {
           float far = length(eye);
           vec3 look = eye / far, c;
           if (!on || texture(shore, k).r < 0.5) {
-            // The rivers: black water that breaks up what it mirrors, and the quays' lamps in it.
-            vec2 u = p * 0.11, v = p * 0.031 + 3.0;
-            float soft = clamp(1.0 - fwidth(p.x) * 0.25 - fwidth(p.y) * 0.25, 0.0, 1.0);
-            vec2 lean = (vec2(value(u + seconds * 0.16, ivec2(9999), 1), value(u.yx - seconds * 0.13, ivec2(9999), 2)) - 0.5) * 0.16 * soft + (vec2(value(v + seconds * 0.04, ivec2(9999), 3), value(v.yx - seconds * 0.05, ivec2(9999), 4)) - 0.5) * 0.05;
+            // The rivers: broad and tidal, dark from above, with small waves that break up what they mirror.
+            vec2 u = p * 0.11, v = p * 0.031 + 3.0, w = mat2(0.8, -0.6, 0.6, 0.8) * p * 0.47;
+            float px = fwidth(p.x) + fwidth(p.y);
+            float soft = clamp(1.0 - px * 0.25, 0.0, 1.0), fine = clamp(1.0 - px * 1.1, 0.0, 1.0);
+            vec2 lean = (vec2(value(u + seconds * 0.16, ivec2(9999), 1), value(u.yx - seconds * 0.13, ivec2(9999), 2)) - 0.5) * 0.17 * soft + (vec2(value(v + seconds * 0.04, ivec2(9999), 3), value(v.yx - seconds * 0.05, ivec2(9999), 4)) - 0.5) * 0.06
+              + (vec2(value(w + seconds * 0.5, ivec2(9999), 5), value(w.yx - seconds * 0.43, ivec2(9999), 6)) - 0.5) * 0.14 * fine;
             vec3 n = normalize(vec3(lean.x, 1.0, lean.y)), way = reflect(-look, n);
             way.y = abs(way.y);
             float edge = 0.02 + 0.98 * pow(1.0 - max(dot(n, look), 0.0), 5.0);
             vec2 out_ = normalize(way.xz + 1e-4);
             vec3 town = mileAt(p + out_ * 30.0, 4.0) * 0.9 + mileAt(p + out_ * 110.0, 5.5) * 1.4 + mileAt(p + out_ * 300.0, 6.5) * 1.6;
-            c = vec3(0.003, 0.0045, 0.006) + (skyGlow(way) + town) * edge + mileAt(p, 3.0) * 0.02;
+            // The waves stretch every picture downward, so the line of sight is shaken up and down more than sideways.
+            float shake = value(p / vec2(2.3, 2.9) + seconds * vec2(0.3, -0.2), ivec2(9999), 7);
+            vec3 look_ = normalize(vec3(way.x, way.y * (0.55 + 0.9 * mix(0.5, shake, soft)), way.z));
+            // Two looks a little apart in height, so that a roofline blurs instead of ending in grain.
+            vec2 hits = vec2(seenInWater(p, look_, 0.35), seenInWater(p, vec3(look_.x, look_.y * 1.25 + 0.006, look_.z), 0.65));
+            float hit = max(hits.x, hits.y), held = (step(0.5, hits.x) + step(0.5, hits.y)) * 0.5;
+            vec3 seen = skyGlow(way) * 0.82;
+            if (hit > 0.0) {
+              // Walls across the water: dark by day, and at night their lamps and windows in long broken strokes, a column for every way one looks.
+              float az = atan(look_.z, look_.x) + lean.x * 0.08;
+              float column = value(vec2(az * 85.0, 0.5), ivec2(9999), 9), warm = value(vec2(az * 37.0, 7.5), ivec2(9999), 10);
+              float broken = mix(0.5, value(p / vec2(5.0, 5.0) + seconds * vec2(0.4, 0.25), ivec2(9999), 8), soft);
+              seen = mix(seen, seen * 0.4 + vec3(0.012, 0.013, 0.015) * dayHow.x, held * (1.0 - smoothstep(900.0, 4500.0, hit)));
+              seen += mix(vec3(1.0, 0.62, 0.3), vec3(0.62, 0.78, 1.0), smoothstep(0.55, 0.75, warm)) * smoothstep(0.45, 0.85, column) * (0.35 + 1.3 * broken) * 0.3 * held * dayHow.y * exp(-hit / 3500.0);
+            }
+            // The sun breaks into sparks on the waves.
+            float glint = pow(max(dot(way, dayWay), 0.0), mix(120.0, 420.0, soft));
+            c = vec3(0.0022, 0.0042, 0.0048) + vec3(0.006, 0.014, 0.014) * dayHow.x + (seen + town) * edge + daySun * glint * mix(0.25, 1.6, soft) + mileAt(p, 3.0) * 0.02;
           } else {
             float wet = value(p / 13.0, ivec2(9999), 3);
             // The chart's cells are 10 m: its edges are pushed about so that no squares show.
@@ -156,11 +185,24 @@ export class FarIsland {
   add({ i, j, houses }: IslandTile): void {
     const at: number[] = [], to: number[] = [], how: number[] = [], paint: number[] = [], solids: Solid[] = [];
     for (const h of houses) {
-      const seed = lotOf(h), { style, lid } = wayOf(h), floor = floorOf(h, style);
+      const seed = lotOf(h), { style: way, lid } = wayOf(h), floor = floorOf(h, way);
+      const famous = LANDMARKS.get(h.id), own = famous?.far, cut = own?.cut ?? 1e9;
+      const style = { ...way, wall: own?.wall ?? way.wall, bay: own?.bay ?? way.bay };
+      const crown = famous && crownMesh(h, famous, this.crownPaint);
+      if (crown) {
+        const key = j * WIDE + i;
+        this.crowns.set(key, [...(this.crowns.get(key) ?? []), crown]);
+        this.group.add(crown);
+      }
       const awake = Math.min(0.99, style.awake * (0.6 + 0.8 * (((seed * 31) % 101) / 101)));
       const wall = [lin(style.wall >> 16), lin(style.wall >> 8), lin(style.wall), 255], top = [lin(lid >> 16), lin(lid >> 8), lin(lid), 255];
       for (const t of h.tiers) {
-        for (const { a, b, from, y0, y1, joined } of sidesOf(h, t)) {
+        if (own?.none || t.y0 >= cut) {
+          if (t.y1 > 2.5) for (const q of t.parts) solids.push(solidOf(q, h.x, h.z, t.y0, t.y1));
+          continue;
+        }
+        for (const { a, b, from, y0, y1: high, joined } of sidesOf(h, t)) {
+          const y1 = Math.min(high, cut);
           const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
           at.push(h.x + a[0], h.z + a[1], h.x + b[0], h.z + b[1]);
           to.push(from < 1 ? -3.2 : from, y1, Math.max(1, Math.round(long / style.bay)), floor);
@@ -173,12 +215,26 @@ export class FarIsland {
           at.push(h.x + q[0], h.z + q[1], h.x + q[m], h.z + q[m + 1]);
           to.push(h.x + q[k + 2], h.z + q[k + 3], h.x + q[k], h.z + q[k + 1]);
           if (m === k + 2) to.splice(-4, 4, h.x + q[m], h.z + q[m + 1], h.x + q[k], h.z + q[k + 1]);
-          how.push(2, 0, seed, t.y1);
+          how.push(2, 0, seed, Math.min(t.y1, cut));
           paint.push(...top);
         }
         if (t.y1 > 2.5) for (const q of t.parts) solids.push(solidOf(q, h.x, h.z, t.y0, t.y1));
+        this.skyline.add(h.x, h.z, t.y1);
+        if (t.lean === undefined || t.up < 8) continue;
+        for (const s of stepsOf(t, 18)) for (const q of s.parts) {
+          for (let k = 0; k < q.length; k += 2) {
+            const m = (k + 2) % q.length, long = Math.hypot(q[m] - q[k], q[m + 1] - q[k + 1]);
+            if (long < 0.3) continue;
+            at.push(h.x + q[m], h.z + q[m + 1], h.x + q[k], h.z + q[k + 1]);
+            to.push(s.y0, s.y1, Math.max(1, Math.round(long / style.bay)), floor);
+            how.push(0, style.kind * 100 + awake, seed, s.y0);
+            paint.push(...wall);
+          }
+          solids.push(solidOf(q, h.x, h.z, s.y0, s.y1));
+        }
       }
     }
+    this.skyline.done();
     // Water and parks have nothing that stands up.
     if (!how.length) return;
     const many = how.length / 4, key = Math.floor(j / BLOCK) * WIDE + Math.floor(i / BLOCK);
@@ -206,6 +262,7 @@ export class FarIsland {
 
   /** Takes a tile's walls away while it is built for real, and brings them back. */
   show(i: number, j: number, on: boolean): void {
+    for (const m of this.crowns.get(j * WIDE + i) ?? []) m.visible = on;
     const s = this.spans.get(j * WIDE + i);
     if (!s?.span.many) return;
     const { region: r, span: { from, many, to } } = s;

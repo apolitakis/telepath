@@ -11,7 +11,8 @@ import { eyesOf, tell, type World } from './world.ts';
 export interface Call { lift: LiftDef; front: LiftFront; name: string; to: LiftFront }
 
 /** How close one has to stand, and how far in front of the doors one comes out. */
-const NEAR = 2.7, OUT = 1.15;
+const NEAR = 2.7;
+export const OUT = 1.15;
 const RAD = Math.PI / 180;
 
 /** Which way a front looks. */

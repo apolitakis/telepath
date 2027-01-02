@@ -177,7 +177,7 @@ const CROSS: Place = {
   speaker,
 };
 /** The real Manhattan, one tile after another out of its own file. */
-const ISLAND: Place = { boxes: MANHATTAN.boxes, doors: [], start: ISLAND_START, reach: [-570, -1130, -440, -900, 12], air: ISLAND_AIR, ...ISLAND_CARS, strength: 'full', get walks() { return islandWalks(ISLAND_START.x, ISLAND_START.z); }, walksAt: islandWalks, throng: islandThrong };
+const ISLAND: Place = { boxes: MANHATTAN.boxes, doors: [], lifts: MANHATTAN.lifts, start: ISLAND_START, reach: [-570, -1130, -440, -900, 12], air: ISLAND_AIR, ...ISLAND_CARS, strength: 'full', get walks() { return islandWalks(ISLAND_START.x, ISLAND_START.z); }, walksAt: islandWalks, throng: islandThrong };
 type Where = 'plaza' | 'roof' | 'crossing' | 'manhattan';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] }, manhattan: { name: 'Manhattan', place: ISLAND, area: MANHATTAN },

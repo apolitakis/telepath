@@ -3,16 +3,19 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { deflateSync } from 'node:zlib';
 import { ShapeUtils, Vector2 } from 'three';
-import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, YOUNG, X0, Z0, type IslandAbout } from '../../src/content/island/form.ts';
+import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SHORE_STEP, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, YOUNG, X0, Z0, type IslandAbout } from '../../src/content/island/form.ts';
 import { roadWide } from '../../src/content/island/cars.ts';
 import { islandFrom, type IslandLists } from '../../src/content/island/index.ts';
+import { PERCHES } from '../../src/content/island/landmarks.ts';
+import type { ShoreList } from '../../src/content/island/shores.ts';
 import { stretches } from '../../src/content/island/streets.ts';
+import { along, Solid, type Storey } from './solid.ts';
 import { packed, sealed, type List } from '../../src/landmarks/pack.ts';
 
 const DATA = process.argv[2] ?? process.env.MANHATTAN ?? `${homedir()}/ny`;
 const read = <T>(name: string): T => JSON.parse(readFileSync(`${DATA}/${name}.json`, 'utf8')) as T;
-interface Tier { r: number[][]; y: [number, number]; s: number[]; up?: number }
-interface House { id: number; at: [number, number]; g: number; make: string; wall: number; turn: number; year: number; class: string; floors: number; tiers: Tier[]; roof: [string, number, number, number, number, number, number][] }
+interface Tier { r: number[][]; y: [number, number]; s: number[]; up?: number; lean?: number }
+interface House { id: number; at: [number, number]; g: number; src: string; make: string; wall: number; turn: number; year: number; class: string; floors: number; tiers: Tier[]; roof: [string, number, number, number, number, number, number][] }
 const houses = read<House[]>('houses');
 const ground = read<{ tiles: Record<string, { pieces: [string, number, number[]][] }>; streets: { name: string; width: number; way: string; lanes: number; kind: number; level?: number[]; line: number[] }[]; crossings: [number, number, number, number][] }>('ground');
 const things = read<{ tiles: Record<string, [string, number, number, number, number][]> }>('things').tiles;
@@ -87,6 +90,33 @@ const paint = (q: number[], what: number): void => {
   }
 };
 
+/**
+ * What stands before each wall, from the storeys as they are built. The city's own number for a neighbor is its highest roof, and a wall that leaves
+ * away everything below that is a hole wherever the neighbor steps back. `walls.ts` looks for what is left.
+ */
+const solid = new Solid(houses.flatMap((h) => (PERCHES.get(h.id)?.cut === 0 ? [] : h.tiers.map((t): Storey => ({ id: h.id, y0: t.y[0], y1: t.y[1], rings: t.r })))));
+let [mended, lowered] = [0, 0];
+for (const h of houses) {
+  if (PERCHES.has(h.id)) continue;
+  for (const t of h.tiers) {
+    let at = 0, least = t.y[0];
+    for (const r of t.r) for (let n = 0; n < r.length; n += 2, at++) {
+      const m = (n + 2) % r.length, [ax, az, bx, bz] = [r[n], r[n + 1], r[m], r[m + 1]];
+      if (Math.hypot(bx - ax, bz - az) < 0.05) continue;
+      if (t.s[at] > 0) {
+        const high = Math.min(...along(ax, az, bx, bz, 0.5).map(([x, z]) => solid.high(x, z, (id) => id !== h.id)));
+        if (high < t.s[at] - 0.3) mended++;
+        // Where nothing covers it, it's a wall like any other, with windows.
+        t.s[at] = high > Math.max(2, t.y[0] + 0.3) ? Math.min(high, t.s[at]) : -1;
+      }
+      if (t.y[0] > 0.5) for (const [x, z] of along(ax, az, bx, bz, -0.5)) least = Math.min(least, Math.max(0, ...solid.at(x, z).filter((q) => q.id === h.id && q.y0 < t.y[0] - 0.1).map((q) => q.y1)));
+    }
+    // A step that the scan put a little over the one below it goes down to it. What hangs far out does so in truth.
+    if (least < t.y[0] - 0.05 && (h.src === 'scan' || t.y[0] - least < 6)) { t.y[0] = least; lowered++; }
+  }
+}
+console.log(`${mended} walls reach lower than the city's numbers say, ${lowered} storeys go down to the one below`);
+
 const homes = new Map<string, House[]>();
 for (const h of houses) { const k = key(...h.at); homes.set(k, [...(homes.get(k) ?? []), h]); }
 let [pieces, stood, put, lost] = [0, 0, 0, 0];
@@ -117,7 +147,7 @@ for (let j = 0; j < LONG; j++) for (let i = 0; i < WIDE; i++) {
   }
   for (const h of own) {
     const from = tiers.length, top = roofs.length;
-    for (const { r, y, s, up } of h.tiers) {
+    for (const { r, y, s, up, lean } of h.tiers) {
       // Corners that fall on the same step are one, and the side between them is gone.
       let at = 0;
       const now: P[][] = [], how: number[][] = [];
@@ -134,7 +164,7 @@ for (let j = 0; j < LONG; j++) for (let i = 0; i < WIDE; i++) {
       if (!now.length) continue;
       const cutted = parts(now);
       if (!cutted.length) { lost++; continue; }
-      tiers.push(Math.round(y[0] * 100), Math.round(y[1] * 100), Math.round((up ?? 0) * 100));
+      tiers.push(Math.round(y[0] * 100), Math.round(y[1] * 100), Math.round((up ?? 0) * 100), up && lean !== undefined ? Math.round(lean * 10) % 3600 : -1);
       rings.push(now.length);
       for (const p of now) { around.push(p.length); walls.push(...p.flat()); }
       looks.push(...how.flat());
@@ -143,7 +173,7 @@ for (let j = 0; j < LONG; j++) for (let i = 0; i < WIDE; i++) {
     }
     if (tiers.length === from) { lost++; continue; }
     for (const [kind, ...v] of h.roof) roofs.push(ROOFS.indexOf(kind as (typeof ROOFS)[number]), ...v.map(step));
-    house.push(step(h.at[0]), step(h.at[1]), Math.round(h.g * 100), Math.round(h.turn * 10), MAKES.indexOf(h.make as (typeof MAKES)[number]), h.wall, h.year, Math.round(h.floors), about.classes.indexOf((h.class || 'Z')[0]), (tiers.length - from) / 3, (roofs.length - top) / 7, h.id);
+    house.push(step(h.at[0]), step(h.at[1]), Math.round(h.g * 100), Math.round(h.turn * 10), MAKES.indexOf(h.make as (typeof MAKES)[number]), h.wall, h.year, Math.round(h.floors), about.classes.indexOf((h.class || 'Z')[0]), (tiers.length - from) / LONG_OF.tiers, (roofs.length - top) / 7, h.id);
     for (const f of shops[h.id]?.fronts ?? []) {
       if (!f.shops.length) continue;
       fronts.push(stood, ...f.wall.map(step), f.shops.length);
@@ -177,6 +207,18 @@ const lists: Record<string, readonly [List, number]> = {
   streets: [i32(street), LONG_OF.streets], lines: [i32(line), 2], crossings: [i32(ground.crossings.flat().map(step)), LONG_OF.crossings], chart: [chart, 1],
   groves: [i32(groves), LONG_OF.groves], treeAt: [i32(treeAt), LONG_OF.treeAt], treeSize: [u8(treeSize), LONG_OF.treeSize],
 };
+// Across the water, from shores.py.
+const shores = read<{ pieces: [number, number, number[]][]; walls: [number, number, number[]][]; streets: [number, number[]][]; trees: [number, number, number, number][]; boxes: number[][] }>('shores');
+const half = (v: number): number => Math.round(v / SHORE_STEP);
+Object.assign(lists, {
+  shorePiece: [u8(shores.pieces.flatMap(([kind, high, q]) => [q.length / 2, kind, high])), LONG_OF.shorePiece], shoreAt: [i32(shores.pieces.flatMap((p) => p[2].map(step))), 2],
+  shoreRing: [i32(shores.walls.flatMap(([from, to, q]) => [q.length / 2, from, to])), LONG_OF.shoreRing], shoreWall: [i32(shores.walls.flatMap((w) => w[2].map(half))), 2],
+  shoreRoadOf: [i32(shores.streets.flatMap(([wide, q]) => [q.length / 2, wide])), LONG_OF.shoreRoadOf], shoreRoad: [i32(shores.streets.flatMap((s) => s[1].map(half))), 2],
+  shoreBox: [i32(shores.boxes.flatMap((b) => [half(b[0]), half(b[1])])), LONG_OF.shoreBox],
+  shoreShape: [u8(shores.boxes.flatMap((b) => [Math.max(1, Math.round(b[2])), Math.max(1, Math.round(b[3])), Math.round(b[4]) % 180, b[7]])), LONG_OF.shoreShape],
+  shoreHigh: [Uint16Array.from(shores.boxes.flatMap((b) => [Math.round(b[6] * 10), Math.round(b[5])])), LONG_OF.shoreHigh],
+  shoreTree: [i32(shores.trees.flatMap((t) => [half(t[0]), half(t[1])])), LONG_OF.shoreTree], shoreCrown: [u8(shores.trees.flatMap((t) => [Math.round(t[2]), Math.round(t[3])])), LONG_OF.shoreCrown],
+} satisfies Record<ShoreList, [List, number]>);
 // The roads' widths take the whole ground, so the island is opened once without them.
 islandFrom(about, Object.fromEntries(Object.entries(lists).map(([name, [list]]) => [name, list])) as unknown as IslandLists);
 lists.roads = [u8(stretches().map((s) => Math.min(255, Math.round(roadWide(s) * 10)))), 1];

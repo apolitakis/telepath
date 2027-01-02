@@ -1,4 +1,8 @@
+import { BRIDGES, LIBERTY } from '../content/island/bridges.ts';
 import { CELL, ISLAND_AIR, islandChart, islandTileAside, TILE, X0, Z0, type IslandTile } from '../content/island/index.ts';
+import { PIERS } from '../content/island/piers.ts';
+import { shores } from '../content/island/shores.ts';
+import { ISLAND_LIFTS } from '../content/island/lifts.ts';
 import { districtAt, ISLAND_PLACES, type IslandPlace } from '../content/island/places.ts';
 import { cornerAt, stretches, type Stretch } from '../content/island/streets.ts';
 import type { Group, Name, Rect } from '../content/mile/index.ts';
@@ -16,8 +20,12 @@ const OVER = 60;
 /** What covers what, from the bottom. */
 const SKINS = { water: INK.sea, road: INK.road, paving: INK.walk, floor: INK.lot, leaf: INK.park, path: INK.square } as const;
 const COLORS = { district: '#ffd21a', landmark: '#f4f5f8', park: '#8fe0b0', water: '#6f93ad' } as const;
+/** From how many pixels a meter the map shows elevators. */
+const LIFTS_FROM = 0.3;
 const KINDS = { district: 'Neighborhood', landmark: 'Landmark', park: 'Park', water: 'Water' } as const;
 const name = (en: string): Name => ({ en, ja: '' });
+/** Across the water everything is quieter than on the island: nobody looks for an address there. */
+const ACROSS = { land: INK.lot, park: '#16301f', street: INK.line } as const;
 /** Crosstown streets that everybody knows, which show before the others. */
 const MAIN = /^([EW] )?(14|23|34|42|57|72|79|86|96|110|125|145|155|181) St$|^([EW] )?(Houston|Canal|Chambers|Delancey) St$|^Wall St$|^Dyckman St$/;
 const AVENUE = /\bAv\b|^Broadway$|^Bowery$|^Central Park West$|^West St$|^Riverside Dr$|^FDR Dr$|Blvd$|^Henry Hudson Pkwy$|^West End Av$/;
@@ -56,10 +64,11 @@ export class IslandChart implements Sheet {
   readonly here = 'manhattan';
   readonly sorts = false;
   shown = new Set<Group>();
-  readonly bounds: Rect = [ISLAND_AIR.x0 + 900, ISLAND_AIR.z0, ISLAND_AIR.x1 - 900, ISLAND_AIR.z1 - 2000];
+  readonly bounds: Rect = [ISLAND_AIR.x0 + 1500, ISLAND_AIR.z0 + 600, ISLAND_AIR.x1 - 3000, ISLAND_AIR.z1 - 500];
   /** The grid leans 29 degrees, so north is up and to the left. */
   readonly north = [-0.475, -0.88] as const;
   private cells: HTMLCanvasElement | null = null;
+  private across: Record<keyof typeof ACROSS, Path2D> | null = null;
   private readonly sketches = new Map<string, Sketch | null>();
   private readonly tiles = new Map<string, HTMLCanvasElement>();
   private said: { x: number; z: number; name: Name } | null = null;
@@ -72,10 +81,38 @@ export class IslandChart implements Sheet {
     [picture.width, picture.height] = [wide, long];
     const c = picture.getContext('2d')!;
     const inks = [INK.sea, INK.walk, INK.road, INK.park].map((ink) => [1, 3, 5].map((k) => parseInt(ink.slice(k, k + 2), 16)));
+    // Water lets the shores behind it through.
     const data = c.createImageData(wide, long);
-    cells.forEach((what, i) => data.data.set([...inks[what], 255], i * 4));
+    cells.forEach((what, i) => data.data.set([...inks[what], what ? 255 : 0], i * 4));
     c.putImageData(data, 0, 0);
     return (this.cells = picture);
+  }
+
+  /** The land across the water, under the island's own picture. */
+  private shores(c: CanvasRenderingContext2D, x: number, z: number, scale: number): void {
+    if (!this.across) {
+      const { pieces, streets } = shores();
+      this.across = { land: new Path2D(), park: new Path2D(), street: new Path2D() };
+      for (const p of pieces) outline(p.park ? this.across.park : this.across.land, p.at);
+      for (const { at } of streets) {
+        this.across.street.moveTo(at[0], at[1]);
+        for (let k = 2; k < at.length; k += 2) this.across.street.lineTo(at[k], at[k + 1]);
+      }
+    }
+    c.save();
+    c.scale(scale, scale);
+    c.translate(-x, -z);
+    for (const what of ['land', 'park'] as const) {
+      c.fillStyle = c.strokeStyle = ACROSS[what];
+      // Neighbors touch, and a thin line in their own color closes the seam.
+      c.lineWidth = 0.6 / scale;
+      c.fill(this.across[what]);
+      c.stroke(this.across[what]);
+    }
+    c.strokeStyle = ACROSS.street;
+    c.lineWidth = Math.max(0.7 / scale, 14);
+    c.stroke(this.across.street);
+    c.restore();
   }
 
   private known(i: number, j: number): Sketch | null | undefined {
@@ -88,6 +125,7 @@ export class IslandChart implements Sheet {
     c.fillRect(0, 0, wide, high);
     c.translate(wide / 2, high / 2);
     c.rotate(turn);
+    this.shores(c, x, z, scale);
     const far = this.far();
     c.drawImage(far, (X0 - x) * scale, (Z0 - z) * scale, far.width * CELL * scale, far.height * CELL * scale);
     const reach = (turn ? Math.hypot(wide, high) : 0) / 2;
@@ -119,6 +157,7 @@ export class IslandChart implements Sheet {
         c.drawImage(picture, (i * meters - x) * scale - 0.3, (j * meters - z) * scale - 0.3, meters * scale + 0.6, meters * scale + 0.6);
       }
     }
+    this.crossings(c, x, z, scale);
     c.restore();
     return whole;
   }
@@ -143,6 +182,29 @@ export class IslandChart implements Sheet {
       c.lineTo((s.x1 - x) * scale, (s.z1 - z) * scale);
     }
     c.stroke();
+  }
+
+  /** Piers, the statue's island and the bridges, over the water. */
+  private crossings(c: CanvasRenderingContext2D, x: number, z: number, scale: number): void {
+    c.fillStyle = INK.walk;
+    c.beginPath();
+    for (const [, ring] of PIERS) {
+      c.moveTo((ring[0] - x) * scale, (ring[1] - z) * scale);
+      for (let k = 2; k < ring.length; k += 2) c.lineTo((ring[k] - x) * scale, (ring[k + 1] - z) * scale);
+      c.closePath();
+    }
+    c.fill();
+    c.beginPath();
+    c.arc((LIBERTY.x - x) * scale, (LIBERTY.z - z) * scale, LIBERTY.island * scale, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = INK.road;
+    c.lineCap = 'butt';
+    for (const b of BRIDGES) {
+      c.lineWidth = Math.max(2, b.half * 2 * scale);
+      c.beginPath();
+      for (const [k, [px, pz]] of b.course.pts.entries()) c[k ? 'lineTo' : 'moveTo']((px - x) * scale, (pz - z) * scale);
+      c.stroke();
+    }
   }
 
   private paint(level: number, i: number, j: number, parts: Sketch[]): HTMLCanvasElement {
@@ -211,12 +273,34 @@ export class IslandChart implements Sheet {
       if (p.kind === 'park' && p.name !== 'Central Park') show(p, 0.18, size * 0.9, '700');
     }
     this.streetNames(put, c, x, z, scale, wide, high, size);
+    this.lifts(c, x, z, scale, wide, high, size);
     // OpenStreetMap asks for its name on every map made from it.
     c.save();
     Object.assign(c, { globalAlpha: 0.45, fillStyle: '#f4f5f8', textAlign: 'right', textBaseline: 'bottom', font: `400 ${Math.round(size * 0.7)}px 'Schibsted Grotesk Variable', sans-serif` });
     c.fillText('NYC Open Data, Overture Maps, © OpenStreetMap contributors', wide - size, high - size * 0.6);
     c.restore();
     c.globalAlpha = 1;
+  }
+
+  /** An arrow up wherever an elevator goes to a roof. */
+  private lifts(c: CanvasRenderingContext2D, x: number, z: number, scale: number, wide: number, high: number, size: number): void {
+    const s = size * 0.48;
+    c.globalAlpha = Math.max(0, Math.min(1, (scale / LIFTS_FROM - 1) * 3));
+    if (!c.globalAlpha) return;
+    for (const { stops: [{ fronts: [f] }] } of ISLAND_LIFTS) {
+      const [u, v] = [wide / 2 + (f.x - x) * scale, high / 2 + (f.z - z) * scale];
+      if (u < -s || v < -s || u > wide + s || v > high + s) continue;
+      c.fillStyle = '#0b0c10';
+      c.fillRect(u - s - 1.5, v - s - 1.5, 2 * s + 3, 2 * s + 3);
+      c.fillStyle = '#ffd9a0';
+      c.fillRect(u - s, v - s, 2 * s, 2 * s);
+      c.fillStyle = '#0b0c10';
+      c.beginPath();
+      c.moveTo(u, v - s * 0.6);
+      c.lineTo(u + s * 0.62, v + s * 0.5);
+      c.lineTo(u - s * 0.62, v + s * 0.5);
+      c.fill();
+    }
   }
 
   private streetNames(put: ReturnType<typeof labeller>['put'], c: CanvasRenderingContext2D, x: number, z: number, scale: number, wide: number, high: number, size: number): void {
@@ -267,6 +351,8 @@ export class IslandChart implements Sheet {
       return { name: name(title), what, where: name(corner === title ? '' : corner), district: name(here.en === title ? '' : here.en), x: wx, z: wz };
     };
     const reach = 16 / Math.max(scale, 0.02);
+    const lift = scale > LIFTS_FROM * 1.2 && ISLAND_LIFTS.find(({ stops: [{ fronts: [f] }] }) => Math.hypot(f.x - x, f.z - z) * scale < 11);
+    if (lift) return found('Elevator', `To the ${lift.stops[1].name}, ${Math.round(lift.stops[1].fronts[0].y)} m up`, lift.stops[0].fronts[0].x, lift.stops[0].fronts[0].z);
     let best: IslandPlace | null = null, near = 1;
     for (const p of ISLAND_PLACES) {
       if (p.kind === 'water' || (p.kind === 'district' ? scale >= 1.1 : scale < 0.18 && p.name !== 'Central Park')) continue;

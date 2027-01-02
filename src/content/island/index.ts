@@ -3,7 +3,12 @@ import type { Box } from '../shape.ts';
 import type { Lamp } from '../mile/plan.ts';
 import { footOf } from '../mile/plan.ts';
 import { CELL, GROWN, LONG, LONG_OF, MAKES, ROOFS, SKIN_OF, STEP, TILE, TREE_STEP, WIDE, X0, YOUNG, Z0, type IslandAbout, type IslandMake } from './form.ts';
+import { bridgeSolids } from './bridges.ts';
 import { parkOf, pathEdges } from './parks.ts';
+import { PERCHES } from './landmarks.ts';
+import { stepsOf } from './lean.ts';
+import { shaftsOn } from './lifts.ts';
+import { shoreSolids, shoresFrom, type ShoreList } from './shores.ts';
 import { ENTRANCES } from './subway.ts';
 
 export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type IslandMake } from './form.ts';
@@ -11,7 +16,7 @@ export { CELL, LONG, STEP, TILE, WIDE, X0, Z0, ISLAND, type IslandAbout, type Is
 /** The real Manhattan. Its numbers come from one file, which has to be there before anything here is asked. How it is made: docs/MANHATTAN.md. */
 
 type Numbers = Int32Array | Uint16Array | Uint8Array | Int8Array;
-export type IslandLists = Record<'tiles' | 'skins' | 'tops' | 'sides' | 'corners' | 'houses' | 'tiers' | 'rings' | 'around' | 'walls' | 'looks' | 'cuts' | 'cut' | 'roofs' | 'things' | 'fronts' | 'shops' | 'said' | 'streets' | 'lines' | 'crossings' | 'chart' | 'groves' | 'treeAt' | 'treeSize' | 'roads', Numbers>;
+export type IslandLists = Record<'tiles' | 'skins' | 'tops' | 'sides' | 'corners' | 'houses' | 'tiers' | 'rings' | 'around' | 'walls' | 'looks' | 'cuts' | 'cut' | 'roofs' | 'things' | 'fronts' | 'shops' | 'said' | 'streets' | 'lines' | 'crossings' | 'chart' | 'groves' | 'treeAt' | 'treeSize' | 'roads' | ShoreList, Numbers>;
 
 /** A flat piece of ground without dents. */
 export interface Piece { skin: (typeof SKIN_OF)[number]; y: number; at: number[] }
@@ -20,6 +25,8 @@ export interface Tier {
   y0: number; y1: number;
   /** How much higher a slope goes on over it. */
   up: number;
+  /** The way it falls, if it's one slope: an angle from +x to +z. Otherwise every wall slopes to the middle. */
+  lean?: number;
   /** The outline, and holes in it, with what each side looks at: 0 a street, -1 a yard, and above that how high the neighbor there stands. */
   rings: { at: number[]; looks: number[] }[];
   /** The same as parts without dents. */
@@ -92,6 +99,7 @@ export function islandFrom(about: IslandAbout, l: IslandLists): void {
     word += String.fromCodePoint(code);
   }
   held = { about, l, tiles, said, starts: { corner: sums(l.sides), tier, ring, wall: sums(l.around), cuts, cut, roof: sums(l.houses, LONG_OF.houses, 10), front, shop: sums(l.fronts, LONG_OF.fronts, 5), tree: sums(l.groves ?? []) } };
+  shoresFrom(l);
 }
 
 export const tileOf = (x: number, z: number): [i: number, j: number] => [Math.floor((x - X0) / TILE), Math.floor((z - Z0) / TILE)];
@@ -188,7 +196,8 @@ function unpack(i: number, j: number, t: number): IslandTile {
       }
       const parts: number[][] = [];
       for (let c = starts.cut[n]; c < starts.cut[n + 1]; c += l.cut[c] + 1) parts.push(Array.from(l.cut.subarray(c + 1, c + 1 + l.cut[c])).flatMap((k) => [corners[k * 2], corners[k * 2 + 1]]));
-      tiers.push({ y0: l.tiers[n * 3] / 100, y1: l.tiers[n * 3 + 1] / 100, up: l.tiers[n * 3 + 2] / 100, rings, parts });
+      const [from, to, up, lean] = l.tiers.subarray(n * LONG_OF.tiers, (n + 1) * LONG_OF.tiers);
+      tiers.push({ y0: from / 100, y1: to / 100, up: up / 100, ...(lean >= 0 && { lean: (lean * Math.PI) / 1800 }), rings, parts });
     }
     const roofs: IslandHouse['roofs'] = [];
     for (let r = starts.roof[h]; r < starts.roof[h + 1]; r++) {
@@ -244,7 +253,8 @@ function around(at: readonly number[], x = 0, z = 0): Pick<Box, 'x0' | 'z0' | 'x
 const solids = new Map<number, readonly Box[]>();
 /** What is solid of a tile. The same list as long as it is kept. */
 export function solidsOf(i: number, j: number): readonly Box[] {
-  const key = (j + 4) * 64 + i + 4;
+  // Also asked for tiles far outside the island's own, across the water.
+  const key = (j + 200) * 512 + i + 200;
   let s = solids.get(key);
   if (s) return s;
   const t = islandTile(i, j), out: Box[] = [{ x0: X0 + i * TILE, z0: Z0 + j * TILE, x1: X0 + (i + 1) * TILE, z1: Z0 + (j + 1) * TILE, y0: DEEP - 1, y1: DEEP, skin: 'road', hidden: true }];
@@ -252,7 +262,10 @@ export function solidsOf(i: number, j: number): readonly Box[] {
     for (const p of t.pieces) if (p.skin !== 'water') out.push({ ...around(p.at), y0: DEEP, y1: p.y, skin: p.skin === 'leaf' ? 'planter' : p.skin === 'road' ? 'road' : 'paving', hidden: true });
     for (const h of t.houses) {
       // What is all slope is left to the eye.
-      for (const q of h.tiers) if (q.y1 - q.y0 > 0.2) for (const p of q.parts) out.push({ ...around(p, h.x, h.z), y0: q.y0 < 1 ? -1 : q.y0, y1: q.y1, skin: 'plaster', hidden: true });
+      const perch = PERCHES.get(h.id), cut = perch?.cut ?? 1e9;
+      for (const q of h.tiers) if (Math.min(cut, q.y1) - q.y0 > 0.2) for (const p of q.parts) out.push({ ...around(p, h.x, h.z), y0: q.y0 < 1 ? -1 : q.y0, y1: Math.min(cut, q.y1), skin: 'plaster', hidden: true });
+      if (!perch) for (const q of h.tiers) if (q.lean !== undefined && q.up > 3) for (const s of stepsOf(q, 14)) for (const p of s.parts) out.push({ ...around(p, h.x, h.z), y0: s.y0, y1: s.y1, skin: 'plaster', hidden: true });
+      for (const [x0, x1, z0, z1, y0, y1] of perch?.boxes ?? []) out.push({ ...around([x0, z0, x1, z0, x1, z1, x0, z1], h.x, h.z), y0, y1, skin: 'plaster', hidden: true });
     }
     for (const p of t.props) out.push(...footOf(p));
     // Trunks. A crown is no wall: one flies and climbs through it.
@@ -261,6 +274,7 @@ export function solidsOf(i: number, j: number): readonly Box[] {
       out.push({ x0: x - r, z0: z - r, x1: x + r, z1: z + r, y0: -0.2, y1: Math.min(6, high * 0.35), skin: 'plaster', hidden: true });
     }
   }
+  out.push(...bridgeSolids(i, j), ...shaftsOn(i, j));
   solids.set(key, (s = out));
   if (solids.size > 60) solids.delete(solids.keys().next().value!);
   return s;
@@ -269,9 +283,10 @@ export function solidsOf(i: number, j: number): readonly Box[] {
 export function islandTiles(x: number, z: number): readonly (readonly Box[])[] {
   const [a, b] = tileOf(x - NEAR, z - NEAR), [c, d] = tileOf(x + NEAR, z + NEAR), out: (readonly Box[])[] = [];
   for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) out.push(solidsOf(i, j));
+  out.push(...shoreSolids(x, z));
   return out;
 }
-/** How far and how high one can fly: over the whole island, and half again as high as its tallest tower. */
-export const ISLAND_AIR = { x0: X0, z0: Z0, x1: X0 + WIDE * TILE, z1: Z0 + LONG * TILE, top: 800 } as const;
+/** How far and how high one can fly: over the island and what stands across its rivers, and half again as high as its tallest tower. */
+export const ISLAND_AIR = { x0: -6500, z0: -17000, x1: 9500, z1: 9500, top: 800 } as const;
 /** On the red steps' side of Times Square, looking downtown. */
 export const ISLAND_START = { x: -503, y: 0, z: -1060, yaw: Math.PI } as const;

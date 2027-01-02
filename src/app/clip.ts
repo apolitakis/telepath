@@ -103,6 +103,8 @@ const claude = (window as { claude?: Claude }).claude;
 export async function save(file: Blob, filename: string): Promise<void> {
   const door = await claude?.use('downloads').catch(() => null);
   if (door) return void (await door.save({ filename, data: file }));
+  // Inside a page of another site a download without that door goes nowhere, and nothing says so.
+  if (window.self !== window.top) throw new Error('No way to save from here');
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   Object.assign(a, { href: url, download: filename });

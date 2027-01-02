@@ -336,6 +336,12 @@ export class View {
         this.scene.add(next.lots.group);
       }
       if (next.lots) this.sun.lend(next.lots.flatAir);
+      if (area.island && !next.entrances) {
+        const streets = cityHome({ around: next.city!.around, aroundAt: next.city!.aroundAt });
+        next.entrances = new Entrances([], area.lifts ?? [], () => streets, 420);
+        next.standing.push(next.entrances.group);
+        this.scene.add(next.entrances.group);
+      }
       const towers = [...area.towers.map((t) => ({ x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y1: (t.y ?? 0) + t.h })), ...area.boxes.filter((b) => !b.hidden && !b.clear)];
       this.hours.enter(area, [...next.city!.shapes, ...(next.lots?.shapes ?? []), next.block.geometry], area.island ? [] : area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky, next.city!.stream?.around);
       const gun = thing('gun')[0];

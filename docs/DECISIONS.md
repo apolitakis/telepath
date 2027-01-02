@@ -570,6 +570,13 @@ Undo one place: take its line out of `REGIONS` in `src/content/city/shore/index.
 - **The street's mirror fades out between 45 and 75 m up.** The same picture that windows use takes over, and side by side nobody could tell
 - **Headlights are light and no longer two cones.** The bright rings in Alex's clip came from a broken number at the cones' rims, and even unbroken the cones showed where they overlapped. New: light on the road in front of a car, which costs two triangles
 - **Whoever chose a level of Graphics Quality gets what it means today.** Otherwise Alex's saved High would have kept the old number of cars. Single options changed by hand stay as they are
+
+## 2 January 2027: Manhattan's landmarks, bridges and far shores
+
+- **Eleven landmarks first, by shape and not by fame.** They are the ones that the skyline or a street view can't do without. The list of what's missing is in `docs/MANHATTAN.md`
+- **The far shores stand on their own numbers,** real outlines and heights of Brooklyn, Queens, the Bronx and New Jersey, cut down to blocks. Nobody can land there, so they cost one draw each and no rules
+- **Bridges end at the far bank.** They can be walked and flown around, and no cars run on them yet
+- **Liberty is there and has no place in the travel list.** Flying out to it is the better way to find it
 **Doors and elevators,** 2027-01-02. Alex: "let's add interactable doors wherever we intend the player to go into an interior, also do some elevators (the elevators can instantly teleport you where you're supposed to go no need to make the player go in them)". All of it in `docs/DOORS.md`
 
 - **Elevators don't wait.** The doors open as you look at them, and one press puts you on the next floor. No fade before it, only the picture coming back after
@@ -582,4 +589,8 @@ Undo one place: take its line out of `REGIONS` in `src/content/city/shore/index.
 
 - **Panes of the other world hang in the wrecked room.** They show the same flat whole, by day, with trees where the crossing is. Alex's twist is that magic reaches other dimensions, and here it's in plain sight before anybody has said a word. Undo: empty `GLASS` in `src/render/flat.ts`
 - **The health bar stays away in the opening** until the first hit, since nothing can hurt you before
-
+- **Elevators by rule, not by hand:** the famous houses and the tallest of every 260 meters, 286 in all, so that a roof is never more than a few blocks away. They stand on the sidewalk like a subway elevator does, and the map shows them as arrows
+- **A wall asks the neighbor as it is built, not the city's number for it.** Alex flew through houses with whole walls missing. The data says one height for each neighbor, its highest roof, and a wall was left away up to there even where the neighbor steps back: 18,200 of 45,000 houses had a hole. `pack.ts` now measures what really stands before each wall, and `node tools/manhattan/walls.ts` looks for holes, turned outlines, missing roofs and storeys in the air in 8 seconds, without drawing
+- **Leaning fronts lean.** The map data draws One Vanderbilt and the like as parts whose tops slope for 300 meters. They were drawn as tents, which made Alex's stone spikes. Now they're glass planes with a line at every floor (`leaning.ts`), and steps for what is solid and for the far view
+- **Parks have pavilions.** All buildings in Central Park are real, but the scan saw treetops over them and made storeys of those, and they wore the fronts of apartment houses. Now the city's height counts, and they have brick, green windows and sloped roofs (`pavilion.ts`)
+- **Undersides** for parts that stand out over nothing, such as the deck of 30 Hudson Yards

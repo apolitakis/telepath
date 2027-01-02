@@ -13,7 +13,7 @@ import pyarrow.parquet as pq
 from scipy import ndimage as nd
 from rasterio import features
 from shapely import affinity
-from frame import CELL, DATA, FEET, X0, Z0, meters, scan, shapes
+from frame import CELL, DATA, EAST, FEET, UP, X0, Z0, meters, scan, shapes
 
 NEAR = 1.6
 TOP = GROUND = None
@@ -162,6 +162,8 @@ def manner(h, high, seed):
     if 'glass' in mat or 'curtain' in mat: return 'fine', 0x2a3034
     stone = any(s in mat for s in ('limestone', 'marble', 'granite', 'sandstone', 'stone', 'terra'))
     brick = 'brick' in mat
+    # The parks are full of brick, except for the museum.
+    if c == 'Q' and high < 24: return 'brick', pick(BRICKS['red'])
     tone = 'white' if 'white' in mat else 'tan' if any(s in mat for s in ('tan', 'buff', 'yellow', 'roman')) else 'red' if 'red' in mat else None
     if year >= 1988 and high > 45 and c in 'ORDHKW' and not brick: return ('fine', pick([0x2a3034, 0x24343c, 0x303a40])) if r.random() < 0.72 or c == 'O' else ('bands', 0x3a3530)
     if c == 'O' and year >= 1946 and high > 24: return [('black', 0x14191d), ('bands', 0x3a3530), ('heavy', 0x6c665c), ('fine', 0x2a3034)][min(3, int(r.random() * 4))]
@@ -186,10 +188,16 @@ def house(a):
     else:
         got = measured(g, ground) if (h['year'] or 0) < 2016 or high < 12 else None
         # The scan is of another house when it's far from what the city says now.
-        if got and high > 4 and abs(max(t[2] for t in got[0]) - high) > max(6, high * 0.3): got = None
+        if got and abs(max(t[2] for t in got[0]) - high) > max(2.5 if high < 12 else 6, high * 0.3): got = None
+        # In a park the scan sees the crowns over a low roof and takes them for storeys.
+        if got and h['class'].startswith('Q') and high < 20 and len(got[0]) > 1: got = None
         if got: tiers, things, turn = got; src = 'scan'
         else: tiers, things, turn, src = [(g, 0.0, max(3.2, high))], [], leaning(g), 'box'
         tiers = [(*t, 'flat', 0.0) for t in tiers]
+        # Pavilions have a roof that slopes to the middle, where they are about square.
+        x0, z0, x1, z1 = g.minimum_rotated_rectangle.bounds if g.area < 9 else affinity.rotate(g, -leaning(g), origin='centroid').bounds
+        if h['class'].startswith('Q') and len(tiers) == 1 and high < 12 and g.area > 0.86 * g.convex_hull.area and max(x1 - x0, z1 - z0) < 2.6 * min(x1 - x0, z1 - z0):
+            up = min(4.0, 0.24 * min(x1 - x0, z1 - z0)); q, lo, hi, *_ = tiers[0]; tiers = [(q, lo, max(2.6, hi - up * 0.6), 'pyramidal', up)]; things = []
     high = max(t[2] for t in tiers)
     make, wall = manner(h, high, h['bin'])
     out = []
@@ -214,7 +222,7 @@ def house(a):
                     joined = min(tops) if tops else -99
                     if joined > 2: sides.append(round(float(joined), 1))
                     else: sides.append(0 if yard is not None and lo < 1 and yard.distance(shapely.Point(mid[1][0] + n[0] * 3, mid[1][1] + n[1] * 3)) < 4.5 else -1)
-            out.append({'r': [[round(float(v), 2) for v in c.ravel()] for c in rs], 'y': [round(lo, 2), round(hi, 2)], 's': sides, **({'roof': shape, 'up': round(up, 1)} if shape != 'flat' else {})})
+            out.append({'r': [[round(float(v), 2) for v in c.ravel()] for c in rs], 'y': [round(lo, 2), round(hi, 2)], 's': sides, **({'roof': shape.split()[0], 'up': round(up, 1)} if shape != 'flat' else {}), **({'lean': float(shape.split()[1])} if shape.startswith('lean') else {})})
     tank = h['tank']
     extra = []
     for x, z, w, d, y, up, full in things:
@@ -245,12 +253,12 @@ def read(where):
     inside = want & (cx >= where[0]) & (cx < where[2]) & (cz >= where[1]) & (cz < where[3]) if where else want
     tree = shapely.STRtree(g)
     # Parts that somebody drew, by the building they stand in.
-    t = pq.read_table(f'{DATA}/raw/building_part.parquet', columns=['height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'geometry']).to_pydict()
+    t = pq.read_table(f'{DATA}/raw/building_part.parquet', columns=['height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'roof_direction', 'geometry']).to_pydict()
     pg = shapes(shapely.from_wkb(t['geometry'])); pc = shapely.point_on_surface(pg)
     parts = {}
     for b, k in zip(*tree.query(pc, 'within')):
         hi = t['height'][b] or ((t['num_floors'][b] or 0) * 3.6) or None
-        if hi and want[k]: parts.setdefault(k, []).append((pg[b], float(t['min_height'][b] or 0), float(hi), t['roof_shape'][b] or 'flat', float(t['roof_height'][b] or 0)))
+        if hi and want[k]: parts.setdefault(k, []).append((pg[b], float(t['min_height'][b] or 0), float(hi), leans(t['roof_shape'][b] or 'flat', t['roof_direction'][b]), float(t['roof_height'][b] or 0)))
     road = shapes(np.array([shapely.geometry.shape(b['geometry']) for b in load('sidewalk')]))
     road = shapely.make_valid(road); rtree = shapely.STRtree(road)
     print('read', round(time.time() - day), 's,', int(inside.sum()), 'houses', flush=True)
@@ -268,6 +276,13 @@ def read(where):
         h = {'bin': int(one(p['bin']) or 0), 'ground': float(ground[k]), 'high': float(high[k]), 'year': one(p['construction_year'], int) or one(lot.get('yearbuilt'), int) or None, 'class': lot.get('bldgclass') or '', 'floors': one(lot.get('numfloors')), 'public': 'HOUSING AUTH' in (lot.get('ownername') or ''),
              'mat': m.get('mat_prim'), 'style': m.get('style_prim'), 'tank': tanks.get(str(p['bin']), 0), 'name': p['name'] or None, 'address': lot.get('address')}
         yield h, g[k], near, mine, shapely.union_all(shapely.clip_by_rect(road[r], *(np.array(g[k].bounds) + [-9, -9, 9, 9]))) if len(r) else None
+
+
+def leans(shape, way):
+    """A roof of one slope with the way it falls, as an angle in the game: 0 along +x, 90 along +z. Others keep their name."""
+    if shape != 'skillion' or way is None: return shape
+    e, n = np.sin(np.radians(way)), np.cos(np.radians(way))
+    return f"lean {np.degrees(np.arctan2(-(e * UP[0] + n * UP[1]), e * EAST[0] + n * EAST[1])) % 360:.1f}"
 
 
 def begin():

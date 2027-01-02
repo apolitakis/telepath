@@ -591,6 +591,8 @@ export function stuff(uniforms: Record<string, IUniform>): ShaderMaterial {
 }
 
 export interface City {
+  /** What everything drawn with a kit is made of, for things that keep meshes of their own. */
+  readonly stuff: ShaderMaterial;
   /** The next look builds all details around at once, as after a jump. */
   rush: () => void;
   object: Group;
@@ -759,7 +761,7 @@ export function growCity(renderer: WebGLRenderer, towers: readonly Tower[], sky 
   level(1);
   if (!more.grows) copies.look(new Vector3(0, 2, 0));
   return {
-    object, level,
+    object, level, stuff: plain,
     lookAround: (by, scene, from, side, face) => {
       const old = face !== undefined && picture?.width === side ? picture : null;
       const target = old ?? new WebGLCubeRenderTarget(side, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });

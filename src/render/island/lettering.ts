@@ -31,7 +31,7 @@ const VERTEX = /* glsl */ `
   void main() {
     vPlace = (modelMatrix * vec4(position, 1.0)).xyz; vNormal = normal; vTone = tone; vAt = uv; vShine = shine;
     // Through the mesh's own matrix, which keeps millimeters where the world's numbers are large.
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position - cameraPosition), 1.0);
   }`;
 
 /** shine.x is light of its own, as at night; shine.y is how much of the street's light reaches it. */

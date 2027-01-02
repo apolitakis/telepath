@@ -1,6 +1,6 @@
 /**
- * Makes the build for the private page out of the full one, in `dist-page`. Two things differ: `full` stays away, which only the Windows program has,
- * and the large models come from the page's own store, which holds 1 GB, since one version of the page holds 256 MiB.
+ * Makes the build for the private page out of the full one, in `dist-page`. `full` and Manhattan stay away, which only the Windows program has,
+ * the large models come from the page's own store, which holds 1 GB, since one version of the page holds 256 MiB, and the browser keeps the files between versions.
  *
  *   npm run page                    builds the game, then the page's copy of it
  *   node tools/page.ts next         which large models to upload next, as many as `upload_asset` takes in one call
@@ -21,9 +21,10 @@ const KINDS = /\.(?:html|webp|jpg|glb|ktx2|flac)$/;
 
 const known = JSON.parse(readFileSync(LIST, 'utf8')) as Record<string, string>;
 const files = (dir: string): string[] => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`.slice(dir.length + 1));
+const hash = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 24);
 const sum = (list: readonly { size: number }[]): number => list.reduce((n, f) => n + f.size, 0);
 const models = (dir: string): { file: string; sha: string; size: number }[] => files(dir).filter((f) => f.endsWith('.glb') && !f.startsWith('full/'))
-  .map((file) => ({ file, sha: createHash('sha256').update(readFileSync(`${dir}/${file}`)).digest('hex').slice(0, 24), size: statSync(`${dir}/${file}`).size })).toSorted((a, b) => b.size - a.size);
+  .map((file) => ({ file, sha: hash(`${dir}/${file}`), size: statSync(`${dir}/${file}`).size })).toSorted((a, b) => b.size - a.size);
 
 function next(): void {
   const left = models('dist').filter((m) => !known[m.sha]), take: typeof left = [];
@@ -40,17 +41,31 @@ function learn(ids: readonly string[]): void {
   writeFileSync(LIST, `${JSON.stringify(known, null, 1)}\n`);
 }
 
-/** Runs in the page before the game does. The game asks for its files by name, wherever they are, and hears nothing of this. What the store doesn't give stands in `missed`. */
-function elsewhere(where: Record<string, string>): void {
-  const real = window.fetch, missed: string[] = ((window as { missed?: string[] }).missed = []);
-  const here = new URL('.', document.baseURI).href;
+/**
+ * Runs in the page before the game does. The game asks for its files by name, and hears nothing of this: where a file is, and that it is kept on
+ * this machine by its content, since a new version of the page would otherwise fetch everything again. `window.came` counts both, and lists what didn't come.
+ */
+function elsewhere(where: Record<string, [sha: string, id?: string]>): void {
+  const real = window.fetch, came = ((window as { came?: object }).came = { kept: 0, fetched: 0, missed: [] as string[] });
+  const here = new URL('.', document.baseURI).href, key = (sha: string): string => `https://kept.invalid/${sha}`;
+  // Not every frame may keep things.
+  const shelf = (async () => await caches.open('files'))().catch(() => null);
   window.fetch = async (what, how) => {
-    const name = new URL(what instanceof Request ? what.url : what, document.baseURI).href.slice(here.length), id = where[name];
-    if (!id) return real(what, how);
-    const answer = await real(`/_blob/${id}`, how);
-    if (!answer.ok) missed.push(name);
+    const name = new URL(what instanceof Request ? what.url : what, document.baseURI).href.slice(here.length), [sha, id] = where[name] ?? [];
+    if (!sha) return real(what, how);
+    const kept = await shelf, had = await kept?.match(key(sha)).catch(() => undefined);
+    if (had) { came.kept++; return had; }
+    const answer = await real(id ? `/_blob/${id}` : what, how);
+    if (!answer.ok) { came.missed.push(name); return answer; }
+    came.fetched++;
+    if (kept) void kept.put(key(sha), answer.clone()).catch(() => {});
     return answer;
   };
+  // What no version needs anymore goes, long after the game has loaded.
+  setTimeout(() => void shelf.then(async (kept) => {
+    const now = new Set(Object.values(where).map(([sha]) => key(sha)));
+    for (const { url } of (await kept?.keys()) ?? []) if (!now.has(url)) await kept!.delete(url);
+  }).catch(() => {}), 300_000);
 }
 
 function make(): void {
@@ -60,7 +75,12 @@ function make(): void {
   rmSync(`${PAGE}/full`, { recursive: true, force: true });
   const stored = models(PAGE).filter((m) => known[m.sha]);
   const html = readFileSync(`${PAGE}/index.html`, 'utf8'), head = html.indexOf('<script');
-  const script = `<script>(${elsewhere.toString()})(${JSON.stringify(Object.fromEntries(stored.map((m) => [m.file, known[m.sha]])))})</script>`;
+  // Pictures go through image elements, which ask the page themselves.
+  const where = files(PAGE).filter((f) => /\.(?:glb|ktx2|flac)$/.test(f)).map((file): [string, [string, string?]] => {
+    const sha = hash(`${PAGE}/${file}`);
+    return [file, known[sha] && file.endsWith('.glb') ? [sha, known[sha]] : [sha]];
+  });
+  const script = `<script>(${elsewhere.toString()})(${JSON.stringify(Object.fromEntries(where))})</script>`;
   writeFileSync(`${PAGE}/index.html`, html.slice(0, head) + script + html.slice(head));
   for (const m of stored) rmSync(`${PAGE}/${m.file}`);
 

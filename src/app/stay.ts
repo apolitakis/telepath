@@ -56,8 +56,14 @@ export function tell(build: string): void {
   void db.then((d) => d?.doc('play/last').set({ at: now, build })).catch(() => {});
 }
 
-/** Tells the database that the game is loading, and once the title shows, after how many seconds. A loading that never ends stays there without them. `missed` is what the page's store didn't give, see `tools/page.ts`. */
-export function opening(build: string, seconds: number | null = null): void {
-  const { missed = [] } = globalThis as { missed?: string[] };
-  void db?.then((d) => d?.doc('play/open').set({ at: Date.now(), build, seconds, missed: missed.slice(0, 20), agent: navigator.userAgent })).catch(() => {});
+/**
+ * Tells the database that the game is loading, and once the title shows, after how many seconds. A loading that never ends stays there without them.
+ * `steps` is how long each part of it took, `came` how many files this machine had kept, how many were fetched and which didn't come, see `tools/page.ts`.
+ */
+export function opening(build: string, seconds: number | null = null, steps: object = {}): void {
+  const { came = null } = globalThis as { came?: { missed: string[] } };
+  const [page] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[], files = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+  // The browser's own times: when the page itself was here, when the last file was, and how much came over the line.
+  const line = { page: Math.round(page?.responseEnd ?? 0), last: Math.round(Math.max(0, ...files.map((f) => f.responseEnd))), many: files.length, mb: Math.round(files.reduce((n, f) => n + f.transferSize, 0) / 1e5) / 10 };
+  void db?.then((d) => d?.doc('play/open').set({ at: Date.now(), build, seconds, steps, line, came: came && { ...came, missed: came.missed.slice(0, 20) }, agent: navigator.userAgent })).catch(() => {});
 }

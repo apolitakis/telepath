@@ -1797,10 +1797,12 @@ declare global {
   }
 }
 
+// A browser remembers the times of 250 files by itself, and the game has more.
+performance.setResourceTimingBufferSize(1000);
 opening(__BUILD__);
 await dress();
 await document.fonts.ready;
-opening(__BUILD__, Math.round(performance.now() / 1000));
+opening(__BUILD__, Math.round(performance.now() / 1000), loading.times);
 if (options.play || options.manual) {
   begin();
   play();

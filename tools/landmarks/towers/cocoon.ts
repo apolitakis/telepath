@@ -1,6 +1,6 @@
 import { circle, dice, rect, type Mason, type P2, type P3 } from '../mason.ts';
 import { basin, bed, fill, GREENS, hasBollard, hasDrum, hasTable, strip, walls } from '../more.ts';
-import { hasBench, hasBush, hasPot, hasTree, hasTuft } from '../things.ts';
+import { hasBench, hasBush, hasPot, hasTree, hasTuft, rail } from '../things.ts';
 
 /** After Mode Gakuen Cocoon Tower in Tokyo: a school of fashion in a white web. The last thirty meters are empty, and cloth hangs there to dry. */
 const TOP = 204, FLOOR = 4, GLASS = 168, BASE = 8;
@@ -73,6 +73,7 @@ function silk(m: Mason): void {
   const y = GLASS, rnd = dice(9), deck = line(y, -0.3);
   m.section('silk', 900, 0.8, () => {
     m.use('planks', 0xc8b090, { dirt: 0.04 }).plate(deck, y + 0.02);
+    rail(m, line(y, -0.7), y + 0.02, true);
     // A ring for the cloth under the tip, and one halfway.
     m.use('steel', 0xd0d0d4, { dirt: 0 }); for (const [h, k] of [[28, 0.72], [14, 0.7]]) { const r = wide(y + h) * k; m.tube(Array.from({ length: 49 }, (_, i): P3 => [Math.sin((i / 48) * 6.283) * r, y + h, Math.cos((i / 48) * 6.283) * r]), 0.09, 8, 0, false); for (let i = 0; i < 6; i++) { const a = i * 1.047, q = skin(a, y + h); m.tube([[Math.sin(a) * r, y + h, Math.cos(a) * r], at(q, y + h)], 0.06, 6); } }
   });

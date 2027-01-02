@@ -86,7 +86,7 @@ function bridge(m: Mason): void {
     for (const s of [-1, 1]) { m.light(s < 0 ? RED : BLUE, 3.4, 6); m.tube([[s * 0.95, y - 1.3, 0], [s * (AT - 15.4), y - 52, 0]], 0.1, 6); }
   });
   // Something to sit at, where the two lights mix.
-  for (const [x, z] of [[-6.4, 1.3], [-2, -1.4], [3, 1.4], [7, -1.3]]) m.copy('table', x, y + 0.03, z, rnd() * 360);
+  for (const [x, z] of [[-6.4, 1.85], [-2, -1.85], [3, 1.85], [7, -1.85]]) m.copy('table', x, y + 0.03, z, rnd() * 360);
   for (const x of [-4.4, 5]) m.copy('bench', x, y + 4.23, 1.9, 180);
   m.section('bridge', 1e9, 1, () => { for (const s of [-1, 1]) m.put(s * (X + 1.6), y, 0, -s * 90, () => { m.use('veneer', 0x8a6240, { dirt: 0 }); m.box(-W, 0, -0.3, -1.1, 3.78, 0, 0.02).box(1.1, 0, -0.3, W, 3.78, 0, 0.02).box(-1.1, 2.6, -0.3, 1.1, 3.78, 0, 0.02); m.sign(s < 0 ? 'pair-east' : 'pair-west', 0, 3.15, 0.02, 0, 2); m.copy('lift', 0, 0.02, -0.18); }); });
   for (const [who, x, z, d] of [['passer', 0.6, 1.2, 180], ['clerk', -5.2, -1.2, 40], ['guard', 8.6, 0.9, -90]] as const) m.place(who, x, y + 0.03, z, d);

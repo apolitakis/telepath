@@ -162,7 +162,7 @@ function car(uniforms: Record<string, IUniform>): ShaderMaterial {
         // The eye as somebody at these doors would say where it is.
         vEye = e.x * vec3(row0.x, row0.y, row0.z) + e.y * vec3(row1.x, row1.y, row1.z) + e.z * vec3(row2.x, row2.y, row2.z);
         vWorld = w; vAt = p.xyz; vSize = size; vTone = tone; vOut = vec3(row0.z, row1.z, row2.z);
-        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (w - cameraPosition), 1.0);
       }`,
     fragmentShader: /* glsl */ `${BASE}
       in vec3 vWorld, vAt, vEye; flat in vec4 vSize; flat in vec3 vTone, vOut;

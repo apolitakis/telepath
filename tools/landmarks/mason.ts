@@ -98,6 +98,29 @@ export class Mason {
     this.grain = was;
   }
 
+  /** What a body can't go through, for structures too large to be measured cube by cube: tools/landmarks/hard.ts. A box, and how much its top climbs along x and z. */
+  readonly hard: number[][] = [];
+  private firm = 0;
+  /** An upright block that is solid, whatever is drawn there. Turns by right angles are fine. */
+  stop(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, up: readonly [x: number, z: number] = [0, 0]): this {
+    const [a, b] = [new Vector3(x0, y0, z0), new Vector3(x1, y1, z1)].map((p) => p.applyMatrix4(this.at)), lean = new Vector3(up[0], 0, up[1]).transformDirection(this.at).multiplyScalar(Math.hypot(...up));
+    this.hard.push([Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z), ...(up[0] || up[1] ? [lean.x, lean.z] : [])]);
+    return this;
+  }
+  /** A round thing that stands upright, as a few blocks. */
+  pillar(r: number, x: number, z: number, y0: number, y1: number): this {
+    const n = r < 1.5 ? 1 : r < 5 ? 2 : r < 14 ? 4 : 7;
+    for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * (Math.PI / 2), [w, d] = [r * Math.cos(a), r * Math.sin(a)]; this.stop(x - w, y0, z - d, x + w, y1, z + d); }
+    return this;
+  }
+  /** A way up or down along an axis from height ya at a to yb at b, solid `thick` under its lower end. Stairs count as one. */
+  slant(axis: 'x' | 'z', a: number, b: number, from: number, to: number, ya: number, yb: number, thick = 0.4): this {
+    const [p, q, low, k] = [Math.min(a, b), Math.max(a, b), Math.min(ya, yb) - thick, (yb - ya) / (b - a)];
+    return axis === 'x' ? this.stop(p, low, from, q, Math.max(ya, yb), to, [k, 0]) : this.stop(from, low, p, to, Math.max(ya, yb), q, [0, k]);
+  }
+  /** Every box that `what` draws is solid as well. */
+  solid(what: () => void): void { this.firm++; what(); this.firm--; }
+
   /** Something that stands there many times. Draw it around 0. `far` is its outline, and without one it's gone beyond `reach`. */
   part(name: string, reach: number, near: () => void, far: (() => void) | 'same' | null = null): void {
     const [shape, at, pen] = [this.shape, this.at, { ...this.pen }];
@@ -196,6 +219,7 @@ export class Mason {
     if (x1 < x0) [x0, x1] = [x1, x0];
     if (y1 < y0) [y0, y1] = [y1, y0];
     if (z1 < z0) [z0, z1] = [z1, z0];
+    if (this.firm) this.stop(x0, y0, z0, x1, y1, z1);
     const lo = [x0, y0, z0];
     const hi = [x1, y1, z1];
     const s = Math.min(soft, (x1 - x0) * 0.45, (y1 - y0) * 0.45, (z1 - z0) * 0.45);
@@ -388,6 +412,7 @@ export class Mason {
 
   /** A slab of any outline: top, bottom and sides. */
   slab(outline: readonly P2[], y0: number, y1: number, holes: readonly (readonly P2[])[] = [], smooth = false, no = ''): this {
+    if (this.firm && !holes.length && outline.length === 4) this.stop(Math.min(...outline.map((p) => p[0])), y0, Math.min(...outline.map((p) => p[1])), Math.max(...outline.map((p) => p[0])), y1, Math.max(...outline.map((p) => p[1])));
     if (!no.includes('Y')) this.plate(outline, y1, holes, true);
     if (!no.includes('y')) this.plate(outline, y0, holes, false);
     if (!no.includes('o')) this.wall(outline, y0, y1, false, true, smooth);

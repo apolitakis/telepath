@@ -59,10 +59,13 @@ function inner(d: District, from: Street, to: Street, way: 0 | 1, seed: number):
 }
 
 export const seedOf = (i: number, j: number): number => 1_000_000 + (j * TILES + i) * 4000;
+/** Tiles that are one block, because what stands there is as large as that: the biosphere, the steelworks and the army's base. */
+const WHOLE = new Set(['5 8', '20 17', '21 2']);
 /** Only the streets of a tile, which costs next to nothing. */
 export function streetsIn(i: number, j: number, id: DistrictId): { ns: Street[]; ew: Street[] } {
   const d = CITY_DISTRICTS[id], turn = d.crooked ? seedOf(i, j) : 0, code = id.charCodeAt(0) * 31 + id.charCodeAt(1);
   const [ns, ew] = avenues();
+  if (WHOLE.has(`${i} ${j}`)) return { ns: [ns[i], ns[i + 1]], ew: [ew[j], ew[j + 1]] };
   return { ns: inner(d, ns[i], ns[i + 1], 0, 7001 + i * 97 + code + turn), ew: inner(d, ew[j], ew[j + 1], 1, 9001 + j * 89 + code + turn) };
 }
 

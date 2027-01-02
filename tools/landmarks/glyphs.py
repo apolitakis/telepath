@@ -3,7 +3,7 @@ Fonts from Google Fonts, all under the Open Font License. Writes tools/landmarks
 import json, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import DecomposingRecordingPen
-TEXT = {'DelaGothicOne-Regular': '記憶登記所水殿花桟橋千湯終夜九号炉井戸千鳥居連合中央駅両岸観音年無休質買男女ゆ酒薬安電本食平穏庁塔昇降屋上庭湯麺火気厳禁止立入危険菓子魚一二三四五六七八0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'ZenAntique-Regular': '牡蠣遺失物湯男女富士牛乳番台千湯男女ゆ奉納千鳥居両岸観音井戸連合中央駅花桟橋水殿麺味噌餃子狐福ABCDEFGHIJKLMNOPQRSTUVWXYZ'}
+TEXT = {'DelaGothicOne-Regular': '記憶登記所水殿花桟橋千湯終夜九号炉井戸千鳥居連合中央駅両岸観音年無休質買男女ゆ酒薬安電本食平穏庁塔昇降屋上庭湯麺火気厳禁止立入危険菓子魚雨玉暁製鋼潮見基地金鯉銀行下線出口裏非常関係者以外会員制賭旧両替競売司令格納庫溶解圧延中一二三四五六七八0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'ZenAntique-Regular': '雨玉金鯉銀行地下会員制競売牡蠣遺失物湯男女富士牛乳番台千湯男女ゆ奉納千鳥居両岸観音井戸連合中央駅花桟橋水殿麺味噌餃子狐福ABCDEFGHIJKLMNOPQRSTUVWXYZ'}
 out = {}
 for name, text in TEXT.items():
     f = TTFont(f'{sys.argv[1]}/{name}.ttf'); glyphs, cmap, em = f.getGlyphSet(), f.getBestCmap(), f['head'].unitsPerEm

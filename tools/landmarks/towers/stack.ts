@@ -47,7 +47,7 @@ function stack(m: Mason): void {
       const bays = Math.hypot(bx - ax, bz - az) / 1.9;
       if (bays < 0.1) return;
       if (!open) { m.glass([ax, lo, az], [bx, lo, bz], [bx, hi, bz], [ax, hi, az], glass, u, row, bays); return; }
-      const n = Math.max(1, Math.round(bays / 1.3)); for (let k = 0; k < n; k++) { const at = (t: number): P2 => [ax + (bx - ax) * t, az + (bz - az) * t], [p, q] = [at(k / n), at((k + 1) / n)]; if (k !== 1 || n < 4 || f !== HOME) m.pane([p[0], lo - 0.1, p[1]], [q[0], lo - 0.1, q[1]], [q[0], hi, q[1]], [p[0], hi, p[1]]); m.section('frames', 400, 2, () => m.use('painted', 0x2c2e30, { metal: 0.6, dirt: 0.05 }).box(p[0] - 0.04, lo - 0.3, p[1] - 0.04, p[0] + 0.04, hi, p[1] + 0.04, 0, 'yY')); }
+      const n = Math.max(1, Math.round(bays / 1.3)); for (let k = 0; k < n; k++) { const at = (t: number): P2 => [ax + (bx - ax) * t, az + (bz - az) * t], [p, q] = [at(k / n), at((k + 1) / n)]; if (k !== 1 || n < 4 || f !== HOME) m.pane([p[0], lo - 0.1, p[1]], [q[0], lo - 0.1, q[1]], [q[0], hi, q[1]], [p[0], hi, p[1]]); m.section('frames', 400, 2, () => m.use('painted', 0x2c2e30, { metal: 0.6, dirt: 0.05 }).box(p[0] - 0.04, lo - 0.44, p[1] - 0.04, p[0] + 0.04, hi, p[1] + 0.04, 0, 'yY')); }
     };
     const [[ax, az], [bx, bz], [cx, cz], [dx, dz]] = plan;
     // Outer faces, each seen with its left end first, and the steps between neighbors.

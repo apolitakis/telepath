@@ -17,5 +17,5 @@ export { farBoxes, MILE_AIR, mileComes, mileHulls, mileWalks } from './mile/inde
 export { roosts } from './roosts.ts';
 export { carsNear, speakersNear, STREETS, walkAt } from './streets.ts';
 export { aboard, carAt, carried, struck, trainAt, RIDING, trainsNear } from './rail.ts';
-export { climberAt, climbers, climbs, HOISTS, RIDERS } from './climbers.ts';
+export { climberAt, climbers, climbs, HOISTS, hoistsNear, RIDERS } from './climbers.ts';
 export { PLAZA_HULLS, plazaComes } from './plaza-cars.ts';

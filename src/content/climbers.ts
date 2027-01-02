@@ -170,3 +170,10 @@ export const RIDERS: Riding = {
     return { x, y: climbs(c, time), z, yaw: c.turn + seat.yaw };
   },
 };
+
+/** What one hears of them from a place. */
+export const hoistsNear = (time: number, x: number, y: number, z: number): { id: number; x: number; y: number; z: number; speed: number; cradle: boolean }[] => climbers().flatMap((c, id) => {
+  if (Math.abs(c.x - x) > 45 || Math.abs(c.z - z) > 45) return [];
+  const high = climbs(c, time) + 1;
+  return Math.abs(high - y) > 45 ? [] : [{ id, x: c.x, y: high, z: c.z, speed: (climbs(c, time + 0.05) - climbs(c, time - 0.05)) / 0.1, cradle: c.kind === 'cradle' }];
+});

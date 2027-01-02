@@ -1,4 +1,4 @@
-import { Color, DepthTexture, FramebufferTexture, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Scene, Texture, WebGLRenderer, Vector3, type Material, type Object3D, type ShaderMaterial } from 'three';
+import { Color, DepthTexture, FramebufferTexture, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Scene, Texture, WebGLRenderer, Vector3, Vector4, type Material, type Object3D, type ShaderMaterial } from 'three';
 import type { Area } from '../content/area.ts';
 import { Sparks } from './sparks.ts';
 import type { Settings } from '../app/settings.ts';
@@ -27,6 +27,7 @@ import { figureOf } from './figures.ts';
 import { loadFilms } from '../lab/art/grow/boards.ts';
 import { NightCity } from './night-city.ts';
 import { ROOM_PROPS } from './rooms/index.ts';
+import { farBoxes } from '../content/mile/index.ts';
 import { mile } from '../content/mile/index.ts';
 import { MileStreets } from './mile-streets.ts';
 import { loadThings, Props, thing } from './things.ts';
@@ -34,6 +35,7 @@ import { Mirror } from './mirror.ts';
 import { rings, tread } from './ripples.ts';
 import { wet } from './night-paint.ts';
 import { loadSurfaces } from './night-surfaces.ts';
+import { Day, dayPlain } from './day.ts';
 import { Crowd } from './people.ts';
 import { Works } from './powers.ts';
 import { Stands } from './stands.ts';
@@ -137,6 +139,11 @@ export class View {
   stands: Stands;
   private readonly places = new Map<Place['boxes'], Stands>();
   private readonly sun = new Sun();
+  /** The hour, which only the night city has. Set its `hour` and everything follows. */
+  readonly hours = new Day();
+  /** What the light was like when the mirrored pictures were taken, and which side of them is taken next. */
+  private readonly echoed = new Vector4(-1, 0, 0, 0);
+  private echo = 99;
   private readonly stillShade = new Scene();
   private readonly movingShade = new Scene();
   private readonly stages = new Map<string, Stage>();
@@ -153,6 +160,10 @@ export class View {
   /** Called before a step that holds up the page. Waits until that can be seen. */
   holding: (step: 'city' | 'first') => Promise<void> = () => Promise.resolve();
   private stale = true;
+  /** The hour has changed since the last picture, and the sun's shadows have moved. */
+  private turned = false;
+  private shady = false;
+  private rest = 0;
   private warmed = false;
   private readonly seen = new Frustum();
   private readonly reach = new Matrix4();
@@ -249,6 +260,8 @@ export class View {
     this.night = night;
     if (night) {
       this.furnish(next);
+      const towers = [...area.towers.map((t) => ({ x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y1: (t.y ?? 0) + t.h })), ...area.boxes.filter((b) => !b.hidden && !b.clear)];
+      this.hours.enter(area, [...next.city!.shapes, next.block.geometry], area.mile ? [...farBoxes(), ...towers] : towers, this.sun.sky);
       const gun = thing('gun')[0];
       if (gun) this.hands.arm(gun);
       this.guns.arm();
@@ -274,6 +287,34 @@ export class View {
       this.scene.add(stage.city.group);
     }
     stage.props.fill(stage.area.props, stage.dressing.things, stage.area.sheet.deep, stage.area.rooms);
+  }
+
+  /** What the light is like now, in four numbers. */
+  private light(): Vector4 {
+    const { dayLow, dayTop, daySun, dayHow } = dayPlain;
+    return new Vector4(dayLow.value.r + dayLow.value.b, dayTop.value.g * 2, daySun.value.r * 0.5 + daySun.value.b * 0.5, dayHow.value.y * 0.3);
+  }
+  private remember(): void {
+    this.echoed.copy(this.light());
+    this.echo = 99;
+  }
+  /** What windows and puddles mirror is a picture. When the light has become another, it's taken again, one side in each frame. */
+  private keepUp(stage: Stage): void {
+    if (this.echo > 11) {
+      const now = this.light();
+      if (now.clone().sub(this.echoed).length() < 0.02 + now.length() * 0.07) return;
+      this.echoed.copy(now);
+      this.sun.forget();
+      this.echo = 0;
+    }
+    // Each side is another picture of the whole city, so there are frames in between.
+    if (++this.rest < [20, 5, 2][this.settings.water]) return;
+    this.rest = 0;
+    const keep = [...stage.standing, this.day];
+    const face = this.echo % 6;
+    if (this.echo < 6) stage.city!.lookAround(this.renderer, this.scene, keep, [512, 1024, 2048][this.settings.detail], face);
+    else this.sun.lookAround(this.renderer, this.scene, keep, false, face);
+    this.echo++;
   }
 
   /** One map goes, another comes. */
@@ -419,8 +460,12 @@ export class View {
     this.wet.y = wet.wetLevel.value = this.stage.area.wet(eyes.y, eyes.z);
     this.handCamera.updateProjectionMatrix();
     // Eyes take a moment to get used to a dim room. They never quite make it look like noon.
-    const dim = this.sun.brightness(eyes.x, eyes.y, eyes.z);
-    const want = Math.max(this.eyes * 1.45, Math.min(this.night ? 2.6 : 1.9, this.eyes / Math.max(this.night ? 0.08 : 0.12, dim)));
+    this.hours.smog = [0.5, 1, 1.8][this.settings.smog];
+    if (this.hours.level !== this.settings.shade) [this.hours.level, this.turned] = [this.settings.shade, true];
+    if (this.hours.turn(this.night)) this.turned = true;
+    const { x: day, y: lamps } = dayPlain.dayHow.value;
+    const dim = this.sun.brightness(eyes.x, eyes.y, eyes.z) * (1 - day * (1 - lamps)) + this.hours.brightness(eyes.x, eyes.y, eyes.z);
+    const want = Math.max(this.eyes * 1.45 * (1 - day) + 1.15 * day, Math.min(this.night ? 2.6 : 1.9, this.eyes / Math.max(this.night ? 0.08 : 0.12, dim)));
     const passed = Math.max(0, Math.min(0.1, seconds - this.seconds));
     this.open += (want - this.open) * (this.seconds < 0 ? 1 : 1 - Math.exp(-passed * quick * 2.2));
     this.seconds = seconds;
@@ -486,7 +531,13 @@ export class View {
     if (!paint) return;
     this.renderer.info.reset();
     Bones.moved();
-    if (this.stale) this.sun.drawStill(this.renderer, this.stillShade);
+    if (this.night && this.turned) {
+      this.hours.cast(this.renderer);
+      if (this.sun.follow(this.hours)) this.shady = true;
+      this.turned = false;
+    }
+    if (this.stale || this.shady) this.sun.drawStill(this.renderer, this.stillShade);
+    this.shady = false;
     // Things can have one parent, so doors visit the shadow scene and come back.
     this.movingShade.add(stage.doors.group);
     this.sun.drawMoving(this.renderer, this.movingShade);
@@ -507,7 +558,8 @@ export class View {
       const keep = [...stage.standing, this.day];
       if (this.night && this.stale) stage.city!.lookAround(this.renderer, this.scene, keep, [512, 1024, 2048][this.settings.detail]);
       this.sun.lookAround(this.renderer, this.scene, keep, this.stale);
-    }
+      if (this.stale) this.remember();
+    } else if (this.night) this.keepUp(stage);
     this.stale = false;
     Bones.moved();
     if (this.night) {

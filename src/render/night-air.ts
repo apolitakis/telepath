@@ -67,12 +67,24 @@ export class NightAir {
           vec3 w = at * vec3(0.045, 0.08, 0.045) + vec3(time * 0.011, -time * 0.004, time * 0.007);
           float bank = textureLod(grain, w, 0.0).b * 0.7 + textureLod(grain, w * 2.7 + 0.4, 0.0).r * 0.5;
           float thick = 0.0085 * (0.25 + 2.0 * smoothstep(0.3, 0.85, bank));
-          vec3 m = vec3(texture(airR, from).r, texture(airG, from).r, texture(airB, from).r) * inside.x * inside.y * inside.z;
+          vec3 m = vec3(texture(airR, from).r, texture(airG, from).r, texture(airB, from).r) * inside.x * inside.y * inside.z * dayHow.y;
           // Out in the mile, every lamp stands in a cone of it.
           float out_ = mileOut(at.xz);
           if (out_ > 0.0 && at.y < 40.0) m += (mileAt(at.xz, 2.5) * 0.4 * (1.0 - smoothstep(5.0, 7.5, at.y)) + mileAt(at.xz, 5.0) * 0.5 * exp(-max(at.y, 0.0) / 11.0)) * out_;
           gone += thick * ds;
           glow += m * thick * ds * exp(-gone);
+        }
+        if (daySun.r > 0.0) {
+          // Sun in the smog: the gaps between towers stand out as long soft beams.
+          float long_ = min(length(p - eye), 620.0), last = 0.0, near_ = max(dot(ray, dayWay), 0.0), dim = 0.0, beams = 0.0;
+          for (int i = 0; i < 22; i++) {
+            float t = (float(i) + turn) / 22.0, s = long_ * t * t, ds = s - last; last = s;
+            vec3 at = eye + ray * s;
+            float k = 0.0021 * dayHow.w * exp(-max(at.y, 0.0) / 120.0) * ds;
+            dim += k;
+            beams += k * exp(-dim) * dayShadow(at, vec3(0.0), 2.0);
+          }
+          glow += daySun * beams * (0.1 + 0.5 * pow(near_, 5.0) + 0.7 * pow(near_, 28.0));
         }
         o = vec4(max(glow, vec3(0.0)), 1.0 - shut);
       }`, { ...this.eye, ...mileUniforms, airR: shared.airR, airG: shared.airG, airB: shared.airB, grain: this.smoke.grain, time: shared.time });

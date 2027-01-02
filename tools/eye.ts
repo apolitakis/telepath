@@ -3,7 +3,8 @@
  *
  *   node tools/eye.ts "map=crossing" roof=300,180,200,45,-20 street=150,1.7,0,90,0
  *
- * A place is x, y and z of the eye, then yaw and pitch in degrees, and if you like the second that the flying cars' clock shows. WIDE=1600 makes the pictures larger.
+ * A place is x, y and z of the eye, then yaw and pitch in degrees, and if you like the second that the flying cars' clock shows. @18.5 at its end
+ * is the hour of the day, and MIRRORS=1 waits for the reflections of another hour. WIDE=1600 makes the pictures larger.
  */
 import { mkdirSync } from 'node:fs';
 import { launch, openGame, serve, watchForProblems } from './browser.ts';
@@ -19,16 +20,20 @@ const began = Date.now();
 await openGame(page, server.url, query);
 console.log(`open after ${Math.round((Date.now() - began) / 1000)} s`);
 for (const place of places) {
-  const [name, at] = place.split('=');
+  const [name, where] = place.split('=');
+  const [at, hour] = where.split('@');
   const then = Date.now();
-  await page.evaluate(([x, y, z, yaw, pitch, sky]) => {
-    const { view, world } = window.telepath!;
+  await page.evaluate(({ at: [x, y, z, yaw, pitch, sky], hour, times }) => {
+    const { view, world, clock } = window.telepath!;
+    view.hours.hour = hour ?? clock.hour;
+    // Eyes are used to the light of each place at once.
+    (view as unknown as { seconds: number }).seconds = -1;
     if (sky !== undefined) world.sky = sky;
     document.querySelectorAll<HTMLElement>('body > :not(canvas)').forEach((e) => (e.style.visibility = 'hidden'));
     const eyes = { x, y, z, yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180, roll: 0, body: { shown: false } } as unknown as Parameters<typeof view.draw>[1];
     // Twice: the first one fetches what is near this place.
-    for (let i = 0; i < 2; i++) view.draw(world, eyes, 100 + i * 3);
-  }, at.split(',').map(Number));
+    for (let i = 0; i < times; i++) view.draw(world, eyes, 100 + i * 3);
+  }, { at: at.split(',').map(Number), hour: hour ? Number(hour) : null, times: process.env.MIRRORS ? 62 : 2 });
   await page.screenshot({ path: `out/eye/${name}.png` });
   const s = await page.evaluate(() => { const r = window.telepath!.view.renderer.info.render; return { calls: r.calls, k: Math.round(r.triangles / 1000) }; });
   if (process.env.SUMS) console.log(await page.evaluate(() => {

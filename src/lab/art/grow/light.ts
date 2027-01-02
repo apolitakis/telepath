@@ -1,5 +1,6 @@
 import { ClampToEdgeWrapping, Color, Data3DTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat, Vector3, Vector4, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import type { Block } from '../../corner.ts';
+import { DAY_PLAIN } from '../../../render/day.ts';
 import { MILE_PARS } from '../../../render/mile-light.ts';
 import { Press } from './surfaces.ts';
 
@@ -42,13 +43,27 @@ vec3 fall(vec3 mean, vec3 r, vec3 g, vec3 l, vec3 n) {
 /** The same call as FIELD_READ's, for places that have no readings at all. */
 export const FIELD_NONE = /* glsl */ `
 ${CITY_GLOW}
+${DAY_PLAIN}
 ${MILE_PARS}
+/** The sun on something that faces n, over pi, with the shadows of the towers. */
+vec3 sunOn(vec3 p, vec3 n) {
+  float facing = dot(n, dayWay);
+  return daySun.r > 0.0 && facing > 0.0 ? daySun * facing * dayShadow(p, n, 1.3) : vec3(0.0);
+}
 vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
-  vec3 way; mean = cityGlow(p, way);
+  vec3 way; mean = cityGlow(p, way) * dayHow.z;
   from = way * dot(mean, vec3(0.3, 0.55, 0.15));
   vec3 sum = fall(mean, way * mean.r, way * mean.g, way * mean.b, n);
   // The feet of the houses stand in the light of their street.
   if (mileOn > 0.5 && p.y < 45.0) sum += max(mileAir(p, n) - mileSmog(p.y, n.y), 0.0) * 1.3;
+  if (dayHow.x > 0.0) {
+    vec4 open = dayMile(p + n * 3.0);
+    vec3 day = dayFrom(open, n);
+    sum += day;
+    // By day the light comes from the open side.
+    mean += day;
+    from += open.yzw * dot(day, vec3(0.3, 0.55, 0.15)) * 1.2;
+  }
   return sum;
 }
 `;
@@ -78,13 +93,21 @@ vec3 lit(vec3 p, vec3 n, out vec3 from, out vec3 mean) {
 
 /** The sky over a big city at night: low cloud, lit from below. */
 export const SKY = /* glsl */ `
-vec3 skyGlow(vec3 d) {
+vec3 skyNight(vec3 d) {
   float up = max(d.y, 0.0);
   vec3 low = vec3(0.060, 0.059, 0.063), mid = vec3(0.031, 0.034, 0.042), high = vec3(0.0165, 0.0185, 0.027);
   // Downtown lies to the north, and its light is colder.
   float north = 0.5 - 0.5 * d.z / max(length(d.xz), 1e-3);
   low = mix(low * vec3(1.3, 1.0, 0.8), low * vec3(0.84, 1.0, 1.16), north);
   return mix(mix(low, mid, smoothstep(0.0, 0.34, up)), high, smoothstep(0.2, 0.95, up));
+}
+/** The same at any hour. */
+vec3 skyGlow(vec3 d) {
+#ifdef DAYLIT
+  return skyNight(d) * dayHow.z + daySky(d);
+#else
+  return skyNight(d);
+#endif
 }
 `;
 

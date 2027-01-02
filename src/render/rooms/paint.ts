@@ -27,6 +27,8 @@ const skins = Object.entries(LAYER).toSorted((a, b) => a[1] - b[1]).map(([s]) =>
 /** Carpet, boards, concrete, tiles, straw mats, and then plaster for walls and ceilings. The last number makes the picture larger. */
 const ground = ([['dirty_carpet', 0.1, 1, 0, 1], ['dark_wooden_planks', 0.35, 0.6, 0, 0.9], ['hangar_concrete_floor', 0.1, 0.45, 0, 0.7], ['long_white_tiles', 0.15, 0.35, 0, 0.7, 4], ['dirty_carpet', 0.1, 1, 0, 0.5], ['worn_plaster_wall', 0.05, 1, 0, 0.22]] as const).map(look);
 
+/** The streets' light, read at the corners of things, where there is no pixel to shake the edges of shadows with. */
+const CORNERS = FIELD_NONE.replaceAll('gl_FragCoord.xy', 'vec2(0.5)');
 const VERTEX = /* glsl */ `
 precision highp sampler2D;
 uniform sampler2D facts;
@@ -47,9 +49,9 @@ in vec4 color; uniform float most;
 out vec2 vUv;
 #endif
 out vec3 vWorld, vIn, vInN; out float vSoft;
-flat out vec4 fO, fX, fZ, fPlane, fClip, fLight, fOwn, fBulb; flat out vec3 fOut, fWalls, fFloor; flat out float fBox; flat out int fRow;
+flat out vec4 fO, fX, fZ, fPlane, fClip, fLight, fOwn, fBulb, fOut; flat out vec3 fWalls, fFloor; flat out float fBox; flat out int fRow;
 ${NOISE}
-${FIELD_NONE}
+${CORNERS}
 vec4 fact(int r, int k) { return texelFetch(facts, ivec2(k, r), 0); }
 void main() {
   int r = int(iRoom + 0.5); fRow = r;
@@ -75,17 +77,19 @@ void main() {
   vSoft = min(1.0, color.g / most);
 #endif
   vWorld = fO.xyz + fX.xyz * vIn.x + vec3(0.0, vIn.y, 0.0) + fZ.xyz * vIn.z;
-  // The city's own light at this window, which is all that a dark room has.
+  // By day most lamps are off, as the glass has it from afar.
+  fLight.rgb *= mix(1.0, 0.45, dayHow.x);
+  // The city's own light at this window, which is all that a dark room has, and whether the sun gets to it.
   vec3 from, mean, mid = fO.xyz + fX.xyz * (fClip.x + fClip.y) * 0.5 + vec3(0.0, (fClip.z + fClip.w) * 0.5, 0.0);
-  fOut = lit(mid + fPlane.xyz * 0.4, fPlane.xyz, from, mean) * 2.4;
+  fOut = vec4(lit(mid + fPlane.xyz * 0.4, fPlane.xyz, from, mean) * 2.4, daySun.r > 0.0 && dot(dayWay, fPlane.xyz) > 0.0 ? dayShadow(mid, fPlane.xyz, 1.0) : 0.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`;
 
 const ROOM = /* glsl */ `
 precision highp sampler2D; precision highp sampler2DArray;
-uniform sampler2D facts;
+uniform sampler2D facts; uniform vec3 dayWay, daySun;
 in vec3 vWorld, vIn, vInN; in float vSoft;
-flat in vec4 fO, fX, fZ, fPlane, fClip, fLight, fOwn, fBulb; flat in vec3 fOut, fWalls, fFloor; flat in float fBox; flat in int fRow;
+flat in vec4 fO, fX, fZ, fPlane, fClip, fLight, fOwn, fBulb, fOut; flat in vec3 fWalls, fFloor; flat in float fBox; flat in int fRow;
 out vec4 result;
 ${NOISE}
 vec3 turned(vec3 v) { return vec3(dot(v, fX.xyz), v.y, dot(v, fZ.xyz)); }
@@ -132,17 +136,30 @@ vec3 lampLight(vec3 q, vec3 n, out float open, out float shade) {
 }
 vec3 windowLight(vec3 q, vec3 n) {
   vec3 to = vec3((fClip.x + fClip.y) * 0.5, (fClip.z + fClip.w) * 0.5, 0.0) - q; float area = (fClip.y - fClip.x) * (fClip.w - fClip.z), d2 = dot(to, to), d = sqrt(d2) + 1e-3;
-  return fOut * area * (max(dot(n, to) / d, 0.0) * 0.85 + 0.12) * (0.1 + max(q.z, 0.0) / d) / (3.14159 * d2 + area);
+  return fOut.rgb * area * (max(dot(n, to) / d, 0.0) * 0.85 + 0.12) * (0.1 + max(q.z, 0.0) / d) / (3.14159 * d2 + area);
+}
+/** The sun through the window. It lies on the floor in the window's shape, and furniture stands in its way. */
+vec3 sunLight(vec3 q, vec3 n) {
+  vec3 l = turned(dayWay); float facing = dot(n, l); if (fOut.a < 0.01 || l.z > -0.02 || facing <= 0.0) return vec3(0.0);
+  float t = max(q.z, 0.0) / -l.z; vec2 p = q.xy + l.xy * t, w = vec2(0.02 + 0.02 * t);
+  float in_ = smoothstep(-w.x, w.x, min(p.x - fClip.x, fClip.y - p.x)) * smoothstep(-w.y, w.y, min(p.y - fClip.z, fClip.w - p.y)); if (in_ <= 0.0) return vec3(0.0);
+  int many = int(fBulb.w + 0.5); vec3 inv = 1.0 / (l * t + vec3(1e-4));
+  for (int i = 0; i < many; i++) {
+    if (i == int(fBox)) continue;
+    vec3 e = q - texelFetch(facts, ivec2(${BLOCKS_AT} + i * 2, fRow), 0).xyz, h = texelFetch(facts, ivec2(${BLOCKS_AT} + 1 + i * 2, fRow), 0).xyz, t0 = (-h - e) * inv, t1 = (h - e) * inv, s0 = min(t0, t1), s1 = max(t0, t1);
+    float from = max(max(s0.x, s0.y), max(s0.z, 0.0)), to = min(min(s1.x, s1.y), min(s1.z, 1.0)); in_ *= 1.0 - smoothstep(0.0, 0.06, (to - from) * t);
+  }
+  return daySun * fOut.a * facing * in_;
 }
 vec3 paintRoom(vec3 color, vec3 q, vec3 n, float rough, float metal, float worn) {
   // A relief too fine for the picture glitters, so it goes into the roughness.
   vec3 nx = dFdx(n), ny = dFdy(n); rough = sqrt(min(rough * rough + min(dot(nx, nx) + dot(ny, ny), 0.35), 1.0));
   float open, shade; vec3 v = normalize(turned(cameraPosition - vWorld));
-  vec3 e = lampLight(q, n, open, shade), w = windowLight(q, n); open *= worn;
-  vec3 c = color * (1.0 - metal) * (e + w) * open, f0 = mix(vec3(0.04), color, metal), dims = vec3(fO.w, fX.w, fZ.w);
+  vec3 e = lampLight(q, n, open, shade), w = windowLight(q, n), sun = sunLight(q, n); open *= worn;
+  vec3 c = color * (1.0 - metal) * ((e + w) * open + sun), f0 = mix(vec3(0.04), color, metal), dims = vec3(fO.w, fX.w, fZ.w);
   float nv = clamp(dot(n, v), 0.02, 1.0); vec3 f = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0), r = reflect(-v, n);
   // What it mirrors: the lamps on the ceiling, or the walls in their light.
-  vec3 seen = fLight.rgb * fWalls * 0.55 + fOut * 0.05;
+  vec3 seen = fLight.rgb * fWalls * 0.55 + fOut.rgb * 0.05;
   if (fLight.w < 3.5) {
     if (r.y > 0.02) { float t = (dims.y - q.y) / r.y; vec3 p = q + r * t; float in_ = smoothstep(-0.3, 0.1, min(min(p.x, dims.x - p.x), min(p.z + 0.5, dims.z - p.z))); seen = mix(seen, fLight.rgb * (0.16 + lamps(p.xz, 0.02 + t * rough * rough * 2.2)), in_); }
   } else {

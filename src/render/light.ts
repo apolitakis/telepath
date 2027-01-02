@@ -8,6 +8,8 @@ import { LOOKS, sunWay, type Look } from '../content/looks.ts';
 import { AIR_PARS, layersOf } from '../content/probes.ts';
 import { arriving } from './files.ts';
 import { openLight, outOfRows } from './light-file.ts';
+import { dayPlain, type Day } from './day.ts';
+import { takeAround } from './faces.ts';
 import { MILE_PARS, mileUniforms } from './mile-light.ts';
 
 /** Baked light lies beside the page, which may only hold 16 MB itself. */
@@ -15,6 +17,12 @@ async function unpack(name: string): Promise<ArrayBuffer> {
   const file = await fetch(new URL(`light/${name}.ktx2`, document.baseURI));
   if (!file.ok) throw new Error(`No baked light called ${name}. Run npm run bake`);
   return openLight(await file.arrayBuffer());
+}
+
+/** How much open sky each point of a map's air sees, or null for a map that nobody worked it out for. */
+async function skyFor(name: string): Promise<Uint8Array | null> {
+  const file = await unpack(`${name}-sky`).catch(() => null);
+  return file && new Uint8Array(file);
 }
 
 /** The light on every corner of what dresses a look, or null when the bake is older than the dress. */
@@ -87,6 +95,7 @@ export const everywhere = {
   airBetween: new Uniform(1e9),
   airHigh: new Uniform(1e9),
   airLayers: new Uniform(1),
+  ...dayPlain,
 };
 
 type Sent = number | Vector3 | Color | Vector4 | Matrix4;
@@ -134,16 +143,21 @@ export const LIGHT_PARS = /* glsl */ `
   uniform sampler3D airR, airG, airB;
   uniform samplerCube around;
   ${BLOCK_PARS}
+  ${AIR_PARS}
+  ${MILE_PARS}
 
   float spin(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) * 6.2831853; }
 
   /** 1 in the sun, 0 in shade. Edges soften over a few centimeters. */
   float sunny(vec3 place, vec3 normal) {
+    // By day the towers stand in the way first. Close by, a finer picture takes over where the large one is too coarse.
+    float city = daySun.r > 0.0 ? dayShadow(place, normal, 1.1) : 1.0;
+    if (city <= 0.0) return 0.0;
     float facing = dot(normal, sunWay);
     vec4 q = toSun * vec4(place + normal * (0.02 + 0.05 * (1.0 - max(facing, 0.0))), 1.0);
     vec3 p = q.xyz * 0.5 + 0.5;
     float fine = length(fwidth(p.xy)) * ${STILL}.0;
-    if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) return 1.0;
+    if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) return city;
     #ifdef STEADY
       // Up close, grain would show on skin.
       float a = 1.3;
@@ -159,11 +173,9 @@ export const LIGHT_PARS = /* glsl */ `
       still += texture(shadeStill, vec3(p.xy + off / ${STILL}.0, p.z - 0.0002));
       moving += texture(shadeMoving, vec3(p.xy + off / ${MOVING}.0, p.z - 0.0006));
     }
-    return still * moving / 36.0;
+    return still * moving / 36.0 * city;
   }
 
-  ${AIR_PARS}
-  ${MILE_PARS}
   /** Bounced light at a place in the air, on something that faces n, as it was baked. */
   vec3 airHere(vec3 place, vec3 n) {
     vec3 at = airAt(place);
@@ -177,20 +189,44 @@ export const LIGHT_PARS = /* glsl */ `
     vec3 there = max(vec3(dot(texture(airR, at), k), dot(texture(airG, at), k), dot(texture(airB, at), k)), vec3(0.0));
     return other == 1 ? mix(here, there, half_) : mix(there, here, half_);
   }
-  /** The same everywhere, also out in the mile, where nothing was baked. */
-  vec3 air(vec3 place, vec3 n) {
+  /** How open the sky is, from the map's own block where there is one. */
+  vec4 dayOpenAt(vec3 place) {
+    vec4 far = dayMile(place);
+    if (dayMany.w < 0.5) return far;
+    int i = airOf(place);
+    vec3 q = (place - airFrom[i]) / airCell, in_ = smoothstep(vec3(0.0), vec3(1.5), q) * smoothstep(vec3(0.0), vec3(1.5), airMany[i] - q);
+    // Under the floor of the block it is as dark as on it.
+    if (q.y < 1.5) in_.y = 1.0;
+    float own = in_.x * in_.y * in_.z;
+    if (own <= 0.0) return far;
+    vec3 at = clamp(q, vec3(0.5), airMany[i] - 0.5);
+    at.z += dayMany.z + 1.0 + (i == 1 ? airMany[0].z + 1.0 : 0.0);
+    vec4 s = textureLod(dayOpen, at / vec3(textureSize(dayOpen, 0)), 0.0);
+    return mix(far, vec4(s.x, s.yzw * 2.0 - 1.0), own);
+  }
+  /** Light that was baked for the night, as it is at this hour: lamps under the open sky are off or pale, and the sky comes on top. */
+  vec3 daylit(vec3 baked, vec3 place, vec3 n) {
+    if (dayHow.x <= 0.0) return baked;
+    vec4 s = dayOpenAt(place);
+    return baked * mix(1.0, dayHow.y, clamp(s.x * 5.0, 0.0, 1.0)) + dayFrom(s, n);
+  }
+
+  /** What the lamps give, everywhere, also out in the mile, where nothing was baked. */
+  vec3 airNight(vec3 place, vec3 n) {
     float out_ = mileOut(place.xz);
     if (out_ >= 1.0) return mileAir(place, n);
     vec3 here = airHere(place, n);
     return out_ > 0.0 ? mix(here, mileAir(place, n), out_) : here;
   }
+  /** Light in the air at this hour, on something that faces n. */
+  vec3 air(vec3 place, vec3 n) { return daylit(airNight(place, n), place, n); }
 
   /** The sky without the sun, as src/content/looks.ts has it. */
   vec3 skyLight(vec3 d) {
     float near = max(0.0, dot(d, sunWay));
     vec3 glow = skyGlow * (0.55 * pow(near, 6.0) + 0.9 * pow(near, 60.0));
     vec3 c = d.y < 0.0 ? seaFar * 0.55 : mix(skyRim, skyTop, pow(max(d.y, 0.0), 0.55));
-    return c + glow;
+    return (c + glow) * dayHow.z + daySky(d);
   }
 
   /** In a house, where nobody sees the street. */
@@ -249,7 +285,11 @@ export const LIGHT_PARS = /* glsl */ `
   }
 
   /** Far over the city the smog has the color that the towers' own shaders give it, so that streets and houses fade into one. */
-  vec3 hazed(vec3 c, float far) { return mix(c, mix(haze, vec3(0.0615, 0.0625, 0.068), mileOn * smoothstep(50.0, 320.0, far)), 1.0 - exp(-far * thick)); }
+  vec3 hazedTo(vec3 c, float far, vec3 way) {
+    vec3 smog = mix(haze, vec3(0.0615, 0.0625, 0.068), mileOn * smoothstep(50.0, 320.0, far)) * dayHow.z + daySmog(way);
+    return mix(c, smog, 1.0 - exp(-far * thick * dayHow.w));
+  }
+  #define hazed(c, far) hazedTo(c, far, normalize(vPlace - cameraPosition))
 `;
 
 export class Sun {
@@ -272,15 +312,19 @@ export class Sun {
   /** Fetches the light that was baked for a look. The function it gives back points the sun and turns that light on. */
   async load(look: Look, area: Area, rows: number): Promise<() => void> {
     const name = area.id === 'plaza' ? look.id : area.id;
-    const [map, airs] = await Promise.all([arriving.of(unpack(name), 14), arriving.of(unpack(`${name}-air`), 4)]);
-    return () => this.shine(look, area, rows, map, airs);
+    const [map, airs, sky] = await Promise.all([arriving.of(unpack(name), 14), arriving.of(unpack(`${name}-air`), 4), look.style === 4 ? skyFor(name) : null]);
+    return () => {
+      this.sky = sky;
+      this.shine(look, area, rows, map, airs);
+    };
   }
+  /** How open the sky is over the map you are in, as it was worked out beforehand. */
+  sky: Uint8Array | null = null;
 
   private shine(look: Look, area: Area, rows: number, map: ArrayBuffer, airs: ArrayBuffer): void {
     this.area = area;
-    const [x, y, z] = sunWay(look);
-    everywhere.sunWay.value.set(x, y, z);
-    everywhere.sunColor.value.setHex(look.sun.color).multiplyScalar(look.sun.power);
+    this.look = look;
+    this.aim(new Vector3(...sunWay(look)), this.night.setHex(look.sun.color).multiplyScalar(look.sun.power));
     everywhere.skyTop.value.setHex(look.sky.top);
     everywhere.skyRim.value.setHex(look.sky.rim);
     everywhere.skyGlow.value.setHex(look.sky.glow);
@@ -289,14 +333,6 @@ export class Sun {
     everywhere.haze.value.setHex(look.haze);
     everywhere.thick.value = this.thick = look.thick ?? 0.0026;
     shared.muted.value = look.style === 4 ? 1 : 0;
-    const { half, x: mx, z: mz } = area.shade;
-    Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half, far: 52 + half * 2 });
-    const off = 26 + half;
-    this.camera.position.set(mx + x * off, y * off, mz + z * off);
-    this.camera.lookAt(mx, 0, mz);
-    this.camera.updateMatrixWorld();
-    this.camera.updateProjectionMatrix();
-    everywhere.toSun.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     // Looks from before the roof have no light for it, and never show it.
     const { width } = area.sheet;
     const texels = new Uint32Array(width * rows);
@@ -340,6 +376,46 @@ export class Sun {
     });
   }
 
+  private look: Look | null = null;
+  private readonly night = new Color();
+
+  /** Points the strongest light: the sun, or what stands for it at night. The shadows have to be drawn again afterwards. */
+  aim(way: Vector3, color: Color): void {
+    everywhere.sunWay.value.copy(way);
+    everywhere.sunColor.value.copy(color);
+    const { half, x, z } = this.area!.shade;
+    Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half, far: 52 + half * 2 });
+    this.camera.position.set(x, 0, z).addScaledVector(way, 26 + half);
+    this.camera.lookAt(x, 0, z);
+    this.camera.updateMatrixWorld();
+    this.camera.updateProjectionMatrix();
+    everywhere.toSun.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+  }
+
+  /** What shines at an hour. Gives back whether the shadows are out of date. */
+  follow(day: Day): boolean {
+    const { dayWay, daySun, dayHow } = dayPlain;
+    const { sunWay: way, sunColor } = everywhere;
+    if (day.up) {
+      sunColor.value.copy(daySun.value);
+      if (way.value.dot(dayWay.value) > Math.cos(day.step)) return false;
+      this.aim(dayWay.value, daySun.value);
+      return true;
+    }
+    // The glow of the towers comes back with the dark.
+    const night = new Vector3(...sunWay(this.look!));
+    const color = this.night.setHex(this.look!.sun.color).multiplyScalar(this.look!.sun.power * Math.max(0, 1 - dayHow.value.x * 4));
+    const moved = way.value.dot(night) < 0.9999;
+    if (moved) this.aim(night, color);
+    else sunColor.value.copy(color);
+    return moved;
+  }
+
+  /** The hour is another, so every picture of the surroundings has to be taken again. */
+  forget(): void {
+    this.fresh.clear();
+  }
+
   /** How much light hangs in the air at a place, from the same probes the picture uses. */
   brightness(x: number, y: number, z: number): number {
     const g = shared.airG.value;
@@ -372,12 +448,12 @@ export class Sun {
   }
 
   /** Takes the picture that shiny things mirror. Only what is in `keep` shows in it. */
-  lookAround(r: WebGLRenderer, scene: Scene, keep: readonly Object3D[], anew: boolean): void {
-    // Each room's picture is taken once.
+  lookAround(r: WebGLRenderer, scene: Scene, keep: readonly Object3D[], anew: boolean, face?: number): void {
+    // Each room's picture is taken once, until the hour is another.
     const which = everywhere.roomEye.value.toArray().join();
     const had = this.around.get(which);
     if (anew) this.fresh.clear();
-    if (had && this.fresh.has(which)) {
+    if (had && face === undefined && this.fresh.has(which)) {
       shared.around.value = had.texture;
       return;
     }
@@ -391,7 +467,7 @@ export class Sun {
     shared.around.value = nothing.texture;
     const camera = new CubeCamera(0.1, 600, target);
     camera.position.copy(everywhere.roomEye.value);
-    camera.update(r, scene);
+    takeAround(r, scene, camera, had ? face : undefined);
     shared.around.value = target.texture;
     for (const o of hidden) o.visible = true;
   }

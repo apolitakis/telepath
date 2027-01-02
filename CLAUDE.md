@@ -41,6 +41,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - Anybody off their feet is a simulated body with muscles: `docs/RAGDOLL.md`
 - Powers start weak and grow with 1,331 Keepsakes hidden in the city, and change halfway up. Which place has which strength, and how to add a number that grows: `docs/GROWTH.md`
 - The city: 28 square miles in nine districts, worked out from rules as you move. House rules for building it, its names and its size on disk: `docs/WORLD.md`
+- People who call you, what they say when, and the secret: `docs/STORY.md`
 - Time trials, their markers and how to add one: `docs/TRIALS.md`
 - Copy what fits from the `virulent` repo into this one. Never change that repo
 
@@ -72,7 +73,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `node tools/landmarks/build.ts crown` | One of the landmark towers and its light. All stand on a page of their own, `/landmarks.html`, and all in the city. See `docs/LANDMARKS.md` |
 | `node tools/grip/run.ts solve` | Closes the hands around the guns again, after a change to either. Pictures in `out/grips` |
 
-Address options: `?map=plaza` (the crossing is the default) `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?race=loop` `?found=30` `?minds` `?god` `?hour=18.5`. The full list is `src/app/options.ts`.
+Address options: `?map=plaza` (the crossing is the default) `?look=` `?at=x,y,z,yaw,pitch` `?play` `?perf` `?mute` `?seed=` `?set=fov:100,shake:2` `?manual` `?situation=` `?hands=take,enter` `?system=choir` `?lesson=mirage` (or `none`) `?demo=mirage` `?wanted=5` `?race=loop` `?found=30` `?minds` `?god` `?hour=18.5` `?call=vault`. The full list is `src/app/options.ts`.
 
 ## Keeping this file useful
 

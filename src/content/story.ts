@@ -41,6 +41,8 @@ export interface Facts {
   /** Seconds the evening tune has played, or -1. */
   tune: number;
   vault: boolean;
+  /** You were knocked out a moment ago, and are here again. */
+  returned: boolean;
 }
 
 /** Who says it, what, and for whoever records it, how. */
@@ -79,6 +81,14 @@ export const CALLS: readonly Call[] = [
     ]],
   },
   {
+    // The moment you are knocked out. The picture breaks up around it, and it is cut off with everything else.
+    id: 'lost', urgent: true, when: (f) => f.now('out') !== undefined, again: 20, keep: 1, takes: [
+      [['sunday', 'Twelve? Twelve, stay on the line. Stay on the—', 'frightened, and cut off in the middle']],
+      [['dispatch', 'I’m losing the signal. I’m losing it. Twelve?', 'fast, for once not calm']],
+      [['hato', 'No, no, no. Don’t hang up. Don’t hang—', 'close to tears']],
+    ],
+  },
+  {
     id: 'wanted-5', urgent: true, when: (f) => f.now('wanted') !== undefined && f.level === 5, keep: 10, takes: [[
       ['calm', 'This is the Office of Public Calm. There is no danger. Please go indoors.', 'smiling, flawless, a recording'],
       ['calm', 'To the person in the street. You are tired. Lie down. Someone will come for you.', 'the same smile, slower'],
@@ -108,6 +118,14 @@ export const CALLS: readonly Call[] = [
     id: 'fled', after: ['open'], when: (f) => f.now('cooler') !== undefined && f.level === 0, keep: 15, takes: [[
       ['sunday', 'There. They’ve stopped looking. Breathe.', 'relieved, warm'],
       ['sunday', 'It’s people who give you away. No witness, no call. Remember that, and you’ll get old.', 'teaching, kind'],
+    ]],
+  },
+  {
+    id: 'back', after: ['lost'], when: (f) => f.returned && f.safe > 2, keep: 60, takes: [[
+      ['dispatch', 'There you are. You dropped off. For a moment there was no line at all. Not dead. Not there.', 'shaken, checking his instruments'],
+      ['sunday', 'It happens. You’re back, that’s what counts.', 'too smooth'],
+      ['hato', 'It happened to Nine a lot.', 'quiet, not thinking'],
+      ['sunday', 'Hato. Off the line.', 'sharp'],
     ]],
   },
   {
@@ -236,6 +254,13 @@ export const CALLS: readonly Call[] = [
       [['dispatch', 'They’ve lost you. File’s closed.', 'content']],
       [['sunday', 'Gone. You’re getting good at this. I’m not sure I like that.', 'dry, half proud']],
       [['dispatch', 'You’re off the air. Stay off it a while.', 'easy']],
+    ],
+  },
+  {
+    id: 'back-more', after: ['back'], when: (f) => f.returned && f.safe > 2, again: 100, keep: 20, takes: [
+      [['dispatch', 'And you’re back. Same street, same minute. I don’t like that clock.', 'low, to himself']],
+      [['hato', 'You’re here! You’re here. Do you remember what just happened? No? Okay. Good.', 'relieved, then careful']],
+      [['withheld', 'You do this every time. Get up.', 'a whisper, fond']],
     ],
   },
   {

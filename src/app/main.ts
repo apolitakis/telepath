@@ -760,9 +760,10 @@ function marked(): Vector3 | null {
 }
 
 function restart(): void {
+  const wasOut = world.player.gone;
   world = fresh(world);
   finds.reset();
-  story.reset();
+  story.reset(wasOut);
   known = false;
   view.reset();
   voices.reset();
@@ -1678,6 +1679,8 @@ export interface Handle {
   pages: Pages;
   map: CityMap;
   poses: Record<string, Pose>;
+  /** Somebody calls, and so many seconds of it pass while the world stands still. */
+  call(id: string, seconds: number): void;
   /** What the police know, 0 to 5. */
   want(level: number): void;
   /** Starts a time trial. */
@@ -1717,6 +1720,10 @@ window.telepath = {
   poses: POSES,
   want: (level) => { police(); want(world, level); },
   race,
+  call(id, seconds) {
+    if (id) story.ask(id);
+    for (let t = 0; t < seconds; t += 1 / 30) calls(1 / 30, true);
+  },
   stage: (people) => createWorld(world.place, 'stage', { id: 'stage', name: '', people }, KINDS, world),
   step(n, input = {}) {
     if (input.yaw !== undefined) controls.yaw = input.yaw;

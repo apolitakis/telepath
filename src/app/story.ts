@@ -55,6 +55,8 @@ export class Story {
   private clean = 0;
   private highest = 0;
   private fled = 0;
+  /** When you last came back from being knocked out. */
+  private cameBack = -Infinity;
   /** Somebody begins to speak, and after the last line nobody does. */
   onLine: (speech: Speech) => void = () => {};
   onQuiet: () => void = () => {};
@@ -91,7 +93,7 @@ export class Story {
       time: this.clock, safe: this.clock - this.safeSince, quiet: this.on ? 0 : this.clock - this.quietSince,
       now: (what: Happening['what']) => w.happened.find((e) => e.what === what),
       level: alarm.level, fled: this.fled, found: g.found.size, grows, near, flies: g.moves.has('fly'), learned: grows ? g.moves.size : 0, clean: this.clean,
-      health: p.health, high: p.y, tune: chime(w), vault: w.prize !== null && w.prize !== undefined,
+      health: p.health, high: p.y, tune: chime(w), vault: w.prize !== null, returned: this.clock - this.cameBack < 12,
     };
   }
 
@@ -220,8 +222,9 @@ export class Story {
     this.quietSince = this.clock;
   }
 
-  /** Another world: nobody is after you there, and whoever told you so has nothing to say. */
-  reset(): void {
+  /** Another world: nobody is after you there, and whoever told you so has nothing to say. `out` is whether you were knocked out in the last one. */
+  reset(out = false): void {
+    if (out) this.cameBack = this.clock;
     this.waiting = this.waiting.filter((o) => !o.call.urgent);
     if (this.on?.call.urgent) this.end();
     this.clean = this.highest = 0;

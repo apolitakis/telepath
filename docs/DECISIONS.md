@@ -2,6 +2,9 @@
 
 One line each: what was decided, why, and how to undo it. Newest first.
 
+- **The story only reacts,** 2027-01-02. Callers comment on wanted levels, powers and Keepsakes, and change none of them, so the sandbox plays the same with Story Calls off. Undo with that setting, or `start: 0` in `src/app/settings.ts`
+- **Voices are recorded dry and go through their telephone in the game,** 2027-01-02. So an effect can be turned down by whoever can't understand it, and changed without another recording. `src/audio/calls.ts`
+- **Twelve, and eleven before,** 2027-01-02. The secret of chapter one is that you called them and sold the memory of it. Where it goes after that is a proposal in `docs/STORY.md`, and nothing depends on it
 - **Rooms behind windows are real near you,** 2027-01-02. Alex flew up to a window and asked for interiors in higher fidelity close by, lazy elsewhere. They are drawn into their own picture, and the glass shows it, so nothing can stick out or clip. The setting Building Interiors has Low (flat as before), Medium (24 m, where it starts) and High (42 m). To undo: set `start` of `rooms` in `src/app/settings.ts` to 0
 - **You can't go into the rooms,** 2027-01-02. The glass is solid and stays whole. Breaking a window and landing in an office would be a fine next step, but then rooms need floors and walls in the rules too
 - **A real train waits in the crossing's station,** 2027-01-01. It was gray walls with holes in them. Now it has steel sides, doors, plush seats, racks with forgotten things, straps, a ceiling with a fan and adverts, and a driver's wall whose driver has been back in a minute since March. Its sign says it goes to Yesterday. The platform got a board with the next trains, name signs, stop buttons and a real kiosk. What one sees comes from files, and the train's boxes in `src/content/district.ts` only stop people and rays. To undo: `train` in `src/render/dress/district.ts`

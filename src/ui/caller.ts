@@ -151,8 +151,10 @@ export class CallerView {
 /** Gray noise, made once. */
 function snowfall(): HTMLCanvasElement {
   const size = 128, c = h('canvas', { width: size, height: size }) as HTMLCanvasElement, p = c.getContext('2d')!, d = p.createImageData(size, size);
+  let dice = 5;
   for (let i = 0; i < d.data.length; i += 4) {
-    const v = (Math.imul(i + 17, 2654435761) >>> 24) ** 2 / 340;
+    dice = (Math.imul(dice, 1664525) + 1013904223) >>> 0;
+    const v = (dice >>> 24) ** 2 / 340;
     d.data.set([v, v, v, 255], i);
   }
   p.putImageData(d, 0, 0);

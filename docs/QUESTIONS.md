@@ -2,6 +2,8 @@
 
 Nothing here blocks work. Each entry has the default that was taken.
 
+- **Is this the secret you want: you called them, and sold the memory so nobody could find out?** Default: yes, for chapter one. The cast and where it could go: `docs/STORY.md`
+- **Do the callers talk too much?** Default: everyday calls rest for one to four minutes each, and small talk waits until nothing has happened for a minute
 - **Should you be able to break a tower's window and land in the room behind it?** Default: no, the glass holds. The rooms are furnished now, so it's within reach
 - **Does the day belong in the game, or should it always be night?** Default: a day of 24 minutes that starts at night. Night with Day/Night Cycle off keeps it dark
 - **Are the medal times of the time trials fair, and which trial do you like best?** Default: gold is 15% slower than a pilot who makes no mistakes, and all eight stay

@@ -30,6 +30,8 @@ const KEEP = 4;
 const CUT = 9;
 /** People this near could have seen it. */
 const AROUND = 45;
+/** The call that everything begins with. */
+const FIRST = 'hello';
 const POWERS = new Set(['leap', 'soar', 'slam', 'kickoff', 'grip', 'burst', 'bloom', 'return', 'snatch', 'jab', 'crack']);
 
 /** Seconds that a line takes where there is no recording to ask. */
@@ -109,6 +111,8 @@ export class Story {
       const { id, again } = call;
       if (this.on?.call === call || this.waiting.some((o) => o.call === call)) continue;
       if (again === undefined ? this.heard(id) : this.clock - (this.over.get(id) ?? -Infinity) < again) continue;
+      // Until somebody has called who knows you, nobody else has your number.
+      if (id !== FIRST && !this.heard(FIRST)) continue;
       if (call.after?.some((o) => !this.heard(o)) || !call.when(f)) continue;
       this.queue(call);
     }

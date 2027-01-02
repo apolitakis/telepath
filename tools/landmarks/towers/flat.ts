@@ -336,7 +336,7 @@ function sofa(m: Mason, rnd: Rnd): void {
     m.use('veneer', 0x4a3424, { dirt: 0.1 });
     for (const x of [-0.84, 0.84]) for (const y of [0.48, 0.76]) m.lathe([[0.005, 0], [0.018, 0], [0.026, 0.12], [0.005, 0.12]], x, y, 0.8, 10);
     // Cut open, with what it was filled with.
-    for (let i = 0; i < 22; i++) { m.use('cloth', 0xe4dccb, { dirt: 0.05 }); lump(m, near(rnd, 0.55), 0.5 + rnd() * 0.25, 0.83 + rnd() * 0.06, [0.07, 0.06, 0.05], rnd); }
+    for (let i = 0; i < 60; i++) { const s = 0.02 + 0.045 * rnd() ** 2; m.use('cloth', 0xcfc5ae, { dirt: 0.2 }); lump(m, near(rnd, 0.4) * (0.4 + rnd()), 0.5 + rnd() * 0.22, 0.83 + rnd() * 0.03, [s * 1.5, s, s * 0.8], rnd); }
   }, -4);
   for (const [x, z, t, c] of [[1.0, -0.72, 30, 0x2f5f78], [-1.05, -0.35, -50, 0xb04030]] as const) m.put(x, Y + 0.06, z, t, () => m.use('cloth', c, { dirt: 0.1 }).box(-0.21, 0, -0.21, 0.21, 0.13, 0.21, 0.06), 9, 6);
 }

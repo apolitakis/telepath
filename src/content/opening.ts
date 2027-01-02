@@ -1,4 +1,6 @@
-import type { Cast, Place } from '../sim/world.ts';
+import type { Cast } from '../sim/people.ts';
+import type { Box } from '../sim/types.ts';
+import type { Place } from '../sim/world.ts';
 import { AT, CEILING, FLOOR, LANDING, ROOMS } from './flat.ts';
 
 /**
@@ -12,7 +14,7 @@ const in_ = (x: number, z: number): [number, number, number] => [AT[0] + x, FLOO
 export const WAKE: Place['start'] = { x: AT[0] + 1.15, y: FLOOR, z: AT[1] - 0.15, yaw: (128 * Math.PI) / 180 };
 
 /** The front door as long as it holds. */
-export const DOOR = { x0: AT[0] + 1.6, x1: AT[0] + 2.55, y0: FLOOR, y1: FLOOR + 2.1, z0: AT[1] - 4.5, z1: AT[1] - 4.3 } as const;
+export const DOOR: Box = { skin: 'wood', x0: AT[0] + 1.6, x1: AT[0] + 2.55, y0: FLOOR, y1: FLOOR + 2.1, z0: AT[1] - 4.5, z1: AT[1] - 4.3 };
 
 /** Where people can walk up here, which the city's own ways don't know: x, z, x, z, and from which height to which. */
 export const UPSTAIRS: readonly (readonly [number, number, number, number, number, number])[] = [

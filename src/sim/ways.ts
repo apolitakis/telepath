@@ -18,6 +18,8 @@ const NEAR = 70;
 export class Ways extends Paths {
   walks: Walks = { spots: [], links: [] };
   private next: number[][] = [];
+  /** Floors high over the middle that have ways of their own. */
+  private readonly upstairs: Paths[] = [];
   private heard: { x: number; y: number; z: number; far: number } | null = null;
 
   constructor(space: Space, x0: number, z0: number, x1: number, z1: number, top: number, core: number, walks: Walks) {
@@ -36,7 +38,19 @@ export class Ways extends Paths {
     }
   }
 
+  /** Learns to walk on a floor that the middle doesn't know: x, z, x, z, and from which height to which. */
+  floor([x0, z0, x1, z1, bottom, top]: readonly [number, number, number, number, number, number]): this {
+    this.upstairs.push(new Paths(this.ground, x0, z0, x1, z1, top, 0.02, bottom));
+    return this;
+  }
+
+  override on(space: Space): this {
+    for (const floor of this.upstairs) floor.on(space);
+    return super.on(space);
+  }
+
   override find(a: Spot, b: Spot, keys = false, close = false): Spot[] | null {
+    for (const floor of this.upstairs) if (floor.node(a.x, a.y, a.z) >= 0) return floor.find(a, b, keys, close);
     const [from, to] = [this.node(a.x, a.y, a.z) >= 0, this.node(b.x, b.y, b.z) >= 0];
     if (from && to) return super.find(a, b, keys, close);
     if (this.open(a, b)) return [{ ...b }];

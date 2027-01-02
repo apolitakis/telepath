@@ -77,8 +77,8 @@ export interface Happening {
     | 'shard' | 'kite' | 'hop' | 'drawn' | 'keepsake'
     // Knocked over in passing, focus that comes back, and a power that hasn't grown far enough.
     | 'plow' | 'refund' | 'unready'
-    // Lightning jumps from `who` to this place.
-    | 'arc';
+    // Lightning jumps from `who` to this place, and a fist on a front door.
+    | 'arc' | 'knock';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
@@ -110,6 +110,8 @@ export interface Place {
   prize?: Spot;
   /** How far people can walk, and how high: x, z, x, z, y. */
   reach?: readonly [number, number, number, number, number];
+  /** Floors above that, where people walk too: x, z, x, z, and from which height to which. */
+  upstairs?: readonly (readonly [number, number, number, number, number, number])[];
   /** Where one can fly, and what stands in the way up there without ever being drawn by the block. */
   air?: Air;
   hulls?: readonly Box[];
@@ -258,7 +260,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     place, situation, space, passers: many ? { from: people.length - many, many, x, z } : null, riders, rng: new Rng(seed, 'world'), dice: new Rng(seed, 'people'), player: newPlayer(x, y, z, yaw), people, shots: [], spike: newSpike(), powers: newPowers(old?.powers), arm: newArm(old?.arm), growth: newGrowth(old?.growth.found, place.strength), meeting: newMeeting(), alarm: newAlarm(seed, old?.alarm), race: { run: null }, sharing: false,
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
-    paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
+    paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? (place.upstairs ?? []).reduce((ways, floor) => ways.floor(floor), new Ways(space, ...place.reach, 0.02, place.walks)) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
     keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, hoist: null, street: newTraffic(old?.street.time ?? 0), birds: newBirds(seed), still: false, mercy: false, god: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };

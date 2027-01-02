@@ -98,10 +98,10 @@ export class Story {
     };
   }
 
-  /** After every tick: whether anybody has a reason to call. */
-  tick(w: World, calm: boolean): void {
+  /** After every tick: whether anybody has a reason to call. While the game itself brings the calls, only time passes. */
+  tick(w: World, calm: boolean, cued = false): void {
     this.clock += DT;
-    this.consider(this.facts(w, calm));
+    if (!cued) this.consider(this.facts(w, calm));
   }
 
   consider(f: Facts): void {

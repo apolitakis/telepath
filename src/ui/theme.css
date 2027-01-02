@@ -124,6 +124,15 @@ kbd.cross svg { width: 1.95em; height: 1.95em; stroke-width: 1.7; }
 .dark { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 .dark.on { animation: dark 1.1s ease-out both; }
 @keyframes dark { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
+/* Your eyelids, in the opening: soft at the edge, and what is between them still swims. */
+.lids { position: fixed; inset: 0; pointer-events: none; --open: 0; background: radial-gradient(ellipse 95% calc(var(--open) * 92%) at 50% 50%, transparent 45%, #000 100%); backdrop-filter: blur(calc((1 - var(--open)) * 9px)); }
+.ask { top: auto; bottom: max(15%, 90px); width: max-content; max-width: min(620px, 92vw); text-align: center; }
+.ask .skip { margin-left: 46px; }
+.reveal { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--paper); }
+.reveal[hidden] { display: none; }
+.reveal b { zoom: var(--ui); font: 400 104px/0.95 'Dela Gothic One', sans-serif; letter-spacing: -0.02em; text-shadow: 0 3px 0 var(--ink), 0 0 34px var(--ink); opacity: 0; }
+.reveal.on b { animation: reveal 5s ease both; }
+@keyframes reveal { 0% { opacity: 0; letter-spacing: 0.06em; } 14%, 78% { opacity: 1; } 100% { opacity: 0; letter-spacing: -0.02em; } }
 .word { zoom: var(--ui); position: fixed; width: max-content; max-width: 86vw; left: 50%; bottom: max(11%, 60px); transform: translateX(-50%); color: var(--paper); font: 400 21px/1.2 'Dela Gothic One', sans-serif; text-align: center; text-shadow: 0 2px 0 var(--ink), 0 0 10px var(--ink); transition: opacity 0.4s; }
 .word small { display: block; margin-top: 7px; font: 600 16px/1.3 'Schibsted Grotesk Variable', sans-serif; }
 .word small:empty { display: none; }

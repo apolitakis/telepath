@@ -783,7 +783,28 @@ export type CastName = keyof typeof CASTS;
 export type HitName = keyof typeof HITS;
 export const TASTE: { cast: CastName; hit: HitName } = { cast: 'word', hit: 'gasp' };
 
+/** A fist on a front door, three times. */
+const knock: Sound = (m, t, options) => {
+  const to = voice(m, options, 1);
+  for (const [i, late] of [0, 0.21, 0.43].entries()) {
+    const at = t + late * vary(0.05);
+    tone(m, to, 'sine', at, 128 - i * 4, 74, 0.13, 0.9, 0.002);
+    hiss(m, to, at, 'bandpass', 560, 330, 1.2, 0.07, 0.8, 0.001);
+  }
+};
+/** What is left in your ears after a bang: a high tone that fades, and your own blood. */
+const ringing: Sound = (m, t, options) => {
+  const to = voice(m, options, 1);
+  tone(m, to, 'sine', t, 4186, 4120, 6.5, 0.07, 0.05);
+  tone(m, to, 'sine', t, 4699, 4640, 5, 0.03, 0.05);
+  for (let i = 0; i < 5; i++) {
+    tone(m, to, 'sine', t + 0.5 + i * 0.95, 58, 41, 0.2, 0.5 - i * 0.07, 0.01);
+    tone(m, to, 'sine', t + 0.74 + i * 0.95, 52, 39, 0.16, 0.32 - i * 0.05, 0.01);
+  }
+};
+
 export const SOUNDS = {
+  knock, ringing,
   step: mixed(1.7, step), jump: mixed(1.8, jump), land: mixed(1.5, land), dash, soar, sink, climb: mixed(1.3, climb), hurt: mixed(1.2, hurt), out, back: mixed(0.8, back),
   listen, unlisten: mixed(2.2, unlisten), door: mixed(1.4, door), locked,
   cast: (m, t, options) => CASTS[TASTE.cast](m, t, options),

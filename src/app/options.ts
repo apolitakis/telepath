@@ -10,6 +10,8 @@ export interface Options {
   system: string;
   /** Start with this lesson, or `none` to skip the first ones. */
   lesson: string;
+  /** Starts with the opening, whether or not you have been through it. */
+  prologue: boolean;
   /** Plays every power by itself: a system or the name of a scene in src/content/demo.ts to begin with, or 1. */
   demo: string;
   /** What the police know from the start, 0 to 5. */
@@ -55,6 +57,7 @@ export function readOptions(query: string): Options {
     system: take('system') ?? '',
     lesson: take('lesson') ?? '',
     demo: take('demo') ?? '',
+    prologue: flag('prologue'),
     wanted: Number(take('wanted') ?? 0),
     hour: ((h) => (h === undefined ? null : Number(h)))(take('hour')),
     race: take('race') ?? '',

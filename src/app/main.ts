@@ -27,7 +27,7 @@ import { demoPanel } from '../ui/demo.ts';
 import { Loading, painted } from '../ui/loading.ts';
 import { Typing } from '../ui/typing.ts';
 import { Pages, type Film, type Row } from '../ui/pages.ts';
-import { keycap, padcap, prompt, type PadButton } from '../ui/prompts.ts';
+import { keycap, padcap, prompt, sentence, type PadButton } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
 import { CityMap } from '../ui/citymap.ts';
 import type { Found, Pin } from '../ui/chart.ts';
@@ -45,6 +45,9 @@ import { Demo } from './demo.ts';
 import { finished, keep, Lesson } from './lesson.ts';
 import { addNote, asText, clearNotes, readNotes, type Note } from './notes.ts';
 import { readOptions } from './options.ts';
+import { SQUAD, UPSTAIRS, WAKE } from '../content/opening.ts';
+import { NAME } from '../content/name.ts';
+import { Opening } from './opening.ts';
 import { Pace } from './pace.ts';
 import { TimeTrials } from './trials.ts';
 import { Keepsakes } from './keepsakes.ts';
@@ -107,7 +110,7 @@ const CITY: Place = { boxes: BLOCK, doors: DOORS, start: START, sea: { x: 1.5, y
 /** Where the powers are taught: the roof across the canal. */
 const HIGH: Place = { boxes: ROOFTOP, doors: [], start: DECK, sea: { x: 5, y: DECK.y, z: 65.4, yaw: 0 }, stands: TEACHERS, post: LIFT, reach: [-13, 64.5, 28.5, 87.5, DECK.y + 5], air: ROOF_AIR };
 /** Two streets, four corners, and a way between them on three levels. */
-const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
+const CROSS: Place = { boxes: DISTRICT, doors: DISTRICT_DOORS, start: DISTRICT_START, sea: { x: 0, y: 5.4, z: -8.4, yaw: 0 }, stands: DISTRICT_STANDS, post: DISTRICT_POST, prize: DISTRICT_PRIZE, reach: [-68, -56, 68, 56, 12], upstairs: UPSTAIRS, air: CITY_AIR, tiles: cityTiles, get far() { return farBoxes(); }, get walks() { return mileWalks(); }, walksAt: cityWalks, throng: cityThrong, comes: mileComes, aboard, carried, struck, riding: RIDERS, hoists: HOISTS, streets: STREETS, roosts, strength: 'found', keepsakes: keepsakes(), rides, speaker };
 type Where = 'plaza' | 'roof' | 'crossing';
 const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[number] }> = {
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
@@ -129,7 +132,7 @@ function fresh(old?: World): World {
   const start = options.at && { x: options.at[0], y: options.at[1], z: options.at[2], yaw: (options.at[3] ?? 0) * radians };
   const { plan } = lesson;
   const scene = demo.on ? demo.scene : null;
-  const situation = scene ? { id: `demo-${scene.id}`, name: scene.name, people: scene.people, start: scene.start } : plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : high() ? { id: 'roof', name: 'Rooftop', people: ROOF_PEOPLE } : waiting()[waits];
+  const situation = scene ? { id: `demo-${scene.id}`, name: scene.name, people: scene.people, start: scene.start } : plan ? { id: `lesson-${plan.id}`, name: plan.name, people: plan.people, start: plan.start } : waking ? { ...DISTRICT_SITUATIONS[0], id: 'opening', name: 'Prologue', start: WAKE, people: [...DISTRICT_SITUATIONS[0].people, ...SQUAD] } : high() ? { id: 'roof', name: 'Rooftop', people: ROOF_PEOPLE } : waiting()[waits];
   const passers = 'passers' in situation ? Math.round((situation.passers ?? 0) * [0.4, 1, 1.8][settings.crowd]) : 0;
   const w = createWorld({ ...PLACES[where].place }, options.seed, { ...situation, passers, ...(start ? { start } : {}) }, KINDS, old);
   // Looked up in the city once, which takes a moment.
@@ -179,7 +182,7 @@ store.onMore = (ids) => {
 /** What was found in this tick, in words. */
 function foundSome(): void {
   const { growth: g, meeting: { last } } = world;
-  if (world.tick === 420 && g.strength === 'found' && g.found.size === 0) first('weak', 'Your powers start weak. Collect Keepsakes around the city to upgrade them', 4.6);
+  if (world.tick === 420 && !waking && g.strength === 'found' && g.found.size === 0) first('weak', 'Your powers start weak. Collect Keepsakes around the city to upgrade them', 4.6);
   for (const e of world.happened) {
     if (e.what === 'unready') say('You can only stop bullets after Bullet Time reaches level 10', 2.6);
     else if (e.what === 'kite') first('kite', 'This Keepsake flies away. Chase it, or catch it with Burst or Stream', 3.6);
@@ -226,6 +229,8 @@ function deify(): void {
 /** How fast time runs: 1, slowly, or not at all. */
 let speed = 1;
 const lesson = new Lesson();
+/** The opening, while it's on. */
+let waking: Opening | null = null;
 const demo = new Demo();
 const panel = demoPanel(demo);
 let world = fresh();
@@ -278,6 +283,89 @@ pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
 ];
+
+
+// --- The opening: see src/app/opening.ts for what happens when ---
+
+/** Your eyelids, what to press, and the name of the game. */
+const lids = h('div.lids', { hidden: true });
+const ask = h('div.lesson.ask', { hidden: true });
+const reveal = h('div.reveal', { hidden: true }, h('b', null, NAME));
+document.body.insertBefore(lids, offer);
+document.body.insertBefore(ask, offer);
+document.body.insertBefore(reveal, offer);
+let asked = '';
+/** From the black on, wherever you are. */
+function prologue(): void {
+  quit();
+  waking = new Opening();
+  if (where !== 'crossing') go('crossing');
+  else restart();
+  word.style.opacity = '0';
+}
+/** The flat is as it was, and you lie in it. */
+function wake(): void {
+  const now = (waking = new Opening());
+  now.onCue = (id) => story.cue(id);
+  now.onEvent = (what) => {
+    if (what === 'breach') view.flat.breach(view.casts);
+    else if (what === 'loose') view.flat.loose(world, view.casts);
+    else if (what === 'title') name();
+    else if (what === 'over') {
+      keep('opening');
+      waking = null;
+    }
+  };
+  now.begin(world, DISTRICT_SITUATIONS[0].people.length);
+  view.flat.hang();
+  view.enter(world.place, world.player.y, world.player.z);
+  sound.play('ringing');
+}
+function name(): void {
+  reveal.hidden = false;
+  reveal.classList.remove('on');
+  void reveal.offsetWidth;
+  reveal.classList.add('on');
+}
+function leaveFlat(): void {
+  if (!waking) return;
+  waking = null;
+  world.mercy = high();
+  reveal.hidden = true;
+}
+function skipOpening(): void {
+  keep('opening');
+  leaveFlat();
+  restart();
+  view.enter(world.place, world.player.y, world.player.z);
+  dark.classList.remove('on');
+  void dark.offsetWidth;
+  dark.classList.add('on');
+}
+/** How open your eyes are, second by second: twice they fall shut again. */
+const BLINKS = [[0, 0], [1.3, 0], [1.9, 0.34], [2.4, 0.04], [3.2, 0.7], [3.6, 0.42], [4.5, 1]] as const;
+function asks(): void {
+  const t = waking?.beat === 'dark' ? waking.t * DT : 99;
+  const i = BLINKS.findIndex(([at]) => at > t);
+  const open = i < 0 ? 1 : i === 0 ? 0 : BLINKS[i - 1][1] + (BLINKS[i][1] - BLINKS[i - 1][1]) * ((t - BLINKS[i - 1][0]) / (BLINKS[i][0] - BLINKS[i - 1][0])) ** 0.7;
+  lids.hidden = open >= 1;
+  if (!lids.hidden) lids.style.setProperty('--open', open.toFixed(3));
+  const words = pages.open ? null : waking?.words ?? null;
+  const now = words ? `${words.say} ${controls.device}` : '';
+  if (now === asked) return;
+  asked = now;
+  ask.hidden = !words;
+  if (words) ask.replaceChildren(h('p.top', null, h('b', null, 'Prologue'), h('span.skip', null, prompt('teach', controls.device), 'Skip')), h('p.do', null, ...sentence(words.say, controls.device)), ...(words.why ? [h('p.why', null, ...sentence(words.why, controls.device))] : []));
+}
+/** On your side on the floor, and up from there: first onto a knee, and your head comes straight last. */
+function lie(at: Eyes, risen: number, floor: number): void {
+  const k = risen * risen * (3 - 2 * risen), breath = Math.sin(real * 1.7) * (1 - k);
+  at.y = floor + 0.24 + (at.y - floor - 0.24) * k - Math.sin(k * Math.PI) * 0.1 + breath * 0.008;
+  at.roll += 1.12 * (1 - k) ** 1.6 + breath * 0.01;
+  at.pitch += 0.1 * (1 - k) - 0.22 * Math.sin(k * Math.PI);
+  at.yaw += 0.16 * Math.sin(k * Math.PI);
+  at.bare = risen < 0.55;
+}
 
 /** The eyes at the last tick and the one before, to draw between. */
 const eyes = {
@@ -357,7 +445,7 @@ function police(): void {
   const { alarm } = world;
   // And nobody chases you through a race.
   CROSS.streets = settings.roads > 0 ? STREETS : undefined;
-  const on = settings.police > 0 && !lesson.plan && !demo.on && !high() && !racing(world);
+  const on = settings.police > 0 && !lesson.plan && !demo.on && !high() && !racing(world) && !waking;
   if (on === (alarm.response !== null)) return;
   if (on) {
     alarm.response = { ...RESPONSE, towers: where === 'crossing' ? mileHulls() : PLACES[where].area.towers };
@@ -410,12 +498,14 @@ function tick(from: InputFrame): void {
   grow();
   holster();
   police();
-  const steered = demo.on ? { input: perform(from), turn: 0 } : steer(world.player, from, DT);
+  waking?.before(from);
+  const steered = demo.on ? { input: perform(from), turn: 0 } : steer(world.player, waking?.steer(from) ?? from, DT);
   const { input } = steered;
   controls.yaw += steered.turn;
   const held = world.powers.memory?.who;
   listening = (input.buttons & BUTTON.listen) !== 0 && !world.player.gone && world.arm.deaf === 0;
   step(world, input);
+  waking?.tick(world);
   trials.tick(world);
   view.happen(world);
   sound.happen(world.happened);
@@ -425,7 +515,7 @@ function tick(from: InputFrame): void {
   browse();
   raced();
   foundSome();
-  if (callable()) story.tick(world, tension() === 0);
+  if (callable()) story.tick(world, tension() === 0, waking !== null);
   if (world.player.gone) {
     if (out === 0) say('Knocked out. Restarting', 2.4);
     if (++out > 80) return restart();
@@ -677,6 +767,7 @@ function go(to: Where): void {
 
 function teach(id: string): void {
   if (!lesson.start(id, basic())) return;
+  leaveFlat();
   demo.stop();
   const own = SYSTEMS.findIndex((s) => s.id === id);
   if (own >= 0) system = own;
@@ -686,6 +777,7 @@ function teach(id: string): void {
 demo.onChange = () => panel.draw(controls.device);
 /** The demonstration, from this scene on. It goes round and round until somebody takes over. */
 function watch(at: number): void {
+  leaveFlat();
   lesson.stop();
   demo.scenes = scenesFor(basic());
   const { system: id, where: to } = demo.start(at);
@@ -754,7 +846,7 @@ const point = new Vector3();
 function marked(): Vector3 | null {
   const next = high() && !lesson.plan && !demo.on ? untaught() : undefined;
   const done = basic() && high() && !lesson.plan && !demo.on ? { ...LIFT, y: LIFT.y + 1.7 } : undefined;
-  const at = lesson.mark(world) ?? done ?? (next && { x: next.x, y: next.y + 1.7, z: next.z });
+  const at = waking?.mark(world) ?? lesson.mark(world) ?? done ?? (next && { x: next.x, y: next.y + 1.7, z: next.z });
   return at ? point.set(at.x, at.y, at.z) : null;
 }
 
@@ -765,11 +857,13 @@ function restart(): void {
   story.reset(wasOut);
   known = false;
   view.reset();
+  view.flat.lie();
   voices.reset();
   controls.yaw = world.player.yaw;
   controls.pitch = 0;
   out = 0;
   settle();
+  if (waking) wake();
 }
 
 /** How tight things are, for the music: 0 nobody knows, 1 somebody wonders, 2 a search, 3 a fight, 4 it goes badly. */
@@ -820,11 +914,13 @@ function look(part: number): Eyes {
     z: way(from.z, to.z, eyes.fly.z), rush: Math.sin(k * Math.PI),
     yaw: controls.yaw, pitch: controls.pitch - eyes.nod, roll: Math.cos(stride) * 0.004 * bob * eyes.bob + eyes.lean, stride, low: eyes.low, wide: -27 * controls.zoom,
   };
+  if (waking && waking.risen < 1) lie(view, waking.risen, p.y);
   return behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, p, world.space, settings.flight, settings.rush, passed);
 }
 
 /** Ends whatever was being taught or shown. */
 function quit(): void {
+  leaveFlat();
   lesson.stop();
   demo.stop();
 }
@@ -899,6 +995,10 @@ function play(): void {
 /** What an address asks for, or the tutorial. */
 function begin(): void {
   if (demo.on) return;
+  if (options.prologue) {
+    options.prologue = false;
+    return prologue();
+  }
   const asked = courses?.find((t) => t.id === options.race);
   if (asked) return race(asked);
   if (options.demo) return watch(Math.max(0, scenesFor(basic()).findIndex((s) => s.id === options.demo || s.system === options.demo)));
@@ -908,6 +1008,7 @@ function begin(): void {
   if (options.lesson === 'none' || options.situation || options.at || options.hands.length > 0) return;
   if (options.lesson) teach(options.lesson);
   else if (options.map) return;
+  else if (!known.includes('opening')) prologue();
   else if (!known.includes('basics')) say(h('span', null, prompt('teach', controls.device), ' Start the tutorial'), 6);
 }
 
@@ -947,6 +1048,7 @@ pages.tools = (): Row[] => {
     { label: 'Power Showcase', press: () => { watch(demo.on ? 0 : Math.max(0, scenesFor(basic()).findIndex((s) => s.system === SYSTEMS[system].id))); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
     ...(basic() ? [] : [{ label: 'Flight', value: () => (world.powers.wings ? 'All Power Sets' : 'Lucid Only'), change: () => void (world.powers.wings = !world.powers.wings), tip: 'Which power sets can fly. Press Jump in mid-air to take off.' }]),
     { head: 'Scenario', label: 'Map', value: () => PLACES[where].name, change: (by) => { quit(); go(WHERE[cycle(WHERE.length, WHERE.indexOf(where), by)]); }, tip: 'Plaza, the training Rooftop, or the Crossing, a city of nine districts.' },
+    { label: 'Prologue', press: () => { prologue(); pages.onGo(); }, tip: 'Play the opening again.' },
     { label: 'Encounter', value: () => (high() ? 'Rooftop' : waiting()[waits].name), change: (by) => { quit(); if (high()) return go(below); waits = cycle(offeredHere(), waits, by); restart(); }, tip: 'Restarts with a different group of characters.' },
     startOver,
     { label: 'Time Trial', value: () => COURSES[course].name, change: (by) => void (course = cycle(COURSES.length, course, by)), press: () => { if (where !== 'crossing') { quit(); go('crossing'); } race(courses![course]); pages.onGo(); }, tip: () => `${COURSES[course].line}. Select to start.` },
@@ -1056,7 +1158,7 @@ pages.onSet = () => {
   if (settings.time !== clock.time) clock.go(settings.time, 0, !options.manual);
   void dress();
 };
-pages.extra = () => [...(racing(world) ? [{ label: 'Quit Time Trial', press: () => { world.race.run = null; pages.onGo(); }, tip: 'Ends the trial and leaves you where you are.' }] : []), ...(notes.length === 0 ? [] : [
+pages.extra = () => [...(waking ? [{ label: 'Skip Prologue', press: () => { skipOpening(); pages.onGo(); }, tip: 'Takes you straight to the city.' }] : []), ...(racing(world) ? [{ label: 'Quit Time Trial', press: () => { world.race.run = null; pages.onGo(); }, tip: 'Ends the trial and leaves you where you are.' }] : []), ...(notes.length === 0 ? [] : [
   { label: 'Copy Feedback Notes', value: () => String(notes.length), press: () => void copied(asText(notes)).then((ok) => pages.draw(ok ? 'Copied. Paste them into the chat.' : 'Your browser blocked copying. Save a clip with a note instead.')) },
   { label: 'Delete Feedback Notes', press: () => { clearNotes(); notes = []; pages.draw(); } },
 ])];
@@ -1206,6 +1308,7 @@ function travel(to: Found, roof: boolean): void {
     const y = space.floor(x, roof ? 1000 : (to.pin?.y ?? 0) + 1.2, z, r);
     if (!Number.isFinite(y) || (to.pin && Math.abs(y - to.pin.y) > 1) || (roof && y < (to.roof ?? 0) - 12) || !space.fits(x, y + 0.02, z, r, tall)) continue;
     demo.stop();
+    leaveFlat();
     if (lesson.plan) lesson.stop();
     // A little to the side, so that the street is in view too.
     if (!roof && to.facing !== undefined) controls.yaw = (to.facing + 28) * radians;
@@ -1262,7 +1365,7 @@ async function journey(x: number, y: number, z: number, name: string): Promise<v
 const FOES = '#ff3b3b';
 /** The small map, and who is after you on it. */
 function corner(): void {
-  minimap.root.hidden = pages.open !== null || starting || demo.on;
+  minimap.root.hidden = pages.open !== null || starting || demo.on || (waking !== null && waking.beat !== 'landed');
   const p = world.player;
   const passed = Math.min(0.1, Math.max(0, seconds - sketched));
   gauges.update(p, world.space, controls.yaw, controls.pitch, behind.bank, settings.gauges > 0 && !minimap.root.hidden, racing(world), ui, passed);
@@ -1391,6 +1494,7 @@ function tool(what: Tool): void {
   else if (what === 'system' && demo.on) watch(demo.after());
   else if (what === 'system' && basic()) say('Set Available Powers to All in Settings to switch power sets', 3);
   else if (what === 'system') wield(system + 1);
+  else if (what === 'teach' && waking) skipOpening();
   else if (what === 'teach' && demo.on) teach(SYSTEMS[system].id);
   else if (what === 'teach') teachThis();
   else if (what === 'clip') void film();
@@ -1487,7 +1591,7 @@ function frame(now: number): void {
   const running = controls.active;
   if (running) {
     tell(__BUILD__);
-    if (!demo.on && !lesson.plan) stay(__BUILD__, world, () => ({ map: where, situation: waiting()[waits].id, system: SYSTEMS[system].id, hands: [world.powers.left ?? '', world.powers.right ?? ''], pitch: controls.pitch }));
+    if (!demo.on && !lesson.plan && !waking) stay(__BUILD__, world, () => ({ map: where, situation: waiting()[waits].id, system: SYSTEMS[system].id, hands: [world.powers.left ?? '', world.powers.right ?? ''], pitch: controls.pitch }));
     const slow = paceOf(world);
     // Choosing a gun happens in your own time.
     late += dt * (speed || 1) * (world.arm.shelves ? 1 : slow);
@@ -1590,7 +1694,7 @@ function offers(): void {
 /** What each hand would do right now, beside the button that does it. */
 let hinted = '';
 function hints(): void {
-  const on = settings.hints > 0 && !pages.open && !world.player.flying;
+  const on = settings.hints > 0 && !pages.open && !world.player.flying && !waking;
   hint.hidden = !on;
   if (!on) return;
   const now = hintsOf(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: controls.help });
@@ -1632,7 +1736,8 @@ function show(part: number, paint = true): void {
   wanted.update(world, (p) => view.crowd.headOf(p), view.camera, Math.min(0.1, Math.max(0, seconds - sketched)), pages.open === null);
   sketched = seconds;
   board.update(world, trials, view.camera, controls.device, pages.open === null);
-  dot.hidden = pages.open !== null;
+  dot.hidden = pages.open !== null || (waking !== null && waking.risen < 1);
+  asks();
   const gun = armed(world) && !world.powers.ride && world.arm.up > 0.5;
   dot.classList.toggle('gun', gun);
   dot.classList.toggle('steady', gun && world.arm.steady > 0.7);

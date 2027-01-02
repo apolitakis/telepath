@@ -1,8 +1,7 @@
 import { ACROSS, DOOR, PROMPTS, SQUAD, WAKE, type PromptId } from '../content/opening.ts';
 import { AT, BLAST, FLOOR, ROOMS } from '../content/flat.ts';
 import { BUTTON, type InputFrame } from '../sim/input.ts';
-import { PLAYER } from '../sim/mind.ts';
-import { believe } from '../sim/mind.ts';
+import { believe, PLAYER } from '../sim/mind.ts';
 import type { Person } from '../sim/people.ts';
 import { DT } from '../sim/player.ts';
 import { tell, type World } from '../sim/world.ts';
@@ -21,13 +20,13 @@ import { tell, type World } from '../sim/world.ts';
  */
 export type Beat = 'dark' | 'look' | 'breach' | 'fight' | 'edge' | 'out' | 'landed' | 'over';
 
-export type OpeningEvent = 'up' | 'knock' | 'breach' | 'loose' | 'title' | 'over';
+export type OpeningEvent = 'up' | 'breach' | 'loose' | 'title' | 'over';
 
 const s = (seconds: number): number => Math.round(seconds / DT);
 /** How long you lie there before a press counts, and how long getting up takes. */
 const DARK = s(4.4), RISE = s(1.7);
 /** From getting up to the first knock, and to the door. Nobody is kept waiting who has seen enough. */
-const KNOCKS = [s(4), s(4.35), s(4.7), s(9.5), s(9.8), s(10.1)], DOOR_AT = s(17), SOONEST = s(7);
+const KNOCKS = [s(4), s(5.6), s(14.5)], DOOR_AT = s(17), SOONEST = s(7);
 /** When somebody who does nothing gets what they came for. */
 const PATIENCE = s(11);
 
@@ -100,7 +99,7 @@ export class Opening {
       if (this.door) this.breach(w, false);
       this.go('out');
     }
-    for (const e of w.happened) if (e.what === 'bloom' && this.up >= 0) this.burst(w);
+    for (const e of w.happened) if (e.what === 'bloom' && this.up >= 0) this.burst();
     const edge = Math.hypot(me.x - BLAST[0], me.z - BLAST[2]) < 2.3;
     switch (this.beat) {
       case 'dark':
@@ -108,10 +107,9 @@ export class Opening {
         break;
       case 'look': {
         if (KNOCKS.includes(this.t)) {
-          tell(w, 'push', 0.35, (DOOR.x0 + DOOR.x1) / 2, FLOOR + 1.2, DOOR.z0);
-          this.onEvent('knock');
+          tell(w, 'knock', 1, (DOOR.x0 + DOOR.x1) / 2, FLOOR + 1.2, DOOR.z0);
         }
-        if (this.t === KNOCKS[2] + s(0.6)) this.onCue('hale-door');
+        if (this.t === KNOCKS[1] + s(0.9)) this.onCue('hale-door');
         if (this.t >= DOOR_AT || (this.t > SOONEST && (edge || this.bursts > 0))) this.breach(w, true);
         break;
       }
@@ -147,14 +145,13 @@ export class Opening {
     }
   }
 
-  private burst(w: World): void {
+  private burst(): void {
     this.bursts++;
     if (this.prompt === 'burst') this.prompt = null;
     if (!this.hangs) return;
     this.hangs = false;
     this.onEvent('loose');
     if (this.beat === 'breach') this.onCue('hale-sparks');
-    void w;
   }
 
   /** The door flies in. `calm` when they still hope to talk. */

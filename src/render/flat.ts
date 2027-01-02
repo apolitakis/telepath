@@ -186,7 +186,7 @@ export class FlatRoom {
     this.group.add(this.door);
   }
 
-  /** As it was when you woke up. */
+  /** As it was when you woke up. `dt` below 0 in `update` means that you are on another map. */
   hang(): void {
     this.set('hangs');
     this.fell = -1;
@@ -234,7 +234,7 @@ export class FlatRoom {
 
   update(w: World, eye: Vector3, dt: number): void {
     const far = Math.hypot(eye.x - BLAST[0], eye.y - BLAST[1], eye.z - BLAST[2]);
-    this.group.visible = this.armed && far < NEAR;
+    this.group.visible = this.armed && dt >= 0 && far < NEAR;
     if (!this.group.visible) return;
     this.clock += dt;
     // The sparks never quite leave. Here something came through, and it's still a little open.

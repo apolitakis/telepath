@@ -54,7 +54,7 @@ export class Wind {
   /** `level` is the setting, 0 to 2. */
   update(eye: Vector3, way: Vector3, level: number): void {
     const speed = way.length();
-    const much = Math.max(0, Math.min(1, (speed - 13) / 18)) * [0, 0.34, 0.7][level];
+    const much = (Math.max(0, Math.min(1, (speed - 13) / 18)) + Math.max(0, Math.min(0.4, (speed - 34) / 95))) * [0, 0.34, 0.7][level];
     this.mesh.visible = much > 0.004;
     this.uniforms.eye.value.copy(eye);
     this.uniforms.way.value.copy(way);

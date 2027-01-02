@@ -16,8 +16,10 @@ export interface Air {
   top: number;
 }
 
-/** Flat out like a plane, that is how everybody flies. Sprint only adds to it. How fast both are is in growth.ts: 19 and 34 at the plain level. Sideways or backward there is no flying, only drifting. */
+/** Flat out like a plane, that is how everybody flies. Sprint only adds to it. How fast both are is in growth.ts: 19 and 34 at the plain level, 36 and 72 at the top. Sideways or backward there is no flying, only drifting. */
 const DRIFT = 9;
+/** As fast as Sprint is at the plain level. */
+export const PLAIN_TOP = 34;
 /** Straight up or down, by button. */
 const RISE = 9;
 const FAST_RISE = 20;
@@ -131,7 +133,9 @@ export function fly(space: Space, p: Player, input: InputFrame, mx: number, my: 
 
   // Fast flight has weight: it swings around behind your eyes instead of turning with them.
   const quick = clamp((length(p.vx, p.vz) - 6) / 10, 0, 1);
-  const k = (moves + Math.abs(up) > 0.1 ? 4 - 1.1 * quick : 2.8) * DT;
+  // Past the plain top speed it grips the air better, or no street would be wide enough for a turn.
+  const grip = clamp((length(p.vx, p.vz) - PLAIN_TOP) / PLAIN_TOP, 0, 1);
+  const k = (moves + Math.abs(up) > 0.1 ? 4 - 1.1 * quick + 1.1 * grip : 2.8) * DT;
   p.vx += (dx * top - p.vx) * k;
   p.vz += (dz * top - p.vz) * k;
   p.vy += (wy - p.vy) * k * 1.2;

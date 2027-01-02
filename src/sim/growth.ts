@@ -59,7 +59,7 @@ const STEPS: { [K in keyof Grown]: readonly [Stat, start: number, half: number, 
   leap: ['force', 10.2, 14.6, 29], rise: ['force', 17, 21, 31], bang: ['force', 0.65, 1, 1.9],
   lunge: ['reach', 5, 9, 20], burst: ['reach', 8, 13, 24], pour: ['reach', 7, 11, 20], palm: ['reach', 2.5, 3.4, 8],
   jump: ['reach', 6, 8, 16], jumps: ['force', 3, 5, 14],
-  cruise: ['tempo', 14, 19, 30], fast: ['tempo', 22, 34, 55],
+  cruise: ['tempo', 14, 19, 36], fast: ['tempo', 22, 34, 72],
   crawl: ['tempo', 1.35, 1, 0.6], own: ['tempo', 1.6, 1.9, 2.7], again: ['tempo', 44, 32, 16], blow: ['tempo', 0.7, 1, 1.9],
 };
 

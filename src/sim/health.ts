@@ -10,6 +10,7 @@
  * Nothing here counts in a race, in god mode, or where the powers are at their strongest to play around with.
  */
 import type { Grown } from './growth.ts';
+import { PLAIN_TOP } from './flight.ts';
 import { dolls, goOut, lieAlong, stepLimp } from './limp.ts';
 import { length, length3, sin, cos } from './math.ts';
 import { PLAYER } from './mind.ts';
@@ -24,8 +25,6 @@ export type Cause = 'hit' | 'shot' | 'fall' | 'crash' | 'strain' | 'train' | 'ca
 
 /** Meters a second that a wall or the ground has to take from you in flight before it hurts. */
 export const CRASH = 15;
-/** Whoever flies slower than this at their fastest hits no harder for it. */
-const QUICK = 34;
 /** What a whole ring of focus costs when your body pays for it. */
 const STRAIN = 60;
 /** Without a scratch or a strain for so many ticks, whoever stands still gets well fast, and everybody else slowly. */
@@ -65,7 +64,7 @@ export function fallHurts(speed: number, g: Grown): number {
   return over <= 0 ? 0 : Math.min(60, 4 + over * 0.8);
 }
 /** And what running into something in flight costs: about 37 at full speed, however fast you have become. Only a dive costs more. */
-export const crashHurts = (lost: number, g: Grown): number => (lost < CRASH ? 0 : Math.min(70, 5 + ((lost - CRASH) * 32) / (Math.max(QUICK, g.fast) - CRASH)));
+export const crashHurts = (lost: number, g: Grown): number => (lost < CRASH ? 0 : Math.min(70, 5 + ((lost - CRASH) * 32) / (Math.max(PLAIN_TOP, g.fast) - CRASH)));
 
 /** Whether anything can hurt you at all. */
 export const endless = (w: World): boolean => w.god || w.place.strength === 'full';

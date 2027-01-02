@@ -432,3 +432,12 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **Two time trials moved a little** so that nobody has to fly through a beam: Street Level goes under the track, Free Fall ends over it
 - **Buses gave way** on those four streets, and the flying cars that used to stop there stay parked
 - To take it out, empty `TRAINS` in `src/content/rail.ts` for the trains alone, or revert its commit for all of it
+
+**Streets that work like a real city's,** 2027-01-02. Alex: "feel free to do more real city stuff like that and we can always pare back as needed"
+
+- **Cars drive and stop at red, and everybody on foot crosses at once.** That's what a crossing like this is known for. Undo: Street Traffic in the settings, or `streets` at `CROSS` in `src/app/main.ts`
+- **People walk over the crossing itself now,** corner to corner too. Until today their ways ended at its rim, and the place where the game starts was the emptiest in the city. Undo the last loop in `src/content/mile/walks.ts`
+- **A car hurts, and it doesn't wait for you.** It throws you out of its way at three quarters of what a train does. Cars that always stop would make the road a sidewalk
+- **Cars that used to land at the curb of those streets stay parked,** since they'd come down on those that drive. On all other streets they still come and go
+- **The police turn all lights red** while one of their vehicles is out, so tanks and patrols don't drive through moving cars
+

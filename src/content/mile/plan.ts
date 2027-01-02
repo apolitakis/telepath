@@ -366,8 +366,8 @@ function lay(): Mile {
   });
   along(ns, ew, 'ns');
   along(ew, ns, 'ew');
-  // Signals where a wide street meets another.
-  for (const a of ns) for (const b of ew) if (a.road > 6 && b.road > 4.5 && (a.at || b.at) && Math.abs(a.at) < HALF && Math.abs(b.at) < HALF) {
+  // Signals where a street with cars meets another one that is no lane, as `lit` in streets.ts says.
+  for (const a of ns) for (const b of ew) if (Math.max(a.road, b.road) > 5 && Math.min(a.road, b.road) > 4.5 && (a.at || b.at) && Math.abs(a.at) < HALF && Math.abs(b.at) < HALF) {
     const [u, v] = [a.road + 0.5, b.road + 4.4];
     furniture.props.push({ file: 'signal', at: [a.at - u, 0, b.at + v], turn: 0 }, { file: 'signal', at: [a.at + u, 0, b.at - v], turn: 180 }, { file: 'signal', at: [a.at + a.line - 0.4, 0, b.at + b.road + 0.5], turn: 90 }, { file: 'signal', at: [a.at - a.line + 0.4, 0, b.at - b.road - 0.5], turn: -90 });
   }
@@ -375,7 +375,9 @@ function lay(): Mile {
   // Over the streets around the crossing goes a railway. Nothing stands in its legs, and no car comes down through it: those stay where they are.
   furniture.props = furniture.props.filter(({ file, at }) => !railTakes(at[0], at[2], file === 'tree' ? 0.9 : Math.max(0.3, (FOOT[file]?.[0] ?? 0.4) * 0.9)));
   furniture.lamps = furniture.lamps.filter(({ x, z }) => !railTakes(x, z, 0.3));
-  const over = ({ at, steep }: Stop): boolean => !steep && railOver(at[0], at[2]);
+  // Nor where others drive: there they have parked, and buses go by on the road.
+  const drives = (x: number, z: number): boolean => ns.some((s) => s.road > 5 && Math.abs(x - s.at) < s.road) || ew.some((s) => s.road > 5 && Math.abs(z - s.at) < s.road);
+  const over = ({ at, steep }: Stop): boolean => !steep && (railOver(at[0], at[2]) || drives(at[0], at[2]));
   cars.landed.push(...cars.stops.filter((s) => over(s) && s.kind !== 'tram').map(({ kind, coat, at, turn }) => ({ kind, coat, at, turn, lit: 0.05 })));
   cars.stops = cars.stops.filter((s) => !over(s));
   // Cars that come down on roofs keep off the landmarks, and off the towers over the crossing.

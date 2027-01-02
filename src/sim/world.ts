@@ -1,4 +1,5 @@
 import type { Box, DoorDef } from './types.ts';
+import { newTraffic, stepStreets, type Streets, type Traffic } from './streets.ts';
 import { knock, throughLimp } from './limp.ts';
 import { shift } from './doll.ts';
 import { BUTTON, type InputFrame } from './input.ts';
@@ -107,6 +108,8 @@ export interface Place {
   /** What takes along whoever stands in it or on it, such as a train, and where it takes a place between two moments, with how far it turns it in radians. */
   aboard?: (time: number, x: number, y: number, z: number, stands: boolean) => Ride | null;
   carried?: (ride: Ride, from: number, to: number, x: number, z: number) => { x: number; z: number; turn: number };
+  /** Cars that drive, lights, and people who wait for them. */
+  streets?: Streets;
   /** And where people sit and stand in it. */
   riding?: Riding;
   /** Whether one comes at somebody, and how fast, in meters a second along x and z. */
@@ -183,6 +186,8 @@ export interface World {
   tick: number;
   /** How many seconds the city's traffic had been going when this began. */
   sky: number;
+  /** The cars and lights down in the streets, which have a clock of their own. */
+  street: Traffic;
   /** The train the player is on, which takes them along. */
   aboard: Ride | null;
   /** Everybody but the player stands still. */
@@ -220,7 +225,7 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
     prize: situation.prize && place.prize ? { ...place.prize, by: -1, won: false, woken: false } : null,
     // The map takes a moment to make and never changes, so a restart hands it on.
     paths: old?.place.boxes === place.boxes ? old.paths.on(space) : place.reach ? (place.walks ? new Ways(space, ...place.reach, 0.02, place.walks) : new Paths(space, ...place.reach, 0.02)) : new Paths(space, -30, -30, 30, 23),
-    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, still: false, mercy: false, god: false, pathAt: -1, happened: [],
+    keys: false, tick: 0, sky: old ? old.sky + old.tick * DT : 0, aboard: null, street: newTraffic(old?.street.time ?? 0), still: false, mercy: false, god: false, pathAt: -1, happened: [],
     hurtPlayer: (much, by, dx, dz) => hurtPlayer(w, much, by, dx, dz),
   };
   thin(w);
@@ -376,6 +381,8 @@ export function step(w: World, input: InputFrame): void {
       if (o.limp) shift(o.limp.doll, dx, dz);
     });
     stepRiders(w);
+    stepStreets(w);
+    if (w.place.streets) movers.push(...w.place.streets.comes(w.street.time, p.x, p.y, p.z));
     movers.push(...w.place.comes(w.sky + w.tick * DT, p.x, p.y, p.z));
   }
   losesHost(w);

@@ -1,3 +1,4 @@
+import { crosses } from './streets.ts';
 import { clamp, cos, length, sin } from './math.ts';
 import {
   believe, feel, newMind, NOBODY, PLAYER, recall, remember, ruling, settle, sideOf, STRONG,
@@ -650,7 +651,8 @@ function act(w: World, p: Person): void {
     case 'post': {
       const stops = p.route.length > 0 ? p.route : [p.post];
       const to = stops[p.leg % stops.length];
-      if (walk(w, p, to, p.kind.stroll, 0.5)) {
+      if (p.route.length > 0 && crosses(w, p, to, (spot, pace, close) => walk(w, p, spot, pace, close), (yaw) => face(p, yaw, 2.5))) glance(w, p);
+      else if (walk(w, p, to, p.kind.stroll, 0.5)) {
         if (p.route.length === 0) face(p, p.post.yaw, 2.5);
         if (p.route.length > 0 && ++p.wait > p.rests) {
           p.wait = 0;

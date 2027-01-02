@@ -599,6 +599,7 @@ export class View {
     stage.city?.rooms.level(this.settings.rooms);
     stage.city?.rooms.off();
     stage.city?.update(seconds);
+    stage.city?.streets(world.street.time + (world.street.held && world.place.streets?.rests(world.street.time) ? 0 : part * DT), world.place.streets !== undefined);
     // Smog lies on the ground. Seen from above, less of it is in the way.
     if (stage.area.mile) everywhere.thick.value = this.sun.thick * smog(eyes.y);
     const moved = standIn(stage.area, eyes.y, eyes.z);

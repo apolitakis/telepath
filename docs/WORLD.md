@@ -75,6 +75,19 @@ Two trains go around the crossing, one block out on every side, 8.5 meters over 
 - **A new station** is a line in `STATIONS`. What stood where its stairs or legs come down goes away by itself (`railTakes`)
 - **How it looks:** the cars are the ten `train*` props. The track, its legs and the platforms are `src/render/dress/rail.ts`. Lamps in the cars light the houses they pass (`railCars` in `src/render/mile-light.ts`)
 
+## Cars, lights and people at the curb
+
+Cars drive on the fourteen wide streets of the square mile. `src/content/streets.ts` holds all of it, and `src/sim/streets.ts` what it does to people.
+
+- **One turn of the lights takes a minute.** First cars go north and south, then east and west, and then every car stands and everybody on foot crosses (`TURN`, `WALK`)
+- **A place on the clock, as with the trains.** Each block has a group of up to four cars at its line, and at green all groups move on by one light. `driverAt` says where a car is. Nothing is stored
+- **The streets have a clock of their own,** `world.street.time`. While the police are in the street with a vehicle, it stops at red for everybody, and goes on afterwards
+- **Lights stand where a street with cars meets one that is no lane** (`lit`). People wait at every driven street, with lights or without, and begin to cross only in the first seconds. Whoever flees doesn't wait and can be hit
+- **The masts are props with painted lamps.** What lights up lies on top of them, in `src/render/lights.ts`, so a change to the head in `art/props/signal.py` needs its numbers changed there
+- **Something new in the road** fails `tests/streets.test.ts` with its place. Cars drive around the roadworks at the crossing with `DUG`
+- **Outside the square mile** nobody drives yet. Each tile only knows its half of an avenue, and a row of green lights there has to follow from the avenue's place in the world
+- **Off:** Street Traffic in the settings
+
 ## Adding a district
 
 1. Measure a real one: `tools/geo`, then a row in `docs/CITY-DATA.md`

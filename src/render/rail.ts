@@ -23,19 +23,20 @@ const LEAVES = 160;
 
 const unit = new Vector3(0, 1, 0), m = new Matrix4(), ball = new Sphere();
 
-/** The two halves of a shut door, cut out of its file: what lies between its posts. */
-function leaves(): { shape: BufferGeometry; material: ShaderMaterial; half: number }[] {
-  return thing('traindoor2').flatMap(({ shape, material }) => [-1, 1].map((half) => {
+/** The two halves of a shut door, cut out of its file: what lies between its posts. The note that this door stays shut is a piece of its own, since those at the platforms open. */
+function leaves(): { shape: BufferGeometry; material: ShaderMaterial; half: number; note: boolean }[] {
+  return thing('traindoor2').flatMap(({ shape, material }) => ([[-1, false], [1, false], [1, true]] as const).map(([half, note]) => {
     const at = shape.getAttribute('position'), from = shape.index!, keep: number[] = [];
     for (let i = 0; i < from.count; i += 3) {
       const t = [0, 1, 2].map((k) => from.getX(i + k));
       const [x, y, z] = [0, 1, 2].map((k) => t.reduce((n, v) => n + at.getComponent(v, k), 0) / 3);
-      if (x * half > 0 && Math.abs(x) < 0.7 && y > 0.011 && y < 2.052 && z > -0.06 && z < 0.02) keep.push(...t);
+      const says = t.every((v) => at.getX(v) > 0.17 && at.getX(v) < 0.53 && at.getY(v) > 1.74 && at.getY(v) < 1.86 && at.getZ(v) < -0.03);
+      if (says === note && x * half > 0 && Math.abs(x) < 0.7 && y > 0.011 && y < 2.052 && z > -0.06 && z < 0.02) keep.push(...t);
     }
     const g = new BufferGeometry();
     for (const [name, a] of Object.entries(shape.attributes)) g.setAttribute(name, a);
     g.setIndex(keep);
-    return { shape: g, material, half };
+    return { shape: g, material, half, note };
   }));
 }
 
@@ -45,7 +46,7 @@ export class Rail {
   private readonly scatter = new Scatter();
   private readonly cars: { train: number; car: number; pieces: Matrix4[]; heap: Heap; own: Mesh; turn: Matrix4 }[] = [];
   private readonly doors: InstancedMesh[] = [];
-  private readonly halves: number[] = [];
+  private readonly halves: { half: number; note: boolean }[] = [];
   private readonly glare: ShaderMaterial;
   private readonly lamps = { at: Array.from({ length: 4 }, () => new Matrix4()), run: Array.from({ length: 4 }, () => new Vector4()) };
 
@@ -60,13 +61,13 @@ export class Rail {
       this.group.add(own);
       this.cars.push({ train, car, pieces, heap: this.scatter.add(PIECES[car].map(([file]) => ({ file, turn: new Matrix4() }))), own, turn: new Matrix4() });
     }
-    for (const { shape, material, half } of leaves()) {
+    for (const { shape, material, half, note } of leaves()) {
       const mesh = new InstancedMesh(shape, material, 4 * 2 * DOORS.length);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       if (material.transparent) mesh.renderOrder = 20;
       this.doors.push(mesh);
-      this.halves.push(half);
+      this.halves.push({ half, note });
       this.group.add(mesh);
     }
     this.glare = glarePaint(this.lamps);
@@ -99,7 +100,9 @@ export class Rail {
       c.own.visible = away < most && (!seen || seen.intersectsSphere(ball.set(new Vector3(at.x, FLOOR + 1, at.z), 9.5)) || away < 40);
       if (away < LEAVES) for (const [z, turn, moves] of [[1.35, 0, open], [-1.35, Math.PI, 0]]) for (const x of DOORS) {
         this.doors.forEach((mesh, d) => {
-          m.makeRotationAxis(unit, turn).setPosition(x + (turn ? -1 : 1) * this.halves[d] * SLIDES * ease(moves), 0, z);
+          const { half, note } = this.halves[d];
+          if (note && !turn) m.makeScale(0, 0, 0);
+          else m.makeRotationAxis(unit, turn).setPosition(x + (turn ? -1 : 1) * half * SLIDES * ease(moves), 0, z);
           mesh.setMatrixAt(n, m.premultiply(c.turn));
         });
         n++;

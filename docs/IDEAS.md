@@ -394,3 +394,15 @@ Alex likes the trains and asked for more real city things like them. An empty tr
 | Boarding at each stop | Those who wait step in, and some get off | Later. It needs a way through the doors that holds at every moment, and from the platform nobody sees what it adds before they have ridden twice |
 
 Unproven until Alex rides: whether thirty are enough to feel like a crowd
+
+## Round 27: what makes a street feel like one you have stood in?
+
+Alex asked for more real city things after the trains. The crossing is called a crossing, and nobody ever crossed it together: cars only flew or stood parked, every light was red, and people walked over the road whenever they got there.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Everybody walks at once | Cars drive and stop at red, and for 14 seconds a minute the street belongs to whoever is on foot. Crowds gather at the curb and go together. That gives you a hiding place that fills and empties on a clock, and a road that is dangerous in between | **Keep.** It changes what you can do at a corner every twenty seconds, and nobody has to explain it |
+| Ride on top | A car carries whoever stands on its roof, and hits whoever stands in its way | **Keep.** It came free with the rules of the trains |
+| The drivers hear you | The strange one: every car has somebody in it. Listen to them as they pass, and put a place into one's head, and it pulls out of its lane and takes you there | Later. Cars follow from the clock alone today, and one that has a will of its own has to leave that |
+
+Unproven until Alex plays: whether waiting at the curb looks alive or only looks like a queue

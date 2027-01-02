@@ -1,6 +1,7 @@
 import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MultiplyBlending, Quaternion, ShaderMaterial, Sphere, Vector3, type Frustum, type Material } from 'three';
 import { COATS, FLYERS, KINDS_OF_FLYER, newPose, rideAt, ridesOf, stopAt, type FlyerId, type Landed, type Pose, type Stop } from '../content/traffic.ts';
 import type { Lane } from '../content/area.ts';
+import { driverPose, drivers } from '../content/streets.ts';
 import { LIGHT_PARS, shared, sharedBlock } from './light.ts';
 import { dotOf, thing } from './things.ts';
 import { wardrobe } from './wardrobe.ts';
@@ -43,7 +44,7 @@ function put(list: InstancedBufferAttribute['array'], i: number, a: number, b: n
 }
 
 interface Level { turns: Rows; coats: Rows; meshes: InstancedMesh[] }
-interface Car { kind: FlyerId; coat: number; move: ((time: number, out: Pose) => Pose) | null; /** In the air for good, so a lower setting may leave it out. */ share: number; /** A lane without an end. */ lane?: Lane; pose: Pose; turn: Matrix4; ball: Sphere; seed: number }
+interface Car { kind: FlyerId; coat: number; move: ((time: number, out: Pose) => Pose) | null; /** In the air for good, so a lower setting may leave it out. */ share: number; /** A lane without an end. */ lane?: Lane; /** It drives on the road. */ road?: boolean; pose: Pose; turn: Matrix4; ball: Sphere; seed: number }
 
 const unit = new Vector3(1, 1, 1), at = new Vector3(), q = new Quaternion(), q1 = new Quaternion();
 const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
@@ -51,6 +52,8 @@ const leg = new Matrix4(), under = new Sphere();
 
 export class Traffic {
   readonly group = new Group();
+  /** Seconds on the clock of the streets, or nothing where nobody drives on them. */
+  street: number | null = null;
   private cars: Car[] = [];
   private born = 0;
   private readonly levels = new Map<FlyerId, Level[]>();
@@ -66,7 +69,7 @@ export class Traffic {
   private readonly beams: InstancedBufferGeometry;
   private readonly shade: InstancedBufferGeometry;
 
-  constructor(lanes: readonly Lane[], landed: readonly Landed[] = [], stops: readonly Stop[] = []) {
+  constructor(lanes: readonly Lane[], landed: readonly Landed[] = [], stops: readonly Stop[] = [], drive = false) {
     const grows = lanes.some((l) => l.open);
     const car = (kind: FlyerId, coat: number, move: Car['move'], share = 0): Car => ({ kind, coat, move, share, pose: newPose(), turn: new Matrix4(), ball: new Sphere(), seed: (this.born++ * 0.618034) % 1 });
     this.car = car;
@@ -77,6 +80,8 @@ export class Traffic {
     }
     ridesOf(lanes).forEach((r, i) => this.cars[this.cars.push(car(r.kind, r.coat, (time, out) => rideAt(r, time, out), ((i * 0.618034) % 1) + 1e-6)) - 1].lane = r.lane.open && r.lane);
     for (const s of stops) this.cars.push(car(s.kind, s.coat, (time, out) => stopAt(s, time, out)));
+    // Those on the road go by the lights, which have a clock of their own.
+    if (drive) for (const d of drivers()) this.cars[this.cars.push(car(d.kind, d.coat, (_, out) => driverPose(d, this.street!, out))) - 1].road = true;
     this.add(landed);
     for (const kind of FLYERS) {
       const many = this.cars.reduce((n, c) => n + (c.kind === kind ? 1 : 0), 0) + (grows ? 700 : 0);
@@ -161,7 +166,7 @@ export class Traffic {
     this.legTurns.many = this.lampAt.many = this.lampIs.many = this.darkAt.many = this.darkIs.many = 0;
     const [near, far, tiny] = FROM[much];
     for (const c of this.cars) {
-      if (c.share > SHARE[much]) continue;
+      if (c.share > SHARE[much] || (c.road && this.street === null)) continue;
       const { pose, ball, kind, lane } = c;
       let size = 1;
       if (c.move) {
@@ -200,14 +205,14 @@ export class Traffic {
       (size < 1 ? leg.copy(c.turn).scale(at.setScalar(size)) : c.turn).toArray(turns.data.array, turns.many++ * 16);
       const [r, g, b] = COATS[c.coat];
       const o = coats.many++ * 4, paint = coats.data.array;
-      put(paint, o, r, g, b, pose.lit);
+      put(paint, o, r, g, b, Math.min(1, pose.lit));
       if (pose.lit > 0.3 && this.lampAt.many * 4 < this.lampAt.data.array.length) {
         const i = this.lampAt.many++ * 4, [where, is] = [this.lampAt.data.array, this.lampIs.data.array];
         put(where, i, pose.x, pose.y, pose.z, pose.yaw);
         put(is, i, FLYERS.indexOf(kind), pose.lit, pose.pitch, c.seed);
         this.lampIs.many++;
       }
-      if (away < CLOSE && pose.legs > 0.01) this.stand(c);
+      if (away < CLOSE && (pose.legs > 0.01 || (c.move && pose.up < 2.5))) this.stand(c);
     }
     for (const levels of this.levels.values()) for (const { turns, coats, meshes } of levels) {
       for (const m of meshes) {
@@ -230,7 +235,7 @@ export class Traffic {
   /** Legs, and the soft dark on the ground under somebody who stands or is about to. */
   private stand({ kind, pose, turn }: Car): void {
     const { legs, body, cabin } = KINDS_OF_FLYER[kind];
-    for (const [x, z] of legs) for (const s of [-1, 1]) {
+    if (pose.legs > 0.01) for (const [x, z] of legs) for (const s of [-1, 1]) {
       if (this.legTurns.many * 16 >= this.legTurns.data.array.length) break;
       leg.makeTranslation(s * x, (1 - pose.legs) * 0.24, z).premultiply(turn);
       leg.toArray(this.legTurns.data.array, this.legTurns.many++ * 16);
@@ -306,6 +311,8 @@ const lampPaint = (kinds: string): ShaderMaterial => new ShaderMaterial({
       float facing = max(0.0, dot(way, look));
       float much = i < 2 ? 0.25 * facing + 1.6 * pow(facing, 14.0) : i < 4 ? 0.35 * facing : facing * step(fract(time * 0.8 + what.w), 0.14);
       much *= smoothstep(0.3, 1.0, what.y);
+      // Who brakes shows it.
+      if (i == 2 || i == 3) much *= 1.0 + 3.0 * max(0.0, what.y - 1.0);
       // Close by, the lamp itself is there to look at.
       much *= smoothstep(3.0, 14.0, far) * (facing > 0.0 ? 1.0 : 0.0);
       float wide = i < 2 ? 0.34 + 0.5 * pow(facing, 14.0) : i < 4 ? 0.30 : 0.34;
@@ -341,7 +348,7 @@ const beamPaint = (kinds: string): ShaderMaterial => new ShaderMaterial({
       vec3 on = HEAD[int(what.x + 0.5)] * vec3(position.z, 1.0, 1.0);
       float s = sin(position.x), c = cos(position.x), wide = mix(0.07, 1.25, position.y);
       float far = distance(cameraPosition, at.xyz);
-      vMuch = what.y * (1.0 - smoothstep(90.0, 170.0, far));
+      vMuch = min(1.0, what.y) * (1.0 - smoothstep(90.0, 170.0, far));
       vAlong = position.y;
       vOut = turned(vec3(c, s, -0.12));
       vPlace = at.xyz + turned(on + vec3(c * wide, s * wide * 0.8 - position.y * 0.9, position.y * 10.0) * (vMuch > 0.0 ? 1.0 : 0.0));

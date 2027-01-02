@@ -45,7 +45,7 @@ function passer(id: number, kind: Kind, walks: Walks, about: Spot, rng: Rng, oth
     const t = rng.range(0.08, 0.92);
     const [x, z] = [spots[a].x + (spots[b].x - spots[a].x) * t, spots[a].z + (spots[b].z - spots[a].z) * t];
     const far = length(x - about.x, z - about.z);
-    if (far < (seen ? CLOSE : 6) || far > WIDE || others.some((o) => length(o.x - x, o.z - z) < 2) || (far < 82 && seen?.(x, z))) continue;
+    if (far < (seen ? CLOSE : 6) || far > WIDE || others.some((o) => length(o.x - x, o.z - z) < 2) || (far < 82 && seen?.(x, z)) || walks.road?.(x, z)) continue;
     // Each keeps to a line of their own, a little left or right of the others'.
     const side = rng.range(-0.25, 0.25);
     const route = round(walks, a, b, rng, away).map((i): [number, number, number] => [spots[i].x + side, spots[i].y, spots[i].z + side]);

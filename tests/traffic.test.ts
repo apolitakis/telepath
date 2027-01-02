@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS } from '../src/content/index.ts';
+import { landAt, tile, TILES } from '../src/content/city/index.ts';
 import { farBoxes, mile, mileLanes } from '../src/content/mile/index.ts';
 import { CROSSING } from '../src/content/district-city.ts';
 import { PLAZA } from '../src/content/areas.ts';
@@ -8,7 +9,9 @@ import { PLAZA_HULLS } from '../src/content/plaza-cars.ts';
 import { KINDS_OF_FLYER, landedBoxes, newPose, rideAt, ridesOf, roundOf, standing, stopAt, type Stop } from '../src/content/traffic.ts';
 import { Space } from '../src/sim/solid.ts';
 
-const space = new Space(DISTRICT, DISTRICT_DOORS, farBoxes());
+// The far half of the avenues around the mile belongs to the tiles beside it.
+const beside = Array.from({ length: TILES * TILES }, (_, k) => [k % TILES, Math.floor(k / TILES)] as const).filter(([i, j]) => landAt(i, j) !== 'mile' && [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => landAt(i + a, j + b) === 'mile')));
+const space = new Space(DISTRICT, DISTRICT_DOORS, [...farBoxes(), ...beside.flatMap(([i, j]) => tile(i, j)?.plan.solids ?? [])]);
 const m = mile();
 const rides = ridesOf([...CROSSING.lanes, ...mileLanes()]);
 const pose = newPose();

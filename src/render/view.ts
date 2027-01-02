@@ -293,7 +293,10 @@ export class View {
 
   /** Builds all of the city that one can see from here at once. */
   settle(): void {
-    this.stage.city?.stream?.finish(this.camera.position, this.settings.things);
+    const stream = this.stage.city?.stream;
+    if (!stream) return;
+    stream.finish(this.camera.position, this.settings.things);
+    if (this.hours.follow(this.camera.position, stream.full, 1e6)) this.turned = true;
   }
 
   /** What the light is like now, in four numbers. */

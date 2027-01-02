@@ -145,7 +145,8 @@ await move(0, 0);
 await hold('rt', false);
 await frames(4);
 await tap('south');
-await until('the lowest button picks a place', 'document.querySelector(".place h2")');
+// The plaza's map has nothing to pick, and must not mind the press.
+await frames(4);
 await tap('west');
 await shot('map');
 await tap('east');
@@ -165,8 +166,10 @@ await to('Resume');
 await tap('south');
 await until('the game goes on', 'window.telepath.controls.active');
 
-await tap('view');
-await until('View opens the debug menu', 'window.telepath.pages.open === "lab"');
+await tap('menu');
+await to('Debug Menu');
+await tap('south');
+await until('the pause menu opens the debug menu', 'window.telepath.pages.open === "lab"');
 await to('Add Feedback Note');
 await tap('south', 'south', 'menu');
 await until('a feedback note is kept', 'window.telepath.controls.active && JSON.parse(localStorage["telepath.notes"] ?? "[]").length === 1');

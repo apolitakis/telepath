@@ -70,8 +70,8 @@ export class Keepsakes {
       const both = joined(this.kept, theirs);
       if (both.since === this.kept.since && both.ids.length === this.kept.ids.length) return;
       this.kept = { since: both.since, ids: [...both.ids] };
-      localStorage.setItem(KEY, JSON.stringify(this.kept));
       this.onMore(this.kept.ids);
+      localStorage.setItem(KEY, JSON.stringify(this.kept));
     } catch {
       // Without the database this computer knows its own.
     }

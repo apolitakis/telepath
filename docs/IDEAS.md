@@ -382,3 +382,15 @@ Alex likes the flying and asked for time trials that start at markers in the cit
 | Deliveries | Carry somebody's feeling across the city before it fades | Waiting. Better for a mission than for the sandbox, and it can use the same gates and clock |
 
 Unproven until Alex plays: whether the medal times are right. They come from a pilot that turns as fast as a hand and never hesitates: gold is 15% slower than that, silver 40%, and the limit 85%.
+
+## Round 26: what does a telepath find in a train?
+
+Alex likes the trains and asked for more real city things like them. An empty train is a ride. A full one is a small closed room of strangers that nobody can leave until the next stop.
+
+| Idea | What you do and what it costs | Verdict |
+|---|---|---|
+| Passengers with minds | Sixteen people sit, sleep, read or hold on to a strap. Listen to them, calm them, or scare one and see the car clear around you. They can't get away before the doors open, and neither can you | **Keep.** They are the same people as on the street, so every power already works on them |
+| Somebody asleep dreams | The strange one: a sleeper's mind is open. What you put in there, they wake up believing at their stop | Waiting for more content. The sleepers are there already |
+| Boarding at each stop | Those who wait step in, and some get off | Later. It needs a way through the doors that holds at every moment, and from the platform nobody sees what it adds before they have ridden twice |
+
+Unproven until Alex rides: whether sixteen is crowded enough

@@ -1,4 +1,5 @@
 import { box, stairs, type Box, type Extra, type Skin } from './shape.ts';
+import type { Riding, Seat } from '../sim/riders.ts';
 
 /**
  * The Loop Line: one track on steel legs, all the way around the crossing over the four wide streets at 130 meters, with a station in the north and one
@@ -245,3 +246,45 @@ export const railLamps = (): { x: number; z: number; turn: number; color: number
   const [x, z] = ON[side](a, 1.31);
   return { x, z, turn: turn + 180, color: 0xdbe8ff };
 }));
+
+// --- Who rides ---
+
+const BACK = Math.PI, AHEAD = Math.PI / 2;
+/** Eight seats in a row under each window, four at the ends of a car, straps before them, and room at the doors that stay shut. */
+const IN_A_CAR: readonly Omit<Seat, 'train' | 'car'>[] = [-7.2, -2.6, 2.6, 7.2].flatMap((x) => [-1, 1].flatMap((side) => [
+  ...[0, 1, 2, 3, 4, 5, 6, 7].slice(0, Math.abs(x) > 5 ? 4 : 8).flatMap((k): Omit<Seat, 'train' | 'car'>[] => {
+    const at = { u: x - (Math.abs(x) > 5 ? 0.69 : 1.61) + k * 0.46, v: side * 1.05, yaw: side > 0 ? 0 : BACK };
+    return [{ ...at, how: 'sit' }, { ...at, how: k % 3 ? 'sit' : 'doze' }];
+  }),
+  ...(Math.abs(x) > 5 ? [-0.3] : [-1, 0.2, 1.3]).map((k): Omit<Seat, 'train' | 'car'> => ({ u: x + k, v: side * 0.36, yaw: side > 0 ? BACK : 0, how: 'strap' })),
+]));
+const AT_DOORS: readonly Omit<Seat, 'train' | 'car'>[] = DOORS.flatMap((d) => [{ u: d - 0.35, v: -1.02, yaw: 0.35, how: 'stand' }, { u: d + 0.4, v: -0.98, yaw: AHEAD, how: 'stand' }] as const);
+const IN_A_TRAIN = [0, 1].flatMap((car) => [...IN_A_CAR, ...AT_DOORS].map((s) => ({ ...s, car })));
+/** On a platform `u` goes along it and `v` outward, and 0 looks at the track. */
+const WAITING: readonly Omit<Seat, 'train' | 'car'>[] = [
+  ...ON_PLATFORM.filter(([file]) => file === 'bench').flatMap(([, a, o]) => [-0.6, 0, 0.6].map((k): Omit<Seat, 'train' | 'car'> => ({ u: a + k, v: o, yaw: 0, how: 'sit' }))),
+  ...[-14, -9.2, -3.1, -1.6, 3.4, 8.6, 14.5].map((u, i): Omit<Seat, 'train' | 'car'> => ({ u, v: 2.3 + (i % 3) * 0.35, yaw: [0, 0.5, -0.4, 0.15][i % 4], how: 'stand' })),
+];
+const far = (a: { x: number; z: number }, x: number, z: number): number => Math.hypot(a.x - x, a.z - z);
+
+/** Where people sit and stand in the trains and on the platforms. */
+export const RIDING: Riding = {
+  seats: (train, station) => (train < 0 ? WAITING.map((s) => ({ ...s, train, car: station })) : IN_A_TRAIN.map((s) => ({ ...s, train }))),
+  at({ train, car, u, v, yaw }, time) {
+    if (train >= 0) {
+      const pose = carAt(trainAt(train, time).s, car), [x, z] = out(pose, u, v);
+      return { x, y: FLOOR, z, yaw: pose.turn + yaw };
+    }
+    const { side, turn } = STATIONS[car], [x, z] = ON[side](u, v);
+    return { x, y: FLOOR, z, yaw: BACK - (turn * Math.PI) / 180 + yaw };
+  },
+  near(time, x, z) {
+    const trains = TRAINS.map((t) => far(trackAt(trainAt(t, time).s), x, z)), stops = STATIONS.map(({ side }) => { const [sx, sz] = ON[side](0, 3); return far({ x: sx, z: sz }, x, z); });
+    const train = trains[0] <= trains[1] ? 0 : 1, station = stops[0] <= stops[1] ? 0 : 1;
+    return { train, far: trains[train], others: trains[1 - train], station, away: stops[station] };
+  },
+  from(time, { train, car }, x, z, yaw) {
+    const pose = carAt(trainAt(train, time).s, car), [u, v] = into(pose, x, z);
+    return { train, car, u, v, yaw: yaw - pose.turn, how: 'stand' };
+  },
+};

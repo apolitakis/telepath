@@ -96,11 +96,13 @@ export const islandTilesAll = (): [i: number, j: number][] => [...all().tiles.ke
 
 /** What stands there, by the file of its model. What has no model yet is left out. */
 const FILES: Record<string, string> = {
-  tree: 'tree', parktree: 'oldtree', lamp: 'streetlamp', signal: 'signal', hydrant: 'hydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'bin', busstop: 'busstop', bollard: 'bollard',
+  tree: 'tree', parktree: 'oldtree', lamp: 'nylamp', signal: 'signal', hydrant: 'hydrant', bench: 'bench', parkmeter: 'parkmeter', bicycle: 'bicycle', bin: 'bin', busstop: 'busstop', bollard: 'bollard',
   shelter: 'shelter', postbox: 'postbox', booth: 'booth', charger: 'charger', newsboxes: 'newsboxes', vending: 'vending',
 };
 export const ISLAND_PROPS = [...new Set(Object.values(FILES))];
 const LAMP = 0xffc98a;
+/** Where the light of `nylamp` is, as art/props/nylamp.py has it: along the arm, and how high. */
+const LAMP_HEAD = [2.35, 8.84] as const;
 
 const kept = new Map<number, IslandTile>();
 /** So many tiles stay unpacked. */
@@ -130,7 +132,7 @@ function unpack(i: number, j: number, t: number): IslandTile {
   for (let h = from(3); h < next(3); h++) houses.push(houseAt(h));
   for (let q = from(4); q < next(4); q++) {
     const [kind, x, z, turn, size] = l.things.subarray(q * LONG_OF.things, (q + 1) * LONG_OF.things), what = about.things[kind], file = FILES[what];
-    if (what === 'lamp') lamps.push({ x: x * STEP, z: z * STEP, turn, color: LAMP });
+    if (what === 'lamp') lamps.push({ x: x * STEP, z: z * STEP, turn, color: LAMP, head: LAMP_HEAD });
     if (file) props.push({ file, at: [x * STEP, 0, z * STEP], turn, ...(size === 100 ? {} : { size: size / 100 }) });
   }
   return { i, j, x0: X0 + i * TILE, z0: Z0 + j * TILE, x1: X0 + (i + 1) * TILE, z1: Z0 + (j + 1) * TILE, pieces, houses, props, lamps };

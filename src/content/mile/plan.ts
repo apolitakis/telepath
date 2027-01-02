@@ -47,7 +47,11 @@ export interface House {
 }
 /** A lot without a house. */
 export interface Open { at: Rect; kind: 'square' | 'park' | 'parking'; seed: number; /** What the city made of it, see places.ts. Nothing on a parking lot. */ theme: Theme }
-export interface Lamp { x: number; z: number; turn: number; color: number }
+export interface Lamp {
+  x: number; z: number; turn: number; color: number;
+  /** For a lamp that isn't the city's: how far along its arm and how high its one light is, in meters. */
+  head?: readonly [reach: number, high: number];
+}
 export interface Mile {
   /** Streets that run north and south, and those that run east and west. */
   ns: readonly Street[];
@@ -190,6 +194,7 @@ export const FOOT: Record<string, readonly [half: number, high: number, back: nu
   mealticket: [0.31, 1.62, 0, 0.38], mangashelf: [0.5, 1.7, 0, 0.32], fishtank: [0.75, 1.53, 0, 0.56], sweets: [0.81, 2.34, 0, 0.44], tvwall: [0.81, 2.34, 0, 0.44], records: [0.58, 0.98, 0, 0.74], extinguisher: [0.11, 1.3, 0, 0.21], crane: [0.45, 2.02, -0.45, 0.45], larder: [1.23, 1.9, 0, 0.63],
   fridge: [0.31, 1.64, -0.33, 0.33], toro: [0.3, 1.95, -0.3, 0.3], basin: [0.46, 0.64, -0.46, 0.5], wishes: [1.1, 1.95, -0.3, 0.3], jarcart: [0.42, 0.98, -0.21, 0.21], waiting: [1.4, 0.85, -0.3, 0.3], kadomatsu: [0.26, 1.5, -0.26, 0.26], moleride: [0.38, 1, -0.64, 0.6], pallet: [0.48, 0.95, -0.72, 0.72], stool: [0.17, 0.45, -0.17, 0.17],
   photobooth1: [0.95, 2.1, -0.72, 0.75], photobooth2: [0.75, 2, -0.4, 0.45], massage: [0.42, 1.1, -0.5, 0.5], lottery: [0.97, 0.8, -0.4, 0.4], crepes: [1, 2, -0.5, 0.46], fortune: [0.72, 0.75, -0.35, 0.7], busker: [0.9, 0.9, -0.4, 0.5], amps: [1.25, 0.85, -0.25, 0.3], foodtable1: [0.55, 0.72, -0.55, 0.55], foodtable2: [0.55, 0.72, -0.55, 0.55],
+  nylamp: [0.22, 9, -0.22, 0.22],
   streetlamp: [0.1, 7, -0.1, 0.1], signal: [0.11, 5.9, -0.11, 0.11], barrier: [0.95, 1, -0.3, 0.3], cone: [0.18, 0.7, -0.18, 0.18], capsules: [0.51, 1.44, 0, 0.5], bench: [0.9, 0.48, -0.3, 0.3], booth: [0.48, 2.32, -0.48, 0.48], tub: [0.6, 0.55, -0.3, 0.3], crate: [0.3, 0.3, -0.2, 0.2],
 };
 export function footOf({ file, at: [x, y, z], turn }: Prop): Box[] {

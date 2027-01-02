@@ -84,4 +84,4 @@ Alex said on 2 January to only show the words for now. What is ready for when th
 - The third part of every line in the script says how it is meant
 - `src/audio/calls.ts` plays dry recordings through the telephone, radio or loudspeaker of each caller. Now it only makes the sound of a line that opens
 - `node tools/story/pack.ts <folder>` takes `<id>.wav` for each line, and writes `public/calls/calls.mp3` and the list in `src/assets/calls.json`. About 1.1 MB for 90 lines
-- Samples of several voices for an older cast are on the A40. They were made by Kokoro-82M, Qwen3-TTS and VoxCPM2, as far as each got
+- 380 samples for an older cast are on the A40, in `~/lab/telepath-voices`, with a README and `picks.json`. Nobody has listened to them. By measurement Qwen3-TTS follows a description best (Apache 2.0, 7 s a line). VoxCPM2 is faster, and its pitch jumps between takes. Kokoro, which Walk NYC uses, can't act. Before rendering everything, test that a designed voice stays the same person from line to line

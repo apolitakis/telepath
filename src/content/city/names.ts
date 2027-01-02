@@ -1,10 +1,11 @@
 import { onSide } from '../mile/fronts.ts';
-import { districtAt, kanji, streetAt, streetName, type Name } from '../mile/names.ts';
+import { districtAt as quarterAt, kanji, streetAt, streetName, type Name } from '../mile/names.ts';
 import { mile, type House, type Street } from '../mile/plan.ts';
 import { dice } from '../mile/tower.ts';
 import { CALLED } from '../mile/trades.ts';
-import { CITY_DISTRICTS, CITY_HALF, landAt, TILE, TILES, type DistrictId } from './districts.ts';
-import { avenues, streetsIn, tileAt } from './tile.ts';
+import { CITY_DISTRICTS, CITY_HALF, districtAt, districtsOn, landAt, TILE, TILES, type DistrictId } from './districts.ts';
+import { riverAt } from './rivers.ts';
+import { avenues, streetsIn, tileAt } from './streets.ts';
 
 /** What streets and places are called outside the square mile. docs/WORLD.md, Names, says how. */
 type Way = 'ns' | 'ew';
@@ -57,16 +58,34 @@ function called(i: number, j: number, id: DistrictId, way: Way, k: number, list:
   return { en: `${en} ${small ? 'Lane' : 'Street'}`, ja: `${ja}${small ? '小路' : '通り'}` };
 }
 
+/** Another name for a small street, so many further in the list. */
+function another({ en, ja }: Name, by: number): Name {
+  const [kind, tail] = en.endsWith('Lane') ? ['Lane', '小路'] : ['Street', '通り'], at = SMALL.findIndex((s) => en === `${s[0]} ${kind}` && ja === `${s[1]}${tail}`);
+  const [a, b] = SMALL[(Math.max(0, at) + by * 7) % SMALL.length];
+  return { en: `${a} ${kind}`, ja: `${b}${tail}` };
+}
+
 /** Every street of a tile with its name. Nothing where the square mile or the sea is. */
-export type Called = { way: Way; street: Street; name: Name; edge: boolean };
+export type Called = { way: Way; street: Street; name: Name; edge: boolean; /** The part of the city it belongs to, where several share the tile. An avenue belongs to all of them. */ of?: DistrictId };
 const known = new Map<number, readonly Called[]>();
 export function streetsOf(i: number, j: number): readonly Called[] {
-  const id = landAt(i, j);
-  if (id === 'sea' || id === 'mile') return [];
+  const land = landAt(i, j);
+  if (land === 'sea' || land === 'mile') return [];
   const key = j * TILES + i, had = known.get(key);
   if (had) return had;
-  const { ns, ew } = streetsIn(i, j, id);
-  const list = ([['ns', ns], ['ew', ew]] as const).flatMap(([way, list]) => list.map((street, k) => ({ way, street, name: called(i, j, id, way, k, list), edge: k === 0 || k === list.length - 1 })));
+  const all = districtsOn(i, j), taken = new Set<string>();
+  const list = all.flatMap((id, n) => {
+    const { ns, ew } = streetsIn(i, j, id);
+    return ([['ns', ns], ['ew', ew]] as const).flatMap(([way, list]) => list.flatMap((street, k): Called[] => {
+      const edge = k === 0 || k === list.length - 1;
+      if (edge && n > 0) return [];
+      let name = called(i, j, id, way, k, list);
+      // On the other side of the river some other street may have that name already.
+      for (let t = 1; taken.has(name.en) && !edge; t++) name = another(name, t);
+      taken.add(name.en);
+      return [{ way, street, name, edge, ...(all.length > 1 && !edge ? { of: id } : {}) }];
+    }));
+  });
   known.set(key, list);
   return list;
 }
@@ -75,7 +94,7 @@ export function streetsOf(i: number, j: number): readonly Called[] {
 export function cityStreet(x: number, z: number): { way: Way; street: Street; name: Name } {
   const [i, j] = tileAt(x, z);
   if (Math.max(Math.abs(x), Math.abs(z)) > CITY_HALF + 12) return { way: 'ns', street: avenues()[0][i], name: HARBOR };
-  const list = streetsOf(i, j);
+  const own = streetsOf(i, j), side = own.length ? districtAt(x, z) : null, list = own.filter((s) => !s.of || s.of === side);
   if (!list.length) {
     if (landAt(i, j) === 'sea') return { way: 'ns', street: avenues()[0][i], name: HARBOR };
     const { way, street } = streetAt(x, z);
@@ -89,7 +108,7 @@ export const HARBOR: Name = { en: 'The Harbor', ja: '港' };
 /** The part of the city that a place belongs to. */
 export function partAt(x: number, z: number): Name {
   const id = Math.max(Math.abs(x), Math.abs(z)) > CITY_HALF ? 'sea' : landAt(...tileAt(x, z));
-  return id === 'sea' ? HARBOR : id === 'mile' ? districtAt(x, z) : CITY_DISTRICTS[id];
+  return id === 'sea' ? HARBOR : id === 'mile' ? quarterAt(x, z) : riverAt(x, z) ?? CITY_DISTRICTS[districtAt(x, z)];
 }
 
 /** A house number and a street. It counts up to the east and to the north, and odd ones are on the north and the west side. */

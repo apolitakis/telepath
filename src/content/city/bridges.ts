@@ -89,9 +89,9 @@ export const cutGround = (r: Riverside, mine: (x: number, z: number) => boolean,
   r.open.flatMap((o) => { const m = meet(o, at); return m ? inland(m, r.water, y0, y1, skin) : []; }).filter((b) => mine(...midOf(b)));
 
 /** The largest part of a rectangle that is left beside the water, if one is worth building on. */
-export function beside([x0, z0, x1, z1]: Rect, least: number, mine: (x: number, z: number) => boolean): { at: Rect; side: 0 | 1 | 2 | 3 | -1 } | null {
+export function beside([x0, z0, x1, z1]: Rect, least: number, mine: (x: number, z: number) => boolean, taken: (r: Rect) => boolean): { at: Rect; side: 0 | 1 | 2 | 3 | -1 } | null {
   const free = (r: Rect): boolean => {
-    if (!mine((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)) return false;
+    if (!mine((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) || taken(r)) return false;
     const [w, l] = [r[2] - r[0], r[3] - r[1]], [nx, nz] = [Math.max(1, Math.ceil(w / 4)), Math.max(1, Math.ceil(l / 4))];
     for (let a = 0; a <= nx; a++) for (let b = 0; b <= nz; b++) if (quayside(r[0] + (w * a) / nx, r[1] + (l * b) / nz) < 0.7) return false;
     return true;
@@ -127,6 +127,17 @@ export function stretches(from: number, to: number, spot: (a: number) => readonl
     [was, last] = [now, a];
   }
   if (start !== null && to - start > 0.01) out.push([start, to]);
+  return out;
+}
+
+/** What is left of a bridge's edge where another bridge meets it. */
+function apart(whole: [number, number], way: 'ns' | 'ew', edge: number, crossings: readonly Crossing[]): [number, number][] {
+  let out = [whole];
+  for (const { way: other, at: [x0, z0, x1, z1] } of crossings) {
+    const [e0, e1, a, b] = way === 'ns' ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
+    if (other === way || edge < e0 - 1 || edge > e1 + 1) continue;
+    out = out.flatMap(([p, q]): [number, number][] => (b < p || a > q ? [[p, q]] : ([[p, a], [b, q]] as [number, number][]).filter(([c, d]) => d - c > 1)));
+  }
   return out;
 }
 
@@ -188,9 +199,9 @@ export function banks(out: Draft, r: Riverside, at: Rect, rnd: () => number, dis
         const [cx, cz] = put(walk / 2);
         if (within(cx, cz, kept, 3.5) || cx < x0 || cx > x1 || cz < z0 || cz > z1 || shore(...put(1.2)) < 0.8) continue;
         const look = Math.round((Math.atan2(-nx, -nz) * 180) / Math.PI), what = Math.round(next / 7) % 3, plain = districtOf(cx, cz) === 'works';
-        if (what === 0) { const [lx, lz] = put(0.95); lamps.push({ x: lx, z: lz, turn: look + 180, color: river.lamp }); }
+        if (what === 0) { const [lx, lz] = put(0.62); lamps.push({ x: lx, z: lz, turn: look + 180, color: river.lamp }); }
         else if (what === 1 && !plain && rnd() < 0.85) { const [tx, tz] = put(walk - 1); props.push({ file: 'tree', at: [tx, 0, tz], turn: Math.floor(rnd() * 360), size: 0.85 + rnd() * 0.5 }); }
-        else if (what === 2 && rnd() < 0.55) { const [sx, sz] = put(walk > 4 ? 1.9 : 1.1); props.push({ file: plain ? 'bollard' : 'bench', at: [sx, 0, sz], turn: look }); }
+        else if (what === 2 && rnd() < 0.55) { const [sx, sz] = put(plain ? 0.6 : walk - 0.6); props.push({ file: plain ? 'bollard' : 'bench', at: [sx, 0, sz], turn: look }); }
       }
     }
   }
@@ -202,7 +213,7 @@ export function banks(out: Draft, r: Riverside, at: Rect, rnd: () => number, dis
     for (const side of sides) {
       const [k0, k1] = side < 0 ? [s.at - s.line, s.at - s.road] : [s.at + s.road, s.at + s.line], edge = s.at + side * s.line;
       ground.push(long(k0, k1, from, to, -0.5, 0, 'paving'));
-      for (const [a, b] of stretches(from, to, (v) => spot(v, side * (s.line + 0.2)), true)) {
+      for (const [a, b] of stretches(from, to, (v) => spot(v, side * (s.line + 0.2)), true).flatMap((r) => apart(r, way, edge, crossings))) {
         ground.push(long(Math.min(edge, edge + side * 0.3), Math.max(edge, edge + side * 0.3), a - 0.4, b + 0.4, UNDER, 0.16, 'trim'));
         const [p, q] = [spot(a - 0.3, side * (s.line + 0.15)), spot(b + 0.3, side * (s.line + 0.15))];
         railing(ground, p[0], p[1], q[0], q[1], 0.16);

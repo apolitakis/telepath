@@ -397,9 +397,9 @@ function lay(): Mile {
 }
 
 /** What a plan has before anybody lives there. */
-export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[]; cars: Cars; /** What else stands there, for cars to keep off, and its walls. */ hulls?: readonly (readonly [x0: number, z0: number, x1: number, z1: number, top: number])[]; walled?: readonly Box[]; spans?: readonly Box[] }
+export interface Draft { ns: readonly Street[]; ew: readonly Street[]; blocks: readonly Rect[]; houses: House[]; open: readonly Open[]; ground: Box[]; lamps: Lamp[]; props: Prop[]; cars: Cars; /** What else stands there, for cars to keep off, and its walls. */ hulls?: readonly (readonly [x0: number, z0: number, x1: number, z1: number, top: number])[]; walled?: readonly Box[]; spans?: readonly Box[]; /** Whether a place leaves room for a way that has to stay open. */ free?: (x: number, z: number, room: number) => boolean }
 /** Fills alleys and empty lots, and puts up everything one can bump into. */
-export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [], walled = [], spans = [], ...furniture }: Draft): Mile {
+export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [], walled = [], spans = [], free, ...furniture }: Draft): Mile {
   // Alleys collect what nobody wants to see from the street.
   for (const h of houses) {
     const r = dice(h.seed * 17 + 5);
@@ -409,7 +409,8 @@ export function finish({ ns, ew, blocks, houses, open, ground, cars, hulls = [],
       for (let a = 4 + r() * 8; a < long - 3; a += 7 + r() * 16) {
         const file = stands(h.district ?? LIKE[h.quarter], 'alley', r()), { house, turned } = itemOf(file);
         const [ox, oz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][i].map((k) => k * house);
-        furniture.props.push({ file, at: i % 2 ? [x + ox, 0, z + a] : [x + a, 0, z + oz], turn: turned ? turn + 180 : turn });
+        const at: Prop['at'] = i % 2 ? [x + ox, 0, z + a] : [x + a, 0, z + oz];
+        if (!free || free(at[0], at[2], 1)) furniture.props.push({ file, at, turn: turned ? turn + 180 : turn });
       }
     });
   }

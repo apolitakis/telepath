@@ -1,5 +1,5 @@
 import { BoxGeometry, DataTexture, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, PlaneGeometry, RedFormat, ShaderMaterial, Sphere, Vector3, type IUniform, type WebGLRenderer } from 'three';
-import { CITY_HALF, landAt, TILE, TILES, type DistrictId } from '../content/city/index.ts';
+import { CITY_HALF, districtAt, landAt, TILE, TILES, type DistrictId } from '../content/city/index.ts';
 import type { Mile } from '../content/mile/index.ts';
 import { base, ROOMS } from '../lab/art/grow/glass.ts';
 import { rainOf } from './signage.ts';
@@ -150,8 +150,9 @@ export class FarCity {
     let r = this.regions.get(key);
     if (!r) this.regions.set(key, (r = this.region(key)));
     if (r.many + boxes.length > r.room) this.grow(r, r.many + boxes.length);
-    const from = r.many, { walls, awake, offices, neon } = WALLS[id];
+    const from = r.many, several = id !== 'mile' && plan.parts;
     boxes.forEach((b, n) => {
+      const { walls, awake, offices, neon } = WALLS[several ? districtAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) : id];
       const seed = Math.abs(Math.round(b.x0 * 7 + b.z0 * 13)) % 997, pick = (seed * 31) % 101 / 101;
       const wall = walls[seed % walls.length], tall = b.y1 > 45;
       r.at.set([(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.x1 - b.x0, b.z1 - b.z0], (from + n) * 4);

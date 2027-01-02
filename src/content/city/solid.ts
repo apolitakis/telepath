@@ -1,7 +1,8 @@
 import type { Box } from '../shape.ts';
 import { box } from '../shape.ts';
 import { CITY_HALF, landAt, TILES } from './districts.ts';
-import { rectOf, tile, tileAt } from './tile.ts';
+import { rectOf, tileAt } from './streets.ts';
+import { tile } from './tile.ts';
 
 /** How far and how high one can fly. Past the harbor there is only smog. */
 export const CITY_AIR = { x0: -CITY_HALF - 300, z0: -CITY_HALF - 300, x1: CITY_HALF + 300, z1: CITY_HALF + 300, top: 400 } as const;

@@ -1,6 +1,6 @@
 import type { Lane } from '../area.ts';
 import { CITY_HALF, landAt, TILE, TILES } from './districts.ts';
-import { avenues } from './tile.ts';
+import { avenues } from './streets.ts';
 
 /** How long a stretch of an avenue is before its cars begin again. The one you see is always the one around you. */
 const STRETCH = 1500;

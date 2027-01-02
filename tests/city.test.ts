@@ -8,10 +8,10 @@ import { Space } from '../src/sim/solid.ts';
 const some = [[5, 1], [13, 1], [20, 9], [12, 6], [4, 12], [6, 17], [11, 20], [10, 9], [5, 6]] as const;
 
 describe('the city around the mile', () => {
-  it('has 25 square miles of land and nine parts', () => {
+  it('has 25 square miles of land and eleven parts', () => {
     expect(LAND).toBeGreaterThan(25);
     const parts = new Set(Array.from({ length: TILES * TILES }, (_, k) => landAt(k % TILES, Math.floor(k / TILES))));
-    expect(parts.size).toBe(11);
+    expect(parts.size).toBe(13);
   });
   it('makes a tile the same way every time', () => {
     for (const [i, j] of some) {

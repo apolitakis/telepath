@@ -1,4 +1,4 @@
-import { Group, Mesh, type Frustum, type ShaderMaterial, type Vector3, type WebGLRenderer } from 'three';
+import { Group, type BufferGeometry, type Frustum, type Mesh, type ShaderMaterial, type Vector3, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { landAt, rectOf, tile, TILE, tileAt, TILES } from '../content/city/index.ts';
 import { shopsIn, signsIn, type Mile } from '../content/mile/index.ts';
@@ -20,7 +20,7 @@ const AT_ONCE = 120;
 /** So many far tiles are put into the picture of the light together. */
 const BATCH = 20;
 
-interface Near { i: number; j: number; ground: Ground | null; undo: (() => void)[] }
+interface Near { i: number; j: number; ground: Ground[]; undo: (() => void)[] }
 
 /**
  * The city comes and goes with you. Around you its tiles stand as they are, built a few milliseconds every frame, the nearest first. Everything
@@ -53,8 +53,8 @@ export class CityStream {
   readonly ground = (x: number, z: number): readonly Ground[] => {
     const out: Ground[] = Math.max(Math.abs(x), Math.abs(z)) < TILE * 2 + 10 ? [this.own] : [];
     for (const [dx, dz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) {
-      const [i, j] = tileAt(x + dx, z + dz), g = this.near.get(j * TILES + i)?.ground;
-      if (g && !out.includes(g)) out.push(g);
+      const [i, j] = tileAt(x + dx, z + dz);
+      for (const g of this.near.get(j * TILES + i)?.ground ?? []) if (!out.includes(g)) out.push(g);
     }
     return out;
   };
@@ -140,7 +140,7 @@ export class CityStream {
   }
 
   private come(i: number, j: number): { near: Near; steps: Generator<void, void> } {
-    const near: Near = { i, j, ground: null, undo: [] };
+    const near: Near = { i, j, ground: [], undo: [] };
     this.near.set(j * TILES + i, near);
     return { near, steps: this.build(near) };
   }
@@ -156,22 +156,28 @@ export class CityStream {
     yield;
     const many = yield* signageIn(this.renderer, signs);
     yield;
-    const ground = mileGround(plan, this.area);
-    yield;
+    // Each side of a river has streets of its own, and so a ground of its own.
+    const ground: Mesh<BufferGeometry, ShaderMaterial>[] = [];
+    for (const part of plan.parts ?? [plan]) {
+      ground.push(mileGround(part, this.area));
+      yield;
+    }
     const towers = plan.houses.flatMap((h): Tower[] => (h.tower ? [{ x: h.tower.x, z: h.tower.z, wide: h.tower.w, deep: h.tower.d, high: h.tower.h, seed: h.tower.seed, y: h.tower.y, plan: h.tower.plan, detail: 1 }] : []));
     const walls = yield* city.add(towers, plan.houses);
     undo.push(walls);
     undo.push(yield* streets.add(plan), this.parts.traffic.add(plan.landed));
-    this.group.add(ground, many.object);
+    this.group.add(...ground, many.object);
     this.signs.add(many.update);
     undo.push(light.add(plan, many.lamps), () => {
-      this.group.remove(ground, many.object);
-      ground.geometry.dispose();
-      (ground.material as ShaderMaterial).dispose();
+      this.group.remove(...ground, many.object);
+      for (const g of ground) {
+        g.geometry.dispose();
+        g.material.dispose();
+      }
       this.signs.delete(many.update);
       many.dispose();
     });
-    near.ground = ground.userData.ground as Ground;
+    near.ground = ground.map((g) => g.userData.ground as Ground);
     far.show(i, j, false);
   }
 

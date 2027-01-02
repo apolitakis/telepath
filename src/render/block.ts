@@ -89,7 +89,7 @@ export function blockMesh({ boxes, sheet: light }: Area): Mesh<BufferGeometry, S
 }
 
 /** The ground of the square mile. Its light comes from the picture in mile-light.ts, so it needs no place in a light map. */
-export function mileGround({ ground, ns, ew }: Mile, area: Area): Mesh<BufferGeometry, ShaderMaterial> {
+export function mileGround({ ground, ns, ew }: Pick<Mile, 'ground' | 'ns' | 'ew'>, area: Area): Mesh<BufferGeometry, ShaderMaterial> {
   const mesh = blockMesh({ ...area, boxes: ground, sheet: { density: 0, width: 4096, most: 1, deep: false, between: 1e9 } });
   mesh.material.dispose();
   mesh.material = nightBlock(VERTEX, lamps, { ...area, id: 'mile', rooms: [NOWHERE] }, true);

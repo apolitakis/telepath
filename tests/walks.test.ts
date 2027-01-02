@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { DISTRICT, DISTRICT_DOORS, DISTRICT_SITUATIONS, DISTRICT_START, farBoxes, KINDS, MILE_AIR, mileHulls, mileWalks, RESPONSE } from '../src/content/index.ts';
-import { CITY_AIR, cityThrong, cityTiles, cityWalks, landAt, rectOf, tileAt, TILES } from '../src/content/city/index.ts';
+import { CITY_AIR, cityThrong, cityTiles, cityWalks, landAt, rectOf, riversIn, tileAt, TILES } from '../src/content/city/index.ts';
 import { mile } from '../src/content/mile/index.ts';
 import { want } from '../src/sim/alarm.ts';
 import { Space } from '../src/sim/solid.ts';
@@ -56,9 +56,10 @@ test('wherever you are, people walk the streets around you', () => {
 const everywhere: Place = { ...place, air: CITY_AIR, tiles: cityTiles, walksAt: cityWalks };
 test('the sidewalks of every part of the city can be walked too, and hang together', () => {
   const space = new Space(DISTRICT, DISTRICT_DOORS, farBoxes(), cityTiles);
-  const out = new Ways(space, -1, -1, 1, 1, 0.02, 0.01, { spots: [], links: [] });
-  for (let j = 0; j < TILES; j++) for (let i = j % 4; i < TILES; i += 4) {
-    if (landAt(i, j) === 'sea' || landAt(i, j) === 'mile') continue;
+  const out = new Ways(space, -1, -1, 1, 1, 0.02, 0.01, { spots: [], links: [] }), closed: string[] = [];
+  for (let j = 0; j < TILES; j++) for (let i = 0; i < TILES; i++) {
+    // Every tile with a river, and one in four of the others.
+    if (landAt(i, j) === 'sea' || landAt(i, j) === 'mile' || (i % 4 !== j % 4 && !riversIn(rectOf(i, j)).length)) continue;
     const [x0, z0, x1, z1] = rectOf(i, j), name = `${landAt(i, j)} ${i} ${j}`;
     const { spots, links } = cityWalks((x0 + x1) / 2, (z0 + z1) / 2);
     space.move((x0 + x1) / 2, (z0 + z1) / 2);
@@ -69,12 +70,13 @@ test('the sidewalks of every part of the city can be walked too, and hang togeth
       const at = (k: number): typeof p => ({ x: p.x + ((q.x - p.x) * k) / n, y: 0, z: p.z + ((q.z - p.z) * k) / n });
       return Array.from({ length: n }, (_, k) => out.open(at(k), at(k + 1))).includes(false);
     }).map(([a, b]) => `${spots[a].x.toFixed(1)},${spots[a].z.toFixed(1)} to ${spots[b].x.toFixed(1)},${spots[b].z.toFixed(1)}`);
-    expect(shut, name).toEqual([]);
+    closed.push(...shut.map((s) => `${name}: ${s}`));
     const next = spots.map((): number[] => []), met = new Set([0]), open = [0];
     for (const [a, b] of links) { next[a].push(b); next[b].push(a); }
     while (open.length) for (const k of next[open.pop()!]) if (!met.has(k)) { met.add(k); open.push(k); }
     expect(met.size, name).toBe(spots.length);
   }
+  expect(closed.slice(0, 20), `${closed.length} in all`).toEqual([]);
 });
 
 test('people walk around you far outside the mile, and on the ground', () => {

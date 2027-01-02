@@ -357,7 +357,7 @@ One line each: what was decided, why, and how to undo it. Newest first.
 - **One light in the tree, two lanterns, three paper ones,** and the rest stays dark. It's the quiet corner between the market and the street
 - **The robot rakes the gravel at night.** You can walk over it. A day when its rows really get disturbed would be nice, and would need gravel that remembers feet. Undo in `STANDS`, `src/content/block.ts`
 - **The terrace beside the noodle bar is where the evening goes on.** Three tables stood in the dark there. Now it has a bar, a drum kit with amplifiers, a street musician's things, and bulbs and red lanterns on three cords. All of it was already made for the crossing, so it cost the private page nothing. The window to the kitchen stays free, since it's a way in
-- **The noodle kitchen has things on its walls:** orders over the window, bottles, two fans, cloth in both doors, and a fridge, another shelf and vegetables below
+- **The noodle kitchen has things on its walls:** orders over the window, bottles, two fans, and a fridge, another shelf and vegetables below
 - **Models are packed in steps of an eighth of a millimeter, not a sixteenth.** The garden put the page 2.4 MB over its limit, and this made room without taking anything away. Hands and guns keep the fine steps, since they're held up close
 
 ## 2 January 2027: a limit for video memory

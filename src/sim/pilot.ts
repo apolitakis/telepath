@@ -92,7 +92,10 @@ function fly(space: Space, { run, p }: Pick<Pilot, 'run' | 'p'>): InputFrame {
   }
   // No way down through a roof.
   if (!ahead && far > 12 && dy < 0 && p.y - space.floor(p.x, p.y + 0.1, p.z, p.r) < 2.5) pitch = Math.max(pitch, 0.08);
-  const boosts = p.lift > 0.12 && off < 0.5 && (l > 9 || run.at === gates.length - 1);
+  // Where this way goes by the gate: no boost for a narrow one that it would miss.
+  const until = Math.max(0, (p.vx * (g.x - ex) + p.vy * (g.y - ey) + p.vz * (g.z - ez)) / Math.max(1, speed * speed));
+  const misses = !g.flees && g.r < 5 && far < speed * 1.1 && length3(ex + p.vx * until - g.x, ey + p.vy * until - g.y, ez + p.vz * until - g.z) > g.r * 1.3;
+  const boosts = p.lift > 0.12 && off < 0.5 && !misses && (l > 9 || run.at === gates.length - 1);
   return { moveX: 0, moveY: off > 1.5 ? 40 : 127, yaw: turnTo(p.yaw, yaw, TURN), pitch: turnTo(p.pitch, pitch, TURN), buttons: boosts ? BUTTON.sprint : 0 };
 }
 function turnTo(from: number, to: number, rate: number): number {

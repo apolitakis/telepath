@@ -33,7 +33,7 @@ function wall(b: Builder, r: Run): void {
     for (let i = 0; i <= many; i++) {
       const x = i * m;
       if (x < corner - 0.1 || x > long - corner + 0.1) continue;
-      rib(kit, Math.max(0, x - pier / 2), y0, Math.min(long, x + pier / 2), y1 + 0.5, 0.25);
+      (long < 8 ? pane : rib)(kit, Math.max(0, x - pier / 2), y0, Math.min(long, x + pier / 2), y1 + 0.5, 0.25);
     }
     rib(kit, 0, y1 - 0.5, long, y1 + 0.2, 0.3);
     // The base is clad in black granite.
@@ -49,9 +49,9 @@ function frieze(kit: Kit, long: number): void {
   rib(kit, 0, FRIEZE - 5, long, FRIEZE, 0.34);
   for (let x = 2.6; x < long - 2; x += 5.2) {
     kit.use('polymer', WHITE);
-    kit.put(x, FRIEZE - 2.8, 0.36, 0, () => kit.spin([[1.7, 0], [1.7, 0.08], [1.25, 0.1]], 0, 0, 0, 14), 90);
+    kit.put(x, FRIEZE - 2.8, 0.36, 0, () => kit.spin([[1.7, 0], [1.7, 0.08], [1.25, 0.1]], 0, 0, 0, 8), 90);
     kit.use('zinc', STEEL, { metal: 1, rough: 0.3 });
-    kit.put(x, FRIEZE - 2.8, 0.44, 0, () => kit.spin([[0.75, 0], [0.5, 0.18], [0.05, 0.25]], 0, 0, 0, 10), 90);
+    kit.put(x, FRIEZE - 2.8, 0.44, 0, () => kit.spin([[0.75, 0], [0.5, 0.18], [0.05, 0.25]], 0, 0, 0, 6), 90);
     kit.use('polymer', WHITE);
     for (const s of [-1, 1]) kit.box(x + s * 1.9, FRIEZE - 1.3, 0.3, x + s * 2.55, FRIEZE - 1, 0.42, 0);
   }
@@ -71,21 +71,21 @@ function eagle(kit: Kit): void {
 /** The seven arches of the crown on all four sides, and the needle. The far one has fewer points along its curves. */
 const LEVELS: [half: number, y: number, high: number][] = [[11.2, 224, 14], [9.7, 235, 13], [8.2, 245, 12], [6.7, 254, 11], [5.2, 262, 10], [3.8, 269, 9], [2.5, 275, 8]];
 function crownOf(kit: Kit, fine: boolean): void {
-  const steps = fine ? 20 : 8;
+  const steps = fine ? 10 : 8;
   for (let k = 0; k < LEVELS.length; k++) {
     const [half, y, high] = LEVELS[k];
     for (let face = 0; face < 4; face++) kit.put(CX, 0, CZ, face * 90, () => {
       // A parabola from corner to corner, its face out at `half`, its back running in to the middle.
       const at = (i: number, z: number): [number, number, number] => { const t = (i / steps) * 2 - 1; return [t * half, y + high * (1 - t * t) ** 0.6, z]; };
-      kit.use('zinc', STEEL, { metal: 0.9, rough: 0.28, glow: 0.07 });
+      kit.use('polymer', 0xb9c0c6, { metal: 0.15, rough: 0.5, glow: 0.12 });
       for (let i = 0; i < steps; i++) {
         flat(kit, [[at(i, half)[0], y - 1, half], [at(i + 1, half)[0], y - 1, half], at(i + 1, half), at(i, half)], [0, y, 0]);
-        kit.use('zinc', 0x9aa0a6, { metal: 0.9, rough: 0.4 });
+        kit.use('polymer', 0x939aa2, { metal: 0.3, rough: 0.5 });
         flat(kit, [at(i, half), at(i + 1, half), at(i + 1, 0), at(i, 0)], [0, y - 20, half / 2]);
-        kit.use('zinc', STEEL, { metal: 0.9, rough: 0.28, glow: 0.07 });
+        kit.use('polymer', 0xb9c0c6, { metal: 0.15, rough: 0.5, glow: 0.12 });
       }
       // The rim of the arch catches the light.
-      if (fine) kit.tube(Array.from({ length: steps + 1 }, (_, i) => at(i, half + 0.08)), 0.18, 4, 0, false);
+      if (fine) kit.tube(Array.from({ length: steps + 1 }, (_, i) => at(i, half + 0.08)), 0.18, 3, 0, false);
       // Triangular windows around the sunburst.
       const many = k < 2 ? 9 : k < 5 ? 7 : 5;
       kit.use('enamel', 0x8a8266, { glow: 2.2, rough: 0.2 });

@@ -39,16 +39,16 @@ function front(kit: Kit): void {
     kit.use('zinc', 0x2b302c, { metal: 0.8, rough: 0.5 });
     for (let i = -2; i <= 2; i++) box(x + i * 2 - 0.1, foot, 0.2, x + i * 2 + 0.1, spring + Math.sqrt(r * r - 4 * i * i) - 0.1, 0.42, 0);
     for (let y = foot + 2.6; y <= spring; y += 2.6) box(x - r, y, 0.2, x + r, y + 0.14, 0.38, 0);
-    kit.tube(Array.from({ length: 15 }, (_, k): [number, number, number] => [x + (round(k)[0] - x) * 0.55, spring + (round(k)[1] - spring) * 0.55, 0.35]), 0.12, 4, 0, false);
+    kit.tube(Array.from({ length: 15 }, (_, k): [number, number, number] => [x + (round(k)[0] - x) * 0.55, spring + (round(k)[1] - spring) * 0.55, 0.35]), 0.12, 3, 0, false);
     // The stone around the arch and its keystone.
     kit.use('polymer', STONE);
-    kit.tube(Array.from({ length: 15 }, (_, k): [number, number, number] => [...round(k), 0.4]), 0.55, 6, 0, false);
+    kit.tube(Array.from({ length: 15 }, (_, k): [number, number, number] => [...round(k), 0.4]), 0.55, 4, 0, false);
     box(x - 0.8, spring + r - 0.4, 0.3, x + 0.8, spring + r + 1.6, 1.25, 0.15);
   }
   // Pairs of fluted columns between the windows.
   for (const c of [-25.5, -8.5, 8.5, 25.5]) for (const x of [c - 1.35, c + 1.35]) {
     kit.use('polymer', 0xab9f85);
-    kit.spin([[1.25, 0], [1.25, 0.5], [1, 0.9], [1.02, 6], [0.84, 16.4], [1.15, 17.1], [1.2, 17.5]], x, 9.2, 1.5, 12);
+    kit.spin([[1.25, 0], [1.25, 0.5], [1, 0.9], [1.02, 6], [0.84, 16.4], [1.15, 17.1], [1.2, 17.5]], x, 9.2, 1.5, 8);
     box(x - 1.25, 26.6, 0.2, x + 1.25, 27.2, 2.75, 0);
   }
   // The wings at both ends.

@@ -15,13 +15,13 @@ function wall(b: Builder, r: Run): void {
   const lit = y0 >= 250 || y1 > 300;
   if (b.far) onWall(b.kit, r.a, r.b, () => {
     const kit = b.kit;
+    // Spandrels of dark metal between the windows of one floor and the next, each floor in one piece behind the piers.
+    kit.use('enamel', DARK, { metal: 0.5, rough: 0.7 });
+    for (let j = 0; j < floors; j++) pane(kit, 0, foot + j * f, long, foot + j * f + f * 0.34, 0.05);
     for (let i = 0; i < many; i++) {
       const x0 = i * m + pier / 2, x1 = (i + 1) * m - pier / 2;
-      // Spandrels of dark metal between the windows of one floor and the next.
-      kit.use('enamel', DARK, { metal: 0.5, rough: 0.7 });
-      for (let j = 0; j < floors; j++) pane(kit, x0, foot + j * f, x1, foot + j * f + f * 0.34, 0.05);
       kit.use('zinc', STEEL, { metal: 0.9, rough: 0.3, glow: lit ? 0.25 : 0 });
-      for (const k of m > 4 ? [1, 2] : [1]) { const x = x0 + ((x1 - x0) * k) / (m > 4 ? 3 : 2); rib(kit, x - 0.07, foot, x + 0.07, y1 - 0.5, 0.16); }
+      for (const k of m > 4 ? [1, 2] : [1]) { const x = x0 + ((x1 - x0) * k) / (m > 4 ? 3 : 2); pane(kit, x - 0.07, foot, x + 0.07, y1 - 0.5, 0.16); }
     }
     kit.use('polymer', STONE, { glow: lit ? (y0 >= 288 ? 1.1 : 0.55) : 0 });
     for (let i = 0; i <= many; i++) rib(kit, Math.max(0, i * m - pier / 2), base ? 0 : y0, Math.min(long, i * m + pier / 2), y1 + (i > 0 && i < many ? 0.9 : 0.4), 0.32);

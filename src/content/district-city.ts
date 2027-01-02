@@ -1,5 +1,5 @@
 import type { Area, AreaRoom, Lane } from './area.ts';
-import { AW, BOOTHS, BULB_CORDS, CORDS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, FARM, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, RACK, ROAD, SHELTERS, SIGNALS, STOOD, TRADES, TREES, WALK } from './district.ts';
+import { AW, BOOTHS, BULB_CORDS, CORDS, CW, DECK_TOP, DEEP, DISTRICT, DISTRICT_DOORS, DISTRICT_STALLS, EATING, EDGE, FARM, FLEA, GATES, HALL, HALL_ROOF, LAMPS, LEVELS, placed, PODIUM, RACK, ROAD, SHELTERS, SIGNALS, STOOD, TOROS, TRADES, TREES, WALK } from './district.ts';
 import { SKY, SKY_SHINES, SKY_VENTS, SKYDECK } from './skydeck.ts';
 import { INDOORS, type Prop, type Shine, type Tower, type Wear } from './night.ts';
 
@@ -130,6 +130,7 @@ const SHINES: readonly Shine[] = [
   { at: [-3.67, WALK + 1.53, 9.78], size: [0.24, 0.34], way: 180, color: 0xffb060, power: 16, both: true, kind: 'lamp', own: true }, { at: [-11.55, WALK + 0.84, 17.18], size: [0.44, 0.3], way: 180, color: 0xffb060, power: 4, kind: 'box', own: true },
   { ...lamp(11.55, WALK + 2.8, 9.55, 0xdfeaff, 16, 0.3, 0.3), own: true }, { at: [-9.6, WALK + 1.33, -9.96], size: [1, 0.3], way: 0, color: 0xbcd8ff, power: 2.5, kind: 'box', own: true },
   // Noodles: a lamp over every table, lanterns in front, a fridge, a machine for tickets and a small TV.
+  ...TOROS.map(([x, z]): Shine => ({ at: [x, 1.94, z + 0.19], size: [0.17, 0.2], way: 0, color: 0xffb060, power: 34, both: true, kind: 'lamp', own: true })),
   // Bulbs and lanterns over the dry square and the camp on the roof, and lamps among the tomatoes.
   ...BULB_CORDS.flatMap((c) => c.bulbs).filter((b) => b.main).map(({ at: [x, y, z] }): Shine => ({ at: [x, y - 0.12, z], size: [0.4, 0.4], way: 'down', color: 0xffb46a, power: 70, kind: 'lamp', own: true })),
   ...BULB_CORDS.flatMap((c) => c.bulbs).filter((b) => b.red).map(({ at: [x, y, z] }): Shine => ({ at: [x, y - 0.5, z], size: [0.28, 0.46], way: 180, color: 0xff4a24, power: 9, both: true, kind: 'lamp', own: true })),
@@ -147,7 +148,7 @@ const SHINES: readonly Shine[] = [
   { at: [17.05, WALK + 1.28, -12.48], size: [1.4, 0.34], way: 180, color: 0xffe0c0, power: 2.4, kind: 'box', own: true },
   // Six trades in the mall, each in its own light, and its name in neon over the door.
   ...NAMES.map(([x, y, color]): Shine => ({ at: [x, y, 44.7], size: [4.6, 0.56], way: 180, color, power: 4.5, kind: 'box', own: true })),
-  ...TRADES.map(([file, y, x, z, turn]): Shine => {
+  ...[...TRADES, ...FLEA].map(([file, y, x, z, turn]): Shine => {
     const [u, v] = placed(x, z, turn, 0, file === 'fishtank' ? 0.6 : 0.48);
     const [high, tall, wide, color, power] = ({ lampwall: [1.15, 1.8, 1.5, 0xffc07a, 3.4], sweets: [1.15, 1.8, 1.5, 0xffe2d4, 2.6], hatwall: [1.15, 1.8, 1.5, 0xffecd2, 2.4], tvwall: [1.15, 1.8, 1.5, 0xa9c4ff, 2.6], fishtank: [1.12, 0.6, 1.4, 0x5fb8ff, 3.4], records: [0.9, 0.1, 1, 0xffc890, 0.6] } as Record<string, [number, number, number, number, number]>)[file];
     return { at: [u, y + high, v], size: [wide, tall], way: turn, color, power, kind: 'box', own: true };

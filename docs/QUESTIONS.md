@@ -50,3 +50,5 @@ Nothing here blocks work. Each entry has the default that was taken.
 - **Which other landmark towers go into the city?** Default: The Loop, The Crown and Floating Garden are in. The first two change the skyline and have halls that a mission could use, and the third has a hole to fly through. The other three stay on the viewer page, and a pick from Alex goes first
 - **What is the merged country called?** Default: the Pacific Union 太平洋連合. It stands on no sign yet, so it can still change for nothing
 - **Which three districts should become the finest ones?** Default: none is baked yet. Claude would begin with a corner of Kagura, a lane in Lower Town and the foot of a tower in Old Battery, about a day of work and 30 MB each
+- **Which level of Graphics Quality should a new player start on?** Default: High, as before, on every machine. On the MacBook, Performance is both sharper and faster than what the automatic softening arrives at. Claude would pick the level from the graphics chip's name at the first start
+- **Should the automatic softening shrink reflections and haze light before it shrinks the picture?** Default: no, it shrinks the picture as before

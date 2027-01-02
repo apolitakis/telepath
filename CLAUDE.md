@@ -28,6 +28,7 @@ Before any task, read `SPEC.md`, `docs/ALEX.md` and `docs/PROGRESS.md`. When the
 - **Interface:** it must not look LLM-built. One frame deep, one solid button per screen, about eight words per description, tooltips for the rest
 - **Words:** menus, tutorials and messages read like a shipped game's, plain and conventional. Alex asked for it on 1 January. Every string follows `docs/WRITING.md`, and `node tools/menus.ts` takes pictures of all pages
 - **Controls:** mouse and keyboard and a controller both work from the first build
+- **Speed:** a new option that costs frames gets an entry in `PRESETS` in `src/app/settings.ts`. What costs what, on which machine: `docs/SPEED.md`
 - **Testing:** look for bugs, not balance. Bots can't show that something is fun, so fun stays unproven until Alex has played
 
 ## Code
@@ -62,6 +63,7 @@ Run `npm install` once. `npm run check` stays under 3 minutes.
 | `node tools/lab.ts shot scan street` | The night corner in rival techniques, into `out/lab-shots`. See `docs/NIGHT.md` |
 | `python3 tools/bang/bake.py <library> <effects>` | Cuts the gun recordings again. See Guns in `docs/SOUND.md` |
 | `npm run desktop` | The built game as a Windows program, into `out/desktop`. It measures itself on a real card. See `docs/OFFLINE.md` |
+| `node tools/measure.ts` | How fast this computer draws every level of Graphics Quality, in its own Chrome. See `docs/SPEED.md` |
 | `npm run listen` | The page where Alex compares the music, in `out/listen` |
 | `npm run bake -- night --rays 40` | Light for a look, two minutes. Needed after moving a box, a sign or a lamp, changing paint or changing its dress in `src/render/dress` |
 | `python3 tools/forge/prop.py <name>` | Rebuilds a real thing from its card, in Blender's Python. The loop and how to bring it into the game are in `docs/NIGHT.md` |

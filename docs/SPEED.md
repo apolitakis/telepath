@@ -1,0 +1,84 @@
+# Speed
+
+How fast the game draws, on which machines, and what to do about it. Alex, 1 January 2027, on a MacBook: "it does actually struggle to run the game a bit in browser". The rule on detail stays: nothing is taken out for speed, it becomes a setting.
+
+## Measuring
+
+`npm run build`, then `node tools/measure.ts`. It opens the built game in the Chrome that is installed, with the machine's own graphics card, and walks through every level of Graphics Quality at seven places on the crossing and three on the plaza, at the size of the screen it is on. Three minutes, and a window is open all that time. `node tools/measure.ts 2560x1440` measures as on another screen, `--level 4` one level, `--dist` another build.
+
+- Frames come as fast as they can be drawn, so 100 frames a second means 10 ms a frame, not a screen that shows 100
+- A hidden (headless) Chrome was 40% slower on the same chip, so the window is real
+- The card's own clock (`card` in `tools/desktop/bench.js`) is wrong in Chrome on a Mac, where it is up to twice the frame. Count frames
+- Two runs differ by about 2 frames a second
+- `npm run check` runs on a Mac in a minute, in the installed Chrome and on the Mac's own chip
+- To see whether a change leaves the picture alone, take the same pictures from two builds with `?manual&seed=5`: they are the same to the last pixel when nothing changed
+
+The Windows program (`docs/OFFLINE.md`) measures the 5090, with the same places.
+
+## One frame on a MacBook Pro, M5 Pro, 3024 x 1964
+
+Measured on 1 January 2027 at commit `d138a4f`, all settings as the game starts. The graphics chip is the limit, not the processor: the other way round from the 5090, where the crossing waits for the processor.
+
+| Picture | Pixels, million | Frames a second, crossing street corner |
+|---|---|---|
+| 480 x 270 | 0.1 | 73 |
+| 1512 x 982 | 1.5 | 44 |
+| 2268 x 1473 | 3.3 | 30 |
+| 3024 x 1964, what the game starts with | 5.9 | 20 |
+
+A million pixels cost about 6 ms on the crossing and 4 ms on the plaza. The first row is the floor, 13 to 15 ms, which 16 to 23 million triangles cost whatever the picture's size.
+
+What each part costs at full size, found by switching it off alone, out of a frame of 44 to 50 ms:
+
+| Part | ms | |
+|---|---|---|
+| Towers | 10 to 12 | They fill most of the screen |
+| Crowd | 10 to 13 | Each body's corners are bent to its bones in the picture, the reflection and the shadow. Not hair, not pixels |
+| Reflections | 7 to 12 | The city drawn a second time |
+| Light in the haze and shading in corners | 6 to 11 | At half size |
+| 4x MSAA | 1 to 7 | 4 ms at 1.5x pixels |
+| Props | 0 to 5 | |
+| Shadows of what moves, smoothing after the picture | under 2 | |
+
+The game's own script takes 6 to 8.5 ms of a frame on the crossing, 2.3 ms of it walking the scene once for every pass.
+
+The automatic softening (`src/app/pace.ts`) shrinks the picture until frames come faster than 51 a second, down to 55% size. On this Mac it ends at about 40 frames a second and 55% on the crossing, and 50 and 64% on the plaza.
+
+## Graphics Quality
+
+Six levels on the Video tab, and Custom. What each sets is `PRESETS` in `src/app/settings.ts`, and an option it doesn't name is as the game starts. **A new option that costs frames gets an entry there.** High is the game as it starts, so nothing changed for anybody who doesn't choose. Measured on the M5 Pro on 2 January 2027, frames a second:
+
+| Level | What it sets | Crossing | Plaza | Made for |
+|---|---|---|---|---|
+| Ultra | Everything High, drawn 1.5x larger than the screen | 8 to 12 | 16 | Desktop cards like the RTX 5080 and 5090 |
+| High | As the game starts: every pixel of the screen, 4x MSAA | 20 to 25 | 30 to 34 | Desktop cards from about an RTX 4070 |
+| Balanced | 1.5x pixels on a dense screen, the rest as High | 30 to 34 | 46 to 56 | M4 Max, M5 Max, RTX 5060 to 5070 laptops |
+| Performance | 1.5x pixels, no MSAA, reflections, fog, props, buildings and interiors Low, haze light at quarter size | 48 to 55 | 74 to 79 | M4 Pro, M5 Pro, RTX 4060 laptops |
+| Low | 0.8x pixels, still reflections, haze light at quarter size with half the steps, less traffic and damage | 134 to 153 | 206 to 237 | MacBook Air, built-in graphics of the last years |
+| Lowest | Low without smoothing, least traffic and damage | 140 to 157 | 213 to 245 | Older laptops |
+
+Only the M5 Pro and the 5090 have been measured. The other machines are scaled from published benchmarks and are guesses.
+
+The options that came with it:
+
+- **MSAA** Off, 2x, 4x. It was always 4x
+- **Reflections** Static or Real-Time. Static leaves out the second picture of the city, and wet ground mirrors the still picture of the surroundings that windows use
+- **Volumetric Lighting** Low, Medium, High. High works the light in the haze and the shading in corners out at half the picture's size, as before. Medium at a quarter, Low at a quarter with half the steps
+
+## What was made faster without a setting
+
+| Change | Where | What it gave |
+|---|---|---|
+| A person's shadow is one draw, with a sixth of the triangles past 12 m, and nobody outside the sun's picture is drawn into it | `outlinesOf` in `src/render/real.ts`, `inSunPicture` in `light.ts` | Shadow pass at the street corner: 359 draws to 40 |
+| A far person is one draw in the picture and the reflection, in three weights by distance | `wholesOf` and `ONE` in `src/render/real.ts` | A street of the mile: 1,889 draws to 961. On the M5 Pro 6% more frames at full size, 24% at a small picture |
+
+## What is left, by what it would give
+
+1. **Lighter models in the reflection.** It draws everything at the weight of the picture, 7.6 to 11.3 million triangles, and wet ground blurs it. Needs lists of its own for props and towers, which today share one list with the picture, so each pass also draws what only the other one sees
+2. **Softening that shrinks reflections and haze light before the picture.** It changes what the game does by default, so it waits for Alex
+3. **A first start that picks the level from the name of the graphics chip.** Also a default, also waits
+4. **Walking the scene once a frame** and sending lamp lists once instead of with every draw: 3.5 to 4 ms of script. Nothing on the Mac, tried. About a third of the processor's time on the 5090
+5. **No reflection when no wet ground is in view:** looking up, dry rooms
+6. **Model data kept packed** as the files have it, 16 bits instead of 32
+7. **Steady pacing on 120 Hz screens.** At 25 ms a frame the screen alternates between two and three refreshes
+8. **Shaders built before things first appear.** The first seconds on a map have frames of 80 to 117 ms

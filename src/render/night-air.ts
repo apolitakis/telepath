@@ -1,4 +1,4 @@
-import { HalfFloatType, LinearFilter, Matrix3, NearestFilter, Vector2, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
+import { HalfFloatType, LinearFilter, Matrix3, NearestFilter, Vector2, Vector3, WebGLRenderTarget, type PerspectiveCamera, type RawShaderMaterial, type Texture, type WebGLRenderer } from 'three';
 import type { Area } from '../content/area.ts';
 import { AIR_PARS } from '../content/probes.ts';
 import { Press } from '../lab/art/grow/surfaces.ts';
@@ -18,7 +18,11 @@ export class NightAir {
   readonly relit: Relit;
   private readonly press: Press;
   private readonly eye;
-  private readonly look;
+  /** The light in the haze and the shading in corners, with half the work and with all of it. */
+  private readonly looks: RawShaderMaterial[];
+  /** The setting for Volumetric Lighting: 2 works it out at half the picture's size, 1 at a quarter, 0 at a quarter with half the steps. */
+  private level = 2;
+  private size = [0, 0];
   private readonly blur;
   private readonly rise;
   private readonly join;
@@ -35,7 +39,8 @@ export class NightAir {
       vec3 place(vec2 at, float d) { return turned * (vec3((at * 2.0 - 1.0) * lens, -1.0) * deep(d)); }
       /** The middle of a pixel of the depth, out of every second row and column. Half a picture's pixels lie right between two of them, and which one answers changes in bands over the screen, which drew stripes. */
       vec2 second(vec2 at) { vec2 many = vec2(textureSize(depth, 0)); return (floor(at * many * 0.5) * 2.0 + 0.5) / many; }`;
-    this.look = Press.shader(/* glsl */ `out vec4 o; ${place}
+    // How many looks around for the shading in corners, and how many steps through the haze.
+    const look = (taps: number, steps: number): RawShaderMaterial => Press.shader(/* glsl */ `out vec4 o; ${place}
       uniform highp sampler3D airR, airG, airB, grain; uniform float time;
       ${BLOCK_PARS}
       ${AIR_PARS}
@@ -51,19 +56,19 @@ export class NightAir {
           vec3 c = place(s0 + vec2(0.0, px.y), textureLod(depth, s0 + vec2(0.0, px.y), 0.0).r) - p, e = p - place(s0 - vec2(0.0, px.y), textureLod(depth, s0 - vec2(0.0, px.y), 0.0).r);
           vec3 n = normalize(cross(dot(a, a) < dot(b, b) ? a : b, dot(c, c) < dot(e, e) ? c : e));
           float reach = clamp(0.16 * z, 0.1, 1.2), size = min(reach * tall / z, 0.28);
-          for (int i = 0; i < 14; i++) {
-            float f = (float(i) + turn) / 14.0, g = 6.2831853 * (float(i) * 0.618034 + turn * 7.0);
+          for (int i = 0; i < ${taps}; i++) {
+            float f = (float(i) + turn) / ${taps}.0, g = 6.2831853 * (float(i) * 0.618034 + turn * 7.0);
             vec2 at = second(u + vec2(cos(g), sin(g)) * f * size * vec2(px.x / px.y, 1.0));
             vec3 q = place(at, textureLod(depth, at, 0.0).r) - p;
             float l = length(q);
             shut += max(0.0, dot(q / max(l, 1e-4), n) - 0.08) * smoothstep(reach * 1.6, reach * 0.2, l);
           }
-          shut = clamp(shut / 14.0 * 2.3, 0.0, 0.95) * smoothstep(110.0, 60.0, z);
+          shut = clamp(shut / ${taps}.0 * 2.3, 0.0, 0.95) * smoothstep(110.0, 60.0, z);
         }
         vec3 ray = p; float len = min(length(ray), 70.0); ray = normalize(ray);
         vec3 glow = vec3(0.0); float gone = 0.0, was = 0.0;
-        for (int i = 0; i < 24; i++) {
-          float t = (float(i) + turn) / 24.0, s = len * t * t, ds = s - was; was = s;
+        for (int i = 0; i < ${steps}; i++) {
+          float t = (float(i) + turn) / ${steps}.0, s = len * t * t, ds = s - was; was = s;
           vec3 at = eye + ray * s, q = airIn(at), from = airAt(at);
           vec3 inside = smoothstep(vec3(-0.12), vec3(0.03), q) * smoothstep(vec3(1.35), vec3(0.97), q);
           // Smog drifts past in banks, so the glow around a sign is never even.
@@ -91,7 +96,8 @@ export class NightAir {
         }
         o = vec4(max(glow, vec3(0.0)), 1.0 - shut);
       }`, { ...this.eye, ...mileUniforms, airR: shared.airR, airG: shared.airG, airB: shared.airB, grain: this.smoke.grain, time: shared.time });
-    this.look.uniformsGroups = [sharedBlock];
+    this.looks = [look(7, 12), look(14, 24)];
+    for (const m of this.looks) m.uniformsGroups = [sharedBlock];
     this.blur = Press.shader(/* glsl */ `out vec4 o; ${place} uniform sampler2D from;
       void main() {
         vec2 px = 1.0 / vec2(textureSize(from, 0)); float z = deep(textureLod(depth, second(u), 0.0).r); vec4 sum = vec4(0.0); float all = 0.0;
@@ -150,7 +156,15 @@ export class NightAir {
     this.full.setSize(width, height);
     this.smoke.resize(width, height);
     this.relit.resize(width, height);
-    for (const t of [this.half, this.soft]) t.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
+    this.size = [width, height];
+    const by = this.level === 2 ? 1 : 2;
+    for (const t of [this.half, this.soft]) t.setSize(Math.max(1, width >> by), Math.max(1, height >> by));
+  }
+
+  use(level: number): void {
+    if (level === this.level) return;
+    this.level = level;
+    this.resize(this.size[0], this.size[1]);
   }
 
   /** After the world is drawn and before the hands are. */
@@ -160,7 +174,7 @@ export class NightAir {
     eye.lens.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);
     eye.eye.value.setFromMatrixPosition(camera.matrixWorld);
     [eye.near.value, eye.far.value, eye.tall.value] = [camera.near, camera.far, camera.projectionMatrix.elements[5] / 2];
-    press.run(this.look, this.half);
+    press.run(this.looks[this.level === 0 ? 0 : 1], this.half);
     press.run(this.blur, this.soft);
     this.smoke.draw(camera);
     this.relit.draw(camera);

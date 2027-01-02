@@ -21,6 +21,14 @@ const CORNER = /* glsl */ `
     gl_Position = vec4(position.xy, 0.0, 1.0);
   }`;
 
+/** Sets how often each pixel of a picture is looked at while it is drawn, by the setting for MSAA. The picture is made anew for it. */
+export function sampled(target: WebGLRenderTarget, msaa: number): void {
+  const samples = [0, 2, 4][msaa];
+  if (target.samples === samples) return;
+  target.samples = samples;
+  target.dispose();
+}
+
 /**
  * What happens to the picture after the scene is drawn. The brightest parts bleed light, colors roll off softly
  * instead of clipping, and what a feeling does to your eyes happens at the edges, never in the middle.
@@ -242,6 +250,8 @@ export class Finish {
 
   use(settings: Settings): void {
     this.air?.smoke.use(settings.smoke);
+    this.air?.use(settings.air);
+    sampled(this.frame, settings.msaa);
     this.air?.relit.use(settings.color);
     this.edges = settings.edges;
     this.mood.glows.value = [0.08, 0.16, 0.34][settings.glow] * this.much;

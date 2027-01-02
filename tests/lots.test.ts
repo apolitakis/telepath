@@ -190,7 +190,7 @@ it('The Well lets everybody through between its legs, and over each bridge', () 
   for (const { y, mid, from, to } of GARDENS) {
     for (const a of [from, to]) goes(true, at(a + (a === from ? 0.055 : -0.055), 22.1, y), at(mid, 22.1, y));
     goes(true, at(mid, 22.1, y), at(mid, 17, y), at(mid + Math.PI, 16.8, y));
-    goes(false, at(mid - 0.065, 24.5, y + 3.35), at(mid - 0.065, 40, y + 3.35));
+    goes(false, at(mid - 0.065, 24.5, y + 3.7), at(mid - 0.065, 40, y + 3.7));
   }
 });
 

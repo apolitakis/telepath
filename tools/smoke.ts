@@ -161,6 +161,8 @@ async function onTheOtherMap(): Promise<void> {
     window.telepath!.step(4);
     window.telepath!.draw();
   });
+  // They block the way even when nobody sees them, so nothing else here would notice.
+  if (!(await page.evaluate(() => (window.telepath!.view as unknown as { stage: { lots: object | null } }).stage.lots !== null))) problems.push('crossing: the landmarks are missing');
   const s = await page.evaluate(() => window.telepath!.stats());
   console.log(`The crossing: ${s.calls} draws, ${(s.triangles / 1e6).toFixed(1)} million triangles`);
   if (s.triangles > MAX_ON_THE_CROSSING) problems.push(`crossing: ${s.triangles} triangles, over ${MAX_ON_THE_CROSSING}`);

@@ -9,7 +9,7 @@ import { BUTTON, STILL } from '../sim/input.ts';
 import { lucid, pace as paceOf } from '../sim/lucid.ts';
 import { FEELINGS, PLAYER, sideOf } from '../sim/mind.ts';
 import { newPerson, type Cast } from '../sim/people.ts';
-import { DT } from '../sim/player.ts';
+import { DT, newPlayer } from '../sim/player.ts';
 import { newPowers, wheel, type HalfId } from '../sim/powers.ts';
 import { createWorld, doorAhead, eyesOf, postAhead, prizeAhead, shutTo, standAhead, step, type Place, type World } from '../sim/world.ts';
 import { POSES, type Pose } from '../render/hands.ts';
@@ -19,10 +19,14 @@ import { fit, ui } from '../ui/fit.ts';
 import { Sound } from '../audio/index.ts';
 import { mindAhead } from '../sim/spike.ts';
 import { demoPanel } from '../ui/demo.ts';
+import { Loading, painted } from '../ui/loading.ts';
 import { Typing } from '../ui/typing.ts';
 import { Pages, type Film, type Row } from '../ui/pages.ts';
-import { prompt } from '../ui/prompts.ts';
+import { keycap, padcap, prompt, type PadButton } from '../ui/prompts.ts';
 import { Voices } from '../ui/voices.ts';
+import { CityMap } from '../ui/citymap.ts';
+import type { Found } from '../ui/chart.ts';
+import { Minimap, type Dot } from '../ui/minimap.ts';
 import { Wanted } from '../ui/wanted.ts';
 import { Clip, noted, save, shelf } from './clip.ts';
 import { Behind } from './behind.ts';
@@ -80,7 +84,9 @@ const PLACES: Record<Where, { name: string; place: Place; area: (typeof AREAS)[n
   plaza: { name: 'Plaza', place: CITY, area: AREAS[0] }, roof: { name: 'Rooftop', place: HIGH, area: AREAS[0] }, crossing: { name: 'Crossing', place: CROSS, area: AREAS[1] },
 };
 const WHERE = Object.keys(PLACES) as Where[];
-let where: Where = options.map === 'crossing' || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
+/** The game starts on the crossing, as Alex asked on 1 January. An address that names something from the plaza, which was first, still leads there. */
+const older = options.map !== '' || options.at !== null || options.demo !== '' || [options.look, options.situation, options.lesson].some((id) => id !== '' && id !== 'none');
+let where: Where = options.map === 'crossing' || !older || DISTRICT_SITUATIONS.some((s) => s.id === options.situation) ? 'crossing' : (options.at?.[2] ?? 0) > 45 ? 'roof' : 'plaza';
 /** Whether you are on the roof, where the powers are taught. */
 const high = (): boolean => where === 'roof';
 /** Who can be waiting here, and how many of them the post offers. */
@@ -128,7 +134,14 @@ const lesson = new Lesson();
 const demo = new Demo();
 const panel = demoPanel(demo);
 let world = fresh();
+const loading = new Loading();
+/** What the loading screen shows. The roof is on the plaza's map. */
+const cover = (): string => (where === 'crossing' ? 'crossing' : 'plaza');
+loading.open(cover(), PLACES[where].name);
+if (!options.manual) await painted();
 const view = new View(world, settings, PLACES[where].area);
+view.coming = (step, much) => loading.at(step, much);
+view.holding = (step) => (options.manual ? Promise.resolve() : loading.hold(step));
 view.enter(world.place, world.player.y, world.player.z);
 const controls = new Controls(window, settings);
 const pages = new Pages(settings);
@@ -153,7 +166,8 @@ const perf = h('div.perf');
 const dark = h('div.dark');
 const playing = h('div.playing', null, h('small', null, 'Now playing'), h('b'));
 if (options.perf) settings.fps = 2;
-document.body.append(view.canvas, voices.root, wanted.calls, wanted.root, dot, focus.root, offer, hint, lesson.root, panel.root, word, playing, dark, pages.root, perf);
+const { map, minimap, charts } = maps();
+document.body.append(view.canvas, minimap.root, voices.root, wanted.calls, wanted.root, dot, focus.root, offer, hint, lesson.root, panel.root, word, playing, map.root, dark, pages.root, perf);
 pages.first = [
   { label: 'Tutorial', press: () => { learn = true; pages.onGo(); }, tip: 'Learn movement and each power step by step.' },
   { label: 'Power Showcase', press: () => { watch(0); pages.onGo(); }, tip: 'Watch an automatic demo of every power.' },
@@ -200,7 +214,7 @@ let seconds = 0;
 let real = 0;
 let notes: Note[] = readNotes();
 
-function say(text: string, forSeconds = 1.6): void {
+function say(text: string | HTMLElement, forSeconds = 1.6): void {
   // The demonstration does its own talking.
   if (demo.on) return;
   word.replaceChildren(text, under);
@@ -630,22 +644,13 @@ function look(part: number): Eyes {
   return behind.look(view, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, p, world.space, settings.flight, settings.rush, passed);
 }
 
-/** Another map takes a moment to arrive, and the screen stays dark until it has. Nobody walks on in the meantime. */
-const trip = h('div.trip');
-document.body.append(trip);
-function travel(on: boolean): void {
-  trip.classList.toggle('on', on);
-  trip.textContent = PLACES[where].name;
-  controls.release();
-}
-
 /** Ends whatever was being taught or shown. */
 function quit(): void {
   lesson.stop();
   demo.stop();
 }
 
-/** Puts on the look from the settings. It takes a moment, and the last one asked for wins. */
+/** Puts on the look and the map. The last one asked for wins. What takes long shows the loading screen, and nobody walks on in the meantime. */
 let worn = '';
 let wornAt = '';
 let dressing = false;
@@ -656,14 +661,28 @@ async function dress(): Promise<void> {
   while (worn !== want() || wornAt !== PLACES[where].area.id) {
     const id = want();
     const { area } = PLACES[where];
-    const far = wornAt !== '' && wornAt !== area.id;
-    if (far) travel(true);
+    const long = wornAt !== area.id || !view.has(id, area);
+    if (map.chart.here !== (where === 'crossing' ? 'crossing' : 'plaza')) charts(where === 'crossing' ? 'crossing' : 'plaza');
+    if (long) {
+      if (!loading.on) loading.open(cover(), PLACES[where].name);
+      controls.release();
+      if (!options.manual) await painted();
+    }
     await view.wear(id, area);
     view.enter(world.place, world.player.y, world.player.z);
-    view.warm();
+    show(1, false);
+    await view.warm(long && !options.manual);
+    if (long && !options.manual) {
+      // The first picture holds up the page for longest, so it belongs to the loading too.
+      await loading.hold('first');
+      show(1);
+      await view.drawn();
+      await document.fonts.ready;
+    }
     worn = id;
     wornAt = area.id;
-    if (far) travel(false);
+    if (long) loading.close();
+    controls.release();
     if (id === options.look) break;
   }
   dressing = false;
@@ -690,6 +709,7 @@ if (program) pages.out = { label: 'Quit to Desktop', press: () => window.close()
 function play(): void {
   if (pages.base === 'title') begin();
   writing = null;
+  map.show(false);
   pages.show(null);
   controls.active = true;
   controls.release();
@@ -697,16 +717,17 @@ function play(): void {
   nudge = performance.now() + 2500;
 }
 
-/** The first time, the roof comes before everything else. */
+/** What an address asks for, or the tutorial. */
 function begin(): void {
   if (demo.on) return;
   if (options.demo) return watch(Math.max(0, scenesFor(basic()).findIndex((s) => s.id === options.demo || s.system === options.demo)));
   const known = finished();
   if (learn && basic()) return teach(known.includes('basics') ? 'lucid' : 'basics');
   if (learn) return known.includes('basics') ? go('roof') : teach('basics');
-  if (options.lesson === 'none' || options.situation || options.map || options.at || options.hands.length > 0) return;
+  if (options.lesson === 'none' || options.situation || options.at || options.hands.length > 0) return;
   if (options.lesson) teach(options.lesson);
-  else if (!known.includes('basics')) teach('basics');
+  else if (options.map) return;
+  else if (!known.includes('basics')) say(h('span', null, prompt('teach', controls.device), ' Start the tutorial'), 6);
 }
 
 /** The second choice on the title. */
@@ -864,7 +885,7 @@ pages.plugged = {
 
 /** When the last page opened. */
 let opened = 0;
-function pause(page: 'pause' | 'lab' | 'clip' = 'pause', message = ''): void {
+function pause(page: 'pause' | 'lab' | 'clip' | 'map' = 'pause', message = ''): void {
   if (pages.open) return;
   opened = performance.now();
   controls.active = false;
@@ -872,6 +893,7 @@ function pause(page: 'pause' | 'lab' | 'clip' = 'pause', message = ''): void {
   view.canvas.style.cursor = '';
   if (document.pointerLockElement) document.exitPointerLock();
   pages.show(page, message);
+  if (page === 'map') openMap();
 }
 
 let caught = false;
@@ -918,6 +940,87 @@ function write(): void {
   // The key that opened it would otherwise be typed.
   setTimeout(() => box.focus());
 }
+
+// --- The map ---
+
+/** The large map and the small one in the corner, both of the place you are in. The plan is laid out by then, so this takes no time. */
+function maps(): { map: CityMap; minimap: Minimap; charts: (here: 'crossing' | 'plaza') => void } {
+  const here = where === 'crossing' ? 'crossing' : 'plaza';
+  const large = new CityMap(here, mapKeys()), small = new Minimap(large.chart);
+  large.onTravel = travel;
+  return { map: large, minimap: small, charts: (to) => {
+    large.change(to);
+    small.chart = large.chart;
+  } };
+}
+/** Which buttons work the map, for its foot. */
+function mapKeys(): HTMLElement {
+  const { device } = controls;
+  const one = (words: string, ...caps: HTMLElement[]): HTMLElement => h('span', null, ...caps, words);
+  if (device === 'keys') return h('p.nav', null, one('Drag to move'), one('Scroll to zoom'), one('Close', keycap('M')));
+  const cap = (b: PadButton): HTMLElement => padcap(b, device);
+  return h('p.nav', null, one('Zoom', cap('lt'), cap('rt')), one('Filter', cap('up'), cap('down')), one('Select / Travel', cap('south')), one('Waypoint', cap('west')), one('Close', cap('east')));
+}
+function openMap(): void {
+  const { x, z } = world.player;
+  map.you = { x, z, yaw: controls.yaw };
+  map.show(true);
+}
+function closeMap(): void {
+  map.show(false);
+  play();
+}
+/** A controller on the map: sticks move it, triggers zoom, and the cross goes through the kinds of shops. */
+function steerMap(dt: number): void {
+  const { pads } = controls;
+  const { pressed, holding } = pads;
+  const [x, y] = [pads.move.x + pads.aim.x, pads.move.y + pads.aim.y];
+  map.steer(x, -y, (holding.includes('rt') ? 1 : 0) - (holding.includes('lt') ? 1 : 0), dt);
+  if (pressed.includes('down') || pressed.includes('up')) map.turn(pressed.includes('down') ? 1 : -1);
+  if (pressed.includes('south')) map.press();
+  else if (pressed.includes('west')) map.flag();
+  else if (['east', 'view', 'menu'].some((b) => pressed.includes(b as PadButton))) closeMap();
+}
+/** To a place on the map: the nearest free spot on the ground, or the roof. */
+function travel(to: Found, roof: boolean): void {
+  const { space } = world;
+  const { h: tall, r } = world.player;
+  const [mx, mz] = roof && to.house ? [(to.house.x0 + to.house.x1) / 2, (to.house.z0 + to.house.z1) / 2] : [to.x, to.z];
+  const tower = roof ? to.house?.tower : null;
+  const [cx, cz] = tower ? [tower.x, tower.z] : [mx, mz];
+  for (let far = 0; far < 30; far += 0.8) for (let i = 0; i < Math.max(1, far * 6); i++) {
+    const a = (i / Math.max(1, far * 6)) * Math.PI * 2;
+    const [x, z] = [cx + Math.sin(a) * far, cz + Math.cos(a) * far];
+    const y = space.floor(x, roof ? 1000 : 1.2, z, r);
+    if (!Number.isFinite(y) || (roof && y < (to.roof ?? 0) - 12) || !space.fits(x, y + 0.02, z, r, tall)) continue;
+    demo.stop();
+    if (lesson.plan) lesson.stop();
+    // A little to the side, so that the street is in view too.
+    if (!roof && to.facing !== undefined) controls.yaw = (to.facing + 28) * radians;
+    controls.pitch = 0;
+    Object.assign(world.player, newPlayer(x, y + 0.02, z, controls.yaw), { health: world.player.health, lift: world.player.lift });
+    settle();
+    view.enter(world.place, y, z);
+    dark.classList.remove('on');
+    void dark.offsetWidth;
+    dark.classList.add('on');
+    closeMap();
+    return say(h('span', null, to.name.en, h('small', null, to.name.ja)), 2.6);
+  }
+  say('No free spot there');
+}
+const FOES = '#ff3b3b';
+/** The small map, and who is after you on it. */
+function corner(): void {
+  minimap.root.hidden = pages.open !== null || starting || settings.minimap === 0 || demo.on;
+  if (minimap.root.hidden) return;
+  const p = world.player;
+  const dots: Dot[] = world.alarm.vehicles.filter((v) => v.phase !== 'wreck').map((v) => ({ x: v.x, z: v.z, color: FOES }));
+  for (const o of world.people) if (!o.down && !o.gone && o.mind.sees.has(PLAYER) && sideOf(o.mind, PLAYER) === 'foe') dots.push({ x: o.x, z: o.z, color: FOES });
+  if (map.mark && Math.hypot(map.mark.x - p.x, map.mark.z - p.z) < 6) map.mark = null;
+  minimap.draw(p.x, p.z, controls.yaw, p.y, settings.minimap === 1, map.mark, dots, ui, 1 / 60);
+}
+pages.map = { label: 'Map', opens: true, press: () => { pages.show(null); pause('map'); } };
 
 // --- The last five seconds, as a file ---
 
@@ -1037,6 +1140,7 @@ function tool(what: Tool): void {
   else if (what === 'teach') teachThis();
   else if (what === 'clip') void film();
   else if (what === 'skip') sound.skip(1);
+  else if (what === 'map') pause('map');
   else if (what === 'freeze' && !demo.on) {
     world.still = !world.still;
     speed = world.still ? 0 : 1;
@@ -1051,6 +1155,7 @@ controls.onDevice = () => {
   pages.device = controls.device;
   document.documentElement.classList.toggle('pad', controls.device !== 'keys');
   fits();
+  map.legend(mapKeys());
   // Whoever takes the keyboard goes on writing there.
   if (typing && controls.device === 'keys') typing.press('menu');
   lesson.draw(controls.device);
@@ -1060,6 +1165,10 @@ controls.onDevice = () => {
 };
 window.addEventListener('keydown', (e) => {
   if (!pages.open || writing) return;
+  if (pages.open === 'map') {
+    if ((e.code === 'KeyM' || e.code === 'Escape' || e.code === 'Tab') && !e.repeat && performance.now() - opened > 200) closeMap();
+    return e.code === 'Tab' ? e.preventDefault() : undefined;
+  }
   const way: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
   const go = way[e.code];
   if (go) pages.move(...go);
@@ -1087,6 +1196,8 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
+  // While a map loads, its pictures are made one by one, and a frame in between would only slow that down.
+  if (loading.on) return;
   // The press that opens a page must not also close it.
   const wasOpen = pages.open !== null;
   controls.grounded = world.player.grounded;
@@ -1101,7 +1212,8 @@ function frame(now: number): void {
     if (way) typing.move(way[0], way[1]);
     for (const button of pressed) typing?.press(button);
     controls.release();
-  } else if (wasOpen && pages.open) {
+  } else if (wasOpen && pages.open === 'map') steerMap(dt);
+  else if (wasOpen && pages.open) {
     const { step: way, pressed } = controls.pads;
     if (way) pages.move(way[0], way[1]);
     if (pressed.includes('south')) pages.press();
@@ -1116,7 +1228,7 @@ function frame(now: number): void {
     controls.release();
   }
   chase(now);
-  const running = controls.active && !trip.classList.contains('on');
+  const running = controls.active;
   if (running) {
     if (!demo.on && !lesson.plan) stay(__BUILD__, world, () => ({ map: where, situation: waiting()[waits].id, system: SYSTEMS[system].id, hands: [world.powers.left ?? '', world.powers.right ?? ''], pitch: controls.pitch }));
     const slow = paceOf(world);
@@ -1134,7 +1246,9 @@ function frame(now: number): void {
   }
   if (running && !dressing && pace.frame(dt)) view.scale = pace.scale;
   // Behind the page where a clip is made the picture waits, which makes it quicker.
-  if (!filming) show(running ? late / DT : 1);
+  // The map covers everything, so nothing is drawn behind it.
+  if (pages.open === 'map') map.draw(ui);
+  else if (!filming) show(running ? late / DT : 1);
   // A stick gets heavier over a mind, which is most of what aim help should be.
   controls.drag = controls.device !== 'keys' && running && mindAhead(world, { ...STILL, yaw: controls.yaw, pitch: controls.pitch, help: 0.035 }) ? settings.help / 2 : 0;
   const [ex, ey, ez] = eyesOf(world);
@@ -1209,8 +1323,9 @@ function hints(): void {
 function show(part: number, paint = true): void {
   let at = look(part);
   // Behind the title the view drifts over the plaza.
-  if (pages.open === 'title' && where !== 'crossing') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
-  else if (pages.open === 'title') at = { x: 3 + Math.sin(seconds * 0.05) * 4, y: 7.1, z: 8.5, yaw: 0.35 + Math.sin(seconds * 0.07) * 0.2, pitch: 0.02, roll: 0, rush: 0 };
+  const title = pages.open === 'title' || starting;
+  if (title && where !== 'crossing') at = { x: 8 + Math.sin(seconds * 0.05) * 5, y: 3.4, z: 20.5, yaw: 0.28 + Math.sin(seconds * 0.07) * 0.18, pitch: -0.02, roll: 0, rush: 0 };
+  else if (title) at = { x: 3 + Math.sin(seconds * 0.05) * 4, y: 7.1, z: 8.5, yaw: 0.35 + Math.sin(seconds * 0.07) * 0.2, pitch: 0.02, roll: 0, rush: 0 };
   // One lesson at a time: the stands and the post are gone until it's over.
   const alone = demo.on || (lesson.plan !== null && lesson.plan.id !== 'mix');
   const none = alone || basic();
@@ -1220,6 +1335,7 @@ function show(part: number, paint = true): void {
     Object.assign(world.place, { stands: none ? [] : PLACES[where].place.stands, post: alone ? undefined : PLACES[where].place.post });
   }
   for (const { root } of [lesson, panel]) root.classList.toggle('away', pages.open !== null);
+  corner();
   view.draw(world, at, seconds, part, listening, paint);
   if (pages.open === null) voices.update(world, (p) => view.crowd.headOf(p), view.camera, listening && !basic(), showMinds);
   voices.root.hidden = pages.open !== null;
@@ -1238,6 +1354,8 @@ function show(part: number, paint = true): void {
   hints();
 }
 
+/** Until the title shows, so that the first picture is the one behind it. */
+let starting = !options.play && !options.manual;
 /** When the drawing of you last moved on. */
 let sketched = 0;
 
@@ -1283,18 +1401,15 @@ declare global {
   }
 }
 
-const wait = h('p.wait', null, 'Loading…');
-document.body.append(wait);
-view.coming = (much) => (wait.textContent = `Loading… ${Math.round(much * 100)}%`);
 await dress();
 await document.fonts.ready;
-wait.remove();
 if (options.play || options.manual) {
   begin();
   play();
 }
 else pages.show('title', back ? 'The game was updated. Play continues where you were.' : '');
 if (back) options.at = null;
+starting = false;
 if (options.manual) controls.active = false;
 
 window.telepath = {

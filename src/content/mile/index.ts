@@ -41,7 +41,11 @@ export const BEYOND: readonly Tower[] = ((): Tower[] => {
   }
   return out;
 })();
-export { frontsOf, mileSigns, NEON, onSide, type MileSign } from './signs.ts';
+export { frontsOf, onSide } from './fronts.ts';
+export { mileSigns, NEON, type MileSign } from './signs.ts';
+export { address, districtAt, DISTRICTS, LANDMARKS, kanji, openName, streetAt, streetName, towerName, type Name } from './names.ts';
+export { shopsOf, type Shop } from './shops.ts';
+export { TRADES, type Group, type Trade } from './trades.ts';
 
 /**
  * Cars in the air go along the wide streets, one way on each side, in storeys: most of them low, fewer and faster ones over the roofs. Those that

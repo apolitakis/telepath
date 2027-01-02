@@ -417,6 +417,12 @@ class Body implements Shown {
     const idle = IDLE.includes(stance) ? 1 : 0;
     const glance = go('glance', idle * (chance(Math.floor(seconds / 2.7 + p.id * 0.61) + p.id * 13) - 0.5) * 0.7, 5);
     const look = mix(from.look, to.look) + glance;
+    // A car rocks whoever is in it, and a sleeper's head most.
+    if (p.rides && p.rides.train >= 0) {
+      const rock = Math.sin(seconds * 2.3 + p.rides.u * 0.4) * 0.012 + Math.sin(seconds * 5.9 + p.rides.u * 0.4) * 0.006;
+      spine.rotation.z += rock;
+      whip.hz += rock * (stance === DOZE ? 0.22 : 0.05);
+    }
     head.rotation.set(lean * 0.75 - go('nod', stance.nod, quick) + p.pitch * 0.8 + whip.hx, look + (stance === STANCES.aim ? 0.12 : 0), whip.hz);
     head.position.set(0, J.head[1] - J.chest[1] - go('hunch', stance.hunch, quick) * 0.028, J.head[2] - J.chest[2]);
 

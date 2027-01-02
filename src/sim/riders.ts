@@ -23,6 +23,8 @@ export interface Seat {
 export interface Riding {
   /** All places of a train, or of a station. */
   seats(train: number, station: number): readonly Seat[];
+  /** Whether somebody with this number can sit down in what they wear. */
+  sits(id: number): boolean;
   /** Where such a place is at a moment. */
   at(seat: Seat, time: number): { x: number; y: number; z: number; yaw: number };
   /** The train and the station nearest to somebody, each with how far it is. */
@@ -45,9 +47,9 @@ export function newRiders(kind: Kind, many: number, first: number): Person[] {
 
 /** Somebody new on a free place, out of reach of your feet. */
 function seated(w: World, p: Person, seats: readonly Seat[], rng: Rng): void {
-  const on = w.place.riding!, now = w.sky + w.tick * DT;
+  const on = w.place.riding!, now = w.sky + w.tick * DT, fit = on.sits(p.id) ? seats : seats.filter(({ how }) => how === 'strap' || how === 'stand');
   for (let n = 0; n < 20; n++) {
-    const seat = seats[rng.int(seats.length)], at = on.at(seat, now);
+    const seat = fit[rng.int(fit.length)], at = on.at(seat, now);
     if (length(at.x - w.player.x, at.z - w.player.z) < 1 || w.people.some((o) => o !== p && !o.gone && o.rides && o.rides.train === seat.train && o.rides.car === seat.car && length(o.rides.u - seat.u, o.rides.v - seat.v) < 0.45)) continue;
     const other = newPerson(p.id, p.kind, { kind: p.kind.id, at: [at.x, at.y, at.z], temper: { what: MOODS[rng.int(MOODS.length)], much: rng.range(0.4, 0.52) } });
     other.rides = seat;

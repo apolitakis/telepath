@@ -211,8 +211,8 @@ export function createWorld(place: Place, seed: string, situation: Situation = {
   // People who start together know each other.
   for (const p of people) for (const o of people) if (p !== o && p.mind.trained === o.mind.trained) p.mind.sides.set(o.id, 'friend');
   const many = place.walks ? situation.passers ?? 0 : 0;
-  // So many of a crowd are in a train, and about half as many wait for one.
-  const [ride, wait] = place.riding && many ? [Math.round(many * 0.1), Math.round(many * 0.04)] : [0, 0], riders = ride ? { from: people.length, many: ride + wait, wait, train: -1, station: -1 } : null;
+  // For every hundred in the streets, so many more are in a train and wait for one.
+  const [ride, wait] = place.riding && many ? [Math.round(many * 0.18), Math.round(many * 0.05)] : [0, 0], riders = ride ? { from: people.length, many: ride + wait, wait, train: -1, station: -1 } : null;
   if (riders) people.push(...newRiders(kinds.bystander, riders.many, people.length + 1));
   if (many) people.push(...newPassers(kinds.bystander, place.walksAt?.(x, z) ?? place.walks!, many, people.length + 1, { x, y, z }, new Rng(seed, 'looks')));
   const w: World = {

@@ -26,9 +26,9 @@ describe('people in a train', () => {
   it('ride along in their places, and some wait on the platform', () => {
     const w = world();
     run(w, 0.1);
-    expect(riders(w)).toHaveLength(10);
+    expect(riders(w)).toHaveLength(18);
     expect(riders(w).every((p) => p.rides?.train === 0 && !p.gone)).toBe(true);
-    expect(w.people.filter((p) => p.rides?.train === -1)).toHaveLength(4);
+    expect(w.people.filter((p) => p.rides?.train === -1)).toHaveLength(5);
     const before = riders(w).map((p) => inCar(w, p));
     run(w, 22);
     riders(w).forEach((p, i) => {

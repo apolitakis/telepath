@@ -253,7 +253,7 @@ const BACK = Math.PI, AHEAD = Math.PI / 2;
 /** Eight seats in a row under each window, four at the ends of a car, straps before them, and room at the doors that stay shut. */
 const IN_A_CAR: readonly Omit<Seat, 'train' | 'car'>[] = [-7.2, -2.6, 2.6, 7.2].flatMap((x) => [-1, 1].flatMap((side) => [
   ...[0, 1, 2, 3, 4, 5, 6, 7].slice(0, Math.abs(x) > 5 ? 4 : 8).flatMap((k): Omit<Seat, 'train' | 'car'>[] => {
-    const at = { u: x - (Math.abs(x) > 5 ? 0.69 : 1.61) + k * 0.46, v: side * 1.05, yaw: side > 0 ? 0 : BACK };
+    const at = { u: x - (Math.abs(x) > 5 ? 0.69 : 1.61) + k * 0.46, v: side * 1.08, yaw: side > 0 ? 0 : BACK };
     return [{ ...at, how: 'sit' }, { ...at, how: k % 3 ? 'sit' : 'doze' }];
   }),
   ...(Math.abs(x) > 5 ? [-0.3] : [-1, 0.2, 1.3]).map((k): Omit<Seat, 'train' | 'car'> => ({ u: x + k, v: side * 0.36, yaw: side > 0 ? BACK : 0, how: 'strap' })),
@@ -270,6 +270,8 @@ const far = (a: { x: number; z: number }, x: number, z: number): number => Math.
 /** Where people sit and stand in the trains and on the platforms. */
 export const RIDING: Riding = {
   seats: (train, station) => (train < 0 ? WAITING.map((s) => ({ ...s, train, car: station })) : IN_A_TRAIN.map((s) => ({ ...s, train }))),
+  // Every fourth one wears a coat down to the shins, which stands out like a board from somebody who sits: `CAST` in src/render/real.ts.
+  sits: (id) => id % 4 !== 0,
   at({ train, car, u, v, yaw }, time) {
     if (train >= 0) {
       const pose = carAt(trainAt(train, time).s, car), [x, z] = out(pose, u, v);

@@ -1005,7 +1005,7 @@ pages.tools = (): Row[] => {
 const speeds = [0, 0.35, 1];
 
 /** The bar of a power has the color that it has in the street. */
-const YOUNG_INK = { leap: 'leap', slow: 'slow', strike: 'strike', burst: 'burst', pour: 'stream' } as const;
+const YOUNG_INK = { leap: 'leap', slow: 'slow', strike: 'strike', burst: 'burst', pour: 'stream', orb: 'orb' } as const;
 const GROWN_INK = { ...YOUNG_INK, leap: 'flight', slow: 'stop' } as const;
 
 /** How far the powers have grown. */

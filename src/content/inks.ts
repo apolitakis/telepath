@@ -16,6 +16,8 @@ export const INK = {
   slow: [0x08ff4c, 0x008a34, 0xb4ff1e],
   /** What bullet time grows into: green gone cold. */
   stop: [0x00d4ff, 0x0062c4, 0x2affc0],
+  /** Light on its way into something black. No gold and no pure red, which belong to Strike and Burst. */
+  orb: [0xff5a0a, 0xa62a00, 0xff7c3a],
   lift: [0xff0c98, 0x94007c, 0xff6a2a],
 } as const satisfies Record<string, readonly [lead: number, deep: number, glint: number]>;
 export type InkId = keyof typeof INK;

@@ -267,7 +267,7 @@ export function stepLucid(w: World, input: InputFrame): void {
   if (me.flying) pass(w);
   for (const e of w.happened) {
     if (e.what === 'slam') slam(w, e.how);
-    else if (e.what === 'crater' && !w.happened.some((o) => o.what === 'slam')) quake(w, e.how);
+    else if (e.what === 'crater' && e.who === PLAYER && !w.happened.some((o) => o.what === 'slam')) quake(w, e.how);
   }
 }
 

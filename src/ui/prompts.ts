@@ -15,7 +15,7 @@ export const ACTIONS = {
   spike: ['Mouse0', 'rt'], left: ['Mouse2', 'lt'], right: ['KeyE', 'rb'], listen: ['KeyQ', 'lb'],
   jump: ['Space', 'south'], dash: ['ShiftLeft', 'east'], sprint: ['ShiftLeft', 'l3'], crouch: ['KeyC', 'r3'], use: ['KeyF', 'west'],
   next: ['Wheel', 'north'],
-  gun: ['KeyZ', 'right'], load: ['KeyR', 'west'],
+  gun: ['KeyZ', 'right'], load: ['KeyR', 'west'], orb: ['KeyR', 'north'],
   system: ['KeyG', 'up'], lab: ['Tab', null], teach: ['KeyL', 'left'],
   // What a controller has no button for is on one of the pages.
   freeze: ['KeyT', null], minds: ['KeyV', null], note: ['KeyN', null], god: ['KeyH', null], clip: ['KeyP', 'down'], skip: ['KeyK', null], earlier: ['BracketLeft', null], later: ['BracketRight', null], map: ['KeyM', 'view'], pause: ['Escape', 'menu'],

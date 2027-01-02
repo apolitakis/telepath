@@ -87,6 +87,7 @@ const NO_FILE: Record<Deed, number> = { gun: 0, flight: 0, force: 0, mind: 0, hu
 const SHOWN: Partial<Record<string, readonly [Deed, number]>> = {
   fire: ['gun', 1], leap: ['flight', 0.5], soar: ['flight', 1], slam: ['flight', 1.2], kickoff: ['flight', 0.4],
   grip: ['force', 1], push: ['force', 1], recoil: ['force', 0.6], kick: ['hurt', 0.8], stopped: ['force', 0.5], return: ['force', 1.2], snatch: ['force', 0.8], burst: ['force', 0.8], wreck: ['war', 1],
+  orb: ['force', 1], summon: ['force', 1.2],
 };
 /** What only the one it happens to knows of. */
 const FELT: Partial<Record<string, number>> = { jab: 0.2, crack: 0.45, take: 0.3, throw: 0.3, enter: 0.9, twitch: 0.6, shout: 0.8, trade: 0.8 };

@@ -19,6 +19,7 @@ import { atLeastPlain, newGrowth, type Growth, type Strength } from './growth.ts
 import { meetKeepsakes, newMeeting, type Keepsake, type Meeting } from './keepsakes.ts';
 import { aimed, carried, gaitOf, losesHost, idle, newPowers, stepPowers, type HalfId, type Powers } from './powers.ts';
 import { newAlarm, stepAlarm, type Alarm } from './alarm.ts';
+import { stepHoles } from './orb.ts';
 import { blast, dent, hullAhead } from './vehicles.ts';
 import { armed, newArm, stepGuns, type Arm, type GunId } from './guns.ts';
 import { Rng } from './rng.ts';
@@ -81,7 +82,9 @@ export interface Happening {
     // You run into something in flight, how is the speed it took. A power that your body pays for.
     | 'crash' | 'strain'
     // Lightning jumps from `who` to this place.
-    | 'arc';
+    | 'arc'
+    // Black Hole, in orb.ts: it gathers in the hand and leaves it, eats a bullet, closes, and lets go. It opens in the sky and shuts there, and a rock leaves it and lands.
+    | 'conjure' | 'orb' | 'gulp' | 'fold' | 'nova' | 'summon' | 'seal' | 'meteor' | 'meteorite';
   x: number; y: number; z: number;
   /** How strongly. */
   how: number;
@@ -312,7 +315,7 @@ export function doorAhead(w: World): Door | null {
 }
 
 /** What hands do, and so can't while you fly. */
-const HANDS = BUTTON.spike | BUTTON.left | BUTTON.right | BUTTON.next | BUTTON.prev | BUTTON.one | BUTTON.two | BUTTON.three | BUTTON.four | BUTTON.gun | BUTTON.load;
+const HANDS = BUTTON.spike | BUTTON.left | BUTTON.right | BUTTON.next | BUTTON.prev | BUTTON.one | BUTTON.two | BUTTON.three | BUTTON.four | BUTTON.gun | BUTTON.load | BUTTON.orb;
 
 /** How loud feet are, in meters of walking. */
 const LOUD = { jump: 3, land: 1.1, dash: 7, climb: 3, step: 9, soar: 6, sink: 0, leap: 5, wall: 5, kickoff: 5, plunge: 0, slam: 26 } as const;
@@ -333,6 +336,7 @@ export function step(w: World, input: InputFrame): void {
     w.tick++;
     return;
   }
+  if (!w.still) stepHoles(w);
   if (p.gone) {
     p.held = input.buttons;
     p.pressed = 0;

@@ -21,6 +21,8 @@
  *   hold and push     lucid.ts:   the ones that change your own mind: weight, bullets and time are only habits
  *   pour and burst    vivid.ts:   color, given back all at once
  *
+ * Whoever has a half of the last two also has the black hole of orb.ts, which has a button of its own.
+ *
  * One rule holds for all of them: minds that are tied count as one.
  */
 import { can } from './growth.ts';
@@ -33,6 +35,7 @@ import { hold, lucid, push, stepLucid, type Grip } from './lucid.ts';
 import { dream, send, SHAPES, stepMirages, type Dream, type Mirage, type Shape } from './mirage.ts';
 import { DT, PLAIN, type Gait } from './player.ts';
 import { moveBody } from './solid.ts';
+import { gathers, newOrb, stepOrb, type Orb } from './orb.ts';
 import { mindAhead } from './spike.ts';
 import { whom, wish } from './suggest.ts';
 import { burst, pour, stepVivid, type Arc, type Flow } from './vivid.ts';
@@ -118,6 +121,8 @@ export interface Powers {
   /** Vivid: a hand that pours, and whose color your hands have, or nobody's. */
   flow: Flow | null;
   hue: Feeling | null;
+  /** Black Hole: in the hand, out there, and in the sky. */
+  orb: Orb;
   /** Whether you fly with any powers in your hands, and not with Lucid alone. */
   wings: boolean;
   /** Only the plain powers: leap, fly, slow time, stop bullets, strike, burst and stream. Nothing else is there. */
@@ -141,7 +146,7 @@ export function newPowers(old?: Powers): Powers {
   return {
     left: old?.left ?? null, right: old?.right ?? null, rest: { left: 0, right: 0 }, rested: { left: 1, right: 1 }, want: { left: 0, right: 0 },
     carry: null, wires: [], loose: -1, draft: null, ride: null, trail: [], echo: null, blank: 0, hushed: 0, turned: 0, last: { left: -1, right: -1 },
-    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, crawls: false, strains: false, chain: 0, arcs: [], flow: null, hue: old?.hue ?? null, wings: old?.wings ?? true, basic: old?.basic ?? false,
+    thing: old?.thing ?? 'feeling', memory: null, whom: -1, rough: old?.rough ?? false, shape: old?.shape ?? 'you', dream: null, mirages: [], choir: [], swell: null, grip: null, slow: 0, spent: false, crawls: false, strains: false, chain: 0, arcs: [], flow: null, orb: newOrb(), hue: old?.hue ?? null, wings: old?.wings ?? true, basic: old?.basic ?? false,
   };
 }
 
@@ -168,7 +173,7 @@ export function gaitOf(w: World, listening: boolean): Gait {
   const free = lucid(w);
   // While time crawls you crawl less than everybody else.
   const slow = (s.draft || s.dream ? 0.55 : free ? 1 + s.slow * (w.growth.now.own - 1) : listening ? 0.62 : 1) * (1 - s.choir.length * 0.045);
-  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: (free || s.wings) && can(w.growth, s.basic, 'fly'), free, walls: free && can(w.growth, s.basic, 'walls'), drops: free && can(w.growth, s.basic, 'hammer'), glides: free && w.growth.moves.has('glide'), grown: w.growth.now, frail: true, busy: s.slow > 0 || s.grip !== null || (s.flow?.t ?? 0) > 0 };
+  return { speed: (c?.speed ?? 1) * slow, jump: PLAIN.jump, run: slow > 0.63, fly: (free || s.wings) && can(w.growth, s.basic, 'fly'), free, walls: free && can(w.growth, s.basic, 'walls'), drops: free && can(w.growth, s.basic, 'hammer'), glides: free && w.growth.moves.has('glide'), grown: w.growth.now, frail: true, busy: s.slow > 0 || s.grip !== null || (s.flow?.t ?? 0) > 0 || gathers(w) };
 }
 
 /** Everybody tied to this one, themselves first. The player is 0. */
@@ -274,6 +279,7 @@ export function hush(w: World, p: Person, who: number): boolean {
     if (s.ride) leave(w, true);
     s.hushed = 270;
     s.carry = s.draft = s.echo = s.memory = s.dream = s.swell = s.grip = s.flow = null;
+    Object.assign(s.orb, { held: null, sky: null, want: 0 });
     s.wires = [];
     s.mirages = [];
     s.choir = [];
@@ -315,7 +321,7 @@ export function stepPowers(w: World, input: InputFrame): void {
     if (s.want[hand] > 0 && !(s.rest[hand] > 0 && w.player.held & BUTTON[hand])) s.want[hand]--;
     if (w.player.pressed & BUTTON[hand]) s.want[hand] = 10;
     const half = s[hand];
-    if (!half || s.want[hand] === 0 || s.rest[hand] > 0 || s.draft || s.dream || s.swell || s.grip?.hand === hand || (s.flow?.hand === hand && s.flow.t > 0)) continue;
+    if (!half || s.want[hand] === 0 || s.rest[hand] > 0 || s.draft || s.dream || s.swell || s.grip?.hand === hand || (s.flow?.hand === hand && s.flow.t > 0) || (hand === 'right' && gathers(w))) continue;
     s.want[hand] = 0;
     if (s.echo && half === 'echo') endEcho(w);
     else if (!idle(w)) nothing(w, input, hand);
@@ -330,6 +336,7 @@ export function stepPowers(w: World, input: InputFrame): void {
   stepChoir(w, input);
   stepLucid(w, input);
   stepVivid(w, input);
+  stepOrb(w, input);
   stepWires(w);
   stepRide(w, input);
   stepKnots(w, input);
